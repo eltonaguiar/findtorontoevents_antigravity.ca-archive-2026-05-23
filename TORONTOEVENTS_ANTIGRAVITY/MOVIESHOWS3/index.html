@@ -2316,6 +2316,22 @@
         // YouTube Player instances (for Quest 3 fix)
         let ytPlayers = {};
 
+        // Mobile/Performance Detection & Optimization
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        const isLowMemory = navigator.deviceMemory ? navigator.deviceMemory < 4 : false;
+        const performanceMode = isMobile || isLowMemory;
+        const CHUNK_SIZE = performanceMode ? 20 : 30; // Render movies in chunks
+        const INITIAL_IFRAMES = performanceMode ? 1 : 2; // Load fewer iframes initially on mobile
+        const ROOTMARGIN = performanceMode ? '100% 0px' : '200% 0px'; // Smaller buffer on mobile
+        const UNLOAD_DISTANCE = performanceMode ? 2 : 4; // More aggressive unloading on mobile
+        let renderedChunks = new Set(); // Track which chunks have been rendered
+        let chunkObserver = null; // Observer for chunk loading
+
+        console.log('🔧 Performance mode:', performanceMode ? 'ENABLED' : 'DISABLED',
+                    '(Mobile:', isMobile, 'Memory:', navigator.deviceMemory ? navigator.deviceMemory + 'GB' : 'unknown', ')');
+        console.log('📦 Settings: Chunk=' + CHUNK_SIZE, 'Initial iframes=' + INITIAL_IFRAMES,
+                    'RootMargin=' + ROOTMARGIN, 'Unload distance=' + UNLOAD_DISTANCE);
+
         // Motivational settings (persisted in localStorage)
         let motivationSettings = {
             showInAll: false,
@@ -4306,6 +4322,11 @@
                 console.log(`\u2705 Loaded ${allMovies.length} movies + ${allMotivationalVideos.length} motivational + ${allComingSoon.length} coming soon`);
                 console.log(`\u2705 Streaming providers loaded from server for ${allMovies.filter(m => m._providers && m._providers.length > 0).length} titles`);
 
+                // Start performance monitoring
+                if (performanceMode) {
+                    startPerformanceMonitoring();
+                }
+
                 // No longer need to fetch from TMDB - providers come from server
                 // Pre-fetch streaming provider data in background (non-blocking) - DISABLED
                 // setTimeout(function() {
@@ -4354,17 +4375,44 @@
             videoMuteStates = {};
             ytPlayers = {};
             loadedIframes = new Set();
+            renderedChunks = new Set();
 
-            // Destroy old lazy observer
+            // Destroy old observers
             if (lazyObserver) {
                 lazyObserver.disconnect();
                 lazyObserver = null;
             }
+            if (chunkObserver) {
+                chunkObserver.disconnect();
+                chunkObserver = null;
+            }
 
-            movies.forEach(function(movie, index) {
-                var card = createMovieCard(movie, index);
-                container.appendChild(card);
-            });
+            // Virtual Scrolling: Render only initial chunk, load rest on demand
+            if (performanceMode && movies.length > CHUNK_SIZE) {
+                console.log('📦 Virtual scrolling enabled: rendering', CHUNK_SIZE, 'of', movies.length, 'movies initially');
+
+                // Render first chunk immediately
+                renderChunk(movies, 0, container);
+
+                // Create sentinel elements for remaining chunks
+                const totalChunks = Math.ceil(movies.length / CHUNK_SIZE);
+                for (let chunkIndex = 1; chunkIndex < totalChunks; chunkIndex++) {
+                    const sentinel = document.createElement('div');
+                    sentinel.className = 'chunk-sentinel';
+                    sentinel.dataset.chunkIndex = chunkIndex;
+                    sentinel.style.height = '100vh'; // Placeholder height
+                    container.appendChild(sentinel);
+                }
+
+                // Setup observer to load chunks as they come into view
+                setupChunkLoading(movies, container);
+            } else {
+                // Standard rendering for desktop or small datasets
+                movies.forEach(function(movie, index) {
+                    var card = createMovieCard(movie, index);
+                    container.appendChild(card);
+                });
+            }
 
             // Setup lazy loading observer for iframes
             setupLazyLoading();
@@ -4373,10 +4421,75 @@
             updateMuteOverlay();
         }
 
+        function renderChunk(movies, chunkIndex, container) {
+            if (renderedChunks.has(chunkIndex)) return; // Already rendered
+
+            const startIdx = chunkIndex * CHUNK_SIZE;
+            const endIdx = Math.min(startIdx + CHUNK_SIZE, movies.length);
+            const chunk = movies.slice(startIdx, endIdx);
+
+            console.log('📦 Rendering chunk', chunkIndex, '(movies', startIdx, '-', endIdx - 1, ')');
+
+            // Find sentinel or append position
+            const sentinel = container.querySelector(`.chunk-sentinel[data-chunk-index="${chunkIndex}"]`);
+
+            chunk.forEach(function(movie, relativeIndex) {
+                const absoluteIndex = startIdx + relativeIndex;
+                const card = createMovieCard(movie, absoluteIndex);
+
+                if (sentinel) {
+                    container.insertBefore(card, sentinel);
+                } else {
+                    container.appendChild(card);
+                }
+            });
+
+            // Remove sentinel after rendering chunk
+            if (sentinel) {
+                sentinel.remove();
+            }
+
+            renderedChunks.add(chunkIndex);
+
+            // Re-observe new cards for iframe lazy loading
+            if (lazyObserver) {
+                document.querySelectorAll('.video-card').forEach(function(card) {
+                    if (!card.dataset.observed) {
+                        lazyObserver.observe(card);
+                        card.dataset.observed = 'true';
+                    }
+                });
+            }
+        }
+
+        function setupChunkLoading(movies, container) {
+            const options = {
+                root: null,
+                rootMargin: '300% 0px', // Load chunks well in advance
+                threshold: 0
+            };
+
+            chunkObserver = new IntersectionObserver(function(entries) {
+                entries.forEach(function(entry) {
+                    if (entry.isIntersecting) {
+                        const sentinel = entry.target;
+                        const chunkIndex = parseInt(sentinel.dataset.chunkIndex);
+                        renderChunk(movies, chunkIndex, container);
+                        chunkObserver.unobserve(sentinel);
+                    }
+                });
+            }, options);
+
+            // Observe all sentinels
+            document.querySelectorAll('.chunk-sentinel').forEach(function(sentinel) {
+                chunkObserver.observe(sentinel);
+            });
+        }
+
         function setupLazyLoading() {
             var options = {
                 root: null,
-                rootMargin: '200% 0px', // Pre-load when 2 screens away
+                rootMargin: ROOTMARGIN, // Adaptive based on performance mode
                 threshold: 0
             };
 
@@ -4392,11 +4505,11 @@
                         }
                     } else {
                         // Card is far from viewport - unload iframe to free memory
-                        // But keep a generous buffer
+                        // More aggressive on mobile to conserve memory
                         if (loadedIframes.has(index)) {
                             var rect = card.getBoundingClientRect();
                             var distance = Math.abs(rect.top) / window.innerHeight;
-                            if (distance > 4) {
+                            if (distance > UNLOAD_DISTANCE) {
                                 deactivateIframe(card, index);
                             }
                         }
@@ -4405,7 +4518,10 @@
             }, options);
 
             document.querySelectorAll('.video-card').forEach(function(card) {
-                lazyObserver.observe(card);
+                if (!card.dataset.observed) {
+                    lazyObserver.observe(card);
+                    card.dataset.observed = 'true';
+                }
             });
         }
 
@@ -4463,6 +4579,36 @@
             wrapper.replaceWith(ph);
         }
 
+        // Performance Monitoring (Mobile Only)
+        function startPerformanceMonitoring() {
+            function logPerformanceMetrics() {
+                const iframeCount = document.querySelectorAll('iframe').length;
+                const cardCount = document.querySelectorAll('.video-card').length;
+                const renderedCount = renderedChunks.size * CHUNK_SIZE;
+
+                let memoryInfo = 'N/A';
+                if (performance.memory) {
+                    const usedMB = (performance.memory.usedJSHeapSize / 1024 / 1024).toFixed(1);
+                    const totalMB = (performance.memory.jsHeapSizeLimit / 1024 / 1024).toFixed(1);
+                    memoryInfo = `${usedMB}MB / ${totalMB}MB (${((usedMB / totalMB) * 100).toFixed(1)}%)`;
+                }
+
+                console.log('📊 Performance:', {
+                    'Loaded iframes': `${iframeCount} / ${loadedIframes.size} tracked`,
+                    'Rendered cards': `${cardCount} / ${filteredMovies.length} total`,
+                    'Chunks rendered': `${renderedChunks.size} (${renderedCount} movies)`,
+                    'Memory': memoryInfo,
+                    'Mode': performanceMode ? 'Mobile/Low' : 'Desktop'
+                });
+            }
+
+            // Log every 30 seconds
+            setInterval(logPerformanceMetrics, 30000);
+
+            // Log initial metrics after 5 seconds
+            setTimeout(logPerformanceMetrics, 5000);
+        }
+
         function createMovieCard(movie, index) {
             const card = document.createElement('div');
             card.className = 'video-card';
@@ -4503,8 +4649,8 @@
             if (hasTrailer) {
                 // Use lazy placeholder - iframe will be loaded by IntersectionObserver
                 var posterUrl = movie.thumbnail || 'https://placehold.co/1280x720/1a1a2e/e2e8f0?text=' + encodeURIComponent(movie.title);
-                // First 2 cards get immediate iframes for fast initial load
-                if (index < 2) {
+                // First N cards get immediate iframes for fast initial load (fewer on mobile)
+                if (index < INITIAL_IFRAMES) {
                     var muteVal = userEnabledSound ? 0 : 1;
                     var autoplayValue = index === 0 ? 1 : 0;
                     var youtubeUrl = 'https://www.youtube.com/embed/' + movie.trailer_id +
