@@ -1,0 +1,97 @@
+name: Deploy Rise of the Claw Dashboard
+
+on:
+  # Run every 15 minutes
+  schedule:
+    - cron: '*/15 * * * *'
+  # Allow manual trigger
+  workflow_dispatch:
+  # Run on push to main (for testing)
+  push:
+    branches:
+      - main
+    paths:
+      - 'KIMI_RISEOFTHECLAW/**'
+      - '.github/workflows/deploy-riseoftheclaw.yml'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Prepare deployment directory
+        run: |
+          echo "📦 Preparing Rise of the Claw deployment..."
+
+          # Create deployment directory structure
+          mkdir -p deploy_riseoftheclaw/riseoftheclaw/{css,js,data}
+
+          # Copy and rename main HTML file
+          cp KIMI_RISEOFTHECLAW/index.html deploy_riseoftheclaw/riseoftheclaw.html
+
+          # Update paths in HTML to use /riseoftheclaw/ prefix
+          sed -i 's|href="css/|href="/riseoftheclaw/css/|g' deploy_riseoftheclaw/riseoftheclaw.html
+          sed -i 's|src="js/|src="/riseoftheclaw/js/|g' deploy_riseoftheclaw/riseoftheclaw.html
+
+          # Copy supporting files
+          cp -r KIMI_RISEOFTHECLAW/css/* deploy_riseoftheclaw/riseoftheclaw/css/
+          cp -r KIMI_RISEOFTHECLAW/js/* deploy_riseoftheclaw/riseoftheclaw/js/
+          cp -r KIMI_RISEOFTHECLAW/data/* deploy_riseoftheclaw/riseoftheclaw/data/
+
+          echo "✅ Deployment directory ready"
+
+      - name: Deploy to FTP
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+        run: |
+          echo "🚀 Deploying to FTP server..."
+          python tools/deploy_riseoftheclaw.py
+
+      - name: Verify deployment
+        run: |
+          echo "✅ Checking deployment status..."
+
+          # Check main HTML file
+          status=$(curl -o /dev/null -s -w "%{http_code}" "https://findtorontoevents.ca/riseoftheclaw.html?_=${GITHUB_RUN_NUMBER}")
+          echo "Main page status: $status"
+
+          if [ "$status" != "200" ]; then
+            echo "❌ Deployment verification failed!"
+            exit 1
+          fi
+
+          # Check CSS file
+          css_status=$(curl -o /dev/null -s -w "%{http_code}" "https://findtorontoevents.ca/riseoftheclaw/css/dashboard.css?_=${GITHUB_RUN_NUMBER}")
+          echo "CSS file status: $css_status"
+
+          if [ "$css_status" != "200" ]; then
+            echo "❌ CSS file not accessible!"
+            exit 1
+          fi
+
+          echo "✅ Deployment verified successfully!"
+          echo "🎯 Live at: https://findtorontoevents.ca/riseoftheclaw.html"
+
+      - name: Summary
+        run: |
+          echo "## 🎉 Rise of the Claw Dashboard Deployed" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Live URL:** https://findtorontoevents.ca/riseoftheclaw.html" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Deployment Time:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Files Deployed:**" >> $GITHUB_STEP_SUMMARY
+          echo "- Main dashboard HTML" >> $GITHUB_STEP_SUMMARY
+          echo "- CSS styles" >> $GITHUB_STEP_SUMMARY
+          echo "- JavaScript modules (charts, data-loader, dashboard)" >> $GITHUB_STEP_SUMMARY
+          echo "- Data files (algorithms, picks, performance stats)" >> $GITHUB_STEP_SUMMARY
