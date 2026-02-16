@@ -824,3 +824,29 @@ section {
         width: 100%;
     }
 }
+
+/* Pulse animation for launch banner */
+@keyframes pulse {
+    0%, 100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+    50% {
+        transform: scale(1.1);
+        opacity: 0.8;
+    }
+}
+
+/* Mode toggle button styling */
+.mode-toggle-btn {
+    transition: all 0.2s ease;
+}
+
+.mode-toggle-btn:hover {
+    opacity: 0.8;
+    transform: translateY(-1px);
+}
+
+.mode-toggle-btn.active {
+    box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+}

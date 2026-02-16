@@ -85,9 +85,19 @@ function updateModeToggle() {
         if (currentDataMode === DATA_MODES.LIVE) {
             liveBtn.classList.add('active');
             backtestBtn.classList.remove('active');
+            // Style LIVE button as active
+            liveBtn.style.background = '#3b82f6';
+            liveBtn.style.color = '#ffffff';
+            backtestBtn.style.background = 'transparent';
+            backtestBtn.style.color = '#22c55e';
         } else {
             liveBtn.classList.remove('active');
             backtestBtn.classList.add('active');
+            // Style BACK-TEST button as active
+            liveBtn.style.background = 'transparent';
+            liveBtn.style.color = '#3b82f6';
+            backtestBtn.style.background = '#22c55e';
+            backtestBtn.style.color = '#ffffff';
         }
     }
 }
@@ -161,6 +171,9 @@ async function fetchLiveData() {
             }
         });
 
+        // Show launch status banner if no active picks yet
+        updateLaunchStatusBanner(activePicks.length === 0);
+
         return {
             algorithms,
             activePicks,
@@ -196,6 +209,9 @@ async function fetchBacktestedData() {
             history: generateHistory(algo.startingValue, algo.currentValue, 30)
         }));
 
+        // Hide launch banner in back-test mode
+        updateLaunchStatusBanner(false);
+
         return {
             algorithms: algorithmsWithHistory,
             activePicks: picksData.activePicks || []
@@ -207,9 +223,25 @@ async function fetchBacktestedData() {
 }
 
 /**
+ * Update launch status banner visibility
+ */
+function updateLaunchStatusBanner(show) {
+    const banner = document.getElementById('launchStatusBanner');
+    if (banner) {
+        if (show && currentDataMode === DATA_MODES.LIVE) {
+            banner.style.display = 'block';
+        } else {
+            banner.style.display = 'none';
+        }
+    }
+}
+
+/**
  * Create empty live data structure
  */
 function createEmptyLiveData() {
+    // Show launch status banner when no data
+    updateLaunchStatusBanner(true);
     return {
         algorithms: [],
         activePicks: [],
