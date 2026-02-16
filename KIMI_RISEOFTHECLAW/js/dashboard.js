@@ -80,14 +80,67 @@ function updatePerformanceCards(data) {
     document.getElementById('lowestDrawdownAlgo').textContent = lowestDrawdown.name;
 }
 
+// Calculate next scan time for an algorithm based on market hours
+function getNextScanTime(algo) {
+    var now = new Date();
+    var estNow = new Date(now.toLocaleString('en-US', { timeZone: 'America/New_York' }));
+    var hour = estNow.getHours();
+    var day = estNow.getDay(); // 0 = Sunday, 6 = Saturday
+
+    // Market hours: Mon-Fri 9:30 AM - 4:00 PM EST
+    var isWeekday = day >= 1 && day <= 5;
+    var isMarketHours = hour >= 9 && hour < 16;
+
+    var category = algo.category;
+
+    if (category === 'crypto' || category === 'meme') {
+        // Crypto: 24/7, scans every 15 min
+        return { time: '~15 min', status: '24/7 ACTIVE', color: '#22c55e' };
+    } else if (category === 'forex') {
+        // Forex: 24/5 (closed Sat evening - Sun evening)
+        if (day === 0 || day === 6) {
+            var nextMonday = new Date(estNow);
+            nextMonday.setDate(nextMonday.getDate() + ((1 + 7 - day) % 7));
+            nextMonday.setHours(9, 30, 0, 0);
+            var hoursUntil = Math.round((nextMonday - estNow) / (1000 * 60 * 60));
+            return { time: '~' + hoursUntil + 'h', status: 'MARKET CLOSED', color: '#ef4444' };
+        }
+        return { time: '~15 min', status: 'SCANNING', color: '#60a5fa' };
+    } else {
+        // Stocks, Penny: Mon-Fri 9:30 AM - 4:00 PM EST
+        if (!isWeekday || hour >= 16) {
+            // Market closed, calculate hours until next open
+            var nextOpen = new Date(estNow);
+            if (hour >= 16) {
+                // After close, next day
+                nextOpen.setDate(nextOpen.getDate() + 1);
+            }
+            // If weekend, go to Monday
+            while (nextOpen.getDay() === 0 || nextOpen.getDay() === 6) {
+                nextOpen.setDate(nextOpen.getDate() + 1);
+            }
+            nextOpen.setHours(9, 30, 0, 0);
+            var hoursUntil = Math.round((nextOpen - estNow) / (1000 * 60 * 60));
+            return { time: '~' + hoursUntil + 'h', status: 'MARKET CLOSED', color: '#ef4444' };
+        } else if (hour < 9) {
+            // Before open
+            var minsUntil = (9 * 60 + 30) - (hour * 60 + estNow.getMinutes());
+            return { time: '~' + minsUntil + 'm', status: 'PRE-MARKET', color: '#f59e0b' };
+        } else {
+            // Market open, scanning every 15 min
+            return { time: '~15 min', status: 'SCANNING', color: '#60a5fa' };
+        }
+    }
+}
+
 // Render leaderboard
 function renderLeaderboard(data) {
     var algorithms = data.algorithms.slice();
-    
+
     if (currentCategory !== 'all') {
         algorithms = algorithms.filter(function(a) { return a.category === currentCategory; });
     }
-    
+
     algorithms.sort(function(a, b) {
         switch(currentSort) {
             case 'return': return b.totalReturn - a.totalReturn;
@@ -97,14 +150,14 @@ function renderLeaderboard(data) {
             default: return b.totalReturn - a.totalReturn;
         }
     });
-    
+
     var tbody = document.getElementById('leaderboardBody');
-    
+
     if (algorithms.length === 0) {
         tbody.innerHTML = '<tr><td colspan="10" class="loading-cell">No algorithms found for this category.</td></tr>';
         return;
     }
-    
+
     var isLive = currentData && currentData.dataType === 'FORWARD_TEST';
 
     tbody.innerHTML = algorithms.map(function(algo, index) {
@@ -116,7 +169,14 @@ function renderLeaderboard(data) {
 
         var statusCol = '';
         if (isLive && !hasTraded) {
-            statusCol = '<span style="color: #60a5fa; font-size: 11px;" title="' + (algo.nextAction || 'Scanning') + '">🔍 Scanning</span>';
+            var scanInfo = getNextScanTime(algo);
+            var icon = scanInfo.status === '24/7 ACTIVE' ? '🟢' :
+                       scanInfo.status === 'SCANNING' ? '🔍' :
+                       scanInfo.status === 'PRE-MARKET' ? '⏰' : '🔴';
+            statusCol = '<div style="text-align: left;">' +
+                '<div style="color: ' + scanInfo.color + '; font-size: 11px; font-weight: 600;">' + icon + ' ' + scanInfo.status + '</div>' +
+                '<div style="color: #8888aa; font-size: 10px;">Next: ' + scanInfo.time + '</div>' +
+                '</div>';
         } else {
             var sparklineData = (algo.history || []).slice(-7).map(function(h) { return h.value; });
             if (sparklineData.length >= 2 && sparklineData[0] > 0) {
