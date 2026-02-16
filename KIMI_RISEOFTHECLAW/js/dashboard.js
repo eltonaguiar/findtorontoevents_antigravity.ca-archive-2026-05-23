@@ -172,6 +172,7 @@ function renderLeaderboard(data) {
 
 // Render active picks - ONLY real trades (no fakes)
 function renderActivePicks(data) {
+    console.log('[Dashboard] renderActivePicks called - dataType:', data.dataType, 'picks:', data.activePicks ? data.activePicks.length : 0);
     var tbody = document.getElementById('picksBody');
     var picks = (data.activePicks || []).slice();
     var isLive = data.dataType === 'FORWARD_TEST';
@@ -193,6 +194,8 @@ function renderActivePicks(data) {
                    p.algorithm.toLowerCase().indexOf(searchTerm) !== -1;
         });
     }
+
+    console.log('[Dashboard] After filters - picks remaining:', picks.length);
 
     if (picks.length === 0) {
         var msg = '';

@@ -3,7 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <title>Kimi's Claw 🐾 | Algorithm Battle Arena (LIVE)</title>
+    <!-- v2.0 - REAL DATABASE DATA - NO DEMO -->
     <style>
         :root {
             --bg-dark: #0a0a0f;
@@ -443,7 +447,7 @@
 // Fetch real data from API
 async function loadData() {
     try {
-        const response = await fetch('api/competition.php?action=dashboard');
+        const response = await fetch('api/competition.php?action=dashboard&_v=' + Date.now());
         const data = await response.json();
         
         if (data.ok && data.algorithms) {

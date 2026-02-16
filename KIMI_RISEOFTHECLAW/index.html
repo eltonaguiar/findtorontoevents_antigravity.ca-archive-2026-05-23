@@ -21,9 +21,9 @@
                             Algorithm Battle Royale
                             <span id="dataSourceBadge" style="background: #3b82f6; color: #ffffff; padding: 2px 8px; border-radius: 4px; font-size: 11px; margin-left: 8px; font-weight: 600; cursor: help;" title="Click for data audit trail">🔴 LIVE DATA</span>
                         </p>
-                        <div style="margin-top: 4px; font-size: 11px; color: #8888aa; display: flex; gap: 4px;">
-                            <button id="btnLiveMode" onclick="setDataMode('live')" class="mode-toggle-btn active" style="background: #3b82f6; border: 1px solid #3b82f6; color: #ffffff; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 10px; font-weight: 600; transition: all 0.2s;">LIVE</button>
-                            <button id="btnBacktestMode" onclick="setDataMode('backtest')" class="mode-toggle-btn" style="background: transparent; border: 1px solid #22c55e; color: #22c55e; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 10px; font-weight: 600; transition: all 0.2s;">BACK-TEST</button>
+                        <div style="margin-top: 4px; font-size: 11px; color: #8888aa; display: flex; gap: 6px;">
+                            <button id="btnLiveMode" onclick="setDataMode('live')" class="mode-toggle-btn" style="background: #3b82f6; border: 2px solid #3b82f6; color: #ffffff; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 11px; font-weight: 700; transition: all 0.2s; box-shadow: 0 2px 8px rgba(59,130,246,0.4);">🔴 LIVE</button>
+                            <button id="btnBacktestMode" onclick="setDataMode('backtest')" class="mode-toggle-btn" style="background: transparent; border: 2px solid #f59e0b; color: #f59e0b; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 11px; font-weight: 700; transition: all 0.2s;">📊 BACK-TEST</button>
                         </div>
                     </div>
                 </div>
@@ -205,15 +205,18 @@
                             <th>Symbol</th>
                             <th>Algorithm</th>
                             <th>Category</th>
+                            <th>Entry Date (EST)</th>
                             <th>Entry Price</th>
                             <th>Current Price</th>
                             <th>P&L %</th>
+                            <th>P&L $</th>
                             <th>Days Held</th>
                             <th>Signal</th>
+                            <th>Reason</th>
                         </tr>
                     </thead>
                     <tbody id="picksBody">
-                        <tr><td colspan="8" class="loading-cell">Loading picks...</td></tr>
+                        <tr><td colspan="11" class="loading-cell">Loading picks...</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -264,11 +267,15 @@
 
     <style>
         /* Mode toggle button styles */
-        #btnLiveMode.active,
-        #btnBacktestMode.active {
-            background: currentColor !important;
-            color: #0a0a12 !important;
-            font-weight: 600;
+        .mode-toggle-btn {
+            transition: all 0.2s ease;
+        }
+        .mode-toggle-btn:hover {
+            opacity: 0.85;
+            transform: translateY(-1px);
+        }
+        .mode-toggle-btn:active {
+            transform: translateY(0);
         }
     </style>
 </body>

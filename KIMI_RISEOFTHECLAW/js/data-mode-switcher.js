@@ -54,15 +54,21 @@ function updateModeToggle() {
     if (currentDataMode === DATA_MODES.LIVE) {
         liveBtn.style.background = '#3b82f6';
         liveBtn.style.color = '#ffffff';
+        liveBtn.style.borderColor = '#3b82f6';
+        liveBtn.style.boxShadow = '0 2px 8px rgba(59,130,246,0.4)';
         backtestBtn.style.background = 'transparent';
         backtestBtn.style.color = '#f59e0b';
         backtestBtn.style.borderColor = '#f59e0b';
+        backtestBtn.style.boxShadow = 'none';
     } else {
         liveBtn.style.background = 'transparent';
         liveBtn.style.color = '#3b82f6';
+        liveBtn.style.borderColor = '#3b82f6';
+        liveBtn.style.boxShadow = 'none';
         backtestBtn.style.background = '#f59e0b';
         backtestBtn.style.color = '#0a0a12';
         backtestBtn.style.borderColor = '#f59e0b';
+        backtestBtn.style.boxShadow = '0 2px 8px rgba(245,158,11,0.4)';
     }
 }
 
@@ -138,6 +144,9 @@ async function fetchLiveData() {
         });
 
         updateLaunchStatusBanner(activePicks.length === 0);
+
+        console.log('[ModeSwitcher] fetchLiveData returning', activePicks.length, 'active picks');
+        if (activePicks.length > 0) console.log('[ModeSwitcher] Sample pick:', activePicks[0]);
 
         return {
             dataType: 'FORWARD_TEST',
