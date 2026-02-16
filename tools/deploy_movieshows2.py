@@ -31,7 +31,7 @@ if _env_file.exists():
     if "FTP_HOST" in os.environ and "FTP_SERVER" not in os.environ:
         os.environ.setdefault("FTP_SERVER", os.environ["FTP_HOST"])
 
-REMOTE_BASE = "findtorontoevents.ca/movieshows2"
+REMOTE_BASE = "findtorontoevents.ca/MOVIESHOWS2"
 
 # Files to deploy (relative to TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS2/)
 FILES_TO_DEPLOY = [
