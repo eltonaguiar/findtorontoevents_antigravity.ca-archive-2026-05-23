@@ -1,0 +1,142 @@
+name: MOVIESHOWS Database Integrity Check
+
+on:
+  schedule:
+    # Run weekly on Sundays at 4:00 AM UTC (11:00 PM EST Saturday)
+    - cron: '0 4 * * 0'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Operation mode'
+        required: false
+        default: 'check'
+        type: choice
+        options:
+          - check
+          - fix-ids
+          - fix-ratings
+          - sync-metadata
+          - verify-youtube
+          - full-repair
+      limit:
+        description: 'Number of records to process'
+        required: false
+        default: '100'
+        type: string
+
+jobs:
+  database-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: |
+          cd MOVIESHOWS
+          npm install
+
+      - name: Run Database Integrity Check
+        if: github.event.inputs.mode == 'check' || github.event.inputs.mode == ''
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+        run: |
+          cd MOVIESHOWS
+          node database_integrity_check.js --detailed --export 2>&1 | tee integrity_report.txt
+          
+          # Show summary
+          echo "=== INTEGRITY CHECK SUMMARY ==="
+          cat integrity_report.txt | tail -50
+
+      - name: Fix Missing TMDB/IMDB IDs
+        if: github.event.inputs.mode == 'fix-ids' || github.event.inputs.mode == 'full-repair'
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: |
+          cd MOVIESHOWS
+          LIMIT="${{ github.event.inputs.limit || '100' }}"
+          echo "Fixing up to $LIMIT movies with missing IDs..."
+          node fix_database_gaps.js --mode=fix-ids --tmdb-key="$TMDB_API_KEY" --limit="$LIMIT"
+
+      - name: Sync TMDB Metadata
+        if: github.event.inputs.mode == 'sync-metadata' || github.event.inputs.mode == 'full-repair'
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: |
+          cd MOVIESHOWS
+          LIMIT="${{ github.event.inputs.limit || '100' }}"
+          echo "Syncing TMDB metadata for up to $LIMIT movies..."
+          node fix_database_gaps.js --mode=sync-tmdb --tmdb-key="$TMDB_API_KEY" --limit="$LIMIT"
+
+      - name: Fix Missing Ratings
+        if: github.event.inputs.mode == 'fix-ratings' || github.event.inputs.mode == 'full-repair'
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          OMDB_API_KEY: ${{ secrets.OMDB_API_KEY }}
+        run: |
+          cd MOVIESHOWS
+          LIMIT="${{ github.event.inputs.limit || '100' }}"
+          echo "Fetching missing ratings for up to $LIMIT movies..."
+          node fix_database_gaps.js --mode=fix-ratings --omdb-key="$OMDB_API_KEY" --limit="$LIMIT"
+
+      - name: Verify YouTube Trailers
+        if: github.event.inputs.mode == 'verify-youtube' || github.event.inputs.mode == 'full-repair'
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+        run: |
+          cd MOVIESHOWS
+          LIMIT="${{ github.event.inputs.limit || '50' }}"
+          echo "Verifying YouTube trailers (browser-based)..."
+          npx playwright install chromium
+          node fix_database_gaps.js --mode=verify-youtube --limit="$LIMIT"
+
+      - name: Upload Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-integrity-report
+          path: |
+            MOVIESHOWS/integrity_report.txt
+            MOVIESHOWS/*.json
+          retention-days: 30
+
+      - name: Commit Changes Log
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          
+          # Add any generated reports
+          git add MOVIESHOWS/*.json || true
+          git add MOVIESHOWS/*.txt || true
+          
+          if git diff --staged --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "chore: Database integrity check results [$(date +%Y-%m-%d)]"
+            git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:main
+          fi

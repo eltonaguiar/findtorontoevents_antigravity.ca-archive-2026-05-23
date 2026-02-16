@@ -11,14 +11,14 @@ $showsToTag = array(
     array(
         'search' => 'Snake Killer',
         'providers' => array(
-            array('id' => '119', 'name' => 'Amazon Prime Video', 'logo' => 'https://image.tmdb.org/t/p/original/emthp39XA2YScoYL1p0sdbAH2WA.jpg')
+            array('id' => '9', 'name' => 'Prime Video', 'logo' => 'https://image.tmdb.org/t/p/original/emthp39XA2YScoYL1p0sdbAH2WA.jpg', 'priority' => 2)
         )
     ),
     array(
         'search' => 'Take That',
         'providers' => array(
-            array('id' => '8', 'name' => 'Netflix', 'logo' => 'https://image.tmdb.org/t/p/original/pbpMk2JmcoNnQwx5JGpXngfoWtp.jpg'),
-            array('id' => '119', 'name' => 'Amazon Prime Video', 'logo' => 'https://image.tmdb.org/t/p/original/emthp39XA2YScoYL1p0sdbAH2WA.jpg')
+            array('id' => '8', 'name' => 'Netflix', 'logo' => 'https://image.tmdb.org/t/p/original/pbpMk2JmcoNnQwx5JGpXngfoWtp.jpg', 'priority' => 1),
+            array('id' => '9', 'name' => 'Prime Video', 'logo' => 'https://image.tmdb.org/t/p/original/emthp39XA2YScoYL1p0sdbAH2WA.jpg', 'priority' => 2)
         )
     )
 );
@@ -66,7 +66,7 @@ foreach ($showsToTag as $item) {
                 $provider['id'],
                 $provider['name'],
                 $provider['logo'],
-                $provider['id']
+                $provider['priority']
             ));
             echo "    ✅ Added: {$provider['name']}\n";
         }

@@ -5,6 +5,21 @@
 header('Content-Type: text/plain');
 require_once 'db-config.php';
 
+// Provider display priority mapping
+function getProviderPriority($providerId) {
+    $priorityMap = array(
+        '8' => 1,    // Netflix
+        '9' => 2,    // Prime Video
+        '337' => 3,  // Disney+
+        '350' => 4,  // Apple TV+
+        '1899' => 5, // Max
+        '531' => 6,  // Paramount+
+        '15' => 7,   // Hulu
+        '230' => 8   // Crave
+    );
+    return isset($priorityMap[(string)$providerId]) ? $priorityMap[(string)$providerId] : 99;
+}
+
 $pdo = getDbConnection();
 
 // Find Fallout
@@ -69,7 +84,7 @@ foreach ($movies as $movie) {
                 $provider['provider_id'],
                 $provider['provider_name'],
                 $provider['logo_path'] ? 'https://image.tmdb.org/t/p/original' . $provider['logo_path'] : null,
-                $provider['provider_id']
+                getProviderPriority($provider['provider_id'])
             ));
         }
         echo implode(', ', $tmdbProviders) . " ✅ ADDED\n";

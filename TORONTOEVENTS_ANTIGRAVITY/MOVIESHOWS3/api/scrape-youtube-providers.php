@@ -13,6 +13,21 @@ require_once 'db-config.php';
 
 define('YOUTUBE_API_KEY', 'AIzaSyBjZruHqjPi2I5XEkpfoNMO5LY-8pzbvgs'); // YouTube Data API v3
 
+// Provider display priority mapping (1-10, not raw IDs)
+function getProviderPriority($providerId) {
+    $priorityMap = array(
+        '8' => 1,    // Netflix
+        '9' => 2,    // Prime Video
+        '337' => 3,  // Disney+
+        '350' => 4,  // Apple TV+
+        '1899' => 5, // Max
+        '531' => 6,  // Paramount+
+        '15' => 7,   // Hulu
+        '230' => 8   // Crave
+    );
+    return isset($priorityMap[$providerId]) ? $priorityMap[$providerId] : 99;
+}
+
 $PROVIDER_PATTERNS = array(
     '8' => array(
         'name' => 'Netflix',
@@ -143,7 +158,7 @@ function extractProvidersFromDescription($description, $patterns) {
 function updateMovieProviders($pdo, $movieId, $providers) {
     foreach ($providers as $provider) {
         try {
-            $priority = is_numeric($provider['id']) ? intval($provider['id']) : 99;
+            $priority = getProviderPriority($provider['id']);
 
             $stmt = $pdo->prepare("
                 INSERT INTO streaming_providers

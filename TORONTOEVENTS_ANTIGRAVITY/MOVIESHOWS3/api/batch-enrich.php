@@ -45,6 +45,23 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 require_once 'db-config.php';
 
+// Provider display priority mapping (1-10, not raw IDs)
+function getProviderPriority($providerId) {
+    $priorityMap = array(
+        '8' => 1,    // Netflix
+        '9' => 2,    // Prime Video
+        '337' => 3,  // Disney+
+        '350' => 4,  // Apple TV+
+        '1899' => 5, // Max
+        '531' => 6,  // Paramount+
+        '15' => 7,   // Hulu
+        '230' => 8,  // Crave
+        '384' => 9,  // HBO Max (legacy)
+        '2' => 10    // Apple iTunes
+    );
+    return isset($priorityMap[$providerId]) ? $priorityMap[$providerId] : 99;
+}
+
 $pdo = getDbConnection();
 if (!$pdo) {
     echo json_encode(array('success' => false, 'error' => 'Database connection failed'));
@@ -108,7 +125,7 @@ foreach ($updates as $update) {
                 $providerId = isset($provider['id']) ? $provider['id'] : '';
                 $providerName = isset($provider['name']) ? $provider['name'] : '';
                 $providerLogo = isset($provider['logo']) ? $provider['logo'] : '';
-                $priority = is_numeric($providerId) ? intval($providerId) : 99;
+                $priority = getProviderPriority($providerId);
 
                 if ($providerId === '' || $providerName === '') continue;
 

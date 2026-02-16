@@ -21,14 +21,14 @@ def list_ftp_recursive(ftp, path, prefix="", depth=0, max_depth=10):
     except: pass
     return out
 
-def collect_names(ftp, path, depth=0, max_depth=8):
+def collect_names(ftp, path, depth=0, max_depth=2):
     names = []
     if depth > max_depth: return names
     try:
         ftp.cwd(path)
         for name in ftp.nlst():
             if name in (".", ".."): continue
-            rel = path.replace("/findtorontoevents.ca", "").strip("/")
+            rel = path.replace("findtorontoevents.ca", "").strip("/")
             names.append((rel + "/" + name) if rel else name)
             try:
                 c = path + "/" + name if not path.endswith("/") else path + name
@@ -47,13 +47,22 @@ def main():
              "fast_validator_CLAUDECODE_Feb152026.py", "rapid_signal_generator.py",
              "strategy_ranker_CLAUDECODE_Feb152026.py", "test_runner_CLAUDECODE_Feb152026.py"]
     print("Connecting to " + s + "...")
-    ftp = FTP(s, u, p)
+    ftp = FTP(s, u, p, timeout=30)
     try:
         print("\n" + "="*60); print("1. /htdocs/rapid_validation/"); print("="*60)
-        for L in list_ftp_recursive(ftp, "/htdocs/rapid_validation"): print(L)
+        for L in list_ftp_recursive(ftp, "htdocs/rapid_validation"): print(L)
+        try: ftp.cwd("/")
+        except Exception:
+            try: ftp.cwd(".."); ftp.cwd("..")
+            except: pass
         print("\n" + "="*60); print("2. /findtorontoevents.ca/"); print("="*60)
-        for L in list_ftp_recursive(ftp, "/findtorontoevents.ca", "", 0, 4): print(L)
-        all_n = set(collect_names(ftp, "/findtorontoevents.ca"))
+        try:
+            ftp.cwd("findtorontoevents.ca")
+            for name in sorted(ftp.nlst()):
+                if name not in (".", ".."): print(name)
+            ftp.cwd("..")
+        except Exception as e: print("[Error: " + str(e) + "]")
+        all_n = set(collect_names(ftp, "findtorontoevents.ca"))
         print("\n" + "="*60); print("3. Check specific files/dirs"); print("="*60)
         for n in check:
             found = any(x == n or x.startswith(n + "/") for x in all_n)

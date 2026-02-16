@@ -37,14 +37,14 @@ $found = 0;
 
 // Provider patterns
 $providers = array(
-    'Netflix' => array('id' => '8', 'patterns' => array('netflix', 'only on netflix', 'netflix original')),
-    'Amazon Prime Video' => array('id' => '119', 'patterns' => array('prime video', 'amazon prime', 'primevideo')),
-    'Disney+' => array('id' => '337', 'patterns' => array('disney+', 'disney plus', 'disneyplus')),
-    'Apple TV+' => array('id' => '350', 'patterns' => array('apple tv+', 'apple tv plus')),
-    'Max' => array('id' => '1899', 'patterns' => array('max original', 'hbo max', 'streaming on max')),
-    'Paramount+' => array('id' => '531', 'patterns' => array('paramount+', 'paramount plus')),
-    'Hulu' => array('id' => '15', 'patterns' => array('hulu original', 'streaming on hulu')),
-    'Crave' => array('id' => '230', 'patterns' => array('crave original', 'streaming on crave'))
+    'Netflix' => array('id' => '8', 'patterns' => array('netflix', 'only on netflix', 'netflix original'), 'priority' => 1),
+    'Prime Video' => array('id' => '9', 'patterns' => array('prime video', 'amazon prime', 'primevideo'), 'priority' => 2),
+    'Disney+' => array('id' => '337', 'patterns' => array('disney+', 'disney plus', 'disneyplus'), 'priority' => 3),
+    'Apple TV+' => array('id' => '350', 'patterns' => array('apple tv+', 'apple tv plus', 'apple tv'), 'priority' => 4),
+    'Max' => array('id' => '1899', 'patterns' => array('max original', 'hbo max', 'streaming on max'), 'priority' => 5),
+    'Paramount+' => array('id' => '531', 'patterns' => array('paramount+', 'paramount plus'), 'priority' => 6),
+    'Hulu' => array('id' => '15', 'patterns' => array('hulu original', 'streaming on hulu'), 'priority' => 7),
+    'Crave' => array('id' => '230', 'patterns' => array('crave original', 'streaming on crave'), 'priority' => 8)
 );
 
 foreach ($movies as $movie) {
@@ -92,7 +92,8 @@ foreach ($movies as $movie) {
             if (strpos($combined, $pattern) !== false) {
                 $found_providers[] = array(
                     'name' => $provider_name,
-                    'id' => $provider_data['id']
+                    'id' => $provider_data['id'],
+                    'priority' => $provider_data['priority']
                 );
                 break;
             }
@@ -124,7 +125,7 @@ foreach ($movies as $movie) {
                 $provider['id'],
                 $provider['name'],
                 $logo,
-                $provider['id']
+                $provider['priority']
             ));
         }
 
