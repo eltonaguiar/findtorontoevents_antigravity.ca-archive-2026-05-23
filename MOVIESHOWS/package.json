@@ -1,17 +1,24 @@
 {
   "name": "movieshows",
   "version": "1.0.0",
-  "description": "",
+  "description": "Movie and TV Show database management with metadata enrichment",
   "main": "populate_db.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "setup": "node setup.js",
+    "enrich": "node enrich_metadata.js",
+    "verify-youtube": "node enrich_metadata.js --mode=verify-youtube",
+    "sync-tmdb": "node enrich_metadata.js --mode=sync-tmdb",
+    "fetch-ratings": "node enrich_metadata.js --mode=fetch-ratings",
+    "full-enrich": "node enrich_metadata.js --mode=full-enrich"
   },
-  "keywords": [],
+  "keywords": ["movies", "tv", "metadata", "tmdb", "imdb"],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
     "basic-ftp": "^5.1.0",
-    "mysql2": "^3.16.3"
+    "mysql2": "^3.16.3",
+    "playwright": "^1.50.0"
   }
 }
