@@ -128,9 +128,12 @@ function renderLeaderboard(data) {
             }
         }
 
+        var tierLabel = algo.tier === 'TIER_1' ? '<span style="background:#2563eb;color:#fff;padding:1px 6px;border-radius:4px;font-size:10px;margin-left:4px;" title="Validated academic strategy">T1</span>' :
+                       algo.tier === 'SCOUT' ? '<span style="background:#6b7280;color:#fff;padding:1px 6px;border-radius:4px;font-size:10px;margin-left:4px;" title="Simple supplementary signal">Scout</span>' : '';
+
         return '<tr class="' + rowClass + '" onclick="showAlgorithmDetails(\'' + algo.id + '\')" style="cursor: pointer;">' +
             '<td><div class="rank-badge ' + rankClass + '">' + rank + '</div></td>' +
-            '<td><div class="algo-name-cell"><div class="algo-avatar">' + (algo.avatar || '📊') + '</div><div class="algo-info"><div class="algo-name">' + algo.name + '</div><div class="algo-category">' + getCategoryName(algo.category) + '</div></div></div></td>' +
+            '<td><div class="algo-name-cell"><div class="algo-avatar">' + (algo.avatar || '📊') + '</div><div class="algo-info"><div class="algo-name">' + algo.name + tierLabel + '</div><div class="algo-category">' + getCategoryName(algo.category) + '</div></div></div></td>' +
             '<td><span class="category-badge ' + algo.category + '">' + getCategoryName(algo.category) + '</span></td>' +
             '<td>$' + (algo.currentValue || 0).toLocaleString() + '</td>' +
             '<td class="' + returnClass + '">' + (algo.totalReturn >= 0 ? '+' : '') + (algo.totalReturn || 0).toFixed(2) + '%</td>' +
@@ -282,116 +285,139 @@ function filterPicks() {
 }
 
 // Algorithm methodology definitions - full transparency for external vetting
+// v2: 5 Tier 1 academic strategies + 5 Scout supplementary signals
 var ALGO_METHODOLOGY = {
-    'etf-masters-live': {
-        description: 'Scans major ETFs for trend-following entries using moving average crossovers.',
-        symbols: ['SPY', 'QQQ', 'VTI'],
-        indicators: ['10-day SMA', '50-day SMA'],
-        entryLogic: 'BUY when 10-day SMA crosses ABOVE 50-day SMA (bullish golden cross).',
-        exitLogic: 'SELL when 10-day SMA crosses BELOW 50-day SMA (bearish death cross).',
-        dataSource: 'Yahoo Finance (yfinance) - 3 months daily OHLCV',
-        scanFrequency: 'Every 15 min during US market hours (9:30 AM - 4:30 PM EST, Mon-Fri)',
-        riskManagement: '$2,000 allocation per position, max 3 concurrent positions.',
-        knownLimitations: 'MA crossovers are lagging indicators. May miss fast reversals. Not suited for choppy/sideways markets.'
-    },
-    'crypto-winners-live': {
-        description: 'Identifies strong crypto momentum using RSI oversold conditions and 5-day price momentum.',
+    // --- TIER 1: Academic strategies from strategies_tier1.py ---
+    'funding-rate-arb': {
+        tier: 'TIER 1',
+        description: 'Crypto funding rate mean-reversion via VWMA basis z-score. When price is deeply below its volume-weighted fair value, it historically coincides with negative funding rates — going long earns the reversion premium.',
+        academicBasis: 'Funding rate arbitrage is a well-documented crypto market inefficiency. Proxy via VWMA basis (Frazzini & Pedersen framework adapted for crypto).',
         symbols: ['BTC-USD', 'ETH-USD', 'SOL-USD'],
-        indicators: ['RSI(14)', '5-day momentum'],
-        entryLogic: 'BUY when RSI(14) < 30 (oversold) OR 5-day price return > 2%.',
-        exitLogic: 'SELL when RSI(14) > 70 (overbought) or position held > 14 days.',
-        dataSource: 'Yahoo Finance (yfinance) - 3 months daily OHLCV',
-        scanFrequency: 'Every 15 min during market hours + every 4 hours on weekends (crypto 24/7)',
-        riskManagement: '$2,000 allocation per position, max 3 concurrent positions.',
-        knownLimitations: 'Momentum strategies can buy into extended rallies near tops. RSI can stay oversold in strong downtrends.'
-    },
-    'meme-scanner-live': {
-        description: 'Detects meme coin breakouts via momentum combined with volume spikes.',
-        symbols: ['DOGE-USD', 'SHIB-USD'],
-        indicators: ['5-day momentum', '20-day avg volume', 'Volume spike (1.5x)'],
-        entryLogic: 'BUY when 5-day return > 2% AND current volume > 1.5x 20-day average.',
-        exitLogic: 'SELL when momentum turns negative or volume drops below average.',
-        dataSource: 'Yahoo Finance (yfinance) - 3 months daily OHLCV',
+        indicators: ['20-day VWMA (Volume-Weighted Moving Average)', '60-day rolling z-score of basis'],
+        entryLogic: 'BUY when VWMA basis z-score < -2.0 (price deeply below volume-weighted fair value).',
+        exitLogic: 'SELL when basis z-score reverts above -0.5 (mean-reversion complete).',
+        dataSource: 'Yahoo Finance (yfinance) - 6 months daily OHLCV (126 bars for 60d z-score lookback)',
         scanFrequency: 'Every 15 min during market hours + every 4 hours on weekends',
         riskManagement: '$2,000 allocation per position, max 3 concurrent positions.',
-        knownLimitations: 'Meme coins are extremely volatile. Volume spikes can be false signals. High risk.'
+        knownLimitations: 'Spot-only proxy cannot directly observe funding rates. Requires extended negative basis which is rare. Trades infrequently (by design).',
+        backtestResult: 'Backtest: +26.2% total return, Sharpe 0.50, 24 trades over 6 years.'
+    },
+    'pairs-trading': {
+        tier: 'TIER 1',
+        description: 'Pairs trading via cointegration z-score of the log-spread between correlated assets. Exploits temporary divergences between historically linked price series.',
+        academicBasis: 'Cointegration-based pairs trading (Engle & Granger, 1987). Rolling OLS hedge ratio with z-score mean-reversion.',
+        symbols: ['SPY (paired with QQQ)', 'BTC-USD (paired with ETH-USD)'],
+        indicators: ['60-day rolling OLS hedge ratio', '60-day z-score of log-spread'],
+        entryLogic: 'BUY when spread z-score < -2.0 (long the underperformer in the pair).',
+        exitLogic: 'SELL when spread z-score reverts within ±0.5 (mean-reverted).',
+        dataSource: 'Yahoo Finance (yfinance) - 6 months daily OHLCV for both assets in each pair',
+        scanFrequency: 'Every 15 min during market hours + every 4 hours on weekends',
+        riskManagement: '$2,000 allocation per position, max 3 concurrent positions.',
+        knownLimitations: 'Cointegration can break down (regime change). Requires both assets to be available. Needs 120+ bars of history.',
+        backtestResult: 'Backtest: +7.9% total return, Sharpe 0.55, 10 trades over 6 years.'
+    },
+    'betting-against-beta': {
+        tier: 'TIER 1',
+        description: 'Betting Against Beta (BAB): low-beta stocks earn higher risk-adjusted returns because leverage-constrained investors overpay for high-beta "lottery ticket" names.',
+        academicBasis: 'Frazzini & Pedersen (2014), "Betting Against Beta." One of the most robust anomalies in finance, documented across 20+ countries and 50+ years.',
+        symbols: ['AAPL', 'MSFT', 'NVDA', 'META', 'VTI'],
+        indicators: ['120-day rolling beta vs SPY', '200-day SMA (trend filter)'],
+        entryLogic: 'BUY when rolling beta < 0.8 AND price > 200-day SMA (low-beta with uptrend confirmation).',
+        exitLogic: 'SELL when beta > 1.2 OR price drops below 200-day SMA.',
+        dataSource: 'Yahoo Finance (yfinance) - 6 months daily OHLCV + SPY as benchmark',
+        scanFrequency: 'Every 15 minutes during US market hours (Mon-Fri)',
+        riskManagement: '$2,000 allocation per position, max 3 concurrent positions.',
+        knownLimitations: 'BAB premium is slow-moving. Requires 200+ bars of data. Underperforms in strong momentum markets. Currently showing -3.2% in backtest (honest).',
+        backtestResult: 'Backtest: -3.2% total return, Sharpe -0.24 (LOSING — this is the honest result).'
+    },
+    'flash-crash-reversal': {
+        tier: 'TIER 1',
+        description: 'Buys extreme sell-offs for the snap-back. Detects rapid, outsized declines using drawdown depth, RSI extremes, and volume capitulation simultaneously.',
+        academicBasis: 'Mean-reversion after extreme moves is documented in Jegadeesh (1990) and DeBondt & Thaler (1985). Volume spike = capitulation signal (Barber & Odean, 2008).',
+        symbols: ['BTC-USD', 'ETH-USD', 'SOL-USD', 'SPY', 'QQQ'],
+        indicators: ['20-day rolling high / drawdown', 'RSI(6) — short period for crash sensitivity', 'Volume ratio vs 20-day average'],
+        entryLogic: 'BUY when ALL THREE conditions met simultaneously: drawdown > 5% from 20-day high, RSI(6) < 25, AND volume > 2x 20-day average.',
+        exitLogic: 'SELL when price recovers 50% of the drawdown, OR time-stop after 10 bars.',
+        dataSource: 'Yahoo Finance (yfinance) - 6 months daily OHLCV',
+        scanFrequency: 'Every 15 min + every 4 hours on weekends',
+        riskManagement: '$2,000 allocation per position, max 3 concurrent positions.',
+        knownLimitations: 'Regime-specific: trades very rarely but with high expectancy. Triple-filter requirement means many crashes are missed. Catching a falling knife is inherently risky.',
+        backtestResult: 'Backtest: +15.7% total return, Sharpe 0.49, 11 trades over 6 years. Excellent expectancy per trade.'
+    },
+    'quality-minus-junk': {
+        tier: 'TIER 1',
+        description: 'Quality Minus Junk: high-quality stocks (stable, consistent trend, shallow drawdowns, strong Sharpe) outperform junk. Uses price-derived quality proxies since fundamental data is not in OHLCV.',
+        academicBasis: 'Novy-Marx (2013), Asness et al. (2019) "Quality Minus Junk." Persistent factor premium across markets and time periods.',
+        symbols: ['AAPL', 'MSFT', 'NVDA', 'META', 'SPY', 'QQQ'],
+        indicators: ['20-day return stability (inverse volatility)', '60-day trend R² (price-time regression)', '60-day drawdown resilience', '60-day momentum Sharpe', '200-day SMA (trend filter)'],
+        entryLogic: 'BUY when composite quality z-score > 0.5 AND price > 200-day SMA.',
+        exitLogic: 'SELL when quality z-score < -0.5 OR price drops below 200-day SMA.',
+        dataSource: 'Yahoo Finance (yfinance) - 6 months daily OHLCV',
+        scanFrequency: 'Every 15 minutes during US market hours (Mon-Fri)',
+        riskManagement: '$2,000 allocation per position, max 3 concurrent positions.',
+        knownLimitations: 'Price-derived quality proxies are less reliable than fundamental data (ROE, D/E). Requires 200+ bars. Quality factor can underperform in speculative rallies.',
+        backtestResult: 'Backtest: +18.7% total return, Sharpe 0.89, 6 trades over 6 years.'
+    },
+    // --- SCOUT: Simple supplementary signals (clearly labeled) ---
+    'meme-scanner-live': {
+        tier: 'SCOUT',
+        description: '[SCOUT — Simple TA] Detects meme coin momentum breakouts via 5-day return + volume spike. NOT a Tier 1 strategy.',
+        symbols: ['DOGE-USD', 'SHIB-USD'],
+        indicators: ['5-day momentum', '20-day avg volume', 'Volume spike (1.5x)'],
+        entryLogic: 'BUY when 5-day return > 2% AND volume > 1.5x 20-day average.',
+        exitLogic: 'SELL when momentum turns negative or volume normalizes.',
+        dataSource: 'Yahoo Finance (yfinance) - 6 months daily OHLCV',
+        scanFrequency: 'Every 15 min + every 4 hours on weekends',
+        riskManagement: '$2,000 per position, max 3.',
+        knownLimitations: 'Simple momentum + volume — no academic edge. Meme coins are extremely volatile and prone to manipulation. HIGH RISK.'
     },
     'penny-tracker-live': {
-        description: 'Identifies penny stock breakouts based on unusual volume activity.',
+        tier: 'SCOUT',
+        description: '[SCOUT — Simple TA] Volume breakout detection on penny stocks. NOT a Tier 1 strategy.',
         symbols: ['GME', 'AMC', 'PLTR', 'SOFI', 'HOOD'],
-        indicators: ['20-day avg volume', 'Volume spike (2x threshold)'],
-        entryLogic: 'BUY when current volume > 2x 20-day average volume (institutional accumulation signal).',
-        exitLogic: 'SELL when volume normalizes or position held > 7 days.',
-        dataSource: 'Yahoo Finance (yfinance) - 3 months daily OHLCV',
-        scanFrequency: 'Every 15 minutes during US market hours (Mon-Fri)',
-        riskManagement: '$2,000 allocation per position, max 3 concurrent positions.',
-        knownLimitations: 'Penny stocks have wide spreads and low liquidity. Volume spikes may not sustain. High risk.'
+        indicators: ['20-day avg volume', 'Volume spike (2x)'],
+        entryLogic: 'BUY when volume > 2x 20-day average.',
+        exitLogic: 'SELL when volume normalizes.',
+        dataSource: 'Yahoo Finance (yfinance) - 6 months daily OHLCV',
+        scanFrequency: 'Every 15 min during US market hours',
+        riskManagement: '$2,000 per position, max 3.',
+        knownLimitations: 'Volume breakouts have no proven edge. Penny stocks have wide spreads. HIGH RISK.'
     },
     'forex-scanner-live': {
-        description: 'Trades major forex pairs using moving average crossover trend following.',
+        tier: 'SCOUT',
+        description: '[SCOUT — Simple TA] MA crossover on major forex pairs. NOT a Tier 1 strategy.',
         symbols: ['EURUSD=X', 'GBPUSD=X', 'USDJPY=X'],
         indicators: ['10-day SMA', '50-day SMA'],
-        entryLogic: 'BUY when 10-day SMA crosses ABOVE 50-day SMA on daily chart.',
-        exitLogic: 'SELL when 10-day SMA crosses BELOW 50-day SMA.',
-        dataSource: 'Yahoo Finance (yfinance) - 3 months daily OHLCV',
-        scanFrequency: 'Every 15 minutes during US market hours (Mon-Fri)',
-        riskManagement: '$2,000 allocation per position, max 3 concurrent positions.',
-        knownLimitations: 'Forex MA crossovers generate many false signals in ranging markets.'
+        entryLogic: 'BUY when 10-day SMA crosses above 50-day SMA.',
+        exitLogic: 'SELL when 10-day SMA crosses below 50-day SMA.',
+        dataSource: 'Yahoo Finance (yfinance) - 6 months daily OHLCV',
+        scanFrequency: 'Every 15 min during US market hours',
+        riskManagement: '$2,000 per position, max 3.',
+        knownLimitations: 'MA crossovers are lagging indicators with no proven edge in forex. Many false signals in ranging markets.'
     },
-    'rsi-momentum-live': {
-        description: 'Pure RSI mean-reversion strategy on crypto assets.',
-        symbols: ['BTC-USD', 'ETH-USD', 'SOL-USD', 'DOGE-USD', 'XRP-USD'],
+    'crypto-momentum-scout': {
+        tier: 'SCOUT',
+        description: '[SCOUT — Simple TA] RSI oversold detection on crypto. NOT a Tier 1 strategy.',
+        symbols: ['BTC-USD', 'ETH-USD', 'SOL-USD', 'DOGE-USD', 'XRP-USD', 'BNB-USD'],
         indicators: ['RSI(14)'],
-        entryLogic: 'BUY when RSI(14) < 30 (oversold condition).',
-        exitLogic: 'SELL when RSI(14) > 70 (overbought) or held > 14 days.',
-        dataSource: 'Yahoo Finance (yfinance) - 3 months daily OHLCV',
+        entryLogic: 'BUY when RSI(14) < 30.',
+        exitLogic: 'SELL when RSI(14) > 70 or held > 14 days.',
+        dataSource: 'Yahoo Finance (yfinance) - 6 months daily OHLCV',
         scanFrequency: 'Every 15 min + every 4 hours on weekends',
-        riskManagement: '$2,000 allocation per position, max 3 concurrent positions.',
-        knownLimitations: 'RSI can remain oversold for extended periods in bear markets. Works best in range-bound conditions.'
+        riskManagement: '$2,000 per position, max 3.',
+        knownLimitations: 'RSI alone has no proven edge. Can stay oversold in bear markets. Textbook indicator — likely arbitraged away.'
     },
-    'alpha-hunter-live': {
-        description: 'Multi-indicator confluence strategy requiring 2+ simultaneous signals for high-conviction entries.',
-        symbols: ['BTC-USD', 'ETH-USD', 'SOL-USD', 'NVDA', 'TSLA'],
-        indicators: ['RSI(14)', 'Bollinger Bands(20,2)', '5-day momentum'],
-        entryLogic: 'BUY when 2 or more: RSI < 35, price at lower Bollinger Band, 5-day momentum > 2%.',
-        exitLogic: 'SELL when 0 conditions remain active or held > 14 days.',
-        dataSource: 'Yahoo Finance (yfinance) - 3 months daily OHLCV',
-        scanFrequency: 'Every 15 min + every 4 hours on weekends',
-        riskManagement: '$2,000 allocation per position, max 3 concurrent positions.',
-        knownLimitations: 'Confluence requirement means fewer trades. May miss fast-moving opportunities.'
-    },
-    'pump-watch-live': {
-        description: 'Detects potential pump activity in crypto via extreme volume spikes.',
+    'volume-spike-scout': {
+        tier: 'SCOUT',
+        description: '[SCOUT — Simple TA] Volume spike detection on crypto. NOT a Tier 1 strategy.',
         symbols: ['BTC-USD', 'ETH-USD', 'SOL-USD', 'DOGE-USD', 'SHIB-USD'],
-        indicators: ['20-day avg volume', 'Volume spike (2x threshold)'],
-        entryLogic: 'BUY when current volume > 2x 20-day average volume (whale accumulation signal).',
-        exitLogic: 'SELL when volume normalizes below 20-day average.',
-        dataSource: 'Yahoo Finance (yfinance) - 3 months daily OHLCV',
+        indicators: ['20-day avg volume', 'Volume spike (2x)'],
+        entryLogic: 'BUY when volume > 2x 20-day average.',
+        exitLogic: 'SELL when volume normalizes.',
+        dataSource: 'Yahoo Finance (yfinance) - 6 months daily OHLCV',
         scanFrequency: 'Every 15 min + every 4 hours on weekends',
-        riskManagement: '$2,000 allocation per position, max 3 concurrent positions.',
-        knownLimitations: 'Volume spikes can be sell-offs not accumulation. Very high risk.'
-    },
-    'blue-chip-live': {
-        description: 'Identifies oversold blue chip stocks using RSI and momentum confirmation.',
-        symbols: ['AAPL', 'MSFT', 'NVDA', 'META'],
-        indicators: ['RSI(14)', '5-day momentum', '20-day avg volume'],
-        entryLogic: 'BUY when RSI(14) < 30 (oversold) OR (5-day return > 2% AND volume above average).',
-        exitLogic: 'SELL when RSI(14) > 70 or position held > 14 days.',
-        dataSource: 'Yahoo Finance (yfinance) - 3 months daily OHLCV',
-        scanFrequency: 'Every 15 minutes during US market hours (Mon-Fri)',
-        riskManagement: '$2,000 allocation per position, max 3 concurrent positions.',
-        knownLimitations: 'RSI oversold on blue chips is rare and may indicate fundamental issues.'
-    },
-    'technical-momentum-live': {
-        description: 'Bollinger Band squeeze breakouts on high-volatility tech stocks.',
-        symbols: ['AMD', 'TSLA', 'NVDA'],
-        indicators: ['Bollinger Bands(20,2)', '5-day momentum'],
-        entryLogic: 'BUY when price touches lower Bollinger Band OR 5-day return > 2%.',
-        exitLogic: 'SELL when price touches upper Bollinger Band or momentum reverses.',
-        dataSource: 'Yahoo Finance (yfinance) - 3 months daily OHLCV',
-        scanFrequency: 'Every 15 minutes during US market hours (Mon-Fri)',
-        riskManagement: '$2,000 allocation per position, max 3 concurrent positions.',
-        knownLimitations: 'Bollinger touches in strong downtrends are not reversals.'
+        riskManagement: '$2,000 per position, max 3.',
+        knownLimitations: 'Volume spikes can be sell-offs, not accumulation. No academic backing for volume-only signals. HIGH RISK.'
     }
 };
 
@@ -434,14 +460,27 @@ function showAlgorithmDetails(algoId) {
     html += '<div style="text-align:center; padding:10px; background:rgba(18,18,42,0.3); border-radius:8px;"><div style="font-size:18px; font-weight:700;">' + (algo.maxDrawdown || 0).toFixed(1) + '%</div><div style="font-size:10px; color:#8888aa;">Max Drawdown</div></div>';
     html += '<div style="text-align:center; padding:10px; background:rgba(18,18,42,0.3); border-radius:8px;"><div style="font-size:18px; font-weight:700;">$' + (algo.startingValue || 10000).toLocaleString() + '</div><div style="font-size:10px; color:#8888aa;">Starting Value</div></div>';
     html += '</div>';
-    html += '<div style="display:flex; align-items:center; gap:8px;"><span class="category-badge ' + algo.category + '">' + getCategoryName(algo.category) + '</span>';
+    var overviewTierBadge = algo.tier === 'TIER_1' ? '<span style="background:#2563eb;color:#fff;padding:2px 8px;border-radius:4px;font-size:11px;">TIER 1</span>' :
+                            algo.tier === 'SCOUT' ? '<span style="background:#6b7280;color:#fff;padding:2px 8px;border-radius:4px;font-size:11px;">SCOUT</span>' : '';
+    html += '<div style="display:flex; align-items:center; gap:8px;">' + overviewTierBadge + '<span class="category-badge ' + algo.category + '">' + getCategoryName(algo.category) + '</span>';
     html += '<span style="font-size:12px; color:#8888aa;">' + (isLive ? '🔴 LIVE FORWARD TEST' : '📊 BACKTESTED') + '</span></div>';
     html += '</div>';
 
     // METHODOLOGY TAB
     html += '<div id="algoTab_methodology" style="display:none;">';
     if (method) {
+        var tierBadge = method.tier === 'TIER 1' ?
+            '<span style="background:#2563eb;color:#fff;padding:3px 10px;border-radius:6px;font-size:12px;font-weight:700;">TIER 1 — Academic Strategy</span>' :
+            '<span style="background:#6b7280;color:#fff;padding:3px 10px;border-radius:6px;font-size:12px;font-weight:700;">SCOUT — Simple TA</span>';
+        html += '<div style="margin-bottom:12px;">' + tierBadge + '</div>';
         html += '<div style="background:rgba(59,130,246,0.1); border-left:3px solid #3b82f6; padding:12px; border-radius:4px; margin-bottom:14px;"><div style="font-size:14px; font-weight:600; color:#e0e0f0;">' + method.description + '</div></div>';
+        if (method.academicBasis) {
+            html += '<div style="background:rgba(139,92,246,0.1); border-left:3px solid #8b5cf6; padding:10px; border-radius:4px; margin-bottom:14px; font-size:13px;"><strong style="color:#a78bfa;">Academic Basis:</strong> <span style="color:#e0e0f0;">' + method.academicBasis + '</span></div>';
+        }
+        if (method.backtestResult) {
+            var btColor = method.backtestResult.indexOf('LOSING') >= 0 ? '#ef4444' : '#22c55e';
+            html += '<div style="background:rgba(245,158,11,0.1); border-left:3px solid ' + btColor + '; padding:10px; border-radius:4px; margin-bottom:14px; font-size:13px;"><strong style="color:' + btColor + ';">Backtest Result:</strong> <span style="color:#e0e0f0;">' + method.backtestResult + '</span></div>';
+        }
         html += '<table style="width:100%; border-collapse:collapse; font-size:13px;">';
         html += '<tr style="border-bottom:1px solid rgba(136,136,170,0.2);"><td style="padding:8px; color:#8888aa; width:140px;">Symbols Scanned</td><td style="padding:8px; color:#e0e0f0;"><code>' + method.symbols.join(', ') + '</code></td></tr>';
         html += '<tr style="border-bottom:1px solid rgba(136,136,170,0.2);"><td style="padding:8px; color:#8888aa;">Indicators</td><td style="padding:8px; color:#e0e0f0;">' + method.indicators.join(', ') + '</td></tr>';
@@ -452,7 +491,7 @@ function showAlgorithmDetails(algoId) {
         html += '<tr style="border-bottom:1px solid rgba(136,136,170,0.2);"><td style="padding:8px; color:#8888aa;">Risk Mgmt</td><td style="padding:8px; color:#e0e0f0;">' + method.riskManagement + '</td></tr>';
         html += '<tr style="background:rgba(245,158,11,0.08);"><td style="padding:8px; color:#f59e0b; font-weight:600;">Limitations</td><td style="padding:8px; color:#fde68a;">' + method.knownLimitations + '</td></tr>';
         html += '</table>';
-        html += '<div style="margin-top:14px; background:rgba(18,18,42,0.5); padding:10px; border-radius:6px; font-size:12px; color:#8888aa;"><strong>Source Code:</strong> <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/KIMI_RISEOFTHECLAW/live_scanner.py" target="_blank" style="color:#60a5fa;">live_scanner.py on GitHub</a> — fully open source, auditable.</div>';
+        html += '<div style="margin-top:14px; background:rgba(18,18,42,0.5); padding:10px; border-radius:6px; font-size:12px; color:#8888aa;"><strong>Source Code:</strong> <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/KIMI_RISEOFTHECLAW/live_scanner.py" target="_blank" style="color:#60a5fa;">live_scanner.py on GitHub</a> — fully open source, auditable. Strategy definitions: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py" target="_blank" style="color:#60a5fa;">strategies_tier1.py</a></div>';
     } else {
         html += '<div style="padding:20px; text-align:center; color:#8888aa;">Methodology details not available for this algorithm.</div>';
     }

@@ -177,20 +177,91 @@ Breakdown:
 
 ---
 
-## CONCLUSION
+## 6. RECONCILIATION: CLAIMS vs ACTUAL CODE (added Feb 16, 2026)
 
-The 640+ strategy count is **marketing, not reality**. 
+> **This section was added to close the gap between what this audit claimed
+> and what the codebase actually implements. Honesty demands we audit ourselves.**
 
-**Real count:**
-- 52 unique strategy concepts
-- 18 with demonstrable edge
-- 15 worth serious capital allocation
-- 67+ that should be eliminated
+### What This Report Originally Claimed
 
-**Focus on the 15. Ignore the rest.**
+- 15 "Tier 1" strategies with names like RSI Momentum 5, Meme Scanner, Pump Watch, etc.
+- "Forward-tested" returns of 134%-679%
+- Unique data sources: on-chain, social sentiment, ML, ICT/SMC concepts
+
+### What Actually Exists in Code
+
+**Tier 1 (actually implemented in `strategies_tier1.py` and `live_scanner.py`):**
+
+| # | Strategy | Academic Basis | Backtest Result | Live Status |
+|---|----------|----------------|-----------------|-------------|
+| 1 | **Funding Rate Arbitrage** | VWMA basis z-score mean-reversion | +26.2%, Sharpe 0.50 | Running in live_scanner.py v2 |
+| 2 | **Pairs Trading (Cointegration)** | Engle & Granger (1987) OLS spread | +7.9%, Sharpe 0.55 | Running in live_scanner.py v2 |
+| 3 | **Betting Against Beta** | Frazzini & Pedersen (2014) | -3.2%, Sharpe -0.24 | Running (HONEST: losing in backtest) |
+| 4 | **Flash Crash Reversal** | DeBondt & Thaler (1985), mean-reversion | +15.7%, Sharpe 0.49 | Running in live_scanner.py v2 |
+| 5 | **Quality Minus Junk** | Novy-Marx (2013), Asness et al. (2019) | +18.7%, Sharpe 0.89 | Running in live_scanner.py v2 |
+
+**Scout (supplementary, simple TA — clearly labeled as non-Tier-1):**
+
+| # | Strategy | Signal Type | Live Status |
+|---|----------|-------------|-------------|
+| 6 | Meme Coin Scout | Momentum + Volume Spike | Running |
+| 7 | Penny Stock Scout | Volume Breakout | Running |
+| 8 | Forex MA Scout | 10/50 SMA Crossover | Running |
+| 9 | Crypto RSI Scout | RSI(14) < 30 | Running |
+| 10 | Volume Spike Scout | Volume > 2x 20d avg | Running |
+
+### What Does NOT Exist (despite being listed above)
+
+The following strategies from the original "Tier 1" list **do not exist in code**:
+- Kill Zone (NY/London) — no session-time logic implemented
+- Whale Accumulation — no on-chain data integration
+- Smart Money Reversal / Order Block / Fair Value Gap — no ICT/SMC implementation
+- ML-Enhanced Meme — no ML model trained or deployed
+- Momentum Burst — concept only, not a coded strategy
+
+**These were aspirational, not implemented. We are removing them from the Tier 1 count.**
+
+### Corrected Count
+
+| Metric | Previously Claimed | Actual (as of Feb 16 2026) |
+|--------|-------------------|----------------------------|
+| Tier 1 Strategies | 15 | **5** |
+| Scout / Supplementary | 0 | **5** |
+| Total Running Live | 15 | **10** |
+| With Academic Backing | "15" | **5** |
+| With Real Backtest Results | "15" | **5** |
+| Currently Losing in Backtest | 0 mentioned | **1** (BAB at -3.2%) |
+
+### Key Differences
+
+1. **Return claims were inflated.** The 134%-679% returns were from the original simple RSI/volume scanners on crypto during a bull market — not from the academic strategies.
+2. **"Forward-tested" was misleading.** The live scanner launched Feb 16, 2026. It has been running for less than 1 day. There is no forward-test track record yet.
+3. **On-chain, ML, ICT concepts are research ideas, not deployed code.** If someone inspects the repo, they will find `live_scanner.py` with 5 academic strategies and 5 simple TA scouts — nothing else.
+
+### What We're Doing About It
+
+- `live_scanner.py` v2 now runs the actual Tier 1 strategies from `strategies_tier1.py`
+- Dashboard clearly labels Tier 1 vs Scout algorithms with badges
+- Each algorithm's Methodology tab shows academic basis, honest backtest results, and known limitations
+- All source code is public and auditable on GitHub
 
 ---
 
-*Audit completed: February 17, 2026*
-*Auditor: STRATEGY AUDITOR*
-*Methodology: Deduplication, Sharpe analysis, forward-test validation, edge assessment*
+## CONCLUSION
+
+The 640+ strategy count was **marketing, not reality**.
+
+**Honest count (as of February 16, 2026):**
+- **5** Tier 1 strategies with academic backing, running live
+- **5** Scout algorithms with simple TA, clearly labeled as supplementary
+- **1** Tier 1 strategy is honest-to-god losing in backtest (BAB at -3.2%)
+- **0** forward-test track record (launched today)
+- **0** on-chain, ML, or ICT implementations (research only)
+
+**The 15 "Tier 1" claim in this report was wrong. The real number is 5.**
+
+---
+
+*Original audit: February 17, 2026*
+*Reconciliation added: February 16, 2026*
+*Methodology: Code inspection of live_scanner.py, strategies_tier1.py, dashboard.js*

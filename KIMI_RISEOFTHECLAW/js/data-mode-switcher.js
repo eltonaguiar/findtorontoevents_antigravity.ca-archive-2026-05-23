@@ -107,6 +107,8 @@ async function fetchLiveData() {
                 id: algo.id,
                 name: algo.name,
                 category: algo.category,
+                tier: algo.tier || '',
+                strategyClass: algo.strategyClass || '',
                 avatar: getCategoryIconLocal(algo.category),
                 description: algo.nextAction || 'Scanning for signals',
                 startingValue: algo.startingValue || 10000,

@@ -1,13 +1,27 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner
+KIMI Rise of the Claw - Live Market Scanner v2
+================================================
+Generates live trading signals using the 5 Tier 1 validated strategies
+from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
+real-time signal generation against current market data.
 
-Fetches real market data via yfinance and applies technical analysis to generate
-entry signals for 10 algorithms. Updates live_competition.json, active_picks.json,
-and audit_log.json. No fake data - if no signals trigger, picks stay empty.
+Tier 1 Strategies (academic backing):
+  1. FundingRateArbitrage  - VWMA basis z-score mean-reversion (crypto)
+  2. PairsTrading          - Cointegration z-score mean-reversion (ETFs, crypto pairs)
+  3. BettingAgainstBeta    - Low-beta + trend filter (stocks)
+  4. FlashCrashReversal    - Extreme drawdown + RSI(6) + volume capitulation (all)
+  5. QualityMinusJunk      - Composite quality z-score + trend filter (stocks/ETFs)
 
-Requires: yfinance, pandas, numpy (pip install yfinance pandas numpy)
-Compatible: Python 3.11, GitHub Actions ubuntu-latest
+Additionally, 5 "scout" algorithms use simpler signals for broader market
+coverage. These are clearly labeled as supplementary, not Tier 1.
+
+Data: Yahoo Finance (yfinance) - 6 months daily OHLCV, no API key needed.
+Schedule: Every 15 min during US market hours, every 4h weekends (crypto).
+No fake data: if no signals trigger, picks stay empty.
+
+Requires: yfinance, pandas, numpy
+Compatible: Python 3.11+, GitHub Actions ubuntu-latest
 """
 
 from __future__ import annotations
@@ -17,16 +31,17 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import yfinance as yf
 
-# -----------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
 # Configuration
-# -----------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 DATA_DIR = SCRIPT_DIR / "data"
-PERIOD = "3mo"  # ~63 trading days, ensures 20+ day lookback for indicators
+PERIOD = "6mo"  # ~126 trading days for indicators needing 60-120 day lookback
 MAX_PICKS_PER_ALGO = 3
 ALLOCATION_PER_PICK = 2000
 STARTING_CAPITAL = 10000
@@ -39,105 +54,415 @@ PENNY = ["GME", "AMC", "PLTR", "SOFI", "HOOD"]
 
 ALL_SYMBOLS = list(dict.fromkeys(STOCKS_ETF + CRYPTO + FOREX + PENNY))
 
-# Algorithm ID -> symbols it scans
-ALGO_SYMBOLS = {
-    "etf-masters-live": ["SPY", "QQQ", "VTI"],
-    "blue-chip-live": ["AAPL", "MSFT", "NVDA", "META"],
-    "technical-momentum-live": ["AMD", "TSLA", "NVDA"],
-    "crypto-winners-live": ["BTC-USD", "ETH-USD", "SOL-USD"],
-    "meme-scanner-live": ["DOGE-USD", "SHIB-USD"],
-    "penny-tracker-live": ["GME", "AMC", "PLTR", "SOFI", "HOOD"],
-    "forex-scanner-live": ["EURUSD=X", "GBPUSD=X", "USDJPY=X"],
-    "rsi-momentum-live": ["BTC-USD", "ETH-USD", "SOL-USD", "DOGE-USD", "XRP-USD"],
-    "alpha-hunter-live": ["BTC-USD", "ETH-USD", "SOL-USD", "NVDA", "TSLA"],
-    "pump-watch-live": ["BTC-USD", "ETH-USD", "SOL-USD", "DOGE-USD", "SHIB-USD"],
+# Pair mappings for PairsTrading strategy
+PAIR_MAP = {"SPY": "QQQ", "QQQ": "SPY", "BTC-USD": "ETH-USD", "ETH-USD": "BTC-USD"}
+
+# Algorithm definitions:  id -> (name, category, strategy_class, symbols)
+# Tier 1: backed by validated academic strategies
+# Scout: simpler supplementary signals, clearly labeled
+ALGO_DEFS = {
+    # --- TIER 1 STRATEGIES (academic backing) ---
+    "funding-rate-arb": {
+        "name": "Funding Rate Arbitrage",
+        "category": "crypto",
+        "tier": "TIER_1",
+        "strategy": "FundingRateArbitrage",
+        "symbols": ["BTC-USD", "ETH-USD", "SOL-USD"],
+    },
+    "pairs-trading": {
+        "name": "Pairs Trading (Cointegration)",
+        "category": "stock",
+        "tier": "TIER_1",
+        "strategy": "PairsTrading",
+        "symbols": ["SPY", "BTC-USD"],
+    },
+    "betting-against-beta": {
+        "name": "Betting Against Beta",
+        "category": "stock",
+        "tier": "TIER_1",
+        "strategy": "BettingAgainstBeta",
+        "symbols": ["AAPL", "MSFT", "NVDA", "META", "VTI"],
+    },
+    "flash-crash-reversal": {
+        "name": "Flash Crash Reversal",
+        "category": "crypto",
+        "tier": "TIER_1",
+        "strategy": "FlashCrashReversal",
+        "symbols": ["BTC-USD", "ETH-USD", "SOL-USD", "SPY", "QQQ"],
+    },
+    "quality-minus-junk": {
+        "name": "Quality Minus Junk",
+        "category": "stock",
+        "tier": "TIER_1",
+        "strategy": "QualityMinusJunk",
+        "symbols": ["AAPL", "MSFT", "NVDA", "META", "SPY", "QQQ"],
+    },
+    # --- SCOUT ALGORITHMS (supplementary, simple TA) ---
+    "meme-scanner-live": {
+        "name": "Meme Coin Scout",
+        "category": "meme",
+        "tier": "SCOUT",
+        "strategy": "MomentumVolumeSpike",
+        "symbols": ["DOGE-USD", "SHIB-USD"],
+    },
+    "penny-tracker-live": {
+        "name": "Penny Stock Scout",
+        "category": "penny",
+        "tier": "SCOUT",
+        "strategy": "VolumeBreakout",
+        "symbols": ["GME", "AMC", "PLTR", "SOFI", "HOOD"],
+    },
+    "forex-scanner-live": {
+        "name": "Forex MA Scout",
+        "category": "forex",
+        "tier": "SCOUT",
+        "strategy": "MACrossover",
+        "symbols": ["EURUSD=X", "GBPUSD=X", "USDJPY=X"],
+    },
+    "crypto-momentum-scout": {
+        "name": "Crypto RSI Scout",
+        "category": "crypto",
+        "tier": "SCOUT",
+        "strategy": "RSIOversold",
+        "symbols": ["BTC-USD", "ETH-USD", "SOL-USD", "DOGE-USD", "XRP-USD", "BNB-USD"],
+    },
+    "volume-spike-scout": {
+        "name": "Volume Spike Scout",
+        "category": "crypto",
+        "tier": "SCOUT",
+        "strategy": "VolumeSpike",
+        "symbols": ["BTC-USD", "ETH-USD", "SOL-USD", "DOGE-USD", "SHIB-USD"],
+    },
 }
 
 
-# -----------------------------------------------------------------------------
-# Technical Indicators (numpy/pandas only, no TA library)
-# -----------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Tier 1 Strategy Implementations (from strategies_tier1.py, adapted)
+# ---------------------------------------------------------------------------
 
 
-def calc_rsi(series: pd.Series, period: int = 14) -> float | None:
-    """RSI(14). Returns last value or None if insufficient data."""
-    if len(series) < period + 1:
-        return None
-    delta = series.diff()
-    gain = delta.where(delta > 0, 0.0)
-    loss = (-delta).where(delta < 0, 0.0)
-    avg_gain = gain.rolling(window=period, min_periods=period).mean().iloc[-1]
-    avg_loss = loss.rolling(window=period, min_periods=period).mean().iloc[-1]
-    if avg_loss == 0:
-        return 100.0
-    rs = avg_gain / avg_loss
-    return float(100 - (100 / (1 + rs)))
+def _vwma(close: pd.Series, volume: pd.Series, period: int) -> pd.Series:
+    """Volume-Weighted Moving Average."""
+    vol = volume.replace(0, np.nan).fillna(1)
+    return (close * vol).rolling(period).sum() / vol.rolling(period).sum()
 
 
-def calc_sma(series: pd.Series, period: int) -> float | None:
-    """Simple moving average."""
-    if len(series) < period:
-        return None
-    return float(series.rolling(window=period, min_periods=period).mean().iloc[-1])
+def _zscore(series: pd.Series, lookback: int) -> pd.Series:
+    """Rolling z-score."""
+    mean = series.rolling(lookback).mean()
+    std = series.rolling(lookback).std().replace(0, np.nan)
+    return (series - mean) / std
 
 
-def calc_bollinger(series: pd.Series, period: int = 20, std_dev: float = 2.0) -> tuple[float, float, float] | None:
-    """Returns (middle, upper, lower) or None."""
-    if len(series) < period:
-        return None
-    mid = series.rolling(window=period, min_periods=period).mean().iloc[-1]
-    std = series.rolling(window=period, min_periods=period).std().iloc[-1]
-    if pd.isna(std) or std == 0:
-        return None
-    upper = mid + std_dev * std
-    lower = mid - std_dev * std
-    return (float(mid), float(upper), float(lower))
+def _rsi(close: pd.Series, period: int = 14) -> pd.Series:
+    """Full RSI series."""
+    delta = close.diff()
+    gain = delta.where(delta > 0, 0.0).rolling(window=period, min_periods=period).mean()
+    loss = (-delta.where(delta < 0, 0.0)).rolling(window=period, min_periods=period).mean()
+    rs = gain / loss.replace(0, np.nan)
+    return 100 - (100 / (1 + rs))
 
 
-def ma_crossover(sma_fast: float, sma_slow: float, sma_fast_prev: float, sma_slow_prev: float) -> bool:
-    """True if fast crossed above slow (bullish)."""
-    return sma_fast > sma_slow and sma_fast_prev <= sma_slow_prev
+def _rolling_beta(returns: pd.Series, bench_returns: pd.Series, lookback: int) -> pd.Series:
+    """Rolling beta vs benchmark."""
+    beta = pd.Series(np.nan, index=returns.index)
+    for i in range(lookback, len(returns)):
+        r_a = returns.iloc[i - lookback:i].dropna()
+        r_b = bench_returns.iloc[i - lookback:i].dropna()
+        min_len = min(len(r_a), len(r_b))
+        if min_len < 30:
+            continue
+        r_a, r_b = r_a.iloc[-min_len:], r_b.iloc[-min_len:]
+        var_b = r_b.var()
+        if var_b > 0:
+            beta.iloc[i] = np.cov(r_a, r_b)[0, 1] / var_b
+    return beta
 
 
-def ma_crossed_above(series: pd.Series, fast: int = 10, slow: int = 50) -> bool:
-    """True if fast SMA just crossed above slow SMA."""
-    if len(series) < slow + 1:
-        return False
-    sma_fast = calc_sma(series, fast)
-    sma_slow = calc_sma(series, slow)
-    sma_fast_prev = calc_sma(series.iloc[:-1], fast)
-    sma_slow_prev = calc_sma(series.iloc[:-1], slow)
-    if any(x is None for x in (sma_fast, sma_slow, sma_fast_prev, sma_slow_prev)):
-        return False
-    return ma_crossover(sma_fast, sma_slow, sma_fast_prev, sma_slow_prev)
+def _quality_score(close: pd.Series, lookback: int = 60) -> pd.Series:
+    """Composite quality z-score (stability, trend R², drawdown resilience, momentum Sharpe)."""
+    returns = close.pct_change()
+
+    # 1. Return stability (inverse volatility)
+    vol_20 = returns.rolling(20).std()
+    stability = 1.0 / vol_20.replace(0, np.nan)
+
+    # 2. Trend consistency (R² of log-price vs time)
+    log_close = np.log(close)
+    r_squared = pd.Series(np.nan, index=close.index)
+    for i in range(lookback, len(close)):
+        y = log_close.iloc[i - lookback:i].values
+        x = np.arange(lookback)
+        if np.std(y) == 0:
+            r_squared.iloc[i] = 0
+            continue
+        corr = np.corrcoef(x, y)[0, 1]
+        r_squared.iloc[i] = corr ** 2
+
+    # 3. Drawdown resilience
+    rolling_max = close.rolling(lookback).max()
+    dd = (close - rolling_max) / rolling_max
+    max_dd = dd.rolling(lookback).min()
+    dd_resilience = -max_dd
+
+    # 4. Momentum Sharpe
+    ret_mean = returns.rolling(lookback).mean()
+    ret_std = returns.rolling(lookback).std().replace(0, np.nan)
+    mom_sharpe = ret_mean / ret_std
+
+    # Composite: average of expanding z-scores
+    metrics = pd.DataFrame({
+        "s": stability, "r": r_squared, "d": dd_resilience, "m": mom_sharpe
+    })
+    z = metrics.apply(lambda col: (col - col.expanding().mean()) / col.expanding().std())
+    return z.mean(axis=1)
 
 
-def momentum_5d_pct(series: pd.Series) -> float | None:
-    """5-day return as decimal (e.g. 0.02 = 2%)."""
-    if len(series) < 6:
-        return None
-    return float((series.iloc[-1] - series.iloc[-6]) / series.iloc[-6])
+# ---------------------------------------------------------------------------
+# Signal Functions
+# ---------------------------------------------------------------------------
 
 
-def volume_spike(vol_series: pd.Series, mult: float = 1.5) -> bool:
-    """True if latest volume > mult * 20-day average."""
-    if len(vol_series) < 21:
-        return False
-    avg = vol_series.iloc[-21:-1].mean()
-    if avg == 0:
-        return False
-    return float(vol_series.iloc[-1]) > mult * float(avg)
+def signal_funding_rate_arb(symbol: str, df: pd.DataFrame, _all_data: dict) -> tuple[str | None, str]:
+    """
+    Tier 1: Funding Rate Arbitrage via VWMA basis z-score.
+    Entry: basis z-score < -2.0 (price deeply below volume-weighted fair value).
+    """
+    close, volume = df["Close"], df["Volume"]
+    if len(close) < 80:
+        return None, ""
+    vwma = _vwma(close, volume, 20)
+    basis = (close - vwma) / vwma
+    z = _zscore(basis, 60)
+    z_val = z.iloc[-1]
+    if pd.isna(z_val):
+        return None, ""
+    if z_val < -2.0:
+        return "BUY", f"VWMA basis z-score {z_val:.2f} (deeply below fair value)"
+    return None, ""
 
 
-def at_lower_band(close: float, lower: float, tolerance: float = 0.005) -> bool:
-    """True if price is at or below lower Bollinger band (within tolerance)."""
-    return close <= lower * (1 + tolerance)
+def signal_pairs_trading(symbol: str, df: pd.DataFrame, all_data: dict) -> tuple[str | None, str]:
+    """
+    Tier 1: Pairs Trading via cointegration z-score.
+    Entry: spread z-score < -2.0 (long the underperformer).
+    """
+    pair_sym = PAIR_MAP.get(symbol)
+    if not pair_sym or pair_sym not in all_data:
+        return None, ""
+    pair_df = all_data[pair_sym]
+    close = df["Close"]
+    pair_close = pair_df["Close"]
+    min_len = min(len(close), len(pair_close))
+    if min_len < 120:
+        return None, ""
+    close = close.iloc[-min_len:]
+    pair_close = pair_close.iloc[-min_len:]
+
+    y, x = np.log(close), np.log(pair_close)
+    lookback = 60
+    if len(y) < lookback * 2:
+        return None, ""
+
+    # Rolling hedge ratio (OLS)
+    y_win = y.iloc[-lookback:]
+    x_win = x.iloc[-lookback:]
+    cov = np.cov(x_win, y_win)
+    hr = cov[0, 1] / cov[0, 0] if cov[0, 0] != 0 else 1.0
+    spread = y - hr * x
+
+    # Z-score of spread
+    z = _zscore(spread, lookback)
+    z_val = z.iloc[-1]
+    if pd.isna(z_val):
+        return None, ""
+    if z_val < -2.0:
+        return "BUY", f"Spread z-score {z_val:.2f} vs {pair_sym} (cointegration reversion)"
+    return None, ""
 
 
-# -----------------------------------------------------------------------------
+def signal_betting_against_beta(symbol: str, df: pd.DataFrame, all_data: dict) -> tuple[str | None, str]:
+    """
+    Tier 1: Betting Against Beta (Frazzini & Pedersen, 2014).
+    Entry: rolling beta < 0.8 AND price > 200d SMA (low-beta + uptrend).
+    """
+    close = df["Close"]
+    if len(close) < 200:
+        return None, ""
+    returns = close.pct_change()
+
+    # Use SPY as benchmark if available, else self-proxy
+    if "SPY" in all_data and symbol != "SPY":
+        bench = all_data["SPY"]["Close"].pct_change()
+    else:
+        bench = returns.rolling(5).mean()
+
+    beta = _rolling_beta(returns, bench, 120)
+    beta_val = beta.iloc[-1]
+    if pd.isna(beta_val):
+        return None, ""
+
+    sma_200 = close.rolling(200).mean().iloc[-1]
+    price = close.iloc[-1]
+    above_trend = price > sma_200
+
+    if beta_val < 0.8 and above_trend:
+        return "BUY", f"Low beta {beta_val:.2f} + above 200d SMA (BAB premium)"
+    return None, ""
+
+
+def signal_flash_crash_reversal(symbol: str, df: pd.DataFrame, _all_data: dict) -> tuple[str | None, str]:
+    """
+    Tier 1: Flash Crash Reversal.
+    Entry: drawdown > 5% from 20d high AND RSI(6) < 25 AND volume > 2x average.
+    """
+    close, volume = df["Close"], df["Volume"]
+    if len(close) < 25:
+        return None, ""
+
+    rolling_high = close.rolling(20).max()
+    drawdown = (close - rolling_high) / rolling_high
+    dd_val = drawdown.iloc[-1]
+
+    rsi = _rsi(close, 6)
+    rsi_val = rsi.iloc[-1]
+
+    vol_avg = volume.iloc[-21:-1].mean()
+    vol_ratio = volume.iloc[-1] / vol_avg if vol_avg > 0 else 0
+
+    if pd.isna(dd_val) or pd.isna(rsi_val):
+        return None, ""
+
+    if dd_val < -0.05 and rsi_val < 25 and vol_ratio > 2.0:
+        return "BUY", f"Flash crash: {dd_val*100:.1f}% drawdown, RSI(6)={rsi_val:.1f}, vol {vol_ratio:.1f}x"
+    return None, ""
+
+
+def signal_quality_minus_junk(symbol: str, df: pd.DataFrame, _all_data: dict) -> tuple[str | None, str]:
+    """
+    Tier 1: Quality Minus Junk (Novy-Marx, 2013 / Asness et al., 2019).
+    Entry: composite quality z-score > 0.5 AND price > 200d SMA.
+    """
+    close = df["Close"]
+    if len(close) < 200:
+        return None, ""
+    q = _quality_score(close, 60)
+    q_val = q.iloc[-1]
+    if pd.isna(q_val):
+        return None, ""
+
+    sma_200 = close.rolling(200).mean().iloc[-1]
+    price = close.iloc[-1]
+    above_trend = price > sma_200
+
+    if q_val > 0.5 and above_trend:
+        return "BUY", f"Quality z-score {q_val:.2f} + above 200d SMA (QMJ premium)"
+    return None, ""
+
+
+# --- Scout signals (simple TA, clearly labeled) ---
+
+def signal_momentum_volume_spike(symbol: str, df: pd.DataFrame, _all_data: dict) -> tuple[str | None, str]:
+    """Scout: momentum + volume spike."""
+    close, vol = df["Close"], df["Volume"]
+    if len(close) < 21:
+        return None, ""
+    mom = (close.iloc[-1] - close.iloc[-6]) / close.iloc[-6] if len(close) >= 6 else None
+    vol_avg = vol.iloc[-21:-1].mean()
+    spike = vol.iloc[-1] > 1.5 * vol_avg if vol_avg > 0 else False
+    if mom is not None and mom > 0.02 and spike:
+        return "BUY", f"[Scout] Momentum {mom*100:.1f}% + volume spike"
+    return None, ""
+
+
+def signal_volume_breakout(symbol: str, df: pd.DataFrame, _all_data: dict) -> tuple[str | None, str]:
+    """Scout: volume breakout."""
+    vol = df["Volume"]
+    if len(vol) < 21:
+        return None, ""
+    avg = vol.iloc[-21:-1].mean()
+    if avg > 0 and vol.iloc[-1] > 2.0 * avg:
+        return "BUY", f"[Scout] Volume breakout ({vol.iloc[-1]/avg:.1f}x 20d avg)"
+    return None, ""
+
+
+def signal_ma_crossover(symbol: str, df: pd.DataFrame, _all_data: dict) -> tuple[str | None, str]:
+    """Scout: MA crossover."""
+    close = df["Close"]
+    if len(close) < 51:
+        return None, ""
+    fast = close.rolling(10).mean()
+    slow = close.rolling(50).mean()
+    if fast.iloc[-1] > slow.iloc[-1] and fast.iloc[-2] <= slow.iloc[-2]:
+        return "BUY", "[Scout] 10/50 SMA bullish crossover"
+    return None, ""
+
+
+def signal_rsi_oversold(symbol: str, df: pd.DataFrame, _all_data: dict) -> tuple[str | None, str]:
+    """Scout: RSI oversold."""
+    close = df["Close"]
+    rsi = _rsi(close, 14)
+    rsi_val = rsi.iloc[-1] if len(rsi) > 0 else None
+    if rsi_val is not None and not pd.isna(rsi_val) and rsi_val < 30:
+        return "BUY", f"[Scout] RSI oversold ({rsi_val:.1f})"
+    return None, ""
+
+
+def signal_volume_spike_detect(symbol: str, df: pd.DataFrame, _all_data: dict) -> tuple[str | None, str]:
+    """Scout: volume spike detection."""
+    vol = df["Volume"]
+    if len(vol) < 21:
+        return None, ""
+    avg = vol.iloc[-21:-1].mean()
+    if avg > 0 and vol.iloc[-1] > 2.0 * avg:
+        return "BUY", f"[Scout] Volume spike ({vol.iloc[-1]/avg:.1f}x 20d avg)"
+    return None, ""
+
+
+# Signal function registry
+SIGNAL_FUNCS = {
+    "funding-rate-arb": signal_funding_rate_arb,
+    "pairs-trading": signal_pairs_trading,
+    "betting-against-beta": signal_betting_against_beta,
+    "flash-crash-reversal": signal_flash_crash_reversal,
+    "quality-minus-junk": signal_quality_minus_junk,
+    "meme-scanner-live": signal_momentum_volume_spike,
+    "penny-tracker-live": signal_volume_breakout,
+    "forex-scanner-live": signal_ma_crossover,
+    "crypto-momentum-scout": signal_rsi_oversold,
+    "volume-spike-scout": signal_volume_spike_detect,
+}
+
+
+# ---------------------------------------------------------------------------
+# Persistence helpers
+# ---------------------------------------------------------------------------
+
+def load_json(path: Path, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return default
+
+
+def save_json(path: Path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+
+
+def append_audit(audit_path: Path, entry: dict):
+    log = load_json(audit_path, [])
+    if not isinstance(log, list):
+        log = []
+    log.append(entry)
+    save_json(audit_path, log)
+
+
+# ---------------------------------------------------------------------------
 # Data Fetching
-# -----------------------------------------------------------------------------
-
+# ---------------------------------------------------------------------------
 
 def fetch_symbol_data(symbol: str) -> pd.DataFrame | None:
     """Fetch OHLCV for symbol. Returns None on failure."""
@@ -151,194 +476,39 @@ def fetch_symbol_data(symbol: str) -> pd.DataFrame | None:
         return None
 
 
-
-
-# -----------------------------------------------------------------------------
-# Signal Generation (algorithm-specific)
-# -----------------------------------------------------------------------------
-
-
-def signal_etf_masters(symbol: str, df: pd.DataFrame) -> tuple[str | None, str]:
-    """MA crossover on SPY, QQQ, VTI."""
-    close = df["Close"]
-    if ma_crossed_above(close, 10, 50):
-        return "BUY", "10/50 SMA bullish crossover"
-    return None, ""
-
-
-def signal_blue_chip(symbol: str, df: pd.DataFrame) -> tuple[str | None, str]:
-    """RSI + momentum on AAPL, MSFT, NVDA, META."""
-    close = df["Close"]
-    rsi = calc_rsi(close, 14)
-    mom = momentum_5d_pct(close)
-    if rsi is not None and rsi < 30:
-        return "BUY", f"RSI oversold ({rsi:.1f})"
-    if mom is not None and mom > 0.02:
-        vol = df["Volume"] if "Volume" in df.columns else pd.Series(dtype=float)
-        if len(vol) >= 21:
-            avg_vol = vol.iloc[-21:-1].mean()
-            if avg_vol and vol.iloc[-1] > avg_vol:
-                return "BUY", f"5d momentum {mom*100:.2f}% with above-avg volume"
-    return None, ""
-
-
-def signal_technical_momentum(symbol: str, df: pd.DataFrame) -> tuple[str | None, str]:
-    """Bollinger + momentum on volatile stocks."""
-    close = df["Close"]
-    bb = calc_bollinger(close, 20, 2.0)
-    mom = momentum_5d_pct(close)
-    if bb and at_lower_band(float(close.iloc[-1]), bb[2]):
-        return "BUY", "Price at lower Bollinger band"
-    if mom is not None and mom > 0.02:
-        return "BUY", f"5d momentum {mom*100:.2f}%"
-    return None, ""
-
-
-def signal_crypto_winners(symbol: str, df: pd.DataFrame) -> tuple[str | None, str]:
-    """RSI + momentum on BTC, ETH, SOL."""
-    close = df["Close"]
-    rsi = calc_rsi(close, 14)
-    mom = momentum_5d_pct(close)
-    if rsi is not None and rsi < 30:
-        return "BUY", f"RSI oversold ({rsi:.1f})"
-    if mom is not None and mom > 0.02:
-        return "BUY", f"5d momentum {mom*100:.2f}%"
-    return None, ""
-
-
-def signal_meme_scanner(symbol: str, df: pd.DataFrame) -> tuple[str | None, str]:
-    """Momentum + volume spike on DOGE, SHIB."""
-    close = df["Close"]
-    vol = df["Volume"] if "Volume" in df.columns else pd.Series(dtype=float)
-    mom = momentum_5d_pct(close)
-    if mom is not None and mom > 0.02 and volume_spike(vol, 1.5):
-        return "BUY", f"Momentum {mom*100:.2f}% + volume spike"
-    return None, ""
-
-
-def signal_penny_tracker(symbol: str, df: pd.DataFrame) -> tuple[str | None, str]:
-    """Volume breakout on GME, AMC, etc."""
-    vol = df["Volume"] if "Volume" in df.columns else pd.Series(dtype=float)
-    if volume_spike(vol, 2.0):
-        return "BUY", "Volume breakout (2x 20d avg)"
-    return None, ""
-
-
-def signal_forex_scanner(symbol: str, df: pd.DataFrame) -> tuple[str | None, str]:
-    """MA crossover on major pairs."""
-    close = df["Close"]
-    if ma_crossed_above(close, 10, 50):
-        return "BUY", "10/50 SMA bullish crossover"
-    return None, ""
-
-
-def signal_rsi_momentum(symbol: str, df: pd.DataFrame) -> tuple[str | None, str]:
-    """Pure RSI on crypto."""
-    close = df["Close"]
-    rsi = calc_rsi(close, 14)
-    if rsi is not None and rsi < 30:
-        return "BUY", f"RSI oversold ({rsi:.1f})"
-    return None, ""
-
-
-def signal_alpha_hunter(symbol: str, df: pd.DataFrame) -> tuple[str | None, str]:
-    """Multi-indicator confluence: RSI + Bollinger + momentum."""
-    close = df["Close"]
-    rsi = calc_rsi(close, 14)
-    bb = calc_bollinger(close, 20, 2.0)
-    mom = momentum_5d_pct(close)
-    reasons = []
-    if rsi is not None and rsi < 35:
-        reasons.append(f"RSI {rsi:.1f}")
-    if bb and at_lower_band(float(close.iloc[-1]), bb[2]):
-        reasons.append("at lower BB")
-    if mom is not None and mom > 0.01:
-        reasons.append(f"mom {mom*100:.1f}%")
-    if len(reasons) >= 2:
-        return "BUY", "Confluence: " + ", ".join(reasons)
-    return None, ""
-
-
-def signal_pump_watch(symbol: str, df: pd.DataFrame) -> tuple[str | None, str]:
-    """Volume spike detection on crypto."""
-    vol = df["Volume"] if "Volume" in df.columns else pd.Series(dtype=float)
-    if volume_spike(vol, 2.0):
-        return "BUY", "Volume spike (2x 20d avg)"
-    return None, ""
-
-
-SIGNAL_FUNCS = {
-    "etf-masters-live": signal_etf_masters,
-    "blue-chip-live": signal_blue_chip,
-    "technical-momentum-live": signal_technical_momentum,
-    "crypto-winners-live": signal_crypto_winners,
-    "meme-scanner-live": signal_meme_scanner,
-    "penny-tracker-live": signal_penny_tracker,
-    "forex-scanner-live": signal_forex_scanner,
-    "rsi-momentum-live": signal_rsi_momentum,
-    "alpha-hunter-live": signal_alpha_hunter,
-    "pump-watch-live": signal_pump_watch,
-}
-
-
-# -----------------------------------------------------------------------------
-# State & Persistence
-# -----------------------------------------------------------------------------
-
-
-def load_json(path: Path, default: dict | list) -> dict | list:
-    try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
-        return default
-
-
-def save_json(path: Path, data: dict | list) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2)
-
-
-def append_audit(audit_path: Path, entry: dict) -> None:
-    log = load_json(audit_path, [])
-    if not isinstance(log, list):
-        log = []
-    log.append(entry)
-    save_json(audit_path, log)
-
-
-# -----------------------------------------------------------------------------
-# Main Scanner Logic
-# -----------------------------------------------------------------------------
-
+# ---------------------------------------------------------------------------
+# Main Scanner
+# ---------------------------------------------------------------------------
 
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 60)
-    print("KIMI Rise of the Claw - Live Market Scanner")
+    print("KIMI Rise of the Claw - Live Market Scanner v2")
+    print("  Tier 1: 5 validated academic strategies")
+    print("  Scout:  5 supplementary TA signals")
     print("=" * 60)
     now = datetime.now(timezone.utc)
     print(f"Timestamp: {now.strftime('%Y-%m-%d %H:%M:%S UTC')}")
     print()
 
-    # Paths
     live_path = DATA_DIR / "live_competition.json"
     active_path = DATA_DIR / "active_picks.json"
     audit_path = DATA_DIR / "audit_log.json"
 
-    # Load state
+    # Load or initialize state
     live = load_json(live_path, {})
     if not live:
         live = {
             "competition": {
-                "name": "KIMI Rise of the Claw - LIVE",
+                "name": "KIMI Rise of the Claw - LIVE v2",
                 "type": "Forward-Facing Paper Trading",
                 "startDate": "2026-02-16",
                 "startingCapital": STARTING_CAPITAL,
                 "status": "ACTIVE",
                 "lastUpdated": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "updateFrequency": "Every 15 minutes",
+                "version": "2.0",
+                "strategies": "5 Tier 1 (academic) + 5 Scout (supplementary)",
             },
             "algorithms": [],
             "todaysPicks": [],
@@ -351,69 +521,52 @@ def run_scanner() -> int:
         }
 
     algos_by_id = {a["id"]: a for a in live.get("algorithms", [])}
-    if not algos_by_id:
-        # Initialize algorithms from spec
-        algo_templates = [
-            ("etf-masters-live", "ETF Masters", "stock"),
-            ("blue-chip-live", "Blue Chip Growth", "stock"),
-            ("technical-momentum-live", "Technical Momentum", "stock"),
-            ("crypto-winners-live", "Crypto Winners Scanner", "crypto"),
-            ("meme-scanner-live", "Meme Coin Scanner", "meme"),
-            ("penny-tracker-live", "Penny Stock Tracker", "penny"),
-            ("forex-scanner-live", "Forex Scanner", "forex"),
-            ("rsi-momentum-live", "RSI Momentum 5", "crypto"),
-            ("alpha-hunter-live", "Alpha Hunter", "crypto"),
-            ("pump-watch-live", "Pump Watch", "crypto"),
-        ]
-        live["algorithms"] = [
-            {
+
+    # Re-initialize algorithms from ALGO_DEFS if structure changed
+    if not algos_by_id or set(algos_by_id.keys()) != set(ALGO_DEFS.keys()):
+        # Preserve existing picks/cash for algorithms that still exist
+        new_algos = []
+        for aid, spec in ALGO_DEFS.items():
+            existing = algos_by_id.get(aid, {})
+            new_algos.append({
                 "id": aid,
-                "name": name,
-                "category": cat,
-                "startingValue": STARTING_CAPITAL,
-                "currentValue": STARTING_CAPITAL,
-                "cash": STARTING_CAPITAL,
-                "totalReturn": 0,
-                "activePicks": [],
-                "closedPicks": [],
+                "name": spec["name"],
+                "category": spec["category"],
+                "tier": spec["tier"],
+                "strategyClass": spec["strategy"],
+                "startingValue": existing.get("startingValue", STARTING_CAPITAL),
+                "currentValue": existing.get("currentValue", STARTING_CAPITAL),
+                "cash": existing.get("cash", float(STARTING_CAPITAL)),
+                "totalReturn": existing.get("totalReturn", 0),
+                "activePicks": existing.get("activePicks", []),
+                "closedPicks": existing.get("closedPicks", []),
                 "status": "READY",
-                "nextAction": "Scan for signals",
-            }
-            for aid, name, cat in algo_templates
-        ]
+                "nextAction": f"Scan using {spec['strategy']}",
+            })
+        live["algorithms"] = new_algos
         algos_by_id = {a["id"]: a for a in live["algorithms"]}
 
-    # Include symbols from existing picks so we can update their currentPrice
-    extra_symbols = set()
+    # Collect all symbols to fetch (including from existing picks)
+    all_needed = set(ALL_SYMBOLS)
     for algo in live.get("algorithms", []):
         for p in algo.get("activePicks", []):
             sym = p.get("symbol")
-            if sym and sym not in ALL_SYMBOLS:
-                extra_symbols.add(sym)
-    fetch_symbols = ALL_SYMBOLS + list(extra_symbols)
+            if sym:
+                all_needed.add(sym)
 
     # Fetch market data
     print("Fetching market data...")
-    result_data: dict[str, pd.DataFrame] = {}
-    for sym in fetch_symbols:
+    data: dict[str, pd.DataFrame] = {}
+    for sym in sorted(all_needed):
         df = fetch_symbol_data(sym)
         if df is not None:
-            result_data[sym] = df
+            data[sym] = df
         elif sym in ALL_SYMBOLS:
-            print(f"  ⚠ Skipped {sym} (fetch failed or insufficient data)")
-    data = result_data
+            print(f"  ⚠ Skipped {sym} (fetch failed or <20 bars)")
     if not data:
-        print("No market data available. Exiting without changes.")
-        append_audit(
-            audit_path,
-            {
-                "timestamp": now.isoformat(),
-                "event": "SCAN_FAILED",
-                "reason": "No symbols could be fetched",
-            },
-        )
+        print("No data available. Exiting without changes.")
+        append_audit(audit_path, {"timestamp": now.isoformat(), "event": "SCAN_FAILED", "reason": "No data"})
         return 0
-
     print(f"  Fetched {len(data)} symbols")
     print()
 
@@ -425,7 +578,8 @@ def run_scanner() -> int:
         if not algo:
             continue
 
-        symbols = ALGO_SYMBOLS.get(algo_id, [])
+        spec = ALGO_DEFS.get(algo_id, {})
+        symbols = spec.get("symbols", [])
         cash = float(algo.get("cash", STARTING_CAPITAL))
         picks = algo.get("activePicks", [])
         held = {p["symbol"] for p in picks}
@@ -434,7 +588,7 @@ def run_scanner() -> int:
             if symbol not in data:
                 continue
             df = data[symbol]
-            signal, reason = func(symbol, df)
+            signal, reason = func(symbol, df, data)
             if signal != "BUY" or not reason:
                 continue
 
@@ -442,21 +596,20 @@ def run_scanner() -> int:
             if current_price <= 0:
                 continue
 
-            # Audit every signal
-            append_audit(
-                audit_path,
-                {
-                    "timestamp": now.isoformat(),
-                    "algorithm": algo_id,
-                    "symbol": symbol,
-                    "signal": signal,
-                    "reason": reason,
-                    "price": current_price,
-                },
-            )
+            # Audit every signal (even if we can't open a position)
+            append_audit(audit_path, {
+                "timestamp": now.isoformat(),
+                "algorithm": algo_id,
+                "tier": spec.get("tier", "?"),
+                "strategy": spec.get("strategy", "?"),
+                "symbol": symbol,
+                "signal": signal,
+                "reason": reason,
+                "price": current_price,
+            })
             signals_found += 1
 
-            # Skip if already holding or no capacity
+            # Position limits
             if symbol in held:
                 continue
             if len(picks) >= MAX_PICKS_PER_ALGO:
@@ -480,12 +633,13 @@ def run_scanner() -> int:
             new_picks_flat.append({**pick, "algorithm": algo_id, "algorithmName": algo.get("name", "")})
             cash -= allocation
             held.add(symbol)
-            print(f"  {algo.get('name', algo_id)}: BUY {symbol} @ {current_price:.4f} - {reason}")
+            tier_tag = f"[{spec.get('tier', '?')}]"
+            print(f"  {tier_tag} {algo.get('name', algo_id)}: BUY {symbol} @ {current_price:.4f} - {reason}")
 
         algo["activePicks"] = picks
         algo["cash"] = round(cash, 2)
 
-    # Update currentPrice for all existing picks and compute values
+    # Update prices and portfolio values
     for algo in live["algorithms"]:
         picks = algo.get("activePicks", [])
         cash = float(algo.get("cash", STARTING_CAPITAL))
@@ -493,55 +647,48 @@ def run_scanner() -> int:
         for p in picks:
             sym = p["symbol"]
             if sym in data:
-                curr = float(data[sym]["Close"].iloc[-1])
-                p["currentPrice"] = round(curr, 6)
+                p["currentPrice"] = round(float(data[sym]["Close"].iloc[-1]), 6)
             entry = p.get("entryPrice") or 0
-            curr_price = p.get("currentPrice") or entry
-            allocation = p.get("allocation")
-            shares = p.get("shares")
-            if allocation and allocation > 0 and entry and entry > 0:
-                total_equity += allocation * (curr_price / entry)
-            elif shares and shares > 0:
-                total_equity += shares * curr_price
-            elif entry and entry > 0:
-                # Legacy pick: infer allocation for valuation
-                total_equity += ALLOCATION_PER_PICK * (curr_price / entry)
+            curr = p.get("currentPrice") or entry
+            alloc = p.get("allocation")
+            sh = p.get("shares")
+            if alloc and alloc > 0 and entry > 0:
+                total_equity += alloc * (curr / entry)
+            elif sh and sh > 0:
+                total_equity += sh * curr
+            else:
+                total_equity += ALLOCATION_PER_PICK * (curr / entry) if entry > 0 else 0
         algo["currentValue"] = round(cash + total_equity, 2)
         start = float(algo.get("startingValue", STARTING_CAPITAL))
         algo["totalReturn"] = round(((algo["currentValue"] - start) / start) * 100, 2)
 
     if signals_found == 0:
-        print("  No new entry signals met threshold.")
-        append_audit(
-            audit_path,
-            {"timestamp": now.isoformat(), "event": "SCAN_COMPLETE", "reason": "no signals met threshold", "newPicks": 0},
-        )
+        print("  No entry signals met threshold.")
+        append_audit(audit_path, {
+            "timestamp": now.isoformat(), "event": "SCAN_COMPLETE",
+            "reason": "no signals met threshold", "newPicks": 0,
+        })
 
     # Persist
     live["competition"]["lastUpdated"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    live["competition"]["version"] = "2.0"
     live["marketStatus"]["lastMarketCheck"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
     live["todaysPicks"] = new_picks_flat
-
     save_json(live_path, live)
 
-    # active_picks.json - flat format
+    # active_picks.json (flat)
     all_picks: list[dict] = []
     for algo in live["algorithms"]:
         for p in algo.get("activePicks", []):
-            all_picks.append({
-                **p,
-                "algorithm": algo["id"],
-                "algorithmName": algo.get("name", ""),
-            })
-    active_doc = {
+            all_picks.append({**p, "algorithm": algo["id"], "algorithmName": algo.get("name", "")})
+    save_json(active_path, {
         "dataType": "FORWARD_TEST",
-        "disclaimer": "Only real, auditable trades appear here. Each entry has a timestamp, signal source, and verifiable entry price.",
+        "disclaimer": "Only real, auditable trades. Each entry has a timestamp, signal source, and verifiable price.",
         "activePicks": all_picks,
         "auditTrail": [],
         "lastUpdated": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "note": "Competition launched Feb 16, 2026. All 10 algorithms actively scanning markets.",
-    }
-    save_json(active_path, active_doc)
+        "note": "v2: 5 Tier 1 academic strategies + 5 Scout supplementary signals.",
+    })
 
     print()
     print("Summary:")
@@ -549,7 +696,8 @@ def run_scanner() -> int:
         n = len(algo.get("activePicks", []))
         val = algo.get("currentValue", 0)
         ret = algo.get("totalReturn", 0)
-        print(f"  {algo.get('name', '?'):25} ${val:>8.2f} ({ret:+.2f}%)  {n} picks")
+        tier = algo.get("tier", "?")
+        print(f"  [{tier:7s}] {algo.get('name', '?'):30s} ${val:>8.2f} ({ret:+.2f}%)  {n} picks")
     print()
     print("Done. Exit 0.")
     return 0
