@@ -104,6 +104,27 @@
         
         .container { max-width: 1400px; margin: 0 auto; padding: 1.5rem; }
         
+        /* Data Source Badge */
+        .data-source {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.7rem;
+            color: var(--text-dim);
+            background: rgba(34, 197, 94, 0.1);
+            border: 1px solid rgba(34, 197, 94, 0.3);
+            padding: 0.3rem 0.75rem;
+            border-radius: 99px;
+            margin-bottom: 1rem;
+        }
+        .data-source::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            background: var(--green);
+            border-radius: 50%;
+        }
+        
         /* Top Champions Banner */
         .champions-banner {
             display: grid;
@@ -444,6 +465,14 @@
             border-top: 1px solid var(--border);
             margin-top: 2rem;
         }
+        
+        /* Last Updated */
+        .last-updated {
+            text-align: center;
+            font-size: 0.7rem;
+            color: var(--text-dim);
+            margin-top: 0.5rem;
+        }
     </style>
 </head>
 <body>
@@ -460,7 +489,7 @@
             <span>Live Competition</span>
         </div>
         <div class="header-links">
-            <a href="/findstocks/portfolio2/leaderboard.html">Leaderboard</a>
+            <a href="./leaderboard.html">Leaderboard</a>
             <a href="/findstocks/portfolio2/consolidated.html">Picks</a>
             <a href="/findstocks/portfolio2/">Portfolio</a>
             <a href="/findstocks/">Home</a>
@@ -470,10 +499,14 @@
     <div class="container">
         <div id="loading" class="loading">
             <div class="spinner"></div>
-            <p style="margin-top:1rem;">Initializing Algorithm Battle Arena...</p>
+            <p style="margin-top:1rem;">Loading real algorithm data from database...</p>
         </div>
 
         <div id="content" style="display:none;">
+            <div class="data-source">
+                <span>Live Data: stock_picks table</span>
+            </div>
+            
             <!-- Top Champions -->
             <div id="champions-banner" class="champions-banner"></div>
 
@@ -488,13 +521,13 @@
                         <button class="chart-btn active" data-range="all">All Time</button>
                         <button class="chart-btn" data-range="30d">30 Days</button>
                         <button class="chart-btn" data-range="7d">7 Days</button>
-                        <button class="chart-btn" data-range="1d">Today</button>
                     </div>
                 </div>
                 <div class="chart-container">
                     <canvas id="portfolioChart"></canvas>
                 </div>
                 <div id="chart-legend" class="chart-legend"></div>
+                <div class="last-updated" id="last-updated"></div>
             </div>
 
             <!-- Battle Stats -->
@@ -523,15 +556,15 @@
             <div class="picks-section">
                 <div class="picks-card">
                     <div class="picks-header">
-                        <div class="picks-title">🔥 Top Performing Picks</div>
-                        <span style="font-size:0.75rem;color:var(--text-dim);">Today</span>
+                        <div class="picks-title">🔥 Recent Picks</div>
+                        <span style="font-size:0.75rem;color:var(--text-dim);">Last 14 Days</span>
                     </div>
                     <div id="top-picks"></div>
                 </div>
                 <div class="picks-card">
                     <div class="picks-header">
-                        <div class="picks-title">📊 Recent Algorithm Selections</div>
-                        <span style="font-size:0.75rem;color:var(--text-dim);">Live</span>
+                        <div class="picks-title">📊 Algorithm Performance</div>
+                        <span style="font-size:0.75rem;color:var(--text-dim);">YTD</span>
                     </div>
                     <div id="recent-picks"></div>
                 </div>
@@ -539,31 +572,32 @@
         </div>
 
         <div class="disclaimer">
-            <strong>Algorithm Competition Disclaimer</strong><br>
-            This is a simulated competition between trading algorithms for educational and research purposes only.
-            Past performance does not guarantee future results. All algorithms start with $10,000 virtual capital.
-            Rankings are based on total return, Sharpe ratio, and win rate. Not financial advice.
+            <strong>Algorithm Competition - Real Data</strong><br>
+            This competition uses actual algorithm picks from the stock_picks database. Performance is calculated
+            using a standardized backtest (30-day hold, 50% TP, 10% SL). Starting capital: $10,000 per algorithm.
+            Past performance does not guarantee future results. For educational purposes only.
         </div>
     </div>
 
 <script>
 // Configuration
-const API_BASE = './api/';
+const API_BASE = './api/competition.php';
 const STARTING_CAPITAL = 10000;
-const COLORS = {
-    'Alpha Momentum': '#6366f1',
-    'Mean Reversion': '#22c55e',
-    'Sector Rotation': '#f59e0b',
-    'ML Ranker': '#a855f7',
-    'Quality Value': '#06b6d4',
-    'Earnings Drift': '#ef4444',
-    'Breakout Hunter': '#ec4899',
-    'Trend Follower': '#14b8a6'
-};
+
+// Generate colors for algorithms
+function generateColor(index) {
+    const colors = [
+        '#6366f1', '#22c55e', '#f59e0b', '#a855f7',
+        '#06b6d4', '#ef4444', '#ec4899', '#14b8a6',
+        '#f97316', '#8b5cf6', '#10b981', '#3b82f6'
+    ];
+    return colors[index % colors.length];
+}
 
 let portfolioChart = null;
 let competitionData = null;
 let selectedTimeRange = 'all';
+let algorithmColors = {};
 
 // Initialize
 async function init() {
@@ -580,115 +614,39 @@ async function init() {
         document.getElementById('loading').style.display = 'none';
         document.getElementById('content').style.display = 'block';
         
-        // Auto-refresh every 30 seconds
-        setInterval(refreshData, 30000);
+        // Show last updated time
+        if (competitionData.lastUpdated) {
+            document.getElementById('last-updated').textContent = 
+                'Last updated: ' + new Date(competitionData.lastUpdated).toLocaleString();
+        }
+        
+        // Auto-refresh every 60 seconds
+        setInterval(refreshData, 60000);
     } catch (error) {
         console.error('Initialization error:', error);
         document.getElementById('loading').innerHTML = `
             <p style="color:var(--red)">Error loading competition data</p>
             <p style="font-size:0.8rem;margin-top:0.5rem;">${error.message}</p>
+            <button onclick="location.reload()" style="margin-top:1rem;padding:0.5rem 1rem;background:var(--accent);color:white;border:none;border-radius:6px;cursor:pointer;">Retry</button>
         `;
     }
 }
 
 // Load competition data from API
 async function loadCompetitionData() {
-    // For now, use mock data until API is ready
-    competitionData = generateMockData();
+    const response = await fetch(API_BASE + '?action=dashboard');
+    const data = await response.json();
     
-    // Uncomment when API is ready:
-    // const response = await fetch(API_BASE + 'competition.php?action=dashboard');
-    // competitionData = await response.json();
-}
-
-// Generate realistic mock data
-function generateMockData() {
-    const algorithms = [
-        { name: 'Alpha Momentum', type: 'Momentum', status: 'active' },
-        { name: 'Mean Reversion', type: 'Mean Reversion', status: 'active' },
-        { name: 'Sector Rotation', type: 'Sector', status: 'active' },
-        { name: 'ML Ranker', type: 'Machine Learning', status: 'active' },
-        { name: 'Quality Value', type: 'Value', status: 'active' },
-        { name: 'Earnings Drift', type: 'Earnings', status: 'paused' },
-        { name: 'Breakout Hunter', type: 'Breakout', status: 'active' },
-        { name: 'Trend Follower', type: 'Trend', status: 'active' }
-    ];
-    
-    const data = {
-        algorithms: [],
-        startDate: '2026-01-01',
-        lastUpdated: new Date().toISOString()
-    };
-    
-    algorithms.forEach(algo => {
-        const baseReturn = (Math.random() - 0.3) * 30; // -9% to +21%
-        const volatility = 0.5 + Math.random() * 1.5;
-        
-        // Generate daily portfolio values
-        const portfolioHistory = [];
-        let currentValue = STARTING_CAPITAL;
-        const days = 45;
-        
-        for (let i = 0; i < days; i++) {
-            const date = new Date();
-            date.setDate(date.getDate() - (days - i));
-            const dailyReturn = (Math.random() - 0.48) * volatility;
-            currentValue = currentValue * (1 + dailyReturn / 100);
-            
-            portfolioHistory.push({
-                date: date.toISOString().split('T')[0],
-                value: Math.round(currentValue * 100) / 100,
-                return: dailyReturn
-            });
-        }
-        
-        const totalReturn = ((currentValue - STARTING_CAPITAL) / STARTING_CAPITAL) * 100;
-        const wins = Math.floor(Math.random() * 30) + 10;
-        const losses = Math.floor(Math.random() * 15) + 5;
-        
-        data.algorithms.push({
-            name: algo.name,
-            type: algo.type,
-            status: algo.status,
-            startingValue: STARTING_CAPITAL,
-            currentValue: Math.round(currentValue * 100) / 100,
-            totalReturn: Math.round(totalReturn * 100) / 100,
-            portfolioHistory: portfolioHistory,
-            wins: wins,
-            losses: losses,
-            winRate: Math.round((wins / (wins + losses)) * 1000) / 10,
-            sharpeRatio: Math.round((totalReturn / 15) * 100) / 100,
-            maxDrawdown: Math.round(-(Math.random() * 8 + 2) * 100) / 100,
-            currentPicks: generateMockPicks(algo.name, 3)
-        });
-    });
-    
-    // Sort by total return
-    data.algorithms.sort((a, b) => b.totalReturn - a.totalReturn);
-    
-    return data;
-}
-
-function generateMockPicks(algoName, count) {
-    const tickers = ['AAPL', 'MSFT', 'NVDA', 'TSLA', 'AMZN', 'GOOGL', 'META', 'AMD', 'NFLX', 'CRM'];
-    const picks = [];
-    
-    for (let i = 0; i < count; i++) {
-        const ticker = tickers[Math.floor(Math.random() * tickers.length)];
-        const entry = 100 + Math.random() * 200;
-        const current = entry * (1 + (Math.random() - 0.4) * 0.1);
-        const returnPct = ((current - entry) / entry) * 100;
-        
-        picks.push({
-            ticker: ticker,
-            entryPrice: Math.round(entry * 100) / 100,
-            currentPrice: Math.round(current * 100) / 100,
-            return: Math.round(returnPct * 100) / 100,
-            date: new Date().toISOString().split('T')[0]
-        });
+    if (!data.ok) {
+        throw new Error(data.error || 'Failed to load data');
     }
     
-    return picks;
+    competitionData = data;
+    
+    // Assign colors to algorithms
+    competitionData.algorithms.forEach((algo, index) => {
+        algorithmColors[algo.name] = generateColor(index);
+    });
 }
 
 // Render Champions Banner
@@ -699,7 +657,7 @@ function renderChampions() {
     container.innerHTML = top3.map((algo, index) => `
         <div class="champion-card rank-${index + 1}">
             <div class="champion-rank">${index + 1}</div>
-            <div class="champion-name">${algo.name}</div>
+            <div class="champion-name">${escapeHtml(algo.name)}</div>
             <div class="champion-type">${algo.type} Strategy</div>
             <div class="champion-value" style="color: ${algo.totalReturn >= 0 ? 'var(--green)' : 'var(--red)'}">
                 $${algo.currentValue.toLocaleString()}
@@ -729,19 +687,22 @@ function renderChampions() {
 function renderPortfolioChart() {
     const ctx = document.getElementById('portfolioChart').getContext('2d');
     
-    const datasets = competitionData.algorithms.map(algo => ({
-        label: algo.name,
-        data: filterDataByRange(algo.portfolioHistory).map(h => ({
-            x: h.date,
-            y: h.value
-        })),
-        borderColor: COLORS[algo.name] || '#888',
-        backgroundColor: (COLORS[algo.name] || '#888') + '20',
-        borderWidth: 2,
-        tension: 0.4,
-        pointRadius: 0,
-        pointHoverRadius: 6
-    }));
+    const datasets = competitionData.algorithms.map(algo => {
+        const filteredData = filterDataByRange(algo.portfolioHistory);
+        return {
+            label: algo.name,
+            data: filteredData.map(h => ({
+                x: h.date,
+                y: h.value
+            })),
+            borderColor: algorithmColors[algo.name],
+            backgroundColor: algorithmColors[algo.name] + '20',
+            borderWidth: 2,
+            tension: 0.4,
+            pointRadius: 0,
+            pointHoverRadius: 6
+        };
+    });
     
     if (portfolioChart) {
         portfolioChart.destroy();
@@ -779,11 +740,8 @@ function renderPortfolioChart() {
                 x: {
                     type: 'time',
                     time: {
-                        unit: selectedTimeRange === '1d' ? 'hour' : 'day',
-                        displayFormats: {
-                            day: 'MMM d',
-                            hour: 'HH:mm'
-                        }
+                        unit: 'day',
+                        displayFormats: { day: 'MMM d' }
                     },
                     grid: { color: '#2a2a3a40' },
                     ticks: { color: '#8888aa' }
@@ -806,13 +764,12 @@ function renderPortfolioChart() {
 }
 
 function filterDataByRange(history) {
+    if (!history || history.length === 0) return [];
+    
     const now = new Date();
     let cutoff = new Date();
     
     switch (selectedTimeRange) {
-        case '1d':
-            cutoff.setDate(now.getDate() - 1);
-            break;
         case '7d':
             cutoff.setDate(now.getDate() - 7);
             break;
@@ -829,9 +786,9 @@ function filterDataByRange(history) {
 function renderChartLegend() {
     const container = document.getElementById('chart-legend');
     container.innerHTML = competitionData.algorithms.map(algo => `
-        <div class="legend-item" data-algo="${algo.name}" onclick="toggleAlgorithm('${algo.name}')">
-            <div class="legend-color" style="background: ${COLORS[algo.name] || '#888'}"></div>
-            <span>${algo.name}</span>
+        <div class="legend-item" data-algo="${escapeHtml(algo.name)}" onclick="toggleAlgorithm('${escapeHtml(algo.name)}')">
+            <div class="legend-color" style="background: ${algorithmColors[algo.name]}"></div>
+            <span>${escapeHtml(algo.name)}</span>
             <span class="${algo.totalReturn >= 0 ? 'val-green' : 'val-red'}">(${algo.totalReturn >= 0 ? '+' : ''}${algo.totalReturn}%)</span>
         </div>
     `).join('');
@@ -844,7 +801,8 @@ function toggleAlgorithm(algoName) {
         meta.hidden = meta.hidden === null ? !portfolioChart.data.datasets[datasetIndex].hidden : null;
         portfolioChart.update();
         
-        document.querySelector(`[data-algo="${algoName}"]`).classList.toggle('hidden');
+        const legendItem = document.querySelector(`[data-algo="${algoName}"]`);
+        if (legendItem) legendItem.classList.toggle('hidden');
     }
 }
 
@@ -869,9 +827,9 @@ function renderBattleStats() {
     
     const stats = [
         { val: allAlgos.length, lbl: 'Algorithms' },
-        { val: totalTrades, lbl: 'Total Trades' },
+        { val: totalTrades.toLocaleString(), lbl: 'Total Trades' },
         { val: (avgReturn >= 0 ? '+' : '') + avgReturn.toFixed(1) + '%', lbl: 'Avg Return', color: avgReturn >= 0 ? 'var(--green)' : 'var(--red)' },
-        { val: bestAlgo.name, lbl: 'Current Leader', color: 'var(--gold)' },
+        { val: escapeHtml(bestAlgo.name), lbl: 'Current Leader', color: 'var(--gold)' },
         { val: activeAlgos, lbl: 'Active Now' },
         { val: '$' + STARTING_CAPITAL.toLocaleString(), lbl: 'Starting Capital' }
     ];
@@ -889,10 +847,10 @@ function renderAlgorithmCards() {
     const container = document.getElementById('algo-grid');
     
     container.innerHTML = competitionData.algorithms.map((algo, index) => `
-        <div class="algo-card ${algo.status === 'active' ? 'active' : ''}" data-algo="${algo.name}">
+        <div class="algo-card ${algo.status === 'active' ? 'active' : ''}" data-algo="${escapeHtml(algo.name)}">
             <div class="algo-header">
                 <div>
-                    <div class="algo-name">${algo.name}</div>
+                    <div class="algo-name">${escapeHtml(algo.name)}</div>
                     <div style="font-size:0.7rem;color:var(--text-dim)">${algo.type}</div>
                 </div>
                 <span class="algo-status ${algo.status}">${algo.status}</span>
@@ -919,14 +877,19 @@ function renderAlgorithmCards() {
     
     // Render mini charts
     competitionData.algorithms.forEach((algo, index) => {
-        const ctx = document.getElementById(`mini-chart-${index}`).getContext('2d');
-        new Chart(ctx, {
+        const ctx = document.getElementById(`mini-chart-${index}`);
+        if (!ctx) return;
+        
+        const history = algo.portfolioHistory || [];
+        if (history.length < 2) return;
+        
+        new Chart(ctx.getContext('2d'), {
             type: 'line',
             data: {
-                labels: algo.portfolioHistory.map(h => h.date),
+                labels: history.map(h => h.date),
                 datasets: [{
-                    data: algo.portfolioHistory.map(h => h.value),
-                    borderColor: COLORS[algo.name] || '#888',
+                    data: history.map(h => h.value),
+                    borderColor: algorithmColors[algo.name],
                     borderWidth: 1.5,
                     tension: 0.4,
                     pointRadius: 0,
@@ -939,7 +902,7 @@ function renderAlgorithmCards() {
                 plugins: { legend: { display: false } },
                 scales: {
                     x: { display: false },
-                    y: { display: false, min: STARTING_CAPITAL * 0.9 }
+                    y: { display: false, min: STARTING_CAPITAL * 0.8 }
                 }
             }
         });
@@ -949,16 +912,22 @@ function renderAlgorithmCards() {
 // Render Top Picks
 function renderTopPicks() {
     const allPicks = competitionData.algorithms.flatMap(a => 
-        a.currentPicks.map(p => ({ ...p, algorithm: a.name }))
+        (a.currentPicks || []).map(p => ({ ...p, algorithm: a.name }))
     );
     
     const topPicks = allPicks.sort((a, b) => b.return - a.return).slice(0, 5);
+    const container = document.getElementById('top-picks');
     
-    document.getElementById('top-picks').innerHTML = topPicks.map(pick => `
+    if (topPicks.length === 0) {
+        container.innerHTML = '<div style="color:var(--text-dim);text-align:center;padding:1rem;">No recent picks</div>';
+        return;
+    }
+    
+    container.innerHTML = topPicks.map(pick => `
         <div class="pick-item">
             <div class="pick-ticker">${pick.ticker}</div>
             <div class="pick-info">
-                <div class="pick-name">${pick.algorithm}</div>
+                <div class="pick-name">${escapeHtml(pick.algorithm)}</div>
                 <div class="pick-meta">Entry: $${pick.entryPrice} → Current: $${pick.currentPrice}</div>
             </div>
             <div class="pick-return ${pick.return >= 0 ? 'val-green' : 'val-red'}">
@@ -970,34 +939,54 @@ function renderTopPicks() {
 
 // Render Recent Picks
 function renderRecentPicks() {
-    const allPicks = competitionData.algorithms.flatMap(a => 
-        a.currentPicks.map(p => ({ ...p, algorithm: a.name }))
-    );
+    // Show algorithm summary instead
+    const container = document.getElementById('recent-picks');
     
-    document.getElementById('recent-picks').innerHTML = allPicks.slice(0, 5).map(pick => `
+    const topPerformers = competitionData.algorithms
+        .sort((a, b) => b.totalReturn - a.totalReturn)
+        .slice(0, 5);
+    
+    container.innerHTML = topPerformers.map(algo => `
         <div class="pick-item">
-            <div class="pick-ticker">${pick.ticker}</div>
+            <div class="pick-ticker" style="color:${algorithmColors[algo.name]}">●</div>
             <div class="pick-info">
-                <div class="pick-name">${pick.algorithm}</div>
-                <div class="pick-meta">${pick.date}</div>
+                <div class="pick-name">${escapeHtml(algo.name)}</div>
+                <div class="pick-meta">${algo.wins + algo.losses} trades | Max DD: ${algo.maxDrawdown}%</div>
             </div>
-            <div class="pick-return ${pick.return >= 0 ? 'val-green' : 'val-red'}">
-                ${pick.return >= 0 ? '+' : ''}${pick.return}%
+            <div class="pick-return ${algo.totalReturn >= 0 ? 'val-green' : 'val-red'}">
+                ${algo.totalReturn >= 0 ? '+' : ''}${algo.totalReturn}%
             </div>
         </div>
     `).join('');
 }
 
+// Escape HTML to prevent XSS
+function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
 // Refresh data
 async function refreshData() {
     console.log('Refreshing competition data...');
-    await loadCompetitionData();
-    renderChampions();
-    renderPortfolioChart();
-    renderBattleStats();
-    renderAlgorithmCards();
-    renderTopPicks();
-    renderRecentPicks();
+    try {
+        await loadCompetitionData();
+        renderChampions();
+        renderPortfolioChart();
+        renderBattleStats();
+        renderAlgorithmCards();
+        renderTopPicks();
+        renderRecentPicks();
+        
+        if (competitionData.lastUpdated) {
+            document.getElementById('last-updated').textContent = 
+                'Last updated: ' + new Date(competitionData.lastUpdated).toLocaleString();
+        }
+    } catch (error) {
+        console.error('Refresh error:', error);
+    }
 }
 
 // Start
