@@ -373,20 +373,21 @@ def scrape_imdb_rating(page, imdb_id):
                 continue
 
         # Fallback: try parsing from the JSON-LD structured data
-        if rating is None:
-            try:
-                ld_json = page.locator('script[type="application/ld+json"]').first.inner_text()
-                ld_data = json.loads(ld_json)
-                agg = ld_data.get('aggregateRating', {})
-                if agg:
-                    r = agg.get('ratingValue')
-                    if r:
-                        rating = round(float(r), 1)
+        try:
+            ld_json = page.locator('script[type="application/ld+json"]').first.inner_text()
+            ld_data = json.loads(ld_json)
+            agg = ld_data.get('aggregateRating', {})
+            if agg:
+                if rating is None:
+                    r_val = agg.get('ratingValue')
+                    if r_val:
+                        rating = round(float(r_val), 1)
+                if vote_count is None:
                     vc = agg.get('ratingCount')
                     if vc:
                         vote_count = int(vc)
-            except Exception:
-                pass
+        except Exception:
+            pass
 
         return rating, vote_count
 

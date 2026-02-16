@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Quick test: fetch movies from live API and report current data state"""
+import sys
+if sys.platform == 'win32':
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
 import requests
-import json
 
 headers = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-    'Accept': 'application/json, text/plain, */*',
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
     'Referer': 'https://findtorontoevents.ca/',
 }
 
-url = 'https://findtorontoevents.ca/TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/api/get-movies.php'
+url = 'https://findtorontoevents.ca/MOVIESHOWS3/api/get-movies.php'
 try:
     r = requests.get(url, headers=headers, timeout=30)
     data = r.json()
@@ -40,16 +42,19 @@ try:
                 with_rating += 1
             if m.get('trailer_id'):
                 with_trailer += 1
+            if m.get('imdb_id'):
+                with_imdb_id_count += 1
             provs = m.get('providers', [])
             if provs:
                 with_providers += 1
-            for p in provs:
-                pname = p.get('name', '?')
-                provider_counts[pname] = provider_counts.get(pname, 0) + 1
+                for p in provs:
+                    pname = p.get('name', '?')
+                    provider_counts[pname] = provider_counts.get(pname, 0) + 1
 
         print(f'Unique movies/shows: {len(unique)}')
         print(f'Types: {types}')
-        print(f'With TMDB rating (stored as imdb_rating): {with_rating} / {len(unique)}')
+        print(f'With rating: {with_rating} / {len(unique)}')
+        print(f'With IMDB ID: {with_imdb_id_count} / {len(unique)}')
         print(f'With streaming providers: {with_providers} / {len(unique)}')
         print(f'With trailers: {with_trailer} / {len(unique)}')
         print()
@@ -66,8 +71,9 @@ try:
             if m.get('providers') and count < 5:
                 title = m.get('title', '?')
                 rating = m.get('imdb_rating', 'N/A')
+                imdb_id = m.get('imdb_id', 'N/A')
                 pnames = ', '.join(p.get('name', '?') for p in m['providers'])
-                print(f'  [{m["id"]}] {title} - rating={rating} - providers: {pnames}')
+                print(f'  [{m["id"]}] {title} - rating={rating} - imdb={imdb_id} - providers: {pnames}')
                 count += 1
 
         print()
@@ -80,8 +86,7 @@ try:
                 title = m.get('title', '?')
                 rating = m.get('imdb_rating', 'N/A')
                 tmdb = m.get('tmdb_id', 'N/A')
-                trailer = m.get('trailer_id', 'none')
-                print(f'  [{m["id"]}] {title} - rating={rating} - tmdb={tmdb} - trailer={trailer}')
+                print(f'  [{m["id"]}] {title} - rating={rating} - tmdb={tmdb}')
                 count += 1
 
     else:

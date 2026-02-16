@@ -1,0 +1,157 @@
+================================================================================
+                    TV SERIES DATABASE VALIDATION REPORT
+================================================================================
+
+VALIDATION DATE: 2026-02-15
+DATABASE: ejaguiar1_tvmoviestrailers
+TABLE: movies (type = 'tv')
+
+================================================================================
+                           EXECUTIVE SUMMARY
+================================================================================
+
+Total TV Series Analyzed: 1,975 records
+  - From movies_corrections.csv: 117 TV series
+  - From tv_shows_missing_providers.csv: 1,858 TV series
+
+================================================================================
+                          DATA QUALITY METRICS
+================================================================================
+
+SOURCE 1: movies_corrections.csv (117 TV series)
+--------------------------------------------------
+  Missing TMDB ID:        108 records (92.3%)
+  Missing IMDB ID:        108 records (92.3%)
+  Missing Rating:         109 records (93.2%)
+  Missing Poster:         109 records (93.2%)
+  Missing Trailer:         92 records (78.6%)
+  Needs Manual Review:     16 records
+
+SOURCE 2: tv_shows_missing_providers.csv (1,858 TV series)
+-----------------------------------------------------------
+  Missing TMDB ID:          0 records (0.0%)
+  Missing IMDB ID:      1,858 records (100.0%)
+  Missing Rating:           2 records (0.1%)
+  Missing YouTube ID:       0 records (0.0%)
+  Missing Provider:     1,838 records (98.9%)
+
+================================================================================
+                          CRITICAL FINDINGS
+================================================================================
+
+[CRITICAL] ALL 1,858 TV series in tv_shows_missing_providers.csv are missing 
+           IMDB IDs
+
+[CRITICAL] 1,838 TV series (98.9%) are missing streaming provider information
+
+[WARNING]  108 TV series in movies_corrections.csv are missing both TMDB and 
+           IMDB IDs
+
+[WARNING]  16 TV series require manual review (not found on TMDB)
+
+================================================================================
+                       SAMPLE PROBLEMATIC RECORDS
+================================================================================
+
+1. ID 552: "Fallout"
+   - TMDB ID: 106379
+   - IMDB ID: MISSING
+   - Rating: 8.1
+   - YouTube ID: 3_BgWJWnUyM
+   - Issues: Missing IMDB ID, Missing Provider
+
+2. ID 553: "Landman"
+   - TMDB ID: 157741
+   - IMDB ID: MISSING
+   - Rating: 8.0
+   - YouTube ID: wXzhEhCOlnM
+   - Issues: Missing IMDB ID, Missing Provider
+
+3. ID 554: "Solo Leveling"
+   - TMDB ID: 127532
+   - IMDB ID: MISSING
+   - Rating: 8.6
+   - YouTube ID: HkIKAnwLZCw
+   - Issues: Missing IMDB ID, Missing Provider
+
+4. ID 555: "High Potential"
+   - TMDB ID: 226637
+   - IMDB ID: MISSING
+   - Rating: 8.0
+   - YouTube ID: B5Hn1higb_8
+   - Issues: Missing IMDB ID, Missing Provider
+
+5. ID 556: "Tracker"
+   - TMDB ID: 211288
+   - IMDB ID: MISSING
+   - Rating: 7.5
+   - YouTube ID: Hw6RlFyPbNM
+   - Issues: Missing IMDB ID, Missing Provider
+
+================================================================================
+                       SQL QUERIES FOR VALIDATION
+================================================================================
+
+1. Count total TV series:
+   SELECT COUNT(*) as total FROM movies WHERE type = 'tv'
+
+2. Count TV series missing TMDB ID:
+   SELECT COUNT(*) as count FROM movies WHERE type = 'tv' 
+   AND (tmdb_id IS NULL OR tmdb_id = '' OR tmdb_id = 0)
+
+3. Count TV series missing IMDB ID:
+   SELECT COUNT(*) as count FROM movies WHERE type = 'tv' 
+   AND (imdb_id IS NULL OR imdb_id = '')
+
+4. Count TV series missing rating:
+   SELECT COUNT(*) as count FROM movies WHERE type = 'tv' 
+   AND (imdb_rating IS NULL OR imdb_rating = 0)
+
+5. Count TV series missing poster:
+   SELECT COUNT(*) as count FROM movies WHERE type = 'tv' 
+   AND (poster_path IS NULL OR poster_path = '')
+
+6. Count TV series with broken YouTube trailers:
+   SELECT COUNT(*) as count FROM trailers t 
+   JOIN movies m ON t.movie_id = m.id 
+   WHERE m.type = 'tv' AND (t.youtube_id IS NULL OR t.youtube_id = '')
+
+7. Count TV series without streaming providers:
+   SELECT COUNT(DISTINCT m.id) as count FROM movies m 
+   LEFT JOIN streaming_providers sp ON m.id = sp.movie_id 
+   WHERE m.type = 'tv' AND sp.id IS NULL
+
+8. Get sample problematic records:
+   SELECT m.id, m.title, m.tmdb_id, m.imdb_id, m.imdb_rating, m.poster_path 
+   FROM movies m 
+   WHERE m.type = 'tv' 
+   AND (m.tmdb_id IS NULL OR m.imdb_id IS NULL OR m.poster_path IS NULL) 
+   LIMIT 5
+
+================================================================================
+                          RECOMMENDATIONS
+================================================================================
+
+1. HIGH PRIORITY: Populate IMDB IDs for all 1,858 TV series in 
+   tv_shows_missing_providers.csv using TMDB API cross-reference
+
+2. HIGH PRIORITY: Enrich 1,838 TV series with streaming provider 
+   information from JustWatch or TMDB
+
+3. MEDIUM PRIORITY: Complete missing metadata (poster, rating, trailer) 
+   for 108 TV series in movies_corrections.csv
+
+4. LOW PRIORITY: Manually review 16 TV series that couldn't be found 
+   on TMDB (likely upcoming shows or incorrect titles)
+
+================================================================================
+                             FILES GENERATED
+================================================================================
+
+1. tv_series_validation_report_comprehensive.json - Full JSON report
+2. tv_series_validation_report.json - Single source analysis
+3. TV_SERIES_VALIDATION_SUMMARY.txt - This summary report
+
+================================================================================
+                              END OF REPORT
+================================================================================

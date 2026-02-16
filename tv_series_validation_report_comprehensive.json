@@ -1,0 +1,93 @@
+{
+  "timestamp": "2026-02-16T01:18:18.351648",
+  "summary": {
+    "total_tv_series_analyzed": 1975,
+    "sources": [
+      "movies_corrections.csv",
+      "tv_shows_missing_providers.csv"
+    ]
+  },
+  "movies_corrections_analysis": {
+    "total_tv_records": 117,
+    "missing_data": {
+      "no_tmdb_id": 108,
+      "no_imdb_id": 108,
+      "no_rating": 109,
+      "no_poster": 109,
+      "no_trailer": 92
+    },
+    "needs_manual_review": 16
+  },
+  "tv_shows_analysis": {
+    "total_tv_records": 1858,
+    "missing_data": {
+      "no_tmdb_id": 0,
+      "no_imdb_id": 1858,
+      "no_rating": 2,
+      "no_youtube_id": 0,
+      "no_provider": 1838
+    }
+  },
+  "sample_issues": [
+    {
+      "id": "552",
+      "title": "Fallout",
+      "tmdb_id": "106379",
+      "imdb_id": null,
+      "imdb_rating": "8.1",
+      "youtube_id": "3_BgWJWnUyM",
+      "detected_provider": null,
+      "issues": "Missing IMDB ID, Missing Provider"
+    },
+    {
+      "id": "553",
+      "title": "Landman",
+      "tmdb_id": "157741",
+      "imdb_id": null,
+      "imdb_rating": "8.0",
+      "youtube_id": "wXzhEhCOlnM",
+      "detected_provider": null,
+      "issues": "Missing IMDB ID, Missing Provider"
+    },
+    {
+      "id": "554",
+      "title": "Solo Leveling",
+      "tmdb_id": "127532",
+      "imdb_id": null,
+      "imdb_rating": "8.6",
+      "youtube_id": "HkIKAnwLZCw",
+      "detected_provider": null,
+      "issues": "Missing IMDB ID, Missing Provider"
+    },
+    {
+      "id": "555",
+      "title": "High Potential",
+      "tmdb_id": "226637",
+      "imdb_id": null,
+      "imdb_rating": "8.0",
+      "youtube_id": "B5Hn1higb_8",
+      "detected_provider": null,
+      "issues": "Missing IMDB ID, Missing Provider"
+    },
+    {
+      "id": "556",
+      "title": "Tracker",
+      "tmdb_id": "211288",
+      "imdb_id": null,
+      "imdb_rating": "7.5",
+      "youtube_id": "Hw6RlFyPbNM",
+      "detected_provider": null,
+      "issues": "Missing IMDB ID, Missing Provider"
+    }
+  ],
+  "queries_used": [
+    "SELECT COUNT(*) as total FROM movies WHERE type = 'tv'",
+    "SELECT COUNT(*) as count FROM movies WHERE type = 'tv' AND (tmdb_id IS NULL OR tmdb_id = '' OR tmdb_id = 0)",
+    "SELECT COUNT(*) as count FROM movies WHERE type = 'tv' AND (imdb_id IS NULL OR imdb_id = '')",
+    "SELECT COUNT(*) as count FROM movies WHERE type = 'tv' AND (imdb_rating IS NULL OR imdb_rating = 0)",
+    "SELECT COUNT(*) as count FROM movies WHERE type = 'tv' AND (poster_path IS NULL OR poster_path = '')",
+    "SELECT COUNT(*) as count FROM trailers t JOIN movies m ON t.movie_id = m.id WHERE m.type = 'tv' AND (t.youtube_id IS NULL OR t.youtube_id = '')",
+    "SELECT COUNT(DISTINCT m.id) as count FROM movies m LEFT JOIN streaming_providers sp ON m.id = sp.movie_id WHERE m.type = 'tv' AND sp.id IS NULL",
+    "SELECT m.id, m.title, m.tmdb_id, m.imdb_id, m.imdb_rating, m.poster_path FROM movies m WHERE m.type = 'tv' AND (m.tmdb_id IS NULL OR m.imdb_id IS NULL OR m.poster_path IS NULL) LIMIT 5"
+  ]
+}

@@ -305,7 +305,7 @@ $duplicates = $pdo->query("
 if (count($duplicates) > 0) {
     echo "⚠ Duplicate Titles (same title + year):\n";
     foreach ($duplicates as $dup) {
-        echo "  - \"{$dup['title]}\" ({$dup['release_year']}): {$dup['count']} copies\n";
+        echo "  - \"{$dup['title']}\" ({$dup['release_year']}): {$dup['count']} copies\n";
     }
     $report['issues'][] = [
         'type' => 'duplicate_titles', 

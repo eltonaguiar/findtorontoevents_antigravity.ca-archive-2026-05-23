@@ -1,0 +1,65 @@
+============================================================
+TV SERIES VALIDATION REPORT
+============================================================
+Timestamp: 2026-02-16T01:16:28.651940
+Table: movies (TV series)
+Source: tv_shows_missing_providers.csv
+Total TV Series Rows: 1,858
+
+MISSING DATA COUNTS:
+----------------------------------------
+  No TMDB ID:       0 records (0.0%)
+  No IMDB ID:       1,858 records (100.0%)
+  No Rating:        2 records (0.1%)
+  No YouTube ID:    0 records (0.0%)
+  No Provider Info: 1,838 records (98.9%)
+
+SAMPLE PROBLEMATIC RECORDS:
+----------------------------------------
+1. ID 552: "Fallout"
+   - TMDB ID: 106379
+   - IMDB ID: MISSING
+   - Rating: 8.1
+   - YouTube ID: 3_BgWJWnUyM
+   - Issues: Missing IMDB ID, Missing Provider
+
+2. ID 553: "Landman"
+   - TMDB ID: 157741
+   - IMDB ID: MISSING
+   - Rating: 8.0
+   - YouTube ID: wXzhEhCOlnM
+   - Issues: Missing IMDB ID, Missing Provider
+
+3. ID 554: "Solo Leveling"
+   - TMDB ID: 127532
+   - IMDB ID: MISSING
+   - Rating: 8.6
+   - YouTube ID: HkIKAnwLZCw
+   - Issues: Missing IMDB ID, Missing Provider
+
+4. ID 555: "High Potential"
+   - TMDB ID: 226637
+   - IMDB ID: MISSING
+   - Rating: 8.0
+   - YouTube ID: B5Hn1higb_8
+   - Issues: Missing IMDB ID, Missing Provider
+
+5. ID 556: "Tracker"
+   - TMDB ID: 211288
+   - IMDB ID: MISSING
+   - Rating: 7.5
+   - YouTube ID: Hw6RlFyPbNM
+   - Issues: Missing IMDB ID, Missing Provider
+
+SQL QUERIES USED FOR VALIDATION:
+----------------------------------------
+1. SELECT COUNT(*) as total FROM movies WHERE type = 'tv'
+2. SELECT COUNT(*) as count FROM movies WHERE type = 'tv' AND (tmdb_id IS NULL OR tmdb_id = '' OR tmdb_id = 0)
+3. SELECT COUNT(*) as count FROM movies WHERE type = 'tv' AND (imdb_id IS NULL OR imdb_id = '')
+4. SELECT COUNT(*) as count FROM movies WHERE type = 'tv' AND (imdb_rating IS NULL OR imdb_rating = 0)
+5. SELECT COUNT(*) as count FROM trailers t JOIN movies m ON t.movie_id = m.id WHERE m.type = 'tv' AND (t.youtube_id IS NULL OR t.youtube_id = '')
+6. SELECT m.id, m.title, m.tmdb_id, m.imdb_id, m.imdb_rating FROM movies m WHERE m.type = 'tv' AND (m.tmdb_id IS NULL OR m.imdb_id IS NULL) LIMIT 5
+
+============================================================
+END OF REPORT
+============================================================
