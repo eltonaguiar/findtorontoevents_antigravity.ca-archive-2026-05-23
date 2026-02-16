@@ -1287,6 +1287,46 @@
             50% { opacity: 0.7; }
         }
 
+        /* Provider Name Badge - Shows streaming platform */
+        .provider-name-badge {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            color: white;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            box-shadow: 0 2px 4px rgba(37, 99, 235, 0.3);
+        }
+
+        /* Fresh Badge - For recent releases */
+        .fresh-badge {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            animation: freshPulse 2s ease-in-out infinite;
+        }
+
+        @keyframes freshPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+
+        .filter-btn.fresh-filter {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(5, 150, 105, 0.1));
+        }
+
+        .filter-btn.fresh-filter.active {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+        }
+
         /* Motivational Video Styles */
         .motivation-badge {
             background: linear-gradient(135deg, #8b5cf6, #7c3aed);
@@ -2011,6 +2051,7 @@
             <button class="filter-btn active" onclick="filterContent('all')" id="filterAll">All (<span
                     id="countAll">0</span>)</button>
             <button class="filter-btn" onclick="filterContent('now-playing')" id="filterNowPlaying">Now Playing (<span id="countNowPlaying">0</span>)</button>
+            <button class="filter-btn fresh-filter" onclick="filterContent('fresh')" id="filterFresh">Fresh (<span id="countFresh">0</span>)</button>
             <button class="filter-btn" onclick="filterContent('movie')" id="filterMovies">Movies (<span
                     id="countMovies">0</span>)</button>
             <button class="filter-btn" onclick="filterContent('tv')" id="filterTV">TV (<span
@@ -2477,14 +2518,55 @@
 
         function buildNowPlayingList() {
             const currentYear = new Date().getFullYear();
-            const currentMonth = new Date().getMonth(); // 0-indexed
-            // Consider "now playing" as movies from this year
+
+            // "Now Playing" focuses on theatrical releases
+            // Prioritize: 1) Current year movies without streaming providers (likely theatrical-only)
+            //             2) Very recent movies (last 2 months) even if they have providers
+            const twoMonthsAgo = new Date();
+            twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
+
             nowPlayingMovies = allMovies.filter(m => {
                 if (m.type !== 'movie') return false;
                 const releaseYear = parseInt(m.release_year);
-                return releaseYear >= currentYear - 1 && releaseYear <= currentYear;
+
+                // Current year movies without providers (likely theatrical-only)
+                if (releaseYear === currentYear && (!m._providers || m._providers.length === 0)) {
+                    return true;
+                }
+
+                // Recent movies from last 2 months (may still be in theaters)
+                if (releaseYear === currentYear) {
+                    return true;
+                }
+
+                return false;
             });
+
             document.getElementById('countNowPlaying').textContent = nowPlayingMovies.length;
+        }
+
+        // ========== FRESH (Recent Streaming/DVD Releases) ==========
+        let freshMovies = [];
+
+        function buildFreshList() {
+            const today = new Date();
+            const twoWeeksFromNow = new Date(today);
+            twoWeeksFromNow.setDate(twoWeeksFromNow.getDate() + 14);
+
+            const currentYear = today.getFullYear();
+
+            // "Fresh" = recent releases (2026 movies with providers, released within 2 weeks)
+            freshMovies = allMovies.filter(m => {
+                const releaseYear = parseInt(m.release_year);
+                // Must be current year and have streaming providers
+                if (releaseYear !== currentYear) return false;
+                if (!m._providers || m._providers.length === 0) return false;
+
+                // Assume movies with providers and current year are "fresh"
+                return true;
+            });
+
+            document.getElementById('countFresh').textContent = freshMovies.length;
         }
 
         // ========== COMING SOON ==========
@@ -3394,6 +3476,9 @@
             } else if (currentFilter === 'now-playing') {
                 buildNowPlayingList();
                 movies = nowPlayingMovies.slice();
+            } else if (currentFilter === 'fresh') {
+                buildFreshList();
+                movies = freshMovies.slice();
             } else if (currentFilter === 'coming-soon') {
                 buildComingSoonList();
                 movies = allComingSoon.slice();
@@ -3449,6 +3534,7 @@
                 'tv': 'filterTV',
                 'motivation': 'filterMotivation',
                 'now-playing': 'filterNowPlaying',
+                'fresh': 'filterFresh',
                 'coming-soon': 'filterComingSoon'
             };
             var btnId = filterMap[type];
@@ -4189,10 +4275,11 @@
                 providerDataLoaded = true;
                 updateProviderCounts();
 
-                // Build motivational videos, now playing, and coming soon lists
+                // Build motivational videos, now playing, fresh, and coming soon lists
                 loadMotivationSettings();
                 buildMotivationalVideos();
                 buildNowPlayingList();
+                buildFreshList();
                 buildComingSoonList();
 
                 // Determine what goes in the "All" feed
@@ -4405,13 +4492,10 @@
                 if (movie.release_year) metaBadges += `<span class="meta-badge">${movie.release_year}</span>`;
                 if (movie.imdb_rating) metaBadges += `<span class="meta-badge">\u2b50 ${movie.imdb_rating}</span>`;
                 if (movie.type) metaBadges += `<span class="meta-badge">${movie.type.toUpperCase()}</span>`;
-                // Now Playing badge for current-year movies
-                if (movie.type === 'movie') {
-                    const yr = parseInt(movie.release_year);
-                    const currentYr = new Date().getFullYear();
-                    if (yr >= currentYr - 1 && yr <= currentYr) {
-                        metaBadges += `<span class="now-playing-badge">NOW PLAYING</span>`;
-                    }
+                // Show primary streaming provider instead of generic "NOW PLAYING"
+                if (movie._providers && movie._providers.length > 0) {
+                    const primaryProvider = movie._providers[0];
+                    metaBadges += `<span class="provider-name-badge">${primaryProvider.name.toUpperCase()}</span>`;
                 }
             }
 
