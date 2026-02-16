@@ -522,12 +522,44 @@ def run_scanner() -> int:
 
     algos_by_id = {a["id"]: a for a in live.get("algorithms", [])}
 
+    # Migration map: old v1 IDs -> new v2 IDs (to preserve picks across upgrade)
+    V1_TO_V2 = {
+        "rsi-momentum-live": "crypto-momentum-scout",
+        "crypto-winners-live": "crypto-momentum-scout",
+        "etf-masters-live": "quality-minus-junk",
+        "blue-chip-live": "betting-against-beta",
+        "technical-momentum-live": "flash-crash-reversal",
+        "alpha-hunter-live": "funding-rate-arb",
+        "pump-watch-live": "volume-spike-scout",
+    }
+
     # Re-initialize algorithms from ALGO_DEFS if structure changed
     if not algos_by_id or set(algos_by_id.keys()) != set(ALGO_DEFS.keys()):
-        # Preserve existing picks/cash for algorithms that still exist
+        # Migrate old v1 picks into new v2 algorithms
+        migrated_picks: dict[str, list] = {}
+        migrated_cash: dict[str, float] = {}
+        migrated_value: dict[str, float] = {}
+        for old_id, old_algo in algos_by_id.items():
+            new_id = V1_TO_V2.get(old_id, old_id)
+            if new_id in ALGO_DEFS:
+                old_picks = old_algo.get("activePicks", [])
+                if old_picks:
+                    migrated_picks.setdefault(new_id, []).extend(old_picks)
+                    old_cash = old_algo.get("cash", STARTING_CAPITAL)
+                    old_val = old_algo.get("currentValue", STARTING_CAPITAL)
+                    migrated_cash[new_id] = migrated_cash.get(new_id, STARTING_CAPITAL) - (STARTING_CAPITAL - old_cash)
+                    migrated_value[new_id] = max(migrated_value.get(new_id, 0), old_val)
+                    print(f"  Migrated {len(old_picks)} picks from {old_id} -> {new_id}")
+
         new_algos = []
         for aid, spec in ALGO_DEFS.items():
             existing = algos_by_id.get(aid, {})
+            m_picks = migrated_picks.get(aid, [])
+            m_cash = migrated_cash.get(aid)
+            m_val = migrated_value.get(aid)
+            picks = existing.get("activePicks", []) + m_picks
+            cash = m_cash if m_cash is not None else existing.get("cash", float(STARTING_CAPITAL))
+            val = m_val if m_val is not None and m_val > 0 else existing.get("currentValue", STARTING_CAPITAL)
             new_algos.append({
                 "id": aid,
                 "name": spec["name"],
@@ -535,8 +567,8 @@ def run_scanner() -> int:
                 "tier": spec["tier"],
                 "strategyClass": spec["strategy"],
                 "startingValue": existing.get("startingValue", STARTING_CAPITAL),
-                "currentValue": existing.get("currentValue", STARTING_CAPITAL),
-                "cash": existing.get("cash", float(STARTING_CAPITAL)),
+                "currentValue": val,
+                "cash": cash,
                 "totalReturn": existing.get("totalReturn", 0),
                 "activePicks": existing.get("activePicks", []),
                 "closedPicks": existing.get("closedPicks", []),
