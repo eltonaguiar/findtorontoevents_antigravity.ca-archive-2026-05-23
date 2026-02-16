@@ -4016,6 +4016,7 @@
         let altContentCache = {}; // Cache per movie id/title
         let altTrailerDropdownOpen = false;
         let currentAltMovieKey = null;
+        let pendingAltFetches = {}; // Track in-progress fetches to prevent duplicates
 
         function getAltCacheKey(movie) {
             if (movie.tmdb_id) return 'tmdb_' + movie.tmdb_id;
@@ -4026,24 +4027,38 @@
             const cacheKey = getAltCacheKey(movie);
             if (altContentCache[cacheKey]) return altContentCache[cacheKey];
 
-            const apiBase = window.location.pathname.replace(/\/[^/]*$/, '');
-            let url = apiBase + '/api/alt-content.php?';
-            const type = movie.type === 'tv' ? 'tv' : 'movie';
+            // If already fetching this movie, return the existing promise
+            if (pendingAltFetches[cacheKey]) return pendingAltFetches[cacheKey];
 
-            if (movie.tmdb_id) {
-                url += 'tmdb_id=' + movie.tmdb_id + '&type=' + type;
-            } else {
-                url += 'title=' + encodeURIComponent(movie.title) + '&type=' + type;
-                if (movie.release_year) url += '&year=' + movie.release_year;
-            }
+            // Create and track the fetch promise
+            const fetchPromise = (async () => {
+                try {
+                    const apiBase = window.location.pathname.replace(/\/[^/]*$/, '');
+                    let url = apiBase + '/api/alt-content.php?';
+                    const type = movie.type === 'tv' ? 'tv' : 'movie';
 
-            const resp = await fetch(url);
-            const data = await resp.json();
+                    if (movie.tmdb_id) {
+                        url += 'tmdb_id=' + movie.tmdb_id + '&type=' + type;
+                    } else {
+                        url += 'title=' + encodeURIComponent(movie.title) + '&type=' + type;
+                        if (movie.release_year) url += '&year=' + movie.release_year;
+                    }
 
-            if (data.success) {
-                altContentCache[cacheKey] = data;
-            }
-            return data;
+                    const resp = await fetch(url);
+                    const data = await resp.json();
+
+                    if (data.success) {
+                        altContentCache[cacheKey] = data;
+                    }
+                    return data;
+                } finally {
+                    // Clean up pending fetch tracker
+                    delete pendingAltFetches[cacheKey];
+                }
+            })();
+
+            pendingAltFetches[cacheKey] = fetchPromise;
+            return fetchPromise;
         }
 
         // Called when user scrolls to a new video — check if alt trailers available
@@ -4130,8 +4145,13 @@
         function renderAltTrailerDropdown(videos, currentTrailerId, movieIndex) {
             const dropdown = document.getElementById('altTrailerDropdown');
 
-            let html = '<div class="alt-trailer-dropdown-title">Available Videos (' + videos.length + ')</div>';
-            videos.forEach((v, i) => {
+            // Cap to maximum 10 alt trailers to prevent UI overload
+            const MAX_ALT_TRAILERS = 10;
+            const displayVideos = videos.slice(0, MAX_ALT_TRAILERS);
+            const hasMore = videos.length > MAX_ALT_TRAILERS;
+
+            let html = '<div class="alt-trailer-dropdown-title">Available Videos (' + displayVideos.length + (hasMore ? '+' : '') + ')</div>';
+            displayVideos.forEach((v, i) => {
                 const isActive = v.key === currentTrailerId;
                 const typeClass = v.type.toLowerCase() === 'trailer' ? 'alt-type-trailer'
                     : v.type.toLowerCase() === 'teaser' ? 'alt-type-teaser'
