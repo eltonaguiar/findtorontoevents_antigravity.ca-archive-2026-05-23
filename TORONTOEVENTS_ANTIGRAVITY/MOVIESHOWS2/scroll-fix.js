@@ -8,9 +8,9 @@ const DEBUG_MODE = (function() {
 
 // Custom debug logging functions (only log when DEBUG_MODE is true)
 const debug = {
-    log: (...args) => { if (DEBUG_MODE) debug.log(...args); },
-    warn: (...args) => { if (DEBUG_MODE) debug.warn(...args); },
-    error: (...args) => { if (DEBUG_MODE) debug.error(...args); },
+    log: (...args) => { if (DEBUG_MODE) console.log(...args); },
+    warn: (...args) => { if (DEBUG_MODE) console.warn(...args); },
+    error: (...args) => { if (DEBUG_MODE) console.error(...args); },
     info: (...args) => { if (DEBUG_MODE) console.info(...args); }
 };
 

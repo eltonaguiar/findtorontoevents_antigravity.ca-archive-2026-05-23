@@ -42,6 +42,11 @@ FILES_TO_DEPLOY = [
     "admin_search.php",
     "admin_add_single.php",
     "admin_fetch_year.php",
+    # JavaScript files with console logging fixes
+    "scroll-fix.js",
+    "ui-minimal.js",
+    "app.html",
+    "index.html",
 ]
 
 def _env(key, fallback=""):
