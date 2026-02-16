@@ -70,6 +70,10 @@ FILES_TO_DEPLOY = [
     "api/update-all-providers.php",
     "api/check-fallout.php",
     "api/db-config.php",
+    "api/migrate-fix-provider-ids.php",
+    "api/imdb-rating-scraper.php",
+    "api/comprehensive-youtube-scraper.php",
+    "api/apply-kimi-corrections.php",
     "index.html",
 ]
 

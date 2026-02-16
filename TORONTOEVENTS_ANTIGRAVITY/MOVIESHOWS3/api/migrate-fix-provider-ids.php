@@ -43,23 +43,22 @@ if ($affected > 0) {
         exit;
     }
 
-    // Step 2: Update provider_id from 119 to 9
-    echo "Updating provider_id from '119' to '9'...\n";
-    $stmt = $pdo->exec("
-        UPDATE streaming_providers
-        SET provider_id = '9',
-            provider_name = 'Prime Video'
-        WHERE provider_id = '119'
-    ");
+    // Step 2: Simpler approach - just DELETE all provider_id='119' entries
+    // Movies with provider_id='9' already have the correct entry
+    // Movies that only have '119' can be re-tagged by provider update scripts
+    echo "Deleting ALL provider_id='119' entries (wrong ID for Prime Video)...\n";
+    echo "Note: Movies with provider_id='9' already have correct Prime Video entry.\n\n";
 
-    echo "✅ Updated $stmt rows\n\n";
+    $stmt = $pdo->exec("DELETE FROM streaming_providers WHERE provider_id = '119'");
+
+    echo "✅ Deleted $stmt entries with wrong provider_id='119'\n\n";
 
     // Step 3: Fix display_priority for all Prime Video entries
-    echo "Fixing display_priority for Prime Video (should be 2, not 119)...\n";
+    echo "Fixing display_priority for Prime Video (should be 2, not 119 or 9)...\n";
     $stmt = $pdo->exec("
         UPDATE streaming_providers
         SET display_priority = 2
-        WHERE provider_id = '9' AND display_priority > 10
+        WHERE provider_id = '9' AND display_priority != 2
     ");
 
     echo "✅ Fixed $stmt rows with wrong display_priority\n\n";

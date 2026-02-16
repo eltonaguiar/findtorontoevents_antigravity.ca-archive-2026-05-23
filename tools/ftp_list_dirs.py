@@ -67,6 +67,8 @@ def main():
         for n in check:
             found = any(x == n or x.startswith(n + "/") for x in all_n)
             print("  " + n + ": " + ("FOUND" if found else "not found"))
-    finally: ftp.quit()
+    finally:
+        try: ftp.quit()
+        except Exception: pass
 
 if __name__ == "__main__": main()

@@ -1,0 +1,118 @@
+CREATE TABLE `content_sources` (
+  `id` int NOT NULL,
+  `movie_id` int NOT NULL,
+  `source` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `source_data` json DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+---
+CREATE TABLE `movies` (
+  `id` int NOT NULL,
+  `title` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `type` enum('movie','tv') COLLATE utf8mb4_unicode_ci DEFAULT 'movie',
+  `genre` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `description` text COLLATE utf8mb4_unicode_ci,
+  `release_year` int DEFAULT NULL,
+  `imdb_rating` decimal(3,1) DEFAULT NULL,
+  `imdb_id` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `tmdb_id` int DEFAULT NULL,
+  `runtime` int DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `poster_url` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `trailer_url` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `source` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `vote_count` int DEFAULT '0' COMMENT 'Number of votes for rating'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+---
+CREATE TABLE `playlist_items` (
+  `id` int NOT NULL,
+  `playlist_id` int NOT NULL,
+  `movie_id` int NOT NULL,
+  `position` int NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+---
+CREATE TABLE `shared_playlists` (
+  `id` int NOT NULL,
+  `user_id` int NOT NULL,
+  `share_code` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `title` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `view_count` int DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+---
+CREATE TABLE `streaming_providers` (
+  `id` int NOT NULL,
+  `movie_id` int NOT NULL,
+  `provider_id` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'TMDB provider ID (e.g., 8=Netflix, 9=Prime)',
+  `provider_name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `provider_logo` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `display_priority` int DEFAULT '0' COMMENT 'Sort order for display',
+  `first_seen` datetime DEFAULT CURRENT_TIMESTAMP,
+  `last_checked` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `is_active` tinyint(1) DEFAULT '1' COMMENT 'FALSE when title leaves platform'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+---
+CREATE TABLE `streaming_provider_history` (
+  `id` int NOT NULL,
+  `movie_id` int NOT NULL,
+  `provider_id` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `provider_name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `action` enum('added','removed') COLLATE utf8mb4_unicode_ci NOT NULL,
+  `timestamp` datetime DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+---
+CREATE TABLE `sync_log` (
+  `id` int NOT NULL,
+  `sync_type` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `status` enum('success','failed','partial') COLLATE utf8mb4_unicode_ci DEFAULT 'success',
+  `items_processed` int DEFAULT '0',
+  `error_message` text COLLATE utf8mb4_unicode_ci,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+---
+CREATE TABLE `thumbnails` (
+  `id` int NOT NULL,
+  `movie_id` int NOT NULL,
+  `url` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `is_primary` tinyint(1) DEFAULT '0',
+  `width` int DEFAULT NULL,
+  `height` int DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+---
+CREATE TABLE `trailers` (
+  `id` int NOT NULL,
+  `movie_id` int NOT NULL,
+  `youtube_id` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `title` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `priority` int DEFAULT '0',
+  `source` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `view_count` bigint DEFAULT '0',
+  `duration` int DEFAULT NULL,
+  `is_active` tinyint(1) DEFAULT '1',
+  `last_checked` timestamp NULL DEFAULT NULL,
+  `error_count` int DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+---
+CREATE TABLE `user_preferences` (
+  `user_id` int NOT NULL,
+  `rewatch_enabled` tinyint(1) DEFAULT '0',
+  `autoplay` tinyint(1) DEFAULT '1',
+  `sound_on_scroll` tinyint(1) DEFAULT '1',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+---
+CREATE TABLE `user_queues` (
+  `id` int NOT NULL,
+  `user_id` int NOT NULL,
+  `movie_id` int NOT NULL,
+  `position` int NOT NULL,
+  `watched` tinyint(1) DEFAULT '0',
+  `watch_count` int DEFAULT '0',
+  `last_watched_at` timestamp NULL DEFAULT NULL,
+  `added_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+---
