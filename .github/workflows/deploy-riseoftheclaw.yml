@@ -1,7 +1,9 @@
 name: Deploy Rise of the Claw Dashboard
 
 on:
-  # Removed schedule -- the backtest-and-deploy.yml workflow handles the daily run
+  # Run every 15 minutes
+  schedule:
+    - cron: '*/15 * * * *'
   # Allow manual trigger
   workflow_dispatch:
   # Run on push to main when source files change
@@ -10,6 +12,7 @@ on:
       - main
     paths:
       - 'KIMI_RISEOFTHECLAW/**'
+      - 'tools/**'
       - '.github/workflows/deploy-riseoftheclaw.yml'
 
 jobs:
@@ -24,6 +27,23 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+
+      - name: Install Python dependencies
+        run: |
+          echo "📦 Installing dependencies..."
+          pip install pandas numpy yfinance ccxt requests
+
+      - name: Run Live Trading Pipeline
+        run: |
+          echo "🔄 Running live trading pipeline..."
+          python tools/live_trading_pipeline.py
+
+          if [ $? -ne 0 ]; then
+            echo "❌ Pipeline failed!"
+            exit 1
+          fi
+
+          echo "✅ Pipeline complete, updated live_competition.json"
 
       - name: Prepare deployment directory
         run: |
