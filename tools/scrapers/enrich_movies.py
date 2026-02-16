@@ -36,7 +36,7 @@ TMDB_API_KEY = 'b84ff7bfe35ffad8779b77bcbbda317f'
 TMDB_BASE = 'https://api.themoviedb.org/3'
 TMDB_REGION = 'CA'
 
-API_BASE = 'https://findtorontoevents.ca/TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/api'
+API_BASE = 'https://findtorontoevents.ca/MOVIESHOWS3/api'
 ENRICH_KEY = 'ms2_enrich_2026'
 BATCH_SIZE = 20  # movies per batch update
 
