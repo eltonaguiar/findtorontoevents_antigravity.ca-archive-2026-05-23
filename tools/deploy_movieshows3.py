@@ -74,6 +74,8 @@ FILES_TO_DEPLOY = [
     "api/imdb-rating-scraper.php",
     "api/comprehensive-youtube-scraper.php",
     "api/apply-kimi-corrections.php",
+    "api/database-audit.php",
+    "api/fix-all-priorities.php",
     "index.html",
 ]
 
