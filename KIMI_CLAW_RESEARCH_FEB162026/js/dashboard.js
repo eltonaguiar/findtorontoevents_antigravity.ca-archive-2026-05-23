@@ -53,9 +53,9 @@ function updatePerformanceCards(data) {
     document.getElementById('bestWinRate').textContent = `${bestWinRate.winRate.toFixed(1)}%`;
     document.getElementById('bestWinRateAlgo').textContent = bestWinRate.name;
     
-    // Most active
-    const mostActive = algorithms.reduce((most, algo) => 
-        algo.activePicks > most.activePicks ? algo : best
+    // Most active (by number of trades)
+    const mostActive = algorithms.reduce((most, algo) =>
+        (algo.activePicks || algo.numTrades || 0) > (most.activePicks || most.numTrades || 0) ? algo : most
     );
     document.getElementById('mostActive').textContent = mostActive.name;
     document.getElementById('mostActiveCount').textContent = `${mostActive.activePicks} picks`;
@@ -268,7 +268,16 @@ function showAlgorithmDetails(algoId) {
     
     const returnClass = algo.totalReturn >= 0 ? 'return-positive' : 'return-negative';
     
+    var annReturn = algo.annualizedReturn ? algo.annualizedReturn.toFixed(2) : '--';
+    var sortinoVal = algo.sortinoRatio ? algo.sortinoRatio.toFixed(2) : '--';
+    var calmarVal = algo.calmarRatio ? algo.calmarRatio.toFixed(2) : '--';
+    var pfVal = algo.profitFactor ? algo.profitFactor.toFixed(2) : '--';
+    var volVal = algo.volatility ? algo.volatility.toFixed(1) : '--';
+    var avgWinVal = algo.avgWin ? algo.avgWin.toFixed(2) : '--';
+    var avgLossVal = algo.avgLoss ? algo.avgLoss.toFixed(2) : '--';
+
     document.getElementById('modalBody').innerHTML = `
+        <p style="color: #8888aa; margin-bottom: 16px; font-size: 13px;">${algo.description || ''}</p>
         <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 24px;">
             <div style="background: rgba(18, 18, 42, 0.5); padding: 16px; border-radius: 12px;">
                 <div style="font-size: 12px; color: #8888aa; text-transform: uppercase;">Portfolio Value</div>
@@ -281,36 +290,65 @@ function showAlgorithmDetails(algoId) {
                 </div>
             </div>
             <div style="background: rgba(18, 18, 42, 0.5); padding: 16px; border-radius: 12px;">
+                <div style="font-size: 12px; color: #8888aa; text-transform: uppercase;">Annualized Return</div>
+                <div style="font-size: 24px; font-weight: 700;" class="${returnClass}">${annReturn}%</div>
+            </div>
+            <div style="background: rgba(18, 18, 42, 0.5); padding: 16px; border-radius: 12px;">
                 <div style="font-size: 12px; color: #8888aa; text-transform: uppercase;">Win Rate</div>
                 <div style="font-size: 24px; font-weight: 700;">${algo.winRate.toFixed(1)}%</div>
             </div>
-            <div style="background: rgba(18, 18, 42, 0.5); padding: 16px; border-radius: 12px;">
-                <div style="font-size: 12px; color: #8888aa; text-transform: uppercase;">Sharpe Ratio</div>
-                <div style="font-size: 24px; font-weight: 700;">${algo.sharpeRatio.toFixed(2)}</div>
-            </div>
         </div>
-        
+
         <div style="margin-bottom: 16px;">
             <div style="font-size: 14px; font-weight: 600; margin-bottom: 12px;">Performance Metrics</div>
             <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;">
                 <div style="text-align: center; padding: 12px; background: rgba(18, 18, 42, 0.3); border-radius: 8px;">
-                    <div style="font-size: 20px; font-weight: 700;">${algo.activePicks}</div>
-                    <div style="font-size: 11px; color: #8888aa;">Active Picks</div>
+                    <div style="font-size: 20px; font-weight: 700;">${algo.sharpeRatio.toFixed(2)}</div>
+                    <div style="font-size: 11px; color: #8888aa;">Sharpe Ratio</div>
+                </div>
+                <div style="text-align: center; padding: 12px; background: rgba(18, 18, 42, 0.3); border-radius: 8px;">
+                    <div style="font-size: 20px; font-weight: 700;">${sortinoVal}</div>
+                    <div style="font-size: 11px; color: #8888aa;">Sortino Ratio</div>
+                </div>
+                <div style="text-align: center; padding: 12px; background: rgba(18, 18, 42, 0.3); border-radius: 8px;">
+                    <div style="font-size: 20px; font-weight: 700;">${calmarVal}</div>
+                    <div style="font-size: 11px; color: #8888aa;">Calmar Ratio</div>
                 </div>
                 <div style="text-align: center; padding: 12px; background: rgba(18, 18, 42, 0.3); border-radius: 8px;">
                     <div style="font-size: 20px; font-weight: 700; color: ${algo.maxDrawdown < -15 ? '#ef4444' : '#e0e0f0'};">${algo.maxDrawdown.toFixed(1)}%</div>
                     <div style="font-size: 11px; color: #8888aa;">Max Drawdown</div>
                 </div>
                 <div style="text-align: center; padding: 12px; background: rgba(18, 18, 42, 0.3); border-radius: 8px;">
-                    <div style="font-size: 20px; font-weight: 700;">$${algo.startingValue.toLocaleString()}</div>
-                    <div style="font-size: 11px; color: #8888aa;">Starting Value</div>
+                    <div style="font-size: 20px; font-weight: 700;">${pfVal}</div>
+                    <div style="font-size: 11px; color: #8888aa;">Profit Factor</div>
+                </div>
+                <div style="text-align: center; padding: 12px; background: rgba(18, 18, 42, 0.3); border-radius: 8px;">
+                    <div style="font-size: 20px; font-weight: 700;">${volVal}%</div>
+                    <div style="font-size: 11px; color: #8888aa;">Volatility</div>
+                </div>
+                <div style="text-align: center; padding: 12px; background: rgba(18, 18, 42, 0.3); border-radius: 8px;">
+                    <div style="font-size: 20px; font-weight: 700;">${algo.numTrades || algo.activePicks || 0}</div>
+                    <div style="font-size: 11px; color: #8888aa;">Total Trades</div>
+                </div>
+                <div style="text-align: center; padding: 12px; background: rgba(18, 18, 42, 0.3); border-radius: 8px;">
+                    <div style="font-size: 20px; font-weight: 700; color: #22c55e;">${avgWinVal}%</div>
+                    <div style="font-size: 11px; color: #8888aa;">Avg Win</div>
+                </div>
+                <div style="text-align: center; padding: 12px; background: rgba(18, 18, 42, 0.3); border-radius: 8px;">
+                    <div style="font-size: 20px; font-weight: 700; color: #ef4444;">${avgLossVal}%</div>
+                    <div style="font-size: 11px; color: #8888aa;">Avg Loss</div>
                 </div>
             </div>
         </div>
-        
-        <div style="font-size: 14px; font-weight: 600; margin-bottom: 12px;">Category</div>
-        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 16px;">
+
+        <div style="font-size: 14px; font-weight: 600; margin-bottom: 12px;">Details</div>
+        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
             <span class="category-badge ${algo.category}">${getCategoryName(algo.category)}</span>
+            <span style="color: #8888aa; font-size: 12px;">Asset: ${algo.asset || '--'}</span>
+        </div>
+        <div style="color: #8888aa; font-size: 12px; margin-top: 8px;">
+            Starting capital: $${(algo.startingValue || 100000).toLocaleString()} |
+            Status: <span style="color: ${algo.status === 'ACTIVE' ? '#22c55e' : '#f59e0b'};">${algo.status || 'ACTIVE'}</span>
         </div>
     `;
     
@@ -353,11 +391,25 @@ function manualRefresh() {
     loadDashboardData();
 }
 
-// Update last updated timestamp
-function updateLastUpdated() {
-    const now = new Date();
-    document.getElementById('lastUpdated').textContent = 
-        now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+// Update last updated timestamp - shows when backtest data was generated
+async function updateLastUpdated() {
+    var el = document.getElementById('lastUpdated');
+    try {
+        var runInfo = await fetchLastRunInfo();
+        if (runInfo && runInfo.lastRun) {
+            var d = new Date(runInfo.lastRun);
+            el.textContent = 'Data: ' + d.toLocaleDateString('en-US', {
+                month: 'short', day: 'numeric'
+            }) + ' ' + d.toLocaleTimeString('en-US', {
+                hour: '2-digit', minute: '2-digit'
+            });
+            return;
+        }
+    } catch (e) { /* fallback below */ }
+    var now = new Date();
+    el.textContent = now.toLocaleTimeString('en-US', {
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+    });
 }
 
 // Export data

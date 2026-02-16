@@ -1,12 +1,10 @@
 name: Deploy Rise of the Claw Dashboard
 
 on:
-  # Run every 15 minutes
-  schedule:
-    - cron: '*/15 * * * *'
+  # Removed schedule -- the backtest-and-deploy.yml workflow handles the daily run
   # Allow manual trigger
   workflow_dispatch:
-  # Run on push to main (for testing)
+  # Run on push to main when source files change
   push:
     branches:
       - main
