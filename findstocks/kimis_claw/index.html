@@ -330,7 +330,7 @@
 // Fetch real data from API
 async function loadData() {
     try {
-        const response = await fetch('api/competition.php?action=dashboard&_v=' + Date.now());
+        const response = await fetch('api/competition.php?action=dashboard&_cb=' + Date.now(), {cache: 'no-store'});
         const data = await response.json();
         
         if (data.ok && data.algorithms) {
@@ -416,8 +416,13 @@ function escapeHtml(text) {
 }
 
 function formatDate(dateStr) {
-    const date = new Date(dateStr);
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    // Parse YYYY-MM-DD and format without timezone shifting
+    const parts = dateStr.split('-');
+    const year = parts[0];
+    const month = parseInt(parts[1], 10);
+    const day = parts[2];
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return `${monthNames[month-1]} ${day}, ${year}`;
 }
 
 // Load data on page load
