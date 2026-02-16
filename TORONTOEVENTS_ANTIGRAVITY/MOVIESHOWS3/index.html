@@ -3291,6 +3291,11 @@
 
         function applyProviderCacheToMovies() {
             allMovies.forEach(function(movie) {
+                // DO NOT overwrite server-provided provider data!
+                // Only use cache if server didn't provide providers
+                if (movie._providers && movie._providers.length > 0) {
+                    return; // Server already provided provider data, skip cache
+                }
                 if (!movie.tmdb_id) { movie._providers = []; return; }
                 var cacheKey = movie.type + '_' + movie.tmdb_id;
                 movie._providers = providerCache[cacheKey] || [];
