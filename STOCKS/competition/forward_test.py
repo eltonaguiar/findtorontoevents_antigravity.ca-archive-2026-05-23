@@ -457,6 +457,15 @@ def cmd_resolve():
         tp = pick['tp_price']
         sl = pick['sl_price']
         expiry = pick['expiry_date']
+        if entry <= 0:
+            pick['status'] = 'LOST'
+            pick['resolved_at'] = now_est
+            pick['resolved_reason'] = 'INVALID_ENTRY'
+            pick['resolved_price'] = 0
+            pick['pnl_pct'] = 0
+            pick['pnl_dollar'] = 0
+            resolved_count += 1
+            continue
         change_pct = (current_price - entry) / entry
 
         resolved = False

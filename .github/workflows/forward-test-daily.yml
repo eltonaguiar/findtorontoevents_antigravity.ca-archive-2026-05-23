@@ -72,3 +72,27 @@ jobs:
             git commit -m "forward-test: ${ACTION} picks ($(date -u +%Y-%m-%d %H:%M UTC))"
             git push
           fi
+
+      - name: Deploy forward_picks.json to live site via FTP
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+        run: |
+          if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USER" ]; then
+            echo "::warning::FTP credentials not configured. Skipping FTP deploy."
+            exit 0
+          fi
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp > /dev/null 2>&1
+          REMOTE_BASE="/findtorontoevents.ca"
+          lftp -u "$FTP_USER,$FTP_PASS" "$FTP_SERVER" << FTPEOF
+          set ssl:verify-certificate no
+          set net:timeout 30
+          set net:max-retries 3
+          mkdir -p $REMOTE_BASE/STOCKS/competition
+          cd $REMOTE_BASE/STOCKS/competition
+          put STOCKS/competition/forward_picks.json
+          echo "Forward picks deployed to live site"
+          bye
+          FTPEOF
+          echo "Live: https://findtorontoevents.ca/STOCKS/competition/"

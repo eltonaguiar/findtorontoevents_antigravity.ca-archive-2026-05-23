@@ -11,7 +11,7 @@ on:
       - 'updates/index.html'
   workflow_dispatch:
   workflow_run:
-    workflows: ["Algorithm Competition Refresh"]
+    workflows: ["Algorithm Competition Refresh", "Forward Test Daily"]
     types: [completed]
 
 permissions:
@@ -61,6 +61,7 @@ jobs:
           put STOCKS/competition/competition-forex.json
           put STOCKS/competition/competition-penny_stocks.json
           put STOCKS/competition/competition-meme_coins.json
+          put STOCKS/competition/forward_picks.json
 
           # Upload simulation mode page
           cd $REMOTE_BASE/STOCKS
