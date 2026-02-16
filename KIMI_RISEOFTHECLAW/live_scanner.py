@@ -97,6 +97,14 @@ ALGO_DEFS = {
         "strategy": "QualityMinusJunk",
         "symbols": ["AAPL", "MSFT", "NVDA", "META", "SPY", "QQQ"],
     },
+    # --- TIER 1 MEME COIN STRATEGY ---
+    "meme-bollinger-mean-rev": {
+        "name": "Bollinger Mean Reversion (Meme)",
+        "category": "meme",
+        "tier": "TIER_1",
+        "strategy": "BollingerMeanReversion",
+        "symbols": ["DOGE-USD", "SHIB-USD", "PEPE-USD"],
+    },
     # --- SCOUT ALGORITHMS (supplementary, simple TA) ---
     "meme-scanner-live": {
         "name": "Meme Coin Scout",
@@ -360,6 +368,55 @@ def signal_quality_minus_junk(symbol: str, df: pd.DataFrame, _all_data: dict) ->
     return None, ""
 
 
+def signal_bollinger_mean_reversion(symbol: str, df: pd.DataFrame, _all_data: dict) -> tuple[str | None, str]:
+    """
+    Tier 1: Bollinger Bands Mean Reversion for meme coins.
+    Entry: Price touches/exceeds lower BB AND RSI < 30 AND volume > 2x average AND not in strong downtrend.
+    Designed specifically for meme coin volatility with pump & dump protection.
+    """
+    close, volume = df["Close"], df["Volume"]
+    if len(close) < 50:
+        return None, ""
+
+    # Bollinger Bands (20, 2)
+    sma_20 = close.rolling(20).mean()
+    std_20 = close.rolling(20).std()
+    bb_lower = sma_20 - (2 * std_20)
+    bb_upper = sma_20 + (2 * std_20)
+
+    # RSI confirmation
+    rsi = _rsi(close, 14)
+
+    # Volume spike detection (2x average)
+    vol_avg = volume.rolling(20).mean()
+    vol_ratio = volume.iloc[-1] / vol_avg.iloc[-1] if vol_avg.iloc[-1] > 0 else 0
+
+    # Trend filter: don't trade against 50-day MA (meme coins can have extended dumps)
+    sma_50 = close.rolling(50).mean()
+    price = close.iloc[-1]
+    not_strong_downtrend = price > sma_50.iloc[-1] * 0.85  # Allow 15% below for meme volatility
+
+    # Pump protection: Check if price recently spiked >50% in last 5 days (likely pump)
+    price_5d_ago = close.iloc[-5] if len(close) >= 5 else close.iloc[0]
+    recent_pump = (price - price_5d_ago) / price_5d_ago > 0.50 if price_5d_ago > 0 else False
+
+    bb_lower_val = bb_lower.iloc[-1]
+    rsi_val = rsi.iloc[-1]
+
+    if pd.isna(bb_lower_val) or pd.isna(rsi_val):
+        return None, ""
+
+    # Entry conditions with pump protection
+    if (price <= bb_lower_val and
+        rsi_val < 30 and
+        vol_ratio > 2.0 and
+        not_strong_downtrend and
+        not recent_pump):
+        return "BUY", f"BB mean-rev: price @ lower band, RSI {rsi_val:.1f}, vol {vol_ratio:.1f}x (oversold bounce)"
+
+    return None, ""
+
+
 # --- Scout signals (simple TA, clearly labeled) ---
 
 def signal_momentum_volume_spike(symbol: str, df: pd.DataFrame, _all_data: dict) -> tuple[str | None, str]:
@@ -426,6 +483,7 @@ SIGNAL_FUNCS = {
     "betting-against-beta": signal_betting_against_beta,
     "flash-crash-reversal": signal_flash_crash_reversal,
     "quality-minus-junk": signal_quality_minus_junk,
+    "meme-bollinger-mean-rev": signal_bollinger_mean_reversion,
     "meme-scanner-live": signal_momentum_volume_spike,
     "penny-tracker-live": signal_volume_breakout,
     "forex-scanner-live": signal_ma_crossover,
