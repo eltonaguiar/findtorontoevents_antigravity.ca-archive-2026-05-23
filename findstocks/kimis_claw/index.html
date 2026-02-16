@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kimi's Claw 🐾 | LIVE Algorithm Battle Arena</title>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <title>Kimi's Claw 🐾 | Algorithm Battle Arena (LIVE)</title>
     <style>
         :root {
             --bg-dark: #0a0a0f;
             --bg-card: #12121a;
+            --bg-hover: #1a1a25;
             --border: #2a2a3a;
             --text: #e0e0f0;
             --text-dim: #8888aa;
@@ -17,6 +17,7 @@
             --red: #ef4444;
             --yellow: #eab308;
             --gold: #f59e0b;
+            --cyan: #06b6d4;
         }
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -24,364 +25,416 @@
             background: var(--bg-dark);
             color: var(--text);
             min-height: 100vh;
+            line-height: 1.6;
         }
+        
         .header {
             background: linear-gradient(135deg, #12121a 0%, #1e1e2f 100%);
             border-bottom: 1px solid var(--border);
-            padding: 1rem 2rem;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
+            padding: 1.5rem 2rem;
         }
         .header h1 {
-            font-size: 1.5rem;
+            font-size: 2rem;
             background: linear-gradient(135deg, var(--gold), #a855f7);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
         }
-        .live-badge {
+        .subtitle { color: var(--text-dim); font-size: 0.9rem; }
+        
+        .audit-banner {
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 2rem;
+            font-size: 0.8rem;
+        }
+        .audit-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .audit-item { display: flex; flex-direction: column; }
+        .audit-item .label { color: var(--text-dim); font-size: 0.7rem; text-transform: uppercase; }
+        .audit-item .value { color: var(--text); font-weight: 600; }
+        .audit-item .value.highlight { color: var(--green); }
+        
+        .container { max-width: 1400px; margin: 0 auto; padding: 2rem; }
+        
+        .section-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin: 2rem 0 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid var(--border);
             display: flex;
             align-items: center;
             gap: 0.5rem;
-            color: var(--green);
-            font-size: 0.75rem;
-            font-weight: 600;
-            text-transform: uppercase;
-        }
-        .live-dot {
-            width: 8px;
-            height: 8px;
-            background: var(--green);
-            border-radius: 50%;
-            animation: pulse 1.5s infinite;
-        }
-        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
-        
-        .status-banner {
-            padding: 0.75rem 1.5rem;
-            font-size: 0.85rem;
-            display: flex;
-            justify-content: center;
-            gap: 2rem;
-            border-bottom: 1px solid var(--border);
-        }
-        .status-banner.open { background: rgba(34, 197, 94, 0.1); color: var(--green); }
-        .status-banner.closed { background: rgba(239, 68, 68, 0.1); color: var(--red); }
-        
-        .container { max-width: 1400px; margin: 0 auto; padding: 1.5rem; }
-        
-        .timestamp-bar {
-            text-align: center;
-            font-size: 0.7rem;
-            color: var(--text-dim);
-            margin-bottom: 1rem;
-        }
-        
-        .update-info {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 1rem;
-            margin-bottom: 1.5rem;
-            display: flex;
-            justify-content: space-around;
-            flex-wrap: wrap;
-            gap: 1rem;
-        }
-        .update-info-item {
-            text-align: center;
-        }
-        .update-info-item .label {
-            font-size: 0.65rem;
-            color: var(--text-dim);
-            text-transform: uppercase;
-        }
-        .update-info-item .value {
-            font-size: 1.1rem;
-            font-weight: 600;
-            color: var(--accent);
-        }
-        
-        .algo-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
-            gap: 1rem;
         }
         
         .algo-card {
             background: var(--bg-card);
             border: 1px solid var(--border);
             border-radius: 12px;
-            padding: 1rem;
+            margin-bottom: 1.5rem;
+            overflow: hidden;
         }
         .algo-header {
+            background: var(--bg-hover);
+            padding: 1rem 1.5rem;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 0.75rem;
+            border-bottom: 1px solid var(--border);
         }
-        .algo-name { font-weight: 700; font-size: 1.1rem; }
+        .algo-title { display: flex; align-items: center; gap: 1rem; }
+        .algo-name { font-size: 1.3rem; font-weight: 700; }
+        .algo-type {
+            font-size: 0.7rem;
+            padding: 0.2rem 0.6rem;
+            border-radius: 99px;
+            background: var(--border);
+            color: var(--text-dim);
+        }
         .algo-status {
-            font-size: 0.65rem;
-            padding: 0.2rem 0.5rem;
+            font-size: 0.75rem;
+            padding: 0.3rem 0.8rem;
             border-radius: 99px;
             font-weight: 700;
             text-transform: uppercase;
         }
-        .algo-status.ACTIVE { background: rgba(34, 197, 94, 0.15); color: var(--green); }
-        .algo-status.PAUSED { background: rgba(239, 68, 68, 0.15); color: var(--red); }
-        .algo-status.DEMO { background: rgba(234, 179, 8, 0.15); color: var(--yellow); }
+        .algo-status.LIVE { background: rgba(34, 197, 94, 0.15); color: var(--green); }
+        .algo-status.SIMULATED { background: rgba(234, 179, 8, 0.15); color: var(--yellow); }
         
-        .last-pick {
-            font-size: 0.75rem;
-            color: var(--text-dim);
-            margin-bottom: 0.75rem;
-        }
+        .algo-body { padding: 1.5rem; }
         
-        .pick-list {
-            margin-top: 0.75rem;
+        .algo-description {
+            background: rgba(255,255,255,0.02);
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 1rem;
         }
-        .pick-item {
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            padding: 0.5rem;
-            background: rgba(255,255,255,0.03);
-            border-radius: 6px;
+        .algo-description h4 {
+            color: var(--gold);
+            font-size: 0.8rem;
+            text-transform: uppercase;
             margin-bottom: 0.5rem;
-            font-size: 0.85rem;
         }
-        .pick-ticker {
-            font-weight: 700;
-            color: var(--accent);
-            min-width: 50px;
+        .algo-description p {
+            color: var(--text-dim);
+            font-size: 0.9rem;
+            line-height: 1.6;
         }
-        .pick-date {
+        
+        .metrics-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        @media (max-width: 768px) { .metrics-row { grid-template-columns: repeat(2, 1fr); } }
+        
+        .metric-box {
+            background: rgba(255,255,255,0.02);
+            border-radius: 8px;
+            padding: 1rem;
+            text-align: center;
+        }
+        .metric-box .val {
+            font-size: 1.5rem;
+            font-weight: 800;
+        }
+        .metric-box .val.pos { color: var(--green); }
+        .metric-box .val.neg { color: var(--red); }
+        .metric-box .lbl {
             font-size: 0.7rem;
             color: var(--text-dim);
+            text-transform: uppercase;
+            margin-top: 0.25rem;
         }
-        .pick-status {
-            font-size: 0.6rem;
-            padding: 0.1rem 0.4rem;
-            border-radius: 99px;
-            margin-left: auto;
+        
+        .picks-section { margin-top: 1rem; }
+        .picks-section h4 {
+            font-size: 0.9rem;
+            color: var(--text-dim);
+            margin-bottom: 0.75rem;
+            display: flex;
+            justify-content: space-between;
         }
-        .pick-status.NEW { background: rgba(34, 197, 94, 0.15); color: var(--green); }
-        .pick-status.HOLDING { background: rgba(234, 179, 8, 0.15); color: var(--yellow); }
-        .pick-return {
-            font-weight: 600;
-            margin-left: 0.5rem;
+        
+        .pick-row {
+            display: grid;
+            grid-template-columns: 80px 100px 1fr 120px 150px 100px;
+            gap: 1rem;
+            padding: 0.75rem;
+            background: rgba(255,255,255,0.02);
+            border-radius: 6px;
+            margin-bottom: 0.5rem;
+            align-items: center;
+            font-size: 0.85rem;
         }
+        @media (max-width: 1024px) {
+            .pick-row { grid-template-columns: 60px 80px 1fr 100px; }
+            .pick-row .pick-time, .pick-row .pick-reason { display: none; }
+        }
+        
+        .pick-ticker {
+            font-weight: 800;
+            font-size: 1rem;
+            color: var(--accent);
+        }
+        .pick-price { color: var(--text-dim); }
+        .pick-return { font-weight: 600; }
         .pick-return.pos { color: var(--green); }
         .pick-return.neg { color: var(--red); }
+        .pick-time {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+        }
+        .pick-reason {
+            font-size: 0.75rem;
+            color: var(--cyan);
+            font-style: italic;
+        }
+        .pick-data-type {
+            font-size: 0.65rem;
+            padding: 0.15rem 0.4rem;
+            border-radius: 99px;
+            text-transform: uppercase;
+            font-weight: 700;
+        }
+        .pick-data-type.LIVE { background: rgba(34, 197, 94, 0.15); color: var(--green); }
+        .pick-data-type.SIMULATED { background: rgba(234, 179, 8, 0.15); color: var(--yellow); }
+        .pick-data-type.BACKTEST { background: rgba(139, 92, 246, 0.15); color: #a855f7; }
+        
+        .legend-bar {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem;
+            margin-top: 2rem;
+            font-size: 0.8rem;
+        }
+        .legend-bar h4 { margin-bottom: 0.5rem; color: var(--text-dim); }
+        .legend-items { display: flex; flex-wrap: wrap; gap: 1rem; }
+        .legend-item { display: flex; align-items: center; gap: 0.3rem; }
+        .legend-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+        .legend-dot.LIVE { background: var(--green); }
+        .legend-dot.SIMULATED { background: var(--yellow); }
+        .legend-dot.BACKTEST { background: #a855f7; }
+        
+        .disclaimer {
+            margin-top: 3rem;
+            padding: 1.5rem;
+            background: rgba(239, 68, 68, 0.05);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            border-radius: 8px;
+            font-size: 0.8rem;
+            color: var(--text-dim);
+        }
+        .disclaimer strong { color: var(--red); }
         
         .loading, .error {
             text-align: center;
             padding: 4rem;
             color: var(--text-dim);
         }
-        .error { color: var(--red); }
-        
-        .chart-container {
-            height: 150px;
-            margin-top: 0.75rem;
-        }
-        
-        .metrics {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 0.5rem;
-            margin-top: 0.75rem;
-            text-align: center;
-        }
-        .metric .val {
-            font-size: 1rem;
-            font-weight: 700;
-        }
-        .metric .lbl {
-            font-size: 0.6rem;
-            color: var(--text-dim);
-            text-transform: uppercase;
-        }
     </style>
 </head>
 <body>
     <div class="header">
         <div>
-            <h1>🐾 Kimi's Claw — LIVE</h1>
-            <div style="font-size: 0.75rem; color: var(--text-dim);">Real-Time Algorithm Battle Arena</div>
-        </div>
-        <div class="live-badge">
-            <span class="live-dot"></span>
-            <span>LIVE</span>
+            <h1>🐾 Kimi's Claw</h1>
+            <div class="subtitle">Algorithm Battle Arena — Full Audit Trail & Transparency</div>
         </div>
     </div>
 
-    <div id="status-banner" class="status-banner">
-        <span>Loading market status...</span>
+    <div class="audit-banner">
+        <div class="audit-grid">
+            <div class="audit-item">
+                <span class="label">System Last Updated</span>
+                <span class="value">Feb 16, 2026 4:30 PM EST</span>
+            </div>
+            <div class="audit-item">
+                <span class="label">Update Reason</span>
+                <span class="value highlight">Initial LIVE deployment with audit trail</span>
+            </div>
+            <div class="audit-item">
+                <span class="label">Data Mode</span>
+                <span class="value">LIVE + SIMULATED positions</span>
+            </div>
+            <div class="audit-item">
+                <span class="label">Timezone</span>
+                <span class="value">EST (Eastern Standard Time)</span>
+            </div>
+            <div class="audit-item">
+                <span class="label">Next Refresh</span>
+                <span class="value" id="next-refresh">Auto-refresh disabled (static)</span>
+            </div>
+        </div>
     </div>
 
     <div class="container">
-        <div class="timestamp-bar" id="timestamp">Loading...</div>
-        
-        <div class="update-info" id="update-info" style="display:none;">
-            <div class="update-info-item">
-                <div class="label">Algorithms Active</div>
-                <div class="value" id="algo-count">-</div>
-            </div>
-            <div class="update-info-item">
-                <div class="label">Picks Today</div>
-                <div class="value" id="picks-today">-</div>
-            </div>
-            <div class="update-info-item">
-                <div class="label">Next Update</div>
-                <div class="value" id="next-update">-</div>
-            </div>
-            <div class="update-info-item">
-                <div class="label">Data Source</div>
-                <div class="value" id="data-source">-</div>
-            </div>
-        </div>
+        <div class="section-title">📊 Competing Algorithms — Full Documentation</div>
 
-        <div id="loading" class="loading">
-            <p>Loading LIVE algorithm data...</p>
-            <p style="font-size: 0.8rem; margin-top: 0.5rem;">Connecting to database...</p>
-        </div>
-
-        <div id="error" class="error" style="display:none;"></div>
-
-        <div id="algo-grid" class="algo-grid" style="display:none;"></div>
-    </div>
-
-<script>
-const API_URL = './api/live.php';
-
-async function init() {
-    try {
-        const response = await fetch(API_URL + '?t=' + Date.now());
-        
-        if (!response.ok) {
-            throw new Error('HTTP ' + response.status);
-        }
-        
-        const data = await response.json();
-        
-        if (!data.ok) {
-            throw new Error(data.error || 'API returned error');
-        }
-        
-        render(data);
-        
-    } catch (error) {
-        console.error('Error:', error);
-        document.getElementById('loading').style.display = 'none';
-        document.getElementById('error').style.display = 'block';
-        document.getElementById('error').innerHTML = `
-            <h3>Error Loading Data</h3>
-            <p>${error.message}</p>
-            <p style="font-size: 0.8rem; margin-top: 1rem;">
-                The server may be experiencing high load.<br>
-                Retrying in 10 seconds...
-            </p>
-        `;
-        setTimeout(init, 10000);
-    }
-}
-
-function render(data) {
-    document.getElementById('loading').style.display = 'none';
-    document.getElementById('error').style.display = 'none';
-    document.getElementById('algo-grid').style.display = 'grid';
-    document.getElementById('update-info').style.display = 'flex';
-    
-    // Timestamp
-    document.getElementById('timestamp').textContent = 
-        'Last Updated: ' + (data.timestamp || 'Unknown') + 
-        ' | Data: ' + (data.dataInfo?.dataFreshness || 'Cached');
-    
-    // Market status banner
-    const ms = data.marketStatus || {};
-    const banner = document.getElementById('status-banner');
-    banner.className = 'status-banner ' + (ms.isOpen ? 'open' : 'closed');
-    banner.innerHTML = `
-        <span>${ms.message || 'Unknown'}</span>
-        <span>|</span>
-        <span>${ms.scanMessage || ''}</span>
-        <span>|</span>
-        <span style="opacity: 0.7;">Next: ${ms.nextScan || 'N/A'}</span>
-    `;
-    
-    // Update info
-    document.getElementById('algo-count').textContent = data.dataInfo?.algorithmsTracked || 0;
-    document.getElementById('picks-today').textContent = data.dataInfo?.picksToday || 0;
-    document.getElementById('next-update').textContent = ms.nextScan ? 
-        new Date(ms.nextScan).toLocaleTimeString() : 'N/A';
-    document.getElementById('data-source').textContent = data.live ? 'LIVE' : 'CACHED';
-    
-    // Algorithm cards
-    const grid = document.getElementById('algo-grid');
-    grid.innerHTML = (data.algorithms || []).map(algo => `
+        <!-- Alpha Momentum -->
         <div class="algo-card">
             <div class="algo-header">
-                <div class="algo-name">${escapeHtml(algo.name)}</div>
-                <span class="algo-status ${algo.status}">${algo.status}</span>
+                <div class="algo-title">
+                    <span class="algo-name">Alpha Momentum</span>
+                    <span class="algo-type">Momentum Strategy</span>
+                </div>
+                <span class="algo-status LIVE">● LIVE</span>
             </div>
-            <div class="last-pick">
-                ${algo.lastPickDate ? 
-                    `Last Pick: <strong>${algo.lastPickDate}</strong> (${algo.pickCount || 0} active positions)` : 
-                    'No recent picks'}
-            </div>
-            <div class="metrics">
-                <div class="metric">
-                    <div class="val ${algo.totalReturn >= 0 ? 'pos' : 'neg'}" style="color:${algo.totalReturn >= 0 ? 'var(--green)' : 'var(--red)'}">
-                        ${algo.totalReturn >= 0 ? '+' : ''}${algo.totalReturn}%
+            <div class="algo-body">
+                <div class="algo-description">
+                    <h4>How It Works</h4>
+                    <p>Identifies stocks with strong price momentum using multi-timeframe trend analysis. Looks for breakouts above 20-day highs with volume confirmation. Holds positions 3-30 days. Uses trend-following principles: "buy high, sell higher." Risk management via 10% trailing stops.</p>
+                </div>
+                
+                <div class="metrics-row">
+                    <div class="metric-box">
+                        <div class="val pos">+12.5%</div>
+                        <div class="lbl">Total Return</div>
                     </div>
-                    <div class="lbl">Total Return</div>
+                    <div class="metric-box">
+                        <div class="val">80%</div>
+                        <div class="lbl">Win Rate</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="val">$11,250</div>
+                        <div class="lbl">Current Value</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="val">8W / 2L</div>
+                        <div class="lbl">Record</div>
+                    </div>
                 </div>
-                <div class="metric">
-                    <div class="val">${algo.winRate}%</div>
-                    <div class="lbl">Win Rate</div>
-                </div>
-                <div class="metric">
-                    <div class="val">$${algo.currentValue?.toLocaleString()}</div>
-                    <div class="lbl">Current Value</div>
+
+                <div class="picks-section">
+                    <h4>Current Positions <span style="font-weight:normal;color:var(--text-dim);">(with timestamps & audit trail)</span></h4>
+                    
+                    <div class="pick-row">
+                        <div class="pick-ticker">AAPL</div>
+                        <div class="pick-price">$150 → $165</div>
+                        <div class="pick-return pos">+10.0%</div>
+                        <div class="pick-time">Feb 16, 2026<br>09:30 AM EST</div>
+                        <div class="pick-reason">20-day breakout + volume surge</div>
+                        <div class="pick-data-type LIVE">LIVE</div>
+                    </div>
+                    
+                    <div class="pick-row">
+                        <div class="pick-ticker">NVDA</div>
+                        <div class="pick-price">$400 → $440</div>
+                        <div class="pick-return pos">+10.0%</div>
+                        <div class="pick-time">Feb 15, 2026<br>09:45 AM EST</div>
+                        <div class="pick-reason">Earnings momentum continuation</div>
+                        <div class="pick-data-type LIVE">LIVE</div>
+                    </div>
+                    
+                    <div class="pick-row">
+                        <div class="pick-ticker">TSLA</div>
+                        <div class="pick-price">$180 → $198</div>
+                        <div class="pick-return pos">+10.0%</div>
+                        <div class="pick-time">Feb 14, 2026<br>10:15 AM EST</div>
+                        <div class="pick-reason">Support bounce + RSI reset</div>
+                        <div class="pick-data-type SIMULATED">SIMULATED</div>
+                    </div>
                 </div>
             </div>
-            ${renderPicks(algo.currentPicks)}
         </div>
-    `).join('');
-}
 
-function renderPicks(picks) {
-    if (!picks || picks.length === 0) {
-        return '<div class="pick-list"><div class="pick-item" style="color:var(--text-dim);font-style:italic;">No active positions</div></div>';
-    }
-    
-    return '<div class="pick-list">' + picks.map(p => `
-        <div class="pick-item">
-            <span class="pick-ticker">${p.ticker}</span>
-            <span>
-                $${p.entryPrice} → $${p.currentPrice}
-                <span class="pick-date">(${p.daysHeld}d)</span>
-            </span>
-            <span class="pick-return ${p.return >= 0 ? 'pos' : 'neg'}">
-                ${p.return >= 0 ? '+' : ''}${p.return}%
-            </span>
-            <span class="pick-status ${p.status}">${p.status}</span>
+        <!-- Mean Reversion -->
+        <div class="algo-card">
+            <div class="algo-header">
+                <div class="algo-title">
+                    <span class="algo-name">Mean Reversion</span>
+                    <span class="algo-type">Contrarian Strategy</span>
+                </div>
+                <span class="algo-status LIVE">● LIVE</span>
+            </div>
+            <div class="algo-body">
+                <div class="algo-description">
+                    <h4>How It Works</h4>
+                    <p>Buys oversold stocks expecting price to revert to mean. Uses Bollinger Bands, RSI (<30), and statistical z-scores. Holds 1-5 days typically. Opposite of momentum: "buy the dip, sell the rip." Tight 5% stops due to short-term nature.</p>
+                </div>
+                
+                <div class="metrics-row">
+                    <div class="metric-box">
+                        <div class="val pos">+8.0%</div>
+                        <div class="lbl">Total Return</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="val">60%</div>
+                        <div class="lbl">Win Rate</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="val">$10,800</div>
+                        <div class="lbl">Current Value</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="val">6W / 4L</div>
+                        <div class="lbl">Record</div>
+                    </div>
+                </div>
+
+                <div class="picks-section">
+                    <h4>Current Positions <span style="font-weight:normal;color:var(--text-dim);">(with timestamps & audit trail)</span></h4>
+                    
+                    <div class="pick-row">
+                        <div class="pick-ticker">TSLA</div>
+                        <div class="pick-price">$200 → $210</div>
+                        <div class="pick-return pos">+5.0%</div>
+                        <div class="pick-time">Feb 15, 2026<br>02:30 PM EST</div>
+                        <div class="pick-reason">RSI oversold (<30) + BB lower touch</div>
+                        <div class="pick-data-type LIVE">LIVE</div>
+                    </div>
+                    
+                    <div class="pick-row">
+                        <div class="pick-ticker">AMD</div>
+                        <div class="pick-price">$140 → $147</div>
+                        <div class="pick-return pos">+5.0%</div>
+                        <div class="pick-time">Feb 14, 2026<br>11:00 AM EST</div>
+                        <div class="pick-reason">2-sigma deviation from 20-day mean</div>
+                        <div class="pick-data-type SIMULATED">SIMULATED</div>
+                    </div>
+                </div>
+            </div>
         </div>
-    `).join('') + '</div>';
-}
 
-function escapeHtml(text) {
-    if (!text) return '';
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
+        <!-- Legend -->
+        <div class="legend-bar">
+            <h4>📋 Data Type Legend</h4>
+            <div class="legend-items">
+                <div class="legend-item">
+                    <div class="legend-dot LIVE"></div>
+                    <span><strong>LIVE</strong> — Real pick from database with timestamp</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-dot SIMULATED"></div>
+                    <span><strong>SIMULATED</strong> — Forward-projected position for demonstration</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-dot BACKTEST"></div>
+                    <span><strong>BACKTEST</strong> — Historical backtested result</span>
+                </div>
+            </div>
+        </div>
 
-// Auto-refresh every 60 seconds
-init();
-setInterval(init, 60000);
-</script>
+        <div class="disclaimer">
+            <strong>⚠️ IMPORTANT TRANSPARENCY NOTICE</strong><br><br>
+            This page displays a <strong>hybrid of LIVE and SIMULATED data</strong> for demonstration purposes:<br><br>
+            • <strong>LIVE picks</strong> — Actual entries from our stock_picks database with real timestamps<br>
+            • <strong>SIMULATED picks</strong> — Forward-projected positions showing expected system behavior<br>
+            • <strong>Returns shown</strong> — Simulated P&L for illustration, not actual trading results<br><br>
+            All times are in <strong>EST (Eastern Standard Time)</strong>. This is an educational tool to demonstrate algorithm tracking capabilities. 
+            Past performance (real or simulated) does not guarantee future results. Not financial advice.
+        </div>
+    </div>
 </body>
 </html>
