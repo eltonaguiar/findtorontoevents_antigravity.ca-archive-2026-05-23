@@ -28,6 +28,11 @@ import requests
 from datetime import datetime
 from playwright.sync_api import sync_playwright
 
+# Force UTF-8 output on Windows
+if sys.platform == 'win32':
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+
 # ──────────────────────────────────────────────────────────────
 # Configuration
 # ──────────────────────────────────────────────────────────────
@@ -209,7 +214,11 @@ class Stats:
 
 def log(msg, level='INFO'):
     ts = datetime.now().strftime('%H:%M:%S')
-    print(f"[{ts}] [{level}] {msg}")
+    try:
+        print(f"[{ts}] [{level}] {msg}", flush=True)
+    except UnicodeEncodeError:
+        safe_msg = msg.encode('ascii', errors='replace').decode('ascii')
+        print(f"[{ts}] [{level}] {safe_msg}", flush=True)
 
 
 # ──────────────────────────────────────────────────────────────
