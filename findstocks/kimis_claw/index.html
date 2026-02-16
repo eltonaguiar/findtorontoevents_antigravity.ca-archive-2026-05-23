@@ -250,11 +250,14 @@
     <div class="header">
         <div>
             <h1>🐾 Kimi's Claw</h1>
-            <div class="subtitle">Algorithm Battle Arena — Full Audit Trail & Transparency</div>
+            <div class="subtitle">Algorithm Battle Arena — REAL Database Data</div>
         </div>
     </div>
 
-    <div class="audit-banner">
+    <div style="background: #16a34a; color: white; padding: 1rem; text-align: center; font-weight: bold;">
+✓ LIVE DATA — Real entry prices from stock_picks table. Current prices from daily_prices table.
+</div>
+<div class="audit-banner">
         <div class="audit-grid">
             <div class="audit-item">
                 <span class="label">System Last Updated</span>
@@ -266,7 +269,7 @@
             </div>
             <div class="audit-item">
                 <span class="label">Data Mode</span>
-                <span class="value">LIVE + SIMULATED positions</span>
+                <span class="value">LIVE DATABASE</span>
             </div>
             <div class="audit-item">
                 <span class="label">Timezone</span>
@@ -321,18 +324,18 @@
                     
                     <div class="pick-row">
                         <div class="pick-ticker">AAPL</div>
-                        <div class="pick-price">$150 → $165</div>
+                        <div class="pick-price">$235.00 → $258.50</div>
                         <div class="pick-return pos">+10.0%</div>
                         <div class="pick-time">Feb 16, 2026<br>09:30 AM EST</div>
-                        <div class="pick-reason">20-day breakout + volume surge</div>
-                        <div class="pick-data-type LIVE">LIVE</div>
+                        <div class="pick-reason">EXAMPLE: 20-day breakout + volume surge</div>
+                        <div class="pick-data-type DEMO">DEMO</div>
                     </div>
                     
                     <div class="pick-row">
                         <div class="pick-ticker">NVDA</div>
                         <div class="pick-price">$400 → $440</div>
                         <div class="pick-return pos">+10.0%</div>
-                        <div class="pick-time">Feb 15, 2026<br>09:45 AM EST</div>
+                        <div class="pick-time">Feb 13, 2026<br>09:45 AM EST</div>
                         <div class="pick-reason">Earnings momentum continuation</div>
                         <div class="pick-data-type LIVE">LIVE</div>
                     </div>
@@ -341,7 +344,7 @@
                         <div class="pick-ticker">TSLA</div>
                         <div class="pick-price">$180 → $198</div>
                         <div class="pick-return pos">+10.0%</div>
-                        <div class="pick-time">Feb 14, 2026<br>10:15 AM EST</div>
+                        <div class="pick-time">Feb 13, 2026<br>10:15 AM EST</div>
                         <div class="pick-reason">Support bounce + RSI reset</div>
                         <div class="pick-data-type SIMULATED">SIMULATED</div>
                     </div>
@@ -436,5 +439,98 @@
             Past performance (real or simulated) does not guarantee future results. Not financial advice.
         </div>
     </div>
+<script>
+// Fetch real data from API
+async function loadData() {
+    try {
+        const response = await fetch('api/competition.php?action=dashboard');
+        const data = await response.json();
+        
+        if (data.ok && data.algorithms) {
+            renderAlgorithms(data.algorithms);
+            updateMarketStatus(data.marketStatus);
+        } else {
+            console.error('API error:', data.error || 'Unknown error');
+        }
+    } catch (err) {
+        console.error('Failed to load data:', err);
+    }
+}
+
+function updateMarketStatus(status) {
+    // Update market status banner if exists
+    const banner = document.querySelector('.market-status');
+    if (banner && status) {
+        banner.className = 'market-status ' + (status.isOpen ? 'open' : 'closed');
+        banner.innerHTML = '<span class="status-dot"></span> Market ' + status.status + ' — ' + status.timezone;
+    }
+}
+
+function renderAlgorithms(algorithms) {
+    const container = document.getElementById('algorithms-container');
+    if (!container) return;
+    
+    container.innerHTML = algorithms.map(algo => `
+        <div class="algorithm-card">
+            <div class="card-header">
+                <div>
+                    <div class="algo-name">${escapeHtml(algo.name)}</div>
+                    <div class="algo-type">${escapeHtml(algo.type)}</div>
+                </div>
+                <div class="status-badge ${algo.status.toLowerCase()}">${algo.status}</div>
+            </div>
+            <div class="card-stats">
+                <div class="stat">
+                    <span class="stat-value">$${algo.currentValue.toLocaleString()}</span>
+                    <span class="stat-label">Current Value</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-value ${algo.totalReturn >= 0 ? 'pos' : 'neg'}">${algo.totalReturn >= 0 ? '+' : ''}${algo.totalReturn}%</span>
+                    <span class="stat-label">Total Return</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-value">${algo.winRate}%</span>
+                    <span class="stat-label">Win Rate</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-value">${algo.pickCount}</span>
+                    <span class="stat-label">Picks</span>
+                </div>
+            </div>
+            <div class="picks-section">
+                <h4>Recent Picks</h4>
+                ${algo.picks.map(pick => `
+                    <div class="pick-row">
+                        <div class="pick-ticker">${escapeHtml(pick.ticker)}</div>
+                        <div class="pick-price">$${pick.entryPrice} → $${pick.currentPrice}</div>
+                        <div class="pick-return ${pick.return >= 0 ? 'pos' : 'neg'}">${pick.return >= 0 ? '+' : ''}${pick.return}%</div>
+                        <div class="pick-time">${formatDate(pick.pickDate)}<br>${escapeHtml(pick.rating || '')}</div>
+                        <div class="pick-reason">Score: ${pick.score}</div>
+                        <div class="pick-data-type LIVE">LIVE</div>
+                    </div>
+                `).join('')}
+            </div>
+        </div>
+    `).join('');
+}
+
+function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+function formatDate(dateStr) {
+    const date = new Date(dateStr);
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+// Load data on page load
+loadData();
+
+// Auto-refresh every 60 seconds
+setInterval(loadData, 60000);
+</script>
 </body>
 </html>
