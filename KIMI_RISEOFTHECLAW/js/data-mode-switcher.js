@@ -104,11 +104,24 @@ async function fetchDataByMode() {
 }
 
 /**
+ * Get base path for data files (handles both local and deployed environments)
+ */
+function getBasePath() {
+    // If we're on the deployed site, use /riseoftheclaw/ prefix
+    if (window.location.pathname.includes('riseoftheclaw')) {
+        return '/riseoftheclaw/';
+    }
+    // Local development
+    return '';
+}
+
+/**
  * Fetch LIVE forward-facing competition data
  */
 async function fetchLiveData() {
     try {
-        const response = await fetch('data/live_competition.json');
+        const basePath = getBasePath();
+        const response = await fetch(`${basePath}data/live_competition.json`);
 
         if (!response.ok) {
             console.warn('Failed to load live competition data, using fallback');
@@ -164,9 +177,10 @@ async function fetchLiveData() {
  */
 async function fetchBacktestedData() {
     try {
+        const basePath = getBasePath();
         const [algoResponse, picksResponse] = await Promise.all([
-            fetch('data/algorithms.json'),
-            fetch('data/active_picks.json')
+            fetch(`${basePath}data/algorithms.json`),
+            fetch(`${basePath}data/active_picks.json`)
         ]);
 
         if (!algoResponse.ok || !picksResponse.ok) {

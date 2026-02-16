@@ -35,41 +35,62 @@ async function loadDashboardData() {
 // Update performance cards
 function updatePerformanceCards(data) {
     const algorithms = data.algorithms;
-    
-    // Top performer
-    const topPerformer = algorithms.reduce((best, algo) => 
-        algo.totalReturn > best.totalReturn ? algo : best
+
+    // Handle empty algorithms array
+    if (!algorithms || algorithms.length === 0) {
+        console.warn('No algorithms data available');
+        document.getElementById('topPerformer').textContent = 'Waiting for data...';
+        document.getElementById('topPerformerReturn').textContent = '0%';
+        document.getElementById('bestWinRate').textContent = '0%';
+        document.getElementById('bestWinRateAlgo').textContent = 'Waiting for data...';
+        document.getElementById('mostActive').textContent = 'Waiting for data...';
+        document.getElementById('mostActiveCount').textContent = '0 picks';
+        document.getElementById('bestSharpe').textContent = '0.00';
+        document.getElementById('bestSharpeAlgo').textContent = 'Waiting for data...';
+        document.getElementById('lowestDrawdown').textContent = '0%';
+        document.getElementById('lowestDrawdownAlgo').textContent = 'Waiting for data...';
+        return;
+    }
+
+    // Top performer - with initial value
+    const topPerformer = algorithms.reduce((best, algo) =>
+        algo.totalReturn > best.totalReturn ? algo : best,
+        algorithms[0]
     );
     document.getElementById('topPerformer').textContent = topPerformer.name;
-    document.getElementById('topPerformerReturn').textContent = 
+    document.getElementById('topPerformerReturn').textContent =
         `${topPerformer.totalReturn >= 0 ? '+' : ''}${topPerformer.totalReturn.toFixed(2)}%`;
-    document.getElementById('topPerformerReturn').className = 
+    document.getElementById('topPerformerReturn').className =
         `perf-sub ${topPerformer.totalReturn >= 0 ? 'return-positive' : 'return-negative'}`;
-    
-    // Best win rate
-    const bestWinRate = algorithms.reduce((best, algo) => 
-        algo.winRate > best.winRate ? algo : best
+
+    // Best win rate - with initial value
+    const bestWinRate = algorithms.reduce((best, algo) =>
+        algo.winRate > best.winRate ? algo : best,
+        algorithms[0]
     );
     document.getElementById('bestWinRate').textContent = `${bestWinRate.winRate.toFixed(1)}%`;
     document.getElementById('bestWinRateAlgo').textContent = bestWinRate.name;
-    
-    // Most active
+
+    // Most active - with initial value
     const mostActive = algorithms.reduce((most, algo) =>
-        algo.activePicks > most.activePicks ? algo : most
+        algo.activePicks > most.activePicks ? algo : most,
+        algorithms[0]
     );
     document.getElementById('mostActive').textContent = mostActive.name;
     document.getElementById('mostActiveCount').textContent = `${mostActive.activePicks} picks`;
-    
-    // Best Sharpe
-    const bestSharpe = algorithms.reduce((best, algo) => 
-        algo.sharpeRatio > best.sharpeRatio ? algo : best
+
+    // Best Sharpe - with initial value
+    const bestSharpe = algorithms.reduce((best, algo) =>
+        algo.sharpeRatio > best.sharpeRatio ? algo : best,
+        algorithms[0]
     );
     document.getElementById('bestSharpe').textContent = bestSharpe.sharpeRatio.toFixed(2);
     document.getElementById('bestSharpeAlgo').textContent = bestSharpe.name;
-    
-    // Lowest drawdown
-    const lowestDrawdown = algorithms.reduce((best, algo) => 
-        algo.maxDrawdown > best.maxDrawdown ? algo : best
+
+    // Lowest drawdown - with initial value
+    const lowestDrawdown = algorithms.reduce((best, algo) =>
+        algo.maxDrawdown > best.maxDrawdown ? algo : best,
+        algorithms[0]
     );
     document.getElementById('lowestDrawdown').textContent = `${lowestDrawdown.maxDrawdown.toFixed(1)}%`;
     document.getElementById('lowestDrawdownAlgo').textContent = lowestDrawdown.name;
@@ -200,7 +221,7 @@ function renderCategoryBreakdown(data) {
         const avgReturn = algos.reduce((sum, a) => sum + a.totalReturn, 0) / algos.length;
         const avgWinRate = algos.reduce((sum, a) => sum + a.winRate, 0) / algos.length;
         const totalPicks = algos.reduce((sum, a) => sum + a.activePicks, 0);
-        const bestAlgo = algos.reduce((best, a) => a.totalReturn > best.totalReturn ? a : best);
+        const bestAlgo = algos.reduce((best, a) => a.totalReturn > best.totalReturn ? a : best, algos[0]);
         
         return `
             <div class="breakdown-card">
