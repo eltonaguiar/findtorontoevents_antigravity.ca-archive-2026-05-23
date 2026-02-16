@@ -1,8 +1,23 @@
 // UI Minimal - Clean interface with WORKING navigation
 // Does NOT interfere with search, queue, or filter panels
 
+// Ensure debug object exists (should be defined in scroll-fix.js)
+if (typeof debug === 'undefined') {
+    const DEBUG_MODE = (function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        return urlParams.get('debug') === '1' || urlParams.get('debug') === 'true';
+    })();
+
+    window.debug = {
+        log: (...args) => { if (DEBUG_MODE) debug.log(...args); },
+        warn: (...args) => { if (DEBUG_MODE) console.warn(...args); },
+        error: (...args) => { if (DEBUG_MODE) console.error(...args); },
+        info: (...args) => { if (DEBUG_MODE) console.info(...args); }
+    };
+}
+
 (function() {
-    console.log('[MovieShows] UI Minimal - Navigation-safe mode...');
+    debug.log('[MovieShows] UI Minimal - Navigation-safe mode...');
     
     // IDs/classes to NEVER hide (essential UI panels)
     const NEVER_HIDE = [
@@ -151,7 +166,7 @@
         const currentSrc = iframe.getAttribute('src');
         
         if (dataSrc && (!currentSrc || !currentSrc.includes('youtube'))) {
-            console.log('[MovieShows] Activating video...');
+            debug.log('[MovieShows] Activating video...');
             iframe.src = dataSrc;
             activeSlide.classList.add('active');
         }
@@ -168,7 +183,7 @@
         setTimeout(ensureVideoPlays, 1000);
         setTimeout(ensureVideoPlays, 3000);
         
-        console.log('[MovieShows] Minimal UI ready - navigation preserved');
+        debug.log('[MovieShows] Minimal UI ready - navigation preserved');
     }
     
     if (document.readyState === 'loading') {

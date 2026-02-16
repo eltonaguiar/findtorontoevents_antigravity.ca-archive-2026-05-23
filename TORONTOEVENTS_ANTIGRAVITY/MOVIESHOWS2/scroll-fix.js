@@ -1,4 +1,24 @@
 // TikTok-style scroll navigation fix for MovieShows
+
+// Debug mode detection - add ?debug=1 to URL to enable console logging
+const DEBUG_MODE = (function() {
+    const urlParams = new URLSearchParams(window.location.search);
+    return urlParams.get('debug') === '1' || urlParams.get('debug') === 'true';
+})();
+
+// Custom debug logging functions (only log when DEBUG_MODE is true)
+const debug = {
+    log: (...args) => { if (DEBUG_MODE) debug.log(...args); },
+    warn: (...args) => { if (DEBUG_MODE) debug.warn(...args); },
+    error: (...args) => { if (DEBUG_MODE) debug.error(...args); },
+    info: (...args) => { if (DEBUG_MODE) console.info(...args); }
+};
+
+// Show debug status on page load
+if (DEBUG_MODE) {
+    debug.log('🐛 DEBUG MODE ENABLED - Console logging active for MOVIESHOWS2');
+}
+
 (function () {
     "use strict";
 
@@ -9,7 +29,7 @@
     let isScrolling = false;
     let scrollTimeout = null;
     const SCROLL_COOLDOWN = 500;
-    
+
     // ========== TMDB GENRE MAPPING ==========
     const TMDB_GENRE_MAP = {
         '28': 'Action', '12': 'Adventure', '16': 'Animation', '35': 'Comedy',
@@ -28,37 +48,37 @@
         'Music': 'Music', 'War': 'War', 'Western': 'Western', 'History': 'History',
         'Motivation': 'Motivation'
     };
-    
+
     function resolveGenreName(g) {
         if (!g) return '';
         const s = String(g).trim();
         return TMDB_GENRE_MAP[s] || (isNaN(s) ? s : 'Genre');
     }
-    
+
     // ========== NAVIGATION STATE ==========
     let currentFilter = 'all'; // all, movies, tv, nowplaying, motivation
     let currentProviderFilter = 'all'; // streaming service filter
     let searchPanel = null;
     let filterPanel = null;
     let queuePanel = null;
-    
+
     // ========== MOTIVATIONAL VIDEOS ==========
     let allMotivationalVideos = [];
     let motivationSettings = {
         showInAll: false,
         showLongForm: true
     };
-    
+
     function loadMotivationSettings() {
         try {
             const saved = localStorage.getItem('ms2_motivationSettings');
             if (saved) motivationSettings = JSON.parse(saved);
-        } catch(e) {}
+        } catch (e) { }
     }
     function saveMotivationSettings() {
         localStorage.setItem('ms2_motivationSettings', JSON.stringify(motivationSettings));
     }
-    
+
     // Curated motivation channels (same as MOVIESHOWS3)
     const MOTIVATION_CHANNELS = [
         {
@@ -166,15 +186,15 @@
             ]
         },
     ];
-    
+
     function buildMotivationalVideos() {
         allMotivationalVideos = [];
         let idCounter = 100000;
-        
+
         MOTIVATION_CHANNELS.forEach(channel => {
             channel.videos.forEach(video => {
                 if (!motivationSettings.showLongForm && !video.isShort) return;
-                
+
                 allMotivationalVideos.push({
                     title: video.title,
                     type: 'motivation',
@@ -192,16 +212,16 @@
                 });
             });
         });
-        
+
         // Shuffle for variety
         for (let i = allMotivationalVideos.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             [allMotivationalVideos[i], allMotivationalVideos[j]] = [allMotivationalVideos[j], allMotivationalVideos[i]];
         }
-        
-        console.log(`[MovieShows] Built ${allMotivationalVideos.length} motivational videos`);
+
+        debug.log(`[MovieShows] Built ${allMotivationalVideos.length} motivational videos`);
     }
-    
+
     // ========== STREAMING PROVIDER DATA ==========
     let providerCache = JSON.parse(localStorage.getItem('ms2_providerCache') || '{}');
     let providerCacheTs = parseInt(localStorage.getItem('ms2_providerCacheTs') || '0');
@@ -224,13 +244,13 @@
     let watchedHistory = JSON.parse(localStorage.getItem("movieshows-watched") || "[]");
     let queueViewMode = localStorage.getItem("movieshows-queue-view") || "thumbnail"; // "thumbnail" or "text"
     let queueTabMode = "queue"; // Always default to queue tab showing Up Next
-    
+
     // ========== MUTE & VOLUME CONTROL ==========
     let isMuted = localStorage.getItem("movieshows-muted") !== "false"; // Default to muted for autoplay
     let volumeLevel = parseInt(localStorage.getItem("movieshows-volume") || "50"); // 0-100, default 50%
     let infoHidden = localStorage.getItem("movieshows-info-hidden") === "true";
     let actionPanelHidden = localStorage.getItem("movieshows-action-hidden") === "true";
-    
+
     // ========== AUTO-SCROLL SETTINGS ==========
     let autoScrollEnabled = localStorage.getItem("movieshows-auto-scroll") !== "false"; // Default enabled
     let autoScrollDelay = parseInt(localStorage.getItem("movieshows-auto-scroll-delay") || "3"); // Delay AFTER video ends (default 3s)
@@ -241,69 +261,69 @@
     let ytApiReady = false;
     let activeYTPlayer = null;
     let videoEndedWaitingForScroll = false;
-    
+
     // ========== USER AUTH & DATA ==========
     let currentUser = JSON.parse(localStorage.getItem("movieshows-user") || "null");
     let likedMovies = JSON.parse(localStorage.getItem("movieshows-likes") || "[]");
     let watchHistory = JSON.parse(localStorage.getItem("movieshows-watch-history") || "[]");
-    
+
     // ========== API KEYS ==========
     // YouTube API Key (for future enhanced features)
     const YOUTUBE_API_KEY = "AIzaSyBjZruHqjPi2I5XEkpfoNMO5LY-8pzbvgs";
-    
+
     // TMDB API Credentials (for movie data)
     const TMDB_API_KEY = "b84ff7bfe35ffad8779b77bcbbda317f";
     const TMDB_READ_ACCESS_TOKEN = "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJiODRmZjdiZmUzNWZmYWQ4Nzc5Yjc3YmNiYmRhMzE3ZiIsIm5iZiI6MTU4NTg2ODk2NC41Mzc5OTk5LCJzdWIiOiI1ZTg2NzBhNGE1NzQzZDAwMTEwZmU3MWUiLCJzY29wZXMiOlsiYXBpX3JlYWQiXSwidmVyc2lvbiI6MX0.zKkPzhHNhnlghJQeJJz2GddR8NEI_TzXAUgU96Ky_Q4";
     const TMDB_BASE_URL = "https://api.themoviedb.org/3";
     const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p";
-    
+
     function createInfoToggle() {
         if (document.getElementById("info-toggle")) return;
-        
+
         const btn = document.createElement("button");
         btn.id = "info-toggle";
         btn.innerHTML = infoHidden ? "📝 Show Info" : "📝 Hide Info";
         btn.title = "Toggle movie title and description visibility";
-        
+
         if (infoHidden) {
             document.body.classList.add("hide-movie-info");
         }
-        
+
         btn.addEventListener("click", () => {
             infoHidden = !infoHidden;
             localStorage.setItem("movieshows-info-hidden", infoHidden ? "true" : "false");
             document.body.classList.toggle("hide-movie-info", infoHidden);
             btn.innerHTML = infoHidden ? "📝 Show Info" : "📝 Hide Info";
         });
-        
+
         document.body.appendChild(btn);
     }
-    
+
     function createActionPanelToggle() {
         if (document.getElementById("action-panel-toggle")) return;
-        
+
         const btn = document.createElement("button");
         btn.id = "action-panel-toggle";
-        
+
         const updateBtn = () => {
             btn.innerHTML = actionPanelHidden ? "◀" : "▶";
             btn.title = actionPanelHidden ? "Show actions (Like/List/Share)" : "Hide actions";
             btn.style.opacity = actionPanelHidden ? "1" : "0.5";
         };
-        
+
         if (actionPanelHidden) {
             document.body.classList.add("hide-action-panel");
         }
-        
+
         updateBtn();
-        
+
         btn.addEventListener("click", () => {
             actionPanelHidden = !actionPanelHidden;
             localStorage.setItem("movieshows-action-hidden", actionPanelHidden ? "true" : "false");
             document.body.classList.toggle("hide-action-panel", actionPanelHidden);
             updateBtn();
         });
-        
+
         // Allow drag to reveal (swipe from right edge)
         let dragStartX = 0;
         btn.addEventListener("touchstart", (e) => {
@@ -325,16 +345,16 @@
                 updateBtn();
             }
         });
-        
+
         document.body.appendChild(btn);
     }
-    
+
     function createMuteControl() {
         if (document.getElementById("mute-control")) return;
-        
+
         const btn = document.createElement("button");
         btn.id = "mute-control";
-        
+
         const updateMuteButton = () => {
             if (isMuted) {
                 btn.innerHTML = "🔇 Click to Unmute";
@@ -350,7 +370,7 @@
             // Also update any center overlay
             updateCenterMuteOverlay();
         };
-        
+
         btn.style.cssText = `
             position: fixed;
             bottom: 20px;
@@ -369,7 +389,7 @@
             animation: pulse-mute 1.5s infinite;
             text-shadow: 0 1px 2px rgba(0,0,0,0.5);
         `;
-        
+
         // Add pulse animation for muted state
         if (!document.getElementById("mute-animation-style")) {
             const style = document.createElement("style");
@@ -387,10 +407,10 @@
             `;
             document.head.appendChild(style);
         }
-        
+
         updateMuteButton();
         btn.title = "Toggle sound on/off. Click to unmute videos.";
-        
+
         btn.addEventListener("mouseenter", () => {
             btn.style.transform = "scale(1.12)";
             btn.style.animation = "none";
@@ -399,22 +419,22 @@
             btn.style.transform = "";
             if (isMuted) btn.style.animation = "pulse-mute 1.5s infinite";
         });
-        
+
         btn.addEventListener("click", () => {
             toggleMute();
         });
-        
+
         document.body.appendChild(btn);
-        console.log("[MovieShows] Mute control created");
-        
+        debug.log("[MovieShows] Mute control created");
+
         // Create center screen overlay for first-time users when muted
         createCenterMuteOverlay();
     }
-    
+
     function toggleMute() {
         isMuted = !isMuted;
         localStorage.setItem("movieshows-muted", isMuted ? "true" : "false");
-        
+
         // Update bottom-left button
         const btn = document.getElementById("mute-control");
         if (btn) {
@@ -430,27 +450,27 @@
                 btn.style.animation = "none";
             }
         }
-        
+
         applyMuteStateToAllVideos();
         updateCenterMuteOverlay();
         updateVolumeControlUI();
-        console.log(`[MovieShows] Sound ${isMuted ? 'muted' : 'unmuted'}`);
+        debug.log(`[MovieShows] Sound ${isMuted ? 'muted' : 'unmuted'}`);
         showToast(isMuted ? "Sound muted" : "Sound enabled!");
     }
-    
+
     function createCenterMuteOverlay() {
         // Remove existing to recreate fresh
         const existingOverlay = document.getElementById("center-mute-overlay");
         if (existingOverlay) existingOverlay.remove();
-        
+
         // Only create if actually muted
         if (!isMuted) {
-            console.log("[MovieShows] Sound not muted, skipping overlay");
+            debug.log("[MovieShows] Sound not muted, skipping overlay");
             return;
         }
-        
-        console.log("[MovieShows] Creating center mute overlay (muted state: " + isMuted + ")");
-        
+
+        debug.log("[MovieShows] Creating center mute overlay (muted state: " + isMuted + ")");
+
         const overlay = document.createElement("div");
         overlay.id = "center-mute-overlay";
         overlay.innerHTML = `
@@ -497,7 +517,7 @@
             animation: fadeIn 0.3s ease;
             border: 2px solid rgba(239, 68, 68, 0.5);
         `;
-        
+
         // Add animations
         if (!document.getElementById("fade-animation-style")) {
             const style = document.createElement("style");
@@ -537,9 +557,9 @@
             `;
             document.head.appendChild(style);
         }
-        
+
         document.body.appendChild(overlay);
-        
+
         // Make the ENTIRE clickable area work for unmuting
         const clickableArea = document.getElementById("center-mute-clickable");
         if (clickableArea) {
@@ -556,7 +576,7 @@
                 clickableArea.style.transform = "scale(1)";
             });
         }
-        
+
         // Clicking outside the clickable area dismisses temporarily
         overlay.addEventListener("click", (e) => {
             if (e.target === overlay) {
@@ -568,10 +588,10 @@
                 }, 30000);
             }
         });
-        
-        console.log("[MovieShows] Center mute overlay created");
+
+        debug.log("[MovieShows] Center mute overlay created");
     }
-    
+
     function updateCenterMuteOverlay() {
         const overlay = document.getElementById("center-mute-overlay");
         if (isMuted) {
@@ -588,10 +608,10 @@
             }
         }
     }
-    
+
     function applyMuteStateToAllVideos() {
         const muteValue = isMuted ? 1 : 0;
-        
+
         // Update all data-src attributes for future loads
         const allIframes = document.querySelectorAll('iframe[data-src*="youtube"]');
         allIframes.forEach(iframe => {
@@ -601,20 +621,20 @@
                 iframe.setAttribute('data-src', newDataSrc);
             }
         });
-        
+
         // Update the currently playing video's src
         if (currentlyPlayingIframe) {
             const currentSrc = currentlyPlayingIframe.getAttribute('src');
             if (currentSrc && currentSrc.includes('youtube')) {
                 const newSrc = currentSrc.replace(/mute=\d/, `mute=${muteValue}`);
                 if (newSrc !== currentSrc) {
-                    console.log(`[MovieShows] Updating current video mute state to: ${isMuted ? 'muted' : 'unmuted'}`);
+                    debug.log(`[MovieShows] Updating current video mute state to: ${isMuted ? 'muted' : 'unmuted'}`);
                     currentlyPlayingIframe.src = newSrc;
                 }
             }
         }
     }
-    
+
     function getMuteParam() {
         return isMuted ? 1 : 0;
     }
@@ -625,8 +645,8 @@
     function forceYouTubeUnmute(iframe) {
         if (!iframe) return;
         var attempts = [500, 1500, 3000]; // Retry at multiple intervals
-        attempts.forEach(function(delay) {
-            setTimeout(function() {
+        attempts.forEach(function (delay) {
+            setTimeout(function () {
                 if (isMuted) return; // User muted since, skip
                 try {
                     var src = iframe.getAttribute('src') || '';
@@ -643,7 +663,7 @@
     }
 
     // ========== NAVIGATION PANELS ==========
-    
+
     function createPanelBase(id, title) {
         const panel = document.createElement("div");
         panel.id = id;
@@ -662,7 +682,7 @@
             border-left: 1px solid rgba(255,255,255,0.1);
             box-shadow: -10px 0 30px rgba(0,0,0,0.5);
         `;
-        
+
         const header = document.createElement("div");
         header.style.cssText = `
             display: flex;
@@ -675,11 +695,11 @@
             background: rgba(15, 15, 20, 0.98);
             z-index: 10;
         `;
-        
+
         const titleEl = document.createElement("h2");
         titleEl.textContent = title;
         titleEl.style.cssText = "color: white; font-size: 20px; font-weight: bold; margin: 0;";
-        
+
         const closeBtn = document.createElement("button");
         closeBtn.innerHTML = "✕";
         closeBtn.style.cssText = `
@@ -696,20 +716,20 @@
         closeBtn.addEventListener("mouseenter", () => closeBtn.style.background = "rgba(255,255,255,0.2)");
         closeBtn.addEventListener("mouseleave", () => closeBtn.style.background = "rgba(255,255,255,0.1)");
         closeBtn.addEventListener("click", () => closePanel(panel));
-        
+
         header.appendChild(titleEl);
         header.appendChild(closeBtn);
         panel.appendChild(header);
-        
+
         const content = document.createElement("div");
         content.className = "panel-content";
         content.style.cssText = "padding: 20px;";
         panel.appendChild(content);
-        
+
         document.body.appendChild(panel);
         return panel;
     }
-    
+
     function openPanel(panel) {
         // Close any other open panels
         [searchPanel, filterPanel, queuePanel].forEach(p => {
@@ -717,17 +737,17 @@
         });
         panel.style.right = "0";
     }
-    
+
     function closePanel(panel) {
         if (panel) panel.style.right = "-400px";
     }
-    
+
     function createSearchPanel() {
         if (searchPanel) return searchPanel;
-        
+
         searchPanel = createPanelBase("search-panel", "Search & Browse");
         const content = searchPanel.querySelector(".panel-content");
-        
+
         // Search input
         const searchBox = document.createElement("div");
         searchBox.style.cssText = "margin-bottom: 16px;";
@@ -744,7 +764,7 @@
             </div>
         `;
         content.appendChild(searchBox);
-        
+
         // Filter buttons (Movies / TV / All)
         const filterBox = document.createElement("div");
         filterBox.id = "search-filter-box";
@@ -773,7 +793,7 @@
             </button>
         `;
         content.appendChild(filterBox);
-        
+
         // Add filter button handlers
         filterBox.querySelector("#search-filter-all").addEventListener("click", () => {
             currentFilter = 'all';
@@ -790,7 +810,7 @@
             updateSearchFilterButtons();
             performSearch(document.getElementById("movie-search-input")?.value || "");
         });
-        
+
         // Streaming service quick-filter pills in search panel
         const streamingRow = document.createElement("div");
         streamingRow.id = "search-streaming-pills";
@@ -804,7 +824,7 @@
             <button class="streaming-pill-btn" data-sp="1899" style="padding: 5px 12px; border: 1px solid rgba(184,53,245,0.3); border-radius: 14px; background: transparent; color: #c084fc; cursor: pointer; font-size: 11px; font-weight: 700; white-space: nowrap; transition: all 0.2s;">Max</button>
         `;
         content.appendChild(streamingRow);
-        
+
         // Streaming pill click handlers
         streamingRow.querySelectorAll('.streaming-pill-btn').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -838,7 +858,7 @@
         results.id = "search-results";
         results.style.cssText = "display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;";
         content.appendChild(results);
-        
+
         // Search functionality
         const input = searchBox.querySelector("#movie-search-input");
         input.addEventListener("focus", () => {
@@ -849,53 +869,53 @@
             input.style.borderColor = "rgba(255,255,255,0.2)";
             input.style.background = "rgba(255,255,255,0.1)";
         });
-        
+
         let searchTimeout;
         input.addEventListener("input", (e) => {
             clearTimeout(searchTimeout);
             searchTimeout = setTimeout(() => performSearch(e.target.value), 300);
         });
-        
+
         // Show initial results
         setTimeout(() => performSearch(""), 100);
-        
+
         return searchPanel;
     }
-    
+
     function updateSearchFilterButtons() {
         const filterBox = document.getElementById("search-filter-box");
         if (!filterBox) return;
-        
+
         filterBox.querySelectorAll(".search-filter-btn").forEach(btn => {
             const isAll = btn.id === "search-filter-all" && currentFilter === 'all';
             const isMovies = btn.id === "search-filter-movies" && currentFilter === 'movies';
             const isTV = btn.id === "search-filter-tv" && currentFilter === 'tv';
             const isActive = isAll || isMovies || isTV;
-            
+
             btn.style.background = isActive ? 'rgba(34, 197, 94, 0.3)' : 'rgba(255,255,255,0.05)';
             btn.style.color = isActive ? '#22c55e' : '#888';
             btn.style.borderColor = isActive ? '#22c55e' : 'rgba(255,255,255,0.2)';
         });
     }
-    
+
     function performSearch(query) {
         const results = document.getElementById("search-results");
         if (!results) return;
-        
+
         // Combine regular movies + motivation for search pool
         let searchPool = [...allMoviesData, ...allMotivationalVideos];
         let filtered = searchPool;
-        
+
         if (query.trim()) {
             const q = query.toLowerCase();
-            filtered = searchPool.filter(m => 
+            filtered = searchPool.filter(m =>
                 m.title?.toLowerCase().includes(q) ||
                 m.description?.toLowerCase().includes(q) ||
                 m.genres?.some(g => g.toLowerCase().includes(q)) ||
                 (m._channel && m._channel.toLowerCase().includes(q))
             );
         }
-        
+
         // Apply category filter
         if (currentFilter === 'movies') {
             filtered = filtered.filter(m => !m.type || m.type === 'movie');
@@ -906,7 +926,7 @@
         } else if (currentFilter === 'motivation') {
             filtered = filtered.filter(m => m._isMotivation);
         }
-        
+
         // Apply streaming provider filter
         if (currentProviderFilter !== 'all') {
             filtered = filtered.filter(m => {
@@ -914,26 +934,26 @@
                 return m._providers.some(p => String(p.id) === currentProviderFilter);
             });
         }
-        
+
         // Limit results
         filtered = filtered.slice(0, 30);
-        
-        results.innerHTML = filtered.length === 0 
+
+        results.innerHTML = filtered.length === 0
             ? '<p style="color: #888; text-align: center; grid-column: span 2;">No results found</p>'
             : filtered.map(m => createMovieCard(m)).join("");
-        
+
         // Add click handlers
         results.querySelectorAll(".movie-card").forEach(card => {
             card.addEventListener("click", () => {
                 const title = card.dataset.title;
                 // Search both allMoviesData and allMotivationalVideos
-                const movie = allMoviesData.find(m => m.title === title) || 
-                              allMotivationalVideos.find(m => m.title === title);
+                const movie = allMoviesData.find(m => m.title === title) ||
+                    allMotivationalVideos.find(m => m.title === title);
                 if (movie) {
                     closePanel(searchPanel);
                     showToast(`Playing: ${movie.title}`);
                     addMovieToFeed(movie, true, true);
-                    
+
                     // If this movie belongs to a streaming platform and we're not already filtering,
                     // show a "Keep watching [Provider]?" prompt that expires in 6 seconds
                     if (movie._providers && movie._providers.length > 0 && currentProviderFilter === 'all') {
@@ -944,7 +964,7 @@
             });
         });
     }
-    
+
     // Helper: get best available thumbnail for a movie
     function getMoviePoster(movie) {
         // 1. Direct poster URL from DB
@@ -960,19 +980,19 @@
         // 4. Placeholder
         return null;
     }
-    
+
     function extractVideoId(url) {
         if (!url) return null;
         const match = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([\w-]+)/);
         return match ? match[1] : null;
     }
-    
+
     function createMovieCard(movie) {
         const getCardPlaceholder = (text, w, h) => {
             const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="100%" height="100%" fill="#1a1a2e"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#888" font-size="14" font-family="Arial">${text}</text></svg>`;
             return `data:image/svg+xml,${encodeURIComponent(svg)}`;
         };
-        const posterUrl = getMoviePoster(movie) || getCardPlaceholder(movie.title?.substring(0,10) || 'Movie', 150, 225);
+        const posterUrl = getMoviePoster(movie) || getCardPlaceholder(movie.title?.substring(0, 10) || 'Movie', 150, 225);
         const fallbackPoster = getCardPlaceholder('No Image', 150, 225);
         const isMotivation = movie._isMotivation;
         const borderColor = isMotivation ? 'rgba(139,92,246,0.3)' : 'rgba(255,255,255,0.1)';
@@ -1009,22 +1029,22 @@
                     `}
                     ${movie._providers && movie._providers.length > 0 ? `
                         <div style="display: flex; gap: 3px; margin-top: 4px; flex-wrap: wrap;">
-                            ${movie._providers.slice(0, 4).map(p => 
-                                `<img src="${p.logo}" alt="${p.name}" title="${p.name}" style="width: 18px; height: 18px; border-radius: 4px;">`
-                            ).join('')}
+                            ${movie._providers.slice(0, 4).map(p =>
+            `<img src="${p.logo}" alt="${p.name}" title="${p.name}" style="width: 18px; height: 18px; border-radius: 4px;">`
+        ).join('')}
                         </div>
                     ` : ''}
                 </div>
             </div>
         `;
     }
-    
+
     function createFilterPanel() {
         if (filterPanel) return filterPanel;
-        
+
         filterPanel = createPanelBase("filter-panel", "Filters");
         const content = filterPanel.querySelector(".panel-content");
-        
+
         content.innerHTML = `
             <div style="margin-bottom: 24px;">
                 <h3 style="color: #888; font-size: 12px; text-transform: uppercase; margin-bottom: 12px;">Content Type</h3>
@@ -1085,7 +1105,7 @@
                 transition: all 0.2s;
             ">Apply Filters</button>
         `;
-        
+
         // Style filter buttons
         const style = document.createElement("style");
         style.textContent = `
@@ -1110,16 +1130,16 @@
             }
         `;
         document.head.appendChild(style);
-        
+
         // Populate genres - resolve TMDB IDs to names
         const genreContainer = content.querySelector("#genre-filters");
         const rawGenres = [...new Set(allMoviesData.flatMap(m => m.genres || []))];
         // Map IDs to names, deduplicate resolved names, sort alphabetically
         const resolvedGenres = [...new Set(rawGenres.map(g => resolveGenreName(g)).filter(g => g && g !== 'Genre'))].sort();
-        genreContainer.innerHTML = resolvedGenres.slice(0, 20).map(g => 
+        genreContainer.innerHTML = resolvedGenres.slice(0, 20).map(g =>
             `<button class="filter-btn" data-genre="${g}">${g}</button>`
         ).join("");
-        
+
         // Add click handlers
         content.querySelectorAll(".filter-btn[data-filter]").forEach(btn => {
             btn.addEventListener("click", () => {
@@ -1129,11 +1149,11 @@
                 updateCategoryButtons();
             });
         });
-        
+
         content.querySelectorAll(".filter-btn[data-genre]").forEach(btn => {
             btn.addEventListener("click", () => btn.classList.toggle("active"));
         });
-        
+
         // Motivation settings handlers
         const motivInAllEl = content.querySelector('#ms2-motiv-in-all');
         if (motivInAllEl) {
@@ -1152,7 +1172,7 @@
                 if (countEl) countEl.textContent = allMotivationalVideos.length;
             });
         }
-        
+
         // Streaming service filter handlers
         content.querySelectorAll(".streaming-btn[data-provider]").forEach(btn => {
             btn.addEventListener("click", () => {
@@ -1165,22 +1185,22 @@
                 }
             });
         });
-        
+
         // Auto-fetch provider data when filter panel opens
         if (!providerDataLoaded && !providerLoadingInProgress) {
             fetchProviderData();
         }
-        
+
         content.querySelectorAll(".filter-btn[data-year]").forEach(btn => {
             btn.addEventListener("click", () => {
                 content.querySelectorAll(".filter-btn[data-year]").forEach(b => b.classList.remove("active"));
                 btn.classList.add("active");
             });
         });
-        
+
         content.querySelector("#apply-filters").addEventListener("click", () => {
             closePanel(filterPanel);
-            
+
             // Build a descriptive toast
             const provName = currentProviderFilter !== 'all'
                 ? (PROVIDER_IDS[currentProviderFilter] || {}).name || 'provider'
@@ -1191,20 +1211,20 @@
             else if (provName) msg = `Showing content on ${provName}`;
             else if (filterLabel) msg = `Showing ${filterLabel}`;
             showToast(msg);
-            
+
             // Repopulate the main feed with new filters
             repopulateFeedWithFilter();
-            
+
             // Refresh search if open
             if (searchPanel && searchPanel.style.right === "0px") {
                 const input = document.getElementById("movie-search-input");
                 if (input) performSearch(input.value);
             }
         });
-        
+
         return filterPanel;
     }
-    
+
     // ========== STREAMING PROVIDER FETCH ==========
     // Uses TMDB Discover API: 1 call per provider instead of per-movie
     const PROVIDER_LOGOS = {
@@ -1223,10 +1243,10 @@
     async function fetchProviderData() {
         if (providerLoadingInProgress) return;
         providerLoadingInProgress = true;
-        
+
         const loadingMsg = document.getElementById('streaming-loading-msg');
         if (loadingMsg) loadingMsg.style.display = 'block';
-        
+
         // Check cache
         if (Date.now() - providerCacheTs < PROVIDER_CACHE_TTL && Object.keys(providerCache).length > 0) {
             applyProviderCacheToMovies();
@@ -1236,9 +1256,9 @@
             updateProviderCounts();
             return;
         }
-        
-        console.log('[MovieShows] Fetching provider data via TMDB Discover API...');
-        
+
+        debug.log('[MovieShows] Fetching provider data via TMDB Discover API...');
+
         // Build sets of our TMDB IDs for fast lookup
         const ourMovieIds = new Set();
         const ourTvIds = new Set();
@@ -1269,31 +1289,31 @@
                     newCache[key].push({ id: pid, name: PROVIDER_IDS[pid].name, logo: PROVIDER_LOGOS[pid] });
                 });
 
-                console.log('[MovieShows] Provider ' + PROVIDER_IDS[pid].name + ': ' + movieMatches.length + ' movies, ' + tvMatches.length + ' TV');
+                debug.log('[MovieShows] Provider ' + PROVIDER_IDS[pid].name + ': ' + movieMatches.length + ' movies, ' + tvMatches.length + ' TV');
             } catch (err) {
-                console.warn('[MovieShows] Failed provider ' + pid + ': ' + err.message);
+                debug.warn('[MovieShows] Failed provider ' + pid + ': ' + err.message);
             }
             await new Promise(r => setTimeout(r, 200));
         }
-        
+
         providerCache = newCache;
         try {
             localStorage.setItem('ms2_providerCache', JSON.stringify(providerCache));
             localStorage.setItem('ms2_providerCacheTs', String(Date.now()));
-        } catch(e) { /* localStorage full */ }
-        
+        } catch (e) { /* localStorage full */ }
+
         applyProviderCacheToMovies();
         providerDataLoaded = true;
         providerLoadingInProgress = false;
         if (loadingMsg) loadingMsg.style.display = 'none';
         updateProviderCounts();
-        console.log('[MovieShows] Provider data loaded for ' + Object.keys(providerCache).length + ' titles');
-        
+        debug.log('[MovieShows] Provider data loaded for ' + Object.keys(providerCache).length + ' titles');
+
         // Auto-refresh search results if search panel is open (fixes race condition)
         if (searchPanel && searchPanel.style.right === "0px") {
             const input = document.getElementById("movie-search-input");
             if (input) {
-                console.log('[MovieShows] Provider data loaded — refreshing search results');
+                debug.log('[MovieShows] Provider data loaded — refreshing search results');
                 performSearch(input.value);
             }
         }
@@ -1321,16 +1341,20 @@
         }
         return matched;
     }
-    
+
     function applyProviderCacheToMovies() {
         allMoviesData.forEach(movie => {
+            // DO NOT overwrite server-provided provider data!
+            if (movie._providers && movie._providers.length > 0) {
+                return; // Server already provided provider data, skip cache
+            }
             if (!movie.tmdb_id) { movie._providers = []; return; }
             const t = movie.type || 'movie';
             const cacheKey = ((t === 'tv' || t === 'series') ? 'tv' : 'movie') + '_' + movie.tmdb_id;
             movie._providers = providerCache[cacheKey] || [];
         });
     }
-    
+
     function updateProviderCounts() {
         const counts = {};
         allMoviesData.forEach(movie => {
@@ -1339,7 +1363,7 @@
                 counts[p.id] = (counts[p.id] || 0) + 1;
             });
         });
-        
+
         document.querySelectorAll('.streaming-btn[data-provider]').forEach(btn => {
             const pid = btn.dataset.provider;
             if (pid === 'all') return;
@@ -1348,26 +1372,26 @@
             btn.textContent = name + (count > 0 ? ' (' + count + ')' : '');
         });
     }
-    
+
     function createQueuePanel() {
         if (queuePanel) return queuePanel;
-        
+
         queuePanel = createPanelBase("queue-panel", "My Queue");
         updateQueuePanel();
         return queuePanel;
     }
-    
+
     // Mark a video as watched
     function markAsWatched(title, posterUrl, year) {
         if (!title || title === 'Unknown') return;
-        
+
         // Check if already in watched
         const existingIndex = watchedHistory.findIndex(w => w.title === title);
         if (existingIndex >= 0) {
             // Move to front (most recent)
             watchedHistory.splice(existingIndex, 1);
         }
-        
+
         // Add to front with timestamp
         watchedHistory.unshift({
             title,
@@ -1375,22 +1399,22 @@
             year: year || null,
             watchedAt: new Date().toISOString()
         });
-        
+
         // Keep only last 100 watched items
         if (watchedHistory.length > 100) {
             watchedHistory = watchedHistory.slice(0, 100);
         }
-        
+
         localStorage.setItem("movieshows-watched", JSON.stringify(watchedHistory));
     }
-    
+
     // Get alternate trailers for a movie
     function getAlternateTrailers(title) {
         if (!title || !window.allMoviesData) return [];
-        
+
         const movie = window.allMoviesData.find(m => m.title === title);
         if (!movie) return [];
-        
+
         // Look for alternate trailers in the data
         const trailers = [];
         if (movie.trailerUrl) trailers.push({ url: movie.trailerUrl, label: 'Official Trailer' });
@@ -1398,32 +1422,32 @@
         if (movie.trailer3Url) trailers.push({ url: movie.trailer3Url, label: 'Trailer 3' });
         if (movie.teaserUrl) trailers.push({ url: movie.teaserUrl, label: 'Teaser' });
         if (movie.clipUrl) trailers.push({ url: movie.clipUrl, label: 'Clip' });
-        
+
         // Also search for same title with different trailers in database
-        const alternates = window.allMoviesData.filter(m => 
+        const alternates = window.allMoviesData.filter(m =>
             m.title === title && m.trailerUrl && m.trailerUrl !== movie.trailerUrl
         );
         alternates.forEach((alt, i) => {
             trailers.push({ url: alt.trailerUrl, label: `Alternate ${i + 1}` });
         });
-        
+
         return trailers;
     }
-    
+
     function updateQueuePanel() {
         if (!queuePanel) return;
         const content = queuePanel.querySelector(".panel-content");
-        
-        console.log(`[MovieShows] updateQueuePanel called. queueTabMode=${queueTabMode}, viewMode=${queueViewMode}`);
-        
+
+        debug.log(`[MovieShows] updateQueuePanel called. queueTabMode=${queueTabMode}, viewMode=${queueViewMode}`);
+
         // CRITICAL: Get the actual visible video from DOM, not from index calculation
         videoSlides = findVideoSlides();
-        
+
         // Better method: Find which slide is actually visible
         let actualVisibleIndex = 0;
         let nowPlayingTitle = 'Unknown';
         let nowPlayingPoster = null;
-        
+
         // PRIORITY Method: Use currentlyPlayingTitle if we have it (this is the actual playing video)
         if (currentlyPlayingTitle && currentlyPlayingTitle !== 'Unknown') {
             nowPlayingTitle = currentlyPlayingTitle;
@@ -1433,25 +1457,25 @@
                 if (slideTitle === currentlyPlayingTitle) {
                     actualVisibleIndex = i;
                     nowPlayingPoster = videoSlides[i].querySelector('img')?.src;
-                    console.log(`[MovieShows] updateQueuePanel: Using currentlyPlayingTitle "${nowPlayingTitle}" at index ${actualVisibleIndex}`);
+                    debug.log(`[MovieShows] updateQueuePanel: Using currentlyPlayingTitle "${nowPlayingTitle}" at index ${actualVisibleIndex}`);
                     break;
                 }
             }
         }
-        
+
         // Method 1: Use scroll position (fallback if no currentlyPlayingTitle)
         if (nowPlayingTitle === 'Unknown') {
             actualVisibleIndex = getCurrentVisibleIndex();
-            console.log(`[MovieShows] updateQueuePanel: getCurrentVisibleIndex=${actualVisibleIndex}, videoSlides.length=${videoSlides.length}`);
-            
+            debug.log(`[MovieShows] updateQueuePanel: getCurrentVisibleIndex=${actualVisibleIndex}, videoSlides.length=${videoSlides.length}`);
+
             if (actualVisibleIndex >= 0 && actualVisibleIndex < videoSlides.length) {
                 const slide = videoSlides[actualVisibleIndex];
                 nowPlayingTitle = slide.dataset?.movieTitle || slide.querySelector('h2')?.textContent || 'Unknown';
                 nowPlayingPoster = slide.querySelector('img')?.src;
-                console.log(`[MovieShows] updateQueuePanel: Found playing video "${nowPlayingTitle}" at index ${actualVisibleIndex}`);
+                debug.log(`[MovieShows] updateQueuePanel: Found playing video "${nowPlayingTitle}" at index ${actualVisibleIndex}`);
             }
         }
-        
+
         // Method 2: Check which iframe is currently playing (as verification)
         if (nowPlayingTitle === 'Unknown') {
             const playingIframe = document.querySelector('iframe[src*="youtube"]');
@@ -1463,12 +1487,12 @@
                         actualVisibleIndex = slideIndex;
                         nowPlayingTitle = parentSlide.dataset?.movieTitle || parentSlide.querySelector('h2')?.textContent || 'Unknown';
                         nowPlayingPoster = parentSlide.querySelector('img')?.src;
-                        console.log(`[MovieShows] updateQueuePanel: Found via iframe "${nowPlayingTitle}"`);
+                        debug.log(`[MovieShows] updateQueuePanel: Found via iframe "${nowPlayingTitle}"`);
                     }
                 }
             }
         }
-        
+
         // Method 3: Check which slide has the .active class
         if (nowPlayingTitle === 'Unknown') {
             const activeSlide = document.querySelector('.snap-center.active, .video-slide.active');
@@ -1478,25 +1502,25 @@
                     actualVisibleIndex = slideIndex;
                     nowPlayingTitle = activeSlide.dataset?.movieTitle || activeSlide.querySelector('h2')?.textContent || 'Unknown';
                     nowPlayingPoster = activeSlide.querySelector('img')?.src;
-                    console.log(`[MovieShows] updateQueuePanel: Found via .active class "${nowPlayingTitle}"`);
+                    debug.log(`[MovieShows] updateQueuePanel: Found via .active class "${nowPlayingTitle}"`);
                 }
             }
         }
-        
+
         currentIndex = actualVisibleIndex; // Sync currentIndex
-        
+
         // Helper function to get poster URL from allMoviesData
         const getPosterFromData = (title) => {
             if (!title || title === 'Unknown') return null;
             const movie = window.allMoviesData?.find(m => m.title === title);
             // Check posterUrl first, then image property, then try to construct from TMDB
             if (movie) {
-                return movie.posterUrl || movie.image || 
+                return movie.posterUrl || movie.image ||
                     (movie.tmdbId ? `https://image.tmdb.org/t/p/w200/${movie.tmdbId}.jpg` : null);
             }
             return null;
         };
-        
+
         // Generate a placeholder image as inline SVG data URL (no external dependency)
         const getPlaceholderUrl = (title, width = 50, height = 75, color = '666') => {
             const letter = title?.charAt(0)?.toUpperCase() || '?';
@@ -1506,7 +1530,7 @@
             </svg>`;
             return `data:image/svg+xml,${encodeURIComponent(svg)}`;
         };
-        
+
         // Build playlist with deduplication
         const seenTitles = new Set();
         const currentPlaylist = [];
@@ -1514,7 +1538,7 @@
             const title = slide.dataset?.movieTitle || slide.querySelector('h2')?.textContent || 'Unknown';
             // Try to get poster from DOM first, then from allMoviesData
             const posterUrl = slide.querySelector('img')?.src || getPosterFromData(title);
-            
+
             // Only add if not seen before (deduplicate)
             if (!seenTitles.has(title)) {
                 seenTitles.add(title);
@@ -1526,18 +1550,18 @@
                 });
             }
         });
-        
+
         // Get "Up Next" items - deduplicated and excluding current
-        const upNextItems = currentPlaylist.filter(item => 
+        const upNextItems = currentPlaylist.filter(item =>
             item.index > actualVisibleIndex && item.title !== nowPlayingTitle
         ).slice(0, 5);
-        
+
         const isThumbnailMode = queueViewMode === 'thumbnail';
-        
+
         // Get alternate trailers for current video
         const alternateTrailers = getAlternateTrailers(nowPlayingTitle);
         const isQueueTab = queueTabMode === 'queue';
-        
+
         // Build the panel HTML
         content.innerHTML = `
             <!-- Tab Selector: Queue vs Watched -->
@@ -1626,8 +1650,8 @@
                 <h3 style="color: #888; font-size: 12px; text-transform: uppercase; margin-bottom: 12px;">Up Next (${Math.max(0, videoSlides.length - actualVisibleIndex - 1)} videos)</h3>
                 <div id="up-next-items" style="display: flex; flex-direction: column; gap: ${isThumbnailMode ? '8px' : '4px'}; max-height: 200px; overflow-y: auto;">
                     ${upNextItems.map((item, i) => {
-                        const itemPoster = item.posterUrl || getPosterFromData(item.title) || getPlaceholderUrl(item.title, 30, 45, '666');
-                        return isThumbnailMode ? `
+            const itemPoster = item.posterUrl || getPosterFromData(item.title) || getPlaceholderUrl(item.title, 30, 45, '666');
+            return isThumbnailMode ? `
                         <div class="up-next-item" data-index="${item.index}" style="
                             display: flex; gap: 10px; padding: 8px; background: rgba(255,255,255,0.03);
                             border-radius: 8px; cursor: pointer; transition: all 0.2s;
@@ -1647,7 +1671,8 @@
                             <span style="color: #666; font-size: 11px; min-width: 18px;">${i + 1}.</span>
                             <span style="color: #ccc; font-size: 12px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${item.title}</span>
                         </div>
-                    `; }).join('') || '<p style="color: #666; font-size: 13px; padding: 8px;">No more videos in queue</p>'}
+                    `;
+        }).join('') || '<p style="color: #666; font-size: 13px; padding: 8px;">No more videos in queue</p>'}
                 </div>
             </div>
             
@@ -1665,8 +1690,8 @@
                 ` : isThumbnailMode ? `
                     <div id="queue-items" style="display: flex; flex-direction: column; gap: 8px;">
                         ${userQueue.map((item, index) => {
-                            const savedPoster = item.posterUrl || getPosterFromData(item.title) || getPlaceholderUrl(item.title, 40, 60, 'fff');
-                            return `
+            const savedPoster = item.posterUrl || getPosterFromData(item.title) || getPlaceholderUrl(item.title, 40, 60, 'fff');
+            return `
                             <div class="queue-item" draggable="true" data-index="${index}" style="
                                 display: flex; gap: 10px; padding: 10px; background: rgba(255,255,255,0.05);
                                 border-radius: 10px; cursor: grab; transition: all 0.2s;
@@ -1687,7 +1712,8 @@
                                     </div>
                                 </div>
                             </div>
-                        `; }).join('')}
+                        `;
+        }).join('')}
                     </div>
                 ` : `
                     <div id="queue-items" style="display: flex; flex-direction: column; gap: 4px;">
@@ -1724,9 +1750,9 @@
                 ` : `
                     <div id="watched-items" style="display: flex; flex-direction: column; gap: 8px; max-height: 400px; overflow-y: auto;">
                         ${watchedHistory.map((item, index) => {
-                            const watchedPoster = item.posterUrl || getPosterFromData(item.title) || getPlaceholderUrl(item.title, 40, 60, 'a855f7');
-                            const watchedDate = item.watchedAt ? new Date(item.watchedAt).toLocaleDateString() : '';
-                            return isThumbnailMode ? `
+            const watchedPoster = item.posterUrl || getPosterFromData(item.title) || getPlaceholderUrl(item.title, 40, 60, 'a855f7');
+            const watchedDate = item.watchedAt ? new Date(item.watchedAt).toLocaleDateString() : '';
+            return isThumbnailMode ? `
                             <div class="watched-item" data-index="${index}" style="
                                 display: flex; gap: 10px; padding: 10px; background: rgba(147, 51, 234, 0.05);
                                 border-radius: 10px; cursor: pointer; transition: all 0.2s;
@@ -1759,7 +1785,8 @@
                                 <button class="remove-watched-item" style="padding: 3px 6px; background: rgba(255,255,255,0.1); 
                                     color: #aaa; border: none; border-radius: 4px; font-size: 10px; cursor: pointer;">✕</button>
                             </div>
-                        `; }).join('')}
+                        `;
+        }).join('')}
                     </div>
                 `}
             </div>
@@ -1779,18 +1806,18 @@
                 }
             </style>
         `;
-        
+
         // Add handler for resync button - IMPROVED
         content.querySelector("#queue-resync-btn")?.addEventListener("click", () => {
-            console.log('[MovieShows] Manual resync triggered');
-            
+            debug.log('[MovieShows] Manual resync triggered');
+
             // Force refresh videoSlides
             videoSlides = findVideoSlides();
-            
+
             // Better detection: find which slide is actually visible in viewport
             let bestIndex = 0;
             let bestVisibility = 0;
-            
+
             videoSlides.forEach((slide, idx) => {
                 const rect = slide.getBoundingClientRect();
                 const viewportHeight = window.innerHeight;
@@ -1798,17 +1825,17 @@
                 const visibleBottom = Math.min(viewportHeight, rect.bottom);
                 const visibleHeight = Math.max(0, visibleBottom - visibleTop);
                 const visibility = visibleHeight / rect.height;
-                
+
                 if (visibility > bestVisibility) {
                     bestVisibility = visibility;
                     bestIndex = idx;
                 }
             });
-            
+
             currentIndex = bestIndex;
             const title = videoSlides[bestIndex]?.dataset?.movieTitle || videoSlides[bestIndex]?.querySelector('h2')?.textContent || 'Unknown';
-            console.log(`[MovieShows] Resync: Found video "${title}" at index ${bestIndex} with ${Math.round(bestVisibility * 100)}% visibility`);
-            
+            debug.log(`[MovieShows] Resync: Found video "${title}" at index ${bestIndex} with ${Math.round(bestVisibility * 100)}% visibility`);
+
             // Stop all videos and play only the visible one
             forceStopAllVideos();
             setTimeout(() => {
@@ -1825,7 +1852,7 @@
                 showToast(`Synced to: ${title}`);
             }, 100);
         });
-        
+
         // Add handlers for view mode toggle
         content.querySelector("#queue-view-thumbnail")?.addEventListener("click", () => {
             if (queueViewMode !== 'thumbnail') {
@@ -1834,7 +1861,7 @@
                 updateQueuePanel();
             }
         });
-        
+
         content.querySelector("#queue-view-text")?.addEventListener("click", () => {
             if (queueViewMode !== 'text') {
                 queueViewMode = 'text';
@@ -1842,29 +1869,29 @@
                 updateQueuePanel();
             }
         });
-        
+
         // Add handlers for tab switching - only once
         if (!content.dataset.tabHandlerAttached) {
             content.dataset.tabHandlerAttached = "true";
             content.addEventListener("click", (e) => {
                 const target = e.target;
-                
+
                 // Check if clicked on Queue tab or inside it
                 const queueTab = target.closest("#tab-queue");
                 const watchedTab = target.closest("#tab-watched");
-                
+
                 if (queueTab) {
                     e.stopPropagation();
-                    console.log(`[MovieShows] Queue tab clicked (delegation). Current mode: ${queueTabMode}`);
+                    debug.log(`[MovieShows] Queue tab clicked (delegation). Current mode: ${queueTabMode}`);
                     queueTabMode = 'queue';
                     localStorage.setItem("movieshows-queue-tab", queueTabMode);
                     updateQueuePanel();
                     return;
                 }
-                
+
                 if (watchedTab) {
                     e.stopPropagation();
-                    console.log(`[MovieShows] Watched tab clicked (delegation). Current mode: ${queueTabMode}`);
+                    debug.log(`[MovieShows] Watched tab clicked (delegation). Current mode: ${queueTabMode}`);
                     queueTabMode = 'watched';
                     localStorage.setItem("movieshows-queue-tab", queueTabMode);
                     updateQueuePanel();
@@ -1872,7 +1899,7 @@
                 }
             });
         }
-        
+
         // Add handler for mark as watched button
         content.querySelector("#mark-watched-btn")?.addEventListener("click", () => {
             if (nowPlayingTitle && nowPlayingTitle !== 'Unknown') {
@@ -1882,7 +1909,7 @@
                 updateQueuePanel();
             }
         });
-        
+
         // Add handler for alternate trailer select
         content.querySelector("#alternate-trailer-select")?.addEventListener("change", (e) => {
             const newTrailerUrl = e.target.value;
@@ -1894,7 +1921,7 @@
                     const match = newTrailerUrl.match(/(?:embed\/|watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
                     if (match) videoId = match[1];
                     else if (newTrailerUrl.length === 11) videoId = newTrailerUrl;
-                    
+
                     if (videoId) {
                         const newSrc = `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=${isMuted ? 1 : 0}&enablejsapi=1&modestbranding=1&rel=0`;
                         iframe.src = newSrc;
@@ -1903,7 +1930,7 @@
                 }
             }
         });
-        
+
         // Add handlers for clear queue
         content.querySelector("#clear-queue")?.addEventListener("click", () => {
             userQueue = [];
@@ -1911,7 +1938,7 @@
             updateQueuePanel();
             showToast("Queue cleared");
         });
-        
+
         // Add handlers for clear watched
         content.querySelector("#clear-watched")?.addEventListener("click", () => {
             watchedHistory = [];
@@ -1919,28 +1946,28 @@
             updateQueuePanel();
             showToast("Watch history cleared");
         });
-        
+
         // Add handlers for up-next items
         content.querySelectorAll(".up-next-item").forEach(item => {
             item.addEventListener("click", () => {
                 const idx = parseInt(item.dataset.index);
                 const itemTitle = item.querySelector('span:last-child')?.textContent || item.textContent;
-                
+
                 // Debug logging
-                console.log(`[MovieShows] Up-next click: index=${idx}, title="${itemTitle}"`);
-                console.log(`[MovieShows] videoSlides.length=${videoSlides.length}, currentIndex=${currentIndex}`);
-                
+                debug.log(`[MovieShows] Up-next click: index=${idx}, title="${itemTitle}"`);
+                debug.log(`[MovieShows] videoSlides.length=${videoSlides.length}, currentIndex=${currentIndex}`);
+
                 // Verify the target slide exists and has the expected title
                 if (videoSlides[idx]) {
                     const targetTitle = videoSlides[idx].querySelector('h2')?.textContent || 'Unknown';
-                    console.log(`[MovieShows] Target slide title: "${targetTitle}"`);
+                    debug.log(`[MovieShows] Target slide title: "${targetTitle}"`);
                 }
-                
+
                 scrollToSlide(idx);
                 showToast(`Playing: ${itemTitle}`);
             });
         });
-        
+
         // Add handlers for queue items
         const itemsContainer = content.querySelector("#queue-items");
         if (itemsContainer) {
@@ -1949,17 +1976,17 @@
                     e.stopPropagation();
                     const index = parseInt(btn.closest(".queue-item").dataset.index);
                     const item = userQueue[index];
-                    console.log(`[MovieShows] Play queue item clicked: index=${index}, item=${item?.title}`);
+                    debug.log(`[MovieShows] Play queue item clicked: index=${index}, item=${item?.title}`);
                     if (item) {
                         const movie = allMoviesData.find(m => m.title === item.title) || item;
-                        console.log(`[MovieShows] Playing from queue: "${movie.title}"`);
+                        debug.log(`[MovieShows] Playing from queue: "${movie.title}"`);
                         closePanel(queuePanel);
                         showToast(`Playing: ${movie.title}`);
                         addMovieToFeed(movie, true, true);
                     }
                 });
             });
-            
+
             itemsContainer.querySelectorAll(".remove-queue-item").forEach(btn => {
                 btn.addEventListener("click", (e) => {
                     e.stopPropagation();
@@ -1970,11 +1997,11 @@
                     showToast(`Removed "${removed[0]?.title || 'item'}"`);
                 });
             });
-            
+
             // Drag and drop for reordering
             setupQueueDragAndDrop(itemsContainer);
         }
-        
+
         // Add handlers for watched items
         const watchedContainer = content.querySelector("#watched-items");
         if (watchedContainer) {
@@ -1991,7 +2018,7 @@
                     }
                 });
             });
-            
+
             watchedContainer.querySelectorAll(".remove-watched-item").forEach(btn => {
                 btn.addEventListener("click", (e) => {
                     e.stopPropagation();
@@ -2004,11 +2031,11 @@
             });
         }
     }
-    
+
     function setupQueueDragAndDrop(container) {
         let draggedItem = null;
         let draggedIndex = -1;
-        
+
         container.querySelectorAll(".queue-item").forEach(item => {
             item.addEventListener("dragstart", (e) => {
                 draggedItem = item;
@@ -2016,13 +2043,13 @@
                 item.classList.add("dragging");
                 e.dataTransfer.effectAllowed = "move";
             });
-            
+
             item.addEventListener("dragend", () => {
                 item.classList.remove("dragging");
                 container.querySelectorAll(".queue-item").forEach(i => i.classList.remove("drag-over"));
                 draggedItem = null;
             });
-            
+
             item.addEventListener("dragover", (e) => {
                 e.preventDefault();
                 e.dataTransfer.dropEffect = "move";
@@ -2030,22 +2057,22 @@
                     item.classList.add("drag-over");
                 }
             });
-            
+
             item.addEventListener("dragleave", () => {
                 item.classList.remove("drag-over");
             });
-            
+
             item.addEventListener("drop", (e) => {
                 e.preventDefault();
                 item.classList.remove("drag-over");
-                
+
                 if (draggedItem && draggedItem !== item) {
                     const dropIndex = parseInt(item.dataset.index);
-                    
+
                     // Reorder the queue
                     const [movedItem] = userQueue.splice(draggedIndex, 1);
                     userQueue.splice(dropIndex, 0, movedItem);
-                    
+
                     saveQueue();
                     updateQueuePanel();
                     showToast("Queue reordered");
@@ -2053,7 +2080,7 @@
             });
         });
     }
-    
+
     function addToQueue(movie) {
         if (!movie?.title) return;
         if (userQueue.some(q => q.title === movie.title)) {
@@ -2070,61 +2097,61 @@
         updateQueuePanel();
         showToast(`Added "${movie.title}" to queue`);
     }
-    
+
     function saveQueue() {
         localStorage.setItem("movieshows-queue", JSON.stringify(userQueue));
     }
-    
+
     function setupNavigationHandlers() {
         // Utility to get clean button text (handles nested elements, icons, etc.)
         const getButtonText = (btn) => {
             // Try aria-label first
             const ariaLabel = btn.getAttribute("aria-label");
             if (ariaLabel) return ariaLabel.toLowerCase();
-            
+
             // Try title attribute
             const title = btn.getAttribute("title");
             if (title) return title.toLowerCase();
-            
+
             // Look for child span or text nodes
             const spans = btn.querySelectorAll("span");
             for (const span of spans) {
                 const spanText = span.textContent?.trim();
                 if (spanText && spanText.length > 1) return spanText.toLowerCase();
             }
-            
+
             // Try innerText which ignores SVG text
             const innerText = btn.innerText?.trim().toLowerCase();
             if (innerText) return innerText;
-            
+
             // Check adjacent sibling text (sometimes buttons have text next to them)
             const nextSibling = btn.nextSibling;
             if (nextSibling && nextSibling.nodeType === 3) { // Text node
                 const siblingText = nextSibling.textContent?.trim();
                 if (siblingText) return siblingText.toLowerCase();
             }
-            
+
             // Fallback to textContent
             return btn.textContent?.trim().toLowerCase() || "";
         };
-        
+
         // Find nav buttons directly and add click handlers
         const findAndSetupNavButtons = () => {
             const allButtons = document.querySelectorAll("button");
-            
+
             allButtons.forEach(btn => {
                 const text = getButtonText(btn);
-                
+
                 // Skip if already handled
                 if (btn.dataset.navHandled) return;
-                
+
                 // Debug: only log important navigation buttons (reduce console spam)
                 // Removed verbose button logging to clean up console
-                
+
                 // Check for SVG icons to identify icon-only buttons
                 const hasSvg = btn.querySelector("svg");
                 const svgClass = hasSvg?.classList.toString().toLowerCase() || "";
-                
+
                 // Search & Browse (check for "search" in text OR search icon)
                 if (text.includes("search") || svgClass.includes("search")) {
                     btn.dataset.navHandled = "true";
@@ -2132,14 +2159,14 @@
                         e.preventDefault();
                         e.stopPropagation();
                         e.stopImmediatePropagation();
-                        console.log("[MovieShows] Search button clicked");
+                        debug.log("[MovieShows] Search button clicked");
                         const panel = createSearchPanel();
                         openPanel(panel);
                         setTimeout(() => document.getElementById("movie-search-input")?.focus(), 100);
                     }, true);
-                    console.log("[MovieShows] Bound Search & Browse button");
+                    debug.log("[MovieShows] Bound Search & Browse button");
                 }
-                
+
                 // Filters (check for "filter" in text OR filter/sliders icon)
                 if (text.includes("filter") || svgClass.includes("filter") || svgClass.includes("sliders")) {
                     btn.dataset.navHandled = "true";
@@ -2147,13 +2174,13 @@
                         e.preventDefault();
                         e.stopPropagation();
                         e.stopImmediatePropagation();
-                        console.log("[MovieShows] Filters button clicked");
+                        debug.log("[MovieShows] Filters button clicked");
                         const panel = createFilterPanel();
                         openPanel(panel);
                     }, true);
-                    console.log("[MovieShows] Bound Filters button");
+                    debug.log("[MovieShows] Bound Filters button");
                 }
-                
+
                 // My Queue (check for "queue" in text - but NOT "next up" buttons)
                 // Exclude "next up" and "up next" buttons which have their own function
                 const isQueueButton = text.includes("queue") || text.includes("my queue");
@@ -2164,17 +2191,17 @@
                         e.preventDefault();
                         e.stopPropagation();
                         e.stopImmediatePropagation();
-                        console.log("[MovieShows] Queue button clicked");
+                        debug.log("[MovieShows] Queue button clicked");
                         const panel = createQueuePanel();
                         openPanel(panel);
                     }, true);
                     // Only log once per unique button
                     if (!btn.dataset.queueBound) {
                         btn.dataset.queueBound = "true";
-                        console.log("[MovieShows] Bound My Queue button");
+                        debug.log("[MovieShows] Bound My Queue button");
                     }
                 }
-                
+
                 // Category: All
                 if (text.match(/^all\s*\(\s*\d+\s*\)$/i)) {
                     btn.dataset.navHandled = "true";
@@ -2190,7 +2217,7 @@
                         }
                     }, true);
                 }
-                
+
                 // Category: Movies
                 if (text.match(/^movies\s*\(\s*\d+\s*\)$/i)) {
                     btn.dataset.navHandled = "true";
@@ -2206,7 +2233,7 @@
                         }
                     }, true);
                 }
-                
+
                 // Category: TV
                 if (text.match(/^tv\s*\(\s*\d+\s*\)$/i)) {
                     btn.dataset.navHandled = "true";
@@ -2222,11 +2249,11 @@
                         }
                     }, true);
                 }
-                
+
                 // Category: Now Playing (flexible regex to match various formats)
                 if (text.match(/now\s*playing/i) && text.includes("(")) {
                     btn.dataset.navHandled = "true";
-                    console.log("[MovieShows] Bound Now Playing button:", text);
+                    debug.log("[MovieShows] Bound Now Playing button:", text);
                     btn.addEventListener("click", (e) => {
                         e.preventDefault();
                         e.stopPropagation();
@@ -2238,7 +2265,7 @@
                             showToast("Showing now playing in theaters");
                         }
                     }, true);
-                    
+
                     // Inject Motivation button after Now Playing if not already present
                     if (!document.getElementById('ms2-motivation-nav-btn')) {
                         const motivBtn = document.createElement('button');
@@ -2262,27 +2289,27 @@
                             }
                         }, true);
                         btn.parentNode.insertBefore(motivBtn, btn.nextSibling);
-                        console.log("[MovieShows] Injected Motivation nav button");
+                        debug.log("[MovieShows] Injected Motivation nav button");
                     }
                 }
-                
+
                 // List/Save button - check for various button text patterns
                 if (text === "list" || text === "save" || text === "+list" || text.includes("list") || text.includes("save")) {
                     // Skip if it's a different button type (filter, share, etc.)
                     if (text.includes("filter") || text.includes("search") || text.includes("share")) return;
-                    
+
                     btn.dataset.navHandled = "true";
                     btn.addEventListener("click", (e) => {
                         e.preventDefault();
                         e.stopPropagation();
                         e.stopImmediatePropagation();
-                        
-                        console.log("[MovieShows] List button clicked");
-                        
+
+                        debug.log("[MovieShows] List button clicked");
+
                         const slide = btn.closest(".snap-center") || videoSlides[currentIndex];
                         if (slide) {
                             const title = slide.querySelector("h2")?.textContent || slide.getAttribute("data-movie-title");
-                            console.log("[MovieShows] Adding to queue:", title);
+                            debug.log("[MovieShows] Adding to queue:", title);
                             if (title) {
                                 const movie = allMoviesData.find(m => m.title === title);
                                 if (movie) {
@@ -2295,7 +2322,7 @@
                         }
                     }, true);
                 }
-                
+
                 // Like button
                 if (text === "like") {
                     btn.dataset.navHandled = "true";
@@ -2318,7 +2345,7 @@
                         }
                     }, true);
                 }
-                
+
                 // Share button
                 if (text === "share") {
                     btn.dataset.navHandled = "true";
@@ -2337,16 +2364,16 @@
                 }
             });
         };
-        
+
         // Run immediately
         findAndSetupNavButtons();
-        
+
         // Re-run when DOM changes to catch dynamically added buttons
         const navObserver = new MutationObserver(() => {
             findAndSetupNavButtons();
         });
         navObserver.observe(document.body, { childList: true, subtree: true });
-        
+
         // Handle Escape key to close panels
         document.addEventListener("keydown", (e) => {
             if (e.key === "Escape") {
@@ -2355,31 +2382,31 @@
                 });
             }
         });
-        
-        console.log("[MovieShows] Navigation handlers set up");
+
+        debug.log("[MovieShows] Navigation handlers set up");
     }
-    
+
     function updateCategoryButtons() {
         // Calculate actual counts from data
         const allWithTrailers = allMoviesData.filter(m => m.trailerUrl && m.trailerUrl.length > 10);
         const moviesWithTrailers = allWithTrailers.filter(m => !m.type || m.type === 'movie' || m.type === 'Movie');
         const tvWithTrailers = allWithTrailers.filter(m => m.type === 'tv' || m.type === 'TV' || m.type === 'series');
-        const nowPlayingWithTrailers = allWithTrailers.filter(m => 
-            m.source === 'Now Playing' || m.source === 'In Theatres' || 
+        const nowPlayingWithTrailers = allWithTrailers.filter(m =>
+            m.source === 'Now Playing' || m.source === 'In Theatres' ||
             (m.nowPlaying && m.nowPlaying.length > 0)
         );
-        
+
         // Update the visual state and counts of category buttons
         const buttons = document.querySelectorAll("button");
         buttons.forEach(btn => {
             const text = btn.textContent?.toLowerCase() || "";
-            const isActive = 
+            const isActive =
                 (currentFilter === 'all' && text.includes("all (")) ||
                 (currentFilter === 'movies' && text.includes("movies (")) ||
                 (currentFilter === 'tv' && text.includes("tv (")) ||
                 (currentFilter === 'nowplaying' && text.includes("now playing")) ||
                 (currentFilter === 'motivation' && text.includes("motivation"));
-            
+
             // Update counts in button text
             if (text.includes("all (")) {
                 btn.textContent = `All (${allWithTrailers.length})`;
@@ -2390,7 +2417,7 @@
             } else if (text.includes("now playing")) {
                 btn.textContent = `Now Playing (${nowPlayingWithTrailers.length})`;
             }
-            
+
             // Update visual styling
             if (text.includes("all (") || text.includes("movies (") || text.includes("tv (") || text.includes("now playing")) {
                 if (isActive) {
@@ -2402,7 +2429,7 @@
                 }
             }
         });
-        
+
         // Update Motivation nav button
         const motivNavBtn = document.getElementById('ms2-motivation-nav-btn');
         if (motivNavBtn) {
@@ -2422,7 +2449,7 @@
     // ========== PLAYER SIZE CONTROL ==========
 
     let settingsCollapsed = localStorage.getItem("movieshows-settings-collapsed") === "true";
-    
+
     function createPlayerSizeControl() {
         if (document.getElementById("player-size-control")) return;
 
@@ -2438,7 +2465,7 @@
             align-items: center;
             gap: 4px;
         `;
-        
+
         // Toggle button to show/hide settings
         const toggleBtn = document.createElement("button");
         toggleBtn.id = "settings-toggle";
@@ -2471,25 +2498,25 @@
       <button data-size="large" class="active">L</button>
       <button data-size="full">Full</button>
     `;
-        
+
         // Apply collapsed state
         if (settingsCollapsed) {
             control.style.display = "none";
         }
-        
+
         toggleBtn.addEventListener("click", () => {
             settingsCollapsed = !settingsCollapsed;
             localStorage.setItem("movieshows-settings-collapsed", settingsCollapsed ? "true" : "false");
             control.style.display = settingsCollapsed ? "none" : "";
             toggleBtn.innerHTML = settingsCollapsed ? "⚙️ Settings" : "✕ Hide";
-            
+
             // Also hide/show the layout control
             const layoutControl = document.getElementById("layout-control");
             if (layoutControl) {
                 layoutControl.style.display = settingsCollapsed ? "none" : "";
             }
         });
-        
+
         wrapper.appendChild(toggleBtn);
         wrapper.appendChild(control);
         document.body.appendChild(wrapper);
@@ -2543,11 +2570,11 @@
     function updateCarouselVisibility() {
         const carousel = findCarouselElement();
         if (!carousel) {
-            console.log("[MovieShows] Carousel NOT found");
+            debug.log("[MovieShows] Carousel NOT found");
             return;
         }
 
-        console.log("[MovieShows] Toggling carousel:", carousel);
+        debug.log("[MovieShows] Toggling carousel:", carousel);
 
         const shouldHide = document.body.classList.contains('carousel-hidden');
         // Use display: none !important to force it
@@ -2701,12 +2728,12 @@
             document.getElementById('adj-down').addEventListener('click', () => { currentOffsetY -= 10; updateOffset(); });
             document.getElementById('adj-left').addEventListener('click', () => { currentOffsetX -= 10; updateOffset(); });
             document.getElementById('adj-right').addEventListener('click', () => { currentOffsetX += 10; updateOffset(); });
-            
+
             // Volume Slider Control
             const volumeSlider = document.getElementById('volume-slider');
             const volumeValue = document.getElementById('volume-value');
             const volumeMuteBtn = document.getElementById('volume-mute-btn');
-            
+
             if (volumeSlider) {
                 volumeSlider.addEventListener('input', (e) => {
                     volumeLevel = parseInt(e.target.value);
@@ -2714,7 +2741,7 @@
                     volumeValue.textContent = `${volumeLevel}%`;
                     // Update slider background gradient
                     volumeSlider.style.background = `linear-gradient(to right, #22c55e ${volumeLevel}%, #333 ${volumeLevel}%)`;
-                    
+
                     // If volume > 0 and currently muted, unmute
                     if (volumeLevel > 0 && isMuted) {
                         toggleMute();
@@ -2723,23 +2750,23 @@
                     if (volumeLevel === 0 && !isMuted) {
                         toggleMute();
                     }
-                    
+
                     applyVolumeToVideos();
                 });
             }
-            
+
             if (volumeMuteBtn) {
                 volumeMuteBtn.addEventListener('click', () => {
                     toggleMute();
                     volumeMuteBtn.textContent = isMuted ? '🔇' : '🔊';
                 });
             }
-            
+
             // Auto-scroll Controls
             const autoScrollToggle = document.getElementById('auto-scroll-toggle');
             const autoScrollDelayInput = document.getElementById('auto-scroll-delay-input');
             const autoScrollDelayValue = document.getElementById('auto-scroll-delay-value');
-            
+
             if (autoScrollToggle) {
                 // Style the toggle checkbox
                 const updateToggleStyle = () => {
@@ -2750,12 +2777,12 @@
                         label.textContent = autoScrollEnabled ? 'ON' : 'OFF';
                     }
                 };
-                
+
                 autoScrollToggle.addEventListener('change', () => {
                     toggleAutoScroll();
                     updateToggleStyle();
                 });
-                
+
                 // Add thumb to toggle
                 const style = document.createElement('style');
                 style.textContent = `
@@ -2777,22 +2804,22 @@
                 `;
                 document.head.appendChild(style);
             }
-            
+
             if (autoScrollDelayInput) {
                 autoScrollDelayInput.addEventListener('input', (e) => {
                     const newDelay = parseInt(e.target.value);
                     autoScrollDelay = newDelay;
                     localStorage.setItem("movieshows-auto-scroll-delay", newDelay.toString());
-                    
+
                     if (autoScrollDelayValue) {
                         autoScrollDelayValue.textContent = `${newDelay}s`;
                     }
-                    
+
                     // Update slider background
                     const percent = ((newDelay - 1) / 14) * 100;
                     autoScrollDelayInput.style.background = `linear-gradient(to right, #3b82f6 ${percent}%, #333 ${percent}%)`;
                 });
-                
+
                 autoScrollDelayInput.addEventListener('change', (e) => {
                     const newDelay = parseInt(e.target.value);
                     setAutoScrollDelay(newDelay);
@@ -2806,19 +2833,19 @@
         const savedLayout = localStorage.getItem("movieshows-text-layout") || "default";
         setTextLayout(savedLayout);
     }
-    
+
     function applyVolumeToVideos() {
         // Note: YouTube iframe API doesn't allow direct volume control without the JS API
         // We use URL params for mute state. For volume, we'd need YouTube Player API
         // For now, we show this is a preference that will be applied when possible
-        console.log(`[MovieShows] Volume set to ${volumeLevel}%`);
+        debug.log(`[MovieShows] Volume set to ${volumeLevel}%`);
     }
-    
+
     function updateVolumeControlUI() {
         const volumeSlider = document.getElementById('volume-slider');
         const volumeValue = document.getElementById('volume-value');
         const volumeMuteBtn = document.getElementById('volume-mute-btn');
-        
+
         if (volumeSlider) {
             volumeSlider.value = volumeLevel;
             volumeSlider.style.background = `linear-gradient(to right, #22c55e ${volumeLevel}%, #333 ${volumeLevel}%)`;
@@ -2833,86 +2860,86 @@
 
     // ========== AUTO-SCROLL FUNCTIONALITY ==========
     // Now triggers at END of video, not arbitrary timer
-    
+
     function initYouTubeAPI() {
         // We rely on postMessage infoDelivery for video end detection
         // which works without needing to create YT.Player instances
         ytApiReady = true;
-        console.log('[MovieShows] YouTube event detection ready (via postMessage)');
+        debug.log('[MovieShows] YouTube event detection ready (via postMessage)');
     }
-    
+
     let lastVideoEndedTime = 0;
     const VIDEO_END_DEBOUNCE_MS = 2000; // Prevent duplicate triggers within 2 seconds
     let currentVideoDuration = 0;
     let currentVideoTime = 0;
     let videoEndCheckInterval = null;
-    
+
     function onVideoEnded() {
         // Debounce: prevent duplicate end triggers
         const now = Date.now();
         if (now - lastVideoEndedTime < VIDEO_END_DEBOUNCE_MS) {
-            console.log('[MovieShows] Video ended event ignored (debounced)');
+            debug.log('[MovieShows] Video ended event ignored (debounced)');
             return;
         }
         lastVideoEndedTime = now;
-        
+
         // Don't trigger if already waiting for scroll
         if (videoEndedWaitingForScroll) {
-            console.log('[MovieShows] Video ended but already waiting for scroll');
+            debug.log('[MovieShows] Video ended but already waiting for scroll');
             return;
         }
-        
+
         if (!autoScrollEnabled || autoScrollPaused) {
-            console.log('[MovieShows] Video ended but auto-scroll disabled or paused');
+            debug.log('[MovieShows] Video ended but auto-scroll disabled or paused');
             return;
         }
-        
-        console.log(`[MovieShows] VIDEO ENDED! Starting ${autoScrollDelay}s countdown to next video...`);
+
+        debug.log(`[MovieShows] VIDEO ENDED! Starting ${autoScrollDelay}s countdown to next video...`);
         videoEndedWaitingForScroll = true;
-        
+
         // Reset tracking
         currentVideoDuration = 0;
         currentVideoTime = 0;
-        
+
         // Show countdown indicator
         startPostVideoCountdown();
     }
-    
+
     // Track video progress from infoDelivery messages
     function trackVideoProgress(currentTime, duration) {
         if (!duration || duration <= 0) return;
-        
+
         currentVideoDuration = duration;
         currentVideoTime = currentTime;
-        
+
         // Check if video has reached the end (within 1 second of duration)
         const remaining = duration - currentTime;
         if (remaining <= 1 && currentTime > 0 && !videoEndedWaitingForScroll) {
-            console.log(`[MovieShows] Video reached end via progress tracking: ${currentTime.toFixed(1)}/${duration.toFixed(1)}`);
+            debug.log(`[MovieShows] Video reached end via progress tracking: ${currentTime.toFixed(1)}/${duration.toFixed(1)}`);
             onVideoEnded();
         }
     }
-    
+
     function startPostVideoCountdown() {
         if (!autoScrollEnabled) return;
-        
+
         stopAutoScrollTimer();
-        
+
         autoScrollCountdown = autoScrollDelay;
         autoScrollPaused = false;
-        
+
         // Create/update countdown display
         createAutoScrollIndicator();
         updateAutoScrollIndicator();
-        
-        console.log(`[MovieShows] Post-video countdown: ${autoScrollDelay}s until next video`);
-        
+
+        debug.log(`[MovieShows] Post-video countdown: ${autoScrollDelay}s until next video`);
+
         autoScrollCountdownInterval = setInterval(() => {
             if (autoScrollPaused) return;
-            
+
             autoScrollCountdown--;
             updateAutoScrollIndicator();
-            
+
             if (autoScrollCountdown <= 0) {
                 stopAutoScrollTimer();
                 videoEndedWaitingForScroll = false;
@@ -2920,18 +2947,18 @@
             }
         }, 1000);
     }
-    
+
     function startAutoScrollTimer() {
         // This is now just for showing status - actual scroll triggers on video end
         if (!autoScrollEnabled) return;
-        
+
         // Hide the countdown indicator while video is playing
         hideAutoScrollIndicator();
         videoEndedWaitingForScroll = false;
-        
-        console.log(`[MovieShows] Auto-scroll ready: will advance when video ends`);
+
+        debug.log(`[MovieShows] Auto-scroll ready: will advance when video ends`);
     }
-    
+
     function stopAutoScrollTimer() {
         if (autoScrollTimer) {
             clearTimeout(autoScrollTimer);
@@ -2945,75 +2972,75 @@
         videoEndedWaitingForScroll = false;
         hideAutoScrollIndicator();
     }
-    
+
     function pauseAutoScrollTimer() {
         autoScrollPaused = true;
         updateAutoScrollIndicator();
     }
-    
+
     function resumeAutoScrollTimer() {
         autoScrollPaused = false;
         updateAutoScrollIndicator();
     }
-    
+
     function resetAutoScrollTimer() {
         // Just reset the status - video end will trigger actual scroll
         if (autoScrollEnabled) {
             startAutoScrollTimer();
         }
     }
-    
+
     // Listen for YouTube iframe messages (for video end detection)
     let youtubeMessageListenerSetup = false;
-    
+
     function setupYouTubeMessageListener() {
         // Prevent duplicate listener registration
         if (youtubeMessageListenerSetup) {
-            console.log('[MovieShows] YouTube message listener already set up');
+            debug.log('[MovieShows] YouTube message listener already set up');
             return;
         }
         youtubeMessageListenerSetup = true;
-        
-        window.addEventListener('message', function(event) {
+
+        window.addEventListener('message', function (event) {
             // Handle messages from YouTube domain
             if (!event.origin.includes('youtube.com')) return;
-            
+
             try {
                 let data = event.data;
-                
+
                 // YouTube sometimes sends string, sometimes object
                 if (typeof data === 'string') {
                     data = JSON.parse(data);
                 }
-                
+
                 // Debug: Only log non-infoDelivery YouTube messages to reduce spam
                 if (data && data.event && data.event !== 'infoDelivery') {
-                    console.log('[MovieShows] YouTube message:', JSON.stringify(data).substring(0, 200));
+                    debug.log('[MovieShows] YouTube message:', JSON.stringify(data).substring(0, 200));
                 }
-                
+
                 // YouTube sends state changes through postMessage
                 // State 0 = ended, 1 = playing, 2 = paused, 3 = buffering, 5 = cued
                 if (data.event === 'onStateChange') {
-                    console.log(`[MovieShows] YouTube state change: ${data.info}`);
+                    debug.log(`[MovieShows] YouTube state change: ${data.info}`);
                     if (data.info === 0) {
-                        console.log('[MovieShows] YouTube video ENDED (via onStateChange)');
+                        debug.log('[MovieShows] YouTube video ENDED (via onStateChange)');
                         onVideoEnded();
                     }
                 }
-                
+
                 // Check for infoDelivery format (YouTube uses this too)
                 if (data.info && typeof data.info === 'object') {
                     if (typeof data.info.playerState === 'number') {
                         // Only log state changes (not every time update)
                         if (data.info.playerState !== 1 || !currentVideoDuration) {
-                            console.log(`[MovieShows] YouTube playerState: ${data.info.playerState}`);
+                            debug.log(`[MovieShows] YouTube playerState: ${data.info.playerState}`);
                         }
                         if (data.info.playerState === 0) {
-                            console.log('[MovieShows] YouTube video ENDED (via infoDelivery playerState=0)');
+                            debug.log('[MovieShows] YouTube video ENDED (via infoDelivery playerState=0)');
                             onVideoEnded();
                         }
                     }
-                    
+
                     // CRITICAL: Track video progress to detect end
                     // This is the most reliable method since we always receive these updates
                     if (typeof data.info.currentTime === 'number' && typeof data.info.duration === 'number') {
@@ -3024,21 +3051,21 @@
                 // Not a JSON message or parsing error, ignore
             }
         });
-        
-        console.log('[MovieShows] YouTube message listener set up');
+
+        debug.log('[MovieShows] YouTube message listener set up');
     }
-    
+
     function scrollToNextVideo() {
         if (videoSlides.length === 0) return;
-        
+
         const nextIndex = currentIndex + 1;
         if (nextIndex < videoSlides.length) {
-            console.log(`[MovieShows] Auto-scrolling to video ${nextIndex + 1}`);
+            debug.log(`[MovieShows] Auto-scrolling to video ${nextIndex + 1}`);
             scrollToSlide(nextIndex);
             // Timer will restart when new video plays
         } else {
             // At the end - try to load more or loop back
-            console.log("[MovieShows] Reached end of videos, loading more...");
+            debug.log("[MovieShows] Reached end of videos, loading more...");
             loadMoreVideos();
             // Check again after loading
             setTimeout(() => {
@@ -3048,10 +3075,10 @@
             }, 1000);
         }
     }
-    
+
     function createAutoScrollIndicator() {
         if (document.getElementById("auto-scroll-indicator")) return;
-        
+
         const indicator = document.createElement("div");
         indicator.id = "auto-scroll-indicator";
         indicator.style.cssText = `
@@ -3073,7 +3100,7 @@
             transition: all 0.3s ease;
             cursor: pointer;
         `;
-        
+
         indicator.innerHTML = `
             <div style="display: flex; align-items: center; gap: 8px;">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2">
@@ -3104,9 +3131,9 @@
                 transition: all 0.2s;
             ">⏸</button>
         `;
-        
+
         document.body.appendChild(indicator);
-        
+
         // Skip button - immediately scroll to next
         const skipBtn = document.getElementById("auto-scroll-skip");
         if (skipBtn) {
@@ -3122,7 +3149,7 @@
                 skipBtn.style.background = "rgba(34, 197, 94, 0.3)";
             });
         }
-        
+
         // Pause/Resume button
         const pauseBtn = document.getElementById("auto-scroll-pause");
         if (pauseBtn) {
@@ -3139,7 +3166,7 @@
                 }
             });
         }
-        
+
         // Click on indicator shows settings
         indicator.addEventListener("click", (e) => {
             if (e.target === indicator || e.target.id === "auto-scroll-text") {
@@ -3147,16 +3174,16 @@
             }
         });
     }
-    
+
     function updateAutoScrollIndicator() {
         const countdownEl = document.getElementById("auto-scroll-countdown");
         const indicator = document.getElementById("auto-scroll-indicator");
         const pauseBtn = document.getElementById("auto-scroll-pause");
-        
+
         if (countdownEl) {
             countdownEl.textContent = autoScrollCountdown;
         }
-        
+
         if (indicator) {
             if (autoScrollPaused) {
                 indicator.style.borderColor = "rgba(239, 68, 68, 0.6)";
@@ -3165,7 +3192,7 @@
                 indicator.style.borderColor = "rgba(34, 197, 94, 0.6)";
                 indicator.style.opacity = "1";
             }
-            
+
             // Pulse effect when countdown is low
             if (autoScrollCountdown <= 3 && !autoScrollPaused) {
                 indicator.style.animation = "pulse-indicator 0.5s infinite";
@@ -3173,30 +3200,30 @@
                 indicator.style.animation = "none";
             }
         }
-        
+
         if (pauseBtn) {
             pauseBtn.textContent = autoScrollPaused ? "▶" : "⏸";
         }
     }
-    
+
     function hideAutoScrollIndicator() {
         const indicator = document.getElementById("auto-scroll-indicator");
         if (indicator) {
             indicator.style.display = "none";
         }
     }
-    
+
     function showAutoScrollIndicator() {
         const indicator = document.getElementById("auto-scroll-indicator");
         if (indicator && autoScrollEnabled) {
             indicator.style.display = "flex";
         }
     }
-    
+
     function toggleAutoScroll() {
         autoScrollEnabled = !autoScrollEnabled;
         localStorage.setItem("movieshows-auto-scroll", autoScrollEnabled ? "true" : "false");
-        
+
         if (autoScrollEnabled) {
             startAutoScrollTimer();
             showToast(`Auto-next enabled (advances ${autoScrollDelay}s after video ends)`);
@@ -3204,28 +3231,28 @@
             stopAutoScrollTimer();
             showToast("Auto-next disabled");
         }
-        
+
         updateAutoScrollSettingsUI();
     }
-    
+
     function setAutoScrollDelay(delay) {
         autoScrollDelay = Math.max(1, Math.min(15, delay)); // Clamp between 1-15 seconds (wait after video ends)
         localStorage.setItem("movieshows-auto-scroll-delay", autoScrollDelay.toString());
-        
+
         // Restart timer with new delay if enabled
         if (autoScrollEnabled && autoScrollCountdownInterval) {
             startAutoScrollTimer();
         }
-        
+
         updateAutoScrollSettingsUI();
         showToast(`Wait after video ends: ${autoScrollDelay}s`);
     }
-    
+
     function updateAutoScrollSettingsUI() {
         const toggle = document.getElementById("auto-scroll-toggle");
         const delayInput = document.getElementById("auto-scroll-delay-input");
         const delayValue = document.getElementById("auto-scroll-delay-value");
-        
+
         if (toggle) {
             toggle.checked = autoScrollEnabled;
         }
@@ -3236,11 +3263,11 @@
             delayValue.textContent = `${autoScrollDelay}s`;
         }
     }
-    
+
     // Add CSS animation for pulse effect
     function addAutoScrollStyles() {
         if (document.getElementById("auto-scroll-styles")) return;
-        
+
         const style = document.createElement("style");
         style.id = "auto-scroll-styles";
         style.textContent = `
@@ -3257,13 +3284,13 @@
     }
 
     // ========== USER AUTHENTICATION SYSTEM ==========
-    
+
     function createLoginButton() {
         if (document.getElementById("user-login-btn")) return;
-        
+
         const btn = document.createElement("button");
         btn.id = "user-login-btn";
-        
+
         const updateButtonDisplay = () => {
             if (currentUser) {
                 btn.innerHTML = `<span style="font-size: 18px;">👤</span> ${currentUser.name?.split(' ')[0] || 'User'}`;
@@ -3273,7 +3300,7 @@
                 btn.style.background = "rgba(59, 130, 246, 0.9)";
             }
         };
-        
+
         btn.style.cssText = `
             position: fixed;
             top: 15px;
@@ -3293,16 +3320,16 @@
             align-items: center;
             gap: 8px;
         `;
-        
+
         updateButtonDisplay();
-        
+
         btn.addEventListener("mouseenter", () => {
             btn.style.transform = "scale(1.05)";
         });
         btn.addEventListener("mouseleave", () => {
             btn.style.transform = "scale(1)";
         });
-        
+
         btn.addEventListener("click", () => {
             if (currentUser) {
                 showUserProfilePanel();
@@ -3310,23 +3337,23 @@
                 showLoginPopup();
             }
         });
-        
+
         document.body.appendChild(btn);
-        
+
         // Store reference for updates
         window.updateLoginButton = updateButtonDisplay;
     }
-    
+
     // Auth API base URL
     const AUTH_API = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
         ? '/api/auth.php'
         : 'https://findtorontoevents.ca/movieshows2/api/auth.php';
-    
+
     function showLoginPopup() {
         // Remove existing popup
         const existing = document.getElementById("login-popup-overlay");
         if (existing) existing.remove();
-        
+
         const overlay = document.createElement("div");
         overlay.id = "login-popup-overlay";
         overlay.style.cssText = `
@@ -3344,7 +3371,7 @@
             overflow-y: auto;
             padding: 20px;
         `;
-        
+
         const popup = document.createElement("div");
         popup.style.cssText = `
             background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
@@ -3358,7 +3385,7 @@
             max-height: 90vh;
             overflow-y: auto;
         `;
-        
+
         const inputStyle = `
             width: 100%;
             padding: 12px 16px;
@@ -3371,7 +3398,7 @@
             outline: none;
             margin-bottom: 10px;
         `;
-        
+
         const btnPrimaryStyle = `
             width: 100%;
             padding: 12px;
@@ -3384,7 +3411,7 @@
             cursor: pointer;
             transition: transform 0.2s, opacity 0.2s;
         `;
-        
+
         popup.innerHTML = `
             <button id="close-login-popup" style="
                 position: absolute;
@@ -3472,36 +3499,36 @@
                 By continuing, you agree to our Terms of Service and Privacy Policy
             </p>
         `;
-        
+
         overlay.appendChild(popup);
         document.body.appendChild(overlay);
-        
+
         // Close on overlay click
         overlay.addEventListener("click", (e) => {
             if (e.target === overlay) overlay.remove();
         });
-        
+
         // Close button
         popup.querySelector("#close-login-popup").addEventListener("click", () => overlay.remove());
-        
+
         // Toggle between login and register
         popup.querySelector("#show-register").addEventListener("click", (e) => {
             e.preventDefault();
             popup.querySelector("#login-form").style.display = "none";
             popup.querySelector("#register-form").style.display = "block";
         });
-        
+
         popup.querySelector("#show-login").addEventListener("click", (e) => {
             e.preventDefault();
             popup.querySelector("#login-form").style.display = "block";
             popup.querySelector("#register-form").style.display = "none";
         });
-        
+
         // Email/Password login
         popup.querySelector("#email-login-btn").addEventListener("click", async () => {
             const email = popup.querySelector("#login-email").value.trim();
             const password = popup.querySelector("#login-password").value;
-            
+
             if (!email) {
                 showToast("Please enter email or username", true);
                 return;
@@ -3510,13 +3537,13 @@
                 showToast("Please enter password", true);
                 return;
             }
-            
+
             const btn = popup.querySelector("#email-login-btn");
             btn.textContent = "Signing in...";
             btn.disabled = true;
-            
+
             const result = await loginWithEmailPassword(email, password);
-            
+
             if (result.success) {
                 overlay.remove();
             } else {
@@ -3524,13 +3551,13 @@
                 btn.disabled = false;
             }
         });
-        
+
         // Register
         popup.querySelector("#register-btn").addEventListener("click", async () => {
             const name = popup.querySelector("#register-name").value.trim();
             const email = popup.querySelector("#register-email").value.trim();
             const password = popup.querySelector("#register-password").value;
-            
+
             if (!email || !email.includes("@")) {
                 showToast("Please enter a valid email", true);
                 return;
@@ -3539,13 +3566,13 @@
                 showToast("Password must be at least 6 characters", true);
                 return;
             }
-            
+
             const btn = popup.querySelector("#register-btn");
             btn.textContent = "Creating account...";
             btn.disabled = true;
-            
+
             const result = await registerUser(email, password, name);
-            
+
             if (result.success) {
                 overlay.remove();
             } else {
@@ -3553,19 +3580,19 @@
                 btn.disabled = false;
             }
         });
-        
+
         // Google login
         popup.querySelector("#google-login-btn").addEventListener("click", () => {
             initiateGoogleLogin();
             overlay.remove();
         });
-        
+
         // Guest login
         popup.querySelector("#guest-login-btn").addEventListener("click", () => {
             continueAsGuest();
             overlay.remove();
         });
-        
+
         // Enter key handlers
         popup.querySelector("#login-password").addEventListener("keypress", (e) => {
             if (e.key === "Enter") popup.querySelector("#email-login-btn").click();
@@ -3574,7 +3601,7 @@
             if (e.key === "Enter") popup.querySelector("#register-btn").click();
         });
     }
-    
+
     async function loginWithEmailPassword(email, password) {
         // All authentication handled server-side for security
         try {
@@ -3583,9 +3610,9 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email, password })
             });
-            
+
             const result = await response.json();
-            
+
             if (result.success && result.user) {
                 currentUser = result.user;
                 localStorage.setItem("movieshows-user", JSON.stringify(currentUser));
@@ -3599,15 +3626,15 @@
                 return { success: false };
             }
         } catch (error) {
-            console.error("[MovieShows] Login error:", error);
+            debug.error("[MovieShows] Login error:", error);
             // NO local fallback - database required for email login
             showToast("Login service unavailable. Try again later or continue as guest.", true);
             return { success: false };
         }
     }
-    
+
     // Local login removed for security - only admin/admin works offline
-    
+
     async function registerUser(email, password, displayName) {
         try {
             const response = await fetch(AUTH_API + '?action=register', {
@@ -3615,9 +3642,9 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email, password, displayName })
             });
-            
+
             const result = await response.json();
-            
+
             if (result.success && result.user) {
                 currentUser = result.user;
                 localStorage.setItem("movieshows-user", JSON.stringify(currentUser));
@@ -3631,13 +3658,13 @@
                 return { success: false };
             }
         } catch (error) {
-            console.error("[MovieShows] Registration error:", error);
+            debug.error("[MovieShows] Registration error:", error);
             // NO local fallback - database required for registration
             showToast("Registration service unavailable. Continue as guest for now.", true);
             return { success: false };
         }
     }
-    
+
     function continueAsGuest() {
         const guestId = "guest_" + Math.random().toString(36).substring(2, 10);
         currentUser = {
@@ -3647,15 +3674,15 @@
             createdAt: new Date().toISOString()
         };
         localStorage.setItem("movieshows-user", JSON.stringify(currentUser));
-        
+
         if (window.updateLoginButton) window.updateLoginButton();
         showToast("Continuing as guest - your data is saved locally");
     }
-    
+
     function showUserProfilePanel() {
         const existing = document.getElementById("user-profile-panel");
         if (existing) { existing.remove(); return; }
-        
+
         const panel = document.createElement("div");
         panel.id = "user-profile-panel";
         panel.style.cssText = `
@@ -3670,7 +3697,7 @@
             box-shadow: 0 10px 40px rgba(0,0,0,0.5);
             border: 1px solid rgba(255,255,255,0.1);
         `;
-        
+
         panel.innerHTML = `
             <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.1);">
                 <div style="width: 50px; height: 50px; background: linear-gradient(135deg, #3b82f6, #6366f1); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px;">
@@ -3711,9 +3738,9 @@
                 transition: all 0.2s;
             ">Sign Out</button>
         `;
-        
+
         document.body.appendChild(panel);
-        
+
         // Close when clicking outside
         const closePanel = (e) => {
             if (!panel.contains(e.target) && e.target.id !== "user-login-btn") {
@@ -3722,7 +3749,7 @@
             }
         };
         setTimeout(() => document.addEventListener("click", closePanel), 100);
-        
+
         // Logout
         panel.querySelector("#logout-btn").addEventListener("click", () => {
             currentUser = null;
@@ -3732,20 +3759,20 @@
             showToast("Signed out successfully");
         });
     }
-    
+
     function syncUserData() {
         // Sync likes, queue, watch history to database if connected
         if (window.MovieShowsDB?.isConnected) {
-            console.log("[MovieShows] Syncing user data to database...");
+            debug.log("[MovieShows] Syncing user data to database...");
             // Future: implement full sync
         }
     }
-    
+
     // ========== GOOGLE OAUTH ==========
-    
+
     const GOOGLE_CLIENT_ID = '975574174292-n332bled0ud1bc51v1hcqpnmp8dass12.apps.googleusercontent.com';
     const GOOGLE_REDIRECT_URI = 'https://findtorontoevents.ca/movieshows2/api/google_callback.php';
-    
+
     function initiateGoogleLogin() {
         // Build Google OAuth URL
         const params = new URLSearchParams({
@@ -3757,16 +3784,16 @@
             prompt: 'select_account',
             state: '/movieshows2/'
         });
-        
+
         const googleAuthUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' + params.toString();
-        
+
         // Open Google login in same window
         window.location.href = googleAuthUrl;
     }
-    
+
     function checkGoogleAuthCallback() {
         const urlParams = new URLSearchParams(window.location.search);
-        
+
         // Check for successful Google auth
         const googleAuthData = urlParams.get('google_auth');
         if (googleAuthData) {
@@ -3775,38 +3802,38 @@
                 if (userData && userData.email) {
                     currentUser = userData;
                     localStorage.setItem("movieshows-user", JSON.stringify(currentUser));
-                    
+
                     // Clean up URL
                     const cleanUrl = window.location.origin + window.location.pathname;
                     window.history.replaceState({}, document.title, cleanUrl);
-                    
+
                     // Update UI
                     if (window.updateLoginButton) window.updateLoginButton();
                     showToast(`Welcome, ${userData.name}! 🎉`);
-                    
-                    console.log("[MovieShows] Google login successful:", userData.email);
+
+                    debug.log("[MovieShows] Google login successful:", userData.email);
                 }
             } catch (e) {
-                console.error("[MovieShows] Failed to parse Google auth data:", e);
+                debug.error("[MovieShows] Failed to parse Google auth data:", e);
             }
         }
-        
+
         // Check for Google auth error
         const googleError = urlParams.get('google_error');
         if (googleError) {
             showToast("Google login failed: " + googleError, true);
-            
+
             // Clean up URL
             const cleanUrl = window.location.origin + window.location.pathname;
             window.history.replaceState({}, document.title, cleanUrl);
         }
     }
-    
+
     // ========== LIKE FUNCTIONALITY ==========
-    
+
     function toggleLike(movie) {
         if (!movie?.title) return;
-        
+
         const index = likedMovies.findIndex(m => m.title === movie.title);
         if (index >= 0) {
             likedMovies.splice(index, 1);
@@ -3820,15 +3847,15 @@
             });
             showToast(`❤️ Added to likes!`);
         }
-        
+
         localStorage.setItem("movieshows-likes", JSON.stringify(likedMovies));
         updateLikeButtonStates();
     }
-    
+
     function isLiked(title) {
         return likedMovies.some(m => m.title === title);
     }
-    
+
     function updateLikeButtonStates() {
         // Update all visible like buttons based on current likes
         document.querySelectorAll('.snap-center[data-movie-title]').forEach(slide => {
@@ -3841,80 +3868,80 @@
             }
         });
     }
-    
+
     // ========== SHARE FUNCTIONALITY ==========
-    
+
     /**
      * Check URL for ?play= parameter and navigate to that movie
      */
     function handlePlayUrlParameter() {
         const urlParams = new URLSearchParams(window.location.search);
         const playTitle = urlParams.get('play');
-        
+
         if (!playTitle) return;
-        
-        console.log("[MovieShows] URL has play parameter:", playTitle);
-        
+
+        debug.log("[MovieShows] URL has play parameter:", playTitle);
+
         // Wait for data to load then find and play the movie
         const checkAndPlay = () => {
             if (!allMoviesData || allMoviesData.length === 0) {
-                console.log("[MovieShows] Waiting for movies data to load...");
+                debug.log("[MovieShows] Waiting for movies data to load...");
                 setTimeout(checkAndPlay, 500);
                 return;
             }
-            
+
             // Find the movie in the database
-            const movie = allMoviesData.find(m => 
+            const movie = allMoviesData.find(m =>
                 m.title.toLowerCase() === playTitle.toLowerCase() ||
                 m.title.toLowerCase().includes(playTitle.toLowerCase())
             );
-            
+
             if (movie) {
-                console.log("[MovieShows] Found movie from URL:", movie.title);
-                
+                debug.log("[MovieShows] Found movie from URL:", movie.title);
+
                 // Wait for slides to be populated
                 setTimeout(() => {
                     // Find the slide with this movie title
                     const slides = document.querySelectorAll('.snap-center');
                     let targetIndex = -1;
-                    
+
                     slides.forEach((slide, index) => {
                         const slideTitle = slide.querySelector('h2')?.textContent || slide.getAttribute('data-movie-title');
                         if (slideTitle && slideTitle.toLowerCase() === movie.title.toLowerCase()) {
                             targetIndex = index;
                         }
                     });
-                    
+
                     if (targetIndex >= 0) {
-                        console.log("[MovieShows] Scrolling to movie at index:", targetIndex);
+                        debug.log("[MovieShows] Scrolling to movie at index:", targetIndex);
                         scrollToSlide(targetIndex);
                         setTimeout(() => playSlideAtIndex(targetIndex), 500);
                     } else {
                         // Movie not in current view, try to add it at the top
-                        console.log("[MovieShows] Movie not in current slides, adding to feed");
+                        debug.log("[MovieShows] Movie not in current slides, adding to feed");
                         // For now, show a toast with the movie info
                         showToast(`Loading: ${movie.title}`);
                     }
                 }, 1500);
             } else {
-                console.log("[MovieShows] Movie not found in database:", playTitle);
+                debug.log("[MovieShows] Movie not found in database:", playTitle);
                 showToast(`Movie not found: ${playTitle}`, true);
             }
-            
+
             // Clean the URL after processing
             const cleanUrl = window.location.origin + window.location.pathname;
             window.history.replaceState({}, document.title, cleanUrl);
         };
-        
+
         checkAndPlay();
     }
-    
+
     function shareMovie(movie) {
         if (!movie?.title) return;
-        
+
         const shareUrl = `${window.location.origin}${window.location.pathname}?play=${encodeURIComponent(movie.title)}`;
         const shareText = `Check out "${movie.title}" on MovieShows! 🎬`;
-        
+
         if (navigator.share) {
             navigator.share({
                 title: movie.title,
@@ -3929,7 +3956,7 @@
             copyToClipboard(shareUrl);
         }
     }
-    
+
     function copyToClipboard(text) {
         navigator.clipboard.writeText(text).then(() => {
             showToast("📋 Link copied to clipboard!");
@@ -3944,18 +3971,18 @@
             showToast("📋 Link copied to clipboard!");
         });
     }
-    
+
     // ========== ADD TO WATCH HISTORY ==========
-    
+
     function addToWatchHistory(movie) {
         if (!movie?.title) return;
-        
+
         // Remove if already exists (to move to front)
         const index = watchHistory.findIndex(m => m.title === movie.title);
         if (index >= 0) {
             watchHistory.splice(index, 1);
         }
-        
+
         // Add to front
         watchHistory.unshift({
             title: movie.title,
@@ -3963,12 +3990,12 @@
             posterUrl: movie.posterUrl || movie.image,
             watchedAt: new Date().toISOString()
         });
-        
+
         // Keep only last 100
         if (watchHistory.length > 100) {
             watchHistory = watchHistory.slice(0, 100);
         }
-        
+
         localStorage.setItem("movieshows-watch-history", JSON.stringify(watchHistory));
     }
 
@@ -3988,7 +4015,7 @@
                 btn.classList.toggle("active", btn.dataset.layout === layout);
             });
         }
-        console.log("[MovieShows] Text layout:", layout);
+        debug.log("[MovieShows] Text layout:", layout);
     }
 
     function setPlayerSize(size) {
@@ -4012,7 +4039,7 @@
         // Apply size directly to iframes found on page
         applyPlayerSize(size);
 
-        console.log("[MovieShows] Player size:", size);
+        debug.log("[MovieShows] Player size:", size);
     }
 
     function applyPlayerSize(size) {
@@ -4103,7 +4130,7 @@
                     setTimeout(() => { isProcessingCarouselClick = false; }, 1000);
 
                     const title = img.alt || img.title;
-                    console.log(`[MovieShows] Clicked carousel item: "${title}"`);
+                    debug.log(`[MovieShows] Clicked carousel item: "${title}"`);
                     if (!title) return;
 
                     // 1. Check if already properly loaded in feed (Video Slides)
@@ -4129,7 +4156,7 @@
                     }
 
                     if (index !== -1) {
-                        console.log(`[MovieShows] Found in feed at index ${index}. Jumping...`);
+                        debug.log(`[MovieShows] Found in feed at index ${index}. Jumping...`);
                         scrollToSlide(index);
                         return;
                     }
@@ -4214,7 +4241,7 @@
                     }
 
                     if (movie) {
-                        console.log(`[MovieShows] Found movie: "${movie.title}"`);
+                        debug.log(`[MovieShows] Found movie: "${movie.title}"`);
                         showToast(`Playing: ${movie.title}`);
                         addMovieToFeed(movie, true);
                         // Show provider prompt for card-link clicks too
@@ -4222,7 +4249,7 @@
                             showProviderPrompt(movie._providers[0]);
                         }
                     } else {
-                        console.warn(`[MovieShows] Movie "${title}" not found in DB or Fallback.`);
+                        debug.warn(`[MovieShows] Movie "${title}" not found in DB or Fallback.`);
                         showToast(`Could not find "${title}"`, true);
                     }
                 }, true); // Capture phase
@@ -4278,11 +4305,11 @@
         // Remove existing prompt
         if (providerPromptEl) { providerPromptEl.remove(); providerPromptEl = null; }
         if (providerPromptTimer) { clearInterval(providerPromptTimer); providerPromptTimer = null; }
-        
+
         const provName = provider.name || 'this platform';
         const provLogo = provider.logo || '';
         let secondsLeft = 6;
-        
+
         const el = document.createElement('div');
         el.id = 'provider-prompt';
         el.style.cssText = `
@@ -4304,11 +4331,11 @@
             animation: promptSlideUp 0.3s ease;
             max-width: 90vw;
         `;
-        
+
         const logoImg = provLogo
             ? `<img src="${provLogo}" style="width:28px;height:28px;border-radius:6px;flex-shrink:0;">`
             : '';
-        
+
         el.innerHTML = `
             ${logoImg}
             <div style="flex:1;">
@@ -4326,7 +4353,7 @@
                 white-space:nowrap;
             ">No <span id="provider-prompt-countdown">(6)</span></button>
         `;
-        
+
         // Inject slide-up animation if not present
         if (!document.getElementById('provider-prompt-anim')) {
             const animStyle = document.createElement('style');
@@ -4343,16 +4370,16 @@
             `;
             document.head.appendChild(animStyle);
         }
-        
+
         document.body.appendChild(el);
         providerPromptEl = el;
-        
+
         function dismissPrompt() {
             if (providerPromptTimer) { clearInterval(providerPromptTimer); providerPromptTimer = null; }
             el.style.animation = 'promptSlideDown 0.25s ease forwards';
             setTimeout(() => { el.remove(); providerPromptEl = null; }, 260);
         }
-        
+
         // Yes button - apply provider filter and repopulate feed
         el.querySelector('#provider-prompt-yes').addEventListener('click', () => {
             currentProviderFilter = String(provider.id);
@@ -4366,12 +4393,12 @@
             showToast(`Showing ${provName} content`);
             repopulateFeedWithFilter();
         });
-        
+
         // No button - dismiss
         el.querySelector('#provider-prompt-no').addEventListener('click', () => {
             dismissPrompt();
         });
-        
+
         // Countdown timer - auto-dismiss after 6 seconds
         const countdownEl = el.querySelector('#provider-prompt-countdown');
         providerPromptTimer = setInterval(() => {
@@ -4683,12 +4710,19 @@
                 if (vidId) poster = 'https://img.youtube.com/vi/' + vidId + '/mqdefault.jpg';
             }
         }
+        // Map server-provided providers to _providers format
+        var serverProviders = [];
+        if (m.providers && Array.isArray(m.providers) && m.providers.length > 0) {
+            serverProviders = m.providers.map(function (p) {
+                return { id: p.provider_tmdb_id || p.id || '', name: p.name || p.provider_name || '', logo: p.logo || p.provider_logo || '' };
+            });
+        }
         return {
             title: m.title || '',
             type: m.type || 'movie',
             year: String(m.release_year || m.year || '2026'),
             rating: String(m.imdb_rating || m.rating || ''),
-            genres: (m.genres || (m.genre ? m.genre.split(',').map(function(g){ return g.trim(); }).filter(Boolean) : [])).map(resolveGenreName).filter(function(g){ return g && g !== 'Genre'; }),
+            genres: (m.genres || (m.genre ? m.genre.split(',').map(function (g) { return g.trim(); }).filter(Boolean) : [])).map(resolveGenreName).filter(function (g) { return g && g !== 'Genre'; }),
             source: m.source || 'In Theatres',
             trailerUrl: trailerUrl,
             posterUrl: poster,
@@ -4697,7 +4731,8 @@
             imdb_id: m.imdb_id || '',
             tmdb_id: m.tmdb_id || '',
             poster_path: m.poster_path || '',
-            runtime: m.runtime || ''
+            runtime: m.runtime || '',
+            _providers: serverProviders
         };
     }
 
@@ -4730,9 +4765,9 @@
         if (_loadingIndicator) {
             _loadingIndicator.innerHTML = '<span style="font-size:16px;color:#22c55e">&#10003;</span> ' +
                 '<span style="color:#22c55e">' + allMoviesData.length + ' titles loaded</span>';
-            setTimeout(function() {
+            setTimeout(function () {
                 _loadingIndicator.style.opacity = '0';
-                setTimeout(function() {
+                setTimeout(function () {
                     if (_loadingIndicator && _loadingIndicator.parentNode) {
                         _loadingIndicator.parentNode.removeChild(_loadingIndicator);
                         _loadingIndicator = null;
@@ -4751,7 +4786,7 @@
             if (!data.success || !data.movies) return [];
             return data.movies;
         } catch (e) {
-            console.warn('[MovieShows] Staged load failed at offset ' + offset + ': ' + e.message);
+            debug.warn('[MovieShows] Staged load failed at offset ' + offset + ': ' + e.message);
             return [];
         }
     }
@@ -4761,16 +4796,16 @@
         _stagedLoadingActive = true;
 
         var offset = allMoviesData.length;
-        console.log('[MovieShows] Starting staged background loading from offset ' + offset + '...');
+        debug.log('[MovieShows] Starting staged background loading from offset ' + offset + '...');
         showLoadingIndicator(offset, totalAvailable);
 
         while (offset < totalAvailable) {
             // Small delay to avoid hammering the server
-            await new Promise(function(r) { setTimeout(r, 800); });
+            await new Promise(function (r) { setTimeout(r, 800); });
 
             var batch = await loadMoreMovies(offset, totalAvailable);
             if (!batch || batch.length === 0) {
-                console.log('[MovieShows] Staged loading complete - no more data at offset ' + offset);
+                debug.log('[MovieShows] Staged loading complete - no more data at offset ' + offset);
                 break;
             }
 
@@ -4791,7 +4826,7 @@
 
             offset += batch.length;
             showLoadingIndicator(allMoviesData.length, totalAvailable);
-            console.log('[MovieShows] Staged load: ' + allMoviesData.length + ' total (' + newItems.length + ' new from this batch)');
+            debug.log('[MovieShows] Staged load: ' + allMoviesData.length + ' total (' + newItems.length + ' new from this batch)');
 
             // If we got fewer than page size, we're done
             if (batch.length < _stagedPageSize) break;
@@ -4799,28 +4834,28 @@
 
         hideLoadingIndicator();
         updateCategoryButtons();
-        console.log('[MovieShows] Staged loading finished! Total: ' + allMoviesData.length + ' titles with trailers');
+        debug.log('[MovieShows] Staged loading finished! Total: ' + allMoviesData.length + ' titles with trailers');
         _stagedLoadingActive = false;
-        
+
         // After all data loaded, enrich missing posters via TMDB in background
         setTimeout(enrichMissingPosters, 3000);
     }
-    
+
     // Background: fetch TMDB posters for movies that only have YouTube thumbnails
     async function enrichMissingPosters() {
-        const needsPoster = allMoviesData.filter(m => 
-            m.tmdb_id && 
+        const needsPoster = allMoviesData.filter(m =>
+            m.tmdb_id &&
             (!m.posterUrl || m.posterUrl.includes('img.youtube.com') || m.posterUrl === '')
         );
         if (needsPoster.length === 0) return;
-        
+
         // Check localStorage cache first
         let posterCache = {};
-        try { posterCache = JSON.parse(localStorage.getItem('ms2_posterCache') || '{}'); } catch(e) {}
-        
+        try { posterCache = JSON.parse(localStorage.getItem('ms2_posterCache') || '{}'); } catch (e) { }
+
         let enriched = 0;
         const toFetch = [];
-        
+
         // Apply cached posters first
         needsPoster.forEach(m => {
             const key = (m.type === 'tv' ? 'tv' : 'movie') + '_' + m.tmdb_id;
@@ -4831,9 +4866,9 @@
                 toFetch.push(m);
             }
         });
-        
-        if (enriched > 0) console.log(`[MovieShows] Applied ${enriched} cached TMDB posters`);
-        
+
+        if (enriched > 0) debug.log(`[MovieShows] Applied ${enriched} cached TMDB posters`);
+
         // Fetch missing ones in batches
         const batchSize = 10;
         let fetched = 0;
@@ -4853,17 +4888,17 @@
                         posterCache[key] = url;
                         fetched++;
                     }
-                } catch(e) {}
+                } catch (e) { }
             });
             await Promise.all(promises);
             if (i + batchSize < toFetch.length) {
                 await new Promise(r => setTimeout(r, 250));
             }
         }
-        
+
         if (fetched > 0) {
-            try { localStorage.setItem('ms2_posterCache', JSON.stringify(posterCache)); } catch(e) {}
-            console.log(`[MovieShows] Enriched ${fetched} movies with TMDB posters (${Object.keys(posterCache).length} cached)`);
+            try { localStorage.setItem('ms2_posterCache', JSON.stringify(posterCache)); } catch (e) { }
+            debug.log(`[MovieShows] Enriched ${fetched} movies with TMDB posters (${Object.keys(posterCache).length} cached)`);
         }
     }
 
@@ -4881,7 +4916,7 @@
         for (var i = 0; i < sources.length; i++) {
             var src = sources[i];
             try {
-                console.log('[MovieShows] Attempting to load from: ' + src.name + ' (' + src.url + ')');
+                debug.log('[MovieShows] Attempting to load from: ' + src.name + ' (' + src.url + ')');
                 var res = await fetch(src.url);
 
                 if (res.ok) {
@@ -4901,24 +4936,24 @@
                             if (items[j].title) _existingTitles.add(items[j].title);
                         }
 
-                        console.log('[MovieShows] SUCCESS: Loaded ' + items.length + ' items from ' + src.name);
+                        debug.log('[MovieShows] SUCCESS: Loaded ' + items.length + ' items from ' + src.name);
 
                         // Build motivational videos
                         loadMotivationSettings();
                         buildMotivationalVideos();
 
-                        setTimeout(function(){ updateCategoryButtons(); }, 100);
+                        setTimeout(function () { updateCategoryButtons(); }, 100);
                         ensureMinimumCount(20);
                         updateUpNextCount();
                         checkInfiniteScroll();
 
                         // Pre-fetch streaming provider data in background
-                        setTimeout(function() {
+                        setTimeout(function () {
                             if (!providerDataLoaded && !providerLoadingInProgress) {
                                 fetchProviderData();
                             }
                         }, 5000);
-                        
+
                         // If loaded from database, start staged background loading
                         if (usedDatabase) {
                             // Get total count to know when to stop
@@ -4927,35 +4962,35 @@
                                 var statsData = await statsRes.json();
                                 var totalTrailers = (statsData.stats && statsData.stats.trailers) || 3600;
                                 if (totalTrailers > items.length) {
-                                    console.log('[MovieShows] Database has ~' + totalTrailers + ' trailers. Starting background loading...');
-                                    setTimeout(function() { stagedLoadBackground(totalTrailers); }, 2000);
+                                    debug.log('[MovieShows] Database has ~' + totalTrailers + ' trailers. Starting background loading...');
+                                    setTimeout(function () { stagedLoadBackground(totalTrailers); }, 2000);
                                 } else {
-                                    console.log('[MovieShows] All available content loaded in initial batch');
+                                    debug.log('[MovieShows] All available content loaded in initial batch');
                                 }
                             } catch (e) {
                                 // Stats failed, try loading more anyway with estimated total
-                                setTimeout(function() { stagedLoadBackground(3600); }, 2000);
+                                setTimeout(function () { stagedLoadBackground(3600); }, 2000);
                             }
                         }
                         return;
                     } else {
-                        console.warn('[MovieShows] ' + src.name + ' returned empty or invalid data, trying next source...');
+                        debug.warn('[MovieShows] ' + src.name + ' returned empty or invalid data, trying next source...');
                     }
                 } else {
-                    console.warn('[MovieShows] ' + src.name + ' HTTP ' + res.status + ', trying next source...');
+                    debug.warn('[MovieShows] ' + src.name + ' HTTP ' + res.status + ', trying next source...');
                 }
             } catch (e) {
-                console.warn('[MovieShows] ' + src.name + ' failed: ' + e.message + ', trying next source...');
+                debug.warn('[MovieShows] ' + src.name + ' failed: ' + e.message + ', trying next source...');
             }
         }
 
-        console.error('[MovieShows] CRITICAL: All data sources failed');
+        debug.error('[MovieShows] CRITICAL: All data sources failed');
     }
 
     function ensureMinimumCount(min) {
         if (videoSlides.length < min && allMoviesData.length > 0) {
             const needed = min - videoSlides.length;
-            console.log(`[MovieShows] Pre-filling feed with ${needed} more shows...`);
+            debug.log(`[MovieShows] Pre-filling feed with ${needed} more shows...`);
 
             // Get current titles
             const existingTitles = videoSlides.map(s => s.querySelector('h2')?.textContent || "");
@@ -4965,7 +5000,7 @@
 
             // If we ran out of unique content, allow duplicates (but shuffle)
             if (candidates.length < needed) {
-                console.log("[MovieShows] Running low on unique content, recycling...");
+                debug.log("[MovieShows] Running low on unique content, recycling...");
                 candidates = [...allMoviesData].sort(() => 0.5 - Math.random());
             }
 
@@ -5002,21 +5037,21 @@
 
     // Provider badge colors
     const PROVIDER_BADGE_STYLES = {
-        '8':    { bg: '#e50914', name: 'Netflix' },
-        '9':    { bg: '#00a8e1', name: 'Prime Video' },
-        '337':  { bg: '#113ccf', name: 'Disney+' },
-        '15':   { bg: '#1ce783', color: '#000', name: 'Hulu' },
-        '350':  { bg: '#555', name: 'Apple TV+' },
+        '8': { bg: '#e50914', name: 'Netflix' },
+        '9': { bg: '#00a8e1', name: 'Prime Video' },
+        '337': { bg: '#113ccf', name: 'Disney+' },
+        '15': { bg: '#1ce783', color: '#000', name: 'Hulu' },
+        '350': { bg: '#555', name: 'Apple TV+' },
         '1899': { bg: '#b835f5', name: 'Max' },
-        '531':  { bg: '#0064ff', name: 'Paramount+' },
-        '386':  { bg: '#ffd700', color: '#000', name: 'Peacock' },
-        '230':  { bg: '#0033a1', name: 'Crave' },
-        '73':   { bg: '#fa382f', name: 'Tubi' }
+        '531': { bg: '#0064ff', name: 'Paramount+' },
+        '386': { bg: '#ffd700', color: '#000', name: 'Peacock' },
+        '230': { bg: '#0033a1', name: 'Crave' },
+        '73': { bg: '#fa382f', name: 'Tubi' }
     };
-    
+
     function buildSourceBadges(movie) {
         let badges = '';
-        
+
         // Show streaming platform badges if available
         if (movie._providers && movie._providers.length > 0) {
             movie._providers.slice(0, 3).forEach(p => {
@@ -5029,7 +5064,7 @@
                 badges += `${style.name}</div>`;
             });
         }
-        
+
         // Show motivation badge for motivation videos
         if (movie._isMotivation) {
             badges += `<div style="background:linear-gradient(135deg,#8b5cf6,#7c3aed);color:white;font-size:10px;font-weight:800;padding:1px 8px;border-radius:4px;">MOTIVATION</div>`;
@@ -5037,7 +5072,7 @@
                 badges += `<div style="background:rgba(139,92,246,0.3);border:1px solid rgba(139,92,246,0.5);color:#c4b5fd;font-size:10px;font-weight:600;padding:1px 8px;border-radius:4px;">${movie._channel}</div>`;
             }
         }
-        
+
         // Show content type badge if no streaming platform
         if (!badges) {
             const type = (movie.type || 'movie').toLowerCase();
@@ -5047,10 +5082,10 @@
                 badges += `<div style="background:#2563eb;color:white;font-size:10px;font-weight:800;padding:1px 8px;border-radius:4px;text-transform:uppercase;">Movie</div>`;
             }
         }
-        
+
         return badges;
     }
-    
+
     function createSlide(movie, loadImmediately = false) {
         const slide = document.createElement("div");
         slide.className = "h-full w-full snap-center";
@@ -5063,13 +5098,13 @@
 
         const rating = movie.rating ? `IMDb ${movie.rating}` : "TBD";
         const year = movie.year || "2026";
-        
+
         // Build smart source/platform badges
         const sourceBadges = buildSourceBadges(movie);
 
         // If loadImmediately is true, set src directly; otherwise use lazy loading
         const iframeSrc = loadImmediately ? embedUrl : "";
-        
+
         slide.innerHTML = `
             <div class="relative w-full h-full flex items-center justify-center overflow-hidden snap-center bg-transparent">
                 <div class="absolute inset-0 w-full h-full bg-black">
@@ -5130,7 +5165,7 @@
 
     function addMovieToFeed(movie, scrollAfter = false, loadImmediately = false) {
         if (!scrollContainer) {
-            console.error("[MovieShows] addMovieToFeed failed: No scrollContainer.");
+            debug.error("[MovieShows] addMovieToFeed failed: No scrollContainer.");
             scrollContainer = findScrollContainer(); // Try again
             if (!scrollContainer) return;
         }
@@ -5144,9 +5179,9 @@
                 const h2 = slide.querySelector('h2');
                 if (h2) existingTitles.add(h2.textContent);
             });
-            
+
             if (existingTitles.has(movie.title)) {
-                console.log(`[MovieShows] Skipped adding duplicate: ${movie.title}`);
+                debug.log(`[MovieShows] Skipped adding duplicate: ${movie.title}`);
                 return;
             }
         }
@@ -5162,7 +5197,7 @@
         if (scrollAfter) {
             // Force scroll
             setTimeout(() => {
-                console.log(`[MovieShows] Scattering to index ${videoSlides.length - 1}`);
+                debug.log(`[MovieShows] Scattering to index ${videoSlides.length - 1}`);
                 scrollToSlide(videoSlides.length - 1);
 
                 // Force player size application on new slide
@@ -5172,7 +5207,7 @@
                 // FORCE PLAY with sound: user explicitly chose this video
                 const iframe = slide.querySelector('iframe');
                 if (iframe && iframe.dataset.src) {
-                    console.log("[MovieShows] Force playing video (user selection)...");
+                    debug.log("[MovieShows] Force playing video (user selection)...");
                     // Stop all other videos first
                     forceStopAllVideos();
                     // Play with sound - user explicitly selected this
@@ -5184,7 +5219,7 @@
                     playVideo(iframe, title);
                     updateMuteControl();
                     removeCenterMuteOverlay();
-                    console.log("[MovieShows] User-selected video playing with sound");
+                    debug.log("[MovieShows] User-selected video playing with sound");
                 }
             }, 100);
         }
@@ -5202,7 +5237,7 @@
         closeBtn.onclick = (e) => {
             e.preventDefault();
             e.stopPropagation();
-            console.log("[MovieShows] Closing queue...");
+            debug.log("[MovieShows] Closing queue...");
 
             // 1. Try finding the React close button (usually 'x' SVG)
             const panel = headerEl.closest('div.fixed') || headerEl.parentElement.parentElement;
@@ -5268,9 +5303,9 @@
             processingInfiniteScroll = true;
             setTimeout(() => processingInfiniteScroll = false, 1000);
 
-            console.log("[MovieShows] Infinite Scroll Triggered!");
+            debug.log("[MovieShows] Infinite Scroll Triggered!");
             const recentTitles = videoSlides.slice(-15).map(s => s.querySelector('h2')?.textContent).filter(Boolean);
-            
+
             // Use filtered movies based on current filter
             const filteredMovies = getFilteredMovies();
             const candidates = filteredMovies.filter(m => !recentTitles.includes(m.title));
@@ -5358,33 +5393,33 @@
     function scrollToSlide(index) {
         if (!scrollContainer || index < 0 || index >= videoSlides.length) return;
 
-        console.log(`[MovieShows] scrollToSlide: index=${index}, total slides=${videoSlides.length}`);
-        
+        debug.log(`[MovieShows] scrollToSlide: index=${index}, total slides=${videoSlides.length}`);
+
         const slideHeight = scrollContainer.clientHeight;
         const targetTop = index * slideHeight;
-        
-        console.log(`[MovieShows] scrollToSlide: slideHeight=${slideHeight}, targetTop=${targetTop}`);
-        
+
+        debug.log(`[MovieShows] scrollToSlide: slideHeight=${slideHeight}, targetTop=${targetTop}`);
+
         scrollContainer.scrollTo({
             top: targetTop,
             behavior: "smooth",
         });
 
         currentIndex = index;
-        
+
         // Force play the specific slide after scroll animation completes
         setTimeout(() => {
             // Directly play the target slide instead of using visibility detection
             playSlideAtIndex(index);
         }, 600);
     }
-    
+
     // New function to directly play a specific slide by index
     function playSlideAtIndex(index) {
         if (index < 0 || index >= videoSlides.length) return;
-        
-        console.log(`[MovieShows] playSlideAtIndex: ${index}`);
-        
+
+        debug.log(`[MovieShows] playSlideAtIndex: ${index}`);
+
         // Stop all other videos first
         const allYouTubeIframes = document.querySelectorAll('iframe[src*="youtube"], iframe[data-src*="youtube"]');
         allYouTubeIframes.forEach(iframe => {
@@ -5393,29 +5428,29 @@
                 iframe.setAttribute('src', '');
             }
         });
-        
+
         // Reset playing state
         currentlyPlayingIframe = null;
         currentlyPlayingTitle = null;
-        
+
         // Get the target slide and its iframe
         const targetSlide = videoSlides[index];
         if (!targetSlide) {
-            console.log(`[MovieShows] playSlideAtIndex: No slide at index ${index}`);
+            debug.log(`[MovieShows] playSlideAtIndex: No slide at index ${index}`);
             return;
         }
-        
+
         const iframe = targetSlide.querySelector('iframe[data-src]');
         if (!iframe) {
-            console.log(`[MovieShows] playSlideAtIndex: No iframe with data-src in slide ${index}`);
+            debug.log(`[MovieShows] playSlideAtIndex: No iframe with data-src in slide ${index}`);
             return;
         }
-        
+
         const title = targetSlide.querySelector('h2')?.textContent || 'Unknown';
         const dataSrc = iframe.getAttribute('data-src');
-        
+
         if (dataSrc) {
-            console.log(`[MovieShows] playSlideAtIndex: Playing "${title}" at index ${index}`);
+            debug.log(`[MovieShows] playSlideAtIndex: Playing "${title}" at index ${index}`);
             iframe.src = dataSrc;
             currentlyPlayingIframe = iframe;
             currentlyPlayingTitle = title;
@@ -5426,14 +5461,14 @@
     function isQueuePanelOpen() {
         return queuePanel && (queuePanel.style.right === '0' || queuePanel.style.right === '0px');
     }
-    
+
     // Debounce timer for scroll end detection
     let scrollEndTimer = null;
     let lastScrollTime = 0;
-    
+
     function handleScroll() {
         if (isScrolling) return;
-        
+
         lastScrollTime = Date.now();
 
         const newIndex = getCurrentVisibleIndex();
@@ -5444,14 +5479,14 @@
             forceStopAllVideos();
             setTimeout(() => forcePlayVisibleVideos(), 50);
         }
-        
+
         // Always update queue panel on scroll (debounced)
         if (isQueuePanelOpen()) {
             // Clear previous timer
             if (scrollEndTimer) clearTimeout(scrollEndTimer);
             // Set new timer to update after scrolling stops
             scrollEndTimer = setTimeout(() => {
-                console.log('[MovieShows] Scroll ended - syncing queue');
+                debug.log('[MovieShows] Scroll ended - syncing queue');
                 videoSlides = findVideoSlides();
                 currentIndex = getCurrentVisibleIndex();
                 forceStopAllVideos();
@@ -5465,7 +5500,7 @@
 
     function handleWheel(e) {
         const target = e.target;
-        
+
         // User is manually scrolling - stop auto-scroll timer (will restart on next video)
         stopAutoScrollTimer();
 
@@ -5660,7 +5695,7 @@
     let videoObserver = null;
     let currentlyPlayingIframe = null;
     let currentlyPlayingTitle = null;
-    
+
     function setupVideoObserver() {
         if (videoObserver) return;
 
@@ -5669,14 +5704,14 @@
         videoObserver = new IntersectionObserver((entries) => {
             entries.forEach(entry => {
                 const iframe = entry.target;
-                
+
                 // Only pause if completely out of view
                 if (!entry.isIntersecting && entry.intersectionRatio < 0.1) {
                     pauseVideo(iframe);
                 }
             });
         }, {
-            threshold: [0, 0.1, 0.5] 
+            threshold: [0, 0.1, 0.5]
         });
 
         // Observe existing
@@ -5684,37 +5719,37 @@
             videoObserver.observe(iframe);
         });
     }
-    
+
     function playVideo(iframe, expectedTitle = null) {
         if (!iframe) return;
-        
+
         let dataSrc = iframe.getAttribute('data-src');
         if (!dataSrc) return;
-        
+
         const movieTitle = iframe.getAttribute('data-movie-title') || 'Unknown';
-        
+
         // Apply current mute state to the URL
         dataSrc = dataSrc.replace(/mute=\d/, `mute=${getMuteParam()}`);
-        
+
         const currentSrc = iframe.getAttribute('src');
-        
+
         // Only update if different (to avoid reloading)
         if (currentSrc !== dataSrc) {
             // First, pause any other playing video
             if (currentlyPlayingIframe && currentlyPlayingIframe !== iframe) {
                 pauseVideo(currentlyPlayingIframe);
             }
-            
-            console.log(`[MovieShows] Playing: "${movieTitle}" (muted=${isMuted})`);
+
+            debug.log(`[MovieShows] Playing: "${movieTitle}" (muted=${isMuted})`);
             iframe.setAttribute('src', dataSrc);
             currentlyPlayingIframe = iframe;
             currentlyPlayingTitle = movieTitle;
-            
+
             // Reset video end tracking for new video
             currentVideoDuration = 0;
             currentVideoTime = 0;
             videoEndedWaitingForScroll = false;
-            
+
             // Subscribe to YouTube events after iframe loads
             // Use setTimeout as backup since onload doesn't always fire reliably
             const subscribeAfterLoad = () => subscribeToYouTubeEvents(iframe);
@@ -5725,36 +5760,36 @@
             if (!isMuted) {
                 forceYouTubeUnmute(iframe);
             }
-            
+
             // Verify sync if expected title provided
             if (expectedTitle && expectedTitle !== movieTitle) {
-                console.warn(`[MovieShows] SYNC WARNING: Expected "${expectedTitle}" but playing "${movieTitle}"`);
+                debug.warn(`[MovieShows] SYNC WARNING: Expected "${expectedTitle}" but playing "${movieTitle}"`);
             }
-            
+
             // Start auto-scroll timer when video starts playing
             resetAutoScrollTimer();
         }
     }
-    
+
     // Subscribe to YouTube iframe events
     function subscribeToYouTubeEvents(iframe) {
         if (!iframe) return;
-        
+
         // Reset video tracking for new video
         currentVideoDuration = 0;
         currentVideoTime = 0;
-        
+
         // Only try postMessage if iframe has YouTube src
         const src = iframe.getAttribute('src') || '';
         if (!src.includes('youtube.com')) {
-            console.log('[MovieShows] Skipping event subscription - not a YouTube iframe');
+            debug.log('[MovieShows] Skipping event subscription - not a YouTube iframe');
             return;
         }
-        
+
         // Wait a bit for the iframe to be fully loaded
         setTimeout(() => {
             if (!iframe.contentWindow) return;
-            
+
             try {
                 // Tell YouTube we want to listen for events
                 const listenCommand = JSON.stringify({
@@ -5763,20 +5798,20 @@
                     channel: 'widget'
                 });
                 iframe.contentWindow.postMessage(listenCommand, '*'); // Use * to avoid origin mismatch
-                
-                console.log(`[MovieShows] Subscribed to YouTube events`);
+
+                debug.log(`[MovieShows] Subscribed to YouTube events`);
             } catch (e) {
                 // Silently fail - we'll still get infoDelivery messages
             }
         }, 100);
     }
-    
+
     function pauseVideo(iframe) {
         if (!iframe) return;
         const src = iframe.getAttribute('src');
         if (src && src !== '') {
             const movieTitle = iframe.getAttribute('data-movie-title') || 'Unknown';
-            console.log(`[MovieShows] Pausing: "${movieTitle}"`);
+            debug.log(`[MovieShows] Pausing: "${movieTitle}"`);
             iframe.setAttribute('src', '');
             if (currentlyPlayingIframe === iframe) {
                 currentlyPlayingIframe = null;
@@ -5784,10 +5819,10 @@
             }
         }
     }
-    
+
     // Force stop ALL videos - used to fix multiple videos playing
     function forceStopAllVideos() {
-        console.log('[MovieShows] Force stopping ALL videos');
+        debug.log('[MovieShows] Force stopping ALL videos');
         const allIframes = document.querySelectorAll('iframe');
         let stoppedCount = 0;
         allIframes.forEach(iframe => {
@@ -5799,9 +5834,9 @@
         });
         currentlyPlayingIframe = null;
         currentlyPlayingTitle = null;
-        console.log(`[MovieShows] Stopped ${stoppedCount} videos`);
+        debug.log(`[MovieShows] Stopped ${stoppedCount} videos`);
     }
-    
+
     function getCurrentSlideTitle() {
         if (videoSlides.length === 0 || currentIndex < 0 || currentIndex >= videoSlides.length) {
             return null;
@@ -5809,11 +5844,11 @@
         const currentSlide = videoSlides[currentIndex];
         return currentSlide?.dataset?.movieTitle || currentSlide?.querySelector('h2')?.textContent || null;
     }
-    
+
     function verifySyncState() {
         const slideTitle = getCurrentSlideTitle();
         if (slideTitle && currentlyPlayingTitle && slideTitle !== currentlyPlayingTitle) {
-            console.warn(`[MovieShows] DESYNC DETECTED: Slide shows "${slideTitle}" but playing "${currentlyPlayingTitle}". Fixing...`);
+            debug.warn(`[MovieShows] DESYNC DETECTED: Slide shows "${slideTitle}" but playing "${currentlyPlayingTitle}". Fixing...`);
             forcePlayVisibleVideos();
             return false;
         }
@@ -5822,11 +5857,11 @@
 
     function clearPlaceholderSlides() {
         if (!scrollContainer) return;
-        
+
         // Find slides that don't have real video content (no data-src on iframe)
         const slides = scrollContainer.querySelectorAll('[class*="snap-center"]');
         let removed = 0;
-        
+
         slides.forEach(slide => {
             const iframe = slide.querySelector('iframe[data-src]');
             // If no iframe with data-src, it's a placeholder - remove it
@@ -5835,9 +5870,9 @@
                 removed++;
             }
         });
-        
+
         if (removed > 0) {
-            console.log(`[MovieShows] Cleared ${removed} placeholder slides`);
+            debug.log(`[MovieShows] Cleared ${removed} placeholder slides`);
         }
     }
 
@@ -5846,18 +5881,18 @@
         if (currentFilter === 'motivation') {
             return allMotivationalVideos.slice();
         }
-        
+
         // Filter movies based on current category
         let filtered = allMoviesData.filter(m => m.trailerUrl && m.trailerUrl.length > 10);
-        
+
         if (currentFilter === 'movies') {
             filtered = filtered.filter(m => !m.type || m.type === 'movie' || m.type === 'Movie');
         } else if (currentFilter === 'tv') {
             filtered = filtered.filter(m => m.type === 'tv' || m.type === 'TV' || m.type === 'series' || m.type === 'Series');
         } else if (currentFilter === 'nowplaying') {
-            filtered = filtered.filter(m => 
-                m.source === 'Now Playing' || 
-                m.source === 'In Theatres' || 
+            filtered = filtered.filter(m =>
+                m.source === 'Now Playing' ||
+                m.source === 'In Theatres' ||
                 m.source === 'In Theaters' ||
                 m.nowPlaying === true ||
                 (m.badges && m.badges.includes('IN THEATRES'))
@@ -5868,7 +5903,7 @@
             // Shuffle so motivation isn't all at the end
             filtered.sort(() => 0.5 - Math.random());
         }
-        
+
         // Apply streaming provider filter
         if (currentProviderFilter !== 'all') {
             filtered = filtered.filter(m => {
@@ -5876,36 +5911,36 @@
                 return m._providers.some(p => String(p.id) === currentProviderFilter);
             });
         }
-        
+
         return filtered;
     }
-    
+
     function repopulateFeedWithFilter() {
         if (!scrollContainer || allMoviesData.length === 0) {
-            console.warn("[MovieShows] Cannot repopulate - no container or data");
+            debug.warn("[MovieShows] Cannot repopulate - no container or data");
             return;
         }
-        
-        console.log(`[MovieShows] Repopulating feed with filter: ${currentFilter}`);
-        
+
+        debug.log(`[MovieShows] Repopulating feed with filter: ${currentFilter}`);
+
         // Pause current video
         if (currentlyPlayingIframe) {
             pauseVideo(currentlyPlayingIframe);
         }
-        
+
         // Clear existing slides
         const existingSlides = scrollContainer.querySelectorAll('.snap-center');
         existingSlides.forEach(slide => slide.remove());
         videoSlides = [];
         currentIndex = 0;
-        
+
         // Get filtered movies
         const filteredMovies = getFilteredMovies();
-        console.log(`[MovieShows] Found ${filteredMovies.length} ${currentFilter} items with trailers`);
-        
+        debug.log(`[MovieShows] Found ${filteredMovies.length} ${currentFilter} items with trailers`);
+
         if (filteredMovies.length === 0) {
-            const filterLabel = currentFilter === 'nowplaying' ? 'now playing' : 
-                               currentFilter === 'motivation' ? 'motivation' : currentFilter;
+            const filterLabel = currentFilter === 'nowplaying' ? 'now playing' :
+                currentFilter === 'motivation' ? 'motivation' : currentFilter;
             showToast(`No ${filterLabel} content with trailers`, true);
             // Fall back to showing all
             currentFilter = 'all';
@@ -5921,10 +5956,10 @@
                 addMovieToFeed(movie, false, index === 0);
             });
         }
-        
+
         // Refresh slide list
         videoSlides = findVideoSlides();
-        
+
         // Scroll to first and play
         setTimeout(() => {
             scrollToSlide(0);
@@ -5933,36 +5968,36 @@
             updateQueuePanel();
         }, 300);
     }
-    
+
     function populateInitialVideos() {
         if (allMoviesData.length === 0) {
-            console.log("[MovieShows] Waiting for movie data...");
+            debug.log("[MovieShows] Waiting for movie data...");
             setTimeout(populateInitialVideos, 500);
             return;
         }
 
         // Clear any placeholder slides first
         clearPlaceholderSlides();
-        
+
         // Reset videoSlides after clearing
         videoSlides = [];
 
         // Check if we already have video slides with real content
         const existingSlides = scrollContainer?.querySelectorAll('iframe[data-src]') || [];
         if (existingSlides.length > 0) {
-            console.log(`[MovieShows] Already have ${existingSlides.length} video slides`);
+            debug.log(`[MovieShows] Already have ${existingSlides.length} video slides`);
             videoSlides = findVideoSlides();
             return;
         }
 
-        console.log("[MovieShows] Populating initial videos from database...");
+        debug.log("[MovieShows] Populating initial videos from database...");
 
         // Use filtered movies based on current filter
         const filteredMovies = getFilteredMovies();
-        console.log(`[MovieShows] Found ${filteredMovies.length} movies with valid trailer URLs (filter: ${currentFilter})`);
+        debug.log(`[MovieShows] Found ${filteredMovies.length} movies with valid trailer URLs (filter: ${currentFilter})`);
 
         if (filteredMovies.length === 0) {
-            console.error("[MovieShows] No movies with trailer URLs found!");
+            debug.error("[MovieShows] No movies with trailer URLs found!");
             return;
         }
 
@@ -5976,7 +6011,7 @@
 
         // Refresh slide list AFTER adding all movies
         videoSlides = findVideoSlides();
-        console.log(`[MovieShows] Added ${initialMovies.length} initial videos: ${initialMovies.slice(0, 3).map(m => m.title).join(', ')}...`);
+        debug.log(`[MovieShows] Added ${initialMovies.length} initial videos: ${initialMovies.slice(0, 3).map(m => m.title).join(', ')}...`);
 
         // Scroll to first slide and FORCE play video
         if (videoSlides.length > 0) {
@@ -5987,73 +6022,73 @@
             }, 300);
         }
     }
-    
+
     function forcePlayVisibleVideos() {
         // CRITICAL: Stop ALL YouTube iframes first (not just data-src ones)
         const allYouTubeIframes = document.querySelectorAll('iframe[src*="youtube"], iframe[data-src*="youtube"]');
-        console.log(`[MovieShows] forcePlayVisibleVideos - Stopping ${allYouTubeIframes.length} YouTube iframes first`);
-        
+        debug.log(`[MovieShows] forcePlayVisibleVideos - Stopping ${allYouTubeIframes.length} YouTube iframes first`);
+
         allYouTubeIframes.forEach(iframe => {
             const src = iframe.getAttribute('src');
             if (src && src !== '') {
                 iframe.setAttribute('src', '');
             }
         });
-        
+
         // Reset playing state
         currentlyPlayingIframe = null;
         currentlyPlayingTitle = null;
-        
+
         // Find iframes with data-src (lazy loaded)
         const lazyIframes = document.querySelectorAll('iframe[data-src]');
-        console.log(`[MovieShows] forcePlayVisibleVideos - Found ${lazyIframes.length} lazy iframes`);
-        
+        debug.log(`[MovieShows] forcePlayVisibleVideos - Found ${lazyIframes.length} lazy iframes`);
+
         if (lazyIframes.length === 0) {
-            console.log("[MovieShows] WARNING: No iframes found with data-src!");
+            debug.log("[MovieShows] WARNING: No iframes found with data-src!");
             return;
         }
-        
+
         // Find which iframe is most visible (based on currentIndex or viewport)
         let targetIframe = null;
-        
+
         // Refresh videoSlides and currentIndex
         videoSlides = findVideoSlides();
         const actualIndex = getCurrentVisibleIndex();
         currentIndex = actualIndex;
-        
+
         // FIX: Get iframe from the actual visible slide, not by index into lazyIframes array
         // The lazyIframes NodeList order may not match videoSlides order
         if (actualIndex >= 0 && actualIndex < videoSlides.length) {
             const targetSlide = videoSlides[actualIndex];
             targetIframe = targetSlide.querySelector('iframe[data-src]');
-            console.log(`[MovieShows] forcePlayVisibleVideos - Using iframe from slide ${actualIndex}`);
+            debug.log(`[MovieShows] forcePlayVisibleVideos - Using iframe from slide ${actualIndex}`);
         }
-        
+
         // Fallback: find the most centered iframe
         if (!targetIframe) {
             let bestMatch = null;
             let bestScore = -Infinity;
-            
+
             lazyIframes.forEach((iframe, index) => {
                 const rect = iframe.getBoundingClientRect();
                 const centerY = rect.top + rect.height / 2;
                 const viewportCenterY = window.innerHeight / 2;
                 const distance = Math.abs(centerY - viewportCenterY);
                 const score = -distance; // Higher score = closer to center
-                
+
                 if (score > bestScore && rect.top < window.innerHeight && rect.bottom > 0) {
                     bestScore = score;
                     bestMatch = iframe;
                 }
             });
-            
+
             targetIframe = bestMatch || lazyIframes[0];
         }
-        
+
         // Play only the target iframe
         if (targetIframe) {
             const movieTitle = targetIframe.getAttribute('data-movie-title') || 'Unknown';
-            console.log(`[MovieShows] Playing ONLY: "${movieTitle}"`);
+            debug.log(`[MovieShows] Playing ONLY: "${movieTitle}"`);
             playVideo(targetIframe);
         }
     }
@@ -6061,7 +6096,7 @@
     function init() {
         if (initialized) return;
 
-        console.log("[MovieShows] Initializing...");
+        debug.log("[MovieShows] Initializing...");
 
         injectStyles();
         setupVideoObserver();
@@ -6094,10 +6129,10 @@
         videoSlides = findVideoSlides();
         // Don't require existing slides - we'll add them
         if (videoSlides.length === 0) {
-            console.log("[MovieShows] No slides yet, will populate after data loads");
+            debug.log("[MovieShows] No slides yet, will populate after data loads");
         }
 
-        console.log("[MovieShows] Found", videoSlides.length, "videos");
+        debug.log("[MovieShows] Found", videoSlides.length, "videos");
 
         document.addEventListener("wheel", handleWheel, {
             passive: false,
@@ -6125,108 +6160,108 @@
                 setTimeout(clickQueuePlayButton, 2000);
             }
         }, 2000);
-        
+
         // Handle ?play= URL parameter for share links
         setTimeout(handlePlayUrlParameter, 2500);
-        
+
         // Add tooltips to all buttons for better UX
         setTimeout(addTooltipsToAllButtons, 3000);
-        
+
         // Fix hamburger menu button click issues
         setTimeout(fixHamburgerButton, 1000);
 
         initialized = true;
-        console.log(
+        debug.log(
             "[MovieShows] Ready! Scroll: wheel/arrows/J/K | Size: 1/2/3/4 keys",
         );
     }
-    
+
     // Wire up the existing hamburger button from the HTML (or create one if missing)
     function fixHamburgerButton() {
-        console.log('[MovieShows] Wiring up hamburger menu...');
-        
+        debug.log('[MovieShows] Wiring up hamburger menu...');
+
         // Check if we already wired it up
         if (window._hamburgerWired) {
-            console.log('[MovieShows] Hamburger already wired');
+            debug.log('[MovieShows] Hamburger already wired');
             return;
         }
-        
+
         // Find the EXISTING hamburger button in the HTML
-        const existingHamburger = document.querySelector('button[aria-label="Open Quick Nav"]') 
+        const existingHamburger = document.querySelector('button[aria-label="Open Quick Nav"]')
             || document.querySelector('button[title="Quick Navigation"]')
             || document.querySelector('.fixed.top-4.left-4');
-        
+
         // Find the EXISTING menu overlay and drawer in the HTML
-        const existingOverlay = document.querySelector('.fixed.inset-0.z-\\[250\\]') 
+        const existingOverlay = document.querySelector('.fixed.inset-0.z-\\[250\\]')
             || document.querySelector('[class*="fixed"][class*="inset-0"][class*="bg-black"]');
-        const existingDrawer = document.querySelector('.fixed.top-0.left-0.h-full.w-80') 
+        const existingDrawer = document.querySelector('.fixed.top-0.left-0.h-full.w-80')
             || document.querySelector('[class*="fixed"][class*="left-0"][class*="h-full"]');
-        
+
         if (existingHamburger && existingOverlay && existingDrawer) {
-            console.log('[MovieShows] Found existing hamburger, overlay, and drawer - wiring them up!');
-            
+            debug.log('[MovieShows] Found existing hamburger, overlay, and drawer - wiring them up!');
+
             // Find the close button in the drawer
-            const closeBtn = existingDrawer.querySelector('button[aria-label="Close menu"]') 
+            const closeBtn = existingDrawer.querySelector('button[aria-label="Close menu"]')
                 || existingDrawer.querySelector('button svg[class*="x"]')?.closest('button')
                 || existingDrawer.querySelector('button');
-            
+
             let isOpen = false;
-            
+
             const openMenu = () => {
                 isOpen = true;
                 existingOverlay.classList.remove('opacity-0', 'pointer-events-none');
                 existingOverlay.classList.add('opacity-100', 'pointer-events-auto');
                 existingDrawer.classList.remove('-translate-x-full');
                 existingDrawer.classList.add('translate-x-0');
-                console.log('[MovieShows] Menu opened');
+                debug.log('[MovieShows] Menu opened');
             };
-            
+
             const closeMenu = () => {
                 isOpen = false;
                 existingOverlay.classList.add('opacity-0', 'pointer-events-none');
                 existingOverlay.classList.remove('opacity-100', 'pointer-events-auto');
                 existingDrawer.classList.add('-translate-x-full');
                 existingDrawer.classList.remove('translate-x-0');
-                console.log('[MovieShows] Menu closed');
+                debug.log('[MovieShows] Menu closed');
             };
-            
+
             // Wire up hamburger click
             existingHamburger.addEventListener('click', (e) => {
                 e.stopPropagation();
                 e.preventDefault();
-                console.log('[MovieShows] Existing hamburger clicked');
+                debug.log('[MovieShows] Existing hamburger clicked');
                 if (isOpen) {
                     closeMenu();
                 } else {
                     openMenu();
                 }
             });
-            
+
             // Wire up overlay click to close
             existingOverlay.addEventListener('click', (e) => {
                 if (e.target === existingOverlay) {
                     closeMenu();
                 }
             });
-            
+
             // Wire up close button if found
             if (closeBtn) {
                 closeBtn.addEventListener('click', closeMenu);
             }
-            
+
             window._hamburgerWired = true;
-            console.log('[MovieShows] Existing hamburger menu wired successfully');
+            debug.log('[MovieShows] Existing hamburger menu wired successfully');
             return;
         }
-        
-        console.log('[MovieShows] No existing hamburger found - creating new one');
-        
+
+        debug.log('[MovieShows] No existing hamburger found - creating new one');
+
         // If no existing hamburger, create our own (fallback)
         if (document.getElementById('movieshows-hamburger')) {
-            console.log('[MovieShows] Custom hamburger already exists');
+            debug.log('[MovieShows] Custom hamburger already exists');
             return;
         }
-        
+
         // Create hamburger button
         const hamburger = document.createElement('button');
         hamburger.id = 'movieshows-hamburger';
@@ -6258,7 +6293,7 @@
             transition: all 0.2s ease;
             pointer-events: auto;
         `;
-        
+
         // Hover effect
         hamburger.onmouseenter = () => {
             hamburger.style.background = 'rgba(34, 197, 94, 0.8)';
@@ -6268,7 +6303,7 @@
             hamburger.style.background = 'rgba(0, 0, 0, 0.6)';
             hamburger.style.transform = 'scale(1)';
         };
-        
+
         // Create navigation panel
         const navPanel = document.createElement('div');
         navPanel.id = 'movieshows-nav-panel';
@@ -6331,7 +6366,7 @@
                 </div>
             </div>
         `;
-        
+
         // Add overlay for closing
         const overlay = document.createElement('div');
         overlay.id = 'nav-overlay';
@@ -6347,13 +6382,13 @@
             pointer-events: none;
             transition: opacity 0.3s ease;
         `;
-        
+
         document.body.appendChild(hamburger);
         document.body.appendChild(navPanel);
         document.body.appendChild(overlay);
-        
+
         let isNavOpen = false;
-        
+
         const openNav = () => {
             isNavOpen = true;
             navPanel.style.left = '0';
@@ -6366,7 +6401,7 @@
                 </svg>
             `;
         };
-        
+
         const closeNav = () => {
             isNavOpen = false;
             navPanel.style.left = '-320px';
@@ -6380,24 +6415,24 @@
                 </svg>
             `;
         };
-        
+
         // Toggle nav on hamburger click
         hamburger.addEventListener('click', (e) => {
             e.stopPropagation();
-            console.log('[MovieShows] Hamburger clicked');
+            debug.log('[MovieShows] Hamburger clicked');
             if (isNavOpen) {
                 closeNav();
             } else {
                 openNav();
             }
         });
-        
+
         // Close on overlay click
         overlay.addEventListener('click', closeNav);
-        
+
         // Close button
         navPanel.querySelector('#close-nav-panel').addEventListener('click', closeNav);
-        
+
         // Nav link actions
         navPanel.querySelectorAll('.nav-link').forEach(link => {
             link.addEventListener('mouseenter', () => {
@@ -6410,27 +6445,27 @@
                 e.preventDefault();
                 const action = link.dataset.action;
                 closeNav();
-                
+
                 setTimeout(() => {
-                    switch(action) {
+                    switch (action) {
                         case 'home':
                             scrollToSlide(0);
                             break;
                         case 'search':
-                            const searchBtn = Array.from(document.querySelectorAll('button')).find(b => 
-                                b.textContent?.toLowerCase().includes('search') || 
+                            const searchBtn = Array.from(document.querySelectorAll('button')).find(b =>
+                                b.textContent?.toLowerCase().includes('search') ||
                                 b.textContent?.toLowerCase().includes('browse')
                             );
                             if (searchBtn) searchBtn.click();
                             break;
                         case 'queue':
-                            const queueBtn = Array.from(document.querySelectorAll('button')).find(b => 
+                            const queueBtn = Array.from(document.querySelectorAll('button')).find(b =>
                                 b.textContent?.toLowerCase().includes('queue')
                             );
                             if (queueBtn) queueBtn.click();
                             break;
                         case 'filters':
-                            const filterBtn = Array.from(document.querySelectorAll('button')).find(b => 
+                            const filterBtn = Array.from(document.querySelectorAll('button')).find(b =>
                                 b.textContent?.toLowerCase().includes('filter')
                             );
                             if (filterBtn) filterBtn.click();
@@ -6442,14 +6477,14 @@
                 }, 100);
             });
         });
-        
+
         // Quick filter buttons
         navPanel.querySelectorAll('.quick-filter-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 const filter = btn.dataset.filter;
                 closeNav();
                 repopulateFeed(filter);
-                
+
                 // Update button styles
                 navPanel.querySelectorAll('.quick-filter-btn').forEach(b => {
                     if (b.dataset.filter === filter) {
@@ -6464,15 +6499,15 @@
                 });
             });
         });
-        
+
         window._hamburgerWired = true;
-        console.log('[MovieShows] Hamburger menu created successfully');
+        debug.log('[MovieShows] Hamburger menu created successfully');
     }
-    
+
     // Add tooltips to all buttons for user guidance
     function addTooltipsToAllButtons() {
-        console.log('[MovieShows] Adding tooltips to buttons...');
-        
+        debug.log('[MovieShows] Adding tooltips to buttons...');
+
         // Tooltip mappings for buttons based on text content or aria-label
         const tooltipMap = {
             // Navigation buttons
@@ -6506,19 +6541,19 @@
             'sign in': 'Sign in to save your preferences and watch list',
             'login': 'Sign in to your account',
         };
-        
+
         // Find all buttons and add tooltips
         const buttons = document.querySelectorAll('button, [role="button"], a.btn, .btn');
         let tooltipsAdded = 0;
-        
+
         buttons.forEach(btn => {
             // Skip if already has a title
             if (btn.title && btn.title.length > 5) return;
-            
+
             const text = (btn.textContent || btn.innerText || '').toLowerCase().trim();
             const ariaLabel = (btn.getAttribute('aria-label') || '').toLowerCase();
             const combined = text + ' ' + ariaLabel;
-            
+
             // Check for matches in tooltip map
             for (const [key, tooltip] of Object.entries(tooltipMap)) {
                 if (combined.includes(key)) {
@@ -6527,7 +6562,7 @@
                     break;
                 }
             }
-            
+
             // Special handling for icon-only buttons
             if (!btn.title) {
                 // Search icon
@@ -6557,8 +6592,8 @@
                 }
             }
         });
-        
-        console.log(`[MovieShows] Added ${tooltipsAdded} tooltips to buttons`);
+
+        debug.log(`[MovieShows] Added ${tooltipsAdded} tooltips to buttons`);
     }
 
     function setupMutationObserver() {
