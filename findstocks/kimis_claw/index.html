@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kimi's Claw 🐾 | Algorithm Battle Arena</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0a0a0f;
+            --bg-card: #12121a;
+            --bg-card-hover: #1a1a25;
+            --border: #2a2a3a;
+            --text: #e0e0f0;
+            --text-dim: #8888aa;
+            --accent: #6366f1;
+            --accent-glow: rgba(99, 102, 241, 0.3);
+            --green: #22c55e;
+            --green-dim: rgba(34, 197, 94, 0.15);
+            --red: #ef4444;
+            --red-dim: rgba(239, 68, 68, 0.15);
+            --yellow: #eab308;
+            --gold: #f59e0b;
+            --purple: #a855f7;
+            --cyan: #06b6d4;
+            --orange: #f97316;
+            --radius: 12px;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text);
+            min-height: 100vh;
+            line-height: 1.5;
+        }
+        
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, #12121a 0%, #1e1e2f 100%);
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        .header-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        .claw-icon {
+            font-size: 2rem;
+            animation: clawSwipe 3s ease-in-out infinite;
+        }
+        @keyframes clawSwipe {
+            0%, 100% { transform: translateX(0) rotate(0deg); }
+            25% { transform: translateX(5px) rotate(-5deg); }
+            50% { transform: translateX(0) rotate(0deg); }
+            75% { transform: translateX(-5px) rotate(5deg); }
+        }
+        .header h1 {
+            font-size: 1.5rem;
+            background: linear-gradient(135deg, var(--gold), var(--purple), var(--cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .header-tagline {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+        .header-links { display: flex; gap: 1rem; font-size: 0.9rem; }
+        .header-links a { color: var(--text-dim); text-decoration: none; }
+        .header-links a:hover { color: var(--text); }
+        
+        /* Live Indicator */
+        .live-indicator {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.75rem;
+            color: var(--green);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--green);
+            border-radius: 50%;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.2); }
+        }
+        
+        .container { max-width: 1400px; margin: 0 auto; padding: 1.5rem; }
+        
+        /* Data Source Badge */
+        .data-source {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.7rem;
+            color: var(--text-dim);
+            background: rgba(34, 197, 94, 0.1);
+            border: 1px solid rgba(34, 197, 94, 0.3);
+            padding: 0.3rem 0.75rem;
+            border-radius: 99px;
+            margin-bottom: 1rem;
+        }
+        .data-source::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            background: var(--green);
+            border-radius: 50%;
+        }
+        
+        /* Top Champions Banner */
+        .champions-banner {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        @media (max-width: 900px) {
+            .champions-banner { grid-template-columns: 1fr; }
+        }
+        .champion-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            position: relative;
+            overflow: hidden;
+        }
+        .champion-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+        }
+        .champion-card.rank-1::before { background: linear-gradient(90deg, #ffd700, #ffed4a); }
+        .champion-card.rank-2::before { background: linear-gradient(90deg, #c0c0c0, #e8e8e8); }
+        .champion-card.rank-3::before { background: linear-gradient(90deg, #cd7f32, #daa520); }
+        
+        .champion-rank {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            font-weight: 800;
+        }
+        .champion-card.rank-1 .champion-rank {
+            background: linear-gradient(135deg, #ffd700, #ffed4a);
+            color: #000;
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.4);
+        }
+        .champion-card.rank-2 .champion-rank {
+            background: linear-gradient(135deg, #c0c0c0, #e8e8e8);
+            color: #000;
+        }
+        .champion-card.rank-3 .champion-rank {
+            background: linear-gradient(135deg, #cd7f32, #daa520);
+            color: #fff;
+        }
+        
+        .champion-name {
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+        .champion-type {
+            font-size: 0.7rem;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 1rem;
+        }
+        .champion-value {
+            font-size: 1.75rem;
+            font-weight: 800;
+            margin-bottom: 0.25rem;
+        }
+        .champion-return {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+        .champion-stats {
+            display: flex;
+            gap: 1rem;
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--border);
+        }
+        .champion-stat { text-align: center; flex: 1; }
+        .champion-stat .val { font-size: 1.1rem; font-weight: 700; }
+        .champion-stat .lbl { font-size: 0.6rem; color: var(--text-dim); text-transform: uppercase; }
+        
+        /* Main Chart Section */
+        .chart-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        .chart-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .chart-controls {
+            display: flex;
+            gap: 0.5rem;
+        }
+        .chart-btn {
+            background: var(--bg-card-hover);
+            border: 1px solid var(--border);
+            color: var(--text-dim);
+            padding: 0.4rem 0.8rem;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .chart-btn:hover, .chart-btn.active {
+            background: var(--accent);
+            color: white;
+            border-color: var(--accent);
+        }
+        .chart-container {
+            position: relative;
+            height: 400px;
+        }
+        
+        /* Algorithm Grid */
+        .algo-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        .algo-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 1rem;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .algo-card:hover {
+            background: var(--bg-card-hover);
+            border-color: var(--accent);
+            transform: translateY(-2px);
+        }
+        .algo-card.active {
+            border-color: var(--accent);
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+        .algo-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.75rem;
+        }
+        .algo-name {
+            font-weight: 700;
+            font-size: 1rem;
+        }
+        .algo-status {
+            font-size: 0.65rem;
+            padding: 0.2rem 0.5rem;
+            border-radius: 99px;
+            text-transform: uppercase;
+            font-weight: 700;
+        }
+        .algo-status.active { background: var(--green-dim); color: var(--green); }
+        .algo-status.paused { background: var(--red-dim); color: var(--red); }
+        
+        .algo-metrics {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.5rem;
+            margin-bottom: 0.75rem;
+        }
+        .algo-metric { text-align: center; }
+        .algo-metric .val {
+            font-size: 1.1rem;
+            font-weight: 700;
+        }
+        .algo-metric .lbl {
+            font-size: 0.6rem;
+            color: var(--text-dim);
+            text-transform: uppercase;
+        }
+        
+        .mini-chart {
+            height: 60px;
+            margin-top: 0.5rem;
+        }
+        
+        /* Current Picks Section */
+        .picks-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        @media (max-width: 900px) {
+            .picks-section { grid-template-columns: 1fr; }
+        }
+        .picks-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 1.5rem;
+        }
+        .picks-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        .picks-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+        }
+        
+        .pick-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.75rem;
+            background: rgba(255,255,255,0.02);
+            border-radius: 8px;
+            margin-bottom: 0.5rem;
+        }
+        .pick-ticker {
+            font-weight: 800;
+            font-size: 1.1rem;
+            color: var(--accent);
+            min-width: 60px;
+        }
+        .pick-info { flex: 1; }
+        .pick-name {
+            font-size: 0.85rem;
+            color: var(--text);
+        }
+        .pick-meta {
+            font-size: 0.7rem;
+            color: var(--text-dim);
+        }
+        .pick-return {
+            font-weight: 700;
+            font-size: 1rem;
+        }
+        
+        /* Battle Stats */
+        .battle-stats {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        .battle-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 1rem;
+        }
+        .battle-stat {
+            text-align: center;
+            padding: 1rem;
+            background: rgba(255,255,255,0.02);
+            border-radius: 8px;
+        }
+        .battle-stat .val {
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: var(--accent);
+        }
+        .battle-stat .lbl {
+            font-size: 0.65rem;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            margin-top: 0.25rem;
+        }
+        
+        /* Loading & Error States */
+        .loading {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: var(--text-dim);
+        }
+        .loading .spinner {
+            display: inline-block;
+            width: 50px;
+            height: 50px;
+            border: 3px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        .val-green { color: var(--green); }
+        .val-red { color: var(--red); }
+        
+        /* Legend */
+        .chart-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-top: 1rem;
+            justify-content: center;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+        }
+        .legend-item.hidden { opacity: 0.4; }
+        
+        /* Disclaimer */
+        .disclaimer {
+            text-align: center;
+            font-size: 0.7rem;
+            color: var(--text-dim);
+            padding: 2rem 1rem;
+            border-top: 1px solid var(--border);
+            margin-top: 2rem;
+        }
+        
+        /* Last Updated */
+        .last-updated {
+            text-align: center;
+            font-size: 0.7rem;
+            color: var(--text-dim);
+            margin-top: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-brand">
+            <span class="claw-icon">🐾</span>
+            <div>
+                <h1>Kimi's Claw</h1>
+                <div class="header-tagline">Algorithm Battle Arena</div>
+            </div>
+        </div>
+        <div class="live-indicator">
+            <span class="live-dot"></span>
+            <span>Live Competition</span>
+        </div>
+        <div class="header-links">
+            <a href="./leaderboard.html">Leaderboard</a>
+            <a href="/findstocks/portfolio2/consolidated.html">Picks</a>
+            <a href="/findstocks/portfolio2/">Portfolio</a>
+            <a href="/findstocks/">Home</a>
+        </div>
+    </div>
+
+    <div class="container">
+        <div id="loading" class="loading">
+            <div class="spinner"></div>
+            <p style="margin-top:1rem;">Loading real algorithm data from database...</p>
+        </div>
+
+        <div id="content" style="display:none;">
+            <div class="data-source">
+                <span>Live Data: stock_picks table</span>
+            </div>
+            
+            <!-- Top Champions -->
+            <div id="champions-banner" class="champions-banner"></div>
+
+            <!-- Main Portfolio Chart -->
+            <div class="chart-section">
+                <div class="chart-header">
+                    <div class="chart-title">
+                        <span>📈</span>
+                        <span>Portfolio Value Over Time</span>
+                    </div>
+                    <div class="chart-controls">
+                        <button class="chart-btn active" data-range="all">All Time</button>
+                        <button class="chart-btn" data-range="30d">30 Days</button>
+                        <button class="chart-btn" data-range="7d">7 Days</button>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="portfolioChart"></canvas>
+                </div>
+                <div id="chart-legend" class="chart-legend"></div>
+                <div class="last-updated" id="last-updated"></div>
+            </div>
+
+            <!-- Battle Stats -->
+            <div class="battle-stats">
+                <div class="chart-header">
+                    <div class="chart-title">
+                        <span>⚔️</span>
+                        <span>Battle Statistics</span>
+                    </div>
+                </div>
+                <div id="battle-stats" class="battle-grid"></div>
+            </div>
+
+            <!-- Algorithm Cards -->
+            <div class="chart-section">
+                <div class="chart-header">
+                    <div class="chart-title">
+                        <span>🤖</span>
+                        <span>Competing Algorithms</span>
+                    </div>
+                </div>
+                <div id="algo-grid" class="algo-grid"></div>
+            </div>
+
+            <!-- Current Picks -->
+            <div class="picks-section">
+                <div class="picks-card">
+                    <div class="picks-header">
+                        <div class="picks-title">🔥 Recent Picks</div>
+                        <span style="font-size:0.75rem;color:var(--text-dim);">Last 14 Days</span>
+                    </div>
+                    <div id="top-picks"></div>
+                </div>
+                <div class="picks-card">
+                    <div class="picks-header">
+                        <div class="picks-title">📊 Algorithm Performance</div>
+                        <span style="font-size:0.75rem;color:var(--text-dim);">YTD</span>
+                    </div>
+                    <div id="recent-picks"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="disclaimer">
+            <strong>Algorithm Competition - Real Data</strong><br>
+            This competition uses actual algorithm picks from the stock_picks database. Performance is calculated
+            using a standardized backtest (30-day hold, 50% TP, 10% SL). Starting capital: $10,000 per algorithm.
+            Past performance does not guarantee future results. For educational purposes only.
+        </div>
+    </div>
+
+<script>
+// Configuration
+const API_BASE = './api/competition.php';
+const STARTING_CAPITAL = 10000;
+
+// Generate colors for algorithms
+function generateColor(index) {
+    const colors = [
+        '#6366f1', '#22c55e', '#f59e0b', '#a855f7',
+        '#06b6d4', '#ef4444', '#ec4899', '#14b8a6',
+        '#f97316', '#8b5cf6', '#10b981', '#3b82f6'
+    ];
+    return colors[index % colors.length];
+}
+
+let portfolioChart = null;
+let competitionData = null;
+let selectedTimeRange = 'all';
+let algorithmColors = {};
+
+// Initialize
+async function init() {
+    try {
+        await loadCompetitionData();
+        renderChampions();
+        renderPortfolioChart();
+        renderBattleStats();
+        renderAlgorithmCards();
+        renderTopPicks();
+        renderRecentPicks();
+        setupChartControls();
+        
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('content').style.display = 'block';
+        
+        // Show last updated time
+        if (competitionData.lastUpdated) {
+            document.getElementById('last-updated').textContent = 
+                'Last updated: ' + new Date(competitionData.lastUpdated).toLocaleString();
+        }
+        
+        // Auto-refresh every 60 seconds
+        setInterval(refreshData, 60000);
+    } catch (error) {
+        console.error('Initialization error:', error);
+        document.getElementById('loading').innerHTML = `
+            <p style="color:var(--red)">Error loading competition data</p>
+            <p style="font-size:0.8rem;margin-top:0.5rem;">${error.message}</p>
+            <button onclick="location.reload()" style="margin-top:1rem;padding:0.5rem 1rem;background:var(--accent);color:white;border:none;border-radius:6px;cursor:pointer;">Retry</button>
+        `;
+    }
+}
+
+// Load competition data from API
+async function loadCompetitionData() {
+    const response = await fetch(API_BASE + '?action=dashboard');
+    const data = await response.json();
+    
+    if (!data.ok) {
+        throw new Error(data.error || 'Failed to load data');
+    }
+    
+    competitionData = data;
+    
+    // Assign colors to algorithms
+    competitionData.algorithms.forEach((algo, index) => {
+        algorithmColors[algo.name] = generateColor(index);
+    });
+}
+
+// Render Champions Banner
+function renderChampions() {
+    const top3 = competitionData.algorithms.slice(0, 3);
+    const container = document.getElementById('champions-banner');
+    
+    container.innerHTML = top3.map((algo, index) => `
+        <div class="champion-card rank-${index + 1}">
+            <div class="champion-rank">${index + 1}</div>
+            <div class="champion-name">${escapeHtml(algo.name)}</div>
+            <div class="champion-type">${algo.type} Strategy</div>
+            <div class="champion-value" style="color: ${algo.totalReturn >= 0 ? 'var(--green)' : 'var(--red)'}">
+                $${algo.currentValue.toLocaleString()}
+            </div>
+            <div class="champion-return ${algo.totalReturn >= 0 ? 'val-green' : 'val-red'}">
+                ${algo.totalReturn >= 0 ? '+' : ''}${algo.totalReturn}%
+            </div>
+            <div class="champion-stats">
+                <div class="champion-stat">
+                    <div class="val ${algo.winRate >= 50 ? 'val-green' : 'val-red'}">${algo.winRate}%</div>
+                    <div class="lbl">Win Rate</div>
+                </div>
+                <div class="champion-stat">
+                    <div class="val">${algo.sharpeRatio}</div>
+                    <div class="lbl">Sharpe</div>
+                </div>
+                <div class="champion-stat">
+                    <div class="val">${algo.wins + algo.losses}</div>
+                    <div class="lbl">Trades</div>
+                </div>
+            </div>
+        </div>
+    `).join('');
+}
+
+// Render Portfolio Chart
+function renderPortfolioChart() {
+    const ctx = document.getElementById('portfolioChart').getContext('2d');
+    
+    const datasets = competitionData.algorithms.map(algo => {
+        const filteredData = filterDataByRange(algo.portfolioHistory);
+        return {
+            label: algo.name,
+            data: filteredData.map(h => ({
+                x: h.date,
+                y: h.value
+            })),
+            borderColor: algorithmColors[algo.name],
+            backgroundColor: algorithmColors[algo.name] + '20',
+            borderWidth: 2,
+            tension: 0.4,
+            pointRadius: 0,
+            pointHoverRadius: 6
+        };
+    });
+    
+    if (portfolioChart) {
+        portfolioChart.destroy();
+    }
+    
+    portfolioChart = new Chart(ctx, {
+        type: 'line',
+        data: { datasets },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+                mode: 'index',
+                intersect: false
+            },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#1a1a2e',
+                    titleColor: '#fff',
+                    bodyColor: '#ccc',
+                    borderColor: '#2a2a4a',
+                    borderWidth: 1,
+                    padding: 12,
+                    callbacks: {
+                        label: function(context) {
+                            const value = context.parsed.y;
+                            const returnPct = ((value - STARTING_CAPITAL) / STARTING_CAPITAL) * 100;
+                            return `${context.dataset.label}: $${value.toLocaleString()} (${returnPct >= 0 ? '+' : ''}${returnPct.toFixed(2)}%)`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    type: 'time',
+                    time: {
+                        unit: 'day',
+                        displayFormats: { day: 'MMM d' }
+                    },
+                    grid: { color: '#2a2a3a40' },
+                    ticks: { color: '#8888aa' }
+                },
+                y: {
+                    beginAtZero: false,
+                    grid: { color: '#2a2a3a40' },
+                    ticks: {
+                        color: '#8888aa',
+                        callback: function(value) {
+                            return '$' + value.toLocaleString();
+                        }
+                    }
+                }
+            }
+        }
+    });
+    
+    renderChartLegend();
+}
+
+function filterDataByRange(history) {
+    if (!history || history.length === 0) return [];
+    
+    const now = new Date();
+    let cutoff = new Date();
+    
+    switch (selectedTimeRange) {
+        case '7d':
+            cutoff.setDate(now.getDate() - 7);
+            break;
+        case '30d':
+            cutoff.setDate(now.getDate() - 30);
+            break;
+        default:
+            return history;
+    }
+    
+    return history.filter(h => new Date(h.date) >= cutoff);
+}
+
+function renderChartLegend() {
+    const container = document.getElementById('chart-legend');
+    container.innerHTML = competitionData.algorithms.map(algo => `
+        <div class="legend-item" data-algo="${escapeHtml(algo.name)}" onclick="toggleAlgorithm('${escapeHtml(algo.name)}')">
+            <div class="legend-color" style="background: ${algorithmColors[algo.name]}"></div>
+            <span>${escapeHtml(algo.name)}</span>
+            <span class="${algo.totalReturn >= 0 ? 'val-green' : 'val-red'}">(${algo.totalReturn >= 0 ? '+' : ''}${algo.totalReturn}%)</span>
+        </div>
+    `).join('');
+}
+
+function toggleAlgorithm(algoName) {
+    const datasetIndex = portfolioChart.data.datasets.findIndex(d => d.label === algoName);
+    if (datasetIndex !== -1) {
+        const meta = portfolioChart.getDatasetMeta(datasetIndex);
+        meta.hidden = meta.hidden === null ? !portfolioChart.data.datasets[datasetIndex].hidden : null;
+        portfolioChart.update();
+        
+        const legendItem = document.querySelector(`[data-algo="${algoName}"]`);
+        if (legendItem) legendItem.classList.toggle('hidden');
+    }
+}
+
+function setupChartControls() {
+    document.querySelectorAll('.chart-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.chart-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            selectedTimeRange = btn.dataset.range;
+            renderPortfolioChart();
+        });
+    });
+}
+
+// Render Battle Stats
+function renderBattleStats() {
+    const allAlgos = competitionData.algorithms;
+    const totalTrades = allAlgos.reduce((sum, a) => sum + a.wins + a.losses, 0);
+    const avgReturn = allAlgos.reduce((sum, a) => sum + a.totalReturn, 0) / allAlgos.length;
+    const bestAlgo = allAlgos[0];
+    const activeAlgos = allAlgos.filter(a => a.status === 'active').length;
+    
+    const stats = [
+        { val: allAlgos.length, lbl: 'Algorithms' },
+        { val: totalTrades.toLocaleString(), lbl: 'Total Trades' },
+        { val: (avgReturn >= 0 ? '+' : '') + avgReturn.toFixed(1) + '%', lbl: 'Avg Return', color: avgReturn >= 0 ? 'var(--green)' : 'var(--red)' },
+        { val: escapeHtml(bestAlgo.name), lbl: 'Current Leader', color: 'var(--gold)' },
+        { val: activeAlgos, lbl: 'Active Now' },
+        { val: '$' + STARTING_CAPITAL.toLocaleString(), lbl: 'Starting Capital' }
+    ];
+    
+    document.getElementById('battle-stats').innerHTML = stats.map(s => `
+        <div class="battle-stat">
+            <div class="val" style="color: ${s.color || 'var(--accent)'}">${s.val}</div>
+            <div class="lbl">${s.lbl}</div>
+        </div>
+    `).join('');
+}
+
+// Render Algorithm Cards
+function renderAlgorithmCards() {
+    const container = document.getElementById('algo-grid');
+    
+    container.innerHTML = competitionData.algorithms.map((algo, index) => `
+        <div class="algo-card ${algo.status === 'active' ? 'active' : ''}" data-algo="${escapeHtml(algo.name)}">
+            <div class="algo-header">
+                <div>
+                    <div class="algo-name">${escapeHtml(algo.name)}</div>
+                    <div style="font-size:0.7rem;color:var(--text-dim)">${algo.type}</div>
+                </div>
+                <span class="algo-status ${algo.status}">${algo.status}</span>
+            </div>
+            <div class="algo-metrics">
+                <div class="algo-metric">
+                    <div class="val ${algo.totalReturn >= 0 ? 'val-green' : 'val-red'}">${algo.totalReturn >= 0 ? '+' : ''}${algo.totalReturn}%</div>
+                    <div class="lbl">Total Return</div>
+                </div>
+                <div class="algo-metric">
+                    <div class="val ${algo.winRate >= 50 ? 'val-green' : 'val-red'}">${algo.winRate}%</div>
+                    <div class="lbl">Win Rate</div>
+                </div>
+                <div class="algo-metric">
+                    <div class="val">${algo.sharpeRatio}</div>
+                    <div class="lbl">Sharpe</div>
+                </div>
+            </div>
+            <div class="mini-chart">
+                <canvas id="mini-chart-${index}"></canvas>
+            </div>
+        </div>
+    `).join('');
+    
+    // Render mini charts
+    competitionData.algorithms.forEach((algo, index) => {
+        const ctx = document.getElementById(`mini-chart-${index}`);
+        if (!ctx) return;
+        
+        const history = algo.portfolioHistory || [];
+        if (history.length < 2) return;
+        
+        new Chart(ctx.getContext('2d'), {
+            type: 'line',
+            data: {
+                labels: history.map(h => h.date),
+                datasets: [{
+                    data: history.map(h => h.value),
+                    borderColor: algorithmColors[algo.name],
+                    borderWidth: 1.5,
+                    tension: 0.4,
+                    pointRadius: 0,
+                    fill: false
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { display: false },
+                    y: { display: false, min: STARTING_CAPITAL * 0.8 }
+                }
+            }
+        });
+    });
+}
+
+// Render Top Picks
+function renderTopPicks() {
+    const allPicks = competitionData.algorithms.flatMap(a => 
+        (a.currentPicks || []).map(p => ({ ...p, algorithm: a.name }))
+    );
+    
+    const topPicks = allPicks.sort((a, b) => b.return - a.return).slice(0, 5);
+    const container = document.getElementById('top-picks');
+    
+    if (topPicks.length === 0) {
+        container.innerHTML = '<div style="color:var(--text-dim);text-align:center;padding:1rem;">No recent picks</div>';
+        return;
+    }
+    
+    container.innerHTML = topPicks.map(pick => `
+        <div class="pick-item">
+            <div class="pick-ticker">${pick.ticker}</div>
+            <div class="pick-info">
+                <div class="pick-name">${escapeHtml(pick.algorithm)}</div>
+                <div class="pick-meta">Entry: $${pick.entryPrice} → Current: $${pick.currentPrice}</div>
+            </div>
+            <div class="pick-return ${pick.return >= 0 ? 'val-green' : 'val-red'}">
+                ${pick.return >= 0 ? '+' : ''}${pick.return}%
+            </div>
+        </div>
+    `).join('');
+}
+
+// Render Recent Picks
+function renderRecentPicks() {
+    // Show algorithm summary instead
+    const container = document.getElementById('recent-picks');
+    
+    const topPerformers = competitionData.algorithms
+        .sort((a, b) => b.totalReturn - a.totalReturn)
+        .slice(0, 5);
+    
+    container.innerHTML = topPerformers.map(algo => `
+        <div class="pick-item">
+            <div class="pick-ticker" style="color:${algorithmColors[algo.name]}">●</div>
+            <div class="pick-info">
+                <div class="pick-name">${escapeHtml(algo.name)}</div>
+                <div class="pick-meta">${algo.wins + algo.losses} trades | Max DD: ${algo.maxDrawdown}%</div>
+            </div>
+            <div class="pick-return ${algo.totalReturn >= 0 ? 'val-green' : 'val-red'}">
+                ${algo.totalReturn >= 0 ? '+' : ''}${algo.totalReturn}%
+            </div>
+        </div>
+    `).join('');
+}
+
+// Escape HTML to prevent XSS
+function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+// Refresh data
+async function refreshData() {
+    console.log('Refreshing competition data...');
+    try {
+        await loadCompetitionData();
+        renderChampions();
+        renderPortfolioChart();
+        renderBattleStats();
+        renderAlgorithmCards();
+        renderTopPicks();
+        renderRecentPicks();
+        
+        if (competitionData.lastUpdated) {
+            document.getElementById('last-updated').textContent = 
+                'Last updated: ' + new Date(competitionData.lastUpdated).toLocaleString();
+        }
+    } catch (error) {
+        console.error('Refresh error:', error);
+    }
+}
+
+// Start
+init();
+</script>
+</body>
+</html>
