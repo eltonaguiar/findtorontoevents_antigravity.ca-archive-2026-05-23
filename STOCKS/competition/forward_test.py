@@ -357,7 +357,8 @@ def cmd_generate():
 
         close_df = close_df[available].dropna(how='all')
         indicators = compute_indicators(close_df)
-        today = close_df.index[-1]
+        # Use actual today's date, not last data date (to avoid retroactive picks)
+        today = datetime.now()
         today_str = today.strftime('%Y-%m-%d')
 
         for algo_name in ALGO_CONFIGS:
