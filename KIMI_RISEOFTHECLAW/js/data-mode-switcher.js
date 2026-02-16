@@ -128,16 +128,26 @@ async function fetchLiveData() {
         var activePicks = [];
         (data.algorithms || []).forEach(function(algo) {
             (algo.activePicks || []).forEach(function(pick) {
+                var entry = pick.entryPrice || 0;
+                var current = pick.currentPrice || entry;
+                var plPct = entry > 0 ? ((current - entry) / entry) * 100 : 0;
+                var entryMs = pick.entryDate ? new Date(pick.entryDate).getTime() : Date.now();
+                var daysHeld = Math.max(0, Math.floor((Date.now() - entryMs) / 86400000));
                 activePicks.push({
                     symbol: pick.symbol,
                     algorithm: algo.name,
+                    algorithmId: algo.id,
                     category: algo.category,
-                    entryPrice: pick.entryPrice,
-                    currentPrice: pick.currentPrice || pick.entryPrice,
-                    plPercent: pick.plPercent || 0,
-                    daysHeld: pick.daysHeld || 0,
+                    entryPrice: entry,
+                    currentPrice: current,
+                    plPercent: Math.round(plPct * 100) / 100,
+                    plValue: pick.shares ? Math.round((current - entry) * pick.shares * 100) / 100 : 0,
+                    daysHeld: daysHeld,
                     signal: pick.signal || 'hold',
-                    entryDate: pick.entryDate,
+                    reason: pick.reason || '',
+                    entryDate: pick.entryDate || '',
+                    shares: pick.shares || 0,
+                    allocation: pick.allocation || 0,
                     auditSource: 'live_competition.json'
                 });
             });
@@ -145,12 +155,10 @@ async function fetchLiveData() {
 
         updateLaunchStatusBanner(activePicks.length === 0);
 
-        console.log('[ModeSwitcher] fetchLiveData returning', activePicks.length, 'active picks');
-        if (activePicks.length > 0) console.log('[ModeSwitcher] Sample pick:', activePicks[0]);
-
         return {
             dataType: 'FORWARD_TEST',
             competitionStart: data.competition ? data.competition.startDate : '2026-02-16',
+            lastUpdated: data.competition ? data.competition.lastUpdated : new Date().toISOString(),
             algorithms: algorithms,
             activePicks: activePicks,
             auditTrail: activePicks.map(function(p) {
