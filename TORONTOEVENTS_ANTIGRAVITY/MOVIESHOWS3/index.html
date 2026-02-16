@@ -2256,6 +2256,25 @@
     </div>
 
     <script>
+        // Debug mode detection - add ?debug=1 to URL to enable console logging
+        const DEBUG_MODE = (function() {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get('debug') === '1' || urlParams.get('debug') === 'true';
+        })();
+
+        // Custom debug logging functions (only log when DEBUG_MODE is true)
+        const debug = {
+            log: (...args) => { if (DEBUG_MODE) console.log(...args); },
+            warn: (...args) => { if (DEBUG_MODE) console.warn(...args); },
+            error: (...args) => { if (DEBUG_MODE) console.error(...args); },
+            info: (...args) => { if (DEBUG_MODE) console.info(...args); }
+        };
+
+        // Show debug status on page load
+        if (DEBUG_MODE) {
+            debug.log('🐛 DEBUG MODE ENABLED - Console logging active');
+        }
+
         // Detect Meta Quest browser and redirect to optimized version
         (function() {
             const userAgent = navigator.userAgent || navigator.vendor || window.opera;
@@ -2327,9 +2346,9 @@
         let renderedChunks = new Set(); // Track which chunks have been rendered
         let chunkObserver = null; // Observer for chunk loading
 
-        console.log('🔧 Performance mode:', performanceMode ? 'ENABLED' : 'DISABLED',
+        debug.log('🔧 Performance mode:', performanceMode ? 'ENABLED' : 'DISABLED',
                     '(Mobile:', isMobile, 'Memory:', navigator.deviceMemory ? navigator.deviceMemory + 'GB' : 'unknown', ')');
-        console.log('📦 Settings: Chunk=' + CHUNK_SIZE, 'Initial iframes=' + INITIAL_IFRAMES,
+        debug.log('📦 Settings: Chunk=' + CHUNK_SIZE, 'Initial iframes=' + INITIAL_IFRAMES,
                     'RootMargin=' + ROOTMARGIN, 'Unload distance=' + UNLOAD_DISTANCE);
 
         // Motivational settings (persisted in localStorage)
@@ -2357,7 +2376,7 @@
             saveMotivationSettings();
             // Re-apply current filter to update the view
             filterContent(currentFilter);
-            console.log(motivationSettings.showInAll ? '✅ Motivation videos shown in All' : '❌ Motivation videos hidden from All');
+            debug.log(motivationSettings.showInAll ? '✅ Motivation videos shown in All' : '❌ Motivation videos hidden from All');
         }
 
         function toggleMotivationLongForm() {
@@ -2367,7 +2386,7 @@
             buildMotivationalVideos();
             // Re-apply filter
             filterContent(currentFilter);
-            console.log(motivationSettings.showLongForm ? '✅ Long-form motivation enabled' : '❌ Short-form only');
+            debug.log(motivationSettings.showLongForm ? '✅ Long-form motivation enabled' : '❌ Short-form only');
         }
 
         // ========== CURATED MOTIVATIONAL VIDEOS ==========
@@ -2971,7 +2990,7 @@
                     await loadLikes();
                 }
             } catch (error) {
-                console.error('Session check failed:', error);
+                debug.error('Session check failed:', error);
             }
         }
 
@@ -2980,21 +2999,21 @@
             try {
                 const response = await fetch('/MOVIESHOWS3/api/get-likes.php');
                 if (!response.ok) {
-                    console.warn('Likes API returned status', response.status);
+                    debug.warn('Likes API returned status', response.status);
                     return;
                 }
                 const text = await response.text();
                 // Guard against non-JSON responses (e.g. PHP errors returning HTML)
                 if (!text.trim().startsWith('{') && !text.trim().startsWith('[')) {
-                    console.warn('Likes API returned non-JSON response');
+                    debug.warn('Likes API returned non-JSON response');
                     return;
                 }
                 const data = JSON.parse(text);
                 likeCounts = data.like_counts || {};
                 userLikes = data.user_likes || [];
-                console.log('✅ Loaded likes:', { likeCounts, userLikes });
+                debug.log('✅ Loaded likes:', { likeCounts, userLikes });
             } catch (error) {
-                console.error('Failed to load likes:', error);
+                debug.error('Failed to load likes:', error);
             }
         }
 
@@ -3060,7 +3079,7 @@
                     await loadLikes();
                     await loadWatchHistory();
                     closeLogin();
-                    console.log('✅ Logged in as:', currentUser.display_name);
+                    debug.log('✅ Logged in as:', currentUser.display_name);
                 } else {
                     errorDiv.textContent = data.error || 'Login failed';
                     errorDiv.style.display = 'block';
@@ -3068,7 +3087,7 @@
             } catch (error) {
                 errorDiv.textContent = 'Network error. Please try again.';
                 errorDiv.style.display = 'block';
-                console.error('Login error:', error);
+                debug.error('Login error:', error);
             }
         }
 
@@ -3080,9 +3099,9 @@
                 userLikes = [];
                 watchedMovieIds = [];
                 updateUserProfile();
-                console.log('✅ Logged out');
+                debug.log('✅ Logged out');
             } catch (error) {
-                console.error('Logout error:', error);
+                debug.error('Logout error:', error);
             }
         }
 
@@ -3103,7 +3122,7 @@
         function toggleSkipWatched() {
             skipWatchedSettings.enabled = document.getElementById('skipWatchedToggle').checked;
             localStorage.setItem('skipWatchedSettings', JSON.stringify(skipWatchedSettings));
-            console.log(skipWatchedSettings.enabled ? '✅ Skip watched ON' : '❌ Skip watched OFF');
+            debug.log(skipWatchedSettings.enabled ? '✅ Skip watched ON' : '❌ Skip watched OFF');
             // Re-filter to apply immediately
             filterContent(currentFilter);
         }
@@ -3118,9 +3137,9 @@
                 if (!text.trim().startsWith('{') && !text.trim().startsWith('[')) return;
                 const data = JSON.parse(text);
                 watchedMovieIds = data.watched_ids || [];
-                console.log('✅ Loaded watch history:', watchedMovieIds.length, 'movies watched');
+                debug.log('✅ Loaded watch history:', watchedMovieIds.length, 'movies watched');
             } catch (error) {
-                console.error('Failed to load watch history:', error);
+                debug.error('Failed to load watch history:', error);
             }
         }
 
@@ -3137,9 +3156,9 @@
                 if (!watchedMovieIds.includes(movieId)) {
                     watchedMovieIds.push(movieId);
                 }
-                console.log('✅ Recorded watch for movie', movieId);
+                debug.log('✅ Recorded watch for movie', movieId);
             } catch (error) {
-                console.error('Failed to record watch:', error);
+                debug.error('Failed to record watch:', error);
             }
         }
 
@@ -3184,7 +3203,7 @@
             const delayContainer = document.getElementById('autoScrollDelayContainer');
             if (autoScrollSettings.enabled) {
                 delayContainer.style.display = 'flex';
-                console.log('✅ Auto-scroll enabled - will scroll when video ends');
+                debug.log('✅ Auto-scroll enabled - will scroll when video ends');
             } else {
                 delayContainer.style.display = 'none';
                 // Clear any pending auto-scroll
@@ -3192,7 +3211,7 @@
                     clearTimeout(autoScrollTimeout);
                     autoScrollTimeout = null;
                 }
-                console.log('❌ Auto-scroll disabled');
+                debug.log('❌ Auto-scroll disabled');
             }
         }
 
@@ -3201,7 +3220,7 @@
             autoScrollSettings.delay = parseInt(value);
             document.getElementById('delayValue').textContent = value;
             saveAutoScrollSettings();
-            console.log('Auto-scroll delay updated to', value, 'seconds (fallback if video end detection fails)');
+            debug.log('Auto-scroll delay updated to', value, 'seconds (fallback if video end detection fails)');
         }
 
         // Trigger auto-scroll to next video (called when video ends)
@@ -3225,11 +3244,11 @@
             const nextIndex = currentIndex + 1;
             if (nextIndex < cards.length) {
                 cards[nextIndex].scrollIntoView({ behavior: 'smooth', block: 'start' });
-                console.log('🎬 Auto-scrolled to video', nextIndex + 1, '(triggered by video end)');
+                debug.log('🎬 Auto-scrolled to video', nextIndex + 1, '(triggered by video end)');
             } else {
                 // Loop back to first video
                 cards[0].scrollIntoView({ behavior: 'smooth', block: 'start' });
-                console.log('🔄 Auto-scrolled back to first video (triggered by video end)');
+                debug.log('🔄 Auto-scrolled back to first video (triggered by video end)');
             }
         }
 
@@ -3237,7 +3256,7 @@
         function onPlayerStateChange(event, index) {
             // YT.PlayerState.ENDED = 0
             if (event.data === 0) {
-                console.log(`📺 Video ${index} ended`);
+                debug.log(`📺 Video ${index} ended`);
                 // Record watch history
                 if (filteredMovies[index]) {
                     const movie = filteredMovies[index];
@@ -3264,9 +3283,9 @@
                         'onStateChange': (event) => onPlayerStateChange(event, index)
                     }
                 });
-                console.log(`✅ Initialized YouTube player for video ${index}`);
+                debug.log(`✅ Initialized YouTube player for video ${index}`);
             } catch (error) {
-                console.warn(`Failed to initialize YouTube player ${index}:`, error);
+                debug.warn(`Failed to initialize YouTube player ${index}:`, error);
             }
         }
 
@@ -3302,7 +3321,7 @@
                 return;
             }
 
-            console.log('Fetching streaming provider data via TMDB Watch Providers API (per-title)...');
+            debug.log('Fetching streaming provider data via TMDB Watch Providers API (per-title)...');
             var newCache = {};
             var knownProviderIds = new Set(Object.keys(PROVIDER_NAMES));
 
@@ -3314,7 +3333,7 @@
                 titlesToFetch.push({ tmdbId: String(m.tmdb_id), mediaType: mediaType });
             });
 
-            console.log('Fetching watch providers for ' + titlesToFetch.length + ' titles...');
+            debug.log('Fetching watch providers for ' + titlesToFetch.length + ' titles...');
 
             // Process in batches of 8 with 300ms delay between batches (TMDB ~40 req/10s)
             var BATCH_SIZE = 8;
@@ -3369,7 +3388,7 @@
 
                 // Progress log every 50 titles
                 if (fetched % 50 < BATCH_SIZE) {
-                    console.log('  ... fetched providers for ' + fetched + '/' + titlesToFetch.length + ' titles');
+                    debug.log('  ... fetched providers for ' + fetched + '/' + titlesToFetch.length + ' titles');
                 }
 
                 // Delay between batches to respect TMDB rate limits
@@ -3388,7 +3407,7 @@
             providerDataLoaded = true;
             providerLoadingInProgress = false;
             updateProviderCounts();
-            console.log('Streaming provider data loaded for ' + Object.keys(providerCache).length + ' titles');
+            debug.log('Streaming provider data loaded for ' + Object.keys(providerCache).length + ' titles');
         }
 
         function applyProviderCacheToMovies() {
@@ -3970,10 +3989,10 @@
                         if (!userLikes.includes(movie.id)) {
                             userLikes.push(movie.id);
                         }
-                        console.log(`❤️ Liked "${movie.title}"`);
+                        debug.log(`❤️ Liked "${movie.title}"`);
                     } else {
                         userLikes = userLikes.filter(id => id !== movie.id);
-                        console.log(`💔 Unliked "${movie.title}"`);
+                        debug.log(`💔 Unliked "${movie.title}"`);
                     }
                     likeCounts[movie.id] = data.like_count;
 
@@ -3984,7 +4003,7 @@
                     alert('❌ Failed to like movie');
                 }
             } catch (error) {
-                console.error('Like error:', error);
+                debug.error('Like error:', error);
                 alert('❌ Network error. Please try again.');
             }
         }
@@ -4193,7 +4212,7 @@
             const cacheKey = getAltCacheKey(movie);
             if (altContentCache[cacheKey]) {
                 // Already cached, just note the switch
-                console.log(`🎬 Switched to alternate trailer: ${newTrailerKey}`);
+                debug.log(`🎬 Switched to alternate trailer: ${newTrailerKey}`);
             }
         }
 
@@ -4339,8 +4358,8 @@
                 renderMovies(filteredMovies);
                 // Init alt trailer button for first video
                 setTimeout(updateAltTrailerButton, 1000);
-                console.log(`\u2705 Loaded ${allMovies.length} movies + ${allMotivationalVideos.length} motivational + ${allComingSoon.length} coming soon`);
-                console.log(`\u2705 Streaming providers loaded from server for ${allMovies.filter(m => m._providers && m._providers.length > 0).length} titles`);
+                debug.log(`\u2705 Loaded ${allMovies.length} movies + ${allMotivationalVideos.length} motivational + ${allComingSoon.length} coming soon`);
+                debug.log(`\u2705 Streaming providers loaded from server for ${allMovies.filter(m => m._providers && m._providers.length > 0).length} titles`);
 
                 // Start performance monitoring
                 if (performanceMode) {
@@ -4360,7 +4379,7 @@
                 //     }
                 // }, 3000);
             } catch (error) {
-                console.error('Error loading movies:', error);
+                debug.error('Error loading movies:', error);
                 // Still build motivational videos even if movie API fails
                 loadMotivationSettings();
                 buildMotivationalVideos();
@@ -4374,7 +4393,7 @@
                     const motBtn = document.getElementById('filterMotivation');
                     if (motBtn) motBtn.classList.add('active');
                     renderMovies(filteredMovies);
-                    console.log(`⚠️ Movie API failed, showing ${allMotivationalVideos.length} motivational videos as fallback`);
+                    debug.log(`⚠️ Movie API failed, showing ${allMotivationalVideos.length} motivational videos as fallback`);
                 } else {
                     document.getElementById('container').innerHTML = `
                         <div class="error">
@@ -4409,7 +4428,7 @@
 
             // Virtual Scrolling: Render only initial chunk, load rest on demand
             if (performanceMode && movies.length > CHUNK_SIZE) {
-                console.log('📦 Virtual scrolling enabled: rendering', CHUNK_SIZE, 'of', movies.length, 'movies initially');
+                debug.log('📦 Virtual scrolling enabled: rendering', CHUNK_SIZE, 'of', movies.length, 'movies initially');
 
                 // Render first chunk immediately
                 renderChunk(movies, 0, container);
@@ -4448,7 +4467,7 @@
             const endIdx = Math.min(startIdx + CHUNK_SIZE, movies.length);
             const chunk = movies.slice(startIdx, endIdx);
 
-            console.log('📦 Rendering chunk', chunkIndex, '(movies', startIdx, '-', endIdx - 1, ')');
+            debug.log('📦 Rendering chunk', chunkIndex, '(movies', startIdx, '-', endIdx - 1, ')');
 
             // Find sentinel or append position
             const sentinel = container.querySelector(`.chunk-sentinel[data-chunk-index="${chunkIndex}"]`);
@@ -4613,7 +4632,7 @@
                     memoryInfo = `${usedMB}MB / ${totalMB}MB (${((usedMB / totalMB) * 100).toFixed(1)}%)`;
                 }
 
-                console.log('📊 Performance:', {
+                debug.log('📊 Performance:', {
                     'Loaded iframes': `${iframeCount} / ${loadedIframes.size} tracked`,
                     'Rendered cards': `${cardCount} / ${filteredMovies.length} total`,
                     'Chunks rendered': `${renderedChunks.size} (${renderedCount} movies)`,
@@ -4801,7 +4820,7 @@
                 }), '*');
             } catch(e) {
                 // Cross-origin fallback - only use src swap as last resort
-                console.warn('postMessage failed, using src fallback for', command);
+                debug.warn('postMessage failed, using src fallback for', command);
                 if (command === 'mute' || command === 'unMute') {
                     var muteVal = command === 'mute' ? 1 : 0;
                     var currentUrl = iframe.src;
@@ -4934,7 +4953,7 @@
                 if (firstCard) {
                     var firstIframe = firstCard.querySelector('iframe');
                     if (firstIframe) {
-                        console.log('Force playing first video');
+                        debug.log('Force playing first video');
                         currentlyPlaying = '0';
                         initYouTubePlayer(0);
                     }
@@ -4943,7 +4962,7 @@
         }
 
         function playVideoAtIndex(index, iframe, isInitialLoad) {
-            console.log('Playing video ' + index);
+            debug.log('Playing video ' + index);
 
             // PAUSE all other videos using YT API (no src replacement!)
             document.querySelectorAll('.video-card').forEach(function(card) {
@@ -4995,7 +5014,7 @@
 
         // YouTube API ready callback
         window.onYouTubeIframeAPIReady = function () {
-            console.log('✅ YouTube IFrame API loaded');
+            debug.log('✅ YouTube IFrame API loaded');
         };
 
         // Handle URL hash navigation (for shared video links)
@@ -5004,7 +5023,7 @@
             if (hash.startsWith('#video=')) {
                 const videoIndex = parseInt(hash.replace('#video=', ''));
                 if (!isNaN(videoIndex) && videoIndex >= 0 && videoIndex < filteredMovies.length) {
-                    console.log(`📍 Navigating to shared video ${videoIndex}`);
+                    debug.log(`📍 Navigating to shared video ${videoIndex}`);
                     setTimeout(() => {
                         const container = document.getElementById('container');
                         container.scrollTo({
