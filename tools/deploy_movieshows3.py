@@ -66,6 +66,10 @@ FILES_TO_DEPLOY = [
     "api/migrate-add-vote-count.php",
     "api/fix-unreliable-ratings.php",
     "api/update-teddy-vote-count.php",
+    "api/batch-enrich.php",
+    "api/update-all-providers.php",
+    "api/check-fallout.php",
+    "api/db-config.php",
     "index.html",
 ]
 
