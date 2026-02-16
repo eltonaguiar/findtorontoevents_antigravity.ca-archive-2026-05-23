@@ -17,7 +17,14 @@
                     <div class="logo-icon">🐾</div>
                     <div class="logo-text">
                         <h1>KIMI_CLAW_CHATBOT_2026-02-17</h1>
-                        <p>Algorithm Battle Royale <span style="background: #22c55e; color: #0a0a12; padding: 2px 8px; border-radius: 4px; font-size: 11px; margin-left: 8px; font-weight: 600;">📊 SIMULATED DATA</span></p>
+                        <p>
+                            Algorithm Battle Royale
+                            <span id="dataSourceBadge" style="background: #3b82f6; color: #ffffff; padding: 2px 8px; border-radius: 4px; font-size: 11px; margin-left: 8px; font-weight: 600; cursor: help;" title="Click for data audit trail">🔴 LIVE DATA</span>
+                        </p>
+                        <div style="margin-top: 4px; font-size: 11px; color: #8888aa;">
+                            <button id="btnLiveMode" onclick="setDataMode('live')" style="background: transparent; border: 1px solid #3b82f6; color: #3b82f6; padding: 2px 8px; border-radius: 4px; cursor: pointer; margin-right: 4px; font-size: 10px;" class="active">LIVE</button>
+                            <button id="btnBacktestMode" onclick="setDataMode('backtest')" style="background: transparent; border: 1px solid #22c55e; color: #22c55e; padding: 2px 8px; border-radius: 4px; cursor: pointer; font-size: 10px;">BACK-TEST</button>
+                        </div>
                     </div>
                 </div>
                 <div class="header-controls">
@@ -227,7 +234,19 @@
     </div>
 
     <script src="js/charts.js"></script>
+    <script src="js/data-mode-switcher.js"></script>
     <script src="js/data-loader.js"></script>
+    <script src="js/audit-trail.js"></script>
     <script src="js/dashboard.js"></script>
+
+    <style>
+        /* Mode toggle button styles */
+        #btnLiveMode.active,
+        #btnBacktestMode.active {
+            background: currentColor !important;
+            color: #0a0a12 !important;
+            font-weight: 600;
+        }
+    </style>
 </body>
 </html>

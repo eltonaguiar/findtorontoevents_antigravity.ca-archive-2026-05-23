@@ -357,7 +357,12 @@ function generateHistory(startValue, endValue, days) {
 // Fetch data from APIs
 async function fetchAlgorithmData() {
     try {
-        // Load from local JSON files
+        // Use mode switcher if available
+        if (typeof fetchDataByMode === 'function') {
+            return await fetchDataByMode();
+        }
+
+        // Fallback to back-tested data
         const [algoResponse, picksResponse] = await Promise.all([
             fetch('data/algorithms.json'),
             fetch('data/active_picks.json')
