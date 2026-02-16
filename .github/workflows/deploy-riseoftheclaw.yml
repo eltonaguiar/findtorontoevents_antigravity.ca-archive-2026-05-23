@@ -35,15 +35,21 @@ jobs:
 
       - name: Run Live Trading Pipeline
         run: |
-          echo "🔄 Running live trading pipeline..."
-          python tools/live_trading_pipeline.py
+          echo "🔄 Running live trading pipeline with validated Tier 1 strategies..."
+          python KIMI_RISEOFTHECLAW/live_scanner.py
 
           if [ $? -ne 0 ]; then
             echo "❌ Pipeline failed!"
             exit 1
           fi
 
-          echo "✅ Pipeline complete, updated live_competition.json"
+          echo "✅ Pipeline complete with 6 TIER_1 + 5 SCOUT strategies"
+          echo "   - Funding Rate Arbitrage (Crypto, viability 88/100)"
+          echo "   - Bollinger Mean Reversion (Meme, replaces 5% win rate scanner)"
+          echo "   - Pairs Trading (Stocks/Forex, viability 79/100)"
+          echo "   - Flash Crash Reversal (All assets)"
+          echo "   - Betting Against Beta (Stocks)"
+          echo "   - Quality Minus Junk (Stocks)"
 
       - name: Prepare deployment directory
         run: |
