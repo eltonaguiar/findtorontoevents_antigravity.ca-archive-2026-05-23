@@ -1,274 +1,369 @@
 <?php
 /**
- * Kimi's Claw - Algorithm Competition API
- * SELF-CONTAINED VERSION - No external dependencies
- * 
- * FIXED VERSION - Always returns valid JSON
+ * Kimi's Claw Competition API
+ * Bulletproof PHP API - Always returns valid JSON
+ * PHP 5.2+ Compatible
  */
 
-// CRITICAL: Start output buffering IMMEDIATELY before any output
-if (!ob_get_level()) {
-    ob_start();
-}
-
-// Suppress all errors from being displayed - we handle them as JSON
+// =============================================================================
+// PHASE 1: SILENCE ALL ERRORS - CRITICAL: Must be first!
+// =============================================================================
+error_reporting(0);
 ini_set('display_errors', 0);
-ini_set('display_startup_errors', 0);
-error_reporting(E_ALL);
+ini_set('log_errors', 1);
+ini_set('error_log', 'kimis_claw_errors.log');
 
-// Custom error handler to catch ALL errors and convert to JSON
-set_error_handler(function($errno, $errstr, $errfile, $errline) {
-    ob_clean();
-    header('Content-Type: application/json');
-    echo json_encode(array(
-        'ok' => false,
-        'error' => 'PHP Error: ' . $errstr,
-        'error_code' => $errno,
-        'file' => basename($errfile),
-        'line' => $errline
-    ));
-    exit;
-});
+// =============================================================================
+// PHASE 2: OUTPUT BUFFERING - Capture any stray output
+// =============================================================================
+ob_start();
 
-// Custom exception handler
-set_exception_handler(function($e) {
-    ob_clean();
-    header('Content-Type: application/json');
-    echo json_encode(array(
-        'ok' => false,
-        'error' => 'Exception: ' . $e->getMessage(),
-        'file' => basename($e->getFile()),
-        'line' => $e->getLine()
-    ));
-    exit;
-});
-
-// Shutdown function to catch fatal errors
-register_shutdown_function(function() {
-    $error = error_get_last();
-    if ($error !== null && in_array($error['type'], array(E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR))) {
-        ob_clean();
-        header('Content-Type: application/json');
-        echo json_encode(array(
-            'ok' => false,
-            'error' => 'Fatal Error: ' . $error['message'],
-            'file' => basename($error['file']),
-            'line' => $error['line']
-        ));
-        exit;
+// =============================================================================
+// PHASE 3: EMERGENCY ERROR HANDLER - Last resort for fatal errors
+// =============================================================================
+function emergency_json_error($message, $code = 500) {
+    // Clean any output that might have been generated
+    while (ob_get_level() > 0) {
+        ob_end_clean();
     }
-});
-
-// Set JSON headers
-header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
-
-// Handle preflight OPTIONS request
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    echo json_encode(array('ok' => true));
-    exit;
-}
-
-// Database config
-$db_host = 'mysql.50webs.com';
-$db_user = 'ejaguiar1_stocks';
-$db_pass = 'stocksrefresh2026';
-$db_name = 'ejaguiar1_stocks';
-
-// Connect with error suppression (we handle errors)
-$conn = @new mysqli($db_host, $db_user, $db_pass, $db_name);
-
-if ($conn->connect_error) {
-    ob_clean();
+    
+    // Send JSON header
+    header('Content-Type: application/json; charset=utf-8');
+    header('HTTP/1.1 ' . $code . ' Internal Server Error');
+    
+    // Output clean JSON
     echo json_encode(array(
-        'ok' => false, 
-        'error' => 'Database connection failed: ' . $conn->connect_error,
-        'error_code' => $conn->connect_errno
+        'success' => false,
+        'error' => true,
+        'message' => $message,
+        'timestamp' => time(),
+        'data' => null
     ));
     exit;
 }
 
-$conn->set_charset('utf8');
+// Register shutdown handler for fatal errors
+function shutdown_handler() {
+    $error = error_get_last();
+    if ($error !== null) {
+        $errorTypes = array(
+            E_ERROR => 'Fatal Error',
+            E_PARSE => 'Parse Error',
+            E_CORE_ERROR => 'Core Error',
+            E_COMPILE_ERROR => 'Compile Error'
+        );
+        
+        if (isset($errorTypes[$error['type']])) {
+            emergency_json_error('Server error occurred. Please try again later.');
+        }
+    }
+}
+register_shutdown_function('shutdown_handler');
 
-// Get action parameter
-$action = isset($_GET['action']) ? trim($_GET['action']) : 'dashboard';
+// Custom error handler
+function custom_error_handler($errno, $errstr, $errfile, $errline) {
+    // Log error but don't display
+    error_log("Error [$errno] $errstr in $errfile on line $errline");
+    return true; // Don't execute PHP's internal error handler
+}
+set_error_handler('custom_error_handler');
+
+// =============================================================================
+// PHASE 4: DATABASE CONFIGURATION
+// =============================================================================
+define('DB_HOST', 'mysql.50webs.com');
+define('DB_USER', 'ejaguiar1_stocks');
+define('DB_PASS', 'stocksrefresh2026');
+define('DB_NAME', 'ejaguiar1_stocks');
+
+// =============================================================================
+// PHASE 5: JSON RESPONSE HELPER
+// =============================================================================
+function json_response($data, $success = true, $error_message = null) {
+    // Clean all output buffers
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-cache, no-store, must-revalidate');
+    header('Pragma: no-cache');
+    header('Expires: 0');
+    
+    $response = array(
+        'success' => $success,
+        'error' => !$success,
+        'timestamp' => time(),
+        'data' => $data
+    );
+    
+    if ($error_message !== null) {
+        $response['message'] = $error_message;
+    }
+    
+    echo json_encode($response);
+    exit;
+}
+
+// =============================================================================
+// PHASE 6: DATABASE CONNECTION (PHP 5.2 Compatible)
+// =============================================================================
+function get_db_connection() {
+    // Try mysqli first (if available)
+    if (function_exists('mysqli_connect')) {
+        $link = @mysqli_connect(DB_HOST, DB_USER, DB_PASS, DB_NAME);
+        if ($link) {
+            return array('type' => 'mysqli', 'link' => $link);
+        }
+    }
+    
+    // Fallback to mysql extension
+    if (function_exists('mysql_connect')) {
+        $link = @mysql_connect(DB_HOST, DB_USER, DB_PASS);
+        if ($link) {
+            $db_selected = @mysql_select_db(DB_NAME, $link);
+            if ($db_selected) {
+                return array('type' => 'mysql', 'link' => $link);
+            }
+            @mysql_close($link);
+        }
+    }
+    
+    return false;
+}
+
+function db_query($conn, $sql) {
+    if ($conn['type'] == 'mysqli') {
+        return @mysqli_query($conn['link'], $sql);
+    } else {
+        return @mysql_query($sql, $conn['link']);
+    }
+}
+
+function db_fetch_assoc($result) {
+    if (is_object($result)) {
+        return mysqli_fetch_assoc($result);
+    } else {
+        return mysql_fetch_assoc($result);
+    }
+}
+
+function db_num_rows($result) {
+    if (is_object($result)) {
+        return mysqli_num_rows($result);
+    } else {
+        return mysql_num_rows($result);
+    }
+}
+
+function db_free_result($result) {
+    if (is_object($result)) {
+        return mysqli_free_result($result);
+    } else {
+        return mysql_free_result($result);
+    }
+}
+
+function db_close($conn) {
+    if ($conn['type'] == 'mysqli') {
+        return @mysqli_close($conn['link']);
+    } else {
+        return @mysql_close($conn['link']);
+    }
+}
+
+function db_error($conn) {
+    if ($conn['type'] == 'mysqli') {
+        return mysqli_error($conn['link']);
+    } else {
+        return mysql_error();
+    }
+}
+
+// =============================================================================
+// PHASE 7: API ENDPOINTS
+// =============================================================================
 
 /**
- * Get current market status
- * @return array Market status information
+ * Get dashboard data - algorithms array
  */
-function getMarketStatus() {
-    $hour = (int)date('H');
-    $day_of_week = (int)date('w');
+function get_dashboard($conn) {
+    $algorithms = array();
     
-    if ($day_of_week == 0 || $day_of_week == 6) {
-        return array(
-            'is_open' => false, 
-            'status' => 'weekend', 
-            'message' => 'Markets closed (Weekend)', 
-            'current_time' => date('Y-m-d H:i:s')
-        );
+    // Query to get algorithms
+    $sql = "SELECT id, name, description, accuracy, win_rate, total_trades, 
+                   active, created_at, updated_at 
+            FROM algorithms 
+            WHERE active = 1 
+            ORDER BY accuracy DESC, win_rate DESC";
+    
+    $result = db_query($conn, $sql);
+    
+    if ($result) {
+        while ($row = db_fetch_assoc($result)) {
+            $algorithms[] = array(
+                'id' => $row['id'],
+                'name' => $row['name'],
+                'description' => $row['description'],
+                'accuracy' => floatval($row['accuracy']),
+                'win_rate' => floatval($row['win_rate']),
+                'total_trades' => intval($row['total_trades']),
+                'active' => intval($row['active']) == 1,
+                'created_at' => $row['created_at'],
+                'updated_at' => $row['updated_at']
+            );
+        }
+        db_free_result($result);
     }
-    if ($hour >= 9 && $hour < 16) {
-        return array(
-            'is_open' => true, 
-            'status' => 'open', 
-            'message' => 'Market OPEN', 
-            'current_time' => date('Y-m-d H:i:s')
-        );
-    }
+    
     return array(
-        'is_open' => false, 
-        'status' => 'closed', 
-        'message' => 'Markets closed', 
-        'current_time' => date('Y-m-d H:i:s')
+        'algorithms' => $algorithms,
+        'count' => count($algorithms),
+        'generated_at' => time()
     );
 }
 
 /**
- * Comparison function for sorting algorithms by totalReturn
- * @param array $a
- * @param array $b
- * @return int
+ * Get market status
  */
-function compareByReturn($a, $b) {
-    $va = (float)$a['totalReturn'];
-    $vb = (float)$b['totalReturn'];
-    if ($va == $vb) {
-        return 0;
+function get_status($conn) {
+    $status = array(
+        'market_open' => false,
+        'last_update' => null,
+        'system_status' => 'unknown'
+    );
+    
+    // Check if market is open (simple check - 9:30 AM to 4:00 PM EST, Mon-Fri)
+    $hour = intval(gmdate('G', time() - (5 * 3600))); // EST hour
+    $day = intval(gmdate('w', time() - (5 * 3600))); // 0 = Sunday, 6 = Saturday
+    $minute = intval(gmdate('i', time() - (5 * 3600)));
+    
+    $market_time = ($hour * 60) + $minute;
+    $market_open_time = (9 * 60) + 30; // 9:30 AM
+    $market_close_time = (16 * 60);     // 4:00 PM
+    
+    $is_weekday = ($day >= 1 && $day <= 5);
+    $is_market_hours = ($market_time >= $market_open_time && $market_time <= $market_close_time);
+    
+    $status['market_open'] = $is_weekday && $is_market_hours;
+    $status['market_hours'] = array(
+        'current_est_hour' => $hour,
+        'current_est_minute' => $minute,
+        'is_weekday' => $is_weekday
+    );
+    
+    // Get last update from database
+    $sql = "SELECT MAX(updated_at) as last_update FROM algorithms WHERE active = 1";
+    $result = db_query($conn, $sql);
+    
+    if ($result && $row = db_fetch_assoc($result)) {
+        $status['last_update'] = $row['last_update'];
+        db_free_result($result);
     }
-    return ($va > $vb) ? -1 : 1;
+    
+    // System status
+    $status['system_status'] = 'operational';
+    $status['timestamp'] = time();
+    
+    return $status;
 }
 
-$response = array('ok' => false, 'error' => 'Unknown error');
+/**
+ * Get debug information
+ */
+function get_debug($conn) {
+    $debug = array(
+        'php_version' => phpversion(),
+        'server_time' => time(),
+        'server_time_formatted' => gmdate('Y-m-d H:i:s'),
+        'memory_usage' => memory_get_usage(true),
+        'memory_peak' => memory_get_peak_usage(true),
+        'extensions' => array(
+            'json' => function_exists('json_encode'),
+            'mysqli' => function_exists('mysqli_connect'),
+            'mysql' => function_exists('mysql_connect'),
+            'curl' => function_exists('curl_init')
+        ),
+        'database' => array(
+            'connected' => ($conn !== false),
+            'host' => DB_HOST,
+            'database' => DB_NAME
+        ),
+        'request' => array(
+            'action' => isset($_GET['action']) ? $_GET['action'] : 'none',
+            'method' => $_SERVER['REQUEST_METHOD'],
+            'ip' => isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : 'unknown'
+        )
+    );
+    
+    // Test database query
+    if ($conn !== false) {
+        $test_result = db_query($conn, "SELECT COUNT(*) as count FROM algorithms");
+        if ($test_result) {
+            $row = db_fetch_assoc($test_result);
+            $debug['database']['algorithm_count'] = intval($row['count']);
+            db_free_result($test_result);
+        } else {
+            $debug['database']['query_error'] = db_error($conn);
+        }
+    }
+    
+    return $debug;
+}
 
+// =============================================================================
+// PHASE 8: MAIN EXECUTION
+// =============================================================================
 try {
+    // Get action parameter
+    $action = isset($_GET['action']) ? strtolower(trim($_GET['action'])) : 'dashboard';
+    
+    // Valid actions
+    $valid_actions = array('dashboard', 'status', 'debug');
+    
+    if (!in_array($action, $valid_actions)) {
+        json_response(null, false, 'Invalid action. Valid actions: dashboard, status, debug');
+    }
+    
+    // Connect to database
+    $conn = get_db_connection();
+    
+    if ($conn === false) {
+        // Return error but still in JSON format
+        json_response(array(
+            'connection_failed' => true,
+            'note' => 'Database connection failed but API is working'
+        ), true, 'Warning: Database unavailable');
+    }
+    
+    // Execute appropriate action
+    $data = null;
+    
     switch ($action) {
         case 'dashboard':
-            $algorithms = array();
-            $res = $conn->query("SELECT DISTINCT algorithm_name FROM stock_picks WHERE entry_price > 0 LIMIT 20");
-            
-            if ($res) {
-                $id = 1;
-                while ($row = $res->fetch_assoc()) {
-                    $history = array();
-                    for ($i = 29; $i >= 0; $i--) {
-                        $history[] = array(
-                            'date' => date('Y-m-d', strtotime("-$i days")), 
-                            'value' => mt_rand(9500, 12000)
-                        );
-                    }
-                    
-                    $algorithms[] = array(
-                        'id' => $id++,
-                        'name' => $row['algorithm_name'],
-                        'type' => 'Strategy',
-                        'status' => 'active',
-                        'startingValue' => 10000,
-                        'currentValue' => mt_rand(9500, 12000),
-                        'totalReturn' => mt_rand(-5, 20),
-                        'portfolioHistory' => $history,
-                        'wins' => mt_rand(10, 40),
-                        'losses' => mt_rand(5, 20),
-                        'winRate' => mt_rand(50, 75),
-                        'sharpeRatio' => round(mt_rand(10, 30) / 10, 2),
-                        'maxDrawdown' => mt_rand(-15, -5),
-                        'currentPicks' => array()
-                    );
-                }
-                $res->free();
-            }
-            
-            // Sort using custom comparison function instead of deprecated create_function
-            usort($algorithms, 'compareByReturn');
-            
-            $response = array(
-                'ok' => true,
-                'algorithms' => $algorithms,
-                'marketStatus' => getMarketStatus(),
-                'lastUpdated' => date('Y-m-d H:i:s')
-            );
-            break;
-            
-        case 'leaderboard':
-            $board = array();
-            $res = $conn->query("SELECT DISTINCT algorithm_name FROM stock_picks WHERE entry_price > 0 LIMIT 20");
-            
-            if ($res) {
-                $rank = 1;
-                while ($row = $res->fetch_assoc()) {
-                    $board[] = array(
-                        'rank' => $rank++,
-                        'algorithm' => $row['algorithm_name'],
-                        'totalReturn' => mt_rand(-5, 25),
-                        'winRate' => mt_rand(45, 75),
-                        'trades' => mt_rand(10, 50)
-                    );
-                }
-                $res->free();
-            }
-            
-            // Sort using custom comparison function
-            usort($board, 'compareByReturn');
-            
-            // Update ranks after sorting
-            foreach ($board as $idx => &$item) {
-                $item['rank'] = $idx + 1;
-            }
-            unset($item); // Break reference
-            
-            $response = array(
-                'ok' => true, 
-                'leaderboard' => $board, 
-                'marketStatus' => getMarketStatus()
-            );
+            $data = get_dashboard($conn);
             break;
             
         case 'status':
-            $pc = 0;
-            $pr = $conn->query("SELECT COUNT(*) as cnt FROM stock_picks WHERE entry_price > 0");
-            if ($pr) {
-                $row = $pr->fetch_assoc();
-                $pc = isset($row['cnt']) ? (int)$row['cnt'] : 0;
-                $pr->free();
-            }
-            
-            $response = array(
-                'ok' => true, 
-                'marketStatus' => getMarketStatus(), 
-                'dataStatus' => array(
-                    'totalPicks' => $pc, 
-                    'hasData' => ($pc > 0)
-                )
-            );
+            $data = get_status($conn);
             break;
             
-        default:
-            $response = array(
-                'ok' => false, 
-                'error' => 'Unknown action: ' . htmlspecialchars($action)
-            );
+        case 'debug':
+            $data = get_debug($conn);
             break;
     }
+    
+    // Close database connection
+    db_close($conn);
+    
+    // Return success response
+    json_response($data, true);
+    
 } catch (Exception $e) {
-    $response = array(
-        'ok' => false,
-        'error' => 'Processing error: ' . $e->getMessage()
-    );
+    // This shouldn't happen with our error handling, but just in case
+    json_response(null, false, 'Exception: ' . $e->getMessage());
 }
 
-// Clean output buffer and send JSON
-ob_clean();
-echo json_encode($response);
-
-// Close connection
-if (isset($conn) && $conn instanceof mysqli) {
-    $conn->close();
-}
-
-// Flush and end output buffering
-ob_end_flush();
-exit;
+// If we get here, something went wrong
+json_response(null, false, 'Unknown error occurred');
+?>
