@@ -2,6 +2,7 @@
 /**
  * Kimi's Claw - REAL Database Data
  * No demo data - only real picks from stock_picks table
+ * Cache-Bust: 2026-02-16-22-00-01
  */
 
 // PHP 5.2+ compatible - prevent errors from corrupting JSON
@@ -9,8 +10,12 @@ error_reporting(0);
 ini_set('display_errors', 0);
 ob_start();
 
+// Prevent all caching
 header('Content-Type: application/json');
 header('Access-Control-Allow-Origin: *');
+header('Cache-Control: no-cache, no-store, must-revalidate');
+header('Pragma: no-cache');
+header('Expires: 0');
 
 // Get credentials from environment or use defaults
 $db_host = 'mysql.50webs.com';
