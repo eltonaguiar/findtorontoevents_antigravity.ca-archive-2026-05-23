@@ -5,6 +5,7 @@
  *
  * Runs on server with database access, triggered by GitHub Actions
  * Pure PHP implementation - no Python dependencies needed
+ * PHP 5.2 Compatible Version
  */
 
 header('Content-Type: application/json');
@@ -129,10 +130,18 @@ if ($result) {
 
 // 7. Get signal counts
 $total_result = mysqli_query($conn, "SELECT COUNT(*) as total FROM rapid_signals");
-$total_signals = $total_result ? mysqli_fetch_assoc($total_result)['total'] : 0;
+$total_signals = 0;
+if ($total_result) {
+    $total_row = mysqli_fetch_assoc($total_result);
+    $total_signals = (int)$total_row['total'];
+}
 
 $closed_result = mysqli_query($conn, "SELECT COUNT(*) as closed FROM rapid_signals WHERE status = 'closed'");
-$closed_signals = $closed_result ? mysqli_fetch_assoc($closed_result)['closed'] : 0;
+$closed_signals = 0;
+if ($closed_result) {
+    $closed_row = mysqli_fetch_assoc($closed_result);
+    $closed_signals = (int)$closed_row['closed'];
+}
 
 mysqli_close($conn);
 
@@ -146,8 +155,8 @@ echo json_encode(array(
         'eliminated' => $eliminated
     ),
     'signals' => array(
-        'total' => (int)$total_signals,
-        'closed' => (int)$closed_signals
+        'total' => $total_signals,
+        'closed' => $closed_signals
     ),
     'thresholds' => array(
         'min_trades' => $MIN_TRADES,

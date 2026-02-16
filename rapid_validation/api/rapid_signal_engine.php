@@ -5,6 +5,7 @@
  * 
  * Provides API endpoints for the rapid validation system
  * Uses PHP/mysqli instead of Python (server lacks mysql-connector)
+ * PHP 5.2 Compatible Version
  */
 
 header('Content-Type: application/json');
@@ -46,6 +47,8 @@ switch ($action) {
     case 'status':
         // Get current rankings
         $rankings = array('promoted' => 0, 'testing' => 0, 'eliminated' => 0);
+        $total_signals = 0;
+        $closed_signals = 0;
         
         if ($conn) {
             $result = mysqli_query($conn, "SELECT rank, COUNT(*) as count FROM rapid_strategy_stats GROUP BY rank");
@@ -57,11 +60,17 @@ switch ($action) {
             
             // Get total signals
             $total_result = mysqli_query($conn, "SELECT COUNT(*) as total FROM rapid_signals");
-            $total_signals = $total_result ? mysqli_fetch_assoc($total_result)['total'] : 0;
+            if ($total_result) {
+                $total_row = mysqli_fetch_assoc($total_result);
+                $total_signals = (int)$total_row['total'];
+            }
             
             // Get closed signals
             $closed_result = mysqli_query($conn, "SELECT COUNT(*) as closed FROM rapid_signals WHERE status = 'closed'");
-            $closed_signals = $closed_result ? mysqli_fetch_assoc($closed_result)['closed'] : 0;
+            if ($closed_result) {
+                $closed_row = mysqli_fetch_assoc($closed_result);
+                $closed_signals = (int)$closed_row['closed'];
+            }
         }
         
         echo json_encode(array(
@@ -69,8 +78,8 @@ switch ($action) {
             'initialized' => true,
             'rankings' => $rankings,
             'signals' => array(
-                'total' => isset($total_signals) ? (int)$total_signals : 0,
-                'closed' => isset($closed_signals) ? (int)$closed_signals : 0
+                'total' => $total_signals,
+                'closed' => $closed_signals
             ),
             'timestamp' => date('Y-m-d H:i:s')
         ));
