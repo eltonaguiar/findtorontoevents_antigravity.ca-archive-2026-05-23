@@ -281,137 +281,21 @@
             </div>
             <div class="audit-item">
                 <span class="label">Next Refresh</span>
-                <span class="value" id="next-refresh">Auto-refresh disabled (static)</span>
+                <span class="value" id="next-refresh">Auto-refresh every 60 seconds</span>
             </div>
         </div>
     </div>
 
     <div class="container">
-        <div class="section-title">📊 Competing Algorithms — Full Documentation</div>
-
-        <!-- Alpha Momentum -->
-        <div class="algo-card">
-            <div class="algo-header">
-                <div class="algo-title">
-                    <span class="algo-name">Alpha Momentum</span>
-                    <span class="algo-type">Momentum Strategy</span>
-                </div>
-                <span class="algo-status LIVE">● LIVE</span>
-            </div>
-            <div class="algo-body">
-                <div class="algo-description">
-                    <h4>How It Works</h4>
-                    <p>Identifies stocks with strong price momentum using multi-timeframe trend analysis. Looks for breakouts above 20-day highs with volume confirmation. Holds positions 3-30 days. Uses trend-following principles: "buy high, sell higher." Risk management via 10% trailing stops.</p>
-                </div>
-                
-                <div class="metrics-row">
-                    <div class="metric-box">
-                        <div class="val pos">+12.5%</div>
-                        <div class="lbl">Total Return</div>
-                    </div>
-                    <div class="metric-box">
-                        <div class="val">80%</div>
-                        <div class="lbl">Win Rate</div>
-                    </div>
-                    <div class="metric-box">
-                        <div class="val">$11,250</div>
-                        <div class="lbl">Current Value</div>
-                    </div>
-                    <div class="metric-box">
-                        <div class="val">8W / 2L</div>
-                        <div class="lbl">Record</div>
-                    </div>
-                </div>
-
-                <div class="picks-section">
-                    <h4>Current Positions <span style="font-weight:normal;color:var(--text-dim);">(with timestamps & audit trail)</span></h4>
-                    
-                    <div class="pick-row">
-                        <div class="pick-ticker">AAPL</div>
-                        <div class="pick-price">$235.00 → $258.50</div>
-                        <div class="pick-return pos">+10.0%</div>
-                        <div class="pick-time">Feb 16, 2026<br>09:30 AM EST</div>
-                        <div class="pick-reason">EXAMPLE: 20-day breakout + volume surge</div>
-                        <div class="pick-data-type DEMO">DEMO</div>
-                    </div>
-                    
-                    <div class="pick-row">
-                        <div class="pick-ticker">NVDA</div>
-                        <div class="pick-price">$400 → $440</div>
-                        <div class="pick-return pos">+10.0%</div>
-                        <div class="pick-time">Feb 13, 2026<br>09:45 AM EST</div>
-                        <div class="pick-reason">Earnings momentum continuation</div>
-                        <div class="pick-data-type LIVE">LIVE</div>
-                    </div>
-                    
-                    <div class="pick-row">
-                        <div class="pick-ticker">TSLA</div>
-                        <div class="pick-price">$180 → $198</div>
-                        <div class="pick-return pos">+10.0%</div>
-                        <div class="pick-time">Feb 13, 2026<br>10:15 AM EST</div>
-                        <div class="pick-reason">Support bounce + RSI reset</div>
-                        <div class="pick-data-type SIMULATED">SIMULATED</div>
-                    </div>
-                </div>
-            </div>
+        <div class="section-title">📊 Competing Algorithms — Real Database Picks</div>
+        
+        <div id="loading-state" style="text-align:center;padding:3rem;color:var(--text-dim);">
+            <div style="font-size:2rem;margin-bottom:1rem;">⏳</div>
+            <div>Loading real algorithm picks from database...</div>
         </div>
-
-        <!-- Mean Reversion -->
-        <div class="algo-card">
-            <div class="algo-header">
-                <div class="algo-title">
-                    <span class="algo-name">Mean Reversion</span>
-                    <span class="algo-type">Contrarian Strategy</span>
-                </div>
-                <span class="algo-status LIVE">● LIVE</span>
-            </div>
-            <div class="algo-body">
-                <div class="algo-description">
-                    <h4>How It Works</h4>
-                    <p>Buys oversold stocks expecting price to revert to mean. Uses Bollinger Bands, RSI (<30), and statistical z-scores. Holds 1-5 days typically. Opposite of momentum: "buy the dip, sell the rip." Tight 5% stops due to short-term nature.</p>
-                </div>
-                
-                <div class="metrics-row">
-                    <div class="metric-box">
-                        <div class="val pos">+8.0%</div>
-                        <div class="lbl">Total Return</div>
-                    </div>
-                    <div class="metric-box">
-                        <div class="val">60%</div>
-                        <div class="lbl">Win Rate</div>
-                    </div>
-                    <div class="metric-box">
-                        <div class="val">$10,800</div>
-                        <div class="lbl">Current Value</div>
-                    </div>
-                    <div class="metric-box">
-                        <div class="val">6W / 4L</div>
-                        <div class="lbl">Record</div>
-                    </div>
-                </div>
-
-                <div class="picks-section">
-                    <h4>Current Positions <span style="font-weight:normal;color:var(--text-dim);">(with timestamps & audit trail)</span></h4>
-                    
-                    <div class="pick-row">
-                        <div class="pick-ticker">TSLA</div>
-                        <div class="pick-price">$200 → $210</div>
-                        <div class="pick-return pos">+5.0%</div>
-                        <div class="pick-time">Feb 15, 2026<br>02:30 PM EST</div>
-                        <div class="pick-reason">RSI oversold (<30) + BB lower touch</div>
-                        <div class="pick-data-type LIVE">LIVE</div>
-                    </div>
-                    
-                    <div class="pick-row">
-                        <div class="pick-ticker">AMD</div>
-                        <div class="pick-price">$140 → $147</div>
-                        <div class="pick-return pos">+5.0%</div>
-                        <div class="pick-time">Feb 14, 2026<br>11:00 AM EST</div>
-                        <div class="pick-reason">2-sigma deviation from 20-day mean</div>
-                        <div class="pick-data-type SIMULATED">SIMULATED</div>
-                    </div>
-                </div>
-            </div>
+        
+        <div id="algorithms-container" style="display:none;">
+            <!-- Algorithms rendered here by JavaScript -->
         </div>
 
         <!-- Legend -->
@@ -434,13 +318,12 @@
         </div>
 
         <div class="disclaimer">
-            <strong>⚠️ IMPORTANT TRANSPARENCY NOTICE</strong><br><br>
-            This page displays a <strong>hybrid of LIVE and SIMULATED data</strong> for demonstration purposes:<br><br>
-            • <strong>LIVE picks</strong> — Actual entries from our stock_picks database with real timestamps<br>
-            • <strong>SIMULATED picks</strong> — Forward-projected positions showing expected system behavior<br>
-            • <strong>Returns shown</strong> — Simulated P&L for illustration, not actual trading results<br><br>
-            All times are in <strong>EST (Eastern Standard Time)</strong>. This is an educational tool to demonstrate algorithm tracking capabilities. 
-            Past performance (real or simulated) does not guarantee future results. Not financial advice.
+            <strong>📊 DATA TRANSPARENCY</strong><br><br>
+            All picks displayed are <strong>REAL algorithm selections</strong> from our stock_picks database.<br><br>
+            • <strong>Entry prices</strong> — Actual prices at time of algorithm pick<br>
+            • <strong>Current prices</strong> — Latest available market prices from daily_prices table<br>
+            • <strong>Returns</strong> — Calculated from real price movements, not simulated<br><br>
+            All times are in <strong>EST (Eastern Standard Time)</strong>. Past performance does not guarantee future results. Not financial advice.
         </div>
     </div>
 <script>
@@ -472,47 +355,54 @@ function updateMarketStatus(status) {
 
 function renderAlgorithms(algorithms) {
     const container = document.getElementById('algorithms-container');
+    const loading = document.getElementById('loading-state');
     if (!container) return;
     
+    // Hide loading, show container
+    if (loading) loading.style.display = 'none';
+    container.style.display = 'block';
+    
     container.innerHTML = algorithms.map(algo => `
-        <div class="algorithm-card">
-            <div class="card-header">
-                <div>
-                    <div class="algo-name">${escapeHtml(algo.name)}</div>
-                    <div class="algo-type">${escapeHtml(algo.type)}</div>
+        <div class="algo-card">
+            <div class="algo-header">
+                <div class="algo-title">
+                    <span class="algo-name">${escapeHtml(algo.name)}</span>
+                    <span class="algo-type">${escapeHtml(algo.type)}</span>
                 </div>
-                <div class="status-badge ${algo.status.toLowerCase()}">${algo.status}</div>
+                <span class="algo-status ${algo.status === 'ACTIVE' ? 'LIVE' : 'IDLE'}">● ${algo.status}</span>
             </div>
-            <div class="card-stats">
-                <div class="stat">
-                    <span class="stat-value">$${algo.currentValue.toLocaleString()}</span>
-                    <span class="stat-label">Current Value</span>
-                </div>
-                <div class="stat">
-                    <span class="stat-value ${algo.totalReturn >= 0 ? 'pos' : 'neg'}">${algo.totalReturn >= 0 ? '+' : ''}${algo.totalReturn}%</span>
-                    <span class="stat-label">Total Return</span>
-                </div>
-                <div class="stat">
-                    <span class="stat-value">${algo.winRate}%</span>
-                    <span class="stat-label">Win Rate</span>
-                </div>
-                <div class="stat">
-                    <span class="stat-value">${algo.pickCount}</span>
-                    <span class="stat-label">Picks</span>
-                </div>
-            </div>
-            <div class="picks-section">
-                <h4>Recent Picks</h4>
-                ${algo.picks.map(pick => `
-                    <div class="pick-row">
-                        <div class="pick-ticker">${escapeHtml(pick.ticker)}</div>
-                        <div class="pick-price">$${pick.entryPrice} → $${pick.currentPrice}</div>
-                        <div class="pick-return ${pick.return >= 0 ? 'pos' : 'neg'}">${pick.return >= 0 ? '+' : ''}${pick.return}%</div>
-                        <div class="pick-time">${formatDate(pick.pickDate)}<br>${escapeHtml(pick.rating || '')}</div>
-                        <div class="pick-reason">Score: ${pick.score}</div>
-                        <div class="pick-data-type LIVE">LIVE</div>
+            <div class="algo-body">
+                <div class="metrics-row">
+                    <div class="metric-box">
+                        <div class="val ${algo.totalReturn >= 0 ? 'pos' : 'neg'}">${algo.totalReturn >= 0 ? '+' : ''}${algo.totalReturn}%</div>
+                        <div class="lbl">Total Return</div>
                     </div>
-                `).join('')}
+                    <div class="metric-box">
+                        <div class="val">${algo.winRate}%</div>
+                        <div class="lbl">Win Rate</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="val">$${algo.currentValue.toLocaleString()}</div>
+                        <div class="lbl">Current Value</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="val">${algo.wins}W / ${algo.losses}L</div>
+                        <div class="lbl">Record</div>
+                    </div>
+                </div>
+                <div class="picks-section">
+                    <h4>Recent Picks <span style="font-weight:normal;color:var(--text-dim);">(entry → current price)</span></h4>
+                    ${algo.picks.map(pick => `
+                        <div class="pick-row">
+                            <div class="pick-ticker">${escapeHtml(pick.ticker)}</div>
+                            <div class="pick-price">$${pick.entryPrice} → $${pick.currentPrice}</div>
+                            <div class="pick-return ${pick.return >= 0 ? 'pos' : 'neg'}">${pick.return >= 0 ? '+' : ''}${pick.return}%</div>
+                            <div class="pick-time">${formatDate(pick.pickDate)}<br>${pick.daysHeld} days held</div>
+                            <div class="pick-reason">${escapeHtml(pick.rating || '')} (Score: ${pick.score})</div>
+                            <div class="pick-data-type LIVE">LIVE</div>
+                        </div>
+                    `).join('')}
+                </div>
             </div>
         </div>
     `).join('');
