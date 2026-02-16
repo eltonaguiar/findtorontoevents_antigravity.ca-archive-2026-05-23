@@ -357,17 +357,30 @@ function generateHistory(startValue, endValue, days) {
 // Fetch data from APIs
 async function fetchAlgorithmData() {
     try {
-        // In production, these would be real API calls
-        // const responses = await Promise.all([
-        //     fetch(API_ENDPOINTS.stocks),
-        //     fetch(API_ENDPOINTS.crypto),
-        //     fetch(API_ENDPOINTS.meme),
-        //     fetch(API_ENDPOINTS.forex),
-        //     fetch(API_ENDPOINTS.penny)
-        // ]);
-        
-        // For now, return sample data
-        return SAMPLE_DATA;
+        // Load from local JSON files
+        const [algoResponse, picksResponse] = await Promise.all([
+            fetch('data/algorithms.json'),
+            fetch('data/active_picks.json')
+        ]);
+
+        if (!algoResponse.ok || !picksResponse.ok) {
+            console.warn('Failed to load data files, using sample data');
+            return SAMPLE_DATA;
+        }
+
+        const algoData = await algoResponse.json();
+        const picksData = await picksResponse.json();
+
+        // Generate history for each algorithm
+        const algorithmsWithHistory = algoData.algorithms.map(algo => ({
+            ...algo,
+            history: generateHistory(algo.startingValue, algo.currentValue, 30)
+        }));
+
+        return {
+            algorithms: algorithmsWithHistory,
+            activePicks: picksData.activePicks || []
+        };
     } catch (error) {
         console.error('Error fetching algorithm data:', error);
         return SAMPLE_DATA;

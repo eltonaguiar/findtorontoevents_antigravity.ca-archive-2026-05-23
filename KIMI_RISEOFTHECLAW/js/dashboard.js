@@ -54,8 +54,8 @@ function updatePerformanceCards(data) {
     document.getElementById('bestWinRateAlgo').textContent = bestWinRate.name;
     
     // Most active
-    const mostActive = algorithms.reduce((most, algo) => 
-        algo.activePicks > most.activePicks ? algo : best
+    const mostActive = algorithms.reduce((most, algo) =>
+        algo.activePicks > most.activePicks ? algo : most
     );
     document.getElementById('mostActive').textContent = mostActive.name;
     document.getElementById('mostActiveCount').textContent = `${mostActive.activePicks} picks`;
