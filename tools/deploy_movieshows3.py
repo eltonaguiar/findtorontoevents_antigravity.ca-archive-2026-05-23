@@ -58,6 +58,14 @@ FILES_TO_DEPLOY = [
     "api/scrape-youtube-providers.php",
     "api/tag-sweet-tooth.php",
     "api/batch-update-all-providers.php",
+    "api/check-imdb-rating.php",
+    "api/tag-fallout.php",
+    "api/provider-coverage-stats.php",
+    "api/check-movie-providers.php",
+    "api/tag-missing-shows.php",
+    "api/migrate-add-vote-count.php",
+    "api/fix-unreliable-ratings.php",
+    "api/update-teddy-vote-count.php",
     "index.html",
 ]
 

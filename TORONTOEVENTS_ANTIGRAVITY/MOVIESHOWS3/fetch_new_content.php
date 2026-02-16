@@ -146,6 +146,7 @@ function process_item($item, $contentType) {
     $releaseYear = $releaseDate ? (int)substr($releaseDate, 0, 4) : null;
 
     $rating = isset($details['vote_average']) ? round($details['vote_average'], 1) : null;
+    $voteCount = isset($details['vote_count']) ? (int)$details['vote_count'] : 0;
     $imdbId = isset($details['imdb_id']) ? $details['imdb_id'] : null;
 
     if ($contentType === 'tv') {
@@ -166,8 +167,8 @@ function process_item($item, $contentType) {
 
         // INSERT movie/tv
         $stmt = $pdo->prepare("
-            INSERT INTO movies (title, type, genre, description, release_year, imdb_rating, imdb_id, tmdb_id, runtime)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO movies (title, type, genre, description, release_year, imdb_rating, vote_count, imdb_id, tmdb_id, runtime)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
         $stmt->execute(array(
             $title,
@@ -176,6 +177,7 @@ function process_item($item, $contentType) {
             $description,
             $releaseYear,
             $rating,
+            $voteCount,
             $imdbId,
             $tmdbId,
             $runtime

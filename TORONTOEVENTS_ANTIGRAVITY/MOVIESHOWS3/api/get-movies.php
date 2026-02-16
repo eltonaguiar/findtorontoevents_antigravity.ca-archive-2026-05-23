@@ -21,6 +21,7 @@ try {
             m.description,
             m.release_year,
             m.imdb_rating,
+            m.vote_count,
             m.tmdb_id,
             t.youtube_id as trailer_id,
             th.url as thumbnail
@@ -38,6 +39,7 @@ try {
             m.description,
             m.release_year,
             m.imdb_rating,
+            m.vote_count,
             m.tmdb_id,
             t.youtube_id as trailer_id,
             th.url as thumbnail
