@@ -381,6 +381,111 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 16, 2026 — Rise of the Claw: UI Enhancements & Critical Fixes -->
+<div class="update-entry" style="--dot-color: #22c55e;" data-tags="kimi,trading,dashboard,fixes,ui" data-category="trading,infrastructure" data-types="feature,improvement,fix">
+  <div class="update-date">Feb 16, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Major</span>
+    🐾 Rise of the Claw: Critical Fixes & Launch Status Banner
+  </div>
+  <div class="update-body">
+    <h4>Critical JavaScript & UI Fixes</h4>
+    <p>Deployed comprehensive fixes to the <a href="https://findtorontoevents.ca/riseoftheclaw.html" target="_blank">Rise of the Claw Dashboard</a> addressing JavaScript errors, mode switching issues, and adding launch status communication.</p>
+
+    <h4>Issues Fixed</h4>
+    <table>
+      <tr>
+        <th>Issue</th>
+        <th>Resolution</th>
+      </tr>
+      <tr>
+        <td>❌ Empty Array Reduce Errors</td>
+        <td>✅ Added initial values to all 6 reduce functions, added empty array handling with "Waiting for data..." messages</td>
+      </tr>
+      <tr>
+        <td>❌ 404 Data File Errors</td>
+        <td>✅ Implemented <code>getBasePath()</code> function to detect local vs deployed environment, paths now work correctly</td>
+      </tr>
+      <tr>
+        <td>❌ LIVE Button Not Visible</td>
+        <td>✅ Enhanced button styling with filled backgrounds for active state, improved contrast and visibility</td>
+      </tr>
+      <tr>
+        <td>❌ Mode Switching Broken</td>
+        <td>✅ Fixed LIVE/BACK-TEST toggle with dynamic styling and proper data reloading</td>
+      </tr>
+    </table>
+
+    <h4>New Feature: Launch Status Banner</h4>
+    <p>Added an informative banner that appears when the dashboard is in LIVE mode with no active trades yet:</p>
+    <ul>
+      <li>🚀 <strong>Launch Communication</strong> - Explains competition started Feb 16, 2026</li>
+      <li>💰 <strong>Starting Capital</strong> - All 10 algorithms began with $10,000</li>
+      <li>📊 <strong>Status Update</strong> - "Picks and performance will appear as algorithms make trades"</li>
+      <li>⏰ <strong>Update Frequency</strong> - Dashboard updates every 15 minutes via GitHub Actions</li>
+      <li>✨ <strong>Animated Design</strong> - Pulse effect on rocket emoji, gradient background</li>
+      <li>🔄 <strong>Auto-Hide</strong> - Banner disappears in BACK-TEST mode and once first trades appear</li>
+    </ul>
+
+    <h4>Technical Details</h4>
+    <table>
+      <tr>
+        <th>Component</th>
+        <th>Changes</th>
+      </tr>
+      <tr>
+        <td><code>dashboard.js</code></td>
+        <td>Fixed all reduce functions (lines 56-94), added empty array checks</td>
+      </tr>
+      <tr>
+        <td><code>data-mode-switcher.js</code></td>
+        <td>Added <code>getBasePath()</code>, enhanced <code>updateModeToggle()</code>, added <code>updateLaunchStatusBanner()</code></td>
+      </tr>
+      <tr>
+        <td><code>index.html</code></td>
+        <td>Improved button styling, added launch status banner HTML structure</td>
+      </tr>
+      <tr>
+        <td><code>dashboard.css</code></td>
+        <td>Added pulse animation keyframes, button hover effects, transition styling</td>
+      </tr>
+    </table>
+
+    <h4>Testing Results</h4>
+    <ul>
+      <li>✅ <strong>JavaScript Error Tests:</strong> 3/3 passing (100%)</li>
+      <li>✅ <strong>No console errors</strong> on page load</li>
+      <li>✅ <strong>No unhandled promise rejections</strong></li>
+      <li>✅ <strong>No undefined reference errors</strong></li>
+      <li>✅ <strong>All data files</strong> returning 200 OK (live_competition.json, algorithms.json, active_picks.json)</li>
+      <li>✅ <strong>Mode switching</strong> working perfectly with visual feedback</li>
+    </ul>
+
+    <h4>Button Styling</h4>
+    <table>
+      <tr>
+        <th>State</th>
+        <th>LIVE Button</th>
+        <th>BACK-TEST Button</th>
+      </tr>
+      <tr>
+        <td>Active</td>
+        <td>Blue filled background (#3b82f6), white text</td>
+        <td>Green filled background (#22c55e), white text</td>
+      </tr>
+      <tr>
+        <td>Inactive</td>
+        <td>Transparent background, blue text</td>
+        <td>Transparent background, green text</td>
+      </tr>
+    </table>
+
+    <p><strong>Impact:</strong> Dashboard now provides clear visual feedback, transparent communication about launch status, and zero JavaScript errors. Professional user experience for both LIVE forward-facing competition and BACK-TEST reference mode.</p>
+
+    <p><strong>Deployment:</strong> All changes deployed via GitHub Actions at 20:27 UTC. Live at <a href="https://findtorontoevents.ca/riseoftheclaw.html" target="_blank">findtorontoevents.ca/riseoftheclaw.html</a></p>
+  </div>
+</div>
+
 <!-- Feb 16, 2026 — Rise of the Claw: Algorithm Battle Royale Dashboard -->
 <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="kimi,trading,algorithms,dashboard,automation" data-category="trading,infrastructure" data-types="feature,launch">
   <div class="update-date">Feb 16, 2026</div>
