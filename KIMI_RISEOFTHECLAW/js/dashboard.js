@@ -123,89 +123,121 @@ function renderLeaderboard(data) {
         return;
     }
     
-    tbody.innerHTML = algorithms.map((algo, index) => {
-        const rank = index + 1;
-        const rankClass = rank === 1 ? 'gold' : rank === 2 ? 'silver' : rank === 3 ? 'bronze' : '';
-        const rowClass = rank <= 3 ? `rank-${rank}` : '';
-        const returnClass = algo.totalReturn >= 0 ? 'return-positive' : 'return-negative';
-        
-        // Get last 7 days for sparkline
-        const sparklineData = algo.history.slice(-7).map(h => h.value);
-        
-        return `
-            <tr class="${rowClass}" onclick="showAlgorithmDetails('${algo.id}')" style="cursor: pointer;">
-                <td><div class="rank-badge ${rankClass}">${rank}</div></td>
-                <td>
-                    <div class="algo-name-cell">
-                        <div class="algo-avatar">${algo.avatar}</div>
-                        <div class="algo-info">
-                            <div class="algo-name">${algo.name}</div>
-                            <div class="algo-category">${getCategoryName(algo.category)}</div>
-                        </div>
-                    </div>
-                </td>
-                <td><span class="category-badge ${algo.category}">${getCategoryName(algo.category)}</span></td>
-                <td>$${algo.currentValue.toLocaleString()}</td>
-                <td class="${returnClass}">${algo.totalReturn >= 0 ? '+' : ''}${algo.totalReturn.toFixed(2)}%</td>
-                <td>${algo.winRate.toFixed(1)}%</td>
-                <td>${algo.activePicks}</td>
-                <td>${algo.sharpeRatio.toFixed(2)}</td>
-                <td style="color: ${algo.maxDrawdown < -15 ? '#ef4444' : '#8888aa'}">${algo.maxDrawdown.toFixed(1)}%</td>
-                <td>
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        <span class="${sparklineData[sparklineData.length-1] >= sparklineData[0] ? 'return-positive' : 'return-negative'}">
-                            ${((sparklineData[sparklineData.length-1] - sparklineData[0]) / sparklineData[0] * 100).toFixed(1)}%
-                        </span>
-                    </div>
-                </td>
-            </tr>
-        `;
+    var isLive = currentData && currentData.dataType === 'FORWARD_TEST';
+
+    tbody.innerHTML = algorithms.map(function(algo, index) {
+        var rank = index + 1;
+        var rankClass = rank === 1 ? 'gold' : rank === 2 ? 'silver' : rank === 3 ? 'bronze' : '';
+        var rowClass = rank <= 3 ? 'rank-' + rank : '';
+        var returnClass = algo.totalReturn >= 0 ? 'return-positive' : 'return-negative';
+        var hasTraded = algo.totalReturn !== 0 || (algo.activePicks || 0) > 0;
+
+        // Status column: in live mode show scanning status when no trades
+        var statusCol = '';
+        if (isLive && !hasTraded) {
+            statusCol = '<span style="color: #60a5fa; font-size: 11px;" title="' + (algo.nextAction || 'Scanning') + '">🔍 Scanning</span>';
+        } else {
+            var sparklineData = (algo.history || []).slice(-7).map(function(h) { return h.value; });
+            if (sparklineData.length >= 2 && sparklineData[0] > 0) {
+                var trend = ((sparklineData[sparklineData.length-1] - sparklineData[0]) / sparklineData[0] * 100);
+                var trendClass = trend >= 0 ? 'return-positive' : 'return-negative';
+                statusCol = '<span class="' + trendClass + '">' + (trend >= 0 ? '+' : '') + trend.toFixed(1) + '%</span>';
+            } else {
+                statusCol = '<span style="color: #8888aa;">--</span>';
+            }
+        }
+
+        return '<tr class="' + rowClass + '" onclick="showAlgorithmDetails(\'' + algo.id + '\')" style="cursor: pointer;">' +
+            '<td><div class="rank-badge ' + rankClass + '">' + rank + '</div></td>' +
+            '<td>' +
+                '<div class="algo-name-cell">' +
+                    '<div class="algo-avatar">' + (algo.avatar || '📊') + '</div>' +
+                    '<div class="algo-info">' +
+                        '<div class="algo-name">' + algo.name + '</div>' +
+                        '<div class="algo-category">' + getCategoryName(algo.category) + '</div>' +
+                    '</div>' +
+                '</div>' +
+            '</td>' +
+            '<td><span class="category-badge ' + algo.category + '">' + getCategoryName(algo.category) + '</span></td>' +
+            '<td>$' + (algo.currentValue || 0).toLocaleString() + '</td>' +
+            '<td class="' + returnClass + '">' + (algo.totalReturn >= 0 ? '+' : '') + (algo.totalReturn || 0).toFixed(2) + '%</td>' +
+            '<td>' + (algo.winRate || 0).toFixed(1) + '%</td>' +
+            '<td>' + (algo.activePicks || 0) + '</td>' +
+            '<td>' + (algo.sharpeRatio || 0).toFixed(2) + '</td>' +
+            '<td style="color: ' + ((algo.maxDrawdown || 0) < -15 ? '#ef4444' : '#8888aa') + '">' + (algo.maxDrawdown || 0).toFixed(1) + '%</td>' +
+            '<td>' + statusCol + '</td>' +
+        '</tr>';
     }).join('');
 }
 
-// Render active picks
+// Render active picks - ONLY real trades (no fakes)
 function renderActivePicks(data) {
-    const tbody = document.getElementById('picksBody');
-    let picks = [...data.activePicks];
-    
+    var tbody = document.getElementById('picksBody');
+    var picks = (data.activePicks || []).slice();
+    var isLive = data.dataType === 'FORWARD_TEST';
+    var isBacktest = data.dataType === 'BACKTEST';
+
     // Apply category filter
-    const categoryFilter = document.getElementById('pickCategoryFilter')?.value || 'all';
-    if (categoryFilter !== 'all') {
-        picks = picks.filter(p => p.category === categoryFilter);
+    var categoryFilter = document.getElementById('pickCategoryFilter');
+    var catVal = categoryFilter ? categoryFilter.value : 'all';
+    if (catVal !== 'all') {
+        picks = picks.filter(function(p) { return p.category === catVal; });
     }
-    
+
     // Apply search filter
-    const searchTerm = document.getElementById('pickSearch')?.value?.toLowerCase() || '';
+    var searchEl = document.getElementById('pickSearch');
+    var searchTerm = searchEl ? searchEl.value.toLowerCase() : '';
     if (searchTerm) {
-        picks = picks.filter(p => 
-            p.symbol.toLowerCase().includes(searchTerm) ||
-            p.algorithm.toLowerCase().includes(searchTerm)
-        );
+        picks = picks.filter(function(p) {
+            return p.symbol.toLowerCase().indexOf(searchTerm) !== -1 ||
+                   p.algorithm.toLowerCase().indexOf(searchTerm) !== -1;
+        });
     }
-    
+
     if (picks.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" class="loading-cell">No active picks found.</td></tr>`;
+        var msg = '';
+        if (isLive) {
+            msg = '<div style="padding: 30px; text-align: center;">' +
+                '<div style="font-size: 36px; margin-bottom: 12px;">🔍</div>' +
+                '<div style="font-size: 16px; font-weight: 600; margin-bottom: 8px;">No Active Picks Yet</div>' +
+                '<div style="font-size: 13px; color: #8888aa; max-width: 500px; margin: 0 auto; line-height: 1.6;">' +
+                    'All algorithms are actively scanning markets for trade signals. ' +
+                    'Picks will appear here the moment an algorithm triggers an entry condition. ' +
+                    'Crypto scans run 24/7; stock scans run during US market hours.' +
+                '</div>' +
+                '<div style="margin-top: 12px; font-size: 12px; color: #60a5fa;">' +
+                    'Click the <strong>🔴 LIVE FORWARD TEST</strong> badge above for the full audit trail.' +
+                '</div>' +
+            '</div>';
+        } else if (isBacktest) {
+            msg = '<div style="padding: 20px; text-align: center; color: #8888aa;">' +
+                'Backtest summary shown in the leaderboard above. ' +
+                'Individual trade logs available in <a href="/kimi-claw/data/tier1_summary.json" target="_blank" style="color: #f59e0b;">tier1_summary.json</a>.' +
+            '</div>';
+        } else {
+            msg = 'No active picks found.';
+        }
+        tbody.innerHTML = '<tr><td colspan="8" class="loading-cell">' + msg + '</td></tr>';
         return;
     }
-    
-    tbody.innerHTML = picks.map(pick => {
-        const plClass = pick.plPercent >= 0 ? 'return-positive' : 'return-negative';
-        const signalClass = pick.signal === 'buy' ? 'buy' : pick.signal === 'sell' ? 'sell' : 'hold';
-        
-        return `
-            <tr>
-                <td><strong>${pick.symbol}</strong></td>
-                <td>${pick.algorithm}</td>
-                <td><span class="category-badge ${pick.category}">${getCategoryName(pick.category)}</span></td>
-                <td>${typeof pick.entryPrice === 'number' && pick.entryPrice < 1 ? 
-                    pick.entryPrice.toFixed(6) : pick.entryPrice}</td>
-                <td>${typeof pick.currentPrice === 'number' && pick.currentPrice < 1 ? 
-                    pick.currentPrice.toFixed(6) : pick.currentPrice}</td>
-                <td class="${plClass}">${pick.plPercent >= 0 ? '+' : ''}${pick.plPercent.toFixed(2)}%</td>
-                <td>${pick.daysHeld}d</td>
-                <td><span class="signal-badge ${signalClass}">${pick.signal.toUpperCase()}</span></td>
-            </tr>
-        `;
+
+    tbody.innerHTML = picks.map(function(pick) {
+        var plClass = pick.plPercent >= 0 ? 'return-positive' : 'return-negative';
+        var signalClass = pick.signal === 'buy' ? 'buy' : pick.signal === 'sell' ? 'sell' : 'hold';
+        var priceFormat = function(p) {
+            return typeof p === 'number' && p < 1 ? p.toFixed(6) : (typeof p === 'number' ? p.toLocaleString() : p);
+        };
+
+        return '<tr>' +
+            '<td><strong>' + pick.symbol + '</strong></td>' +
+            '<td>' + pick.algorithm + '</td>' +
+            '<td><span class="category-badge ' + pick.category + '">' + getCategoryName(pick.category) + '</span></td>' +
+            '<td>' + priceFormat(pick.entryPrice) + '</td>' +
+            '<td>' + priceFormat(pick.currentPrice) + '</td>' +
+            '<td class="' + plClass + '">' + (pick.plPercent >= 0 ? '+' : '') + pick.plPercent.toFixed(2) + '%</td>' +
+            '<td>' + (pick.daysHeld || 0) + 'd</td>' +
+            '<td><span class="signal-badge ' + signalClass + '">' + (pick.signal || 'hold').toUpperCase() + '</span></td>' +
+        '</tr>';
     }).join('');
 }
 

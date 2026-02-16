@@ -1,267 +1,189 @@
 /**
- * Data Audit Trail and Missing Data Explanations
+ * Audit Trail - Full transparency about data sources
  *
- * Provides transparency about:
- * - Whether data is live/forward-facing or back-tested
- * - When trades were made
- * - Why data might be missing
- * - When missing data will be populated
+ * - Clearly shows what is LIVE forward-facing vs BACKTESTED
+ * - In LIVE mode with zero trades: explains why and when to expect trades
+ * - Shows full audit log of every trade entry/exit with timestamps
+ * - Links to raw data files for independent verification
  */
 
-// Data source information
-const DATA_SOURCE_INFO = {
-    type: 'SIMULATED', // or 'LIVE'
-    description: 'Back-tested simulation data from January 2024',
-    startDate: '2024-01-15',
-    auditTrail: {
-        algorithms: 'Created 2024-01-15, simulated performance over 30 days',
-        picks: 'Entry dates range from 2026-01-25 to 2026-02-13 (paper trading)',
-        lastUpdated: null // Will be set dynamically
-    }
-};
-
-// Initialize audit trail display
-document.addEventListener('DOMContentLoaded', () => {
-    setupDataSourceBadge();
-    setupMissingDataTooltips();
+document.addEventListener('DOMContentLoaded', function() {
+    var badge = document.getElementById('dataSourceBadge');
+    if (badge) badge.addEventListener('click', showDataAuditTrail);
+    setupEmptyStateMonitor();
 });
 
-/**
- * Setup clickable data source badge with audit trail
- */
-function setupDataSourceBadge() {
-    const badge = document.getElementById('dataSourceBadge');
-    if (!badge) return;
-
-    badge.addEventListener('click', showDataAuditTrail);
-
-    // Update badge based on data source
-    if (DATA_SOURCE_INFO.type === 'LIVE') {
-        badge.style.background = '#3b82f6'; // Blue for live
-        badge.textContent = '🔴 LIVE DATA';
-        badge.title = 'Click for data audit trail - LIVE forward-facing trades';
-    }
-}
-
-/**
- * Show detailed data audit trail modal
- */
 function showDataAuditTrail() {
-    const modal = document.createElement('div');
+    var isLive = (typeof currentDataMode !== 'undefined') && currentDataMode === 'live';
+    var modal = document.createElement('div');
     modal.className = 'modal active';
     modal.style.zIndex = '10000';
 
-    const isLive = DATA_SOURCE_INFO.type === 'LIVE';
+    var auditEntries = '';
+    if (typeof currentData !== 'undefined' && currentData && currentData.auditTrail && currentData.auditTrail.length > 0) {
+        auditEntries = currentData.auditTrail.map(function(entry) {
+            return '<div style="background: rgba(18,18,42,0.5); padding: 10px; border-radius: 6px; margin-bottom: 6px; font-size: 13px;">' +
+                '<span style="color: #8888aa;">' + (entry.timestamp || '--') + '</span> ' +
+                '<span style="color: ' + (entry.action === 'OPEN' ? '#22c55e' : entry.action === 'CLOSE' ? '#ef4444' : '#3b82f6') + '; font-weight: 600;">' + (entry.action || '') + '</span> ' +
+                (entry.symbol ? '<strong>' + entry.symbol + '</strong> ' : '') +
+                (entry.algorithm ? '(' + entry.algorithm + ') ' : '') +
+                (entry.price ? 'at $' + entry.price : '') +
+                '<div style="color: #666; font-size: 11px; margin-top: 2px;">Source: ' + (entry.source || 'N/A') + '</div>' +
+            '</div>';
+        }).join('');
+    } else {
+        auditEntries = '<div style="text-align: center; padding: 20px; color: #8888aa;">' +
+            (isLive ? 'No trades recorded yet. All algorithms are in SCANNING mode.' : 'Backtest run data shown above.') +
+        '</div>';
+    }
 
-    modal.innerHTML = `
-        <div class="modal-content" style="max-width: 600px;">
-            <div class="modal-header">
-                <h3>📋 Data Audit Trail</h3>
-                <button class="modal-close" onclick="this.closest('.modal').remove()">&times;</button>
-            </div>
-            <div class="modal-body">
-                <div style="background: ${isLive ? '#1e3a5f' : '#2a2a3e'}; padding: 16px; border-radius: 8px; margin-bottom: 16px;">
-                    <div style="font-size: 18px; font-weight: 700; margin-bottom: 8px;">
-                        ${isLive ? '🔴 LIVE Forward-Facing Data' : '📊 Simulated Back-Testing Data'}
-                    </div>
-                    <div style="color: #8888aa; font-size: 14px;">
-                        ${DATA_SOURCE_INFO.description}
-                    </div>
-                </div>
+    var liveContent = '' +
+        '<div style="background: #1e3a5f; padding: 16px; border-radius: 8px; margin-bottom: 16px; border-left: 4px solid #3b82f6;">' +
+            '<div style="font-size: 18px; font-weight: 700; margin-bottom: 4px;">🔴 LIVE Forward-Facing Paper Trading</div>' +
+            '<div style="color: #bfdbfe; font-size: 13px;">' +
+                'Competition launched <strong>February 16, 2026</strong>. ' +
+                'Each algorithm started with <strong>$10,000</strong>. ' +
+                'Only real, timestamped trades appear on this dashboard.' +
+            '</div>' +
+        '</div>' +
 
-                <div style="margin-bottom: 20px;">
-                    <h4 style="margin-bottom: 12px; color: #e0e0f0;">Data Sources</h4>
+        '<div style="background: rgba(59,130,246,0.1); border-left: 3px solid #60a5fa; padding: 14px; border-radius: 4px; margin-bottom: 16px;">' +
+            '<div style="font-weight: 600; color: #60a5fa; margin-bottom: 6px;">Why no trades yet?</div>' +
+            '<div style="font-size: 13px; color: #e0e0f0; line-height: 1.6;">' +
+                'All 10 algorithms are actively scanning markets for entry conditions. ' +
+                'Trade signals trigger when specific criteria are met (RSI thresholds, momentum breakouts, ' +
+                'volume spikes, etc.). The algorithms will not force trades &mdash; they wait for high-probability setups.' +
+            '</div>' +
+            '<div style="font-size: 13px; color: #8888aa; margin-top: 8px;">' +
+                '<strong>Crypto algorithms</strong> scan 24/7 &mdash; expect signals within 1-3 days.<br>' +
+                '<strong>Stock algorithms</strong> scan during US market hours (9:30 AM - 4:00 PM EST).<br>' +
+                '<strong>Forex algorithms</strong> scan during London/NY overlap (8 AM - 12 PM EST).' +
+            '</div>' +
+        '</div>' +
 
-                    <div style="background: rgba(18, 18, 42, 0.5); padding: 12px; border-radius: 6px; margin-bottom: 8px;">
-                        <div style="font-weight: 600; margin-bottom: 4px;">📈 Algorithms</div>
-                        <div style="font-size: 13px; color: #8888aa;">${DATA_SOURCE_INFO.auditTrail.algorithms}</div>
-                        ${!isLive ? '<div style="font-size: 12px; color: #f59e0b; margin-top: 4px;">⚠️ Performance metrics are simulated, not real trades</div>' : ''}
-                    </div>
+        '<div style="margin-bottom: 16px;">' +
+            '<h4 style="margin-bottom: 8px; color: #e0e0f0;">Trade Audit Log</h4>' +
+            '<div style="max-height: 200px; overflow-y: auto;">' + auditEntries + '</div>' +
+        '</div>' +
 
-                    <div style="background: rgba(18, 18, 42, 0.5); padding: 12px; border-radius: 6px; margin-bottom: 8px;">
-                        <div style="font-weight: 600; margin-bottom: 4px;">💼 Active Picks</div>
-                        <div style="font-size: 13px; color: #8888aa;">${DATA_SOURCE_INFO.auditTrail.picks}</div>
-                        ${!isLive ? '<div style="font-size: 12px; color: #f59e0b; margin-top: 4px;">⚠️ Entry dates are for paper trading demonstration</div>' : ''}
-                    </div>
+        '<div style="background: rgba(18,18,42,0.5); padding: 12px; border-radius: 6px; margin-bottom: 12px;">' +
+            '<div style="font-weight: 600; margin-bottom: 4px;">Verify Data</div>' +
+            '<div style="font-size: 12px; color: #8888aa;">' +
+                'Raw data: <a href="data/live_competition.json" target="_blank" style="color: #60a5fa;">live_competition.json</a> | ' +
+                '<a href="data/active_picks.json" target="_blank" style="color: #60a5fa;">active_picks.json</a>' +
+            '</div>' +
+        '</div>';
 
-                    <div style="background: rgba(18, 18, 42, 0.5); padding: 12px; border-radius: 6px;">
-                        <div style="font-weight: 600; margin-bottom: 4px;">🔄 Update Frequency</div>
-                        <div style="font-size: 13px; color: #8888aa;">${isLive ? 'Every 15 minutes via GitHub Actions' : 'Static simulated data (no live updates)'}</div>
-                    </div>
-                </div>
+    var backtestContent = '' +
+        '<div style="background: #3d2e0f; padding: 16px; border-radius: 8px; margin-bottom: 16px; border-left: 4px solid #f59e0b;">' +
+            '<div style="font-size: 18px; font-weight: 700; margin-bottom: 4px;">📊 BACKTESTED Historical Data</div>' +
+            '<div style="color: #fde68a; font-size: 13px;">' +
+                'Results from running 5 Tier 1 strategies against <strong>real Yahoo Finance market data</strong> (2020 to present). ' +
+                'Generated daily by GitHub Actions.' +
+            '</div>' +
+        '</div>' +
 
-                ${!isLive ? `
-                <div style="background: rgba(251, 146, 60, 0.1); border-left: 3px solid #f59e0b; padding: 12px; border-radius: 4px; margin-bottom: 16px;">
-                    <div style="font-weight: 600; color: #f59e0b; margin-bottom: 6px;">📌 Important Note</div>
-                    <div style="font-size: 13px; color: #e0e0f0;">
-                        This dashboard currently displays <strong>simulated back-testing data</strong> to demonstrate the UI and algorithm comparison features.
-                        <br><br>
-                        <strong>For LIVE forward-facing data:</strong> Switch to the live competition view (coming soon) which tracks real-time paper trades starting from ${new Date().toLocaleDateString()}.
-                    </div>
-                </div>
-                ` : ''}
+        '<div style="background: rgba(245,158,11,0.1); border-left: 3px solid #f59e0b; padding: 14px; border-radius: 4px; margin-bottom: 16px;">' +
+            '<div style="font-weight: 600; color: #f59e0b; margin-bottom: 6px;">Important Disclaimer</div>' +
+            '<div style="font-size: 13px; color: #e0e0f0; line-height: 1.6;">' +
+                'Past performance does NOT guarantee future results. ' +
+                'Backtests are run against historical data and suffer from look-ahead bias, survivorship bias, and other limitations. ' +
+                'These results show how strategies WOULD HAVE performed, not how they WILL perform.' +
+            '</div>' +
+        '</div>' +
 
-                <div style="margin-top: 16px;">
-                    <h4 style="margin-bottom: 8px; color: #e0e0f0;">Trade Timeline Verification</h4>
-                    <div style="font-size: 13px; color: #8888aa;">
-                        ${isLive ?
-                            'All entry timestamps are UTC and can be verified against API logs. Each trade includes entry date, price, and algorithm ID.' :
-                            'Simulated entry dates show hypothetical trades. Check algorithms.json and active_picks.json for full dataset.'
-                        }
-                    </div>
-                </div>
+        '<div style="background: rgba(18,18,42,0.5); padding: 12px; border-radius: 6px; margin-bottom: 12px;">' +
+            '<div style="font-weight: 600; margin-bottom: 6px;">Data Sources</div>' +
+            '<div style="font-size: 13px; color: #8888aa; line-height: 1.8;">' +
+                'Market data: Yahoo Finance (SPY, QQQ, BTC-USD)<br>' +
+                'Backtest period: 2020-01-01 to present<br>' +
+                'Engine: Python backtest_framework.py<br>' +
+                'Schedule: Re-run daily at 6 AM UTC via GitHub Actions<br>' +
+                (typeof currentData !== 'undefined' && currentData && currentData.generatedAt ?
+                    'Last run: ' + new Date(currentData.generatedAt).toLocaleString() : '') +
+            '</div>' +
+        '</div>' +
 
-                <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid rgba(136, 136, 170, 0.2);">
-                    <div style="font-size: 12px; color: #8888aa;">
-                        Last Updated: <span style="color: #e0e0f0;">${new Date().toLocaleString()}</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    `;
+        '<div style="margin-bottom: 16px;">' +
+            '<h4 style="margin-bottom: 8px; color: #e0e0f0;">Backtest Run Log</h4>' +
+            '<div style="max-height: 200px; overflow-y: auto;">' + auditEntries + '</div>' +
+        '</div>' +
+
+        '<div style="background: rgba(18,18,42,0.5); padding: 12px; border-radius: 6px;">' +
+            '<div style="font-weight: 600; margin-bottom: 4px;">Verify Data</div>' +
+            '<div style="font-size: 12px; color: #8888aa;">' +
+                'Raw results: <a href="/kimi-claw/data/dashboard_data.json" target="_blank" style="color: #f59e0b;">dashboard_data.json</a> | ' +
+                '<a href="/kimi-claw/data/tier1_summary.json" target="_blank" style="color: #f59e0b;">tier1_summary.json</a><br>' +
+                'GitHub: <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/workflows/backtest-and-deploy.yml" target="_blank" style="color: #f59e0b;">Workflow runs</a>' +
+            '</div>' +
+        '</div>';
+
+    modal.innerHTML = '' +
+        '<div class="modal-content" style="max-width: 650px;">' +
+            '<div class="modal-header">' +
+                '<h3>📋 Data Audit Trail</h3>' +
+                '<button class="modal-close" onclick="this.closest(\'.modal\').remove()">&times;</button>' +
+            '</div>' +
+            '<div class="modal-body">' +
+                (isLive ? liveContent : backtestContent) +
+                '<div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(136,136,170,0.2); font-size: 11px; color: #666;">' +
+                    'Audit trail generated: ' + new Date().toLocaleString() +
+                '</div>' +
+            '</div>' +
+        '</div>';
 
     document.body.appendChild(modal);
-
-    // Close on outside click
-    modal.addEventListener('click', (e) => {
-        if (e.target === modal) {
-            modal.remove();
-        }
+    modal.addEventListener('click', function(e) {
+        if (e.target === modal) modal.remove();
     });
 }
 
 /**
- * Setup tooltips for missing data scenarios
+ * Monitor for empty states and add informative messages
  */
-function setupMissingDataTooltips() {
-    // Monitor for empty states and add helpful tooltips
-    const observer = new MutationObserver(() => {
-        checkForEmptyStates();
-    });
-
-    observer.observe(document.body, {
-        childList: true,
-        subtree: true
-    });
-
-    checkForEmptyStates();
+function setupEmptyStateMonitor() {
+    var observer = new MutationObserver(function() { checkEmptyStates(); });
+    observer.observe(document.body, { childList: true, subtree: true });
+    setTimeout(checkEmptyStates, 1000);
 }
 
-/**
- * Check for empty states and add helpful messages
- */
-function checkForEmptyStates() {
-    // Check leaderboard
-    const leaderboardBody = document.getElementById('leaderboardBody');
-    if (leaderboardBody) {
-        const rows = leaderboardBody.querySelectorAll('tr');
-        if (rows.length === 1) {
-            const cell = rows[0].querySelector('td');
-            if (cell && cell.colSpan > 1) {
-                if (!cell.querySelector('.help-icon')) {
-                    addHelpIcon(cell, 'No algorithms found for this filter combination. Try selecting "All Algorithms" or a different category.');
-                }
-            }
-        }
-    }
+function checkEmptyStates() {
+    var isLive = (typeof currentDataMode !== 'undefined') && currentDataMode === 'live';
 
-    // Check active picks
-    const picksBody = document.getElementById('picksBody');
+    // Active picks empty state
+    var picksBody = document.getElementById('picksBody');
     if (picksBody) {
-        const rows = picksBody.querySelectorAll('tr');
+        var rows = picksBody.querySelectorAll('tr');
         if (rows.length === 1) {
-            const cell = rows[0].querySelector('td');
-            if (cell && cell.colSpan > 1) {
-                if (!cell.querySelector('.help-icon')) {
-                    addHelpIcon(cell, 'No active picks found. This could mean:\n• No trades match your filters\n• Algorithms are in "scan mode" waiting for signals\n• All positions have been closed\n\nCheck back after the next market scan (every 15 minutes).');
+            var cell = rows[0].querySelector('td');
+            if (cell && cell.colSpan > 1 && cell.textContent.indexOf('No active picks') !== -1) {
+                if (!cell.querySelector('.audit-note') && isLive) {
+                    var note = document.createElement('div');
+                    note.className = 'audit-note';
+                    note.style.cssText = 'margin-top: 8px; font-size: 12px; color: #60a5fa; font-style: italic;';
+                    note.textContent = 'All algorithms are scanning for entry signals. Trades will appear here when conditions are met.';
+                    cell.appendChild(note);
                 }
             }
         }
     }
 
-    // Check category breakdown
-    const breakdownGrid = document.getElementById('breakdownGrid');
+    // Category breakdown empty state
+    var breakdownGrid = document.getElementById('breakdownGrid');
     if (breakdownGrid && breakdownGrid.children.length === 0) {
         if (!breakdownGrid.querySelector('.empty-message')) {
-            breakdownGrid.innerHTML = `
-                <div class="empty-message" style="grid-column: 1 / -1; text-align: center; padding: 40px; background: rgba(18, 18, 42, 0.5); border-radius: 12px;">
-                    <div style="font-size: 48px; margin-bottom: 16px;">📊</div>
-                    <div style="font-size: 16px; font-weight: 600; margin-bottom: 8px;">No Category Data Available</div>
-                    <div style="font-size: 14px; color: #8888aa;">
-                        Category breakdown will appear once algorithms start trading.<br>
-                        Expected population time: Within 24 hours of launch
-                    </div>
-                </div>
-            `;
+            breakdownGrid.innerHTML = '' +
+                '<div class="empty-message" style="grid-column: 1 / -1; text-align: center; padding: 40px; background: rgba(18,18,42,0.5); border-radius: 12px;">' +
+                    '<div style="font-size: 48px; margin-bottom: 16px;">📊</div>' +
+                    '<div style="font-size: 16px; font-weight: 600; margin-bottom: 8px;">' +
+                        (isLive ? 'Waiting for First Trades' : 'No Backtest Data Available') +
+                    '</div>' +
+                    '<div style="font-size: 14px; color: #8888aa;">' +
+                        (isLive ?
+                            'Category performance will populate as algorithms execute trades.<br>Crypto scans run 24/7; stock scans run during US market hours.' :
+                            'Backtest data will appear after the next GitHub Actions run.') +
+                    '</div>' +
+                '</div>';
         }
     }
-}
-
-/**
- * Add help icon with tooltip
- */
-function addHelpIcon(element, message) {
-    const icon = document.createElement('span');
-    icon.className = 'help-icon';
-    icon.innerHTML = ' ❓';
-    icon.style.cursor = 'help';
-    icon.style.marginLeft = '8px';
-    icon.style.fontSize = '14px';
-    icon.title = message;
-
-    icon.addEventListener('click', () => {
-        showHelpModal(message);
-    });
-
-    element.appendChild(icon);
-}
-
-/**
- * Show help modal with detailed explanation
- */
-function showHelpModal(message) {
-    const modal = document.createElement('div');
-    modal.className = 'modal active';
-    modal.style.zIndex = '10000';
-
-    modal.innerHTML = `
-        <div class="modal-content" style="max-width: 500px;">
-            <div class="modal-header">
-                <h3>ℹ️ Why is this data missing?</h3>
-                <button class="modal-close" onclick="this.closest('.modal').remove()">&times;</button>
-            </div>
-            <div class="modal-body">
-                <div style="background: rgba(59, 130, 246, 0.1); border-left: 3px solid #3b82f6; padding: 16px; border-radius: 4px; white-space: pre-wrap;">
-                    ${message}
-                </div>
-
-                <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid rgba(136, 136, 170, 0.2);">
-                    <div style="font-size: 14px; font-weight: 600; margin-bottom: 8px;">What you can do:</div>
-                    <ul style="margin: 0; padding-left: 20px; color: #8888aa; font-size: 13px;">
-                        <li>Try changing your filter settings</li>
-                        <li>Check back after the next update (every 15 minutes)</li>
-                        <li>Click "🔄 Refresh" to manually reload data</li>
-                        <li>View the data audit trail for more information</li>
-                    </ul>
-                </div>
-            </div>
-        </div>
-    `;
-
-    document.body.appendChild(modal);
-
-    modal.addEventListener('click', (e) => {
-        if (e.target === modal) {
-            modal.remove();
-        }
-    });
-}
-
-// Export functions for testing
-if (typeof module !== 'undefined' && module.exports) {
-    module.exports = {
-        showDataAuditTrail,
-        setupMissingDataTooltips,
-        DATA_SOURCE_INFO
-    };
 }
