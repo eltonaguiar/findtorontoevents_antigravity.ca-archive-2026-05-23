@@ -4,6 +4,11 @@
  * No demo data - only real picks from stock_picks table
  */
 
+// PHP 5.2+ compatible - prevent errors from corrupting JSON
+error_reporting(0);
+ini_set('display_errors', 0);
+ob_start();
+
 header('Content-Type: application/json');
 header('Access-Control-Allow-Origin: *');
 
@@ -23,6 +28,7 @@ if (getenv('DB_NAME_STOCKS')) $db_name = getenv('DB_NAME_STOCKS');
 $conn = @new mysqli($db_host, $db_user, $db_pass, $db_name);
 
 if ($conn->connect_error) {
+    ob_end_clean();
     echo json_encode([
         'ok' => false,
         'error' => 'Database connection failed: ' . $conn->connect_error,
@@ -137,15 +143,17 @@ if ($action === 'dashboard') {
         }
     }
     
-    // Sort by total return
+    // Sort by total return (PHP 5.2 compatible)
     usort($algorithms, function($a, $b) {
-        return $b['totalReturn'] <=> $a['totalReturn'];
+        if ($b['totalReturn'] == $a['totalReturn']) return 0;
+        return ($b['totalReturn'] > $a['totalReturn']) ? 1 : -1;
     });
     
     $today = date('Y-m-d');
     $todayRes = $conn->query("SELECT COUNT(*) as cnt FROM stock_picks WHERE pick_date = '$today'");
     $todayPicks = $todayRes ? (int)$todayRes->fetch_assoc()['cnt'] : 0;
     
+    ob_end_clean();
     echo json_encode([
         'ok' => true,
         'live' => true,
@@ -165,6 +173,7 @@ if ($action === 'dashboard') {
         'algorithms' => $algorithms
     ]);
 } elseif ($action === 'status') {
+    ob_end_clean();
     echo json_encode([
         'ok' => true,
         'live' => true,
@@ -176,7 +185,8 @@ if ($action === 'dashboard') {
         ]
     ]);
 } else {
-    echo json_encode(['ok' => false, 'error' => 'Unknown action']);
+    ob_end_clean();
+    echo json_encode(array('ok' => false, 'error' => 'Unknown action'));
 }
 
 $conn->close();
