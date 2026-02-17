@@ -850,3 +850,49 @@ section {
 .mode-toggle-btn.active {
     box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
 }
+
+/* ── Jobs Log ──────────────────────────────────────── */
+.jobs-log-section {
+    padding: 24px;
+    max-width: 1400px;
+    margin: 0 auto 24px;
+}
+
+.jobs-log-table-wrapper {
+    overflow-x: auto;
+    border-radius: 12px;
+    border: 1px solid rgba(136,136,170,0.15);
+}
+
+.jl-pill {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    vertical-align: middle;
+}
+
+.jl-fresh {
+    background: rgba(34,197,94,0.15);
+    color: #22c55e;
+    border: 1px solid rgba(34,197,94,0.3);
+}
+
+.jl-warn {
+    background: rgba(245,158,11,0.15);
+    color: #f59e0b;
+    border: 1px solid rgba(245,158,11,0.3);
+}
+
+.jl-stale {
+    background: rgba(239,68,68,0.15);
+    color: #ef4444;
+    border: 1px solid rgba(239,68,68,0.3);
+    animation: stalePulse 2s ease-in-out infinite;
+}
+
+@keyframes stalePulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+}

@@ -46,16 +46,81 @@ MAX_PICKS_PER_ALGO = 3
 ALLOCATION_PER_PICK = 2000
 STARTING_CAPITAL = 10000
 
-# Symbol groups
-STOCKS_ETF = ["SPY", "QQQ", "VTI", "AAPL", "MSFT", "NVDA", "AMD", "TSLA", "META"]
-CRYPTO = ["BTC-USD", "ETH-USD", "SOL-USD", "DOGE-USD", "XRP-USD", "SHIB-USD", "BNB-USD"]
-FOREX = ["EURUSD=X", "GBPUSD=X", "USDJPY=X"]
-PENNY = ["GME", "AMC", "PLTR", "SOFI", "HOOD"]
+# Symbol groups  — extensive coverage to maximize signal probability
+STOCKS_ETF = [
+    # Broad market ETFs
+    "SPY", "QQQ", "VTI", "IWM", "DIA",
+    # Sector ETFs
+    "XLK", "XLF", "XLE", "XLV", "XLI", "ARKK",
+    # Macro / commodities
+    "GLD", "SLV", "TLT", "HYG",
+    # Mega-cap tech
+    "AAPL", "MSFT", "NVDA", "AMD", "INTC",
+    "META", "GOOGL", "AMZN", "NFLX",
+    # High-beta / growth
+    "TSLA", "COIN", "MSTR", "SHOP", "SQ",
+    "UBER", "PYPL", "ROKU",
+    # Financials / Energy
+    "JPM", "BAC", "XOM", "CVX",
+]
+CRYPTO = [
+    # Top 5 by market cap
+    "BTC-USD", "ETH-USD", "BNB-USD", "XRP-USD", "SOL-USD",
+    # Large alts
+    "ADA-USD", "AVAX-USD", "DOT-USD", "LINK-USD", "MATIC-USD",
+    # Mid-cap established
+    "LTC-USD", "TRX-USD", "ETC-USD", "BCH-USD", "ATOM-USD",
+    # Mid-cap newer
+    "NEAR-USD", "ALGO-USD", "FIL-USD", "ICP-USD", "VET-USD",
+    "HBAR-USD", "THETA-USD", "GRT-USD", "ZEC-USD", "DASH-USD",
+    "APT-USD", "OP-USD",
+    # Meme coins
+    "DOGE-USD", "SHIB-USD", "PEPE-USD",
+    # Gaming / Metaverse
+    "SAND-USD", "MANA-USD", "ENJ-USD", "CHZ-USD",
+]
+FOREX = [
+    # Major pairs
+    "EURUSD=X", "GBPUSD=X", "USDJPY=X", "USDCHF=X",
+    # Commodity-linked
+    "AUDUSD=X", "USDCAD=X", "NZDUSD=X",
+    # Cross pairs (often more volatile)
+    "EURJPY=X", "GBPJPY=X", "EURGBP=X",
+    # Emerging
+    "USDMXN=X", "USDZAR=X",
+]
+PENNY = [
+    # Meme stocks
+    "GME", "AMC",
+    # High-retail-interest
+    "PLTR", "SOFI", "HOOD", "BBAI",
+    # Crypto miners (very volatile, 24/7 crypto correlation)
+    "MARA", "RIOT", "CLSK", "BTBT",
+    # Volatile EVs
+    "RIVN", "LCID", "NKLA",
+    # Speculative
+    "SNDL", "CLOV",
+]
 
 ALL_SYMBOLS = list(dict.fromkeys(STOCKS_ETF + CRYPTO + FOREX + PENNY))
 
-# Pair mappings for PairsTrading strategy
-PAIR_MAP = {"SPY": "QQQ", "QQQ": "SPY", "BTC-USD": "ETH-USD", "ETH-USD": "BTC-USD"}
+# Pair mappings for PairsTrading strategy — more pairs = more cointegration opportunities
+PAIR_MAP = {
+    # Equity ETFs
+    "SPY": "QQQ",    "QQQ": "IWM",    "IWM": "SPY",
+    "XLK": "XLF",   "XLF": "XLE",
+    "GLD": "SLV",    "SLV": "GLD",    "TLT": "HYG",   "HYG": "TLT",
+    # Crypto majors
+    "BTC-USD": "ETH-USD",  "ETH-USD": "SOL-USD",
+    "SOL-USD": "ADA-USD",  "ADA-USD": "DOT-USD",
+    "LINK-USD": "DOT-USD", "AVAX-USD": "SOL-USD",
+    "LTC-USD": "BCH-USD",  "BCH-USD": "ETC-USD",
+    # Big tech
+    "AAPL": "MSFT",  "MSFT": "GOOGL", "GOOGL": "AMZN",
+    "COIN": "MSTR",  "MARA": "RIOT",
+    # Commodities / macro
+    "XOM": "CVX",    "JPM": "BAC",
+}
 
 # Algorithm definitions:  id -> (name, category, strategy_class, symbols)
 # Tier 1: backed by validated academic strategies
@@ -67,35 +132,74 @@ ALGO_DEFS = {
         "category": "crypto",
         "tier": "TIER_1",
         "strategy": "FundingRateArbitrage",
-        "symbols": ["BTC-USD", "ETH-USD", "SOL-USD"],
+        # VWMA basis z-score — wide crypto coverage for mispricing
+        "symbols": [
+            "BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+            "ADA-USD", "AVAX-USD", "DOT-USD", "LINK-USD", "MATIC-USD",
+            "LTC-USD", "TRX-USD", "ATOM-USD", "NEAR-USD", "ALGO-USD",
+            "ETC-USD", "BCH-USD", "VET-USD", "HBAR-USD", "GRT-USD",
+        ],
     },
     "pairs-trading": {
         "name": "Pairs Trading (Cointegration)",
         "category": "stock",
         "tier": "TIER_1",
         "strategy": "PairsTrading",
-        "symbols": ["SPY", "BTC-USD"],
+        # Only symbols that have a partner in PAIR_MAP
+        "symbols": [
+            "SPY", "QQQ", "IWM", "XLK", "XLF", "XLE",
+            "GLD", "SLV", "TLT", "HYG",
+            "BTC-USD", "ETH-USD", "SOL-USD", "ADA-USD", "DOT-USD",
+            "LINK-USD", "AVAX-USD", "LTC-USD", "BCH-USD",
+            "AAPL", "MSFT", "GOOGL", "AMZN",
+            "COIN", "MSTR", "MARA", "RIOT",
+            "XOM", "CVX", "JPM", "BAC",
+        ],
     },
     "betting-against-beta": {
         "name": "Betting Against Beta",
         "category": "stock",
         "tier": "TIER_1",
         "strategy": "BettingAgainstBeta",
-        "symbols": ["AAPL", "MSFT", "NVDA", "META", "VTI"],
+        # Needs 200-bar history — large/mid caps only
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "AMD", "META",
+            "AMZN", "GOOGL", "NFLX", "SHOP", "PYPL",
+            "SPY", "QQQ", "VTI", "IWM", "XLF", "XLV",
+            "GLD", "TLT", "JPM", "BAC", "XOM",
+        ],
     },
     "flash-crash-reversal": {
         "name": "Flash Crash Reversal",
         "category": "crypto",
         "tier": "TIER_1",
         "strategy": "FlashCrashReversal",
-        "symbols": ["BTC-USD", "ETH-USD", "SOL-USD", "SPY", "QQQ"],
+        # Flash crashes happen most on volatile assets — widest possible net
+        "symbols": [
+            # Crypto — alts crash harder and faster
+            "BTC-USD", "ETH-USD", "SOL-USD", "AVAX-USD", "ADA-USD",
+            "LINK-USD", "DOT-USD", "MATIC-USD", "NEAR-USD", "ATOM-USD",
+            "DOGE-USD", "SHIB-USD", "PEPE-USD",
+            # High-beta stocks
+            "TSLA", "NVDA", "AMD", "COIN", "MSTR",
+            "MARA", "RIOT", "RIVN", "LCID", "NKLA",
+            # ETFs with known dip patterns
+            "SPY", "QQQ", "IWM", "ARKK",
+        ],
     },
     "quality-minus-junk": {
         "name": "Quality Minus Junk",
         "category": "stock",
         "tier": "TIER_1",
         "strategy": "QualityMinusJunk",
-        "symbols": ["AAPL", "MSFT", "NVDA", "META", "SPY", "QQQ"],
+        # Quality score — broad stock/ETF universe
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "META", "AMZN", "GOOGL",
+            "NFLX", "SHOP", "UBER", "PYPL",
+            "JPM", "BAC", "XOM", "CVX",
+            "SPY", "QQQ", "VTI", "IWM", "XLK", "XLF", "XLE",
+            "GLD", "TLT",
+        ],
     },
     # --- TIER 1 MEME COIN STRATEGY ---
     "meme-bollinger-mean-rev": {
@@ -103,7 +207,12 @@ ALGO_DEFS = {
         "category": "meme",
         "tier": "TIER_1",
         "strategy": "BollingerMeanReversion",
-        "symbols": ["DOGE-USD", "SHIB-USD", "PEPE-USD"],
+        # Meme + high-volatility coins — Bollinger overshoots on these regularly
+        "symbols": [
+            "DOGE-USD", "SHIB-USD", "PEPE-USD",
+            "SAND-USD", "MANA-USD", "CHZ-USD", "ENJ-USD",
+            "NEAR-USD", "ALGO-USD", "VET-USD",
+        ],
     },
     # --- SCOUT ALGORITHMS (supplementary, simple TA) ---
     "meme-scanner-live": {
@@ -111,35 +220,64 @@ ALGO_DEFS = {
         "category": "meme",
         "tier": "SCOUT",
         "strategy": "MomentumVolumeSpike",
-        "symbols": ["DOGE-USD", "SHIB-USD"],
+        "symbols": [
+            "DOGE-USD", "SHIB-USD", "PEPE-USD",
+            "SAND-USD", "MANA-USD", "CHZ-USD",
+            "TRX-USD", "HBAR-USD", "VET-USD",
+        ],
     },
     "penny-tracker-live": {
         "name": "Penny Stock Scout",
         "category": "penny",
         "tier": "SCOUT",
         "strategy": "VolumeBreakout",
-        "symbols": ["GME", "AMC", "PLTR", "SOFI", "HOOD"],
+        "symbols": [
+            "GME", "AMC", "PLTR", "SOFI", "HOOD", "BBAI",
+            "MARA", "RIOT", "CLSK", "BTBT",
+            "RIVN", "LCID", "NKLA",
+            "SNDL", "CLOV",
+        ],
     },
     "forex-scanner-live": {
         "name": "Forex MA Scout",
         "category": "forex",
         "tier": "SCOUT",
         "strategy": "MACrossover",
-        "symbols": ["EURUSD=X", "GBPUSD=X", "USDJPY=X"],
+        "symbols": [
+            "EURUSD=X", "GBPUSD=X", "USDJPY=X", "USDCHF=X",
+            "AUDUSD=X", "USDCAD=X", "NZDUSD=X",
+            "EURJPY=X", "GBPJPY=X", "EURGBP=X",
+            "USDMXN=X", "USDZAR=X",
+        ],
     },
     "crypto-momentum-scout": {
         "name": "Crypto RSI Scout",
         "category": "crypto",
         "tier": "SCOUT",
         "strategy": "RSIOversold",
-        "symbols": ["BTC-USD", "ETH-USD", "SOL-USD", "DOGE-USD", "XRP-USD", "BNB-USD"],
+        # Maximum crypto coverage for RSI oversold — 24/7 market
+        "symbols": [
+            "BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+            "ADA-USD", "AVAX-USD", "DOT-USD", "LINK-USD", "MATIC-USD",
+            "LTC-USD", "TRX-USD", "ETC-USD", "BCH-USD", "ATOM-USD",
+            "NEAR-USD", "ALGO-USD", "FIL-USD", "VET-USD", "HBAR-USD",
+            "THETA-USD", "GRT-USD", "ZEC-USD", "DOGE-USD", "SHIB-USD",
+            "SAND-USD", "MANA-USD", "APT-USD",
+        ],
     },
     "volume-spike-scout": {
         "name": "Volume Spike Scout",
         "category": "crypto",
         "tier": "SCOUT",
         "strategy": "VolumeSpike",
-        "symbols": ["BTC-USD", "ETH-USD", "SOL-USD", "DOGE-USD", "SHIB-USD"],
+        # Volume spikes on mid-alts are extremely common — large list pays off
+        "symbols": [
+            "BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+            "ADA-USD", "AVAX-USD", "DOT-USD", "LINK-USD", "MATIC-USD",
+            "LTC-USD", "TRX-USD", "ETC-USD", "ATOM-USD", "NEAR-USD",
+            "DOGE-USD", "SHIB-USD", "PEPE-USD",
+            "SAND-USD", "MANA-USD", "CHZ-USD", "VET-USD", "HBAR-USD",
+        ],
     },
 }
 
@@ -538,6 +676,21 @@ def fetch_symbol_data(symbol: str) -> pd.DataFrame | None:
 # Main Scanner
 # ---------------------------------------------------------------------------
 
+def load_scan_runs(path: Path, max_runs: int = 100) -> list:
+    """Load scan_runs.json, trimmed to max_runs newest entries."""
+    runs = load_json(path, [])
+    if not isinstance(runs, list):
+        runs = []
+    return runs[-max_runs:]
+
+
+def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
+    """Append a scan run entry and keep only the last max_runs."""
+    runs = load_scan_runs(path, max_runs)
+    runs.append(entry)
+    save_json(path, runs[-max_runs:])
+
+
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 60)
@@ -546,12 +699,14 @@ def run_scanner() -> int:
     print("  Scout:  5 supplementary TA signals")
     print("=" * 60)
     now = datetime.now(timezone.utc)
+    scan_start = now
     print(f"Timestamp: {now.strftime('%Y-%m-%d %H:%M:%S UTC')}")
     print()
 
     live_path = DATA_DIR / "live_competition.json"
     active_path = DATA_DIR / "active_picks.json"
     audit_path = DATA_DIR / "audit_log.json"
+    runs_path = DATA_DIR / "scan_runs.json"
 
     # Load or initialize state
     live = load_json(live_path, {})
@@ -655,7 +810,17 @@ def run_scanner() -> int:
             print(f"  ⚠ Skipped {sym} (fetch failed or <20 bars)")
     if not data:
         print("No data available. Exiting without changes.")
-        append_audit(audit_path, {"timestamp": now.isoformat(), "event": "SCAN_FAILED", "reason": "No data"})
+        elapsed = (datetime.now(timezone.utc) - scan_start).total_seconds()
+        save_scan_run(runs_path, {
+            "timestamp": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "status": "FAILED",
+            "runtime_sec": round(elapsed, 1),
+            "symbols_scanned": 0,
+            "signals_found": 0,
+            "new_picks": 0,
+            "total_active_picks": 0,
+            "signal_details": [],
+        })
         return 0
     print(f"  Fetched {len(data)} symbols")
     print()
@@ -754,10 +919,6 @@ def run_scanner() -> int:
 
     if signals_found == 0:
         print("  No entry signals met threshold.")
-        append_audit(audit_path, {
-            "timestamp": now.isoformat(), "event": "SCAN_COMPLETE",
-            "reason": "no signals met threshold", "newPicks": 0,
-        })
 
     # Persist
     live["competition"]["lastUpdated"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -778,6 +939,36 @@ def run_scanner() -> int:
         "auditTrail": [],
         "lastUpdated": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "note": "v2: 5 Tier 1 academic strategies + 5 Scout supplementary signals.",
+    })
+
+    # Write scan run summary for Jobs Log tab
+    elapsed = (datetime.now(timezone.utc) - scan_start).total_seconds()
+    total_active = sum(len(a.get("activePicks", [])) for a in live["algorithms"])
+    signal_details = []
+    for a in live["algorithms"]:
+        for sig_entry in [e for e in load_json(audit_path, [])
+                          if e.get("timestamp", "").startswith(now.strftime("%Y-%m-%dT%H:%M"))
+                          and e.get("algorithm") == a["id"]]:
+            already_held = sig_entry.get("symbol") in {p["symbol"] for p in a.get("activePicks", [])}
+            signal_details.append({
+                "algorithm": a["id"],
+                "algorithmName": a.get("name", ""),
+                "tier": a.get("tier", "?"),
+                "symbol": sig_entry.get("symbol", ""),
+                "reason": sig_entry.get("reason", ""),
+                "new": any(p["symbol"] == sig_entry.get("symbol") and
+                           p.get("entryDate", "").startswith(now.strftime("%Y-%m-%dT%H:%M"))
+                           for p in a.get("activePicks", [])),
+            })
+    save_scan_run(runs_path, {
+        "timestamp": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "status": "COMPLETE",
+        "runtime_sec": round(elapsed, 1),
+        "symbols_scanned": len(data),
+        "signals_found": signals_found,
+        "new_picks": len(new_picks_flat),
+        "total_active_picks": total_active,
+        "signal_details": signal_details,
     })
 
     print()

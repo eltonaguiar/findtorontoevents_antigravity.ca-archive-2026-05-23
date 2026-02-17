@@ -136,32 +136,109 @@ jobs:
           print(f"\n✅ Deployed {uploaded} files to torontoevent.net")
           PYEOF
 
+      - name: Deploy to findtorontoevents.ca (50webs) via FTP
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+        run: |
+          python - <<'PYEOF'
+          import ftplib, os
+          from pathlib import Path
+
+          host = os.environ.get("FTP_HOST", "")
+          user = os.environ.get("FTP_USER", "")
+          pwd  = os.environ.get("FTP_PASS", "")
+
+          if not all([host, user, pwd]):
+              print("⚠️  FTP credentials not set for findtorontoevents.ca, skipping")
+              exit(0)
+
+          src = Path("deploy_riseoftheclaw")
+
+          print(f"🔌 Connecting to {host} (findtorontoevents.ca / 50webs)...")
+          ftp = ftplib.FTP(host)
+          ftp.login(user, pwd)
+          print("✅ Connected")
+
+          # 50webs path is /findtorontoevents.ca/ for site root
+          SITE_ROOT = "findtorontoevents.ca"
+
+          def ensure_dir(ftp, remote_dir):
+              ftp.cwd("/")
+              for part in remote_dir.split("/"):
+                  if not part: continue
+                  try:
+                      ftp.cwd(part)
+                  except:
+                      try:
+                          ftp.mkd(part)
+                          ftp.cwd(part)
+                      except Exception as e:
+                          print(f"  ⚠ mkd {part}: {e}")
+                          return False
+              return True
+
+          def upload(ftp, local_path, remote_path):
+              parts = remote_path.split("/")
+              d = "/".join(parts[:-1])
+              if d:
+                  ensure_dir(ftp, d)
+              else:
+                  ftp.cwd("/")
+              with open(local_path, "rb") as f:
+                  ftp.storbinary(f"STOR {parts[-1]}", f)
+              print(f"  📤 {remote_path}")
+
+          uploaded = 0
+
+          # Upload main HTML to site root
+          upload(ftp, src / "riseoftheclaw.html", f"{SITE_ROOT}/riseoftheclaw.html")
+          uploaded += 1
+
+          # Upload CSS, JS, data subdirectories
+          for subdir in ["css", "js", "data"]:
+              subpath = src / "riseoftheclaw" / subdir
+              if subpath.exists():
+                  for f in subpath.glob("*"):
+                      upload(ftp, f, f"{SITE_ROOT}/riseoftheclaw/{subdir}/{f.name}")
+                      uploaded += 1
+
+          ftp.quit()
+          print(f"\n✅ Deployed {uploaded} files to findtorontoevents.ca (50webs)")
+          PYEOF
+
       - name: Verify deployment
         run: |
-          echo "✅ Checking torontoevent.net deployment..."
+          echo "✅ Checking deployments..."
           sleep 10
 
           status=$(curl -o /dev/null -s -w "%{http_code}" "https://torontoevent.net/riseoftheclaw.html?_=${GITHUB_RUN_NUMBER}")
-          echo "Main page status: $status"
+          echo "torontoevent.net status: $status"
+
+          status2=$(curl -o /dev/null -s -w "%{http_code}" "https://findtorontoevents.ca/riseoftheclaw.html?_=${GITHUB_RUN_NUMBER}")
+          echo "findtorontoevents.ca status: $status2"
 
           if [ "$status" = "200" ]; then
             echo "✅ Rise of the Claw live on torontoevent.net!"
           else
-            echo "⚠️ Page returned $status (may need time to propagate)"
+            echo "⚠️ torontoevent.net returned $status"
+          fi
+          if [ "$status2" = "200" ]; then
+            echo "✅ Rise of the Claw live on findtorontoevents.ca!"
+          else
+            echo "⚠️ findtorontoevents.ca returned $status2 (may need time)"
           fi
 
       - name: Summary
         run: |
-          echo "## 🎉 [torontoevent.net] Rise of the Claw Deployed" >> $GITHUB_STEP_SUMMARY
+          echo "## 🎉 Rise of the Claw Deployed" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Live URL:** https://torontoevent.net/riseoftheclaw.html" >> $GITHUB_STEP_SUMMARY
+          echo "| Site | URL |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|" >> $GITHUB_STEP_SUMMARY
+          echo "| **Primary** | https://findtorontoevents.ca/riseoftheclaw.html |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Mirror** | https://torontoevent.net/riseoftheclaw.html |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Deployment Time:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
+          echo "**Deployed:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Deployment Target:** FTP → torontoevent.net (GoDaddy)" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Files Deployed:**" >> $GITHUB_STEP_SUMMARY
-          echo "- Main dashboard HTML → /riseoftheclaw.html" >> $GITHUB_STEP_SUMMARY
-          echo "- CSS → /riseoftheclaw/css/" >> $GITHUB_STEP_SUMMARY
-          echo "- JavaScript → /riseoftheclaw/js/" >> $GITHUB_STEP_SUMMARY
-          echo "- Data files → /riseoftheclaw/data/" >> $GITHUB_STEP_SUMMARY
+          echo "**Files:** HTML, CSS, JS (incl. jobs-log.js), data/live_competition.json, data/scan_runs.json" >> $GITHUB_STEP_SUMMARY
