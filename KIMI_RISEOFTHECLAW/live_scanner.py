@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v5.8
+KIMI Rise of the Claw - Live Market Scanner v5.9
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -105,6 +105,7 @@ REGIME_BIAS = {
     "options-flow-scout":      "mean_rev",   # contrarian — fires in fear/bear regimes
     "intermarket-flow-scout":  "trend",      # v5.3 — risk-on = trend confirmation
     "vwap-reversion-scout":    "mean_rev",   # v5.6 — institutional fair value reversion
+    "volume-anomaly-scout":    "both",       # v5.9 — volume anomaly (regime-agnostic)
 }
 
 # Symbols with high earnings-event risk — excluded within 3 days of earnings
@@ -661,6 +662,19 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v5.9 — Volume anomaly / institutional accumulation detector
+    "volume-anomaly-scout": {
+        "name": "Volume Anomaly Accumulation Detector",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "VolumeAnomalyDetector",
+        # Liquid symbols where institutional volume patterns are most visible
+        "symbols": [
+            "SPY", "QQQ", "AAPL", "MSFT", "NVDA", "AMD", "META",
+            "TSLA", "AMZN", "GOOGL", "JPM", "COIN", "MSTR",
+            "GLD", "TLT", "HYG", "XLK", "XLF",
         ],
     },
     # v5.6 — VWAP reversion (institutional fair value mean-reversion)
@@ -1348,6 +1362,51 @@ def signal_gap_and_go(symbol: str, df: pd.DataFrame, _all_data: dict, drought: i
     return None, ""
 
 
+def signal_anomaly_detector(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """Anomaly Detection: unusual volume Z-score + muted price reaction = accumulation.
+    Scout: volume outlier with price absorption signals institutional buying.
+    v5.9: Z-score based — volume Z>2.5σ + close in upper 40% of range = BUY."""
+    close = df["Close"]
+    if len(close) < 21 or "Volume" not in df.columns:
+        return None, ""
+
+    volume = df["Volume"]
+    high   = df["High"] if "High" in df.columns else close
+    low    = df["Low"]  if "Low"  in df.columns else close
+
+    # Volume Z-score: how unusual is today's volume vs 20d mean/std
+    vol_series = volume.astype(float).replace(0, np.nan).dropna()
+    if len(vol_series) < 21:
+        return None, ""
+    vol_mean = float(vol_series.rolling(20).mean().iloc[-1])
+    vol_std  = float(vol_series.rolling(20).std().iloc[-1])
+    if vol_mean <= 0 or vol_std <= 0 or np.isnan(vol_std):
+        return None, ""
+    vol_z = (float(vol_series.iloc[-1]) - vol_mean) / vol_std
+
+    # Price return Z-score: how unusual is today's return
+    ret = close.pct_change()
+    ret_std = float(ret.rolling(20).std().iloc[-1])
+    ret_mean = float(ret.rolling(20).mean().iloc[-1])
+    if ret_std <= 0 or np.isnan(ret_std):
+        return None, ""
+    ret_z = (float(ret.iloc[-1]) - ret_mean) / ret_std
+
+    # Anomaly: very high volume but muted price + close in upper range
+    # = institutional absorption (they're buying into volume without driving price)
+    vol_threshold = max(2.5 - drought * 0.2, 1.8)
+    day_range = float(high.iloc[-1] - low.iloc[-1]) if "High" in df.columns else 0.0
+    close_pos = ((float(close.iloc[-1]) - float(low.iloc[-1])) / day_range
+                 if day_range > 0 else 0.5)
+
+    if vol_z > vol_threshold and ret_z > -1.5 and close_pos > 0.40:
+        return "BUY", (
+            f"Volume anomaly: vol_z={vol_z:.1f}σ, ret_z={ret_z:.1f}σ, "
+            f"close_pos={close_pos:.2f} — absorption/accumulation pattern"
+        )
+    return None, ""
+
+
 def signal_vwap_reversion(symbol: str, df: pd.DataFrame, all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """VWAP Reversion: price below 20-day rolling VWAP → institutional support buying.
     Scout: market-microstructure signal — Goldman, Jane Street all buy below VWAP.
@@ -1760,6 +1819,8 @@ SIGNAL_FUNCS = {
     "intermarket-flow-scout": signal_intermarket_flow,       # v5.3 new
     # v5.6 new
     "vwap-reversion-scout":   signal_vwap_reversion,         # v5.6 new
+    # v5.9 new
+    "volume-anomaly-scout":   signal_anomaly_detector,        # v5.9 new
 }
 
 
@@ -2509,10 +2570,10 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v5.8")
-    print("  30 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v5.8 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS")
+    print("KIMI Rise of the Claw - Live Market Scanner v5.9")
+    print("  31 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v5.9 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now

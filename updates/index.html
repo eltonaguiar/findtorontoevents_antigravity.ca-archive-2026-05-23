@@ -272,6 +272,29 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v5.9: Volume Anomaly Detector -->
+<div class="update-entry" style="--dot-color: #ef4444;" data-tags="riseoftheclaw,anomalyDetection,volumeZScore,institutionalAccumulation,microstructure" data-category="stocks" data-types="feature,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Feature</span>
+    Rise of the Claw v5.9: Volume Anomaly + Institutional Accumulation Detector (31st Algorithm)
+  </div>
+  <div class="update-body">
+    <p>Added Z-score based anomaly detection for unusual volume + price patterns. When volume is 2.5+ standard deviations above average but price doesn't plunge (absorption), it's the signature of institutional accumulation.</p>
+    <h4>Signal Logic</h4>
+    <ul>
+      <li><strong>Volume Z-score:</strong> <code>(today_vol - 20d_mean) / 20d_std</code> — fires at Z &gt; 2.5σ</li>
+      <li><strong>Price reaction filter:</strong> return Z-score &gt; −1.5σ (price not collapsing)</li>
+      <li><strong>Microstructure confirmation:</strong> close in top 40%+ of day's candle range</li>
+      <li><strong>Interpretation:</strong> large volume absorbed without price decline = institution buying into weakness</li>
+    </ul>
+    <h4>Why This Works</h4>
+    <p>Institutions can't hide their volume — 10M share buys leave statistical footprints. High volume + muted price = price absorption = they're accumulating before the move. Classic "smart money" detection used by quant hedge funds.</p>
+    <h4>Coverage</h4>
+    <p>18 liquid symbols: SPY, QQQ, AAPL, MSFT, NVDA, AMD, META, TSLA, AMZN, GOOGL, JPM, COIN, MSTR, GLD, TLT, HYG, XLK, XLF. <strong>System now at 31 algorithms.</strong></p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v5.7+v5.8: Vol Targeting + Sector RS -->
 <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="riseoftheclaw,volatilityTargeting,sectorRotation,relativeStrength,riskManagement,institutionalGrade" data-category="stocks" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>
