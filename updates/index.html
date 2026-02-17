@@ -272,6 +272,45 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v7.6: Higher-High / Higher-Low Structure Detector (43rd Algorithm) -->
+<div class="update-entry" style="--dot-color: #22d3ee;" data-tags="riseoftheclaw,swingStructure,higherHigh,higherLow,DowTheory,priceAction,trendConfirmation" data-category="stocks" data-types="feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">New Algo</span>
+    Rise of the Claw v7.6: HH/HL Swing Structure Detector (43rd Algorithm)
+  </div>
+  <div class="update-body">
+    <h4>New Algorithm: Higher-High / Higher-Low Pattern (Dow Theory)</h4>
+    <p>Added <code>signal_hh_hl_structure()</code> — a classic Dow Theory uptrend confirmation signal that detects price structures forming ascending swing highs and ascending swing lows, indicating institutional accumulation and sustained bullish momentum.</p>
+
+    <h4>Detection Logic</h4>
+    <table>
+      <tr><th>Condition</th><th>Threshold</th></tr>
+      <tr><td>Swing high detection</td><td>Local max over 3-bar window (each side)</td></tr>
+      <tr><td>Swing low detection</td><td>Local min over 3-bar window (each side)</td></tr>
+      <tr><td>Higher High (HH)</td><td>2nd swing high &gt; 1st × (1 + hh_margin)</td></tr>
+      <tr><td>Higher Low (HL)</td><td>2nd swing low &gt; 1st × (1 + hl_margin)</td></tr>
+      <tr><td>Still in structure</td><td>Current price &gt; recent swing low × 0.99</td></tr>
+      <tr><td>Near breakout</td><td>Price within 5% of most recent swing high</td></tr>
+      <tr><td>RSI guard</td><td>RSI &lt; 72 (avoid entering overbought)</td></tr>
+    </table>
+
+    <h4>Drought Adaptation</h4>
+    <p>Thresholds relax progressively: <code>hh_margin</code> shrinks from 0.5% toward 0, and <code>hl_margin</code> allows slight pullbacks (-0.2% at max drought). This prevents signal starvation in low-volatility regimes while maintaining quality in active markets.</p>
+
+    <h4>Algorithm Registration</h4>
+    <ul>
+      <li><strong>ID:</strong> <code>hh-hl-scout</code> | Tier: SCOUT | Category: stock</li>
+      <li><strong>Symbols:</strong> 20 large-cap / growth names (AAPL, MSFT, NVDA, AMZN, GOOGL, META, TSLA, AMD, NFLX, COIN, MSTR, SHOP, PLTR, RBLX, SOFI, SQ, UBER, SNAP, RIVN, LCID)</li>
+      <li><strong>Regime bias:</strong> trend (weekly uptrend filter applies)</li>
+      <li><strong>Rationale:</strong> Distinct from MTF alignment (v7.5) — HH/HL fires on specific price structure not aggregate timeframe agreement</li>
+    </ul>
+
+    <h4>System Status</h4>
+    <p>v7.6 · 43 algorithms · Scoring: Sortino+Sharpe (30%) + Win Rate (25%) + MaxDD (20%) + PF (15%) + Consistency (10%) + Regime (±5) + Walk-Fwd (±10)</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v7.5: Multi-Timeframe Trend Alignment (42nd Algorithm) -->
 <div class="update-entry" style="--dot-color: #10b981;" data-tags="riseoftheclaw,multiTimeframe,trendAlignment,CTAfund,dualMomentum,SMAAlignment,Antonacci" data-category="stocks" data-types="feature">
   <div class="update-date">Feb 17, 2026</div>

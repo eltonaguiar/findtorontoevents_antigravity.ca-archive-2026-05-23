@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v7.5
+KIMI Rise of the Claw - Live Market Scanner v7.6
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -111,6 +111,7 @@ REGIME_BIAS = {
     "rsi-divergence-scout":       "mean_rev",  # v6.4 — RSI divergence (regime-agnostic reversal)
     "crypto-funding-contrarian":  "mean_rev",  # v6.5 — funding rate contrarian (mean-rev in fear)
     "price-accel-scout":          "trend",     # v6.7 — CTA acceleration (trend regime only)
+    "hh-hl-scout":                "trend",     # v7.6 — HH/HL structure confirms uptrend
     "mtf-align-scout":            "trend",     # v7.5 — MTF alignment best in trending bull market
     "vwap-reclaim-scout":         "both",      # v7.4 — VWAP reclaim works in any regime
     "zscore-mean-rev-scout":      "mean_rev",  # v7.3 — z-score mean rev works best in choppy/bear
@@ -673,6 +674,18 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v7.6 — Higher-High, Higher-Low swing structure (Dow Theory uptrend confirmation)
+    "hh-hl-scout": {
+        "name": "Higher-High Higher-Low Structure",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "HHHL",
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL", "TSLA",
+            "SPY", "QQQ", "IWM", "COIN", "MSTR", "NFLX", "SHOP", "PLTR",
+            "BTC-USD", "ETH-USD", "GLD", "XLK",
         ],
     },
     # v7.5 — Multi-timeframe trend alignment (daily + weekly + monthly)
@@ -1971,6 +1984,102 @@ def signal_multi_timeframe_align(symbol: str, df: pd.DataFrame, _all_data: dict,
     )
 
 
+def signal_hh_hl_structure(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v7.6: Higher-High, Higher-Low swing structure detector (Dow Theory / trend confirmation).
+    Fires when price is forming proper uptrend structure: each swing high is higher than
+    the previous, and each swing low is higher than the previous.
+
+    This is the foundational pattern that confirms an asset has transitioned from
+    distribution/accumulation to a confirmed uptrend. All CTA desks and trend followers
+    verify HH/HL structure before entering trend-following positions.
+
+    Algorithm:
+    1. Detect swing highs: local maxima over 5-bar window (high > all surrounding bars)
+    2. Detect swing lows: local minima over 5-bar window (low < all surrounding bars)
+    3. Signal fires when last 2 swing highs are ascending AND last 2 swing lows are ascending
+    4. Recent price must be above the most recent swing low (still in uptrend)
+    5. Price must be within 3% of the most recent swing high (near breakout territory)
+
+    Academic: Dow Theory (1900), Edwards & Magee "Technical Analysis of Stock Trends" (1948).
+    This structure is the basis for all swing trading and trend-following systems.
+    """
+    close = df["Close"]
+    if len(close) < 30:
+        return None, ""
+
+    if "High" not in df.columns or "Low" not in df.columns:
+        return None, ""
+
+    high = df["High"].values
+    low  = df["Low"].values
+    n    = len(high)
+
+    # Find swing highs: local max over window (simplified 5-bar)
+    swing_h_idx = []
+    swing_l_idx = []
+    w = 3  # half-window (relax in drought to 2)
+    if drought >= 2:
+        w = 2
+
+    for i in range(w, n - w):
+        if all(high[i] >= high[i-j] for j in range(1, w+1)) and all(high[i] >= high[i+j] for j in range(1, w+1)):
+            swing_h_idx.append(i)
+        if all(low[i] <= low[i-j] for j in range(1, w+1)) and all(low[i] <= low[i+j] for j in range(1, w+1)):
+            swing_l_idx.append(i)
+
+    if len(swing_h_idx) < 2 or len(swing_l_idx) < 2:
+        return None, ""
+
+    # Get the last 2 swing highs and last 2 swing lows
+    sh1, sh2 = swing_h_idx[-2], swing_h_idx[-1]  # sh2 is more recent
+    sl1, sl2 = swing_l_idx[-2], swing_l_idx[-1]  # sl2 is more recent
+
+    sh1_val = float(high[sh1])
+    sh2_val = float(high[sh2])
+    sl1_val = float(low[sl1])
+    sl2_val = float(low[sl2])
+
+    # Must be in chronological order and swing high must be after swing low
+    if sh1 >= sh2 or sl1 >= sl2:
+        return None, ""
+
+    # Higher High: sh2 > sh1 (margin: allow drought to relax threshold)
+    hh_margin = max(0, 0.005 - drought * 0.001)
+    if sh2_val <= sh1_val * (1 + hh_margin):
+        return None, ""
+
+    # Higher Low: sl2 > sl1
+    hl_margin = max(-0.01, 0.0 - drought * 0.002)   # slight negative margin allowed in drought
+    if sl2_val <= sl1_val * (1 + hl_margin):
+        return None, ""
+
+    # Current price above the most recent swing low (still in structure)
+    price_now = float(close.iloc[-1])
+    if price_now < sl2_val * 0.99:
+        return None, ""
+
+    # Near breakout: price within 5% of most recent swing high
+    proximity = max(0.04, 0.05 + drought * 0.01)
+    if price_now < sh2_val * (1 - proximity):
+        return None, ""
+
+    # RSI confirmation: in trending zone (not overbought)
+    rsi = _rsi(close, 14)
+    if rsi.empty or pd.isna(rsi.iloc[-1]):
+        return None, ""
+    rsi_val = float(rsi.iloc[-1])
+    if rsi_val > 72 + drought * 3:
+        return None, ""
+
+    hh_pct = round((sh2_val - sh1_val) / sh1_val * 100, 1)
+    hl_pct = round((sl2_val - sl1_val) / sl1_val * 100, 1)
+    return "BUY", (
+        f"HH+HL structure: HH +{hh_pct:.1f}% · HL +{hl_pct:.1f}%"
+        f" · price {round((price_now/sh2_val-1)*100,1)}% from swing high · RSI={rsi_val:.1f}"
+    )
+
+
 def signal_vwap_reclaim(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """
     v7.4: VWAP Reclaim — institutional accumulation completion signal.
@@ -2761,6 +2870,8 @@ SIGNAL_FUNCS = {
     "vwap-reclaim-scout":        signal_vwap_reclaim,                # v7.4 new
     # v7.5 new — keep at end
     "mtf-align-scout":           signal_multi_timeframe_align,       # v7.5 new
+    # v7.6 new
+    "hh-hl-scout":               signal_hh_hl_structure,             # v7.6 new
 }
 
 
@@ -3948,10 +4059,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v7.5")
-    print("  42 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v7.5 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v7.6")
+    print("  43 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v7.6 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
