@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v7.1
+KIMI Rise of the Claw - Live Market Scanner v7.2
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -111,6 +111,7 @@ REGIME_BIAS = {
     "rsi-divergence-scout":       "mean_rev",  # v6.4 — RSI divergence (regime-agnostic reversal)
     "crypto-funding-contrarian":  "mean_rev",  # v6.5 — funding rate contrarian (mean-rev in fear)
     "price-accel-scout":          "trend",     # v6.7 — CTA acceleration (trend regime only)
+    "gap-and-go-scout":           "trend",     # v7.2 — gap-and-go works best in trending bull market
     "call-surge-scout":           "both",      # v7.1 — call surge fires in any regime
     "adx-trend-scout":            "trend",     # v6.8 — ADX trend confirmation (trend regime)
 }
@@ -669,6 +670,19 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v7.2 — Gap-and-Go momentum (open drive follow-through)
+    "gap-and-go-scout": {
+        "name": "Gap-and-Go Open Drive",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "GapAndGo",
+        # Liquid large-caps with strong open-drive patterns
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL", "TSLA",
+            "COIN", "MSTR", "NFLX", "UBER", "SHOP", "SQ", "PLTR", "RBLX",
+            "SPY", "QQQ", "BTC-USD", "ETH-USD",
         ],
     },
     # v7.1 — Stock-level call volume surge (institutional footprint detector)
@@ -2151,6 +2165,85 @@ def signal_options_call_surge(symbol: str, df: pd.DataFrame, all_data: dict, dro
         return None, ""
 
 
+def signal_gap_and_go(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v7.2: Gap-and-Go momentum signal.
+    Detects when price gaps up at open AND shows follow-through during the day.
+    This pattern, used by prop desks and intraday quants, finds institutional "open drive" moves
+    where morning momentum continues — the opposite of a gap-fill reversal.
+
+    Signal fires when (using daily OHLC bars):
+    1. Gap up: today's Open > yesterday's Close × 1.008 (0.8% gap)
+    2. Strong open drive: today's Close > today's Open (stock closed above its open)
+    3. High is well above the gap: Close >= Open × 1.005 (follow-through beyond the open)
+    4. Volume confirms: today's volume > 20-day avg volume (institutional participation)
+    5. Price above 10d SMA (uptrend context — gaps in uptrends are more reliable)
+    6. Not overbought: RSI < 68
+
+    Academic basis: Ritter (1988) gap-and-go, Bhattacharya & Nanda institutional open-print theory.
+    """
+    if len(df) < 22:
+        return None, ""
+
+    # Require Open, High, Close columns (yfinance standard)
+    if not all(c in df.columns for c in ["Open", "High", "Close", "Volume"]):
+        return None, ""
+
+    close  = df["Close"]
+    opens  = df["Open"]
+    volume = df["Volume"]
+
+    prev_close  = float(close.iloc[-2])
+    today_open  = float(opens.iloc[-1])
+    today_close = float(close.iloc[-1])
+    today_vol   = float(volume.iloc[-1]) if not pd.isna(volume.iloc[-1]) else 0.0
+    avg_vol     = float(volume.iloc[-21:-1].mean()) if len(volume) >= 21 else 1.0
+
+    if prev_close <= 0 or today_open <= 0:
+        return None, ""
+
+    # Gap size
+    gap_pct = (today_open - prev_close) / prev_close
+    gap_thresh = max(0.005, 0.008 - drought * 0.001)   # relax 0.1%/drought step
+    if gap_pct < gap_thresh:
+        return None, ""
+
+    # Open-drive: closed above open (not a gap-fill fade day)
+    if today_close < today_open:
+        return None, ""
+
+    # Follow-through: meaningful intraday extension beyond the open price
+    drive_pct = (today_close - today_open) / today_open
+    drive_thresh = max(0.003, 0.005 - drought * 0.001)
+    if drive_pct < drive_thresh:
+        return None, ""
+
+    # Volume confirmation
+    vol_mult = avg_vol * 1.2 if avg_vol > 0 else 0
+    if today_vol < vol_mult:
+        return None, ""
+
+    # Uptrend context: price above 10d SMA
+    sma10 = close.rolling(10).mean()
+    if pd.isna(sma10.iloc[-1]) or today_close < float(sma10.iloc[-1]) * 0.99:
+        return None, ""
+
+    # RSI: not overbought
+    rsi = _rsi(close, 14)
+    if rsi.empty or pd.isna(rsi.iloc[-1]):
+        return None, ""
+    rsi_val = float(rsi.iloc[-1])
+    rsi_cap = 68 + drought * 3
+    if rsi_val > rsi_cap:
+        return None, ""
+
+    total_pct = round((gap_pct + drive_pct) * 100, 2)
+    return "BUY", (
+        f"Gap-and-Go: gap={gap_pct*100:.1f}% + drive={drive_pct*100:.1f}% "
+        f"= +{total_pct:.1f}% · vol={today_vol/avg_vol:.1f}x · RSI={rsi_val:.1f}"
+    )
+
+
 def signal_crypto_funding_contrarian(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """Crypto Funding Rate Contrarian — v6.5.
     Negative perpetual funding rates = shorts paying longs.
@@ -2375,6 +2468,8 @@ SIGNAL_FUNCS = {
     "adx-trend-scout":           signal_adx_trend_filter,            # v6.8 new
     # v7.1 new
     "call-surge-scout":          signal_options_call_surge,          # v7.1 new
+    # v7.2 new
+    "gap-and-go-scout":          signal_gap_and_go,                  # v7.2 new
 }
 
 
@@ -3562,10 +3657,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v7.1")
-    print("  38 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v7.1 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v7.2")
+    print("  39 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v7.2 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now

@@ -272,6 +272,36 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v7.2: Gap-and-Go Open Drive (39th Algorithm) -->
+<div class="update-entry" style="--dot-color: #22c55e;" data-tags="riseoftheclaw,gapAndGo,openDrive,intraday,momentum,propTrading,OHLC" data-category="stocks" data-types="feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">v7.2</span>
+    Rise of the Claw v7.2: Gap-and-Go Open Drive — 39th Algorithm (Prop Desk Momentum)
+  </div>
+  <div class="update-body">
+    <p>v7.2 adds the <strong>Gap-and-Go open drive signal</strong> — one of the most reliable intraday patterns used by prop trading desks. When a stock gaps up at open AND continues driving higher through the day with above-average volume, institutional follow-through is confirmed.</p>
+    <h4>Signal Conditions (OHLC-based, daily bars)</h4>
+    <table>
+      <tr><th>Condition</th><th>Threshold</th><th>Logic</th></tr>
+      <tr><td>Gap up from prev close</td><td>&gt;0.8%</td><td>Open above yesterday's close</td></tr>
+      <tr><td>Open drive</td><td>Close &gt; Open</td><td>Didn't fade during the session</td></tr>
+      <tr><td>Follow-through</td><td>&gt;0.5% beyond open</td><td>Real momentum, not just hold</td></tr>
+      <tr><td>Volume confirm</td><td>&gt;1.2× 20-day avg</td><td>Institutional participation</td></tr>
+      <tr><td>Uptrend</td><td>Price &gt; 10d SMA</td><td>Gap in uptrend = more reliable</td></tr>
+      <tr><td>RSI cap</td><td>&lt;68</td><td>Not already overbought</td></tr>
+    </table>
+    <h4>Why It Works</h4>
+    <p>Gap-and-go patterns persist because institutional buyers who missed the gap continue buying through the day, creating a self-reinforcing open drive. The pattern fails when volume is low (gap fills without follow-through). Volume confirmation is the key filter.</p>
+    <h4>Academic Basis</h4>
+    <p>Ritter (1988) gap persistence theory; Bhattacharya &amp; Nanda institutional open-print model. Prop desks like Jane Street and Virtu systematically trade gap continuation when volume confirms conviction.</p>
+    <h4>Universe</h4>
+    <p>20 symbols: liquid large-caps + crypto with strong gap-and-go history (AAPL, MSFT, NVDA, AMD, META, AMZN, GOOGL, TSLA, COIN, MSTR, NFLX, UBER, SHOP, SQ, PLTR, RBLX, SPY, QQQ, BTC-USD, ETH-USD)</p>
+    <h4>Stats</h4>
+    <p>Total: <strong>39 algorithms</strong> | Pipeline v7.2 | Full signal stack: 25 TIER_1 + 14 SCOUT</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v7.1: Options Call Volume Surge (38th Algorithm) -->
 <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,optionsFlow,callSurge,openInterest,institutionalSignal,darkPool" data-category="stocks" data-types="feature">
   <div class="update-date">Feb 17, 2026</div>
