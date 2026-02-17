@@ -272,6 +272,33 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — /fc API: production-ready restore -->
+<div class="update-entry" style="--dot-color: #22c55e;" data-tags="favcreators,api,php,deployment,login,auth" data-category="favcreators" data-types="fix,feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-fix">Fix</span>
+    /fc API — Production-Ready Restore (login, auth, 68 endpoints)
+  </div>
+  <div class="update-body">
+    <h4>Problem</h4>
+    <p>Login on <code>/fc</code> was broken with <em>$conn not set</em> — <code>db_connect.php</code> and nearly all PHP API files were missing from the deployed directory.</p>
+
+    <h4>What Was Done</h4>
+    <table>
+      <tr><th>Action</th><th>Detail</th></tr>
+      <tr><td>Restored core DB layer</td><td><code>db_config.php</code> (reads <code>.env</code>), <code>db_connect.php</code> (sets <code>$conn</code>)</td></tr>
+      <tr><td>Restored all API endpoints</td><td>68 files: auth, creators, news, live status, notes, events, OAuth, nearme, accountability</td></tr>
+      <tr><td>Created new endpoint</td><td><code>user_preferences.php</code> — GET/POST per-user platform preferences with auto-table-create</td></tr>
+      <tr><td>Security hardening</td><td><code>.htaccess</code>: blocks direct access to <code>.env</code>, <code>.json</code>, <code>.sql</code>, <code>.md</code>, <code>db_*.php</code>; disables directory listing</td></tr>
+      <tr><td>Pruned debug files</td><td>Excluded ~75 debug/test/admin-only scripts from production deploy</td></tr>
+      <tr><td>Deployed</td><td>FTP upload to <code>/findtorontoevents.ca/fc/</code> + pushed to GitHub</td></tr>
+    </table>
+
+    <h4>Endpoints Restored</h4>
+    <p>login · logout · session_check · session_auth · get_me · get_my_creators · save_creators · creator_news_api · aggregate_creator_news · status_updates · fetch_platform_status · get_streamer_last_seen · batch_update_streamer_last_seen · get_notes · save_note · get_my_events · save_events · guest_usage · proxy · get_link_lists · google_auth · google_callback · discord_auth · discord_callback · nearme · youtube_latest · <em>+42 more</em></p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v10.1: Intraday prices + shorter max_hold for faster tournament cycling -->
 <div class="update-entry" style="--dot-color: #38bdf8;" data-tags="riseoftheclaw,intraday,maxHold,tournamentCycling,exitLogic,priceRefresh,yfinance,5min,operationalFix" data-category="stocks" data-types="improvement">
   <div class="update-date">Feb 17, 2026</div>
