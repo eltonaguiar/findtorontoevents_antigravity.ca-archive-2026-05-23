@@ -475,6 +475,34 @@ ALGO_DEFS = {
             "DOGE-USD", "SHIB-USD", "PEPE-USD", "FLOKI-USD",
         ],
     },
+    "ema-ribbon": {
+        "name": "EMA Ribbon (8/13/21/34/55)",
+        "category": "stock",
+        "tier": "TIER_1",
+        "strategy": "EmaRibbon",
+        # All 5 EMAs aligned bullish — confirms strong institutional uptrend
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL", "NFLX",
+            "TSLA", "COIN", "MSTR", "SHOP", "SQ", "UBER",
+            "SPY", "QQQ", "VTI", "IWM", "ARKK", "SOXX", "XBI",
+            "BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "AVAX-USD",
+            "DOGE-USD", "SHIB-USD",
+        ],
+    },
+    "bollinger-squeeze": {
+        "name": "Bollinger Squeeze Breakout",
+        "category": "crypto",
+        "tier": "TIER_1",
+        "strategy": "BollingerSqueeze",
+        # TTM Squeeze: BB inside Keltner = coiling for big move — high precision entry
+        "symbols": [
+            "BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+            "ADA-USD", "AVAX-USD", "DOT-USD", "LINK-USD", "MATIC-USD",
+            "DOGE-USD", "SHIB-USD", "PEPE-USD", "FLOKI-USD",
+            "MARA", "RIOT", "TSLA", "NVDA", "COIN",
+            "SPY", "QQQ", "SOXX", "XBI",
+        ],
+    },
 }
 
 
@@ -1077,6 +1105,55 @@ def signal_gap_and_go(symbol: str, df: pd.DataFrame, _all_data: dict, drought: i
     return None, ""
 
 
+def signal_ema_ribbon(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """EMA Ribbon Alignment (8/13/21/34/55 EMAs all bullish-stacked).
+    Tier 1: Institutional trend signal — all EMAs rising and ordered = confirmed uptrend."""
+    close = df["Close"]
+    if len(close) < 60:
+        return None, ""
+    e8  = close.ewm(span=8,  adjust=False).mean()
+    e13 = close.ewm(span=13, adjust=False).mean()
+    e21 = close.ewm(span=21, adjust=False).mean()
+    e34 = close.ewm(span=34, adjust=False).mean()
+    e55 = close.ewm(span=55, adjust=False).mean()
+    stacked_now  = (e8.iloc[-1] > e13.iloc[-1] > e21.iloc[-1] > e34.iloc[-1] > e55.iloc[-1])
+    stacked_prev = (e8.iloc[-2] > e13.iloc[-2] > e21.iloc[-2] > e34.iloc[-2] > e55.iloc[-2])
+    gap_pct = (e8.iloc[-1] - e55.iloc[-1]) / e55.iloc[-1] * 100 if e55.iloc[-1] > 0 else 0
+    if drought >= 5 and stacked_now and close.iloc[-1] > e8.iloc[-1]:
+        return "BUY", f"EMA Ribbon bullish (drought fallback): spread={gap_pct:.1f}%"
+    if stacked_now and not stacked_prev:
+        return "BUY", f"EMA Ribbon aligned: 8>13>21>34>55, spread={gap_pct:.1f}%"
+    return None, ""
+
+
+def signal_bollinger_squeeze(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """Bollinger Band Squeeze Breakout (TTM Squeeze signal).
+    Tier 1: BB inside Keltner = volatility compression → explosive directional move."""
+    close = df["Close"]
+    if len(close) < 25 or "High" not in df.columns or "Low" not in df.columns:
+        return None, ""
+    high, low = df["High"], df["Low"]
+    sma20    = close.rolling(20).mean()
+    std20    = close.rolling(20).std()
+    bb_upper = sma20 + 2 * std20
+    bb_lower = sma20 - 2 * std20
+    tr       = pd.concat([high - low, (high - close.shift()).abs(), (low - close.shift()).abs()], axis=1).max(axis=1)
+    atr20    = tr.ewm(span=20, adjust=False).mean()
+    ema20    = close.ewm(span=20, adjust=False).mean()
+    kc_mult  = max(1.5 - drought * 0.1, 1.0)
+    kc_upper = ema20 + kc_mult * atr20
+    kc_lower = ema20 - kc_mult * atr20
+    squeeze_now  = (bb_upper.iloc[-1] < kc_upper.iloc[-1]) and (bb_lower.iloc[-1] > kc_lower.iloc[-1])
+    squeeze_prev = (bb_upper.iloc[-2] < kc_upper.iloc[-2]) if len(close) > 2 else False
+    momentum_up  = close.iloc[-1] > sma20.iloc[-1] and close.iloc[-1] > close.iloc[-3]
+    width = (bb_upper.iloc[-1] - bb_lower.iloc[-1]) / sma20.iloc[-1] * 100 if sma20.iloc[-1] > 0 else 0
+    if not squeeze_now and squeeze_prev and momentum_up:
+        return "BUY", f"BB Squeeze breakout: bands expanding, width={width:.1f}%, above SMA20"
+    if drought >= 3 and squeeze_now and momentum_up:
+        return "BUY", f"BB Squeeze coiling (drought={drought}): width={width:.1f}%"
+    return None, ""
+
+
 # Signal function registry
 SIGNAL_FUNCS = {
     # --- TIER 1: Academic-backed strategies ---
@@ -1106,6 +1183,8 @@ SIGNAL_FUNCS = {
     "sector-rotation":        signal_sector_rotation,        # v4 new
     "carry-trade-momentum":   signal_carry_momentum,         # v4 new
     "gap-and-go-stocks":      signal_gap_and_go,             # v4 new
+    "ema-ribbon":             signal_ema_ribbon,             # v4 new
+    "bollinger-squeeze":      signal_bollinger_squeeze,      # v4 new
 }
 
 

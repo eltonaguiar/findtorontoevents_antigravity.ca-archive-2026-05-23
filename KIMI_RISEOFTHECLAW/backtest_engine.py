@@ -490,6 +490,45 @@ def sig_gap_and_go(df: pd.DataFrame, **_) -> np.ndarray:
     return (daily_ret > 0.04) & (vol_ratio > 2.5) & (rsi > 45) & (rsi < 80)
 
 
+def sig_ema_ribbon(df: pd.DataFrame, **_) -> np.ndarray:
+    """EMA Ribbon: 8/13/21/34/55 all bullish-stacked on same bar (fresh alignment = entry)."""
+    c = df["Close"].values
+    n = len(c)
+    if n < 60: return np.zeros(n, bool)
+    e8  = _ema_v(c, 8)
+    e13 = _ema_v(c, 13)
+    e21 = _ema_v(c, 21)
+    e34 = _ema_v(c, 34)
+    e55 = _ema_v(c, 55)
+    stacked      = (e8 > e13) & (e13 > e21) & (e21 > e34) & (e34 > e55)
+    prev_stacked = np.roll(stacked, 1)
+    prev_stacked[0] = False
+    return stacked & ~prev_stacked
+
+
+def sig_bollinger_squeeze(df: pd.DataFrame, **_) -> np.ndarray:
+    """TTM Squeeze: Bollinger Bands inside Keltner Channel → volatility breakout."""
+    c = df["Close"].values
+    n = len(c)
+    if n < 25 or "High" not in df.columns: return np.zeros(n, bool)
+    h = df["High"].values
+    l = df["Low"].values
+    sma20    = _sma_v(c, 20)
+    std20    = pd.Series(c).rolling(20).std().values
+    bb_upper = sma20 + 2 * std20
+    bb_lower = sma20 - 2 * std20
+    atr20    = _atr_v(h, l, c, 20)
+    ema20    = _ema_v(c, 20)
+    kc_upper = ema20 + 1.5 * atr20
+    kc_lower = ema20 - 1.5 * atr20
+    squeeze      = (bb_upper < kc_upper) & (bb_lower > kc_lower)
+    prev_squeeze = np.roll(squeeze, 1)
+    prev_squeeze[0] = False
+    prev3 = np.roll(c, 3)
+    momentum_up  = (c > sma20) & (prev3 > 0) & (c > prev3)
+    return ~squeeze & prev_squeeze & momentum_up
+
+
 # ---------------------------------------------------------------------------
 # Strategy definitions — mirrors ALGO_DEFS in live_scanner.py
 # ---------------------------------------------------------------------------
@@ -520,6 +559,8 @@ STRAT_DEFS: dict[str, dict] = {
     "sector-rotation":         {"name":"Sector Rotation Momentum", "tier":"TIER_1","cat":"stock","syms":["XLK","XLF","XLE","XLV","XLI","SOXX","XBI","XRT","ARKK","JETS","SPY","QQQ","IWM","GLD","TLT"], "fn":sig_sector_rotation},
     "carry-trade-momentum":    {"name":"Carry Trade Momentum",     "tier":"TIER_1","cat":"forex","syms":["AUDJPY=X","NZDJPY=X","CADJPY=X","GBPJPY=X","EURJPY=X","AUDUSD=X","NZDUSD=X"], "fn":sig_carry_momentum},
     "gap-and-go-stocks":       {"name":"Gap-and-Go Breakout",      "tier":"SCOUT", "cat":"penny","syms":["GME","AMC","MARA","RIOT","RIVN","LCID","NVAX","BNGO","XPEV","NIO","PLTR","SOFI","TSLA","NVDA","AMD","COIN","MSTR","DOGE-USD","SHIB-USD","PEPE-USD","FLOKI-USD"], "fn":sig_gap_and_go},
+    "ema-ribbon":              {"name":"EMA Ribbon (8/13/21/34/55)","tier":"TIER_1","cat":"stock","syms":["AAPL","MSFT","NVDA","AMD","META","AMZN","GOOGL","NFLX","TSLA","COIN","MSTR","SHOP","SQ","UBER","SPY","QQQ","VTI","IWM","ARKK","SOXX","XBI","BTC-USD","ETH-USD","SOL-USD","BNB-USD","AVAX-USD","DOGE-USD","SHIB-USD"], "fn":sig_ema_ribbon},
+    "bollinger-squeeze":       {"name":"Bollinger Squeeze Breakout","tier":"TIER_1","cat":"crypto","syms":["BTC-USD","ETH-USD","SOL-USD","BNB-USD","XRP-USD","ADA-USD","AVAX-USD","DOT-USD","LINK-USD","MATIC-USD","DOGE-USD","SHIB-USD","PEPE-USD","FLOKI-USD","MARA","RIOT","TSLA","NVDA","COIN","SPY","QQQ","SOXX","XBI"], "fn":sig_bollinger_squeeze},
 }
 
 
@@ -705,7 +746,7 @@ def score_from_backtest(r: dict) -> float:
 def run_backtest(period: str = "5y", strategies: list[str] | None = None):
     print("=" * 64)
     print("KIMI Rise of the Claw — Vectorized Backtest Engine v2")
-    print(f"  Period: {period}  |  v4 institutional scoring  |  Target: all 24 strategies")
+    print(f"  Period: {period}  |  v4 institutional scoring  |  Target: all 26 strategies")
     print("=" * 64)
     now = datetime.now(timezone.utc)
 
