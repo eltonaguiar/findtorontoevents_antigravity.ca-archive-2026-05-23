@@ -450,6 +450,145 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 17, 2026 — CONSISTENCY VALIDATOR: Proving Winners Are Not One-Hit Wonders -->
+    <div class="update-entry" style="--dot-color: #10b981;"
+      data-tags="consistency,validation,statistics,one-hit-wonder,proof,sharpe,p-value,t-test,benchmark,multiple-comparison"
+      data-category="trading" data-types="feature,improvement" data-commit="d91e21a" data-utc="2026-02-17 23:35"
+      data-reason="Built institutional-grade consistency validator that proves strategies are statistically significant winners, not lucky one-hit wonders. Requires 10+ runs, 40%+ win rate, p<0.05, Sharpe>0.5, and one-hit-wonder score <0.30.">
+      <div class="update-date">Feb 17, 2026 <span style="color:#10b981">● STATISTICAL VALIDATION</span></div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Consistency Validator — Proving Winners Are NOT One-Hit Wonders
+      </div>
+      <div class="update-body">
+        <p>To claim a strategy is a "winner," it must pass rigorous statistical validation. No exceptions. One lucky battle means nothing. We require <strong>institutional-grade proof</strong> of consistency.</p>
+        
+        <h4>🎯 The 5 Validation Checks</h4>
+        <table style="font-size:12px;width:100%;border-collapse:collapse;margin:10px 0">
+          <tr style="background:rgba(16,185,129,0.1)">
+            <th style="padding:6px;border:1px solid #333">Check</th>
+            <th style="padding:6px;border:1px solid #333">Minimum</th>
+            <th style="padding:6px;border:1px solid #333">Why It Matters</th>
+          </tr>
+          <tr>
+            <td style="padding:6px;border:1px solid #222"><strong>1. Sample Size</strong></td>
+            <td style="padding:6px;border:1px solid #222;font-family:monospace">≥10 battles</td>
+            <td style="padding:6px;border:1px solid #222">Statistical significance requires sufficient data</td>
+          </tr>
+          <tr style="background:rgba(255,255,255,0.02)">
+            <td style="padding:6px;border:1px solid #222"><strong>2. Win Rate</strong></td>
+            <td style="padding:6px;border:1px solid #222;font-family:monospace">≥40%</td>
+            <td style="padding:6px;border:1px solid #222">Must win consistently, not just occasionally</td>
+          </tr>
+          <tr>
+            <td style="padding:6px;border:1px solid #222"><strong>3. One-Hit Detection</strong></td>
+            <td style="padding:6px;border:1px solid #222;font-family:monospace">Score ≤0.30</td>
+            <td style="padding:6px;border:1px solid #222">Detects if single outlier drives results</td>
+          </tr>
+          <tr style="background:rgba(255,255,255,0.02)">
+            <td style="padding:6px;border:1px solid #222"><strong>4. P-Value</strong></td>
+            <td style="padding:6px;border:1px solid #222;font-family:monospace">p ≤0.05</td>
+            <td style="padding:6px;border:1px solid #222">T-test proves significance vs zero</td>
+          </tr>
+          <tr>
+            <td style="padding:6px;border:1px solid #222"><strong>5. Sharpe Ratio</strong></td>
+            <td style="padding:6px;border:1px solid #222;font-family:monospace">≥0.5</td>
+            <td style="padding:6px;border:1px solid #222">Risk-adjusted returns matter</td>
+          </tr>
+        </table>
+
+        <h4>🚨 One-Hit Wonder Detection</h4>
+        <p>We automatically flag strategies that appear profitable due to a single lucky run:</p>
+        <ul>
+          <li><strong>Outlier ratio:</strong> Best return >3x average of others</li>
+          <li><strong>Win concentration:</strong> Win rate &lt;30% but positive average (few lucky wins)</li>
+          <li><strong>High variance:</strong> Coefficient of variation >2.0</li>
+          <li><strong>Dominance test:</strong> Single run accounts for >50% of total gains</li>
+        </ul>
+        
+        <h4>📊 Example Validation Results</h4>
+        <div style="background:rgba(34,197,94,0.08);padding:12px;border-radius:6px;margin:10px 0;border:1px solid rgba(34,197,94,0.3)">
+          <strong style="color:#22c55e">✅ PROVEN WINNER: Momentum Rider</strong>
+          <table style="font-size:11px;margin-top:8px;width:100%">
+            <tr><td>Sample size:</td><td style="font-family:monospace">10 battles</td></tr>
+            <tr><td>Win rate:</td><td style="font-family:monospace">9/10 (90%)</td></tr>
+            <tr><td>Avg return:</td><td style="font-family:monospace">+5.18%</td></tr>
+            <tr><td>Sharpe ratio:</td><td style="font-family:monospace">1.75</td></tr>
+            <tr><td>P-value:</td><td style="font-family:monospace">0.0002</td></tr>
+            <tr><td>One-hit score:</td><td style="font-family:monospace">0.00 (NOT a one-hit wonder)</td></tr>
+            <tr><td>Checks passed:</td><td><strong>5/5 ✓</strong></td></tr>
+            <tr><td>Evidence:</td><td><strong>VERY STRONG</strong></td></tr>
+          </table>
+        </div>
+        
+        <div style="background:rgba(239,68,68,0.08);padding:12px;border-radius:6px;margin:10px 0;border:1px solid rgba(239,68,68,0.3)">
+          <strong style="color:#ef4444">❌ NOT PROVEN: Mean Reversion</strong>
+          <table style="font-size:11px;margin-top:8px;width:100%">
+            <tr><td>Sample size:</td><td style="font-family:monospace">5 battles (insufficient)</td></tr>
+            <tr><td>Win rate:</td><td style="font-family:monospace">2/5 (40%)</td></tr>
+            <tr><td>Avg return:</td><td style="font-family:monospace">+1.66%</td></tr>
+            <tr><td>Sharpe ratio:</td><td style="font-family:monospace">0.22</td></tr>
+            <tr><td>P-value:</td><td style="font-family:monospace">0.33 (NOT significant)</td></tr>
+            <tr><td>One-hit score:</td><td style="font-family:monospace">1.00 ⚠️ ONE-HIT WONDER</td></tr>
+            <tr><td>Problem:</td><td>Single 15.2% outlier drives all gains</td></tr>
+            <tr><td>Checks passed:</td><td><strong>1/5 ✗</strong></td></tr>
+          </table>
+        </div>
+
+        <h4>🔬 Statistical Tests Applied</h4>
+        <ul>
+          <li><strong>One-sample t-test:</strong> Is mean return significantly > 0? (p ≤0.05)</li>
+          <li><strong>Two-sample t-test:</strong> Does it beat 10% benchmark? (p ≤0.05)</li>
+          <li><strong>95% Confidence Interval:</strong> Lower bound must exclude zero</li>
+          <li><strong>Bootstrap resampling:</strong> 1,000+ samples for CI estimation</li>
+          <li><strong>Multiple comparison correction:</strong> Bonferroni when testing many strategies</li>
+        </ul>
+
+        <h4>📋 Evidence Strength Scale</h4>
+        <table style="font-size:12px;width:100%;border-collapse:collapse;margin:10px 0">
+          <tr style="background:rgba(255,255,255,0.05)">
+            <th style="padding:6px;border:1px solid #333">Checks Passed</th>
+            <th style="padding:6px;border:1px solid #333">Strength</th>
+            <th style="padding:6px;border:1px solid #333">Verdict</th>
+          </tr>
+          <tr style="background:rgba(34,197,94,0.1)">
+            <td style="padding:6px;border:1px solid #222">5/5</td>
+            <td style="padding:6px;border:1px solid #222">VERY STRONG</td>
+            <td style="padding:6px;border:1px solid #222">✅ PROVEN WINNER</td>
+          </tr>
+          <tr>
+            <td style="padding:6px;border:1px solid #222">4/5</td>
+            <td style="padding:6px;border:1px solid #222">STRONG</td>
+            <td style="padding:6px;border:1px solid #222">Likely winner, minor concern</td>
+          </tr>
+          <tr style="background:rgba(245,158,11,0.1)">
+            <td style="padding:6px;border:1px solid #222">3/5</td>
+            <td style="padding:6px;border:1px solid #222">MODERATE</td>
+            <td style="padding:6px;border:1px solid #222">Needs more data</td>
+          </tr>
+          <tr>
+            <td style="padding:6px;border:1px solid #222">&lt;3/5</td>
+            <td style="padding:6px;border:1px solid #222">WEAK</td>
+            <td style="padding:6px;border:1px solid #222">❌ NOT PROVEN</td>
+          </tr>
+        </table>
+
+        <h4>🔄 Continuous Validation</h4>
+        <ul>
+          <li><strong>Every battle:</strong> Performance logged to database</li>
+          <li><strong>After 5 battles:</strong> Initial consistency check</li>
+          <li><strong>After 10 battles:</strong> Full statistical validation</li>
+          <li><strong>Ongoing:</strong> Monitor for performance degradation</li>
+        </ul>
+
+        <div class="entry-links">
+          <a href="/KIMI_FEB172026/consistency_validator.py" class="link-commit" target="_blank">📄 Validator Source →</a>
+          <a href="/KIMI_FEB172026/VALIDATION_STANDARD.md" class="link-audit" target="_blank">📋 Validation Standard →</a>
+          <a href="/KIMI_FEB172026/data/CONSISTENCY_VALIDATION_REPORT.json" class="link-live" target="_blank">📊 Latest Report →</a>
+        </div>
+      </div>
+    </div>
+
     <!-- Feb 17, 2026 — 2-HOUR LIVE CHALLENGE: Full Pick Documentation with EST Timestamps -->
     <div class="update-entry" style="--dot-color: #f59e0b;"
       data-tags="live-challenge,trading,forex,crypto,est-timezone,methodology,tp-sl,win-rate,backtest,alpha-engine,kimi-claw,results"
