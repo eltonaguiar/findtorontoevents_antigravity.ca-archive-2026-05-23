@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v9.3
+KIMI Rise of the Claw - Live Market Scanner v9.4
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -4915,15 +4915,17 @@ def compute_walk_forward_metrics(closed_picks: list, now: datetime) -> dict:
 
 def compute_tournament(algorithms: list, now: datetime, regime: dict | None = None) -> dict:
     """
-    v4 Tournament Scoring — Institutional-grade composite formula.
+    v9.4 Tournament Scoring — Institutional-grade composite formula.
 
-    Score (0-100 + regime bonus ±5):
+    Score (0-100 + bonuses):
       30 pts — Sharpe ratio on closed picks (Sharpe=1.5 → max 30pts)
       25 pts — win rate on closed picks (0-100%)
       20 pts — max drawdown inverted (0 DD → 20pts; -$500 DD → ~0pts)
       15 pts — profit factor: gross_wins/gross_losses (PF=2 → 15pts)
       10 pts — consistency: drought penalty + active picks bonus
       ±5  pts — regime alignment bonus (REGIME_BIAS vs detected market regime)
+      ±8  pts — diversification bonus (v9.4: proxy correlation vs portfolio)
+                 unique cross-category algos score higher; redundant ones lower
 
     League Brackets:
       ≥75: Champions League  |  ≥55: Premier League
@@ -5070,8 +5072,48 @@ def compute_tournament(algorithms: list, now: datetime, regime: dict | None = No
             "wfRecentSharpe":  wf.get("recent_sharpe"),
             "wfRecentWR":      wf.get("recent_wr"),
             "wfRecentN":       wf.get("recent_n", 0),
+            # v9.4 diversification bonus (set below after full scored list built)
+            "divBonus":        0.0,
         })
 
+    scored.sort(key=lambda x: x["score"], reverse=True)
+
+    # ── v9.4 Diversification Bonus ─────────────────────────────────────────
+    # Research basis: AQR / Citadel proxy-correlation approach.
+    # Reward algorithms that are unique (cross-category, different regime bias)
+    # and apply a smaller bonus to redundant ones (same category + same regime).
+    #
+    # Proxy correlation per pair (categories: stock / crypto / forex / meme):
+    #   +0.30 — same category (both crypto or both stock = market exposure overlap)
+    #   +0.20 — same regime bias (both "trend" or both "mean_rev" = timing overlap)
+    #   cap at 0.90
+    #
+    # Diversification adjustment = BONUS_STRENGTH × (0.5 − avg_proxy_corr) × 2 × 100
+    # Neutral (avg_pc=0.5) → 0 pts | Unique (avg_pc=0.10) → +6.4 pts
+    # Redundant (avg_pc=0.30) → +3.2 pts  — spread rewards uniqueness
+    BONUS_STRENGTH = 0.08   # ±8 pts max (in practice ±3–7 pts given portfolio diversity)
+    n_scored = len(scored)
+    if n_scored > 1:
+        for s in scored:
+            cat_s  = s.get("category", "")
+            bias_s = REGIME_BIAS.get(s["id"], "both")
+            proxy_corrs = []
+            for o in scored:
+                if o["id"] == s["id"]:
+                    continue
+                pc = 0.0
+                if o.get("category", "") == cat_s and cat_s:
+                    pc += 0.30
+                bias_o = REGIME_BIAS.get(o["id"], "both")
+                if bias_o == bias_s and bias_s not in ("both", "forex"):
+                    pc += 0.20
+                proxy_corrs.append(min(pc, 0.90))
+            avg_pc   = float(np.mean(proxy_corrs)) if proxy_corrs else 0.50
+            div_pts  = round(BONUS_STRENGTH * (0.5 - avg_pc) * 2 * 100, 1)
+            s["score"]    = round(max(0.0, min(100.0, s["score"] + div_pts)), 1)
+            s["divBonus"] = div_pts
+
+    # Re-sort and re-rank after diversification adjustment
     scored.sort(key=lambda x: x["score"], reverse=True)
     for i, s in enumerate(scored):
         s["rank"] = i + 1
@@ -5800,9 +5842,9 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v9.3")
+    print("KIMI Rise of the Claw - Live Market Scanner v9.4")
     print("  59 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v9.3 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  v9.4 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10) + DivBonus(±8)")
     print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | CMF | WhaleProxy | CalEffect | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
