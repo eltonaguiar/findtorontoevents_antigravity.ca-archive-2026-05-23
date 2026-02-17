@@ -31,7 +31,8 @@ if _env_file.exists():
     if "FTP_HOST" in os.environ and "FTP_SERVER" not in os.environ:
         os.environ.setdefault("FTP_SERVER", os.environ["FTP_HOST"])
 
-REMOTE_BASE = "findtorontoevents.ca"
+# torontoevent.net FTP root IS the document root — no subdirectory prefix needed
+REMOTE_BASE = os.environ.get("FTP_REMOTE_BASE", "")
 LOCAL_BASE = WORKSPACE / "deploy_riseoftheclaw"
 
 def _env(key, fallback=""):

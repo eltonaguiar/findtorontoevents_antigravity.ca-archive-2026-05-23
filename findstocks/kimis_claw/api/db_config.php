@@ -13,5 +13,5 @@ if (!defined('KIMIS_CLAW_API')) {
 // Database connection settings
 $servername = 'mysql.50webs.com';
 $username = 'ejaguiar1_stocks';
-$password = 'stocksrefresh2026';
+$password = 'stocks';
 $dbname = 'ejaguiar1_stocks';

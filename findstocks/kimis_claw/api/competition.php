@@ -10,9 +10,10 @@ ob_start();
 
 header('Content-Type: application/json');
 header('Access-Control-Allow-Origin: *');
-header('Cache-Control: no-cache, no-store, must-revalidate');
+header('Cache-Control: no-cache, no-store, must-revalidate, max-age=0');
 header('Pragma: no-cache');
-header('Expires: 0');
+header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
+header('Vary: *');
 
 // Database credentials from db_config.php
 $db_host = 'mysql.50webs.com';
@@ -43,6 +44,13 @@ $hour = (int)$est->format('H');
 $day = (int)$est->format('w');
 $isMarketOpen = ($hour >= 9 && $hour < 16 && $day > 0 && $day < 6);
 
+// Function to check if date is a valid trading day (not weekend)
+function isTradingDay($dateStr) {
+    $date = new DateTime($dateStr, new DateTimeZone('America/New_York'));
+    $dayOfWeek = (int)$date->format('w');
+    return ($dayOfWeek > 0 && $dayOfWeek < 6); // Mon-Fri only
+}
+
 if ($action === 'dashboard') {
     $algorithms = array();
     
@@ -68,6 +76,12 @@ if ($action === 'dashboard') {
             if ($picksRes) {
                 while ($pick = $picksRes->fetch_assoc()) {
                     $pickDate = $pick['pick_date'];
+                    
+                    // Skip picks on weekends/non-trading days
+                    if (!isTradingDay($pickDate)) {
+                        continue;
+                    }
+                    
                     if (!$latestPickDate) $latestPickDate = $pickDate;
                     
                     $ticker = $pick['ticker'];
@@ -151,7 +165,7 @@ if ($action === 'dashboard') {
     echo json_encode(array(
         'ok' => true,
         'live' => true,
-        'timestamp' => $est->format('Y-m-d H:i:s T'),
+        'timestamp' => $est->format('Y-m-d H:i:s') . ' EST',
         'marketStatus' => array(
             'isOpen' => $isMarketOpen,
             'status' => $isMarketOpen ? 'OPEN' : 'CLOSED',

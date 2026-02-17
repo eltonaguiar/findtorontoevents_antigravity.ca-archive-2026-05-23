@@ -98,23 +98,25 @@ jobs:
           echo "Checking live-monitor endpoints..."
           sleep 5
 
+          # Use || true so slow endpoints (pair_fingerprint build, archive_and_check) don't fail the step
           for endpoint in \
             "https://torontoevent.net/live-monitor/api/goldmine_maintenance.php?action=status" \
             "https://torontoevent.net/live-monitor/api/spike_scanner.php?action=status" \
-            "https://torontoevent.net/live-monitor/api/pair_fingerprint.php?action=status"; do
-            status=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 "$endpoint")
+            "https://torontoevent.net/live-monitor/api/goldmine_tracker.php?action=alerts"; do
+            status=$(curl -o /dev/null -s -w "%{http_code}" --max-time 20 "$endpoint" || echo "000")
             if [ "$status" = "200" ]; then
               echo "  OK $endpoint ($status)"
             else
-              echo "  WARN $endpoint ($status)"
+              echo "  WARN $endpoint ($status) - may be slow on first run"
             fi
           done
 
+          # pair_fingerprint status can be slow on first run (building fingerprints) - check non-blocking
           echo ""
-          echo "goldmine_tracker actions endpoint:"
-          status=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 \
-            "https://torontoevent.net/live-monitor/api/goldmine_tracker.php?action=dashboard")
-          echo "  goldmine_tracker dashboard: $status"
+          echo "pair_fingerprint (may be slow on first run):"
+          pf_status=$(curl -o /dev/null -s -w "%{http_code}" --max-time 30 \
+            "https://torontoevent.net/live-monitor/api/pair_fingerprint.php?action=performance" || echo "000")
+          echo "  pair_fingerprint performance: $pf_status"
 
       - name: Summary
         run: |

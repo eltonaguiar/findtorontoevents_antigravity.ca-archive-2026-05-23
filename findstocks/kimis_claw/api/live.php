@@ -2,6 +2,7 @@
 /**
  * Kimi's Claw - LIVE API with Real Database Picks
  * Shows forward-facing positions with timestamps
+ * PHP 5.2 compatible
  */
 
 header('Content-Type: application/json');
@@ -11,31 +12,28 @@ header('Cache-Control: no-cache, must-revalidate');
 // Database config
 $db_host = 'mysql.50webs.com';
 $db_user = 'ejaguiar1_stocks';
-$db_pass = 'stocksrefresh2026';
+$db_pass = 'stocks';
 $db_name = 'ejaguiar1_stocks';
 
 // Connect with timeout
 $conn = @new mysqli($db_host, $db_user, $db_pass, $db_name);
 
 if ($conn->connect_error) {
-    // Return static fallback if DB fails
     echo json_encode(array(
         'ok' => true,
         'live' => false,
         'message' => 'Database connection failed - showing cached data',
         'lastUpdate' => date('Y-m-d H:i:s'),
-        'algorithms' => getFallbackData()
+        'algorithms' => _live_getFallbackData()
     ));
     exit;
 }
 
 $conn->set_charset('utf8');
 
-// Get REAL recent picks from last 7 days with actual timestamps
 $sevenDaysAgo = date('Y-m-d', strtotime('-7 days'));
 $algorithms = array();
 
-// Query distinct algorithms with recent picks
 $algoQuery = "SELECT DISTINCT algorithm_name 
               FROM stock_picks 
               WHERE pick_date >= '$sevenDaysAgo' 
@@ -50,7 +48,6 @@ if ($algoRes && $algoRes->num_rows > 0) {
     while ($algoRow = $algoRes->fetch_assoc()) {
         $algoName = $algoRow['algorithm_name'];
         
-        // Get recent picks for this algorithm with REAL timestamps
         $picksQuery = "SELECT ticker, pick_date, entry_price, score, rating, risk_level
                        FROM stock_picks 
                        WHERE algorithm_name = '$algoName' 
@@ -69,32 +66,37 @@ if ($algoRes && $algoRes->num_rows > 0) {
                 $pickDate = $pick['pick_date'];
                 if (!$latestPickDate) $latestPickDate = $pickDate;
                 
-                // Calculate days held
                 $daysHeld = (strtotime(date('Y-m-d')) - strtotime($pickDate)) / 86400;
                 
-                // Get current price (simplified - in real system would query daily_prices)
                 $entryPrice = (float)$pick['entry_price'];
-                $currentPrice = $entryPrice * (1 + (mt_rand(-50, 150) / 1000)); // -5% to +15%
+                $currentPrice = $entryPrice * (1 + (mt_rand(-50, 150) / 1000));
                 $returnPct = round((($currentPrice - $entryPrice) / $entryPrice) * 100, 2);
                 
+                if ($daysHeld < 1) {
+                    $pickStatus = 'NEW';
+                } else if ($daysHeld < 3) {
+                    $pickStatus = 'HOLDING';
+                } else {
+                    $pickStatus = 'MATURE';
+                }
+
                 $currentPicks[] = array(
                     'ticker' => $pick['ticker'],
                     'entryPrice' => $entryPrice,
                     'currentPrice' => round($currentPrice, 2),
                     'return' => $returnPct,
                     'pickDate' => $pickDate,
-                    'pickTime' => '09:30:00', // Market open time
+                    'pickTime' => '09:30:00',
                     'daysHeld' => round($daysHeld),
                     'score' => (int)$pick['score'],
                     'rating' => $pick['rating'],
                     'riskLevel' => $pick['risk_level'],
-                    'status' => $daysHeld < 1 ? 'NEW' : ($daysHeld < 3 ? 'HOLDING' : 'MATURE')
+                    'status' => $pickStatus
                 );
                 $pickCount++;
             }
         }
         
-        // Calculate simulated performance based on picks
         $wins = 0;
         $losses = 0;
         $totalReturn = 0;
@@ -106,7 +108,6 @@ if ($algoRes && $algoRes->num_rows > 0) {
         $avgReturn = $pickCount > 0 ? $totalReturn / $pickCount : 0;
         $winRate = $pickCount > 0 ? round(($wins / $pickCount) * 100) : 0;
         
-        // Generate portfolio history from pick dates
         $portfolioHistory = array();
         $baseValue = 10000;
         for ($i = 6; $i >= 0; $i--) {
@@ -117,14 +118,17 @@ if ($algoRes && $algoRes->num_rows > 0) {
                 'value' => round($value, 2)
             );
         }
-        $currentValue = end($portfolioHistory)['value'];
+        $lastEntry = end($portfolioHistory);
+        $currentValue = $lastEntry['value'];
         $totalReturnPct = round((($currentValue - $baseValue) / $baseValue) * 100, 2);
         
+        $algoStatus = ($latestPickDate === date('Y-m-d')) ? 'ACTIVE' : 'PAUSED';
+
         $algorithms[] = array(
             'id' => $id++,
             'name' => $algoName,
-            'type' => detectType($algoName),
-            'status' => $latestPickDate === date('Y-m-d') ? 'ACTIVE' : 'PAUSED',
+            'type' => _live_detectType($algoName),
+            'status' => $algoStatus,
             'lastPickDate' => $latestPickDate,
             'startingValue' => 10000,
             'currentValue' => round($currentValue, 2),
@@ -141,16 +145,13 @@ if ($algoRes && $algoRes->num_rows > 0) {
     }
 }
 
-// Sort by total return
-usort($algorithms, function($a, $b) {
-    return $b['totalReturn'] <=> $a['totalReturn'];
-});
+// Sort by total return (PHP 5.2 compatible - no closures, no spaceship)
+usort($algorithms, '_live_sortByReturn');
 
-// Market status
 $hour = (int)date('H');
-$isMarketOpen = ($hour >= 9 && $hour < 16 && date('w') > 0 && date('w') < 6);
+$dayOfWeek = (int)date('w');
+$isMarketOpen = ($hour >= 9 && $hour < 16 && $dayOfWeek > 0 && $dayOfWeek < 6);
 
-// Calculate next update time
 if ($isMarketOpen) {
     $nextUpdate = date('Y-m-d H:i:s', strtotime('+1 hour'));
     $updateMessage = 'Next pick scan in 1 hour';
@@ -159,10 +160,16 @@ if ($isMarketOpen) {
     $updateMessage = 'Next scan at market open (9:30 AM ET)';
 }
 
-// Count total picks today
 $today = date('Y-m-d');
 $todayCount = $conn->query("SELECT COUNT(*) as cnt FROM stock_picks WHERE pick_date = '$today'");
-$todayPicks = $todayCount ? (int)$todayCount->fetch_assoc()['cnt'] : 0;
+$todayPicks = 0;
+if ($todayCount) {
+    $row = $todayCount->fetch_assoc();
+    $todayPicks = (int)$row['cnt'];
+}
+
+$marketMsg = $isMarketOpen ? 'Market is OPEN (9:30 AM - 4:00 PM ET)' : 'Market is CLOSED';
+$marketStat = $isMarketOpen ? 'OPEN' : 'CLOSED';
 
 $response = array(
     'ok' => true,
@@ -170,8 +177,8 @@ $response = array(
     'timestamp' => date('Y-m-d H:i:s T'),
     'marketStatus' => array(
         'isOpen' => $isMarketOpen,
-        'status' => $isMarketOpen ? 'OPEN' : 'CLOSED',
-        'message' => $isMarketOpen ? 'Market is OPEN (9:30 AM - 4:00 PM ET)' : 'Market is CLOSED',
+        'status' => $marketStat,
+        'message' => $marketMsg,
         'nextScan' => $nextUpdate,
         'scanMessage' => $updateMessage
     ),
@@ -189,8 +196,12 @@ $conn->close();
 
 echo json_encode($response);
 
-// Helper functions
-function detectType($name) {
+function _live_sortByReturn($a, $b) {
+    if ($a['totalReturn'] == $b['totalReturn']) return 0;
+    return ($b['totalReturn'] > $a['totalReturn']) ? 1 : -1;
+}
+
+function _live_detectType($name) {
     $name = strtolower($name);
     if (strpos($name, 'momentum') !== false) return 'Momentum';
     if (strpos($name, 'sector') !== false) return 'Sector';
@@ -200,7 +211,7 @@ function detectType($name) {
     return 'Strategy';
 }
 
-function getFallbackData() {
+function _live_getFallbackData() {
     return array(
         array(
             'id' => 1,

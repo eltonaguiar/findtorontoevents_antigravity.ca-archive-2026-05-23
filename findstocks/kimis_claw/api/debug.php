@@ -24,15 +24,18 @@ echo "-----------------------------\n";
 echo "PHP Version:        " . PHP_VERSION . "\n";
 echo "PHP SAPI:           " . php_sapi_name() . "\n";
 echo "PHP OS:             " . PHP_OS . "\n";
-echo "Server Software:    " . ($_SERVER['SERVER_SOFTWARE'] ?? 'Unknown') . "\n";
+$_sw = isset($_SERVER['SERVER_SOFTWARE']) ? $_SERVER['SERVER_SOFTWARE'] : 'Unknown';
+$_dr = isset($_SERVER['DOCUMENT_ROOT']) ? $_SERVER['DOCUMENT_ROOT'] : 'Unknown';
+echo "Server Software:    " . $_sw . "\n";
 echo "Current Script:     " . __FILE__ . "\n";
-echo "Document Root:      " . ($_SERVER['DOCUMENT_ROOT'] ?? 'Unknown') . "\n";
+echo "Document Root:      " . $_dr . "\n";
 echo "\n";
 
 // PHP Version Check
 $php_version = PHP_VERSION;
-$php_major = (int)explode('.', $php_version)[0];
-$php_minor = (int)explode('.', $php_version)[1];
+$_vparts = explode('.', $php_version);
+$php_major = (int)$_vparts[0];
+$php_minor = (int)$_vparts[1];
 
 echo "PHP Version Analysis:\n";
 echo "  Major: $php_major, Minor: $php_minor\n";
@@ -59,7 +62,7 @@ echo "-------------------\n";
 $test_data = array('test' => true, 'message' => 'Hello from debug', 'time' => time());
 $json_output = json_encode($test_data);
 if ($json_output === false) {
-    echo "json_encode() FAILED: " . json_last_error_msg() . "\n";
+    echo "json_encode() FAILED: error code " . json_last_error() . "\n";
 } else {
     echo "json_encode() SUCCESS: " . $json_output . "\n";
 }
@@ -74,7 +77,7 @@ echo "----------------------------\n";
 // Database config (same as competition.php)
 $db_host = 'mysql.50webs.com';
 $db_user = 'ejaguiar1_stocks';
-$db_pass = 'stocksrefresh2026';
+$db_pass = 'stocks';
 $db_name = 'ejaguiar1_stocks';
 
 echo "Host:       $db_host\n";
@@ -205,11 +208,7 @@ $test_array = array(
 );
 
 try {
-    usort($test_array, function($a, $b) {
-        $va = (float)$a['return'];
-        $vb = (float)$b['return'];
-        return ($va == $vb) ? 0 : ($va > $vb ? -1 : 1);
-    });
+    usort($test_array, '_debug_sortByReturn');
     echo "Anonymous function with usort(): WORKS\n";
     echo "Sorted results:\n";
     foreach ($test_array as $item) {
@@ -334,3 +333,10 @@ if ($local_content) {
 echo "\n========================================\n";
 echo "END OF DEBUG REPORT\n";
 echo "========================================\n";
+
+function _debug_sortByReturn($a, $b) {
+    $va = (float)$a['return'];
+    $vb = (float)$b['return'];
+    if ($va == $vb) return 0;
+    return ($va > $vb) ? -1 : 1;
+}
