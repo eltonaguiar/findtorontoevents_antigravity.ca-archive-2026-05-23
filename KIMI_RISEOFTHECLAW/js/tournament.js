@@ -128,6 +128,19 @@ async function loadTournament() {
                         : r.rank === 3 ? '<span style="color:#cd7f32;font-weight:900;">🥉 3</span>'
                         : '<span style="color:#8888aa;">' + r.rank + '</span>';
 
+            // Regime bonus indicator
+            var rb = r.regimeBonus || 0;
+            var rbEl = rb !== 0
+                ? '<div style="font-size:10px;margin-top:2px;color:' + (rb > 0 ? '#22c55e' : '#ef4444') + ';">' +
+                  (rb > 0 ? '▲ +' : '▼ ') + rb.toFixed(1) + ' regime</div>'
+                : '';
+
+            // Kelly fraction indicator
+            var kf = r.kellyFraction || 0;
+            var kfEl = kf > 0
+                ? '<div style="color:#8b5cf6;font-size:11px;margin-top:2px;">K¼: ' + (kf * 100).toFixed(1) + '%</div>'
+                : '';
+
             return '<tr style="' + (lcfg.bg ? 'background:' + lcfg.bg + ';' : '') + '">' +
                 '<td style="text-align:center">' + rankEl + '</td>' +
                 '<td>' +
@@ -135,7 +148,7 @@ async function loadTournament() {
                     '<div style="margin-top:3px;">' + tierBadge(r.tier) + '</div>' +
                 '</td>' +
                 '<td>' + tournamentBadge(r.status) + '</td>' +
-                '<td style="min-width:120px">' + scorebar(r.score) + '</td>' +
+                '<td style="min-width:120px">' + scorebar(r.score) + rbEl + '</td>' +
                 '<td style="color:' + wrColor + ';text-align:center;">' +
                     r.winRate + '<small style="color:#8888aa;font-size:11px;">% (' + r.wins + 'W/' + r.losses + 'L)</small>' +
                 '</td>' +
@@ -146,7 +159,7 @@ async function loadTournament() {
                     (r.profitFactor !== undefined ? r.profitFactor.toFixed(2) + 'x' : '—') +
                 '</td>' +
                 '<td style="text-align:center;">' + leagueBadge(league) + '</td>' +
-                '<td style="text-align:center;color:#8888aa;font-size:12px;">' + (r.activePicks || 0) + ' active</td>' +
+                '<td style="text-align:center;color:#8888aa;font-size:12px;">' + (r.activePicks || 0) + ' active' + kfEl + '</td>' +
             '</tr>';
         }).join('');
 

@@ -58,6 +58,48 @@ CATEGORY_RISK = {
     "stock":   (-0.08, 0.15, 30),   # default stocks
 }
 
+# Regime bias — how each strategy style performs across market regimes
+# 'trend'    : benefits from bull market (momentum, breakouts)
+# 'mean_rev' : benefits from bear/sideways (reversals, oversold bounces)
+# 'both'     : regime-agnostic (arbitrage, factor)
+# 'forex'    : carry / FX — stock regime largely irrelevant
+# 'meme'     : driven purely by crypto bull regime
+REGIME_BIAS = {
+    "funding-rate-arb":       "both",
+    "pairs-trading":           "mean_rev",
+    "betting-against-beta":    "mean_rev",
+    "flash-crash-reversal":    "mean_rev",
+    "quality-minus-junk":      "both",
+    "meme-bollinger-mean-rev": "mean_rev",
+    "macd-momentum":           "trend",
+    "golden-cross-stocks":     "trend",
+    "momentum-factor":         "trend",
+    "short-squeeze":           "trend",
+    "sector-rotation":         "trend",
+    "carry-trade-momentum":    "forex",
+    "gap-and-go-stocks":       "trend",
+    "ema-ribbon":              "trend",
+    "bollinger-squeeze":       "both",
+    "meme-velocity":           "meme",
+    "stoch-rsi-scout":         "mean_rev",
+    "donchian-breakout":       "trend",
+    "williams-r-reversal":     "mean_rev",
+    "cci-reversal":            "mean_rev",
+    "supertrend-follow":       "trend",
+    "keltner-bounce":          "mean_rev",
+    "volume-breakout":         "trend",
+    "volume-momentum-spike":   "trend",
+    "rsi-oversold":            "mean_rev",
+    "ma-crossover":            "trend",
+}
+
+# Symbols with high earnings-event risk — excluded within 3 days of earnings
+EARNINGS_WATCHLIST = {
+    "AAPL", "MSFT", "NVDA", "META", "GOOGL", "AMZN", "TSLA",
+    "AMD", "NFLX", "SHOP", "COIN", "MSTR", "SQ",
+    "INTC", "AVGO", "QCOM", "MU",
+}
+
 # Rapid Validation bridge — POSTs closed picks to MySQL elimination engine
 RAPID_INGEST_URL = (
     "https://findtorontoevents.ca/rapid_validation/api/"
@@ -1282,19 +1324,58 @@ def fetch_symbol_data(symbol: str) -> pd.DataFrame | None:
 
 
 # ---------------------------------------------------------------------------
+# Earnings Guard
+# ---------------------------------------------------------------------------
+
+def get_earnings_blacklist() -> set:
+    """
+    Return set of high-impact symbols with earnings in the next 3 days.
+    Only checks EARNINGS_WATCHLIST to keep runtime fast.
+    Silently returns empty set on any network/parse error.
+    """
+    import yfinance as yf
+    from datetime import date, timedelta
+    blacklist: set[str] = set()
+    today = date.today()
+    window_end = today + timedelta(days=3)
+    for sym in EARNINGS_WATCHLIST:
+        try:
+            cal = yf.Ticker(sym).calendar
+            if not cal or not isinstance(cal, dict):
+                continue
+            ed_list = cal.get("Earnings Date", [])
+            if not isinstance(ed_list, list):
+                ed_list = [ed_list]
+            for dt in ed_list:
+                if dt is None:
+                    continue
+                try:
+                    d = dt.date() if hasattr(dt, "date") else date.fromisoformat(str(dt)[:10])
+                    if today <= d <= window_end:
+                        blacklist.add(sym)
+                        break
+                except Exception:
+                    pass
+        except Exception:
+            pass
+    return blacklist
+
+
+# ---------------------------------------------------------------------------
 # Main Scanner
 # ---------------------------------------------------------------------------
 
-def compute_tournament(algorithms: list, now: datetime) -> dict:
+def compute_tournament(algorithms: list, now: datetime, regime: dict | None = None) -> dict:
     """
     v4 Tournament Scoring — Institutional-grade composite formula.
 
-    Score (0-100):
+    Score (0-100 + regime bonus ±5):
       30 pts — Sharpe ratio on closed picks (Sharpe=1.5 → max 30pts)
       25 pts — win rate on closed picks (0-100%)
       20 pts — max drawdown inverted (0 DD → 20pts; -$500 DD → ~0pts)
       15 pts — profit factor: gross_wins/gross_losses (PF=2 → 15pts)
       10 pts — consistency: drought penalty + active picks bonus
+      ±5  pts — regime alignment bonus (REGIME_BIAS vs detected market regime)
 
     League Brackets:
       ≥75: Champions League  |  ≥55: Premier League
@@ -1306,6 +1387,7 @@ def compute_tournament(algorithms: list, now: datetime) -> dict:
         closed = algo.get("closedPicks", [])
         active = algo.get("activePicks", [])
         drought = int(algo.get("droughtScans", 0))
+        algo_id = algo.get("id", "")
 
         wins = sum(1 for p in closed if p.get("pnl", 0) >= 0)
         win_rate = wins / len(closed) if closed else 0.5
@@ -1332,6 +1414,16 @@ def compute_tournament(algorithms: list, now: datetime) -> dict:
         else:
             max_dd = 0.0
 
+        # Quarter-Kelly fraction: f* = (p*b - q) / b  where b = avg_win/avg_loss
+        if len(pnls) >= 5 and (pnls > 0).any() and (pnls < 0).any():
+            avg_win  = float(pnls[pnls > 0].mean())
+            avg_loss = abs(float(pnls[pnls < 0].mean()))
+            payoff_ratio = avg_win / avg_loss if avg_loss > 0 else 1.0
+            full_kelly = (win_rate - (1.0 - win_rate) / payoff_ratio) if payoff_ratio > 0 else 0.0
+            kelly_quarter = max(0.0, round(full_kelly * 0.25, 3))  # quarter-Kelly for safety
+        else:
+            kelly_quarter = 0.0
+
         # ── v4 component scores ──────────────────────────────────────
         sharpe_score  = min(max(sharpe_live * 20, 0), 30)         # Sharpe 1.5 → 30pts
         wr_score      = win_rate * 25                              # 100% WR → 25pts
@@ -1339,7 +1431,24 @@ def compute_tournament(algorithms: list, now: datetime) -> dict:
         pf_score      = min(max((profit_factor - 0.5) * 7.5, 0), 15)  # PF=2 → 15pts
         cons_score    = max(0.0, min(10.0, 10.0 - drought * 0.5 + min(len(active), 2) * 1.0))
 
-        score = round(sharpe_score + wr_score + dd_score + pf_score + cons_score, 1)
+        # ── Regime alignment bonus (±5 pts) ──────────────────────────
+        regime_bonus = 0.0
+        if regime:
+            stock_r  = regime.get("stock", "neutral")
+            crypto_r = regime.get("crypto", "neutral")
+            cat      = algo.get("category", "stock")
+            bias     = REGIME_BIAS.get(algo_id, "both")
+            ref_r    = crypto_r if cat in ("crypto", "meme") else stock_r
+            if bias == "meme":
+                regime_bonus = 5.0 if crypto_r == "bull" else (-3.0 if crypto_r == "bear" else 0.0)
+            elif bias == "trend":
+                regime_bonus = 3.0 if ref_r == "bull" else (-3.0 if ref_r == "bear" else 0.0)
+            elif bias == "mean_rev":
+                regime_bonus = 3.0 if ref_r == "bear" else (0.0 if ref_r == "neutral" else -3.0)
+            # 'both' and 'forex' → 0 bonus
+
+        base_score = sharpe_score + wr_score + dd_score + pf_score + cons_score
+        score = round(max(0.0, min(100.0, base_score + regime_bonus)), 1)
 
         # ── League brackets ──────────────────────────────────────────
         if score >= 75:
@@ -1356,26 +1465,29 @@ def compute_tournament(algorithms: list, now: datetime) -> dict:
             status, badge, league = "PROBATION", "red",      "Danger Zone"
 
         scored.append({
-            "id":           algo["id"],
-            "name":         algo.get("name", algo["id"]),
-            "tier":         algo.get("tier", "SCOUT"),
-            "category":     algo.get("category", ""),
-            "rank":         0,
-            "score":        score,
-            "status":       status,
-            "badge":        badge,
-            "league":       league,
-            "totalReturn":  total_ret,
-            "currentValue": float(algo.get("currentValue", STARTING_CAPITAL)),
-            "activePicks":  len(active),
-            "closedPicks":  len(closed),
-            "wins":         wins,
-            "losses":       len(closed) - wins,
-            "winRate":      round(win_rate * 100, 1),
-            "droughtScans": drought,
-            "sharpe":       round(sharpe_live, 3),
-            "maxDrawdown":  round(max_dd, 2),
-            "profitFactor": round(profit_factor, 3),
+            "id":            algo_id,
+            "name":          algo.get("name", algo_id),
+            "tier":          algo.get("tier", "SCOUT"),
+            "category":      algo.get("category", ""),
+            "rank":          0,
+            "score":         score,
+            "baseScore":     round(base_score, 1),
+            "regimeBonus":   round(regime_bonus, 1),
+            "status":        status,
+            "badge":         badge,
+            "league":        league,
+            "totalReturn":   total_ret,
+            "currentValue":  float(algo.get("currentValue", STARTING_CAPITAL)),
+            "activePicks":   len(active),
+            "closedPicks":   len(closed),
+            "wins":          wins,
+            "losses":        len(closed) - wins,
+            "winRate":       round(win_rate * 100, 1),
+            "droughtScans":  drought,
+            "sharpe":        round(sharpe_live, 3),
+            "maxDrawdown":   round(max_dd, 2),
+            "profitFactor":  round(profit_factor, 3),
+            "kellyFraction": kelly_quarter,
         })
 
     scored.sort(key=lambda x: x["score"], reverse=True)
@@ -1496,9 +1608,9 @@ def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
     print("KIMI Rise of the Claw - Live Market Scanner v4")
-    print("  26 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v4 scoring: Sharpe(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10)")
-    print("  Category-aware risk | Regime detection | Signal convergence")
+    print("  27 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v4 scoring: Sharpe(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5)")
+    print("  Category-aware risk | Regime detection | Signal convergence | Earnings guard")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
@@ -1632,6 +1744,17 @@ def run_scanner() -> int:
     print()
 
     # -----------------------------------------------------------------------
+    # EARNINGS GUARD — exclude symbols near earnings announcements
+    # -----------------------------------------------------------------------
+    print("Checking earnings calendar...")
+    earnings_blacklist = get_earnings_blacklist()
+    if earnings_blacklist:
+        print(f"  Earnings guard active: {', '.join(sorted(earnings_blacklist))} excluded for 3 days")
+    else:
+        print("  No earnings in 3-day window for watched symbols")
+    print()
+
+    # -----------------------------------------------------------------------
     # EXIT LOGIC — category-aware stop-loss/take-profit/max-hold
     # -----------------------------------------------------------------------
     total_exits = 0
@@ -1744,6 +1867,9 @@ def run_scanner() -> int:
 
         for symbol in symbols:
             if symbol not in data:
+                continue
+            # Skip symbols with earnings announcement in the next 3 days
+            if symbol in earnings_blacklist:
                 continue
             df = data[symbol]
             # Pass drought to functions that accept it (v3 strategies)
@@ -1861,9 +1987,9 @@ def run_scanner() -> int:
     # TOURNAMENT SCORING — compute and save leaderboard
     # -----------------------------------------------------------------------
     tournament_path = DATA_DIR / "tournament.json"
-    tournament = compute_tournament(live["algorithms"], now)
+    tournament = compute_tournament(live["algorithms"], now, regime=regime)
     # Enrich tournament with regime + convergence data
-    tournament["marketRegime"]   = regime
+    tournament["marketRegime"]      = regime
     tournament["signalConvergence"] = convergence[:10]
     save_json(tournament_path, tournament)
     print(f"  Tournament updated: {tournament['phase']} — top algo: "
