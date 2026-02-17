@@ -5,7 +5,7 @@
     "startDate": "2026-02-16",
     "startingCapital": 10000,
     "status": "ACTIVE",
-    "lastUpdated": "2026-02-17T09:47:43Z",
+    "lastUpdated": "2026-02-17T09:49:35Z",
     "updateFrequency": "Every 15 minutes",
     "version": "2.0"
   },
@@ -33,7 +33,7 @@
       "tier": "TIER_1",
       "strategyClass": "PairsTrading",
       "startingValue": 10000,
-      "currentValue": 9986.14,
+      "currentValue": 9985.83,
       "cash": 4000.0,
       "totalReturn": -0.14,
       "activePicks": [
@@ -62,7 +62,7 @@
         {
           "symbol": "LTC-USD",
           "entryPrice": 55.28302,
-          "currentPrice": 54.899776,
+          "currentPrice": 54.891399,
           "entryDate": "2026-02-17T07:40:02Z",
           "signal": "BUY",
           "reason": "Spread z-score -2.20 vs BCH-USD (cointegration reversion)",
@@ -275,14 +275,14 @@
       "tier": "SCOUT",
       "strategyClass": "RSIOversold",
       "startingValue": 10000,
-      "currentValue": 9971.52,
+      "currentValue": 9972.48,
       "cash": 6000.0,
       "totalReturn": -0.28,
       "activePicks": [
         {
           "symbol": "BNB-USD",
           "entryPrice": 627.11499,
-          "currentPrice": 618.183716,
+          "currentPrice": 618.48645,
           "entryDate": "2026-02-16T22:08:58Z",
           "signal": "BUY",
           "reason": "[Scout] RSI oversold (27.4)",
@@ -330,14 +330,14 @@
       "tier": "TIER_1",
       "strategyClass": "MACDCrossover",
       "startingValue": 10000,
-      "currentValue": 9981.13,
+      "currentValue": 9983.3,
       "cash": 4000.0,
-      "totalReturn": -0.19,
+      "totalReturn": -0.17,
       "activePicks": [
         {
           "symbol": "BNB-USD",
           "entryPrice": 622.55603,
-          "currentPrice": 618.183716,
+          "currentPrice": 618.48645,
           "entryDate": "2026-02-17T07:55:15Z",
           "signal": "BUY",
           "reason": "MACD bullish crossover (hist=2.1341)",
@@ -348,7 +348,7 @@
         {
           "symbol": "BTC-USD",
           "entryPrice": 68151.132812,
-          "currentPrice": 68044.25,
+          "currentPrice": 68091.070312,
           "entryDate": "2026-02-17T08:47:01Z",
           "signal": "BUY",
           "reason": "MACD momentum building [drought=3] (hist=378.0693)",
@@ -359,7 +359,7 @@
         {
           "symbol": "ETH-USD",
           "entryPrice": 1975.981323,
-          "currentPrice": 1974.313477,
+          "currentPrice": 1974.143799,
           "entryDate": "2026-02-17T08:47:01Z",
           "signal": "BUY",
           "reason": "MACD momentum building [drought=3] (hist=18.0664)",
@@ -538,14 +538,14 @@
       "tier": "SCOUT",
       "strategyClass": "KeltnerBounce",
       "startingValue": 10000,
-      "currentValue": 9983.97,
+      "currentValue": 9984.77,
       "cash": 6000.0,
-      "totalReturn": -0.16,
+      "totalReturn": -0.15,
       "activePicks": [
         {
           "symbol": "BNB-USD",
           "entryPrice": 622.649597,
-          "currentPrice": 618.183716,
+          "currentPrice": 618.48645,
           "entryDate": "2026-02-17T08:06:20Z",
           "signal": "BUY",
           "reason": "Keltner bounce: below KC(mult=1.9), RSI 28.8\u2191",
@@ -556,7 +556,7 @@
         {
           "symbol": "ETH-USD",
           "entryPrice": 1975.981323,
-          "currentPrice": 1974.313477,
+          "currentPrice": 1974.143799,
           "entryDate": "2026-02-17T08:47:01Z",
           "signal": "BUY",
           "reason": "Keltner bounce: below KC(mult=1.6), RSI 39.3\u2191",
@@ -643,7 +643,7 @@
       "tier": "TIER_1",
       "strategyClass": "CarryMomentum",
       "startingValue": 10000,
-      "currentValue": 10003.27,
+      "currentValue": 10003.39,
       "cash": 6000.0,
       "totalReturn": 0.03,
       "activePicks": [
@@ -661,13 +661,13 @@
         {
           "symbol": "NZDUSD=X",
           "entryPrice": 0.6035,
-          "currentPrice": 0.60423,
+          "currentPrice": 0.604266,
           "entryDate": "2026-02-17T08:23:58Z",
           "signal": "BUY",
           "reason": "Carry momentum: above SMA50, 10d=-0.12%, RSI 51",
           "shares": 3313.999973,
           "allocation": 2000,
-          "peakPrice": 0.60423
+          "peakPrice": 0.604266
         }
       ],
       "closedPicks": [],
@@ -826,6 +826,22 @@
       "droughtScans": 1
     },
     {
+      "id": "rsi-divergence-scout",
+      "name": "RSI Bullish Divergence Reversal",
+      "category": "stock",
+      "tier": "SCOUT",
+      "strategyClass": "RSIDivergence",
+      "startingValue": 10000,
+      "currentValue": 10000.0,
+      "cash": 10000.0,
+      "totalReturn": 0.0,
+      "activePicks": [],
+      "closedPicks": [],
+      "status": "READY",
+      "nextAction": "Scan using RSIDivergence",
+      "droughtScans": 1
+    },
+    {
       "id": "post-earnings-rev-scout",
       "name": "Post-Earnings Mean Reversion",
       "category": "stock",
@@ -845,13 +861,14 @@
           "reason": "Post-earnings mean rev: -4.7% drop 2d ago, RSI=24.8, vol_subsiding=True, VIX term=flat \u2014 oversold bounce setup",
           "shares": 22.258357,
           "allocation": 1711,
-          "realizedVol": 29.8
+          "realizedVol": 29.8,
+          "peakPrice": 76.870003
         }
       ],
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using PostEarningsMeanRev",
-      "droughtScans": 0
+      "droughtScans": 1
     },
     {
       "id": "earnings-drift-scout",
@@ -965,25 +982,11 @@
       "droughtScans": 1
     }
   ],
-  "todaysPicks": [
-    {
-      "symbol": "NFLX",
-      "entryPrice": 76.870003,
-      "currentPrice": 76.870003,
-      "entryDate": "2026-02-17T09:47:43Z",
-      "signal": "BUY",
-      "reason": "Post-earnings mean rev: -4.7% drop 2d ago, RSI=24.8, vol_subsiding=True, VIX term=flat \u2014 oversold bounce setup",
-      "shares": 22.258357,
-      "allocation": 1711,
-      "realizedVol": 29.8,
-      "algorithm": "post-earnings-rev-scout",
-      "algorithmName": "Post-Earnings Mean Reversion"
-    }
-  ],
+  "todaysPicks": [],
   "marketStatus": {
     "usMarkets": "CLOSED",
     "cryptoMarkets": "24/7",
     "forexMarkets": "OPEN",
-    "lastMarketCheck": "2026-02-17T09:47:43Z"
+    "lastMarketCheck": "2026-02-17T09:49:35Z"
   }
 }
