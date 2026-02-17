@@ -411,7 +411,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — ALPHA ENGINE v1.0: Forward-Validated Trading System -->
-<div class="update-entry" style="--dot-color: #22c55e;" data-tags="alpha-engine,crypto,forex,stocks,ml,forward-test,auto-tweak" data-category="stocks" data-types="feature" data-commit="06dddff" data-utc="2026-02-17 22:17" data-reason="Built an independent forward-validated trading system (ALPHA ENGINE) with 24 strategies, ML signal ranking, JSON-persisted pick tracking, MFE/MAE analysis, and auto-tweaking TP/SL parameters based on real outcomes. Runs autonomously every 30 minutes via GitHub Actions.">
+<div class="update-entry" style="--dot-color: #22c55e;" data-tags="alpha-engine,crypto,forex,stocks,ml,forward-test,auto-tweak" data-category="trading" data-types="feature" data-commit="06dddff" data-utc="2026-02-17 22:17" data-reason="Built an independent forward-validated trading system (ALPHA ENGINE) with 24 strategies, ML signal ranking, JSON-persisted pick tracking, MFE/MAE analysis, and auto-tweaking TP/SL parameters based on real outcomes. Runs autonomously every 30 minutes via GitHub Actions.">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">Major</span>
@@ -461,23 +461,68 @@ a:hover { text-decoration: underline; }
       <tr><td>Data sources</td><td>yfinance + Binance + CoinGecko + Alt.me</td><td>yfinance + CCXT + CoinGecko + social APIs</td></tr>
     </table>
 
-    <h4>What Forward-Facing Means</h4>
+    <h4>What Forward-Facing Means (Not Backtested)</h4>
     <p><strong>Every pick is opened BEFORE the outcome is known.</strong> Entry price, TP, SL, ML confidence, and strategy are all recorded at signal time. Resolution happens only when live price data confirms a TP/SL hit or time expiry. There is zero look-ahead bias &mdash; this is identical to paper trading with real money. No backtesting is involved in the live system. Historical data is only used to compute indicators (moving averages, RSI, etc.).</p>
+    <p style="background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.3); border-radius: 8px; padding: 12px; margin: 12px 0;">
+      <strong style="color: #22c55e;">LIVE FORWARD TEST</strong> &mdash; This is <em>not</em> a backtest. Every pick listed above was generated and recorded on Feb 17, 2026 by the autonomous system <em>before</em> the market moved. Outcomes (WIN/LOSS/EXPIRED) will be recorded as they happen over the coming days. This is identical to what would happen if you placed real trades on the same signals.
+    </p>
+
+    <h4>How to See Live Results</h4>
+    <p>All live data is committed to the GitHub repository after every 30-minute cycle. You can inspect the exact state of every pick at any time:</p>
+    <table>
+      <tr><th>What</th><th>Where</th><th>Updated</th></tr>
+      <tr>
+        <td><strong>Active Picks</strong> (open positions with unrealized P&amp;L, MFE/MAE)</td>
+        <td><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ALPHA_ENGINE/data/active_picks.json" target="_blank">active_picks.json</a></td>
+        <td>Every 30 min</td>
+      </tr>
+      <tr>
+        <td><strong>Closed Picks</strong> (resolved trades with exact P&amp;L, exit reason)</td>
+        <td><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ALPHA_ENGINE/data/closed_picks.json" target="_blank">closed_picks.json</a></td>
+        <td>When picks resolve</td>
+      </tr>
+      <tr>
+        <td><strong>Strategy Performance</strong> (win rate, Sharpe, Sortino per strategy)</td>
+        <td><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ALPHA_ENGINE/data/strategy_performance.json" target="_blank">strategy_performance.json</a></td>
+        <td>After each close</td>
+      </tr>
+      <tr>
+        <td><strong>Workflow Runs</strong> (every autonomous cycle with full logs)</td>
+        <td><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/workflows/alpha-engine-live.yml" target="_blank">GitHub Actions &rarr; ALPHA ENGINE</a></td>
+        <td>Every 30 min</td>
+      </tr>
+      <tr>
+        <td><strong>Commit History</strong> (every data update is a git commit)</td>
+        <td><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/commits/main/ALPHA_ENGINE/data" target="_blank">ALPHA_ENGINE/data commits</a></td>
+        <td>Every 30 min</td>
+      </tr>
+      <tr>
+        <td><strong>Source Code</strong> (all strategies, indicators, ML ranker)</td>
+        <td><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/ALPHA_ENGINE" target="_blank">ALPHA_ENGINE/ directory</a></td>
+        <td>As updated</td>
+      </tr>
+    </table>
+    <p><strong>How to read the results:</strong> Open <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ALPHA_ENGINE/data/active_picks.json" target="_blank">active_picks.json</a> &mdash; each entry shows the symbol, entry price, current price, unrealized P&amp;L %, TP/SL levels, MFE (best price seen), MAE (worst price seen), ML confidence score, and hold days. When a pick hits TP or SL, it moves to <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ALPHA_ENGINE/data/closed_picks.json" target="_blank">closed_picks.json</a> with the exact exit reason and final P&amp;L.</p>
 
     <h4>Autonomous Operation</h4>
-    <p>GitHub Actions workflow runs every 30 minutes. No human intervention required. The system validates, generates, tweaks, and commits all on its own. First 4 successful autonomous cycles completed on Day 1. Expected timeline: first closed picks within 1&ndash;3 days, auto-tweaking kicks in after 5+ closes per strategy (~1&ndash;2 weeks).</p>
+    <p>The <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/workflows/alpha-engine-live.yml" target="_blank">GitHub Actions workflow</a> runs every 30 minutes, 24/7. No human intervention required. The system validates open picks, generates new signals, auto-tweaks parameters, and commits results &mdash; all autonomously. First 4 successful cycles completed on Day 1. Expected timeline: first closed picks within 1&ndash;3 days, auto-tweaking kicks in after 5+ closes per strategy (~1&ndash;2 weeks).</p>
 
     <h4>Technical Architecture</h4>
     <ul>
-      <li><strong>forward_validator.py</strong> &mdash; Core validation engine: resolves picks against live prices, tracks MFE/MAE, computes per-strategy stats, auto-tweaks parameters</li>
-      <li><strong>scanner.py</strong> &mdash; Signal generation: 24 strategies across 51 symbols, ML ranking with Random Forest</li>
-      <li><strong>config.py</strong> &mdash; All symbols (21 crypto, 10 forex, 20 equities), risk params, strategy params</li>
-      <li><strong>indicators.py</strong> &mdash; 20+ pure technical indicator functions (Ichimoku, RSI, Stoch RSI, MACD, ADX, ATR, Bollinger, Keltner, VWAP, Hurst, Shannon Entropy, FVG, S/R)</li>
-      <li><strong>database.py</strong> &mdash; SQLite for local analysis; JSON for git-committed persistence</li>
-      <li><strong>ml_ranker.py</strong> &mdash; RandomForestClassifier with 18 features, heuristic fallback for cold start</li>
-      <li><strong>auto_tuner.py</strong> &mdash; Strategy evaluation, disable/boost/probation logic</li>
-      <li><strong>.github/workflows/alpha-engine-live.yml</strong> &mdash; Full autonomous workflow with git push retry</li>
+      <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ALPHA_ENGINE/forward_validator.py" target="_blank"><strong>forward_validator.py</strong></a> &mdash; Core validation engine: resolves picks against live prices, tracks MFE/MAE, computes per-strategy stats, auto-tweaks parameters</li>
+      <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ALPHA_ENGINE/scanner.py" target="_blank"><strong>scanner.py</strong></a> &mdash; Signal generation: 24 strategies across 51 symbols, ML ranking with Random Forest</li>
+      <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ALPHA_ENGINE/config.py" target="_blank"><strong>config.py</strong></a> &mdash; All symbols (21 crypto, 10 forex, 20 equities), risk params, strategy params</li>
+      <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ALPHA_ENGINE/indicators.py" target="_blank"><strong>indicators.py</strong></a> &mdash; 20+ pure technical indicator functions (Ichimoku, RSI, Stoch RSI, MACD, ADX, ATR, Bollinger, Keltner, VWAP, Hurst, Shannon Entropy, FVG, S/R)</li>
+      <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ALPHA_ENGINE/ml_ranker.py" target="_blank"><strong>ml_ranker.py</strong></a> &mdash; RandomForestClassifier with 18 features, heuristic fallback for cold start</li>
+      <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ALPHA_ENGINE/auto_tuner.py" target="_blank"><strong>auto_tuner.py</strong></a> &mdash; Strategy evaluation, disable/boost/probation logic</li>
+      <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/.github/workflows/alpha-engine-live.yml" target="_blank"><strong>alpha-engine-live.yml</strong></a> &mdash; Full autonomous workflow with git push retry</li>
     </ul>
+
+    <p style="margin-top: 16px;">
+      <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ALPHA_ENGINE/data/active_picks.json" target="_blank" style="display: inline-block; background: #22c55e; color: #000; padding: 8px 20px; border-radius: 6px; font-weight: 700; text-decoration: none; margin-right: 8px;">View Live Picks &rarr;</a>
+      <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/workflows/alpha-engine-live.yml" target="_blank" style="display: inline-block; background: rgba(99,102,241,0.2); color: #818cf8; padding: 8px 20px; border-radius: 6px; font-weight: 700; text-decoration: none; margin-right: 8px;">Workflow Runs &rarr;</a>
+      <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/ALPHA_ENGINE" target="_blank" style="display: inline-block; background: rgba(255,255,255,0.08); color: #c8c8d8; padding: 8px 20px; border-radius: 6px; font-weight: 700; text-decoration: none;">Source Code &rarr;</a>
+    </p>
   </div>
 </div>
 
