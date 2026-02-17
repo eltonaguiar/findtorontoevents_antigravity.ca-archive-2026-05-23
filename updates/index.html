@@ -272,6 +272,36 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v7.4: VWAP Reclaim Accumulation (41st Algorithm) -->
+<div class="update-entry" style="--dot-color: #a78bfa;" data-tags="riseoftheclaw,VWAP,reclaim,accumulation,institutionalBenchmark,microstructure,liquiditySignal" data-category="stocks" data-types="feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">v7.4</span>
+    Rise of the Claw v7.4: VWAP Reclaim — 41st Algorithm (Institutional Accumulation Completion)
+  </div>
+  <div class="update-body">
+    <p>v7.4 adds the <strong>VWAP Reclaim</strong> signal as the 41st algorithm. Unlike the existing VWAP Reversion (which enters when price dips below VWAP), this signal detects the <em>completion of institutional accumulation</em> — when price has been distributing below VWAP for 5+ days and then reclaims it with volume. This is the "all-clear" signal that institutional buyers have absorbed all selling.</p>
+    <h4>How It Differs from Existing VWAP Reversion</h4>
+    <table>
+      <tr><th>Signal</th><th>Entry Point</th><th>Logic</th></tr>
+      <tr><td>VWAP Reversion (v5.6)</td><td>Price below VWAP + oversold</td><td>Enter the dip as buyers appear</td></tr>
+      <tr><td>VWAP Reclaim (v7.4)</td><td>Price CROSSES BACK above VWAP</td><td>Enter the confirmation that accumulation is complete</td></tr>
+    </table>
+    <h4>Signal Conditions</h4>
+    <ul>
+      <li><strong>5+ of last 7 days below VWAP</strong> — sustained distribution phase</li>
+      <li><strong>Today crossed above VWAP</strong> — accumulation flip confirmed</li>
+      <li><strong>Yesterday was below VWAP</strong> — reclaim is fresh, not stale</li>
+      <li><strong>Volume &gt;1.4× 20-day average</strong> — institutional conviction on the reclaim</li>
+      <li><strong>RSI 30-60</strong> — recovering but not overbought (room to run)</li>
+    </ul>
+    <h4>Academic Basis</h4>
+    <p>Market microstructure theory: VWAP is the benchmark price that institutional algorithms (Goldman, JPMorgan, Citadel) use to evaluate execution quality. When price reclaims VWAP, it signals that institutional buyers are now paying above their average cost — a regime shift from distribution to accumulation.</p>
+    <h4>Stats</h4>
+    <p>Total: <strong>41 algorithms</strong> | Pipeline v7.4 | 25 TIER_1 + 16 SCOUT | Universe: 20 liquid large-caps + ETFs</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v7.3: Z-Score Mean Reversion Band (40th Algorithm) -->
 <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="riseoftheclaw,zScore,meanReversion,statisticalArbitrage,BollingerBands,ATR,AvellanedaLee" data-category="stocks" data-types="feature">
   <div class="update-date">Feb 17, 2026</div>

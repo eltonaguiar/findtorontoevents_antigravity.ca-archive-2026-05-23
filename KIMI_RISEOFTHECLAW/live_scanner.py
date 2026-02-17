@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v7.3
+KIMI Rise of the Claw - Live Market Scanner v7.4
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -111,6 +111,7 @@ REGIME_BIAS = {
     "rsi-divergence-scout":       "mean_rev",  # v6.4 — RSI divergence (regime-agnostic reversal)
     "crypto-funding-contrarian":  "mean_rev",  # v6.5 — funding rate contrarian (mean-rev in fear)
     "price-accel-scout":          "trend",     # v6.7 — CTA acceleration (trend regime only)
+    "vwap-reclaim-scout":         "both",      # v7.4 — VWAP reclaim works in any regime
     "zscore-mean-rev-scout":      "mean_rev",  # v7.3 — z-score mean rev works best in choppy/bear
     "gap-and-go-scout":           "trend",     # v7.2 — gap-and-go works best in trending bull market
     "call-surge-scout":           "both",      # v7.1 — call surge fires in any regime
@@ -671,6 +672,19 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v7.4 — VWAP reclaim (institutional accumulation completion)
+    "vwap-reclaim-scout": {
+        "name": "VWAP Reclaim Accumulation",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "VWAPReclaim",
+        # Liquid names with strong VWAP-based institutional participation
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL", "TSLA",
+            "SPY", "QQQ", "COIN", "MSTR", "NFLX", "SHOP", "PLTR", "RBLX",
+            "XLK", "XLF", "GLD", "TLT",
         ],
     },
     # v7.3 — Mean reversion z-score band (statistical arbitrage)
@@ -1856,6 +1870,87 @@ def signal_vwap_reversion(symbol: str, df: pd.DataFrame, all_data: dict, drought
     return None, ""
 
 
+def signal_vwap_reclaim(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v7.4: VWAP Reclaim — institutional accumulation completion signal.
+    Detects when price reclaims its 20-day VWAP after sustained distribution below it.
+    This is the opposite of VWAP reversion: rather than entering a dip, we enter the
+    COMPLETION of the accumulation phase — the institutional "all-in" signal.
+
+    Signal conditions:
+    1. Price was below VWAP for 5+ of the last 7 days (sustained distribution)
+    2. Today: price closed ABOVE VWAP (reclaim)
+    3. Volume today > 1.4× 20-day average (conviction on the reclaim)
+    4. Price below VWAP yesterday (the reclaim is fresh, not stale)
+    5. RSI 30-60 (recovering but not overbought — room to run after the reclaim)
+
+    Academic: Market microstructure theory — VWAP is the institutional benchmark.
+    Reclaiming VWAP with volume signals that buyers absorbed all selling and are now
+    in control. Used by quantitative market makers to detect regime shifts.
+    """
+    if len(df) < 25:
+        return None, ""
+    if not all(c in df.columns for c in ["High", "Low", "Close", "Volume"]):
+        return None, ""
+
+    high   = df["High"]
+    low    = df["Low"]
+    close  = df["Close"]
+    volume = df["Volume"]
+
+    # Compute 20-day rolling VWAP
+    typical = (high + low + close) / 3.0
+    vol_20  = volume.rolling(20).sum()
+    vwap_20 = (typical * volume).rolling(20).sum() / vol_20
+    if pd.isna(vwap_20.iloc[-1]) or pd.isna(vwap_20.iloc[-2]):
+        return None, ""
+    if float(vol_20.iloc[-1]) <= 0:
+        return None, ""
+
+    vwap_now  = float(vwap_20.iloc[-1])
+    vwap_prev = float(vwap_20.iloc[-2])
+    price_now  = float(close.iloc[-1])
+    price_prev = float(close.iloc[-2])
+
+    # Condition 1: reclaim — today above VWAP, yesterday below
+    if price_now <= vwap_now * 1.002:   # allow 0.2% slop for the crossover
+        return None, ""
+    if price_prev > vwap_prev * 0.995:  # must have been below yesterday
+        return None, ""
+
+    # Condition 2: sustained distribution — 5+ of last 7 days below VWAP
+    below_count = 0
+    for i in range(2, min(9, len(close))):   # check last 7 bars (excluding today)
+        if not pd.isna(vwap_20.iloc[-i]) and float(close.iloc[-i]) < float(vwap_20.iloc[-i]):
+            below_count += 1
+    min_below = max(4, 5 - drought)
+    if below_count < min_below:
+        return None, ""
+
+    # Condition 3: volume conviction on the reclaim
+    avg_vol = float(volume.rolling(20).mean().iloc[-1])
+    today_vol = float(volume.iloc[-1]) if not pd.isna(volume.iloc[-1]) else 0.0
+    vol_thresh = max(1.2, 1.4 - drought * 0.05)
+    if avg_vol <= 0 or today_vol < avg_vol * vol_thresh:
+        return None, ""
+
+    # Condition 4: RSI recovery (not overbought)
+    rsi = _rsi(close, 14)
+    if rsi.empty or pd.isna(rsi.iloc[-1]):
+        return None, ""
+    rsi_val = float(rsi.iloc[-1])
+    rsi_low  = max(28, 30 - drought * 2)
+    rsi_high = 60 + drought * 3
+    if not (rsi_low <= rsi_val <= rsi_high):
+        return None, ""
+
+    reclaim_pct = round((price_now - vwap_now) / vwap_now * 100, 2)
+    return "BUY", (
+        f"VWAP reclaim: {below_count}d below VWAP → crossed above"
+        f" · +{reclaim_pct:.2f}% above VWAP · vol={today_vol/avg_vol:.1f}x · RSI={rsi_val:.1f}"
+    )
+
+
 def signal_intermarket_flow(symbol: str, df: pd.DataFrame, all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """Intermarket Flow Confirmation: SPY/TLT rising + HYG tight = risk-on environment.
     Scout: cross-asset capital flow alignment confirms equity ETF uptrends.
@@ -2561,6 +2656,8 @@ SIGNAL_FUNCS = {
     "gap-and-go-scout":          signal_gap_and_go,                  # v7.2 new
     # v7.3 new
     "zscore-mean-rev-scout":     signal_zscore_mean_reversion,       # v7.3 new
+    # v7.4 new
+    "vwap-reclaim-scout":        signal_vwap_reclaim,                # v7.4 new
 }
 
 
@@ -3748,10 +3845,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v7.3")
-    print("  40 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v7.3 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v7.4")
+    print("  41 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v7.4 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
