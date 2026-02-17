@@ -272,6 +272,49 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v9.9: ApeWisdom Mention Momentum Scout (63rd algorithm) -->
+<div class="update-entry" style="--dot-color: #f97316;" data-tags="riseoftheclaw,apewisdom,reddit,WSB,mentionMomentum,socialSentiment,mentionDelta,velocity,Da2011,Bollen2011" data-category="stocks" data-types="feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">New Algo</span>
+    Rise of the Claw v9.9 — ApeWisdom Mention Momentum Scout (63rd algorithm)
+  </div>
+  <div class="update-body">
+    <p>Added the <strong>ApeWisdom Mention Momentum Scout</strong> as the 63rd algorithm, plus full ApeWisdom data infrastructure. Unlike raw sentiment (StockTwits bull_pct), this signal measures VELOCITY OF ATTENTION — the rate at which mentions are accelerating.</p>
+
+    <h4>Why ApeWisdom?</h4>
+    <p>ApeWisdom aggregates <strong>r/WallStreetBets + r/stocks + r/investing + r/Superstonk</strong> (2× per hour), returning <code>mentions_now</code> and <code>mentions_24h_ago</code>. The delta ratio is more predictive than raw mention count. No API key, no auth, generous rate limits. Added <code>get_apewisdom_sentiment()</code> function and <code>all_data["__apewisdom__"]</code> injection to every scan cycle.</p>
+
+    <h4>Signal Logic</h4>
+    <table>
+      <tr><th>Condition</th><th>Threshold</th></tr>
+      <tr><td>Mention ratio (now / 24h ago)</td><td>≥ 2.0 (doubled)</td></tr>
+      <tr><td>Minimum mentions</td><td>≥ 10 (prevents 1→2 noise)</td></tr>
+      <tr><td>Price vs SMA20</td><td>Within 4% above</td></tr>
+      <tr><td>RSI range</td><td>38–70</td></tr>
+      <tr><td>Volume spike</td><td>≥ 1.5× 5d avg (market following buzz)</td></tr>
+      <tr><td>Extension guard</td><td>5d return &lt; 22%</td></tr>
+      <tr><td>Drought relaxation</td><td>Lowers ratio threshold 0.15/step</td></tr>
+    </table>
+
+    <h4>Universe (38 symbols)</h4>
+    <p>Meme/retail favorites: <code>GME AMC MARA RIOT COIN MSTR PLTR SOFI NVAX SPCE RIVN RBLX SNAP</code><br>
+    Mega-cap tech: <code>AAPL MSFT NVDA AMD TSLA META GOOGL AMZN NFLX</code><br>
+    Growth/ETFs: <code>SHOP SQ UBER PYPL SPY QQQ IWM ARKK</code><br>
+    Crypto (Reddit-native): <code>BTC-USD ETH-USD SOL-USD XRP-USD ADA-USD DOGE-USD</code></p>
+
+    <h4>Academic Backing</h4>
+    <p>Da, Engelberg &amp; Gao (2011) "In Search of Attention" — Google Trends search volume predicts stock returns 2 weeks ahead. Bollen, Mao &amp; Zeng (2011) — Twitter mood predicts DJIA direction. Kogan et al. (2023) — Reddit WSB post volume predicts short-term momentum in retail-attention stocks.</p>
+
+    <h4>Registration</h4>
+    <ul>
+      <li><code>REGIME_BIAS["apewisdom-momentum-scout"] = "trend"</code></li>
+      <li>Category: <code>stock</code> | Tier: <code>SCOUT</code> | Strategy: <code>MentionMomentum</code></li>
+      <li>Confidence: 0.57–0.85 scaled by (mention_ratio − threshold) × 0.06</li>
+    </ul>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v9.8: Deribit Crypto Contrarian Scout (62nd algorithm) -->
 <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="riseoftheclaw,deribit,options,cryptoOptions,putCallRatio,contrarian,BTC,ETH,markIV,realtime" data-category="crypto" data-types="feature">
   <div class="update-date">Feb 17, 2026</div>

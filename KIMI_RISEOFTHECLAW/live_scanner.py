@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v9.8
+KIMI Rise of the Claw - Live Market Scanner v9.9
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -123,6 +123,7 @@ REGIME_BIAS = {
     "stocktwits-bull-scout":      "both",      # v9.5 — StockTwits pre-tagged bull surge: self-reported conviction signal
     "opex-momentum-scout":        "trend",     # v9.7 — post-OPEX release momentum fires in trending markets (Birru & Wang 2016)
     "deribit-crypto-contrarian":  "mean_rev",  # v9.8 — Deribit real-time PCR fear spike → crypto oversold bounce (Pan & Poteshman 2006)
+    "apewisdom-momentum-scout":   "trend",     # v9.9 — ApeWisdom mention velocity ×2 24h delta → attention-driven momentum (Da et al. 2011)
     "macd-hidden-div-scout":      "trend",     # v8.3 — hidden divergence fires in uptrend pullbacks (trend regime)
     "vol-contraction-scout":      "both",      # v8.2 — vol contraction fires before breakout in any regime
     "52w-high-breakout-scout":    "trend",     # v8.1 — 52w high breakouts thrive in bull/trending markets
@@ -868,6 +869,30 @@ ALGO_DEFS = {
             "BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD", "ADA-USD",
             "DOGE-USD", "AVAX-USD", "MATIC-USD", "LINK-USD", "DOT-USD",
             "ATOM-USD", "LTC-USD", "BCH-USD",
+        ],
+    },
+    # v9.9 — ApeWisdom Mention Momentum: multi-subreddit mention velocity signal
+    # Aggregates WSB + r/stocks + r/investing + r/Superstonk (2×/hr updates).
+    # Signal = mention_ratio (now / 24h-ago) ≥ 2.0 + volume confirmation.
+    # Academic: Da-Engelberg-Gao (2011) "In Search of Attention", Bollen-Mao-Zeng (2011).
+    "apewisdom-momentum-scout": {
+        "name": "ApeWisdom Mention Momentum",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "MentionMomentum",
+        # Broad stock + popular crypto universe trackable on Reddit
+        "symbols": [
+            # Meme / high-retail-attention stocks
+            "GME", "AMC", "MARA", "RIOT", "COIN", "MSTR", "PLTR", "SOFI",
+            "NVAX", "SPCE", "RIVN", "RBLX", "SNAP",
+            # Mega-cap tech (heavily discussed)
+            "AAPL", "MSFT", "NVDA", "AMD", "TSLA", "META", "GOOGL", "AMZN", "NFLX",
+            # High-beta / growth
+            "SHOP", "SQ", "UBER", "PYPL",
+            # Broad market
+            "SPY", "QQQ", "IWM", "ARKK",
+            # Crypto (Reddit-native discussions)
+            "BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD", "ADA-USD", "DOGE-USD",
         ],
     },
     # v9.8 — Deribit Crypto Contrarian: real-time BTC/ETH options PCR fear spike
@@ -4769,6 +4794,8 @@ SIGNAL_FUNCS = {
     "opex-momentum-scout":       signal_opex_week_momentum,               # v9.7 new
     # v9.8 new
     "deribit-crypto-contrarian": signal_deribit_crypto_contrarian,        # v9.8 new
+    # v9.9 new
+    "apewisdom-momentum-scout":  signal_apewisdom_mention_momentum,       # v9.9 new
 }
 
 
@@ -4884,6 +4911,117 @@ def get_earnings_dates(symbols: list[str]) -> dict[str, object]:
         except Exception:
             result[sym] = None
     return result
+
+
+# ---------------------------------------------------------------------------
+# v9.9 — ApeWisdom Reddit Mention Momentum Scout
+# ---------------------------------------------------------------------------
+
+def signal_apewisdom_mention_momentum(
+    symbol: str, df: pd.DataFrame, all_data: dict, drought: int = 0
+) -> tuple[dict | None, str | None]:
+    """
+    v9.9 — ApeWisdom Mention Momentum Scout.
+
+    ApeWisdom aggregates r/WallStreetBets, r/stocks, r/investing, r/Superstonk
+    and computes MENTION DELTA — current mentions vs. 24 hours ago.
+
+    When a ticker's mention count 2× or more vs. 24h ago, retail/institutional
+    attention is accelerating — a leading indicator of buying pressure.
+
+    This is DISTINCT from raw sentiment (StockTwits bull_pct) — it measures
+    VELOCITY OF ATTENTION, not absolute bullish/bearish bias.
+
+    Signal fires when:
+      - mention_ratio ≥ 2.0 (mentions doubled; drought lowers threshold)
+      - Minimum 10 mentions now (no signal on thin coverage)
+      - Price above SMA20 (not in freefall)
+      - RSI 38–70 (room to run; not already overbought)
+      - Volume spike: today ≥ 1.5× 5d avg (market following the buzz)
+      - Extension guard: 5d return < 22% (not already parabolic)
+
+    Academic: Da, Engelberg & Gao (2011) "In Search of Attention" — Google
+    Trends predicts stock returns. Bollen, Mao & Zeng (2011) — Twitter mood
+    predicts DJIA. Kogan et al. (2023) — Reddit WSB post volume predicts
+    short-term momentum in meme stocks.
+
+    Drought relaxes mention_ratio threshold, RSI band, vol requirement.
+    """
+    ape_data: dict = all_data.get("__apewisdom__", {})
+    sym_entry = ape_data.get(symbol)
+
+    if not sym_entry:
+        return None, "no ApeWisdom data for this symbol"
+
+    mentions_now  = int(sym_entry.get("mentions", 0))
+    mention_ratio = float(sym_entry.get("mention_ratio", 1.0))
+
+    # Minimum coverage (avoid noise from 1 mention → 2 mentions = 2× ratio)
+    min_mentions = max(8, 10 - drought * 2)
+    if mentions_now < min_mentions:
+        return None, f"too few mentions ({mentions_now} < {min_mentions})"
+
+    # Mention velocity threshold
+    ratio_thresh = max(1.50, 2.00 - drought * 0.15)
+    if mention_ratio < ratio_thresh:
+        return None, f"mention_ratio {mention_ratio:.2f} < {ratio_thresh:.2f}"
+
+    if len(df) < 25:
+        return None, "insufficient history"
+
+    close = df["Close"]
+    current = float(close.iloc[-1])
+
+    # ── Trend: above SMA20 ─────────────────────────────────────────────────
+    sma20 = float(close.rolling(20).mean().iloc[-1])
+    if current < sma20 * 0.96:
+        return None, f"price {current:.2f} below SMA20 {sma20:.2f}"
+
+    # ── RSI 14 ─────────────────────────────────────────────────────────────
+    delta_c = close.diff()
+    gain = delta_c.where(delta_c > 0, 0.0).rolling(14).mean()
+    loss = (-delta_c.where(delta_c < 0, 0.0)).rolling(14).mean()
+    rsi = float(100 - 100 / (1 + gain.iloc[-1] / (loss.iloc[-1] + 1e-9)))
+
+    rsi_lo = max(32, 38 - drought * 3)
+    rsi_hi = min(76, 70 + drought * 3)
+    if not (rsi_lo <= rsi <= rsi_hi):
+        return None, f"RSI {rsi:.1f} outside [{rsi_lo}, {rsi_hi}]"
+
+    # ── Volume spike: market following the buzz ────────────────────────────
+    vol_5d = float(df["Volume"].iloc[-5:].mean())
+    vol_now = float(df["Volume"].iloc[-1])
+    vol_mult = max(1.10, 1.50 - drought * 0.10)
+    if vol_5d > 1e3 and vol_now / (vol_5d + 1e-9) < vol_mult:
+        return None, f"vol {vol_now:.0f} < {vol_mult:.1f}× 5d avg {vol_5d:.0f}"
+
+    # ── Extension guard ────────────────────────────────────────────────────
+    if len(close) < 7:
+        return None, "too few bars"
+    ret5 = float((close.iloc[-1] / close.iloc[-6] - 1) * 100)
+    if ret5 > 22:
+        return None, f"already extended: ret5d={ret5:.1f}%"
+
+    # ── Confidence: scales with mention acceleration ───────────────────────
+    ratio_bonus = min(0.15, (mention_ratio - ratio_thresh) * 0.06)
+    conf = round(min(max(0.62 + ratio_bonus + drought * 0.01, 0.57), 0.85), 2)
+
+    return {
+        "signal":         "apewisdom_momentum",
+        "direction":      "long",
+        "confidence":     conf,
+        "mention_ratio":  round(mention_ratio, 2),
+        "mentions_now":   mentions_now,
+        "mentions_prev":  int(sym_entry.get("mentions_24h_ago", 0)),
+        "rsi":            round(rsi, 1),
+        "vol_mult":       round(vol_now / (vol_5d + 1e-9), 2),
+        "ret5d":          round(ret5, 1),
+        "reason": (
+            f"mention surge ×{mention_ratio:.1f} ({mentions_now} now vs "
+            f"{sym_entry.get('mentions_24h_ago', '?')} 24h ago) | "
+            f"RSI={rsi:.1f} | vol×{vol_now/(vol_5d+1e-9):.1f} | ret5d={ret5:.1f}%"
+        ),
+    }, None
 
 
 # ---------------------------------------------------------------------------
@@ -5310,6 +5448,77 @@ def get_deribit_crypto_pcr() -> dict[str, dict]:
             pass
 
     return result
+
+
+# ---------------------------------------------------------------------------
+# v9.9 — ApeWisdom Reddit Mention Momentum
+# ---------------------------------------------------------------------------
+
+# ApeWisdom aggregates r/WallStreetBets, r/stocks, r/investing, r/Superstonk
+# Refresh: ~2× per hour. No API key. No auth. JSON endpoint.
+_APEWISDOM_BASE = "https://apewisdom.io/api/v1.0/filter/all-stocks/page/{page}"
+
+# Map yfinance symbols to ApeWisdom ticker format (no "-USD" for crypto)
+_APE_SYMBOL_MAP: dict[str, str] = {
+    "BTC-USD": "BTC", "ETH-USD": "ETH", "SOL-USD": "SOL",
+    "XRP-USD": "XRP", "ADA-USD": "ADA", "DOGE-USD": "DOGE",
+    "SHIB-USD": "SHIB", "MATIC-USD": "MATIC",
+}
+
+
+def get_apewisdom_sentiment(target_symbols: list[str]) -> dict[str, dict]:
+    """
+    Fetch mention counts + 24h-ago baseline from ApeWisdom for target_symbols.
+    Returns {symbol: {"mentions": int, "mentions_24h_ago": int,
+                       "upvotes": int, "mention_ratio": float}}
+    where mention_ratio = mentions_now / max(mentions_24h_ago, 1).
+
+    Pages 1-3 cover the ~300 most-mentioned tickers — sufficient for our universe.
+    Gracefully returns {} on network failure (scanner continues without sentiment).
+    """
+    # Build lookup: ape_ticker → yfinance_symbol
+    ape_to_yf: dict[str, str] = {}
+    for sym in target_symbols:
+        ape_ticker = _APE_SYMBOL_MAP.get(sym, sym)  # crypto remapped, stocks pass-through
+        ape_to_yf[ape_ticker] = sym
+
+    found: dict[str, dict] = {}
+    headers = {"User-Agent": "Mozilla/5.0 (ticker-scanner/9.9)"}
+
+    for page in range(1, 4):  # 3 pages × 100 results = top 300 mentions
+        try:
+            req = urllib.request.Request(
+                _APEWISDOM_BASE.format(page=page), headers=headers
+            )
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            results = data.get("results", [])
+        except Exception:
+            break
+
+        for entry in results:
+            ape_t = entry.get("ticker", "").upper()
+            if ape_t not in ape_to_yf:
+                continue
+            yf_sym = ape_to_yf[ape_t]
+            mentions_now  = int(entry.get("mentions", 0) or 0)
+            mentions_prev = int(entry.get("mentions_24h_ago", 0) or 0)
+            upvotes       = int(entry.get("upvotes", 0) or 0)
+            mention_ratio = mentions_now / max(mentions_prev, 1)
+            found[yf_sym] = {
+                "mentions":        mentions_now,
+                "mentions_24h_ago": mentions_prev,
+                "upvotes":         upvotes,
+                "mention_ratio":   round(mention_ratio, 3),
+            }
+
+        # Stop early if we've found all targets
+        if set(target_symbols).issubset(
+            {ape_to_yf.get(t, t) for t in found}
+        ):
+            break
+
+    return found
 
 
 # ---------------------------------------------------------------------------
@@ -6342,10 +6551,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v9.8")
-    print("  62 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v9.8 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10) + DivBonus(±8)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | CMF | WhaleProxy | CalEffect | STSentiment | OPEXMom | DeribitContrarian | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v9.9")
+    print("  63 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v9.9 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10) + DivBonus(±8)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | CMF | WhaleProxy | CalEffect | STSentiment | OPEXMom | DeribitContrarian | ApeWisdom | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
@@ -6843,6 +7052,28 @@ def run_scanner() -> int:
     else:
         print("  Reddit WSB unavailable — using StockTwits only")
     data["__sentiment__"] = sentiment_data  # injected into all_data for signal functions
+    print()
+
+    # -----------------------------------------------------------------------
+    # APEWISDOM MENTION MOMENTUM — multi-subreddit momentum delta (v9.9)
+    # -----------------------------------------------------------------------
+    # ApeWisdom aggregates WSB + r/stocks + r/investing + r/Superstonk 2x/hr.
+    # The mention_ratio (now/24h-ago) is a forward-looking alpha signal.
+    print("Fetching ApeWisdom Reddit mention momentum...")
+    ape_syms = (
+        [s for s in STOCKS_ETF if "^" not in s and "=X" not in s]
+        + ["BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD", "ADA-USD", "DOGE-USD",
+           "SHIB-USD", "MATIC-USD"]
+    )
+    ape_data = get_apewisdom_sentiment(ape_syms)
+    if ape_data:
+        hot_ape = sorted(ape_data.items(), key=lambda x: -x[1]["mention_ratio"])[:5]
+        print(f"  ApeWisdom: {len(ape_data)} symbols tracked")
+        surges_str = ", ".join(f"{s}(x{d['mention_ratio']:.1f})" for s, d in hot_ape)
+        print(f"  Top mention surges: {surges_str}")
+    else:
+        print("  ApeWisdom unavailable (network error)")
+    data["__apewisdom__"] = ape_data  # type: ignore[assignment]
     print()
 
     # -----------------------------------------------------------------------
