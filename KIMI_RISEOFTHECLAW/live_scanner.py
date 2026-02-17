@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v4.7
+KIMI Rise of the Claw - Live Market Scanner v5.0
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -58,6 +58,17 @@ CATEGORY_RISK = {
     "stock":   (-0.08, 0.15, 30),   # default stocks
 }
 
+# Trailing stop parameters — activates when position +TRAIL_ACTIVATE_PCT in profit
+# category → trail_pct (drop from peak triggers exit)
+TRAILING_STOP = {
+    "crypto":  0.12,   # trail: exit if drops 12% from peak
+    "meme":    0.18,   # trail: exit if drops 18% from peak
+    "penny":   0.12,
+    "forex":   0.03,
+    "stock":   0.08,
+}
+TRAIL_ACTIVATE_PROFIT = 0.05   # trailing stop only activates after +5% profit
+
 # Regime bias — how each strategy style performs across market regimes
 # 'trend'    : benefits from bull market (momentum, breakouts)
 # 'mean_rev' : benefits from bear/sideways (reversals, oversold bounces)
@@ -114,8 +125,8 @@ STOCKS_ETF = [
     # Sector ETFs
     "XLK", "XLF", "XLE", "XLV", "XLI", "ARKK",
     "SOXX", "XBI", "XRT", "JETS",
-    # Leveraged / volatility instruments
-    "TQQQ", "LABU", "UVXY",
+    # Volatility instruments + VIX (market fear gauge)
+    "TQQQ", "LABU", "UVXY", "^VIX",
     # Macro / commodities
     "GLD", "SLV", "TLT", "HYG",
     # Mega-cap tech
@@ -1840,12 +1851,19 @@ def ingest_to_rapid_validation(closed_picks: list) -> dict:
 def detect_market_regime(data: dict) -> dict:
     """
     Fast market regime detection from fetched OHLCV data.
-    Returns: {'stock': 'bull'/'bear'/'neutral', 'crypto': 'bull'/'bear'/'neutral'}
+    Returns: {'stock': 'bull'/'bear'/'neutral', 'crypto': 'bull'/'bear'/'neutral', 'vix': float}
 
-    Stock regime: SPY 20d volatility + 200d SMA position
+    Stock regime: SPY 20d volatility + 200d SMA position + VIX confirmation
     Crypto regime: BTC 30d return + 20d volatility
+    VIX levels: <15 complacency | 15-25 normal | 25-30 elevated | >30 fear | >40 extreme fear
     """
-    # Stock regime
+    # VIX fear gauge (CBOE Volatility Index — fetched via yfinance as ^VIX)
+    vix_level = 20.0  # default: mid-range normal
+    vix_df = data.get("^VIX")
+    if vix_df is not None and len(vix_df) >= 1:
+        vix_level = float(vix_df["Close"].iloc[-1])
+
+    # Stock regime — SPY 200d SMA + 20d vol + VIX confirmation
     stock_regime = "neutral"
     spy_df = data.get("SPY")
     if spy_df is not None and len(spy_df) >= 210:
@@ -1854,7 +1872,12 @@ def detect_market_regime(data: dict) -> dict:
         sma200 = float(spy_df["Close"].rolling(200).mean().iloc[-1])
         current = float(spy_df["Close"].iloc[-1])
         above_200 = current > sma200
-        if vol_20 < 1.2 and above_200:
+        # VIX confirmation: high VIX overrides bull reading, very high forces bear
+        if vix_level > 35:
+            stock_regime = "bear"  # VIX crisis level — always bear
+        elif vix_level > 25:
+            stock_regime = "neutral" if above_200 else "bear"  # elevated fear
+        elif vol_20 < 1.2 and above_200 and vix_level < 22:
             stock_regime = "bull"
         elif vol_20 > 2.0 or not above_200:
             stock_regime = "bear"
@@ -1872,7 +1895,7 @@ def detect_market_regime(data: dict) -> dict:
         elif btc_ret_30 < -0.15 or btc_vol > 4.5:
             crypto_regime = "bear"
 
-    return {"stock": stock_regime, "crypto": crypto_regime}
+    return {"stock": stock_regime, "crypto": crypto_regime, "vix": round(vix_level, 2)}
 
 
 def load_scan_runs(path: Path, max_runs: int = 100) -> list:
@@ -1893,10 +1916,10 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v4.7")
+    print("KIMI Rise of the Claw - Live Market Scanner v5.0")
     print("  28 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v4 scoring: Sharpe(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5)")
-    print("  Earnings guard | Macro calendar | Options PCR | Fear&Greed | Convergence boost")
+    print("  v5 scoring: Sharpe(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5)")
+    print("  VIX | Macro guard | Options PCR | Crypto F&G | Convergence boost | Trailing stops")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
@@ -2026,7 +2049,7 @@ def run_scanner() -> int:
 
     # Market regime detection
     regime = detect_market_regime(data)
-    print(f"  Market regime — stocks: {regime['stock'].upper()}  crypto: {regime['crypto'].upper()}")
+    print(f"  Market regime — stocks: {regime['stock'].upper()}  crypto: {regime['crypto'].upper()}  VIX: {regime.get('vix', 'N/A')}")
     print()
 
     # -----------------------------------------------------------------------
@@ -2115,6 +2138,7 @@ def run_scanner() -> int:
         closed  = algo.get("closedPicks", [])
         cash    = float(algo.get("cash", STARTING_CAPITAL))
         surviving = []
+        trail_pct = TRAILING_STOP.get(cat, 0.08)
         for p in picks:
             sym = p["symbol"]
             if sym in data:
@@ -2125,6 +2149,11 @@ def run_scanner() -> int:
             if entry <= 0:
                 surviving.append(p)
                 continue
+
+            # Update peak price (trailing high watermark)
+            peak = max(float(p.get("peakPrice", entry)), curr)
+            p["peakPrice"] = round(peak, 6)
+
             ret = (curr - entry) / entry
             try:
                 entry_dt  = datetime.fromisoformat(p.get("entryDate", "").replace("Z", "+00:00"))
@@ -2138,6 +2167,12 @@ def run_scanner() -> int:
                 exit_reason = f"STOP_LOSS {ret*100:.1f}%"
             elif hold_days >= MH:
                 exit_reason = f"TIME_EXIT ({hold_days}d)"
+            elif (ret >= TRAIL_ACTIVATE_PROFIT and
+                  peak > entry and
+                  curr < peak * (1.0 - trail_pct)):
+                # Trailing stop: position was in profit, now pulled back from peak
+                drawdown_from_peak = (curr - peak) / peak
+                exit_reason = f"TRAIL_STOP {drawdown_from_peak*100:.1f}% from peak (peak={peak:.4f})"
             if exit_reason:
                 pnl  = alloc * ret
                 cash += alloc + pnl
@@ -2227,8 +2262,23 @@ def run_scanner() -> int:
         vol_alloc_crypto = int(vol_alloc_crypto * macro_alloc_mult)
     # Fear & Greed multiplier — only affects crypto/meme allocations
     vol_alloc_crypto = int(vol_alloc_crypto * fng_crypto_mult)
+    # VIX-based stock allocation scaling
+    vix_level = regime.get("vix", 20.0)
+    if vix_level > 40:
+        vix_stock_mult = 0.35    # extreme crisis (VIX 40+) → 35%
+    elif vix_level > 30:
+        vix_stock_mult = 0.60    # high fear (VIX 30-40) → 60%
+    elif vix_level > 25:
+        vix_stock_mult = 0.80    # elevated (VIX 25-30) → 80%
+    elif vix_level < 15:
+        vix_stock_mult = 0.85    # complacency (VIX <15) → 85% warning
+    else:
+        vix_stock_mult = 1.0     # normal range
+    vol_alloc_stock = int(vol_alloc_stock * vix_stock_mult)
     if stock_bear:
         print(f"  VOLATILITY SCALE: stock regime BEAR — capping stock allocations to ${vol_alloc_stock:,}")
+    if vix_stock_mult < 1.0:
+        print(f"  VIX SCALE: VIX={vix_level:.1f} → stock alloc multiplier={vix_stock_mult:.2f}")
     if crypto_bear:
         print(f"  VOLATILITY SCALE: crypto regime BEAR — capping crypto allocations to ${vol_alloc_crypto:,}")
 

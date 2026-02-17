@@ -100,7 +100,13 @@ async function loadTournament() {
                 var cr = (t.marketRegime.crypto || 'neutral').toUpperCase();
                 var srColor = sr === 'BULL' ? '#22c55e' : sr === 'BEAR' ? '#ef4444' : '#f59e0b';
                 var crColor = cr === 'BULL' ? '#22c55e' : cr === 'BEAR' ? '#ef4444' : '#f59e0b';
-                regimeStr = ' &nbsp;|&nbsp;<span style="font-size:11px;color:#8888aa;"> Stocks:<span style="color:' + srColor + ';font-weight:700;"> ' + sr + '</span> · Crypto:<span style="color:' + crColor + ';font-weight:700;"> ' + cr + '</span></span>';
+                var vixVal = t.marketRegime.vix;
+                var vixStr = '';
+                if (vixVal !== undefined && vixVal !== null) {
+                    var vixColor = vixVal > 35 ? '#ef4444' : vixVal > 25 ? '#f97316' : vixVal < 15 ? '#f59e0b' : '#22c55e';
+                    vixStr = ' · VIX:<span style="color:' + vixColor + ';font-weight:700;"> ' + vixVal.toFixed(1) + '</span>';
+                }
+                regimeStr = ' &nbsp;|&nbsp;<span style="font-size:11px;color:#8888aa;"> Stocks:<span style="color:' + srColor + ';font-weight:700;"> ' + sr + '</span> · Crypto:<span style="color:' + crColor + ';font-weight:700;"> ' + cr + '</span>' + vixStr + '</span>';
             }
             headerEl.innerHTML =
                 '<span style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);' +

@@ -272,6 +272,40 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v5.0: VIX Fear Gauge + Trailing Stops -->
+<div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,vix,trailingStop,riskManagement,exitStrategy,positionSizing,institutionalGrade" data-category="stocks" data-types="feature,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Milestone</span>
+    Rise of the Claw v5.0: VIX Fear Gauge + Trailing Stop-Loss (Full Institutional Stack)
+  </div>
+  <div class="update-body">
+    <p>Version 5.0 milestone: the scanner now has a complete institutional-grade risk management stack. Two final major features: live VIX integration for stock allocation scaling, and trailing stop-losses that let winners run while protecting profits.</p>
+    <h4>v4.9 — VIX Fear Gauge Integration</h4>
+    <p><code>^VIX</code> (CBOE Volatility Index) fetched via yfinance and incorporated into <code>detect_market_regime()</code>. Stock allocations now scale with VIX level:</p>
+    <table>
+      <tr><th>VIX Level</th><th>Market Condition</th><th>Stock Alloc Multiplier</th></tr>
+      <tr><td>&gt; 40</td><td>Extreme crisis</td><td>35%</td></tr>
+      <tr><td>30-40</td><td>High fear</td><td>60%</td></tr>
+      <tr><td>25-30</td><td>Elevated</td><td>80%</td></tr>
+      <tr><td>15-25</td><td>Normal</td><td>100%</td></tr>
+      <tr><td>&lt; 15</td><td>Complacency ⚠</td><td>85%</td></tr>
+    </table>
+    <p>VIX now displayed in the tournament header alongside stock/crypto regime.</p>
+    <h4>v4.10 — Trailing Stop-Loss</h4>
+    <p>Replaces fixed take-profit for positions in the green. Each pick now tracks <code>peakPrice</code> (highest price since entry). Trailing stop triggers when price drops more than <code>TRAIL_PCT</code> below the peak, but only after the position is +5% in profit:</p>
+    <table>
+      <tr><th>Category</th><th>Trail %</th><th>Example</th></tr>
+      <tr><td>Stock</td><td>8%</td><td>Entry $100 → peak $120 → exit if drops to $110.40</td></tr>
+      <tr><td>Crypto</td><td>12%</td><td>Entry $100 → peak $150 → exit if drops to $132</td></tr>
+      <tr><td>Meme</td><td>18%</td><td>Entry $100 → peak $200 → exit if drops to $164</td></tr>
+      <tr><td>Forex</td><td>3%</td><td>Tight — FX moves slowly</td></tr>
+    </table>
+    <h4>v5.0 Full Feature Stack</h4>
+    <p>28 algorithms · VIX guard · Trailing stops · Earnings guard · Quarter-Kelly · Engle-Granger pairs · Macro calendar (FOMC/CPI/NFP) · Options PCR · Crypto Fear&amp;Greed · Convergence boost · Regime-adaptive scoring · Volatility scaling · StockTwits sentiment · Portfolio heat map</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v4.7+v4.8: Convergence Boost + Crypto Fear & Greed -->
 <div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="riseoftheclaw,convergence,fearGreed,cryptoSentiment,positionSizing,riskManagement,alternativeMe" data-category="crypto" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>
