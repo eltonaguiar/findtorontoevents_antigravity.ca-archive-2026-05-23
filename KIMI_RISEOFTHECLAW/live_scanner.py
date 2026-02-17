@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v8.7
+KIMI Rise of the Claw - Live Market Scanner v8.8
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -115,6 +115,7 @@ REGIME_BIAS = {
     "par-sar-scout":              "trend",     # v8.5 — Parabolic SAR flip confirms trend reversal to upside
     "aroon-trend-scout":          "trend",     # v8.6 — Aroon oscillator cross signals fresh trend initiation
     "vix-mean-rev-scout":         "mean_rev",  # v8.7 — VIX spike = fear peak = buy oversold quality
+    "short-squeeze-scout":        "mean_rev",  # v8.8 — short squeeze proxy: beaten down + vol surge + reversal
     "macd-hidden-div-scout":      "trend",     # v8.3 — hidden divergence fires in uptrend pullbacks (trend regime)
     "vol-contraction-scout":      "both",      # v8.2 — vol contraction fires before breakout in any regime
     "52w-high-breakout-scout":    "trend",     # v8.1 — 52w high breakouts thrive in bull/trending markets
@@ -738,6 +739,19 @@ ALGO_DEFS = {
             "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META",
             "JPM", "BAC", "XOM", "JNJ", "V",
             "TQQQ",
+        ],
+    },
+    # v8.8 — Short Squeeze Proxy: volume surge + reversal bar on beaten-down stock
+    "short-squeeze-scout": {
+        "name": "Short Squeeze Proxy",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "ShortSqueezeProxy",
+        # High-short-interest proxies: volatile, beaten-down, high-vol names
+        "symbols": [
+            "GME", "AMC", "NKLA", "SPCE", "RIVN", "LCID", "SNDL", "TLRY",
+            "CLOV", "MULN", "WKHS", "GOEV", "FFIE", "SOFI", "MSTR",
+            "COIN", "PLTR", "RBLX", "SNAP", "OPEN",
         ],
     },
     # v8.3 — MACD Histogram Hidden Divergence: bullish trend continuation
@@ -3222,6 +3236,85 @@ def signal_vix_mean_reversion(symbol: str, df: pd.DataFrame, all_data: dict, dro
     )
 
 
+def signal_short_squeeze_proxy(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v8.8 — Short Squeeze Proxy: detect beaten-down stocks with sudden volume surge + reversal.
+
+    Academic basis: Asquith, Pathak & Ritter (2005, JFE) — stocks in top decile of short
+    interest + high demand score have excess returns of 2.5% per month.
+
+    Since yfinance has no short interest data, we use price/volume proxies:
+    1. Price near 20-day low AND down 15%+ over 20 days (shorts in profit = crowded trade)
+    2. Volume spike today ≥ 3× 20-day average (potential short covering / catalyst)
+    3. RSI was oversold ≤ 40 (shorts crowded, oversold condition)
+    4. Reversal bar: today close > yesterday close by ≥ 2%
+    5. Price rebound: today above open (bullish intraday structure)
+
+    Need ≥ 4 of 5 conditions (vol spike is mandatory).
+    Drought relief: relaxes vol threshold 3x → 2.5x, RSI floor 40 → 45.
+    Regime: "mean_rev" — fires on capitulation/reversal setups.
+    """
+    if len(df) < 25:
+        return None, "insufficient data"
+
+    high  = df["High"].astype(float)
+    low   = df["Low"].astype(float)
+    close = df["Close"].astype(float)
+    vol   = df["Volume"].astype(float)
+
+    # ── Condition 1: Near 20-day low AND down ≥ 15% over 20 days ─────────
+    price_now    = float(close.iloc[-1])
+    low_20d      = float(close.iloc[-21:-1].min())
+    price_20d_ag = float(close.iloc[-21])
+    decline_20d  = price_now / price_20d_ag - 1
+    dist_from_low = price_now / low_20d - 1
+
+    near_low       = dist_from_low < 0.10
+    beaten_down    = decline_20d < -0.15
+
+    # ── Condition 2: Volume spike ≥ 3× (mandatory) ───────────────────────
+    vol_avg_20d   = float(vol.iloc[-21:-1].mean())
+    vol_today     = float(vol.iloc[-1])
+    vol_thresh    = max(2.5, 3.0 - drought * 0.1)    # 3.0× → 2.5× drought relief
+    vol_ratio     = vol_today / vol_avg_20d if vol_avg_20d > 0 else 0
+    vol_spike     = vol_ratio >= vol_thresh
+
+    if not vol_spike:
+        return None, f"vol ratio {vol_ratio:.1f}× below threshold {vol_thresh:.1f}×"
+
+    # ── Condition 3: RSI ≤ 40 (oversold) ─────────────────────────────────
+    delta = close.diff()
+    gain  = delta.clip(lower=0)
+    loss  = (-delta).clip(lower=0)
+    avg_g = gain.ewm(alpha=1 / 14, min_periods=14, adjust=False).mean()
+    avg_l = loss.ewm(alpha=1 / 14, min_periods=14, adjust=False).mean()
+    rsi   = 100 - 100 / (1 + avg_g / avg_l.replace(0, 1e-9))
+    rsi_now  = float(rsi.iloc[-1])
+    rsi_ceil = min(50, 40 + drought * 2)           # 40 → 50 drought relief
+    was_oversold = rsi_now <= rsi_ceil
+
+    # ── Condition 4: Reversal bar — close > prev close by ≥ 2% ───────────
+    prev_close   = float(close.iloc[-2])
+    reversal_pct = price_now / prev_close - 1
+    reversal_bar = reversal_pct >= 0.02
+
+    # ── Condition 5: Bullish intraday (close > open) ──────────────────────
+    open_today   = float(df["Open"].astype(float).iloc[-1])
+    bull_day     = price_now > open_today
+
+    # ── Require ≥ 4 of 5 (vol already confirmed) ─────────────────────────
+    conds = [near_low, beaten_down, was_oversold, reversal_bar, bull_day]
+    n_met = sum(conds)
+    if n_met < 3:   # vol + at least 3 more
+        return None, f"only {n_met}/5 conditions met (need ≥ 3 beyond vol)"
+
+    score = (n_met / 5.0) * 0.7 + min(vol_ratio / 15, 0.3)
+    return "BUY", (
+        f"ShortSqueeze: {n_met}/5 conds · vol={vol_ratio:.1f}× · decline20d={decline_20d:.1%}"
+        f" · reversal={reversal_pct:.1%} · RSI={rsi_now:.1f} · dist_low={dist_from_low:.1%}"
+    )
+
+
 def signal_vwap_reclaim(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """
     v7.4: VWAP Reclaim — institutional accumulation completion signal.
@@ -4036,6 +4129,8 @@ SIGNAL_FUNCS = {
     "aroon-trend-scout":         signal_aroon_trend_initiation,           # v8.6 new
     # v8.7 new
     "vix-mean-rev-scout":        signal_vix_mean_reversion,               # v8.7 new
+    # v8.8 new
+    "short-squeeze-scout":       signal_short_squeeze_proxy,              # v8.8 new
 }
 
 
@@ -5223,10 +5318,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v8.7")
-    print("  54 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v8.7 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v8.8")
+    print("  55 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v8.8 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now

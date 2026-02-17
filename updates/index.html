@@ -272,6 +272,37 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v8.8: Short Squeeze Proxy (55th Algorithm) -->
+<div class="update-entry" style="--dot-color: #dc2626;" data-tags="riseoftheclaw,shortSqueeze,volumeSurge,reversal,beaten-down,AsquithPathak,contrarian" data-category="stocks" data-types="feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">New Algo</span>
+    Rise of the Claw v8.8: Short Squeeze Proxy — 55th Algorithm
+  </div>
+  <div class="update-body">
+    <p>Added <strong>Short Squeeze Proxy</strong> (<code>short-squeeze-scout</code>) — the 55th algorithm. Without short interest data, uses 5 price/volume proxies to detect when short sellers may be forced to cover.</p>
+    <h4>5-Condition Detection Framework</h4>
+    <p>Volume spike (≥ 3×) is mandatory; at least 3 of 5 total conditions must fire:</p>
+    <ol>
+      <li>Price near 20-day low (within 10%) — shorts are profitable / crowded trade</li>
+      <li>Stock down ≥ 15% over 20 days — beaten down, shorts in-the-money</li>
+      <li>Volume spike ≥ 3× 20-day average — potential forced covering (mandatory)</li>
+      <li>RSI ≤ 40 — oversold, capitulation zone</li>
+      <li>Reversal bar: close > prev close by ≥ 2% AND close > open (bullish intraday)</li>
+    </ol>
+    <h4>Symbol Universe</h4>
+    <p>High-short-interest proxy universe: <code>GME, AMC, NKLA, SPCE, RIVN, LCID, SNDL, TLRY, CLOV, MULN, WKHS, GOEV, FFIE, SOFI, MSTR, COIN, PLTR, RBLX, SNAP, OPEN</code> — volatile, frequently shorted names where squeezes are historically common.</p>
+    <table>
+      <tr><th>Parameter</th><th>Value</th><th>Notes</th></tr>
+      <tr><td>Vol threshold</td><td>3.0×</td><td>→ 2.5× drought relief</td></tr>
+      <tr><td>Decline floor</td><td>−15% over 20d</td><td>Shorts must be profitable</td></tr>
+      <tr><td>RSI ceiling</td><td>40</td><td>→ 50 drought relief</td></tr>
+      <tr><td>Reversal bar</td><td>≥ 2% vs prev close</td><td>Trend change confirmation</td></tr>
+      <tr><td>Min conditions</td><td>3/5 (vol mandatory)</td><td>Reduces false positives</td></tr>
+    </table>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v8.7: VIX Mean Reversion (54th Algorithm) -->
 <div class="update-entry" style="--dot-color: #ef4444;" data-tags="riseoftheclaw,VIX,meanReversion,fearPeak,dislocation,diversification,SimonWiggins,qualityLargeCAp" data-category="stocks" data-types="feature">
   <div class="update-date">Feb 17, 2026</div>
