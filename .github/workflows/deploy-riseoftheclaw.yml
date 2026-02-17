@@ -57,13 +57,12 @@ jobs:
             exit 1
           fi
 
-          echo "✅ Pipeline complete with 6 TIER_1 + 5 SCOUT strategies"
-          echo "   - Funding Rate Arbitrage (Crypto, viability 88/100)"
-          echo "   - Bollinger Mean Reversion (Meme, replaces 5% win rate scanner)"
-          echo "   - Pairs Trading (Stocks/Forex, viability 79/100)"
-          echo "   - Flash Crash Reversal (All assets)"
-          echo "   - Betting Against Beta (Stocks)"
-          echo "   - Quality Minus Junk (Stocks)"
+          echo "✅ Pipeline complete — v4 · 27 algorithms · Sharpe-weighted scoring"
+          echo "   - Tier 1: Funding Rate Arb, Pairs Trading, Beta Arb, Flash Crash, QMJ, Meme BB"
+          echo "   - Tier 1: MACD, Golden Cross, Momentum, Short Squeeze, Sector Rotation"
+          echo "   - Tier 1: Carry Trade, EMA Ribbon, Bollinger Squeeze, Meme Velocity"
+          echo "   - Scout: 12 experimental strategies across stocks/crypto/forex/penny"
+          echo "   - League Brackets: Champions ≥75 | Premier ≥55 | Challenger ≥40 | Qualification ≥25 | Danger <25"
 
       - name: Prepare deployment directory
         run: |
@@ -161,6 +160,7 @@ jobs:
           echo "- JavaScript modules (charts, data-loader, dashboard)" >> $GITHUB_STEP_SUMMARY
           echo "- Data files (algorithms, picks, performance stats)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Strategies Deployed:**" >> $GITHUB_STEP_SUMMARY
-          echo "- 6 TIER_1 validated strategies" >> $GITHUB_STEP_SUMMARY
-          echo "- 5 SCOUT experimental strategies" >> $GITHUB_STEP_SUMMARY
+          echo "**Strategies Deployed (v4 — 27 total):**" >> $GITHUB_STEP_SUMMARY
+          echo "- 15 TIER_1 institutional strategies (Sharpe-weighted scoring)" >> $GITHUB_STEP_SUMMARY
+          echo "- 12 SCOUT experimental strategies" >> $GITHUB_STEP_SUMMARY
+          echo "- League Brackets: Champions | Premier | Challenger | Qualification | Danger Zone" >> $GITHUB_STEP_SUMMARY
