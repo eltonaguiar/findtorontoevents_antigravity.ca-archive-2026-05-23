@@ -137,6 +137,73 @@ a:hover { text-decoration: underline; }
 .update-body p {
   margin-bottom: 8px;
 }
+/* ─── Audit metadata (v10.3+) ─── */
+.update-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  color: #445;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+  font-family: 'Consolas', 'Courier New', monospace;
+}
+.update-meta .meta-time { color: #556; }
+.update-meta .meta-commit a {
+  color: #6366f1;
+  text-decoration: none;
+  padding: 1px 6px;
+  background: rgba(99,102,241,0.08);
+  border-radius: 3px;
+  border: 1px solid rgba(99,102,241,0.15);
+}
+.update-meta .meta-commit a:hover { background: rgba(99,102,241,0.2); }
+.update-meta .meta-live a {
+  color: #22c55e;
+  text-decoration: none;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+.entry-reason {
+  background: rgba(99,102,241,0.04);
+  border-left: 2px solid #444466;
+  padding: 8px 14px;
+  margin: 10px 0 12px;
+  font-size: 12px;
+  color: #778;
+  line-height: 1.6;
+}
+.entry-reason strong { color: #aab; }
+.entry-links {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255,255,255,0.05);
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.entry-links a {
+  color: #8888cc;
+  text-decoration: none;
+}
+.entry-links a:hover { color: #aaaaff; text-decoration: underline; }
+.entry-links .link-live { color: #22c55e; font-weight: 600; }
+.entry-links .link-commit {
+  font-family: monospace;
+  font-size: 11px;
+  color: #6366f1;
+}
+.entry-links .link-audit { color: #8888aa; }
+.update-body code {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.08);
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-family: monospace;
+  font-size: 12px;
+  color: #aab;
+}
 
 .app-tag {
   display: inline-block;
@@ -273,7 +340,7 @@ a:hover { text-decoration: underline; }
 <div class="section-year">February 2026</div>
 
 <!-- Feb 17, 2026 — Rise of the Claw: scan log panel -->
-<div class="update-entry" style="--dot-color: #06b6d4;" data-tags="riseoftheclaw,dashboard,scan-log,asset-class" data-category="riseoftheclaw" data-types="feature">
+<div class="update-entry" style="--dot-color: #06b6d4;" data-tags="riseoftheclaw,dashboard,scan-log,asset-class" data-category="riseoftheclaw" data-types="feature" data-commit="9874f0e" data-utc="2026-02-17 13:38" data-reason="After auditing live_competition.json, found zero visibility into when each asset class was last scanned. With 63 algorithms across 5 categories running every 15 min, operators need a fast way to diagnose which category is stale or not generating signals.">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">Feature</span>
@@ -292,7 +359,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v10.3: paper trading integrity -->
-<div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,scanner,paper-trading,market-hours" data-category="riseoftheclaw" data-types="fix,improvement">
+<div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,scanner,paper-trading,market-hours" data-category="riseoftheclaw" data-types="fix,improvement" data-commit="8a7614a" data-utc="2026-02-17 13:22" data-reason="Discovered stock picks were being entered at 05:07–05:33 EST using stale Friday daily-close prices. currentPrice was identical to entryPrice for hours — 0% PnL across all stock picks. This is not paper trading. Two root causes fixed: (1) no market-hours gate, (2) entry price was Close.iloc[-1] from a daily OHLCV fetch, not an intraday price.">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-fix">Fix</span>
@@ -313,7 +380,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v10.2: live data feeds -->
-<div class="update-entry" style="--dot-color: #a78bfa;" data-tags="riseoftheclaw,scanner,live-data,cnn,coingecko,binance" data-category="riseoftheclaw" data-types="feature,improvement">
+<div class="update-entry" style="--dot-color: #a78bfa;" data-tags="riseoftheclaw,scanner,live-data,cnn,coingecko,binance" data-category="riseoftheclaw" data-types="feature,improvement" data-commit="6ed7359" data-utc="2026-02-17 13:11" data-reason="Identified three genuinely free and API-key-free data sources that add distinct signal value: (1) CNN Fear &amp; Greed for US equity sentiment — distinct from alternative.me crypto F&amp;G already wired; (2) CoinGecko global for actual BTC dominance %, replacing the BTC/ETH price-ratio proxy used in the altcoin season signal since v8.9; (3) Binance 24hr ticker for crypto momentum context.">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">Feature</span>
@@ -335,7 +402,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — /fc API: production-ready restore -->
-<div class="update-entry" style="--dot-color: #22c55e;" data-tags="favcreators,api,php,deployment,login,auth" data-category="favcreators" data-types="fix,feature">
+<div class="update-entry" style="--dot-color: #22c55e;" data-tags="favcreators,api,php,deployment,login,auth" data-category="favcreators" data-types="fix,feature" data-commit="dfe1ab2" data-utc="2026-02-17 13:00" data-reason="Login on /fc was returning '$conn not set' — traced to db_connect.php being absent from the production /findtorontoevents.ca/fc/ directory. FTP comparison showed nearly all PHP API files were missing. 68 files restored via FTP deploy and new user_preferences.php endpoint created.">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-fix">Fix</span>
@@ -362,7 +429,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v10.1: Intraday prices + shorter max_hold for faster tournament cycling -->
-<div class="update-entry" style="--dot-color: #38bdf8;" data-tags="riseoftheclaw,intraday,maxHold,tournamentCycling,exitLogic,priceRefresh,yfinance,5min,operationalFix" data-category="stocks" data-types="improvement">
+<div class="update-entry" style="--dot-color: #38bdf8;" data-tags="riseoftheclaw,intraday,maxHold,tournamentCycling,exitLogic,priceRefresh,yfinance,5min,operationalFix" data-category="riseoftheclaw" data-types="improvement" data-commit="674bc36" data-utc="2026-02-17 12:24" data-reason="After 55 scan runs across 2 days, the tournament had 0 closed picks and therefore 0 Sortino/WinRate/MaxDD data to rank algorithms on. Two root causes identified: (1) currentPrice always returned the daily Close.iloc[-1] — Friday's close even at Tuesday pre-market — so stops and TPs never triggered; (2) max_hold=30d for stocks meant no time-exits for 30 calendar days. Fixed both.">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-improvement">Improvement</span>
@@ -391,7 +458,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v10.0: Scoring Formula Upgrade (Sortino fix + streak consistency) -->
-<div class="update-entry" style="--dot-color: #a855f7;" data-tags="riseoftheclaw,sortino,calmar,consistency,streakScore,scoringFormula,riskAdjusted,semiVariance,Sortino1994,drawdown" data-category="stocks" data-types="improvement">
+<div class="update-entry" style="--dot-color: #a855f7;" data-tags="riseoftheclaw,sortino,calmar,consistency,streakScore,scoringFormula,riskAdjusted,semiVariance,Sortino1994,drawdown" data-category="riseoftheclaw" data-types="improvement" data-commit="b7e2445" data-utc="2026-02-17 11:50" data-reason="Running test_v10_accuracy_perf.py revealed the Sortino ratio was being computed as std(negative_returns_only) — the standard deviation of the filtered subset, not the semi-variance of the full return series. This inflates the Sortino ratio because std() normalizes by (N_negatives - 1) rather than the full period count N. Sortino &amp; Price (1994) define downside deviation as sqrt(mean((min(r,0))²)) across all N periods. Fixed. Also replaced the drought heuristic consistency score with a streak-based analysis of closed trade win/loss sequences.">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-improvement">Improvement</span>
@@ -429,7 +496,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v9.9: ApeWisdom Mention Momentum Scout (63rd algorithm) -->
-<div class="update-entry" style="--dot-color: #f97316;" data-tags="riseoftheclaw,apewisdom,reddit,WSB,mentionMomentum,socialSentiment,mentionDelta,velocity,Da2011,Bollen2011" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #f97316;" data-tags="riseoftheclaw,apewisdom,reddit,WSB,mentionMomentum,socialSentiment,mentionDelta,velocity,Da2011,Bollen2011" data-category="riseoftheclaw" data-types="feature" data-commit="edb6026" data-utc="2026-02-17 11:44" data-reason="ApeWisdom provides aggregated Reddit mention counts from WSB + r/stocks + r/investing + r/Superstonk updated 2×/hr with no API key. The mention_ratio (now/24h_ago) measures attention VELOCITY, which Da et al. (2011) show predicts near-term price moves in retail-attention stocks. Added as 63rd and final algorithm to complete the tournament roster.">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">New Algo</span>
@@ -472,7 +539,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v9.8: Deribit Crypto Contrarian Scout (62nd algorithm) -->
-<div class="update-entry" style="--dot-color: #06b6d4;" data-tags="riseoftheclaw,deribit,options,cryptoOptions,putCallRatio,contrarian,BTC,ETH,markIV,realtime" data-category="crypto" data-types="feature">
+<div class="update-entry" style="--dot-color: #06b6d4;" data-tags="riseoftheclaw,deribit,options,cryptoOptions,putCallRatio,contrarian,BTC,ETH,markIV,realtime" data-category="riseoftheclaw" data-types="feature" data-commit="ad43071" data-utc="2026-02-17 11:39" data-reason="Crypto options flow is the single most information-rich real-time signal for BTC/ETH. Deribit holds 80%+ of BTC/ETH options open interest and provides a public REST API (no auth, 20 req/sec limit) returning mark_iv and open interest by strike. A PCR-OI above the 0.38 baseline indicates crowded put buyers — historically a contrarian long setup per Cremers &amp; Weinbaum (2010).">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">New Algo</span>
@@ -516,8 +583,37 @@ a:hover { text-decoration: underline; }
   </div>
 </div>
 
+<!-- Feb 17, 2026 — CRITICAL BUG: SIGNAL_FUNCS forward-reference NameError (v9.7-v9.9 broken) -->
+<div class="update-entry" style="--dot-color: #ef4444;" data-tags="riseoftheclaw,bugfix,NameError,SIGNAL_FUNCS,python,critical" data-category="riseoftheclaw" data-types="fix" data-commit="8a64ede" data-utc="2026-02-17 12:03" data-reason="Production scanner had been crashing silently on every GitHub Actions run since v9.7 was pushed at 11:35 UTC. The module-level SIGNAL_FUNCS dict literal at line ~4696 contained three forward references to functions defined later in the file (signal_opex_week_momentum at line 5031, signal_deribit_crypto_contrarian at line 5155, signal_apewisdom_mention_momentum at line 4920). Python evaluates dict literals at module load time — before the referenced names exist. NameError on import, scanner never ran.">
+  <div class="update-date">Feb 17, 2026
+    <span style="display:block;font-size:10px;font-family:monospace;color:#ef4444;margin-top:3px;">CRITICAL PRODUCTION BUG · 12:03 UTC</span>
+  </div>
+  <div class="update-title">
+    <span class="badge badge-fix">Critical Fix</span>
+    SIGNAL_FUNCS NameError — v9.7–v9.9 scanner broken on every run
+  </div>
+  <div class="update-body">
+    <div class="entry-reason"><strong>Impact:</strong> Scanner crashed at import from v9.7 commit (11:35 UTC) until this fix. Data auto-update stopped at 10:33 UTC (pre-v9.7). The 17 algorithms added in v9.7-v9.9 never appeared in live_competition.json.</div>
+    <h4>Root Cause</h4>
+    <p>Python module-level dict literal evaluated at import time. Three functions were placed AFTER the dict closing brace:</p>
+    <table>
+      <tr><th>Dict entry</th><th>Function defined at line</th><th>Dict closes at line</th></tr>
+      <tr><td><code>"opex-momentum-scout": signal_opex_week_momentum</code></td><td>5031</td><td>4799</td></tr>
+      <tr><td><code>"deribit-crypto-contrarian": signal_deribit_crypto_contrarian</code></td><td>5155</td><td>4799</td></tr>
+      <tr><td><code>"apewisdom-momentum-scout": signal_apewisdom_mention_momentum</code></td><td>4920</td><td>4799</td></tr>
+    </table>
+    <h4>Fix</h4>
+    <p>Removed all three entries from the dict literal. Added post-definition assignments after line 5250 (after the last signal function definition):</p>
+    <code>SIGNAL_FUNCS["opex-momentum-scout"]       = signal_opex_week_momentum</code><br>
+    <code>SIGNAL_FUNCS["deribit-crypto-contrarian"] = signal_deribit_crypto_contrarian</code><br>
+    <code>SIGNAL_FUNCS["apewisdom-momentum-scout"]  = signal_apewisdom_mention_momentum</code>
+    <h4>Validation</h4>
+    <p>Confirmed: <code>python -c "from KIMI_RISEOFTHECLAW.live_scanner import SIGNAL_FUNCS; print(len(SIGNAL_FUNCS))"</code> returns 63 (was crashing before fix). All 63 entries verified by key inspection.</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v9.7: OPEX Week Momentum Scout (61st algorithm) -->
-<div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,OPEX,options,optionsExpiry,momentum,gammaExposure,pinrisk,Birru,Zhang,institutional" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,OPEX,options,optionsExpiry,momentum,gammaExposure,pinrisk,Birru,Zhang,institutional" data-category="riseoftheclaw" data-types="feature" data-commit="7b0c927" data-utc="2026-02-17 11:35">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">New Algo</span>
@@ -556,7 +652,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v9.6: Pairs Trading v2 — Tier 1 ETF Twins + ADF Second Gate -->
-<div class="update-entry" style="--dot-color: #a78bfa;" data-tags="riseoftheclaw,pairsTrading,cointegration,ETFtwins,ADF,EngleGranger,statArb,SPYIVV,QQQM,GDXJ,AUDUSD,NZDUSD" data-category="stocks" data-types="improvement">
+<div class="update-entry" style="--dot-color: #a78bfa;" data-tags="riseoftheclaw,pairsTrading,cointegration,ETFtwins,ADF,EngleGranger,statArb,SPYIVV,QQQM,GDXJ,AUDUSD,NZDUSD" data-category="riseoftheclaw" data-types="improvement" data-commit="6248822" data-utc="2026-02-17 11:25">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-improvement">Enhancement</span>
@@ -589,7 +685,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v9.5: StockTwits Bull Surge (60th Algorithm) -->
-<div class="update-entry" style="--dot-color: #f97316;" data-tags="riseoftheclaw,StockTwits,sentiment,bullBear,socialSignal,VADER,selfReported,GME,TSLA,DOGE,BTC" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #f97316;" data-tags="riseoftheclaw,StockTwits,sentiment,bullBear,socialSignal,VADER,selfReported,GME,TSLA,DOGE,BTC" data-category="riseoftheclaw" data-types="feature" data-commit="3a9a856" data-utc="2026-02-17 11:22">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">New Algo</span>
@@ -621,7 +717,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v9.4: Diversification Bonus in Tournament Scoring -->
-<div class="update-entry" style="--dot-color: #10b981;" data-tags="riseoftheclaw,tournamentScoring,diversificationBonus,AQR,proxyCorrelation,portfolioConstruction,kellyKriterion,riskParity" data-category="stocks" data-types="improvement">
+<div class="update-entry" style="--dot-color: #10b981;" data-tags="riseoftheclaw,tournamentScoring,diversificationBonus,AQR,proxyCorrelation,portfolioConstruction,kellyKriterion,riskParity" data-category="riseoftheclaw" data-types="improvement" data-commit="69d8f6e" data-utc="2026-02-17 11:17">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-improvement">Enhancement</span>
@@ -659,7 +755,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v9.3: Regime v2 — BTC Dominance Ratio + SMA50 -->
-<div class="update-entry" style="--dot-color: #06b6d4;" data-tags="riseoftheclaw,regimeDetection,BTCdominance,SMA50,cryptoRegime,marketRegime,HMM,VIXproxy" data-category="stocks" data-types="improvement">
+<div class="update-entry" style="--dot-color: #06b6d4;" data-tags="riseoftheclaw,regimeDetection,BTCdominance,SMA50,cryptoRegime,marketRegime,HMM,VIXproxy" data-category="riseoftheclaw" data-types="improvement" data-commit="15da5ea" data-utc="2026-02-17 11:13">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-improvement">Enhancement</span>
@@ -688,7 +784,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v9.2: Calendar Effect Crypto (59th Algorithm) -->
-<div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,calendarEffect,crypto,weekendEffect,monthStart,quarterStart,BTC,ETH,SOL,seasonalAnomaly" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,calendarEffect,crypto,weekendEffect,monthStart,quarterStart,BTC,ETH,SOL,seasonalAnomaly" data-category="riseoftheclaw" data-types="feature" data-commit="95081dd" data-utc="2026-02-17 11:09">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">New Algo</span>
@@ -719,7 +815,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v9.1: Whale Accumulation Proxy (58th Algorithm) -->
-<div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="riseoftheclaw,whaleAccumulation,memeCoins,crypto,volumeAnalysis,candlePosition,DOGE,SHIB,PEPE,BONK" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="riseoftheclaw,whaleAccumulation,memeCoins,crypto,volumeAnalysis,candlePosition,DOGE,SHIB,PEPE,BONK" data-category="riseoftheclaw" data-types="feature" data-commit="e504887" data-utc="2026-02-17 11:07">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">New Algo</span>
@@ -752,7 +848,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v9.0: Chaikin Money Flow Accumulation (57th Algorithm) -->
-<div class="update-entry" style="--dot-color: #0ea5e9;" data-tags="riseoftheclaw,CMF,ChaikinMoneyFlow,accumulation,buyingPressure,OHLCV,institutionalFlow" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #0ea5e9;" data-tags="riseoftheclaw,CMF,ChaikinMoneyFlow,accumulation,buyingPressure,OHLCV,institutionalFlow" data-category="riseoftheclaw" data-types="feature" data-commit="6f4b6bd" data-utc="2026-02-17 11:02">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">New Algo</span>
@@ -784,7 +880,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v8.9: Altcoin Season Rotation (56th Algorithm) -->
-<div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="riseoftheclaw,altcoinSeason,cryptoRotation,ETH,BTC,dominance,Borri,capitalRotation" data-category="crypto" data-types="feature">
+<div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="riseoftheclaw,altcoinSeason,cryptoRotation,ETH,BTC,dominance,Borri,capitalRotation" data-category="riseoftheclaw" data-types="feature" data-commit="fe1acd5" data-utc="2026-02-17 10:59">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">New Algo</span>
@@ -816,7 +912,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v8.8: Short Squeeze Proxy (55th Algorithm) -->
-<div class="update-entry" style="--dot-color: #dc2626;" data-tags="riseoftheclaw,shortSqueeze,volumeSurge,reversal,beaten-down,AsquithPathak,contrarian" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #dc2626;" data-tags="riseoftheclaw,shortSqueeze,volumeSurge,reversal,beaten-down,AsquithPathak,contrarian" data-category="riseoftheclaw" data-types="feature" data-commit="8a2f7e6" data-utc="2026-02-17 10:56">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">New Algo</span>
@@ -847,7 +943,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v8.7: VIX Mean Reversion (54th Algorithm) -->
-<div class="update-entry" style="--dot-color: #ef4444;" data-tags="riseoftheclaw,VIX,meanReversion,fearPeak,dislocation,diversification,SimonWiggins,qualityLargeCAp" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #ef4444;" data-tags="riseoftheclaw,VIX,meanReversion,fearPeak,dislocation,diversification,SimonWiggins,qualityLargeCAp" data-category="riseoftheclaw" data-types="feature" data-commit="c35ea80" data-utc="2026-02-17 10:54">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">New Algo</span>
@@ -880,7 +976,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v8.6: Aroon Trend Initiation (53rd Algorithm) -->
-<div class="update-entry" style="--dot-color: #06b6d4;" data-tags="riseoftheclaw,aroon,aroonOscillator,trendInitiation,Chande,trendStrength,breakout" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #06b6d4;" data-tags="riseoftheclaw,aroon,aroonOscillator,trendInitiation,Chande,trendStrength,breakout" data-category="riseoftheclaw" data-types="feature" data-commit="aece511" data-utc="2026-02-17 10:51">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">New Algo</span>
@@ -913,7 +1009,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v8.5: Parabolic SAR Trend Flip (52nd Algorithm) -->
-<div class="update-entry" style="--dot-color: #f97316;" data-tags="riseoftheclaw,parabolicSAR,SAR,trendFlip,stopAndReverse,Wilder,trendReversal" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #f97316;" data-tags="riseoftheclaw,parabolicSAR,SAR,trendFlip,stopAndReverse,Wilder,trendReversal" data-category="riseoftheclaw" data-types="feature" data-commit="431388e" data-utc="2026-02-17 10:49">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">New Algo</span>
@@ -945,7 +1041,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v8.4: Stochastic RSI Oversold Cross (51st Algorithm) -->
-<div class="update-entry" style="--dot-color: #a78bfa;" data-tags="riseoftheclaw,stochRSI,stochastic,oversold,meanReversion,dualOscillator,crossover" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #a78bfa;" data-tags="riseoftheclaw,stochRSI,stochastic,oversold,meanReversion,dualOscillator,crossover" data-category="riseoftheclaw" data-types="feature" data-commit="29ff3f0" data-utc="2026-02-17 10:47">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">New Algo</span>
@@ -977,7 +1073,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v8.3: MACD Histogram Hidden Divergence (50th Algorithm) -->
-<div class="update-entry" style="--dot-color: #fb923c;" data-tags="riseoftheclaw,MACD,hiddenDivergence,trendContinuation,histogram,momentum,pullback" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #fb923c;" data-tags="riseoftheclaw,MACD,hiddenDivergence,trendContinuation,histogram,momentum,pullback" data-category="riseoftheclaw" data-types="feature" data-commit="3c6993e" data-utc="2026-02-17 10:43">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">New Algo</span>
@@ -1021,7 +1117,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v8.2: Volatility Contraction Breakout — BB Squeeze + NR7 (49th Algorithm) -->
-<div class="update-entry" style="--dot-color: #c084fc;" data-tags="riseoftheclaw,bollingerBand,squeeze,NR7,volatilityContraction,TobyCreabel,JohnBollinger,breakout" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #c084fc;" data-tags="riseoftheclaw,bollingerBand,squeeze,NR7,volatilityContraction,TobyCreabel,JohnBollinger,breakout" data-category="riseoftheclaw" data-types="feature" data-commit="a83b240" data-utc="2026-02-17 10:40">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">New Algo</span>
@@ -1069,7 +1165,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v8.1: 52-Week High Breakout (48th Algorithm) -->
-<div class="update-entry" style="--dot-color: #60a5fa;" data-tags="riseoftheclaw,52weekHigh,breakout,priceDiscovery,momentum,JegadeeshTitman,GeorgeHwang" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #60a5fa;" data-tags="riseoftheclaw,52weekHigh,breakout,priceDiscovery,momentum,JegadeeshTitman,GeorgeHwang" data-category="riseoftheclaw" data-types="feature" data-commit="e636d15" data-utc="2026-02-17 10:37">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">New Algo</span>
@@ -1112,7 +1208,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v8.0: Fibonacci Golden Ratio Bounce (47th Algorithm) -->
-<div class="update-entry" style="--dot-color: #fbbf24;" data-tags="riseoftheclaw,fibonacci,goldenRatio,retracement,swingTrading,priceAction,technicalAnalysis" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #fbbf24;" data-tags="riseoftheclaw,fibonacci,goldenRatio,retracement,swingTrading,priceAction,technicalAnalysis" data-category="riseoftheclaw" data-types="feature" data-commit="c1ac7eb" data-utc="2026-02-17 10:35">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">New Algo</span>
@@ -1158,7 +1254,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v7.9: Volume-Weighted RSI (VRSI) — Volume-Adjusted Momentum (46th Algorithm) -->
-<div class="update-entry" style="--dot-color: #34d399;" data-tags="riseoftheclaw,VRSI,volumeWeightedRSI,momentum,oversold,volumeAnalysis,RSI" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #34d399;" data-tags="riseoftheclaw,VRSI,volumeWeightedRSI,momentum,oversold,volumeAnalysis,RSI" data-category="riseoftheclaw" data-types="feature" data-commit="14d4c38" data-utc="2026-02-17 10:33">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">New Algo</span>
@@ -1203,7 +1299,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v7.8: Sector Breadth Thrust — McClellan Oscillator Proxy (45th Algorithm) -->
-<div class="update-entry" style="--dot-color: #f97316;" data-tags="riseoftheclaw,breadthThrust,McClellan,sectorBreadth,marketInternals,breadth,NedDavis" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #f97316;" data-tags="riseoftheclaw,breadthThrust,McClellan,sectorBreadth,marketInternals,breadth,NedDavis" data-category="riseoftheclaw" data-types="feature" data-commit="7eeba9e" data-utc="2026-02-17 10:30">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">New Algo</span>
@@ -1252,7 +1348,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v7.7: Dual Momentum — Antonacci GEM Adaptation (44th Algorithm) -->
-<div class="update-entry" style="--dot-color: #a78bfa;" data-tags="riseoftheclaw,dualMomentum,Antonacci,GEM,absoluteMomentum,relativeMomentum,momentum" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #a78bfa;" data-tags="riseoftheclaw,dualMomentum,Antonacci,GEM,absoluteMomentum,relativeMomentum,momentum" data-category="riseoftheclaw" data-types="feature" data-commit="dde3066" data-utc="2026-02-17 10:27">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">New Algo</span>
@@ -1297,7 +1393,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v7.6: Higher-High / Higher-Low Structure Detector (43rd Algorithm) -->
-<div class="update-entry" style="--dot-color: #22d3ee;" data-tags="riseoftheclaw,swingStructure,higherHigh,higherLow,DowTheory,priceAction,trendConfirmation" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #22d3ee;" data-tags="riseoftheclaw,swingStructure,higherHigh,higherLow,DowTheory,priceAction,trendConfirmation" data-category="riseoftheclaw" data-types="feature" data-commit="a7afdd6" data-utc="2026-02-17 10:24">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">New Algo</span>
@@ -1336,7 +1432,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v7.5: Multi-Timeframe Trend Alignment (42nd Algorithm) -->
-<div class="update-entry" style="--dot-color: #10b981;" data-tags="riseoftheclaw,multiTimeframe,trendAlignment,CTAfund,dualMomentum,SMAAlignment,Antonacci" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #10b981;" data-tags="riseoftheclaw,multiTimeframe,trendAlignment,CTAfund,dualMomentum,SMAAlignment,Antonacci" data-category="riseoftheclaw" data-types="feature" data-commit="0cb6d4d" data-utc="2026-02-17 10:19">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">v7.5</span>
@@ -1367,7 +1463,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v7.4: VWAP Reclaim Accumulation (41st Algorithm) -->
-<div class="update-entry" style="--dot-color: #a78bfa;" data-tags="riseoftheclaw,VWAP,reclaim,accumulation,institutionalBenchmark,microstructure,liquiditySignal" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #a78bfa;" data-tags="riseoftheclaw,VWAP,reclaim,accumulation,institutionalBenchmark,microstructure,liquiditySignal" data-category="riseoftheclaw" data-types="feature" data-commit="b0d3a14" data-utc="2026-02-17 10:17">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">v7.4</span>
@@ -1397,7 +1493,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v7.3: Z-Score Mean Reversion Band (40th Algorithm) -->
-<div class="update-entry" style="--dot-color: #06b6d4;" data-tags="riseoftheclaw,zScore,meanReversion,statisticalArbitrage,BollingerBands,ATR,AvellanedaLee" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #06b6d4;" data-tags="riseoftheclaw,zScore,meanReversion,statisticalArbitrage,BollingerBands,ATR,AvellanedaLee" data-category="riseoftheclaw" data-types="feature" data-commit="d5dfbcb" data-utc="2026-02-17 10:14">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">v7.3</span>
@@ -1426,7 +1522,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v7.2: Gap-and-Go Open Drive (39th Algorithm) -->
-<div class="update-entry" style="--dot-color: #22c55e;" data-tags="riseoftheclaw,gapAndGo,openDrive,intraday,momentum,propTrading,OHLC" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #22c55e;" data-tags="riseoftheclaw,gapAndGo,openDrive,intraday,momentum,propTrading,OHLC" data-category="riseoftheclaw" data-types="feature" data-commit="d8dfa40" data-utc="2026-02-17 10:11">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">v7.2</span>
@@ -1456,7 +1552,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v7.1: Options Call Volume Surge (38th Algorithm) -->
-<div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,optionsFlow,callSurge,openInterest,institutionalSignal,darkPool" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,optionsFlow,callSurge,openInterest,institutionalSignal,darkPool" data-category="riseoftheclaw" data-types="feature" data-commit="0dcec1c" data-utc="2026-02-17 10:09">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">v7.1</span>
@@ -1481,7 +1577,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v7.0: Kelly-Weighted Dynamic Position Sizing -->
-<div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="riseoftheclaw,Kelly,positionSizing,dynamicAllocation,quantFinance,volatilityParity" data-category="stocks" data-types="feature,improvement">
+<div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="riseoftheclaw,Kelly,positionSizing,dynamicAllocation,quantFinance,volatilityParity" data-category="riseoftheclaw" data-types="feature,improvement" data-commit="f3a9684" data-utc="2026-02-17 10:07">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">v7.0</span>
@@ -1512,7 +1608,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v6.9: Regime-Adaptive Stop-Loss Tightening -->
-<div class="update-entry" style="--dot-color: #ef4444;" data-tags="riseoftheclaw,stopLoss,riskManagement,regimeAdaptive,VIX,bearMarket,capitalProtection" data-category="stocks" data-types="feature,improvement">
+<div class="update-entry" style="--dot-color: #ef4444;" data-tags="riseoftheclaw,stopLoss,riskManagement,regimeAdaptive,VIX,bearMarket,capitalProtection" data-category="riseoftheclaw" data-types="feature,improvement" data-commit="b1472f4" data-utc="2026-02-17 10:04">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">v6.9</span>
@@ -1539,7 +1635,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v6.8: ADX Trend Confirmation + Trend Strength Composite -->
-<div class="update-entry" style="--dot-color: #3b82f6;" data-tags="riseoftheclaw,ADX,trendStrength,Wilder,directionalMovement,composite" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #3b82f6;" data-tags="riseoftheclaw,ADX,trendStrength,Wilder,directionalMovement,composite" data-category="riseoftheclaw" data-types="feature" data-commit="f805d55" data-utc="2026-02-17 10:01">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">v6.8</span>
@@ -1570,7 +1666,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v6.7: Price Acceleration Detector -->
-<div class="update-entry" style="--dot-color: #10b981;" data-tags="riseoftheclaw,priceAcceleration,CTA,momentumJerk,trendFollowing,secondDerivative" data-category="stocks" data-types="feature">
+<div class="update-entry" style="--dot-color: #10b981;" data-tags="riseoftheclaw,priceAcceleration,CTA,momentumJerk,trendFollowing,secondDerivative" data-category="riseoftheclaw" data-types="feature" data-commit="8a6d358" data-utc="2026-02-17 09:56">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-feature">Feature</span>
@@ -1599,7 +1695,7 @@ a:hover { text-decoration: underline; }
 </div>
 
 <!-- Feb 17, 2026 — Rise of the Claw v6.6: Cross-Sectional Momentum Upgrade -->
-<div class="update-entry" style="--dot-color: #a855f7;" data-tags="riseoftheclaw,crossSectionalMomentum,famaFrench,jegadeeshTitman,momentumFactor,quantFactor" data-category="stocks" data-types="improvement">
+<div class="update-entry" style="--dot-color: #a855f7;" data-tags="riseoftheclaw,crossSectionalMomentum,famaFrench,jegadeeshTitman,momentumFactor,quantFactor" data-category="riseoftheclaw" data-types="improvement" data-commit="6149777" data-utc="2026-02-17 09:54">
   <div class="update-date">Feb 17, 2026</div>
   <div class="update-title">
     <span class="badge badge-improvement">Improvement</span>
@@ -4731,6 +4827,95 @@ a:hover { text-decoration: underline; }
   }
 })();
 </script>
+
+<script>
+/* ─── Audit Enrichment Script (v10.3+) ─────────────────────────────────────
+   Automatically injects:
+   - Precise UTC timestamps from data-utc attribute
+   - GitHub commit links from data-commit attribute
+   - "View Live" links for riseoftheclaw + findstocks + favcreators entries
+   - Entry reason blocks from data-reason attribute (if set)
+   Quant-grade audit trail so algo traders and AI can validate signal logic.
+──────────────────────────────────────────────────────────────────────────── */
+(function() {
+  'use strict';
+  var GITHUB_BASE = 'https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/commit/';
+  var LIVE_LINKS = {
+    'riseoftheclaw': { label: '→ Rise of the Claw Dashboard', url: 'https://findtorontoevents.ca/riseoftheclaw.html' },
+    'stocks':        { label: '→ FindStocks',                 url: 'https://findtorontoevents.ca/findstocks/' },
+    'crypto':        { label: '→ Rise of the Claw Dashboard', url: 'https://findtorontoevents.ca/riseoftheclaw.html' },
+    'favcreators':   { label: '→ FavCreators',                url: 'https://findtorontoevents.ca/favcreators/' },
+    'events':        { label: '→ Find Toronto Events',        url: 'https://findtorontoevents.ca/' },
+    'movieshows':    { label: '→ Movie & Show Trailers',      url: 'https://findtorontoevents.ca/movieshows/' },
+    'forex':         { label: '→ FindForex',                  url: 'https://findtorontoevents.ca/findforex2/' },
+  };
+
+  document.querySelectorAll('.update-entry').forEach(function(entry) {
+    var body = entry.querySelector('.update-body');
+    if (!body) return;
+    var cat      = entry.getAttribute('data-category') || '';
+    var commit   = entry.getAttribute('data-commit') || '';
+    var utc      = entry.getAttribute('data-utc') || '';
+    var reason   = entry.getAttribute('data-reason') || '';
+
+    // ── Inject timestamp into date element ────────────────────────────────
+    if (utc) {
+      var dateEl = entry.querySelector('.update-date');
+      if (dateEl && !dateEl.querySelector('.update-time')) {
+        var timeSpan = document.createElement('span');
+        timeSpan.className = 'update-time';
+        timeSpan.style.cssText = 'display:block;font-size:10px;font-family:monospace;color:#445;margin-top:3px;letter-spacing:1px;';
+        timeSpan.textContent = utc + ' UTC';
+        dateEl.appendChild(timeSpan);
+      }
+    }
+
+    // ── Inject entry reason block ──────────────────────────────────────────
+    if (reason) {
+      var existingReason = body.querySelector('.entry-reason');
+      if (!existingReason) {
+        var reasonDiv = document.createElement('div');
+        reasonDiv.className = 'entry-reason';
+        reasonDiv.innerHTML = '<strong>Trigger:</strong> ' + reason;
+        body.insertBefore(reasonDiv, body.firstChild);
+      }
+    }
+
+    // ── Build bottom links bar ─────────────────────────────────────────────
+    // Skip if we already injected one
+    if (body.querySelector('.entry-links')) return;
+
+    var liveInfo = null;
+    var cats = cat.split(',');
+    for (var ci = 0; ci < cats.length; ci++) {
+      var c = cats[ci].trim();
+      if (LIVE_LINKS[c]) { liveInfo = LIVE_LINKS[c]; break; }
+    }
+    // Also check tags for riseoftheclaw
+    if (!liveInfo) {
+      var tags = entry.getAttribute('data-tags') || '';
+      if (tags.indexOf('riseoftheclaw') >= 0) liveInfo = LIVE_LINKS['riseoftheclaw'];
+    }
+
+    if (!liveInfo && !commit) return;  // nothing to add
+
+    var linksDiv = document.createElement('div');
+    linksDiv.className = 'entry-links';
+    var parts = [];
+    if (liveInfo) {
+      parts.push('<a href="' + liveInfo.url + '" target="_blank" rel="noopener" class="link-live">' + liveInfo.label + '</a>');
+    }
+    if (commit) {
+      parts.push('<a href="' + GITHUB_BASE + commit + '" target="_blank" rel="noopener" class="link-commit">commit ' + commit + '</a>');
+    }
+    if (utc) {
+      parts.push('<span class="link-audit">' + utc + ' UTC</span>');
+    }
+    linksDiv.innerHTML = parts.join(' &nbsp;·&nbsp; ');
+    body.appendChild(linksDiv);
+  });
+})();
+</script>
 </body>
 </html>
-<!-- deployed 2026-02-16T20:35:00Z -->
+<!-- deployed 2026-02-17 — last enriched with audit metadata -->
