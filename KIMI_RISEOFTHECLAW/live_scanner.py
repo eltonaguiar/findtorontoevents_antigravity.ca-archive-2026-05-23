@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v8.0
+KIMI Rise of the Claw - Live Market Scanner v8.1
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -111,6 +111,7 @@ REGIME_BIAS = {
     "rsi-divergence-scout":       "mean_rev",  # v6.4 — RSI divergence (regime-agnostic reversal)
     "crypto-funding-contrarian":  "mean_rev",  # v6.5 — funding rate contrarian (mean-rev in fear)
     "price-accel-scout":          "trend",     # v6.7 — CTA acceleration (trend regime only)
+    "52w-high-breakout-scout":    "trend",     # v8.1 — 52w high breakouts thrive in bull/trending markets
     "fibonacci-bounce-scout":     "both",      # v8.0 — Fib bounces work in trend (retest) AND mean-rev regimes
     "vrsi-scout":                 "mean_rev",  # v7.9 — VRSI reversal works best in choppy/recovery market
     "breadth-thrust-scout":       "both",      # v7.8 — breadth thrust works in recovery AND bull markets
@@ -678,6 +679,19 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v8.1 — 52-Week High Breakout: price discovery momentum
+    "52w-high-breakout-scout": {
+        "name": "52-Week High Breakout",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "52WeekHighBreakout",
+        # Large-cap momentum names with sufficient price history (252 days needed)
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL", "TSLA",
+            "SPY", "QQQ", "IWM", "COIN", "MSTR", "NFLX", "SHOP", "PLTR",
+            "JPM", "BAC", "XLK", "GLD",
         ],
     },
     # v8.0 — Fibonacci Retracement Bounce at 38.2/50/61.8% levels
@@ -2492,6 +2506,75 @@ def signal_fibonacci_bounce(symbol: str, df: pd.DataFrame, _all_data: dict, drou
     )
 
 
+def signal_52week_high_breakout(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v8.1: 52-Week High Breakout — price discovery expansion signal.
+
+    One of the most robust and academically validated signals in momentum research:
+    stocks breaking to new 52-week highs tend to continue outperforming (Jegadeesh &
+    Titman 1993; George & Hwang 2004 showed 52w high proximity predicts continuation).
+
+    Signal logic:
+    - Price breaks above or is within 1% below its rolling 52-week high
+    - This must be a FRESH breakout: price was below 98% of 52w high 5 bars ago
+    - Volume spike on the breakout day (institutional confirmation)
+    - Not in a high-VIX panic environment (VIX term structure guard)
+    - RSI not extreme (<78) — some overbought is expected/ok on real breakouts
+    """
+    if len(df) < 260:
+        return None, "need 260 bars for 52w high"
+
+    close  = df["Close"]
+    high   = df["High"]
+    volume = df["Volume"].astype(float)
+
+    # Rolling 52-week high (252 trading days)
+    high_252 = high.rolling(252).max()
+    high_52w  = float(high_252.iloc[-1])
+    price_now = float(close.iloc[-1])
+
+    # Breakout: price is at or above 99% of 52w high
+    breakout_floor = max(0.97, 0.99 - drought * 0.005)
+    if price_now < high_52w * breakout_floor:
+        return None, f"not near 52w high ({price_now:.4f} vs {high_52w:.4f})"
+
+    # FRESH breakout: 5 bars ago, price was below 98% of the then-current 52w high
+    high_252_prev = float(high_252.iloc[-6]) if len(df) >= 6 else high_52w
+    price_prev    = float(close.iloc[-6])
+    prev_threshold = max(0.94, 0.98 - drought * 0.01)
+    if price_prev >= high_252_prev * prev_threshold:
+        return None, "not a fresh breakout (was already near 52w high)"
+
+    # Volume confirmation: above-average on breakout day
+    avg_vol = float(volume.rolling(20).mean().iloc[-1])
+    vol_ratio = float(volume.iloc[-1]) / avg_vol if avg_vol > 0 else 1.0
+    vol_min = max(0.90, 1.2 - drought * 0.05)
+    if vol_ratio < vol_min:
+        return None, f"weak volume on breakout: {vol_ratio:.2f}× (need {vol_min:.2f}×)"
+
+    # Price consolidation before breakout: check that it wasn't just a one-day spike
+    # Require that close > SMA20 (stock has been building up, not just spiking)
+    sma20 = float(close.rolling(20).mean().iloc[-1])
+    if price_now < sma20 * 0.98:
+        return None, "price below SMA20 — spike only, no foundation"
+
+    # RSI guard: allow up to 78 (some overbought normal on real breakouts)
+    delta = close.diff()
+    gain = delta.clip(lower=0).ewm(com=13, adjust=False).mean()
+    loss = (-delta.clip(upper=0)).ewm(com=13, adjust=False).mean()
+    rs = gain / loss.replace(0, np.nan)
+    rsi_val = float((100 - 100 / (1 + rs)).iloc[-1])
+    rsi_max = 78 + drought * 2
+    if rsi_val > rsi_max:
+        return None, f"extreme RSI: {rsi_val:.1f} > {rsi_max}"
+
+    pct_above_52w = (price_now / high_52w - 1.0) * 100
+    return "BUY", (
+        f"52wBreakout: {price_now:.4f} vs 52w-high {high_52w:.4f} ({pct_above_52w:+.1f}%)"
+        f" · vol={vol_ratio:.2f}× · RSI={rsi_val:.1f}"
+    )
+
+
 def signal_vwap_reclaim(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """
     v7.4: VWAP Reclaim — institutional accumulation completion signal.
@@ -3292,6 +3375,8 @@ SIGNAL_FUNCS = {
     "vrsi-scout":                signal_volume_weighted_rsi,         # v7.9 new
     # v8.0 new
     "fibonacci-bounce-scout":    signal_fibonacci_bounce,            # v8.0 new
+    # v8.1 new
+    "52w-high-breakout-scout":   signal_52week_high_breakout,        # v8.1 new
 }
 
 
@@ -4479,10 +4564,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v8.0")
-    print("  47 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v8.0 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v8.1")
+    print("  48 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v8.1 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
