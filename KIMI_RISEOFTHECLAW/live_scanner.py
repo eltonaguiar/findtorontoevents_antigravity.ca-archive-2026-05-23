@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v8.2
+KIMI Rise of the Claw - Live Market Scanner v8.3
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -111,6 +111,7 @@ REGIME_BIAS = {
     "rsi-divergence-scout":       "mean_rev",  # v6.4 — RSI divergence (regime-agnostic reversal)
     "crypto-funding-contrarian":  "mean_rev",  # v6.5 — funding rate contrarian (mean-rev in fear)
     "price-accel-scout":          "trend",     # v6.7 — CTA acceleration (trend regime only)
+    "macd-hidden-div-scout":      "trend",     # v8.3 — hidden divergence fires in uptrend pullbacks (trend regime)
     "vol-contraction-scout":      "both",      # v8.2 — vol contraction fires before breakout in any regime
     "52w-high-breakout-scout":    "trend",     # v8.1 — 52w high breakouts thrive in bull/trending markets
     "fibonacci-bounce-scout":     "both",      # v8.0 — Fib bounces work in trend (retest) AND mean-rev regimes
@@ -680,6 +681,19 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v8.3 — MACD Histogram Hidden Divergence: bullish trend continuation
+    "macd-hidden-div-scout": {
+        "name": "MACD Histogram Hidden Divergence",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "MACDHiddenDivergence",
+        # Trending names where MACD pullback signals are meaningful
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL", "TSLA",
+            "SPY", "QQQ", "IWM", "COIN", "MSTR", "NFLX", "SHOP", "PLTR",
+            "GLD", "XLK", "JPM", "BAC",
         ],
     },
     # v8.2 — Volatility Contraction Breakout: Bollinger Band Squeeze + NR7
@@ -2673,6 +2687,95 @@ def signal_volatility_contraction_breakout(symbol: str, df: pd.DataFrame, _all_d
     )
 
 
+def signal_macd_hidden_divergence(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v8.3: MACD Histogram Hidden Divergence (bullish).
+
+    Hidden divergence is the opposite of regular divergence:
+    - Price makes a HIGHER LOW (bullish trend continuation)
+    - MACD histogram makes a LOWER LOW (momentum appears weaker)
+    → This is a BULLISH signal indicating the trend is likely to continue despite
+      the apparent momentum weakness. Institutions use this to add to long positions
+      during pullbacks in uptrends.
+
+    Contrast with regular divergence (RSI):
+    - Regular: price makes higher high, oscillator makes lower high → reversal warning
+    - Hidden: price makes higher low, oscillator makes lower low → continuation signal
+
+    The MACD histogram is computed using standard 12/26/9 parameters.
+    """
+    if len(df) < 35:
+        return None, "insufficient history"
+
+    close = df["Close"]
+
+    # MACD standard parameters: 12/26/9
+    ema12 = close.ewm(span=12, adjust=False).mean()
+    ema26 = close.ewm(span=26, adjust=False).mean()
+    macd_line = ema12 - ema26
+    signal_line = macd_line.ewm(span=9, adjust=False).mean()
+    histogram = macd_line - signal_line
+
+    # Look back over 20 bars for the two comparison points
+    lookback = min(20, len(df) - 5)
+
+    # Find two recent price troughs (local lows) in last `lookback` bars
+    # Using a 2-bar window: price[i] < price[i-1] and price[i] < price[i+1]
+    price_lows_idx = []
+    hist_vals_at_lows = []
+    for i in range(len(df) - lookback, len(df) - 1):
+        if i > 0 and i < len(df) - 1:
+            if float(close.iloc[i]) < float(close.iloc[i-1]) and float(close.iloc[i]) < float(close.iloc[i+1]):
+                price_lows_idx.append(i)
+                hist_vals_at_lows.append(float(histogram.iloc[i]))
+
+    if len(price_lows_idx) < 2:
+        return None, "need 2 price troughs in lookback window"
+
+    # Take the two most recent troughs
+    idx1, idx2 = price_lows_idx[-2], price_lows_idx[-1]
+    price_low1  = float(close.iloc[idx1])
+    price_low2  = float(close.iloc[idx2])
+    hist_low1   = hist_vals_at_lows[-2]
+    hist_low2   = hist_vals_at_lows[-1]
+
+    # Hidden bullish divergence conditions:
+    # 1. Price low2 > price low1 (higher low = uptrend continuation)
+    # 2. MACD histogram low2 < hist low1 (lower low = apparent weakness)
+    price_hl_margin = max(0.0, 0.002 - drought * 0.0005)   # price must be meaningfully higher
+    hist_ll_margin  = max(0.0, 0.0 - drought * 0.1)        # hist can be equal at max drought
+
+    if price_low2 < price_low1 * (1.0 + price_hl_margin):
+        return None, f"no higher low: price {price_low2:.4f} ≤ {price_low1:.4f}×{1+price_hl_margin:.4f}"
+
+    if hist_low2 > hist_low1 - hist_ll_margin:
+        return None, f"no lower MACD hist: {hist_low2:.4f} ≥ {hist_low1:.4f}"
+
+    # Current price must still be above both troughs (not in a fresh breakdown)
+    price_now = float(close.iloc[-1])
+    if price_now < price_low2 * 0.99:
+        return None, "price has broken below the second trough"
+
+    # MACD should be below zero or near zero (this is a pullback/consolidation signal)
+    macd_now = float(macd_line.iloc[-1])
+    macd_max = max(0.05 * price_now, 0.02 * price_now + drought * 0.005 * price_now)
+    if macd_now > macd_max:
+        return None, f"MACD too high ({macd_now:.4f}) — not a pullback"
+
+    # Medium-term trend: price above SMA50
+    sma50 = float(close.rolling(50).mean().iloc[-1]) if len(df) >= 50 else float(close.rolling(20).mean().iloc[-1])
+    sma50_floor = max(0.93, 0.97 - drought * 0.01)
+    if price_now < sma50 * sma50_floor:
+        return None, f"price below SMA50×{sma50_floor:.2f}"
+
+    hl_pct = (price_low2 / price_low1 - 1.0) * 100
+    hist_diff = hist_low1 - hist_low2   # positive = hist went lower
+    return "BUY", (
+        f"MACDHiddenDiv: price HL +{hl_pct:.1f}% · hist↓ {hist_low1:.4f}→{hist_low2:.4f}"
+        f" · MACD={macd_now:.4f} · SMA50={((price_now/sma50)-1)*100:+.1f}%"
+    )
+
+
 def signal_vwap_reclaim(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """
     v7.4: VWAP Reclaim — institutional accumulation completion signal.
@@ -3477,6 +3580,8 @@ SIGNAL_FUNCS = {
     "52w-high-breakout-scout":   signal_52week_high_breakout,        # v8.1 new
     # v8.2 new
     "vol-contraction-scout":     signal_volatility_contraction_breakout,  # v8.2 new
+    # v8.3 new
+    "macd-hidden-div-scout":     signal_macd_hidden_divergence,           # v8.3 new
 }
 
 
@@ -4664,10 +4769,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v8.2")
-    print("  49 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v8.2 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v8.3")
+    print("  50 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v8.3 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now

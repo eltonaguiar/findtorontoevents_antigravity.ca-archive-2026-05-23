@@ -272,6 +272,50 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v8.3: MACD Histogram Hidden Divergence (50th Algorithm) -->
+<div class="update-entry" style="--dot-color: #fb923c;" data-tags="riseoftheclaw,MACD,hiddenDivergence,trendContinuation,histogram,momentum,pullback" data-category="stocks" data-types="feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">New Algo</span>
+    Rise of the Claw v8.3: MACD Histogram Hidden Divergence — 50th Algorithm
+  </div>
+  <div class="update-body">
+    <h4>New Algorithm: MACD Hidden Bullish Divergence</h4>
+    <p>Added <code>signal_macd_hidden_divergence()</code> — detects bullish hidden divergence using the MACD histogram (12/26/9 parameters). Hidden divergence is a <em>trend continuation</em> signal, fundamentally different from regular divergence which is a reversal signal.</p>
+
+    <h4>Hidden vs Regular Divergence</h4>
+    <table>
+      <tr><th>Type</th><th>Price</th><th>Oscillator</th><th>Signal</th></tr>
+      <tr><td>Regular (RSI)</td><td>Higher high</td><td>Lower high</td><td>Reversal warning</td></tr>
+      <tr><td><strong>Hidden (MACD)</strong></td><td><strong>Higher low</strong></td><td><strong>Lower low</strong></td><td><strong>Trend continuation</strong></td></tr>
+    </table>
+    <p>The apparent weakness in the MACD histogram during a higher price low indicates the pullback is shallow and institutions are using it to add to long positions. The signal tells you "the dip buyers are stronger than the histogram suggests."</p>
+
+    <h4>Detection Logic</h4>
+    <ul>
+      <li>Identify 2 price troughs in the past 20 bars using 2-bar window detection</li>
+      <li>Price low2 &gt; price low1 (higher low = uptrend intact)</li>
+      <li>MACD histogram low2 &lt; hist low1 (lower histogram = apparent weakness)</li>
+      <li>Current price above second trough (not a fresh breakdown)</li>
+      <li>MACD still below/near zero (entry during pullback, not extension)</li>
+      <li>Price above SMA50 × 0.97 (medium-term uptrend)</li>
+    </ul>
+
+    <h4>Milestone: 50th Algorithm</h4>
+    <p>KIMI Rise of the Claw reaches <strong>50 algorithms</strong> — a landmark in our tournament system. From the original 24 Tier 1 institutional signals to now 50 total algorithms spanning trend, mean-reversion, volatility, breadth, and derivatives strategies.</p>
+
+    <h4>Algorithm Registration</h4>
+    <ul>
+      <li><strong>ID:</strong> <code>macd-hidden-div-scout</code> | Tier: SCOUT | Category: stock</li>
+      <li><strong>Symbols:</strong> 20 trending names where MACD pullbacks are meaningful</li>
+      <li><strong>Regime bias:</strong> trend (hidden divergence fires in uptrend pullbacks)</li>
+    </ul>
+
+    <h4>System Status</h4>
+    <p>v8.3 · <strong>50 algorithms</strong> · Scoring: Sortino+Sharpe (30%) + Win Rate (25%) + MaxDD (20%) + PF (15%) + Consistency (10%) + Regime (±5) + Walk-Fwd (±10)</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v8.2: Volatility Contraction Breakout — BB Squeeze + NR7 (49th Algorithm) -->
 <div class="update-entry" style="--dot-color: #c084fc;" data-tags="riseoftheclaw,bollingerBand,squeeze,NR7,volatilityContraction,TobyCreabel,JohnBollinger,breakout" data-category="stocks" data-types="feature">
   <div class="update-date">Feb 17, 2026</div>
