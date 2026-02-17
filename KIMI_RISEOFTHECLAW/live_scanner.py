@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v10.5
+KIMI Rise of the Claw - Live Market Scanner v11.0
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -36,6 +36,65 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import yfinance as yf
+
+# v11.0 — ANTIGRAVITY_FEB172026 modules
+try:
+    from crypto_acceleration_engine import (
+        ACCELERATION_SIGNAL_FUNCS,
+        fetch_order_book_imbalance,
+        fetch_binance_liquidations,
+        load_telegram_signals,
+        load_twitter_signals,
+        fetch_coingecko_trending,
+    )
+    _HAS_ACCEL = True
+except ImportError as _e:
+    _HAS_ACCEL = False
+    ACCELERATION_SIGNAL_FUNCS = {}
+    print(f"  [v11] crypto_acceleration_engine not available: {_e}")
+
+try:
+    from proven_crypto_forex_strategies import PROVEN_SIGNAL_FUNCS
+    _HAS_PROVEN = True
+except ImportError as _e:
+    _HAS_PROVEN = False
+    PROVEN_SIGNAL_FUNCS = {}
+    print(f"  [v11] proven_crypto_forex_strategies not available: {_e}")
+
+try:
+    from ml_signal_ranker import MLSignalRanker
+    _HAS_ML = True
+except ImportError as _e:
+    _HAS_ML = False
+    print(f"  [v11] ml_signal_ranker not available: {_e}")
+
+try:
+    from sqlite_store import SQLiteStore
+    _HAS_SQLITE = True
+except ImportError as _e:
+    _HAS_SQLITE = False
+    print(f"  [v11] sqlite_store not available: {_e}")
+
+try:
+    from elimination_engine import EliminationEngine
+    _HAS_ELIMINATION = True
+except ImportError as _e:
+    _HAS_ELIMINATION = False
+    print(f"  [v11] elimination_engine not available: {_e}")
+
+try:
+    from api_config import (
+        get_live_forex_rates,
+        get_exchange_netflow,
+        COINGECKO_API_KEY,
+    )
+    _HAS_API_CONFIG = True
+except ImportError as _e:
+    _HAS_API_CONFIG = False
+    def get_live_forex_rates(*a, **kw): return {}
+    def get_exchange_netflow(*a, **kw): return {}
+    COINGECKO_API_KEY = ""
+    print(f"  [v11] api_config not available: {_e}")
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -5540,6 +5599,158 @@ SIGNAL_FUNCS["crypto-funding-confluence"] = signal_crypto_funding_rate_live     
 
 
 # ---------------------------------------------------------------------------
+# v11.0 — ANTIGRAVITY_FEB172026 Crypto Acceleration Algorithms
+# ---------------------------------------------------------------------------
+
+_V110_ALGO_DEFS = {
+    "pump-detector": {
+        "name": "Pump & Dump Detector",
+        "category": "crypto",
+        "tier": "TIER_1",
+        "strategy": "PumpDetector",
+        "symbols": [
+            "BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+            "DOGE-USD", "SHIB-USD", "PEPE-USD", "AVAX-USD", "LINK-USD",
+            "DOT-USD", "ADA-USD", "MATIC-USD", "ATOM-USD", "NEAR-USD",
+        ],
+    },
+    "orderbook-imbalance": {
+        "name": "Order Book Imbalance",
+        "category": "crypto",
+        "tier": "TIER_1",
+        "strategy": "OrderBookImbalance",
+        "symbols": [
+            "BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+            "DOGE-USD", "AVAX-USD", "LINK-USD", "ADA-USD", "DOT-USD",
+        ],
+    },
+    "liquidation-cascade": {
+        "name": "Liquidation Cascade Reversal",
+        "category": "crypto",
+        "tier": "TIER_1",
+        "strategy": "LiquidationCascade",
+        "symbols": [
+            "BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+            "DOGE-USD", "AVAX-USD", "LINK-USD",
+        ],
+    },
+    "cross-exchange-momentum": {
+        "name": "Cross-Exchange Momentum",
+        "category": "crypto",
+        "tier": "SCOUT",
+        "strategy": "CrossExchangeMomentum",
+        "symbols": [
+            "BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+            "DOGE-USD", "AVAX-USD", "LINK-USD", "ADA-USD", "DOT-USD",
+        ],
+    },
+    "funding-rate-reversal": {
+        "name": "Funding Rate Reversal",
+        "category": "crypto",
+        "tier": "TIER_1",
+        "strategy": "FundingRateReversal",
+        "symbols": [
+            "BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+            "DOGE-USD", "AVAX-USD", "LINK-USD", "ADA-USD", "DOT-USD",
+            "MATIC-USD", "ATOM-USD", "NEAR-USD", "LTC-USD", "BCH-USD",
+        ],
+    },
+}
+
+for _aid, _adef in _V110_ALGO_DEFS.items():
+    ALGO_DEFS[_aid] = _adef
+    REGIME_BIAS[_aid] = "both"
+
+
+# ---------------------------------------------------------------------------
+# v11.0 — Register acceleration + proven signal functions
+# Map ALGO_DEFS IDs to the actual signal function objects
+# ---------------------------------------------------------------------------
+
+# Acceleration engine signal registrations (Binance API-backed signals)
+_V11_ACCEL_ID_MAP = {
+    "pump-detector":           "pump-detector-scout",
+    "orderbook-imbalance":     "order-book-imbalance-scout",
+    "liquidation-cascade":     "liquidation-cascade-scout",
+    "cross-exchange-momentum": "multi-exchange-divergence-scout",
+    "funding-rate-reversal":   "funding-rate-reversal-scout",
+}
+if _HAS_ACCEL:
+    for _v11_algo_id, _accel_key in _V11_ACCEL_ID_MAP.items():
+        _fn = ACCELERATION_SIGNAL_FUNCS.get(_accel_key)
+        if _fn:
+            SIGNAL_FUNCS[_v11_algo_id] = _fn
+
+# Proven crypto/forex signal registrations
+_V11_PROVEN_ALGO_DEFS = {
+    "btc-4h-rsi-macd-scout": {
+        "name": "BTC 4H RSI+MACD Confluence",
+        "category": "crypto", "tier": "TIER_1", "strategy": "BTC4HRSIMACD",
+        "symbols": ["BTC-USD", "ETH-USD", "SOL-USD", "AVAX-USD", "BNB-USD",
+                    "LINK-USD", "INJ-USD", "TIA-USD", "SUI20947-USD"],
+    },
+    "altseason-rotation-scout": {
+        "name": "Altseason Rotation Signal",
+        "category": "crypto", "tier": "TIER_1", "strategy": "AltseasonRotation",
+        "symbols": ["SOL-USD", "AVAX-USD", "LINK-USD", "DOGE-USD", "PEPE-USD",
+                    "FLOKI-USD", "WIF-USD", "INJ-USD", "TIA-USD", "ARB11841-USD",
+                    "OP-USD", "SUI20947-USD", "NEAR-USD", "MATIC-USD"],
+    },
+    "crypto-fear-reversal-scout": {
+        "name": "Extreme Fear Contrarian Buy",
+        "category": "crypto", "tier": "TIER_1", "strategy": "FearGreedReversal",
+        "symbols": ["BTC-USD", "ETH-USD", "SOL-USD", "AVAX-USD", "BNB-USD",
+                    "LINK-USD", "XRP-USD", "ADA-USD", "DOGE-USD"],
+    },
+    "crypto-bb-squeeze-scout": {
+        "name": "Bollinger Squeeze Breakout",
+        "category": "crypto", "tier": "TIER_1", "strategy": "BBSqueeze",
+        "symbols": ["BTC-USD", "ETH-USD", "SOL-USD", "AVAX-USD", "BNB-USD",
+                    "LINK-USD", "INJ-USD", "XRP-USD", "ADA-USD", "NEAR-USD"],
+    },
+    "crypto-rsi-divergence-scout": {
+        "name": "Bullish RSI Divergence (Crypto)",
+        "category": "crypto", "tier": "TIER_1", "strategy": "RSIDivergence",
+        "symbols": ["BTC-USD", "ETH-USD", "SOL-USD", "AVAX-USD", "LINK-USD",
+                    "DOGE-USD", "PEPE-USD", "INJ-USD", "TIA-USD"],
+    },
+    "btc-dominance-reversal-scout": {
+        "name": "BTC Dominance Reversal (Altseason)",
+        "category": "crypto", "tier": "SCOUT", "strategy": "BTCDomReversal",
+        "symbols": ["SOL-USD", "AVAX-USD", "LINK-USD", "INJ-USD", "TIA-USD",
+                    "NEAR-USD", "MATIC-USD", "ARB11841-USD", "OP-USD", "DOGE-USD"],
+    },
+    "london-breakout-scout": {
+        "name": "London Session Breakout (Forex)",
+        "category": "forex", "tier": "TIER_1", "strategy": "LondonBreakout",
+        "symbols": ["EURUSD=X", "GBPUSD=X", "USDJPY=X", "USDCHF=X",
+                    "AUDUSD=X", "NZDUSD=X", "GBPJPY=X", "EURJPY=X"],
+    },
+    "dxy-reversal-scout": {
+        "name": "DXY RSI Reversal (Forex)",
+        "category": "forex", "tier": "TIER_1", "strategy": "DXYReversal",
+        "symbols": ["EURUSD=X", "GBPUSD=X", "AUDUSD=X", "NZDUSD=X",
+                    "USDCAD=X", "USDCHF=X", "USDJPY=X"],
+    },
+    "forex-rsi-ema-scout": {
+        "name": "Forex RSI + EMA200 Confluence",
+        "category": "forex", "tier": "TIER_1", "strategy": "ForexRSIEMA",
+        "symbols": ["EURUSD=X", "GBPUSD=X", "AUDUSD=X", "NZDUSD=X",
+                    "USDCAD=X", "USDCHF=X", "USDJPY=X", "EURJPY=X",
+                    "GBPJPY=X", "AUDJPY=X", "NZDJPY=X", "CADJPY=X"],
+    },
+}
+
+if _HAS_PROVEN:
+    for _p_id, _p_def in _V11_PROVEN_ALGO_DEFS.items():
+        ALGO_DEFS[_p_id] = _p_def
+        REGIME_BIAS[_p_id] = "trend" if "momentum" in _p_id or "breakout" in _p_id else "both"
+        _fn = PROVEN_SIGNAL_FUNCS.get(_p_id)
+        if _fn:
+            SIGNAL_FUNCS[_p_id] = _fn
+
+
+# ---------------------------------------------------------------------------
 # Macro Calendar Guard — FOMC / CPI / NFP blackout windows
 # ---------------------------------------------------------------------------
 
@@ -6996,11 +7207,11 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v10.3")
-    print("  63 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v10.1 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + StreakCons(10) + Regime(±5) + WF(±10) + DivBonus(±8)")
-    print("  v10.3 paper trading: market hours gate (no stock picks pre/post market) + intraday entry prices")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | CMF | WhaleProxy | CalEffect | STSentiment | OPEXMom | DeribitContrarian | ApeWisdom | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v11.0 (ANTIGRAVITY_FEB172026)")
+    print(f"  {len(ALGO_DEFS)} algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v11.0: ANTIGRAVITY acceleration — PumpDetector | OrderBookImbalance | LiquidationCascade | CrossExchangeMomentum | FundingRateReversal")
+    print("  v11.0: ML Signal Ranker | SQLite Persistence | Elimination Engine (20-algo challenger pool)")
+    print("  + all v10.5 modules: VIX | CryptoFunding | CrossSectMom | PriceAccel | AdaptiveStop | KellySize | Macro | PCR | F&G | Convergence | Trailing")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
@@ -7407,6 +7618,100 @@ def run_scanner() -> int:
     else:
         print("  Binance movers unavailable (network error)")
     data["__binance_movers__"] = binance_movers  # type: ignore[assignment]
+    print()
+
+    # -----------------------------------------------------------------------
+    # v11.0 — New pre-computed signal injections (crypto accel + ML)
+    # -----------------------------------------------------------------------
+    if _HAS_ACCEL:
+        print("Fetching order book imbalance (Binance)...")
+        try:
+            data["__order_book__"] = fetch_order_book_imbalance()
+            imb_count = len([v for v in data["__order_book__"].values() if isinstance(v, dict) and v.get("ratio", 1) > 1.5])
+            print(f"  {imb_count} symbols with strong buy imbalance (bid/ask > 1.5×)")
+        except Exception as _e:
+            data["__order_book__"] = {}
+            print(f"  Order book fetch failed: {_e}")
+
+        print("Fetching Binance liquidation proxy...")
+        try:
+            data["__liquidations__"] = fetch_binance_liquidations()
+            liq_count = len(data["__liquidations__"])
+            print(f"  {liq_count} symbols with liquidation cascade signals")
+        except Exception as _e:
+            data["__liquidations__"] = {}
+            print(f"  Liquidation fetch failed: {_e}")
+
+        print("Loading Telegram alpha signals...")
+        try:
+            data["__telegram_calls__"] = load_telegram_signals(DATA_DIR)
+            tg_count = len(data["__telegram_calls__"])
+            print(f"  {tg_count} Telegram signals loaded")
+        except Exception as _e:
+            data["__telegram_calls__"] = {}
+            print(f"  Telegram signals unavailable: {_e}")
+
+        print("Loading Twitter alpha signals...")
+        try:
+            data["__twitter_calls__"] = load_twitter_signals(DATA_DIR)
+            tw_count = len(data["__twitter_calls__"])
+            print(f"  {tw_count} Twitter signals loaded")
+        except Exception as _e:
+            data["__twitter_calls__"] = {}
+            print(f"  Twitter signals unavailable: {_e}")
+
+        print("Fetching CoinGecko trending...")
+        try:
+            data["__cg_trending__"] = fetch_coingecko_trending()
+            trending_coins = data["__cg_trending__"].get("coins", [])
+            print(f"  Trending coins: {', '.join(c.get('id','?') for c in trending_coins[:5])}")
+        except Exception as _e:
+            data["__cg_trending__"] = {}
+            print(f"  CoinGecko trending fetch failed: {_e}")
+    else:
+        data["__order_book__"] = {}
+        data["__liquidations__"] = {}
+        data["__telegram_calls__"] = {}
+        data["__twitter_calls__"] = {}
+        data["__cg_trending__"] = {}
+
+    if _HAS_API_CONFIG:
+        print("Fetching live forex rates (CurrencyLayer)...")
+        try:
+            forex_rates = get_live_forex_rates("EUR,GBP,AUD,NZD,CAD,CHF,JPY")
+            data["__forex_rates__"] = forex_rates
+            print(f"  Forex rates: {len(forex_rates)} pairs loaded")
+        except Exception as _e:
+            data["__forex_rates__"] = {}
+            print(f"  Forex rates unavailable: {_e}")
+
+        print("Fetching CryptoQuant BTC exchange netflow...")
+        try:
+            btc_netflow = get_exchange_netflow("btc")
+            data["__exchange_netflow__"] = {"btc": btc_netflow}
+            flow_val = btc_netflow.get("value", 0)
+            sentiment = "OUTFLOW (bullish)" if flow_val < 0 else "INFLOW (bearish)"
+            print(f"  BTC netflow: {flow_val:.0f} BTC — {sentiment}")
+        except Exception as _e:
+            data["__exchange_netflow__"] = {}
+            print(f"  CryptoQuant netflow unavailable: {_e}")
+    else:
+        data["__forex_rates__"] = {}
+        data["__exchange_netflow__"] = {}
+
+    # ML signal weights injection
+    if _HAS_ML:
+        try:
+            _ml_ranker_inst = MLSignalRanker(str(DATA_DIR))
+            _ml_ranker_inst.train_if_ready()
+            data["__ml_weights__"] = _ml_ranker_inst.get_weights()
+            n_algos = len(data["__ml_weights__"])
+            print(f"  ML weights loaded for {n_algos} algorithms")
+        except Exception as _e:
+            data["__ml_weights__"] = {}
+            print(f"  ML ranker unavailable: {_e}")
+    else:
+        data["__ml_weights__"] = {}
     print()
 
     # -----------------------------------------------------------------------
@@ -8081,6 +8386,98 @@ def run_scanner() -> int:
     save_json(tournament_path, tournament)
     print(f"  Tournament updated: {tournament['phase']} — top algo: "
           f"{tournament['rankings'][0]['name']} (score={tournament['rankings'][0]['score']})")
+
+    # ── v11.0 ANTIGRAVITY: Elimination Engine ─────────────────────────
+    if _HAS_ELIMINATION:
+        try:
+            elim_engine = EliminationEngine()
+            eliminated_ids = elim_engine.check_eliminations(tournament)
+            elim_state = elim_engine.get_state()
+            print(f"  [ELIM] Danger zone: {len(elim_state['danger_zone'])} | "
+                  f"Probation: {len(elim_state['probation'])} | "
+                  f"Eliminated: {len(elim_state['eliminated'])} | "
+                  f"Challenger pool: {elim_state['challenger_pool_remaining']}")
+            if eliminated_ids:
+                n_inject = elim_engine.should_inject(len(eliminated_ids))
+                if n_inject > 0:
+                    injected = elim_engine.inject_challengers(n_inject)
+                    print(f"  [ELIM] Injected {len(injected)} challengers: "
+                          f"{[c['id'] for c in injected]}")
+            tournament["eliminationState"] = elim_state
+            save_json(tournament_path, tournament)  # re-save with elimination state
+        except Exception as e:
+            print(f"  [ELIM] Error: {e}")
+
+    # ── v11.0 ANTIGRAVITY: SQLite Persistence ─────────────────────────
+    if _HAS_SQLITE:
+        try:
+            db = SQLiteStore()
+            # Ingest existing audit log on first run (idempotent — uses INSERT OR IGNORE)
+            db.ingest_audit_log()
+            db.ingest_competition_picks()
+            # Write new picks from this scan
+            for pick in new_picks_flat:
+                db.write_signal({
+                    "timestamp": ts_now,
+                    "algorithm": pick.get("algorithm", ""),
+                    "symbol": pick.get("symbol", ""),
+                    "signal": "BUY",
+                    "reason": pick.get("reason", ""),
+                    "price": float(pick.get("entryPrice", 0)),
+                })
+                db.write_pick(pick)
+            # Write regime snapshot
+            cg_glob = data.get("__coingecko_global__", {})
+            db.write_regime({
+                "timestamp": ts_now,
+                "regime": regime.get("stock", "neutral"),
+                "crypto_regime": regime.get("crypto", "neutral"),
+                "vix_proxy": regime.get("vix", "neutral"),
+                "hmm_confidence": 0.5,
+                "vol_20d": cg_glob.get("vol_20d", 0.01),
+                "btc_eth_ratio": cg_glob.get("btc_dominance", 1.0),
+            })
+            # Write daily ranking snapshot
+            _t_rankings = tournament.get("rankings", []) if "tournament" in dir() else []
+            if _t_rankings:
+                db.write_ranking_snapshot(_t_rankings, regime.get("stock", "neutral"))
+            print(f"  [SQLite] Stored {len(new_picks_flat)} signals + regime snapshot")
+        except Exception as e:
+            print(f"  [SQLite] Error: {e}")
+
+    # ── v11.0 ANTIGRAVITY: ML Signal Ranker ───────────────────────────
+    if _HAS_ML:
+        try:
+            ranker = MLSignalRanker()
+            if ranker.model is not None:
+                for pick in new_picks_flat:
+                    features = {
+                        "algorithm": pick.get("algorithm", ""),
+                        "symbol": pick.get("symbol", ""),
+                        "confidence": float(pick.get("confidence", 50)),
+                        "regime": regime.get("stock", "neutral"),
+                    }
+                    score = ranker.predict_win_probability(features)
+                    pick["mlWinProb"] = round(score, 3)
+                ml_ranked = sorted(
+                    [p for p in new_picks_flat if "mlWinProb" in p],
+                    key=lambda x: -x["mlWinProb"]
+                )
+                if ml_ranked:
+                    print(f"  [ML] Ranked {len(ml_ranked)} signals — "
+                          f"top: {ml_ranked[0].get('symbol','')} ({ml_ranked[0]['mlWinProb']:.1%})")
+            else:
+                print("  [ML] Model not trained yet — using heuristic fallback")
+                for pick in new_picks_flat:
+                    features = {
+                        "algorithm": pick.get("algorithm", ""),
+                        "symbol": pick.get("symbol", ""),
+                        "confidence": float(pick.get("confidence", 50)),
+                        "regime": regime.get("stock", "neutral"),
+                    }
+                    pick["mlWinProb"] = round(ranker.predict_win_probability(features), 3)
+        except Exception as e:
+            print(f"  [ML] Error: {e}")
 
     # Persist
     live["competition"]["lastUpdated"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
