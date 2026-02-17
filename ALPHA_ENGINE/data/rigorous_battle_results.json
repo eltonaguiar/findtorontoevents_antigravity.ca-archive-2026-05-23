@@ -1,50 +1,251 @@
 {
-  "test_date": "2026-02-17T23:06:00.014646+00:00",
+  "test_date": "2026-02-17T23:09:38.739012+00:00",
   "asset": "crypto",
-  "step": 3,
-  "period": "1y",
-  "total_bars": 366,
-  "warmup": 219,
-  "test_window": 147,
-  "total_signals": 559,
+  "step": 2,
+  "period": "2y",
+  "total_bars": 732,
+  "warmup": 439,
+  "test_window": 293,
+  "total_signals": 1600,
   "strategy_analysis": {
     "btc_ichimoku_cloud": {
-      "total_picks": 5,
-      "wins": 1,
-      "losses": 4,
-      "win_rate": 0.2,
-      "avg_pnl_pct": -0.004549,
-      "total_pnl_pct": -0.0227,
-      "total_pnl_dollar": -45.49,
-      "sharpe": -0.575,
-      "profit_factor": 0.831,
-      "max_drawdown": -0.112,
-      "avg_hold_days": 4.6,
-      "avg_mfe": 0.043477,
-      "avg_mae": -0.09258,
-      "p_value_binomial": 0.96875,
-      "p_value_montecarlo": 0.5558,
+      "total_picks": 113,
+      "wins": 50,
+      "losses": 63,
+      "win_rate": 0.4425,
+      "avg_pnl_pct": 0.002252,
+      "total_pnl_pct": 0.2544,
+      "total_pnl_dollar": 508.87,
+      "sharpe": 0.249,
+      "profit_factor": 1.096,
+      "max_drawdown": -0.9706,
+      "avg_hold_days": 5.3,
+      "avg_mfe": 0.049567,
+      "avg_mae": -0.044903,
+      "p_value_binomial": 0.9062006376271119,
+      "p_value_montecarlo": 0.3566,
       "bootstrap_95ci": {
-        "mean_ci_low": -0.039079,
-        "mean_ci_high": 0.054252,
-        "wr_ci_low": 0.0,
-        "wr_ci_high": 0.6
+        "mean_ci_low": -0.008919,
+        "mean_ci_high": 0.013855,
+        "wr_ci_low": 0.354,
+        "wr_ci_high": 0.531
+      },
+      "regime_performance": {
+        "bull": {
+          "picks": 46,
+          "win_rate": 0.4348,
+          "avg_pnl": 0.001966,
+          "total_pnl": 0.0904
+        },
+        "sideways": {
+          "picks": 67,
+          "win_rate": 0.4478,
+          "avg_pnl": 0.002448,
+          "total_pnl": 0.164
+        }
+      },
+      "exit_reasons": {
+        "EXPIRY": 54,
+        "TP_HIT": 9,
+        "SL_HIT": 45,
+        "TRAIL": 5
+      },
+      "first_half_avg_pnl": 0.008065,
+      "second_half_avg_pnl": -0.003459,
+      "consistency": "DEGRADING",
+      "categories": [
+        "crypto"
+      ],
+      "symbols_traded": 2
+    },
+    "smart_money_fvg": {
+      "total_picks": 699,
+      "wins": 239,
+      "losses": 460,
+      "win_rate": 0.3419,
+      "avg_pnl_pct": -0.015368,
+      "total_pnl_pct": -10.7423,
+      "total_pnl_dollar": -21484.66,
+      "sharpe": -1.592,
+      "profit_factor": 0.598,
+      "max_drawdown": -11.8096,
+      "avg_hold_days": 4.4,
+      "avg_mfe": 0.06715,
+      "avg_mae": -0.063814,
+      "p_value_binomial": 1.0,
+      "p_value_montecarlo": 1.0,
+      "bootstrap_95ci": {
+        "mean_ci_low": -0.020741,
+        "mean_ci_high": -0.010297,
+        "wr_ci_low": 0.3062,
+        "wr_ci_high": 0.3763
+      },
+      "regime_performance": {
+        "bull": {
+          "picks": 181,
+          "win_rate": 0.3646,
+          "avg_pnl": -0.011457,
+          "total_pnl": -2.0737
+        },
+        "bear": {
+          "picks": 63,
+          "win_rate": 0.3016,
+          "avg_pnl": -0.027544,
+          "total_pnl": -1.7353
+        },
+        "sideways": {
+          "picks": 455,
+          "win_rate": 0.3385,
+          "avg_pnl": -0.015238,
+          "total_pnl": -6.9334
+        }
+      },
+      "exit_reasons": {
+        "EXPIRY": 208,
+        "TRAIL": 188,
+        "SL_HIT": 251,
+        "TP_HIT": 52
+      },
+      "first_half_avg_pnl": -0.010465,
+      "second_half_avg_pnl": -0.020258,
+      "consistency": "POOR",
+      "categories": [
+        "crypto",
+        "meme"
+      ],
+      "symbols_traded": 21
+    },
+    "stochrsi_oversold_bounce": {
+      "total_picks": 48,
+      "wins": 12,
+      "losses": 36,
+      "win_rate": 0.25,
+      "avg_pnl_pct": -0.039288,
+      "total_pnl_pct": -1.8858,
+      "total_pnl_dollar": -3771.65,
+      "sharpe": -4.385,
+      "profit_factor": 0.239,
+      "max_drawdown": -2.1119,
+      "avg_hold_days": 4.6,
+      "avg_mfe": 0.055664,
+      "avg_mae": -0.074525,
+      "p_value_binomial": 0.9998888775186892,
+      "p_value_montecarlo": 1.0,
+      "bootstrap_95ci": {
+        "mean_ci_low": -0.057743,
+        "mean_ci_high": -0.020245,
+        "wr_ci_low": 0.125,
+        "wr_ci_high": 0.375
+      },
+      "regime_performance": {
+        "bull": {
+          "picks": 17,
+          "win_rate": 0.1176,
+          "avg_pnl": -0.072344,
+          "total_pnl": -1.2298
+        },
+        "sideways": {
+          "picks": 29,
+          "win_rate": 0.3448,
+          "avg_pnl": -0.020017,
+          "total_pnl": -0.5805
+        }
+      },
+      "exit_reasons": {
+        "TRAIL": 17,
+        "SL_HIT": 17,
+        "EXPIRY": 14
+      },
+      "first_half_avg_pnl": -0.037833,
+      "second_half_avg_pnl": -0.040743,
+      "consistency": "POOR",
+      "categories": [
+        "crypto",
+        "meme"
+      ],
+      "symbols_traded": 19
+    },
+    "crypto_breakout_volume": {
+      "total_picks": 11,
+      "wins": 4,
+      "losses": 7,
+      "win_rate": 0.3636,
+      "avg_pnl_pct": 0.020318,
+      "total_pnl_pct": 0.2235,
+      "total_pnl_dollar": 446.99,
+      "sharpe": 1.632,
+      "profit_factor": 1.525,
+      "max_drawdown": -0.175,
+      "avg_hold_days": 2.3,
+      "avg_mfe": 0.130505,
+      "avg_mae": -0.080118,
+      "p_value_binomial": 0.88671875,
+      "p_value_montecarlo": 0.3266,
+      "bootstrap_95ci": {
+        "mean_ci_low": -0.048588,
+        "mean_ci_high": 0.105274,
+        "wr_ci_low": 0.0909,
+        "wr_ci_high": 0.6364
+      },
+      "regime_performance": {
+        "bull": {
+          "picks": 10,
+          "win_rate": 0.3,
+          "avg_pnl": 0.019455,
+          "total_pnl": 0.1945
+        }
+      },
+      "exit_reasons": {
+        "TRAIL": 3,
+        "SL_HIT": 6,
+        "TP_HIT": 2
+      },
+      "first_half_avg_pnl": 0.043678,
+      "second_half_avg_pnl": 0.000851,
+      "consistency": "CONSISTENT",
+      "categories": [
+        "crypto",
+        "meme"
+      ],
+      "symbols_traded": 9
+    },
+    "coingecko_trending_volume": {
+      "total_picks": 4,
+      "wins": 1,
+      "losses": 3,
+      "win_rate": 0.25,
+      "avg_pnl_pct": 0.004395,
+      "total_pnl_pct": 0.0176,
+      "total_pnl_dollar": 35.16,
+      "sharpe": 0.271,
+      "profit_factor": 1.111,
+      "max_drawdown": -0.0641,
+      "avg_hold_days": 6.2,
+      "avg_mfe": 0.094172,
+      "avg_mae": -0.075887,
+      "p_value_binomial": 0.9375,
+      "p_value_montecarlo": 1.0,
+      "bootstrap_95ci": {
+        "mean_ci_low": 0,
+        "mean_ci_high": 0,
+        "wr_ci_low": 0,
+        "wr_ci_high": 0
       },
       "regime_performance": {
         "bull": {
           "picks": 3,
-          "win_rate": 0.0,
-          "avg_pnl": -0.037339,
-          "total_pnl": -0.112
+          "win_rate": 0.3333,
+          "avg_pnl": 0.020366,
+          "total_pnl": 0.0611
         }
       },
       "exit_reasons": {
-        "SL_HIT": 3,
-        "EXPIRY": 1,
-        "TRAIL": 1
+        "SL_HIT": 1,
+        "TP_HIT": 1,
+        "EXPIRY": 2
       },
-      "first_half_avg_pnl": 0.044637,
-      "second_half_avg_pnl": -0.037339,
+      "first_half_avg_pnl": 0.040838,
+      "second_half_avg_pnl": -0.032048,
       "consistency": "DEGRADING",
       "categories": [
         "crypto"
@@ -52,422 +253,172 @@
       "symbols_traded": 2
     },
     "crypto_fear_greed_contrarian": {
-      "total_picks": 55,
-      "wins": 17,
-      "losses": 38,
-      "win_rate": 0.3091,
-      "avg_pnl_pct": -0.027673,
-      "total_pnl_pct": -1.522,
-      "total_pnl_dollar": -3043.98,
-      "sharpe": -2.866,
-      "profit_factor": 0.412,
-      "max_drawdown": -2.2008,
-      "avg_hold_days": 4.9,
-      "avg_mfe": 0.047671,
-      "avg_mae": -0.117918,
-      "p_value_binomial": 0.9986663688085701,
-      "p_value_montecarlo": 0.9966,
+      "total_picks": 200,
+      "wins": 78,
+      "losses": 122,
+      "win_rate": 0.39,
+      "avg_pnl_pct": -0.0082,
+      "total_pnl_pct": -1.64,
+      "total_pnl_dollar": -3280.09,
+      "sharpe": -0.811,
+      "profit_factor": 0.752,
+      "max_drawdown": -3.1244,
+      "avg_hold_days": 5.1,
+      "avg_mfe": 0.05805,
+      "avg_mae": -0.07596,
+      "p_value_binomial": 0.9992991547106022,
+      "p_value_montecarlo": 0.9472,
       "bootstrap_95ci": {
-        "mean_ci_low": -0.045419,
-        "mean_ci_high": -0.007733,
-        "wr_ci_low": 0.2,
-        "wr_ci_high": 0.4364
+        "mean_ci_low": -0.018121,
+        "mean_ci_high": 0.001689,
+        "wr_ci_low": 0.32,
+        "wr_ci_high": 0.4551
       },
       "regime_performance": {
         "bull": {
-          "picks": 12,
-          "win_rate": 0.0,
-          "avg_pnl": -0.070459,
-          "total_pnl": -0.8455
-        },
-        "bear": {
-          "picks": 3,
-          "win_rate": 0.6667,
-          "avg_pnl": 0.015939,
-          "total_pnl": 0.0478
+          "picks": 42,
+          "win_rate": 0.1667,
+          "avg_pnl": -0.040171,
+          "total_pnl": -1.6872
         },
         "sideways": {
-          "picks": 40,
-          "win_rate": 0.375,
-          "avg_pnl": -0.018107,
-          "total_pnl": -0.7243
+          "picks": 156,
+          "win_rate": 0.4423,
+          "avg_pnl": -0.000275,
+          "total_pnl": -0.0428
         }
       },
       "exit_reasons": {
-        "SL_HIT": 29,
-        "EXPIRY": 17,
-        "TP_HIT": 2,
-        "TRAIL": 7
+        "EXPIRY": 81,
+        "SL_HIT": 73,
+        "TP_HIT": 9,
+        "TRAIL": 37
       },
-      "first_half_avg_pnl": -0.008142,
-      "second_half_avg_pnl": -0.046505,
-      "consistency": "POOR",
+      "first_half_avg_pnl": 0.008511,
+      "second_half_avg_pnl": -0.024911,
+      "consistency": "DEGRADING",
       "categories": [
         "crypto"
       ],
       "symbols_traded": 5
     },
-    "smart_money_fvg": {
-      "total_picks": 189,
-      "wins": 35,
-      "losses": 154,
-      "win_rate": 0.1852,
-      "avg_pnl_pct": -0.038703,
-      "total_pnl_pct": -7.3148,
-      "total_pnl_dollar": -14629.7,
-      "sharpe": -5.449,
-      "profit_factor": 0.219,
-      "max_drawdown": -8.5774,
-      "avg_hold_days": 4.1,
-      "avg_mfe": 0.038741,
-      "avg_mae": -0.11151,
-      "p_value_binomial": 1.0,
-      "p_value_montecarlo": 1.0,
-      "bootstrap_95ci": {
-        "mean_ci_low": -0.046681,
-        "mean_ci_high": -0.030829,
-        "wr_ci_low": 0.1323,
-        "wr_ci_high": 0.2434
-      },
-      "regime_performance": {
-        "bull": {
-          "picks": 36,
-          "win_rate": 0.0,
-          "avg_pnl": -0.060662,
-          "total_pnl": -2.1838
-        },
-        "bear": {
-          "picks": 43,
-          "win_rate": 0.1628,
-          "avg_pnl": -0.038288,
-          "total_pnl": -1.6464
-        },
-        "sideways": {
-          "picks": 110,
-          "win_rate": 0.2545,
-          "avg_pnl": -0.031679,
-          "total_pnl": -3.4846
-        }
-      },
-      "exit_reasons": {
-        "SL_HIT": 110,
-        "TP_HIT": 6,
-        "EXPIRY": 50,
-        "TRAIL": 23
-      },
-      "first_half_avg_pnl": -0.031768,
-      "second_half_avg_pnl": -0.045564,
-      "consistency": "POOR",
-      "categories": [
-        "meme",
-        "crypto"
-      ],
-      "symbols_traded": 21
-    },
     "hurst_mean_reversion": {
-      "total_picks": 183,
-      "wins": 56,
-      "losses": 127,
-      "win_rate": 0.306,
-      "avg_pnl_pct": -0.011754,
-      "total_pnl_pct": -2.1509,
-      "total_pnl_dollar": -4301.83,
-      "sharpe": -1.449,
-      "profit_factor": 0.673,
-      "max_drawdown": -3.2887,
-      "avg_hold_days": 3.1,
-      "avg_mfe": 0.062369,
-      "avg_mae": -0.067975,
-      "p_value_binomial": 0.9999999652876678,
-      "p_value_montecarlo": 0.9834,
+      "total_picks": 422,
+      "wins": 111,
+      "losses": 311,
+      "win_rate": 0.263,
+      "avg_pnl_pct": -0.010167,
+      "total_pnl_pct": -4.2905,
+      "total_pnl_dollar": -8580.91,
+      "sharpe": -1.217,
+      "profit_factor": 0.703,
+      "max_drawdown": -7.8927,
+      "avg_hold_days": 3.3,
+      "avg_mfe": 0.056554,
+      "avg_mae": -0.066024,
+      "p_value_binomial": 1.0,
+      "p_value_montecarlo": 0.998,
       "bootstrap_95ci": {
-        "mean_ci_low": -0.021603,
-        "mean_ci_high": -0.001169,
-        "wr_ci_low": 0.2404,
-        "wr_ci_high": 0.377
+        "mean_ci_low": -0.017326,
+        "mean_ci_high": -0.003349,
+        "wr_ci_low": 0.2227,
+        "wr_ci_high": 0.3033
       },
       "regime_performance": {
         "bear": {
-          "picks": 158,
-          "win_rate": 0.2975,
-          "avg_pnl": -0.012236,
-          "total_pnl": -1.9334
+          "picks": 255,
+          "win_rate": 0.2118,
+          "avg_pnl": -0.022581,
+          "total_pnl": -5.7582
         },
         "sideways": {
-          "picks": 25,
-          "win_rate": 0.36,
-          "avg_pnl": -0.008702,
-          "total_pnl": -0.2176
+          "picks": 166,
+          "win_rate": 0.3373,
+          "avg_pnl": 0.008173,
+          "total_pnl": 1.3567
         }
       },
       "exit_reasons": {
-        "SL_HIT": 105,
-        "TP_HIT": 19,
-        "EXPIRY": 35,
-        "TRAIL": 24
+        "SL_HIT": 263,
+        "TP_HIT": 41,
+        "EXPIRY": 88,
+        "TRAIL": 30
       },
-      "first_half_avg_pnl": 0.005236,
-      "second_half_avg_pnl": -0.028558,
+      "first_half_avg_pnl": 0.011745,
+      "second_half_avg_pnl": -0.032079,
       "consistency": "DEGRADING",
       "categories": [
-        "meme",
-        "crypto"
+        "crypto",
+        "meme"
       ],
       "symbols_traded": 21
     },
     "entropy_adaptive_rsi": {
-      "total_picks": 16,
-      "wins": 5,
-      "losses": 11,
-      "win_rate": 0.3125,
-      "avg_pnl_pct": -0.031457,
-      "total_pnl_pct": -0.5033,
-      "total_pnl_dollar": -1006.61,
-      "sharpe": -6.187,
-      "profit_factor": 0.152,
-      "max_drawdown": -0.5468,
-      "avg_hold_days": 3.9,
-      "avg_mfe": 0.044758,
-      "avg_mae": -0.064184,
-      "p_value_binomial": 0.9615936279296875,
-      "p_value_montecarlo": 0.9936,
-      "bootstrap_95ci": {
-        "mean_ci_low": -0.050731,
-        "mean_ci_high": -0.01069,
-        "wr_ci_low": 0.125,
-        "wr_ci_high": 0.5625
-      },
-      "regime_performance": {
-        "bear": {
-          "picks": 11,
-          "win_rate": 0.2727,
-          "avg_pnl": -0.042577,
-          "total_pnl": -0.4683
-        },
-        "sideways": {
-          "picks": 5,
-          "win_rate": 0.4,
-          "avg_pnl": -0.006993,
-          "total_pnl": -0.035
-        }
-      },
-      "exit_reasons": {
-        "EXPIRY": 6,
-        "TRAIL": 4,
-        "SL_HIT": 6
-      },
-      "first_half_avg_pnl": 0.005437,
-      "second_half_avg_pnl": -0.06835,
-      "consistency": "DEGRADING",
-      "categories": [
-        "meme",
-        "crypto"
-      ],
-      "symbols_traded": 7
-    },
-    "stochrsi_oversold_bounce": {
-      "total_picks": 8,
-      "wins": 4,
-      "losses": 4,
+      "total_picks": 70,
+      "wins": 35,
+      "losses": 35,
       "win_rate": 0.5,
-      "avg_pnl_pct": 0.0219,
-      "total_pnl_pct": 0.1752,
-      "total_pnl_dollar": 350.4,
-      "sharpe": 1.461,
-      "profit_factor": 1.619,
-      "max_drawdown": -0.283,
-      "avg_hold_days": 6.4,
-      "avg_mfe": 0.080631,
-      "avg_mae": -0.128374,
-      "p_value_binomial": 0.63671875,
-      "p_value_montecarlo": 0.2512,
+      "avg_pnl_pct": 0.012706,
+      "total_pnl_pct": 0.8894,
+      "total_pnl_dollar": 1778.88,
+      "sharpe": 0.972,
+      "profit_factor": 1.396,
+      "max_drawdown": -1.0168,
+      "avg_hold_days": 5.1,
+      "avg_mfe": 0.088361,
+      "avg_mae": -0.05706,
+      "p_value_binomial": 0.5475127367702689,
+      "p_value_montecarlo": 0.1258,
       "bootstrap_95ci": {
-        "mean_ci_low": -0.045594,
-        "mean_ci_high": 0.089873,
-        "wr_ci_low": 0.125,
-        "wr_ci_high": 0.875
-      },
-      "regime_performance": {
-        "sideways": {
-          "picks": 7,
-          "win_rate": 0.5714,
-          "avg_pnl": 0.038704,
-          "total_pnl": 0.2709
-        }
-      },
-      "exit_reasons": {
-        "TP_HIT": 1,
-        "EXPIRY": 5,
-        "SL_HIT": 1,
-        "TRAIL": 1
-      },
-      "first_half_avg_pnl": 0.114541,
-      "second_half_avg_pnl": -0.070741,
-      "consistency": "DEGRADING",
-      "categories": [
-        "crypto"
-      ],
-      "symbols_traded": 8
-    },
-    "community_ict_fvg_selective": {
-      "total_picks": 69,
-      "wins": 5,
-      "losses": 64,
-      "win_rate": 0.0725,
-      "avg_pnl_pct": -0.027177,
-      "total_pnl_pct": -1.8752,
-      "total_pnl_dollar": -3750.38,
-      "sharpe": -6.794,
-      "profit_factor": 0.178,
-      "max_drawdown": -2.1107,
-      "avg_hold_days": 3.1,
-      "avg_mfe": 0.031891,
-      "avg_mae": -0.063934,
-      "p_value_binomial": 0.9999999999999984,
-      "p_value_montecarlo": 1.0,
-      "bootstrap_95ci": {
-        "mean_ci_low": -0.034901,
-        "mean_ci_high": -0.018625,
-        "wr_ci_low": 0.0145,
-        "wr_ci_high": 0.1449
+        "mean_ci_low": -0.008432,
+        "mean_ci_high": 0.033551,
+        "wr_ci_low": 0.3857,
+        "wr_ci_high": 0.6143
       },
       "regime_performance": {
         "bear": {
-          "picks": 21,
-          "win_rate": 0.0476,
-          "avg_pnl": -0.031408,
-          "total_pnl": -0.6596
+          "picks": 18,
+          "win_rate": 0.2222,
+          "avg_pnl": -0.039113,
+          "total_pnl": -0.704
         },
         "sideways": {
-          "picks": 46,
-          "win_rate": 0.087,
-          "avg_pnl": -0.024431,
-          "total_pnl": -1.1238
+          "picks": 52,
+          "win_rate": 0.5962,
+          "avg_pnl": 0.030644,
+          "total_pnl": 1.5935
         }
       },
       "exit_reasons": {
-        "TP_HIT": 4,
-        "SL_HIT": 57,
-        "TRAIL": 2,
-        "EXPIRY": 6
+        "TRAIL": 15,
+        "EXPIRY": 30,
+        "TP_HIT": 5,
+        "SL_HIT": 20
       },
-      "first_half_avg_pnl": -0.021043,
-      "second_half_avg_pnl": -0.033135,
-      "consistency": "POOR",
+      "first_half_avg_pnl": 0.01305,
+      "second_half_avg_pnl": 0.012363,
+      "consistency": "CONSISTENT",
       "categories": [
-        "crypto"
+        "crypto",
+        "meme"
       ],
-      "symbols_traded": 19
+      "symbols_traded": 20
     },
-    "community_bb_squeeze_breakout_crypto": {
-      "total_picks": 10,
-      "wins": 3,
-      "losses": 7,
-      "win_rate": 0.3,
-      "avg_pnl_pct": -0.077152,
-      "total_pnl_pct": -0.7715,
-      "total_pnl_dollar": -1543.04,
-      "sharpe": -5.155,
-      "profit_factor": 0.227,
-      "max_drawdown": -0.8923,
-      "avg_hold_days": 4.1,
-      "avg_mfe": 0.067132,
-      "avg_mae": -0.248218,
-      "p_value_binomial": 0.9453125,
-      "p_value_montecarlo": 0.9592,
-      "bootstrap_95ci": {
-        "mean_ci_low": -0.148036,
-        "mean_ci_high": 0.001151,
-        "wr_ci_low": 0.0,
-        "wr_ci_high": 0.6
-      },
-      "regime_performance": {
-        "bear": {
-          "picks": 8,
-          "win_rate": 0.125,
-          "avg_pnl": -0.105799,
-          "total_pnl": -0.8464
-        }
-      },
-      "exit_reasons": {
-        "EXPIRY": 4,
-        "SL_HIT": 5,
-        "TP_HIT": 1
-      },
-      "first_half_avg_pnl": -0.119913,
-      "second_half_avg_pnl": -0.034391,
-      "consistency": "POOR",
-      "categories": [
-        "meme",
-        "crypto"
-      ],
-      "symbols_traded": 9
-    },
-    "rsi_hidden_divergence": {
-      "total_picks": 10,
-      "wins": 1,
-      "losses": 9,
-      "win_rate": 0.1,
-      "avg_pnl_pct": -0.072822,
-      "total_pnl_pct": -0.7282,
-      "total_pnl_dollar": -1456.45,
-      "sharpe": -8.974,
-      "profit_factor": 0.062,
-      "max_drawdown": -0.6351,
-      "avg_hold_days": 3.4,
-      "avg_mfe": 0.045283,
-      "avg_mae": -0.094702,
-      "p_value_binomial": 0.9990234375,
-      "p_value_montecarlo": 0.9972,
-      "bootstrap_95ci": {
-        "mean_ci_low": -0.116833,
-        "mean_ci_high": -0.032711,
-        "wr_ci_low": 0.0,
-        "wr_ci_high": 0.3
-      },
-      "regime_performance": {
-        "bear": {
-          "picks": 3,
-          "win_rate": 0.0,
-          "avg_pnl": -0.067912,
-          "total_pnl": -0.2037
-        },
-        "sideways": {
-          "picks": 7,
-          "win_rate": 0.1429,
-          "avg_pnl": -0.074927,
-          "total_pnl": -0.5245
-        }
-      },
-      "exit_reasons": {
-        "SL_HIT": 6,
-        "TRAIL": 2,
-        "EXPIRY": 2
-      },
-      "first_half_avg_pnl": -0.084773,
-      "second_half_avg_pnl": -0.060872,
-      "consistency": "POOR",
-      "categories": [
-        "meme",
-        "crypto"
-      ],
-      "symbols_traded": 5
-    },
-    "community_momentum_breakout_volume_crypto": {
-      "total_picks": 4,
+    "btc_200d_sma_bounce": {
+      "total_picks": 3,
       "wins": 2,
-      "losses": 2,
-      "win_rate": 0.5,
-      "avg_pnl_pct": -0.003574,
-      "total_pnl_pct": -0.0143,
-      "total_pnl_dollar": -28.59,
-      "sharpe": -0.692,
-      "profit_factor": 0.908,
-      "max_drawdown": -0.0941,
-      "avg_hold_days": 1.0,
-      "avg_mfe": 0.088302,
-      "avg_mae": -0.074832,
-      "p_value_binomial": 0.6875,
+      "losses": 1,
+      "win_rate": 0.6667,
+      "avg_pnl_pct": 0.092514,
+      "total_pnl_pct": 0.2775,
+      "total_pnl_dollar": 555.08,
+      "sharpe": 6.621,
+      "profit_factor": 8.352,
+      "max_drawdown": 0.0,
+      "avg_hold_days": 5.7,
+      "avg_mfe": 0.147461,
+      "avg_mae": -0.04895,
+      "p_value_binomial": 0.5,
       "p_value_montecarlo": 1.0,
       "bootstrap_95ci": {
         "mean_ci_low": 0,
@@ -477,76 +428,89 @@
       },
       "regime_performance": {},
       "exit_reasons": {
-        "TRAIL": 1,
-        "SL_HIT": 2,
+        "SL_HIT": 1,
+        "EXPIRY": 1,
         "TP_HIT": 1
       },
-      "first_half_avg_pnl": -0.034526,
-      "second_half_avg_pnl": 0.027379,
+      "first_half_avg_pnl": -0.037751,
+      "second_half_avg_pnl": 0.157646,
       "consistency": "IMPROVING",
       "categories": [
-        "meme",
         "crypto"
       ],
-      "symbols_traded": 4
+      "symbols_traded": 2
     },
-    "community_ema_9_21_rsi_crypto": {
-      "total_picks": 4,
-      "wins": 4,
-      "losses": 0,
-      "win_rate": 1.0,
-      "avg_pnl_pct": 0.064848,
-      "total_pnl_pct": 0.2594,
-      "total_pnl_dollar": 518.78,
-      "sharpe": 24.856,
-      "profit_factor": 99.99,
-      "max_drawdown": 0.0,
-      "avg_hold_days": 4.5,
-      "avg_mfe": 0.085375,
-      "avg_mae": -0.012777,
-      "p_value_binomial": 0.0625,
-      "p_value_montecarlo": 1.0,
+    "rsi_hidden_divergence": {
+      "total_picks": 30,
+      "wins": 6,
+      "losses": 24,
+      "win_rate": 0.2,
+      "avg_pnl_pct": -0.032938,
+      "total_pnl_pct": -0.9881,
+      "total_pnl_dollar": -1976.29,
+      "sharpe": -2.875,
+      "profit_factor": 0.372,
+      "max_drawdown": -1.0842,
+      "avg_hold_days": 3.9,
+      "avg_mfe": 0.084939,
+      "avg_mae": -0.074528,
+      "p_value_binomial": 0.9998375428840518,
+      "p_value_montecarlo": 0.9672,
       "bootstrap_95ci": {
-        "mean_ci_low": 0,
-        "mean_ci_high": 0,
-        "wr_ci_low": 0,
-        "wr_ci_high": 0
+        "mean_ci_low": -0.064168,
+        "mean_ci_high": 0.002556,
+        "wr_ci_low": 0.0667,
+        "wr_ci_high": 0.3667
       },
       "regime_performance": {
+        "bull": {
+          "picks": 7,
+          "win_rate": 0.0,
+          "avg_pnl": -0.055754,
+          "total_pnl": -0.3903
+        },
+        "bear": {
+          "picks": 5,
+          "win_rate": 0.2,
+          "avg_pnl": -0.008695,
+          "total_pnl": -0.0435
+        },
         "sideways": {
-          "picks": 3,
-          "win_rate": 1.0,
-          "avg_pnl": 0.073592,
-          "total_pnl": 0.2208
+          "picks": 18,
+          "win_rate": 0.2778,
+          "avg_pnl": -0.0308,
+          "total_pnl": -0.5544
         }
       },
       "exit_reasons": {
-        "TP_HIT": 4
+        "TRAIL": 9,
+        "SL_HIT": 12,
+        "TP_HIT": 2,
+        "EXPIRY": 7
       },
-      "first_half_avg_pnl": 0.063557,
-      "second_half_avg_pnl": 0.066138,
-      "consistency": "CONSISTENT",
+      "first_half_avg_pnl": -0.02914,
+      "second_half_avg_pnl": -0.036736,
+      "consistency": "POOR",
       "categories": [
-        "meme",
-        "crypto"
+        "crypto",
+        "meme"
       ],
-      "symbols_traded": 4
+      "symbols_traded": 9
     }
   },
   "verdicts": {
     "promoted": [],
     "kept": [
-      "community_ema_9_21_rsi_crypto",
-      "stochrsi_oversold_bounce",
-      "community_momentum_breakout_volume_crypto",
-      "btc_ichimoku_cloud"
+      "entropy_adaptive_rsi",
+      "btc_200d_sma_bounce",
+      "btc_ichimoku_cloud",
+      "crypto_breakout_volume",
+      "coingecko_trending_volume"
     ],
     "eliminated": [
-      "entropy_adaptive_rsi",
       "rsi_hidden_divergence",
-      "community_bb_squeeze_breakout_crypto",
       "crypto_fear_greed_contrarian",
-      "community_ict_fvg_selective",
+      "stochrsi_oversold_bounce",
       "hurst_mean_reversion",
       "smart_money_fvg"
     ]

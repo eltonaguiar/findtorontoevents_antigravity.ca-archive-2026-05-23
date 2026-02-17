@@ -215,47 +215,43 @@ def check_picks():
     print(f"  Elapsed: {elapsed_min:.0f} minutes")
     print("=" * 80)
 
-    # Fetch current prices
+    # Fetch current prices using INTRADAY data for real-time movement
     unique_syms = list(set(p["symbol"] for p in picks))
     tickers = " ".join(unique_syms)
 
-    print(f"\n  Fetching current prices for {len(unique_syms)} symbols...")
-    try:
-        raw = yf.download(tickers, period="5d", interval="1d",
-                          group_by="ticker", auto_adjust=True,
-                          threads=True, progress=False)
-    except Exception as e:
-        print(f"  ERROR fetching prices: {e}")
-        return
-
+    print(f"\n  Fetching REAL-TIME prices for {len(unique_syms)} symbols...")
     current_prices = {}
-    for sym in unique_syms:
-        try:
-            if len(unique_syms) == 1:
-                current_prices[sym] = float(raw["Close"].iloc[-1])
-            else:
-                df = raw[sym] if sym in raw.columns.get_level_values(0) else None
-                if df is not None:
-                    df = df.dropna(subset=["Close"])
-                    current_prices[sym] = float(df["Close"].iloc[-1])
-                    # Also check if TP/SL was hit using High/Low
-        except Exception:
-            continue
-
-    # Also get high/low for TP/SL check
     highs = {}
     lows = {}
-    for sym in unique_syms:
+
+    # Try 5-minute intraday first (most granular), fall back to daily
+    for interval, period in [("5m", "1d"), ("15m", "5d"), ("1d", "5d")]:
         try:
-            if len(unique_syms) == 1:
-                highs[sym] = float(raw["High"].iloc[-1])
-                lows[sym] = float(raw["Low"].iloc[-1])
-            else:
-                df = raw[sym] if sym in raw.columns.get_level_values(0) else None
-                if df is not None:
-                    df = df.dropna(subset=["Close"])
-                    highs[sym] = float(df["High"].iloc[-1])
-                    lows[sym] = float(df["Low"].iloc[-1])
+            raw = yf.download(tickers, period=period, interval=interval,
+                              group_by="ticker", auto_adjust=True,
+                              threads=True, progress=False)
+            if raw is not None and not raw.empty:
+                for sym in unique_syms:
+                    if sym in current_prices:
+                        continue
+                    try:
+                        if len(unique_syms) == 1:
+                            df = raw
+                        else:
+                            df = raw[sym] if sym in raw.columns.get_level_values(0) else None
+                        if df is not None and not df.empty:
+                            df = df.dropna(subset=["Close"])
+                            if len(df) > 0:
+                                current_prices[sym] = float(df["Close"].iloc[-1])
+                                # For TP/SL tracking, use the MAX high and MIN low
+                                # since the challenge started
+                                highs[sym] = float(df["High"].max())
+                                lows[sym] = float(df["Low"].min())
+                    except Exception:
+                        continue
+                if len(current_prices) >= len(unique_syms) * 0.8:
+                    print(f"  Got prices via {interval} interval")
+                    break
         except Exception:
             continue
 
