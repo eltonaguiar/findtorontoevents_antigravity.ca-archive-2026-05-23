@@ -5,7 +5,7 @@
     "startDate": "2026-02-16",
     "startingCapital": 10000,
     "status": "ACTIVE",
-    "lastUpdated": "2026-02-17T07:06:18Z",
+    "lastUpdated": "2026-02-17T07:40:02Z",
     "updateFrequency": "Every 15 minutes",
     "version": "2.0"
   },
@@ -33,9 +33,40 @@
       "strategyClass": "PairsTrading",
       "startingValue": 10000,
       "currentValue": 10000.0,
-      "cash": 10000.0,
+      "cash": 4000.0,
       "totalReturn": 0.0,
-      "activePicks": [],
+      "activePicks": [
+        {
+          "symbol": "QQQ",
+          "entryPrice": 601.919983,
+          "currentPrice": 601.919983,
+          "entryDate": "2026-02-17T07:40:02Z",
+          "signal": "BUY",
+          "reason": "Spread z-score -2.18 vs IWM (cointegration reversion)",
+          "shares": 3.322701,
+          "allocation": 2000
+        },
+        {
+          "symbol": "SLV",
+          "entryPrice": 69.720001,
+          "currentPrice": 69.720001,
+          "entryDate": "2026-02-17T07:40:02Z",
+          "signal": "BUY",
+          "reason": "Spread z-score -2.19 vs GLD (cointegration reversion)",
+          "shares": 28.686173,
+          "allocation": 2000
+        },
+        {
+          "symbol": "LTC-USD",
+          "entryPrice": 55.28302,
+          "currentPrice": 55.28302,
+          "entryDate": "2026-02-17T07:40:02Z",
+          "signal": "BUY",
+          "reason": "Spread z-score -2.20 vs BCH-USD (cointegration reversion)",
+          "shares": 36.177474,
+          "allocation": 2000
+        }
+      ],
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using PairsTrading"
@@ -123,9 +154,20 @@
       "strategyClass": "VolumeBreakout",
       "startingValue": 10000.0,
       "currentValue": 10000.0,
-      "cash": 10000.0,
+      "cash": 8000.0,
       "totalReturn": 0.0,
-      "activePicks": [],
+      "activePicks": [
+        {
+          "symbol": "RIVN",
+          "entryPrice": 17.73,
+          "currentPrice": 17.73,
+          "entryDate": "2026-02-17T07:40:02Z",
+          "signal": "BUY",
+          "reason": "[Scout] Volume breakout (4.9x 20d avg)",
+          "shares": 112.803161,
+          "allocation": 2000
+        }
+      ],
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using VolumeBreakout"
@@ -152,14 +194,14 @@
       "tier": "SCOUT",
       "strategyClass": "RSIOversold",
       "startingValue": 10000,
-      "currentValue": 9991.52,
+      "currentValue": 9984.2,
       "cash": 8000.0,
-      "totalReturn": -0.08,
+      "totalReturn": -0.16,
       "activePicks": [
         {
           "symbol": "BNB-USD",
           "entryPrice": 627.11499,
-          "currentPrice": 624.454468,
+          "currentPrice": 622.160889,
           "entryDate": "2026-02-16T22:08:58Z",
           "signal": "BUY",
           "reason": "[Scout] RSI oversold (27.4)",
@@ -187,11 +229,60 @@
       "nextAction": "Scan using VolumeSpike"
     }
   ],
-  "todaysPicks": [],
+  "todaysPicks": [
+    {
+      "symbol": "QQQ",
+      "entryPrice": 601.919983,
+      "currentPrice": 601.919983,
+      "entryDate": "2026-02-17T07:40:02Z",
+      "signal": "BUY",
+      "reason": "Spread z-score -2.18 vs IWM (cointegration reversion)",
+      "shares": 3.322701,
+      "allocation": 2000,
+      "algorithm": "pairs-trading",
+      "algorithmName": "Pairs Trading (Cointegration)"
+    },
+    {
+      "symbol": "SLV",
+      "entryPrice": 69.720001,
+      "currentPrice": 69.720001,
+      "entryDate": "2026-02-17T07:40:02Z",
+      "signal": "BUY",
+      "reason": "Spread z-score -2.19 vs GLD (cointegration reversion)",
+      "shares": 28.686173,
+      "allocation": 2000,
+      "algorithm": "pairs-trading",
+      "algorithmName": "Pairs Trading (Cointegration)"
+    },
+    {
+      "symbol": "LTC-USD",
+      "entryPrice": 55.28302,
+      "currentPrice": 55.28302,
+      "entryDate": "2026-02-17T07:40:02Z",
+      "signal": "BUY",
+      "reason": "Spread z-score -2.20 vs BCH-USD (cointegration reversion)",
+      "shares": 36.177474,
+      "allocation": 2000,
+      "algorithm": "pairs-trading",
+      "algorithmName": "Pairs Trading (Cointegration)"
+    },
+    {
+      "symbol": "RIVN",
+      "entryPrice": 17.73,
+      "currentPrice": 17.73,
+      "entryDate": "2026-02-17T07:40:02Z",
+      "signal": "BUY",
+      "reason": "[Scout] Volume breakout (4.9x 20d avg)",
+      "shares": 112.803161,
+      "allocation": 2000,
+      "algorithm": "penny-tracker-live",
+      "algorithmName": "Penny Stock Scout"
+    }
+  ],
   "marketStatus": {
     "usMarkets": "CLOSED",
     "cryptoMarkets": "24/7",
     "forexMarkets": "OPEN",
-    "lastMarketCheck": "2026-02-17T07:06:18Z"
+    "lastMarketCheck": "2026-02-17T07:40:02Z"
   }
 }
