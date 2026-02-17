@@ -929,7 +929,7 @@ class CryptoAccelerationEngine:
         unique_signals = []
         for signal in all_signals:
             if signal.symbol not in seen_symbols:
-                seen_signals.add(signal.symbol)
+                seen_symbols.add(signal.symbol)
                 unique_signals.append(signal)
         
         return unique_signals[:20]  # Return top 20

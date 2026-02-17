@@ -44,7 +44,7 @@ class KIMILiveScanner:
         self.signals = []
         self.active_picks = []
         
-        # Algorithm definitions
+        # Algorithm definitions (moved from after initialize() method)
         self.ALGO_DEFS = {
             # Core acceleration signals
             "pump-detector-scout": {
@@ -118,6 +118,22 @@ class KIMILiveScanner:
                 "symbols": ["BTC-USD","ETH-USD","SOL-USD","BNB-USD","XRP-USD"]
             }
         }
+    
+    def initialize(self) -> bool:
+        """Initialize the scanner - already done in __init__"""
+        try:
+            # Verify all components are ready
+            if not self.store:
+                logger.error("SQLite store not initialized")
+                return False
+            if not self.crypto_engine:
+                logger.error("Crypto engine not initialized")
+                return False
+            logger.info("Live scanner initialized successfully")
+            return True
+        except Exception as e:
+            logger.error(f"Initialization error: {e}")
+            return False
     
     async def scan_crypto_signals(self) -> List[SignalResult]:
         """Run crypto acceleration engine scan"""
