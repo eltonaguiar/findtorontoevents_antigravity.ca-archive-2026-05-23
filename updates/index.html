@@ -272,6 +272,30 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v4.4: Dynamic Cointegration Pairs (Engle-Granger) -->
+<div class="update-entry" style="--dot-color: #3b82f6;" data-tags="riseoftheclaw,pairs,cointegration,statistics,engleGranger,pairsTrading,academic" data-category="stocks" data-types="feature,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Major</span>
+    Rise of the Claw v4.4: Dynamic Cointegration Pairs (Engle-Granger)
+  </div>
+  <div class="update-body">
+    <p>Replaced the hardcoded <code>PAIR_MAP</code> in the Pairs Trading strategy with a live Engle-Granger cointegration test run at scanner startup. Only statistically validated pairs (p&lt;0.05) are used for spread z-score signals.</p>
+    <h4>What Changed</h4>
+    <table>
+      <tr><th>Component</th><th>Before</th><th>After</th></tr>
+      <tr><td>Pair selection</td><td>30 hardcoded static pairs</td><td>Engle-Granger test on 45+ candidates</td></tr>
+      <tr><td>Validation</td><td>None (assumed cointegrated)</td><td>p-value &lt; 0.05 required</td></tr>
+      <tr><td>Coverage</td><td>Fixed list</td><td>Dynamic — pairs change as regimes shift</td></tr>
+      <tr><td>Fallback</td><td>—</td><td>Static PAIR_MAP used if statsmodels unavailable</td></tr>
+    </table>
+    <h4>How It Works</h4>
+    <p>Each scanner run calls <code>find_cointegrated_pairs(all_data)</code> which: tests all PAIR_MAP entries + 14 additional known-correlated pairs using <code>statsmodels.tsa.stattools.coint()</code> on log prices, stores validated pairs in <code>_DYNAMIC_PAIR_MAP</code>, then <code>signal_pairs_trading()</code> checks <code>_DYNAMIC_PAIR_MAP</code> first before falling back to the static map.</p>
+    <h4>Extra Candidate Pairs Added</h4>
+    <p><code>NVDA/AMD</code> · <code>V/MA</code> · <code>GS/MS</code> · <code>XLE/XOM</code> · <code>XLF/JPM</code> · <code>GOOGL/META</code> · <code>BTC/LTC</code> · <code>ETH/MATIC</code> · <code>SOL/AVAX</code> — all now tested dynamically each run.</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v4.3: Volatility-Scaled Allocation (Risk Parity) -->
 <div class="update-entry" style="--dot-color: #ef4444;" data-tags="riseoftheclaw,riskManagement,volatility,allocation,riskParity,bearMarket,positionSizing" data-category="stocks" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>

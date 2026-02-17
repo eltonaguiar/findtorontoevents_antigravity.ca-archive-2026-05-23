@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v4.1
+KIMI Rise of the Claw - Live Market Scanner v4.4
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -196,6 +196,75 @@ PAIR_MAP = {
     # Sector ETF pairs
     "SOXX": "XBI",  "XBI": "SOXX",
 }
+
+# Runtime dynamic pair map — populated by find_cointegrated_pairs() at scanner start
+# Overrides PAIR_MAP where cointegration is statistically confirmed (p < 0.05)
+_DYNAMIC_PAIR_MAP: dict[str, str] = {}
+
+# Additional candidate pairs beyond PAIR_MAP — known correlated assets
+_EXTRA_PAIR_CANDIDATES: list[tuple[str, str]] = [
+    ("NVDA", "AMD"),       ("V", "MA"),           ("GS", "MS"),
+    ("XLE", "XOM"),        ("XLF", "JPM"),         ("UNH", "CVS"),
+    ("AAPL", "MSFT"),      ("GOOGL", "META"),       ("COIN", "MSTR"),
+    ("BTC-USD", "LTC-USD"), ("ETH-USD", "MATIC-USD"), ("SOL-USD", "AVAX-USD"),
+    ("GLD", "SLV"),        ("TLT", "HYG"),
+]
+
+
+def find_cointegrated_pairs(all_data: dict, pvalue_thresh: float = 0.05) -> dict[str, str]:
+    """
+    Run Engle-Granger cointegration tests on candidate pairs.
+    Tests all pairs in PAIR_MAP + _EXTRA_PAIR_CANDIDATES.
+    Returns {symbol: cointegrated_partner} for statistically valid pairs.
+    Falls back to empty dict if statsmodels is unavailable.
+    """
+    try:
+        from statsmodels.tsa.stattools import coint  # type: ignore
+    except ImportError:
+        print("  [pairs] statsmodels not installed — using static PAIR_MAP (add to pip install)")
+        return {}
+
+    # Build deduplicated candidate set
+    candidate_pairs: set[tuple[str, str]] = set()
+    for sym, partner in PAIR_MAP.items():
+        candidate_pairs.add(tuple(sorted([sym, partner])))  # type: ignore[arg-type]
+    for pair in _EXTRA_PAIR_CANDIDATES:
+        candidate_pairs.add(tuple(sorted(pair)))  # type: ignore[arg-type]
+
+    dynamic_map: dict[str, str] = {}
+    tested = 0
+    validated = 0
+
+    for sym1, sym2 in sorted(candidate_pairs):
+        if sym1 not in all_data or sym2 not in all_data:
+            continue
+        s1 = all_data[sym1]["Close"].dropna()
+        s2 = all_data[sym2]["Close"].dropna()
+        min_len = min(len(s1), len(s2))
+        if min_len < 60:
+            continue
+        s1 = s1.iloc[-min_len:].values
+        s2 = s2.iloc[-min_len:].values
+
+        # Skip if either series has zero/negative prices (log safety)
+        if (s1 <= 0).any() or (s2 <= 0).any():
+            continue
+        try:
+            _, pvalue, _ = coint(np.log(s1), np.log(s2))
+            tested += 1
+            if pvalue < pvalue_thresh:
+                dynamic_map[sym1] = sym2
+                dynamic_map[sym2] = sym1
+                validated += 1
+        except Exception:
+            pass
+
+    print(f"  [pairs] Cointegration tested: {tested} pairs → {validated} validated (p<{pvalue_thresh})")
+    if validated > 0:
+        examples = list(dynamic_map.items())[:4]
+        print(f"  [pairs] Sample: {examples}")
+    return dynamic_map
+
 
 # Algorithm definitions:  id -> (name, category, strategy_class, symbols)
 # Tier 1: backed by validated academic strategies
@@ -682,7 +751,8 @@ def signal_pairs_trading(symbol: str, df: pd.DataFrame, all_data: dict) -> tuple
     Tier 1: Pairs Trading via cointegration z-score.
     Entry: spread z-score < -2.0 (long the underperformer).
     """
-    pair_sym = PAIR_MAP.get(symbol)
+    # Prefer dynamically validated cointegration pair; fall back to static PAIR_MAP
+    pair_sym = _DYNAMIC_PAIR_MAP.get(symbol) or PAIR_MAP.get(symbol)
     if not pair_sym or pair_sym not in all_data:
         return None, ""
     pair_df = all_data[pair_sym]
@@ -1660,10 +1730,10 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v4")
+    print("KIMI Rise of the Claw - Live Market Scanner v4.4")
     print("  27 algorithms: Tier 1 (institutional) + Scout (supplementary)")
     print("  v4 scoring: Sharpe(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5)")
-    print("  Category-aware risk | Regime detection | Signal convergence | Earnings guard")
+    print("  Category risk | Regime detection | Earnings guard | Dynamic cointegration pairs")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
@@ -1794,6 +1864,14 @@ def run_scanner() -> int:
     # Market regime detection
     regime = detect_market_regime(data)
     print(f"  Market regime — stocks: {regime['stock'].upper()}  crypto: {regime['crypto'].upper()}")
+    print()
+
+    # -----------------------------------------------------------------------
+    # DYNAMIC COINTEGRATION PAIRS — Engle-Granger test on all candidate pairs
+    # -----------------------------------------------------------------------
+    print("Running cointegration tests...")
+    global _DYNAMIC_PAIR_MAP
+    _DYNAMIC_PAIR_MAP = find_cointegrated_pairs(data)
     print()
 
     # -----------------------------------------------------------------------
