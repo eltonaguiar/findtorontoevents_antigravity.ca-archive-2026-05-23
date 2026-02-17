@@ -272,6 +272,38 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v6.6: Cross-Sectional Momentum Upgrade -->
+<div class="update-entry" style="--dot-color: #a855f7;" data-tags="riseoftheclaw,crossSectionalMomentum,famaFrench,jegadeeshTitman,momentumFactor,quantFactor" data-category="stocks" data-types="improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-improvement">Improvement</span>
+    Rise of the Claw v6.6: Cross-Sectional Momentum (Fama-French Factor Upgrade)
+  </div>
+  <div class="update-body">
+    <p>v6.6 upgrades the existing 12-1 month momentum signal from <strong>absolute return threshold</strong> to <strong>cross-sectional ranking</strong> — the approach used by every major quant fund implementing the momentum factor. This is how AQR, Two Sigma, and Dimensional Fund Advisors implement UMD (Up Minus Down).</p>
+    <h4>📊 What Changed</h4>
+    <p>Previously: momentum signal fired when 12-1mo return &gt; 10% threshold.</p>
+    <p>Now: momentum signal fires only if the symbol ranks in the <strong>top 25% of all tracked stocks</strong> by 12-1 month return. In drought mode, this loosens to top 15%.</p>
+    <h4>Why Cross-Sectional Beats Absolute</h4>
+    <ul>
+      <li>In strong bull markets, every stock beats 10% — absolute threshold fires too broadly</li>
+      <li>In bear markets, even good momentum stocks may not hit 10% — absolute threshold fires too rarely</li>
+      <li>Cross-sectional rank is <em>always</em> the top quartile — works in all regimes</li>
+      <li>Jegadeesh &amp; Titman (1993): only the top-minus-bottom decile shows alpha — the middle is noise</li>
+      <li>Fama &amp; French (1996): momentum (UMD) is one of 5 risk factors — the rank, not the level, is the signal</li>
+    </ul>
+    <h4>Implementation</h4>
+    <ul>
+      <li><code>compute_cross_sectional_momentum_ranks(data)</code> — ranks all symbols by 12-1mo return, assigns 0-100 percentile</li>
+      <li>Injected as <code>data["__mom_ranks__"]</code> before signal loop</li>
+      <li>Top 5 momentum stocks printed at scan start for transparency</li>
+      <li>No new algorithm — upgrade to existing <code>momentum-factor</code> (Tier 1)</li>
+      <li>Drought-adaptive: top 25% → top 15% as drought increases</li>
+    </ul>
+    <p>This is a pure improvement — the same momentum algo, now filtering to only the strongest relative performers. Expected to significantly reduce false positives in mean-reverting or sideways markets.</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v6.5: Crypto Funding Rate Contrarian -->
 <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="riseoftheclaw,cryptoFunding,fundingRate,perpetuals,shortSqueeze,ccxt,onChain" data-category="crypto" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>

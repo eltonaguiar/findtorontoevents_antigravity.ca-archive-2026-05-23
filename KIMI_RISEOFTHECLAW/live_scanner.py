@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v6.5
+KIMI Rise of the Claw - Live Market Scanner v6.6
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -1268,6 +1268,9 @@ def signal_keltner_bounce(symbol: str, df: pd.DataFrame, _all_data: dict, drough
 
 def signal_momentum_factor(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """12-1 month momentum factor (Jegadeesh & Titman 1993). Academic Tier 1.
+    v6.6 upgrade: cross-sectional momentum ranking (only top quartile fires).
+    Original: absolute return > threshold.
+    v6.6: rank symbol's 12-1 return among all tracked stocks — fire only if top 25%.
     Enhanced: news headline sentiment confirmation (bearish news → skip signal)."""
     close = df["Close"]
     if len(close) < 252:
@@ -1276,6 +1279,17 @@ def signal_momentum_factor(symbol: str, df: pd.DataFrame, _all_data: dict, droug
     ret_3mo = (close.iloc[-1] / close.iloc[-63]) - 1
     threshold = max(0.10 - drought * 0.02, 0.05)
 
+    # v6.6: Cross-sectional rank filter
+    mom_ranks = _all_data.get("__mom_ranks__", {})
+    if mom_ranks:
+        rank_pct = mom_ranks.get(symbol, 50.0)   # percentile rank 0-100, higher = stronger
+        top_pct  = max(25.0 - drought * 5.0, 15.0)  # top 25% default, loosens to 15% in drought
+        if rank_pct < (100.0 - top_pct):
+            return None, ""   # not in top quartile cross-sectionally
+        rank_tag = f", rank={rank_pct:.0f}%ile"
+    else:
+        rank_tag = ""
+
     # News sentiment filter: block momentum signal if very bearish news
     news_score = _all_data.get("__news_sentiment__", {}).get(symbol, 50.0)
     if news_score < 25 and drought < 2:
@@ -1283,7 +1297,7 @@ def signal_momentum_factor(symbol: str, df: pd.DataFrame, _all_data: dict, droug
     news_tag = f", news={news_score:.0f}%" if symbol in _all_data.get("__news_sentiment__", {}) else ""
 
     if ret_12_1 > threshold and ret_3mo > 0:
-        return "BUY", f"Momentum factor: 12-1mo={ret_12_1*100:.1f}%, 3mo={ret_3mo*100:.1f}%{news_tag}"
+        return "BUY", f"Momentum factor: 12-1mo={ret_12_1*100:.1f}%, 3mo={ret_3mo*100:.1f}%{rank_tag}{news_tag}"
     return None, ""
 
 
@@ -2999,6 +3013,43 @@ def compute_market_breadth(data: dict) -> dict:
     }
 
 
+def compute_cross_sectional_momentum_ranks(data: dict) -> dict[str, float]:
+    """
+    v6.6: Cross-sectional momentum ranking (Fama-French / Jegadeesh-Titman style).
+    For each stock in the universe, compute 12-1 month return (skip most recent month).
+    Rank all stocks percentile 0-100 (higher = stronger momentum).
+    Only top quartile stocks pass the momentum factor filter.
+    Returns: {symbol: percentile_rank} where 100 = strongest momentum.
+    """
+    mom_returns: dict[str, float] = {}
+    for sym, df_sym in data.items():
+        if isinstance(sym, str) and sym.startswith("__"):
+            continue
+        if not isinstance(df_sym, pd.DataFrame) or "Close" not in df_sym.columns:
+            continue
+        close = df_sym["Close"].dropna()
+        if len(close) < 252:
+            continue
+        # 12-1 month return: price at -21 bars vs price at -252 bars
+        try:
+            ret = float(close.iloc[-21] / close.iloc[-252]) - 1.0
+            if not np.isnan(ret):
+                mom_returns[sym] = ret
+        except Exception:
+            pass
+
+    if len(mom_returns) < 3:
+        return {}   # not enough symbols to rank
+
+    # Compute percentile ranks: sort ascending, assign 0-100
+    sorted_syms = sorted(mom_returns, key=lambda s: mom_returns[s])
+    n = len(sorted_syms)
+    ranks: dict[str, float] = {}
+    for i, sym in enumerate(sorted_syms):
+        ranks[sym] = round(i / (n - 1) * 100.0, 1) if n > 1 else 50.0
+    return ranks
+
+
 def compute_correlation_risks(data: dict, symbols: list[str], lookback: int = 20) -> dict[str, dict[str, float]]:
     """
     Compute pairwise rolling correlation matrix for a subset of symbols (v6.0).
@@ -3123,10 +3174,10 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v6.5")
+    print("KIMI Rise of the Claw - Live Market Scanner v6.6")
     print("  35 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v6.5 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("  v6.6 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
@@ -3347,6 +3398,16 @@ def run_scanner() -> int:
     if breadth["alloc_mult"] < 1.0:
         print(f"  ⚠ Breadth bear: stock allocations reduced ×{breadth['alloc_mult']:.2f}")
     data["__breadth__"] = breadth  # type: ignore[assignment]
+    # v6.6: Cross-sectional momentum ranks (Fama-French / Jegadeesh-Titman)
+    print("Computing cross-sectional momentum ranks (v6.6)...")
+    mom_ranks = compute_cross_sectional_momentum_ranks(data)
+    if mom_ranks:
+        top_momo = sorted(mom_ranks.items(), key=lambda x: -x[1])[:5]
+        print(f"  {len(mom_ranks)} symbols ranked — top momentum: "
+              f"{', '.join(f'{s}({r:.0f}%ile)' for s, r in top_momo)}")
+    else:
+        print("  Cross-sectional ranks: insufficient data (< 3 symbols with 252d history)")
+    data["__mom_ranks__"] = mom_ranks  # type: ignore[assignment]
     print()
 
     # -----------------------------------------------------------------------
