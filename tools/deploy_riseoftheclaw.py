@@ -104,8 +104,13 @@ def main():
         print("ERROR: Set FTP_HOST, FTP_USER, FTP_PASS in environment or .env file.")
         raise SystemExit(1)
 
+    def _rpath(*parts):
+        """Build a clean remote path (no leading slash, no double slashes)."""
+        segments = ([REMOTE_BASE] + list(parts)) if REMOTE_BASE else list(parts)
+        return "/".join(s.strip("/") for s in segments if s)
+
     print(f"Deploying Rise of the Claw dashboard to {host}")
-    print(f"Remote path: {REMOTE_BASE}/")
+    print(f"Remote base: /{REMOTE_BASE}" if REMOTE_BASE else "Remote base: / (doc root)")
     print(f"Local source: {LOCAL_BASE}")
     print()
 
@@ -120,7 +125,7 @@ def main():
             # Upload main HTML file to root
             html_file = LOCAL_BASE / "riseoftheclaw.html"
             if html_file.exists():
-                if _upload_file(ftp, html_file, f"{REMOTE_BASE}/riseoftheclaw.html"):
+                if _upload_file(ftp, html_file, _rpath("riseoftheclaw.html")):
                     uploaded += 1
                 else:
                     failed += 1
@@ -128,13 +133,13 @@ def main():
                 print(f"  ERROR: {html_file} not found")
                 failed += 1
 
-            # Upload riseoftheclaw directory recursively
+            # Upload riseoftheclaw directory recursively (css, js, data)
             riseoftheclaw_dir = LOCAL_BASE / "riseoftheclaw"
             if riseoftheclaw_dir.exists():
                 dir_uploaded, dir_failed = _upload_directory(
                     ftp,
                     riseoftheclaw_dir,
-                    f"{REMOTE_BASE}/riseoftheclaw"
+                    _rpath("riseoftheclaw")
                 )
                 uploaded += dir_uploaded
                 failed += dir_failed

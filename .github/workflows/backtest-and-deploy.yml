@@ -70,9 +70,9 @@ jobs:
 
       - name: Deploy dashboard to FTP
         env:
-          FTP_HOST: ${{ secrets.FTP_HOST }}
-          FTP_USER: ${{ secrets.FTP_USER }}
-          FTP_PASS: ${{ secrets.FTP_PASS }}
+          FTP_HOST: ${{ secrets.TORONTOEVENT_FTP_HOST }}
+          FTP_USER: ${{ secrets.TORONTOEVENT_FTP_USER }}
+          FTP_PASS: ${{ secrets.TORONTOEVENT_FTP_PASS }}
         run: |
           python - <<'PYEOF'
           import ftplib, os, json
@@ -87,7 +87,8 @@ jobs:
               exit(0)
 
           SRC = Path("KIMI_CLAW_RESEARCH_FEB162026")
-          REMOTE_BASE = "findtorontoevents.ca"
+          # torontoevent.net FTP root IS the document root — no subdirectory prefix
+          REMOTE_BASE = os.environ.get("FTP_REMOTE_BASE", "")
 
           print(f"🔌 Connecting to {host}...")
           ftp = ftplib.FTP(host)
@@ -121,41 +122,45 @@ jobs:
                   ftp.storbinary(f"STOR {remote_name}", f)
               print(f"  📤 {remote_path}")
 
+          def rpath(*parts):
+              segments = ([REMOTE_BASE] + list(parts)) if REMOTE_BASE else list(parts)
+              return "/".join(s.strip("/") for s in segments if s)
+
           uploaded = 0
 
           # Deploy dashboard HTML
           if (SRC / "index.html").exists():
-              upload(ftp, SRC / "index.html", f"{REMOTE_BASE}/kimi-claw/index.html")
+              upload(ftp, SRC / "index.html", rpath("kimi-claw/index.html"))
               uploaded += 1
 
           # Deploy CSS
           for css_file in (SRC / "css").glob("*") if (SRC / "css").exists() else []:
-              upload(ftp, css_file, f"{REMOTE_BASE}/kimi-claw/css/{css_file.name}")
+              upload(ftp, css_file, rpath(f"kimi-claw/css/{css_file.name}"))
               uploaded += 1
 
           # Deploy JS
           for js_file in (SRC / "js").glob("*") if (SRC / "js").exists() else []:
-              upload(ftp, js_file, f"{REMOTE_BASE}/kimi-claw/js/{js_file.name}")
+              upload(ftp, js_file, rpath(f"kimi-claw/js/{js_file.name}"))
               uploaded += 1
 
           # Deploy data files (backtest results + dashboard data)
           for data_file in (SRC / "data").glob("*.json") if (SRC / "data").exists() else []:
-              upload(ftp, data_file, f"{REMOTE_BASE}/kimi-claw/data/{data_file.name}")
+              upload(ftp, data_file, rpath(f"kimi-claw/data/{data_file.name}"))
               uploaded += 1
 
           for res_file in (SRC / "backtest_results").glob("*.json") if (SRC / "backtest_results").exists() else []:
-              upload(ftp, res_file, f"{REMOTE_BASE}/kimi-claw/data/{res_file.name}")
+              upload(ftp, res_file, rpath(f"kimi-claw/data/{res_file.name}"))
               uploaded += 1
 
           ftp.quit()
-          print(f"\n✅ Deployed {uploaded} files to {REMOTE_BASE}/kimi-claw/")
+          print(f"\n✅ Deployed {uploaded} files to kimi-claw/ on {host}")
           PYEOF
 
       - name: Deploy Rise of the Claw dashboard
         env:
-          FTP_HOST: ${{ secrets.FTP_HOST }}
-          FTP_USER: ${{ secrets.FTP_USER }}
-          FTP_PASS: ${{ secrets.FTP_PASS }}
+          FTP_HOST: ${{ secrets.TORONTOEVENT_FTP_HOST }}
+          FTP_USER: ${{ secrets.TORONTOEVENT_FTP_USER }}
+          FTP_PASS: ${{ secrets.TORONTOEVENT_FTP_PASS }}
         run: |
           if [ -f "tools/deploy_riseoftheclaw.py" ]; then
             echo "🐾 Deploying Rise of the Claw..."
@@ -176,9 +181,9 @@ jobs:
 
       - name: Deploy updates page
         env:
-          FTP_HOST: ${{ secrets.FTP_HOST }}
-          FTP_USER: ${{ secrets.FTP_USER }}
-          FTP_PASS: ${{ secrets.FTP_PASS }}
+          FTP_HOST: ${{ secrets.TORONTOEVENT_FTP_HOST }}
+          FTP_USER: ${{ secrets.TORONTOEVENT_FTP_USER }}
+          FTP_PASS: ${{ secrets.TORONTOEVENT_FTP_PASS }}
         run: |
           python - <<'PYEOF'
           import ftplib, os
@@ -198,7 +203,7 @@ jobs:
           ftp = ftplib.FTP(host)
           ftp.login(user, pwd)
 
-          remote_dir = "findtorontoevents.ca/updates"
+          remote_dir = "updates"
           ftp.cwd("/")
           for part in remote_dir.split("/"):
               try:
@@ -218,10 +223,10 @@ jobs:
           echo "🔍 Verifying deployments..."
 
           for url in \
-            "https://findtorontoevents.ca/kimi-claw/" \
-            "https://findtorontoevents.ca/riseoftheclaw.html" \
-            "https://findtorontoevents.ca/updates/" \
-            "https://findtorontoevents.ca/kimi-claw/data/dashboard_data.json"; do
+            "https://torontoevent.net/kimi-claw/" \
+            "https://torontoevent.net/riseoftheclaw.html" \
+            "https://torontoevent.net/updates/" \
+            "https://torontoevent.net/riseoftheclaw/data/live_competition.json"; do
             status=$(curl -o /dev/null -s -w "%{http_code}" "$url")
             if [ "$status" = "200" ]; then
               echo "  ✅ $url ($status)"
@@ -237,10 +242,10 @@ jobs:
           echo "**Time:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Dashboards" >> $GITHUB_STEP_SUMMARY
-          echo "- 🐾 [Rise of the Claw](https://findtorontoevents.ca/riseoftheclaw.html)" >> $GITHUB_STEP_SUMMARY
-          echo "- 📊 [KIMI Claw Research](https://findtorontoevents.ca/kimi-claw/)" >> $GITHUB_STEP_SUMMARY
-          echo "- 📝 [Updates Page](https://findtorontoevents.ca/updates/)" >> $GITHUB_STEP_SUMMARY
+          echo "- 🐾 [Rise of the Claw](https://torontoevent.net/riseoftheclaw.html)" >> $GITHUB_STEP_SUMMARY
+          echo "- 📊 [KIMI Claw Research](https://torontoevent.net/kimi-claw/)" >> $GITHUB_STEP_SUMMARY
+          echo "- 📝 [Updates Page](https://torontoevent.net/updates/)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Data" >> $GITHUB_STEP_SUMMARY
-          echo "- [Dashboard JSON](https://findtorontoevents.ca/kimi-claw/data/dashboard_data.json)" >> $GITHUB_STEP_SUMMARY
-          echo "- [Backtest Summary](https://findtorontoevents.ca/kimi-claw/data/tier1_summary.json)" >> $GITHUB_STEP_SUMMARY
+          echo "- [Live Competition JSON](https://torontoevent.net/riseoftheclaw/data/live_competition.json)" >> $GITHUB_STEP_SUMMARY
+          echo "- [Active Picks JSON](https://torontoevent.net/riseoftheclaw/data/active_picks.json)" >> $GITHUB_STEP_SUMMARY
