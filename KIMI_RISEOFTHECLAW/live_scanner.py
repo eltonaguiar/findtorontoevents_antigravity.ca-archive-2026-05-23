@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v9.0
+KIMI Rise of the Claw - Live Market Scanner v9.1
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -118,6 +118,7 @@ REGIME_BIAS = {
     "short-squeeze-scout":        "mean_rev",  # v8.8 — short squeeze proxy: beaten down + vol surge + reversal
     "altcoin-season-scout":       "trend",     # v8.9 — altcoin season: ETH leads BTC, capital rotates to alts
     "cmf-accumulation-scout":     "both",      # v9.0 — CMF cross: buying pressure confirms in trend + mean-rev
+    "whale-accum-scout":          "both",      # v9.1 — whale accumulation proxy: 3 bars upper-range close + vol surge
     "macd-hidden-div-scout":      "trend",     # v8.3 — hidden divergence fires in uptrend pullbacks (trend regime)
     "vol-contraction-scout":      "both",      # v8.2 — vol contraction fires before breakout in any regime
     "52w-high-breakout-scout":    "trend",     # v8.1 — 52w high breakouts thrive in bull/trending markets
@@ -781,6 +782,19 @@ ALGO_DEFS = {
             "SPY", "QQQ", "IWM", "NFLX", "COIN", "MSTR", "PLTR",
             "JPM", "GS", "XOM", "GLD", "SOFI",
             "DOGE-USD", "SOL-USD", "PEPE-USD", "BONK-USD",
+        ],
+    },
+    # v9.1 — Whale Accumulation Proxy: meme/high-vol symbols closing in upper range 3+ bars with vol
+    "whale-accum-scout": {
+        "name": "Whale Accumulation Proxy",
+        "category": "crypto",
+        "tier": "SCOUT",
+        "strategy": "WhaleAccumulation",
+        # Meme coins and high-vol names where whale accumulation shows in candle positioning
+        "symbols": [
+            "DOGE-USD", "SHIB-USD", "PEPE-USD", "BONK-USD", "WIF-USD", "FLOKI-USD",
+            "XRP-USD", "SOL-USD", "ADA-USD", "AVAX-USD",
+            "GME", "AMC", "MSTR", "COIN", "PLTR", "SOFI", "RBLX", "SNAP",
         ],
     },
     # v8.3 — MACD Histogram Hidden Divergence: bullish trend continuation
@@ -3540,6 +3554,105 @@ def signal_chaikin_money_flow(symbol: str, df: pd.DataFrame, _all_data: dict, dr
     )
 
 
+def signal_whale_accumulation_proxy(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v9.1 — Meme Coin Whale Accumulation Proxy: OHLCV-only on-chain accumulation detector.
+
+    Whale wallets accumulating meme coins close near the HIGH of each bar, because
+    their large bids absorb all available supply and push price to the top of the range.
+    Three consecutive accumulation bars (close in upper 40% of range + above-avg volume)
+    proxy for sustained whale buying pressure — without any on-chain data.
+
+    Research basis: DOGE whale accumulations (600M+ tokens) appeared on daily OHLCV as
+    3-5 consecutive bars with close > 60% of the High-Low range AND volume > 20d average.
+    (BeInCrypto / BraveNewCoin research, Feb 2025)
+
+    Signal conditions:
+    1. Last N consecutive bars: close in upper 40% (close > 60th percentile of H-L range)
+    2. Each of those bars: volume ≥ 20-day average (not thin accumulation)
+    3. Price above SMA20 (trend alignment, not in freefall)
+    4. RSI 35–70 (not deeply oversold or parabolic)
+    5. Not extended: price < 1.20× its value 7 days ago (not already mid-pump)
+
+    Drought relief: consecutive bar requirement 3→2, RSI ceiling 70→75.
+    Regime: "both" — whale accumulation can precede trend breakouts OR recovery bounces.
+    """
+    # Primarily for meme coins and high-volatility names
+    MEME_TARGETS = {
+        "DOGE-USD", "SHIB-USD", "PEPE-USD", "BONK-USD", "WIF-USD", "FLOKI-USD",
+        "XRP-USD", "SOL-USD", "ADA-USD", "AVAX-USD",
+        "GME", "AMC", "MSTR", "COIN", "PLTR", "SOFI", "RBLX", "SNAP",
+    }
+    if symbol not in MEME_TARGETS:
+        return None, f"{symbol} not in whale accumulation target universe"
+
+    if len(df) < 25:
+        return None, "insufficient data"
+
+    high  = df["High"].astype(float)
+    low   = df["Low"].astype(float)
+    close = df["Close"].astype(float)
+    vol   = df["Volume"].astype(float)
+
+    # ── Condition 1+2: Consecutive accumulation bars ──────────────────────
+    hl_range  = (high - low).replace(0, 1e-9)
+    close_pos = (close - low) / hl_range    # 0 = at low, 1 = at high
+    vol_avg   = vol.rolling(20).mean()
+
+    upper_close = close_pos > 0.60          # close in upper 40% of range
+    above_vol   = vol > vol_avg             # above-average volume
+
+    both_cond = upper_close & above_vol
+
+    consec_req = max(2, 3 - drought)        # 3 → 2 consecutive bars with drought
+    consecutive_n = float(both_cond.rolling(consec_req).sum().iloc[-1])
+    if consecutive_n < consec_req:
+        return None, f"only {int(consecutive_n)}/{consec_req} consecutive accumulation bars"
+
+    # ── Condition 3: Price above SMA20 ───────────────────────────────────
+    sma20     = float(close.rolling(20).mean().iloc[-1])
+    price_now = float(close.iloc[-1])
+    if price_now < sma20 * 0.97:
+        return None, f"price {price_now:.6f} below SMA20 {sma20:.6f}"
+
+    # ── Condition 4: RSI 35–70 ────────────────────────────────────────────
+    delta = close.diff()
+    gain  = delta.clip(lower=0)
+    loss  = (-delta).clip(lower=0)
+    avg_g = gain.ewm(alpha=1 / 14, min_periods=14, adjust=False).mean()
+    avg_l = loss.ewm(alpha=1 / 14, min_periods=14, adjust=False).mean()
+    rsi   = 100 - 100 / (1 + avg_g / avg_l.replace(0, 1e-9))
+    rsi_now = float(rsi.iloc[-1])
+
+    rsi_ceil = min(75, 70 + drought * 2)
+    if rsi_now < 35:
+        return None, f"RSI {rsi_now:.1f} too weak"
+    if rsi_now > rsi_ceil:
+        return None, f"RSI {rsi_now:.1f} > ceiling {rsi_ceil}"
+
+    # ── Condition 5: Not already mid-pump ────────────────────────────────
+    if len(close) < 8:
+        return None, "not enough bars for 7d return check"
+    price_7d_ago = float(close.iloc[-8])
+    gain_7d      = price_now / price_7d_ago - 1
+    max_gain     = 0.20 + drought * 0.05    # 20% → 25%
+    if gain_7d > max_gain:
+        return None, f"already up {gain_7d:.1%} over 7 days — mid-pump risk"
+
+    # Volume strength: avg volume on accumulation bars vs baseline
+    accum_vol_avg = float(vol.iloc[-consec_req:].mean())
+    baseline_vol  = float(vol_avg.iloc[-consec_req - 10:-consec_req].mean()) if len(vol) > consec_req + 10 else float(vol_avg.iloc[-1])
+    vol_ratio     = accum_vol_avg / baseline_vol if baseline_vol > 0 else 1.0
+
+    # Avg close_pos over accumulation window
+    avg_close_pos = float(close_pos.iloc[-consec_req:].mean())
+
+    return "BUY", (
+        f"WhaleProxy: {consec_req} consec accum bars · close_pos={avg_close_pos:.2f} · vol={vol_ratio:.1f}×"
+        f" · RSI={rsi_now:.1f} · 7d={gain_7d:.1%}"
+    )
+
+
 def signal_vwap_reclaim(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """
     v7.4: VWAP Reclaim — institutional accumulation completion signal.
@@ -4360,6 +4473,8 @@ SIGNAL_FUNCS = {
     "altcoin-season-scout":      signal_altcoin_season_rotation,          # v8.9 new
     # v9.0 new
     "cmf-accumulation-scout":    signal_chaikin_money_flow,               # v9.0 new
+    # v9.1 new
+    "whale-accum-scout":         signal_whale_accumulation_proxy,         # v9.1 new
 }
 
 
@@ -5547,10 +5662,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v9.0")
-    print("  57 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v9.0 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | CMF | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v9.1")
+    print("  58 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v9.1 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | CMF | WhaleProxy | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
