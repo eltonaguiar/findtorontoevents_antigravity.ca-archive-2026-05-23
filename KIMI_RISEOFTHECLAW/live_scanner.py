@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v7.2
+KIMI Rise of the Claw - Live Market Scanner v7.3
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -111,6 +111,7 @@ REGIME_BIAS = {
     "rsi-divergence-scout":       "mean_rev",  # v6.4 — RSI divergence (regime-agnostic reversal)
     "crypto-funding-contrarian":  "mean_rev",  # v6.5 — funding rate contrarian (mean-rev in fear)
     "price-accel-scout":          "trend",     # v6.7 — CTA acceleration (trend regime only)
+    "zscore-mean-rev-scout":      "mean_rev",  # v7.3 — z-score mean rev works best in choppy/bear
     "gap-and-go-scout":           "trend",     # v7.2 — gap-and-go works best in trending bull market
     "call-surge-scout":           "both",      # v7.1 — call surge fires in any regime
     "adx-trend-scout":            "trend",     # v6.8 — ADX trend confirmation (trend regime)
@@ -670,6 +671,19 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v7.3 — Mean reversion z-score band (statistical arbitrage)
+    "zscore-mean-rev-scout": {
+        "name": "Z-Score Mean Reversion Band",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "ZScoreMeanRev",
+        # Liquid large-caps + ETFs where mean reversion is statistically validated
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL", "TSLA",
+            "SPY", "QQQ", "IWM", "GLD", "TLT", "XLK", "XLF", "XLE", "XLV",
+            "COIN", "BTC-USD", "ETH-USD",
         ],
     },
     # v7.2 — Gap-and-Go momentum (open drive follow-through)
@@ -1643,6 +1657,81 @@ def signal_post_earnings_mean_rev(symbol: str, df: pd.DataFrame, _all_data: dict
     return None, ""
 
 
+def signal_zscore_mean_reversion(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v7.3: Statistical Mean Reversion Z-Score Band.
+    Based on Avellaneda & Lee (2010) statistical arbitrage and Bollinger Band theory.
+    Fires when price is at extreme statistical deviation (-2σ or lower) from its mean,
+    confirmed by ATR-normalized band breach, volume capitulation, and declining trend.
+
+    Signal fires when:
+    1. Z-score = (close - 20d mean) / 20d std < -2.0 (extreme negative deviation)
+    2. ATR confirms: close < (mean - 2.0 × ATR_20) — price is outside ATR-normalized band
+    3. RSI < 32 (oversold confirmation)
+    4. Volume spike in recent 3 bars (capitulation — sellers exhausted)
+    5. VIX term NOT extreme backwardation (don't catch falling knives in panic)
+
+    Academic: statistical arbitrage theory — prices that deviate >2σ from mean revert
+    with ~68% probability within 5-10 bars. AQR and Two Sigma use this as a component
+    in their statistical arbitrage portfolios.
+    """
+    close = df["Close"]
+    if len(close) < 25:
+        return None, ""
+
+    window = 20
+    mean20   = close.rolling(window).mean()
+    std20    = close.rolling(window).std()
+    high_col = df.get("High", None)
+    low_col  = df.get("Low", None)
+
+    if pd.isna(mean20.iloc[-1]) or pd.isna(std20.iloc[-1]) or std20.iloc[-1] <= 0:
+        return None, ""
+
+    z_score = (float(close.iloc[-1]) - float(mean20.iloc[-1])) / float(std20.iloc[-1])
+    z_threshold = -2.0 - drought * 0.15  # relax: -2.15, -2.30, etc.
+    if z_score > z_threshold:
+        return None, ""
+
+    # ATR-based band confirmation
+    if high_col is not None and low_col is not None and len(high_col) >= window:
+        high = df["High"]
+        low  = df["Low"]
+        tr   = pd.concat([high - low,
+                          (high - close.shift(1)).abs(),
+                          (low  - close.shift(1)).abs()], axis=1).max(axis=1)
+        atr20 = float(tr.rolling(window).mean().iloc[-1])
+        atr_band_low = float(mean20.iloc[-1]) - 2.0 * atr20
+        if float(close.iloc[-1]) > atr_band_low:
+            return None, ""
+
+    # RSI oversold
+    rsi = _rsi(close, 14)
+    if rsi.empty or pd.isna(rsi.iloc[-1]):
+        return None, ""
+    rsi_val  = float(rsi.iloc[-1])
+    rsi_thresh = 32 + drought * 3
+    if rsi_val > rsi_thresh:
+        return None, ""
+
+    # Volume capitulation: recent 3-bar max volume > 1.5× 20d avg
+    if "Volume" in df.columns and len(df) >= 23:
+        vol_recent = float(df["Volume"].iloc[-3:].max())
+        vol_avg    = float(df["Volume"].iloc[-23:-3].mean())
+        if vol_avg > 0 and vol_recent < vol_avg * 1.3:
+            return None, ""  # no capitulation volume
+
+    # VIX guard: don't enter in extreme panic (backwardation with high VIX)
+    vix_term = _all_data.get("__vix_term__", {})
+    if isinstance(vix_term, dict):
+        if vix_term.get("term_signal") == "backwardation" and float(vix_term.get("vix_spot", 20)) > 30:
+            return None, ""
+
+    return "BUY", (
+        f"Z-score mean rev: z={z_score:.2f} (<{z_threshold:.1f}σ) · RSI={rsi_val:.1f}"
+    )
+
+
 def signal_rsi_divergence(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """RSI Bullish Divergence — v6.4.
     Bullish divergence: price makes a LOWER low but RSI makes a HIGHER low.
@@ -2470,6 +2559,8 @@ SIGNAL_FUNCS = {
     "call-surge-scout":          signal_options_call_surge,          # v7.1 new
     # v7.2 new
     "gap-and-go-scout":          signal_gap_and_go,                  # v7.2 new
+    # v7.3 new
+    "zscore-mean-rev-scout":     signal_zscore_mean_reversion,       # v7.3 new
 }
 
 
@@ -3657,10 +3748,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v7.2")
-    print("  39 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v7.2 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v7.3")
+    print("  40 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v7.3 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now

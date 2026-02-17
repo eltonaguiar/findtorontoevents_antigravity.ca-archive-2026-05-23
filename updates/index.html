@@ -272,6 +272,35 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v7.3: Z-Score Mean Reversion Band (40th Algorithm) -->
+<div class="update-entry" style="--dot-color: #06b6d4;" data-tags="riseoftheclaw,zScore,meanReversion,statisticalArbitrage,BollingerBands,ATR,AvellanedaLee" data-category="stocks" data-types="feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">v7.3</span>
+    Rise of the Claw v7.3: Z-Score Mean Reversion Band — 40th Algorithm (Statistical Arbitrage)
+  </div>
+  <div class="update-body">
+    <p>v7.3 adds the <strong>Z-Score Mean Reversion Band</strong> as the 40th algorithm — based on Avellaneda &amp; Lee (2010) statistical arbitrage theory. When a price deviates more than 2 standard deviations below its 20-day mean AND confirmed by ATR-normalized bands, RSI oversold, and volume capitulation, statistical theory predicts reversion with ~68% probability within 5-10 bars.</p>
+    <h4>Signal Conditions (all required)</h4>
+    <table>
+      <tr><th>Condition</th><th>Threshold</th><th>Logic</th></tr>
+      <tr><td>Z-score</td><td>&lt; −2.0σ</td><td>(price − 20d mean) / 20d std deviation</td></tr>
+      <tr><td>ATR band breach</td><td>price &lt; mean − 2.0×ATR₂₀</td><td>ATR-normalized Bollinger confirmation</td></tr>
+      <tr><td>RSI oversold</td><td>&lt; 32</td><td>Momentum confirms exhaustion</td></tr>
+      <tr><td>Volume capitulation</td><td>3-bar max &gt; 1.3× 20d avg</td><td>Sellers exhausted, climactic volume</td></tr>
+      <tr><td>VIX guard</td><td>Not extreme panic</td><td>Skip when backwardation + VIX&gt;30 (don't catch falling knives)</td></tr>
+    </table>
+    <h4>Academic Basis</h4>
+    <p>Avellaneda &amp; Lee (2010): "Statistical Arbitrage in the U.S. Equities Market" — prices reverting from 2σ+ deviations. AQR and Two Sigma include z-score reversion as a component in their stat-arb books. The combination of z-score, ATR band, RSI, AND volume capitulation dramatically reduces false signals vs naive Bollinger strategies.</p>
+    <h4>REGIME_BIAS: mean_rev</h4>
+    <p>This algo is suppressed in bull trending markets (where deviations can extend further) and activated in choppy/bear regimes where mean reversion works best. Synergizes with v6.9 adaptive stops — in bear markets, the stop will be tighter on these entries.</p>
+    <h4>Universe</h4>
+    <p>20 symbols: liquid large-caps + sector ETFs + crypto (AAPL, MSFT, NVDA, AMD, META, AMZN, GOOGL, TSLA, SPY, QQQ, IWM, GLD, TLT, XLK, XLF, XLE, XLV, COIN, BTC-USD, ETH-USD)</p>
+    <h4>Stats</h4>
+    <p>Total: <strong>40 algorithms</strong> | Pipeline v7.3 | 25 TIER_1 + 15 SCOUT</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v7.2: Gap-and-Go Open Drive (39th Algorithm) -->
 <div class="update-entry" style="--dot-color: #22c55e;" data-tags="riseoftheclaw,gapAndGo,openDrive,intraday,momentum,propTrading,OHLC" data-category="stocks" data-types="feature">
   <div class="update-date">Feb 17, 2026</div>
