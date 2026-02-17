@@ -411,7 +411,7 @@ def create_app():
         allow_headers=["*"],
     )
     
-    data_dir = Path("KIMI_FEB172026/data")
+    data_dir = Path(__file__).parent / "data"
     
     @app.get("/", response_class=HTMLResponse)
     async def dashboard():

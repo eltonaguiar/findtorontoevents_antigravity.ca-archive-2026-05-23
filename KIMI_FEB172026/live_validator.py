@@ -32,7 +32,7 @@ class LiveValidator:
     """
     
     def __init__(self):
-        self.data_dir = Path("KIMI_FEB172026/data")
+        self.data_dir = Path(__file__).parent / "data"
         self.data_dir.mkdir(parents=True, exist_ok=True)
         
         # Initialize components

@@ -114,7 +114,7 @@ def create_initial_status():
         "message": "System initialized. First scan completed. Validation begins in 4 hours."
     }
     
-    status_path = Path("KIMI_FEB172026/data/system_status.json")
+    status_path = Path(__file__).parent / "data" / "system_status.json"
     with open(status_path, 'w') as f:
         json.dump(status, f, indent=2)
     

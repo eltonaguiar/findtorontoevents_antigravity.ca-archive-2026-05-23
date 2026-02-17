@@ -31,7 +31,8 @@ class KIMILiveScanner:
     ALGO_COUNT = 68
     
     def __init__(self):
-        self.data_dir = Path("KIMI_FEB172026/data")
+        # Use data directory relative to this file's location
+        self.data_dir = Path(__file__).parent / "data"
         self.data_dir.mkdir(parents=True, exist_ok=True)
         
         # Initialize modules

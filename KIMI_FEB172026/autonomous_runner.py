@@ -22,7 +22,7 @@ import subprocess
 import os
 
 # Setup logging
-log_dir = Path("KIMI_FEB172026/logs")
+log_dir = Path(__file__).parent / "logs"
 log_dir.mkdir(parents=True, exist_ok=True)
 
 logging.basicConfig(
@@ -56,7 +56,7 @@ class AutonomousTrader:
     VERSION = "11.0.0-AUTO"
     
     def __init__(self):
-        self.data_dir = Path("KIMI_FEB172026/data")
+        self.data_dir = Path(__file__).parent / "data"
         self.data_dir.mkdir(parents=True, exist_ok=True)
         
         self.scanner: Optional[KIMILiveScanner] = None
