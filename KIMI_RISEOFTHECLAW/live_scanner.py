@@ -71,6 +71,15 @@ except ImportError as _e:
     print(f"  [v11] scalping_strategies not available: {_e}")
 
 try:
+    from proven_mean_reversion import MEAN_REVERSION_SIGNAL_FUNCS, MEAN_REVERSION_ALGO_DEFS
+    _HAS_MEAN_REV = True
+except ImportError as _e:
+    _HAS_MEAN_REV = False
+    MEAN_REVERSION_SIGNAL_FUNCS = {}
+    MEAN_REVERSION_ALGO_DEFS = {}
+    print(f"  [v11] proven_mean_reversion not available: {_e}")
+
+try:
     from ml_signal_ranker import MLSignalRanker
     _HAS_ML = True
 except ImportError as _e:
@@ -5785,17 +5794,29 @@ if _HAS_SCALPING:
     for _s_id, _s_def in SCALPING_ALGO_DEFS.items():
         ALGO_DEFS[_s_id] = _s_def
         REGIME_BIAS[_s_id] = "both"
-        # Map algo IDs to signal functions
-        _scalp_fn_key = _s_id.replace("-scout", "")
-        _fn = SCALPING_SIGNAL_FUNCS.get(_scalp_fn_key)
+        _fn = SCALPING_SIGNAL_FUNCS.get(_s_id)
         if _fn:
             SIGNAL_FUNCS[_s_id] = _fn
         else:
-            # Try direct key lookup
             for _sk, _sfn in SCALPING_SIGNAL_FUNCS.items():
                 if _sk in _s_id or _s_id.startswith(_sk.replace("-scout", "")):
                     SIGNAL_FUNCS[_s_id] = _sfn
                     break
+
+
+# ---------------------------------------------------------------------------
+# v11.2 — Proven Mean Reversion Strategies
+# Source: QuantifiedStrategies.com (30yr backtests), Larry Connors, alternative.me,
+#         SSRN Huang/Sangiorgi/Urquhart 2024, Bitcoin Magazine 2017-2024 backtest
+# ---------------------------------------------------------------------------
+
+if _HAS_MEAN_REV:
+    for _mr_id, _mr_def in MEAN_REVERSION_ALGO_DEFS.items():
+        ALGO_DEFS[_mr_id] = _mr_def
+        REGIME_BIAS[_mr_id] = "mean_rev"
+        _fn = MEAN_REVERSION_SIGNAL_FUNCS.get(_mr_id)
+        if _fn:
+            SIGNAL_FUNCS[_mr_id] = _fn
 
 
 # ---------------------------------------------------------------------------

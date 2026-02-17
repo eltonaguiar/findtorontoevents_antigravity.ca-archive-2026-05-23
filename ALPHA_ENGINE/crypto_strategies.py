@@ -27,6 +27,7 @@ from config import (
     BINANCE_FUTURES_BASE, BINANCE_BASE,
     FEAR_GREED_URL, COINGECKO_BASE,
 )
+from community_strategies import COMMUNITY_CRYPTO_STRATEGIES
 from indicators import (
     ichimoku, rsi, stoch_rsi, macd, adx, atr, sma, ema,
     bollinger_bands, bollinger_squeeze, zscore, volume_ratio,
@@ -924,5 +925,13 @@ CRYPTO_STRATEGIES = {
     "hurst_mean_reversion":        hurst_mean_reversion,
     "entropy_adaptive_rsi":        entropy_adaptive_rsi,
     "coingecko_trending_volume":   coingecko_trending_volume,
+    **COMMUNITY_CRYPTO_STRATEGIES,
 }
+
+# Merge spike prediction strategies (crypto + forex coverage)
+try:
+    from spike_predictor import SPIKE_STRATEGIES as _SPIKE
+    CRYPTO_STRATEGIES.update(_SPIKE)
+except ImportError:
+    pass
 

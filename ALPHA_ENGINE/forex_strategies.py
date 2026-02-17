@@ -21,6 +21,7 @@ from config import (
     FOREX_SYMBOLS, CATEGORY_RISK,
     CARRY_PARAMS, LONDON_BREAKOUT_PARAMS,
 )
+from community_strategies import COMMUNITY_FOREX_STRATEGIES
 from indicators import (
     sma, ema, rsi, atr, adx, bollinger_bands, bollinger_squeeze,
     zscore, volume_ratio, rolling_correlation, macd,
@@ -564,5 +565,6 @@ FOREX_STRATEGIES = {
     "dxy_correlation_regime":       dxy_correlation_regime,
     "forex_bollinger_squeeze":      forex_bollinger_squeeze,
     "session_momentum_continuation": session_momentum_continuation,
+    **COMMUNITY_FOREX_STRATEGIES,
 }
 

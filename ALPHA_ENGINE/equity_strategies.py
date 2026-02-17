@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 
 from config import EQUITY_SYMBOLS, CATEGORY_RISK
+from community_strategies import COMMUNITY_EQUITY_STRATEGIES
 from indicators import (
     sma, ema, rsi, atr, adx, macd, bollinger_bands,
     volume_ratio, zscore, rolling_beta,
@@ -503,5 +504,6 @@ EQUITY_STRATEGIES = {
     "quality_value_composite":     quality_value_composite,
     "intermarket_risk_on":         intermarket_risk_on,
     "support_resistance_bounce":   support_resistance_bounce,
+    **COMMUNITY_EQUITY_STRATEGIES,
 }
 

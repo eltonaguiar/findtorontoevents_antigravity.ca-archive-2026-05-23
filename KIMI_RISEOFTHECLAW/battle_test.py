@@ -452,7 +452,10 @@ def backtest(yf_data, symbols, asset_class, strategy_fn, params, start_pct=0, en
 def analyze_trades(trades, label=""):
     """Analyze trades and return stats dict."""
     if not trades:
-        return {"label": label, "total": 0, "expectancy": -999, "pf": 0, "verdict": "NO_DATA"}
+        return {"label": label, "total": 0, "wins": 0, "losses": 0,
+                "win_rate": 0, "avg_win": 0, "avg_loss": 0,
+                "total_pnl": 0, "expectancy": -999, "pf": 0,
+                "max_dd": 0, "avg_hold": 0, "verdict": "NO_DATA"}
     
     wins = [t for t in trades if t["outcome"] == "WIN"]
     losses = [t for t in trades if t["outcome"] == "LOSS"]
@@ -674,13 +677,15 @@ def main():
             continue
         
         # WINNER = profitable in both full AND OOS
+        full_pf = full.get("pf", 0)
+        oos_pf = oos.get("pf", 0)
         if ("WINNER" in full["verdict"] or "MARGINAL" in full["verdict"]) and \
-           oos["total"] >= 5 and oos["expectancy"] > 0 and oos["pf"] > 1.0:
+           oos["total"] >= 5 and oos.get("expectancy", -999) > 0 and oos_pf > 1.0:
             winners.append(r)
-            print(f"  ✅ SURVIVED: {label}  Full PF:{full['pf']:.2f}  OOS PF:{oos['pf']:.2f}")
+            print(f"  ✅ SURVIVED: {label}  Full PF:{full_pf:.2f}  OOS PF:{oos_pf:.2f}")
         elif "WINNER" in full["verdict"]:
             marginal.append(r)
-            print(f"  🟡 OVERFIT:  {label}  Full PF:{full['pf']:.2f}  OOS PF:{oos['pf']:.2f}  (good in-sample, bad OOS)")
+            print(f"  🟡 OVERFIT:  {label}  Full PF:{full_pf:.2f}  OOS PF:{oos_pf:.2f}  (good in-sample, bad OOS)")
         else:
             eliminated.append(r)
     
