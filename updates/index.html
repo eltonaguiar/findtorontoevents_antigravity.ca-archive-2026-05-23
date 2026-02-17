@@ -271,6 +271,75 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Infrastructure: Backup, Mirror & DB Sync Automation -->
+<div class="update-entry" style="--dot-color: #3b82f6;" data-tags="infrastructure,backup,mirror,database,github-actions,automation,ftp,smtp,devops" data-category="infrastructure" data-types="feature,infrastructure">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Infrastructure</span>
+    Automated Backup, Mirror &amp; DB Sync System — Fully Operational
+  </div>
+  <div class="update-body">
+    <p>Complete infrastructure automation for findtorontoevents.ca covering database backups, site mirroring, and database synchronization across all three hosting environments (50webs, GoDaddy, tdotevent.ca).</p>
+
+    <h4>Scripts (Manual / On-Demand)</h4>
+    <table>
+      <tr><th>File</th><th>Purpose</th></tr>
+      <tr>
+        <td><code>db_sync.py</code></td>
+        <td>Main DB sync pipeline. Dumps all 8 50webs databases → saves locally to <code>.DATABASES/</code> → uploads to tdotevent.ca FTP as offsite backup → wipes and restores all 8 databases on torontoevent.net (GoDaddy). Run with <code>python db_sync.py</code>.</td>
+      </tr>
+      <tr>
+        <td><code>site_mirror.py</code></td>
+        <td>File mirror. FTP-mirrors all files from findtorontoevents.ca (<code>/findtorontoevents.ca</code>) to both tdotevent.ca (<code>/tdotevent.ca</code>) and torontoevent.net (<code>/</code>). Skips unchanged files by size. Flags: <code>--skip-tdot</code>, <code>--skip-godaddy</code>, <code>--dry-run</code>.</td>
+      </tr>
+      <tr>
+        <td><code>_fix_restore.py</code></td>
+        <td>One-time GoDaddy restore fixer. GoDaddy-safe approach: clears tables in-place instead of DROP/CREATE database. Used to fix favcreators and tvmoviestrailers.</td>
+      </tr>
+      <tr>
+        <td><code>_fix_tvmovies.py</code></td>
+        <td>One-time FK fix for tvmoviestrailers. Explicitly sets <code>FOREIGN_KEY_CHECKS=0</code> before all statements, fixing the <code>content_sources</code> and <code>playlist_items</code> FK constraint failures.</td>
+      </tr>
+    </table>
+
+    <h4>GitHub Actions Workflows (Automated)</h4>
+    <table>
+      <tr><th>File</th><th>Schedule</th><th>Purpose</th></tr>
+      <tr>
+        <td><code>.github/workflows/db-backup-email.yml</code></td>
+        <td>Daily 8:00 UTC</td>
+        <td>Deploys a PHP exporter to findtorontoevents.ca via FTP, exports all 8 databases, saves as GitHub Artifacts (90-day retention), emails <code>.sql.gz</code> attachments to zerounderscore@gmail.com + eaguiar2015@yahoo.ca. Subject: <em>FINDTORONTOEVENTS.CA Database backups — &lt;DATE&gt;</em>. SMTP via mail.50webs.com:465.</td>
+      </tr>
+      <tr>
+        <td><code>.github/workflows/mirror-site.yml</code></td>
+        <td>Every 6 hours</td>
+        <td>Downloads all files from findtorontoevents.ca via FTPS (lftp), then uploads to torontoevent.net (GoDaddy <code>/</code>) and tdotevent.ca (50webs <code>/tdotevent.ca</code>). Excludes db_config.php, .env, .htpasswd.</td>
+      </tr>
+      <tr>
+        <td><code>.github/workflows/db-sync-to-mirror.yml</code></td>
+        <td>Daily 9:00 UTC</td>
+        <td>Syncs databases from findtorontoevents.ca → torontoevent.net using the PHP export/import runner approach.</td>
+      </tr>
+    </table>
+
+    <h4>Server-Side PHP Helpers (for GitHub Actions)</h4>
+    <table>
+      <tr><th>File</th><th>Purpose</th></tr>
+      <tr>
+        <td><code>scripts/db_export_runner.php</code></td>
+        <td>Deployed temporarily to findtorontoevents.ca by the backup/sync workflows. Exports all databases via <code>mysqldump</code> and returns gzip+base64 JSON. Uses per-DB credentials (each 50webs DB has its own MySQL user). Deletes itself after use.</td>
+      </tr>
+      <tr>
+        <td><code>scripts/db_import_runner.php</code></td>
+        <td>Deployed temporarily to torontoevent.net by the db-sync workflow. Accepts SQL imports and executes them on the destination server.</td>
+      </tr>
+    </table>
+
+    <h4>GitHub Secrets Configured</h4>
+    <p><code>FTP_HOST/USER/PASS</code> · <code>TORONTOEVENT_FTP_HOST/USER/PASS</code> · <code>TORONTOEVENT_DB_USER/PASS</code> · <code>FINDTORONTOEVENTS_DB_CREDENTIALS</code> (JSON map of all 8 per-DB credentials) · <code>DB_SCRIPT_TOKEN</code> · <code>EMAIL_SMTP_PASS</code> — all set and verified.</p>
+  </div>
+</div>
+
 <!-- Feb 16, 2026 (v3) — Tier 1 Validated Strategies Deployed for 24/7 Markets -->
 <div class="update-entry" style="--dot-color: #22c55e;" data-tags="tier1,crypto,meme,forex,funding-rate,bollinger,pairs-trading,validated,research,24-7,live-picks,automation" data-category="stocks,trading,crypto,meme,forex" data-types="feature,improvement,infrastructure">
   <div class="update-date">Feb 16, 2026 (v3)</div>
