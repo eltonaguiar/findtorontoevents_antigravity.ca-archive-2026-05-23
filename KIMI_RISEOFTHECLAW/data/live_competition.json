@@ -5,7 +5,7 @@
     "startDate": "2026-02-16",
     "startingCapital": 10000,
     "status": "ACTIVE",
-    "lastUpdated": "2026-02-17T08:23:58Z",
+    "lastUpdated": "2026-02-17T08:26:55Z",
     "updateFrequency": "Every 15 minutes",
     "version": "2.0"
   },
@@ -33,7 +33,7 @@
       "tier": "TIER_1",
       "strategyClass": "PairsTrading",
       "startingValue": 10000,
-      "currentValue": 10014.82,
+      "currentValue": 10015.04,
       "cash": 4000.0,
       "totalReturn": 0.15,
       "activePicks": [
@@ -60,7 +60,7 @@
         {
           "symbol": "LTC-USD",
           "entryPrice": 55.28302,
-          "currentPrice": 55.692547,
+          "currentPrice": 55.6987,
           "entryDate": "2026-02-17T07:40:02Z",
           "signal": "BUY",
           "reason": "Spread z-score -2.20 vs BCH-USD (cointegration reversion)",
@@ -265,14 +265,14 @@
       "tier": "SCOUT",
       "strategyClass": "RSIOversold",
       "startingValue": 10000,
-      "currentValue": 9984.72,
+      "currentValue": 9983.87,
       "cash": 6000.0,
-      "totalReturn": -0.15,
+      "totalReturn": -0.16,
       "activePicks": [
         {
           "symbol": "BNB-USD",
           "entryPrice": 627.11499,
-          "currentPrice": 622.323914,
+          "currentPrice": 622.057983,
           "entryDate": "2026-02-16T22:08:58Z",
           "signal": "BUY",
           "reason": "[Scout] RSI oversold (27.4)",
@@ -318,14 +318,14 @@
       "tier": "TIER_1",
       "strategyClass": "MACDCrossover",
       "startingValue": 10000,
-      "currentValue": 9999.25,
+      "currentValue": 9998.4,
       "cash": 8000.0,
-      "totalReturn": -0.01,
+      "totalReturn": -0.02,
       "activePicks": [
         {
           "symbol": "BNB-USD",
           "entryPrice": 622.55603,
-          "currentPrice": 622.323914,
+          "currentPrice": 622.057983,
           "entryDate": "2026-02-17T07:55:15Z",
           "signal": "BUY",
           "reason": "MACD bullish crossover (hist=2.1341)",
@@ -488,14 +488,14 @@
       "tier": "SCOUT",
       "strategyClass": "KeltnerBounce",
       "startingValue": 10000,
-      "currentValue": 9998.95,
+      "currentValue": 9998.1,
       "cash": 8000.0,
-      "totalReturn": -0.01,
+      "totalReturn": -0.02,
       "activePicks": [
         {
           "symbol": "BNB-USD",
           "entryPrice": 622.649597,
-          "currentPrice": 622.323914,
+          "currentPrice": 622.057983,
           "entryDate": "2026-02-17T08:06:20Z",
           "signal": "BUY",
           "reason": "Keltner bounce: below KC(mult=1.9), RSI 28.8\u2191",
@@ -569,7 +569,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using SectorRotation",
-      "droughtScans": 0
+      "droughtScans": 1
     },
     {
       "id": "carry-trade-momentum",
@@ -578,14 +578,14 @@
       "tier": "TIER_1",
       "strategyClass": "CarryMomentum",
       "startingValue": 10000,
-      "currentValue": 10000.0,
+      "currentValue": 9999.07,
       "cash": 6000.0,
-      "totalReturn": 0.0,
+      "totalReturn": -0.01,
       "activePicks": [
         {
           "symbol": "AUDUSD=X",
           "entryPrice": 0.707014,
-          "currentPrice": 0.707014,
+          "currentPrice": 0.706814,
           "entryDate": "2026-02-17T08:23:58Z",
           "signal": "BUY",
           "reason": "Carry momentum: above SMA50, 10d=0.68%, RSI 56",
@@ -595,7 +595,7 @@
         {
           "symbol": "NZDUSD=X",
           "entryPrice": 0.6035,
-          "currentPrice": 0.6035,
+          "currentPrice": 0.603391,
           "entryDate": "2026-02-17T08:23:58Z",
           "signal": "BUY",
           "reason": "Carry momentum: above SMA50, 10d=-0.12%, RSI 51",
@@ -606,7 +606,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using CarryMomentum",
-      "droughtScans": 0
+      "droughtScans": 1
     },
     {
       "id": "gap-and-go-stocks",
@@ -633,87 +633,46 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using GapAndGo",
-      "droughtScans": 0
+      "droughtScans": 1
+    },
+    {
+      "id": "ema-ribbon",
+      "name": "EMA Ribbon (8/13/21/34/55)",
+      "category": "stock",
+      "tier": "TIER_1",
+      "strategyClass": "EmaRibbon",
+      "startingValue": 10000,
+      "currentValue": 10000.0,
+      "cash": 10000.0,
+      "totalReturn": 0.0,
+      "activePicks": [],
+      "closedPicks": [],
+      "status": "READY",
+      "nextAction": "Scan using EmaRibbon",
+      "droughtScans": 1
+    },
+    {
+      "id": "bollinger-squeeze",
+      "name": "Bollinger Squeeze Breakout",
+      "category": "crypto",
+      "tier": "TIER_1",
+      "strategyClass": "BollingerSqueeze",
+      "startingValue": 10000,
+      "currentValue": 10000.0,
+      "cash": 10000.0,
+      "totalReturn": 0.0,
+      "activePicks": [],
+      "closedPicks": [],
+      "status": "READY",
+      "nextAction": "Scan using BollingerSqueeze",
+      "droughtScans": 1
     }
   ],
-  "todaysPicks": [
-    {
-      "symbol": "XLE",
-      "entryPrice": 54.349998,
-      "currentPrice": 54.349998,
-      "entryDate": "2026-02-17T08:23:58Z",
-      "signal": "BUY",
-      "reason": "Sector momentum: +14.0% 20d, SMA10>SMA50 aligned",
-      "shares": 36.798529,
-      "allocation": 2000,
-      "algorithm": "sector-rotation",
-      "algorithmName": "Sector Rotation Momentum"
-    },
-    {
-      "symbol": "XLI",
-      "entryPrice": 174.169998,
-      "currentPrice": 174.169998,
-      "entryDate": "2026-02-17T08:23:58Z",
-      "signal": "BUY",
-      "reason": "Sector momentum: +4.4% 20d, SMA10>SMA50 aligned",
-      "shares": 11.483034,
-      "allocation": 2000,
-      "algorithm": "sector-rotation",
-      "algorithmName": "Sector Rotation Momentum"
-    },
-    {
-      "symbol": "GLD",
-      "entryPrice": 462.619995,
-      "currentPrice": 462.619995,
-      "entryDate": "2026-02-17T08:23:58Z",
-      "signal": "BUY",
-      "reason": "Sector momentum: +9.8% 20d, SMA10>SMA50 aligned",
-      "shares": 4.323203,
-      "allocation": 2000,
-      "algorithm": "sector-rotation",
-      "algorithmName": "Sector Rotation Momentum"
-    },
-    {
-      "symbol": "AUDUSD=X",
-      "entryPrice": 0.707014,
-      "currentPrice": 0.707014,
-      "entryDate": "2026-02-17T08:23:58Z",
-      "signal": "BUY",
-      "reason": "Carry momentum: above SMA50, 10d=0.68%, RSI 56",
-      "shares": 2828.799871,
-      "allocation": 2000,
-      "algorithm": "carry-trade-momentum",
-      "algorithmName": "Carry Trade Momentum"
-    },
-    {
-      "symbol": "NZDUSD=X",
-      "entryPrice": 0.6035,
-      "currentPrice": 0.6035,
-      "entryDate": "2026-02-17T08:23:58Z",
-      "signal": "BUY",
-      "reason": "Carry momentum: above SMA50, 10d=-0.12%, RSI 51",
-      "shares": 3313.999973,
-      "allocation": 2000,
-      "algorithm": "carry-trade-momentum",
-      "algorithmName": "Carry Trade Momentum"
-    },
-    {
-      "symbol": "RIVN",
-      "entryPrice": 17.73,
-      "currentPrice": 17.73,
-      "entryDate": "2026-02-17T08:23:58Z",
-      "signal": "BUY",
-      "reason": "Gap-and-Go: +26.6% today, vol 4.1x, RSI 62",
-      "shares": 112.803161,
-      "allocation": 2000,
-      "algorithm": "gap-and-go-stocks",
-      "algorithmName": "Gap-and-Go Breakout"
-    }
-  ],
+  "todaysPicks": [],
   "marketStatus": {
     "usMarkets": "CLOSED",
     "cryptoMarkets": "24/7",
     "forexMarkets": "OPEN",
-    "lastMarketCheck": "2026-02-17T08:23:58Z"
+    "lastMarketCheck": "2026-02-17T08:26:55Z"
   }
 }
