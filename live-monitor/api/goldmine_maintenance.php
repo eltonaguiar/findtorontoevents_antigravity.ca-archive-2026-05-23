@@ -20,24 +20,17 @@
 header('Content-Type: application/json');
 header('Access-Control-Allow-Origin: *');
 
-$servername = 'mysql.50webs.com';
-$username = 'ejaguiar1_stocks';
-$password = 'stocks';
-$dbname = 'ejaguiar1_stocks';
+require_once dirname(__FILE__) . '/db_config.php';
 
 $action = isset($_GET['action']) ? $_GET['action'] : 'status';
 $dry_run = isset($_GET['dry_run']) ? true : false;
 
-$conn = @mysql_connect($servername, $username, $password);
-if (!$conn) {
-    echo json_encode(array('ok' => false, 'error' => 'DB connection failed'));
+$conn = new mysqli($servername, $username, $password, $dbname);
+if ($conn->connect_error) {
+    echo json_encode(array('ok' => false, 'error' => 'DB connection failed: ' . $conn->connect_error));
     exit;
 }
-$db_ok = @mysql_select_db($dbname, $conn);
-if (!$db_ok) {
-    echo json_encode(array('ok' => false, 'error' => 'DB select failed'));
-    exit;
-}
+$conn->set_charset('utf8');
 
 $results = array();
 
@@ -51,38 +44,38 @@ if ($action === 'status' || $action === 'run') {
     $sql = "SELECT COUNT(*) as cnt FROM gm_unified_picks 
             WHERE source_system = 'sports' AND status = 'open' 
             AND pick_time < DATE_SUB(NOW(), INTERVAL 24 HOUR)";
-    $r = mysql_query($sql, $conn);
-    $row = mysql_fetch_assoc($r);
+    $r = mysqli_query($conn, $sql);
+    $row = mysqli_fetch_assoc($r);
     $status['stale_sports_picks'] = intval($row['cnt']);
     
     // Count open meme picks past hold period
     $sql = "SELECT COUNT(*) as cnt FROM gm_unified_picks 
             WHERE source_system = 'meme' AND status = 'open' 
             AND pick_time < DATE_SUB(NOW(), INTERVAL 4 HOUR)";
-    $r = mysql_query($sql, $conn);
-    $row = mysql_fetch_assoc($r);
+    $r = mysqli_query($conn, $sql);
+    $row = mysqli_fetch_assoc($r);
     $status['stale_meme_picks'] = intval($row['cnt']);
     
     // Count open penny picks past hold period
     $sql = "SELECT COUNT(*) as cnt FROM gm_unified_picks 
             WHERE source_system = 'penny' AND status = 'open' 
             AND pick_time < DATE_SUB(NOW(), INTERVAL 336 HOUR)";
-    $r = mysql_query($sql, $conn);
-    $row = mysql_fetch_assoc($r);
+    $r = mysqli_query($conn, $sql);
+    $row = mysqli_fetch_assoc($r);
     $status['stale_penny_picks'] = intval($row['cnt']);
     
     // Count consolidated picks with $0 current price
     $sql = "SELECT COUNT(*) as cnt FROM gm_unified_picks 
             WHERE source_system = 'consolidated' AND status = 'open' 
             AND (current_price = 0 OR current_price IS NULL)";
-    $r = mysql_query($sql, $conn);
-    $row = mysql_fetch_assoc($r);
+    $r = mysqli_query($conn, $sql);
+    $row = mysqli_fetch_assoc($r);
     $status['consolidated_missing_price'] = intval($row['cnt']);
     
     // Count active alerts
     $sql = "SELECT COUNT(*) as cnt FROM gm_failure_alerts WHERE is_active = 1";
-    $r = mysql_query($sql, $conn);
-    $row = mysql_fetch_assoc($r);
+    $r = mysqli_query($conn, $sql);
+    $row = mysqli_fetch_assoc($r);
     $status['active_alerts'] = intval($row['cnt']);
     
     // Count duplicate alerts (same source_system + alert_type on different dates)
@@ -95,8 +88,8 @@ if ($action === 'status' || $action === 'run') {
                 AND b.is_active = 1 
                 AND b.alert_date > a.alert_date
             )";
-    $r = mysql_query($sql, $conn);
-    $row = mysql_fetch_assoc($r);
+    $r = mysqli_query($conn, $sql);
+    $row = mysqli_fetch_assoc($r);
     $status['duplicate_alerts'] = intval($row['cnt']);
     
     $results['status'] = $status;
@@ -120,8 +113,8 @@ if ($action === 'run' || $action === 'expire') {
                 WHERE source_system = 'sports' 
                 AND status = 'open'
                 AND pick_time < DATE_SUB(NOW(), INTERVAL 24 HOUR)";
-        mysql_query($sql, $conn);
-        $expire_results['sports_expired'] = mysql_affected_rows($conn);
+        mysqli_query($conn, $sql);
+        $expire_results['sports_expired'] = mysqli_affected_rows($conn);
     } else {
         $expire_results['sports_would_expire'] = 'dry_run';
     }
@@ -138,8 +131,8 @@ if ($action === 'run' || $action === 'expire') {
                 WHERE source_system = 'meme' 
                 AND status = 'open'
                 AND pick_time < DATE_SUB(NOW(), INTERVAL 4 HOUR)";
-        mysql_query($sql, $conn);
-        $expire_results['meme_expired'] = mysql_affected_rows($conn);
+        mysqli_query($conn, $sql);
+        $expire_results['meme_expired'] = mysqli_affected_rows($conn);
     } else {
         $expire_results['meme_would_expire'] = 'dry_run';
     }
@@ -156,8 +149,8 @@ if ($action === 'run' || $action === 'expire') {
                 AND hold_period_hours > 0
                 AND TIMESTAMPDIFF(HOUR, pick_time, NOW()) > (hold_period_hours * 1.5)
                 AND source_system NOT IN ('consolidated')";
-        mysql_query($sql, $conn);
-        $expire_results['other_expired'] = mysql_affected_rows($conn);
+        mysqli_query($conn, $sql);
+        $expire_results['other_expired'] = mysqli_affected_rows($conn);
     } else {
         $expire_results['other_would_expire'] = 'dry_run';
     }
@@ -169,9 +162,9 @@ if ($action === 'run' || $action === 'expire') {
             AND (current_price = 0 OR current_price IS NULL)
             AND entry_price > 0
             ORDER BY pick_date DESC LIMIT 30";
-    $r = mysql_query($sql, $conn);
+    $r = mysqli_query($conn, $sql);
     $missing_price = array();
-    while ($row = mysql_fetch_assoc($r)) {
+    while ($row = mysqli_fetch_assoc($r)) {
         $missing_price[] = $row['ticker'] . ' (id:' . $row['id'] . ', entry:$' . $row['entry_price'] . ')';
     }
     $expire_results['consolidated_missing_prices'] = $missing_price;
@@ -192,12 +185,12 @@ if ($action === 'run' || $action === 'prices') {
             AND (current_price = 0 OR current_price IS NULL)
             AND entry_price > 0
             ORDER BY pick_date DESC";
-    $r = mysql_query($sql, $conn);
+    $r = mysqli_query($conn, $sql);
     
     $fixed = 0;
     $failed = array();
     
-    while ($row = mysql_fetch_assoc($r)) {
+    while ($row = mysqli_fetch_assoc($r)) {
         $ticker = $row['ticker'];
         $pick_id = $row['id'];
         $entry_price = floatval($row['entry_price']);
@@ -245,8 +238,8 @@ if ($action === 'run' || $action === 'prices') {
                     current_return_pct = " . $return_str . ",
                     final_return_pct = " . $return_str . ",
                     total_return_pct = " . $return_str . ",
-                    status = '" . mysql_real_escape_string($new_status, $conn) . "',
-                    exit_reason = '" . mysql_real_escape_string($exit_reason, $conn) . "',
+                    status = '" . mysqli_real_escape_string($conn, $new_status) . "',
+                    exit_reason = '" . mysqli_real_escape_string($conn, $exit_reason) . "',
                     exit_date = " . $exit_date_sql . ",
                     peak_price = GREATEST(peak_price, " . $price_str . "),
                     trough_price = IF(trough_price = 0, " . $price_str . ", LEAST(trough_price, " . $price_str . ")),
@@ -254,7 +247,7 @@ if ($action === 'run' || $action === 'prices') {
                     WHERE id = " . intval($pick_id);
             }
             
-            mysql_query($upd, $conn);
+            mysqli_query($conn, $upd);
             $fixed++;
             $price_results[] = array(
                 'ticker' => $ticker,
@@ -299,8 +292,8 @@ if ($action === 'run' || $action === 'alerts') {
                     AND b.alert_type = a.alert_type
                     AND a.alert_date < b.max_date
                 )";
-        mysql_query($sql, $conn);
-        $alert_results['duplicates_resolved'] = mysql_affected_rows($conn);
+        mysqli_query($conn, $sql);
+        $alert_results['duplicates_resolved'] = mysqli_affected_rows($conn);
     } else {
         $alert_results['duplicates_would_resolve'] = 'dry_run';
     }
@@ -315,9 +308,9 @@ if ($action === 'run' || $action === 'alerts') {
             FROM gm_failure_alerts 
             WHERE is_active = 1 
             ORDER BY severity DESC, alert_date DESC";
-    $r = mysql_query($sql, $conn);
+    $r = mysqli_query($conn, $sql);
     $remaining = array();
-    while ($row = mysql_fetch_assoc($r)) {
+    while ($row = mysqli_fetch_assoc($r)) {
         $remaining[] = $row;
     }
     $alert_results['remaining_active'] = $remaining;
@@ -334,7 +327,7 @@ $results['action'] = $action;
 $results['dry_run'] = $dry_run;
 $results['timestamp'] = date('Y-m-d H:i:s');
 
-mysql_close($conn);
+mysqli_close($conn);
 echo json_encode($results);
 
 // ============================================================================
