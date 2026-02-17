@@ -272,6 +272,27 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v10.3: paper trading integrity -->
+<div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,scanner,paper-trading,market-hours" data-category="riseoftheclaw" data-types="fix,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-fix">Fix</span>
+    Rise of the Claw v10.3 — Real paper trading (market hours gate + intraday entry price)
+  </div>
+  <div class="update-body">
+    <p>Tournament data must be earned — no synthetic seeding. Two fixes make entries reflect prices you could actually trade at.</p>
+    <h4>Changes</h4>
+    <table>
+      <tr><th>Change</th><th>Before</th><th>After</th></tr>
+      <tr><td>Stock entry price</td><td>Friday daily close (stale, up to 72h old)</td><td>Latest 5-min bar via <code>fetch_latest_price()</code></td></tr>
+      <tr><td>Stock entry timing</td><td>Any time (pre-market, weekends)</td><td>Only during 09:30–16:00 ET Mon–Fri via <code>is_us_market_open()</code></td></tr>
+      <tr><td>Crypto entry timing</td><td>Any time</td><td>Any time (unchanged — crypto is 24/7)</td></tr>
+    </table>
+    <h4>Why</h4>
+    <p>Before this fix, the scanner was entering stock picks at 5:07–5:33 AM EST using Friday's closing price. Those picks would show 0% PnL for hours because the "current" price was also Friday's close. That's not paper trading — it's phantom trading. Now stock signals only open positions when the market is actually open and at a real intraday price.</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v10.2: live data feeds -->
 <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="riseoftheclaw,scanner,live-data,cnn,coingecko,binance" data-category="riseoftheclaw" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>

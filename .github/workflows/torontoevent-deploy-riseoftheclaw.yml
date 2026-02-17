@@ -33,7 +33,7 @@ jobs:
       - name: Install Python dependencies
         run: |
           echo "📦 Installing dependencies..."
-          pip install pandas numpy yfinance ccxt requests statsmodels
+          pip install pandas numpy yfinance ccxt requests statsmodels pytz
 
       - name: Run Live Trading Pipeline
         run: |
@@ -45,7 +45,7 @@ jobs:
             exit 1
           fi
 
-          echo "✅ Pipeline complete — v10.2 · 63 algorithms (live: CNN F&G + CoinGecko BTC dominance + Binance 24hr movers)"
+          echo "✅ Pipeline complete — v10.3 · 63 algorithms (paper trading: market hours gate + intraday entry prices)"
           echo "   Sortino+Sharpe | VIX | VIX Term | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | Intermarket | Macro | PCR | Reddit WSB | Trailing | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | CMF | WhaleProxy | CalEffect | STSentiment | OPEXMom | DeribitContrarian | ApeWisdom"
 
       - name: Prepare deployment directory

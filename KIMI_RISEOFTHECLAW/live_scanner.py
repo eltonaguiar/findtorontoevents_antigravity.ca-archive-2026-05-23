@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v10.2
+KIMI Rise of the Claw - Live Market Scanner v10.3
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -4871,6 +4871,31 @@ def fetch_latest_price(symbol: str) -> float | None:
 
 
 # ---------------------------------------------------------------------------
+# v10.3 — US Market Hours Guard (paper trading entry quality)
+# ---------------------------------------------------------------------------
+
+def is_us_market_open() -> bool:
+    """
+    Return True when the US stock exchange is in its regular session
+    (09:30–16:00 ET, Mon–Fri, excludes weekends).
+    Does NOT account for market holidays — yfinance handles that by returning
+    no intraday bars for holiday sessions.
+
+    Used to gate NEW stock/forex picks: we only open equity positions at a
+    real executable intraday price, not at a stale daily close from Friday.
+    Crypto is 24/7 and bypasses this gate.
+    """
+    import pytz
+    et = pytz.timezone("America/New_York")
+    now_et = datetime.now(et)
+    if now_et.weekday() >= 5:          # Saturday=5, Sunday=6
+        return False
+    open_time  = now_et.replace(hour=9,  minute=30, second=0, microsecond=0)
+    close_time = now_et.replace(hour=16, minute=0,  second=0, microsecond=0)
+    return open_time <= now_et <= close_time
+
+
+# ---------------------------------------------------------------------------
 # Earnings Guard
 # ---------------------------------------------------------------------------
 
@@ -6746,10 +6771,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v10.2")
+    print("KIMI Rise of the Claw - Live Market Scanner v10.3")
     print("  63 algorithms: Tier 1 (institutional) + Scout (supplementary)")
     print("  v10.1 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + StreakCons(10) + Regime(±5) + WF(±10) + DivBonus(±8)")
-    print("  v10.2 live data: CNN F&G (stocks) + CoinGecko BTC dominance (altcoin gate) + Binance 24hr movers")
+    print("  v10.3 paper trading: market hours gate (no stock picks pre/post market) + intraday entry prices")
     print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | CMF | WhaleProxy | CalEffect | STSentiment | OPEXMom | DeribitContrarian | ApeWisdom | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
@@ -7470,7 +7495,18 @@ def run_scanner() -> int:
             if signal != "BUY" or not reason:
                 continue
 
-            current_price = float(df["Close"].iloc[-1])
+            # v10.3: Use intraday price for paper-trading entry accuracy.
+            # For stocks/forex: block entries outside market hours (pre/post market
+            # prices are not reliably executable). Crypto is 24/7 — always allowed.
+            algo_cat_entry = spec.get("category", "stock")
+            is_crypto_entry = algo_cat_entry in ("crypto", "meme")
+            if not is_crypto_entry and not is_us_market_open():
+                continue   # skip stock/forex/penny picks outside 9:30-16:00 ET
+
+            # Prefer fresh intraday price; fall back to last daily close
+            intraday_entry = fetch_latest_price(symbol)
+            current_price = intraday_entry if intraday_entry and intraday_entry > 0 \
+                            else float(df["Close"].iloc[-1])
             if current_price <= 0:
                 continue
 
