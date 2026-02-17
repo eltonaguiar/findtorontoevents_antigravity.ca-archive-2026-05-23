@@ -1,0 +1,231 @@
+name: KIMI_FEB172026 - Live Trading System
+
+on:
+  schedule:
+    # Scan every 5 minutes
+    - cron: '*/5 * * * *'
+    # Validation cycle every 4 hours
+    - cron: '0 */4 * * *'
+    # Optimization daily at midnight UTC
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Run mode'
+        required: false
+        default: 'scan'
+        type: choice
+        options:
+          - scan
+          - validate
+          - optimize
+          - full-cycle
+          - deploy
+
+permissions:
+  contents: write
+
+jobs:
+  kimi-trading:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install yfinance pandas numpy scikit-learn joblib requests aiohttp fastapi uvicorn
+
+      - name: Determine run mode
+        id: mode
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "mode=${{ inputs.mode }}" >> $GITHUB_OUTPUT
+          elif [ "${{ github.event.schedule }}" = "0 */4 * * *" ]; then
+            echo "mode=validate" >> $GITHUB_OUTPUT
+          elif [ "${{ github.event.schedule }}" = "0 0 * * *" ]; then
+            echo "mode=optimize" >> $GITHUB_OUTPUT
+          else
+            echo "mode=scan" >> $GITHUB_OUTPUT
+          fi
+
+      # ── SCAN: Generate new signals ──
+      - name: Scan for signals
+        if: steps.mode.outputs.mode == 'scan' || steps.mode.outputs.mode == 'full-cycle'
+        working-directory: KIMI_FEB172026
+        run: |
+          echo "============================================"
+          echo "  KIMI_FEB172026 - Signal Generation"
+          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "============================================"
+          python -c "
+import asyncio
+import sys
+sys.path.insert(0, '.')
+from live_scanner import KIMILiveScanner
+
+async def scan():
+    scanner = KIMILiveScanner()
+    if not scanner.initialize():
+        print('Failed to initialize')
+        return 1
+    results = await scanner.run_full_scan()
+    print(f\"Signals generated: {results.get('signals_generated', 0)}\")
+    print(f\"High confidence: {results.get('high_confidence_signals', 0)}\")
+    return 0
+
+asyncio.run(scan())
+" || echo "Scan completed with warnings"
+
+      # ── VALIDATE: Check outcomes ──
+      - name: Validate signal outcomes
+        if: steps.mode.outputs.mode == 'validate' || steps.mode.outputs.mode == 'full-cycle'
+        working-directory: KIMI_FEB172026
+        run: |
+          echo "============================================"
+          echo "  KIMI_FEB172026 - Outcome Validation"
+          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "============================================"
+          python -c "
+import asyncio
+import sys
+sys.path.insert(0, '.')
+from live_validator import LiveValidator
+
+async def validate():
+    validator = LiveValidator()
+    result = await validator.run_validation_cycle()
+    print(f\"Validation complete\")
+    return 0
+
+asyncio.run(validate())
+" || echo "Validation completed"
+
+      # ── OPTIMIZE: Parameter tuning ──
+      - name: Optimize parameters
+        if: steps.mode.outputs.mode == 'optimize'
+        working-directory: KIMI_FEB172026
+        run: |
+          echo "============================================"
+          echo "  KIMI_FEB172026 - Parameter Optimization"
+          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "============================================"
+          python -c "
+import asyncio
+import sys
+sys.path.insert(0, '.')
+from live_validator import LiveValidator
+
+async def optimize():
+    validator = LiveValidator()
+    result = await validator.run_optimization()
+    print(f\"Optimizations applied: {len(result.get('optimizations', []))}\")
+    return 0
+
+asyncio.run(optimize())
+" || echo "Optimization completed"
+
+      # ── DEPLOY: Push to remote sites ──
+      - name: Deploy to remote sites
+        if: steps.mode.outputs.mode == 'deploy' || steps.mode.outputs.mode == 'full-cycle'
+        env:
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+        run: |
+          echo "Deploying KIMI_FEB172026 to remote sites..."
+          # Install lftp for deployment
+          sudo apt-get update && sudo apt-get install -y lftp
+          
+          # Deploy to findtorontoevents.ca
+          lftp -u "$FTP_USER","$FTP_PASS" "$FTP_HOST" << EOF
+          set ssl:verify-certificate no
+          set ftp:ssl-allow yes
+          mirror -R KIMI_FEB172026 /KIMI_FEB172026
+          bye
+EOF
+          echo "Deployment complete"
+
+      # ── Commit results to git ──
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add KIMI_FEB172026/data/
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            MODE="${{ steps.mode.outputs.mode }}"
+            git commit -m "KIMI_FEB172026 [$(date -u '+%Y-%m-%d %H:%M UTC')] - $MODE cycle"
+
+            for i in 1 2 3; do
+              git pull --rebase origin main 2>/dev/null && git push origin main && echo "Committed and pushed" && break
+              echo "Push attempt $i failed, retrying..."
+              sleep 5
+            done
+          fi
+
+      # ── Summary ──
+      - name: Print summary
+        if: always()
+        working-directory: KIMI_FEB172026
+        run: |
+          echo ""
+          echo "============================================"
+          echo "  KIMI_FEB172026 - Status Summary"
+          echo "============================================"
+          python -c "
+import json
+import os
+
+# Signal tracking
+try:
+    with open('data/signal_tracking.json') as f:
+        data = json.load(f)
+        active = len(data.get('active', {}))
+        completed = len(data.get('completed', []))
+        print(f'  Active signals:   {active}')
+        print(f'  Completed:        {completed}')
+        
+        if completed > 0:
+            wins = sum(1 for s in data['completed'] if s.get('pnl_pct', 0) > 0)
+            wr = wins / completed * 100
+            print(f'  Win rate:         {wr:.1f}%')
+except:
+    print('  Signal tracking:  No data yet')
+
+# Validation
+try:
+    with open('data/validation_results.json') as f:
+        data = json.load(f)
+        if data:
+            latest = data[-1]
+            print(f'')
+            print(f'  Last validation:  {latest.get(\"timestamp\", \"unknown\")}')
+            print(f'  Status:           {latest.get(\"status\", \"unknown\")}')
+except:
+    pass
+
+# System status
+try:
+    with open('data/system_status.json') as f:
+        data = json.load(f)
+        print(f'')
+        print(f'  System:           {data.get(\"status\", \"unknown\")}')
+        print(f'  Scan count:       {data.get(\"scan_count\", 0)}')
+except:
+    pass
+
+print('')
+print('============================================')
+" 2>/dev/null || echo "Summary unavailable"
