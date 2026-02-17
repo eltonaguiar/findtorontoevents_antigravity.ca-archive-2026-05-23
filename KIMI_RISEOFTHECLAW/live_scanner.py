@@ -28,6 +28,8 @@ from __future__ import annotations
 
 import json
 import sys
+import urllib.request
+import urllib.error
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -45,6 +47,12 @@ PERIOD = "1y"   # ~252 trading days — needed for 200d SMA, momentum factor, an
 MAX_PICKS_PER_ALGO = 3
 ALLOCATION_PER_PICK = 2000
 STARTING_CAPITAL = 10000
+
+# Rapid Validation bridge — POSTs closed picks to MySQL elimination engine
+RAPID_INGEST_URL = (
+    "https://findtorontoevents.ca/rapid_validation/api/"
+    "rapid_signal_engine.php?action=ingest&key=livetrader2026"
+)
 
 # Symbol groups  — extensive coverage to maximize signal probability
 STOCKS_ETF = [
@@ -1080,6 +1088,33 @@ def compute_tournament(algorithms: list, now: datetime) -> dict:
     }
 
 
+def ingest_to_rapid_validation(closed_picks: list) -> dict:
+    """
+    POST newly-closed picks to the rapid validation MySQL engine so the
+    algorithmic elimination pipeline has real outcome data to rank on.
+    Each pick: {algorithm, symbol, entry_price, exit_price, pnl, outcome, entry_date, exit_date}
+    """
+    if not closed_picks:
+        return {"ok": True, "ingested": 0, "note": "nothing to send"}
+    try:
+        payload = json.dumps({"picks": closed_picks}).encode("utf-8")
+        req = urllib.request.Request(
+            RAPID_INGEST_URL,
+            data=payload,
+            headers={
+                "Content-Type": "application/json",
+                "User-Agent": "KIMI-RiseOfTheClaw/3.0",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.URLError as e:
+        return {"ok": False, "error": f"URL error: {e.reason}"}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
 def load_scan_runs(path: Path, max_runs: int = 100) -> list:
     """Load scan_runs.json, trimmed to max_runs newest entries."""
     runs = load_json(path, [])
@@ -1291,6 +1326,35 @@ def run_scanner() -> int:
 
     if total_exits:
         print(f"  Closed {total_exits} positions")
+        # Collect picks closed this scan and send to rapid validation engine
+        just_closed = []
+        ts_prefix = now.strftime("%Y-%m-%dT%H:%M")
+        for algo in live["algorithms"]:
+            for cp in algo.get("closedPicks", []):
+                if not cp.get("exitDate", "").startswith(ts_prefix):
+                    continue
+                entry_price = float(cp.get("entryPrice") or 0)
+                exit_price  = float(cp.get("currentPrice") or 0)
+                pnl_pct = (exit_price - entry_price) / entry_price if entry_price > 0 else 0
+                just_closed.append({
+                    "algorithm":   algo["id"],
+                    "symbol":      cp.get("symbol", ""),
+                    "entry_price": entry_price,
+                    "exit_price":  exit_price,
+                    "pnl":         round(pnl_pct, 6),
+                    "outcome":     "win" if pnl_pct >= 0 else "loss",
+                    "entry_date":  cp.get("entryDate", ""),
+                    "exit_date":   cp.get("exitDate", ""),
+                })
+        if just_closed:
+            ingest_result = ingest_to_rapid_validation(just_closed)
+            if ingest_result.get("ok"):
+                ig = ingest_result.get("ingested", 0)
+                rk = ingest_result.get("rankings", {})
+                print(f"  RapidVal ingest: {ig} picks sent | "
+                      f"promoted={rk.get('promoted',0)} testing={rk.get('testing',0)} eliminated={rk.get('eliminated',0)}")
+            else:
+                print(f"  RapidVal ingest warning: {ingest_result.get('error', 'unknown error')}")
         print()
 
     # -----------------------------------------------------------------------

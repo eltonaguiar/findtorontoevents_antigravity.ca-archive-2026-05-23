@@ -259,6 +259,34 @@
             </div>
         </section>
 
+        <!-- Backtest Rankings -->
+        <section class="jobs-log-section" id="backtestSection">
+            <div class="section-header">
+                <h2>📊 5-Year Backtest Rankings <span id="backtestMeta" style="font-size:13px;font-weight:400;margin-left:8px;"></span></h2>
+                <div style="font-size:12px;color:#8888aa;">Vectorized 5yr historical sim — stop-loss -8% · take-profit +15% · max hold 30d · refreshed weekly</div>
+            </div>
+            <div class="jobs-log-table-wrapper">
+                <table class="picks-table" style="font-size:13px;">
+                    <thead>
+                        <tr>
+                            <th style="text-align:center;width:40px">Rank</th>
+                            <th>Strategy</th>
+                            <th style="text-align:center">Tier</th>
+                            <th style="text-align:center">Score</th>
+                            <th style="text-align:center">Trades</th>
+                            <th style="text-align:center">Win Rate</th>
+                            <th style="text-align:center">Total PnL</th>
+                            <th style="text-align:center">Sharpe</th>
+                            <th style="text-align:center">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="backtestBody">
+                        <tr><td colspan="9" class="loading-cell">Backtest runs weekly (Sundays) — data will appear after first run</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
         <!-- Jobs Log -->
         <section class="jobs-log-section">
             <div class="section-header">
@@ -318,6 +346,7 @@
     <script src="js/dashboard.js"></script>
     <script src="js/jobs-log.js"></script>
     <script src="js/tournament.js"></script>
+    <script src="js/backtest.js"></script>
 
     <style>
         /* Mode toggle button styles */

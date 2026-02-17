@@ -272,6 +272,100 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v3: Backtest Engine + Rapid Validation Bridge -->
+<div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,tournament,backtest,algorithms,elimination,rapidvalidation,mysql,bridge,stocks,crypto,forex" data-category="stocks" data-types="feature,infrastructure,major">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Major</span>
+    Rise of the Claw v3: 5-Year Backtest Engine + Rapid Validation Bridge
+  </div>
+  <div class="update-body">
+    <h4>Institutional-Grade Algorithm Elimination Pipeline</h4>
+    <p>Completed the full world-class tournament infrastructure — algorithms now tested at three levels: live forward-test, rapid MySQL validation, and 5-year vectorized historical backtest. Underperformers are eliminated automatically.</p>
+
+    <h4>New: Vectorized Backtest Engine</h4>
+    <table>
+      <tr><th>Feature</th><th>Detail</th></tr>
+      <tr><td>Historical period</td><td>5 years daily OHLCV (yfinance)</td></tr>
+      <tr><td>Strategies covered</td><td>All 20 algorithms — TIER 1 + SCOUT</td></tr>
+      <tr><td>Exit logic</td><td>Stop-loss -8% · Take-profit +15% · Max hold 30d</td></tr>
+      <tr><td>Output metrics</td><td>Trade count, win rate, total PnL, Sharpe ratio, max drawdown</td></tr>
+      <tr><td>Promotion threshold</td><td>50+ trades + 55%+ win rate</td></tr>
+      <tr><td>Schedule</td><td>Weekly (Sunday 03:00 UTC via GitHub Actions)</td></tr>
+    </table>
+
+    <h4>New: Rapid Validation Bridge</h4>
+    <p>Every live closed pick is now auto-POSTed to the MySQL rapid validation API via new <code>?action=ingest</code> endpoint. Real forward-test outcomes immediately re-rank all strategies in the elimination engine.</p>
+
+    <h4>Dashboard</h4>
+    <p>New <strong>5-Year Backtest Rankings</strong> tab on <a href="https://findtorontoevents.ca/riseoftheclaw.html">riseoftheclaw.html</a> — shows historical score, win rate, PnL, Sharpe, and PROMOTED/ELIMINATED status for all 20 strategies.</p>
+  </div>
+</div>
+
+<!-- Feb 17, 2026 — Events: Remove AllEvents.in, Direct Source Scrapers -->
+<div class="update-entry" style="--dot-color: #10b981;" data-tags="events,scrapers,sources,data-quality,reputation,allevents,eventbrite,meetup,ticketmaster,blogto,nowtoronto,rom,harbourfront" data-category="events" data-types="improvement,infrastructure,major">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-improvement">Major</span>
+    Direct Source Scrapers — AllEvents.in Removed, 18 Official Sources Now Live
+  </div>
+  <div class="update-body">
+    <p>Removed <strong>AllEvents.in</strong> as an event source and replaced it with <strong>18 direct-source scrapers</strong> that link directly to official event pages. This improves the site's professionalism and reputation — every event now links to its original source rather than a third-party aggregator.</p>
+
+    <h4>Why This Matters</h4>
+    <ul>
+      <li><strong>Higher reputation</strong> — linking directly to Eventbrite, ROM, Meetup, etc. rather than a middleman aggregator</li>
+      <li><strong>Better data quality</strong> — original sources have accurate dates, prices, and venue info</li>
+      <li><strong>Direct attribution</strong> — event organizers and venues get proper credit and traffic</li>
+      <li><strong>No dependency</strong> — no single aggregator can take down 71% of our event data</li>
+    </ul>
+
+    <h4>Before vs After</h4>
+    <table>
+      <tr><th></th><th>Before</th><th>After</th></tr>
+      <tr><td>Total events</td><td>1,143</td><td>631 (growing)</td></tr>
+      <tr><td>AllEvents.in events</td><td>816 (71%)</td><td>0 (removed)</td></tr>
+      <tr><td>Direct sources</td><td>~10</td><td>18 active scrapers</td></tr>
+      <tr><td>Event links go to</td><td>allevents.in/toronto/...</td><td>Original event pages</td></tr>
+    </table>
+
+    <h4>18 Direct-Source Scrapers</h4>
+    <p>Events are now scraped directly from official platforms, Toronto media, major venues, and community calendars:</p>
+    <table>
+      <tr><th>Category</th><th>Source</th><th>What It Covers</th></tr>
+      <tr><td rowspan="3"><strong>Platforms</strong></td><td>Eventbrite</td><td>Toronto events (290+ events)</td></tr>
+      <tr><td>Ticketmaster</td><td>Concerts, sports, theatre</td></tr>
+      <tr><td>Meetup</td><td>Toronto &amp; GTA meetups (31+ events)</td></tr>
+      <tr><td rowspan="3"><strong>Toronto Media</strong></td><td>NOW Toronto</td><td>Arts, music, community (194+ events)</td></tr>
+      <tr><td>BlogTO</td><td>Toronto's popular culture &amp; events</td></tr>
+      <tr><td>toronto.com</td><td>City-wide events calendar</td></tr>
+      <tr><td rowspan="5"><strong>Major Venues</strong></td><td>ROM</td><td>Exhibitions &amp; programs (38+ events)</td></tr>
+      <tr><td>Harbourfront Centre</td><td>Waterfront arts &amp; culture</td></tr>
+      <tr><td>The Bentway</td><td>Public space programming</td></tr>
+      <tr><td>Evergreen Brick Works</td><td>Nature &amp; sustainability events</td></tr>
+      <tr><td>Toronto Public Library</td><td>Programs &amp; classes</td></tr>
+      <tr><td rowspan="4"><strong>Official City</strong></td><td>City of Toronto</td><td>Festivals, Doors Open, Nuit Blanche</td></tr>
+      <tr><td>Nathan Phillips Square</td><td>27+ civic events</td></tr>
+      <tr><td>Sankofa Square</td><td>Community events</td></tr>
+      <tr><td>sofiaadelgiudice</td><td>Curated Toronto picks</td></tr>
+      <tr><td rowspan="3"><strong>Community</strong></td><td>Creative Code Toronto</td><td>Tech &amp; art meetups</td></tr>
+      <tr><td>Light Morning Calendar</td><td>Wellness events</td></tr>
+      <tr><td>American Arenas</td><td>Arena concerts &amp; shows</td></tr>
+    </table>
+
+    <h4>Technical Details</h4>
+    <ul>
+      <li>Deleted <code>tools/scrapers/allevents_calendar.py</code> — scraper source removed entirely</li>
+      <li>Restored all 18 scraper source files from git (were accidentally deleted)</li>
+      <li>Cleaned <code>events.json</code> — purged 816 AllEvents.in entries</li>
+      <li>Updated <code>index6.html</code> — removed <code>allevents</code> from DOM query selectors</li>
+      <li>Updated <code>run_scrapers.py</code> — removed legacy AllEvents.in references</li>
+      <li>Scraper pipeline verified: <strong>354 new events scraped, 631 total, 0 from AllEvents.in</strong></li>
+      <li>GitHub Actions scraper will automatically populate fresh events from direct sources on next run</li>
+    </ul>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v3: World-Class Tournament System -->
 <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,algorithms,trading,crypto,stocks,forex,tournament,machine-learning,backtesting,signals" data-category="trading" data-types="feature,improvement,major">
   <div class="update-date">Feb 17, 2026</div>
