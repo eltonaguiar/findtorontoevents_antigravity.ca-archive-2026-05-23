@@ -129,8 +129,13 @@ jobs:
           " 2>/dev/null || echo "scan complete")
 
             git commit -m "ALPHA ENGINE [$(date -u '+%Y-%m-%d %H:%M UTC')] - $SIGNALS"
-            git push
-            echo "Results committed and pushed"
+
+            # Retry push with rebase (handles concurrent pushes from other workflows)
+            for i in 1 2 3; do
+              git pull --rebase origin main 2>/dev/null && git push origin main && echo "Results committed and pushed" && break
+              echo "Push attempt $i failed, retrying..."
+              sleep 5
+            done
           fi
 
       # ── Performance summary ──
