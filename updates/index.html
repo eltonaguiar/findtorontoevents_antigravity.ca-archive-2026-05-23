@@ -272,6 +272,37 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v4.1: Regime-Adaptive Scoring + Kelly Criterion + Earnings Guard -->
+<div class="update-entry" style="--dot-color: #3b82f6;" data-tags="riseoftheclaw,tournament,v4.1,regimeAdaptive,kelly,earningsGuard,riskManagement" data-category="stocks" data-types="feature,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Update</span>
+    Rise of the Claw v4.1: Regime-Adaptive Scoring + Kelly Criterion + Earnings Guard
+  </div>
+  <div class="update-body">
+    <p>Institutional-grade risk management upgrades making the tournament scoring truly context-aware.</p>
+
+    <h4>Regime-Adaptive Score Adjustment (±5 pts)</h4>
+    <p>Each of the 27 strategies now has a <strong>regime bias</strong> (trend / mean-reversion / meme / forex / both). The current market regime (detected from SPY + BTC data) adjusts scores dynamically:</p>
+    <table>
+      <tr><th>Strategy Type</th><th>Bull Market</th><th>Bear Market</th><th>Neutral</th></tr>
+      <tr><td>Trend-following (MACD, EMA Ribbon, Momentum...)</td><td>+3 pts</td><td>-3 pts</td><td>0</td></tr>
+      <tr><td>Mean-reversion (Flash Crash, RSI Oversold, BAB...)</td><td>-3 pts</td><td>+3 pts</td><td>0</td></tr>
+      <tr><td>Meme strategies (Meme Velocity, Bollinger MR)</td><td>+5 pts crypto bull</td><td>-3 pts crypto bear</td><td>0</td></tr>
+      <tr><td>Arbitrage / Factor (Funding Rate, QMJ, Pairs)</td><td colspan="3">0 (regime-agnostic)</td></tr>
+    </table>
+
+    <h4>Quarter-Kelly Position Sizing</h4>
+    <p>The Kelly Criterion calculates the mathematically optimal bet fraction per strategy. We display the <strong>Quarter-Kelly fraction</strong> (25% of full Kelly = industry safety standard) in the tournament leaderboard, helping users understand recommended position sizes.</p>
+    <code>Kelly: f* = (p × b − q) / b &nbsp; Quarter-Kelly = f*/4</code>
+
+    <h4>Earnings Guard (3-Day Exclusion Window)</h4>
+    <p>17 high-impact symbols (AAPL, MSFT, NVDA, META, GOOGL, AMZN, TSLA, AMD, NFLX...) are automatically <strong>excluded from new picks</strong> within 3 days of their earnings announcement. Earnings events cause unpredictable gap moves that invalidate any technical signal — this guard prevents blowup losses.</p>
+
+    <p><strong>Dashboard:</strong> Regime bonus now shows as ▲+3.0 / ▼-3.0 below each score bar. Kelly fraction shown as K¼: XX% in picks column.</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v4 Complete: 27 Algorithms + Category Risk + Regime Detection -->
 <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,tournament,v4,memeVelocity,emaRibbon,bollingerSqueeze,categoryRisk,regimeDetection,convergence,27algorithms" data-category="stocks" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>
