@@ -5,7 +5,7 @@
     "startDate": "2026-02-16",
     "startingCapital": 10000,
     "status": "ACTIVE",
-    "lastUpdated": "2026-02-17T10:30:54Z",
+    "lastUpdated": "2026-02-17T10:33:26Z",
     "updateFrequency": "Every 15 minutes",
     "version": "2.0"
   },
@@ -33,9 +33,9 @@
       "tier": "TIER_1",
       "strategyClass": "PairsTrading",
       "startingValue": 10000,
-      "currentValue": 9976.65,
+      "currentValue": 9975.88,
       "cash": 4000.0,
-      "totalReturn": -0.23,
+      "totalReturn": -0.24,
       "activePicks": [
         {
           "symbol": "QQQ",
@@ -62,7 +62,7 @@
         {
           "symbol": "LTC-USD",
           "entryPrice": 55.28302,
-          "currentPrice": 54.637604,
+          "currentPrice": 54.616283,
           "entryDate": "2026-02-17T07:40:02Z",
           "signal": "BUY",
           "reason": "Spread z-score -2.20 vs BCH-USD (cointegration reversion)",
@@ -275,14 +275,14 @@
       "tier": "SCOUT",
       "strategyClass": "RSIOversold",
       "startingValue": 10000,
-      "currentValue": 9966.99,
+      "currentValue": 9967.0,
       "cash": 6000.0,
       "totalReturn": -0.33,
       "activePicks": [
         {
           "symbol": "BNB-USD",
           "entryPrice": 627.11499,
-          "currentPrice": 616.765869,
+          "currentPrice": 616.766785,
           "entryDate": "2026-02-16T22:08:58Z",
           "signal": "BUY",
           "reason": "[Scout] RSI oversold (27.4)",
@@ -330,14 +330,14 @@
       "tier": "TIER_1",
       "strategyClass": "MACDCrossover",
       "startingValue": 10000,
-      "currentValue": 9963.49,
+      "currentValue": 9963.77,
       "cash": 4000.0,
-      "totalReturn": -0.37,
+      "totalReturn": -0.36,
       "activePicks": [
         {
           "symbol": "BNB-USD",
           "entryPrice": 622.55603,
-          "currentPrice": 616.765869,
+          "currentPrice": 616.766785,
           "entryDate": "2026-02-17T07:55:15Z",
           "signal": "BUY",
           "reason": "MACD bullish crossover (hist=2.1341)",
@@ -348,7 +348,7 @@
         {
           "symbol": "BTC-USD",
           "entryPrice": 68151.132812,
-          "currentPrice": 67870.78125,
+          "currentPrice": 67880.953125,
           "entryDate": "2026-02-17T08:47:01Z",
           "signal": "BUY",
           "reason": "MACD momentum building [drought=3] (hist=378.0693)",
@@ -359,7 +359,7 @@
         {
           "symbol": "ETH-USD",
           "entryPrice": 1975.981323,
-          "currentPrice": 1966.420776,
+          "currentPrice": 1966.392578,
           "entryDate": "2026-02-17T08:47:01Z",
           "signal": "BUY",
           "reason": "MACD momentum building [drought=3] (hist=18.0664)",
@@ -538,14 +538,14 @@
       "tier": "SCOUT",
       "strategyClass": "KeltnerBounce",
       "startingValue": 10000,
-      "currentValue": 9971.42,
+      "currentValue": 9971.4,
       "cash": 6000.0,
       "totalReturn": -0.29,
       "activePicks": [
         {
           "symbol": "BNB-USD",
           "entryPrice": 622.649597,
-          "currentPrice": 616.765869,
+          "currentPrice": 616.766785,
           "entryDate": "2026-02-17T08:06:20Z",
           "signal": "BUY",
           "reason": "Keltner bounce: below KC(mult=1.9), RSI 28.8\u2191",
@@ -556,7 +556,7 @@
         {
           "symbol": "ETH-USD",
           "entryPrice": 1975.981323,
-          "currentPrice": 1966.420776,
+          "currentPrice": 1966.392578,
           "entryDate": "2026-02-17T08:47:01Z",
           "signal": "BUY",
           "reason": "Keltner bounce: below KC(mult=1.6), RSI 39.3\u2191",
@@ -643,14 +643,14 @@
       "tier": "TIER_1",
       "strategyClass": "CarryMomentum",
       "startingValue": 10000,
-      "currentValue": 10004.82,
+      "currentValue": 10004.28,
       "cash": 6000.0,
-      "totalReturn": 0.05,
+      "totalReturn": 0.04,
       "activePicks": [
         {
           "symbol": "AUDUSD=X",
           "entryPrice": 0.707014,
-          "currentPrice": 0.707264,
+          "currentPrice": 0.707114,
           "entryDate": "2026-02-17T08:23:58Z",
           "signal": "BUY",
           "reason": "Carry momentum: above SMA50, 10d=0.68%, RSI 56",
@@ -661,7 +661,7 @@
         {
           "symbol": "NZDUSD=X",
           "entryPrice": 0.6035,
-          "currentPrice": 0.604741,
+          "currentPrice": 0.604705,
           "entryDate": "2026-02-17T08:23:58Z",
           "signal": "BUY",
           "reason": "Carry momentum: above SMA50, 10d=-0.12%, RSI 51",
@@ -823,6 +823,22 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using OptionsFlowContrarian",
+      "droughtScans": 1
+    },
+    {
+      "id": "vrsi-scout",
+      "name": "Volume-Weighted RSI Reversal",
+      "category": "stock",
+      "tier": "SCOUT",
+      "strategyClass": "VolumeWeightedRSI",
+      "startingValue": 10000,
+      "currentValue": 10000.0,
+      "cash": 10000.0,
+      "totalReturn": 0.0,
+      "activePicks": [],
+      "closedPicks": [],
+      "status": "READY",
+      "nextAction": "Scan using VolumeWeightedRSI",
       "droughtScans": 1
     },
     {
@@ -1216,6 +1232,6 @@
     "usMarkets": "CLOSED",
     "cryptoMarkets": "24/7",
     "forexMarkets": "OPEN",
-    "lastMarketCheck": "2026-02-17T10:30:54Z"
+    "lastMarketCheck": "2026-02-17T10:33:26Z"
   }
 }
