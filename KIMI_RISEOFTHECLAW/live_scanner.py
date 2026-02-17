@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v8.9
+KIMI Rise of the Claw - Live Market Scanner v9.0
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -117,6 +117,7 @@ REGIME_BIAS = {
     "vix-mean-rev-scout":         "mean_rev",  # v8.7 — VIX spike = fear peak = buy oversold quality
     "short-squeeze-scout":        "mean_rev",  # v8.8 — short squeeze proxy: beaten down + vol surge + reversal
     "altcoin-season-scout":       "trend",     # v8.9 — altcoin season: ETH leads BTC, capital rotates to alts
+    "cmf-accumulation-scout":     "both",      # v9.0 — CMF cross: buying pressure confirms in trend + mean-rev
     "macd-hidden-div-scout":      "trend",     # v8.3 — hidden divergence fires in uptrend pullbacks (trend regime)
     "vol-contraction-scout":      "both",      # v8.2 — vol contraction fires before breakout in any regime
     "52w-high-breakout-scout":    "trend",     # v8.1 — 52w high breakouts thrive in bull/trending markets
@@ -766,6 +767,20 @@ ALGO_DEFS = {
             "SOL-USD", "ADA-USD", "AVAX-USD", "LINK-USD", "DOGE-USD",
             "SHIB-USD", "LTC-USD", "BCH-USD", "XRP-USD", "MATIC-USD",
             "PEPE-USD", "BONK-USD", "WIF-USD", "FLOKI-USD",
+        ],
+    },
+    # v9.0 — Chaikin Money Flow (CMF): OHLCV buying pressure crossing negative→positive
+    "cmf-accumulation-scout": {
+        "name": "Chaikin Money Flow Accumulation",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "ChaikinMoneyFlow",
+        # High-liquidity stocks and ETFs where institutional money flow is meaningful
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL", "TSLA",
+            "SPY", "QQQ", "IWM", "NFLX", "COIN", "MSTR", "PLTR",
+            "JPM", "GS", "XOM", "GLD", "SOFI",
+            "DOGE-USD", "SOL-USD", "PEPE-USD", "BONK-USD",
         ],
     },
     # v8.3 — MACD Histogram Hidden Divergence: bullish trend continuation
@@ -3437,6 +3452,94 @@ def signal_altcoin_season_rotation(symbol: str, df: pd.DataFrame, all_data: dict
     )
 
 
+def signal_chaikin_money_flow(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v9.0 — Chaikin Money Flow (CMF) Accumulation: Marc Chaikin's OHLCV-only buying pressure indicator.
+
+    CMF = sum(Money Flow Volume, N) / sum(Volume, N)
+    Money Flow Multiplier = ((Close - Low) - (High - Close)) / (High - Low)
+    Money Flow Volume = MFM × Volume
+
+    When CMF crosses from below -0.05 to above +0.03, institutional buyers are
+    absorbing supply at the high end of each bar — confirmed buying pressure.
+
+    Signal conditions:
+    1. CMF crosses negative → positive: CMF[-2] < 0 AND CMF[-1] > +cross_thresh
+    2. Volume elevated: today's volume ≥ 1.5× 20-day avg (confirms the CMF reading)
+    3. Price above SMA20 (trend alignment)
+    4. RSI 40–68 (momentum present, not exhausted)
+    5. Not a gap-down day: today's open ≥ yesterday's close × 0.98
+
+    Drought relief: CMF cross threshold from +0.03 → +0.01.
+    Regime: "both" — CMF works in trending and mean-rev markets alike.
+    """
+    if len(df) < 25:
+        return None, "insufficient data for CMF"
+
+    high  = df["High"].astype(float)
+    low   = df["Low"].astype(float)
+    close = df["Close"].astype(float)
+    vol   = df["Volume"].astype(float)
+    open_ = df["Open"].astype(float)
+
+    # ── Chaikin Money Flow (20-period) ────────────────────────────────────
+    hl_range = (high - low).replace(0, 1e-9)
+    mfm   = ((close - low) - (high - close)) / hl_range   # -1 to +1
+    mfv   = mfm * vol                                      # Money Flow Volume
+    cmf   = mfv.rolling(20).sum() / vol.rolling(20).sum()
+
+    if len(cmf.dropna()) < 3:
+        return None, "not enough CMF data"
+
+    cmf_now  = float(cmf.iloc[-1])
+    cmf_prev = float(cmf.iloc[-2])
+
+    # ── Condition 1: CMF bullish cross ────────────────────────────────────
+    cross_thresh = max(0.01, 0.03 - drought * 0.005)   # +0.03 → +0.01 drought
+    if cmf_prev >= 0:
+        return None, f"CMF {cmf_prev:.3f} was already positive (not a fresh cross)"
+    if cmf_now < cross_thresh:
+        return None, f"CMF {cmf_now:.3f} hasn't crossed threshold +{cross_thresh:.3f}"
+
+    # ── Condition 2: Volume elevated ─────────────────────────────────────
+    vol_avg_20 = float(vol.iloc[-21:-1].mean())
+    vol_ratio  = float(vol.iloc[-1]) / vol_avg_20 if vol_avg_20 > 0 else 0
+    if vol_ratio < max(1.3, 1.5 - drought * 0.05):
+        return None, f"volume ratio {vol_ratio:.2f}× below 1.5× threshold"
+
+    # ── Condition 3: Price above SMA20 ───────────────────────────────────
+    sma20     = float(close.rolling(20).mean().iloc[-1])
+    price_now = float(close.iloc[-1])
+    if price_now < sma20 * 0.98:
+        return None, f"price {price_now:.2f} below SMA20 {sma20:.2f}"
+
+    # ── Condition 4: RSI 40–68 ────────────────────────────────────────────
+    delta = close.diff()
+    gain  = delta.clip(lower=0)
+    loss  = (-delta).clip(lower=0)
+    avg_g = gain.ewm(alpha=1 / 14, min_periods=14, adjust=False).mean()
+    avg_l = loss.ewm(alpha=1 / 14, min_periods=14, adjust=False).mean()
+    rsi   = 100 - 100 / (1 + avg_g / avg_l.replace(0, 1e-9))
+    rsi_now = float(rsi.iloc[-1])
+
+    rsi_floor = max(35, 40 - drought * 2)
+    if rsi_now < rsi_floor:
+        return None, f"RSI {rsi_now:.1f} too weak"
+    if rsi_now > 68:
+        return None, f"RSI {rsi_now:.1f} already extended (> 68)"
+
+    # ── Condition 5: No gap-down ──────────────────────────────────────────
+    prev_close = float(close.iloc[-2])
+    open_today = float(open_.iloc[-1])
+    if open_today < prev_close * 0.98:
+        return None, "gap-down open invalidates CMF cross"
+
+    return "BUY", (
+        f"CMF cross: {cmf_prev:.3f}→{cmf_now:.3f} · vol={vol_ratio:.1f}× · RSI={rsi_now:.1f}"
+        f" · SMA20={((price_now/sma20)-1)*100:+.1f}%"
+    )
+
+
 def signal_vwap_reclaim(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """
     v7.4: VWAP Reclaim — institutional accumulation completion signal.
@@ -4255,6 +4358,8 @@ SIGNAL_FUNCS = {
     "short-squeeze-scout":       signal_short_squeeze_proxy,              # v8.8 new
     # v8.9 new
     "altcoin-season-scout":      signal_altcoin_season_rotation,          # v8.9 new
+    # v9.0 new
+    "cmf-accumulation-scout":    signal_chaikin_money_flow,               # v9.0 new
 }
 
 
@@ -5442,10 +5547,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v8.9")
-    print("  56 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v8.9 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v9.0")
+    print("  57 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v9.0 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | CMF | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now

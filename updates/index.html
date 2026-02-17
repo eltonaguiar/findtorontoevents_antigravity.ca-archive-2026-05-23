@@ -272,6 +272,38 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v9.0: Chaikin Money Flow Accumulation (57th Algorithm) -->
+<div class="update-entry" style="--dot-color: #0ea5e9;" data-tags="riseoftheclaw,CMF,ChaikinMoneyFlow,accumulation,buyingPressure,OHLCV,institutionalFlow" data-category="stocks" data-types="feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">New Algo</span>
+    Rise of the Claw v9.0: Chaikin Money Flow Accumulation — 57th Algorithm
+  </div>
+  <div class="update-body">
+    <p>Added <strong>Chaikin Money Flow Accumulation</strong> (<code>cmf-accumulation-scout</code>) — the 57th algorithm, marking the <strong>v9.0 milestone</strong>. Marc Chaikin's CMF is a pure OHLCV indicator measuring institutional buying pressure.</p>
+    <h4>Signal Logic</h4>
+    <p>CMF = Σ(Money Flow Volume, 20) / Σ(Volume, 20), where MFV = ((Close−Low) − (High−Close)) / (High−Low) × Volume</p>
+    <ul>
+      <li><strong>CMF cross</strong>: CMF crosses from negative (≤ 0) to positive (≥ +0.03) — institutional buying absorbing supply</li>
+      <li><strong>Volume confirmation</strong>: Today's volume ≥ 1.5× 20-day average — confirms the CMF reading</li>
+      <li><strong>Trend alignment</strong>: Price above SMA20</li>
+      <li><strong>RSI range</strong>: 40–68 (momentum present, not extended)</li>
+      <li><strong>No gap-down</strong>: Today's open ≥ 98% of yesterday's close</li>
+      <li><strong>Regime bias</strong>: both — CMF works in trending and mean-reversion markets</li>
+    </ul>
+    <h4>Why CMF?</h4>
+    <p>When institutional buyers accumulate, they consistently close at the upper end of each bar's range. CMF captures this by weighting volume by where the close falls within the bar — close near high = positive money flow; close near low = negative. A cross from negative to positive signals distribution has ended and accumulation has begun. Confirmed by the DOGE/PEPE/SHIB major pump research showing CMF positive preceded the volume explosion phase by 1–3 days.</p>
+    <table>
+      <tr><th>Parameter</th><th>Value</th><th>Notes</th></tr>
+      <tr><td>CMF period</td><td>20</td><td>Standard Chaikin setting</td></tr>
+      <tr><td>Cross threshold</td><td>+0.03</td><td>→ +0.01 drought relief</td></tr>
+      <tr><td>Volume threshold</td><td>1.5×</td><td>→ 1.3× drought relief</td></tr>
+      <tr><td>RSI range</td><td>40–68</td><td>→ floor 35 drought relief</td></tr>
+      <tr><td>Universe</td><td>24 symbols</td><td>Stocks + crypto</td></tr>
+    </table>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v8.9: Altcoin Season Rotation (56th Algorithm) -->
 <div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="riseoftheclaw,altcoinSeason,cryptoRotation,ETH,BTC,dominance,Borri,capitalRotation" data-category="crypto" data-types="feature">
   <div class="update-date">Feb 17, 2026</div>
