@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v7.0
+KIMI Rise of the Claw - Live Market Scanner v7.1
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -111,6 +111,7 @@ REGIME_BIAS = {
     "rsi-divergence-scout":       "mean_rev",  # v6.4 — RSI divergence (regime-agnostic reversal)
     "crypto-funding-contrarian":  "mean_rev",  # v6.5 — funding rate contrarian (mean-rev in fear)
     "price-accel-scout":          "trend",     # v6.7 — CTA acceleration (trend regime only)
+    "call-surge-scout":           "both",      # v7.1 — call surge fires in any regime
     "adx-trend-scout":            "trend",     # v6.8 — ADX trend confirmation (trend regime)
 }
 
@@ -668,6 +669,18 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v7.1 — Stock-level call volume surge (institutional footprint detector)
+    "call-surge-scout": {
+        "name": "Options Call Volume Surge",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "OptionsCallSurge",
+        # Liquid optionable large-caps where yfinance has reliable chain data
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL", "TSLA",
+            "SPY", "QQQ", "COIN", "MSTR", "NFLX", "UBER",
         ],
     },
     # v6.8 — ADX trend confirmation (Wilder ADX > 25 + DI+ > DI-)
@@ -2057,6 +2070,87 @@ def signal_options_flow(symbol: str, df: pd.DataFrame, all_data: dict, drought: 
     return None, ""
 
 
+def signal_options_call_surge(symbol: str, df: pd.DataFrame, all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v7.1: Stock-level options call volume surge — institutional footprint detector.
+    When a specific stock shows unusual call buying relative to open interest, while
+    the broad market is in fear/neutral, it suggests informed institutional positioning.
+
+    Signal fires when:
+    1. Stock-level call volume > open_interest * 0.25 (high conviction, not just hedges)
+    2. Stock PCR < 0.70 (calls dominating puts for THIS stock)
+    3. RSI < 62 (not already extended — room to run)
+    4. Price within 8% of 52-week high OR above 20d SMA (uptrend or breakout territory)
+    Uses yfinance near-term option chain (same approach as market PCR).
+    """
+    close = df["Close"]
+    if len(close) < 20:
+        return None, ""
+
+    # Only fetch for liquid optionable symbols (yfinance has data for these)
+    _CALL_SURGE_SYMBOLS = {
+        "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        "SPY", "QQQ", "COIN", "MSTR", "NFLX", "UBER",
+    }
+    if symbol not in _CALL_SURGE_SYMBOLS:
+        return None, ""
+
+    try:
+        ticker = yf.Ticker(symbol)
+        expiries = ticker.options
+        if not expiries:
+            return None, ""
+        chain = ticker.option_chain(expiries[0])  # nearest expiry = most liquid
+        calls = chain.calls
+        if calls.empty:
+            return None, ""
+
+        call_vol = float(calls["volume"].fillna(0).sum())
+        call_oi  = float(calls["openInterest"].fillna(0).sum())
+        put_vol  = float(chain.puts["volume"].fillna(0).sum())
+
+        if call_vol <= 0 or call_oi <= 0:
+            return None, ""
+
+        # Call volume surge: volume > 25% of open interest = unusual activity (relax in drought)
+        vol_oi_thresh = max(0.15, 0.25 - drought * 0.02)
+        if call_vol < call_oi * vol_oi_thresh:
+            return None, ""
+
+        # Stock-level PCR — calls dominating puts
+        stock_pcr = (put_vol / call_vol) if call_vol > 0 else 2.0
+        pcr_thresh = 0.70 + drought * 0.05
+        if stock_pcr > pcr_thresh:
+            return None, ""
+
+        # RSI confirmation — not overbought
+        rsi = _rsi(close, 14)
+        if rsi.empty or pd.isna(rsi.iloc[-1]):
+            return None, ""
+        rsi_val = float(rsi.iloc[-1])
+        rsi_cap = 62 + drought * 3
+        if rsi_val > rsi_cap:
+            return None, ""
+
+        # Price structure: above 20d SMA or within 8% of 52-week high
+        sma20 = float(close.rolling(20).mean().iloc[-1])
+        high52 = float(close.rolling(min(252, len(close))).max().iloc[-1])
+        price_now = float(close.iloc[-1])
+        near_high = price_now >= high52 * 0.92
+        above_sma = price_now >= sma20 * 0.99
+
+        if not (near_high or above_sma):
+            return None, ""
+
+        surge_ratio = round(call_vol / max(call_oi, 1) * 100, 1)
+        return "BUY", (
+            f"Call surge: vol/OI={surge_ratio:.1f}% · PCR={stock_pcr:.2f}"
+            f" · RSI={rsi_val:.1f} · {'near 52w high' if near_high else 'above SMA20'}"
+        )
+    except Exception:
+        return None, ""
+
+
 def signal_crypto_funding_contrarian(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """Crypto Funding Rate Contrarian — v6.5.
     Negative perpetual funding rates = shorts paying longs.
@@ -2279,6 +2373,8 @@ SIGNAL_FUNCS = {
     "price-accel-scout":         signal_price_acceleration,          # v6.7 new
     # v6.8 new
     "adx-trend-scout":           signal_adx_trend_filter,            # v6.8 new
+    # v7.1 new
+    "call-surge-scout":          signal_options_call_surge,          # v7.1 new
 }
 
 
@@ -3466,10 +3562,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v7.0")
-    print("  37 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v7.0 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v7.1")
+    print("  38 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v7.1 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now

@@ -272,6 +272,31 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v7.1: Options Call Volume Surge (38th Algorithm) -->
+<div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,optionsFlow,callSurge,openInterest,institutionalSignal,darkPool" data-category="stocks" data-types="feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">v7.1</span>
+    Rise of the Claw v7.1: Options Call Volume Surge — 38th Algorithm (Institutional Footprint)
+  </div>
+  <div class="update-body">
+    <p>v7.1 adds <strong>stock-level options call volume surge detection</strong> as the 38th algorithm. Unlike the existing market-wide PCR signal (which uses aggregate SPY/QQQ fear), this detects unusual institutional call buying on individual stocks — the kind of footprint left by hedge funds and prop desks before a move.</p>
+    <h4>Signal Conditions (all must be true)</h4>
+    <ul>
+      <li><strong>Call volume &gt; 25% of open interest</strong> — real conviction, not routine hedging</li>
+      <li><strong>Stock PCR &lt; 0.70</strong> — calls dominating puts for THIS specific stock</li>
+      <li><strong>RSI &lt; 62</strong> — position not already extended (room to run)</li>
+      <li><strong>Price near 52-week high OR above 20d SMA</strong> — uptrend backdrop for breakout</li>
+    </ul>
+    <h4>Why It Works</h4>
+    <p>When institutions buy large blocks of calls, they leave a footprint in the options market before the stock moves. The "vol/OI ratio" measures urgency — routine hedging barely moves open interest, but aggressive accumulation pushes call volume above 25% of OI. Combined with a low put/call ratio on that specific name, it signals a directional bet, not a hedge.</p>
+    <h4>Data Source</h4>
+    <p>yfinance option chains (same free API used for market PCR). Fetches nearest-term expiry for maximum liquidity and price sensitivity. Universe: 14 optionable large-caps (AAPL, MSFT, NVDA, AMD, META, AMZN, GOOGL, TSLA, SPY, QQQ, COIN, MSTR, NFLX, UBER).</p>
+    <h4>Stats</h4>
+    <p>Total: <strong>38 algorithms</strong> | Pipeline v7.1 | Risk system complete: vol-parity + Kelly + regime stops + adaptive exits</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v7.0: Kelly-Weighted Dynamic Position Sizing -->
 <div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="riseoftheclaw,Kelly,positionSizing,dynamicAllocation,quantFinance,volatilityParity" data-category="stocks" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>
