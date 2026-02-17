@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v5.9
+KIMI Rise of the Claw - Live Market Scanner v6.0
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -2477,6 +2477,86 @@ def compute_intermarket_signals(data: dict) -> dict:
     return result
 
 
+def compute_market_breadth(data: dict) -> dict:
+    """
+    Market Breadth Signal (v6.0): % of tracked stocks above 50d SMA.
+    Breadth > 65% = broad bull (reduce caution, allow fuller positions)
+    Breadth 40-65% = mixed (neutral, no adjustment)
+    Breadth < 40% = narrow bear (broad weakness beneath surface → reduce stock alloc)
+
+    Uses the already-downloaded STOCKS_ETF individual stocks.
+    """
+    above = 0
+    total = 0
+    for sym, df_sym in data.items():
+        if isinstance(sym, str) and sym.startswith("__"):
+            continue
+        if sym.endswith("-USD") or "=X" in sym or sym.startswith("^"):
+            continue   # only stocks/ETFs
+        if not isinstance(df_sym, pd.DataFrame) or "Close" not in df_sym.columns:
+            continue
+        if len(df_sym) < 51:
+            continue
+        try:
+            sma50 = float(df_sym["Close"].rolling(50).mean().iloc[-1])
+            curr  = float(df_sym["Close"].iloc[-1])
+            if not (np.isnan(sma50) or sma50 <= 0):
+                total += 1
+                if curr > sma50:
+                    above += 1
+        except Exception:
+            continue
+
+    breadth_pct = round(above / total * 100, 1) if total > 0 else 50.0
+    if breadth_pct >= 65:
+        signal = "bull"
+        alloc_mult = 1.0
+    elif breadth_pct <= 40:
+        signal = "bear"
+        alloc_mult = 0.85   # 15% reduction in stock allocations
+    else:
+        signal = "neutral"
+        alloc_mult = 1.0
+    return {
+        "breadth_pct": breadth_pct,
+        "above": above,
+        "total": total,
+        "signal": signal,
+        "alloc_mult": alloc_mult,
+    }
+
+
+def compute_correlation_risks(data: dict, symbols: list[str], lookback: int = 20) -> dict[str, dict[str, float]]:
+    """
+    Compute pairwise rolling correlation matrix for a subset of symbols (v6.0).
+    Uses `lookback` days of returns. Only computes pairs that share enough data.
+    Returns: {sym1: {sym2: correlation}} for all pairs.
+    """
+    returns: dict[str, pd.Series] = {}
+    for sym in symbols:
+        df_sym = data.get(sym)
+        if df_sym is not None and "Close" in df_sym.columns and len(df_sym) >= lookback + 1:
+            try:
+                ret = df_sym["Close"].pct_change().dropna()
+                if len(ret) >= lookback:
+                    returns[sym] = ret.iloc[-lookback:]
+            except Exception:
+                pass
+
+    corr_matrix: dict[str, dict[str, float]] = {sym: {} for sym in returns}
+    syms = list(returns.keys())
+    for i, s1 in enumerate(syms):
+        for s2 in syms[i + 1:]:
+            try:
+                c = float(returns[s1].corr(returns[s2]))
+                if not np.isnan(c):
+                    corr_matrix[s1][s2] = round(c, 3)
+                    corr_matrix[s2][s1] = round(c, 3)
+            except Exception:
+                pass
+    return corr_matrix
+
+
 def compute_sector_rankings(data: dict) -> dict[str, int]:
     """
     Sector Relative Strength Rankings (v5.8).
@@ -2570,10 +2650,10 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v5.9")
+    print("KIMI Rise of the Claw - Live Market Scanner v6.0")
     print("  31 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v5.9 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet")
+    print("  v6.0 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
@@ -2755,6 +2835,19 @@ def run_scanner() -> int:
         print(f"  Sector leaders (top 3): {top3}")
         print(f"  Sector laggards (bot 3): {bot3}")
     data["__sector_ranks__"] = sector_ranks  # type: ignore[assignment]
+    print()
+
+    # -----------------------------------------------------------------------
+    # MARKET BREADTH — % stocks above 50d SMA (broad bull vs narrow bear) (v6.0)
+    # -----------------------------------------------------------------------
+    print("Computing market breadth (stocks above 50d SMA)...")
+    breadth = compute_market_breadth(data)
+    breadth_emoji = "📈" if breadth["signal"] == "bull" else ("📉" if breadth["signal"] == "bear" else "➡️")
+    print(f"  {breadth_emoji} Breadth: {breadth['breadth_pct']:.0f}% above 50d SMA "
+          f"({breadth['above']}/{breadth['total']} stocks) — {breadth['signal'].upper()}")
+    if breadth["alloc_mult"] < 1.0:
+        print(f"  ⚠ Breadth bear: stock allocations reduced ×{breadth['alloc_mult']:.2f}")
+    data["__breadth__"] = breadth  # type: ignore[assignment]
     print()
 
     # -----------------------------------------------------------------------
@@ -3042,6 +3135,11 @@ def run_scanner() -> int:
     else:
         vix_stock_mult = 1.0     # normal range
     vol_alloc_stock = int(vol_alloc_stock * vix_stock_mult)
+    # v6.0 Market breadth multiplier — broad bear breadth = reduce stock alloc
+    breadth_data = data.get("__breadth__", {})
+    breadth_mult = float(breadth_data.get("alloc_mult", 1.0)) if isinstance(breadth_data, dict) else 1.0
+    if breadth_mult < 1.0:
+        vol_alloc_stock = int(vol_alloc_stock * breadth_mult)
     if stock_bear:
         print(f"  VOLATILITY SCALE: stock regime BEAR — capping stock allocations to ${vol_alloc_stock:,}")
     if vix_stock_mult < 1.0:
@@ -3238,6 +3336,36 @@ def run_scanner() -> int:
         boost_applied += 1
     if boost_applied:
         print(f"  Convergence boost applied to {boost_applied} picks (+25% for 2 strategies, +50% for 3+)")
+
+    # -----------------------------------------------------------------------
+    # CORRELATION DEDUPLICATION — reduce allocation for highly correlated new picks (v6.0)
+    # -----------------------------------------------------------------------
+    if new_picks_flat:
+        # Collect all currently held symbols across all algos
+        all_held = []
+        for alg in live["algorithms"]:
+            all_held.extend([p["symbol"] for p in alg.get("activePicks", [])])
+
+        # Build correlation matrix for new pick symbols vs held symbols
+        new_syms = list({p["symbol"] for p in new_picks_flat})
+        check_syms = list(set(new_syms + all_held))
+        if len(check_syms) >= 2:
+            corr_matrix = compute_correlation_risks(data, check_syms, lookback=20)
+            corr_dedups = 0
+            for pick in new_picks_flat:
+                sym = pick["symbol"]
+                max_corr = max(
+                    (abs(corr_matrix.get(sym, {}).get(h, 0.0)) for h in all_held if h != sym),
+                    default=0.0
+                )
+                if max_corr > 0.90:
+                    # Highly correlated with existing position — halve allocation
+                    old_alloc = float(pick.get("allocation", ALLOCATION_PER_PICK))
+                    pick["allocation"] = round(old_alloc * 0.5, 2)
+                    pick["corrDedupMax"] = round(max_corr, 3)
+                    corr_dedups += 1
+            if corr_dedups:
+                print(f"  CORRELATION DEDUP: {corr_dedups} picks reduced (>0.90 corr with existing)")
 
     # -----------------------------------------------------------------------
     # TOURNAMENT SCORING — compute and save leaderboard

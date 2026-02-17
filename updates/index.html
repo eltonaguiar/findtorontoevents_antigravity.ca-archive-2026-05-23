@@ -272,6 +272,43 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v6.0: Market Breadth + Correlation Deduplication -->
+<div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,marketBreadth,correlationDedup,portfolioConstruction,riskManagement" data-category="stocks" data-types="feature,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Major</span>
+    Rise of the Claw v6.0: Market Breadth Filter + Correlation Deduplication (Institutional Portfolio Construction)
+  </div>
+  <div class="update-body">
+    <p>v6.0 is the first <strong>portfolio-level risk management</strong> milestone — moving beyond individual signal quality to ensemble-aware capital allocation. Two new systems protect against regime-blind overexposure and redundant correlated bets.</p>
+    <h4>📊 Market Breadth Guard</h4>
+    <p>Computes the percentage of tracked stocks trading above their 50-day SMA in real time. Used as a macro regime multiplier on stock allocation:</p>
+    <table>
+      <tr><th>Breadth</th><th>Signal</th><th>Alloc Multiplier</th></tr>
+      <tr><td>≥ 65%</td><td>📈 Bull</td><td>1.00×</td></tr>
+      <tr><td>40–65%</td><td>➡️ Neutral</td><td>1.00×</td></tr>
+      <tr><td>≤ 40%</td><td>📉 Bear</td><td>0.85×</td></tr>
+    </table>
+    <p>When fewer than 40% of stocks are above their 50d SMA — a condition historically associated with bear markets and corrections — all new stock allocations are reduced by 15% automatically.</p>
+    <h4>🔗 Correlation Deduplication</h4>
+    <p>After signals fire, the scanner computes a pairwise 20-day rolling return correlation matrix across all new picks vs. all currently held positions. Any new pick with <code>&gt;0.90 correlation</code> to an existing open position has its allocation halved:</p>
+    <ul>
+      <li>Prevents betting the same factor twice (e.g., NVDA and AMD both entering on the same MACD signal)</li>
+      <li>Reduces hidden concentration risk in correlated sectors (tech cluster risk)</li>
+      <li><code>corrDedupMax</code> field stored on the pick for audit trail</li>
+      <li>Correlation threshold: 0.90 (only extreme redundancy is penalized)</li>
+    </ul>
+    <h4>Architecture</h4>
+    <ul>
+      <li><code>compute_market_breadth(data)</code> — counts stocks above 50d SMA from pre-downloaded OHLCV</li>
+      <li><code>compute_correlation_risks(data, symbols, lookback=20)</code> — pairwise rolling correlation matrix</li>
+      <li>Both injected into <code>data["__breadth__"]</code> and applied post-signal-scan</li>
+      <li>Correlation matrix built lazily at dedup stage — no extra data downloads</li>
+    </ul>
+    <p>v6.0 brings the system to <strong>31 algorithms</strong> with full portfolio-level risk management: vol targeting, sector RS, market breadth, and correlation deduplication — matching Tier 1 quant fund infrastructure.</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v5.9: Volume Anomaly Detector -->
 <div class="update-entry" style="--dot-color: #ef4444;" data-tags="riseoftheclaw,anomalyDetection,volumeZScore,institutionalAccumulation,microstructure" data-category="stocks" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>
