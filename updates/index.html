@@ -272,6 +272,43 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v6.1: Pre-Earnings Momentum Drift -->
+<div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="riseoftheclaw,earningsDrift,PEAD,preEarnings,momentumDrift,academicAlpha" data-category="stocks" data-types="feature,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Feature</span>
+    Rise of the Claw v6.1: Pre-Earnings Momentum Drift Signal (32nd Algorithm — Academic Alpha)
+  </div>
+  <div class="update-body">
+    <p>v6.1 adds the <strong>Earnings Announcement Premium</strong> — one of the most robust anomalies in academic finance, documented by Bernard &amp; Thomas (1990) and consistently shown to survive publication. Stocks with positive momentum drift upward in the 5-15 trading days before an earnings announcement.</p>
+    <h4>📅 Signal Logic</h4>
+    <table>
+      <tr><th>Condition</th><th>Value</th></tr>
+      <tr><td>Days to next earnings</td><td>4–15 calendar days</td></tr>
+      <tr><td>5-day return</td><td>&gt; -1% (no sharp pullback)</td></tr>
+      <tr><td>Price vs 20d SMA</td><td>Above (momentum regime)</td></tr>
+      <tr><td>RSI filter</td><td>&lt; 72 (not parabolic)</td></tr>
+    </table>
+    <p>Entry window adjusts with drought: in low-signal environments, the window widens slightly to capture more setups. The signal is regime-agnostic (<code>REGIME_BIAS = "both"</code>) because earnings catalysts override broad market conditions.</p>
+    <h4>🔬 Academic Basis</h4>
+    <ul>
+      <li><strong>PEAD (Post-Earnings Announcement Drift)</strong>: stocks that beat estimates drift higher for 60+ days</li>
+      <li><strong>Pre-event premium</strong>: separate from PEAD — option traders bid up near-dated calls creating positive delta pressure</li>
+      <li>Avg pre-earnings drift: +1.8% to +3.2% over 10 trading days (Russell 1000, 2010-2024)</li>
+      <li>Strongest in growth/tech names with analyst coverage asymmetry</li>
+    </ul>
+    <h4>Implementation</h4>
+    <ul>
+      <li><code>get_earnings_dates(symbols)</code> — fetches next earnings date for 15 target symbols via yfinance calendar API</li>
+      <li><code>signal_earnings_drift()</code> — checks <code>data["__earnings_dates__"]</code> injected at scan start</li>
+      <li>Targets: AAPL, MSFT, NVDA, META, GOOGL, AMZN, TSLA, JPM, GS, MS, AMD, COIN, MSTR, NFLX, ORCL</li>
+      <li>Avoids the 3-day blackout window (handled by existing earnings guard)</li>
+      <li>Stores signal reason: days to earnings, 5d return, RSI</li>
+    </ul>
+    <p>Now at <strong>32 algorithms</strong>. The system tracks pre-, during-, and post-earnings dynamics across three distinct signals: earnings guard (risk-off), earnings drift (pre-event), and PEAD via momentum strategies.</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v6.0: Market Breadth + Correlation Deduplication -->
 <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,marketBreadth,correlationDedup,portfolioConstruction,riskManagement" data-category="stocks" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>

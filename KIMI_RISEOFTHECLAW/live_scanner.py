@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v6.0
+KIMI Rise of the Claw - Live Market Scanner v6.1
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -106,6 +106,7 @@ REGIME_BIAS = {
     "intermarket-flow-scout":  "trend",      # v5.3 — risk-on = trend confirmation
     "vwap-reversion-scout":    "mean_rev",   # v5.6 — institutional fair value reversion
     "volume-anomaly-scout":    "both",       # v5.9 — volume anomaly (regime-agnostic)
+    "earnings-drift-scout":    "both",       # v6.1 — pre-earnings drift (regime-agnostic)
 }
 
 # Symbols with high earnings-event risk — excluded within 3 days of earnings
@@ -662,6 +663,18 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v6.1 — Pre-earnings momentum drift (earnings announcement premium)
+    "earnings-drift-scout": {
+        "name": "Pre-Earnings Momentum Drift",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "EarningsDrift",
+        # High-IV mega-cap names with consistent earnings reaction patterns
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "META", "GOOGL", "AMZN", "TSLA",
+            "JPM", "GS", "MS", "AMD", "COIN", "MSTR", "NFLX", "ORCL",
         ],
     },
     # v5.9 — Volume anomaly / institutional accumulation detector
@@ -1407,6 +1420,55 @@ def signal_anomaly_detector(symbol: str, df: pd.DataFrame, _all_data: dict, drou
     return None, ""
 
 
+def signal_earnings_drift(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """Pre-Earnings Momentum Drift — v6.1.
+    Academic: stocks tend to drift 2-5% in the 5-15 trading days BEFORE earnings
+    (earnings announcement premium / PEAD pre-event drift).
+    Entry window: 5-15 days before next earnings date, with positive price momentum.
+    Skip if already in the 3-day blackout window (that's handled by earnings guard).
+    """
+    from datetime import date, timedelta
+    close = df["Close"]
+    if len(close) < 21:
+        return None, ""
+
+    # Check pre-computed earnings dates (injected by run_scanner)
+    earnings_dates = _all_data.get("__earnings_dates__", {})
+    next_ed = earnings_dates.get(symbol)
+    if next_ed is None:
+        return None, ""
+
+    today = date.today()
+    days_to_earnings = (next_ed - today).days
+
+    # Entry window: 5 to 15 calendar days before earnings
+    # Avoid the 3-day blackout (handled by earnings_guard elsewhere)
+    drift_window_near  = 4 + max(0, drought)      # tighten window in drought
+    drift_window_far   = 15 + min(3, drought * 2)
+    if not (drift_window_near <= days_to_earnings <= drift_window_far):
+        return None, ""
+
+    # Momentum filter: 5d return positive and stock above 20d SMA
+    ret_5d = float(close.iloc[-1] / close.iloc[-5] - 1) if len(close) >= 6 else 0.0
+    sma20  = float(close.rolling(20).mean().iloc[-1])
+    momentum_ok = ret_5d > -0.01 and float(close.iloc[-1]) > sma20 * 0.99
+
+    # RSI filter: not overbought (RSI < 72 — allow mild heat but not parabolic)
+    delta  = close.diff()
+    gain   = delta.clip(lower=0).rolling(14).mean()
+    loss   = (-delta.clip(upper=0)).rolling(14).mean()
+    rs     = gain / loss.replace(0, np.nan)
+    rsi    = float((100 - 100 / (1 + rs)).iloc[-1]) if not rs.isna().iloc[-1] else 50.0
+    rsi_ok = rsi < 72.0
+
+    if momentum_ok and rsi_ok:
+        return "BUY", (
+            f"Pre-earnings drift: {days_to_earnings}d to earnings, "
+            f"ret_5d={ret_5d*100:.1f}%, RSI={rsi:.1f} — earnings announcement premium"
+        )
+    return None, ""
+
+
 def signal_vwap_reversion(symbol: str, df: pd.DataFrame, all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """VWAP Reversion: price below 20-day rolling VWAP → institutional support buying.
     Scout: market-microstructure signal — Goldman, Jane Street all buy below VWAP.
@@ -1821,6 +1883,8 @@ SIGNAL_FUNCS = {
     "vwap-reversion-scout":   signal_vwap_reversion,         # v5.6 new
     # v5.9 new
     "volume-anomaly-scout":   signal_anomaly_detector,        # v5.9 new
+    # v6.1 new
+    "earnings-drift-scout":   signal_earnings_drift,           # v6.1 new
 }
 
 
@@ -1902,6 +1966,40 @@ def get_earnings_blacklist() -> set:
         except Exception:
             pass
     return blacklist
+
+
+def get_earnings_dates(symbols: list[str]) -> dict[str, object]:
+    """
+    v6.1: Return {symbol: next_earnings_date} for the given list.
+    Returns None for a symbol if no upcoming date is available.
+    """
+    import yfinance as yf
+    from datetime import date, timedelta
+    today = date.today()
+    result: dict[str, object] = {}
+    for sym in symbols:
+        try:
+            cal = yf.Ticker(sym).calendar
+            if not cal or not isinstance(cal, dict):
+                result[sym] = None
+                continue
+            ed_list = cal.get("Earnings Date", [])
+            if not isinstance(ed_list, list):
+                ed_list = [ed_list]
+            future = []
+            for dt in ed_list:
+                if dt is None:
+                    continue
+                try:
+                    d = dt.date() if hasattr(dt, "date") else date.fromisoformat(str(dt)[:10])
+                    if d >= today:
+                        future.append(d)
+                except Exception:
+                    pass
+            result[sym] = min(future) if future else None
+        except Exception:
+            result[sym] = None
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -2650,10 +2748,10 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v6.0")
-    print("  31 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v6.0 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup")
+    print("KIMI Rise of the Claw - Live Market Scanner v6.1")
+    print("  32 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v6.1 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
@@ -2884,6 +2982,22 @@ def run_scanner() -> int:
         print(f"  Earnings guard active: {', '.join(sorted(earnings_blacklist))} excluded for 3 days")
     else:
         print("  No earnings in 3-day window for watched symbols")
+
+    # v6.1 — Pre-fetch earnings dates for drift algo (shares same API call pattern)
+    earnings_drift_syms = ALGO_DEFS.get("earnings-drift-scout", {}).get("symbols", [])
+    earnings_dates_map  = get_earnings_dates(earnings_drift_syms)
+    upcoming = {s: d for s, d in earnings_dates_map.items() if d is not None}
+    if upcoming:
+        from datetime import date as _date
+        today_d = _date.today()
+        drift_candidates = {s: d for s, d in upcoming.items()
+                            if 4 <= (d - today_d).days <= 18}
+        print(f"  Earnings drift: {len(upcoming)} dates fetched, "
+              f"{len(drift_candidates)} in 4-18d window: "
+              f"{', '.join(f'{s}({d})' for s, d in sorted(drift_candidates.items()))}")
+    else:
+        print("  Earnings drift: no upcoming dates available")
+    data["__earnings_dates__"] = earnings_dates_map  # type: ignore[assignment]
     print()
 
     # -----------------------------------------------------------------------
