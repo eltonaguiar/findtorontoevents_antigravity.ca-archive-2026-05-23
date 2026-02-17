@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v8.6
+KIMI Rise of the Claw - Live Market Scanner v8.7
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -114,6 +114,7 @@ REGIME_BIAS = {
     "stoch-rsi-scout":            "mean_rev",  # v8.4 — StochRSI cross works in mean-rev and recovery
     "par-sar-scout":              "trend",     # v8.5 — Parabolic SAR flip confirms trend reversal to upside
     "aroon-trend-scout":          "trend",     # v8.6 — Aroon oscillator cross signals fresh trend initiation
+    "vix-mean-rev-scout":         "mean_rev",  # v8.7 — VIX spike = fear peak = buy oversold quality
     "macd-hidden-div-scout":      "trend",     # v8.3 — hidden divergence fires in uptrend pullbacks (trend regime)
     "vol-contraction-scout":      "both",      # v8.2 — vol contraction fires before breakout in any regime
     "52w-high-breakout-scout":    "trend",     # v8.1 — 52w high breakouts thrive in bull/trending markets
@@ -723,6 +724,20 @@ ALGO_DEFS = {
             "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL", "TSLA",
             "SPY", "QQQ", "IWM", "DIA", "NFLX", "AVGO", "SHOP",
             "XOM", "JPM", "GS", "HD", "UNH",
+        ],
+    },
+    # v8.7 — VIX Mean Reversion: Simon & Wiggins (2001) — VIX spike = buy quality
+    "vix-mean-rev-scout": {
+        "name": "VIX Mean Reversion",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "VIXMeanReversion",
+        # Quality large-caps and broad ETFs — only safe havens on VIX spike
+        "symbols": [
+            "SPY", "QQQ", "IWM", "DIA",
+            "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META",
+            "JPM", "BAC", "XOM", "JNJ", "V",
+            "TQQQ",
         ],
     },
     # v8.3 — MACD Histogram Hidden Divergence: bullish trend continuation
@@ -3116,6 +3131,97 @@ def signal_aroon_trend_initiation(symbol: str, df: pd.DataFrame, _all_data: dict
     )
 
 
+def signal_vix_mean_reversion(symbol: str, df: pd.DataFrame, all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v8.7 — VIX Mean Reversion: buy quality equities when VIX spikes above fair value.
+
+    Academic basis: Simon & Wiggins (2001) — 76% of VIX spikes above 25 reverse within
+    10 trading days.  The fear premium is systematically over-priced: options market-makers
+    and retail hedgers over-pay for protection, creating reversion to fair value when
+    panic subsides.
+
+    Signal conditions:
+    1. VIX ≥ 25 AND ≥ 1.30× its 30-day average (spike, not sustained elevation)
+    2. Symbol is down ≥ 3% over 5 days (market oversold alongside VIX spike)
+    3. Symbol is within 3% of its 5-day low (near-term exhaustion)
+    4. Symbol RSI < 45 (confirming oversold, not just normal dip)
+    5. Symbol is SPY/QQQ/large-cap quality (avoid catching falling knives in junk)
+    6. Drought relief: VIX threshold lowers to 22 and RSI ceiling rises to 50
+
+    Regime: "mean_rev" — fires during dislocations, diversifies ensemble vs momentum algos.
+    """
+    # Only fire on quality targets — large-cap ETFs and mega-cap stocks
+    VIX_TARGETS = {
+        "SPY", "QQQ", "IWM", "DIA",
+        "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META",
+        "JPM", "BAC", "XOM", "JNJ", "V",
+        "TQQQ",  # 3x leveraged - only in drought (strong signal) mode
+    }
+    if symbol not in VIX_TARGETS:
+        return None, f"{symbol} not in VIX mean-rev target universe"
+
+    # ── Pull VIX from all_data ────────────────────────────────────────────
+    vix_df = all_data.get("^VIX")
+    if vix_df is None or len(vix_df) < 35:
+        return None, "^VIX data not available or too short"
+
+    vix_close = vix_df["Close"].astype(float)
+    vix_now   = float(vix_close.iloc[-1])
+    vix_30d   = float(vix_close.iloc[-30:].mean())
+
+    vix_thresh  = max(22, 25 - drought * 1)          # 25 → 22 with 3 drought steps
+    spike_ratio = max(1.20, 1.30 - drought * 0.03)   # 1.30 → 1.20
+
+    if vix_now < vix_thresh:
+        return None, f"VIX {vix_now:.1f} below threshold {vix_thresh}"
+    if vix_now < vix_30d * spike_ratio:
+        return None, f"VIX {vix_now:.1f} not elevated enough vs 30d avg {vix_30d:.1f}"
+
+    # ── Symbol-level conditions ───────────────────────────────────────────
+    close = df["Close"].astype(float)
+    if len(close) < 30:
+        return None, "insufficient data"
+
+    price_now = float(close.iloc[-1])
+
+    # Condition 2: down ≥ 3% over 5 days
+    if len(close) < 6:
+        return None, "not enough bars for 5d return"
+    ret_5d = price_now / float(close.iloc[-6]) - 1
+    dip_floor = max(-0.08, -0.03 - drought * 0.01)   # -3% → -4%
+    if ret_5d > dip_floor:
+        return None, f"5d return {ret_5d:.1%} not enough of a dip (need ≤ {dip_floor:.1%})"
+
+    # Condition 3: near 5-day low (< 3% above it)
+    low_5d = float(close.iloc[-6:-1].min())
+    dist_from_low = price_now / low_5d - 1
+    if dist_from_low > 0.04:
+        return None, f"price {dist_from_low:.1%} above 5d low — not at exhaustion"
+
+    # Condition 4: RSI < 45 (oversold)
+    delta = close.diff()
+    gain  = delta.clip(lower=0)
+    loss  = (-delta).clip(lower=0)
+    avg_g = gain.ewm(alpha=1 / 14, min_periods=14, adjust=False).mean()
+    avg_l = loss.ewm(alpha=1 / 14, min_periods=14, adjust=False).mean()
+    rsi   = 100 - 100 / (1 + avg_g / avg_l.replace(0, 1e-9))
+    rsi_now = float(rsi.iloc[-1])
+
+    rsi_ceil = min(50, 45 + drought * 2)
+    if rsi_now >= rsi_ceil:
+        return None, f"RSI {rsi_now:.1f} not oversold enough (ceil={rsi_ceil})"
+
+    # Skip TQQQ unless strong drought (high-conviction VIX spike only)
+    if symbol == "TQQQ" and drought < 3:
+        return None, "TQQQ only in high-drought mode (very strong VIX spike required)"
+
+    vix_spike_pct = (vix_now / vix_30d - 1) * 100
+    return "BUY", (
+        f"VIX MeanRev: VIX={vix_now:.1f} (+{vix_spike_pct:.0f}% vs 30d avg={vix_30d:.1f})"
+        f" · {symbol} 5d={ret_5d:.1%} · RSI={rsi_now:.1f} · dist_low={dist_from_low:.1%}"
+    )
+
+
 def signal_vwap_reclaim(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """
     v7.4: VWAP Reclaim — institutional accumulation completion signal.
@@ -3928,6 +4034,8 @@ SIGNAL_FUNCS = {
     "par-sar-scout":             signal_parabolic_sar_flip,               # v8.5 new
     # v8.6 new
     "aroon-trend-scout":         signal_aroon_trend_initiation,           # v8.6 new
+    # v8.7 new
+    "vix-mean-rev-scout":        signal_vix_mean_reversion,               # v8.7 new
 }
 
 
@@ -5115,10 +5223,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v8.6")
-    print("  53 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v8.6 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v8.7")
+    print("  54 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v8.7 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now

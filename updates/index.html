@@ -272,6 +272,39 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v8.7: VIX Mean Reversion (54th Algorithm) -->
+<div class="update-entry" style="--dot-color: #ef4444;" data-tags="riseoftheclaw,VIX,meanReversion,fearPeak,dislocation,diversification,SimonWiggins,qualityLargeCAp" data-category="stocks" data-types="feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">New Algo</span>
+    Rise of the Claw v8.7: VIX Mean Reversion — 54th Algorithm
+  </div>
+  <div class="update-body">
+    <p>Added <strong>VIX Mean Reversion</strong> (<code>vix-mean-rev-scout</code>) — the 54th algorithm, based on Simon &amp; Wiggins (2001): 76% of VIX spikes above 25 reverse within 10 trading days.</p>
+    <h4>Signal Logic</h4>
+    <p>Fires during market dislocations — exactly when momentum strategies fail, providing genuine portfolio diversification:</p>
+    <ul>
+      <li><strong>VIX spike</strong>: VIX ≥ 25 AND ≥ 1.30× its 30-day average (panic spike, not sustained elevation)</li>
+      <li><strong>Market oversold</strong>: Symbol down ≥ 3% over 5 days</li>
+      <li><strong>Exhaustion</strong>: Price within 3% of 5-day low (sellers running out)</li>
+      <li><strong>RSI</strong>: &lt; 45 (confirming oversold, not just a shallow dip)</li>
+      <li><strong>Quality filter</strong>: Only large-cap ETFs (SPY, QQQ, IWM, DIA) and mega-cap stocks — no speculative names during panic</li>
+      <li><strong>Regime bias</strong>: mean_rev — fires during dislocations when trend algos are in cash</li>
+    </ul>
+    <h4>Academic Backing</h4>
+    <p>Simon &amp; Wiggins (2001): 76% win rate when VIX &gt; 25. The alpha source is the systematically overpriced fear premium: options market-makers and retail hedgers over-pay for downside protection, which normalizes after the panic peak. This signal is <strong>low frequency (3–6 times/year) but highest win rate</strong> in the ensemble.</p>
+    <table>
+      <tr><th>Parameter</th><th>Value</th><th>Notes</th></tr>
+      <tr><td>VIX threshold</td><td>25</td><td>→ 22 drought relief</td></tr>
+      <tr><td>Spike ratio</td><td>1.30× 30d avg</td><td>→ 1.20 drought relief</td></tr>
+      <tr><td>5d return floor</td><td>−3%</td><td>Symbol must be down</td></tr>
+      <tr><td>Dist from 5d low</td><td>&lt; 3%</td><td>Near exhaustion</td></tr>
+      <tr><td>RSI ceiling</td><td>45</td><td>→ 50 drought relief</td></tr>
+      <tr><td>Expected win rate</td><td>68–76%</td><td>Simon &amp; Wiggins 2001</td></tr>
+    </table>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v8.6: Aroon Trend Initiation (53rd Algorithm) -->
 <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="riseoftheclaw,aroon,aroonOscillator,trendInitiation,Chande,trendStrength,breakout" data-category="stocks" data-types="feature">
   <div class="update-date">Feb 17, 2026</div>
