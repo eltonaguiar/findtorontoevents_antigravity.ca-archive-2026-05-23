@@ -115,6 +115,49 @@ jobs:
           lftp -f /tmp/lftp_tdote.script
           echo "✅ Upload to tdotevent.ca complete"
 
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Deploy fc/api/.env to GoDaddy (GoDaddy MySQL creds)
+        env:
+          DST_HOST: ${{ secrets.TORONTOEVENT_FTP_HOST }}
+          DST_USER: ${{ secrets.TORONTOEVENT_FTP_USER }}
+          DST_PASS: ${{ secrets.TORONTOEVENT_FTP_PASS }}
+          DB_USER: ${{ secrets.TORONTOEVENT_DB_USER }}
+          DB_PASS: ${{ secrets.TORONTOEVENT_DB_PASS }}
+        run: |
+          python3 - <<'PYEOF'
+          import os, re
+
+          # Base .env from repo (has Discord, Google, Foursquare keys)
+          with open('favcreators/docs/api/.env', 'r') as f:
+              content = f.read()
+
+          db_user = os.environ.get('DB_USER', '')
+          db_pass = os.environ.get('DB_PASS', '')
+
+          # Replace MySQL credentials with GoDaddy-specific values
+          # GoDaddy shared hosting: MySQL is at localhost from PHP
+          content = re.sub(r'^MYSQL_HOST=.*$', 'MYSQL_HOST=localhost', content, flags=re.MULTILINE)
+          content = re.sub(r'^MYSQL_USER=.*$', f'MYSQL_USER={db_user}', content, flags=re.MULTILINE)
+          content = re.sub(r'^MYSQL_PASSWORD=.*$', f'MYSQL_PASSWORD="{db_pass}"', content, flags=re.MULTILINE)
+
+          with open('/tmp/godaddy_fc_env', 'w') as f:
+              f.write(content)
+
+          print(f"✅ GoDaddy fc/api .env prepared (MYSQL_USER={db_user}, host=localhost)")
+          PYEOF
+
+          cat > /tmp/lftp_env_upload.script << LFTPEOF
+          set ftp:ssl-force true
+          set ssl:verify-certificate no
+          open -u "$DST_USER","$DST_PASS" "$DST_HOST"
+          put /tmp/godaddy_fc_env -o fc/api/.env
+          quit
+          LFTPEOF
+          lftp -f /tmp/lftp_env_upload.script
+          echo "✅ fc/api/.env deployed to GoDaddy"
+
       - name: Verify mirrors are live
         run: |
           for URL in "https://torontoevent.net/" "https://tdotevent.ca/"; do
