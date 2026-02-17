@@ -41,7 +41,7 @@ import yfinance as yf
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 DATA_DIR = SCRIPT_DIR / "data"
-PERIOD = "6mo"  # ~126 trading days for indicators needing 60-120 day lookback
+PERIOD = "1y"   # ~252 trading days — needed for 200d SMA, momentum factor, and Tier 1 accuracy
 MAX_PICKS_PER_ALGO = 3
 ALLOCATION_PER_PICK = 2000
 STARTING_CAPITAL = 10000
@@ -277,6 +277,127 @@ ALGO_DEFS = {
             "LTC-USD", "TRX-USD", "ETC-USD", "ATOM-USD", "NEAR-USD",
             "DOGE-USD", "SHIB-USD", "PEPE-USD",
             "SAND-USD", "MANA-USD", "CHZ-USD", "VET-USD", "HBAR-USD",
+        ],
+    },
+    # -----------------------------------------------------------------------
+    # v3 NEW TIER 1 STRATEGIES (world-class expansion)
+    # -----------------------------------------------------------------------
+    "macd-momentum": {
+        "name": "MACD Momentum",
+        "category": "crypto",
+        "tier": "TIER_1",
+        "strategy": "MACDCrossover",
+        # MACD fires ~2-3x/month per symbol — wide crypto coverage
+        "symbols": [
+            "BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+            "ADA-USD", "AVAX-USD", "DOT-USD", "LINK-USD", "MATIC-USD",
+            "DOGE-USD", "SHIB-USD", "PEPE-USD", "NEAR-USD", "ATOM-USD",
+            "LTC-USD", "TRX-USD", "ETC-USD", "BCH-USD", "HBAR-USD",
+        ],
+    },
+    "golden-cross-stocks": {
+        "name": "Golden Cross",
+        "category": "stock",
+        "tier": "TIER_1",
+        "strategy": "GoldenCross",
+        # 50/200 cross — major stocks + ETFs, fires on trend changes
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL",
+            "NFLX", "TSLA", "COIN", "MSTR", "SHOP", "SQ", "PYPL",
+            "SPY", "QQQ", "VTI", "IWM", "ARKK",
+            "JPM", "BAC", "XOM", "CVX", "GLD", "TLT",
+        ],
+    },
+    "momentum-factor": {
+        "name": "12-1 Momentum Factor",
+        "category": "stock",
+        "tier": "TIER_1",
+        "strategy": "MomentumFactor",
+        # Jegadeesh & Titman 1993 — needs 252d (now available with 1y period)
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL",
+            "NFLX", "SHOP", "UBER", "COIN", "TSLA", "MSTR", "SQ",
+            "SPY", "QQQ", "VTI", "IWM", "XLK", "XLE", "XLF", "ARKK",
+            "GLD", "TLT", "JPM", "BAC", "XOM",
+        ],
+    },
+    # -----------------------------------------------------------------------
+    # v3 NEW SCOUT STRATEGIES
+    # -----------------------------------------------------------------------
+    "stoch-rsi-crypto": {
+        "name": "StochRSI Scout",
+        "category": "crypto",
+        "tier": "SCOUT",
+        "strategy": "StochRSI",
+        # Very sensitive — fires frequently on volatile crypto
+        "symbols": [
+            "BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+            "ADA-USD", "AVAX-USD", "DOT-USD", "LINK-USD", "MATIC-USD",
+            "LTC-USD", "TRX-USD", "ATOM-USD", "NEAR-USD",
+            "DOGE-USD", "SHIB-USD", "PEPE-USD", "SAND-USD", "MANA-USD", "VET-USD",
+        ],
+    },
+    "cci-crypto-reversal": {
+        "name": "CCI Reversal Scout",
+        "category": "crypto",
+        "tier": "SCOUT",
+        "strategy": "CCIReversal",
+        # CCI crosses above -100 on meme/alt coins
+        "symbols": [
+            "BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+            "DOGE-USD", "SHIB-USD", "PEPE-USD", "ADA-USD", "AVAX-USD",
+            "LINK-USD", "DOT-USD", "NEAR-USD", "ALGO-USD", "VET-USD",
+            "HBAR-USD", "SAND-USD", "MANA-USD", "CHZ-USD", "ENJ-USD",
+        ],
+    },
+    "williams-r-scout": {
+        "name": "Williams %R Scout",
+        "category": "meme",
+        "tier": "SCOUT",
+        "strategy": "WilliamsR",
+        # High-volatility assets where %R overshoots frequently
+        "symbols": [
+            "DOGE-USD", "SHIB-USD", "PEPE-USD", "SAND-USD", "MANA-USD",
+            "CHZ-USD", "ENJ-USD", "NEAR-USD", "ALGO-USD", "VET-USD",
+            "GME", "AMC", "PLTR", "MARA", "RIOT", "RIVN", "LCID",
+        ],
+    },
+    "donchian-stock-breakout": {
+        "name": "Donchian Breakout",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "DonchianBreakout",
+        # 20-day high breakout — fires in trending markets
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL",
+            "NFLX", "TSLA", "COIN", "MSTR", "SHOP", "UBER", "SQ",
+            "SPY", "QQQ", "IWM", "ARKK",
+            "GME", "AMC", "PLTR", "SOFI", "MARA", "RIOT",
+        ],
+    },
+    "supertrend-crypto": {
+        "name": "Supertrend Scout",
+        "category": "crypto",
+        "tier": "SCOUT",
+        "strategy": "Supertrend",
+        # ATR-based trend signal — fires on significant trend changes
+        "symbols": [
+            "BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+            "ADA-USD", "AVAX-USD", "DOT-USD", "LINK-USD", "MATIC-USD",
+            "DOGE-USD", "SHIB-USD", "NEAR-USD", "ATOM-USD", "LTC-USD",
+        ],
+    },
+    "keltner-bounce": {
+        "name": "Keltner Bounce Scout",
+        "category": "crypto",
+        "tier": "SCOUT",
+        "strategy": "KeltnerBounce",
+        # Keltner channel bounce — adaptive multiplier reduces with drought
+        "symbols": [
+            "BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD",
+            "DOGE-USD", "SHIB-USD", "PEPE-USD", "ADA-USD", "AVAX-USD",
+            "LINK-USD", "DOT-USD", "NEAR-USD", "MATIC-USD",
+            "MARA", "RIOT", "COIN", "TSLA", "NVDA",
         ],
     },
 }
@@ -614,19 +735,217 @@ def signal_volume_spike_detect(symbol: str, df: pd.DataFrame, _all_data: dict) -
     return None, ""
 
 
+# ---------------------------------------------------------------------------
+# v3 Advanced Strategies — World-Class Tournament Edition
+# 9 new signal functions with adaptive drought thresholds
+# ---------------------------------------------------------------------------
+
+def _stoch_rsi(close: pd.Series, rsi_period: int = 14, stoch_period: int = 14) -> tuple[pd.Series, pd.Series]:
+    """Stochastic RSI — returns (K, D) lines (0–100)."""
+    rsi = _rsi(close, rsi_period)
+    rsi_min = rsi.rolling(stoch_period).min()
+    rsi_max = rsi.rolling(stoch_period).max()
+    rng = (rsi_max - rsi_min).replace(0, np.nan)
+    k = ((rsi - rsi_min) / rng) * 100
+    d = k.rolling(3).mean()
+    return k, d
+
+
+def signal_macd_crossover(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """MACD bullish crossover (12-26-9). Tier 1 momentum shift signal."""
+    close = df["Close"]
+    if len(close) < 35:
+        return None, ""
+    ema12 = close.ewm(span=12, adjust=False).mean()
+    ema26 = close.ewm(span=26, adjust=False).mean()
+    macd = ema12 - ema26
+    sig_line = macd.ewm(span=9, adjust=False).mean()
+    hist = macd - sig_line
+    if hist.iloc[-1] > 0 and hist.iloc[-2] <= 0:
+        return "BUY", f"MACD bullish crossover (hist={hist.iloc[-1]:.4f})"
+    # Adaptive: strengthening MACD on drought
+    if drought >= 3 and hist.iloc[-1] > 0 and hist.iloc[-1] > hist.iloc[-2]:
+        return "BUY", f"MACD momentum building [drought={drought}] (hist={hist.iloc[-1]:.4f})"
+    return None, ""
+
+
+def signal_stoch_rsi_scout(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """StochRSI oversold bounce: K rises from oversold zone. Very sensitive — fires frequently."""
+    close = df["Close"]
+    if len(close) < 35:
+        return None, ""
+    k, _d = _stoch_rsi(close)
+    k_val, k_prev = k.iloc[-1], k.iloc[-2]
+    if pd.isna(k_val) or pd.isna(k_prev):
+        return None, ""
+    threshold = min(20 + drought * 3, 35)
+    if k_val < threshold and k_val > k_prev:
+        return "BUY", f"StochRSI oversold bounce: K={k_val:.1f}↑ (threshold≤{threshold})"
+    return None, ""
+
+
+def signal_donchian_breakout(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """Donchian 20-day high breakout with volume confirmation. Trend-following."""
+    close, volume = df["Close"], df["Volume"]
+    if len(close) < 25:
+        return None, ""
+    high_20 = close.iloc[-21:-1].max()
+    vol_avg = volume.iloc[-21:-1].mean()
+    vol_ratio = volume.iloc[-1] / vol_avg if vol_avg > 0 else 0
+    vol_threshold = max(1.5 - drought * 0.1, 1.0)
+    if close.iloc[-1] > high_20 and vol_ratio > vol_threshold:
+        pct = (close.iloc[-1] / high_20 - 1) * 100
+        return "BUY", f"Donchian 20d breakout +{pct:.1f}%, vol {vol_ratio:.1f}x"
+    return None, ""
+
+
+def signal_williams_r(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """Williams %R reversal from oversold (-80 zone). Classic mean-reversion."""
+    close = df["Close"]
+    if len(close) < 15 or "High" not in df.columns or "Low" not in df.columns:
+        return None, ""
+    high, low = df["High"], df["Low"]
+    period = 14
+    high_n = high.rolling(period).max()
+    low_n = low.rolling(period).min()
+    willr = ((high_n - close) / (high_n - low_n).replace(0, np.nan)) * -100
+    val, prev = willr.iloc[-1], willr.iloc[-2]
+    if pd.isna(val) or pd.isna(prev):
+        return None, ""
+    threshold = min(-80 + drought * 3, -70)
+    if prev < threshold and val > threshold:
+        return "BUY", f"Williams %R reversal: {prev:.0f}→{val:.0f} (threshold={threshold})"
+    return None, ""
+
+
+def signal_cci_reversal(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """CCI crosses above -100 from oversold — contrarian reversal signal."""
+    close = df["Close"]
+    if len(close) < 25 or "High" not in df.columns or "Low" not in df.columns:
+        return None, ""
+    high, low = df["High"], df["Low"]
+    typical = (high + low + close) / 3
+    sma_tp = typical.rolling(20).mean()
+    mad = typical.rolling(20).apply(lambda x: np.abs(x - x.mean()).mean())
+    cci = (typical - sma_tp) / (0.015 * mad.replace(0, np.nan))
+    val, prev = cci.iloc[-1], cci.iloc[-2]
+    if pd.isna(val) or pd.isna(prev):
+        return None, ""
+    threshold = min(-100 + drought * 10, -70)
+    if prev < threshold and val > threshold:
+        return "BUY", f"CCI reversal: {prev:.0f}→{val:.0f} (threshold={threshold})"
+    return None, ""
+
+
+def signal_supertrend(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """Supertrend bullish flip — price crosses above ATR-based dynamic support."""
+    close = df["Close"]
+    if len(close) < 25 or "High" not in df.columns or "Low" not in df.columns:
+        return None, ""
+    high, low = df["High"], df["Low"]
+    period, mult = 10, 3.0
+    hl2 = (high + low) / 2
+    tr = pd.concat([high - low, (high - close.shift()).abs(), (low - close.shift()).abs()], axis=1).max(axis=1)
+    atr = tr.rolling(period).mean()
+    upper_b = hl2 + mult * atr
+    lower_b = hl2 - mult * atr
+    direction = [0] * len(close)
+    st = [np.nan] * len(close)
+    for i in range(1, len(close)):
+        if pd.isna(atr.iloc[i]):
+            continue
+        fu = upper_b.iloc[i] if pd.isna(st[i - 1]) or direction[i - 1] != -1 else min(upper_b.iloc[i], st[i - 1])
+        fl = lower_b.iloc[i] if pd.isna(st[i - 1]) or direction[i - 1] != 1 else max(lower_b.iloc[i], st[i - 1])
+        if close.iloc[i] > fu:
+            direction[i] = 1
+            st[i] = fl
+        elif close.iloc[i] < fl:
+            direction[i] = -1
+            st[i] = fu
+        else:
+            direction[i] = direction[i - 1] if direction[i - 1] != 0 else 1
+            st[i] = fl if direction[i] == 1 else fu
+    if len(direction) >= 2 and direction[-1] == 1 and direction[-2] != 1:
+        return "BUY", f"Supertrend bullish flip at {close.iloc[-1]:.4f}"
+    return None, ""
+
+
+def signal_golden_cross(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """50/200 SMA golden cross — institutional-grade trend confirmation."""
+    close = df["Close"]
+    if len(close) < 202:
+        return None, ""
+    sma50 = close.rolling(50).mean()
+    sma200 = close.rolling(200).mean()
+    if sma50.iloc[-1] > sma200.iloc[-1] and sma50.iloc[-2] <= sma200.iloc[-2]:
+        return "BUY", "Golden Cross: SMA50 crossed above SMA200"
+    # Adaptive drought: near-cross approaching from above
+    if drought >= 4:
+        gap_pct = (sma50.iloc[-1] - sma200.iloc[-1]) / sma200.iloc[-1] * 100
+        if 0 < gap_pct < 1.5 and close.iloc[-1] > sma50.iloc[-1]:
+            return "BUY", f"Near-Golden Cross: SMA50/200 gap={gap_pct:.2f}% [drought={drought}]"
+    return None, ""
+
+
+def signal_keltner_bounce(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """Price below lower Keltner Channel with RSI turning up — adaptive volatility mean-rev."""
+    close = df["Close"]
+    if len(close) < 25 or "High" not in df.columns or "Low" not in df.columns:
+        return None, ""
+    high, low = df["High"], df["Low"]
+    period = 20
+    mult = max(2.0 - drought * 0.15, 1.5)
+    ema = close.ewm(span=period, adjust=False).mean()
+    tr = pd.concat([high - low, (high - close.shift()).abs(), (low - close.shift()).abs()], axis=1).max(axis=1)
+    atr = tr.ewm(span=period, adjust=False).mean()
+    lower_kc = ema - mult * atr
+    rsi = _rsi(close, 14)
+    rsi_val, rsi_prev = rsi.iloc[-1], rsi.iloc[-2]
+    if pd.isna(rsi_val) or pd.isna(rsi_prev):
+        return None, ""
+    rsi_threshold = min(40 + drought * 3, 50)
+    if close.iloc[-1] < lower_kc.iloc[-1] and rsi_val < rsi_threshold and rsi_val > rsi_prev:
+        return "BUY", f"Keltner bounce: below KC(mult={mult:.1f}), RSI {rsi_val:.1f}↑"
+    return None, ""
+
+
+def signal_momentum_factor(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """12-1 month momentum factor (Jegadeesh & Titman 1993). Academic Tier 1."""
+    close = df["Close"]
+    if len(close) < 252:
+        return None, ""
+    ret_12_1 = (close.iloc[-21] / close.iloc[-252]) - 1   # skip most recent month
+    ret_3mo = (close.iloc[-1] / close.iloc[-63]) - 1
+    threshold = max(0.10 - drought * 0.02, 0.05)
+    if ret_12_1 > threshold and ret_3mo > 0:
+        return "BUY", f"Momentum factor: 12-1mo={ret_12_1*100:.1f}%, 3mo={ret_3mo*100:.1f}%"
+    return None, ""
+
+
 # Signal function registry
 SIGNAL_FUNCS = {
-    "funding-rate-arb": signal_funding_rate_arb,
-    "pairs-trading": signal_pairs_trading,
-    "betting-against-beta": signal_betting_against_beta,
-    "flash-crash-reversal": signal_flash_crash_reversal,
-    "quality-minus-junk": signal_quality_minus_junk,
+    # --- TIER 1: Academic-backed strategies ---
+    "funding-rate-arb":       signal_funding_rate_arb,
+    "pairs-trading":          signal_pairs_trading,
+    "betting-against-beta":   signal_betting_against_beta,
+    "flash-crash-reversal":   signal_flash_crash_reversal,
+    "quality-minus-junk":     signal_quality_minus_junk,
     "meme-bollinger-mean-rev": signal_bollinger_mean_reversion,
-    "meme-scanner-live": signal_momentum_volume_spike,
-    "penny-tracker-live": signal_volume_breakout,
-    "forex-scanner-live": signal_ma_crossover,
-    "crypto-momentum-scout": signal_rsi_oversold,
-    "volume-spike-scout": signal_volume_spike_detect,
+    "macd-momentum":          signal_macd_crossover,         # v3 new
+    "golden-cross-stocks":    signal_golden_cross,           # v3 new
+    "momentum-factor":        signal_momentum_factor,        # v3 new
+    # --- SCOUT: Supplementary TA signals ---
+    "meme-scanner-live":      signal_momentum_volume_spike,
+    "penny-tracker-live":     signal_volume_breakout,
+    "forex-scanner-live":     signal_ma_crossover,
+    "crypto-momentum-scout":  signal_rsi_oversold,
+    "volume-spike-scout":     signal_volume_spike_detect,
+    "stoch-rsi-crypto":       signal_stoch_rsi_scout,        # v3 new
+    "cci-crypto-reversal":    signal_cci_reversal,           # v3 new
+    "williams-r-scout":       signal_williams_r,             # v3 new
+    "donchian-stock-breakout": signal_donchian_breakout,     # v3 new
+    "supertrend-crypto":      signal_supertrend,             # v3 new
+    "keltner-bounce":         signal_keltner_bounce,         # v3 new
 }
 
 
@@ -675,6 +994,91 @@ def fetch_symbol_data(symbol: str) -> pd.DataFrame | None:
 # ---------------------------------------------------------------------------
 # Main Scanner
 # ---------------------------------------------------------------------------
+
+def compute_tournament(algorithms: list, now: datetime) -> dict:
+    """
+    Score every algorithm and build a ranked tournament leaderboard.
+
+    Score (0-100):
+      40 pts — totalReturn (capped at ±20%, linear mapping)
+      25 pts — win rate on closed picks (0-100%)
+      20 pts — signal activity (having active picks or recent closes)
+      15 pts — consistency (no extended drought)
+    """
+    scored = []
+    for algo in algorithms:
+        total_ret = float(algo.get("totalReturn", 0))          # percent
+        closed = algo.get("closedPicks", [])
+        active = algo.get("activePicks", [])
+        drought = int(algo.get("droughtScans", 0))
+
+        # Win rate
+        wins = sum(1 for p in closed if p.get("pnl", 0) >= 0)
+        win_rate = wins / len(closed) if closed else 0.5       # neutral prior
+
+        # Component scores
+        ret_score = min(max((total_ret + 20) / 40 * 40, 0), 40)   # -20%→0, +20%→40
+        wr_score = win_rate * 25
+        activity_score = min((len(active) / 3) * 15 + (min(len(closed), 5) / 5) * 5, 20)
+        drought_score = max(15 - drought * 1.5, 0)                 # 0 drought → 15, 10 drought → 0
+
+        score = round(ret_score + wr_score + activity_score + drought_score, 1)
+
+        # Status badge
+        if score >= 60:
+            status, badge = "CHAMPION", "trophy"
+        elif score >= 45:
+            status, badge = "RISING", "chart"
+        elif score >= 30:
+            status, badge = "SCANNING", "search"
+        elif drought >= 10:
+            status, badge = "WARNING", "warning"
+        else:
+            status, badge = "PROBATION", "red"
+
+        scored.append({
+            "id": algo["id"],
+            "name": algo.get("name", algo["id"]),
+            "tier": algo.get("tier", "SCOUT"),
+            "category": algo.get("category", ""),
+            "rank": 0,                                             # filled below
+            "score": score,
+            "status": status,
+            "badge": badge,
+            "totalReturn": total_ret,
+            "currentValue": float(algo.get("currentValue", STARTING_CAPITAL)),
+            "activePicks": len(active),
+            "closedPicks": len(closed),
+            "wins": wins,
+            "losses": len(closed) - wins,
+            "winRate": round(win_rate * 100, 1),
+            "droughtScans": drought,
+        })
+
+    scored.sort(key=lambda x: x["score"], reverse=True)
+    for i, s in enumerate(scored):
+        s["rank"] = i + 1
+
+    # Tournament phase label
+    start = datetime(2026, 2, 16, tzinfo=timezone.utc)
+    days_in = (now - start).days
+    if days_in < 7:
+        phase = "Week 1 — Discovery"
+    elif days_in < 30:
+        phase = f"Week {days_in // 7 + 1} — Validation"
+    elif days_in < 90:
+        phase = f"Month {days_in // 30 + 1} — Elimination"
+    else:
+        phase = "Champions League"
+
+    return {
+        "lastUpdated": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "phase": phase,
+        "daysInCompetition": days_in,
+        "totalAlgorithms": len(scored),
+        "rankings": scored,
+    }
+
 
 def load_scan_runs(path: Path, max_runs: int = 100) -> list:
     """Load scan_runs.json, trimmed to max_runs newest entries."""
@@ -825,6 +1229,73 @@ def run_scanner() -> int:
     print(f"  Fetched {len(data)} symbols")
     print()
 
+    # -----------------------------------------------------------------------
+    # EXIT LOGIC — process stop-loss, take-profit, and time exits FIRST
+    # -----------------------------------------------------------------------
+    STOP_LOSS    = -0.08   # -8%
+    TAKE_PROFIT  =  0.15   # +15%
+    MAX_HOLD_DAYS = 30
+
+    total_exits = 0
+    for algo in live["algorithms"]:
+        picks   = algo.get("activePicks", [])
+        closed  = algo.get("closedPicks", [])
+        cash    = float(algo.get("cash", STARTING_CAPITAL))
+        surviving = []
+        for p in picks:
+            sym = p["symbol"]
+            if sym in data:
+                p["currentPrice"] = round(float(data[sym]["Close"].iloc[-1]), 6)
+            entry = p.get("entryPrice") or 0
+            curr  = p.get("currentPrice") or entry
+            alloc = float(p.get("allocation", ALLOCATION_PER_PICK))
+            if entry <= 0:
+                surviving.append(p)
+                continue
+            ret = (curr - entry) / entry
+            try:
+                entry_dt  = datetime.fromisoformat(p.get("entryDate", "").replace("Z", "+00:00"))
+                hold_days = (now - entry_dt).days
+            except Exception:
+                hold_days = 0
+            exit_reason = None
+            if ret >= TAKE_PROFIT:
+                exit_reason = f"TAKE_PROFIT {ret*100:.1f}%"
+            elif ret <= STOP_LOSS:
+                exit_reason = f"STOP_LOSS {ret*100:.1f}%"
+            elif hold_days >= MAX_HOLD_DAYS:
+                exit_reason = f"TIME_EXIT ({hold_days}d)"
+            if exit_reason:
+                pnl  = alloc * ret
+                cash += alloc + pnl
+                closed_pick = {
+                    **p,
+                    "exitDate":   now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "exitReason": exit_reason,
+                    "pnl":        round(pnl, 2),
+                    "returnPct":  round(ret * 100, 2),
+                }
+                closed.append(closed_pick)
+                total_exits += 1
+                print(f"  EXIT [{algo.get('tier','?')}] {algo.get('name','?')}: {sym} {exit_reason}  PnL=${pnl:+.2f}")
+                append_audit(audit_path, {
+                    "timestamp": now.isoformat(), "action": "CLOSE",
+                    "algorithm": algo["id"], "symbol": sym,
+                    "reason": exit_reason, "price": curr, "pnl": round(pnl, 2),
+                })
+            else:
+                surviving.append(p)
+        algo["activePicks"] = surviving
+        algo["closedPicks"] = closed
+        algo["cash"] = round(cash, 2)
+
+    if total_exits:
+        print(f"  Closed {total_exits} positions")
+        print()
+
+    # -----------------------------------------------------------------------
+    # SIGNAL SCANNING — drought-adaptive thresholds
+    # -----------------------------------------------------------------------
     new_picks_flat: list[dict] = []
     signals_found = 0
 
@@ -833,17 +1304,27 @@ def run_scanner() -> int:
         if not algo:
             continue
 
-        spec = ALGO_DEFS.get(algo_id, {})
+        spec    = ALGO_DEFS.get(algo_id, {})
         symbols = spec.get("symbols", [])
-        cash = float(algo.get("cash", STARTING_CAPITAL))
-        picks = algo.get("activePicks", [])
-        held = {p["symbol"] for p in picks}
+        cash    = float(algo.get("cash", STARTING_CAPITAL))
+        picks   = algo.get("activePicks", [])
+        held    = {p["symbol"] for p in picks}
+        drought = int(algo.get("droughtScans", 0))
 
         for symbol in symbols:
             if symbol not in data:
                 continue
             df = data[symbol]
-            signal, reason = func(symbol, df, data)
+            # Pass drought to functions that accept it (v3 strategies)
+            try:
+                import inspect as _inspect
+                sig_params = _inspect.signature(func).parameters
+                if len(sig_params) >= 4:
+                    signal, reason = func(symbol, df, data, drought)
+                else:
+                    signal, reason = func(symbol, df, data)
+            except Exception:
+                signal, reason = func(symbol, df, data)
             if signal != "BUY" or not reason:
                 continue
 
@@ -919,6 +1400,25 @@ def run_scanner() -> int:
 
     if signals_found == 0:
         print("  No entry signals met threshold.")
+
+    # -----------------------------------------------------------------------
+    # DROUGHT TRACKING — increment per-algo dry scan counter
+    # -----------------------------------------------------------------------
+    algo_fired = {p.get("algorithm") for p in new_picks_flat}
+    for algo in live["algorithms"]:
+        if algo["id"] in algo_fired:
+            algo["droughtScans"] = 0
+        else:
+            algo["droughtScans"] = algo.get("droughtScans", 0) + 1
+
+    # -----------------------------------------------------------------------
+    # TOURNAMENT SCORING — compute and save leaderboard
+    # -----------------------------------------------------------------------
+    tournament_path = DATA_DIR / "tournament.json"
+    tournament = compute_tournament(live["algorithms"], now)
+    save_json(tournament_path, tournament)
+    print(f"  Tournament updated: {tournament['phase']} — top algo: "
+          f"{tournament['rankings'][0]['name']} (score={tournament['rankings'][0]['score']})")
 
     # Persist
     live["competition"]["lastUpdated"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")

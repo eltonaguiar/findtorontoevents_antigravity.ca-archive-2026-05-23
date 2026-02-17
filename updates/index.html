@@ -272,6 +272,74 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v3: World-Class Tournament System -->
+<div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,algorithms,trading,crypto,stocks,forex,tournament,machine-learning,backtesting,signals" data-category="trading" data-types="feature,improvement,major">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Major</span>
+    Rise of the Claw v3 — World-Class Tournament System
+  </div>
+  <div class="update-body">
+    <p>Complete overhaul of the <a href="/riseoftheclaw.html">Rise of the Claw</a> algorithmic trading competition system. The platform now competes at institutional grade with 20 algorithms, real exit logic, adaptive thresholds, and a live tournament leaderboard.</p>
+
+    <h4>20 Algorithms (up from 11)</h4>
+    <p>9 new strategies added across all asset classes:</p>
+    <table>
+      <tr><th>Strategy</th><th>Category</th><th>Tier</th><th>Signal Type</th></tr>
+      <tr><td><code>MACD Momentum</code></td><td>Crypto</td><td>TIER 1</td><td>MACD 12-26-9 bullish crossover + adaptive drought</td></tr>
+      <tr><td><code>Golden Cross</code></td><td>Stocks</td><td>TIER 1</td><td>50/200 SMA cross (institutional signal)</td></tr>
+      <tr><td><code>12-1 Momentum Factor</code></td><td>Stocks</td><td>TIER 1</td><td>Jegadeesh &amp; Titman (1993) academic factor</td></tr>
+      <tr><td><code>StochRSI Scout</code></td><td>Crypto</td><td>SCOUT</td><td>K line rising from oversold zone</td></tr>
+      <tr><td><code>CCI Reversal Scout</code></td><td>Crypto/Meme</td><td>SCOUT</td><td>CCI crosses above -100 (oversold reversal)</td></tr>
+      <tr><td><code>Williams %R Scout</code></td><td>Meme/Penny</td><td>SCOUT</td><td>%R reversal from oversold zone</td></tr>
+      <tr><td><code>Donchian Breakout</code></td><td>Stocks</td><td>SCOUT</td><td>20-day high breakout with volume confirmation</td></tr>
+      <tr><td><code>Supertrend Scout</code></td><td>Crypto</td><td>SCOUT</td><td>ATR-based trend flip signal</td></tr>
+      <tr><td><code>Keltner Bounce Scout</code></td><td>Crypto</td><td>SCOUT</td><td>Below lower Keltner channel + RSI turning up</td></tr>
+    </table>
+
+    <h4>Exit Logic — Positions Now Close</h4>
+    <p>Previously, positions were never closed. Now every pick has three exit conditions:</p>
+    <ul>
+      <li><strong>Take Profit:</strong> +15% gain → position closed, cash returned to algorithm</li>
+      <li><strong>Stop Loss:</strong> -8% loss → position closed, limits drawdown</li>
+      <li><strong>Time Exit:</strong> 30 days held → position closed regardless of P&amp;L</li>
+    </ul>
+
+    <h4>Adaptive Drought Thresholds</h4>
+    <p>When an algorithm goes N consecutive scans without firing a signal, thresholds automatically loosen to prevent dead algorithms:</p>
+    <ul>
+      <li>StochRSI: threshold rises from 20 → 35 over 5 dry scans</li>
+      <li>Williams %R: oversold from -80 → -70 over 3 dry scans</li>
+      <li>CCI: threshold from -100 → -70 over 3 dry scans</li>
+      <li>MACD: fires on strengthening histogram (not just crossover) after 3 dry scans</li>
+      <li>Keltner: channel multiplier tightens from 2.0 → 1.5 over 5 dry scans</li>
+    </ul>
+
+    <h4>Tournament Leaderboard</h4>
+    <p>New section on the dashboard ranks all 20 algorithms by composite score:</p>
+    <ul>
+      <li>40% — Total return (maps ±20% to 0-40 pts)</li>
+      <li>25% — Win rate on closed picks</li>
+      <li>20% — Activity (active picks + closed pick history)</li>
+      <li>15% — Consistency (penalizes extended drought)</li>
+    </ul>
+    <p>Status badges: <strong>CHAMPION 🏆</strong> (score ≥ 60) · <strong>RISING 📈</strong> (≥ 45) · <strong>SCANNING 🔍</strong> (≥ 30) · <strong>WARNING ⚠️</strong> (drought ≥ 10) · <strong>PROBATION 🔴</strong></p>
+
+    <h4>Symbol Coverage: 97 Unique Symbols</h4>
+    <p>Up from 24 original symbols. Now scans 219 symbol-algorithm pairs per run across crypto, stocks, ETFs, penny stocks, meme coins, and forex. Data window expanded from 6 months to 1 year for better indicator accuracy.</p>
+
+    <h4>Technical Details</h4>
+    <ul>
+      <li>Data period: <code>6mo</code> → <code>1y</code> (enables 200d SMA, momentum factor)</li>
+      <li>New file: <code>data/tournament.json</code> — live leaderboard state written after every scan</li>
+      <li>New file: <code>js/tournament.js</code> — tournament table renderer</li>
+      <li>Drought counter stored per-algorithm in <code>live_competition.json</code></li>
+      <li>Signal functions accept optional <code>drought: int</code> parameter via inspect</li>
+      <li>Deployment now covers both <strong>findtorontoevents.ca</strong> and <strong>torontoevent.net</strong></li>
+    </ul>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Infrastructure: Backup, Mirror & DB Sync Automation -->
 <div class="update-entry" style="--dot-color: #3b82f6;" data-tags="infrastructure,backup,mirror,database,github-actions,automation,ftp,smtp,devops" data-category="infrastructure" data-types="feature,infrastructure">
   <div class="update-date">Feb 17, 2026</div>
