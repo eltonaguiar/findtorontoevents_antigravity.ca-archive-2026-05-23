@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v6.6
+KIMI Rise of the Claw - Live Market Scanner v6.7
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -110,6 +110,7 @@ REGIME_BIAS = {
     "post-earnings-rev-scout": "mean_rev",  # v6.3 — post-earnings reversion (mean-rev regime)
     "rsi-divergence-scout":       "mean_rev",  # v6.4 — RSI divergence (regime-agnostic reversal)
     "crypto-funding-contrarian":  "mean_rev",  # v6.5 — funding rate contrarian (mean-rev in fear)
+    "price-accel-scout":          "trend",     # v6.7 — CTA acceleration (trend regime only)
 }
 
 # Symbols with high earnings-event risk — excluded within 3 days of earnings
@@ -666,6 +667,19 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v6.7 — Price acceleration detector (CTA-style momentum jerk signal)
+    "price-accel-scout": {
+        "name": "Price Acceleration Detector",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "PriceAcceleration",
+        # Liquid momentum names + ETFs where acceleration has follow-through
+        "symbols": [
+            "SPY", "QQQ", "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN",
+            "GOOGL", "TSLA", "COIN", "MSTR", "ARKK", "SOXX", "XLK",
+            "BTC-USD", "ETH-USD", "SOL-USD",
         ],
     },
     # v6.5 — Crypto funding rate contrarian (negative funding = short squeeze fuel)
@@ -2086,6 +2100,59 @@ def signal_crypto_funding_contrarian(symbol: str, df: pd.DataFrame, _all_data: d
     )
 
 
+def signal_price_acceleration(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """Price Acceleration Detector — v6.7.
+    Detects stocks where the RATE OF RETURN is ACCELERATING (second derivative positive).
+    The 'jerk' signal — not just moving up, but moving up faster each day.
+    Early phase of institutional momentum entry before the move gets crowded.
+    CTAs and trend-following desks (AHL, Winton, Millburn) use acceleration as a filter.
+    """
+    close = df["Close"]
+    if len(close) < 15:
+        return None, ""
+
+    # Compute 5-day rolling returns (velocity)
+    ret5 = close.pct_change(5)
+    if ret5.isna().iloc[-1] or ret5.isna().iloc[-2] or ret5.isna().iloc[-3]:
+        return None, ""
+
+    # Acceleration = change in 5d return between windows
+    vel_now  = float(ret5.iloc[-1])     # current velocity (5d return)
+    vel_prev = float(ret5.iloc[-4])     # velocity 3 days ago
+    vel_old  = float(ret5.iloc[-7]) if len(ret5) >= 8 else float(ret5.iloc[-4])
+
+    # Acceleration: velocity increasing over two successive measurements
+    accel1 = vel_now - vel_prev         # recent acceleration
+    accel2 = vel_prev - vel_old         # prior acceleration
+
+    # Both accelerations must be positive (two consecutive positive second derivatives)
+    accel_thresh = max(0.005 - drought * 0.001, 0.002)  # 0.5% min acceleration
+
+    if accel1 < accel_thresh or accel2 < accel_thresh:
+        return None, ""
+
+    # Must have positive current velocity (direction must be up)
+    if vel_now < 0.01:   # need at least 1% 5d gain
+        return None, ""
+
+    # RSI not overbought (acceleration hasn't already attracted crowding)
+    delta = close.diff()
+    gain  = delta.clip(lower=0).rolling(14).mean()
+    loss  = (-delta.clip(upper=0)).rolling(14).mean()
+    rs    = gain / loss.replace(0, np.nan)
+    rsi   = float((100 - 100 / (1 + rs)).iloc[-1]) if not rs.isna().iloc[-1] else 50.0
+    rsi_cap = 72.0 + drought * 3.0  # cap loosens in drought
+
+    if rsi > rsi_cap:
+        return None, ""
+
+    return "BUY", (
+        f"Price acceleration: vel={vel_now*100:.1f}% (5d), "
+        f"accel1=+{accel1*100:.2f}%, accel2=+{accel2*100:.2f}%, "
+        f"RSI={rsi:.1f} — momentum jerk signal"
+    )
+
+
 # Signal function registry
 SIGNAL_FUNCS = {
     # --- TIER 1: Academic-backed strategies ---
@@ -2134,6 +2201,8 @@ SIGNAL_FUNCS = {
     "rsi-divergence-scout":      signal_rsi_divergence,             # v6.4 new
     # v6.5 new
     "crypto-funding-contrarian": signal_crypto_funding_contrarian,  # v6.5 new
+    # v6.7 new
+    "price-accel-scout":         signal_price_acceleration,          # v6.7 new
 }
 
 
@@ -3174,10 +3243,10 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v6.6")
-    print("  35 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v6.6 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v6.7")
+    print("  36 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v6.7 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now

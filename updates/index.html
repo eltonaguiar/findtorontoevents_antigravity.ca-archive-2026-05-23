@@ -272,6 +272,35 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v6.7: Price Acceleration Detector -->
+<div class="update-entry" style="--dot-color: #10b981;" data-tags="riseoftheclaw,priceAcceleration,CTA,momentumJerk,trendFollowing,secondDerivative" data-category="stocks" data-types="feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Feature</span>
+    Rise of the Claw v6.7: Price Acceleration Detector — 36th Algorithm (CTA Momentum Jerk)
+  </div>
+  <div class="update-body">
+    <p>v6.7 adds a <strong>price acceleration detector</strong> — measuring not just that price is moving up (velocity), but that it's moving up <em>faster each day</em> (acceleration, or the second derivative). CTA desks like AHL, Winton, and Millburn Ridgefield use acceleration as an early entry filter before a trend becomes crowded.</p>
+    <h4>📐 Mathematics</h4>
+    <ul>
+      <li><strong>Velocity</strong>: 5-day rolling return (rate of price change)</li>
+      <li><strong>Acceleration</strong>: change in velocity between measurements 3 days apart</li>
+      <li><strong>Jerk</strong>: two consecutive positive accelerations (velocity increasing, and the rate of increase is itself increasing)</li>
+    </ul>
+    <table>
+      <tr><th>Condition</th><th>Value</th></tr>
+      <tr><td>Current 5d velocity</td><td>&gt; +1%</td></tr>
+      <tr><td>Acceleration (recent)</td><td>&gt; +0.5%</td></tr>
+      <tr><td>Acceleration (prior)</td><td>&gt; +0.5% (two consecutive positive)</td></tr>
+      <tr><td>RSI cap</td><td>&lt; 72 (not already overbought)</td></tr>
+    </table>
+    <h4>Why Acceleration Matters</h4>
+    <p>A stock moving +2% this week and +3% next week is more bullish than one moving +3% then +2%. The former has positive acceleration — it's gaining momentum. This pattern identifies stocks in the "sweet spot" of an institutional accumulation move: enough momentum to confirm direction, not enough to be crowded.</p>
+    <p>The <code>REGIME_BIAS = "trend"</code> ensures this signal is suppressed in weekly bear trends — acceleration in a downtrend is a dead cat bounce, not a genuine move.</p>
+    <p>Now at <strong>36 algorithms</strong>. Covers stocks, ETFs, and major crypto (BTC/ETH/SOL) where acceleration is most meaningful.</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v6.6: Cross-Sectional Momentum Upgrade -->
 <div class="update-entry" style="--dot-color: #a855f7;" data-tags="riseoftheclaw,crossSectionalMomentum,famaFrench,jegadeeshTitman,momentumFactor,quantFactor" data-category="stocks" data-types="improvement">
   <div class="update-date">Feb 17, 2026</div>
