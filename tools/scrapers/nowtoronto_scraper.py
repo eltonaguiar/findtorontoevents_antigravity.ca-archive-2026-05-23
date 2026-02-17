@@ -166,6 +166,12 @@ class NOWTorontoScraper(BaseScraper):
             is_free = "free" in price_text.lower() if price_text else False
             price_display = "Free" if is_free else (price_text or "See Website")
 
+            # Image from HTML card
+            img_el = card.find("img")
+            image_url = ""
+            if img_el:
+                image_url = img_el.get("src", "") or img_el.get("data-src", "") or img_el.get("data-lazy-src", "")
+
             categories, tags = self.categorize_event(title, description)
             event_id = self.generate_event_id(title, parsed_date, self.SOURCE_NAME)
 
@@ -191,6 +197,7 @@ class NOWTorontoScraper(BaseScraper):
                 categories=categories,
                 tags=tags,
                 status="UPCOMING",
+                image=image_url if image_url else None,
             )
         except Exception as e:
             print(f"[{self.SOURCE_NAME}] Error parsing card: {e}")
@@ -270,6 +277,13 @@ class NOWTorontoScraper(BaseScraper):
 
             categories, tags = self.categorize_event(title, description)
 
+            # Extract image from JSON-LD
+            image_url = ev_data.get("image", "")
+            if isinstance(image_url, list) and image_url:
+                image_url = image_url[0]
+            if isinstance(image_url, dict):
+                image_url = image_url.get("url", "")
+
             events.append(ScrapedEvent(
                 id=event_id,
                 title=title,
@@ -289,6 +303,7 @@ class NOWTorontoScraper(BaseScraper):
                 categories=categories,
                 tags=tags,
                 status="UPCOMING",
+                image=image_url if image_url else None,
             ))
 
         # 2) HTML cards (Tribe Events structure)

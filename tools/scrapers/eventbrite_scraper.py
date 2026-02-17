@@ -209,6 +209,7 @@ class EventbriteScraper(BaseScraper):
                 status="UPCOMING",
                 is_multi_day=is_multi,
                 duration_category=duration_cat,
+                image=image_url if image_url else None,
             )
 
             return event

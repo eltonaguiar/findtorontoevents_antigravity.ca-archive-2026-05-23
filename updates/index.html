@@ -340,6 +340,77 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — ALPHA ENGINE v1.0: Forward-Validated Trading System -->
+<div class="update-entry" style="--dot-color: #22c55e;" data-tags="alpha-engine,crypto,forex,stocks,ml,forward-test,auto-tweak" data-category="stocks" data-types="feature" data-commit="06dddff" data-utc="2026-02-17 22:17" data-reason="Built an independent forward-validated trading system (ALPHA ENGINE) with 24 strategies, ML signal ranking, JSON-persisted pick tracking, MFE/MAE analysis, and auto-tweaking TP/SL parameters based on real outcomes. Runs autonomously every 30 minutes via GitHub Actions.">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Major</span>
+    ALPHA ENGINE v1.0 &mdash; Forward-Validated Trading System with Auto-Tweak Loop
+  </div>
+  <div class="update-body">
+    <h4>What It Is</h4>
+    <p>A completely independent, <strong>forward-facing</strong> (not backtested) trading system that generates real BUY/SELL signals with concrete TP and SL levels, tracks them against live market prices, and <strong>auto-tweaks its own parameters</strong> based on real outcomes. Every pick is recorded BEFORE the outcome is known &mdash; identical to real paper trading.</p>
+
+    <h4>24 Research-Backed Strategies</h4>
+    <table>
+      <tr><th>Asset Class</th><th>Strategies</th><th>Key Methods</th></tr>
+      <tr><td><strong>Crypto (12)</strong></td><td>BTC Ichimoku Cloud, BTC 200d SMA Bounce, Fear &amp; Greed Contrarian, Funding Rate Reversal, Wyckoff Accumulation, Smart Money FVG, RSI Hidden Divergence, Breakout + Volume, StochRSI Oversold, Hurst Mean-Reversion, Entropy-Adaptive RSI, CoinGecko Trending</td><td>Hosoda (1969), Wilder (1978), Wyckoff (1930s), ICT SMC</td></tr>
+      <tr><td><strong>Forex (6)</strong></td><td>Carry Trade Momentum, 200d SMA Mean Reversion, JPY Risk-Off Regime, DXY Correlation, Bollinger Squeeze, Session Momentum</td><td>Lustig &amp; Verdelhan (2007), Carry trade literature</td></tr>
+      <tr><td><strong>Equities (6)</strong></td><td>12-1 Month Momentum Factor, Penny Volume Breakout, Meme Social Velocity, Quality + Value Composite, Intermarket Risk-On, Support/Resistance Bounce</td><td>Jegadeesh &amp; Titman (1993), Asness et al. (2019)</td></tr>
+    </table>
+
+    <h4>Forward Validation Loop (runs every 30 min)</h4>
+    <table>
+      <tr><th>Step</th><th>What Happens</th></tr>
+      <tr><td><strong>1. Validate</strong></td><td>Fetches live prices for all open picks. Checks if day high/low crossed TP or SL. Tracks MFE (max favorable excursion) and MAE (max adverse excursion) on every pick, every cycle.</td></tr>
+      <tr><td><strong>2. Record</strong></td><td>Every closed pick records exact PnL, exit reason (TP_HIT, SL_HIT, TRAILING_STOP, TIME_EXPIRY), hold duration, MFE, and MAE. Feeds per-strategy stats: win rate, Sharpe, Sortino, profit factor.</td></tr>
+      <tr><td><strong>3. Auto-Tweak</strong></td><td>After 5+ closed picks per strategy: if &gt;50% hit SL &rarr; widen SL. If &gt;50% expire &rarr; tighten TP. If strategy loses 0/3+ on a symbol &rarr; blacklist. Winning strategies get confidence boosts.</td></tr>
+      <tr><td><strong>4. Generate</strong></td><td>Runs 24 strategies across 51 symbols, ranks with ML (Random Forest), opens new picks with tweaked TP/SL.</td></tr>
+      <tr><td><strong>5. Commit</strong></td><td>All results committed to git (JSON persistence survives GH Actions fresh checkout).</td></tr>
+    </table>
+
+    <h4>Current Live Portfolio (Day 1 &mdash; Forward-Facing)</h4>
+    <table>
+      <tr><th>Type</th><th>Symbol</th><th>Strategy</th><th>Entry</th><th>TP</th><th>SL</th><th>ML Score</th></tr>
+      <tr><td>BUY</td><td>PEPE</td><td>smart_money_fvg</td><td>$4.40e-6</td><td>$5.55e-6 (+26%)</td><td>$3.88e-6 (-12%)</td><td>0.69</td></tr>
+      <tr><td>BUY</td><td>AUDJPY</td><td>carry_trade_momentum</td><td>108.554</td><td>112.79 (+3.9%)</td><td>106.86 (-1.6%)</td><td>0.63</td></tr>
+      <tr><td>SELL</td><td>GBPUSD</td><td>session_momentum</td><td>1.35612</td><td>1.3304 (-1.9%)</td><td>1.3664 (+0.8%)</td><td>0.62</td></tr>
+      <tr><td>BUY</td><td>ATOM</td><td>rsi_hidden_divergence</td><td>$2.239</td><td>$2.628 (+17%)</td><td>$2.044 (-8.7%)</td><td>0.53</td></tr>
+      <tr><td>BUY</td><td>AMC</td><td>support_resistance_bounce</td><td>$1.25</td><td>$1.40 (+12%)</td><td>$1.18 (-5.6%)</td><td>0.61</td></tr>
+      <tr><td>BUY</td><td>ETH</td><td>smart_money_fvg</td><td>$1999.54</td><td>$2447.43 (+22%)</td><td>$1820.39 (-9%)</td><td>0.69</td></tr>
+    </table>
+
+    <h4>How This Differs from Rise of the Claw</h4>
+    <table>
+      <tr><th>Feature</th><th>ALPHA ENGINE</th><th>Rise of the Claw</th></tr>
+      <tr><td>Directory</td><td><code>ALPHA_ENGINE/</code> (independent)</td><td><code>KIMI_RISEOFTHECLAW/</code></td></tr>
+      <tr><td>Strategies</td><td>24 (crypto/forex focus)</td><td>81 (broad coverage)</td></tr>
+      <tr><td>Validation</td><td>Forward-facing only (no backtests)</td><td>Forward + backtest</td></tr>
+      <tr><td>Pick tracking</td><td>JSON committed to git (persists in CI)</td><td>SQLite + JSON</td></tr>
+      <tr><td>Auto-tweaking</td><td>MFE/MAE-based TP/SL optimization</td><td>Tournament elimination</td></tr>
+      <tr><td>Data sources</td><td>yfinance + Binance + CoinGecko + Alt.me</td><td>yfinance + CCXT + CoinGecko + social APIs</td></tr>
+    </table>
+
+    <h4>What Forward-Facing Means</h4>
+    <p><strong>Every pick is opened BEFORE the outcome is known.</strong> Entry price, TP, SL, ML confidence, and strategy are all recorded at signal time. Resolution happens only when live price data confirms a TP/SL hit or time expiry. There is zero look-ahead bias &mdash; this is identical to paper trading with real money. No backtesting is involved in the live system. Historical data is only used to compute indicators (moving averages, RSI, etc.).</p>
+
+    <h4>Autonomous Operation</h4>
+    <p>GitHub Actions workflow runs every 30 minutes. No human intervention required. The system validates, generates, tweaks, and commits all on its own. First 4 successful autonomous cycles completed on Day 1. Expected timeline: first closed picks within 1&ndash;3 days, auto-tweaking kicks in after 5+ closes per strategy (~1&ndash;2 weeks).</p>
+
+    <h4>Technical Architecture</h4>
+    <ul>
+      <li><strong>forward_validator.py</strong> &mdash; Core validation engine: resolves picks against live prices, tracks MFE/MAE, computes per-strategy stats, auto-tweaks parameters</li>
+      <li><strong>scanner.py</strong> &mdash; Signal generation: 24 strategies across 51 symbols, ML ranking with Random Forest</li>
+      <li><strong>config.py</strong> &mdash; All symbols (21 crypto, 10 forex, 20 equities), risk params, strategy params</li>
+      <li><strong>indicators.py</strong> &mdash; 20+ pure technical indicator functions (Ichimoku, RSI, Stoch RSI, MACD, ADX, ATR, Bollinger, Keltner, VWAP, Hurst, Shannon Entropy, FVG, S/R)</li>
+      <li><strong>database.py</strong> &mdash; SQLite for local analysis; JSON for git-committed persistence</li>
+      <li><strong>ml_ranker.py</strong> &mdash; RandomForestClassifier with 18 features, heuristic fallback for cold start</li>
+      <li><strong>auto_tuner.py</strong> &mdash; Strategy evaluation, disable/boost/probation logic</li>
+      <li><strong>.github/workflows/alpha-engine-live.yml</strong> &mdash; Full autonomous workflow with git push retry</li>
+    </ul>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw: v11.0 ML Signal Ranking + Crypto Acceleration + Proven Strategies -->
 <div class="update-entry" style="--dot-color: #a855f7;" data-tags="riseoftheclaw,ml,crypto,forex,signals,acceleration,elimination,sqlite" data-category="riseoftheclaw" data-types="feature,improvement" data-commit="v11.0" data-utc="2026-02-17 22:00" data-reason="Day 1 of live competition — deployed massive new modules to beat institutional firms on crypto/forex: ML signal ranking, pump acceleration detection, proven BUY/TP/SL strategies, social signal integration, SQLite persistence, and auto-elimination.">
   <div class="update-date">Feb 17, 2026</div>

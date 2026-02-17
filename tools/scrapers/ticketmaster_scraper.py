@@ -242,9 +242,16 @@ class TicketmasterScraper(BaseScraper):
                     # Extract URL
                     event_url = event_data.get("url", "")
 
-                    # Extract image
+                    # Extract image (prefer 16:9 ratio, fallback to first)
                     images = event_data.get("images", [])
-                    image_url = images[0].get("url", "") if images else ""
+                    image_url = ""
+                    if images:
+                        for img in images:
+                            if img.get("ratio") == "16_9" and img.get("width", 0) >= 500:
+                                image_url = img.get("url", "")
+                                break
+                        if not image_url:
+                            image_url = images[0].get("url", "")
 
                     # Extract promoter/organizer
                     promoters = event_data.get("promoters", [])
@@ -275,6 +282,7 @@ class TicketmasterScraper(BaseScraper):
                         status="UPCOMING",
                         is_multi_day=is_multi,
                         duration_category=duration_cat,
+                        image=image_url if image_url else None,
                     )
 
                     events.append(event)

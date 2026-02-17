@@ -296,6 +296,7 @@ class ScrapedEvent:
     status: str = "UPCOMING"
     is_multi_day: bool = False
     duration_category: Optional[str] = None  # "single", "short" (2-7), "medium" (8-30), "long" (31+)
+    image: Optional[str] = None  # Thumbnail / hero image URL
     is_recurring: bool = False
     recurrence_pattern: Optional[str] = None  # "weekly", "monthly", etc.
     last_updated: str = ""

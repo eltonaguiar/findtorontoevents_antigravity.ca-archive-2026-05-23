@@ -163,6 +163,13 @@ class _VenueScraperBase(BaseScraper):
 
         categories, tags = self.categorize_event(title, desc)
 
+        # Extract image from JSON-LD
+        image_url = ld.get("image", "")
+        if isinstance(image_url, list) and image_url:
+            image_url = image_url[0]
+        if isinstance(image_url, dict):
+            image_url = image_url.get("url", "")
+
         return ScrapedEvent(
             id=eid,
             title=title,
@@ -183,6 +190,7 @@ class _VenueScraperBase(BaseScraper):
             tags=tags,
             status="UPCOMING",
             is_multi_day=is_multi,
+            image=image_url if image_url else None,
         )
 
     def _html_cards(self, soup, page_url: str) -> List[ScrapedEvent]:
@@ -234,6 +242,12 @@ class _VenueScraperBase(BaseScraper):
                 desc_el = card.find(class_=re.compile(r"desc|summary|excerpt", re.I))
                 desc = desc_el.get_text(strip=True)[:500] if desc_el else ""
 
+                # Image from HTML card
+                img_el = card.find("img")
+                image_url = ""
+                if img_el:
+                    image_url = img_el.get("src", "") or img_el.get("data-src", "") or img_el.get("data-lazy-src", "")
+
                 categories, tags = self.categorize_event(title, desc)
 
                 events.append(ScrapedEvent(
@@ -254,6 +268,7 @@ class _VenueScraperBase(BaseScraper):
                     categories=categories,
                     tags=tags,
                     status="UPCOMING",
+                    image=image_url if image_url else None,
                 ))
             except Exception:
                 continue

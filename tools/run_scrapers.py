@@ -46,7 +46,7 @@ def normalize_multiday_fields(event):
 
     This is critical because:
       - Scraped events use snake_case (is_multi_day, end_date, duration_category)
-      - Legacy AllEvents.in / UI events use camelCase (isMultiDay, endDate)
+      - Legacy / UI events may use camelCase (isMultiDay, endDate)
       - The React UI checks BOTH: event.is_multi_day || event.isMultiDay
       - detect_multiday.js sets isMultiDay (camelCase only)
     """
@@ -143,6 +143,113 @@ def is_duplicate(event, existing_events):
     return False
 
 
+def enrich_images(events, max_fetches=100, delay=0.5):
+    """Fetch og:image for events that have a URL but no image.
+
+    Visits the event page, looks for og:image meta tag, JSON-LD image,
+    or the first large <img> on the page.  Respects rate limiting.
+    """
+    import time
+    import requests
+    from bs4 import BeautifulSoup
+
+    session = requests.Session()
+    session.headers.update({
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                      "AppleWebKit/537.36 (KHTML, like Gecko) "
+                      "Chrome/120.0.0.0 Safari/537.36",
+    })
+
+    no_image = [e for e in events if not e.get("image") and e.get("url")]
+    print(f"\n{'='*60}")
+    print(f"IMAGE ENRICHMENT: {len(no_image)} events without images")
+    print('='*60)
+
+    if not no_image:
+        return events
+
+    fetched = 0
+    enriched = 0
+    skipped_domains = set()
+
+    for event in no_image:
+        if fetched >= max_fetches:
+            print(f"  Reached max fetches ({max_fetches}), stopping enrichment")
+            break
+
+        url = event.get("url", "")
+        if not url or not url.startswith("http"):
+            continue
+
+        # Skip URLs that are unlikely to have useful og:image
+        skip_patterns = ["toronto.ca", "google.com", "notion.so"]
+        if any(p in url for p in skip_patterns):
+            continue
+
+        try:
+            time.sleep(delay)
+            resp = session.get(url, timeout=10, allow_redirects=True)
+            fetched += 1
+
+            if resp.status_code != 200:
+                continue
+
+            soup = BeautifulSoup(resp.text, "html.parser")
+            image_url = ""
+
+            # 1) og:image meta tag (most reliable)
+            og = soup.find("meta", property="og:image")
+            if og and og.get("content"):
+                image_url = og["content"]
+
+            # 2) twitter:image meta tag
+            if not image_url:
+                tw = soup.find("meta", attrs={"name": "twitter:image"})
+                if tw and tw.get("content"):
+                    image_url = tw["content"]
+
+            # 3) JSON-LD image field
+            if not image_url:
+                import json as _json
+                for script in soup.find_all("script", type="application/ld+json"):
+                    try:
+                        ld = _json.loads(script.string or "{}")
+                        items = ld if isinstance(ld, list) else [ld]
+                        for item in items:
+                            if item.get("@type") in ("Event", "SocialEvent", "MusicEvent"):
+                                img = item.get("image", "")
+                                if isinstance(img, list) and img:
+                                    img = img[0]
+                                if isinstance(img, dict):
+                                    img = img.get("url", "")
+                                if img:
+                                    image_url = img
+                                    break
+                    except Exception:
+                        continue
+                    if image_url:
+                        break
+
+            if image_url:
+                event["image"] = image_url
+                enriched += 1
+
+            if fetched % 20 == 0:
+                print(f"  Progress: {fetched}/{min(len(no_image), max_fetches)} fetched, {enriched} enriched")
+
+        except Exception as e:
+            continue
+
+    print(f"  Enrichment complete: fetched {fetched} pages, enriched {enriched} events")
+
+    # Image stats
+    total_with = sum(1 for e in events if e.get("image"))
+    total = len(events)
+    print(f"  Image coverage: {total_with}/{total} ({total_with/total*100:.1f}%)")
+
+    return events
+
+
 def main():
     parser = argparse.ArgumentParser(description="Run Toronto event scrapers")
     parser.add_argument("--output", "-o", default="events.json",
@@ -151,6 +258,10 @@ def main():
                         help="Print stats without writing")
     parser.add_argument("--backup", action="store_true", default=True,
                         help="Create backup before merging (default: true)")
+    parser.add_argument("--enrich-images", action="store_true", default=True,
+                        help="Fetch og:image for events missing thumbnails (default: true)")
+    parser.add_argument("--max-image-fetches", type=int, default=100,
+                        help="Max pages to fetch for image enrichment (default: 100)")
     args = parser.parse_args()
 
     print("=" * 60)
@@ -226,6 +337,10 @@ def main():
     print(f"\n  All sources ({len(all_sources)}):")
     for s, count in sorted(all_sources.items(), key=lambda x: -x[1]):
         print(f"    {s}: {count}")
+
+    # Image enrichment: fetch og:image for events without thumbnails
+    if args.enrich_images and not args.dry_run:
+        merged = enrich_images(merged, max_fetches=args.max_image_fetches)
 
     if not args.dry_run:
         save_events(merged, args.output)

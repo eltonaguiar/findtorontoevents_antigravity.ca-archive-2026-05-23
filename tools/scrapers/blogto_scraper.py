@@ -145,6 +145,12 @@ class BlogTOScraper(BaseScraper):
             is_free = "free" in price_text.lower() if price_text else False
             price_display = "Free" if is_free else (price_text or "See Website")
 
+            # Image from HTML card
+            img_el = card.find("img")
+            image_url = ""
+            if img_el:
+                image_url = img_el.get("src", "") or img_el.get("data-src", "") or img_el.get("data-lazy-src", "")
+
             # Categorize
             categories, tags = self.categorize_event(title, description)
 
@@ -168,6 +174,7 @@ class BlogTOScraper(BaseScraper):
                 categories=categories,
                 tags=tags,
                 status="UPCOMING",
+                image=image_url if image_url else None,
             )
         except Exception as e:
             print(f"[{self.SOURCE_NAME}] Error parsing event card: {e}")
@@ -208,6 +215,15 @@ class BlogTOScraper(BaseScraper):
                                 result["lat"] = geo.get("latitude")
                                 result["lng"] = geo.get("longitude")
 
+                        # Image
+                        img = item.get("image", "")
+                        if isinstance(img, list) and img:
+                            img = img[0]
+                        if isinstance(img, dict):
+                            img = img.get("url", "")
+                        if img:
+                            result["image"] = img
+
                         offers = item.get("offers") or {}
                         if isinstance(offers, list) and offers:
                             offers = offers[0]
@@ -222,6 +238,12 @@ class BlogTOScraper(BaseScraper):
                         break
                 except (json.JSONDecodeError, TypeError):
                     continue
+
+            # Fallback: og:image meta tag
+            if not result.get("image"):
+                og_img = soup.find("meta", property="og:image")
+                if og_img and og_img.get("content"):
+                    result["image"] = og_img["content"]
 
             return result if result else None
 
@@ -333,6 +355,13 @@ class BlogTOScraper(BaseScraper):
                     except (ValueError, TypeError):
                         pass
 
+                # Extract image from JSON-LD
+                image_url = ev_data.get("image", "")
+                if isinstance(image_url, list) and image_url:
+                    image_url = image_url[0]
+                if isinstance(image_url, dict):
+                    image_url = image_url.get("url", "")
+
                 event = ScrapedEvent(
                     id=event_id,
                     title=title,
@@ -354,6 +383,7 @@ class BlogTOScraper(BaseScraper):
                     status="UPCOMING",
                     is_multi_day=is_multi,
                     duration_category=duration_cat,
+                    image=image_url if image_url else None,
                 )
                 all_events.append(event)
 
@@ -433,6 +463,7 @@ class BlogTOScraper(BaseScraper):
                     categories=categories,
                     tags=tags,
                     status="UPCOMING",
+                    image=detail.get("image") or None,
                 )
                 all_events.append(event)
                 detail_count += 1

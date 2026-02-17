@@ -668,6 +668,7 @@ class MeetupScraper(BaseScraper):
                     status="UPCOMING",
                     is_multi_day=is_multi,
                     duration_category=duration_cat,
+                    image=image if image else None,
                 )
 
                 events.append(event)
