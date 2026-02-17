@@ -4790,12 +4790,7 @@ SIGNAL_FUNCS = {
     "cal-effect-crypto-scout":   signal_calendar_effect_crypto,           # v9.2 new
     # v9.5 new
     "stocktwits-bull-scout":     signal_stocktwits_bull_surge,            # v9.5 new
-    # v9.7 new
-    "opex-momentum-scout":       signal_opex_week_momentum,               # v9.7 new
-    # v9.8 new
-    "deribit-crypto-contrarian": signal_deribit_crypto_contrarian,        # v9.8 new
-    # v9.9 new
-    "apewisdom-momentum-scout":  signal_apewisdom_mention_momentum,       # v9.9 new
+    # v9.7/v9.8/v9.9 entries appended below after their function definitions
 }
 
 
@@ -5252,6 +5247,12 @@ def signal_deribit_crypto_contrarian(
             f"RSI={rsi:.1f} | ret5d={ret5:.1f}% pullback | IV={mark_iv:.0f}%"
         ),
     }, None
+
+
+# Register v9.7-v9.9 signal functions (defined above, after SIGNAL_FUNCS literal)
+SIGNAL_FUNCS["opex-momentum-scout"]       = signal_opex_week_momentum          # v9.7
+SIGNAL_FUNCS["deribit-crypto-contrarian"] = signal_deribit_crypto_contrarian   # v9.8
+SIGNAL_FUNCS["apewisdom-momentum-scout"]  = signal_apewisdom_mention_momentum  # v9.9
 
 
 # ---------------------------------------------------------------------------
