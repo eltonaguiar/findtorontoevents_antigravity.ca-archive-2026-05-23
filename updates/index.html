@@ -272,6 +272,31 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v4.3: Volatility-Scaled Allocation (Risk Parity) -->
+<div class="update-entry" style="--dot-color: #ef4444;" data-tags="riseoftheclaw,riskManagement,volatility,allocation,riskParity,bearMarket,positionSizing" data-category="stocks" data-types="feature,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Update</span>
+    Rise of the Claw v4.3: Volatility-Scaled Allocation (Risk Parity)
+  </div>
+  <div class="update-body">
+    <p>Position sizes now automatically scale down during bear markets — a core principle of <strong>risk parity</strong> used by institutional funds like Bridgewater's All Weather portfolio.</p>
+
+    <h4>Volatility Scaling Rules</h4>
+    <table>
+      <tr><th>Detected Regime</th><th>Category</th><th>Allocation</th><th>Reduction</th></tr>
+      <tr><td>Stock BEAR (SPY: high vol + below 200d SMA)</td><td>Stocks, ETFs, Forex, Penny</td><td>$1,200</td><td>-40%</td></tr>
+      <tr><td>Crypto BEAR (BTC: -15%+ or high vol)</td><td>Crypto, Meme coins</td><td>$1,300</td><td>-35%</td></tr>
+      <tr><td>BULL or NEUTRAL</td><td>All categories</td><td>$2,000</td><td>0%</td></tr>
+    </table>
+
+    <h4>Why This Matters</h4>
+    <p>During bear markets, volatility is typically 2-3x higher than normal. Maintaining the same position size means you're taking significantly more risk. By reducing position sizes proportionally, we maintain roughly constant <em>risk-adjusted</em> exposure across market conditions. This prevents catastrophic drawdowns during market crashes while keeping the system fully operational.</p>
+
+    <p>The scaling is applied per-category: stock strategies use the stock regime, crypto/meme strategies use the crypto regime. Forex strategies (which are inherently low-volatility) use the stock regime as their reference.</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw Backtest Engine v3: Regime-Performance Breakdown -->
 <div class="update-entry" style="--dot-color: #22c55e;" data-tags="riseoftheclaw,backtest,regime,performance,breakdown,bull,bear,neutral,v3" data-category="stocks" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>
