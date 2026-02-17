@@ -272,6 +272,35 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v10.1: Intraday prices + shorter max_hold for faster tournament cycling -->
+<div class="update-entry" style="--dot-color: #38bdf8;" data-tags="riseoftheclaw,intraday,maxHold,tournamentCycling,exitLogic,priceRefresh,yfinance,5min,operationalFix" data-category="stocks" data-types="improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-improvement">Improvement</span>
+    Rise of the Claw v10.1 — Intraday Price Refresh + Faster Tournament Cycling
+  </div>
+  <div class="update-body">
+    <p>Operational fix addressing two root causes of the tournament having no closed picks and no ranking data after its first day of live operation.</p>
+
+    <h4>Problem: tournament picks were stuck open indefinitely</h4>
+    <p>With <code>max_hold=30 days</code> for stocks and crypto, and stop/TP thresholds at ±8-15%, the tournament could not produce any closed picks (and therefore no Sortino/WinRate/Drawdown scores to rank on) for weeks. Additionally, <code>currentPrice</code> was always set from the daily <code>Close.iloc[-1]</code> — returning Friday's close even on Tuesday pre-market — so PnL showed 0% for hours after picks were opened.</p>
+
+    <h4>Fix 1: Intraday price refresh (<code>fetch_latest_price()</code>)</h4>
+    <p>Before the exit check loop, a new function fetches <code>period="2d", interval="5m"</code> for every symbol with an open position. This gives a price that is minutes rather than 6-8 hours old. The intraday price takes priority; daily close is the fallback. Crypto (BTC, ETH, SOL) benefits most — 24/7 markets were showing stale prices during off-hours.</p>
+
+    <h4>Fix 2: Shortened max_hold windows</h4>
+    <table>
+      <tr><th>Category</th><th>Before</th><th>After</th></tr>
+      <tr><td>stock</td><td>30 days</td><td>10 days</td></tr>
+      <tr><td>crypto</td><td>20 days</td><td>7 days</td></tr>
+      <tr><td>meme</td><td>14 days</td><td>5 days</td></tr>
+      <tr><td>penny</td><td>15 days</td><td>7 days</td></tr>
+      <tr><td>forex</td><td>30 days</td><td>10 days</td></tr>
+    </table>
+    <p>Picks that neither hit stop nor take-profit will now time-exit within 5-10 trading days, guaranteeing tournament data flows and algorithms can be ranked and eliminated on a weekly cycle rather than monthly.</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v10.0: Scoring Formula Upgrade (Sortino fix + streak consistency) -->
 <div class="update-entry" style="--dot-color: #a855f7;" data-tags="riseoftheclaw,sortino,calmar,consistency,streakScore,scoringFormula,riskAdjusted,semiVariance,Sortino1994,drawdown" data-category="stocks" data-types="improvement">
   <div class="update-date">Feb 17, 2026</div>

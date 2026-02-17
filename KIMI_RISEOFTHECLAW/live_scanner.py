@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v10.0
+KIMI Rise of the Claw - Live Market Scanner v10.1
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -50,12 +50,14 @@ STARTING_CAPITAL = 10000
 
 # Per-category risk parameters — wider stops for volatile assets
 # category → (stop_loss_pct, take_profit_pct, max_hold_days)
+# v10.1: max_hold shortened to accelerate tournament cycling:
+#   stock 30→10d, crypto 20→7d, meme 14→5d, penny 15→7d, forex 30→10d
 CATEGORY_RISK = {
-    "crypto":  (-0.12, 0.25, 20),   # crypto: wider volatility bands
-    "meme":    (-0.18, 0.40, 14),   # meme coins: very wide — they can 2x or crash
-    "penny":   (-0.12, 0.25, 15),   # penny stocks: wide for squeeze plays
-    "forex":   (-0.03, 0.06, 30),   # forex: tight — FX moves slowly
-    "stock":   (-0.08, 0.15, 30),   # default stocks
+    "crypto":  (-0.12, 0.25,  7),   # crypto: 7d — moves fast, 24/7
+    "meme":    (-0.18, 0.40,  5),   # meme: 5d — pump/dump cycles are short
+    "penny":   (-0.12, 0.25,  7),   # penny: 7d — squeeze plays resolve quickly
+    "forex":   (-0.03, 0.06, 10),   # forex: 10d — tighter window, slow mover
+    "stock":   (-0.08, 0.15, 10),   # stock: 10d — forces weekly tournament cycles
 }
 
 # Trailing stop parameters — activates when position +TRAIL_ACTIVATE_PCT in profit
@@ -4836,6 +4838,28 @@ def fetch_symbol_data(symbol: str) -> pd.DataFrame | None:
         return None
 
 
+def fetch_latest_price(symbol: str) -> float | None:
+    """
+    v10.1 — Fetch the most recent trade price using 5-min intraday data.
+
+    Uses period="1d", interval="5m" which returns today's bars (or last
+    trading day's bars if market is closed). This is ~6–8h fresher than the
+    daily Close used in the main OHLCV fetch, allowing accurate intraday PnL
+    and stop/TP evaluation during market hours.
+
+    Falls back to None on any error — callers should keep the last known price.
+    """
+    try:
+        ticker = yf.Ticker(symbol)
+        df = ticker.history(period="2d", interval="5m", auto_adjust=True)
+        if df is None or df.empty:
+            return None
+        last_close = float(df["Close"].dropna().iloc[-1])
+        return last_close if last_close > 0 else None
+    except Exception:
+        return None
+
+
 # ---------------------------------------------------------------------------
 # Earnings Guard
 # ---------------------------------------------------------------------------
@@ -6601,10 +6625,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v10.0")
+    print("KIMI Rise of the Claw - Live Market Scanner v10.1")
     print("  63 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v10.0 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + StreakCons(10) + Regime(±5) + WF(±10) + DivBonus(±8)")
-    print("  v10.0 changes: Sortino semi-variance fix (Sortino & Price 1994) + streak-based Consistency + Calmar in JSON")
+    print("  v10.1 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + StreakCons(10) + Regime(±5) + WF(±10) + DivBonus(±8)")
+    print("  v10.1 changes: 5-min intraday price refresh (fetch_latest_price) + shorter max_hold (stock 10d, crypto 7d, meme 5d)")
     print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | CMF | WhaleProxy | CalEffect | STSentiment | OPEXMom | DeribitContrarian | ApeWisdom | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
@@ -6968,6 +6992,28 @@ def run_scanner() -> int:
     print()
 
     # -----------------------------------------------------------------------
+    # v10.1: Intraday price refresh for active picks
+    # Fetches 5-min bars (period="2d") for every symbol that has an open
+    # position. This gives a price that is minutes rather than hours old,
+    # allowing stops and TPs to fire correctly during market hours and for
+    # 24/7 assets (crypto) at any time. Falls back to daily close if fetch fails.
+    # -----------------------------------------------------------------------
+    active_syms: set[str] = set()
+    for algo in live["algorithms"]:
+        for p in algo.get("activePicks", []):
+            sym = p.get("symbol")
+            if sym:
+                active_syms.add(sym)
+
+    intraday_prices: dict[str, float] = {}
+    if active_syms:
+        print(f"  Refreshing intraday prices for {len(active_syms)} active symbols...")
+        for sym in sorted(active_syms):
+            price = fetch_latest_price(sym)
+            if price is not None:
+                intraday_prices[sym] = price
+
+    # -----------------------------------------------------------------------
     # EXIT LOGIC — category-aware stop-loss/take-profit/max-hold
     # -----------------------------------------------------------------------
     total_exits = 0
@@ -6987,7 +7033,10 @@ def run_scanner() -> int:
         )
         for p in picks:
             sym = p["symbol"]
-            if sym in data:
+            # v10.1: prefer fresh intraday price; fall back to daily close
+            if sym in intraday_prices:
+                p["currentPrice"] = round(intraday_prices[sym], 6)
+            elif sym in data:
                 p["currentPrice"] = round(float(data[sym]["Close"].iloc[-1]), 6)
             entry = p.get("entryPrice") or 0
             curr  = p.get("currentPrice") or entry
