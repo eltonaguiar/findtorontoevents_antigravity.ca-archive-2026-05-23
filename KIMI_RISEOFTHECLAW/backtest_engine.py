@@ -529,6 +529,23 @@ def sig_bollinger_squeeze(df: pd.DataFrame, **_) -> np.ndarray:
     return ~squeeze & prev_squeeze & momentum_up
 
 
+def sig_meme_velocity(df: pd.DataFrame, **_) -> np.ndarray:
+    """Meme Velocity: 5d return >12% + acceleration + volume 3x = pump onset."""
+    c = df["Close"].values
+    v = df["Volume"].values
+    n = len(c)
+    if n < 25: return np.zeros(n, bool)
+    prev5     = np.roll(c, 5)
+    prev3     = np.roll(c, 3)
+    ret_5     = np.where(prev5 > 0, (c - prev5) / prev5, 0.0)
+    ret_3     = np.where(prev3 > 0, (c - prev3) / prev3, 0.0)
+    vol_avg   = _sma_v(v.astype(float), 20)
+    vol_ratio = np.where(vol_avg > 0, v / vol_avg, 0.0)
+    rsi       = _rsi_v(c, 14)
+    accel     = ret_3 > ret_5 * 0.5
+    return (ret_5 > 0.12) & accel & (vol_ratio > 3.0) & (rsi < 85)
+
+
 # ---------------------------------------------------------------------------
 # Strategy definitions — mirrors ALGO_DEFS in live_scanner.py
 # ---------------------------------------------------------------------------
@@ -561,6 +578,7 @@ STRAT_DEFS: dict[str, dict] = {
     "gap-and-go-stocks":       {"name":"Gap-and-Go Breakout",      "tier":"SCOUT", "cat":"penny","syms":["GME","AMC","MARA","RIOT","RIVN","LCID","NVAX","BNGO","XPEV","NIO","PLTR","SOFI","TSLA","NVDA","AMD","COIN","MSTR","DOGE-USD","SHIB-USD","PEPE-USD","FLOKI-USD"], "fn":sig_gap_and_go},
     "ema-ribbon":              {"name":"EMA Ribbon (8/13/21/34/55)","tier":"TIER_1","cat":"stock","syms":["AAPL","MSFT","NVDA","AMD","META","AMZN","GOOGL","NFLX","TSLA","COIN","MSTR","SHOP","SQ","UBER","SPY","QQQ","VTI","IWM","ARKK","SOXX","XBI","BTC-USD","ETH-USD","SOL-USD","BNB-USD","AVAX-USD","DOGE-USD","SHIB-USD"], "fn":sig_ema_ribbon},
     "bollinger-squeeze":       {"name":"Bollinger Squeeze Breakout","tier":"TIER_1","cat":"crypto","syms":["BTC-USD","ETH-USD","SOL-USD","BNB-USD","XRP-USD","ADA-USD","AVAX-USD","DOT-USD","LINK-USD","MATIC-USD","DOGE-USD","SHIB-USD","PEPE-USD","FLOKI-USD","MARA","RIOT","TSLA","NVDA","COIN","SPY","QQQ","SOXX","XBI"], "fn":sig_bollinger_squeeze},
+    "meme-velocity":           {"name":"Meme Velocity Pump Detector","tier":"TIER_1","cat":"meme","syms":["DOGE-USD","SHIB-USD","PEPE-USD","FLOKI-USD","BONK-USD","SAND-USD","MANA-USD","CHZ-USD","ENJ-USD","GME","AMC","MARA","RIOT","NVAX","BNGO","SPCE","RIVN"], "fn":sig_meme_velocity},
 }
 
 

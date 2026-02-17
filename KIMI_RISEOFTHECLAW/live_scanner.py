@@ -513,6 +513,19 @@ ALGO_DEFS = {
             "SPY", "QQQ", "SOXX", "XBI",
         ],
     },
+    "meme-velocity": {
+        "name": "Meme Velocity Pump Detector",
+        "category": "meme",
+        "tier": "TIER_1",
+        "strategy": "MemeVelocity",
+        # 5-day price velocity 12%+ + volume explosion = meme pump onset
+        "symbols": [
+            "DOGE-USD", "SHIB-USD", "PEPE-USD", "FLOKI-USD", "BONK-USD",
+            "SAND-USD", "MANA-USD", "CHZ-USD", "ENJ-USD",
+            "GME", "AMC", "MARA", "RIOT",
+            "NVAX", "BNGO", "SPCE", "RIVN",
+        ],
+    },
 }
 
 
@@ -1115,6 +1128,33 @@ def signal_gap_and_go(symbol: str, df: pd.DataFrame, _all_data: dict, drought: i
     return None, ""
 
 
+def signal_meme_velocity(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """Meme Coin Velocity: parabolic 5-day price momentum + volume explosion.
+    Tier 1: Meme pumps typically see 20-50% moves in 3-7 days before exhaustion.
+    Entry at acceleration onset before retail FOMO peak."""
+    close = df["Close"]
+    volume = df["Volume"]
+    if len(close) < 25:
+        return None, ""
+    ret_5 = (close.iloc[-1] / close.iloc[-5] - 1) if len(close) >= 5 else 0
+    ret_3 = (close.iloc[-1] / close.iloc[-3] - 1) if len(close) >= 3 else 0
+    vol_avg = volume.rolling(20).mean()
+    vol_ratio = volume.iloc[-1] / vol_avg.iloc[-1] if vol_avg.iloc[-1] > 0 else 0
+    rsi = _rsi(close, 14)
+    rsi_val = rsi.iloc[-1]
+    if pd.isna(rsi_val):
+        return None, ""
+    # Velocity threshold reduces with drought
+    vel_threshold = max(0.12 - drought * 0.012, 0.06)
+    vol_threshold = max(3.0 - drought * 0.3, 1.5)
+    # Key signal: strong 5d momentum + accelerating (3d > 5d per-day rate)
+    velocity_ok = ret_5 > vel_threshold
+    acceleration = ret_3 > ret_5 * 0.5  # 3d return > 50% of 5d return (recent days faster)
+    if velocity_ok and acceleration and vol_ratio > vol_threshold and rsi_val < 85:
+        return "BUY", f"Meme velocity: 5d={ret_5*100:.0f}% 3d={ret_3*100:.0f}%, vol {vol_ratio:.1f}x, RSI={rsi_val:.0f}"
+    return None, ""
+
+
 def signal_ema_ribbon(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """EMA Ribbon Alignment (8/13/21/34/55 EMAs all bullish-stacked).
     Tier 1: Institutional trend signal — all EMAs rising and ordered = confirmed uptrend."""
@@ -1195,6 +1235,7 @@ SIGNAL_FUNCS = {
     "gap-and-go-stocks":      signal_gap_and_go,             # v4 new
     "ema-ribbon":             signal_ema_ribbon,             # v4 new
     "bollinger-squeeze":      signal_bollinger_squeeze,      # v4 new
+    "meme-velocity":          signal_meme_velocity,          # v4 new
 }
 
 
@@ -1453,11 +1494,12 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
-    print("=" * 60)
-    print("KIMI Rise of the Claw - Live Market Scanner v2")
-    print("  Tier 1: 5 validated academic strategies")
-    print("  Scout:  5 supplementary TA signals")
-    print("=" * 60)
+    print("=" * 64)
+    print("KIMI Rise of the Claw - Live Market Scanner v4")
+    print("  26 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v4 scoring: Sharpe(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10)")
+    print("  Category-aware risk | Regime detection | Signal convergence")
+    print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
     print(f"Timestamp: {now.strftime('%Y-%m-%d %H:%M:%S UTC')}")
