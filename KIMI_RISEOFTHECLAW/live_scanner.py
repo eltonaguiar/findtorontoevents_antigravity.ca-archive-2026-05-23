@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v7.4
+KIMI Rise of the Claw - Live Market Scanner v7.5
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -111,6 +111,7 @@ REGIME_BIAS = {
     "rsi-divergence-scout":       "mean_rev",  # v6.4 — RSI divergence (regime-agnostic reversal)
     "crypto-funding-contrarian":  "mean_rev",  # v6.5 — funding rate contrarian (mean-rev in fear)
     "price-accel-scout":          "trend",     # v6.7 — CTA acceleration (trend regime only)
+    "mtf-align-scout":            "trend",     # v7.5 — MTF alignment best in trending bull market
     "vwap-reclaim-scout":         "both",      # v7.4 — VWAP reclaim works in any regime
     "zscore-mean-rev-scout":      "mean_rev",  # v7.3 — z-score mean rev works best in choppy/bear
     "gap-and-go-scout":           "trend",     # v7.2 — gap-and-go works best in trending bull market
@@ -672,6 +673,19 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v7.5 — Multi-timeframe trend alignment (daily + weekly + monthly)
+    "mtf-align-scout": {
+        "name": "Multi-Timeframe Trend Alignment",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "MultiTimeframeAlign",
+        # Liquid names with well-defined trends across multiple timeframes
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL", "TSLA",
+            "SPY", "QQQ", "IWM", "GLD", "TLT", "XLK", "XLF", "XLE",
+            "COIN", "BTC-USD", "ETH-USD", "MSTR",
         ],
     },
     # v7.4 — VWAP reclaim (institutional accumulation completion)
@@ -1870,6 +1884,93 @@ def signal_vwap_reversion(symbol: str, df: pd.DataFrame, all_data: dict, drought
     return None, ""
 
 
+def signal_multi_timeframe_align(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v7.5: Multi-timeframe trend alignment (MTF).
+    Fires only when daily, weekly, and monthly trends are all bullish simultaneously.
+    This is the "three-green-lights" institutional entry filter used by CTA funds.
+
+    Using daily OHLC data, we construct proxy timeframes:
+    - "Daily" trend:   price > 10d SMA + recent upward momentum (3d return > 0)
+    - "Weekly" trend:  price > 20d SMA + 5d return > 0 (weekly proxy)
+    - "Monthly" trend: price > 50d SMA + 20d return > 3% (monthly proxy)
+
+    All three timeframes must confirm before entry.
+    Also checks: RSI in 45-70 range (trending but not overbought) + volume > average.
+
+    Academic: Antonacci (2014) dual momentum, Hurst (2011) AHL trend decomposition.
+    Multi-timeframe confluence dramatically reduces false signals vs single-TF entry.
+    """
+    close = df["Close"]
+    if len(close) < 55:
+        return None, ""
+
+    price = float(close.iloc[-1])
+
+    # Compute SMAs
+    sma10 = close.rolling(10).mean()
+    sma20 = close.rolling(20).mean()
+    sma50 = close.rolling(50).mean()
+
+    if any(pd.isna(s.iloc[-1]) for s in [sma10, sma20, sma50]):
+        return None, ""
+
+    sma10v = float(sma10.iloc[-1])
+    sma20v = float(sma20.iloc[-1])
+    sma50v = float(sma50.iloc[-1])
+
+    # Daily trend
+    ret_3d = (price / float(close.iloc[-4]) - 1) if len(close) >= 4 else 0.0
+    daily_bull = price > sma10v * 0.995 and ret_3d > 0
+
+    # Weekly trend (5-day proxy)
+    ret_5d = (price / float(close.iloc[-6]) - 1) if len(close) >= 6 else 0.0
+    weekly_bull = price > sma20v * 0.995 and ret_5d > 0
+
+    # Monthly trend (20-day proxy)
+    ret_20d = (price / float(close.iloc[-21]) - 1) if len(close) >= 21 else 0.0
+    monthly_thresh = max(0.01, 0.03 - drought * 0.005)  # relax with drought
+    monthly_bull = price > sma50v * 0.995 and ret_20d > monthly_thresh
+
+    # All three timeframes must be bullish
+    if not (daily_bull and weekly_bull and monthly_bull):
+        return None, ""
+
+    # Trend structure: SMA alignment (price > SMA10 > SMA20 > SMA50)
+    sma_aligned = sma10v > sma20v * 0.99 and sma20v > sma50v * 0.99
+    if not sma_aligned:
+        return None, ""
+
+    # RSI in trending zone (not overbought, not oversold)
+    rsi = _rsi(close, 14)
+    if rsi.empty or pd.isna(rsi.iloc[-1]):
+        return None, ""
+    rsi_val = float(rsi.iloc[-1])
+    rsi_lo = max(42, 45 - drought * 2)
+    rsi_hi = 70 + drought * 2
+    if not (rsi_lo <= rsi_val <= rsi_hi):
+        return None, ""
+
+    # Volume confirmation (above average = institutional participation)
+    if "Volume" in df.columns and len(df) >= 21:
+        avg_vol = float(df["Volume"].rolling(20).mean().iloc[-1])
+        today_vol = float(df["Volume"].iloc[-1]) if not pd.isna(df["Volume"].iloc[-1]) else 0.0
+        if avg_vol > 0 and today_vol < avg_vol * 0.8:
+            return None, ""
+
+    # Score: count how many timeframes are above-average strong
+    tf_score = sum([
+        1 if ret_3d > 0.005 else 0,
+        1 if ret_5d > 0.01 else 0,
+        1 if ret_20d > 0.05 else 0,
+    ])
+
+    return "BUY", (
+        f"MTF align: daily+weekly+monthly bull · SMA10>SMA20>SMA50"
+        f" · 20d=+{ret_20d*100:.1f}% · RSI={rsi_val:.1f} · tf_score={tf_score}/3"
+    )
+
+
 def signal_vwap_reclaim(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """
     v7.4: VWAP Reclaim — institutional accumulation completion signal.
@@ -2658,6 +2759,8 @@ SIGNAL_FUNCS = {
     "zscore-mean-rev-scout":     signal_zscore_mean_reversion,       # v7.3 new
     # v7.4 new
     "vwap-reclaim-scout":        signal_vwap_reclaim,                # v7.4 new
+    # v7.5 new — keep at end
+    "mtf-align-scout":           signal_multi_timeframe_align,       # v7.5 new
 }
 
 
@@ -3845,10 +3948,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v7.4")
-    print("  41 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v7.4 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v7.5")
+    print("  42 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v7.5 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
