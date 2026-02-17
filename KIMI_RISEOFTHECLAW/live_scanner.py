@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v8.4
+KIMI Rise of the Claw - Live Market Scanner v8.5
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -112,6 +112,7 @@ REGIME_BIAS = {
     "crypto-funding-contrarian":  "mean_rev",  # v6.5 — funding rate contrarian (mean-rev in fear)
     "price-accel-scout":          "trend",     # v6.7 — CTA acceleration (trend regime only)
     "stoch-rsi-scout":            "mean_rev",  # v8.4 — StochRSI cross works in mean-rev and recovery
+    "par-sar-scout":              "trend",     # v8.5 — Parabolic SAR flip confirms trend reversal to upside
     "macd-hidden-div-scout":      "trend",     # v8.3 — hidden divergence fires in uptrend pullbacks (trend regime)
     "vol-contraction-scout":      "both",      # v8.2 — vol contraction fires before breakout in any regime
     "52w-high-breakout-scout":    "trend",     # v8.1 — 52w high breakouts thrive in bull/trending markets
@@ -695,6 +696,19 @@ ALGO_DEFS = {
             "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL", "TSLA",
             "SPY", "QQQ", "IWM", "COIN", "MSTR", "NFLX", "SHOP", "SOFI",
             "JPM", "BAC", "UBER", "SQ",
+        ],
+    },
+    # v8.5 — Parabolic SAR Trend Flip: Wilder's stop-and-reverse system
+    "par-sar-scout": {
+        "name": "Parabolic SAR Trend Flip",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "ParabolicSAR",
+        # Trending, liquid stocks — SAR works best in directional markets
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL", "TSLA",
+            "SPY", "QQQ", "IWM", "NFLX", "UBER", "SHOP", "COIN",
+            "JPM", "GS", "XOM", "HD", "AVGO",
         ],
     },
     # v8.3 — MACD Histogram Hidden Divergence: bullish trend continuation
@@ -2868,6 +2882,143 @@ def signal_stoch_rsi_cross(symbol: str, df: pd.DataFrame, _all_data: dict, droug
     )
 
 
+def signal_parabolic_sar_flip(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v8.5 — Parabolic SAR Trend Flip: J. Welles Wilder's stop-and-reverse system.
+
+    Fires when SAR flips from above price (bearish/below) to below price (bullish),
+    confirming a downtrend has ended and uptrend begun.  Combines with RSI and
+    price-above-SMA50 to filter whipsaws in low-volatility chop.
+
+    Parameters:
+        iaf  = initial acceleration factor (0.02, per Wilder)
+        step = acceleration step per new extreme (0.02)
+        max_af = maximum acceleration factor (0.20)
+    Drought relief: relaxes RSI ceiling 65→70 and reduces confirmation bars 2→1.
+    """
+    if len(df) < 60:
+        return None, "insufficient data for SAR"
+
+    high  = df["High"].astype(float)
+    low   = df["Low"].astype(float)
+    close = df["Close"].astype(float)
+
+    # ── Parabolic SAR calculation (Wilder, 1978) ──────────────────────────
+    iaf    = 0.02
+    step   = 0.02
+    max_af = 0.20
+
+    sar    = [0.0] * len(close)
+    bull   = [True] * len(close)   # True = uptrend (SAR below price)
+    ep     = [0.0] * len(close)    # extreme point
+    af     = [iaf] * len(close)    # acceleration factor
+
+    # Seed: start bearish if first bar down, bullish otherwise
+    if close.iloc[1] >= close.iloc[0]:
+        bull[0] = True
+        sar[0]  = float(low.iloc[0])
+        ep[0]   = float(high.iloc[0])
+    else:
+        bull[0] = False
+        sar[0]  = float(high.iloc[0])
+        ep[0]   = float(low.iloc[0])
+    af[0] = iaf
+
+    for i in range(1, len(close)):
+        prev_bull = bull[i - 1]
+        prev_sar  = sar[i - 1]
+        prev_ep   = ep[i - 1]
+        prev_af   = af[i - 1]
+
+        h = float(high.iloc[i])
+        l = float(low.iloc[i])
+
+        if prev_bull:
+            new_sar = prev_sar + prev_af * (prev_ep - prev_sar)
+            # SAR cannot be above prior two lows
+            new_sar = min(new_sar, float(low.iloc[i - 1]),
+                          float(low.iloc[i - 2]) if i >= 2 else float(low.iloc[i - 1]))
+            if l < new_sar:
+                # Flip to bearish
+                bull[i] = False
+                sar[i]  = prev_ep
+                ep[i]   = l
+                af[i]   = iaf
+            else:
+                bull[i] = True
+                sar[i]  = new_sar
+                if h > prev_ep:
+                    ep[i] = h
+                    af[i] = min(prev_af + step, max_af)
+                else:
+                    ep[i] = prev_ep
+                    af[i] = prev_af
+        else:
+            new_sar = prev_sar + prev_af * (prev_ep - prev_sar)
+            # SAR cannot be below prior two highs
+            new_sar = max(new_sar, float(high.iloc[i - 1]),
+                          float(high.iloc[i - 2]) if i >= 2 else float(high.iloc[i - 1]))
+            if h > new_sar:
+                # Flip to bullish
+                bull[i] = True
+                sar[i]  = prev_ep
+                ep[i]   = h
+                af[i]   = iaf
+            else:
+                bull[i] = False
+                sar[i]  = new_sar
+                if l < prev_ep:
+                    ep[i] = l
+                    af[i] = min(prev_af + step, max_af)
+                else:
+                    ep[i] = prev_ep
+                    af[i] = prev_af
+
+    # ── Flip detection ────────────────────────────────────────────────────
+    # Confirm flip: SAR was bearish yesterday, bullish today
+    # Require N consecutive bullish SAR bars (reduces whipsaws)
+    confirm_bars = max(1, 2 - drought)   # 2 bars → 1 bar under drought
+
+    if len(bull) < confirm_bars + 2:
+        return None, "not enough bars for SAR flip confirmation"
+
+    # Last 'confirm_bars' bars must all be bullish SAR
+    recent_bull = all(bull[-(confirm_bars + 1 - j)] for j in range(confirm_bars))
+    # Bar before confirmation window must have been bearish
+    pre_bar_bull = bull[-(confirm_bars + 1)]
+
+    if not recent_bull or pre_bar_bull:
+        return None, "no SAR bullish flip"
+
+    # ── RSI filter ────────────────────────────────────────────────────────
+    delta  = close.diff()
+    gain   = delta.clip(lower=0)
+    loss   = (-delta).clip(lower=0)
+    avg_g  = gain.ewm(alpha=1 / 14, min_periods=14, adjust=False).mean()
+    avg_l  = loss.ewm(alpha=1 / 14, min_periods=14, adjust=False).mean()
+    rs     = avg_g / avg_l.replace(0, 1e-9)
+    rsi    = 100 - 100 / (1 + rs)
+    rsi_now = float(rsi.iloc[-1])
+
+    rsi_ceil = 65 + drought * 1   # 65 → 70 max relief
+    if rsi_now >= rsi_ceil:
+        return None, f"RSI {rsi_now:.1f} already extended above {rsi_ceil}"
+
+    # ── SMA50 trend filter ────────────────────────────────────────────────
+    if len(close) < 50:
+        return None, "insufficient data for SMA50"
+    sma50    = float(close.rolling(50).mean().iloc[-1])
+    price_now = float(close.iloc[-1])
+    if price_now < sma50 * 0.97:
+        return None, f"price {price_now:.2f} well below SMA50 {sma50:.2f}"
+
+    sar_now = sar[-1]
+    return "BUY", (
+        f"ParSAR flip: bearish→bullish SAR={sar_now:.2f} · price={price_now:.2f}"
+        f" · confirm={confirm_bars}bars · RSI={rsi_now:.1f} · SMA50={((price_now/sma50)-1)*100:+.1f}%"
+    )
+
+
 def signal_vwap_reclaim(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """
     v7.4: VWAP Reclaim — institutional accumulation completion signal.
@@ -3676,6 +3827,8 @@ SIGNAL_FUNCS = {
     "macd-hidden-div-scout":     signal_macd_hidden_divergence,           # v8.3 new
     # v8.4 new
     "stoch-rsi-scout":           signal_stoch_rsi_cross,                  # v8.4 new
+    # v8.5 new
+    "par-sar-scout":             signal_parabolic_sar_flip,               # v8.5 new
 }
 
 
@@ -4863,10 +5016,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v8.4")
-    print("  51 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v8.4 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v8.5")
+    print("  52 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v8.5 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
