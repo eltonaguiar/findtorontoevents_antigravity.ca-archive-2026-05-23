@@ -7783,6 +7783,77 @@ def run_scanner() -> int:
         "signal_details": signal_details,
     })
 
+    # -----------------------------------------------------------------------
+    # v10.3 — Scan Log: per-algo + per-category last-checked timestamps
+    # Written to data/scan_log.json. The dashboard reads this to display
+    # "last seen" for each asset class and each algorithm ID.
+    # -----------------------------------------------------------------------
+    scan_log_path = DATA_DIR / "scan_log.json"
+    existing_log = load_json(scan_log_path, {"byCategory": {}, "byAlgo": {}, "scanHistory": []})
+
+    ts_now = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    # Build per-category stats for this run
+    cat_stats: dict[str, dict] = {}
+    for algo in live["algorithms"]:
+        cat = algo.get("category", "stock")
+        if cat not in cat_stats:
+            cat_stats[cat] = {
+                "lastScanned": ts_now,
+                "algosTotal": 0,
+                "algosWithPicks": 0,
+                "activePicks": 0,
+                "closedPicks": 0,
+                "totalReturn": 0.0,
+            }
+        cs = cat_stats[cat]
+        cs["algosTotal"] += 1
+        n_active = len(algo.get("activePicks", []))
+        n_closed = len(algo.get("closedPicks", []))
+        if n_active > 0:
+            cs["algosWithPicks"] += 1
+        cs["activePicks"] += n_active
+        cs["closedPicks"] += n_closed
+        cs["totalReturn"] = round(cs["totalReturn"] + float(algo.get("totalReturn", 0)), 4)
+
+    # Update byCategory (merge with existing)
+    for cat, stats in cat_stats.items():
+        existing_log["byCategory"][cat] = stats
+
+    # Update byAlgo (one entry per algo ID)
+    for algo in live["algorithms"]:
+        algo_id = algo["id"]
+        existing_log["byAlgo"][algo_id] = {
+            "id":           algo_id,
+            "name":         algo.get("name", ""),
+            "category":     algo.get("category", "stock"),
+            "tier":         algo.get("tier", "?"),
+            "lastScanned":  ts_now,
+            "activePicks":  len(algo.get("activePicks", [])),
+            "closedPicks":  len(algo.get("closedPicks", [])),
+            "currentValue": round(float(algo.get("currentValue", 10000)), 2),
+            "totalReturn":  round(float(algo.get("totalReturn", 0)), 4),
+            "droughtScans": algo.get("droughtScans", 0),
+        }
+
+    # Rolling scan history (keep last 200 runs)
+    history_entry = {
+        "timestamp":     ts_now,
+        "signalsFound":  signals_found,
+        "newPicks":      len(new_picks_flat),
+        "totalActive":   total_active,
+        "byCategory":    {c: {"activePicks": s["activePicks"], "closedPicks": s["closedPicks"]}
+                          for c, s in cat_stats.items()},
+    }
+    history = existing_log.get("scanHistory", [])
+    history.append(history_entry)
+    existing_log["scanHistory"] = history[-200:]
+    existing_log["lastUpdated"] = ts_now
+
+    save_json(scan_log_path, existing_log)
+    cat_summary = ", ".join(c + "(" + str(s["activePicks"]) + "p)" for c, s in cat_stats.items())
+    print(f"  Scan log updated — {len(existing_log['byAlgo'])} algos | categories: {cat_summary}")
+
     print()
     print("Summary:")
     for algo in live["algorithms"]:
