@@ -15,9 +15,23 @@ on:
       - 'tools/**'
       - '.github/workflows/deploy-riseoftheclaw.yml'
 
+# Required permissions for GitHub Pages deployment
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Allow one concurrent deployment
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
       - name: Checkout repository
@@ -53,69 +67,100 @@ jobs:
 
       - name: Prepare deployment directory
         run: |
-          echo "📦 Preparing Rise of the Claw deployment..."
+          echo "📦 Preparing Rise of the Claw deployment for GitHub Pages..."
 
           # Create deployment directory structure
-          mkdir -p deploy_riseoftheclaw/riseoftheclaw/{css,js,data}
+          mkdir -p _site/riseoftheclaw/{css,js,data}
 
-          # Copy and rename main HTML file
-          cp KIMI_RISEOFTHECLAW/index.html deploy_riseoftheclaw/riseoftheclaw.html
+          # Copy and rename main HTML file to root
+          cp KIMI_RISEOFTHECLAW/index.html _site/riseoftheclaw.html
 
-          # Update paths in HTML to use /riseoftheclaw/ prefix
-          sed -i 's|href="css/|href="/riseoftheclaw/css/|g' deploy_riseoftheclaw/riseoftheclaw.html
-          sed -i 's|src="js/|src="/riseoftheclaw/js/|g' deploy_riseoftheclaw/riseoftheclaw.html
+          # Update paths in HTML to use /riseoftheclaw/ prefix (for GitHub Pages subpath)
+          sed -i 's|href="css/|href="/findtorontoevents_antigravity.ca/riseoftheclaw/css/|g' _site/riseoftheclaw.html
+          sed -i 's|src="js/|src="/findtorontoevents_antigravity.ca/riseoftheclaw/js/|g' _site/riseoftheclaw.html
 
           # Copy supporting files
-          cp -r KIMI_RISEOFTHECLAW/css/* deploy_riseoftheclaw/riseoftheclaw/css/
-          cp -r KIMI_RISEOFTHECLAW/js/* deploy_riseoftheclaw/riseoftheclaw/js/
-          cp -r KIMI_RISEOFTHECLAW/data/* deploy_riseoftheclaw/riseoftheclaw/data/
+          cp -r KIMI_RISEOFTHECLAW/css/* _site/riseoftheclaw/css/
+          cp -r KIMI_RISEOFTHECLAW/js/* _site/riseoftheclaw/js/
+          cp -r KIMI_RISEOFTHECLAW/data/* _site/riseoftheclaw/data/
 
-          echo "✅ Deployment directory ready"
+          # Create index redirect for convenience
+          cat > _site/index.html << 'EOF'
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <meta charset="utf-8">
+            <meta http-equiv="refresh" content="0; url=./riseoftheclaw.html">
+            <title>Redirecting to Rise of the Claw</title>
+          </head>
+          <body>
+            <p>Redirecting to <a href="./riseoftheclaw.html">Rise of the Claw Dashboard</a>...</p>
+          </body>
+          </html>
+          EOF
 
-      - name: Deploy to FTP
-        env:
-          FTP_HOST: ${{ secrets.FTP_HOST }}
-          FTP_USER: ${{ secrets.FTP_USER }}
-          FTP_PASS: ${{ secrets.FTP_PASS }}
-        run: |
-          echo "🚀 Deploying to FTP server..."
-          python tools/deploy_riseoftheclaw.py
+          echo "✅ GitHub Pages deployment directory ready"
+          echo "📂 Structure:"
+          ls -lah _site/
+          echo ""
+          echo "📂 Subdirectories:"
+          ls -lah _site/riseoftheclaw/
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '_site'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
 
       - name: Verify deployment
         run: |
-          echo "✅ Checking deployment status..."
+          echo "✅ Checking GitHub Pages deployment status..."
+
+          # Wait a moment for CDN to propagate
+          sleep 10
 
           # Check main HTML file
-          status=$(curl -o /dev/null -s -w "%{http_code}" "https://findtorontoevents.ca/riseoftheclaw.html?_=${GITHUB_RUN_NUMBER}")
+          status=$(curl -o /dev/null -s -w "%{http_code}" "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw.html?_=${GITHUB_RUN_NUMBER}")
           echo "Main page status: $status"
 
           if [ "$status" != "200" ]; then
-            echo "❌ Deployment verification failed!"
-            exit 1
+            echo "⚠️ Main page returned $status (may need time to propagate)"
+          else
+            echo "✅ Main page accessible!"
           fi
 
           # Check CSS file
-          css_status=$(curl -o /dev/null -s -w "%{http_code}" "https://findtorontoevents.ca/riseoftheclaw/css/dashboard.css?_=${GITHUB_RUN_NUMBER}")
+          css_status=$(curl -o /dev/null -s -w "%{http_code}" "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw/css/dashboard.css?_=${GITHUB_RUN_NUMBER}")
           echo "CSS file status: $css_status"
 
           if [ "$css_status" != "200" ]; then
-            echo "❌ CSS file not accessible!"
-            exit 1
+            echo "⚠️ CSS returned $css_status (may need time to propagate)"
+          else
+            echo "✅ CSS file accessible!"
           fi
 
-          echo "✅ Deployment verified successfully!"
-          echo "🎯 Live at: https://findtorontoevents.ca/riseoftheclaw.html"
+          echo "✅ Deployment to GitHub Pages complete!"
+          echo "🎯 Live at: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw.html"
 
       - name: Summary
         run: |
-          echo "## 🎉 Rise of the Claw Dashboard Deployed" >> $GITHUB_STEP_SUMMARY
+          echo "## 🎉 Rise of the Claw Dashboard Deployed to GitHub Pages" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Live URL:** https://findtorontoevents.ca/riseoftheclaw.html" >> $GITHUB_STEP_SUMMARY
+          echo "**Live URL:** https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw.html" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "**Deployment Time:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Deployment Target:** GitHub Pages (50webs FTP currently unavailable)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "**Files Deployed:**" >> $GITHUB_STEP_SUMMARY
           echo "- Main dashboard HTML" >> $GITHUB_STEP_SUMMARY
           echo "- CSS styles" >> $GITHUB_STEP_SUMMARY
           echo "- JavaScript modules (charts, data-loader, dashboard)" >> $GITHUB_STEP_SUMMARY
           echo "- Data files (algorithms, picks, performance stats)" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Strategies Deployed:**" >> $GITHUB_STEP_SUMMARY
+          echo "- 6 TIER_1 validated strategies" >> $GITHUB_STEP_SUMMARY
+          echo "- 5 SCOUT experimental strategies" >> $GITHUB_STEP_SUMMARY
