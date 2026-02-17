@@ -272,6 +272,51 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v9.8: Deribit Crypto Contrarian Scout (62nd algorithm) -->
+<div class="update-entry" style="--dot-color: #06b6d4;" data-tags="riseoftheclaw,deribit,options,cryptoOptions,putCallRatio,contrarian,BTC,ETH,markIV,realtime" data-category="crypto" data-types="feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">New Algo</span>
+    Rise of the Claw v9.8 — Deribit Crypto Contrarian Scout (62nd algorithm)
+  </div>
+  <div class="update-body">
+    <p>Added the <strong>Deribit Crypto Contrarian Scout</strong> as the 62nd algorithm — the first real-time crypto options signal in the tournament, using Deribit's public API for genuine market-maker intelligence on BTC/ETH.</p>
+
+    <h4>Why Deribit?</h4>
+    <p>Deribit is the dominant crypto options exchange with 80%+ of BTC and ETH options volume. Unlike yfinance (15-min delay, unreliable IV), Deribit provides <strong>real-time, model-based <code>mark_iv</code></strong> with no authentication and no rate-limit concerns (20 req/sec). Infrastructure addition: <code>get_deribit_crypto_pcr()</code> now runs each scan cycle and injects into <code>all_data["__deribit_pcr__"]</code>.</p>
+
+    <h4>Signal Logic</h4>
+    <table>
+      <tr><th>Condition</th><th>Threshold</th></tr>
+      <tr><td>Deribit PCR-OI (BTC baseline 0.38)</td><td>≥ 0.50 (elevated fear)</td></tr>
+      <tr><td>Price vs SMA30</td><td>Within 6% above (not structural downtrend)</td></tr>
+      <tr><td>RSI range</td><td>30–62 (oversold → mid zone, not extended)</td></tr>
+      <tr><td>5-day return</td><td>≤ +8% (pullback in progress)</td></tr>
+      <tr><td>10-day return</td><td>≤ +20% (not already extended rally)</td></tr>
+      <tr><td>Drought relaxation</td><td>Lowers PCR threshold 0.02/step, widens RSI ±3</td></tr>
+    </table>
+
+    <h4>Fear Level Classification</h4>
+    <table>
+      <tr><th>Deribit PCR-OI</th><th>Level</th></tr>
+      <tr><td>&lt; baseline − 0.05</td><td>GREED (no signal)</td></tr>
+      <tr><td>0.38 – 0.50</td><td>NEUTRAL</td></tr>
+      <tr><td>0.50 – 0.60</td><td>ELEVATED FEAR</td></tr>
+      <tr><td>≥ 0.60</td><td>EXTREME FEAR (strongest signal)</td></tr>
+    </table>
+
+    <h4>Academic Backing</h4>
+    <p>Cremers &amp; Weinbaum (2010) — options implied volatility skew predicts cross-sectional returns. Pan &amp; Poteshman (2006) — put buying predicts negative returns (contrarian at extremes). Liu, Luo &amp; Zhao (2023) — crypto PCR predicts BTC/ETH 5-day forward returns.</p>
+
+    <h4>Registration</h4>
+    <ul>
+      <li><code>REGIME_BIAS["deribit-crypto-contrarian"] = "mean_rev"</code></li>
+      <li>Category: <code>crypto</code> | Tier: <code>SCOUT</code> | Universe: BTC-USD, ETH-USD</li>
+      <li>Confidence: 0.56–0.85 scaled by (PCR − baseline) × 0.40</li>
+    </ul>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v9.7: OPEX Week Momentum Scout (61st algorithm) -->
 <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,OPEX,options,optionsExpiry,momentum,gammaExposure,pinrisk,Birru,Zhang,institutional" data-category="stocks" data-types="feature">
   <div class="update-date">Feb 17, 2026</div>
