@@ -1,0 +1,171 @@
+name: ALPHA ENGINE - Live Autonomous Scanner
+
+on:
+  schedule:
+    # Full scan every 30 minutes (crypto 24/7 + stocks during market hours)
+    - cron: '*/30 * * * *'
+    # Daily ML training + full tuner pass at 6:00 AM UTC
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Run mode'
+        required: false
+        default: 'full-scan'
+        type: choice
+        options:
+          - full-scan
+          - crypto-only
+          - forex-only
+          - equity-only
+          - tune-only
+          - train-ml
+          - status
+
+permissions:
+  contents: write
+
+jobs:
+  alpha-engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install yfinance pandas numpy scikit-learn joblib requests
+
+      - name: Determine run mode
+        id: mode
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "mode=${{ inputs.mode }}" >> $GITHUB_OUTPUT
+          else
+            HOUR=$(date -u +%H)
+            if [ "$HOUR" = "06" ]; then
+              echo "mode=daily-full" >> $GITHUB_OUTPUT
+            else
+              echo "mode=full-scan" >> $GITHUB_OUTPUT
+            fi
+          fi
+          echo "Run mode: $(cat $GITHUB_OUTPUT | grep mode)"
+
+      # ── Status check (workflow_dispatch only) ──
+      - name: Show status
+        if: steps.mode.outputs.mode == 'status'
+        working-directory: ALPHA_ENGINE
+        run: python scanner.py --status
+
+      # ── ML training (daily or manual) ──
+      - name: Train ML model
+        if: steps.mode.outputs.mode == 'train-ml' || steps.mode.outputs.mode == 'daily-full'
+        working-directory: ALPHA_ENGINE
+        run: |
+          echo "=== ALPHA ENGINE: ML Training ==="
+          python scanner.py --train-ml || echo "ML training skipped (insufficient data)"
+
+      # ── Live scan ──
+      - name: Run live scan
+        if: steps.mode.outputs.mode != 'status' && steps.mode.outputs.mode != 'tune-only'
+        working-directory: ALPHA_ENGINE
+        run: |
+          echo "============================================"
+          echo "  ALPHA ENGINE v1.0 - Autonomous Live Scan"
+          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "============================================"
+
+          MODE="${{ steps.mode.outputs.mode }}"
+
+          case "$MODE" in
+            crypto-only)
+              python scanner.py --crypto-only
+              ;;
+            forex-only)
+              python scanner.py --forex-only
+              ;;
+            equity-only)
+              python scanner.py --equity-only
+              ;;
+            *)
+              python scanner.py
+              ;;
+          esac
+
+      # ── Auto-tuner (every run) ──
+      - name: Run auto-tuner
+        if: steps.mode.outputs.mode != 'status'
+        working-directory: ALPHA_ENGINE
+        run: |
+          echo "=== ALPHA ENGINE: Auto-Tuner ==="
+          python auto_tuner.py
+
+      # ── Commit results ──
+      - name: Commit results to repository
+        if: steps.mode.outputs.mode != 'status'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add ALPHA_ENGINE/data/
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            SIGNALS=$(python -c "
+          import json
+          try:
+              d = json.load(open('ALPHA_ENGINE/data/last_scan.json'))
+              print(f\"{d.get('filtered_signals',0)} signals, {d.get('picks_opened',0)} opened, {d.get('picks_closed',0)} closed\")
+          except:
+              print('scan complete')
+          " 2>/dev/null || echo "scan complete")
+
+            git commit -m "ALPHA ENGINE [$(date -u '+%Y-%m-%d %H:%M UTC')] - $SIGNALS"
+            git push
+            echo "Results committed and pushed"
+          fi
+
+      # ── Performance summary ──
+      - name: Print performance summary
+        if: always()
+        working-directory: ALPHA_ENGINE
+        run: |
+          echo ""
+          echo "============================================"
+          echo "  ALPHA ENGINE - Run Summary"
+          echo "============================================"
+          python -c "
+          import json, sys
+          try:
+              scan = json.load(open('data/last_scan.json'))
+              print(f'  Scan time:      {scan.get(\"elapsed_seconds\", \"?\")}s')
+              print(f'  Symbols:        {scan.get(\"symbols_fetched\", \"?\")}')
+              print(f'  Raw signals:    {scan.get(\"raw_signals\", 0)}')
+              print(f'  After ML:       {scan.get(\"filtered_signals\", 0)}')
+              print(f'  Picks opened:   {scan.get(\"picks_opened\", 0)}')
+              print(f'  Picks closed:   {scan.get(\"picks_closed\", 0)}')
+              print(f'  ML trained:     {scan.get(\"ml_trained\", False)}')
+          except Exception as e:
+              print(f'  (scan data not available: {e})')
+
+          try:
+              perf = json.load(open('data/performance_snapshot.json'))
+              s = perf.get('summary', {})
+              print(f'')
+              print(f'  Open picks:     {s.get(\"open_picks\", 0)}')
+              print(f'  Total closed:   {s.get(\"closed_picks\", 0)}')
+              print(f'  Win rate:       {s.get(\"win_rate\", 0)*100:.1f}%')
+              print(f'  Disabled:       {perf.get(\"disabled_count\", 0)} strategies')
+              print(f'  Boosted:        {perf.get(\"boosted_count\", 0)} strategies')
+          except Exception as e:
+              print(f'  (performance data not available: {e})')
+          " 2>/dev/null || echo "  Summary unavailable"
+          echo "============================================"
