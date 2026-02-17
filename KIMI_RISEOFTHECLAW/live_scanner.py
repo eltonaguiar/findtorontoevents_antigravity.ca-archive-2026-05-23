@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v8.5
+KIMI Rise of the Claw - Live Market Scanner v8.6
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -113,6 +113,7 @@ REGIME_BIAS = {
     "price-accel-scout":          "trend",     # v6.7 — CTA acceleration (trend regime only)
     "stoch-rsi-scout":            "mean_rev",  # v8.4 — StochRSI cross works in mean-rev and recovery
     "par-sar-scout":              "trend",     # v8.5 — Parabolic SAR flip confirms trend reversal to upside
+    "aroon-trend-scout":          "trend",     # v8.6 — Aroon oscillator cross signals fresh trend initiation
     "macd-hidden-div-scout":      "trend",     # v8.3 — hidden divergence fires in uptrend pullbacks (trend regime)
     "vol-contraction-scout":      "both",      # v8.2 — vol contraction fires before breakout in any regime
     "52w-high-breakout-scout":    "trend",     # v8.1 — 52w high breakouts thrive in bull/trending markets
@@ -709,6 +710,19 @@ ALGO_DEFS = {
             "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL", "TSLA",
             "SPY", "QQQ", "IWM", "NFLX", "UBER", "SHOP", "COIN",
             "JPM", "GS", "XOM", "HD", "AVGO",
+        ],
+    },
+    # v8.6 — Aroon Oscillator Trend Initiation: Tushar Chande 1995
+    "aroon-trend-scout": {
+        "name": "Aroon Trend Initiation",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "AroonOscillator",
+        # Trending stocks and ETFs — Aroon fires on directional breakouts
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL", "TSLA",
+            "SPY", "QQQ", "IWM", "DIA", "NFLX", "AVGO", "SHOP",
+            "XOM", "JPM", "GS", "HD", "UNH",
         ],
     },
     # v8.3 — MACD Histogram Hidden Divergence: bullish trend continuation
@@ -3019,6 +3033,89 @@ def signal_parabolic_sar_flip(symbol: str, df: pd.DataFrame, _all_data: dict, dr
     )
 
 
+def signal_aroon_trend_initiation(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v8.6 — Aroon Oscillator Trend Initiation: Tushar Chande's 1995 trend-strength indicator.
+
+    Aroon-Up   = ((period - bars since N-period high) / period) * 100
+    Aroon-Down = ((period - bars since N-period low)  / period) * 100
+    Aroon-Osc  = Aroon-Up - Aroon-Down  (range -100 to +100)
+
+    Signal fires when Aroon oscillator crosses from negative/zero to strongly
+    positive (> +40), indicating fresh trend initiation from consolidation.
+    Requires Aroon-Up ≥ 70 (high recently near N-period high) for confirmation.
+
+    Drought relief: lowers oscillator entry threshold 40 → 28, Aroon-Up ≥ 70 → ≥ 60.
+    Regime: "trend" — Aroon is a pure trend-initiation indicator.
+    """
+    if len(df) < 60:
+        return None, "insufficient data for Aroon"
+
+    high  = df["High"].astype(float)
+    low   = df["Low"].astype(float)
+    close = df["Close"].astype(float)
+
+    period = 25   # Chande's default
+
+    # ── Aroon calculation ─────────────────────────────────────────────────
+    # Need at least period+1 bars
+    if len(high) < period + 2:
+        return None, "insufficient data for Aroon period"
+
+    aroon_up   = []
+    aroon_down = []
+
+    for i in range(period, len(high)):
+        window_h = high.iloc[i - period: i + 1]
+        window_l = low.iloc[i - period: i + 1]
+        bars_since_high = period - int(window_h.values.argmax())
+        bars_since_low  = period - int(window_l.values.argmin())
+        aroon_up.append(((period - bars_since_high) / period) * 100)
+        aroon_down.append(((period - bars_since_low)  / period) * 100)
+
+    if len(aroon_up) < 3:
+        return None, "not enough Aroon bars"
+
+    osc_now  = aroon_up[-1] - aroon_down[-1]
+    osc_prev = aroon_up[-2] - aroon_down[-2]
+    aup_now  = aroon_up[-1]
+
+    # ── Thresholds (drought relief) ───────────────────────────────────────
+    osc_thresh  = max(28, 40 - drought * 3)   # 40 → 28 over 4 drought steps
+    aup_thresh  = max(60, 70 - drought * 2)   # 70 → 60
+
+    # Entry: oscillator crosses from ≤ 0 to ≥ osc_thresh, with Aroon-Up ≥ threshold
+    if osc_prev > 0:
+        return None, f"oscillator already positive prev={osc_prev:.1f} (not a fresh cross)"
+    if osc_now < osc_thresh:
+        return None, f"oscillator {osc_now:.1f} < threshold {osc_thresh}"
+    if aup_now < aup_thresh:
+        return None, f"Aroon-Up {aup_now:.1f} < {aup_thresh} (not near N-period high)"
+
+    # ── RSI filter: confirm momentum but not exhausted ────────────────────
+    delta = close.diff()
+    gain  = delta.clip(lower=0)
+    loss  = (-delta).clip(lower=0)
+    avg_g = gain.ewm(alpha=1 / 14, min_periods=14, adjust=False).mean()
+    avg_l = loss.ewm(alpha=1 / 14, min_periods=14, adjust=False).mean()
+    rs    = avg_g / avg_l.replace(0, 1e-9)
+    rsi   = 100 - 100 / (1 + rs)
+    rsi_now = float(rsi.iloc[-1])
+
+    rsi_floor = max(35, 40 - drought * 2)   # RSI must show at least some bullish momentum
+    rsi_ceil  = 72
+    if rsi_now < rsi_floor:
+        return None, f"RSI {rsi_now:.1f} too weak (floor={rsi_floor})"
+    if rsi_now >= rsi_ceil:
+        return None, f"RSI {rsi_now:.1f} already extended"
+
+    price_now = float(close.iloc[-1])
+    return "BUY", (
+        f"Aroon init: Osc={osc_now:.1f} (prev={osc_prev:.1f}) · AUp={aup_now:.1f}"
+        f" · RSI={rsi_now:.1f} · period={period}"
+    )
+
+
 def signal_vwap_reclaim(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """
     v7.4: VWAP Reclaim — institutional accumulation completion signal.
@@ -3829,6 +3926,8 @@ SIGNAL_FUNCS = {
     "stoch-rsi-scout":           signal_stoch_rsi_cross,                  # v8.4 new
     # v8.5 new
     "par-sar-scout":             signal_parabolic_sar_flip,               # v8.5 new
+    # v8.6 new
+    "aroon-trend-scout":         signal_aroon_trend_initiation,           # v8.6 new
 }
 
 
@@ -5016,10 +5115,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v8.5")
-    print("  52 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v8.5 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v8.6")
+    print("  53 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v8.6 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
