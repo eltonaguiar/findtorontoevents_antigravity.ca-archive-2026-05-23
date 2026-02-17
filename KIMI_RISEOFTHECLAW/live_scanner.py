@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v7.7
+KIMI Rise of the Claw - Live Market Scanner v7.8
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -111,6 +111,7 @@ REGIME_BIAS = {
     "rsi-divergence-scout":       "mean_rev",  # v6.4 — RSI divergence (regime-agnostic reversal)
     "crypto-funding-contrarian":  "mean_rev",  # v6.5 — funding rate contrarian (mean-rev in fear)
     "price-accel-scout":          "trend",     # v6.7 — CTA acceleration (trend regime only)
+    "breadth-thrust-scout":       "both",      # v7.8 — breadth thrust works in recovery AND bull markets
     "dual-momentum-scout":        "trend",     # v7.7 — Antonacci GEM: absolute+relative momentum (trend regime)
     "hh-hl-scout":                "trend",     # v7.6 — HH/HL structure confirms uptrend
     "mtf-align-scout":            "trend",     # v7.5 — MTF alignment best in trending bull market
@@ -675,6 +676,19 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v7.8 — Sector Breadth Thrust: McClellan oscillator proxy
+    "breadth-thrust-scout": {
+        "name": "Sector Breadth Thrust (McClellan Proxy)",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "BreadthThrust",
+        # Symbols with well-defined sector ETF mappings (in _SECTOR_ETF_MAP)
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL", "TSLA",
+            "COIN", "MSTR", "NFLX", "SHOP", "PLTR", "RBLX", "SOFI", "SQ",
+            "JPM", "BAC", "UBER", "SNAP",
         ],
     },
     # v7.7 — Dual Momentum: absolute + relative (Antonacci GEM adaptation)
@@ -2166,6 +2180,109 @@ def signal_dual_momentum(symbol: str, df: pd.DataFrame, all_data: dict, drought:
     )
 
 
+# Sector ETF map for breadth thrust signal (v7.8)
+_SECTOR_ETF_MAP: dict[str, str] = {
+    # Technology
+    "AAPL": "XLK", "MSFT": "XLK", "NVDA": "XLK", "AMD": "XLK", "GOOGL": "XLK",
+    "META": "XLK", "INTC": "XLK", "AVGO": "XLK", "PLTR": "XLK", "COIN": "XLK", "MSTR": "XLK",
+    # Consumer Discretionary
+    "AMZN": "XLY", "TSLA": "XLY", "HD": "XLY", "NKE": "XLY",
+    "NFLX": "XLY", "UBER": "XLY", "SHOP": "XLY", "RBLX": "XLY", "SNAP": "XLY",
+    # Financials
+    "JPM": "XLF", "BAC": "XLF", "WFC": "XLF", "GS": "XLF", "MS": "XLF", "SOFI": "XLF", "SQ": "XLF",
+    # Health Care
+    "JNJ": "XLV", "PFE": "XLV", "UNH": "XLV", "ABBV": "XLV",
+    # Energy
+    "XOM": "XLE", "CVX": "XLE", "COP": "XLE",
+    # EV / Other
+    "RIVN": "XLY", "LCID": "XLY",
+}
+
+
+def signal_breadth_thrust(symbol: str, df: pd.DataFrame, all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v7.8: Sector Breadth Thrust — McClellan Oscillator proxy.
+
+    Adapts the McClellan Oscillator (traditional 19d/39d EMA of NYSE net advances)
+    to a per-sector signal using sector ETF OHLCV data.
+
+    Approach:
+    1. For the symbol's sector ETF (via _SECTOR_ETF_MAP), compute a daily
+       "normalized position" = (close - 50d low) / (50d high - 50d low) × 100
+       This proxies the "advance/decline" contribution of that sector.
+    2. Apply 19-bar EMA and 39-bar EMA to these daily positions (standard McClellan periods).
+    3. McClellan proxy = 19d EMA - 39d EMA.
+    4. "Breadth thrust" fires when the oscillator recently crossed from negative
+       to a positive threshold, indicating accelerating buying breadth.
+    5. Individual stock must be in the advancing group (above SMA20, RSI < 68).
+    """
+    if len(df) < 60:
+        return None, "insufficient history"
+
+    # Determine sector ETF
+    sector_etf = _SECTOR_ETF_MAP.get(symbol)
+    if sector_etf is None:
+        # Fall back to SPY as market proxy
+        sector_etf = "SPY"
+
+    etf_df = all_data.get(sector_etf)
+    if etf_df is None or len(etf_df) < 60:
+        return None, f"no sector ETF data ({sector_etf})"
+
+    # --- Sector McClellan proxy ---
+    etf_close = etf_df["Close"]
+    lo50 = etf_close.rolling(50).min()
+    hi50 = etf_close.rolling(50).max()
+    rng  = (hi50 - lo50).replace(0, np.nan)
+    # normalized 0-100 position within 50d range
+    norm_pos = (etf_close - lo50) / rng * 100.0
+
+    ema19 = norm_pos.ewm(span=19, adjust=False).mean()
+    ema39 = norm_pos.ewm(span=39, adjust=False).mean()
+    osc   = ema19 - ema39   # McClellan proxy: positive = breadth expanding
+
+    if len(osc.dropna()) < 5:
+        return None, "oscillator warmup"
+
+    osc_now  = float(osc.iloc[-1])
+    osc_prev = float(osc.iloc[-4])  # 4 bars ago (1 week)
+
+    # Thrust condition: oscillator was negative 1 week ago, now clearly positive
+    thrust_floor = max(2.0, 5.0 - drought * 0.5)   # threshold for "positive enough"
+    if not (osc_prev < 0.0 and osc_now > thrust_floor):
+        return None, f"no thrust: osc {osc_prev:.1f}→{osc_now:.1f} (need cross above {thrust_floor:.1f})"
+
+    # Individual stock must be in the advancing group
+    close = df["Close"]
+    sma20 = close.rolling(20).mean().iloc[-1]
+    sma20_floor = max(0.97, 0.99 - drought * 0.005)
+    if close.iloc[-1] < sma20 * sma20_floor:
+        return None, "stock not in advancing group (below SMA20)"
+
+    # Volume confirmation: above-average volume during thrust window
+    vol = df["Volume"].astype(float)
+    avg_vol = vol.rolling(20).mean().iloc[-1]
+    vol_now = vol.iloc[-1]
+    vol_mult = max(0.80, 1.0 - drought * 0.05)
+    if avg_vol > 0 and vol_now < avg_vol * vol_mult:
+        return None, f"weak volume during thrust: {vol_now/avg_vol:.2f}× avg"
+
+    # RSI guard
+    delta = close.diff()
+    gain = delta.clip(lower=0).ewm(com=13, adjust=False).mean()
+    loss = (-delta.clip(upper=0)).ewm(com=13, adjust=False).mean()
+    rs = gain / loss.replace(0, np.nan)
+    rsi_val = float((100 - 100 / (1 + rs)).iloc[-1])
+    rsi_max = 68 + drought * 3
+    if rsi_val > rsi_max:
+        return None, f"RSI overbought: {rsi_val:.1f} > {rsi_max}"
+
+    return "BUY", (
+        f"BreadthThrust({sector_etf}): osc {osc_prev:.1f}→{osc_now:.1f}"
+        f" · vol={vol_now/avg_vol:.2f}× · RSI={rsi_val:.1f}"
+    )
+
+
 def signal_vwap_reclaim(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """
     v7.4: VWAP Reclaim — institutional accumulation completion signal.
@@ -2960,6 +3077,8 @@ SIGNAL_FUNCS = {
     "hh-hl-scout":               signal_hh_hl_structure,             # v7.6 new
     # v7.7 new
     "dual-momentum-scout":       signal_dual_momentum,               # v7.7 new
+    # v7.8 new
+    "breadth-thrust-scout":      signal_breadth_thrust,              # v7.8 new
 }
 
 
@@ -4147,10 +4266,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v7.7")
-    print("  44 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v7.7 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v7.8")
+    print("  45 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v7.8 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now

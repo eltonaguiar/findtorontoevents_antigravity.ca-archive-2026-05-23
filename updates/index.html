@@ -272,6 +272,55 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v7.8: Sector Breadth Thrust — McClellan Oscillator Proxy (45th Algorithm) -->
+<div class="update-entry" style="--dot-color: #f97316;" data-tags="riseoftheclaw,breadthThrust,McClellan,sectorBreadth,marketInternals,breadth,NedDavis" data-category="stocks" data-types="feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">New Algo</span>
+    Rise of the Claw v7.8: Sector Breadth Thrust / McClellan Proxy (45th Algorithm)
+  </div>
+  <div class="update-body">
+    <h4>New Algorithm: McClellan Oscillator Sector Proxy</h4>
+    <p>Added <code>signal_breadth_thrust()</code> — an adaptation of the classic McClellan Oscillator (Walter Deemer / Ned Davis breadth thrust methodology) that uses sector ETF OHLCV data as a proxy for advance/decline internals, then fires on individual stocks in the expanding breadth sector.</p>
+
+    <h4>Detection Logic</h4>
+    <table>
+      <tr><th>Component</th><th>Method</th></tr>
+      <tr><td>Normalized position</td><td>(ETF close − 50d low) / (50d high − 50d low) × 100</td></tr>
+      <tr><td>19-day EMA</td><td>Fast EMA of normalized position (standard McClellan short period)</td></tr>
+      <tr><td>39-day EMA</td><td>Slow EMA of normalized position (standard McClellan long period)</td></tr>
+      <tr><td>Oscillator</td><td>19d EMA − 39d EMA (positive = breadth expanding)</td></tr>
+      <tr><td>Thrust condition</td><td>Oscillator &lt; 0 one week ago → &gt; +5 today (fresh positive cross)</td></tr>
+      <tr><td>Stock participation</td><td>Individual stock above SMA20 × 0.99 (in advancing group)</td></tr>
+      <tr><td>Volume</td><td>Today's volume ≥ 1.0× 20d average (confirming participation)</td></tr>
+      <tr><td>RSI guard</td><td>RSI &lt; 68 (not overbought at entry)</td></tr>
+    </table>
+
+    <h4>Sector ETF Mapping</h4>
+    <p>Each symbol is mapped to its sector ETF via <code>_SECTOR_ETF_MAP</code>: XLK (tech), XLY (consumer disc.), XLF (financials), XLV (healthcare), XLE (energy). Falls back to SPY for unmapped symbols.</p>
+
+    <h4>Theoretical Basis</h4>
+    <p>The McClellan Oscillator (created by Sherman and Marian McClellan, 1969) measures momentum of market breadth. A "breadth thrust" — coined by Walter Deemer — occurs when breadth surges from deeply negative to strongly positive in days, indicating broad-based buying. Zweig's Breadth Thrust (1986) showed this pattern preceded major bull market runs in 14 of 14 historical occurrences with average gain of 24.6% over 11 months.</p>
+
+    <h4>Drought Adaptation</h4>
+    <ul>
+      <li>Thrust floor: relaxes from +5 → lower over drought steps</li>
+      <li>Volume requirement: relaxes from 1.0× to 0.80× average</li>
+      <li>SMA20 floor and RSI ceiling both expand with drought</li>
+    </ul>
+
+    <h4>Algorithm Registration</h4>
+    <ul>
+      <li><strong>ID:</strong> <code>breadth-thrust-scout</code> | Tier: SCOUT | Category: stock</li>
+      <li><strong>Symbols:</strong> 20 names with sector ETF mappings (XLK tech, XLY discretionary, XLF financials)</li>
+      <li><strong>Regime bias:</strong> both (fires in recovery AND trending bull — breadth thrusts happen at market lows too)</li>
+    </ul>
+
+    <h4>System Status</h4>
+    <p>v7.8 · 45 algorithms · Scoring: Sortino+Sharpe (30%) + Win Rate (25%) + MaxDD (20%) + PF (15%) + Consistency (10%) + Regime (±5) + Walk-Fwd (±10)</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v7.7: Dual Momentum — Antonacci GEM Adaptation (44th Algorithm) -->
 <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="riseoftheclaw,dualMomentum,Antonacci,GEM,absoluteMomentum,relativeMomentum,momentum" data-category="stocks" data-types="feature">
   <div class="update-date">Feb 17, 2026</div>
