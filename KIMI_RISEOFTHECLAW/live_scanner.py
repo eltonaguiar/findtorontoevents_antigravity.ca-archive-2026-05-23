@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v9.5
+KIMI Rise of the Claw - Live Market Scanner v9.6
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -221,6 +221,13 @@ ALL_SYMBOLS = list(dict.fromkeys(STOCKS_ETF + CRYPTO + FOREX + PENNY))
 
 # Pair mappings for PairsTrading strategy — more pairs = more cointegration opportunities
 PAIR_MAP = {
+    # v9.6 Tier 1: Near-perfect ETF twin pairs (same index, different fund wrapper)
+    # These are near-arbitrage quality — p-values typically < 0.001
+    "SPY": "IVV",    "IVV": "SPY",    # both track S&P 500 (SPDR vs iShares)
+    "QQQ": "QQQM",   "QQQM": "QQQ",   # both track Nasdaq-100 (Invesco)
+    "GDX": "GDXJ",   "GDXJ": "GDX",   # gold miners large-cap vs junior
+    "XLE": "VDE",    "VDE": "XLE",    # energy sector (SPDR vs Vanguard)
+    "TLT": "IEF",    "IEF": "TLT",    # Treasury bonds (20yr vs 7-10yr)
     # Equity ETFs
     "SPY": "QQQ",    "QQQ": "IWM",    "IWM": "SPY",
     "XLK": "XLF",   "XLF": "XLE",
@@ -235,7 +242,9 @@ PAIR_MAP = {
     "COIN": "MSTR",  "MARA": "RIOT",
     # Commodities / macro
     "XOM": "CVX",    "JPM": "BAC",
-    # Carry trade forex pairs
+    # v9.6 Forex: AUD/NZD is the most reliably cointegrated forex pair (commodity-bloc currencies)
+    # Both track Chinese economic demand + correlated RBA/RBNZ central bank cycles
+    "AUDUSD=X": "NZDUSD=X",  "NZDUSD=X": "AUDUSD=X",   # v9.6 (was AUDJPY/NZDJPY)
     "AUDJPY=X": "NZDJPY=X",  "NZDJPY=X": "AUDJPY=X",
     # Sector ETF pairs
     "SOXX": "XBI",  "XBI": "SOXX",
@@ -252,18 +261,34 @@ _EXTRA_PAIR_CANDIDATES: list[tuple[str, str]] = [
     ("AAPL", "MSFT"),      ("GOOGL", "META"),       ("COIN", "MSTR"),
     ("BTC-USD", "LTC-USD"), ("ETH-USD", "MATIC-USD"), ("SOL-USD", "AVAX-USD"),
     ("GLD", "SLV"),        ("TLT", "HYG"),
+    # v9.6 Tier 2 additions: academically confirmed structural cointegration
+    ("KO", "PEP"),         # Cola wars — 30+ year stable pair (consumer staples duopoly)
+    ("HD", "LOW"),         # Home improvement duopoly — near-identical consumer exposure
+    ("WFC", "BAC"),        # US bank pair (both track credit cycle + Fed rates)
+    ("CL", "PG"),          # Consumer staples (Colgate vs P&G — household spending)
+    ("COST", "WMT"),       # Discount retail (different models, same macro exposure)
+    ("USO", "BNO"),        # Oil ETFs: WTI vs Brent crude (near-perfect structural)
+    # v9.6 Forex additions (research confirms AUD/NZD is most reliable major pair)
+    ("AUDUSD=X", "NZDUSD=X"),   # most reliably cointegrated forex pair
+    ("EURUSD=X", "GBPUSD=X"),   # post-Brexit weakened but still worth testing
 ]
 
 
 def find_cointegrated_pairs(all_data: dict, pvalue_thresh: float = 0.05) -> dict[str, str]:
     """
-    Run Engle-Granger cointegration tests on candidate pairs.
+    v9.6 Run Engle-Granger cointegration tests on candidate pairs.
     Tests all pairs in PAIR_MAP + _EXTRA_PAIR_CANDIDATES.
     Returns {symbol: cointegrated_partner} for statistically valid pairs.
+
+    Two-gate validation (from Sprenger et al. 2014, Letian Zhang cointegration guide):
+      Gate 1: Engle-Granger test p < pvalue_thresh (spread has unit root rejected)
+      Gate 2: ADF test on the spread itself p < 0.10 (spread is directly stationary)
+    Both gates must pass to prevent false positives from multiple-testing.
+
     Falls back to empty dict if statsmodels is unavailable.
     """
     try:
-        from statsmodels.tsa.stattools import coint  # type: ignore
+        from statsmodels.tsa.stattools import coint, adfuller  # type: ignore
     except ImportError:
         print("  [pairs] statsmodels not installed — using static PAIR_MAP (add to pip install)")
         return {}
@@ -278,6 +303,7 @@ def find_cointegrated_pairs(all_data: dict, pvalue_thresh: float = 0.05) -> dict
     dynamic_map: dict[str, str] = {}
     tested = 0
     validated = 0
+    adf_rejected = 0
 
     for sym1, sym2 in sorted(candidate_pairs):
         if sym1 not in all_data or sym2 not in all_data:
@@ -294,16 +320,32 @@ def find_cointegrated_pairs(all_data: dict, pvalue_thresh: float = 0.05) -> dict
         if (s1 <= 0).any() or (s2 <= 0).any():
             continue
         try:
-            _, pvalue, _ = coint(np.log(s1), np.log(s2))
+            log_s1 = np.log(s1)
+            log_s2 = np.log(s2)
+
+            # Gate 1: Engle-Granger cointegration test
+            _, pvalue, _ = coint(log_s1, log_s2)
             tested += 1
-            if pvalue < pvalue_thresh:
-                dynamic_map[sym1] = sym2
-                dynamic_map[sym2] = sym1
-                validated += 1
+            if pvalue >= pvalue_thresh:
+                continue
+
+            # Gate 2: ADF test directly on the OLS spread (v9.6)
+            # OLS hedge ratio: log_s1 = hr * log_s2 + intercept
+            hr = np.cov(log_s1, log_s2)[0, 1] / np.var(log_s2) if np.var(log_s2) > 0 else 1.0
+            spread = log_s1 - hr * log_s2
+            _, adf_p, *_ = adfuller(spread, autolag='AIC')
+            if adf_p >= 0.10:  # spread must be directly stationary
+                adf_rejected += 1
+                continue
+
+            dynamic_map[sym1] = sym2
+            dynamic_map[sym2] = sym1
+            validated += 1
         except Exception:
             pass
 
-    print(f"  [pairs] Cointegration tested: {tested} pairs → {validated} validated (p<{pvalue_thresh})")
+    print(f"  [pairs] v9.6 Cointegration: {tested} tested → {validated} validated "
+          f"(EG p<{pvalue_thresh} + ADF p<0.10) | {adf_rejected} failed ADF gate")
     if validated > 0:
         examples = list(dynamic_map.items())[:4]
         print(f"  [pairs] Sample: {examples}")
@@ -5942,9 +5984,9 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v9.5")
+    print("KIMI Rise of the Claw - Live Market Scanner v9.6")
     print("  60 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v9.5 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10) + DivBonus(±8)")
+    print("  v9.6 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10) + DivBonus(±8)")
     print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | CMF | WhaleProxy | CalEffect | STSentiment | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
