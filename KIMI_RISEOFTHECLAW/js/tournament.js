@@ -1,38 +1,80 @@
 /**
- * Tournament Leaderboard — Rise of the Claw v3
- * Loads data/tournament.json and renders ranked algorithm standings
- * with score, status badges, win rate, and drought indicators.
+ * Tournament Leaderboard — Rise of the Claw v4
+ * v4 institutional scoring: Sharpe 30% + WinRate 25% + MaxDD 20% + ProfitFactor 15% + Consistency 10%
+ * League brackets: Champions | Premier | Challenger | Qualification | Danger Zone
  */
 
 var tournamentLoaded = false;
 
-function tournamentBadge(status, tier) {
-    var icons = { CHAMPION: '🏆', RISING: '📈', SCANNING: '🔍', WARNING: '⚠️', PROBATION: '🔴' };
-    var colors = { CHAMPION: '#f59e0b', RISING: '#22c55e', SCANNING: '#3b82f6', WARNING: '#f59e0b', PROBATION: '#ef4444' };
-    var icon = icons[status] || '📊';
-    var color = colors[status] || '#8888aa';
-    return '<span style="color:' + color + ';font-weight:700;">' + icon + ' ' + status + '</span>';
+var LEAGUE_CONFIG = {
+    'Champions League':  { icon: '🏆', color: '#f59e0b', bg: 'rgba(245,158,11,0.08)' },
+    'Premier League':    { icon: '⭐', color: '#22c55e', bg: 'rgba(34,197,94,0.06)' },
+    'Challenger League': { icon: '⚔️', color: '#3b82f6', bg: 'rgba(59,130,246,0.05)' },
+    'Qualification':     { icon: '🌱', color: '#8888aa', bg: '' },
+    'Danger Zone':       { icon: '⚠️', color: '#ef4444', bg: 'rgba(239,68,68,0.04)' },
+};
+
+var STATUS_CONFIG = {
+    'CHAMPION':  { icon: '🏆', color: '#f59e0b' },
+    'RISING':    { icon: '📈', color: '#22c55e' },
+    'SCANNING':  { icon: '🔍', color: '#3b82f6' },
+    'QUALIFYING':{ icon: '🌱', color: '#8888aa' },
+    'WARNING':   { icon: '⚠️', color: '#f59e0b' },
+    'PROBATION': { icon: '🔴', color: '#ef4444' },
+};
+
+function tournamentBadge(status) {
+    var cfg = STATUS_CONFIG[status] || { icon: '📊', color: '#8888aa' };
+    return '<span style="color:' + cfg.color + ';font-weight:700;">' + cfg.icon + ' ' + status + '</span>';
+}
+
+function leagueBadge(league) {
+    var cfg = LEAGUE_CONFIG[league] || { icon: '🌱', color: '#8888aa' };
+    return '<span style="color:' + cfg.color + ';font-size:12px;font-weight:600;">' + cfg.icon + ' ' + league + '</span>';
 }
 
 function tierBadge(tier) {
-    if (tier === 'TIER_1') return '<span style="background:rgba(59,130,246,0.2);color:#60a5fa;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:600;">TIER 1</span>';
+    if (tier === 'TIER_1')
+        return '<span style="background:rgba(59,130,246,0.2);color:#60a5fa;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:600;">TIER 1</span>';
     return '<span style="background:rgba(136,136,170,0.2);color:#8888aa;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:600;">SCOUT</span>';
 }
 
 function scorebar(score) {
     var pct = Math.min(Math.max(score, 0), 100);
-    var color = score >= 60 ? '#f59e0b' : score >= 45 ? '#22c55e' : score >= 30 ? '#3b82f6' : '#ef4444';
+    var color = score >= 75 ? '#f59e0b' : score >= 55 ? '#22c55e' : score >= 40 ? '#3b82f6' : score >= 25 ? '#8888aa' : '#ef4444';
     return '<div style="display:flex;align-items:center;gap:6px;">' +
         '<div style="flex:1;background:rgba(136,136,170,0.15);border-radius:4px;height:6px;overflow:hidden;">' +
-            '<div style="width:' + pct + '%;height:100%;background:' + color + ';border-radius:4px;"></div>' +
+            '<div style="width:' + pct + '%;height:100%;background:' + color + ';border-radius:4px;transition:width 0.4s;"></div>' +
         '</div>' +
         '<span style="color:' + color + ';font-weight:700;min-width:32px;text-align:right;">' + score + '</span>' +
     '</div>';
 }
 
+function fmt(val, decimals, prefix, suffix) {
+    if (val === undefined || val === null) return '<span style="color:#8888aa;">—</span>';
+    var n = parseFloat(val).toFixed(decimals || 2);
+    return (prefix || '') + n + (suffix || '');
+}
+
+function leagueSummaryBar(leagues) {
+    if (!leagues) return '';
+    var parts = [];
+    var order = ['Champions League','Premier League','Challenger League','Qualification','Danger Zone'];
+    order.forEach(function(lg) {
+        var cnt = leagues[lg] || 0;
+        if (cnt > 0) {
+            var cfg = LEAGUE_CONFIG[lg] || { icon: '', color: '#8888aa' };
+            parts.push('<span style="color:' + cfg.color + ';font-size:12px;margin:0 6px;">' +
+                cfg.icon + ' ' + lg + ': <strong>' + cnt + '</strong></span>');
+        }
+    });
+    return parts.join('<span style="color:#333;margin:0 2px;">·</span>');
+}
+
 async function loadTournament() {
     var container = document.getElementById('tournamentBody');
     var headerEl  = document.getElementById('tournamentPhase');
+    var leagueEl  = document.getElementById('leagueSummary');
     if (!container) return;
 
     try {
@@ -41,47 +83,57 @@ async function loadTournament() {
         var resp = await fetch(basePath + 'data/tournament.json' + cacheBust);
 
         if (!resp.ok) {
-            container.innerHTML = '<tr><td colspan="8" class="loading-cell" style="color:#f59e0b;">⚠ tournament.json not yet available — will appear after next scanner run</td></tr>';
+            container.innerHTML = '<tr><td colspan="9" class="loading-cell" style="color:#f59e0b;">⚠ tournament.json not yet available — will appear after next scanner run</td></tr>';
             return;
         }
 
         var t = await resp.json();
         if (!t || !t.rankings || t.rankings.length === 0) {
-            container.innerHTML = '<tr><td colspan="8" class="loading-cell">No tournament data yet.</td></tr>';
+            container.innerHTML = '<tr><td colspan="9" class="loading-cell">No tournament data yet.</td></tr>';
             return;
         }
 
         if (headerEl) {
-            headerEl.innerHTML = '<span style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);padding:2px 10px;border-radius:12px;font-size:12px;font-weight:600;">' +
-                t.phase + ' · Day ' + (t.daysInCompetition || 1) + '</span>';
+            headerEl.innerHTML =
+                '<span style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);' +
+                'padding:2px 10px;border-radius:12px;font-size:12px;font-weight:600;">' +
+                t.phase + ' · Day ' + (t.daysInCompetition || 1) + ' · ' + (t.totalAlgorithms || 0) + ' algos</span>';
+        }
+
+        if (leagueEl && t.leagues) {
+            leagueEl.innerHTML = leagueSummaryBar(t.leagues);
         }
 
         var rows = t.rankings.map(function(r) {
-            var winRateColor = r.winRate >= 60 ? '#22c55e' : r.winRate >= 40 ? '#f59e0b' : '#ef4444';
-            var droughtColor = r.droughtScans === 0 ? '#22c55e' : r.droughtScans < 5 ? '#f59e0b' : '#ef4444';
-            var retColor     = r.totalReturn >= 0 ? '#22c55e' : '#ef4444';
-            var rankEl       = r.rank === 1 ? '<span style="color:#f59e0b;font-weight:900;">🥇 1</span>'
-                             : r.rank === 2 ? '<span style="color:#aaa;font-weight:900;">🥈 2</span>'
-                             : r.rank === 3 ? '<span style="color:#cd7f32;font-weight:900;">🥉 3</span>'
-                             : '<span style="color:#8888aa;">' + r.rank + '</span>';
-            return '<tr>' +
+            var league = r.league || 'Qualification';
+            var lcfg   = LEAGUE_CONFIG[league] || { bg: '' };
+            var wrColor = r.winRate >= 55 ? '#22c55e' : r.winRate >= 40 ? '#f59e0b' : '#ef4444';
+            var shColor = (r.sharpe || 0) >= 1.0 ? '#22c55e' : (r.sharpe || 0) >= 0.3 ? '#f59e0b' : '#8888aa';
+            var pfColor = (r.profitFactor || 1) >= 1.5 ? '#22c55e' : (r.profitFactor || 1) >= 1.0 ? '#f59e0b' : '#ef4444';
+            var rankEl  = r.rank === 1 ? '<span style="color:#f59e0b;font-weight:900;">🥇 1</span>'
+                        : r.rank === 2 ? '<span style="color:#aaa;font-weight:900;">🥈 2</span>'
+                        : r.rank === 3 ? '<span style="color:#cd7f32;font-weight:900;">🥉 3</span>'
+                        : '<span style="color:#8888aa;">' + r.rank + '</span>';
+
+            return '<tr style="' + (lcfg.bg ? 'background:' + lcfg.bg + ';' : '') + '">' +
                 '<td style="text-align:center">' + rankEl + '</td>' +
                 '<td>' +
                     '<div style="font-weight:600;">' + r.name + '</div>' +
                     '<div style="margin-top:3px;">' + tierBadge(r.tier) + '</div>' +
                 '</td>' +
-                '<td>' + tournamentBadge(r.status, r.tier) + '</td>' +
+                '<td>' + tournamentBadge(r.status) + '</td>' +
                 '<td style="min-width:120px">' + scorebar(r.score) + '</td>' +
-                '<td style="color:' + retColor + ';text-align:center;font-weight:700;">' +
-                    (r.totalReturn >= 0 ? '+' : '') + r.totalReturn.toFixed(2) + '%' +
+                '<td style="color:' + wrColor + ';text-align:center;">' +
+                    r.winRate + '<small style="color:#8888aa;font-size:11px;">% (' + r.wins + 'W/' + r.losses + 'L)</small>' +
                 '</td>' +
-                '<td style="color:' + winRateColor + ';text-align:center;">' +
-                    r.winRate + '% <small style="color:#8888aa;">(' + r.wins + 'W/' + r.losses + 'L)</small>' +
+                '<td style="color:' + shColor + ';text-align:center;font-weight:700;">' +
+                    (r.sharpe !== undefined ? r.sharpe.toFixed(3) : '—') +
                 '</td>' +
-                '<td style="text-align:center;color:#aaa">' + r.activePicks + '</td>' +
-                '<td style="color:' + droughtColor + ';text-align:center;">' +
-                    (r.droughtScans === 0 ? '✅ Active' : r.droughtScans + ' scans') +
+                '<td style="color:' + pfColor + ';text-align:center;">' +
+                    (r.profitFactor !== undefined ? r.profitFactor.toFixed(2) + 'x' : '—') +
                 '</td>' +
+                '<td style="text-align:center;">' + leagueBadge(league) + '</td>' +
+                '<td style="text-align:center;color:#8888aa;font-size:12px;">' + (r.activePicks || 0) + ' active</td>' +
             '</tr>';
         }).join('');
 
@@ -89,12 +141,11 @@ async function loadTournament() {
         tournamentLoaded = true;
 
     } catch (err) {
-        container.innerHTML = '<tr><td colspan="8" class="loading-cell" style="color:#ef4444;">Error loading tournament.json: ' + err.message + '</td></tr>';
+        container.innerHTML = '<tr><td colspan="9" class="loading-cell" style="color:#ef4444;">Error loading tournament.json: ' + err.message + '</td></tr>';
     }
 }
 
 document.addEventListener('DOMContentLoaded', function() {
     loadTournament();
-    // Refresh every 5 minutes
-    setInterval(loadTournament, 300000);
+    setInterval(loadTournament, 300000); // refresh every 5 minutes
 });

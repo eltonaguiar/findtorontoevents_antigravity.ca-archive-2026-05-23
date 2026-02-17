@@ -272,6 +272,64 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v4: Institutional Scoring + 24 Strategies + League Brackets -->
+<div class="update-entry" style="--dot-color: #22c55e;" data-tags="riseoftheclaw,tournament,v4,scoring,strategies,shortSqueeze,sectorRotation,carryTrade,gapAndGo,leagueBrackets,institutional,sharpe,profitFactor" data-category="stocks" data-types="feature,improvement,major">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Major</span>
+    Rise of the Claw v4: Institutional Scoring + 24 Strategies + League Brackets
+  </div>
+  <div class="update-body">
+    <p>Massive v4 upgrade to the Rise of the Claw algorithmic trading tournament, competing at institutional hedge-fund level.</p>
+
+    <h4>New v4 Institutional Scoring Formula (replaces v3)</h4>
+    <table>
+      <tr><th>Component</th><th>Weight</th><th>What it measures</th></tr>
+      <tr><td>Sharpe Ratio</td><td>30%</td><td>Risk-adjusted return on closed picks</td></tr>
+      <tr><td>Win Rate</td><td>25%</td><td>% of picks that closed profitably</td></tr>
+      <tr><td>Max Drawdown (inverted)</td><td>20%</td><td>Worst equity curve drawdown</td></tr>
+      <tr><td>Profit Factor</td><td>15%</td><td>Gross wins / gross losses ratio</td></tr>
+      <tr><td>Consistency</td><td>10%</td><td>Drought penalty + active picks bonus</td></tr>
+    </table>
+
+    <h4>League Brackets (new)</h4>
+    <table>
+      <tr><th>League</th><th>Score</th><th>Status</th></tr>
+      <tr><td>🏆 Champions League</td><td>≥75</td><td>CHAMPION</td></tr>
+      <tr><td>⭐ Premier League</td><td>≥55</td><td>RISING</td></tr>
+      <tr><td>⚔️ Challenger League</td><td>≥40</td><td>SCANNING</td></tr>
+      <tr><td>🌱 Qualification</td><td>≥25</td><td>QUALIFYING</td></tr>
+      <tr><td>⚠️ Danger Zone</td><td>&lt;25</td><td>WARNING/PROBATION</td></tr>
+    </table>
+
+    <h4>4 New Strategies Added (24 total)</h4>
+    <table>
+      <tr><th>Strategy</th><th>Tier</th><th>Category</th><th>Signal Logic</th></tr>
+      <tr><td>Short Squeeze Setup</td><td>TIER 1</td><td>Penny/Stock</td><td>Near 52wk high + volume 2.5x + RSI 55-82 → forced short covering</td></tr>
+      <tr><td>Sector Rotation Momentum</td><td>TIER 1</td><td>Stock/ETF</td><td>20d return &gt;4% + SMA10&gt;SMA50 → Fama-French factor rotation</td></tr>
+      <tr><td>Carry Trade Momentum</td><td>TIER 1</td><td>Forex</td><td>AUD/NZD/CAD/JPY pairs above SMA50 + 10d momentum positive</td></tr>
+      <tr><td>Gap-and-Go Breakout</td><td>SCOUT</td><td>Penny/Meme</td><td>Single-day gap &gt;4% + volume 2.5x + RSI 45-80</td></tr>
+    </table>
+
+    <h4>Expanded Symbol Universe</h4>
+    <ul>
+      <li><strong>New sector ETFs:</strong> SOXX (semis), XBI (biotech), XRT (retail), JETS (airlines), TQQQ, LABU, UVXY</li>
+      <li><strong>New carry forex:</strong> AUD/JPY, NZD/JPY, CAD/JPY</li>
+      <li><strong>New meme coins:</strong> FLOKI-USD, BONK-USD</li>
+      <li><strong>New small caps:</strong> XPEV, NIO, NVAX, BNGO, SPCE, UWMC</li>
+    </ul>
+
+    <h4>Backtest Engine v2</h4>
+    <ul>
+      <li>Updated to v4 scoring formula (Sharpe-weighted instead of return-weighted)</li>
+      <li>Now backtests all 24 strategies across 5 years</li>
+      <li>Profit factor computed from trade-by-trade PnL logs</li>
+    </ul>
+
+    <p><strong>Live at:</strong> <code>findtorontoevents.ca/riseoftheclaw.html</code> | <code>torontoevent.net/riseoftheclaw.html</code></p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v3: Backtest Engine + Rapid Validation Bridge -->
 <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,tournament,backtest,algorithms,elimination,rapidvalidation,mysql,bridge,stocks,crypto,forex" data-category="stocks" data-types="feature,infrastructure,major">
   <div class="update-date">Feb 17, 2026</div>

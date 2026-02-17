@@ -60,6 +60,9 @@ STOCKS_ETF = [
     "SPY", "QQQ", "VTI", "IWM", "DIA",
     # Sector ETFs
     "XLK", "XLF", "XLE", "XLV", "XLI", "ARKK",
+    "SOXX", "XBI", "XRT", "JETS",
+    # Leveraged / volatility instruments
+    "TQQQ", "LABU", "UVXY",
     # Macro / commodities
     "GLD", "SLV", "TLT", "HYG",
     # Mega-cap tech
@@ -84,6 +87,8 @@ CRYPTO = [
     "APT-USD", "OP-USD",
     # Meme coins
     "DOGE-USD", "SHIB-USD", "PEPE-USD",
+    # Newer meme / trending coins
+    "FLOKI-USD", "BONK-USD",
     # Gaming / Metaverse
     "SAND-USD", "MANA-USD", "ENJ-USD", "CHZ-USD",
 ]
@@ -94,6 +99,8 @@ FOREX = [
     "AUDUSD=X", "USDCAD=X", "NZDUSD=X",
     # Cross pairs (often more volatile)
     "EURJPY=X", "GBPJPY=X", "EURGBP=X",
+    # Carry trade pairs (high-yield vs low-yield)
+    "AUDJPY=X", "NZDJPY=X", "CADJPY=X",
     # Emerging
     "USDMXN=X", "USDZAR=X",
 ]
@@ -106,8 +113,12 @@ PENNY = [
     "MARA", "RIOT", "CLSK", "BTBT",
     # Volatile EVs
     "RIVN", "LCID", "NKLA",
-    # Speculative
-    "SNDL", "CLOV",
+    # Chinese EVs (high beta)
+    "XPEV", "NIO",
+    # Biotech speculative
+    "NVAX", "BNGO",
+    # High-momentum small caps
+    "SNDL", "CLOV", "SPCE", "UWMC",
 ]
 
 ALL_SYMBOLS = list(dict.fromkeys(STOCKS_ETF + CRYPTO + FOREX + PENNY))
@@ -128,6 +139,10 @@ PAIR_MAP = {
     "COIN": "MSTR",  "MARA": "RIOT",
     # Commodities / macro
     "XOM": "CVX",    "JPM": "BAC",
+    # Carry trade forex pairs
+    "AUDJPY=X": "NZDJPY=X",  "NZDJPY=X": "AUDJPY=X",
+    # Sector ETF pairs
+    "SOXX": "XBI",  "XBI": "SOXX",
 }
 
 # Algorithm definitions:  id -> (name, category, strategy_class, symbols)
@@ -406,6 +421,58 @@ ALGO_DEFS = {
             "DOGE-USD", "SHIB-USD", "PEPE-USD", "ADA-USD", "AVAX-USD",
             "LINK-USD", "DOT-USD", "NEAR-USD", "MATIC-USD",
             "MARA", "RIOT", "COIN", "TSLA", "NVDA",
+        ],
+    },
+    # -----------------------------------------------------------------------
+    # v4 NEW STRATEGIES — Short Squeeze, Sector Rotation, Carry Trade, Gap-and-Go
+    # -----------------------------------------------------------------------
+    "short-squeeze": {
+        "name": "Short Squeeze Setup",
+        "category": "penny",
+        "tier": "TIER_1",
+        "strategy": "ShortSqueeze",
+        # Near 52-wk high + volume surge — forces short sellers to cover
+        "symbols": [
+            "GME", "AMC", "PLTR", "SOFI", "MARA", "RIOT", "CLSK",
+            "RIVN", "LCID", "NVAX", "BNGO", "SPCE", "XPEV", "NIO",
+            "TSLA", "COIN", "HOOD", "BBAI", "UWMC",
+        ],
+    },
+    "sector-rotation": {
+        "name": "Sector Rotation Momentum",
+        "category": "stock",
+        "tier": "TIER_1",
+        "strategy": "SectorRotation",
+        # 20d outperformance + SMA10>SMA50 — Fama-French factor rotation
+        "symbols": [
+            "XLK", "XLF", "XLE", "XLV", "XLI",
+            "SOXX", "XBI", "XRT", "ARKK", "JETS",
+            "SPY", "QQQ", "IWM", "GLD", "TLT",
+        ],
+    },
+    "carry-trade-momentum": {
+        "name": "Carry Trade Momentum",
+        "category": "forex",
+        "tier": "TIER_1",
+        "strategy": "CarryMomentum",
+        # High-yield vs low-yield FX — borrow JPY, long AUD/NZD/CAD
+        "symbols": [
+            "AUDJPY=X", "NZDJPY=X", "CADJPY=X",
+            "GBPJPY=X", "EURJPY=X",
+            "AUDUSD=X", "NZDUSD=X",
+        ],
+    },
+    "gap-and-go-stocks": {
+        "name": "Gap-and-Go Breakout",
+        "category": "penny",
+        "tier": "SCOUT",
+        "strategy": "GapAndGo",
+        # Large single-day gap up with volume — momentum continuation play
+        "symbols": [
+            "GME", "AMC", "MARA", "RIOT", "RIVN", "LCID",
+            "NVAX", "BNGO", "XPEV", "NIO", "PLTR", "SOFI",
+            "TSLA", "NVDA", "AMD", "COIN", "MSTR",
+            "DOGE-USD", "SHIB-USD", "PEPE-USD", "FLOKI-USD",
         ],
     },
 }
@@ -930,6 +997,86 @@ def signal_momentum_factor(symbol: str, df: pd.DataFrame, _all_data: dict, droug
     return None, ""
 
 
+def signal_short_squeeze(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """Short Squeeze Setup: near 52-week high + volume surge + RSI momentum.
+    Tier 1: short sellers forced to cover as price breaks out."""
+    close = df["Close"]
+    volume = df["Volume"]
+    if len(close) < 60:
+        return None, ""
+    high_52w = close.rolling(min(len(close), 252)).max()
+    sma20 = close.rolling(20).mean()
+    vol_avg = volume.rolling(20).mean()
+    vol_ratio = volume.iloc[-1] / vol_avg.iloc[-1] if vol_avg.iloc[-1] > 0 else 0
+    rsi = _rsi(close, 14)
+    rsi_val = rsi.iloc[-1]
+    if pd.isna(rsi_val) or pd.isna(high_52w.iloc[-1]) or pd.isna(sma20.iloc[-1]):
+        return None, ""
+    pct_from_high = close.iloc[-1] / high_52w.iloc[-1]
+    vol_threshold = max(2.5 - drought * 0.2, 1.5)
+    rsi_min = max(55 - drought * 5, 45)
+    if (pct_from_high > 0.93 and vol_ratio > vol_threshold and
+            rsi_val > rsi_min and rsi_val < 82 and close.iloc[-1] > sma20.iloc[-1]):
+        return "BUY", f"Short squeeze: {pct_from_high*100:.0f}% of 52wk high, vol {vol_ratio:.1f}x, RSI {rsi_val:.0f}"
+    return None, ""
+
+
+def signal_sector_rotation(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """Sector Rotation Momentum: 20d outperformance + trend alignment.
+    Tier 1: Fama-French factor rotation — capital flows to leading sectors."""
+    close = df["Close"]
+    if len(close) < 55:
+        return None, ""
+    sma10 = close.rolling(10).mean()
+    sma50 = close.rolling(50).mean()
+    ret_20 = (close.iloc[-1] / close.iloc[-20] - 1)
+    threshold = max(0.04 - drought * 0.005, 0.02)
+    if (ret_20 > threshold and
+            not pd.isna(sma10.iloc[-1]) and not pd.isna(sma50.iloc[-1]) and
+            close.iloc[-1] > sma10.iloc[-1] > sma50.iloc[-1]):
+        return "BUY", f"Sector momentum: +{ret_20*100:.1f}% 20d, SMA10>SMA50 aligned"
+    return None, ""
+
+
+def signal_carry_momentum(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """Carry Trade Momentum: high-yield FX pair above trend with positive momentum.
+    Tier 1: Interest rate differential + momentum filter reduces drawdown risk."""
+    close = df["Close"]
+    if len(close) < 55:
+        return None, ""
+    sma50 = close.rolling(50).mean()
+    ret_10 = (close.iloc[-1] / close.iloc[-10] - 1)
+    rsi = _rsi(close, 14)
+    rsi_val = rsi.iloc[-1]
+    if pd.isna(rsi_val) or pd.isna(sma50.iloc[-1]):
+        return None, ""
+    threshold_ret = max(-0.002 - drought * 0.002, -0.01)
+    if (close.iloc[-1] > sma50.iloc[-1] and ret_10 > threshold_ret and 38 < rsi_val < 68):
+        return "BUY", f"Carry momentum: above SMA50, 10d={ret_10*100:.2f}%, RSI {rsi_val:.0f}"
+    return None, ""
+
+
+def signal_gap_and_go(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """Gap-and-Go: large single-day breakout with volume confirmation.
+    Scout: retail/momentum-driven continuation after strong catalyst."""
+    close = df["Close"]
+    volume = df["Volume"]
+    if len(close) < 25:
+        return None, ""
+    daily_ret = (close.iloc[-1] / close.iloc[-2] - 1) if close.iloc[-2] > 0 else 0
+    vol_avg = volume.rolling(20).mean()
+    vol_ratio = volume.iloc[-1] / vol_avg.iloc[-1] if vol_avg.iloc[-1] > 0 else 0
+    rsi = _rsi(close, 14)
+    rsi_val = rsi.iloc[-1]
+    if pd.isna(rsi_val):
+        return None, ""
+    gap_threshold = max(0.04 - drought * 0.004, 0.02)
+    vol_threshold = max(2.5 - drought * 0.2, 1.5)
+    if daily_ret > gap_threshold and vol_ratio > vol_threshold and 45 < rsi_val < 80:
+        return "BUY", f"Gap-and-Go: +{daily_ret*100:.1f}% today, vol {vol_ratio:.1f}x, RSI {rsi_val:.0f}"
+    return None, ""
+
+
 # Signal function registry
 SIGNAL_FUNCS = {
     # --- TIER 1: Academic-backed strategies ---
@@ -954,6 +1101,11 @@ SIGNAL_FUNCS = {
     "donchian-stock-breakout": signal_donchian_breakout,     # v3 new
     "supertrend-crypto":      signal_supertrend,             # v3 new
     "keltner-bounce":         signal_keltner_bounce,         # v3 new
+    # v4 new strategies
+    "short-squeeze":          signal_short_squeeze,          # v4 new
+    "sector-rotation":        signal_sector_rotation,        # v4 new
+    "carry-trade-momentum":   signal_carry_momentum,         # v4 new
+    "gap-and-go-stocks":      signal_gap_and_go,             # v4 new
 }
 
 
@@ -1005,69 +1157,102 @@ def fetch_symbol_data(symbol: str) -> pd.DataFrame | None:
 
 def compute_tournament(algorithms: list, now: datetime) -> dict:
     """
-    Score every algorithm and build a ranked tournament leaderboard.
+    v4 Tournament Scoring — Institutional-grade composite formula.
 
     Score (0-100):
-      40 pts — totalReturn (capped at ±20%, linear mapping)
+      30 pts — Sharpe ratio on closed picks (Sharpe=1.5 → max 30pts)
       25 pts — win rate on closed picks (0-100%)
-      20 pts — signal activity (having active picks or recent closes)
-      15 pts — consistency (no extended drought)
+      20 pts — max drawdown inverted (0 DD → 20pts; -$500 DD → ~0pts)
+      15 pts — profit factor: gross_wins/gross_losses (PF=2 → 15pts)
+      10 pts — consistency: drought penalty + active picks bonus
+
+    League Brackets:
+      ≥75: Champions League  |  ≥55: Premier League
+      ≥40: Challenger League |  ≥25: Qualification  |  <25: Danger Zone
     """
     scored = []
     for algo in algorithms:
-        total_ret = float(algo.get("totalReturn", 0))          # percent
+        total_ret = float(algo.get("totalReturn", 0))
         closed = algo.get("closedPicks", [])
         active = algo.get("activePicks", [])
         drought = int(algo.get("droughtScans", 0))
 
-        # Win rate
         wins = sum(1 for p in closed if p.get("pnl", 0) >= 0)
-        win_rate = wins / len(closed) if closed else 0.5       # neutral prior
+        win_rate = wins / len(closed) if closed else 0.5
 
-        # Component scores
-        ret_score = min(max((total_ret + 20) / 40 * 40, 0), 40)   # -20%→0, +20%→40
-        wr_score = win_rate * 25
-        activity_score = min((len(active) / 3) * 15 + (min(len(closed), 5) / 5) * 5, 20)
-        drought_score = max(15 - drought * 1.5, 0)                 # 0 drought → 15, 10 drought → 0
+        # ── v4 advanced metrics ──────────────────────────────────────
+        pnls = np.array([float(p.get("pnl", 0)) for p in closed]) if closed else np.array([])
 
-        score = round(ret_score + wr_score + activity_score + drought_score, 1)
-
-        # Status badge
-        if score >= 60:
-            status, badge = "CHAMPION", "trophy"
-        elif score >= 45:
-            status, badge = "RISING", "chart"
-        elif score >= 30:
-            status, badge = "SCANNING", "search"
-        elif drought >= 10:
-            status, badge = "WARNING", "warning"
+        # Sharpe on per-pick dollar PnL
+        if len(pnls) >= 3 and pnls.std() > 0:
+            sharpe_live = float(pnls.mean() / pnls.std())
         else:
-            status, badge = "PROBATION", "red"
+            sharpe_live = 0.0
+
+        # Profit factor: gross wins / gross losses
+        gross_wins   = float(pnls[pnls > 0].sum()) if len(pnls) > 0 and (pnls > 0).any() else 0.0
+        gross_losses = float(abs(pnls[pnls < 0].sum())) if len(pnls) > 0 and (pnls < 0).any() else 0.001
+        profit_factor = (gross_wins / gross_losses) if gross_losses > 0.001 else (1.5 if gross_wins > 0 else 1.0)
+
+        # Max drawdown on cumulative PnL equity curve
+        if len(pnls) >= 2:
+            cum  = np.cumsum(pnls)
+            peak = np.maximum.accumulate(cum)
+            max_dd = float((cum - peak).min())
+        else:
+            max_dd = 0.0
+
+        # ── v4 component scores ──────────────────────────────────────
+        sharpe_score  = min(max(sharpe_live * 20, 0), 30)         # Sharpe 1.5 → 30pts
+        wr_score      = win_rate * 25                              # 100% WR → 25pts
+        dd_score      = max(0.0, min(20.0, 20.0 + max_dd * 0.04)) # $0 DD → 20, -$500 → 0
+        pf_score      = min(max((profit_factor - 0.5) * 7.5, 0), 15)  # PF=2 → 15pts
+        cons_score    = max(0.0, min(10.0, 10.0 - drought * 0.5 + min(len(active), 2) * 1.0))
+
+        score = round(sharpe_score + wr_score + dd_score + pf_score + cons_score, 1)
+
+        # ── League brackets ──────────────────────────────────────────
+        if score >= 75:
+            status, badge, league = "CHAMPION",  "trophy",   "Champions League"
+        elif score >= 55:
+            status, badge, league = "RISING",    "chart",    "Premier League"
+        elif score >= 40:
+            status, badge, league = "SCANNING",  "search",   "Challenger League"
+        elif score >= 25:
+            status, badge, league = "QUALIFYING","seedling", "Qualification"
+        elif drought >= 12:
+            status, badge, league = "WARNING",   "warning",  "Danger Zone"
+        else:
+            status, badge, league = "PROBATION", "red",      "Danger Zone"
 
         scored.append({
-            "id": algo["id"],
-            "name": algo.get("name", algo["id"]),
-            "tier": algo.get("tier", "SCOUT"),
-            "category": algo.get("category", ""),
-            "rank": 0,                                             # filled below
-            "score": score,
-            "status": status,
-            "badge": badge,
-            "totalReturn": total_ret,
+            "id":           algo["id"],
+            "name":         algo.get("name", algo["id"]),
+            "tier":         algo.get("tier", "SCOUT"),
+            "category":     algo.get("category", ""),
+            "rank":         0,
+            "score":        score,
+            "status":       status,
+            "badge":        badge,
+            "league":       league,
+            "totalReturn":  total_ret,
             "currentValue": float(algo.get("currentValue", STARTING_CAPITAL)),
-            "activePicks": len(active),
-            "closedPicks": len(closed),
-            "wins": wins,
-            "losses": len(closed) - wins,
-            "winRate": round(win_rate * 100, 1),
+            "activePicks":  len(active),
+            "closedPicks":  len(closed),
+            "wins":         wins,
+            "losses":       len(closed) - wins,
+            "winRate":      round(win_rate * 100, 1),
             "droughtScans": drought,
+            "sharpe":       round(sharpe_live, 3),
+            "maxDrawdown":  round(max_dd, 2),
+            "profitFactor": round(profit_factor, 3),
         })
 
     scored.sort(key=lambda x: x["score"], reverse=True)
     for i, s in enumerate(scored):
         s["rank"] = i + 1
 
-    # Tournament phase label
+    # Tournament phase
     start = datetime(2026, 2, 16, tzinfo=timezone.utc)
     days_in = (now - start).days
     if days_in < 7:
@@ -1079,12 +1264,21 @@ def compute_tournament(algorithms: list, now: datetime) -> dict:
     else:
         phase = "Champions League"
 
+    leagues = {
+        "Champions League":  sum(1 for s in scored if s["league"] == "Champions League"),
+        "Premier League":    sum(1 for s in scored if s["league"] == "Premier League"),
+        "Challenger League": sum(1 for s in scored if s["league"] == "Challenger League"),
+        "Qualification":     sum(1 for s in scored if s["league"] == "Qualification"),
+        "Danger Zone":       sum(1 for s in scored if s["league"] == "Danger Zone"),
+    }
+
     return {
-        "lastUpdated": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "phase": phase,
+        "lastUpdated":     now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "phase":           phase,
         "daysInCompetition": days_in,
         "totalAlgorithms": len(scored),
-        "rankings": scored,
+        "leagues":         leagues,
+        "rankings":        scored,
     }
 
 

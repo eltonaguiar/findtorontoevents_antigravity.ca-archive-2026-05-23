@@ -57,6 +57,8 @@ PROMOTE_WINRATE  = 55.0
 STOCKS_ETF = [
     "SPY","QQQ","VTI","IWM","DIA",
     "XLK","XLF","XLE","XLV","XLI","ARKK",
+    "SOXX","XBI","XRT","JETS",
+    "TQQQ","LABU","UVXY",
     "GLD","SLV","TLT","HYG",
     "AAPL","MSFT","NVDA","AMD","INTC",
     "META","GOOGL","AMZN","NFLX",
@@ -72,18 +74,23 @@ CRYPTO = [
     "HBAR-USD","THETA-USD","GRT-USD","ZEC-USD","DASH-USD",
     "APT-USD","OP-USD",
     "DOGE-USD","SHIB-USD","PEPE-USD",
+    "FLOKI-USD","BONK-USD",
     "SAND-USD","MANA-USD","ENJ-USD","CHZ-USD",
 ]
 FOREX = [
     "EURUSD=X","GBPUSD=X","USDJPY=X","USDCHF=X",
     "AUDUSD=X","USDCAD=X","NZDUSD=X",
     "EURJPY=X","GBPJPY=X","EURGBP=X",
+    "AUDJPY=X","NZDJPY=X","CADJPY=X",
     "USDMXN=X","USDZAR=X",
 ]
 PENNY = [
     "GME","AMC","PLTR","SOFI","HOOD","BBAI",
     "MARA","RIOT","CLSK","BTBT",
-    "RIVN","LCID","NKLA","SNDL","CLOV",
+    "RIVN","LCID","NKLA",
+    "XPEV","NIO",
+    "NVAX","BNGO",
+    "SNDL","CLOV","SPCE","UWMC",
 ]
 
 PAIR_MAP = {
@@ -97,6 +104,8 @@ PAIR_MAP = {
     "AAPL":"MSFT","MSFT":"GOOGL","GOOGL":"AMZN",
     "COIN":"MSTR","MARA":"RIOT",
     "XOM":"CVX","JPM":"BAC",
+    "AUDJPY=X":"NZDJPY=X","NZDJPY=X":"AUDJPY=X",
+    "SOXX":"XBI","XBI":"SOXX",
 }
 
 # ---------------------------------------------------------------------------
@@ -428,6 +437,59 @@ def sig_ma_crossover(df: pd.DataFrame, **_) -> np.ndarray:
     return (fast > slow) & (prev_fast <= prev_slow)
 
 
+def sig_short_squeeze(df: pd.DataFrame, **_) -> np.ndarray:
+    """Near 52-week high + volume surge + RSI momentum (short-squeeze setup)."""
+    c = df["Close"].values
+    v = df["Volume"].values
+    n = len(c)
+    if n < 60: return np.zeros(n, bool)
+    high_52w = pd.Series(c).rolling(min(n, 252)).max().values
+    sma20    = _sma_v(c, 20)
+    vol_avg  = _sma_v(v.astype(float), 20)
+    vol_ratio = np.where(vol_avg > 0, v / vol_avg, 0.0)
+    rsi = _rsi_v(c, 14)
+    pct_from_high = np.where(high_52w > 0, c / high_52w, 0.0)
+    return (pct_from_high > 0.93) & (vol_ratio > 2.5) & (rsi > 55) & (rsi < 82) & (c > sma20)
+
+
+def sig_sector_rotation(df: pd.DataFrame, **_) -> np.ndarray:
+    """20d return > 4% AND price > SMA10 > SMA50 (sector momentum rotation)."""
+    c = df["Close"].values
+    n = len(c)
+    if n < 55: return np.zeros(n, bool)
+    sma10 = _sma_v(c, 10)
+    sma50 = _sma_v(c, 50)
+    prev_c = np.roll(c, 20)
+    ret_20 = np.where(prev_c > 0, (c - prev_c) / prev_c, 0.0)
+    return (ret_20 > 0.04) & (c > sma10) & (sma10 > sma50)
+
+
+def sig_carry_momentum(df: pd.DataFrame, **_) -> np.ndarray:
+    """Carry trade: FX pair above SMA50 + positive 10d momentum + RSI 38-68."""
+    c = df["Close"].values
+    n = len(c)
+    if n < 55: return np.zeros(n, bool)
+    sma50  = _sma_v(c, 50)
+    rsi    = _rsi_v(c, 14)
+    prev10 = np.roll(c, 10)
+    ret_10 = np.where(prev10 > 0, (c - prev10) / prev10, 0.0)
+    return (c > sma50) & (ret_10 > -0.002) & (rsi > 38) & (rsi < 68)
+
+
+def sig_gap_and_go(df: pd.DataFrame, **_) -> np.ndarray:
+    """Large single-day gap (>4%) + volume 2.5x + RSI 45-80 (momentum continuation)."""
+    c = df["Close"].values
+    v = df["Volume"].values
+    n = len(c)
+    if n < 25: return np.zeros(n, bool)
+    prev_c  = np.roll(c, 1)
+    daily_ret = np.where(prev_c > 0, (c - prev_c) / prev_c, 0.0)
+    vol_avg = _sma_v(v.astype(float), 20)
+    vol_ratio = np.where(vol_avg > 0, v / vol_avg, 0.0)
+    rsi = _rsi_v(c, 14)
+    return (daily_ret > 0.04) & (vol_ratio > 2.5) & (rsi > 45) & (rsi < 80)
+
+
 # ---------------------------------------------------------------------------
 # Strategy definitions — mirrors ALGO_DEFS in live_scanner.py
 # ---------------------------------------------------------------------------
@@ -453,6 +515,11 @@ STRAT_DEFS: dict[str, dict] = {
     "donchian-stock-breakout": {"name":"Donchian Breakout",        "tier":"SCOUT", "cat":"stock", "syms":["AAPL","MSFT","NVDA","AMD","META","AMZN","GOOGL","NFLX","TSLA","COIN","MSTR","SHOP","UBER","SQ","SPY","QQQ","IWM","ARKK","GME","AMC","PLTR","SOFI","MARA","RIOT"], "fn":sig_donchian_breakout},
     "supertrend-crypto":       {"name":"Supertrend Scout",         "tier":"SCOUT", "cat":"crypto","syms":["BTC-USD","ETH-USD","SOL-USD","BNB-USD","XRP-USD","ADA-USD","AVAX-USD","DOT-USD","LINK-USD","MATIC-USD","DOGE-USD","SHIB-USD","NEAR-USD","ATOM-USD","LTC-USD"], "fn":sig_supertrend},
     "keltner-bounce":          {"name":"Keltner Bounce Scout",     "tier":"SCOUT", "cat":"crypto","syms":["BTC-USD","ETH-USD","SOL-USD","BNB-USD","XRP-USD","DOGE-USD","SHIB-USD","PEPE-USD","ADA-USD","AVAX-USD","LINK-USD","DOT-USD","NEAR-USD","MATIC-USD","MARA","RIOT","COIN","TSLA","NVDA"], "fn":sig_keltner_bounce},
+    # v4 new strategies
+    "short-squeeze":           {"name":"Short Squeeze Setup",      "tier":"TIER_1","cat":"penny","syms":["GME","AMC","PLTR","SOFI","MARA","RIOT","CLSK","RIVN","LCID","NVAX","BNGO","SPCE","XPEV","NIO","TSLA","COIN","HOOD","BBAI","UWMC"], "fn":sig_short_squeeze},
+    "sector-rotation":         {"name":"Sector Rotation Momentum", "tier":"TIER_1","cat":"stock","syms":["XLK","XLF","XLE","XLV","XLI","SOXX","XBI","XRT","ARKK","JETS","SPY","QQQ","IWM","GLD","TLT"], "fn":sig_sector_rotation},
+    "carry-trade-momentum":    {"name":"Carry Trade Momentum",     "tier":"TIER_1","cat":"forex","syms":["AUDJPY=X","NZDJPY=X","CADJPY=X","GBPJPY=X","EURJPY=X","AUDUSD=X","NZDUSD=X"], "fn":sig_carry_momentum},
+    "gap-and-go-stocks":       {"name":"Gap-and-Go Breakout",      "tier":"SCOUT", "cat":"penny","syms":["GME","AMC","MARA","RIOT","RIVN","LCID","NVAX","BNGO","XPEV","NIO","PLTR","SOFI","TSLA","NVDA","AMD","COIN","MSTR","DOGE-USD","SHIB-USD","PEPE-USD","FLOKI-USD"], "fn":sig_gap_and_go},
 }
 
 
@@ -601,15 +668,34 @@ def backtest_strategy(
 # ---------------------------------------------------------------------------
 
 def score_from_backtest(r: dict) -> float:
-    """Map backtest stats to 0-100 tournament score."""
+    """
+    v4 Institutional composite score (0-100):
+      30 pts — Sharpe ratio (Sharpe=1.5 → max 30pts)
+      25 pts — win rate (0-100%)
+      20 pts — max drawdown inverted ($0 DD → 20pts)
+      15 pts — profit factor (gross wins / gross losses; PF=2 → 15pts)
+      10 pts — activity bonus (trade count coverage)
+    """
+    # Sharpe: max 30pts
+    sharpe_pts = min(max(r["sharpe"] * 20, 0), 30) if r["sharpe"] > 0 else 0.0
+
+    # Win rate: max 25pts
     wr_pts = min(r["win_rate"], 100) * 0.25
-    # Sharpe: 0=0pts, 1.0=25pts, 2.0+=30pts
-    sharpe_pts = min(r["sharpe"] * 25, 30) if r["sharpe"] > 0 else 0
-    # Activity: 0-20 pts based on trade count relative to 100
-    activity_pts = min(r["trades"] / 100 * 20, 20)
-    # PnL: normalise on ±$1000 range → 0-25 pts
-    pnl_pts = min(max((r["total_pnl"] + 1000) / 2000 * 25, 0), 25)
-    return round(wr_pts + sharpe_pts + activity_pts + pnl_pts, 1)
+
+    # Max drawdown inverted: max 20pts (each $500 DD → -10pts)
+    dd_pts = max(0.0, min(20.0, 20.0 + r["max_dd"] * 0.04))
+
+    # Profit factor from trades
+    trades = r.get("trade_log", [])
+    gross_wins   = sum(t["pnl"] for t in trades if t["pnl"] > 0) if trades else 0.0
+    gross_losses = abs(sum(t["pnl"] for t in trades if t["pnl"] < 0)) if trades else 0.001
+    pf = (gross_wins / gross_losses) if gross_losses > 0.001 else (1.5 if gross_wins > 0 else 1.0)
+    pf_pts = min(max((pf - 0.5) * 7.5, 0), 15)
+
+    # Activity: 0-10 pts based on trade count (100 trades → 10pts)
+    activity_pts = min(r["trades"] / 100 * 10, 10)
+
+    return round(sharpe_pts + wr_pts + dd_pts + pf_pts + activity_pts, 1)
 
 
 # ---------------------------------------------------------------------------
@@ -618,8 +704,8 @@ def score_from_backtest(r: dict) -> float:
 
 def run_backtest(period: str = "5y", strategies: list[str] | None = None):
     print("=" * 64)
-    print("KIMI Rise of the Claw — Vectorized Backtest Engine v1")
-    print(f"  Period: {period}  |  Target: all 20 strategies")
+    print("KIMI Rise of the Claw — Vectorized Backtest Engine v2")
+    print(f"  Period: {period}  |  v4 institutional scoring  |  Target: all 24 strategies")
     print("=" * 64)
     now = datetime.now(timezone.utc)
 
