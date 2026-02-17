@@ -94,14 +94,27 @@ async function loadTournament() {
         }
 
         if (headerEl) {
+            var regimeStr = '';
+            if (t.marketRegime) {
+                var sr = (t.marketRegime.stock || 'neutral').toUpperCase();
+                var cr = (t.marketRegime.crypto || 'neutral').toUpperCase();
+                var srColor = sr === 'BULL' ? '#22c55e' : sr === 'BEAR' ? '#ef4444' : '#f59e0b';
+                var crColor = cr === 'BULL' ? '#22c55e' : cr === 'BEAR' ? '#ef4444' : '#f59e0b';
+                regimeStr = ' &nbsp;|&nbsp;<span style="font-size:11px;color:#8888aa;"> Stocks:<span style="color:' + srColor + ';font-weight:700;"> ' + sr + '</span> · Crypto:<span style="color:' + crColor + ';font-weight:700;"> ' + cr + '</span></span>';
+            }
             headerEl.innerHTML =
                 '<span style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);' +
                 'padding:2px 10px;border-radius:12px;font-size:12px;font-weight:600;">' +
-                t.phase + ' · Day ' + (t.daysInCompetition || 1) + ' · ' + (t.totalAlgorithms || 0) + ' algos</span>';
+                t.phase + ' · Day ' + (t.daysInCompetition || 1) + ' · ' + (t.totalAlgorithms || 0) + ' algos</span>' + regimeStr;
         }
 
         if (leagueEl && t.leagues) {
-            leagueEl.innerHTML = leagueSummaryBar(t.leagues);
+            var leagueHtml = leagueSummaryBar(t.leagues);
+            if (t.signalConvergence && t.signalConvergence.length > 0) {
+                leagueHtml += '&nbsp;&nbsp;<span style="background:rgba(245,158,11,0.12);color:#f59e0b;padding:2px 8px;border-radius:8px;font-size:11px;font-weight:600;">🔥 Convergence: ' +
+                    t.signalConvergence.slice(0,3).map(function(c){return c.symbol+'×'+c.strategies;}).join(', ') + '</span>';
+            }
+            leagueEl.innerHTML = leagueHtml;
         }
 
         var rows = t.rankings.map(function(r) {

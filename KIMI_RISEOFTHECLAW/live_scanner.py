@@ -48,6 +48,16 @@ MAX_PICKS_PER_ALGO = 3
 ALLOCATION_PER_PICK = 2000
 STARTING_CAPITAL = 10000
 
+# Per-category risk parameters — wider stops for volatile assets
+# category → (stop_loss_pct, take_profit_pct, max_hold_days)
+CATEGORY_RISK = {
+    "crypto":  (-0.12, 0.25, 20),   # crypto: wider volatility bands
+    "meme":    (-0.18, 0.40, 14),   # meme coins: very wide — they can 2x or crash
+    "penny":   (-0.12, 0.25, 15),   # penny stocks: wide for squeeze plays
+    "forex":   (-0.03, 0.06, 30),   # forex: tight — FX moves slowly
+    "stock":   (-0.08, 0.15, 30),   # default stocks
+}
+
 # Rapid Validation bridge — POSTs closed picks to MySQL elimination engine
 RAPID_INGEST_URL = (
     "https://findtorontoevents.ca/rapid_validation/api/"
@@ -1388,6 +1398,44 @@ def ingest_to_rapid_validation(closed_picks: list) -> dict:
         return {"ok": False, "error": str(e)}
 
 
+def detect_market_regime(data: dict) -> dict:
+    """
+    Fast market regime detection from fetched OHLCV data.
+    Returns: {'stock': 'bull'/'bear'/'neutral', 'crypto': 'bull'/'bear'/'neutral'}
+
+    Stock regime: SPY 20d volatility + 200d SMA position
+    Crypto regime: BTC 30d return + 20d volatility
+    """
+    # Stock regime
+    stock_regime = "neutral"
+    spy_df = data.get("SPY")
+    if spy_df is not None and len(spy_df) >= 210:
+        spy_ret = spy_df["Close"].pct_change()
+        vol_20 = float(spy_ret.rolling(20).std().iloc[-1]) * 100  # daily % volatility
+        sma200 = float(spy_df["Close"].rolling(200).mean().iloc[-1])
+        current = float(spy_df["Close"].iloc[-1])
+        above_200 = current > sma200
+        if vol_20 < 1.2 and above_200:
+            stock_regime = "bull"
+        elif vol_20 > 2.0 or not above_200:
+            stock_regime = "bear"
+
+    # Crypto regime
+    crypto_regime = "neutral"
+    btc_df = data.get("BTC-USD")
+    eth_df = data.get("ETH-USD")
+    if btc_df is not None and len(btc_df) >= 30:
+        btc_ret_30 = float(btc_df["Close"].iloc[-1] / btc_df["Close"].iloc[-30] - 1)
+        btc_vol    = float(btc_df["Close"].pct_change().rolling(20).std().iloc[-1]) * 100
+        eth_ret_30 = float(eth_df["Close"].iloc[-1] / eth_df["Close"].iloc[-30] - 1) if eth_df is not None and len(eth_df) >= 30 else 0
+        if btc_ret_30 > 0.10 or eth_ret_30 > 0.15:
+            crypto_regime = "bull"
+        elif btc_ret_30 < -0.15 or btc_vol > 4.5:
+            crypto_regime = "bear"
+
+    return {"stock": stock_regime, "crypto": crypto_regime}
+
+
 def load_scan_runs(path: Path, max_runs: int = 100) -> list:
     """Load scan_runs.json, trimmed to max_runs newest entries."""
     runs = load_json(path, [])
@@ -1535,17 +1583,21 @@ def run_scanner() -> int:
         })
         return 0
     print(f"  Fetched {len(data)} symbols")
+
+    # Market regime detection
+    regime = detect_market_regime(data)
+    print(f"  Market regime — stocks: {regime['stock'].upper()}  crypto: {regime['crypto'].upper()}")
     print()
 
     # -----------------------------------------------------------------------
-    # EXIT LOGIC — process stop-loss, take-profit, and time exits FIRST
+    # EXIT LOGIC — category-aware stop-loss/take-profit/max-hold
     # -----------------------------------------------------------------------
-    STOP_LOSS    = -0.08   # -8%
-    TAKE_PROFIT  =  0.15   # +15%
-    MAX_HOLD_DAYS = 30
-
     total_exits = 0
     for algo in live["algorithms"]:
+        # Per-category risk parameters (meme/crypto wider, forex tighter)
+        cat = algo.get("category", "stock")
+        SL, TP, MH = CATEGORY_RISK.get(cat, CATEGORY_RISK["stock"])
+
         picks   = algo.get("activePicks", [])
         closed  = algo.get("closedPicks", [])
         cash    = float(algo.get("cash", STARTING_CAPITAL))
@@ -1567,11 +1619,11 @@ def run_scanner() -> int:
             except Exception:
                 hold_days = 0
             exit_reason = None
-            if ret >= TAKE_PROFIT:
+            if ret >= TP:
                 exit_reason = f"TAKE_PROFIT {ret*100:.1f}%"
-            elif ret <= STOP_LOSS:
+            elif ret <= SL:
                 exit_reason = f"STOP_LOSS {ret*100:.1f}%"
-            elif hold_days >= MAX_HOLD_DAYS:
+            elif hold_days >= MH:
                 exit_reason = f"TIME_EXIT ({hold_days}d)"
             if exit_reason:
                 pnl  = alloc * ret
@@ -1749,10 +1801,28 @@ def run_scanner() -> int:
             algo["droughtScans"] = algo.get("droughtScans", 0) + 1
 
     # -----------------------------------------------------------------------
+    # SIGNAL CONVERGENCE — symbols with multiple strategy signals = stronger
+    # -----------------------------------------------------------------------
+    signal_counts: dict[str, int] = {}
+    for p in new_picks_flat:
+        sym = p.get("symbol", "")
+        if sym:
+            signal_counts[sym] = signal_counts.get(sym, 0) + 1
+    convergence = [{"symbol": s, "strategies": c} for s, c in sorted(signal_counts.items(), key=lambda x: -x[1]) if c >= 2]
+    if convergence:
+        print(f"  CONVERGENCE ALERT: {len(convergence)} symbols fired by 2+ strategies:")
+        for cv in convergence[:5]:
+            print(f"    {cv['symbol']}: {cv['strategies']} strategies")
+        print()
+
+    # -----------------------------------------------------------------------
     # TOURNAMENT SCORING — compute and save leaderboard
     # -----------------------------------------------------------------------
     tournament_path = DATA_DIR / "tournament.json"
     tournament = compute_tournament(live["algorithms"], now)
+    # Enrich tournament with regime + convergence data
+    tournament["marketRegime"]   = regime
+    tournament["signalConvergence"] = convergence[:10]
     save_json(tournament_path, tournament)
     print(f"  Tournament updated: {tournament['phase']} — top algo: "
           f"{tournament['rankings'][0]['name']} (score={tournament['rankings'][0]['score']})")
