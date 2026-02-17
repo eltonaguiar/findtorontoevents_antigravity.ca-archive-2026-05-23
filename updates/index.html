@@ -272,6 +272,52 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v8.0: Fibonacci Golden Ratio Bounce (47th Algorithm) -->
+<div class="update-entry" style="--dot-color: #fbbf24;" data-tags="riseoftheclaw,fibonacci,goldenRatio,retracement,swingTrading,priceAction,technicalAnalysis" data-category="stocks" data-types="feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">New Algo</span>
+    Rise of the Claw v8.0: Fibonacci Golden Ratio Bounce (47th Algorithm)
+  </div>
+  <div class="update-body">
+    <h4>New Algorithm: Fibonacci 38.2% / 50% / 61.8% Retracement Bounce</h4>
+    <p>Added <code>signal_fibonacci_bounce()</code> — detects stocks that have pulled back to classic Fibonacci retracement levels from a prior swing high and are showing reversal signals (bouncing up). The 61.8% "Golden Ratio" level is one of the most respected support zones in technical analysis, used by institutional traders worldwide.</p>
+
+    <h4>Detection Logic</h4>
+    <table>
+      <tr><th>Step</th><th>Method</th></tr>
+      <tr><td>Swing high</td><td>Recent peak over 60-bar lookback (excluding last 5 bars)</td></tr>
+      <tr><td>Swing low</td><td>Minimum price before the swing high (base of up-move)</td></tr>
+      <tr><td>Fib levels</td><td>38.2%, 50%, 61.8% of swing range below swing high</td></tr>
+      <tr><td>Proximity</td><td>Current price within 2.5% of any Fibonacci level</td></tr>
+      <tr><td>Reversal candle</td><td>Today's close &gt; yesterday's close (bouncing up)</td></tr>
+      <tr><td>Volume</td><td>Today's volume ≥ 1.0× 20-day average</td></tr>
+      <tr><td>RSI guard</td><td>RSI &lt; 65 (not overbought)</td></tr>
+    </table>
+
+    <h4>Fibonacci Levels Significance</h4>
+    <ul>
+      <li><strong>38.2%</strong> — Shallow retracement; strong trend resumption likely</li>
+      <li><strong>50%</strong> — Mid-retracement; very common institutional buy zone</li>
+      <li><strong>61.8%</strong> — Golden Ratio; deepest structural support before trend invalidation</li>
+    </ul>
+    <p>Each signal reports which level triggered, how close the price is, and the full swing range being measured.</p>
+
+    <h4>Drought Adaptation</h4>
+    <p>Proximity tolerance relaxes from 2.5% to 1.5%; RSI ceiling and volume requirements relax over drought steps to prevent signal starvation in low-volatility environments.</p>
+
+    <h4>Algorithm Registration</h4>
+    <ul>
+      <li><strong>ID:</strong> <code>fibonacci-bounce-scout</code> | Tier: SCOUT | Category: stock</li>
+      <li><strong>Symbols:</strong> 20 volatile names with clear swing structure</li>
+      <li><strong>Regime bias:</strong> both (Fib bounces occur in trending AND mean-reverting markets)</li>
+    </ul>
+
+    <h4>System Status</h4>
+    <p>v8.0 · 47 algorithms · Scoring: Sortino+Sharpe (30%) + Win Rate (25%) + MaxDD (20%) + PF (15%) + Consistency (10%) + Regime (±5) + Walk-Fwd (±10)</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v7.9: Volume-Weighted RSI (VRSI) — Volume-Adjusted Momentum (46th Algorithm) -->
 <div class="update-entry" style="--dot-color: #34d399;" data-tags="riseoftheclaw,VRSI,volumeWeightedRSI,momentum,oversold,volumeAnalysis,RSI" data-category="stocks" data-types="feature">
   <div class="update-date">Feb 17, 2026</div>

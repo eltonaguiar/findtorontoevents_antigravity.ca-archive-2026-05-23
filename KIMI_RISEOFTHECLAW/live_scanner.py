@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v7.9
+KIMI Rise of the Claw - Live Market Scanner v8.0
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -111,6 +111,7 @@ REGIME_BIAS = {
     "rsi-divergence-scout":       "mean_rev",  # v6.4 — RSI divergence (regime-agnostic reversal)
     "crypto-funding-contrarian":  "mean_rev",  # v6.5 — funding rate contrarian (mean-rev in fear)
     "price-accel-scout":          "trend",     # v6.7 — CTA acceleration (trend regime only)
+    "fibonacci-bounce-scout":     "both",      # v8.0 — Fib bounces work in trend (retest) AND mean-rev regimes
     "vrsi-scout":                 "mean_rev",  # v7.9 — VRSI reversal works best in choppy/recovery market
     "breadth-thrust-scout":       "both",      # v7.8 — breadth thrust works in recovery AND bull markets
     "dual-momentum-scout":        "trend",     # v7.7 — Antonacci GEM: absolute+relative momentum (trend regime)
@@ -677,6 +678,19 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v8.0 — Fibonacci Retracement Bounce at 38.2/50/61.8% levels
+    "fibonacci-bounce-scout": {
+        "name": "Fibonacci Golden Ratio Bounce",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "FibonacciBounce",
+        # Volatile names with clear swing structure — Fib levels need defined ranges
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL", "TSLA",
+            "COIN", "MSTR", "NFLX", "SHOP", "PLTR", "SOFI", "SQ", "UBER",
+            "SPY", "QQQ", "GLD", "RBLX",
         ],
     },
     # v7.9 — Volume-Weighted RSI: volume-adjusted momentum reversal
@@ -2378,6 +2392,106 @@ def signal_volume_weighted_rsi(symbol: str, df: pd.DataFrame, _all_data: dict, d
     )
 
 
+def signal_fibonacci_bounce(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v8.0: Fibonacci Golden Ratio Retracement Bounce.
+
+    Identifies stocks that have pulled back to classic Fibonacci retracement levels
+    (38.2%, 50%, or 61.8%) from a recent swing high, then shows reversal signals.
+    The 61.8% level (the "Golden Ratio") is the most significant support in Fibonacci theory.
+
+    Method:
+    1. Identify the most recent significant swing high over a lookback window
+    2. Identify the swing low preceding that high (the base of the up-move)
+    3. Compute Fibonacci retracement levels: 38.2%, 50%, 61.8% of the swing range
+    4. Check if current price is near one of these levels (within tolerance)
+    5. Require reversal confirmation: price action turning up from the level
+    6. Volume and RSI confirmation filters
+    """
+    if len(df) < 80:
+        return None, "insufficient history"
+
+    close  = df["Close"]
+    high   = df["High"]
+    low    = df["Low"]
+    volume = df["Volume"].astype(float)
+
+    # Lookback window for swing high/low identification (60 bars ≈ 3 months)
+    lookback = 60
+    recent_close = close.iloc[-lookback:]
+    recent_high  = high.iloc[-lookback:]
+    recent_low   = low.iloc[-lookback:]
+
+    # Find swing high (recent peak, exclude last 5 bars to allow retracement)
+    swing_high_idx = int(recent_high.iloc[:-5].idxmax()) if len(recent_high) > 5 else int(recent_high.idxmax())
+    swing_high_val = float(high.loc[swing_high_idx])
+
+    # Find swing low BEFORE the swing high (base of the up-move)
+    pre_high_idx = recent_low.index[recent_low.index <= swing_high_idx]
+    if len(pre_high_idx) < 5:
+        return None, "swing high too early in lookback"
+    swing_low_val = float(recent_low.loc[pre_high_idx].min())
+
+    if swing_high_val <= swing_low_val:
+        return None, "no valid swing range"
+
+    swing_range = swing_high_val - swing_low_val
+    if swing_range / swing_high_val < 0.05:
+        return None, f"swing too small: {swing_range/swing_high_val:.1%}"
+
+    # Fibonacci levels
+    fib_382 = swing_high_val - 0.382 * swing_range
+    fib_500 = swing_high_val - 0.500 * swing_range
+    fib_618 = swing_high_val - 0.618 * swing_range
+
+    price_now = float(close.iloc[-1])
+    tolerance = max(0.015, 0.025 - drought * 0.002)  # 2.5% → 1.5% tolerance
+
+    # Check proximity to any Fibonacci level
+    at_382 = abs(price_now - fib_382) / fib_382 < tolerance
+    at_500 = abs(price_now - fib_500) / fib_500 < tolerance
+    at_618 = abs(price_now - fib_618) / fib_618 < tolerance
+
+    if not (at_382 or at_500 or at_618):
+        nearest = min(abs(price_now - fib_382)/fib_382, abs(price_now - fib_500)/fib_500, abs(price_now - fib_618)/fib_618)
+        return None, f"not near Fib level (nearest {nearest:.1%} away)"
+
+    fib_level = 38.2 if at_382 else (50.0 if at_500 else 61.8)
+    fib_price = fib_382 if at_382 else (fib_500 if at_500 else fib_618)
+
+    # Reversal confirmation: current close > prior close (price bouncing up)
+    if float(close.iloc[-1]) <= float(close.iloc[-2]):
+        return None, "no reversal candle (close not above prior close)"
+
+    # Price must be above the swing low (not a complete breakdown)
+    if price_now < swing_low_val * (1.0 - 0.03):
+        return None, f"price broke below swing low {swing_low_val:.4f}"
+
+    # Volume spike on the bounce day
+    avg_vol = float(volume.rolling(20).mean().iloc[-1])
+    vol_ratio = float(volume.iloc[-1]) / avg_vol if avg_vol > 0 else 1.0
+    vol_min = max(0.80, 1.0 - drought * 0.05)
+    if vol_ratio < vol_min:
+        return None, f"weak volume on bounce: {vol_ratio:.2f}×"
+
+    # RSI guard — not overbought
+    delta = close.diff()
+    gain = delta.clip(lower=0).ewm(com=13, adjust=False).mean()
+    loss = (-delta.clip(upper=0)).ewm(com=13, adjust=False).mean()
+    rs = gain / loss.replace(0, np.nan)
+    rsi_val = float((100 - 100 / (1 + rs)).iloc[-1])
+    rsi_max = 65 + drought * 3
+    if rsi_val > rsi_max:
+        return None, f"RSI overbought: {rsi_val:.1f}"
+
+    retr_pct = (swing_high_val - price_now) / swing_range * 100
+    return "BUY", (
+        f"FibBounce {fib_level:.1f}%: price={price_now:.4f} @ {fib_price:.4f}"
+        f" · swing {swing_low_val:.4f}→{swing_high_val:.4f} · retr={retr_pct:.1f}%"
+        f" · vol={vol_ratio:.2f}× · RSI={rsi_val:.1f}"
+    )
+
+
 def signal_vwap_reclaim(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """
     v7.4: VWAP Reclaim — institutional accumulation completion signal.
@@ -3176,6 +3290,8 @@ SIGNAL_FUNCS = {
     "breadth-thrust-scout":      signal_breadth_thrust,              # v7.8 new
     # v7.9 new
     "vrsi-scout":                signal_volume_weighted_rsi,         # v7.9 new
+    # v8.0 new
+    "fibonacci-bounce-scout":    signal_fibonacci_bounce,            # v8.0 new
 }
 
 
@@ -4363,10 +4479,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v7.9")
-    print("  46 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v7.9 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v8.0")
+    print("  47 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v8.0 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
