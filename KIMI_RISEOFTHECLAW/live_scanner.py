@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v9.9
+KIMI Rise of the Claw - Live Market Scanner v10.0
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -5660,12 +5660,21 @@ def compute_tournament(algorithms: list, now: datetime, regime: dict | None = No
         else:
             sharpe_live = 0.0
 
-        # Sortino ratio — only penalizes downside volatility (better for long-only)
-        # Sortino = mean_pnl / downside_std (std of negative PnLs only)
+        # Sortino ratio — v10.0: corrected semi-variance formula.
+        # Denominator = sqrt(mean((min(r - MAR, 0))^2)) across ALL periods.
+        # Previous version incorrectly used std(negative returns only),
+        # overstating downside dev. The correct formula averages squared
+        # negative deviations over ALL trades (treating wins as zero deviation).
+        # Reference: Sortino & Price (1994); Rollinger & Hoffman (2013).
         if len(pnls) >= 3:
-            downside = pnls[pnls < 0]
-            downside_std = float(downside.std()) if len(downside) >= 2 else (float(pnls.std()) * 0.7)
-            sortino_live = float(pnls.mean() / downside_std) if downside_std > 0 else (sharpe_live * 1.5 if pnls.mean() > 0 else 0.0)
+            _semi_var = float((np.minimum(pnls, 0.0) ** 2).mean())
+            _downside_dev = float(np.sqrt(_semi_var)) if _semi_var > 0 else 0.0
+            if _downside_dev > 0:
+                sortino_live = float(pnls.mean() / _downside_dev)
+            elif pnls.mean() > 0:
+                sortino_live = 10.0   # no losses at all — cap at 10
+            else:
+                sortino_live = 0.0
         else:
             sortino_live = 0.0
 
@@ -5687,8 +5696,19 @@ def compute_tournament(algorithms: list, now: datetime, regime: dict | None = No
             cum  = np.cumsum(pnls)
             peak = np.maximum.accumulate(cum)
             max_dd = float((cum - peak).min())
+            # v10.0 Calmar ratio: annualized return / |max drawdown fraction|
+            equity_curve = STARTING_CAPITAL + cum
+            _dd_frac = abs(float(((equity_curve - np.maximum.accumulate(equity_curve)) /
+                                   np.maximum.accumulate(equity_curve)).min()))
+            if _dd_frac > 1e-6 and len(closed) >= 2:
+                _total_ret = float(equity_curve[-1] / STARTING_CAPITAL) - 1
+                # Approximate annualization: assume competition runs ~180 days for now
+                _calmar = (_total_ret / _dd_frac)   # simplified (non-annualized) Calmar
+            else:
+                _calmar = 0.0 if max_dd < -1 else 5.0
         else:
             max_dd = 0.0
+            _calmar = 0.0
 
         # Quarter-Kelly fraction: f* = (p*b - q) / b  where b = avg_win/avg_loss
         if len(pnls) >= 5 and (pnls > 0).any() and (pnls < 0).any():
@@ -5709,7 +5729,34 @@ def compute_tournament(algorithms: list, now: datetime, regime: dict | None = No
         wr_score      = win_rate * 25                              # 100% WR → 25pts
         dd_score      = max(0.0, min(20.0, 20.0 + max_dd * 0.04)) # $0 DD → 20, -$500 → 0
         pf_score      = min(max((profit_factor - 0.5) * 7.5, 0), 15)  # PF=2 → 15pts
-        cons_score    = max(0.0, min(10.0, 10.0 - drought * 0.5 + min(len(active), 2) * 1.0))
+        # v10.0 Streak Consistency: replaces drought-based Consistency(10).
+        # Win/loss streaks measure actual performance consistency, not scan frequency.
+        # Max losing streak ≤ 3 → excellent; ≥ 10 → poor. Win bonus +0.3/streak, ≤ 3.
+        # Drought was penalizing algos correctly waiting for setups — streak is honest.
+        if len(closed) >= 3:
+            _outcomes = np.array([1 if float(p.get("pnl", 0)) >= 0 else 0 for p in closed], dtype=int)
+            _max_win_s = _max_loss_s = _cur = 0
+            _cur_type = int(_outcomes[0])
+            for _o in _outcomes:
+                _o = int(_o)
+                if _o == _cur_type:
+                    _cur += 1
+                else:
+                    if _cur_type == 1:
+                        _max_win_s = max(_max_win_s, _cur)
+                    else:
+                        _max_loss_s = max(_max_loss_s, _cur)
+                    _cur, _cur_type = 1, _o
+            if _cur_type == 1:
+                _max_win_s = max(_max_win_s, _cur)
+            else:
+                _max_loss_s = max(_max_loss_s, _cur)
+            _loss_pen  = min(_max_loss_s * 0.8, 8.0)   # -0.8pt per consecutive loss
+            _win_bonus = min(_max_win_s  * 0.3, 3.0)   # +0.3pt per consecutive win
+            cons_score = max(0.0, min(10.0, 10.0 - _loss_pen + _win_bonus))
+        else:
+            # < 3 closed trades: fallback — active picks show system is alive
+            cons_score = max(0.0, min(10.0, 5.0 + min(len(active), 2) * 1.0))
 
         # ── Regime alignment bonus (±5 pts) ──────────────────────────
         regime_bonus = 0.0
@@ -5772,7 +5819,9 @@ def compute_tournament(algorithms: list, now: datetime, regime: dict | None = No
             "sharpe":        round(sharpe_live, 3),
             "sortino":       round(sortino_live, 3),
             "omega":         round(omega_live, 3),
+            "calmar":        round(_calmar, 3),         # v10.0: Calmar ratio
             "maxDrawdown":   round(max_dd, 2),
+            "maxLossStreak": int(_max_loss_s) if len(closed) >= 3 else 0,  # v10.0 streak
             "profitFactor":  round(profit_factor, 3),
             "kellyFraction": kelly_quarter,
             # v5.5 walk-forward fields
@@ -6551,9 +6600,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v9.9")
+    print("KIMI Rise of the Claw - Live Market Scanner v10.0")
     print("  63 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v9.9 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10) + DivBonus(±8)")
+    print("  v10.0 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + StreakCons(10) + Regime(±5) + WF(±10) + DivBonus(±8)")
+    print("  v10.0 changes: Sortino semi-variance fix (Sortino & Price 1994) + streak-based Consistency + Calmar in JSON")
     print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | CMF | WhaleProxy | CalEffect | STSentiment | OPEXMom | DeribitContrarian | ApeWisdom | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)

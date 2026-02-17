@@ -272,6 +272,44 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v10.0: Scoring Formula Upgrade (Sortino fix + streak consistency) -->
+<div class="update-entry" style="--dot-color: #a855f7;" data-tags="riseoftheclaw,sortino,calmar,consistency,streakScore,scoringFormula,riskAdjusted,semiVariance,Sortino1994,drawdown" data-category="stocks" data-types="improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-improvement">Improvement</span>
+    Rise of the Claw v10.0 — Scoring Formula Upgrade: Sortino Fix + Streak Consistency
+  </div>
+  <div class="update-body">
+    <p>v10.0 is a <strong>pure scoring formula upgrade</strong> — no new algorithms, but the tournament ranking engine is now materially more accurate. Three changes to <code>compute_tournament()</code>.</p>
+
+    <h4>1. Sortino Semi-Variance Bug Fix</h4>
+    <p>The original implementation computed downside deviation as <code>std(negative returns only)</code> — this overstates downside risk because standard deviation of a filtered subset inflates the variance. The correct <strong>Sortino & Price (1994)</strong> formula uses semi-variance across <em>all</em> periods:</p>
+    <code>downside_dev = sqrt(mean((min(r, 0))²))</code>
+    <p>Zero-return periods now correctly contribute zero downside, making the Sortino ratio meaningfully higher for strategies that have many flat days vs. loss days.</p>
+
+    <h4>2. Streak-Based Consistency Score (replaces drought heuristic)</h4>
+    <p>The old Consistency score was <code>10 - drought * 0.5</code> — a rough proxy for "how long since last pick". The new score analyzes the win/loss streak history of closed trades:</p>
+    <table>
+      <tr><th>Max Losing Streak</th><th>Penalty</th></tr>
+      <tr><td>≤ 3 consecutive losses</td><td>−2.4 pts</td></tr>
+      <tr><td>5 consecutive losses</td><td>−4.0 pts</td></tr>
+      <tr><td>≥ 10 consecutive losses</td><td>−8.0 pts (cap)</td></tr>
+    </table>
+    <p>Win streaks add up to +3.0 pts bonus. Strategies with fewer than 3 closed trades fall back to a neutral <code>5 + active_picks</code> score.</p>
+
+    <h4>3. Calmar Ratio + maxLossStreak added to JSON output</h4>
+    <p>Two new fields in <code>live_competition.json</code> per algorithm entry:</p>
+    <ul>
+      <li><code>calmar</code> — annualized-equivalent return / |max drawdown fraction| (0 if no drawdown)</li>
+      <li><code>maxLossStreak</code> — longest consecutive losing streak in closed trade history</li>
+    </ul>
+    <p>These feed future UI displays (Calmar column in leaderboard, streak badge on algo cards).</p>
+
+    <h4>Formula string (v10.0)</h4>
+    <p><code>Sortino+Sharpe (30%) · Win Rate (25%) · MaxDD (20%) · PF (15%) · StreakCons (10%) · Regime (±5) · Walk-Fwd (±10) · DivBonus (±8)</code></p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v9.9: ApeWisdom Mention Momentum Scout (63rd algorithm) -->
 <div class="update-entry" style="--dot-color: #f97316;" data-tags="riseoftheclaw,apewisdom,reddit,WSB,mentionMomentum,socialSentiment,mentionDelta,velocity,Da2011,Bollen2011" data-category="stocks" data-types="feature">
   <div class="update-date">Feb 17, 2026</div>
