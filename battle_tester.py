@@ -50,7 +50,7 @@ class CrashScenarioData:
         np.random.seed(42)
         
         # Generate hourly data for Feb 1-18, 2026
-        dates = pd.date_range(start='2026-02-01', end='2026-02-18', freq='1H')
+        dates = pd.date_range(start='2026-02-01', end='2026-02-18', freq='h')
         n = len(dates)
         
         # BTC crash pattern: gradual then cliff
@@ -109,7 +109,7 @@ class CrashScenarioData:
         High volatility regime with sharp swings
         """
         np.random.seed(43)
-        dates = pd.date_range(start='2025-11-01', end='2025-11-30', freq='1H')
+        dates = pd.date_range(start='2025-11-01', end='2025-11-30', freq='h')
         n = len(dates)
         
         # Election week volatility spike
@@ -155,7 +155,7 @@ class CrashScenarioData:
         Failed rally attempt with reversal
         """
         np.random.seed(44)
-        dates = pd.date_range(start='2025-12-01', end='2025-12-31', freq='1H')
+        dates = pd.date_range(start='2025-12-01', end='2025-12-31', freq='h')
         n = len(dates)
         
         t = np.linspace(0, 1, n)
@@ -191,7 +191,7 @@ class CrashScenarioData:
         Early warning signs, gradual decline accelerating
         """
         np.random.seed(45)
-        dates = pd.date_range(start='2026-01-01', end='2026-01-31', freq='1H')
+        dates = pd.date_range(start='2026-01-01', end='2026-01-31', freq='h')
         n = len(dates)
         
         t = np.linspace(0, 1, n)
