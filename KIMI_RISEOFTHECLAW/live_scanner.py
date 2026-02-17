@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v6.3
+KIMI Rise of the Claw - Live Market Scanner v6.4
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -108,6 +108,7 @@ REGIME_BIAS = {
     "volume-anomaly-scout":    "both",       # v5.9 — volume anomaly (regime-agnostic)
     "earnings-drift-scout":    "both",       # v6.1 — pre-earnings drift (regime-agnostic)
     "post-earnings-rev-scout": "mean_rev",  # v6.3 — post-earnings reversion (mean-rev regime)
+    "rsi-divergence-scout":    "mean_rev",  # v6.4 — RSI divergence (regime-agnostic reversal)
 }
 
 # Symbols with high earnings-event risk — excluded within 3 days of earnings
@@ -664,6 +665,19 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v6.4 — RSI bullish divergence (price/momentum divergence reversal)
+    "rsi-divergence-scout": {
+        "name": "RSI Bullish Divergence Reversal",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "RSIDivergence",
+        # Volatile names where divergence is meaningful (enough vol for real troughs)
+        "symbols": [
+            "SPY", "QQQ", "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN",
+            "GOOGL", "TSLA", "COIN", "MSTR", "ARKK", "SOXX", "XBI",
+            "GLD", "SLV", "TLT", "IWM",
         ],
     },
     # v6.3 — Post-earnings mean reversion (oversold gap fade)
@@ -1547,6 +1561,73 @@ def signal_post_earnings_mean_rev(symbol: str, df: pd.DataFrame, _all_data: dict
     return None, ""
 
 
+def signal_rsi_divergence(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """RSI Bullish Divergence — v6.4.
+    Bullish divergence: price makes a LOWER low but RSI makes a HIGHER low.
+    This indicates momentum is improving before price confirms — early reversal signal.
+    One of the most academically robust technical indicators (Wilder 1978, Chong & Ng 2008).
+    Requires a meaningful lookback period (20-30 bars) to identify two comparable troughs.
+    """
+    close = df["Close"]
+    if len(close) < 30:
+        return None, ""
+
+    # Compute 14-period RSI
+    delta  = close.diff()
+    gain   = delta.clip(lower=0).rolling(14).mean()
+    loss   = (-delta.clip(upper=0)).rolling(14).mean()
+    rs_raw = gain / loss.replace(0, np.nan)
+    rsi_s  = (100 - 100 / (1 + rs_raw)).fillna(50.0)
+
+    # Find two recent troughs in price and RSI over last 30 bars
+    # Trough: a bar where price/RSI is lower than both neighbors
+    lookback = min(30, len(close) - 1)
+    prices = close.iloc[-lookback:].values
+    rsi_v  = rsi_s.iloc[-lookback:].values
+
+    price_troughs = []
+    rsi_troughs   = []
+    for i in range(1, len(prices) - 1):
+        if prices[i] < prices[i - 1] and prices[i] < prices[i + 1]:
+            price_troughs.append((i, prices[i]))
+        if rsi_v[i] < rsi_v[i - 1] and rsi_v[i] < rsi_v[i + 1]:
+            rsi_troughs.append((i, rsi_v[i]))
+
+    if len(price_troughs) < 2 or len(rsi_troughs) < 2:
+        return None, ""
+
+    # Most recent pair of troughs
+    pt1_idx, pt1_price = price_troughs[-2]
+    pt2_idx, pt2_price = price_troughs[-1]
+    rt1_idx, rt1_rsi   = rsi_troughs[-2]
+    rt2_idx, rt2_rsi   = rsi_troughs[-1]
+
+    # Synchronize: RSI troughs should be in similar time window as price troughs
+    # Allow ±3 bars tolerance
+    if abs(pt2_idx - rt2_idx) > 4 or abs(pt1_idx - rt1_idx) > 4:
+        return None, ""
+
+    # Bullish divergence: price lower low + RSI higher low
+    price_lower_low = pt2_price < pt1_price * (1.0 - 0.005)   # at least 0.5% lower
+    rsi_higher_low  = rt2_rsi > rt1_rsi + 1.5                  # at least 1.5 RSI points higher
+
+    # RSI in oversold territory at most recent trough (< 35 default, loosens with drought)
+    rsi_oversold_at_trough = rt2_rsi < (35.0 + drought * 4.0)
+
+    # Current price not gapping up already (we want to enter early)
+    current_ret = float(close.pct_change().iloc[-1])
+    not_already_up = current_ret < 0.04   # hasn't already rallied 4%+
+
+    if price_lower_low and rsi_higher_low and rsi_oversold_at_trough and not_already_up:
+        divergence_strength = round(rt2_rsi - rt1_rsi, 1)
+        return "BUY", (
+            f"RSI bullish divergence: price {pt2_price:.2f} < {pt1_price:.2f} (lower low), "
+            f"RSI {rt2_rsi:.1f} > {rt1_rsi:.1f} (higher low +{divergence_strength}), "
+            f"RSI oversold at {rt2_rsi:.1f} — momentum reversal signal"
+        )
+    return None, ""
+
+
 def signal_vwap_reversion(symbol: str, df: pd.DataFrame, all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """VWAP Reversion: price below 20-day rolling VWAP → institutional support buying.
     Scout: market-microstructure signal — Goldman, Jane Street all buy below VWAP.
@@ -1965,6 +2046,8 @@ SIGNAL_FUNCS = {
     "earnings-drift-scout":   signal_earnings_drift,           # v6.1 new
     # v6.3 new
     "post-earnings-rev-scout": signal_post_earnings_mean_rev,  # v6.3 new
+    # v6.4 new
+    "rsi-divergence-scout":    signal_rsi_divergence,          # v6.4 new
 }
 
 
@@ -2891,10 +2974,10 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v6.3")
-    print("  33 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v6.3 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev")
+    print("KIMI Rise of the Claw - Live Market Scanner v6.4")
+    print("  34 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v6.4 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
