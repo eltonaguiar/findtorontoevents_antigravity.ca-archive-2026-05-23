@@ -1917,6 +1917,20 @@ def run_scanner() -> int:
     print()
 
     # -----------------------------------------------------------------------
+    # VOLATILITY-SCALED ALLOCATION — reduce position size in bear markets
+    # -----------------------------------------------------------------------
+    # In bear market regime: 60% of base allocation (risk parity principle)
+    # In elevated crypto bear: crypto/meme strategies capped at 70% allocation
+    stock_bear = regime.get("stock") == "bear"
+    crypto_bear = regime.get("crypto") == "bear"
+    vol_alloc_stock  = int(ALLOCATION_PER_PICK * 0.6) if stock_bear else ALLOCATION_PER_PICK
+    vol_alloc_crypto = int(ALLOCATION_PER_PICK * 0.65) if crypto_bear else ALLOCATION_PER_PICK
+    if stock_bear:
+        print(f"  VOLATILITY SCALE: stock regime BEAR — capping stock allocations to ${vol_alloc_stock:,}")
+    if crypto_bear:
+        print(f"  VOLATILITY SCALE: crypto regime BEAR — capping crypto allocations to ${vol_alloc_crypto:,}")
+
+    # -----------------------------------------------------------------------
     # SIGNAL SCANNING — drought-adaptive thresholds
     # -----------------------------------------------------------------------
     new_picks_flat: list[dict] = []
@@ -1979,7 +1993,13 @@ def run_scanner() -> int:
             if cash < 100:
                 continue
 
-            allocation = min(ALLOCATION_PER_PICK, cash)
+            # Volatility-scaled allocation: reduce in bear regimes
+            algo_cat = spec.get("category", "stock")
+            if algo_cat in ("crypto", "meme"):
+                base_alloc = vol_alloc_crypto
+            else:
+                base_alloc = vol_alloc_stock
+            allocation = min(base_alloc, cash)
             shares = allocation / current_price
             pick = {
                 "symbol": symbol,
