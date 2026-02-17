@@ -8609,6 +8609,51 @@ def run_scanner() -> int:
         ret = algo.get("totalReturn", 0)
         tier = algo.get("tier", "?")
         print(f"  [{tier:7s}] {algo.get('name', '?'):30s} ${val:>8.2f} ({ret:+.2f}%)  {n} picks")
+    # -----------------------------------------------------------------------
+    # v11.0 — Write live_signals_now.json for signal_tracker.py validation
+    # Contains ALL active picks (crypto + forex) with TP/SL for forward tracking
+    # -----------------------------------------------------------------------
+    try:
+        crypto_sigs = []
+        forex_sigs = []
+        for algo in live["algorithms"]:
+            cat = algo.get("category", "stock")
+            algo_id = algo.get("id", "")
+            for pick in algo.get("activePicks", []):
+                ep = float(pick.get("entryPrice") or 0)
+                tp = float(pick.get("targetPrice") or 0)
+                sl = float(pick.get("stopPrice") or 0)
+                sym = pick.get("symbol", "")
+                if ep <= 0 or tp <= 0 or sl <= 0:
+                    continue
+                sig_entry = {
+                    "symbol": sym,
+                    "signal": "BUY",
+                    "confidence": int(pick.get("mlWinProb", 0.5) * 100),
+                    "price": ep,
+                    "take_profit": tp,
+                    "stop_loss": sl,
+                    "risk_reward": round(abs(tp - ep) / abs(ep - sl), 2) if abs(ep - sl) > 0 else 0,
+                    "algorithm": algo_id,
+                    "tier": algo.get("tier", "SCOUT"),
+                    "reasons": [pick.get("reason", "")],
+                    "timestamp": pick.get("entryDate", ts_now),
+                }
+                if cat == "crypto" or sym.endswith("-USD"):
+                    crypto_sigs.append(sig_entry)
+                elif cat == "forex":
+                    forex_sigs.append(sig_entry)
+        live_sigs_path = DATA_DIR / "live_signals_now.json"
+        save_json(live_sigs_path, {
+            "generated_at": ts_now,
+            "crypto_signals": crypto_sigs,
+            "forex_signals": forex_sigs,
+            "total": len(crypto_sigs) + len(forex_sigs),
+        })
+        print(f"  Live signals written: {len(crypto_sigs)} crypto + {len(forex_sigs)} forex → live_signals_now.json")
+    except Exception as _e:
+        print(f"  [v11] live_signals_now.json write failed: {_e}")
+
     print()
     print("Done. Exit 0.")
     return 0

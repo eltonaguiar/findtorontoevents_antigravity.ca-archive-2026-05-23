@@ -33,9 +33,16 @@ jobs:
       - name: Install Python dependencies
         run: |
           echo "📦 Installing dependencies..."
-          pip install pandas numpy yfinance ccxt requests statsmodels pytz
+          pip install pandas numpy yfinance ccxt requests statsmodels pytz \
+            scikit-learn joblib telethon tweepy
 
       - name: Run Live Trading Pipeline
+        env:
+          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+          CRYPTOQUANT_API_KEY: ${{ secrets.CRYPTOQUANT_API_KEY }}
+          CURRENCYLAYER_API_KEY: ${{ secrets.CURRENCYLAYER_API_KEY }}
+          COINDESK_API_KEY: ${{ secrets.COINDESK_API_KEY }}
+          CRYPTOSCAN_API_KEY: ${{ secrets.CRYPTOSCAN_API_KEY }}
         run: |
           echo "🔄 Running live trading pipeline..."
           python KIMI_RISEOFTHECLAW/live_scanner.py
@@ -47,6 +54,13 @@ jobs:
 
           echo "✅ Pipeline complete — v11.0 · 81 algorithms (ML Signal Ranking + Pump Accel + Order Book Imbalance + Liq Cascade + BTC 4H RSI/MACD + Altseason Rotation + Fear&Greed Rev + BB Squeeze + London Breakout + DXY Reversal + Carry Trade + Forex RSI/EMA + SQLite + Auto-Elimination + CoinGecko Pro + CryptoQuant + CurrencyLayer)"
           echo "   Sortino+Sharpe | ML Weights | Pump Detector | OrderBook Imbalance | Liq Cascade | Funding Rate Rev | BTC RSI/MACD 4H | Altseason | Fear/Greed Rev | BB Squeeze | RSI Div | BTCDom Rev | London Breakout | DXY Rev | Carry Trade | Forex RSI/EMA | VIX | VIX Term | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | Intermarket | Macro | PCR | Reddit WSB | Trailing | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | CMF | WhaleProxy | CalEffect | STSentiment | OPEXMom | DeribitContrarian | ApeWisdom"
+
+      - name: Run Signal Tracker (validate TP/SL outcomes)
+        run: |
+          echo "📊 Running signal tracker to validate TP/SL outcomes..."
+          # Run one-shot check (no --loop since we run on schedule)
+          python KIMI_RISEOFTHECLAW/signal_tracker.py || echo "Signal tracker warning (non-fatal)"
+          echo "✅ Signal tracking complete"
 
       - name: Prepare deployment directory
         run: |
