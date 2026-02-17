@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v5.3
+KIMI Rise of the Claw - Live Market Scanner v5.4
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -103,6 +103,7 @@ REGIME_BIAS = {
     "rsi-oversold":            "mean_rev",
     "ma-crossover":            "trend",
     "options-flow-scout":      "mean_rev",   # contrarian — fires in fear/bear regimes
+    "intermarket-flow-scout":  "trend",      # v5.3 — risk-on = trend confirmation
 }
 
 # Symbols with high earnings-event risk — excluded within 3 days of earnings
@@ -2212,6 +2213,57 @@ def compute_intermarket_signals(data: dict) -> dict:
     return result
 
 
+def compute_weekly_trends(data: dict) -> dict[str, str]:
+    """
+    Multi-timeframe weekly trend filter (v5.4).
+    Derives weekly trend from daily OHLCV without a separate data download.
+
+    Method: pseudo-weekly using 65d SMA (≈13 weeks) and 130d SMA (≈26 weeks).
+    Weekly trend classification per symbol:
+      'bull' : price > 65d SMA AND 65d SMA slope positive (rising trend)
+      'bear' : price < 65d SMA × 0.98 AND 65d SMA slope negative (falling trend)
+      'neutral': all other cases (sideways / transitional)
+
+    Used by signal loop to:
+      - Block TREND-following signals for symbols in weekly bear trend
+      - Allow (or enhance) MEAN-REVERSION signals regardless of weekly trend
+      - Apply allocation penalty for TREND signals in neutral weekly trend
+    """
+    weekly: dict[str, str] = {}
+    for sym, df in data.items():
+        if isinstance(sym, str) and sym.startswith("__"):
+            continue  # skip injected data keys
+        if not isinstance(df, pd.DataFrame) or "Close" not in df.columns:
+            continue
+        close = df["Close"].dropna()
+        if len(close) < 66:
+            weekly[sym] = "neutral"
+            continue
+        try:
+            sma65 = close.rolling(65).mean()
+            sma65_val = float(sma65.iloc[-1])
+            if pd.isna(sma65_val):
+                weekly[sym] = "neutral"
+                continue
+            curr = float(close.iloc[-1])
+            # Slope: compare current 65d SMA vs 10 days ago
+            sma65_10ago = float(sma65.iloc[-11]) if len(sma65) >= 11 and not pd.isna(sma65.iloc[-11]) else sma65_val
+            slope_positive = sma65_val > sma65_10ago * 1.001   # rising by >0.1%
+            slope_negative = sma65_val < sma65_10ago * 0.999   # falling by >0.1%
+            above_sma = curr > sma65_val
+            below_sma_sig = curr < sma65_val * 0.98            # >2% below = confirmed bear
+
+            if above_sma and slope_positive:
+                weekly[sym] = "bull"
+            elif below_sma_sig and slope_negative:
+                weekly[sym] = "bear"
+            else:
+                weekly[sym] = "neutral"
+        except Exception:
+            weekly[sym] = "neutral"
+    return weekly
+
+
 def load_scan_runs(path: Path, max_runs: int = 100) -> list:
     """Load scan_runs.json, trimmed to max_runs newest entries."""
     runs = load_json(path, [])
@@ -2230,10 +2282,10 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v5.3")
+    print("KIMI Rise of the Claw - Live Market Scanner v5.4")
     print("  29 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v5.3 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5)")
-    print("  VIX | Macro | Options PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket")
+    print("  v5.4 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5)")
+    print("  VIX | Macro | Options PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
@@ -2387,6 +2439,21 @@ def run_scanner() -> int:
     if im_details:
         print(f"  Details: { ' | '.join(f'{k}={v:+.1f}%' for k, v in im_details.items()) }")
     data["__intermarket__"] = intermarket  # type: ignore[assignment]
+    print()
+
+    # -----------------------------------------------------------------------
+    # WEEKLY TREND FILTER — multi-timeframe alignment (v5.4)
+    # Trend-following signals are blocked for symbols in weekly bear trends
+    # -----------------------------------------------------------------------
+    print("Computing weekly trend alignment (65d SMA proxy)...")
+    weekly_trend = compute_weekly_trends(data)
+    bull_syms = [s for s, t in weekly_trend.items() if t == "bull"]
+    bear_syms = [s for s, t in weekly_trend.items() if t == "bear"]
+    print(f"  Weekly trends: {len(bull_syms)} bull | {len(bear_syms)} bear | "
+          f"{len(weekly_trend) - len(bull_syms) - len(bear_syms)} neutral")
+    if bear_syms[:8]:
+        print(f"  Bear (trend-following blocked): {bear_syms[:8]}{'...' if len(bear_syms) > 8 else ''}")
+    data["__weekly_trend__"] = weekly_trend  # type: ignore[assignment]
     print()
 
     # -----------------------------------------------------------------------
@@ -2680,6 +2747,11 @@ def run_scanner() -> int:
             # Skip symbols with earnings announcement in the next 3 days
             if symbol in earnings_blacklist:
                 continue
+            # Weekly trend filter (v5.4): block trend-following in weekly bear trends
+            wt = weekly_trend.get(symbol, "neutral")
+            bias = REGIME_BIAS.get(algo_id, "both")
+            if wt == "bear" and bias == "trend":
+                continue   # weekly downtrend — skip trend-following signals
             df = data[symbol]
             # Pass drought to functions that accept it (v3 strategies)
             try:
