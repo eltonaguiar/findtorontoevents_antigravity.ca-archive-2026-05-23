@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v11.1
+KIMI Rise of the Claw - Live Market Scanner v11.2
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -7276,7 +7276,7 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v11.1 (ANTIGRAVITY_FEB172026)")
+    print("KIMI Rise of the Claw - Live Market Scanner v11.2 (ANTIGRAVITY_FEB172026)")
     print(f"  {len(ALGO_DEFS)} algorithms: Tier 1 (institutional) + Scout (supplementary)")
     print("  v11.0: ANTIGRAVITY acceleration — PumpDetector | OrderBookImbalance | LiquidationCascade | CrossExchangeMomentum | FundingRateReversal")
     print("  v11.0: ML Signal Ranker | SQLite Persistence | Elimination Engine (20-algo challenger pool)")
