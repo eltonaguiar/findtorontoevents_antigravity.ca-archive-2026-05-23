@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v5.5
+KIMI Rise of the Claw - Live Market Scanner v5.6
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -104,6 +104,7 @@ REGIME_BIAS = {
     "ma-crossover":            "trend",
     "options-flow-scout":      "mean_rev",   # contrarian — fires in fear/bear regimes
     "intermarket-flow-scout":  "trend",      # v5.3 — risk-on = trend confirmation
+    "vwap-reversion-scout":    "mean_rev",   # v5.6 — institutional fair value reversion
 }
 
 # Symbols with high earnings-event risk — excluded within 3 days of earnings
@@ -660,6 +661,19 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v5.6 — VWAP reversion (institutional fair value mean-reversion)
+    "vwap-reversion-scout": {
+        "name": "VWAP Reversion — Institutional Fair Value",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "VWAPReversion",
+        # Liquid large-caps and ETFs where institutional VWAP anchoring is strong
+        "symbols": [
+            "SPY", "QQQ", "AAPL", "MSFT", "NVDA", "AMD", "META",
+            "AMZN", "GOOGL", "TSLA", "JPM", "XLK", "XLF", "XLE",
+            "COIN", "MSTR", "GLD", "TLT",
         ],
     },
     # v5.3 — Intermarket cross-asset flow (SPY/TLT, HYG/TLT, DXY, GLD)
@@ -1312,6 +1326,63 @@ def signal_gap_and_go(symbol: str, df: pd.DataFrame, _all_data: dict, drought: i
     return None, ""
 
 
+def signal_vwap_reversion(symbol: str, df: pd.DataFrame, all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """VWAP Reversion: price below 20-day rolling VWAP → institutional support buying.
+    Scout: market-microstructure signal — Goldman, Jane Street all buy below VWAP.
+    v5.6: rolling 20d VWAP from daily OHLCV acts as institutional cost-basis anchor."""
+    close = df["Close"]
+    if len(close) < 21 or "High" not in df.columns or "Low" not in df.columns or "Volume" not in df.columns:
+        return None, ""
+
+    high   = df["High"]
+    low    = df["Low"]
+    volume = df["Volume"]
+
+    # 20-day rolling VWAP: typical_price × volume, normalized
+    typical = (high + low + close) / 3.0
+    vol_20  = volume.rolling(20).sum()
+    vwap_20 = (typical * volume).rolling(20).sum() / vol_20
+    if pd.isna(vwap_20.iloc[-1]) or vol_20.iloc[-1] <= 0:
+        return None, ""
+
+    vwap_val = float(vwap_20.iloc[-1])
+    curr     = float(close.iloc[-1])
+    dev_pct  = (curr - vwap_val) / vwap_val  # negative = below VWAP
+
+    # Deviation threshold (relaxed with drought)
+    dev_threshold = max(-0.02 - drought * 0.004, -0.05)  # default -2%, min -5%
+
+    if dev_pct > dev_threshold:
+        return None, ""   # price is at or above VWAP — no reversion setup
+
+    # Market microstructure: where did we close relative to today's candle range?
+    # Close near the top of the day's range = buyers stepped in even though we're below VWAP
+    day_range = float(high.iloc[-1] - low.iloc[-1])
+    if day_range > 0:
+        close_position = (float(close.iloc[-1]) - float(low.iloc[-1])) / day_range
+    else:
+        close_position = 0.5
+
+    # RSI for oversold confirmation
+    rsi_val = float(_rsi(close, 14).iloc[-1])
+    if pd.isna(rsi_val):
+        return None, ""
+
+    rsi_threshold = min(40 + drought * 3, 50)
+
+    # Volume confirmation: above average (institutions stepping in)
+    avg_vol = float(volume.rolling(20).mean().iloc[-1])
+    vol_ratio = float(volume.iloc[-1]) / avg_vol if avg_vol > 0 else 1.0
+
+    if (dev_pct <= dev_threshold and rsi_val < rsi_threshold and
+            close_position > 0.45 and vol_ratio > 0.8):
+        return "BUY", (
+            f"VWAP reversion: {dev_pct*100:.1f}% below VWAP"
+            f", close-pos={close_position:.2f}, RSI={rsi_val:.0f}"
+        )
+    return None, ""
+
+
 def signal_intermarket_flow(symbol: str, df: pd.DataFrame, all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """Intermarket Flow Confirmation: SPY/TLT rising + HYG tight = risk-on environment.
     Scout: cross-asset capital flow alignment confirms equity ETF uptrends.
@@ -1665,6 +1736,8 @@ SIGNAL_FUNCS = {
     "options-flow-scout":     signal_options_flow,           # v4.5 new
     # v5.3 new
     "intermarket-flow-scout": signal_intermarket_flow,       # v5.3 new
+    # v5.6 new
+    "vwap-reversion-scout":   signal_vwap_reversion,         # v5.6 new
 }
 
 
@@ -2390,10 +2463,10 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v5.5")
-    print("  29 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v5.5 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | Macro | Options PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd")
+    print("KIMI Rise of the Claw - Live Market Scanner v5.6")
+    print("  30 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v5.6 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | Macro | Options PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now

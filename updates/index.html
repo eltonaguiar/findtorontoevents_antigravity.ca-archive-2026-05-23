@@ -272,6 +272,34 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v5.6: VWAP + Market Microstructure -->
+<div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,vwap,microstructure,institutionalTrading,fairValue,meanReversion" data-category="stocks" data-types="feature,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Feature</span>
+    Rise of the Claw v5.6: VWAP Deviation + Market Microstructure (30th Algorithm)
+  </div>
+  <div class="update-body">
+    <p>Added VWAP (Volume-Weighted Average Price) reversion — the benchmark every institutional trader uses. Goldman Sachs, Jane Street, and every major market maker tracks VWAP continuously. When price deviates significantly below 20-day VWAP, institutions tend to be buyers.</p>
+    <h4>Signal Logic: 20-Day Rolling VWAP</h4>
+    <ul>
+      <li><strong>VWAP calculation:</strong> <code>∑(typical_price × volume) / ∑(volume)</code> over 20 days</li>
+      <li><strong>Entry condition:</strong> price >2% below VWAP + RSI &lt; 40 + vol ratio &gt; 0.8×</li>
+      <li><strong>Microstructure filter:</strong> close position in day's range &gt; 45% (buyers stepped in despite being below VWAP)</li>
+      <li><strong>REGIME_BIAS = mean_rev:</strong> fires in bear/sideways markets as contrarian signal</li>
+    </ul>
+    <h4>Why VWAP Matters</h4>
+    <table>
+      <tr><th>Scenario</th><th>Meaning</th><th>Signal</th></tr>
+      <tr><td>Price below VWAP</td><td>Average buyer is underwater → support from cost-basis buyers</td><td>Potential BUY</td></tr>
+      <tr><td>Strong close + below VWAP</td><td>Institutional accumulation despite intraday weakness</td><td>Strong BUY</td></tr>
+      <tr><td>Price above VWAP</td><td>No reversion setup — price at or above fair value</td><td>No signal</td></tr>
+    </table>
+    <h4>Coverage: 30th Algorithm</h4>
+    <p>18 liquid symbols: SPY, QQQ, AAPL, MSFT, NVDA, AMD, META, AMZN, GOOGL, TSLA, JPM, XLK, XLF, XLE, COIN, MSTR, GLD, TLT. System now at <strong>30 algorithms</strong>.</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v5.5: Walk-Forward Backtest Validation -->
 <div class="update-entry" style="--dot-color: #22c55e;" data-tags="riseoftheclaw,walkForward,backtest,validation,decayDetection,overfitting" data-category="stocks" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>
