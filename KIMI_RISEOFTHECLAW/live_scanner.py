@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v6.4
+KIMI Rise of the Claw - Live Market Scanner v6.5
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -108,7 +108,8 @@ REGIME_BIAS = {
     "volume-anomaly-scout":    "both",       # v5.9 — volume anomaly (regime-agnostic)
     "earnings-drift-scout":    "both",       # v6.1 — pre-earnings drift (regime-agnostic)
     "post-earnings-rev-scout": "mean_rev",  # v6.3 — post-earnings reversion (mean-rev regime)
-    "rsi-divergence-scout":    "mean_rev",  # v6.4 — RSI divergence (regime-agnostic reversal)
+    "rsi-divergence-scout":       "mean_rev",  # v6.4 — RSI divergence (regime-agnostic reversal)
+    "crypto-funding-contrarian":  "mean_rev",  # v6.5 — funding rate contrarian (mean-rev in fear)
 }
 
 # Symbols with high earnings-event risk — excluded within 3 days of earnings
@@ -665,6 +666,18 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v6.5 — Crypto funding rate contrarian (negative funding = short squeeze fuel)
+    "crypto-funding-contrarian": {
+        "name": "Crypto Funding Rate Contrarian",
+        "category": "crypto",
+        "tier": "SCOUT",
+        "strategy": "CryptoFundingContrarian",
+        # Major perp markets with meaningful funding data
+        "symbols": [
+            "BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD",
+            "XRP-USD", "DOGE-USD", "AVAX-USD", "LINK-USD",
         ],
     },
     # v6.4 — RSI bullish divergence (price/momentum divergence reversal)
@@ -2002,6 +2015,63 @@ def signal_options_flow(symbol: str, df: pd.DataFrame, all_data: dict, drought: 
     return None, ""
 
 
+def signal_crypto_funding_contrarian(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """Crypto Funding Rate Contrarian — v6.5.
+    Negative perpetual funding rates = shorts paying longs.
+    This is short-squeeze fuel — contrarian BUY when funding is negative.
+    Uses real-time funding rate data fetched via CCXT (injected as __crypto_funding__).
+    Academic: Glosten-Milgrom informed trading model — negative funding reveals net short crowding.
+    """
+    close = df["Close"]
+    if len(close) < 10:
+        return None, ""
+
+    # Map yfinance symbols to CCXT perp symbols
+    _SYM_MAP = {
+        "BTC-USD": "BTC/USDT:USDT", "ETH-USD": "ETH/USDT:USDT",
+        "SOL-USD": "SOL/USDT:USDT", "BNB-USD": "BNB/USDT:USDT",
+        "XRP-USD": "XRP/USDT:USDT", "DOGE-USD": "DOGE/USDT:USDT",
+        "AVAX-USD": "AVAX/USDT:USDT", "LINK-USD": "LINK/USDT:USDT",
+    }
+    perp_sym = _SYM_MAP.get(symbol)
+    if perp_sym is None:
+        return None, ""
+
+    funding_data = _all_data.get("__crypto_funding__", {})
+    if not isinstance(funding_data, dict):
+        return None, ""
+    rates = funding_data.get("rates", {})
+    fr = rates.get(perp_sym)
+    if fr is None:
+        return None, ""
+
+    # Negative funding threshold (loosens in drought)
+    neg_thresh = max(-0.005 - drought * 0.002, -0.020)  # -0.5% to -2% range
+
+    if fr > neg_thresh:
+        return None, ""   # funding not negative enough
+
+    # Price not in freefall (some floor condition)
+    ret_3d = float(close.iloc[-1] / close.iloc[-4] - 1) if len(close) >= 5 else 0.0
+    if ret_3d < -0.20:   # dropped >20% in 3 days — too dangerous
+        return None, ""
+
+    # RSI not overbought (don't buy into rallied price despite negative funding)
+    delta = close.diff()
+    gain  = delta.clip(lower=0).rolling(14).mean()
+    loss  = (-delta.clip(upper=0)).rolling(14).mean()
+    rs    = gain / loss.replace(0, np.nan)
+    rsi   = float((100 - 100 / (1 + rs)).iloc[-1]) if not rs.isna().iloc[-1] else 50.0
+    if rsi > 70.0:
+        return None, ""
+
+    overall_signal = funding_data.get("signal", "neutral")
+    return "BUY", (
+        f"Crypto funding contrarian: {perp_sym} rate={fr:.4f}% (negative — shorts loaded), "
+        f"RSI={rsi:.1f}, 3d_ret={ret_3d*100:.1f}%, overall={overall_signal}"
+    )
+
+
 # Signal function registry
 SIGNAL_FUNCS = {
     # --- TIER 1: Academic-backed strategies ---
@@ -2047,7 +2117,9 @@ SIGNAL_FUNCS = {
     # v6.3 new
     "post-earnings-rev-scout": signal_post_earnings_mean_rev,  # v6.3 new
     # v6.4 new
-    "rsi-divergence-scout":    signal_rsi_divergence,          # v6.4 new
+    "rsi-divergence-scout":      signal_rsi_divergence,             # v6.4 new
+    # v6.5 new
+    "crypto-funding-contrarian": signal_crypto_funding_contrarian,  # v6.5 new
 }
 
 
@@ -2704,6 +2776,83 @@ def compute_vix_term_structure(data: dict) -> dict:
     }
 
 
+def compute_crypto_funding_sentiment() -> dict:
+    """
+    v6.5: Aggregate perpetual funding rates across major crypto pairs via CCXT Binance.
+    Funding rate interpretation:
+      > +0.10% (per 8h) → extreme greed, longs heavily overloaded → BEARISH for new longs
+      +0.01–0.10% → normal positive → NEUTRAL
+      0 to -0.01% → slight negative → MILD BULLISH (shorts slightly loaded)
+      < -0.01% → negative funding → BULLISH contrarian (shorts paying longs = short squeeze fuel)
+      < -0.05% → extreme negative → STRONG BULLISH (peak short crowding)
+
+    Returns:
+      {
+        'rates': {symbol: funding_rate_pct},  # per-symbol 8h funding rate %
+        'avg_rate': float,    # average across tracked symbols
+        'signal':   str,      # 'extreme_greed' / 'greed' / 'neutral' / 'fear' / 'extreme_fear'
+        'sentiment_score': float,  # 0-100 (higher = more bullish for mean-rev)
+        'buy_candidates': list[str],  # symbols with negative funding (contrarian long opportunity)
+      }
+    """
+    _FUNDING_SYMBOLS = [
+        "BTC/USDT:USDT", "ETH/USDT:USDT", "SOL/USDT:USDT",
+        "BNB/USDT:USDT", "XRP/USDT:USDT", "DOGE/USDT:USDT",
+        "AVAX/USDT:USDT", "LINK/USDT:USDT",
+    ]
+    result = {
+        "rates": {}, "avg_rate": 0.0, "signal": "neutral",
+        "sentiment_score": 50.0, "buy_candidates": [],
+    }
+    try:
+        import ccxt
+        exchange = ccxt.binanceusdm({
+            "options": {"defaultType": "future"},
+            "enableRateLimit": True,
+        })
+        rates: dict[str, float] = {}
+        for sym in _FUNDING_SYMBOLS:
+            try:
+                info = exchange.fetch_funding_rate(sym)
+                fr = float(info.get("fundingRate", 0.0)) * 100.0   # convert to %
+                rates[sym] = round(fr, 5)
+            except Exception:
+                pass
+        if not rates:
+            return result
+
+        avg = sum(rates.values()) / len(rates)
+        result["rates"]    = rates
+        result["avg_rate"] = round(avg, 5)
+        result["buy_candidates"] = [s for s, r in rates.items() if r < -0.005]
+
+        if avg > 0.08:
+            signal = "extreme_greed"
+            score  = 10.0
+        elif avg > 0.02:
+            signal = "greed"
+            score  = 30.0
+        elif avg > -0.005:
+            signal = "neutral"
+            score  = 50.0
+        elif avg > -0.02:
+            signal = "fear"
+            score  = 70.0
+        else:
+            signal = "extreme_fear"
+            # Scale 70-95 as funding gets more negative
+            severity = min(1.0, abs(avg + 0.02) / 0.05)
+            score    = round(70.0 + severity * 25.0, 1)
+
+        result["signal"]          = signal
+        result["sentiment_score"] = score
+
+    except Exception as e:
+        result["error"] = str(e)
+
+    return result
+
+
 def compute_intermarket_signals(data: dict) -> dict:
     """
     Cross-asset intermarket signal computation (v5.3).
@@ -2974,10 +3123,10 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v6.4")
-    print("  34 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v6.4 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v6.5")
+    print("  35 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v6.5 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
@@ -3116,6 +3265,24 @@ def run_scanner() -> int:
           f"  VIX: {vix_term['vix_spot']:.1f}  VIX3M: {vix_term['vix3m']:.1f}"
           f"  ratio: {vix_term['term_ratio']:.3f}  risk_mult: {vix_term['risk_mult']:.2f}")
     data["__vix_term__"] = vix_term  # type: ignore[assignment]
+    print()
+
+    # v6.5 — Crypto perpetual funding rate sentiment
+    print("Fetching crypto funding rates (CCXT Binance perps)...")
+    crypto_funding = compute_crypto_funding_sentiment()
+    _fr_emoji = {"extreme_greed": "🔴", "greed": "🟡", "neutral": "⚪",
+                 "fear": "🟢", "extreme_fear": "💚"}
+    _fr_sig = crypto_funding.get("signal", "neutral")
+    _fr_avg = crypto_funding.get("avg_rate", 0.0)
+    _fr_cands = crypto_funding.get("buy_candidates", [])
+    if "error" not in crypto_funding:
+        print(f"  {_fr_emoji.get(_fr_sig,'?')} Crypto funding: {_fr_sig.upper()}"
+              f"  avg_rate={_fr_avg:.4f}%  sentiment={crypto_funding.get('sentiment_score',50):.0f}/100")
+        if _fr_cands:
+            print(f"  Negative funding (contrarian buy): {', '.join(_fr_cands)}")
+    else:
+        print(f"  ⚠ Funding rate fetch failed: {crypto_funding.get('error','?')[:60]}")
+    data["__crypto_funding__"] = crypto_funding  # type: ignore[assignment]
     print()
 
     # -----------------------------------------------------------------------
@@ -3733,6 +3900,13 @@ def run_scanner() -> int:
     tournament["signalConvergence"] = convergence[:10]
     tournament["fearGreedIndex"]    = fng
     tournament["vixTermStructure"]  = data.get("__vix_term__", {})
+    _cf = data.get("__crypto_funding__", {})
+    tournament["cryptoFundingSentiment"] = {
+        "signal": _cf.get("signal", "neutral"),
+        "avg_rate": _cf.get("avg_rate", 0.0),
+        "sentiment_score": _cf.get("sentiment_score", 50.0),
+        "buy_candidates": _cf.get("buy_candidates", []),
+    } if isinstance(_cf, dict) else {}
 
     # ── Portfolio heat map — category concentration tracking ─────────
     cat_counts: dict[str, int] = {}

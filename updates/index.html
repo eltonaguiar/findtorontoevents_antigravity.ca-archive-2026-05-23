@@ -272,6 +272,39 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v6.5: Crypto Funding Rate Contrarian -->
+<div class="update-entry" style="--dot-color: #06b6d4;" data-tags="riseoftheclaw,cryptoFunding,fundingRate,perpetuals,shortSqueeze,ccxt,onChain" data-category="crypto" data-types="feature,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Feature</span>
+    Rise of the Claw v6.5: Crypto Perpetual Funding Rate Contrarian (35th Algorithm — Real Exchange Data)
+  </div>
+  <div class="update-body">
+    <p>v6.5 upgrades the crypto signal stack from VWMA-proxy to <strong>real perpetual funding rates</strong> sourced directly from Binance perps via CCXT. This is the same data that professional crypto market makers and delta-neutral desks use to identify crowded short positions and short squeeze setups.</p>
+    <h4>💰 Funding Rate Mechanics</h4>
+    <p>Perpetual futures maintain price alignment with spot via periodic funding payments (every 8h on Binance):</p>
+    <table>
+      <tr><th>Avg Funding (8h)</th><th>Signal</th><th>Interpretation</th><th>Sentiment Score</th></tr>
+      <tr><td>&gt; +0.08%</td><td>🔴 Extreme Greed</td><td>Longs heavily overloaded — avoid new entries</td><td>10/100</td></tr>
+      <tr><td>+0.02–+0.08%</td><td>🟡 Greed</td><td>Slight long bias — normal bull market</td><td>30/100</td></tr>
+      <tr><td>0 to -0.005%</td><td>⚪ Neutral</td><td>Balanced positioning</td><td>50/100</td></tr>
+      <tr><td>-0.005 to -0.02%</td><td>🟢 Fear</td><td>Shorts loading up — contrarian opportunity</td><td>70/100</td></tr>
+      <tr><td>&lt; -0.02%</td><td>💚 Extreme Fear</td><td>Peak short crowding = maximum squeeze potential</td><td>70-95/100</td></tr>
+    </table>
+    <h4>🎯 Signal: crypto-funding-contrarian</h4>
+    <ul>
+      <li>Fires when individual symbol funding rate is below threshold (-0.5% default)</li>
+      <li>RSI not overbought (&lt;70) — avoids buying into already-rallied price</li>
+      <li>3-day return filter: &lt;20% drop (avoids capitulation events)</li>
+      <li>Tracks: BTC, ETH, SOL, BNB, XRP, DOGE, AVAX, LINK perpetuals</li>
+      <li>Uses CCXT Binance USDM futures API (same library already in requirements)</li>
+    </ul>
+    <h4>aggregate_funding_sentiment</h4>
+    <p>A new <code>compute_crypto_funding_sentiment()</code> function aggregates rates across all 8 perps into an overall sentiment score (0-100). This is exposed in <code>tournament.cryptoFundingSentiment</code> for potential dashboard display alongside the existing Fear &amp; Greed index. The two signals provide different views: Fear &amp; Greed is survey/market-price based; funding rate is pure positioning data.</p>
+    <p>Now at <strong>35 algorithms</strong> total. The crypto signal stack now spans: VWMA funding proxy (Tier 1), meme velocity, flash crash reversal, funding rate contrarian, and indirect signals from Reddit WSB, Fear &amp; Greed, and VIX regime overlays.</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v6.4: RSI Bullish Divergence -->
 <div class="update-entry" style="--dot-color: #f97316;" data-tags="riseoftheclaw,RSIDivergence,bullishDivergence,momentum,technicalAnalysis,reversalSignal" data-category="stocks" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>
