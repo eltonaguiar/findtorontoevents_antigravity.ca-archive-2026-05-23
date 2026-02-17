@@ -1,0 +1,275 @@
+# Sync all databases from findtorontoevents.ca → torontoevent.net
+# 1. Deploys export runner to source server, exports all 8 DBs
+# 2. Deploys import runner to target server
+# 3. POSTs each dump to the import runner on torontoevent.net
+# 4. Cleans up both temp scripts
+name: "DB Sync: findtorontoevents.ca → torontoevent.net"
+
+on:
+  schedule:
+    - cron: '0 9 * * *'   # Daily at 9:00 AM UTC (1 hour after backup)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  EXPORT_SCRIPT_PATH: "_db_export_tmp.php"
+  IMPORT_SCRIPT_PATH: "_db_import_tmp.php"
+
+jobs:
+  sync-databases:
+    name: "Sync databases to torontoevent.net"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: sudo apt-get install -y lftp
+
+      # ── Deploy export runner to SOURCE (findtorontoevents.ca) ────────────────
+      - name: Deploy export runner to findtorontoevents.ca
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+          DB_USER: ${{ secrets.FINDTORONTOEVENTS_DB_USER }}
+          DB_PASS: ${{ secrets.FINDTORONTOEVENTS_DB_PASS }}
+          DB_SCRIPT_TOKEN: ${{ secrets.DB_SCRIPT_TOKEN }}
+        run: |
+          python3 - <<'PYEOF'
+          import os
+
+          db_user = os.environ.get('DB_USER', 'ejaguiar1')
+          db_pass = os.environ.get('DB_PASS', '')
+          token   = os.environ.get('DB_SCRIPT_TOKEN', '')
+
+          with open('scripts/db_export_runner.php', 'r') as f:
+              content = f.read()
+
+          content = content.replace(
+              "getenv('DB_USER') ?: 'ejaguiar1'", f"'{db_user}'"
+          ).replace(
+              "getenv('DB_PASS') ?: ''", f"'{db_pass}'"
+          ).replace(
+              "getenv('DB_SCRIPT_TOKEN') ?: (defined('DB_SCRIPT_TOKEN') ? DB_SCRIPT_TOKEN : '')", f"'{token}'"
+          )
+
+          with open('/tmp/export_runner.php', 'w') as f:
+              f.write(content)
+          print("✅ Export runner prepared")
+          PYEOF
+
+          cat > /tmp/lftp_src_deploy.script << LFTPEOF
+          set ftp:ssl-force true
+          set ssl:verify-certificate no
+          open -u "$FTP_USER","$FTP_PASS" "$FTP_HOST"
+          cd /findtorontoevents.ca
+          put /tmp/export_runner.php -o $EXPORT_SCRIPT_PATH
+          quit
+          LFTPEOF
+          lftp -f /tmp/lftp_src_deploy.script
+          echo "✅ Export runner deployed to findtorontoevents.ca"
+
+      # ── Deploy import runner to TARGET (torontoevent.net) ───────────────────
+      - name: Deploy import runner to torontoevent.net
+        env:
+          DST_FTP_HOST: ${{ secrets.TORONTOEVENT_FTP_HOST }}
+          DST_FTP_USER: ${{ secrets.TORONTOEVENT_FTP_USER }}
+          DST_FTP_PASS: ${{ secrets.TORONTOEVENT_FTP_PASS }}
+          DST_DB_USER: ${{ secrets.TORONTOEVENT_DB_USER }}
+          DST_DB_PASS: ${{ secrets.TORONTOEVENT_DB_PASS }}
+          DB_SCRIPT_TOKEN: ${{ secrets.DB_SCRIPT_TOKEN }}
+        run: |
+          python3 - <<'PYEOF'
+          import os
+
+          db_user = os.environ.get('DST_DB_USER', 'admin')
+          db_pass = os.environ.get('DST_DB_PASS', '')
+          token   = os.environ.get('DB_SCRIPT_TOKEN', '')
+
+          with open('scripts/db_import_runner.php', 'r') as f:
+              content = f.read()
+
+          content = content.replace(
+              "getenv('DB_USER') ?: 'admin'", f"'{db_user}'"
+          ).replace(
+              "getenv('DB_PASS') ?: ''", f"'{db_pass}'"
+          ).replace(
+              "getenv('DB_SCRIPT_TOKEN') ?: (defined('DB_SCRIPT_TOKEN') ? DB_SCRIPT_TOKEN : '')", f"'{token}'"
+          )
+
+          with open('/tmp/import_runner.php', 'w') as f:
+              f.write(content)
+          print("✅ Import runner prepared")
+          PYEOF
+
+          cat > /tmp/lftp_dst_deploy.script << LFTPEOF
+          set ftp:ssl-force true
+          set ssl:verify-certificate no
+          open -u "$DST_FTP_USER","$DST_FTP_PASS" "$DST_FTP_HOST"
+          put /tmp/import_runner.php -o $IMPORT_SCRIPT_PATH
+          quit
+          LFTPEOF
+          lftp -f /tmp/lftp_dst_deploy.script
+          echo "✅ Import runner deployed to torontoevent.net"
+
+      # ── Export all databases from source ─────────────────────────────────────
+      - name: Export all databases from findtorontoevents.ca
+        env:
+          DB_SCRIPT_TOKEN: ${{ secrets.DB_SCRIPT_TOKEN }}
+        run: |
+          mkdir -p /tmp/db_sync
+          echo "🔄 Exporting databases from findtorontoevents.ca..."
+
+          python3 - <<'PYEOF'
+          import urllib.request, json, base64, os, time
+
+          token    = os.environ.get('DB_SCRIPT_TOKEN', '')
+          url      = f"https://findtorontoevents.ca/_db_export_tmp.php?token={token}&db=ALL"
+
+          for attempt in range(3):
+              try:
+                  req = urllib.request.Request(url)
+                  req.add_header('User-Agent', 'GitHub-Actions-DB-Sync/1.0')
+                  with urllib.request.urlopen(req, timeout=180) as resp:
+                      data = json.loads(resp.read())
+                  break
+              except Exception as e:
+                  print(f"  Attempt {attempt+1} failed: {e}")
+                  if attempt == 2:
+                      raise
+                  time.sleep(15)
+
+          print(f"Export status: {data.get('status')}")
+          if data.get('errors'):
+              print(f"Export errors: {data['errors']}")
+
+          dumps = data.get('dumps', {})
+          for dbname, b64_gz in dumps.items():
+              out_path = f"/tmp/db_sync/{dbname}.b64gz"
+              with open(out_path, 'w') as f:
+                  f.write(b64_gz)
+              size_kb = len(b64_gz) / 1024
+              print(f"  ✅ {dbname}: {size_kb:.1f} KB (compressed)")
+
+          print(f"\nTotal databases exported: {len(dumps)}")
+          PYEOF
+
+      # ── Import each database into torontoevent.net ───────────────────────────
+      - name: Import databases into torontoevent.net
+        env:
+          DB_SCRIPT_TOKEN: ${{ secrets.DB_SCRIPT_TOKEN }}
+        run: |
+          echo "📥 Importing databases into torontoevent.net..."
+
+          python3 - <<'PYEOF'
+          import urllib.request, urllib.error, json, os, time
+          from pathlib import Path
+
+          token       = os.environ.get('DB_SCRIPT_TOKEN', '')
+          import_url  = "https://torontoevent.net/_db_import_tmp.php"
+
+          dump_dir = Path("/tmp/db_sync")
+          success  = []
+          failed   = []
+
+          for dump_file in sorted(dump_dir.glob("*.b64gz")):
+              dbname = dump_file.stem  # e.g. ejaguiar1_events
+
+              with open(dump_file, 'r') as f:
+                  b64_gz = f.read().strip()
+
+              payload = json.dumps({
+                  "token": token,
+                  "db": dbname,
+                  "dump": b64_gz
+              }).encode('utf-8')
+
+              for attempt in range(3):
+                  try:
+                      req = urllib.request.Request(
+                          import_url,
+                          data=payload,
+                          headers={
+                              'Content-Type': 'application/json',
+                              'User-Agent': 'GitHub-Actions-DB-Sync/1.0',
+                          }
+                      )
+                      with urllib.request.urlopen(req, timeout=180) as resp:
+                          result = json.loads(resp.read())
+                      break
+                  except Exception as e:
+                      print(f"  Attempt {attempt+1} for {dbname} failed: {e}")
+                      if attempt == 2:
+                          failed.append(f"{dbname}: {e}")
+                          result = None
+                      else:
+                          time.sleep(10)
+
+              if result:
+                  if result.get('status') == 'ok':
+                      success.append(dbname)
+                      print(f"  ✅ {dbname} — imported OK")
+                  else:
+                      failed.append(f"{dbname}: {result.get('error', 'unknown error')}")
+                      print(f"  ❌ {dbname} — {result.get('error')}")
+
+          print(f"\n✅ Synced: {len(success)} databases")
+          if failed:
+              print(f"❌ Failed: {failed}")
+              exit(1)
+          PYEOF
+
+      # ── Clean up temp scripts ────────────────────────────────────────────────
+      - name: Clean up temp scripts from both servers
+        if: always()
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+          DST_FTP_HOST: ${{ secrets.TORONTOEVENT_FTP_HOST }}
+          DST_FTP_USER: ${{ secrets.TORONTOEVENT_FTP_USER }}
+          DST_FTP_PASS: ${{ secrets.TORONTOEVENT_FTP_PASS }}
+        run: |
+          echo "<?php http_response_code(404); exit;" > /tmp/stub.php
+
+          echo "🧹 Cleaning source server..."
+          cat > /tmp/lftp_src_clean.script << LFTPEOF
+          set ftp:ssl-force true
+          set ssl:verify-certificate no
+          open -u "$FTP_USER","$FTP_PASS" "$FTP_HOST"
+          cd /findtorontoevents.ca
+          put /tmp/stub.php -o $EXPORT_SCRIPT_PATH
+          rm $EXPORT_SCRIPT_PATH
+          quit
+          LFTPEOF
+          lftp -f /tmp/lftp_src_clean.script 2>/dev/null || echo "⚠️ Source cleanup attempted"
+
+          echo "🧹 Cleaning mirror server..."
+          cat > /tmp/lftp_dst_clean.script << LFTPEOF
+          set ftp:ssl-force true
+          set ssl:verify-certificate no
+          open -u "$DST_FTP_USER","$DST_FTP_PASS" "$DST_FTP_HOST"
+          put /tmp/stub.php -o $IMPORT_SCRIPT_PATH
+          rm $IMPORT_SCRIPT_PATH
+          quit
+          LFTPEOF
+          lftp -f /tmp/lftp_dst_clean.script 2>/dev/null || echo "⚠️ Mirror cleanup attempted"
+          echo "✅ Cleanup complete"
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "## 🔄 Database Sync Complete" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| | |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|" >> $GITHUB_STEP_SUMMARY
+          echo "| **Source** | findtorontoevents.ca |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Destination** | torontoevent.net |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Run time** | $(date -u '+%Y-%m-%d %H:%M UTC') |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Databases synced: ejaguiar1_{deals,events,favcreators,memecoin,news,sportsbet,stocks,tvmovietrailers}" >> $GITHUB_STEP_SUMMARY
