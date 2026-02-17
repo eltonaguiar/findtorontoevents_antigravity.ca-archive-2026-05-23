@@ -180,6 +180,7 @@ async function loadTournament() {
                 '</td>' +
                 '<td style="color:' + shColor + ';text-align:center;font-weight:700;">' +
                     (r.sharpe !== undefined ? r.sharpe.toFixed(3) : '—') +
+                    (r.sortino !== undefined ? '<div style="font-size:10px;color:#8b5cf6;margin-top:1px;">S: ' + r.sortino.toFixed(2) + '</div>' : '') +
                 '</td>' +
                 '<td style="color:' + pfColor + ';text-align:center;">' +
                     (r.profitFactor !== undefined ? r.profitFactor.toFixed(2) + 'x' : '—') +

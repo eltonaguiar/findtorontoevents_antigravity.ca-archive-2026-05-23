@@ -272,6 +272,24 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v5.1: Sortino Ratio + Short Interest + News Sentiment -->
+<div class="update-entry" style="--dot-color: #22c55e;" data-tags="riseoftheclaw,sortino,omega,shortInterest,newsSentiment,scoring,institutionalGrade" data-category="stocks" data-types="feature,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-improvement">Enhancement</span>
+    Rise of the Claw v5.1: Sortino Ratio + Short Interest + News Headline Sentiment
+  </div>
+  <div class="update-body">
+    <p>Three more institutional-grade enhancements: better risk-adjusted scoring using Sortino ratio (only penalizes downside volatility), live short interest data to amplify squeeze signals, and yfinance news headline sentiment as a momentum filter.</p>
+    <h4>v5.1a — Sortino + Omega Ratio in Scoring</h4>
+    <p>The 30pt "risk-adjusted return" component now uses a <strong>60% Sortino + 40% Sharpe blend</strong>. Sortino only penalizes downside volatility, making it more appropriate for long-only strategies with positively skewed returns. Omega ratio also computed and stored. Both now visible in the tournament leaderboard (Sortino shown as "S:" below the Sharpe score).</p>
+    <h4>v5.1b — Short Interest Signal Boost</h4>
+    <p>Fetch <code>sharesShort / sharesOutstanding</code> and <code>days_to_cover</code> from yfinance for short-squeeze candidates. Heavily shorted symbols (&gt;20% float shorted or &gt;5 days to cover) get a lower vol-ratio threshold — meaning the squeeze signal fires earlier when fuel is high.</p>
+    <h4>v5.1c — yfinance News Headline Sentiment</h4>
+    <p>The <code>get_news_sentiment()</code> function counts bullish vs bearish keywords in recent yfinance news headlines (no NLP library required). The momentum factor signal now blocks entry when news score &lt; 25% (very negative headlines). Results stored as <code>__news_sentiment__</code> for all signal functions.</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v5.0: VIX Fear Gauge + Trailing Stops -->
 <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,vix,trailingStop,riskManagement,exitStrategy,positionSizing,institutionalGrade" data-category="stocks" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>

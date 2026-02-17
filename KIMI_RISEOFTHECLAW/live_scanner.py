@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v5.0
+KIMI Rise of the Claw - Live Market Scanner v5.1
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -1172,15 +1172,23 @@ def signal_keltner_bounce(symbol: str, df: pd.DataFrame, _all_data: dict, drough
 
 
 def signal_momentum_factor(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
-    """12-1 month momentum factor (Jegadeesh & Titman 1993). Academic Tier 1."""
+    """12-1 month momentum factor (Jegadeesh & Titman 1993). Academic Tier 1.
+    Enhanced: news headline sentiment confirmation (bearish news → skip signal)."""
     close = df["Close"]
     if len(close) < 252:
         return None, ""
     ret_12_1 = (close.iloc[-21] / close.iloc[-252]) - 1   # skip most recent month
     ret_3mo = (close.iloc[-1] / close.iloc[-63]) - 1
     threshold = max(0.10 - drought * 0.02, 0.05)
+
+    # News sentiment filter: block momentum signal if very bearish news
+    news_score = _all_data.get("__news_sentiment__", {}).get(symbol, 50.0)
+    if news_score < 25 and drought < 2:
+        return None, ""  # skip on very negative headlines
+    news_tag = f", news={news_score:.0f}%" if symbol in _all_data.get("__news_sentiment__", {}) else ""
+
     if ret_12_1 > threshold and ret_3mo > 0:
-        return "BUY", f"Momentum factor: 12-1mo={ret_12_1*100:.1f}%, 3mo={ret_3mo*100:.1f}%"
+        return "BUY", f"Momentum factor: 12-1mo={ret_12_1*100:.1f}%, 3mo={ret_3mo*100:.1f}%{news_tag}"
     return None, ""
 
 
@@ -1203,14 +1211,24 @@ def signal_short_squeeze(symbol: str, df: pd.DataFrame, _all_data: dict, drought
     sentiment_cache = _all_data.get("__sentiment__", {})
     bull_pct = sentiment_cache.get(symbol, 50.0)
     social_bullish = bull_pct > 65.0  # high conviction needed for squeeze
+
+    # Short interest boost: high SI = more short-cover fuel → lower vol threshold
+    si_data = _all_data.get("__short_interest__", {}).get(symbol, {})
+    short_pct = float(si_data.get("short_pct", 0.0))
+    days_cover = float(si_data.get("days_to_cover", 0.0))
+    high_si = short_pct > 0.20 or days_cover > 5.0  # heavily shorted = squeeze fuel
+    si_tag = f", SI={short_pct*100:.0f}%({days_cover:.1f}d)" if short_pct > 0 else ""
+
     vol_threshold = max(2.5 - drought * 0.2, 1.5)
     if social_bullish:
-        vol_threshold = max(vol_threshold - 0.3, 1.2)  # social confirmation = slightly lower bar
+        vol_threshold = max(vol_threshold - 0.3, 1.2)  # social confirmation = lower bar
+    if high_si:
+        vol_threshold = max(vol_threshold - 0.4, 1.0)  # high short interest = lower bar
     rsi_min = max(55 - drought * 5, 45)
     if (pct_from_high > 0.93 and vol_ratio > vol_threshold and
             rsi_val > rsi_min and rsi_val < 82 and close.iloc[-1] > sma20.iloc[-1]):
         sentiment_tag = f", ST={bull_pct:.0f}%bull" if symbol in sentiment_cache else ""
-        return "BUY", f"Short squeeze: {pct_from_high*100:.0f}% of 52wk high, vol {vol_ratio:.1f}x, RSI {rsi_val:.0f}{sentiment_tag}"
+        return "BUY", f"Short squeeze: {pct_from_high*100:.0f}% of 52wk high, vol {vol_ratio:.1f}x, RSI {rsi_val:.0f}{sentiment_tag}{si_tag}"
     return None, ""
 
 
@@ -1268,6 +1286,63 @@ def signal_gap_and_go(symbol: str, df: pd.DataFrame, _all_data: dict, drought: i
     if daily_ret > gap_threshold and vol_ratio > vol_threshold and 45 < rsi_val < 80:
         return "BUY", f"Gap-and-Go: +{daily_ret*100:.1f}% today, vol {vol_ratio:.1f}x, RSI {rsi_val:.0f}"
     return None, ""
+
+
+def get_news_sentiment(symbols: list[str]) -> dict[str, float]:
+    """
+    Fast headline sentiment from yfinance news (no NLP library needed).
+    Returns {symbol: bull_score (0-100)} where 50=neutral.
+    Counts bullish vs bearish keyword matches in recent headlines.
+    """
+    _BULL_KWS = {"upgrade", "beat", "surge", "soar", "rally", "buy", "outperform",
+                 "record", "breakout", "strong", "boost", "gain", "raise", "bullish",
+                 "revenue beat", "earnings beat", "guidance raise", "all-time high"}
+    _BEAR_KWS = {"downgrade", "miss", "fall", "drop", "cut", "sell", "underperform",
+                 "warning", "layoff", "loss", "decline", "crash", "bearish", "recession",
+                 "guidance cut", "earnings miss", "revenue miss", "downside"}
+    result: dict[str, float] = {}
+    for sym in symbols:
+        try:
+            news = yf.Ticker(sym).news or []
+            bull = bear = 0
+            for article in news[:10]:  # most recent 10 articles
+                title = (article.get("title") or "").lower()
+                bull += sum(1 for kw in _BULL_KWS if kw in title)
+                bear += sum(1 for kw in _BEAR_KWS if kw in title)
+            total = bull + bear
+            if total > 0:
+                result[sym] = round(bull / total * 100, 1)
+        except Exception:
+            pass
+    return result
+
+
+def get_short_interest(symbols: list[str]) -> dict[str, dict]:
+    """
+    Fetch short interest data from yfinance for key symbols.
+    Returns {symbol: {short_ratio: float, short_pct_float: float, days_to_cover: float}}
+    short_pct_float = sharesShort / sharesOutstanding (e.g. 0.25 = 25% shorted)
+    days_to_cover   = sharesShort / avg daily volume (how many days for shorts to cover)
+    High short interest: short_pct > 0.20 or days_to_cover > 5
+    """
+    result: dict[str, dict] = {}
+    for sym in symbols:
+        try:
+            info = yf.Ticker(sym).info
+            shares_short = int(info.get("sharesShort", 0) or 0)
+            shares_out   = int(info.get("sharesOutstanding", 1) or 1)
+            avg_vol_10d  = int(info.get("averageVolume10days", 1) or 1)
+            short_pct    = shares_short / shares_out if shares_out > 0 else 0.0
+            days_cover   = shares_short / avg_vol_10d if avg_vol_10d > 0 else 0.0
+            short_ratio  = float(info.get("shortRatio", 0) or 0)
+            result[sym]  = {
+                "short_pct":    round(short_pct, 4),
+                "days_to_cover": round(days_cover, 2),
+                "short_ratio":  round(short_ratio, 2),
+            }
+        except Exception:
+            pass
+    return result
 
 
 def get_stocktwits_sentiment(symbols: list[str]) -> dict[str, float]:
@@ -1698,6 +1773,23 @@ def compute_tournament(algorithms: list, now: datetime, regime: dict | None = No
         else:
             sharpe_live = 0.0
 
+        # Sortino ratio — only penalizes downside volatility (better for long-only)
+        # Sortino = mean_pnl / downside_std (std of negative PnLs only)
+        if len(pnls) >= 3:
+            downside = pnls[pnls < 0]
+            downside_std = float(downside.std()) if len(downside) >= 2 else (float(pnls.std()) * 0.7)
+            sortino_live = float(pnls.mean() / downside_std) if downside_std > 0 else (sharpe_live * 1.5 if pnls.mean() > 0 else 0.0)
+        else:
+            sortino_live = 0.0
+
+        # Omega ratio: probability-weighted gain / probability-weighted loss (threshold=0)
+        if len(pnls) >= 3:
+            gains = float(pnls[pnls > 0].sum()) if (pnls > 0).any() else 0.0
+            losses_neg = float(abs(pnls[pnls < 0].sum())) if (pnls < 0).any() else 0.001
+            omega_live = gains / losses_neg if losses_neg > 0 else (2.0 if gains > 0 else 1.0)
+        else:
+            omega_live = 1.0
+
         # Profit factor: gross wins / gross losses
         gross_wins   = float(pnls[pnls > 0].sum()) if len(pnls) > 0 and (pnls > 0).any() else 0.0
         gross_losses = float(abs(pnls[pnls < 0].sum())) if len(pnls) > 0 and (pnls < 0).any() else 0.001
@@ -1721,8 +1813,12 @@ def compute_tournament(algorithms: list, now: datetime, regime: dict | None = No
         else:
             kelly_quarter = 0.0
 
-        # ── v4 component scores ──────────────────────────────────────
-        sharpe_score  = min(max(sharpe_live * 20, 0), 30)         # Sharpe 1.5 → 30pts
+        # ── v5 component scores ──────────────────────────────────────
+        # Blended risk-adjusted score: 60% Sortino + 40% Sharpe (Sortino better for long-only)
+        # Sortino=2.0 → ~30pts; Sharpe=1.5 → 30pts; blend rewards asymmetric upside
+        sharpe_pts  = min(max(sharpe_live * 20, 0), 30)
+        sortino_pts = min(max(sortino_live * 15, 0), 30)          # Sortino=2.0 → 30pts
+        sharpe_score  = round(0.4 * sharpe_pts + 0.6 * sortino_pts, 2)  # blended 30pt component
         wr_score      = win_rate * 25                              # 100% WR → 25pts
         dd_score      = max(0.0, min(20.0, 20.0 + max_dd * 0.04)) # $0 DD → 20, -$500 → 0
         pf_score      = min(max((profit_factor - 0.5) * 7.5, 0), 15)  # PF=2 → 15pts
@@ -1782,6 +1878,8 @@ def compute_tournament(algorithms: list, now: datetime, regime: dict | None = No
             "winRate":       round(win_rate * 100, 1),
             "droughtScans":  drought,
             "sharpe":        round(sharpe_live, 3),
+            "sortino":       round(sortino_live, 3),
+            "omega":         round(omega_live, 3),
             "maxDrawdown":   round(max_dd, 2),
             "profitFactor":  round(profit_factor, 3),
             "kellyFraction": kelly_quarter,
@@ -1916,10 +2014,10 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v5.0")
+    print("KIMI Rise of the Claw - Live Market Scanner v5.1")
     print("  28 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v5 scoring: Sharpe(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5)")
-    print("  VIX | Macro guard | Options PCR | Crypto F&G | Convergence boost | Trailing stops")
+    print("  v5.1 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5)")
+    print("  VIX | Macro | Options PCR | F&G | Convergence | Trailing | Short Int. | News NLP")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
@@ -2244,6 +2342,38 @@ def run_scanner() -> int:
     else:
         print("  StockTwits unavailable — proceeding without sentiment")
     data["__sentiment__"] = sentiment_data  # injected into all_data for signal functions
+    print()
+
+    # -----------------------------------------------------------------------
+    # SHORT INTEREST — fetch SI ratio for short-squeeze candidates
+    # (yfinance .info call — only for squeeze symbols to keep runtime fast)
+    # -----------------------------------------------------------------------
+    squeeze_syms = [s for s in ALGO_DEFS.get("short-squeeze", {}).get("symbols", [])
+                    if not s.endswith("-USD") and "=X" not in s]  # stocks only, no crypto/forex
+    print(f"Fetching short interest for {len(squeeze_syms)} symbols...")
+    short_interest_data = get_short_interest(squeeze_syms[:10])  # cap at 10 to limit latency
+    high_si_syms = [s for s, d in short_interest_data.items() if d.get("short_pct", 0) > 0.20]
+    if high_si_syms:
+        print(f"  High SI (>20%): {high_si_syms}")
+    else:
+        print(f"  SI fetched for {len(short_interest_data)} symbols — none heavily shorted")
+    data["__short_interest__"] = short_interest_data  # type: ignore[assignment]
+    print()
+
+    # -----------------------------------------------------------------------
+    # NEWS HEADLINE SENTIMENT — yfinance news for high-impact stocks
+    # (keyword heuristic: no NLP library needed)
+    # -----------------------------------------------------------------------
+    news_syms = ["SPY", "QQQ", "AAPL", "MSFT", "NVDA", "TSLA", "AMD", "COIN", "MSTR"]
+    print("Fetching news headline sentiment...")
+    news_sentiment = get_news_sentiment(news_syms)
+    if news_sentiment:
+        very_bullish = [s for s, sc in news_sentiment.items() if sc > 70]
+        very_bearish  = [s for s, sc in news_sentiment.items() if sc < 30]
+        print(f"  News sentiment: {len(news_sentiment)} symbols | Bullish: {very_bullish or 'none'} | Bearish: {very_bearish or 'none'}")
+    else:
+        print("  News sentiment unavailable")
+    data["__news_sentiment__"] = news_sentiment  # type: ignore[assignment]
     print()
 
     # -----------------------------------------------------------------------
