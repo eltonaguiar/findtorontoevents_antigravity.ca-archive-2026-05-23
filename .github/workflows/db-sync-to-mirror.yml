@@ -36,31 +36,33 @@ jobs:
           FTP_HOST: ${{ secrets.FTP_HOST }}
           FTP_USER: ${{ secrets.FTP_USER }}
           FTP_PASS: ${{ secrets.FTP_PASS }}
-          DB_USER: ${{ secrets.FINDTORONTOEVENTS_DB_USER }}
-          DB_PASS: ${{ secrets.FINDTORONTOEVENTS_DB_PASS }}
+          DB_CREDENTIALS_JSON: ${{ secrets.FINDTORONTOEVENTS_DB_CREDENTIALS }}
           DB_SCRIPT_TOKEN: ${{ secrets.DB_SCRIPT_TOKEN }}
         run: |
           python3 - <<'PYEOF'
-          import os
+          import os, json
 
-          db_user = os.environ.get('DB_USER', 'ejaguiar1')
-          db_pass = os.environ.get('DB_PASS', '')
-          token   = os.environ.get('DB_SCRIPT_TOKEN', '')
+          db_creds_json = os.environ.get('DB_CREDENTIALS_JSON', '{}')
+          token         = os.environ.get('DB_SCRIPT_TOKEN', '')
+
+          try:
+              json.loads(db_creds_json)
+          except Exception:
+              db_creds_json = '{}'
 
           with open('scripts/db_export_runner.php', 'r') as f:
               content = f.read()
 
+          safe_json = db_creds_json.replace("'", "\\'")
           content = content.replace(
-              "getenv('DB_USER') ?: 'ejaguiar1'", f"'{db_user}'"
-          ).replace(
-              "getenv('DB_PASS') ?: ''", f"'{db_pass}'"
+              "'DB_CREDENTIALS_JSON_PLACEHOLDER'", f"'{safe_json}'"
           ).replace(
               "getenv('DB_SCRIPT_TOKEN') ?: (defined('DB_SCRIPT_TOKEN') ? DB_SCRIPT_TOKEN : '')", f"'{token}'"
           )
 
           with open('/tmp/export_runner.php', 'w') as f:
               f.write(content)
-          print("✅ Export runner prepared")
+          print("✅ Export runner prepared with per-DB credentials")
           PYEOF
 
           cat > /tmp/lftp_src_deploy.script << LFTPEOF

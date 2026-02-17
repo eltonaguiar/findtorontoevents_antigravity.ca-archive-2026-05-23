@@ -22,8 +22,15 @@ if (empty($expected_token) || !hash_equals($expected_token, $provided_token)) {
 
 // ── Config ────────────────────────────────────────────────────────────────────
 $db_host = 'localhost';
-$db_user = getenv('DB_USER') ?: 'ejaguiar1';
-$db_pass = getenv('DB_PASS') ?: '';
+
+// Per-database credentials map — injected by GitHub Actions workflow.
+// Placeholder is replaced at deploy time with a JSON string.
+// Format: {"ejaguiar1_dbname": ["mysql_user", "mysql_pass"], ...}
+$_db_creds_json    = getenv('DB_CREDENTIALS_JSON') ?: 'DB_CREDENTIALS_JSON_PLACEHOLDER';
+$db_credentials_map = json_decode($_db_creds_json, true) ?: [];
+// Fallback for any DB not in the map
+$db_user_default   = getenv('DB_USER') ?: 'ejaguiar1';
+$db_pass_default   = getenv('DB_PASS') ?: '';
 
 $all_databases = [
     'ejaguiar1_deals',
@@ -48,6 +55,11 @@ foreach ($databases_to_export as $dbname) {
         $errors[] = "Invalid database name: $dbname";
         continue;
     }
+
+    // Resolve per-DB credentials
+    $cred    = $db_credentials_map[$dbname] ?? [$db_user_default, $db_pass_default];
+    $db_user = $cred[0];
+    $db_pass = $cred[1];
 
     // Try exec() with mysqldump first (fastest, most complete)
     $dump_sql = '';
