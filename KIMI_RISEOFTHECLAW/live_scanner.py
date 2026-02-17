@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v8.1
+KIMI Rise of the Claw - Live Market Scanner v8.2
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -111,6 +111,7 @@ REGIME_BIAS = {
     "rsi-divergence-scout":       "mean_rev",  # v6.4 — RSI divergence (regime-agnostic reversal)
     "crypto-funding-contrarian":  "mean_rev",  # v6.5 — funding rate contrarian (mean-rev in fear)
     "price-accel-scout":          "trend",     # v6.7 — CTA acceleration (trend regime only)
+    "vol-contraction-scout":      "both",      # v8.2 — vol contraction fires before breakout in any regime
     "52w-high-breakout-scout":    "trend",     # v8.1 — 52w high breakouts thrive in bull/trending markets
     "fibonacci-bounce-scout":     "both",      # v8.0 — Fib bounces work in trend (retest) AND mean-rev regimes
     "vrsi-scout":                 "mean_rev",  # v7.9 — VRSI reversal works best in choppy/recovery market
@@ -679,6 +680,19 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v8.2 — Volatility Contraction Breakout: Bollinger Band Squeeze + NR7
+    "vol-contraction-scout": {
+        "name": "Volatility Contraction Breakout (BB Squeeze + NR7)",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "VolatilityContraction",
+        # Volatile names where BB squeeze provides strong predictive power
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL", "TSLA",
+            "COIN", "MSTR", "NFLX", "SHOP", "PLTR", "SOFI", "SQ", "UBER",
+            "SPY", "QQQ", "GLD", "RBLX",
         ],
     },
     # v8.1 — 52-Week High Breakout: price discovery momentum
@@ -2575,6 +2589,90 @@ def signal_52week_high_breakout(symbol: str, df: pd.DataFrame, _all_data: dict, 
     )
 
 
+def signal_volatility_contraction_breakout(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v8.2: Volatility Contraction Breakout — Bollinger Band Squeeze + NR7.
+
+    Combines two classic volatility compression signals:
+    1. Bollinger Band Squeeze (John Bollinger): BB width at N-day low → energy coiling
+    2. NR7 (Toby Crabel): The current bar has the narrowest true range of the past 7 bars
+
+    When both fire simultaneously, it indicates extreme volatility compression that typically
+    precedes a significant directional move. The direction filter (price above SMA20) ensures
+    we're entering breakouts from the bullish side, not just any squeeze.
+
+    Threshold relaxation with drought: BB squeeze window narrows, NR criteria loosens.
+    """
+    if len(df) < 30:
+        return None, "insufficient history"
+
+    close = df["Close"]
+    high  = df["High"]
+    low   = df["Low"]
+    volume = df["Volume"].astype(float)
+
+    # --- Bollinger Band Squeeze ---
+    bb_period = 20
+    sma20  = close.rolling(bb_period).mean()
+    std20  = close.rolling(bb_period).std()
+    bb_width = (2 * std20 / sma20.replace(0, np.nan)) * 100  # normalized BB width %
+
+    # BB squeeze: current width at or below N-bar low (squeeze lookback)
+    squeeze_lookback = max(20, 40 - drought * 2)   # 40d → 20d over drought
+    bb_width_min = bb_width.rolling(squeeze_lookback).min()
+    bb_squeeze = float(bb_width.iloc[-1]) <= float(bb_width_min.iloc[-1]) * 1.05  # within 5% of min
+
+    if not bb_squeeze:
+        current_width = float(bb_width.iloc[-1])
+        min_width = float(bb_width_min.iloc[-1])
+        return None, f"no BB squeeze: width {current_width:.1f}% vs {squeeze_lookback}d-low {min_width:.1f}%"
+
+    # --- NR7: Narrowest True Range of last 7 bars ---
+    tr = pd.concat([
+        high - low,
+        (high - close.shift(1)).abs(),
+        (low  - close.shift(1)).abs()
+    ], axis=1).max(axis=1)
+
+    nr_window = max(5, 7 - drought)   # NR7 → NR5 over drought
+    tr_min_window = tr.rolling(nr_window).min()
+    nr7 = float(tr.iloc[-1]) <= float(tr_min_window.iloc[-1]) * 1.02  # within 2% of min
+
+    if not nr7:
+        return None, f"no NR{nr_window}: TR {tr.iloc[-1]:.4f} vs {nr_window}d-min {tr_min_window.iloc[-1]:.4f}"
+
+    # Direction filter: price above SMA20 (bullish squeeze)
+    price_now = float(close.iloc[-1])
+    sma20_val = float(sma20.iloc[-1])
+    sma20_floor = max(0.97, 0.99 - drought * 0.005)
+    if price_now < sma20_val * sma20_floor:
+        return None, "squeeze but bearish direction (below SMA20)"
+
+    # Volume context: recent volume should be declining (calm before storm)
+    avg_vol_5 = float(volume.iloc[-5:].mean())
+    avg_vol_20 = float(volume.rolling(20).mean().iloc[-1])
+    vol_quiet = avg_vol_5 < avg_vol_20 * 1.2   # not already exploding
+    if not vol_quiet:
+        return None, f"volume already spiking (not a quiet squeeze)"
+
+    # RSI: not extreme (squeeze near middle territory is best)
+    delta = close.diff()
+    gain = delta.clip(lower=0).ewm(com=13, adjust=False).mean()
+    loss = (-delta.clip(upper=0)).ewm(com=13, adjust=False).mean()
+    rs = gain / loss.replace(0, np.nan)
+    rsi_val = float((100 - 100 / (1 + rs)).iloc[-1])
+    rsi_max = 68 + drought * 3
+    if rsi_val > rsi_max:
+        return None, f"RSI too high in squeeze: {rsi_val:.1f}"
+
+    bb_width_val = float(bb_width.iloc[-1])
+    return "BUY", (
+        f"VolContraction: BB-squeeze={bb_width_val:.1f}% · NR{nr_window}"
+        f" · price vs SMA20={((price_now/sma20_val)-1)*100:+.1f}%"
+        f" · RSI={rsi_val:.1f}"
+    )
+
+
 def signal_vwap_reclaim(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """
     v7.4: VWAP Reclaim — institutional accumulation completion signal.
@@ -3377,6 +3475,8 @@ SIGNAL_FUNCS = {
     "fibonacci-bounce-scout":    signal_fibonacci_bounce,            # v8.0 new
     # v8.1 new
     "52w-high-breakout-scout":   signal_52week_high_breakout,        # v8.1 new
+    # v8.2 new
+    "vol-contraction-scout":     signal_volatility_contraction_breakout,  # v8.2 new
 }
 
 
@@ -4564,10 +4664,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v8.1")
-    print("  48 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v8.1 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v8.2")
+    print("  49 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v8.2 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now

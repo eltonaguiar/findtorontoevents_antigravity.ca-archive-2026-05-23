@@ -272,6 +272,54 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v8.2: Volatility Contraction Breakout — BB Squeeze + NR7 (49th Algorithm) -->
+<div class="update-entry" style="--dot-color: #c084fc;" data-tags="riseoftheclaw,bollingerBand,squeeze,NR7,volatilityContraction,TobyCreabel,JohnBollinger,breakout" data-category="stocks" data-types="feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">New Algo</span>
+    Rise of the Claw v8.2: Volatility Contraction Breakout — BB Squeeze + NR7 (49th Algorithm)
+  </div>
+  <div class="update-body">
+    <h4>New Algorithm: Dual Volatility Compression Detection</h4>
+    <p>Added <code>signal_volatility_contraction_breakout()</code> — combines two independent volatility compression signals that, when both fire simultaneously, indicate extreme energy coiling before a significant directional move.</p>
+
+    <h4>Two-Signal Combination</h4>
+    <table>
+      <tr><th>Signal</th><th>Origin</th><th>Condition</th></tr>
+      <tr><td>Bollinger Band Squeeze</td><td>John Bollinger</td><td>BB width at or near its N-bar minimum</td></tr>
+      <tr><td>NR7</td><td>Toby Crabel (1990)</td><td>Today's true range = narrowest of past 7 bars</td></tr>
+    </table>
+    <p>Both signals must fire simultaneously. The combination is much more selective than either alone.</p>
+
+    <h4>Additional Filters</h4>
+    <ul>
+      <li><strong>Direction:</strong> Price above SMA20 × 0.99 (long side only — bullish squeeze)</li>
+      <li><strong>Volume:</strong> 5-day volume average &lt; 1.2× 20-day average (quiet accumulation)</li>
+      <li><strong>RSI:</strong> &lt; 68 (entering squeeze from non-overbought level)</li>
+    </ul>
+
+    <h4>Toby Crabel's NR7 Research</h4>
+    <p>In "Day Trading with Short-Term Price Patterns" (1990), Crabel documented that NR7 days — when the current bar has the narrowest range of the prior 7 — are followed by significantly above-average directional moves the next day. The pattern reflects "coiled spring" energy buildup.</p>
+
+    <h4>Drought Adaptation</h4>
+    <ul>
+      <li>BB squeeze lookback window relaxes from 40d → 20d over drought</li>
+      <li>NR criteria relaxes from NR7 → NR5 over drought steps</li>
+      <li>Both tolerance bands widen slightly to prevent signal starvation</li>
+    </ul>
+
+    <h4>Algorithm Registration</h4>
+    <ul>
+      <li><strong>ID:</strong> <code>vol-contraction-scout</code> | Tier: SCOUT | Category: stock</li>
+      <li><strong>Symbols:</strong> 20 volatile names where BB squeeze has strong predictive power</li>
+      <li><strong>Regime bias:</strong> both (volatility contractions precede moves in any regime)</li>
+    </ul>
+
+    <h4>System Status</h4>
+    <p>v8.2 · 49 algorithms · Scoring: Sortino+Sharpe (30%) + Win Rate (25%) + MaxDD (20%) + PF (15%) + Consistency (10%) + Regime (±5) + Walk-Fwd (±10)</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v8.1: 52-Week High Breakout (48th Algorithm) -->
 <div class="update-entry" style="--dot-color: #60a5fa;" data-tags="riseoftheclaw,52weekHigh,breakout,priceDiscovery,momentum,JegadeeshTitman,GeorgeHwang" data-category="stocks" data-types="feature">
   <div class="update-date">Feb 17, 2026</div>
