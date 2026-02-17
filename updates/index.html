@@ -272,6 +272,33 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v6.9: Regime-Adaptive Stop-Loss Tightening -->
+<div class="update-entry" style="--dot-color: #ef4444;" data-tags="riseoftheclaw,stopLoss,riskManagement,regimeAdaptive,VIX,bearMarket,capitalProtection" data-category="stocks" data-types="feature,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">v6.9</span>
+    Rise of the Claw v6.9: Regime-Adaptive Stop-Loss — Cut Losers Faster in Bear Markets
+  </div>
+  <div class="update-body">
+    <p>v6.9 introduces <strong>regime-adaptive stop-loss tightening</strong> — the same concept used by quantitative risk desks at Goldman, Citadel, and Two Sigma. In bear markets or VIX stress environments, the system automatically tightens stop-losses to preserve capital. In bull markets with VIX contango, trailing stops are loosened to let winners run.</p>
+    <h4>Tightening Rules</h4>
+    <table>
+      <tr><th>Condition</th><th>SL Adjustment</th><th>Trail Adjustment</th></tr>
+      <tr><td>VIX spike &gt; 35 (extreme stress)</td><td>×0.60 (−40%)</td><td>×0.65 (−35%)</td></tr>
+      <tr><td>Bear regime (stock or crypto)</td><td>×0.70 (−30%)</td><td>×0.80 (−20%)</td></tr>
+      <tr><td>VIX backwardation (stacks)</td><td>×0.85 additional</td><td>×0.85 additional</td></tr>
+      <tr><td>Bull + VIX contango</td><td>no change</td><td>×1.20 (let winners run)</td></tr>
+      <tr><td>Forex (any regime)</td><td>capped at ×0.85 max</td><td>capped at ×0.85 max</td></tr>
+    </table>
+    <h4>Example: Stock in Bear Market + Backwardation</h4>
+    <p>Default stock SL = −8%. Bear regime: −8% × 0.70 = −5.6%. Then backwardation stacks: −5.6% × 0.85 = −4.76%. The system exits a losing stock position at −4.76% rather than waiting for −8% — protecting 3.24% of capital per bad trade.</p>
+    <h4>Why This Matters</h4>
+    <p>In bear markets, mean-reversion trades that would normally self-correct can continue declining. Tighter stops prevent a −8% loss from becoming −25%. The regime detection (stocks above/below 200d SMA, VIX level) and VIX term structure (v6.2) now feed directly into position sizing <em>and</em> exit logic — creating a coherent risk management framework.</p>
+    <h4>Stats</h4>
+    <p>Pipeline v6.9 | 37 algorithms | Risk system: per-category adaptive + VIX-gated + regime-gated</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v6.8: ADX Trend Confirmation + Trend Strength Composite -->
 <div class="update-entry" style="--dot-color: #3b82f6;" data-tags="riseoftheclaw,ADX,trendStrength,Wilder,directionalMovement,composite" data-category="stocks" data-types="feature">
   <div class="update-date">Feb 17, 2026</div>

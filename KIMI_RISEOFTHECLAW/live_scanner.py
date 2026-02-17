@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v6.8
+KIMI Rise of the Claw - Live Market Scanner v6.9
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -3109,6 +3109,64 @@ def compute_intermarket_signals(data: dict) -> dict:
     return result
 
 
+def compute_adaptive_stop_params(
+    base_sl: float, base_tp: float, base_trail: float,
+    category: str, regime: dict, vix_term: dict
+) -> tuple[float, float, float]:
+    """
+    v6.9: Regime-adaptive stop-loss tightening.
+    In bear markets or VIX stress, cut losers faster.
+    In bull+contango, give winners more room.
+
+    Tightening logic (applied to SL and trail, stacks):
+      Bear regime (stock/crypto):           SL × 0.70  trail × 0.80
+      VIX backwardation:                    SL × 0.85  trail × 0.85  (stacks with bear)
+      VIX spike > 35:                       SL × 0.60  trail × 0.65  (overrides others)
+      Bull + VIX contango:                  trail × 1.20 (let winners run)
+      Forex is only lightly adjusted (×0.90 max) — already very tight
+    """
+    sl    = base_sl     # negative number
+    trail = base_trail  # positive fraction
+    tp    = base_tp     # unchanged — TP rarely needs tightening
+
+    vix_spot     = vix_term.get("vix_spot", 20.0)
+    term_signal  = vix_term.get("term_signal", "flat")
+    cat_regime   = "bear" if (
+        (category in ("stock", "penny", "meme") and regime.get("stock") == "bear") or
+        (category == "crypto" and regime.get("crypto") == "bear")
+    ) else ("bull" if (
+        (category in ("stock", "penny", "meme") and regime.get("stock") == "bull") or
+        (category == "crypto" and regime.get("crypto") == "bull")
+    ) else "neutral")
+
+    # --- extreme VIX spike takes priority ---
+    if vix_spot > 35:
+        sl    = round(sl    * 0.60, 4)   # tighten stop 40%
+        trail = round(trail * 0.65, 4)   # tighten trail 35%
+        return sl, tp, trail
+
+    # --- bear regime: cut losers faster ---
+    if cat_regime == "bear":
+        sl    = round(sl    * 0.70, 4)   # tighten 30%
+        trail = round(trail * 0.80, 4)   # tighten 20%
+
+    # --- VIX backwardation stacks on top of regime adjustments ---
+    if term_signal == "backwardation":
+        sl    = round(sl    * 0.85, 4)
+        trail = round(trail * 0.85, 4)
+
+    # --- bull + contango: loosen trail to let winners run ---
+    elif term_signal == "contango" and cat_regime == "bull":
+        trail = round(min(trail * 1.20, base_trail * 1.40), 4)
+
+    # Forex: cap tightening — already tight; don't over-tighten
+    if category == "forex":
+        sl    = max(sl, base_sl    * 0.85)
+        trail = max(trail, base_trail * 0.85)
+
+    return sl, tp, trail
+
+
 def compute_trend_strength_composite(data: dict) -> dict:
     """
     v6.8: Aggregate ADX (Average Directional Index) across tracked stocks.
@@ -3389,10 +3447,10 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v6.8")
+    print("KIMI Rise of the Claw - Live Market Scanner v6.9")
     print("  37 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v6.8 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("  v6.9 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
@@ -3754,6 +3812,10 @@ def run_scanner() -> int:
         cash    = float(algo.get("cash", STARTING_CAPITAL))
         surviving = []
         trail_pct = TRAILING_STOP.get(cat, 0.08)
+        # v6.9 — regime-adaptive stop-loss tightening
+        SL, TP, trail_pct = compute_adaptive_stop_params(
+            SL, TP, trail_pct, cat, regime, data.get("__vix_term__", {})
+        )
         for p in picks:
             sym = p["symbol"]
             if sym in data:
