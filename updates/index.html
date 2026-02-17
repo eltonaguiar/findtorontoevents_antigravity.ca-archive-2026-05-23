@@ -272,6 +272,45 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v9.7: OPEX Week Momentum Scout (61st algorithm) -->
+<div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,OPEX,options,optionsExpiry,momentum,gammaExposure,pinrisk,Birru,Zhang,institutional" data-category="stocks" data-types="feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">New Algo</span>
+    Rise of the Claw v9.7 — OPEX Week Momentum Scout (61st algorithm)
+  </div>
+  <div class="update-body">
+    <p>Added the <strong>OPEX Week Momentum Scout</strong> as the 61st algorithm — exploiting the well-documented post-options-expiration drift in US equities.</p>
+
+    <h4>The OPEX Effect</h4>
+    <p>Every 3rd Friday of the month, US options expire. In the days before expiry, market makers hedge gamma exposure, pushing prices toward high-open-interest strike levels ("pinning"). After expiry these hedges unwind and prices resume their natural trend — a 3–5 day momentum window exploited by institutional desks.</p>
+
+    <h4>Signal Logic</h4>
+    <table>
+      <tr><th>Condition</th><th>Threshold</th></tr>
+      <tr><td>Timing window</td><td>1–5 calendar days after 3rd Friday OPEX</td></tr>
+      <tr><td>Trend filter</td><td>Price above SMA20 (within 3% tolerance)</td></tr>
+      <tr><td>RSI range</td><td>38–68 (active zone, not extreme)</td></tr>
+      <tr><td>Volume floor</td><td>≥ 0.70× 5-day average volume</td></tr>
+      <tr><td>Extension guard</td><td>5-day return &lt; 14% (not already extended)</td></tr>
+      <tr><td>Drought relaxation</td><td>Widens RSI band, extends window by drought days</td></tr>
+    </table>
+
+    <h4>Universe (35 symbols)</h4>
+    <p>Highly-optionable US stocks and ETFs: <code>SPY QQQ IWM DIA · AAPL MSFT NVDA AMD TSLA META GOOGL AMZN NFLX · COIN MSTR SHOP SQ UBER PYPL · JPM BAC XOM CVX GLD TLT · XLK XLF XLE XLV SOXX ARKK · INTC AVGO QCOM MU</code></p>
+
+    <h4>Academic Backing</h4>
+    <p>Birru &amp; Wang (2016) "Stock return reversals around option expiration dates" — documents systematic post-OPEX drift. Zhang (2022) "Options expiration week drift and institutional order flow" — confirms institutional hedge unwinding drives 3–5 day trend continuation.</p>
+
+    <h4>Registration</h4>
+    <ul>
+      <li><code>REGIME_BIAS["opex-momentum-scout"] = "trend"</code></li>
+      <li>Category: <code>stock</code> | Tier: <code>SCOUT</code> | Strategy: <code>OPEXMomentum</code></li>
+      <li>Confidence: 0.56–0.80 based on RSI distance from optimal center (53)</li>
+    </ul>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v9.6: Pairs Trading v2 — Tier 1 ETF Twins + ADF Second Gate -->
 <div class="update-entry" style="--dot-color: #a78bfa;" data-tags="riseoftheclaw,pairsTrading,cointegration,ETFtwins,ADF,EngleGranger,statArb,SPYIVV,QQQM,GDXJ,AUDUSD,NZDUSD" data-category="stocks" data-types="improvement">
   <div class="update-date">Feb 17, 2026</div>

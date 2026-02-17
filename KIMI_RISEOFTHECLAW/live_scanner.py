@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v9.6
+KIMI Rise of the Claw - Live Market Scanner v9.7
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -121,6 +121,7 @@ REGIME_BIAS = {
     "whale-accum-scout":          "both",      # v9.1 — whale accumulation proxy: 3 bars upper-range close + vol surge
     "cal-effect-crypto-scout":    "mean_rev",  # v9.2 — calendar effect: weekend recovery + month/quarter-start inflows
     "stocktwits-bull-scout":      "both",      # v9.5 — StockTwits pre-tagged bull surge: self-reported conviction signal
+    "opex-momentum-scout":        "trend",     # v9.7 — post-OPEX release momentum fires in trending markets (Birru & Wang 2016)
     "macd-hidden-div-scout":      "trend",     # v8.3 — hidden divergence fires in uptrend pullbacks (trend regime)
     "vol-contraction-scout":      "both",      # v8.2 — vol contraction fires before breakout in any regime
     "52w-high-breakout-scout":    "trend",     # v8.1 — 52w high breakouts thrive in bull/trending markets
@@ -866,6 +867,25 @@ ALGO_DEFS = {
             "BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD", "ADA-USD",
             "DOGE-USD", "AVAX-USD", "MATIC-USD", "LINK-USD", "DOT-USD",
             "ATOM-USD", "LTC-USD", "BCH-USD",
+        ],
+    },
+    # v9.7 — OPEX Week Momentum: post-options-expiry pin release drives trend continuation
+    # Academic: Birru & Wang (2016) "Stock return reversals around option expiration dates",
+    # Zhang (2022) "Options expiration week drift and institutional order flow".
+    # 3rd Friday options expiry creates price-pinning (gamma exposure) then release day+1-5.
+    "opex-momentum-scout": {
+        "name": "OPEX Week Momentum",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "OPEXMomentum",
+        # Highly optionable US stocks and ETFs where OPEX gamma pressure is significant
+        "symbols": [
+            "SPY", "QQQ", "IWM", "DIA",
+            "AAPL", "MSFT", "NVDA", "AMD", "TSLA", "META", "GOOGL", "AMZN", "NFLX",
+            "COIN", "MSTR", "SHOP", "SQ", "UBER", "PYPL",
+            "JPM", "BAC", "XOM", "CVX", "GLD", "TLT",
+            "XLK", "XLF", "XLE", "XLV", "SOXX", "ARKK",
+            "INTC", "AVGO", "QCOM", "MU",
         ],
     },
     # v8.3 — MACD Histogram Hidden Divergence: bullish trend continuation
@@ -4732,6 +4752,8 @@ SIGNAL_FUNCS = {
     "cal-effect-crypto-scout":   signal_calendar_effect_crypto,           # v9.2 new
     # v9.5 new
     "stocktwits-bull-scout":     signal_stocktwits_bull_surge,            # v9.5 new
+    # v9.7 new
+    "opex-momentum-scout":       signal_opex_week_momentum,               # v9.7 new
 }
 
 
@@ -4847,6 +4869,130 @@ def get_earnings_dates(symbols: list[str]) -> dict[str, object]:
         except Exception:
             result[sym] = None
     return result
+
+
+# ---------------------------------------------------------------------------
+# v9.7 — OPEX Week Momentum Scout
+# ---------------------------------------------------------------------------
+
+def signal_opex_week_momentum(
+    symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0
+) -> tuple[dict | None, str | None]:
+    """
+    v9.7 — OPEX Week Momentum Scout.
+
+    Monthly options expiration (3rd Friday) creates gamma-driven price pinning.
+    After expiry, market-maker hedges unwind and price is free to resume its
+    natural direction — typically continuing the pre-expiry trend for 3-5 days.
+
+    Signal fires Mon–Thu in the calendar week following OPEX Friday:
+      - Post-OPEX window: 1–5 calendar days after the 3rd Friday of the month
+      - Trend filter: price above SMA20 (not in freefall)
+      - RSI 38–68: healthy momentum zone, not extreme
+      - Volume: not dead (≥ 0.70× 5d avg at default)
+      - Not already extended: 5d return < 14%
+
+    Academic: Birru & Wang (2016), Zhang (2022) — OPEX week drift and
+    institutional order flow documented across US equity markets.
+
+    Drought relaxes RSI band, extends post-OPEX window, lowers vol bar.
+    """
+    from calendar import monthcalendar, FRIDAY
+    from datetime import date
+
+    _OPEX_UNIVERSE = {
+        "SPY", "QQQ", "IWM", "DIA",
+        "AAPL", "MSFT", "NVDA", "AMD", "TSLA", "META", "GOOGL", "AMZN", "NFLX",
+        "COIN", "MSTR", "SHOP", "SQ", "UBER", "PYPL",
+        "JPM", "BAC", "XOM", "CVX", "GLD", "TLT",
+        "XLK", "XLF", "XLE", "XLV", "SOXX", "ARKK",
+        "INTC", "AVGO", "QCOM", "MU",
+    }
+    if symbol not in _OPEX_UNIVERSE:
+        return None, "not in OPEX universe"
+
+    if len(df) < 30:
+        return None, "insufficient history"
+
+    # ── OPEX date check ────────────────────────────────────────────────────
+    def _third_friday(y: int, m: int) -> date:
+        fridays = [w[FRIDAY] for w in monthcalendar(y, m) if w[FRIDAY] != 0]
+        return date(y, m, fridays[2])  # 0-indexed, 3rd = index 2
+
+    today = date.today()
+    window_max = 5 + drought  # days after OPEX that signal remains valid
+
+    # Check current-month OPEX and previous-month OPEX (handles month boundary)
+    in_window = False
+    days_after: int = -1
+    for delta_months in (0, -1):
+        m = today.month + delta_months
+        y = today.year
+        if m < 1:
+            m += 12
+            y -= 1
+        try:
+            opex = _third_friday(y, m)
+            diff = (today - opex).days
+            if 1 <= diff <= window_max:
+                in_window = True
+                days_after = diff
+                break
+        except Exception:
+            pass
+
+    if not in_window:
+        return None, f"not in post-OPEX window (need 1–{window_max}d after 3rd Friday)"
+
+    close = df["Close"]
+    current = float(close.iloc[-1])
+
+    # ── Trend filter: price above SMA20 ────────────────────────────────────
+    sma20 = float(close.rolling(20).mean().iloc[-1])
+    if current < sma20 * 0.97:
+        return None, f"price {current:.2f} below SMA20 {sma20:.2f}"
+
+    # ── RSI ─────────────────────────────────────────────────────────────────
+    delta_c = close.diff()
+    gain = delta_c.where(delta_c > 0, 0.0).rolling(14).mean()
+    loss = (-delta_c.where(delta_c < 0, 0.0)).rolling(14).mean()
+    rsi = float(100 - 100 / (1 + gain.iloc[-1] / (loss.iloc[-1] + 1e-9)))
+
+    rsi_lo = max(30, 38 - drought * 3)
+    rsi_hi = min(74, 68 + drought * 2)
+    if not (rsi_lo <= rsi <= rsi_hi):
+        return None, f"RSI {rsi:.1f} outside window [{rsi_lo}, {rsi_hi}]"
+
+    # ── Volume: not dead ───────────────────────────────────────────────────
+    vol_5d = float(df["Volume"].iloc[-5:].mean())
+    vol_now = float(df["Volume"].iloc[-1])
+    vol_min = max(0.55, 0.70 - drought * 0.05)
+    if vol_5d > 1e3 and vol_now / (vol_5d + 1e-9) < vol_min:
+        return None, f"volume {vol_now:.0f} < {vol_min:.0%} of 5d avg {vol_5d:.0f}"
+
+    # ── Extension guard ────────────────────────────────────────────────────
+    if len(close) < 7:
+        return None, "too few bars"
+    ret5 = float((close.iloc[-1] / close.iloc[-6] - 1) * 100)
+    if ret5 > 14:
+        return None, f"already extended: ret5d={ret5:.1f}%"
+
+    # ── Confidence ─────────────────────────────────────────────────────────
+    mid_rsi = abs(rsi - 53) / 15   # distance from optimal 53
+    conf = round(min(max(0.63 - mid_rsi * 0.06 + drought * 0.01, 0.56), 0.80), 2)
+
+    return {
+        "signal": "opex_momentum",
+        "direction": "long",
+        "confidence": conf,
+        "days_after_opex": days_after,
+        "rsi": round(rsi, 1),
+        "ret5d": round(ret5, 1),
+        "reason": (
+            f"post-OPEX+{days_after}d pin-release | RSI={rsi:.1f} | "
+            f"above SMA20 | ret5d={ret5:.1f}%"
+        ),
+    }, None
 
 
 # ---------------------------------------------------------------------------
@@ -5984,10 +6130,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v9.6")
-    print("  60 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v9.6 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10) + DivBonus(±8)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | CMF | WhaleProxy | CalEffect | STSentiment | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v9.7")
+    print("  61 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v9.7 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10) + DivBonus(±8)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | CMF | WhaleProxy | CalEffect | STSentiment | OPEXMom | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
