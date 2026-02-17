@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-ANTIGRAVITY_FEB172026 — Signal Tracker & Validator
+ANTIGRAVITY_FEB172026 ? Signal Tracker & Validator
 ====================================================
 Tracks live signals, monitors real-time prices, validates TP/SL outcomes.
 
 Workflow:
-  1. RECORD: Reads signals from data/live_signals_now.json → stores in SQLite
+  1. RECORD: Reads signals from data/live_signals_now.json -> stores in SQLite
   2. MONITOR: Fetches current Binance prices for all tracked symbols
-  3. VALIDATE: Checks if TP or SL was hit → marks WIN / LOSS / OPEN
+  3. VALIDATE: Checks if TP or SL was hit -> marks WIN / LOSS / OPEN
   4. REPORT: Prints scoreboard + saves results to data/signal_tracking.json
 
 Run:  python signal_tracker.py              (one-shot check)
@@ -49,9 +49,9 @@ YF_TO_BINANCE = {
 FOREX_SYMBOLS = ["EURUSD=X", "GBPUSD=X", "JPY=X", "AUDUSD=X", "CAD=X", "NZDUSD=X", "CHF=X"]
 
 
-# ═══════════════════════════════════════════════════════════════════════════
+# ===========================================================================
 # DATABASE
-# ═══════════════════════════════════════════════════════════════════════════
+# ===========================================================================
 
 def init_db():
     """Create tracking database if it doesn't exist."""
@@ -97,9 +97,9 @@ def init_db():
     return conn
 
 
-# ═══════════════════════════════════════════════════════════════════════════
+# ===========================================================================
 # RECORD: Import signals from live_signals_now.json
-# ═══════════════════════════════════════════════════════════════════════════
+# ===========================================================================
 
 def record_signals(conn):
     """Import new signals from live_signals_now.json into tracking DB."""
@@ -181,9 +181,9 @@ def record_signals(conn):
     return new_count
 
 
-# ═══════════════════════════════════════════════════════════════════════════
+# ===========================================================================
 # MONITOR: Fetch current prices from Binance
-# ═══════════════════════════════════════════════════════════════════════════
+# ===========================================================================
 
 def fetch_current_prices():
     """Fetch current prices for all tracked symbols."""
@@ -222,9 +222,9 @@ def fetch_current_prices():
     return prices
 
 
-# ═══════════════════════════════════════════════════════════════════════════
+# ===========================================================================
 # VALIDATE: Check TP/SL for each open signal
-# ═══════════════════════════════════════════════════════════════════════════
+# ===========================================================================
 
 def validate_signals(conn, prices):
     """Check each OPEN signal against current prices. Mark WIN/LOSS."""
@@ -314,9 +314,9 @@ def validate_signals(conn, prices):
     return results
 
 
-# ═══════════════════════════════════════════════════════════════════════════
+# ===========================================================================
 # REPORT: Print scoreboard
-# ═══════════════════════════════════════════════════════════════════════════
+# ===========================================================================
 
 def print_scoreboard(conn):
     """Print full tracking scoreboard."""
@@ -351,7 +351,7 @@ def print_scoreboard(conn):
     total_pnl = sum(closed_pnls) if closed_pnls else 0
 
     print("\n" + "=" * 80)
-    print("ANTIGRAVITY SIGNAL TRACKER — SCOREBOARD")
+    print("ANTIGRAVITY SIGNAL TRACKER ? SCOREBOARD")
     print(f"  {now.strftime('%Y-%m-%d %H:%M:%S UTC')}")
     print("=" * 80)
 
@@ -365,9 +365,9 @@ def print_scoreboard(conn):
 
     # Closed signals
     if wins or losses:
-        print(f"\n{'─' * 80}")
+        print(f"\n{'-' * 80}")
         print("  CLOSED SIGNALS:")
-        print(f"{'─' * 80}")
+        print(f"{'-' * 80}")
         for s in wins + losses:
             icon = "WIN " if s["status"] == "WIN" else "LOSS"
             pnl = s["pnl_pct"] or 0
@@ -383,9 +383,9 @@ def print_scoreboard(conn):
 
     # Open signals
     if opens:
-        print(f"\n{'─' * 80}")
+        print(f"\n{'-' * 80}")
         print("  OPEN SIGNALS:")
-        print(f"{'─' * 80}")
+        print(f"{'-' * 80}")
         for s in opens:
             pnl = s["pnl_pct"] or 0
             entry = s["entry_price"]
@@ -399,13 +399,13 @@ def print_scoreboard(conn):
 
             if pnl > 0:
                 bar = "+" * min(int(pnl), 20)
-                status_icon = "📈"
+                status_icon = "UP "
             elif pnl < 0:
                 bar = "-" * min(int(abs(pnl)), 20)
-                status_icon = "📉"
+                status_icon = "DN "
             else:
                 bar = "~"
-                status_icon = "⏳"
+                status_icon = "..."
 
             conf = s["confidence"] or 0
             checks = s["checks_count"] or 0
@@ -486,9 +486,9 @@ def save_tracking_json(conn):
     return output
 
 
-# ═══════════════════════════════════════════════════════════════════════════
+# ===========================================================================
 # MAIN
-# ═══════════════════════════════════════════════════════════════════════════
+# ===========================================================================
 
 def run_check():
     """Single pass: record, fetch prices, validate, report."""
