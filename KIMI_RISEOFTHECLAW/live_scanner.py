@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v5.2
+KIMI Rise of the Claw - Live Market Scanner v5.3
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -127,8 +127,8 @@ STOCKS_ETF = [
     "SOXX", "XBI", "XRT", "JETS",
     # Volatility instruments + VIX (market fear gauge)
     "TQQQ", "LABU", "UVXY", "^VIX",
-    # Macro / commodities
-    "GLD", "SLV", "TLT", "HYG",
+    # Macro / commodities + DXY proxy (US Dollar Bullish ETF)
+    "GLD", "SLV", "TLT", "HYG", "UUP",
     # Mega-cap tech
     "AAPL", "MSFT", "NVDA", "AMD", "INTC",
     "META", "GOOGL", "AMZN", "NFLX",
@@ -659,6 +659,18 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v5.3 — Intermarket cross-asset flow (SPY/TLT, HYG/TLT, DXY, GLD)
+    "intermarket-flow-scout": {
+        "name": "Intermarket Cross-Asset Flow",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "IntermarketFlow",
+        # Liquid equity ETFs that benefit from risk-on capital flow regimes
+        "symbols": [
+            "SPY", "QQQ", "IWM", "XLK", "XLF", "XLE",
+            "ARKK", "SOXX", "XBI",
         ],
     },
 }
@@ -1251,7 +1263,8 @@ def signal_sector_rotation(symbol: str, df: pd.DataFrame, _all_data: dict, droug
 
 def signal_carry_momentum(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """Carry Trade Momentum: high-yield FX pair above trend with positive momentum.
-    Tier 1: Interest rate differential + momentum filter reduces drawdown risk."""
+    Tier 1: Interest rate differential + momentum filter reduces drawdown risk.
+    v5.3: Dollar strength filter — strong USD is headwind for high-yield FX pairs."""
     close = df["Close"]
     if len(close) < 55:
         return None, ""
@@ -1262,8 +1275,18 @@ def signal_carry_momentum(symbol: str, df: pd.DataFrame, _all_data: dict, drough
     if pd.isna(rsi_val) or pd.isna(sma50.iloc[-1]):
         return None, ""
     threshold_ret = max(-0.002 - drought * 0.002, -0.01)
+    # Dollar strength filter: strong USD = headwind for USD-base pairs (EURUSD, AUDUSD etc.)
+    # USD-quote pairs (USDJPY, USDCHF) benefit from strong dollar
+    im = _all_data.get("__intermarket__", {})
+    dollar_str = im.get("dollar", "neutral")
+    is_usd_quote = symbol in ("USDJPY=X", "USDCHF=X", "USDMXN=X", "USDZAR=X", "USDCAD=X")
+    if dollar_str == "strong" and not is_usd_quote:
+        threshold_ret += 0.005   # raise bar when USD is strengthening (headwind)
+    elif dollar_str == "weak" and not is_usd_quote:
+        threshold_ret -= 0.003   # lower bar when USD is weakening (tailwind)
     if (close.iloc[-1] > sma50.iloc[-1] and ret_10 > threshold_ret and 38 < rsi_val < 68):
-        return "BUY", f"Carry momentum: above SMA50, 10d={ret_10*100:.2f}%, RSI {rsi_val:.0f}"
+        dollar_tag = f" [{dollar_str} $]" if dollar_str != "neutral" else ""
+        return "BUY", f"Carry momentum: above SMA50, 10d={ret_10*100:.2f}%, RSI {rsi_val:.0f}{dollar_tag}"
     return None, ""
 
 
@@ -1285,6 +1308,42 @@ def signal_gap_and_go(symbol: str, df: pd.DataFrame, _all_data: dict, drought: i
     vol_threshold = max(2.5 - drought * 0.2, 1.5)
     if daily_ret > gap_threshold and vol_ratio > vol_threshold and 45 < rsi_val < 80:
         return "BUY", f"Gap-and-Go: +{daily_ret*100:.1f}% today, vol {vol_ratio:.1f}x, RSI {rsi_val:.0f}"
+    return None, ""
+
+
+def signal_intermarket_flow(symbol: str, df: pd.DataFrame, all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """Intermarket Flow Confirmation: SPY/TLT rising + HYG tight = risk-on environment.
+    Scout: cross-asset capital flow alignment confirms equity ETF uptrends.
+    Top quant firms (Two Sigma, AQR) use cross-asset flows as regime confirmation."""
+    close = df["Close"]
+    if len(close) < 21:
+        return None, ""
+    im = all_data.get("__intermarket__", {})
+    if not im:
+        return None, ""
+
+    risk_score = float(im.get("risk_on_score", 50))
+    credit_signal = im.get("credit", "neutral")
+    dollar_signal = im.get("dollar", "neutral")
+
+    # Risk-on confirmation threshold (relaxed by drought)
+    risk_threshold = max(65.0 - drought * 4.0, 50.0)
+
+    if risk_score >= risk_threshold and credit_signal in ("tight", "neutral"):
+        # Strong dollar is a mild headwind for broad equity ETFs
+        dollar_adj = -5 if dollar_signal == "strong" else (3 if dollar_signal == "weak" else 0)
+        effective_score = risk_score + dollar_adj
+        if effective_score >= risk_threshold:
+            # Confirm individual symbol is trending up
+            sma20 = close.rolling(20).mean()
+            if pd.isna(sma20.iloc[-1]):
+                return None, ""
+            ret_5 = (close.iloc[-1] / close.iloc[-5] - 1) if close.iloc[-5] > 0 else 0
+            if close.iloc[-1] > sma20.iloc[-1] and ret_5 > -0.01:
+                return "BUY", (
+                    f"Intermarket risk-on: score={risk_score:.0f} "
+                    f"credit={credit_signal} dollar={dollar_signal}"
+                )
     return None, ""
 
 
@@ -1603,6 +1662,8 @@ SIGNAL_FUNCS = {
     "meme-velocity":          signal_meme_velocity,          # v4 new
     # v4.5 new
     "options-flow-scout":     signal_options_flow,           # v4.5 new
+    # v5.3 new
+    "intermarket-flow-scout": signal_intermarket_flow,       # v5.3 new
 }
 
 
@@ -2054,6 +2115,103 @@ def detect_market_regime(data: dict) -> dict:
     return {"stock": stock_regime, "crypto": crypto_regime, "vix": round(vix_level, 2)}
 
 
+def compute_intermarket_signals(data: dict) -> dict:
+    """
+    Cross-asset intermarket signal computation (v5.3).
+    Institutional quants (AQR, Two Sigma, Bridgewater) use cross-asset flows
+    to confirm regime and filter signal quality.
+
+    Signals:
+      SPY/TLT ratio trend  → equities vs bonds (risk-on indicator)
+      HYG/TLT ratio trend  → credit spread (junk bond appetite)
+      UUP trend            → DXY proxy (dollar strength)
+      GLD trend            → safe-haven demand
+
+    Returns:
+      risk_on_score (0–100): higher = more risk-on
+      credit: 'tight'/'wide'/'neutral'
+      dollar: 'strong'/'weak'/'neutral'
+      safe_haven: bool (gold rising = flight to safety)
+      details: raw % values for logging
+    """
+    result: dict = {
+        "risk_on_score": 50.0,
+        "credit": "neutral",
+        "dollar": "neutral",
+        "safe_haven": False,
+        "details": {},
+    }
+    score = 50.0
+    details: dict = {}
+
+    # 1. SPY/TLT ratio — equities vs long-duration bonds (most important)
+    spy_df = data.get("SPY")
+    tlt_df = data.get("TLT")
+    if spy_df is not None and tlt_df is not None:
+        ml = min(len(spy_df), len(tlt_df))
+        if ml >= 21:
+            spy_c = spy_df["Close"].iloc[-ml:].values
+            tlt_c = tlt_df["Close"].iloc[-ml:].values
+            ratio = spy_c / tlt_c
+            ret10 = float(ratio[-1] / ratio[-10] - 1) if ml >= 10 else 0.0
+            ret20 = float(ratio[-1] / ratio[-20] - 1) if ml >= 20 else 0.0
+            if ret10 > 0.025 and ret20 > 0.04:
+                score += 22    # strong risk-on: equities clearly outperforming bonds
+            elif ret10 > 0.01:
+                score += 11
+            elif ret10 < -0.025:
+                score -= 18    # risk-off: bonds outperforming stocks
+            elif ret10 < -0.01:
+                score -= 9
+            details["spy_tlt_10d"] = round(ret10 * 100, 2)
+
+    # 2. HYG/TLT ratio — junk bonds vs treasuries (credit spread indicator)
+    hyg_df = data.get("HYG")
+    if hyg_df is not None and tlt_df is not None:
+        ml2 = min(len(hyg_df), len(tlt_df))
+        if ml2 >= 11:
+            hyg_c = hyg_df["Close"].iloc[-ml2:].values
+            tlt_c2 = tlt_df["Close"].iloc[-ml2:].values
+            ratio2 = hyg_c / tlt_c2
+            ret10_2 = float(ratio2[-1] / ratio2[-10] - 1) if ml2 >= 10 else 0.0
+            if ret10_2 > 0.005:
+                result["credit"] = "tight"   # credit expanding = risk appetite
+                score += 10
+            elif ret10_2 < -0.01:
+                result["credit"] = "wide"    # credit contracting = risk-off
+                score -= 10
+            details["hyg_tlt_10d"] = round(ret10_2 * 100, 2)
+
+    # 3. UUP trend — DXY proxy (US Dollar Bullish ETF)
+    uup_df = data.get("UUP")
+    if uup_df is not None and len(uup_df) >= 21:
+        uup_c = uup_df["Close"]
+        sma20_uup = float(uup_c.rolling(20).mean().iloc[-1])
+        curr_uup = float(uup_c.iloc[-1])
+        ret10_uup = float(uup_c.iloc[-1] / uup_c.iloc[-10] - 1) if len(uup_c) >= 10 else 0.0
+        if curr_uup > sma20_uup * 1.005 and ret10_uup > 0.005:
+            result["dollar"] = "strong"   # rising dollar = headwind for risk assets
+            score -= 5
+        elif curr_uup < sma20_uup * 0.995 and ret10_uup < -0.005:
+            result["dollar"] = "weak"     # falling dollar = tailwind for risk assets
+            score += 5
+        details["uup_vs_sma20_pct"] = round((curr_uup / sma20_uup - 1) * 100, 2)
+
+    # 4. GLD trend — safe-haven demand (gold rising = flight to safety)
+    gld_df = data.get("GLD")
+    if gld_df is not None and len(gld_df) >= 11:
+        gld_c = gld_df["Close"]
+        ret10_gld = float(gld_c.iloc[-1] / gld_c.iloc[-10] - 1) if len(gld_c) >= 10 else 0.0
+        result["safe_haven"] = ret10_gld > 0.02   # gold +2% in 10 days = flight to safety
+        if result["safe_haven"]:
+            score -= 8   # safe-haven demand = risk-off pressure on equities
+        details["gld_10d"] = round(ret10_gld * 100, 2)
+
+    result["risk_on_score"] = round(max(0.0, min(100.0, score)), 1)
+    result["details"] = details
+    return result
+
+
 def load_scan_runs(path: Path, max_runs: int = 100) -> list:
     """Load scan_runs.json, trimmed to max_runs newest entries."""
     runs = load_json(path, [])
@@ -2072,10 +2230,10 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v5.2")
-    print("  28 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v5.2 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5)")
-    print("  VIX | Macro | Options PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB")
+    print("KIMI Rise of the Claw - Live Market Scanner v5.3")
+    print("  29 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v5.3 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5)")
+    print("  VIX | Macro | Options PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
@@ -2214,6 +2372,21 @@ def run_scanner() -> int:
     print("Running cointegration tests...")
     global _DYNAMIC_PAIR_MAP
     _DYNAMIC_PAIR_MAP = find_cointegrated_pairs(data)
+    print()
+
+    # -----------------------------------------------------------------------
+    # INTERMARKET SIGNALS — cross-asset capital flow confirmation (v5.3)
+    # -----------------------------------------------------------------------
+    print("Computing intermarket cross-asset signals...")
+    intermarket = compute_intermarket_signals(data)
+    im_details = intermarket.get("details", {})
+    risk_label = "RISK-ON" if intermarket["risk_on_score"] >= 60 else ("RISK-OFF" if intermarket["risk_on_score"] <= 40 else "NEUTRAL")
+    print(f"  Risk-on score: {intermarket['risk_on_score']:.0f}/100 [{risk_label}] | "
+          f"Credit: {intermarket['credit']} | Dollar: {intermarket['dollar']} | "
+          f"Safe-haven: {'YES (gold rallying)' if intermarket['safe_haven'] else 'no'}")
+    if im_details:
+        print(f"  Details: { ' | '.join(f'{k}={v:+.1f}%' for k, v in im_details.items()) }")
+    data["__intermarket__"] = intermarket  # type: ignore[assignment]
     print()
 
     # -----------------------------------------------------------------------

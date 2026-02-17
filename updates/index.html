@@ -272,6 +272,36 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v5.3: Intermarket Cross-Asset Signals -->
+<div class="update-entry" style="--dot-color: #3b82f6;" data-tags="riseoftheclaw,intermarket,crossAsset,dxy,treasuries,creditSpreads,institutionalGrade" data-category="stocks" data-types="feature,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Feature</span>
+    Rise of the Claw v5.3: Intermarket Cross-Asset Flow Signals
+  </div>
+  <div class="update-body">
+    <p>Added institutional-grade intermarket signal framework. Top quant firms (AQR, Two Sigma, Bridgewater) all use cross-asset flows to confirm regime and filter signal quality.</p>
+    <h4>Four Cross-Asset Indicators</h4>
+    <table>
+      <tr><th>Signal</th><th>Instruments</th><th>What it measures</th></tr>
+      <tr><td><strong>SPY/TLT ratio</strong></td><td>SPY vs TLT</td><td>Equities vs long bonds — rising = risk-on</td></tr>
+      <tr><td><strong>HYG/TLT ratio</strong></td><td>HYG vs TLT</td><td>Credit spreads — rising = risk appetite</td></tr>
+      <tr><td><strong>DXY proxy (UUP)</strong></td><td>US Dollar ETF</td><td>Dollar trend — strong = headwind for risk</td></tr>
+      <tr><td><strong>Gold trend (GLD)</strong></td><td>GLD ETF</td><td>Safe-haven demand — rising = flight to safety</td></tr>
+    </table>
+    <h4>New 29th Algorithm: Intermarket Flow Scout</h4>
+    <ul>
+      <li>Fires BUY on equity ETFs when risk-on score ≥ 65 + credit tight/neutral</li>
+      <li>Dollar adjustment: strong USD reduces effective score for USD-base signals</li>
+      <li>Confirms symbol trending above 20d SMA before firing</li>
+    </ul>
+    <h4>Carry Trade Dollar Filter</h4>
+    <p>Updated <code>signal_carry_momentum()</code> with live dollar strength — strong USD raises return threshold for EUR/AUD/GBP pairs; weak USD lowers it. USD-quote pairs (USDJPY, USDCHF) treated correctly.</p>
+    <h4>Risk-On Score System</h4>
+    <p>Composite 0–100: SPY/TLT +22/+11/−18/−9; credit +10/−10; dollar ±5; gold −8 safe-haven. Logged on every scan run for full transparency.</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v5.2: Reddit WSB Sentiment -->
 <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,reddit,wallstreetbets,sentiment,meme,socialSignals" data-category="stocks" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>
