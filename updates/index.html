@@ -272,6 +272,36 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v4.2: StockTwits Sentiment + Portfolio Heat Map -->
+<div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="riseoftheclaw,tournament,v4.2,stocktwits,sentiment,portfolioHeat,socialData,memeCoins" data-category="stocks" data-types="feature,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Update</span>
+    Rise of the Claw v4.2: StockTwits Social Sentiment + Portfolio Heat Map
+  </div>
+  <div class="update-body">
+    <p>Two new institutional-class features: free social sentiment signals for meme/penny strategies, and live portfolio concentration monitoring.</p>
+
+    <h4>StockTwits Social Sentiment (Free API)</h4>
+    <p>Every 15-minute scan now fetches real-time social sentiment from <strong>StockTwits</strong> (no API key required) for 17 meme and penny stock symbols (DOGE, SHIB, PEPE, FLOKI, GME, AMC, MARA, RIOT, etc.).</p>
+    <ul>
+      <li><strong>Meme Velocity signal</strong>: if StockTwits bull% &gt; 60%, the volume confirmation threshold is lowered (social hype = valid additional signal)</li>
+      <li><strong>Short Squeeze signal</strong>: if StockTwits bull% &gt; 65% (high conviction needed for squeeze), volume requirement reduced</li>
+      <li>Pick reasons now show sentiment: e.g. <code>"Meme velocity: 5d=18%, vol 3.2x, RSI=71, ST=72%bull"</code></li>
+      <li>If StockTwits is unavailable (rate limited / down), signals proceed normally without sentiment</li>
+    </ul>
+
+    <h4>Portfolio Heat Map</h4>
+    <p>The tournament dashboard now shows a live <strong>category concentration breakdown</strong> across all 27 algorithms' active picks:</p>
+    <ul>
+      <li>Tracks picks by category: stock, crypto, meme, penny, forex</li>
+      <li>Any category exceeding 40% of total portfolio shows 🔴 warning</li>
+      <li>Visible in the tournament league summary bar below the leaderboard header</li>
+    </ul>
+    <p><strong>Why it matters:</strong> A portfolio with 60% meme coins is not well-diversified, even if those algorithms are performing well. Heat map visibility drives better trading discipline.</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v4.1: Regime-Adaptive Scoring + Kelly Criterion + Earnings Guard -->
 <div class="update-entry" style="--dot-color: #3b82f6;" data-tags="riseoftheclaw,tournament,v4.1,regimeAdaptive,kelly,earningsGuard,riskManagement" data-category="stocks" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>
