@@ -4999,6 +4999,22 @@ def is_us_market_open() -> bool:
 
 
 # ---------------------------------------------------------------------------
+# Permanently Banned Symbols (proven losers in live trading)
+# ---------------------------------------------------------------------------
+
+PERMANENTLY_BANNED_SYMBOLS = {
+    "RIVN",     # Gap-chased Feb 17 2026: -7.05% across 3 algos simultaneously
+    "LCID",     # Zero liquidity EV meme, repeated losses
+    "APT-USD",  # Delisted crypto - was APT21794-USD
+    "MARA",     # High-beta BTC proxy trap, -9.4% in 90d backtest
+    "BBBY",     # Bankruptcy, no tradable float
+    "WKHS",     # Sub-$1 float, extreme slippage
+    "SNDL",     # Illiquid penny, prone to halts
+    "CLOV",     # Dilution trap, no institutional support
+}
+
+
+# ---------------------------------------------------------------------------
 # Earnings Guard
 # ---------------------------------------------------------------------------
 
@@ -8058,6 +8074,10 @@ def run_scanner() -> int:
 
         for symbol in symbols:
             if symbol not in data:
+                continue
+            # Skip permanently banned symbols (proven losers in live trading)
+            base_sym = symbol.replace("-USD", "").replace("=X", "").upper()
+            if base_sym in PERMANENTLY_BANNED_SYMBOLS or symbol in PERMANENTLY_BANNED_SYMBOLS:
                 continue
             # Skip symbols with earnings announcement in the next 3 days
             if symbol in earnings_blacklist:
