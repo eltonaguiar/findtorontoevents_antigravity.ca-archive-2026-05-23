@@ -340,6 +340,46 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw: v10.4 world-class alpha proof dashboard -->
+<div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,dashboard,alpha,performance,risk-reward,convergence,symbolCategory" data-category="riseoftheclaw" data-types="feature,improvement" data-commit="60b9ff4" data-utc="2026-02-17 15:45" data-reason="After checking live picks status: APT-USD entered at $0.0001 (data-feed error), LTC-USD mis-classified as stock in Pairs Trading algo, stock currentPrice not refreshing intraday (was overwriting good prices with stale daily close). Also needed institutional-grade forward-looking performance view: per-category P&L, stop/target/R:R per pick, signal convergence alerts, pure algo ranking across all 5 asset classes.">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Major</span>
+    Rise of the Claw v10.4 — Alpha Proof Dashboard + Scanner Integrity Fixes
+  </div>
+  <div class="update-body">
+    <h4>Scanner Fixes (live_scanner.py)</h4>
+    <table>
+      <tr><th>Issue</th><th>Fix</th></tr>
+      <tr><td>APT-USD entered at $0.0001 (data-feed garbage)</td><td><code>_validate_price()</code> with per-category min/max bounds — blocks price errors before they enter the tournament. Crypto floor: $0.000005 (below even SHIB). Stocks: $0.05. Forex: $0.001.</td></tr>
+      <tr><td>LTC-USD classified as "stock" in Pairs Trading</td><td>Added <code>symbolCategory</code> field to every pick: true asset class based on symbol suffix (<code>-USD</code> = crypto) independent of algo category. Enables correct display + filtering.</td></tr>
+      <tr><td>Stock <code>currentPrice</code> not refreshing intraday</td><td>Fixed post-SIGNAL_FUNCS price update loop — was overwriting good intraday prices with stale daily close. Now prefers <code>intraday_prices</code> dict (populated from 5min bars).</td></tr>
+      <tr><td>Open picks missing stop/target levels</td><td>Every new pick now stores: <code>stopPrice</code>, <code>targetPrice</code>, <code>riskReward</code>, <code>maxHoldDays</code>, <code>peakPrice</code>. Backfill migration runs on existing open picks.</td></tr>
+    </table>
+
+    <h4>Alpha Proof Dashboard (new js/alpha-proof.js)</h4>
+    <table>
+      <tr><th>Section</th><th>What it shows</th></tr>
+      <tr><td>Asset Class Cards (5)</td><td>Per-category: algos active, open/closed picks, deployed capital, open P&L%, win rate (when closed picks exist)</td></tr>
+      <tr><td>Signal Convergence</td><td>Symbols targeted by 2+ algorithms simultaneously — flagged MODERATE/HIGH/EXTREME conviction with each algo's entry thesis</td></tr>
+      <tr><td>Open Picks R/R Table</td><td>Every open pick shows: stop price (absolute + % distance), target price (+% to target), R:R ratio, progress bar (stop→target), days held vs max hold, entry thesis</td></tr>
+      <tr><td>Pure Algo Performance</td><td>All 46+ algos ranked across all 5 asset classes: return %, open P&L $, open count, closed count, drought scans, portfolio value</td></tr>
+    </table>
+
+    <h4>Algorithm Entry Logic (Quantitative Detail)</h4>
+    <p>Risk parameters per asset class (stop loss / take profit / max hold):</p>
+    <table>
+      <tr><th>Asset Class</th><th>Stop Loss</th><th>Take Profit</th><th>Max Hold</th><th>Trail Stop</th><th>R:R</th></tr>
+      <tr><td>Crypto</td><td>-12%</td><td>+25%</td><td>7 days</td><td>-12% from peak</td><td>2.08:1</td></tr>
+      <tr><td>Stocks</td><td>-8%</td><td>+15%</td><td>10 days</td><td>-8% from peak</td><td>1.875:1</td></tr>
+      <tr><td>Meme Coins</td><td>-18%</td><td>+40%</td><td>5 days</td><td>-18% from peak</td><td>2.22:1</td></tr>
+      <tr><td>Penny/Micro</td><td>-12%</td><td>+25%</td><td>7 days</td><td>-12% from peak</td><td>2.08:1</td></tr>
+      <tr><td>Forex</td><td>-3%</td><td>+6%</td><td>10 days</td><td>-3% from peak</td><td>2:1</td></tr>
+    </table>
+    <p>All R:R ratios above 1.5:1. Trailing stop only activates after +5% profit (locks gains without cutting winners early). Trailing stop = drop from peak triggers exit, not drop from entry.</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw: scan log panel -->
 <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="riseoftheclaw,dashboard,scan-log,asset-class" data-category="riseoftheclaw" data-types="feature" data-commit="9874f0e" data-utc="2026-02-17 13:38" data-reason="After auditing live_competition.json, found zero visibility into when each asset class was last scanned. With 63 algorithms across 5 categories running every 15 min, operators need a fast way to diagnose which category is stale or not generating signals.">
   <div class="update-date">Feb 17, 2026</div>
