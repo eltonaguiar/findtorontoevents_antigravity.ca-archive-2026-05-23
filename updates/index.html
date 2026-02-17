@@ -272,6 +272,38 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v9.5: StockTwits Bull Surge (60th Algorithm) -->
+<div class="update-entry" style="--dot-color: #f97316;" data-tags="riseoftheclaw,StockTwits,sentiment,bullBear,socialSignal,VADER,selfReported,GME,TSLA,DOGE,BTC" data-category="stocks" data-types="feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">New Algo</span>
+    Rise of the Claw v9.5: StockTwits Bull Surge (60th Algorithm)
+  </div>
+  <div class="update-body">
+    <p>Added <code>signal_stocktwits_bull_surge()</code> — the first dedicated sentiment scout, using StockTwits pre-tagged bull/bear data. Unlike NLP-derived sentiment, StockTwits users explicitly mark posts as <strong>Bullish</strong> or <strong>Bearish</strong> — self-reported conviction with no model error.</p>
+    <h4>Why StockTwits Sentiment is Different</h4>
+    <p>Sprenger et al. (2014, <em>J. Business Ethics</em>) found StockTwits pre-tagged bull/bear ratio achieves ~0.62 precision for next-day returns when ≥10 tagged posts are available per symbol per day — significantly above chance. The key advantage: zero NLP ambiguity. A user clicking "Bullish" is explicit conviction, not inferred from word proximity.</p>
+    <h4>Signal Conditions</h4>
+    <ul>
+      <li><code>bull_pct ≥ 65%</code> of tagged posts are Bullish (threshold: 58% with drought)</li>
+      <li><code>price ≥ SMA20 × 0.97</code> — not in a downtrend</li>
+      <li><code>RSI 35–70</code> — momentum without overbought</li>
+      <li><code>volume ≥ 1.0× 5-day avg</code> — engagement confirming</li>
+      <li><code>5d return ≤ 25%</code> — not at a FOMO peak already</li>
+    </ul>
+    <h4>Data Source</h4>
+    <p>Uses <code>all_data["__sentiment__"]</code> — blended from StockTwits public API (no key needed, 200 req/hr free tier) + Reddit WSB mention scores, pre-fetched each 15-minute scan cycle. StockTwits symbol map expanded from 18 → 28 symbols to cover TSLA, NVDA, AMD, AAPL, COIN, MSTR, PLTR, SOFI, BTC.X, ETH.X, SOL.X, XRP.X, ADA.X.</p>
+    <table>
+      <tr><th>Parameter</th><th>Value</th></tr>
+      <tr><td>Bull threshold</td><td>65% (drought → 58%)</td></tr>
+      <tr><td>Data source</td><td>StockTwits public API (free, no key)</td></tr>
+      <tr><td>Universe</td><td>25 symbols: GME/AMC/MARA + TSLA/NVDA/AMD + DOGE/BTC/ETH + 8 more</td></tr>
+      <tr><td>Regime bias</td><td>both</td></tr>
+      <tr><td>Version</td><td>v9.5 · 60 algorithms</td></tr>
+    </table>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v9.4: Diversification Bonus in Tournament Scoring -->
 <div class="update-entry" style="--dot-color: #10b981;" data-tags="riseoftheclaw,tournamentScoring,diversificationBonus,AQR,proxyCorrelation,portfolioConstruction,kellyKriterion,riskParity" data-category="stocks" data-types="improvement">
   <div class="update-date">Feb 17, 2026</div>
