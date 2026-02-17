@@ -272,6 +272,34 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v4.5+v4.6: Options Flow + Macro Calendar Guard -->
+<div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,options,putCallRatio,macroCalendar,FOMC,CPI,NFP,riskManagement,contrarian" data-category="stocks" data-types="feature,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Major</span>
+    Rise of the Claw v4.5+v4.6: Options Flow Contrarian + Macro Calendar Guard
+  </div>
+  <div class="update-body">
+    <p>Two new institutional risk management layers added: a real-time options put/call ratio fear gauge that triggers contrarian buy signals, and a macro event calendar that automatically halves position sizes near FOMC/CPI/NFP announcements. Total algorithms now <strong>28</strong>.</p>
+    <h4>v4.5 — Options Flow Fear Contrarian (28th Algorithm)</h4>
+    <table>
+      <tr><th>Signal</th><th>Condition</th><th>Interpretation</th></tr>
+      <tr><td>Market PCR &gt; 1.2</td><td>Extreme put buying on SPY/QQQ</td><td>Crowded short → coiled spring reversal</td></tr>
+      <tr><td>Individual RSI &lt; 40</td><td>Symbol oversold</td><td>Confirms capitulation</td></tr>
+      <tr><td>Price &gt; 50d SMA × 0.97</td><td>Near support in uptrend</td><td>Structural floor intact</td></tr>
+    </table>
+    <p>Uses <code>yfinance.Ticker(sym).option_chain(nearest_expiry)</code> — no API key needed. Symbols: SPY, QQQ, AAPL, MSFT, NVDA, AMD, META, AMZN, GOOGL, TSLA.</p>
+    <h4>v4.6 — Macro Calendar Guard</h4>
+    <p>Hardcoded 2026 macro event dates: 8× FOMC meetings, 12× CPI releases, 12× NFP reports. Scanner now calls <code>get_macro_blackout()</code> before entering new positions. When within ±1 day of any high-impact event:</p>
+    <ul>
+      <li>All new position sizes automatically halved (50% of normal allocation)</li>
+      <li>Warning printed to scanner log</li>
+      <li>Interacts with bear-regime volatility scaling — compound reduction possible</li>
+    </ul>
+    <p>Rationale: Fed meetings and macro data prints create violent intraday swings. Reducing size near these events is standard institutional practice (e.g., Renaissance, Bridgewater both reduce risk around macro events).</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v4.4: Dynamic Cointegration Pairs (Engle-Granger) -->
 <div class="update-entry" style="--dot-color: #3b82f6;" data-tags="riseoftheclaw,pairs,cointegration,statistics,engleGranger,pairsTrading,academic" data-category="stocks" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>

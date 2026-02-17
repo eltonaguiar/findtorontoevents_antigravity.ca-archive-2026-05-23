@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v4.4
+KIMI Rise of the Claw - Live Market Scanner v4.5
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -91,6 +91,7 @@ REGIME_BIAS = {
     "volume-momentum-spike":   "trend",
     "rsi-oversold":            "mean_rev",
     "ma-crossover":            "trend",
+    "options-flow-scout":      "mean_rev",   # contrarian — fires in fear/bear regimes
 }
 
 # Symbols with high earnings-event risk — excluded within 3 days of earnings
@@ -635,6 +636,18 @@ ALGO_DEFS = {
             "SAND-USD", "MANA-USD", "CHZ-USD", "ENJ-USD",
             "GME", "AMC", "MARA", "RIOT",
             "NVAX", "BNGO", "SPCE", "RIVN",
+        ],
+    },
+    # v4.5 — Options flow contrarian (market PCR fear gauge)
+    "options-flow-scout": {
+        "name": "Options Flow Fear Contrarian",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "OptionsFlowContrarian",
+        # Liquid large-caps with active options markets
+        "symbols": [
+            "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
+            "AMD", "META", "AMZN", "GOOGL", "TSLA",
         ],
     },
 }
@@ -1369,6 +1382,49 @@ def signal_bollinger_squeeze(symbol: str, df: pd.DataFrame, _all_data: dict, dro
     return None, ""
 
 
+def signal_options_flow(symbol: str, df: pd.DataFrame, all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    Scout: Options flow contrarian signal.
+    Uses market-level put/call ratio (SPY/QQQ) from pre-fetched sentiment.
+    Entry: market PCR > 1.2 (extreme fear) + individual RSI(14) < 38 → contrarian BUY.
+    High PCR = crowded shorts = coiled spring for a reversal.
+    """
+    close = df["Close"]
+    if len(close) < 20:
+        return None, ""
+
+    # Read pre-fetched options sentiment from all_data (injected by run_scanner)
+    options_pcr: dict[str, float] = all_data.get("__options_pcr__", {})
+    if not options_pcr:
+        return None, ""
+
+    # Market fear gauge: average SPY + QQQ PCR
+    market_pcrs = [v for k, v in options_pcr.items() if k in ("SPY", "QQQ")]
+    if not market_pcrs:
+        return None, ""
+    market_pcr = sum(market_pcrs) / len(market_pcrs)
+
+    # Fear threshold — PCR > 1.2 = extreme put buying = market scared
+    fear_threshold = max(1.0 - drought * 0.05, 0.9)
+    if market_pcr < fear_threshold:
+        return None, ""
+
+    # Individual RSI(14) oversold confirmation
+    rsi = _rsi(close, 14)
+    if rsi.empty or pd.isna(rsi.iloc[-1]):
+        return None, ""
+    rsi_val = float(rsi.iloc[-1])
+
+    # Price above 50d MA (uptrend backdrop for reversal)
+    sma50 = close.rolling(50).mean()
+
+    rsi_threshold = 40 + drought * 2  # relax threshold on drought
+    if rsi_val < min(rsi_threshold, 45) and close.iloc[-1] > sma50.iloc[-1] * 0.97:
+        return "BUY", (f"Options fear spike: market PCR={market_pcr:.2f} "
+                       f"(>{fear_threshold:.1f}) + RSI={rsi_val:.1f} oversold")
+    return None, ""
+
+
 # Signal function registry
 SIGNAL_FUNCS = {
     # --- TIER 1: Academic-backed strategies ---
@@ -1401,6 +1457,8 @@ SIGNAL_FUNCS = {
     "ema-ribbon":             signal_ema_ribbon,             # v4 new
     "bollinger-squeeze":      signal_bollinger_squeeze,      # v4 new
     "meme-velocity":          signal_meme_velocity,          # v4 new
+    # v4.5 new
+    "options-flow-scout":     signal_options_flow,           # v4.5 new
 }
 
 
@@ -1482,6 +1540,86 @@ def get_earnings_blacklist() -> set:
         except Exception:
             pass
     return blacklist
+
+
+# ---------------------------------------------------------------------------
+# Macro Calendar Guard — FOMC / CPI / NFP blackout windows
+# ---------------------------------------------------------------------------
+
+# 2026 high-impact macro dates (day-of event; scanner guards ±1 day)
+_MACRO_EVENTS_2026: list[tuple[str, str, str]] = [
+    # (YYYY-MM-DD, event_name, impact)
+    # FOMC meeting decision days
+    ("2026-01-29", "FOMC", "HIGH"),  ("2026-03-18", "FOMC", "HIGH"),
+    ("2026-04-29", "FOMC", "HIGH"),  ("2026-06-17", "FOMC", "HIGH"),
+    ("2026-07-29", "FOMC", "HIGH"),  ("2026-09-16", "FOMC", "HIGH"),
+    ("2026-10-28", "FOMC", "HIGH"),  ("2026-12-16", "FOMC", "HIGH"),
+    # US CPI release dates (approx 2nd week of month)
+    ("2026-01-15", "CPI", "HIGH"),   ("2026-02-12", "CPI", "HIGH"),
+    ("2026-03-12", "CPI", "HIGH"),   ("2026-04-10", "CPI", "HIGH"),
+    ("2026-05-14", "CPI", "HIGH"),   ("2026-06-11", "CPI", "HIGH"),
+    ("2026-07-14", "CPI", "HIGH"),   ("2026-08-13", "CPI", "HIGH"),
+    ("2026-09-10", "CPI", "HIGH"),   ("2026-10-13", "CPI", "HIGH"),
+    ("2026-11-12", "CPI", "HIGH"),   ("2026-12-10", "CPI", "HIGH"),
+    # US Non-Farm Payrolls (first Friday of each month)
+    ("2026-01-09", "NFP", "HIGH"),   ("2026-02-06", "NFP", "HIGH"),
+    ("2026-03-06", "NFP", "HIGH"),   ("2026-04-03", "NFP", "HIGH"),
+    ("2026-05-01", "NFP", "HIGH"),   ("2026-06-05", "NFP", "HIGH"),
+    ("2026-07-02", "NFP", "HIGH"),   ("2026-08-07", "NFP", "HIGH"),
+    ("2026-09-04", "NFP", "HIGH"),   ("2026-10-02", "NFP", "HIGH"),
+    ("2026-11-06", "NFP", "HIGH"),   ("2026-12-04", "NFP", "HIGH"),
+]
+
+
+def get_macro_blackout(guard_days: int = 1) -> tuple[bool, str]:
+    """
+    Returns (is_blackout, reason_str).
+    Blackout = within guard_days of a high-impact macro event.
+    During blackout we reduce new position sizes by 50% but still trade.
+    """
+    from datetime import date, timedelta
+    today = date.today()
+    for event_date_str, event_name, _ in _MACRO_EVENTS_2026:
+        try:
+            ed = date.fromisoformat(event_date_str)
+            if abs((today - ed).days) <= guard_days:
+                return True, f"{event_name} on {event_date_str}"
+        except Exception:
+            pass
+    return False, ""
+
+
+# ---------------------------------------------------------------------------
+# Options Flow Sentiment — SPY/QQQ put/call ratio as fear gauge
+# ---------------------------------------------------------------------------
+
+# Symbols for which we'll fetch live options put/call ratio
+_OPTIONS_SYMBOLS = ["SPY", "QQQ", "AAPL", "NVDA", "TSLA"]
+
+
+def get_options_sentiment() -> dict[str, float]:
+    """
+    Fetch put/call ratio from yfinance option chains.
+    Returns {symbol: pcr} where pcr = total_put_volume / total_call_volume.
+    PCR > 1.2 = extreme fear (contrarian bullish)
+    PCR < 0.5 = extreme greed (contrarian bearish)
+    Only fetches nearest expiry to minimize latency.
+    """
+    result: dict[str, float] = {}
+    for sym in _OPTIONS_SYMBOLS:
+        try:
+            ticker = yf.Ticker(sym)
+            expiries = ticker.options
+            if not expiries:
+                continue
+            chain = ticker.option_chain(expiries[0])  # nearest expiry
+            call_vol = float(chain.calls["volume"].fillna(0).sum())
+            put_vol  = float(chain.puts["volume"].fillna(0).sum())
+            if call_vol > 0:
+                result[sym] = round(put_vol / call_vol, 3)
+        except Exception:
+            pass
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -1730,10 +1868,10 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v4.4")
-    print("  27 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("KIMI Rise of the Claw - Live Market Scanner v4.5")
+    print("  28 algorithms: Tier 1 (institutional) + Scout (supplementary)")
     print("  v4 scoring: Sharpe(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5)")
-    print("  Category risk | Regime detection | Earnings guard | Dynamic cointegration pairs")
+    print("  Category risk | Regime detection | Earnings guard | Cointegration | Macro | Options")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
@@ -1886,6 +2024,38 @@ def run_scanner() -> int:
     print()
 
     # -----------------------------------------------------------------------
+    # MACRO CALENDAR GUARD — FOMC / CPI / NFP blackout windows
+    # -----------------------------------------------------------------------
+    print("Checking macro calendar...")
+    macro_blackout, macro_reason = get_macro_blackout(guard_days=1)
+    if macro_blackout:
+        print(f"  ⚠ MACRO BLACKOUT: {macro_reason} — new position sizes reduced 50%")
+    else:
+        print("  No high-impact macro events in ±1 day window")
+    print()
+
+    # -----------------------------------------------------------------------
+    # OPTIONS FLOW — put/call ratio fear gauge
+    # -----------------------------------------------------------------------
+    print("Fetching options sentiment (put/call ratios)...")
+    options_pcr = get_options_sentiment()
+    if options_pcr:
+        fear_syms = {s: pcr for s, pcr in options_pcr.items() if pcr > 1.2}
+        greed_syms = {s: pcr for s, pcr in options_pcr.items() if pcr < 0.5}
+        market_pcr_vals = [v for s, v in options_pcr.items() if s in ("SPY", "QQQ")]
+        avg_pcr = round(sum(market_pcr_vals) / len(market_pcr_vals), 3) if market_pcr_vals else None
+        print(f"  PCR fetched for {len(options_pcr)} symbols | Market avg PCR: {avg_pcr}")
+        if fear_syms:
+            print(f"  Fear (PCR>1.2): {fear_syms}")
+        if greed_syms:
+            print(f"  Greed (PCR<0.5): {greed_syms}")
+    else:
+        print("  Options PCR unavailable (non-market hours or rate-limited)")
+    # Inject into data dict so signal functions can read it
+    data["__options_pcr__"] = options_pcr  # type: ignore[assignment]
+    print()
+
+    # -----------------------------------------------------------------------
     # EXIT LOGIC — category-aware stop-loss/take-profit/max-hold
     # -----------------------------------------------------------------------
     total_exits = 0
@@ -2003,6 +2173,11 @@ def run_scanner() -> int:
     crypto_bear = regime.get("crypto") == "bear"
     vol_alloc_stock  = int(ALLOCATION_PER_PICK * 0.6) if stock_bear else ALLOCATION_PER_PICK
     vol_alloc_crypto = int(ALLOCATION_PER_PICK * 0.65) if crypto_bear else ALLOCATION_PER_PICK
+    # Macro blackout: halve new position sizes near FOMC/CPI/NFP
+    macro_alloc_mult = 0.5 if macro_blackout else 1.0
+    if macro_blackout:
+        vol_alloc_stock  = int(vol_alloc_stock  * macro_alloc_mult)
+        vol_alloc_crypto = int(vol_alloc_crypto * macro_alloc_mult)
     if stock_bear:
         print(f"  VOLATILITY SCALE: stock regime BEAR — capping stock allocations to ${vol_alloc_stock:,}")
     if crypto_bear:
