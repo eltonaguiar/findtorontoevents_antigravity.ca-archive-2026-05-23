@@ -114,6 +114,15 @@ async function loadTournament() {
                 leagueHtml += '&nbsp;&nbsp;<span style="background:rgba(245,158,11,0.12);color:#f59e0b;padding:2px 8px;border-radius:8px;font-size:11px;font-weight:600;">🔥 Convergence: ' +
                     t.signalConvergence.slice(0,3).map(function(c){return c.symbol+'×'+c.strategies;}).join(', ') + '</span>';
             }
+            // Crypto Fear & Greed Index
+            if (t.fearGreedIndex && t.fearGreedIndex.value !== undefined) {
+                var fng = t.fearGreedIndex;
+                var fngVal = fng.value;
+                var fngColor = fngVal <= 24 ? '#ef4444' : fngVal <= 49 ? '#f97316' : fngVal >= 75 ? '#22c55e' : '#f59e0b';
+                var fngIcon = fngVal <= 24 ? '😱' : fngVal <= 49 ? '😰' : fngVal >= 75 ? '🤑' : '😐';
+                leagueHtml += '&nbsp;&nbsp;<span style="font-size:11px;color:' + fngColor + ';">' +
+                    fngIcon + ' Crypto F&G: <strong>' + fngVal + '</strong>/100 (' + fng.classification + ')</span>';
+            }
             // Portfolio heat map
             if (t.portfolioHeat) {
                 var heatParts = Object.entries(t.portfolioHeat).filter(function(e){ return e[1].picks > 0; }).map(function(e) {

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v4.5
+KIMI Rise of the Claw - Live Market Scanner v4.7
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -1622,6 +1622,31 @@ def get_options_sentiment() -> dict[str, float]:
     return result
 
 
+def get_crypto_fear_greed() -> dict:
+    """
+    Fetch the Crypto Fear & Greed Index from alternative.me (free, no auth).
+    Returns {value: int (0-100), classification: str, updated: str}.
+    Classification buckets:
+      0-24  = Extreme Fear   → reduce crypto/meme allocations 50%
+      25-49 = Fear           → reduce 25%
+      50-74 = Greed          → normal
+      75-100 = Extreme Greed → reduce 25% (contrarian protection)
+    """
+    try:
+        url = "https://api.alternative.me/fng/?limit=1"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            d = json.loads(resp.read().decode("utf-8"))
+        entry = d.get("data", [{}])[0]
+        return {
+            "value": int(entry.get("value", 50)),
+            "classification": entry.get("value_classification", "Neutral"),
+            "updated": entry.get("timestamp", ""),
+        }
+    except Exception:
+        return {"value": 50, "classification": "Neutral (unavailable)", "updated": ""}
+
+
 # ---------------------------------------------------------------------------
 # Main Scanner
 # ---------------------------------------------------------------------------
@@ -1868,10 +1893,10 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v4.5")
+    print("KIMI Rise of the Claw - Live Market Scanner v4.7")
     print("  28 algorithms: Tier 1 (institutional) + Scout (supplementary)")
     print("  v4 scoring: Sharpe(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5)")
-    print("  Category risk | Regime detection | Earnings guard | Cointegration | Macro | Options")
+    print("  Earnings guard | Macro calendar | Options PCR | Fear&Greed | Convergence boost")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
@@ -2056,6 +2081,28 @@ def run_scanner() -> int:
     print()
 
     # -----------------------------------------------------------------------
+    # CRYPTO FEAR & GREED INDEX — alternative.me (free, no auth)
+    # -----------------------------------------------------------------------
+    print("Fetching Crypto Fear & Greed Index...")
+    fng = get_crypto_fear_greed()
+    fng_val = fng["value"]
+    fng_class = fng["classification"]
+    print(f"  Fear & Greed: {fng_val}/100 — {fng_class}")
+    # Translate to allocation multiplier for crypto/meme
+    if fng_val <= 24:
+        fng_crypto_mult = 0.50   # Extreme Fear → 50%
+        print("  ⚠ Extreme Fear: crypto/meme allocations capped at 50%")
+    elif fng_val <= 49:
+        fng_crypto_mult = 0.75   # Fear → 75%
+        print("  ⚠ Fear: crypto/meme allocations capped at 75%")
+    elif fng_val >= 75:
+        fng_crypto_mult = 0.75   # Extreme Greed → contrarian reduction 75%
+        print("  ⚠ Extreme Greed: contrarian protection — crypto/meme allocations at 75%")
+    else:
+        fng_crypto_mult = 1.0    # Neutral/normal
+    print()
+
+    # -----------------------------------------------------------------------
     # EXIT LOGIC — category-aware stop-loss/take-profit/max-hold
     # -----------------------------------------------------------------------
     total_exits = 0
@@ -2178,6 +2225,8 @@ def run_scanner() -> int:
     if macro_blackout:
         vol_alloc_stock  = int(vol_alloc_stock  * macro_alloc_mult)
         vol_alloc_crypto = int(vol_alloc_crypto * macro_alloc_mult)
+    # Fear & Greed multiplier — only affects crypto/meme allocations
+    vol_alloc_crypto = int(vol_alloc_crypto * fng_crypto_mult)
     if stock_bear:
         print(f"  VOLATILITY SCALE: stock regime BEAR — capping stock allocations to ${vol_alloc_stock:,}")
     if crypto_bear:
@@ -2326,6 +2375,42 @@ def run_scanner() -> int:
         print()
 
     # -----------------------------------------------------------------------
+    # CONVERGENCE ALLOCATION BOOST — multiply position size on convergent picks
+    # 2 strategies firing same symbol → +25%; 3+ → +50%
+    # (Institutional rationale: signal confirmation from multiple models = higher conviction)
+    # -----------------------------------------------------------------------
+    boost_applied = 0
+    for pick in new_picks_flat:
+        sym = pick.get("symbol", "")
+        count = signal_counts.get(sym, 1)
+        if count < 2:
+            continue
+        boost = 1.25 if count == 2 else 1.50
+        old_alloc = float(pick.get("allocation", ALLOCATION_PER_PICK))
+        extra = round(old_alloc * (boost - 1.0), 2)
+        algo_obj = algos_by_id.get(pick.get("algorithm", ""))
+        if not algo_obj:
+            continue
+        avail_cash = float(algo_obj.get("cash", 0))
+        if avail_cash < extra:
+            continue
+        new_alloc = round(old_alloc + extra, 2)
+        new_shares = round(new_alloc / max(float(pick.get("entryPrice", 1)), 1e-9), 6)
+        pick["allocation"] = new_alloc
+        pick["shares"] = new_shares
+        pick["convergenceBoost"] = count
+        algo_obj["cash"] = round(avail_cash - extra, 2)
+        # Mirror update into algo's activePicks list
+        for ap in algo_obj.get("activePicks", []):
+            if ap.get("symbol") == sym and abs(float(ap.get("allocation", 0)) - old_alloc) < 1.0:
+                ap["allocation"] = new_alloc
+                ap["shares"] = new_shares
+                break
+        boost_applied += 1
+    if boost_applied:
+        print(f"  Convergence boost applied to {boost_applied} picks (+25% for 2 strategies, +50% for 3+)")
+
+    # -----------------------------------------------------------------------
     # TOURNAMENT SCORING — compute and save leaderboard
     # -----------------------------------------------------------------------
     tournament_path = DATA_DIR / "tournament.json"
@@ -2333,6 +2418,7 @@ def run_scanner() -> int:
     # Enrich tournament with regime + convergence data
     tournament["marketRegime"]      = regime
     tournament["signalConvergence"] = convergence[:10]
+    tournament["fearGreedIndex"]    = fng
 
     # ── Portfolio heat map — category concentration tracking ─────────
     cat_counts: dict[str, int] = {}
