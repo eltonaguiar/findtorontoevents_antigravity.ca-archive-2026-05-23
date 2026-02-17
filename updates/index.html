@@ -272,6 +272,38 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v5.5: Walk-Forward Backtest Validation -->
+<div class="update-entry" style="--dot-color: #22c55e;" data-tags="riseoftheclaw,walkForward,backtest,validation,decayDetection,overfitting" data-category="stocks" data-types="feature,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Feature</span>
+    Rise of the Claw v5.5: Walk-Forward Backtest Validation
+  </div>
+  <div class="update-body">
+    <p>Added the most important anti-overfitting technique in quantitative finance: walk-forward validation. Instead of fitting on all history, performance is measured in rolling 30-day windows to detect decay and reward consistency.</p>
+    <h4>Rolling 30-Day Windows</h4>
+    <table>
+      <tr><th>Window</th><th>Period</th><th>Purpose</th></tr>
+      <tr><td><strong>Recent</strong></td><td>Last 0–30 days</td><td>Current live performance</td></tr>
+      <tr><td><strong>Prior</strong></td><td>Last 30–60 days</td><td>Comparison baseline</td></tr>
+      <tr><td><strong>Early</strong></td><td>Last 60–90 days</td><td>Historical context</td></tr>
+    </table>
+    <h4>Scoring Adjustments (±10 pts)</h4>
+    <ul>
+      <li><strong>Decay penalty:</strong> −5 to −10 pts when recent Sharpe &lt; 50% of prior Sharpe → catches strategies failing in current market regime</li>
+      <li><strong>Consistency bonus:</strong> +3 to +5 pts when 2–3 windows all show positive Sharpe → rewards strategies that work across different periods</li>
+      <li><strong>Acceleration bonus:</strong> +3 pts when recent Sharpe &gt; 1.2× prior → reward improving performance</li>
+    </ul>
+    <h4>Dashboard Indicators (tournament.js)</h4>
+    <ul>
+      <li>⚠ Red decay warning when penalty ≤ −5 pts</li>
+      <li>↓ Orange caution when penalty −2 to −5</li>
+      <li>✓ Green "consistent" badge when full consistency bonus earned</li>
+    </ul>
+    <p>As competition runs longer (30+ days), this becomes the most powerful anti-curve-fitting guard in the system.</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v5.4: Multi-Timeframe Weekly Trend Filter -->
 <div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="riseoftheclaw,multiTimeframe,weeklyTrend,signalFilter,trendFollowing,institutionalGrade" data-category="stocks" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>

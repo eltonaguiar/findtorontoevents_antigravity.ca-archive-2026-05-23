@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v5.4
+KIMI Rise of the Claw - Live Market Scanner v5.5
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -1857,6 +1857,103 @@ def get_crypto_fear_greed() -> dict:
 # Main Scanner
 # ---------------------------------------------------------------------------
 
+
+def compute_walk_forward_metrics(closed_picks: list, now: datetime) -> dict:
+    """
+    Walk-forward backtest validation (v5.5).
+    Detects performance decay using rolling time windows on closed pick history.
+
+    Splits closedPicks by exitDate into three 30-day windows:
+      recent : last 0-30 days  → latest performance
+      prior  : last 30-60 days → comparison baseline
+      early  : last 60-90 days → early history
+
+    Decay penalty: up to -10 pts if recent window significantly worse than prior.
+    Consistency bonus: up to +5 pts if 2+ windows show positive Sharpe.
+    """
+    result = {
+        "decay_penalty": 0.0,
+        "wf_bonus": 0.0,
+        "recent_sharpe": None,
+        "recent_wr": None,
+        "recent_n": 0,
+        "prior_sharpe": None,
+        "prior_wr": None,
+        "prior_n": 0,
+    }
+    if not closed_picks:
+        return result
+
+    # Group picks into rolling 30-day windows by exitDate
+    windows: list[list[float]]  = [[], [], []]   # recent(0-30d), prior(30-60d), early(60-90d)
+    wins_by_win: list[int]       = [0, 0, 0]
+    now_ts = now.timestamp()
+
+    for p in closed_picks:
+        exit_str = p.get("exitDate", "")
+        pnl = float(p.get("pnl", 0))
+        if not exit_str:
+            continue
+        try:
+            exit_dt  = datetime.fromisoformat(exit_str.replace("Z", "+00:00"))
+            days_ago = (now_ts - exit_dt.timestamp()) / 86400
+            idx = 0 if days_ago <= 30 else (1 if days_ago <= 60 else (2 if days_ago <= 90 else -1))
+            if idx >= 0:
+                windows[idx].append(pnl)
+                if pnl >= 0:
+                    wins_by_win[idx] += 1
+        except Exception:
+            continue
+
+    def _wf_sharpe(pnls: list) -> float | None:
+        if len(pnls) < 3:
+            return None
+        arr = np.array(pnls, dtype=float)
+        std = float(arr.std())
+        return float(arr.mean() / std) if std > 1e-9 else None
+
+    sh_recent = _wf_sharpe(windows[0])
+    sh_prior  = _wf_sharpe(windows[1])
+    sh_early  = _wf_sharpe(windows[2])
+    wr_recent = (wins_by_win[0] / len(windows[0])) if len(windows[0]) >= 2 else None
+    wr_prior  = (wins_by_win[1] / len(windows[1])) if len(windows[1]) >= 2 else None
+
+    result.update({
+        "recent_n":      len(windows[0]),
+        "prior_n":       len(windows[1]),
+        "recent_sharpe": round(sh_recent, 3) if sh_recent is not None else None,
+        "recent_wr":     round(wr_recent, 3) if wr_recent is not None else None,
+        "prior_sharpe":  round(sh_prior, 3)  if sh_prior is not None else None,
+        "prior_wr":      round(wr_prior, 3)  if wr_prior is not None else None,
+    })
+
+    # Decay penalty (up to -10 pts): fired when recent window underperforms prior
+    if sh_recent is not None and sh_prior is not None and sh_prior > 0:
+        ratio = sh_recent / sh_prior
+        if ratio < 0.25:
+            result["decay_penalty"] = -8.0    # severe decay (<25% of prior Sharpe)
+        elif ratio < 0.50:
+            result["decay_penalty"] = -5.0    # significant decay
+        elif ratio > 1.20:
+            result["decay_penalty"] = 3.0     # accelerating performance (bonus)
+    elif sh_recent is not None and sh_recent < -0.5:
+        result["decay_penalty"] = -4.0        # recent clearly negative
+
+    # Additional WR collapse penalty
+    if wr_recent is not None and wr_prior is not None:
+        if wr_recent < 0.30 and wr_prior > 0.45:
+            result["decay_penalty"] = max(result["decay_penalty"] - 3.0, -10.0)
+
+    result["decay_penalty"] = max(-10.0, min(result["decay_penalty"], 5.0))
+
+    # Consistency bonus (up to +5 pts): 2+ windows with positive Sharpe
+    pos_windows = sum(1 for sh in [sh_recent, sh_prior, sh_early]
+                      if sh is not None and sh > 0.2)
+    result["wf_bonus"] = 5.0 if pos_windows >= 3 else (3.0 if pos_windows >= 2 else 0.0)
+
+    return result
+
+
 def compute_tournament(algorithms: list, now: datetime, regime: dict | None = None) -> dict:
     """
     v4 Tournament Scoring — Institutional-grade composite formula.
@@ -1960,8 +2057,13 @@ def compute_tournament(algorithms: list, now: datetime, regime: dict | None = No
                 regime_bonus = 3.0 if ref_r == "bear" else (0.0 if ref_r == "neutral" else -3.0)
             # 'both' and 'forex' → 0 bonus
 
+        # ── v5.5 Walk-forward decay penalty / consistency bonus ──────
+        wf = compute_walk_forward_metrics(closed, now)
+        decay_penalty = wf["decay_penalty"]
+        wf_bonus      = wf["wf_bonus"]
+
         base_score = sharpe_score + wr_score + dd_score + pf_score + cons_score
-        score = round(max(0.0, min(100.0, base_score + regime_bonus)), 1)
+        score = round(max(0.0, min(100.0, base_score + regime_bonus + decay_penalty + wf_bonus)), 1)
 
         # ── League brackets ──────────────────────────────────────────
         if score >= 75:
@@ -2003,6 +2105,12 @@ def compute_tournament(algorithms: list, now: datetime, regime: dict | None = No
             "maxDrawdown":   round(max_dd, 2),
             "profitFactor":  round(profit_factor, 3),
             "kellyFraction": kelly_quarter,
+            # v5.5 walk-forward fields
+            "wfDecayPenalty":  round(decay_penalty, 1),
+            "wfBonus":         round(wf_bonus, 1),
+            "wfRecentSharpe":  wf.get("recent_sharpe"),
+            "wfRecentWR":      wf.get("recent_wr"),
+            "wfRecentN":       wf.get("recent_n", 0),
         })
 
     scored.sort(key=lambda x: x["score"], reverse=True)
@@ -2282,10 +2390,10 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v5.4")
+    print("KIMI Rise of the Claw - Live Market Scanner v5.5")
     print("  29 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v5.4 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5)")
-    print("  VIX | Macro | Options PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend")
+    print("  v5.5 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | Macro | Options PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now

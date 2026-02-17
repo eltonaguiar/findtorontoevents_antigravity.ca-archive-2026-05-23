@@ -167,6 +167,18 @@ async function loadTournament() {
                 ? '<div style="color:#8b5cf6;font-size:11px;margin-top:2px;">K¼: ' + (kf * 100).toFixed(1) + '%</div>'
                 : '';
 
+            // Walk-forward decay / consistency indicator (v5.5)
+            var wfDecay = r.wfDecayPenalty || 0;
+            var wfBonus = r.wfBonus || 0;
+            var wfEl = '';
+            if (wfDecay <= -5) {
+                wfEl = '<div style="font-size:10px;margin-top:2px;color:#ef4444;">⚠ WF decay: ' + wfDecay.toFixed(1) + '</div>';
+            } else if (wfDecay < -2) {
+                wfEl = '<div style="font-size:10px;margin-top:2px;color:#f97316;">↓ WF ' + wfDecay.toFixed(1) + '</div>';
+            } else if (wfBonus >= 5) {
+                wfEl = '<div style="font-size:10px;margin-top:2px;color:#22c55e;">✓ WF consistent</div>';
+            }
+
             return '<tr style="' + (lcfg.bg ? 'background:' + lcfg.bg + ';' : '') + '">' +
                 '<td style="text-align:center">' + rankEl + '</td>' +
                 '<td>' +
@@ -174,7 +186,7 @@ async function loadTournament() {
                     '<div style="margin-top:3px;">' + tierBadge(r.tier) + '</div>' +
                 '</td>' +
                 '<td>' + tournamentBadge(r.status) + '</td>' +
-                '<td style="min-width:120px">' + scorebar(r.score) + rbEl + '</td>' +
+                '<td style="min-width:120px">' + scorebar(r.score) + rbEl + wfEl + '</td>' +
                 '<td style="color:' + wrColor + ';text-align:center;">' +
                     r.winRate + '<small style="color:#8888aa;font-size:11px;">% (' + r.wins + 'W/' + r.losses + 'L)</small>' +
                 '</td>' +
