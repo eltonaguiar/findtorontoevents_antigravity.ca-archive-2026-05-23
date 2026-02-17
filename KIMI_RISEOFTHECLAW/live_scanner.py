@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v5.1
+KIMI Rise of the Claw - Live Market Scanner v5.2
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -1288,6 +1288,64 @@ def signal_gap_and_go(symbol: str, df: pd.DataFrame, _all_data: dict, drought: i
     return None, ""
 
 
+def get_reddit_wsb_sentiment(target_symbols: list[str]) -> dict[str, float]:
+    """
+    Scrape Reddit r/WallStreetBets hot posts (public JSON API, no auth needed).
+    Counts ticker mentions in post titles/flairs and returns relative mention score.
+    Returns {symbol: mention_score (0-100)} — 0=not mentioned, 100=most mentioned.
+    Higher score = more buzz on WSB = potential meme/squeeze momentum.
+    """
+    import re
+    # Map yfinance symbols to Reddit ticker format
+    wsb_sym_map = {
+        "GME": "GME", "AMC": "AMC", "MARA": "MARA", "RIOT": "RIOT",
+        "NVAX": "NVAX", "BNGO": "BNGO", "SPCE": "SPCE", "RIVN": "RIVN",
+        "COIN": "COIN", "MSTR": "MSTR", "TSLA": "TSLA", "NVDA": "NVDA",
+        "AMD": "AMD", "AAPL": "AAPL", "MSFT": "MSFT",
+        "DOGE-USD": "DOGE", "SHIB-USD": "SHIB",
+    }
+    # Only track symbols that appear in WSB
+    tracked = {wsb_sym_map.get(s, s.replace("-USD", "")) for s in target_symbols}
+
+    counts: dict[str, int] = {}
+    total_posts = 0
+    try:
+        urls = [
+            "https://www.reddit.com/r/wallstreetbets/hot.json?limit=50",
+            "https://www.reddit.com/r/wallstreetbets/new.json?limit=25",
+        ]
+        for url in urls:
+            req = urllib.request.Request(url, headers={
+                "User-Agent": "Mozilla/5.0 (research bot, educational use)"
+            })
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            posts = data.get("data", {}).get("children", [])
+            for post in posts:
+                post_data = post.get("data", {})
+                text = f"{post_data.get('title', '')} {post_data.get('link_flair_text', '')}".upper()
+                total_posts += 1
+                for sym in tracked:
+                    # Match ticker as word boundary (avoid partial matches)
+                    if re.search(r'\b' + re.escape(sym) + r'\b', text):
+                        counts[sym] = counts.get(sym, 0) + 1
+    except Exception:
+        pass
+
+    if not counts or total_posts == 0:
+        return {}
+
+    # Convert to 0-100 score (relative to most-mentioned symbol)
+    max_count = max(counts.values())
+    result: dict[str, float] = {}
+    for sym in target_symbols:
+        wsb_sym = wsb_sym_map.get(sym, sym.replace("-USD", ""))
+        c = counts.get(wsb_sym, 0)
+        if c > 0:
+            result[sym] = round(c / max_count * 100, 1)
+    return result
+
+
 def get_news_sentiment(symbols: list[str]) -> dict[str, float]:
     """
     Fast headline sentiment from yfinance news (no NLP library needed).
@@ -2014,10 +2072,10 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v5.1")
+    print("KIMI Rise of the Claw - Live Market Scanner v5.2")
     print("  28 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v5.1 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5)")
-    print("  VIX | Macro | Options PCR | F&G | Convergence | Trailing | Short Int. | News NLP")
+    print("  v5.2 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5)")
+    print("  VIX | Macro | Options PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
@@ -2341,6 +2399,19 @@ def run_scanner() -> int:
         print(f"  Sentiment fetched for {len(sentiment_data)} symbols | Bullish (>60%): {bullish_syms or 'none'}")
     else:
         print("  StockTwits unavailable — proceeding without sentiment")
+    # Also fetch Reddit WSB buzz and merge into sentiment scores
+    print("Fetching Reddit r/WallStreetBets buzz...")
+    wsb_scores = get_reddit_wsb_sentiment(meme_syms)
+    if wsb_scores:
+        top_wsb = sorted(wsb_scores.items(), key=lambda x: -x[1])[:5]
+        print(f"  WSB buzz: {top_wsb}")
+        # Blend: 60% StockTwits + 40% WSB (or just WSB if ST unavailable)
+        for sym, wsb_score in wsb_scores.items():
+            st_score = sentiment_data.get(sym, 50.0)
+            blended = round(0.6 * st_score + 0.4 * wsb_score, 1)
+            sentiment_data[sym] = blended
+    else:
+        print("  Reddit WSB unavailable — using StockTwits only")
     data["__sentiment__"] = sentiment_data  # injected into all_data for signal functions
     print()
 
