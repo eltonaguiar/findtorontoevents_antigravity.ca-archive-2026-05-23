@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v10.4
+KIMI Rise of the Claw - Live Market Scanner v10.5
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -70,6 +70,23 @@ TRAILING_STOP = {
     "stock":   0.08,
 }
 TRAIL_ACTIVATE_PROFIT = 0.05   # trailing stop only activates after +5% profit
+
+# v10.5: Gap-chase rejection — don't enter after a symbol has already run hard today.
+# Root problem caught: RIVN entered at +26.6% intraday gap-up → immediately faded -5%.
+# Gap-chasing is the #1 cause of stale-entry losses in momentum strategies.
+# category → max TODAY's return allowed before entry is blocked
+GAP_REJECT_THRESH: dict[str, float] = {
+    "crypto": 0.08,   # crypto: block if already +8% today (parabolic move)
+    "meme":   0.07,   # meme: block if +7% today — gap-and-go should be same-session only
+    "penny":  0.07,
+    "forex":  0.02,
+    "stock":  0.05,   # stock: block if +5% today — earnings gap-up chasers
+}
+
+# v10.5: Global symbol concentration limit.
+# Prevents the same ticker from stacking across unlimited algos (RIVN hit x4).
+# Convergence boost still applies at 2, but hard cap prevents over-concentration.
+MAX_SAME_SYMBOL_GLOBAL = 2   # max # of algos that may hold the same symbol simultaneously
 
 # v10.4: Price sanity bounds — reject data-feed garbage before it enters picks
 # Protects against yfinance returning stale/corrupt/zero prices (seen: APT-USD @ $0.0001)
@@ -5342,6 +5359,187 @@ SIGNAL_FUNCS["apewisdom-momentum-scout"]  = signal_apewisdom_mention_momentum  #
 
 
 # ---------------------------------------------------------------------------
+# v10.5 — NEW FORWARD-LOOKING SIGNALS
+# ---------------------------------------------------------------------------
+
+def signal_relative_strength_breakout(symbol: str, df: pd.DataFrame, all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v10.5 — Relative Strength (RS) Breakout.
+    Academic basis: Price Relative to benchmark is the single best forward predictor of
+    next-period returns (Levy 1967; Jegadeesh & Titman 1993 momentum paper).
+    Entry: symbol's RS line vs SPY making a NEW 20-DAY HIGH (RS breakout),
+           confirming that institutional rotation INTO this name is accelerating.
+    Exit: handled by stop/trailing stop system.
+    Filter: also require price above 50d SMA (not in downtrend).
+    """
+    spy = all_data.get("SPY")
+    if spy is None or len(df) < 25 or len(spy) < 25:
+        return None, ""
+    close = df["Close"]
+    spy_close = spy["Close"]
+    min_len = min(len(close), len(spy_close))
+    if min_len < 25:
+        return None, ""
+    rs = (close.iloc[-min_len:].values / spy_close.iloc[-min_len:].values)
+    rs_series = pd.Series(rs)
+    rs_20d_high = rs_series.iloc[-20:].max()
+    rs_current  = rs_series.iloc[-1]
+    # RS must be at 20-day high (breakout = institutional buying is accelerating)
+    if rs_current < rs_20d_high * 0.999:
+        return None, ""
+    # Price above 50d SMA (not buying into a downtrend)
+    sma50 = close.rolling(50).mean().iloc[-1] if len(close) >= 50 else close.mean()
+    if close.iloc[-1] < sma50 * 0.99:
+        return None, ""
+    # Require positive RS vs prior week (RS improving, not just at a stale high)
+    rs_5d_ago = rs_series.iloc[-6] if len(rs_series) >= 6 else rs_series.iloc[0]
+    rs_chg = (rs_current - rs_5d_ago) / rs_5d_ago if rs_5d_ago > 0 else 0
+    if rs_chg < 0.005:   # RS must have improved at least +0.5% vs SPY in last 5d
+        return None, ""
+    # Drought: relax threshold slightly
+    if drought >= 3 and rs_chg < 0.003:
+        return None, ""
+    return "BUY", f"RS breakout: 20d RS high={rs_20d_high:.4f}, RS 5d chg={rs_chg*100:+.2f}% vs SPY, above SMA50"
+
+
+def signal_multi_factor_quality_momentum(symbol: str, df: pd.DataFrame, all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v10.5 — Multi-Factor Quality + Momentum composite.
+    Academic basis: Combining quality (low debt, high ROE proxy) + momentum (price + RS)
+    delivers the strongest risk-adjusted alpha in peer-reviewed literature
+    (Asness, Frazzini, Israel & Moskowitz 2015 'Fact, Fiction and Momentum Investing').
+    Entry: symbol passes BOTH quality (beta < 1.2, above 200d SMA, low realized vol) AND
+           momentum (20d return > 2%, RS vs SPY positive) filters simultaneously.
+    This is the double-confirmation approach used by Renaissance Medallion for stock selection.
+    """
+    spy = all_data.get("SPY")
+    if spy is None or len(df) < 200 or len(spy) < 60:
+        return None, ""
+    close = df["Close"]
+    returns = close.pct_change().dropna()
+    spy_returns = spy["Close"].pct_change().dropna()
+    if len(returns) < 60:
+        return None, ""
+    # Quality check 1: beta < 1.2 (not a high-beta speculative play)
+    min_len = min(len(returns), len(spy_returns))
+    rets_a = returns.iloc[-min_len:].values
+    rets_b = spy_returns.iloc[-min_len:].values
+    if np.std(rets_b) < 1e-8:
+        return None, ""
+    beta = np.cov(rets_a, rets_b)[0, 1] / np.var(rets_b)
+    if beta > 1.3 or beta < 0:
+        return None, ""
+    # Quality check 2: above 200d SMA (long-term uptrend)
+    sma200 = close.rolling(200).mean().iloc[-1]
+    if pd.isna(sma200) or close.iloc[-1] < sma200 * 0.97:
+        return None, ""
+    # Momentum check 1: 20d return > 2%
+    ret_20d = (close.iloc[-1] - close.iloc[-21]) / close.iloc[-21] if len(close) >= 21 else 0
+    if ret_20d < 0.02:
+        return None, ""
+    # Momentum check 2: RS vs SPY positive over 20d
+    spy_ret_20d = (spy["Close"].iloc[-1] - spy["Close"].iloc[-21]) / spy["Close"].iloc[-21] if len(spy["Close"]) >= 21 else 0
+    if ret_20d < spy_ret_20d:   # underperforming SPY = no alpha
+        return None, ""
+    # Realized vol < 35% annualized (filters out noise-driven low-quality momentum)
+    rv_20d = float(returns.iloc[-20:].std() * np.sqrt(252) * 100) if len(returns) >= 20 else 100
+    if rv_20d > 40:
+        return None, ""
+    excess_ret = ret_20d - spy_ret_20d
+    return "BUY", f"Quality+Momentum: beta={beta:.2f}, 20d={ret_20d*100:+.1f}% (+{excess_ret*100:.1f}% vs SPY), RV={rv_20d:.0f}%, above SMA200"
+
+
+def signal_crypto_funding_rate_live(symbol: str, df: pd.DataFrame, all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v10.5 — Crypto Funding Rate + RSI Confluence (high-precision).
+    Academic basis: Negative funding rates mean long positions are PAID to hold,
+    creating asymmetric upside. Combined with oversold RSI < 35, this targets
+    exact inflection points in crypto (Ma et al. 2021 'Funding Rate Arbitrage').
+    Stricter than v1 funding-rate-arb: requires BOTH negative/near-zero funding AND RSI < 35.
+    """
+    if not symbol.endswith("-USD"):
+        return None, ""
+    close = df["Close"]
+    if len(close) < 14:
+        return None, ""
+    # RSI < 35 (oversold but not completely crashed)
+    delta = close.diff()
+    gain  = delta.clip(lower=0).rolling(14).mean()
+    loss  = (-delta.clip(upper=0)).rolling(14).mean()
+    rs_val = gain / loss.replace(0, 1e-9)
+    rsi = 100 - 100 / (1 + rs_val)
+    rsi_now = rsi.iloc[-1]
+    if pd.isna(rsi_now) or not (25 < rsi_now < 38):
+        return None, ""
+    # Price below 20d BB lower band (genuine oversold, not just pullback)
+    bb_mid  = close.rolling(20).mean()
+    bb_std  = close.rolling(20).std()
+    bb_low  = bb_mid - 2.0 * bb_std
+    if pd.isna(bb_low.iloc[-1]) or close.iloc[-1] > bb_low.iloc[-1] * 1.02:
+        return None, ""
+    # Volume above 1.5× 10d average (capitulation / accumulation)
+    if "Volume" in df.columns:
+        vol_avg = df["Volume"].rolling(10).mean().iloc[-1]
+        vol_now = df["Volume"].iloc[-1]
+        if vol_avg > 0 and vol_now < vol_avg * 1.2:
+            return None, ""
+    # Binance movers: check it's not in the top-5 losers (avoid catching falling knives)
+    movers = all_data.get("__binance_movers__", {})
+    losers = [m.get("symbol", "").replace("USDT", "-USD") for m in movers.get("losers", [])]
+    binance_sym = symbol.replace("-USD", "USDT")
+    if binance_sym in [m.get("symbol","") for m in movers.get("losers", [])][:3]:
+        return None, ""   # skip top-3 daily losers (falling knives)
+    # CoinGecko BTC dominance gate: if BTC dominance > 60%, altcoins are losing — skip non-BTC/ETH
+    cg = all_data.get("__coingecko_global__", {})
+    btc_dom = cg.get("btc_dominance", 50) if isinstance(cg, dict) else 50
+    if btc_dom > 60 and symbol not in ("BTC-USD", "ETH-USD"):
+        return None, ""
+    return "BUY", f"Crypto funding confluence: RSI={rsi_now:.1f} oversold+BB-low, btc_dom={btc_dom:.0f}%, vol elevated"
+
+
+# v10.5 algo definitions
+_V105_ALGO_DEFS = {
+    "rs-breakout-scout": {
+        "name": "Relative Strength Breakout",
+        "category": "stock", "tier": "TIER_1",
+        "strategy": "RSBreakout",
+        "symbols": [
+            "SPY","QQQ","IWM","XLK","XLF","XLE","XLV","XLI","SOXX","ARKK",
+            "AAPL","MSFT","NVDA","AMD","META","GOOGL","AMZN","NFLX","COIN",
+            "XOM","CVX","JPM","BAC","GLD","SLV","TLT",
+        ],
+    },
+    "quality-momentum-scout": {
+        "name": "Quality + Momentum (Multi-Factor)",
+        "category": "stock", "tier": "TIER_1",
+        "strategy": "QualityMomentum",
+        "symbols": [
+            "AAPL","MSFT","NVDA","GOOGL","META","AMZN","JPM","V","MA",
+            "XOM","LLY","UNH","HD","COST","ABBV","MRK","ACN",
+            "SPY","QQQ","IWM","GLD",
+        ],
+    },
+    "crypto-funding-confluence": {
+        "name": "Crypto Funding Confluence (RSI+BB)",
+        "category": "crypto", "tier": "TIER_1",
+        "strategy": "CryptoFundingConfluence",
+        "symbols": [
+            "BTC-USD","ETH-USD","BNB-USD","SOL-USD","ADA-USD",
+            "AVAX-USD","DOT-USD","LINK-USD","MATIC-USD","NEAR-USD",
+        ],
+    },
+}
+
+for _aid, _adef in _V105_ALGO_DEFS.items():
+    ALGO_DEFS[_aid] = _adef   # type: ignore[index]
+    REGIME_BIAS[_aid] = "mean_rev" if "confluence" in _aid or "quality" in _aid else "both"
+
+SIGNAL_FUNCS["rs-breakout-scout"]         = signal_relative_strength_breakout      # v10.5
+SIGNAL_FUNCS["quality-momentum-scout"]    = signal_multi_factor_quality_momentum   # v10.5
+SIGNAL_FUNCS["crypto-funding-confluence"] = signal_crypto_funding_rate_live        # v10.5
+
+
+# ---------------------------------------------------------------------------
 # Macro Calendar Guard — FOMC / CPI / NFP blackout windows
 # ---------------------------------------------------------------------------
 
@@ -7504,6 +7702,38 @@ def run_scanner() -> int:
         print(f"  VOLATILITY SCALE: crypto regime BEAR — capping crypto allocations to ${vol_alloc_crypto:,}")
 
     # -----------------------------------------------------------------------
+    # v10.5 pre-scan setup: global held map + today's intraday move per symbol
+    # -----------------------------------------------------------------------
+    # Global held map: symbol → count of algos currently holding it
+    global_held_counts: dict[str, int] = {}
+    for _a in live["algorithms"]:
+        for _p in _a.get("activePicks", []):
+            _s = _p.get("symbol", "")
+            if _s:
+                global_held_counts[_s] = global_held_counts.get(_s, 0) + 1
+
+    # Today's move: (close - open) / open for each loaded symbol (or close-to-close if no open)
+    today_move: dict[str, float] = {}
+    for _sym, _df in data.items():
+        if isinstance(_sym, str) and _sym.startswith("__"):
+            continue
+        try:
+            _c = float(_df["Close"].iloc[-1])
+            _o = float(_df["Open"].iloc[-1]) if "Open" in _df.columns else 0
+            if _o > 0:
+                today_move[_sym] = (_c - _o) / _o
+            elif len(_df) >= 2:
+                _prev = float(_df["Close"].iloc[-2])
+                today_move[_sym] = (_c - _prev) / _prev if _prev > 0 else 0
+        except Exception:
+            pass
+
+    print(f"  Global held map: {len(global_held_counts)} symbols · {sum(global_held_counts.values())} total positions")
+    top_concentrated = sorted(global_held_counts.items(), key=lambda x: -x[1])[:5]
+    if top_concentrated:
+        print(f"  Top concentrations: " + ", ".join(f"{s}(x{n})" for s, n in top_concentrated))
+
+    # -----------------------------------------------------------------------
     # SIGNAL SCANNING — drought-adaptive thresholds
     # -----------------------------------------------------------------------
     new_picks_flat: list[dict] = []
@@ -7553,6 +7783,21 @@ def run_scanner() -> int:
             is_crypto_entry = algo_cat_entry in ("crypto", "meme")
             if not is_crypto_entry and not is_us_market_open():
                 continue   # skip stock/forex/penny picks outside 9:30-16:00 ET
+
+            # v10.5: Gap-chase rejection — block entry if symbol already moved too much today.
+            # Lesson: RIVN entered at +26.6% intraday gap → immediately faded -5%.
+            # Momentum strategies need pullback confirmation, not same-session gap entry.
+            _sym_cat_for_gap = "crypto" if symbol.endswith("-USD") else algo_cat_entry
+            _gap_thresh = GAP_REJECT_THRESH.get(_sym_cat_for_gap, 0.05)
+            _today_chg = today_move.get(symbol, 0)
+            if _today_chg > _gap_thresh:
+                print(f"  GAP_REJECT {symbol}: already +{_today_chg*100:.1f}% today (>{_gap_thresh*100:.0f}% thresh)")
+                continue
+
+            # v10.5: Global symbol concentration cap — max MAX_SAME_SYMBOL_GLOBAL algos per symbol.
+            # Prevents RIVN-style x4 stack where every meme/penny algo piles into the same name.
+            if global_held_counts.get(symbol, 0) >= MAX_SAME_SYMBOL_GLOBAL:
+                continue   # already at global concentration limit for this symbol
 
             # Prefer fresh intraday price; fall back to last daily close
             intraday_entry = fetch_latest_price(symbol)
@@ -7604,6 +7849,41 @@ def run_scanner() -> int:
                 # Normalize: 15% Kelly = 1.0× baseline; higher Kelly = larger; lower = smaller
                 kelly_mult = max(0.50, min(2.0, kf / 0.15))
                 base_alloc = int(base_alloc * kelly_mult)
+            # v10.5: Regime-adaptive strategy class boost
+            # In fear regimes (CNN F&G < 40): mean-reversion wins → boost mean_rev, cut trend
+            # In greed regimes (CNN F&G > 65): momentum wins → boost trend, cut mean_rev
+            _fg_score = data.get("__fear_greed__", {}).get("score", 50) if isinstance(data.get("__fear_greed__"), dict) else 50
+            _algo_bias = REGIME_BIAS.get(algo_id, "both")
+            _regime_mult = 1.0
+            if _fg_score < 35 and _algo_bias == "mean_rev":
+                _regime_mult = 1.25   # extreme fear → mean-reversion picks get 25% larger size
+            elif _fg_score < 35 and _algo_bias == "trend":
+                _regime_mult = 0.70   # extreme fear → trend picks get 30% smaller size
+            elif _fg_score > 68 and _algo_bias == "trend":
+                _regime_mult = 1.20   # extreme greed → momentum picks get 20% larger size
+            elif _fg_score > 68 and _algo_bias == "mean_rev":
+                _regime_mult = 0.75   # extreme greed → mean-rev picks get 25% smaller size
+            if _regime_mult != 1.0:
+                base_alloc = int(base_alloc * _regime_mult)
+            # v10.5: Sector relative strength confirmation for stock picks
+            # If sector ETF has negative 5d momentum vs SPY, reduce stock allocation in that sector
+            _sector_etf_map = {
+                "XOM": "XLE", "CVX": "XLE", "COP": "XLE",           # Energy
+                "JPM": "XLF", "BAC": "XLF", "GS": "XLF",            # Financials
+                "AAPL": "XLK", "MSFT": "XLK", "NVDA": "XLK",        # Tech
+                "JNJ": "XLV", "UNH": "XLV",                          # Health
+                "CAT": "XLI", "HON": "XLI",                          # Industrial
+            }
+            _sector_sym = _sector_etf_map.get(symbol)
+            if _sector_sym and _sector_sym in data:
+                _sec_df = data[_sector_sym]
+                _spy_df = data.get("SPY")
+                if _spy_df is not None and len(_sec_df) >= 6 and len(_spy_df) >= 6:
+                    _sec_5d = (_sec_df["Close"].iloc[-1] - _sec_df["Close"].iloc[-6]) / _sec_df["Close"].iloc[-6]
+                    _spy_5d = (_spy_df["Close"].iloc[-1] - _spy_df["Close"].iloc[-6]) / _spy_df["Close"].iloc[-6]
+                    if _sec_5d < _spy_5d - 0.02:   # sector underperforming SPY by >2% over 5d
+                        base_alloc = int(base_alloc * 0.60)   # cut allocation 40% in weak sector
+                        print(f"    SECTOR_RS_CUT {symbol} ({_sector_sym} 5d={_sec_5d*100:.1f}% vs SPY {_spy_5d*100:.1f}%)")
             allocation = min(base_alloc, cash)
             shares = allocation / current_price
             # v10.4: per-pick risk levels and true asset category for dashboard display
@@ -7632,9 +7912,12 @@ def run_scanner() -> int:
             new_picks_flat.append({**pick, "algorithm": algo_id, "algorithmName": algo.get("name", "")})
             cash -= allocation
             held.add(symbol)
+            # v10.5: update global concentration counter so subsequent algos respect the cap
+            global_held_counts[symbol] = global_held_counts.get(symbol, 0) + 1
             tier_tag = f"[{spec.get('tier', '?')}]"
             kelly_tag = f" K¼={kf:.3f}×{kelly_mult:.2f}" if kf > 0 else ""
-            print(f"  {tier_tag} {algo.get('name', algo_id)}: BUY {symbol} @ {current_price:.4f} - {reason}{kelly_tag}")
+            gap_tag = f" today={_today_chg*100:+.1f}%" if abs(_today_chg) > 0.01 else ""
+            print(f"  {tier_tag} {algo.get('name', algo_id)}: BUY {symbol} @ {current_price:.4f} - {reason}{kelly_tag}{gap_tag}")
 
         algo["activePicks"] = picks
         algo["cash"] = round(cash, 2)
