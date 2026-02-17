@@ -272,6 +272,37 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v9.2: Calendar Effect Crypto (59th Algorithm) -->
+<div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,calendarEffect,crypto,weekendEffect,monthStart,quarterStart,BTC,ETH,SOL,seasonalAnomaly" data-category="stocks" data-types="feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">New Algo</span>
+    Rise of the Claw v9.2: Calendar Effect Crypto (59th Algorithm)
+  </div>
+  <div class="update-body">
+    <p>Added <code>signal_calendar_effect_crypto()</code> — exploits persistent calendar anomalies in crypto markets documented by Baur &amp; Dimpfl (2018, <em>J. Risk Finance</em>) and Aharon &amp; Qadan (2018, <em>Finance Research Letters</em>).</p>
+    <h4>Three Calendar Windows</h4>
+    <ul>
+      <li><strong>Weekend Recovery</strong> — Monday or Tuesday: systematic weekend selling creates mean-reversion setups as institutional buyers return</li>
+      <li><strong>Month-Start Inflows</strong> — days 1-4: DCA and rebalancing flows drive crypto higher in the first few days of each month</li>
+      <li><strong>Quarter-Start Rotation</strong> — Jan/Apr/Jul/Oct, days 1-5: fund rebalancing into digital assets at quarter open</li>
+    </ul>
+    <h4>Signal Logic</h4>
+    <p>All three windows require a recent pullback (3d or 5d return negative) to buy weakness, not strength. Guards against free-fall (10d &lt; -35%), RSI 35-68, and volume engagement (≥1.1× 5-day avg). Drought relief relaxes windows and thresholds progressively.</p>
+    <table>
+      <tr><th>Parameter</th><th>Value</th></tr>
+      <tr><td>Calendar windows</td><td>Mon/Tue · dom ≤4 · Q-start dom ≤5</td></tr>
+      <tr><td>Pullback floor</td><td>3d or 5d return &lt; -5%</td></tr>
+      <tr><td>Free-fall guard</td><td>10d return &gt; -35%</td></tr>
+      <tr><td>RSI range</td><td>35–68</td></tr>
+      <tr><td>Volume filter</td><td>≥1.1× 5-day average</td></tr>
+      <tr><td>Regime bias</td><td>mean_rev</td></tr>
+      <tr><td>Universe</td><td>BTC, ETH, SOL, XRP, ADA, DOGE, AVAX, MATIC, LINK, DOT, ATOM, LTC, BCH (13 cryptos)</td></tr>
+      <tr><td>Version</td><td>v9.2 · 59 algorithms</td></tr>
+    </table>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v9.1: Whale Accumulation Proxy (58th Algorithm) -->
 <div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="riseoftheclaw,whaleAccumulation,memeCoins,crypto,volumeAnalysis,candlePosition,DOGE,SHIB,PEPE,BONK" data-category="stocks" data-types="feature">
   <div class="update-date">Feb 17, 2026</div>

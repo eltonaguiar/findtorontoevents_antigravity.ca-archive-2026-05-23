@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v9.1
+KIMI Rise of the Claw - Live Market Scanner v9.2
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -119,6 +119,7 @@ REGIME_BIAS = {
     "altcoin-season-scout":       "trend",     # v8.9 — altcoin season: ETH leads BTC, capital rotates to alts
     "cmf-accumulation-scout":     "both",      # v9.0 — CMF cross: buying pressure confirms in trend + mean-rev
     "whale-accum-scout":          "both",      # v9.1 — whale accumulation proxy: 3 bars upper-range close + vol surge
+    "cal-effect-crypto-scout":    "mean_rev",  # v9.2 — calendar effect: weekend recovery + month/quarter-start inflows
     "macd-hidden-div-scout":      "trend",     # v8.3 — hidden divergence fires in uptrend pullbacks (trend regime)
     "vol-contraction-scout":      "both",      # v8.2 — vol contraction fires before breakout in any regime
     "52w-high-breakout-scout":    "trend",     # v8.1 — 52w high breakouts thrive in bull/trending markets
@@ -795,6 +796,19 @@ ALGO_DEFS = {
             "DOGE-USD", "SHIB-USD", "PEPE-USD", "BONK-USD", "WIF-USD", "FLOKI-USD",
             "XRP-USD", "SOL-USD", "ADA-USD", "AVAX-USD",
             "GME", "AMC", "MSTR", "COIN", "PLTR", "SOFI", "RBLX", "SNAP",
+        ],
+    },
+    # v9.2 — Calendar Effect Crypto: weekend recovery + month/quarter-start institutional inflows
+    "cal-effect-crypto-scout": {
+        "name": "Calendar Effect Crypto",
+        "category": "crypto",
+        "tier": "SCOUT",
+        "strategy": "CalendarEffect",
+        # Major crypto where day-of-week and month/quarter-start effects are documented
+        "symbols": [
+            "BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD", "ADA-USD",
+            "DOGE-USD", "AVAX-USD", "MATIC-USD", "LINK-USD", "DOT-USD",
+            "ATOM-USD", "LTC-USD", "BCH-USD",
         ],
     },
     # v8.3 — MACD Histogram Hidden Divergence: bullish trend continuation
@@ -3653,6 +3667,105 @@ def signal_whale_accumulation_proxy(symbol: str, df: pd.DataFrame, _all_data: di
     )
 
 
+# ---------------------------------------------------------------------------
+# v9.2 — Calendar Effect Crypto Signal
+# Baur & Dimpfl (2018 J. Risk Finance), Aharon & Qadan (2018 Finance Res. Lett.)
+# Crypto shows persistent day-of-week and month-of-year calendar anomalies:
+#   • Weekend recovery: Mon/Tue reversal after systematic weekend selling
+#   • Month-start inflows: institutional DCA and rebalancing in first 4 days
+#   • Quarter-start rotation: fund flows into crypto on Q1/Q2/Q3/Q4 openings
+# ---------------------------------------------------------------------------
+def signal_calendar_effect_crypto(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v9.2 Calendar Effect Crypto.
+
+    Three calendar windows:
+      1. Weekend recovery  — Monday or Tuesday (weekday 0 or 1)
+      2. Month-start       — day-of-month ≤ 4
+      3. Quarter-start     — Jan/Apr/Jul/Oct, day-of-month ≤ 5
+
+    Requires a recent pullback (3d or 5d return negative) to confirm
+    buying-into-weakness rather than chasing a gap-up. Volume must
+    be picking up vs 5-day avg. Not in free-fall over 10d.
+    """
+    CRYPTO_TARGETS = {
+        "BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD", "ADA-USD",
+        "DOGE-USD", "AVAX-USD", "MATIC-USD", "LINK-USD", "DOT-USD",
+        "ATOM-USD", "LTC-USD", "BCH-USD",
+    }
+
+    if symbol not in CRYPTO_TARGETS:
+        return None, "not in crypto calendar universe"
+
+    if len(df) < 30:
+        return None, "insufficient history"
+
+    close = df["Close"]
+    vol   = df["Volume"]
+
+    # ── Calendar trigger ──────────────────────────────────────────────────
+    today        = datetime.now(timezone.utc)
+    weekday      = today.weekday()      # 0=Mon … 6=Sun
+    day_of_month = today.day
+    month        = today.month
+
+    is_quarter_start     = (month in {1, 4, 7, 10}) and (day_of_month <= 5)
+    is_month_start       = day_of_month <= 4
+    is_weekend_recovery  = weekday in {0, 1}
+
+    calendar_ok = is_quarter_start or is_month_start or is_weekend_recovery
+
+    if not calendar_ok:
+        if drought < 2:
+            return None, f"no calendar window (wday={weekday}, dom={day_of_month})"
+        # Drought: relax to first 7 dom or Mon-Wed
+        if not ((day_of_month <= 7) or (weekday in {0, 1, 2})):
+            return None, f"no calendar window even with drought (wday={weekday}, dom={day_of_month})"
+
+    # ── Recent pullback (buy the dip, not the gap-up) ─────────────────────
+    ret_3d  = float(close.iloc[-1] / close.iloc[-4]  - 1) if len(close) >= 4  else 0.0
+    ret_5d  = float(close.iloc[-1] / close.iloc[-6]  - 1) if len(close) >= 6  else 0.0
+    ret_10d = float(close.iloc[-1] / close.iloc[-11] - 1) if len(close) >= 11 else 0.0
+
+    # Not in free-fall
+    freefall_floor = max(-0.42, -0.35 - drought * 0.02)
+    if ret_10d < freefall_floor:
+        return None, f"free-fall: 10d={ret_10d:.1%}"
+
+    pullback_thresh = max(-0.15, -0.05 - drought * 0.01)
+    has_pullback = (ret_3d <= pullback_thresh) or (ret_5d <= pullback_thresh * 1.5)
+    if is_quarter_start:                      # Q-start: mild dip is enough
+        has_pullback = has_pullback or ret_5d <= 0.0
+    if not has_pullback:
+        return None, f"no pullback to buy (3d={ret_3d:.1%}, 5d={ret_5d:.1%})"
+
+    # ── RSI ───────────────────────────────────────────────────────────────
+    delta  = close.diff()
+    gain   = delta.clip(lower=0).rolling(14).mean()
+    loss   = (-delta.clip(upper=0)).rolling(14).mean()
+    rs     = gain / loss.replace(0, 1e-9)
+    rsi    = float((100 - 100 / (1 + rs)).iloc[-1])
+
+    rsi_floor = max(28, 35 - drought * 2)
+    rsi_ceil  = min(72, 68 + drought * 1)
+    if not (rsi_floor <= rsi <= rsi_ceil):
+        return None, f"RSI {rsi:.1f} outside [{rsi_floor},{rsi_ceil}]"
+
+    # ── Volume engagement ─────────────────────────────────────────────────
+    vol_5d_avg  = float(vol.rolling(5).mean().iloc[-1])
+    vol_now     = float(vol.iloc[-1])
+    vol_thresh  = max(1.00, 1.10 - drought * 0.02)
+    if vol_5d_avg > 0 and vol_now < vol_5d_avg * vol_thresh:
+        return None, f"vol not engaging: {vol_now / vol_5d_avg:.2f}× < {vol_thresh:.2f}×"
+
+    trigger_tag = "Q-start" if is_quarter_start else ("M-start" if is_month_start else "wkend-rec")
+
+    return "BUY", (
+        f"CalEffect({trigger_tag}): 3d={ret_3d:.1%} · 5d={ret_5d:.1%}"
+        f" · RSI={rsi:.1f} · vol={vol_now / vol_5d_avg:.1f}×"
+    )
+
+
 def signal_vwap_reclaim(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """
     v7.4: VWAP Reclaim — institutional accumulation completion signal.
@@ -4475,6 +4588,8 @@ SIGNAL_FUNCS = {
     "cmf-accumulation-scout":    signal_chaikin_money_flow,               # v9.0 new
     # v9.1 new
     "whale-accum-scout":         signal_whale_accumulation_proxy,         # v9.1 new
+    # v9.2 new
+    "cal-effect-crypto-scout":   signal_calendar_effect_crypto,           # v9.2 new
 }
 
 
@@ -5662,10 +5777,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v9.1")
-    print("  58 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v9.1 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | CMF | WhaleProxy | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v9.2")
+    print("  59 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v9.2 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | CMF | WhaleProxy | CalEffect | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
