@@ -7749,15 +7749,15 @@ def run_scanner() -> int:
                 p["symbolCategory"] = "crypto" if sym.endswith("-USD") else algo_cat_bf
             sym_cat_bf = p["symbolCategory"]
             sl_bf, tp_bf, mh_bf = CATEGORY_RISK.get(sym_cat_bf, CATEGORY_RISK["stock"])
-            if "stopPrice" not in p:
+            if not p.get("stopPrice"):
                 p["stopPrice"] = round(ep * (1 + sl_bf), 6)
-            if "targetPrice" not in p:
+            if not p.get("targetPrice"):
                 p["targetPrice"] = round(ep * (1 + tp_bf), 6)
-            if "riskReward" not in p:
+            if not p.get("riskReward"):
                 p["riskReward"] = round(tp_bf / abs(sl_bf), 2)
-            if "maxHoldDays" not in p:
+            if not p.get("maxHoldDays"):
                 p["maxHoldDays"] = mh_bf
-            if "peakPrice" not in p:
+            if not p.get("peakPrice"):
                 p["peakPrice"] = round(ep, 6)
 
     # -----------------------------------------------------------------------
