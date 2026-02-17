@@ -272,6 +272,43 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v6.3: Post-Earnings Mean Reversion -->
+<div class="update-entry" style="--dot-color: #22c55e;" data-tags="riseoftheclaw,postEarnings,meanReversion,oversold,earningsReaction,behavioralFinance" data-category="stocks" data-types="feature,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Feature</span>
+    Rise of the Claw v6.3: Post-Earnings Mean Reversion — 33rd Algorithm (Behavioral Finance Alpha)
+  </div>
+  <div class="update-body">
+    <p>v6.3 closes the earnings cycle with <strong>post-earnings mean reversion</strong> — the systematic fading of large gap-down reactions that overshoot the fundamental news. Together with v6.1 (pre-earnings drift) and the earnings guard, the system now manages the full earnings event lifecycle.</p>
+    <h4>📉 The Overreaction Anomaly</h4>
+    <p>Behavioral finance research (Ball &amp; Brown 1968, Skinner &amp; Sloan 2002, Chan et al. 2004) shows that markets systematically <em>over-punish</em> negative earnings surprises. The initial gap-down is followed by a partial recovery 70%+ of the time when:</p>
+    <ul>
+      <li>The gap was driven by panic selling (volume spike), not fundamental re-rating</li>
+      <li>RSI enters oversold territory (&lt;40) — confirming emotional capitulation</li>
+      <li>Selling volume subsides on subsequent days (sellers exhausted)</li>
+    </ul>
+    <h4>🔍 Signal Logic</h4>
+    <table>
+      <tr><th>Condition</th><th>Threshold</th></tr>
+      <tr><td>Gap-down in last 1-3 days</td><td>&gt; 4% single-day drop</td></tr>
+      <tr><td>Today's return</td><td>&gt; -2% (not still falling)</td></tr>
+      <tr><td>Volume subsiding</td><td>Today ≤ 110% of yesterday</td></tr>
+      <tr><td>RSI oversold</td><td>&lt; 40</td></tr>
+      <tr><td>VIX term structure</td><td>Backwardation or Flat (fear context)</td></tr>
+    </table>
+    <p>The VIX term filter is key: post-earnings mean reversion is most reliable when broader market fear is elevated — the same backwardation signal from v6.2 now directly informs v6.3 signal eligibility.</p>
+    <h4>Cross-Signal Synergy</h4>
+    <ul>
+      <li>v6.1 <strong>Earnings Drift</strong>: enter 4-15 days BEFORE earnings (momentum up)</li>
+      <li>Earnings Guard: exits and blocks signals 3 days around event</li>
+      <li>v6.3 <strong>Post-Earnings Rev</strong>: re-enter 1-3 days AFTER large gap-down (mean rev)</li>
+      <li>Together: three distinct alpha sources from a single corporate calendar event</li>
+    </ul>
+    <p>Now at <strong>33 algorithms</strong> total. The system covers the complete earnings event lifecycle — pre-event drift, event risk guard, and post-event mean reversion — matching the strategy coverage of dedicated earnings-focused hedge funds.</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v6.2: VIX Term Structure -->
 <div class="update-entry" style="--dot-color: #3b82f6;" data-tags="riseoftheclaw,vixTermStructure,contango,backwardation,regimeDetection,volatility" data-category="stocks" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>

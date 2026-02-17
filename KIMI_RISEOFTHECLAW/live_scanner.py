@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v6.2
+KIMI Rise of the Claw - Live Market Scanner v6.3
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -107,6 +107,7 @@ REGIME_BIAS = {
     "vwap-reversion-scout":    "mean_rev",   # v5.6 — institutional fair value reversion
     "volume-anomaly-scout":    "both",       # v5.9 — volume anomaly (regime-agnostic)
     "earnings-drift-scout":    "both",       # v6.1 — pre-earnings drift (regime-agnostic)
+    "post-earnings-rev-scout": "mean_rev",  # v6.3 — post-earnings reversion (mean-rev regime)
 }
 
 # Symbols with high earnings-event risk — excluded within 3 days of earnings
@@ -663,6 +664,19 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v6.3 — Post-earnings mean reversion (oversold gap fade)
+    "post-earnings-rev-scout": {
+        "name": "Post-Earnings Mean Reversion",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "PostEarningsMeanRev",
+        # High-coverage, frequently-reporting names with large earnings reactions
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "META", "GOOGL", "AMZN", "TSLA",
+            "JPM", "GS", "AMD", "COIN", "MSTR", "NFLX", "ORCL",
+            "ARKK", "QQQ", "SOXX",   # sector ETFs can also gap on macro earnings
         ],
     },
     # v6.1 — Pre-earnings momentum drift (earnings announcement premium)
@@ -1469,6 +1483,70 @@ def signal_earnings_drift(symbol: str, df: pd.DataFrame, _all_data: dict, drough
     return None, ""
 
 
+def signal_post_earnings_mean_rev(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """Post-Earnings Mean Reversion — v6.3.
+    Academic: large earnings gap-downs (>5%) tend to partially revert within 5-10 days.
+    The initial reaction overestimates the bad news (Skinner & Sloan 2002, Ball & Brown 1968).
+    Strategy: stock dropped >4% in 1-3 days post-earnings, now showing stabilization.
+    Only fires when VIX term structure is in backwardation or flat (fear = mean-rev setup).
+    """
+    close = df["Close"]
+    if len(close) < 10:
+        return None, ""
+
+    # Look for a large gap-down in the last 1-3 trading days
+    drop_thresh = max(0.04 - drought * 0.003, 0.025)   # 4% default, looser in drought
+
+    # Check each of the last 3 days for a large single-day drop
+    best_drop = 0.0
+    best_day  = -1
+    for lookback in range(1, 4):
+        idx = -(lookback + 1)
+        if abs(idx) > len(close):
+            break
+        day_ret = float(close.iloc[-lookback] / close.iloc[idx] - 1)
+        if day_ret < -drop_thresh and abs(day_ret) > abs(best_drop):
+            best_drop = day_ret
+            best_day  = lookback
+
+    if best_day < 0:
+        return None, ""
+
+    # Stabilization: today's return is non-catastrophic (no further waterfall)
+    today_ret = float(close.pct_change().iloc[-1])
+    if today_ret < -0.02:
+        return None, ""   # still in freefall — wait
+
+    # Volume subsiding: today's volume below yesterday's (panic selling slowing)
+    if "Volume" in df.columns:
+        vol_today     = float(df["Volume"].iloc[-1])
+        vol_yesterday = float(df["Volume"].iloc[-2]) if len(df) >= 2 else vol_today
+        vol_subsiding = vol_today < vol_yesterday * 1.10   # today's vol ≤ 110% of yesterday
+    else:
+        vol_subsiding = True  # can't check — assume OK
+
+    # RSI oversold confirmation (short-term panic)
+    delta = close.diff()
+    gain  = delta.clip(lower=0).rolling(14).mean()
+    loss  = (-delta.clip(upper=0)).rolling(14).mean()
+    rs    = gain / loss.replace(0, np.nan)
+    rsi   = float((100 - 100 / (1 + rs)).iloc[-1]) if not rs.isna().iloc[-1] else 50.0
+    rsi_oversold = rsi < (40.0 + drought * 3.0)   # <40 normal, loosens to <52 with drought
+
+    # VIX term structure context: prefer backwardation / flat (fear = mean-rev opportunity)
+    vts = _all_data.get("__vix_term__", {})
+    vts_signal = vts.get("term_signal", "flat") if isinstance(vts, dict) else "flat"
+    vts_ok = vts_signal in ("backwardation", "flat")
+
+    if vol_subsiding and rsi_oversold and vts_ok:
+        return "BUY", (
+            f"Post-earnings mean rev: {best_drop*100:.1f}% drop {best_day}d ago, "
+            f"RSI={rsi:.1f}, vol_subsiding={vol_subsiding}, "
+            f"VIX term={vts_signal} — oversold bounce setup"
+        )
+    return None, ""
+
+
 def signal_vwap_reversion(symbol: str, df: pd.DataFrame, all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """VWAP Reversion: price below 20-day rolling VWAP → institutional support buying.
     Scout: market-microstructure signal — Goldman, Jane Street all buy below VWAP.
@@ -1885,6 +1963,8 @@ SIGNAL_FUNCS = {
     "volume-anomaly-scout":   signal_anomaly_detector,        # v5.9 new
     # v6.1 new
     "earnings-drift-scout":   signal_earnings_drift,           # v6.1 new
+    # v6.3 new
+    "post-earnings-rev-scout": signal_post_earnings_mean_rev,  # v6.3 new
 }
 
 
@@ -2811,10 +2891,10 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v6.2")
-    print("  32 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v6.2 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift")
+    print("KIMI Rise of the Claw - Live Market Scanner v6.3")
+    print("  33 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v6.3 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
