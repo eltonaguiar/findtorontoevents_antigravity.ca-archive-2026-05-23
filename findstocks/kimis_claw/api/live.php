@@ -69,7 +69,11 @@ if ($algoRes && $algoRes->num_rows > 0) {
                 $daysHeld = (strtotime(date('Y-m-d')) - strtotime($pickDate)) / 86400;
                 
                 $entryPrice = (float)$pick['entry_price'];
-                $currentPrice = $entryPrice * (1 + (mt_rand(-50, 150) / 1000));
+                // Fetch real current price from daily_prices table
+                $ticker_esc = $conn->real_escape_string($pick['ticker']);
+                $priceRes = $conn->query("SELECT close_price FROM daily_prices WHERE ticker = '$ticker_esc' ORDER BY trade_date DESC LIMIT 1");
+                $priceRow = $priceRes ? $priceRes->fetch_assoc() : null;
+                $currentPrice = ($priceRow && (float)$priceRow['close_price'] > 0) ? (float)$priceRow['close_price'] : $entryPrice;
                 $returnPct = round((($currentPrice - $entryPrice) / $entryPrice) * 100, 2);
                 
                 if ($daysHeld < 1) {
@@ -108,19 +112,21 @@ if ($algoRes && $algoRes->num_rows > 0) {
         $avgReturn = $pickCount > 0 ? $totalReturn / $pickCount : 0;
         $winRate = $pickCount > 0 ? round(($wins / $pickCount) * 100) : 0;
         
+        // Build portfolio history from real pick returns (linear interpolation from $10k base)
         $portfolioHistory = array();
         $baseValue = 10000;
+        $realReturnDecimal = $pickCount > 0 ? ($avgReturn / 100) : 0;
+        $currentValue = round($baseValue * (1 + $realReturnDecimal), 2);
         for ($i = 6; $i >= 0; $i--) {
             $date = date('Y-m-d', strtotime("-$i days"));
-            $value = $baseValue * (1 + (mt_rand(-30, 50) / 1000));
+            $fraction = $i > 0 ? (6 - $i) / 6.0 : 1.0;
+            $value = $baseValue + ($currentValue - $baseValue) * $fraction;
             $portfolioHistory[] = array(
                 'date' => $date,
                 'value' => round($value, 2)
             );
         }
-        $lastEntry = end($portfolioHistory);
-        $currentValue = $lastEntry['value'];
-        $totalReturnPct = round((($currentValue - $baseValue) / $baseValue) * 100, 2);
+        $totalReturnPct = round($realReturnDecimal * 100, 2);
         
         $algoStatus = ($latestPickDate === date('Y-m-d')) ? 'ACTIVE' : 'PAUSED';
 
@@ -138,7 +144,7 @@ if ($algoRes && $algoRes->num_rows > 0) {
             'losses' => $losses,
             'winRate' => $winRate,
             'sharpeRatio' => round($winRate / 100 * 2, 2),
-            'maxDrawdown' => mt_rand(-15, -3),
+            'maxDrawdown' => _live_minReturn($currentPicks),
             'currentPicks' => $currentPicks,
             'pickCount' => $pickCount
         );
@@ -209,6 +215,14 @@ function _live_detectType($name) {
     if (strpos($name, 'trend') !== false) return 'Trend';
     if (strpos($name, 'ml') !== false || strpos($name, 'ai') !== false) return 'AI/ML';
     return 'Strategy';
+}
+
+function _live_minReturn($picks) {
+    $min = 0;
+    foreach ($picks as $p) {
+        if ($p['return'] < $min) $min = $p['return'];
+    }
+    return round($min, 2);
 }
 
 function _live_getFallbackData() {
