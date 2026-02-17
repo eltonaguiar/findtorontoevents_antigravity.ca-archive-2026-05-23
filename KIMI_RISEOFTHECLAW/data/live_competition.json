@@ -5,7 +5,7 @@
     "startDate": "2026-02-16",
     "startingCapital": 10000,
     "status": "ACTIVE",
-    "lastUpdated": "2026-02-17T09:57:21Z",
+    "lastUpdated": "2026-02-17T10:02:21Z",
     "updateFrequency": "Every 15 minutes",
     "version": "2.0"
   },
@@ -33,9 +33,9 @@
       "tier": "TIER_1",
       "strategyClass": "PairsTrading",
       "startingValue": 10000,
-      "currentValue": 9989.03,
+      "currentValue": 9991.01,
       "cash": 4000.0,
-      "totalReturn": -0.11,
+      "totalReturn": -0.09,
       "activePicks": [
         {
           "symbol": "QQQ",
@@ -62,7 +62,7 @@
         {
           "symbol": "LTC-USD",
           "entryPrice": 55.28302,
-          "currentPrice": 54.979912,
+          "currentPrice": 55.034618,
           "entryDate": "2026-02-17T07:40:02Z",
           "signal": "BUY",
           "reason": "Spread z-score -2.20 vs BCH-USD (cointegration reversion)",
@@ -275,14 +275,14 @@
       "tier": "SCOUT",
       "strategyClass": "RSIOversold",
       "startingValue": 10000,
-      "currentValue": 9973.7,
+      "currentValue": 9974.84,
       "cash": 6000.0,
-      "totalReturn": -0.26,
+      "totalReturn": -0.25,
       "activePicks": [
         {
           "symbol": "BNB-USD",
           "entryPrice": 627.11499,
-          "currentPrice": 618.868713,
+          "currentPrice": 619.225891,
           "entryDate": "2026-02-16T22:08:58Z",
           "signal": "BUY",
           "reason": "[Scout] RSI oversold (27.4)",
@@ -330,14 +330,14 @@
       "tier": "TIER_1",
       "strategyClass": "MACDCrossover",
       "startingValue": 10000,
-      "currentValue": 9986.48,
+      "currentValue": 9985.52,
       "cash": 4000.0,
       "totalReturn": -0.14,
       "activePicks": [
         {
           "symbol": "BNB-USD",
           "entryPrice": 622.55603,
-          "currentPrice": 618.868713,
+          "currentPrice": 619.225891,
           "entryDate": "2026-02-17T07:55:15Z",
           "signal": "BUY",
           "reason": "MACD bullish crossover (hist=2.1341)",
@@ -348,7 +348,7 @@
         {
           "symbol": "BTC-USD",
           "entryPrice": 68151.132812,
-          "currentPrice": 68094.28125,
+          "currentPrice": 68072.148438,
           "entryDate": "2026-02-17T08:47:01Z",
           "signal": "BUY",
           "reason": "MACD momentum building [drought=3] (hist=378.0693)",
@@ -359,7 +359,7 @@
         {
           "symbol": "ETH-USD",
           "entryPrice": 1975.981323,
-          "currentPrice": 1975.977295,
+          "currentPrice": 1974.532593,
           "entryDate": "2026-02-17T08:47:01Z",
           "signal": "BUY",
           "reason": "MACD momentum building [drought=3] (hist=18.0664)",
@@ -538,14 +538,14 @@
       "tier": "SCOUT",
       "strategyClass": "KeltnerBounce",
       "startingValue": 10000,
-      "currentValue": 9987.85,
+      "currentValue": 9987.54,
       "cash": 6000.0,
       "totalReturn": -0.12,
       "activePicks": [
         {
           "symbol": "BNB-USD",
           "entryPrice": 622.649597,
-          "currentPrice": 618.868713,
+          "currentPrice": 619.225891,
           "entryDate": "2026-02-17T08:06:20Z",
           "signal": "BUY",
           "reason": "Keltner bounce: below KC(mult=1.9), RSI 28.8\u2191",
@@ -556,7 +556,7 @@
         {
           "symbol": "ETH-USD",
           "entryPrice": 1975.981323,
-          "currentPrice": 1975.977295,
+          "currentPrice": 1974.532593,
           "entryDate": "2026-02-17T08:47:01Z",
           "signal": "BUY",
           "reason": "Keltner bounce: below KC(mult=1.6), RSI 39.3\u2191",
@@ -643,14 +643,14 @@
       "tier": "TIER_1",
       "strategyClass": "CarryMomentum",
       "startingValue": 10000,
-      "currentValue": 10004.19,
+      "currentValue": 10003.91,
       "cash": 6000.0,
       "totalReturn": 0.04,
       "activePicks": [
         {
           "symbol": "AUDUSD=X",
           "entryPrice": 0.707014,
-          "currentPrice": 0.707514,
+          "currentPrice": 0.707414,
           "entryDate": "2026-02-17T08:23:58Z",
           "signal": "BUY",
           "reason": "Carry momentum: above SMA50, 10d=0.68%, RSI 56",
@@ -824,6 +824,34 @@
       "status": "READY",
       "nextAction": "Scan using OptionsFlowContrarian",
       "droughtScans": 1
+    },
+    {
+      "id": "adx-trend-scout",
+      "name": "ADX Trend Confirmation",
+      "category": "stock",
+      "tier": "SCOUT",
+      "strategyClass": "ADXTrend",
+      "startingValue": 10000,
+      "currentValue": 10000.0,
+      "cash": 9107.0,
+      "totalReturn": 0.0,
+      "activePicks": [
+        {
+          "symbol": "GLD",
+          "entryPrice": 462.619995,
+          "currentPrice": 462.619995,
+          "entryDate": "2026-02-17T10:02:21Z",
+          "signal": "BUY",
+          "reason": "ADX trend: 33.5 (>25), DI+=30.4 > DI-=21.6, price above 20d SMA \u2014 strong uptrend confirmed",
+          "shares": 1.93031,
+          "allocation": 893,
+          "realizedVol": 57.1
+        }
+      ],
+      "closedPicks": [],
+      "status": "READY",
+      "nextAction": "Scan using ADXTrend",
+      "droughtScans": 0
     },
     {
       "id": "price-accel-scout",
@@ -1014,11 +1042,25 @@
       "droughtScans": 1
     }
   ],
-  "todaysPicks": [],
+  "todaysPicks": [
+    {
+      "symbol": "GLD",
+      "entryPrice": 462.619995,
+      "currentPrice": 462.619995,
+      "entryDate": "2026-02-17T10:02:21Z",
+      "signal": "BUY",
+      "reason": "ADX trend: 33.5 (>25), DI+=30.4 > DI-=21.6, price above 20d SMA \u2014 strong uptrend confirmed",
+      "shares": 1.93031,
+      "allocation": 893,
+      "realizedVol": 57.1,
+      "algorithm": "adx-trend-scout",
+      "algorithmName": "ADX Trend Confirmation"
+    }
+  ],
   "marketStatus": {
     "usMarkets": "CLOSED",
     "cryptoMarkets": "24/7",
     "forexMarkets": "OPEN",
-    "lastMarketCheck": "2026-02-17T09:57:21Z"
+    "lastMarketCheck": "2026-02-17T10:02:21Z"
   }
 }
