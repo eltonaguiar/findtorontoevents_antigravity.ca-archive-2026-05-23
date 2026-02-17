@@ -1,0 +1,399 @@
+#!/usr/bin/env python3
+"""
+ALPHA_ENGINE -- Auto-Tuner & Performance Validator
+====================================================
+Runs after each scan cycle to:
+  1. Validate strategy performance against benchmarks
+  2. Disable underperforming strategies (probation -> elimination)
+  3. Boost high-performers (increase allocation weight)
+  4. Auto-train ML model when enough data accumulates
+  5. Generate performance report for audit trail
+
+Designed to run autonomously in GitHub Actions.
+No human intervention required.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from config import DATA_DIR
+from database import SQLiteStore
+from ml_ranker import MLSignalRanker
+
+# ---------------------------------------------------------------------------
+# Tuning thresholds
+# ---------------------------------------------------------------------------
+
+TUNING_CONFIG = {
+    # Minimum closed picks before a strategy is evaluated
+    "min_picks_for_eval": 5,
+    # Strategy gets flagged if win rate below this after min_picks
+    "warn_win_rate": 0.40,
+    # Strategy gets disabled if win rate below this after 10+ picks
+    "disable_win_rate": 0.30,
+    # Strategy gets disabled if Sharpe below this
+    "disable_sharpe": -0.5,
+    # Strategy gets disabled if max drawdown exceeds this
+    "disable_max_dd": -0.50,
+    # Strategy gets BOOSTED if win rate above this + Sharpe > 1
+    "boost_win_rate": 0.60,
+    "boost_sharpe": 1.0,
+    # ML auto-train threshold
+    "ml_train_threshold": 50,
+    # ML re-train interval (re-train if last train was N+ picks ago)
+    "ml_retrain_interval": 25,
+}
+
+# Persistent state file
+TUNER_STATE_PATH = DATA_DIR / "tuner_state.json"
+
+
+def load_tuner_state() -> dict:
+    """Load or initialize tuner state."""
+    if TUNER_STATE_PATH.exists():
+        with open(TUNER_STATE_PATH) as f:
+            return json.load(f)
+    return {
+        "disabled_strategies": {},
+        "boosted_strategies": {},
+        "probation_strategies": {},
+        "last_ml_train_picks": 0,
+        "tuning_log": [],
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def save_tuner_state(state: dict):
+    """Save tuner state."""
+    state["last_updated"] = datetime.now(timezone.utc).isoformat()
+    TUNER_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with open(TUNER_STATE_PATH, "w") as f:
+        json.dump(state, f, indent=2)
+
+
+def log_event(state: dict, event_type: str, strategy: str, reason: str, data: dict = None):
+    """Append an event to the tuning log."""
+    entry = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "type": event_type,
+        "strategy": strategy,
+        "reason": reason,
+    }
+    if data:
+        entry["data"] = data
+    state["tuning_log"].append(entry)
+    # Keep last 200 events
+    if len(state["tuning_log"]) > 200:
+        state["tuning_log"] = state["tuning_log"][-200:]
+    print(f"  [{event_type}] {strategy}: {reason}")
+
+
+# ---------------------------------------------------------------------------
+# Core tuning logic
+# ---------------------------------------------------------------------------
+
+def evaluate_strategies(db: SQLiteStore, state: dict) -> dict:
+    """
+    Evaluate all strategies and return actions.
+    Returns dict: {strategy: {action, reason, stats}}
+    """
+    cfg = TUNING_CONFIG
+    actions = {}
+
+    # Get all strategies that have closed picks
+    from crypto_strategies import CRYPTO_STRATEGIES
+    from forex_strategies import FOREX_STRATEGIES
+    from equity_strategies import EQUITY_STRATEGIES
+
+    all_strategies = set()
+    all_strategies.update(CRYPTO_STRATEGIES.keys())
+    all_strategies.update(FOREX_STRATEGIES.keys())
+    all_strategies.update(EQUITY_STRATEGIES.keys())
+
+    for strategy_name in all_strategies:
+        stats = db.compute_strategy_stats(strategy_name)
+        closed = stats.get("closed_picks", 0)
+
+        if closed < cfg["min_picks_for_eval"]:
+            actions[strategy_name] = {
+                "action": "MONITOR",
+                "reason": f"Insufficient data ({closed}/{cfg['min_picks_for_eval']} picks)",
+                "stats": stats,
+            }
+            continue
+
+        win_rate = stats.get("win_rate", 0)
+        sharpe = stats.get("sharpe", 0)
+        max_dd = stats.get("max_drawdown", 0)
+
+        # Check for DISABLE conditions
+        if closed >= 10 and win_rate < cfg["disable_win_rate"]:
+            actions[strategy_name] = {
+                "action": "DISABLE",
+                "reason": f"Win rate {win_rate*100:.1f}% < {cfg['disable_win_rate']*100}% threshold (10+ picks)",
+                "stats": stats,
+            }
+        elif sharpe < cfg["disable_sharpe"]:
+            actions[strategy_name] = {
+                "action": "DISABLE",
+                "reason": f"Sharpe {sharpe:.2f} < {cfg['disable_sharpe']} threshold",
+                "stats": stats,
+            }
+        elif max_dd < cfg["disable_max_dd"]:
+            actions[strategy_name] = {
+                "action": "DISABLE",
+                "reason": f"Max drawdown {max_dd*100:.1f}% exceeds {cfg['disable_max_dd']*100}% limit",
+                "stats": stats,
+            }
+        # Check for PROBATION conditions (warning zone)
+        elif win_rate < cfg["warn_win_rate"]:
+            actions[strategy_name] = {
+                "action": "PROBATION",
+                "reason": f"Win rate {win_rate*100:.1f}% below {cfg['warn_win_rate']*100}% warning level",
+                "stats": stats,
+            }
+        # Check for BOOST conditions
+        elif win_rate >= cfg["boost_win_rate"] and sharpe >= cfg["boost_sharpe"]:
+            actions[strategy_name] = {
+                "action": "BOOST",
+                "reason": f"Strong performer: WR={win_rate*100:.1f}%, Sharpe={sharpe:.2f}",
+                "stats": stats,
+            }
+        else:
+            actions[strategy_name] = {
+                "action": "ACTIVE",
+                "reason": f"WR={win_rate*100:.1f}%, Sharpe={sharpe:.2f}, PF={stats.get('profit_factor', 0):.2f}",
+                "stats": stats,
+            }
+
+    return actions
+
+
+def apply_actions(state: dict, actions: dict):
+    """Apply tuning actions to state."""
+    for strategy, info in actions.items():
+        action = info["action"]
+
+        if action == "DISABLE":
+            if strategy not in state["disabled_strategies"]:
+                state["disabled_strategies"][strategy] = {
+                    "disabled_at": datetime.now(timezone.utc).isoformat(),
+                    "reason": info["reason"],
+                    "stats_at_disable": {
+                        "win_rate": info["stats"].get("win_rate", 0),
+                        "sharpe": info["stats"].get("sharpe", 0),
+                        "closed_picks": info["stats"].get("closed_picks", 0),
+                    },
+                }
+                log_event(state, "DISABLED", strategy, info["reason"])
+            # Remove from boost/probation if present
+            state["boosted_strategies"].pop(strategy, None)
+            state["probation_strategies"].pop(strategy, None)
+
+        elif action == "PROBATION":
+            if strategy not in state["probation_strategies"]:
+                state["probation_strategies"][strategy] = {
+                    "since": datetime.now(timezone.utc).isoformat(),
+                    "reason": info["reason"],
+                }
+                log_event(state, "PROBATION", strategy, info["reason"])
+
+        elif action == "BOOST":
+            if strategy not in state["boosted_strategies"]:
+                state["boosted_strategies"][strategy] = {
+                    "since": datetime.now(timezone.utc).isoformat(),
+                    "boost_factor": 1.5,  # 50% more allocation weight
+                }
+                log_event(state, "BOOSTED", strategy, info["reason"])
+            # Remove from probation if present
+            state["probation_strategies"].pop(strategy, None)
+
+        elif action == "ACTIVE":
+            # Remove from probation if it recovered
+            if strategy in state["probation_strategies"]:
+                log_event(state, "RECOVERED", strategy, f"Recovered from probation: {info['reason']}")
+                state["probation_strategies"].pop(strategy)
+
+    # Re-enable disabled strategies if they've been disabled > 7 days
+    # (give them another chance with fresh market conditions)
+    now = datetime.now(timezone.utc)
+    for strategy in list(state["disabled_strategies"].keys()):
+        disabled_at = state["disabled_strategies"][strategy].get("disabled_at", "")
+        try:
+            dt = datetime.fromisoformat(disabled_at.replace("Z", "+00:00"))
+            if (now - dt.replace(tzinfo=timezone.utc)).days > 7:
+                log_event(state, "RE-ENABLED", strategy, "7-day cooldown expired, giving another chance")
+                state["disabled_strategies"].pop(strategy)
+        except (ValueError, AttributeError):
+            pass
+
+
+def maybe_train_ml(db: SQLiteStore, state: dict, ranker: MLSignalRanker):
+    """Auto-train ML model if enough new data has accumulated."""
+    cfg = TUNING_CONFIG
+    summary = db.get_summary()
+    total_closed = summary.get("closed_picks", 0)
+    last_train = state.get("last_ml_train_picks", 0)
+
+    if total_closed < cfg["ml_train_threshold"]:
+        print(f"  ML: Need {cfg['ml_train_threshold']} closed picks, have {total_closed}. Skipping.")
+        return
+
+    if total_closed - last_train < cfg["ml_retrain_interval"]:
+        print(f"  ML: Last trained at {last_train} picks, now {total_closed}. "
+              f"Need {cfg['ml_retrain_interval']} more to retrain.")
+        return
+
+    print(f"  ML: Training model ({total_closed} closed picks, {total_closed - last_train} new)...")
+    metrics = ranker.train(db)
+    state["last_ml_train_picks"] = total_closed
+
+    if metrics.get("status") == "trained":
+        log_event(state, "ML_TRAINED", "ml_ranker",
+                  f"Accuracy={metrics.get('cv_accuracy', 0)*100:.1f}%, "
+                  f"samples={metrics.get('samples', 0)}",
+                  metrics)
+        print(f"  ML: Trained! CV accuracy={metrics.get('cv_accuracy', 0)*100:.1f}%")
+    else:
+        print(f"  ML: {metrics.get('status', 'unknown')}")
+
+
+def generate_report(actions: dict, state: dict, db: SQLiteStore) -> str:
+    """Generate a performance report."""
+    summary = db.get_summary()
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+    lines = [
+        "=" * 60,
+        f"  ALPHA ENGINE -- Auto-Tuner Report",
+        f"  {now}",
+        "=" * 60,
+        "",
+        f"  Portfolio: {summary['open_picks']} open, {summary['closed_picks']} closed",
+        f"  Win/Loss: {summary['won']}/{summary['lost']} "
+        f"(WR: {summary['win_rate']*100:.1f}%)",
+        "",
+    ]
+
+    # Strategy breakdown
+    active = [s for s, a in actions.items() if a["action"] == "ACTIVE"]
+    boosted = [s for s, a in actions.items() if a["action"] == "BOOST"]
+    probation = [s for s, a in actions.items() if a["action"] == "PROBATION"]
+    disabled = [s for s, a in actions.items() if a["action"] == "DISABLE"]
+    monitoring = [s for s, a in actions.items() if a["action"] == "MONITOR"]
+
+    lines.append(f"  Strategies: {len(active)} active, {len(boosted)} boosted, "
+                 f"{len(probation)} probation, {len(disabled)} disabled, "
+                 f"{len(monitoring)} monitoring")
+    lines.append("")
+
+    if boosted:
+        lines.append("  BOOSTED (increased allocation):")
+        for s in boosted:
+            lines.append(f"    + {s}: {actions[s]['reason']}")
+        lines.append("")
+
+    if probation:
+        lines.append("  PROBATION (warning zone):")
+        for s in probation:
+            lines.append(f"    ! {s}: {actions[s]['reason']}")
+        lines.append("")
+
+    if disabled:
+        lines.append("  DISABLED (stopped trading):")
+        for s in disabled:
+            lines.append(f"    X {s}: {actions[s]['reason']}")
+        lines.append("")
+
+    if active:
+        lines.append("  ACTIVE:")
+        for s in active:
+            stats = actions[s]["stats"]
+            lines.append(f"    {s}: WR={stats.get('win_rate', 0)*100:.0f}% "
+                         f"Sharpe={stats.get('sharpe', 0):.2f} "
+                         f"PF={stats.get('profit_factor', 0):.2f} "
+                         f"({stats.get('closed_picks', 0)} picks)")
+        lines.append("")
+
+    lines.append("=" * 60)
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
+# Public API (called by scanner or workflow)
+# ---------------------------------------------------------------------------
+
+def get_disabled_strategies() -> set[str]:
+    """Get set of currently disabled strategy names (for scanner to skip)."""
+    state = load_tuner_state()
+    return set(state.get("disabled_strategies", {}).keys())
+
+
+def get_boost_factors() -> dict[str, float]:
+    """Get boost factors for strategies (>1.0 means boosted)."""
+    state = load_tuner_state()
+    return {s: info.get("boost_factor", 1.0)
+            for s, info in state.get("boosted_strategies", {}).items()}
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+def main():
+    print("\nALPHA ENGINE -- Auto-Tuner")
+    print("-" * 40)
+
+    db = SQLiteStore()
+    ranker = MLSignalRanker()
+    state = load_tuner_state()
+
+    # Step 1: Evaluate all strategies
+    print("\n[1/3] Evaluating strategy performance...")
+    actions = evaluate_strategies(db, state)
+
+    # Step 2: Apply tuning actions
+    print("\n[2/3] Applying tuning actions...")
+    apply_actions(state, actions)
+
+    # Step 3: ML model training
+    print("\n[3/3] Checking ML model...")
+    maybe_train_ml(db, state, ranker)
+
+    # Generate and print report
+    report = generate_report(actions, state, db)
+    print(report)
+
+    # Save state
+    save_tuner_state(state)
+
+    # Save report to file
+    report_path = DATA_DIR / "tuner_report.txt"
+    with open(report_path, "w") as f:
+        f.write(report)
+
+    # Save performance snapshot as JSON (for dashboard consumption)
+    perf_snapshot = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "summary": db.get_summary(),
+        "strategy_actions": {s: {"action": a["action"], "reason": a["reason"]}
+                             for s, a in actions.items()},
+        "disabled_count": len(state.get("disabled_strategies", {})),
+        "boosted_count": len(state.get("boosted_strategies", {})),
+        "ml_trained": ranker.is_trained,
+    }
+    with open(DATA_DIR / "performance_snapshot.json", "w") as f:
+        json.dump(perf_snapshot, f, indent=2)
+
+    db.close()
+    print(f"\nTuner state saved to {TUNER_STATE_PATH}")
+
+
+if __name__ == "__main__":
+    main()
