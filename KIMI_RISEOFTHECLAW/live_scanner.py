@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v6.7
+KIMI Rise of the Claw - Live Market Scanner v6.8
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -111,6 +111,7 @@ REGIME_BIAS = {
     "rsi-divergence-scout":       "mean_rev",  # v6.4 — RSI divergence (regime-agnostic reversal)
     "crypto-funding-contrarian":  "mean_rev",  # v6.5 — funding rate contrarian (mean-rev in fear)
     "price-accel-scout":          "trend",     # v6.7 — CTA acceleration (trend regime only)
+    "adx-trend-scout":            "trend",     # v6.8 — ADX trend confirmation (trend regime)
 }
 
 # Symbols with high earnings-event risk — excluded within 3 days of earnings
@@ -667,6 +668,19 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v6.8 — ADX trend confirmation (Wilder ADX > 25 + DI+ > DI-)
+    "adx-trend-scout": {
+        "name": "ADX Trend Confirmation",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "ADXTrend",
+        # Liquid names where ADX-confirmed trends have strong follow-through
+        "symbols": [
+            "SPY", "QQQ", "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN",
+            "GOOGL", "TSLA", "COIN", "MSTR", "GLD", "TLT", "XLK", "XLF",
+            "BTC-USD", "ETH-USD",
         ],
     },
     # v6.7 — Price acceleration detector (CTA-style momentum jerk signal)
@@ -2153,6 +2167,66 @@ def signal_price_acceleration(symbol: str, df: pd.DataFrame, _all_data: dict, dr
     )
 
 
+def signal_adx_trend_filter(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """ADX Trend Confirmation — v6.8.
+    Only fires when the stock is in a high-ADX trending regime (ADX > 25).
+    Combines ADX strength with directional DI+ > DI- confirmation.
+    CTA-standard: Wilder (1978) ADX filter. AHL/Winton use ADX>20 as trend gate.
+    This is a TREND CONFIRMATION signal, not standalone — it requires:
+    1. Strong trend (ADX > 25)
+    2. Positive direction (DI+ > DI-)
+    3. Price above 20d SMA (momentum confirmation)
+    """
+    close = df["Close"]
+    high  = df["High"]  if "High"  in df.columns else close
+    low   = df["Low"]   if "Low"   in df.columns else close
+    if len(close) < 30:
+        return None, ""
+
+    # True Range
+    tr1 = high - low
+    tr2 = (high - close.shift(1)).abs()
+    tr3 = (low  - close.shift(1)).abs()
+    tr  = pd.concat([tr1, tr2, tr3], axis=1).max(axis=1)
+
+    # Directional movements
+    up   = high.diff()
+    down = -low.diff()
+    dm_plus  = up.where((up > down) & (up > 0), 0.0)
+    dm_minus = down.where((down > up) & (down > 0), 0.0)
+
+    # Smoothed averages (14-period Wilder smoothing)
+    period = 14
+    atr    = tr.ewm(alpha=1/period, adjust=False).mean()
+    di_p   = 100 * dm_plus.ewm(alpha=1/period,  adjust=False).mean() / atr.replace(0, np.nan)
+    di_m   = 100 * dm_minus.ewm(alpha=1/period, adjust=False).mean() / atr.replace(0, np.nan)
+    dx     = (100 * (di_p - di_m).abs() / (di_p + di_m).replace(0, np.nan)).fillna(0.0)
+    adx    = dx.ewm(alpha=1/period, adjust=False).mean()
+
+    adx_val  = float(adx.iloc[-1])
+    dip_val  = float(di_p.iloc[-1]) if not di_p.isna().iloc[-1] else 0.0
+    dim_val  = float(di_m.iloc[-1]) if not di_m.isna().iloc[-1] else 0.0
+
+    adx_threshold = max(25.0 - drought * 2.0, 18.0)  # ADX>25 default, loosens to 18 in drought
+
+    if adx_val < adx_threshold:
+        return None, ""   # not trending strongly enough
+
+    if dip_val <= dim_val:
+        return None, ""   # trend is downward
+
+    # Price above 20d SMA (momentum confirmation)
+    sma20 = float(close.rolling(20).mean().iloc[-1])
+    if float(close.iloc[-1]) < sma20 * 0.99:
+        return None, ""
+
+    return "BUY", (
+        f"ADX trend: {adx_val:.1f} (>{adx_threshold:.0f}), "
+        f"DI+={dip_val:.1f} > DI-={dim_val:.1f}, "
+        f"price above 20d SMA — strong uptrend confirmed"
+    )
+
+
 # Signal function registry
 SIGNAL_FUNCS = {
     # --- TIER 1: Academic-backed strategies ---
@@ -2203,6 +2277,8 @@ SIGNAL_FUNCS = {
     "crypto-funding-contrarian": signal_crypto_funding_contrarian,  # v6.5 new
     # v6.7 new
     "price-accel-scout":         signal_price_acceleration,          # v6.7 new
+    # v6.8 new
+    "adx-trend-scout":           signal_adx_trend_filter,            # v6.8 new
 }
 
 
@@ -3033,6 +3109,76 @@ def compute_intermarket_signals(data: dict) -> dict:
     return result
 
 
+def compute_trend_strength_composite(data: dict) -> dict:
+    """
+    v6.8: Aggregate ADX (Average Directional Index) across tracked stocks.
+    Returns a market-wide trend strength score.
+    High composite ADX = trending market (CTAs dominating)
+    Low composite ADX = choppy/ranging market (mean-reversion strategies win)
+    Returns: {
+        'avg_adx': float,       # average ADX across universe
+        'trending_pct': float,  # % stocks with ADX > 25
+        'signal': str,          # 'trending' / 'mixed' / 'choppy'
+        'strategy_bias': str,   # 'trend' / 'both' / 'mean_rev'
+    }
+    """
+    adx_values: list[float] = []
+    for sym, df_sym in data.items():
+        if isinstance(sym, str) and sym.startswith("__"):
+            continue
+        if not isinstance(df_sym, pd.DataFrame):
+            continue
+        if "High" not in df_sym.columns or "Low" not in df_sym.columns:
+            continue
+        close = df_sym["Close"]
+        high  = df_sym["High"]
+        low   = df_sym["Low"]
+        if len(close) < 30:
+            continue
+        try:
+            tr  = pd.concat([high - low,
+                              (high - close.shift(1)).abs(),
+                              (low  - close.shift(1)).abs()], axis=1).max(axis=1)
+            up   = high.diff()
+            down = -low.diff()
+            dm_p = up.where((up > down) & (up > 0), 0.0)
+            dm_m = down.where((down > up) & (down > 0), 0.0)
+            period = 14
+            atr    = tr.ewm(alpha=1/period, adjust=False).mean()
+            di_p   = 100 * dm_p.ewm(alpha=1/period, adjust=False).mean() / atr.replace(0, np.nan)
+            di_m   = 100 * dm_m.ewm(alpha=1/period, adjust=False).mean() / atr.replace(0, np.nan)
+            dx     = (100 * (di_p - di_m).abs() / (di_p + di_m).replace(0, np.nan)).fillna(0.0)
+            adx    = dx.ewm(alpha=1/period, adjust=False).mean()
+            v = float(adx.iloc[-1])
+            if not np.isnan(v) and v >= 0:
+                adx_values.append(v)
+        except Exception:
+            pass
+
+    if not adx_values:
+        return {"avg_adx": 20.0, "trending_pct": 50.0, "signal": "mixed", "strategy_bias": "both"}
+
+    avg_adx      = round(sum(adx_values) / len(adx_values), 1)
+    trending_pct = round(sum(1 for x in adx_values if x > 25) / len(adx_values) * 100, 1)
+
+    if avg_adx >= 30 or trending_pct >= 60:
+        signal        = "trending"
+        strategy_bias = "trend"
+    elif avg_adx <= 18 or trending_pct <= 30:
+        signal        = "choppy"
+        strategy_bias = "mean_rev"
+    else:
+        signal        = "mixed"
+        strategy_bias = "both"
+
+    return {
+        "avg_adx":       avg_adx,
+        "trending_pct":  trending_pct,
+        "signal":        signal,
+        "strategy_bias": strategy_bias,
+    }
+
+
 def compute_market_breadth(data: dict) -> dict:
     """
     Market Breadth Signal (v6.0): % of tracked stocks above 50d SMA.
@@ -3243,10 +3389,10 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v6.7")
-    print("  36 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v6.7 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v6.8")
+    print("  37 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v6.8 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
@@ -3477,6 +3623,15 @@ def run_scanner() -> int:
     else:
         print("  Cross-sectional ranks: insufficient data (< 3 symbols with 252d history)")
     data["__mom_ranks__"] = mom_ranks  # type: ignore[assignment]
+    # v6.8: Trend strength composite (ADX-based market regime)
+    print("Computing trend strength composite (ADX across universe)...")
+    trend_strength = compute_trend_strength_composite(data)
+    _ts_icons = {"trending": "📊", "mixed": "🔀", "choppy": "〰️"}
+    print(f"  {_ts_icons.get(trend_strength['signal'],'?')} Market trend: {trend_strength['signal'].upper()}"
+          f"  avg_ADX={trend_strength['avg_adx']:.1f}"
+          f"  {trend_strength['trending_pct']:.0f}% stocks trending"
+          f"  bias={trend_strength['strategy_bias']}")
+    data["__trend_strength__"] = trend_strength  # type: ignore[assignment]
     print()
 
     # -----------------------------------------------------------------------
@@ -4031,6 +4186,7 @@ def run_scanner() -> int:
     tournament["fearGreedIndex"]    = fng
     tournament["vixTermStructure"]  = data.get("__vix_term__", {})
     _cf = data.get("__crypto_funding__", {})
+    tournament["trendStrength"]      = data.get("__trend_strength__", {})
     tournament["cryptoFundingSentiment"] = {
         "signal": _cf.get("signal", "neutral"),
         "avg_rate": _cf.get("avg_rate", 0.0),

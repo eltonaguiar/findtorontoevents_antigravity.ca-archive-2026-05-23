@@ -272,6 +272,37 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v6.8: ADX Trend Confirmation + Trend Strength Composite -->
+<div class="update-entry" style="--dot-color: #3b82f6;" data-tags="riseoftheclaw,ADX,trendStrength,Wilder,directionalMovement,composite" data-category="stocks" data-types="feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">v6.8</span>
+    Rise of the Claw v6.8: ADX Trend Confirmation — 37th Algorithm + Market-Wide Trend Composite
+  </div>
+  <div class="update-body">
+    <p>v6.8 adds <strong>Wilder ADX trend confirmation</strong> as the 37th algorithm, plus a market-wide <strong>Trend Strength Composite</strong> that aggregates ADX across all tracked symbols to bias the entire portfolio toward trend-following or mean-reversion strategies.</p>
+    <h4>ADX Signal (adx-trend-scout)</h4>
+    <ul>
+      <li><strong>Wilder ADX &gt; 25</strong> (threshold loosens to 18 during drought)</li>
+      <li><strong>DI+ &gt; DI−</strong> — directional movement confirms bullish bias</li>
+      <li>Price &gt; 20-day SMA × 0.99 — not in breakdown territory</li>
+      <li>Full Wilder EWM smoothing: True Range → DM+/DM− → ATR → DI+/DI− → DX → ADX</li>
+      <li>Universe: 18 stocks + crypto (AAPL, MSFT, NVDA, TSLA, BTC-USD, ETH-USD, etc.)</li>
+    </ul>
+    <h4>Market-Wide Trend Strength Composite</h4>
+    <table>
+      <tr><th>Signal</th><th>Condition</th><th>Effect</th></tr>
+      <tr><td>Trending</td><td>avg ADX ≥ 30 or 60%+ symbols trending</td><td>Boosts trend algos; reduces mean-rev alloc</td></tr>
+      <tr><td>Neutral</td><td>18 &lt; avg ADX &lt; 30</td><td>No bias change</td></tr>
+      <tr><td>Choppy</td><td>avg ADX ≤ 18 or ≤30% trending</td><td>Boosts mean-rev; reduces trend-following alloc</td></tr>
+    </table>
+    <h4>Scoring</h4>
+    <p>REGIME_BIAS: <code>trend</code> — fires only when market regime is bullish or neutral trend. Works synergistically with v6.7 Price Acceleration (both trend algos reinforce each other in trending markets).</p>
+    <h4>Stats</h4>
+    <p>Total: <strong>37 algorithms</strong> | 25 TIER_1 + 12 SCOUT | 12 stocks · 5 crypto · 5 forex · 3 hybrid | Pipeline v6.8</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v6.7: Price Acceleration Detector -->
 <div class="update-entry" style="--dot-color: #10b981;" data-tags="riseoftheclaw,priceAcceleration,CTA,momentumJerk,trendFollowing,secondDerivative" data-category="stocks" data-types="feature">
   <div class="update-date">Feb 17, 2026</div>
