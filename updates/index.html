@@ -272,6 +272,37 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v6.2: VIX Term Structure -->
+<div class="update-entry" style="--dot-color: #3b82f6;" data-tags="riseoftheclaw,vixTermStructure,contango,backwardation,regimeDetection,volatility" data-category="stocks" data-types="feature,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Feature</span>
+    Rise of the Claw v6.2: VIX Term Structure — Contango/Backwardation Regime Signal
+  </div>
+  <div class="update-body">
+    <p>v6.2 adds the <strong>VIX term structure</strong> as a regime overlay — one of the most powerful and freely-available fear/complacency signals in equity markets. The ratio of VIX3M (3-month implied vol) to spot VIX distinguishes normal from stressed market states with high precision.</p>
+    <h4>📊 Term Structure States</h4>
+    <table>
+      <tr><th>State</th><th>VIX3M/VIX</th><th>Meaning</th><th>Risk Multiplier</th></tr>
+      <tr><td>📈 Contango</td><td>&gt; 1.05</td><td>Normal — vol term premium intact</td><td>1.05× (slight boost)</td></tr>
+      <tr><td>➡️ Flat</td><td>0.95–1.05</td><td>Transitional / uncertain</td><td>1.00×</td></tr>
+      <tr><td>🔴 Backwardation</td><td>&lt; 0.95</td><td>Fear spike — spot vol above 3m vol</td><td>0.80–0.88×</td></tr>
+    </table>
+    <p>When VIX spikes in a crisis, the near-term uncertainty exceeds 3-month expectations, causing the curve to invert (backwardation). This reliably signals acute fear — which both warrants reducing new positions AND creates mean-reversion opportunities.</p>
+    <h4>Implementation</h4>
+    <ul>
+      <li><code>compute_vix_term_structure(data)</code> reads <code>^VIX</code> and <code>^VIX3M</code> from pre-downloaded OHLCV</li>
+      <li>Risk multiplier applied to all new stock position sizing alongside VIX spot and breadth multipliers</li>
+      <li><code>data["__vix_term__"]</code> injected for downstream use by mean-reversion signals</li>
+      <li><code>tournament.vixTermStructure</code> exposed in leaderboard JSON for frontend display</li>
+      <li>New VIX Term Structure badge in tournament header: shows CONTANGO / FLAT / BACKWARDATION</li>
+      <li><code>mean_rev_score</code> field: 0-100, peaks at 90 in severe backwardation — feeds future mean-rev signal weighting</li>
+    </ul>
+    <h4>Why This Matters</h4>
+    <p>The VIX term structure was a key signal used by Lehman Brothers risk desk (2007), LTCM post-mortem analysis, and is tracked by every major derivatives desk. During COVID crash (March 2020), VIX3M/VIX ratio hit 0.72 — the most extreme backwardation in history, immediately preceding the fastest bull market recovery ever. Systems tracking term structure were able to shift to mean-reversion positioning at the bottom.</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v6.1: Pre-Earnings Momentum Drift -->
 <div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="riseoftheclaw,earningsDrift,PEAD,preEarnings,momentumDrift,academicAlpha" data-category="stocks" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>

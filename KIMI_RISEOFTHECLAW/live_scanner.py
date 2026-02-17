@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v6.1
+KIMI Rise of the Claw - Live Market Scanner v6.2
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -129,8 +129,8 @@ STOCKS_ETF = [
     # Sector ETFs
     "XLK", "XLF", "XLE", "XLV", "XLI", "ARKK",
     "SOXX", "XBI", "XRT", "JETS",
-    # Volatility instruments + VIX (market fear gauge)
-    "TQQQ", "LABU", "UVXY", "^VIX",
+    # Volatility instruments + VIX (market fear gauge) + VIX term structure
+    "TQQQ", "LABU", "UVXY", "^VIX", "^VIX3M",
     # Macro / commodities + DXY proxy (US Dollar Bullish ETF)
     "GLD", "SLV", "TLT", "HYG", "UUP",
     # Mega-cap tech
@@ -2478,6 +2478,69 @@ def detect_market_regime(data: dict) -> dict:
     return {"stock": stock_regime, "crypto": crypto_regime, "vix": round(vix_level, 2)}
 
 
+def compute_vix_term_structure(data: dict) -> dict:
+    """
+    v6.2: VIX term structure — contango vs backwardation regime signal.
+
+    VIX3M/VIX ratio:
+      > 1.05 → contango  (calm, implied vol rising with time — normal state)
+      0.95–1.05 → flat    (transition / uncertainty)
+      < 0.95 → backwardation (acute fear spike, VIX3M < spot — stress event)
+
+    Contango = market complacent → slight boost to trend-following signals
+    Backwardation = fear spike → reduce new positions, possible mean-reversion setup
+
+    Returns: {
+        'vix_spot': float,
+        'vix3m': float,
+        'term_ratio': float,   # vix3m / vix_spot
+        'term_signal': str,    # 'contango' / 'flat' / 'backwardation'
+        'risk_mult': float,    # 1.05 contango | 1.00 flat | 0.88 backwardation
+        'mean_rev_score': float,  # 0-100, higher in backwardation (fear = mean-rev opportunity)
+    }
+    """
+    vix_df  = data.get("^VIX")
+    vix3m_df = data.get("^VIX3M")
+
+    vix_spot = 20.0
+    vix3m    = 21.0   # default: slight contango
+
+    if vix_df is not None and len(vix_df) >= 1:
+        v = float(vix_df["Close"].iloc[-1])
+        if v > 0:
+            vix_spot = v
+    if vix3m_df is not None and len(vix3m_df) >= 1:
+        v3 = float(vix3m_df["Close"].iloc[-1])
+        if v3 > 0:
+            vix3m = v3
+
+    term_ratio = vix3m / vix_spot if vix_spot > 0 else 1.05
+
+    if term_ratio > 1.05:
+        term_signal = "contango"
+        risk_mult   = 1.05   # slight boost — calm markets reward momentum
+        mean_rev_score = 20.0
+    elif term_ratio < 0.95:
+        term_signal = "backwardation"
+        # Scale risk reduction by severity of inversion
+        severity    = max(0.0, min(1.0, (0.95 - term_ratio) / 0.15))  # 0-1 over 0.80-0.95 range
+        risk_mult   = round(0.88 + severity * (-0.08), 3)              # 0.80-0.88
+        mean_rev_score = round(60.0 + severity * 30.0, 1)             # 60-90 (strong fear = big mean-rev opp)
+    else:
+        term_signal = "flat"
+        risk_mult   = 1.00
+        mean_rev_score = 40.0
+
+    return {
+        "vix_spot":      round(vix_spot, 2),
+        "vix3m":         round(vix3m, 2),
+        "term_ratio":    round(term_ratio, 4),
+        "term_signal":   term_signal,
+        "risk_mult":     risk_mult,
+        "mean_rev_score": mean_rev_score,
+    }
+
+
 def compute_intermarket_signals(data: dict) -> dict:
     """
     Cross-asset intermarket signal computation (v5.3).
@@ -2748,10 +2811,10 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v6.1")
+    print("KIMI Rise of the Claw - Live Market Scanner v6.2")
     print("  32 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v6.1 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift")
+    print("  v6.2 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
@@ -2882,6 +2945,14 @@ def run_scanner() -> int:
     # Market regime detection
     regime = detect_market_regime(data)
     print(f"  Market regime — stocks: {regime['stock'].upper()}  crypto: {regime['crypto'].upper()}  VIX: {regime.get('vix', 'N/A')}")
+
+    # v6.2 — VIX term structure (contango/backwardation)
+    vix_term = compute_vix_term_structure(data)
+    _ts_emoji = {"contango": "📈", "flat": "➡️", "backwardation": "🔴"}
+    print(f"  VIX term structure — {_ts_emoji.get(vix_term['term_signal'], '?')} {vix_term['term_signal'].upper()}"
+          f"  VIX: {vix_term['vix_spot']:.1f}  VIX3M: {vix_term['vix3m']:.1f}"
+          f"  ratio: {vix_term['term_ratio']:.3f}  risk_mult: {vix_term['risk_mult']:.2f}")
+    data["__vix_term__"] = vix_term  # type: ignore[assignment]
     print()
 
     # -----------------------------------------------------------------------
@@ -3254,10 +3325,18 @@ def run_scanner() -> int:
     breadth_mult = float(breadth_data.get("alloc_mult", 1.0)) if isinstance(breadth_data, dict) else 1.0
     if breadth_mult < 1.0:
         vol_alloc_stock = int(vol_alloc_stock * breadth_mult)
+    # v6.2 VIX term structure multiplier — backwardation = reduce new positions
+    vix_term_data = data.get("__vix_term__", {})
+    vix_term_mult = float(vix_term_data.get("risk_mult", 1.0)) if isinstance(vix_term_data, dict) else 1.0
+    if vix_term_mult != 1.0:
+        vol_alloc_stock = int(vol_alloc_stock * vix_term_mult)
     if stock_bear:
         print(f"  VOLATILITY SCALE: stock regime BEAR — capping stock allocations to ${vol_alloc_stock:,}")
     if vix_stock_mult < 1.0:
         print(f"  VIX SCALE: VIX={vix_level:.1f} → stock alloc multiplier={vix_stock_mult:.2f}")
+    if vix_term_mult != 1.0:
+        _ts_sig = vix_term_data.get("term_signal", "flat")
+        print(f"  VIX TERM SCALE: {_ts_sig.upper()} (ratio={vix_term_data.get('term_ratio',1.0):.3f}) → alloc ×{vix_term_mult:.2f}")
     if crypto_bear:
         print(f"  VOLATILITY SCALE: crypto regime BEAR — capping crypto allocations to ${vol_alloc_crypto:,}")
 
@@ -3490,6 +3569,7 @@ def run_scanner() -> int:
     tournament["marketRegime"]      = regime
     tournament["signalConvergence"] = convergence[:10]
     tournament["fearGreedIndex"]    = fng
+    tournament["vixTermStructure"]  = data.get("__vix_term__", {})
 
     # ── Portfolio heat map — category concentration tracking ─────────
     cat_counts: dict[str, int] = {}

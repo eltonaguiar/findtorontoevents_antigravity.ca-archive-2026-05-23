@@ -129,6 +129,18 @@ async function loadTournament() {
                 leagueHtml += '&nbsp;&nbsp;<span style="font-size:11px;color:' + fngColor + ';">' +
                     fngIcon + ' Crypto F&G: <strong>' + fngVal + '</strong>/100 (' + fng.classification + ')</span>';
             }
+            // VIX Term Structure (v6.2)
+            if (t.vixTermStructure && t.vixTermStructure.term_signal) {
+                var vts = t.vixTermStructure;
+                var vtsColors = { contango: '#22c55e', flat: '#f59e0b', backwardation: '#ef4444' };
+                var vtsIcons  = { contango: '📈', flat: '➡️', backwardation: '🔴' };
+                var vtsColor = vtsColors[vts.term_signal] || '#8888aa';
+                var vtsIcon  = vtsIcons[vts.term_signal]  || '❓';
+                leagueHtml += '&nbsp;&nbsp;<span style="font-size:11px;color:' + vtsColor + ';">' +
+                    vtsIcon + ' VIX Term: <strong>' + vts.term_signal.toUpperCase() + '</strong>' +
+                    ' (' + (vts.vix_spot || '—') + '/' + (vts.vix3m || '—') + ')' +
+                    '</span>';
+            }
             // Portfolio heat map
             if (t.portfolioHeat) {
                 var heatParts = Object.entries(t.portfolioHeat).filter(function(e){ return e[1].picks > 0; }).map(function(e) {
