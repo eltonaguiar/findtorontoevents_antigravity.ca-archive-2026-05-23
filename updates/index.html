@@ -272,6 +272,51 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v7.9: Volume-Weighted RSI (VRSI) — Volume-Adjusted Momentum (46th Algorithm) -->
+<div class="update-entry" style="--dot-color: #34d399;" data-tags="riseoftheclaw,VRSI,volumeWeightedRSI,momentum,oversold,volumeAnalysis,RSI" data-category="stocks" data-types="feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">New Algo</span>
+    Rise of the Claw v7.9: Volume-Weighted RSI Reversal (46th Algorithm)
+  </div>
+  <div class="update-body">
+    <h4>New Algorithm: VRSI — Volume-Adjusted RSI Momentum</h4>
+    <p>Added <code>signal_volume_weighted_rsi()</code> — an enhancement of the classic RSI oscillator that weights each period's gain/loss contribution by its relative volume. High-volume moves get more weight, reducing noise from thin-volume price swings and making the oversold readings more reliable.</p>
+
+    <h4>Traditional RSI vs VRSI</h4>
+    <table>
+      <tr><th>Dimension</th><th>Standard RSI</th><th>VRSI</th></tr>
+      <tr><td>Period weighting</td><td>Equal weight</td><td>Volume-proportional</td></tr>
+      <tr><td>Oversold sensitivity</td><td>Any price swing</td><td>Only high-volume moves</td></tr>
+      <tr><td>False signals</td><td>Higher on thin volume</td><td>Filtered by volume gate</td></tr>
+      <tr><td>Institutional edge</td><td>None</td><td>Tracks smart money flows</td></tr>
+    </table>
+
+    <h4>Signal Logic</h4>
+    <ul>
+      <li>Each day's gain/loss × (today's volume / 14d avg volume)</li>
+      <li>Apply 14-period EWM to volume-weighted gains and losses</li>
+      <li>VRSI trough must have been &lt; 32 (confirmed oversold dip)</li>
+      <li>Current VRSI recovering above entry threshold (37)</li>
+      <li>Standard RSI not overbought (&lt; 65) as confirmation</li>
+      <li>Price above SMA50 × 0.97 (medium-term trend filter)</li>
+    </ul>
+
+    <h4>Divergence Signal</h4>
+    <p>The difference <code>VRSI − standardRSI</code> is reported in each signal. A strongly positive divergence (VRSI much higher than RSI) means the recovery is driven by above-average volume — a higher-quality signal than a standard RSI bounce.</p>
+
+    <h4>Algorithm Registration</h4>
+    <ul>
+      <li><strong>ID:</strong> <code>vrsi-scout</code> | Tier: SCOUT | Category: stock</li>
+      <li><strong>Symbols:</strong> 20 high-volume names where volume weighting adds most alpha</li>
+      <li><strong>Regime bias:</strong> mean_rev (works best in choppy/recovery markets)</li>
+    </ul>
+
+    <h4>System Status</h4>
+    <p>v7.9 · 46 algorithms · Scoring: Sortino+Sharpe (30%) + Win Rate (25%) + MaxDD (20%) + PF (15%) + Consistency (10%) + Regime (±5) + Walk-Fwd (±10)</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v7.8: Sector Breadth Thrust — McClellan Oscillator Proxy (45th Algorithm) -->
 <div class="update-entry" style="--dot-color: #f97316;" data-tags="riseoftheclaw,breadthThrust,McClellan,sectorBreadth,marketInternals,breadth,NedDavis" data-category="stocks" data-types="feature">
   <div class="update-date">Feb 17, 2026</div>

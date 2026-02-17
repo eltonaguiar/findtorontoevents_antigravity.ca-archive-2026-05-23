@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v7.8
+KIMI Rise of the Claw - Live Market Scanner v7.9
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -111,6 +111,7 @@ REGIME_BIAS = {
     "rsi-divergence-scout":       "mean_rev",  # v6.4 — RSI divergence (regime-agnostic reversal)
     "crypto-funding-contrarian":  "mean_rev",  # v6.5 — funding rate contrarian (mean-rev in fear)
     "price-accel-scout":          "trend",     # v6.7 — CTA acceleration (trend regime only)
+    "vrsi-scout":                 "mean_rev",  # v7.9 — VRSI reversal works best in choppy/recovery market
     "breadth-thrust-scout":       "both",      # v7.8 — breadth thrust works in recovery AND bull markets
     "dual-momentum-scout":        "trend",     # v7.7 — Antonacci GEM: absolute+relative momentum (trend regime)
     "hh-hl-scout":                "trend",     # v7.6 — HH/HL structure confirms uptrend
@@ -676,6 +677,19 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v7.9 — Volume-Weighted RSI: volume-adjusted momentum reversal
+    "vrsi-scout": {
+        "name": "Volume-Weighted RSI Reversal",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "VolumeWeightedRSI",
+        # High-volume stocks where volume weighting adds most signal
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL", "TSLA",
+            "SPY", "QQQ", "IWM", "COIN", "MSTR", "NFLX", "SOFI", "SQ",
+            "JPM", "BAC", "UBER", "SHOP",
         ],
     },
     # v7.8 — Sector Breadth Thrust: McClellan oscillator proxy
@@ -2283,6 +2297,87 @@ def signal_breadth_thrust(symbol: str, df: pd.DataFrame, all_data: dict, drought
     )
 
 
+def signal_volume_weighted_rsi(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v7.9: Volume-Weighted RSI (VRSI) — volume-adjusted momentum reversal.
+
+    Traditional RSI treats every bar equally regardless of volume. VRSI weights
+    each bar's price change contribution by its relative volume, so high-volume
+    moves have more impact on the oscillator. This reduces false signals on
+    thin-volume price swings and amplifies high-conviction directional moves.
+
+    Signal logic:
+    - VRSI crosses from oversold territory (<30) back above entry threshold (35-38)
+    - Standard RSI is NOT also overbought (acts as confirmation)
+    - Price above SMA50 (medium-term trend filter)
+    - Recent VRSI trough must be below 32 (confirmed oversold dip)
+    """
+    if len(df) < 30:
+        return None, "insufficient history"
+
+    close = df["Close"]
+    volume = df["Volume"].astype(float)
+
+    # Volume-Weighted RSI computation
+    # Each period's gain/loss is multiplied by its volume relative to 14-bar avg volume
+    avg_vol_14 = volume.rolling(14).mean()
+    vol_weight = (volume / avg_vol_14.replace(0, np.nan)).fillna(1.0)
+
+    delta = close.diff()
+    gain_raw  = delta.clip(lower=0)
+    loss_raw  = (-delta.clip(upper=0))
+
+    # Weight each day's gain/loss by volume
+    gain_wt = gain_raw * vol_weight
+    loss_wt = loss_raw * vol_weight
+
+    # Apply 14-period EMA (Wilder smoothing via EWM)
+    avg_gain_vw = gain_wt.ewm(com=13, adjust=False).mean()
+    avg_loss_vw = loss_wt.ewm(com=13, adjust=False).mean()
+
+    rs_vw    = avg_gain_vw / avg_loss_vw.replace(0, np.nan)
+    vrsi     = 100 - 100 / (1 + rs_vw)
+
+    # Also compute standard RSI for confirmation
+    avg_gain_std = gain_raw.ewm(com=13, adjust=False).mean()
+    avg_loss_std = loss_raw.ewm(com=13, adjust=False).mean()
+    rs_std       = avg_gain_std / avg_loss_std.replace(0, np.nan)
+    rsi_std      = 100 - 100 / (1 + rs_std)
+
+    if len(vrsi.dropna()) < 5:
+        return None, "VRSI warmup"
+
+    vrsi_now  = float(vrsi.iloc[-1])
+    rsi_now   = float(rsi_std.iloc[-1])
+
+    # Recent trough: lowest VRSI over past 5 bars must have been oversold
+    vrsi_trough = float(vrsi.iloc[-5:].min())
+    oversold_floor = 32 - drought * 1    # 32 → ~28 over 4 drought steps
+    if vrsi_trough > oversold_floor:
+        return None, f"no oversold dip: VRSI trough {vrsi_trough:.1f} > {oversold_floor:.0f}"
+
+    # Current VRSI must be recovering above entry threshold
+    entry_thresh = max(32.0, 37.0 - drought * 1.0)
+    if vrsi_now < entry_thresh:
+        return None, f"VRSI still below entry: {vrsi_now:.1f} < {entry_thresh:.0f}"
+
+    # Standard RSI confirmation: not overbought (prevents chasing)
+    if rsi_now > 65:
+        return None, f"standard RSI overbought: {rsi_now:.1f}"
+
+    # Medium-term trend filter: price above SMA50
+    sma50 = float(close.rolling(50).mean().iloc[-1])
+    sma50_floor = max(0.93, 0.97 - drought * 0.01)
+    if close.iloc[-1] < sma50 * sma50_floor:
+        return None, f"price below SMA50×{sma50_floor:.2f}"
+
+    divergence = vrsi_now - rsi_now  # positive = volume-weighted signal stronger
+    return "BUY", (
+        f"VRSI: {vrsi_trough:.1f}→{vrsi_now:.1f} (trough→now)"
+        f" · stdRSI={rsi_now:.1f} · div={divergence:+.1f}"
+    )
+
+
 def signal_vwap_reclaim(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """
     v7.4: VWAP Reclaim — institutional accumulation completion signal.
@@ -3079,6 +3174,8 @@ SIGNAL_FUNCS = {
     "dual-momentum-scout":       signal_dual_momentum,               # v7.7 new
     # v7.8 new
     "breadth-thrust-scout":      signal_breadth_thrust,              # v7.8 new
+    # v7.9 new
+    "vrsi-scout":                signal_volume_weighted_rsi,         # v7.9 new
 }
 
 
@@ -4266,10 +4363,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v7.8")
-    print("  45 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v7.8 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v7.9")
+    print("  46 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v7.9 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
