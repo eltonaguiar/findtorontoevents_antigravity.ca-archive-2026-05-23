@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v9.2
+KIMI Rise of the Claw - Live Market Scanner v9.3
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -5135,11 +5135,15 @@ def ingest_to_rapid_validation(closed_picks: list) -> dict:
 
 def detect_market_regime(data: dict) -> dict:
     """
-    Fast market regime detection from fetched OHLCV data.
-    Returns: {'stock': 'bull'/'bear'/'neutral', 'crypto': 'bull'/'bear'/'neutral', 'vix': float}
+    v9.3 Fast market regime detection from fetched OHLCV data.
+    Returns: {'stock': str, 'crypto': str, 'btc_dominance': str, 'vix': float}
 
-    Stock regime: SPY 20d volatility + 200d SMA position + VIX confirmation
-    Crypto regime: BTC 30d return + 20d volatility
+    Stock regime : SPY 20d vol + 200d SMA + 50d SMA (v9.3) + VIX confirmation
+    Crypto regime: BTC 30d return + 20d vol (unchanged)
+    BTC dominance: BTC/ETH 20d relative performance ratio (v9.3, Baur & Dimpfl 2018)
+      'defensive' → BTC outperforming ETH by >2% (capital fleeing alts, risk-off)
+      'risk_on'   → ETH outperforming BTC by >2% (alt-season rotation)
+      'neutral'   → within ±2%
     VIX levels: <15 complacency | 15-25 normal | 25-30 elevated | >30 fear | >40 extreme fear
     """
     # VIX fear gauge (CBOE Volatility Index — fetched via yfinance as ^VIX)
@@ -5148,39 +5152,58 @@ def detect_market_regime(data: dict) -> dict:
     if vix_df is not None and len(vix_df) >= 1:
         vix_level = float(vix_df["Close"].iloc[-1])
 
-    # Stock regime — SPY 200d SMA + 20d vol + VIX confirmation
+    # Stock regime — SPY 200d SMA + 50d SMA (v9.3) + 20d vol + VIX confirmation
     stock_regime = "neutral"
     spy_df = data.get("SPY")
     if spy_df is not None and len(spy_df) >= 210:
-        spy_ret = spy_df["Close"].pct_change()
-        vol_20 = float(spy_ret.rolling(20).std().iloc[-1]) * 100  # daily % volatility
-        sma200 = float(spy_df["Close"].rolling(200).mean().iloc[-1])
-        current = float(spy_df["Close"].iloc[-1])
+        spy_ret  = spy_df["Close"].pct_change()
+        vol_20   = float(spy_ret.rolling(20).std().iloc[-1]) * 100  # daily % vol
+        sma200   = float(spy_df["Close"].rolling(200).mean().iloc[-1])
+        sma50    = float(spy_df["Close"].rolling(50).mean().iloc[-1])
+        current  = float(spy_df["Close"].iloc[-1])
         above_200 = current > sma200
-        # VIX confirmation: high VIX overrides bull reading, very high forces bear
+        above_50  = current > sma50
+        # VIX crisis override — hard bear when fear is extreme
         if vix_level > 35:
-            stock_regime = "bear"  # VIX crisis level — always bear
+            stock_regime = "bear"
         elif vix_level > 25:
-            stock_regime = "neutral" if above_200 else "bear"  # elevated fear
-        elif vol_20 < 1.2 and above_200 and vix_level < 22:
+            stock_regime = "neutral" if above_200 else "bear"
+        elif vol_20 < 1.2 and above_200 and above_50 and vix_level < 22:
+            # v9.3: tighter bull — must be above BOTH 50d and 200d SMA
             stock_regime = "bull"
         elif vol_20 > 2.0 or not above_200:
             stock_regime = "bear"
+        # else neutral: above 200 but below 50, or vol in 1.2–2.0 range
 
-    # Crypto regime
+    # Crypto regime (absolute) + BTC/ETH dominance ratio (v9.3)
     crypto_regime = "neutral"
+    btc_dominance = "neutral"   # 'risk_on' | 'defensive' | 'neutral'
     btc_df = data.get("BTC-USD")
     eth_df = data.get("ETH-USD")
-    if btc_df is not None and len(btc_df) >= 30:
-        btc_ret_30 = float(btc_df["Close"].iloc[-1] / btc_df["Close"].iloc[-30] - 1)
+    if btc_df is not None and len(btc_df) >= 22:
+        btc_ret_20 = float(btc_df["Close"].iloc[-1] / btc_df["Close"].iloc[-21] - 1)
+        btc_ret_30 = float(btc_df["Close"].iloc[-1] / btc_df["Close"].iloc[-30] - 1) if len(btc_df) >= 30 else btc_ret_20
         btc_vol    = float(btc_df["Close"].pct_change().rolling(20).std().iloc[-1]) * 100
+        # v9.3: BTC/ETH dominance ratio — detects capital rotation between BTC and alts
+        if eth_df is not None and len(eth_df) >= 22:
+            eth_ret_20 = float(eth_df["Close"].iloc[-1] / eth_df["Close"].iloc[-21] - 1)
+            dom_ratio  = (1 + btc_ret_20) / (1 + eth_ret_20) if (1 + eth_ret_20) != 0 else 1.0
+            if dom_ratio > 1.02:
+                btc_dominance = "defensive"  # BTC outperforming → risk-off, alts under pressure
+            elif dom_ratio < 0.98:
+                btc_dominance = "risk_on"    # ETH outperforming → capital rotating to alts
         eth_ret_30 = float(eth_df["Close"].iloc[-1] / eth_df["Close"].iloc[-30] - 1) if eth_df is not None and len(eth_df) >= 30 else 0
         if btc_ret_30 > 0.10 or eth_ret_30 > 0.15:
             crypto_regime = "bull"
         elif btc_ret_30 < -0.15 or btc_vol > 4.5:
             crypto_regime = "bear"
 
-    return {"stock": stock_regime, "crypto": crypto_regime, "vix": round(vix_level, 2)}
+    return {
+        "stock":         stock_regime,
+        "crypto":        crypto_regime,
+        "btc_dominance": btc_dominance,   # v9.3 new: 'risk_on' | 'defensive' | 'neutral'
+        "vix":           round(vix_level, 2),
+    }
 
 
 def compute_vix_term_structure(data: dict) -> dict:
@@ -5777,9 +5800,9 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v9.2")
+    print("KIMI Rise of the Claw - Live Market Scanner v9.3")
     print("  59 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v9.2 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  v9.3 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
     print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | CMF | WhaleProxy | CalEffect | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
@@ -5910,7 +5933,7 @@ def run_scanner() -> int:
 
     # Market regime detection
     regime = detect_market_regime(data)
-    print(f"  Market regime — stocks: {regime['stock'].upper()}  crypto: {regime['crypto'].upper()}  VIX: {regime.get('vix', 'N/A')}")
+    print(f"  Market regime — stocks: {regime['stock'].upper()}  crypto: {regime['crypto'].upper()}  BTC-dom: {regime.get('btc_dominance', 'neutral').upper()}  VIX: {regime.get('vix', 'N/A')}")
 
     # v6.2 — VIX term structure (contango/backwardation)
     vix_term = compute_vix_term_structure(data)

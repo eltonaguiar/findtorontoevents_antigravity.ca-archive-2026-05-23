@@ -272,6 +272,35 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v9.3: Regime v2 — BTC Dominance Ratio + SMA50 -->
+<div class="update-entry" style="--dot-color: #06b6d4;" data-tags="riseoftheclaw,regimeDetection,BTCdominance,SMA50,cryptoRegime,marketRegime,HMM,VIXproxy" data-category="stocks" data-types="improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-improvement">Enhancement</span>
+    Rise of the Claw v9.3: Regime v2 — BTC Dominance Ratio + SMA50 Guard
+  </div>
+  <div class="update-body">
+    <p>Upgraded <code>detect_market_regime()</code> with two improvements derived from ML regime detection research (Baur &amp; Dimpfl 2018; Hamilton 1989 HMM validation).</p>
+    <h4>Change 1: BTC/ETH Dominance Ratio</h4>
+    <p>New <code>btc_dominance</code> field in the regime dict tracks relative performance between BTC and ETH over 20 days:</p>
+    <ul>
+      <li><code>defensive</code> — BTC outperforming ETH by &gt;2%: capital fleeing alts into BTC (risk-off crypto rotation)</li>
+      <li><code>risk_on</code> — ETH outperforming BTC by &gt;2%: alt-season rotation underway</li>
+      <li><code>neutral</code> — within ±2% relative performance</li>
+    </ul>
+    <p>This is exactly the dominance signal used in <code>signal_altcoin_season_rotation()</code> but now computed at the regime level so all crypto strategies can reference it. Live reading today: <strong>defensive</strong> (BTC strongly outperforming ETH, ratio = 1.16).</p>
+    <h4>Change 2: SMA50 Tighter Bull Condition</h4>
+    <p>Bull stock regime now requires SPY above <em>both</em> the 50-day and 200-day SMA (previously only 200d). This prevents declaring "bull" during slow recoveries where price is still below the medium-term trend — matching the VIX-proxy thresholds validated in the research agent's live test.</p>
+    <table>
+      <tr><th>Field</th><th>Values</th><th>Source</th></tr>
+      <tr><td>stock</td><td>bull / neutral / bear</td><td>SPY SMA50+SMA200+vol+VIX</td></tr>
+      <tr><td>crypto</td><td>bull / neutral / bear</td><td>BTC 30d return + vol</td></tr>
+      <tr><td>btc_dominance (new)</td><td>risk_on / defensive / neutral</td><td>BTC/ETH 20d ratio</td></tr>
+      <tr><td>vix</td><td>float</td><td>^VIX last close</td></tr>
+    </table>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v9.2: Calendar Effect Crypto (59th Algorithm) -->
 <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,calendarEffect,crypto,weekendEffect,monthStart,quarterStart,BTC,ETH,SOL,seasonalAnomaly" data-category="stocks" data-types="feature">
   <div class="update-date">Feb 17, 2026</div>
