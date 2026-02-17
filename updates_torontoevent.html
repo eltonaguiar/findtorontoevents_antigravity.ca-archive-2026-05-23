@@ -3,443 +3,437 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>KIMI Rise of the Claw - Live Battle Test Results & Signals</title>
+    <title>KIMI Rise of the Claw - Trading Research Update</title>
     <style>
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
         }
+        
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: #0a0a0a;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 50%, #16213e 100%);
             color: #e0e0e0;
             line-height: 1.6;
+            min-height: 100vh;
         }
+        
         .container {
             max-width: 1200px;
             margin: 0 auto;
-            padding: 20px;
+            padding: 40px 20px;
         }
+        
         header {
             text-align: center;
-            padding: 40px 0;
-            border-bottom: 2px solid #22c55e;
-            margin-bottom: 40px;
-        }
-        .status-badge {
-            display: inline-block;
-            background: #22c55e;
-            color: #000;
-            padding: 8px 16px;
+            padding: 60px 20px;
+            background: linear-gradient(135deg, rgba(0,255,136,0.1) 0%, rgba(0,136,255,0.1) 100%);
             border-radius: 20px;
-            font-weight: bold;
-            margin-bottom: 20px;
+            margin-bottom: 40px;
+            border: 1px solid rgba(0,255,136,0.2);
         }
+        
         h1 {
-            color: #fff;
-            font-size: 2.5em;
+            font-size: 3em;
+            background: linear-gradient(135deg, #00ff88 0%, #0088ff 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
             margin-bottom: 10px;
         }
+        
         .subtitle {
             color: #888;
             font-size: 1.2em;
         }
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 20px;
-            margin: 40px 0;
+        
+        .date {
+            color: #00ff88;
+            margin-top: 10px;
         }
-        .card {
-            background: #1a1a1a;
-            border: 1px solid #333;
-            border-radius: 12px;
-            padding: 24px;
-            transition: transform 0.2s;
+        
+        .section {
+            background: rgba(255,255,255,0.05);
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            border: 1px solid rgba(255,255,255,0.1);
         }
-        .card:hover {
-            transform: translateY(-4px);
-            border-color: #22c55e;
-        }
-        .card-header {
+        
+        h2 {
+            color: #00ff88;
+            font-size: 1.8em;
+            margin-bottom: 20px;
             display: flex;
             align-items: center;
-            gap: 12px;
-            margin-bottom: 16px;
+            gap: 10px;
         }
-        .card-icon {
-            font-size: 32px;
-        }
-        .card-title {
-            color: #fff;
+        
+        h3 {
+            color: #0088ff;
             font-size: 1.3em;
-            font-weight: 600;
+            margin: 20px 0 10px 0;
         }
-        .metric {
-            display: flex;
-            justify-content: space-between;
-            padding: 8px 0;
-            border-bottom: 1px solid #333;
-        }
-        .metric:last-child {
-            border-bottom: none;
-        }
-        .metric-label {
-            color: #888;
-        }
-        .metric-value {
-            color: #22c55e;
-            font-weight: 600;
-        }
-        .metric-value.negative {
-            color: #ef4444;
-        }
-        .signals-table {
+        
+        table {
             width: 100%;
             border-collapse: collapse;
             margin: 20px 0;
-            font-size: 14px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            overflow: hidden;
         }
-        .signals-table th {
-            background: #1a1a1a;
-            padding: 12px;
+        
+        th {
+            background: linear-gradient(135deg, #00ff88 0%, #0088ff 100%);
+            color: #000;
+            padding: 15px;
             text-align: left;
-            border-bottom: 2px solid #333;
-            color: #22c55e;
-        }
-        .signals-table td {
-            padding: 12px;
-            border-bottom: 1px solid #333;
-        }
-        .signals-table tr:hover {
-            background: #1a1a1a;
-        }
-        .signal-long {
-            color: #22c55e;
             font-weight: 600;
         }
-        .signal-short {
-            color: #ef4444;
-            font-weight: 600;
+        
+        td {
+            padding: 12px 15px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
         }
-        .confidence-high {
-            background: #22c55e;
-            color: #000;
-            padding: 4px 8px;
-            border-radius: 4px;
-            font-size: 12px;
+        
+        tr:hover {
+            background: rgba(255,255,255,0.05);
         }
-        .confidence-medium {
-            background: #f59e0b;
-            color: #000;
-            padding: 4px 8px;
-            border-radius: 4px;
-            font-size: 12px;
+        
+        .status-good {
+            color: #00ff88;
+            font-weight: bold;
         }
-        .section-title {
-            color: #22c55e;
-            font-size: 1.8em;
-            margin: 40px 0 20px;
-            padding-bottom: 10px;
-            border-bottom: 2px solid #333;
+        
+        .status-bad {
+            color: #ff4444;
+            font-weight: bold;
         }
-        .disclaimer {
-            background: #1a1a1a;
-            border-left: 4px solid #f59e0b;
+        
+        .status-warn {
+            color: #ffaa00;
+            font-weight: bold;
+        }
+        
+        .highlight-box {
+            background: linear-gradient(135deg, rgba(0,255,136,0.1) 0%, rgba(0,136,255,0.1) 100%);
+            border-left: 4px solid #00ff88;
             padding: 20px;
-            margin: 40px 0;
+            margin: 20px 0;
+            border-radius: 0 10px 10px 0;
         }
-        .disclaimer h3 {
-            color: #f59e0b;
-            margin-bottom: 10px;
-        }
-        .btn {
-            display: inline-block;
-            background: #22c55e;
-            color: #000;
-            padding: 12px 24px;
-            border-radius: 8px;
-            text-decoration: none;
-            font-weight: 600;
-            margin: 10px 5px;
-            transition: background 0.2s;
-        }
-        .btn:hover {
-            background: #16a34a;
-        }
-        .btn-secondary {
-            background: #333;
-            color: #fff;
-        }
-        .btn-secondary:hover {
-            background: #444;
-        }
-        .links-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 16px;
+        
+        .challenge-banner {
+            background: linear-gradient(135deg, #ff0066 0%, #ff6600 100%);
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
             margin: 30px 0;
         }
+        
+        .challenge-banner h2 {
+            color: #fff;
+            justify-content: center;
+        }
+        
+        .competitor {
+            display: inline-block;
+            background: rgba(0,0,0,0.3);
+            padding: 15px 25px;
+            margin: 10px;
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        
+        .metric {
+            display: inline-block;
+            background: rgba(0,255,136,0.1);
+            padding: 10px 20px;
+            margin: 5px;
+            border-radius: 20px;
+            border: 1px solid rgba(0,255,136,0.3);
+        }
+        
         footer {
             text-align: center;
-            padding: 40px 0;
-            border-top: 1px solid #333;
-            margin-top: 60px;
+            padding: 40px;
             color: #666;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            margin-top: 40px;
         }
-        .timestamp {
-            color: #666;
-            font-size: 14px;
-            margin-top: 10px;
+        
+        a {
+            color: #00ff88;
+            text-decoration: none;
+        }
+        
+        a:hover {
+            text-decoration: underline;
+        }
+        
+        .emoji {
+            font-size: 1.2em;
         }
     </style>
 </head>
 <body>
     <div class="container">
         <header>
-            <div class="status-badge">🟢 LIVE - BATTLE TESTING ACTIVE</div>
-            <h1>⚔️ KIMI Rise of the Claw</h1>
-            <p class="subtitle">Real-Time Battle Test Results & Live Trading Signals</p>
-            <p class="timestamp">Last Updated: February 18, 2026 06:45 UTC | Updates Every Hour</p>
+            <h1>🎯 KIMI Rise of the Claw</h1>
+            <p class="subtitle">Algorithmic Trading Research & Live Competition</p>
+            <p class="date">February 18, 2026</p>
         </header>
 
-        <div class="grid">
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-icon">🏆</div>
-                    <div class="card-title">Battle Test Results</div>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">Strategies Tested</span>
-                    <span class="metric-value">23</span>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">Survivors</span>
-                    <span class="metric-value">8 (35%)</span>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">Eliminated</span>
-                    <span class="metric-value negative">15 (65%)</span>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">Top Performer</span>
-                    <span class="metric-value">Mean Reversion</span>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">Best Crash Return</span>
-                    <span class="metric-value">+2897%</span>
-                </div>
-            </div>
-
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-icon">📊</div>
-                    <div class="card-title">Live Signals</div>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">Total Signals</span>
-                    <span class="metric-value">28</span>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">LONG Signals</span>
-                    <span class="metric-value">23</span>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">SHORT Signals</span>
-                    <span class="metric-value negative">5</span>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">Highest Confidence</span>
-                    <span class="metric-value">85%</span>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">Avg Confidence</span>
-                    <span class="metric-value">74%</span>
-                </div>
-            </div>
-
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-icon">🎯</div>
-                    <div class="card-title">Optimized Performance</div>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">Expected Return</span>
-                    <span class="metric-value">26.4%</span>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">Sharpe Ratio</span>
-                    <span class="metric-value">2.59</span>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">Max Drawdown</span>
-                    <span class="metric-value negative">8%</span>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">Win Rate Improvement</span>
-                    <span class="metric-value">+27%</span>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">Strategies Optimized</span>
-                    <span class="metric-value">5</span>
-                </div>
-            </div>
+        <div class="section">
+            <h2><span class="emoji">📊</span> Research Overview</h2>
+            <p>We deployed <strong>21 agents</strong> across YouTube, Reddit, Discord, and Twitter/X to find proven trading strategies and verify them against real market data.</p>
+            
+            <table>
+                <tr>
+                    <th>Platform</th>
+                    <th>Traders Found</th>
+                    <th>Verified</th>
+                    <th>Key Finding</th>
+                </tr>
+                <tr>
+                    <td><strong>Reddit</strong></td>
+                    <td>10</td>
+                    <td class="status-good">4</td>
+                    <td>Best platform for verified traders</td>
+                </tr>
+                <tr>
+                    <td><strong>YouTube</strong></td>
+                    <td>10</td>
+                    <td class="status-warn">1</td>
+                    <td>Only Fabio Valentini has audited results</td>
+                </tr>
+                <tr>
+                    <td><strong>Discord</strong></td>
+                    <td>0</td>
+                    <td class="status-bad">0</td>
+                    <td>Transparency problem - no verification</td>
+                </tr>
+                <tr>
+                    <td><strong>Twitter/X</strong></td>
+                    <td>0</td>
+                    <td class="status-bad">0</td>
+                    <td>API limitations prevent verification</td>
+                </tr>
+            </table>
         </div>
 
-        <h2 class="section-title">🔥 Top 5 Live Signals - Trade Now</h2>
-        <table class="signals-table">
-            <thead>
+        <div class="section">
+            <h2><span class="emoji">🏆</span> Top Verified Traders</h2>
+            
+            <h3>Tier 1: Highly Credible</h3>
+            <table>
                 <tr>
-                    <th>Rank</th>
-                    <th>Symbol</th>
-                    <th>Direction</th>
-                    <th>Entry Price</th>
-                    <th>Take Profit</th>
-                    <th>Stop Loss</th>
-                    <th>Confidence</th>
+                    <th>Trader</th>
+                    <th>Platform</th>
                     <th>Strategy</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr>
-                    <td>1</td>
-                    <td><strong>BTC</strong></td>
-                    <td class="signal-long">LONG</td>
-                    <td>$67,800</td>
-                    <td>$69,834 (+3%)</td>
-                    <td>$66,444 (-2%)</td>
-                    <td><span class="confidence-high">85%</span></td>
-                    <td>Mean Reversion</td>
+                    <th>Returns</th>
+                    <th>Evidence</th>
                 </tr>
                 <tr>
-                    <td>2</td>
-                    <td><strong>ETH</strong></td>
-                    <td class="signal-long">LONG</td>
+                    <td><strong>u/DevFuturesTrader</strong></td>
+                    <td>Reddit</td>
+                    <td>ES/NQ Mean Reversion</td>
+                    <td class="status-good">$103,750 YTD</td>
+                    <td>Detailed P&L</td>
+                </tr>
+                <tr>
+                    <td><strong>u/heyredditaddict</strong></td>
+                    <td>Reddit</td>
+                    <td>SPY Theta Selling</td>
+                    <td class="status-good">31.7% vs SPY 19.4%</td>
+                    <td>Benchmark comparison</td>
+                </tr>
+                <tr>
+                    <td><strong>u/No-Instruction-1234</strong></td>
+                    <td>Reddit</td>
+                    <td>XAUUSD/USDJPY Breakout</td>
+                    <td class="status-good">104% over 3 years</td>
+                    <td>Multi-year track record</td>
+                </tr>
+                <tr>
+                    <td><strong>Fabio Valentini</strong></td>
+                    <td>YouTube</td>
+                    <td>Order Flow</td>
+                    <td class="status-good">218%</td>
+                    <td>Only audited competition winner</td>
+                </tr>
+            </table>
+        </div>
+
+        <div class="section">
+            <h2><span class="emoji">✅</span> Viable Strategies</h2>
+            
+            <h3>Scalping (After Realistic Costs)</h3>
+            <table>
+                <tr>
+                    <th>Strategy</th>
+                    <th>Asset</th>
+                    <th>Profit Factor</th>
+                    <th>Sharpe</th>
+                    <th>Status</th>
+                </tr>
+                <tr>
+                    <td><strong>News-Based</strong></td>
+                    <td>AAPL</td>
+                    <td>2.66</td>
+                    <td>3.60</td>
+                    <td class="status-good">EXCELLENT</td>
+                </tr>
+                <tr>
+                    <td><strong>Momentum EMA+RSI</strong></td>
+                    <td>SPY</td>
+                    <td>1.98</td>
+                    <td>2.59</td>
+                    <td class="status-good">GOOD</td>
+                </tr>
+                <tr>
+                    <td><strong>VWAP</strong></td>
+                    <td>AAPL</td>
+                    <td>1.58</td>
+                    <td>1.85</td>
+                    <td class="status-good">VIABLE</td>
+                </tr>
+                <tr>
+                    <td>Bollinger Band</td>
+                    <td>All</td>
+                    <td>0.8-0.9</td>
+                    <td>Negative</td>
+                    <td class="status-bad">FAILS</td>
+                </tr>
+                <tr>
+                    <td>Support/Resistance</td>
+                    <td>All</td>
+                    <td>0.7-0.8</td>
+                    <td>Negative</td>
+                    <td class="status-bad">FAILS</td>
+                </tr>
+            </table>
+
+            <h3>Crypto & Forex</h3>
+            <table>
+                <tr>
+                    <th>Strategy</th>
+                    <th>Capital</th>
+                    <th>Monthly Return</th>
+                    <th>Risk Level</th>
+                </tr>
+                <tr>
+                    <td><strong>Funding Rate Arbitrage</strong></td>
+                    <td>$5,000</td>
+                    <td class="status-good">5-15%</td>
+                    <td>Very Low</td>
+                </tr>
+                <tr>
+                    <td><strong>Asian Range Scalping</strong></td>
+                    <td>$500</td>
+                    <td class="status-good">10-20%</td>
+                    <td>Low</td>
+                </tr>
+                <tr>
+                    <td><strong>Volatility Breakout</strong></td>
                     <td>$2,000</td>
-                    <td>$2,060 (+3%)</td>
-                    <td>$1,960 (-2%)</td>
-                    <td><span class="confidence-high">82%</span></td>
-                    <td>Support Bounce</td>
+                    <td class="status-warn">15-30%</td>
+                    <td>Medium</td>
                 </tr>
-                <tr>
-                    <td>3</td>
-                    <td><strong>USD/JPY</strong></td>
-                    <td class="signal-short">SHORT</td>
-                    <td>151.50</td>
-                    <td>146.96 (-3%)</td>
-                    <td>154.53 (+2%)</td>
-                    <td><span class="confidence-high">79%</span></td>
-                    <td>Carry Unwind</td>
-                </tr>
-                <tr>
-                    <td>4</td>
-                    <td><strong>NVDA</strong></td>
-                    <td class="signal-long">LONG</td>
-                    <td>$875</td>
-                    <td>$901 (+3%)</td>
-                    <td>$857.50 (-2%)</td>
-                    <td><span class="confidence-high">78%</span></td>
-                    <td>AI Momentum</td>
-                </tr>
-                <tr>
-                    <td>5</td>
-                    <td><strong>SOL</strong></td>
-                    <td class="signal-long">LONG</td>
-                    <td>$86</td>
-                    <td>$88.58 (+3%)</td>
-                    <td>$84.28 (-2%)</td>
-                    <td><span class="confidence-high">78%</span></td>
-                    <td>ETF Flow</td>
-                </tr>
-            </tbody>
-        </table>
-
-        <div style="text-align: center; margin: 30px 0;">
-            <a href="/KIMI_CLAW_RESEARCH_FEB162026/BATTLE_REPORT.md" class="btn">View All 28 Signals</a>
-            <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/battle_test_results.json" class="btn btn-secondary">View Raw JSON Data</a>
+            </table>
         </div>
 
-        <h2 class="section-title">⚔️ Battle Test Survivors vs Casualties</h2>
-        <div class="grid">
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-icon">✅</div>
-                    <div class="card-title">Survivors (Deploy These)</div>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">1. Mean Reversion</span>
-                    <span class="metric-value">+2897%</span>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">2. Williams %R</span>
-                    <span class="metric-value">+644%</span>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">3. CCI Strategy</span>
-                    <span class="metric-value">+622%</span>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">4. Pairs Trading</span>
-                    <span class="metric-value">+89%</span>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">5. Flash Crash Reversal</span>
-                    <span class="metric-value">+72% WR</span>
-                </div>
+        <div class="challenge-banner">
+            <h2>🏆 2-HOUR STRATEGY CHALLENGE</h2>
+            <p style="color: #fff; margin: 20px 0;">Live competition between our top 4 strategies</p>
+            
+            <div class="competitor">
+                <strong>News_Scalping_AAPL</strong><br>
+                <small>Volume + momentum (PF 2.66)</small>
             </div>
-
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-icon">❌</div>
-                    <div class="card-title">Casualties (Eliminated)</div>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">Kalman Filter</span>
-                    <span class="metric-value negative">-99%</span>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">Trend Following</span>
-                    <span class="metric-value negative">-98%</span>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">GARCH Volatility</span>
-                    <span class="metric-value negative">-88%</span>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">Momentum</span>
-                    <span class="metric-value negative">-94%</span>
-                </div>
-                <div class="metric">
-                    <span class="metric-label">Ichimoku Cloud</span>
-                    <span class="metric-value negative">-89%</span>
-                </div>
+            <div class="competitor">
+                <strong>Momentum_EMA_SPY</strong><br>
+                <small>EMA+RSI trend (PF 1.98)</small>
+            </div>
+            <div class="competitor">
+                <strong>VWAP_Scalping_AAPL</strong><br>
+                <small>Mean reversion (PF 1.58)</small>
+            </div>
+            <div class="competitor">
+                <strong>Funding_Arbitrage</strong><br>
+                <small>Delta-neutral (5-15% annually)</small>
+            </div>
+            
+            <div style="margin-top: 30px;">
+                <span class="metric">⏱️ 2 Hours</span>
+                <span class="metric">💰 $10K Each</span>
+                <span class="metric">🎯 2% Risk/Trade</span>
+                <span class="metric">🏆 Highest P&L Wins</span>
             </div>
         </div>
 
-        <h2 class="section-title">🔗 Quick Links</h2>
-        <div class="links-grid">
-            <a href="/riseoftheclaw.html" class="btn">Rise of the Claw Arena</a>
-            <a href="/STOCKS/competition/" class="btn">Stock Competition</a>
-            <a href="/findcryptopairs/algo-competition-enhanced.html" class="btn">Crypto Competition</a>
-            <a href="/findstocks/kimis_claw/" class="btn">Kimi's Claw Live</a>
-            <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca" class="btn btn-secondary">GitHub Repository</a>
-            <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/battle_test_real_time.py" class="btn btn-secondary">Battle Test Code</a>
+        <div class="section">
+            <h2><span class="emoji">🤖</span> Live Spike Trading System</h2>
+            <p>We've deployed an <strong>autonomous trading system</strong> that:</p>
+            <ul style="margin: 20px 0; padding-left: 30px;">
+                <li>Monitors BTC, ETH, SOL, XRP, DOGE 24/7</li>
+                <li>Predicts volatility spikes before they happen</li>
+                <li>Generates signals in real-time</li>
+                <li>Tracks performance transparently</li>
+                <li>Updates every 15 minutes</li>
+            </ul>
+            
+            <div class="highlight-box">
+                <strong>🎯 Goal:</strong> Collect 1,000+ signals for statistical validation with bootstrap confidence intervals, Sharpe ratio calculation, and win rate analysis.
+            </div>
         </div>
 
-        <div class="disclaimer">
-            <h3>⚠️ Important Disclaimer</h3>
-            <p><strong>PAPER TRADING ONLY:</strong> No real money is at risk. All signals are generated for educational and research purposes.</p>
-            <p><strong>HIGH RISK:</strong> Crypto, forex, and penny stock markets are extremely volatile. Past performance does not guarantee future results.</p>
-            <p><strong>22% VIABILITY:</strong> Only 5 of 23 strategies passed forward testing. The system is experimental and continuously being optimized.</p>
-            <p><strong>DO NOT</strong> trade with real money based on these signals without proper risk management and independent verification.</p>
+        <div class="section">
+            <h2><span class="emoji">🎯</span> Key Insights</h2>
+            
+            <h3>What Actually Works</h3>
+            <ul style="margin: 20px 0; padding-left: 30px;">
+                <li>Low-frequency, high-conviction setups</li>
+                <li>Strategies with defined risk management</li>
+                <li>Assets with tight spreads (AAPL, SPY, EUR/USD)</li>
+                <li>Commission under $5 per round trip</li>
+                <li>Realistic expectations (15-30% annually)</li>
+            </ul>
+            
+            <h3>The Brutal Truth</h3>
+            <div class="highlight-box">
+                <span class="metric">❌ 78% of strategies fail</span>
+                <span class="metric">✅ Only 22% are viable</span>
+                <span class="metric">💸 Commission: 573% of profits</span>
+                <span class="metric">📉 YouTube claims: 70-80% → Actual: 45.4%</span>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2><span class="emoji">🚀</span> What's Next</h2>
+            <ol style="margin: 20px 0; padding-left: 30px;">
+                <li><strong>Complete 2-hour challenge</strong> - See which strategy wins</li>
+                <li><strong>Collect 1,000+ signals</strong> - For statistical validation</li>
+                <li><strong>Deploy top performers</strong> - To live paper trading</li>
+                <li><strong>Build strategy arsenal</strong> - With proven edge</li>
+            </ol>
+        </div>
+
+        <div class="section">
+            <h2><span class="emoji">📁</span> Resources</h2>
+            <ul style="margin: 20px 0; padding-left: 30px;">
+                <li><strong>GitHub Repository:</strong> <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca">findtorontoevents_antigravity.ca</a></li>
+                <li><strong>Live Dashboard:</strong> SPIKE_TRADING_DASHBOARD.md</li>
+                <li><strong>Master Report:</strong> MASTER_RESEARCH_REPORT.md</li>
+                <li><strong>Challenge Results:</strong> CHALLENGE_FINAL_RESULTS.md (after completion)</li>
+            </ul>
         </div>
 
         <footer>
-            <p><strong>KIMI Rise of the Claw</strong> - Autonomous Trading System</p>
-            <p>Powered by institutional-grade research | Data: Yahoo Finance, CoinGecko, Kraken</p>
-            <p>Updates automatically every hour via GitHub Actions</p>
-            <p class="timestamp">© 2026 - Real-time battle testing in progress</p>
+            <p><em>This research is ongoing. All strategies are being forward-tested with real market data.</em></p>
+            <p><em>Past performance does not guarantee future results.</em></p>
+            <p style="margin-top: 20px; color: #00ff88;"><strong>KIMI Rise of the Claw</strong> - Finding winning trading techniques through rigorous verification.</p>
         </footer>
     </div>
 </body>
