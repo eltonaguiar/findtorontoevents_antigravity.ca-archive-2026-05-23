@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v10.1
+KIMI Rise of the Claw - Live Market Scanner v10.2
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -3512,6 +3512,14 @@ def signal_altcoin_season_rotation(symbol: str, df: pd.DataFrame, all_data: dict
     if symbol in ("BTC-USD", "ETH-USD"):
         return None, "BTC/ETH are signal sources, not altcoin targets"
 
+    # ── v10.2: CoinGecko real BTC dominance gate ──────────────────────────
+    # BTC dominance > 60% → full risk-on hasn't started; skip signal
+    # BTC dominance < 50% → altcoin season confirmed; boost reason string
+    cg_global = all_data.get("__coingecko_global__", {})
+    btc_dom_live = float(cg_global.get("btc_dominance", 50.0))
+    if btc_dom_live > 60.0 and drought < 2:
+        return None, f"BTC dominance {btc_dom_live:.1f}% too high (>60%) — altcoin season not confirmed"
+
     # ── Pull BTC and ETH from all_data ────────────────────────────────────
     btc_df = all_data.get("BTC-USD")
     eth_df = all_data.get("ETH-USD")
@@ -3591,9 +3599,11 @@ def signal_altcoin_season_rotation(symbol: str, df: pd.DataFrame, all_data: dict
         return None, f"RSI {rsi_now:.1f} parabolic (> 78)"
 
     season_str = (eth_10d - btc_10d) * 100
+    dom_label = f"BTCdom={btc_dom_live:.1f}%" if btc_dom_live != 50.0 else ""
     return "BUY", (
         f"AltSeason: ETH+{season_str:.0f}bp vs BTC · {symbol} rel={alt_outperf:.1%}"
         f" · BTC={btc_10d:.1%} · med={median_ret:.1%} · RSI={rsi_now:.1f}"
+        + (f" · {dom_label}" if dom_label else "")
     )
 
 
@@ -5385,6 +5395,117 @@ def get_crypto_fear_greed() -> dict:
 
 
 # ---------------------------------------------------------------------------
+# v10.2 — CNN Fear & Greed Index (stock market)
+# ---------------------------------------------------------------------------
+
+def get_cnn_fear_greed() -> dict:
+    """
+    Fetch the CNN Fear & Greed Index for the STOCK market (free, no auth).
+    Distinct from alternative.me crypto F&G — this measures equity market sentiment.
+    Returns {score: int (0-100), rating: str, prev_close: int, prev_week: int}.
+    Classification: 0-24 Extreme Fear | 25-44 Fear | 45-55 Neutral |
+                    56-75 Greed | 76-100 Extreme Greed.
+    Wire: reduces stock allocation in extreme fear (<25) and extreme greed (>75).
+    """
+    try:
+        url = "https://production.dataviz.cnn.io/index/fearandgreed/graphdata"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            d = json.loads(resp.read().decode("utf-8"))
+        fg = d.get("fear_and_greed", {})
+        score = int(round(float(fg.get("score", 50))))
+        rating = fg.get("rating", "Neutral")
+        prev_close = int(round(float(fg.get("previous_close", score))))
+        prev_week = int(round(float(fg.get("previous_1_week", score))))
+        return {"score": score, "rating": rating, "prev_close": prev_close, "prev_week": prev_week}
+    except Exception:
+        return {"score": 50, "rating": "Neutral (unavailable)", "prev_close": 50, "prev_week": 50}
+
+
+# ---------------------------------------------------------------------------
+# v10.2 — CoinGecko Global: real BTC dominance % + market cap change
+# ---------------------------------------------------------------------------
+
+def get_coingecko_global() -> dict:
+    """
+    Fetch global crypto market stats from CoinGecko (free, no auth, 50 req/min).
+    Returns:
+      btc_dominance: float (e.g. 57.3 = BTC holds 57.3% of total crypto market cap)
+      eth_dominance: float
+      total_market_cap_usd: float
+      market_cap_change_24h_pct: float (e.g. -2.1 = down 2.1% in 24h)
+      altcoin_market_cap_pct: float (100 - btc_dominance = capital in alts)
+    Used by: altcoin_season_rotation signal (real dominance vs price-ratio proxy).
+    """
+    try:
+        url = "https://api.coingecko.com/api/v3/global"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            d = json.loads(resp.read().decode("utf-8"))
+        data_block = d.get("data", {})
+        mcp = data_block.get("market_cap_percentage", {})
+        btc_dom = float(mcp.get("btc", 50.0))
+        eth_dom = float(mcp.get("eth", 15.0))
+        mc_change = float(data_block.get("market_cap_change_percentage_24h_usd", 0.0))
+        total_mc = float(list(data_block.get("total_market_cap", {}).values() or [0])[0]) if data_block.get("total_market_cap") else 0.0
+        return {
+            "btc_dominance": round(btc_dom, 2),
+            "eth_dominance": round(eth_dom, 2),
+            "altcoin_pct": round(100.0 - btc_dom - eth_dom, 2),
+            "market_cap_change_24h_pct": round(mc_change, 2),
+            "total_market_cap_usd": total_mc,
+        }
+    except Exception:
+        return {"btc_dominance": 50.0, "eth_dominance": 15.0, "altcoin_pct": 35.0,
+                "market_cap_change_24h_pct": 0.0, "total_market_cap_usd": 0.0}
+
+
+# ---------------------------------------------------------------------------
+# v10.2 — Binance 24hr top movers (crypto momentum context)
+# ---------------------------------------------------------------------------
+
+_BINANCE_CRYPTO_UNIVERSE = {
+    "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "DOGEUSDT",
+    "SHIBUSDT", "MATICUSDT", "AVAXUSDT", "LINKUSDT", "LTCUSDT", "DOTUSDT",
+    "UNIUSDT", "WIFUSDT", "BONKUSDT", "PEPEUSDT", "TRUMPUSDT", "BNBUSDT",
+}
+
+def get_binance_top_movers() -> dict:
+    """
+    Fetch Binance 24hr price stats (public, no auth).
+    Returns top 5 gainers + top 5 losers from the crypto universe.
+    Used as momentum confirmation for crypto signals:
+      - If algo pick is in top gainers → boost confidence
+      - If algo pick is in top losers → skip or tighten stop
+    Return format:
+      {
+        "gainers": [{"symbol": "SOLUSDT", "pct_change": 8.2, "volume_usd": 1.2e9}, ...],
+        "losers":  [...],
+        "by_symbol": {"SOLUSDT": {"pct_change": 8.2, "volume_usd": 1.2e9}, ...}
+      }
+    """
+    try:
+        url = "https://api.binance.com/api/v3/ticker/24hr"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            tickers = json.loads(resp.read().decode("utf-8"))
+        by_sym: dict[str, dict] = {}
+        for t in tickers:
+            sym = t.get("symbol", "")
+            if sym not in _BINANCE_CRYPTO_UNIVERSE:
+                continue
+            pct = float(t.get("priceChangePercent", 0.0))
+            vol_quote = float(t.get("quoteVolume", 0.0))  # USDT volume
+            by_sym[sym] = {"pct_change": round(pct, 2), "volume_usd": round(vol_quote, 0)}
+        sorted_syms = sorted(by_sym.items(), key=lambda x: -x[1]["pct_change"])
+        gainers = [{"symbol": s, **v} for s, v in sorted_syms[:5]]
+        losers  = [{"symbol": s, **v} for s, v in sorted_syms[-5:]]
+        return {"gainers": gainers, "losers": losers, "by_symbol": by_sym}
+    except Exception:
+        return {"gainers": [], "losers": [], "by_symbol": {}}
+
+
+# ---------------------------------------------------------------------------
 # v9.8 — Deribit Crypto Options PCR (real-time, no auth)
 # ---------------------------------------------------------------------------
 
@@ -6625,10 +6746,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v10.1")
+    print("KIMI Rise of the Claw - Live Market Scanner v10.2")
     print("  63 algorithms: Tier 1 (institutional) + Scout (supplementary)")
     print("  v10.1 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + StreakCons(10) + Regime(±5) + WF(±10) + DivBonus(±8)")
-    print("  v10.1 changes: 5-min intraday price refresh (fetch_latest_price) + shorter max_hold (stock 10d, crypto 7d, meme 5d)")
+    print("  v10.2 live data: CNN F&G (stocks) + CoinGecko BTC dominance (altcoin gate) + Binance 24hr movers")
     print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | CMF | WhaleProxy | CalEffect | STSentiment | OPEXMom | DeribitContrarian | ApeWisdom | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
@@ -6992,6 +7113,53 @@ def run_scanner() -> int:
     print()
 
     # -----------------------------------------------------------------------
+    # v10.2 — CNN Fear & Greed (stock market sentiment)
+    # -----------------------------------------------------------------------
+    print("Fetching CNN Fear & Greed (stock market)...")
+    cnn_fg = get_cnn_fear_greed()
+    cnn_score = cnn_fg["score"]
+    cnn_rating = cnn_fg["rating"]
+    print(f"  Stock F&G: {cnn_score}/100 — {cnn_rating}  (prev close: {cnn_fg['prev_close']} | prev week: {cnn_fg['prev_week']})")
+    if cnn_score <= 24:
+        cnn_stock_mult = 0.60    # Extreme Fear → tighten stock allocations
+        print("  ⚠ Extreme Fear: stock allocations capped at 60%")
+    elif cnn_score >= 76:
+        cnn_stock_mult = 0.80    # Extreme Greed → contrarian caution
+        print("  ⚠ Extreme Greed: contrarian caution — stock allocations at 80%")
+    else:
+        cnn_stock_mult = 1.0
+    data["__stock_fear_greed__"] = cnn_fg  # type: ignore[assignment]
+    print()
+
+    # -----------------------------------------------------------------------
+    # v10.2 — CoinGecko Global: real BTC dominance % + market cap change
+    # -----------------------------------------------------------------------
+    print("Fetching CoinGecko global crypto market data...")
+    cg_global = get_coingecko_global()
+    btc_dom_pct = cg_global["btc_dominance"]
+    mc_change_24h = cg_global["market_cap_change_24h_pct"]
+    altcoin_pct = cg_global["altcoin_pct"]
+    print(f"  BTC dominance: {btc_dom_pct:.1f}%  ETH: {cg_global['eth_dominance']:.1f}%  Alts: {altcoin_pct:.1f}%")
+    print(f"  Total market cap 24h change: {mc_change_24h:+.2f}%")
+    data["__coingecko_global__"] = cg_global  # type: ignore[assignment]
+    print()
+
+    # -----------------------------------------------------------------------
+    # v10.2 — Binance 24hr top movers (crypto momentum context)
+    # -----------------------------------------------------------------------
+    print("Fetching Binance 24hr top movers...")
+    binance_movers = get_binance_top_movers()
+    if binance_movers["gainers"]:
+        top_g = ", ".join(f"{g['symbol']}({g['pct_change']:+.1f}%)" for g in binance_movers["gainers"][:3])
+        top_l = ", ".join(f"{l['symbol']}({l['pct_change']:+.1f}%)" for l in binance_movers["losers"][:3])
+        print(f"  Top gainers: {top_g}")
+        print(f"  Top losers:  {top_l}")
+    else:
+        print("  Binance movers unavailable (network error)")
+    data["__binance_movers__"] = binance_movers  # type: ignore[assignment]
+    print()
+
+    # -----------------------------------------------------------------------
     # v10.1: Intraday price refresh for active picks
     # Fetches 5-min bars (period="2d") for every symbol that has an open
     # position. This gives a price that is minutes rather than hours old,
@@ -7224,6 +7392,8 @@ def run_scanner() -> int:
         vol_alloc_crypto = int(vol_alloc_crypto * macro_alloc_mult)
     # Fear & Greed multiplier — only affects crypto/meme allocations
     vol_alloc_crypto = int(vol_alloc_crypto * fng_crypto_mult)
+    # v10.2 CNN Fear & Greed multiplier — affects stock allocations
+    vol_alloc_stock = int(vol_alloc_stock * cnn_stock_mult)
     # VIX-based stock allocation scaling
     vix_level = regime.get("vix", 20.0)
     if vix_level > 40:

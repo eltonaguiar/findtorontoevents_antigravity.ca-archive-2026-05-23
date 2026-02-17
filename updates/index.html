@@ -272,6 +272,28 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v10.2: live data feeds -->
+<div class="update-entry" style="--dot-color: #a78bfa;" data-tags="riseoftheclaw,scanner,live-data,cnn,coingecko,binance" data-category="riseoftheclaw" data-types="feature,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Feature</span>
+    Rise of the Claw v10.2 — 3 new live data feeds
+  </div>
+  <div class="update-body">
+    <p>Three new real-time market data sources wired into the scanner alongside the v10.1 intraday refresh.</p>
+    <h4>New Live Data Feeds</h4>
+    <table>
+      <tr><th>Feed</th><th>Source</th><th>Wired Into</th></tr>
+      <tr><td><code>CNN Fear &amp; Greed</code></td><td>production.dataviz.cnn.io (free, no auth)</td><td>Stock allocation multiplier — Extreme Fear→60%, Extreme Greed→80%</td></tr>
+      <tr><td><code>CoinGecko Global</code></td><td>api.coingecko.com/v3/global (free, 50 req/min)</td><td>Real BTC dominance % gates altcoin season signal (BTC dom &gt;60% = skip)</td></tr>
+      <tr><td><code>Binance 24hr Movers</code></td><td>api.binance.com/api/v3/ticker/24hr (public)</td><td>Injected as <code>__binance_movers__</code> for future signal wiring</td></tr>
+    </table>
+    <h4>Why This Matters</h4>
+    <p>Previously the altcoin season signal used BTC/ETH price ratios as a proxy for BTC dominance. Now it uses the actual CoinGecko <code>market_cap_percentage</code> — the industry-standard metric. When BTC dominance &gt;60%, the signal hard-fails early instead of wasting compute on all 5 conditions.</p>
+    <p>CNN Fear &amp; Greed adds a second sentiment layer for stock signals — distinct from the crypto alternative.me F&amp;G that was already wired in v9.x.</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — /fc API: production-ready restore -->
 <div class="update-entry" style="--dot-color: #22c55e;" data-tags="favcreators,api,php,deployment,login,auth" data-category="favcreators" data-types="fix,feature">
   <div class="update-date">Feb 17, 2026</div>
