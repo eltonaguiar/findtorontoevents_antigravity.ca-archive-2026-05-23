@@ -45,11 +45,16 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class Config:
-    """Trading configuration - Canada compatible"""
-    # Exchange selection (set ONE as primary)
-    PRIMARY_EXCHANGE: str = os.getenv('PRIMARY_EXCHANGE', 'COINBASE')  # COINBASE, KRAKEN, KUCOIN
+    """Trading configuration - Canada compatible with FREE data sources"""
+    # Exchange selection (set ONE as primary, or use FREE_DATA for no API keys)
+    PRIMARY_EXCHANGE: str = os.getenv('PRIMARY_EXCHANGE', 'FREE_DATA')  # FREE_DATA, COINBASE, KRAKEN, KUCOIN
     
-    # API Keys (use environment variables for security)
+    # FREE Data Source API Keys (provided - no exchange account needed!)
+    COINGECKO_API_KEY: str = os.getenv('COINGECKO_API_KEY', 'CG-gYjRbGZZoUcGe8LwAxsXxjeT')
+    CRYPTOCOMPARE_API_KEY: str = os.getenv('CRYPTOCOMPARE_API_KEY', '25ed315527a9858bdbeefa30084e4e22ec4e619c2d617059cfef2f8be8ecc67c')
+    CURRENCY_LAYER_API_KEY: str = os.getenv('CURRENCY_LAYER_API_KEY', 'd7ea1ac2fe1deb49ed6f8e07c882b341')
+    
+    # Exchange API Keys (optional - use if you have them)
     COINBASE_API_KEY: str = os.getenv('COINBASE_API_KEY', '')
     COINBASE_SECRET: str = os.getenv('COINBASE_SECRET', '')
     
@@ -349,6 +354,244 @@ class DataFetcher:
             logger.error(f"Error fetching 24h stats for {symbol}: {e}")
         
         return None
+
+# ============================================================================
+# FREE DATA FETCHER (No Exchange Account Required!)
+# ============================================================================
+
+class FreeDataFetcher:
+    """
+    Fetch market data from FREE sources - no exchange API keys needed!
+    Uses CoinGecko, CryptoCompare, and other free APIs
+    """
+    
+    def __init__(self, config: Config):
+        self.config = config
+        self.coingecko_key = config.COINGECKO_API_KEY
+        self.cryptocompare_key = config.CRYPTOCOMPARE_API_KEY
+        
+        # CoinGecko API (free tier: 10-30 calls/minute)
+        self.coingecko_url = "https://api.coingecko.com/api/v3"
+        
+        # CryptoCompare API (free tier: 100k calls/month)
+        self.cryptocompare_url = "https://min-api.cryptocompare.com/data"
+        
+        # Coin symbol mapping
+        self.symbol_to_id = {
+            'BTC-USD': 'bitcoin',
+            'ETH-USD': 'ethereum',
+            'SOL-USD': 'solana',
+            'ADA-USD': 'cardano',
+            'DOT-USD': 'polkadot',
+            'XRP-USD': 'ripple',
+            'DOGE-USD': 'dogecoin',
+            'AVAX-USD': 'avalanche-2',
+            'MATIC-USD': 'matic-network',
+            'LINK-USD': 'chainlink'
+        }
+    
+    def _get_coin_id(self, symbol: str) -> str:
+        """Convert symbol to CoinGecko coin ID"""
+        return self.symbol_to_id.get(symbol, symbol.lower().replace('-', ''))
+    
+    def get_ticker(self, symbol: str) -> Dict:
+        """Get current price and 24h stats from CoinGecko (FREE)"""
+        try:
+            coin_id = self._get_coin_id(symbol)
+            
+            # CoinGecko API - completely free, no key required for basic calls
+            url = f"{self.coingecko_url}/coins/markets"
+            params = {
+                'vs_currency': 'usd',
+                'ids': coin_id,
+                'order': 'market_cap_desc',
+                'sparkline': 'false',
+                'price_change_percentage': '24h'
+            }
+            
+            # Add API key if available (increases rate limits)
+            if self.coingecko_key and self.coingecko_key != 'CG-gYjRbGZZoUcGe8LwAxsXxjeT':
+                params['x_cg_demo_api_key'] = self.coingecko_key
+            
+            response = requests.get(url, params=params, timeout=10)
+            data = response.json()
+            
+            if data and len(data) > 0:
+                coin = data[0]
+                return {
+                    'symbol': symbol,
+                    'price': float(coin['current_price']),
+                    'price_change': float(coin.get('price_change_percentage_24h', 0)),
+                    'volume_24h': float(coin['total_volume']),
+                    'market_cap': float(coin['market_cap']),
+                    'high_24h': float(coin.get('high_24h', coin['current_price'])),
+                    'low_24h': float(coin.get('low_24h', coin['current_price'])),
+                    'timestamp': datetime.now().isoformat(),
+                    'source': 'coingecko'
+                }
+        
+        except Exception as e:
+            logger.warning(f"CoinGecko failed for {symbol}: {e}, trying CryptoCompare...")
+        
+        # Fallback to CryptoCompare
+        try:
+            symbol_base = symbol.split('-')[0]
+            url = f"{self.cryptocompare_url}/price"
+            params = {
+                'fsym': symbol_base,
+                'tsyms': 'USD',
+                'api_key': self.cryptocompare_key
+            }
+            
+            response = requests.get(url, params=params, timeout=10)
+            data = response.json()
+            
+            if 'USD' in data:
+                # Get 24h stats
+                histo_url = f"{self.cryptocompare_url}/histoday"
+                histo_params = {
+                    'fsym': symbol_base,
+                    'tsym': 'USD',
+                    'limit': 1,
+                    'api_key': self.cryptocompare_key
+                }
+                histo_response = requests.get(histo_url, params=histo_params, timeout=10)
+                histo_data = histo_response.json()
+                
+                price = float(data['USD'])
+                change_pct = 0
+                volume = 0
+                
+                if histo_data.get('Data') and len(histo_data['Data']) > 1:
+                    today = histo_data['Data'][-1]
+                    yesterday = histo_data['Data'][-2]
+                    change_pct = ((today['close'] - yesterday['close']) / yesterday['close']) * 100
+                    volume = float(today['volumeto'])
+                
+                return {
+                    'symbol': symbol,
+                    'price': price,
+                    'price_change': change_pct,
+                    'volume_24h': volume,
+                    'timestamp': datetime.now().isoformat(),
+                    'source': 'cryptocompare'
+                }
+        
+        except Exception as e:
+            logger.error(f"Both free APIs failed for {symbol}: {e}")
+        
+        return None
+    
+    def get_klines(self, symbol: str, days: int = 30) -> pd.DataFrame:
+        """Get historical OHLCV data from CoinGecko (FREE)"""
+        try:
+            coin_id = self._get_coin_id(symbol)
+            
+            url = f"{self.coingecko_url}/coins/{coin_id}/market_chart"
+            params = {
+                'vs_currency': 'usd',
+                'days': str(days),
+                'interval': 'daily'
+            }
+            
+            if self.coingecko_key and self.coingecko_key != 'CG-gYjRbGZZoUcGe8LwAxsXxjeT':
+                params['x_cg_demo_api_key'] = self.coingecko_key
+            
+            response = requests.get(url, params=params, timeout=15)
+            data = response.json()
+            
+            if 'prices' in data and len(data['prices']) > 0:
+                # Create DataFrame from prices
+                prices_df = pd.DataFrame(data['prices'], columns=['timestamp', 'close'])
+                prices_df['timestamp'] = pd.to_datetime(prices_df['timestamp'], unit='ms')
+                
+                # Get market caps and volumes
+                if 'market_caps' in data:
+                    mc_df = pd.DataFrame(data['market_caps'], columns=['timestamp', 'market_cap'])
+                    prices_df = prices_df.merge(mc_df, on='timestamp', how='left')
+                
+                if 'total_volumes' in data:
+                    vol_df = pd.DataFrame(data['total_volumes'], columns=['timestamp', 'volume'])
+                    prices_df = prices_df.merge(vol_df, on='timestamp', how='left')
+                
+                # Estimate OHLC from close prices
+                prices_df['open'] = prices_df['close'].shift(1)
+                prices_df['high'] = prices_df[['open', 'close']].max(axis=1) * 1.01
+                prices_df['low'] = prices_df[['open', 'close']].min(axis=1) * 0.99
+                
+                # Fill first row
+                prices_df.loc[0, 'open'] = prices_df.loc[0, 'close']
+                prices_df.loc[0, 'high'] = prices_df.loc[0, 'close'] * 1.01
+                prices_df.loc[0, 'low'] = prices_df.loc[0, 'close'] * 0.99
+                
+                return prices_df[['timestamp', 'open', 'high', 'low', 'close', 'volume']].dropna()
+        
+        except Exception as e:
+            logger.warning(f"CoinGecko history failed for {symbol}: {e}")
+        
+        # Fallback to CryptoCompare
+        try:
+            symbol_base = symbol.split('-')[0]
+            url = f"{self.cryptocompare_url}/histoday"
+            params = {
+                'fsym': symbol_base,
+                'tsym': 'USD',
+                'limit': days,
+                'api_key': self.cryptocompare_key
+            }
+            
+            response = requests.get(url, params=params, timeout=15)
+            data = response.json()
+            
+            if data.get('Data'):
+                df = pd.DataFrame(data['Data'])
+                df['timestamp'] = pd.to_datetime(df['time'], unit='s')
+                df = df.rename(columns={
+                    'open': 'open',
+                    'high': 'high',
+                    'low': 'low',
+                    'close': 'close',
+                    'volumeto': 'volume'
+                })
+                return df[['timestamp', 'open', 'high', 'low', 'close', 'volume']]
+        
+        except Exception as e:
+            logger.error(f"Both free APIs failed for {symbol} history: {e}")
+        
+        return pd.DataFrame()
+    
+    def get_24h_stats(self, symbol: str) -> Dict:
+        """Get 24h stats - same as ticker for free sources"""
+        return self.get_ticker(symbol)
+    
+    def get_order_book(self, symbol: str, limit: int = 100) -> Dict:
+        """
+        Get simulated order book data
+        Note: Free APIs don't provide real-time order books
+        We'll use volume and price change as a proxy
+        """
+        ticker = self.get_ticker(symbol)
+        if not ticker:
+            return None
+        
+        # Simulate order book imbalance based on price action
+        # This is a simplified proxy - in production, you'd want real order book data
+        price_change = ticker.get('price_change', 0)
+        
+        # Positive price change suggests buying pressure (bid imbalance)
+        # Negative price change suggests selling pressure (ask imbalance)
+        imbalance = price_change / 100  # Normalize to roughly -0.5 to 0.5 range
+        imbalance = max(-0.5, min(0.5, imbalance))  # Clamp
+        
+        return {
+            'symbol': symbol,
+            'bid_volume': ticker.get('volume_24h', 0) * (0.5 + imbalance),
+            'ask_volume': ticker.get('volume_24h', 0) * (0.5 - imbalance),
+            'imbalance': imbalance,
+            'timestamp': datetime.now().isoformat(),
+            'source': 'simulated_from_price_action',
+            'note': 'Free APIs do not provide order book data. Using price change as proxy.'
+        }
 
 # ============================================================================
 # TECHNICAL INDICATORS
@@ -699,7 +942,15 @@ class TradingBot:
     
     def __init__(self, config: Config):
         self.config = config
-        self.data_fetcher = DataFetcher(exchange=config.PRIMARY_EXCHANGE)
+        
+        # Use free data fetcher if FREE_DATA selected, otherwise use exchange
+        if config.PRIMARY_EXCHANGE == 'FREE_DATA':
+            self.data_fetcher = FreeDataFetcher(config)
+            logger.info("Using FREE data sources (CoinGecko, CryptoCompare) - no API keys needed!")
+        else:
+            self.data_fetcher = DataFetcher(exchange=config.PRIMARY_EXCHANGE)
+            logger.info(f"Using exchange: {config.PRIMARY_EXCHANGE}")
+        
         self.portfolio = PortfolioManager(config)
         
         # Initialize strategies
@@ -715,7 +966,7 @@ class TradingBot:
         """Run one trading cycle"""
         logger.info("=" * 60)
         logger.info(f"TRADING CYCLE - {datetime.now().isoformat()}")
-        logger.info(f"EXCHANGE: {self.config.PRIMARY_EXCHANGE}")
+        logger.info(f"DATA SOURCE: {self.config.PRIMARY_EXCHANGE}")
         logger.info("=" * 60)
         
         signals_generated = []
@@ -723,10 +974,15 @@ class TradingBot:
         for symbol in self.config.CRYPTO_SYMBOLS:
             logger.info(f"\n--- Analyzing {symbol} ---")
             
-            # Fetch data
-            ticker_data = self.data_fetcher.get_ticker(symbol)
-            orderbook_data = self.data_fetcher.get_order_book(symbol)
-            klines_df = self.data_fetcher.get_klines(symbol, granularity=3600, limit=100)
+            # Fetch data (different methods for free vs exchange)
+            if isinstance(self.data_fetcher, FreeDataFetcher):
+                ticker_data = self.data_fetcher.get_ticker(symbol)
+                orderbook_data = self.data_fetcher.get_order_book(symbol)
+                klines_df = self.data_fetcher.get_klines(symbol, days=30)
+            else:
+                ticker_data = self.data_fetcher.get_ticker(symbol)
+                orderbook_data = self.data_fetcher.get_order_book(symbol)
+                klines_df = self.data_fetcher.get_klines(symbol, granularity=3600, limit=100)
             
             # Generate signals from each strategy
             for strategy in self.strategies:
@@ -832,8 +1088,8 @@ def main():
     # Load configuration
     config = Config()
     
-    # Validate exchange selection
-    valid_exchanges = ['COINBASE', 'KRAKEN', 'KUCOIN']
+    # Validate exchange selection (now includes FREE_DATA)
+    valid_exchanges = ['FREE_DATA', 'COINBASE', 'KRAKEN', 'KUCOIN']
     if config.PRIMARY_EXCHANGE not in valid_exchanges:
         logger.error(f"Invalid exchange: {config.PRIMARY_EXCHANGE}. Must be one of {valid_exchanges}")
         return 1
@@ -846,7 +1102,7 @@ def main():
     print("\n" + "=" * 60)
     print("TRADING BOT COMPLETE - CANADA EDITION")
     print("=" * 60)
-    print(f"Exchange: {config.PRIMARY_EXCHANGE}")
+    print(f"Data Source: {config.PRIMARY_EXCHANGE}")
     print(f"Final Equity: ${bot.portfolio.equity:,.2f}")
     print(f"Total Return: {stats['return_pct']:+.2f}%")
     print(f"Total Trades: {stats['total_trades']}")
