@@ -272,6 +272,34 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw Backtest Engine v3: Regime-Performance Breakdown -->
+<div class="update-entry" style="--dot-color: #22c55e;" data-tags="riseoftheclaw,backtest,regime,performance,breakdown,bull,bear,neutral,v3" data-category="stocks" data-types="feature,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Update</span>
+    Backtest Engine v3: Regime-Performance Breakdown
+  </div>
+  <div class="update-body">
+    <p>The 5-year vectorized backtest engine now produces <strong>regime-stratified performance statistics</strong> for every strategy — showing exactly how each algorithm performs in bull vs. bear vs. neutral market conditions.</p>
+
+    <h4>How It Works</h4>
+    <ul>
+      <li><strong>Daily regime labels</strong> are computed for the entire 5-year backtest period using SPY (stock regime) and BTC (crypto regime)</li>
+      <li>Stock regime: SPY 20d volatility &lt;1.2% + above 200d SMA = BULL; vol &gt;2% or below SMA = BEAR</li>
+      <li>Crypto regime: BTC 30d return &gt;10% = BULL; &lt;-15% or vol &gt;4.5% = BEAR</li>
+      <li>Each historical trade is tagged with the regime at its entry date</li>
+      <li>Win rates, PnL, and Sharpe are computed separately for each regime</li>
+    </ul>
+
+    <h4>Strategic Value</h4>
+    <p>This data directly validates the <strong>REGIME_BIAS assignments</strong> in the live scanner — e.g., if the backtest shows a trend strategy has 62% win rate in bull markets but only 38% in bear markets, that confirms it should get a +3 regime bonus in bulls and -3 in bears. Over time, this data will drive automatic REGIME_BIAS corrections.</p>
+
+    <h4>Example Output</h4>
+    <code>MACD Momentum: 180 trades  WR=58.3%  Sharpe=0.82
+  [bull: WR=65.1% (82t) | bear: WR=44.2% (43t) | neutral: WR=59.0% (55t)]</code>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v4.2: StockTwits Sentiment + Portfolio Heat Map -->
 <div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="riseoftheclaw,tournament,v4.2,stocktwits,sentiment,portfolioHeat,socialData,memeCoins" data-category="stocks" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>
