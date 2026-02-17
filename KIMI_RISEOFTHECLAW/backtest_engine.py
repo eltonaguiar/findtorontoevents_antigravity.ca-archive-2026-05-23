@@ -583,6 +583,70 @@ STRAT_DEFS: dict[str, dict] = {
 
 
 # ---------------------------------------------------------------------------
+# Regime labelling — build daily stock/crypto regime series for 5yr window
+# ---------------------------------------------------------------------------
+
+def build_regime_series(spy_df: pd.DataFrame | None, btc_df: pd.DataFrame | None) -> dict[str, dict]:
+    """
+    Build daily regime labels over the backtest period.
+    Returns {date_str: {'stock': 'bull'/'bear'/'neutral', 'crypto': 'bull'/'bear'/'neutral'}}
+
+    Stock regime: SPY 20d volatility + 200d SMA position
+    Crypto regime: BTC 30d return + 20d volatility
+    """
+    regime_by_date: dict[str, dict] = {}
+
+    # ── Stock regime ─────────────────────────────────────────────────────────
+    stock_regime_series: pd.Series | None = None
+    if spy_df is not None and len(spy_df) >= 220:
+        spy_ret = spy_df["Close"].pct_change()
+        vol_20  = spy_ret.rolling(20).std() * 100
+        sma200  = spy_df["Close"].rolling(200).mean()
+        above_200 = spy_df["Close"] > sma200
+        stock_regime_series = pd.Series("neutral", index=spy_df.index)
+        bull_mask = (vol_20 < 1.2) & above_200
+        bear_mask = (vol_20 > 2.0) | (~above_200)
+        stock_regime_series[bull_mask] = "bull"
+        stock_regime_series[bear_mask] = "bear"
+
+    # ── Crypto regime ─────────────────────────────────────────────────────────
+    crypto_regime_series: pd.Series | None = None
+    if btc_df is not None and len(btc_df) >= 35:
+        btc_ret_30 = btc_df["Close"].pct_change(30)
+        btc_vol_20 = btc_df["Close"].pct_change().rolling(20).std() * 100
+        crypto_regime_series = pd.Series("neutral", index=btc_df.index)
+        bull_mask_c = btc_ret_30 > 0.10
+        bear_mask_c = (btc_ret_30 < -0.15) | (btc_vol_20 > 4.5)
+        crypto_regime_series[bull_mask_c] = "bull"
+        crypto_regime_series[bear_mask_c] = "bear"
+
+    # ── Combine into date-keyed dict ──────────────────────────────────────────
+    all_dates = set()
+    if stock_regime_series is not None:
+        all_dates.update([str(d)[:10] for d in stock_regime_series.index])
+    if crypto_regime_series is not None:
+        all_dates.update([str(d)[:10] for d in crypto_regime_series.index])
+
+    # Build forward-fill lookup dicts for fast date access
+    stock_lookup: dict[str, str] = {}
+    if stock_regime_series is not None:
+        for d, v in zip(stock_regime_series.index, stock_regime_series.values):
+            stock_lookup[str(d)[:10]] = str(v)
+    crypto_lookup: dict[str, str] = {}
+    if crypto_regime_series is not None:
+        for d, v in zip(crypto_regime_series.index, crypto_regime_series.values):
+            crypto_lookup[str(d)[:10]] = str(v)
+
+    for date_str in all_dates:
+        regime_by_date[date_str] = {
+            "stock":  stock_lookup.get(date_str, "neutral"),
+            "crypto": crypto_lookup.get(date_str, "neutral"),
+        }
+
+    return regime_by_date
+
+
+# ---------------------------------------------------------------------------
 # Vectorised backtest core
 # ---------------------------------------------------------------------------
 
@@ -590,9 +654,11 @@ def backtest_strategy(
     strat_id: str,
     strat: dict,
     all_data: dict[str, pd.DataFrame],
+    regime_series: dict | None = None,
 ) -> dict:
     """
     Run a single strategy over all its symbols.
+    regime_series: optional {date_str: {'stock':..., 'crypto':...}} from build_regime_series()
     Returns per-trade results and aggregate stats.
     """
     sig_fn: Callable = strat["fn"]
@@ -652,6 +718,11 @@ def backtest_strategy(
             ret = (exit_price - entry_price) / entry_price
             pnl = ALLOC_PER * ret
 
+            # Tag trade with market regime at entry
+            trade_regime = regime_series.get(entry_date, {}) if regime_series else {}
+            cat = strat.get("cat", "stock")
+            regime_label = trade_regime.get("crypto" if cat in ("crypto", "meme") else "stock", "neutral")
+
             trades.append({
                 "symbol":       sym,
                 "entry_date":   entry_date,
@@ -662,6 +733,7 @@ def backtest_strategy(
                 "pnl":          round(pnl, 2),
                 "exit_reason":  exit_reason,
                 "outcome":      "win" if ret >= 0 else "loss",
+                "regime":       regime_label,
             })
 
             i = exit_idx + 1  # no re-entry on same symbol until after exit
@@ -704,6 +776,20 @@ def backtest_strategy(
     else:
         rank = "testing"
 
+    # Regime breakdown: performance by bull/bear/neutral
+    regime_breakdown: dict[str, dict] = {}
+    for regime_label in ("bull", "bear", "neutral"):
+        rtrades = [t for t in trades if t.get("regime") == regime_label]
+        if rtrades:
+            r_wins = sum(1 for t in rtrades if t["outcome"] == "win")
+            r_pnls = np.array([t["pnl"] for t in rtrades])
+            regime_breakdown[regime_label] = {
+                "trades":   len(rtrades),
+                "win_rate": round(r_wins / len(rtrades) * 100, 1),
+                "total_pnl": round(float(r_pnls.sum()), 2),
+                "sharpe":   round(float(r_pnls.mean() / r_pnls.std()) if r_pnls.std() > 0 else 0.0, 3),
+            }
+
     return {
         "id": strat_id,
         "name": strat["name"],
@@ -717,6 +803,7 @@ def backtest_strategy(
         "avg_pnl": round(avg_pnl, 2),
         "sharpe": round(sharpe, 3),
         "max_dd": round(max_dd, 2),
+        "regime_breakdown": regime_breakdown,
         "rank": rank,
         "trade_log": trades[-100:],  # keep last 100 trades for detail file
     }
@@ -763,8 +850,8 @@ def score_from_backtest(r: dict) -> float:
 
 def run_backtest(period: str = "5y", strategies: list[str] | None = None):
     print("=" * 64)
-    print("KIMI Rise of the Claw — Vectorized Backtest Engine v2")
-    print(f"  Period: {period}  |  v4 institutional scoring  |  Target: all 26 strategies")
+    print("KIMI Rise of the Claw — Vectorized Backtest Engine v3")
+    print(f"  Period: {period}  |  v4 scoring  |  27 strategies  |  Regime-performance breakdown")
     print("=" * 64)
     now = datetime.now(timezone.utc)
 
@@ -786,15 +873,35 @@ def run_backtest(period: str = "5y", strategies: list[str] | None = None):
             pass
     print(f"  Loaded {len(all_data)} symbols\n")
 
+    # Build regime series from SPY + BTC for regime-performance breakdown
+    print("Building regime series (SPY + BTC-USD)...")
+    regime_series = build_regime_series(
+        spy_df=all_data.get("SPY"),
+        btc_df=all_data.get("BTC-USD") or (yf.Ticker("BTC-USD").history(period=period, auto_adjust=True) if "BTC-USD" not in all_data else None),
+    )
+    if regime_series:
+        bull_days  = sum(1 for v in regime_series.values() if v["stock"] == "bull")
+        bear_days  = sum(1 for v in regime_series.values() if v["stock"] == "bear")
+        neut_days  = sum(1 for v in regime_series.values() if v["stock"] == "neutral")
+        print(f"  {len(regime_series)} dates labelled: stock regime — bull={bull_days}, bear={bear_days}, neutral={neut_days}\n")
+    else:
+        print("  Warning: could not build regime series (insufficient SPY data)\n")
+
     results = []
     for sid in target_strats:
         strat = STRAT_DEFS.get(sid)
         if not strat:
             continue
         print(f"  Backtesting  {strat['name']:40s} ...", end=" ", flush=True)
-        r = backtest_strategy(sid, strat, all_data)
+        r = backtest_strategy(sid, strat, all_data, regime_series=regime_series or None)
+        rb = r.get("regime_breakdown", {})
+        rb_str = ""
+        if rb:
+            rb_str = "  [" + " | ".join(
+                f"{k}: WR={v['win_rate']}% ({v['trades']}t)" for k, v in rb.items()
+            ) + "]"
         print(f"{r['trades']:4d} trades  WR={r['win_rate']:5.1f}%  "
-              f"PnL=${r['total_pnl']:+8.2f}  Sharpe={r['sharpe']:5.2f}  [{r['rank']}]")
+              f"PnL=${r['total_pnl']:+8.2f}  Sharpe={r['sharpe']:5.2f}  [{r['rank']}]{rb_str}")
         results.append(r)
 
     # Score and rank
@@ -809,22 +916,23 @@ def run_backtest(period: str = "5y", strategies: list[str] | None = None):
         "lastUpdated":      now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "period":           period,
         "totalStrategies":  len(results),
-        "note": "Vectorized 5yr backtest — stop-loss -8%, take-profit +15%, max hold 30d",
+        "note": "Vectorized 5yr backtest v3 — category-aware SL/TP, regime-performance breakdown",
         "rankings": [
             {
-                "rank":       r["bt_rank"],
-                "id":         r["id"],
-                "name":       r["name"],
-                "tier":       r["tier"],
-                "category":   r["cat"],
-                "score":      r["bt_score"],
-                "trades":     r["trades"],
-                "winRate":    r["win_rate"],
-                "totalPnl":   r["total_pnl"],
-                "avgPnl":     r["avg_pnl"],
-                "sharpe":     r["sharpe"],
-                "maxDd":      r["max_dd"],
-                "rank_label": r["rank"],
+                "rank":            r["bt_rank"],
+                "id":              r["id"],
+                "name":            r["name"],
+                "tier":            r["tier"],
+                "category":        r["cat"],
+                "score":           r["bt_score"],
+                "trades":          r["trades"],
+                "winRate":         r["win_rate"],
+                "totalPnl":        r["total_pnl"],
+                "avgPnl":          r["avg_pnl"],
+                "sharpe":          r["sharpe"],
+                "maxDd":           r["max_dd"],
+                "rank_label":      r["rank"],
+                "regimeBreakdown": r.get("regime_breakdown", {}),
             }
             for r in results
         ],
