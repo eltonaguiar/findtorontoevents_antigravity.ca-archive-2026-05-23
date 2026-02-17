@@ -231,7 +231,10 @@ function renderActivePicks(data) {
     var categoryFilter = document.getElementById('pickCategoryFilter');
     var catVal = categoryFilter ? categoryFilter.value : 'all';
     if (catVal !== 'all') {
-        picks = picks.filter(function(p) { return p.category === catVal; });
+        // v10.4: prefer symbolCategory (true asset class) over algo category (e.g. LTC in pairs-trading)
+        picks = picks.filter(function(p) {
+            return (p.symbolCategory || p.category) === catVal;
+        });
     }
 
     var searchEl = document.getElementById('pickSearch');
@@ -259,7 +262,7 @@ function renderActivePicks(data) {
         } else {
             msg = 'No active picks found.';
         }
-        tbody.innerHTML = '<tr><td colspan="11" class="loading-cell">' + msg + '</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="13" class="loading-cell">' + msg + '</td></tr>';
         return;
     }
 
@@ -279,17 +282,28 @@ function renderActivePicks(data) {
             return '$' + p.toFixed(6);
         };
 
+        var stopP = pick.stopPrice || 0;
+        var tgtP  = pick.targetPrice || 0;
+        var rr    = pick.riskReward || 0;
+        var stopDist = (stopP > 0 && current > 0) ? ((stopP - current) / current * 100) : null;
+        var tgtDist  = (tgtP > 0 && current > 0)  ? ((tgtP - current) / current * 100) : null;
+        var stopStr  = stopP > 0 ? fmtPrice(stopP) + (stopDist !== null ? '<br><span style="color:#ef4444;font-size:10px">' + stopDist.toFixed(1) + '%</span>' : '') : '--';
+        var tgtStr   = tgtP > 0  ? fmtPrice(tgtP)  + (tgtDist !== null ? '<br><span style="color:#22c55e;font-size:10px">+' + tgtDist.toFixed(1) + '%</span>' : '') : '--';
+        var rrStr    = rr > 0 ? '<span style="color:#f59e0b;font-weight:600">' + rr.toFixed(1) + ':1</span>' : '--';
+
         return '<tr onclick="showAlgorithmDetails(\'' + (pick.algorithmId || '') + '\')" style="cursor:pointer;" title="Click for full audit">' +
             '<td><strong>' + pick.symbol + '</strong></td>' +
             '<td>' + pick.algorithm + '</td>' +
-            '<td><span class="category-badge ' + pick.category + '">' + getCategoryName(pick.category) + '</span></td>' +
+            '<td><span class="category-badge ' + (pick.symbolCategory || pick.category) + '">' + getCategoryName(pick.symbolCategory || pick.category) + '</span></td>' +
             '<td style="font-size:12px; white-space:nowrap;">' + formatEST(pick.entryDate) + '</td>' +
             '<td>' + fmtPrice(entry) + '</td>' +
             '<td>' + fmtPrice(current) + '</td>' +
             '<td class="' + plClass + '" style="font-weight:600;">' + (plPct >= 0 ? '+' : '') + plPct.toFixed(2) + '%</td>' +
             '<td class="' + plClass + '">' + (plVal >= 0 ? '+' : '') + '$' + Math.abs(plVal).toFixed(2) + '</td>' +
+            '<td style="font-size:12px;color:#ef4444">' + stopStr + '</td>' +
+            '<td style="font-size:12px;color:#22c55e">' + tgtStr + '</td>' +
+            '<td style="font-size:12px">' + rrStr + '</td>' +
             '<td>' + (pick.daysHeld || 0) + 'd</td>' +
-            '<td><span class="signal-badge ' + signalClass + '">' + (pick.signal || 'hold').toUpperCase() + '</span></td>' +
             '<td style="font-size:12px; color:#8888aa; max-width:200px;">' + (pick.reason || '--') + '</td>' +
         '</tr>';
     }).join('');

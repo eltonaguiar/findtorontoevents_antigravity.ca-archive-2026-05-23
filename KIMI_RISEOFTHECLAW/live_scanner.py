@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v10.3
+KIMI Rise of the Claw - Live Market Scanner v10.4
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -70,6 +70,33 @@ TRAILING_STOP = {
     "stock":   0.08,
 }
 TRAIL_ACTIVATE_PROFIT = 0.05   # trailing stop only activates after +5% profit
+
+# v10.4: Price sanity bounds — reject data-feed garbage before it enters picks
+# Protects against yfinance returning stale/corrupt/zero prices (seen: APT-USD @ $0.0001)
+_PRICE_MIN: dict[str, float] = {
+    "crypto": 0.000005,   # even SHIB/BONK trade above this; catches zeroed-out feed errors
+    "forex":  0.001,      # FX pairs 0.001–500 range
+    "stock":  0.05,       # below $0.05 = likely corrupt (penny stocks scan separately)
+    "meme":   0.000005,
+    "penny":  0.05,
+}
+_PRICE_MAX: dict[str, float] = {
+    "crypto": 5_000_000,  # BTC ceiling
+    "forex":  500,
+    "stock":  600_000,    # BRK.A ceiling
+    "meme":   5_000_000,
+    "penny":  50,         # penny stocks defined as < $5; allow up to $50 for scouts
+}
+
+def _validate_price(symbol: str, price: float, cat: str = "stock") -> bool:
+    """Return False if price looks like a data-feed error."""
+    if not price or price != price:  # None, 0, NaN
+        return False
+    lo = _PRICE_MIN.get(cat, 0.05)
+    hi = _PRICE_MAX.get(cat, 600_000)
+    if not (lo <= price <= hi):
+        return False
+    return True
 
 # Regime bias — how each strategy style performs across market regimes
 # 'trend'    : benefits from bull market (momentum, breakouts)
@@ -7206,6 +7233,30 @@ def run_scanner() -> int:
             if price is not None:
                 intraday_prices[sym] = price
 
+    # v10.4: Backfill missing fields on existing open picks (migration for picks made pre-v10.4)
+    for algo in live["algorithms"]:
+        algo_cat_bf = algo.get("category", "stock")
+        for p in algo.get("activePicks", []):
+            sym = p.get("symbol", "")
+            ep = float(p.get("entryPrice") or 0)
+            if ep <= 0:
+                continue
+            # symbolCategory: true asset class independent of algo category
+            if "symbolCategory" not in p:
+                p["symbolCategory"] = "crypto" if sym.endswith("-USD") else algo_cat_bf
+            sym_cat_bf = p["symbolCategory"]
+            sl_bf, tp_bf, mh_bf = CATEGORY_RISK.get(sym_cat_bf, CATEGORY_RISK["stock"])
+            if "stopPrice" not in p:
+                p["stopPrice"] = round(ep * (1 + sl_bf), 6)
+            if "targetPrice" not in p:
+                p["targetPrice"] = round(ep * (1 + tp_bf), 6)
+            if "riskReward" not in p:
+                p["riskReward"] = round(tp_bf / abs(sl_bf), 2)
+            if "maxHoldDays" not in p:
+                p["maxHoldDays"] = mh_bf
+            if "peakPrice" not in p:
+                p["peakPrice"] = round(ep, 6)
+
     # -----------------------------------------------------------------------
     # EXIT LOGIC — category-aware stop-loss/take-profit/max-hold
     # -----------------------------------------------------------------------
@@ -7507,7 +7558,10 @@ def run_scanner() -> int:
             intraday_entry = fetch_latest_price(symbol)
             current_price = intraday_entry if intraday_entry and intraday_entry > 0 \
                             else float(df["Close"].iloc[-1])
-            if current_price <= 0:
+            # v10.4: Sanity-check the price — reject data-feed garbage (e.g. APT @ $0.0001)
+            _entry_cat = "crypto" if symbol.endswith("-USD") else algo_cat_entry
+            if not _validate_price(symbol, current_price, _entry_cat):
+                print(f"  SKIP {symbol}: price sanity fail ({current_price}) for cat={_entry_cat}")
                 continue
 
             # Audit every signal (even if we can't open a position)
@@ -7552,10 +7606,14 @@ def run_scanner() -> int:
                 base_alloc = int(base_alloc * kelly_mult)
             allocation = min(base_alloc, cash)
             shares = allocation / current_price
+            # v10.4: per-pick risk levels and true asset category for dashboard display
+            sym_cat = "crypto" if symbol.endswith("-USD") else algo_cat
+            pick_sl, pick_tp, pick_mh = CATEGORY_RISK.get(sym_cat, CATEGORY_RISK["stock"])
             pick = {
                 "symbol": symbol,
                 "entryPrice": round(current_price, 6),
                 "currentPrice": round(current_price, 6),
+                "peakPrice": round(current_price, 6),      # trailing high watermark
                 "entryDate": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "signal": signal,
                 "reason": reason,
@@ -7563,6 +7621,12 @@ def run_scanner() -> int:
                 "allocation": round(allocation, 2),
                 "realizedVol": realized_vols.get(symbol),  # v5.7 vol-targeting metadata
                 "kellyFraction": round(kf, 3),             # v7.0 Kelly metadata
+                # v10.4: forward-looking risk/reward — enables dashboard proof-of-alpha display
+                "symbolCategory": sym_cat,                  # true asset class (crypto even in pairs algo)
+                "stopPrice":  round(current_price * (1 + pick_sl), 6),   # absolute stop level
+                "targetPrice": round(current_price * (1 + pick_tp), 6),  # absolute target level
+                "riskReward": round(pick_tp / abs(pick_sl), 2),          # R/R ratio
+                "maxHoldDays": pick_mh,
             }
             picks.append(pick)
             new_picks_flat.append({**pick, "algorithm": algo_id, "algorithmName": algo.get("name", "")})
@@ -7576,13 +7640,16 @@ def run_scanner() -> int:
         algo["cash"] = round(cash, 2)
 
     # Update prices and portfolio values
+    # v10.4: prefer intraday_prices (refreshed earlier in this run) over stale daily close
     for algo in live["algorithms"]:
         picks = algo.get("activePicks", [])
         cash = float(algo.get("cash", STARTING_CAPITAL))
         total_equity = 0.0
         for p in picks:
             sym = p["symbol"]
-            if sym in data:
+            if sym in intraday_prices:
+                p["currentPrice"] = round(intraday_prices[sym], 6)
+            elif sym in data:
                 p["currentPrice"] = round(float(data[sym]["Close"].iloc[-1]), 6)
             entry = p.get("entryPrice") or 0
             curr = p.get("currentPrice") or entry
