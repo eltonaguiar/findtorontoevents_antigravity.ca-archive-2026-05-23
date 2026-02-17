@@ -340,6 +340,54 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw: v10.5 world-class forward-looking signals -->
+<div class="update-entry" style="--dot-color: #22c55e;" data-tags="riseoftheclaw,signals,forward-looking,momentum,quality,gap-rejection,concentration" data-category="riseoftheclaw" data-types="feature,improvement" data-commit="c68c49f" data-utc="2026-02-17 17:30" data-reason="Live pick validation revealed 3 critical entry problems: RIVN entered at peak of +26.6% gap-up then faded -5% (gap chasing), RIVN held by 4 algos simultaneously = $8k concentrated risk, GLD held by 3 algos on a day it dropped -2.88% (no sector relative strength gate). APT-USD purged (delisted, zero price). Built 3 new TIER_1 institutional-grade forward-looking signals and added mechanical entry discipline rules.">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Major</span>
+    Rise of the Claw v10.5 — Entry Discipline + 3 New Institutional Signals
+  </div>
+  <div class="update-body">
+    <h4>What Went Wrong (Live Validation)</h4>
+    <table>
+      <tr><th>Pick</th><th>Problem</th><th>Fix</th></tr>
+      <tr><td>RIVN x4 algos @ +26.6% gap</td><td>Gap-chasing entry → immediately faded -5.08%</td><td><code>GAP_REJECT_THRESH</code>: blocks if symbol already +5-8% today</td></tr>
+      <tr><td>RIVN x4 simultaneous</td><td>$8,000 concentrated in one fading meme name</td><td><code>MAX_SAME_SYMBOL_GLOBAL=2</code>: hard cap per symbol across all algos</td></tr>
+      <tr><td>GLD x3 algos on down day (-2.88%)</td><td>Energy + sector weakness not gating entries</td><td>Sector RS gate: if sector ETF lags SPY by >2% over 5d, cut allocation 40%</td></tr>
+      <tr><td>APT-USD @ $0.0001</td><td>Delisted on yfinance, RSI=0.0 on zero-price feed</td><td>Purged from JSON; v10.4 price validation blocks recurrence</td></tr>
+    </table>
+
+    <h4>3 New TIER_1 Forward-Looking Algorithms</h4>
+    <table>
+      <tr><th>Algorithm</th><th>Signal Logic</th><th>Academic Basis</th></tr>
+      <tr>
+        <td><strong>Relative Strength Breakout</strong></td>
+        <td>RS line vs SPY at 20-day high + improving +0.5% in 5d + price above SMA50. Detects institutional rotation INTO a name before the crowd notices.</td>
+        <td>Jegadeesh &amp; Titman (1993) — momentum persists 3-12 months; RS breakouts predict next-period outperformance. Levy (1967) RS methodology.</td>
+      </tr>
+      <tr>
+        <td><strong>Quality + Momentum Multi-Factor</strong></td>
+        <td>Beta &lt;1.3 + above SMA200 + 20d return &gt;2% AND beating SPY + realized vol &lt;40%. Double-confirmation: quality filter prevents momentum traps.</td>
+        <td>Asness, Frazzini, Israel &amp; Moskowitz (2015) "Fact, Fiction and Momentum Investing" — combining quality + momentum delivers highest risk-adjusted alpha.</td>
+      </tr>
+      <tr>
+        <td><strong>Crypto Funding Confluence</strong></td>
+        <td>RSI 25-38 + below Bollinger lower band + volume elevated + NOT in top-3 daily losers + BTC dominance &lt;60% gate. High-precision version of basic RSI oversold.</td>
+        <td>Ma et al. (2021) "Funding Rate Arbitrage in Crypto Markets" — negative/near-zero funding + oversold RSI creates asymmetric long edge.</td>
+      </tr>
+    </table>
+
+    <h4>New Entry Discipline Rules (v10.5)</h4>
+    <table>
+      <tr><th>Rule</th><th>Parameter</th><th>Rationale</th></tr>
+      <tr><td>Gap-chase rejection</td><td>Stock >5%, Meme/Penny >7%, Crypto >8% today → blocked</td><td>Entering after a big intraday move is the #1 retail mistake. Momentum needs a pullback to confirm support.</td></tr>
+      <tr><td>Global concentration cap</td><td>Max 2 algos per symbol simultaneously</td><td>Convergence boost at ×2 is valid; ×4 is over-concentration that magnifies any single-stock risk.</td></tr>
+      <tr><td>Regime-biased sizing</td><td>F&amp;G &lt;35: mean-rev +25%, trend -30% | F&amp;G &gt;68: inverse</td><td>Market regime is the strongest predictor of strategy class performance (Cooper et al. 2004).</td></tr>
+      <tr><td>Sector RS gate</td><td>Sector ETF lags SPY by >2% over 5d → -40% allocation</td><td>Don't fight sector rotation. XOM/CVX in weak energy sector = unfavorable tide.</td></tr>
+    </table>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw: v10.4 world-class alpha proof dashboard -->
 <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,dashboard,alpha,performance,risk-reward,convergence,symbolCategory" data-category="riseoftheclaw" data-types="feature,improvement" data-commit="60b9ff4" data-utc="2026-02-17 15:45" data-reason="After checking live picks status: APT-USD entered at $0.0001 (data-feed error), LTC-USD mis-classified as stock in Pairs Trading algo, stock currentPrice not refreshing intraday (was overwriting good prices with stale daily close). Also needed institutional-grade forward-looking performance view: per-category P&L, stop/target/R:R per pick, signal convergence alerts, pure algo ranking across all 5 asset classes.">
   <div class="update-date">Feb 17, 2026</div>
