@@ -20,7 +20,9 @@ on:
           - validate
           - optimize
           - full-cycle
-          - deploy
+          - deploy-50webs
+          - deploy-godaddy
+          - deploy-all
 
 permissions:
   contents: write
@@ -28,7 +30,7 @@ permissions:
 jobs:
   kimi-trading:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
@@ -59,7 +61,7 @@ jobs:
 
       # ── SCAN: Generate new signals ──
       - name: Scan for signals
-        if: steps.mode.outputs.mode == 'scan' || steps.mode.outputs.mode == 'full-cycle'
+        if: steps.mode.outputs.mode == 'scan' || steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'deploy-50webs' || steps.mode.outputs.mode == 'deploy-godaddy' || steps.mode.outputs.mode == 'deploy-all'
         working-directory: KIMI_FEB172026
         run: |
           echo "============================================"
@@ -78,8 +80,8 @@ async def scan():
         print('Failed to initialize')
         return 1
     results = await scanner.run_full_scan()
-    print(f\"Signals generated: {results.get('signals_generated', 0)}\")
-    print(f\"High confidence: {results.get('high_confidence_signals', 0)}\")
+    print(f'Signals generated: {results.get(\"signals_generated\", 0)}')
+    print(f'High confidence: {results.get(\"high_confidence_signals\", 0)}')
     return 0
 
 asyncio.run(scan())
@@ -103,7 +105,7 @@ from live_validator import LiveValidator
 async def validate():
     validator = LiveValidator()
     result = await validator.run_validation_cycle()
-    print(f\"Validation complete\")
+    print(f'Validation complete')
     return 0
 
 asyncio.run(validate())
@@ -127,32 +129,57 @@ from live_validator import LiveValidator
 async def optimize():
     validator = LiveValidator()
     result = await validator.run_optimization()
-    print(f\"Optimizations applied: {len(result.get('optimizations', []))}\")
+    print(f'Optimizations applied: {len(result.get(\"optimizations\", []))}')
     return 0
 
 asyncio.run(optimize())
 " || echo "Optimization completed"
 
-      # ── DEPLOY: Push to remote sites ──
-      - name: Deploy to remote sites
-        if: steps.mode.outputs.mode == 'deploy' || steps.mode.outputs.mode == 'full-cycle'
+      # ── DEPLOY: Push to 50webs (findtorontoevents.ca) ──
+      - name: Deploy to 50webs
+        if: steps.mode.outputs.mode == 'deploy-50webs' || steps.mode.outputs.mode == 'deploy-all'
         env:
           FTP_USER: ${{ secrets.FTP_USER }}
           FTP_PASS: ${{ secrets.FTP_PASS }}
           FTP_HOST: ${{ secrets.FTP_HOST }}
         run: |
-          echo "Deploying KIMI_FEB172026 to remote sites..."
-          # Install lftp for deployment
-          sudo apt-get update && sudo apt-get install -y lftp
+          echo "============================================"
+          echo "  Deploying to 50webs (findtorontoevents.ca)"
+          echo "============================================"
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
           
-          # Deploy to findtorontoevents.ca
-          lftp -u "$FTP_USER","$FTP_PASS" "$FTP_HOST" << EOF
+          lftp -u "$FTP_USER","$FTP_PASS" "$FTP_HOST" << 'EOF'
           set ssl:verify-certificate no
           set ftp:ssl-allow yes
-          mirror -R KIMI_FEB172026 /KIMI_FEB172026
+          set net:max-retries 3
+          set net:timeout 30
+          mirror -R --delete --verbose=1 KIMI_FEB172026 /findtorontoevents.ca/KIMI_FEB172026
           bye
 EOF
-          echo "Deployment complete"
+          echo "50webs deployment complete"
+
+      # ── DEPLOY: Push to GoDaddy (torontoevent.net) ──
+      - name: Deploy to GoDaddy
+        if: steps.mode.outputs.mode == 'deploy-godaddy' || steps.mode.outputs.mode == 'deploy-all'
+        env:
+          FTP_USER: ${{ secrets.FTPGODADDYUSER }}
+          FTP_PASS: ${{ secrets.FTPGODADDYPASS }}
+          FTP_HOST: ${{ secrets.FTPGODADDYHOST_TE_DOTNET }}
+        run: |
+          echo "============================================"
+          echo "  Deploying to GoDaddy (torontoevent.net)"
+          echo "============================================"
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          
+          lftp -u "$FTP_USER","$FTP_PASS" "$FTP_HOST" << 'EOF'
+          set ssl:verify-certificate no
+          set ftp:ssl-allow yes
+          set net:max-retries 3
+          set net:timeout 30
+          mirror -R --delete --verbose=1 KIMI_FEB172026 /KIMI_FEB172026
+          bye
+EOF
+          echo "GoDaddy deployment complete"
 
       # ── Commit results to git ──
       - name: Commit results
@@ -187,6 +214,18 @@ EOF
           python -c "
 import json
 import os
+
+# Latest signals
+try:
+    with open('data/latest_signals.json') as f:
+        data = json.load(f)
+        signals = data.get('signals', [])
+        print(f'  Latest signals:   {len(signals)}')
+        if signals:
+            high_conf = sum(1 for s in signals if s.get('win_probability', 0) >= 0.65)
+            print(f'  High confidence:  {high_conf}')
+except:
+    pass
 
 # Signal tracking
 try:
