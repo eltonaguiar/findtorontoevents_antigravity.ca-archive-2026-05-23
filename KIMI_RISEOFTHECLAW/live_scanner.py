@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v8.3
+KIMI Rise of the Claw - Live Market Scanner v8.4
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -111,6 +111,7 @@ REGIME_BIAS = {
     "rsi-divergence-scout":       "mean_rev",  # v6.4 — RSI divergence (regime-agnostic reversal)
     "crypto-funding-contrarian":  "mean_rev",  # v6.5 — funding rate contrarian (mean-rev in fear)
     "price-accel-scout":          "trend",     # v6.7 — CTA acceleration (trend regime only)
+    "stoch-rsi-scout":            "mean_rev",  # v8.4 — StochRSI cross works in mean-rev and recovery
     "macd-hidden-div-scout":      "trend",     # v8.3 — hidden divergence fires in uptrend pullbacks (trend regime)
     "vol-contraction-scout":      "both",      # v8.2 — vol contraction fires before breakout in any regime
     "52w-high-breakout-scout":    "trend",     # v8.1 — 52w high breakouts thrive in bull/trending markets
@@ -681,6 +682,19 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v8.4 — Stochastic RSI Oversold Cross: dual oscillator confirmation
+    "stoch-rsi-scout": {
+        "name": "Stochastic RSI Oversold Cross",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "StochasticRSI",
+        # High-liquidity names where momentum oscillators provide clean signals
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL", "TSLA",
+            "SPY", "QQQ", "IWM", "COIN", "MSTR", "NFLX", "SHOP", "SOFI",
+            "JPM", "BAC", "UBER", "SQ",
         ],
     },
     # v8.3 — MACD Histogram Hidden Divergence: bullish trend continuation
@@ -2776,6 +2790,84 @@ def signal_macd_hidden_divergence(symbol: str, df: pd.DataFrame, _all_data: dict
     )
 
 
+def signal_stoch_rsi_cross(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v8.4: Stochastic RSI Oversold Cross — dual oscillator confirmation.
+
+    Combines two momentum layers for high-probability reversal detection:
+    1. RSI is computed as usual (14-period)
+    2. Stochastic is applied to the RSI values themselves over a second window (14-period):
+       StochRSI = (RSI - min_RSI_14) / (max_RSI_14 - min_RSI_14)
+    3. A 3-bar SMA smoothing creates the %K and %D lines
+
+    Signal: %K crosses above %D from oversold territory (<20).
+    This double-oscillator approach filters out most RSI noise:
+    RSI alone can be "oversold" for a long time; StochRSI pinpoints the turning point
+    within that oversold window — precisely when the oversold condition is ending.
+    """
+    if len(df) < 40:
+        return None, "insufficient history"
+
+    close = df["Close"]
+
+    # Step 1: RSI (14-period, Wilder EWM)
+    delta = close.diff()
+    gain = delta.clip(lower=0).ewm(com=13, adjust=False).mean()
+    loss = (-delta.clip(upper=0)).ewm(com=13, adjust=False).mean()
+    rs = gain / loss.replace(0, np.nan)
+    rsi = (100 - 100 / (1 + rs)).fillna(50.0)
+
+    # Step 2: Stochastic RSI (14-period stochastic of the RSI)
+    stoch_period = 14
+    rsi_min = rsi.rolling(stoch_period).min()
+    rsi_max = rsi.rolling(stoch_period).max()
+    rsi_range = (rsi_max - rsi_min).replace(0, np.nan)
+    stoch_rsi = ((rsi - rsi_min) / rsi_range * 100).fillna(50.0)
+
+    # Step 3: %K and %D (3-bar SMA smoothing)
+    k_period = 3
+    pct_k = stoch_rsi.rolling(k_period).mean()
+    pct_d = pct_k.rolling(k_period).mean()
+
+    if len(pct_k.dropna()) < 5 or len(pct_d.dropna()) < 5:
+        return None, "StochRSI warmup"
+
+    k_now  = float(pct_k.iloc[-1])
+    k_prev = float(pct_k.iloc[-2])
+    d_now  = float(pct_d.iloc[-1])
+    d_prev = float(pct_d.iloc[-2])
+
+    # Oversold threshold (relaxes with drought: 20 → 30)
+    oversold_thresh = min(30, 20 + drought * 2)
+
+    # Cross-up condition: %K was below %D and now crosses above
+    cross_up = (k_prev < d_prev) and (k_now >= d_now)
+    if not cross_up:
+        return None, f"%K not crossing %D (k={k_now:.1f}, d={d_now:.1f})"
+
+    # Must be coming from oversold territory
+    k_min_recent = float(pct_k.iloc[-5:].min())
+    if k_min_recent > oversold_thresh:
+        return None, f"not from oversold: recent %K min {k_min_recent:.1f} > {oversold_thresh}"
+
+    # RSI itself not already overbought
+    rsi_now = float(rsi.iloc[-1])
+    if rsi_now > 65:
+        return None, f"RSI already high: {rsi_now:.1f}"
+
+    # Price above SMA20 (basic trend filter)
+    sma20 = float(close.rolling(20).mean().iloc[-1])
+    sma20_floor = max(0.95, 0.98 - drought * 0.01)
+    if float(close.iloc[-1]) < sma20 * sma20_floor:
+        return None, "price below SMA20 trend filter"
+
+    price_now = float(close.iloc[-1])
+    return "BUY", (
+        f"StochRSI cross: %K={k_now:.1f} crossed %D={d_now:.1f} from oversold"
+        f" · RSI={rsi_now:.1f} · SMA20={((price_now/sma20)-1)*100:+.1f}%"
+    )
+
+
 def signal_vwap_reclaim(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """
     v7.4: VWAP Reclaim — institutional accumulation completion signal.
@@ -3582,6 +3674,8 @@ SIGNAL_FUNCS = {
     "vol-contraction-scout":     signal_volatility_contraction_breakout,  # v8.2 new
     # v8.3 new
     "macd-hidden-div-scout":     signal_macd_hidden_divergence,           # v8.3 new
+    # v8.4 new
+    "stoch-rsi-scout":           signal_stoch_rsi_cross,                  # v8.4 new
 }
 
 
@@ -4769,10 +4863,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v8.3")
-    print("  50 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v8.3 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v8.4")
+    print("  51 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v8.4 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
