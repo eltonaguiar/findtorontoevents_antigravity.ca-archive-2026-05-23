@@ -272,6 +272,51 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v7.7: Dual Momentum — Antonacci GEM Adaptation (44th Algorithm) -->
+<div class="update-entry" style="--dot-color: #a78bfa;" data-tags="riseoftheclaw,dualMomentum,Antonacci,GEM,absoluteMomentum,relativeMomentum,momentum" data-category="stocks" data-types="feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">New Algo</span>
+    Rise of the Claw v7.7: Dual Momentum — Antonacci GEM (44th Algorithm)
+  </div>
+  <div class="update-body">
+    <h4>New Algorithm: Absolute + Relative Momentum (Gary Antonacci GEM)</h4>
+    <p>Added <code>signal_dual_momentum()</code> — an adaptation of Gary Antonacci's award-winning Global Equity Momentum (GEM) model. The strategy filters for stocks that are trending up both in <em>absolute</em> terms (positive 12m return) and <em>relative</em> terms (outperforming SPY on a 12m basis), ensuring only true momentum leaders are captured.</p>
+
+    <h4>Detection Logic</h4>
+    <table>
+      <tr><th>Filter</th><th>Condition</th></tr>
+      <tr><td>Absolute momentum</td><td>12m return &gt; 5% (positive in absolute terms)</td></tr>
+      <tr><td>Relative momentum</td><td>12m return beats SPY by ≥ 2% margin</td></tr>
+      <tr><td>Short-term stability</td><td>1m return &gt; -4% (not rolling over)</td></tr>
+      <tr><td>Long-term trend</td><td>Price above SMA200 × 0.97</td></tr>
+      <tr><td>RSI guard</td><td>RSI &lt; 72 (not overbought at entry)</td></tr>
+    </table>
+
+    <h4>Academic Foundation</h4>
+    <p>Based on Antonacci (2013) "Absolute Momentum: A Simple Rule-Based Strategy and Universal Trend-Following Overlay" — demonstrated Sharpe ratios of 1.0+ across asset classes over decades. The two-filter approach (absolute + relative) eliminates the primary failure mode of pure relative momentum: buying the "best of a bad bunch" when all assets are declining.</p>
+
+    <h4>Drought Adaptation</h4>
+    <ul>
+      <li>Absolute threshold: relaxes from 5% → 0% over 5 drought steps</li>
+      <li>Relative margin: relaxes from +2% → -2% (allowing near-market performance)</li>
+      <li>Short-term floor: relaxes from -4% → -8% over drought</li>
+      <li>SMA200 floor: relaxes from 97% → 93% of SMA200</li>
+    </ul>
+
+    <h4>Algorithm Registration</h4>
+    <ul>
+      <li><strong>ID:</strong> <code>dual-momentum-scout</code> | Tier: SCOUT | Category: stock</li>
+      <li><strong>Symbols:</strong> 20 liquid names including ETFs (SPY, QQQ, IWM) for benchmark comparison availability</li>
+      <li><strong>Regime bias:</strong> trend (weekly uptrend filter applies)</li>
+      <li><strong>SPY benchmark:</strong> Computed inline from <code>all_data["SPY"]</code> at scan time</li>
+    </ul>
+
+    <h4>System Status</h4>
+    <p>v7.7 · 44 algorithms · Scoring: Sortino+Sharpe (30%) + Win Rate (25%) + MaxDD (20%) + PF (15%) + Consistency (10%) + Regime (±5) + Walk-Fwd (±10)</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v7.6: Higher-High / Higher-Low Structure Detector (43rd Algorithm) -->
 <div class="update-entry" style="--dot-color: #22d3ee;" data-tags="riseoftheclaw,swingStructure,higherHigh,higherLow,DowTheory,priceAction,trendConfirmation" data-category="stocks" data-types="feature">
   <div class="update-date">Feb 17, 2026</div>

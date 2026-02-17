@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v7.6
+KIMI Rise of the Claw - Live Market Scanner v7.7
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -111,6 +111,7 @@ REGIME_BIAS = {
     "rsi-divergence-scout":       "mean_rev",  # v6.4 — RSI divergence (regime-agnostic reversal)
     "crypto-funding-contrarian":  "mean_rev",  # v6.5 — funding rate contrarian (mean-rev in fear)
     "price-accel-scout":          "trend",     # v6.7 — CTA acceleration (trend regime only)
+    "dual-momentum-scout":        "trend",     # v7.7 — Antonacci GEM: absolute+relative momentum (trend regime)
     "hh-hl-scout":                "trend",     # v7.6 — HH/HL structure confirms uptrend
     "mtf-align-scout":            "trend",     # v7.5 — MTF alignment best in trending bull market
     "vwap-reclaim-scout":         "both",      # v7.4 — VWAP reclaim works in any regime
@@ -674,6 +675,19 @@ ALGO_DEFS = {
         "symbols": [
             "SPY", "QQQ", "AAPL", "MSFT", "NVDA",
             "AMD", "META", "AMZN", "GOOGL", "TSLA",
+        ],
+    },
+    # v7.7 — Dual Momentum: absolute + relative (Antonacci GEM adaptation)
+    "dual-momentum-scout": {
+        "name": "Dual Momentum (Antonacci GEM)",
+        "category": "stock",
+        "tier": "SCOUT",
+        "strategy": "DualMomentum",
+        # Liquid names with 12m+ history — needs SPY in all_data for relative comparison
+        "symbols": [
+            "AAPL", "MSFT", "NVDA", "AMD", "META", "AMZN", "GOOGL", "TSLA",
+            "SPY", "QQQ", "IWM", "GLD", "XLK", "XLF", "XLE", "XLV",
+            "COIN", "MSTR", "NFLX", "SHOP",
         ],
     },
     # v7.6 — Higher-High, Higher-Low swing structure (Dow Theory uptrend confirmation)
@@ -2080,6 +2094,78 @@ def signal_hh_hl_structure(symbol: str, df: pd.DataFrame, _all_data: dict, droug
     )
 
 
+def signal_dual_momentum(symbol: str, df: pd.DataFrame, all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v7.7: Antonacci Dual Momentum — Global Equity Momentum (GEM) adaptation.
+
+    Absolute momentum: 12-month return must be positive (the asset itself is trending up
+    in absolute terms — not just relative to peers).
+
+    Relative momentum: 12-month return must exceed the SPY benchmark by a minimum margin
+    (the asset is a stronger performer than the broad market).
+
+    Short-term confirmation: 1-month return must not be severely negative (avoiding
+    catching falling knives that have positive 12m but are rolling over).
+
+    Drought mode: all thresholds relax progressively to prevent signal starvation.
+    """
+    if len(df) < 260:
+        return None, "insufficient history (need 260 bars)"
+
+    close = df["Close"]
+
+    # Absolute momentum: 12m return
+    if len(df) < 252:
+        return None, "need 252-bar history for 12m return"
+    ret_12m = float(close.iloc[-1] / close.iloc[-252] - 1.0)
+    ret_6m  = float(close.iloc[-1] / close.iloc[-126] - 1.0) if len(df) >= 126 else 0.0
+    ret_3m  = float(close.iloc[-1] / close.iloc[-63]  - 1.0) if len(df) >= 63  else 0.0
+    ret_1m  = float(close.iloc[-1] / close.iloc[-21]  - 1.0)
+
+    # Absolute momentum threshold (positive + margin)
+    abs_thresh = max(0.0, 0.05 - drought * 0.01)   # 5% → 0% over 5 drought steps
+    if ret_12m < abs_thresh:
+        return None, f"12m={ret_12m:.1%} below abs threshold {abs_thresh:.1%}"
+
+    # Relative momentum: beat SPY by at least 2% on 12m basis
+    spy_df = all_data.get("SPY")
+    spy_ret_12m = 0.0
+    if spy_df is not None and len(spy_df) >= 252:
+        spy_close = spy_df["Close"]
+        spy_ret_12m = float(spy_close.iloc[-1] / spy_close.iloc[-252] - 1.0)
+
+    rel_margin = max(-0.02, 0.02 - drought * 0.005)   # 2% → -2% lead over drought
+    if ret_12m < spy_ret_12m + rel_margin:
+        return None, f"12m={ret_12m:.1%} not beating SPY {spy_ret_12m:.1%} by {rel_margin:.1%}"
+
+    # Short-term stability: 1m must not be deeply negative (avoid rolling-over leaders)
+    st_floor = max(-0.08, -0.04 - drought * 0.01)
+    if ret_1m < st_floor:
+        return None, f"1m={ret_1m:.1%} deteriorating (floor {st_floor:.1%})"
+
+    # Price above SMA200 (long-term trend filter)
+    sma200 = float(close.rolling(200).mean().iloc[-1])
+    sma200_floor = max(0.93, 0.97 - drought * 0.01)
+    if close.iloc[-1] < sma200 * sma200_floor:
+        return None, f"price below SMA200×{sma200_floor:.2f}"
+
+    # RSI guard — not overbought at entry
+    delta = close.diff()
+    gain = delta.clip(lower=0).ewm(com=13, adjust=False).mean()
+    loss = (-delta.clip(upper=0)).ewm(com=13, adjust=False).mean()
+    rs = gain / loss.replace(0, np.nan)
+    rsi_val = float((100 - 100 / (1 + rs)).iloc[-1])
+    rsi_max = 72 + drought * 3
+    if rsi_val > rsi_max:
+        return None, f"RSI overbought: {rsi_val:.1f} > {rsi_max}"
+
+    outperf = ret_12m - spy_ret_12m
+    return "BUY", (
+        f"DualMomentum: 12m={ret_12m:.1%} abs · +{outperf:.1%} vs SPY"
+        f" · 3m={ret_3m:.1%} · 1m={ret_1m:.1%} · RSI={rsi_val:.1f}"
+    )
+
+
 def signal_vwap_reclaim(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """
     v7.4: VWAP Reclaim — institutional accumulation completion signal.
@@ -2872,6 +2958,8 @@ SIGNAL_FUNCS = {
     "mtf-align-scout":           signal_multi_timeframe_align,       # v7.5 new
     # v7.6 new
     "hh-hl-scout":               signal_hh_hl_structure,             # v7.6 new
+    # v7.7 new
+    "dual-momentum-scout":       signal_dual_momentum,               # v7.7 new
 }
 
 
@@ -4059,10 +4147,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v7.6")
-    print("  43 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v7.6 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v7.7")
+    print("  44 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v7.7 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
