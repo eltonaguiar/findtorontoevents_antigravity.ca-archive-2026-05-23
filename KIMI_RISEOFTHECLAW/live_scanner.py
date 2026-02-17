@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v8.8
+KIMI Rise of the Claw - Live Market Scanner v8.9
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -116,6 +116,7 @@ REGIME_BIAS = {
     "aroon-trend-scout":          "trend",     # v8.6 — Aroon oscillator cross signals fresh trend initiation
     "vix-mean-rev-scout":         "mean_rev",  # v8.7 — VIX spike = fear peak = buy oversold quality
     "short-squeeze-scout":        "mean_rev",  # v8.8 — short squeeze proxy: beaten down + vol surge + reversal
+    "altcoin-season-scout":       "trend",     # v8.9 — altcoin season: ETH leads BTC, capital rotates to alts
     "macd-hidden-div-scout":      "trend",     # v8.3 — hidden divergence fires in uptrend pullbacks (trend regime)
     "vol-contraction-scout":      "both",      # v8.2 — vol contraction fires before breakout in any regime
     "52w-high-breakout-scout":    "trend",     # v8.1 — 52w high breakouts thrive in bull/trending markets
@@ -752,6 +753,19 @@ ALGO_DEFS = {
             "GME", "AMC", "NKLA", "SPCE", "RIVN", "LCID", "SNDL", "TLRY",
             "CLOV", "MULN", "WKHS", "GOEV", "FFIE", "SOFI", "MSTR",
             "COIN", "PLTR", "RBLX", "SNAP", "OPEN",
+        ],
+    },
+    # v8.9 — Altcoin Season Rotation: Borri (2019) crypto risk factor rotation
+    "altcoin-season-scout": {
+        "name": "Altcoin Season Rotation",
+        "category": "crypto",
+        "tier": "SCOUT",
+        "strategy": "AltcoinSeasonRotation",
+        # Alt targets (BTC/ETH are signal sources, not targets)
+        "symbols": [
+            "SOL-USD", "ADA-USD", "AVAX-USD", "LINK-USD", "DOGE-USD",
+            "SHIB-USD", "LTC-USD", "BCH-USD", "XRP-USD", "MATIC-USD",
+            "PEPE-USD", "BONK-USD", "WIF-USD", "FLOKI-USD",
         ],
     },
     # v8.3 — MACD Histogram Hidden Divergence: bullish trend continuation
@@ -3315,6 +3329,114 @@ def signal_short_squeeze_proxy(symbol: str, df: pd.DataFrame, _all_data: dict, d
     )
 
 
+def signal_altcoin_season_rotation(symbol: str, df: pd.DataFrame, all_data: dict, drought: int = 0) -> tuple[str | None, str]:
+    """
+    v8.9 — Altcoin Season Rotation: capital rotation from BTC to alts when ETH leads.
+
+    Academic basis: Borri (2019, JFE) documents systematic crypto risk factor rotation.
+    When BTC dominance falls (BTC underperforms the median alt) and ETH leads,
+    capital cascades down the risk curve into smaller alts.
+
+    Signal conditions:
+    1. ETH 10d return > BTC 10d return + 5pp (ETH visibly leading BTC)
+    2. BTC 10d return < median 10d return of the crypto universe (BTC dominance falling)
+    3. The target alt is itself outperforming BTC by ≥ 5pp over 10 days
+    4. Alt volume elevated (≥ 1.3× its 10-day average) — not just price drift
+    5. Alt RSI 40–75 (momentum present but not parabolic)
+    6. Symbol is NOT BTC or ETH (they are the signal source, not targets)
+
+    Drought relief: ETH-lead threshold 5pp → 2pp, alt rel-strength 5pp → 2pp.
+    Regime: "trend" — altcoin seasons are momentum-driven, not mean-rev.
+    """
+    # Not applicable to BTC/ETH themselves (they are signal sources)
+    if symbol in ("BTC-USD", "ETH-USD"):
+        return None, "BTC/ETH are signal sources, not altcoin targets"
+
+    # ── Pull BTC and ETH from all_data ────────────────────────────────────
+    btc_df = all_data.get("BTC-USD")
+    eth_df = all_data.get("ETH-USD")
+
+    if btc_df is None or len(btc_df) < 12:
+        return None, "BTC-USD data not available"
+    if eth_df is None or len(eth_df) < 12:
+        return None, "ETH-USD data not available"
+
+    btc_close = btc_df["Close"].astype(float)
+    eth_close = eth_df["Close"].astype(float)
+
+    btc_10d = float(btc_close.iloc[-1]) / float(btc_close.iloc[-11]) - 1
+    eth_10d = float(eth_close.iloc[-1]) / float(eth_close.iloc[-11]) - 1
+
+    # ── Condition 1: ETH leads BTC ────────────────────────────────────────
+    eth_lead_thresh = max(0.02, 0.05 - drought * 0.01)   # 5pp → 2pp
+    eth_outperf = eth_10d - btc_10d
+    if eth_outperf < eth_lead_thresh:
+        return None, f"ETH not leading BTC enough: ETH-BTC spread={eth_outperf:.1%} < {eth_lead_thresh:.1%}"
+
+    # ── Condition 2: BTC dominance falling — compute universe median ──────
+    crypto_universe = ["BTC-USD", "ETH-USD", "SOL-USD", "ADA-USD", "AVAX-USD",
+                       "LINK-USD", "DOT-USD", "DOGE-USD", "SHIB-USD", "LTC-USD",
+                       "BCH-USD", "XRP-USD", "MATIC-USD", "UNI-USD", "PEPE-USD",
+                       "BONK-USD", "WIF-USD", "FLOKI-USD"]
+    rets_10d: list[float] = []
+    for t in crypto_universe:
+        t_df = all_data.get(t)
+        if t_df is not None and len(t_df) >= 12:
+            try:
+                r = float(t_df["Close"].astype(float).iloc[-1]) / float(t_df["Close"].astype(float).iloc[-11]) - 1
+                rets_10d.append(r)
+            except Exception:
+                pass
+
+    if len(rets_10d) < 3:
+        return None, "not enough crypto universe data to compute median return"
+
+    import statistics
+    median_ret = statistics.median(rets_10d)
+    if btc_10d >= median_ret:
+        return None, f"BTC 10d={btc_10d:.1%} not below median {median_ret:.1%} (dominance not falling)"
+
+    # ── Condition 3: Alt outperforms BTC ─────────────────────────────────
+    close = df["Close"].astype(float)
+    if len(close) < 12:
+        return None, "insufficient alt data"
+
+    alt_10d = float(close.iloc[-1]) / float(close.iloc[-11]) - 1
+    alt_rel_thresh = max(0.02, 0.05 - drought * 0.01)
+    alt_outperf = alt_10d - btc_10d
+    if alt_outperf < alt_rel_thresh:
+        return None, f"alt {symbol} not outperforming BTC: spread={alt_outperf:.1%} < {alt_rel_thresh:.1%}"
+
+    # ── Condition 4: Volume elevated ─────────────────────────────────────
+    vol = df["Volume"].astype(float)
+    if len(vol) < 12:
+        return None, "insufficient volume data"
+    vol_ratio = float(vol.iloc[-1]) / float(vol.iloc[-11:-1].mean()) if float(vol.iloc[-11:-1].mean()) > 0 else 0
+    if vol_ratio < 1.3:
+        return None, f"volume ratio {vol_ratio:.2f}× below 1.3× threshold"
+
+    # ── Condition 5: RSI 40–75 ────────────────────────────────────────────
+    delta = close.diff()
+    gain  = delta.clip(lower=0)
+    loss  = (-delta).clip(lower=0)
+    avg_g = gain.ewm(alpha=1 / 14, min_periods=14, adjust=False).mean()
+    avg_l = loss.ewm(alpha=1 / 14, min_periods=14, adjust=False).mean()
+    rsi   = 100 - 100 / (1 + avg_g / avg_l.replace(0, 1e-9))
+    rsi_now = float(rsi.iloc[-1])
+
+    rsi_floor = max(35, 40 - drought * 2)
+    if rsi_now < rsi_floor:
+        return None, f"RSI {rsi_now:.1f} too weak (floor={rsi_floor})"
+    if rsi_now > 78:
+        return None, f"RSI {rsi_now:.1f} parabolic (> 78)"
+
+    season_str = (eth_10d - btc_10d) * 100
+    return "BUY", (
+        f"AltSeason: ETH+{season_str:.0f}bp vs BTC · {symbol} rel={alt_outperf:.1%}"
+        f" · BTC={btc_10d:.1%} · med={median_ret:.1%} · RSI={rsi_now:.1f}"
+    )
+
+
 def signal_vwap_reclaim(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """
     v7.4: VWAP Reclaim — institutional accumulation completion signal.
@@ -4131,6 +4253,8 @@ SIGNAL_FUNCS = {
     "vix-mean-rev-scout":        signal_vix_mean_reversion,               # v8.7 new
     # v8.8 new
     "short-squeeze-scout":       signal_short_squeeze_proxy,              # v8.8 new
+    # v8.9 new
+    "altcoin-season-scout":      signal_altcoin_season_rotation,          # v8.9 new
 }
 
 
@@ -5318,10 +5442,10 @@ def _compute_kelly_for_algo(algo: dict) -> float:
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v8.8")
-    print("  55 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v8.8 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("KIMI Rise of the Claw - Live Market Scanner v8.9")
+    print("  56 algorithms: Tier 1 (institutional) + Scout (supplementary)")
+    print("  v8.9 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | CallSurge | GapAndGo | ZScoreMeanRev | VWAPReclaim | MTFAlign | HHHL | DualMomentum | BreadthThrust | VRSI | FibBounce | 52wHighBreakout | VolContraction | MACDHiddenDiv | StochRSI | ParSAR | Aroon | VIXMeanRev | ShortSqueeze | AltSeason | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now

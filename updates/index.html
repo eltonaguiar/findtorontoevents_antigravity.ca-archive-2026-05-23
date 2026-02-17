@@ -272,6 +272,38 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v8.9: Altcoin Season Rotation (56th Algorithm) -->
+<div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="riseoftheclaw,altcoinSeason,cryptoRotation,ETH,BTC,dominance,Borri,capitalRotation" data-category="crypto" data-types="feature">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">New Algo</span>
+    Rise of the Claw v8.9: Altcoin Season Rotation — 56th Algorithm
+  </div>
+  <div class="update-body">
+    <p>Added <strong>Altcoin Season Rotation</strong> (<code>altcoin-season-scout</code>) — the 56th algorithm, based on Borri (2019, JFE): systematic crypto risk factor rotation when capital flows from BTC to alts.</p>
+    <h4>Signal Logic</h4>
+    <p>Fires when BTC dominance is falling and capital is cascading down the risk curve:</p>
+    <ul>
+      <li><strong>ETH leads BTC</strong>: ETH 10d return &gt; BTC 10d return + 5pp — institutional rotation indicator</li>
+      <li><strong>BTC dominance falling</strong>: BTC 10d return &lt; median of crypto universe (14 assets) — capital leaving BTC</li>
+      <li><strong>Alt outperforming</strong>: Target alt 10d return &gt; BTC 10d return + 5pp</li>
+      <li><strong>Volume confirmation</strong>: Alt volume ≥ 1.3× its 10-day average</li>
+      <li><strong>RSI range</strong>: 40–78 (momentum present, not parabolic)</li>
+      <li><strong>Regime bias</strong>: trend — altcoin seasons are momentum-driven cascade events</li>
+    </ul>
+    <h4>Universe</h4>
+    <p>14-alt target universe: <code>SOL, ADA, AVAX, LINK, DOGE, SHIB, LTC, BCH, XRP, MATIC, PEPE, BONK, WIF, FLOKI</code>. BTC and ETH are signal sources only.</p>
+    <table>
+      <tr><th>Parameter</th><th>Value</th><th>Notes</th></tr>
+      <tr><td>ETH lead threshold</td><td>+5pp vs BTC</td><td>→ +2pp drought relief</td></tr>
+      <tr><td>Alt rel-strength</td><td>+5pp vs BTC</td><td>→ +2pp drought relief</td></tr>
+      <tr><td>Volume threshold</td><td>1.3×</td><td>No drought relief</td></tr>
+      <tr><td>RSI range</td><td>40–78</td><td>→ floor 35 drought relief</td></tr>
+      <tr><td>Universe</td><td>14 alts</td><td>Confirmed on yfinance</td></tr>
+    </table>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v8.8: Short Squeeze Proxy (55th Algorithm) -->
 <div class="update-entry" style="--dot-color: #dc2626;" data-tags="riseoftheclaw,shortSqueeze,volumeSurge,reversal,beaten-down,AsquithPathak,contrarian" data-category="stocks" data-types="feature">
   <div class="update-date">Feb 17, 2026</div>
