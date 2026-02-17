@@ -114,6 +114,17 @@ async function loadTournament() {
                 leagueHtml += '&nbsp;&nbsp;<span style="background:rgba(245,158,11,0.12);color:#f59e0b;padding:2px 8px;border-radius:8px;font-size:11px;font-weight:600;">🔥 Convergence: ' +
                     t.signalConvergence.slice(0,3).map(function(c){return c.symbol+'×'+c.strategies;}).join(', ') + '</span>';
             }
+            // Portfolio heat map
+            if (t.portfolioHeat) {
+                var heatParts = Object.entries(t.portfolioHeat).filter(function(e){ return e[1].picks > 0; }).map(function(e) {
+                    var isHot = t.heatWarnings && t.heatWarnings.indexOf(e[0]) >= 0;
+                    return '<span style="color:' + (isHot ? '#ef4444' : '#8888aa') + ';font-size:11px;">' +
+                        (isHot ? '🔴 ' : '') + e[0] + ': ' + e[1].picks + ' (' + e[1].pct + '%)</span>';
+                });
+                if (heatParts.length > 0) {
+                    leagueHtml += '&nbsp;&nbsp;|&nbsp;&nbsp;' + heatParts.join(' · ');
+                }
+            }
             leagueEl.innerHTML = leagueHtml;
         }
 

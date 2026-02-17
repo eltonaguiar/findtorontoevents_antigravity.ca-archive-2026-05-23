@@ -1091,8 +1091,8 @@ def signal_momentum_factor(symbol: str, df: pd.DataFrame, _all_data: dict, droug
 
 
 def signal_short_squeeze(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
-    """Short Squeeze Setup: near 52-week high + volume surge + RSI momentum.
-    Tier 1: short sellers forced to cover as price breaks out."""
+    """Short Squeeze Setup: near 52-week high + volume surge + RSI momentum + social confirmation.
+    Tier 1: short sellers forced to cover as price breaks out. StockTwits bull% used as optional boost."""
     close = df["Close"]
     volume = df["Volume"]
     if len(close) < 60:
@@ -1106,11 +1106,17 @@ def signal_short_squeeze(symbol: str, df: pd.DataFrame, _all_data: dict, drought
     if pd.isna(rsi_val) or pd.isna(high_52w.iloc[-1]) or pd.isna(sma20.iloc[-1]):
         return None, ""
     pct_from_high = close.iloc[-1] / high_52w.iloc[-1]
+    sentiment_cache = _all_data.get("__sentiment__", {})
+    bull_pct = sentiment_cache.get(symbol, 50.0)
+    social_bullish = bull_pct > 65.0  # high conviction needed for squeeze
     vol_threshold = max(2.5 - drought * 0.2, 1.5)
+    if social_bullish:
+        vol_threshold = max(vol_threshold - 0.3, 1.2)  # social confirmation = slightly lower bar
     rsi_min = max(55 - drought * 5, 45)
     if (pct_from_high > 0.93 and vol_ratio > vol_threshold and
             rsi_val > rsi_min and rsi_val < 82 and close.iloc[-1] > sma20.iloc[-1]):
-        return "BUY", f"Short squeeze: {pct_from_high*100:.0f}% of 52wk high, vol {vol_ratio:.1f}x, RSI {rsi_val:.0f}"
+        sentiment_tag = f", ST={bull_pct:.0f}%bull" if symbol in sentiment_cache else ""
+        return "BUY", f"Short squeeze: {pct_from_high*100:.0f}% of 52wk high, vol {vol_ratio:.1f}x, RSI {rsi_val:.0f}{sentiment_tag}"
     return None, ""
 
 
@@ -1170,10 +1176,50 @@ def signal_gap_and_go(symbol: str, df: pd.DataFrame, _all_data: dict, drought: i
     return None, ""
 
 
+def get_stocktwits_sentiment(symbols: list[str]) -> dict[str, float]:
+    """
+    Fetch StockTwits public sentiment for a list of symbols.
+    Returns {symbol: bull_pct (0-100)} — 50 = neutral/unavailable.
+    StockTwits public API requires no key (200 req/hr free tier).
+    ST symbol format: crypto = 'DOGE.X', stocks = 'GME'
+    """
+    # Map yfinance symbols → StockTwits symbol format
+    st_map = {
+        "DOGE-USD": "DOGE.X", "SHIB-USD": "SHIB.X", "PEPE-USD": "PEPE.X",
+        "FLOKI-USD": "FLOKI.X", "BONK-USD": "BONK.X",
+        "SAND-USD": "SAND.X", "MANA-USD": "MANA.X", "CHZ-USD": "CHZ.X",
+        "ENJ-USD": "ENJ.X",
+        "GME": "GME", "AMC": "AMC", "MARA": "MARA", "RIOT": "RIOT",
+        "NVAX": "NVAX", "BNGO": "BNGO", "SPCE": "SPCE", "RIVN": "RIVN",
+    }
+    sentiment: dict[str, float] = {}
+    for sym in symbols:
+        st_sym = st_map.get(sym)
+        if not st_sym:
+            continue
+        try:
+            url = f"https://api.stocktwits.com/api/2/streams/symbol/{st_sym}.json"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            messages = data.get("messages", [])
+            if not messages:
+                continue
+            bull = sum(1 for m in messages if (m.get("entities", {}).get("sentiment", {}) or {}).get("basic") == "Bullish")
+            bear = sum(1 for m in messages if (m.get("entities", {}).get("sentiment", {}) or {}).get("basic") == "Bearish")
+            total = bull + bear
+            if total >= 3:
+                sentiment[sym] = round(bull / total * 100, 1)
+        except Exception:
+            pass
+    return sentiment
+
+
 def signal_meme_velocity(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
-    """Meme Coin Velocity: parabolic 5-day price momentum + volume explosion.
+    """Meme Coin Velocity: parabolic 5-day price momentum + volume explosion + social confirmation.
     Tier 1: Meme pumps typically see 20-50% moves in 3-7 days before exhaustion.
-    Entry at acceleration onset before retail FOMO peak."""
+    Entry at acceleration onset before retail FOMO peak.
+    Optional: StockTwits bull% > 60 lowers volume threshold requirement."""
     close = df["Close"]
     volume = df["Volume"]
     if len(close) < 25:
@@ -1186,14 +1232,21 @@ def signal_meme_velocity(symbol: str, df: pd.DataFrame, _all_data: dict, drought
     rsi_val = rsi.iloc[-1]
     if pd.isna(rsi_val):
         return None, ""
-    # Velocity threshold reduces with drought
+    # StockTwits social sentiment (injected by run_scanner as __sentiment__ key)
+    sentiment_cache = _all_data.get("__sentiment__", {})
+    bull_pct = sentiment_cache.get(symbol, 50.0)
+    social_bullish = bull_pct > 60.0
+    # Velocity threshold reduces with drought; social confirmation lowers bar
     vel_threshold = max(0.12 - drought * 0.012, 0.06)
     vol_threshold = max(3.0 - drought * 0.3, 1.5)
+    if social_bullish:
+        vol_threshold = max(vol_threshold - 0.5, 1.2)  # social boost: relax volume req slightly
     # Key signal: strong 5d momentum + accelerating (3d > 5d per-day rate)
     velocity_ok = ret_5 > vel_threshold
     acceleration = ret_3 > ret_5 * 0.5  # 3d return > 50% of 5d return (recent days faster)
     if velocity_ok and acceleration and vol_ratio > vol_threshold and rsi_val < 85:
-        return "BUY", f"Meme velocity: 5d={ret_5*100:.0f}% 3d={ret_3*100:.0f}%, vol {vol_ratio:.1f}x, RSI={rsi_val:.0f}"
+        sentiment_tag = f", ST={bull_pct:.0f}%bull" if symbol in sentiment_cache else ""
+        return "BUY", f"Meme velocity: 5d={ret_5*100:.0f}% 3d={ret_3*100:.0f}%, vol {vol_ratio:.1f}x, RSI={rsi_val:.0f}{sentiment_tag}"
     return None, ""
 
 
@@ -1848,6 +1901,22 @@ def run_scanner() -> int:
         print()
 
     # -----------------------------------------------------------------------
+    # SOCIAL SENTIMENT — StockTwits free API for meme/penny symbols
+    # Injected into data dict as "__sentiment__" key for signal functions
+    # -----------------------------------------------------------------------
+    meme_syms = ALGO_DEFS.get("meme-velocity", {}).get("symbols", []) + \
+                ALGO_DEFS.get("short-squeeze", {}).get("symbols", [])
+    print("Fetching social sentiment (StockTwits)...")
+    sentiment_data = get_stocktwits_sentiment(list(set(meme_syms)))
+    if sentiment_data:
+        bullish_syms = [s for s, p in sentiment_data.items() if p > 60]
+        print(f"  Sentiment fetched for {len(sentiment_data)} symbols | Bullish (>60%): {bullish_syms or 'none'}")
+    else:
+        print("  StockTwits unavailable — proceeding without sentiment")
+    data["__sentiment__"] = sentiment_data  # injected into all_data for signal functions
+    print()
+
+    # -----------------------------------------------------------------------
     # SIGNAL SCANNING — drought-adaptive thresholds
     # -----------------------------------------------------------------------
     new_picks_flat: list[dict] = []
@@ -1991,6 +2060,24 @@ def run_scanner() -> int:
     # Enrich tournament with regime + convergence data
     tournament["marketRegime"]      = regime
     tournament["signalConvergence"] = convergence[:10]
+
+    # ── Portfolio heat map — category concentration tracking ─────────
+    cat_counts: dict[str, int] = {}
+    total_open = 0
+    for algo in live["algorithms"]:
+        cat = algo.get("category", "stock")
+        n = len(algo.get("activePicks", []))
+        cat_counts[cat] = cat_counts.get(cat, 0) + n
+        total_open += n
+    portfolio_heat = {
+        cat: {"picks": cnt, "pct": round(cnt / total_open * 100, 1) if total_open > 0 else 0}
+        for cat, cnt in sorted(cat_counts.items(), key=lambda x: -x[1])
+    }
+    heat_warnings = [cat for cat, v in portfolio_heat.items() if v["pct"] > 40]
+    tournament["portfolioHeat"]     = portfolio_heat
+    tournament["heatWarnings"]      = heat_warnings
+    if heat_warnings:
+        print(f"  HEAT WARNING: {', '.join(heat_warnings)} > 40% of portfolio exposure")
     save_json(tournament_path, tournament)
     print(f"  Tournament updated: {tournament['phase']} — top algo: "
           f"{tournament['rankings'][0]['name']} (score={tournament['rankings'][0]['score']})")
