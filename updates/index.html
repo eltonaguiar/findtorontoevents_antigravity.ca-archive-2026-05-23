@@ -272,6 +272,37 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v7.0: Kelly-Weighted Dynamic Position Sizing -->
+<div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="riseoftheclaw,Kelly,positionSizing,dynamicAllocation,quantFinance,volatilityParity" data-category="stocks" data-types="feature,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">v7.0</span>
+    Rise of the Claw v7.0: Kelly-Weighted Position Sizing — Proven Edge Gets Larger Bets
+  </div>
+  <div class="update-body">
+    <p>v7.0 closes the loop between performance tracking and capital allocation. Previously, the system tracked win rates and Kelly fractions per algorithm but sized all new positions equally. Now, <strong>algorithms with proven edge automatically receive larger position allocations</strong>.</p>
+    <h4>How Kelly Sizing Works</h4>
+    <p>The Kelly criterion computes the optimal fraction of bankroll to risk: <code>f* = p - q/b</code> where p = win rate, q = loss rate, b = win/loss payoff ratio. We use quarter-Kelly (×0.25) for safety, then normalize to a [0.5×, 2.0×] multiplier around a 15% baseline:</p>
+    <table>
+      <tr><th>Kelly Fraction</th><th>Multiplier</th><th>Effect</th></tr>
+      <tr><td>0.30+ (strong edge)</td><td>2.0×</td><td>$4,000 position ($2k base × 2)</td></tr>
+      <tr><td>0.15 (baseline)</td><td>1.0×</td><td>$2,000 position (unchanged)</td></tr>
+      <tr><td>0.08 (weak edge)</td><td>0.53×</td><td>$1,060 position (reduced)</td></tr>
+      <tr><td>0.0 (no data yet)</td><td>1.0×</td><td>No adjustment until ≥5 trades</td></tr>
+    </table>
+    <h4>Synergy with v5.7 Volatility Parity</h4>
+    <p>Kelly sizing layers on top of the existing v5.7 vol-targeting (position size ∝ 1/realized_vol). The combined formula: <code>alloc = base × (vol_target/realized_vol) × kelly_mult</code>. High-vol, weak-edge algos get smallest allocations. Low-vol, proven-edge algos get largest.</p>
+    <h4>Safety Guards</h4>
+    <ul>
+      <li>Requires ≥5 closed trades before Kelly kicks in (prevents overfitting on tiny samples)</li>
+      <li>Hard cap at 2.0× maximum (never more than double base allocation)</li>
+      <li>Kelly fraction visible in BUY print output: <code>K¼=0.220×1.47</code></li>
+    </ul>
+    <h4>Stats</h4>
+    <p>Pipeline v7.0 | 37 algorithms | Position sizing: vol-parity + Kelly-weighted + regime-scaled + bear-bear adaptive stops</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v6.9: Regime-Adaptive Stop-Loss Tightening -->
 <div class="update-entry" style="--dot-color: #ef4444;" data-tags="riseoftheclaw,stopLoss,riskManagement,regimeAdaptive,VIX,bearMarket,capitalProtection" data-category="stocks" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>

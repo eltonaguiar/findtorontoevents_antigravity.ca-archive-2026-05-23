@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v6.9
+KIMI Rise of the Claw - Live Market Scanner v7.0
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -3444,13 +3444,32 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
     save_json(path, runs[-max_runs:])
 
 
+def _compute_kelly_for_algo(algo: dict) -> float:
+    """
+    v7.0: Quarter-Kelly fraction computed from algo's closed pick history.
+    Returns 0.0 if <5 closed trades (not enough data).
+    Used for dynamic position sizing — algos with proven edge get larger allocations.
+    """
+    closed = algo.get("closedPicks", [])
+    pnls   = np.array([float(p.get("pnl", 0.0)) for p in closed if "pnl" in p])
+    if len(pnls) < 5 or not (pnls > 0).any() or not (pnls < 0).any():
+        return 0.0
+    wins      = int((pnls > 0).sum())
+    win_rate  = wins / len(pnls)
+    avg_win   = float(pnls[pnls > 0].mean())
+    avg_loss  = abs(float(pnls[pnls < 0].mean()))
+    payoff    = avg_win / avg_loss if avg_loss > 0 else 1.0
+    full_kelly = win_rate - (1.0 - win_rate) / payoff if payoff > 0 else 0.0
+    return max(0.0, round(full_kelly * 0.25, 3))
+
+
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v6.9")
+    print("KIMI Rise of the Claw - Live Market Scanner v7.0")
     print("  37 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v6.9 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
+    print("  v7.0 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | VIXTerm | CryptoFunding | CrossSectMom | PriceAccel | ADXTrend | AdaptiveStop | KellySize | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS | AnomalyDet | Breadth | CorrDedup | EarningsDrift | PostEarningsRev | RSIDivergence")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
@@ -4097,6 +4116,13 @@ def run_scanner() -> int:
                 vol_target = _VOL_TARGETS.get(algo_cat, 30.0)
                 vol_scale = max(0.25, min(1.5, vol_target / rv))
                 base_alloc = int(base_alloc * vol_scale)
+            # v7.0 Kelly-weighted sizing — algos with proven edge get larger alloc
+            kf = _compute_kelly_for_algo(algo)
+            kelly_mult = 1.0
+            if kf > 0:
+                # Normalize: 15% Kelly = 1.0× baseline; higher Kelly = larger; lower = smaller
+                kelly_mult = max(0.50, min(2.0, kf / 0.15))
+                base_alloc = int(base_alloc * kelly_mult)
             allocation = min(base_alloc, cash)
             shares = allocation / current_price
             pick = {
@@ -4109,13 +4135,15 @@ def run_scanner() -> int:
                 "shares": round(shares, 6),
                 "allocation": round(allocation, 2),
                 "realizedVol": realized_vols.get(symbol),  # v5.7 vol-targeting metadata
+                "kellyFraction": round(kf, 3),             # v7.0 Kelly metadata
             }
             picks.append(pick)
             new_picks_flat.append({**pick, "algorithm": algo_id, "algorithmName": algo.get("name", "")})
             cash -= allocation
             held.add(symbol)
             tier_tag = f"[{spec.get('tier', '?')}]"
-            print(f"  {tier_tag} {algo.get('name', algo_id)}: BUY {symbol} @ {current_price:.4f} - {reason}")
+            kelly_tag = f" K¼={kf:.3f}×{kelly_mult:.2f}" if kf > 0 else ""
+            print(f"  {tier_tag} {algo.get('name', algo_id)}: BUY {symbol} @ {current_price:.4f} - {reason}{kelly_tag}")
 
         algo["activePicks"] = picks
         algo["cash"] = round(cash, 2)
