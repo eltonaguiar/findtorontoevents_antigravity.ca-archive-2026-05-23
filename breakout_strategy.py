@@ -349,7 +349,7 @@ def generate_synthetic_data(
     symbol: str,
     start_date: str,
     end_date: str,
-    freq: str = 'H'
+    freq: str = 'h'
 ) -> pd.DataFrame:
     """
     Generate synthetic OHLCV data for backtesting.

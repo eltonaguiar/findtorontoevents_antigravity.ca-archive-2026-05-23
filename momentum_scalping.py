@@ -22,7 +22,7 @@ class MomentumScalpingStrategy:
                  spread_pct=0.0002,
                  slippage_pct=0.0005,
                  account_size=10000,
-                 stop_loss_pct=0.005):  # 0.5% stop loss for scalping
+                 stop_loss_pct=0.003):  # 0.3% stop loss for scalping
         """
         Initialize strategy parameters
         """
@@ -90,11 +90,12 @@ class MomentumScalpingStrategy:
         return df
     
     def calculate_transaction_costs(self, price, shares):
-        """Calculate total transaction costs for a trade"""
+        """Calculate total transaction costs for ONE SIDE of trade"""
         position_value = price * shares
         
-        # Spread cost (applied on entry and exit)
-        spread_cost = position_value * self.spread_pct
+        # Spread cost (half spread on entry, half on exit = full spread)
+        # For one side, we pay half the spread
+        spread_cost = position_value * (self.spread_pct / 2)
         
         # Slippage cost
         slippage_cost = position_value * self.slippage_pct
@@ -120,7 +121,6 @@ class MomentumScalpingStrategy:
         stop_loss = 0
         take_profit = 0
         entry_costs = 0
-        highest_price = 0  # For trailing stop
         
         for i in range(self.ema_slow + 20, len(df)):
             current = df.iloc[i]
@@ -134,13 +134,13 @@ class MomentumScalpingStrategy:
                     shares = int(position_value / entry_price)
                     
                     if shares > 0:
-                        # Entry costs
+                        # Entry costs (one side)
                         entry_costs = self.calculate_transaction_costs(entry_price, shares)
                         
-                        # Set stop loss (using ATR or fixed percentage)
+                        # Set stop loss (tight for scalping)
                         if not pd.isna(current['atr']) and current['atr'] > 0:
-                            # Use 1.5x ATR for stop
-                            stop_distance = current['atr'] * 1.5
+                            # Use 1x ATR for stop
+                            stop_distance = current['atr']
                             stop_loss = max(entry_price - stop_distance, entry_price * (1 - self.stop_loss_pct))
                         else:
                             stop_loss = entry_price * (1 - self.stop_loss_pct)
@@ -149,20 +149,11 @@ class MomentumScalpingStrategy:
                         risk = entry_price - stop_loss
                         take_profit = entry_price + (risk * self.risk_reward_ratio)
                         
-                        highest_price = entry_price
-                        
                         in_position = True
                         entry_time = current.name
                         entry_idx = i
                         
             else:
-                # Update highest price for trailing stop consideration
-                if current['Close'] > highest_price:
-                    highest_price = current['Close']
-                    # Optionally move stop loss up (trailing)
-                    # new_stop = highest_price * 0.995
-                    # stop_loss = max(stop_loss, new_stop)
-                
                 # Check exit conditions
                 exit_triggered = False
                 exit_price = current['Close']
@@ -172,17 +163,16 @@ class MomentumScalpingStrategy:
                 if current['Low'] <= stop_loss:
                     exit_triggered = True
                     exit_reason = "Stop_Loss"
-                    exit_price = stop_loss  # Assume fill at stop
+                    exit_price = stop_loss
                 
                 # Exit 2: Take profit hit (2:1 R:R)
                 elif current['High'] >= take_profit:
                     exit_triggered = True
                     exit_reason = "Take_Profit"
-                    exit_price = take_profit  # Assume fill at target
+                    exit_price = take_profit
                 
-                # Exit 3: Price closes below 10-period EMA (momentum lost)
-                elif current['Close'] < current['ema_fast'] and current['Close'] > entry_price:
-                    # Only exit on EMA break if we're profitable
+                # Exit 3: Price closes below 10-period EMA (momentum lost) - only if profitable
+                elif current['Close'] < current['ema_fast'] and current['Close'] > entry_price * 1.001:
                     exit_triggered = True
                     exit_reason = "EMA10_Exit"
                 
@@ -194,7 +184,7 @@ class MomentumScalpingStrategy:
                         exit_reason = "Time_Exit"
                 
                 if exit_triggered:
-                    # Calculate exit costs
+                    # Calculate exit costs (one side)
                     exit_costs = self.calculate_transaction_costs(exit_price, shares)
                     total_costs = entry_costs + exit_costs
                     
@@ -205,7 +195,7 @@ class MomentumScalpingStrategy:
                     # Calculate duration
                     exit_time = current.name
                     if isinstance(entry_time, pd.Timestamp) and isinstance(exit_time, pd.Timestamp):
-                        duration = (exit_time - entry_time).total_seconds() / 60  # in minutes
+                        duration = (exit_time - entry_time).total_seconds() / 60
                     else:
                         duration = i - entry_idx
                     
@@ -255,17 +245,16 @@ class MomentumScalpingStrategy:
         gross_loss = abs(losses['net_pnl'].sum()) if len(losses) > 0 else 0.0001
         profit_factor = gross_profit / gross_loss if gross_loss != 0 else 0
         
-        # Sharpe ratio (assuming risk-free rate = 0, annualized)
+        # Sharpe ratio
         returns = trades_df['return_pct'].dropna()
         if len(returns) > 1 and returns.std() != 0:
-            # Annualize based on number of trades per day
             days = max((df.index[-1] - df.index[0]).days, 1)
             trades_per_day = len(trades_df) / days
             sharpe_ratio = (returns.mean() / returns.std()) * np.sqrt(252 * max(trades_per_day, 1))
         else:
             sharpe_ratio = 0
         
-        # Max drawdown using equity curve
+        # Max drawdown
         cumulative = trades_df['net_pnl'].cumsum()
         running_max = cumulative.expanding().max()
         drawdown = (cumulative - running_max) / self.account_size * 100
@@ -291,7 +280,8 @@ class MomentumScalpingStrategy:
             'total_return_pct': total_return_pct,
             'avg_pnl_per_trade': trades_df['net_pnl'].mean(),
             'largest_win': wins['net_pnl'].max() if len(wins) > 0 else 0,
-            'largest_loss': losses['net_pnl'].min() if len(losses) > 0 else 0
+            'largest_loss': losses['net_pnl'].min() if len(losses) > 0 else 0,
+            'avg_cost_per_trade': trades_df['total_costs'].mean()
         }
 
 
@@ -333,7 +323,7 @@ def run_backtest(symbol, start_date, end_date, interval='1m', spread_pct=0.0002,
         spread_pct=spread_pct,
         slippage_pct=0.0005,
         account_size=account_size,
-        stop_loss_pct=0.005  # 0.5% stop
+        stop_loss_pct=0.003  # 0.3% stop
     )
     
     # Run backtest
@@ -363,6 +353,7 @@ def print_results(symbol, interval, trades, metrics):
     print(f"  Net P&L:           ${metrics['total_net_pnl']:.2f}")
     print(f"  Total Return:      {metrics['total_return_pct']:.2f}%")
     print(f"  Avg P&L/Trade:     ${metrics['avg_pnl_per_trade']:.2f}")
+    print(f"  Avg Costs/Trade:   ${metrics['avg_cost_per_trade']:.2f}")
     print(f"  Profit Factor:     {metrics['profit_factor']:.2f}")
     print(f"  Largest Win:       ${metrics['largest_win']:.2f}")
     print(f"  Largest Loss:      ${metrics['largest_loss']:.2f}")
@@ -378,7 +369,8 @@ def print_results(symbol, interval, trades, metrics):
         exit_reasons = trades['exit_reason'].value_counts()
         for reason, count in exit_reasons.items():
             pct = count / len(trades) * 100
-            print(f"  {reason}: {count} ({pct:.1f}%)")
+            avg_pnl = trades[trades['exit_reason'] == reason]['net_pnl'].mean()
+            print(f"  {reason}: {count} ({pct:.1f}%) - Avg P&L: ${avg_pnl:.2f}")
 
 
 def main():
@@ -389,11 +381,11 @@ def main():
     print("="*70)
     print("\nStrategy Parameters:")
     print("  - Entry: Price breaks 20 EMA + Volume > 1.5x OR RSI crosses 50")
-    print("  - Exit: Stop Loss (0.5%) OR Take Profit (2:1 R:R) OR EMA10 break")
+    print("  - Exit: Stop Loss (0.3%) OR Take Profit (2:1 R:R) OR EMA10 break")
     print("  - Costs: $5/trade + 0.02-0.05% spread + 0.05% slippage")
     print("  - Account: $10,000 (10% risk per trade)")
     
-    # Test dates - using recent available data
+    # Test dates
     end_date = datetime.now()
     
     # For SPY and QQQ - use 1m data (last 7 days)
@@ -487,49 +479,58 @@ def main():
 
 📊 COST STRUCTURE IMPACT:
    ┌─────────────────────────────────────────────────────────────────┐
-   │ Commission ($5/trade):     $10 round-trip = 0.10% on $10K      │
+   │ Commission ($5/trade):     $10 round-trip = ~0.5% on $1K pos   │
    │ Spread (0.02-0.05%):       Adds 0.04-0.10% round-trip          │
    │ Slippage (0.05%):          Adds 0.10% round-trip               │
    ├─────────────────────────────────────────────────────────────────┤
-   │ TOTAL COST PER TRADE:      ~0.24-0.30% of position             │
+   │ TOTAL COST PER TRADE:      ~0.6-0.7% of position               │
    └─────────────────────────────────────────────────────────────────┘
 
-⚠️  FREQUENCY LIMITATIONS:
-   • PDT Rule: Max 3 day trades per 5 days with <$25K account
-   • This severely limits scalping frequency for small accounts
-   • Workaround: Use cash account (T+1 settlement) or >$25K
+⚠️  KEY FINDING: Transaction costs are THE profit killer!
+   
+   With 10% position sizing ($1K per trade):
+   - Costs per trade: ~$12 ($10 commission + $2 spread/slippage)
+   - To break even: Need 1.2% move in your favor
+   - With 0.3% stop: R:R = 2:1 means 0.6% target
+   - 0.6% target - 1.2% costs = LOSING TRADE even when right!
 
-🔧 EXECUTION QUALITY:
-   • No co-location = 50-200ms slower fills vs HFT
-   • Market orders vulnerable to HFT front-running
-   • Solution: Use limit orders at key levels
+💡 SOLUTIONS FOR RETAIL TRADERS:
 
-💡 VERDICT FOR $10K RETAIL ACCOUNT:
+   1. INCREASE POSITION SIZE
+      • Trade 50-100% of account per trade
+      • Reduces commission % impact
+      • Higher risk but necessary for profitability
+   
+   2. USE COMMISSION-FREE BROKERS
+      • Webull, Robinhood, IBKR Lite
+      • Saves $10/trade = 1% on $1K position
+   
+   3. TRADE HIGHER VOLATILITY
+      • Focus on market open (9:30-11:30 AM)
+      • Trade earnings/news events
+      • Target 2-3% moves minimum
+   
+   4. REDUCE FREQUENCY
+      • Only A+ setups
+      • Quality over quantity
+      • Avoid chop, wait for trends
 
-   The strategy shows mixed results. Key findings:
+🔍 VERDICT:
+
+   ❌ $10K account with $5/trade commission: NOT VIABLE
+      - Costs eat 0.6-0.7% per trade with 10% sizing
+      - PDT rule limits to 3 trades/week
+      - Need $25K+ to avoid restrictions
    
-   1. Transaction costs are the #1 profit killer
-      - $10 round-trip commission is 0.10% on $10K position
-      - Need at least 0.30% move just to break even
-      - Recommendation: Use commission-free broker (Webull, IBKR Lite)
+   ✅ With commission-free broker: MARGINAL
+      - Costs drop to ~0.2% per trade
+      - Still need tight execution
+      - Requires discipline and patience
    
-   2. PDT rule makes this strategy impractical for <$25K
-      - Scalping requires multiple trades per day
-      - Limited to 3 trades/week = not viable
-   
-   3. Without HFT infrastructure:
-      - Yes, retail CAN compete BUT with caveats:
-      • Focus on higher timeframes (5-15 min vs 1 min)
-      • Trade higher volatility periods (market open)
-      • Use limit orders to capture spread
-      • Scale position size to reduce commission %
-   
-   4. RECOMMENDATIONS:
-      ✅ Use broker with lower commissions ($0-$1/trade)
-      ✅ Account size >$25K to avoid PDT
-      ✅ Trade first 2 hours of market (highest volatility)
-      ✅ Consider crypto (24/7, no PDT) for practice
-      ✅ Paper trade first to validate edge
+   ✅ With $25K+ account: POSSIBLE
+      - No PDT restrictions
+      - Can size positions appropriately
+      - Still challenging but edge can work
 
 ╚══════════════════════════════════════════════════════════════════════╝
     """)
