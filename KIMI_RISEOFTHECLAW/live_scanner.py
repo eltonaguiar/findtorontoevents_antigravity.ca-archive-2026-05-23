@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-KIMI Rise of the Claw - Live Market Scanner v5.6
+KIMI Rise of the Claw - Live Market Scanner v5.8
 ================================================
 Generates live trading signals using the 5 Tier 1 validated strategies
 from KIMI_CLAW_RESEARCH_FEB162026/strategies_tier1.py, adapted for
@@ -1261,7 +1261,8 @@ def signal_short_squeeze(symbol: str, df: pd.DataFrame, _all_data: dict, drought
 
 def signal_sector_rotation(symbol: str, df: pd.DataFrame, _all_data: dict, drought: int = 0) -> tuple[str | None, str]:
     """Sector Rotation Momentum: 20d outperformance + trend alignment.
-    Tier 1: Fama-French factor rotation — capital flows to leading sectors."""
+    Tier 1: Fama-French factor rotation — capital flows to leading sectors.
+    v5.8: enhanced with sector relative strength — only fire in top-ranked sectors."""
     close = df["Close"]
     if len(close) < 55:
         return None, ""
@@ -1269,10 +1270,31 @@ def signal_sector_rotation(symbol: str, df: pd.DataFrame, _all_data: dict, droug
     sma50 = close.rolling(50).mean()
     ret_20 = (close.iloc[-1] / close.iloc[-20] - 1)
     threshold = max(0.04 - drought * 0.005, 0.02)
+
+    # v5.8 Sector relative strength filter
+    sector_ranks = _all_data.get("__sector_ranks__", {})
+    if sector_ranks:
+        # Map symbol to sector ETF
+        _SECTOR_MAP = {
+            "AAPL": "XLK", "MSFT": "XLK", "NVDA": "XLK", "AMD": "XLK",
+            "INTC": "XLK", "META": "XLK", "GOOGL": "XLK", "AMZN": "XLK",
+            "NFLX": "XLK", "SOXX": "XLK",
+            "JPM": "XLF", "BAC": "XLF", "GS": "XLF", "MS": "XLF",
+            "XOM": "XLE", "CVX": "XLE",
+            "TSLA": "ARKK", "COIN": "ARKK", "SHOP": "ARKK", "SQ": "ARKK",
+            "UBER": "ARKK",
+        }
+        sym_sector = _SECTOR_MAP.get(symbol, symbol)  # ETFs map to themselves
+        sym_rank = sector_ranks.get(sym_sector)
+        top_n = max(3 + drought, 4)  # default top 3, relax with drought
+        if sym_rank is not None and sym_rank > top_n:
+            return None, ""   # sector is lagging — skip signal
+
     if (ret_20 > threshold and
             not pd.isna(sma10.iloc[-1]) and not pd.isna(sma50.iloc[-1]) and
             close.iloc[-1] > sma10.iloc[-1] > sma50.iloc[-1]):
-        return "BUY", f"Sector momentum: +{ret_20*100:.1f}% 20d, SMA10>SMA50 aligned"
+        rank_tag = f", sector_rank={sector_ranks.get(symbol, '?')}" if sector_ranks else ""
+        return "BUY", f"Sector momentum: +{ret_20*100:.1f}% 20d, SMA10>SMA50 aligned{rank_tag}"
     return None, ""
 
 
@@ -2394,6 +2416,30 @@ def compute_intermarket_signals(data: dict) -> dict:
     return result
 
 
+def compute_sector_rankings(data: dict) -> dict[str, int]:
+    """
+    Sector Relative Strength Rankings (v5.8).
+    Ranks sector ETFs by 20d momentum to identify leading vs lagging sectors.
+    Used by signal_sector_rotation() to only fire in top-ranked sectors.
+
+    Returns: {sector_etf: rank} where rank=1 is the strongest sector.
+    """
+    _SECTOR_ETFS = ["XLK", "XLF", "XLE", "XLV", "XLI", "ARKK", "XBI", "XRT", "JETS", "SOXX"]
+    rets: list[tuple[str, float]] = []
+    for etf in _SECTOR_ETFS:
+        df_etf = data.get(etf)
+        if df_etf is None or len(df_etf) < 21:
+            continue
+        try:
+            ret20 = float(df_etf["Close"].iloc[-1] / df_etf["Close"].iloc[-20] - 1)
+            if not np.isnan(ret20):
+                rets.append((etf, ret20))
+        except Exception:
+            continue
+    rets.sort(key=lambda x: x[1], reverse=True)
+    return {etf: rank + 1 for rank, (etf, _) in enumerate(rets)}
+
+
 def compute_weekly_trends(data: dict) -> dict[str, str]:
     """
     Multi-timeframe weekly trend filter (v5.4).
@@ -2463,10 +2509,10 @@ def save_scan_run(path: Path, entry: dict, max_runs: int = 100):
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
-    print("KIMI Rise of the Claw - Live Market Scanner v5.6")
+    print("KIMI Rise of the Claw - Live Market Scanner v5.8")
     print("  30 algorithms: Tier 1 (institutional) + Scout (supplementary)")
-    print("  v5.6 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
-    print("  VIX | Macro | Options PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP")
+    print("  v5.8 scoring: Sortino+Sharpe blend(30) + WinRate(25) + MaxDD(20) + PF(15) + Cons(10) + Regime(±5) + WF(±10)")
+    print("  VIX | Macro | PCR | F&G | Convergence | Trailing | Short Int. | Reddit WSB | Intermarket | WeeklyTrend | WalkFwd | VWAP | VolTarget | SectorRS")
     print("=" * 64)
     now = datetime.now(timezone.utc)
     scan_start = now
@@ -2635,6 +2681,44 @@ def run_scanner() -> int:
     if bear_syms[:8]:
         print(f"  Bear (trend-following blocked): {bear_syms[:8]}{'...' if len(bear_syms) > 8 else ''}")
     data["__weekly_trend__"] = weekly_trend  # type: ignore[assignment]
+    print()
+
+    # -----------------------------------------------------------------------
+    # SECTOR RELATIVE STRENGTH RANKINGS — top-N sector filter (v5.8)
+    # -----------------------------------------------------------------------
+    print("Computing sector relative strength rankings...")
+    sector_ranks = compute_sector_rankings(data)
+    if sector_ranks:
+        top3 = [etf for etf, r in sorted(sector_ranks.items(), key=lambda x: x[1])[:3]]
+        bot3 = [etf for etf, r in sorted(sector_ranks.items(), key=lambda x: x[1], reverse=True)[:3]]
+        print(f"  Sector leaders (top 3): {top3}")
+        print(f"  Sector laggards (bot 3): {bot3}")
+    data["__sector_ranks__"] = sector_ranks  # type: ignore[assignment]
+    print()
+
+    # -----------------------------------------------------------------------
+    # REALIZED VOLATILITY TARGETING — per-symbol alloc scaling (v5.7)
+    # Scale position size inversely to realized vol (AQR/Bridgewater technique)
+    # -----------------------------------------------------------------------
+    # Vol targets per category (annualized %) — higher tolerance = less scaling down
+    _VOL_TARGETS = {"stock": 30.0, "crypto": 70.0, "meme": 100.0, "forex": 10.0, "penny": 50.0}
+    realized_vols: dict[str, float] = {}
+    for sym, df_sym in data.items():
+        if isinstance(sym, str) and sym.startswith("__"):
+            continue
+        if not isinstance(df_sym, pd.DataFrame) or "Close" not in df_sym.columns:
+            continue
+        try:
+            ret = df_sym["Close"].pct_change()
+            rv = float(ret.rolling(20).std().iloc[-1]) * (252 ** 0.5) * 100
+            if rv > 0 and not np.isnan(rv):
+                realized_vols[sym] = round(rv, 1)
+        except Exception:
+            pass
+    low_vol  = {s: v for s, v in realized_vols.items() if v < 15}
+    high_vol = {s: v for s, v in realized_vols.items() if v > 80}
+    print(f"Realized vol targeting: {len(realized_vols)} symbols | "
+          f"Low-vol (<15%): {len(low_vol)} | High-vol (>80%): {len(high_vol)}")
     print()
 
     # -----------------------------------------------------------------------
@@ -2978,6 +3062,12 @@ def run_scanner() -> int:
                 base_alloc = vol_alloc_crypto
             else:
                 base_alloc = vol_alloc_stock
+            # v5.7 Dynamic vol targeting: scale position inversely to realized vol
+            rv = realized_vols.get(symbol)
+            if rv and rv > 0:
+                vol_target = _VOL_TARGETS.get(algo_cat, 30.0)
+                vol_scale = max(0.25, min(1.5, vol_target / rv))
+                base_alloc = int(base_alloc * vol_scale)
             allocation = min(base_alloc, cash)
             shares = allocation / current_price
             pick = {
@@ -2989,6 +3079,7 @@ def run_scanner() -> int:
                 "reason": reason,
                 "shares": round(shares, 6),
                 "allocation": round(allocation, 2),
+                "realizedVol": realized_vols.get(symbol),  # v5.7 vol-targeting metadata
             }
             picks.append(pick)
             new_picks_flat.append({**pick, "algorithm": algo_id, "algorithmName": algo.get("name", "")})

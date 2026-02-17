@@ -272,6 +272,36 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v5.7+v5.8: Vol Targeting + Sector RS -->
+<div class="update-entry" style="--dot-color: #a78bfa;" data-tags="riseoftheclaw,volatilityTargeting,sectorRotation,relativeStrength,riskManagement,institutionalGrade" data-category="stocks" data-types="feature,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Feature</span>
+    Rise of the Claw v5.7+v5.8: Dynamic Vol Targeting + Sector Relative Strength
+  </div>
+  <div class="update-body">
+    <p>Two related enhancements that top quant funds use to optimize risk-adjusted returns: normalizing position size by volatility (AQR technique) and only trading into leading sector momentum.</p>
+    <h4>v5.7 — Dynamic Volatility Targeting (AQR/Bridgewater technique)</h4>
+    <p>Position size now scales inversely to realized 20-day annualized volatility:</p>
+    <table>
+      <tr><th>Category</th><th>Vol Target</th><th>Example</th></tr>
+      <tr><td>Stock</td><td>30%</td><td>AAPL @25% vol → 1.2× alloc; NVDA @60% → 0.5×</td></tr>
+      <tr><td>Crypto</td><td>70%</td><td>BTC @80% → 0.88×; ETH @120% → 0.58×</td></tr>
+      <tr><td>Meme</td><td>100%</td><td>GME @200% → 0.5×; DOGE @80% → 1.25×</td></tr>
+      <tr><td>Forex</td><td>10%</td><td>EURUSD @8% → 1.25×</td></tr>
+    </table>
+    <p>Scale range: 0.25× to 1.5× base allocation. <code>realizedVol</code> stored in each pick for audit trail.</p>
+    <h4>v5.8 — Sector Relative Strength Filter</h4>
+    <ul>
+      <li>Ranks 10 sector ETFs (XLK, XLF, XLE, XLV, XLI, ARKK, XBI, XRT, JETS, SOXX) by 20d momentum</li>
+      <li>Sector rotation signals only fire for symbols in top-3 ranked sectors</li>
+      <li>Blocks sector rotation picks in lagging sectors (avoids catching falling knives)</li>
+      <li>Top/bottom sectors logged each scan run for transparency</li>
+    </ul>
+    <p>Combined effect: right-sized positions for each asset's volatility profile, only entering rotational moves in confirmed leading sectors.</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v5.6: VWAP + Market Microstructure -->
 <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,vwap,microstructure,institutionalTrading,fairValue,meanReversion" data-category="stocks" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>
