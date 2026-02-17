@@ -272,6 +272,34 @@ a:hover { text-decoration: underline; }
 
 <div class="section-year">February 2026</div>
 
+<!-- Feb 17, 2026 — Rise of the Claw v5.2: Reddit WSB Sentiment -->
+<div class="update-entry" style="--dot-color: #f59e0b;" data-tags="riseoftheclaw,reddit,wallstreetbets,sentiment,meme,socialSignals" data-category="stocks" data-types="feature,improvement">
+  <div class="update-date">Feb 17, 2026</div>
+  <div class="update-title">
+    <span class="badge badge-feature">Feature</span>
+    Rise of the Claw v5.2: Reddit WSB Social Sentiment Integration
+  </div>
+  <div class="update-body">
+    <p>Added real-time Reddit r/WallStreetBets buzz scraping to amplify meme stock and squeeze signals — no API key required, uses Reddit's public JSON endpoint.</p>
+    <h4>Reddit WSB Signal Engine</h4>
+    <ul>
+      <li><strong>Live post scraping:</strong> fetches 50 hot + 25 new posts from r/wallstreetbets every scanner run</li>
+      <li><strong>Word-boundary ticker matching:</strong> regex <code>\bTICKER\b</code> prevents false matches (e.g. AMD in "FAMILY")</li>
+      <li><strong>Relative mention score:</strong> 0–100 normalized (100 = most-mentioned symbol in current window)</li>
+      <li><strong>Symbol mapping:</strong> maps yfinance format to Reddit tickers (DOGE-USD → DOGE, SHIB-USD → SHIB)</li>
+    </ul>
+    <h4>Sentiment Blending</h4>
+    <table>
+      <tr><th>Source</th><th>Weight</th><th>Coverage</th></tr>
+      <tr><td>StockTwits</td><td>60%</td><td>All stocks/crypto</td></tr>
+      <tr><td>Reddit WSB</td><td>40%</td><td>Meme/squeeze focused</td></tr>
+    </table>
+    <p>Blended score injected into <code>__sentiment__</code> for use by short squeeze, meme velocity, and momentum algorithms. Falls back gracefully if Reddit rate-limits.</p>
+    <h4>Impact</h4>
+    <p>GME, AMC, MARA, RIOT, COIN, MSTR, TSLA, NVDA, AMD now benefit from Reddit crowd intelligence on top of StockTwits. High WSB buzz + high short interest = stronger squeeze signals.</p>
+  </div>
+</div>
+
 <!-- Feb 17, 2026 — Rise of the Claw v5.1: Sortino Ratio + Short Interest + News Sentiment -->
 <div class="update-entry" style="--dot-color: #22c55e;" data-tags="riseoftheclaw,sortino,omega,shortInterest,newsSentiment,scoring,institutionalGrade" data-category="stocks" data-types="feature,improvement">
   <div class="update-date">Feb 17, 2026</div>
