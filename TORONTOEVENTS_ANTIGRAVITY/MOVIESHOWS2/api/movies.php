@@ -117,23 +117,25 @@ try {
         case 'top_by_genre':
             $limit = isset($_GET['limit']) ? min((int)$_GET['limit'], 20) : 10;
 
-            $genres = $pdo->query("SELECT DISTINCT genre FROM movies WHERE genre IS NOT NULL AND genre != '' ORDER BY genre")->fetchAll(PDO::FETCH_COLUMN);
+            $genres = array('Action', 'Adventure', 'Animation', 'Comedy', 'Crime', 'Drama',
+                'Family', 'Fantasy', 'Horror', 'Mystery', 'Romance', 'Sci-Fi', 'Thriller',
+                'War', 'History', 'Biography', 'Music', 'Sport', 'Documentary');
 
             $result = array();
-            $topStmt = $pdo->prepare("SELECT
-                m.id, m.title, m.type, m.genre, m.release_year, m.imdb_rating, m.runtime,
-                t.youtube_id as trailer_id,
-                (SELECT url FROM thumbnails WHERE movie_id = m.id ORDER BY is_primary DESC LIMIT 1) as thumbnail
-            FROM movies m
-            INNER JOIN trailers t ON t.movie_id = m.id AND t.is_active = TRUE
-            WHERE m.genre LIKE ? AND t.youtube_id IS NOT NULL AND t.youtube_id != ''
-            GROUP BY m.id
-            ORDER BY m.imdb_rating DESC
-            LIMIT ?");
 
             foreach ($genres as $genre) {
-                $topStmt->execute(array('%' . $genre . '%', $limit));
-                $movies = $topStmt->fetchAll();
+                $stmt = $pdo->prepare("SELECT
+                    m.id, m.title, m.type, m.genre, m.release_year, m.imdb_rating, m.runtime,
+                    t.youtube_id as trailer_id,
+                    (SELECT url FROM thumbnails WHERE movie_id = m.id ORDER BY is_primary DESC LIMIT 1) as thumbnail
+                FROM movies m
+                INNER JOIN trailers t ON t.movie_id = m.id AND t.is_active = TRUE
+                WHERE m.genre LIKE ? AND t.youtube_id IS NOT NULL AND t.youtube_id != ''
+                GROUP BY m.id
+                ORDER BY m.imdb_rating DESC
+                LIMIT " . $limit);
+                $stmt->execute(array('%' . $genre . '%'));
+                $movies = $stmt->fetchAll();
                 if (count($movies) >= 3) {
                     $result[] = array('genre' => $genre, 'movies' => $movies);
                 }
