@@ -1,0 +1,1421 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0
+// https://mozilla.org/MPL/2.0/
+// (c) Elton Aguiar — findtorontoevents.ca/alpha-engine
+// Generated: {GENERATED_DATE}
+// Template version: {TEMPLATE_VERSION}
+
+//@version=6
+indicator("Elton's Predictions v{VERSION} [{STRATEGY_COUNT} Strategies] Decision Engine", "Elton's v{VERSION} DE", overlay=true, max_labels_count=500, max_boxes_count=500)
+
+// ============================================================================
+//                          INPUT SECTION
+// ============================================================================
+
+// === STRATEGY SELECTOR ===
+groupMain = "STRATEGY SETTINGS"
+i_strategy = input.string("Multi-Strategy Consensus", "Active Strategy", options=["Connors RSI-2", "VIX Spike Reversal", "MACD Momentum", "EMA Crossover", "Ichimoku Cloud", "Bollinger Squeeze", "VWAP Reversion", "RSI Divergence", "Supertrend", "Swing Failure (SFP)", "Break of Structure", "Multi-Strategy Consensus"], group=groupMain, tooltip="Select which proven strategy to run. Multi-Strategy Consensus recommended for crypto.")
+i_showSignals = input.bool(true, "Show Signals", group=groupMain)
+i_signalClassifier = input.bool(true, "Show Confidence Score", group=groupMain, tooltip="Shows confidence level on signals")
+
+// === DECISION ENGINE ===
+groupDecision = "DECISION ENGINE"
+i_showDecisionPanel = input.bool(true, "Show Decision Panel", group=groupDecision, tooltip="The primary HUD — shows BUY/SELL/WAIT verdict with confidence breakdown")
+i_decisionLocation = input.string("Top Left", "Decision Panel Location", options=["Top Left", "Top Right", "Bottom Left", "Bottom Right"], group=groupDecision)
+i_minConfidence = input.int(40, "Minimum Confidence %", minval=0, maxval=95, step=5, group=groupDecision, tooltip="Signals below this confidence are filtered out")
+i_htfTrend = input.string("60", "Higher TF Trend Filter", options=["15", "60", "240", "D", "W"], group=groupDecision, tooltip="Timeframe for trend alignment scoring (EMA 9/21)")
+i_minRR = input.float(1.5, "Minimum R:R Ratio", minval=0.0, maxval=10.0, step=0.5, group=groupDecision, tooltip="Signals below this Risk:Reward ratio are filtered. 0 = disabled.")
+i_smartTPSL = input.bool(true, "Smart TP/SL (auto-cleanup)", group=groupDecision, tooltip="Deletes previous TP/SL boxes when a new signal fires")
+i_showGuide = input.bool(false, "Show User Guide", group=groupDecision, tooltip="Displays a reference guide explaining verdicts, confidence, and how to read the Decision Panel")
+
+// === PERFORMANCE MODE ===
+groupPerf = "PERFORMANCE DATA"
+i_perfMode = input.string("Backtest", "Performance Mode", ["Backtest", "Forward-Test", "Both"], group=groupPerf, tooltip="Backtest: Historical validated results. Forward-Test: Live paper trading results.")
+i_showDashboard = input.bool(false, "Show Strategy Dashboard", group=groupPerf)
+i_dashLocation = input.string("Top Right", "Dashboard Location", ["Top Right", "Bottom Right", "Bottom Left"], group=groupPerf)
+i_dashSize = input.string("Small", "Dashboard Size", ["Tiny", "Small", "Normal"], group=groupPerf)
+
+// === RISK MANAGEMENT ===
+groupRisk = "RISK MANAGEMENT"
+i_showTPSL = input.bool(true, "Show TP/SL Zones", group=groupRisk)
+i_tpMult = input.float(3.0, "TP Multiplier (ATR)", minval=1.0, maxval=10.0, step=0.5, group=groupRisk, tooltip="Take Profit = Entry + ATR * this value")
+i_slMult = input.float(1.5, "SL Multiplier (ATR)", minval=0.5, maxval=5.0, step=0.5, group=groupRisk, tooltip="Stop Loss = Entry - ATR * this value")
+i_atrPeriod = input.int(14, "ATR Period", minval=5, maxval=50, group=groupRisk)
+i_tpslBars = input.int(25, "TP/SL Box Width (bars)", minval=5, maxval=100, group=groupRisk)
+
+// === VISUAL SETTINGS ===
+groupVisual = "VISUAL SETTINGS"
+i_candleColor = input.string("Confirmation Gradient", "Candle Coloring", ["Confirmation Gradient", "Contrarian Gradient", "None"], group=groupVisual)
+i_showReversal = input.bool(true, "Reversal Zones", group=groupVisual)
+i_showSessions = input.bool(false, "Sessions (NY/London)", group=groupVisual)
+
+// === REVERSAL ZONE SETTINGS ===
+groupRZ = "REVERSAL ZONES"
+i_rzLength = input.int(20, "SuperSmoother Length", minval=5, maxval=100, group=groupRZ)
+i_rzAtrLen = input.int(14, "ATR Length (Bands)", minval=5, maxval=50, group=groupRZ)
+i_rzInnerMult = input.float(3.14159, "Inner Band Mult (pi*1.0*ATR)", minval=1.0, maxval=10.0, group=groupRZ)
+i_rzOuterMult = input.float(7.588, "Outer Band Mult (pi*2.415*ATR)", minval=2.0, maxval=20.0, group=groupRZ)
+
+// === SESSION SETTINGS ===
+groupSess = "SESSION OVERLAY"
+i_nyStart = input.int(1300, "NY Session Start (UTC)", group=groupSess)
+i_nyEnd = input.int(2200, "NY Session End (UTC)", group=groupSess)
+i_lonStart = input.int(700, "London Session Start (UTC)", group=groupSess)
+i_lonEnd = input.int(1600, "London Session End (UTC)", group=groupSess)
+
+
+// ============================================================================
+//                     PRE-COMPUTED VALUES (global scope)
+// ============================================================================
+
+// --- Crypto detection ---
+_isCrypto = syminfo.type == "crypto" or str.contains(str.lower(syminfo.ticker), "btc") or str.contains(str.lower(syminfo.ticker), "eth")
+
+// --- Streak counter for ConnorsRSI — must be at global scope for `var` persistence ---
+var int _crsi_streak = 0
+_crsi_streak := close > close[1] ? (nz(_crsi_streak[1]) >= 0 ? nz(_crsi_streak[1]) + 1 : 1) : close < close[1] ? (nz(_crsi_streak[1]) <= 0 ? nz(_crsi_streak[1]) - 1 : -1) : 0
+
+// --- SuperSmoother filter — must be at global scope for `var` persistence ---
+f_supersmoother(_src, _len) =>
+    _pi = math.pi
+    _a1 = math.exp(-math.sqrt(2.0) * _pi / _len)
+    _b1 = 2.0 * _a1 * math.cos(math.sqrt(2.0) * _pi / _len)
+    _c2 = _b1
+    _c3 = -_a1 * _a1
+    _c1 = 1.0 - _c2 - _c3
+    var float _ss = na
+    _ss := _c1 * (_src + nz(_src[1])) / 2.0 + _c2 * nz(_ss[1]) + _c3 * nz(_ss[2])
+    _ss
+
+// --- Higher TF trend filter (global scope — request.security MUST run every bar) ---
+f_htf_data() =>
+    e9 = ta.ema(close, 9)
+    e21 = ta.ema(close, 21)
+    [e9, e21, close]
+
+[_htf_ema9, _htf_ema21, _htf_close] = request.security(syminfo.tickerid, i_htfTrend, f_htf_data())
+_htf_bullish = nz(_htf_ema9) > nz(_htf_ema21) and nz(_htf_close) > nz(_htf_ema21)
+_htf_bearish = nz(_htf_ema9) < nz(_htf_ema21) and nz(_htf_close) < nz(_htf_ema21)
+_htf_trend_str = _htf_bullish ? "BULLISH" : _htf_bearish ? "BEARISH" : "NEUTRAL"
+
+// --- Volume confirmation (global scope) ---
+_vol_sma20 = ta.sma(volume, 20)
+_vol_ratio = _vol_sma20 > 0 ? volume / _vol_sma20 : 1.0
+_vol_strong = _vol_ratio >= 2.0
+_vol_confirm = _vol_ratio >= 1.2
+_vol_weak = _vol_ratio < 0.8
+_vol_status = _vol_strong ? "STRONG" : _vol_confirm ? "CONFIRMED" : _vol_weak ? "WEAK" : "NORMAL"
+
+
+// ============================================================================
+//                     STRATEGY FUNCTIONS
+// ============================================================================
+// Each function returns [bool longSignal, bool shortSignal, float baseStrength]
+// baseStrength is 0-40 scale (Factor 1 of the dynamic confidence engine).
+// All functions are defined before the signal router calls them.
+
+// ---------------------------------------------------------------------------
+// 1. CONNORS RSI-2  (75.7% WR SPY, p=6e-06, Sharpe 4.84)
+//    Mean reversion: RSI(2) < 5 above 200 SMA = buy dip.
+//    ConnorsRSI composite (RSI-3 + streak percentrank + %change percentrank).
+// ---------------------------------------------------------------------------
+f_connors_rsi2() =>
+    rsi2 = ta.rsi(close, 2)
+    sma200 = ta.sma(close, 200)
+    aboveSma = close > sma200
+
+    // ConnorsRSI composite components
+    rsi3 = ta.rsi(close, 3)
+
+    // Streak percentrank (uses global _crsi_streak)
+    pctRankStreak = ta.percentrank(_crsi_streak, 100)
+
+    // Percent-change rank
+    pctChg = nz(ta.change(close) / close[1] * 100)
+    pctRankChg = ta.percentrank(pctChg, 100)
+
+    // Composite ConnorsRSI
+    crsi = (rsi3 + pctRankStreak + pctRankChg) / 3.0
+
+    // Crypto-adaptive thresholds: RSI(2)<10 fires 3x more often than <5 on 1H
+    _cTh = _isCrypto ? 10.0 : 5.0
+    longSig = rsi2 < _cTh and aboveSma
+    shortSig = rsi2 > (100.0 - _cTh) and not aboveSma
+
+    // Base strength (0-40): deeper RSI extremes = stronger signal
+    float baseStrength = 0.0
+    if longSig
+        baseStrength := rsi2 < 2.0 ? 40.0 : rsi2 < 3.0 ? 35.0 : 30.0
+    else if shortSig
+        baseStrength := rsi2 > 98.0 ? 40.0 : rsi2 > 97.0 ? 35.0 : 30.0
+
+    [longSig, shortSig, baseStrength]
+
+
+// ---------------------------------------------------------------------------
+// 2. VIX SPIKE REVERSAL  (72% WR, Sharpe 6.20, p=0.022)
+//    Fear capitulation: VIX > 30 + oversold RSI(2) on equities above 200 SMA.
+//    Long-only strategy (no short signals). Guarded: not valid on crypto.
+// ---------------------------------------------------------------------------
+f_vix_spike() =>
+    vixClose = request.security("CBOE:VIX", "D", close)
+    rsi2 = ta.rsi(close, 2)
+    sma200 = ta.sma(close, 200)
+    aboveSma = close > sma200
+
+    vixSpike = nz(vixClose) > 30
+    // Crypto: ATR percentile > 90 = extreme volatility (fear proxy replaces VIX)
+    _atrFear = ta.percentrank(ta.atr(14), 100) > 90
+    longSig = (_isCrypto ? _atrFear : vixSpike) and rsi2 < 20 and aboveSma
+    shortSig = false // Long-only (fear capitulation = buy)
+
+    float baseStrength = 0.0
+    if longSig
+        baseStrength := nz(vixClose) > 40.0 ? 40.0 : nz(vixClose) > 35.0 ? 35.0 : 30.0
+
+    [longSig, shortSig, baseStrength]
+
+
+// ---------------------------------------------------------------------------
+// 3. MACD MOMENTUM  (~65% WR)
+//    Classic MACD crossover filtered by RSI to avoid overbought/oversold entries.
+// ---------------------------------------------------------------------------
+f_macd_momentum() =>
+    [macdLine, signalLine, hist] = ta.macd(close, 12, 26, 9)
+    rsi14 = ta.rsi(close, 14)
+
+    // Crossover + histogram acceleration continuation (fires during trends, not just on cross bar)
+    _mCross = ta.crossover(macdLine, signalLine)
+    _mAccel = macdLine > signalLine and hist > 0 and hist > hist[1] and hist[1] > hist[2]
+    longSig = (_mCross or _mAccel) and rsi14 < 80
+    _mCrossDn = ta.crossunder(macdLine, signalLine)
+    _mAccelDn = macdLine < signalLine and hist < 0 and hist < hist[1] and hist[1] < hist[2]
+    shortSig = (_mCrossDn or _mAccelDn) and rsi14 > 20
+
+    float baseStrength = 0.0
+    if longSig or shortSig
+        baseStrength := math.abs(hist) > 2.0 * math.abs(nz(hist[1])) ? 40.0 : math.abs(hist) > 1.5 * math.abs(nz(hist[1])) ? 35.0 : 30.0
+
+    [longSig, shortSig, baseStrength]
+
+
+// ---------------------------------------------------------------------------
+// 4. EMA 9/21 CROSSOVER  (~60% WR)
+//    Fast EMA crosses slow EMA, filtered by 50 SMA trend direction.
+// ---------------------------------------------------------------------------
+f_ema_crossover() =>
+    ema9 = ta.ema(close, 9)
+    ema21 = ta.ema(close, 21)
+    sma50 = ta.sma(close, 50)
+
+    // Crossover + pullback re-entry (fires when price retests 21 EMA during a trend)
+    _eCross = ta.crossover(ema9, ema21) and close > sma50
+    _ePull = ema9 > ema21 and close > sma50 and low <= ema21 * 1.003 and close > ema21 and close > open
+    longSig = _eCross or _ePull
+    _eCrossDn = ta.crossunder(ema9, ema21) and close < sma50
+    _ePullDn = ema9 < ema21 and close < sma50 and high >= ema21 * 0.997 and close < ema21 and close < open
+    shortSig = _eCrossDn or _ePullDn
+
+    gap = math.abs(ema9 - ema21) / close * 100.0
+    float baseStrength = 0.0
+    if longSig or shortSig
+        baseStrength := gap > 0.5 ? 40.0 : gap > 0.2 ? 35.0 : 30.0
+
+    [longSig, shortSig, baseStrength]
+
+
+// ---------------------------------------------------------------------------
+// 5. ICHIMOKU CLOUD
+//    Tenkan/Kijun cross with price above/below the Kumo (cloud).
+// ---------------------------------------------------------------------------
+f_ichimoku() =>
+    convPeriod = 9
+    basePeriod = 26
+    spanBPeriod = 52
+
+    tenkan = (ta.highest(high, convPeriod) + ta.lowest(low, convPeriod)) / 2
+    kijun = (ta.highest(high, basePeriod) + ta.lowest(low, basePeriod)) / 2
+    spanA = (tenkan + kijun) / 2
+    spanB = (ta.highest(high, spanBPeriod) + ta.lowest(low, spanBPeriod)) / 2
+
+    cloudTop = math.max(nz(spanA[26]), nz(spanB[26]))
+    cloudBot = math.min(nz(spanA[26]), nz(spanB[26]))
+    aboveCloud = close > cloudTop
+    belowCloud = close < cloudBot
+    tkCross = ta.crossover(tenkan, kijun)
+    tkCrossDown = ta.crossunder(tenkan, kijun)
+
+    // TK cross + cloud breakout (fires when price breaks above cloud with TK aligned)
+    _tkLong = tkCross and aboveCloud
+    _cloudBrk = ta.crossover(close, cloudTop) and tenkan > kijun
+    longSig = _tkLong or _cloudBrk
+    _tkShort = tkCrossDown and belowCloud
+    _cloudBrkDn = ta.crossunder(close, cloudBot) and tenkan < kijun
+    shortSig = _tkShort or _cloudBrkDn
+
+    // Distance from cloud edge as percentage of close
+    float dist = 0.0
+    if longSig
+        dist := cloudTop > 0 ? (close - cloudTop) / close * 100.0 : 0.0
+    else if shortSig
+        dist := cloudBot > 0 ? (cloudBot - close) / close * 100.0 : 0.0
+
+    float baseStrength = 0.0
+    if longSig or shortSig
+        baseStrength := dist > 2.0 ? 40.0 : dist > 1.0 ? 35.0 : 30.0
+
+    [longSig, shortSig, baseStrength]
+
+
+// ---------------------------------------------------------------------------
+// 6. BOLLINGER SQUEEZE
+//    Bollinger Bands contract inside Keltner Channels (squeeze).
+//    Signal fires when squeeze releases with momentum direction.
+// ---------------------------------------------------------------------------
+f_bollinger_squeeze() =>
+    [bbMid, bbUp, bbLow] = ta.bb(close, 20, 2.0)
+    kcMid = ta.ema(close, 20)
+    kcRange = ta.atr(10) * 1.5
+    kcUp = kcMid + kcRange
+    kcLow = kcMid - kcRange
+
+    sqzOn = bbLow > kcLow and bbUp < kcUp   // BB inside KC = squeeze
+    sqzOff = not sqzOn
+
+    // Momentum: linear regression of close minus midline
+    mom = ta.linreg(close - bbMid, 20, 0)
+
+    prevSqz = sqzOn[1] == true   // explicit bool — nz() does not accept bool in v6
+    // Release + post-squeeze continuation (fires for 12 bars after squeeze ends)
+    _bRelease = sqzOff and prevSqz
+    _bPost = sqzOff and not prevSqz and nz(ta.barssince(sqzOn), 9999) < 12
+    longSig = (_bRelease and mom > 0) or (_bPost and mom > 0 and mom > mom[1])
+    shortSig = (_bRelease and mom < 0) or (_bPost and mom < 0 and mom < mom[1])
+
+    float baseStrength = 0.0
+    if longSig or shortSig
+        baseStrength := math.abs(mom) > 2.0 * math.abs(nz(mom[1])) ? 40.0 : math.abs(mom) > 1.5 * math.abs(nz(mom[1])) ? 35.0 : 30.0
+
+    [longSig, shortSig, baseStrength]
+
+
+// ---------------------------------------------------------------------------
+// 7. VWAP REVERSION
+//    Z-score of price relative to VWAP. Buy at -2 sigma, sell at +2 sigma.
+// ---------------------------------------------------------------------------
+f_vwap_reversion() =>
+    vwapVal = ta.vwap(hlc3)
+    atrV = ta.atr(14)
+    zScore = atrV != 0 ? (close - vwapVal) / atrV : 0.0
+    rsi2 = ta.rsi(close, 2)   // pre-compute: ta.rsi() must run every bar
+
+    longSig = zScore < -1.5     // >1.5 sigma below VWAP (was -2.0 + RSI filter)
+    shortSig = zScore > 1.5    // >1.5 sigma above VWAP
+
+    float baseStrength = 0.0
+    if longSig or shortSig
+        baseStrength := math.abs(zScore) > 3.0 ? 40.0 : math.abs(zScore) > 2.5 ? 35.0 : 30.0
+
+    [longSig, shortSig, baseStrength]
+
+
+// ---------------------------------------------------------------------------
+// 8. RSI DIVERGENCE
+//    Bullish divergence: price lower low + RSI higher low.
+//    Bearish divergence: price higher high + RSI lower high.
+// ---------------------------------------------------------------------------
+f_rsi_divergence() =>
+    rsi14 = ta.rsi(close, 14)
+    lookback = 5  // Reduced from 14: confirms in 5 bars (5h on 1H), fires 3x more often
+
+    // Pivot lows for bullish divergence
+    pricePivotLow = ta.pivotlow(low, lookback, lookback)
+    rsiPivotLow = ta.pivotlow(rsi14, lookback, lookback)
+
+    // Bullish: price makes lower low, RSI makes higher low
+    prevPriceLow = ta.valuewhen(not na(pricePivotLow), low[lookback], 1)
+    prevRsiLow = ta.valuewhen(not na(rsiPivotLow), rsi14[lookback], 1)
+    bullDiv = not na(pricePivotLow) and not na(rsiPivotLow) and low[lookback] < prevPriceLow and rsi14[lookback] > prevRsiLow
+
+    // Pivot highs for bearish divergence
+    pricePivotHigh = ta.pivothigh(high, lookback, lookback)
+    rsiPivotHigh = ta.pivothigh(rsi14, lookback, lookback)
+
+    prevPriceHigh = ta.valuewhen(not na(pricePivotHigh), high[lookback], 1)
+    prevRsiHigh = ta.valuewhen(not na(rsiPivotHigh), rsi14[lookback], 1)
+    bearDiv = not na(pricePivotHigh) and not na(rsiPivotHigh) and high[lookback] > prevPriceHigh and rsi14[lookback] < prevRsiHigh
+
+    longSig = bullDiv
+    shortSig = bearDiv
+
+    float baseStrength = 0.0
+    if longSig
+        baseStrength := rsi14 < 25.0 ? 40.0 : rsi14 < 30.0 ? 35.0 : 30.0
+    else if shortSig
+        baseStrength := rsi14 > 75.0 ? 40.0 : rsi14 > 70.0 ? 35.0 : 30.0
+
+    [longSig, shortSig, baseStrength]
+
+
+// ---------------------------------------------------------------------------
+// 9. SUPERTREND
+//    Price crosses above/below the Supertrend band (factor 3, ATR 10).
+// ---------------------------------------------------------------------------
+f_supertrend() =>
+    factor = 3.0
+    atrPeriod = 10
+    [stVal, stDir] = ta.supertrend(factor, atrPeriod)
+    atrRef = ta.atr(atrPeriod)
+
+    // Crossover + pullback re-entry (fires when price retests Supertrend line during trend)
+    _stCross = ta.crossover(close, stVal)
+    _stPull = stDir < 0 and low <= stVal * 1.005 and close > stVal and close > open
+    longSig = _stCross or _stPull
+    _stCrossDn = ta.crossunder(close, stVal)
+    _stPullDn = stDir > 0 and high >= stVal * 0.995 and close < stVal and close < open
+    shortSig = _stCrossDn or _stPullDn
+
+    gap = atrRef > 0 ? math.abs(close - stVal) / atrRef : 0.0
+    float baseStrength = 0.0
+    if longSig or shortSig
+        baseStrength := gap > 1.5 ? 40.0 : gap > 1.0 ? 35.0 : 30.0
+
+    [longSig, shortSig, baseStrength]
+
+
+// ============================================================================
+// STRATEGY 10: Swing Failure Pattern (Hsaka / ICT)
+// ============================================================================
+// Reference: Hsaka documented $400M+ using this pattern.
+// Price wicks beyond a swing high/low then closes back inside = failed breakout.
+// One of the most profitable reversal patterns in crypto trading.
+// Win rate: 58-65% with proper context. Best on 1H-4H crypto.
+// ============================================================================
+
+f_sfp() =>
+    // 20-bar lookback for swing points (exclude current bar)
+    _swingHigh = ta.highest(high, 20)[1]
+    _swingLow = ta.lowest(low, 20)[1]
+    _range = high - low
+
+    // Bullish SFP: wick below swing low, close back above, bullish candle
+    _wickBelow = _swingLow - low
+    _bullSfp = low < _swingLow and close > _swingLow and close > open and _range > 0 and _wickBelow / _range >= 0.25
+
+    // Bearish SFP: wick above swing high, close back below, bearish candle
+    _wickAbove = high - _swingHigh
+    _bearSfp = high > _swingHigh and close < _swingHigh and close < open and _range > 0 and _wickAbove / _range >= 0.25
+
+    float baseStrength = 0.0
+    if _bullSfp or _bearSfp
+        _depth = _bullSfp ? (_range > 0 ? _wickBelow / _range : 0.0) : (_range > 0 ? _wickAbove / _range : 0.0)
+        baseStrength := _depth > 0.5 ? 38.0 : _depth > 0.35 ? 34.0 : 30.0
+
+    [_bullSfp, _bearSfp, baseStrength]
+
+
+// ============================================================================
+// STRATEGY 11: Break of Structure (ICT Smart Money Concepts)
+// ============================================================================
+// Reference: ICT methodology. BOS = price breaks above prior swing high
+// (bullish) or below prior swing low (bearish) with volume confirmation.
+// CHOCH = first break against prevailing trend = reversal signal.
+// Win rate: 55-65% with volume confirmation. Best on 1H-Daily.
+// ============================================================================
+
+f_bos() =>
+    // 20-bar swing points
+    _pivotHigh = ta.highest(high, 20)[1]
+    _pivotLow = ta.lowest(low, 20)[1]
+
+    // Bullish BOS: close crosses above prior swing high with volume
+    _bullBos = close > _pivotHigh and close[1] <= _pivotHigh and _vol_ratio >= 1.2
+
+    // Bearish BOS: close crosses below prior swing low with volume
+    _bearBos = close < _pivotLow and close[1] >= _pivotLow and _vol_ratio >= 1.2
+
+    float baseStrength = 0.0
+    if _bullBos or _bearBos
+        baseStrength := _vol_ratio >= 2.5 ? 38.0 : _vol_ratio >= 1.8 ? 34.0 : 30.0
+
+    [_bullBos, _bearBos, baseStrength]
+
+
+// ============================================================================
+//         PRE-COMPUTE ALL STRATEGIES (global scope, runs every bar)
+// ============================================================================
+// All strategies computed once at global scope to:
+// 1. Avoid conditional request.security issues (VIX call must run every bar)
+// 2. Eliminate redundant function calls
+// 3. Enable consensus aggregation without separate function
+
+[_g_l1, _g_s1, _g_c1] = f_connors_rsi2()
+[_g_l2, _g_s2, _g_c2] = f_vix_spike()
+[_g_l3, _g_s3, _g_c3] = f_macd_momentum()
+[_g_l4, _g_s4, _g_c4] = f_ema_crossover()
+[_g_l5, _g_s5, _g_c5] = f_ichimoku()
+[_g_l6, _g_s6, _g_c6] = f_bollinger_squeeze()
+[_g_l7, _g_s7, _g_c7] = f_vwap_reversion()
+[_g_l8, _g_s8, _g_c8] = f_rsi_divergence()
+[_g_l9, _g_s9, _g_c9] = f_supertrend()
+[_g_l10, _g_s10, _g_c10] = f_sfp()
+[_g_l11, _g_s11, _g_c11] = f_bos()
+
+// --- Consensus: same-bar counts (for display) ---
+_consBull = (_g_l1 ? 1 : 0) + (_g_l2 ? 1 : 0) + (_g_l3 ? 1 : 0) + (_g_l4 ? 1 : 0) + (_g_l5 ? 1 : 0) + (_g_l6 ? 1 : 0) + (_g_l7 ? 1 : 0) + (_g_l8 ? 1 : 0) + (_g_l9 ? 1 : 0) + (_g_l10 ? 1 : 0) + (_g_l11 ? 1 : 0)
+_consBear = (_g_s1 ? 1 : 0) + (_g_s2 ? 1 : 0) + (_g_s3 ? 1 : 0) + (_g_s4 ? 1 : 0) + (_g_s5 ? 1 : 0) + (_g_s6 ? 1 : 0) + (_g_s7 ? 1 : 0) + (_g_s8 ? 1 : 0) + (_g_s9 ? 1 : 0) + (_g_s10 ? 1 : 0) + (_g_s11 ? 1 : 0)
+
+// --- Rolling 5-bar window consensus (for signals) ---
+// If a strategy fired within the last 5 bars, it counts toward consensus
+_rb1 = nz(ta.barssince(_g_l1), 9999) < 5 ? 1 : 0
+_rb2 = nz(ta.barssince(_g_l2), 9999) < 5 ? 1 : 0
+_rb3 = nz(ta.barssince(_g_l3), 9999) < 5 ? 1 : 0
+_rb4 = nz(ta.barssince(_g_l4), 9999) < 5 ? 1 : 0
+_rb5 = nz(ta.barssince(_g_l5), 9999) < 5 ? 1 : 0
+_rb6 = nz(ta.barssince(_g_l6), 9999) < 5 ? 1 : 0
+_rb7 = nz(ta.barssince(_g_l7), 9999) < 5 ? 1 : 0
+_rb8 = nz(ta.barssince(_g_l8), 9999) < 5 ? 1 : 0
+_rb9 = nz(ta.barssince(_g_l9), 9999) < 5 ? 1 : 0
+_rb10 = nz(ta.barssince(_g_l10), 9999) < 5 ? 1 : 0
+_rb11 = nz(ta.barssince(_g_l11), 9999) < 5 ? 1 : 0
+_recentBull = _rb1 + _rb2 + _rb3 + _rb4 + _rb5 + _rb6 + _rb7 + _rb8 + _rb9 + _rb10 + _rb11
+_rs1 = nz(ta.barssince(_g_s1), 9999) < 5 ? 1 : 0
+_rs2 = nz(ta.barssince(_g_s2), 9999) < 5 ? 1 : 0
+_rs3 = nz(ta.barssince(_g_s3), 9999) < 5 ? 1 : 0
+_rs4 = nz(ta.barssince(_g_s4), 9999) < 5 ? 1 : 0
+_rs5 = nz(ta.barssince(_g_s5), 9999) < 5 ? 1 : 0
+_rs6 = nz(ta.barssince(_g_s6), 9999) < 5 ? 1 : 0
+_rs7 = nz(ta.barssince(_g_s7), 9999) < 5 ? 1 : 0
+_rs8 = nz(ta.barssince(_g_s8), 9999) < 5 ? 1 : 0
+_rs9 = nz(ta.barssince(_g_s9), 9999) < 5 ? 1 : 0
+_rs10 = nz(ta.barssince(_g_s10), 9999) < 5 ? 1 : 0
+_rs11 = nz(ta.barssince(_g_s11), 9999) < 5 ? 1 : 0
+_recentBear = _rs1 + _rs2 + _rs3 + _rs4 + _rs5 + _rs6 + _rs7 + _rs8 + _rs9 + _rs10 + _rs11
+
+// Rolling window: 2+ strategies within 5 bars = consensus (was 3 same-bar = impossible)
+_consLong = _recentBull >= 2
+_consShort = _recentBear >= 2
+_consBase = _recentBull >= 4 ? 40.0 : _recentBull >= 3 ? 37.0 : _recentBull >= 2 ? 32.0 : _recentBear >= 4 ? 40.0 : _recentBear >= 3 ? 37.0 : _recentBear >= 2 ? 32.0 : 0.0
+
+
+// ============================================================================
+//                   ACTIVE INDEX + TIMEFRAME VALIDATION
+// ============================================================================
+// _activeIdx is needed by TF scoring, placed BEFORE signal dispatch.
+
+_activeIdx = switch i_strategy
+    "Connors RSI-2"            => 0
+    "VIX Spike Reversal"       => 1
+    "MACD Momentum"            => 2
+    "EMA Crossover"            => 3
+    "Ichimoku Cloud"           => 4
+    "Bollinger Squeeze"        => 5
+    "VWAP Reversion"           => 6
+    "RSI Divergence"           => 7
+    "Supertrend"               => 8
+    "Swing Failure (SFP)"      => 10
+    "Break of Structure"       => 11
+    "Multi-Strategy Consensus" => 12
+    => -1
+
+// --- Timeframe validation function ---
+f_tf_score(_idx) =>
+    tf = timeframe.in_seconds()
+    // Per-strategy min/max in seconds
+    min_s = switch _idx
+        0 => 3600    // Connors: 1H+ (crypto-adapted thresholds)
+        1 => 3600    // VIX/Fear: 1H+ (ATR-percentile on crypto)
+        2 => 300     // MACD: 5m
+        3 => 900     // EMA: 15m
+        4 => 3600    // Ichimoku: 1H+ (cloud breakout works on all TFs)
+        5 => 3600    // Bollinger: 1H
+        6 => 60      // VWAP: 1m
+        7 => 3600    // RSI Diverg: 1H
+        8 => 900     // Supertrend: 15m
+        10 => 3600    // SFP: 1H (need clear swing points)
+        11 => 3600    // BOS: 1H (need clear structure)
+        12 => 60      // Consensus: any
+        => 60
+    max_s = switch _idx
+        0 => 86400    // Connors: Daily only
+        1 => 86400    // VIX: Daily only
+        2 => 3600     // MACD: up to 1H
+        3 => 14400    // EMA: up to 4H
+        4 => 604800   // Ichimoku: up to Weekly
+        5 => 14400    // Bollinger: up to 4H
+        6 => 14400    // VWAP: up to 4H (intraday)
+        7 => 86400    // RSI Diverg: up to Daily
+        8 => 86400    // Supertrend: up to Daily
+        10 => 86400   // SFP: up to Daily
+        11 => 86400   // BOS: up to Daily
+        12 => 604800  // Consensus: any
+        => 604800
+    tf >= min_s and tf <= max_s ? 10.0 : tf >= min_s / 2 and tf <= max_s * 2 ? 5.0 : 0.0
+
+_tf_match_score = f_tf_score(_activeIdx)
+_tf_match_str = _tf_match_score >= 10.0 ? "MATCH" : _tf_match_score >= 5.0 ? "CLOSE" : "MISMATCH"
+
+
+// ============================================================================
+//                     SIGNAL DISPATCH (ROUTER)
+// ============================================================================
+// Uses pre-computed values with if/else chain (avoids switch tuple-type issues in v6).
+
+bool isLong = false
+bool isShort = false
+float confidence = 0.0
+
+if i_strategy == "Connors RSI-2"
+    isLong := _g_l1
+    isShort := _g_s1
+    confidence := _g_c1
+else if i_strategy == "VIX Spike Reversal"
+    isLong := _g_l2
+    isShort := _g_s2
+    confidence := _g_c2
+else if i_strategy == "MACD Momentum"
+    isLong := _g_l3
+    isShort := _g_s3
+    confidence := _g_c3
+else if i_strategy == "EMA Crossover"
+    isLong := _g_l4
+    isShort := _g_s4
+    confidence := _g_c4
+else if i_strategy == "Ichimoku Cloud"
+    isLong := _g_l5
+    isShort := _g_s5
+    confidence := _g_c5
+else if i_strategy == "Bollinger Squeeze"
+    isLong := _g_l6
+    isShort := _g_s6
+    confidence := _g_c6
+else if i_strategy == "VWAP Reversion"
+    isLong := _g_l7
+    isShort := _g_s7
+    confidence := _g_c7
+else if i_strategy == "RSI Divergence"
+    isLong := _g_l8
+    isShort := _g_s8
+    confidence := _g_c8
+else if i_strategy == "Supertrend"
+    isLong := _g_l9
+    isShort := _g_s9
+    confidence := _g_c9
+else if i_strategy == "Swing Failure (SFP)"
+    isLong := _g_l10
+    isShort := _g_s10
+    confidence := _g_c10
+else if i_strategy == "Break of Structure"
+    isLong := _g_l11
+    isShort := _g_s11
+    confidence := _g_c11
+else if i_strategy == "Multi-Strategy Consensus"
+    isLong := _consLong
+    isShort := _consShort
+    confidence := _consBase
+
+
+// ============================================================================
+//         MARKET BIAS AGGREGATION (always-on directional assessment)
+// ============================================================================
+// Counts strategies whose CONDITIONS are currently bullish/bearish (ongoing),
+// not just crossover events on the current bar. Feeds into confidence Factor 4.
+
+_biasRsi2g = ta.rsi(close, 2)
+_biasSma200g = ta.sma(close, 200)
+_biasRsi14g = ta.rsi(close, 14)
+[_biasMacdG, _biasSigG, _biasHistG] = ta.macd(close, 12, 26, 9)
+_biasEma9g = ta.ema(close, 9)
+_biasEma21g = ta.ema(close, 21)
+[_biasST_val, _biasST_dir] = ta.supertrend(3.0, 10)
+_biasVwapG = ta.vwap(hlc3)
+_biasTenkan = (ta.highest(high, 9) + ta.lowest(low, 9)) / 2
+_biasKijun = (ta.highest(high, 26) + ta.lowest(low, 26)) / 2
+_biasSpanA = (_biasTenkan + _biasKijun) / 2
+_biasSpanB = (ta.highest(high, 52) + ta.lowest(low, 52)) / 2
+_biasCloudTop = math.max(nz(_biasSpanA[26]), nz(_biasSpanB[26]))
+_biasCloudBot = math.min(nz(_biasSpanA[26]), nz(_biasSpanB[26]))
+_biasBBmom = ta.linreg(close - ta.sma(close, 20), 20, 0)
+
+// Per-strategy bias (8 of 9; VIX excluded — event-driven only)
+_bb1 = _biasRsi2g < 30 and close > _biasSma200g
+_br1 = _biasRsi2g > 70 and close < _biasSma200g
+_bb3 = _biasHistG > 0
+_br3 = _biasHistG < 0
+_bb4 = _biasEma9g > _biasEma21g
+_br4 = _biasEma9g < _biasEma21g
+_bb5 = close > _biasCloudTop
+_br5 = close < _biasCloudBot
+_bb6 = _biasBBmom > 0
+_br6 = _biasBBmom < 0
+_bb7 = close < _biasVwapG
+_br7 = close > _biasVwapG
+_bb8 = _biasRsi14g < 40
+_br8 = _biasRsi14g > 60
+_bb9 = _biasST_dir < 0
+_br9 = _biasST_dir > 0
+
+// SFP bias: price near recent swing low = bullish SFP zone
+_sfpSwingLow = ta.lowest(low, 20)[1]
+_sfpSwingHigh = ta.highest(high, 20)[1]
+_bb10 = low <= _sfpSwingLow * 1.005 and close > _sfpSwingLow  // Near swing low, holding above
+_br10 = high >= _sfpSwingHigh * 0.995 and close < _sfpSwingHigh  // Near swing high, rejected
+
+// BOS bias: price relative to structure
+_bb11 = close > _sfpSwingHigh  // Above structure = bullish
+_br11 = close < _sfpSwingLow   // Below structure = bearish
+
+_biasBull = (_bb1?1:0) + (_bb3?1:0) + (_bb4?1:0) + (_bb5?1:0) + (_bb6?1:0) + (_bb7?1:0) + (_bb8?1:0) + (_bb9?1:0) + (_bb10?1:0) + (_bb11?1:0)
+_biasBear = (_br1?1:0) + (_br3?1:0) + (_br4?1:0) + (_br5?1:0) + (_br6?1:0) + (_br7?1:0) + (_br8?1:0) + (_br9?1:0) + (_br10?1:0) + (_br11?1:0)
+
+// BIAS-PROMOTED SIGNALS: When no strategy fires but bias is strongly directional
+// Fires once per regime (12-bar cooldown) when 7+ of 10 strategies agree
+var int _lastBiasBar = 0
+_biasCD = bar_index - _lastBiasBar > 12
+if not isLong and not isShort and _biasCD
+    if _biasBull >= 7
+        isLong := true
+        confidence := 28.0
+        _lastBiasBar := bar_index
+    else if _biasBear >= 7
+        isShort := true
+        confidence := 28.0
+        _lastBiasBar := bar_index
+
+
+// ============================================================================
+//              DYNAMIC CONFIDENCE SCORING (0-100 scale)
+// ============================================================================
+// Combines 5 factors into a composite confidence score.
+// This REPLACES the old 0.0-1.0 confidence with a 0-100 integer-ish score.
+
+// Factor 1: Base signal strength (0-40) — from strategy's baseStrength
+float _f1_base = confidence  // This now holds baseStrength from the strategy
+
+// Factor 2: Volume (0-15)
+float _f2_volume = _vol_strong ? 15.0 : _vol_confirm ? 10.0 : _vol_weak ? 0.0 : 5.0
+
+// Factor 3: HTF alignment (-10 to +20)
+float _f3_htf = 0.0
+if isLong
+    _f3_htf := _htf_bullish ? 20.0 : _htf_bearish ? -10.0 : 5.0
+else if isShort
+    _f3_htf := _htf_bearish ? 20.0 : _htf_bullish ? -10.0 : 5.0
+
+// Factor 4: Market Bias confirmation (0-15)
+// Uses ongoing bias (how many strategies are currently bullish/bearish)
+_biasAgree = isLong ? _biasBull : isShort ? _biasBear : 0
+float _f4_consensus = math.min(15.0, math.max(0.0, float(_biasAgree - 1) * 5.0))
+
+// Factor 5: TF match (0-10)
+float _f5_tf = _tf_match_score
+
+// Composite
+float dynamicConfidence = math.max(0.0, math.min(100.0, _f1_base + _f2_volume + _f3_htf + _f4_consensus + _f5_tf))
+
+// Override confidence with dynamic score
+confidence := dynamicConfidence
+
+// Apply minimum confidence filter
+bool _passesConfidence = (isLong or isShort) ? dynamicConfidence >= i_minConfidence : false
+isLong := isLong and _passesConfidence
+isShort := isShort and _passesConfidence
+
+
+// ============================================================================
+//              SIGNAL LABELS + SMART TP/SL BOXES + R:R
+// ============================================================================
+
+atrVal = ta.atr(i_atrPeriod)
+
+// Persistent references for smart cleanup
+var box _prevTpBox = na
+var box _prevSlBox = na
+var label _prevTpLabel = na
+var label _prevSlLabel = na
+var label _prevSigLabel = na
+
+// Persistent last-signal tracking (for Decision Panel during WAIT)
+var int _lastSigBar = 0
+var int _lastSigDir = 0    // 1=long, -1=short
+var float _lastConf = 0.0
+var float _lastEntry = na
+var float _lastTP = na
+var float _lastSL = na
+var float _lastRR = 0.0
+
+f_calc_rr(_entry, _tp, _sl) =>
+    reward = math.abs(_tp - _entry)
+    risk = math.abs(_entry - _sl)
+    risk > 0 ? reward / risk : 0.0
+
+// --- Long Signal ---
+if isLong and i_showSignals
+    entryPrice = close
+    tpPrice = entryPrice + atrVal * i_tpMult
+    slPrice = entryPrice - atrVal * i_slMult
+    rrRatio = f_calc_rr(entryPrice, tpPrice, slPrice)
+    passRR = i_minRR <= 0 or rrRatio >= i_minRR
+
+    if passRR
+        // Smart cleanup of previous signal objects
+        if i_smartTPSL
+            if not na(_prevTpBox)
+                box.delete(_prevTpBox)
+            if not na(_prevSlBox)
+                box.delete(_prevSlBox)
+            if not na(_prevTpLabel)
+                label.delete(_prevTpLabel)
+            if not na(_prevSlLabel)
+                label.delete(_prevSlLabel)
+            if not na(_prevSigLabel)
+                label.delete(_prevSigLabel)
+
+        // Confidence-colored label
+        labelCol = dynamicConfidence >= 75.0 ? #22c55e : dynamicConfidence >= 60.0 ? #eab308 : #f97316
+        confPct = str.tostring(dynamicConfidence, "#")
+        rrStr = str.tostring(rrRatio, "#.#")
+        agreeStr = str.tostring(_biasAgree)
+        labelText = "BUY " + confPct + "% (" + agreeStr + "/10)\nR:R " + rrStr
+        _prevSigLabel := label.new(bar_index, low, labelText, style=label.style_label_up, color=labelCol, textcolor=color.white, size=size.small)
+
+        // Track for Decision Panel
+        _lastSigBar := bar_index
+        _lastSigDir := 1
+        _lastConf := dynamicConfidence
+        _lastEntry := entryPrice
+        _lastTP := tpPrice
+        _lastSL := slPrice
+        _lastRR := rrRatio
+
+        if i_showTPSL
+            _prevTpBox := box.new(bar_index, tpPrice, bar_index + i_tpslBars, entryPrice, bgcolor=color.new(#22c55e, 85), border_color=#22c55e, border_style=line.style_dashed)
+            _prevSlBox := box.new(bar_index, entryPrice, bar_index + i_tpslBars, slPrice, bgcolor=color.new(#ef4444, 85), border_color=#ef4444, border_style=line.style_dashed)
+            _prevTpLabel := label.new(bar_index + i_tpslBars, tpPrice, "TP: " + str.tostring(tpPrice, format.mintick), style=label.style_label_left, color=color.new(#22c55e, 50), textcolor=#22c55e, size=size.tiny)
+            _prevSlLabel := label.new(bar_index + i_tpslBars, slPrice, "SL: " + str.tostring(slPrice, format.mintick), style=label.style_label_left, color=color.new(#ef4444, 50), textcolor=#ef4444, size=size.tiny)
+
+// --- Short Signal ---
+if isShort and i_showSignals
+    entryPrice = close
+    tpPrice = entryPrice - atrVal * i_tpMult
+    slPrice = entryPrice + atrVal * i_slMult
+    rrRatio = f_calc_rr(entryPrice, tpPrice, slPrice)
+    passRR = i_minRR <= 0 or rrRatio >= i_minRR
+
+    if passRR
+        // Smart cleanup of previous signal objects
+        if i_smartTPSL
+            if not na(_prevTpBox)
+                box.delete(_prevTpBox)
+            if not na(_prevSlBox)
+                box.delete(_prevSlBox)
+            if not na(_prevTpLabel)
+                label.delete(_prevTpLabel)
+            if not na(_prevSlLabel)
+                label.delete(_prevSlLabel)
+            if not na(_prevSigLabel)
+                label.delete(_prevSigLabel)
+
+        // Confidence-colored label
+        labelCol = dynamicConfidence >= 75.0 ? #ef4444 : dynamicConfidence >= 60.0 ? #eab308 : #f97316
+        confPct = str.tostring(dynamicConfidence, "#")
+        rrStr = str.tostring(rrRatio, "#.#")
+        agreeStr = str.tostring(_biasAgree)
+        labelText = "SELL " + confPct + "% (" + agreeStr + "/10)\nR:R " + rrStr
+        _prevSigLabel := label.new(bar_index, high, labelText, style=label.style_label_down, color=labelCol, textcolor=color.white, size=size.small)
+
+        // Track for Decision Panel
+        _lastSigBar := bar_index
+        _lastSigDir := -1
+        _lastConf := dynamicConfidence
+        _lastEntry := entryPrice
+        _lastTP := tpPrice
+        _lastSL := slPrice
+        _lastRR := rrRatio
+
+        if i_showTPSL
+            _prevTpBox := box.new(bar_index, entryPrice, bar_index + i_tpslBars, tpPrice, bgcolor=color.new(#ef4444, 85), border_color=#ef4444, border_style=line.style_dashed)
+            _prevSlBox := box.new(bar_index, slPrice, bar_index + i_tpslBars, entryPrice, bgcolor=color.new(#22c55e, 85), border_color=#22c55e, border_style=line.style_dashed)
+            _prevTpLabel := label.new(bar_index + i_tpslBars, tpPrice, "TP: " + str.tostring(tpPrice, format.mintick), style=label.style_label_left, color=color.new(#ef4444, 50), textcolor=#ef4444, size=size.tiny)
+            _prevSlLabel := label.new(bar_index + i_tpslBars, slPrice, "SL: " + str.tostring(slPrice, format.mintick), style=label.style_label_left, color=color.new(#22c55e, 50), textcolor=#22c55e, size=size.tiny)
+
+
+// ============================================================================
+//                  ALERTS (dynamic via alert(), static via alertcondition)
+// ============================================================================
+
+// Dynamic alerts with Decision Engine data
+if isLong and i_showSignals
+    alert("Decision Engine BUY on " + syminfo.ticker + " | Conf: " + str.tostring(dynamicConfidence, "#") + "% | " + i_strategy + " | Bias: " + str.tostring(_biasBull) + "B/" + str.tostring(_biasBear) + "R | HTF: " + _htf_trend_str, alert.freq_once_per_bar)
+if isShort and i_showSignals
+    alert("Decision Engine SELL on " + syminfo.ticker + " | Conf: " + str.tostring(dynamicConfidence, "#") + "% | " + i_strategy + " | Bias: " + str.tostring(_biasBull) + "B/" + str.tostring(_biasBear) + "R | HTF: " + _htf_trend_str, alert.freq_once_per_bar)
+
+// Static alertconditions (for TradingView alert dialog — const string required)
+alertcondition(isLong, title="Elton BUY Signal", message="Elton's Predictions: BUY signal on {{ticker}} at {{close}}")
+alertcondition(isShort, title="Elton SELL Signal", message="Elton's Predictions: SELL signal on {{ticker}} at {{close}}")
+alertcondition(isLong or isShort, title="Elton Any Signal", message="Elton's Predictions: Signal on {{ticker}} at {{close}}")
+
+// Confidence plot (hidden, available for alerts and data window)
+plot(dynamicConfidence, "Confidence %", display=display.data_window, color=color.new(color.blue, 100))
+
+
+// ============================================================================
+//               CANDLE COLORING (MACD-based gradient)
+// ============================================================================
+// Uses MACD histogram to color candles in a 4-level confirmation or
+// contrarian gradient. Self-contained — no external libraries.
+
+[_macdCC, _sigCC, histCC] = ta.macd(close, 12, 26, 9)
+
+// 4-level gradient based on histogram magnitude and direction
+histRising = histCC > nz(histCC[1])
+
+// Confirmation Gradient: green when MACD hist positive & rising, red when negative & falling
+confGreen4 = histCC > 0 and histRising      // Strong bullish
+confGreen3 = histCC > 0 and not histRising   // Weakening bullish
+confRed3   = histCC < 0 and not histRising   // Weakening bearish (hist falling = more negative)
+confRed4   = histCC < 0 and histRising       // Recovering bearish (hist rising from negative)
+
+confirmColor = confGreen4 ? #22c55e : confGreen3 ? #86efac : confRed4 ? #fca5a5 : confRed3 ? #ef4444 : color.gray
+
+// Contrarian Gradient: inverted — red on MACD highs (overbought), green on MACD lows (oversold)
+contrarianColor = confGreen4 ? #ef4444 : confGreen3 ? #fca5a5 : confRed4 ? #86efac : confRed3 ? #22c55e : color.gray
+
+candleCol = i_candleColor == "Confirmation Gradient" ? confirmColor : i_candleColor == "Contrarian Gradient" ? contrarianColor : na
+
+barcolor(candleCol)
+
+
+// ============================================================================
+//          REVERSAL ZONES (SuperSmoother-based mean reversion channel)
+// ============================================================================
+// SuperSmoother filter (Ehlers) creates the center line.
+// Inner band: pi * 1.0 * ATR  |  Outer band: pi * 2.415 * ATR
+// Gradient fill marks statistical extreme zones.
+
+// f_supersmoother is defined at the top of the file (global scope)
+
+rzSrc = hlc3
+rzCenter = f_supersmoother(rzSrc, i_rzLength)
+rzAtr = ta.atr(i_rzAtrLen)
+
+// Band calculations
+rzInnerUp = rzCenter + i_rzInnerMult * rzAtr
+rzInnerDn = rzCenter - i_rzInnerMult * rzAtr
+rzOuterUp = rzCenter + i_rzOuterMult * rzAtr
+rzOuterDn = rzCenter - i_rzOuterMult * rzAtr
+
+// Plots (only visible when Reversal Zones enabled)
+pCenter   = plot(i_showReversal ? rzCenter : na, "RZ Center", color=color.new(#a78bfa, 30), linewidth=1)
+pInnerUp  = plot(i_showReversal ? rzInnerUp : na, "RZ Inner Up", color=color.new(#ef4444, 60), linewidth=1, style=plot.style_linebr)
+pInnerDn  = plot(i_showReversal ? rzInnerDn : na, "RZ Inner Dn", color=color.new(#22c55e, 60), linewidth=1, style=plot.style_linebr)
+pOuterUp  = plot(i_showReversal ? rzOuterUp : na, "RZ Outer Up", color=color.new(#ef4444, 40), linewidth=1, style=plot.style_linebr)
+pOuterDn  = plot(i_showReversal ? rzOuterDn : na, "RZ Outer Dn", color=color.new(#22c55e, 40), linewidth=1, style=plot.style_linebr)
+
+// Gradient fills between bands
+fill(pOuterUp, pInnerUp, color=i_showReversal ? color.new(#ef4444, 88) : na, title="Upper Extreme Zone")
+fill(pOuterDn, pInnerDn, color=i_showReversal ? color.new(#22c55e, 88) : na, title="Lower Extreme Zone")
+fill(pInnerUp, pCenter,  color=i_showReversal ? color.new(#ef4444, 95) : na, title="Upper Caution Zone")
+fill(pInnerDn, pCenter,  color=i_showReversal ? color.new(#22c55e, 95) : na, title="Lower Caution Zone")
+
+
+// ============================================================================
+//          SESSION MARKERS (NY / London box overlay)
+// ============================================================================
+// Draws semi-transparent session boxes for New York and London trading hours.
+
+// Helper: check if current bar falls within session window (UTC hour*100 + minute)
+f_inSession(_start, _end) =>
+    utcHour = hour(time, "UTC")
+    utcMin  = minute(time, "UTC")
+    t = utcHour * 100 + utcMin
+    _start < _end ? (t >= _start and t < _end) : (t >= _start or t < _end)
+
+inNY  = f_inSession(i_nyStart, i_nyEnd)
+inLon = f_inSession(i_lonStart, i_lonEnd)
+
+// Track session boxes
+var box nyBox  = na
+var box lonBox = na
+var float nyHigh  = na
+var float nyLow   = na
+var float lonHigh = na
+var float lonLow  = na
+
+if i_showSessions
+    // --- New York Session ---
+    if inNY and not inNY[1]
+        // Session start: create new box
+        nyHigh := high
+        nyLow  := low
+        nyBox  := box.new(bar_index, high, bar_index, low, bgcolor=color.new(#3b82f6, 92), border_color=color.new(#3b82f6, 70), border_width=1)
+        label.new(bar_index, high, "NY", style=label.style_label_down, color=color.new(#3b82f6, 70), textcolor=#3b82f6, size=size.tiny)
+    else if inNY
+        // Extend box
+        nyHigh := math.max(nz(nyHigh), high)
+        nyLow  := math.min(nz(nyLow), low)
+        if not na(nyBox)
+            box.set_right(nyBox, bar_index)
+            box.set_top(nyBox, nyHigh)
+            box.set_bottom(nyBox, nyLow)
+
+    // --- London Session ---
+    if inLon and not inLon[1]
+        lonHigh := high
+        lonLow  := low
+        lonBox  := box.new(bar_index, high, bar_index, low, bgcolor=color.new(#f59e0b, 92), border_color=color.new(#f59e0b, 70), border_width=1)
+        label.new(bar_index, high, "LDN", style=label.style_label_down, color=color.new(#f59e0b, 70), textcolor=#f59e0b, size=size.tiny)
+    else if inLon
+        lonHigh := math.max(nz(lonHigh), high)
+        lonLow  := math.min(nz(lonLow), low)
+        if not na(lonBox)
+            box.set_right(lonBox, bar_index)
+            box.set_top(lonBox, lonHigh)
+            box.set_bottom(lonBox, lonLow)
+
+
+// ============================================================================
+//              SUPERTREND OVERLAY (Visual Trail)
+// ============================================================================
+// Plots Supertrend line on chart when Supertrend or Consensus strategy is active.
+
+[stLine, stDir] = ta.supertrend(3.0, 10)
+stColor = stDir < 0 ? #22c55e : #ef4444
+showSupertrend = i_strategy == "Supertrend" or i_strategy == "Multi-Strategy Consensus"
+plot(showSupertrend ? stLine : na, "Supertrend Trail", color=stColor, linewidth=2, style=plot.style_linebr)
+
+
+// ============================================================================
+//             ICHIMOKU CLOUD OVERLAY (when Ichimoku or Consensus selected)
+// ============================================================================
+// Plots the Kumo cloud for visual context.
+
+ichiConv = (ta.highest(high, 9) + ta.lowest(low, 9)) / 2
+ichiBase = (ta.highest(high, 26) + ta.lowest(low, 26)) / 2
+ichiSpanA = (ichiConv + ichiBase) / 2
+ichiSpanB = (ta.highest(high, 52) + ta.lowest(low, 52)) / 2
+
+showIchi = i_strategy == "Ichimoku Cloud" or i_strategy == "Multi-Strategy Consensus"
+pSpanA = plot(showIchi ? ichiSpanA : na, "Span A", color=color.new(#22c55e, 70), offset=26)
+pSpanB = plot(showIchi ? ichiSpanB : na, "Span B", color=color.new(#ef4444, 70), offset=26)
+fill(pSpanA, pSpanB, color=showIchi ? (ichiSpanA >= ichiSpanB ? color.new(#22c55e, 90) : color.new(#ef4444, 90)) : na, title="Kumo Cloud")
+plot(showIchi ? ichiConv : na, "Tenkan-sen", color=color.new(#00d4ff, 40), linewidth=1)
+plot(showIchi ? ichiBase : na, "Kijun-sen", color=color.new(#f59e0b, 40), linewidth=1)
+
+
+// ============================================================================
+//           BOLLINGER + KELTNER OVERLAY (when Bollinger Squeeze selected)
+// ============================================================================
+
+showBB = i_strategy == "Bollinger Squeeze"
+[bbMidOv, bbUpOv, bbLowOv] = ta.bb(close, 20, 2.0)
+kcMidOv = ta.ema(close, 20)
+kcRangeOv = ta.atr(10) * 1.5
+kcUpOv = kcMidOv + kcRangeOv
+kcLowOv = kcMidOv - kcRangeOv
+
+// Squeeze state indicator
+sqzOnOv = bbLowOv > kcLowOv and bbUpOv < kcUpOv
+
+plot(showBB ? bbUpOv : na, "BB Upper", color=color.new(#3b82f6, 50), linewidth=1)
+plot(showBB ? bbLowOv : na, "BB Lower", color=color.new(#3b82f6, 50), linewidth=1)
+plot(showBB ? kcUpOv : na, "KC Upper", color=color.new(#f59e0b, 50), linewidth=1, style=plot.style_cross)
+plot(showBB ? kcLowOv : na, "KC Lower", color=color.new(#f59e0b, 50), linewidth=1, style=plot.style_cross)
+
+// Squeeze dots at bottom of chart
+plotshape(showBB and sqzOnOv, "Squeeze ON", shape.diamond, location.bottom, color=#ef4444, size=size.tiny)
+plotshape(showBB and not sqzOnOv, "Squeeze OFF", shape.diamond, location.bottom, color=#22c55e, size=size.tiny)
+
+
+// ============================================================================
+//         VWAP OVERLAY (when VWAP Reversion selected)
+// ============================================================================
+
+showVwap = i_strategy == "VWAP Reversion"
+vwapOv = ta.vwap(hlc3)
+atrOvVwap = ta.atr(14)
+vwapUp2 = vwapOv + 2.0 * atrOvVwap
+vwapDn2 = vwapOv - 2.0 * atrOvVwap
+
+plot(showVwap ? vwapOv : na, "VWAP", color=color.new(#a78bfa, 20), linewidth=2)
+plot(showVwap ? vwapUp2 : na, "VWAP +2s", color=color.new(#ef4444, 50), linewidth=1, style=plot.style_circles)
+plot(showVwap ? vwapDn2 : na, "VWAP -2s", color=color.new(#22c55e, 50), linewidth=1, style=plot.style_circles)
+
+
+// ============================================================================
+//         EMA OVERLAY (when EMA Crossover selected)
+// ============================================================================
+
+showEma = i_strategy == "EMA Crossover"
+plot(showEma ? ta.ema(close, 9) : na, "EMA 9", color=#00d4ff, linewidth=1)
+plot(showEma ? ta.ema(close, 21) : na, "EMA 21", color=#f59e0b, linewidth=1)
+plot(showEma ? ta.sma(close, 50) : na, "SMA 50", color=color.new(#a78bfa, 30), linewidth=1, style=plot.style_cross)
+
+
+// ============================================================================
+//             200 SMA REFERENCE LINE (Connors / VIX strategies)
+// ============================================================================
+
+showSma200 = i_strategy == "Connors RSI-2" or i_strategy == "VIX Spike Reversal" or i_strategy == "Multi-Strategy Consensus"
+plot(showSma200 ? ta.sma(close, 200) : na, "SMA 200", color=color.new(#888888, 40), linewidth=1, style=plot.style_cross)
+
+
+// ============================================================================
+//                  DECISION ENGINE PANEL (PRIMARY HUD)
+// ============================================================================
+// 2 columns x 12 rows — the main dashboard for v2.0.
+// Shows verdict, confidence breakdown, HTF trend, volume, TF match, entry/TP/SL/R:R.
+
+decPos = switch i_decisionLocation
+    "Top Left" => position.top_left
+    "Top Right" => position.top_right
+    "Bottom Left" => position.bottom_left
+    => position.bottom_right
+
+var table decPanel = table.new(decPos, 2, 12, bgcolor=#0a0a14, border_color=#2a2a4a, border_width=1, frame_color=#3b82f6, frame_width=2)
+
+if barstate.islast and i_showDecisionPanel
+    // Row 0: Title
+    table.cell(decPanel, 0, 0, "DECISION ENGINE v3.1", text_color=#00d4ff, text_size=size.small, text_halign=text.align_center)
+    table.merge_cells(decPanel, 0, 0, 1, 0)
+
+    // Row 1: VERDICT (BUY NOW / SELL NOW / LEAN BUY / LEAN SELL / WAIT)
+    _biasNet = _biasBull - _biasBear
+    _verdict = isLong ? "BUY NOW" : isShort ? "SELL NOW" : _biasNet >= 3 ? "LEAN BUY" : _biasNet <= -3 ? "LEAN SELL" : _biasNet >= 1 ? "SLIGHT BULL" : _biasNet <= -1 ? "SLIGHT BEAR" : "WAIT"
+    _verdictBg = isLong ? color.new(#22c55e, 70) : isShort ? color.new(#ef4444, 70) : _biasNet >= 3 ? color.new(#22c55e, 85) : _biasNet <= -3 ? color.new(#ef4444, 85) : color.new(#888888, 80)
+    _verdictColor = isLong ? #22c55e : isShort ? #ef4444 : _biasNet >= 3 ? #86efac : _biasNet <= -3 ? #fca5a5 : _biasNet >= 1 ? #86efac : _biasNet <= -1 ? #fca5a5 : #888888
+    table.cell(decPanel, 0, 1, _verdict, text_color=_verdictColor, text_size=size.large, text_halign=text.align_center, bgcolor=_verdictBg)
+    table.merge_cells(decPanel, 0, 1, 1, 1)
+
+    // Row 2: Confidence (signal-based when active, bias-derived when no signal)
+    _displayConf = (isLong or isShort) ? dynamicConfidence : float(math.max(_biasBull, _biasBear)) / 10.0 * 50.0
+    _confStr = str.tostring(_displayConf, "#") + "%"
+    _confColor = _displayConf >= 75.0 ? #22c55e : _displayConf >= 60.0 ? #eab308 : _displayConf >= 45.0 ? #f97316 : #ef4444
+    table.cell(decPanel, 0, 2, "Confidence", text_color=#aaaacc, text_size=size.small, bgcolor=#0f0f1e)
+    table.cell(decPanel, 1, 2, _confStr, text_color=_confColor, text_size=size.small, bgcolor=#0f0f1e)
+
+    // Row 3: Strategy
+    table.cell(decPanel, 0, 3, "Strategy", text_color=#aaaacc, text_size=size.small)
+    table.cell(decPanel, 1, 3, i_strategy, text_color=#ffffff, text_size=size.small)
+
+    // Row 4: Market Bias (ongoing conditions, always shows something useful)
+    _biasStr = str.tostring(_biasBull) + " Bull / " + str.tostring(_biasBear) + " Bear"
+    _biasNetColor = _biasBull > _biasBear + 1 ? #22c55e : _biasBear > _biasBull + 1 ? #ef4444 : #eab308
+    table.cell(decPanel, 0, 4, "Market Bias", text_color=#aaaacc, text_size=size.small, bgcolor=#0f0f1e)
+    table.cell(decPanel, 1, 4, _biasStr, text_color=_biasNetColor, text_size=size.small, bgcolor=#0f0f1e)
+
+    // Row 5: HTF Trend
+    _htfLabel = "HTF (" + i_htfTrend + ")"
+    _htfColor = _htf_bullish ? #22c55e : _htf_bearish ? #ef4444 : #888888
+    table.cell(decPanel, 0, 5, _htfLabel, text_color=#aaaacc, text_size=size.small)
+    table.cell(decPanel, 1, 5, _htf_trend_str, text_color=_htfColor, text_size=size.small)
+
+    // Row 6: Volume
+    _volColor = _vol_strong ? #22c55e : _vol_confirm ? #eab308 : _vol_weak ? #ef4444 : #888888
+    _volStr = _vol_status + " (" + str.tostring(_vol_ratio, "#.#") + "x)"
+    table.cell(decPanel, 0, 6, "Volume", text_color=#aaaacc, text_size=size.small, bgcolor=#0f0f1e)
+    table.cell(decPanel, 1, 6, _volStr, text_color=_volColor, text_size=size.small, bgcolor=#0f0f1e)
+
+    // Row 7: TF Match
+    _tfColor = _tf_match_score >= 10.0 ? #22c55e : _tf_match_score >= 5.0 ? #eab308 : #ef4444
+    table.cell(decPanel, 0, 7, "TF Match", text_color=#aaaacc, text_size=size.small)
+    table.cell(decPanel, 1, 7, _tf_match_str, text_color=_tfColor, text_size=size.small)
+
+    // Row 8-10: Entry/TP/SL/R:R (only when signal active)
+    if isLong or isShort
+        _entry = close
+        _tp = isLong ? _entry + atrVal * i_tpMult : _entry - atrVal * i_tpMult
+        _sl = isLong ? _entry - atrVal * i_slMult : _entry + atrVal * i_slMult
+        _rr = f_calc_rr(_entry, _tp, _sl)
+        _rrColor = _rr >= 2.0 ? #22c55e : _rr >= 1.5 ? #eab308 : #ef4444
+
+        table.cell(decPanel, 0, 8, "Entry", text_color=#aaaacc, text_size=size.small, bgcolor=#0f0f1e)
+        table.cell(decPanel, 1, 8, str.tostring(_entry, format.mintick), text_color=#ffffff, text_size=size.small, bgcolor=#0f0f1e)
+        table.cell(decPanel, 0, 9, "TP / SL", text_color=#aaaacc, text_size=size.small)
+        table.cell(decPanel, 1, 9, str.tostring(_tp, format.mintick) + " / " + str.tostring(_sl, format.mintick), text_color=#ffffff, text_size=size.small)
+        table.cell(decPanel, 0, 10, "R:R Ratio", text_color=#aaaacc, text_size=size.small, bgcolor=#0f0f1e)
+        table.cell(decPanel, 1, 10, str.tostring(_rr, "#.##") + ":1", text_color=_rrColor, text_size=size.small, bgcolor=#0f0f1e)
+    else
+        _barsAgo = bar_index - _lastSigBar
+        if _lastSigDir != 0 and _barsAgo < 500
+            _ldStr = _lastSigDir > 0 ? "BUY" : "SELL"
+            _ldCol = _lastSigDir > 0 ? #22c55e : #ef4444
+            table.cell(decPanel, 0, 8, "Last: " + _ldStr, text_color=_ldCol, text_size=size.small, bgcolor=#0f0f1e)
+            table.cell(decPanel, 1, 8, str.tostring(_lastEntry, format.mintick) + " (" + str.tostring(_barsAgo) + " bars)", text_color=#aaaacc, text_size=size.small, bgcolor=#0f0f1e)
+            table.cell(decPanel, 0, 9, "TP / SL", text_color=#777777, text_size=size.small)
+            table.cell(decPanel, 1, 9, str.tostring(_lastTP, format.mintick) + " / " + str.tostring(_lastSL, format.mintick), text_color=#777777, text_size=size.small)
+            table.cell(decPanel, 0, 10, "R:R Ratio", text_color=#777777, text_size=size.small, bgcolor=#0f0f1e)
+            table.cell(decPanel, 1, 10, str.tostring(_lastRR, "#.##") + ":1", text_color=#777777, text_size=size.small, bgcolor=#0f0f1e)
+        else
+            table.cell(decPanel, 0, 8, "", text_color=#555555, text_size=size.small, bgcolor=#0f0f1e)
+            table.cell(decPanel, 1, 8, "No signals yet", text_color=#555555, text_size=size.small, bgcolor=#0f0f1e)
+            table.cell(decPanel, 0, 9, "", text_color=#555555, text_size=size.small)
+            table.cell(decPanel, 1, 9, "", text_color=#555555, text_size=size.small)
+            table.cell(decPanel, 0, 10, "", text_color=#555555, text_size=size.small, bgcolor=#0f0f1e)
+            table.cell(decPanel, 1, 10, "", text_color=#555555, text_size=size.small, bgcolor=#0f0f1e)
+
+    // Row 11: Footer / warnings
+    if i_strategy == "VIX Spike Reversal" and _isCrypto
+        table.cell(decPanel, 0, 11, "WARNING: VIX N/A on Crypto", text_color=#ef4444, text_size=size.tiny, bgcolor=color.new(#ef4444, 90), text_halign=text.align_center)
+        table.merge_cells(decPanel, 0, 11, 1, 11)
+    else
+        table.cell(decPanel, 0, 11, "Min Conf: " + str.tostring(i_minConfidence) + "% | Min R:R: " + str.tostring(i_minRR, "#.#"), text_color=#555555, text_size=size.tiny, text_halign=text.align_center)
+        table.merge_cells(decPanel, 0, 11, 1, 11)
+
+
+// ============================================================================
+//                  USER GUIDE PANEL (toggleable reference)
+// ============================================================================
+// Explains verdicts, confidence scoring, and how to read each field.
+// Toggle: Settings > Decision Engine > Show User Guide
+
+guidePos = switch i_decisionLocation
+    "Top Left" => position.bottom_left
+    "Top Right" => position.bottom_right
+    "Bottom Left" => position.top_left
+    => position.top_right
+
+var table guidePanel = table.new(guidePos, 2, 22, bgcolor=#0a0a14, border_color=#2a2a4a, border_width=1, frame_color=#a78bfa, frame_width=2)
+
+if barstate.islast and i_showGuide
+    // Title
+    table.cell(guidePanel, 0, 0, "USER GUIDE", text_color=#a78bfa, text_size=size.small, text_halign=text.align_center)
+    table.merge_cells(guidePanel, 0, 0, 1, 0)
+
+    // --- VERDICTS ---
+    table.cell(guidePanel, 0, 1, "VERDICTS", text_color=#00d4ff, text_size=size.tiny, bgcolor=#1a1a2e, text_halign=text.align_center)
+    table.merge_cells(guidePanel, 0, 1, 1, 1)
+
+    table.cell(guidePanel, 0, 2, "BUY NOW", text_color=#22c55e, text_size=size.tiny, bgcolor=#0f0f1e)
+    table.cell(guidePanel, 1, 2, "Strategy fired a confirmed BUY — Entry/TP/SL set", text_color=#cccccc, text_size=size.tiny, bgcolor=#0f0f1e)
+
+    table.cell(guidePanel, 0, 3, "SELL NOW", text_color=#ef4444, text_size=size.tiny)
+    table.cell(guidePanel, 1, 3, "Strategy fired a confirmed SELL — Entry/TP/SL set", text_color=#cccccc, text_size=size.tiny)
+
+    table.cell(guidePanel, 0, 4, "LEAN BUY", text_color=#86efac, text_size=size.tiny, bgcolor=#0f0f1e)
+    table.cell(guidePanel, 1, 4, "No signal, but 3+ strategies lean bullish (bias)", text_color=#cccccc, text_size=size.tiny, bgcolor=#0f0f1e)
+
+    table.cell(guidePanel, 0, 5, "LEAN SELL", text_color=#fca5a5, text_size=size.tiny)
+    table.cell(guidePanel, 1, 5, "No signal, but 3+ strategies lean bearish (bias)", text_color=#cccccc, text_size=size.tiny)
+
+    table.cell(guidePanel, 0, 6, "SLIGHT BULL", text_color=#86efac, text_size=size.tiny, bgcolor=#0f0f1e)
+    table.cell(guidePanel, 1, 6, "Mild bullish lean (1-2 strategy advantage)", text_color=#cccccc, text_size=size.tiny, bgcolor=#0f0f1e)
+
+    table.cell(guidePanel, 0, 7, "SLIGHT BEAR", text_color=#fca5a5, text_size=size.tiny)
+    table.cell(guidePanel, 1, 7, "Mild bearish lean (1-2 strategy advantage)", text_color=#cccccc, text_size=size.tiny)
+
+    table.cell(guidePanel, 0, 8, "WAIT", text_color=#888888, text_size=size.tiny, bgcolor=#0f0f1e)
+    table.cell(guidePanel, 1, 8, "Neutral — equal bull/bear count, no edge", text_color=#cccccc, text_size=size.tiny, bgcolor=#0f0f1e)
+
+    // --- CONFIDENCE ---
+    table.cell(guidePanel, 0, 9, "CONFIDENCE", text_color=#00d4ff, text_size=size.tiny, bgcolor=#1a1a2e, text_halign=text.align_center)
+    table.merge_cells(guidePanel, 0, 9, 1, 9)
+
+    table.cell(guidePanel, 0, 10, "75%+", text_color=#22c55e, text_size=size.tiny)
+    table.cell(guidePanel, 1, 10, "High — strong signal + volume + HTF aligned", text_color=#cccccc, text_size=size.tiny)
+
+    table.cell(guidePanel, 0, 11, "60-74%", text_color=#eab308, text_size=size.tiny, bgcolor=#0f0f1e)
+    table.cell(guidePanel, 1, 11, "Moderate — signal is good, some factors weak", text_color=#cccccc, text_size=size.tiny, bgcolor=#0f0f1e)
+
+    table.cell(guidePanel, 0, 12, "45-59%", text_color=#f97316, text_size=size.tiny)
+    table.cell(guidePanel, 1, 12, "Low — signal fired but conditions mixed", text_color=#cccccc, text_size=size.tiny)
+
+    table.cell(guidePanel, 0, 13, "< 45%", text_color=#ef4444, text_size=size.tiny, bgcolor=#0f0f1e)
+    table.cell(guidePanel, 1, 13, "Weak — bias-only reading, no confirmed signal", text_color=#cccccc, text_size=size.tiny, bgcolor=#0f0f1e)
+
+    // --- PANEL FIELDS ---
+    table.cell(guidePanel, 0, 14, "PANEL FIELDS", text_color=#00d4ff, text_size=size.tiny, bgcolor=#1a1a2e, text_halign=text.align_center)
+    table.merge_cells(guidePanel, 0, 14, 1, 14)
+
+    table.cell(guidePanel, 0, 15, "Market Bias", text_color=#aaaacc, text_size=size.tiny)
+    table.cell(guidePanel, 1, 15, "8 strategies' ongoing conditions (not events)", text_color=#cccccc, text_size=size.tiny)
+
+    table.cell(guidePanel, 0, 16, "HTF Trend", text_color=#aaaacc, text_size=size.tiny, bgcolor=#0f0f1e)
+    table.cell(guidePanel, 1, 16, "EMA 9/21 trend on higher timeframe", text_color=#cccccc, text_size=size.tiny, bgcolor=#0f0f1e)
+
+    table.cell(guidePanel, 0, 17, "Volume", text_color=#aaaacc, text_size=size.tiny)
+    table.cell(guidePanel, 1, 17, "Current vs 20-bar avg (STRONG=2x, CONFIRMED=1.2x)", text_color=#cccccc, text_size=size.tiny)
+
+    table.cell(guidePanel, 0, 18, "TF Match", text_color=#aaaacc, text_size=size.tiny, bgcolor=#0f0f1e)
+    table.cell(guidePanel, 1, 18, "Is this chart timeframe valid for the strategy?", text_color=#cccccc, text_size=size.tiny, bgcolor=#0f0f1e)
+
+    table.cell(guidePanel, 0, 19, "R:R Ratio", text_color=#aaaacc, text_size=size.tiny)
+    table.cell(guidePanel, 1, 19, "Reward:Risk — green 2:1+, yellow 1.5:1+, red below", text_color=#cccccc, text_size=size.tiny)
+
+    // --- TIPS ---
+    table.cell(guidePanel, 0, 20, "TIPS", text_color=#00d4ff, text_size=size.tiny, bgcolor=#1a1a2e, text_halign=text.align_center)
+    table.merge_cells(guidePanel, 0, 20, 1, 20)
+
+    table.cell(guidePanel, 0, 21, "", text_color=#888888, text_size=size.tiny, bgcolor=#0f0f1e)
+    table.merge_cells(guidePanel, 0, 21, 1, 21)
+    table.cell(guidePanel, 0, 21, "BUY/SELL NOW = trade signal. LEAN = directional bias only. Use Multi-Strategy Consensus for crypto.", text_color=#888888, text_size=size.tiny, bgcolor=#0f0f1e, text_halign=text.align_center)
+    table.merge_cells(guidePanel, 0, 21, 1, 21)
+
+
+// ============================================================================
+//                  STRATEGY PERFORMANCE DASHBOARD (secondary)
+// ============================================================================
+// Table displays backtest/forward-test performance for all 10 strategies.
+// Default OFF in v2.0 (Decision Panel is the primary HUD).
+// {PLACEHOLDER} tokens are replaced by the Python generator with actual stats.
+
+var string[] strat_names = array.from("Connors RSI-2", "VIX Spike", "MACD Momentum", "EMA Cross", "Ichimoku", "Bollinger Sqz", "VWAP Revert", "RSI Diverg", "Supertrend", "SFP", "BOS", "Consensus")
+
+// --- Backtest stats (embedded by generator) ---
+var float[] bt_wr     = array.from({BT_WR_0}, {BT_WR_1}, {BT_WR_2}, {BT_WR_3}, {BT_WR_4}, {BT_WR_5}, {BT_WR_6}, {BT_WR_7}, {BT_WR_8}, {BT_WR_9}, {BT_WR_10}, {BT_WR_11})
+var float[] bt_sharpe = array.from({BT_SHARPE_0}, {BT_SHARPE_1}, {BT_SHARPE_2}, {BT_SHARPE_3}, {BT_SHARPE_4}, {BT_SHARPE_5}, {BT_SHARPE_6}, {BT_SHARPE_7}, {BT_SHARPE_8}, {BT_SHARPE_9}, {BT_SHARPE_10}, {BT_SHARPE_11})
+var string[] bt_pval  = array.from({BT_PVAL_0}, {BT_PVAL_1}, {BT_PVAL_2}, {BT_PVAL_3}, {BT_PVAL_4}, {BT_PVAL_5}, {BT_PVAL_6}, {BT_PVAL_7}, {BT_PVAL_8}, {BT_PVAL_9}, {BT_PVAL_10}, {BT_PVAL_11})
+var int[] bt_trades   = array.from({BT_TRADES_0}, {BT_TRADES_1}, {BT_TRADES_2}, {BT_TRADES_3}, {BT_TRADES_4}, {BT_TRADES_5}, {BT_TRADES_6}, {BT_TRADES_7}, {BT_TRADES_8}, {BT_TRADES_9}, {BT_TRADES_10}, {BT_TRADES_11})
+var string[] bt_tf    = array.from({BT_TF_0}, {BT_TF_1}, {BT_TF_2}, {BT_TF_3}, {BT_TF_4}, {BT_TF_5}, {BT_TF_6}, {BT_TF_7}, {BT_TF_8}, {BT_TF_9}, {BT_TF_10}, {BT_TF_11})
+var string[] bt_method = array.from({BT_METHOD_0}, {BT_METHOD_1}, {BT_METHOD_2}, {BT_METHOD_3}, {BT_METHOD_4}, {BT_METHOD_5}, {BT_METHOD_6}, {BT_METHOD_7}, {BT_METHOD_8}, {BT_METHOD_9}, {BT_METHOD_10}, {BT_METHOD_11})
+var string[] bt_symbol = array.from({BT_SYMBOL_0}, {BT_SYMBOL_1}, {BT_SYMBOL_2}, {BT_SYMBOL_3}, {BT_SYMBOL_4}, {BT_SYMBOL_5}, {BT_SYMBOL_6}, {BT_SYMBOL_7}, {BT_SYMBOL_8}, {BT_SYMBOL_9}, {BT_SYMBOL_10}, {BT_SYMBOL_11})
+
+// --- Forward-test stats (embedded by generator) ---
+var float[] ft_wr     = array.from({FT_WR_0}, {FT_WR_1}, {FT_WR_2}, {FT_WR_3}, {FT_WR_4}, {FT_WR_5}, {FT_WR_6}, {FT_WR_7}, {FT_WR_8}, {FT_WR_9}, {FT_WR_10}, {FT_WR_11})
+var int[] ft_trades   = array.from({FT_TRADES_0}, {FT_TRADES_1}, {FT_TRADES_2}, {FT_TRADES_3}, {FT_TRADES_4}, {FT_TRADES_5}, {FT_TRADES_6}, {FT_TRADES_7}, {FT_TRADES_8}, {FT_TRADES_9}, {FT_TRADES_10}, {FT_TRADES_11})
+
+// --- Build Dashboard Table (9 columns x 14 rows) ---
+dashPos = i_dashLocation == "Top Right" ? position.top_right : i_dashLocation == "Bottom Right" ? position.bottom_right : position.bottom_left
+dSize = i_dashSize == "Tiny" ? size.tiny : i_dashSize == "Small" ? size.small : size.normal
+
+var table dash = table.new(dashPos, 9, 16, bgcolor=#0f0f1a, border_color=#2a2a4a, border_width=1, frame_color=#2a2a4a, frame_width=2)
+
+if barstate.islast and i_showDashboard
+    // --- Title row ---
+    table.cell(dash, 0, 0, "Elton's Predictions v{VERSION}", text_color=#00d4ff, text_size=dSize, text_halign=text.align_center)
+    table.merge_cells(dash, 0, 0, 8, 0)
+
+    // --- Generated date row ---
+    table.cell(dash, 0, 1, "Generated: {GENERATED_DATE}", text_color=#666666, text_size=size.tiny, text_halign=text.align_center)
+    table.merge_cells(dash, 0, 1, 8, 1)
+
+    // --- Header row ---
+    headerLabels = array.from("Strategy", "WR%", "Sharpe", "p-val", "Trades", "TF", "Mode", "Method", "Tested On")
+    for i = 0 to 8
+        table.cell(dash, i, 2, array.get(headerLabels, i), text_color=#aaaacc, text_size=dSize, bgcolor=#1a1a2e, text_halign=text.align_center)
+
+    // --- Data rows (12 strategies) ---
+    for row = 0 to 11
+        isActive = row == _activeIdx or (i_strategy == "Multi-Strategy Consensus")
+        rowBg = isActive ? #1a2a3a : #0f0f1a
+
+        // Select backtest or forward-test data based on mode
+        wr = i_perfMode == "Forward-Test" ? array.get(ft_wr, row) : array.get(bt_wr, row)
+        trades = i_perfMode == "Forward-Test" ? array.get(ft_trades, row) : array.get(bt_trades, row)
+        wrColor = wr > 65 ? #22c55e : wr > 55 ? #eab308 : #888888
+        mode = i_perfMode == "Forward-Test" ? "Forward" : "Backtest"
+
+        // "Both" mode: show backtest WR with forward trades appended
+        if i_perfMode == "Both"
+            wr := array.get(bt_wr, row)
+            trades := array.get(bt_trades, row) + array.get(ft_trades, row)
+            mode := "Both"
+            wrColor := wr > 65 ? #22c55e : wr > 55 ? #eab308 : #888888
+
+        // Strategy name (highlight active)
+        table.cell(dash, 0, row + 3, array.get(strat_names, row), text_color=isActive ? #00d4ff : #ffffff, text_size=dSize, bgcolor=rowBg, text_halign=text.align_left)
+        // Win Rate
+        table.cell(dash, 1, row + 3, str.tostring(wr, "#.#") + "%", text_color=wrColor, text_size=dSize, bgcolor=rowBg, text_halign=text.align_center)
+        // Sharpe Ratio
+        table.cell(dash, 2, row + 3, str.tostring(array.get(bt_sharpe, row), "#.##"), text_color=#cccccc, text_size=dSize, bgcolor=rowBg, text_halign=text.align_center)
+        // P-value
+        table.cell(dash, 3, row + 3, array.get(bt_pval, row), text_color=#cccccc, text_size=dSize, bgcolor=rowBg, text_halign=text.align_center)
+        // Trade count
+        table.cell(dash, 4, row + 3, str.tostring(trades), text_color=#cccccc, text_size=dSize, bgcolor=rowBg, text_halign=text.align_center)
+        // Timeframe
+        table.cell(dash, 5, row + 3, array.get(bt_tf, row), text_color=#cccccc, text_size=dSize, bgcolor=rowBg, text_halign=text.align_center)
+        // Mode
+        modeColor = mode == "Forward" ? #3b82f6 : mode == "Both" ? #a78bfa : #f59e0b
+        table.cell(dash, 6, row + 3, mode, text_color=modeColor, text_size=dSize, bgcolor=rowBg, text_halign=text.align_center)
+        // Method
+        table.cell(dash, 7, row + 3, array.get(bt_method, row), text_color=#888888, text_size=dSize, bgcolor=rowBg, text_halign=text.align_left)
+        // Tested On (new column)
+        table.cell(dash, 8, row + 3, array.get(bt_symbol, row), text_color=#888888, text_size=dSize, bgcolor=rowBg, text_halign=text.align_center)
+
+    // --- Footer row: Active strategy summary with dynamic confidence ---
+    footerText = "Active: " + i_strategy + " | Conf: " + str.tostring(dynamicConfidence, "#") + "% | ATR: " + str.tostring(atrVal, format.mintick)
+    table.cell(dash, 0, 13, footerText, text_color=#00d4ff, text_size=size.tiny, text_halign=text.align_center)
+    table.merge_cells(dash, 0, 13, 8, 13)
+
+
+// ============================================================================
+//                  SIGNAL HISTORY TRACKER
+// ============================================================================
+// Tracks recent signal counts for the active strategy (on-chart reference).
+
+var int longCount  = 0
+var int shortCount = 0
+var int totalBars  = 0
+
+if isLong
+    longCount += 1
+if isShort
+    shortCount += 1
+totalBars += 1
+
+// Small info label on last bar
+if barstate.islast and i_showSignals
+    infoText = i_strategy + "\nLongs: " + str.tostring(longCount) + " | Shorts: " + str.tostring(shortCount) + "\nBars: " + str.tostring(totalBars)
+    label.new(bar_index + 3, close, infoText, style=label.style_label_left, color=color.new(#1a1a2e, 20), textcolor=#aaaacc, size=size.tiny)
+
+
+// ============================================================================
+//                  BACKGROUND HIGHLIGHTS
+// ============================================================================
+// Subtle background color on signal bars for quick visual scanning.
+
+bgLong  = isLong and i_showSignals ? color.new(#22c55e, 93) : na
+bgShort = isShort and i_showSignals ? color.new(#ef4444, 93) : na
+bgcolor(bgLong, title="Long Signal Background")
+bgcolor(bgShort, title="Short Signal Background")
+
+
+// ============================================================================
+//                  MULTI-STRATEGY CONSENSUS METER
+// ============================================================================
+// When Multi-Strategy Consensus is selected, shows a visual meter of how many
+// strategies agree on the current direction.
+
+if barstate.islast and i_strategy == "Multi-Strategy Consensus" and i_showSignals
+    // Uses pre-computed _consBull / _consBear from global scope (no conditional function calls)
+    meterText = "CONSENSUS METER\n" + "Bull: " + str.tostring(_consBull) + "/11 | Bear: " + str.tostring(_consBear) + "/11"
+    meterColor = _consBull >= 3 ? color.new(#22c55e, 30) : _consBear >= 3 ? color.new(#ef4444, 30) : color.new(#888888, 30)
+    label.new(bar_index + 6, high, meterText, style=label.style_label_left, color=meterColor, textcolor=color.white, size=size.small)
+
+
+// ============================================================================
+//                         END OF TEMPLATE
+// ============================================================================
+// Placeholder index reference for the Python generator:
+//
+// Strategy order (index 0-9):
+//   0 = Connors RSI-2
+//   1 = VIX Spike Reversal
+//   2 = MACD Momentum
+//   3 = EMA Crossover
+//   4 = Ichimoku Cloud
+//   5 = Bollinger Squeeze
+//   6 = VWAP Reversion
+//   7 = RSI Divergence
+//   8 = Supertrend
+//   10 = Swing Failure Pattern (SFP)
+//   11 = Break of Structure (BOS)
+//   12 = Multi-Strategy Consensus
+//
+// Backtest placeholders:
+//   {BT_WR_0} .. {BT_WR_11}           float  Win rate percentage (e.g. 75.7)
+//   {BT_SHARPE_0} .. {BT_SHARPE_11}   float  Sharpe ratio (e.g. 4.84)
+//   {BT_PVAL_0} .. {BT_PVAL_11}       string P-value (e.g. "6e-06")
+//   {BT_TRADES_0} .. {BT_TRADES_11}   int    Number of trades (e.g. 148)
+//   {BT_TF_0} .. {BT_TF_11}           string Timeframe (e.g. "1D")
+//   {BT_METHOD_0} .. {BT_METHOD_11}   string Method name (e.g. "Mean Reversion")
+//   {BT_SYMBOL_0} .. {BT_SYMBOL_11}   string Backtested symbol (e.g. "SPY")
+//
+// Forward-test placeholders:
+//   {FT_WR_0} .. {FT_WR_11}           float  Forward-test win rate
+//   {FT_TRADES_0} .. {FT_TRADES_11}   int    Forward-test trade count
+//
+// Global placeholders:
+//   {VERSION}          string  Version number (e.g. "2.0.0")
+//   {STRATEGY_COUNT}   string  Number of strategies (e.g. "12")
+//   {GENERATED_DATE}   string  ISO date of generation (e.g. "2026-02-18")
+//   {TEMPLATE_VERSION} string  Template version (e.g. "2.0")
