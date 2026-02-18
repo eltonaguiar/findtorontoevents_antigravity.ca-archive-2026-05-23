@@ -196,8 +196,7 @@ async function doFreestyleSearch() {
 
         // PRIMARY: PHP proxy
         try {
-            const apiBase = window.location.pathname.replace(/\/[^/]*$/, '');
-            var url = apiBase + '/api/freestyle-search.php?q=' + encodeURIComponent(query) + '&type=' + (isYouTube ? 'youtube' : type);
+            var url = 'https://findtorontoevents.ca/MOVIESHOWS2/api/freestyle-search.php?q=' + encodeURIComponent(query) + '&type=' + (isYouTube ? 'youtube' : type);
             var resp = await fetch(url, { signal: AbortSignal.timeout(15000) });
             var parsed = await resp.json();
             if (parsed && parsed.success) data = parsed;

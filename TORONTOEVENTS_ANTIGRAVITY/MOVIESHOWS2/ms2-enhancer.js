@@ -603,12 +603,8 @@
     // ════════════════════════════════════════════════════════════════
     //  6. TOP 50 + GENRE CATEGORIES
     // ════════════════════════════════════════════════════════════════
-    const API_BASE = (() => {
-        const h = location.hostname;
-        if (h.includes('torontoevent.net'))    return 'https://torontoevent.net/MOVIESHOWS2/api/';
-        if (h.includes('tdotevent'))           return 'https://tdotevent.ca/MOVIESHOWS2/api/';
-        return 'https://findtorontoevents.ca/MOVIESHOWS2/api/';
-    })();
+    // Always use central API — database only exists on findtorontoevents.ca (50webs)
+    const API_BASE = 'https://findtorontoevents.ca/MOVIESHOWS2/api/';
 
     function buildTopCard(m, rank, source) {
         const card = document.createElement('div');

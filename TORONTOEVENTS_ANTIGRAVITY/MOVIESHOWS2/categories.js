@@ -6,12 +6,8 @@
 (function() {
     'use strict';
 
-    const API_BASE = (() => {
-        const h = location.hostname;
-        if (h.includes('torontoevent.net'))    return 'https://torontoevent.net/MOVIESHOWS2/api/';
-        if (h.includes('tdotevent'))           return 'https://tdotevent.ca/MOVIESHOWS2/api/';
-        return 'https://findtorontoevents.ca/MOVIESHOWS2/api/';
-    })();
+    // Always use the central API — database only exists on findtorontoevents.ca (50webs)
+    const API_BASE = 'https://findtorontoevents.ca/MOVIESHOWS2/api/';
 
     const CACHE_KEY = 'ms2-categories-cache';
     const CACHE_TTL = 30 * 60 * 1000; // 30 min
