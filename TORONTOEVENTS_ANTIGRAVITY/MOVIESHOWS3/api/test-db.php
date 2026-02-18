@@ -3,7 +3,7 @@
 $host = 'localhost';
 $dbname = 'ejaguiar1_tvmoviestrailers';
 $username = 'ejaguiar1_tvmoviestrailers';
-$password = 'D41$4Jci6T9W2PsJdagLEr*KMo96nrCD';
+$password = 'tvmoviestrailers';
 
 try {
     $pdo = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8mb4", $username, $password);
