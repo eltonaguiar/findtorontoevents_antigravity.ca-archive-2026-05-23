@@ -80,6 +80,8 @@ export default defineConfig({
     /(?:^|\/)tests\/movieshows3_remote\.spec\.ts$/,
     /(?:^|\/)tests\/ghost-cards\.spec\.ts$/,
     /(?:^|\/)tests\/ghost-diagnostic\.spec\.ts$/,
+    /(?:^|\/)tests\/gear-icon-visible\.spec\.ts$/,
+    /(?:^|\/)tests\/gear-icon-debug\.spec\.ts$/,
   ],
   timeout: isRemoteVerify ? 90000 : 30000,
   retries: isRemoteVerify ? 1 : 0,

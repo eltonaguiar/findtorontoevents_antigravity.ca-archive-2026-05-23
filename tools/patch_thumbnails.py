@@ -371,6 +371,22 @@ def patch_file(filepath, label):
         else:
             print(f'  [WARN] Could not find applyFilters show/hide pattern to patch')
 
+    # ─── PATCH I: Fix gear icon hidden by overly broad animate-pulse rule ──
+    # The CSS rule `.events-loaded .animate-pulse { display: none !important; }`
+    # is meant to hide skeleton ghost cards after events load, but it also hides
+    # the settings gear FAB which uses animate-pulse for a subtle pulsing effect.
+    # Fix: scope the rule to only affect elements inside #events-grid.
+    old_pulse_rule = '.events-loaded .animate-pulse'
+    new_pulse_rule = '.events-loaded #events-grid .animate-pulse'
+    if old_pulse_rule in html and new_pulse_rule not in html:
+        html = html.replace(old_pulse_rule, new_pulse_rule)
+        print(f'  [OK] Scoped .events-loaded .animate-pulse to #events-grid only (gear icon fix)')
+        changes += 1
+    elif new_pulse_rule in html:
+        print(f'  [INFO] animate-pulse rule already scoped to #events-grid')
+    else:
+        print(f'  [INFO] No .events-loaded .animate-pulse rule found')
+
     # ─── Verification ─────────────────────────────────────────────
     has_flex_dir = 'target.style.flexDirection' in html
     has_ghost_fix = 'GHOST CARD FIX' in html
@@ -383,6 +399,8 @@ def patch_file(filepath, label):
     has_ghost_parent_fix = "card.closest('.group')" in html
     has_old_parent_fix = 'parentGridItem' in html
     has_ghost_css = ':not(:has(h3))' in html
+    has_scoped_pulse = '.events-loaded #events-grid .animate-pulse' in html
+    has_broad_pulse = '.events-loaded .animate-pulse' in html and not has_scoped_pulse
 
     print(f'\n  Verification:')
     print(f'    flexDirection in JS:          {has_flex_dir} (want: False)')
@@ -396,6 +414,8 @@ def patch_file(filepath, label):
     print(f'    Ghost .closest(.group) fix:   {has_ghost_parent_fix} (want: True)')
     print(f'    Old parentGridItem (broken):  {has_old_parent_fix} (want: False)')
     print(f'    Ghost card CSS :has() hide:   {has_ghost_css} (want: True)')
+    print(f'    Gear icon pulse scoped:       {has_scoped_pulse} (want: True)')
+    print(f'    Broad pulse rule (bad):       {has_broad_pulse} (want: False)')
     print(f'    Total changes: {changes}')
     print(f'    File size: {original_size} -> {len(html)} bytes')
 
@@ -417,6 +437,8 @@ def patch_file(filepath, label):
         problems.append('ghost .closest(.group) fix not applied')
     if has_old_parent_fix:
         problems.append('old broken parentGridItem fix still present')
+    if has_broad_pulse:
+        problems.append('broad .events-loaded .animate-pulse rule still present (hides gear icon)')
 
     if problems:
         print(f'\n  [WARN] Remaining issues: {", ".join(problems)}')
