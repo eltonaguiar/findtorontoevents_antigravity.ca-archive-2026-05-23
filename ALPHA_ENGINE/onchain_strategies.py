@@ -1,22 +1,26 @@
 """
-ALPHA_ENGINE — On-Chain Strategies
-====================================
-7 strategies using on-chain metrics and blockchain data.
+ALPHA_ENGINE — On-Chain & Macro Strategies
+============================================
+10 strategies using on-chain metrics, macro liquidity, and blockchain data.
 All use FREE API sources (no paid subscriptions required).
 
-Strategies 34-40:
-  34. mvrv_sma_proxy         — MVRV Z-Score approximation via 200d SMA ratio
-  35. hash_ribbon_buy        — Miner capitulation/recovery from blockchain.info
-  36. stablecoin_buying_power — SSR (Stablecoin Supply Ratio) from CoinGecko
-  37. nvt_overvaluation      — NVT ratio from blockchain.info TX volume
-  38. fear_greed_extreme_dca  — F&G ≤10 extreme-fear DCA (Nasdaq-backtested)
-  39. sopr_dip_buy_proxy     — SOPR-like metric via STH cost-basis proxy
-  40. onchain_composite_score — Multi-layer on-chain confluence (Layers 1-4)
+Strategies 34-43:
+  34. mvrv_sma_proxy           — MVRV Z-Score approximation via 200d SMA ratio
+  35. hash_ribbon_buy          — Miner capitulation/recovery from blockchain.info
+  36. stablecoin_buying_power  — SSR (Stablecoin Supply Ratio) from CoinGecko
+  37. nvt_overvaluation        — NVT ratio from blockchain.info TX volume
+  38. fear_greed_extreme_dca   — F&G ≤10 extreme-fear DCA (Nasdaq-backtested)
+  39. sopr_dip_buy_proxy       — SOPR-like metric via STH cost-basis proxy
+  40. onchain_composite_score  — Multi-layer on-chain confluence (Layers 1-4)
+  41. hayes_liquidity_index    — Arthur Hayes' Fed BS - RRP - TGA formula (FRED)
+  42. pentoshi_htf_structure   — Weekly higher lows + EMA support pullback
+  43. funding_rate_arbitrage   — Market-neutral carry (long spot + short perps)
 
 Data sources (all FREE):
   - api.alternative.me/fng/          (Fear & Greed, no key)
   - blockchain.info/charts/          (hash rate, TX volume, no key)
   - api.coingecko.com/api/v3/        (market caps, rate-limited)
+  - fred.stlouisfed.org/             (Fed BS, RRP, TGA — free CSV)
   - Binance public API                (funding, OI, no key)
   - yfinance price data               (already loaded by scanner)
 
@@ -27,6 +31,9 @@ References:
   - F&G Backtest: Nasdaq Research (2024)
   - SOPR: Renato Shirakashi (2019)
   - SSR: CryptoQuant (2020)
+  - Liquidity Index: Arthur Hayes (2024-2026)
+  - HTF Structure: Pentoshi
+  - Funding Arb: Documented 19-115% annual (Amberdata/ScienceDirect)
 """
 
 from __future__ import annotations
@@ -905,6 +912,410 @@ def onchain_composite_score(data: dict[str, pd.DataFrame],
     return signals
 
 
+# =====================================================================
+# STRATEGY 41: Hayes USD Liquidity Index (Macro Crypto Timing)
+# =====================================================================
+# Arthur Hayes' formula: Liquidity = Fed Balance Sheet - RRP - TGA.
+# When liquidity is rising → BUY crypto. When falling → reduce/SELL.
+# Data: FRED (WALCL, RRPONTSYD, WTREGEN) — all FREE CSV, weekly update.
+# Hayes predicted BTC to $200K in 2026 using this framework.
+# "The traditional 4-year Bitcoin cycle is dead — liquidity is king."
+# =====================================================================
+
+_FRED_CSV_BASE = "https://fred.stlouisfed.org/graph/fredgraph.csv"
+# WALCL = Fed balance sheet (weekly, Wed), RRPONTSYD = RRP (daily), WTREGEN = TGA (weekly)
+
+
+def _fetch_fred_csv(series_id: str, days_back: int = 120) -> Optional[pd.Series]:
+    """Fetch FRED time series as CSV (FREE, no API key needed)."""
+    from datetime import timedelta
+    end = datetime.now(timezone.utc)
+    start = end - timedelta(days=days_back)
+    url = (
+        f"{_FRED_CSV_BASE}?id={series_id}"
+        f"&cosd={start.strftime('%Y-%m-%d')}"
+        f"&coed={end.strftime('%Y-%m-%d')}"
+    )
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "ALPHA_ENGINE/1.0"})
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            text = resp.read().decode("utf-8")
+
+        lines = text.strip().split("\n")
+        if len(lines) < 2:
+            return None
+
+        dates, vals = [], []
+        for line in lines[1:]:  # skip header
+            parts = line.split(",")
+            if len(parts) != 2 or parts[1] == ".":
+                continue
+            try:
+                d = datetime.strptime(parts[0], "%Y-%m-%d")
+                v = float(parts[1])
+                dates.append(d)
+                vals.append(v)
+            except (ValueError, IndexError):
+                continue
+
+        if not dates:
+            return None
+
+        return pd.Series(vals, index=pd.DatetimeIndex(dates), name=series_id)
+    except Exception:
+        return None
+
+
+def hayes_liquidity_index(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """BUY BTC/ETH when Hayes USD Liquidity Index is rising (expanding)."""
+    signals: list[dict] = []
+
+    if "BTC-USD" not in data:
+        return signals
+
+    try:
+        # Fetch the three FRED series
+        walcl = _fetch_fred_csv("WALCL", 120)      # Fed balance sheet (millions)
+        rrp = _fetch_fred_csv("RRPONTSYD", 120)     # Reverse repo (billions)
+        tga = _fetch_fred_csv("WTREGEN", 120)        # Treasury general account (millions)
+
+        if walcl is None or rrp is None or tga is None:
+            return signals
+
+        if len(walcl) < 8 or len(rrp) < 8 or len(tga) < 8:
+            return signals
+
+        # Normalize units: WALCL is in millions, RRP is in billions, TGA is in millions
+        # Convert all to billions for consistency
+        walcl_b = walcl / 1000.0          # millions → billions
+        rrp_b = rrp                        # already billions
+        tga_b = tga / 1000.0              # millions → billions
+
+        # Align to common dates (use last available for each)
+        latest_walcl = float(walcl_b.iloc[-1])
+        latest_rrp = float(rrp_b.iloc[-1])
+        latest_tga = float(tga_b.iloc[-1])
+
+        # Hayes formula: Liquidity = Fed BS - RRP - TGA
+        current_liq = latest_walcl - latest_rrp - latest_tga
+
+        # Calculate liquidity change over last 4 weeks
+        # Use weekly values for WALCL and TGA, approximate for RRP
+        if len(walcl_b) >= 5 and len(rrp_b) >= 20 and len(tga_b) >= 5:
+            prev_walcl = float(walcl_b.iloc[-5])   # ~4 weeks ago
+            prev_rrp = float(rrp_b.iloc[-20])       # ~4 weeks ago (daily)
+            prev_tga = float(tga_b.iloc[-5])         # ~4 weeks ago
+            prev_liq = prev_walcl - prev_rrp - prev_tga
+        else:
+            return signals
+
+        liq_change = current_liq - prev_liq
+        liq_change_pct = liq_change / abs(prev_liq) * 100 if prev_liq != 0 else 0
+
+        # Signal: BUY when liquidity is expanding (rising)
+        # The bigger the expansion, the stronger the signal
+        if liq_change <= 0:
+            return signals  # Liquidity contracting — no buy
+
+        # Apply to BTC and ETH
+        for symbol in ["BTC-USD", "ETH-USD"]:
+            if symbol not in data:
+                continue
+            try:
+                df = data[symbol]
+                if len(df) < 50:
+                    continue
+
+                close = df["Close"]
+                high = df["High"]
+                low = df["Low"]
+                rsi_val = float(rsi(close, 14).iloc[-1])
+
+                # Don't buy into extreme overbought
+                if rsi_val > 78:
+                    continue
+
+                entry, tp, sl = _atr_tp_sl(close, high, low, 4.0, 2.0)
+                rr = abs(tp - entry) / max(abs(entry - sl), 0.01)
+                if rr < 1.0:
+                    continue
+
+                # Confidence: larger liquidity expansion = higher conviction
+                if liq_change_pct > 2.0:
+                    conf = 0.82
+                elif liq_change_pct > 1.0:
+                    conf = 0.72
+                elif liq_change_pct > 0.3:
+                    conf = 0.62
+                else:
+                    conf = 0.55
+
+                signals.append({
+                    "strategy": "hayes_liquidity_index",
+                    "symbol": symbol,
+                    "category": _get_category(symbol),
+                    "signal_type": "BUY",
+                    "entry_price": entry,
+                    "take_profit": tp,
+                    "stop_loss": sl,
+                    "confidence": round(conf, 2),
+                    "risk_reward": round(rr, 2),
+                    "reason": (
+                        f"Hayes Liquidity expanding +{liq_change_pct:.1f}% "
+                        f"(${current_liq:.0f}B, was ${prev_liq:.0f}B). "
+                        f"Fed BS ${latest_walcl:.0f}B - RRP ${latest_rrp:.0f}B "
+                        f"- TGA ${latest_tga:.0f}B"
+                    ),
+                    "timeframe": "1w",
+                    "rsi_at_entry": round(rsi_val, 1),
+                    "extra": {
+                        "liquidity_index_b": round(current_liq, 1),
+                        "liquidity_change_pct": round(liq_change_pct, 2),
+                        "fed_bs_b": round(latest_walcl, 1),
+                        "rrp_b": round(latest_rrp, 1),
+                        "tga_b": round(latest_tga, 1),
+                        "source": "Arthur Hayes (2024-2026) — USD Liquidity Index",
+                    },
+                    "timestamp": _now_iso(),
+                })
+            except Exception:
+                continue
+    except Exception:
+        pass
+
+    return signals
+
+
+# =====================================================================
+# STRATEGY 42: Pentoshi HTF Market Structure (Weekly S/R + Trend)
+# =====================================================================
+# Pentoshi's method: Weekly chart structure + 21-week EMA + 200d EMA.
+# BUY when: weekly higher lows intact, price retests HTF support,
+# both 21w EMA and 200d EMA are below price (bullish structure).
+# Grew small account to multi-millions. "Compound wisely, ride trends."
+# =====================================================================
+
+def pentoshi_htf_structure(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """BUY when weekly market structure is bullish with EMA support confluence."""
+    signals: list[dict] = []
+
+    for symbol in ["BTC-USD", "ETH-USD", "SOL-USD"]:
+        if symbol not in data:
+            continue
+        try:
+            df = data[symbol]
+            if len(df) < 210:
+                continue
+
+            close = df["Close"]
+            high = df["High"]
+            low = df["Low"]
+
+            price = float(close.iloc[-1])
+
+            # 200-day EMA (Pentoshi's key level)
+            ema_200 = ema(close, 200)
+            ema_200_val = float(ema_200.iloc[-1])
+
+            # 21-week EMA ≈ 147-day EMA (21 * 7 = 147)
+            ema_147 = ema(close, 147)
+            ema_147_val = float(ema_147.iloc[-1])
+
+            # Both EMAs must be below price (bullish structure)
+            if price < ema_200_val or price < ema_147_val:
+                continue
+
+            # Check weekly higher lows (use 5-day windows as weekly proxy)
+            # Look at last 4 "weekly" swing lows
+            weekly_lows = []
+            for w in range(4):
+                start_idx = -(w + 1) * 5
+                end_idx = -w * 5 if w > 0 else None
+                if end_idx is None:
+                    window = low.iloc[start_idx:]
+                else:
+                    window = low.iloc[start_idx:end_idx]
+                if len(window) > 0:
+                    weekly_lows.append(float(window.min()))
+
+            # Need at least 3 weekly lows to check structure
+            if len(weekly_lows) < 3:
+                continue
+
+            # Check for higher lows (bullish structure)
+            # weekly_lows[0] = most recent, [1] = 1 week ago, etc.
+            higher_lows = all(
+                weekly_lows[i] >= weekly_lows[i + 1] * 0.995  # 0.5% tolerance
+                for i in range(len(weekly_lows) - 1)
+            )
+
+            if not higher_lows:
+                continue
+
+            # Check for pullback to EMA support (price near 21w or 200d EMA)
+            dist_to_ema147 = (price - ema_147_val) / ema_147_val
+            dist_to_ema200 = (price - ema_200_val) / ema_200_val
+            near_support = dist_to_ema147 < 0.04 or dist_to_ema200 < 0.04
+
+            if not near_support:
+                continue  # Too far from EMA support — wait for pullback
+
+            rsi_val = float(rsi(close, 14).iloc[-1])
+            if rsi_val > 75:
+                continue
+
+            entry, tp, sl = _atr_tp_sl(close, high, low, 4.0, 2.0)
+            rr = abs(tp - entry) / max(abs(entry - sl), 0.01)
+            if rr < 1.3:
+                continue
+
+            # Confidence: closer to EMA support = higher conviction
+            min_dist = min(dist_to_ema147, dist_to_ema200)
+            conf = min(0.82, 0.60 + (0.04 - min_dist) * 5.0)
+
+            signals.append({
+                "strategy": "pentoshi_htf_structure",
+                "symbol": symbol,
+                "category": _get_category(symbol),
+                "signal_type": "BUY",
+                "entry_price": entry,
+                "take_profit": tp,
+                "stop_loss": sl,
+                "confidence": round(conf, 2),
+                "risk_reward": round(rr, 2),
+                "reason": (
+                    f"Pentoshi HTF: weekly higher lows intact, "
+                    f"pullback to EMA support ({min_dist*100:.1f}% from EMA). "
+                    f"21w EMA {_smart_round(ema_147_val)}, "
+                    f"200d EMA {_smart_round(ema_200_val)}"
+                ),
+                "timeframe": "1w",
+                "rsi_at_entry": round(rsi_val, 1),
+                "extra": {
+                    "ema_21w": _smart_round(ema_147_val),
+                    "ema_200d": _smart_round(ema_200_val),
+                    "dist_to_support_pct": round(min_dist * 100, 2),
+                    "weekly_lows": [round(x, 2) for x in weekly_lows],
+                    "source": "Pentoshi — HTF Market Structure + EMA Compounding",
+                },
+                "timestamp": _now_iso(),
+            })
+        except Exception:
+            continue
+
+    return signals
+
+
+# =====================================================================
+# STRATEGY 43: Funding Rate Arbitrage Signal (Market-Neutral Carry)
+# =====================================================================
+# Long spot + Short perps when funding is highly positive.
+# Collect funding payments every 8 hours (delta-neutral).
+# Documented returns: up to 115.9% over 6 months, avg 19.26%/yr.
+# Signal: Funding > 0.03% (annualized ~33%) with declining trend =
+# entry opportunity. Uses Binance Futures API (FREE).
+# =====================================================================
+
+_BINANCE_FUNDING_URL = "https://fapi.binance.com/fapi/v1/fundingRate"
+
+
+def funding_rate_arbitrage(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """Signal funding rate arbitrage opportunities (long spot + short perps)."""
+    signals: list[dict] = []
+
+    # Only for major liquid coins where spot-perp arb is feasible
+    arb_symbols = {
+        "BTC-USD": "BTCUSDT",
+        "ETH-USD": "ETHUSDT",
+        "SOL-USD": "SOLUSDT",
+    }
+
+    for symbol, binance_sym in arb_symbols.items():
+        if symbol not in data:
+            continue
+        try:
+            # Fetch recent funding rates from Binance
+            url = f"{_BINANCE_FUNDING_URL}?symbol={binance_sym}&limit=10"
+            fr_data = _fetch_json(url, timeout=8)
+
+            if not fr_data or len(fr_data) < 3:
+                continue
+
+            # Get current and recent funding rates
+            current_fr = float(fr_data[-1]["fundingRate"])
+            recent_frs = [float(x["fundingRate"]) for x in fr_data[-5:]]
+            avg_fr = sum(recent_frs) / len(recent_frs)
+
+            # Annualized return from funding (3 payments/day * 365)
+            annual_pct = avg_fr * 3 * 365 * 100
+
+            # Signal: funding consistently positive and high enough to be worth it
+            # Minimum threshold: ~0.02% per 8h = ~22% annualized
+            if avg_fr < 0.0002:  # 0.02%
+                continue
+
+            # All recent must be positive
+            if any(fr < 0 for fr in recent_frs):
+                continue
+
+            df = data[symbol]
+            close = df["Close"]
+            high = df["High"]
+            low = df["Low"]
+
+            price = float(close.iloc[-1])
+            rsi_val = float(rsi(close, 14).iloc[-1])
+
+            # For arb, TP/SL is based on funding income, not price movement
+            # But we still set them for the signal format
+            atr_val = float(atr(high, low, close, 14).iloc[-1])
+            # TP: conservative (arb is market-neutral, target funding income)
+            tp = price + 0.5 * atr_val   # small price appreciation bonus
+            sl = price - 2.0 * atr_val   # wider stop (position is hedged)
+
+            rr = abs(tp - price) / max(abs(price - sl), 0.01)
+
+            # Confidence: higher funding = more profitable arb
+            if annual_pct > 50:
+                conf = 0.85
+            elif annual_pct > 30:
+                conf = 0.75
+            else:
+                conf = 0.65
+
+            signals.append({
+                "strategy": "funding_rate_arbitrage",
+                "symbol": symbol,
+                "category": _get_category(symbol),
+                "signal_type": "BUY",
+                "entry_price": _smart_round(price),
+                "take_profit": _smart_round(tp),
+                "stop_loss": _smart_round(sl),
+                "confidence": round(conf, 2),
+                "risk_reward": round(rr, 2),
+                "reason": (
+                    f"Funding arb: {binance_sym} avg FR {avg_fr*100:.4f}%/8h "
+                    f"(~{annual_pct:.0f}% annualized). "
+                    f"Long spot + short perps = delta-neutral carry"
+                ),
+                "timeframe": "8h",
+                "rsi_at_entry": round(rsi_val, 1),
+                "extra": {
+                    "current_funding_rate": round(current_fr, 6),
+                    "avg_funding_rate_5": round(avg_fr, 6),
+                    "annualized_pct": round(annual_pct, 1),
+                    "binance_symbol": binance_sym,
+                    "strategy_type": "market_neutral_carry",
+                    "source": "Funding Rate Arbitrage — documented 19-115% annual",
+                },
+                "timestamp": _now_iso(),
+            })
+        except Exception:
+            continue
+
+    return signals
+
+
 # =========================================================================
 # Registry — all on-chain strategies
 # =========================================================================
@@ -917,4 +1328,7 @@ ONCHAIN_STRATEGIES = {
     "fear_greed_extreme_dca":   fear_greed_extreme_dca,
     "sopr_dip_buy_proxy":       sopr_dip_buy_proxy,
     "onchain_composite_score":  onchain_composite_score,
+    "hayes_liquidity_index":    hayes_liquidity_index,
+    "pentoshi_htf_structure":   pentoshi_htf_structure,
+    "funding_rate_arbitrage":   funding_rate_arbitrage,
 }
