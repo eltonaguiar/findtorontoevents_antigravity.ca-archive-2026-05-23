@@ -454,7 +454,7 @@
       <p style="color: #889; font-size: 14px; margin-bottom: 15px;">
         Real-time forward testing across 7 systems. Full audit trail. No backtests.
       </p>
-      <a href="unified-dashboard.html" style="display: inline-block; background: rgba(168,85,247,0.2); border: 1px solid rgba(168,85,247,0.4); color: #a855f7; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600;">
+      <a href="/unified-dashboard.html" style="display: inline-block; background: rgba(168,85,247,0.2); border: 1px solid rgba(168,85,247,0.4); color: #a855f7; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600;">
         View Unified Forward Test Dashboard →
       </a>
       <p style="color: #556; font-size: 11px; margin-top: 15px;">
@@ -463,6 +463,41 @@
     </div>
 
     <div class="section-year">February 2026</div>
+
+    <!-- Feb 18, 2026 — Ghost Event Fix (All 3 Sites) -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="ghost-cards,bug-fix,grid-layout,filters,thumbnails,deployment" data-category="events" data-types="fix,improvement">
+      <div class="update-date">Feb 18, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-fix">Bug Fix</span>
+        Ghost Event Cards Eliminated Across All Sites
+      </div>
+      <div class="update-body">
+        <h4>Problem</h4>
+        <p>Event cards appeared as blank rectangular gaps in the grid layout. The filter system was hiding inner cards via <code>.event-card-hidden</code> but leaving parent grid wrappers (<code>div.group.h-[400px]</code>) visible, creating 18 empty 286x320 pixel blank spaces.</p>
+
+        <h4>Root Cause</h4>
+        <p>Three interacting layers: (1) the filter script targeted only the inner card element, (2) React's grid layout uses fixed-height parent wrappers, and (3) Tailwind's <code>group</code> class caused hover flash effects on hidden cards.</p>
+
+        <h4>Fix Applied</h4>
+        <table>
+          <tr><th>Change</th><th>Detail</th></tr>
+          <tr><td>PATCH H</td><td><code>applyFilters()</code> now uses <code>card.closest('.group')</code> to hide/show the parent grid wrapper when filtering cards</td></tr>
+          <tr><td>PATCH G</td><td>Removed old corrupted <code>fixGhostCards</code> JS (had SyntaxError from mangled querySelector)</td></tr>
+          <tr><td>CSS</td><td>Full-width thumbnails matched to 160px/180px across all sites</td></tr>
+          <tr><td>Deployment</td><td>Automated patch pipeline now covers all 3 domains</td></tr>
+        </table>
+
+        <h4>Verification</h4>
+        <p>Playwright diagnostic: <strong>18 blank spaces &rarr; 0 blank spaces</strong>. All 8 ghost-card tests passing on findtorontoevents.ca and torontoevent.net.</p>
+
+        <h4>Sites Patched</h4>
+        <ul>
+          <li>findtorontoevents.ca</li>
+          <li>torontoevent.net</li>
+          <li>tdotevent.ca</li>
+        </ul>
+      </div>
+    </div>
 
     <!-- Feb 18, 2026 — Premium Signal Service Launch -->
     <div class="update-entry" style="--dot-color: #7c3aed;" data-tags="alpha-engine,premium,dashboard,trading,signals,production,binance,discord" data-category="trading" data-types="feature,improvement">
