@@ -464,6 +464,51 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 18, 2026 — Premium Signal Service Launch -->
+    <div class="update-entry" style="--dot-color: #7c3aed;" data-tags="alpha-engine,premium,dashboard,trading,signals,production,binance,discord" data-category="trading" data-types="feature,improvement">
+      <div class="update-date">Feb 18, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Alpha Engine Premium Signal Service — Production Dashboard Launch
+      </div>
+      <div class="update-body">
+        <h4>Premium Signal Service v2.0</h4>
+        <p>Complete production-grade trading signal service with real-time market context, confidence tiers, and live dashboard.</p>
+
+        <h4>What's New</h4>
+        <table>
+          <tr><th>Component</th><th>Details</th></tr>
+          <tr><td><code>production_scanner.py</code></td><td>557-line production scanner wrapping forward_validator with Binance real-time prices, Fear &amp; Greed, funding rates, confidence tiers (HIGH/MEDIUM/WATCH), optional Discord webhook alerts</td></tr>
+          <tr><td><code>premium_dashboard.html</code></td><td>2026-line premium dark-theme dashboard: sticky market overview bar, TP/SL progress bars, filter pills (category/tier/direction), track record section, auto-refresh every 30s</td></tr>
+          <tr><td>Workflow Fixes</td><td>Fixed critical case sensitivity bug (ALPHA_ENGINE vs alpha_engine) — CI was silently failing on Linux. Fixed dashboard fetching from wrong GitHub raw paths (404s)</td></tr>
+          <tr><td>Deploy Pipeline</td><td>Premium dashboard deployed to GitHub Pages every 15 min. Scanner frequency increased from 30min to 15min</td></tr>
+        </table>
+
+        <h4>Confidence Tier System</h4>
+        <table>
+          <tr><th>Tier</th><th>Criteria</th><th>Dashboard Display</th></tr>
+          <tr><td>HIGH</td><td>Confidence &ge; 70% + R:R &ge; 2.0</td><td>Green glow badge, featured</td></tr>
+          <tr><td>MEDIUM</td><td>Confidence &ge; 55% + R:R &ge; 1.5</td><td>Yellow badge</td></tr>
+          <tr><td>WATCH</td><td>Everything else</td><td>Gray, slightly transparent</td></tr>
+        </table>
+
+        <h4>Market Context (Real-Time)</h4>
+        <ul>
+          <li>BTC/ETH prices + 24h change from Binance</li>
+          <li>Fear &amp; Greed Index from alternative.me</li>
+          <li>Top 10 most negative funding rates (squeeze detection)</li>
+          <li>BTC dominance from CoinGecko</li>
+          <li>Market regime classification (risk-on/capitulation/consolidation/bullish/bearish)</li>
+        </ul>
+
+        <h4>Critical Bug Fixes</h4>
+        <ul>
+          <li><strong>Case sensitivity:</strong> <code>alpha-engine-live.yml</code> used <code>ALPHA_ENGINE</code> (uppercase) but Python files are <code>alpha_engine/</code> (lowercase) — silently failed on Linux CI every run</li>
+          <li><strong>Dashboard 404s:</strong> <code>live_dashboard.html</code> fetched from <code>ALPHA_ENGINE/data/</code> (uppercase) — case-sensitive on GitHub raw URLs = all data endpoints returned 404</li>
+        </ul>
+      </div>
+    </div>
+
     <!-- Feb 18, 2026 — Ghost Card Fix: Full-Width Thumbnails + React Hydration -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="events,thumbnail,ghost-card,react,css,deploy,findtorontoevents,torontoevent" data-category="events" data-types="fix,improvement">
       <div class="update-date">Feb 18, 2026</div>
