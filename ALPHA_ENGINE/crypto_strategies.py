@@ -1,7 +1,7 @@
 """
 ALPHA_ENGINE — Crypto Strategies
 ==================================
-55 signature-specific strategies for crypto assets.
+63 signature-specific strategies for crypto assets.
 Each strategy returns a list of signal dicts with BUY/SELL, TP, SL.
 
 Strategies are tuned per-asset where possible (BTC gets different Ichimoku
@@ -29,6 +29,10 @@ Strategies 48-55: Wave 5 — Event-Driven & Microstructure (from event_strategie
                   (Token Unlock Short, Liquidation Cascade Buy, Exchange Netflow,
                   BTC Dip Recovery, Narrative Rotation, DEX New Pairs,
                   Cross-Exchange Spread, Momentum Crash Hedge)
+Strategies 56-63: Wave 6 — Advanced Research (from advanced_strategies.py)
+                  (Volatility Risk Premium, D&M Dynamic Momentum, GoPlus Sniper,
+                  Altcoin Dip Amplifier, Enhanced Unlock Scoring, Cascade Volume,
+                  DVOL Extreme Buy, Sector Momentum 7d)
 
 References cited inline per strategy.
 """
@@ -3377,5 +3381,13 @@ except ImportError:
 try:
     from event_strategies import EVENT_STRATEGIES
     CRYPTO_STRATEGIES.update(EVENT_STRATEGIES)
+except ImportError:
+    pass
+
+# Merge advanced strategies (VRP, D&M Momentum, GoPlus Sniper, Alt Dip Amplifier,
+# Enhanced Unlock Scoring, Cascade Volume, DVOL Extreme, Sector Momentum 7d)
+try:
+    from advanced_strategies import ADVANCED_STRATEGIES
+    CRYPTO_STRATEGIES.update(ADVANCED_STRATEGIES)
 except ImportError:
     pass
