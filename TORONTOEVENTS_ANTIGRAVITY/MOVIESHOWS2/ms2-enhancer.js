@@ -1,7 +1,8 @@
 /**
- * MS2 Enhancer v1.0 — Works with Next.js React UI
+ * MS2 Enhancer v1.1 — Works with Next.js React UI
  * Adds: Motivation, Freestyle, Top 10, Genre Categories, TMDB ID fix
  * Detects actual Tailwind-styled buttons and injects matching UI.
+ * v1.1: Full-screen theater player, multi-tier freestyle search (MS3 parity)
  */
 (function() {
     'use strict';
@@ -136,7 +137,7 @@
         ]}
     ];
 
-    let _ytIframe = null;
+    let _ytPlayer = null;
 
     function buildMotivationOverlay() {
         const overlay = document.createElement('div');
@@ -168,32 +169,56 @@
                         <div class="mot-channel">${ch.channel}</div>
                     </div>
                 `;
-                card.addEventListener('click', () => playMotivationVideo(v.id, v.title, ch.channel));
+                card.addEventListener('click', () => playYouTubeFullscreen(v.id, v.title, ch.channel));
                 grid.appendChild(card);
             }
         }
     }
 
-    function playMotivationVideo(youtubeId, title, channel) {
-        // Close motivation overlay
-        document.getElementById('ms2-motivation-overlay')?.classList.remove('active');
-
-        // Create or reuse YouTube iframe
-        if (!_ytIframe) {
-            _ytIframe = document.createElement('div');
-            _ytIframe.id = 'ms2-yt-float';
-            _ytIframe.innerHTML = `
-                <div class="yt-header">
-                    <span class="yt-title" id="ms2YtTitle"></span>
-                    <button class="yt-close" onclick="document.getElementById('ms2-yt-float').classList.remove('active')">✕</button>
+    function buildTheaterPlayer() {
+        // Full-screen theater player — replaces the tiny floating PiP
+        const player = document.createElement('div');
+        player.id = 'ms2-theater';
+        player.innerHTML = `
+            <div class="theater-backdrop" onclick="closeTheater()"></div>
+            <div class="theater-container">
+                <div class="theater-header">
+                    <div class="theater-info">
+                        <div class="theater-title" id="ms2TheaterTitle"></div>
+                        <div class="theater-channel" id="ms2TheaterChannel"></div>
+                    </div>
+                    <button class="theater-close" onclick="closeTheater()">✕</button>
                 </div>
-                <iframe id="ms2YtFrame" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-            `;
-            document.body.appendChild(_ytIframe);
+                <div class="theater-video">
+                    <iframe id="ms2TheaterFrame" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(player);
+        _ytPlayer = player;
+    }
+
+    window.closeTheater = function() {
+        if (_ytPlayer) {
+            _ytPlayer.classList.remove('active');
+            const frame = _ytPlayer.querySelector('#ms2TheaterFrame');
+            if (frame) frame.src = 'about:blank';
         }
-        _ytIframe.querySelector('#ms2YtTitle').textContent = title + ' — ' + channel;
-        _ytIframe.querySelector('#ms2YtFrame').src = `https://www.youtube.com/embed/${youtubeId}?autoplay=1&rel=0&modestbranding=1`;
-        _ytIframe.classList.add('active');
+    };
+
+    function playYouTubeFullscreen(youtubeId, title, channel) {
+        // Close any open overlays
+        document.getElementById('ms2-motivation-overlay')?.classList.remove('active');
+        document.getElementById('ms2-freestyle-overlay')?.classList.remove('active');
+        document.getElementById('ms2-top-panel')?.classList.remove('active');
+
+        if (!_ytPlayer) buildTheaterPlayer();
+
+        _ytPlayer.querySelector('#ms2TheaterTitle').textContent = title;
+        _ytPlayer.querySelector('#ms2TheaterChannel').textContent = channel;
+        _ytPlayer.querySelector('#ms2TheaterFrame').src =
+            `https://www.youtube.com/embed/${youtubeId}?autoplay=1&rel=0&modestbranding=1&enablejsapi=1`;
+        _ytPlayer.classList.add('active');
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -208,67 +233,207 @@
             <div class="fs-header">
                 <button class="fs-close" onclick="document.getElementById('ms2-freestyle-overlay').classList.remove('active')">✕</button>
                 <h2>🎯 Freestyle <span class="fs-beta">Beta</span></h2>
-                <p>Search for anything — movies, TV shows, or YouTube content</p>
+                <p>Search for anything — movies, TV shows, motivation, tutorials, or any YouTube content</p>
                 <div class="fs-search-row">
-                    <input type="text" id="ms2FsInput" placeholder="Try: sci-fi thriller, anime, horror 2025..." onkeydown="if(event.key==='Enter')window._ms2DoFreestyle()">
+                    <input type="text" id="ms2FsInput" placeholder="Try: how to be more positive, sci-fi thriller, best motivation 2025..." onkeydown="if(event.key==='Enter')window._ms2DoFreestyle()">
                     <select id="ms2FsType">
-                        <option value="multi">All (TMDB)</option>
-                        <option value="movie">Movies</option>
-                        <option value="tv">TV Shows</option>
-                        <option value="youtube" style="color:#ff4444;">YouTube</option>
+                        <option value="youtube">YouTube</option>
+                        <option value="multi">Movies & TV (TMDB)</option>
+                        <option value="movie">Movies Only</option>
+                        <option value="tv">TV Shows Only</option>
                     </select>
                     <button class="fs-search-btn" onclick="window._ms2DoFreestyle()">Search</button>
                 </div>
             </div>
             <div class="fs-results" id="ms2FsResults">
-                <div class="fs-empty"><div style="font-size:48px;margin-bottom:16px;">🔍</div><div>Search for anything above</div></div>
+                <div class="fs-empty"><div style="font-size:48px;margin-bottom:16px;">🔍</div><div>Search for anything above — defaults to YouTube</div></div>
             </div>
         `;
         document.body.appendChild(overlay);
     }
 
+    let _fsSearching = false;
+
     window._ms2DoFreestyle = async function() {
         const query = document.getElementById('ms2FsInput')?.value?.trim();
-        const type = document.getElementById('ms2FsType')?.value || 'multi';
+        const type = document.getElementById('ms2FsType')?.value || 'youtube';
         const results = document.getElementById('ms2FsResults');
-        if (!query || !results) return;
+        if (!query || !results || _fsSearching) return;
 
+        _fsSearching = true;
         results.innerHTML = '<div class="fs-loading">Searching...</div>';
 
         try {
-            if (type === 'youtube') {
-                const data = await searchYouTube(query);
-                renderFreestyleResults(data, results);
+            const isYouTube = (type === 'youtube');
+
+            if (isYouTube) {
+                // MS3-style multi-tier search: PHP proxy → Piped → Invidious → Dailymotion
+                let data = null;
+
+                // Tier 1: Server-side PHP proxy
+                try {
+                    const r = await fetch(API_BASE + 'freestyle-search.php?q=' + encodeURIComponent(query) + '&type=youtube',
+                        { signal: AbortSignal.timeout(10000) });
+                    const d = await r.json();
+                    if (d && d.success && d.results?.length) {
+                        data = d.results.map(i => ({
+                            title: i.title, id: i.trailer_id || i.videoId,
+                            thumb: i.thumbnail, type: 'youtube', desc: i.channelTitle || i.description || '',
+                            _channel: i.channelTitle || ''
+                        }));
+                    }
+                } catch(e) { console.log('[Freestyle] PHP proxy failed:', e.message); }
+
+                // Tier 2: Client-side Piped API (5 hosts, shuffled)
+                if (!data) data = await searchPiped(query);
+
+                // Tier 3: Client-side Invidious API (4 hosts)
+                if (!data) data = await searchInvidious(query);
+
+                // Tier 4: Dailymotion API (free, CORS-enabled)
+                if (!data) data = await searchDailymotion(query);
+
+                if (data && data.length) {
+                    renderFreestyleResults(data, results);
+                } else {
+                    // All APIs failed — show fallback with YouTube.com link
+                    const ytUrl = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(query);
+                    results.innerHTML = `
+                        <div class="fs-empty">
+                            <div style="font-size:48px;margin-bottom:16px;">😔</div>
+                            <div>All search APIs are temporarily unavailable.</div>
+                            <div style="margin-top:12px;">
+                                <a href="${ytUrl}" target="_blank" style="color:#f59e0b;text-decoration:underline;font-size:15px;">
+                                    🔍 Search on YouTube.com directly →
+                                </a>
+                            </div>
+                        </div>`;
+                }
             } else {
+                // TMDB search (movies/TV)
                 const data = await searchTMDB(query, type);
                 renderFreestyleResults(data, results);
             }
         } catch(e) {
-            results.innerHTML = '<div class="fs-empty">Search failed. Try again.</div>';
+            results.innerHTML = '<div class="fs-empty">Search failed: ' + (e.message || 'Unknown error') + '</div>';
         }
+        _fsSearching = false;
     };
 
-    async function searchYouTube(query) {
-        const hosts = ['https://pipedapi.kavin.rocks','https://pipedapi-libre.kavin.rocks','https://pipedapi.adminforge.de'];
+    // ── Piped API (YouTube frontend, CORS-friendly) ──
+    async function searchPiped(query) {
+        const hosts = [
+            'https://pipedapi.kavin.rocks',
+            'https://pipedapi-libre.kavin.rocks',
+            'https://pipedapi.adminforge.de',
+            'https://pipedapi.in.projectsegfau.lt',
+            'https://api.piped.yt'
+        ];
+        // Shuffle for load balancing
+        for (let i = hosts.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [hosts[i], hosts[j]] = [hosts[j], hosts[i]];
+        }
         for (const host of hosts) {
             try {
-                const r = await fetch(host + '/search?q=' + encodeURIComponent(query) + '&filter=videos', { signal: AbortSignal.timeout(5000) });
+                console.log('[Freestyle] Trying Piped:', host);
+                const r = await fetch(host + '/search?q=' + encodeURIComponent(query) + '&filter=videos',
+                    { signal: AbortSignal.timeout(5000) });
+                if (!r.ok) continue;
                 const d = await r.json();
-                if (d.items) return d.items.slice(0, 20).map(i => ({
-                    title: i.title, thumb: i.thumbnail, id: i.url?.split('v=')[1] || i.url?.split('/').pop(),
-                    year: '', type: 'youtube', desc: i.uploaderName || ''
-                }));
-            } catch {}
+                if (d?.items?.length) {
+                    const mapped = d.items.slice(0, 20).map(i => ({
+                        title: i.title,
+                        id: i.url?.includes('v=') ? i.url.split('v=')[1] : i.url?.split('/').pop(),
+                        thumb: i.thumbnail,
+                        type: 'youtube',
+                        desc: i.uploaderName || '',
+                        _channel: i.uploaderName || '',
+                        _duration: i.duration ? formatDuration(i.duration) : ''
+                    }));
+                    if (mapped.length) {
+                        console.log('[Freestyle] Piped success:', mapped.length, 'results');
+                        return mapped;
+                    }
+                }
+            } catch(e) { console.log('[Freestyle] Piped failed:', e.message); }
         }
-        return [];
+        return null;
+    }
+
+    // ── Invidious API (YouTube frontend, CORS-friendly) ──
+    async function searchInvidious(query) {
+        const hosts = [
+            'https://inv.nadeko.net',
+            'https://invidious.fdn.fr',
+            'https://vid.puffyan.us',
+            'https://invidious.privacydev.net'
+        ];
+        for (const host of hosts) {
+            try {
+                console.log('[Freestyle] Trying Invidious:', host);
+                const r = await fetch(host + '/api/v1/search?q=' + encodeURIComponent(query) + '&type=video',
+                    { signal: AbortSignal.timeout(5000) });
+                if (!r.ok) continue;
+                const d = await r.json();
+                if (Array.isArray(d) && d.length) {
+                    const mapped = d.slice(0, 20).map(i => ({
+                        title: i.title,
+                        id: i.videoId,
+                        thumb: i.videoThumbnails?.[0]?.url || '',
+                        type: 'youtube',
+                        desc: i.author || '',
+                        _channel: i.author || '',
+                        _duration: i.lengthSeconds ? formatDuration(i.lengthSeconds) : ''
+                    }));
+                    if (mapped.length) {
+                        console.log('[Freestyle] Invidious success:', mapped.length, 'results');
+                        return mapped;
+                    }
+                }
+            } catch(e) { console.log('[Freestyle] Invidious failed:', e.message); }
+        }
+        return null;
+    }
+
+    // ── Dailymotion API (free, CORS-enabled, no auth) ──
+    async function searchDailymotion(query) {
+        try {
+            console.log('[Freestyle] Trying Dailymotion...');
+            const r = await fetch('https://api.dailymotion.com/videos?search=' + encodeURIComponent(query) +
+                '&fields=id,title,description,thumbnail_url,duration,owner.screenname,views_total' +
+                '&limit=20&sort=relevance',
+                { signal: AbortSignal.timeout(6000) });
+            if (!r.ok) return null;
+            const d = await r.json();
+            if (d?.list?.length) {
+                const mapped = d.list.map(i => ({
+                    title: i.title,
+                    id: null,
+                    thumb: i.thumbnail_url,
+                    type: 'dailymotion',
+                    desc: i['owner.screenname'] || '',
+                    _channel: i['owner.screenname'] || '',
+                    _duration: i.duration ? formatDuration(i.duration) : '',
+                    _dmId: i.id
+                }));
+                console.log('[Freestyle] Dailymotion success:', mapped.length, 'results');
+                return mapped;
+            }
+        } catch(e) { console.log('[Freestyle] Dailymotion failed:', e.message); }
+        return null;
+    }
+
+    function formatDuration(seconds) {
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        return m + ':' + (s < 10 ? '0' : '') + s;
     }
 
     async function searchTMDB(query, type) {
-        const apiBase = location.hostname.includes('torontoevent.net') ? 'https://torontoevent.net/MOVIESHOWS2/api/'
-            : location.hostname.includes('tdotevent') ? 'https://tdotevent.ca/MOVIESHOWS2/api/'
-            : 'https://findtorontoevents.ca/MOVIESHOWS2/api/';
         try {
-            const r = await fetch(apiBase + 'freestyle-search.php?q=' + encodeURIComponent(query) + '&type=' + type);
+            const r = await fetch(API_BASE + 'freestyle-search.php?q=' + encodeURIComponent(query) + '&type=' + type,
+                { signal: AbortSignal.timeout(10000) });
             const d = await r.json();
             return (d.results || []).slice(0, 20).map(i => ({
                 title: i.title || i.name, thumb: i.poster_path ? 'https://image.tmdb.org/t/p/w300' + i.poster_path : '',
@@ -289,21 +454,26 @@
             const card = document.createElement('div');
             card.className = 'fs-card';
             const isYT = item.type === 'youtube';
-            const thumb = isYT && item.id ? 'https://img.youtube.com/vi/' + item.id + '/hqdefault.jpg' : item.thumb;
+            const isDM = item.type === 'dailymotion';
+            const thumb = isYT && item.id ? 'https://img.youtube.com/vi/' + item.id + '/hqdefault.jpg'
+                : item.thumb || 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22169%22%3E%3Crect fill=%22%231a1a1a%22 width=%22300%22 height=%22169%22/%3E%3C/svg%3E';
+            const sourceLabel = isYT ? 'YouTube' : isDM ? 'Dailymotion' : item.type === 'tv' ? 'TV' : 'Movie';
             card.innerHTML = `
                 <div class="fs-card-thumb">
-                    <img src="${thumb || 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22169%22%3E%3Crect fill=%22%231a1a1a%22 width=%22300%22 height=%22169%22/%3E%3C/svg%3E'}" alt="" loading="lazy">
+                    <img src="${thumb}" alt="" loading="lazy">
                     <div class="fs-card-play">▶</div>
+                    ${item._duration ? '<div class="fs-card-dur">' + item._duration + '</div>' : ''}
                 </div>
                 <div class="fs-card-body">
                     <div class="fs-card-title">${item.title || ''}</div>
-                    <div class="fs-card-meta">${item.year ? item.year + ' · ' : ''}${isYT ? 'YouTube' : item.type === 'tv' ? 'TV' : 'Movie'}</div>
-                    ${item.desc ? '<div class="fs-card-desc">' + item.desc + '</div>' : ''}
+                    <div class="fs-card-meta">${item._channel || item.desc ? (item._channel || item.desc) + ' · ' : ''}${item.year ? item.year + ' · ' : ''}${sourceLabel}</div>
                 </div>
             `;
             card.addEventListener('click', () => {
                 if (isYT && item.id) {
-                    playMotivationVideo(item.id, item.title, 'YouTube');
+                    playYouTubeFullscreen(item.id, item.title, item._channel || 'YouTube');
+                } else if (isDM && item._dmId) {
+                    window.open('https://www.dailymotion.com/video/' + item._dmId, '_blank');
                 }
             });
             grid.appendChild(card);
@@ -350,7 +520,7 @@
                     ${m.imdb_rating ? '<div class="top-badge-rating">★ ' + parseFloat(m.imdb_rating).toFixed(1) + '</div>' : ''}
                 `;
                 card.addEventListener('click', () => {
-                    if (m.trailer_id) playMotivationVideo(m.trailer_id, m.title, 'Top 10');
+                    if (m.trailer_id) playYouTubeFullscreen(m.trailer_id, m.title, 'Top 10');
                 });
                 row.appendChild(card);
             });
@@ -382,7 +552,7 @@
                             ${m.imdb_rating ? '<div class="top-badge-rating">★ ' + parseFloat(m.imdb_rating).toFixed(1) + '</div>' : ''}
                         `;
                         card.addEventListener('click', () => {
-                            if (m.trailer_id) playMotivationVideo(m.trailer_id, m.title, cat.genre);
+                            if (m.trailer_id) playYouTubeFullscreen(m.trailer_id, m.title, cat.genre);
                         });
                         genreRow.appendChild(card);
                     });
@@ -530,25 +700,44 @@
             .fs-card-desc { color:rgba(255,255,255,0.3);font-size:11px;margin-top:4px;line-height:1.4; }
             .fs-empty,.fs-loading { text-align:center;padding:60px 20px;color:rgba(255,255,255,0.3);font-size:16px; }
 
-            /* ── YouTube Float Player ── */
-            #ms2-yt-float {
-                position:fixed;bottom:20px;right:20px;width:420px;z-index:500;
-                border-radius:12px;overflow:hidden;background:#000;
-                box-shadow:0 8px 32px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.1);
-                display:none;flex-direction:column;
+            /* ── Full-Screen Theater Player ── */
+            #ms2-theater {
+                position:fixed;inset:0;z-index:500;display:none;align-items:center;justify-content:center;
             }
-            #ms2-yt-float.active { display:flex; }
-            .yt-header {
+            #ms2-theater.active { display:flex; }
+            .theater-backdrop {
+                position:absolute;inset:0;background:rgba(0,0,0,0.92);cursor:pointer;
+            }
+            .theater-container {
+                position:relative;z-index:1;width:90vw;max-width:960px;
+                border-radius:16px;overflow:hidden;background:#000;
+                box-shadow:0 16px 64px rgba(0,0,0,0.8);border:1px solid rgba(255,255,255,0.08);
+            }
+            .theater-header {
                 display:flex;align-items:center;justify-content:space-between;
-                padding:8px 12px;background:rgba(20,20,30,0.95);
+                padding:14px 20px;background:rgba(15,15,25,0.98);
             }
-            .yt-title { color:white;font-size:12px;font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
-            .yt-close {
-                position:static;width:28px;height:28px;font-size:14px;margin-left:8px;flex-shrink:0;
+            .theater-info { flex:1;min-width:0; }
+            .theater-title { color:white;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+            .theater-channel { color:rgba(255,255,255,0.4);font-size:12px;margin-top:2px; }
+            .theater-close {
+                width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,0.2);
+                background:rgba(255,255,255,0.1);color:white;font-size:18px;cursor:pointer;
+                display:flex;align-items:center;justify-content:center;margin-left:12px;flex-shrink:0;
             }
-            #ms2-yt-float iframe { width:100%;aspect-ratio:16/9;border:none;display:block; }
-            @media (max-width:500px) {
-                #ms2-yt-float { width:calc(100% - 20px);left:10px;right:10px;bottom:10px; }
+            .theater-close:hover { background:rgba(255,255,255,0.2); }
+            .theater-video { position:relative;width:100%;background:#000; }
+            #ms2TheaterFrame { width:100%;aspect-ratio:16/9;border:none;display:block; }
+            @media (max-width:600px) {
+                .theater-container { width:100vw;max-width:100vw;border-radius:0; }
+                .theater-header { padding:10px 14px; }
+                .theater-title { font-size:14px; }
+            }
+
+            /* ── Freestyle duration badge ── */
+            .fs-card-dur {
+                position:absolute;bottom:6px;right:6px;background:rgba(0,0,0,0.8);
+                color:white;padding:2px 6px;border-radius:4px;font-size:11px;font-weight:600;
             }
 
             /* ── Top 10 / Categories Panel ── */
@@ -642,6 +831,7 @@
         injectFilterButtons(fc);
         buildMotivationOverlay();
         buildFreestyleOverlay();
+        buildTheaterPlayer();
         buildTopPanel();
         startGenreObserver();
 
