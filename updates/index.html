@@ -464,6 +464,42 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 18, 2026 — Wave 6: Advanced Research Strategies — 100 MILESTONE -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="alpha-engine,advanced,research,milestone,100-strategies,dvol,momentum,goplus,dex" data-category="trading" data-types="feature,major">
+      <div class="update-date">Feb 18, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Milestone</span>
+        Alpha Engine Wave 6: 100 STRATEGIES — Advanced Research Module
+      </div>
+      <div class="update-body">
+        <h4>100 Strategies Milestone: 75 Crypto + 11 Forex + 14 Equity</h4>
+        <p>Deployed 3 research agents analyzing token unlocks, DEX sniping, momentum crash protection, volatility risk premium, and sector rotation. Results incorporated into 8 new strategies.</p>
+
+        <h4>8 New Advanced Strategies</h4>
+        <table>
+          <tr><th>Strategy</th><th>Type</th><th>Key Insight</th></tr>
+          <tr><td><code>vol_risk_premium</code></td><td>Vol Arb</td><td>Deribit DVOL: IV &gt; RV 70% of time, median +14pts</td></tr>
+          <tr><td><code>dynamic_momentum_scaling</code></td><td>Quant</td><td>Daniel &amp; Moskowitz (2016) — Sharpe 0.53 to 0.97</td></tr>
+          <tr><td><code>goplus_filtered_sniper</code></td><td>DEX Scout</td><td>GoPlus security + GeckoTerminal — 50-60% WR</td></tr>
+          <tr><td><code>altcoin_dip_amplifier</code></td><td>Mean Rev</td><td>Alts drop 1.2-2.5x BTC, buy when BTC stabilizes</td></tr>
+          <tr><td><code>unlock_scoring_enhanced</code></td><td>Event</td><td>Keyrock 9-point scoring: team+cliff+5% = max</td></tr>
+          <tr><td><code>cascade_volume_detector</code></td><td>Crash Buy</td><td>OI drop + neg funding + RSI&lt;10 = V-shape bounce</td></tr>
+          <tr><td><code>dvol_extreme_buy</code></td><td>Contrarian</td><td>DVOL &gt; 70 = extreme fear, vol mean reverts</td></tr>
+          <tr><td><code>sector_momentum_7d</code></td><td>Rotation</td><td>CoinGecko categories (2025: RWA +185.8% YTD)</td></tr>
+        </table>
+
+        <h4>New Free API Sources</h4>
+        <ul>
+          <li>Deribit public API — DVOL volatility index (crypto VIX), no auth</li>
+          <li>GoPlus Security API — contract honeypot/rug detection, free</li>
+          <li>GeckoTerminal API — new liquidity pools, 30 req/min</li>
+        </ul>
+
+        <h4>Architecture</h4>
+        <p>New module: <code>advanced_strategies.py</code> (8 strategies). Total modules: crypto_strategies (33 core) + community (6) + spike (6) + onchain (10) + quant (4) + event (8) + advanced (8) = <strong>75 crypto</strong>. Plus 11 forex + 14 equity = <strong>100 total</strong>.</p>
+      </div>
+    </div>
+
     <!-- Feb 18, 2026 — Wave 5: Event-Driven Strategies + Pine v4.0 -->
     <div class="update-entry" style="--dot-color: #f97316;" data-tags="alpha-engine,event-driven,microstructure,crypto,pine-script,tradingview,liquidations,token-unlock" data-category="trading" data-types="feature,major">
       <div class="update-date">Feb 18, 2026</div>
