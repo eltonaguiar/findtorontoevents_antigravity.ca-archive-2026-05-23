@@ -149,14 +149,34 @@
         <section class="leaderboard-section">
             <div class="section-header">
                 <h2>🏆 Algorithm Leaderboard</h2>
-                <div class="sort-controls">
-                    <label>Sort by:</label>
-                    <select id="sortBy" onchange="sortLeaderboard()">
-                        <option value="return">Total Return</option>
-                        <option value="winRate">Win Rate</option>
-                        <option value="sharpe">Sharpe Ratio</option>
-                        <option value="value">Portfolio Value</option>
-                    </select>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <div class="return-filter-group" style="display:flex;gap:4px;">
+                        <button class="return-filter-btn active" data-filter="all" onclick="filterReturn('all')"
+                            style="padding:4px 10px;border-radius:6px;border:1px solid #3a3a5c;background:#1a1a2e;color:#e0e0f0;cursor:pointer;font-size:12px;font-weight:600;transition:all .2s;">
+                            All
+                        </button>
+                        <button class="return-filter-btn" data-filter="winners" onclick="filterReturn('winners')"
+                            style="padding:4px 10px;border-radius:6px;border:1px solid #3a3a5c;background:#1a1a2e;color:#22c55e;cursor:pointer;font-size:12px;font-weight:600;transition:all .2s;">
+                            ↑ Winners
+                        </button>
+                        <button class="return-filter-btn" data-filter="losers" onclick="filterReturn('losers')"
+                            style="padding:4px 10px;border-radius:6px;border:1px solid #3a3a5c;background:#1a1a2e;color:#ef4444;cursor:pointer;font-size:12px;font-weight:600;transition:all .2s;">
+                            ↓ Losers
+                        </button>
+                        <button class="return-filter-btn" data-filter="active" onclick="filterReturn('active')"
+                            style="padding:4px 10px;border-radius:6px;border:1px solid #3a3a5c;background:#1a1a2e;color:#a78bfa;cursor:pointer;font-size:12px;font-weight:600;transition:all .2s;">
+                            ≠0 Hide Flat
+                        </button>
+                    </div>
+                    <div class="sort-controls">
+                        <label>Sort by:</label>
+                        <select id="sortBy" onchange="sortLeaderboard()">
+                            <option value="return">Total Return</option>
+                            <option value="winRate">Win Rate</option>
+                            <option value="sharpe">Sharpe Ratio</option>
+                            <option value="value">Portfolio Value</option>
+                        </select>
+                    </div>
                 </div>
             </div>
             <div class="leaderboard-table-wrapper">

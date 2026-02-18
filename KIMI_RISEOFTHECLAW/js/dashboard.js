@@ -3,6 +3,7 @@ let currentData = null;
 let refreshInterval = null;
 let currentCategory = 'all';
 let currentSort = 'return';
+let currentReturnFilter = 'all'; // 'all' | 'winners' | 'losers' | 'active'
 
 // Initialize dashboard
 document.addEventListener('DOMContentLoaded', async () => {
@@ -133,12 +134,34 @@ function getNextScanTime(algo) {
     }
 }
 
+// Filter leaderboard by return performance
+function filterReturn(filter) {
+    currentReturnFilter = filter;
+    document.querySelectorAll('.return-filter-btn').forEach(function(btn) {
+        btn.classList.remove('active');
+        if (btn.dataset.filter === filter) btn.classList.add('active');
+    });
+    renderLeaderboard(currentData);
+}
+
 // Render leaderboard
 function renderLeaderboard(data) {
     var algorithms = data.algorithms.slice();
 
     if (currentCategory !== 'all') {
         algorithms = algorithms.filter(function(a) { return a.category === currentCategory; });
+    }
+
+    // Return filter: winners / losers / hide-zero
+    if (currentReturnFilter === 'winners') {
+        algorithms = algorithms.filter(function(a) { return (a.totalReturn || 0) > 0; });
+    } else if (currentReturnFilter === 'losers') {
+        algorithms = algorithms.filter(function(a) { return (a.totalReturn || 0) < 0; });
+    } else if (currentReturnFilter === 'active') {
+        // Hide 0%: only show algos with any P&L or at least 1 active pick
+        algorithms = algorithms.filter(function(a) {
+            return (a.totalReturn || 0) !== 0 || (a.activePicks || 0) > 0;
+        });
     }
 
     algorithms.sort(function(a, b) {
