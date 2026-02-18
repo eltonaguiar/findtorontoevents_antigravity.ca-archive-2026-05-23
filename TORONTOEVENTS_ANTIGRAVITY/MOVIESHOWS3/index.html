@@ -3171,8 +3171,17 @@
                 if (_currentlyPlaying !== null) {
                     var playingIframe = document.getElementById('player-' + _currentlyPlaying);
                     if (playingIframe) {
+                        // Save src for resume, then pause via YouTube API
                         playingIframe._savedSrc = playingIframe.src;
-                        playingIframe.src = playingIframe.src.replace(/autoplay=1/, 'autoplay=0');
+                        try {
+                            playingIframe.contentWindow.postMessage(JSON.stringify({
+                                event: 'command', func: 'pauseVideo', args: []
+                            }), '*');
+                        } catch(e) {}
+                        // Also swap autoplay as fallback
+                        if (playingIframe.src.includes('autoplay=1')) {
+                            playingIframe.src = playingIframe.src.replace(/autoplay=1/, 'autoplay=0');
+                        }
                     }
                 }
                 // Hide mute overlay while browsing
@@ -3566,10 +3575,28 @@
 
         var _browseScrolling = false;
         var _currentlyPlaying = null;
+        var _lastBrowsePlayTime = 0;
+
+        // Helper: stop a YouTube iframe via postMessage API (no about:blank!)
+        function stopYouTubeIframe(iframe) {
+            if (!iframe) return;
+            try {
+                iframe.contentWindow.postMessage(JSON.stringify({
+                    event: 'command', func: 'stopVideo', args: []
+                }), '*');
+                iframe.contentWindow.postMessage(JSON.stringify({
+                    event: 'command', func: 'pauseVideo', args: []
+                }), '*');
+            } catch(e) {}
+            // Replace autoplay=1 with autoplay=0 as a guarantee to silence audio
+            if (iframe.src && iframe.src.includes('autoplay=1')) {
+                iframe.src = iframe.src.replace(/autoplay=1/, 'autoplay=0');
+            }
+        }
 
         var _browsePlayLock = false;
 
-                function playMovieFromBrowse(index) {
+        function playMovieFromBrowse(index) {
             // Prevent rapid double-clicks
             if (_browsePlayLock) return;
             _browsePlayLock = true;
@@ -3585,12 +3612,13 @@
 
             console.log('[playMovieFromBrowse] Playing ' + movie.title + ' (index=' + index + ', trailer=' + movie.trailer_id + ')');
 
+            // Mark browse-play timestamp to suppress IntersectionObserver autoplay
+            _lastBrowsePlayTime = Date.now();
+
             // Stop the previously playing video (but NOT if it's the same one)
             if (_currentlyPlaying !== null && String(_currentlyPlaying) !== String(index)) {
                 var prevIframe = document.getElementById('player-' + _currentlyPlaying);
-                if (prevIframe) {
-                    prevIframe.src = 'about:blank';
-                }
+                stopYouTubeIframe(prevIframe);
             }
 
             // Close browse panel and backdrop
@@ -3645,7 +3673,9 @@
                 }
 
                 _currentlyPlaying = String(index);
-                _browseScrolling = false;
+
+                // Keep _browseScrolling true for longer to suppress observer
+                setTimeout(function() { _browseScrolling = false; }, 1500);
 
                 // Update mute overlay
                 updateMuteOverlay();
@@ -4383,6 +4413,8 @@
 
             const observer = new IntersectionObserver((entries) => {
                 if (_browseScrolling) return;
+                // Suppress observer for 2s after a browse-play to prevent adjacent video autoplay
+                if (Date.now() - _lastBrowsePlayTime < 2000) return;
 
                 // Find the most visible video
                 let mostVisible = null;
@@ -4410,10 +4442,8 @@
                             const prevCard = document.querySelector('.video-card[data-index="' + _currentlyPlaying + '"]');
                             if (prevCard) {
                                 const prevIframe = prevCard.querySelector('iframe');
-                                if (prevIframe && prevIframe.src.includes('autoplay=1')) {
-                                    const stoppedSrc = prevIframe.src.replace(/autoplay=1/, 'autoplay=0');
-                                    prevIframe.src = '';
-                                    setTimeout(() => { prevIframe.src = stoppedSrc; }, 50);
+                                if (prevIframe) {
+                                    stopYouTubeIframe(prevIframe);
                                 }
                             }
                         }
