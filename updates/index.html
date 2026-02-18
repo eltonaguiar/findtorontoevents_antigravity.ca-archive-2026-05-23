@@ -450,11 +450,85 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 17, 2026 — ANTIGRAVITY ALPHA ENGINE: PAPER TRADING LIVE -->
+    <div class="update-entry" style="--dot-color: #00ff88;"
+      data-tags="paper-trading,live,dashboard,10-strategies,12-assets,avax,btc,tsla,qqq,doge" data-category="trading"
+      data-types="feature,milestone">
+      <div class="update-date">Feb 17, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">LIVE</span>
+        Antigravity Alpha Engine: 10 Strategies × 12 Assets — Paper Trading Dashboard
+      </div>
+      <div class="update-body">
+        <h4>🏆 Put Our Money Where Our Mouth Is — Simulated Trades Open</h4>
+        <p>The Alpha Engine now runs <strong>10 proven strategies</strong> (RSI2, MACD, Stochastic, Bollinger Squeeze,
+          Volume Spike, Golden Cross, OBV Divergence, Fear & Greed, Funding Rates, Multi-Factor Ensemble) across
+          <strong>12 assets</strong> simultaneously. When multiple strategies agree on a direction, we open paper trades
+          with specific TP/SL levels.</p>
+
+        <h4>📊 Active Positions (Opened Feb 17, 2026 9:21 PM EST)</h4>
+        <table>
+          <tr>
+            <th>Asset</th>
+            <th>Entry</th>
+            <th>TP</th>
+            <th>SL</th>
+            <th>Strategies Agreeing</th>
+          </tr>
+          <tr>
+            <td><strong>AVAX</strong></td>
+            <td>$9.14</td>
+            <td>$10.88 (+19%)</td>
+            <td>$7.96 (-13%)</td>
+            <td>3/3 BULLISH — RSI2, MACD, Ensemble</td>
+          </tr>
+          <tr>
+            <td><strong>BTC</strong></td>
+            <td>$67,273</td>
+            <td>$84,091 (+25%)</td>
+            <td>$58,528 (-13%)</td>
+            <td>5/6 BULLISH — RSI2, F&G, BTC Dom, MACD, Ensemble</td>
+          </tr>
+          <tr>
+            <td><strong>TSLA</strong></td>
+            <td>$410.63</td>
+            <td>$449.64 (+9.5%)</td>
+            <td>$375.73 (-8.5%)</td>
+            <td>4/4 BULLISH (0 sells!) — Ensemble 75%, RSI2, GC, OBV</td>
+          </tr>
+          <tr>
+            <td><strong>QQQ</strong></td>
+            <td>$601.30</td>
+            <td>$631.36 (+5%)</td>
+            <td>$583.26 (-3%)</td>
+            <td>3/3 BULLISH — Stochastic crossover, GC, Ensemble</td>
+          </tr>
+          <tr>
+            <td><strong>DOGE</strong></td>
+            <td>$0.1003</td>
+            <td>$0.1204 (+20%)</td>
+            <td>$0.0853 (-15%)</td>
+            <td>2/2 BULLISH — RSI2=0.0, Ensemble</td>
+          </tr>
+        </table>
+
+        <p><strong>$10,000 paper capital</strong> × $2,000 per position × Max 14-day hold. Every price is real, every
+          signal is timestamped, every result will be tracked.</p>
+
+        <p style="margin-top:12px">
+          <strong>📈 <a href="/KIMI_RISEOFTHECLAW/dashboard_live.html">View Live Dashboard →</a></strong><br>
+          <a href="/KIMI_RISEOFTHECLAW/data/paper_portfolio.json">Portfolio JSON</a> ·
+          <a href="/KIMI_RISEOFTHECLAW/data/forward_signals_current.json">Raw Signals</a> ·
+          <a href="/KIMI_RISEOFTHECLAW/METHODOLOGY_AUDIT_TRAIL.md">Methodology & Audit Trail</a> ·
+          <a href="/KIMI_RISEOFTHECLAW/forward_signals.py">Signal Engine Source</a>
+        </p>
+      </div>
+    </div>
+
     <!-- Feb 17, 2026 — PRODUCTION INTEGRATION: 4 PROVEN STRATEGIES NOW LIVE -->
     <div class="update-entry" style="--dot-color: #f59e0b;"
       data-tags="production,live,forward-looking,scanner,connors-rsi2,triple-rsi,vix,altcoin,46-strategies"
-      data-category="trading"
-      data-types="feature,improvement">
+      data-category="trading" data-types="feature,improvement">
       <div class="update-date">Feb 17, 2026</div>
       <div class="update-title">
         <span class="badge badge-feature">Production</span>
@@ -462,10 +536,17 @@
       </div>
       <div class="update-body">
         <h4>Forward-Looking Production System — Real Data, Not Backtest</h4>
-        <p>The Alpha Engine production scanner (<code>scanner.py</code> + <code>forward_validator.py</code>) now runs 46 strategies every 30 minutes via GitHub Actions. All 4 newly proven strategies are now generating LIVE forward-looking signals validated against real market prices in real-time:</p>
+        <p>The Alpha Engine production scanner (<code>scanner.py</code> + <code>forward_validator.py</code>) now runs 46
+          strategies every 30 minutes via GitHub Actions. All 4 newly proven strategies are now generating LIVE
+          forward-looking signals validated against real market prices in real-time:</p>
 
         <table>
-          <tr><th>Strategy</th><th>Module</th><th>Evidence</th><th>Signal Trigger</th></tr>
+          <tr>
+            <th>Strategy</th>
+            <th>Module</th>
+            <th>Evidence</th>
+            <th>Signal Trigger</th>
+          </tr>
           <tr>
             <td><code>connors_rsi2_scanner</code></td>
             <td>equity_strategies.py</td>
@@ -495,30 +576,73 @@
         <h4>Production Architecture</h4>
         <p>Signals are not manual — they run autonomously:</p>
         <ol>
-          <li><strong>GitHub Actions triggers</strong> <code>forward_validator.py --full-cycle</code> every 30 minutes</li>
+          <li><strong>GitHub Actions triggers</strong> <code>forward_validator.py --full-cycle</code> every 30 minutes
+          </li>
           <li>Scanner fetches live prices via yfinance for all 46 strategy functions</li>
           <li>Each new signal gets a verified entry price (real price at scan time)</li>
           <li>Every 30 min: open signals checked against live TP/SL — closes resolved picks</li>
-          <li>Results committed to git: <code>active_picks.json</code>, <code>closed_picks.json</code>, <code>strategy_performance.json</code></li>
+          <li>Results committed to git: <code>active_picks.json</code>, <code>closed_picks.json</code>,
+            <code>strategy_performance.json</code></li>
           <li>Win rate and Sharpe updated live from closed picks only</li>
         </ol>
 
         <h4>Live 2-Hour Challenge at 98 Minutes — Currently +$1.50</h4>
         <table>
-          <tr><th>Strategy</th><th>Result</th><th>P&amp;L</th><th>Note</th></tr>
-          <tr><td>rsi_hidden_divergence</td><td>1W/0L</td><td><strong>+$3.57</strong></td><td>ATOM-USD reversed: was -$5.67 at 28min → +$3.57 at 98min (+$9.24 swing)</td></tr>
-          <tr><td>spike_macd_divergence</td><td>1W/0L</td><td>+$2.27</td><td></td></tr>
-          <tr><td>session_momentum_continuation</td><td>1W/0L</td><td>+$1.22</td><td>GBPUSD SELL</td></tr>
-          <tr><td>community_london_breakout_v2_forex</td><td>1W/0L</td><td>+$1.22</td><td>GBPUSD SELL</td></tr>
-          <tr><td>smart_money_fvg</td><td>0W/1L</td><td>-$1.45</td><td>PEPE (meme) dragging</td></tr>
-          <tr><td>community_ict_fvg_selective</td><td>0W/1L</td><td>-$1.50</td><td></td></tr>
-          <tr><td>carry_trade_momentum</td><td>0W/1L</td><td>-$3.83</td><td>AUDJPY miss</td></tr>
+          <tr>
+            <th>Strategy</th>
+            <th>Result</th>
+            <th>P&amp;L</th>
+            <th>Note</th>
+          </tr>
+          <tr>
+            <td>rsi_hidden_divergence</td>
+            <td>1W/0L</td>
+            <td><strong>+$3.57</strong></td>
+            <td>ATOM-USD reversed: was -$5.67 at 28min → +$3.57 at 98min (+$9.24 swing)</td>
+          </tr>
+          <tr>
+            <td>spike_macd_divergence</td>
+            <td>1W/0L</td>
+            <td>+$2.27</td>
+            <td></td>
+          </tr>
+          <tr>
+            <td>session_momentum_continuation</td>
+            <td>1W/0L</td>
+            <td>+$1.22</td>
+            <td>GBPUSD SELL</td>
+          </tr>
+          <tr>
+            <td>community_london_breakout_v2_forex</td>
+            <td>1W/0L</td>
+            <td>+$1.22</td>
+            <td>GBPUSD SELL</td>
+          </tr>
+          <tr>
+            <td>smart_money_fvg</td>
+            <td>0W/1L</td>
+            <td>-$1.45</td>
+            <td>PEPE (meme) dragging</td>
+          </tr>
+          <tr>
+            <td>community_ict_fvg_selective</td>
+            <td>0W/1L</td>
+            <td>-$1.50</td>
+            <td></td>
+          </tr>
+          <tr>
+            <td>carry_trade_momentum</td>
+            <td>0W/1L</td>
+            <td>-$3.83</td>
+            <td>AUDJPY miss</td>
+          </tr>
         </table>
         <p>Overall: 4W/4L (50% WR) · Net: <strong>+$1.50</strong> · 22 minutes remaining</p>
 
         <h4>Grand Total: 46 Production Strategies</h4>
         <p>Equity: 11 | Forex: 10 | Crypto: 25 (including all spike prediction algos)</p>
-        <p>Running every 30 minutes via <code>alpha-engine-live.yml</code>. <em>All signals forward-looking. No survivorship bias. All picks verified at real entry price.</em></p>
+        <p>Running every 30 minutes via <code>alpha-engine-live.yml</code>. <em>All signals forward-looking. No
+            survivorship bias. All picks verified at real entry price.</em></p>
       </div>
     </div>
 
