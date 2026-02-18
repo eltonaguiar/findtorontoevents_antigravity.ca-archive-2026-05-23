@@ -606,22 +606,62 @@
         function loadAlerts() {
             var container = document.getElementById('alerts-container');
             container.innerHTML = '<div class="loading"><div class="pulse">Loading alerts...</div></div>';
-
-            fetch(API_BASE + '?action=alerts')
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    if (!data.ok) {
-                        container.innerHTML = '<div class="error-box">Failed to load: ' + (data.error || 'Unknown error') + '</div>';
-                        return;
-                    }
-                    allAlerts = data.alerts || [];
-                    renderAll();
-                })
-                .catch(function(err) {
-                    container.innerHTML = '<div class="error-box">Network error: ' + err.message + '</div>';
+            var GH = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/';
+            var t = Date.now();
+            Promise.all([
+                fetch(GH + 'ALPHA_ENGINE/data/active_picks.json?t=' + t).then(function(r){return r.ok?r.json():[]}).catch(function(){return []}),
+                fetch(GH + 'KIMI_RISEOFTHECLAW/data/scan_runs.json?t=' + t).then(function(r){return r.ok?r.json():[]}).catch(function(){return []}),
+                fetch(GH + 'KIMI_RISEOFTHECLAW/data/live_signals_now.json?t=' + t).then(function(r){return r.ok?r.json():{}}).catch(function(){return {}})
+            ]).then(function(results) {
+                var picks = results[0], scanRuns = results[1], kimiData = results[2];
+                allAlerts = [];
+                // Check for stale scanner
+                if (scanRuns.length > 0) {
+                    var latest = scanRuns[scanRuns.length - 1];
+                    var hrs = (Date.now() - new Date(latest.timestamp).getTime()) / 3600000;
+                    if (hrs > 1) allAlerts.push({severity:hrs>4?'critical':'warning', title:'Scanner Not Running',
+                        description:'KIMI scanner last ran '+Math.floor(hrs)+'h ago. Expected interval: every 15 min.',
+                        source_system:'live_signal', alert_type:'stale_data', metric_value:Math.floor(hrs*60),
+                        threshold_value:20, affected_tickers:'', created_at:new Date().toISOString()});
+                }
+                // Check for bleeding positions
+                var losers = picks.filter(function(p){return parseFloat(p.unrealized_pnl_pct||0)<-5});
+                if (losers.length >= 3) allAlerts.push({severity:losers.length>=5?'critical':'warning',
+                    title:losers.length+' Picks Down >5%', description:'Multiple active picks showing significant unrealized losses.',
+                    source_system:'consolidated', alert_type:'open_positions_bleeding', metric_value:losers.length,
+                    threshold_value:3, affected_tickers:losers.map(function(p){return p.symbol}).join(','),
+                    created_at:new Date().toISOString()});
+                // Check for zero picks
+                if (picks.length === 0) allAlerts.push({severity:'warning', title:'Zero Active Picks',
+                    description:'No active picks across any strategy. Signal generation may be stalled.',
+                    source_system:'consolidated', alert_type:'zero_picks', metric_value:0, threshold_value:5,
+                    affected_tickers:'', created_at:new Date().toISOString()});
+                // Strategy-level health
+                var sp = {};
+                picks.forEach(function(p){
+                    var s=p.strategy||'?'; if(!sp[s]) sp[s]={t:0,l:0,syms:[]};
+                    sp[s].t++; if(parseFloat(p.unrealized_pnl_pct||0)<0) sp[s].l++; sp[s].syms.push(p.symbol);
                 });
-
-            // Reset countdown
+                Object.keys(sp).forEach(function(s){
+                    var d=sp[s];
+                    if(d.t>=3 && d.l/d.t>0.7) allAlerts.push({severity:'warning',
+                        title:s.replace(/_/g,' ')+' \u2014 High Loss Rate',
+                        description:d.l+' of '+d.t+' picks are negative. Consider reviewing this strategy.',
+                        source_system:'consolidated', alert_type:'algo_underperform',
+                        metric_value:((d.t-d.l)/d.t*100).toFixed(1), threshold_value:50,
+                        affected_tickers:d.syms.join(','), created_at:new Date().toISOString()});
+                });
+                // Fear & Greed warning
+                var fg = kimiData.market_overview ? kimiData.market_overview.fear_greed : null;
+                if (fg !== null && fg !== undefined && fg < 25) allAlerts.push({severity:'warning',
+                    title:'Extreme Fear \u2014 F&G Index at '+fg,
+                    description:'Market sentiment in extreme fear. Consider defensive positioning.',
+                    source_system:'consolidated', alert_type:'rapid_decline', metric_value:fg, threshold_value:25,
+                    affected_tickers:'BTC,ETH', created_at:new Date().toISOString()});
+                renderAll();
+            }).catch(function(err) {
+                container.innerHTML = '<div class="error-box">Network error: ' + err.message + '</div>';
+            });
             countdownVal = 60;
         }
 

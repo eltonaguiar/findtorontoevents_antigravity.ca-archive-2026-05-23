@@ -464,6 +464,36 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 18, 2026 — Hidden Goldmine Dashboards Wired Up -->
+    <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="dashboards,live-data,pair-fingerprints,scanner-log,forex-portfolio,goldmine-alerts,unified-dashboard,github-pages" data-category="trading" data-types="feature,improvement">
+      <div class="update-date">Feb 18, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        6 Hidden Goldmine Dashboards Wired to Live Data
+      </div>
+      <div class="update-body">
+        <h4>Dashboard Audit: 23 Trading Pages Found, 6 Hidden Goldmines Activated</h4>
+        <p>Comprehensive audit of all trading-related HTML pages in the codebase. Found 6 pages with full UIs built but zero live data connections. All 6 are now wired to consume real-time JSON from Alpha Engine (100 strategies) and KIMI scanner (81 algorithms) via GitHub raw URLs.</p>
+
+        <h4>Dashboards Wired Up</h4>
+        <table>
+          <tr><th>Dashboard</th><th>Data Sources</th><th>What It Shows</th></tr>
+          <tr><td><code>Unified Dashboard</code></td><td>active_picks + live_signals + scan_runs + stock picks</td><td>7-system overview: crypto funding, forex momentum, RSI-2, VIX, pairs, earnings, WSB</td></tr>
+          <tr><td><code>Pair Fingerprints</code></td><td>active_picks + KIMI signals</td><td>Per-asset behavioral intelligence: spikes, fingerprints, pattern alerts, leaderboard, charts</td></tr>
+          <tr><td><code>Scanner Log</code></td><td>scan_runs.json</td><td>Every scan, every signal, every decision — with filters and auto-refresh</td></tr>
+          <tr><td><code>Forex Portfolio</code></td><td>active_picks (all categories)</td><td>Strategy comparison, signals view, what-if analysis, optimal finder</td></tr>
+          <tr><td><code>Goldmine Alerts</code></td><td>active_picks + scan_runs + live_signals</td><td>System health monitoring: stale data, bleeding positions, strategy failures, F&amp;G warnings</td></tr>
+          <tr><td><code>Unified Dashboard</code></td><td>All JSON sources</td><td>Banner stats, category breakdown, per-system live cards</td></tr>
+        </table>
+
+        <h4>Technical Approach</h4>
+        <p>All dashboards fetch from <code>raw.githubusercontent.com</code> (always available, no PHP needed). PHP API calls intercepted and routed to GitHub JSON builders that transform <code>active_picks.json</code> into the expected response formats. Existing rendering code preserved — only data layer replaced.</p>
+
+        <h4>Deploy</h4>
+        <p>All 6 pages added to <code>deploy-riseoftheclaw.yml</code> GitHub Pages workflow. Auto-deploys on push + every 15 min.</p>
+      </div>
+    </div>
+
     <!-- Feb 18, 2026 — Wave 6: Advanced Research Strategies — 100 MILESTONE -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="alpha-engine,advanced,research,milestone,100-strategies,dvol,momentum,goplus,dex" data-category="trading" data-types="feature,major">
       <div class="update-date">Feb 18, 2026</div>

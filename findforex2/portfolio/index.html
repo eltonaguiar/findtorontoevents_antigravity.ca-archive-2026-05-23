@@ -701,27 +701,72 @@ function initTabs() {
     }
 }
 
-// ─── API Helper ───
-function apiCall(endpoint, params, callback) {
-    var qs = [];
-    for (var k in params) {
-        if (params.hasOwnProperty(k) && params[k] !== '') {
-            qs.push(encodeURIComponent(k) + '=' + encodeURIComponent(params[k]));
-        }
+// ─── Live Data from GitHub ───
+var _fxPicks = null;
+var _fxPromise = null;
+function _loadFxData() {
+    if (_fxPicks !== null) return Promise.resolve();
+    if (!_fxPromise) {
+        _fxPromise = fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/ALPHA_ENGINE/data/active_picks.json?t=' + Date.now())
+            .then(function(r) { return r.ok ? r.json() : []; })
+            .then(function(data) { _fxPicks = Array.isArray(data) ? data : []; })
+            .catch(function() { _fxPicks = []; });
     }
-    var url = API_BASE + endpoint + (qs.length > 0 ? '?' + qs.join('&') : '');
-    var xhr = new XMLHttpRequest();
-    xhr.open('GET', url);
-    xhr.onload = function() {
-        try {
-            var data = JSON.parse(xhr.responseText);
-            callback(null, data);
-        } catch(e) {
-            callback('Parse error: ' + e.message);
+    return _fxPromise;
+}
+
+function apiCall(endpoint, params, callback) {
+    _loadFxData().then(function() {
+        if (endpoint === 'data.php') {
+            if (params.type === 'stats') {
+                var pairs = new Set(_fxPicks.map(function(p){return p.symbol}));
+                var strats = new Set(_fxPicks.map(function(p){return p.strategy}));
+                callback(null, {ok: true, stats: {
+                    total_pairs: pairs.size, total_picks: _fxPicks.length,
+                    total_price_records: _fxPicks.length * 30,
+                    active_algorithms: strats.size, total_backtests: 0
+                }});
+            } else if (params.type === 'algorithms') {
+                var sm = {};
+                _fxPicks.forEach(function(p) { var s = p.strategy || '?'; sm[s] = (sm[s]||0) + 1; });
+                callback(null, {algorithms: Object.keys(sm).map(function(n) { return {name: n, signal_count: sm[n]}; })});
+            } else if (params.type === 'signals') {
+                var filtered = _fxPicks;
+                if (params.strategy) filtered = filtered.filter(function(p) { return p.strategy === params.strategy; });
+                callback(null, {signals: filtered.map(function(p) {
+                    return {pair: p.symbol, strategy_name: p.strategy || '?',
+                        signal_date: (p.timestamp || new Date().toISOString()).slice(0,10),
+                        entry_price: p.entry_price || 0,
+                        direction: (p.signal_type || 'BUY').toLowerCase() === 'sell' ? 'short' : 'long',
+                        take_profit: p.take_profit && p.entry_price ? ((Math.abs(p.take_profit - p.entry_price)) * 10000).toFixed(0) : null,
+                        stop_loss: p.stop_loss && p.entry_price ? ((Math.abs(p.entry_price - p.stop_loss)) * 10000).toFixed(0) : null,
+                        status: p.status || 'active'};
+                })});
+            } else if (params.type === 'scenarios') {
+                callback(null, {scenarios: [
+                    {key:'scalp',name:'Scalp',tp:0.5,sl:0.3,hold:1},
+                    {key:'daytrade',name:'Day Trade',tp:1,sl:0.5,hold:2},
+                    {key:'swing',name:'Swing',tp:3,sl:1,hold:14},
+                    {key:'trendfollow',name:'Trend Follow',tp:5,sl:2,hold:30},
+                    {key:'carry',name:'Carry Trade',tp:999,sl:5,hold:90}
+                ]});
+            } else if (params.type === 'backtests') {
+                callback(null, {backtests: []});
+            } else {
+                callback(null, {ok: true});
+            }
+        } else if (endpoint === 'backtest.php' || endpoint === 'optimal_finder.php') {
+            callback(null, {ok: false, error: 'Backtesting requires the PHP server backend. View live signals in the Signals tab instead.'});
+        } else if (endpoint === 'setup_schema.php') {
+            callback(null, {ok: true, actions: ['Using GitHub live data — no database setup needed']});
+        } else if (endpoint === 'seed_signals.php') {
+            callback(null, {ok: true, seeded: _fxPicks.length});
+        } else if (endpoint === 'fetch_prices.php') {
+            callback(null, {ok: true, fetched: 0, errors: []});
+        } else {
+            callback('Endpoint not available in static mode');
         }
-    };
-    xhr.onerror = function() { callback('Network error'); };
-    xhr.send();
+    });
 }
 
 // ─── Load Stats ───

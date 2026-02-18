@@ -14,6 +14,10 @@ on:
       - 'KIMI_RISEOFTHECLAW/**'
       - 'tools/**'
       - 'alpha_engine/live_dashboard.html'
+      - 'pair-fingerprints.html'
+      - 'updates/unified-dashboard.html'
+      - 'live-monitor/goldmine-alerts.html'
+      - 'findforex2/portfolio/index.html'
       - '.github/workflows/deploy-riseoftheclaw.yml'
 
 # Required permissions for GitHub Pages deployment
@@ -89,6 +93,13 @@ jobs:
           # Alpha Engine dashboard
           cp alpha_engine/live_dashboard.html _site/alpha/index.html
 
+          # Wired-up trading dashboards (all fetch from GitHub raw JSON)
+          cp pair-fingerprints.html _site/pair-fingerprints.html
+          cp KIMI_RISEOFTHECLAW/scanner_log.html _site/riseoftheclaw/scanner-log.html
+          cp updates/unified-dashboard.html _site/unified-dashboard.html
+          cp live-monitor/goldmine-alerts.html _site/goldmine-alerts.html
+          cp findforex2/portfolio/index.html _site/forex-portfolio.html
+
           # Create index redirect for convenience
           cat > _site/index.html << 'EOF'
           <!DOCTYPE html>
@@ -149,6 +160,13 @@ jobs:
 
           echo "✅ Deployment to GitHub Pages complete!"
           echo "🎯 Live at: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw.html"
+
+          echo ""
+          echo "📊 Wired dashboards:"
+          for page in pair-fingerprints.html unified-dashboard.html goldmine-alerts.html forex-portfolio.html riseoftheclaw/scanner-log.html; do
+            pg_status=$(curl -o /dev/null -s -w "%{http_code}" "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/${page}?_=${GITHUB_RUN_NUMBER}")
+            echo "  ${page}: $pg_status"
+          done
 
       - name: Summary
         run: |

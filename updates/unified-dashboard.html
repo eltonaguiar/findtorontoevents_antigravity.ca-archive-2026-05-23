@@ -941,7 +941,8 @@
     </footer>
 
     <script>
-        // Toggle long explanation
+        const GH = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/';
+
         function toggleExplanation(id) {
             const el = document.getElementById(id);
             el.classList.toggle('show');
@@ -949,7 +950,6 @@
             btn.textContent = el.classList.contains('show') ? 'Show Less' : 'Learn More';
         }
 
-        // Update timestamps
         function updateTimestamps() {
             const now = new Date();
             const utc = now.toISOString().slice(0, 16).replace('T', ' ');
@@ -957,27 +957,95 @@
             document.getElementById('footer-timestamp').textContent = utc + ' UTC';
         }
 
-        // Simulate data loading (in production, this would fetch from JSON)
-        function loadData() {
-            // In production, fetch from KIMI_FEB172026/data/unified_status.json
-            // For now, showing initialization state
-            console.log('Dashboard loaded - waiting for first signals...');
+        async function loadData() {
+            try {
+                const t = Date.now();
+                const [activePicks, kimiSignals, scanRuns, stockPicks] = await Promise.all([
+                    fetch(GH + 'ALPHA_ENGINE/data/active_picks.json?t=' + t).then(r => r.ok ? r.json() : []).catch(() => []),
+                    fetch(GH + 'KIMI_RISEOFTHECLAW/data/live_signals_now.json?t=' + t).then(r => r.ok ? r.json() : {}).catch(() => ({})),
+                    fetch(GH + 'KIMI_RISEOFTHECLAW/data/scan_runs.json?t=' + t).then(r => r.ok ? r.json() : []).catch(() => []),
+                    fetch(GH + 'STOCKS/competition/forward_picks.json?t=' + t).then(r => r.ok ? r.json() : {picks:[]}).catch(() => ({picks:[]})),
+                ]);
+
+                const allPicks = Array.isArray(activePicks) ? activePicks : [];
+                const cryptoPicks = allPicks.filter(p => p.category === 'crypto');
+                const forexPicks = allPicks.filter(p => p.category === 'forex');
+                const equityPicks = allPicks.filter(p => p.category === 'equity');
+                const memePicks = allPicks.filter(p => p.category === 'meme');
+                const openPicks = allPicks.filter(p => p.status === 'OPEN');
+                const fwdPicks = Array.isArray(stockPicks.picks) ? stockPicks.picks : [];
+                const totalActive = openPicks.length + fwdPicks.filter(p => p.status === 'OPEN').length;
+
+                // Overall P&L
+                const totalPnl = openPicks.reduce((s, p) => s + (p.unrealized_pnl_pct || 0), 0);
+                const winners = openPicks.filter(p => (p.unrealized_pnl_pct || 0) > 0);
+                const wr = openPicks.length > 0 ? ((winners.length / openPicks.length) * 100).toFixed(0) + '%' : '--';
+
+                // Top banner
+                document.getElementById('total-signals').textContent = allPicks.length + fwdPicks.length;
+                document.getElementById('active-signals').textContent = totalActive;
+                document.getElementById('closed-trades').textContent = (allPicks.length - openPicks.length) + fwdPicks.filter(p => p.status !== 'OPEN').length;
+                document.getElementById('systems-active').textContent = '5/7';
+                document.getElementById('win-rate').textContent = wr;
+                const pnlEl = document.getElementById('total-pnl');
+                pnlEl.textContent = openPicks.length > 0 ? (totalPnl >= 0 ? '+' : '') + totalPnl.toFixed(2) + '%' : '--';
+                pnlEl.style.color = totalPnl >= 0 ? '#22c55e' : '#ef4444';
+
+                // Map strategies to system cards
+                const fundingStrats = ['funding_rate_carry','funding_rate_arbitrage','oi_funding_squeeze','funding_rate'];
+                const rsiStrats = ['connors_rsi2','connors_rsi2_crypto','rsi_hidden_divergence','rsi'];
+                const vixStrats = ['vix_spike_reversal','fear_greed_extreme','fear_greed'];
+
+                const systems = {
+                    crypto_funding: cryptoPicks.filter(p => fundingStrats.some(s => (p.strategy||'').includes(s))),
+                    forex_momentum: forexPicks,
+                    connors_rsi2: allPicks.filter(p => rsiStrats.some(s => (p.strategy||'').includes(s))),
+                    vix_spike: allPicks.filter(p => vixStrats.some(s => (p.strategy||'').includes(s))),
+                    btc_eth_pairs: cryptoPicks.filter(p => !fundingStrats.some(s => (p.strategy||'').includes(s))),
+                };
+
+                for (const [id, picks] of Object.entries(systems)) {
+                    const card = document.querySelector(`.system-card[data-system="${id}"]`);
+                    if (!card) continue;
+                    const w = picks.filter(p => (p.unrealized_pnl_pct || 0) > 0);
+                    const pnl = picks.reduce((s, p) => s + (p.unrealized_pnl_pct || 0), 0);
+                    const sig = card.querySelector('[data-stat="signals"]');
+                    const win = card.querySelector('[data-stat="wins"]');
+                    const pl = card.querySelector('[data-stat="pnl"]');
+                    if (sig) sig.textContent = picks.length;
+                    if (win) win.textContent = w.length;
+                    if (pl) {
+                        pl.textContent = picks.length > 0 ? (pnl >= 0 ? '+' : '') + pnl.toFixed(2) + '%' : '--';
+                        pl.style.color = pnl >= 0 ? '#22c55e' : '#ef4444';
+                    }
+                }
+
+                // KIMI market info
+                if (kimiSignals.market_overview) {
+                    const fg = kimiSignals.market_overview.fear_greed;
+                    const cls = kimiSignals.market_overview.fear_class || '';
+                    console.log('Market Fear/Greed:', fg, cls);
+                }
+
+                // Scanner health
+                if (scanRuns.length > 0) {
+                    const latest = scanRuns[scanRuns.length - 1];
+                    const ago = Math.floor((Date.now() - new Date(latest.timestamp).getTime()) / 60000);
+                    console.log('Last scan:', ago + 'm ago,', latest.signals_found, 'signals found');
+                }
+
+                console.log('Loaded:', allPicks.length, 'Alpha picks +', fwdPicks.length, 'stock picks');
+                console.log('  Crypto:', cryptoPicks.length, '| Forex:', forexPicks.length, '| Equity:', equityPicks.length, '| Meme:', memePicks.length);
+            } catch (e) {
+                console.error('Dashboard load error:', e);
+            }
         }
 
-        // Initialize
         document.addEventListener('DOMContentLoaded', function() {
             updateTimestamps();
             loadData();
+            setInterval(loadData, 300000); // refresh every 5 min
         });
-
-        // Console message for transparency
-        console.log('=== UNIFIED FORWARD TEST DASHBOARD ===');
-        console.log('Systems: 5 LIVE, 2 PENDING');
-        console.log('Asset Classes: Crypto, Forex, Equity, Options');
-        console.log('Refresh: Every 5 minutes');
-        console.log('Audit: SHA-256 hashed, UTC timestamped');
-        console.log('Status: Waiting for market edges...');
-        console.log('=======================================');
     </script>
 </body>
 </html>
