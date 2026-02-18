@@ -1,15 +1,15 @@
 <?php
 /**
  * Freestyle Search API — TMDB + YouTube
- * Searches TMDB for movies/TV or YouTube for videos
- * Compatible with PHP 5.3+
+ * Uses cURL for outbound HTTP (file_get_contents blocked on this host)
+ * Compatible with PHP 5.2+
  */
 
 header('Content-Type: application/json');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET');
 
-$TMDB_V3_KEY = '6dc4a9654d9748dd8174139240889d6';
+$TMDB_V3_KEY = '6dc4a9654d9748dd817413924088c9d6';
 
 $query = isset($_GET['q']) ? trim($_GET['q']) : '';
 $type = isset($_GET['type']) ? $_GET['type'] : 'multi';
@@ -27,25 +27,38 @@ if ($type === 'youtube') {
 
 echo json_encode($result);
 
+function curlGet($url, $timeout = 10) {
+    if (!function_exists('curl_init')) {
+        return false;
+    }
+    $ch = curl_init();
+    curl_setopt($ch, CURLOPT_URL, $url);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+    curl_setopt($ch, CURLOPT_USERAGENT, 'MovieShows/1.0');
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    $response = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($httpCode >= 200 && $httpCode < 400) {
+        return $response;
+    }
+    return false;
+}
+
 function searchYouTube($query) {
-    $pipedInstances = array(
+    // Try Piped API instances (YouTube frontend, no API key needed)
+    $instances = array(
         'https://pipedapi.kavin.rocks',
         'https://pipedapi.adminforge.de',
         'https://api.piped.projectsegfault.com'
     );
 
-    foreach ($pipedInstances as $baseUrl) {
+    foreach ($instances as $baseUrl) {
         $url = $baseUrl . '/search?q=' . urlencode($query) . '&filter=videos';
-
-        $ctx = stream_context_create(array(
-            'http' => array(
-                'timeout' => 8,
-                'header' => "User-Agent: MovieShows/1.0\r\n",
-                'ignore_errors' => true
-            )
-        ));
-
-        $response = @file_get_contents($url, false, $ctx);
+        $response = curlGet($url, 8);
         if ($response === false) continue;
 
         $data = json_decode($response, true);
@@ -96,25 +109,16 @@ function searchYouTube($query) {
         }
     }
 
-    // Fallback: try Invidious API
-    $invidiousInstances = array(
+    // Fallback: Invidious API
+    $invInstances = array(
         'https://inv.nadeko.net',
         'https://invidious.fdn.fr',
         'https://vid.puffyan.us'
     );
 
-    foreach ($invidiousInstances as $baseUrl) {
+    foreach ($invInstances as $baseUrl) {
         $url = $baseUrl . '/api/v1/search?q=' . urlencode($query) . '&type=video';
-
-        $ctx = stream_context_create(array(
-            'http' => array(
-                'timeout' => 8,
-                'header' => "User-Agent: MovieShows/1.0\r\n",
-                'ignore_errors' => true
-            )
-        ));
-
-        $response = @file_get_contents($url, false, $ctx);
+        $response = curlGet($url, 8);
         if ($response === false) continue;
 
         $data = json_decode($response, true);
@@ -156,7 +160,7 @@ function searchYouTube($query) {
 
     return array(
         'success' => false,
-        'error' => 'YouTube Search unavailable. Try again later.',
+        'error' => 'YouTube search is temporarily unavailable. External APIs could not be reached from this server.',
         'results' => array()
     );
 }
@@ -167,22 +171,14 @@ function searchTMDB($query, $type) {
     $searchType = ($type === 'movie') ? 'movie' : (($type === 'tv') ? 'tv' : 'multi');
     $url = 'https://api.themoviedb.org/3/search/' . $searchType . '?api_key=' . $TMDB_V3_KEY . '&query=' . urlencode($query) . '&language=en-US&page=1';
 
-    $ctx = stream_context_create(array(
-        'http' => array(
-            'timeout' => 10,
-            'header' => "User-Agent: MovieShows/1.0\r\nAccept: application/json\r\n",
-            'ignore_errors' => true
-        )
-    ));
-
-    $response = @file_get_contents($url, false, $ctx);
+    $response = curlGet($url, 10);
     if ($response === false) {
-        return array('success' => false, 'error' => 'TMDB API unavailable');
+        return array('success' => false, 'error' => 'TMDB API unavailable. External requests may be blocked on this host.');
     }
 
     $data = json_decode($response, true);
     if (!$data || !isset($data['results'])) {
-        return array('success' => false, 'error' => 'Invalid TMDB response');
+        return array('success' => false, 'error' => 'Invalid TMDB response: ' . substr($response, 0, 100));
     }
 
     $results = array();
@@ -201,7 +197,7 @@ function searchTMDB($query, $type) {
         $videoType = ($mediaType === 'tv') ? 'tv' : 'movie';
         $videosUrl = 'https://api.themoviedb.org/3/' . $videoType . '/' . $tmdbId . '/videos?api_key=' . $TMDB_V3_KEY . '&language=en-US';
 
-        $videosResp = @file_get_contents($videosUrl, false, $ctx);
+        $videosResp = curlGet($videosUrl, 5);
         if ($videosResp) {
             $videosData = json_decode($videosResp, true);
             if (isset($videosData['results'])) {
@@ -217,7 +213,7 @@ function searchTMDB($query, $type) {
         $thumbnail = !empty($item['poster_path']) ? 'https://image.tmdb.org/t/p/w300' . $item['poster_path'] : '';
         $backdrop = !empty($item['backdrop_path']) ? 'https://image.tmdb.org/t/p/w780' . $item['backdrop_path'] : '';
         $overview = isset($item['overview']) ? substr($item['overview'], 0, 200) : '';
-        $voteAvg = isset($item['vote_average']) ? round($item['vote_average'], 1) : null;
+        $voteAvg = !empty($item['vote_average']) ? round($item['vote_average'], 1) : null;
 
         $results[] = array(
             'title' => $title,

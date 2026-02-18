@@ -2966,6 +2966,45 @@
             }
         }
 
+        // Client-side YouTube search via Piped API (CORS-enabled fallback)
+        async function clientSideYouTubeSearch(query) {
+            var pipedHosts = [
+                'https://pipedapi.kavin.rocks',
+                'https://pipedapi.adminforge.de',
+                'https://api.piped.projectsegfault.com'
+            ];
+            for (var i = 0; i < pipedHosts.length; i++) {
+                try {
+                    var resp = await fetch(pipedHosts[i] + '/search?q=' + encodeURIComponent(query) + '&filter=videos', { signal: AbortSignal.timeout(8000) });
+                    var data = await resp.json();
+                    if (data && data.items && data.items.length > 0) {
+                        var results = [];
+                        data.items.slice(0, 20).forEach(function(item) {
+                            if (!item.url) return;
+                            var vid = '';
+                            var m = item.url.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
+                            if (m) vid = m[1];
+                            if (!vid && item.thumbnail) { var m2 = item.thumbnail.match(/\/vi\/([a-zA-Z0-9_-]{11})\//); if (m2) vid = m2[1]; }
+                            if (!vid) return;
+                            var dur = '';
+                            if (item.duration > 0) { dur = Math.floor(item.duration/60) + ':' + String(item.duration % 60).padStart(2, '0'); }
+                            results.push({
+                                title: item.title || 'Untitled',
+                                description: item.shortDescription || item.uploaderName || '',
+                                trailer_id: vid,
+                                thumbnail: 'https://img.youtube.com/vi/' + vid + '/hqdefault.jpg',
+                                _isYouTube: true,
+                                _channel: item.uploaderName || '',
+                                _duration: dur
+                            });
+                        });
+                        if (results.length > 0) return { success: true, results: results, total_results: results.length };
+                    }
+                } catch(e) { continue; }
+            }
+            return null;
+        }
+
         async function doFreestyleSearch() {
             const query = document.getElementById('freestyleSearchInput').value.trim();
             const type = document.getElementById('freestyleType').value;
@@ -2985,20 +3024,28 @@
                 </div>`;
 
             try {
-                const apiBase = window.location.pathname.replace(/\/[^/]*$/, '');
-                let url;
+                var data = null;
 
+                // For YouTube: try client-side Piped API first (faster, CORS-enabled)
                 if (isYouTube) {
-                    url = apiBase + '/api/freestyle-search.php?q=' + encodeURIComponent(query) + '&type=youtube';
-                } else {
-                    url = apiBase + '/api/freestyle-search.php?q=' + encodeURIComponent(query) + '&type=' + type;
+                    data = await clientSideYouTubeSearch(query);
                 }
 
-                const resp = await fetch(url);
-                const data = await resp.json();
+                // If client-side failed or it's TMDB, try server-side PHP proxy
+                if (!data) {
+                    const apiBase = window.location.pathname.replace(/\/[^/]*$/, '');
+                    var url = apiBase + '/api/freestyle-search.php?q=' + encodeURIComponent(query) + '&type=' + (isYouTube ? 'youtube' : type);
+                    var resp = await fetch(url);
+                    data = await resp.json();
+                }
 
-                if (!data.success) {
-                    resultsDiv.innerHTML = `<div class="freestyle-empty"><div class="freestyle-empty-icon">⚠️</div><div>${data.error || 'Search failed'}</div></div>`;
+                if (!data || !data.success) {
+                    var errMsg = (data && data.error) ? data.error : 'Search failed';
+                    // For YouTube fallback: suggest searching on YouTube directly
+                    if (isYouTube) {
+                        errMsg += '<br><br><a href="https://www.youtube.com/results?search_query=' + encodeURIComponent(query) + '" target="_blank" style="color:#fbbf24; text-decoration:underline;">Search on YouTube.com instead</a>';
+                    }
+                    resultsDiv.innerHTML = '<div class="freestyle-empty"><div class="freestyle-empty-icon">⚠️</div><div>' + errMsg + '</div></div>';
                     freestyleSearching = false;
                     return;
                 }
