@@ -49,6 +49,7 @@ jobs:
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS2/api/get-movies.php',    'findtorontoevents.ca/MOVIESHOWS2/api', 'get-movies.php'),
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS2/api/db-config.php',     'findtorontoevents.ca/MOVIESHOWS2/api', 'db-config.php'),
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS2/api/freestyle-search.php', 'findtorontoevents.ca/MOVIESHOWS2/api', 'freestyle-search.php'),
+              ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS2/api/test-db.php',     'findtorontoevents.ca/MOVIESHOWS2/api', 'test-db.php'),
               # MOVIESHOWS3
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/index.html',            'findtorontoevents.ca/MOVIESHOWS3',     'index.html'),
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/.htaccess',             'findtorontoevents.ca/MOVIESHOWS3',     '.htaccess'),
@@ -115,6 +116,7 @@ jobs:
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS2/api/get-movies.php',    'tdotevent.ca/MOVIESHOWS2/api', 'get-movies.php'),
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS2/api/db-config.php',     'tdotevent.ca/MOVIESHOWS2/api', 'db-config.php'),
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS2/api/freestyle-search.php', 'tdotevent.ca/MOVIESHOWS2/api', 'freestyle-search.php'),
+              ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS2/api/test-db.php',     'tdotevent.ca/MOVIESHOWS2/api', 'test-db.php'),
               # MOVIESHOWS3
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/index.html',            'tdotevent.ca/MOVIESHOWS3',     'index.html'),
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/.htaccess',             'tdotevent.ca/MOVIESHOWS3',     '.htaccess'),
@@ -181,6 +183,7 @@ jobs:
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS2/api/get-movies.php',    'MOVIESHOWS2/api', 'get-movies.php'),
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS2/api/db-config.php',     'MOVIESHOWS2/api', 'db-config.php'),
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS2/api/freestyle-search.php', 'MOVIESHOWS2/api', 'freestyle-search.php'),
+              ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS2/api/test-db.php',     'MOVIESHOWS2/api', 'test-db.php'),
               # MOVIESHOWS3
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/index.html',            'MOVIESHOWS3',     'index.html'),
               ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/.htaccess',             'MOVIESHOWS3',     '.htaccess'),
@@ -232,7 +235,8 @@ jobs:
           for URL in \
             "https://findtorontoevents.ca/MOVIESHOWS2/api/movies.php?action=stats" \
             "https://findtorontoevents.ca/MOVIESHOWS3/api/get-movies.php" \
-            "https://findtorontoevents.ca/MOVIESHOWS3/api/test-db.php"; do
+            "https://findtorontoevents.ca/MOVIESHOWS3/api/test-db.php" \
+            "https://torontoevent.net/MOVIESHOWS2/api/test-db.php"; do
             BODY=$(curl -s --max-time 15 "$URL" 2>/dev/null | head -c 200)
             echo "  $URL → $BODY"
           done
