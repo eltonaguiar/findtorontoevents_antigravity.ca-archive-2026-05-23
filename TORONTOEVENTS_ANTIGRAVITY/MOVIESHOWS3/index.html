@@ -5562,10 +5562,31 @@
 
                 // If we found a visible video, play ONLY that one
                 if (mostVisible) {
-                    const iframe = mostVisible.target.querySelector('iframe');
+                    var iframe = mostVisible.target.querySelector('iframe');
                     const index = mostVisible.target.dataset.index;
 
                     if (_currentlyPlaying !== index) {
+                        // QUEUE INTERCEPTION: if queue has items, swap this card's content
+                        // to the next queued movie before playing
+                        if (myQueue.length > 0 && _currentlyPlaying !== null) {
+                            var qMovie = myQueue.shift();
+                            localStorage.setItem('movieQueue', JSON.stringify(myQueue));
+                            document.getElementById('queueCount').textContent = myQueue.length;
+                            console.log('[Queue] Swapping card ' + index + ' to queued: ' + qMovie.title);
+
+                            // Update filteredMovies so other code stays consistent
+                            filteredMovies[parseInt(index)] = qMovie;
+
+                            // Rebuild the card in-place
+                            var card = mostVisible.target;
+                            var newCard = createMovieCard(qMovie, parseInt(index));
+                            card.innerHTML = newCard.innerHTML;
+                            iframe = card.querySelector('iframe');
+
+                            showToast('Playing from queue: ' + qMovie.title, 'success');
+                            renderQueue();
+                        }
+
                         console.log(`Playing video ${index}`);
 
                         // Stop the previously playing video
