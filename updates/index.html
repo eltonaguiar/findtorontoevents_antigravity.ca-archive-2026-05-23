@@ -464,6 +464,50 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 18, 2026 — Ghost Card Fix: Full-Width Thumbnails + React Hydration -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="events,thumbnail,ghost-card,react,css,deploy,findtorontoevents,torontoevent" data-category="events" data-types="fix,improvement">
+      <div class="update-date">Feb 18, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-fix">Fix</span>
+        Ghost Card Fix: Full-Width Thumbnails + React Hydration Patch
+      </div>
+      <div class="update-body">
+        <h4>Problem</h4>
+        <p>Event cards on <code>findtorontoevents.ca</code> and <code>torontoevent.net</code> were rendering as invisible "ghost" tiles &mdash; the card structure existed in the DOM but titles and images were invisible until hovered. Multiple root causes identified:</p>
+        <ul>
+          <li><code>applyThumbnails()</code> was setting <code>flex-direction: row</code> on card bodies, causing <code>-webkit-box</code> (from <code>line-clamp-2</code>) titles to collapse to zero width</li>
+          <li>56x56 thumbnail CSS with emoji placeholders conflicted with card layout</li>
+          <li>React conditionally rendered empty <code>&lt;article&gt;</code> shells with NO child content &mdash; only populated on hover/click (hydration mismatch)</li>
+        </ul>
+
+        <h4>Fix 1: Port tdotevent.ca Thumbnail System</h4>
+        <p>Replaced the broken 56px thumbnail + emoji placeholder system with <code>tdotevent.ca</code>'s proven full-width banner approach:</p>
+        <table>
+          <tr><th>Before</th><th>After</th></tr>
+          <tr><td>56x56 thumbnails</td><td>Full-width banners (120px mobile, 140px desktop)</td></tr>
+          <tr><td>Emoji placeholders</td><td>Real images only, no placeholders</td></tr>
+          <tr><td><code>flex-direction: row</code> hack</td><td>Clean <code>card.insertBefore(thumb, card.firstChild)</code></td></tr>
+          <tr><td><code>startThumbnailEnforcer</code> interval</td><td>Removed entirely</td></tr>
+          <tr><td>GHOST CARD FIX CSS hack</td><td>Removed entirely</td></tr>
+        </table>
+
+        <h4>Fix 2: Ghost Card Hydration Patch</h4>
+        <p>For empty <code>&lt;article&gt;</code> elements that React failed to hydrate:</p>
+        <ul>
+          <li><strong>CSS hiding:</strong> <code>article[aria-label^="Event:"]:empty</code> and <code>:not(:has(button))</code> rules hide broken cards</li>
+          <li><strong>JS force-render:</strong> <code>fixGhostCards()</code> dispatches <code>mouseenter</code>/<code>mouseleave</code> events to trigger React's conditional rendering</li>
+          <li><strong>MutationObserver:</strong> Watches for new empty articles added dynamically</li>
+          <li><strong>Title protection:</strong> <code>flex-shrink: 0; min-height: 2.75em</code> on h3 titles prevents squeeze</li>
+        </ul>
+
+        <h4>Deployment</h4>
+        <p>Automated via <code>.github/workflows/fix-ghost-cards.yml</code>: downloads live HTML via FTP, patches with <code>tools/patch_thumbnails.py</code> (7 patch stages), creates backup, uploads patched version. Deployed to both <code>findtorontoevents.ca</code> and <code>torontoevent.net</code>.</p>
+
+        <h4>Validation</h4>
+        <p>Playwright tests (<code>tests/ghost-cards.spec.ts</code>) verify: visible title rate &gt;80%, zero <code>flex-direction:row</code> cards, screenshot comparisons across all 3 sites.</p>
+      </div>
+    </div>
+
     <!-- Feb 18, 2026 — Audit Remediation Phase 2: Decision Engine Upgrades -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="kimi,alpha-engine,audit,atr,tp-sl,confluence,forward-test,regime,adx,ml,prediction,crypto,forex" data-category="trading" data-types="feature,improvement,major">
       <div class="update-date">Feb 18, 2026</div>

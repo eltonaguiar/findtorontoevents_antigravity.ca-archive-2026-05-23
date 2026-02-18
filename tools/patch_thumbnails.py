@@ -47,11 +47,8 @@ NEW_THUMB_CSS = """\
     flex-shrink: 0;
     min-height: 2.75em;
   }
-  /* Ghost card fix: hide empty article elements that React failed to hydrate */
-  article[aria-label^="Event:"]:empty {
-    display: none !important;
-  }
-  article[aria-label^="Event:"]:not(:has(button)) {
+  /* Ghost card fix: hide empty card containers that React failed to hydrate */
+  [class*="glass-panel"]:not(.animate-pulse):not(:has(h3)):not(:has(h2)):not(:has(button)) {
     display: none !important;
   }"""
 
@@ -268,32 +265,39 @@ def patch_file(filepath, label):
         html = html.replace(lf, '')
         print(f'  [OK] Removed leftover .thumbnails-on .card-thumb-placeholder CSS rule')
 
-    # ─── PATCH G: Add ghost card hydration fix (empty articles) ────
+    # ─── PATCH F2: Remove old article[aria-label] CSS from v1 ghost fix ──
+    old_article_rules = re.findall(r'article\[aria-label[^\}]*\}', html)
+    for rule in old_article_rules:
+        html = html.replace(rule, '')
+        print(f'  [OK] Removed old article[aria-label] CSS rule')
+
+    # ─── PATCH G: Ghost card fix (targets glass-panel cards) ────
     ghost_fix_js = """
-  // Ghost card fix: force-render empty article elements
-  // React sometimes renders empty <article> shells that only populate on interaction.
-  // This dispatches mouseenter/mouseleave to trigger React's conditional rendering.
+  // Ghost card fix: hide empty card containers that React failed to hydrate.
+  // React renders N glass-panel card shells but only populates some with content.
+  // The CSS :has() rule handles most cases, but this JS catches edge cases and
+  // runs after React finishes its rendering passes.
   function fixGhostCards() {
-    var articles = document.querySelectorAll('article[aria-label^="Event:"]');
-    var fixed = 0;
-    articles.forEach(function(article) {
-      if (article.children.length === 0 || !article.querySelector('button')) {
-        // Dispatch mouseenter to trigger React's onMouseEnter handler
-        article.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
-        setTimeout(function() {
-          article.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
-        }, 100);
-        fixed++;
+    var cards = document.querySelectorAll('[class*="glass-panel"]:not(.animate-pulse)');
+    var hidden = 0;
+    cards.forEach(function(card) {
+      // A real card has h3/h2 title + button. Ghost cards have neither.
+      var hasTitle = card.querySelector('h3, h2');
+      var hasButton = card.querySelector('button');
+      if (!hasTitle && !hasButton) {
+        card.style.display = 'none';
+        hidden++;
       }
     });
-    if (fixed > 0) console.log('[GHOST FIX] Force-rendered ' + fixed + ' empty event cards');
-    return fixed;
+    if (hidden > 0) console.log('[GHOST FIX] Hidden ' + hidden + ' empty event cards');
+    return hidden;
   }
   // Run ghost card fix at multiple intervals to catch late-loading cards
-  [2000, 4000, 6000, 8000, 10000, 15000].forEach(function(delay) {
+  // React renders in passes, so cards may appear empty then populate later
+  [3000, 5000, 8000, 12000, 20000].forEach(function(delay) {
     setTimeout(fixGhostCards, delay);
   });
-  // Also observe DOM for new empty articles
+  // Also observe DOM for new empty cards
   var _ghostObserver = new MutationObserver(function(mutations) {
     var shouldFix = false;
     mutations.forEach(function(m) {
@@ -301,27 +305,45 @@ def patch_file(filepath, label):
     });
     if (shouldFix) {
       clearTimeout(window._ghostFixTimeout);
-      window._ghostFixTimeout = setTimeout(fixGhostCards, 500);
+      window._ghostFixTimeout = setTimeout(fixGhostCards, 1000);
     }
   });
   if (document.body) {
     _ghostObserver.observe(document.body, { childList: true, subtree: true });
   }
 """
-    if 'fixGhostCards' not in html:
+    script_block = '\n<script>\n' + ghost_fix_js.strip() + '\n</script>\n'
+
+    if 'fixGhostCards' in html:
+        # Replace existing ghost fix script block (v1 targeted articles, v2 targets glass-panel)
+        old_start = html.find('// Ghost card fix:')
+        if old_start < 0:
+            old_start = html.find('function fixGhostCards')
+        if old_start >= 0:
+            # Find the <script> tag before it
+            script_tag = html.rfind('<script>', max(0, old_start - 50), old_start)
+            # Find the </script> tag after it
+            script_end = html.find('</script>', old_start)
+            if script_tag >= 0 and script_end >= 0:
+                script_end += len('</script>')
+                html = html[:script_tag] + script_block + html[script_end:]
+                print(f'  [OK] Replaced ghost card fix JS (v2: targets glass-panel cards)')
+                changes += 1
+            else:
+                print(f'  [WARN] Found fixGhostCards but could not determine script block boundaries')
+        else:
+            print(f'  [WARN] fixGhostCards string present but function not found')
+    else:
         # Insert as a NEW script block before </body>
-        script_block = '\n<script>\n' + ghost_fix_js.strip() + '\n</script>\n'
         insert_marker = html.rfind('</body>')
         if insert_marker < 0:
             insert_marker = html.rfind('</html>')
         if insert_marker > 0:
             html = html[:insert_marker] + script_block + html[insert_marker:]
-            print(f'  [OK] Added ghost card hydration fix JS ({len(script_block)} chars)')
+            print(f'  [OK] Added ghost card fix JS ({len(script_block)} chars)')
             changes += 1
         else:
             print(f'  [WARN] Could not find </body> or </html> to inject ghost fix')
-    else:
-        print(f'  [INFO] Ghost card hydration fix already present')
 
     # ─── Verification ─────────────────────────────────────────────
     has_flex_dir = 'target.style.flexDirection' in html
@@ -332,7 +354,7 @@ def patch_file(filepath, label):
     has_enforcer = 'startThumbnailEnforcer' in html
     has_card_insert = 'card.insertBefore(thumb, card.firstChild)' in html
     has_ghost_hydration = 'fixGhostCards' in html
-    has_empty_article_css = 'article[aria-label' in html
+    has_ghost_css = ':not(:has(h3))' in html
 
     print(f'\n  Verification:')
     print(f'    flexDirection in JS:          {has_flex_dir} (want: False)')
@@ -343,7 +365,7 @@ def patch_file(filepath, label):
     print(f'    startThumbnailEnforcer:       {has_enforcer} (want: False)')
     print(f'    card.insertBefore at top:     {has_card_insert} (want: True)')
     print(f'    Ghost card hydration JS:      {has_ghost_hydration} (want: True)')
-    print(f'    Empty article CSS hide:       {has_empty_article_css} (want: True)')
+    print(f'    Ghost card CSS :has() hide:   {has_ghost_css} (want: True)')
     print(f'    Total changes: {changes}')
     print(f'    File size: {original_size} -> {len(html)} bytes')
 
