@@ -49,8 +49,7 @@ STRATEGIES = {
 
 # Test across multiple timeframes
 TIMEFRAMES = {
-    "15m": {"interval": "15m", "period": "1mo"},   # ~30 days of 15m bars
-    "1h":  {"interval": "1h",  "period": "3mo"},   # ~90 days of 1h bars
+    "1h":  {"interval": "1h",  "period": "3mo"},   # ~90 days of 1h bars — best data/speed tradeoff
 }
 
 def simulate_trade(entry, tp, sl, signal_type, future_bars):
