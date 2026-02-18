@@ -4059,6 +4059,17 @@
 
                 allMovies = data.movies;
 
+                // Trailer overrides: replace geo-restricted or broken YouTube IDs
+                // with working alternatives (avoids DB update for quick fixes).
+                var TRAILER_OVERRIDES = {
+                    'JUADqWkJiiE': '7H7Djx17l8Y' // Mercy (2026): UK-only Sony trailer → US Trailer 2
+                };
+                allMovies.forEach(function(m) {
+                    if (m.trailer_id && TRAILER_OVERRIDES[m.trailer_id]) {
+                        m.trailer_id = TRAILER_OVERRIDES[m.trailer_id];
+                    }
+                });
+
                 // Build motivational videos, now playing, and coming soon lists
                 loadMotivationSettings();
                 buildMotivationalVideos();
