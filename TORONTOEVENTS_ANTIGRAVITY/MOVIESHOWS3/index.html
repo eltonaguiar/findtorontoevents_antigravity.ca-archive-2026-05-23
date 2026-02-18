@@ -338,6 +338,21 @@
             pointer-events: auto;
         }
 
+        /* Backdrop behind browse panel — blocks clicks to video iframes */
+        .browse-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 99;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        .browse-backdrop.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
         .browse-header {
             max-width: 100%;
             margin: 0 0 16px;
@@ -1167,7 +1182,7 @@
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
-            z-index: 100;
+            z-index: 150;
             background: rgba(0, 0, 0, 0.85);
             backdrop-filter: blur(20px);
             border: 2px solid #ff4444;
@@ -1253,7 +1268,7 @@
             position: fixed;
             bottom: 20px;
             left: 20px;
-            z-index: 50;
+            z-index: 150;
             background: #ff4444;
             color: white;
             border: none;
@@ -2015,6 +2030,9 @@
             <button class="filter-btn freestyle-filter" onclick="openFreestyle()" id="filterFreestyle">Freestyle <span class="freestyle-experimental-tag">Beta</span></button>
         </div>
     </div>
+
+    <!-- Browse Backdrop (blocks clicks to video when panel is open) -->
+    <div class="browse-backdrop" id="browseBackdrop" onclick="toggleBrowse()"></div>
 
     <!-- Browse/Catalog View -->
     <div class="browse-view" id="browseView">
@@ -3144,12 +3162,36 @@
 
         function toggleBrowse() {
             const browseView = document.getElementById('browseView');
+            const backdrop = document.getElementById('browseBackdrop');
             const isActive = browseView.classList.toggle('active');
+            backdrop.classList.toggle('active', isActive);
 
             if (isActive) {
+                // Pause the currently playing video when opening browse
+                if (_currentlyPlaying !== null) {
+                    var playingIframe = document.getElementById('player-' + _currentlyPlaying);
+                    if (playingIframe) {
+                        playingIframe._savedSrc = playingIframe.src;
+                        playingIframe.src = playingIframe.src.replace(/autoplay=1/, 'autoplay=0');
+                    }
+                }
+                // Hide mute overlay while browsing
+                document.getElementById('muteOverlay').classList.add('hidden');
+                document.getElementById('persistentUnmuteBtn').classList.add('hidden');
+
                 populateGenreFilters();
                 populateFreshSection();
                 applyBrowseFilters();
+            } else {
+                // Resume the video when closing browse (if nothing new was selected)
+                if (_currentlyPlaying !== null) {
+                    var resumeIframe = document.getElementById('player-' + _currentlyPlaying);
+                    if (resumeIframe && resumeIframe._savedSrc) {
+                        resumeIframe.src = resumeIframe._savedSrc;
+                        delete resumeIframe._savedSrc;
+                    }
+                }
+                updateMuteOverlay();
             }
         }
 
@@ -3535,19 +3577,17 @@
 
             console.log('[playMovieFromBrowse] Playing ' + movie.title + ' (index=' + index + ', trailer=' + movie.trailer_id + ')');
 
-            // Stop the currently playing video first
+            // Stop the currently playing video completely (clear src to kill audio)
             if (_currentlyPlaying !== null) {
                 var prevIframe = document.getElementById('player-' + _currentlyPlaying);
-                if (prevIframe && prevIframe.src.includes('autoplay=1')) {
-                    prevIframe.src = prevIframe.src.replace(/autoplay=1/, 'autoplay=0');
+                if (prevIframe) {
+                    prevIframe.src = 'about:blank';
                 }
             }
 
-            // On mobile, close the browse panel to reveal the player
-            if (window.innerWidth <= 600) {
-                var browseViewEl = document.getElementById('browseView');
-                browseViewEl.classList.remove('active');
-            }
+            // Close browse panel and backdrop
+            document.getElementById('browseView').classList.remove('active');
+            document.getElementById('browseBackdrop').classList.remove('active');
 
             // Blur search input to dismiss mobile keyboard
             var searchInput = document.getElementById('browseSearchInput');
