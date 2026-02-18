@@ -8,7 +8,7 @@ const MovieShowsDB = {
     // API base URL - update this when deployed
     API_BASE: window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
         ? '/api'  // Local development
-        : window.location.origin + '/MOVIESHOWS2/api', // Production (same-origin to avoid CORS)
+        : 'https://findtorontoevents.ca/MOVIESHOWS2/api', // Production — DB only on 50webs
     
     // User ID (stored in localStorage for persistence)
     userId: null,

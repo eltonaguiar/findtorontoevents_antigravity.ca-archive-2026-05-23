@@ -4120,11 +4120,15 @@
     async function loadMoviesData() {
         if (allMoviesData.length > 0) return;
 
-        // Try database API first, fall back to static JSON
+        // Try local DB API first, then centralized DB (50webs), then static JSON
         var sources = [
-            { url: 'api/get-movies.php', name: 'Database API', needsTransform: true },
-            { url: 'movies-database.json?v=' + new Date().getTime(), name: 'Static JSON', needsTransform: false }
+            { url: 'api/get-movies.php', name: 'Database API (local)', needsTransform: true }
         ];
+        // If not on findtorontoevents.ca, also try the centralized DB
+        if (window.location.hostname !== 'findtorontoevents.ca') {
+            sources.push({ url: 'https://findtorontoevents.ca/MOVIESHOWS2/api/get-movies.php', name: 'Database API (50webs)', needsTransform: true });
+        }
+        sources.push({ url: 'movies-database.json?v=' + new Date().getTime(), name: 'Static JSON', needsTransform: false });
 
         var usedDatabase = false;
 
