@@ -31,67 +31,62 @@ tp2Multiplier = input.float(2.5, "TP2 Multiplier", minval=0.5, maxval=5.0, step=
 slMultiplier = input.float(1.0, "SL Multiplier", minval=0.5, maxval=3.0, step=0.1, group=groupTPSL)
 
 // ==========================================
-// VOLUME ANALYSIS - Inline Calculations
+// VOLUME ANALYSIS
 // ==========================================
 avgVolume = ta.sma(volume, volumeLookback)
-currentVolume = volume
-volumeRatio = currentVolume / avgVolume
+volumeRatio = volume / avgVolume
 
-// Volume trend (increasing = bullish)
-volumeTrend = ta.rising(volume, 3) ? 20 : ta.falling(volume, 3) ? -10 : 0
+// Volume trend detection
+volRising = ta.rising(volume, 3)
+volFalling = volume < volume[1] and volume[1] < volume[2] and volume[2] < volume[3]
+volumeTrend = volRising ? 20 : volFalling ? -10 : 0
 
 // Volume spike score
 spikeScore = volumeRatio > volumeThreshold ? 40 : volumeRatio > 1.2 ? 20 : 0
 
-// Relative volume position in lookback
+// Relative volume position
 highestVol = ta.highest(volume, volumeLookback)
 lowestVol = ta.lowest(volume, volumeLookback)
-volPosition = (currentVolume - lowestVol) / (highestVol - lowestVol) * 30
+volPosition = highestVol > lowestVol ? (volume - lowestVol) / (highestVol - lowestVol) * 30 : 0
 
-// Total volume score (0-100)
-volumeScore = math.min(100, math.max(0, spikeScore + volumeTrend + volPosition + 10))
+// Total volume score
+volumeScore = int(math.min(100, math.max(0, spikeScore + volumeTrend + volPosition + 10)))
 
 // ==========================================
 // TREND ANALYSIS
 // ==========================================
-// EMA crossovers
 ema9 = ta.ema(close, 9)
 ema21 = ta.ema(close, 21)
 ema50 = ta.ema(close, 50)
 
-// MACD
 [macdLine, signalLine, macdHist] = ta.macd(close, 12, 26, 9)
 
-// RSI
 rsi = ta.rsi(close, 14)
 
-// ATR for TP/SL calculation
 atr = ta.atr(atrLength)
 
 // ==========================================
-// SIGNAL GENERATION
+// SIGNAL CONDITIONS
 // ==========================================
-// Trend conditions
 bullishTrend = ema9 > ema21 and macdHist > 0
 bearishTrend = ema9 < ema21 and macdHist < 0
 
-// Volume confirmation
 highVolume = volumeScore >= minVolumeScore and volumeRatio >= volumeThreshold
 
-// Entry signals - require volume confirmation
-longCondition = bullishTrend and highVolume and ta.crossover(ema9, ema21) and rsi > 30 and rsi < 70
-shortCondition = bearishTrend and highVolume and ta.crossunder(ema9, ema21) and rsi > 30 and rsi < 70
+// Forward-facing signals (strict)
+longConditionFF = bullishTrend and highVolume and ta.crossover(ema9, ema21) and rsi > 30 and rsi < 70
+shortConditionFF = bearishTrend and highVolume and ta.crossunder(ema9, ema21) and rsi > 30 and rsi < 70
 
-// Back-tested mode adjustments (more lenient)
+// Back-tested signals (lenient)
 longConditionBT = bullishTrend and ta.crossover(ema9, ema21) and rsi < 60
 shortConditionBT = bearishTrend and ta.crossunder(ema9, ema21) and rsi > 40
 
-// Final conditions based on mode
-finalLong = strategyMode == "Forward-Facing" ? longCondition : longConditionBT
-finalShort = strategyMode == "Forward-Facing" ? shortCondition : shortConditionBT
+// Select based on mode
+longCondition = strategyMode == "Forward-Facing" ? longConditionFF : longConditionBT
+shortCondition = strategyMode == "Forward-Facing" ? shortConditionFF : shortConditionBT
 
 // ==========================================
-// TP/SL CALCULATION
+// TP/SL CALCULATIONS
 // ==========================================
 tp1Long = close + (atr * tp1Multiplier)
 tp2Long = close + (atr * tp2Multiplier)
@@ -104,12 +99,11 @@ slShort = close + (atr * slMultiplier)
 // ==========================================
 // PLOTTING
 // ==========================================
-// EMAs
 plot(ema9, "EMA 9", color=color.new(#00bcd4, 0), linewidth=2)
 plot(ema21, "EMA 21", color=color.new(#ff9800, 0), linewidth=2)
 plot(ema50, "EMA 50", color=color.new(#9c27b0, 0), linewidth=1)
 
-// Volume Profile Background
+// Volume background
 volumeColor = volumeScore >= 80 ? color.new(#00ff00, 90) : 
               volumeScore >= 60 ? color.new(#ffff00, 90) : 
               volumeScore >= 40 ? color.new(#ff9800, 90) : 
@@ -117,75 +111,59 @@ volumeColor = volumeScore >= 80 ? color.new(#00ff00, 90) :
 bgcolor(showVolumeProfile ? volumeColor : na)
 
 // ==========================================
-// SIGNAL LABELS WITH TP/SL
+// SIGNALS WITH TP/SL
 // ==========================================
-if showSignals and finalLong
-    tp1pct = (tp1Long - close) / close * 100
-    tp2pct = (tp2Long - close) / close * 100
-    slpct = (close - slLong) / close * 100
+if showSignals and longCondition
+    tp1pct = ((tp1Long - close) / close) * 100
+    tp2pct = ((tp2Long - close) / close) * 100
+    slpct = ((close - slLong) / close) * 100
     
-    label.new(bar_index, low, 
-              text="🟢 BUY\n" + 
-                   "Entry: " + str.tostring(close, format.mintick) + "\n" +
-                   "TP1: " + str.tostring(tp1Long, format.mintick) + " (" + str.tostring(tp1pct, 1) + "%)\n" +
-                   "TP2: " + str.tostring(tp2Long, format.mintick) + " (" + str.tostring(tp2pct, 1) + "%)\n" +
-                   "SL: " + str.tostring(slLong, format.mintick) + " (" + str.tostring(slpct, 1) + "%)\n" +
-                   "Vol: " + str.tostring(volumeScore) + "/100",
-              color=color.new(#00c853, 0),
-              textcolor=color.white,
-              style=label.style_label_up,
-              size=size.normal,
-              yloc=yloc.belowbar)
+    labelText = "BUY\nEntry: " + str.tostring(close, format.mintick) + 
+                "\nTP1: " + str.tostring(tp1Long, format.mintick) + " (" + str.tostring(tp1pct, 1) + "%)" +
+                "\nTP2: " + str.tostring(tp2Long, format.mintick) + " (" + str.tostring(tp2pct, 1) + "%)" +
+                "\nSL: " + str.tostring(slLong, format.mintick) + " (" + str.tostring(slpct, 1) + "%)" +
+                "\nVol: " + str.tostring(volumeScore) + "/100"
     
-    alert("🟢 KIMI CLAW BUY: " + syminfo.ticker + " @ " + str.tostring(close), alert.freq_once_per_bar_close)
+    label.new(bar_index, low, text=labelText, color=color.new(#00c853, 0), textcolor=color.white, style=label.style_label_up, size=size.normal, yloc=yloc.belowbar)
+    alert("KIMI CLAW BUY: " + syminfo.ticker + " @ " + str.tostring(close), alert.freq_once_per_bar_close)
 
-if showSignals and finalShort
-    tp1pct = (close - tp1Short) / close * 100
-    tp2pct = (close - tp2Short) / close * 100
-    slpct = (slShort - close) / close * 100
+if showSignals and shortCondition
+    tp1pct = ((close - tp1Short) / close) * 100
+    tp2pct = ((close - tp2Short) / close) * 100
+    slpct = ((slShort - close) / close) * 100
     
-    label.new(bar_index, high,
-              text="🔴 SELL\n" +
-                   "Entry: " + str.tostring(close, format.mintick) + "\n" +
-                   "TP1: " + str.tostring(tp1Short, format.mintick) + " (" + str.tostring(tp1pct, 1) + "%)\n" +
-                   "TP2: " + str.tostring(tp2Short, format.mintick) + " (" + str.tostring(tp2pct, 1) + "%)\n" +
-                   "SL: " + str.tostring(slShort, format.mintick) + " (" + str.tostring(slpct, 1) + "%)\n" +
-                   "Vol: " + str.tostring(volumeScore) + "/100",
-              color=color.new(#ff1744, 0),
-              textcolor=color.white,
-              style=label.style_label_down,
-              size=size.normal,
-              yloc=yloc.abovebar)
+    labelText = "SELL\nEntry: " + str.tostring(close, format.mintick) + 
+                "\nTP1: " + str.tostring(tp1Short, format.mintick) + " (" + str.tostring(tp1pct, 1) + "%)" +
+                "\nTP2: " + str.tostring(tp2Short, format.mintick) + " (" + str.tostring(tp2pct, 1) + "%)" +
+                "\nSL: " + str.tostring(slShort, format.mintick) + " (" + str.tostring(slpct, 1) + "%)" +
+                "\nVol: " + str.tostring(volumeScore) + "/100"
     
-    alert("🔴 KIMI CLAW SELL: " + syminfo.ticker + " @ " + str.tostring(close), alert.freq_once_per_bar_close)
+    label.new(bar_index, high, text=labelText, color=color.new(#ff1744, 0), textcolor=color.white, style=label.style_label_down, size=size.normal, yloc=yloc.abovebar)
+    alert("KIMI CLAW SELL: " + syminfo.ticker + " @ " + str.tostring(close), alert.freq_once_per_bar_close)
 
 // ==========================================
-// TP/SL LEVEL LINES
+// TP/SL LINES
 // ==========================================
 var float lastEntry = na
 var float lastTP1 = na
 var float lastTP2 = na
 var float lastSL = na
-var bool isLongSignal = na
 var int signalBar = na
 
-if finalLong
+if longCondition
     lastEntry := close
     lastTP1 := tp1Long
     lastTP2 := tp2Long
     lastSL := slLong
-    isLongSignal := true
     signalBar := bar_index
 
-if finalShort
+if shortCondition
     lastEntry := close
     lastTP1 := tp1Short
     lastTP2 := tp2Short
     lastSL := slShort
-    isLongSignal := false
     signalBar := bar_index
 
-// Plot TP/SL lines for active trade (show for 50 bars)
 if showTPSL and not na(lastEntry) and bar_index <= signalBar + 50
     line.new(signalBar, lastEntry, bar_index, lastEntry, color=color.new(color.gray, 50), style=line.style_solid, width=1)
     line.new(signalBar, lastTP1, bar_index, lastTP1, color=color.new(#00c853, 30), style=line.style_dashed, width=2)
