@@ -4303,6 +4303,13 @@
                     iframe.addEventListener('load', function onLoad() {
                         iframe.removeEventListener('load', onLoad);
 
+                        // ALWAYS force playVideo via postMessage — autoplay param alone is unreliable
+                        try {
+                            iframe.contentWindow.postMessage(JSON.stringify({
+                                event: 'command', func: 'playVideo', args: []
+                            }), '*');
+                        } catch(e) {}
+
                         // If user wants sound, unmute via postMessage as well
                         if (userEnabledSound) {
                             try {
@@ -4317,6 +4324,15 @@
 
                         // Init YT player for state tracking
                         initYouTubePlayer(index);
+
+                        // Retry playVideo after a short delay in case YT API wasn't ready
+                        setTimeout(function() {
+                            try {
+                                iframe.contentWindow.postMessage(JSON.stringify({
+                                    event: 'command', func: 'playVideo', args: []
+                                }), '*');
+                            } catch(e) {}
+                        }, 500);
                     });
                 }
 
@@ -5212,10 +5228,16 @@
                         var muteBtn = iframe.parentElement ? iframe.parentElement.querySelector('.unmute-btn') : null;
                         if (muteBtn) muteBtn.textContent = userEnabledSound ? '🔊' : '🔇';
 
-                        // If user wants sound, unmute via postMessage after load
-                        if (userEnabledSound) {
-                            iframe.addEventListener('load', function onMuteLoad() {
-                                iframe.removeEventListener('load', onMuteLoad);
+                        // Force playVideo and handle sound via postMessage after load
+                        iframe.addEventListener('load', function onScrollLoad() {
+                            iframe.removeEventListener('load', onScrollLoad);
+                            // Always force play via postMessage — autoplay param alone is unreliable
+                            try {
+                                iframe.contentWindow.postMessage(JSON.stringify({
+                                    event: 'command', func: 'playVideo', args: []
+                                }), '*');
+                            } catch(e) {}
+                            if (userEnabledSound) {
                                 try {
                                     iframe.contentWindow.postMessage(JSON.stringify({
                                         event: 'command', func: 'unMute', args: []
@@ -5224,8 +5246,16 @@
                                         event: 'command', func: 'setVolume', args: [80]
                                     }), '*');
                                 } catch(e) {}
-                            });
-                        }
+                            }
+                            // Retry playVideo after a short delay
+                            setTimeout(function() {
+                                try {
+                                    iframe.contentWindow.postMessage(JSON.stringify({
+                                        event: 'command', func: 'playVideo', args: []
+                                    }), '*');
+                                } catch(e) {}
+                            }, 500);
+                        });
 
                         _currentlyPlaying = index;
 
