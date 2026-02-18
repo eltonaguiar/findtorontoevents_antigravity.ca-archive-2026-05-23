@@ -48,7 +48,7 @@ jobs:
           ftp.quit()
           "
 
-      - name: Deploy MOVIESHOWS3 index.html to torontoevent.net (GoDaddy)
+      - name: Deploy MOVIESHOWS3 files to torontoevent.net (GoDaddy)
         env:
           FTP_HOST: ${{ secrets.FTPGODADDYHOST_TE_DOTNET }}
           FTP_USER: ${{ secrets.FTPGODADDYUSER }}
@@ -63,18 +63,28 @@ jobs:
           if not all([host, user, pw]):
               print('Missing GoDaddy FTP credentials'); sys.exit(1)
 
-          local = 'TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/index.html'
-          remote_dir = 'MOVIESHOWS3'
+          files = [
+              ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/index.html',                'MOVIESHOWS3',     'index.html'),
+              ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/.htaccess',                 'MOVIESHOWS3',     '.htaccess'),
+              ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/api/get-movies.php',        'MOVIESHOWS3/api', 'get-movies.php'),
+              ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/api/check-session.php',     'MOVIESHOWS3/api', 'check-session.php'),
+              ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/api/.htaccess',             'MOVIESHOWS3/api', '.htaccess'),
+              ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/api/db-config.php',         'MOVIESHOWS3/api', 'db-config.php'),
+              ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/api/test-db.php',           'MOVIESHOWS3/api', 'test-db.php'),
+              ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/api/freestyle-search.php',  'MOVIESHOWS3/api', 'freestyle-search.php'),
+              ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/api/add-movies-batch.php',  'MOVIESHOWS3/api', 'add-movies-batch.php'),
+          ]
           print(f'Connecting to {host}...')
           ftp = ftplib.FTP(host)
           ftp.login(user, pw)
-          ftp.cwd('/')
-          for part in remote_dir.split('/'):
-              try: ftp.cwd(part)
-              except: ftp.mkd(part); ftp.cwd(part)
-          with open(local, 'rb') as f:
-              ftp.storbinary('STOR index.html', f)
-          print('Deployed index.html to torontoevent.net')
+          for local, remote_dir, fname in files:
+              ftp.cwd('/')
+              for part in remote_dir.split('/'):
+                  try: ftp.cwd(part)
+                  except: ftp.mkd(part); ftp.cwd(part)
+              with open(local, 'rb') as f:
+                  ftp.storbinary('STOR ' + fname, f)
+              print(f'Deployed {fname} to torontoevent.net')
           ftp.quit()
           "
 
