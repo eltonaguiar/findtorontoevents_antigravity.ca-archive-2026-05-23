@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ALPHA ENGINE — 2-HOUR LIVE CHALLENGE
+ALPHA ENGINE â€” 2-HOUR LIVE CHALLENGE
 ======================================
 Every strategy generates picks RIGHT NOW against live market data.
 Then we check real prices at intervals to see who's winning.
@@ -61,10 +61,10 @@ def fetch_live_data():
     return data
 
 
-def generate_picks():
+def generate_picks(duration_hours=2):
     """Generate picks from ALL strategies and save them."""
     print("\n" + "=" * 80)
-    print("  2-HOUR LIVE CHALLENGE — GENERATING PICKS")
+    print(f"  {duration_hours}-HOUR LIVE CHALLENGE - GENERATING PICKS")
     print(f"  {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}")
     print("=" * 80)
 
@@ -136,7 +136,8 @@ def generate_picks():
     # Save
     challenge = {
         "start_time": datetime.now(timezone.utc).isoformat(),
-        "end_time": (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat(),
+        "end_time": (datetime.now(timezone.utc) + timedelta(hours=duration_hours)).isoformat(),
+        "duration_hours": duration_hours,
         "total_picks": len(all_picks),
         "strategies_count": len(set(p["strategy"] for p in all_picks)),
         "symbols_count": len(set(p["symbol"] for p in all_picks)),
@@ -150,7 +151,7 @@ def generate_picks():
 
     # Print scoreboard
     print("\n" + "=" * 80)
-    print("  CHALLENGE PICKS — LIVE SCOREBOARD")
+    print("  CHALLENGE PICKS â€” LIVE SCOREBOARD")
     print("=" * 80)
 
     by_strat = defaultdict(list)
@@ -210,7 +211,7 @@ def check_picks():
                    datetime.fromisoformat(start_time.replace("Z", "+00:00"))).total_seconds() / 60
 
     print("\n" + "=" * 80)
-    print("  2-HOUR LIVE CHALLENGE — RESULTS CHECK")
+    print("  2-HOUR LIVE CHALLENGE â€” RESULTS CHECK")
     print(f"  Started: {start_time}")
     print(f"  Elapsed: {elapsed_min:.0f} minutes")
     print("=" * 80)
@@ -270,8 +271,8 @@ def check_picks():
         day_high = highs.get(sym, current)
         day_low = lows.get(sym, current)
 
-        if current is None or entry <= 0:
-            results.append({**p, "current_price": None, "pnl_pct": 0, "status": "NO_DATA"})
+        if current is None or not np.isfinite(entry) or entry <= 0:
+            results.append({**p, "current_price": current, "pnl_pct": float('nan'), "status": "NO_DATA"})
             continue
 
         # Check TP/SL hit
@@ -360,14 +361,16 @@ def check_picks():
               f"{s['avg_pnl_pct']:>+7.2f}% ${s['total_pnl_dollar']:>+9.2f}{medal}")
 
     # Overall
-    all_pnl = sum(s["total_pnl_dollar"] for s in strat_scores)
+    all_pnl = sum(s["total_pnl_dollar"] for s in strat_scores if np.isfinite(s["total_pnl_dollar"]))
     all_picks = sum(s["picks"] for s in strat_scores)
     all_wins = sum(s["winning"] for s in strat_scores)
     all_losses = sum(s["losing"] for s in strat_scores)
     wr = all_wins / all_picks * 100 if all_picks > 0 else 0
 
+    nan_count = sum(1 for r in results if r.get("status") == "NO_DATA")
+    nan_note = f" (excl. {nan_count} NaN)" if nan_count > 0 else ""
     print(f"\n  OVERALL: {all_picks} picks | {all_wins}W/{all_losses}L ({wr:.1f}% WR) | "
-          f"P&L: ${all_pnl:+,.2f}")
+          f"P&L: ${all_pnl:+,.2f}{nan_note} (each pick = $2,000 ALLOCATION_PER_PICK)")
 
     # Top individual picks
     top_winners = sorted(results, key=lambda x: x["pnl_pct"], reverse=True)[:5]
@@ -424,12 +427,24 @@ def check_picks():
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print("Usage: python live_2hr_challenge.py [generate|check]")
+        print("Usage: python live_2hr_challenge.py [generate|check] [--duration N]")
         sys.exit(1)
 
     mode = sys.argv[1].lower()
+
+    # Parse optional --duration N flag (default 2 hours)
+    duration_hours = 2
+    if "--duration" in sys.argv:
+        idx = sys.argv.index("--duration")
+        if idx + 1 < len(sys.argv):
+            try:
+                duration_hours = int(sys.argv[idx + 1])
+            except ValueError:
+                print("--duration must be an integer")
+                sys.exit(1)
+
     if mode == "generate":
-        generate_picks()
+        generate_picks(duration_hours=duration_hours)
     elif mode == "check":
         check_picks()
     else:

@@ -70,6 +70,8 @@ def momentum_factor_12m(data: dict[str, pd.DataFrame]) -> list[dict]:
 
         close = df["Close"]
         current = float(close.iloc[-1])
+        if not np.isfinite(current) or current <= 0:
+            continue
         rsi_val = float(rsi(close, 14).iloc[-1])
 
         if rsi_val > 80:
@@ -132,6 +134,8 @@ def penny_volume_breakout(data: dict[str, pd.DataFrame]) -> list[dict]:
         high = df["High"]
         volume = df["Volume"]
         current = float(close.iloc[-1])
+        if not np.isfinite(current) or current <= 0:
+            continue
 
         # Breakout above 20d high
         high_20d = float(high.iloc[-21:-1].max())
@@ -198,6 +202,8 @@ def meme_social_velocity(data: dict[str, pd.DataFrame]) -> list[dict]:
         close = df["Close"]
         volume = df["Volume"]
         current = float(close.iloc[-1])
+        if not np.isfinite(current) or current <= 0:
+            continue
 
         # Volume acceleration: today > yesterday > day before
         if len(volume) < 3:
@@ -270,6 +276,8 @@ def quality_value_composite(data: dict[str, pd.DataFrame]) -> list[dict]:
         close = df["Close"]
         returns = close.pct_change()
         current = float(close.iloc[-1])
+        if not np.isfinite(current) or current <= 0:
+            continue
 
         # Quality: inverse volatility (stability)
         vol_60d = float(returns.iloc[-60:].std())
@@ -303,6 +311,8 @@ def quality_value_composite(data: dict[str, pd.DataFrame]) -> list[dict]:
     for symbol, score, df in scores[:top_n]:
         close = df["Close"]
         current = float(close.iloc[-1])
+        if not np.isfinite(current) or current <= 0:
+            continue
 
         # Must be above 200d SMA (trend filter)
         sma_200 = sma(close, 200)
@@ -384,6 +394,8 @@ def intermarket_risk_on(data: dict[str, pd.DataFrame]) -> list[dict]:
 
         close = df["Close"]
         current = float(close.iloc[-1])
+        if not np.isfinite(current) or current <= 0:
+            continue
         rsi_val = float(rsi(close, 14).iloc[-1])
 
         if rsi_val > 75:
@@ -439,6 +451,8 @@ def support_resistance_bounce(data: dict[str, pd.DataFrame]) -> list[dict]:
 
         close = df["Close"]
         current = float(close.iloc[-1])
+        if not np.isfinite(current) or current <= 0:
+            continue
 
         levels = detect_support_resistance(close, lookback=60, num_levels=3)
         if not levels["support"]:
@@ -513,6 +527,8 @@ def connors_rsi2_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
             continue
         close = df["Close"]
         current = float(close.iloc[-1])
+        if not np.isfinite(current) or current <= 0:
+            continue
 
         rsi2 = float(rsi(close, 2).iloc[-1])
         if pd.isna(rsi2) or rsi2 >= 5.0:
@@ -574,6 +590,8 @@ def triple_rsi_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
             continue
         close = df["Close"]
         current = float(close.iloc[-1])
+        if not np.isfinite(current) or current <= 0:
+            continue
 
         rsi2  = float(rsi(close, 2).iloc[-1])
         rsi5  = float(rsi(close, 5).iloc[-1])
@@ -657,6 +675,8 @@ def vix_spike_reversal_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
 
     close = spy_df["Close"]
     current = float(close.iloc[-1])
+    if not np.isfinite(current) or current <= 0:
+        return signals
     atr_val = float(atr(spy_df["High"], spy_df["Low"], close).iloc[-1])
 
     # VIX spike (rose >15% today) OR sustained high (>30 for 2+ days)
@@ -740,6 +760,8 @@ def turn_of_month_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
             continue
         close = df["Close"]
         current = float(close.iloc[-1])
+        if not np.isfinite(current) or current <= 0:
+            continue
         atr_val = float(atr(df["High"], df["Low"], close).iloc[-1]) if "High" in df.columns else current * 0.01
         tp = current + 2.5 * atr_val
         sl = current - 1.2 * atr_val
@@ -797,6 +819,8 @@ def earnings_gap_reversal_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
             continue
 
         current = float(close.iloc[-1])
+        if not np.isfinite(current) or current <= 0:
+            continue
         tp = current * 1.03
         sl = current * 0.98
 

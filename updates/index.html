@@ -464,6 +464,39 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 18, 2026 — NaN Guard + Live Dashboard + Configurable Duration Challenge -->
+    <div class="update-entry" style="--dot-color: #22c55e;"
+      data-tags="alpha-engine,nan-fix,dashboard,live-challenge,duration,equity,market-hours"
+      data-category="trading"
+      data-types="fix,feature">
+      <div class="update-date">Feb 18, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-fix">Fix</span>
+        Alpha Engine: NaN Guard + Live Dashboard + Configurable Challenge Duration
+      </div>
+      <div class="update-body">
+        <p>Three parallel improvements shipped to production.</p>
+        <h4>Bug Fix: Equity NaN Guard (12 locations)</h4>
+        <p>When US equity markets are closed, yfinance returns <code>NaN</code> for the latest bar.
+        This propagated into <code>verified_entry_price</code> and corrupted all P&L totals with
+        <code>NaN</code>. Fixed with <code>if not np.isfinite(current) or current &lt;= 0: continue</code>
+        added in 12 locations across all equity strategy functions.</p>
+        <h4>Enhancement: Configurable Challenge Duration</h4>
+        <p><code>live_2hr_challenge.py generate --duration 4</code> now supports any duration (default 2h).
+        NaN-safe scoring: picks with invalid entry prices are excluded from totals and flagged
+        with <code>(excl. N NaN)</code> in the output. Each pick shows its <code>$2,000 ALLOCATION_PER_PICK</code>.</p>
+        <h4>New: Live Dashboard (<code>alpha_engine/live_dashboard.html</code>)</h4>
+        <p>Pure vanilla HTML/JS/SVG dashboard (no dependencies, 43KB). Features:</p>
+        <ul>
+          <li>Countdown timer to challenge end with color state changes</li>
+          <li>SVG P&amp;L timeline chart across all check snapshots</li>
+          <li>Strategy leaderboard with 🥇🥈🥉 medals and inline progress bars</li>
+          <li>Active picks grid color-coded by asset class</li>
+          <li>Auto-refresh every 60 seconds with manual refresh button</li>
+        </ul>
+      </div>
+    </div>
+
     <!-- Feb 18, 2026 — 52 STRATEGIES: Social + Dominance + Seasonality + DXY Fade -->
     <div class="update-entry" style="--dot-color: #a855f7;"
       data-tags="alpha-engine,52-strategies,reddit,ape-wisdom,btc-dominance,weekend-drift,dxy,forex,crypto,social-momentum"
