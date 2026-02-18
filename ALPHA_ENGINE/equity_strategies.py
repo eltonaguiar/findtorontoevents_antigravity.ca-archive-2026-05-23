@@ -705,7 +705,7 @@ def vix_spike_reversal_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 def turn_of_month_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
     """TOM: buy SPY on last biz day of month, sell day +3. +0.23% avg, p<0.01 over 90yr."""
-    from datetime import date as _date
+    from datetime import date as _date, timedelta as _timedelta
     import calendar as _cal
 
     signals = []
@@ -713,7 +713,7 @@ def turn_of_month_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
     last_day = _cal.monthrange(today.year, today.month)[1]
     last_bd = _date(today.year, today.month, last_day)
     while last_bd.weekday() >= 5:
-        last_bd -= timedelta(days=1)
+        last_bd -= _timedelta(days=1)
 
     # First 3 business days of next month
     next_mo = today.replace(day=1)
@@ -726,7 +726,7 @@ def turn_of_month_scanner(data: dict[str, pd.DataFrame]) -> list[dict]:
         if nbd.weekday() < 5:
             next_3.append(nbd)
             bd_cnt += 1
-        nbd += timedelta(days=1)
+        nbd += _timedelta(days=1)
 
     tom_window = set([last_bd] + next_3)
     if today not in tom_window:
