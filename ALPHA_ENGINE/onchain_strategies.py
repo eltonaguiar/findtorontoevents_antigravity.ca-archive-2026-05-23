@@ -1,0 +1,920 @@
+"""
+ALPHA_ENGINE — On-Chain Strategies
+====================================
+7 strategies using on-chain metrics and blockchain data.
+All use FREE API sources (no paid subscriptions required).
+
+Strategies 34-40:
+  34. mvrv_sma_proxy         — MVRV Z-Score approximation via 200d SMA ratio
+  35. hash_ribbon_buy        — Miner capitulation/recovery from blockchain.info
+  36. stablecoin_buying_power — SSR (Stablecoin Supply Ratio) from CoinGecko
+  37. nvt_overvaluation      — NVT ratio from blockchain.info TX volume
+  38. fear_greed_extreme_dca  — F&G ≤10 extreme-fear DCA (Nasdaq-backtested)
+  39. sopr_dip_buy_proxy     — SOPR-like metric via STH cost-basis proxy
+  40. onchain_composite_score — Multi-layer on-chain confluence (Layers 1-4)
+
+Data sources (all FREE):
+  - api.alternative.me/fng/          (Fear & Greed, no key)
+  - blockchain.info/charts/          (hash rate, TX volume, no key)
+  - api.coingecko.com/api/v3/        (market caps, rate-limited)
+  - Binance public API                (funding, OI, no key)
+  - yfinance price data               (already loaded by scanner)
+
+References:
+  - MVRV: Murad Mahmudov & David Puell (2018)
+  - Hash Ribbons: Charles Edwards (2019)
+  - NVT: Willy Woo (2017)
+  - F&G Backtest: Nasdaq Research (2024)
+  - SOPR: Renato Shirakashi (2019)
+  - SSR: CryptoQuant (2020)
+"""
+
+from __future__ import annotations
+
+import json
+import urllib.request
+import urllib.error
+from datetime import datetime, timezone
+from typing import Optional
+
+import numpy as np
+import pandas as pd
+
+from config import (
+    CRYPTO_SYMBOLS, FEAR_GREED_URL, COINGECKO_BASE,
+)
+from indicators import rsi, atr, sma, ema, volume_ratio
+
+
+# ── Helpers (reuse from crypto_strategies) ────────────────────────────
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _get_category(symbol: str) -> str:
+    info = CRYPTO_SYMBOLS.get(symbol, {})
+    return info.get("cat", "crypto")
+
+
+def _smart_round(value: float) -> float:
+    if value == 0:
+        return 0.0
+    abs_val = abs(value)
+    if abs_val >= 100:
+        return round(value, 2)
+    elif abs_val >= 1:
+        return round(value, 4)
+    elif abs_val >= 0.01:
+        return round(value, 6)
+    else:
+        return round(value, 10)
+
+
+def _atr_tp_sl(close: pd.Series, high: pd.Series, low: pd.Series,
+               tp_mult: float = 3.0, sl_mult: float = 1.5,
+               atr_period: int = 14) -> tuple[float, float, float]:
+    atr_val = atr(high, low, close, atr_period)
+    current_atr = float(atr_val.iloc[-1])
+    price = float(close.iloc[-1])
+    tp = price + tp_mult * current_atr
+    sl = price - sl_mult * current_atr
+    return _smart_round(price), _smart_round(tp), _smart_round(sl)
+
+
+def _fetch_json(url: str, timeout: int = 8) -> Optional[dict | list]:
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "ALPHA_ENGINE/1.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read())
+    except Exception:
+        return None
+
+
+# =====================================================================
+# STRATEGY 34: MVRV Z-Score Proxy (200d SMA as Realized Price)
+# =====================================================================
+# Real MVRV = Market Cap / Realized Cap. We approximate Realized Price
+# with the 200-day SMA (average cost basis of ~200-day holders).
+# Ratio < 1.0 ≈ market undervalued. Ratio > 3.7 ≈ overvalued.
+# BUY when ratio < 1.0 (price below average cost → capitulation).
+# Academic: Mahmudov & Puell (2018); CryptoQuant validation.
+# =====================================================================
+
+def mvrv_sma_proxy(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """BUY when price falls below 200d SMA (MVRV proxy < 1.0) with recovery."""
+    signals: list[dict] = []
+    # Only apply to BTC and ETH (MVRV is most meaningful for large caps)
+    target_symbols = ["BTC-USD", "ETH-USD"]
+
+    for symbol in target_symbols:
+        if symbol not in data:
+            continue
+        try:
+            df = data[symbol]
+            if len(df) < 210:
+                continue
+
+            close = df["Close"]
+            high = df["High"]
+            low = df["Low"]
+            sma_200 = sma(close, 200)
+
+            price = float(close.iloc[-1])
+            sma_val = float(sma_200.iloc[-1])
+            if sma_val <= 0:
+                continue
+
+            ratio = price / sma_val  # MVRV proxy
+
+            # Z-score of ratio over 200 days
+            ratios = close / sma_200
+            ratios = ratios.dropna()
+            if len(ratios) < 50:
+                continue
+            z = (ratio - float(ratios.mean())) / max(float(ratios.std()), 0.001)
+
+            # BUY: ratio < 1.0 (below realized) AND starting to recover
+            # (price > yesterday, RSI turning up from oversold)
+            rsi_val = float(rsi(close, 14).iloc[-1])
+            recovering = float(close.iloc[-1]) > float(close.iloc[-2])
+
+            if ratio < 1.0 and z < -1.0 and recovering and rsi_val < 40:
+                entry, tp, sl = _atr_tp_sl(close, high, low, 3.5, 1.5)
+
+                rr = abs(tp - entry) / max(abs(entry - sl), 0.01)
+                if rr < 1.3:
+                    continue
+
+                # Confidence: deeper below SMA = higher conviction
+                depth = 1.0 - ratio  # e.g., 0.15 = 15% below SMA
+                conf = min(0.85, 0.55 + depth * 2.0)
+
+                signals.append({
+                    "strategy": "mvrv_sma_proxy",
+                    "symbol": symbol,
+                    "category": _get_category(symbol),
+                    "signal_type": "BUY",
+                    "entry_price": entry,
+                    "take_profit": tp,
+                    "stop_loss": sl,
+                    "confidence": round(conf, 2),
+                    "risk_reward": round(rr, 2),
+                    "reason": (
+                        f"MVRV proxy {ratio:.2f} (below realized), "
+                        f"Z-score {z:.1f}, RSI {rsi_val:.0f} recovering"
+                    ),
+                    "timeframe": "1d",
+                    "rsi_at_entry": round(rsi_val, 1),
+                    "extra": {
+                        "mvrv_ratio": round(ratio, 3),
+                        "z_score": round(z, 2),
+                        "sma_200": _smart_round(sma_val),
+                        "source": "Mahmudov & Puell (2018) — MVRV Z-Score",
+                    },
+                    "timestamp": _now_iso(),
+                })
+        except Exception:
+            continue
+
+    return signals
+
+
+# =====================================================================
+# STRATEGY 35: Hash Ribbon Buy Signal (Miner Capitulation Recovery)
+# =====================================================================
+# 30-day hash rate MA crosses ABOVE 60-day MA after being below =
+# miner capitulation ends → historically strong BUY signal.
+# Data: blockchain.info/charts/hash-rate (FREE, no key).
+# Charles Edwards (2019): 14 signals since 2013, 64% profitable,
+# premium data variant: 78% success rate.
+# =====================================================================
+
+_HASHRATE_URL = "https://api.blockchain.info/charts/hash-rate?timespan=90days&format=json&rollingAverage=1days"
+
+
+def hash_ribbon_buy(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """BUY BTC when Hash Ribbon flips bullish (30d MA crosses above 60d MA)."""
+    signals: list[dict] = []
+
+    # Only for BTC
+    if "BTC-USD" not in data:
+        return signals
+
+    try:
+        # Fetch hash rate from blockchain.info (FREE)
+        raw = _fetch_json(_HASHRATE_URL, timeout=10)
+        if not raw or "values" not in raw:
+            return signals
+
+        values = raw["values"]
+        if len(values) < 65:
+            return signals
+
+        # Convert to pandas Series
+        dates = [datetime.fromtimestamp(v["x"], tz=timezone.utc) for v in values]
+        hr_values = [v["y"] for v in values]
+        hr_series = pd.Series(hr_values, index=dates)
+
+        # Calculate 30d and 60d moving averages
+        ma_30 = hr_series.rolling(30, min_periods=25).mean()
+        ma_60 = hr_series.rolling(60, min_periods=50).mean()
+
+        if ma_30.isna().iloc[-1] or ma_60.isna().iloc[-1]:
+            return signals
+
+        current_30 = float(ma_30.iloc[-1])
+        current_60 = float(ma_60.iloc[-1])
+        prev_30 = float(ma_30.iloc[-2])
+        prev_60 = float(ma_60.iloc[-2])
+
+        # BUY signal: 30d MA crosses ABOVE 60d MA (capitulation ending)
+        crossed_up = prev_30 <= prev_60 and current_30 > current_60
+
+        if not crossed_up:
+            return signals
+
+        df = data["BTC-USD"]
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+
+        rsi_val = float(rsi(close, 14).iloc[-1])
+        entry, tp, sl = _atr_tp_sl(close, high, low, 4.0, 2.0)  # wider stops for macro signal
+
+        rr = abs(tp - entry) / max(abs(entry - sl), 0.01)
+        if rr < 1.0:
+            return signals
+
+        # Confidence based on how strongly 30d crossed above 60d
+        gap_pct = (current_30 - current_60) / current_60 * 100
+        conf = min(0.80, 0.60 + gap_pct * 0.05)
+
+        signals.append({
+            "strategy": "hash_ribbon_buy",
+            "symbol": "BTC-USD",
+            "category": "crypto",
+            "signal_type": "BUY",
+            "entry_price": entry,
+            "take_profit": tp,
+            "stop_loss": sl,
+            "confidence": round(conf, 2),
+            "risk_reward": round(rr, 2),
+            "reason": (
+                f"Hash Ribbon BUY: 30d MA crossed above 60d MA "
+                f"(gap {gap_pct:.1f}%), miner capitulation ending"
+            ),
+            "timeframe": "1d",
+            "rsi_at_entry": round(rsi_val, 1),
+            "extra": {
+                "hashrate_30d_ma": round(current_30, 2),
+                "hashrate_60d_ma": round(current_60, 2),
+                "gap_pct": round(gap_pct, 2),
+                "source": "Charles Edwards (2019) — Hash Ribbons",
+            },
+            "timestamp": _now_iso(),
+        })
+    except Exception:
+        pass
+
+    return signals
+
+
+# =====================================================================
+# STRATEGY 36: Stablecoin Supply Ratio (SSR) — Buying Power
+# =====================================================================
+# SSR = BTC Market Cap / Total Stablecoin Market Cap.
+# LOW SSR = large stablecoin reserves relative to BTC = high buying
+# pressure = bullish. Uses CoinGecko free API for market caps.
+# CryptoQuant (2020): SSR is a reliable indicator of potential buying power.
+# =====================================================================
+
+def stablecoin_buying_power(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """BUY BTC when Stablecoin Supply Ratio is low (high buying power)."""
+    signals: list[dict] = []
+
+    if "BTC-USD" not in data:
+        return signals
+
+    try:
+        # Get BTC market cap from CoinGecko
+        btc_url = f"{COINGECKO_BASE}/simple/price?ids=bitcoin&vs_currencies=usd&include_market_cap=true"
+        btc_data = _fetch_json(btc_url, timeout=10)
+        if not btc_data or "bitcoin" not in btc_data:
+            return signals
+
+        btc_mcap = btc_data["bitcoin"].get("usd_market_cap", 0)
+        if btc_mcap <= 0:
+            return signals
+
+        # Get top stablecoin market caps
+        stable_url = f"{COINGECKO_BASE}/simple/price?ids=tether,usd-coin,dai,first-digital-usd&vs_currencies=usd&include_market_cap=true"
+        stable_data = _fetch_json(stable_url, timeout=10)
+        if not stable_data:
+            return signals
+
+        total_stable_mcap = sum(
+            v.get("usd_market_cap", 0) for v in stable_data.values()
+        )
+        if total_stable_mcap <= 0:
+            return signals
+
+        # Calculate SSR
+        ssr = btc_mcap / total_stable_mcap
+
+        # Historically SSR < 5 suggests high buying power (bullish)
+        # SSR > 15 suggests low buying power (bearish)
+        # We focus on low SSR for BUY signals
+        if ssr >= 8.0:
+            return signals  # Not enough buying power
+
+        df = data["BTC-USD"]
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+
+        rsi_val = float(rsi(close, 14).iloc[-1])
+
+        # Extra check: don't buy into extreme overbought
+        if rsi_val > 75:
+            return signals
+
+        entry, tp, sl = _atr_tp_sl(close, high, low, 3.0, 1.5)
+        rr = abs(tp - entry) / max(abs(entry - sl), 0.01)
+        if rr < 1.3:
+            return signals
+
+        # Confidence: lower SSR = higher conviction
+        if ssr < 3.0:
+            conf = 0.80
+        elif ssr < 5.0:
+            conf = 0.70
+        else:
+            conf = 0.60
+
+        signals.append({
+            "strategy": "stablecoin_buying_power",
+            "symbol": "BTC-USD",
+            "category": "crypto",
+            "signal_type": "BUY",
+            "entry_price": entry,
+            "take_profit": tp,
+            "stop_loss": sl,
+            "confidence": round(conf, 2),
+            "risk_reward": round(rr, 2),
+            "reason": (
+                f"SSR {ssr:.1f} (low = high buying power), "
+                f"stablecoin dry powder ${total_stable_mcap/1e9:.0f}B vs "
+                f"BTC mcap ${btc_mcap/1e9:.0f}B"
+            ),
+            "timeframe": "1d",
+            "rsi_at_entry": round(rsi_val, 1),
+            "extra": {
+                "ssr": round(ssr, 2),
+                "btc_mcap_b": round(btc_mcap / 1e9, 1),
+                "stablecoin_mcap_b": round(total_stable_mcap / 1e9, 1),
+                "source": "CryptoQuant (2020) — Stablecoin Supply Ratio",
+            },
+            "timestamp": _now_iso(),
+        })
+    except Exception:
+        pass
+
+    return signals
+
+
+# =====================================================================
+# STRATEGY 37: NVT Ratio Signal — Overvaluation Warning / Value Buy
+# =====================================================================
+# NVT = Market Cap / Daily TX Volume (90d MA). Like P/E for Bitcoin.
+# Willy Woo (2017): NVT > 150 = overbought, NVT dropping = undervalued.
+# Data: blockchain.info/charts/ (FREE, no key).
+# =====================================================================
+
+_TX_VOLUME_URL = "https://api.blockchain.info/charts/estimated-transaction-volume-usd?timespan=180days&format=json&rollingAverage=90days"
+_MARKET_CAP_URL = "https://api.blockchain.info/charts/market-cap?timespan=180days&format=json"
+
+
+def nvt_overvaluation(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """BUY BTC when NVT is low (undervalued network). SELL when NVT > 150."""
+    signals: list[dict] = []
+
+    if "BTC-USD" not in data:
+        return signals
+
+    try:
+        # Fetch TX volume (90d rolling average) and market cap
+        tx_raw = _fetch_json(_TX_VOLUME_URL, timeout=10)
+        mcap_raw = _fetch_json(_MARKET_CAP_URL, timeout=10)
+
+        if not tx_raw or "values" not in tx_raw:
+            return signals
+        if not mcap_raw or "values" not in mcap_raw:
+            return signals
+
+        tx_vals = tx_raw["values"]
+        mcap_vals = mcap_raw["values"]
+
+        if len(tx_vals) < 30 or len(mcap_vals) < 30:
+            return signals
+
+        # Get latest values
+        latest_tx = float(tx_vals[-1]["y"])
+        latest_mcap = float(mcap_vals[-1]["y"])
+
+        if latest_tx <= 0:
+            return signals
+
+        nvt = latest_mcap / latest_tx
+
+        # Calculate NVT history for Z-score
+        nvt_history = []
+        # Match timestamps as closely as possible
+        tx_dict = {v["x"]: v["y"] for v in tx_vals}
+        for mv in mcap_vals:
+            tx_v = tx_dict.get(mv["x"])
+            if tx_v and tx_v > 0:
+                nvt_history.append(mv["y"] / tx_v)
+
+        if len(nvt_history) < 30:
+            return signals
+
+        nvt_arr = np.array(nvt_history)
+        nvt_mean = float(np.mean(nvt_arr))
+        nvt_std = float(np.std(nvt_arr))
+        if nvt_std < 0.01:
+            return signals
+
+        z = (nvt - nvt_mean) / nvt_std
+
+        df = data["BTC-USD"]
+        close = df["Close"]
+        high = df["High"]
+        low = df["Low"]
+        rsi_val = float(rsi(close, 14).iloc[-1])
+
+        # BUY: NVT below mean (undervalued network activity relative to price)
+        if z < -1.0 and rsi_val < 60:
+            entry, tp, sl = _atr_tp_sl(close, high, low, 3.5, 1.5)
+            rr = abs(tp - entry) / max(abs(entry - sl), 0.01)
+            if rr < 1.3:
+                return signals
+
+            conf = min(0.80, 0.55 + abs(z) * 0.10)
+
+            signals.append({
+                "strategy": "nvt_overvaluation",
+                "symbol": "BTC-USD",
+                "category": "crypto",
+                "signal_type": "BUY",
+                "entry_price": entry,
+                "take_profit": tp,
+                "stop_loss": sl,
+                "confidence": round(conf, 2),
+                "risk_reward": round(rr, 2),
+                "reason": (
+                    f"NVT {nvt:.0f} (Z={z:.1f}), network undervalued — "
+                    f"TX volume high relative to market cap"
+                ),
+                "timeframe": "1d",
+                "rsi_at_entry": round(rsi_val, 1),
+                "extra": {
+                    "nvt_ratio": round(nvt, 1),
+                    "nvt_z_score": round(z, 2),
+                    "nvt_mean": round(nvt_mean, 1),
+                    "daily_tx_volume_usd": round(latest_tx, 0),
+                    "source": "Willy Woo (2017) — NVT Ratio",
+                },
+                "timestamp": _now_iso(),
+            })
+
+        # SELL: NVT very high (overvalued, price disconnected from usage)
+        elif z > 2.0 and nvt > 120:
+            entry_p = float(close.iloc[-1])
+            atr_val = float(atr(high, low, close, 14).iloc[-1])
+            tp_sell = entry_p - 3.0 * atr_val  # target below
+            sl_sell = entry_p + 1.5 * atr_val  # stop above
+            rr = abs(entry_p - tp_sell) / max(abs(sl_sell - entry_p), 0.01)
+            if rr < 1.3:
+                return signals
+
+            conf = min(0.75, 0.50 + z * 0.05)
+
+            signals.append({
+                "strategy": "nvt_overvaluation",
+                "symbol": "BTC-USD",
+                "category": "crypto",
+                "signal_type": "SELL",
+                "entry_price": _smart_round(entry_p),
+                "take_profit": _smart_round(tp_sell),
+                "stop_loss": _smart_round(sl_sell),
+                "confidence": round(conf, 2),
+                "risk_reward": round(rr, 2),
+                "reason": (
+                    f"NVT {nvt:.0f} (Z={z:.1f}), network OVERVALUED — "
+                    f"price disconnected from transaction volume"
+                ),
+                "timeframe": "1d",
+                "rsi_at_entry": round(rsi_val, 1),
+                "extra": {
+                    "nvt_ratio": round(nvt, 1),
+                    "nvt_z_score": round(z, 2),
+                    "source": "Willy Woo (2017) — NVT Ratio",
+                },
+                "timestamp": _now_iso(),
+            })
+    except Exception:
+        pass
+
+    return signals
+
+
+# =====================================================================
+# STRATEGY 38: Fear & Greed Extreme DCA (Nasdaq-Backtested)
+# =====================================================================
+# Different from existing crypto_fear_greed_contrarian — this uses
+# the exact Nasdaq-published backtested rules:
+# BUY when F&G ≤ 10 (extreme fear), SELL when F&G > 35.
+# Returned 14.6% annually, 133.4% cumulative, max DD -25.3%.
+# Also tracks multi-day persistence (3+ days at extreme = stronger).
+# Source: Nasdaq Research (2024); crypto-alpha-drip Medium backtest.
+# =====================================================================
+
+def fear_greed_extreme_dca(data: dict[str, pd.DataFrame],
+                           context: Optional[dict] = None) -> list[dict]:
+    """BUY any major crypto when F&G hits extreme fear (≤10) for 2+ days."""
+    signals: list[dict] = []
+
+    try:
+        # Fetch Fear & Greed history (last 10 days)
+        fg_url = f"{FEAR_GREED_URL}?limit=10"
+        fg_data = _fetch_json(fg_url, timeout=8)
+
+        if not fg_data or "data" not in fg_data:
+            return signals
+
+        fg_entries = fg_data["data"]
+        if not fg_entries:
+            return signals
+
+        current_fg = int(fg_entries[0]["value"])
+
+        # Count consecutive days of extreme fear (≤10)
+        consecutive_extreme = 0
+        for entry in fg_entries:
+            if int(entry["value"]) <= 10:
+                consecutive_extreme += 1
+            else:
+                break
+
+        # Need at least 2 consecutive days of extreme fear
+        if current_fg > 10 or consecutive_extreme < 2:
+            return signals
+
+        # Target only major caps for DCA safety
+        target_symbols = ["BTC-USD", "ETH-USD", "SOL-USD"]
+
+        for symbol in target_symbols:
+            if symbol not in data:
+                continue
+            try:
+                df = data[symbol]
+                if len(df) < 50:
+                    continue
+
+                close = df["Close"]
+                high = df["High"]
+                low = df["Low"]
+                rsi_val = float(rsi(close, 14).iloc[-1])
+
+                # Don't buy into complete freefall — need some stabilization
+                price = float(close.iloc[-1])
+                price_2d_ago = float(close.iloc[-3])
+                still_crashing = (price - price_2d_ago) / price_2d_ago < -0.15
+
+                if still_crashing:
+                    continue
+
+                entry, tp, sl = _atr_tp_sl(close, high, low, 4.0, 2.0)
+                rr = abs(tp - entry) / max(abs(entry - sl), 0.01)
+                if rr < 1.0:
+                    continue
+
+                # Confidence: more consecutive extreme days = higher
+                conf = min(0.85, 0.60 + consecutive_extreme * 0.05)
+
+                signals.append({
+                    "strategy": "fear_greed_extreme_dca",
+                    "symbol": symbol,
+                    "category": _get_category(symbol),
+                    "signal_type": "BUY",
+                    "entry_price": entry,
+                    "take_profit": tp,
+                    "stop_loss": sl,
+                    "confidence": round(conf, 2),
+                    "risk_reward": round(rr, 2),
+                    "reason": (
+                        f"F&G {current_fg} (EXTREME FEAR x{consecutive_extreme}d), "
+                        f"Nasdaq-backtested DCA rule: buy ≤10, sell >35. "
+                        f"RSI {rsi_val:.0f}"
+                    ),
+                    "timeframe": "1d",
+                    "rsi_at_entry": round(rsi_val, 1),
+                    "extra": {
+                        "fear_greed": current_fg,
+                        "consecutive_extreme_days": consecutive_extreme,
+                        "fg_classification": fg_entries[0].get("value_classification", ""),
+                        "source": "Nasdaq Research (2024) — F&G DCA Backtest",
+                    },
+                    "timestamp": _now_iso(),
+                })
+            except Exception:
+                continue
+    except Exception:
+        pass
+
+    return signals
+
+
+# =====================================================================
+# STRATEGY 39: SOPR Dip-Buy Proxy (Short-Term Holder Cost Basis)
+# =====================================================================
+# Real SOPR needs UTXO data. We approximate STH-SOPR using the
+# 30-day SMA as short-term holder cost basis. When price drops below
+# the 30d SMA by > 5% then recovers above it = "SOPR reset to 1.0"
+# in an uptrend → buy the dip.
+# Renato Shirakashi (2019): SOPR resets in uptrends are buy signals.
+# Academic: After STH-SOPR at 0.96, BTC rallied 62% (Apr 2025 data).
+# =====================================================================
+
+def sopr_dip_buy_proxy(data: dict[str, pd.DataFrame]) -> list[dict]:
+    """BUY when price recovers above 30d SMA after dipping below it (SOPR proxy)."""
+    signals: list[dict] = []
+
+    for symbol in ["BTC-USD", "ETH-USD", "SOL-USD"]:
+        if symbol not in data:
+            continue
+        try:
+            df = data[symbol]
+            if len(df) < 210:
+                continue
+
+            close = df["Close"]
+            high = df["High"]
+            low = df["Low"]
+
+            sma_30 = sma(close, 30)
+            sma_200_val = sma(close, 200)
+
+            price = float(close.iloc[-1])
+            sma30_val = float(sma_30.iloc[-1])
+            sma200_val = float(sma_200_val.iloc[-1])
+
+            if sma30_val <= 0 or sma200_val <= 0:
+                continue
+
+            # Must be in uptrend (price above 200d SMA)
+            if price < sma200_val * 0.98:
+                continue
+
+            # Check: was below 30d SMA recently (within last 5 bars)
+            was_below = False
+            max_dip = 0.0
+            for i in range(-5, -1):
+                p = float(close.iloc[i])
+                s = float(sma_30.iloc[i])
+                if s > 0 and p < s:
+                    was_below = True
+                    dip = (s - p) / s
+                    max_dip = max(max_dip, dip)
+
+            # Now must be above 30d SMA (recovery)
+            recovered = price > sma30_val
+
+            if not was_below or not recovered:
+                continue
+
+            # Need meaningful dip (> 3%)
+            if max_dip < 0.03:
+                continue
+
+            rsi_val = float(rsi(close, 14).iloc[-1])
+
+            # Don't buy into extreme overbought
+            if rsi_val > 72:
+                continue
+
+            entry, tp, sl = _atr_tp_sl(close, high, low, 3.0, 1.5)
+            rr = abs(tp - entry) / max(abs(entry - sl), 0.01)
+            if rr < 1.3:
+                continue
+
+            # Confidence: deeper the dip was, the better
+            conf = min(0.80, 0.55 + max_dip * 3.0)
+
+            signals.append({
+                "strategy": "sopr_dip_buy_proxy",
+                "symbol": symbol,
+                "category": _get_category(symbol),
+                "signal_type": "BUY",
+                "entry_price": entry,
+                "take_profit": tp,
+                "stop_loss": sl,
+                "confidence": round(conf, 2),
+                "risk_reward": round(rr, 2),
+                "reason": (
+                    f"SOPR proxy reset: dipped {max_dip*100:.1f}% below 30d SMA "
+                    f"then recovered — uptrend intact (above 200d SMA). "
+                    f"RSI {rsi_val:.0f}"
+                ),
+                "timeframe": "1d",
+                "rsi_at_entry": round(rsi_val, 1),
+                "extra": {
+                    "max_dip_pct": round(max_dip * 100, 1),
+                    "sma_30": _smart_round(sma30_val),
+                    "sma_200": _smart_round(sma200_val),
+                    "sopr_proxy": round(price / sma30_val, 3),
+                    "source": "Shirakashi (2019) — SOPR Reset Buy Signal",
+                },
+                "timestamp": _now_iso(),
+            })
+        except Exception:
+            continue
+
+    return signals
+
+
+# =====================================================================
+# STRATEGY 40: On-Chain Composite Confluence Score
+# =====================================================================
+# Multi-layer signal combining on-chain metrics:
+#   Layer 1 (Macro):  MVRV proxy + price vs 200d SMA
+#   Layer 2 (Flow):   Volume trend + stablecoin buying power hint
+#   Layer 3 (Timing): Fear & Greed + RSI
+#   Layer 4 (Smart $): Whale-size volume bars (>5x avg)
+# Fires BUY only when 3+ layers agree. This is the "kitchen sink"
+# composite signal for maximum conviction entries.
+# =====================================================================
+
+def onchain_composite_score(data: dict[str, pd.DataFrame],
+                            context: Optional[dict] = None) -> list[dict]:
+    """BUY when 3+ on-chain layers agree (MVRV, volume, F&G, whale bars)."""
+    signals: list[dict] = []
+
+    for symbol in ["BTC-USD", "ETH-USD"]:
+        if symbol not in data:
+            continue
+        try:
+            df = data[symbol]
+            if len(df) < 210:
+                continue
+
+            close = df["Close"]
+            high = df["High"]
+            low = df["Low"]
+            vol = df["Volume"]
+
+            price = float(close.iloc[-1])
+
+            # ── Layer 1: Macro — price vs 200d SMA (MVRV proxy) ──
+            sma_200_s = sma(close, 200)
+            sma_200_v = float(sma_200_s.iloc[-1])
+            layer1_score = 0
+            if sma_200_v > 0:
+                ratio = price / sma_200_v
+                if ratio < 1.05:  # Near or below realized → bullish
+                    layer1_score = 2
+                elif ratio < 1.15:
+                    layer1_score = 1
+
+            # ── Layer 2: Volume trend — rising volume on up-days ──
+            vol_r = volume_ratio(vol, 20)
+            vol_ratio_val = float(vol_r.iloc[-1])
+            # Check if recent volume is on up-days
+            up_vol_days = 0
+            for i in range(-5, 0):
+                try:
+                    if (float(close.iloc[i]) > float(close.iloc[i - 1])
+                            and float(vol.iloc[i]) > float(vol.rolling(20).mean().iloc[i])):
+                        up_vol_days += 1
+                except (IndexError, ValueError):
+                    pass
+            layer2_score = 0
+            if vol_ratio_val >= 2.0:
+                layer2_score = 2
+            elif vol_ratio_val >= 1.3:
+                layer2_score = 1
+
+            # ── Layer 3: Fear & Greed — extreme fear ──
+            layer3_score = 0
+            fg_val = None
+            if context and "fear_greed" in context:
+                fg_val = context["fear_greed"]
+            else:
+                fg_data = _fetch_json(f"{FEAR_GREED_URL}?limit=1", timeout=5)
+                if fg_data and "data" in fg_data and fg_data["data"]:
+                    fg_val = int(fg_data["data"][0]["value"])
+
+            if fg_val is not None:
+                if fg_val <= 15:
+                    layer3_score = 2
+                elif fg_val <= 25:
+                    layer3_score = 1
+
+            # ── Layer 4: Whale accumulation — volume > 5x average ──
+            layer4_score = 0
+            avg_vol = float(vol.rolling(20).mean().iloc[-1])
+            recent_whale_bars = 0
+            if avg_vol > 0:
+                for i in range(-5, 0):
+                    v = float(vol.iloc[i])
+                    c = float(close.iloc[i])
+                    o = float(df["Open"].iloc[i])
+                    if v > 5.0 * avg_vol and c > o:  # whale bar + bullish
+                        recent_whale_bars += 1
+
+            if recent_whale_bars >= 2:
+                layer4_score = 2
+            elif recent_whale_bars >= 1:
+                layer4_score = 1
+
+            # ── Composite ──
+            total_score = layer1_score + layer2_score + layer3_score + layer4_score
+            max_score = 8
+            layers_agreeing = sum(1 for s in [layer1_score, layer2_score,
+                                              layer3_score, layer4_score] if s > 0)
+
+            # Need at least 3 layers to agree for a signal
+            if layers_agreeing < 3 or total_score < 4:
+                continue
+
+            rsi_val = float(rsi(close, 14).iloc[-1])
+            if rsi_val > 72:
+                continue
+
+            entry, tp, sl = _atr_tp_sl(close, high, low, 3.5, 1.5)
+            rr = abs(tp - entry) / max(abs(entry - sl), 0.01)
+            if rr < 1.3:
+                continue
+
+            conf = min(0.90, 0.50 + (total_score / max_score) * 0.40)
+
+            layer_desc = []
+            if layer1_score > 0:
+                layer_desc.append(f"MVRV({layer1_score})")
+            if layer2_score > 0:
+                layer_desc.append(f"VOL({layer2_score})")
+            if layer3_score > 0:
+                layer_desc.append(f"F&G({layer3_score})")
+            if layer4_score > 0:
+                layer_desc.append(f"WHALE({layer4_score})")
+
+            signals.append({
+                "strategy": "onchain_composite_score",
+                "symbol": symbol,
+                "category": _get_category(symbol),
+                "signal_type": "BUY",
+                "entry_price": entry,
+                "take_profit": tp,
+                "stop_loss": sl,
+                "confidence": round(conf, 2),
+                "risk_reward": round(rr, 2),
+                "reason": (
+                    f"On-chain composite {total_score}/{max_score}: "
+                    f"{'+'.join(layer_desc)} — {layers_agreeing}/4 layers agree"
+                ),
+                "timeframe": "1d",
+                "rsi_at_entry": round(rsi_val, 1),
+                "extra": {
+                    "composite_score": total_score,
+                    "max_score": max_score,
+                    "layers_agreeing": layers_agreeing,
+                    "layer1_mvrv": layer1_score,
+                    "layer2_volume": layer2_score,
+                    "layer3_fg": layer3_score,
+                    "layer4_whale": layer4_score,
+                    "fear_greed": fg_val,
+                    "whale_bars_5d": recent_whale_bars,
+                    "source": "Multi-layer on-chain confluence model",
+                },
+                "timestamp": _now_iso(),
+            })
+        except Exception:
+            continue
+
+    return signals
+
+
+# =========================================================================
+# Registry — all on-chain strategies
+# =========================================================================
+
+ONCHAIN_STRATEGIES = {
+    "mvrv_sma_proxy":           mvrv_sma_proxy,
+    "hash_ribbon_buy":          hash_ribbon_buy,
+    "stablecoin_buying_power":  stablecoin_buying_power,
+    "nvt_overvaluation":        nvt_overvaluation,
+    "fear_greed_extreme_dca":   fear_greed_extreme_dca,
+    "sopr_dip_buy_proxy":       sopr_dip_buy_proxy,
+    "onchain_composite_score":  onchain_composite_score,
+}

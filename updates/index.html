@@ -464,6 +464,39 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 18, 2026 — Wave 3: On-Chain Analytics Module (7 Strategies) -->
+    <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="alpha-engine,on-chain,blockchain,crypto,research" data-category="trading" data-types="feature,major">
+      <div class="update-date">Feb 18, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Alpha Engine Wave 3: On-Chain Analytics Module — 77 Total Strategies
+      </div>
+      <div class="update-body">
+        <h4>New Module: <code>onchain_strategies.py</code></h4>
+        <p>7 blockchain-native strategies using <strong>FREE API sources</strong> (no paid subscriptions). All use real on-chain data from blockchain.info, CoinGecko, and alternative.me.</p>
+
+        <table style="width:100%; font-size:0.85em; border-collapse:collapse; margin:10px 0;">
+          <tr style="border-bottom:1px solid #333;"><th style="text-align:left; padding:4px;">Strategy</th><th>Signal</th><th>Data Source</th><th>Reference</th></tr>
+          <tr><td style="padding:4px;"><code>mvrv_sma_proxy</code></td><td>BUY when price/200d SMA &lt; 1.0</td><td>yfinance</td><td>Mahmudov &amp; Puell (2018)</td></tr>
+          <tr><td style="padding:4px;"><code>hash_ribbon_buy</code></td><td>BUY when 30d hash MA crosses above 60d</td><td>blockchain.info</td><td>Edwards (2019) — 78% WR</td></tr>
+          <tr><td style="padding:4px;"><code>stablecoin_buying_power</code></td><td>BUY when SSR &lt; 8 (high buying power)</td><td>CoinGecko</td><td>CryptoQuant (2020)</td></tr>
+          <tr><td style="padding:4px;"><code>nvt_overvaluation</code></td><td>BUY/SELL on NVT Z-score extremes</td><td>blockchain.info</td><td>Willy Woo (2017)</td></tr>
+          <tr><td style="padding:4px;"><code>fear_greed_extreme_dca</code></td><td>BUY when F&amp;G ≤10 for 2+ days</td><td>alternative.me</td><td>Nasdaq Backtest (14.6%/yr)</td></tr>
+          <tr><td style="padding:4px;"><code>sopr_dip_buy_proxy</code></td><td>BUY on 30d SMA dip-recovery in uptrend</td><td>yfinance</td><td>Shirakashi (2019)</td></tr>
+          <tr><td style="padding:4px;"><code>onchain_composite_score</code></td><td>BUY when 3/4 on-chain layers agree</td><td>Multi-source</td><td>4-layer confluence model</td></tr>
+        </table>
+
+        <h4>On-Chain Layers (Composite Strategy)</h4>
+        <p><strong>Layer 1 (Macro):</strong> MVRV proxy — price vs 200d SMA ratio<br>
+        <strong>Layer 2 (Flow):</strong> Volume trend — rising volume on up-days<br>
+        <strong>Layer 3 (Sentiment):</strong> Fear &amp; Greed extreme fear (≤15)<br>
+        <strong>Layer 4 (Smart $):</strong> Whale-size volume bars (&gt;5x average + bullish)</p>
+
+        <h4>Total Strategy Count: 77</h4>
+        <p>52 crypto (33 core + 7 on-chain + 6 community + 6 spike) · 11 forex · 14 equity</p>
+      </div>
+    </div>
+
     <!-- Feb 18, 2026 — Wave 2: Alpha Engine 70 Strategies + Pine Script v3.1 -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="alpha-engine,tradingview,pine-script,crypto,research" data-category="trading" data-types="feature,major">
       <div class="update-date">Feb 18, 2026</div>

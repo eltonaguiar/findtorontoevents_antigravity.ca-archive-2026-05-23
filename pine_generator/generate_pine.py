@@ -27,7 +27,7 @@ OUTPUT_PINE = Path(__file__).resolve().parent / "output" / "eltons_predictions.p
 OUTPUT_VERSION = Path(__file__).resolve().parent / "output" / "version.json"
 
 # ---------------------------------------------------------------------------
-# Strategy definitions (index 0-9)
+# Strategy definitions (index 0-11)
 # ---------------------------------------------------------------------------
 STRATEGY_NAMES = [
     "Connors RSI-2",
@@ -340,7 +340,7 @@ def write_outputs(
     version_payload = {
         "version": version,
         "generated_at": generated_date,
-        "strategy_count": 10,
+        "strategy_count": len(STRATEGY_NAMES),
         "rankings": [
             {
                 "rank": rank + 1,

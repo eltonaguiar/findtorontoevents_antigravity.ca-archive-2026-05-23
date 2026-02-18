@@ -1,7 +1,7 @@
 """
 ALPHA_ENGINE — Crypto Strategies
 ==================================
-33 signature-specific strategies for crypto assets.
+40 signature-specific strategies for crypto assets.
 Each strategy returns a list of signal dicts with BUY/SELL, TP, SL.
 
 Strategies are tuned per-asset where possible (BTC gets different Ichimoku
@@ -18,6 +18,10 @@ Strategies 24-33: Wave 2 — Millionaire Trader / Quant / SMC
                   OI+Funding Squeeze, Liquidation Cascade, Cross-Sectional
                   Momentum, ATR Volatility Breakout, Whale Accumulation,
                   Multi-TF EMA Stack, RSI+MACD Confluence)
+Strategies 34-40: Wave 3 — On-Chain Analytics (from onchain_strategies.py)
+                  (MVRV SMA Proxy, Hash Ribbon Buy, Stablecoin Buying Power,
+                  NVT Overvaluation, Fear&Greed Extreme DCA, SOPR Dip-Buy
+                  Proxy, On-Chain Composite Score)
 
 References cited inline per strategy.
 """
@@ -3344,5 +3348,12 @@ CRYPTO_STRATEGIES = {
 try:
     from spike_predictor import SPIKE_STRATEGIES as _SPIKE
     CRYPTO_STRATEGIES.update(_SPIKE)
+except ImportError:
+    pass
+
+# Merge on-chain strategies (MVRV, Hash Ribbons, NVT, SSR, SOPR, F&G DCA)
+try:
+    from onchain_strategies import ONCHAIN_STRATEGIES
+    CRYPTO_STRATEGIES.update(ONCHAIN_STRATEGIES)
 except ImportError:
     pass
