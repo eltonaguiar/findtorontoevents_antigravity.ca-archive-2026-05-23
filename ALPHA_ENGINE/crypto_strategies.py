@@ -1,7 +1,7 @@
 """
 ALPHA_ENGINE — Crypto Strategies
 ==================================
-43 signature-specific strategies for crypto assets.
+47 signature-specific strategies for crypto assets.
 Each strategy returns a list of signal dicts with BUY/SELL, TP, SL.
 
 Strategies are tuned per-asset where possible (BTC gets different Ichimoku
@@ -22,6 +22,9 @@ Strategies 34-43: Wave 3 — On-Chain & Macro (from onchain_strategies.py)
                   (MVRV SMA Proxy, Hash Ribbon, SSR, NVT, F&G Extreme DCA,
                   SOPR Proxy, Composite Score, Hayes Liquidity Index,
                   Pentoshi HTF Structure, Funding Rate Arbitrage)
+Strategies 44-47: Wave 4 — Quant/Academic (from quant_strategies.py)
+                  (TSMOM 28d, Cointegrated Pairs, Blended Momentum+MR,
+                  OI Price Divergence)
 
 References cited inline per strategy.
 """
@@ -3351,9 +3354,16 @@ try:
 except ImportError:
     pass
 
-# Merge on-chain strategies (MVRV, Hash Ribbons, NVT, SSR, SOPR, F&G DCA)
+# Merge on-chain strategies (MVRV, Hash Ribbons, NVT, SSR, SOPR, F&G DCA, Hayes, Pentoshi)
 try:
     from onchain_strategies import ONCHAIN_STRATEGIES
     CRYPTO_STRATEGIES.update(ONCHAIN_STRATEGIES)
+except ImportError:
+    pass
+
+# Merge quant strategies (TSMOM, Cointegrated Pairs, Blended Momentum, OI Divergence)
+try:
+    from quant_strategies import QUANT_STRATEGIES
+    CRYPTO_STRATEGIES.update(QUANT_STRATEGIES)
 except ImportError:
     pass
