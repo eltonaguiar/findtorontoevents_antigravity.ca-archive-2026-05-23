@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'alpha_engine/live_dashboard.html'
+      - 'ALPHA_ENGINE/live_dashboard.html'
       - '.github/workflows/deploy-alpha-dashboard.yml'
   workflow_dispatch:
 
@@ -20,47 +21,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Deploy to torontoevent.net via FTP
-        continue-on-error: true
-        env:
-          FTP_HOST: ${{ secrets.TORONTOEVENT_FTP_HOST }}
-          FTP_USER: ${{ secrets.TORONTOEVENT_FTP_USER }}
-          FTP_PASS: ${{ secrets.TORONTOEVENT_FTP_PASS }}
+      - name: Find dashboard file (case-insensitive)
+        id: findfile
         run: |
-          python3 - <<'PYEOF'
-          import ftplib, os, sys
-          from pathlib import Path
-
-          host = os.environ.get("FTP_HOST", "")
-          user = os.environ.get("FTP_USER", "")
-          pwd  = os.environ.get("FTP_PASS", "")
-
-          if not all([host, user, pwd]):
-              print("⚠️  torontoevent.net FTP credentials not set, skipping")
-              sys.exit(0)
-
-          src = Path("alpha_engine/live_dashboard.html")
-          print(f"🔌 Connecting to {host} (torontoevent.net) timeout=30s...")
-          try:
-              ftp = ftplib.FTP(host, timeout=30)
-              ftp.login(user, pwd)
-              print("✅ Connected")
-
-              try:
-                  ftp.mkd("alpha")
-              except Exception:
-                  pass  # Already exists
-
-              ftp.cwd("alpha")
-              with open(src, "rb") as f:
-                  ftp.storbinary("STOR index.html", f)
-
-              ftp.quit()
-              print("✅ Deployed to torontoevent.net/alpha/")
-          except Exception as e:
-              print(f"❌ torontoevent.net FTP failed: {e}")
-              sys.exit(1)
-          PYEOF
+          DASH=$(find . -iname "live_dashboard.html" | head -1)
+          if [ -z "$DASH" ]; then
+            echo "❌ live_dashboard.html not found in repo"
+            exit 1
+          fi
+          echo "Found: $DASH"
+          cp "$DASH" /tmp/live_dashboard.html
+          echo "size=$(stat -c%s /tmp/live_dashboard.html) bytes"
 
       - name: Deploy to findtorontoevents.ca (50webs) via FTP
         continue-on-error: true
@@ -81,7 +52,7 @@ jobs:
               print("⚠️  findtorontoevents.ca FTP credentials not set, skipping")
               sys.exit(0)
 
-          src = Path("alpha_engine/live_dashboard.html")
+          src = Path("/tmp/live_dashboard.html")
           SITE_ROOT = "findtorontoevents.ca"
 
           print(f"🔌 Connecting to {host} (findtorontoevents.ca) timeout=30s...")
@@ -98,17 +69,64 @@ jobs:
 
               try:
                   ftp.mkd("alpha")
+                  print("  Created /alpha/ directory")
               except Exception:
-                  pass  # Already exists
+                  print("  /alpha/ directory already exists")
 
               ftp.cwd("alpha")
               with open(src, "rb") as f:
                   ftp.storbinary("STOR index.html", f)
+              print(f"✅ Uploaded index.html ({src.stat().st_size} bytes)")
 
               ftp.quit()
-              print("✅ Deployed to findtorontoevents.ca/alpha/")
+              print("✅ findtorontoevents.ca/alpha/ deployed")
           except Exception as e:
               print(f"❌ findtorontoevents.ca FTP failed: {e}")
+              sys.exit(1)
+          PYEOF
+
+      - name: Deploy to torontoevent.net via FTP
+        continue-on-error: true
+        env:
+          FTP_HOST: ${{ secrets.TORONTOEVENT_FTP_HOST }}
+          FTP_USER: ${{ secrets.TORONTOEVENT_FTP_USER }}
+          FTP_PASS: ${{ secrets.TORONTOEVENT_FTP_PASS }}
+        run: |
+          python3 - <<'PYEOF'
+          import ftplib, os, sys
+          from pathlib import Path
+
+          host = os.environ.get("FTP_HOST", "")
+          user = os.environ.get("FTP_USER", "")
+          pwd  = os.environ.get("FTP_PASS", "")
+
+          if not all([host, user, pwd]):
+              print("⚠️  torontoevent.net FTP credentials not set, skipping")
+              sys.exit(0)
+
+          src = Path("/tmp/live_dashboard.html")
+
+          print(f"🔌 Connecting to {host} (torontoevent.net) timeout=30s...")
+          try:
+              ftp = ftplib.FTP(host, timeout=30)
+              ftp.login(user, pwd)
+              print("✅ Connected")
+
+              try:
+                  ftp.mkd("alpha")
+                  print("  Created /alpha/ directory")
+              except Exception:
+                  print("  /alpha/ directory already exists")
+
+              ftp.cwd("alpha")
+              with open(src, "rb") as f:
+                  ftp.storbinary("STOR index.html", f)
+              print(f"✅ Uploaded index.html ({src.stat().st_size} bytes)")
+
+              ftp.quit()
+              print("✅ torontoevent.net/alpha/ deployed")
+          except Exception as e:
+              print(f"❌ torontoevent.net FTP failed: {e}")
               sys.exit(1)
           PYEOF
 
@@ -117,23 +135,11 @@ jobs:
         run: |
           sleep 8
           echo "=== Checking live URLs ==="
-          s1=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 "https://torontoevent.net/alpha/")
-          s2=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 "https://findtorontoevents.ca/alpha/")
-          echo "torontoevent.net/alpha/:      $s1"
-          echo "findtorontoevents.ca/alpha/:  $s2"
-          [ "$s1" = "200" ] && echo "✅ torontoevent.net LIVE" || echo "⚠️  torontoevent.net: $s1"
-          [ "$s2" = "200" ] && echo "✅ findtorontoevents.ca LIVE" || echo "⚠️  findtorontoevents.ca: $s2"
+          s1=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 "https://findtorontoevents.ca/alpha/")
+          s2=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 "https://torontoevent.net/alpha/")
+          echo "findtorontoevents.ca/alpha/:  $s1"
+          echo "torontoevent.net/alpha/:      $s2"
+          [ "$s1" = "200" ] && echo "✅ findtorontoevents.ca LIVE" || echo "⚠️  findtorontoevents.ca: $s1"
+          [ "$s2" = "200" ] && echo "✅ torontoevent.net LIVE" || echo "⚠️  torontoevent.net: $s2"
+          # Fail only if BOTH are dead
           [ "$s1" = "200" ] || [ "$s2" = "200" ] || { echo "❌ BOTH DEAD"; exit 1; }
-
-      - name: Summary
-        if: always()
-        run: |
-          echo "## Alpha Engine Dashboard Deploy" >> $GITHUB_STEP_SUMMARY
-          echo "| Site | URL | Status |" >> $GITHUB_STEP_SUMMARY
-          echo "|---|---|---|" >> $GITHUB_STEP_SUMMARY
-          s1=$(curl -o /dev/null -s -w "%{http_code}" --max-time 10 "https://torontoevent.net/alpha/")
-          s2=$(curl -o /dev/null -s -w "%{http_code}" --max-time 10 "https://findtorontoevents.ca/alpha/")
-          echo "| torontoevent.net | https://torontoevent.net/alpha/ | $s1 |" >> $GITHUB_STEP_SUMMARY
-          echo "| findtorontoevents.ca | https://findtorontoevents.ca/alpha/ | $s2 |" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Deployed: $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY

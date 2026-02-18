@@ -464,6 +464,54 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 18, 2026 — Elton's Predictions TradingView Indicator -->
+    <div class="update-entry" style="--dot-color: #00d4ff;" data-tags="tradingview,pine-script,alpha-engine,kimi" data-category="trading" data-types="feature,major">
+      <div class="update-date">Feb 18, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Elton's Predictions — TradingView Indicator v1.0.0 [10 Strategies]
+      </div>
+      <div class="update-body">
+        <h4>Custom TradingView Indicator Powered by Alpha Engine + KIMI</h4>
+        <p>Built a complete Pine Script v5 indicator that implements our <strong>top 10 proven strategies</strong> natively in TradingView, with a Python auto-generator that keeps it updated as new results come in.</p>
+
+        <h4>10 Strategies Ranked by Proven Performance</h4>
+        <table>
+          <tr><th>Rank</th><th>Strategy</th><th>Win Rate</th><th>Sharpe</th><th>p-value</th><th>Timeframe</th></tr>
+          <tr><td>#1</td><td><code>Connors RSI-2</code></td><td>75.7%</td><td>4.84</td><td>6e-06</td><td>Daily</td></tr>
+          <tr><td>#2</td><td><code>VIX Spike Reversal</code></td><td>72.0%</td><td>6.20</td><td>0.022</td><td>Daily</td></tr>
+          <tr><td>#3</td><td><code>MACD Momentum</code></td><td>65.0%</td><td>1.80</td><td>0.021</td><td>5m-1H</td></tr>
+          <tr><td>#4</td><td><code>VWAP Reversion</code></td><td>60.0%</td><td>3.48</td><td>N/A</td><td>Intraday</td></tr>
+          <tr><td>#5</td><td><code>Multi-Strategy Consensus</code></td><td>70.0%</td><td>2.00</td><td>N/A</td><td>Multi</td></tr>
+          <tr><td>#6-10</td><td><code>EMA Cross, Ichimoku, Bollinger, Supertrend, RSI Div</code></td><td>55-62%</td><td>0.9-1.5</td><td>—</td><td>Various</td></tr>
+        </table>
+
+        <h4>Key Features</h4>
+        <ul>
+          <li><strong>Strategy Selector</strong> — dropdown to pick any of 10 strategies</li>
+          <li><strong>Backtest vs Forward-Test toggle</strong> — see historical proof or live results</li>
+          <li><strong>Performance Dashboard</strong> — WR%, Sharpe, p-value, trades, methodology for each strategy</li>
+          <li><strong>BUY/SELL Signals</strong> with confidence scores + ATR-based TP/SL boxes</li>
+          <li><strong>Multi-Strategy Consensus</strong> — fires when 3+ strategies agree</li>
+          <li><strong>Visual Overlays</strong> — Supertrend trail, Ichimoku cloud, Bollinger/KC, VWAP bands, EMA lines</li>
+          <li><strong>Reversal Zones</strong> — SuperSmoother mean reversion channel</li>
+          <li><strong>MACD Candle Coloring</strong> — Confirmation or Contrarian gradient</li>
+          <li><strong>TradingView Alerts</strong> — BUY/SELL alert conditions built-in</li>
+        </ul>
+
+        <h4>Auto-Generator Pipeline</h4>
+        <ul>
+          <li><code>pine_generator/generate_pine.py</code> — reads backtest JSONs, ranks strategies, generates Pine Script</li>
+          <li><code>pine_generator/templates/base.pine</code> — 745-line template with placeholder tokens</li>
+          <li>GitHub Actions (<code>pine-generator.yml</code>) auto-regenerates after each Alpha Engine scan</li>
+          <li>Version tracking via <code>version.json</code> — auto-increments patch on each generation</li>
+        </ul>
+
+        <h4>Architecture</h4>
+        <p>Pine Script v5 cannot make HTTP requests, so all performance stats are <strong>embedded as literals</strong> by the Python generator. The composite ranking formula: <code>WR * Sharpe * significance_bonus * log10(1/p_value)</code></p>
+      </div>
+    </div>
+
     <!-- Feb 18, 2026 — NaN Guard + Live Dashboard + Configurable Duration Challenge -->
     <div class="update-entry" style="--dot-color: #22c55e;"
       data-tags="alpha-engine,nan-fix,dashboard,live-challenge,duration,equity,market-hours"
