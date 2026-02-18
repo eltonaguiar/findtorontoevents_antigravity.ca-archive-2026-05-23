@@ -23,8 +23,12 @@ if (empty($query)) {
 }
 
 if ($type === 'youtube') {
-    // PRIMARY: Scrape YouTube search page directly (server-side, no CORS, no API key)
-    $result = searchYouTubeScrape($query);
+    // PRIMARY: YouTube InnerTube API (internal JSON API — no HTML parsing, most reliable)
+    $result = searchYouTubeInnerTube($query);
+    // Fallback: Scrape YouTube search page with consent cookie bypass
+    if (!$result['success']) {
+        $result = searchYouTubeScrape($query);
+    }
     // Fallback: Piped/Invidious proxies
     if (!$result['success']) {
         $result = searchYouTube($query);
@@ -64,48 +68,59 @@ function curlGet($url, $timeout = 10) {
     return false;
 }
 
-// PRIMARY: Scrape YouTube search results HTML page (no API key, no CORS issues server-side)
-function searchYouTubeScrape($query) {
-    $url = 'https://www.youtube.com/results?search_query=' . urlencode($query) . '&sp=EgIQAQ%253D%253D';
+// PRIMARY: YouTube InnerTube API — YouTube's internal JSON API
+// No HTML parsing needed, no consent page issues, returns structured JSON
+function searchYouTubeInnerTube($query) {
+    // This is YouTube's public InnerTube API key (embedded in youtube.com JS)
+    $url = 'https://www.youtube.com/youtubei/v1/search?key=AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8';
+    $body = json_encode(array(
+        'context' => array(
+            'client' => array(
+                'clientName' => 'WEB',
+                'clientVersion' => '2.20240101.00.00',
+                'hl' => 'en',
+                'gl' => 'US'
+            )
+        ),
+        'query' => $query
+    ));
+
     $ch = curl_init();
     curl_setopt($ch, CURLOPT_URL, $url);
+    curl_setopt($ch, CURLOPT_POST, true);
+    curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_TIMEOUT, 12);
     curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
-    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
     curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-    curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
     curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-        'Accept-Language: en-US,en;q=0.9',
-        'Accept: text/html,application/xhtml+xml'
+        'Content-Type: application/json',
+        'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Origin: https://www.youtube.com',
+        'Referer: https://www.youtube.com/'
     ));
     $response = curl_exec($ch);
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
 
     if (!$response || $httpCode < 200 || $httpCode >= 400) {
-        return array('success' => false, 'error' => 'YouTube page fetch failed (HTTP ' . $httpCode . ')');
+        return array('success' => false, 'error' => 'InnerTube API failed (HTTP ' . $httpCode . ')');
     }
 
-    // Extract ytInitialData JSON from the HTML
-    $jsonData = null;
-    if (preg_match('/var\s+ytInitialData\s*=\s*(\{.+?\});\s*<\/script>/s', $response, $match)) {
-        $jsonData = json_decode($match[1], true);
-    }
-    // Fallback pattern
-    if (!$jsonData && preg_match('/ytInitialData["\']?\s*\]\s*=\s*(\{.+?\});\s*/s', $response, $match)) {
-        $jsonData = json_decode($match[1], true);
-    }
-
+    $jsonData = json_decode($response, true);
     if (!$jsonData) {
-        return array('success' => false, 'error' => 'Could not parse YouTube search data');
+        return array('success' => false, 'error' => 'InnerTube JSON parse failed');
     }
 
-    // Navigate the nested JSON to find video results
+    return parseYouTubeSearchData($jsonData, 'youtube_innertube');
+}
+
+// Shared parser for YouTube search JSON (works with both InnerTube API and HTML-scraped ytInitialData)
+function parseYouTubeSearchData($jsonData, $source) {
     $results = array();
     $contents = null;
 
-    // Path: contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents[0].itemSectionRenderer.contents
+    // Path: contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents[].itemSectionRenderer.contents
     if (isset($jsonData['contents']['twoColumnSearchResultsRenderer']['primaryContents']['sectionListRenderer']['contents'])) {
         $sections = $jsonData['contents']['twoColumnSearchResultsRenderer']['primaryContents']['sectionListRenderer']['contents'];
         foreach ($sections as $section) {
@@ -117,7 +132,7 @@ function searchYouTubeScrape($query) {
     }
 
     if (!$contents) {
-        return array('success' => false, 'error' => 'No search results found in YouTube page data');
+        return array('success' => false, 'error' => 'No search results in YouTube data structure');
     }
 
     foreach ($contents as $item) {
@@ -180,11 +195,56 @@ function searchYouTubeScrape($query) {
             'success' => true,
             'results' => $results,
             'total_results' => count($results),
-            'source' => 'youtube'
+            'source' => $source
         );
     }
 
-    return array('success' => false, 'error' => 'No video results parsed from YouTube page');
+    return array('success' => false, 'error' => 'No video results parsed from YouTube data');
+}
+
+// FALLBACK: Scrape YouTube search results HTML with consent cookie bypass
+function searchYouTubeScrape($query) {
+    $url = 'https://www.youtube.com/results?search_query=' . urlencode($query) . '&sp=EgIQAQ%3D%3D&hl=en&gl=US';
+    $ch = curl_init();
+    curl_setopt($ch, CURLOPT_URL, $url);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 12);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+    curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+        'Accept-Language: en-US,en;q=0.9',
+        'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+    ));
+    // Consent cookie bypasses GDPR consent page that blocks server-side requests
+    curl_setopt($ch, CURLOPT_COOKIE, 'CONSENT=PENDING+987; SOCS=CAISNQgDEitib3FfaWRlbnRpdHlmcm9udGVuZHVpc2VydmVyXzIwMjMxMTE0LjA3X3AxGgJlbiACGgYIgJnsBhAB');
+    $response = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if (!$response || $httpCode < 200 || $httpCode >= 400) {
+        return array('success' => false, 'error' => 'YouTube page fetch failed (HTTP ' . $httpCode . ')');
+    }
+
+    // Extract ytInitialData JSON from the HTML
+    $jsonData = null;
+    if (preg_match('/var\s+ytInitialData\s*=\s*(\{.+?\});\s*<\/script>/s', $response, $match)) {
+        $jsonData = json_decode($match[1], true);
+    }
+    // Fallback patterns for different YouTube page formats
+    if (!$jsonData && preg_match('/ytInitialData\s*=\s*(\{.+?\});\s*/s', $response, $match)) {
+        $jsonData = json_decode($match[1], true);
+    }
+    if (!$jsonData && preg_match('/window\["ytInitialData"\]\s*=\s*(\{.+?\});\s*/s', $response, $match)) {
+        $jsonData = json_decode($match[1], true);
+    }
+
+    if (!$jsonData) {
+        return array('success' => false, 'error' => 'Could not parse YouTube search data from HTML');
+    }
+
+    return parseYouTubeSearchData($jsonData, 'youtube_scrape');
 }
 
 function searchYouTube($query) {
