@@ -519,27 +519,39 @@
             top: 8px;
             right: 8px;
             z-index: 10;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        .movie-card:hover .movie-card-actions {
+            opacity: 1;
         }
 
         .movie-card-add-queue {
-            background: rgba(0, 0, 0, 0.8);
+            background: rgba(0, 0, 0, 0.85);
             backdrop-filter: blur(8px);
-            border: 1px solid rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(245, 158, 11, 0.5);
             border-radius: 50%;
             width: 36px;
             height: 36px;
             display: flex;
             align-items: center;
             justify-content: center;
-            color: white;
+            color: #fbbf24;
             font-size: 18px;
             cursor: pointer;
             transition: all 0.2s;
         }
 
         .movie-card-add-queue:hover {
-            background: rgba(0, 0, 0, 0.95);
-            transform: scale(1.1);
+            background: rgba(245, 158, 11, 0.3);
+            transform: scale(1.15);
+            border-color: #fbbf24;
+        }
+        .movie-card-add-queue.queued {
+            background: rgba(34, 197, 94, 0.3);
+            border-color: rgba(34, 197, 94, 0.6);
+            color: #4ade80;
+            pointer-events: none;
         }
 
         .movie-card:hover {
@@ -3033,7 +3045,23 @@
                 } catch(e) { console.log('[freestyle] Invidious failed: ' + invHosts[j] + ' — ' + e.message); continue; }
             }
 
-            console.log('[freestyle] All YouTube search instances failed — falling back to local DB');
+            // Fallback: try Dailymotion API (free, CORS-enabled, no key required)
+            try {
+                console.log('[freestyle] Trying Dailymotion API...');
+                var dmResp = await fetch('https://api.dailymotion.com/videos?search=' + encodeURIComponent(query) + '&fields=id,title,description,thumbnail_url,duration,owner.screenname,views_total&limit=20&sort=relevance', { signal: AbortSignal.timeout(6000) });
+                if (dmResp.ok) {
+                    var dmData = await dmResp.json();
+                    if (dmData && dmData.list && dmData.list.length > 0) {
+                        var dmResults = parseDailymotionResults(dmData.list);
+                        if (dmResults.length > 0) {
+                            console.log('[freestyle] Dailymotion success: ' + dmResults.length + ' results');
+                            return { success: true, results: dmResults, total_results: dmResults.length, source: 'dailymotion' };
+                        }
+                    }
+                }
+            } catch(dmErr) { console.log('[freestyle] Dailymotion failed: ' + dmErr.message); }
+
+            console.log('[freestyle] All search APIs failed — falling back to local DB');
             return null;
         }
 
@@ -3078,6 +3106,29 @@
                     _channel: item.author || '',
                     _duration: dur,
                     _views: item.viewCount ? item.viewCount.toLocaleString() + ' views' : ''
+                });
+            });
+            return results;
+        }
+
+        function parseDailymotionResults(items) {
+            var results = [];
+            items.forEach(function(item) {
+                if (!item.id) return;
+                var dur = '';
+                if (item.duration > 0) {
+                    dur = Math.floor(item.duration / 60) + ':' + String(item.duration % 60).padStart(2, '0');
+                }
+                results.push({
+                    title: item.title || 'Untitled',
+                    description: item.description || '',
+                    trailer_id: item.id,
+                    thumbnail: item.thumbnail_url || ('https://www.dailymotion.com/thumbnail/video/' + item.id),
+                    _isDailymotion: true,
+                    _isYouTube: false,
+                    _channel: (item['owner.screenname'] || ''),
+                    _duration: dur,
+                    _views: item.views_total ? item.views_total.toLocaleString() + ' views' : ''
                 });
             });
             return results;
@@ -3213,9 +3264,16 @@
                     return;
                 }
 
+                var isDailymotion = data.source === 'dailymotion';
                 var isLocalDB = data.source === 'local_database';
-                var sourceLabel = isLocalDB ? 'Our Library' : (isYouTube ? 'YouTube' : 'TMDB');
+                var sourceLabel = isDailymotion ? 'Dailymotion' : (isLocalDB ? 'Our Library' : (isYouTube ? 'YouTube' : 'TMDB'));
                 let html = '';
+                // Show notice when using Dailymotion
+                if (isDailymotion) {
+                    html += '<div style="background:rgba(0,98,255,0.15);border:1px solid rgba(0,98,255,0.3);border-radius:10px;padding:12px 16px;margin-bottom:16px;text-align:center;">' +
+                        '<div style="font-size:13px;color:rgba(255,255,255,0.7);">YouTube search is temporarily down. Showing results from <strong>Dailymotion</strong> instead.</div>' +
+                        '</div>';
+                }
                 // Show notice + YouTube button when falling back to local DB
                 if (isLocalDB) {
                     html += '<div style="background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);border-radius:10px;padding:12px 16px;margin-bottom:16px;text-align:center;">' +
@@ -3228,14 +3286,20 @@
 
                 freestyleResults.forEach((item, i) => {
                     const isYt = item._isYouTube;
-                    const videoId = isYt ? item.trailer_id : item.trailer_id;
-                    const thumb = videoId
-                        ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`
-                        : (item.backdrop || item.thumbnail || '');
+                    const isDm = item._isDailymotion;
+                    const videoId = item.trailer_id;
+                    const thumb = isDm
+                        ? (item.thumbnail || '')
+                        : (isYt && videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : (item.backdrop || item.thumbnail || ''));
                     const hasTrailer = !!videoId;
 
                     let badgeHtml;
-                    if (isYt) {
+                    if (isDm) {
+                        badgeHtml = `<span style="background:#0062ff;color:#fff;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700;">Dailymotion</span>`;
+                        if (item._channel) {
+                            badgeHtml += `<span style="color:rgba(255,255,255,0.4); font-size:11px;">${escapeHtml(item._channel)}</span>`;
+                        }
+                    } else if (isYt) {
                         badgeHtml = `<span class="yt-badge">YouTube</span>`;
                         if (item._channel) {
                             badgeHtml += `<span style="color:rgba(255,255,255,0.4); font-size:11px;">${escapeHtml(item._channel)}</span>`;
@@ -3292,6 +3356,7 @@
                 thumbnail: item.thumbnail,
                 _isFreestyle: true,
                 _isYouTube: item._isYouTube || false,
+                _isDailymotion: item._isDailymotion || false,
                 _channel: item._channel || ''
             };
         }
@@ -4029,7 +4094,7 @@
                 return `
                 <div class="movie-card" style="${cardStyle}">
                     <div class="movie-card-actions">
-                        <button class="movie-card-add-queue" onclick="event.stopPropagation(); addToQueueFromBrowseFiltered(${movie.id});" title="Add to Queue">\u2795</button>
+                        <button class="movie-card-add-queue${myQueue.find(m => String(m.id) === String(movie.id)) ? ' queued' : ''}" onclick="event.stopPropagation(); addToQueueFromBrowseFiltered(${movie.id}, this);" title="Add to Queue">${myQueue.find(m => String(m.id) === String(movie.id)) ? '✓' : '➕'}</button>
                     </div>
                     <div ${clickHandler} style="${cursorStyle} position: relative;">
                         <img src="${movie.thumbnail || 'https://placehold.co/200x300/1a1a1a/666?text=' + encodeURIComponent(movie.title)}" alt="${escapeHtml(movie.title)}" onerror="this.src='https://placehold.co/200x300/1a1a1a/666?text=No+Image'" style="${imgStyle}">
@@ -4343,20 +4408,24 @@
             });
         }
 
-        function addToQueueFromBrowseFiltered(movieId) {
-            const movie = browseFilteredMovies.find(m => m.id == movieId);
+        function addToQueueFromBrowseFiltered(movieId, btnEl) {
+            const movie = browseFilteredMovies.find(m => m.id == movieId) || allMovies.find(m => m.id == movieId);
 
-            if (movie && !myQueue.find(m => m.id == movie.id)) {
+            if (movie && !myQueue.find(m => String(m.id) === String(movie.id))) {
                 myQueue.push(movie);
                 localStorage.setItem('movieQueue', JSON.stringify(myQueue));
                 document.getElementById('queueCount').textContent = myQueue.length;
-                showToast('\u2705 Added "' + movie.title + '" to queue', 'success');
+                showToast('Added "' + movie.title + '" to queue', 'success');
+
+                // Visual feedback on the button
+                if (btnEl) { btnEl.textContent = '✓'; btnEl.classList.add('queued'); }
 
                 if (document.getElementById('queuePanel').classList.contains('active')) {
                     renderQueue();
                 }
             } else if (movie) {
                 showToast('Already in queue!', 'warning');
+                if (btnEl) { btnEl.textContent = '✓'; btnEl.classList.add('queued'); }
             }
         }
 
@@ -4449,8 +4518,14 @@
                 if (iframe) {
                     // Start muted for autoplay, then unmute if user previously enabled sound
                     var muteParam = userEnabledSound ? 0 : 1;
-                    iframe.src = 'https://www.youtube.com/embed/' + movie.trailer_id +
-                        '?autoplay=1&mute=' + muteParam + '&controls=1&playsinline=1&loop=0&modestbranding=1&rel=0&enablejsapi=1';
+                    if (movie._isDailymotion) {
+                        iframe.src = 'https://www.dailymotion.com/embed/video/' + movie.trailer_id +
+                            '?autoplay=1&mute=' + muteParam + '&quality=auto&ui-start-screen-info=0';
+                        iframe.setAttribute('data-platform', 'dailymotion');
+                    } else {
+                        iframe.src = 'https://www.youtube.com/embed/' + movie.trailer_id +
+                            '?autoplay=1&mute=' + muteParam + '&controls=1&playsinline=1&loop=0&modestbranding=1&rel=0&enablejsapi=1';
+                    }
 
                     // Track mute state for this video
                     videoMuteStates[index] = !userEnabledSound;
@@ -4550,63 +4625,119 @@
             const queueContent = document.getElementById('queueContent');
             const upNextSection = document.getElementById('queueUpNext');
             const upNextContent = document.getElementById('queueUpNextContent');
+
+            // Get current scroll position
+            var currentIdx = _currentlyPlaying !== null ? parseInt(_currentlyPlaying) : Math.floor(document.getElementById('container').scrollTop / window.innerHeight);
+            var nowPlaying = filteredMovies[currentIdx];
+            var nowPlayingId = nowPlaying ? nowPlaying.id : null;
+
+            // Build auto-queue: next 10 videos from current scroll position
+            var autoQueue = [];
+            for (var a = currentIdx + 1; a < Math.min(currentIdx + 11, filteredMovies.length); a++) {
+                if (filteredMovies[a] && filteredMovies[a].trailer_id) {
+                    autoQueue.push({ movie: filteredMovies[a], feedIndex: a });
+                }
+            }
+
+            // Update count to show manual queue size
             document.getElementById('queueCount').textContent = myQueue.length;
 
-            if (myQueue.length === 0) {
-                queueContent.innerHTML = '<p style="opacity: 0.5; text-align: center; padding: 20px;">Your queue is empty<br><small>Click \u2795 to add movies</small></p>';
-                upNextSection.style.display = 'none';
-                return;
+            var html = '';
+
+            // === NOW PLAYING section ===
+            if (nowPlaying) {
+                html += '<div style="padding:10px 16px;border-bottom:1px solid rgba(255,255,255,0.08);background:rgba(34,197,94,0.08);">' +
+                    '<div style="font-size:10px;text-transform:uppercase;letter-spacing:1px;opacity:0.5;margin-bottom:6px;">Now Playing</div>' +
+                    '<div style="display:flex;gap:10px;align-items:center;">' +
+                    '<img src="' + (nowPlaying.thumbnail || 'https://placehold.co/40x60/1a1a1a/666?text=No') + '" style="width:40px;height:60px;object-fit:cover;border-radius:6px;" onerror="this.src=\'https://placehold.co/40x60/1a1a1a/666?text=No\'">' +
+                    '<div style="flex:1;"><div style="font-weight:700;font-size:13px;">' + escapeHtml(nowPlaying.title) + '</div>' +
+                    '<div style="font-size:11px;opacity:0.6;">' + (nowPlaying.release_year || '') + ' ' + (nowPlaying.imdb_rating ? '⭐ ' + nowPlaying.imdb_rating : '') + ' <span class="queue-now-playing-badge">NOW PLAYING</span></div></div>' +
+                    '</div></div>';
             }
 
-            // Determine what's currently playing
-            var nowPlayingId = null;
-            if (_currentlyPlaying !== null) {
-                var cp = filteredMovies[parseInt(_currentlyPlaying)];
-                if (cp) nowPlayingId = cp.id;
-            }
-
-            // Render queue items with drag handles, play buttons, and numbers
-            queueContent.innerHTML = myQueue.map(function(movie, i) {
-                var isPlaying = movie.id === nowPlayingId;
-                return '<div class="queue-item" draggable="true" data-queue-index="' + i + '" ' +
-                    'ondragstart="queueDragStart(event, ' + i + ')" ' +
-                    'ondragover="queueDragOver(event)" ' +
-                    'ondragenter="queueDragEnter(event)" ' +
-                    'ondragleave="queueDragLeave(event)" ' +
-                    'ondrop="queueDrop(event, ' + i + ')" ' +
-                    'ondragend="queueDragEnd(event)">' +
-                    '<div class="queue-drag-handle" title="Drag to reorder">⠿</div>' +
-                    '<div class="queue-item-number">' + (i + 1) + '</div>' +
-                    '<img src="' + (movie.thumbnail || 'https://placehold.co/60x90/1a1a1a/666?text=No+Image') + '" alt="' + escapeHtml(movie.title) + '" onerror="this.src=\'https://placehold.co/60x90/1a1a1a/666?text=No+Image\'" style="width:60px;height:90px;object-fit:cover;border-radius:8px;">' +
-                    '<div class="queue-item-info" style="flex:1;">' +
-                        '<div class="queue-item-title">' + escapeHtml(movie.title) + '</div>' +
-                        '<div class="queue-item-meta">' +
-                            (movie.release_year || '') + ' ' + (movie.imdb_rating ? '⭐ ' + movie.imdb_rating : '') +
-                            (isPlaying ? ' <span class="queue-now-playing-badge">NOW PLAYING</span>' : '') +
+            // === MY QUEUE section (user-added, draggable) ===
+            if (myQueue.length > 0) {
+                html += '<div style="padding:8px 16px 4px;border-bottom:1px solid rgba(255,255,255,0.05);">' +
+                    '<div style="font-size:10px;text-transform:uppercase;letter-spacing:1px;opacity:0.5;display:flex;justify-content:space-between;align-items:center;">' +
+                    '<span>My Queue (' + myQueue.length + ')</span>' +
+                    '<span style="font-size:9px;opacity:0.4;">Drag to reorder</span></div></div>';
+                html += myQueue.map(function(movie, i) {
+                    var isPlaying = String(movie.id) === String(nowPlayingId);
+                    return '<div class="queue-item" draggable="true" data-queue-index="' + i + '" ' +
+                        'ondragstart="queueDragStart(event, ' + i + ')" ' +
+                        'ondragover="queueDragOver(event)" ' +
+                        'ondragenter="queueDragEnter(event)" ' +
+                        'ondragleave="queueDragLeave(event)" ' +
+                        'ondrop="queueDrop(event, ' + i + ')" ' +
+                        'ondragend="queueDragEnd(event)">' +
+                        '<div class="queue-drag-handle" title="Drag to reorder">⠿</div>' +
+                        '<div class="queue-item-number">' + (i + 1) + '</div>' +
+                        '<img src="' + (movie.thumbnail || 'https://placehold.co/60x90/1a1a1a/666?text=No+Image') + '" alt="' + escapeHtml(movie.title) + '" onerror="this.src=\'https://placehold.co/60x90/1a1a1a/666?text=No+Image\'" style="width:60px;height:90px;object-fit:cover;border-radius:8px;">' +
+                        '<div class="queue-item-info" style="flex:1;">' +
+                            '<div class="queue-item-title">' + escapeHtml(movie.title) + '</div>' +
+                            '<div class="queue-item-meta">' +
+                                (movie.release_year || '') + ' ' + (movie.imdb_rating ? '⭐ ' + movie.imdb_rating : '') +
+                                (isPlaying ? ' <span class="queue-now-playing-badge">NOW PLAYING</span>' : '') +
+                            '</div>' +
                         '</div>' +
-                    '</div>' +
-                    (isPlaying ? '' : '<button class="queue-play-btn" onclick="event.stopPropagation(); playFromQueue(' + i + ')">▶ Play</button>') +
-                    '<button class="queue-item-remove" onclick="event.stopPropagation(); removeFromQueue(\'' + movie.id + '\')" title="Remove">✕</button>' +
-                '</div>';
-            }).join('') +
-            '<button class="queue-clear-btn" onclick="clearQueue()">🗑 Clear Queue</button>';
+                        (isPlaying ? '' : '<button class="queue-play-btn" onclick="event.stopPropagation(); playFromQueue(' + i + ')">▶ Play</button>') +
+                        '<button class="queue-item-remove" onclick="event.stopPropagation(); removeFromQueue(\'' + movie.id + '\')" title="Remove">✕</button>' +
+                    '</div>';
+                }).join('');
+                html += '<button class="queue-clear-btn" onclick="clearQueue()">🗑 Clear Queue</button>';
+            } else {
+                html += '<div style="padding:12px 16px;text-align:center;opacity:0.4;font-size:13px;">No manually queued items<br><small>Hover movies in browse and click ➕</small></div>';
+            }
 
-            // Show "Up Next" - find first non-playing item
+            // === AUTO QUEUE (upcoming from feed) ===
+            if (autoQueue.length > 0) {
+                html += '<div style="padding:8px 16px 4px;border-top:1px solid rgba(255,255,255,0.08);">' +
+                    '<div style="font-size:10px;text-transform:uppercase;letter-spacing:1px;opacity:0.5;">Coming Up In Feed (' + autoQueue.length + ')</div></div>';
+                autoQueue.forEach(function(item, i) {
+                    var m = item.movie;
+                    var inQueue = myQueue.find(function(q) { return String(q.id) === String(m.id); });
+                    html += '<div class="queue-item" style="opacity:0.7;background:rgba(255,255,255,0.02);">' +
+                        '<div class="queue-item-number" style="color:rgba(255,255,255,0.3);">' + (i + 1) + '</div>' +
+                        '<img src="' + (m.thumbnail || 'https://placehold.co/50x75/1a1a1a/666?text=No') + '" style="width:50px;height:75px;object-fit:cover;border-radius:6px;" onerror="this.src=\'https://placehold.co/50x75/1a1a1a/666?text=No\'">' +
+                        '<div class="queue-item-info" style="flex:1;">' +
+                            '<div class="queue-item-title" style="font-size:12px;">' + escapeHtml(m.title) + '</div>' +
+                            '<div class="queue-item-meta">' + (m.release_year || '') + ' ' + (m.imdb_rating ? '⭐ ' + m.imdb_rating : '') + '</div>' +
+                        '</div>' +
+                        '<button class="queue-play-btn" onclick="event.stopPropagation(); playMovieFromBrowse(' + item.feedIndex + ')" style="font-size:10px;padding:4px 8px;">▶</button>' +
+                        (inQueue ? '<span style="color:#4ade80;font-size:10px;padding:0 4px;">✓</span>' :
+                            '<button class="queue-play-btn" onclick="event.stopPropagation(); addToQueueFromAutoQueue(' + item.feedIndex + ', this)" style="font-size:10px;padding:4px 8px;background:rgba(245,158,11,0.15);border-color:rgba(245,158,11,0.3);">➕</button>') +
+                    '</div>';
+                });
+            }
+
+            queueContent.innerHTML = html;
+
+            // UP NEXT: first item from manual queue (if any), otherwise first auto-queue item
             var upNextMovie = null;
+            var upNextSource = '';
             for (var i = 0; i < myQueue.length; i++) {
-                if (myQueue[i].id !== nowPlayingId) {
+                if (String(myQueue[i].id) !== String(nowPlayingId)) {
                     upNextMovie = myQueue[i];
+                    upNextSource = 'queue';
                     break;
                 }
             }
+            if (!upNextMovie && autoQueue.length > 0) {
+                upNextMovie = autoQueue[0].movie;
+                upNextSource = 'feed';
+            }
             if (upNextMovie) {
+                var upNextAction = upNextSource === 'queue'
+                    ? 'playFromQueue(' + myQueue.indexOf(upNextMovie) + ')'
+                    : 'playMovieFromBrowse(' + (autoQueue[0] ? autoQueue[0].feedIndex : 0) + ')';
                 upNextContent.innerHTML = '<div style="display: flex; gap: 12px; align-items: center;">' +
                     '<img src="' + (upNextMovie.thumbnail || 'https://placehold.co/60x90/1a1a1a/666?text=No+Image') + '" alt="' + escapeHtml(upNextMovie.title) + '" style="width: 50px; height: 75px; object-fit: cover; border-radius: 6px;" onerror="this.src=\'https://placehold.co/60x90/1a1a1a/666?text=No+Image\'">' +
                     '<div style="flex: 1;">' +
                         '<div style="font-weight: 700; font-size: 14px; margin-bottom: 4px;">' + escapeHtml(upNextMovie.title) + '</div>' +
-                        '<div style="font-size: 12px; opacity: 0.7;">' + (upNextMovie.release_year || '') + ' ' + (upNextMovie.imdb_rating ? '⭐ ' + upNextMovie.imdb_rating : '') + '</div>' +
+                        '<div style="font-size: 12px; opacity: 0.7;">' + (upNextMovie.release_year || '') + ' ' + (upNextMovie.imdb_rating ? '⭐ ' + upNextMovie.imdb_rating : '') +
+                        ' <span style="font-size:9px;opacity:0.5;">' + (upNextSource === 'queue' ? 'FROM QUEUE' : 'FROM FEED') + '</span></div>' +
                     '</div>' +
-                    '<button class="queue-play-btn" onclick="playFromQueue(' + myQueue.indexOf(upNextMovie) + ')">▶ Play</button>' +
+                    '<button class="queue-play-btn" onclick="' + upNextAction + '">▶ Play</button>' +
                 '</div>';
                 upNextSection.style.display = 'block';
             } else {
@@ -4682,6 +4813,21 @@
             localStorage.setItem('movieQueue', JSON.stringify(myQueue));
             renderQueue();
             showToast('Queue cleared', 'success');
+        }
+
+        // Add a movie from the auto-queue (feed upcoming) to manual queue
+        function addToQueueFromAutoQueue(feedIndex, btnEl) {
+            var movie = filteredMovies[feedIndex];
+            if (!movie) return;
+            if (!myQueue.find(function(m) { return String(m.id) === String(movie.id); })) {
+                myQueue.push(movie);
+                localStorage.setItem('movieQueue', JSON.stringify(myQueue));
+                document.getElementById('queueCount').textContent = myQueue.length;
+                showToast('Added "' + movie.title + '" to queue', 'success');
+                if (btnEl) { btnEl.textContent = '✓'; btnEl.style.color = '#4ade80'; btnEl.style.pointerEvents = 'none'; }
+                // Re-render queue to reflect changes
+                setTimeout(renderQueue, 300);
+            }
         }
 
         async function likeMovie() {
@@ -5156,16 +5302,24 @@
 
                 // Only the FIRST video starts with autoplay=1, all others start with autoplay=0
                 const autoplayValue = index === 0 ? 1 : 0;
-                const youtubeUrl = `https://www.youtube.com/embed/${movie.trailer_id}?autoplay=${autoplayValue}&mute=1&controls=${controlsParam}&playsinline=1&loop=${loopParam}${playlistParam}&modestbranding=1&rel=0&enablejsapi=1`;
+
+                // Dailymotion embed vs YouTube embed
+                let embedUrl;
+                if (movie._isDailymotion) {
+                    embedUrl = `https://www.dailymotion.com/embed/video/${movie.trailer_id}?autoplay=${autoplayValue}&mute=1&quality=auto&ui-start-screen-info=0`;
+                } else {
+                    embedUrl = `https://www.youtube.com/embed/${movie.trailer_id}?autoplay=${autoplayValue}&mute=1&controls=${controlsParam}&playsinline=1&loop=${loopParam}${playlistParam}&modestbranding=1&rel=0&enablejsapi=1`;
+                }
 
                 videoContent = `
                     <div class="video-wrapper">
-                        <iframe 
+                        <iframe
                             id="player-${index}"
-                            src="${youtubeUrl}"
+                            src="${embedUrl}"
                             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                             allowfullscreen
                             loading="${index < 3 ? 'eager' : 'lazy'}"
+                            ${movie._isDailymotion ? 'data-platform="dailymotion"' : ''}
                         ></iframe>
                         <button class="unmute-btn" onclick="toggleMute(${index})" title="Unmute">
                             🔇
@@ -5527,6 +5681,14 @@
             handleUrlHash();  // Handle shared video links
             await checkSession();  // Check if user is logged in
             await loadWatchHistory(); // Load watch history after session is confirmed
+
+            // Auto-refresh queue panel when user scrolls (updates "Coming Up In Feed")
+            var _queueScrollTimer = null;
+            document.getElementById('container').addEventListener('scroll', function() {
+                if (!document.getElementById('queuePanel').classList.contains('active')) return;
+                clearTimeout(_queueScrollTimer);
+                _queueScrollTimer = setTimeout(renderQueue, 250);
+            });
         });
     </script>
 </body>
