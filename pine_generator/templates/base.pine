@@ -1072,13 +1072,13 @@ else if isShort
 // Factor 4: Market Bias confirmation (0-15)
 // Uses ongoing bias (how many strategies are currently bullish/bearish)
 _biasAgree = isLong ? _biasBull : isShort ? _biasBear : 0
-float _f4_consensus = math.min(15.0, math.max(0.0, float(_biasAgree - 1) * 5.0))
+float _f4_consensus = math.min(15.0, math.max(0.0, float(_biasAgree - 2) * 3.0))
 
 // Factor 5: TF match (0-10)
 float _f5_tf = _tf_match_score
 
 // Composite
-float dynamicConfidence = math.max(0.0, math.min(100.0, _f1_base + _f2_volume + _f3_htf + _f4_consensus + _f5_tf))
+float dynamicConfidence = math.max(0.0, math.min(92.0, _f1_base + _f2_volume + _f3_htf + _f4_consensus + _f5_tf))
 
 // Override confidence with dynamic score
 confidence := dynamicConfidence

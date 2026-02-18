@@ -35,7 +35,7 @@
             border-radius: 16px;
             padding: 12px;
             cursor: pointer;
-            transition: all 0.2s;
+            transition: background 0.2s;
         }
 
         .hamburger-btn:hover {
@@ -159,7 +159,7 @@
             border-radius: 50%;
             color: white;
             cursor: pointer;
-            transition: all 0.2s;
+            transition: background 0.2s;
             width: 44px;
             height: 44px;
             display: flex;
@@ -193,7 +193,7 @@
             cursor: pointer;
             font-size: 12px;
             font-weight: 700;
-            transition: all 0.2s;
+            transition: background 0.2s, color 0.2s;
         }
 
         .filter-btn:hover {
@@ -250,7 +250,7 @@
             font-size: 14px;
             font-weight: 600;
             cursor: pointer;
-            transition: all 0.2s;
+            transition: background 0.2s;
             margin-bottom: 12px;
             width: fit-content;
         }
@@ -399,7 +399,7 @@
             color: white;
             font-size: 14px;
             outline: none;
-            transition: all 0.2s;
+            transition: background 0.2s, border-color 0.2s;
         }
 
         .browse-search-input:focus {
@@ -428,7 +428,7 @@
             cursor: pointer;
             opacity: 0;
             pointer-events: none;
-            transition: all 0.2s;
+            transition: opacity 0.2s;
         }
 
         .browse-search-clear.visible {
@@ -476,7 +476,7 @@
             font-size: 11px;
             font-weight: 600;
             cursor: pointer;
-            transition: all 0.2s;
+            transition: background 0.2s, color 0.2s;
         }
 
         .filter-chip:hover {
@@ -560,7 +560,7 @@
             color: #fbbf24;
             font-size: 18px;
             cursor: pointer;
-            transition: all 0.2s;
+            transition: background 0.2s, transform 0.2s, border-color 0.2s;
         }
 
         .movie-card-add-queue:hover {
@@ -675,7 +675,7 @@
             border-radius: 12px;
             margin-bottom: 8px;
             cursor: pointer;
-            transition: all 0.2s;
+            transition: background 0.2s;
             background: rgba(255, 255, 255, 0.02);
         }
 
@@ -1080,7 +1080,7 @@
             justify-content: center;
             font-size: 24px;
             cursor: pointer;
-            transition: all 0.2s;
+            transition: background 0.2s, transform 0.2s, border-color 0.2s;
             color: white;
             box-shadow: 0 4px 20px rgba(0,0,0,0.6);
         }
@@ -1168,7 +1168,7 @@
             display: none;
             align-items: center;
             justify-content: center;
-            transition: all 0.2s;
+            transition: transform 0.2s, border-color 0.2s;
         }
         .user-avatar-btn:hover {
             transform: scale(1.1);
@@ -1260,7 +1260,7 @@
             font-size: 15px;
             font-weight: 700;
             cursor: pointer;
-            transition: all 0.3s;
+            transition: transform 0.3s, box-shadow 0.3s;
             width: 100%;
             margin-bottom: 8px;
             text-transform: uppercase;
@@ -1305,7 +1305,7 @@
             font-size: 15px;
             font-weight: 700;
             cursor: pointer;
-            transition: all 0.3s;
+            transition: transform 0.3s, box-shadow 0.3s;
             box-shadow: 0 4px 20px rgba(255, 68, 68, 0.5);
             animation: unmutePulse 2s ease-in-out infinite;
             display: flex;
@@ -1362,7 +1362,7 @@
             background: rgba(255, 255, 255, 0.03);
             border-radius: 12px;
             margin-bottom: 10px;
-            transition: all 0.3s ease;
+            transition: background 0.3s ease;
         }
 
         .setting-item:hover {
@@ -1577,7 +1577,7 @@
             font-size: 13px;
             font-weight: 700;
             cursor: pointer;
-            transition: all 0.2s;
+            transition: background 0.2s, transform 0.2s;
         }
         .provider-toast-btn.primary {
             background: linear-gradient(135deg, #e50914, #b81d24);
@@ -1827,7 +1827,7 @@
             border-radius: 12px;
             overflow: hidden;
             cursor: pointer;
-            transition: all 0.2s;
+            transition: border-color 0.2s, transform 0.2s;
         }
         .freestyle-card:hover {
             border-color: rgba(245, 158, 11, 0.4);
@@ -1941,7 +1941,7 @@
             font-size: 12px;
             font-weight: 600;
             cursor: pointer;
-            transition: all 0.15s;
+            transition: background 0.15s;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -2082,7 +2082,7 @@
             font-size: 11px;
             font-weight: 700;
             white-space: nowrap;
-            transition: all 0.2s;
+            transition: background 0.2s;
         }
         .queue-play-btn:hover {
             background: rgba(245, 158, 11, 0.4);
@@ -2106,7 +2106,7 @@
             font-weight: 600;
             width: 100%;
             margin-top: 12px;
-            transition: all 0.2s;
+            transition: background 0.2s;
         }
         .queue-clear-btn:hover { background: rgba(255, 0, 0, 0.25); }
 
@@ -2307,7 +2307,7 @@
             <!-- Search Bar -->
             <div class="browse-search-bar">
                 <input type="text" id="browseSearchInput" class="browse-search-input" placeholder="Search by title..."
-                    oninput="applyBrowseFilters()">
+                    oninput="clearTimeout(window._browseDebounce); window._browseDebounce = setTimeout(applyBrowseFilters, 250)">
                 <button class="browse-search-clear" id="browseSearchClear" onclick="clearSearch()">✕</button>
             </div>
 
@@ -2588,6 +2588,7 @@
             ? '/MOVIESHOWS3/api'
             : 'https://findtorontoevents.ca/MOVIESHOWS3/api';
         const API_URL = API_BASE + '/get-movies.php';
+        const _cachedYear = new Date().getFullYear();
         let allMovies = [];
         let allMotivationalVideos = [];
         let filteredMovies = [];
@@ -4163,9 +4164,12 @@
                 return;
             }
 
+            // Build id→index map for O(1) lookup instead of O(n) findIndex per card
+            const _idToIndex = new Map(filteredMovies.map((m, i) => [m.id, i]));
+
             grid.innerHTML = moviesToDisplay.map((movie, index) => {
                 // Find the actual index in filteredMovies for playback
-                const actualIndex = filteredMovies.findIndex(m => m.id === movie.id);
+                const actualIndex = _idToIndex.has(movie.id) ? _idToIndex.get(movie.id) : -1;
                 const isMotivation = movie._isMotivation;
                 const isComingSoon = movie._isComingSoon;
                 const hasTrailer = !!movie.trailer_id;
@@ -4628,6 +4632,9 @@
             // Blur search input to dismiss mobile keyboard
             var searchInput = document.getElementById('browseSearchInput');
             if (searchInput) searchInput.blur();
+
+            // Ensure cards are rendered up to the target index (progressive rendering)
+            _ensureRenderedUpTo(index);
 
             // Scroll the main feed to the selected video
             _browseScrolling = true;
@@ -5355,17 +5362,38 @@
             }
         }
 
+        const CARDS_PER_BATCH = 20;
+        let _renderBatchIndex = 0;
+        let _renderMoviesList = [];
+        let _batchSentinel = null;
+        let _batchObserver = null;
+
         function renderMovies(movies) {
             const container = document.getElementById('container');
+
+            // Clean up stale ytPlayers before destroying DOM
+            Object.keys(ytPlayers).forEach(key => {
+                try { ytPlayers[key].destroy(); } catch(e) {}
+            });
+            ytPlayers = {};
+
             container.innerHTML = '';
 
             // Reset per-video mute states when re-rendering
             videoMuteStates = {};
 
-            movies.forEach((movie, index) => {
-                const card = createMovieCard(movie, index);
-                container.appendChild(card);
-            });
+            // Store movies list for progressive loading
+            _renderMoviesList = movies;
+            _renderBatchIndex = 0;
+
+            // Disconnect previous batch observer
+            if (_batchObserver) {
+                _batchObserver.disconnect();
+                _batchObserver = null;
+            }
+
+            // Render first batch
+            _renderNextBatch(container);
 
             // If user previously enabled sound, update mute state for the first (active) iframe only
             if (userEnabledSound) {
@@ -5385,6 +5413,92 @@
                 document.querySelectorAll('.video-card').forEach(card => {
                     _scrollObserver.observe(card);
                 });
+            }
+        }
+
+        function _renderNextBatch(container) {
+            if (!container) container = document.getElementById('container');
+            const start = _renderBatchIndex;
+            const end = Math.min(start + CARDS_PER_BATCH, _renderMoviesList.length);
+
+            if (start >= _renderMoviesList.length) return;
+
+            // Use DocumentFragment for batched DOM insert (single reflow)
+            const fragment = document.createDocumentFragment();
+            for (let i = start; i < end; i++) {
+                const card = createMovieCard(_renderMoviesList[i], i);
+                fragment.appendChild(card);
+            }
+            container.appendChild(fragment);
+
+            _renderBatchIndex = end;
+
+            // Observe newly added cards with scroll autoplay observer
+            if (_scrollObserver) {
+                const cards = container.querySelectorAll('.video-card');
+                for (let i = start; i < end && i < cards.length; i++) {
+                    _scrollObserver.observe(cards[i]);
+                }
+            }
+
+            // If more cards remain, add sentinel for infinite scroll
+            if (_renderBatchIndex < _renderMoviesList.length) {
+                _addBatchSentinel(container);
+            } else {
+                _removeBatchSentinel();
+            }
+        }
+
+        function _ensureRenderedUpTo(index) {
+            // Make sure cards up to the given index are rendered (for playMovieFromBrowse)
+            if (index < _renderBatchIndex) return; // already rendered
+            const container = document.getElementById('container');
+            _removeBatchSentinel(); // remove sentinel before adding more cards
+            while (_renderBatchIndex <= index && _renderBatchIndex < _renderMoviesList.length) {
+                const end = Math.min(_renderBatchIndex + CARDS_PER_BATCH, _renderMoviesList.length);
+                const fragment = document.createDocumentFragment();
+                for (let i = _renderBatchIndex; i < end; i++) {
+                    const card = createMovieCard(_renderMoviesList[i], i);
+                    fragment.appendChild(card);
+                }
+                container.appendChild(fragment);
+                if (_scrollObserver) {
+                    const cards = container.querySelectorAll('.video-card');
+                    for (let i = _renderBatchIndex; i < end && i < cards.length; i++) {
+                        _scrollObserver.observe(cards[i]);
+                    }
+                }
+                _renderBatchIndex = end;
+            }
+            // Re-add sentinel if more cards remain
+            if (_renderBatchIndex < _renderMoviesList.length) {
+                _addBatchSentinel(container);
+            }
+        }
+
+        function _addBatchSentinel(container) {
+            _removeBatchSentinel();
+            _batchSentinel = document.createElement('div');
+            _batchSentinel.className = 'batch-sentinel';
+            _batchSentinel.style.cssText = 'height:1px;width:100%;';
+            container.appendChild(_batchSentinel);
+
+            _batchObserver = new IntersectionObserver((entries) => {
+                if (entries[0].isIntersecting) {
+                    _renderNextBatch(container);
+                }
+            }, { root: container, rootMargin: '200%' });
+            _batchObserver.observe(_batchSentinel);
+        }
+
+        function _removeBatchSentinel() {
+            if (_batchSentinel && _batchSentinel.parentNode) {
+                _batchSentinel.parentNode.removeChild(_batchSentinel);
+            }
+            _batchSentinel = null;
+            if (_batchObserver) {
+                _batchObserver.disconnect();
+                _batchObserver = null;
             }
         }
 
@@ -5420,8 +5534,7 @@
                 // Now Playing badge for current-year movies
                 if (movie.type === 'movie') {
                     const yr = parseInt(movie.release_year);
-                    const currentYr = new Date().getFullYear();
-                    if (yr >= currentYr - 1 && yr <= currentYr) {
+                    if (yr >= _cachedYear - 1 && yr <= _cachedYear) {
                         metaBadges += `<span class="now-playing-badge">NOW PLAYING</span>`;
                     }
                 }
@@ -5461,7 +5574,7 @@
                     const posterUrl = movie.thumbnail || `https://placehold.co/1280x720/1a1a2e/e2e8f0?text=${encodeURIComponent(movie.title)}`;
                     videoContent = `
                         <div class="video-wrapper" style="position: relative; background: #0a0a1a; cursor: pointer;" onclick="window.open('${externalUrl}', '_blank')">
-                            <img src="${posterUrl}" alt="${escapeHtml(movie.title)}"
+                            <img src="${posterUrl}" alt="${escapeHtml(movie.title)}" loading="lazy"
                                 style="width: 100%; height: 100%; object-fit: cover; opacity: 0.7;"
                                 onerror="this.style.display='none'">
                             <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(0,0,0,0.3);">
@@ -5494,7 +5607,7 @@
                         // Iframe only loads when card scrolls into view via IntersectionObserver
                         videoContent = `
                             <div class="video-wrapper">
-                                <img class="video-poster" src="${posterUrl}" alt="${escapeHtml(movie.title)}"
+                                <img class="video-poster" src="${posterUrl}" alt="${escapeHtml(movie.title)}" loading="lazy"
                                     style="width:100%;height:100%;object-fit:cover;position:absolute;inset:0;z-index:1;">
                                 <div class="poster-play-icon" style="position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;pointer-events:none;">
                                     <div style="width:68px;height:48px;background:rgba(0,0,0,0.7);border-radius:12px;display:flex;align-items:center;justify-content:center;">
@@ -5520,7 +5633,7 @@
                 const posterUrl = movie.thumbnail || `https://placehold.co/1280x720/1a1a2e/e2e8f0?text=${encodeURIComponent(movie.title)}`;
                 videoContent = `
                     <div class="video-wrapper" style="position: relative; background: #0a0a1a;">
-                        <img src="${posterUrl}" alt="${escapeHtml(movie.title)}"
+                        <img src="${posterUrl}" alt="${escapeHtml(movie.title)}" loading="lazy"
                             style="width: 100%; height: 100%; object-fit: cover; opacity: 0.6;"
                             onerror="this.style.display='none'">
                         <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;">
@@ -5876,10 +5989,10 @@
         }
 
 
+        const _escDiv = document.createElement('div');
         function escapeHtml(text) {
-            const div = document.createElement('div');
-            div.textContent = text;
-            return div.innerHTML;
+            _escDiv.textContent = text;
+            return _escDiv.innerHTML;
         }
 
         // Load YouTube IFrame API
