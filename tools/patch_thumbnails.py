@@ -310,34 +310,54 @@ def patch_file(filepath, label):
 
     # ─── PATCH H: Fix ghost events by hiding parent grid containers ──────
     # Root cause: applyFilters() hides inner card via .event-card-hidden
-    # but the parent grid item wrapper (div with h-[400px]) stays visible,
+    # but the parent grid item wrapper (div.group.h-[400px]) stays visible,
     # creating blank "ghost" gaps in the grid.
-    # Fix: also hide/show the parent grid container in applyFilters().
+    # Fix: use card.closest('.group') to find and hide the grid wrapper.
+    # DOM structure: grid > div.group.h-[400px] > div.h-[320px] > div.glass-panel
     ghost_parent_show = """card.classList.remove('event-card-hidden');
-            // Restore parent grid item container visibility
-            var parentGridItem = card.parentElement;
-            if (parentGridItem && parentGridItem.parentElement &&
-                parentGridItem.parentElement.classList &&
-                (parentGridItem.parentElement.className.indexOf('grid') !== -1 ||
-                 parentGridItem.parentElement.id === 'event-feed-section')) {
-              parentGridItem.style.display = '';
-            }
+            // Also show the parent grid wrapper to prevent ghost gaps
+            var gridItem = card.closest('.group');
+            if (gridItem) { gridItem.style.display = ''; }
             shownCount++;"""
     ghost_parent_hide = """card.classList.add('event-card-hidden');
-            // Also collapse the parent grid item to prevent ghost gaps
-            var parentGridItem = card.parentElement;
-            if (parentGridItem && parentGridItem.parentElement &&
-                parentGridItem.parentElement.classList &&
-                (parentGridItem.parentElement.className.indexOf('grid') !== -1 ||
-                 parentGridItem.parentElement.id === 'event-feed-section')) {
-              parentGridItem.style.display = 'none';
-            }
+            // Also hide the parent grid wrapper to collapse ghost gaps
+            var gridItem = card.closest('.group');
+            if (gridItem) { gridItem.style.display = 'none'; }
             hiddenCount++;"""
 
+    # First, remove the old broken parentGridItem version if present
     if 'parentGridItem' in html:
-        print(f'  [INFO] Ghost parent-hiding fix already applied in applyFilters()')
+        # The old fix used parentGridItem with wrong DOM level check — replace it
+        old_show_pat = re.compile(
+            r"card\.classList\.remove\('event-card-hidden'\);\s*\n?"
+            r"[^\n]*(?:Restore|Also show)[^\n]*\n?"
+            r"(?:\s*var parentGridItem[^\n]*\n?)+"
+            r"(?:\s*if \(parentGridItem[^}]*\{[^}]*\}\s*\n?)*"
+            r"\s*shownCount\+\+;")
+        old_hide_pat = re.compile(
+            r"card\.classList\.add\('event-card-hidden'\);\s*\n?"
+            r"[^\n]*(?:collapse|Also hide|Also collapse)[^\n]*\n?"
+            r"(?:\s*var parentGridItem[^\n]*\n?)+"
+            r"(?:\s*if \(parentGridItem[^}]*\{[^}]*\}\s*\n?)*"
+            r"\s*hiddenCount\+\+;")
+        if old_show_pat.search(html) and old_hide_pat.search(html):
+            html = old_show_pat.sub(ghost_parent_show, html, count=1)
+            html = old_hide_pat.sub(ghost_parent_hide, html, count=1)
+            print(f'  [OK] Replaced old parentGridItem ghost fix with .closest() version')
+            changes += 1
+        else:
+            print(f'  [WARN] parentGridItem found but regex did not match — trying simple replace')
+            # Fallback: simple string replacement
+            html = html.replace("parentGridItem.style.display = '';",
+                               "var gridItem = card.closest('.group'); if (gridItem) { gridItem.style.display = ''; }")
+            html = html.replace("parentGridItem.style.display = 'none';",
+                               "var gridItem = card.closest('.group'); if (gridItem) { gridItem.style.display = 'none'; }")
+            print(f'  [OK] Applied simple parentGridItem → closest(.group) replacement')
+            changes += 1
+    elif "card.closest('.group')" in html:
+        print(f'  [INFO] Ghost parent-hiding fix (.closest) already applied')
     else:
-        # Find and replace the old show/hide pattern (various whitespace formats)
+        # Fresh install: find the simple show/hide pattern and inject fix
         show_pat = re.compile(
             r"card\.classList\.remove\('event-card-hidden'\);\s*\n?\s*shownCount\+\+;")
         hide_pat = re.compile(
@@ -360,7 +380,8 @@ def patch_file(filepath, label):
     has_enforcer = 'startThumbnailEnforcer' in html
     has_card_insert = 'card.insertBefore(thumb, card.firstChild)' in html
     has_ghost_hydration = 'fixGhostCards' in html
-    has_ghost_parent_fix = 'parentGridItem' in html
+    has_ghost_parent_fix = "card.closest('.group')" in html
+    has_old_parent_fix = 'parentGridItem' in html
     has_ghost_css = ':not(:has(h3))' in html
 
     print(f'\n  Verification:')
@@ -372,7 +393,8 @@ def patch_file(filepath, label):
     print(f'    startThumbnailEnforcer:       {has_enforcer} (want: False)')
     print(f'    card.insertBefore at top:     {has_card_insert} (want: True)')
     print(f'    Old fixGhostCards JS:          {has_ghost_hydration} (want: False)')
-    print(f'    Ghost parent grid fix:        {has_ghost_parent_fix} (want: True)')
+    print(f'    Ghost .closest(.group) fix:   {has_ghost_parent_fix} (want: True)')
+    print(f'    Old parentGridItem (broken):  {has_old_parent_fix} (want: False)')
     print(f'    Ghost card CSS :has() hide:   {has_ghost_css} (want: True)')
     print(f'    Total changes: {changes}')
     print(f'    File size: {original_size} -> {len(html)} bytes')
@@ -392,7 +414,9 @@ def patch_file(filepath, label):
     if has_ghost_hydration:
         problems.append('old fixGhostCards JS still present (should be removed)')
     if not has_ghost_parent_fix:
-        problems.append('ghost parent grid fix not applied')
+        problems.append('ghost .closest(.group) fix not applied')
+    if has_old_parent_fix:
+        problems.append('old broken parentGridItem fix still present')
 
     if problems:
         print(f'\n  [WARN] Remaining issues: {", ".join(problems)}')
