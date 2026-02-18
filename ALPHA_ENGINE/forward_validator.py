@@ -615,6 +615,12 @@ def run_validation():
     perf = compute_all_strategy_stats(all_closed)
     save_strategy_performance(perf)
 
+    # Annotate active picks with forward-test gate metadata
+    if still_active and perf:
+        n_val = annotate_picks_with_forward_gate(still_active, perf)
+        save_active_picks(still_active)  # re-save with gate metadata
+        print(f"  [FORWARD GATE] {n_val}/{len(still_active)} active picks from validated strategies")
+
     return newly_closed, perf
 
 

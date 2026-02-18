@@ -7595,6 +7595,16 @@ def apply_confluence_filter(new_picks: list[dict], algos_by_id: dict, live: dict
             pick["confluence_algos"] = algo_names
             pick["confluence_score"] = confluence_score
             filtered.append(pick)
+            # Also propagate confluence metadata to the algo's activePicks entry
+            algo_id = pick.get("algorithm", "")
+            algo = algos_by_id.get(algo_id)
+            if algo:
+                for ap in algo.get("activePicks", []):
+                    if ap.get("symbol") == sym and ap.get("entryDate") == pick.get("entryDate"):
+                        ap["confluence_count"] = confluence_count
+                        ap["confluence_algos"] = algo_names
+                        ap["confluence_score"] = confluence_score
+                        break
 
     # Log summary
     total_before = len(new_picks)
@@ -8785,7 +8795,6 @@ def run_scanner() -> int:
         else:
             algo["droughtScans"] = algo.get("droughtScans", 0) + 1
 
-    # [REMOVED: broken potential_picks block replaced by apply_confluence_filter above]
     # -----------------------------------------------------------------------
     # SIGNAL CONVERGENCE — symbols with multiple strategy signals = stronger
     # -----------------------------------------------------------------------
@@ -9185,6 +9194,10 @@ def run_scanner() -> int:
                     "forward_status":   pick.get("forward_status", "unknown"),
                     "forward_trades":   pick.get("forward_trades", 0),
                     "forward_wr":       pick.get("forward_wr", 0.0),
+                    # Action 2.3: confluence metadata
+                    "confluence_count": pick.get("confluence_count", 1),
+                    "confluence_score": pick.get("confluence_score", 30),
+                    "confluence_algos": pick.get("confluence_algos", [algo_id]),
                 }
                 if cat == "crypto" or sym.endswith("-USD"):
                     crypto_sigs.append(sig_entry)
