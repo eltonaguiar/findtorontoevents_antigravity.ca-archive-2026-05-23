@@ -24,9 +24,10 @@ jobs:
               print('Missing FTP credentials'); sys.exit(1)
 
           files = [
-              ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/index.html',        'findtorontoevents.ca/MOVIESHOWS3',     'index.html'),
-              ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/api/get-movies.php','findtorontoevents.ca/MOVIESHOWS3/api', 'get-movies.php'),
-              ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/api/.htaccess',     'findtorontoevents.ca/MOVIESHOWS3/api', '.htaccess'),
+              ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/index.html',            'findtorontoevents.ca/MOVIESHOWS3',     'index.html'),
+              ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/api/get-movies.php',    'findtorontoevents.ca/MOVIESHOWS3/api', 'get-movies.php'),
+              ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/api/.htaccess',         'findtorontoevents.ca/MOVIESHOWS3/api', '.htaccess'),
+              ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/api/db-config.php',     'findtorontoevents.ca/MOVIESHOWS3/api', 'db-config.php'),
           ]
           print(f'Connecting to {host}...')
           ftp = ftplib.FTP(host)
