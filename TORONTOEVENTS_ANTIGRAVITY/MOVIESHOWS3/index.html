@@ -1033,22 +1033,23 @@
         /* Unmute Button */
         .unmute-btn {
             position: absolute;
-            bottom: 80px;
-            left: 20px;
-            z-index: 10;
-            background: rgba(0, 0, 0, 0.6);
+            bottom: 140px;
+            right: 20px;
+            z-index: 30;
+            background: rgba(0, 0, 0, 0.85);
             backdrop-filter: blur(12px);
-            border: 2px solid rgba(255, 255, 255, 0.3);
+            border: 2px solid rgba(255, 255, 255, 0.4);
             border-radius: 50%;
-            width: 56px;
-            height: 56px;
+            width: 60px;
+            height: 60px;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 24px;
+            font-size: 28px;
             cursor: pointer;
             transition: all 0.2s;
             color: white;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.6);
         }
 
         .unmute-btn:hover {
@@ -2009,6 +2010,102 @@
             font-size: 10px;
             font-weight: 700;
         }
+
+        /* Queue drag-to-reorder */
+        .queue-item {
+            user-select: none;
+        }
+        .queue-item.dragging {
+            opacity: 0.4;
+            background: rgba(245, 158, 11, 0.15) !important;
+        }
+        .queue-item.drag-over {
+            border-top: 2px solid #f59e0b;
+        }
+        .queue-drag-handle {
+            cursor: grab;
+            opacity: 0.4;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            padding: 0 4px;
+        }
+        .queue-drag-handle:active { cursor: grabbing; }
+        .queue-item-number {
+            font-size: 16px;
+            font-weight: 800;
+            opacity: 0.3;
+            min-width: 20px;
+            text-align: center;
+        }
+        .queue-play-btn {
+            background: rgba(245, 158, 11, 0.25);
+            border: 1px solid rgba(245, 158, 11, 0.4);
+            color: #fbbf24;
+            padding: 6px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+            transition: all 0.2s;
+        }
+        .queue-play-btn:hover {
+            background: rgba(245, 158, 11, 0.4);
+        }
+        .queue-now-playing-badge {
+            background: rgba(34, 197, 94, 0.2);
+            color: #4ade80;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 10px;
+            font-weight: 700;
+        }
+        .queue-clear-btn {
+            background: rgba(255, 0, 0, 0.15);
+            border: 1px solid rgba(255, 0, 0, 0.3);
+            color: #ff6b6b;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            width: 100%;
+            margin-top: 12px;
+            transition: all 0.2s;
+        }
+        .queue-clear-btn:hover { background: rgba(255, 0, 0, 0.25); }
+
+        /* Multi-source Top sections */
+        .top-source-section {
+            margin-bottom: 24px;
+        }
+        .top-source-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+            padding: 0 4px;
+        }
+        .top-source-icon {
+            font-size: 20px;
+        }
+        .top-source-title {
+            font-size: 15px;
+            font-weight: 800;
+            color: white;
+        }
+        .top-source-subtitle {
+            font-size: 11px;
+            color: rgba(255,255,255,0.4);
+            font-weight: 500;
+        }
+        .top-source-badge {
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 10px;
+            font-weight: 700;
+        }
     </style>
 </head>
 
@@ -2249,12 +2346,79 @@
             <div class="browse-results-count" id="browseResultsCount">Loading...</div>
         </div>
 
-        <!-- Fresh 🔥 Section (Top 10 + Trending) -->
+        <!-- Fresh 🔥 Section (Multi-source Top Lists) -->
         <div class="fresh-section" id="freshSection">
-            <div class="fresh-section-title">🔥 Top 10 Fresh Content</div>
-            <div class="fresh-row" id="freshTop10Row"></div>
-            <div class="fresh-section-title" style="margin-top: 24px;">📈 Trending Today</div>
-            <div class="fresh-row" id="freshTrendingRow"></div>
+            <!-- Netflix Top 10 -->
+            <div class="top-source-section">
+                <div class="top-source-header">
+                    <span class="top-source-icon" style="color:#e50914;">▶</span>
+                    <span class="top-source-title">Top 10 Content Today</span>
+                    <span class="top-source-badge" style="background:rgba(229,9,20,0.2); color:#ff4444;">NETFLIX</span>
+                </div>
+                <div class="fresh-row" id="freshNetflixTop10Row"></div>
+            </div>
+            <!-- Netflix Trending -->
+            <div class="top-source-section">
+                <div class="top-source-header">
+                    <span class="top-source-icon" style="color:#e50914;">🔥</span>
+                    <span class="top-source-title">Trending Today</span>
+                    <span class="top-source-badge" style="background:rgba(229,9,20,0.2); color:#ff4444;">NETFLIX</span>
+                </div>
+                <div class="fresh-row" id="freshNetflixTrendingRow"></div>
+            </div>
+            <!-- Consolidated Top Picks -->
+            <div class="top-source-section">
+                <div class="top-source-header">
+                    <span class="top-source-icon">🏆</span>
+                    <span class="top-source-title">Top Picks — All Sources</span>
+                    <span class="top-source-badge" style="background:rgba(245,158,11,0.2); color:#fbbf24;">CONSOLIDATED</span>
+                </div>
+                <div class="fresh-row" id="freshConsolidatedRow"></div>
+            </div>
+            <!-- Box Office Top 10 -->
+            <div class="top-source-section">
+                <div class="top-source-header">
+                    <span class="top-source-icon">💰</span>
+                    <span class="top-source-title">Box Office Top 10</span>
+                    <span class="top-source-subtitle">Weekend Gross · The Numbers / Box Office Mojo</span>
+                </div>
+                <div class="fresh-row" id="freshBoxOfficeRow"></div>
+            </div>
+            <!-- Critics' Picks -->
+            <div class="top-source-section">
+                <div class="top-source-header">
+                    <span class="top-source-icon">🍅</span>
+                    <span class="top-source-title">Critics' Picks</span>
+                    <span class="top-source-subtitle">Rotten Tomatoes Popular · Tomatometer</span>
+                </div>
+                <div class="fresh-row" id="freshCriticsRow"></div>
+            </div>
+            <!-- Highest Grossing Worldwide -->
+            <div class="top-source-section">
+                <div class="top-source-header">
+                    <span class="top-source-icon">🌍</span>
+                    <span class="top-source-title">Highest Grossing Worldwide</span>
+                    <span class="top-source-subtitle">2025-2026 · Box Office Mojo</span>
+                </div>
+                <div class="fresh-row" id="freshWorldwideRow"></div>
+            </div>
+            <!-- IMDB Fresh from DB -->
+            <div class="top-source-section">
+                <div class="top-source-header">
+                    <span class="top-source-icon">⭐</span>
+                    <span class="top-source-title">Top Rated Fresh</span>
+                    <span class="top-source-subtitle">From our database · IMDB Rating</span>
+                </div>
+                <div class="fresh-row" id="freshTop10Row"></div>
+            </div>
+            <!-- Trending from DB -->
+            <div class="top-source-section">
+                <div class="top-source-header">
+                    <span class="top-source-icon">📈</span>
+                    <span class="top-source-title">More Trending</span>
+                </div>
+                <div class="fresh-row" id="freshTrendingRow"></div>
+            </div>
         </div>
 
         <div class="browse-grid" id="browseGrid"></div>
@@ -2930,18 +3094,22 @@
             const item = freestyleResults[index];
             if (!item || !item.trailer_id) return;
 
-            // Close freestyle overlay and play in the main player
+            // Close freestyle overlay
             closeFreestyle();
+
+            // Stop all currently playing videos
+            stopAllPlaying();
 
             const tempMovie = makeFreestyleMovie(item);
 
-            // Add to filtered movies temporarily and play
+            // Add to filtered movies at the start and play
             filteredMovies = [tempMovie, ...filteredMovies];
-            currentIndex = 0;
             renderMovies(filteredMovies);
-            if (typeof playTrailer === 'function') {
-                playTrailer(0);
-            }
+
+            // Play using the browse play function which handles audio properly
+            setTimeout(function() {
+                playMovieFromBrowse(0);
+            }, 200);
         }
 
         function queueFreestyleItem(index, btn) {
@@ -3346,6 +3514,130 @@
             }
         }
 
+        // Curated top lists from multiple sources (updated Feb 2026)
+        // Netflix Top 10 Content Today
+        var CURATED_NETFLIX_TOP10 = [
+            { title: "Mercy", rank: 1 },
+            { title: "28 Days Later: The Bone Temple", rank: 2 },
+            { title: "56 Days", rank: 3 },
+            { title: "Hellfire", rank: 4 },
+            { title: "A Knight of the Seven Kingdoms", rank: 5 },
+            { title: "Primate", rank: 6 },
+            { title: "Wuthering Heights", rank: 7 },
+            { title: "Crime 101", rank: 8 },
+            { title: "The Housemaid", rank: 9 },
+            { title: "Marty Supreme", rank: 10 }
+        ];
+        // Netflix Trending Today
+        var CURATED_NETFLIX_TRENDING = [
+            { title: "Mercy" },
+            { title: "28 Days Later: The Bone Temple" },
+            { title: "Primate" },
+            { title: "Marty Supreme" },
+            { title: "Wuthering Heights" },
+            { title: "The Housemaid" },
+            { title: "GOAT" },
+            { title: "Love Me Love Me" },
+            { title: "Predator: Badlands" },
+            { title: "Crime 101" },
+            { title: "Hamnet" },
+            { title: "Is This Thing On?" },
+            { title: "56 Days" },
+            { title: "Hellfire" }
+        ];
+        var CURATED_BOX_OFFICE = [
+            { title: "Wuthering Heights", gross: "$32.8M", tomatometer: 60 },
+            { title: "GOAT", gross: "$27.2M", tomatometer: 81 },
+            { title: "Crime 101", gross: "$14.3M", tomatometer: 86 },
+            { title: "Send Help", gross: "$47.8M total", tomatometer: 93 },
+            { title: "Solo Mio", gross: "$16.9M total", tomatometer: 80 },
+            { title: "Zootopia 2", gross: "$419M", tomatometer: null },
+            { title: "Good Luck, Have Fun, Don't Die", gross: "$3.6M", tomatometer: 83 },
+            { title: "Avatar: Fire and Ash", gross: "$396M", tomatometer: null },
+            { title: "Iron Lung", gross: "$37.5M", tomatometer: 61 },
+            { title: "Dracula", gross: "$8.9M", tomatometer: null }
+        ];
+        var CURATED_CRITICS = [
+            { title: "Send Help", tomatometer: 93, freshness: "Certified Fresh" },
+            { title: "Marty Supreme", tomatometer: 94, freshness: "Certified Fresh" },
+            { title: "Crime 101", tomatometer: 86, freshness: "Certified Fresh" },
+            { title: "Good Luck, Have Fun, Don't Die", tomatometer: 83, freshness: "Certified Fresh" },
+            { title: "GOAT", tomatometer: 81, freshness: "Fresh" },
+            { title: "Solo Mio", tomatometer: 80, freshness: "Fresh" },
+            { title: "The Housemaid", tomatometer: 74, freshness: "Certified Fresh" },
+            { title: "Mercy", tomatometer: 72, freshness: "Fresh" },
+            { title: "Predator: Badlands", tomatometer: 70, freshness: "Fresh" },
+            { title: "Iron Lung", tomatometer: 61, freshness: "Fresh" },
+            { title: "Wuthering Heights", tomatometer: 60, freshness: "Fresh" },
+            { title: "One Battle After Another", tomatometer: 94, freshness: "Certified Fresh" }
+        ];
+        var CURATED_WORLDWIDE = [
+            { title: "Ne Zha 2", gross: "$2.3B" },
+            { title: "Zootopia 2", gross: "$1.8B" },
+            { title: "Avatar: Fire and Ash", gross: "$1.5B" },
+            { title: "Lilo & Stitch", gross: "$1.0B" },
+            { title: "A Minecraft Movie", gross: "$961M" },
+            { title: "Superman", gross: "$890M" },
+            { title: "Jurassic World: Rebirth", gross: "$820M" },
+            { title: "Thunderbolts*", gross: "$650M" },
+            { title: "Karate Kid: Legends", gross: "$480M" },
+            { title: "The Accountant 2", gross: "$390M" }
+        ];
+
+        function findMovieByTitle(title) {
+            var lower = title.toLowerCase().trim();
+            // Normalize: remove colons, hyphens, extra spaces for fuzzy matching
+            var normalized = lower.replace(/[:\-–—]/g, ' ').replace(/\s+/g, ' ').trim();
+            // Exact match first
+            var match = allMovies.find(function(m) { return m.title.toLowerCase().trim() === lower; });
+            if (match) return match;
+            // Normalized match
+            match = allMovies.find(function(m) {
+                var mNorm = m.title.toLowerCase().replace(/[:\-–—]/g, ' ').replace(/\s+/g, ' ').trim();
+                return mNorm === normalized;
+            });
+            if (match) return match;
+            // Partial match (title contains search or search contains title)
+            match = allMovies.find(function(m) {
+                var mLower = m.title.toLowerCase();
+                return mLower.includes(lower) || lower.includes(mLower);
+            });
+            if (!match) {
+                // Try normalized partial
+                match = allMovies.find(function(m) {
+                    var mNorm = m.title.toLowerCase().replace(/[:\-–—]/g, ' ').replace(/\s+/g, ' ').trim();
+                    return mNorm.includes(normalized) || normalized.includes(mNorm);
+                });
+            }
+            return match || null;
+        }
+
+        function renderCuratedRow(rowId, list, badgeKey) {
+            var row = document.getElementById(rowId);
+            if (!row) return;
+            var cards = [];
+            var rankCounter = 0;
+            list.forEach(function(item) {
+                var m = findMovieByTitle(item.title);
+                if (!m || !m.trailer_id) return;
+                rankCounter++;
+                var idx = filteredMovies.findIndex(function(fm) { return fm.id === m.id; });
+                var thumb = m.thumbnail || 'https://placehold.co/180x270/1a1a1a/666?text=' + encodeURIComponent(m.title);
+                var badge = '';
+                if (badgeKey === 'gross' && item.gross) badge = '<div class="fresh-card-badge">💰 ' + item.gross + '</div>';
+                else if (badgeKey === 'tomatometer' && item.tomatometer) badge = '<div class="fresh-card-badge" style="background:' + (item.tomatometer >= 75 ? 'rgba(34,197,94,0.3);color:#4ade80' : 'rgba(245,158,11,0.3);color:#fbbf24') + '">🍅 ' + item.tomatometer + '%</div>';
+                else if (m.imdb_rating) badge = '<div class="fresh-card-badge">⭐ ' + m.imdb_rating + '</div>';
+                if (m.type === 'tv' && !badge) badge = '<div class="fresh-card-badge">TV</div>';
+                cards.push('<div class="fresh-card" onclick="' + (idx >= 0 ? 'playMovieFromBrowse(' + idx + ')' : '') + '">' +
+                    '<img src="' + thumb + '" alt="' + escapeHtml(m.title) + '" onerror="this.src=\'https://placehold.co/180x270/1a1a1a/666?text=No+Image\'">' +
+                    '<div class="fresh-card-rank">' + rankCounter + '</div>' +
+                    '<div class="fresh-card-title">' + escapeHtml(m.title) + '</div>' +
+                    badge +
+                    '</div>');
+            });
+            row.innerHTML = cards.length > 0 ? cards.join('') : '<div style="opacity:0.4; padding:12px; font-size:13px;">No matching titles found in database</div>';
+        }
+
         function populateFreshSection() {
             var currentYear = new Date().getFullYear();
             var freshMovies = allMovies.filter(function(m) {
@@ -3354,6 +3646,39 @@
                 return parseFloat(b.imdb_rating || 0) - parseFloat(a.imdb_rating || 0);
             });
 
+            // Render Netflix Top 10
+            renderCuratedRow('freshNetflixTop10Row', CURATED_NETFLIX_TOP10, 'imdb');
+            // Render Netflix Trending
+            renderCuratedRow('freshNetflixTrendingRow', CURATED_NETFLIX_TRENDING, 'imdb');
+
+            // Build consolidated list: unique titles from all curated sources, ordered by cross-source presence
+            var seen = {};
+            var consolidated = [];
+            [CURATED_NETFLIX_TOP10, CURATED_NETFLIX_TRENDING, CURATED_BOX_OFFICE, CURATED_CRITICS, CURATED_WORLDWIDE].forEach(function(list) {
+                list.forEach(function(item) {
+                    var key = item.title.toLowerCase();
+                    if (!seen[key]) {
+                        seen[key] = { title: item.title, sources: 1, tomatometer: item.tomatometer, gross: item.gross };
+                        consolidated.push(seen[key]);
+                    } else {
+                        seen[key].sources++;
+                        if (item.tomatometer && !seen[key].tomatometer) seen[key].tomatometer = item.tomatometer;
+                        if (item.gross && !seen[key].gross) seen[key].gross = item.gross;
+                    }
+                });
+            });
+            consolidated.sort(function(a, b) { return b.sources - a.sources; });
+
+            // Render consolidated
+            renderCuratedRow('freshConsolidatedRow', consolidated.slice(0, 15), 'gross');
+            // Render box office
+            renderCuratedRow('freshBoxOfficeRow', CURATED_BOX_OFFICE, 'gross');
+            // Render critics
+            renderCuratedRow('freshCriticsRow', CURATED_CRITICS, 'tomatometer');
+            // Render worldwide
+            renderCuratedRow('freshWorldwideRow', CURATED_WORLDWIDE, 'gross');
+
+            // IMDB-rated fresh from DB
             var top10 = freshMovies.slice(0, 10);
             var trending = freshMovies.slice(10, 25);
 
@@ -3380,7 +3705,7 @@
                     '</div>';
             }).join('');
 
-            document.getElementById('freshSection').style.display = (top10.length > 0) ? '' : 'none';
+            document.getElementById('freshSection').style.display = (top10.length > 0 || consolidated.length > 0) ? '' : 'none';
         }
 
         function setLangFilter(lang) {
@@ -3852,6 +4177,24 @@
 
         var _browsePlayLock = false;
 
+        // Stop ALL currently playing iframes (prevents multiple audio)
+        function stopAllPlaying() {
+            var allIframes = document.querySelectorAll('#container iframe');
+            allIframes.forEach(function(iframe) {
+                try {
+                    iframe.contentWindow.postMessage(JSON.stringify({
+                        event: 'command', func: 'pauseVideo', args: []
+                    }), '*');
+                    iframe.contentWindow.postMessage(JSON.stringify({
+                        event: 'command', func: 'stopVideo', args: []
+                    }), '*');
+                } catch(e) {}
+                if (iframe.src && iframe.src.includes('autoplay=1')) {
+                    iframe.src = iframe.src.replace(/autoplay=1/, 'autoplay=0');
+                }
+            });
+        }
+
         function playMovieFromBrowse(index) {
             // Prevent rapid double-clicks
             if (_browsePlayLock) return;
@@ -3871,15 +4214,18 @@
             // Mark browse-play timestamp to suppress IntersectionObserver autoplay
             _lastBrowsePlayTime = Date.now();
 
-            // Stop the previously playing video (but NOT if it's the same one)
-            if (_currentlyPlaying !== null && String(_currentlyPlaying) !== String(index)) {
-                var prevIframe = document.getElementById('player-' + _currentlyPlaying);
-                stopYouTubeIframe(prevIframe);
-            }
+            // STOP ALL playing videos first to prevent multiple audio streams
+            stopAllPlaying();
 
             // Close browse panel and backdrop
             document.getElementById('browseView').classList.remove('active');
             document.getElementById('browseBackdrop').classList.remove('active');
+
+            // Close queue panel if open
+            if (document.getElementById('queuePanel').classList.contains('active')) {
+                document.getElementById('queueOverlay').classList.remove('active');
+                document.getElementById('queuePanel').classList.remove('active');
+            }
 
             // Blur search input to dismiss mobile keyboard
             var searchInput = document.getElementById('browseSearchInput');
@@ -3895,36 +4241,34 @@
             setTimeout(function() {
                 var iframe = document.getElementById('player-' + index);
                 if (iframe) {
-                    // Always muted for autoplay (browsers block unmuted autoplay)
+                    // Start muted for autoplay, then unmute if user previously enabled sound
+                    var muteParam = userEnabledSound ? 0 : 1;
                     iframe.src = 'https://www.youtube.com/embed/' + movie.trailer_id +
-                        '?autoplay=1&mute=1&controls=1&playsinline=1&loop=0&modestbranding=1&rel=0&enablejsapi=1';
+                        '?autoplay=1&mute=' + muteParam + '&controls=1&playsinline=1&loop=0&modestbranding=1&rel=0&enablejsapi=1';
 
-                    // Use YT API to force playback after iframe loads
+                    // Track mute state for this video
+                    videoMuteStates[index] = !userEnabledSound;
+                    var btn = iframe.parentElement ? iframe.parentElement.querySelector('.unmute-btn') : null;
+                    if (btn) btn.textContent = userEnabledSound ? '🔊' : '🔇';
+
+                    // Use YT API to force playback and unmute after iframe loads
                     iframe.addEventListener('load', function onLoad() {
                         iframe.removeEventListener('load', onLoad);
-                        if (typeof YT !== 'undefined' && YT.Player) {
+
+                        // If user wants sound, unmute via postMessage as well
+                        if (userEnabledSound) {
                             try {
-                                var player = new YT.Player('player-' + index, {
-                                    events: {
-                                        'onReady': function(event) {
-                                            event.target.playVideo();
-                                        },
-                                        'onStateChange': function(event) {
-                                            if (event.data === YT.PlayerState.ENDED) {
-                                                // Auto-advance to next video
-                                                var nextIndex = index + 1;
-                                                if (nextIndex < filteredMovies.length) {
-                                                    var cont = document.getElementById('container');
-                                                    cont.scrollTo({ top: nextIndex * window.innerHeight, behavior: 'smooth' });
-                                                }
-                                            }
-                                        }
-                                    }
-                                });
-                            } catch(e) {
-                                console.warn('[playMovieFromBrowse] YT.Player init failed:', e);
-                            }
+                                iframe.contentWindow.postMessage(JSON.stringify({
+                                    event: 'command', func: 'unMute', args: []
+                                }), '*');
+                                iframe.contentWindow.postMessage(JSON.stringify({
+                                    event: 'command', func: 'setVolume', args: [80]
+                                }), '*');
+                            } catch(e) {}
                         }
+
+                        // Init YT player for state tracking
+                        initYouTubePlayer(index);
                     });
                 }
 
@@ -3974,7 +4318,7 @@
         }
 
         function removeFromQueue(id) {
-            myQueue = myQueue.filter(m => m.id !== id);
+            myQueue = myQueue.filter(function(m) { return String(m.id) !== String(id); });
             localStorage.setItem('movieQueue', JSON.stringify(myQueue));
             document.getElementById('queueCount').textContent = myQueue.length;
             renderQueue();
@@ -3984,6 +4328,7 @@
             const queueContent = document.getElementById('queueContent');
             const upNextSection = document.getElementById('queueUpNext');
             const upNextContent = document.getElementById('queueUpNextContent');
+            document.getElementById('queueCount').textContent = myQueue.length;
 
             if (myQueue.length === 0) {
                 queueContent.innerHTML = '<p style="opacity: 0.5; text-align: center; padding: 20px;">Your queue is empty<br><small>Click \u2795 to add movies</small></p>';
@@ -3991,36 +4336,125 @@
                 return;
             }
 
-            // Render queue items
-            queueContent.innerHTML = myQueue.map(movie => `
-                <div class="queue-item">
-                    <img src="${movie.thumbnail || 'https://placehold.co/60x90/1a1a1a/666?text=' + encodeURIComponent(movie.title)}" alt="${escapeHtml(movie.title)}" onerror="this.src='https://placehold.co/60x90/1a1a1a/666?text=No+Image'">
-                    <div class="queue-item-info">
-                        <div class="queue-item-title">${escapeHtml(movie.title)}</div>
-                        <div class="queue-item-meta">
-                            ${movie.release_year || ''} ${movie.imdb_rating ? '\u2b50 ' + movie.imdb_rating : ''}
-                        </div>
-                    </div>
-                    <button class="queue-item-remove" onclick="removeFromQueue(${movie.id})">\u2716</button>
-                </div>
-            `).join('');
+            // Determine what's currently playing
+            var nowPlayingId = null;
+            if (_currentlyPlaying !== null) {
+                var cp = filteredMovies[parseInt(_currentlyPlaying)];
+                if (cp) nowPlayingId = cp.id;
+            }
 
-            // Show "Up Next" - the first item in queue
-            if (myQueue.length > 0) {
-                const nextMovie = myQueue[0];
-                upNextContent.innerHTML = `
-                    <div style="display: flex; gap: 12px; align-items: center;">
-                        <img src="${nextMovie.thumbnail || 'https://placehold.co/60x90/1a1a1a/666?text=' + encodeURIComponent(nextMovie.title)}" alt="${escapeHtml(nextMovie.title)}" style="width: 50px; height: 75px; object-fit: cover; border-radius: 6px;" onerror="this.src='https://placehold.co/60x90/1a1a1a/666?text=No+Image'">
-                        <div style="flex: 1;">
-                            <div style="font-weight: 700; font-size: 14px; margin-bottom: 4px;">${escapeHtml(nextMovie.title)}</div>
-                            <div style="font-size: 12px; opacity: 0.7;">${nextMovie.release_year || ''} ${nextMovie.imdb_rating ? '\u2b50 ' + nextMovie.imdb_rating : ''}</div>
-                        </div>
-                    </div>
-                `;
+            // Render queue items with drag handles, play buttons, and numbers
+            queueContent.innerHTML = myQueue.map(function(movie, i) {
+                var isPlaying = movie.id === nowPlayingId;
+                return '<div class="queue-item" draggable="true" data-queue-index="' + i + '" ' +
+                    'ondragstart="queueDragStart(event, ' + i + ')" ' +
+                    'ondragover="queueDragOver(event)" ' +
+                    'ondragenter="queueDragEnter(event)" ' +
+                    'ondragleave="queueDragLeave(event)" ' +
+                    'ondrop="queueDrop(event, ' + i + ')" ' +
+                    'ondragend="queueDragEnd(event)">' +
+                    '<div class="queue-drag-handle" title="Drag to reorder">⠿</div>' +
+                    '<div class="queue-item-number">' + (i + 1) + '</div>' +
+                    '<img src="' + (movie.thumbnail || 'https://placehold.co/60x90/1a1a1a/666?text=No+Image') + '" alt="' + escapeHtml(movie.title) + '" onerror="this.src=\'https://placehold.co/60x90/1a1a1a/666?text=No+Image\'" style="width:60px;height:90px;object-fit:cover;border-radius:8px;">' +
+                    '<div class="queue-item-info" style="flex:1;">' +
+                        '<div class="queue-item-title">' + escapeHtml(movie.title) + '</div>' +
+                        '<div class="queue-item-meta">' +
+                            (movie.release_year || '') + ' ' + (movie.imdb_rating ? '⭐ ' + movie.imdb_rating : '') +
+                            (isPlaying ? ' <span class="queue-now-playing-badge">NOW PLAYING</span>' : '') +
+                        '</div>' +
+                    '</div>' +
+                    (isPlaying ? '' : '<button class="queue-play-btn" onclick="event.stopPropagation(); playFromQueue(' + i + ')">▶ Play</button>') +
+                    '<button class="queue-item-remove" onclick="event.stopPropagation(); removeFromQueue(\'' + movie.id + '\')" title="Remove">✕</button>' +
+                '</div>';
+            }).join('') +
+            '<button class="queue-clear-btn" onclick="clearQueue()">🗑 Clear Queue</button>';
+
+            // Show "Up Next" - find first non-playing item
+            var upNextMovie = null;
+            for (var i = 0; i < myQueue.length; i++) {
+                if (myQueue[i].id !== nowPlayingId) {
+                    upNextMovie = myQueue[i];
+                    break;
+                }
+            }
+            if (upNextMovie) {
+                upNextContent.innerHTML = '<div style="display: flex; gap: 12px; align-items: center;">' +
+                    '<img src="' + (upNextMovie.thumbnail || 'https://placehold.co/60x90/1a1a1a/666?text=No+Image') + '" alt="' + escapeHtml(upNextMovie.title) + '" style="width: 50px; height: 75px; object-fit: cover; border-radius: 6px;" onerror="this.src=\'https://placehold.co/60x90/1a1a1a/666?text=No+Image\'">' +
+                    '<div style="flex: 1;">' +
+                        '<div style="font-weight: 700; font-size: 14px; margin-bottom: 4px;">' + escapeHtml(upNextMovie.title) + '</div>' +
+                        '<div style="font-size: 12px; opacity: 0.7;">' + (upNextMovie.release_year || '') + ' ' + (upNextMovie.imdb_rating ? '⭐ ' + upNextMovie.imdb_rating : '') + '</div>' +
+                    '</div>' +
+                    '<button class="queue-play-btn" onclick="playFromQueue(' + myQueue.indexOf(upNextMovie) + ')">▶ Play</button>' +
+                '</div>';
                 upNextSection.style.display = 'block';
             } else {
                 upNextSection.style.display = 'none';
             }
+        }
+
+        // Queue drag-to-reorder handlers
+        var _queueDragIndex = null;
+        function queueDragStart(e, index) {
+            _queueDragIndex = index;
+            e.target.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+        }
+        function queueDragOver(e) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }
+        function queueDragEnter(e) {
+            e.preventDefault();
+            var item = e.target.closest('.queue-item');
+            if (item) item.classList.add('drag-over');
+        }
+        function queueDragLeave(e) {
+            var item = e.target.closest('.queue-item');
+            if (item) item.classList.remove('drag-over');
+        }
+        function queueDrop(e, targetIndex) {
+            e.preventDefault();
+            var item = e.target.closest('.queue-item');
+            if (item) item.classList.remove('drag-over');
+            if (_queueDragIndex === null || _queueDragIndex === targetIndex) return;
+            var moved = myQueue.splice(_queueDragIndex, 1)[0];
+            myQueue.splice(targetIndex, 0, moved);
+            localStorage.setItem('movieQueue', JSON.stringify(myQueue));
+            renderQueue();
+        }
+        function queueDragEnd(e) {
+            _queueDragIndex = null;
+            document.querySelectorAll('.queue-item').forEach(function(el) {
+                el.classList.remove('dragging', 'drag-over');
+            });
+        }
+
+        // Play a movie from the queue
+        function playFromQueue(queueIndex) {
+            var movie = myQueue[queueIndex];
+            if (!movie) return;
+            // Find it in filteredMovies
+            var idx = filteredMovies.findIndex(function(m) { return m.id === movie.id; });
+            if (idx >= 0) {
+                // Close queue panel
+                document.getElementById('queueOverlay').classList.remove('active');
+                document.getElementById('queuePanel').classList.remove('active');
+                playMovieFromBrowse(idx);
+            } else if (movie.trailer_id) {
+                // Not in current filtered list — inject it
+                filteredMovies = [movie, ...filteredMovies];
+                renderMovies(filteredMovies);
+                document.getElementById('queueOverlay').classList.remove('active');
+                document.getElementById('queuePanel').classList.remove('active');
+                setTimeout(function() { playMovieFromBrowse(0); }, 200);
+            } else {
+                showToast('Trailer not available', 'warning');
+            }
+        }
+
+        // Clear entire queue
+        function clearQueue() {
+            myQueue = [];
+            localStorage.setItem('movieQueue', JSON.stringify(myQueue));
+            renderQueue();
+            showToast('Queue cleared', 'success');
         }
 
         async function likeMovie() {
@@ -4310,37 +4744,16 @@
             }
         });
 
-        function renderQueue() {
-            const content = document.getElementById('queueContent');
-            document.getElementById('queueCount').textContent = myQueue.length;
-
-            if (myQueue.length === 0) {
-                content.innerHTML = '<p style="opacity: 0.5; text-align: center; padding: 20px;">Your queue is empty<br><small>Click ➕ to add movies</small></p>';
-                return;
-            }
-
-            content.innerHTML = myQueue.map(movie => `
-                <div class="queue-item">
-                    <img src="${movie.thumbnail || 'https://placehold.co/60x90/1a1a1a/666?text=No+Image'}" alt="${escapeHtml(movie.title)}" onclick="playMovie(${movie.id})" onerror="this.src='https://placehold.co/60x90/1a1a1a/666?text=No+Image'">
-                    <div class="queue-item-info" onclick="playMovie(${movie.id})">
-                        <div class="queue-item-title">${escapeHtml(movie.title)}</div>
-                        <div class="queue-item-meta">
-                            ${movie.release_year || ''} ${movie.imdb_rating ? '⭐ ' + movie.imdb_rating : ''}
-                        </div>
-                    </div>
-                    <button class="queue-item-remove" onclick="event.stopPropagation(); removeFromQueue(${movie.id})">✕</button>
-                </div>
-            `).join('');
-        }
-
+        // renderQueue and playMovie are defined above (consolidated)
+        // playMovie kept as alias for backward compat
         function playMovie(id) {
-            const index = filteredMovies.findIndex(m => m.id === id);
+            var index = filteredMovies.findIndex(function(m) { return m.id === id; });
             if (index !== -1) {
-                document.getElementById('container').scrollTo({
-                    top: index * window.innerHeight,
-                    behavior: 'smooth'
-                });
-                toggleQueue();
+                if (document.getElementById('queuePanel').classList.contains('active')) {
+                    document.getElementById('queueOverlay').classList.remove('active');
+                    document.getElementById('queuePanel').classList.remove('active');
+                }
+                playMovieFromBrowse(index);
             }
         }
 
@@ -4448,15 +4861,12 @@
                 container.appendChild(card);
             });
 
-            // If user previously enabled sound, unmute new videos and update UI
+            // If user previously enabled sound, update mute state tracking and button icons
+            // but do NOT reload iframe srcs (would cause multiple audio streams)
             if (userEnabledSound) {
                 var allNewIframes = document.querySelectorAll('#container iframe');
                 allNewIframes.forEach(function(iframe, idx) {
                     videoMuteStates[idx] = false;
-                    // Update URL param so videos load unmuted
-                    if (iframe.src && iframe.src.includes('mute=1')) {
-                        iframe.src = iframe.src.replace(/mute=1/, 'mute=0');
-                    }
                     var btn = iframe.parentElement ? iframe.parentElement.querySelector('.unmute-btn') : null;
                     if (btn) btn.textContent = '🔊';
                 });
@@ -4616,10 +5026,8 @@
                     }), '*');
                 }
             } catch(e) {}
-            // Also update URL param for consistency
-            if (playerEl.src) {
-                playerEl.src = playerEl.src.replace(/mute=[01]/, 'mute=' + (videoMuteStates[index] ? '1' : '0'));
-            }
+
+            // Do NOT reload iframe src — postMessage handles it without interrupting playback
 
             // If user unmuted any video, mark global sound enabled
             if (!videoMuteStates[index]) userEnabledSound = true;
@@ -4632,27 +5040,24 @@
             // Mark that user wants sound globally (persists across category switches)
             userEnabledSound = true;
 
-            // Unmute all loaded videos using YouTube postMessage API (no reload)
-            var allIframes = document.querySelectorAll('#container iframe');
-            allIframes.forEach(function(iframe, index) {
-                videoMuteStates[index] = false;
-                try {
-                    // Use YouTube IFrame API postMessage to unmute without reloading
-                    iframe.contentWindow.postMessage(JSON.stringify({
-                        event: 'command', func: 'unMute', args: []
-                    }), '*');
-                    iframe.contentWindow.postMessage(JSON.stringify({
-                        event: 'command', func: 'setVolume', args: [80]
-                    }), '*');
-                } catch(e) {}
-                // Also update the URL param so future reloads stay unmuted
-                if (iframe.src && iframe.src.includes('mute=1')) {
-                    iframe.src = iframe.src.replace(/mute=1/, 'mute=0');
+            // Only unmute the currently playing video (not all 2900+)
+            if (_currentlyPlaying !== null) {
+                var activeIframe = document.getElementById('player-' + _currentlyPlaying);
+                if (activeIframe) {
+                    var idx = parseInt(_currentlyPlaying);
+                    videoMuteStates[idx] = false;
+                    try {
+                        activeIframe.contentWindow.postMessage(JSON.stringify({
+                            event: 'command', func: 'unMute', args: []
+                        }), '*');
+                        activeIframe.contentWindow.postMessage(JSON.stringify({
+                            event: 'command', func: 'setVolume', args: [80]
+                        }), '*');
+                    } catch(e) {}
+                    var btn = activeIframe.parentElement ? activeIframe.parentElement.querySelector('.unmute-btn') : null;
+                    if (btn) btn.textContent = '🔊';
                 }
-                // Update the unmute button for this video
-                var btn = iframe.parentElement ? iframe.parentElement.querySelector('.unmute-btn') : null;
-                if (btn) btn.textContent = '🔊';
-            });
+            }
 
             // Hide the mute overlay and persistent button
             document.getElementById('muteOverlay').classList.add('hidden');
@@ -4733,7 +5138,7 @@
                     if (_currentlyPlaying !== index) {
                         console.log(`Playing video ${index}`);
 
-                        // Stop ONLY the previously playing video (not all 2900+ cards)
+                        // Stop the previously playing video
                         if (_currentlyPlaying !== null) {
                             const prevCard = document.querySelector('.video-card[data-index="' + _currentlyPlaying + '"]');
                             if (prevCard) {
@@ -4744,13 +5149,34 @@
                             }
                         }
 
-                        // THEN: Play the new video
+                        // THEN: Play the new video with proper mute state
                         const currentSrc = iframe.src;
                         const isInitialLoad = _currentlyPlaying === null;
+                        var muteVal = userEnabledSound ? '0' : '1';
                         if (!currentSrc.includes('autoplay=1')) {
-                            iframe.src = currentSrc.replace(/autoplay=[01]/, 'autoplay=1');
+                            iframe.src = currentSrc.replace(/autoplay=[01]/, 'autoplay=1').replace(/mute=[01]/, 'mute=' + muteVal);
                         } else if (!isInitialLoad) {
-                            iframe.src = iframe.src;
+                            iframe.src = iframe.src.replace(/mute=[01]/, 'mute=' + muteVal);
+                        }
+
+                        // Track mute state for this video
+                        videoMuteStates[index] = !userEnabledSound;
+                        var muteBtn = iframe.parentElement ? iframe.parentElement.querySelector('.unmute-btn') : null;
+                        if (muteBtn) muteBtn.textContent = userEnabledSound ? '🔊' : '🔇';
+
+                        // If user wants sound, unmute via postMessage after load
+                        if (userEnabledSound) {
+                            iframe.addEventListener('load', function onMuteLoad() {
+                                iframe.removeEventListener('load', onMuteLoad);
+                                try {
+                                    iframe.contentWindow.postMessage(JSON.stringify({
+                                        event: 'command', func: 'unMute', args: []
+                                    }), '*');
+                                    iframe.contentWindow.postMessage(JSON.stringify({
+                                        event: 'command', func: 'setVolume', args: [80]
+                                    }), '*');
+                                } catch(e) {}
+                            });
                         }
 
                         _currentlyPlaying = index;
