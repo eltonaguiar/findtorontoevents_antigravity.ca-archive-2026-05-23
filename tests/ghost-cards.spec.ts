@@ -93,24 +93,28 @@ for (const siteUrl of PATCHED_SITES) {
       await page.goto(siteUrl, { waitUntil: 'domcontentloaded', timeout: 45000 });
       await page.waitForTimeout(10000);
 
-      // Count empty articles that should be hidden
+      // Count empty glass-panel card containers that should be hidden
       const ghostInfo = await page.evaluate(() => {
-        const articles = document.querySelectorAll('article[aria-label^="Event:"]');
+        const cards = document.querySelectorAll('[class*="glass-panel"]:not(.animate-pulse)');
+        let total = 0;
         let empty = 0;
         let hiddenEmpty = 0;
-        articles.forEach(a => {
-          if (a.children.length === 0 || !a.querySelector('button')) {
+        cards.forEach(c => {
+          total++;
+          const hasTitle = c.querySelector('h3, h2');
+          const hasButton = c.querySelector('button');
+          if (!hasTitle && !hasButton) {
             empty++;
-            const style = window.getComputedStyle(a);
+            const style = window.getComputedStyle(c);
             if (style.display === 'none') hiddenEmpty++;
           }
         });
-        return { total: articles.length, empty, hiddenEmpty };
+        return { total, empty, hiddenEmpty };
       });
 
-      console.log(`Articles: ${ghostInfo.total} total, ${ghostInfo.empty} empty, ${ghostInfo.hiddenEmpty} hidden by CSS`);
+      console.log(`Cards: ${ghostInfo.total} total, ${ghostInfo.empty} empty (no h3/button), ${ghostInfo.hiddenEmpty} hidden by CSS/JS`);
 
-      // All empty articles should be CSS-hidden
+      // All empty cards should be hidden (by CSS :has() or JS fixGhostCards)
       if (ghostInfo.empty > 0) {
         expect(ghostInfo.hiddenEmpty).toBe(ghostInfo.empty);
       }

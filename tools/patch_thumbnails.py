@@ -47,8 +47,8 @@ NEW_THUMB_CSS = """\
     flex-shrink: 0;
     min-height: 2.75em;
   }
-  /* Ghost card fix: hide empty card containers that React failed to hydrate */
-  [class*="glass-panel"]:not(.animate-pulse):not(:has(h3)):not(:has(h2)):not(:has(button)) {
+  /* Ghost card fix: hide card containers without titles (React hydration failure) */
+  [class*="glass-panel"]:not(.animate-pulse):not(:has(h3)):not(:has(h2)) {
     display: none !important;
   }"""
 
@@ -265,26 +265,30 @@ def patch_file(filepath, label):
         html = html.replace(lf, '')
         print(f'  [OK] Removed leftover .thumbnails-on .card-thumb-placeholder CSS rule')
 
-    # ─── PATCH F2: Remove old article[aria-label] CSS from v1 ghost fix ──
+    # ─── PATCH F2: Remove old ghost card CSS from v1/v2 ──
     old_article_rules = re.findall(r'article\[aria-label[^\}]*\}', html)
     for rule in old_article_rules:
         html = html.replace(rule, '')
         print(f'  [OK] Removed old article[aria-label] CSS rule')
 
+    # Remove old v2 ghost rule that included :not(:has(button)) — too strict
+    old_v2 = re.findall(r'\[class\*="glass-panel"\][^{]*:not\(:has\(button\)\)[^}]*\}', html)
+    for rule in old_v2:
+        html = html.replace(rule, '')
+        print(f'  [OK] Removed old v2 ghost card CSS rule (had :not(:has(button)))')
+
     # ─── PATCH G: Ghost card fix (targets glass-panel cards) ────
     ghost_fix_js = """
-  // Ghost card fix: hide empty card containers that React failed to hydrate.
+  // Ghost card fix v3: hide card containers without titles.
   // React renders N glass-panel card shells but only populates some with content.
-  // The CSS :has() rule handles most cases, but this JS catches edge cases and
-  // runs after React finishes its rendering passes.
+  // Ghost cards may have buttons (heart/favorite) but NO title (h3/h2).
+  // CSS :has() rule handles initial render; this JS catches late-loading cards.
   function fixGhostCards() {
     var cards = document.querySelectorAll('[class*="glass-panel"]:not(.animate-pulse)');
     var hidden = 0;
     cards.forEach(function(card) {
-      // A real card has h3/h2 title + button. Ghost cards have neither.
       var hasTitle = card.querySelector('h3, h2');
-      var hasButton = card.querySelector('button');
-      if (!hasTitle && !hasButton) {
+      if (!hasTitle) {
         card.style.display = 'none';
         hidden++;
       }
