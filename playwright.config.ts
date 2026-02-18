@@ -5,6 +5,7 @@ const isRemoteVerify =
 
 export default defineConfig({
   testDir: '.',
+  testIgnore: ['**/tmp/**', '**/fte_clone/**', '**/node_modules/**'],
   testMatch: [
     /(?:^|\/)events-loading\.spec\.ts$/,
     /(?:^|\/)tests\/local_root_main_site\.spec\.ts$/,
@@ -75,6 +76,9 @@ export default defineConfig({
     /(?:^|\/)tests\/quicknav_changes\.spec\.ts$/,
     /(?:^|\/)tests\/theme-switcher\.spec\.ts$/,
     /(?:^|\/)tests\/audit_trail\.spec\.ts$/,
+    /(?:^|\/)tests\/movieshows2_remote\.spec\.ts$/,
+    /(?:^|\/)tests\/movieshows3_remote\.spec\.ts$/,
+    /(?:^|\/)tests\/ghost-cards\.spec\.ts$/,
   ],
   timeout: isRemoteVerify ? 90000 : 30000,
   retries: isRemoteVerify ? 1 : 0,
