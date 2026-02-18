@@ -1,11 +1,13 @@
 /**
- * MS2 Enhancer v1.3 — Works with Next.js React UI
+ * MS2 Enhancer v1.4 — Works with Next.js React UI
  * Adds: Motivation, Freestyle, Top 50, Genre Categories, TMDB ID fix, Playlist
  * Detects actual Tailwind-styled buttons and injects matching UI.
  * v1.1: Multi-tier freestyle search (MS3 parity)
  * v1.2: Top 50 scrollable list
  * v1.3: In-feed playback (injects native scroll cards instead of overlay),
  *        playlist feature to save & mix videos into the feed
+ * v1.4: Motivation auto-play chain (prompt + queue + video-end detection),
+ *        gear icon filter fix (year/genre actually filter content)
  */
 (function() {
     'use strict';
@@ -113,6 +115,139 @@
             const n = loadPlaylist().length;
             btn.textContent = n > 0 ? '\u{1F4CB} Playlist (' + n + ')' : '\u{1F4CB} Playlist';
         }
+    }
+
+    // ════════════════════════════════════════════════════════════════
+    //  2.5 MOTIVATION AUTO-PLAY SYSTEM
+    // ════════════════════════════════════════════════════════════════
+    let _motAutoPlayActive = false;
+    let _motQueue = [];
+    let _motQueueIndex = 0;
+    let _motPromptShown = false;
+    let _motEndDebounce = 0;
+
+    function showMotToast(msg) {
+        var t = document.createElement('div');
+        t.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.9);color:white;padding:12px 24px;border-radius:12px;font-size:15px;font-weight:600;z-index:9999;pointer-events:none;transition:opacity 0.3s;';
+        t.textContent = msg;
+        document.body.appendChild(t);
+        setTimeout(function() { t.style.opacity = '0'; setTimeout(function() { t.remove(); }, 300); }, 2000);
+    }
+
+    function showMotivationPrompt(currentVideoId) {
+        _motPromptShown = true;
+        if (document.getElementById('ms2-mot-prompt')) return;
+        var banner = document.createElement('div');
+        banner.id = 'ms2-mot-prompt';
+        banner.innerHTML =
+            '<div class="mot-prompt-text">Auto-play more motivation videos after this one?</div>' +
+            '<div class="mot-prompt-actions">' +
+                '<button class="mot-prompt-yes">Yes, keep going!</button>' +
+                '<button class="mot-prompt-no">No thanks</button>' +
+            '</div>';
+        document.body.appendChild(banner);
+        requestAnimationFrame(function() { banner.classList.add('active'); });
+        banner.querySelector('.mot-prompt-yes').addEventListener('click', function() {
+            enableMotivationAutoPlay(currentVideoId);
+            banner.remove();
+        });
+        banner.querySelector('.mot-prompt-no').addEventListener('click', function() {
+            banner.remove();
+        });
+        setTimeout(function() {
+            var el = document.getElementById('ms2-mot-prompt');
+            if (el) el.remove();
+        }, 15000);
+    }
+
+    function enableMotivationAutoPlay(currentVideoId) {
+        var allVideos = [];
+        for (var ci = 0; ci < MOTIVATION_CHANNELS.length; ci++) {
+            var ch = MOTIVATION_CHANNELS[ci];
+            for (var vi = 0; vi < ch.videos.length; vi++) {
+                var v = ch.videos[vi];
+                if (v.id !== currentVideoId) {
+                    allVideos.push({ id: v.id, title: v.title, channel: ch.channel });
+                }
+            }
+        }
+        // Shuffle queue
+        for (var i = allVideos.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var tmp = allVideos[i]; allVideos[i] = allVideos[j]; allVideos[j] = tmp;
+        }
+        _motQueue = allVideos;
+        _motQueueIndex = 0;
+        _motAutoPlayActive = true;
+        showMotivationIndicator();
+        showMotToast('Motivation auto-play ON \u2014 ' + _motQueue.length + ' videos queued');
+        console.log('[MS2 Enhancer] Motivation auto-play enabled, ' + _motQueue.length + ' videos queued');
+    }
+
+    function showMotivationIndicator() {
+        var ind = document.getElementById('ms2-mot-indicator');
+        if (!ind) {
+            ind = document.createElement('div');
+            ind.id = 'ms2-mot-indicator';
+            document.body.appendChild(ind);
+        }
+        var remaining = _motQueue.length - _motQueueIndex;
+        ind.innerHTML = '<span class="mot-ind-text">Motivation: ' + remaining + ' remaining</span>' +
+            '<button class="mot-ind-stop" title="Stop auto-play">&#10005;</button>';
+        ind.querySelector('.mot-ind-stop').addEventListener('click', function() { cancelMotivationAutoPlay(); });
+    }
+
+    function cancelMotivationAutoPlay() {
+        _motAutoPlayActive = false;
+        _motQueue = [];
+        _motQueueIndex = 0;
+        var ind = document.getElementById('ms2-mot-indicator');
+        if (ind) ind.remove();
+        console.log('[MS2 Enhancer] Motivation auto-play cancelled');
+    }
+
+    function playNextMotivation() {
+        if (!_motAutoPlayActive || _motQueueIndex >= _motQueue.length) {
+            cancelMotivationAutoPlay();
+            showMotToast('Motivation playlist complete!');
+            return;
+        }
+        var next = _motQueue[_motQueueIndex];
+        _motQueueIndex++;
+        showMotivationIndicator();
+        playInFeed(next.id, next.title, next.channel, 'Motivation');
+    }
+
+    function isCurrentSlideEnhancer() {
+        var sc = findScrollContainer();
+        if (!sc) return false;
+        var slides = sc.querySelectorAll(':scope > [class*="snap-center"]');
+        var scrollTop = sc.scrollTop;
+        var height = sc.clientHeight;
+        var idx = Math.round(scrollTop / height);
+        var slide = slides[idx];
+        return slide && slide.dataset.injectedByEnhancer === '1';
+    }
+
+    function setupMotivationEndListener() {
+        window.addEventListener('message', function(event) {
+            if (!event.origin.includes('youtube.com')) return;
+            if (!_motAutoPlayActive) return;
+            try {
+                var data = event.data;
+                if (typeof data === 'string') data = JSON.parse(data);
+                var ended = false;
+                if (data.event === 'onStateChange' && data.info === 0) ended = true;
+                if (data.info && typeof data.info === 'object' && data.info.playerState === 0) ended = true;
+                if (ended && isCurrentSlideEnhancer()) {
+                    var now = Date.now();
+                    if (now - _motEndDebounce < 3000) return;
+                    _motEndDebounce = now;
+                    console.log('[MS2 Enhancer] Motivation video ended, playing next in 1.5s...');
+                    setTimeout(function() { playNextMotivation(); }, 1500);
+                }
+            } catch(e) {}
+        });
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -233,6 +368,11 @@
     // auto-manages playback via forcePlayVisibleVideos().
 
     function playInFeed(youtubeId, title, channel, source) {
+        // Cancel motivation auto-play if user plays non-motivation content
+        if (source !== 'Motivation' && _motAutoPlayActive) {
+            cancelMotivationAutoPlay();
+        }
+
         // Close all overlays
         document.getElementById('ms2-motivation-overlay')?.classList.remove('active');
         document.getElementById('ms2-freestyle-overlay')?.classList.remove('active');
@@ -323,6 +463,11 @@
                 console.log('[MS2 Enhancer] Playing "' + title + '" in feed');
             }
         }, 700);
+
+        // If this is a motivation video and auto-play not yet offered, show prompt
+        if (source === 'Motivation' && !_motAutoPlayActive && !_motPromptShown) {
+            setTimeout(function() { showMotivationPrompt(youtubeId); }, 2500);
+        }
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -725,6 +870,14 @@
         filterContainer.appendChild(fsBtn);
         filterContainer.appendChild(catBtn);
         filterContainer.appendChild(plBtn);
+
+        // Cancel motivation auto-play if user clicks any built-in filter (All, Movies, TV, etc.)
+        filterContainer.querySelectorAll('button:not(#ms2BtnMotivation):not(#ms2BtnFreestyle):not(#ms2BtnCategories):not(#ms2BtnPlaylist)').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                if (_motAutoPlayActive) cancelMotivationAutoPlay();
+                _motPromptShown = false; // Allow prompt again next time
+            });
+        });
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -891,6 +1044,41 @@
             }
             .pl-empty { text-align:center;padding:60px 20px;color:rgba(255,255,255,0.3);font-size:15px; }
 
+            /* ── Motivation Auto-Play ── */
+            #ms2-mot-prompt {
+                position:fixed;top:80px;left:50%;transform:translateX(-50%) translateY(-20px);
+                z-index:500;background:rgba(15,15,30,0.95);border:1px solid rgba(139,92,246,0.4);
+                border-radius:16px;padding:16px 20px;display:flex;align-items:center;gap:12px;
+                backdrop-filter:blur(20px);opacity:0;transition:opacity 0.3s,transform 0.3s;
+                box-shadow:0 8px 32px rgba(0,0,0,0.5);max-width:90vw;
+            }
+            #ms2-mot-prompt.active { opacity:1;transform:translateX(-50%) translateY(0); }
+            .mot-prompt-text { color:white;font-size:14px;font-weight:600;white-space:nowrap; }
+            .mot-prompt-actions { display:flex;gap:8px; }
+            .mot-prompt-yes {
+                padding:8px 16px;border-radius:8px;border:none;
+                background:linear-gradient(135deg,#8b5cf6,#7c3aed);color:white;
+                font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;
+            }
+            .mot-prompt-no {
+                padding:8px 16px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);
+                background:transparent;color:rgba(255,255,255,0.6);
+                font-size:13px;cursor:pointer;white-space:nowrap;
+            }
+            #ms2-mot-indicator {
+                position:fixed;top:16px;right:16px;z-index:450;
+                background:rgba(139,92,246,0.2);border:1px solid rgba(139,92,246,0.4);
+                border-radius:12px;padding:8px 14px;display:flex;align-items:center;gap:10px;
+                backdrop-filter:blur(10px);
+            }
+            .mot-ind-text { color:#c4b5fd;font-size:12px;font-weight:600; }
+            .mot-ind-stop {
+                width:20px;height:20px;border-radius:50%;border:none;
+                background:rgba(255,255,255,0.1);color:rgba(255,255,255,0.5);
+                font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+                padding:0;
+            }
+
             /* ── Top 50 / Categories Panel ── */
             #ms2-top-panel {
                 position:fixed;inset:0;z-index:350;background:rgba(10,10,18,0.98);
@@ -1049,7 +1237,7 @@
             return;
         }
 
-        console.log('[MS2 Enhancer v1.3] Filter container found, injecting enhancements');
+        console.log('[MS2 Enhancer v1.4] Filter container found, injecting enhancements');
 
         injectStyles();
         injectFilterButtons(fc);
@@ -1058,6 +1246,7 @@
         buildTopPanel();
         buildPlaylistPanel();
         startGenreObserver();
+        setupMotivationEndListener();
 
         // Re-inject buttons if React re-renders
         const observer = new MutationObserver(() => {

@@ -12,6 +12,8 @@
     
     // ========== NAVIGATION STATE ==========
     let currentFilter = 'all'; // all, movies, tv, nowplaying
+    let currentYearFilter = null; // null, '2026', '2025', '2024', 'older'
+    let currentGenreFilters = []; // active genre names
     let searchPanel = null;
     let filterPanel = null;
     let queuePanel = null;
@@ -783,19 +785,49 @@
         });
         
         content.querySelectorAll(".filter-btn[data-genre]").forEach(btn => {
-            btn.addEventListener("click", () => btn.classList.toggle("active"));
+            btn.addEventListener("click", () => {
+                btn.classList.toggle("active");
+                currentGenreFilters = [...content.querySelectorAll(".filter-btn[data-genre].active")].map(b => b.dataset.genre);
+            });
         });
         
         content.querySelectorAll(".filter-btn[data-year]").forEach(btn => {
             btn.addEventListener("click", () => {
+                const wasActive = btn.classList.contains("active");
                 content.querySelectorAll(".filter-btn[data-year]").forEach(b => b.classList.remove("active"));
-                btn.classList.add("active");
+                if (!wasActive) {
+                    btn.classList.add("active");
+                    currentYearFilter = btn.dataset.year;
+                } else {
+                    currentYearFilter = null;
+                }
             });
         });
         
         content.querySelector("#apply-filters").addEventListener("click", () => {
             closePanel(filterPanel);
-            showToast("Filters applied!");
+
+            // Build descriptive toast message
+            const parts = [];
+            if (currentFilter !== 'all') {
+                const labels = { movies: 'Movies', tv: 'TV Shows', nowplaying: 'Now Playing' };
+                parts.push(labels[currentFilter] || currentFilter);
+            }
+            if (currentYearFilter) {
+                parts.push(currentYearFilter === 'older' ? 'Pre-2024' : currentYearFilter);
+            }
+            if (currentGenreFilters.length > 0) {
+                parts.push(currentGenreFilters.join(', '));
+            }
+
+            if (parts.length > 0) {
+                showToast('Now playing: ' + parts.join(' \u00b7 '));
+            } else {
+                showToast('Showing all content');
+            }
+
+            repopulateFeedWithFilter();
+
             // Refresh search if open
             if (searchPanel && searchPanel.style.right === "0px") {
                 const input = document.getElementById("movie-search-input");
@@ -4997,21 +5029,41 @@
     function getFilteredMovies() {
         // Filter movies based on current category
         let filtered = allMoviesData.filter(m => m.trailerUrl && m.trailerUrl.length > 10);
-        
+
         if (currentFilter === 'movies') {
             filtered = filtered.filter(m => !m.type || m.type === 'movie' || m.type === 'Movie');
         } else if (currentFilter === 'tv') {
             filtered = filtered.filter(m => m.type === 'tv' || m.type === 'TV' || m.type === 'series' || m.type === 'Series');
         } else if (currentFilter === 'nowplaying') {
-            filtered = filtered.filter(m => 
-                m.source === 'Now Playing' || 
-                m.source === 'In Theatres' || 
+            filtered = filtered.filter(m =>
+                m.source === 'Now Playing' ||
+                m.source === 'In Theatres' ||
                 m.source === 'In Theaters' ||
                 m.nowPlaying === true ||
                 (m.badges && m.badges.includes('IN THEATRES'))
             );
         }
-        
+
+        // Apply year filter
+        if (currentYearFilter) {
+            if (currentYearFilter === 'older') {
+                filtered = filtered.filter(m => {
+                    const y = parseInt(m.year);
+                    return y && y < 2024;
+                });
+            } else {
+                filtered = filtered.filter(m => String(m.year) === currentYearFilter);
+            }
+        }
+
+        // Apply genre filters (match any selected genre)
+        if (currentGenreFilters.length > 0) {
+            filtered = filtered.filter(m => {
+                if (!m.genres || !m.genres.length) return false;
+                return currentGenreFilters.some(g => m.genres.includes(g));
+            });
+        }
+
         return filtered;
     }
     
