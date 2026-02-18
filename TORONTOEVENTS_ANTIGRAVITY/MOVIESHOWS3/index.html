@@ -3535,6 +3535,14 @@
 
             console.log('[playMovieFromBrowse] Playing ' + movie.title + ' (index=' + index + ', trailer=' + movie.trailer_id + ')');
 
+            // Stop the currently playing video first
+            if (_currentlyPlaying !== null) {
+                var prevIframe = document.getElementById('player-' + _currentlyPlaying);
+                if (prevIframe && prevIframe.src.includes('autoplay=1')) {
+                    prevIframe.src = prevIframe.src.replace(/autoplay=1/, 'autoplay=0');
+                }
+            }
+
             // On mobile, close the browse panel to reveal the player
             if (window.innerWidth <= 600) {
                 var browseViewEl = document.getElementById('browseView');
