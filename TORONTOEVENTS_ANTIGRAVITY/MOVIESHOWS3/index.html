@@ -3528,14 +3528,18 @@
             }
 
             _removeBrowseOverlay();
-            document.getElementById('browseView').classList.remove('active');
+            // Always close browse view and blur search input (dismisses mobile keyboard)
+            var browseViewEl = document.getElementById('browseView');
+            browseViewEl.classList.remove('active');
+            var searchInput = document.getElementById('browseSearchInput');
+            if (searchInput) searchInput.blur();
             document.getElementById('muteOverlay').classList.add('hidden');
 
             var movie = filteredMovies[index];
             if (!movie || !movie.trailer_id) {
                 console.error('[playMovieFromBrowse] No movie or trailer_id at index', index);
                 _browseScrolling = false;
-                document.getElementById('browseView').classList.add('active');
+                // Do NOT re-open browse view — just show toast so the search box stays closed
                 showToast('Trailer not available for this title', 'warning');
                 return;
             }
