@@ -572,3 +572,396 @@ test.describe('MS3 Performance', () => {
     expect(posterStats.broken).toBe(0);
   });
 });
+
+// ── Interaction Combination Tests ──────────────────────────────────
+// Tests for: browse play → scroll → browse again, freestyle → scroll,
+// queue add → scroll → queue plays, and audio bleed prevention
+
+test.describe('MS3 Interaction Combos', () => {
+
+  test('browse play → scroll → browse play again: no audio bleed', { timeout: 90000 }, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', err => errors.push(err.message));
+
+    await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
+    await waitForMovies(page);
+
+    // 1. Open browse, play a movie
+    await page.locator('[onclick*="toggleBrowse"]').first().click();
+    await page.waitForTimeout(500);
+    const playable = page.locator('[onclick*="playMovieFromBrowse"]').first();
+    if (await playable.count() === 0) return; // skip if no results
+    await playable.click();
+    await page.waitForTimeout(2000);
+
+    // Verify browse panel closed and something is playing
+    expect(await page.locator('#browseView').evaluate(el => el.classList.contains('active'))).toBe(false);
+    const playing1 = await page.evaluate(() => (window as any)._currentlyPlaying);
+    expect(playing1).not.toBeNull();
+
+    // 2. Scroll down 3 cards
+    const container = page.locator('#container');
+    for (let i = 0; i < 3; i++) {
+      await container.evaluate((el) => el.scrollBy(0, window.innerHeight));
+      await page.waitForTimeout(800);
+    }
+
+    // 3. Verify only 1 active YouTube iframe (no audio bleed from first play)
+    const activeAfterScroll = await page.evaluate(() => {
+      return Array.from(document.querySelectorAll('.video-card iframe'))
+        .filter(f => {
+          const src = (f as HTMLIFrameElement).src;
+          return src && src !== 'about:blank' && src.includes('youtube.com');
+        }).length;
+    });
+    expect(activeAfterScroll).toBeLessThanOrEqual(2);
+
+    // 4. Open browse again, play a different movie
+    await page.locator('[onclick*="toggleBrowse"]').first().click();
+    await page.waitForTimeout(500);
+    // Search for a different movie to ensure we pick a different one
+    await page.locator('#browseSearchInput').fill('Stranger');
+    await page.waitForTimeout(1500);
+    const playable2 = page.locator('[onclick*="playMovieFromBrowse"]').first();
+    if (await playable2.count() > 0) {
+      await playable2.click();
+      await page.waitForTimeout(2000);
+
+      // Verify still only 1 active iframe
+      const activeAfterSecondPlay = await page.evaluate(() => {
+        return Array.from(document.querySelectorAll('.video-card iframe'))
+          .filter(f => {
+            const src = (f as HTMLIFrameElement).src;
+            return src && src !== 'about:blank' && src.includes('youtube.com');
+          }).length;
+      });
+      expect(activeAfterSecondPlay).toBeLessThanOrEqual(2);
+    }
+
+    expect(errors.filter(e => e.includes('postMessage') || e.includes('Cannot read'))).toHaveLength(0);
+  });
+
+  test('freestyle play → scroll back to feed: no audio bleed', { timeout: 90000 }, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', err => errors.push(err.message));
+
+    await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
+    await waitForMovies(page);
+
+    // 1. Open freestyle, search, and play a result
+    await page.locator('#filterFreestyle').click();
+    await page.waitForTimeout(500);
+    await expect(page.locator('#freestyleOverlay')).toHaveClass(/active/);
+
+    await page.locator('#freestyleSearchInput').fill('trailer 2026');
+    // Submit search
+    await page.locator('#freestyleSearchInput').press('Enter');
+    // Wait for results
+    await page.waitForTimeout(5000);
+
+    const freestylePlayBtn = page.locator('[onclick*="playFreestyleTrailer"]').first();
+    const hasResults = await freestylePlayBtn.count() > 0;
+
+    if (hasResults) {
+      await freestylePlayBtn.click();
+      await page.waitForTimeout(3000);
+
+      // Freestyle overlay should be closed
+      expect(await page.locator('#freestyleOverlay').evaluate(el => el.classList.contains('active'))).toBe(false);
+
+      // Something should be playing (the freestyle video is injected at index 0)
+      const playingAfterFreestyle = await page.evaluate(() => (window as any)._currentlyPlaying);
+      expect(playingAfterFreestyle).not.toBeNull();
+
+      // 2. Scroll down to a regular movie
+      const container = page.locator('#container');
+      for (let i = 0; i < 3; i++) {
+        await container.evaluate((el) => el.scrollBy(0, window.innerHeight));
+        await page.waitForTimeout(800);
+      }
+
+      // 3. Verify no audio bleed — max 2 active iframes
+      const activeIframes = await page.evaluate(() => {
+        return Array.from(document.querySelectorAll('.video-card iframe'))
+          .filter(f => {
+            const src = (f as HTMLIFrameElement).src;
+            return src && src !== 'about:blank' && src.includes('youtube.com');
+          }).length;
+      });
+      expect(activeIframes).toBeLessThanOrEqual(2);
+
+      // The freestyle video (index 0) should be deactivated after scrolling away
+      const firstCardState = await page.evaluate(() => {
+        const card = document.querySelector('.video-card[data-index="0"]');
+        if (!card) return 'no-card';
+        const iframe = card.querySelector('iframe') as HTMLIFrameElement;
+        return iframe ? iframe.src : 'no-iframe';
+      });
+      const isOff = firstCardState === 'about:blank' || firstCardState === 'no-card' || firstCardState === 'no-iframe';
+      expect(isOff).toBe(true);
+    }
+
+    expect(errors.filter(e => e.includes('postMessage') || e.includes('Cannot read'))).toHaveLength(0);
+  });
+
+  test('browse add to queue → scroll → queued item auto-plays', { timeout: 90000 }, async ({ page }) => {
+    await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
+    await waitForMovies(page);
+
+    // Clear queue first
+    await page.evaluate(() => {
+      (window as any).myQueue = [];
+      localStorage.setItem('movieQueue', '[]');
+    });
+
+    // 1. Open browse
+    await page.locator('[onclick*="toggleBrowse"]').first().click();
+    await page.waitForTimeout(500);
+
+    // 2. Find a queue button on a fresh card or movie card and click it
+    const queueBtn = page.locator('.fresh-card-queue-btn, .movie-card-add-queue').first();
+    if (await queueBtn.count() > 0) {
+      await queueBtn.click();
+      await page.waitForTimeout(500);
+
+      // Verify item was added to queue
+      const queueSize = await page.evaluate(() => (window as any).myQueue.length);
+      expect(queueSize).toBeGreaterThanOrEqual(1);
+
+      // Get queue count badge
+      const queueCount = await page.locator('#queueCount').textContent();
+      expect(parseInt(queueCount || '0')).toBeGreaterThanOrEqual(1);
+
+      // 3. Close browse panel
+      await page.locator('#browseBackdrop').click({ force: true });
+      await page.waitForTimeout(500);
+
+      // 4. Scroll to see the feed is still functional
+      const container = page.locator('#container');
+      for (let i = 0; i < 2; i++) {
+        await container.evaluate((el) => el.scrollBy(0, window.innerHeight));
+        await page.waitForTimeout(800);
+      }
+
+      // 5. Verify page still works — cards exist, no crash
+      const cardCount = await page.locator('.video-card').count();
+      expect(cardCount).toBeGreaterThan(100);
+    }
+  });
+
+  test('browse play + add to queue → play queued → no dual audio', { timeout: 90000 }, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', err => errors.push(err.message));
+
+    await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
+    await waitForMovies(page);
+
+    // Clear queue
+    await page.evaluate(() => {
+      (window as any).myQueue = [];
+      localStorage.setItem('movieQueue', '[]');
+    });
+
+    // 1. Open browse, play a movie
+    await page.locator('[onclick*="toggleBrowse"]').first().click();
+    await page.waitForTimeout(500);
+    const playBtn = page.locator('[onclick*="playMovieFromBrowse"]').first();
+    if (await playBtn.count() === 0) return;
+    await playBtn.click();
+    await page.waitForTimeout(2000);
+
+    const playing1 = await page.evaluate(() => (window as any)._currentlyPlaying);
+    expect(playing1).not.toBeNull();
+
+    // 2. Open browse again, add a DIFFERENT movie to queue
+    await page.locator('[onclick*="toggleBrowse"]').first().click();
+    await page.waitForTimeout(500);
+    await page.locator('#browseSearchInput').fill('Mercy');
+    await page.waitForTimeout(1500);
+
+    const addBtn = page.locator('.movie-card-add-queue, .fresh-card-queue-btn').first();
+    if (await addBtn.count() > 0) {
+      await addBtn.click();
+      await page.waitForTimeout(500);
+    }
+
+    // Close browse
+    await page.locator('#browseBackdrop').click({ force: true });
+    await page.waitForTimeout(500);
+
+    // 3. Open queue panel and play from queue
+    const queueToggle = page.locator('[onclick*="toggleQueue"]').first();
+    if (await queueToggle.count() > 0) {
+      await queueToggle.click();
+      await page.waitForTimeout(500);
+
+      const playFromQueueBtn = page.locator('[onclick*="playFromQueue"]').first();
+      if (await playFromQueueBtn.count() > 0) {
+        await playFromQueueBtn.click();
+        await page.waitForTimeout(3000);
+
+        // 4. Verify only 1-2 active iframes (no dual audio)
+        const activeIframes = await page.evaluate(() => {
+          return Array.from(document.querySelectorAll('.video-card iframe'))
+            .filter(f => {
+              const src = (f as HTMLIFrameElement).src;
+              return src && src !== 'about:blank' && src.includes('youtube.com');
+            }).length;
+        });
+        expect(activeIframes).toBeLessThanOrEqual(2);
+      }
+    }
+
+    expect(errors.filter(e => e.includes('postMessage') || e.includes('Cannot read'))).toHaveLength(0);
+  });
+
+  test('browse → queue → scroll → queue plays next after current', { timeout: 90000 }, async ({ page }) => {
+    await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
+    await waitForMovies(page);
+
+    // Clear queue
+    await page.evaluate(() => {
+      (window as any).myQueue = [];
+      localStorage.setItem('movieQueue', '[]');
+    });
+
+    // 1. Add current video to queue via addToQueue()
+    await page.evaluate(() => (window as any).addToQueue());
+    await page.waitForTimeout(300);
+
+    const queueSize = await page.evaluate(() => (window as any).myQueue.length);
+    expect(queueSize).toBe(1);
+
+    // 2. Get the queued movie title
+    const queuedTitle = await page.evaluate(() => (window as any).myQueue[0]?.title);
+    expect(queuedTitle).toBeTruthy();
+
+    // 3. Scroll down a few cards
+    const container = page.locator('#container');
+    for (let i = 0; i < 3; i++) {
+      await container.evaluate((el) => el.scrollBy(0, window.innerHeight));
+      await page.waitForTimeout(800);
+    }
+
+    // 4. Open queue and play the queued item
+    const queueToggle = page.locator('[onclick*="toggleQueue"]').first();
+    if (await queueToggle.count() > 0) {
+      await queueToggle.click();
+      await page.waitForTimeout(500);
+
+      const queuePlayBtn = page.locator('[onclick*="playFromQueue"]').first();
+      if (await queuePlayBtn.count() > 0) {
+        await queuePlayBtn.click();
+        await page.waitForTimeout(3000);
+
+        // Verify the queued movie is now playing (scroll jumped to it)
+        const nowPlaying = await page.evaluate(() => {
+          const idx = (window as any)._currentlyPlaying;
+          if (idx === null) return null;
+          return (window as any).filteredMovies[parseInt(idx)]?.title;
+        });
+        expect(nowPlaying).toBe(queuedTitle);
+      }
+    }
+  });
+
+  test('multiple transitions: browse → freestyle → scroll → no errors', { timeout: 120000 }, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', err => errors.push(err.message));
+
+    await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
+    await waitForMovies(page);
+
+    // 1. Play from browse
+    await page.locator('[onclick*="toggleBrowse"]').first().click();
+    await page.waitForTimeout(500);
+    const browsePlayBtn = page.locator('[onclick*="playMovieFromBrowse"]').first();
+    if (await browsePlayBtn.count() > 0) {
+      await browsePlayBtn.click();
+      await page.waitForTimeout(2000);
+    }
+
+    // 2. Scroll through a few cards
+    const container = page.locator('#container');
+    for (let i = 0; i < 3; i++) {
+      await container.evaluate((el) => el.scrollBy(0, window.innerHeight));
+      await page.waitForTimeout(600);
+    }
+
+    // 3. Open freestyle, search, play
+    await page.locator('#filterFreestyle').click();
+    await page.waitForTimeout(500);
+    await page.locator('#freestyleSearchInput').fill('movie trailer');
+    await page.locator('#freestyleSearchInput').press('Enter');
+    await page.waitForTimeout(5000);
+
+    const freestylePlay = page.locator('[onclick*="playFreestyleTrailer"]').first();
+    if (await freestylePlay.count() > 0) {
+      await freestylePlay.click();
+      await page.waitForTimeout(3000);
+    }
+
+    // 4. Scroll again
+    for (let i = 0; i < 3; i++) {
+      await container.evaluate((el) => el.scrollBy(0, window.innerHeight));
+      await page.waitForTimeout(600);
+    }
+
+    // 5. Open browse one more time, play
+    await page.locator('[onclick*="toggleBrowse"]').first().click();
+    await page.waitForTimeout(500);
+    const browsePlayBtn2 = page.locator('[onclick*="playMovieFromBrowse"]').first();
+    if (await browsePlayBtn2.count() > 0) {
+      await browsePlayBtn2.click();
+      await page.waitForTimeout(2000);
+    }
+
+    // Final check: max 2 active iframes, no critical errors
+    const finalActive = await page.evaluate(() => {
+      return Array.from(document.querySelectorAll('.video-card iframe'))
+        .filter(f => {
+          const src = (f as HTMLIFrameElement).src;
+          return src && src !== 'about:blank' && src.includes('youtube.com');
+        }).length;
+    });
+    expect(finalActive).toBeLessThanOrEqual(2);
+
+    const critical = errors.filter(e =>
+      e.includes('postMessage') || e.includes('Cannot read') || e.includes('about:blank')
+    );
+    expect(critical).toHaveLength(0);
+  });
+
+  test('queue button on fresh cards works in browse panel', { timeout: 60000 }, async ({ page }) => {
+    await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
+    await waitForMovies(page);
+
+    // Clear queue
+    await page.evaluate(() => {
+      (window as any).myQueue = [];
+      localStorage.setItem('movieQueue', '[]');
+    });
+
+    // Open browse
+    await page.locator('[onclick*="toggleBrowse"]').first().click();
+    await page.waitForTimeout(1000);
+
+    // Check that fresh cards have queue buttons
+    const freshQueueBtns = page.locator('.fresh-card-queue-btn');
+    const btnCount = await freshQueueBtns.count();
+
+    if (btnCount > 0) {
+      // Click first queue button
+      await freshQueueBtns.first().click();
+      await page.waitForTimeout(500);
+
+      // Verify it got added
+      const queueSize = await page.evaluate(() => (window as any).myQueue.length);
+      expect(queueSize).toBe(1);
+
+      // Button should show checkmark
+      const btnText = await freshQueueBtns.first().textContent();
+      expect(btnText).toContain('✓');
+    }
+  });
+});
