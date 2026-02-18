@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Patch thumbnail system on findtorontoevents.ca and torontoevent.net
-to match tdotevent.ca's working full-width banner implementation.
+Patch thumbnail system and ghost card fix on all sites:
+  findtorontoevents.ca, torontoevent.net, tdotevent.ca
 
 Removes:
   - GHOST CARD FIX CSS hack
@@ -9,11 +9,13 @@ Removes:
   - card-thumb-placeholder emoji system
   - startThumbnailEnforcer interval
   - flex-direction:row manipulation
+  - Old corrupted fixGhostCards JS (v1-v3)
 
 Adds:
-  - Full-width banner thumbnail CSS (width:100%, height:160px)
+  - Full-width banner thumbnail CSS (width:100%, height:160px/180px)
   - Clean applyThumbnails that inserts at card top
-  - Only real images, no emoji placeholders
+  - Ghost event fix: applyFilters() now hides parent grid containers
+  - CSS :has() rule for cards without titles
 """
 
 import re
@@ -27,13 +29,13 @@ NEW_THUMB_CSS = """\
   .card-thumbnail {
     display: none;
     width: 100%;
-    height: 120px;
+    height: 160px;
     object-fit: cover;
     border-radius: 12px 12px 0 0;
     flex-shrink: 0;
   }
   @media (min-width: 640px) {
-    .card-thumbnail { height: 140px; }
+    .card-thumbnail { height: 180px; }
   }
   .thumbnails-on .card-thumbnail {
     display: block;
@@ -277,86 +279,77 @@ def patch_file(filepath, label):
         html = html.replace(rule, '')
         print(f'  [OK] Removed old v2 ghost card CSS rule (had :not(:has(button)))')
 
-    # ─── PATCH G: Ghost card fix (hides parent wrappers of hidden cards) ────
-    ghost_fix_js = """
-  // Ghost card fix v4: hide PARENT WRAPPERS of hidden cards.
-  // The filter system hides the inner glass-panel card (display:none) but
-  // leaves the parent wrapper (div.relative.h-[320px]) and grandparent
-  // (div.relative.group.h-[400px]) visible, creating blank 286x320 spaces.
-  // This JS propagates the hidden state up to the grandparent wrapper.
-  function fixGhostCards() {
-    var cards = document.querySelectorAll('[class*="glass-panel"]:not(.animate-pulse)');
-    var hidden = 0;
-    var restored = 0;
-    cards.forEach(function(card) {
-      var parent = card.parentElement;
-      var gp = parent ? parent.parentElement : null;
-      if (!parent || !gp) return;
-      var cardStyle = window.getComputedStyle(card);
-      var cardHidden = cardStyle.display === 'none' || card.offsetWidth === 0;
-      if (cardHidden) {
-        if (gp.style.display !== 'none') {
-          gp.style.display = 'none';
-          gp.setAttribute('data-ghost-hidden', '1');
-          hidden++;
-        }
-      } else {
-        if (gp.getAttribute('data-ghost-hidden')) {
-          gp.style.display = '';
-          gp.removeAttribute('data-ghost-hidden');
-          restored++;
-        }
-      }
-    });
-    if (hidden > 0) console.log('[GHOST FIX] Hidden ' + hidden + ' blank card wrappers');
-    if (restored > 0) console.log('[GHOST FIX] Restored ' + restored + ' card wrappers');
-    return hidden;
-  }
-  // Run after filters apply (filters run at various times during page load)
-  [2000, 4000, 6000, 8000, 12000, 20000].forEach(function(delay) {
-    setTimeout(fixGhostCards, delay);
-  });
-  // Re-run when DOM changes (e.g. filter toggle shows/hides cards)
-  var _ghostObserver = new MutationObserver(function() {
-    clearTimeout(window._ghostFixTimeout);
-    window._ghostFixTimeout = setTimeout(fixGhostCards, 300);
-  });
-  if (document.body) {
-    _ghostObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
-  }
-"""
-    script_block = '\n<script>\n' + ghost_fix_js.strip() + '\n</script>\n'
-
-    if 'fixGhostCards' in html:
-        # Replace existing ghost fix script block (v1 targeted articles, v2 targets glass-panel)
-        old_start = html.find('// Ghost card fix:')
-        if old_start < 0:
-            old_start = html.find('function fixGhostCards')
-        if old_start >= 0:
-            # Find the <script> tag before it
-            script_tag = html.rfind('<script>', max(0, old_start - 50), old_start)
-            # Find the </script> tag after it
-            script_end = html.find('</script>', old_start)
-            if script_tag >= 0 and script_end >= 0:
-                script_end += len('</script>')
-                html = html[:script_tag] + script_block + html[script_end:]
-                print(f'  [OK] Replaced ghost card fix JS (v2: targets glass-panel cards)')
-                changes += 1
-            else:
-                print(f'  [WARN] Found fixGhostCards but could not determine script block boundaries')
-        else:
-            print(f'  [WARN] fixGhostCards string present but function not found')
+    # ─── PATCH G: Remove old ghost card fix JS (corrupted or outdated) ──────
+    # The old fixGhostCards JS may be corrupted (broken querySelectorAll) or
+    # embedded inside a shared script block (MovieLinks). We surgically remove
+    # just the ghost fix portion, preserving any other code in the same block.
+    # The applyFilters() fix (PATCH H below) is the proper solution.
+    removed_ghost_js = False
+    for attempt in range(5):  # max 5 removal passes
+        ghost_pos = html.find('// Ghost card fix')
+        if ghost_pos < 0:
+            ghost_pos = html.find('function fixGhostCards')
+        if ghost_pos < 0:
+            break
+        # Remove from here to just before the next </script> tag
+        script_close = html.find('</script>', ghost_pos)
+        if script_close < 0:
+            break
+        removed_text = html[ghost_pos:script_close]
+        html = html[:ghost_pos] + '\n' + html[script_close:]
+        print(f'  [OK] Removed ghost fix JS (pass {attempt+1}, {len(removed_text)} chars)')
+        removed_ghost_js = True
+    # Clean up empty script blocks left after removal
+    html = re.sub(r'<script>\s*\n?\s*</script>', '', html)
+    if removed_ghost_js:
+        changes += 1
+    elif 'fixGhostCards' in html:
+        print(f'  [WARN] fixGhostCards still present but could not remove')
     else:
-        # Insert as a NEW script block before </body>
-        insert_marker = html.rfind('</body>')
-        if insert_marker < 0:
-            insert_marker = html.rfind('</html>')
-        if insert_marker > 0:
-            html = html[:insert_marker] + script_block + html[insert_marker:]
-            print(f'  [OK] Added ghost card fix JS ({len(script_block)} chars)')
+        print(f'  [INFO] No old fixGhostCards JS found')
+
+    # ─── PATCH H: Fix ghost events by hiding parent grid containers ──────
+    # Root cause: applyFilters() hides inner card via .event-card-hidden
+    # but the parent grid item wrapper (div with h-[400px]) stays visible,
+    # creating blank "ghost" gaps in the grid.
+    # Fix: also hide/show the parent grid container in applyFilters().
+    ghost_parent_show = """card.classList.remove('event-card-hidden');
+            // Restore parent grid item container visibility
+            var parentGridItem = card.parentElement;
+            if (parentGridItem && parentGridItem.parentElement &&
+                parentGridItem.parentElement.classList &&
+                (parentGridItem.parentElement.className.indexOf('grid') !== -1 ||
+                 parentGridItem.parentElement.id === 'event-feed-section')) {
+              parentGridItem.style.display = '';
+            }
+            shownCount++;"""
+    ghost_parent_hide = """card.classList.add('event-card-hidden');
+            // Also collapse the parent grid item to prevent ghost gaps
+            var parentGridItem = card.parentElement;
+            if (parentGridItem && parentGridItem.parentElement &&
+                parentGridItem.parentElement.classList &&
+                (parentGridItem.parentElement.className.indexOf('grid') !== -1 ||
+                 parentGridItem.parentElement.id === 'event-feed-section')) {
+              parentGridItem.style.display = 'none';
+            }
+            hiddenCount++;"""
+
+    if 'parentGridItem' in html:
+        print(f'  [INFO] Ghost parent-hiding fix already applied in applyFilters()')
+    else:
+        # Find and replace the old show/hide pattern (various whitespace formats)
+        show_pat = re.compile(
+            r"card\.classList\.remove\('event-card-hidden'\);\s*\n?\s*shownCount\+\+;")
+        hide_pat = re.compile(
+            r"card\.classList\.add\('event-card-hidden'\);\s*\n?\s*hiddenCount\+\+;")
+
+        if show_pat.search(html) and hide_pat.search(html):
+            html = show_pat.sub(ghost_parent_show, html, count=1)
+            html = hide_pat.sub(ghost_parent_hide, html, count=1)
+            print(f'  [OK] Patched applyFilters() to hide parent grid containers (ghost fix)')
             changes += 1
         else:
-            print(f'  [WARN] Could not find </body> or </html> to inject ghost fix')
+            print(f'  [WARN] Could not find applyFilters show/hide pattern to patch')
 
     # ─── Verification ─────────────────────────────────────────────
     has_flex_dir = 'target.style.flexDirection' in html
@@ -367,6 +360,7 @@ def patch_file(filepath, label):
     has_enforcer = 'startThumbnailEnforcer' in html
     has_card_insert = 'card.insertBefore(thumb, card.firstChild)' in html
     has_ghost_hydration = 'fixGhostCards' in html
+    has_ghost_parent_fix = 'parentGridItem' in html
     has_ghost_css = ':not(:has(h3))' in html
 
     print(f'\n  Verification:')
@@ -377,7 +371,8 @@ def patch_file(filepath, label):
     print(f'    Full-width thumbnails:        {has_fullwidth} (want: True)')
     print(f'    startThumbnailEnforcer:       {has_enforcer} (want: False)')
     print(f'    card.insertBefore at top:     {has_card_insert} (want: True)')
-    print(f'    Ghost card hydration JS:      {has_ghost_hydration} (want: True)')
+    print(f'    Old fixGhostCards JS:          {has_ghost_hydration} (want: False)')
+    print(f'    Ghost parent grid fix:        {has_ghost_parent_fix} (want: True)')
     print(f'    Ghost card CSS :has() hide:   {has_ghost_css} (want: True)')
     print(f'    Total changes: {changes}')
     print(f'    File size: {original_size} -> {len(html)} bytes')
@@ -394,6 +389,10 @@ def patch_file(filepath, label):
         problems.append('full-width thumbnails not found')
     if not has_card_insert:
         problems.append('card.insertBefore not found')
+    if has_ghost_hydration:
+        problems.append('old fixGhostCards JS still present (should be removed)')
+    if not has_ghost_parent_fix:
+        problems.append('ghost parent grid fix not applied')
 
     if problems:
         print(f'\n  [WARN] Remaining issues: {", ".join(problems)}')
@@ -411,13 +410,16 @@ if __name__ == '__main__':
                         help='Path to findtorontoevents.ca index.html')
     parser.add_argument('--tnet', default='/tmp/tnet_index.html',
                         help='Path to torontoevent.net index.html')
+    parser.add_argument('--tdot', default='/tmp/tdot_index.html',
+                        help='Path to tdotevent.ca index.html')
     args = parser.parse_args()
 
     fte_ok = patch_file(args.fte, 'findtorontoevents.ca')
     tnet_ok = patch_file(args.tnet, 'torontoevent.net')
+    tdot_ok = patch_file(args.tdot, 'tdotevent.ca')
 
-    if not fte_ok and not tnet_ok:
-        print('\n[ERROR] No patches applied to either site!')
+    if not fte_ok and not tnet_ok and not tdot_ok:
+        print('\n[ERROR] No patches applied to any site!')
         sys.exit(1)
 
     print('\n[DONE] Patching complete')
