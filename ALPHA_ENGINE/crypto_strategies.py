@@ -1,7 +1,7 @@
 """
 ALPHA_ENGINE — Crypto Strategies
 ==================================
-63 signature-specific strategies for crypto assets.
+83 signature-specific strategies for crypto assets.
 Each strategy returns a list of signal dicts with BUY/SELL, TP, SL.
 
 Strategies are tuned per-asset where possible (BTC gets different Ichimoku
@@ -33,6 +33,16 @@ Strategies 56-63: Wave 6 — Advanced Research (from advanced_strategies.py)
                   (Volatility Risk Premium, D&M Dynamic Momentum, GoPlus Sniper,
                   Altcoin Dip Amplifier, Enhanced Unlock Scoring, Cascade Volume,
                   DVOL Extreme Buy, Sector Momentum 7d)
+Strategies 64-73: Wave 7 — Statistical / RenTech-Inspired (from statistical_strategies.py)
+                  (Multi-Sigma Reversal, Ornstein-Uhlenbeck Reversion, Variance Ratio
+                  Momentum, Hurst Regime Adaptive, Bollinger-Keltner Squeeze Breakout,
+                  Autocorrelation Exploiter, Volume Profile POC Reversion, Mean Reversion
+                  Half-Life, Cumulative Delta Divergence, Multi-Factor Composite)
+Strategies 74-83: Wave 8 — Pattern Detection & S/R (from pattern_strategies.py)
+                  (Fractal S/R Bounce, Double Top/Bottom, Head & Shoulders,
+                  Ascending Triangle Breakout, S/R Breakout Retest, Price Level
+                  Magnetism, Pattern Repetition Forecast, Volume Profile Value Area,
+                  Multi-Touch Level Strength, Failed Breakout Reversal)
 
 References cited inline per strategy.
 """
@@ -3389,5 +3399,23 @@ except ImportError:
 try:
     from advanced_strategies import ADVANCED_STRATEGIES
     CRYPTO_STRATEGIES.update(ADVANCED_STRATEGIES)
+except ImportError:
+    pass
+
+# Merge statistical strategies — Wave 7 (Multi-Sigma Reversal, Ornstein-Uhlenbeck,
+# Variance Ratio, Hurst Regime, Bollinger-Keltner Squeeze, Autocorrelation Exploiter,
+# Volume Profile POC, Mean Reversion Half-Life, CVD Divergence, Multi-Factor Composite)
+try:
+    from statistical_strategies import STATISTICAL_STRATEGIES
+    CRYPTO_STRATEGIES.update(STATISTICAL_STRATEGIES)
+except ImportError:
+    pass
+
+# Merge pattern strategies — Wave 8 (Fractal S/R Bounce, Double Top/Bottom, Head & Shoulders,
+# Ascending Triangle, S/R Breakout Retest, Price Level Magnetism, Pattern Repetition Forecast,
+# Volume Profile Value Area, Multi-Touch Level Strength, Failed Breakout Reversal)
+try:
+    from pattern_strategies import PATTERN_STRATEGIES
+    CRYPTO_STRATEGIES.update(PATTERN_STRATEGIES)
 except ImportError:
     pass
