@@ -1,11 +1,11 @@
 // This source code is subject to the terms of the Mozilla Public License 2.0
 // https://mozilla.org/MPL/2.0/
 // (c) Elton Aguiar — findtorontoevents.ca/alpha-engine
-// Generated: 2026-02-18T19:18:20Z
+// Generated: 2026-02-18T19:26:00Z
 // Template version: 2.0
 
 //@version=6
-indicator("Elton's Predictions v3.0.2 [20 Strategies] Decision Engine", "Elton's v3.0.2 DE", overlay=true, max_labels_count=500, max_boxes_count=500)
+indicator("Elton's Predictions v3.0.3 [20 Strategies] Decision Engine", "Elton's v3.0.3 DE", overlay=true, max_labels_count=500, max_boxes_count=500)
 
 // ============================================================================
 //                          INPUT SECTION
@@ -792,10 +792,10 @@ _rs19 = nz(ta.barssince(_g_s19), 9999) < 5 ? 1 : 0
 _rs20 = nz(ta.barssince(_g_s20), 9999) < 5 ? 1 : 0
 _recentBear = _rs1 + _rs2 + _rs3 + _rs4 + _rs5 + _rs6 + _rs7 + _rs8 + _rs9 + _rs10 + _rs11 + _rs12 + _rs13 + _rs15 + _rs16 + _rs17 + _rs18 + _rs19 + _rs20
 
-// Rolling window: 2+ strategies within 5 bars = consensus (was 3 same-bar = impossible)
-_consLong = _recentBull >= 2
-_consShort = _recentBear >= 2
-_consBase = _recentBull >= 4 ? 40.0 : _recentBull >= 3 ? 37.0 : _recentBull >= 2 ? 32.0 : _recentBear >= 4 ? 40.0 : _recentBear >= 3 ? 37.0 : _recentBear >= 2 ? 32.0 : 0.0
+// Rolling window: 3+ strategies within 5 bars = consensus (raised from 2 with 19 strategies)
+_consLong = _recentBull >= 3
+_consShort = _recentBear >= 3
+_consBase = _recentBull >= 6 ? 40.0 : _recentBull >= 5 ? 37.0 : _recentBull >= 4 ? 35.0 : _recentBull >= 3 ? 32.0 : _recentBear >= 6 ? 40.0 : _recentBear >= 5 ? 37.0 : _recentBear >= 4 ? 35.0 : _recentBear >= 3 ? 32.0 : 0.0
 
 
 // ============================================================================
@@ -1443,7 +1443,7 @@ var table decPanel = table.new(decPos, 2, 12, bgcolor=#0a0a14, border_color=#2a2
 
 if barstate.islast and i_showDecisionPanel
     // Row 0: Title
-    table.cell(decPanel, 0, 0, "DECISION ENGINE v3.0.2", text_color=#00d4ff, text_size=size.small, text_halign=text.align_center)
+    table.cell(decPanel, 0, 0, "DECISION ENGINE v3.0.3", text_color=#00d4ff, text_size=size.small, text_halign=text.align_center)
     table.merge_cells(decPanel, 0, 0, 1, 0)
 
     // Row 1: VERDICT (BUY NOW / SELL NOW / LEAN BUY / LEAN SELL / WAIT)
@@ -1649,11 +1649,11 @@ var table dash = table.new(dashPos, 9, 20, bgcolor=#0f0f1a, border_color=#2a2a4a
 
 if barstate.islast and i_showDashboard
     // --- Title row ---
-    table.cell(dash, 0, 0, "Elton's Predictions v3.0.2", text_color=#00d4ff, text_size=dSize, text_halign=text.align_center)
+    table.cell(dash, 0, 0, "Elton's Predictions v3.0.3", text_color=#00d4ff, text_size=dSize, text_halign=text.align_center)
     table.merge_cells(dash, 0, 0, 8, 0)
 
     // --- Generated date row ---
-    table.cell(dash, 0, 1, "Generated: 2026-02-18T19:18:20Z", text_color=#666666, text_size=size.tiny, text_halign=text.align_center)
+    table.cell(dash, 0, 1, "Generated: 2026-02-18T19:26:00Z", text_color=#666666, text_size=size.tiny, text_halign=text.align_center)
     table.merge_cells(dash, 0, 1, 8, 1)
 
     // --- Header row ---
@@ -1791,7 +1791,7 @@ if barstate.islast and i_strategy == "Multi-Strategy Consensus" and i_showSignal
 //   0 .. 0   int    Forward-test trade count
 //
 // Global placeholders:
-//   3.0.2          string  Version number (e.g. "2.0.0")
+//   3.0.3          string  Version number (e.g. "2.0.0")
 //   20   string  Number of strategies (e.g. "20")
-//   2026-02-18T19:18:20Z   string  ISO date of generation (e.g. "2026-02-18")
+//   2026-02-18T19:26:00Z   string  ISO date of generation (e.g. "2026-02-18")
 //   2.0 string  Template version (e.g. "2.0")

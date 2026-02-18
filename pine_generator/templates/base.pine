@@ -792,10 +792,10 @@ _rs19 = nz(ta.barssince(_g_s19), 9999) < 5 ? 1 : 0
 _rs20 = nz(ta.barssince(_g_s20), 9999) < 5 ? 1 : 0
 _recentBear = _rs1 + _rs2 + _rs3 + _rs4 + _rs5 + _rs6 + _rs7 + _rs8 + _rs9 + _rs10 + _rs11 + _rs12 + _rs13 + _rs15 + _rs16 + _rs17 + _rs18 + _rs19 + _rs20
 
-// Rolling window: 2+ strategies within 5 bars = consensus (was 3 same-bar = impossible)
-_consLong = _recentBull >= 2
-_consShort = _recentBear >= 2
-_consBase = _recentBull >= 4 ? 40.0 : _recentBull >= 3 ? 37.0 : _recentBull >= 2 ? 32.0 : _recentBear >= 4 ? 40.0 : _recentBear >= 3 ? 37.0 : _recentBear >= 2 ? 32.0 : 0.0
+// Rolling window: 3+ strategies within 5 bars = consensus (raised from 2 with 19 strategies)
+_consLong = _recentBull >= 3
+_consShort = _recentBear >= 3
+_consBase = _recentBull >= 6 ? 40.0 : _recentBull >= 5 ? 37.0 : _recentBull >= 4 ? 35.0 : _recentBull >= 3 ? 32.0 : _recentBear >= 6 ? 40.0 : _recentBear >= 5 ? 37.0 : _recentBear >= 4 ? 35.0 : _recentBear >= 3 ? 32.0 : 0.0
 
 
 // ============================================================================
