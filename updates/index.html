@@ -464,6 +464,35 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 18, 2026 — MS2 Unified Enhancer: Motivation, Freestyle, Top 10, Genre Fix -->
+    <div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="movieshows2,enhancer,motivation,freestyle,top10,genres,youtube" data-category="streaming" data-types="feature,improvement">
+      <div class="update-date">Feb 18, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        MovieShows2 — Unified Enhancer: Motivation, Freestyle, Top 10, Genre Fix
+      </div>
+      <div class="update-body">
+        <h4>New: ms2-enhancer.js — Complete Feature Injection for Next.js React UI</h4>
+        <p>Replaced individual scripts (motivation.js, freestyle.js, categories.js) that couldn't find DOM elements in the Next.js/Tailwind app with a single unified enhancer that works with the React-rendered UI.</p>
+
+        <table>
+          <tr><th>Feature</th><th>Description</th></tr>
+          <tr><td><code>Motivation Videos</code></td><td>Full-screen overlay with 30+ curated YouTube videos from 10 channels (Motiversity, MotivationHub, Ben Lionel Scott, Be Inspired, Fearless Motivation, Eddie Pinero, Marcus Taylor, T&amp;H Inspiration, Absolute Motivation, Mulligan Brothers)</td></tr>
+          <tr><td><code>Freestyle Search</code></td><td>Full-screen overlay with YouTube (via Piped API) + TMDB search, result grid with play-on-click</td></tr>
+          <tr><td><code>Top 10 &amp; Categories</code></td><td>Full-screen panel with Top 10 highest-rated from database + 17 genre categories with horizontal scroll rows — all live from API</td></tr>
+          <tr><td><code>TMDB Genre Fix</code></td><td>MutationObserver maps numeric TMDB genre IDs (10751, 28, etc.) to readable names (Family, Action, etc.)</td></tr>
+          <tr><td><code>YouTube Float Player</code></td><td>PiP-style floating player (420px, bottom-right) for all YouTube playback</td></tr>
+          <tr><td><code>React Re-injection</code></td><td>MutationObserver re-injects filter buttons if React re-renders the component tree</td></tr>
+        </table>
+
+        <h4>Technical Architecture</h4>
+        <p>MS2's <code>app.html</code> is a Next.js SSR React app with Tailwind CSS — no traditional DOM IDs like <code>#search-panel</code> or classes like <code>.filter-btn</code> exist. The enhancer detects filter buttons by text content matching (<code>/^All\s*\(/</code>), injects matching Tailwind-styled buttons (Motivation, Freestyle, Top 10), and uses MutationObserver for resilience against React re-renders.</p>
+
+        <h4>Deployed to all 3 domains</h4>
+        <p>findtorontoevents.ca · tdotevent.ca · torontoevent.net</p>
+      </div>
+    </div>
+
     <!-- Feb 18, 2026 — MS2 Genre Categories Carousels -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="movieshows2,categories,api,ui" data-category="streaming" data-types="feature">
       <div class="update-date">Feb 18, 2026</div>
