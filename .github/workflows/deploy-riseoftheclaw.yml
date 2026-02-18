@@ -13,6 +13,7 @@ on:
     paths:
       - 'KIMI_RISEOFTHECLAW/**'
       - 'tools/**'
+      - 'alpha_engine/live_dashboard.html'
       - '.github/workflows/deploy-riseoftheclaw.yml'
 
 # Required permissions for GitHub Pages deployment
@@ -71,6 +72,7 @@ jobs:
 
           # Create deployment directory structure
           mkdir -p _site/riseoftheclaw/{css,js,data}
+          mkdir -p _site/alpha
 
           # Copy and rename main HTML file to root
           cp KIMI_RISEOFTHECLAW/index.html _site/riseoftheclaw.html
@@ -83,6 +85,9 @@ jobs:
           cp -r KIMI_RISEOFTHECLAW/css/* _site/riseoftheclaw/css/
           cp -r KIMI_RISEOFTHECLAW/js/* _site/riseoftheclaw/js/
           cp -r KIMI_RISEOFTHECLAW/data/* _site/riseoftheclaw/data/
+
+          # Alpha Engine dashboard
+          cp alpha_engine/live_dashboard.html _site/alpha/index.html
 
           # Create index redirect for convenience
           cat > _site/index.html << 'EOF'
