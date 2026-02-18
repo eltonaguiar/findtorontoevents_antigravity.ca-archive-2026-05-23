@@ -1,0 +1,48 @@
+name: Refresh Top Movies Data
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'  # Every 6 hours
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run top movies scraper
+        run: python tools/scrapers/top_movies_scraper.py
+
+      - name: Check for changes
+        id: changes
+        run: |
+          if git diff --quiet TORONTOEVENTS_ANTIGRAVITY/shared/top-movies.json 2>/dev/null; then
+            echo "changed=false" >> $GITHUB_OUTPUT
+          else
+            echo "changed=true" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Commit and push
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add TORONTOEVENTS_ANTIGRAVITY/shared/top-movies.json
+          git commit -m "Auto-refresh top movies data ($(date -u '+%Y-%m-%d %H:%M UTC'))"
+          git push
+
+      - name: Trigger MovieShows deploy
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          gh workflow run deploy-movieshows-all.yml
+        env:
+          GH_TOKEN: ${{ github.token }}

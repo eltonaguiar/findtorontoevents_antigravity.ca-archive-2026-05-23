@@ -326,7 +326,7 @@
                 card.className = 'mot-card';
                 card.innerHTML = `
                     <div class="mot-thumb">
-                        <img src="https://img.youtube.com/vi/${v.id}/hqdefault.jpg" alt="${v.title.replace(/"/g,'&quot;')}" loading="lazy">
+                        <img src="https://img.youtube.com/vi/${v.id}/hqdefault.jpg" alt="${v.title.replace(/"/g,'&quot;')}" loading="lazy" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22480%22 height=%22360%22><rect fill=%22%23111%22 width=%22480%22 height=%22360%22/><text fill=%22%23555%22 x=%22240%22 y=%22180%22 text-anchor=%22middle%22 font-size=%2220%22>Video</text></svg>';this.onerror=null">
                         <div class="mot-play">&#9654;</div>
                         <div class="mot-dur">${v.dur}</div>
                     </div>
@@ -746,68 +746,93 @@
     }
 
     // ════════════════════════════════════════════════════════════════
-    //  6. TOP 50 + GENRE CATEGORIES
+    //  6. TOP 50 + GENRE CATEGORIES — Auto-refreshed from TMDB + The Numbers
     // ════════════════════════════════════════════════════════════════
-    // Always use central API — database only exists on findtorontoevents.ca (50webs)
     const API_BASE = 'https://findtorontoevents.ca/MOVIESHOWS2/api/';
+    const TOP_MOVIES_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/TORONTOEVENTS_ANTIGRAVITY/shared/top-movies.json';
 
     function buildTopCard(m, rank, source) {
         const card = document.createElement('div');
         card.className = 'top-card';
-        const thumb = m.thumbnail || (m.trailer_id ? 'https://img.youtube.com/vi/' + m.trailer_id + '/mqdefault.jpg' : '');
-        card.innerHTML = `
-            <img src="${thumb}" alt="${(m.title||'').replace(/"/g,'&quot;')}" loading="lazy" onerror="this.style.background='#222'">
-            ${rank ? '<div class="top-rank">' + rank + '</div>' : ''}
-            <div class="top-card-title">${m.title || ''}</div>
-            ${m.imdb_rating ? '<div class="top-badge-rating">' + parseFloat(m.imdb_rating).toFixed(1) + '</div>' : ''}
-        `;
-        card.addEventListener('click', () => {
+        const thumb = m.poster || m.thumbnail || (m.trailer_id ? 'https://img.youtube.com/vi/' + m.trailer_id + '/mqdefault.jpg' : '');
+        const ratingBadge = m.rating ? '<div class="top-badge-rating">' + Number(m.rating).toFixed(1) + '</div>' : '';
+        const grossBadge = m.weekend_gross ? '<div class="top-badge-gross">' + m.weekend_gross + '</div>' : '';
+        card.innerHTML =
+            '<img src="' + thumb + '" alt="' + (m.title||'').replace(/"/g,'&quot;') + '" loading="lazy" onerror="this.style.background=\'#222\'">' +
+            (rank ? '<div class="top-rank">' + rank + '</div>' : '') +
+            '<div class="top-card-title">' + (m.title || '') + '</div>' +
+            ratingBadge + grossBadge;
+        card.addEventListener('click', function() {
             if (m.trailer_id) playInFeed(m.trailer_id, m.title, source, source);
         });
         return card;
     }
 
+    function buildTopRow(movies, title, icon, badge, container) {
+        if (!movies || !movies.length) return;
+        var section = document.createElement('div');
+        section.className = 'ms2-top-section';
+        section.innerHTML =
+            '<div class="top-header">' +
+                (icon ? '<span class="top-icon">' + icon + '</span>' : '') +
+                '<span class="top-title">' + title + '</span>' +
+                (badge ? '<span class="top-badge">' + badge + '</span>' : '') +
+                '<span class="top-count">' + movies.length + ' titles</span>' +
+            '</div>' +
+            '<div class="top-row"></div>';
+        var row = section.querySelector('.top-row');
+        movies.forEach(function(m, i) {
+            row.appendChild(buildTopCard(m, m.rank || (i + 1), m.source || title));
+        });
+        container.appendChild(section);
+    }
+
     async function buildTopSection(container) {
         try {
-            // Fetch top 50 overall from API (scrollable list like MS3)
-            const r = await fetch(API_BASE + 'movies.php?action=list&limit=50');
-            const d = await r.json();
-            if (!d.success || !d.movies?.length) return;
+            // Primary: auto-refreshed JSON from TMDB + The Numbers (via GitHub raw)
+            var r = await fetch(TOP_MOVIES_URL, { signal: AbortSignal.timeout(10000) });
+            var data = await r.json();
 
-            const section = document.createElement('div');
-            section.className = 'ms2-top-section';
-            section.innerHTML = `
-                <div class="top-header">
-                    <span class="top-icon">🏆</span>
-                    <span class="top-title">Top ${d.movies.length} — Highest Rated</span>
-                    <span class="top-badge">FROM DATABASE</span>
-                </div>
-                <div class="top-row"></div>
-            `;
-            const row = section.querySelector('.top-row');
-            d.movies.forEach((m, i) => row.appendChild(buildTopCard(m, i + 1, 'Top Rated')));
-            container.appendChild(section);
+            if (!data) throw new Error('Empty response');
 
-            // Fetch genre categories (also expanded to 20 per genre)
-            const r2 = await fetch(API_BASE + 'movies.php?action=top_by_genre&limit=20');
-            const d2 = await r2.json();
-            if (d2.success && d2.categories?.length) {
-                for (const cat of d2.categories) {
-                    const genreSection = document.createElement('div');
-                    genreSection.className = 'ms2-top-section';
-                    genreSection.innerHTML = `
-                        <div class="top-header">
-                            <span class="top-title">Top ${cat.genre}</span>
-                            <span class="top-count">${cat.movies.length} titles</span>
-                        </div>
-                        <div class="top-row"></div>
-                    `;
-                    const genreRow = genreSection.querySelector('.top-row');
-                    cat.movies.forEach(m => genreRow.appendChild(buildTopCard(m, null, cat.genre)));
-                    container.appendChild(genreSection);
-                }
+            // Show update timestamp
+            if (data.updated_at) {
+                var updated = new Date(data.updated_at);
+                var agoHours = Math.round((Date.now() - updated.getTime()) / 3600000);
+                var timeLabel = agoHours < 1 ? 'just now' : agoHours + 'h ago';
+                container.innerHTML = '<div style="color:#556;font-size:11px;padding:0 4px 8px;">Updated ' + timeLabel + ' &middot; TMDB + The Numbers &middot; Auto-refreshes every 6h</div>';
             }
-        } catch(e) { console.warn('[MS2 Enhancer] Top section failed:', e); }
+
+            buildTopRow(data.now_playing, 'In Theaters Now', '\uD83C\uDFAC', 'LIVE', container);
+            buildTopRow(data.box_office, 'Weekend Box Office', '\uD83D\uDCB0', 'THE NUMBERS', container);
+            buildTopRow(data.trending, 'Trending This Week', '\uD83D\uDD25', 'TMDB', container);
+            buildTopRow(data.popular, 'Popular Right Now', '\u2B50', null, container);
+            buildTopRow(data.top_rated, 'All-Time Top Rated', '\uD83C\uDFC6', null, container);
+
+            console.log('[MS2 Enhancer] Top section loaded from auto-refreshed JSON');
+        } catch(e) {
+            console.warn('[MS2 Enhancer] Auto-refresh JSON failed, falling back to database:', e);
+            // Fallback: database API
+            try {
+                var r2 = await fetch(API_BASE + 'movies.php?action=list&limit=50');
+                var d2 = await r2.json();
+                if (d2.success && d2.movies && d2.movies.length) {
+                    buildTopRow(d2.movies.map(function(m) {
+                        return { title: m.title, trailer_id: m.trailer_id, poster: m.thumbnail, rating: m.imdb_rating ? parseFloat(m.imdb_rating) : null, source: 'Top Rated' };
+                    }), 'Top Rated', '\uD83C\uDFC6', 'DATABASE', container);
+                }
+                var r3 = await fetch(API_BASE + 'movies.php?action=top_by_genre&limit=20');
+                var d3 = await r3.json();
+                if (d3.success && d3.categories && d3.categories.length) {
+                    for (var ci = 0; ci < d3.categories.length; ci++) {
+                        var cat = d3.categories[ci];
+                        buildTopRow(cat.movies.map(function(m) {
+                            return { title: m.title, trailer_id: m.trailer_id, poster: m.thumbnail, rating: m.imdb_rating ? parseFloat(m.imdb_rating) : null, source: cat.genre };
+                        }), 'Top ' + cat.genre, null, null, container);
+                    }
+                }
+            } catch(e2) { console.warn('[MS2 Enhancer] Fallback also failed:', e2); }
+        }
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -1129,6 +1154,10 @@
             .top-badge-rating {
                 position:absolute;top:6px;right:6px;background:rgba(0,0,0,0.7);
                 color:#fbbf24;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:700;
+            }
+            .top-badge-gross {
+                position:absolute;top:6px;left:6px;background:rgba(34,197,94,0.85);
+                color:white;padding:2px 6px;border-radius:4px;font-size:9px;font-weight:700;
             }
         `;
         document.head.appendChild(style);
