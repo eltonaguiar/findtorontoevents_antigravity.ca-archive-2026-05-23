@@ -464,6 +464,41 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 18, 2026 — MS3 Performance + MS2 Motivation & Freestyle Features -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="movieshows3,movieshows2,performance,motivation,freestyle,deploy" data-category="streaming" data-types="feature,improvement">
+      <div class="update-date">Feb 18, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        MOVIESHOWS3 Performance Optimization + MOVIESHOWS2 New Features
+      </div>
+      <div class="update-body">
+        <h4>MS3 Performance — 8 Optimizations</h4>
+        <table>
+          <tr><th>Optimization</th><th>Impact</th></tr>
+          <tr><td><code>loading="lazy"</code> on all poster images</td><td>Prevents 3,568 simultaneous image loads at startup</td></tr>
+          <tr><td>Progressive rendering (20 cards/batch)</td><td>Initial DOM: ~70,000 nodes → ~400 nodes</td></tr>
+          <tr><td>DocumentFragment for batched DOM inserts</td><td>Eliminates per-card reflow during render</td></tr>
+          <tr><td>Reuse single element in <code>escapeHtml()</code></td><td>Eliminates 21,000 temp DOM elements per render</td></tr>
+          <tr><td>Map index for browse grid</td><td>O(n²) → O(1) lookups (~12.7M comparisons eliminated)</td></tr>
+          <tr><td>Debounce browse search (250ms)</td><td>No more full re-render on every keystroke</td></tr>
+          <tr><td>Clean up stale <code>ytPlayers</code> on re-render</td><td>Fixes memory leak from detached iframe references</td></tr>
+          <tr><td>Specific CSS <code>transition</code> properties</td><td>Replaced 19 <code>transition: all</code> with targeted properties</td></tr>
+        </table>
+
+        <h4>MS2 Frontend — Brought Into Git Repo</h4>
+        <p>Previously MS2's <code>app.html</code> and all frontend JS were only on the live servers (never tracked in git). Now fully version-controlled: <code>app.html</code>, <code>script.js</code>, <code>features.js</code>, <code>features-batch2-13.js</code>, <code>db-connector.js</code>, <code>ui-minimal.js</code>, <code>scroll-fix.js</code>, <code>ui-cleanup.js</code>, <code>styles.css</code>.</p>
+
+        <h4>MS2 New Feature: Motivation Videos</h4>
+        <p>Ported from MS3 — 12 YouTube channels (~50 motivational videos). Includes YouTube iframe player integration (MS2 natively uses HTML5 <code>&lt;video&gt;</code>), Motivation filter button, channel badges, and localStorage settings persistence.</p>
+
+        <h4>MS2 New Feature: Freestyle Search</h4>
+        <p>Ported from MS3 — full-screen search overlay with multi-source fallback chain: PHP proxy → Piped API → Invidious API → Dailymotion API → local database. Supports YouTube, TMDB, and Dailymotion results with queue integration.</p>
+
+        <h4>Deploy Workflow Updated</h4>
+        <p>All new MS2 files (<code>motivation.js</code>, <code>freestyle.js</code>, <code>api/freestyle-search.php</code>) added to FTP deploy for all 3 domains: findtorontoevents.ca, tdotevent.ca, torontoevent.net.</p>
+      </div>
+    </div>
+
     <!-- Feb 18, 2026 — Wave 9: Cyclical & Seasonal Strategies + Pine Script v3.0 -->
     <div class="update-entry" style="--dot-color: #3b82f6;" data-tags="alpha-engine,cyclical,seasonal,halving,fourier,markov,pine-script,tradingview,dashboard" data-category="trading" data-types="feature,improvement">
       <div class="update-date">Feb 18, 2026</div>
