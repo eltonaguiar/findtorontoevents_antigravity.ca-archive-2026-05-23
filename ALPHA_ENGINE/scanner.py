@@ -2,7 +2,7 @@
 """
 ALPHA_ENGINE — Live Market Scanner v1.0
 ========================================
-Main entry point. Fetches real market data, runs 24 strategies across
+Main entry point. Fetches real market data, runs 52 strategies across
 crypto, forex, and equities, ranks signals with ML, manages picks.
 
 Usage:
