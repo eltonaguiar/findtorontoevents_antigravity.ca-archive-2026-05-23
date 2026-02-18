@@ -1,4 +1,4 @@
-name: "Fix Ghost Cards on findtorontoevents.ca"
+name: "Fix Ghost Cards — Port tdotevent.ca thumbnail system"
 on:
   workflow_dispatch:
 
@@ -19,165 +19,53 @@ jobs:
           FTP_USER: ${{ secrets.FTP_USER }}
           FTP_PASS: ${{ secrets.FTP_PASS }}
         run: |
-          python3 - <<'PYEOF'
+          python3 -c "
           import ftplib, os, sys
-
           host = os.environ.get('FTP_HOST', '')
           user = os.environ.get('FTP_USER', '')
           pw   = os.environ.get('FTP_PASS', '')
           if not all([host, user, pw]):
-              print('❌ Missing FTP credentials'); sys.exit(1)
-
-          print(f'📥 Downloading index.html from {host}...')
+              print('Missing FTP credentials'); sys.exit(1)
+          print(f'Downloading index.html from {host}...')
           ftp = ftplib.FTP(host)
           ftp.login(user, pw)
           ftp.cwd('/findtorontoevents.ca')
-
-          with open('/tmp/index.html', 'wb') as f:
+          with open('/tmp/fte_index.html', 'wb') as f:
               ftp.retrbinary('RETR index.html', f.write)
           ftp.quit()
+          size = os.path.getsize('/tmp/fte_index.html')
+          print(f'Downloaded findtorontoevents.ca index.html ({size} bytes)')
+          "
 
-          size = os.path.getsize('/tmp/index.html')
-          print(f'✅ Downloaded index.html ({size} bytes)')
-          PYEOF
-
-      - name: Verify and patch applyThumbnails function
+      - name: Download index.html from torontoevent.net
+        env:
+          DST_HOST: ${{ secrets.TORONTOEVENT_FTP_HOST }}
+          DST_USER: ${{ secrets.TORONTOEVENT_FTP_USER }}
+          DST_PASS: ${{ secrets.TORONTOEVENT_FTP_PASS }}
         run: |
-          python3 - <<'PYEOF'
-          import re, sys
+          python3 -c "
+          import ftplib, os, sys
+          host = os.environ.get('DST_HOST', '')
+          user = os.environ.get('DST_USER', '')
+          pw   = os.environ.get('DST_PASS', '')
+          if not all([host, user, pw]):
+              print('Missing mirror FTP credentials, will skip'); sys.exit(0)
+          print(f'Downloading index.html from {host}...')
+          try:
+              ftp = ftplib.FTP(host)
+              ftp.login(user, pw)
+              ftp.cwd('/')
+              with open('/tmp/tnet_index.html', 'wb') as f:
+                  ftp.retrbinary('RETR index.html', f.write)
+              ftp.quit()
+              size = os.path.getsize('/tmp/tnet_index.html')
+              print(f'Downloaded torontoevent.net index.html ({size} bytes)')
+          except Exception as e:
+              print(f'Download from mirror failed: {e}')
+          "
 
-          with open('/tmp/index.html', 'r', encoding='utf-8') as f:
-              html = f.read()
-
-          # Verify the file has the problematic code
-          if "target.style.flexDirection = 'row'" not in html:
-              print('⚠️ flexDirection = row not found in index.html')
-              print('   Either already patched or different code structure')
-              # Still proceed - check for applyThumbnails
-              if 'applyThumbnails' not in html:
-                  print('❌ applyThumbnails not found either. Aborting.')
-                  sys.exit(1)
-              else:
-                  print('ℹ️ applyThumbnails found but flex-direction line missing. Checking...')
-
-          # Count occurrences for safety
-          count = html.count("target.style.flexDirection = 'row'")
-          print(f'Found {count} occurrence(s) of flexDirection = row')
-
-          # === PATCH 1: Replace the broken flex-direction injection ===
-          # OLD CODE (the problematic block in applyThumbnails):
-          #   if (target) {
-          #     target.style.flexDirection = 'row';
-          #     target.style.alignItems = 'flex-start';
-          #     target.style.gap = '12px';
-          #     target.insertBefore(thumb, target.firstChild);
-          #   }
-          #
-          # NEW CODE: Use flex-wrap to keep thumbnail + date in a row
-          # while title and location wrap to full-width rows below.
-
-          old_block = """      if (target) {
-              target.style.flexDirection = 'row';
-              target.style.alignItems = 'flex-start';
-              target.style.gap = '12px';
-              target.insertBefore(thumb, target.firstChild);
-            }"""
-
-          new_block = """      if (target) {
-              // Ghost card fix: wrap thumbnail into the date row instead of
-              // changing the entire card body to flex-direction:row (which
-              // collapses line-clamp titles to zero width).
-              var dateRow = target.querySelector('div[class*="justify-between"], div[class*="items-start"]');
-              if (dateRow) {
-                // Insert thumbnail before the date block inside the existing row
-                dateRow.style.gap = '12px';
-                dateRow.insertBefore(thumb, dateRow.firstChild);
-              } else {
-                // Fallback: insert at the top of the card body without breaking flex-col
-                target.insertBefore(thumb, target.firstChild);
-              }
-            }"""
-
-          if old_block in html:
-              html = html.replace(old_block, new_block, 1)
-              print('✅ Patched applyThumbnails (exact match)')
-          else:
-              # Try a more flexible regex match
-              pattern = r"if\s*\(target\)\s*\{\s*target\.style\.flexDirection\s*=\s*['\"]row['\"];\s*target\.style\.alignItems\s*=\s*['\"]flex-start['\"];\s*target\.style\.gap\s*=\s*['\"]12px['\"];\s*target\.insertBefore\(thumb,\s*target\.firstChild\);\s*\}"
-              match = re.search(pattern, html)
-              if match:
-                  html = html[:match.start()] + """if (target) {
-              // Ghost card fix: wrap thumbnail into the date row instead of
-              // changing the entire card body to flex-direction:row (which
-              // collapses line-clamp titles to zero width).
-              var dateRow = target.querySelector('div[class*="justify-between"], div[class*="items-start"]');
-              if (dateRow) {
-                dateRow.style.gap = '12px';
-                dateRow.insertBefore(thumb, dateRow.firstChild);
-              } else {
-                target.insertBefore(thumb, target.firstChild);
-              }
-            }""" + html[match.end():]
-                  print('✅ Patched applyThumbnails (regex match)')
-              else:
-                  print('⚠️ Could not find exact code block to patch.')
-                  print('   Adding CSS override as fallback fix...')
-
-          # === PATCH 2: Add CSS safety net (works even if JS patch fails) ===
-          css_fix = """
-            /* GHOST CARD FIX: Prevent applyThumbnails flex-direction:row from hiding titles */
-            .glass-panel div[style*="flex-direction: row"] {
-              flex-wrap: wrap !important;
-            }
-            .glass-panel div[style*="flex-direction: row"] > h3,
-            .glass-panel div[style*="flex-direction: row"] > [class*="line-clamp"] {
-              flex-basis: 100% !important;
-              width: 100% !important;
-              order: 2 !important;
-              min-width: 0 !important;
-            }
-            .glass-panel div[style*="flex-direction: row"] > .card-thumbnail,
-            .glass-panel div[style*="flex-direction: row"] > .card-thumb-placeholder {
-              order: 0 !important;
-              flex-shrink: 0 !important;
-            }
-            .glass-panel div[style*="flex-direction: row"] > div:first-of-type {
-              flex: 1 !important;
-              order: 1 !important;
-              min-width: 0 !important;
-            }
-            .glass-panel div[style*="flex-direction: row"] > div[class*="mt-auto"] {
-              flex-basis: 100% !important;
-              width: 100% !important;
-              order: 3 !important;
-            }
-          """
-          if 'GHOST CARD FIX' not in html:
-              # Insert before the closing </style> of the force-banners style block
-              insertion_point = html.find('</style>', html.find('id="force-banners"'))
-              if insertion_point > 0:
-                  html = html[:insertion_point] + css_fix + html[insertion_point:]
-                  print('✅ Added CSS safety net for ghost card fix')
-              else:
-                  # Insert before first </style>
-                  insertion_point = html.find('</style>')
-                  if insertion_point > 0:
-                      html = html[:insertion_point] + css_fix + html[insertion_point:]
-                      print('✅ Added CSS safety net (first style block)')
-          else:
-              print('ℹ️ CSS ghost card fix already present')
-
-          # Verify the fix
-          if "target.style.flexDirection = 'row'" in html:
-              print('⚠️ WARNING: flexDirection = row still present after patching!')
-          else:
-              print('✅ Verified: no more flexDirection = row in applyThumbnails')
-
-          with open('/tmp/index.html', 'w', encoding='utf-8') as f:
-              f.write(html)
-
-          print(f'📝 Patched file size: {len(html)} bytes')
-          PYEOF
+      - name: Patch thumbnail system (port from tdotevent.ca)
+        run: python3 tools/patch_thumbnails.py
 
       - name: Upload patched index.html to findtorontoevents.ca
         env:
@@ -185,72 +73,90 @@ jobs:
           FTP_USER: ${{ secrets.FTP_USER }}
           FTP_PASS: ${{ secrets.FTP_PASS }}
         run: |
-          python3 - <<'PYEOF'
+          python3 -c "
           import ftplib, os, sys
-
           host = os.environ.get('FTP_HOST', '')
           user = os.environ.get('FTP_USER', '')
           pw   = os.environ.get('FTP_PASS', '')
           if not all([host, user, pw]):
-              print('❌ Missing FTP credentials'); sys.exit(1)
-
-          print(f'📤 Uploading patched index.html to {host}...')
+              print('Missing FTP credentials'); sys.exit(1)
+          filepath = '/tmp/fte_index.html'
+          if not os.path.exists(filepath):
+              print('No patched file for findtorontoevents.ca'); sys.exit(0)
+          print(f'Uploading patched index.html to {host}...')
           ftp = ftplib.FTP(host)
           ftp.login(user, pw)
           ftp.cwd('/findtorontoevents.ca')
-
-          # Backup first
           try:
-              with open('/tmp/index_backup.html', 'wb') as f:
+              with open('/tmp/fte_backup.html', 'wb') as f:
                   ftp.retrbinary('RETR index.html', f.write)
-              with open('/tmp/index_backup.html', 'rb') as f:
-                  ftp.storbinary('STOR index.html.bak', f)
-              print('✅ Created backup: index.html.bak')
+              with open('/tmp/fte_backup.html', 'rb') as f:
+                  ftp.storbinary('STOR index.html.bak2', f)
+              print('Created backup: index.html.bak2')
           except Exception as e:
-              print(f'⚠️ Backup failed: {e}')
-
-          # Upload patched version
-          with open('/tmp/index.html', 'rb') as f:
+              print(f'Backup failed: {e}')
+          with open(filepath, 'rb') as f:
               ftp.storbinary('STOR index.html', f)
           ftp.quit()
+          print('Deployed patched index.html to findtorontoevents.ca')
+          "
 
-          print('✅ Deployed patched index.html to findtorontoevents.ca')
-          PYEOF
-
-      - name: Also patch torontoevent.net (mirror)
+      - name: Upload patched index.html to torontoevent.net
         env:
           DST_HOST: ${{ secrets.TORONTOEVENT_FTP_HOST }}
           DST_USER: ${{ secrets.TORONTOEVENT_FTP_USER }}
           DST_PASS: ${{ secrets.TORONTOEVENT_FTP_PASS }}
         run: |
-          python3 - <<'PYEOF'
+          python3 -c "
           import ftplib, os, sys
-
           host = os.environ.get('DST_HOST', '')
           user = os.environ.get('DST_USER', '')
           pw   = os.environ.get('DST_PASS', '')
           if not all([host, user, pw]):
-              print('⚠️ Missing mirror FTP credentials, skipping mirror deploy')
-              sys.exit(0)
-
-          print(f'📤 Uploading patched index.html to mirror ({host})...')
+              print('Missing mirror FTP credentials, skipping'); sys.exit(0)
+          filepath = '/tmp/tnet_index.html'
+          if not os.path.exists(filepath):
+              print('No patched file for torontoevent.net'); sys.exit(0)
+          print(f'Uploading patched index.html to {host}...')
           try:
               ftp = ftplib.FTP(host)
               ftp.login(user, pw)
               ftp.cwd('/')
-
-              with open('/tmp/index.html', 'rb') as f:
+              try:
+                  with open('/tmp/tnet_backup.html', 'wb') as f:
+                      ftp.retrbinary('RETR index.html', f.write)
+                  with open('/tmp/tnet_backup.html', 'rb') as f:
+                      ftp.storbinary('STOR index.html.bak2', f)
+                  print('Created backup: index.html.bak2')
+              except Exception as e:
+                  print(f'Backup failed: {e}')
+              with open(filepath, 'rb') as f:
                   ftp.storbinary('STOR index.html', f)
               ftp.quit()
-              print('✅ Deployed to mirror site')
+              print('Deployed patched index.html to torontoevent.net')
           except Exception as e:
-              print(f'⚠️ Mirror deploy failed: {e}')
-          PYEOF
+              print(f'Mirror deploy failed: {e}')
+          "
 
       - name: Verify fix is live
         run: |
-          echo "🔍 Verifying fix..."
+          echo "Verifying fixes..."
           sleep 5
-          curl -s https://findtorontoevents.ca/index.html | grep -c "GHOST CARD FIX" || echo "CSS fix not detected yet (may need cache clear)"
-          curl -s https://findtorontoevents.ca/index.html | grep -c "flexDirection.*row" | xargs -I{} echo "flexDirection=row occurrences: {}"
-          echo "✅ Verification complete. Check https://findtorontoevents.ca/ to confirm ghost cards are fixed."
+
+          echo ""
+          echo "=== findtorontoevents.ca ==="
+          curl -sL https://findtorontoevents.ca/index.html > /tmp/fte_verify.html
+          echo "  GHOST CARD FIX:         $(grep -c 'GHOST CARD FIX' /tmp/fte_verify.html || echo 0) (want 0)"
+          echo "  card-thumb-placeholder: $(grep -c 'card-thumb-placeholder' /tmp/fte_verify.html || echo 0) (want 0)"
+          echo "  width 100%:             $(grep -c 'width: 100%' /tmp/fte_verify.html || echo 0) (want >0)"
+
+          echo ""
+          echo "=== torontoevent.net ==="
+          curl -sL https://torontoevent.net/index.html > /tmp/tnet_verify.html
+          echo "  GHOST CARD FIX:         $(grep -c 'GHOST CARD FIX' /tmp/tnet_verify.html || echo 0) (want 0)"
+          echo "  card-thumb-placeholder: $(grep -c 'card-thumb-placeholder' /tmp/tnet_verify.html || echo 0) (want 0)"
+          echo "  width 100%:             $(grep -c 'width: 100%' /tmp/tnet_verify.html || echo 0) (want >0)"
+
+          echo ""
+          echo "Done. Check https://findtorontoevents.ca/ and https://torontoevent.net/"
+          echo "Reference (working): https://tdotevent.ca/"
