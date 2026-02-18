@@ -3537,106 +3537,108 @@
                 return;
             }
 
+            console.log('[playMovieFromBrowse] Playing ' + movie.title + ' (index=' + index + ', trailer=' + movie.trailer_id + ')');
+
             var container = document.getElementById('container');
             var targetTop = index * window.innerHeight;
             var muted = (videoMuteStates[index] === false) ? 0 : 1;
-            
-            // Pre-create the overlay before scrolling to ensure it's ready
+
             var ytSrc = 'https://www.youtube.com/embed/' + movie.trailer_id +
                 '?autoplay=1&mute=' + muted + '&controls=1&playsinline=1&loop=0&modestbranding=1&rel=0&enablejsapi=1';
 
-            // Chromium defers iframe rendering at extreme scroll offsets (>500K px).
-            // CRITICAL FIX: Must set explicit dimensions on both overlay AND iframe
+            // === OVERLAY CREATION ===
+            // Create a fullscreen fixed overlay IMMEDIATELY (no scroll, no delay).
+            // z-index 99990 ensures it's above ALL page elements (filter bar 50,
+            // hamburger 200, freestyle 300) but below toasts (99999).
             var overlay = document.createElement('div');
             overlay.id = 'browse-play-overlay';
-            // Use explicit viewport dimensions instead of inset:0
-            overlay.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:150;background:#000;';
+            overlay.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:99990;background:#000;';
 
             var iframe = document.createElement('iframe');
             iframe.id = 'browse-player-frame';
             iframe.src = ytSrc;
-            // Explicit dimensions are REQUIRED - percentage alone doesn't work
-            iframe.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;border:none;';
+            iframe.style.cssText = 'position:absolute;top:0;left:0;width:100vw;height:100vh;border:none;';
             iframe.setAttribute('loading', 'eager');
             iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
             iframe.allowFullscreen = true;
-            
-            // CRITICAL: Scroll FIRST, then add overlay
-            // This prevents the scroll listener from firing immediately
-            container.scrollTo({ top: targetTop, behavior: 'instant' });
-            
-            // Small delay to let scroll complete before adding overlay
-            setTimeout(function() {
-                overlay.appendChild(iframe);
-                document.body.appendChild(overlay);
 
-                // Add unmute button
+            overlay.appendChild(iframe);
+
+            // Close button (✕) — top-right
+            var closeBtn = document.createElement('button');
+            closeBtn.textContent = '\u2715';
+            closeBtn.style.cssText = 'position:absolute;top:16px;right:16px;z-index:2;width:48px;height:48px;background:rgba(0,0,0,0.7);color:#fff;border:1px solid rgba(255,255,255,0.3);border-radius:50%;font-size:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(8px);';
+            closeBtn.onclick = function() {
+                _dismissBrowseOverlay(container, targetTop);
+            };
+            overlay.appendChild(closeBtn);
+
+            // Unmute button
+            if (muted) {
                 var unmBtn = document.createElement('button');
                 unmBtn.id = 'browse-unmute-btn';
-                unmBtn.textContent = '🔇 Tap to Unmute';
-                unmBtn.style.cssText = 'position:absolute;bottom:80px;left:50%;transform:translateX(-50%);z-index:1000;padding:12px 24px;background:rgba(255,68,68,0.95);color:#fff;border:none;border-radius:12px;font-size:16px;cursor:pointer;opacity:1;visibility:visible;';
+                unmBtn.textContent = '\uD83D\uDD07 Tap to Unmute';
+                unmBtn.style.cssText = 'position:absolute;bottom:80px;left:50%;transform:translateX(-50%);z-index:2;padding:12px 24px;background:rgba(255,68,68,0.95);color:#fff;border:none;border-radius:12px;font-size:16px;cursor:pointer;';
                 unmBtn.onclick = function() {
                     iframe.src = iframe.src.replace(/mute=1/, 'mute=0');
                     videoMuteStates[index] = false;
                     unmBtn.remove();
                 };
-                if (muted) overlay.appendChild(unmBtn);
+                overlay.appendChild(unmBtn);
+            }
 
-                // Set up YouTube player API if available
-                if (typeof YT !== 'undefined' && YT.Player) {
-                    iframe.addEventListener('load', function onLoad() {
-                        iframe.removeEventListener('load', onLoad);
-                        console.log('[browse] overlay iframe loaded for ' + movie.title);
-                        try {
-                            new YT.Player('browse-player-frame', {
-                                events: {
-                                    onStateChange: function(event) {
-                                        if (event.data === YT.PlayerState.ENDED) {
-                                            _removeBrowseOverlay();
-                                            var nextIdx = index + 1;
-                                            if (nextIdx < filteredMovies.length) {
-                                                container.scrollTo({ top: nextIdx * window.innerHeight, behavior: 'smooth' });
-                                            }
-                                        }
+            // Movie title label — bottom-left
+            var titleLabel = document.createElement('div');
+            titleLabel.style.cssText = 'position:absolute;bottom:20px;left:20px;z-index:2;color:#fff;font-size:18px;font-weight:700;text-shadow:0 2px 8px rgba(0,0,0,0.8);pointer-events:none;';
+            titleLabel.textContent = movie.title + (movie.release_year ? ' (' + movie.release_year + ')' : '');
+            overlay.appendChild(titleLabel);
+
+            // Add to DOM IMMEDIATELY — no setTimeout, no scroll dependency
+            document.body.appendChild(overlay);
+            console.log('[playMovieFromBrowse] Overlay created for ' + movie.title);
+
+            // Set up YouTube player API for auto-advance on video end
+            if (typeof YT !== 'undefined' && YT.Player) {
+                iframe.addEventListener('load', function onLoad() {
+                    iframe.removeEventListener('load', onLoad);
+                    console.log('[browse] iframe loaded for ' + movie.title);
+                    try {
+                        new YT.Player('browse-player-frame', {
+                            events: {
+                                onStateChange: function(event) {
+                                    if (event.data === YT.PlayerState.ENDED) {
+                                        _dismissBrowseOverlay(container, targetTop);
                                     }
                                 }
-                            });
-                        } catch(e) {}
-                    });
-                }
-
-                // Add a close button to the overlay so users can dismiss it
-                var closeBtn = document.createElement('button');
-                closeBtn.textContent = '✕';
-                closeBtn.style.cssText = 'position:absolute;top:16px;right:16px;z-index:1001;width:44px;height:44px;background:rgba(0,0,0,0.7);color:#fff;border:1px solid rgba(255,255,255,0.2);border-radius:50%;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(8px);';
-                closeBtn.onclick = function() { _removeBrowseOverlay(); };
-                overlay.appendChild(closeBtn);
-
-                // Scroll-to-dismiss: only dismiss on deliberate user scroll (>50% viewport),
-                // NOT on scroll-snap micro-adjustments which fire delayed scroll events
-                // even after the 100ms timeout (scroll-snap-type: y mandatory causes this).
-                var _overlayScrollStart = container.scrollTop;
-                var _overlayDismissThreshold = window.innerHeight * 0.5;
-                container.addEventListener('scroll', function onScroll() {
-                    var delta = Math.abs(container.scrollTop - _overlayScrollStart);
-                    if (delta > _overlayDismissThreshold) {
-                        container.removeEventListener('scroll', onScroll);
-                        _removeBrowseOverlay();
-                    }
+                            }
+                        });
+                    } catch(e) {}
                 });
+            }
 
-                // Fallback: if YouTube fails to load in 12s, remove overlay + show error
-                var _ytLoadTimeout = setTimeout(function() {
-                    if (document.getElementById('browse-play-overlay')) {
-                        _removeBrowseOverlay();
-                        showToast('Video failed to load. Try another title.', 'warning');
-                    }
-                }, 12000);
-                iframe.addEventListener('load', function() { clearTimeout(_ytLoadTimeout); });
+            // Fallback: if YouTube fails to load in 15s, remove overlay + show error
+            var _ytLoadTimeout = setTimeout(function() {
+                if (document.getElementById('browse-play-overlay')) {
+                    _removeBrowseOverlay();
+                    showToast('Video failed to load. Try another title.', 'warning');
+                    _browseScrolling = false;
+                }
+            }, 15000);
+            iframe.addEventListener('load', function() { clearTimeout(_ytLoadTimeout); });
 
-                _currentlyPlaying = String(index);
-                _browseScrolling = false;
-            }, 100);  // 100ms delay after scroll
+            _currentlyPlaying = String(index);
+            _browseScrolling = false;
+        }
+
+        // Dismiss overlay and scroll main feed to the movie's position
+        function _dismissBrowseOverlay(container, targetTop) {
+            _removeBrowseOverlay();
+            // Scroll feed to movie position so user can continue from there
+            if (container && typeof targetTop === 'number') {
+                _browseScrolling = true;
+                container.scrollTo({ top: targetTop, behavior: 'instant' });
+                setTimeout(function() { _browseScrolling = false; }, 300);
+            }
         }
 
         function addToQueueFromBrowse(index) {
