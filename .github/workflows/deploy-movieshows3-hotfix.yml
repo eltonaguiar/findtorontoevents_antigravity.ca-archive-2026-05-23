@@ -8,7 +8,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Deploy MOVIESHOWS3 index.html to findtorontoevents.ca (50webs)
+      - name: Deploy MOVIESHOWS3 files to findtorontoevents.ca (50webs)
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
           FTP_USER: ${{ secrets.FTP_USER }}
@@ -23,18 +23,22 @@ jobs:
           if not all([host, user, pw]):
               print('Missing FTP credentials'); sys.exit(1)
 
-          local = 'TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/index.html'
-          remote_dir = 'findtorontoevents.ca/MOVIESHOWS3'
+          files = [
+              ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/index.html',        'findtorontoevents.ca/MOVIESHOWS3',     'index.html'),
+              ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/api/get-movies.php','findtorontoevents.ca/MOVIESHOWS3/api', 'get-movies.php'),
+              ('TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/api/.htaccess',     'findtorontoevents.ca/MOVIESHOWS3/api', '.htaccess'),
+          ]
           print(f'Connecting to {host}...')
           ftp = ftplib.FTP(host)
           ftp.login(user, pw)
-          ftp.cwd('/')
-          for part in remote_dir.split('/'):
-              try: ftp.cwd(part)
-              except: ftp.mkd(part); ftp.cwd(part)
-          with open(local, 'rb') as f:
-              ftp.storbinary('STOR index.html', f)
-          print('Deployed index.html to findtorontoevents.ca')
+          for local, remote_dir, fname in files:
+              ftp.cwd('/')
+              for part in remote_dir.split('/'):
+                  try: ftp.cwd(part)
+                  except: ftp.mkd(part); ftp.cwd(part)
+              with open(local, 'rb') as f:
+                  ftp.storbinary('STOR ' + fname, f)
+              print(f'Deployed {fname} to findtorontoevents.ca')
           ftp.quit()
           "
 
