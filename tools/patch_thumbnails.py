@@ -309,16 +309,17 @@ def patch_file(filepath, label):
   }
 """
     if 'fixGhostCards' not in html:
-        # Find the last </script> in the injected script block
-        # Insert before the closing of the main init script
-        # Look for the init() call or end of the script block
-        insert_marker = html.rfind('</script>')
+        # Insert as a NEW script block before </body>
+        script_block = '\n<script>\n' + ghost_fix_js.strip() + '\n</script>\n'
+        insert_marker = html.rfind('</body>')
+        if insert_marker < 0:
+            insert_marker = html.rfind('</html>')
         if insert_marker > 0:
-            html = html[:insert_marker] + ghost_fix_js + html[insert_marker:]
-            print(f'  [OK] Added ghost card hydration fix JS ({len(ghost_fix_js)} chars)')
+            html = html[:insert_marker] + script_block + html[insert_marker:]
+            print(f'  [OK] Added ghost card hydration fix JS ({len(script_block)} chars)')
             changes += 1
         else:
-            print(f'  [WARN] Could not find </script> to inject ghost fix')
+            print(f'  [WARN] Could not find </body> or </html> to inject ghost fix')
     else:
         print(f'  [INFO] Ghost card hydration fix already present')
 
