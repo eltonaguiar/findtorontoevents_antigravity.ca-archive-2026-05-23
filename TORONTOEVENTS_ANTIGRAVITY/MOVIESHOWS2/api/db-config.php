@@ -1,14 +1,25 @@
 <?php
 /**
  * Database configuration for MovieShows2
+ * Auto-detects host: 50webs (findtorontoevents.ca) vs GoDaddy (torontoevent.net)
  */
 
 function getDbConnection()
 {
     $host = 'localhost';
-    $dbname = 'ejaguiar1_tvmoviestrailers';
-    $username = 'ejaguiar1_tvmoviestrailers';
-    $password = 'tvmoviestrailers';
+    $serverHost = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '';
+
+    if (strpos($serverHost, 'torontoevent.net') !== false) {
+        // GoDaddy
+        $dbname   = 'ejaguiar1_movieshows';
+        $username = 'admin';
+        $password = '3ADDzY*stB6Qd#$!l1%IIKYuHVRCCupl';
+    } else {
+        // 50webs (findtorontoevents.ca, tdotevent.ca)
+        $dbname   = 'ejaguiar1_tvmoviestrailers';
+        $username = 'ejaguiar1_tvmoviestrailers';
+        $password = 'tvmoviestrailers';
+    }
 
     try {
         $pdo = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8mb4", $username, $password);
