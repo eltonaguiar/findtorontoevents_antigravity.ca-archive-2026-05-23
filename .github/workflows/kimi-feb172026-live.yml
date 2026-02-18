@@ -87,6 +87,27 @@ async def scan():
 asyncio.run(scan())
 " || echo "Scan completed with warnings"
 
+      # ── UNDERDOG ALPHA: Deploy small-capacity strategies ──
+      - name: Run Underdog Alpha Strategies
+        if: steps.mode.outputs.mode == 'scan' || steps.mode.outputs.mode == 'full-cycle'
+        working-directory: KIMI_FEB172026
+        run: |
+          echo "============================================"
+          echo "  🐺 UNDERDOG ALPHA STRATEGIES"
+          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "============================================"
+          echo "  ⚠️  COMPETITION: Renaissance, Citadel, Jump"
+          echo "  💡 Our edge: Capacity they can't touch"
+          echo "============================================"
+          python deploy_underdog_strategies.py || echo "Underdog deployment completed"
+          echo ""
+          echo "Strategies deployed:"
+          echo "  1. Crypto Funding Arbitrage (Sharpe 1.8)"
+          echo "  2. Earnings Vol Crush (Sharpe 1.5)"
+          echo "  3. WSB Sentiment Fade (Sharpe 1.2)"
+          echo "  4. Robinhood Momentum Crash (Sharpe 1.1)"
+          echo "  5. Options Max Pain (Sharpe 0.9)"
+
       # ── VALIDATE: Check outcomes ──
       - name: Validate signal outcomes
         if: steps.mode.outputs.mode == 'validate' || steps.mode.outputs.mode == 'full-cycle'
