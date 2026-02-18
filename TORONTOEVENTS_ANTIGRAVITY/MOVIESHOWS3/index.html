@@ -4589,12 +4589,17 @@
                         return;
                     }
 
+                    // Activate lazy card: show iframe, hide poster
+                    iframe.style.display = '';
+                    var poster = iframe.parentElement ? iframe.parentElement.querySelector('.video-poster') : null;
+                    var playIcon = iframe.parentElement ? iframe.parentElement.querySelector('.poster-play-icon') : null;
+                    if (poster) poster.style.display = 'none';
+                    if (playIcon) playIcon.style.display = 'none';
+
                     // Start muted for autoplay, then unmute if user previously enabled sound
                     var muteParam = userEnabledSound ? 0 : 1;
-                    {
-                        iframe.src = 'https://www.youtube.com/embed/' + movie.trailer_id +
-                            '?autoplay=1&mute=' + muteParam + '&controls=1&playsinline=1&loop=0&modestbranding=1&rel=0&enablejsapi=1';
-                    }
+                    iframe.src = 'https://www.youtube.com/embed/' + movie.trailer_id +
+                        '?autoplay=1&mute=' + muteParam + '&controls=1&playsinline=1&loop=0&modestbranding=1&rel=0&enablejsapi=1';
 
                     // Track mute state for this video
                     videoMuteStates[index] = !userEnabledSound;
@@ -5303,15 +5308,14 @@
                 container.appendChild(card);
             });
 
-            // If user previously enabled sound, update mute state tracking and button icons
-            // but do NOT reload iframe srcs (would cause multiple audio streams)
+            // If user previously enabled sound, update mute state for the first (active) iframe only
             if (userEnabledSound) {
-                var allNewIframes = document.querySelectorAll('#container iframe');
-                allNewIframes.forEach(function(iframe, idx) {
-                    videoMuteStates[idx] = false;
-                    var btn = iframe.parentElement ? iframe.parentElement.querySelector('.unmute-btn') : null;
+                var firstIframe = document.getElementById('player-0');
+                if (firstIframe && firstIframe.src !== 'about:blank') {
+                    videoMuteStates[0] = false;
+                    var btn = firstIframe.parentElement ? firstIframe.parentElement.querySelector('.unmute-btn') : null;
                     if (btn) btn.textContent = '🔊';
-                });
+                }
             }
 
             // Update mute overlay to reflect current state
@@ -5403,20 +5407,47 @@
                         </div>`;
                 } else {
                     const embedUrl = `https://www.youtube.com/embed/${movie.trailer_id}?autoplay=${autoplayValue}&mute=1&controls=${controlsParam}&playsinline=1&loop=${loopParam}${playlistParam}&modestbranding=1&rel=0&enablejsapi=1`;
+                    const posterUrl = `https://img.youtube.com/vi/${movie.trailer_id}/hqdefault.jpg`;
 
-                    videoContent = `
-                        <div class="video-wrapper">
-                            <iframe
-                                id="player-${index}"
-                                src="${embedUrl}"
-                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                allowfullscreen
-                                loading="${index < 3 ? 'eager' : 'lazy'}"
-                            ></iframe>
-                            <button class="unmute-btn" onclick="toggleMute(${index})" title="Unmute">
-                                🔇
-                            </button>
-                        </div>`;
+                    if (index === 0) {
+                        // First card: real iframe for immediate autoplay
+                        videoContent = `
+                            <div class="video-wrapper">
+                                <iframe
+                                    id="player-${index}"
+                                    src="${embedUrl}"
+                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                    allowfullscreen
+                                ></iframe>
+                                <button class="unmute-btn" onclick="toggleMute(${index})" title="Unmute">
+                                    🔇
+                                </button>
+                            </div>`;
+                    } else {
+                        // All other cards: poster image + hidden iframe placeholder (PERFORMANCE)
+                        // Iframe only loads when card scrolls into view via IntersectionObserver
+                        videoContent = `
+                            <div class="video-wrapper">
+                                <img class="video-poster" src="${posterUrl}" alt="${escapeHtml(movie.title)}"
+                                    style="width:100%;height:100%;object-fit:cover;position:absolute;inset:0;z-index:1;">
+                                <div class="poster-play-icon" style="position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;pointer-events:none;">
+                                    <div style="width:68px;height:48px;background:rgba(0,0,0,0.7);border-radius:12px;display:flex;align-items:center;justify-content:center;">
+                                        <div style="border-left:18px solid #fff;border-top:11px solid transparent;border-bottom:11px solid transparent;margin-left:4px;"></div>
+                                    </div>
+                                </div>
+                                <iframe
+                                    id="player-${index}"
+                                    src="about:blank"
+                                    data-embed-url="${embedUrl}"
+                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                    allowfullscreen
+                                    style="display:none"
+                                ></iframe>
+                                <button class="unmute-btn" onclick="toggleMute(${index})" title="Unmute">
+                                    🔇
+                                </button>
+                            </div>`;
+                    }
                 }
             } else {
                 // No trailer - show poster image with "No Trailer Yet" overlay
@@ -5643,25 +5674,44 @@
 
                         console.log(`Playing video ${index}`);
 
-                        // Stop the previously playing video
+                        // Stop the previously playing video + deactivate iframe (restore poster)
                         if (_currentlyPlaying !== null) {
                             const prevCard = document.querySelector('.video-card[data-index="' + _currentlyPlaying + '"]');
                             if (prevCard) {
                                 const prevIframe = prevCard.querySelector('iframe');
                                 if (prevIframe) {
                                     stopYouTubeIframe(prevIframe);
+                                    // Restore poster for lazy cards (free memory)
+                                    prevIframe.style.display = 'none';
+                                    var prevPoster = prevCard.querySelector('.video-poster');
+                                    var prevPlayIcon = prevCard.querySelector('.poster-play-icon');
+                                    if (prevPoster) prevPoster.style.display = '';
+                                    if (prevPlayIcon) prevPlayIcon.style.display = '';
                                 }
                             }
                         }
 
-                        // THEN: Play the new video with proper mute state
-                        const currentSrc = iframe.src;
+                        // THEN: Activate iframe and play the new video
                         const isInitialLoad = _currentlyPlaying === null;
                         var muteVal = userEnabledSound ? '0' : '1';
-                        if (!currentSrc.includes('autoplay=1')) {
-                            iframe.src = currentSrc.replace(/autoplay=[01]/, 'autoplay=1').replace(/mute=[01]/, 'mute=' + muteVal);
-                        } else if (!isInitialLoad) {
-                            iframe.src = iframe.src.replace(/mute=[01]/, 'mute=' + muteVal);
+
+                        // Check if this is a lazy card (poster + hidden iframe)
+                        var isLazy = iframe.dataset.embedUrl && (iframe.src === 'about:blank' || iframe.style.display === 'none');
+                        if (isLazy) {
+                            // Activate: show iframe, hide poster, load embed URL
+                            iframe.style.display = '';
+                            var poster = mostVisible.target.querySelector('.video-poster');
+                            var playIcon = mostVisible.target.querySelector('.poster-play-icon');
+                            if (poster) poster.style.display = 'none';
+                            if (playIcon) playIcon.style.display = 'none';
+                            iframe.src = iframe.dataset.embedUrl.replace(/autoplay=[01]/, 'autoplay=1').replace(/mute=[01]/, 'mute=' + muteVal);
+                        } else {
+                            var currentSrc = iframe.src;
+                            if (!currentSrc.includes('autoplay=1')) {
+                                iframe.src = currentSrc.replace(/autoplay=[01]/, 'autoplay=1').replace(/mute=[01]/, 'mute=' + muteVal);
+                            } else if (!isInitialLoad) {
+                                iframe.src = iframe.src.replace(/mute=[01]/, 'mute=' + muteVal);
+                            }
                         }
 
                         // Track mute state for this video
