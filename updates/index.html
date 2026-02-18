@@ -464,6 +464,43 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 18, 2026 — Wave 5: Event-Driven Strategies + Pine v4.0 -->
+    <div class="update-entry" style="--dot-color: #f97316;" data-tags="alpha-engine,event-driven,microstructure,crypto,pine-script,tradingview,liquidations,token-unlock" data-category="trading" data-types="feature,major">
+      <div class="update-date">Feb 18, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Alpha Engine Wave 5: Event-Driven &amp; Microstructure — 92 Strategies + Pine v4.0.0
+      </div>
+      <div class="update-body">
+        <h4>8 New Event-Driven Strategies (67 Crypto Total)</h4>
+        <table>
+          <tr><th>Strategy</th><th>Type</th><th>Source</th></tr>
+          <tr><td><code>token_unlock_short</code></td><td>Event Short</td><td>Keyrock 2024 — 16K events, 90% neg pressure</td></tr>
+          <tr><td><code>liquidation_cascade_buy</code></td><td>Mean Reversion</td><td>3+ red candles + RSI(2)&lt;10 + volume spike</td></tr>
+          <tr><td><code>exchange_netflow_reversal</code></td><td>Supply Shock</td><td>BB squeeze + vol decline = accumulation</td></tr>
+          <tr><td><code>btc_dip_recovery</code></td><td>Dip Buying</td><td>70-90% bounce rate after -5% to -20%</td></tr>
+          <tr><td><code>narrative_rotation</code></td><td>Sector Lag</td><td>CoinGecko category laggard catch-up</td></tr>
+          <tr><td><code>new_pair_momentum</code></td><td>DEX Scout</td><td>DexScreener API (liq&gt;$50K filter)</td></tr>
+          <tr><td><code>cross_exchange_spread</code></td><td>Basis Arb</td><td>Spot-futures spread &gt;0.15%</td></tr>
+          <tr><td><code>momentum_crash_hedge</code></td><td>Protection</td><td>Daniel &amp; Moskowitz (2016) JFE</td></tr>
+        </table>
+
+        <h4>Pine Script v4.0.0 — 14 TradingView Strategies</h4>
+        <p>Added <code>Liquidation Cascade</code> and <code>Momentum Crash</code> strategies to TradingView indicator. Updated consensus meter to 13 strategies. Dynamic strategy count in generator.</p>
+
+        <h4>New Data Sources</h4>
+        <ul>
+          <li>DeFiLlama Unlocks API — token vesting schedules</li>
+          <li>DexScreener API — new pair detection + liquidity</li>
+          <li>CoinGecko Categories API — sector performance</li>
+          <li>Binance Spot+Futures — basis spread calculation</li>
+        </ul>
+
+        <h4>Architecture</h4>
+        <p>New module: <code>event_strategies.py</code> (8 strategies). Merged via <code>CRYPTO_STRATEGIES.update(EVENT_STRATEGIES)</code>. Total: 67 crypto + 11 forex + 14 equity = <strong>92 strategies</strong>.</p>
+      </div>
+    </div>
+
     <!-- Feb 18, 2026 — Wave 4: Quant/Academic Strategies (4 new) -->
     <div class="update-entry" style="--dot-color: #a855f7;" data-tags="alpha-engine,quant,academic,crypto,research,pairs-trading" data-category="trading" data-types="feature,major">
       <div class="update-date">Feb 18, 2026</div>
