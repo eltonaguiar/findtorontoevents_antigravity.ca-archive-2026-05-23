@@ -702,6 +702,105 @@
   .signal-stat-value.negative { color: var(--red); }
   .signal-stat-value.neutral { color: var(--text-dim); }
 
+  /* ── SIGNAL META ROW (date + type) ── */
+  .signal-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+  .signal-date { display: flex; align-items: center; gap: 4px; }
+  .signal-type-badge {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .signal-type-badge.live {
+    background: rgba(34, 197, 94, 0.15);
+    color: var(--green);
+    border: 1px solid rgba(34, 197, 94, 0.3);
+  }
+  .signal-type-badge.live::before {
+    content: '';
+    display: inline-block;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    margin-right: 4px;
+    animation: livePulse 2s infinite;
+  }
+  @keyframes livePulse {
+    0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(34,197,94,0.4); }
+    50% { opacity: 0.6; box-shadow: 0 0 6px 2px rgba(34,197,94,0.2); }
+  }
+  .signal-type-badge.backtest {
+    background: rgba(59, 130, 246, 0.15);
+    color: var(--blue);
+    border: 1px solid rgba(59, 130, 246, 0.3);
+  }
+
+  /* ── DOLLAR AMOUNT (sub-line under PnL %) ── */
+  .signal-stat-dollar {
+    font-size: 9px;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    margin-top: 1px;
+  }
+  .signal-stat-dollar.positive { color: rgba(34, 197, 94, 0.7); }
+  .signal-stat-dollar.negative { color: rgba(239, 68, 68, 0.7); }
+  .signal-stat-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+
+  /* ── TOOLTIPS ── */
+  .has-tooltip {
+    position: relative;
+    cursor: help;
+  }
+  .has-tooltip .tooltip {
+    display: none;
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1e1e32;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 11px;
+    font-family: var(--sans);
+    font-weight: 400;
+    line-height: 1.5;
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: normal;
+    width: 260px;
+    z-index: 200;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    pointer-events: none;
+  }
+  .has-tooltip .tooltip::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 6px solid transparent;
+    border-top-color: #1e1e32;
+  }
+  .has-tooltip:hover .tooltip { display: block; }
+
   /* ── REASON (collapsible) ── */
   .signal-reason-toggle {
     display: flex;
@@ -1454,13 +1553,16 @@ function renderHeroStats(summary) {
   const pnlCard = document.getElementById('stat-pnl');
   if (summary.total_pnl_pct != null) {
     const pnlPct = summary.total_pnl_pct;
+    const closedN = summary.closed_total || 0;
+    const dollarPnl = pnlPct * 20; // $2,000/pick × pct/100 = pct × 20
     pnlEl.textContent = (pnlPct >= 0 ? '+' : '') + pnlPct.toFixed(2) + '%';
     pnlEl.className = 'stat-value ' + (pnlPct >= 0 ? 'positive' : 'negative');
+    pnlSub.textContent = (dollarPnl >= 0 ? '+' : '-') + '$' + Math.abs(dollarPnl).toFixed(2) + ' on $2K/pick \u00D7 ' + closedN + ' trades';
     pnlCard.className = 'hero-stat fade-in stagger-4 ' + (pnlPct >= 0 ? 'green' : 'red');
   } else {
     pnlEl.textContent = '$0.00';
     pnlEl.className = 'stat-value dim';
-    pnlSub.textContent = 'New portfolio';
+    pnlSub.textContent = '$2,000 per pick \u00B7 $10K example portfolio';
     pnlCard.className = 'hero-stat fade-in stagger-4';
   }
 }
@@ -1529,11 +1631,19 @@ function buildSignalCard(s, idx) {
   var stagger = (idx % 5) + 1;
   var reasonId = 'reason-' + idx;
 
-  // Tier badge class
-  var tierBadgeClass = 'badge badge-tier-watch';
+  // Tier badge class + tooltip text
+  var tierBadgeClass = 'badge badge-tier-watch has-tooltip';
   var tierLabel = 'WATCH';
-  if (tier === 'HIGH') { tierBadgeClass = 'badge badge-tier-high'; tierLabel = 'HIGH'; }
-  else if (tier === 'MEDIUM' || tier === 'MED') { tierBadgeClass = 'badge badge-tier-medium'; tierLabel = 'MED'; }
+  var tierTooltip = '<span class="tooltip">WATCH tier: Lower confidence or risk-reward. Monitor only \u2014 not recommended for trading without additional confirmation.</span>';
+  if (tier === 'HIGH') {
+    tierBadgeClass = 'badge badge-tier-high has-tooltip';
+    tierLabel = 'HIGH';
+    tierTooltip = '<span class="tooltip"><strong>HIGH CERTAINTY</strong><br>Confidence \u2265 70% AND Risk:Reward \u2265 2:1.<br><br>These are our strongest signals with multiple indicators aligned. Suitable for live trading with proper position sizing.</span>';
+  } else if (tier === 'MEDIUM' || tier === 'MED') {
+    tierBadgeClass = 'badge badge-tier-medium has-tooltip';
+    tierLabel = 'MED';
+    tierTooltip = '<span class="tooltip"><strong>MEDIUM CERTAINTY</strong><br>Confidence \u2265 55% AND Risk:Reward \u2265 1.5:1.<br><br>Decent setup but may lack full confluence. Consider smaller position size or wait for additional confirmation.</span>';
+  }
 
   // Direction badge
   var dirBadge = direction === 'SELL'
@@ -1548,14 +1658,47 @@ function buildSignalCard(s, idx) {
   var confColor = conf >= 70 ? 'var(--green)' : conf >= 40 ? 'var(--yellow)' : 'var(--red)';
   var confGradient = 'linear-gradient(90deg, var(--red), var(--yellow), var(--green))';
 
+  // Date/time in EST
+  var entryDateEST = '--';
+  if (s.entry_date || s.created_at) {
+    var raw = s.created_at || s.entry_date;
+    try {
+      var d = new Date(raw);
+      if (!isNaN(d.getTime())) {
+        entryDateEST = d.toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) + ' EST';
+      }
+    } catch(e) { entryDateEST = raw; }
+  }
+
+  // LIVE vs BACKTESTED
+  var isLive = s.status === 'OPEN' || s.hold_days != null;
+  var typeBadge = isLive
+    ? '<span class="signal-type-badge live">LIVE</span>'
+    : '<span class="signal-type-badge backtest">BACKTESTED</span>';
+
+  // Portfolio allocation
+  var ALLOC = 2000; // $2,000 per pick
+
   // Stats
   var rrText = s.risk_reward != null ? s.risk_reward.toFixed(2) : '--';
   var pnlPct = s.unrealized_pnl_pct != null ? s.unrealized_pnl_pct : null;
   var pnlText = '--';
+  var pnlDollar = '--';
   var pnlClass = 'neutral';
   if (pnlPct != null) {
-    pnlText = (pnlPct >= 0 ? '+' : '') + pnlPct.toFixed(2) + '%';
+    pnlText = (pnlPct >= 0 ? '+' : '') + (pnlPct * 100).toFixed(2) + '%';
+    var dollarAmt = pnlPct * ALLOC;
+    pnlDollar = (dollarAmt >= 0 ? '+' : '') + '$' + Math.abs(dollarAmt).toFixed(2);
     pnlClass = pnlPct >= 0 ? 'positive' : 'negative';
+  }
+
+  // $ at risk (distance from entry to SL)
+  var riskDollar = '--';
+  var riskPct = '--';
+  if (s.entry_price != null && s.stop_loss != null && s.entry_price !== 0) {
+    var riskFrac = Math.abs(s.entry_price - s.stop_loss) / s.entry_price;
+    riskPct = (riskFrac * 100).toFixed(1) + '%';
+    riskDollar = '$' + (riskFrac * ALLOC).toFixed(2);
   }
 
   var holdText = s.hold_days != null ? s.hold_days + 'd' : '--';
@@ -1587,8 +1730,13 @@ function buildSignalCard(s, idx) {
       '</div>' +
       '<div class="signal-badges">' +
         dirBadge +
-        '<span class="' + tierBadgeClass + '">' + tierLabel + '</span>' +
+        '<span class="' + tierBadgeClass + '">' + tierLabel + tierTooltip + '</span>' +
       '</div>' +
+    '</div>' +
+
+    '<div class="signal-meta">' +
+      '<div class="signal-date">' + entryDateEST + '</div>' +
+      typeBadge +
     '</div>' +
 
     '<div class="signal-prices">' +
@@ -1614,7 +1762,13 @@ function buildSignalCard(s, idx) {
 
     '<div class="confidence-wrap">' +
       '<div class="confidence-header">' +
-        '<span class="confidence-label">Confidence</span>' +
+        '<span class="confidence-label has-tooltip">Confidence<span class="tooltip"><strong>How confidence is scored:</strong><br>' +
+          '\u2022 Base signal strength (0-40pts): How extreme the indicator reading is<br>' +
+          '\u2022 ML model score (0-20pts): Random Forest trained on historical outcomes<br>' +
+          '\u2022 Volume confirmation (0-15pts): Above-average volume = stronger signal<br>' +
+          '\u2022 Regime alignment (0-15pts): Strategy matched to current market conditions<br>' +
+          '\u2022 Multi-indicator confluence (0-10pts): Multiple strategies agreeing<br><br>' +
+          'Scale: 0-100%. Signals below 55% are WATCH tier only.</span></span>' +
         '<span class="confidence-value" style="color:' + confColor + '">' + conf.toFixed(0) + '%</span>' +
       '</div>' +
       '<div class="confidence-bar">' +
@@ -1629,7 +1783,18 @@ function buildSignalCard(s, idx) {
       '</div>' +
       '<div class="signal-stat-item">' +
         '<span class="signal-stat-label">PnL</span>' +
-        '<span class="signal-stat-value ' + pnlClass + '">' + pnlText + '</span>' +
+        '<div class="signal-stat-stack">' +
+          '<span class="signal-stat-value ' + pnlClass + '">' + pnlText + '</span>' +
+          '<span class="signal-stat-dollar ' + pnlClass + '">' + pnlDollar + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="signal-stat-item has-tooltip">' +
+        '<span class="signal-stat-label">Risk</span>' +
+        '<div class="signal-stat-stack">' +
+          '<span class="signal-stat-value neutral">' + riskDollar + '</span>' +
+          '<span class="signal-stat-dollar">' + riskPct + '</span>' +
+        '</div>' +
+        '<span class="tooltip">Risk per $2,000 position: ' + riskDollar + ' (' + riskPct + ' from entry to stop-loss). Based on example portfolio of $2,000 per pick.</span>' +
       '</div>' +
       '<div class="signal-stat-item">' +
         '<span class="signal-stat-label">Hold</span>' +
