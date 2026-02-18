@@ -70,9 +70,9 @@ jobs:
 
       - name: Deploy dashboard to FTP
         env:
-          FTP_HOST: ${{ secrets.TORONTOEVENT_FTP_HOST }}
-          FTP_USER: ${{ secrets.TORONTOEVENT_FTP_USER }}
-          FTP_PASS: ${{ secrets.TORONTOEVENT_FTP_PASS }}
+          FTP_HOST: ${{ secrets.FTPGODADDYHOST_TE_DOTNET }}
+          FTP_USER: ${{ secrets.FTPGODADDYUSER }}
+          FTP_PASS: ${{ secrets.FTPGODADDYPASS }}
         run: |
           python - <<'PYEOF'
           import ftplib, os, json
@@ -158,9 +158,9 @@ jobs:
 
       - name: Deploy Rise of the Claw dashboard
         env:
-          FTP_HOST: ${{ secrets.TORONTOEVENT_FTP_HOST }}
-          FTP_USER: ${{ secrets.TORONTOEVENT_FTP_USER }}
-          FTP_PASS: ${{ secrets.TORONTOEVENT_FTP_PASS }}
+          FTP_HOST: ${{ secrets.FTPGODADDYHOST_TE_DOTNET }}
+          FTP_USER: ${{ secrets.FTPGODADDYUSER }}
+          FTP_PASS: ${{ secrets.FTPGODADDYPASS }}
         run: |
           if [ -f "tools/deploy_riseoftheclaw.py" ]; then
             echo "🐾 Deploying Rise of the Claw..."
@@ -181,9 +181,9 @@ jobs:
 
       - name: Deploy updates page
         env:
-          FTP_HOST: ${{ secrets.TORONTOEVENT_FTP_HOST }}
-          FTP_USER: ${{ secrets.TORONTOEVENT_FTP_USER }}
-          FTP_PASS: ${{ secrets.TORONTOEVENT_FTP_PASS }}
+          FTP_HOST: ${{ secrets.FTPGODADDYHOST_TE_DOTNET }}
+          FTP_USER: ${{ secrets.FTPGODADDYUSER }}
+          FTP_PASS: ${{ secrets.FTPGODADDYPASS }}
         run: |
           python - <<'PYEOF'
           import ftplib, os

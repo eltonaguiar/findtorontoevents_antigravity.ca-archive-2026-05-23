@@ -88,9 +88,9 @@ jobs:
 
       - name: Deploy to torontoevent.net via FTP
         env:
-          FTP_SERVER: ${{ secrets.TORONTOEVENT_FTP_HOST }}
-          FTP_USER: ${{ secrets.TORONTOEVENT_FTP_USER }}
-          FTP_PASS: ${{ secrets.TORONTOEVENT_FTP_PASS }}
+          FTP_SERVER: ${{ secrets.FTPGODADDYHOST_TE_DOTNET }}
+          FTP_USER: ${{ secrets.FTPGODADDYUSER }}
+          FTP_PASS: ${{ secrets.FTPGODADDYPASS }}
         run: |
           if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USER" ]; then
             echo "::warning::FTP credentials not configured. Skipping FTP deploy."

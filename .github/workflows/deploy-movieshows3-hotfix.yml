@@ -50,9 +50,9 @@ jobs:
 
       - name: Deploy MOVIESHOWS3 index.html to torontoevent.net (GoDaddy)
         env:
-          FTP_HOST: ${{ secrets.TORONTOEVENT_FTP_HOST }}
-          FTP_USER: ${{ secrets.TORONTOEVENT_FTP_USER }}
-          FTP_PASS: ${{ secrets.TORONTOEVENT_FTP_PASS }}
+          FTP_HOST: ${{ secrets.FTPGODADDYHOST_TE_DOTNET }}
+          FTP_USER: ${{ secrets.FTPGODADDYUSER }}
+          FTP_PASS: ${{ secrets.FTPGODADDYPASS }}
         run: |
           python3 -c "
           import ftplib, os, sys

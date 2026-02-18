@@ -60,6 +60,84 @@ def _now_date() -> str:
 
 
 # ---------------------------------------------------------------------------
+# Forward-Test Gate — Action 1.3 Remediation
+# ---------------------------------------------------------------------------
+# Requires >= 30 forward trades with WR > 50% before publishing validated
+# signals. New strategies are NOT blocked — they accumulate data in
+# "unvalidated" mode so they can eventually graduate.
+# ---------------------------------------------------------------------------
+
+FORWARD_GATE_MIN_TRADES = 30
+FORWARD_GATE_MIN_WR = 0.50
+
+
+def passes_forward_gate(strategy_name: str, strategy_stats: dict,
+                        min_trades: int = FORWARD_GATE_MIN_TRADES,
+                        min_wr: float = FORWARD_GATE_MIN_WR
+                        ) -> tuple[bool, str, int, float]:
+    """
+    Check if a strategy has enough forward-test data to be published
+    as a validated signal.
+
+    Args:
+        strategy_name: Strategy identifier (for logging).
+        strategy_stats: Dict from compute_all_strategy_stats() with keys:
+                        'wins', 'losses', 'closed_picks', 'win_rate'.
+        min_trades:     Minimum closed trades required (default 30).
+        min_wr:         Minimum win rate required (default 0.50 = 50%).
+
+    Returns:
+        (passes, reason, trade_count, win_rate)
+    """
+    wins = int(strategy_stats.get("wins", 0))
+    losses = int(strategy_stats.get("losses", 0))
+    total = int(strategy_stats.get("closed_picks", wins + losses))
+
+    wr = strategy_stats.get("win_rate", (wins / total if total > 0 else 0.0))
+
+    if total < min_trades:
+        return (False,
+                f"insufficient_data ({total}/{min_trades} trades)",
+                total, float(wr))
+    if wr < min_wr:
+        return (False,
+                f"low_wr ({wr:.1%} < {min_wr:.0%})",
+                total, float(wr))
+    return (True, "validated", total, float(wr))
+
+
+def annotate_picks_with_forward_gate(picks: list[dict],
+                                     perf: dict) -> int:
+    """
+    Annotate every pick in *picks* with forward-test gate metadata
+    using strategy performance data.
+
+    Args:
+        picks: List of pick dicts (active or new), each with a 'strategy' key.
+        perf:  Output of compute_all_strategy_stats().
+
+    Returns the number of picks that passed the gate.
+    """
+    validated_count = 0
+    for pick in picks:
+        strategy = pick.get("strategy", "")
+        stats = perf.get(strategy, {})
+
+        gate_pass, gate_reason, trade_count, win_rate = passes_forward_gate(
+            strategy, stats)
+
+        pick["forward_validated"] = gate_pass
+        pick["forward_status"] = gate_reason
+        pick["forward_trades"] = trade_count
+        pick["forward_wr"] = round(win_rate, 4)
+
+        if gate_pass:
+            validated_count += 1
+
+    return validated_count
+
+
+# ---------------------------------------------------------------------------
 # JSON persistence
 # ---------------------------------------------------------------------------
 
@@ -636,6 +714,20 @@ def run_generation():
 
         print(f"  NEW: {signal['signal_type']} {signal['symbol']} @ {signal['entry_price']} "
               f"[{signal['strategy']}] ML={signal.get('ml_score', '?')}")
+
+    # Annotate new picks with forward-test gate metadata
+    perf = load_strategy_performance()
+    if new_picks:
+        n_validated = annotate_picks_with_forward_gate(new_picks, perf)
+        n_total = len(new_picks)
+        n_unvalidated = n_total - n_validated
+        print(f"  [FORWARD GATE] {n_validated}/{n_total} picks from validated strategies "
+              f"({n_unvalidated} unvalidated — still tracked, not blocked)")
+
+    # Also annotate existing active picks so all active_picks.json entries
+    # carry forward-gate metadata
+    if active and perf:
+        annotate_picks_with_forward_gate(active, perf)
 
     # Save all active picks
     active.extend(new_picks)

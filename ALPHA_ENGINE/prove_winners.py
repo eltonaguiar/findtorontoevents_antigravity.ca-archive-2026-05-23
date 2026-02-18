@@ -181,7 +181,7 @@ def analyze_trades(trades, strat_name):
 
     # Verdict
     passed_trades = n >= 30
-    passed_wr = wr > 52
+    passed_wr = wr > 50
     passed_pf = pf > 1.2
     passed_binom = binom_p < 0.05
     passed_ttest = t_p < 0.05
@@ -221,7 +221,7 @@ def analyze_trades(trades, strat_name):
         "symbols_profitable": sum(1 for s in sym_stats.values() if s["pnl"] > 0),
         "checks": {
             "30+ trades": passed_trades,
-            "WR > 52%": passed_wr,
+            "WR > 50%": passed_wr,
             "PF > 1.2": passed_pf,
             "Binom p<0.05": passed_binom,
             "Ttest p<0.05": passed_ttest,

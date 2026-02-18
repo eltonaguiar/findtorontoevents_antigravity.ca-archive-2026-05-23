@@ -34,6 +34,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
+import math
 import pandas as pd
 import yfinance as yf
 
@@ -153,6 +154,140 @@ CATEGORY_RISK = {
     "forex":   (-0.03, 0.06, 10),   # forex: 10d — tighter window, slow mover
     "stock":   (-0.08, 0.15, 10),   # stock: 10d — forces weekly tournament cycles
 }
+
+
+def calculate_atr(df, period=14):
+    """
+    Calculate Average True Range for dynamic TP/SL.
+
+    Uses the proper Wilder True Range formula:
+      TR = max(High-Low, |High-PrevClose|, |Low-PrevClose|)
+    then a simple moving average over `period` bars.
+
+    Returns the latest ATR value, or None if data is insufficient.
+    """
+    if df is None or len(df) < period + 1:
+        return None
+    high = df['High'] if 'High' in df.columns else df.get('high', None)
+    low = df['Low'] if 'Low' in df.columns else df.get('low', None)
+    close = df['Close'] if 'Close' in df.columns else df.get('close', None)
+    if high is None or low is None or close is None:
+        return None
+    tr1 = high - low
+    tr2 = abs(high - close.shift(1))
+    tr3 = abs(low - close.shift(1))
+    tr = pd.concat([tr1, tr2, tr3], axis=1).max(axis=1)
+    atr = tr.rolling(window=period).mean()
+    latest = atr.iloc[-1]
+    return float(latest) if not pd.isna(latest) else None
+
+
+def calculate_signal_probability(entry_price, tp_price, sl_price, atr_value, direction='long'):
+    """
+    Estimate P(reaching TP before SL) using ATR-based first-passage approximation.
+
+    For a symmetric random walk, the probability of hitting one barrier before
+    the other is proportional to the distance to the opposite barrier:
+      P(TP first) = SL_dist / (TP_dist + SL_dist)
+
+    Returns probability as a float 0-100.
+    """
+    if not all([entry_price, tp_price, sl_price, atr_value]) or atr_value <= 0:
+        return 50.0  # neutral fallback
+    tp_dist = abs(tp_price - entry_price)
+    sl_dist = abs(sl_price - entry_price)
+    if tp_dist == 0 or sl_dist == 0:
+        return 50.0
+    # Symmetric random walk first-passage: P(TP first) = SL_dist / (TP_dist + SL_dist)
+    prob = (sl_dist / (tp_dist + sl_dist)) * 100
+    return round(min(max(prob, 5.0), 95.0), 1)
+
+
+def dynamic_tp_sl(entry_price, atr_value, category, direction='long'):
+    """
+    Calculate ATR-based TP/SL with category-specific multipliers.
+
+    ATR multipliers are calibrated per asset class:
+      - crypto/meme: wider bands (high volatility, 24/7 markets)
+      - forex: tighter bands (low daily range)
+      - stocks: moderate bands
+
+    Returns (tp_price, sl_price, tp_pct, sl_pct).
+    Falls back to CATEGORY_RISK static bands when ATR is unavailable.
+    """
+    if atr_value is None or atr_value <= 0 or entry_price <= 0:
+        # Fallback to CATEGORY_RISK static bands
+        risk = CATEGORY_RISK.get(category, CATEGORY_RISK.get('stock', (-0.08, 0.15, 10)))
+        sl_pct_raw = abs(risk[0])   # CATEGORY_RISK stores SL as negative
+        tp_pct_raw = risk[1]
+        if direction == 'long':
+            return (
+                round(entry_price * (1 + tp_pct_raw), 8),
+                round(entry_price * (1 - sl_pct_raw), 8),
+                round(tp_pct_raw * 100, 2),
+                round(sl_pct_raw * 100, 2),
+            )
+        else:
+            return (
+                round(entry_price * (1 - tp_pct_raw), 8),
+                round(entry_price * (1 + sl_pct_raw), 8),
+                round(tp_pct_raw * 100, 2),
+                round(sl_pct_raw * 100, 2),
+            )
+
+    # ATR multipliers by category
+    MULTIPLIERS = {
+        'crypto':  {'tp': 2.5, 'sl': 1.5},
+        'meme':    {'tp': 3.0, 'sl': 1.8},
+        'forex':   {'tp': 2.0, 'sl': 1.0},
+        'penny':   {'tp': 3.0, 'sl': 2.0},
+        'stock':   {'tp': 2.0, 'sl': 1.2},
+    }
+    mults = MULTIPLIERS.get(category, MULTIPLIERS['stock'])
+
+    tp_offset = atr_value * mults['tp']
+    sl_offset = atr_value * mults['sl']
+
+    if direction == 'long':
+        tp_price = entry_price + tp_offset
+        sl_price = entry_price - sl_offset
+    else:
+        tp_price = entry_price - tp_offset
+        sl_price = entry_price + sl_offset
+
+    tp_pct = round(abs(tp_price - entry_price) / entry_price * 100, 2)
+    sl_pct = round(abs(sl_price - entry_price) / entry_price * 100, 2)
+
+    return (round(tp_price, 8), round(sl_price, 8), tp_pct, sl_pct)
+
+
+def compute_atr_tp_sl(df, category: str, entry_price: float):
+    """
+    Dynamic TP/SL using proper ATR (True Range) — adapts to actual volatility.
+
+    v11.4: Upgraded from rolling std dev to Wilder ATR (High/Low/Close True Range).
+    This produces tighter, more realistic bands that match each symbol's actual
+    price range instead of approximating via close-only standard deviation.
+
+    Returns (tp_price, sl_price, p_tp, atr_value, tp_pct, sl_pct, method) where:
+      tp_price  — absolute take-profit level
+      sl_price  — absolute stop-loss level
+      p_tp      — first-passage probability of hitting TP before SL (0-1 scale)
+      atr_value — the raw ATR value used (None if fallback)
+      tp_pct    — take-profit distance as percentage
+      sl_pct    — stop-loss distance as percentage
+      method    — 'atr' or 'static'
+    """
+    atr_val = calculate_atr(df)
+    tp_price, sl_price, tp_pct, sl_pct = dynamic_tp_sl(entry_price, atr_val, category, direction='long')
+    prob = calculate_signal_probability(entry_price, tp_price, sl_price, atr_val)
+
+    # Convert probability from 0-100 scale to 0-1 scale for backward compat
+    p_tp = round(prob / 100.0, 4)
+    method = 'atr' if atr_val is not None else 'static'
+
+    return tp_price, sl_price, p_tp, atr_val, tp_pct, sl_pct, method
+
 
 # Trailing stop parameters — activates when position +TRAIL_ACTIVATE_PCT in profit
 # category → trail_pct (drop from peak triggers exit)
@@ -6528,6 +6663,17 @@ def compute_tournament(algorithms: list, now: datetime, regime: dict | None = No
             "wfRecentN":       wf.get("recent_n", 0),
             # v9.4 diversification bonus (set below after full scored list built)
             "divBonus":        0.0,
+            # v11.5 forward-test gate — embedded in ranking for dashboard access
+            "forwardGate": {
+                "validated":  len(closed) >= 30 and (wins / len(closed) if closed else 0) >= 0.50,
+                "trades":     len(closed),
+                "winRate":    round((wins / len(closed)) * 100, 1) if closed else 0.0,
+                "status":     ("validated" if (len(closed) >= 30 and
+                               (wins / len(closed) if closed else 0) >= 0.50)
+                              else (f"insufficient_data ({len(closed)}/30)"
+                                    if len(closed) < 30
+                                    else f"low_wr ({wins/len(closed):.1%} < 50%)")),
+            },
         })
 
     scored.sort(key=lambda x: x["score"], reverse=True)
@@ -6600,6 +6746,97 @@ def compute_tournament(algorithms: list, now: datetime, regime: dict | None = No
         "leagues":         leagues,
         "rankings":        scored,
     }
+
+
+# ---------------------------------------------------------------------------
+# v11.5 FORWARD-TEST GATE — Action 1.3 Remediation
+# ---------------------------------------------------------------------------
+# Requires >= 30 forward trades with WR > 50% before publishing validated
+# signals. New algos are NOT blocked — they accumulate data in "unvalidated"
+# mode so they can eventually graduate. This prevents strategies with 0
+# forward wins from being treated as production-grade.
+# ---------------------------------------------------------------------------
+
+def passes_forward_gate(algo_name: str, algo_stats: dict,
+                        min_trades: int = 30, min_wr: float = 0.50
+                        ) -> tuple[bool, str, int, float]:
+    """
+    Check if an algorithm has enough forward-test data to be published
+    as a validated signal.
+
+    New algos get a 'probation' period where they are tracked but signals
+    are marked as 'unvalidated'.
+
+    Args:
+        algo_name:  Algorithm identifier (for logging).
+        algo_stats: Dict with keys 'wins', 'losses', and optionally 'expired'
+                    from the tournament rankings.
+        min_trades: Minimum closed trades required (default 30).
+        min_wr:     Minimum win rate required (default 0.50 = 50%).
+
+    Returns:
+        (passes, reason, trade_count, win_rate)
+        passes:      True if the algo meets the forward-test gate.
+        reason:      Human-readable status string.
+        trade_count: Total closed trades counted.
+        win_rate:    Observed win rate (0.0 if no trades).
+    """
+    wins = int(algo_stats.get("wins", 0))
+    losses = int(algo_stats.get("losses", 0))
+    expired = int(algo_stats.get("expired", 0))
+    total = wins + losses + expired
+
+    wr = wins / total if total > 0 else 0.0
+
+    if total < min_trades:
+        return (False,
+                f"insufficient_data ({total}/{min_trades} trades)",
+                total, wr)
+    if wr < min_wr:
+        return (False,
+                f"low_wr ({wr:.1%} < {min_wr:.0%})",
+                total, wr)
+    return (True, "validated", total, wr)
+
+
+def apply_forward_gate_to_picks(new_picks: list[dict],
+                                tournament: dict) -> int:
+    """
+    Annotate every pick in *new_picks* with forward-test gate metadata.
+    Uses tournament rankings (which contain per-algo wins/losses/closedPicks)
+    to determine validation status.
+
+    Returns the number of picks that passed the gate.
+    """
+    # Build algo_id -> ranking dict for O(1) lookup
+    rankings_by_id: dict[str, dict] = {}
+    for rk in tournament.get("rankings", []):
+        rankings_by_id[rk["id"]] = rk
+
+    validated_count = 0
+    for pick in new_picks:
+        algo_id = pick.get("algorithm", "")
+        rk = rankings_by_id.get(algo_id, {})
+
+        # The tournament ranking has 'wins' and 'losses' directly
+        algo_stats = {
+            "wins":    rk.get("wins", 0),
+            "losses":  rk.get("losses", 0),
+            "expired": 0,  # expired picks are counted in losses in KIMI
+        }
+
+        gate_pass, gate_reason, trade_count, win_rate = passes_forward_gate(
+            algo_id, algo_stats)
+
+        pick["forward_validated"] = gate_pass
+        pick["forward_status"]   = gate_reason
+        pick["forward_trades"]   = trade_count
+        pick["forward_wr"]       = round(win_rate, 3)
+
+        if gate_pass:
+            validated_count += 1
+
+    return validated_count
 
 
 def ingest_to_rapid_validation(closed_picks: list) -> dict:
@@ -7293,6 +7530,91 @@ def _compute_kelly_for_algo(algo: dict) -> float:
     return max(0.0, round(full_kelly * 0.25, 3))
 
 
+def apply_confluence_filter(new_picks: list[dict], algos_by_id: dict, live: dict, min_agreement: int = 2) -> list[dict]:
+    """
+    Action 2.3: Confluence filtering — require min_agreement algorithms to agree
+    on the same symbol before keeping a pick. Single-algo picks are removed from
+    both new_picks_flat and the algo's activePicks list.
+
+    Returns filtered new_picks list with confluence metadata added.
+    """
+    from collections import defaultdict
+
+    if not new_picks:
+        return new_picks
+
+    # Group new picks by symbol
+    symbol_groups: dict[str, list[dict]] = defaultdict(list)
+    for pick in new_picks:
+        sym = pick.get("symbol", "")
+        if sym:
+            symbol_groups[sym].append(pick)
+
+    # Identify symbols that pass confluence threshold
+    confluent_symbols: set[str] = set()
+    low_confluence_symbols: set[str] = set()
+    for sym, group in symbol_groups.items():
+        algo_ids = {p.get("algorithm", "") for p in group}
+        if len(algo_ids) >= min_agreement:
+            confluent_symbols.add(sym)
+        else:
+            low_confluence_symbols.add(sym)
+
+    # Remove low-confluence picks from algo activePicks and refund cash
+    removed_count = 0
+    for sym in low_confluence_symbols:
+        picks_for_sym = symbol_groups[sym]
+        for pick in picks_for_sym:
+            algo_id = pick.get("algorithm", "")
+            algo = algos_by_id.get(algo_id)
+            if not algo:
+                continue
+            active = algo.get("activePicks", [])
+            before_len = len(active)
+            # Remove the pick we just added (match on symbol + entryDate to be precise)
+            algo["activePicks"] = [
+                p for p in active
+                if not (p["symbol"] == sym and p.get("entryDate") == pick.get("entryDate"))
+            ]
+            n_removed = before_len - len(algo["activePicks"])
+            if n_removed > 0:
+                # Refund cash
+                refund = float(pick.get("allocation", 0))
+                algo["cash"] = round(float(algo.get("cash", 0)) + refund, 2)
+                removed_count += n_removed
+
+    # Build filtered new_picks with confluence metadata
+    filtered: list[dict] = []
+    for sym in confluent_symbols:
+        group = symbol_groups[sym]
+        algo_names = [p.get("algorithmName", p.get("algorithm", "unknown")) for p in group]
+        confluence_count = len({p.get("algorithm", "") for p in group})
+        confluence_score = min(100, 50 + (confluence_count - 1) * 15)
+        for pick in group:
+            pick["confluence_count"] = confluence_count
+            pick["confluence_algos"] = algo_names
+            pick["confluence_score"] = confluence_score
+            filtered.append(pick)
+
+    # Log summary
+    total_before = len(new_picks)
+    total_after = len(filtered)
+    print(f"  [CONFLUENCE] {total_before} raw picks -> {total_after} after filter "
+          f"(min_agreement={min_agreement}, removed {removed_count} low-confluence positions)")
+    if confluent_symbols:
+        for sym in sorted(confluent_symbols):
+            group = symbol_groups[sym]
+            algos = [p.get("algorithm", "?") for p in group]
+            print(f"    PASS {sym}: {len(algos)} algos agree ({', '.join(algos)})")
+    if low_confluence_symbols:
+        for sym in sorted(low_confluence_symbols):
+            group = symbol_groups[sym]
+            algos = [p.get("algorithm", "?") for p in group]
+            print(f"    REJECT {sym}: only {len(algos)} algo ({', '.join(algos)})")
+
+    return filtered
+
+
 def run_scanner() -> int:
     """Main entry. Returns 0 on success."""
     print("=" * 64)
@@ -7827,7 +8149,9 @@ def run_scanner() -> int:
             if price is not None:
                 intraday_prices[sym] = price
 
-    # v10.4: Backfill missing fields on existing open picks (migration for picks made pre-v10.4)
+    # v10.4/v11.4: Backfill missing fields on existing open picks (migration)
+    # v11.4: When stopPrice/targetPrice are missing, attempt ATR-based calculation
+    # using available OHLCV data before falling back to static CATEGORY_RISK bands.
     for algo in live["algorithms"]:
         algo_cat_bf = algo.get("category", "stock")
         for p in algo.get("activePicks", []):
@@ -7840,23 +8164,48 @@ def run_scanner() -> int:
                 p["symbolCategory"] = "crypto" if sym.endswith("-USD") else algo_cat_bf
             sym_cat_bf = p["symbolCategory"]
             sl_bf, tp_bf, mh_bf = CATEGORY_RISK.get(sym_cat_bf, CATEGORY_RISK["stock"])
-            if not p.get("stopPrice"):
-                p["stopPrice"] = round(ep * (1 + sl_bf), 6)
-            if not p.get("targetPrice"):
-                p["targetPrice"] = round(ep * (1 + tp_bf), 6)
+            # v11.4: Try ATR-based TP/SL for legacy picks that lack these fields
+            if not p.get("stopPrice") or not p.get("targetPrice") or not p.get("tpSlMethod"):
+                if sym in data and data[sym] is not None and len(data[sym]) >= 20:
+                    _bf_tp, _bf_sl, _bf_ptp, _bf_atr, _bf_tp_pct, _bf_sl_pct, _bf_method = compute_atr_tp_sl(
+                        data[sym], sym_cat_bf, ep
+                    )
+                    p["stopPrice"] = round(_bf_sl, 8)
+                    p["targetPrice"] = round(_bf_tp, 8)
+                    p["stopLossPct"] = _bf_sl_pct
+                    p["takeProfitPct"] = _bf_tp_pct
+                    p["tpProbability"] = _bf_ptp
+                    p["signalProbability"] = calculate_signal_probability(ep, _bf_tp, _bf_sl, _bf_atr)
+                    p["atrValue"] = round(_bf_atr, 8) if _bf_atr else None
+                    p["tpSlMethod"] = _bf_method
+                else:
+                    # Static fallback when no OHLCV data available
+                    if not p.get("stopPrice"):
+                        p["stopPrice"] = round(ep * (1 + sl_bf), 6)
+                    if not p.get("targetPrice"):
+                        p["targetPrice"] = round(ep * (1 + tp_bf), 6)
+                    if not p.get("tpSlMethod"):
+                        p["tpSlMethod"] = "static"
             if not p.get("riskReward"):
-                p["riskReward"] = round(tp_bf / abs(sl_bf), 2)
+                _tp_abs = float(p.get("targetPrice", ep * (1 + tp_bf)))
+                _sl_abs = float(p.get("stopPrice", ep * (1 + sl_bf)))
+                p["riskReward"] = round(abs(_tp_abs - ep) / max(abs(ep - _sl_abs), 0.0001), 2)
             if not p.get("maxHoldDays"):
                 p["maxHoldDays"] = mh_bf
             if not p.get("peakPrice"):
                 p["peakPrice"] = round(ep, 6)
 
     # -----------------------------------------------------------------------
-    # EXIT LOGIC — category-aware stop-loss/take-profit/max-hold
+    # EXIT LOGIC — per-pick ATR-based stop-loss/take-profit/max-hold
+    # v11.4: Uses per-pick stopPrice/targetPrice (ATR-based) instead of
+    # category-wide static percentages. This fixes the 94% expiry problem
+    # where static bands were too wide for most symbols' actual volatility.
+    # Falls back to category percentage bands for legacy picks without
+    # stopPrice/targetPrice fields.
     # -----------------------------------------------------------------------
     total_exits = 0
     for algo in live["algorithms"]:
-        # Per-category risk parameters (meme/crypto wider, forex tighter)
+        # Per-category risk parameters — used as fallback for legacy picks
         cat = algo.get("category", "stock")
         SL, TP, MH = CATEGORY_RISK.get(cat, CATEGORY_RISK["stock"])
 
@@ -7865,7 +8214,7 @@ def run_scanner() -> int:
         cash    = float(algo.get("cash", STARTING_CAPITAL))
         surviving = []
         trail_pct = TRAILING_STOP.get(cat, 0.08)
-        # v6.9 — regime-adaptive stop-loss tightening
+        # v6.9 — regime-adaptive stop-loss tightening (for fallback percentages)
         SL, TP, trail_pct = compute_adaptive_stop_params(
             SL, TP, trail_pct, cat, regime, data.get("__vix_term__", {})
         )
@@ -7893,14 +8242,29 @@ def run_scanner() -> int:
                 hold_days = (now - entry_dt).days
             except Exception:
                 hold_days = 0
+
+            # v11.4: Per-pick ATR-based exit — use absolute stopPrice/targetPrice
+            # when available (set by compute_atr_tp_sl at entry time).
+            # Falls back to category percentage bands for legacy picks.
+            _pick_target = p.get("targetPrice")
+            _pick_stop = p.get("stopPrice")
             exit_reason = None
-            if ret >= TP:
-                exit_reason = f"TAKE_PROFIT {ret*100:.1f}%"
-            elif ret <= SL:
-                exit_reason = f"STOP_LOSS {ret*100:.1f}%"
-            elif hold_days >= MH:
+            if _pick_target and _pick_stop and entry > 0:
+                # ATR-based exit: compare current price against absolute levels
+                if curr >= _pick_target:
+                    exit_reason = f"TAKE_PROFIT {ret*100:.1f}% (ATR target={_pick_target:.4f})"
+                elif curr <= _pick_stop:
+                    exit_reason = f"STOP_LOSS {ret*100:.1f}% (ATR stop={_pick_stop:.4f})"
+            else:
+                # Legacy fallback: percentage-based exit
+                if ret >= TP:
+                    exit_reason = f"TAKE_PROFIT {ret*100:.1f}%"
+                elif ret <= SL:
+                    exit_reason = f"STOP_LOSS {ret*100:.1f}%"
+            # Time exit and trailing stop apply regardless of TP/SL method
+            if not exit_reason and hold_days >= MH:
                 exit_reason = f"TIME_EXIT ({hold_days}d)"
-            elif (ret >= TRAIL_ACTIVATE_PROFIT and
+            if not exit_reason and (ret >= TRAIL_ACTIVATE_PROFIT and
                   peak > entry and
                   curr < peak * (1.0 - trail_pct)):
                 # Trailing stop: position was in profit, now pulled back from peak
@@ -8292,7 +8656,31 @@ def run_scanner() -> int:
             shares = allocation / current_price
             # v10.4: per-pick risk levels and true asset category for dashboard display
             sym_cat = "crypto" if symbol.endswith("-USD") else algo_cat
-            pick_sl, pick_tp, pick_mh = CATEGORY_RISK.get(sym_cat, CATEGORY_RISK["stock"])
+            _cat_risk = CATEGORY_RISK.get(sym_cat, CATEGORY_RISK["stock"])
+            pick_mh = _cat_risk[2]
+
+            # v11.4: ATR-based dynamic TP/SL — adapts to actual realized volatility
+            # Uses proper Wilder ATR (High/Low/Close True Range) instead of rolling std dev.
+            # Returns 7 values: tp_price, sl_price, p_tp, atr_val, tp_pct, sl_pct, method
+            _atr_val = None
+            _tp_sl_method = 'static'
+            if symbol in data and data[symbol] is not None and len(data[symbol]) >= 20:
+                tp_price, sl_price, p_tp, _atr_val, _tp_pct, _sl_pct, _tp_sl_method = compute_atr_tp_sl(
+                    data[symbol], sym_cat, current_price
+                )
+            else:
+                # Fallback to percentage-based when no OHLCV history available
+                pick_sl_pct, pick_tp_pct = _cat_risk[0], _cat_risk[1]
+                tp_price = round(current_price * (1 + pick_tp_pct), 6)
+                sl_price = round(current_price * (1 + pick_sl_pct), 6)
+                _tp_pct = round(abs(pick_tp_pct) * 100, 2)
+                _sl_pct = round(abs(pick_sl_pct) * 100, 2)
+                p_tp = 0.50
+            # Calculate signal probability (0-100 scale for the pick dict)
+            _signal_prob = calculate_signal_probability(
+                current_price, tp_price, sl_price, _atr_val
+            )
+
             pick = {
                 "symbol": symbol,
                 "entryPrice": round(current_price, 6),
@@ -8307,10 +8695,16 @@ def run_scanner() -> int:
                 "kellyFraction": round(kf, 3),             # v7.0 Kelly metadata
                 # v10.4: forward-looking risk/reward — enables dashboard proof-of-alpha display
                 "symbolCategory": sym_cat,                  # true asset class (crypto even in pairs algo)
-                "stopPrice":  round(current_price * (1 + pick_sl), 6),   # absolute stop level
-                "targetPrice": round(current_price * (1 + pick_tp), 6),  # absolute target level
-                "riskReward": round(pick_tp / abs(pick_sl), 2),          # R/R ratio
+                "stopPrice":  round(sl_price, 8),           # ATR-based absolute stop level
+                "targetPrice": round(tp_price, 8),          # ATR-based absolute target level
+                "stopLossPct": _sl_pct,                     # SL distance as % from entry
+                "takeProfitPct": _tp_pct,                   # TP distance as % from entry
+                "riskReward": round(abs(tp_price - current_price) / max(abs(current_price - sl_price), 0.0001), 2),
                 "maxHoldDays": pick_mh,
+                "tpProbability": p_tp,                      # first-passage P(TP before SL), 0-1 scale
+                "signalProbability": _signal_prob,           # P(TP before SL), 0-100 scale
+                "atrValue": round(_atr_val, 8) if _atr_val else None,  # raw ATR used
+                "tpSlMethod": _tp_sl_method,                # 'atr' or 'static'
             }
             picks.append(pick)
             new_picks_flat.append({**pick, "algorithm": algo_id, "algorithmName": algo.get("name", "")})
@@ -8323,8 +8717,6 @@ def run_scanner() -> int:
             gap_tag = f" today={_today_chg*100:+.1f}%" if abs(_today_chg) > 0.01 else ""
             print(f"  {tier_tag} {algo.get('name', algo_id)}: BUY {symbol} @ {current_price:.4f} - {reason}{kelly_tag}{gap_tag}")
 
-        algo["activePicks"] = picks
-        algo["cash"] = round(cash, 2)
 
     # Update prices and portfolio values
     # v10.4: prefer intraday_prices (refreshed earlier in this run) over stale daily close
@@ -8356,15 +8748,44 @@ def run_scanner() -> int:
         print("  No entry signals met threshold.")
 
     # -----------------------------------------------------------------------
-    # DROUGHT TRACKING — increment per-algo dry scan counter
+    # Action 2.3: CONFLUENCE FILTERING — require 2+ algorithms to agree on a symbol
+    # Removes single-algo picks from activePicks and refunds cash.
+    # Must run BEFORE drought tracking, convergence boost, and JSON writes.
     # -----------------------------------------------------------------------
-    algo_fired = {p.get("algorithm") for p in new_picks_flat}
+    new_picks_flat = apply_confluence_filter(new_picks_flat, algos_by_id, live, min_agreement=2)
+
+    # Recalculate portfolio values after confluence removals
+    for algo in live["algorithms"]:
+        picks = algo.get("activePicks", [])
+        cash = float(algo.get("cash", STARTING_CAPITAL))
+        total_equity = 0.0
+        for p in picks:
+            entry = p.get("entryPrice") or 0
+            curr = p.get("currentPrice") or entry
+            alloc = p.get("allocation")
+            sh = p.get("shares")
+            if alloc and alloc > 0 and entry > 0:
+                total_equity += alloc * (curr / entry)
+            elif sh and sh > 0:
+                total_equity += sh * curr
+            else:
+                total_equity += ALLOCATION_PER_PICK * (curr / entry) if entry > 0 else 0
+        algo["currentValue"] = round(cash + total_equity, 2)
+        start = float(algo.get("startingValue", STARTING_CAPITAL))
+        algo["totalReturn"] = round(((algo["currentValue"] - start) / start) * 100, 2)
+
+    # -----------------------------------------------------------------------
+    # DROUGHT TRACKING — increment per-algo dry scan counter
+    # Algos that produced picks surviving confluence filter get drought reset.
+    # -----------------------------------------------------------------------
+    algo_fired = {p.get("algorithm", "") for p in new_picks_flat}
     for algo in live["algorithms"]:
         if algo["id"] in algo_fired:
             algo["droughtScans"] = 0
         else:
             algo["droughtScans"] = algo.get("droughtScans", 0) + 1
 
+    # [REMOVED: broken potential_picks block replaced by apply_confluence_filter above]
     # -----------------------------------------------------------------------
     # SIGNAL CONVERGENCE — symbols with multiple strategy signals = stronger
     # -----------------------------------------------------------------------
@@ -8506,6 +8927,27 @@ def run_scanner() -> int:
             save_json(tournament_path, tournament)  # re-save with elimination state
         except Exception as e:
             print(f"  [ELIM] Error: {e}")
+
+    # ── v11.5 FORWARD-TEST GATE — annotate picks with validation status ──
+    if new_picks_flat:
+        n_validated = apply_forward_gate_to_picks(new_picks_flat, tournament)
+        n_total = len(new_picks_flat)
+        n_unvalidated = n_total - n_validated
+        print(f"  [FORWARD GATE] {n_validated}/{n_total} picks from validated algos "
+              f"({n_unvalidated} unvalidated — still tracked, not blocked)")
+        # Also annotate the active picks already stored in algo objects
+        for algo in live["algorithms"]:
+            algo_id = algo.get("id", "")
+            rk_match = next((r for r in tournament.get("rankings", [])
+                             if r["id"] == algo_id), {})
+            algo_stats = {"wins": rk_match.get("wins", 0),
+                          "losses": rk_match.get("losses", 0), "expired": 0}
+            gate_pass, gate_reason, tc, wr = passes_forward_gate(algo_id, algo_stats)
+            for p in algo.get("activePicks", []):
+                p["forward_validated"] = gate_pass
+                p["forward_status"]   = gate_reason
+                p["forward_trades"]   = tc
+                p["forward_wr"]       = round(wr, 3)
 
     # ── v11.0 ANTIGRAVITY: SQLite Persistence ─────────────────────────
     if _HAS_SQLITE:
@@ -8729,6 +9171,7 @@ def run_scanner() -> int:
                     "symbol": sym,
                     "signal": "BUY",
                     "confidence": int(pick.get("mlWinProb", 0.5) * 100),
+                    "tp_probability": pick.get("tpProbability", 0.50),   # v11.4 Brownian P(TP)
                     "price": ep,
                     "take_profit": tp,
                     "stop_loss": sl,
@@ -8737,6 +9180,11 @@ def run_scanner() -> int:
                     "tier": algo.get("tier", "SCOUT"),
                     "reasons": [pick.get("reason", "")],
                     "timestamp": pick.get("entryDate", ts_now),
+                    # v11.5 forward-test gate metadata
+                    "forward_validated": pick.get("forward_validated", False),
+                    "forward_status":   pick.get("forward_status", "unknown"),
+                    "forward_trades":   pick.get("forward_trades", 0),
+                    "forward_wr":       pick.get("forward_wr", 0.0),
                 }
                 if cat == "crypto" or sym.endswith("-USD"):
                     crypto_sigs.append(sig_entry)

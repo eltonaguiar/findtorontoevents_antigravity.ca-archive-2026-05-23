@@ -39,9 +39,9 @@ jobs:
 
       - name: Download index.html from torontoevent.net
         env:
-          DST_HOST: ${{ secrets.TORONTOEVENT_FTP_HOST }}
-          DST_USER: ${{ secrets.TORONTOEVENT_FTP_USER }}
-          DST_PASS: ${{ secrets.TORONTOEVENT_FTP_PASS }}
+          DST_HOST: ${{ secrets.FTPGODADDYHOST_TE_DOTNET }}
+          DST_USER: ${{ secrets.FTPGODADDYUSER }}
+          DST_PASS: ${{ secrets.FTPGODADDYPASS }}
         run: |
           python3 -c "
           import ftplib, os, sys
@@ -103,9 +103,9 @@ jobs:
 
       - name: Upload patched index.html to torontoevent.net
         env:
-          DST_HOST: ${{ secrets.TORONTOEVENT_FTP_HOST }}
-          DST_USER: ${{ secrets.TORONTOEVENT_FTP_USER }}
-          DST_PASS: ${{ secrets.TORONTOEVENT_FTP_PASS }}
+          DST_HOST: ${{ secrets.FTPGODADDYHOST_TE_DOTNET }}
+          DST_USER: ${{ secrets.FTPGODADDYUSER }}
+          DST_PASS: ${{ secrets.FTPGODADDYPASS }}
         run: |
           python3 -c "
           import ftplib, os, sys

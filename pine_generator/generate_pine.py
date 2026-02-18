@@ -367,7 +367,7 @@ def write_outputs(
                 "ft_trades": s.ft_trades,
             }
             for rank, s in enumerate(
-                sorted(strategies, key=lambda x: x.score, reverse=True)
+                sorted([s for s in strategies if s.ft_trades >= 30 and s.ft_wr > 50], key=lambda x: x.score, reverse=True)
             )
         ],
     }
@@ -381,7 +381,7 @@ def write_outputs(
 # ---------------------------------------------------------------------------
 def print_summary(strategies: list[StrategyData], version: str) -> None:
     """Print a human-readable summary of rankings and stats."""
-    ranked = sorted(strategies, key=lambda x: x.score, reverse=True)
+    ranked = sorted([s for s in strategies if s.ft_trades >= 30 and s.ft_wr > 50], key=lambda x: x.score, reverse=True)
 
     print("=" * 72)
     print(f"  Elton's Predictions -- Pine Script Generator v{version}")

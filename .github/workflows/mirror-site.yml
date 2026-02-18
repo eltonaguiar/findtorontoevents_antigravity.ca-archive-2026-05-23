@@ -55,9 +55,9 @@ jobs:
 
       - name: Upload to torontoevent.net (GoDaddy FTP)
         env:
-          DST_HOST: ${{ secrets.TORONTOEVENT_FTP_HOST }}
-          DST_USER: ${{ secrets.TORONTOEVENT_FTP_USER }}
-          DST_PASS: ${{ secrets.TORONTOEVENT_FTP_PASS }}
+          DST_HOST: ${{ secrets.FTPGODADDYHOST_TE_DOTNET }}
+          DST_USER: ${{ secrets.FTPGODADDYUSER }}
+          DST_PASS: ${{ secrets.FTPGODADDYPASS }}
         run: |
           echo "📤 Uploading to torontoevent.net ..."
 
@@ -120,9 +120,9 @@ jobs:
 
       - name: Deploy fc/api/.env to GoDaddy (GoDaddy MySQL creds)
         env:
-          DST_HOST: ${{ secrets.TORONTOEVENT_FTP_HOST }}
-          DST_USER: ${{ secrets.TORONTOEVENT_FTP_USER }}
-          DST_PASS: ${{ secrets.TORONTOEVENT_FTP_PASS }}
+          DST_HOST: ${{ secrets.FTPGODADDYHOST_TE_DOTNET }}
+          DST_USER: ${{ secrets.FTPGODADDYUSER }}
+          DST_PASS: ${{ secrets.FTPGODADDYPASS }}
           DB_USER: ${{ secrets.TORONTOEVENT_DB_USER }}
           DB_PASS: ${{ secrets.TORONTOEVENT_DB_PASS }}
           ENV_EXTRAS: ${{ secrets.FC_API_ENV_EXTRAS }}

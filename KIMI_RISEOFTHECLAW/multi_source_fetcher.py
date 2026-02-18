@@ -97,13 +97,18 @@ _YF_TO_COINCAP = {
 
 
 def _http_get(url: str, timeout: int = 15) -> Optional[bytes]:
-    """Simple HTTP GET with timeout and error handling."""
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": "KIMI-Scanner/11.3"})
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return resp.read()
-    except Exception:
-        return None
+    """Simple HTTP GET with timeout, error handling, and one retry on failure."""
+    for attempt in range(2):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "KIMI-Scanner/11.3"})
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return resp.read()
+        except Exception:
+            if attempt == 0:
+                time.sleep(3)
+            else:
+                return None
+    return None
 
 
 def _http_json(url: str, timeout: int = 15) -> Optional[dict | list]:
@@ -612,16 +617,21 @@ def fetch_symbol_data_multi(symbol: str, period: str = "1y") -> Optional[pd.Data
             return df
         _fetch_stats["frankfurter_fail"] += 1
 
-    # --- FALLBACK: yfinance for everything ---
-    try:
-        ticker = yf.Ticker(symbol)
-        df = ticker.history(period=period, auto_adjust=True)
-        if df is not None and not df.empty and len(df) >= 20:
-            _fetch_stats["yfinance_ok"] += 1
-            return df
-        _fetch_stats["yfinance_fail"] += 1
-    except Exception:
-        _fetch_stats["yfinance_fail"] += 1
+    # --- FALLBACK: yfinance for everything (2 attempts, 5s delay) ---
+    for yf_attempt in range(2):
+        try:
+            ticker = yf.Ticker(symbol)
+            df = ticker.history(period=period, auto_adjust=True)
+            if df is not None and not df.empty and len(df) >= 20:
+                _fetch_stats["yfinance_ok"] += 1
+                return df
+            _fetch_stats["yfinance_fail"] += 1
+            break
+        except Exception:
+            if yf_attempt == 0:
+                time.sleep(5)
+            else:
+                _fetch_stats["yfinance_fail"] += 1
 
     return None
 
