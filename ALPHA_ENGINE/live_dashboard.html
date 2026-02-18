@@ -974,7 +974,7 @@ function renderHero() {
   const fill = circ * (1 - wr / 100);
   const arc = document.getElementById('win-arc');
   arc.style.strokeDashoffset = fill;
-  arc.className = 'win-circle-fill' + (wr < 40 ? ' low' : wr < 60 ? ' mid' : '');
+  arc.setAttribute('class', 'win-circle-fill' + (wr < 40 ? ' low' : wr < 60 ? ' mid' : ''));
 
   // Picks count
   const openPicks = activePicks.length || picks.length || 0;
