@@ -464,6 +464,30 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 19, 2026 — Top 50 Auto-Refresh: TMDB + The Numbers -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="movieshows2,top50,tmdb,box-office,auto-refresh,scraper" data-category="streaming" data-types="feature,infrastructure">
+      <div class="update-date">Feb 19, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Top 50 Auto-Refresh &mdash; Live Data from TMDB + The Numbers Box Office
+      </div>
+      <div class="update-body">
+        <h4>Auto-Refreshing Top Content (Every 6 Hours)</h4>
+        <p>MovieShows2's Top 50 panel now pulls live data from TMDB and The Numbers instead of a static database. A Python scraper runs every 6 hours via GitHub Actions, fetching 75 movies with YouTube trailers pre-resolved.</p>
+        <table>
+          <tr><th>Section</th><th>Source</th><th>Count</th></tr>
+          <tr><td>In Theaters Now</td><td>TMDB Now Playing API</td><td>15 movies</td></tr>
+          <tr><td>Weekend Box Office</td><td>The Numbers (web scrape)</td><td>15 movies</td></tr>
+          <tr><td>Trending This Week</td><td>TMDB Trending API</td><td>15 movies</td></tr>
+          <tr><td>Popular Right Now</td><td>TMDB Popular API</td><td>15 movies</td></tr>
+          <tr><td>All-Time Top Rated</td><td>TMDB Top Rated API</td><td>15 movies</td></tr>
+        </table>
+
+        <h4>Architecture</h4>
+        <p>Scraper (<code>tools/scrapers/top_movies_scraper.py</code>) &rarr; JSON (<code>shared/top-movies.json</code>) &rarr; GitHub raw CDN &rarr; MS2 Enhancer fetches on page load. Falls back to database API if JSON unavailable. Box office cards show weekend gross badges.</p>
+      </div>
+    </div>
+
     <!-- Feb 19, 2026 — MS2 Enhancer v1.4: Motivation Auto-Play + Filter Fix -->
     <div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="movieshows2,enhancer,motivation,autoplay,filters,gear-icon" data-category="streaming" data-types="feature,fix">
       <div class="update-date">Feb 19, 2026</div>
