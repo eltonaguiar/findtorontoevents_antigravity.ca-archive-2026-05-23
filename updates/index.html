@@ -464,6 +464,32 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 19, 2026 — MS2 v1.5: Auto-Play + Box Office Fix + MS1 Toast -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="movieshows2,movieshows1,autoplay,freestyle,top50,box-office,upgrade" data-category="streaming" data-types="feature,bugfix,improvement">
+      <div class="update-date">Feb 19, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        MS2 v1.5 &mdash; Auto-Play Chains, Box Office Fix, MS1 Upgrade Toast
+      </div>
+      <div class="update-body">
+        <h4>3 New Auto-Play Chains</h4>
+        <p>When you play a video from any source, MS2 now offers to keep playing more from the same context:</p>
+        <table>
+          <tr><th>Source</th><th>Behavior</th><th>Color</th></tr>
+          <tr><td><code>Freestyle Search</code></td><td>Chains remaining YouTube search results from your query</td><td style="color:#f59e0b;">Amber</td></tr>
+          <tr><td><code>Top 50</code></td><td>Chains remaining titles from that section (Box Office, Trending, etc.)</td><td style="color:#22c55e;">Green</td></tr>
+          <tr><td><code>Motivation</code></td><td>Shuffled queue from all motivation channels (v1.4)</td><td style="color:#8b5cf6;">Purple</td></tr>
+        </table>
+        <p>All chains use YouTube video-end detection via postMessage API. A prompt appears after 2.5s, and an indicator shows remaining count with a stop button.</p>
+
+        <h4>Box Office Duplicate Fix</h4>
+        <p>The Numbers HTML parser was using heuristic cell matching that picked &ldquo;N&rdquo; (new release indicator) as the movie title instead of the actual title in column 2. Fixed by using positional column indices (0=rank, 2=title, 4=gross, 9=total). Added deduplication safety net and improved TMDB matching with year-filtered search + URL encoding.</p>
+
+        <h4>MS1 Upgrade Toast</h4>
+        <p>Visitors to <code>/MOVIESHOWS/</code> (the original version) now see a non-intrusive bottom banner offering links to <b>Film Vault</b> (MS2) and <b>Binge Mode</b> (MS3). Dismissible and remembers the choice via localStorage. Deployed via PHP wrapper (<code>index.php</code>) that injects the script tag into the existing Next.js HTML.</p>
+      </div>
+    </div>
+
     <!-- Feb 19, 2026 — Top 50 Auto-Refresh: TMDB + The Numbers -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="movieshows2,top50,tmdb,box-office,auto-refresh,scraper" data-category="streaming" data-types="feature,infrastructure">
       <div class="update-date">Feb 19, 2026</div>
