@@ -4,9 +4,7 @@
  * Plain text output to avoid ModSecurity blocking JSON
  */
 header('Content-Type: application/json');
-// CORS headers are set by the server's .htaccess — do NOT set them here
-// to avoid duplicate Access-Control-Allow-Origin: *, * which browsers reject.
-// Note: header_remove() requires PHP 5.3+ and this server runs PHP 5.2.17. .htaccess
+header('Access-Control-Allow-Origin: *');
 
 $dbConfigPath = dirname(__FILE__) . '/db-config.php';
 if (!file_exists($dbConfigPath)) {
