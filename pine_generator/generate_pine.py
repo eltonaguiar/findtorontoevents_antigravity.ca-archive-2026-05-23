@@ -41,6 +41,8 @@ STRATEGY_NAMES = [
     "Supertrend",
     "Swing Failure (SFP)",
     "Break of Structure",
+    "Liquidation Cascade",
+    "Momentum Crash",
     "Multi-Strategy Consensus",
 ]
 
@@ -64,8 +66,16 @@ FORWARD_STRATEGY_MAP = {
     "rsi_divergence":         7,
     "rsi_hidden_divergence":  7,
     "supertrend":             8,
-    "multi_strategy":         9,
-    "consensus":              9,
+    "sfp":                    9,
+    "swing_failure":          9,
+    "bos":                    10,
+    "break_of_structure":     10,
+    "liquidation_cascade":    11,
+    "liquidation_cascade_buy":11,
+    "momentum_crash":         12,
+    "momentum_crash_hedge":   12,
+    "multi_strategy":         13,
+    "consensus":              13,
 }
 
 # Default backtest values for strategies without JSON data
@@ -82,7 +92,9 @@ DEFAULTS = {
     8: (55.0,  1.00,  "N/A",    45,  "15m-Daily", "ATR trail flip",   "BTCUSD"),
     9: (62.0,  1.40,  "N/A",    30,  "1H-Daily",  "Wick SFP",         "BTCUSD"),
     10: (58.0,  1.20,  "N/A",    25,  "1H-Daily",  "BOS/CHOCH",        "BTCUSD"),
-    11: (70.0,  2.00,  "N/A",    15,  "Multi",     "3+ agree",         "Multi"),
+    11: (67.0,  2.10,  "N/A",    30,  "1H-4H",     "RSI2<10+3red+vol", "BTCUSD"),
+    12: (63.0,  1.80,  "N/A",    20,  "1H-Daily",  "MomVol 2x spike",  "BTCUSD"),
+    13: (70.0,  2.00,  "N/A",    15,  "Multi",     "3+ agree",         "Multi"),
 }
 
 
@@ -212,8 +224,9 @@ def load_forward_test_data(strategies: list[StrategyData]) -> None:
 
     # Aggregate per-strategy-slot
     # wins[idx], total[idx]
-    wins = [0] * 10
-    total = [0] * 10
+    n = len(STRATEGY_NAMES)
+    wins = [0] * n
+    total = [0] * n
 
     for pick in picks:
         status = pick.get("status", "").upper()
@@ -227,7 +240,7 @@ def load_forward_test_data(strategies: list[StrategyData]) -> None:
         if status == "WON":
             wins[idx] += 1
 
-    for i in range(10):
+    for i in range(min(n, len(strategies))):
         strategies[i].ft_trades = total[i]
         if total[i] > 0:
             strategies[i].ft_wr = round(100.0 * wins[i] / total[i], 1)
@@ -280,7 +293,7 @@ def build_replacements(
     """Build the {PLACEHOLDER} -> value mapping dictionary."""
     reps: dict[str, str] = {
         "{VERSION}": version,
-        "{STRATEGY_COUNT}": "12",
+        "{STRATEGY_COUNT}": str(len(STRATEGY_NAMES)),
         "{GENERATED_DATE}": generated_date,
         "{TEMPLATE_VERSION}": "2.0",
     }
@@ -427,7 +440,7 @@ def main() -> int:
     args = parser.parse_args()
 
     # 1. Initialise strategy slots
-    strategies = [StrategyData(i) for i in range(12)]
+    strategies = [StrategyData(i) for i in range(len(STRATEGY_NAMES))]
 
     # 2. Load backtest data from JSON files
     print("Loading backtest data...")

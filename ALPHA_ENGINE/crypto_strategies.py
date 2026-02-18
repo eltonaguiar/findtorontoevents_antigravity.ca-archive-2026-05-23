@@ -1,7 +1,7 @@
 """
 ALPHA_ENGINE — Crypto Strategies
 ==================================
-47 signature-specific strategies for crypto assets.
+55 signature-specific strategies for crypto assets.
 Each strategy returns a list of signal dicts with BUY/SELL, TP, SL.
 
 Strategies are tuned per-asset where possible (BTC gets different Ichimoku
@@ -25,6 +25,10 @@ Strategies 34-43: Wave 3 — On-Chain & Macro (from onchain_strategies.py)
 Strategies 44-47: Wave 4 — Quant/Academic (from quant_strategies.py)
                   (TSMOM 28d, Cointegrated Pairs, Blended Momentum+MR,
                   OI Price Divergence)
+Strategies 48-55: Wave 5 — Event-Driven & Microstructure (from event_strategies.py)
+                  (Token Unlock Short, Liquidation Cascade Buy, Exchange Netflow,
+                  BTC Dip Recovery, Narrative Rotation, DEX New Pairs,
+                  Cross-Exchange Spread, Momentum Crash Hedge)
 
 References cited inline per strategy.
 """
@@ -3365,5 +3369,13 @@ except ImportError:
 try:
     from quant_strategies import QUANT_STRATEGIES
     CRYPTO_STRATEGIES.update(QUANT_STRATEGIES)
+except ImportError:
+    pass
+
+# Merge event-driven strategies (Token Unlock, Liquidation Cascade, Exchange Flow,
+# BTC Dip Recovery, Narrative Rotation, DEX New Pairs, Cross-Exchange Spread, Momentum Crash)
+try:
+    from event_strategies import EVENT_STRATEGIES
+    CRYPTO_STRATEGIES.update(EVENT_STRATEGIES)
 except ImportError:
     pass
