@@ -73,11 +73,20 @@ BACKTEST_FILE = DATA_DIR / "vix_spike_backtest.json"
 # DATA FETCHERS
 # =============================================================================
 
+
+def _flatten_yf(df):
+    """Flatten MultiIndex columns from yfinance (e.g. ('Close','SPY') -> 'Close')."""
+    if isinstance(df.columns, pd.MultiIndex):
+        df.columns = df.columns.get_level_values(0)
+    return df
+
+
 def fetch_vix_data(period: str = "1y") -> pd.DataFrame | None:
     """Fetch VIX data from Yahoo Finance (free)."""
     try:
         df = yf.download("^VIX", period=period, interval="1d",
                          auto_adjust=True, progress=False)
+        df = _flatten_yf(df)
         return df.dropna(subset=["Close"]) if not df.empty else None
     except Exception:
         return None
@@ -88,6 +97,7 @@ def fetch_spy_data(period: str = "1y") -> pd.DataFrame | None:
     try:
         df = yf.download("SPY", period=period, interval="1d",
                          auto_adjust=True, progress=False)
+        df = _flatten_yf(df)
         return df.dropna(subset=["Close"]) if not df.empty else None
     except Exception:
         return None
@@ -372,10 +382,10 @@ def backtest_vix_extreme(threshold: float = 30.0,
     try:
         spy = yf.download("SPY", period=period, interval="1d",
                           auto_adjust=True, progress=False)
-        spy = spy.dropna(subset=["Close"])
+        spy = _flatten_yf(spy).dropna(subset=["Close"])
         vix = yf.download("^VIX", period=period, interval="1d",
                           auto_adjust=True, progress=False)
-        vix = vix.dropna(subset=["Close"])
+        vix = _flatten_yf(vix).dropna(subset=["Close"])
     except Exception as e:
         return {"error": str(e)}
 
