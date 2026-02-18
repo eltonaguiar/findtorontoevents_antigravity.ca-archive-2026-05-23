@@ -3686,6 +3686,29 @@
         function triggerAutoScroll() {
             if (!autoScrollSettings.enabled) return;
 
+            // QUEUE PRIORITY: if user has queued items, play the next one
+            if (myQueue.length > 0) {
+                var nextMovie = myQueue.shift(); // remove first item from queue
+                localStorage.setItem('movieQueue', JSON.stringify(myQueue));
+                document.getElementById('queueCount').textContent = myQueue.length;
+                console.log('[Queue] Playing next queued item:', nextMovie.title);
+                showToast('Playing from queue: ' + nextMovie.title, 'success');
+
+                // Find it in filteredMovies
+                var idx = filteredMovies.findIndex(function(m) { return String(m.id) === String(nextMovie.id); });
+                if (idx >= 0) {
+                    playMovieFromBrowse(idx);
+                } else if (nextMovie.trailer_id) {
+                    // Not in feed — inject at top and play
+                    filteredMovies = [nextMovie].concat(filteredMovies);
+                    renderMovies(filteredMovies);
+                    setTimeout(function() { playMovieFromBrowse(0); }, 300);
+                }
+                renderQueue();
+                return;
+            }
+
+            // No queue items — scroll to next video in feed
             const cards = document.querySelectorAll('.video-card');
             if (cards.length === 0) return;
 
@@ -3703,11 +3726,11 @@
             const nextIndex = currentIndex + 1;
             if (nextIndex < cards.length) {
                 cards[nextIndex].scrollIntoView({ behavior: 'smooth', block: 'start' });
-                console.log('🎬 Auto-scrolled to video', nextIndex + 1, '(triggered by video end)');
+                console.log('Auto-scrolled to video', nextIndex + 1, '(triggered by video end)');
             } else {
                 // Loop back to first video
                 cards[0].scrollIntoView({ behavior: 'smooth', block: 'start' });
-                console.log('🔄 Auto-scrolled back to first video (triggered by video end)');
+                console.log('Auto-scrolled back to first video (triggered by video end)');
             }
         }
 
