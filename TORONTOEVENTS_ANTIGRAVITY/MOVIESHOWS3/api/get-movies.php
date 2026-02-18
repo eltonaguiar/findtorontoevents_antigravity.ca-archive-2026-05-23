@@ -4,7 +4,7 @@
  * Plain text output to avoid ModSecurity blocking JSON
  */
 header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: *');
+// CORS handled by parent .htaccess — do NOT add Access-Control-Allow-Origin here
 
 $dbConfigPath = dirname(__FILE__) . '/db-config.php';
 if (!file_exists($dbConfigPath)) {
