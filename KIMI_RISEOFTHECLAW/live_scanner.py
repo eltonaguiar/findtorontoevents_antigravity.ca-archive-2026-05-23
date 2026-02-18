@@ -2848,7 +2848,7 @@ def signal_fibonacci_bounce(symbol: str, df: pd.DataFrame, _all_data: dict, drou
     recent_low   = low.iloc[-lookback:]
 
     # Find swing high (recent peak, exclude last 5 bars to allow retracement)
-    swing_high_idx = int(recent_high.iloc[:-5].idxmax()) if len(recent_high) > 5 else int(recent_high.idxmax())
+    swing_high_idx = recent_high.iloc[:-5].idxmax() if len(recent_high) > 5 else recent_high.idxmax()
     swing_high_val = float(high.loc[swing_high_idx])
 
     # Find swing low BEFORE the swing high (base of the up-move)
@@ -8172,7 +8172,11 @@ def run_scanner() -> int:
                 else:
                     signal, reason = func(symbol, df, data)
             except Exception:
-                signal, reason = func(symbol, df, data)
+                try:
+                    signal, reason = func(symbol, df, data)
+                except Exception as _inner_exc:
+                    print(f"  [WARN] {algo_id} crashed on {symbol}: {_inner_exc}")
+                    signal, reason = None, ""
             if signal != "BUY" or not reason:
                 continue
 

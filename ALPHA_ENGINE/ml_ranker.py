@@ -24,6 +24,36 @@ import pandas as pd
 from config import DATA_DIR, ML_MODEL_PATH, ML_WEIGHTS_PATH
 
 
+# ---------------------------------------------------------------------------
+# Timestamp helpers for time-of-day features
+# ---------------------------------------------------------------------------
+def _parse_signal_ts(signal: dict) -> Optional[datetime]:
+    """Return a datetime from any timestamp field in the signal, or None."""
+    for key in ("generated_at", "entry_time", "created_at", "timestamp"):
+        val = signal.get(key)
+        if val:
+            try:
+                if isinstance(val, datetime):
+                    return val
+                # ISO string
+                return datetime.fromisoformat(str(val).replace("Z", "+00:00"))
+            except Exception:
+                continue
+    return None
+
+
+def _ts_hour(signal: dict) -> float:
+    """Hour-of-day (UTC) when the signal was generated, 0-23. Falls back to current hour."""
+    ts = _parse_signal_ts(signal)
+    return float((ts or datetime.now(timezone.utc)).hour)
+
+
+def _ts_dow(signal: dict) -> float:
+    """Day-of-week (Mon=0 … Sun=6) when the signal was generated. Falls back to today."""
+    ts = _parse_signal_ts(signal)
+    return float((ts or datetime.now(timezone.utc)).weekday())
+
+
 class MLSignalRanker:
     """Learns from trade outcomes to rank future signals."""
 
@@ -94,9 +124,16 @@ class MLSignalRanker:
 
         # Train Random Forest
         from sklearn.ensemble import RandomForestClassifier
-        from sklearn.model_selection import cross_val_score
+        from sklearn.model_selection import cross_val_score, train_test_split
+        from sklearn.pipeline import Pipeline
+        from sklearn.preprocessing import StandardScaler
 
-        self.model = RandomForestClassifier(
+        # 80/20 split for held-out validation
+        X_train, X_val, y_train, y_val = train_test_split(
+            X, y, test_size=0.2, random_state=42, stratify=y if len(np.unique(y)) > 1 else None
+        )
+
+        rf = RandomForestClassifier(
             n_estimators=200,
             max_depth=8,
             min_samples_split=5,
@@ -106,10 +143,20 @@ class MLSignalRanker:
             n_jobs=-1,
         )
 
-        # Cross-validation score
-        cv_scores = cross_val_score(self.model, X, y, cv=min(5, len(X) // 10), scoring="accuracy")
+        # Wrap in Pipeline with StandardScaler so features are on the same scale
+        self.model = Pipeline([
+            ("scaler", StandardScaler()),
+            ("rf", rf),
+        ])
 
-        # Fit on all data
+        # Cross-validation on training split using ROC-AUC (correct for imbalanced data)
+        cv_scores = cross_val_score(
+            self.model, X_train, y_train,
+            cv=min(5, len(X_train) // 10),
+            scoring="roc_auc",
+        )
+
+        # Fit on all data (train+val) after CV
         self.model.fit(X, y)
         self.is_trained = True
 
@@ -123,14 +170,14 @@ class MLSignalRanker:
             "samples": len(X),
         }, str(ML_MODEL_PATH))
 
-        # Feature importance
+        # Feature importance (access through Pipeline step "rf")
         importances = dict(zip(self.FEATURES[:X.shape[1]],
-                               self.model.feature_importances_.tolist()))
+                               self.model.named_steps["rf"].feature_importances_.tolist()))
 
         metrics = {
             "status": "trained",
             "samples": len(X),
-            "cv_accuracy": round(float(cv_scores.mean()), 4),
+            "cv_roc_auc": round(float(cv_scores.mean()), 4),
             "cv_std": round(float(cv_scores.std()), 4),
             "feature_importance": {k: round(v, 4) for k, v in
                                    sorted(importances.items(), key=lambda x: -x[1])[:8]},
@@ -179,8 +226,8 @@ class MLSignalRanker:
                 min(signal.get("volume_ratio", 1.0) or 1.0, 10.0) / 10.0,
                 min(signal.get("risk_reward", 1.5) or 1.5, 5.0) / 5.0,
                 min(signal.get("atr_at_entry", 0) or 0, 1000) / 1000.0,
-                0.5,  # hour_of_day placeholder (normalize to 0-1)
-                0.5,  # day_of_week placeholder
+                _ts_hour(signal) / 23.0,   # hour_of_day from timestamp (0-1)
+                _ts_dow(signal) / 6.0,    # day_of_week from timestamp (0-1)
                 self.REGIME_MAP.get(signal.get("regime_at_entry", "neutral") or "neutral", 0),
                 0.0,  # entry_distance_sma placeholder
                 (strategy_stats or {}).get("win_rate", 0.5),

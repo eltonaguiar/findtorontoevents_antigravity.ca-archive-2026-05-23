@@ -163,8 +163,8 @@ def analyze_trades(trades, strat_name):
     else:
         t_p = 1.0
 
-    # Sharpe (annualized, assuming ~100 trades/year)
-    sharpe = (avg_pnl / std_pnl) * np.sqrt(100) if std_pnl > 0 else 0
+    # Sharpe (annualized, assuming 252 trading days/year — standard convention)
+    sharpe = (avg_pnl / std_pnl) * np.sqrt(252) if std_pnl > 0 else 0
 
     # By outcome
     tp_hits = sum(1 for t in trades if t["outcome"] == "TP_HIT")

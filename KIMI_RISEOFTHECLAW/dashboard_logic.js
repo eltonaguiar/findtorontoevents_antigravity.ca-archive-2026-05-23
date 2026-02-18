@@ -316,7 +316,7 @@ function fetchCryptoCompare(prices, positions) {
 function fetchPHPScraper(prices, positions) {
     var syms = positions.filter(function (p) { return !prices[p.symbol]; }).map(function (p) { return p.symbol; });
     if (syms.length === 0) return Promise.resolve();
-    var url = '/KIMI_RISEOFTHECLAW/price_api.php?symbols=' + encodeURIComponent(syms.join(','));
+    var url = '/KIMI_RISEOFTHECLAW/price_scraper.php?symbols=' + encodeURIComponent(syms.join(','));
     return fetch(url)
         .then(function (r) {
             if (!r.ok) throw new Error('HTTP ' + r.status);
