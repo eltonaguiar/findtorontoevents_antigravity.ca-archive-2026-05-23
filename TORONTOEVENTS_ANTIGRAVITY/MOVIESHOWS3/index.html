@@ -3567,18 +3567,26 @@
         var _browseScrolling = false;
         var _currentlyPlaying = null;
 
+        var _browsePlayLock = false;
+
                 function playMovieFromBrowse(index) {
+            // Prevent rapid double-clicks
+            if (_browsePlayLock) return;
+            _browsePlayLock = true;
+            setTimeout(function() { _browsePlayLock = false; }, 800);
+
             var movie = filteredMovies[index];
             if (!movie || !movie.trailer_id) {
                 console.error('[playMovieFromBrowse] No movie or trailer_id at index', index);
                 showToast('Trailer not available for this title', 'warning');
+                _browsePlayLock = false;
                 return;
             }
 
             console.log('[playMovieFromBrowse] Playing ' + movie.title + ' (index=' + index + ', trailer=' + movie.trailer_id + ')');
 
-            // Stop the currently playing video completely (clear src to kill audio)
-            if (_currentlyPlaying !== null) {
+            // Stop the previously playing video (but NOT if it's the same one)
+            if (_currentlyPlaying !== null && String(_currentlyPlaying) !== String(index)) {
                 var prevIframe = document.getElementById('player-' + _currentlyPlaying);
                 if (prevIframe) {
                     prevIframe.src = 'about:blank';
@@ -3603,17 +3611,37 @@
             setTimeout(function() {
                 var iframe = document.getElementById('player-' + index);
                 if (iframe) {
-                    var muted = (videoMuteStates[index] === false) ? 0 : 1;
+                    // Always muted for autoplay (browsers block unmuted autoplay)
                     iframe.src = 'https://www.youtube.com/embed/' + movie.trailer_id +
-                        '?autoplay=1&mute=' + muted + '&controls=1&playsinline=1&loop=0&modestbranding=1&rel=0&enablejsapi=1';
+                        '?autoplay=1&mute=1&controls=1&playsinline=1&loop=0&modestbranding=1&rel=0&enablejsapi=1';
 
-                    // Re-bind YT.Player for auto-advance on video end
-                    if (typeof YT !== 'undefined' && YT.Player) {
-                        iframe.addEventListener('load', function onLoad() {
-                            iframe.removeEventListener('load', onLoad);
-                            initYouTubePlayer(index);
-                        });
-                    }
+                    // Use YT API to force playback after iframe loads
+                    iframe.addEventListener('load', function onLoad() {
+                        iframe.removeEventListener('load', onLoad);
+                        if (typeof YT !== 'undefined' && YT.Player) {
+                            try {
+                                var player = new YT.Player('player-' + index, {
+                                    events: {
+                                        'onReady': function(event) {
+                                            event.target.playVideo();
+                                        },
+                                        'onStateChange': function(event) {
+                                            if (event.data === YT.PlayerState.ENDED) {
+                                                // Auto-advance to next video
+                                                var nextIndex = index + 1;
+                                                if (nextIndex < filteredMovies.length) {
+                                                    var cont = document.getElementById('container');
+                                                    cont.scrollTo({ top: nextIndex * window.innerHeight, behavior: 'smooth' });
+                                                }
+                                            }
+                                        }
+                                    }
+                                });
+                            } catch(e) {
+                                console.warn('[playMovieFromBrowse] YT.Player init failed:', e);
+                            }
+                        }
+                    });
                 }
 
                 _currentlyPlaying = String(index);
@@ -3624,7 +3652,7 @@
                 updateAltTrailerButton();
 
                 showToast('Now playing: ' + movie.title, 'success');
-            }, 100);
+            }, 150);
         }
 
         function addToQueueFromBrowse(index) {
