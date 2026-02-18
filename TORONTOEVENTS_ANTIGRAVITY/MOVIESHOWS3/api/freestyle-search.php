@@ -1,8 +1,10 @@
 <?php
 /**
- * Freestyle Search API — TMDB + YouTube
+ * Freestyle Search API — TMDB + YouTube + Multiple Failovers
  * Uses cURL for outbound HTTP (file_get_contents blocked on this host)
  * Compatible with PHP 5.2+
+ * Failover chain: Piped → Invidious → Official YT API → Dailymotion API →
+ *   Internet Archive → Dailymotion scrape → Vimeo scrape
  */
 
 header('Content-Type: application/json');
@@ -10,6 +12,7 @@ header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET');
 
 $TMDB_V3_KEY = '6dc4a9654d9748dd817413924088c9d6';
+$YOUTUBE_API_KEY = getenv('YOUTUBE_API_KEY');
 
 $query = isset($_GET['q']) ? trim($_GET['q']) : '';
 $type = isset($_GET['type']) ? $_GET['type'] : 'multi';
@@ -20,7 +23,24 @@ if (empty($query)) {
 }
 
 if ($type === 'youtube') {
+    // Try YouTube proxies first
     $result = searchYouTube($query);
+    // Dailymotion API (free, no key needed)
+    if (!$result['success']) {
+        $result = searchDailymotionAPI($query);
+    }
+    // Internet Archive (free, no key)
+    if (!$result['success']) {
+        $result = searchInternetArchive($query);
+    }
+    // Dailymotion HTML scrape
+    if (!$result['success']) {
+        $result = searchDailymotionScrape($query);
+    }
+    // Vimeo HTML scrape
+    if (!$result['success']) {
+        $result = searchVimeoScrape($query);
+    }
 } else {
     $result = searchTMDB($query, $type);
 }
@@ -49,11 +69,14 @@ function curlGet($url, $timeout = 10) {
 }
 
 function searchYouTube($query) {
-    // Try Piped API instances (YouTube frontend, no API key needed)
+    // Piped API instances
     $instances = array(
         'https://pipedapi.kavin.rocks',
+        'https://pipedapi-libre.kavin.rocks',
         'https://pipedapi.adminforge.de',
-        'https://api.piped.projectsegfault.com'
+        'https://pipedapi.leptons.xyz',
+        'https://piped-api.privacy.com.de',
+        'https://pipedapi.nosebs.ru'
     );
 
     foreach ($instances as $baseUrl) {
@@ -113,7 +136,9 @@ function searchYouTube($query) {
     $invInstances = array(
         'https://inv.nadeko.net',
         'https://invidious.fdn.fr',
-        'https://vid.puffyan.us'
+        'https://vid.puffyan.us',
+        'https://invidious.privacydev.net',
+        'https://invidious.lunar.icu'
     );
 
     foreach ($invInstances as $baseUrl) {
@@ -158,13 +183,230 @@ function searchYouTube($query) {
         }
     }
 
+    // Official YouTube API if key is set
+    global $YOUTUBE_API_KEY;
+    if ($YOUTUBE_API_KEY) {
+        $url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&q=' . urlencode($query) . '&type=video&maxResults=20&key=' . $YOUTUBE_API_KEY;
+        $response = curlGet($url, 8);
+        if ($response) {
+            $data = json_decode($response, true);
+            if (isset($data['items']) && count($data['items']) > 0) {
+                $results = array();
+                foreach ($data['items'] as $item) {
+                    $videoId = $item['id']['videoId'];
+                    $results[] = array(
+                        'title' => $item['snippet']['title'],
+                        'description' => $item['snippet']['description'],
+                        'trailer_id' => $videoId,
+                        'thumbnail' => 'https://img.youtube.com/vi/' . $videoId . '/hqdefault.jpg',
+                        '_isYouTube' => true,
+                        '_channel' => $item['snippet']['channelTitle']
+                    );
+                }
+                return array(
+                    'success' => true,
+                    'results' => $results,
+                    'total_results' => count($results),
+                    'source' => 'youtube_official'
+                );
+            }
+        }
+    }
+
     return array(
         'success' => false,
-        'error' => 'YouTube search is temporarily unavailable. External APIs could not be reached from this server.',
+        'error' => 'YouTube search is temporarily unavailable.',
         'results' => array()
     );
 }
 
+// Dailymotion API — FREE, no key required
+function searchDailymotionAPI($query) {
+    $url = 'https://api.dailymotion.com/videos?search=' . urlencode($query)
+         . '&fields=id,title,description,thumbnail_url,duration,owner.screenname,views_total'
+         . '&limit=20&sort=relevance';
+    $response = curlGet($url, 8);
+    if (!$response) {
+        return array('success' => false, 'error' => 'Dailymotion API unreachable');
+    }
+
+    $data = json_decode($response, true);
+    if (!$data || !isset($data['list']) || count($data['list']) == 0) {
+        return array('success' => false, 'error' => 'No Dailymotion results');
+    }
+
+    $results = array();
+    foreach ($data['list'] as $item) {
+        if (!isset($item['id'])) continue;
+
+        $duration = '';
+        if (isset($item['duration']) && $item['duration'] > 0) {
+            $mins = floor($item['duration'] / 60);
+            $secs = $item['duration'] % 60;
+            $duration = $mins . ':' . str_pad($secs, 2, '0', STR_PAD_LEFT);
+        }
+
+        $results[] = array(
+            'title' => isset($item['title']) ? $item['title'] : 'Untitled',
+            'description' => isset($item['description']) ? substr($item['description'], 0, 200) : '',
+            'trailer_id' => $item['id'],
+            'thumbnail' => isset($item['thumbnail_url']) ? $item['thumbnail_url'] : '',
+            '_isDailymotion' => true,
+            '_isYouTube' => false,
+            '_channel' => isset($item['owner.screenname']) ? $item['owner.screenname'] : '',
+            '_duration' => $duration,
+            '_views' => isset($item['views_total']) ? number_format($item['views_total']) . ' views' : ''
+        );
+    }
+
+    if (count($results) > 0) {
+        return array(
+            'success' => true,
+            'results' => $results,
+            'total_results' => count($results),
+            'source' => 'dailymotion'
+        );
+    }
+    return array('success' => false, 'error' => 'No Dailymotion results');
+}
+
+// Internet Archive — FREE, no key required
+function searchInternetArchive($query) {
+    $url = 'https://archive.org/advancedsearch.php?q=' . urlencode($query)
+         . '+AND+mediatype%3A(movies)&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=description&fl%5B%5D=creator'
+         . '&rows=20&page=1&output=json';
+    $response = curlGet($url, 10);
+    if (!$response) {
+        return array('success' => false, 'error' => 'Internet Archive unreachable');
+    }
+
+    $data = json_decode($response, true);
+    if (!isset($data['response']['docs']) || count($data['response']['docs']) == 0) {
+        return array('success' => false, 'error' => 'No Internet Archive results');
+    }
+
+    $results = array();
+    foreach ($data['response']['docs'] as $doc) {
+        if (!isset($doc['identifier'])) continue;
+        $results[] = array(
+            'title' => isset($doc['title']) ? $doc['title'] : 'Untitled',
+            'description' => isset($doc['description']) ? substr($doc['description'], 0, 200) : '',
+            'trailer_id' => $doc['identifier'],
+            'thumbnail' => 'https://archive.org/services/img/' . $doc['identifier'],
+            '_isArchive' => true,
+            '_isYouTube' => false,
+            '_channel' => isset($doc['creator']) ? (is_array($doc['creator']) ? $doc['creator'][0] : $doc['creator']) : ''
+        );
+    }
+
+    if (count($results) > 0) {
+        return array(
+            'success' => true,
+            'results' => $results,
+            'total_results' => count($results),
+            'source' => 'internet_archive'
+        );
+    }
+    return array('success' => false, 'error' => 'No Internet Archive results');
+}
+
+// Dailymotion HTML scrape fallback
+function searchDailymotionScrape($query) {
+    $url = 'https://www.dailymotion.com/search/' . urlencode($query) . '/videos';
+    $response = curlGet($url, 10);
+    if (!$response) {
+        return array('success' => false, 'error' => 'Dailymotion scrape failed');
+    }
+
+    $results = array();
+    // Try JSON-LD structured data first
+    if (preg_match_all('/"@type"\s*:\s*"VideoObject".*?"url"\s*:\s*"([^"]+)".*?"name"\s*:\s*"([^"]+)".*?"thumbnailUrl"\s*:\s*"([^"]+)"/s', $response, $matches, PREG_SET_ORDER)) {
+        foreach ($matches as $match) {
+            $videoId = '';
+            if (preg_match('/\/video\/([a-z0-9]+)/i', $match[1], $idMatch)) {
+                $videoId = $idMatch[1];
+            }
+            if ($videoId) {
+                $results[] = array(
+                    'title' => html_entity_decode($match[2]),
+                    'description' => '',
+                    'trailer_id' => $videoId,
+                    'thumbnail' => $match[3],
+                    '_isDailymotion' => true,
+                    '_isYouTube' => false
+                );
+            }
+        }
+    }
+
+    // Fallback: try video URLs from href attributes
+    if (count($results) == 0) {
+        if (preg_match_all('/href="\/video\/([a-z0-9]+)[^"]*"[^>]*>.*?<img[^>]*src="([^"]+)"[^>]*alt="([^"]+)"/si', $response, $matches, PREG_SET_ORDER)) {
+            foreach ($matches as $match) {
+                $results[] = array(
+                    'title' => html_entity_decode($match[3]),
+                    'description' => '',
+                    'trailer_id' => $match[1],
+                    'thumbnail' => $match[2],
+                    '_isDailymotion' => true,
+                    '_isYouTube' => false
+                );
+            }
+        }
+    }
+
+    if (count($results) > 0) {
+        return array(
+            'success' => true,
+            'results' => array_slice($results, 0, 20),
+            'total_results' => count($results),
+            'source' => 'dailymotion_scrape'
+        );
+    }
+    return array('success' => false, 'error' => 'No results from Dailymotion scrape');
+}
+
+// Vimeo HTML scrape fallback
+function searchVimeoScrape($query) {
+    $url = 'https://vimeo.com/search?q=' . urlencode($query);
+    $response = curlGet($url, 10);
+    if (!$response) {
+        return array('success' => false, 'error' => 'Vimeo scrape failed');
+    }
+
+    $results = array();
+    // Vimeo embeds video data as JSON in the page
+    if (preg_match('/window\.vimeo\.clip_page_config\s*=\s*(\{.+?\});/s', $response, $configMatch)) {
+        $config = json_decode($configMatch[1], true);
+        // Extract from config if available
+    }
+
+    // Fallback: regex for video links
+    if (preg_match_all('/href="\/(\d{6,12})"[^>]*>.*?<img[^>]*src="([^"]+)"[^>]*alt="([^"]*)"[^>]*/si', $response, $matches, PREG_SET_ORDER)) {
+        foreach ($matches as $match) {
+            $results[] = array(
+                'title' => html_entity_decode($match[3]),
+                'description' => '',
+                'trailer_id' => $match[1],
+                'thumbnail' => $match[2],
+                '_isVimeo' => true,
+                '_isYouTube' => false
+            );
+        }
+    }
+
+    if (count($results) > 0) {
+        return array(
+            'success' => true,
+            'results' => array_slice($results, 0, 20),
+            'total_results' => count($results),
+            'source' => 'vimeo_scrape'
+        );
+    }
+    return array('success' => false, 'error' => 'No results from Vimeo scrape');
+}
+
+// TMDB search for movie/TV types
 function searchTMDB($query, $type) {
     global $TMDB_V3_KEY;
 

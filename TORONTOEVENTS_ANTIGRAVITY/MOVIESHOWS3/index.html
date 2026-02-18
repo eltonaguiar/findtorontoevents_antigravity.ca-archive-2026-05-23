@@ -3264,14 +3264,17 @@
                     return;
                 }
 
-                var isDailymotion = data.source === 'dailymotion';
+                var isDailymotion = data.source === 'dailymotion' || data.source === 'dailymotion_scrape';
+                var isArchive = data.source === 'internet_archive';
+                var isVimeo = data.source === 'vimeo_scrape';
                 var isLocalDB = data.source === 'local_database';
-                var sourceLabel = isDailymotion ? 'Dailymotion' : (isLocalDB ? 'Our Library' : (isYouTube ? 'YouTube' : 'TMDB'));
+                var isAltSource = isDailymotion || isArchive || isVimeo;
+                var sourceLabel = isDailymotion ? 'Dailymotion' : (isArchive ? 'Internet Archive' : (isVimeo ? 'Vimeo' : (isLocalDB ? 'Our Library' : (isYouTube ? 'YouTube' : 'TMDB'))));
                 let html = '';
-                // Show notice when using Dailymotion
-                if (isDailymotion) {
+                // Show notice when using alternative source
+                if (isAltSource) {
                     html += '<div style="background:rgba(0,98,255,0.15);border:1px solid rgba(0,98,255,0.3);border-radius:10px;padding:12px 16px;margin-bottom:16px;text-align:center;">' +
-                        '<div style="font-size:13px;color:rgba(255,255,255,0.7);">YouTube search is temporarily down. Showing results from <strong>Dailymotion</strong> instead.</div>' +
+                        '<div style="font-size:13px;color:rgba(255,255,255,0.7);">YouTube search is temporarily down. Showing results from <strong>' + sourceLabel + '</strong> instead.</div>' +
                         '</div>';
                 }
                 // Show notice + YouTube button when falling back to local DB
@@ -3299,6 +3302,13 @@
                         if (item._channel) {
                             badgeHtml += `<span style="color:rgba(255,255,255,0.4); font-size:11px;">${escapeHtml(item._channel)}</span>`;
                         }
+                    } else if (item._isArchive) {
+                        badgeHtml = `<span style="background:#428bca;color:#fff;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700;">Archive.org</span>`;
+                        if (item._channel) {
+                            badgeHtml += `<span style="color:rgba(255,255,255,0.4); font-size:11px;">${escapeHtml(item._channel)}</span>`;
+                        }
+                    } else if (item._isVimeo) {
+                        badgeHtml = `<span style="background:#1ab7ea;color:#fff;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700;">Vimeo</span>`;
                     } else if (isYt) {
                         badgeHtml = `<span class="yt-badge">YouTube</span>`;
                         if (item._channel) {
@@ -3357,6 +3367,8 @@
                 _isFreestyle: true,
                 _isYouTube: item._isYouTube || false,
                 _isDailymotion: item._isDailymotion || false,
+                _isArchive: item._isArchive || false,
+                _isVimeo: item._isVimeo || false,
                 _channel: item._channel || ''
             };
         }
@@ -4522,6 +4534,12 @@
                         iframe.src = 'https://www.dailymotion.com/embed/video/' + movie.trailer_id +
                             '?autoplay=1&mute=' + muteParam + '&quality=auto&ui-start-screen-info=0';
                         iframe.setAttribute('data-platform', 'dailymotion');
+                    } else if (movie._isArchive) {
+                        iframe.src = 'https://archive.org/embed/' + movie.trailer_id + '?autoplay=1';
+                        iframe.setAttribute('data-platform', 'archive');
+                    } else if (movie._isVimeo) {
+                        iframe.src = 'https://player.vimeo.com/video/' + movie.trailer_id + '?autoplay=1&muted=' + muteParam;
+                        iframe.setAttribute('data-platform', 'vimeo');
                     } else {
                         iframe.src = 'https://www.youtube.com/embed/' + movie.trailer_id +
                             '?autoplay=1&mute=' + muteParam + '&controls=1&playsinline=1&loop=0&modestbranding=1&rel=0&enablejsapi=1';
@@ -5305,8 +5323,16 @@
 
                 // Dailymotion embed vs YouTube embed
                 let embedUrl;
+                let dataPlatform = '';
                 if (movie._isDailymotion) {
                     embedUrl = `https://www.dailymotion.com/embed/video/${movie.trailer_id}?autoplay=${autoplayValue}&mute=1&quality=auto&ui-start-screen-info=0`;
+                    dataPlatform = 'dailymotion';
+                } else if (movie._isArchive) {
+                    embedUrl = `https://archive.org/embed/${movie.trailer_id}?autoplay=${autoplayValue}`;
+                    dataPlatform = 'archive';
+                } else if (movie._isVimeo) {
+                    embedUrl = `https://player.vimeo.com/video/${movie.trailer_id}?autoplay=${autoplayValue}&muted=1`;
+                    dataPlatform = 'vimeo';
                 } else {
                     embedUrl = `https://www.youtube.com/embed/${movie.trailer_id}?autoplay=${autoplayValue}&mute=1&controls=${controlsParam}&playsinline=1&loop=${loopParam}${playlistParam}&modestbranding=1&rel=0&enablejsapi=1`;
                 }
@@ -5319,7 +5345,7 @@
                             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                             allowfullscreen
                             loading="${index < 3 ? 'eager' : 'lazy'}"
-                            ${movie._isDailymotion ? 'data-platform="dailymotion"' : ''}
+                            ${dataPlatform ? 'data-platform="' + dataPlatform + '"' : ''}
                         ></iframe>
                         <button class="unmute-btn" onclick="toggleMute(${index})" title="Unmute">
                             🔇
