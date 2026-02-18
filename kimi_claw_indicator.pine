@@ -1,34 +1,21 @@
 //@version=5
 // Elton's Kimi Claw - Volume-Based Signal Generator
-// Standalone version - no external libraries required
 
-indicator("Elton's Kimi Claw [Volume Signals]", "Kimi Claw", overlay=true, max_labels_count=500, max_lines_count=500)
+indicator("Elton's Kimi Claw", overlay=true, max_labels_count=500, max_lines_count=500)
 
 // ==========================================
-// INPUT SETTINGS
+// INPUTS
 // ==========================================
-groupStrategy = "STRATEGY MODE"
-strategyMode = input.string("Forward-Facing", "Strategy Mode", ["Back-Tested", "Forward-Facing"], group=groupStrategy, tooltip="Back-Tested uses historical optimization. Forward-Facing uses real-time volume analysis.")
-volumeThreshold = input.float(1.5, "Volume Threshold", minval=1.0, maxval=5.0, step=0.1, group=groupStrategy, tooltip="Minimum volume surge multiplier for high-confidence signals")
-
-// Signal Settings
-groupSignals = "SIGNAL SETTINGS"
-showSignals = input(true, "Show Buy/Sell Signals", group=groupSignals)
-showTPSL = input(true, "Show TP/SL Levels", group=groupSignals)
-signalSensitivity = input.int(5, "Signal Sensitivity", minval=1, maxval=26, step=1, group=groupSignals)
-atrLength = input.int(10, "ATR Length", minval=1, maxval=50, group=groupSignals)
-
-// Volume Analysis
-groupVolume = "VOLUME ANALYSIS"
-showVolumeProfile = input(true, "Show Volume Profile", group=groupVolume)
-volumeLookback = input.int(20, "Volume Lookback", minval=5, maxval=50, group=groupVolume)
-minVolumeScore = input.int(60, "Min Volume Score", minval=0, maxval=100, group=groupVolume, tooltip="Minimum volume confidence for trade signals")
-
-// Take Profit / Stop Loss
-groupTPSL = "TP/SL SETTINGS"
-tp1Multiplier = input.float(1.5, "TP1 Multiplier", minval=0.5, maxval=5.0, step=0.1, group=groupTPSL)
-tp2Multiplier = input.float(2.5, "TP2 Multiplier", minval=0.5, maxval=5.0, step=0.1, group=groupTPSL)
-slMultiplier = input.float(1.0, "SL Multiplier", minval=0.5, maxval=3.0, step=0.1, group=groupTPSL)
+strategyMode = input.string("Forward-Facing", "Strategy Mode", options=["Forward-Facing", "Back-Tested"])
+volumeThreshold = input.float(1.5, "Volume Threshold", minval=1.0, maxval=5.0, step=0.1)
+showSignals = input.bool(true, "Show Signals")
+showTPSL = input.bool(true, "Show TP/SL Levels")
+atrLength = input.int(10, "ATR Length", minval=1, maxval=50)
+volumeLookback = input.int(20, "Volume Lookback", minval=5, maxval=50)
+minVolumeScore = input.int(60, "Min Volume Score", minval=0, maxval=100)
+tp1Multiplier = input.float(1.5, "TP1 Multiplier", minval=0.5, maxval=5.0, step=0.1)
+tp2Multiplier = input.float(2.5, "TP2 Multiplier", minval=0.5, maxval=5.0, step=0.1)
+slMultiplier = input.float(1.0, "SL Multiplier", minval=0.5, maxval=3.0, step=0.1)
 
 // ==========================================
 // VOLUME ANALYSIS
@@ -36,20 +23,16 @@ slMultiplier = input.float(1.0, "SL Multiplier", minval=0.5, maxval=3.0, step=0.
 avgVolume = ta.sma(volume, volumeLookback)
 volumeRatio = volume / avgVolume
 
-// Volume trend detection
-volRising = ta.rising(volume, 3)
+volRising = volume > volume[1] and volume[1] > volume[2] and volume[2] > volume[3]
 volFalling = volume < volume[1] and volume[1] < volume[2] and volume[2] < volume[3]
 volumeTrend = volRising ? 20 : volFalling ? -10 : 0
 
-// Volume spike score
 spikeScore = volumeRatio > volumeThreshold ? 40 : volumeRatio > 1.2 ? 20 : 0
 
-// Relative volume position
 highestVol = ta.highest(volume, volumeLookback)
 lowestVol = ta.lowest(volume, volumeLookback)
 volPosition = highestVol > lowestVol ? (volume - lowestVol) / (highestVol - lowestVol) * 30 : 0
 
-// Total volume score
 volumeScore = int(math.min(100, math.max(0, spikeScore + volumeTrend + volPosition + 10)))
 
 // ==========================================
@@ -60,9 +43,7 @@ ema21 = ta.ema(close, 21)
 ema50 = ta.ema(close, 50)
 
 [macdLine, signalLine, macdHist] = ta.macd(close, 12, 26, 9)
-
 rsi = ta.rsi(close, 14)
-
 atr = ta.atr(atrLength)
 
 // ==========================================
@@ -73,15 +54,12 @@ bearishTrend = ema9 < ema21 and macdHist < 0
 
 highVolume = volumeScore >= minVolumeScore and volumeRatio >= volumeThreshold
 
-// Forward-facing signals (strict)
 longConditionFF = bullishTrend and highVolume and ta.crossover(ema9, ema21) and rsi > 30 and rsi < 70
 shortConditionFF = bearishTrend and highVolume and ta.crossunder(ema9, ema21) and rsi > 30 and rsi < 70
 
-// Back-tested signals (lenient)
 longConditionBT = bullishTrend and ta.crossover(ema9, ema21) and rsi < 60
 shortConditionBT = bearishTrend and ta.crossunder(ema9, ema21) and rsi > 40
 
-// Select based on mode
 longCondition = strategyMode == "Forward-Facing" ? longConditionFF : longConditionBT
 shortCondition = strategyMode == "Forward-Facing" ? shortConditionFF : shortConditionBT
 
@@ -103,28 +81,27 @@ plot(ema9, "EMA 9", color=color.new(#00bcd4, 0), linewidth=2)
 plot(ema21, "EMA 21", color=color.new(#ff9800, 0), linewidth=2)
 plot(ema50, "EMA 50", color=color.new(#9c27b0, 0), linewidth=1)
 
-// Volume background
 volumeColor = volumeScore >= 80 ? color.new(#00ff00, 90) : 
               volumeScore >= 60 ? color.new(#ffff00, 90) : 
               volumeScore >= 40 ? color.new(#ff9800, 90) : 
               color.new(#ff0000, 90)
-bgcolor(showVolumeProfile ? volumeColor : na)
+bgcolor(volumeColor)
 
 // ==========================================
-// SIGNALS WITH TP/SL
+// SIGNALS
 // ==========================================
 if showSignals and longCondition
     tp1pct = ((tp1Long - close) / close) * 100
     tp2pct = ((tp2Long - close) / close) * 100
     slpct = ((close - slLong) / close) * 100
     
-    labelText = "BUY\nEntry: " + str.tostring(close, format.mintick) + 
-                "\nTP1: " + str.tostring(tp1Long, format.mintick) + " (" + str.tostring(tp1pct, 1) + "%)" +
-                "\nTP2: " + str.tostring(tp2Long, format.mintick) + " (" + str.tostring(tp2pct, 1) + "%)" +
-                "\nSL: " + str.tostring(slLong, format.mintick) + " (" + str.tostring(slpct, 1) + "%)" +
-                "\nVol: " + str.tostring(volumeScore) + "/100"
+    labelText = "BUY | Entry: " + str.tostring(close, format.mintick) + 
+                " | TP1: " + str.tostring(tp1pct, 1) + "%" +
+                " | TP2: " + str.tostring(tp2pct, 1) + "%" +
+                " | SL: " + str.tostring(slpct, 1) + "%" +
+                " | Vol: " + str.tostring(volumeScore)
     
-    label.new(bar_index, low, text=labelText, color=color.new(#00c853, 0), textcolor=color.white, style=label.style_label_up, size=size.normal, yloc=yloc.belowbar)
+    label.new(bar_index, low, text=labelText, color=color.new(#00c853, 0), textcolor=color.white, style=label.style_label_up, size=size.small, yloc=yloc.belowbar)
     alert("KIMI CLAW BUY: " + syminfo.ticker + " @ " + str.tostring(close), alert.freq_once_per_bar_close)
 
 if showSignals and shortCondition
@@ -132,13 +109,13 @@ if showSignals and shortCondition
     tp2pct = ((close - tp2Short) / close) * 100
     slpct = ((slShort - close) / close) * 100
     
-    labelText = "SELL\nEntry: " + str.tostring(close, format.mintick) + 
-                "\nTP1: " + str.tostring(tp1Short, format.mintick) + " (" + str.tostring(tp1pct, 1) + "%)" +
-                "\nTP2: " + str.tostring(tp2Short, format.mintick) + " (" + str.tostring(tp2pct, 1) + "%)" +
-                "\nSL: " + str.tostring(slShort, format.mintick) + " (" + str.tostring(slpct, 1) + "%)" +
-                "\nVol: " + str.tostring(volumeScore) + "/100"
+    labelText = "SELL | Entry: " + str.tostring(close, format.mintick) + 
+                " | TP1: " + str.tostring(tp1pct, 1) + "%" +
+                " | TP2: " + str.tostring(tp2pct, 1) + "%" +
+                " | SL: " + str.tostring(slpct, 1) + "%" +
+                " | Vol: " + str.tostring(volumeScore)
     
-    label.new(bar_index, high, text=labelText, color=color.new(#ff1744, 0), textcolor=color.white, style=label.style_label_down, size=size.normal, yloc=yloc.abovebar)
+    label.new(bar_index, high, text=labelText, color=color.new(#ff1744, 0), textcolor=color.white, style=label.style_label_down, size=size.small, yloc=yloc.abovebar)
     alert("KIMI CLAW SELL: " + syminfo.ticker + " @ " + str.tostring(close), alert.freq_once_per_bar_close)
 
 // ==========================================
