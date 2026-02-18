@@ -271,6 +271,137 @@
     line-height: 1.4;
   }
 
+  /* ── POSITIONS SUMMARY BAR ── */
+  .positions-summary {
+    max-width: 1100px;
+    margin: 24px auto 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .pos-summary-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    width: 100%;
+    margin-bottom: -4px;
+  }
+
+  .pos-summary-pnl-bar {
+    flex: 1;
+    min-width: 200px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .pos-bar-track {
+    height: 10px;
+    border-radius: 5px;
+    background: var(--red-dim);
+    overflow: hidden;
+    display: flex;
+    position: relative;
+  }
+
+  .pos-bar-profit {
+    height: 100%;
+    background: linear-gradient(90deg, #10b981, #34d399);
+    border-radius: 5px 0 0 5px;
+    transition: width 0.6s ease;
+    min-width: 2px;
+  }
+
+  .pos-bar-loss {
+    height: 100%;
+    background: linear-gradient(90deg, #f87171, #ef4444);
+    transition: width 0.6s ease;
+    min-width: 2px;
+  }
+
+  .pos-bar-labels {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  .pos-bar-labels .profit-label { color: var(--green); }
+  .pos-bar-labels .loss-label { color: var(--red); }
+  .pos-bar-labels .even-label { color: var(--text-dim); }
+
+  .pos-summary-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .pos-stat {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    text-align: center;
+    min-width: 100px;
+  }
+
+  .pos-stat-val {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .pos-stat-val.green { color: var(--green); }
+  .pos-stat-val.red { color: var(--red); }
+  .pos-stat-val.dim { color: var(--text-dim); }
+
+  .pos-stat-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .pos-category-row {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: -4px;
+  }
+
+  .pos-cat-chip {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 10px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    background: rgba(255,255,255,0.02);
+  }
+
+  .pos-cat-chip .cat-profit { color: var(--green); }
+  .pos-cat-chip .cat-loss { color: var(--red); }
+  .pos-cat-chip .cat-name { color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; }
+
+  @media (max-width: 600px) {
+    .positions-summary { padding: 12px 14px; gap: 10px; }
+    .pos-summary-stats { gap: 8px; }
+    .pos-stat { min-width: 80px; padding: 6px 10px; }
+    .pos-stat-val { font-size: 15px; }
+  }
+
   /* ── SECTION HEADERS ── */
   .section-header {
     display: flex;
@@ -1278,6 +1409,9 @@
     </div>
   </header>
 
+  <!-- POSITIONS SUMMARY -->
+  <div class="positions-summary" id="positions-summary" style="display:none;"></div>
+
   <!-- LIVE SIGNALS SECTION -->
   <div class="section-header">
     <div class="section-title">Live Signals</div>
@@ -1427,9 +1561,101 @@ function renderAll() {
   if (!dashboardData) return;
   renderMarketBar(dashboardData.market_context);
   renderHeroStats(dashboardData.summary);
+  renderPositionsSummary(dashboardData.signals);
   renderSignals(dashboardData.signals, filters);
   renderTrackRecord(dashboardData.track_record);
   updateTimestamp(dashboardData.generated_at);
+}
+
+// ── POSITIONS SUMMARY BAR ────────────────────────────────────────────────────
+function renderPositionsSummary(signals) {
+  var el = document.getElementById('positions-summary');
+  if (!signals || signals.length === 0) { el.style.display = 'none'; return; }
+
+  var ALLOC = 2000;
+  var inProfit = 0, inLoss = 0, breakeven = 0;
+  var totalUnrealizedDollar = 0;
+  var catStats = {};
+
+  for (var i = 0; i < signals.length; i++) {
+    var s = signals[i];
+    var pnl = s.unrealized_pnl_pct || 0;
+    var dollarPnl = pnl * ALLOC;
+    totalUnrealizedDollar += dollarPnl;
+
+    if (pnl > 0.001) inProfit++;
+    else if (pnl < -0.001) inLoss++;
+    else breakeven++;
+
+    var cat = (s.category || 'other').toLowerCase();
+    if (!catStats[cat]) catStats[cat] = { profit: 0, loss: 0, even: 0, totalPnl: 0 };
+    if (pnl > 0.001) catStats[cat].profit++;
+    else if (pnl < -0.001) catStats[cat].loss++;
+    else catStats[cat].even++;
+    catStats[cat].totalPnl += dollarPnl;
+  }
+
+  var total = signals.length;
+  var profitPct = total > 0 ? (inProfit / total * 100) : 0;
+  var lossPct = total > 0 ? (inLoss / total * 100) : 0;
+  var avgPnl = total > 0 ? (totalUnrealizedDollar / total) : 0;
+  var totalRisked = total * ALLOC;
+
+  // Build category chips
+  var catOrder = ['crypto', 'forex', 'equity', 'meme'];
+  var catChips = '';
+  for (var c = 0; c < catOrder.length; c++) {
+    var cn = catOrder[c];
+    if (!catStats[cn]) continue;
+    var cs = catStats[cn];
+    var csTotal = cs.profit + cs.loss + cs.even;
+    catChips += '<span class="pos-cat-chip">'
+      + '<span class="cat-name">' + cn + '</span> '
+      + '<span class="cat-profit">' + cs.profit + 'W</span>'
+      + ' / <span class="cat-loss">' + cs.loss + 'L</span>'
+      + ' &middot; ' + (cs.totalPnl >= 0 ? '+' : '-') + '$' + Math.abs(cs.totalPnl).toFixed(0)
+      + '</span>';
+  }
+
+  el.style.display = '';
+  el.innerHTML = ''
+    + '<div class="pos-summary-title">Open Positions Summary</div>'
+    + '<div class="pos-summary-pnl-bar">'
+    + '  <div class="pos-bar-track">'
+    + '    <div class="pos-bar-profit" style="width:' + profitPct.toFixed(1) + '%"></div>'
+    + '    <div class="pos-bar-loss" style="width:' + lossPct.toFixed(1) + '%"></div>'
+    + '  </div>'
+    + '  <div class="pos-bar-labels">'
+    + '    <span class="profit-label">' + inProfit + ' in profit (' + profitPct.toFixed(0) + '%)</span>'
+    + (breakeven > 0 ? '<span class="even-label">' + breakeven + ' flat</span>' : '')
+    + '    <span class="loss-label">' + inLoss + ' in loss (' + lossPct.toFixed(0) + '%)</span>'
+    + '  </div>'
+    + '</div>'
+    + '<div class="pos-summary-stats">'
+    + '  <div class="pos-stat">'
+    + '    <div class="pos-stat-val green">' + inProfit + '</div>'
+    + '    <div class="pos-stat-label">In Profit</div>'
+    + '  </div>'
+    + '  <div class="pos-stat">'
+    + '    <div class="pos-stat-val red">' + inLoss + '</div>'
+    + '    <div class="pos-stat-label">In Loss</div>'
+    + '  </div>'
+    + '  <div class="pos-stat">'
+    + '    <div class="pos-stat-val ' + (totalUnrealizedDollar >= 0 ? 'green' : 'red') + '">'
+    +        (totalUnrealizedDollar >= 0 ? '+' : '-') + '$' + Math.abs(totalUnrealizedDollar).toFixed(2)
+    + '    </div>'
+    + '    <div class="pos-stat-label">Unrealized P&amp;L</div>'
+    + '  </div>'
+    + '  <div class="pos-stat">'
+    + '    <div class="pos-stat-val dim">' + (avgPnl >= 0 ? '+' : '-') + '$' + Math.abs(avgPnl).toFixed(2) + '</div>'
+    + '    <div class="pos-stat-label">Avg / Position</div>'
+    + '  </div>'
+    + '  <div class="pos-stat">'
+    + '    <div class="pos-stat-val dim">$' + totalRisked.toLocaleString() + '</div>'
+    + '    <div class="pos-stat-label">Total Deployed</div>'
+    + '  </div>'
+    + '</div>'
+    + '<div class="pos-category-row">' + catChips + '</div>';
 }
 
 // ── SECTION 1: MARKET BAR ────────────────────────────────────────────────────
