@@ -8,7 +8,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Deploy MOVIESHOWS3 index.html to FTP
+      - name: Deploy MOVIESHOWS3 index.html to findtorontoevents.ca (50webs)
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
           FTP_USER: ${{ secrets.FTP_USER }}
@@ -34,6 +34,43 @@ jobs:
               except: ftp.mkd(part); ftp.cwd(part)
           with open(local, 'rb') as f:
               ftp.storbinary('STOR index.html', f)
-          print('Deployed index.html successfully')
+          print('Deployed index.html to findtorontoevents.ca')
           ftp.quit()
           "
+
+      - name: Deploy MOVIESHOWS3 index.html to torontoevent.net (GoDaddy)
+        env:
+          FTP_HOST: ${{ secrets.TORONTOEVENT_FTP_HOST }}
+          FTP_USER: ${{ secrets.TORONTOEVENT_FTP_USER }}
+          FTP_PASS: ${{ secrets.TORONTOEVENT_FTP_PASS }}
+        run: |
+          python3 -c "
+          import ftplib, os, sys
+
+          host = os.environ.get('FTP_HOST', '')
+          user = os.environ.get('FTP_USER', '')
+          pw   = os.environ.get('FTP_PASS', '')
+          if not all([host, user, pw]):
+              print('Missing GoDaddy FTP credentials'); sys.exit(1)
+
+          local = 'TORONTOEVENTS_ANTIGRAVITY/MOVIESHOWS3/index.html'
+          remote_dir = 'MOVIESHOWS3'
+          print(f'Connecting to {host}...')
+          ftp = ftplib.FTP(host)
+          ftp.login(user, pw)
+          ftp.cwd('/')
+          for part in remote_dir.split('/'):
+              try: ftp.cwd(part)
+              except: ftp.mkd(part); ftp.cwd(part)
+          with open(local, 'rb') as f:
+              ftp.storbinary('STOR index.html', f)
+          print('Deployed index.html to torontoevent.net')
+          ftp.quit()
+          "
+
+      - name: Verify both sites respond
+        run: |
+          for URL in "https://findtorontoevents.ca/MOVIESHOWS3/" "https://torontoevent.net/MOVIESHOWS3/"; do
+            STATUS=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 "$URL" || echo "000")
+            echo "$URL -> HTTP $STATUS"
+          done

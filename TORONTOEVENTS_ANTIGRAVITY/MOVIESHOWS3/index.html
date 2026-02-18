@@ -2208,7 +2208,12 @@
             }, 2500);
         }
 
-        const API_URL = '/MOVIESHOWS3/api/get-movies.php';
+        // Use absolute URL on mirror sites so they hit the primary database
+        // (mirror hosts may not have their own DB configured)
+        const API_BASE = (window.location.hostname === 'findtorontoevents.ca')
+            ? '/MOVIESHOWS3/api'
+            : 'https://findtorontoevents.ca/MOVIESHOWS3/api';
+        const API_URL = API_BASE + '/get-movies.php';
         let allMovies = [];
         let allMotivationalVideos = [];
         let filteredMovies = [];
@@ -2804,7 +2809,7 @@
         // Check session on page load
         async function checkSession() {
             try {
-                const response = await fetch('/MOVIESHOWS3/api/check-session.php');
+                const response = await fetch(API_BASE + '/check-session.php');
                 if (!response.ok) return;
                 const text = await response.text();
                 if (!text.trim().startsWith('{') && !text.trim().startsWith('[')) return;
@@ -2822,7 +2827,7 @@
         // Load likes data
         async function loadLikes() {
             try {
-                const response = await fetch('/MOVIESHOWS3/api/get-likes.php');
+                const response = await fetch(API_BASE + '/get-likes.php');
                 if (!response.ok) {
                     console.warn('Likes API returned status', response.status);
                     return;
@@ -2891,7 +2896,7 @@
             const errorDiv = document.getElementById('loginError');
 
             try {
-                const response = await fetch('/MOVIESHOWS3/api/login.php', {
+                const response = await fetch(API_BASE + '/login.php', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ email, password })
@@ -2919,7 +2924,7 @@
         // Handle logout
         async function handleLogout() {
             try {
-                await fetch('/MOVIESHOWS3/api/logout.php', { method: 'POST' });
+                await fetch(API_BASE + '/logout.php', { method: 'POST' });
                 currentUser = null;
                 userLikes = [];
                 watchedMovieIds = [];
@@ -2956,7 +2961,7 @@
         async function loadWatchHistory() {
             if (!currentUser) return;
             try {
-                const response = await fetch('/MOVIESHOWS3/api/watch-history.php');
+                const response = await fetch(API_BASE + '/watch-history.php');
                 if (!response.ok) return;
                 const text = await response.text();
                 if (!text.trim().startsWith('{') && !text.trim().startsWith('[')) return;
@@ -2972,7 +2977,7 @@
         async function recordWatch(movieId, trailerId, completed) {
             if (!currentUser) return;
             try {
-                await fetch('/MOVIESHOWS3/api/watch-history.php', {
+                await fetch(API_BASE + '/watch-history.php', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ movie_id: movieId, trailer_id: trailerId || '', completed: completed ? 1 : 0 })
@@ -3733,7 +3738,7 @@
             }
 
             try {
-                const response = await fetch('/MOVIESHOWS3/api/like-movie.php', {
+                const response = await fetch(API_BASE + '/like-movie.php', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ movie_id: movie.id })
