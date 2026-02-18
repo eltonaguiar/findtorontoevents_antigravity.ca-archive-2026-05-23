@@ -13,6 +13,10 @@ on:
       - 'KIMI_RISEOFTHECLAW/**'
       - 'tools/**'
       - 'alpha_engine/live_dashboard.html'
+      - 'pair-fingerprints.html'
+      - 'updates/unified-dashboard.html'
+      - 'live-monitor/goldmine-alerts.html'
+      - 'findforex2/portfolio/index.html'
       - '.github/workflows/torontoevent-deploy-riseoftheclaw.yml'
 
 permissions:
@@ -69,6 +73,7 @@ jobs:
 
           mkdir -p deploy_riseoftheclaw/riseoftheclaw/{css,js,data}
           mkdir -p deploy_riseoftheclaw/alpha
+          mkdir -p deploy_riseoftheclaw/KIMI_RISEOFTHECLAW
 
           # Copy and rename main HTML
           cp KIMI_RISEOFTHECLAW/index.html deploy_riseoftheclaw/riseoftheclaw.html
@@ -84,6 +89,16 @@ jobs:
 
           # Copy Alpha Engine dashboard
           cp alpha_engine/live_dashboard.html deploy_riseoftheclaw/alpha/index.html
+
+          # Wired-up trading dashboards (all fetch from GitHub raw JSON)
+          cp pair-fingerprints.html deploy_riseoftheclaw/pair-fingerprints.html
+          cp KIMI_RISEOFTHECLAW/scanner_log.html deploy_riseoftheclaw/riseoftheclaw/scanner-log.html
+          cp updates/unified-dashboard.html deploy_riseoftheclaw/unified-dashboard.html
+          cp live-monitor/goldmine-alerts.html deploy_riseoftheclaw/goldmine-alerts.html
+          cp findforex2/portfolio/index.html deploy_riseoftheclaw/forex-portfolio.html
+
+          # Also copy dashboard_live.html (Antigravity Alpha live dashboard)
+          cp KIMI_RISEOFTHECLAW/dashboard_live.html deploy_riseoftheclaw/KIMI_RISEOFTHECLAW/dashboard_live.html || true
 
           echo "✅ Deployment directory ready"
 
@@ -156,6 +171,26 @@ jobs:
           alpha_html = src / "alpha" / "index.html"
           if alpha_html.exists():
               upload(ftp, alpha_html, "alpha/index.html")
+              uploaded += 1
+
+          # Upload wired trading dashboards
+          dashboard_files = {
+              "pair-fingerprints.html": "pair-fingerprints.html",
+              "riseoftheclaw/scanner-log.html": "riseoftheclaw/scanner-log.html",
+              "unified-dashboard.html": "unified-dashboard.html",
+              "goldmine-alerts.html": "goldmine-alerts.html",
+              "forex-portfolio.html": "forex-portfolio.html",
+          }
+          for local_name, remote_name in dashboard_files.items():
+              local_file = src / local_name
+              if local_file.exists():
+                  upload(ftp, local_file, remote_name)
+                  uploaded += 1
+
+          # Upload dashboard_live.html to original path
+          dl = src / "KIMI_RISEOFTHECLAW" / "dashboard_live.html"
+          if dl.exists():
+              upload(ftp, dl, "KIMI_RISEOFTHECLAW/dashboard_live.html")
               uploaded += 1
 
           ftp.quit()
@@ -236,6 +271,26 @@ jobs:
               upload(ftp, alpha_html, f"{SITE_ROOT}/alpha/index.html")
               uploaded += 1
 
+          # Upload wired trading dashboards
+          dashboard_files = {
+              "pair-fingerprints.html": "pair-fingerprints.html",
+              "riseoftheclaw/scanner-log.html": "riseoftheclaw/scanner-log.html",
+              "unified-dashboard.html": "unified-dashboard.html",
+              "goldmine-alerts.html": "goldmine-alerts.html",
+              "forex-portfolio.html": "forex-portfolio.html",
+          }
+          for local_name, remote_name in dashboard_files.items():
+              local_file = src / local_name
+              if local_file.exists():
+                  upload(ftp, local_file, f"{SITE_ROOT}/{remote_name}")
+                  uploaded += 1
+
+          # Upload dashboard_live.html to original path
+          dl = src / "KIMI_RISEOFTHECLAW" / "dashboard_live.html"
+          if dl.exists():
+              upload(ftp, dl, f"{SITE_ROOT}/KIMI_RISEOFTHECLAW/dashboard_live.html")
+              uploaded += 1
+
           ftp.quit()
           print(f"\n✅ Deployed {uploaded} files to findtorontoevents.ca (50webs)")
           PYEOF
@@ -246,10 +301,10 @@ jobs:
           sleep 10
 
           status=$(curl -o /dev/null -s -w "%{http_code}" "https://torontoevent.net/riseoftheclaw.html?_=${GITHUB_RUN_NUMBER}")
-          echo "torontoevent.net status: $status"
+          echo "torontoevent.net main: $status"
 
           status2=$(curl -o /dev/null -s -w "%{http_code}" "https://findtorontoevents.ca/riseoftheclaw.html?_=${GITHUB_RUN_NUMBER}")
-          echo "findtorontoevents.ca status: $status2"
+          echo "findtorontoevents.ca main: $status2"
 
           if [ "$status" = "200" ]; then
             echo "✅ Rise of the Claw live on torontoevent.net!"
@@ -261,6 +316,20 @@ jobs:
           else
             echo "⚠️ findtorontoevents.ca returned $status2 (may need time)"
           fi
+
+          echo ""
+          echo "📊 Wired dashboards (torontoevent.net):"
+          for page in pair-fingerprints.html unified-dashboard.html goldmine-alerts.html forex-portfolio.html riseoftheclaw/scanner-log.html; do
+            pg_status=$(curl -o /dev/null -s -w "%{http_code}" --max-time 10 "https://torontoevent.net/${page}?_=${GITHUB_RUN_NUMBER}")
+            echo "  ${page}: $pg_status"
+          done
+
+          echo ""
+          echo "📊 Wired dashboards (findtorontoevents.ca):"
+          for page in pair-fingerprints.html unified-dashboard.html goldmine-alerts.html forex-portfolio.html; do
+            pg_status=$(curl -o /dev/null -s -w "%{http_code}" --max-time 10 "https://findtorontoevents.ca/${page}?_=${GITHUB_RUN_NUMBER}")
+            echo "  ${page}: $pg_status"
+          done
 
       - name: Summary
         run: |

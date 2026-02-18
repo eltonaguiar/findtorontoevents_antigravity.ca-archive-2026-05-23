@@ -464,6 +464,48 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 18, 2026 — 7-Exchange Multi-Source Data Fetcher + FTP Deploy -->
+    <div class="update-entry" style="--dot-color: #f43f5e;" data-tags="kimi,live-scanner,binance,bybit,okx,kucoin,kraken,coincap,frankfurter,multi-source,api,failover,ftp,deploy,goldmine,dashboard-health" data-category="trading" data-types="feature,major">
+      <div class="update-date">Feb 18, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        7-Exchange Multi-Source Data Fetcher + FTP Dashboard Deploy + Goldmine Health Checks
+      </div>
+      <div class="update-body">
+        <h4>Problem</h4>
+        <p>KIMI scanner relied entirely on <code>yfinance</code> for all market data &mdash; a web scraper that is unreliable, rate-limited, and frequently fails in GitHub Actions. Result: only 1 pick out of 81 algorithms.</p>
+
+        <h4>Solution: <code>multi_source_fetcher.py</code> v2.0</h4>
+        <p>7-exchange failover chain for crypto, with Frankfurter for forex and yfinance as last resort:</p>
+        <table>
+          <tr><th>#</th><th>Source</th><th>Auth</th><th>Rate Limit</th><th>Data Quality</th></tr>
+          <tr><td>1</td><td>Binance Public API</td><td>None</td><td>6,000 weight/min</td><td>Full OHLCV, real-time</td></tr>
+          <tr><td>2</td><td>Bybit Public API</td><td>None</td><td>600 req/5s</td><td>Full OHLCV</td></tr>
+          <tr><td>3</td><td>OKX Public API</td><td>None</td><td>20 req/2s</td><td>Full OHLCV + history</td></tr>
+          <tr><td>4</td><td>KuCoin Public API</td><td>None</td><td>Weight-based</td><td>Full OHLCV (non-standard order)</td></tr>
+          <tr><td>5</td><td>Kraken Public API</td><td>None</td><td>~1 req/s</td><td>Full OHLCV + VWAP</td></tr>
+          <tr><td>6</td><td>CoinCap API</td><td>None</td><td>200 req/min</td><td>Close-only (derived OHLV)</td></tr>
+          <tr><td>7</td><td>yfinance</td><td>None</td><td>Flaky</td><td>Full OHLCV (unreliable)</td></tr>
+        </table>
+
+        <h4>Dashboard FTP Deploy</h4>
+        <p>All 6 wired dashboards now deploy to <strong>findtorontoevents.ca</strong> and <strong>torontoevent.net</strong> via FTP every 15 minutes (in addition to GitHub Pages):</p>
+        <ul>
+          <li>Pair Fingerprints, Scanner Log, Unified Dashboard</li>
+          <li>Goldmine Alerts, Forex Portfolio, dashboard_live.html</li>
+        </ul>
+
+        <h4>Goldmine Alerts &mdash; Dashboard Health Monitoring</h4>
+        <p>Goldmine alerts now actively monitors:</p>
+        <ul>
+          <li>All 7 dashboard URLs for accessibility (HEAD check)</li>
+          <li>3 JSON data feeds for HTTP errors</li>
+          <li>Low signal output warnings (scanner running but few picks)</li>
+          <li>Data freshness checks (stale <code>live_signals_now.json</code>)</li>
+        </ul>
+      </div>
+    </div>
+
     <!-- Feb 18, 2026 — Hidden Goldmine Dashboards Wired Up -->
     <div class="update-entry" style="--dot-color: #06b6d4;" data-tags="dashboards,live-data,pair-fingerprints,scanner-log,forex-portfolio,goldmine-alerts,unified-dashboard,github-pages" data-category="trading" data-types="feature,improvement">
       <div class="update-date">Feb 18, 2026</div>

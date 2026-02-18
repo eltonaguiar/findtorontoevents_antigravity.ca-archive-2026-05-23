@@ -37,6 +37,23 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 
+# v11.3 — Multi-source data fetcher (Binance + CoinCap + Frankfurter + yfinance fallback)
+try:
+    from multi_source_fetcher import (
+        fetch_symbol_data_multi,
+        fetch_latest_price_multi,
+        fetch_all_binance_prices_bulk,
+        fetch_all_funding_rates_bulk,
+        fetch_fear_greed,
+        fetch_binance_orderbook,
+        print_fetch_summary,
+        get_fetch_stats,
+    )
+    _HAS_MULTI_FETCH = True
+except ImportError as _e:
+    _HAS_MULTI_FETCH = False
+    print(f"  [v11.3] multi_source_fetcher not available: {_e}")
+
 # v11.1 — SCALPING_STRATEGIES + v11.0 ANTIGRAVITY_FEB172026 modules
 try:
     from crypto_acceleration_engine import (
@@ -4958,7 +4975,11 @@ def append_audit(audit_path: Path, entry: dict):
 # ---------------------------------------------------------------------------
 
 def fetch_symbol_data(symbol: str) -> pd.DataFrame | None:
-    """Fetch OHLCV for symbol. Returns None on failure."""
+    """Fetch OHLCV for symbol using multi-source fetcher with fallback chain.
+    v11.3: Binance (crypto) → CoinCap → Frankfurter (forex) → yfinance."""
+    if _HAS_MULTI_FETCH:
+        return fetch_symbol_data_multi(symbol, period=PERIOD)
+    # Fallback: original yfinance-only path
     try:
         ticker = yf.Ticker(symbol)
         df = ticker.history(period=PERIOD, auto_adjust=True)
@@ -4971,15 +4992,14 @@ def fetch_symbol_data(symbol: str) -> pd.DataFrame | None:
 
 def fetch_latest_price(symbol: str) -> float | None:
     """
-    v10.1 — Fetch the most recent trade price using 5-min intraday data.
-
-    Uses period="1d", interval="5m" which returns today's bars (or last
-    trading day's bars if market is closed). This is ~6–8h fresher than the
-    daily Close used in the main OHLCV fetch, allowing accurate intraday PnL
-    and stop/TP evaluation during market hours.
-
-    Falls back to None on any error — callers should keep the last known price.
+    v11.3 — Fetch the most recent trade price.
+    Multi-source: Binance real-time (crypto) → yfinance 5m intraday fallback.
     """
+    if _HAS_MULTI_FETCH:
+        price = fetch_latest_price_multi(symbol)
+        if price is not None:
+            return price
+    # Fallback: original yfinance path
     try:
         ticker = yf.Ticker(symbol)
         df = ticker.history(period="2d", interval="5m", auto_adjust=True)
@@ -7407,6 +7427,8 @@ def run_scanner() -> int:
         })
         return 0
     print(f"  Fetched {len(data)} symbols")
+    if _HAS_MULTI_FETCH:
+        print_fetch_summary()
 
     # Market regime detection
     regime = detect_market_regime(data)

@@ -602,6 +602,54 @@
             }
         };
 
+        // ── Dashboard Health Checks ──
+        var DASHBOARD_URLS = [
+            {name:'KIMI Rise of the Claw', url:'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw.html'},
+            {name:'Alpha Engine', url:'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/'},
+            {name:'Pair Fingerprints', url:'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/pair-fingerprints.html'},
+            {name:'Unified Dashboard', url:'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/unified-dashboard.html'},
+            {name:'Goldmine Alerts', url:'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/goldmine-alerts.html'},
+            {name:'Forex Portfolio', url:'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/forex-portfolio.html'},
+            {name:'Scanner Log', url:'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw/scanner-log.html'}
+        ];
+
+        function checkDashboardHealth() {
+            DASHBOARD_URLS.forEach(function(dash) {
+                fetch(dash.url, {method:'HEAD', mode:'no-cors', cache:'no-cache'}).then(function(r) {
+                    // no-cors returns opaque response (status=0) — if we get here, server is reachable
+                }).catch(function(err) {
+                    allAlerts.push({severity:'critical', title:dash.name+' Dashboard Down',
+                        description:'Could not reach '+dash.url+'. Dashboard may be offline or deployment failed.',
+                        source_system:'consolidated', alert_type:'stale_data', metric_value:0,
+                        threshold_value:1, affected_tickers:'', created_at:new Date().toISOString()});
+                    renderAll(); // re-render to show new alert
+                });
+            });
+            // Also verify JSON data feeds are accessible
+            var dataFeeds = [
+                {name:'Active Picks JSON', url:'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/ALPHA_ENGINE/data/active_picks.json'},
+                {name:'Live Signals JSON', url:'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/KIMI_RISEOFTHECLAW/data/live_signals_now.json'},
+                {name:'Scan Runs JSON', url:'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/KIMI_RISEOFTHECLAW/data/scan_runs.json'}
+            ];
+            dataFeeds.forEach(function(feed) {
+                fetch(feed.url, {cache:'no-cache'}).then(function(r) {
+                    if (!r.ok) {
+                        allAlerts.push({severity:'critical', title:feed.name+' Feed Error (HTTP '+r.status+')',
+                            description:'Data feed at '+feed.url+' returned HTTP '+r.status+'. Dashboards will show stale data.',
+                            source_system:'consolidated', alert_type:'stale_data', metric_value:r.status,
+                            threshold_value:200, affected_tickers:'', created_at:new Date().toISOString()});
+                        renderAll();
+                    }
+                }).catch(function(err) {
+                    allAlerts.push({severity:'critical', title:feed.name+' Feed Unreachable',
+                        description:'Cannot reach '+feed.url+'. Error: '+err.message,
+                        source_system:'consolidated', alert_type:'stale_data', metric_value:0,
+                        threshold_value:1, affected_tickers:'', created_at:new Date().toISOString()});
+                    renderAll();
+                });
+            });
+        }
+
         // ── Load Alerts ──
         function loadAlerts() {
             var container = document.getElementById('alerts-container');
@@ -658,6 +706,26 @@
                     description:'Market sentiment in extreme fear. Consider defensive positioning.',
                     source_system:'consolidated', alert_type:'rapid_decline', metric_value:fg, threshold_value:25,
                     affected_tickers:'BTC,ETH', created_at:new Date().toISOString()});
+                // Low pick count warning (scanner running but producing few signals)
+                var cryptoSigs = (kimiData.crypto_signals || []).length;
+                var stockSigs = (kimiData.stock_signals || []).length;
+                if (picks.length > 0 && cryptoSigs + stockSigs <= 1) allAlerts.push({severity:'warning',
+                    title:'Low Signal Output \u2014 Only '+(cryptoSigs+stockSigs)+' active signal(s)',
+                    description:'Scanner is running but generating very few signals. May need alternative data sources or API health check.',
+                    source_system:'live_signal', alert_type:'stale_data', metric_value:cryptoSigs+stockSigs,
+                    threshold_value:3, affected_tickers:'', created_at:new Date().toISOString()});
+                // Data freshness check (live_signals_now.json age)
+                var genAt = kimiData.generated_at;
+                if (genAt) {
+                    var dataAge = (Date.now() - new Date(genAt).getTime()) / 3600000;
+                    if (dataAge > 2) allAlerts.push({severity:dataAge>8?'critical':'warning',
+                        title:'Signal Data Stale \u2014 '+Math.floor(dataAge)+'h old',
+                        description:'live_signals_now.json was generated '+Math.floor(dataAge)+' hours ago. Pipeline may be failing.',
+                        source_system:'live_signal', alert_type:'stale_data', metric_value:Math.floor(dataAge),
+                        threshold_value:1, affected_tickers:'', created_at:new Date().toISOString()});
+                }
+                // Dashboard health checks — verify all wired dashboards are accessible
+                checkDashboardHealth();
                 renderAll();
             }).catch(function(err) {
                 container.innerHTML = '<div class="error-box">Network error: ' + err.message + '</div>';
