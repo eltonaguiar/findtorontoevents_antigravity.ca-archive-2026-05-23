@@ -223,6 +223,7 @@ async function fetchBacktestedData() {
             disclaimer: data.summary ? data.summary.dataSource : 'Yahoo Finance historical data',
             backtestPeriod: data.summary ? data.summary.backtestPeriod : '2020-present',
             generatedAt: data.generatedAt,
+            lastUpdated: data.generatedAt || new Date().toISOString(),
             algorithms: algorithms,
             activePicks: activePicks,
             auditTrail: [{

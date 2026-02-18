@@ -21,9 +21,9 @@
                             Algorithm Battle Royale
                             <span id="dataSourceBadge" style="background: #3b82f6; color: #ffffff; padding: 2px 8px; border-radius: 4px; font-size: 11px; margin-left: 8px; font-weight: 600; cursor: help;" title="Click for data audit trail">🔴 LIVE DATA</span>
                         </p>
-                        <div style="margin-top: 4px; font-size: 11px; color: #8888aa; display: flex; gap: 6px;">
-                            <button id="btnLiveMode" onclick="setDataMode('live')" class="mode-toggle-btn" style="background: #3b82f6; border: 2px solid #3b82f6; color: #ffffff; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 11px; font-weight: 700; transition: all 0.2s; box-shadow: 0 2px 8px rgba(59,130,246,0.4);">🔴 LIVE</button>
-                            <button id="btnBacktestMode" onclick="setDataMode('backtest')" class="mode-toggle-btn" style="background: transparent; border: 2px solid #f59e0b; color: #f59e0b; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 11px; font-weight: 700; transition: all 0.2s;">📊 BACK-TEST</button>
+                        <div style="margin-top: 4px; font-size: 11px; color: #8888aa; display: flex; gap: 4px;">
+                            <button id="btnLiveMode" onclick="setDataMode('live')" class="mode-toggle-btn active" style="background: #3b82f6; border: 1px solid #3b82f6; color: #ffffff; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 10px; font-weight: 600; transition: all 0.2s;">LIVE</button>
+                            <button id="btnBacktestMode" onclick="setDataMode('backtest')" class="mode-toggle-btn" style="background: transparent; border: 1px solid #22c55e; color: #22c55e; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 10px; font-weight: 600; transition: all 0.2s;">BACK-TEST</button>
                         </div>
                     </div>
                 </div>
@@ -58,7 +58,7 @@
                             LIVE Competition Launched - February 16, 2026
                         </div>
                         <div style="font-size: 13px; color: #e0e7ff; line-height: 1.5;">
-                            All 20 algorithms started with <strong>$10,000</strong> and are now scanning markets for their first entry signals.
+                            All 10 algorithms started with <strong>$10,000</strong> and are now scanning markets for their first entry signals.
                             <strong>Picks and performance will appear here as algorithms make trades.</strong>
                             Dashboard updates automatically every 15 minutes.
                         </div>
@@ -149,34 +149,14 @@
         <section class="leaderboard-section">
             <div class="section-header">
                 <h2>🏆 Algorithm Leaderboard</h2>
-                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                    <div class="return-filter-group" style="display:flex;gap:4px;">
-                        <button class="return-filter-btn active" data-filter="all" onclick="filterReturn('all')"
-                            style="padding:4px 10px;border-radius:6px;border:1px solid #3a3a5c;background:#1a1a2e;color:#e0e0f0;cursor:pointer;font-size:12px;font-weight:600;transition:all .2s;">
-                            All
-                        </button>
-                        <button class="return-filter-btn" data-filter="winners" onclick="filterReturn('winners')"
-                            style="padding:4px 10px;border-radius:6px;border:1px solid #3a3a5c;background:#1a1a2e;color:#22c55e;cursor:pointer;font-size:12px;font-weight:600;transition:all .2s;">
-                            ↑ Winners
-                        </button>
-                        <button class="return-filter-btn" data-filter="losers" onclick="filterReturn('losers')"
-                            style="padding:4px 10px;border-radius:6px;border:1px solid #3a3a5c;background:#1a1a2e;color:#ef4444;cursor:pointer;font-size:12px;font-weight:600;transition:all .2s;">
-                            ↓ Losers
-                        </button>
-                        <button class="return-filter-btn" data-filter="active" onclick="filterReturn('active')"
-                            style="padding:4px 10px;border-radius:6px;border:1px solid #3a3a5c;background:#1a1a2e;color:#a78bfa;cursor:pointer;font-size:12px;font-weight:600;transition:all .2s;">
-                            ≠0 Hide Flat
-                        </button>
-                    </div>
-                    <div class="sort-controls">
-                        <label>Sort by:</label>
-                        <select id="sortBy" onchange="sortLeaderboard()">
-                            <option value="return">Total Return</option>
-                            <option value="winRate">Win Rate</option>
-                            <option value="sharpe">Sharpe Ratio</option>
-                            <option value="value">Portfolio Value</option>
-                        </select>
-                    </div>
+                <div class="sort-controls">
+                    <label>Sort by:</label>
+                    <select id="sortBy" onchange="sortLeaderboard()">
+                        <option value="return">Total Return</option>
+                        <option value="winRate">Win Rate</option>
+                        <option value="sharpe">Sharpe Ratio</option>
+                        <option value="value">Portfolio Value</option>
+                    </select>
                 </div>
             </div>
             <div class="leaderboard-table-wrapper">
@@ -230,10 +210,8 @@
                             <th>Current Price</th>
                             <th>P&L %</th>
                             <th>P&L $</th>
-                            <th>Stop</th>
-                            <th>Target</th>
-                            <th>R:R</th>
                             <th>Days Held</th>
+                            <th>Signal</th>
                             <th>Reason</th>
                         </tr>
                     </thead>
@@ -254,111 +232,6 @@
             </div>
         </section>
 
-        <!-- Alpha Proof Panel — world-class institutional performance view -->
-        <section class="jobs-log-section">
-            <div class="section-header">
-                <h2>⚡ Algorithm Performance — All Asset Classes</h2>
-                <div style="font-size:12px;color:#8888aa;">Live forward test · per-pick stop/target/R:R · signal convergence · pure algo ranking across crypto, stocks, meme, penny, forex</div>
-            </div>
-            <div style="padding:12px 16px 20px;background:#0a0a14;border-radius:0 0 8px 8px" id="alphaProofPanel">
-                <div style="color:#555;font-size:12px">Loading alpha proof data...</div>
-            </div>
-        </section>
-
-        <!-- Tournament Leaderboard -->
-        <section class="jobs-log-section">
-            <div class="section-header">
-                <h2>🏆 Tournament Leaderboard <span id="tournamentPhase" style="font-size:13px;font-weight:400;margin-left:8px;"></span></h2>
-                <div style="font-size:12px;color:#8888aa;">v11.0 Sortino+Sharpe (30%) · Win Rate (25%) · MaxDD (20%) · PF (15%) · StreakCons (10%) · Regime (±5) · Walk-Fwd (±10) · DivBonus (±8) &nbsp;|&nbsp; 81 algos · ML Signal Ranking · Pump Accel · Order Book Imbalance · Liq Cascade · Funding Rate Rev · BTC 4H RSI/MACD · Altseason Rotation · Fear&amp;Greed Rev · BB Squeeze · RSI Divergence · BTCDom Rev · London Breakout · DXY Reversal · Carry Trade · Forex RSI/EMA · SQLite Persistence · Auto-Elimination · CoinGecko Pro · CryptoQuant On-Chain · CurrencyLayer Forex · VIX · VIX Term · Crypto Funding · Cross-Sect Mom · Price Accel · ADX Trend · Adaptive Stop · Kelly Sizing · Call Surge · Gap &amp; Go · Z-Score Rev · VWAP Reclaim · MTF Align · HH/HL · Dual Momentum · Breadth Thrust · VRSI · Fib Bounce · 52w High · Vol Contraction</div>
-            </div>
-            <!-- League bracket summary -->
-            <div id="leagueSummary" style="padding:6px 16px 10px;border-bottom:1px solid rgba(136,136,170,0.1);font-size:12px;min-height:24px;"></div>
-            <div class="jobs-log-table-wrapper">
-                <table class="picks-table" style="font-size:13px;">
-                    <thead>
-                        <tr>
-                            <th style="text-align:center;width:48px">Rank</th>
-                            <th>Algorithm</th>
-                            <th>Status</th>
-                            <th style="min-width:130px">Score</th>
-                            <th style="text-align:center">Win Rate</th>
-                            <th style="text-align:center">Sharpe</th>
-                            <th style="text-align:center">Profit Factor</th>
-                            <th style="text-align:center">League</th>
-                            <th style="text-align:center">Picks</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tournamentBody">
-                        <tr><td colspan="9" class="loading-cell">Loading tournament...</td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
-
-        <!-- Backtest Rankings -->
-        <section class="jobs-log-section" id="backtestSection">
-            <div class="section-header">
-                <h2>📊 5-Year Backtest Rankings <span id="backtestMeta" style="font-size:13px;font-weight:400;margin-left:8px;"></span></h2>
-                <div style="font-size:12px;color:#8888aa;">Vectorized 5yr historical sim — stop-loss -8% · take-profit +15% · max hold 30d · refreshed weekly</div>
-            </div>
-            <div class="jobs-log-table-wrapper">
-                <table class="picks-table" style="font-size:13px;">
-                    <thead>
-                        <tr>
-                            <th style="text-align:center;width:40px">Rank</th>
-                            <th>Strategy</th>
-                            <th style="text-align:center">Tier</th>
-                            <th style="text-align:center">Score</th>
-                            <th style="text-align:center">Trades</th>
-                            <th style="text-align:center">Win Rate</th>
-                            <th style="text-align:center">Total PnL</th>
-                            <th style="text-align:center">Sharpe</th>
-                            <th style="text-align:center">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody id="backtestBody">
-                        <tr><td colspan="9" class="loading-cell">Backtest runs weekly (Sundays) — data will appear after first run</td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
-
-        <!-- Scan Log: last check per asset class + per algo -->
-        <section class="jobs-log-section">
-            <div class="section-header">
-                <h2>📡 Scan Log — Last Check by Asset Class</h2>
-                <div style="font-size:12px;color:#8888aa;">When was each category last scanned · open/closed picks per algo · signal activity history</div>
-            </div>
-            <div style="padding:12px 16px;background:#0d0d1a;border-radius:8px;margin:0 16px 16px" id="scanLogPanel">
-                <div style="color:#555;font-size:12px">Loading scan log...</div>
-            </div>
-        </section>
-
-        <!-- Jobs Log -->
-        <section class="jobs-log-section">
-            <div class="section-header">
-                <h2>⚙️ Scanner Jobs Log <span id="jobsLogLastRun" style="font-size:13px;font-weight:400;margin-left:8px;"></span></h2>
-                <div style="font-size:12px;color:#8888aa;">Every run recorded — green=new pick, yellow=signal already held, blue=no signal, red=failed</div>
-            </div>
-            <div class="jobs-log-table-wrapper">
-                <table class="picks-table" style="font-size:13px;">
-                    <thead>
-                        <tr>
-                            <th style="width:32px"></th>
-                            <th>Timestamp (UTC)</th>
-                            <th>Result</th>
-                            <th style="text-align:center">Signals</th>
-                            <th style="text-align:center">Total Active</th>
-                            <th>Detail</th>
-                        </tr>
-                    </thead>
-                    <tbody id="jobsLogBody">
-                        <tr><td colspan="6" class="loading-cell">Loading jobs log...</td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
-
         <!-- Footer -->
         <footer class="main-footer">
             <div class="footer-content">
@@ -375,12 +248,12 @@
 
     <!-- Algorithm Detail Modal -->
     <div class="modal" id="algoModal">
-        <div class="modal-content">
+        <div class="modal-content" style="max-width: 750px;">
             <div class="modal-header">
                 <h3 id="modalAlgoName">Algorithm Details</h3>
                 <button class="modal-close" onclick="closeModal()">&times;</button>
             </div>
-            <div class="modal-body" id="modalBody">
+            <div class="modal-body" id="modalBody" style="max-height: 70vh; overflow-y: auto;">
                 <!-- Dynamic content -->
             </div>
         </div>
@@ -391,23 +264,14 @@
     <script src="js/data-loader.js"></script>
     <script src="js/audit-trail.js"></script>
     <script src="js/dashboard.js"></script>
-    <script src="js/jobs-log.js"></script>
-    <script src="js/tournament.js"></script>
-    <script src="js/backtest.js"></script>
-    <script src="js/scan-log.js"></script>
-    <script src="js/alpha-proof.js"></script>
 
     <style>
         /* Mode toggle button styles */
-        .mode-toggle-btn {
-            transition: all 0.2s ease;
-        }
-        .mode-toggle-btn:hover {
-            opacity: 0.85;
-            transform: translateY(-1px);
-        }
-        .mode-toggle-btn:active {
-            transform: translateY(0);
+        #btnLiveMode.active,
+        #btnBacktestMode.active {
+            background: currentColor !important;
+            color: #0a0a12 !important;
+            font-weight: 600;
         }
     </style>
 </body>
