@@ -332,6 +332,27 @@
             padding: 3px 8px;
             border-radius: 4px;
         }
+        .fresh-card-queue-btn {
+            position: absolute;
+            top: 6px;
+            left: 6px;
+            z-index: 5;
+            background: rgba(0,0,0,0.7);
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            width: 28px;
+            height: 28px;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0.7;
+            transition: opacity 0.2s, background 0.2s;
+        }
+        .fresh-card-queue-btn:hover { opacity: 1; background: rgba(229,9,20,0.8); }
+        .fresh-card-queue-btn.queued { background: rgba(34,197,94,0.7); color: #fff; opacity: 1; }
 
         .browse-view.active {
             transform: translateX(0);
@@ -3398,11 +3419,17 @@
             // Stop all currently playing videos
             stopAllPlaying();
 
+            // Reset currently playing — all old cards are about to be destroyed
+            _currentlyPlaying = null;
+
             const tempMovie = makeFreestyleMovie(item);
 
             // Add to filtered movies at the start and play
             filteredMovies = [tempMovie, ...filteredMovies];
             renderMovies(filteredMovies);
+
+            // Also re-apply browse filters so browse panel stays in sync
+            applyBrowseFilters();
 
             // Play using the browse play function which handles audio properly
             setTimeout(function() {
@@ -3720,6 +3747,8 @@
                     if (idx >= 0) {
                         playMovieFromBrowse(idx);
                     } else if (nextMovie.trailer_id) {
+                        stopAllPlaying();
+                        _currentlyPlaying = null;
                         filteredMovies = [nextMovie].concat(filteredMovies);
                         renderMovies(filteredMovies);
                         setTimeout(function() { playMovieFromBrowse(0); }, 300);
@@ -3955,7 +3984,10 @@
                 else if (badgeKey === 'tomatometer' && item.tomatometer) badge = '<div class="fresh-card-badge" style="background:' + (item.tomatometer >= 75 ? 'rgba(34,197,94,0.3);color:#4ade80' : 'rgba(245,158,11,0.3);color:#fbbf24') + '">🍅 ' + item.tomatometer + '%</div>';
                 else if (m.imdb_rating) badge = '<div class="fresh-card-badge">⭐ ' + m.imdb_rating + '</div>';
                 if (m.type === 'tv' && !badge) badge = '<div class="fresh-card-badge">TV</div>';
+                var queuedClass = myQueue.find(function(q) { return String(q.id) === String(m.id); }) ? ' queued' : '';
+                var queuedText = queuedClass ? '✓' : '➕';
                 cards.push('<div class="fresh-card" onclick="' + (idx >= 0 ? 'playMovieFromBrowse(' + idx + ')' : '') + '">' +
+                    '<button class="fresh-card-queue-btn' + queuedClass + '" onclick="event.stopPropagation(); addToQueueFromBrowseById(' + m.id + ', this);" title="Add to Queue">' + queuedText + '</button>' +
                     '<img src="' + thumb + '" alt="' + escapeHtml(m.title) + '" onerror="this.src=\'https://placehold.co/180x270/1a1a1a/666?text=No+Image\'">' +
                     '<div class="fresh-card-rank">' + rankCounter + '</div>' +
                     '<div class="fresh-card-title">' + escapeHtml(m.title) + '</div>' +
@@ -4013,7 +4045,10 @@
             top10Row.innerHTML = top10.map(function(m, i) {
                 var idx = filteredMovies.findIndex(function(fm) { return fm.id === m.id; });
                 var thumb = m.thumbnail || 'https://placehold.co/180x270/1a1a1a/666?text=' + encodeURIComponent(m.title);
+                var qClass = myQueue.find(function(q) { return String(q.id) === String(m.id); }) ? ' queued' : '';
+                var qText = qClass ? '✓' : '➕';
                 return '<div class="fresh-card" onclick="' + (idx >= 0 ? 'playMovieFromBrowse(' + idx + ')' : '') + '">' +
+                    '<button class="fresh-card-queue-btn' + qClass + '" onclick="event.stopPropagation(); addToQueueFromBrowseById(' + m.id + ', this);" title="Add to Queue">' + qText + '</button>' +
                     '<img src="' + thumb + '" alt="' + escapeHtml(m.title) + '" onerror="this.src=\'https://placehold.co/180x270/1a1a1a/666?text=No+Image\'">' +
                     '<div class="fresh-card-rank">' + (i + 1) + '</div>' +
                     '<div class="fresh-card-title">' + escapeHtml(m.title) + '</div>' +
@@ -4025,7 +4060,10 @@
             trendingRow.innerHTML = trending.map(function(m) {
                 var idx = filteredMovies.findIndex(function(fm) { return fm.id === m.id; });
                 var thumb = m.thumbnail || 'https://placehold.co/180x270/1a1a1a/666?text=' + encodeURIComponent(m.title);
+                var qClass = myQueue.find(function(q) { return String(q.id) === String(m.id); }) ? ' queued' : '';
+                var qText = qClass ? '✓' : '➕';
                 return '<div class="fresh-card" onclick="' + (idx >= 0 ? 'playMovieFromBrowse(' + idx + ')' : '') + '">' +
+                    '<button class="fresh-card-queue-btn' + qClass + '" onclick="event.stopPropagation(); addToQueueFromBrowseById(' + m.id + ', this);" title="Add to Queue">' + qText + '</button>' +
                     '<img src="' + thumb + '" alt="' + escapeHtml(m.title) + '" onerror="this.src=\'https://placehold.co/180x270/1a1a1a/666?text=No+Image\'">' +
                     '<div class="fresh-card-title">' + escapeHtml(m.title) + '</div>' +
                     (m.type === 'tv' ? '<div class="fresh-card-badge">TV</div>' : '') +
@@ -4464,6 +4502,22 @@
             });
         }
 
+        function addToQueueFromBrowseById(movieId, btnEl) {
+            var movie = allMovies.find(function(m) { return m.id == movieId; });
+            if (!movie) return;
+            if (!myQueue.find(function(m) { return String(m.id) === String(movie.id); })) {
+                myQueue.push(movie);
+                localStorage.setItem('movieQueue', JSON.stringify(myQueue));
+                document.getElementById('queueCount').textContent = myQueue.length;
+                showToast('Added "' + movie.title + '" to queue', 'success');
+                if (btnEl) { btnEl.textContent = '✓'; btnEl.classList.add('queued'); }
+                if (document.getElementById('queuePanel').classList.contains('active')) renderQueue();
+            } else {
+                showToast('Already in queue!', 'warning');
+                if (btnEl) { btnEl.textContent = '✓'; btnEl.classList.add('queued'); }
+            }
+        }
+
         function addToQueueFromBrowseFiltered(movieId, btnEl) {
             const movie = browseFilteredMovies.find(m => m.id == movieId) || allMovies.find(m => m.id == movieId);
 
@@ -4524,15 +4578,18 @@
                     currentIframe.src = 'about:blank';
                 }
             }
-            // 2. Safety net: stop any other iframes that somehow have autoplay=1
-            var allAutoplayIframes = document.querySelectorAll('#container iframe[src*="autoplay=1"]');
-            allAutoplayIframes.forEach(function(iframe) {
+            // 2. Safety net: stop ALL iframes with youtube.com in src (catches any leaked audio)
+            var allYTIframes = document.querySelectorAll('#container iframe[src*="youtube.com"]');
+            allYTIframes.forEach(function(iframe) {
                 try {
                     iframe.contentWindow.postMessage(JSON.stringify({
                         event: 'command', func: 'pauseVideo', args: []
                     }), '*');
+                    iframe.contentWindow.postMessage(JSON.stringify({
+                        event: 'command', func: 'stopVideo', args: []
+                    }), '*');
                 } catch(e) {}
-                iframe.src = iframe.src.replace(/autoplay=1/, 'autoplay=0');
+                iframe.src = 'about:blank';
             });
         }
 
@@ -4873,6 +4930,8 @@
             } else if (movie.trailer_id) {
                 // Not in current filtered list — inject it at top and play
                 console.log('[playFromQueue] Not in filtered list, injecting at top');
+                stopAllPlaying();
+                _currentlyPlaying = null;
                 filteredMovies = [movie].concat(filteredMovies);
                 renderMovies(filteredMovies);
                 setTimeout(function() { playMovieFromBrowse(0); }, 300);
@@ -5320,6 +5379,13 @@
 
             // Update mute overlay to reflect current state
             updateMuteOverlay();
+
+            // Re-observe new cards with IntersectionObserver (critical after re-render)
+            if (_scrollObserver) {
+                document.querySelectorAll('.video-card').forEach(card => {
+                    _scrollObserver.observe(card);
+                });
+            }
         }
 
         function createMovieCard(movie, index) {
@@ -5493,6 +5559,7 @@
         let videoMuteStates = {}; // Track mute state per video
         let hasUserInteracted = false;
         let userEnabledSound = false; // Track if user globally enabled sound
+        let _scrollObserver = null; // IntersectionObserver for scroll autoplay (module-level for re-observe)
 
         function startPlayback(index) {
             hasUserInteracted = true;
@@ -5611,6 +5678,12 @@
         // Intersection Observer for autoplay on scroll
         // Intersection Observer for autoplay on scroll
         function setupScrollAutoplay() {
+            // Disconnect previous observer to prevent duplicate callbacks
+            if (_scrollObserver) {
+                _scrollObserver.disconnect();
+                _scrollObserver = null;
+            }
+
             const options = {
                 root: null,
                 rootMargin: '0px',
@@ -5619,6 +5692,7 @@
 
             const observer = new IntersectionObserver((entries) => {
                 if (_browseScrolling) return;
+
                 // Suppress observer for 2s after a browse-play to prevent adjacent video autoplay
                 if (Date.now() - _lastBrowsePlayTime < 2000) return;
 
@@ -5767,6 +5841,9 @@
                     }
                 }
             }, options);
+
+            // Store observer at module level so renderMovies can re-observe new cards
+            _scrollObserver = observer;
 
             // Observe all video cards
             document.querySelectorAll('.video-card').forEach(card => {
