@@ -1169,8 +1169,40 @@
           </tr>
         </table>
 
-        <p><strong>Status:</strong> All 5 strategies now in 24-72 hour validation.
-          Results will be published only after VERIFIED tier reached.</p>
+        <h4>🔍 FORWARD TESTING ONLY — NO BACKTESTS</h4>
+        <div style="background:rgba(34,197,94,0.1);border-left:3px solid #22c55e;padding:12px;margin:10px 0">
+          <strong style="color:#22c55e">✅ REAL-TIME DATA ONLY</strong><br>
+          • All signals generated from live market data (Binance API)<br>
+          • Every signal timestamped with UTC + EST<br>
+          • Full audit trail with cryptographic hashes<br>
+          • Results tracked forward from signal generation<br>
+          • No optimization on historical results
+        </div>
+
+        <h4>📋 AUDIT TRAIL</h4>
+        <p>Every trading signal is logged with full transparency:</p>
+        <ul>
+          <li><strong>Signal ID:</strong> Unique SHA-256 hash per signal</li>
+          <li><strong>Timestamp:</strong> UTC and EST recorded</li>
+          <li><strong>Data Hash:</strong> Cryptographic verification of raw data</li>
+          <li><strong>Source Verification:</strong> Binance API latency logged</li>
+          <li><strong>Immutable Records:</strong> SQLite database + JSON exports</li>
+        </ul>
+        <p><strong>Audit Files:</strong> <code>KIMI_FEB172026/data/audit_trail_*.json</code><br>
+          <strong>Forward Test Status:</strong> <code>KIMI_FEB172026/data/forward_test_status.json</code></p>
+
+        <h4>📈 Live Forward Test Results (Real Data)</h4>
+        <div style="background:rgba(10,10,20,0.5);border:1px solid rgba(255,255,255,0.1);padding:12px;margin:10px 0;font-family:monospace;font-size:12px">
+          <strong>Initial Signals Detected (Feb 17, 2026 19:29 UTC):</strong><br><br>
+          <span style="color:#a855f7">➜ RIVER/USDT</span>: Funding -0.9195% → LONG signal @ $0.001847<br>
+          <span style="color:#a855f7">➜ AXS/USDT</span>: Funding -0.8034% → LONG signal @ $6.2350<br>
+          <span style="color:#a855f7">➜ JTO/USDT</span>: Funding -0.7819% → LONG signal @ $2.8910<br><br>
+          <em>Tracking all signals until exit (SL/TP/time-based).<br>
+          Results updated every 5 minutes via GitHub Actions.</em>
+        </div>
+
+        <p><strong>Status:</strong> All 5 strategies in forward test mode.
+          Results published in real-time as signals resolve.</p>
       </div>
     </div>
 
