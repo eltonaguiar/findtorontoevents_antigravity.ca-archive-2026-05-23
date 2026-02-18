@@ -1,9 +1,11 @@
 /**
- * MS2 Enhancer v1.2 — Works with Next.js React UI
- * Adds: Motivation, Freestyle, Top 50, Genre Categories, TMDB ID fix
+ * MS2 Enhancer v1.3 — Works with Next.js React UI
+ * Adds: Motivation, Freestyle, Top 50, Genre Categories, TMDB ID fix, Playlist
  * Detects actual Tailwind-styled buttons and injects matching UI.
- * v1.1: Full-screen theater player, multi-tier freestyle search (MS3 parity)
- * v1.2: Native fullscreen player (matches page's browse overlay), Top 50 scrollable list
+ * v1.1: Multi-tier freestyle search (MS3 parity)
+ * v1.2: Top 50 scrollable list
+ * v1.3: In-feed playback (injects native scroll cards instead of overlay),
+ *        playlist feature to save & mix videos into the feed
  */
 (function() {
     'use strict';
@@ -25,7 +27,6 @@
     //  DOM DETECTION HELPERS
     // ════════════════════════════════════════════════════════════════
     function findFilterContainer() {
-        // The filter buttons are inside a flex div with rounded-full bg-black/40
         const allBtns = document.querySelectorAll('button');
         for (const btn of allBtns) {
             const txt = btn.textContent.trim();
@@ -39,11 +40,13 @@
         return null;
     }
 
-    function findMainContent() {
-        // The main scroll container: overflow-y-scroll snap-y
-        return document.querySelector('.overflow-y-scroll.snap-y') ||
-               document.querySelector('[class*="overflow-y-scroll"]') ||
-               document.querySelector('main');
+    function findScrollContainer() {
+        const containers = document.querySelectorAll('[class*="overflow-y-scroll"]');
+        for (const c of containers) {
+            if (c.className.includes('snap-y')) return c;
+        }
+        const snapEl = document.querySelector('[class*="snap-center"]');
+        return snapEl ? snapEl.parentElement : null;
     }
 
     function getButtonStyle(active) {
@@ -56,11 +59,10 @@
     //  1. TMDB GENRE FIX — MutationObserver
     // ════════════════════════════════════════════════════════════════
     function fixGenreIds(root) {
-        // Find elements that look like genre pills with numeric text
         const candidates = (root || document).querySelectorAll('button, span, div, a');
         let fixed = 0;
         for (const el of candidates) {
-            if (el.children.length > 0) continue; // Only leaf nodes
+            if (el.children.length > 0) continue;
             const txt = el.textContent.trim();
             if (/^\d+$/.test(txt) && TMDB_GENRES[parseInt(txt)]) {
                 el.textContent = TMDB_GENRES[parseInt(txt)];
@@ -71,7 +73,7 @@
     }
 
     function startGenreObserver() {
-        fixGenreIds(); // Initial pass
+        fixGenreIds();
         const observer = new MutationObserver((mutations) => {
             for (const m of mutations) {
                 for (const node of m.addedNodes) {
@@ -83,7 +85,38 @@
     }
 
     // ════════════════════════════════════════════════════════════════
-    //  2. MOTIVATION OVERLAY (YouTube channels)
+    //  2. PLAYLIST — localStorage persistence
+    // ════════════════════════════════════════════════════════════════
+    const PLAYLIST_KEY = 'ms2-custom-playlist';
+    function loadPlaylist() {
+        try { return JSON.parse(localStorage.getItem(PLAYLIST_KEY) || '[]'); } catch { return []; }
+    }
+    function savePlaylist(list) {
+        localStorage.setItem(PLAYLIST_KEY, JSON.stringify(list));
+        updatePlaylistCount();
+    }
+    function addToPlaylist(item) {
+        const list = loadPlaylist();
+        if (list.some(p => p.id === item.id)) return false; // already saved
+        list.push(item);
+        savePlaylist(list);
+        return true;
+    }
+    function removeFromPlaylist(id) {
+        const list = loadPlaylist().filter(p => p.id !== id);
+        savePlaylist(list);
+        return list;
+    }
+    function updatePlaylistCount() {
+        const btn = document.getElementById('ms2BtnPlaylist');
+        if (btn) {
+            const n = loadPlaylist().length;
+            btn.textContent = n > 0 ? '\u{1F4CB} Playlist (' + n + ')' : '\u{1F4CB} Playlist';
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════════
+    //  3. MOTIVATION CHANNELS DATA
     // ════════════════════════════════════════════════════════════════
     const MOTIVATION_CHANNELS = [
         { channel: 'Motiversity', videos: [
@@ -144,14 +177,13 @@
         overlay.innerHTML = `
             <div class="mot-header">
                 <button class="mot-close" onclick="document.getElementById('ms2-motivation-overlay').classList.remove('active')">✕</button>
-                <h2>💪 Motivation Videos</h2>
-                <p>${MOTIVATION_CHANNELS.reduce((n,c)=>n+c.videos.length,0)} curated videos from ${MOTIVATION_CHANNELS.length} channels</p>
+                <h2>Motivation Videos</h2>
+                <p>${MOTIVATION_CHANNELS.reduce((n,c)=>n+c.videos.length,0)} curated videos from ${MOTIVATION_CHANNELS.length} channels &mdash; plays right in your feed</p>
             </div>
             <div class="mot-grid" id="ms2MotGrid"></div>
         `;
         document.body.appendChild(overlay);
 
-        // Populate grid
         const grid = overlay.querySelector('#ms2MotGrid');
         for (const ch of MOTIVATION_CHANNELS) {
             for (const v of ch.videos) {
@@ -160,105 +192,141 @@
                 card.innerHTML = `
                     <div class="mot-thumb">
                         <img src="https://img.youtube.com/vi/${v.id}/hqdefault.jpg" alt="${v.title.replace(/"/g,'&quot;')}" loading="lazy">
-                        <div class="mot-play">▶</div>
+                        <div class="mot-play">&#9654;</div>
                         <div class="mot-dur">${v.dur}</div>
                     </div>
                     <div class="mot-info">
                         <div class="mot-title">${v.title}</div>
                         <div class="mot-channel">${ch.channel}</div>
                     </div>
+                    <div class="mot-actions">
+                        <button class="mot-play-btn" title="Play in feed">&#9654; Play</button>
+                        <button class="mot-add-btn" title="Add to playlist">+ Playlist</button>
+                    </div>
                 `;
-                card.addEventListener('click', () => playYouTubeFullscreen(v.id, v.title, ch.channel));
+                card.querySelector('.mot-play-btn').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    playInFeed(v.id, v.title, ch.channel, 'Motivation');
+                });
+                card.querySelector('.mot-add-btn').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const added = addToPlaylist({ id: v.id, title: v.title, channel: ch.channel, source: 'Motivation' });
+                    const btn = e.currentTarget;
+                    btn.textContent = added ? 'Added!' : 'Already saved';
+                    btn.style.background = 'rgba(34,197,94,0.3)';
+                    setTimeout(() => { btn.textContent = '+ Playlist'; btn.style.background = ''; }, 1500);
+                });
+                card.querySelector('.mot-thumb').addEventListener('click', () => {
+                    playInFeed(v.id, v.title, ch.channel, 'Motivation');
+                });
                 grid.appendChild(card);
             }
         }
     }
 
-    // ── Native fullscreen player — matches the page's own browse overlay pattern ──
-    // The MS2 page uses playMovieFromBrowse() which creates a 100vw x 100vh
-    // overlay with a YouTube iframe. We replicate the exact same pattern so
-    // motivation/freestyle videos feel identical to the native player.
+    // ════════════════════════════════════════════════════════════════
+    //  4. IN-FEED PLAYBACK — Injects native scroll cards
+    // ════════════════════════════════════════════════════════════════
+    // Instead of overlaying a player on top, we create a native card
+    // matching scroll-fix.js's createSlide() format and append it to
+    // the scroll container. scroll-fix.js's handleScroll() then
+    // auto-manages playback via forcePlayVisibleVideos().
 
-    let _playerMuted = true;
-
-    function playYouTubeFullscreen(youtubeId, title, channel) {
-        // Close any open overlays
+    function playInFeed(youtubeId, title, channel, source) {
+        // Close all overlays
         document.getElementById('ms2-motivation-overlay')?.classList.remove('active');
         document.getElementById('ms2-freestyle-overlay')?.classList.remove('active');
         document.getElementById('ms2-top-panel')?.classList.remove('active');
+        document.getElementById('ms2-playlist-panel')?.classList.remove('active');
 
-        // Pause any currently playing iframes in the main feed
-        document.querySelectorAll('#container iframe[src*="youtube.com"]').forEach(iframe => {
-            try {
-                iframe.contentWindow.postMessage(JSON.stringify({
-                    event: 'command', func: 'pauseVideo', args: []
-                }), '*');
-            } catch(e) {}
+        const sc = findScrollContainer();
+        if (!sc) { console.error('[MS2 Enhancer] No scroll container found'); return; }
+
+        // Stop all currently playing iframes
+        document.querySelectorAll('iframe[src*="youtube"]').forEach(iframe => {
+            try { iframe.setAttribute('src', ''); } catch(e) {}
         });
 
-        // Remove old overlay if exists
-        document.getElementById('ms2-play-overlay')?.remove();
+        // Build the embed URL (matches scroll-fix.js getYouTubeEmbedUrl pattern)
+        const muteVal = localStorage.getItem('movieshows-muted') === 'true' ? 1 : 0;
+        const embedUrl = 'https://www.youtube.com/embed/' + youtubeId +
+            '?autoplay=1&mute=' + muteVal + '&controls=1&playsinline=1&modestbranding=1&rel=0&enablejsapi=1';
 
-        // Build fullscreen overlay — same pattern as the page's own browse overlay
-        const overlay = document.createElement('div');
-        overlay.id = 'ms2-play-overlay';
+        // Create a native slide matching createSlide() in scroll-fix.js
+        const slide = document.createElement('div');
+        slide.className = 'h-full w-full snap-center';
+        slide.dataset.movieTitle = title;
+        slide.dataset.injectedByEnhancer = '1'; // Mark as enhancer-injected
 
-        const muteParam = _playerMuted ? 1 : 0;
-        const ytSrc = `https://www.youtube.com/embed/${youtubeId}?autoplay=1&mute=${muteParam}&controls=1&playsinline=1&loop=0&modestbranding=1&rel=0&enablejsapi=1`;
+        const sourceBadge = source || 'Custom';
+        const channelHtml = channel ? '<p class="text-sm text-gray-200 drop-shadow-sm">' + channel + '</p>' : '';
 
-        overlay.innerHTML = `
-            <iframe id="ms2-play-frame" src="${ytSrc}"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowfullscreen></iframe>
-            <button class="ms2-play-close" onclick="window._ms2ClosePlayer()">✕</button>
-            <button class="ms2-play-sound" id="ms2PlaySound" onclick="window._ms2ToggleSound()">
-                ${_playerMuted ? '🔇 Tap to Unmute' : '🔊 Sound On'}
-            </button>
-            <div class="ms2-play-info">
-                <div class="ms2-play-title">${title}</div>
-                <div class="ms2-play-channel">${channel}</div>
-            </div>
-        `;
-        document.body.appendChild(overlay);
+        slide.innerHTML =
+            '<div class="relative w-full h-full flex items-center justify-center overflow-hidden snap-center bg-transparent">' +
+                '<div class="absolute inset-0 w-full h-full bg-black">' +
+                    '<iframe data-src="' + embedUrl + '" data-movie-title="' + title.replace(/"/g, '&quot;') + '"' +
+                        ' src="" class="w-full h-full object-cover lazy-iframe"' +
+                        ' allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen' +
+                        ' style="pointer-events:auto;" frameborder="0"></iframe>' +
+                '</div>' +
+                '<div class="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/80 pointer-events-none z-20"></div>' +
+                // Right action buttons (simplified)
+                '<div class="absolute right-4 bottom-20 flex flex-col items-center gap-4 z-30 pointer-events-auto">' +
+                    '<button class="flex flex-col items-center gap-1 group" onclick="this.querySelector(\'svg\').style.fill=\'red\'">' +
+                        '<div class="p-3 rounded-full bg-black/40 backdrop-blur-sm transition-all duration-200 group-hover:bg-black/60">' +
+                            '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-8 h-8 text-white"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg>' +
+                        '</div>' +
+                        '<span class="text-xs font-semibold drop-shadow-md text-white">Like</span>' +
+                    '</button>' +
+                    '<button class="flex flex-col items-center gap-1 group" onclick="this.querySelector(\'svg\').style.fill=\'#22c55e\'">' +
+                        '<div class="p-3 rounded-full bg-black/40 backdrop-blur-sm transition-all duration-200 group-hover:bg-black/60">' +
+                            '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-8 h-8 text-white"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>' +
+                        '</div>' +
+                        '<span class="text-xs font-semibold drop-shadow-md text-white">List</span>' +
+                    '</button>' +
+                    '<button class="flex flex-col items-center gap-1 group">' +
+                        '<div class="p-3 rounded-full bg-black/40 backdrop-blur-sm transition-all duration-200 group-hover:bg-black/60">' +
+                            '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-8 h-8 text-white"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"></line><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"></line></svg>' +
+                        '</div>' +
+                        '<span class="text-xs font-semibold drop-shadow-md text-white">Share</span>' +
+                    '</button>' +
+                '</div>' +
+                // Bottom info
+                '<div class="absolute bottom-4 left-4 right-16 z-30 flex flex-col gap-2 pointer-events-none">' +
+                    '<div class="flex items-center gap-2">' +
+                        '<div class="bg-purple-600 text-white text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">' + sourceBadge + '</div>' +
+                        (channel ? '<div class="bg-white/20 backdrop-blur-md text-white text-[10px] font-bold px-2 py-0.5 rounded">' + channel + '</div>' : '') +
+                    '</div>' +
+                    '<h2 class="text-2xl font-bold text-white drop-shadow-lg leading-tight pointer-events-auto w-full">' + title + '</h2>' +
+                    channelHtml +
+                '</div>' +
+            '</div>';
 
-        // Escape key closes
-        overlay._keyHandler = (e) => { if (e.key === 'Escape') window._ms2ClosePlayer(); };
-        document.addEventListener('keydown', overlay._keyHandler);
+        // Append to scroll container
+        sc.appendChild(slide);
+
+        // Get new slide count and scroll to it
+        const allSlides = sc.querySelectorAll(':scope > [class*="snap-center"]');
+        const newIndex = allSlides.length - 1;
+        const slideHeight = sc.clientHeight;
+
+        console.log('[MS2 Enhancer] Injected card "' + title + '" at index ' + newIndex + ', scrolling...');
+
+        // Scroll to the new slide
+        sc.scrollTo({ top: newIndex * slideHeight, behavior: 'smooth' });
+
+        // After scroll completes, load the iframe (play the video)
+        setTimeout(function() {
+            const iframe = slide.querySelector('iframe');
+            if (iframe && iframe.dataset.src) {
+                iframe.setAttribute('src', iframe.dataset.src);
+                console.log('[MS2 Enhancer] Playing "' + title + '" in feed');
+            }
+        }, 700);
     }
 
-    window._ms2ClosePlayer = function() {
-        const overlay = document.getElementById('ms2-play-overlay');
-        if (!overlay) return;
-        const frame = overlay.querySelector('#ms2-play-frame');
-        if (frame) frame.src = 'about:blank';
-        document.removeEventListener('keydown', overlay._keyHandler);
-        overlay.remove();
-    };
-
-    window._ms2ToggleSound = function() {
-        const frame = document.getElementById('ms2-play-frame');
-        const btn = document.getElementById('ms2PlaySound');
-        if (!frame || !btn) return;
-
-        _playerMuted = !_playerMuted;
-        try {
-            frame.contentWindow.postMessage(JSON.stringify({
-                event: 'command',
-                func: _playerMuted ? 'mute' : 'unMute',
-                args: []
-            }), '*');
-            if (!_playerMuted) {
-                frame.contentWindow.postMessage(JSON.stringify({
-                    event: 'command', func: 'setVolume', args: [80]
-                }), '*');
-            }
-        } catch(e) {}
-        btn.textContent = _playerMuted ? '🔇 Tap to Unmute' : '🔊 Sound On';
-        btn.style.background = _playerMuted ? 'rgba(0,0,0,0.7)' : 'rgba(34,197,94,0.9)';
-    };
-
     // ════════════════════════════════════════════════════════════════
-    //  3. FREESTYLE SEARCH OVERLAY
+    //  5. FREESTYLE SEARCH OVERLAY
     // ════════════════════════════════════════════════════════════════
     let _fsResults = [];
 
@@ -268,8 +336,8 @@
         overlay.innerHTML = `
             <div class="fs-header">
                 <button class="fs-close" onclick="document.getElementById('ms2-freestyle-overlay').classList.remove('active')">✕</button>
-                <h2>🎯 Freestyle <span class="fs-beta">Beta</span></h2>
-                <p>Search for anything — movies, TV shows, motivation, tutorials, or any YouTube content</p>
+                <h2>Freestyle <span class="fs-beta">Beta</span></h2>
+                <p>Search for anything — plays right in your feed, or save to playlist</p>
                 <div class="fs-search-row">
                     <input type="text" id="ms2FsInput" placeholder="Try: how to be more positive, sci-fi thriller, best motivation 2025..." onkeydown="if(event.key==='Enter')window._ms2DoFreestyle()">
                     <select id="ms2FsType">
@@ -282,7 +350,7 @@
                 </div>
             </div>
             <div class="fs-results" id="ms2FsResults">
-                <div class="fs-empty"><div style="font-size:48px;margin-bottom:16px;">🔍</div><div>Search for anything above — defaults to YouTube</div></div>
+                <div class="fs-empty"><div style="font-size:48px;margin-bottom:16px;">&#128269;</div><div>Search for anything above &mdash; plays in your feed</div></div>
             </div>
         `;
         document.body.appendChild(overlay);
@@ -494,30 +562,46 @@
             const thumb = isYT && item.id ? 'https://img.youtube.com/vi/' + item.id + '/hqdefault.jpg'
                 : item.thumb || 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22169%22%3E%3Crect fill=%22%231a1a1a%22 width=%22300%22 height=%22169%22/%3E%3C/svg%3E';
             const sourceLabel = isYT ? 'YouTube' : isDM ? 'Dailymotion' : item.type === 'tv' ? 'TV' : 'Movie';
+            const canPlay = (isYT && item.id);
             card.innerHTML = `
                 <div class="fs-card-thumb">
                     <img src="${thumb}" alt="" loading="lazy">
-                    <div class="fs-card-play">▶</div>
+                    <div class="fs-card-play">&#9654;</div>
                     ${item._duration ? '<div class="fs-card-dur">' + item._duration + '</div>' : ''}
                 </div>
                 <div class="fs-card-body">
                     <div class="fs-card-title">${item.title || ''}</div>
-                    <div class="fs-card-meta">${item._channel || item.desc ? (item._channel || item.desc) + ' · ' : ''}${item.year ? item.year + ' · ' : ''}${sourceLabel}</div>
+                    <div class="fs-card-meta">${item._channel || item.desc ? (item._channel || item.desc) + ' &middot; ' : ''}${item.year ? item.year + ' &middot; ' : ''}${sourceLabel}</div>
                 </div>
+                ${canPlay ? '<div class="fs-card-actions"><button class="fs-play-btn">&#9654; Play</button><button class="fs-add-btn">+ Playlist</button></div>' : ''}
             `;
-            card.addEventListener('click', () => {
-                if (isYT && item.id) {
-                    playYouTubeFullscreen(item.id, item.title, item._channel || 'YouTube');
-                } else if (isDM && item._dmId) {
+            if (canPlay) {
+                card.querySelector('.fs-play-btn').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    playInFeed(item.id, item.title, item._channel || 'YouTube', 'Freestyle');
+                });
+                card.querySelector('.fs-add-btn').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const added = addToPlaylist({ id: item.id, title: item.title, channel: item._channel || '', source: 'Freestyle' });
+                    const btn = e.currentTarget;
+                    btn.textContent = added ? 'Added!' : 'Already saved';
+                    btn.style.background = 'rgba(34,197,94,0.3)';
+                    setTimeout(() => { btn.textContent = '+ Playlist'; btn.style.background = ''; }, 1500);
+                });
+                card.querySelector('.fs-card-thumb').addEventListener('click', () => {
+                    playInFeed(item.id, item.title, item._channel || 'YouTube', 'Freestyle');
+                });
+            } else if (isDM && item._dmId) {
+                card.addEventListener('click', () => {
                     window.open('https://www.dailymotion.com/video/' + item._dmId, '_blank');
-                }
-            });
+                });
+            }
             grid.appendChild(card);
         }
     }
 
     // ════════════════════════════════════════════════════════════════
-    //  4. TOP 10 + GENRE CATEGORIES
+    //  6. TOP 50 + GENRE CATEGORIES
     // ════════════════════════════════════════════════════════════════
     const API_BASE = (() => {
         const h = location.hostname;
@@ -534,10 +618,10 @@
             <img src="${thumb}" alt="${(m.title||'').replace(/"/g,'&quot;')}" loading="lazy" onerror="this.style.background='#222'">
             ${rank ? '<div class="top-rank">' + rank + '</div>' : ''}
             <div class="top-card-title">${m.title || ''}</div>
-            ${m.imdb_rating ? '<div class="top-badge-rating">★ ' + parseFloat(m.imdb_rating).toFixed(1) + '</div>' : ''}
+            ${m.imdb_rating ? '<div class="top-badge-rating">' + parseFloat(m.imdb_rating).toFixed(1) + '</div>' : ''}
         `;
         card.addEventListener('click', () => {
-            if (m.trailer_id) playYouTubeFullscreen(m.trailer_id, m.title, source);
+            if (m.trailer_id) playInFeed(m.trailer_id, m.title, source, source);
         });
         return card;
     }
@@ -586,7 +670,7 @@
     }
 
     // ════════════════════════════════════════════════════════════════
-    //  5. INJECT FILTER BUTTONS
+    //  7. INJECT FILTER BUTTONS
     // ════════════════════════════════════════════════════════════════
     function injectFilterButtons(filterContainer) {
         if (!filterContainer || filterContainer.querySelector('#ms2BtnMotivation')) return;
@@ -596,7 +680,7 @@
         motBtn.id = 'ms2BtnMotivation';
         motBtn.className = getButtonStyle(false);
         motBtn.style.cssText = 'color:#c4b5fd; background:rgba(139,92,246,0.15); border:1px solid rgba(139,92,246,0.3);';
-        motBtn.textContent = '💪 Motivation';
+        motBtn.textContent = 'Motivation';
         motBtn.addEventListener('click', () => {
             document.getElementById('ms2-motivation-overlay')?.classList.add('active');
         });
@@ -606,18 +690,18 @@
         fsBtn.id = 'ms2BtnFreestyle';
         fsBtn.className = getButtonStyle(false);
         fsBtn.style.cssText = 'color:#f59e0b; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.3);';
-        fsBtn.innerHTML = '🎯 Freestyle';
+        fsBtn.textContent = 'Freestyle';
         fsBtn.addEventListener('click', () => {
             document.getElementById('ms2-freestyle-overlay')?.classList.add('active');
             setTimeout(() => document.getElementById('ms2FsInput')?.focus(), 200);
         });
 
-        // Categories button (scrolls to top section)
+        // Categories button
         const catBtn = document.createElement('button');
         catBtn.id = 'ms2BtnCategories';
         catBtn.className = getButtonStyle(false);
         catBtn.style.cssText = 'color:#22c55e; background:rgba(34,197,94,0.15); border:1px solid rgba(34,197,94,0.3);';
-        catBtn.textContent = '📂 Top 50';
+        catBtn.textContent = 'Top 50';
         catBtn.addEventListener('click', () => {
             const panel = document.getElementById('ms2-top-panel');
             if (panel) {
@@ -626,13 +710,29 @@
             }
         });
 
+        // Playlist button
+        const plBtn = document.createElement('button');
+        plBtn.id = 'ms2BtnPlaylist';
+        plBtn.className = getButtonStyle(false);
+        const plCount = loadPlaylist().length;
+        plBtn.style.cssText = 'color:#f472b6; background:rgba(244,114,182,0.15); border:1px solid rgba(244,114,182,0.3);';
+        plBtn.textContent = plCount > 0 ? 'Playlist (' + plCount + ')' : 'Playlist';
+        plBtn.addEventListener('click', () => {
+            const panel = document.getElementById('ms2-playlist-panel');
+            if (panel) {
+                panel.classList.add('active');
+                renderPlaylistPanel();
+            }
+        });
+
         filterContainer.appendChild(motBtn);
         filterContainer.appendChild(fsBtn);
         filterContainer.appendChild(catBtn);
+        filterContainer.appendChild(plBtn);
     }
 
     // ════════════════════════════════════════════════════════════════
-    //  6. CSS
+    //  8. CSS
     // ════════════════════════════════════════════════════════════════
     function injectStyles() {
         const style = document.createElement('style');
@@ -649,7 +749,7 @@
             }
             .mot-header h2 { color:white;margin:0 0 4px;font-size:20px; }
             .mot-header p { color:rgba(255,255,255,0.5);margin:0;font-size:13px; }
-            .mot-close,.fs-close,.yt-close {
+            .mot-close,.fs-close {
                 position:absolute;top:16px;right:20px;width:36px;height:36px;
                 border-radius:50%;border:1px solid rgba(255,255,255,0.2);
                 background:rgba(255,255,255,0.1);color:white;font-size:18px;
@@ -659,9 +759,9 @@
                 display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));
                 gap:16px;padding:20px;overflow-y:auto;flex:1;
             }
-            .mot-card { cursor:pointer;border-radius:12px;overflow:hidden;background:rgba(255,255,255,0.04);transition:transform 0.2s; }
+            .mot-card { border-radius:12px;overflow:hidden;background:rgba(255,255,255,0.04);transition:transform 0.2s; }
             .mot-card:hover { transform:scale(1.03); }
-            .mot-thumb { position:relative;aspect-ratio:16/9; }
+            .mot-thumb { position:relative;aspect-ratio:16/9;cursor:pointer; }
             .mot-thumb img { width:100%;height:100%;object-fit:cover;display:block; }
             .mot-play {
                 position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
@@ -675,6 +775,15 @@
             .mot-info { padding:10px 12px; }
             .mot-title { color:white;font-size:13px;font-weight:600;line-height:1.3; }
             .mot-channel { color:rgba(255,255,255,0.4);font-size:11px;margin-top:4px; }
+            .mot-actions { display:flex;gap:6px;padding:0 12px 10px; }
+            .mot-play-btn,.mot-add-btn {
+                flex:1;padding:6px 0;border:none;border-radius:6px;font-size:12px;
+                font-weight:600;cursor:pointer;transition:background 0.2s;
+            }
+            .mot-play-btn { background:rgba(139,92,246,0.3);color:#c4b5fd; }
+            .mot-play-btn:hover { background:rgba(139,92,246,0.5); }
+            .mot-add-btn { background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.6); }
+            .mot-add-btn:hover { background:rgba(255,255,255,0.15); }
 
             /* ── Freestyle Overlay ── */
             #ms2-freestyle-overlay {
@@ -708,9 +817,9 @@
             }
             .fs-results { padding:20px;overflow-y:auto;flex:1; }
             .fs-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px; }
-            .fs-card { cursor:pointer;border-radius:12px;overflow:hidden;background:rgba(255,255,255,0.04);transition:transform 0.2s; }
+            .fs-card { border-radius:12px;overflow:hidden;background:rgba(255,255,255,0.04);transition:transform 0.2s; }
             .fs-card:hover { transform:scale(1.03); }
-            .fs-card-thumb { position:relative;aspect-ratio:16/9; }
+            .fs-card-thumb { position:relative;aspect-ratio:16/9;cursor:pointer; }
             .fs-card-thumb img { width:100%;height:100%;object-fit:cover;display:block;background:#1a1a1a; }
             .fs-card-play {
                 position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
@@ -720,56 +829,71 @@
             .fs-card-body { padding:10px 12px; }
             .fs-card-title { color:white;font-size:13px;font-weight:600;line-height:1.3; }
             .fs-card-meta { color:rgba(255,255,255,0.4);font-size:11px;margin-top:4px; }
-            .fs-card-desc { color:rgba(255,255,255,0.3);font-size:11px;margin-top:4px;line-height:1.4; }
             .fs-empty,.fs-loading { text-align:center;padding:60px 20px;color:rgba(255,255,255,0.3);font-size:16px; }
-
-            /* ── Native Fullscreen Player Overlay ── */
-            /* Matches the page's own #browse-play-overlay pattern */
-            #ms2-play-overlay {
-                position:fixed;top:0;left:0;width:100vw;height:100vh;
-                z-index:99990;background:#000;
+            .fs-card-actions { display:flex;gap:6px;padding:0 12px 10px; }
+            .fs-play-btn,.fs-add-btn {
+                flex:1;padding:6px 0;border:none;border-radius:6px;font-size:12px;
+                font-weight:600;cursor:pointer;transition:background 0.2s;
             }
-            #ms2-play-frame {
-                position:absolute;top:0;left:0;width:100vw;height:100vh;border:none;
-            }
-            .ms2-play-close {
-                position:absolute;top:16px;right:16px;z-index:2;
-                width:48px;height:48px;background:rgba(0,0,0,0.7);color:#fff;
-                border-radius:50%;border:2px solid rgba(255,255,255,0.3);
-                font-size:22px;cursor:pointer;display:flex;align-items:center;
-                justify-content:center;backdrop-filter:blur(8px);
-            }
-            .ms2-play-close:hover { background:rgba(255,255,255,0.2); }
-            .ms2-play-sound {
-                position:absolute;bottom:100px;left:50%;transform:translateX(-50%);z-index:2;
-                padding:12px 24px;border-radius:30px;border:none;
-                background:rgba(0,0,0,0.7);color:white;font-size:15px;font-weight:700;
-                cursor:pointer;backdrop-filter:blur(8px);
-                border:1px solid rgba(255,255,255,0.2);
-            }
-            .ms2-play-sound:hover { background:rgba(255,255,255,0.2); }
-            .ms2-play-info {
-                position:absolute;bottom:20px;left:20px;z-index:2;
-                max-width:60%;pointer-events:none;
-            }
-            .ms2-play-title {
-                color:white;font-size:18px;font-weight:800;line-height:1.2;
-                text-shadow:0 2px 8px rgba(0,0,0,0.8);
-            }
-            .ms2-play-channel {
-                color:rgba(255,255,255,0.6);font-size:13px;margin-top:4px;
-                text-shadow:0 1px 4px rgba(0,0,0,0.8);
-            }
-            @media (max-width:600px) {
-                .ms2-play-title { font-size:15px; }
-                .ms2-play-sound { bottom:80px;padding:10px 20px;font-size:13px; }
-            }
+            .fs-play-btn { background:rgba(245,158,11,0.3);color:#f59e0b; }
+            .fs-play-btn:hover { background:rgba(245,158,11,0.5); }
+            .fs-add-btn { background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.6); }
+            .fs-add-btn:hover { background:rgba(255,255,255,0.15); }
 
             /* ── Freestyle duration badge ── */
             .fs-card-dur {
                 position:absolute;bottom:6px;right:6px;background:rgba(0,0,0,0.8);
                 color:white;padding:2px 6px;border-radius:4px;font-size:11px;font-weight:600;
             }
+
+            /* ── Playlist Panel ── */
+            #ms2-playlist-panel {
+                position:fixed;inset:0;z-index:400;background:rgba(10,10,18,0.98);
+                backdrop-filter:blur(20px);display:none;flex-direction:column;overflow:hidden;
+            }
+            #ms2-playlist-panel.active { display:flex; }
+            .pl-header {
+                position:sticky;top:0;z-index:10;background:rgba(15,15,25,0.95);
+                padding:20px;border-bottom:1px solid rgba(255,255,255,0.08);
+                display:flex;align-items:center;justify-content:space-between;
+            }
+            .pl-header h2 { color:white;margin:0;font-size:20px; }
+            .pl-header-actions { display:flex;gap:8px;align-items:center; }
+            .pl-mix-btn {
+                padding:8px 16px;border-radius:8px;border:none;
+                background:linear-gradient(135deg,#f472b6,#ec4899);color:white;
+                font-weight:700;font-size:13px;cursor:pointer;
+            }
+            .pl-mix-btn:hover { opacity:0.85; }
+            .pl-clear-btn {
+                padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);
+                background:transparent;color:rgba(255,255,255,0.5);font-size:12px;cursor:pointer;
+            }
+            .pl-list { padding:12px 20px;overflow-y:auto;flex:1; }
+            .pl-item {
+                display:flex;align-items:center;gap:12px;padding:10px;
+                border-radius:10px;background:rgba(255,255,255,0.04);margin-bottom:8px;
+                transition:background 0.2s;
+            }
+            .pl-item:hover { background:rgba(255,255,255,0.08); }
+            .pl-item-thumb {
+                width:80px;height:45px;border-radius:6px;object-fit:cover;flex-shrink:0;
+                background:#1a1a1a;cursor:pointer;
+            }
+            .pl-item-info { flex:1;min-width:0; }
+            .pl-item-title { color:white;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+            .pl-item-meta { color:rgba(255,255,255,0.4);font-size:11px;margin-top:2px; }
+            .pl-item-actions { display:flex;gap:6px;flex-shrink:0; }
+            .pl-item-play {
+                padding:6px 12px;border-radius:6px;border:none;
+                background:rgba(139,92,246,0.3);color:#c4b5fd;font-size:12px;
+                font-weight:600;cursor:pointer;
+            }
+            .pl-item-remove {
+                padding:6px 10px;border-radius:6px;border:none;
+                background:rgba(239,68,68,0.2);color:#f87171;font-size:12px;cursor:pointer;
+            }
+            .pl-empty { text-align:center;padding:60px 20px;color:rgba(255,255,255,0.3);font-size:15px; }
 
             /* ── Top 50 / Categories Panel ── */
             #ms2-top-panel {
@@ -827,15 +951,15 @@
     }
 
     // ════════════════════════════════════════════════════════════════
-    //  7. BUILD TOP PANEL
+    //  9. BUILD TOP PANEL
     // ════════════════════════════════════════════════════════════════
     function buildTopPanel() {
         const panel = document.createElement('div');
         panel.id = 'ms2-top-panel';
         panel.innerHTML = `
             <div class="ms2-top-header">
-                <h2>📂 Top 50 & Categories</h2>
-                <button class="mot-close" onclick="document.getElementById('ms2-top-panel').classList.remove('active');document.getElementById('ms2BtnCategories').style.background='rgba(34,197,94,0.15)'">✕</button>
+                <h2>Top 50 & Categories</h2>
+                <button class="mot-close" onclick="document.getElementById('ms2-top-panel').classList.remove('active');document.getElementById('ms2BtnCategories').style.background='rgba(34,197,94,0.15)'">&#10005;</button>
             </div>
             <div class="ms2-top-content" id="ms2TopContent">
                 <div class="fs-loading">Loading Top 50 & Categories...</div>
@@ -846,23 +970,97 @@
     }
 
     // ════════════════════════════════════════════════════════════════
+    //  10. BUILD PLAYLIST PANEL
+    // ════════════════════════════════════════════════════════════════
+    function buildPlaylistPanel() {
+        const panel = document.createElement('div');
+        panel.id = 'ms2-playlist-panel';
+        panel.innerHTML = `
+            <div class="pl-header">
+                <h2>Playlist</h2>
+                <div class="pl-header-actions">
+                    <button class="pl-mix-btn" id="ms2PlMix" title="Add all playlist videos into your feed">Mix All Into Feed</button>
+                    <button class="pl-clear-btn" id="ms2PlClear">Clear All</button>
+                    <button class="mot-close" onclick="document.getElementById('ms2-playlist-panel').classList.remove('active')">&#10005;</button>
+                </div>
+            </div>
+            <div class="pl-list" id="ms2PlList"></div>
+        `;
+        document.body.appendChild(panel);
+
+        panel.querySelector('#ms2PlMix').addEventListener('click', () => {
+            const list = loadPlaylist();
+            if (!list.length) return;
+            // Close panel, inject all into feed
+            panel.classList.remove('active');
+            list.forEach((item, i) => {
+                setTimeout(() => {
+                    playInFeed(item.id, item.title, item.channel, item.source || 'Playlist');
+                }, i === 0 ? 0 : i * 300); // Stagger slightly
+            });
+        });
+
+        panel.querySelector('#ms2PlClear').addEventListener('click', () => {
+            savePlaylist([]);
+            renderPlaylistPanel();
+        });
+    }
+
+    function renderPlaylistPanel() {
+        const container = document.getElementById('ms2PlList');
+        if (!container) return;
+        const list = loadPlaylist();
+        if (!list.length) {
+            container.innerHTML = '<div class="pl-empty">No saved videos yet.<br>Use "+ Playlist" on motivation or freestyle videos to save them here.</div>';
+            return;
+        }
+        container.innerHTML = '';
+        for (const item of list) {
+            const row = document.createElement('div');
+            row.className = 'pl-item';
+            row.innerHTML = `
+                <img class="pl-item-thumb" src="https://img.youtube.com/vi/${item.id}/mqdefault.jpg" alt="" loading="lazy">
+                <div class="pl-item-info">
+                    <div class="pl-item-title">${item.title}</div>
+                    <div class="pl-item-meta">${item.channel || ''} ${item.source ? '&middot; ' + item.source : ''}</div>
+                </div>
+                <div class="pl-item-actions">
+                    <button class="pl-item-play">&#9654; Play</button>
+                    <button class="pl-item-remove">&#10005;</button>
+                </div>
+            `;
+            row.querySelector('.pl-item-thumb').addEventListener('click', () => {
+                playInFeed(item.id, item.title, item.channel, item.source || 'Playlist');
+            });
+            row.querySelector('.pl-item-play').addEventListener('click', () => {
+                playInFeed(item.id, item.title, item.channel, item.source || 'Playlist');
+            });
+            row.querySelector('.pl-item-remove').addEventListener('click', () => {
+                removeFromPlaylist(item.id);
+                renderPlaylistPanel();
+            });
+            container.appendChild(row);
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════════
     //  INIT — Poll until React renders, then enhance
     // ════════════════════════════════════════════════════════════════
     function init() {
         const fc = findFilterContainer();
         if (!fc) {
-            // React may not have rendered yet — retry
             setTimeout(init, 500);
             return;
         }
 
-        console.log('[MS2 Enhancer] Filter container found, injecting enhancements');
+        console.log('[MS2 Enhancer v1.3] Filter container found, injecting enhancements');
 
         injectStyles();
         injectFilterButtons(fc);
         buildMotivationOverlay();
         buildFreestyleOverlay();
         buildTopPanel();
+        buildPlaylistPanel();
         startGenreObserver();
 
         // Re-inject buttons if React re-renders
@@ -875,7 +1073,6 @@
         observer.observe(document.body, { childList: true, subtree: true });
     }
 
-    // Wait for page to be ready
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => setTimeout(init, 1000));
     } else {

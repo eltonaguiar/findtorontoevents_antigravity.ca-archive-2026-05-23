@@ -464,6 +464,30 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 19, 2026 — MS2 Enhancer v1.3: In-Feed Playback + Playlist -->
+    <div class="update-entry" style="--dot-color: #f472b6;" data-tags="movieshows2,enhancer,in-feed,playlist,motivation,freestyle" data-category="streaming" data-types="feature,improvement">
+      <div class="update-date">Feb 19, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        MovieShows2 Enhancer v1.3 &mdash; In-Feed Playback + Playlist
+      </div>
+      <div class="update-body">
+        <h4>In-Feed Playback: Videos Play in the Same Player</h4>
+        <p>Motivation, Freestyle, and Top 50 videos now inject directly into the TikTok-style scroll feed as native cards &mdash; no more overlays. Scroll past to return to regular content.</p>
+
+        <table>
+          <tr><th>Feature</th><th>Details</th></tr>
+          <tr><td><code>playInFeed()</code></td><td>Creates native <code>.snap-center</code> scroll cards matching scroll-fix.js format. Videos auto-play when scrolled to, auto-pause when scrolled away.</td></tr>
+          <tr><td>Playlist</td><td>Save any motivation/freestyle video with "+ Playlist" button. New Playlist filter button shows saved videos. "Mix All Into Feed" injects all playlist items as feed cards.</td></tr>
+          <tr><td>Seamless Experience</td><td>Injected cards have the same title overlay, action buttons (Like/List/Share), source badge, and channel info as regular movie cards.</td></tr>
+          <tr><td>Overlay Removed</td><td>Replaced fullscreen overlay player (v1.2) with in-feed injection &mdash; videos play in the actual scroll container.</td></tr>
+        </table>
+
+        <h4>Architecture</h4>
+        <p>The <code>playInFeed()</code> function creates a slide element with <code>data-movie-title</code> and a <code>lazy-iframe</code> class, matching the format expected by <code>scroll-fix.js</code>'s <code>findVideoSlides()</code> and <code>forcePlayVisibleVideos()</code>. This means injected cards are fully managed by the existing scroll/play system.</p>
+      </div>
+    </div>
+
     <!-- Feb 18, 2026 — MS2 Unified Enhancer: Motivation, Freestyle, Top 10, Genre Fix -->
     <div class="update-entry" style="--dot-color: #8b5cf6;" data-tags="movieshows2,enhancer,motivation,freestyle,top10,genres,youtube" data-category="streaming" data-types="feature,improvement">
       <div class="update-date">Feb 18, 2026</div>
