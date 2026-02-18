@@ -277,43 +277,52 @@ def patch_file(filepath, label):
         html = html.replace(rule, '')
         print(f'  [OK] Removed old v2 ghost card CSS rule (had :not(:has(button)))')
 
-    # ─── PATCH G: Ghost card fix (targets glass-panel cards) ────
+    # ─── PATCH G: Ghost card fix (hides parent wrappers of hidden cards) ────
     ghost_fix_js = """
-  // Ghost card fix v3: hide card containers without titles.
-  // React renders N glass-panel card shells but only populates some with content.
-  // Ghost cards may have buttons (heart/favorite) but NO title (h3/h2).
-  // CSS :has() rule handles initial render; this JS catches late-loading cards.
+  // Ghost card fix v4: hide PARENT WRAPPERS of hidden cards.
+  // The filter system hides the inner glass-panel card (display:none) but
+  // leaves the parent wrapper (div.relative.h-[320px]) and grandparent
+  // (div.relative.group.h-[400px]) visible, creating blank 286x320 spaces.
+  // This JS propagates the hidden state up to the grandparent wrapper.
   function fixGhostCards() {
     var cards = document.querySelectorAll('[class*="glass-panel"]:not(.animate-pulse)');
     var hidden = 0;
+    var restored = 0;
     cards.forEach(function(card) {
-      var hasTitle = card.querySelector('h3, h2');
-      if (!hasTitle) {
-        card.style.display = 'none';
-        hidden++;
+      var parent = card.parentElement;
+      var gp = parent ? parent.parentElement : null;
+      if (!parent || !gp) return;
+      var cardStyle = window.getComputedStyle(card);
+      var cardHidden = cardStyle.display === 'none' || card.offsetWidth === 0;
+      if (cardHidden) {
+        if (gp.style.display !== 'none') {
+          gp.style.display = 'none';
+          gp.setAttribute('data-ghost-hidden', '1');
+          hidden++;
+        }
+      } else {
+        if (gp.getAttribute('data-ghost-hidden')) {
+          gp.style.display = '';
+          gp.removeAttribute('data-ghost-hidden');
+          restored++;
+        }
       }
     });
-    if (hidden > 0) console.log('[GHOST FIX] Hidden ' + hidden + ' empty event cards');
+    if (hidden > 0) console.log('[GHOST FIX] Hidden ' + hidden + ' blank card wrappers');
+    if (restored > 0) console.log('[GHOST FIX] Restored ' + restored + ' card wrappers');
     return hidden;
   }
-  // Run ghost card fix at multiple intervals to catch late-loading cards
-  // React renders in passes, so cards may appear empty then populate later
-  [3000, 5000, 8000, 12000, 20000].forEach(function(delay) {
+  // Run after filters apply (filters run at various times during page load)
+  [2000, 4000, 6000, 8000, 12000, 20000].forEach(function(delay) {
     setTimeout(fixGhostCards, delay);
   });
-  // Also observe DOM for new empty cards
-  var _ghostObserver = new MutationObserver(function(mutations) {
-    var shouldFix = false;
-    mutations.forEach(function(m) {
-      if (m.addedNodes.length > 0) shouldFix = true;
-    });
-    if (shouldFix) {
-      clearTimeout(window._ghostFixTimeout);
-      window._ghostFixTimeout = setTimeout(fixGhostCards, 1000);
-    }
+  // Re-run when DOM changes (e.g. filter toggle shows/hides cards)
+  var _ghostObserver = new MutationObserver(function() {
+    clearTimeout(window._ghostFixTimeout);
+    window._ghostFixTimeout = setTimeout(fixGhostCards, 300);
   });
   if (document.body) {
-    _ghostObserver.observe(document.body, { childList: true, subtree: true });
+    _ghostObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
   }
 """
     script_block = '\n<script>\n' + ghost_fix_js.strip() + '\n</script>\n'

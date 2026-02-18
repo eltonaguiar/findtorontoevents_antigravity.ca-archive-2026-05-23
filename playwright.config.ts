@@ -79,6 +79,7 @@ export default defineConfig({
     /(?:^|\/)tests\/movieshows2_remote\.spec\.ts$/,
     /(?:^|\/)tests\/movieshows3_remote\.spec\.ts$/,
     /(?:^|\/)tests\/ghost-cards\.spec\.ts$/,
+    /(?:^|\/)tests\/ghost-diagnostic\.spec\.ts$/,
   ],
   timeout: isRemoteVerify ? 90000 : 30000,
   retries: isRemoteVerify ? 1 : 0,
