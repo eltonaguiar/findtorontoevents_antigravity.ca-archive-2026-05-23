@@ -14,6 +14,8 @@ on:
       - 'KIMI_RISEOFTHECLAW/**'
       - 'tools/**'
       - 'alpha_engine/live_dashboard.html'
+      - 'alpha_engine/premium_dashboard.html'
+      - 'alpha_engine/data/premium_signals.json'
       - 'pair-fingerprints.html'
       - 'updates/unified-dashboard.html'
       - 'live-monitor/goldmine-alerts.html'
@@ -90,8 +92,15 @@ jobs:
           cp -r KIMI_RISEOFTHECLAW/js/* _site/riseoftheclaw/js/
           cp -r KIMI_RISEOFTHECLAW/data/* _site/riseoftheclaw/data/
 
-          # Alpha Engine dashboard
+          # Alpha Engine dashboards
           cp alpha_engine/live_dashboard.html _site/alpha/index.html
+          cp alpha_engine/premium_dashboard.html _site/alpha/premium.html
+
+          # Alpha Engine data (for dashboard fallback fetching)
+          mkdir -p _site/alpha/data
+          for f in premium_signals.json active_picks.json closed_picks.json strategy_performance.json; do
+            [ -f "alpha_engine/data/$f" ] && cp "alpha_engine/data/$f" "_site/alpha/data/$f"
+          done
 
           # Wired-up trading dashboards (all fetch from GitHub raw JSON)
           cp pair-fingerprints.html _site/pair-fingerprints.html
@@ -163,7 +172,7 @@ jobs:
 
           echo ""
           echo "📊 Wired dashboards:"
-          for page in pair-fingerprints.html unified-dashboard.html goldmine-alerts.html forex-portfolio.html riseoftheclaw/scanner-log.html; do
+          for page in alpha/premium.html pair-fingerprints.html unified-dashboard.html goldmine-alerts.html forex-portfolio.html riseoftheclaw/scanner-log.html; do
             pg_status=$(curl -o /dev/null -s -w "%{http_code}" "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/${page}?_=${GITHUB_RUN_NUMBER}")
             echo "  ${page}: $pg_status"
           done

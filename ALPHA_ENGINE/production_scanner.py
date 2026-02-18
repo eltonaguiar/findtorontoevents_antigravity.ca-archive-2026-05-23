@@ -1,0 +1,557 @@
+#!/usr/bin/env python3
+"""
+ALPHA_ENGINE -- Production Scanner
+====================================
+Wraps forward_validator.py with live market enrichment, confidence tiers,
+track-record computation, and optional Discord webhook alerts.
+
+Writes data/premium_signals.json — the single output consumed by dashboards.
+
+Usage:
+  python production_scanner.py          # Full cycle: fetch context + validate + enrich + write
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+import requests
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from config import (
+    DATA_DIR, BINANCE_BASE, BINANCE_FUTURES_BASE,
+    COINGECKO_BASE, FEAR_GREED_URL, CRYPTO_SYMBOLS,
+)
+from forward_validator import (
+    run_generation, run_validation, run_tweaker,
+    compute_all_strategy_stats,
+    load_active_picks, load_closed_picks, load_strategy_performance,
+)
+
+# ---------------------------------------------------------------------------
+# Constants
+# ---------------------------------------------------------------------------
+PREMIUM_SIGNALS_PATH = DATA_DIR / "premium_signals.json"
+LAST_DISCORD_ALERTS_PATH = DATA_DIR / "last_discord_alerts.json"
+HTTP_TIMEOUT = 10
+
+# Confidence tier thresholds
+TIER_HIGH_CONF = 0.70
+TIER_HIGH_RR = 2.0
+TIER_MED_CONF = 0.55
+TIER_MED_RR = 1.5
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+# ---------------------------------------------------------------------------
+# 1. Market context (all free APIs, each wrapped in try/except)
+# ---------------------------------------------------------------------------
+
+def _fetch_binance_ticker(symbol: str) -> dict | None:
+    """Fetch 24hr ticker for a single Binance symbol."""
+    try:
+        r = requests.get(
+            f"{BINANCE_BASE}/api/v3/ticker/24hr",
+            params={"symbol": symbol},
+            timeout=HTTP_TIMEOUT,
+        )
+        r.raise_for_status()
+        d = r.json()
+        return {
+            "price": float(d["lastPrice"]),
+            "change_pct": float(d["priceChangePercent"]),
+        }
+    except Exception as e:
+        print(f"  [WARN] Binance ticker {symbol}: {e}")
+        return None
+
+
+def _fetch_fear_greed() -> dict | None:
+    try:
+        r = requests.get(FEAR_GREED_URL, timeout=HTTP_TIMEOUT)
+        r.raise_for_status()
+        entry = r.json()["data"][0]
+        return {
+            "value": int(entry["value"]),
+            "label": entry["value_classification"],
+        }
+    except Exception as e:
+        print(f"  [WARN] Fear & Greed: {e}")
+        return None
+
+
+def _fetch_top_funding(n: int = 10) -> list[dict] | None:
+    try:
+        r = requests.get(
+            f"{BINANCE_FUTURES_BASE}/fapi/v1/premiumIndex",
+            timeout=HTTP_TIMEOUT,
+        )
+        r.raise_for_status()
+        items = r.json()
+        items.sort(key=lambda x: float(x.get("lastFundingRate", 0)))
+        return [
+            {"symbol": it["symbol"], "rate": float(it["lastFundingRate"])}
+            for it in items[:n]
+        ]
+    except Exception as e:
+        print(f"  [WARN] Funding rates: {e}")
+        return None
+
+
+def _fetch_btc_dominance() -> float | None:
+    try:
+        r = requests.get(f"{COINGECKO_BASE}/global", timeout=HTTP_TIMEOUT)
+        r.raise_for_status()
+        return float(r.json()["data"]["market_cap_percentage"]["btc"])
+    except Exception as e:
+        print(f"  [WARN] BTC dominance: {e}")
+        return None
+
+
+def _determine_regime(btc_change: float | None, fg: dict | None) -> str:
+    """Simple regime label based on BTC 24h change and Fear & Greed."""
+    if btc_change is None:
+        return "unknown"
+    fg_val = fg["value"] if fg else 50
+    if btc_change > 3 and fg_val > 60:
+        return "risk-on"
+    if btc_change < -3 and fg_val < 30:
+        return "capitulation"
+    if abs(btc_change) < 1:
+        return "consolidation"
+    if btc_change > 0:
+        return "bullish"
+    return "bearish"
+
+
+def fetch_market_context() -> dict:
+    """Fetch all market context data points. Returns dict with None for failures."""
+    print("[CONTEXT] Fetching market context...")
+    btc = _fetch_binance_ticker("BTCUSDT")
+    eth = _fetch_binance_ticker("ETHUSDT")
+    fg = _fetch_fear_greed()
+    funding = _fetch_top_funding(10)
+    dom = _fetch_btc_dominance()
+
+    btc_change = btc["change_pct"] if btc else None
+    regime = _determine_regime(btc_change, fg)
+
+    ctx = {
+        "btc_price": btc["price"] if btc else None,
+        "btc_24h_change": btc_change,
+        "eth_price": eth["price"] if eth else None,
+        "eth_24h_change": eth["change_pct"] if eth else None,
+        "fear_greed": fg,
+        "market_regime": regime,
+        "top_funding": funding,
+        "btc_dominance": dom,
+    }
+    print(f"  BTC=${ctx['btc_price']}  ETH=${ctx['eth_price']}  "
+          f"F&G={fg['value'] if fg else '?'}  Regime={regime}")
+    return ctx
+
+
+# ---------------------------------------------------------------------------
+# 2. Run forward_validator full cycle
+# ---------------------------------------------------------------------------
+
+def run_full_cycle() -> dict:
+    """Run generation -> validation -> stats -> tweaker. Returns perf dict."""
+    print("\n[CYCLE] Running forward validator full cycle...")
+    run_generation()
+    _closed, perf = run_validation()
+    if not perf:
+        closed = load_closed_picks()
+        perf = compute_all_strategy_stats(closed)
+    if perf:
+        run_tweaker(perf)
+    return perf
+
+
+# ---------------------------------------------------------------------------
+# 3 & 4. Enrich active picks with live Binance prices
+# ---------------------------------------------------------------------------
+
+def _fetch_all_binance_prices() -> dict[str, float]:
+    """Fetch all Binance spot prices in one call. Returns {symbol: price}."""
+    try:
+        r = requests.get(
+            f"{BINANCE_BASE}/api/v3/ticker/price", timeout=HTTP_TIMEOUT
+        )
+        r.raise_for_status()
+        return {item["symbol"]: float(item["price"]) for item in r.json()}
+    except Exception as e:
+        print(f"  [WARN] Binance batch prices: {e}")
+        return {}
+
+
+def _yf_to_binance() -> dict[str, str]:
+    """Build yfinance ticker -> Binance symbol map from config."""
+    return {
+        yf_ticker: meta["binance"]
+        for yf_ticker, meta in CRYPTO_SYMBOLS.items()
+        if "binance" in meta
+    }
+
+
+def enrich_picks(picks: list[dict]) -> list[dict]:
+    """Add live price, unrealized PnL, TP/SL progress to crypto picks."""
+    print("[ENRICH] Fetching live Binance prices for active picks...")
+    all_prices = _fetch_all_binance_prices()
+    yf_map = _yf_to_binance()
+
+    enriched = 0
+    for pick in picks:
+        symbol = pick.get("symbol", "")
+        binance_sym = yf_map.get(symbol)
+        if not binance_sym or binance_sym not in all_prices:
+            continue
+
+        live_price = all_prices[binance_sym]
+        entry = pick.get("entry_price")
+        if not entry or entry == 0:
+            continue
+
+        pick["current_price"] = live_price
+        direction = pick.get("signal_type", "BUY")
+
+        # Unrealized PnL
+        if direction == "BUY":
+            pick["unrealized_pnl_pct"] = round(
+                (live_price - entry) / entry, 6
+            )
+        else:
+            pick["unrealized_pnl_pct"] = round(
+                (entry - live_price) / entry, 6
+            )
+
+        # TP progress: 0% at entry, 100% at TP
+        tp = pick.get("take_profit")
+        if tp and tp != entry:
+            if direction == "BUY":
+                pick["tp_progress_pct"] = round(
+                    max(0, (live_price - entry) / (tp - entry) * 100), 2
+                )
+            else:
+                pick["tp_progress_pct"] = round(
+                    max(0, (entry - live_price) / (entry - tp) * 100), 2
+                )
+        else:
+            pick["tp_progress_pct"] = 0.0
+
+        # SL progress: 0% at entry, 100% at SL
+        sl = pick.get("stop_loss")
+        if sl and sl != entry:
+            if direction == "BUY":
+                pick["sl_progress_pct"] = round(
+                    max(0, (entry - live_price) / (entry - sl) * 100), 2
+                )
+            else:
+                pick["sl_progress_pct"] = round(
+                    max(0, (live_price - entry) / (sl - entry) * 100), 2
+                )
+        else:
+            pick["sl_progress_pct"] = 0.0
+
+        enriched += 1
+
+    print(f"  Enriched {enriched}/{len(picks)} picks with live prices")
+    return picks
+
+
+# ---------------------------------------------------------------------------
+# 5. Confidence tier labeling
+# ---------------------------------------------------------------------------
+
+def assign_tiers(picks: list[dict]) -> list[dict]:
+    """Assign HIGH / MEDIUM / WATCH tier and sort accordingly."""
+    for pick in picks:
+        conf = pick.get("confidence") or 0
+        rr = pick.get("risk_reward") or 0
+        if conf >= TIER_HIGH_CONF and rr >= TIER_HIGH_RR:
+            pick["tier"] = "HIGH"
+        elif conf >= TIER_MED_CONF and rr >= TIER_MED_RR:
+            pick["tier"] = "MEDIUM"
+        else:
+            pick["tier"] = "WATCH"
+
+    tier_order = {"HIGH": 0, "MEDIUM": 1, "WATCH": 2}
+    picks.sort(key=lambda p: (tier_order.get(p["tier"], 9),
+                               -(p.get("confidence") or 0)))
+    return picks
+
+
+# ---------------------------------------------------------------------------
+# 6. Track record from closed picks
+# ---------------------------------------------------------------------------
+
+def build_track_record(closed: list[dict], perf: dict) -> dict:
+    """Build track record summary from closed picks and strategy perf."""
+    wins = sum(1 for p in closed if p.get("pnl_pct", 0) > 0)
+    losses = len(closed) - wins
+    total_pnl = sum(p.get("pnl_dollar", 0) for p in closed)
+    wr = round(wins / len(closed), 4) if closed else None
+
+    monthly: dict[str, float] = {}
+    for p in closed:
+        d = p.get("exit_date") or p.get("entry_date", "")
+        if len(d) >= 7:
+            month_key = d[:7]
+            monthly[month_key] = round(
+                monthly.get(month_key, 0) + p.get("pnl_dollar", 0), 2
+            )
+
+    # Best strategy
+    best_strat = None
+    best_wr = None
+    for strat, stats in perf.items():
+        if strat.startswith("_"):
+            continue
+        closed_n = stats.get("closed_picks", 0)
+        if closed_n >= 5:
+            sw = stats.get("win_rate", 0)
+            if best_wr is None or sw > best_wr:
+                best_wr = sw
+                best_strat = strat
+
+    return {
+        "status": "active" if len(closed) >= 30 else "accumulating",
+        "total_closed": len(closed),
+        "wins": wins,
+        "losses": losses,
+        "win_rate": wr,
+        "total_pnl_dollar": round(total_pnl, 2),
+        "monthly_pnl": monthly,
+        "by_strategy": {
+            k: v for k, v in perf.items() if not k.startswith("_")
+        },
+        "best_strategy": best_strat,
+        "best_strategy_wr": round(best_wr, 4) if best_wr is not None else None,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 7. Write premium_signals.json
+# ---------------------------------------------------------------------------
+
+def write_premium_signals(market_ctx: dict, signals: list[dict],
+                          track: dict) -> Path:
+    """Build and write the premium_signals.json output."""
+    tier1 = sum(1 for s in signals if s.get("tier") == "HIGH")
+    tier2 = sum(1 for s in signals if s.get("tier") == "MEDIUM")
+    tier3 = sum(1 for s in signals if s.get("tier") == "WATCH")
+
+    total_pnl_pct = None
+    if track["total_closed"] > 0:
+        avg_pnl = track["total_pnl_dollar"] / (track["total_closed"] * 2000)
+        total_pnl_pct = round(avg_pnl * 100, 4)
+
+    payload = {
+        "generated_at": _now_iso(),
+        "version": "2.0",
+        "market_context": market_ctx,
+        "summary": {
+            "total_active": len(signals),
+            "tier1_count": tier1,
+            "tier2_count": tier2,
+            "tier3_count": tier3,
+            "closed_total": track["total_closed"],
+            "win_rate": track["win_rate"],
+            "total_pnl_pct": total_pnl_pct,
+            "best_strategy": track.get("best_strategy"),
+            "best_strategy_wr": track.get("best_strategy_wr"),
+        },
+        "signals": signals,
+        "track_record": track,
+    }
+
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    with open(PREMIUM_SIGNALS_PATH, "w") as f:
+        json.dump(payload, f, indent=2)
+
+    print(f"[WRITE] {PREMIUM_SIGNALS_PATH.name}  "
+          f"({len(signals)} signals: {tier1} HIGH / {tier2} MED / {tier3} WATCH)")
+    return PREMIUM_SIGNALS_PATH
+
+
+# ---------------------------------------------------------------------------
+# 8. Discord webhook (optional)
+# ---------------------------------------------------------------------------
+
+def _load_last_discord_alerts() -> set[str]:
+    if LAST_DISCORD_ALERTS_PATH.exists():
+        try:
+            with open(LAST_DISCORD_ALERTS_PATH) as f:
+                return set(json.load(f))
+        except Exception:
+            pass
+    return set()
+
+
+def _save_last_discord_alerts(ids: set[str]):
+    with open(LAST_DISCORD_ALERTS_PATH, "w") as f:
+        json.dump(list(ids), f)
+
+
+def send_discord_alerts(signals: list[dict]):
+    """Send up to 5 new Tier-1 signals to Discord via webhook."""
+    webhook_url = os.environ.get("DISCORD_WEBHOOK_URL")
+    if not webhook_url:
+        return
+
+    tier1 = [s for s in signals if s.get("tier") == "HIGH"]
+    if not tier1:
+        return
+
+    sent_ids = _load_last_discord_alerts()
+    new_signals = [s for s in tier1 if s.get("id") not in sent_ids]
+    if not new_signals:
+        print("[DISCORD] No new Tier-1 signals to send.")
+        return
+
+    embeds = []
+    for sig in new_signals[:5]:
+        direction = sig.get("signal_type", "BUY")
+        color = 0x22c55e if direction == "BUY" else 0xef4444
+        embeds.append({
+            "title": f"{direction} {sig.get('symbol', '?')}",
+            "color": color,
+            "fields": [
+                {"name": "Entry", "value": f"${sig.get('entry_price', '?')}", "inline": True},
+                {"name": "TP", "value": f"${sig.get('take_profit', '?')}", "inline": True},
+                {"name": "SL", "value": f"${sig.get('stop_loss', '?')}", "inline": True},
+                {"name": "Confidence", "value": f"{(sig.get('confidence') or 0)*100:.0f}%", "inline": True},
+                {"name": "R:R", "value": f"{sig.get('risk_reward', '?'):.1f}", "inline": True},
+                {"name": "Reason", "value": str(sig.get("reason", ""))[:200], "inline": False},
+            ],
+            "footer": {"text": f"Alpha Engine v2.0 | {sig.get('strategy', '')}"},
+        })
+
+    try:
+        r = requests.post(
+            webhook_url,
+            json={"embeds": embeds},
+            timeout=HTTP_TIMEOUT,
+        )
+        r.raise_for_status()
+        newly_sent = {s.get("id", "") for s in new_signals[:5]}
+        sent_ids.update(newly_sent)
+        # Keep only last 200 IDs to avoid unbounded growth
+        if len(sent_ids) > 200:
+            sent_ids = set(list(sent_ids)[-200:])
+        _save_last_discord_alerts(sent_ids)
+        print(f"[DISCORD] Sent {len(embeds)} Tier-1 alerts.")
+    except Exception as e:
+        print(f"  [WARN] Discord webhook failed: {e}")
+
+
+# ---------------------------------------------------------------------------
+# 9. Summary printer
+# ---------------------------------------------------------------------------
+
+def print_summary(market_ctx: dict, signals: list[dict], track: dict):
+    """Print concise summary to stdout for GitHub Actions logs."""
+    print()
+    print("=" * 70)
+    print("  ALPHA ENGINE -- Production Scanner Summary")
+    print(f"  {_now_iso()}")
+    print("=" * 70)
+
+    # Market context
+    btc = market_ctx.get("btc_price")
+    eth = market_ctx.get("eth_price")
+    fg = market_ctx.get("fear_greed")
+    print(f"\n  Market:  BTC ${btc:,.2f}" if btc else "\n  Market:  BTC N/A", end="")
+    print(f" ({market_ctx.get('btc_24h_change', 0):+.1f}%)" if btc else "")
+    print(f"           ETH ${eth:,.2f}" if eth else "           ETH N/A", end="")
+    print(f" ({market_ctx.get('eth_24h_change', 0):+.1f}%)" if eth else "")
+    print(f"           F&G: {fg['value']} ({fg['label']})" if fg else "           F&G: N/A")
+    print(f"           Regime: {market_ctx.get('market_regime', '?')}")
+    dom = market_ctx.get("btc_dominance")
+    if dom:
+        print(f"           BTC Dominance: {dom:.1f}%")
+
+    # Signal counts
+    tier1 = sum(1 for s in signals if s.get("tier") == "HIGH")
+    tier2 = sum(1 for s in signals if s.get("tier") == "MEDIUM")
+    tier3 = sum(1 for s in signals if s.get("tier") == "WATCH")
+    print(f"\n  Signals: {len(signals)} active  "
+          f"({tier1} HIGH / {tier2} MEDIUM / {tier3} WATCH)")
+
+    # Top HIGH signals
+    high_signals = [s for s in signals if s.get("tier") == "HIGH"]
+    if high_signals:
+        print(f"\n  Top Tier-1 signals:")
+        for s in high_signals[:5]:
+            pnl = s.get("unrealized_pnl_pct", 0) or 0
+            print(f"    {s.get('signal_type','BUY'):4s} {s.get('symbol','?'):16s} "
+                  f"conf={s.get('confidence',0):.0%}  R:R={s.get('risk_reward',0):.1f}  "
+                  f"PnL={pnl*100:+.2f}%  [{s.get('strategy','')}]")
+
+    # Track record
+    wr = track.get("win_rate")
+    print(f"\n  Track Record: {track['total_closed']} closed  |  "
+          f"{'WR=' + f'{wr*100:.1f}%' if wr else 'accumulating'}  |  "
+          f"P&L=${track.get('total_pnl_dollar', 0):+,.2f}")
+
+    best = track.get("best_strategy")
+    if best:
+        print(f"  Best strategy: {best} "
+              f"(WR={track.get('best_strategy_wr', 0)*100:.1f}%)")
+
+    print("=" * 70)
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+def main():
+    start = time.time()
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+    # 1. Market context
+    market_ctx = fetch_market_context()
+
+    # 2. Full forward-validator cycle
+    perf = run_full_cycle()
+
+    # 3. Load resulting JSON
+    active = load_active_picks()
+    closed = load_closed_picks()
+    if not perf:
+        perf = load_strategy_performance()
+
+    # 4. Enrich with live Binance prices
+    active = enrich_picks(active)
+
+    # 5. Assign confidence tiers
+    active = assign_tiers(active)
+
+    # 6. Build track record
+    track = build_track_record(closed, perf)
+
+    # 7. Write premium_signals.json
+    write_premium_signals(market_ctx, active, track)
+
+    # 8. Discord alerts (optional)
+    send_discord_alerts(active)
+
+    # 9. Print summary
+    print_summary(market_ctx, active, track)
+
+    elapsed = time.time() - start
+    print(f"\nProduction scanner completed in {elapsed:.1f}s")
+
+
+if __name__ == "__main__":
+    main()
