@@ -3,10 +3,18 @@ import { test, expect } from '@playwright/test';
 /**
  * MOVIESHOWS3 Remote Tests
  * API health, CORS, page load, browse panel, video playback,
- * fast scrolling, filtering, and user interaction edge cases
+ * fast scrolling, filtering, performance, and user interaction edge cases
  */
 
 const PRIMARY = 'https://findtorontoevents.ca';
+
+// Helper: wait for movies to render (reliable across all browsers/workers)
+async function waitForMovies(page: any) {
+  await page.waitForFunction(
+    () => document.querySelectorAll('.video-card').length > 100,
+    { timeout: 45000 }
+  );
+}
 
 // ── API Health — findtorontoevents.ca ───────────────────────────────
 
@@ -71,12 +79,12 @@ test.describe('MS3 API — torontoevent', () => {
 // ── Page Load Tests ─────────────────────────────────────────────────
 
 test.describe('MS3 Page Load', () => {
-  test('loads movies from database (not motivational fallback)', async ({ page }) => {
+  test('loads movies from database (not motivational fallback)', { timeout: 60000 }, async ({ page }) => {
     const logs: string[] = [];
     page.on('console', msg => logs.push(msg.text()));
 
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForTimeout(10000);
+    await waitForMovies(page);
 
     const fallback = logs.find(m => m.includes('motivational videos as fallback'));
     expect(fallback).toBeUndefined();
@@ -84,13 +92,13 @@ test.describe('MS3 Page Load', () => {
     expect(loaded).toBeDefined();
   });
 
-  test('no postMessage about:blank errors', async ({ page }) => {
+  test('no postMessage about:blank errors', { timeout: 60000 }, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', err => errors.push(err.message));
     page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
 
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(10000);
+    await waitForMovies(page);
 
     const postMsgErrors = errors.filter(e =>
       e.includes('postMessage') || e.includes("Invalid target origin 'about:'")
@@ -98,12 +106,12 @@ test.describe('MS3 Page Load', () => {
     expect(postMsgErrors).toHaveLength(0);
   });
 
-  test('no CORS or JSON parsing errors', async ({ page }) => {
+  test('no CORS or JSON parsing errors', { timeout: 60000 }, async ({ page }) => {
     const errors: string[] = [];
     page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
 
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(10000);
+    await waitForMovies(page);
 
     const critical = errors.filter(e =>
       e.includes('CORS') || e.includes('*, *') || e.includes('not valid JSON') || e.includes('Unexpected token')
@@ -111,9 +119,9 @@ test.describe('MS3 Page Load', () => {
     expect(critical).toHaveLength(0);
   });
 
-  test('video cards are rendered', async ({ page }) => {
+  test('video cards are rendered', { timeout: 60000 }, async ({ page }) => {
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(10000);
+    await waitForMovies(page);
     const cardCount = await page.locator('.video-card').count();
     expect(cardCount).toBeGreaterThan(100);
   });
@@ -122,9 +130,9 @@ test.describe('MS3 Page Load', () => {
 // ── Browse Panel Tests ──────────────────────────────────────────────
 
 test.describe('MS3 Browse Panel', () => {
-  test('opens as side drawer (not fullscreen)', async ({ page }) => {
+  test('opens as side drawer (not fullscreen)', { timeout: 60000 }, async ({ page }) => {
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(10000);
+    await waitForMovies(page);
 
     await page.locator('[onclick*="toggleBrowse"]').first().click();
     await page.waitForTimeout(500);
@@ -136,9 +144,9 @@ test.describe('MS3 Browse Panel', () => {
     expect(box!.width).toBeLessThan(600);
   });
 
-  test('backdrop blocks clicks to video', async ({ page }) => {
+  test('backdrop blocks clicks to video', { timeout: 60000 }, async ({ page }) => {
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(10000);
+    await waitForMovies(page);
 
     await page.locator('[onclick*="toggleBrowse"]').first().click();
     await page.waitForTimeout(500);
@@ -147,9 +155,9 @@ test.describe('MS3 Browse Panel', () => {
     await expect(backdrop).toHaveClass(/active/);
   });
 
-  test('closing removes panel and backdrop', async ({ page }) => {
+  test('closing removes panel and backdrop', { timeout: 60000 }, async ({ page }) => {
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(10000);
+    await waitForMovies(page);
 
     const btn = page.locator('[onclick*="toggleBrowse"]').first();
     await btn.click();
@@ -166,8 +174,7 @@ test.describe('MS3 Browse Panel', () => {
 
   test('search filters movies by title', { timeout: 60000 }, async ({ page }) => {
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    // Wait for movies to load (lazy loading means page ready faster, but API data still needed)
-    await page.waitForFunction(() => document.querySelectorAll('.video-card').length > 100, { timeout: 30000 });
+    await waitForMovies(page);
 
     await page.locator('[onclick*="toggleBrowse"]').first().click();
     await page.waitForTimeout(500);
@@ -183,7 +190,7 @@ test.describe('MS3 Browse Panel', () => {
     page.on('console', msg => logs.push(msg.text()));
 
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => document.querySelectorAll('.video-card').length > 100, { timeout: 30000 });
+    await waitForMovies(page);
 
     await page.locator('[onclick*="toggleBrowse"]').first().click();
     await page.waitForTimeout(500);
@@ -199,12 +206,12 @@ test.describe('MS3 Browse Panel', () => {
     }
   });
 
-  test('video pauses when opening browse (no postMessage errors)', async ({ page }) => {
+  test('video pauses when opening browse (no postMessage errors)', { timeout: 60000 }, async ({ page }) => {
     const errors: string[] = [];
     page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
 
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(5000);
+    await waitForMovies(page);
 
     await page.locator('[onclick*="toggleBrowse"]').first().click();
     await page.waitForTimeout(1000);
@@ -217,9 +224,9 @@ test.describe('MS3 Browse Panel', () => {
 // ── 2026 Filtering ──────────────────────────────────────────────────
 
 test.describe('MS3 2026 Filtering', () => {
-  test('search for 2026 titles finds them', async ({ page }) => {
+  test('search for 2026 titles finds them', { timeout: 60000 }, async ({ page }) => {
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(10000);
+    await waitForMovies(page);
 
     await page.locator('[onclick*="toggleBrowse"]').first().click();
     await page.waitForTimeout(500);
@@ -230,9 +237,9 @@ test.describe('MS3 2026 Filtering', () => {
     expect(await page.locator('[onclick*="playMovieFromBrowse"]').count()).toBeGreaterThan(0);
   });
 
-  test('fresh section shows recent releases', async ({ page }) => {
+  test('fresh section shows recent releases', { timeout: 60000 }, async ({ page }) => {
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(10000);
+    await waitForMovies(page);
 
     await page.locator('[onclick*="toggleBrowse"]').first().click();
     await page.waitForTimeout(1000);
@@ -247,12 +254,12 @@ test.describe('MS3 2026 Filtering', () => {
 // ── Video Playback Edge Cases ───────────────────────────────────────
 
 test.describe('MS3 Video Edge Cases', () => {
-  test('fast scrolling does not cause errors', async ({ page }) => {
+  test('fast scrolling does not cause errors', { timeout: 60000 }, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', err => errors.push(err.message));
 
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(6000);
+    await waitForMovies(page);
 
     const container = page.locator('#container');
     for (let i = 0; i < 10; i++) {
@@ -269,7 +276,7 @@ test.describe('MS3 Video Edge Cases', () => {
 
   test('double-click same video does not black screen', { timeout: 60000 }, async ({ page }) => {
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => document.querySelectorAll('.video-card').length > 100, { timeout: 30000 });
+    await waitForMovies(page);
 
     const btn = page.locator('[onclick*="toggleBrowse"]').first();
     await btn.click();
@@ -286,19 +293,16 @@ test.describe('MS3 Video Edge Cases', () => {
       await page.waitForTimeout(2000);
 
       // With lazy loading + queue swaps, verify no JS errors and page isn't blank
-      // The card may have been swapped by the queue system, so just check the page is healthy
       const pageState = await page.evaluate(() => {
         const idx = (window as any)._currentlyPlaying;
         const cards = document.querySelectorAll('.video-card');
         const hasCards = cards.length > 100;
-        // Check that the page isn't showing a black/blank screen
         const container = document.getElementById('container');
         const containerHasContent = container && container.children.length > 0;
         return { playing: idx, hasCards, containerHasContent };
       });
       expect(pageState.hasCards).toBe(true);
       expect(pageState.containerHasContent).toBe(true);
-      // _currentlyPlaying should be set (video is playing)
       expect(pageState.playing).not.toBeNull();
     }
   });
@@ -308,7 +312,7 @@ test.describe('MS3 Video Edge Cases', () => {
     page.on('pageerror', err => errors.push(err.message));
 
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(8000);
+    await waitForMovies(page);
 
     await page.locator('[onclick*="toggleBrowse"]').first().click();
     await page.waitForTimeout(500);
@@ -329,7 +333,7 @@ test.describe('MS3 Video Edge Cases', () => {
     page.on('pageerror', err => errors.push(err.message));
 
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(10000);
+    await waitForMovies(page);
 
     await page.locator('[onclick*="toggleBrowse"]').first().click();
     await page.waitForTimeout(500);
@@ -354,9 +358,7 @@ test.describe('MS3 Video Edge Cases', () => {
 // ── Cross-Domain ────────────────────────────────────────────────────
 
 test.describe('MS3 Cross-Domain', () => {
-  test('torontoevent.net loads MOVIESHOWS3 page', async ({ page }) => {
-    // GoDaddy has no local DB — relies on cross-origin fetch to findtorontoevents.ca
-    // This test verifies the page loads and cross-origin CORS works
+  test('torontoevent.net loads MOVIESHOWS3 page', { timeout: 60000 }, async ({ page }) => {
     const logs: string[] = [];
     page.on('console', msg => logs.push(msg.text()));
 
@@ -366,18 +368,15 @@ test.describe('MS3 Cross-Domain', () => {
     expect(resp?.status()).toBe(200);
     await page.waitForTimeout(15000);
 
-    // Check for CORS errors (the fix we deployed)
     const corsErrors = logs.filter(m => m.includes('*, *') || m.includes('CORS'));
     expect(corsErrors).toHaveLength(0);
 
-    // Either it loaded from cross-origin OR it fell back (acceptable if GoDaddy blocks it)
     const loaded = logs.find(m => m.includes('Loaded') && m.includes('movies'));
     const fallback = logs.find(m => m.includes('motivational videos as fallback'));
-    // At least one outcome should happen (page didn't crash)
     expect(loaded || fallback).toBeTruthy();
   });
 
-  test('tdotevent.ca loads from database', async ({ page }) => {
+  test('tdotevent.ca loads from database', { timeout: 60000 }, async ({ page }) => {
     const logs: string[] = [];
     page.on('console', msg => logs.push(msg.text()));
 
@@ -394,9 +393,9 @@ test.describe('MS3 Cross-Domain', () => {
 // ── Mute Overlay ────────────────────────────────────────────────────
 
 test.describe('MS3 Mute Overlay', () => {
-  test('mute overlay z-index >= 150 (above browse panel)', async ({ page }) => {
+  test('mute overlay z-index >= 150 (above browse panel)', { timeout: 60000 }, async ({ page }) => {
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(5000);
+    await waitForMovies(page);
 
     const zIndex = await page.evaluate(() => {
       const el = document.querySelector('.mute-overlay') as HTMLElement;
@@ -414,7 +413,7 @@ test.describe('MS3 Mute Overlay', () => {
 test.describe('MS3 Performance', () => {
   test('lazy loading: only 1 active iframe on initial load', { timeout: 60000 }, async ({ page }) => {
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => document.querySelectorAll('.video-card').length > 100, { timeout: 30000 });
+    await waitForMovies(page);
 
     const stats = await page.evaluate(() => {
       const allIframes = document.querySelectorAll('.video-card iframe');
@@ -429,11 +428,8 @@ test.describe('MS3 Performance', () => {
       return { total: allIframes.length, activeCount, blankCount, posterCount };
     });
 
-    // Only 1 iframe should be actively loaded (the first/currently playing card)
     expect(stats.activeCount).toBeLessThanOrEqual(2);
-    // Most iframes should be blank (lazy)
     expect(stats.blankCount).toBeGreaterThan(100);
-    // Poster images should exist for lazy cards
     expect(stats.posterCount).toBeGreaterThan(100);
   });
 
@@ -441,11 +437,9 @@ test.describe('MS3 Performance', () => {
     const startTime = Date.now();
 
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => document.querySelectorAll('.video-card').length > 100, { timeout: 30000 });
+    await waitForMovies(page);
 
     const loadTime = Date.now() - startTime;
-
-    // Page should be interactive within 15 seconds even with 3000+ movies
     expect(loadTime).toBeLessThan(15000);
 
     const cardCount = await page.locator('.video-card').count();
@@ -454,29 +448,22 @@ test.describe('MS3 Performance', () => {
 
   test('DOM node count stays reasonable', { timeout: 60000 }, async ({ page }) => {
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => document.querySelectorAll('.video-card').length > 100, { timeout: 30000 });
+    await waitForMovies(page);
 
     const nodeCount = await page.evaluate(() => document.querySelectorAll('*').length);
-
-    // With 3500+ cards, DOM count should be manageable
-    // Before lazy loading: ~25000+ nodes (all iframes loaded)
-    // After lazy loading: similar node count but far less network/memory usage
-    // We just verify it doesn't explode beyond reason
     expect(nodeCount).toBeLessThan(100000);
   });
 
   test('scrolling activates lazy iframe and deactivates previous', { timeout: 90000 }, async ({ page }) => {
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => document.querySelectorAll('.video-card').length > 100, { timeout: 30000 });
+    await waitForMovies(page);
 
-    // Record initial state
     const initialActive = await page.evaluate(() => {
       return Array.from(document.querySelectorAll('.video-card iframe'))
         .filter(f => (f as HTMLIFrameElement).src.includes('youtube.com')).length;
     });
     expect(initialActive).toBeLessThanOrEqual(2);
 
-    // Scroll down several cards
     const container = page.locator('#container');
     for (let i = 0; i < 5; i++) {
       await container.evaluate((el) => el.scrollBy(0, 1080));
@@ -484,8 +471,6 @@ test.describe('MS3 Performance', () => {
     }
     await page.waitForTimeout(3000);
 
-    // After scrolling, there should still be only 1-2 active iframes
-    // (the currently visible one, maybe 1 transitioning)
     const afterScrollActive = await page.evaluate(() => {
       return Array.from(document.querySelectorAll('.video-card iframe'))
         .filter(f => {
@@ -495,7 +480,6 @@ test.describe('MS3 Performance', () => {
     });
     expect(afterScrollActive).toBeLessThanOrEqual(3);
 
-    // The first card should now be deactivated (poster should be visible again)
     const firstCardState = await page.evaluate(() => {
       const firstCard = document.querySelector('.video-card[data-index="0"]');
       if (!firstCard) return { poster: false, iframeSrc: 'no-card' };
@@ -506,17 +490,14 @@ test.describe('MS3 Performance', () => {
         iframeSrc: iframe ? iframe.src : 'no-iframe'
       };
     });
-    // After scrolling away, card 0 should be deactivated
-    // (poster visible OR iframe set to about:blank)
     const isDeactivated = firstCardState.poster || firstCardState.iframeSrc === 'about:blank';
     expect(isDeactivated).toBe(true);
   });
 
   test('no memory-heavy YouTube iframes for off-screen cards', { timeout: 60000 }, async ({ page }) => {
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => document.querySelectorAll('.video-card').length > 100, { timeout: 30000 });
+    await waitForMovies(page);
 
-    // Check cards far down the list — they should all have about:blank iframes
     const farCardStats = await page.evaluate(() => {
       const results: { index: number; src: string; hasPoster: boolean }[] = [];
       for (let i = 50; i < 60; i++) {
@@ -534,7 +515,6 @@ test.describe('MS3 Performance', () => {
       return results;
     });
 
-    // All far-off cards should have blank iframes and poster images
     for (const card of farCardStats) {
       expect(card.src).toBe('about:blank');
       expect(card.hasPoster).toBe(true);
@@ -546,9 +526,8 @@ test.describe('MS3 Performance', () => {
     page.on('pageerror', err => errors.push(err.message));
 
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => document.querySelectorAll('.video-card').length > 100, { timeout: 30000 });
+    await waitForMovies(page);
 
-    // Rapid scroll — simulates fast flicking
     const container = page.locator('#container');
     for (let i = 0; i < 20; i++) {
       await container.evaluate((el) => el.scrollBy(0, 1080));
@@ -564,10 +543,8 @@ test.describe('MS3 Performance', () => {
         }).length;
     });
 
-    // Even after rapid scrolling, should not have many active iframes
     expect(activeIframes).toBeLessThanOrEqual(3);
 
-    // No JS crashes
     const critical = errors.filter(e =>
       e.includes('Cannot read') || e.includes('is not a function')
     );
@@ -576,13 +553,13 @@ test.describe('MS3 Performance', () => {
 
   test('poster images use correct YouTube thumbnail URLs', { timeout: 60000 }, async ({ page }) => {
     await page.goto(`${PRIMARY}/MOVIESHOWS3/`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => document.querySelectorAll('.video-card').length > 100, { timeout: 30000 });
+    await waitForMovies(page);
 
     const posterStats = await page.evaluate(() => {
       const posters = document.querySelectorAll('.video-poster') as NodeListOf<HTMLImageElement>;
       let ytThumbnails = 0;
       let broken = 0;
-      let total = Math.min(posters.length, 50); // Check first 50
+      let total = Math.min(posters.length, 50);
       for (let i = 0; i < total; i++) {
         const src = posters[i].src;
         if (src.includes('img.youtube.com') || src.includes('i.ytimg.com')) ytThumbnails++;
@@ -591,7 +568,6 @@ test.describe('MS3 Performance', () => {
       return { total, ytThumbnails, broken };
     });
 
-    // Most posters should point to YouTube thumbnail URLs
     expect(posterStats.ytThumbnails).toBeGreaterThan(posterStats.total * 0.8);
     expect(posterStats.broken).toBe(0);
   });
