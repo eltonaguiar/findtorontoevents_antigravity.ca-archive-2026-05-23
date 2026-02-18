@@ -1,6 +1,6 @@
 <?php
 /**
- * Simple movies API - returns movies with trailers
+ * Movies API - returns movies with trailers + streaming providers
  */
 // Suppress HTML error output — always return clean JSON
 error_reporting(0);
@@ -39,6 +39,7 @@ try {
         throw new Exception('Database connection failed — check db-config.php credentials');
     }
 
+    // Main query: movies + trailers + thumbnails
     $stmt = $pdo->query("
         (SELECT
             m.id,
@@ -76,6 +77,36 @@ try {
     ");
 
     $movies = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // Fetch streaming providers (if table exists)
+    $providers = array();
+    try {
+        $provStmt = $pdo->query("
+            SELECT movie_id, provider_name, provider_logo
+            FROM streaming_providers
+            ORDER BY movie_id, provider_name
+        ");
+        $provRows = $provStmt->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($provRows as $row) {
+            $mid = $row['movie_id'];
+            if (!isset($providers[$mid])) {
+                $providers[$mid] = array();
+            }
+            $providers[$mid][] = array(
+                'name' => $row['provider_name'],
+                'logo' => $row['provider_logo']
+            );
+        }
+    } catch (Exception $e2) {
+        // streaming_providers table may not exist yet — continue without it
+    }
+
+    // Merge providers into movie data
+    foreach ($movies as &$movie) {
+        $mid = $movie['id'];
+        $movie['providers'] = isset($providers[$mid]) ? $providers[$mid] : array();
+    }
+    unset($movie);
 
     echo json_encode(array(
         'success' => true,

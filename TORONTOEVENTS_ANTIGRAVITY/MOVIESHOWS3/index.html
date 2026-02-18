@@ -1176,35 +1176,28 @@
         }
         .user-dropdown-item:hover { background: rgba(255, 255, 255, 0.1); }
 
-        /* Mute Overlay Modal */
+        /* Mute Overlay — compact toast at top-center, auto-dismisses */
         .mute-overlay {
             position: fixed;
-            top: 50%;
+            top: 70px;
             left: 50%;
-            transform: translate(-50%, -50%);
-            z-index: 150;
-            background: rgba(0, 0, 0, 0.85);
+            transform: translateX(-50%);
+            z-index: 200;
+            background: rgba(0, 0, 0, 0.9);
             backdrop-filter: blur(20px);
-            border: 2px solid #ff4444;
-            border-radius: 24px;
-            padding: 40px;
+            border: 1px solid rgba(255, 68, 68, 0.6);
+            border-radius: 16px;
+            padding: 16px 28px;
             text-align: center;
-            max-width: 400px;
-            width: 90%;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-            animation: fadeIn 0.3s ease-out;
+            max-width: 360px;
+            width: auto;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            animation: muteToastIn 0.4s ease-out;
         }
 
-        @keyframes fadeIn {
-            from {
-                opacity: 0;
-                transform: translate(-50%, -45%);
-            }
-
-            to {
-                opacity: 1;
-                transform: translate(-50%, -50%);
-            }
+        @keyframes muteToastIn {
+            from { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+            to { opacity: 1; transform: translateX(-50%) translateY(0); }
         }
 
         .mute-overlay.hidden {
@@ -1212,29 +1205,29 @@
         }
 
         .mute-icon {
-            font-size: 64px;
-            margin-bottom: 20px;
+            font-size: 32px;
+            margin-bottom: 8px;
         }
 
         .mute-heading {
-            font-size: 28px;
+            font-size: 18px;
             font-weight: 700;
             color: white;
-            margin-bottom: 24px;
+            margin-bottom: 12px;
         }
 
         .enable-sound-btn {
             background: linear-gradient(135deg, #ff4444 0%, #ff6b6b 100%);
             color: white;
             border: none;
-            padding: 18px 40px;
+            padding: 12px 28px;
             border-radius: 50px;
-            font-size: 18px;
+            font-size: 15px;
             font-weight: 700;
             cursor: pointer;
             transition: all 0.3s;
             width: 100%;
-            margin-bottom: 16px;
+            margin-bottom: 8px;
             text-transform: uppercase;
             box-shadow: 0 4px 20px rgba(255, 68, 68, 0.4);
         }
@@ -1249,42 +1242,52 @@
         }
 
         .keyboard-hint {
-            color: rgba(255, 255, 255, 0.7);
-            font-size: 14px;
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 12px;
         }
 
         .keyboard-hint kbd {
             background: rgba(255, 255, 255, 0.2);
             border: 1px solid rgba(255, 255, 255, 0.3);
             border-radius: 4px;
-            padding: 2px 8px;
+            padding: 1px 6px;
             font-family: monospace;
             font-weight: 600;
             color: white;
         }
 
-        /* Persistent Bottom-Left Unmute Button */
+        /* Persistent Unmute Button — top bar, next to browse/queue */
         .persistent-unmute-btn {
             position: fixed;
-            bottom: 20px;
-            left: 20px;
-            z-index: 150;
-            background: #ff4444;
+            top: 16px;
+            right: 80px;
+            z-index: 200;
+            background: linear-gradient(135deg, #ff4444 0%, #ff6b6b 100%);
             color: white;
             border: none;
-            padding: 12px 24px;
+            padding: 10px 20px;
             border-radius: 50px;
-            font-size: 16px;
-            font-weight: 600;
+            font-size: 15px;
+            font-weight: 700;
             cursor: pointer;
             transition: all 0.3s;
-            box-shadow: 0 4px 20px rgba(255, 68, 68, 0.4);
+            box-shadow: 0 4px 20px rgba(255, 68, 68, 0.5);
+            animation: unmutePulse 2s ease-in-out infinite;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        @keyframes unmutePulse {
+            0%, 100% { box-shadow: 0 4px 20px rgba(255, 68, 68, 0.5); }
+            50% { box-shadow: 0 4px 30px rgba(255, 68, 68, 0.8); }
         }
 
         .persistent-unmute-btn:hover {
-            background: #ff6b6b;
+            background: linear-gradient(135deg, #ff6b6b 0%, #ff8888 100%);
             transform: translateY(-2px);
-            box-shadow: 0 6px 30px rgba(255, 68, 68, 0.6);
+            box-shadow: 0 6px 30px rgba(255, 68, 68, 0.7);
+            animation: none;
         }
 
         .persistent-unmute-btn:active {
@@ -1293,6 +1296,15 @@
 
         .persistent-unmute-btn.hidden {
             display: none;
+        }
+
+        .persistent-unmute-btn .unmute-key-hint {
+            background: rgba(255,255,255,0.25);
+            border-radius: 4px;
+            padding: 1px 6px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-left: 4px;
         }
 
         /* Menu Divider */
@@ -1429,6 +1441,117 @@
         @keyframes nowPlayingPulse {
             0%, 100% { opacity: 1; }
             50% { opacity: 0.7; }
+        }
+
+        /* Streaming Provider Badges */
+        .provider-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+        .provider-badge img {
+            width: 14px;
+            height: 14px;
+            border-radius: 3px;
+        }
+        .provider-netflix {
+            background: linear-gradient(135deg, #e50914, #b81d24);
+            color: white;
+        }
+        .provider-disney {
+            background: linear-gradient(135deg, #113ccf, #0e2299);
+            color: white;
+        }
+        .provider-prime {
+            background: linear-gradient(135deg, #00a8e1, #0073a8);
+            color: white;
+        }
+        .provider-apple {
+            background: linear-gradient(135deg, #555, #333);
+            color: white;
+        }
+        .provider-hbo {
+            background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+            color: white;
+        }
+        .provider-hulu {
+            background: linear-gradient(135deg, #1ce783, #12a85c);
+            color: white;
+        }
+        .provider-paramount {
+            background: linear-gradient(135deg, #0064ff, #0044cc);
+            color: white;
+        }
+        .provider-peacock {
+            background: linear-gradient(135deg, #f6a623, #e08e0a);
+            color: white;
+        }
+        .provider-default {
+            background: rgba(255,255,255,0.15);
+            border: 1px solid rgba(255,255,255,0.25);
+            color: rgba(255,255,255,0.9);
+        }
+
+        /* Provider filter toast notification */
+        .provider-toast {
+            position: fixed;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            z-index: 300;
+            background: rgba(0,0,0,0.92);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 16px;
+            padding: 16px 24px;
+            text-align: center;
+            color: white;
+            font-size: 14px;
+            max-width: 380px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+            opacity: 0;
+            transition: opacity 0.3s, transform 0.3s;
+            pointer-events: none;
+        }
+        .provider-toast.visible {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+            pointer-events: auto;
+        }
+        .provider-toast-title {
+            font-weight: 700;
+            font-size: 16px;
+            margin-bottom: 8px;
+        }
+        .provider-toast-actions {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin-top: 12px;
+        }
+        .provider-toast-btn {
+            padding: 8px 20px;
+            border-radius: 50px;
+            border: none;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .provider-toast-btn.primary {
+            background: linear-gradient(135deg, #e50914, #b81d24);
+            color: white;
+        }
+        .provider-toast-btn.secondary {
+            background: rgba(255,255,255,0.15);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.3);
         }
 
         /* Motivational Video Styles */
@@ -1900,10 +2023,20 @@
         <div class="keyboard-hint">or press <kbd>M</kbd> key</div>
     </div>
 
-    <!-- Persistent Bottom-Left Unmute Button -->
+    <!-- Persistent Top-Right Unmute Button -->
     <button class="persistent-unmute-btn hidden" id="persistentUnmuteBtn" onclick="enableSound()">
-        🔇 Click to Unmute
+        🔇 Unmute <span class="unmute-key-hint">M</span>
     </button>
+
+    <!-- Provider Filter Toast -->
+    <div class="provider-toast" id="providerToast">
+        <div class="provider-toast-title" id="providerToastTitle">Show only Netflix trailers?</div>
+        <div id="providerToastMsg">Filter results to show only titles available on this platform</div>
+        <div class="provider-toast-actions">
+            <button class="provider-toast-btn primary" id="providerToastYes" onclick="confirmProviderFilter()">Yes, filter</button>
+            <button class="provider-toast-btn secondary" onclick="dismissProviderToast()">Cancel</button>
+        </div>
+    </div>
 
     <!-- Hamburger Menu -->
     <button class="hamburger-btn" onclick="toggleMenu()">
@@ -2088,6 +2221,14 @@
                     <div class="filter-label">Genre</div>
                     <div class="filter-buttons" id="genreFilters">
                         <button class="filter-chip active" data-genre="all" onclick="setGenreFilter('all')">All</button>
+                    </div>
+                </div>
+
+                <!-- Streaming Platform Filter -->
+                <div class="filter-section" id="providerFilterSection" style="display:none;">
+                    <div class="filter-label">Streaming Platform</div>
+                    <div class="filter-buttons" id="providerFilters">
+                        <button class="filter-chip active" data-provider="all" onclick="setProviderFilter('all')">All</button>
                     </div>
                 </div>
 
@@ -2832,7 +2973,8 @@
             genre: 'all',
             lang: 'all',
             yearFrom: null,
-            yearTo: null
+            yearTo: null,
+            provider: 'all'
         };
         let browseFilteredMovies = [];
 
@@ -3518,6 +3660,17 @@
                 });
             }
 
+            // Apply streaming provider filter
+            if (browseFilters.provider !== 'all') {
+                var prov = browseFilters.provider.toLowerCase();
+                results = results.filter(function(m) {
+                    if (!m.providers || m.providers.length === 0) return false;
+                    return m.providers.some(function(p) {
+                        return p.name.toLowerCase().includes(prov);
+                    });
+                });
+            }
+
             browseFilteredMovies = results;
             renderBrowseGrid();
 
@@ -3554,6 +3707,109 @@
         function clearSearch() {
             document.getElementById('browseSearchInput').value = '';
             applyBrowseFilters();
+        }
+
+        // ── Streaming Provider Filter ──────────────────────────────
+        var _pendingProviderFilter = null;
+
+        function setProviderFilter(provider) {
+            if (provider === 'all') {
+                browseFilters.provider = 'all';
+                document.querySelectorAll('[data-provider]').forEach(function(btn) { btn.classList.remove('active'); });
+                document.querySelector('[data-provider="all"]').classList.add('active');
+                applyBrowseFilters();
+                return;
+            }
+            // Show toast asking to confirm
+            _pendingProviderFilter = provider;
+            var toast = document.getElementById('providerToast');
+            document.getElementById('providerToastTitle').textContent = 'Show only ' + provider + ' trailers?';
+            document.getElementById('providerToastMsg').textContent = 'Filter results to show only titles available on ' + provider;
+            toast.classList.add('visible');
+        }
+
+        function confirmProviderFilter() {
+            if (!_pendingProviderFilter) return;
+            browseFilters.provider = _pendingProviderFilter;
+            document.querySelectorAll('[data-provider]').forEach(function(btn) { btn.classList.remove('active'); });
+            var target = document.querySelector('[data-provider="' + _pendingProviderFilter + '"]');
+            if (target) target.classList.add('active');
+            dismissProviderToast();
+            applyBrowseFilters();
+            _pendingProviderFilter = null;
+        }
+
+        function dismissProviderToast() {
+            document.getElementById('providerToast').classList.remove('visible');
+            _pendingProviderFilter = null;
+        }
+
+        function getProviderCssClass(name) {
+            var n = (name || '').toLowerCase();
+            if (n.includes('netflix')) return 'provider-netflix';
+            if (n.includes('disney')) return 'provider-disney';
+            if (n.includes('prime') || n.includes('amazon')) return 'provider-prime';
+            if (n.includes('apple')) return 'provider-apple';
+            if (n.includes('hbo') || n.includes('max')) return 'provider-hbo';
+            if (n.includes('hulu')) return 'provider-hulu';
+            if (n.includes('paramount')) return 'provider-paramount';
+            if (n.includes('peacock')) return 'provider-peacock';
+            return 'provider-default';
+        }
+
+        function buildProviderBadges(providers) {
+            if (!providers || providers.length === 0) return '';
+            var html = '';
+            // Show up to 3 provider badges
+            var shown = providers.slice(0, 3);
+            shown.forEach(function(p) {
+                var cls = getProviderCssClass(p.name);
+                var logoImg = p.logo ? '<img src="' + p.logo + '" alt="" onerror="this.style.display=\'none\'">' : '';
+                html += '<span class="provider-badge ' + cls + '">' + logoImg + escapeHtml(p.name) + '</span>';
+            });
+            if (providers.length > 3) {
+                html += '<span class="provider-badge provider-default">+' + (providers.length - 3) + '</span>';
+            }
+            return html;
+        }
+
+        function populateProviderFilters(movies) {
+            var counts = {};
+            movies.forEach(function(m) {
+                if (!m.providers) return;
+                m.providers.forEach(function(p) {
+                    var name = p.name;
+                    counts[name] = (counts[name] || 0) + 1;
+                });
+            });
+            // Sort by count descending
+            var sorted = Object.keys(counts).sort(function(a, b) { return counts[b] - counts[a]; });
+            var container = document.getElementById('providerFilters');
+            var section = document.getElementById('providerFilterSection');
+            if (sorted.length === 0) {
+                if (section) section.style.display = 'none';
+                return;
+            }
+            if (section) section.style.display = '';
+            // Keep the "All" button, add provider chips
+            container.innerHTML = '<button class="filter-chip active" data-provider="all" onclick="setProviderFilter(\'all\')">All</button>';
+            // Show top 10 providers
+            sorted.slice(0, 10).forEach(function(name) {
+                var cls = getProviderCssClass(name);
+                var safeN = name.replace(/'/g, "\\'");
+                var btn = document.createElement('button');
+                btn.className = 'filter-chip';
+                btn.setAttribute('data-provider', name);
+                btn.onclick = function() { setProviderFilter(name); };
+                btn.style.borderColor = cls.includes('netflix') ? 'rgba(229,9,20,0.5)' :
+                    cls.includes('disney') ? 'rgba(17,60,207,0.5)' :
+                    cls.includes('prime') ? 'rgba(0,168,225,0.5)' :
+                    cls.includes('hbo') ? 'rgba(139,92,246,0.5)' :
+                    cls.includes('hulu') ? 'rgba(28,231,131,0.5)' :
+                    'rgba(255,255,255,0.3)';
+                btn.textContent = name + ' (' + counts[name] + ')';
+                container.appendChild(btn);
+            });
         }
 
         function addToQueueFromBrowseFiltered(movieId) {
@@ -4145,6 +4401,9 @@
                 document.getElementById('countComingSoon').textContent = allComingSoon.length;
                 document.getElementById('queueCount').textContent = myQueue.length;
 
+                // Populate streaming provider filter chips
+                populateProviderFilters(allMovies);
+
                 renderMovies(filteredMovies);
                 // Init alt trailer button for first video
                 setTimeout(updateAltTrailerButton, 1000);
@@ -4191,11 +4450,14 @@
 
             // If user previously enabled sound, unmute new videos and update UI
             if (userEnabledSound) {
-                const allIframes = document.querySelectorAll('#container iframe');
-                allIframes.forEach((iframe, idx) => {
+                var allNewIframes = document.querySelectorAll('#container iframe');
+                allNewIframes.forEach(function(iframe, idx) {
                     videoMuteStates[idx] = false;
-                    iframe.src = iframe.src.replace(/mute=1/, 'mute=0');
-                    const btn = iframe.parentElement.querySelector('.unmute-btn');
+                    // Update URL param so videos load unmuted
+                    if (iframe.src && iframe.src.includes('mute=1')) {
+                        iframe.src = iframe.src.replace(/mute=1/, 'mute=0');
+                    }
+                    var btn = iframe.parentElement ? iframe.parentElement.querySelector('.unmute-btn') : null;
                     if (btn) btn.textContent = '🔊';
                 });
             }
@@ -4240,6 +4502,10 @@
                     if (yr >= currentYr - 1 && yr <= currentYr) {
                         metaBadges += `<span class="now-playing-badge">NOW PLAYING</span>`;
                     }
+                }
+                // Streaming provider badges
+                if (movie.providers && movie.providers.length > 0) {
+                    metaBadges += buildProviderBadges(movie.providers);
                 }
             }
 
@@ -4330,18 +4596,33 @@
 
         function toggleMute(index) {
             // Toggle mute state for this specific video
-            const currentMuteState = videoMuteStates[index] !== undefined ? videoMuteStates[index] : true;
+            var currentMuteState = videoMuteStates[index] !== undefined ? videoMuteStates[index] : true;
             videoMuteStates[index] = !currentMuteState;
 
-            const btn = document.querySelector(`#player-${index}`).parentElement.querySelector('.unmute-btn');
-            btn.textContent = videoMuteStates[index] ? '🔇' : '🔊';
+            var playerEl = document.getElementById('player-' + index);
+            if (!playerEl) return;
+            var btn = playerEl.parentElement ? playerEl.parentElement.querySelector('.unmute-btn') : null;
+            if (btn) btn.textContent = videoMuteStates[index] ? '🔇' : '🔊';
 
-            // Update ONLY the current video's iframe
-            const iframe = document.getElementById(`player-${index}`);
-            if (iframe) {
-                const currentUrl = iframe.src;
-                iframe.src = currentUrl.replace(/mute=[01]/, `mute=${videoMuteStates[index] ? 1 : 0}`);
+            // Use YouTube postMessage API for instant mute/unmute (no reload)
+            try {
+                var cmd = videoMuteStates[index] ? 'mute' : 'unMute';
+                playerEl.contentWindow.postMessage(JSON.stringify({
+                    event: 'command', func: cmd, args: []
+                }), '*');
+                if (!videoMuteStates[index]) {
+                    playerEl.contentWindow.postMessage(JSON.stringify({
+                        event: 'command', func: 'setVolume', args: [80]
+                    }), '*');
+                }
+            } catch(e) {}
+            // Also update URL param for consistency
+            if (playerEl.src) {
+                playerEl.src = playerEl.src.replace(/mute=[01]/, 'mute=' + (videoMuteStates[index] ? '1' : '0'));
             }
+
+            // If user unmuted any video, mark global sound enabled
+            if (!videoMuteStates[index]) userEnabledSound = true;
 
             // Update overlay visibility
             updateMuteOverlay();
@@ -4351,18 +4632,26 @@
             // Mark that user wants sound globally (persists across category switches)
             userEnabledSound = true;
 
-            // Unmute all videos
-            const allIframes = document.querySelectorAll('iframe');
-            allIframes.forEach((iframe, index) => {
+            // Unmute all loaded videos using YouTube postMessage API (no reload)
+            var allIframes = document.querySelectorAll('#container iframe');
+            allIframes.forEach(function(iframe, index) {
                 videoMuteStates[index] = false;
-                const currentUrl = iframe.src;
-                iframe.src = currentUrl.replace(/mute=1/, 'mute=0');
-
-                // Update the unmute button for this video
-                const btn = iframe.parentElement.querySelector('.unmute-btn');
-                if (btn) {
-                    btn.textContent = '🔊';
+                try {
+                    // Use YouTube IFrame API postMessage to unmute without reloading
+                    iframe.contentWindow.postMessage(JSON.stringify({
+                        event: 'command', func: 'unMute', args: []
+                    }), '*');
+                    iframe.contentWindow.postMessage(JSON.stringify({
+                        event: 'command', func: 'setVolume', args: [80]
+                    }), '*');
+                } catch(e) {}
+                // Also update the URL param so future reloads stay unmuted
+                if (iframe.src && iframe.src.includes('mute=1')) {
+                    iframe.src = iframe.src.replace(/mute=1/, 'mute=0');
                 }
+                // Update the unmute button for this video
+                var btn = iframe.parentElement ? iframe.parentElement.querySelector('.unmute-btn') : null;
+                if (btn) btn.textContent = '🔊';
             });
 
             // Hide the mute overlay and persistent button
@@ -4371,9 +4660,16 @@
         }
 
         function showMuteOverlay() {
-            // Show the mute overlay modal
+            // Show the mute toast + persistent top button
             document.getElementById('muteOverlay').classList.remove('hidden');
             document.getElementById('persistentUnmuteBtn').classList.remove('hidden');
+            // Auto-dismiss the toast after 5 seconds (persistent button stays)
+            setTimeout(function() {
+                var overlay = document.getElementById('muteOverlay');
+                if (overlay && !overlay.classList.contains('hidden')) {
+                    overlay.classList.add('hidden');
+                }
+            }, 5000);
         }
 
         function updateMuteOverlay() {
