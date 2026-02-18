@@ -2969,41 +2969,180 @@
 
         // Client-side YouTube search via Piped API (CORS-enabled fallback)
         async function clientSideYouTubeSearch(query) {
+            // Try Piped API instances (CORS-friendly YouTube frontends)
+            // Full list from github.com/TeamPiped/Piped/wiki/Instances
             var pipedHosts = [
                 'https://pipedapi.kavin.rocks',
+                'https://pipedapi-libre.kavin.rocks',
                 'https://pipedapi.adminforge.de',
-                'https://api.piped.projectsegfault.com'
+                'https://pipedapi.leptons.xyz',
+                'https://piped-api.privacy.com.de',
+                'https://pipedapi.nosebs.ru',
+                'https://pipedapi.drgns.space',
+                'https://pipedapi.owo.si',
+                'https://piped-api.codespace.cz',
+                'https://pipedapi.reallyaweso.me',
+                'https://pipedapi.darkness.services',
+                'https://pipedapi.orangenet.cc'
             ];
-            for (var i = 0; i < pipedHosts.length; i++) {
+            // Shuffle array so we don't always hit the same server first
+            for (var s = pipedHosts.length - 1; s > 0; s--) {
+                var r = Math.floor(Math.random() * (s + 1));
+                var t = pipedHosts[s]; pipedHosts[s] = pipedHosts[r]; pipedHosts[r] = t;
+            }
+            // Try up to 5 instances (don't try all 12 to keep search fast)
+            for (var i = 0; i < Math.min(5, pipedHosts.length); i++) {
                 try {
-                    var resp = await fetch(pipedHosts[i] + '/search?q=' + encodeURIComponent(query) + '&filter=videos', { signal: AbortSignal.timeout(8000) });
+                    console.log('[freestyle] Trying Piped: ' + pipedHosts[i]);
+                    var resp = await fetch(pipedHosts[i] + '/search?q=' + encodeURIComponent(query) + '&filter=videos', { signal: AbortSignal.timeout(5000) });
+                    if (!resp.ok) { console.log('[freestyle] Piped HTTP ' + resp.status); continue; }
                     var data = await resp.json();
                     if (data && data.items && data.items.length > 0) {
-                        var results = [];
-                        data.items.slice(0, 20).forEach(function(item) {
-                            if (!item.url) return;
-                            var vid = '';
-                            var m = item.url.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
-                            if (m) vid = m[1];
-                            if (!vid && item.thumbnail) { var m2 = item.thumbnail.match(/\/vi\/([a-zA-Z0-9_-]{11})\//); if (m2) vid = m2[1]; }
-                            if (!vid) return;
-                            var dur = '';
-                            if (item.duration > 0) { dur = Math.floor(item.duration/60) + ':' + String(item.duration % 60).padStart(2, '0'); }
-                            results.push({
-                                title: item.title || 'Untitled',
-                                description: item.shortDescription || item.uploaderName || '',
-                                trailer_id: vid,
-                                thumbnail: 'https://img.youtube.com/vi/' + vid + '/hqdefault.jpg',
-                                _isYouTube: true,
-                                _channel: item.uploaderName || '',
-                                _duration: dur
-                            });
-                        });
-                        if (results.length > 0) return { success: true, results: results, total_results: results.length };
+                        var results = parsePipedResults(data.items);
+                        if (results.length > 0) {
+                            console.log('[freestyle] Piped success: ' + results.length + ' results from ' + pipedHosts[i]);
+                            return { success: true, results: results, total_results: results.length, source: 'youtube' };
+                        }
                     }
-                } catch(e) { continue; }
+                } catch(e) { console.log('[freestyle] Piped failed: ' + pipedHosts[i] + ' — ' + e.message); continue; }
             }
+
+            // Fallback: try Invidious API instances
+            var invHosts = [
+                'https://inv.nadeko.net',
+                'https://invidious.fdn.fr',
+                'https://vid.puffyan.us',
+                'https://invidious.privacydev.net',
+                'https://invidious.lunar.icu',
+                'https://iv.ggtyler.dev',
+                'https://invidious.nerdvpn.de'
+            ];
+            for (var j = 0; j < Math.min(4, invHosts.length); j++) {
+                try {
+                    console.log('[freestyle] Trying Invidious: ' + invHosts[j]);
+                    var resp2 = await fetch(invHosts[j] + '/api/v1/search?q=' + encodeURIComponent(query) + '&type=video', { signal: AbortSignal.timeout(5000) });
+                    if (!resp2.ok) continue;
+                    var data2 = await resp2.json();
+                    if (data2 && Array.isArray(data2) && data2.length > 0) {
+                        var results2 = parseInvidiousResults(data2);
+                        if (results2.length > 0) {
+                            console.log('[freestyle] Invidious success: ' + results2.length + ' results from ' + invHosts[j]);
+                            return { success: true, results: results2, total_results: results2.length, source: 'youtube' };
+                        }
+                    }
+                } catch(e) { console.log('[freestyle] Invidious failed: ' + invHosts[j] + ' — ' + e.message); continue; }
+            }
+
+            console.log('[freestyle] All YouTube search instances failed — falling back to local DB');
             return null;
+        }
+
+        function parsePipedResults(items) {
+            var results = [];
+            items.slice(0, 20).forEach(function(item) {
+                if (!item.url) return;
+                var vid = '';
+                var m = item.url.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
+                if (m) vid = m[1];
+                if (!vid && item.thumbnail) { var m2 = item.thumbnail.match(/\/vi\/([a-zA-Z0-9_-]{11})\//); if (m2) vid = m2[1]; }
+                if (!vid) return;
+                var dur = '';
+                if (item.duration > 0) { dur = Math.floor(item.duration/60) + ':' + String(item.duration % 60).padStart(2, '0'); }
+                results.push({
+                    title: item.title || 'Untitled',
+                    description: item.shortDescription || item.uploaderName || '',
+                    trailer_id: vid,
+                    thumbnail: 'https://img.youtube.com/vi/' + vid + '/hqdefault.jpg',
+                    _isYouTube: true,
+                    _channel: item.uploaderName || '',
+                    _duration: dur
+                });
+            });
+            return results;
+        }
+
+        function parseInvidiousResults(items) {
+            var results = [];
+            items.slice(0, 20).forEach(function(item) {
+                if (!item.videoId) return;
+                var dur = '';
+                if (item.lengthSeconds > 0) {
+                    dur = Math.floor(item.lengthSeconds / 60) + ':' + String(item.lengthSeconds % 60).padStart(2, '0');
+                }
+                results.push({
+                    title: item.title || 'Untitled',
+                    description: item.description || item.author || '',
+                    trailer_id: item.videoId,
+                    thumbnail: 'https://img.youtube.com/vi/' + item.videoId + '/hqdefault.jpg',
+                    _isYouTube: true,
+                    _channel: item.author || '',
+                    _duration: dur,
+                    _views: item.viewCount ? item.viewCount.toLocaleString() + ' views' : ''
+                });
+            });
+            return results;
+        }
+
+        // Search our own movie database as YouTube search fallback
+        function localDatabaseSearch(query) {
+            var q = query.toLowerCase().trim();
+            var words = q.split(/\s+/);
+            var matches = [];
+
+            allMovies.forEach(function(movie) {
+                if (!movie.trailer_id) return;
+                var title = (movie.title || '').toLowerCase();
+                var desc = (movie.description || '').toLowerCase();
+                var genre = (movie.genre || '').toLowerCase();
+                var score = 0;
+
+                // Exact title match
+                if (title === q) score += 100;
+                // Title contains full query
+                else if (title.includes(q)) score += 50;
+                // All words found in title
+                else if (words.every(function(w) { return title.includes(w); })) score += 30;
+                // Some words in title + description
+                else {
+                    words.forEach(function(w) {
+                        if (title.includes(w)) score += 10;
+                        if (desc.includes(w)) score += 3;
+                        if (genre.includes(w)) score += 5;
+                    });
+                }
+
+                if (score > 0) {
+                    matches.push({ movie: movie, score: score });
+                }
+            });
+
+            matches.sort(function(a, b) { return b.score - a.score; });
+            var top = matches.slice(0, 20);
+
+            if (top.length === 0) return null;
+
+            var results = top.map(function(m) {
+                return {
+                    title: m.movie.title,
+                    description: m.movie.description || '',
+                    trailer_id: m.movie.trailer_id,
+                    thumbnail: m.movie.thumbnail || ('https://img.youtube.com/vi/' + m.movie.trailer_id + '/hqdefault.jpg'),
+                    _isYouTube: true,
+                    _channel: m.movie.genre || '',
+                    _duration: m.movie.runtime ? Math.floor(m.movie.runtime / 60) + 'h ' + (m.movie.runtime % 60) + 'm' : '',
+                    release_year: m.movie.release_year,
+                    imdb_rating: m.movie.imdb_rating,
+                    _fromLocalDB: true
+                };
+            });
+
+            return {
+                success: true,
+                results: results,
+                total_results: matches.length,
+                source: 'local_database',
+                _note: 'Results from our movie database (YouTube search unavailable)'
+            };
         }
 
         async function doFreestyleSearch() {
@@ -3027,24 +3166,34 @@
             try {
                 var data = null;
 
-                // For YouTube: try client-side Piped API first (faster, CORS-enabled)
+                // For YouTube: try client-side Piped/Invidious APIs first
                 if (isYouTube) {
                     data = await clientSideYouTubeSearch(query);
                 }
 
                 // If client-side failed or it's TMDB, try server-side PHP proxy
                 if (!data) {
-                    const apiBase = window.location.pathname.replace(/\/[^/]*$/, '');
-                    var url = apiBase + '/api/freestyle-search.php?q=' + encodeURIComponent(query) + '&type=' + (isYouTube ? 'youtube' : type);
-                    var resp = await fetch(url);
-                    data = await resp.json();
+                    try {
+                        const apiBase = window.location.pathname.replace(/\/[^/]*$/, '');
+                        var url = apiBase + '/api/freestyle-search.php?q=' + encodeURIComponent(query) + '&type=' + (isYouTube ? 'youtube' : type);
+                        var resp = await fetch(url);
+                        var parsed = await resp.json();
+                        if (parsed && parsed.success) data = parsed;
+                    } catch(phpErr) { console.log('[freestyle] PHP proxy failed:', phpErr.message); }
+                }
+
+                // FINAL FALLBACK for YouTube: search our own movie database
+                if (!data && isYouTube) {
+                    console.log('[freestyle] All YouTube APIs failed — searching local database');
+                    data = localDatabaseSearch(query);
                 }
 
                 if (!data || !data.success) {
+                    var ytLink = '<a href="https://www.youtube.com/results?search_query=' + encodeURIComponent(query) +
+                        '" target="_blank" style="display:inline-block;background:#ff0000;color:#fff;padding:10px 24px;border-radius:8px;text-decoration:none;font-weight:700;margin-top:12px;">🔍 Search on YouTube.com</a>';
                     var errMsg = (data && data.error) ? data.error : 'Search failed';
-                    // For YouTube fallback: suggest searching on YouTube directly
                     if (isYouTube) {
-                        errMsg += '<br><br><a href="https://www.youtube.com/results?search_query=' + encodeURIComponent(query) + '" target="_blank" style="color:#fbbf24; text-decoration:underline;">Search on YouTube.com instead</a>';
+                        errMsg = 'YouTube search APIs are temporarily unavailable.<br><br>' + ytLink;
                     }
                     resultsDiv.innerHTML = '<div class="freestyle-empty"><div class="freestyle-empty-icon">⚠️</div><div>' + errMsg + '</div></div>';
                     freestyleSearching = false;
@@ -3064,8 +3213,17 @@
                     return;
                 }
 
-                const sourceLabel = isYouTube ? 'YouTube' : 'TMDB';
-                let html = `<div style="margin-bottom:12px; color:rgba(255,255,255,0.4); font-size:13px;">${(data.total_results || freestyleResults.length).toLocaleString()} results on ${sourceLabel} &bull; Showing ${freestyleResults.length}</div>`;
+                var isLocalDB = data.source === 'local_database';
+                var sourceLabel = isLocalDB ? 'Our Library' : (isYouTube ? 'YouTube' : 'TMDB');
+                let html = '';
+                // Show notice + YouTube button when falling back to local DB
+                if (isLocalDB) {
+                    html += '<div style="background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);border-radius:10px;padding:12px 16px;margin-bottom:16px;text-align:center;">' +
+                        '<div style="font-size:13px;color:rgba(255,255,255,0.7);margin-bottom:8px;">YouTube search APIs are temporarily down. Showing matches from our ' + allMovies.length.toLocaleString() + '-movie library instead.</div>' +
+                        '<a href="https://www.youtube.com/results?search_query=' + encodeURIComponent(query) + '" target="_blank" style="display:inline-block;background:#ff0000;color:#fff;padding:8px 20px;border-radius:8px;text-decoration:none;font-weight:700;font-size:13px;">🔍 Search YouTube.com directly</a>' +
+                        '</div>';
+                }
+                html += `<div style="margin-bottom:12px; color:rgba(255,255,255,0.4); font-size:13px;">${(data.total_results || freestyleResults.length).toLocaleString()} results from ${sourceLabel} &bull; Showing ${freestyleResults.length}</div>`;
                 html += '<div class="freestyle-results-grid">';
 
                 freestyleResults.forEach((item, i) => {
@@ -4492,24 +4650,29 @@
 
         // Play a movie from the queue
         function playFromQueue(queueIndex) {
+            console.log('[playFromQueue] Playing queue index', queueIndex);
             var movie = myQueue[queueIndex];
-            if (!movie) return;
-            // Find it in filteredMovies
-            var idx = filteredMovies.findIndex(function(m) { return m.id === movie.id; });
+            if (!movie) { console.error('[playFromQueue] No movie at queue index', queueIndex); return; }
+            console.log('[playFromQueue] Movie:', movie.title, 'id:', movie.id, 'trailer:', movie.trailer_id);
+
+            // Close queue panel first so user sees immediate feedback
+            document.getElementById('queueOverlay').classList.remove('active');
+            document.getElementById('queuePanel').classList.remove('active');
+
+            // Find it in filteredMovies — use loose comparison for string/number id match
+            var idx = filteredMovies.findIndex(function(m) { return String(m.id) === String(movie.id); });
+            console.log('[playFromQueue] Found in filteredMovies at index:', idx);
+
             if (idx >= 0) {
-                // Close queue panel
-                document.getElementById('queueOverlay').classList.remove('active');
-                document.getElementById('queuePanel').classList.remove('active');
                 playMovieFromBrowse(idx);
             } else if (movie.trailer_id) {
-                // Not in current filtered list — inject it
-                filteredMovies = [movie, ...filteredMovies];
+                // Not in current filtered list — inject it at top and play
+                console.log('[playFromQueue] Not in filtered list, injecting at top');
+                filteredMovies = [movie].concat(filteredMovies);
                 renderMovies(filteredMovies);
-                document.getElementById('queueOverlay').classList.remove('active');
-                document.getElementById('queuePanel').classList.remove('active');
-                setTimeout(function() { playMovieFromBrowse(0); }, 200);
+                setTimeout(function() { playMovieFromBrowse(0); }, 300);
             } else {
-                showToast('Trailer not available', 'warning');
+                showToast('Trailer not available for ' + movie.title, 'warning');
             }
         }
 
