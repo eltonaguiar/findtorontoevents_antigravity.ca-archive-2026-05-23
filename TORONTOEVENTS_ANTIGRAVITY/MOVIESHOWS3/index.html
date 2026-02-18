@@ -3527,6 +3527,8 @@
             if (!movie || !movie.trailer_id) {
                 console.error('[playMovieFromBrowse] No movie or trailer_id at index', index);
                 _browseScrolling = false;
+                document.getElementById('browseView').classList.add('active');
+                showToast('Trailer not available for this title', 'warning');
                 return;
             }
 
@@ -3605,11 +3607,27 @@
                 closeBtn.onclick = function() { _removeBrowseOverlay(); };
                 overlay.appendChild(closeBtn);
 
-                // Attach scroll listener (scroll already completed before overlay was added)
+                // Scroll-to-dismiss: only dismiss on deliberate user scroll (>50% viewport),
+                // NOT on scroll-snap micro-adjustments which fire delayed scroll events
+                // even after the 100ms timeout (scroll-snap-type: y mandatory causes this).
+                var _overlayScrollStart = container.scrollTop;
+                var _overlayDismissThreshold = window.innerHeight * 0.5;
                 container.addEventListener('scroll', function onScroll() {
-                    container.removeEventListener('scroll', onScroll);
-                    _removeBrowseOverlay();
+                    var delta = Math.abs(container.scrollTop - _overlayScrollStart);
+                    if (delta > _overlayDismissThreshold) {
+                        container.removeEventListener('scroll', onScroll);
+                        _removeBrowseOverlay();
+                    }
                 });
+
+                // Fallback: if YouTube fails to load in 12s, remove overlay + show error
+                var _ytLoadTimeout = setTimeout(function() {
+                    if (document.getElementById('browse-play-overlay')) {
+                        _removeBrowseOverlay();
+                        showToast('Video failed to load. Try another title.', 'warning');
+                    }
+                }, 12000);
+                iframe.addEventListener('load', function() { clearTimeout(_ytLoadTimeout); });
 
                 _currentlyPlaying = String(index);
                 _browseScrolling = false;
