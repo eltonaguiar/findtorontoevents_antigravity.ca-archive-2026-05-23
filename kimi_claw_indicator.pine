@@ -1,8 +1,8 @@
 //@version=5
 // Elton's Kimi Claw - Volume-Based Signal Generator
-// Modified from Lux Algo with added volume analysis and clear TP/SL
+// Standalone version - no external libraries required
 
-indicator("Elton's Kimi Claw [Volume Signals]", "Kimi Claw", overlay=true, max_labels_count=500)
+indicator("Elton's Kimi Claw [Volume Signals]", "Kimi Claw", overlay=true, max_labels_count=500, max_lines_count=500)
 
 // ==========================================
 // INPUT SETTINGS
@@ -83,11 +83,11 @@ bearishTrend = ema9 < ema21 and macdHist < 0
 // Volume confirmation
 highVolume = volumeScore >= minVolumeScore and volRatio >= volumeThreshold
 
-// Entry signals
+// Entry signals - require volume confirmation
 longCondition = bullishTrend and highVolume and ta.crossover(ema9, ema21) and rsi > 30 and rsi < 70
 shortCondition = bearishTrend and highVolume and ta.crossunder(ema9, ema21) and rsi > 30 and rsi < 70
 
-// Back-tested mode adjustments
+// Back-tested mode adjustments (more lenient)
 if strategyMode == "Back-Tested"
     longCondition := bullishTrend and ta.crossover(ema9, ema21) and rsi < 60
     shortCondition := bearishTrend and ta.crossunder(ema9, ema21) and rsi > 40
@@ -121,15 +121,18 @@ if showSignals and longCondition
     tp1 = calcTP1(true)
     tp2 = calcTP2(true)
     sl = calcSL(true)
+    tp1pct = (tp1 - close) / close * 100
+    tp2pct = (tp2 - close) / close * 100
+    slpct = (close - sl) / close * 100
     
     // Main entry label
     label.new(bar_index, low, 
               text="🟢 BUY\n" + 
                    "Entry: " + str.tostring(close, format.mintick) + "\n" +
-                   "TP1: " + str.tostring(tp1, format.mintick) + " (" + str.tostring((tp1-close)/close*100, 1) + "%)\n" +
-                   "TP2: " + str.tostring(tp2, format.mintick) + " (" + str.tostring((tp2-close)/close*100, 1) + "%)\n" +
-                   "SL: " + str.tostring(sl, format.mintick) + " (" + str.tostring((close-sl)/close*100, 1) + "%)\n" +
-                   "Vol Score: " + str.tostring(volumeScore) + "/100",
+                   "TP1: " + str.tostring(tp1, format.mintick) + " (" + str.tostring(tp1pct, 1) + "%)\n" +
+                   "TP2: " + str.tostring(tp2, format.mintick) + " (" + str.tostring(tp2pct, 1) + "%)\n" +
+                   "SL: " + str.tostring(sl, format.mintick) + " (" + str.tostring(slpct, 1) + "%)\n" +
+                   "Vol: " + str.tostring(volumeScore) + "/100",
               color=color.new(#00c853, 0),
               textcolor=color.white,
               style=label.style_label_up,
@@ -137,21 +140,24 @@ if showSignals and longCondition
               yloc=yloc.belowbar)
     
     // Alert
-    alert("🟢 KIMI CLAW BUY SIGNAL\n" + syminfo.ticker + " @ " + str.tostring(close) + "\nTP1: " + str.tostring(tp1) + " | TP2: " + str.tostring(tp2) + " | SL: " + str.tostring(sl), alert.freq_once_per_bar_close)
+    alert("🟢 KIMI CLAW BUY: " + syminfo.ticker + " @ " + str.tostring(close) + " | TP1: " + str.tostring(tp1) + " | SL: " + str.tostring(sl), alert.freq_once_per_bar_close)
 
 if showSignals and shortCondition
     tp1 = calcTP1(false)
     tp2 = calcTP2(false)
     sl = calcSL(false)
+    tp1pct = (close - tp1) / close * 100
+    tp2pct = (close - tp2) / close * 100
+    slpct = (sl - close) / close * 100
     
     // Main entry label
     label.new(bar_index, high,
               text="🔴 SELL\n" +
                    "Entry: " + str.tostring(close, format.mintick) + "\n" +
-                   "TP1: " + str.tostring(tp1, format.mintick) + " (" + str.tostring((close-tp1)/close*100, 1) + "%)\n" +
-                   "TP2: " + str.tostring(tp2, format.mintick) + " (" + str.tostring((close-tp2)/close*100, 1) + "%)\n" +
-                   "SL: " + str.tostring(sl, format.mintick) + " (" + str.tostring((sl-close)/close*100, 1) + "%)\n" +
-                   "Vol Score: " + str.tostring(volumeScore) + "/100",
+                   "TP1: " + str.tostring(tp1, format.mintick) + " (" + str.tostring(tp1pct, 1) + "%)\n" +
+                   "TP2: " + str.tostring(tp2, format.mintick) + " (" + str.tostring(tp2pct, 1) + "%)\n" +
+                   "SL: " + str.tostring(sl, format.mintick) + " (" + str.tostring(slpct, 1) + "%)\n" +
+                   "Vol: " + str.tostring(volumeScore) + "/100",
               color=color.new(#ff1744, 0),
               textcolor=color.white,
               style=label.style_label_down,
@@ -159,16 +165,17 @@ if showSignals and shortCondition
               yloc=yloc.abovebar)
     
     // Alert
-    alert("🔴 KIMI CLAW SELL SIGNAL\n" + syminfo.ticker + " @ " + str.tostring(close) + "\nTP1: " + str.tostring(tp1) + " | TP2: " + str.tostring(tp2) + " | SL: " + str.tostring(sl), alert.freq_once_per_bar_close)
+    alert("🔴 KIMI CLAW SELL: " + syminfo.ticker + " @ " + str.tostring(close) + " | TP1: " + str.tostring(tp1) + " | SL: " + str.tostring(sl), alert.freq_once_per_bar_close)
 
 // ==========================================
-// TP/SL LEVEL LINES (for last signal)
+// TP/SL LEVEL LINES
 // ==========================================
 var float lastEntry = na
 var float lastTP1 = na
 var float lastTP2 = na
 var float lastSL = na
 var bool isLongSignal = na
+var int signalBar = na
 
 if longCondition
     lastEntry := close
@@ -176,6 +183,7 @@ if longCondition
     lastTP2 := calcTP2(true)
     lastSL := calcSL(true)
     isLongSignal := true
+    signalBar := bar_index
 
 if shortCondition
     lastEntry := close
@@ -183,32 +191,33 @@ if shortCondition
     lastTP2 := calcTP2(false)
     lastSL := calcSL(false)
     isLongSignal := false
+    signalBar := bar_index
 
-// Plot TP/SL lines for active trade
-if showTPSL and not na(lastEntry)
+// Plot TP/SL lines for active trade (show for 50 bars)
+if showTPSL and not na(lastEntry) and bar_index <= signalBar + 50
     // Entry line
-    line.new(bar_index-20, lastEntry, bar_index+20, lastEntry, 
-             color=color.new(color.gray, 0), style=line.style_solid, width=1)
+    line.new(signalBar, lastEntry, bar_index, lastEntry, 
+             color=color.new(color.gray, 50), style=line.style_solid, width=1)
     
     // TP1 line
-    line.new(bar_index-20, lastTP1, bar_index+20, lastTP1,
-             color=color.new(#00c853, 0), style=line.style_dashed, width=2)
-    label.new(bar_index+20, lastTP1, "TP1", color=color.new(#00c853, 0), textcolor=color.white, size=size.small, style=label.style_label_left)
+    line.new(signalBar, lastTP1, bar_index, lastTP1,
+             color=color.new(#00c853, 30), style=line.style_dashed, width=2)
     
-    // TP2 line
-    line.new(bar_index-20, lastTP2, bar_index+20, lastTP2,
+    // TP2 line  
+    line.new(signalBar, lastTP2, bar_index, lastTP2,
              color=color.new(#00c853, 50), style=line.style_dashed, width=1)
-    label.new(bar_index+20, lastTP2, "TP2", color=color.new(#00c853, 50), textcolor=color.white, size=size.small, style=label.style_label_left)
     
     // SL line
-    line.new(bar_index-20, lastSL, bar_index+20, lastSL,
-             color=color.new(#ff1744, 0), style=line.style_dashed, width=2)
-    label.new(bar_index+20, lastSL, "SL", color=color.new(#ff1744, 0), textcolor=color.white, size=size.small, style=label.style_label_left)
+    line.new(signalBar, lastSL, bar_index, lastSL,
+             color=color.new(#ff1744, 30), style=line.style_dashed, width=2)
 
 // ==========================================
 // INFO PANEL
 // ==========================================
-var table infoPanel = table.new(position.top_right, 2, 6, bgcolor=color.new(#1e222d, 0), border_color=color.new(#373a46, 0), border_width=1)
+var table infoPanel = table.new(position.top_right, 2, 6, 
+    bgcolor=color.new(#1e222d, 0), 
+    border_color=color.new(#373a46, 0), 
+    border_width=1)
 
 if barstate.islast
     // Header
@@ -236,52 +245,18 @@ if barstate.islast
     infoPanel.cell(1, 4, str.tostring(rsi, "0.0"), text_color=rsiColor, text_size=size.small)
     
     // Signal Status
-    signalStatus = highVolume ? "HIGH CONFIDENCE ✅" : "LOW VOLUME ⚠️"
+    signalStatus = highVolume ? "HIGH CONF ✅" : "LOW VOL ⚠️"
     signalColor = highVolume ? #00c853 : #ff9800
     infoPanel.cell(0, 5, "Signal Quality", text_color=color.white, text_size=size.small)
     infoPanel.cell(1, 5, signalStatus, text_color=signalColor, text_size=size.small)
 
 // ==========================================
-// PERFORMANCE TRACKING (for updates)
+// CHANGELOG
 // ==========================================
-var float totalPnL = 0.0
-var int wins = 0
-var int losses = 0
-
-// Check if TP or SL hit (simplified)
-if not na(lastEntry) and not na(lastTP1) and not na(lastSL)
-    if isLongSignal
-        if high >= lastTP1
-            totalPnL += (lastTP1 - lastEntry) / lastEntry * 100
-            wins += 1
-            lastEntry := na  // Reset
-        else if low <= lastSL
-            totalPnL += (lastSL - lastEntry) / lastEntry * 100
-            losses += 1
-            lastEntry := na  // Reset
-    else
-        if low <= lastTP1
-            totalPnL += (lastEntry - lastTP1) / lastEntry * 100
-            wins += 1
-            lastEntry := na  // Reset
-        else if high >= lastSL
-            totalPnL += (lastEntry - lastSL) / lastEntry * 100
-            losses += 1
-            lastEntry := na  // Reset
-
-// ==========================================
-// CHANGELOG FOR UPDATES
-// ==========================================
-// Version 1.0 - Initial release
+// Version 1.0 - Standalone release
+// - No external library dependencies
 // - Volume-based signal generation
-// - Clear TP/SL levels on every signal
+// - Clear TP/SL on every signal
 // - Two modes: Back-Tested vs Forward-Facing
 // - Volume score (0-100) for confidence
-// - Real-time performance tracking
-// 
-// Future Updates:
-// - Add more volume indicators (OBV, VWAP)
-// - Multi-timeframe confirmation
-// - Auto-trading webhook support
-// - Telegram/Discord alerts
-// - Performance dashboard
+// - Real-time info panel
