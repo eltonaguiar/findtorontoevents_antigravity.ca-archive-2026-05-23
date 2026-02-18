@@ -8,6 +8,8 @@
  *        playlist feature to save & mix videos into the feed
  * v1.4: Motivation auto-play chain (prompt + queue + video-end detection),
  *        gear icon filter fix (year/genre actually filter content)
+ * v1.5: Freestyle + Top 50 auto-play chains,
+ *        box office data fix, MS1 upgrade toast
  */
 (function() {
     'use strict';
@@ -229,10 +231,11 @@
         return slide && slide.dataset.injectedByEnhancer === '1';
     }
 
-    function setupMotivationEndListener() {
+    function setupVideoEndListener() {
         window.addEventListener('message', function(event) {
             if (!event.origin.includes('youtube.com')) return;
-            if (!_motAutoPlayActive) return;
+            var anyActive = _motAutoPlayActive || _fsAutoPlayActive || _topAutoPlayActive;
+            if (!anyActive) return;
             try {
                 var data = event.data;
                 if (typeof data === 'string') data = JSON.parse(data);
@@ -241,13 +244,200 @@
                 if (data.info && typeof data.info === 'object' && data.info.playerState === 0) ended = true;
                 if (ended && isCurrentSlideEnhancer()) {
                     var now = Date.now();
-                    if (now - _motEndDebounce < 3000) return;
-                    _motEndDebounce = now;
-                    console.log('[MS2 Enhancer] Motivation video ended, playing next in 1.5s...');
-                    setTimeout(function() { playNextMotivation(); }, 1500);
+                    // Route to the correct auto-play chain
+                    if (_motAutoPlayActive) {
+                        if (now - _motEndDebounce < 3000) return;
+                        _motEndDebounce = now;
+                        console.log('[MS2 Enhancer] Motivation video ended, playing next in 1.5s...');
+                        setTimeout(function() { playNextMotivation(); }, 1500);
+                    } else if (_fsAutoPlayActive) {
+                        if (now - _fsEndDebounce < 3000) return;
+                        _fsEndDebounce = now;
+                        console.log('[MS2 Enhancer] Freestyle video ended, playing next in 1.5s...');
+                        setTimeout(function() { playNextFreestyle(); }, 1500);
+                    } else if (_topAutoPlayActive) {
+                        if (now - _topEndDebounce < 3000) return;
+                        _topEndDebounce = now;
+                        console.log('[MS2 Enhancer] Top 50 video ended, playing next in 1.5s...');
+                        setTimeout(function() { playNextTop(); }, 1500);
+                    }
                 }
             } catch(e) {}
         });
+    }
+
+    // ════════════════════════════════════════════════════════════════
+    //  2.6 FREESTYLE AUTO-PLAY SYSTEM
+    // ════════════════════════════════════════════════════════════════
+    let _fsAutoPlayActive = false;
+    let _fsQueue = [];
+    let _fsQueueIndex = 0;
+    let _fsPromptShown = false;
+    let _fsEndDebounce = 0;
+    let _fsLastQuery = '';
+
+    function showFreestylePrompt(currentVideoId) {
+        _fsPromptShown = true;
+        if (document.getElementById('ms2-fs-prompt')) return;
+        var banner = document.createElement('div');
+        banner.id = 'ms2-fs-prompt';
+        var queryLabel = _fsLastQuery.length > 30 ? _fsLastQuery.substring(0, 30) + '...' : _fsLastQuery;
+        banner.innerHTML =
+            '<div class="fs-prompt-text">Keep playing &ldquo;' + queryLabel + '&rdquo; results?</div>' +
+            '<div class="fs-prompt-actions">' +
+                '<button class="fs-prompt-yes">Yes, keep going!</button>' +
+                '<button class="fs-prompt-no">No thanks</button>' +
+            '</div>';
+        document.body.appendChild(banner);
+        requestAnimationFrame(function() { banner.classList.add('active'); });
+        banner.querySelector('.fs-prompt-yes').addEventListener('click', function() {
+            enableFreestyleAutoPlay(currentVideoId);
+            banner.remove();
+        });
+        banner.querySelector('.fs-prompt-no').addEventListener('click', function() {
+            banner.remove();
+        });
+        setTimeout(function() {
+            var el = document.getElementById('ms2-fs-prompt');
+            if (el) el.remove();
+        }, 15000);
+    }
+
+    function enableFreestyleAutoPlay(currentVideoId) {
+        var queue = [];
+        for (var i = 0; i < _fsResults.length; i++) {
+            var item = _fsResults[i];
+            if (item.type === 'youtube' && item.id && item.id !== currentVideoId) {
+                queue.push({ id: item.id, title: item.title, channel: item._channel || 'YouTube' });
+            }
+        }
+        _fsQueue = queue;
+        _fsQueueIndex = 0;
+        _fsAutoPlayActive = true;
+        showFreestyleIndicator();
+        showMotToast('Auto-play ON \u2014 ' + _fsQueue.length + ' results queued');
+        console.log('[MS2 Enhancer] Freestyle auto-play enabled, ' + _fsQueue.length + ' videos queued');
+    }
+
+    function showFreestyleIndicator() {
+        var ind = document.getElementById('ms2-fs-indicator');
+        if (!ind) {
+            ind = document.createElement('div');
+            ind.id = 'ms2-fs-indicator';
+            document.body.appendChild(ind);
+        }
+        var remaining = _fsQueue.length - _fsQueueIndex;
+        var queryLabel = _fsLastQuery.length > 20 ? _fsLastQuery.substring(0, 20) + '...' : _fsLastQuery;
+        ind.innerHTML = '<span class="fs-ind-text">&ldquo;' + queryLabel + '&rdquo;: ' + remaining + ' remaining</span>' +
+            '<button class="fs-ind-stop" title="Stop auto-play">&#10005;</button>';
+        ind.querySelector('.fs-ind-stop').addEventListener('click', function() { cancelFreestyleAutoPlay(); });
+    }
+
+    function cancelFreestyleAutoPlay() {
+        _fsAutoPlayActive = false;
+        _fsQueue = [];
+        _fsQueueIndex = 0;
+        var ind = document.getElementById('ms2-fs-indicator');
+        if (ind) ind.remove();
+        console.log('[MS2 Enhancer] Freestyle auto-play cancelled');
+    }
+
+    function playNextFreestyle() {
+        if (!_fsAutoPlayActive || _fsQueueIndex >= _fsQueue.length) {
+            cancelFreestyleAutoPlay();
+            showMotToast('Search playlist complete!');
+            return;
+        }
+        var next = _fsQueue[_fsQueueIndex];
+        _fsQueueIndex++;
+        showFreestyleIndicator();
+        playInFeed(next.id, next.title, next.channel, 'Freestyle');
+    }
+
+    // ════════════════════════════════════════════════════════════════
+    //  2.7 TOP 50 AUTO-PLAY SYSTEM
+    // ════════════════════════════════════════════════════════════════
+    let _topAutoPlayActive = false;
+    let _topQueue = [];
+    let _topQueueIndex = 0;
+    let _topPromptShown = false;
+    let _topEndDebounce = 0;
+    let _topLastSection = '';
+
+    function showTopPrompt(currentVideoId) {
+        _topPromptShown = true;
+        if (document.getElementById('ms2-top-prompt')) return;
+        var banner = document.createElement('div');
+        banner.id = 'ms2-top-prompt';
+        banner.innerHTML =
+            '<div class="top-prompt-text">Keep playing from ' + _topLastSection + '?</div>' +
+            '<div class="top-prompt-actions">' +
+                '<button class="top-prompt-yes">Yes, keep going!</button>' +
+                '<button class="top-prompt-no">No thanks</button>' +
+            '</div>';
+        document.body.appendChild(banner);
+        requestAnimationFrame(function() { banner.classList.add('active'); });
+        banner.querySelector('.top-prompt-yes').addEventListener('click', function() {
+            enableTopAutoPlay(currentVideoId);
+            banner.remove();
+        });
+        banner.querySelector('.top-prompt-no').addEventListener('click', function() {
+            banner.remove();
+        });
+        setTimeout(function() {
+            var el = document.getElementById('ms2-top-prompt');
+            if (el) el.remove();
+        }, 15000);
+    }
+
+    function enableTopAutoPlay(currentVideoId) {
+        // _topQueue is already populated when the video was clicked
+        var queue = [];
+        for (var i = 0; i < _topQueue.length; i++) {
+            if (_topQueue[i].id !== currentVideoId) {
+                queue.push(_topQueue[i]);
+            }
+        }
+        _topQueue = queue;
+        _topQueueIndex = 0;
+        _topAutoPlayActive = true;
+        showTopIndicator();
+        showMotToast('Auto-play ON \u2014 ' + _topQueue.length + ' titles queued');
+        console.log('[MS2 Enhancer] Top 50 auto-play enabled, ' + _topQueue.length + ' videos queued');
+    }
+
+    function showTopIndicator() {
+        var ind = document.getElementById('ms2-top-indicator');
+        if (!ind) {
+            ind = document.createElement('div');
+            ind.id = 'ms2-top-indicator';
+            document.body.appendChild(ind);
+        }
+        var remaining = _topQueue.length - _topQueueIndex;
+        ind.innerHTML = '<span class="top-ind-text">' + _topLastSection + ': ' + remaining + ' remaining</span>' +
+            '<button class="top-ind-stop" title="Stop auto-play">&#10005;</button>';
+        ind.querySelector('.top-ind-stop').addEventListener('click', function() { cancelTopAutoPlay(); });
+    }
+
+    function cancelTopAutoPlay() {
+        _topAutoPlayActive = false;
+        _topQueue = [];
+        _topQueueIndex = 0;
+        var ind = document.getElementById('ms2-top-indicator');
+        if (ind) ind.remove();
+        console.log('[MS2 Enhancer] Top 50 auto-play cancelled');
+    }
+
+    function playNextTop() {
+        if (!_topAutoPlayActive || _topQueueIndex >= _topQueue.length) {
+            cancelTopAutoPlay();
+            showMotToast('Playlist complete!');
+            return;
+        }
+        var next = _topQueue[_topQueueIndex];
+        _topQueueIndex++;
+        showTopIndicator();
+        playInFeed(next.id, next.title, next.source, 'Top 50');
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -368,9 +558,15 @@
     // auto-manages playback via forcePlayVisibleVideos().
 
     function playInFeed(youtubeId, title, channel, source) {
-        // Cancel motivation auto-play if user plays non-motivation content
+        // Cancel other auto-play chains if user plays from a different source
         if (source !== 'Motivation' && _motAutoPlayActive) {
             cancelMotivationAutoPlay();
+        }
+        if (source !== 'Freestyle' && _fsAutoPlayActive) {
+            cancelFreestyleAutoPlay();
+        }
+        if (source !== 'Top 50' && _topAutoPlayActive) {
+            cancelTopAutoPlay();
         }
 
         // Close all overlays
@@ -467,6 +663,16 @@
         // If this is a motivation video and auto-play not yet offered, show prompt
         if (source === 'Motivation' && !_motAutoPlayActive && !_motPromptShown) {
             setTimeout(function() { showMotivationPrompt(youtubeId); }, 2500);
+        }
+
+        // Freestyle auto-play prompt
+        if (source === 'Freestyle' && !_fsAutoPlayActive && !_fsPromptShown && _fsResults.length > 1) {
+            setTimeout(function() { showFreestylePrompt(youtubeId); }, 2500);
+        }
+
+        // Top 50 auto-play prompt
+        if (source === 'Top 50' && !_topAutoPlayActive && !_topPromptShown && _topQueue.length > 1) {
+            setTimeout(function() { showTopPrompt(youtubeId); }, 2500);
         }
     }
 
@@ -693,6 +899,11 @@
     }
 
     function renderFreestyleResults(items, container) {
+        // Store results for auto-play queue
+        _fsResults = items;
+        _fsPromptShown = false; // Reset prompt for new search
+        _fsLastQuery = document.getElementById('ms2FsInput')?.value?.trim() || 'search';
+
         if (!items.length) {
             container.innerHTML = '<div class="fs-empty">No results found</div>';
             return;
@@ -751,7 +962,7 @@
     const API_BASE = 'https://findtorontoevents.ca/MOVIESHOWS2/api/';
     const TOP_MOVIES_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/TORONTOEVENTS_ANTIGRAVITY/shared/top-movies.json';
 
-    function buildTopCard(m, rank, source) {
+    function buildTopCard(m, rank, source, sectionMovies) {
         const card = document.createElement('div');
         card.className = 'top-card';
         const thumb = m.poster || m.thumbnail || (m.trailer_id ? 'https://img.youtube.com/vi/' + m.trailer_id + '/mqdefault.jpg' : '');
@@ -763,7 +974,21 @@
             '<div class="top-card-title">' + (m.title || '') + '</div>' +
             ratingBadge + grossBadge;
         card.addEventListener('click', function() {
-            if (m.trailer_id) playInFeed(m.trailer_id, m.title, source, source);
+            if (m.trailer_id) {
+                // Populate top auto-play queue with all playable movies from this section
+                _topQueue = [];
+                _topLastSection = source;
+                _topPromptShown = false;
+                if (sectionMovies) {
+                    for (var si = 0; si < sectionMovies.length; si++) {
+                        var sm = sectionMovies[si];
+                        if (sm.trailer_id) {
+                            _topQueue.push({ id: sm.trailer_id, title: sm.title, source: source });
+                        }
+                    }
+                }
+                playInFeed(m.trailer_id, m.title, source, 'Top 50');
+            }
         });
         return card;
     }
@@ -782,7 +1007,7 @@
             '<div class="top-row"></div>';
         var row = section.querySelector('.top-row');
         movies.forEach(function(m, i) {
-            row.appendChild(buildTopCard(m, m.rank || (i + 1), m.source || title));
+            row.appendChild(buildTopCard(m, m.rank || (i + 1), m.source || title, movies));
         });
         container.appendChild(section);
     }
@@ -896,11 +1121,15 @@
         filterContainer.appendChild(catBtn);
         filterContainer.appendChild(plBtn);
 
-        // Cancel motivation auto-play if user clicks any built-in filter (All, Movies, TV, etc.)
+        // Cancel all auto-play chains if user clicks any built-in filter (All, Movies, TV, etc.)
         filterContainer.querySelectorAll('button:not(#ms2BtnMotivation):not(#ms2BtnFreestyle):not(#ms2BtnCategories):not(#ms2BtnPlaylist)').forEach(function(btn) {
             btn.addEventListener('click', function() {
                 if (_motAutoPlayActive) cancelMotivationAutoPlay();
-                _motPromptShown = false; // Allow prompt again next time
+                if (_fsAutoPlayActive) cancelFreestyleAutoPlay();
+                if (_topAutoPlayActive) cancelTopAutoPlay();
+                _motPromptShown = false;
+                _fsPromptShown = false;
+                _topPromptShown = false;
             });
         });
     }
@@ -1104,6 +1333,76 @@
                 padding:0;
             }
 
+            /* ── Freestyle Auto-Play ── */
+            #ms2-fs-prompt {
+                position:fixed;top:80px;left:50%;transform:translateX(-50%) translateY(-20px);
+                z-index:500;background:rgba(15,15,30,0.95);border:1px solid rgba(245,158,11,0.4);
+                border-radius:16px;padding:16px 20px;display:flex;align-items:center;gap:12px;
+                backdrop-filter:blur(20px);opacity:0;transition:opacity 0.3s,transform 0.3s;
+                box-shadow:0 8px 32px rgba(0,0,0,0.5);max-width:90vw;
+            }
+            #ms2-fs-prompt.active { opacity:1;transform:translateX(-50%) translateY(0); }
+            .fs-prompt-text { color:white;font-size:14px;font-weight:600;white-space:nowrap; }
+            .fs-prompt-actions { display:flex;gap:8px; }
+            .fs-prompt-yes {
+                padding:8px 16px;border-radius:8px;border:none;
+                background:linear-gradient(135deg,#f59e0b,#d97706);color:white;
+                font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;
+            }
+            .fs-prompt-no {
+                padding:8px 16px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);
+                background:transparent;color:rgba(255,255,255,0.6);
+                font-size:13px;cursor:pointer;white-space:nowrap;
+            }
+            #ms2-fs-indicator {
+                position:fixed;top:16px;right:16px;z-index:450;
+                background:rgba(245,158,11,0.2);border:1px solid rgba(245,158,11,0.4);
+                border-radius:12px;padding:8px 14px;display:flex;align-items:center;gap:10px;
+                backdrop-filter:blur(10px);
+            }
+            .fs-ind-text { color:#f59e0b;font-size:12px;font-weight:600; }
+            .fs-ind-stop {
+                width:20px;height:20px;border-radius:50%;border:none;
+                background:rgba(255,255,255,0.1);color:rgba(255,255,255,0.5);
+                font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+                padding:0;
+            }
+
+            /* ── Top 50 Auto-Play ── */
+            #ms2-top-prompt {
+                position:fixed;top:80px;left:50%;transform:translateX(-50%) translateY(-20px);
+                z-index:500;background:rgba(15,15,30,0.95);border:1px solid rgba(34,197,94,0.4);
+                border-radius:16px;padding:16px 20px;display:flex;align-items:center;gap:12px;
+                backdrop-filter:blur(20px);opacity:0;transition:opacity 0.3s,transform 0.3s;
+                box-shadow:0 8px 32px rgba(0,0,0,0.5);max-width:90vw;
+            }
+            #ms2-top-prompt.active { opacity:1;transform:translateX(-50%) translateY(0); }
+            .top-prompt-text { color:white;font-size:14px;font-weight:600;white-space:nowrap; }
+            .top-prompt-actions { display:flex;gap:8px; }
+            .top-prompt-yes {
+                padding:8px 16px;border-radius:8px;border:none;
+                background:linear-gradient(135deg,#22c55e,#16a34a);color:white;
+                font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;
+            }
+            .top-prompt-no {
+                padding:8px 16px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);
+                background:transparent;color:rgba(255,255,255,0.6);
+                font-size:13px;cursor:pointer;white-space:nowrap;
+            }
+            #ms2-top-indicator {
+                position:fixed;top:16px;right:16px;z-index:450;
+                background:rgba(34,197,94,0.2);border:1px solid rgba(34,197,94,0.4);
+                border-radius:12px;padding:8px 14px;display:flex;align-items:center;gap:10px;
+                backdrop-filter:blur(10px);
+            }
+            .top-ind-text { color:#22c55e;font-size:12px;font-weight:600; }
+            .top-ind-stop {
+                width:20px;height:20px;border-radius:50%;border:none;
+                background:rgba(255,255,255,0.1);color:rgba(255,255,255,0.5);
+                font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+                padding:0;
+            }
+
             /* ── Top 50 / Categories Panel ── */
             #ms2-top-panel {
                 position:fixed;inset:0;z-index:350;background:rgba(10,10,18,0.98);
@@ -1266,7 +1565,7 @@
             return;
         }
 
-        console.log('[MS2 Enhancer v1.4] Filter container found, injecting enhancements');
+        console.log('[MS2 Enhancer v1.5] Filter container found, injecting enhancements');
 
         injectStyles();
         injectFilterButtons(fc);
@@ -1275,7 +1574,7 @@
         buildTopPanel();
         buildPlaylistPanel();
         startGenreObserver();
-        setupMotivationEndListener();
+        setupVideoEndListener();
 
         // Re-inject buttons if React re-renders
         const observer = new MutationObserver(() => {

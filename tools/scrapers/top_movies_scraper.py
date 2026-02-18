@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.request import urlopen, Request
 from urllib.error import URLError, HTTPError
+from urllib.parse import quote
 from html.parser import HTMLParser
 
 # TMDB API key (same one used in MOVIESHOWS3)
@@ -130,37 +131,51 @@ def fetch_tmdb_list(endpoint, source, limit=20):
 
 
 class BoxOfficeParser(HTMLParser):
-    """Parse The Numbers weekend box office chart HTML."""
+    """Parse The Numbers weekend box office chart HTML.
+
+    The Numbers table has 11 columns (0-indexed):
+      0: Rank (e.g. "1")
+      1: Previous rank ("N" for new, "(1)" for returning)
+      2: Title (inside <b><a>...</a></b>)
+      3: Distributor
+      4: Weekend gross (e.g. "$32,801,647")
+      5: %LW change
+      6: Theaters
+      7: Theater change
+      8: Per theater
+      9: Total gross
+     10: Weekends in release
+    """
 
     def __init__(self):
         super().__init__()
         self.movies = []
-        self._in_table = False
+        self._in_target_table = False
         self._in_row = False
         self._in_cell = False
         self._cells = []
         self._current_cell = ""
-        self._table_count = 0
 
     def handle_starttag(self, tag, attrs):
         attrs_dict = dict(attrs)
         if tag == "table":
-            self._table_count += 1
-            # The main box office table is typically the first data table
-            if self._table_count <= 3:
-                self._in_table = True
-        if self._in_table and tag == "tr":
+            # Target the specific box office table by id
+            table_id = attrs_dict.get("id", "")
+            if "box_office" in table_id or "weekend" in table_id:
+                self._in_target_table = True
+            # Fallback: also accept tables with DataTable classes
+            elif "dataTable" in attrs_dict.get("class", ""):
+                self._in_target_table = True
+        if self._in_target_table and tag == "tr":
             self._in_row = True
             self._cells = []
         if self._in_row and tag == "td":
             self._in_cell = True
             self._current_cell = ""
-        if self._in_row and tag == "a":
-            pass  # Link text will be captured in handle_data
 
     def handle_endtag(self, tag):
         if tag == "table":
-            self._in_table = False
+            self._in_target_table = False
         if tag == "tr" and self._in_row:
             self._in_row = False
             if len(self._cells) >= 5:
@@ -174,42 +189,37 @@ class BoxOfficeParser(HTMLParser):
             self._current_cell += data
 
     def _parse_row(self, cells):
-        """Parse a table row into a box office entry."""
-        # The Numbers format varies, try to extract rank, title, weekend gross
+        """Parse a table row using fixed column positions."""
         try:
-            # Try to find numeric rank
-            rank = None
-            title = None
+            # Column 0: Rank
+            rank_str = cells[0].strip()
+            if not re.match(r'^\d+$', rank_str):
+                return
+            rank = int(rank_str)
+            if rank > 20:
+                return
+
+            # Column 2: Title (text content from <b><a>title</a></b>)
+            title = cells[2].strip().strip('"').strip()
+            if not title or len(title) < 2:
+                return
+
+            # Column 4: Weekend gross
             weekend_gross = None
+            if len(cells) > 4 and '$' in cells[4]:
+                weekend_gross = cells[4].replace(',', '').strip()
+
+            # Column 9: Total gross
             total_gross = None
+            if len(cells) > 9 and '$' in cells[9]:
+                total_gross = cells[9].replace(',', '').strip()
 
-            for i, cell in enumerate(cells):
-                cell = cell.strip()
-                if not cell:
-                    continue
-                # Rank is usually first numeric cell
-                if rank is None and re.match(r'^\d+$', cell):
-                    rank = int(cell)
-                    continue
-                # Title is usually the first non-numeric, non-money cell
-                if title is None and rank is not None and not cell.startswith('$') and not re.match(r'^[\d,.$]+$', cell):
-                    title = cell
-                    continue
-                # Weekend gross contains $
-                if title is not None and '$' in cell:
-                    amount = cell.replace(',', '').strip()
-                    if weekend_gross is None:
-                        weekend_gross = amount
-                    elif total_gross is None:
-                        total_gross = amount
-
-            if rank and title and rank <= 20:
-                self.movies.append({
-                    "rank": rank,
-                    "title": title,
-                    "weekend_gross": weekend_gross,
-                    "total_gross": total_gross
-                })
+            self.movies.append({
+                "rank": rank,
+                "title": title,
+                "weekend_gross": weekend_gross,
+                "total_gross": total_gross
+            })
         except (ValueError, IndexError):
             pass
 
@@ -231,21 +241,44 @@ def scrape_the_numbers():
 
     print(f"  Found {len(parser.movies)} box office entries")
 
+    # Deduplicate by title (safety net)
+    seen_titles = set()
+    unique_movies = []
+    for entry in parser.movies:
+        t = entry["title"].lower().strip()
+        if t not in seen_titles:
+            seen_titles.add(t)
+            unique_movies.append(entry)
+
+    if len(unique_movies) < len(parser.movies):
+        print(f"  Removed {len(parser.movies) - len(unique_movies)} duplicate entries")
+
     # Look up TMDB IDs and trailers for each title
     results = []
-    for entry in parser.movies[:15]:
+    for entry in unique_movies[:15]:
         title = entry["title"]
-        # Search TMDB for this title
+        # Search TMDB for this title (properly URL-encoded)
         search_data = fetch_json(
-            f"{TMDB_BASE}/search/movie?api_key={TMDB_API_KEY}&query={title.replace(' ', '+')}&language=en-US&page=1"
+            f"{TMDB_BASE}/search/movie?api_key={TMDB_API_KEY}&query={quote(title)}&language=en-US&page=1&year=2026"
         )
         tmdb_movie = None
+        # If year-filtered search returned nothing, retry without year
+        if not search_data or not search_data.get("results"):
+            search_data = fetch_json(
+                f"{TMDB_BASE}/search/movie?api_key={TMDB_API_KEY}&query={quote(title)}&language=en-US&page=1"
+            )
         if search_data and search_data.get("results"):
-            # Find best match (prefer exact title match, recent year)
+            # Find best match: exact title match with recent year preferred
             for m in search_data["results"]:
-                if m.get("title", "").lower() == title.lower():
+                yr = (m.get("release_date") or "")[:4]
+                if m.get("title", "").lower() == title.lower() and yr in ("2025", "2026"):
                     tmdb_movie = m
                     break
+            if not tmdb_movie:
+                for m in search_data["results"]:
+                    if m.get("title", "").lower() == title.lower():
+                        tmdb_movie = m
+                        break
             if not tmdb_movie:
                 tmdb_movie = search_data["results"][0]
 
