@@ -1,6 +1,6 @@
-# CORS fix: use 'always set' to replace any PHP-generated header,
-# preventing duplicate Access-Control-Allow-Origin: *, *
-Header always unset Access-Control-Allow-Origin
-Header always set Access-Control-Allow-Origin "*"
-Header always set Access-Control-Allow-Methods "GET, POST, OPTIONS"
-Header always set Access-Control-Allow-Headers "Content-Type"
+<IfModule mod_headers.c>
+    Header always unset Access-Control-Allow-Origin
+    Header always set Access-Control-Allow-Origin "*"
+    Header always set Access-Control-Allow-Methods "GET, POST, OPTIONS"
+    Header always set Access-Control-Allow-Headers "Content-Type"
+</IfModule>

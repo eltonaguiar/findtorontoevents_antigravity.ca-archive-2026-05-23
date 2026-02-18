@@ -4,16 +4,26 @@
  * Plain text output to avoid ModSecurity blocking JSON
  */
 header('Content-Type: application/json');
-// Use header_remove first to prevent duplicate Access-Control-Allow-Origin: *, *
-// (duplicate occurs when server .htaccess also sets this header)
-header_remove('Access-Control-Allow-Origin');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
+// CORS headers are set by the server's .htaccess — do NOT set them here
+// to avoid duplicate Access-Control-Allow-Origin: *, * which browsers reject.
+// Note: header_remove() requires PHP 5.3+ and this server runs PHP 5.2.17. .htaccess
 
-require_once 'db-config.php';
+$dbConfigPath = dirname(__FILE__) . '/db-config.php';
+if (!file_exists($dbConfigPath)) {
+    echo json_encode(array(
+        'success' => false,
+        'error' => 'Missing db-config.php'
+    ));
+    exit;
+}
+
+require_once $dbConfigPath;
 
 try {
+    if (!function_exists('getDbConnection')) {
+        throw new Exception('getDbConnection() is not defined');
+    }
+
     $pdo = getDbConnection();
 
     $stmt = $pdo->query("
