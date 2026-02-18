@@ -23,23 +23,19 @@ if (empty($query)) {
 }
 
 if ($type === 'youtube') {
-    // Try YouTube proxies first
-    $result = searchYouTube($query);
-    // Dailymotion API (free, no key needed)
+    // PRIMARY: Scrape YouTube search page directly (server-side, no CORS, no API key)
+    $result = searchYouTubeScrape($query);
+    // Fallback: Piped/Invidious proxies
+    if (!$result['success']) {
+        $result = searchYouTube($query);
+    }
+    // Fallback: Dailymotion API (free, no key needed)
     if (!$result['success']) {
         $result = searchDailymotionAPI($query);
     }
-    // Internet Archive (free, no key)
+    // Fallback: Internet Archive (free, no key)
     if (!$result['success']) {
         $result = searchInternetArchive($query);
-    }
-    // Dailymotion HTML scrape
-    if (!$result['success']) {
-        $result = searchDailymotionScrape($query);
-    }
-    // Vimeo HTML scrape
-    if (!$result['success']) {
-        $result = searchVimeoScrape($query);
     }
 } else {
     $result = searchTMDB($query, $type);
@@ -66,6 +62,129 @@ function curlGet($url, $timeout = 10) {
         return $response;
     }
     return false;
+}
+
+// PRIMARY: Scrape YouTube search results HTML page (no API key, no CORS issues server-side)
+function searchYouTubeScrape($query) {
+    $url = 'https://www.youtube.com/results?search_query=' . urlencode($query) . '&sp=EgIQAQ%253D%253D';
+    $ch = curl_init();
+    curl_setopt($ch, CURLOPT_URL, $url);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 12);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+    curl_setopt($ch, CURLOPT_HTTPHEADER, array(
+        'Accept-Language: en-US,en;q=0.9',
+        'Accept: text/html,application/xhtml+xml'
+    ));
+    $response = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if (!$response || $httpCode < 200 || $httpCode >= 400) {
+        return array('success' => false, 'error' => 'YouTube page fetch failed (HTTP ' . $httpCode . ')');
+    }
+
+    // Extract ytInitialData JSON from the HTML
+    $jsonData = null;
+    if (preg_match('/var\s+ytInitialData\s*=\s*(\{.+?\});\s*<\/script>/s', $response, $match)) {
+        $jsonData = json_decode($match[1], true);
+    }
+    // Fallback pattern
+    if (!$jsonData && preg_match('/ytInitialData["\']?\s*\]\s*=\s*(\{.+?\});\s*/s', $response, $match)) {
+        $jsonData = json_decode($match[1], true);
+    }
+
+    if (!$jsonData) {
+        return array('success' => false, 'error' => 'Could not parse YouTube search data');
+    }
+
+    // Navigate the nested JSON to find video results
+    $results = array();
+    $contents = null;
+
+    // Path: contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents[0].itemSectionRenderer.contents
+    if (isset($jsonData['contents']['twoColumnSearchResultsRenderer']['primaryContents']['sectionListRenderer']['contents'])) {
+        $sections = $jsonData['contents']['twoColumnSearchResultsRenderer']['primaryContents']['sectionListRenderer']['contents'];
+        foreach ($sections as $section) {
+            if (isset($section['itemSectionRenderer']['contents'])) {
+                $contents = $section['itemSectionRenderer']['contents'];
+                break;
+            }
+        }
+    }
+
+    if (!$contents) {
+        return array('success' => false, 'error' => 'No search results found in YouTube page data');
+    }
+
+    foreach ($contents as $item) {
+        if (!isset($item['videoRenderer'])) continue;
+        $v = $item['videoRenderer'];
+        $videoId = isset($v['videoId']) ? $v['videoId'] : '';
+        if (empty($videoId) || strlen($videoId) != 11) continue;
+
+        $title = 'Untitled';
+        if (isset($v['title']['runs'][0]['text'])) {
+            $title = $v['title']['runs'][0]['text'];
+        }
+
+        $description = '';
+        if (isset($v['detailedMetadataSnippets'][0]['snippetText']['runs'])) {
+            foreach ($v['detailedMetadataSnippets'][0]['snippetText']['runs'] as $run) {
+                $description .= $run['text'];
+            }
+        } elseif (isset($v['descriptionSnippet']['runs'])) {
+            foreach ($v['descriptionSnippet']['runs'] as $run) {
+                $description .= $run['text'];
+            }
+        }
+
+        $channel = '';
+        if (isset($v['ownerText']['runs'][0]['text'])) {
+            $channel = $v['ownerText']['runs'][0]['text'];
+        } elseif (isset($v['longBylineText']['runs'][0]['text'])) {
+            $channel = $v['longBylineText']['runs'][0]['text'];
+        }
+
+        $duration = '';
+        if (isset($v['lengthText']['simpleText'])) {
+            $duration = $v['lengthText']['simpleText'];
+        }
+
+        $views = '';
+        if (isset($v['viewCountText']['simpleText'])) {
+            $views = $v['viewCountText']['simpleText'];
+        } elseif (isset($v['shortViewCountText']['simpleText'])) {
+            $views = $v['shortViewCountText']['simpleText'];
+        }
+
+        $results[] = array(
+            'title' => $title,
+            'description' => substr($description, 0, 200),
+            'trailer_id' => $videoId,
+            'thumbnail' => 'https://img.youtube.com/vi/' . $videoId . '/hqdefault.jpg',
+            '_isYouTube' => true,
+            '_channel' => $channel,
+            '_duration' => $duration,
+            '_views' => $views
+        );
+
+        if (count($results) >= 20) break;
+    }
+
+    if (count($results) > 0) {
+        return array(
+            'success' => true,
+            'results' => $results,
+            'total_results' => count($results),
+            'source' => 'youtube'
+        );
+    }
+
+    return array('success' => false, 'error' => 'No video results parsed from YouTube page');
 }
 
 function searchYouTube($query) {
