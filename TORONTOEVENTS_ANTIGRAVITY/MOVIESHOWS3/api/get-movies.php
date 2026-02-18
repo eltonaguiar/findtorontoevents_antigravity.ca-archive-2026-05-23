@@ -23,6 +23,9 @@ try {
     }
 
     $pdo = getDbConnection();
+    if ($pdo === null) {
+        throw new Exception('Database connection failed — check db-config.php credentials');
+    }
 
     $stmt = $pdo->query("
         (SELECT
