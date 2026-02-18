@@ -27,13 +27,13 @@ NEW_THUMB_CSS = """\
   .card-thumbnail {
     display: none;
     width: 100%;
-    height: 160px;
+    height: 120px;
     object-fit: cover;
     border-radius: 12px 12px 0 0;
     flex-shrink: 0;
   }
   @media (min-width: 640px) {
-    .card-thumbnail { height: 180px; }
+    .card-thumbnail { height: 140px; }
   }
   .thumbnails-on .card-thumbnail {
     display: block;
@@ -41,6 +41,18 @@ NEW_THUMB_CSS = """\
   /* Ensure card has proper layout for banner thumbnail */
   .thumbnails-on [class*="glass-panel"]:not(.animate-pulse) {
     overflow: hidden;
+  }
+  /* Ghost card fix: prevent title squeeze when thumbnail takes space */
+  .thumbnails-on [class*="glass-panel"]:not(.animate-pulse) h3 {
+    flex-shrink: 0;
+    min-height: 2.75em;
+  }
+  /* Ghost card fix: hide empty article elements that React failed to hydrate */
+  article[aria-label^="Event:"]:empty {
+    display: none !important;
+  }
+  article[aria-label^="Event:"]:not(:has(button)) {
+    display: none !important;
   }"""
 
 # ── The replacement JS function (from tdotevent.ca) ─────────────────────
@@ -256,6 +268,60 @@ def patch_file(filepath, label):
         html = html.replace(lf, '')
         print(f'  [OK] Removed leftover .thumbnails-on .card-thumb-placeholder CSS rule')
 
+    # ─── PATCH G: Add ghost card hydration fix (empty articles) ────
+    ghost_fix_js = """
+  // Ghost card fix: force-render empty article elements
+  // React sometimes renders empty <article> shells that only populate on interaction.
+  // This dispatches mouseenter/mouseleave to trigger React's conditional rendering.
+  function fixGhostCards() {
+    var articles = document.querySelectorAll('article[aria-label^="Event:"]');
+    var fixed = 0;
+    articles.forEach(function(article) {
+      if (article.children.length === 0 || !article.querySelector('button')) {
+        // Dispatch mouseenter to trigger React's onMouseEnter handler
+        article.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+        setTimeout(function() {
+          article.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+        }, 100);
+        fixed++;
+      }
+    });
+    if (fixed > 0) console.log('[GHOST FIX] Force-rendered ' + fixed + ' empty event cards');
+    return fixed;
+  }
+  // Run ghost card fix at multiple intervals to catch late-loading cards
+  [2000, 4000, 6000, 8000, 10000, 15000].forEach(function(delay) {
+    setTimeout(fixGhostCards, delay);
+  });
+  // Also observe DOM for new empty articles
+  var _ghostObserver = new MutationObserver(function(mutations) {
+    var shouldFix = false;
+    mutations.forEach(function(m) {
+      if (m.addedNodes.length > 0) shouldFix = true;
+    });
+    if (shouldFix) {
+      clearTimeout(window._ghostFixTimeout);
+      window._ghostFixTimeout = setTimeout(fixGhostCards, 500);
+    }
+  });
+  if (document.body) {
+    _ghostObserver.observe(document.body, { childList: true, subtree: true });
+  }
+"""
+    if 'fixGhostCards' not in html:
+        # Find the last </script> in the injected script block
+        # Insert before the closing of the main init script
+        # Look for the init() call or end of the script block
+        insert_marker = html.rfind('</script>')
+        if insert_marker > 0:
+            html = html[:insert_marker] + ghost_fix_js + html[insert_marker:]
+            print(f'  [OK] Added ghost card hydration fix JS ({len(ghost_fix_js)} chars)')
+            changes += 1
+        else:
+            print(f'  [WARN] Could not find </script> to inject ghost fix')
+    else:
+        print(f'  [INFO] Ghost card hydration fix already present')
+
     # ─── Verification ─────────────────────────────────────────────
     has_flex_dir = 'target.style.flexDirection' in html
     has_ghost_fix = 'GHOST CARD FIX' in html
@@ -264,6 +330,8 @@ def patch_file(filepath, label):
     has_fullwidth = 'width: 100%' in html and '.card-thumbnail' in html
     has_enforcer = 'startThumbnailEnforcer' in html
     has_card_insert = 'card.insertBefore(thumb, card.firstChild)' in html
+    has_ghost_hydration = 'fixGhostCards' in html
+    has_empty_article_css = 'article[aria-label' in html
 
     print(f'\n  Verification:')
     print(f'    flexDirection in JS:          {has_flex_dir} (want: False)')
@@ -273,6 +341,8 @@ def patch_file(filepath, label):
     print(f'    Full-width thumbnails:        {has_fullwidth} (want: True)')
     print(f'    startThumbnailEnforcer:       {has_enforcer} (want: False)')
     print(f'    card.insertBefore at top:     {has_card_insert} (want: True)')
+    print(f'    Ghost card hydration JS:      {has_ghost_hydration} (want: True)')
+    print(f'    Empty article CSS hide:       {has_empty_article_css} (want: True)')
     print(f'    Total changes: {changes}')
     print(f'    File size: {original_size} -> {len(html)} bytes')
 
