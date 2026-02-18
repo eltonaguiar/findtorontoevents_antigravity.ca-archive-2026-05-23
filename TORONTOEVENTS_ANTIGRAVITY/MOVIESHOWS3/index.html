@@ -208,51 +208,66 @@
         /* Browse/Catalog View */
         .browse-view {
             position: fixed;
-            inset: 0;
-            background: #000;
+            top: 0;
+            right: 0;
+            width: 440px;
+            max-width: 90vw;
+            height: 100vh;
+            background: rgba(10, 10, 18, 0.97);
+            backdrop-filter: blur(20px);
             z-index: 100;
-            opacity: 0;
+            transform: translateX(100%);
             pointer-events: none;
-            transition: opacity 0.3s;
+            transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
             overflow-y: auto;
-            padding: 80px 20px 20px;
+            padding: 20px;
+            border-left: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: -8px 0 32px rgba(0, 0, 0, 0.6);
+        }
+
+        @media (max-width: 600px) {
+            .browse-view {
+                width: 100vw;
+                max-width: 100vw;
+                border-left: none;
+            }
         }
 
         .browse-close {
-            position: fixed;
-            top: 24px;
-            left: 24px;
+            position: sticky;
+            top: 0;
             z-index: 101;
-            background: rgba(0, 0, 0, 0.6);
+            background: rgba(10, 10, 18, 0.95);
             backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.15);
             border-radius: 12px;
-            height: 44px;
-            padding: 0 18px;
+            height: 40px;
+            padding: 0 16px;
             display: flex;
             align-items: center;
             gap: 8px;
             color: white;
-            font-size: 15px;
+            font-size: 14px;
             font-weight: 600;
             cursor: pointer;
             transition: all 0.2s;
+            margin-bottom: 12px;
+            width: fit-content;
         }
 
         .browse-close:hover {
-            background: rgba(0, 0, 0, 0.8);
-            transform: scale(1.02);
+            background: rgba(255, 255, 255, 0.1);
         }
 
         /* Fresh section */
         .fresh-section {
-            max-width: 1400px;
-            margin: 0 auto 32px;
+            max-width: 100%;
+            margin: 0 0 20px;
         }
         .fresh-section-title {
-            font-size: 22px;
+            font-size: 16px;
             font-weight: 900;
-            margin-bottom: 16px;
+            margin-bottom: 10px;
             display: flex;
             align-items: center;
             gap: 8px;
@@ -268,11 +283,11 @@
         .fresh-row::-webkit-scrollbar { height: 4px; }
         .fresh-row::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 4px; }
         .fresh-card {
-            flex: 0 0 180px;
+            flex: 0 0 120px;
             scroll-snap-align: start;
             position: relative;
             cursor: pointer;
-            border-radius: 12px;
+            border-radius: 10px;
             overflow: hidden;
             transition: transform 0.2s;
         }
@@ -286,12 +301,12 @@
         .fresh-card-rank {
             position: absolute;
             bottom: 0;
-            left: -4px;
-            font-size: 72px;
+            left: -2px;
+            font-size: 48px;
             font-weight: 900;
             line-height: 0.8;
             color: transparent;
-            -webkit-text-stroke: 2.5px #e50914;
+            -webkit-text-stroke: 2px #e50914;
             text-shadow: 0 4px 20px rgba(0,0,0,0.8);
             pointer-events: none;
         }
@@ -319,34 +334,34 @@
         }
 
         .browse-view.active {
-            opacity: 1;
+            transform: translateX(0);
             pointer-events: auto;
         }
 
         .browse-header {
-            max-width: 1400px;
-            margin: 0 auto 30px;
+            max-width: 100%;
+            margin: 0 0 16px;
         }
 
         .browse-header h1 {
-            font-size: 32px;
+            font-size: 20px;
             font-weight: 900;
-            margin-bottom: 10px;
+            margin-bottom: 6px;
         }
 
         .browse-search-bar {
-            margin: 20px 0;
+            margin: 12px 0;
             position: relative;
         }
 
         .browse-search-input {
             width: 100%;
-            padding: 14px 50px 14px 20px;
-            background: rgba(255, 255, 255, 0.1);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 12px;
+            padding: 10px 40px 10px 14px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 10px;
             color: white;
-            font-size: 16px;
+            font-size: 14px;
             outline: none;
             transition: all 0.2s;
         }
@@ -391,38 +406,38 @@
 
         .browse-filters {
             display: flex;
-            gap: 12px;
+            gap: 8px;
             flex-wrap: wrap;
-            margin-bottom: 20px;
+            margin-bottom: 12px;
         }
 
         .filter-section {
-            flex: 1;
-            min-width: 200px;
+            flex: 1 1 100%;
+            min-width: 0;
         }
 
         .filter-label {
-            font-size: 12px;
+            font-size: 11px;
             font-weight: 700;
-            opacity: 0.7;
-            margin-bottom: 8px;
+            opacity: 0.6;
+            margin-bottom: 6px;
             text-transform: uppercase;
             letter-spacing: 0.5px;
         }
 
         .filter-buttons {
             display: flex;
-            gap: 6px;
+            gap: 4px;
             flex-wrap: wrap;
         }
 
         .filter-chip {
-            padding: 8px 16px;
-            background: rgba(255, 255, 255, 0.1);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 20px;
-            color: rgba(255, 255, 255, 0.8);
-            font-size: 13px;
+            padding: 5px 10px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 16px;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 11px;
             font-weight: 600;
             cursor: pointer;
             transition: all 0.2s;
@@ -469,10 +484,10 @@
 
         .browse-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-            gap: 20px;
-            max-width: 1400px;
-            margin: 0 auto;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 12px;
+            max-width: 100%;
+            margin: 0;
         }
 
         .movie-card {
@@ -2003,10 +2018,9 @@
 
     <!-- Browse/Catalog View -->
     <div class="browse-view" id="browseView">
-        <button class="browse-close" onclick="toggleBrowse()">← Back</button>
+        <button class="browse-close" onclick="toggleBrowse()">← Close</button>
         <div class="browse-header">
-            <h1>Browse All Movies & TV Shows</h1>
-            <p style="opacity: 0.7;">Search by name, filter by genre, year, or content type</p>
+            <h1>Browse & Search</h1>
 
             <!-- Search Bar -->
             <div class="browse-search-bar">
@@ -3511,141 +3525,58 @@
         var _browseScrolling = false;
         var _currentlyPlaying = null;
 
-        function _removeBrowseOverlay() {
-            var ov = document.getElementById('browse-play-overlay');
-            if (ov) ov.remove();
-        }
-
                 function playMovieFromBrowse(index) {
-            _browseScrolling = true;
-
-            // Stop any currently playing video
-            var current = document.querySelector('.video-card iframe[src*="autoplay=1"]');
-            if (current) {
-                var s = current.src;
-                current.src = '';
-                setTimeout(function() { current.src = s.replace(/autoplay=1/, 'autoplay=0'); }, 50);
-            }
-
-            _removeBrowseOverlay();
-            // Always close browse view and blur search input (dismisses mobile keyboard)
-            var browseViewEl = document.getElementById('browseView');
-            browseViewEl.classList.remove('active');
-            var searchInput = document.getElementById('browseSearchInput');
-            if (searchInput) searchInput.blur();
-            document.getElementById('muteOverlay').classList.add('hidden');
-
             var movie = filteredMovies[index];
             if (!movie || !movie.trailer_id) {
                 console.error('[playMovieFromBrowse] No movie or trailer_id at index', index);
-                _browseScrolling = false;
-                // Do NOT re-open browse view — just show toast so the search box stays closed
                 showToast('Trailer not available for this title', 'warning');
                 return;
             }
 
             console.log('[playMovieFromBrowse] Playing ' + movie.title + ' (index=' + index + ', trailer=' + movie.trailer_id + ')');
 
+            // On mobile, close the browse panel to reveal the player
+            if (window.innerWidth <= 600) {
+                var browseViewEl = document.getElementById('browseView');
+                browseViewEl.classList.remove('active');
+            }
+
+            // Blur search input to dismiss mobile keyboard
+            var searchInput = document.getElementById('browseSearchInput');
+            if (searchInput) searchInput.blur();
+
+            // Scroll the main feed to the selected video
+            _browseScrolling = true;
             var container = document.getElementById('container');
             var targetTop = index * window.innerHeight;
-            var muted = (videoMuteStates[index] === false) ? 0 : 1;
+            container.scrollTo({ top: targetTop, behavior: 'instant' });
 
-            var ytSrc = 'https://www.youtube.com/embed/' + movie.trailer_id +
-                '?autoplay=1&mute=' + muted + '&controls=1&playsinline=1&loop=0&modestbranding=1&rel=0&enablejsapi=1';
+            // Start autoplay on the target video's iframe
+            setTimeout(function() {
+                var iframe = document.getElementById('player-' + index);
+                if (iframe) {
+                    var muted = (videoMuteStates[index] === false) ? 0 : 1;
+                    iframe.src = 'https://www.youtube.com/embed/' + movie.trailer_id +
+                        '?autoplay=1&mute=' + muted + '&controls=1&playsinline=1&loop=0&modestbranding=1&rel=0&enablejsapi=1';
 
-            // === OVERLAY CREATION ===
-            // Create a fullscreen fixed overlay IMMEDIATELY (no scroll, no delay).
-            // z-index 99990 ensures it's above ALL page elements (filter bar 50,
-            // hamburger 200, freestyle 300) but below toasts (99999).
-            var overlay = document.createElement('div');
-            overlay.id = 'browse-play-overlay';
-            overlay.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:99990;background:#000;';
-
-            var iframe = document.createElement('iframe');
-            iframe.id = 'browse-player-frame';
-            iframe.src = ytSrc;
-            iframe.style.cssText = 'position:absolute;top:0;left:0;width:100vw;height:100vh;border:none;';
-            iframe.setAttribute('loading', 'eager');
-            iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
-            iframe.allowFullscreen = true;
-
-            overlay.appendChild(iframe);
-
-            // Close button (✕) — top-right
-            var closeBtn = document.createElement('button');
-            closeBtn.textContent = '\u2715';
-            closeBtn.style.cssText = 'position:absolute;top:16px;right:16px;z-index:2;width:48px;height:48px;background:rgba(0,0,0,0.7);color:#fff;border:1px solid rgba(255,255,255,0.3);border-radius:50%;font-size:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(8px);';
-            closeBtn.onclick = function() {
-                _dismissBrowseOverlay(container, targetTop);
-            };
-            overlay.appendChild(closeBtn);
-
-            // Unmute button
-            if (muted) {
-                var unmBtn = document.createElement('button');
-                unmBtn.id = 'browse-unmute-btn';
-                unmBtn.textContent = '\uD83D\uDD07 Tap to Unmute';
-                unmBtn.style.cssText = 'position:absolute;bottom:80px;left:50%;transform:translateX(-50%);z-index:2;padding:12px 24px;background:rgba(255,68,68,0.95);color:#fff;border:none;border-radius:12px;font-size:16px;cursor:pointer;';
-                unmBtn.onclick = function() {
-                    iframe.src = iframe.src.replace(/mute=1/, 'mute=0');
-                    videoMuteStates[index] = false;
-                    unmBtn.remove();
-                };
-                overlay.appendChild(unmBtn);
-            }
-
-            // Movie title label — bottom-left
-            var titleLabel = document.createElement('div');
-            titleLabel.style.cssText = 'position:absolute;bottom:20px;left:20px;z-index:2;color:#fff;font-size:18px;font-weight:700;text-shadow:0 2px 8px rgba(0,0,0,0.8);pointer-events:none;';
-            titleLabel.textContent = movie.title + (movie.release_year ? ' (' + movie.release_year + ')' : '');
-            overlay.appendChild(titleLabel);
-
-            // Add to DOM IMMEDIATELY — no setTimeout, no scroll dependency
-            document.body.appendChild(overlay);
-            console.log('[playMovieFromBrowse] Overlay created for ' + movie.title);
-
-            // Set up YouTube player API for auto-advance on video end
-            if (typeof YT !== 'undefined' && YT.Player) {
-                iframe.addEventListener('load', function onLoad() {
-                    iframe.removeEventListener('load', onLoad);
-                    console.log('[browse] iframe loaded for ' + movie.title);
-                    try {
-                        new YT.Player('browse-player-frame', {
-                            events: {
-                                onStateChange: function(event) {
-                                    if (event.data === YT.PlayerState.ENDED) {
-                                        _dismissBrowseOverlay(container, targetTop);
-                                    }
-                                }
-                            }
+                    // Re-bind YT.Player for auto-advance on video end
+                    if (typeof YT !== 'undefined' && YT.Player) {
+                        iframe.addEventListener('load', function onLoad() {
+                            iframe.removeEventListener('load', onLoad);
+                            initYouTubePlayer(index);
                         });
-                    } catch(e) {}
-                });
-            }
-
-            // Fallback: if YouTube fails to load in 15s, remove overlay + show error
-            var _ytLoadTimeout = setTimeout(function() {
-                if (document.getElementById('browse-play-overlay')) {
-                    _removeBrowseOverlay();
-                    showToast('Video failed to load. Try another title.', 'warning');
-                    _browseScrolling = false;
+                    }
                 }
-            }, 15000);
-            iframe.addEventListener('load', function() { clearTimeout(_ytLoadTimeout); });
 
-            _currentlyPlaying = String(index);
-            _browseScrolling = false;
-        }
+                _currentlyPlaying = String(index);
+                _browseScrolling = false;
 
-        // Dismiss overlay and scroll main feed to the movie's position
-        function _dismissBrowseOverlay(container, targetTop) {
-            _removeBrowseOverlay();
-            // Scroll feed to movie position so user can continue from there
-            if (container && typeof targetTop === 'number') {
-                _browseScrolling = true;
-                container.scrollTo({ top: targetTop, behavior: 'instant' });
-                setTimeout(function() { _browseScrolling = false; }, 300);
-            }
+                // Update mute overlay
+                updateMuteOverlay();
+                updateAltTrailerButton();
+
+                showToast('Now playing: ' + movie.title, 'success');
+            }, 100);
         }
 
         function addToQueueFromBrowse(index) {
@@ -4054,7 +3985,14 @@
         async function loadMovies() {
             try {
                 const response = await fetch(API_URL);
-                const data = await response.json();
+                const text = await response.text();
+
+                // Guard against PHP error pages returning HTML instead of JSON
+                if (!text.trim().startsWith('{') && !text.trim().startsWith('[')) {
+                    throw new Error('API returned non-JSON response (possible server error)');
+                }
+
+                const data = JSON.parse(text);
 
                 if (!data.success) {
                     throw new Error(data.error || 'Failed to load movies');

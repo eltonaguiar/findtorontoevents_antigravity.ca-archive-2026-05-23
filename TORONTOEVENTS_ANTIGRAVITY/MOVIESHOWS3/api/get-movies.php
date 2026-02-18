@@ -1,10 +1,22 @@
 <?php
 /**
  * Simple movies API - returns movies with trailers
- * Plain text output to avoid ModSecurity blocking JSON
  */
+// Suppress HTML error output — always return clean JSON
+error_reporting(0);
+ini_set('display_errors', '0');
+
+// CORS headers — set here in PHP to avoid duplication with .htaccess
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type');
 header('Content-Type: application/json');
-// CORS handled by parent .htaccess — do NOT add Access-Control-Allow-Origin here
+
+// Handle OPTIONS preflight
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(204);
+    exit;
+}
 
 $dbConfigPath = dirname(__FILE__) . '/db-config.php';
 if (!file_exists($dbConfigPath)) {
