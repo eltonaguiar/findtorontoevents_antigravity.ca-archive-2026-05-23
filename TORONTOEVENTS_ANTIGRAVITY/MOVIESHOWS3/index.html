@@ -3339,8 +3339,10 @@
                             <div class="freestyle-card-desc">${escapeHtml(item.description || '')}</div>
                         </div>
                         <div class="freestyle-card-actions">
-                            ${hasTrailer ? `<button class="freestyle-action-btn play-btn" onclick="event.stopPropagation(); playFreestyleTrailer(${i})">▶ Play Now</button>` : ''}
-                            ${hasTrailer ? `<button class="freestyle-action-btn queue-btn" onclick="event.stopPropagation(); queueFreestyleItem(${i}, this)">➕ Queue</button>` : ''}
+                            ${hasTrailer && (isDm || item._isArchive || item._isVimeo)
+                                ? `<button class="freestyle-action-btn play-btn" onclick="event.stopPropagation(); playFreestyleTrailer(${i})">↗ Watch on ${isDm ? 'Dailymotion' : (item._isArchive ? 'Archive' : 'Vimeo')}</button>`
+                                : (hasTrailer ? `<button class="freestyle-action-btn play-btn" onclick="event.stopPropagation(); playFreestyleTrailer(${i})">▶ Play Now</button>` : '')}
+                            ${hasTrailer && !isDm && !item._isArchive && !item._isVimeo ? `<button class="freestyle-action-btn queue-btn" onclick="event.stopPropagation(); queueFreestyleItem(${i}, this)">➕ Queue</button>` : ''}
                         </div>
                     </div>`;
                 });
@@ -3376,6 +3378,20 @@
         function playFreestyleTrailer(index) {
             const item = freestyleResults[index];
             if (!item || !item.trailer_id) return;
+
+            // External platforms can't embed — open in new tab
+            if (item._isDailymotion) {
+                window.open('https://www.dailymotion.com/video/' + item.trailer_id, '_blank');
+                return;
+            }
+            if (item._isArchive) {
+                window.open('https://archive.org/details/' + item.trailer_id, '_blank');
+                return;
+            }
+            if (item._isVimeo) {
+                window.open('https://vimeo.com/' + item.trailer_id, '_blank');
+                return;
+            }
 
             // Close freestyle overlay
             closeFreestyle();
@@ -3686,26 +3702,32 @@
         function triggerAutoScroll() {
             if (!autoScrollSettings.enabled) return;
 
-            // QUEUE PRIORITY: if user has queued items, play the next one
+            // QUEUE PRIORITY: find next playable (YouTube) item in queue
             if (myQueue.length > 0) {
-                var nextMovie = myQueue.shift(); // remove first item from queue
-                localStorage.setItem('movieQueue', JSON.stringify(myQueue));
-                document.getElementById('queueCount').textContent = myQueue.length;
-                console.log('[Queue] Playing next queued item:', nextMovie.title);
-                showToast('Playing from queue: ' + nextMovie.title, 'success');
-
-                // Find it in filteredMovies
-                var idx = filteredMovies.findIndex(function(m) { return String(m.id) === String(nextMovie.id); });
-                if (idx >= 0) {
-                    playMovieFromBrowse(idx);
-                } else if (nextMovie.trailer_id) {
-                    // Not in feed — inject at top and play
-                    filteredMovies = [nextMovie].concat(filteredMovies);
-                    renderMovies(filteredMovies);
-                    setTimeout(function() { playMovieFromBrowse(0); }, 300);
+                var qIdx = -1;
+                for (var qi = 0; qi < myQueue.length; qi++) {
+                    if (!myQueue[qi]._isDailymotion && !myQueue[qi]._isArchive && !myQueue[qi]._isVimeo) {
+                        qIdx = qi; break;
+                    }
                 }
-                renderQueue();
-                return;
+                if (qIdx >= 0) {
+                    var nextMovie = myQueue.splice(qIdx, 1)[0];
+                    localStorage.setItem('movieQueue', JSON.stringify(myQueue));
+                    document.getElementById('queueCount').textContent = myQueue.length;
+                    console.log('[Queue] Playing next queued item:', nextMovie.title);
+                    showToast('Playing from queue: ' + nextMovie.title, 'success');
+
+                    var idx = filteredMovies.findIndex(function(m) { return String(m.id) === String(nextMovie.id); });
+                    if (idx >= 0) {
+                        playMovieFromBrowse(idx);
+                    } else if (nextMovie.trailer_id) {
+                        filteredMovies = [nextMovie].concat(filteredMovies);
+                        renderMovies(filteredMovies);
+                        setTimeout(function() { playMovieFromBrowse(0); }, 300);
+                    }
+                    renderQueue();
+                    return;
+                }
             }
 
             // No queue items — scroll to next video in feed
@@ -4551,19 +4573,16 @@
             setTimeout(function() {
                 var iframe = document.getElementById('player-' + index);
                 if (iframe) {
+                    // External platforms can't embed — card already shows poster + external link
+                    if (movie._isDailymotion || movie._isArchive || movie._isVimeo) {
+                        _currentlyPlaying = String(index);
+                        _browseScrolling = false;
+                        return;
+                    }
+
                     // Start muted for autoplay, then unmute if user previously enabled sound
                     var muteParam = userEnabledSound ? 0 : 1;
-                    if (movie._isDailymotion) {
-                        iframe.src = 'https://www.dailymotion.com/embed/video/' + movie.trailer_id +
-                            '?autoplay=1&mute=' + muteParam + '&quality=auto&ui-start-screen-info=0';
-                        iframe.setAttribute('data-platform', 'dailymotion');
-                    } else if (movie._isArchive) {
-                        iframe.src = 'https://archive.org/embed/' + movie.trailer_id + '?autoplay=1';
-                        iframe.setAttribute('data-platform', 'archive');
-                    } else if (movie._isVimeo) {
-                        iframe.src = 'https://player.vimeo.com/video/' + movie.trailer_id + '?autoplay=1&muted=' + muteParam;
-                        iframe.setAttribute('data-platform', 'vimeo');
-                    } else {
+                    {
                         iframe.src = 'https://www.youtube.com/embed/' + movie.trailer_id +
                             '?autoplay=1&mute=' + muteParam + '&controls=1&playsinline=1&loop=0&modestbranding=1&rel=0&enablejsapi=1';
                     }
@@ -5344,36 +5363,52 @@
                 // Only the FIRST video starts with autoplay=1, all others start with autoplay=0
                 const autoplayValue = index === 0 ? 1 : 0;
 
-                // Dailymotion embed vs YouTube embed
-                let embedUrl;
-                let dataPlatform = '';
+                // External platforms (DM/Archive/Vimeo) can't embed reliably due to CORS —
+                // show poster + external link instead of broken iframe
+                let externalUrl = null;
+                let externalLabel = '';
                 if (movie._isDailymotion) {
-                    embedUrl = `https://www.dailymotion.com/embed/video/${movie.trailer_id}?autoplay=${autoplayValue}&mute=1&quality=auto&ui-start-screen-info=0`;
-                    dataPlatform = 'dailymotion';
+                    externalUrl = 'https://www.dailymotion.com/video/' + movie.trailer_id;
+                    externalLabel = 'Dailymotion';
                 } else if (movie._isArchive) {
-                    embedUrl = `https://archive.org/embed/${movie.trailer_id}?autoplay=${autoplayValue}`;
-                    dataPlatform = 'archive';
+                    externalUrl = 'https://archive.org/details/' + movie.trailer_id;
+                    externalLabel = 'Internet Archive';
                 } else if (movie._isVimeo) {
-                    embedUrl = `https://player.vimeo.com/video/${movie.trailer_id}?autoplay=${autoplayValue}&muted=1`;
-                    dataPlatform = 'vimeo';
-                } else {
-                    embedUrl = `https://www.youtube.com/embed/${movie.trailer_id}?autoplay=${autoplayValue}&mute=1&controls=${controlsParam}&playsinline=1&loop=${loopParam}${playlistParam}&modestbranding=1&rel=0&enablejsapi=1`;
+                    externalUrl = 'https://vimeo.com/' + movie.trailer_id;
+                    externalLabel = 'Vimeo';
                 }
 
-                videoContent = `
-                    <div class="video-wrapper">
-                        <iframe
-                            id="player-${index}"
-                            src="${embedUrl}"
-                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                            allowfullscreen
-                            loading="${index < 3 ? 'eager' : 'lazy'}"
-                            ${dataPlatform ? 'data-platform="' + dataPlatform + '"' : ''}
-                        ></iframe>
-                        <button class="unmute-btn" onclick="toggleMute(${index})" title="Unmute">
-                            🔇
-                        </button>
-                    </div>`;
+                if (externalUrl) {
+                    const posterUrl = movie.thumbnail || `https://placehold.co/1280x720/1a1a2e/e2e8f0?text=${encodeURIComponent(movie.title)}`;
+                    videoContent = `
+                        <div class="video-wrapper" style="position: relative; background: #0a0a1a; cursor: pointer;" onclick="window.open('${externalUrl}', '_blank')">
+                            <img src="${posterUrl}" alt="${escapeHtml(movie.title)}"
+                                style="width: 100%; height: 100%; object-fit: cover; opacity: 0.7;"
+                                onerror="this.style.display='none'">
+                            <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(0,0,0,0.3);">
+                                <div style="font-size: 64px;">▶</div>
+                                <div style="font-size: 18px; font-weight: 700; color: #fff;">Watch on ${externalLabel}</div>
+                                <div style="font-size: 13px; color: rgba(255,255,255,0.6);">Tap to open in new tab</div>
+                            </div>
+                            <iframe id="player-${index}" src="about:blank" style="display:none"></iframe>
+                        </div>`;
+                } else {
+                    const embedUrl = `https://www.youtube.com/embed/${movie.trailer_id}?autoplay=${autoplayValue}&mute=1&controls=${controlsParam}&playsinline=1&loop=${loopParam}${playlistParam}&modestbranding=1&rel=0&enablejsapi=1`;
+
+                    videoContent = `
+                        <div class="video-wrapper">
+                            <iframe
+                                id="player-${index}"
+                                src="${embedUrl}"
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                allowfullscreen
+                                loading="${index < 3 ? 'eager' : 'lazy'}"
+                            ></iframe>
+                            <button class="unmute-btn" onclick="toggleMute(${index})" title="Unmute">
+                                🔇
+                            </button>
+                        </div>`;
+                }
             } else {
                 // No trailer - show poster image with "No Trailer Yet" overlay
                 const posterUrl = movie.thumbnail || `https://placehold.co/1280x720/1a1a2e/e2e8f0?text=${encodeURIComponent(movie.title)}`;
@@ -5568,23 +5603,33 @@
                     if (_currentlyPlaying !== index) {
                         // QUEUE INTERCEPTION: if queue has items, swap this card's content
                         // to the next queued movie before playing
+                        // Skip external platform items (DM/Archive/Vimeo can't embed)
                         if (myQueue.length > 0 && _currentlyPlaying !== null) {
-                            var qMovie = myQueue.shift();
-                            localStorage.setItem('movieQueue', JSON.stringify(myQueue));
-                            document.getElementById('queueCount').textContent = myQueue.length;
-                            console.log('[Queue] Swapping card ' + index + ' to queued: ' + qMovie.title);
+                            // Find next playable (YouTube) item in queue
+                            var qIdx = -1;
+                            for (var qi = 0; qi < myQueue.length; qi++) {
+                                if (!myQueue[qi]._isDailymotion && !myQueue[qi]._isArchive && !myQueue[qi]._isVimeo) {
+                                    qIdx = qi; break;
+                                }
+                            }
+                            if (qIdx >= 0) {
+                                var qMovie = myQueue.splice(qIdx, 1)[0];
+                                localStorage.setItem('movieQueue', JSON.stringify(myQueue));
+                                document.getElementById('queueCount').textContent = myQueue.length;
+                                console.log('[Queue] Swapping card ' + index + ' to queued: ' + qMovie.title);
 
-                            // Update filteredMovies so other code stays consistent
-                            filteredMovies[parseInt(index)] = qMovie;
+                                // Update filteredMovies so other code stays consistent
+                                filteredMovies[parseInt(index)] = qMovie;
 
-                            // Rebuild the card in-place
-                            var card = mostVisible.target;
-                            var newCard = createMovieCard(qMovie, parseInt(index));
-                            card.innerHTML = newCard.innerHTML;
-                            iframe = card.querySelector('iframe');
+                                // Rebuild the card in-place
+                                var card = mostVisible.target;
+                                var newCard = createMovieCard(qMovie, parseInt(index));
+                                card.innerHTML = newCard.innerHTML;
+                                iframe = card.querySelector('iframe');
 
-                            showToast('Playing from queue: ' + qMovie.title, 'success');
-                            renderQueue();
+                                showToast('Playing from queue: ' + qMovie.title, 'success');
+                                renderQueue();
+                            }
                         }
 
                         console.log(`Playing video ${index}`);
