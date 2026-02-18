@@ -133,6 +133,85 @@ def _determine_regime(btc_change: float | None, fg: dict | None) -> str:
     return "bearish"
 
 
+def _compute_cyclical_context(btc_dominance):
+    """Compute cyclical/seasonal context for the dashboard."""
+    now = datetime.now(timezone.utc)
+
+    # BTC Halving Cycle (last halving: April 19, 2024)
+    halving_date = datetime(2024, 4, 19, tzinfo=timezone.utc)
+    days_since = (now - halving_date).days
+    if days_since < 180:
+        h_phase, h_bias = "Accumulation", "BULLISH"
+    elif days_since < 480:
+        h_phase, h_bias = "Markup", "BULLISH"
+    elif days_since < 600:
+        h_phase, h_bias = "Distribution", "BEARISH"
+    else:
+        h_phase, h_bias = "Decline", "BEARISH"
+
+    # Monthly Seasonality (BTC 2011-2025)
+    month = now.month
+    m_names = {1: "January", 2: "February", 3: "March", 4: "April",
+               5: "May", 6: "June", 7: "July", 8: "August",
+               9: "September", 10: "October", 11: "November", 12: "December"}
+    m_bias_map = {
+        1: ("BULLISH", "+10.2%"), 2: ("BULLISH", "+8.5%"),
+        3: ("NEUTRAL", "+1.8%"), 4: ("BULLISH", "+13.4%"),
+        5: ("BEARISH", "-3.1%"), 6: ("BEARISH", "-1.2%"),
+        7: ("NEUTRAL", "+2.3%"), 8: ("BEARISH", "-0.5%"),
+        9: ("BEARISH", "-4.8%"), 10: ("BULLISH", "+24.0%"),
+        11: ("BULLISH", "+17.3%"), 12: ("BULLISH", "+12.1%"),
+    }
+    m_bias, m_avg = m_bias_map.get(month, ("NEUTRAL", "0%"))
+
+    # Day of Week (0=Mon..6=Sun)
+    dow = now.weekday()
+    dow_names = ["Monday", "Tuesday", "Wednesday", "Thursday",
+                 "Friday", "Saturday", "Sunday"]
+    dow_map = {
+        0: ("BULLISH", "+0.82%"), 1: ("NEUTRAL", "+0.21%"),
+        2: ("NEUTRAL", "+0.35%"), 3: ("BEARISH", "-0.88%"),
+        4: ("BULLISH", "+1.24%"), 5: ("NEUTRAL", "+0.15%"),
+        6: ("NEUTRAL", "+0.18%"),
+    }
+    d_bias, d_avg = dow_map.get(dow, ("NEUTRAL", "0%"))
+
+    # Turn of Month
+    dom = now.day
+    tom = dom >= 28 or dom <= 3
+
+    # Halloween Effect
+    halloween_bull = month >= 11 or month <= 4
+
+    # BTC Dominance Phase
+    dom_phase = "Unknown"
+    if btc_dominance is not None:
+        if btc_dominance > 60:
+            dom_phase = "BTC Season (High Dominance)"
+        elif btc_dominance > 50:
+            dom_phase = "Transitional"
+        else:
+            dom_phase = "Alt Season (Low Dominance)"
+
+    return {
+        "halving_phase": h_phase,
+        "halving_bias": h_bias,
+        "days_since_halving": days_since,
+        "halving_cycle_pct": round(min(days_since / 730 * 100, 100), 1),
+        "monthly_bias": m_bias,
+        "monthly_avg_return": m_avg,
+        "month_name": m_names.get(month, ""),
+        "day_of_week_bias": d_bias,
+        "day_of_week_avg": d_avg,
+        "day_of_week_name": dow_names[dow],
+        "turn_of_month": tom,
+        "turn_of_month_bias": "BULLISH" if tom else "NEUTRAL",
+        "halloween_bias": "BULLISH" if halloween_bull else "BEARISH",
+        "halloween_window": "Nov-Apr (Bullish)" if halloween_bull else "May-Oct (Weak)",
+        "btc_dominance_phase": dom_phase,
+    }
+
+
 def fetch_market_context() -> dict:
     """Fetch all market context data points. Returns dict with None for failures."""
     print("[CONTEXT] Fetching market context...")
@@ -144,6 +223,7 @@ def fetch_market_context() -> dict:
 
     btc_change = btc["change_pct"] if btc else None
     regime = _determine_regime(btc_change, fg)
+    cyclical = _compute_cyclical_context(dom)
 
     ctx = {
         "btc_price": btc["price"] if btc else None,
@@ -154,9 +234,13 @@ def fetch_market_context() -> dict:
         "market_regime": regime,
         "top_funding": funding,
         "btc_dominance": dom,
+        "cyclical": cyclical,
     }
     print(f"  BTC=${ctx['btc_price']}  ETH=${ctx['eth_price']}  "
           f"F&G={fg['value'] if fg else '?'}  Regime={regime}")
+    print(f"  Cycle: {cyclical.get('halving_phase')}  "
+          f"Season: {cyclical.get('monthly_bias')}  "
+          f"DOW: {cyclical.get('day_of_week_bias')}")
     return ctx
 
 

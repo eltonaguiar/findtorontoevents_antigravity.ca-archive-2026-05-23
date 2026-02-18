@@ -1,7 +1,7 @@
 """
 ALPHA_ENGINE — Crypto Strategies
 ==================================
-83 signature-specific strategies for crypto assets.
+93 signature-specific strategies for crypto assets.
 Each strategy returns a list of signal dicts with BUY/SELL, TP, SL.
 
 Strategies are tuned per-asset where possible (BTC gets different Ichimoku
@@ -43,6 +43,11 @@ Strategies 74-83: Wave 8 — Pattern Detection & S/R (from pattern_strategies.py
                   Ascending Triangle Breakout, S/R Breakout Retest, Price Level
                   Magnetism, Pattern Repetition Forecast, Volume Profile Value Area,
                   Multi-Touch Level Strength, Failed Breakout Reversal)
+Strategies 84-93: Wave 9 — Cyclical & Seasonal (from cyclical_strategies.py)
+                  (Halving Cycle Position, Monthly Seasonality, Day of Week Effect,
+                  BTC Dominance Rotation, Turn of Month, Halloween Effect,
+                  Fourier Cycle Detector, Price Touch Recurrence, Markov Zone
+                  Transition, M2 Liquidity Lag)
 
 References cited inline per strategy.
 """
@@ -3417,5 +3422,14 @@ except ImportError:
 try:
     from pattern_strategies import PATTERN_STRATEGIES
     CRYPTO_STRATEGIES.update(PATTERN_STRATEGIES)
+except ImportError:
+    pass
+
+# Merge cyclical strategies — Wave 9 (Halving Cycle, Monthly Seasonality, Day of Week,
+# BTC Dominance Rotation, Turn of Month, Halloween Effect, Fourier Cycle Detector,
+# Price Touch Recurrence, Markov Zone Transition, M2 Liquidity Lag)
+try:
+    from cyclical_strategies import CYCLICAL_STRATEGIES
+    CRYPTO_STRATEGIES.update(CYCLICAL_STRATEGIES)
 except ImportError:
     pass

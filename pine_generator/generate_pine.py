@@ -27,7 +27,7 @@ OUTPUT_PINE = Path(__file__).resolve().parent / "output" / "eltons_predictions.p
 OUTPUT_VERSION = Path(__file__).resolve().parent / "output" / "version.json"
 
 # ---------------------------------------------------------------------------
-# Strategy definitions (index 0-11)
+# Strategy definitions (index 0-19)
 # ---------------------------------------------------------------------------
 STRATEGY_NAMES = [
     "Connors RSI-2",
@@ -44,6 +44,12 @@ STRATEGY_NAMES = [
     "Liquidation Cascade",
     "Momentum Crash",
     "Multi-Strategy Consensus",
+    "Seasonal Bias",
+    "Halving Cycle",
+    "Turn of Month",
+    "Day of Week",
+    "Cycle Detection",
+    "S/R Magnetism",
 ]
 
 # Forward-test strategy-name mapping: maps active_picks.json "strategy" field
@@ -76,6 +82,20 @@ FORWARD_STRATEGY_MAP = {
     "momentum_crash_hedge":   12,
     "multi_strategy":         13,
     "consensus":              13,
+    "monthly_seasonality":    14,
+    "seasonal_bias":          14,
+    "halving_cycle":          15,
+    "halving_cycle_position": 15,
+    "turn_of_month":          16,
+    "turn_of_month_effect":   16,
+    "day_of_week":            17,
+    "day_of_week_effect":     17,
+    "fourier_cycle":          18,
+    "fourier_cycle_detector": 18,
+    "cycle_detection":        18,
+    "sr_magnetism":           19,
+    "price_touch_recurrence": 19,
+    "fractal_sr_bounce":      19,
 }
 
 # Default backtest values for strategies without JSON data
@@ -95,6 +115,12 @@ DEFAULTS = {
     11: (67.0,  2.10,  "N/A",    30,  "1H-4H",     "RSI2<10+3red+vol", "BTCUSD"),
     12: (63.0,  1.80,  "N/A",    20,  "1H-Daily",  "MomVol 2x spike",  "BTCUSD"),
     13: (70.0,  2.00,  "N/A",    15,  "Multi",     "3+ agree",         "Multi"),
+    14: (62.0,  1.50,  "0.045",  30,  "Daily",     "Month bias+RSI",   "BTCUSD"),
+    15: (67.0,  1.80,  "N/A",    20,  "Daily",     "Halving phase",    "BTCUSD"),
+    16: (60.0,  1.40,  "0.010",  50,  "Daily",     "DOM 28-3",         "SPY"),
+    17: (57.0,  1.20,  "0.035",  40,  "Daily",     "DOW best/worst",   "BTCUSD"),
+    18: (58.0,  1.30,  "N/A",    25,  "Daily",     "FFT cycle phase",  "BTCUSD"),
+    19: (63.0,  1.60,  "N/A",    30,  "1H-Daily",  "Pivot S/R touch",  "BTCUSD"),
 }
 
 

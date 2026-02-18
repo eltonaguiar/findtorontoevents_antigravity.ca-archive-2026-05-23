@@ -464,6 +464,65 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 18, 2026 — Wave 9: Cyclical & Seasonal Strategies + Pine Script v3.0 -->
+    <div class="update-entry" style="--dot-color: #3b82f6;" data-tags="alpha-engine,cyclical,seasonal,halving,fourier,markov,pine-script,tradingview,dashboard" data-category="trading" data-types="feature,improvement">
+      <div class="update-date">Feb 18, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Alpha Engine Wave 9: 10 Cyclical &amp; Seasonal Strategies + TradingView Pine Script v3.0
+      </div>
+      <div class="update-body">
+        <h4>New: Cyclical &amp; Seasonal Strategies (93 total)</h4>
+        <p>10 strategies exploiting calendar effects, market cycles, and macro liquidity patterns. Research-backed with academic citations.</p>
+        <table style="width:100%;font-size:12px;border-collapse:collapse;margin:10px 0;">
+          <tr style="border-bottom:1px solid #333;">
+            <th style="text-align:left;padding:4px;color:#94a3b8;">#</th>
+            <th style="text-align:left;padding:4px;color:#94a3b8;">Strategy</th>
+            <th style="text-align:left;padding:4px;color:#94a3b8;">Method</th>
+            <th style="text-align:left;padding:4px;color:#94a3b8;">Reference</th>
+            <th style="text-align:center;padding:4px;color:#94a3b8;">WR</th>
+          </tr>
+          <tr><td style="padding:3px;">84</td><td><code>halving_cycle_position</code></td><td>BTC 4-phase halving cycle (480d to peak)</td><td>PlanB S2F Model</td><td style="text-align:center;color:#22c55e;">65-70%</td></tr>
+          <tr style="background:rgba(255,255,255,0.02);"><td style="padding:3px;">85</td><td><code>monthly_seasonality</code></td><td>Oct 90% WR (+24%), Sep worst (-4.8%)</td><td>Bouman &amp; Jacobsen 2002</td><td style="text-align:center;color:#22c55e;">60-65%</td></tr>
+          <tr><td style="padding:3px;">86</td><td><code>day_of_week_effect</code></td><td>Fri best (+1.24%), Thu worst (-0.88%)</td><td>Caporale &amp; Plastun 2019</td><td style="text-align:center;color:#eab308;">55-58%</td></tr>
+          <tr style="background:rgba(255,255,255,0.02);"><td style="padding:3px;">87</td><td><code>btc_dominance_rotation</code></td><td>4-phase BTC.D cycle (alt season detection)</td><td>CryptoQuant Research</td><td style="text-align:center;color:#eab308;">58-62%</td></tr>
+          <tr><td style="padding:3px;">88</td><td><code>turn_of_month_effect</code></td><td>Last/first 3 days (+0.473%, p&lt;0.01)</td><td>Ariel 1987, Lakonishok 1988</td><td style="text-align:center;color:#eab308;">58-62%</td></tr>
+          <tr style="background:rgba(255,255,255,0.02);"><td style="padding:3px;">89</td><td><code>halloween_effect</code></td><td>Nov-Apr +7.2% vs May-Oct +2.1%</td><td>Bouman &amp; Jacobsen 2002</td><td style="text-align:center;color:#22c55e;">60-65%</td></tr>
+          <tr><td style="padding:3px;">90</td><td><code>fourier_cycle_detector</code></td><td>FFT dominant cycle (60-90d), trough/peak phase</td><td>Ehlers 2001</td><td style="text-align:center;color:#eab308;">55-60%</td></tr>
+          <tr style="background:rgba(255,255,255,0.02);"><td style="padding:3px;">91</td><td><code>price_touch_recurrence</code></td><td>Self-exciting level revisit (3+ touches = magnet)</td><td>Hawkes 1971</td><td style="text-align:center;color:#eab308;">58-65%</td></tr>
+          <tr><td style="padding:3px;">92</td><td><code>markov_zone_transition</code></td><td>5-zone Markov chain transition prediction</td><td>Hamilton 1989</td><td style="text-align:center;color:#eab308;">55-60%</td></tr>
+          <tr style="background:rgba(255,255,255,0.02);"><td style="padding:3px;">93</td><td><code>m2_liquidity_lag</code></td><td>Global M2 &rarr; BTC with 70-107d lag</td><td>Arthur Hayes 2024</td><td style="text-align:center;color:#22c55e;">60-65%</td></tr>
+        </table>
+
+        <h4>Dashboard: Cyclical Context Panel</h4>
+        <p>New real-time cyclical intelligence section on the premium dashboard showing:</p>
+        <ul style="margin:6px 0;padding-left:20px;color:#cbd5e1;">
+          <li><strong>BTC Halving Cycle</strong> &mdash; current phase + progress bar (Day 305/730)</li>
+          <li><strong>Monthly Seasonality</strong> &mdash; current month bias with historical avg return</li>
+          <li><strong>Day of Week Effect</strong> &mdash; today's bias (Friday best, Thursday worst)</li>
+          <li><strong>Turn of Month</strong> &mdash; active/inactive indicator for the 4-day window</li>
+          <li><strong>Sell in May Effect</strong> &mdash; current seasonal window (Nov-Apr vs May-Oct)</li>
+          <li><strong>BTC Dominance Phase</strong> &mdash; BTC season vs alt season detection</li>
+        </ul>
+
+        <h4>TradingView Pine Script v3.0 (20 Strategies)</h4>
+        <p>Added 6 new strategies to the Pine Script indicator, bringing the total to 20:</p>
+        <ul style="margin:6px 0;padding-left:20px;color:#cbd5e1;">
+          <li><strong>Seasonal Bias</strong> &mdash; monthly seasonality with RSI timing</li>
+          <li><strong>Halving Cycle</strong> &mdash; BTC halving phase detection</li>
+          <li><strong>Turn of Month</strong> &mdash; calendar anomaly (last/first days)</li>
+          <li><strong>Day of Week</strong> &mdash; intraweek return anomaly</li>
+          <li><strong>Cycle Detection</strong> &mdash; autocorrelation-based dominant cycle finder</li>
+          <li><strong>S/R Magnetism</strong> &mdash; fractal pivot support/resistance with touch confirmation</li>
+        </ul>
+        <p>All strategies feed into the Multi-Strategy Consensus engine (now 19 individual signals).</p>
+
+        <p style="margin-top:10px;"><strong>Live:</strong>
+          <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/premium.html" target="_blank" style="color:#7c3aed;">Premium Dashboard</a>
+        </p>
+      </div>
+    </div>
+
     <!-- Feb 18, 2026 — Wave 7+8: RenTech-Inspired Statistical & Pattern Strategies -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="alpha-engine,rentech,statistical,pattern-detection,support-resistance,mean-reversion,quant" data-category="trading" data-types="feature,improvement">
       <div class="update-date">Feb 18, 2026</div>

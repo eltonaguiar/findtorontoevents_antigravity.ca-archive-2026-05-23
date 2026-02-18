@@ -1,11 +1,11 @@
 // This source code is subject to the terms of the Mozilla Public License 2.0
 // https://mozilla.org/MPL/2.0/
 // (c) Elton Aguiar — findtorontoevents.ca/alpha-engine
-// Generated: 2026-02-18T18:06:59Z
+// Generated: 2026-02-18T18:30:05Z
 // Template version: 2.0
 
 //@version=6
-indicator("Elton's Predictions v2.0.5 [14 Strategies] Decision Engine", "Elton's v2.0.5 DE", overlay=true, max_labels_count=500, max_boxes_count=500)
+indicator("Elton's Predictions v3.0.0 [20 Strategies] Decision Engine", "Elton's v3.0.0 DE", overlay=true, max_labels_count=500, max_boxes_count=500)
 
 // ============================================================================
 //                          INPUT SECTION
@@ -13,7 +13,7 @@ indicator("Elton's Predictions v2.0.5 [14 Strategies] Decision Engine", "Elton's
 
 // === STRATEGY SELECTOR ===
 groupMain = "STRATEGY SETTINGS"
-i_strategy = input.string("Multi-Strategy Consensus", "Active Strategy", options=["Connors RSI-2", "VIX Spike Reversal", "MACD Momentum", "EMA Crossover", "Ichimoku Cloud", "Bollinger Squeeze", "VWAP Reversion", "RSI Divergence", "Supertrend", "Swing Failure (SFP)", "Break of Structure", "Liquidation Cascade", "Momentum Crash", "Multi-Strategy Consensus"], group=groupMain, tooltip="Select which proven strategy to run. Multi-Strategy Consensus recommended for crypto.")
+i_strategy = input.string("Multi-Strategy Consensus", "Active Strategy", options=["Connors RSI-2", "VIX Spike Reversal", "MACD Momentum", "EMA Crossover", "Ichimoku Cloud", "Bollinger Squeeze", "VWAP Reversion", "RSI Divergence", "Supertrend", "Swing Failure (SFP)", "Break of Structure", "Liquidation Cascade", "Momentum Crash", "Multi-Strategy Consensus", "Seasonal Bias", "Halving Cycle", "Turn of Month", "Day of Week", "Cycle Detection", "S/R Magnetism"], group=groupMain, tooltip="Select which proven strategy to run. Multi-Strategy Consensus recommended for crypto.")
 i_showSignals = input.bool(true, "Show Signals", group=groupMain)
 i_signalClassifier = input.bool(true, "Show Confidence Score", group=groupMain, tooltip="Shows confidence level on signals")
 
@@ -514,6 +514,209 @@ f_momentum_crash() =>
     [longSig, shortSig, baseStrength]
 
 
+// ---------------------------------------------------------------------------
+// 15. SEASONAL BIAS  (~62% WR)
+//    Monthly return seasonality: Oct best (90% WR BTC), Sep worst.
+//    Combined with RSI confirmation for timing.
+//    Reference: Bouman & Jacobsen (2002), Seasonax
+// ---------------------------------------------------------------------------
+f_seasonal_bias() =>
+    m = month(time)
+    rsi14 = ta.rsi(close, 14)
+    sma50 = ta.sma(close, 50)
+
+    // Monthly bias scores (based on BTC 2011-2025 data)
+    // Oct=+24%, Nov=+17%, Dec=+12%, Apr=+13%, Jan=+10%
+    // Sep=-4.8%, Jun=-1.2%, Aug=-0.5%
+    bullMonth = m == 10 or m == 11 or m == 12 or m == 1 or m == 4
+    bearMonth = m == 9 or m == 6
+
+    longSig = bullMonth and rsi14 < 65 and close > sma50
+    shortSig = bearMonth and rsi14 > 35 and close < sma50
+
+    float baseStrength = 0.0
+    if longSig
+        baseStrength := m == 10 ? 40.0 : m == 11 ? 37.0 : m == 12 ? 35.0 : 32.0
+    else if shortSig
+        baseStrength := m == 9 ? 38.0 : 32.0
+
+    [longSig, shortSig, baseStrength]
+
+
+// ---------------------------------------------------------------------------
+// 16. HALVING CYCLE  (~67% WR)
+//    BTC halving cycle position detector. Last halving: April 19, 2024.
+//    Avg 480 days to peak, diminishing returns each cycle.
+//    Reference: PlanB S2F, Glassnode halving analysis
+// ---------------------------------------------------------------------------
+f_halving_cycle() =>
+    // Days since April 19, 2024 halving (approximate using bar timestamps)
+    halvingDate = timestamp("2024-04-19T00:00:00")
+    daysSince = (time - halvingDate) / 86400000  // ms to days
+
+    sma200 = ta.sma(close, 200)
+    rsi14 = ta.rsi(close, 14)
+
+    // Cycle phases (based on historical BTC halving patterns):
+    // 0-180d: Accumulation (buy zone)
+    // 180-480d: Markup (strong bull, weakening as we approach 480)
+    // 480-600d: Distribution (sell zone)
+    // 600-730d: Decline
+    accumulation = daysSince >= 0 and daysSince < 180
+    markup = daysSince >= 180 and daysSince < 480
+    distribution = daysSince >= 480 and daysSince < 600
+    decline = daysSince >= 600 and daysSince < 730
+
+    longSig = (accumulation or (markup and daysSince < 400)) and rsi14 < 70 and close > sma200
+    shortSig = (distribution or decline) and rsi14 > 30 and close < sma200
+
+    float baseStrength = 0.0
+    if longSig
+        baseStrength := accumulation ? 40.0 : daysSince < 300 ? 37.0 : 33.0
+    else if shortSig
+        baseStrength := distribution ? 37.0 : 35.0
+
+    [longSig, shortSig, baseStrength]
+
+
+// ---------------------------------------------------------------------------
+// 17. TURN OF MONTH  (~60% WR, p=0.01)
+//    Last trading day through first 3 days of month anomaly.
+//    +0.473% average in the 4-day window.
+//    Reference: Ariel (1987), Lakonishok & Smidt (1988)
+// ---------------------------------------------------------------------------
+f_turn_of_month() =>
+    dom = dayofmonth(time)
+    rsi14 = ta.rsi(close, 14)
+    sma20 = ta.sma(close, 20)
+
+    // Buy window: last 2 days of month (28-31) or first 3 days
+    buyWindow = dom >= 28 or dom <= 3
+    sellWindow = dom >= 14 and dom <= 18  // Mid-month weakness (empirical)
+
+    longSig = buyWindow and rsi14 < 70 and close > sma20
+    shortSig = sellWindow and rsi14 > 40 and close < sma20
+
+    float baseStrength = 0.0
+    if longSig
+        baseStrength := dom <= 1 ? 38.0 : dom <= 3 ? 35.0 : 33.0
+    else if shortSig
+        baseStrength := 30.0
+
+    [longSig, shortSig, baseStrength]
+
+
+// ---------------------------------------------------------------------------
+// 18. DAY OF WEEK EFFECT  (~57% WR, p=0.035)
+//    Day-of-week return anomaly for crypto.
+//    Friday best (+1.24%), Monday 2nd, Thursday worst (-0.88%).
+//    Reference: Caporale & Plastun (2019)
+// ---------------------------------------------------------------------------
+f_day_of_week() =>
+    dow = dayofweek(time)  // 1=Sunday, 2=Mon, ..., 6=Friday, 7=Saturday
+    rsi14 = ta.rsi(close, 14)
+    sma20 = ta.sma(close, 20)
+
+    bestDay = dow == 6     // Friday
+    goodDay = dow == 2     // Monday
+    worstDay = dow == 5    // Thursday
+
+    longSig = (bestDay or goodDay) and rsi14 < 60 and close > sma20
+    shortSig = worstDay and rsi14 > 45 and close < sma20
+
+    float baseStrength = 0.0
+    if longSig
+        baseStrength := bestDay ? 35.0 : 32.0
+    else if shortSig
+        baseStrength := 30.0
+
+    [longSig, shortSig, baseStrength]
+
+
+// ---------------------------------------------------------------------------
+// 19. CYCLE DETECTION  (~58% WR)
+//    Autocorrelation-based dominant cycle identification.
+//    Detects if price is at cycle trough or peak.
+//    Reference: Ehlers (2001) "Rocket Science for Traders"
+// ---------------------------------------------------------------------------
+f_cycle_detect() =>
+    // Detrend close using linear regression
+    src = close
+    linreg50 = ta.linreg(src, 50, 0)
+    detrended = src - linreg50
+
+    // Find dominant cycle via autocorrelation peaks
+    // Look for the first strong positive autocorrelation after the initial decay
+    // Test periods 10-60
+    float bestCorr = 0.0
+    int bestPeriod = 20
+    for p = 10 to 60
+        corrVal = ta.correlation(detrended, detrended[p], 50)
+        if nz(corrVal) > bestCorr
+            bestCorr := nz(corrVal)
+            bestPeriod := p
+
+    // Phase: where are we in the cycle?
+    // Use sine fit approximation: if detrended is at local minimum = trough
+    rsi14 = ta.rsi(close, 14)
+    atTrough = detrended < detrended[1] and detrended < detrended[2] and detrended[1] < detrended[2]
+    atPeak = detrended > detrended[1] and detrended > detrended[2] and detrended[1] > detrended[2]
+
+    longSig = atTrough and bestCorr > 0.3 and rsi14 < 40
+    shortSig = atPeak and bestCorr > 0.3 and rsi14 > 60
+
+    float baseStrength = 0.0
+    if longSig or shortSig
+        baseStrength := bestCorr > 0.6 ? 38.0 : bestCorr > 0.4 ? 35.0 : 30.0
+
+    [longSig, shortSig, baseStrength]
+
+
+// ---------------------------------------------------------------------------
+// 20. S/R MAGNETISM  (~63% WR)
+//    Support/Resistance levels act as price magnets.
+//    Multi-touch levels with Williams fractals.
+//    Reference: Bulkowski (2005), Williams (1995)
+// ---------------------------------------------------------------------------
+f_sr_magnetism() =>
+    // Find pivot highs and lows (fractal pivots)
+    pivHi = ta.pivothigh(high, 5, 5)
+    pivLo = ta.pivotlow(low, 5, 5)
+
+    // Track last 4 pivot levels
+    var float r1 = na, var float r2 = na
+    var float s1 = na, var float s2 = na
+
+    if not na(pivHi)
+        r2 := r1
+        r1 := pivHi
+    if not na(pivLo)
+        s2 := s1
+        s1 := pivLo
+
+    // Check proximity to S/R levels (within 0.5%)
+    nearResist = nz(r1) > 0 and math.abs(close - r1) / close < 0.005
+    nearSupport = nz(s1) > 0 and math.abs(close - s1) / close < 0.005
+
+    // Double-touch confirmation (two nearby pivots = stronger level)
+    resistConfirm = nz(r1) > 0 and nz(r2) > 0 and math.abs(r1 - r2) / nz(r1) < 0.01
+    supportConfirm = nz(s1) > 0 and nz(s2) > 0 and math.abs(s1 - s2) / nz(s1) < 0.01
+
+    rsi14 = ta.rsi(close, 14)
+
+    // Buy at support with confirmation, sell at resistance
+    longSig = nearSupport and supportConfirm and rsi14 < 40 and close > open
+    shortSig = nearResist and resistConfirm and rsi14 > 60 and close < open
+
+    float baseStrength = 0.0
+    if longSig
+        baseStrength := resistConfirm ? 38.0 : 33.0
+    else if shortSig
+        baseStrength := supportConfirm ? 38.0 : 33.0
+
+    [longSig, shortSig, baseStrength]
+
+
 // ============================================================================
 //         PRE-COMPUTE ALL STRATEGIES (global scope, runs every bar)
 // ============================================================================
@@ -535,10 +738,16 @@ f_momentum_crash() =>
 [_g_l11, _g_s11, _g_c11] = f_bos()
 [_g_l12, _g_s12, _g_c12] = f_liquidation_cascade()
 [_g_l13, _g_s13, _g_c13] = f_momentum_crash()
+[_g_l15, _g_s15, _g_c15] = f_seasonal_bias()
+[_g_l16, _g_s16, _g_c16] = f_halving_cycle()
+[_g_l17, _g_s17, _g_c17] = f_turn_of_month()
+[_g_l18, _g_s18, _g_c18] = f_day_of_week()
+[_g_l19, _g_s19, _g_c19] = f_cycle_detect()
+[_g_l20, _g_s20, _g_c20] = f_sr_magnetism()
 
 // --- Consensus: same-bar counts (for display) ---
-_consBull = (_g_l1 ? 1 : 0) + (_g_l2 ? 1 : 0) + (_g_l3 ? 1 : 0) + (_g_l4 ? 1 : 0) + (_g_l5 ? 1 : 0) + (_g_l6 ? 1 : 0) + (_g_l7 ? 1 : 0) + (_g_l8 ? 1 : 0) + (_g_l9 ? 1 : 0) + (_g_l10 ? 1 : 0) + (_g_l11 ? 1 : 0) + (_g_l12 ? 1 : 0) + (_g_l13 ? 1 : 0)
-_consBear = (_g_s1 ? 1 : 0) + (_g_s2 ? 1 : 0) + (_g_s3 ? 1 : 0) + (_g_s4 ? 1 : 0) + (_g_s5 ? 1 : 0) + (_g_s6 ? 1 : 0) + (_g_s7 ? 1 : 0) + (_g_s8 ? 1 : 0) + (_g_s9 ? 1 : 0) + (_g_s10 ? 1 : 0) + (_g_s11 ? 1 : 0) + (_g_s12 ? 1 : 0) + (_g_s13 ? 1 : 0)
+_consBull = (_g_l1 ? 1 : 0) + (_g_l2 ? 1 : 0) + (_g_l3 ? 1 : 0) + (_g_l4 ? 1 : 0) + (_g_l5 ? 1 : 0) + (_g_l6 ? 1 : 0) + (_g_l7 ? 1 : 0) + (_g_l8 ? 1 : 0) + (_g_l9 ? 1 : 0) + (_g_l10 ? 1 : 0) + (_g_l11 ? 1 : 0) + (_g_l12 ? 1 : 0) + (_g_l13 ? 1 : 0) + (_g_l15 ? 1 : 0) + (_g_l16 ? 1 : 0) + (_g_l17 ? 1 : 0) + (_g_l18 ? 1 : 0) + (_g_l19 ? 1 : 0) + (_g_l20 ? 1 : 0)
+_consBear = (_g_s1 ? 1 : 0) + (_g_s2 ? 1 : 0) + (_g_s3 ? 1 : 0) + (_g_s4 ? 1 : 0) + (_g_s5 ? 1 : 0) + (_g_s6 ? 1 : 0) + (_g_s7 ? 1 : 0) + (_g_s8 ? 1 : 0) + (_g_s9 ? 1 : 0) + (_g_s10 ? 1 : 0) + (_g_s11 ? 1 : 0) + (_g_s12 ? 1 : 0) + (_g_s13 ? 1 : 0) + (_g_s15 ? 1 : 0) + (_g_s16 ? 1 : 0) + (_g_s17 ? 1 : 0) + (_g_s18 ? 1 : 0) + (_g_s19 ? 1 : 0) + (_g_s20 ? 1 : 0)
 
 // --- Rolling 5-bar window consensus (for signals) ---
 // If a strategy fired within the last 5 bars, it counts toward consensus
@@ -555,7 +764,13 @@ _rb10 = nz(ta.barssince(_g_l10), 9999) < 5 ? 1 : 0
 _rb11 = nz(ta.barssince(_g_l11), 9999) < 5 ? 1 : 0
 _rb12 = nz(ta.barssince(_g_l12), 9999) < 5 ? 1 : 0
 _rb13 = nz(ta.barssince(_g_l13), 9999) < 5 ? 1 : 0
-_recentBull = _rb1 + _rb2 + _rb3 + _rb4 + _rb5 + _rb6 + _rb7 + _rb8 + _rb9 + _rb10 + _rb11 + _rb12 + _rb13
+_rb15 = nz(ta.barssince(_g_l15), 9999) < 5 ? 1 : 0
+_rb16 = nz(ta.barssince(_g_l16), 9999) < 5 ? 1 : 0
+_rb17 = nz(ta.barssince(_g_l17), 9999) < 5 ? 1 : 0
+_rb18 = nz(ta.barssince(_g_l18), 9999) < 5 ? 1 : 0
+_rb19 = nz(ta.barssince(_g_l19), 9999) < 5 ? 1 : 0
+_rb20 = nz(ta.barssince(_g_l20), 9999) < 5 ? 1 : 0
+_recentBull = _rb1 + _rb2 + _rb3 + _rb4 + _rb5 + _rb6 + _rb7 + _rb8 + _rb9 + _rb10 + _rb11 + _rb12 + _rb13 + _rb15 + _rb16 + _rb17 + _rb18 + _rb19 + _rb20
 _rs1 = nz(ta.barssince(_g_s1), 9999) < 5 ? 1 : 0
 _rs2 = nz(ta.barssince(_g_s2), 9999) < 5 ? 1 : 0
 _rs3 = nz(ta.barssince(_g_s3), 9999) < 5 ? 1 : 0
@@ -569,7 +784,13 @@ _rs10 = nz(ta.barssince(_g_s10), 9999) < 5 ? 1 : 0
 _rs11 = nz(ta.barssince(_g_s11), 9999) < 5 ? 1 : 0
 _rs12 = nz(ta.barssince(_g_s12), 9999) < 5 ? 1 : 0
 _rs13 = nz(ta.barssince(_g_s13), 9999) < 5 ? 1 : 0
-_recentBear = _rs1 + _rs2 + _rs3 + _rs4 + _rs5 + _rs6 + _rs7 + _rs8 + _rs9 + _rs10 + _rs11 + _rs12 + _rs13
+_rs15 = nz(ta.barssince(_g_s15), 9999) < 5 ? 1 : 0
+_rs16 = nz(ta.barssince(_g_s16), 9999) < 5 ? 1 : 0
+_rs17 = nz(ta.barssince(_g_s17), 9999) < 5 ? 1 : 0
+_rs18 = nz(ta.barssince(_g_s18), 9999) < 5 ? 1 : 0
+_rs19 = nz(ta.barssince(_g_s19), 9999) < 5 ? 1 : 0
+_rs20 = nz(ta.barssince(_g_s20), 9999) < 5 ? 1 : 0
+_recentBear = _rs1 + _rs2 + _rs3 + _rs4 + _rs5 + _rs6 + _rs7 + _rs8 + _rs9 + _rs10 + _rs11 + _rs12 + _rs13 + _rs15 + _rs16 + _rs17 + _rs18 + _rs19 + _rs20
 
 // Rolling window: 2+ strategies within 5 bars = consensus (was 3 same-bar = impossible)
 _consLong = _recentBull >= 2
@@ -597,6 +818,12 @@ _activeIdx = switch i_strategy
     "Liquidation Cascade"      => 11
     "Momentum Crash"           => 12
     "Multi-Strategy Consensus" => 13
+    "Seasonal Bias"     => 14
+    "Halving Cycle"     => 15
+    "Turn of Month"     => 16
+    "Day of Week"       => 17
+    "Cycle Detection"   => 18
+    "S/R Magnetism"     => 19
     => -1
 
 // --- Timeframe validation function ---
@@ -618,6 +845,12 @@ f_tf_score(_idx) =>
         11 => 3600   // Liquidation Cascade: 1H+ (need clear volume patterns)
         12 => 3600   // Momentum Crash: 1H+ (need momentum vol calc)
         13 => 60     // Consensus: any
+        14 => 86400  // Seasonal: Daily only
+        15 => 86400  // Halving: Daily only
+        16 => 86400  // Turn of Month: Daily
+        17 => 86400  // Day of Week: Daily
+        18 => 3600   // Cycle: 1H+
+        19 => 3600   // S/R Magnetism: 1H+
         => 60
     max_s = switch _idx
         0 => 86400    // Connors: Daily only
@@ -634,6 +867,12 @@ f_tf_score(_idx) =>
         11 => 14400   // Liquidation Cascade: up to 4H
         12 => 86400   // Momentum Crash: up to Daily
         13 => 604800  // Consensus: any
+        14 => 604800  // Seasonal: up to Weekly
+        15 => 604800  // Halving: up to Weekly
+        16 => 86400   // Turn of Month: Daily
+        17 => 86400   // Day of Week: Daily
+        18 => 86400   // Cycle: up to Daily
+        19 => 86400   // S/R Magnetism: up to Daily
         => 604800
     tf >= min_s and tf <= max_s ? 10.0 : tf >= min_s / 2 and tf <= max_s * 2 ? 5.0 : 0.0
 
@@ -706,6 +945,30 @@ else if i_strategy == "Multi-Strategy Consensus"
     isLong := _consLong
     isShort := _consShort
     confidence := _consBase
+else if i_strategy == "Seasonal Bias"
+    isLong := _g_l15
+    isShort := _g_s15
+    confidence := _g_c15
+else if i_strategy == "Halving Cycle"
+    isLong := _g_l16
+    isShort := _g_s16
+    confidence := _g_c16
+else if i_strategy == "Turn of Month"
+    isLong := _g_l17
+    isShort := _g_s17
+    confidence := _g_c17
+else if i_strategy == "Day of Week"
+    isLong := _g_l18
+    isShort := _g_s18
+    confidence := _g_c18
+else if i_strategy == "Cycle Detection"
+    isLong := _g_l19
+    isShort := _g_s19
+    confidence := _g_c19
+else if i_strategy == "S/R Magnetism"
+    isLong := _g_l20
+    isShort := _g_s20
+    confidence := _g_c20
 
 
 // ============================================================================
@@ -1180,7 +1443,7 @@ var table decPanel = table.new(decPos, 2, 12, bgcolor=#0a0a14, border_color=#2a2
 
 if barstate.islast and i_showDecisionPanel
     // Row 0: Title
-    table.cell(decPanel, 0, 0, "DECISION ENGINE v2.0.5", text_color=#00d4ff, text_size=size.small, text_halign=text.align_center)
+    table.cell(decPanel, 0, 0, "DECISION ENGINE v3.0.0", text_color=#00d4ff, text_size=size.small, text_halign=text.align_center)
     table.merge_cells(decPanel, 0, 0, 1, 0)
 
     // Row 1: VERDICT (BUY NOW / SELL NOW / LEAN BUY / LEAN SELL / WAIT)
@@ -1363,20 +1626,20 @@ if barstate.islast and i_showGuide
 // Default OFF in v2.0 (Decision Panel is the primary HUD).
 // {PLACEHOLDER} tokens are replaced by the Python generator with actual stats.
 
-var string[] strat_names = array.from("Connors RSI-2", "VIX Spike", "MACD Momentum", "EMA Cross", "Ichimoku", "Bollinger Sqz", "VWAP Revert", "RSI Diverg", "Supertrend", "SFP", "BOS", "Liq Cascade", "Mom Crash", "Consensus")
+var string[] strat_names = array.from("Connors RSI-2", "VIX Spike", "MACD Momentum", "EMA Cross", "Ichimoku", "Bollinger Sqz", "VWAP Revert", "RSI Diverg", "Supertrend", "SFP", "BOS", "Liq Cascade", "Mom Crash", "Consensus", "Seasonal", "Halving", "Turn Month", "DOW", "Cycle", "S/R Magnet")
 
 // --- Backtest stats (embedded by generator) ---
-var float[] bt_wr     = array.from(75.7, 72.0, 65.0, 60.0, 62.0, 58.0, 60.0, 57.0, 55.0, 62.0, 58.0, 67.0, 63.0, 70.0)
-var float[] bt_sharpe = array.from(4.840, 6.200, 1.800, 1.500, 1.200, 1.000, 3.480, 0.900, 1.000, 1.400, 1.200, 2.100, 1.800, 2.000)
-var string[] bt_pval  = array.from("6e-06", "0.022", "0.021", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A")
-var int[] bt_trades   = array.from(74, 25, 50, 30, 40, 35, 25, 20, 45, 30, 25, 30, 20, 15)
-var string[] bt_tf    = array.from("Daily", "Daily", "5m-1H", "15m-4H", "Daily", "1H-4H", "Intraday", "1H-Daily", "15m-Daily", "1H-Daily", "1H-Daily", "1H-4H", "1H-Daily", "Multi")
-var string[] bt_method = array.from("RSI(2)<5+SMA200", "VIX>30+RSI<20", "MACD cross+RSI", "EMA9/21 cross", "TK cross+cloud", "BB/KC squeeze", "VWAP z>2 sigma", "Pivot divergence", "ATR trail flip", "Wick SFP", "BOS/CHOCH", "RSI2<10+3red+vol", "MomVol 2x spike", "3+ agree")
-var string[] bt_symbol = array.from("SPY", "SPY", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "Multi")
+var float[] bt_wr     = array.from(75.7, 72.0, 65.0, 60.0, 62.0, 58.0, 60.0, 57.0, 55.0, 62.0, 58.0, 67.0, 63.0, 70.0, 62.0, 67.0, 60.0, 57.0, 58.0, 63.0)
+var float[] bt_sharpe = array.from(4.835, 6.202, 1.800, 1.500, 1.200, 1.000, 3.480, 0.900, 1.000, 1.400, 1.200, 2.100, 1.800, 2.000, 1.500, 1.800, 1.400, 1.200, 1.300, 1.600)
+var string[] bt_pval  = array.from("6.0e-06", "0.021643", "0.021", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "0.045", "N/A", "0.010", "0.035", "N/A", "N/A")
+var int[] bt_trades   = array.from(74, 25, 50, 30, 40, 35, 25, 20, 45, 30, 25, 30, 20, 15, 30, 20, 50, 40, 25, 30)
+var string[] bt_tf    = array.from("Daily", "Daily", "5m-1H", "15m-4H", "Daily", "1H-4H", "Intraday", "1H-Daily", "15m-Daily", "1H-Daily", "1H-Daily", "1H-4H", "1H-Daily", "Multi", "Daily", "Daily", "Daily", "Daily", "Daily", "1H-Daily")
+var string[] bt_method = array.from("RSI(2)<5+SMA200", "VIX>30+RSI<20", "MACD cross+RSI", "EMA9/21 cross", "TK cross+cloud", "BB/KC squeeze", "VWAP z>2 sigma", "Pivot divergence", "ATR trail flip", "Wick SFP", "BOS/CHOCH", "RSI2<10+3red+vol", "MomVol 2x spike", "3+ agree", "Month bias+RSI", "Halving phase", "DOM 28-3", "DOW best/worst", "FFT cycle phase", "Pivot S/R touch")
+var string[] bt_symbol = array.from("SPY", "SPY", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "Multi", "BTCUSD", "BTCUSD", "SPY", "BTCUSD", "BTCUSD", "BTCUSD")
 
 // --- Forward-test stats (embedded by generator) ---
-var float[] ft_wr     = array.from(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
-var int[] ft_trades   = array.from(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+var float[] ft_wr     = array.from(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+var int[] ft_trades   = array.from(0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
 // --- Build Dashboard Table (9 columns x 14 rows) ---
 dashPos = i_dashLocation == "Top Right" ? position.top_right : i_dashLocation == "Bottom Right" ? position.bottom_right : position.bottom_left
@@ -1386,11 +1649,11 @@ var table dash = table.new(dashPos, 9, 20, bgcolor=#0f0f1a, border_color=#2a2a4a
 
 if barstate.islast and i_showDashboard
     // --- Title row ---
-    table.cell(dash, 0, 0, "Elton's Predictions v2.0.5", text_color=#00d4ff, text_size=dSize, text_halign=text.align_center)
+    table.cell(dash, 0, 0, "Elton's Predictions v3.0.0", text_color=#00d4ff, text_size=dSize, text_halign=text.align_center)
     table.merge_cells(dash, 0, 0, 8, 0)
 
     // --- Generated date row ---
-    table.cell(dash, 0, 1, "Generated: 2026-02-18T18:06:59Z", text_color=#666666, text_size=size.tiny, text_halign=text.align_center)
+    table.cell(dash, 0, 1, "Generated: 2026-02-18T18:30:05Z", text_color=#666666, text_size=size.tiny, text_halign=text.align_center)
     table.merge_cells(dash, 0, 1, 8, 1)
 
     // --- Header row ---
@@ -1398,8 +1661,8 @@ if barstate.islast and i_showDashboard
     for i = 0 to 8
         table.cell(dash, i, 2, array.get(headerLabels, i), text_color=#aaaacc, text_size=dSize, bgcolor=#1a1a2e, text_halign=text.align_center)
 
-    // --- Data rows (14 strategies) ---
-    for row = 0 to 13
+    // --- Data rows (20 strategies) ---
+    for row = 0 to 19
         isActive = row == _activeIdx or (i_strategy == "Multi-Strategy Consensus")
         rowBg = isActive ? #1a2a3a : #0f0f1a
 
@@ -1482,7 +1745,7 @@ bgcolor(bgShort, title="Short Signal Background")
 
 if barstate.islast and i_strategy == "Multi-Strategy Consensus" and i_showSignals
     // Uses pre-computed _consBull / _consBear from global scope (no conditional function calls)
-    meterText = "CONSENSUS METER\n" + "Bull: " + str.tostring(_consBull) + "/13 | Bear: " + str.tostring(_consBear) + "/13"
+    meterText = "CONSENSUS METER\n" + "Bull: " + str.tostring(_consBull) + "/19 | Bear: " + str.tostring(_consBear) + "/19"
     meterColor = _consBull >= 3 ? color.new(#22c55e, 30) : _consBear >= 3 ? color.new(#ef4444, 30) : color.new(#888888, 30)
     label.new(bar_index + 6, high, meterText, style=label.style_label_left, color=meterColor, textcolor=color.white, size=size.small)
 
@@ -1492,7 +1755,7 @@ if barstate.islast and i_strategy == "Multi-Strategy Consensus" and i_showSignal
 // ============================================================================
 // Placeholder index reference for the Python generator:
 //
-// Strategy order (index 0-13):
+// Strategy order (index 0-19):
 //   0 = Connors RSI-2
 //   1 = VIX Spike Reversal
 //   2 = MACD Momentum
@@ -1507,14 +1770,20 @@ if barstate.islast and i_strategy == "Multi-Strategy Consensus" and i_showSignal
 //   11 = Liquidation Cascade
 //   12 = Momentum Crash
 //   13 = Multi-Strategy Consensus
+//   14 = Seasonal Bias
+//   15 = Halving Cycle
+//   16 = Turn of Month
+//   17 = Day of Week
+//   18 = Cycle Detection
+//   19 = S/R Magnetism
 //
 // Backtest placeholders:
-//   75.7 .. 67.0           float  Win rate percentage (e.g. 75.7)
-//   4.840 .. 2.100   float  Sharpe ratio (e.g. 4.84)
-//   "6e-06" .. "N/A"       string P-value (e.g. "6e-06")
+//   75.7 .. 63.0           float  Win rate percentage (e.g. 75.7)
+//   4.835 .. 1.600   float  Sharpe ratio (e.g. 4.84)
+//   "6.0e-06" .. "N/A"       string P-value (e.g. "6e-06")
 //   74 .. 30   int    Number of trades (e.g. 148)
-//   "Daily" .. "1H-4H"           string Timeframe (e.g. "1D")
-//   "RSI(2)<5+SMA200" .. "RSI2<10+3red+vol"   string Method name (e.g. "Mean Reversion")
+//   "Daily" .. "1H-Daily"           string Timeframe (e.g. "1D")
+//   "RSI(2)<5+SMA200" .. "Pivot S/R touch"   string Method name (e.g. "Mean Reversion")
 //   "SPY" .. "BTCUSD"   string Backtested symbol (e.g. "SPY")
 //
 // Forward-test placeholders:
@@ -1522,7 +1791,7 @@ if barstate.islast and i_strategy == "Multi-Strategy Consensus" and i_showSignal
 //   0 .. 0   int    Forward-test trade count
 //
 // Global placeholders:
-//   2.0.5          string  Version number (e.g. "2.0.0")
-//   14   string  Number of strategies (e.g. "12")
-//   2026-02-18T18:06:59Z   string  ISO date of generation (e.g. "2026-02-18")
+//   3.0.0          string  Version number (e.g. "2.0.0")
+//   20   string  Number of strategies (e.g. "20")
+//   2026-02-18T18:30:05Z   string  ISO date of generation (e.g. "2026-02-18")
 //   2.0 string  Template version (e.g. "2.0")

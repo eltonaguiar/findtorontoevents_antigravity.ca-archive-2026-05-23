@@ -402,6 +402,46 @@
     .pos-stat-val { font-size: 15px; }
   }
 
+  /* ── CYCLICAL CONTEXT BAR ── */
+  .cyclical-context {
+    max-width: 1100px;
+    margin: 20px auto 0;
+    background: linear-gradient(135deg, rgba(26, 26, 46, 0.95) 0%, rgba(22, 33, 62, 0.95) 100%);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 20px;
+    overflow: hidden;
+  }
+  .cyclical-title-row {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
+  }
+  .cyclical-title {
+    font-family: var(--mono); font-size: 10px; letter-spacing: 2px;
+    text-transform: uppercase; color: var(--text-muted);
+  }
+  .cyclical-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;
+  }
+  .cycle-card {
+    background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px;
+  }
+  .cycle-card-label {
+    font-family: var(--mono); font-size: 9px; letter-spacing: 1.5px;
+    text-transform: uppercase; color: var(--text-muted);
+  }
+  .cycle-card-value { font-family: var(--mono); font-size: 15px; font-weight: 700; line-height: 1.2; }
+  .cycle-card-sub { font-family: var(--mono); font-size: 10px; color: var(--text-dim); }
+  .cycle-bias-bullish { color: var(--green); }
+  .cycle-bias-bearish { color: var(--red); }
+  .cycle-bias-neutral { color: var(--yellow); }
+  .halving-progress { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.06); overflow: hidden; margin-top: 4px; }
+  .halving-progress-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--green), var(--yellow), var(--red)); transition: width 0.6s ease; }
+  @media (max-width: 600px) {
+    .cyclical-grid { grid-template-columns: repeat(2, 1fr); }
+    .cycle-card-value { font-size: 13px; }
+  }
+
   /* ── SECTION HEADERS ── */
   .section-header {
     display: flex;
@@ -1380,7 +1420,7 @@
 
   <!-- HERO -->
   <header class="hero fade-in">
-    <div class="hero-eyebrow">Premium Signal Service &middot; 100 Strategies</div>
+    <div class="hero-eyebrow">Premium Signal Service &middot; 110 Strategies</div>
     <h1 class="hero-title">ALPHA ENGINE PRO</h1>
     <div class="hero-subtitle">AUTONOMOUS MULTI-ASSET SIGNAL INTELLIGENCE</div>
 
@@ -1411,6 +1451,9 @@
 
   <!-- POSITIONS SUMMARY -->
   <div class="positions-summary" id="positions-summary" style="display:none;"></div>
+
+  <!-- CYCLICAL CONTEXT -->
+  <div class="cyclical-context" id="cyclical-context" style="display:none;"></div>
 
   <!-- LIVE SIGNALS SECTION -->
   <div class="section-header">
@@ -1478,7 +1521,7 @@
       <div class="footer-note">
         <span>Alpha Engine v2.0</span>
         <span>|</span>
-        <span>100 Strategies</span>
+        <span>110 Strategies</span>
         <span>|</span>
         <span>Updated every 15 min</span>
       </div>
@@ -1562,6 +1605,7 @@ function renderAll() {
   renderMarketBar(dashboardData.market_context);
   renderHeroStats(dashboardData.summary);
   renderPositionsSummary(dashboardData.signals);
+  renderCyclicalContext(dashboardData.market_context);
   renderSignals(dashboardData.signals, filters);
   renderTrackRecord(dashboardData.track_record);
   updateTimestamp(dashboardData.generated_at);
@@ -1656,6 +1700,61 @@ function renderPositionsSummary(signals) {
     + '  </div>'
     + '</div>'
     + '<div class="pos-category-row">' + catChips + '</div>';
+}
+
+// ── CYCLICAL CONTEXT ─────────────────────────────────────────────────────────
+function renderCyclicalContext(ctx) {
+  var el = document.getElementById('cyclical-context');
+  if (!ctx || !ctx.cyclical) { el.style.display = 'none'; return; }
+  var c = ctx.cyclical;
+  function biasClass(b) {
+    if (!b) return 'cycle-bias-neutral';
+    return b.toUpperCase() === 'BULLISH' ? 'cycle-bias-bullish' : b.toUpperCase() === 'BEARISH' ? 'cycle-bias-bearish' : 'cycle-bias-neutral';
+  }
+  function biasIcon(b) {
+    if (!b) return '\u2014';
+    return b.toUpperCase() === 'BULLISH' ? '\u25B2' : b.toUpperCase() === 'BEARISH' ? '\u25BC' : '\u25C6';
+  }
+  var halvingPct = c.halving_cycle_pct || 0;
+  el.style.display = '';
+  el.innerHTML = ''
+    + '<div class="cyclical-title-row">'
+    + '  <span style="font-size:14px;">\uD83D\uDD04</span>'
+    + '  <span class="cyclical-title">Cyclical &amp; Seasonal Context</span>'
+    + '</div>'
+    + '<div class="cyclical-grid">'
+    + '  <div class="cycle-card">'
+    + '    <div class="cycle-card-label">BTC Halving Cycle</div>'
+    + '    <div class="cycle-card-value ' + biasClass(c.halving_bias) + '">' + biasIcon(c.halving_bias) + ' ' + (c.halving_phase || '--') + '</div>'
+    + '    <div class="cycle-card-sub">Day ' + (c.days_since_halving || '?') + ' / 730 &middot; ' + halvingPct.toFixed(0) + '% through cycle</div>'
+    + '    <div class="halving-progress"><div class="halving-progress-fill" style="width:' + halvingPct + '%"></div></div>'
+    + '  </div>'
+    + '  <div class="cycle-card">'
+    + '    <div class="cycle-card-label">Monthly Seasonality</div>'
+    + '    <div class="cycle-card-value ' + biasClass(c.monthly_bias) + '">' + biasIcon(c.monthly_bias) + ' ' + (c.month_name || '--') + '</div>'
+    + '    <div class="cycle-card-sub">Avg BTC return: ' + (c.monthly_avg_return || '0%') + '</div>'
+    + '  </div>'
+    + '  <div class="cycle-card">'
+    + '    <div class="cycle-card-label">Day of Week Effect</div>'
+    + '    <div class="cycle-card-value ' + biasClass(c.day_of_week_bias) + '">' + biasIcon(c.day_of_week_bias) + ' ' + (c.day_of_week_name || '--') + '</div>'
+    + '    <div class="cycle-card-sub">Avg return: ' + (c.day_of_week_avg || '0%') + '</div>'
+    + '  </div>'
+    + '  <div class="cycle-card">'
+    + '    <div class="cycle-card-label">Turn of Month</div>'
+    + '    <div class="cycle-card-value ' + biasClass(c.turn_of_month_bias) + '">' + biasIcon(c.turn_of_month_bias) + ' ' + (c.turn_of_month ? 'ACTIVE' : 'Inactive') + '</div>'
+    + '    <div class="cycle-card-sub">' + (c.turn_of_month ? 'Last/first days \u2014 +0.47%' : 'Not in buy window') + '</div>'
+    + '  </div>'
+    + '  <div class="cycle-card">'
+    + '    <div class="cycle-card-label">Sell in May Effect</div>'
+    + '    <div class="cycle-card-value ' + biasClass(c.halloween_bias) + '">' + biasIcon(c.halloween_bias) + ' ' + (c.halloween_window || '--') + '</div>'
+    + '    <div class="cycle-card-sub">Nov-Apr +7.2% vs May-Oct +2.1%</div>'
+    + '  </div>'
+    + '  <div class="cycle-card">'
+    + '    <div class="cycle-card-label">BTC Dominance Phase</div>'
+    + '    <div class="cycle-card-value ' + biasClass(c.halving_bias) + '">' + (c.btc_dominance_phase || '--') + '</div>'
+    + '    <div class="cycle-card-sub">BTC.D: ' + (ctx.btc_dominance != null ? ctx.btc_dominance.toFixed(1) + '%' : '--') + '</div>'
+    + '  </div>'
+    + '</div>';
 }
 
 // ── SECTION 1: MARKET BAR ────────────────────────────────────────────────────
