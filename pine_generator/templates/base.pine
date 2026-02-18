@@ -13,7 +13,7 @@ indicator("Elton's Predictions v{VERSION} [{STRATEGY_COUNT} Strategies] Decision
 
 // === STRATEGY SELECTOR ===
 groupMain = "STRATEGY SETTINGS"
-i_strategy = input.string("Multi-Strategy Consensus", "Active Strategy", options=["Connors RSI-2", "VIX Spike Reversal", "MACD Momentum", "EMA Crossover", "Ichimoku Cloud", "Bollinger Squeeze", "VWAP Reversion", "RSI Divergence", "Supertrend", "Swing Failure (SFP)", "Break of Structure", "Liquidation Cascade", "Momentum Crash", "Multi-Strategy Consensus", "Seasonal Bias", "Halving Cycle", "Turn of Month", "Day of Week", "Cycle Detection", "S/R Magnetism"], group=groupMain, tooltip="Select which proven strategy to run. Multi-Strategy Consensus recommended for crypto.")
+i_strategy = input.string("Auto-Detect (Best for Asset)", "Active Strategy", options=["Auto-Detect (Best for Asset)", "Connors RSI-2", "VIX Spike Reversal", "MACD Momentum", "EMA Crossover", "Ichimoku Cloud", "Bollinger Squeeze", "VWAP Reversion", "RSI Divergence", "Supertrend", "Swing Failure (SFP)", "Break of Structure", "Liquidation Cascade", "Momentum Crash", "Multi-Strategy Consensus", "Seasonal Bias", "Halving Cycle", "Turn of Month", "Day of Week", "Cycle Detection", "S/R Magnetism"], group=groupMain, tooltip="Auto-Detect picks the best strategy for the asset type (crypto/forex/stock). Or select manually.")
 i_showSignals = input.bool(true, "Show Signals", group=groupMain)
 i_signalClassifier = input.bool(true, "Show Confidence Score", group=groupMain, tooltip="Shows confidence level on signals")
 
@@ -67,8 +67,19 @@ i_lonEnd = input.int(1600, "London Session End (UTC)", group=groupSess)
 //                     PRE-COMPUTED VALUES (global scope)
 // ============================================================================
 
-// --- Crypto detection ---
+// --- Asset type detection ---
 _isCrypto = syminfo.type == "crypto" or str.contains(str.lower(syminfo.ticker), "btc") or str.contains(str.lower(syminfo.ticker), "eth")
+_isForex = syminfo.type == "forex"
+_isStock = syminfo.type == "stock" or syminfo.type == "fund" or syminfo.type == "dr"
+_isIndex = syminfo.type == "index"
+
+// --- Auto-Detect: route to best strategy per asset class ---
+// Crypto → Multi-Strategy Consensus (aggregates all 19 strategies)
+// Forex  → Ichimoku Cloud (62% WR, designed for forex markets)
+// Stock/ETF/Index → Connors RSI-2 (75.7% WR on SPY, proven mean-reversion)
+// Default → Multi-Strategy Consensus (safe fallback)
+_effectiveStrategy = i_strategy != "Auto-Detect (Best for Asset)" ? i_strategy : _isCrypto ? "Multi-Strategy Consensus" : _isForex ? "Ichimoku Cloud" : _isStock ? "Connors RSI-2" : _isIndex ? "Connors RSI-2" : "Multi-Strategy Consensus"
+_stratDisplay = i_strategy == "Auto-Detect (Best for Asset)" ? "Auto → " + _effectiveStrategy : _effectiveStrategy
 
 // --- Streak counter for ConnorsRSI — must be at global scope for `var` persistence ---
 var int _crsi_streak = 0
@@ -803,7 +814,7 @@ _consBase = _recentBull >= 6 ? 40.0 : _recentBull >= 5 ? 37.0 : _recentBull >= 4
 // ============================================================================
 // _activeIdx is needed by TF scoring, placed BEFORE signal dispatch.
 
-_activeIdx = switch i_strategy
+_activeIdx = switch _effectiveStrategy
     "Connors RSI-2"            => 0
     "VIX Spike Reversal"       => 1
     "MACD Momentum"            => 2
@@ -889,83 +900,83 @@ bool isLong = false
 bool isShort = false
 float confidence = 0.0
 
-if i_strategy == "Connors RSI-2"
+if _effectiveStrategy == "Connors RSI-2"
     isLong := _g_l1
     isShort := _g_s1
     confidence := _g_c1
-else if i_strategy == "VIX Spike Reversal"
+else if _effectiveStrategy == "VIX Spike Reversal"
     isLong := _g_l2
     isShort := _g_s2
     confidence := _g_c2
-else if i_strategy == "MACD Momentum"
+else if _effectiveStrategy == "MACD Momentum"
     isLong := _g_l3
     isShort := _g_s3
     confidence := _g_c3
-else if i_strategy == "EMA Crossover"
+else if _effectiveStrategy == "EMA Crossover"
     isLong := _g_l4
     isShort := _g_s4
     confidence := _g_c4
-else if i_strategy == "Ichimoku Cloud"
+else if _effectiveStrategy == "Ichimoku Cloud"
     isLong := _g_l5
     isShort := _g_s5
     confidence := _g_c5
-else if i_strategy == "Bollinger Squeeze"
+else if _effectiveStrategy == "Bollinger Squeeze"
     isLong := _g_l6
     isShort := _g_s6
     confidence := _g_c6
-else if i_strategy == "VWAP Reversion"
+else if _effectiveStrategy == "VWAP Reversion"
     isLong := _g_l7
     isShort := _g_s7
     confidence := _g_c7
-else if i_strategy == "RSI Divergence"
+else if _effectiveStrategy == "RSI Divergence"
     isLong := _g_l8
     isShort := _g_s8
     confidence := _g_c8
-else if i_strategy == "Supertrend"
+else if _effectiveStrategy == "Supertrend"
     isLong := _g_l9
     isShort := _g_s9
     confidence := _g_c9
-else if i_strategy == "Swing Failure (SFP)"
+else if _effectiveStrategy == "Swing Failure (SFP)"
     isLong := _g_l10
     isShort := _g_s10
     confidence := _g_c10
-else if i_strategy == "Break of Structure"
+else if _effectiveStrategy == "Break of Structure"
     isLong := _g_l11
     isShort := _g_s11
     confidence := _g_c11
-else if i_strategy == "Liquidation Cascade"
+else if _effectiveStrategy == "Liquidation Cascade"
     isLong := _g_l12
     isShort := _g_s12
     confidence := _g_c12
-else if i_strategy == "Momentum Crash"
+else if _effectiveStrategy == "Momentum Crash"
     isLong := _g_l13
     isShort := _g_s13
     confidence := _g_c13
-else if i_strategy == "Multi-Strategy Consensus"
+else if _effectiveStrategy == "Multi-Strategy Consensus"
     isLong := _consLong
     isShort := _consShort
     confidence := _consBase
-else if i_strategy == "Seasonal Bias"
+else if _effectiveStrategy == "Seasonal Bias"
     isLong := _g_l15
     isShort := _g_s15
     confidence := _g_c15
-else if i_strategy == "Halving Cycle"
+else if _effectiveStrategy == "Halving Cycle"
     isLong := _g_l16
     isShort := _g_s16
     confidence := _g_c16
-else if i_strategy == "Turn of Month"
+else if _effectiveStrategy == "Turn of Month"
     isLong := _g_l17
     isShort := _g_s17
     confidence := _g_c17
-else if i_strategy == "Day of Week"
+else if _effectiveStrategy == "Day of Week"
     isLong := _g_l18
     isShort := _g_s18
     confidence := _g_c18
-else if i_strategy == "Cycle Detection"
+else if _effectiveStrategy == "Cycle Detection"
     isLong := _g_l19
     isShort := _g_s19
     confidence := _g_c19
-else if i_strategy == "S/R Magnetism"
+else if _effectiveStrategy == "S/R Magnetism"
     isLong := _g_l20
     isShort := _g_s20
     confidence := _g_c20
@@ -1213,9 +1224,9 @@ if isShort and i_showSignals
 
 // Dynamic alerts with Decision Engine data
 if isLong and i_showSignals
-    alert("Decision Engine BUY on " + syminfo.ticker + " | Conf: " + str.tostring(dynamicConfidence, "#") + "% | " + i_strategy + " | Bias: " + str.tostring(_biasBull) + "B/" + str.tostring(_biasBear) + "R | HTF: " + _htf_trend_str, alert.freq_once_per_bar)
+    alert("Decision Engine BUY on " + syminfo.ticker + " | Conf: " + str.tostring(dynamicConfidence, "#") + "% | " + _stratDisplay + " | Bias: " + str.tostring(_biasBull) + "B/" + str.tostring(_biasBear) + "R | HTF: " + _htf_trend_str, alert.freq_once_per_bar)
 if isShort and i_showSignals
-    alert("Decision Engine SELL on " + syminfo.ticker + " | Conf: " + str.tostring(dynamicConfidence, "#") + "% | " + i_strategy + " | Bias: " + str.tostring(_biasBull) + "B/" + str.tostring(_biasBear) + "R | HTF: " + _htf_trend_str, alert.freq_once_per_bar)
+    alert("Decision Engine SELL on " + syminfo.ticker + " | Conf: " + str.tostring(dynamicConfidence, "#") + "% | " + _stratDisplay + " | Bias: " + str.tostring(_biasBull) + "B/" + str.tostring(_biasBear) + "R | HTF: " + _htf_trend_str, alert.freq_once_per_bar)
 
 // Static alertconditions (for TradingView alert dialog — const string required)
 alertcondition(isLong, title="Elton BUY Signal", message="Elton's Predictions: BUY signal on {{ticker}} at {{close}}")
@@ -1348,7 +1359,7 @@ if i_showSessions
 
 [stLine, stDir] = ta.supertrend(3.0, 10)
 stColor = stDir < 0 ? #22c55e : #ef4444
-showSupertrend = i_strategy == "Supertrend" or i_strategy == "Multi-Strategy Consensus"
+showSupertrend = _effectiveStrategy == "Supertrend" or _effectiveStrategy == "Multi-Strategy Consensus"
 plot(showSupertrend ? stLine : na, "Supertrend Trail", color=stColor, linewidth=2, style=plot.style_linebr)
 
 
@@ -1362,7 +1373,7 @@ ichiBase = (ta.highest(high, 26) + ta.lowest(low, 26)) / 2
 ichiSpanA = (ichiConv + ichiBase) / 2
 ichiSpanB = (ta.highest(high, 52) + ta.lowest(low, 52)) / 2
 
-showIchi = i_strategy == "Ichimoku Cloud" or i_strategy == "Multi-Strategy Consensus"
+showIchi = _effectiveStrategy == "Ichimoku Cloud" or _effectiveStrategy == "Multi-Strategy Consensus"
 pSpanA = plot(showIchi ? ichiSpanA : na, "Span A", color=color.new(#22c55e, 70), offset=26)
 pSpanB = plot(showIchi ? ichiSpanB : na, "Span B", color=color.new(#ef4444, 70), offset=26)
 fill(pSpanA, pSpanB, color=showIchi ? (ichiSpanA >= ichiSpanB ? color.new(#22c55e, 90) : color.new(#ef4444, 90)) : na, title="Kumo Cloud")
@@ -1374,7 +1385,7 @@ plot(showIchi ? ichiBase : na, "Kijun-sen", color=color.new(#f59e0b, 40), linewi
 //           BOLLINGER + KELTNER OVERLAY (when Bollinger Squeeze selected)
 // ============================================================================
 
-showBB = i_strategy == "Bollinger Squeeze"
+showBB = _effectiveStrategy == "Bollinger Squeeze"
 [bbMidOv, bbUpOv, bbLowOv] = ta.bb(close, 20, 2.0)
 kcMidOv = ta.ema(close, 20)
 kcRangeOv = ta.atr(10) * 1.5
@@ -1398,7 +1409,7 @@ plotshape(showBB and not sqzOnOv, "Squeeze OFF", shape.diamond, location.bottom,
 //         VWAP OVERLAY (when VWAP Reversion selected)
 // ============================================================================
 
-showVwap = i_strategy == "VWAP Reversion"
+showVwap = _effectiveStrategy == "VWAP Reversion"
 vwapOv = ta.vwap(hlc3)
 atrOvVwap = ta.atr(14)
 vwapUp2 = vwapOv + 2.0 * atrOvVwap
@@ -1413,7 +1424,7 @@ plot(showVwap ? vwapDn2 : na, "VWAP -2s", color=color.new(#22c55e, 50), linewidt
 //         EMA OVERLAY (when EMA Crossover selected)
 // ============================================================================
 
-showEma = i_strategy == "EMA Crossover"
+showEma = _effectiveStrategy == "EMA Crossover"
 plot(showEma ? ta.ema(close, 9) : na, "EMA 9", color=#00d4ff, linewidth=1)
 plot(showEma ? ta.ema(close, 21) : na, "EMA 21", color=#f59e0b, linewidth=1)
 plot(showEma ? ta.sma(close, 50) : na, "SMA 50", color=color.new(#a78bfa, 30), linewidth=1, style=plot.style_cross)
@@ -1423,7 +1434,7 @@ plot(showEma ? ta.sma(close, 50) : na, "SMA 50", color=color.new(#a78bfa, 30), l
 //             200 SMA REFERENCE LINE (Connors / VIX strategies)
 // ============================================================================
 
-showSma200 = i_strategy == "Connors RSI-2" or i_strategy == "VIX Spike Reversal" or i_strategy == "Multi-Strategy Consensus"
+showSma200 = _effectiveStrategy == "Connors RSI-2" or _effectiveStrategy == "VIX Spike Reversal" or _effectiveStrategy == "Multi-Strategy Consensus"
 plot(showSma200 ? ta.sma(close, 200) : na, "SMA 200", color=color.new(#888888, 40), linewidth=1, style=plot.style_cross)
 
 
@@ -1461,9 +1472,9 @@ if barstate.islast and i_showDecisionPanel
     table.cell(decPanel, 0, 2, "Confidence", text_color=#aaaacc, text_size=size.small, bgcolor=#0f0f1e)
     table.cell(decPanel, 1, 2, _confStr, text_color=_confColor, text_size=size.small, bgcolor=#0f0f1e)
 
-    // Row 3: Strategy
+    // Row 3: Strategy (shows resolved name when Auto-Detect is active)
     table.cell(decPanel, 0, 3, "Strategy", text_color=#aaaacc, text_size=size.small)
-    table.cell(decPanel, 1, 3, i_strategy, text_color=#ffffff, text_size=size.small)
+    table.cell(decPanel, 1, 3, _stratDisplay, text_color=#ffffff, text_size=size.small)
 
     // Row 4: Market Bias (ongoing conditions, always shows something useful)
     _biasStr = str.tostring(_biasBull) + " Bull / " + str.tostring(_biasBear) + " Bear"
@@ -1522,7 +1533,7 @@ if barstate.islast and i_showDecisionPanel
             table.cell(decPanel, 1, 10, "", text_color=#555555, text_size=size.small, bgcolor=#0f0f1e)
 
     // Row 11: Footer / warnings
-    if i_strategy == "VIX Spike Reversal" and _isCrypto
+    if _effectiveStrategy == "VIX Spike Reversal" and _isCrypto
         table.cell(decPanel, 0, 11, "WARNING: VIX N/A on Crypto", text_color=#ef4444, text_size=size.tiny, bgcolor=color.new(#ef4444, 90), text_halign=text.align_center)
         table.merge_cells(decPanel, 0, 11, 1, 11)
     else
@@ -1663,7 +1674,7 @@ if barstate.islast and i_showDashboard
 
     // --- Data rows (20 strategies) ---
     for row = 0 to 19
-        isActive = row == _activeIdx or (i_strategy == "Multi-Strategy Consensus")
+        isActive = row == _activeIdx or (_effectiveStrategy == "Multi-Strategy Consensus")
         rowBg = isActive ? #1a2a3a : #0f0f1a
 
         // Select backtest or forward-test data based on mode
@@ -1700,7 +1711,7 @@ if barstate.islast and i_showDashboard
         table.cell(dash, 8, row + 3, array.get(bt_symbol, row), text_color=#888888, text_size=dSize, bgcolor=rowBg, text_halign=text.align_center)
 
     // --- Footer row: Active strategy summary with dynamic confidence ---
-    footerText = "Active: " + i_strategy + " | Conf: " + str.tostring(dynamicConfidence, "#") + "% | ATR: " + str.tostring(atrVal, format.mintick)
+    footerText = "Active: " + _stratDisplay + " | Conf: " + str.tostring(dynamicConfidence, "#") + "% | ATR: " + str.tostring(atrVal, format.mintick)
     table.cell(dash, 0, 17, footerText, text_color=#00d4ff, text_size=size.tiny, text_halign=text.align_center)
     table.merge_cells(dash, 0, 17, 8, 17)
 
@@ -1722,7 +1733,7 @@ totalBars += 1
 
 // Small info label on last bar
 if barstate.islast and i_showSignals
-    infoText = i_strategy + "\nLongs: " + str.tostring(longCount) + " | Shorts: " + str.tostring(shortCount) + "\nBars: " + str.tostring(totalBars)
+    infoText = _stratDisplay + "\nLongs: " + str.tostring(longCount) + " | Shorts: " + str.tostring(shortCount) + "\nBars: " + str.tostring(totalBars)
     label.new(bar_index + 3, close, infoText, style=label.style_label_left, color=color.new(#1a1a2e, 20), textcolor=#aaaacc, size=size.tiny)
 
 
@@ -1743,7 +1754,7 @@ bgcolor(bgShort, title="Short Signal Background")
 // When Multi-Strategy Consensus is selected, shows a visual meter of how many
 // strategies agree on the current direction.
 
-if barstate.islast and i_strategy == "Multi-Strategy Consensus" and i_showSignals
+if barstate.islast and _effectiveStrategy == "Multi-Strategy Consensus" and i_showSignals
     // Uses pre-computed _consBull / _consBear from global scope (no conditional function calls)
     meterText = "CONSENSUS METER\n" + "Bull: " + str.tostring(_consBull) + "/19 | Bear: " + str.tostring(_consBear) + "/19"
     meterColor = _consBull >= 3 ? color.new(#22c55e, 30) : _consBear >= 3 ? color.new(#ef4444, 30) : color.new(#888888, 30)
