@@ -519,7 +519,7 @@
             top: 8px;
             right: 8px;
             z-index: 10;
-            opacity: 0;
+            opacity: 0.7;
             transition: opacity 0.2s;
         }
         .movie-card:hover .movie-card-actions {
@@ -4500,29 +4500,39 @@
                     event: 'command', func: 'pauseVideo', args: []
                 }), '*');
             } catch(e) {}
-            // Replace autoplay=1 with autoplay=0 as a guarantee to silence audio
-            if (iframe.src && iframe.src.includes('autoplay=1')) {
-                iframe.src = iframe.src.replace(/autoplay=1/, 'autoplay=0');
-            }
+            // Nuclear: set to about:blank to guarantee audio dies immediately
+            iframe.src = 'about:blank';
         }
 
         var _browsePlayLock = false;
 
         // Stop ALL currently playing iframes (prevents multiple audio)
         function stopAllPlaying() {
-            var allIframes = document.querySelectorAll('#container iframe');
-            allIframes.forEach(function(iframe) {
+            // 1. Specifically kill the currently playing video with about:blank (guarantees audio stops)
+            if (_currentlyPlaying !== null) {
+                var currentIframe = document.getElementById('player-' + _currentlyPlaying);
+                if (currentIframe) {
+                    try {
+                        currentIframe.contentWindow.postMessage(JSON.stringify({
+                            event: 'command', func: 'pauseVideo', args: []
+                        }), '*');
+                        currentIframe.contentWindow.postMessage(JSON.stringify({
+                            event: 'command', func: 'stopVideo', args: []
+                        }), '*');
+                    } catch(e) {}
+                    // Nuclear: about:blank guarantees audio dies even if postMessage is ignored
+                    currentIframe.src = 'about:blank';
+                }
+            }
+            // 2. Safety net: stop any other iframes that somehow have autoplay=1
+            var allAutoplayIframes = document.querySelectorAll('#container iframe[src*="autoplay=1"]');
+            allAutoplayIframes.forEach(function(iframe) {
                 try {
                     iframe.contentWindow.postMessage(JSON.stringify({
                         event: 'command', func: 'pauseVideo', args: []
                     }), '*');
-                    iframe.contentWindow.postMessage(JSON.stringify({
-                        event: 'command', func: 'stopVideo', args: []
-                    }), '*');
                 } catch(e) {}
-                if (iframe.src && iframe.src.includes('autoplay=1')) {
-                    iframe.src = iframe.src.replace(/autoplay=1/, 'autoplay=0');
-                }
+                iframe.src = iframe.src.replace(/autoplay=1/, 'autoplay=0');
             });
         }
 
