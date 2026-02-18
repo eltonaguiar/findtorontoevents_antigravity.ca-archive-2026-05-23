@@ -12,6 +12,7 @@ on:
     paths:
       - 'KIMI_RISEOFTHECLAW/**'
       - 'tools/**'
+      - 'alpha_engine/live_dashboard.html'
       - '.github/workflows/torontoevent-deploy-riseoftheclaw.yml'
 
 permissions:
@@ -67,6 +68,7 @@ jobs:
           echo "📦 Preparing Rise of the Claw deployment for torontoevent.net..."
 
           mkdir -p deploy_riseoftheclaw/riseoftheclaw/{css,js,data}
+          mkdir -p deploy_riseoftheclaw/alpha
 
           # Copy and rename main HTML
           cp KIMI_RISEOFTHECLAW/index.html deploy_riseoftheclaw/riseoftheclaw.html
@@ -79,6 +81,9 @@ jobs:
           cp -r KIMI_RISEOFTHECLAW/css/* deploy_riseoftheclaw/riseoftheclaw/css/
           cp -r KIMI_RISEOFTHECLAW/js/* deploy_riseoftheclaw/riseoftheclaw/js/
           cp -r KIMI_RISEOFTHECLAW/data/* deploy_riseoftheclaw/riseoftheclaw/data/
+
+          # Copy Alpha Engine dashboard
+          cp alpha_engine/live_dashboard.html deploy_riseoftheclaw/alpha/index.html
 
           echo "✅ Deployment directory ready"
 
@@ -146,6 +151,12 @@ jobs:
                   for f in subpath.glob("*"):
                       upload(ftp, f, f"riseoftheclaw/{subdir}/{f.name}")
                       uploaded += 1
+
+          # Upload Alpha Engine dashboard
+          alpha_html = src / "alpha" / "index.html"
+          if alpha_html.exists():
+              upload(ftp, alpha_html, "alpha/index.html")
+              uploaded += 1
 
           ftp.quit()
           print(f"\n✅ Deployed {uploaded} files to torontoevent.net")
@@ -218,6 +229,12 @@ jobs:
                   for f in subpath.glob("*"):
                       upload(ftp, f, f"{SITE_ROOT}/riseoftheclaw/{subdir}/{f.name}")
                       uploaded += 1
+
+          # Upload Alpha Engine dashboard
+          alpha_html = src / "alpha" / "index.html"
+          if alpha_html.exists():
+              upload(ftp, alpha_html, f"{SITE_ROOT}/alpha/index.html")
+              uploaded += 1
 
           ftp.quit()
           print(f"\n✅ Deployed {uploaded} files to findtorontoevents.ca (50webs)")
