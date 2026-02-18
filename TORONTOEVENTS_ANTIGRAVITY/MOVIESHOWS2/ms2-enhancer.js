@@ -1,8 +1,9 @@
 /**
- * MS2 Enhancer v1.1 — Works with Next.js React UI
- * Adds: Motivation, Freestyle, Top 10, Genre Categories, TMDB ID fix
+ * MS2 Enhancer v1.2 — Works with Next.js React UI
+ * Adds: Motivation, Freestyle, Top 50, Genre Categories, TMDB ID fix
  * Detects actual Tailwind-styled buttons and injects matching UI.
  * v1.1: Full-screen theater player, multi-tier freestyle search (MS3 parity)
+ * v1.2: Native fullscreen player (matches page's browse overlay), Top 50 scrollable list
  */
 (function() {
     'use strict';
@@ -137,8 +138,6 @@
         ]}
     ];
 
-    let _ytPlayer = null;
-
     function buildMotivationOverlay() {
         const overlay = document.createElement('div');
         overlay.id = 'ms2-motivation-overlay';
@@ -175,36 +174,12 @@
         }
     }
 
-    function buildTheaterPlayer() {
-        // Full-screen theater player — replaces the tiny floating PiP
-        const player = document.createElement('div');
-        player.id = 'ms2-theater';
-        player.innerHTML = `
-            <div class="theater-backdrop" onclick="closeTheater()"></div>
-            <div class="theater-container">
-                <div class="theater-header">
-                    <div class="theater-info">
-                        <div class="theater-title" id="ms2TheaterTitle"></div>
-                        <div class="theater-channel" id="ms2TheaterChannel"></div>
-                    </div>
-                    <button class="theater-close" onclick="closeTheater()">✕</button>
-                </div>
-                <div class="theater-video">
-                    <iframe id="ms2TheaterFrame" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe>
-                </div>
-            </div>
-        `;
-        document.body.appendChild(player);
-        _ytPlayer = player;
-    }
+    // ── Native fullscreen player — matches the page's own browse overlay pattern ──
+    // The MS2 page uses playMovieFromBrowse() which creates a 100vw x 100vh
+    // overlay with a YouTube iframe. We replicate the exact same pattern so
+    // motivation/freestyle videos feel identical to the native player.
 
-    window.closeTheater = function() {
-        if (_ytPlayer) {
-            _ytPlayer.classList.remove('active');
-            const frame = _ytPlayer.querySelector('#ms2TheaterFrame');
-            if (frame) frame.src = 'about:blank';
-        }
-    };
+    let _playerMuted = true;
 
     function playYouTubeFullscreen(youtubeId, title, channel) {
         // Close any open overlays
@@ -212,14 +187,75 @@
         document.getElementById('ms2-freestyle-overlay')?.classList.remove('active');
         document.getElementById('ms2-top-panel')?.classList.remove('active');
 
-        if (!_ytPlayer) buildTheaterPlayer();
+        // Pause any currently playing iframes in the main feed
+        document.querySelectorAll('#container iframe[src*="youtube.com"]').forEach(iframe => {
+            try {
+                iframe.contentWindow.postMessage(JSON.stringify({
+                    event: 'command', func: 'pauseVideo', args: []
+                }), '*');
+            } catch(e) {}
+        });
 
-        _ytPlayer.querySelector('#ms2TheaterTitle').textContent = title;
-        _ytPlayer.querySelector('#ms2TheaterChannel').textContent = channel;
-        _ytPlayer.querySelector('#ms2TheaterFrame').src =
-            `https://www.youtube.com/embed/${youtubeId}?autoplay=1&rel=0&modestbranding=1&enablejsapi=1`;
-        _ytPlayer.classList.add('active');
+        // Remove old overlay if exists
+        document.getElementById('ms2-play-overlay')?.remove();
+
+        // Build fullscreen overlay — same pattern as the page's own browse overlay
+        const overlay = document.createElement('div');
+        overlay.id = 'ms2-play-overlay';
+
+        const muteParam = _playerMuted ? 1 : 0;
+        const ytSrc = `https://www.youtube.com/embed/${youtubeId}?autoplay=1&mute=${muteParam}&controls=1&playsinline=1&loop=0&modestbranding=1&rel=0&enablejsapi=1`;
+
+        overlay.innerHTML = `
+            <iframe id="ms2-play-frame" src="${ytSrc}"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowfullscreen></iframe>
+            <button class="ms2-play-close" onclick="window._ms2ClosePlayer()">✕</button>
+            <button class="ms2-play-sound" id="ms2PlaySound" onclick="window._ms2ToggleSound()">
+                ${_playerMuted ? '🔇 Tap to Unmute' : '🔊 Sound On'}
+            </button>
+            <div class="ms2-play-info">
+                <div class="ms2-play-title">${title}</div>
+                <div class="ms2-play-channel">${channel}</div>
+            </div>
+        `;
+        document.body.appendChild(overlay);
+
+        // Escape key closes
+        overlay._keyHandler = (e) => { if (e.key === 'Escape') window._ms2ClosePlayer(); };
+        document.addEventListener('keydown', overlay._keyHandler);
     }
+
+    window._ms2ClosePlayer = function() {
+        const overlay = document.getElementById('ms2-play-overlay');
+        if (!overlay) return;
+        const frame = overlay.querySelector('#ms2-play-frame');
+        if (frame) frame.src = 'about:blank';
+        document.removeEventListener('keydown', overlay._keyHandler);
+        overlay.remove();
+    };
+
+    window._ms2ToggleSound = function() {
+        const frame = document.getElementById('ms2-play-frame');
+        const btn = document.getElementById('ms2PlaySound');
+        if (!frame || !btn) return;
+
+        _playerMuted = !_playerMuted;
+        try {
+            frame.contentWindow.postMessage(JSON.stringify({
+                event: 'command',
+                func: _playerMuted ? 'mute' : 'unMute',
+                args: []
+            }), '*');
+            if (!_playerMuted) {
+                frame.contentWindow.postMessage(JSON.stringify({
+                    event: 'command', func: 'setVolume', args: [80]
+                }), '*');
+            }
+        } catch(e) {}
+        btn.textContent = _playerMuted ? '🔇 Tap to Unmute' : '🔊 Sound On';
+        btn.style.background = _playerMuted ? 'rgba(0,0,0,0.7)' : 'rgba(34,197,94,0.9)';
+    };
 
     // ════════════════════════════════════════════════════════════════
     //  3. FREESTYLE SEARCH OVERLAY
@@ -490,10 +526,26 @@
         return 'https://findtorontoevents.ca/MOVIESHOWS2/api/';
     })();
 
+    function buildTopCard(m, rank, source) {
+        const card = document.createElement('div');
+        card.className = 'top-card';
+        const thumb = m.thumbnail || (m.trailer_id ? 'https://img.youtube.com/vi/' + m.trailer_id + '/mqdefault.jpg' : '');
+        card.innerHTML = `
+            <img src="${thumb}" alt="${(m.title||'').replace(/"/g,'&quot;')}" loading="lazy" onerror="this.style.background='#222'">
+            ${rank ? '<div class="top-rank">' + rank + '</div>' : ''}
+            <div class="top-card-title">${m.title || ''}</div>
+            ${m.imdb_rating ? '<div class="top-badge-rating">★ ' + parseFloat(m.imdb_rating).toFixed(1) + '</div>' : ''}
+        `;
+        card.addEventListener('click', () => {
+            if (m.trailer_id) playYouTubeFullscreen(m.trailer_id, m.title, source);
+        });
+        return card;
+    }
+
     async function buildTopSection(container) {
         try {
-            // Fetch top 10 overall from API
-            const r = await fetch(API_BASE + 'movies.php?action=list&limit=10');
+            // Fetch top 50 overall from API (scrollable list like MS3)
+            const r = await fetch(API_BASE + 'movies.php?action=list&limit=50');
             const d = await r.json();
             if (!d.success || !d.movies?.length) return;
 
@@ -502,33 +554,17 @@
             section.innerHTML = `
                 <div class="top-header">
                     <span class="top-icon">🏆</span>
-                    <span class="top-title">Top 10 — Highest Rated</span>
+                    <span class="top-title">Top ${d.movies.length} — Highest Rated</span>
                     <span class="top-badge">FROM DATABASE</span>
                 </div>
-                <div class="top-row" id="ms2Top10Row"></div>
+                <div class="top-row"></div>
             `;
-
-            const row = section.querySelector('#ms2Top10Row');
-            d.movies.forEach((m, i) => {
-                const card = document.createElement('div');
-                card.className = 'top-card';
-                const thumb = m.thumbnail || (m.trailer_id ? 'https://img.youtube.com/vi/' + m.trailer_id + '/mqdefault.jpg' : '');
-                card.innerHTML = `
-                    <img src="${thumb}" alt="${(m.title||'').replace(/"/g,'&quot;')}" loading="lazy" onerror="this.style.background='#222'">
-                    <div class="top-rank">${i+1}</div>
-                    <div class="top-card-title">${m.title || ''}</div>
-                    ${m.imdb_rating ? '<div class="top-badge-rating">★ ' + parseFloat(m.imdb_rating).toFixed(1) + '</div>' : ''}
-                `;
-                card.addEventListener('click', () => {
-                    if (m.trailer_id) playYouTubeFullscreen(m.trailer_id, m.title, 'Top 10');
-                });
-                row.appendChild(card);
-            });
-
+            const row = section.querySelector('.top-row');
+            d.movies.forEach((m, i) => row.appendChild(buildTopCard(m, i + 1, 'Top Rated')));
             container.appendChild(section);
 
-            // Fetch genre categories
-            const r2 = await fetch(API_BASE + 'movies.php?action=top_by_genre&limit=10');
+            // Fetch genre categories (also expanded to 20 per genre)
+            const r2 = await fetch(API_BASE + 'movies.php?action=top_by_genre&limit=20');
             const d2 = await r2.json();
             if (d2.success && d2.categories?.length) {
                 for (const cat of d2.categories) {
@@ -542,20 +578,7 @@
                         <div class="top-row"></div>
                     `;
                     const genreRow = genreSection.querySelector('.top-row');
-                    cat.movies.forEach(m => {
-                        const card = document.createElement('div');
-                        card.className = 'top-card';
-                        const thumb = m.thumbnail || (m.trailer_id ? 'https://img.youtube.com/vi/' + m.trailer_id + '/mqdefault.jpg' : '');
-                        card.innerHTML = `
-                            <img src="${thumb}" alt="${(m.title||'').replace(/"/g,'&quot;')}" loading="lazy" onerror="this.style.background='#222'">
-                            <div class="top-card-title">${m.title || ''}</div>
-                            ${m.imdb_rating ? '<div class="top-badge-rating">★ ' + parseFloat(m.imdb_rating).toFixed(1) + '</div>' : ''}
-                        `;
-                        card.addEventListener('click', () => {
-                            if (m.trailer_id) playYouTubeFullscreen(m.trailer_id, m.title, cat.genre);
-                        });
-                        genreRow.appendChild(card);
-                    });
+                    cat.movies.forEach(m => genreRow.appendChild(buildTopCard(m, null, cat.genre)));
                     container.appendChild(genreSection);
                 }
             }
@@ -594,7 +617,7 @@
         catBtn.id = 'ms2BtnCategories';
         catBtn.className = getButtonStyle(false);
         catBtn.style.cssText = 'color:#22c55e; background:rgba(34,197,94,0.15); border:1px solid rgba(34,197,94,0.3);';
-        catBtn.textContent = '📂 Top 10';
+        catBtn.textContent = '📂 Top 50';
         catBtn.addEventListener('click', () => {
             const panel = document.getElementById('ms2-top-panel');
             if (panel) {
@@ -700,38 +723,46 @@
             .fs-card-desc { color:rgba(255,255,255,0.3);font-size:11px;margin-top:4px;line-height:1.4; }
             .fs-empty,.fs-loading { text-align:center;padding:60px 20px;color:rgba(255,255,255,0.3);font-size:16px; }
 
-            /* ── Full-Screen Theater Player ── */
-            #ms2-theater {
-                position:fixed;inset:0;z-index:500;display:none;align-items:center;justify-content:center;
+            /* ── Native Fullscreen Player Overlay ── */
+            /* Matches the page's own #browse-play-overlay pattern */
+            #ms2-play-overlay {
+                position:fixed;top:0;left:0;width:100vw;height:100vh;
+                z-index:99990;background:#000;
             }
-            #ms2-theater.active { display:flex; }
-            .theater-backdrop {
-                position:absolute;inset:0;background:rgba(0,0,0,0.92);cursor:pointer;
+            #ms2-play-frame {
+                position:absolute;top:0;left:0;width:100vw;height:100vh;border:none;
             }
-            .theater-container {
-                position:relative;z-index:1;width:90vw;max-width:960px;
-                border-radius:16px;overflow:hidden;background:#000;
-                box-shadow:0 16px 64px rgba(0,0,0,0.8);border:1px solid rgba(255,255,255,0.08);
+            .ms2-play-close {
+                position:absolute;top:16px;right:16px;z-index:2;
+                width:48px;height:48px;background:rgba(0,0,0,0.7);color:#fff;
+                border-radius:50%;border:2px solid rgba(255,255,255,0.3);
+                font-size:22px;cursor:pointer;display:flex;align-items:center;
+                justify-content:center;backdrop-filter:blur(8px);
             }
-            .theater-header {
-                display:flex;align-items:center;justify-content:space-between;
-                padding:14px 20px;background:rgba(15,15,25,0.98);
+            .ms2-play-close:hover { background:rgba(255,255,255,0.2); }
+            .ms2-play-sound {
+                position:absolute;bottom:100px;left:50%;transform:translateX(-50%);z-index:2;
+                padding:12px 24px;border-radius:30px;border:none;
+                background:rgba(0,0,0,0.7);color:white;font-size:15px;font-weight:700;
+                cursor:pointer;backdrop-filter:blur(8px);
+                border:1px solid rgba(255,255,255,0.2);
             }
-            .theater-info { flex:1;min-width:0; }
-            .theater-title { color:white;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
-            .theater-channel { color:rgba(255,255,255,0.4);font-size:12px;margin-top:2px; }
-            .theater-close {
-                width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,0.2);
-                background:rgba(255,255,255,0.1);color:white;font-size:18px;cursor:pointer;
-                display:flex;align-items:center;justify-content:center;margin-left:12px;flex-shrink:0;
+            .ms2-play-sound:hover { background:rgba(255,255,255,0.2); }
+            .ms2-play-info {
+                position:absolute;bottom:20px;left:20px;z-index:2;
+                max-width:60%;pointer-events:none;
             }
-            .theater-close:hover { background:rgba(255,255,255,0.2); }
-            .theater-video { position:relative;width:100%;background:#000; }
-            #ms2TheaterFrame { width:100%;aspect-ratio:16/9;border:none;display:block; }
+            .ms2-play-title {
+                color:white;font-size:18px;font-weight:800;line-height:1.2;
+                text-shadow:0 2px 8px rgba(0,0,0,0.8);
+            }
+            .ms2-play-channel {
+                color:rgba(255,255,255,0.6);font-size:13px;margin-top:4px;
+                text-shadow:0 1px 4px rgba(0,0,0,0.8);
+            }
             @media (max-width:600px) {
-                .theater-container { width:100vw;max-width:100vw;border-radius:0; }
-                .theater-header { padding:10px 14px; }
-                .theater-title { font-size:14px; }
+                .ms2-play-title { font-size:15px; }
+                .ms2-play-sound { bottom:80px;padding:10px 20px;font-size:13px; }
             }
 
             /* ── Freestyle duration badge ── */
@@ -740,7 +771,7 @@
                 color:white;padding:2px 6px;border-radius:4px;font-size:11px;font-weight:600;
             }
 
-            /* ── Top 10 / Categories Panel ── */
+            /* ── Top 50 / Categories Panel ── */
             #ms2-top-panel {
                 position:fixed;inset:0;z-index:350;background:rgba(10,10,18,0.98);
                 backdrop-filter:blur(20px);display:none;flex-direction:column;overflow-y:auto;
@@ -803,11 +834,11 @@
         panel.id = 'ms2-top-panel';
         panel.innerHTML = `
             <div class="ms2-top-header">
-                <h2>📂 Top 10 & Categories</h2>
+                <h2>📂 Top 50 & Categories</h2>
                 <button class="mot-close" onclick="document.getElementById('ms2-top-panel').classList.remove('active');document.getElementById('ms2BtnCategories').style.background='rgba(34,197,94,0.15)'">✕</button>
             </div>
             <div class="ms2-top-content" id="ms2TopContent">
-                <div class="fs-loading">Loading Top 10 & Categories...</div>
+                <div class="fs-loading">Loading Top 50 & Categories...</div>
             </div>
         `;
         document.body.appendChild(panel);
@@ -831,7 +862,6 @@
         injectFilterButtons(fc);
         buildMotivationOverlay();
         buildFreestyleOverlay();
-        buildTheaterPlayer();
         buildTopPanel();
         startGenreObserver();
 
