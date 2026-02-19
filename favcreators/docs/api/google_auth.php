@@ -17,7 +17,7 @@ if ($client_id === false || $client_id === null) {
     $client_id = '';
 }
 
-// Detect current domain so the landing page knows where to POST back
+// Detect current domain
 $current_host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'findtorontoevents.ca';
 $allowed_hosts = array('findtorontoevents.ca', 'torontoevent.net', 'tdotevent.ca', 'www.findtorontoevents.ca', 'www.torontoevent.net', 'www.tdotevent.ca');
 if (!in_array($current_host, $allowed_hosts)) {
@@ -30,21 +30,22 @@ if ($return_to === '' || !isset($return_to[0]) || $return_to[0] !== '/') {
     $return_to = '/fc/';
 }
 
-// Static HTML landing page on the SAME 50webs host.
-// Atomicorp mod_security rule 340162 blocks PHP files that receive URL-containing
-// query params (Google sends scope=https://www.googleapis.com/... which triggers
-// "Remote File Injection" detection). Static HTML files are NOT inspected by this rule.
-// The HTML page extracts ONLY code+state, then form-POSTs them to google_callback.php.
-// FIXED URI — one Google Console registration covers all domains.
-// IMPORTANT: Register in Google Console as Authorized Redirect URI:
-//   https://findtorontoevents.ca/fc/oauth.html
-$redirect_uri = 'https://findtorontoevents.ca/fc/oauth.html';
+// Use redirect URIs already registered in Google Console — NO new registrations needed.
+// Per-domain URIs (both registered in Google Console):
+//   https://findtorontoevents.ca/favcreators/api/google_callback.php
+//   https://tdotevent.ca/favcreators/api/google_callback.php
+$redirect_uri = 'https://' . $current_host . '/favcreators/api/google_callback.php';
 
+// response_mode=form_post: Google returns an auto-submitting POST form with ONLY
+// code + state. NO scope=https://... URLs in the POST body.
+// This bypasses Atomicorp WAF rule 340162 (RFI detection on URL-containing params).
+// openid scope enables OIDC form_post support.
 $params = array(
     'client_id' => $client_id,
     'redirect_uri' => $redirect_uri,
     'response_type' => 'code',
-    'scope' => 'email profile',
+    'response_mode' => 'form_post',
+    'scope' => 'openid email profile',
     'access_type' => 'online',
     'state' => $current_host . ':' . $return_to
 );
@@ -55,7 +56,6 @@ if (!headers_sent()) {
     header("Location: $url");
     exit;
 }
-// Fallback if headers already sent (e.g. server sent something)
 echo '<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=' . htmlspecialchars($url) . '"></head><body>Redirecting to Google sign-in… <a href="' . htmlspecialchars($url) . '">Continue</a></body></html>';
 exit;
 ?>

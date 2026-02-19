@@ -33,9 +33,6 @@ if (($client_secret === false || $client_secret === null || $client_secret === '
 if ($client_secret === false || $client_secret === null) {
     $client_secret = '';
 }
-// Must match what google_auth.php sent (static HTML landing on 50webs).
-$redirect_uri = 'https://findtorontoevents.ca/fc/oauth.html';
-
 // Detect current domain for redirects
 $current_host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'findtorontoevents.ca';
 $allowed_hosts = array('findtorontoevents.ca', 'torontoevent.net', 'tdotevent.ca', 'www.findtorontoevents.ca', 'www.torontoevent.net', 'www.tdotevent.ca');
@@ -43,6 +40,9 @@ if (!in_array($current_host, $allowed_hosts)) {
     $current_host = 'findtorontoevents.ca';
 }
 $current_host = str_replace('www.', '', $current_host);
+
+// Must match what google_auth.php sent — per-domain URI registered in Google Console.
+$redirect_uri = 'https://' . $current_host . '/favcreators/api/google_callback.php';
 
 // Accept code from POST (response_mode=form_post) or GET (legacy/fallback)
 $code = isset($_POST['code']) ? $_POST['code'] : (isset($_GET['code']) ? $_GET['code'] : null);
