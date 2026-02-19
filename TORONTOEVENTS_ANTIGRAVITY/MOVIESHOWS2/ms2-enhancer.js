@@ -306,18 +306,29 @@
 
         _fsAutoPlayActive = true;
 
-        // Inject first card (scrolls to it), then chain remaining cards after it
-        var first = queue[0];
-        var lastSlide = playInFeed(first.id, first.title, first.channel, 'Freestyle');
+        // Find the currently visible slide so we inject AFTER it (don't skip current video)
+        var sc = findScrollContainer();
+        var currentSlide = null;
+        if (sc) {
+            var allSlides = sc.querySelectorAll(':scope > [class*="snap-center"]');
+            var scrollTop = sc.scrollTop;
+            var slideH = sc.clientHeight;
+            var visibleIdx = Math.round(scrollTop / slideH);
+            if (visibleIdx >= 0 && visibleIdx < allSlides.length) {
+                currentSlide = allSlides[visibleIdx];
+            }
+        }
 
-        for (var i = 1; i < queue.length; i++) {
+        // Inject all cards after the current position — user scrolls into them naturally
+        var lastSlide = currentSlide;
+        for (var i = 0; i < queue.length; i++) {
             var newSlide = injectFeedCard(queue[i].id, queue[i].title, queue[i].channel, 'Freestyle', lastSlide);
             if (newSlide) lastSlide = newSlide;
         }
 
         _fsAutoPlayActive = false; // No ongoing chain needed — all cards are in feed
-        showMotToast('Added ' + queue.length + ' videos to your feed \u2014 scroll to play');
-        console.log('[MS2 Enhancer] Freestyle: injected ' + queue.length + ' videos into feed');
+        showMotToast(queue.length + ' Freestyle results queued \u2014 scroll down when ready');
+        console.log('[MS2 Enhancer] Freestyle: injected ' + queue.length + ' videos after current position');
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -371,18 +382,29 @@
 
         _topAutoPlayActive = true;
 
-        // Inject first card (scrolls to it), then chain remaining cards after it
-        var first = queue[0];
-        var lastSlide = playInFeed(first.id, first.title, first.source, 'Top 50');
+        // Find the currently visible slide so we inject AFTER it (don't skip current video)
+        var sc = findScrollContainer();
+        var currentSlide = null;
+        if (sc) {
+            var allSlides = sc.querySelectorAll(':scope > [class*="snap-center"]');
+            var scrollTop = sc.scrollTop;
+            var slideH = sc.clientHeight;
+            var visibleIdx = Math.round(scrollTop / slideH);
+            if (visibleIdx >= 0 && visibleIdx < allSlides.length) {
+                currentSlide = allSlides[visibleIdx];
+            }
+        }
 
-        for (var i = 1; i < queue.length; i++) {
+        // Inject all cards after the current position — user scrolls into them naturally
+        var lastSlide = currentSlide;
+        for (var i = 0; i < queue.length; i++) {
             var newSlide = injectFeedCard(queue[i].id, queue[i].title, queue[i].source, 'Top 50', lastSlide);
             if (newSlide) lastSlide = newSlide;
         }
 
         _topAutoPlayActive = false; // No ongoing chain needed — all cards are in feed
-        showMotToast('Added ' + queue.length + ' titles to your feed \u2014 scroll to play');
-        console.log('[MS2 Enhancer] Top 50: injected ' + queue.length + ' videos into feed');
+        showMotToast(queue.length + ' Top 50 titles queued \u2014 scroll down when ready');
+        console.log('[MS2 Enhancer] Top 50: injected ' + queue.length + ' videos after current position');
     }
 
     // ════════════════════════════════════════════════════════════════

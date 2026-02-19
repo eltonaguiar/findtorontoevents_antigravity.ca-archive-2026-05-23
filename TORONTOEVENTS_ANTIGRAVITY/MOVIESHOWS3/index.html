@@ -3432,9 +3432,39 @@
             // Also re-apply browse filters so browse panel stays in sync
             applyBrowseFilters();
 
-            // Play using the browse play function which handles audio properly
+            // Scroll to top and let the already-active index-0 iframe play
+            // (renderMovies creates card 0 with autoplay=1 — don't call playMovieFromBrowse
+            // which would stopAllPlaying again, causing a double-load on slow connections)
+            var container = document.getElementById('container');
+            container.scrollTo({ top: 0, behavior: 'instant' });
+            _currentlyPlaying = '0';
+
+            // Wait for iframe to load, then force playback via postMessage (reliable on mobile)
             setTimeout(function() {
-                playMovieFromBrowse(0);
+                var iframe = document.getElementById('player-0');
+                if (iframe && iframe.src && iframe.src.includes('youtube')) {
+                    // Force play + unmute via postMessage
+                    try {
+                        iframe.contentWindow.postMessage(JSON.stringify({
+                            event: 'command', func: 'playVideo', args: []
+                        }), '*');
+                    } catch(e) {}
+                    if (userEnabledSound) {
+                        try {
+                            iframe.contentWindow.postMessage(JSON.stringify({
+                                event: 'command', func: 'unMute', args: []
+                            }), '*');
+                            iframe.contentWindow.postMessage(JSON.stringify({
+                                event: 'command', func: 'setVolume', args: [80]
+                            }), '*');
+                        } catch(e) {}
+                    }
+                    initYouTubePlayer(0);
+                }
+
+                updateMuteOverlay();
+                updateAltTrailerButton();
+                showToast('Now playing: ' + tempMovie.title, 'success');
 
                 // Auto-queue remaining freestyle results
                 if (freestyleResults && freestyleResults.length > 1) {
@@ -3456,7 +3486,7 @@
                         showToast(addedCount + ' more results queued \u2014 scroll to play', 'success');
                     }
                 }
-            }, 200);
+            }, 500);
         }
 
         function queueFreestyleItem(index, btn) {
