@@ -4666,7 +4666,10 @@
             // Stop all other videos first
             stopAllPlaying();
             var muteVal = userEnabledSound ? '0' : '1';
-            iframe.style.display = '';
+            iframe.style.display = 'block';
+            iframe.style.position = 'absolute';
+            iframe.style.inset = '0';
+            iframe.style.zIndex = '5';
             var poster = card.querySelector('.video-poster');
             var playIcon = card.querySelector('.poster-play-icon');
             if (poster) poster.style.display = 'none';
@@ -4737,7 +4740,11 @@
                     }
 
                     // Activate lazy card: show iframe, hide poster
-                    iframe.style.display = '';
+                    // Use block+z-index to guarantee iframe is above poster even on slow connections
+                    iframe.style.display = 'block';
+                    iframe.style.position = 'absolute';
+                    iframe.style.inset = '0';
+                    iframe.style.zIndex = '5';
                     var poster = iframe.parentElement ? iframe.parentElement.querySelector('.video-poster') : null;
                     var playIcon = iframe.parentElement ? iframe.parentElement.querySelector('.poster-play-icon') : null;
                     if (poster) poster.style.display = 'none';
@@ -6060,8 +6067,11 @@
                         // Check if this is a lazy card (poster + hidden iframe)
                         var isLazy = iframe.dataset.embedUrl && (iframe.src === 'about:blank' || iframe.style.display === 'none');
                         if (isLazy) {
-                            // Activate: show iframe, hide poster, load embed URL
-                            iframe.style.display = '';
+                            // Activate: show iframe above poster, hide poster, load embed URL
+                            iframe.style.display = 'block';
+                            iframe.style.position = 'absolute';
+                            iframe.style.inset = '0';
+                            iframe.style.zIndex = '5';
                             var poster = mostVisible.target.querySelector('.video-poster');
                             var playIcon = mostVisible.target.querySelector('.poster-play-icon');
                             if (poster) poster.style.display = 'none';
