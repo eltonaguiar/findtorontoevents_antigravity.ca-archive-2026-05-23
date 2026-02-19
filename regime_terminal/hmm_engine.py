@@ -77,8 +77,13 @@ class RegimeDetector:
         features["volatility"] = (high - low) / close
 
         # 3. Volume change (participation shift)
-        vol_safe = volume.replace(0, np.nan)
-        features["volume_change"] = vol_safe.pct_change()
+        # Handle forex/instruments with zero volume — use price-derived proxy
+        if (volume == 0).all() or volume.isna().all():
+            # Use intraday range as volume proxy for forex
+            features["volume_change"] = ((high - low) / close).pct_change()
+        else:
+            vol_safe = volume.replace(0, np.nan)
+            features["volume_change"] = vol_safe.pct_change()
 
         # 4-5. Multi-period momentum
         features["momentum_5d"] = close.pct_change(5)

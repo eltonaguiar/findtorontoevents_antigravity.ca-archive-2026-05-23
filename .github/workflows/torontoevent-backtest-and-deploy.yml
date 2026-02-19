@@ -63,7 +63,11 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "data: Auto-update backtest results $(date -u '+%Y-%m-%d %H:%M UTC')"
-            git push
+            for i in 1 2 3; do
+              git pull --rebase origin main && git push && break
+              echo "Push attempt $i failed, retrying..."
+              sleep 5
+            done
           fi
 
       - name: Deploy dashboard to torontoevent.net via FTP
