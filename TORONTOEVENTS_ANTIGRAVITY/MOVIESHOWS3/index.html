@@ -3438,8 +3438,9 @@
             _currentlyPlaying = '0';
 
             // Queue remaining freestyle results IMMEDIATELY (before any scroll can happen)
+            // Prepend to FRONT of queue so they play next (before any existing browse items)
             if (freestyleResults && freestyleResults.length > 1) {
-                var addedCount = 0;
+                var freestyleQueue = [];
                 for (var fi = 0; fi < freestyleResults.length; fi++) {
                     if (fi === index) continue;
                     var fItem = freestyleResults[fi];
@@ -3447,10 +3448,10 @@
                     if (!fMovie.trailer_id) continue;
                     if (fMovie._isDailymotion || fMovie._isArchive || fMovie._isVimeo) continue;
                     if (myQueue.find(function(q) { return q.trailer_id === fMovie.trailer_id; })) continue;
-                    myQueue.push(fMovie);
-                    addedCount++;
+                    freestyleQueue.push(fMovie);
                 }
-                if (addedCount > 0) {
+                if (freestyleQueue.length > 0) {
+                    myQueue = freestyleQueue.concat(myQueue);
                     localStorage.setItem('movieQueue', JSON.stringify(myQueue));
                     document.getElementById('queueCount').textContent = myQueue.length;
                     renderQueue();
@@ -4618,9 +4619,9 @@
         var _browsePlayLock = false;
 
         // Stop ALL currently playing iframes (prevents multiple audio)
-        function stopAllPlaying() {
+        function stopAllPlaying(exceptIndex) {
             // 1. Specifically kill the currently playing video with about:blank (guarantees audio stops)
-            if (_currentlyPlaying !== null) {
+            if (_currentlyPlaying !== null && _currentlyPlaying !== exceptIndex) {
                 var currentIframe = document.getElementById('player-' + _currentlyPlaying);
                 if (currentIframe) {
                     // Only postMessage if it's actually loaded with YouTube content
@@ -4639,8 +4640,10 @@
                 }
             }
             // 2. Safety net: stop ALL iframes with youtube.com in src (catches any leaked audio)
+            // Skip the exceptIndex iframe — that's the one we're about to play
             var allYTIframes = document.querySelectorAll('#container iframe[src*="youtube.com"]');
             allYTIframes.forEach(function(iframe) {
+                if (exceptIndex !== undefined && iframe.id === 'player-' + exceptIndex) return;
                 try {
                     iframe.contentWindow.postMessage(JSON.stringify({
                         event: 'command', func: 'pauseVideo', args: []
@@ -4808,21 +4811,22 @@
                 showToast('Now playing: ' + movie.title, 'success');
 
                 // Queue remaining browse items for category continuation
+                // Prepend to FRONT of queue so category items play next
                 if (browseFilteredMovies.length > 1) {
-                    var addedCount = 0;
+                    var browseQueue = [];
                     for (var bi = 0; bi < browseFilteredMovies.length; bi++) {
                         var bm = browseFilteredMovies[bi];
                         if (String(bm.id) === String(movie.id)) continue;
                         if (!bm.trailer_id || bm._isDailymotion || bm._isArchive || bm._isVimeo) continue;
                         if (myQueue.find(function(q) { return String(q.id) === String(bm.id); })) continue;
-                        myQueue.push(bm);
-                        addedCount++;
-                        if (addedCount >= 20) break;
+                        browseQueue.push(bm);
+                        if (browseQueue.length >= 20) break;
                     }
-                    if (addedCount > 0) {
+                    if (browseQueue.length > 0) {
+                        myQueue = browseQueue.concat(myQueue);
                         localStorage.setItem('movieQueue', JSON.stringify(myQueue));
                         document.getElementById('queueCount').textContent = myQueue.length;
-                        showToast(addedCount + ' more from this category queued \u2014 scroll to play', 'success');
+                        showToast(browseQueue.length + ' more from this category queued \u2014 scroll to play', 'success');
                         renderQueue();
                     }
                 }
@@ -6030,15 +6034,15 @@
 
                         console.log(`Playing video ${index}`);
 
-                        // NUCLEAR: stop ALL playing videos first to guarantee no double audio
-                        stopAllPlaying();
+                        // NUCLEAR: stop ALL playing videos EXCEPT the one we're about to play
+                        stopAllPlaying(index);
 
                         // Also restore posters on ALL other cards (free memory, visual cleanup)
                         var allCards = document.querySelectorAll('#container .video-card');
                         allCards.forEach(function(otherCard) {
                             if (otherCard.dataset.index !== index) {
                                 var otherIframe = otherCard.querySelector('iframe');
-                                if (otherIframe) {
+                                if (otherIframe && otherIframe.id !== 'player-' + index) {
                                     otherIframe.style.display = 'none';
                                     otherIframe.src = 'about:blank';
                                 }
