@@ -15,3 +15,17 @@
 
 # === Disable directory listing ===
 Options -Indexes
+
+# === Disable mod_security for Google OAuth callback ===
+# Google appends iss=https://accounts.google.com and scope URLs to the redirect,
+# which triggers mod_security RFI/SQL injection rules (412 Precondition Failed).
+<IfModule mod_security2.c>
+    <Files "google_callback.php">
+        SecRuleEngine Off
+    </Files>
+</IfModule>
+<IfModule mod_security.c>
+    <Files "google_callback.php">
+        SecFilterEngine Off
+    </Files>
+</IfModule>

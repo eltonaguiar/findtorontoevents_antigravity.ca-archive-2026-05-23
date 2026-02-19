@@ -10,6 +10,7 @@ if (file_exists($config_file)) {
 
 // DB Init
 require_once dirname(__FILE__) . '/db_config.php';
+require_once dirname(__FILE__) . '/sync_log.php';
 
 $conn = new mysqli($servername, $username, $password, $dbname);
 if ($conn->connect_error) {
@@ -32,14 +33,23 @@ if (($client_secret === false || $client_secret === null || $client_secret === '
 if ($client_secret === false || $client_secret === null) {
     $client_secret = '';
 }
-$redirect_uri = 'https://findtorontoevents.ca/fc/api/google_callback.php';
+// Dynamic redirect URI — must match what google_auth.php sent.
+// Uses current domain so each site works independently.
+$current_host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'findtorontoevents.ca';
+$allowed_hosts = array('findtorontoevents.ca', 'torontoevent.net', 'tdotevent.ca', 'www.findtorontoevents.ca', 'www.torontoevent.net', 'www.tdotevent.ca');
+if (!in_array($current_host, $allowed_hosts)) {
+    $current_host = 'findtorontoevents.ca';
+}
+$current_host = str_replace('www.', '', $current_host);
+$redirect_uri = 'https://' . $current_host . '/fc/api/google_callback.php';
 
-if (!isset($_GET['code'])) {
+// Accept code from POST (response_mode=form_post) or GET (legacy/fallback)
+$code = isset($_POST['code']) ? $_POST['code'] : (isset($_GET['code']) ? $_GET['code'] : null);
+if (!$code) {
     die("Error: No code returned.");
 }
 
-$code = $_GET['code'];
-$return_to = isset($_GET['state']) ? $_GET['state'] : '/fc/';
+$return_to = isset($_POST['state']) ? $_POST['state'] : (isset($_GET['state']) ? $_GET['state'] : '/fc/');
 $return_to = preg_replace('/[^a-zA-Z0-9\/\-_.]/', '', $return_to);
 if ($return_to === '' || $return_to[0] !== '/') {
     $return_to = '/fc/';
@@ -63,7 +73,7 @@ curl_close($ch);
 
 $token_data = json_decode($response, true);
 if (!isset($token_data['access_token'])) {
-    $retry_url = 'https://findtorontoevents.ca/fc/api/google_auth.php?return_to=' . urlencode($return_to);
+    $retry_url = 'https://' . $current_host . '/fc/api/google_auth.php?return_to=' . urlencode($return_to);
     echo '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Sign In - Retry</title>';
     echo '<style>body{font-family:-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#0f0f23;color:#fff;}';
     echo '.box{text-align:center;max-width:400px;padding:2.5rem;background:rgba(30,30,60,0.95);border-radius:1.5rem;border:1px solid rgba(99,102,241,0.3);}';
@@ -107,6 +117,9 @@ if ($check && $check->num_rows > 0) {
     $user_id = $conn->insert_id;
     $user = array('id' => $user_id, 'email' => $email, 'role' => 'user', 'display_name' => $name);
 
+    $row_data = array('id' => $user_id, 'email' => $google_user['email'], 'role' => 'user', 'display_name' => $google_user['name'], 'sync_version' => 1);
+    sync_log_write($conn, 'users', 'INSERT', array('id' => $user_id), $row_data, $google_user['email'], null);
+
     // Auto-Copy Guest List (user_id=0) to new user
     $guest_list_query = $conn->query("SELECT creators FROM user_lists WHERE user_id = 0");
     if ($guest_list_query && $guest_list_query->num_rows > 0) {
@@ -142,7 +155,7 @@ session_start();
 $_SESSION['user'] = $userObj;
 $_SESSION['user_email'] = $user['email'];
 
-$redirect_url = "https://findtorontoevents.ca" . $return_to;
+$redirect_url = "https://" . $current_host . $return_to;
 
 // Robust Redirect
 header("Location: " . $redirect_url);
