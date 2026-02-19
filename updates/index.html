@@ -464,6 +464,31 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 19, 2026 — MS2 Freestyle Hijack + MS3 Multi-Video + Scroll Debounce -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="movieshows,ms2,ms3,bugfix,freestyle,scroll,autoplay,queue" data-category="movieshows" data-types="fix,improvement">
+      <div class="update-date">Feb 19, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-fix">Fix</span>
+        MS2 Freestyle Search Hijack + MS3 Multi-Video Playback Fix
+      </div>
+      <div class="update-body">
+        <h4>MS2: Freestyle YouTube Search Fixed</h4>
+        <p>Root cause found: <code>scroll-fix.js</code> MutationObserver was intercepting the Freestyle "Search" button via a capturing click handler with <code>stopImmediatePropagation()</code>, opening the Search &amp; Browse panel instead of running the YouTube search.</p>
+        <p><strong>Fix:</strong> Added <code>data-nav-handled</code> attributes to all enhancer overlay buttons + overlay exclusion in the button scanner. Also added TMDB trailer search for non-YouTube freestyle results.</p>
+
+        <h4>MS3: Multiple Videos Playing Simultaneously</h4>
+        <p>Root cause: IntersectionObserver fired rapid callbacks during fast scrolling, queueing multiple iframe activations. Previous per-card stop was too gentle — <code>postMessage</code> alone unreliable during rapid scroll.</p>
+        <p><strong>Fix:</strong> Added 150ms debounce to observer callbacks. Replaced incremental stop with nuclear <code>stopAllPlaying()</code> + about:blank on ALL non-target iframes. Added stale-play guards to suppress audio leaks from previously-scrolled iframes.</p>
+
+        <h4>MS3: Freestyle Auto-Queue Timing</h4>
+        <p>Root cause: auto-queue code was inside a 500ms <code>setTimeout</code> — if user scrolled before 500ms, queue was empty and only 1 video played.</p>
+        <p><strong>Fix:</strong> Moved auto-queue to execute immediately before any scroll can happen. Queue is populated synchronously, ensuring all freestyle results are available for continuation.</p>
+
+        <h4>MS2: Button Overlay Isolation</h4>
+        <p>Added <code>data-nav-handled</code> to all buttons in Freestyle, Motivation, Top 50, and Playlist overlays. Navigation scanner now skips any button inside enhancer overlays.</p>
+      </div>
+    </div>
+
     <!-- Feb 19, 2026 — MS2 + MS3 Bug Fix Mega-Patch (11 fixes) -->
     <div class="update-entry" style="--dot-color: #ef4444;" data-tags="movieshows,ms2,ms3,bugfix,mobile,scroll,queue,filters,autoplay" data-category="movieshows" data-types="fix,improvement,feature">
       <div class="update-date">Feb 19, 2026</div>
