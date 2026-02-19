@@ -464,6 +464,53 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 19, 2026 — ML Pipeline Wiring: Regime Bridge + Pick Accelerator -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="machine-learning,regime-terminal,alpha-engine,kimi,pipeline,trading,automation" data-category="trading" data-types="feature,improvement">
+      <div class="update-date">Feb 19, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        ML Pipeline Wiring: Regime Bridge + Pick Accelerator + Auto-Training
+      </div>
+      <div class="update-body">
+        <h4>Problem: Broken Data Pipeline</h4>
+        <p>Our 3 ML rankers (KIMI RF, Alpha Engine RF, Alpha Engine ML) were all stuck in <strong>heuristic mode</strong> because: (a) Only 2/50 closed picks existed &mdash; not enough to train Random Forest, and (b) the HMM regime data wasn't flowing to the systems that need it. This update wires everything together.</p>
+
+        <h4>New Components Built</h4>
+        <table>
+          <tr><th>File</th><th>Purpose</th></tr>
+          <tr><td><code>regime_terminal/regime_bridge.py</code></td><td>Converts 7-state HMM regime &rarr; KIMI 3-state (<code>.regime_cache.json</code>) + Alpha Engine per-symbol (<code>hmm_regime.json</code>)</td></tr>
+          <tr><td><code>ALPHA_ENGINE/pick_accelerator.py</code></td><td>Turbo TP/SL to accelerate from 2&rarr;50 closed picks. Tightens crypto TP from 20% to 6%, SL from 8% to 4%, max hold from 7d to 3d</td></tr>
+        </table>
+
+        <h4>Workflow Changes</h4>
+        <table>
+          <tr><th>Workflow</th><th>Change</th></tr>
+          <tr><td><code>regime-terminal.yml</code></td><td>Runs regime bridge after HMM scan &rarr; commits <code>.regime_cache.json</code> + <code>hmm_regime.json</code></td></tr>
+          <tr><td><code>alpha-engine-live.yml</code></td><td>ML Accelerator step: applies turbo TP/SL every 15 min + auto-trains RF when 50 picks reached</td></tr>
+          <tr><td><code>ALPHA_ENGINE/scanner.py</code></td><td>Injects HMM per-symbol regime data into strategy routing. Every pick now stores <code>hmm_regime</code>, <code>hmm_confidence</code>, <code>hmm_signal</code></td></tr>
+        </table>
+
+        <h4>Data Flow (now wired)</h4>
+        <p><code>HMM Scanner (30 min)</code> &rarr; <code>regime_state.json</code> &rarr; <code>regime_bridge.py</code> &rarr; <code>.regime_cache.json</code> (KIMI) + <code>hmm_regime.json</code> (Alpha) &rarr; <code>scanner.py</code> injects into picks &rarr; <code>forward_validator.py</code> closes picks &rarr; <code>pick_accelerator.py</code> turbo TP/SL &rarr; 50 picks &rarr; <strong>RF auto-trains</strong></p>
+
+        <h4>ML Training Progress</h4>
+        <table>
+          <tr><th>System</th><th>Closed Picks</th><th>Threshold</th><th>Mode</th><th>ETA</th></tr>
+          <tr><td>KIMI ML Ranker</td><td>0</td><td>50</td><td>Heuristic</td><td>Needs KIMI pick closure wiring</td></tr>
+          <tr><td>Alpha Engine RF</td><td>2</td><td>50</td><td>Heuristic + Turbo</td><td>~10-15 days (with turbo)</td></tr>
+          <tr><td>HMM Regime Terminal</td><td>N/A</td><td>N/A</td><td><strong>TRAINED</strong> (price data)</td><td>Already operational</td></tr>
+        </table>
+        <p>The HMM doesn't need trade outcomes &mdash; it trains on price data directly. This is our only <strong>fully trained ML system</strong> right now, which is why wiring it into KIMI + Alpha is critical.</p>
+
+        <h4>Dashboards</h4>
+        <ul>
+          <li><strong>Regime Terminal:</strong> <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/regime/" target="_blank">Live Dashboard</a> &mdash; 36 markets, 7 regimes, auto-refresh</li>
+          <li><strong>Alpha Engine:</strong> <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" target="_blank">Live Dashboard</a> &mdash; 100 strategies, premium signals</li>
+          <li><strong>KIMI Rise of the Claw:</strong> <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw.html" target="_blank">Live Dashboard</a> &mdash; 81 algorithms</li>
+        </ul>
+      </div>
+    </div>
+
     <!-- Feb 19, 2026 — Regime Terminal v1.0 + ML Status Report -->
     <div class="update-entry" style="--dot-color: #a855f7;" data-tags="regime-terminal,hmm,machine-learning,gaussian,trading,crypto,forex,stocks,penny-stocks,meme-coins" data-category="trading" data-types="feature,milestone">
       <div class="update-date">Feb 19, 2026</div>
