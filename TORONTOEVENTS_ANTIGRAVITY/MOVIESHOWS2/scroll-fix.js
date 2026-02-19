@@ -1629,9 +1629,12 @@
             
             allButtons.forEach(btn => {
                 const text = getButtonText(btn);
-                
+
                 // Skip if already handled
                 if (btn.dataset.navHandled) return;
+
+                // Skip buttons inside enhancer overlays (Freestyle, Motivation, Top 50, Playlist, etc.)
+                if (btn.closest('#ms2-freestyle-overlay, #ms2-motivation-overlay, #ms2-top-panel, #ms2-playlist-panel, #freestyleOverlay, .freestyle-overlay')) return;
                 
                 // Debug: only log important navigation buttons (reduce console spam)
                 // Removed verbose button logging to clean up console
@@ -5637,20 +5640,23 @@
                             scrollToSlide(0);
                             break;
                         case 'search':
-                            const searchBtn = Array.from(document.querySelectorAll('button')).find(b => 
-                                b.textContent?.toLowerCase().includes('search') || 
-                                b.textContent?.toLowerCase().includes('browse')
+                            const searchBtn = Array.from(document.querySelectorAll('button')).find(b =>
+                                !b.closest('#ms2-freestyle-overlay, #ms2-motivation-overlay, #ms2-top-panel, #ms2-playlist-panel, #freestyleOverlay, .freestyle-overlay') &&
+                                (b.textContent?.toLowerCase().includes('search') ||
+                                b.textContent?.toLowerCase().includes('browse'))
                             );
                             if (searchBtn) searchBtn.click();
                             break;
                         case 'queue':
-                            const queueBtn = Array.from(document.querySelectorAll('button')).find(b => 
+                            const queueBtn = Array.from(document.querySelectorAll('button')).find(b =>
+                                !b.closest('#ms2-freestyle-overlay, #ms2-motivation-overlay, #ms2-top-panel, #ms2-playlist-panel, #freestyleOverlay, .freestyle-overlay') &&
                                 b.textContent?.toLowerCase().includes('queue')
                             );
                             if (queueBtn) queueBtn.click();
                             break;
                         case 'filters':
-                            const filterBtn = Array.from(document.querySelectorAll('button')).find(b => 
+                            const filterBtn = Array.from(document.querySelectorAll('button')).find(b =>
+                                !b.closest('#ms2-freestyle-overlay, #ms2-motivation-overlay, #ms2-top-panel, #ms2-playlist-panel, #freestyleOverlay, .freestyle-overlay') &&
                                 b.textContent?.toLowerCase().includes('filter')
                             );
                             if (filterBtn) filterBtn.click();

@@ -3433,17 +3433,36 @@
             applyBrowseFilters();
 
             // Scroll to top and let the already-active index-0 iframe play
-            // (renderMovies creates card 0 with autoplay=1 — don't call playMovieFromBrowse
-            // which would stopAllPlaying again, causing a double-load on slow connections)
             var container = document.getElementById('container');
             container.scrollTo({ top: 0, behavior: 'instant' });
             _currentlyPlaying = '0';
 
+            // Queue remaining freestyle results IMMEDIATELY (before any scroll can happen)
+            if (freestyleResults && freestyleResults.length > 1) {
+                var addedCount = 0;
+                for (var fi = 0; fi < freestyleResults.length; fi++) {
+                    if (fi === index) continue;
+                    var fItem = freestyleResults[fi];
+                    var fMovie = makeFreestyleMovie(fItem);
+                    if (!fMovie.trailer_id) continue;
+                    if (fMovie._isDailymotion || fMovie._isArchive || fMovie._isVimeo) continue;
+                    if (myQueue.find(function(q) { return q.trailer_id === fMovie.trailer_id; })) continue;
+                    myQueue.push(fMovie);
+                    addedCount++;
+                }
+                if (addedCount > 0) {
+                    localStorage.setItem('movieQueue', JSON.stringify(myQueue));
+                    document.getElementById('queueCount').textContent = myQueue.length;
+                    renderQueue();
+                }
+            }
+
             // Wait for iframe to load, then force playback via postMessage (reliable on mobile)
             setTimeout(function() {
+                // Guard: if user scrolled away during the wait, don't force play card 0
+                if (_currentlyPlaying !== '0') return;
                 var iframe = document.getElementById('player-0');
                 if (iframe && iframe.src && iframe.src.includes('youtube')) {
-                    // Force play + unmute via postMessage
                     try {
                         iframe.contentWindow.postMessage(JSON.stringify({
                             event: 'command', func: 'playVideo', args: []
@@ -3461,31 +3480,10 @@
                     }
                     initYouTubePlayer(0);
                 }
-
                 updateMuteOverlay();
                 updateAltTrailerButton();
-                showToast('Now playing: ' + tempMovie.title, 'success');
-
-                // Auto-queue remaining freestyle results
-                if (freestyleResults && freestyleResults.length > 1) {
-                    var addedCount = 0;
-                    for (var fi = 0; fi < freestyleResults.length; fi++) {
-                        if (fi === index) continue;
-                        var fItem = freestyleResults[fi];
-                        var fMovie = makeFreestyleMovie(fItem);
-                        if (!fMovie.trailer_id) continue;
-                        if (fMovie._isDailymotion || fMovie._isArchive || fMovie._isVimeo) continue;
-                        if (myQueue.find(function(q) { return q.trailer_id === fMovie.trailer_id; })) continue;
-                        myQueue.push(fMovie);
-                        addedCount++;
-                    }
-                    if (addedCount > 0) {
-                        localStorage.setItem('movieQueue', JSON.stringify(myQueue));
-                        document.getElementById('queueCount').textContent = myQueue.length;
-                        renderQueue();
-                        showToast(addedCount + ' more results queued \u2014 scroll to play', 'success');
-                    }
-                }
+                var queueMsg = myQueue.length > 0 ? ' (' + myQueue.length + ' more queued)' : '';
+                showToast('Now playing: ' + tempMovie.title + queueMsg, 'success');
             }, 500);
         }
 
@@ -4598,7 +4596,7 @@
         var _currentlyPlaying = null;
         var _lastBrowsePlayTime = 0;
 
-        // Helper: stop a YouTube iframe via postMessage API
+        // Helper: stop a YouTube iframe via postMessage API + nuclear about:blank
         function stopYouTubeIframe(iframe) {
             if (!iframe) return;
             // Guard: don't postMessage to about:blank or non-YouTube iframes
@@ -4607,12 +4605,14 @@
             }
             try {
                 iframe.contentWindow.postMessage(JSON.stringify({
-                    event: 'command', func: 'stopVideo', args: []
-                }), '*');
-                iframe.contentWindow.postMessage(JSON.stringify({
                     event: 'command', func: 'pauseVideo', args: []
                 }), '*');
+                iframe.contentWindow.postMessage(JSON.stringify({
+                    event: 'command', func: 'stopVideo', args: []
+                }), '*');
             } catch(e) {}
+            // Nuclear: set to about:blank to guarantee audio stops (postMessage is unreliable during rapid scrolling)
+            iframe.src = 'about:blank';
         }
 
         var _browsePlayLock = false;
@@ -4751,8 +4751,16 @@
                     if (btn) btn.textContent = userEnabledSound ? '🔊' : '🔇';
 
                     // Use YT API to force playback and unmute after iframe loads
+                    var _browsePlayIndex = String(index); // capture for stale-check closure
                     iframe.addEventListener('load', function onLoad() {
                         iframe.removeEventListener('load', onLoad);
+
+                        // Guard: if user navigated away while iframe was loading, don't play
+                        if (_currentlyPlaying !== _browsePlayIndex) {
+                            console.log('[browse] Suppressing stale playVideo for card ' + _browsePlayIndex + ' (current=' + _currentlyPlaying + ')');
+                            try { iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }), '*'); } catch(e2) {}
+                            return;
+                        }
 
                         // ALWAYS force playVideo via postMessage — autoplay param alone is unreliable
                         try {
@@ -4776,8 +4784,9 @@
                         // Init YT player for state tracking
                         initYouTubePlayer(index);
 
-                        // Retry playVideo after a short delay in case YT API wasn't ready
+                        // Retry playVideo after a short delay in case YT API wasn't ready (with stale guard)
                         setTimeout(function() {
+                            if (_currentlyPlaying !== _browsePlayIndex) return; // stale — abort
                             try {
                                 iframe.contentWindow.postMessage(JSON.stringify({
                                     event: 'command', func: 'playVideo', args: []
@@ -5896,7 +5905,8 @@
         }, 1000);
 
         // Intersection Observer for autoplay on scroll
-        // Intersection Observer for autoplay on scroll
+        var _scrollAutoplayDebounceTimer = null;
+        var _pendingScrollEntries = [];
         function setupScrollAutoplay() {
             // Disconnect previous observer to prevent duplicate callbacks
             if (_scrollObserver) {
@@ -5914,6 +5924,54 @@
                 if (_browseScrolling) return;
 
                 // Suppress observer for 2s after a browse-play to prevent adjacent video autoplay
+                if (Date.now() - _lastBrowsePlayTime < 2000) return;
+
+                // Debounce: batch rapid-fire observer callbacks during fast scrolling.
+                // Accumulate entries and process only the final most-visible card after 150ms of no new entries.
+                _pendingScrollEntries = _pendingScrollEntries.concat(entries);
+                if (_scrollAutoplayDebounceTimer) clearTimeout(_scrollAutoplayDebounceTimer);
+                _scrollAutoplayDebounceTimer = setTimeout(function() {
+                    _processScrollEntries(_pendingScrollEntries);
+                    _pendingScrollEntries = [];
+                }, 150);
+            }, options);
+
+            // Store observer at module level so renderMovies can re-observe new cards
+            _scrollObserver = observer;
+
+            // Observe all video cards
+            document.querySelectorAll('.video-card').forEach(card => {
+                observer.observe(card);
+            });
+
+            // Force play the first video after a short delay (only if observer didn't already handle it)
+            setTimeout(() => {
+                if (_currentlyPlaying !== null) {
+                    console.log('First video already playing via observer, skipping force play');
+                    return;
+                }
+                const firstCard = document.querySelector('.video-card');
+                if (firstCard) {
+                    const firstIframe = firstCard.querySelector('iframe');
+                    if (firstIframe) {
+                        console.log('Force playing first video');
+                        firstIframe.src = firstIframe.src;
+                        _currentlyPlaying = '0';
+                        // Re-bind YT.Player after force reload
+                        if (typeof YT !== 'undefined' && YT.Player) {
+                            firstIframe.addEventListener('load', function onLoad() {
+                                firstIframe.removeEventListener('load', onLoad);
+                                initYouTubePlayer(0);
+                            });
+                        }
+                    }
+                }
+            }, 1000);
+        }
+
+        // Process accumulated IntersectionObserver entries (called after debounce)
+        function _processScrollEntries(entries) {
+                if (_browseScrolling) return;
                 if (Date.now() - _lastBrowsePlayTime < 2000) return;
 
                 // Find the most visible video
@@ -5972,22 +6030,24 @@
 
                         console.log(`Playing video ${index}`);
 
-                        // Stop the previously playing video + deactivate iframe (restore poster)
-                        if (_currentlyPlaying !== null) {
-                            const prevCard = document.querySelector('.video-card[data-index="' + _currentlyPlaying + '"]');
-                            if (prevCard) {
-                                const prevIframe = prevCard.querySelector('iframe');
-                                if (prevIframe) {
-                                    stopYouTubeIframe(prevIframe);
-                                    // Restore poster for lazy cards (free memory)
-                                    prevIframe.style.display = 'none';
-                                    var prevPoster = prevCard.querySelector('.video-poster');
-                                    var prevPlayIcon = prevCard.querySelector('.poster-play-icon');
-                                    if (prevPoster) prevPoster.style.display = '';
-                                    if (prevPlayIcon) prevPlayIcon.style.display = '';
+                        // NUCLEAR: stop ALL playing videos first to guarantee no double audio
+                        stopAllPlaying();
+
+                        // Also restore posters on ALL other cards (free memory, visual cleanup)
+                        var allCards = document.querySelectorAll('#container .video-card');
+                        allCards.forEach(function(otherCard) {
+                            if (otherCard.dataset.index !== index) {
+                                var otherIframe = otherCard.querySelector('iframe');
+                                if (otherIframe) {
+                                    otherIframe.style.display = 'none';
+                                    otherIframe.src = 'about:blank';
                                 }
+                                var oPoster = otherCard.querySelector('.video-poster');
+                                var oPlayIcon = otherCard.querySelector('.poster-play-icon');
+                                if (oPoster) oPoster.style.display = '';
+                                if (oPlayIcon) oPlayIcon.style.display = '';
                             }
-                        }
+                        });
 
                         // THEN: Activate iframe and play the new video
                         const isInitialLoad = _currentlyPlaying === null;
@@ -6017,9 +6077,25 @@
                         var muteBtn = iframe.parentElement ? iframe.parentElement.querySelector('.unmute-btn') : null;
                         if (muteBtn) muteBtn.textContent = userEnabledSound ? '🔊' : '🔇';
 
+                        // Set _currentlyPlaying BEFORE async load events fire, so stale
+                        // callbacks from previously-scrolled-past cards are suppressed
+                        _currentlyPlaying = index;
+
                         // Force playVideo and handle sound via postMessage after load
+                        var _scrollPlayIndex = index; // capture for closure
                         iframe.addEventListener('load', function onScrollLoad() {
                             iframe.removeEventListener('load', onScrollLoad);
+                            // Guard: if user scrolled past while iframe was loading, don't play
+                            if (_currentlyPlaying !== _scrollPlayIndex) {
+                                console.log('[scroll] Suppressing stale playVideo for card ' + _scrollPlayIndex + ' (current=' + _currentlyPlaying + ')');
+                                // Stop this stale iframe to prevent leaked audio
+                                try {
+                                    iframe.contentWindow.postMessage(JSON.stringify({
+                                        event: 'command', func: 'pauseVideo', args: []
+                                    }), '*');
+                                } catch(e2) {}
+                                return;
+                            }
                             // Always force play via postMessage — autoplay param alone is unreliable
                             try {
                                 iframe.contentWindow.postMessage(JSON.stringify({
@@ -6036,8 +6112,9 @@
                                     }), '*');
                                 } catch(e) {}
                             }
-                            // Retry playVideo after a short delay
+                            // Retry playVideo after a short delay (with same stale-check guard)
                             setTimeout(function() {
+                                if (_currentlyPlaying !== _scrollPlayIndex) return; // stale — abort
                                 try {
                                     iframe.contentWindow.postMessage(JSON.stringify({
                                         event: 'command', func: 'playVideo', args: []
@@ -6045,8 +6122,6 @@
                                 } catch(e) {}
                             }, 500);
                         });
-
-                        _currentlyPlaying = index;
 
                         // Update alt trailer button for new video
                         updateAltTrailerButton();
@@ -6058,45 +6133,14 @@
                             } else {
                                 iframe.addEventListener('load', function onLoad() {
                                     iframe.removeEventListener('load', onLoad);
+                                    // Guard: don't init YT player if user scrolled past
+                                    if (_currentlyPlaying !== _scrollPlayIndex) return;
                                     initYouTubePlayer(index);
                                 });
                             }
                         }
                     }
                 }
-            }, options);
-
-            // Store observer at module level so renderMovies can re-observe new cards
-            _scrollObserver = observer;
-
-            // Observe all video cards
-            document.querySelectorAll('.video-card').forEach(card => {
-                observer.observe(card);
-            });
-
-            // Force play the first video after a short delay (only if observer didn't already handle it)
-            setTimeout(() => {
-                if (_currentlyPlaying !== null) {
-                    console.log('First video already playing via observer, skipping force play');
-                    return;
-                }
-                const firstCard = document.querySelector('.video-card');
-                if (firstCard) {
-                    const firstIframe = firstCard.querySelector('iframe');
-                    if (firstIframe) {
-                        console.log('Force playing first video');
-                        firstIframe.src = firstIframe.src;
-                        _currentlyPlaying = '0';
-                        // Re-bind YT.Player after force reload
-                        if (typeof YT !== 'undefined' && YT.Player) {
-                            firstIframe.addEventListener('load', function onLoad() {
-                                firstIframe.removeEventListener('load', onLoad);
-                                initYouTubePlayer(0);
-                            });
-                        }
-                    }
-                }
-            }, 1000);
         }
 
 

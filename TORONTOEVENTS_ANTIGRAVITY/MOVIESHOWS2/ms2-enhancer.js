@@ -468,7 +468,7 @@
         overlay.id = 'ms2-motivation-overlay';
         overlay.innerHTML = `
             <div class="mot-header">
-                <button class="mot-close" onclick="document.getElementById('ms2-motivation-overlay').classList.remove('active')">✕</button>
+                <button class="mot-close" data-nav-handled="true" onclick="document.getElementById('ms2-motivation-overlay').classList.remove('active')">✕</button>
                 <h2>Motivation Videos</h2>
                 <p>${MOTIVATION_CHANNELS.reduce((n,c)=>n+c.videos.length,0)} curated videos from ${MOTIVATION_CHANNELS.length} channels &mdash; plays right in your feed</p>
             </div>
@@ -492,8 +492,8 @@
                         <div class="mot-channel">${ch.channel}</div>
                     </div>
                     <div class="mot-actions">
-                        <button class="mot-play-btn" title="Play in feed">&#9654; Play</button>
-                        <button class="mot-add-btn" title="Add to playlist">+ Playlist</button>
+                        <button class="mot-play-btn" data-nav-handled="true" title="Play in feed">&#9654; Play</button>
+                        <button class="mot-add-btn" data-nav-handled="true" title="Add to playlist">+ Playlist</button>
                     </div>
                 `;
                 card.querySelector('.mot-play-btn').addEventListener('click', (e) => {
@@ -709,7 +709,7 @@
         overlay.id = 'ms2-freestyle-overlay';
         overlay.innerHTML = `
             <div class="fs-header">
-                <button class="fs-close" onclick="document.getElementById('ms2-freestyle-overlay').classList.remove('active')">✕</button>
+                <button class="fs-close" data-nav-handled="true" onclick="document.getElementById('ms2-freestyle-overlay').classList.remove('active')">✕</button>
                 <h2>Freestyle <span class="fs-beta">Beta</span></h2>
                 <p>Search for anything — plays right in your feed, or save to playlist</p>
                 <div class="fs-search-row">
@@ -720,7 +720,7 @@
                         <option value="movie">Movies Only</option>
                         <option value="tv">TV Shows Only</option>
                     </select>
-                    <button class="fs-search-btn" onclick="window._ms2DoFreestyle()">Search</button>
+                    <button class="fs-search-btn" data-nav-handled="true" onclick="window._ms2DoFreestyle()">Search</button>
                 </div>
             </div>
             <div class="fs-results" id="ms2FsResults">
@@ -942,6 +942,7 @@
                 : item.thumb || 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22169%22%3E%3Crect fill=%22%231a1a1a%22 width=%22300%22 height=%22169%22/%3E%3C/svg%3E';
             const sourceLabel = isYT ? 'YouTube' : isDM ? 'Dailymotion' : item.type === 'tv' ? 'TV' : 'Movie';
             const canPlay = (isYT && item.id);
+            const isTMDB = (!isYT && !isDM && (item.type === 'movie' || item.type === 'tv' || item.type === 'multi'));
             card.innerHTML = `
                 <div class="fs-card-thumb">
                     <img src="${thumb}" alt="" loading="lazy">
@@ -952,7 +953,8 @@
                     <div class="fs-card-title">${item.title || ''}</div>
                     <div class="fs-card-meta">${item._channel || item.desc ? (item._channel || item.desc) + ' &middot; ' : ''}${item.year ? item.year + ' &middot; ' : ''}${sourceLabel}</div>
                 </div>
-                ${canPlay ? '<div class="fs-card-actions"><button class="fs-play-btn">&#9654; Play</button><button class="fs-add-btn">+ Playlist</button></div>' : ''}
+                ${canPlay ? '<div class="fs-card-actions"><button class="fs-play-btn" data-nav-handled="true">&#9654; Play</button><button class="fs-add-btn" data-nav-handled="true">+ Playlist</button></div>' : ''}
+                ${isTMDB ? '<div class="fs-card-actions"><button class="fs-play-btn fs-tmdb-trailer-btn" data-nav-handled="true">&#9654; Watch Trailer</button></div>' : ''}
             `;
             if (canPlay) {
                 card.querySelector('.fs-play-btn').addEventListener('click', (e) => {
@@ -969,6 +971,39 @@
                 });
                 card.querySelector('.fs-card-thumb').addEventListener('click', () => {
                     playInFeed(item.id, item.title, item._channel || 'YouTube', 'Freestyle');
+                });
+            } else if (isTMDB) {
+                // TMDB movies/TV: search YouTube for trailer and play in feed
+                const playTMDBTrailer = async (btnEl) => {
+                    const trailerQuery = (item.title || '') + ' ' + (item.year || '') + ' official trailer';
+                    if (btnEl) { btnEl.textContent = 'Searching...'; btnEl.disabled = true; }
+                    try {
+                        let ytId = null;
+                        // Try Piped first
+                        const pipedResults = await searchPiped(trailerQuery);
+                        if (pipedResults && pipedResults.length) ytId = pipedResults[0].id;
+                        // Fallback to Invidious
+                        if (!ytId) {
+                            const invResults = await searchInvidious(trailerQuery);
+                            if (invResults && invResults.length) ytId = invResults[0].id;
+                        }
+                        if (ytId) {
+                            playInFeed(ytId, item.title + ' - Trailer', '', 'Freestyle');
+                        } else {
+                            // Fallback: open YouTube search in new tab
+                            window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(trailerQuery), '_blank');
+                        }
+                    } catch(e) {
+                        window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(trailerQuery), '_blank');
+                    }
+                    if (btnEl) { btnEl.textContent = '\u25b6 Watch Trailer'; btnEl.disabled = false; }
+                };
+                card.querySelector('.fs-tmdb-trailer-btn')?.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    playTMDBTrailer(e.currentTarget);
+                });
+                card.querySelector('.fs-card-thumb').addEventListener('click', () => {
+                    playTMDBTrailer(null);
                 });
             } else if (isDM && item._dmId) {
                 card.addEventListener('click', () => {
@@ -1494,7 +1529,7 @@
         panel.innerHTML = `
             <div class="ms2-top-header">
                 <h2>Top 50 & Categories</h2>
-                <button class="mot-close" onclick="document.getElementById('ms2-top-panel').classList.remove('active');document.getElementById('ms2BtnCategories').style.background='rgba(34,197,94,0.15)'">&#10005;</button>
+                <button class="mot-close" data-nav-handled="true" onclick="document.getElementById('ms2-top-panel').classList.remove('active');document.getElementById('ms2BtnCategories').style.background='rgba(34,197,94,0.15)'">&#10005;</button>
             </div>
             <div class="ms2-top-content" id="ms2TopContent">
                 <div class="fs-loading">Loading Top 50 & Categories...</div>
@@ -1514,9 +1549,9 @@
             <div class="pl-header">
                 <h2>Playlist</h2>
                 <div class="pl-header-actions">
-                    <button class="pl-mix-btn" id="ms2PlMix" title="Add all playlist videos into your feed">Mix All Into Feed</button>
-                    <button class="pl-clear-btn" id="ms2PlClear">Clear All</button>
-                    <button class="mot-close" onclick="document.getElementById('ms2-playlist-panel').classList.remove('active')">&#10005;</button>
+                    <button class="pl-mix-btn" id="ms2PlMix" data-nav-handled="true" title="Add all playlist videos into your feed">Mix All Into Feed</button>
+                    <button class="pl-clear-btn" id="ms2PlClear" data-nav-handled="true">Clear All</button>
+                    <button class="mot-close" data-nav-handled="true" onclick="document.getElementById('ms2-playlist-panel').classList.remove('active')">&#10005;</button>
                 </div>
             </div>
             <div class="pl-list" id="ms2PlList"></div>
@@ -1560,8 +1595,8 @@
                     <div class="pl-item-meta">${item.channel || ''} ${item.source ? '&middot; ' + item.source : ''}</div>
                 </div>
                 <div class="pl-item-actions">
-                    <button class="pl-item-play">&#9654; Play</button>
-                    <button class="pl-item-remove">&#10005;</button>
+                    <button class="pl-item-play" data-nav-handled="true">&#9654; Play</button>
+                    <button class="pl-item-remove" data-nav-handled="true">&#10005;</button>
                 </div>
             `;
             row.querySelector('.pl-item-thumb').addEventListener('click', () => {
