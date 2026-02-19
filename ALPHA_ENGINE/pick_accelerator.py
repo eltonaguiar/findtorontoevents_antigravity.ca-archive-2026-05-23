@@ -17,11 +17,28 @@ Usage:
 from __future__ import annotations
 
 import json
+import math
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+
+def _sanitize_for_json(obj):
+    """Recursively replace NaN/Infinity with None so json.dump never emits invalid tokens."""
+    if isinstance(obj, dict):
+        return {k: _sanitize_for_json(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize_for_json(v) for v in obj]
+    if isinstance(obj, float) and (math.isnan(obj) or math.isinf(obj)):
+        return None
+    if hasattr(obj, "item"):
+        v = obj.item()
+        if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
+            return None
+        return v
+    return obj
 
 
 # ---------------------------------------------------------------------------
@@ -191,9 +208,9 @@ def apply_turbo_to_active_picks():
         if changed:
             modified += 1
 
-    # Save updated picks
+    # Save updated picks (sanitize NaN/Infinity → null for valid JSON)
     with open(ACTIVE_PICKS, "w") as f:
-        json.dump(picks, f, indent=2)
+        json.dump(_sanitize_for_json(picks), f, indent=2)
 
     return modified
 
@@ -242,7 +259,7 @@ def save_accelerator_state(status: dict):
     }
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     with open(ACCELERATOR_STATE, "w") as f:
-        json.dump(state, f, indent=2)
+        json.dump(_sanitize_for_json(state), f, indent=2)
 
 
 def print_status():

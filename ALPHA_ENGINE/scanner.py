@@ -27,12 +27,29 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
+
+
+def _sanitize_for_json(obj):
+    """Recursively replace NaN/Infinity with None so json.dump never emits invalid tokens."""
+    if isinstance(obj, dict):
+        return {k: _sanitize_for_json(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize_for_json(v) for v in obj]
+    if isinstance(obj, float) and (math.isnan(obj) or math.isinf(obj)):
+        return None
+    if hasattr(obj, "item"):
+        v = obj.item()
+        if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
+            return None
+        return v
+    return obj
 import pandas as pd
 import yfinance as yf
 
@@ -1113,7 +1130,7 @@ def main():
     }
     scan_path = DATA_DIR / "last_scan.json"
     with open(scan_path, "w") as f:
-        json.dump(scan_snapshot, f, indent=2)
+        json.dump(_sanitize_for_json(scan_snapshot), f, indent=2)
 
     db.close()
     print(f"\nDone. Scan saved to {scan_path}")

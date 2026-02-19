@@ -193,7 +193,8 @@ def bollinger_squeeze(close: pd.Series, high: pd.Series, low: pd.Series,
 def volume_ratio(volume: pd.Series, period: int = 20) -> pd.Series:
     """Current volume / average volume over period."""
     avg = volume.rolling(period).mean()
-    return volume / avg.replace(0, np.nan)
+    ratio = volume / avg.replace(0, np.nan)
+    return ratio.fillna(0.0)
 
 
 def obv(close: pd.Series, volume: pd.Series) -> pd.Series:

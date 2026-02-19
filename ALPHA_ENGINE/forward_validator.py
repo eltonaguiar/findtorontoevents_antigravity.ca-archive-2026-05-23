@@ -30,7 +30,25 @@ import time
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
+import math
 import numpy as np
+
+
+def _sanitize_for_json(obj):
+    """Recursively replace NaN/Infinity with None so json.dump never emits invalid tokens."""
+    if isinstance(obj, dict):
+        return {k: _sanitize_for_json(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize_for_json(v) for v in obj]
+    if isinstance(obj, float) and (math.isnan(obj) or math.isinf(obj)):
+        return None
+    # numpy scalars
+    if hasattr(obj, "item"):
+        v = obj.item()
+        if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
+            return None
+        return v
+    return obj
 import pandas as pd
 import yfinance as yf
 
@@ -151,7 +169,7 @@ def load_active_picks() -> list[dict]:
 def save_active_picks(picks: list[dict]):
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     with open(ACTIVE_PICKS_PATH, "w") as f:
-        json.dump(picks, f, indent=2)
+        json.dump(_sanitize_for_json(picks), f, indent=2)
 
 
 def load_closed_picks() -> list[dict]:
@@ -165,7 +183,7 @@ def save_closed_picks(picks: list[dict]):
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     # Keep last 500 closed picks to avoid file bloat
     with open(CLOSED_PICKS_PATH, "w") as f:
-        json.dump(picks[-500:], f, indent=2)
+        json.dump(_sanitize_for_json(picks[-500:]), f, indent=2)
 
 
 def load_strategy_performance() -> dict:
@@ -177,7 +195,7 @@ def load_strategy_performance() -> dict:
 
 def save_strategy_performance(perf: dict):
     with open(STRATEGY_PERFORMANCE_PATH, "w") as f:
-        json.dump(perf, f, indent=2)
+        json.dump(_sanitize_for_json(perf), f, indent=2)
 
 
 def load_tweaks() -> dict:

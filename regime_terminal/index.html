@@ -243,6 +243,17 @@
       <div id="signals-list"></div>
     </div>
 
+    <!-- Signal Legend -->
+    <div class="info-card" style="padding:12px 16px;margin-bottom:16px;border-color:var(--surface2);">
+      <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:12px;">
+        <span style="color:var(--text2);font-weight:600;">Signal Guide:</span>
+        <span><span class="signal signal-LONG">LONG</span> Bullish regime confirmed for 3+ bars — buy zone</span>
+        <span><span class="signal signal-SHORT">SHORT</span> Bearish regime confirmed for 3+ bars — sell zone</span>
+        <span><span class="signal signal-CASH">CASH</span> Neutral/choppy regime — stay out</span>
+        <span><span class="signal signal-WAIT">WAIT</span> Regime transitioning — not stable for 3 bars yet (even with high confirms)</span>
+      </div>
+    </div>
+
     <!-- Market Categories -->
     <div id="categories"><div class="loading"><div class="spinner"></div><br>Loading regime data...</div></div>
   </div>
@@ -275,16 +286,17 @@
     <!-- Alpha Engine RF Status -->
     <div class="info-card" style="border-color: var(--orange);">
       <h4 style="color: var(--orange);">2. Alpha Engine <span class="tip" data-tip="Random Forest is an AI that makes predictions by creating hundreds of 'decision trees' (like a flowchart of yes/no questions) and averaging their answers. It's like asking 200 experts and going with the majority vote.">Random Forest</span> — TRAINING IN PROGRESS</h4>
-      <p><b style="color:var(--orange)">Status: HEURISTIC MODE</b> — Needs 50 closed trade outcomes to train. Currently using rule-based scoring as a fallback.</p>
+      <p><b style="color:var(--orange)">Status: HEURISTIC MODE</b> — Needs 50 closed trade outcomes to begin <i>experimental</i> training. Currently using rule-based scoring (this is the professionally correct cold-start approach).</p>
       <div class="progress-wrap">
         <div class="progress-fill" id="alpha-progress" style="width:4%;background:var(--orange);"></div>
         <div class="progress-label" id="alpha-progress-label">2 / 50 closed picks</div>
       </div>
       <ul>
-        <li><b id="alpha-closed">2</b> closed picks so far (need <b>50</b> to train)</li>
+        <li><b id="alpha-closed">2</b> closed picks so far (need <b>50</b> for experimental, <b>150+</b> for reliable ML)</li>
         <li><b id="alpha-active">20</b> active picks being tracked</li>
         <li><span class="tip" data-tip="Turbo Mode tightens take-profit and stop-loss levels to close trades faster. For example, crypto take-profit drops from 20% to 6%. This gets us to 50 closed picks sooner so the AI can start learning.">Turbo Mode</span>: <b id="alpha-turbo" style="color:var(--green)">ACTIVE</b> — accelerating pick closure</li>
-        <li>Estimated time to ML training: <b id="alpha-eta">~10-15 days</b></li>
+        <li>18 features (will reduce to 5-6 for first training to prevent <span class="tip" data-tip="Overfitting is when an AI memorizes the training data instead of learning general patterns. Like a student who memorizes test answers but can't solve new problems. With 18 features and only 50 picks, the model has too many 'questions' for too few 'examples'.">overfitting</span>)</li>
+        <li>Est. <b>50 picks</b> (~10-15 days) → experimental | <b>150 picks</b> (~2-3 months) → useful | <b>300 picks</b> (~5 months) → production</li>
         <li>Runs every <b>15 minutes</b> via GitHub Actions</li>
       </ul>
     </div>
@@ -303,6 +315,48 @@
         <li>Now receiving HMM regime data via the bridge</li>
         <li>Runs every <b>15 minutes</b> via GitHub Actions</li>
       </ul>
+    </div>
+
+    <!-- ML Readiness Timeline -->
+    <div class="info-card" style="border-color: var(--purple);">
+      <h4 style="color: var(--purple);">Realistic ML Readiness Timeline</h4>
+      <p style="color:var(--text2);margin-bottom:12px;">Based on academic research (Lopez de Prado 2018, BMC Medical Informatics 2021) and current pick accumulation rates. This is an honest assessment — not hype.</p>
+      <table class="comp-table" style="margin-bottom:16px;">
+        <thead>
+          <tr><th>Phase</th><th>Picks Needed</th><th>Estimated Date</th><th>What Happens</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="color:var(--green);font-weight:600">NOW — Heuristic Mode</td>
+            <td>0-50 picks</td>
+            <td style="color:var(--green)">Feb-Apr 2026</td>
+            <td>Rule-based scoring (Sharpe + win rate + tier bonuses). <b>This is the correct approach.</b> Professionals do exactly this during cold-start.</td>
+          </tr>
+          <tr>
+            <td style="color:var(--orange);font-weight:600">Experimental ML</td>
+            <td>50-150 picks</td>
+            <td style="color:var(--orange)">~May-Jun 2026</td>
+            <td>RF starts training with <b>reduced feature set</b> (5-6 features only). Runs alongside heuristic — does NOT replace it. High overfitting risk.</td>
+          </tr>
+          <tr>
+            <td style="color:var(--blue);font-weight:600">ML Becomes Useful</td>
+            <td>150-300 picks</td>
+            <td style="color:var(--blue)">~Aug-Oct 2026</td>
+            <td>Walk-forward validation begins. Model blended 30/70 with heuristic. Feature count increases as data supports it.</td>
+          </tr>
+          <tr>
+            <td style="color:var(--purple);font-weight:600">ML Primary Ranker</td>
+            <td>300+ picks</td>
+            <td style="color:var(--purple)">Late 2026+</td>
+            <td>Full 14-18 feature model. Purged cross-validation. Model confidence high enough to serve as primary signal ranker.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p style="font-size:11px;color:var(--text2);">
+        <b>Why so long?</b> Random Forest with 14-18 features needs at minimum 10-20 observations per feature (140-360 picks) to avoid overfitting.
+        Our 50-pick threshold is for <i>experimental</i> training only — not production-quality predictions.
+        The HMM bypasses this entirely by learning from price data (17,000+ observations), which is why it's operational now.
+      </p>
     </div>
 
     <!-- Schedule -->
@@ -672,13 +726,15 @@ function renderDashboard(data) {
       <table class="regime-table">
         <thead><tr>
           <th>Ticker</th><th>Price</th>
-          <th><span class="tip" data-tip="The market's current hidden state as detected by the HMM AI.">Regime</span></th>
-          <th><span class="tip" data-tip="How sure the AI is about this classification. 100% = very certain, 50% = coin flip.">Confidence</span></th>
-          <th><span class="tip" data-tip="LONG = the AI suggests buying. SHORT = suggests selling. CASH = stay out. WAIT = not enough confirmation yet.">Signal</span></th>
-          <th><span class="tip" data-tip="8 technical indicators are checked. Green dots = agree with regime. Need 7/8 for a signal.">Confirms</span></th>
-          <th><span class="tip" data-tip="Relative Strength Index (0-100). Below 30 = oversold (might bounce up). Above 70 = overbought (might drop).">RSI</span></th>
-          <th><span class="tip" data-tip="Based on transition probabilities, which regime is most likely to come next.">Next Likely</span></th>
-          <th>1D</th><th>7D</th><th>30D</th>
+          <th><span class="tip" data-tip="The market's current hidden state as detected by the HMM AI. The model identifies 7 possible states based on return patterns and volatility.">Regime</span></th>
+          <th><span class="tip" data-tip="How sure the AI is about this classification. 100% = very certain. 50% = coin flip. Based on Gaussian posterior probability — the model calculates the probability of each state and reports the highest.">Confidence</span></th>
+          <th><span class="tip" data-tip="LONG = buy signal (bullish regime confirmed). SHORT = sell signal (bearish regime confirmed). CASH = stay out (neutral/choppy regime). WAIT = regime is transitioning (hasn't been stable for 3+ bars yet). NOTE: WAIT can appear even with high confirmations — the regime must persist for 3 consecutive periods before generating a signal. This 'hysteresis' filter prevents whipsawing on regime transitions.">Signal</span></th>
+          <th><span class="tip" data-tip="8 technical indicators checked as a sanity filter. Each green dot = one indicator agrees. The 8 checks are: (1) RSI alignment — not overbought/oversold. (2) MACD direction — histogram confirms trend. (3) EMA cross — 9-day EMA vs 21-day EMA. (4) Volume — above 20-day average. (5) Momentum — 5-day price direction matches. (6) Bollinger position — price vs 20-day SMA. (7) ATR expansion — volatility appropriate. (8) Trend alignment — 50d SMA vs 200d SMA. Need 7/8 to generate an active signal.">Confirms</span></th>
+          <th><span class="tip" data-tip="Relative Strength Index (0-100). Below 30 = oversold (may bounce up). Above 70 = overbought (may pull back). Between 30-70 = neutral zone.">RSI</span></th>
+          <th><span class="tip" data-tip="The HMM calculates transition probabilities — the likelihood of moving from the current regime to each other regime. This shows the most probable next state.">Next Likely</span></th>
+          <th><span class="tip" data-tip="Price change over the last 24 hours.">1D</span></th>
+          <th><span class="tip" data-tip="Price change over the last 7 days.">7D</span></th>
+          <th><span class="tip" data-tip="Price change over the last 30 days.">30D</span></th>
         </tr></thead>
         <tbody>
           ${entries.map(([ticker, r]) => {
@@ -696,8 +752,8 @@ function renderDashboard(data) {
               '<td class="price">$' + (r.price?.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: r.price > 100 ? 2 : 4}) || '-') + '</td>' +
               '<td><span class="regime-badge regime-' + regCss + '"><span class="dot"></span>' + r.regime + '</span></td>' +
               '<td><div class="conf-bar"><div class="conf-track"><div class="conf-fill" style="width:' + confPct + '%;background:' + confColor + '"></div></div><span class="conf-text" style="color:' + confColor + '">' + confPct + '%</span></div></td>' +
-              '<td><span class="signal signal-' + r.signal + '">' + r.signal + '</span></td>' +
-              '<td><div class="confirms">' + confirmDots + '<span class="count">' + confirms + '/8</span></div></td>' +
+              '<td><span class="signal signal-' + r.signal + '" title="' + (r.signal_reason || '') + '">' + r.signal + '</span></td>' +
+              '<td><div class="confirms" title="' + (r.confirmation_details ? Object.entries(r.confirmation_details).map(function(e){return e[0]+': '+(e[1]?'✓':'✗')}).join(', ') : '') + '">' + confirmDots + '<span class="count">' + confirms + '/8</span></div></td>' +
               '<td style="color:' + (r.rsi > 70 ? 'var(--red)' : r.rsi < 30 ? 'var(--green)' : 'var(--text2)') + '">' + (r.rsi?.toFixed(0) || '-') + '</td>' +
               '<td style="color:var(--text2);font-size:11px">' + (r.most_likely_next || '-') + '</td>' +
               '<td class="' + retClass(ret['1d']) + '">' + retFmt(ret['1d']) + '</td>' +

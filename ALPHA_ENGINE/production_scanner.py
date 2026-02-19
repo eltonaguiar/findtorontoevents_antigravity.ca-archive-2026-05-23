@@ -14,6 +14,7 @@ Usage:
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 import time
@@ -21,6 +22,22 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import requests
+
+
+def _sanitize_for_json(obj):
+    """Recursively replace NaN/Infinity with None so json.dump never emits invalid tokens."""
+    if isinstance(obj, dict):
+        return {k: _sanitize_for_json(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize_for_json(v) for v in obj]
+    if isinstance(obj, float) and (math.isnan(obj) or math.isinf(obj)):
+        return None
+    if hasattr(obj, "item"):
+        v = obj.item()
+        if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
+            return None
+        return v
+    return obj
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -460,7 +477,7 @@ def write_premium_signals(market_ctx: dict, signals: list[dict],
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     with open(PREMIUM_SIGNALS_PATH, "w") as f:
-        json.dump(payload, f, indent=2)
+        json.dump(_sanitize_for_json(payload), f, indent=2)
 
     print(f"[WRITE] {PREMIUM_SIGNALS_PATH.name}  "
           f"({len(signals)} signals: {tier1} HIGH / {tier2} MED / {tier3} WATCH)")
