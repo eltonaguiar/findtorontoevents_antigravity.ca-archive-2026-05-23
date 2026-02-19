@@ -186,7 +186,7 @@ class SignalDatabase:
         validated = [s for s in filtered if s.get('validated', False)]
         
         if not validated:
-            return {'total': 0, 'accuracy': 0, 'by_period': {}}
+            return {'total': 0, 'total_signals': 0, 'accuracy': 0, 'correct_predictions': 0, 'by_period': {}}
         
         # Calculate accuracy by validation period
         by_period = {}

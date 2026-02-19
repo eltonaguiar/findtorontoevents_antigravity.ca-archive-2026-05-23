@@ -647,7 +647,9 @@ class AdaptivePortfolioManager:
                 'win_rate': 0,
                 'total_pnl': 0,
                 'avg_trade': 0,
-                'current_risk': self.current_risk
+                'current_risk': self.current_risk,
+                'current_equity': self.equity,
+                'return_pct': ((self.equity - self.config.INITIAL_CAPITAL) / self.config.INITIAL_CAPITAL) * 100
             }
         
         wins = sum(1 for t in self.trade_history if t['pnl'] > 0)
