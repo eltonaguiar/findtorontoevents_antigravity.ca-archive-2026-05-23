@@ -306,15 +306,13 @@
 
         _fsAutoPlayActive = true;
 
-        // Inject ALL remaining results as feed cards immediately.
-        // The first one uses playInFeed (scrolls + activates),
-        // the rest use injectFeedCard (just creates the card).
-        // scroll-fix.js activates iframes as user scrolls to them.
+        // Inject first card (scrolls to it), then chain remaining cards after it
         var first = queue[0];
-        playInFeed(first.id, first.title, first.channel, 'Freestyle');
+        var lastSlide = playInFeed(first.id, first.title, first.channel, 'Freestyle');
 
         for (var i = 1; i < queue.length; i++) {
-            injectFeedCard(queue[i].id, queue[i].title, queue[i].channel, 'Freestyle');
+            var newSlide = injectFeedCard(queue[i].id, queue[i].title, queue[i].channel, 'Freestyle', lastSlide);
+            if (newSlide) lastSlide = newSlide;
         }
 
         _fsAutoPlayActive = false; // No ongoing chain needed — all cards are in feed
@@ -373,12 +371,13 @@
 
         _topAutoPlayActive = true;
 
-        // Inject ALL remaining titles as feed cards immediately.
+        // Inject first card (scrolls to it), then chain remaining cards after it
         var first = queue[0];
-        playInFeed(first.id, first.title, first.source, 'Top 50');
+        var lastSlide = playInFeed(first.id, first.title, first.source, 'Top 50');
 
         for (var i = 1; i < queue.length; i++) {
-            injectFeedCard(queue[i].id, queue[i].title, queue[i].source, 'Top 50');
+            var newSlide = injectFeedCard(queue[i].id, queue[i].title, queue[i].source, 'Top 50', lastSlide);
+            if (newSlide) lastSlide = newSlide;
         }
 
         _topAutoPlayActive = false; // No ongoing chain needed — all cards are in feed
@@ -506,7 +505,7 @@
     // Creates a feed card without scrolling or stopping other videos.
     // Used for batch injection (auto-play queues).
     // Returns the created slide element.
-    function injectFeedCard(youtubeId, title, channel, source) {
+    function injectFeedCard(youtubeId, title, channel, source, afterElement) {
         var sc = findScrollContainer();
         if (!sc) return null;
 
@@ -548,7 +547,12 @@
                 '</div>' +
             '</div>';
 
-        sc.appendChild(slide);
+        // Insert after the specified element instead of at the end
+        if (afterElement && afterElement.nextSibling) {
+            sc.insertBefore(slide, afterElement.nextSibling);
+        } else {
+            sc.appendChild(slide);
+        }
         return slide;
     }
 
@@ -669,6 +673,8 @@
         if (source === 'Top 50' && !_topAutoPlayActive && !_topPromptShown && _topQueue.length > 1) {
             setTimeout(function() { showTopPrompt(youtubeId); }, 2500);
         }
+
+        return slide;
     }
 
     // ════════════════════════════════════════════════════════════════

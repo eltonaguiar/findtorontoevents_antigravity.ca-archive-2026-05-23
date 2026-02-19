@@ -3435,6 +3435,27 @@
             // Play using the browse play function which handles audio properly
             setTimeout(function() {
                 playMovieFromBrowse(0);
+
+                // Auto-queue remaining freestyle results
+                if (freestyleResults && freestyleResults.length > 1) {
+                    var addedCount = 0;
+                    for (var fi = 0; fi < freestyleResults.length; fi++) {
+                        if (fi === index) continue;
+                        var fItem = freestyleResults[fi];
+                        var fMovie = makeFreestyleMovie(fItem);
+                        if (!fMovie.trailer_id) continue;
+                        if (fMovie._isDailymotion || fMovie._isArchive || fMovie._isVimeo) continue;
+                        if (myQueue.find(function(q) { return q.trailer_id === fMovie.trailer_id; })) continue;
+                        myQueue.push(fMovie);
+                        addedCount++;
+                    }
+                    if (addedCount > 0) {
+                        localStorage.setItem('movieQueue', JSON.stringify(myQueue));
+                        document.getElementById('queueCount').textContent = myQueue.length;
+                        renderQueue();
+                        showToast(addedCount + ' more results queued \u2014 scroll to play', 'success');
+                    }
+                }
             }, 200);
         }
 
@@ -4547,9 +4568,13 @@
         var _currentlyPlaying = null;
         var _lastBrowsePlayTime = 0;
 
-        // Helper: stop a YouTube iframe via postMessage API (no about:blank!)
+        // Helper: stop a YouTube iframe via postMessage API
         function stopYouTubeIframe(iframe) {
             if (!iframe) return;
+            // Guard: don't postMessage to about:blank or non-YouTube iframes
+            if (!iframe.src || iframe.src === 'about:blank' || !iframe.src.includes('youtube')) {
+                return;
+            }
             try {
                 iframe.contentWindow.postMessage(JSON.stringify({
                     event: 'command', func: 'stopVideo', args: []
@@ -4558,8 +4583,6 @@
                     event: 'command', func: 'pauseVideo', args: []
                 }), '*');
             } catch(e) {}
-            // Nuclear: set to about:blank to guarantee audio dies immediately
-            iframe.src = 'about:blank';
         }
 
         var _browsePlayLock = false;
@@ -4570,14 +4593,17 @@
             if (_currentlyPlaying !== null) {
                 var currentIframe = document.getElementById('player-' + _currentlyPlaying);
                 if (currentIframe) {
-                    try {
-                        currentIframe.contentWindow.postMessage(JSON.stringify({
-                            event: 'command', func: 'pauseVideo', args: []
-                        }), '*');
-                        currentIframe.contentWindow.postMessage(JSON.stringify({
-                            event: 'command', func: 'stopVideo', args: []
-                        }), '*');
-                    } catch(e) {}
+                    // Only postMessage if it's actually loaded with YouTube content
+                    if (currentIframe.src && currentIframe.src.includes('youtube')) {
+                        try {
+                            currentIframe.contentWindow.postMessage(JSON.stringify({
+                                event: 'command', func: 'pauseVideo', args: []
+                            }), '*');
+                            currentIframe.contentWindow.postMessage(JSON.stringify({
+                                event: 'command', func: 'stopVideo', args: []
+                            }), '*');
+                        } catch(e) {}
+                    }
                     // Nuclear: about:blank guarantees audio dies even if postMessage is ignored
                     currentIframe.src = 'about:blank';
                 }
@@ -4595,6 +4621,30 @@
                 } catch(e) {}
                 iframe.src = 'about:blank';
             });
+        }
+
+        function activateLazyCard(index) {
+            var card = document.querySelector('.video-card[data-index="' + index + '"]');
+            if (!card) return;
+            var iframe = card.querySelector('iframe');
+            if (!iframe || !iframe.dataset.embedUrl) return;
+            // Already active?
+            if (iframe.src && iframe.src !== 'about:blank' && iframe.src.includes('youtube')) return;
+            // Stop all other videos first
+            stopAllPlaying();
+            var muteVal = userEnabledSound ? '0' : '1';
+            iframe.style.display = '';
+            var poster = card.querySelector('.video-poster');
+            var playIcon = card.querySelector('.poster-play-icon');
+            if (poster) poster.style.display = 'none';
+            if (playIcon) playIcon.style.display = 'none';
+            iframe.src = iframe.dataset.embedUrl.replace(/autoplay=[01]/, 'autoplay=1').replace(/mute=[01]/, 'mute=' + muteVal);
+            _currentlyPlaying = String(index);
+            // Update mute button
+            videoMuteStates[index] = !userEnabledSound;
+            var muteBtn = iframe.parentElement ? iframe.parentElement.querySelector('.unmute-btn') : null;
+            if (muteBtn) muteBtn.textContent = userEnabledSound ? '\ud83d\udd0a' : '\ud83d\udd07';
+            updateMuteOverlay();
         }
 
         function playMovieFromBrowse(index) {
@@ -4717,6 +4767,26 @@
                 updateAltTrailerButton();
 
                 showToast('Now playing: ' + movie.title, 'success');
+
+                // Queue remaining browse items for category continuation
+                if (browseFilteredMovies.length > 1) {
+                    var addedCount = 0;
+                    for (var bi = 0; bi < browseFilteredMovies.length; bi++) {
+                        var bm = browseFilteredMovies[bi];
+                        if (String(bm.id) === String(movie.id)) continue;
+                        if (!bm.trailer_id || bm._isDailymotion || bm._isArchive || bm._isVimeo) continue;
+                        if (myQueue.find(function(q) { return String(q.id) === String(bm.id); })) continue;
+                        myQueue.push(bm);
+                        addedCount++;
+                        if (addedCount >= 20) break;
+                    }
+                    if (addedCount > 0) {
+                        localStorage.setItem('movieQueue', JSON.stringify(myQueue));
+                        document.getElementById('queueCount').textContent = myQueue.length;
+                        showToast(addedCount + ' more from this category queued \u2014 scroll to play', 'success');
+                        renderQueue();
+                    }
+                }
             }, 150);
         }
 
@@ -5613,10 +5683,10 @@
                         // All other cards: poster image + hidden iframe placeholder (PERFORMANCE)
                         // Iframe only loads when card scrolls into view via IntersectionObserver
                         videoContent = `
-                            <div class="video-wrapper">
+                            <div class="video-wrapper" onclick="activateLazyCard(${index})" style="cursor:pointer">
                                 <img class="video-poster" src="${posterUrl}" alt="${escapeHtml(movie.title)}" loading="lazy"
                                     style="width:100%;height:100%;object-fit:cover;position:absolute;inset:0;z-index:1;">
-                                <div class="poster-play-icon" style="position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;pointer-events:none;">
+                                <div class="poster-play-icon" style="position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;pointer-events:auto;cursor:pointer;">
                                     <div style="width:68px;height:48px;background:rgba(0,0,0,0.7);border-radius:12px;display:flex;align-items:center;justify-content:center;">
                                         <div style="border-left:18px solid #fff;border-top:11px solid transparent;border-bottom:11px solid transparent;margin-left:4px;"></div>
                                     </div>
@@ -5629,7 +5699,7 @@
                                     allowfullscreen
                                     style="display:none"
                                 ></iframe>
-                                <button class="unmute-btn" onclick="toggleMute(${index})" title="Unmute">
+                                <button class="unmute-btn" onclick="event.stopPropagation();toggleMute(${index})" title="Unmute">
                                     🔇
                                 </button>
                             </div>`;

@@ -827,6 +827,7 @@
             }
 
             repopulateFeedWithFilter();
+            updateFilterBadge();
 
             // Refresh search if open
             if (searchPanel && searchPanel.style.right === "0px") {
@@ -834,10 +835,35 @@
                 if (input) performSearch(input.value);
             }
         });
-        
+
         return filterPanel;
     }
-    
+
+    function updateFilterBadge() {
+        const toggle = document.getElementById("settings-toggle");
+        if (!toggle) return;
+        // Count active filters
+        let count = 0;
+        const parts = [];
+        if (currentYearFilter) { count++; parts.push(currentYearFilter); }
+        if (currentGenreFilters.length > 0) { count += currentGenreFilters.length; parts.push(currentGenreFilters.join(', ')); }
+        if (currentFilter !== 'all') { count++; parts.push(currentFilter === 'movies' ? 'Movies' : 'TV'); }
+        // Remove old badge
+        const oldBadge = toggle.querySelector('.filter-badge');
+        if (oldBadge) oldBadge.remove();
+        if (count > 0) {
+            const badge = document.createElement('span');
+            badge.className = 'filter-badge';
+            badge.textContent = count;
+            badge.style.cssText = 'position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;font-size:10px;font-weight:bold;width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;pointer-events:none;';
+            toggle.style.position = 'relative';
+            toggle.appendChild(badge);
+            toggle.title = 'Filters: ' + parts.join(' \u00b7 ');
+        } else {
+            toggle.title = '';
+        }
+    }
+
     function createQueuePanel() {
         if (queuePanel) return queuePanel;
         
@@ -1868,7 +1894,7 @@
 
     // ========== PLAYER SIZE CONTROL ==========
 
-    let settingsCollapsed = localStorage.getItem("movieshows-settings-collapsed") === "true";
+    let settingsCollapsed = localStorage.getItem("movieshows-settings-collapsed") !== "false";
     
     function createPlayerSizeControl() {
         if (document.getElementById("player-size-control")) return;
@@ -4371,7 +4397,7 @@
                     currentlyPlayingTitle = title;
                     currentlyPlayingIframe = iframe;
                     playVideo(iframe, title);
-                    updateMuteControl();
+                    try { if (typeof updateMuteControl === 'function') updateMuteControl(); } catch(e) {}
                     removeCenterMuteOverlay();
                     console.log("[MovieShows] User-selected video playing with sound");
                 }
@@ -4620,9 +4646,11 @@
     let scrollEndTimer = null;
     let lastScrollTime = 0;
     
+    let _playPendingTimer = null;
+
     function handleScroll() {
         if (isScrolling) return;
-        
+
         lastScrollTime = Date.now();
 
         const newIndex = getCurrentVisibleIndex();
@@ -4631,9 +4659,14 @@
             checkInfiniteScroll(); // Check if we need more content
             // Switch to the new video - stop all first to prevent multiple playing
             forceStopAllVideos();
-            setTimeout(() => forcePlayVisibleVideos(), 50);
+            // Debounce: cancel pending play, schedule new one
+            if (_playPendingTimer) clearTimeout(_playPendingTimer);
+            _playPendingTimer = setTimeout(() => {
+                _playPendingTimer = null;
+                forcePlayVisibleVideos();
+            }, 50);
         }
-        
+
         // Always update queue panel on scroll (debounced)
         if (isQueuePanelOpen()) {
             // Clear previous timer
@@ -4643,11 +4676,8 @@
                 console.log('[MovieShows] Scroll ended - syncing queue');
                 videoSlides = findVideoSlides();
                 currentIndex = getCurrentVisibleIndex();
-                forceStopAllVideos();
-                setTimeout(() => {
-                    forcePlayVisibleVideos();
-                    updateQueuePanel();
-                }, 100);
+                // Don't call forceStopAll/forcePlay again — the main scroll handler already did it
+                updateQueuePanel();
             }, 150); // 150ms after scroll stops
         }
     }
@@ -5256,6 +5286,7 @@
         setupVideoObserver();
         setupIframeObserver();
         createPlayerSizeControl();
+        updateFilterBadge(); // Show badge if filters were persisted
         createLayoutControl();
         createMuteControl();  // Add persistent mute/unmute button
         addAutoScrollStyles(); // Add CSS for auto-scroll indicator
