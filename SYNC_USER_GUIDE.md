@@ -462,7 +462,7 @@ A per-DB credential map was added to `sync_config.php` via `sync_get_db_creds()`
 - [x] Run `ensure_sync_tables` on both sites to create infrastructure tables (done 2026-02-19)
 - [x] Run `db_sync_initial_reconcile` to merge existing data (done 2026-02-19)
 - [x] Deploy `favcreators/docs/api/sync_log.php` permanently to both sites (done 2026-02-19)
-- [ ] Verify the workflow runs successfully with `dry_run: true` (trigger from GitHub Actions)
+- [x] Verify the workflow runs successfully with `dry_run: true` (verified 2026-02-19, run #22165187052, all 11 steps passed in 28s)
 
 ### Should Do Soon
 
