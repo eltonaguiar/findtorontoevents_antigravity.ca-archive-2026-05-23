@@ -83,6 +83,34 @@ jobs:
         working-directory: ALPHA_ENGINE
         run: python forward_validator.py --generate
 
+      # ── ML Accelerator: turbo TP/SL + progress tracking ──
+      - name: ML Training Accelerator
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        working-directory: ALPHA_ENGINE
+        run: |
+          echo "🚀 Running ML Training Accelerator..."
+          python -c "
+          import sys; sys.path.insert(0, '.')
+          from pick_accelerator import should_use_turbo, apply_turbo_to_active_picks, print_status, get_ml_status
+          status = get_ml_status()
+          print(f'ML Progress: {status[\"closed_picks\"]}/{status[\"ml_threshold\"]} ({status[\"pct_complete\"]}%)')
+          if should_use_turbo():
+              n = apply_turbo_to_active_picks()
+              print(f'Turbo applied to {n} active picks')
+          print_status()
+
+          # Auto-train ML if threshold reached
+          if status['closed_picks'] >= status['ml_threshold']:
+              print('MILESTONE: 50 closed picks reached! Training ML model...')
+              from ml_ranker import MLSignalRanker
+              from database import SQLiteStore
+              db = SQLiteStore()
+              ranker = MLSignalRanker()
+              result = ranker.train(db)
+              db.close()
+              print(f'ML Training result: {result}')
+          "
+
       # ── Commit results to git ──
       - name: Commit results
         if: steps.mode.outputs.mode != 'report'

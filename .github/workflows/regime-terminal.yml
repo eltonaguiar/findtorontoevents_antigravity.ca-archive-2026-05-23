@@ -44,11 +44,18 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}
 
+      - name: Run regime bridge (HMM → KIMI + Alpha Engine)
+        run: |
+          echo "🔗 Converting HMM regime data to KIMI + Alpha formats..."
+          python -m regime_terminal.regime_bridge
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+
       - name: Commit regime state data
         run: |
           git config user.name "Regime Terminal Bot"
           git config user.email "regime-bot@findtorontoevents.ca"
-          git add regime_terminal/data/regime_state.json regime_terminal/data/active_signals.json || true
+          git add regime_terminal/data/regime_state.json regime_terminal/data/active_signals.json STOCKS/competition/.regime_cache.json ALPHA_ENGINE/data/hmm_regime.json || true
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else
@@ -60,7 +67,7 @@ jobs:
               git fetch origin main
               git reset --soft origin/main
               git checkout HEAD -- regime_terminal/data/ || true
-              git add regime_terminal/data/regime_state.json regime_terminal/data/active_signals.json || true
+              git add regime_terminal/data/regime_state.json regime_terminal/data/active_signals.json STOCKS/competition/.regime_cache.json ALPHA_ENGINE/data/hmm_regime.json || true
               git diff --cached --quiet || git commit -m "Regime Terminal scan: $(date -u '+%Y-%m-%d %H:%M UTC')"
             done
           fi

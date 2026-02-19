@@ -350,15 +350,36 @@ def get_strategy_allowed_regimes(strategy_name: str) -> list[str]:
     return STRATEGY_REGIME_MAP.get(strategy_name, _UNIVERSAL_REGIMES)
 
 
-def compute_regime_cache(data: dict[str, pd.DataFrame]) -> dict[str, dict]:
+def compute_regime_cache(data: dict[str, pd.DataFrame],
+                         context: dict | None = None) -> dict[str, dict]:
     """
     Pre-compute market regime for every symbol with data.
     Returns dict: symbol -> regime_info dict.
     Cached per scan to avoid recomputation.
+
+    If HMM regime data is available in context, overlays HMM fields
+    onto the ADX-based regime (hmm_regime, hmm_confidence, hmm_signal).
     """
     regimes = {}
     for symbol, df in data.items():
         regimes[symbol] = detect_market_regime(df)
+
+    # Overlay HMM regime data if available
+    hmm_data = (context or {}).get("hmm_regime", {})
+    per_symbol_hmm = hmm_data.get("per_symbol", {})
+    hmm_count = 0
+    for symbol in regimes:
+        if symbol in per_symbol_hmm:
+            hmm = per_symbol_hmm[symbol]
+            regimes[symbol]["hmm_regime"] = hmm.get("regime", "unknown")
+            regimes[symbol]["hmm_alpha_regime"] = hmm.get("alpha_regime", "unknown")
+            regimes[symbol]["hmm_confidence"] = hmm.get("confidence", 0)
+            regimes[symbol]["hmm_signal"] = hmm.get("signal", "FLAT")
+            regimes[symbol]["hmm_leverage"] = hmm.get("leverage", 1.0)
+            hmm_count += 1
+    if hmm_count > 0:
+        print(f"  HMM overlay: {hmm_count}/{len(regimes)} symbols enriched")
+
     return regimes
 
 
@@ -533,6 +554,22 @@ def fetch_context_data() -> dict:
     except Exception:
         pass
 
+    # HMM Regime data (from Regime Terminal bridge)
+    hmm_regime_path = Path(__file__).parent / "data" / "hmm_regime.json"
+    if hmm_regime_path.exists():
+        try:
+            with open(hmm_regime_path) as f:
+                hmm_data = json.load(f)
+            context["hmm_regime"] = hmm_data
+            agg = hmm_data.get("aggregate", {})
+            n_symbols = len(hmm_data.get("per_symbol", {}))
+            print(f"  HMM regime: {agg.get('market_regime', '?')} | "
+                  f"crypto: {agg.get('crypto_regime', '?')} | "
+                  f"conf: {agg.get('hmm_confidence', 0):.0%} | "
+                  f"{n_symbols} symbols")
+        except Exception:
+            pass
+
     return context
 
 
@@ -643,8 +680,8 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     except Exception:
         pass
 
-    # Pre-compute regime cache for all symbols (Action 3.1)
-    regime_cache = compute_regime_cache(data)
+    # Pre-compute regime cache for all symbols (Action 3.1 + HMM overlay)
+    regime_cache = compute_regime_cache(data, context)
     regime_counts = {"trending": 0, "ranging": 0, "transitional": 0, "unknown": 0}
     for sym, rinfo in regime_cache.items():
         r = rinfo.get("regime", "unknown")
@@ -771,6 +808,10 @@ def open_new_picks(signals: list[dict], db: SQLiteStore) -> list[str]:
                 "regime_volatility": regime_info.get("volatility"),
                 "regime_trend_direction": regime_info.get("trend_direction"),
                 "regime_warning": signal.get("regime_warning"),
+                "hmm_regime": regime_info.get("hmm_regime"),
+                "hmm_confidence": regime_info.get("hmm_confidence"),
+                "hmm_signal": regime_info.get("hmm_signal"),
+                "hmm_leverage": regime_info.get("hmm_leverage"),
             },
         })
         opened.append(pick_id)
@@ -1034,7 +1075,7 @@ def main():
 
     # Compute regime summary for snapshot (Action 3.1)
     regime_summary = {"trending": 0, "ranging": 0, "transitional": 0, "unknown": 0}
-    regime_cache = compute_regime_cache(data)
+    regime_cache = compute_regime_cache(data, context)
     for sym, rinfo in regime_cache.items():
         r = rinfo.get("regime", "unknown")
         regime_summary[r] = regime_summary.get(r, 0) + 1
