@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Regime Terminal v1.0 — HMM Market Regime Detection</title>
+<style>
+  :root {
+    --bg: #0a0a12; --surface: #12121e; --surface2: #1a1a2e;
+    --border: #2a2a3e; --text: #e0e0e0; --text2: #8888aa;
+    --green: #22c55e; --red: #ef4444; --blue: #3b82f6; --orange: #f97316;
+    --yellow: #eab308; --purple: #a855f7; --gray: #6b7280;
+    --crash: #dc2626; --strong-bear: #ef4444; --mild-bear: #f97316;
+    --neutral: #6b7280; --accum: #3b82f6; --mild-bull: #22c55e; --strong-bull: #16a34a;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: 'SF Mono', 'Cascadia Code', 'JetBrains Mono', monospace; font-size: 13px; min-height: 100vh; }
+  .container { max-width: 1400px; margin: 0 auto; padding: 16px; }
+  header { text-align: center; padding: 24px 0 16px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+  header h1 { font-size: 28px; font-weight: 700; background: linear-gradient(135deg, var(--blue), var(--purple), var(--green)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 6px; }
+  header .subtitle { color: var(--text2); font-size: 13px; }
+  header .meta { display: flex; justify-content: center; gap: 24px; margin-top: 12px; flex-wrap: wrap; }
+  header .meta span { color: var(--text2); }
+  header .meta span b { color: var(--text); }
+
+  /* Overview Cards */
+  .overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px; text-align: center; }
+  .stat-card .label { color: var(--text2); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+  .stat-card .value { font-size: 26px; font-weight: 700; }
+  .stat-card .sub { color: var(--text2); font-size: 11px; margin-top: 4px; }
+
+  /* Category Sections */
+  .category { margin-bottom: 24px; }
+  .category-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .category-header h2 { font-size: 16px; font-weight: 600; }
+  .category-header .badge { font-size: 11px; padding: 2px 8px; border-radius: 4px; background: var(--surface2); color: var(--text2); }
+
+  /* Regime Table */
+  .regime-table { width: 100%; border-collapse: collapse; }
+  .regime-table th { text-align: left; padding: 8px 10px; color: var(--text2); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); font-weight: 600; }
+  .regime-table td { padding: 8px 10px; border-bottom: 1px solid rgba(42,42,62,0.5); vertical-align: middle; }
+  .regime-table tr:hover { background: var(--surface2); }
+  .regime-table .ticker { font-weight: 600; color: var(--text); font-size: 13px; }
+  .regime-table .price { color: var(--text2); }
+
+  /* Regime Badge */
+  .regime-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 4px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .regime-badge .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .regime-Crash { background: rgba(220,38,38,0.15); color: var(--crash); }
+  .regime-Crash .dot { background: var(--crash); }
+  .regime-Strong-Bear { background: rgba(239,68,68,0.15); color: var(--strong-bear); }
+  .regime-Strong-Bear .dot { background: var(--strong-bear); }
+  .regime-Mild-Bear { background: rgba(249,115,22,0.15); color: var(--mild-bear); }
+  .regime-Mild-Bear .dot { background: var(--mild-bear); }
+  .regime-Chop-Neutral { background: rgba(107,114,128,0.15); color: var(--neutral); }
+  .regime-Chop-Neutral .dot { background: var(--neutral); }
+  .regime-Accumulation { background: rgba(59,130,246,0.15); color: var(--accum); }
+  .regime-Accumulation .dot { background: var(--accum); }
+  .regime-Mild-Bull { background: rgba(34,197,94,0.15); color: var(--mild-bull); }
+  .regime-Mild-Bull .dot { background: var(--mild-bull); }
+  .regime-Strong-Bull { background: rgba(22,163,106,0.15); color: var(--strong-bull); }
+  .regime-Strong-Bull .dot { background: var(--strong-bull); }
+
+  /* Confidence Bar */
+  .conf-bar { display: flex; align-items: center; gap: 6px; }
+  .conf-track { width: 60px; height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+  .conf-fill { height: 100%; border-radius: 3px; }
+  .conf-text { font-size: 12px; min-width: 36px; }
+
+  /* Signal Badge */
+  .signal { padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+  .signal-LONG { background: rgba(34,197,94,0.2); color: var(--green); }
+  .signal-SHORT { background: rgba(239,68,68,0.2); color: var(--red); }
+  .signal-CASH { background: rgba(107,114,128,0.2); color: var(--gray); }
+  .signal-WAIT { background: rgba(234,179,8,0.2); color: var(--yellow); }
+
+  /* Confirmations */
+  .confirms { display: flex; gap: 2px; align-items: center; }
+  .confirm-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .confirm-dot.on { background: var(--green); }
+  .confirm-dot.off { background: var(--surface2); }
+  .confirms .count { margin-left: 4px; font-size: 11px; color: var(--text2); }
+
+  /* Transition Matrix */
+  .matrix-section { margin-top: 20px; }
+  .matrix-section h3 { font-size: 14px; margin-bottom: 10px; color: var(--text2); }
+
+  /* Active Signals Panel */
+  .signals-panel { background: var(--surface); border: 1px solid var(--green); border-radius: 8px; padding: 16px; margin-bottom: 20px; }
+  .signals-panel h3 { color: var(--green); font-size: 14px; margin-bottom: 12px; }
+  .signal-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(42,42,62,0.5); }
+  .signal-row:last-child { border-bottom: none; }
+
+  /* Comparison Table */
+  .comparison { margin-top: 24px; }
+  .comparison h3 { font-size: 16px; margin-bottom: 12px; }
+  .comp-table { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 8px; overflow: hidden; }
+  .comp-table th { background: var(--surface2); padding: 10px 12px; text-align: left; color: var(--text2); font-size: 11px; text-transform: uppercase; }
+  .comp-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  .comp-table .winner { color: var(--green); font-weight: 600; }
+  .comp-table .loser { color: var(--red); }
+
+  /* Regime Legend */
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text2); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+  /* Footer */
+  footer { text-align: center; padding: 20px 0; color: var(--text2); font-size: 11px; border-top: 1px solid var(--border); margin-top: 24px; }
+
+  /* Loading */
+  .loading { text-align: center; padding: 60px 20px; color: var(--text2); }
+  .loading .spinner { display: inline-block; width: 40px; height: 40px; border: 3px solid var(--surface2); border-top-color: var(--blue); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 12px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Returns */
+  .ret-pos { color: var(--green); }
+  .ret-neg { color: var(--red); }
+  .ret-flat { color: var(--text2); }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .regime-table { font-size: 11px; }
+    .regime-table th, .regime-table td { padding: 6px 5px; }
+    .overview { grid-template-columns: repeat(3, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>REGIME TERMINAL</h1>
+    <div class="subtitle">Hidden Markov Model — Gaussian Regime Detection Engine v1.0</div>
+    <div class="meta">
+      <span>Engine: <b>GaussianHMM (7 states)</b></span>
+      <span>Updated: <b id="last-update">Loading...</b></span>
+      <span>Markets: <b id="market-count">-</b></span>
+    </div>
+  </header>
+
+  <!-- Regime Legend -->
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background: var(--strong-bull)"></div> Strong Bull</div>
+    <div class="legend-item"><div class="legend-dot" style="background: var(--mild-bull)"></div> Mild Bull</div>
+    <div class="legend-item"><div class="legend-dot" style="background: var(--accum)"></div> Accumulation</div>
+    <div class="legend-item"><div class="legend-dot" style="background: var(--neutral)"></div> Chop/Neutral</div>
+    <div class="legend-item"><div class="legend-dot" style="background: var(--mild-bear)"></div> Mild Bear</div>
+    <div class="legend-item"><div class="legend-dot" style="background: var(--strong-bear)"></div> Strong Bear</div>
+    <div class="legend-item"><div class="legend-dot" style="background: var(--crash)"></div> Crash</div>
+  </div>
+
+  <!-- Overview Stats -->
+  <div class="overview" id="overview">
+    <div class="stat-card"><div class="label">Total Scanned</div><div class="value" id="stat-total">-</div></div>
+    <div class="stat-card"><div class="label">Bullish</div><div class="value ret-pos" id="stat-bull">-</div></div>
+    <div class="stat-card"><div class="label">Bearish</div><div class="value ret-neg" id="stat-bear">-</div></div>
+    <div class="stat-card"><div class="label">Neutral</div><div class="value" id="stat-neutral" style="color:var(--gray)">-</div></div>
+    <div class="stat-card"><div class="label">Active Signals</div><div class="value" id="stat-signals" style="color:var(--purple)">-</div></div>
+    <div class="stat-card"><div class="label">Scan Time</div><div class="value" id="stat-time" style="color:var(--text2);font-size:18px">-</div></div>
+  </div>
+
+  <!-- Active Signals -->
+  <div class="signals-panel" id="signals-panel" style="display:none">
+    <h3>⚡ Active Regime Signals (Confirmed + 7/8 Confirmations)</h3>
+    <div id="signals-list"></div>
+  </div>
+
+  <!-- Market Categories -->
+  <div id="categories"></div>
+
+  <!-- ML Comparison -->
+  <div class="comparison" id="comparison">
+    <h3>ML Model Comparison: HMM vs Current Systems</h3>
+    <table class="comp-table">
+      <thead>
+        <tr>
+          <th>Feature</th>
+          <th>HMM Regime Terminal</th>
+          <th>KIMI ML Ranker</th>
+          <th>Alpha Engine ML</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Algorithm</td><td class="winner">Gaussian HMM (7 states)</td><td>Random Forest (200 trees)</td><td>Random Forest (200 trees)</td></tr>
+        <tr><td>Training Data</td><td class="winner">17,000+ price observations</td><td class="loser">0/50 trade outcomes</td><td class="loser">2/50 trade outcomes</td></tr>
+        <tr><td>Can Train Now?</td><td class="winner">YES — trains on market data</td><td class="loser">NO — chicken-and-egg</td><td class="loser">NO — insufficient picks</td></tr>
+        <tr><td>Approach</td><td class="winner">Probabilistic regime detection</td><td>Post-hoc signal scoring</td><td>Post-hoc signal scoring</td></tr>
+        <tr><td>Features</td><td>5 (return, vol, volume, momentum×2)</td><td>14 (mixed categories)</td><td>18 (mixed indicators)</td></tr>
+        <tr><td>Adaptation</td><td class="winner">Retrains every scan on latest data</td><td class="loser">Retrains every 25 picks</td><td class="loser">Retrains every 25 picks</td></tr>
+        <tr><td>Regime Awareness</td><td class="winner">Core feature (7 states)</td><td class="loser">None (single ADX check)</td><td class="loser">None (single ADX check)</td></tr>
+        <tr><td>Confidence</td><td class="winner">Gaussian posterior probability</td><td>RF class probability</td><td>RF class probability</td></tr>
+        <tr><td>Walk-Forward</td><td class="winner">Built-in (365d train / 30d test)</td><td class="loser">No (5-fold CV only)</td><td class="loser">No (5-fold CV only)</td></tr>
+        <tr><td>Transaction Costs</td><td class="winner">Modeled (10bps + 5bps slippage)</td><td class="loser">Not modeled</td><td class="loser">Not modeled</td></tr>
+        <tr><td>Markets</td><td class="winner">Crypto + Meme + Forex + Stocks + Penny</td><td>Crypto + Forex (limited)</td><td>Crypto + Forex + Equity</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <footer>
+    Regime Terminal v1.0.0 — Gaussian HMM Regime Detection | Inspired by Renaissance Technologies<br>
+    <span style="color:var(--text2)">Part of FindTorontoEvents Trading Infrastructure | Not financial advice</span>
+  </footer>
+</div>
+
+<script>
+const DATA_URL = 'data/regime_state.json';
+const GH_DATA_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/regime_terminal/data/regime_state.json';
+
+const REGIME_CSS = {
+  'Crash': 'Crash', 'Strong Bear': 'Strong-Bear', 'Mild Bear': 'Mild-Bear',
+  'Chop/Neutral': 'Chop-Neutral', 'Accumulation': 'Accumulation',
+  'Mild Bull': 'Mild-Bull', 'Strong Bull': 'Strong-Bull'
+};
+
+async function loadData() {
+  let data = null;
+  for (const url of [DATA_URL, GH_DATA_URL]) {
+    try {
+      const r = await fetch(url + '?t=' + Date.now());
+      if (r.ok) { data = await r.json(); break; }
+    } catch(e) { continue; }
+  }
+  if (!data) {
+    document.getElementById('categories').innerHTML =
+      '<div class="loading">No data available yet. Waiting for first scan...</div>';
+    return;
+  }
+  renderDashboard(data);
+}
+
+function renderDashboard(data) {
+  // Meta
+  document.getElementById('last-update').textContent = new Date(data.generated_at).toLocaleString();
+  document.getElementById('market-count').textContent = data.market_overview.total_scanned;
+  document.getElementById('stat-total').textContent = data.market_overview.total_scanned;
+  document.getElementById('stat-bull').textContent = data.market_overview.bull_count;
+  document.getElementById('stat-bear').textContent = data.market_overview.bear_count;
+  document.getElementById('stat-neutral').textContent = data.market_overview.neutral_count;
+  document.getElementById('stat-signals').textContent = data.signals.length;
+  document.getElementById('stat-time').textContent = data.elapsed_seconds + 's';
+
+  // Active Signals
+  if (data.signals && data.signals.length > 0) {
+    const panel = document.getElementById('signals-panel');
+    panel.style.display = 'block';
+    const list = document.getElementById('signals-list');
+    list.innerHTML = data.signals.map(s => `
+      <div class="signal-row">
+        <span class="signal signal-${s.signal}">${s.signal}</span>
+        <span class="ticker" style="font-weight:700;min-width:100px">${s.ticker}</span>
+        <span class="regime-badge regime-${REGIME_CSS[s.regime] || 'Chop-Neutral'}">
+          <span class="dot"></span>${s.regime}
+        </span>
+        <span style="color:var(--text2)">Conf: ${(s.confidence * 100).toFixed(0)}%</span>
+        <span style="color:var(--text2)">Leverage: ${s.leverage}x</span>
+        <span style="color:var(--text2)">${s.confirmations}/8 confirms</span>
+        <span style="color:var(--text2)">$${s.price?.toLocaleString()}</span>
+      </div>
+    `).join('');
+  }
+
+  // Categories
+  const cats = document.getElementById('categories');
+  cats.innerHTML = '';
+  const catNames = { crypto: 'Crypto (Large Cap)', meme: 'Meme Coins', forex: 'Forex Majors', stocks: 'Stocks (Large Cap)', penny: 'Penny / Growth' };
+
+  for (const [cat, tickers] of Object.entries(data.regimes)) {
+    const entries = Object.entries(tickers);
+    if (entries.length === 0) continue;
+
+    const section = document.createElement('div');
+    section.className = 'category';
+    section.innerHTML = `
+      <div class="category-header">
+        <h2>${catNames[cat] || cat}</h2>
+        <span class="badge">${entries.length} tickers</span>
+      </div>
+      <table class="regime-table">
+        <thead><tr>
+          <th>Ticker</th><th>Price</th><th>Regime</th><th>Confidence</th>
+          <th>Signal</th><th>Confirms</th><th>RSI</th><th>Next Likely</th>
+          <th>1D</th><th>7D</th><th>30D</th>
+        </tr></thead>
+        <tbody>
+          ${entries.map(([ticker, r]) => {
+            const regCss = REGIME_CSS[r.regime] || 'Chop-Neutral';
+            const confPct = (r.confidence * 100).toFixed(0);
+            const confColor = r.confidence > 0.7 ? 'var(--green)' : r.confidence > 0.4 ? 'var(--yellow)' : 'var(--red)';
+            const confirms = r.confirmations || 0;
+            const confirmDots = Array.from({length: 8}, (_, i) => `<span class="confirm-dot ${i < confirms ? 'on' : 'off'}"></span>`).join('');
+            const retClass = v => v > 0 ? 'ret-pos' : v < 0 ? 'ret-neg' : 'ret-flat';
+            const retFmt = v => v != null ? (v > 0 ? '+' : '') + v.toFixed(1) + '%' : '-';
+            const ret = r.returns || {};
+            return `<tr>
+              <td class="ticker">${ticker}</td>
+              <td class="price">$${r.price?.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: r.price > 100 ? 2 : 4})}</td>
+              <td><span class="regime-badge regime-${regCss}"><span class="dot"></span>${r.regime}</span></td>
+              <td><div class="conf-bar">
+                <div class="conf-track"><div class="conf-fill" style="width:${confPct}%;background:${confColor}"></div></div>
+                <span class="conf-text" style="color:${confColor}">${confPct}%</span>
+              </div></td>
+              <td><span class="signal signal-${r.signal}">${r.signal}</span></td>
+              <td><div class="confirms">${confirmDots}<span class="count">${confirms}/8</span></div></td>
+              <td style="color:${r.rsi > 70 ? 'var(--red)' : r.rsi < 30 ? 'var(--green)' : 'var(--text2)'}">${r.rsi?.toFixed(0) || '-'}</td>
+              <td style="color:var(--text2);font-size:11px">${r.most_likely_next || '-'}</td>
+              <td class="${retClass(ret['1d'])}">${retFmt(ret['1d'])}</td>
+              <td class="${retClass(ret['7d'])}">${retFmt(ret['7d'])}</td>
+              <td class="${retClass(ret['30d'])}">${retFmt(ret['30d'])}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+    cats.appendChild(section);
+  }
+}
+
+loadData();
+setInterval(loadData, 5 * 60 * 1000); // Refresh every 5 min
+</script>
+</body>
+</html>

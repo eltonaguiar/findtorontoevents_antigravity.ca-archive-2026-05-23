@@ -1,0 +1,66 @@
+name: Regime Terminal — HMM Live Scanner
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'   # Every 30 minutes
+  workflow_dispatch:          # Manual trigger
+  push:
+    paths:
+      - 'regime_terminal/**'
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  regime-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install hmmlearn scikit-learn yfinance pandas numpy scipy joblib
+
+      - name: Run Regime Terminal scanner
+        run: |
+          echo "========================================"
+          echo "  REGIME TERMINAL v1.0.0"
+          echo "  Gaussian HMM | 7 Regimes | 5 Markets"
+          echo "  $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "========================================"
+          python -m regime_terminal.live_regime
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+
+      - name: Commit regime state data
+        run: |
+          git config user.name "Regime Terminal Bot"
+          git config user.email "regime-bot@findtorontoevents.ca"
+          git add regime_terminal/data/regime_state.json regime_terminal/data/active_signals.json || true
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Regime Terminal scan: $(date -u '+%Y-%m-%d %H:%M UTC')"
+            git pull --rebase origin main || true
+            git push origin main
+          fi
+
+      - name: Deploy dashboard to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./regime_terminal
+          destination_dir: regime
+          keep_files: true

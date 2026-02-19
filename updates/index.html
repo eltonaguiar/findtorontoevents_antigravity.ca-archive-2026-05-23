@@ -464,6 +464,91 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 19, 2026 — Regime Terminal v1.0 + ML Status Report -->
+    <div class="update-entry" style="--dot-color: #a855f7;" data-tags="regime-terminal,hmm,machine-learning,gaussian,trading,crypto,forex,stocks,penny-stocks,meme-coins" data-category="trading" data-types="feature,milestone">
+      <div class="update-date">Feb 19, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Regime Terminal v1.0 — Hidden Markov Model + ML Status Audit
+      </div>
+      <div class="update-body">
+        <h4>New System: Regime Terminal &mdash; Gaussian HMM Regime Detection</h4>
+        <p>Built a complete <strong>Hidden Markov Model</strong> regime detection engine inspired by Renaissance Technologies. Uses <strong>Gaussian distributions</strong> to classify 43 markets across 5 asset classes into 7 hidden regimes. This solves the critical chicken-and-egg problem where our ML rankers couldn't train (needed 50+ trade outcomes, but no signals were generating).</p>
+
+        <table>
+          <tr><th>Component</th><th>Description</th></tr>
+          <tr><td><code>hmm_engine.py</code></td><td>GaussianHMM (7 states, full covariance) &mdash; 5 features: log return, volatility, volume change, 5d &amp; 20d momentum. Trains on 17,000+ price observations. Multiple random restarts to avoid local optima.</td></tr>
+          <tr><td><code>data_loader.py</code></td><td>Multi-market fetcher: 10 crypto, 6 meme coins, 7 forex, 10 stocks, 10 penny/growth &mdash; 43 tickers total via yfinance.</td></tr>
+          <tr><td><code>backtester.py</code></td><td>Walk-forward validation (365d train / 30d test). Regime-based positioning with confidence-scaled leverage. Transaction costs (10bps) + slippage (5bps) modeled.</td></tr>
+          <tr><td><code>live_regime.py</code></td><td>Main scanner. Trains HMM per ticker, classifies regime, generates signals with 8-point confirmation + 3-bar hysteresis.</td></tr>
+          <tr><td><code>index.html</code></td><td>Real-time dashboard: regime badges, confidence bars, transition probabilities, ML comparison table.</td></tr>
+        </table>
+
+        <h4>7 Market Regimes (Gaussian Distributions)</h4>
+        <table>
+          <tr><th>Regime</th><th>Action</th><th>Leverage</th></tr>
+          <tr><td style="color:#16a34a">&#9650;&#9650; Strong Bull</td><td>Aggressive Long</td><td>2.5x</td></tr>
+          <tr><td style="color:#22c55e">&#9650; Mild Bull</td><td>Moderate Long</td><td>1.5x</td></tr>
+          <tr><td style="color:#3b82f6">&#9670; Accumulation</td><td>Small Long</td><td>0.75x</td></tr>
+          <tr><td style="color:#6b7280">&#8212; Chop/Neutral</td><td>Cash (sit on hands)</td><td>0x</td></tr>
+          <tr><td style="color:#f97316">&#9660; Mild Bear</td><td>Small Short/Hedge</td><td>-0.5x</td></tr>
+          <tr><td style="color:#ef4444">&#9660;&#9660; Strong Bear</td><td>Moderate Short</td><td>-1.5x</td></tr>
+          <tr><td style="color:#dc2626">&#9760; Crash</td><td>Aggressive Short</td><td>-2.0x</td></tr>
+        </table>
+
+        <h4>ML Status Audit &mdash; All Trading Dashboards</h4>
+        <p>Comprehensive review of every ML-powered system and where they stand:</p>
+
+        <table>
+          <tr><th>System</th><th>ML Model</th><th>Training Status</th><th>Signals</th><th>Grade</th></tr>
+          <tr><td><strong>Regime Terminal</strong> (NEW)</td><td>Gaussian HMM (7 states)</td><td style="color:#22c55e">&#10003; Trains on 17K+ price points &mdash; no trade data needed</td><td style="color:#22c55e">Generating</td><td style="color:#22c55e"><strong>A</strong></td></tr>
+          <tr><td><strong>KIMI v11.2</strong></td><td>Random Forest (200 trees)</td><td style="color:#ef4444">0/50 picks &mdash; HEURISTIC mode (chicken-and-egg)</td><td style="color:#ef4444">0 live signals</td><td style="color:#ef4444"><strong>D+</strong></td></tr>
+          <tr><td><strong>Alpha Engine</strong></td><td>Random Forest (200 trees)</td><td style="color:#f97316">2/50 picks &mdash; insufficient data</td><td style="color:#f97316">2 closed picks</td><td style="color:#f97316"><strong>C</strong></td></tr>
+          <tr><td><strong>Pine Script v4.0</strong></td><td>None (indicator-based)</td><td style="color:#6b7280">N/A &mdash; 14 rule-based strategies</td><td style="color:#22c55e">Working (TradingView)</td><td style="color:#3b82f6"><strong>B-</strong></td></tr>
+        </table>
+
+        <h4>HMM vs Current ML &mdash; Detailed Comparison</h4>
+        <table>
+          <tr><th>Dimension</th><th>HMM Regime Terminal</th><th>KIMI/Alpha RF Ranker</th></tr>
+          <tr><td>Training data</td><td style="color:#22c55e">17,000+ price observations (always available)</td><td style="color:#ef4444">Needs 50+ trade outcomes (currently 0-2)</td></tr>
+          <tr><td>Can train now?</td><td style="color:#22c55e"><strong>YES</strong></td><td style="color:#ef4444"><strong>NO</strong> &mdash; chicken-and-egg problem</td></tr>
+          <tr><td>Approach</td><td>Probabilistic regime detection (Gaussian)</td><td>Post-hoc signal scoring</td></tr>
+          <tr><td>Adaptation</td><td style="color:#22c55e">Retrains every 30-min scan</td><td style="color:#ef4444">Retrains every 25 picks (may take months)</td></tr>
+          <tr><td>Walk-forward</td><td style="color:#22c55e">Built-in (365d train / 30d out-of-sample test)</td><td style="color:#ef4444">5-fold CV only (no true OOS)</td></tr>
+          <tr><td>Transaction costs</td><td style="color:#22c55e">Modeled (10bps + 5bps slippage)</td><td style="color:#ef4444">Not modeled</td></tr>
+          <tr><td>Regime awareness</td><td style="color:#22c55e">Core feature (7 states)</td><td style="color:#ef4444">None (single ADX check)</td></tr>
+          <tr><td>Markets</td><td>Crypto + Meme + Forex + Stocks + Penny (43)</td><td>Crypto + Forex (limited)</td></tr>
+        </table>
+
+        <h4>Dashboard Links</h4>
+        <table>
+          <tr><th>Dashboard</th><th>URL</th><th>Status</th></tr>
+          <tr><td>Regime Terminal (GitHub Pages)</td><td><code>eltonaguiar.github.io/.../regime/</code></td><td style="color:#22c55e">NEW &mdash; Deploying</td></tr>
+          <tr><td>KIMI Rise of the Claw</td><td><code>findtorontoevents.ca/riseoftheclaw.html</code></td><td style="color:#f97316">91 algos, 0 signals generating</td></tr>
+          <tr><td>Alpha Engine Premium</td><td><code>eltonaguiar.github.io/.../alpha/</code></td><td style="color:#f97316">120 strategies, 2 closed picks</td></tr>
+          <tr><td>Pine Script v4.0</td><td><code>TradingView (manual paste)</code></td><td style="color:#22c55e">14 strategies active</td></tr>
+        </table>
+
+        <h4>What This Changes</h4>
+        <ul>
+          <li><strong>Solves chicken-and-egg:</strong> HMM trains on market prices, not trade outcomes. No waiting for 50 picks.</li>
+          <li><strong>Regime routing:</strong> KIMI &amp; Alpha Engine can now read <code>regime_state.json</code> to only fire strategies that match the current regime.</li>
+          <li><strong>Gaussian confidence:</strong> Each regime has a posterior probability (odds calculation), not just binary yes/no.</li>
+          <li><strong>Walk-forward proof:</strong> Every backtest result is out-of-sample &mdash; model never sees test data during training.</li>
+          <li><strong>5 asset classes:</strong> First system covering crypto, meme coins, forex, stocks, AND penny stocks simultaneously.</li>
+        </ul>
+
+        <h4>Architecture</h4>
+        <pre><code>GitHub Actions (every 30 min)
+  &#8594; data_loader.py fetches 43 tickers (yfinance)
+  &#8594; hmm_engine.py trains Gaussian HMM per ticker (7 regimes)
+  &#8594; live_regime.py classifies current regime + 8 confirmations
+  &#8594; regime_state.json + active_signals.json
+  &#8594; Dashboard deployed to GitHub Pages
+  &#8594; KIMI + Alpha Engine consume regime_state.json</code></pre>
+      </div>
+    </div>
+
     <!-- Feb 19, 2026 — MS2 Auto-Play Fix + MS3 Queue Fix -->
     <div class="update-entry" style="--dot-color: #ef4444;" data-tags="movieshows2,movieshows3,autoplay,queue,bugfix" data-category="streaming" data-types="bugfix,improvement">
       <div class="update-date">Feb 19, 2026</div>
