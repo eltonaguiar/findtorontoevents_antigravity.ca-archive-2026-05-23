@@ -11,7 +11,7 @@ function getDbConnection()
 
     if (strpos($serverHost, 'torontoevent.net') !== false) {
         // GoDaddy
-        $dbname   = 'ejaguiar1_movieshows';
+        $dbname   = 'ejaguiar1_tvmoviestrailers';
         $username = 'admin';
         $password = '3ADDzY*stB6Qd#$!l1%IIKYuHVRCCupl';
     } else {

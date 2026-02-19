@@ -7,11 +7,11 @@ $host = 'localhost';
 $serverHost = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'unknown';
 echo "Server: $serverHost\n";
 
-// Try GoDaddy credentials
+// Try credential combos for ejaguiar1_tvmoviestrailers
 $configs = array(
-    array('ejaguiar1_movieshows', 'admin', '3ADDzY*stB6Qd#$!l1%IIKYuHVRCCupl'),
+    array('ejaguiar1_tvmoviestrailers', 'admin', '3ADDzY*stB6Qd#$!l1%IIKYuHVRCCupl'),
     array('ejaguiar1_tvmoviestrailers', 'ejaguiar1_tvmoviestrailers', 'tvmoviestrailers'),
-    array('ejaguiar1_movieshows', 'ejaguiar1_movieshows', '3ADDzY*stB6Qd#$!l1%IIKYuHVRCCupl'),
+    array('ejaguiar1_tvmoviestrailers', 'ejaguiar1_tvmoviestrailers', '3ADDzY*stB6Qd#$!l1%IIKYuHVRCCupl'),
 );
 
 foreach ($configs as $i => $cfg) {
