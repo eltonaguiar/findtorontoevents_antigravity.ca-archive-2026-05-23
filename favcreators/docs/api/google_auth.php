@@ -17,11 +17,6 @@ if ($client_id === false || $client_id === null) {
     $client_id = '';
 }
 
-// Redirect through GitHub Pages to bypass 50webs mod_security (blocks OAuth params).
-// IMPORTANT: Register this in Google Console as Authorized Redirect URI:
-//   https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/oauth_return.html
-$redirect_uri = 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/oauth_return.html';
-
 // Detect current domain so the landing page knows where to POST back
 $current_host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'findtorontoevents.ca';
 $allowed_hosts = array('findtorontoevents.ca', 'torontoevent.net', 'tdotevent.ca', 'www.findtorontoevents.ca', 'www.torontoevent.net', 'www.tdotevent.ca');
@@ -34,6 +29,16 @@ $return_to = preg_replace('/[^a-zA-Z0-9\/\-_.]/', '', $return_to);
 if ($return_to === '' || !isset($return_to[0]) || $return_to[0] !== '/') {
     $return_to = '/fc/';
 }
+
+// Static HTML landing page on the SAME 50webs host.
+// Atomicorp mod_security rule 340162 blocks PHP files that receive URL-containing
+// query params (Google sends scope=https://www.googleapis.com/... which triggers
+// "Remote File Injection" detection). Static HTML files are NOT inspected by this rule.
+// The HTML page extracts ONLY code+state, then form-POSTs them to google_callback.php.
+// FIXED URI — one Google Console registration covers all domains.
+// IMPORTANT: Register in Google Console as Authorized Redirect URI:
+//   https://findtorontoevents.ca/fc/oauth.html
+$redirect_uri = 'https://findtorontoevents.ca/fc/oauth.html';
 
 $params = array(
     'client_id' => $client_id,

@@ -35,6 +35,7 @@ jobs:
               "favcreators/docs/api/.htaccess": "findtorontoevents.ca/fc/api/.htaccess",
               "favcreators/docs/api/google_auth.php": "findtorontoevents.ca/fc/api/google_auth.php",
               "favcreators/docs/api/google_callback.php": "findtorontoevents.ca/fc/api/google_callback.php",
+              "favcreators/docs/oauth.html": "findtorontoevents.ca/fc/oauth.html",
           }
 
           print(f"Connecting to {host} (50webs)...")
@@ -61,6 +62,7 @@ jobs:
               "favcreators/docs/api/.htaccess": "tdotevent.ca/fc/api/.htaccess",
               "favcreators/docs/api/google_auth.php": "tdotevent.ca/fc/api/google_auth.php",
               "favcreators/docs/api/google_callback.php": "tdotevent.ca/fc/api/google_callback.php",
+              "favcreators/docs/oauth.html": "tdotevent.ca/fc/oauth.html",
           }
           for local, remote in tdote_files.items():
               parts = remote.split("/")
@@ -100,6 +102,7 @@ jobs:
               "favcreators/docs/api/.htaccess": "fc/api/.htaccess",
               "favcreators/docs/api/google_auth.php": "fc/api/google_auth.php",
               "favcreators/docs/api/google_callback.php": "fc/api/google_callback.php",
+              "favcreators/docs/oauth.html": "fc/oauth.html",
           }
 
           print(f"Connecting to {host} (GoDaddy)...")
@@ -130,7 +133,10 @@ jobs:
           for URL in \
             "https://findtorontoevents.ca/fc/api/google_auth.php" \
             "https://torontoevent.net/fc/api/google_auth.php" \
-            "https://tdotevent.ca/fc/api/google_auth.php"; do
+            "https://tdotevent.ca/fc/api/google_auth.php" \
+            "https://findtorontoevents.ca/fc/oauth.html" \
+            "https://torontoevent.net/fc/oauth.html" \
+            "https://tdotevent.ca/fc/oauth.html"; do
             STATUS=$(curl -o /dev/null -s -w "%{http_code}" --max-time 10 "$URL" || echo "000")
             echo "$URL → HTTP $STATUS"
           done

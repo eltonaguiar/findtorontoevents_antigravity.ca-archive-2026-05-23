@@ -33,8 +33,8 @@ if (($client_secret === false || $client_secret === null || $client_secret === '
 if ($client_secret === false || $client_secret === null) {
     $client_secret = '';
 }
-// Must match what google_auth.php sent (GitHub Pages landing page).
-$redirect_uri = 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/oauth_return.html';
+// Must match what google_auth.php sent (static HTML landing on 50webs).
+$redirect_uri = 'https://findtorontoevents.ca/fc/oauth.html';
 
 // Detect current domain for redirects
 $current_host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'findtorontoevents.ca';
