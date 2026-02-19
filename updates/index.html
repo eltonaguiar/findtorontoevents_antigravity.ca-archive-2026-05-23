@@ -549,6 +549,45 @@
       </div>
     </div>
 
+    <!-- Feb 19, 2026 — Complete ML Infrastructure Audit -->
+    <div class="update-entry" style="--dot-color: #f97316;" data-tags="machine-learning,ml-ranker,challenge,battle-arena,random-forest,hmm,audit" data-category="trading" data-types="improvement,analysis">
+      <div class="update-date">Feb 19, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-improvement">Audit</span>
+        Complete ML Infrastructure Audit &mdash; 9 Systems, 3 Rankers, 5 Challenge Engines
+      </div>
+      <div class="update-body">
+        <h4>Full Inventory of Every ML &amp; Challenge System</h4>
+        <p>Deep audit of all machine learning models, challenge/battle systems, and signal rankers across the entire trading infrastructure. Found <strong>3 ML rankers</strong> (all Random Forest, all stuck in heuristic mode) and <strong>5 challenge engines</strong> (all rule-based, no ML).</p>
+
+        <table>
+          <tr><th>System</th><th>File</th><th>ML Algorithm</th><th>Training Status</th><th>Grade</th></tr>
+          <tr><td>HMM Regime Terminal</td><td><code>regime_terminal/hmm_engine.py</code></td><td style="color:#22c55e">GaussianHMM (7 states)</td><td style="color:#22c55e">LIVE &mdash; 36 markets, 17K+ pts</td><td style="color:#22c55e"><strong>A</strong></td></tr>
+          <tr><td>KIMI ML Ranker</td><td><code>KIMI_RISEOFTHECLAW/ml_signal_ranker.py</code></td><td>Random Forest (14 feat)</td><td style="color:#ef4444">Heuristic (0/50 picks)</td><td style="color:#ef4444"><strong>F</strong></td></tr>
+          <tr><td>KIMI Feb17 ML Ranker</td><td><code>KIMI_FEB172026/ml_signal_ranker.py</code></td><td>RF + Gradient Boost (24 feat)</td><td style="color:#ef4444">Dead (no model found)</td><td style="color:#ef4444"><strong>F</strong></td></tr>
+          <tr><td>Alpha Engine ML Ranker</td><td><code>alpha_engine/ml_ranker.py</code></td><td>RF Pipeline (18 feat)</td><td style="color:#f97316">Heuristic (2/50 picks)</td><td style="color:#f97316"><strong>D</strong></td></tr>
+          <tr><td>Battle Arena</td><td><code>KIMI_FEB172026/battle_arena.py</code></td><td style="color:#6b7280">None (simulation)</td><td style="color:#6b7280">Template only</td><td style="color:#6b7280">N/A</td></tr>
+          <tr><td>Challenge V2</td><td><code>alpha_engine/challenge_v2.py</code></td><td style="color:#6b7280">None (8 rules)</td><td style="color:#f97316">Round 2 (5 picks)</td><td style="color:#f97316">C-</td></tr>
+          <tr><td>Challenge V3</td><td><code>alpha_engine/challenge_v3.py</code></td><td style="color:#6b7280">None (6 strats&times;3 TF)</td><td style="color:#f97316">Round 3 (15 picks)</td><td style="color:#f97316">C</td></tr>
+          <tr><td>2-Hour Challenge</td><td><code>2hour_challenge.py</code></td><td style="color:#6b7280">None (4 async)</td><td style="color:#ef4444">Dead template</td><td style="color:#ef4444">F</td></tr>
+          <tr><td>Real 2hr Challenge</td><td><code>real_2hour_challenge.py</code></td><td style="color:#6b7280">None (Binance)</td><td style="color:#f97316">Offline</td><td style="color:#f97316">C-</td></tr>
+        </table>
+
+        <h4>Critical Finding: Broken ML Data Pipeline</h4>
+        <p>Challenge systems generate picks but <strong>don't feed results back to ML rankers</strong>. All 3 RF models need 50+ closed picks to train. None have reached threshold.</p>
+        <pre><code>Challenge V2/V3 &#8594; Signals &#8594; [BROKEN] &#8594; ML Ranker training
+  No closed pick history accumulates &#8594; All 3 rankers stuck in heuristic mode</code></pre>
+
+        <h4>Why HMM Solves This</h4>
+        <ul>
+          <li><strong>Gaussian distributions calculate odds:</strong> Each regime has posterior probability (e.g., BTC: 99.99% Chop/Neutral)</li>
+          <li><strong>Detects hidden regimes:</strong> 7 states from Crash to Strong Bull</li>
+          <li><strong>No trade data needed:</strong> Trains on 17K+ price observations, not outcomes</li>
+          <li><strong>First scan:</strong> 36 markets in 87s. 4 bullish (SOL, XRP, SHIB, TSLA), 20 bearish, 12 neutral</li>
+        </ul>
+      </div>
+    </div>
+
     <!-- Feb 19, 2026 — MS2 Auto-Play Fix + MS3 Queue Fix -->
     <div class="update-entry" style="--dot-color: #ef4444;" data-tags="movieshows2,movieshows3,autoplay,queue,bugfix" data-category="streaming" data-types="bugfix,improvement">
       <div class="update-date">Feb 19, 2026</div>

@@ -11,7 +11,6 @@ concurrency:
 
 permissions:
   contents: write
-  pages: write
 
 jobs:
   regime-scan:
@@ -65,11 +64,3 @@ jobs:
               git diff --cached --quiet || git commit -m "Regime Terminal scan: $(date -u '+%Y-%m-%d %H:%M UTC')"
             done
           fi
-
-      - name: Deploy dashboard to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v3
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./regime_terminal
-          destination_dir: regime
-          keep_files: true

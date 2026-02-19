@@ -20,6 +20,8 @@ on:
       - 'updates/unified-dashboard.html'
       - 'live-monitor/goldmine-alerts.html'
       - 'findforex2/portfolio/index.html'
+      - 'regime_terminal/index.html'
+      - 'regime_terminal/data/**'
       - '.github/workflows/deploy-riseoftheclaw.yml'
 
 # Required permissions for GitHub Pages deployment
@@ -101,6 +103,12 @@ jobs:
           for f in premium_signals.json active_picks.json closed_picks.json strategy_performance.json; do
             [ -f "ALPHA_ENGINE/data/$f" ] && cp "ALPHA_ENGINE/data/$f" "_site/alpha/data/$f"
           done
+
+          # Regime Terminal (HMM Regime Detection)
+          mkdir -p _site/regime/data
+          cp regime_terminal/index.html _site/regime/index.html
+          [ -f regime_terminal/data/regime_state.json ] && cp regime_terminal/data/regime_state.json _site/regime/data/regime_state.json
+          [ -f regime_terminal/data/active_signals.json ] && cp regime_terminal/data/active_signals.json _site/regime/data/active_signals.json
 
           # Wired-up trading dashboards (all fetch from GitHub raw JSON)
           cp pair-fingerprints.html _site/pair-fingerprints.html
