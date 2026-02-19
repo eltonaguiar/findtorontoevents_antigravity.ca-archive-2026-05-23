@@ -464,6 +464,33 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 19, 2026 — MS2 Auto-Play Fix + MS3 Queue Fix -->
+    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="movieshows2,movieshows3,autoplay,queue,bugfix" data-category="streaming" data-types="bugfix,improvement">
+      <div class="update-date">Feb 19, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-bugfix">Fix</span>
+        MS2 Auto-Play Rewrite + MS3 Queue Playback Fix
+      </div>
+      <div class="update-body">
+        <h4>MS2 &mdash; Auto-Play Rewritten</h4>
+        <p>Completely redesigned the freestyle and Top 50 auto-play system based on user testing feedback:</p>
+        <table>
+          <tr><th>Before (broken)</th><th>After (fixed)</th></tr>
+          <tr><td>Relied on video-end detection &mdash; user scrolled away before video ended, saw regular feed</td><td>All remaining videos injected into the feed <strong>immediately</strong> when you say "yes"</td></tr>
+          <tr><td>Top 50 prompt said "Keep playing from In Theaters"</td><td>Now correctly says "Keep playing Top 50 (In Theaters)?"</td></tr>
+          <tr><td>One video at a time via end-listeners</td><td>Batch inject: first video plays, rest appear below &mdash; just scroll to play</td></tr>
+        </table>
+
+        <h4>MS3 &mdash; Queue Playback Fixes</h4>
+        <p>Fixed several bugs that caused queued shows to "sit there" without playing:</p>
+        <ul>
+          <li><strong>Play from Queue didn't remove item:</strong> After tapping Play in the queue panel, the movie played but stayed in the queue (stale count, potential double-play). Now properly spliced and count updated.</li>
+          <li><strong>No trailer check in scroll interception:</strong> Queue items without a <code>trailer_id</code> could pass the filter and create "No Trailer Yet" cards. Now requires <code>trailer_id</code>.</li>
+          <li><strong>Silent failures:</strong> Any error during card swap silently killed the observer callback. Added try-catch with console logging for debugging.</li>
+        </ul>
+      </div>
+    </div>
+
     <!-- Feb 19, 2026 — MS2 v1.5: Auto-Play + Box Office Fix + MS1 Toast -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="movieshows2,movieshows1,autoplay,freestyle,top50,box-office,upgrade" data-category="streaming" data-types="feature,bugfix,improvement">
       <div class="update-date">Feb 19, 2026</div>
