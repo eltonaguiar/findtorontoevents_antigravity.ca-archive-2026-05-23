@@ -232,10 +232,11 @@
     }
 
     function setupVideoEndListener() {
+        // Handles motivation auto-play chain (video-end detection).
+        // Freestyle and Top 50 don't need this — they inject all cards at once.
         window.addEventListener('message', function(event) {
             if (!event.origin.includes('youtube.com')) return;
-            var anyActive = _motAutoPlayActive || _fsAutoPlayActive || _topAutoPlayActive;
-            if (!anyActive) return;
+            if (!_motAutoPlayActive) return;
             try {
                 var data = event.data;
                 if (typeof data === 'string') data = JSON.parse(data);
@@ -244,23 +245,10 @@
                 if (data.info && typeof data.info === 'object' && data.info.playerState === 0) ended = true;
                 if (ended && isCurrentSlideEnhancer()) {
                     var now = Date.now();
-                    // Route to the correct auto-play chain
-                    if (_motAutoPlayActive) {
-                        if (now - _motEndDebounce < 3000) return;
-                        _motEndDebounce = now;
-                        console.log('[MS2 Enhancer] Motivation video ended, playing next in 1.5s...');
-                        setTimeout(function() { playNextMotivation(); }, 1500);
-                    } else if (_fsAutoPlayActive) {
-                        if (now - _fsEndDebounce < 3000) return;
-                        _fsEndDebounce = now;
-                        console.log('[MS2 Enhancer] Freestyle video ended, playing next in 1.5s...');
-                        setTimeout(function() { playNextFreestyle(); }, 1500);
-                    } else if (_topAutoPlayActive) {
-                        if (now - _topEndDebounce < 3000) return;
-                        _topEndDebounce = now;
-                        console.log('[MS2 Enhancer] Top 50 video ended, playing next in 1.5s...');
-                        setTimeout(function() { playNextTop(); }, 1500);
-                    }
+                    if (now - _motEndDebounce < 3000) return;
+                    _motEndDebounce = now;
+                    console.log('[MS2 Enhancer] Motivation video ended, playing next in 1.5s...');
+                    setTimeout(function() { playNextMotivation(); }, 1500);
                 }
             } catch(e) {}
         });
@@ -311,47 +299,27 @@
                 queue.push({ id: item.id, title: item.title, channel: item._channel || 'YouTube' });
             }
         }
-        _fsQueue = queue;
-        _fsQueueIndex = 0;
-        _fsAutoPlayActive = true;
-        showFreestyleIndicator();
-        showMotToast('Auto-play ON \u2014 ' + _fsQueue.length + ' results queued');
-        console.log('[MS2 Enhancer] Freestyle auto-play enabled, ' + _fsQueue.length + ' videos queued');
-    }
-
-    function showFreestyleIndicator() {
-        var ind = document.getElementById('ms2-fs-indicator');
-        if (!ind) {
-            ind = document.createElement('div');
-            ind.id = 'ms2-fs-indicator';
-            document.body.appendChild(ind);
-        }
-        var remaining = _fsQueue.length - _fsQueueIndex;
-        var queryLabel = _fsLastQuery.length > 20 ? _fsLastQuery.substring(0, 20) + '...' : _fsLastQuery;
-        ind.innerHTML = '<span class="fs-ind-text">&ldquo;' + queryLabel + '&rdquo;: ' + remaining + ' remaining</span>' +
-            '<button class="fs-ind-stop" title="Stop auto-play">&#10005;</button>';
-        ind.querySelector('.fs-ind-stop').addEventListener('click', function() { cancelFreestyleAutoPlay(); });
-    }
-
-    function cancelFreestyleAutoPlay() {
-        _fsAutoPlayActive = false;
-        _fsQueue = [];
-        _fsQueueIndex = 0;
-        var ind = document.getElementById('ms2-fs-indicator');
-        if (ind) ind.remove();
-        console.log('[MS2 Enhancer] Freestyle auto-play cancelled');
-    }
-
-    function playNextFreestyle() {
-        if (!_fsAutoPlayActive || _fsQueueIndex >= _fsQueue.length) {
-            cancelFreestyleAutoPlay();
-            showMotToast('Search playlist complete!');
+        if (!queue.length) {
+            showMotToast('No more results to play');
             return;
         }
-        var next = _fsQueue[_fsQueueIndex];
-        _fsQueueIndex++;
-        showFreestyleIndicator();
-        playInFeed(next.id, next.title, next.channel, 'Freestyle');
+
+        _fsAutoPlayActive = true;
+
+        // Inject ALL remaining results as feed cards immediately.
+        // The first one uses playInFeed (scrolls + activates),
+        // the rest use injectFeedCard (just creates the card).
+        // scroll-fix.js activates iframes as user scrolls to them.
+        var first = queue[0];
+        playInFeed(first.id, first.title, first.channel, 'Freestyle');
+
+        for (var i = 1; i < queue.length; i++) {
+            injectFeedCard(queue[i].id, queue[i].title, queue[i].channel, 'Freestyle');
+        }
+
+        _fsAutoPlayActive = false; // No ongoing chain needed — all cards are in feed
+        showMotToast('Added ' + queue.length + ' videos to your feed \u2014 scroll to play');
+        console.log('[MS2 Enhancer] Freestyle: injected ' + queue.length + ' videos into feed');
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -370,7 +338,7 @@
         var banner = document.createElement('div');
         banner.id = 'ms2-top-prompt';
         banner.innerHTML =
-            '<div class="top-prompt-text">Keep playing from ' + _topLastSection + '?</div>' +
+            '<div class="top-prompt-text">Keep playing Top 50 (' + _topLastSection + ')?</div>' +
             '<div class="top-prompt-actions">' +
                 '<button class="top-prompt-yes">Yes, keep going!</button>' +
                 '<button class="top-prompt-no">No thanks</button>' +
@@ -398,46 +366,24 @@
                 queue.push(_topQueue[i]);
             }
         }
-        _topQueue = queue;
-        _topQueueIndex = 0;
-        _topAutoPlayActive = true;
-        showTopIndicator();
-        showMotToast('Auto-play ON \u2014 ' + _topQueue.length + ' titles queued');
-        console.log('[MS2 Enhancer] Top 50 auto-play enabled, ' + _topQueue.length + ' videos queued');
-    }
-
-    function showTopIndicator() {
-        var ind = document.getElementById('ms2-top-indicator');
-        if (!ind) {
-            ind = document.createElement('div');
-            ind.id = 'ms2-top-indicator';
-            document.body.appendChild(ind);
-        }
-        var remaining = _topQueue.length - _topQueueIndex;
-        ind.innerHTML = '<span class="top-ind-text">' + _topLastSection + ': ' + remaining + ' remaining</span>' +
-            '<button class="top-ind-stop" title="Stop auto-play">&#10005;</button>';
-        ind.querySelector('.top-ind-stop').addEventListener('click', function() { cancelTopAutoPlay(); });
-    }
-
-    function cancelTopAutoPlay() {
-        _topAutoPlayActive = false;
-        _topQueue = [];
-        _topQueueIndex = 0;
-        var ind = document.getElementById('ms2-top-indicator');
-        if (ind) ind.remove();
-        console.log('[MS2 Enhancer] Top 50 auto-play cancelled');
-    }
-
-    function playNextTop() {
-        if (!_topAutoPlayActive || _topQueueIndex >= _topQueue.length) {
-            cancelTopAutoPlay();
-            showMotToast('Playlist complete!');
+        if (!queue.length) {
+            showMotToast('No more titles to play');
             return;
         }
-        var next = _topQueue[_topQueueIndex];
-        _topQueueIndex++;
-        showTopIndicator();
-        playInFeed(next.id, next.title, next.source, 'Top 50');
+
+        _topAutoPlayActive = true;
+
+        // Inject ALL remaining titles as feed cards immediately.
+        var first = queue[0];
+        playInFeed(first.id, first.title, first.source, 'Top 50');
+
+        for (var i = 1; i < queue.length; i++) {
+            injectFeedCard(queue[i].id, queue[i].title, queue[i].source, 'Top 50');
+        }
+
+        _topAutoPlayActive = false; // No ongoing chain needed — all cards are in feed
+        showMotToast('Added ' + queue.length + ' titles to your feed \u2014 scroll to play');
+        console.log('[MS2 Enhancer] Top 50: injected ' + queue.length + ' videos into feed');
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -556,6 +502,55 @@
     // matching scroll-fix.js's createSlide() format and append it to
     // the scroll container. scroll-fix.js's handleScroll() then
     // auto-manages playback via forcePlayVisibleVideos().
+
+    // Creates a feed card without scrolling or stopping other videos.
+    // Used for batch injection (auto-play queues).
+    // Returns the created slide element.
+    function injectFeedCard(youtubeId, title, channel, source) {
+        var sc = findScrollContainer();
+        if (!sc) return null;
+
+        var muteVal = localStorage.getItem('movieshows-muted') === 'true' ? 1 : 0;
+        var embedUrl = 'https://www.youtube.com/embed/' + youtubeId +
+            '?autoplay=1&mute=' + muteVal + '&controls=1&playsinline=1&modestbranding=1&rel=0&enablejsapi=1';
+
+        var slide = document.createElement('div');
+        slide.className = 'h-full w-full snap-center';
+        slide.dataset.movieTitle = title;
+        slide.dataset.injectedByEnhancer = '1';
+
+        var sourceBadge = source || 'Custom';
+        var channelBadge = channel ? '<div class="bg-white/20 backdrop-blur-md text-white text-[10px] font-bold px-2 py-0.5 rounded">' + channel + '</div>' : '';
+
+        slide.innerHTML =
+            '<div class="relative w-full h-full flex items-center justify-center overflow-hidden snap-center bg-transparent">' +
+                '<div class="absolute inset-0 w-full h-full bg-black">' +
+                    '<iframe data-src="' + embedUrl + '" data-movie-title="' + title.replace(/"/g, '&quot;') + '"' +
+                        ' src="" class="w-full h-full object-cover lazy-iframe"' +
+                        ' allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen' +
+                        ' style="pointer-events:auto;" frameborder="0"></iframe>' +
+                '</div>' +
+                '<div class="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/80 pointer-events-none z-20"></div>' +
+                '<div class="absolute right-4 bottom-20 flex flex-col items-center gap-4 z-30 pointer-events-auto">' +
+                    '<button class="flex flex-col items-center gap-1 group" onclick="this.querySelector(\'svg\').style.fill=\'red\'">' +
+                        '<div class="p-3 rounded-full bg-black/40 backdrop-blur-sm transition-all duration-200 group-hover:bg-black/60">' +
+                            '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-8 h-8 text-white"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg>' +
+                        '</div>' +
+                        '<span class="text-xs font-semibold drop-shadow-md text-white">Like</span>' +
+                    '</button>' +
+                '</div>' +
+                '<div class="absolute bottom-4 left-4 right-16 z-30 flex flex-col gap-2 pointer-events-none">' +
+                    '<div class="flex items-center gap-2">' +
+                        '<div class="bg-purple-600 text-white text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">' + sourceBadge + '</div>' +
+                        channelBadge +
+                    '</div>' +
+                    '<h2 class="text-2xl font-bold text-white drop-shadow-lg leading-tight pointer-events-auto w-full">' + title + '</h2>' +
+                '</div>' +
+            '</div>';
+
+        sc.appendChild(slide);
+        return slide;
+    }
 
     function playInFeed(youtubeId, title, channel, source) {
         // Cancel other auto-play chains if user plays from a different source

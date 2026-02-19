@@ -4924,6 +4924,11 @@
             if (!movie) { console.error('[playFromQueue] No movie at queue index', queueIndex); return; }
             console.log('[playFromQueue] Movie:', movie.title, 'id:', movie.id, 'trailer:', movie.trailer_id);
 
+            // Remove from queue BEFORE playing (prevents double-play and stale queue)
+            myQueue.splice(queueIndex, 1);
+            localStorage.setItem('movieQueue', JSON.stringify(myQueue));
+            document.getElementById('queueCount').textContent = myQueue.length;
+
             // Close queue panel first so user sees immediate feedback
             document.getElementById('queueOverlay').classList.remove('active');
             document.getElementById('queuePanel').classList.remove('active');
@@ -4945,6 +4950,8 @@
             } else {
                 showToast('Trailer not available for ' + movie.title, 'warning');
             }
+            // Re-render queue to reflect removal
+            renderQueue();
         }
 
         // Clear entire queue
@@ -5830,32 +5837,36 @@
                     if (_currentlyPlaying !== index) {
                         // QUEUE INTERCEPTION: if queue has items, swap this card's content
                         // to the next queued movie before playing
-                        // Skip external platform items (DM/Archive/Vimeo can't embed)
+                        // Skip external platform items (DM/Archive/Vimeo can't embed) and items without trailers
                         if (myQueue.length > 0 && _currentlyPlaying !== null) {
-                            // Find next playable (YouTube) item in queue
+                            // Find next playable (YouTube with trailer) item in queue
                             var qIdx = -1;
                             for (var qi = 0; qi < myQueue.length; qi++) {
-                                if (!myQueue[qi]._isDailymotion && !myQueue[qi]._isArchive && !myQueue[qi]._isVimeo) {
+                                if (myQueue[qi].trailer_id && !myQueue[qi]._isDailymotion && !myQueue[qi]._isArchive && !myQueue[qi]._isVimeo) {
                                     qIdx = qi; break;
                                 }
                             }
                             if (qIdx >= 0) {
-                                var qMovie = myQueue.splice(qIdx, 1)[0];
-                                localStorage.setItem('movieQueue', JSON.stringify(myQueue));
-                                document.getElementById('queueCount').textContent = myQueue.length;
-                                console.log('[Queue] Swapping card ' + index + ' to queued: ' + qMovie.title);
+                                try {
+                                    var qMovie = myQueue.splice(qIdx, 1)[0];
+                                    localStorage.setItem('movieQueue', JSON.stringify(myQueue));
+                                    document.getElementById('queueCount').textContent = myQueue.length;
+                                    console.log('[Queue] Swapping card ' + index + ' to queued: ' + qMovie.title + ' (trailer: ' + qMovie.trailer_id + ')');
 
-                                // Update filteredMovies so other code stays consistent
-                                filteredMovies[parseInt(index)] = qMovie;
+                                    // Update filteredMovies so other code stays consistent
+                                    filteredMovies[parseInt(index)] = qMovie;
 
-                                // Rebuild the card in-place
-                                var card = mostVisible.target;
-                                var newCard = createMovieCard(qMovie, parseInt(index));
-                                card.innerHTML = newCard.innerHTML;
-                                iframe = card.querySelector('iframe');
+                                    // Rebuild the card in-place
+                                    var card = mostVisible.target;
+                                    var newCard = createMovieCard(qMovie, parseInt(index));
+                                    card.innerHTML = newCard.innerHTML;
+                                    iframe = card.querySelector('iframe');
 
-                                showToast('Playing from queue: ' + qMovie.title, 'success');
-                                renderQueue();
+                                    showToast('Playing from queue: ' + qMovie.title, 'success');
+                                    renderQueue();
+                                } catch (qErr) {
+                                    console.error('[Queue] Error during card swap:', qErr);
+                                }
                             }
                         }
 
