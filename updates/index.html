@@ -464,6 +464,45 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 19, 2026 — MS2 + MS3 Bug Fix Mega-Patch (11 fixes) -->
+    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="movieshows,ms2,ms3,bugfix,mobile,scroll,queue,filters,autoplay" data-category="movieshows" data-types="fix,improvement,feature">
+      <div class="update-date">Feb 19, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-fix">Critical</span>
+        MS2 + MS3 Bug Fix Mega-Patch: 11 Issues Fixed
+      </div>
+      <div class="update-body">
+        <h4>E2E Testing Baseline</h4>
+        <p>Ran comprehensive Playwright E2E test suites against live site before fixes:</p>
+        <table>
+          <tr><th>Suite</th><th>Passed</th><th>Failed</th><th>Total</th></tr>
+          <tr><td>MS2</td><td>16</td><td>2</td><td>18</td></tr>
+          <tr><td>MS3</td><td>21</td><td>1</td><td>22</td></tr>
+        </table>
+
+        <h4>MS2 Fixes (scroll-fix.js + ms2-enhancer.js)</h4>
+        <table>
+          <tr><th>#</th><th>Bug</th><th>Fix</th></tr>
+          <tr><td>1</td><td>Settings overlay open by default</td><td>Default to collapsed (<code>!== "false"</code> instead of <code>=== "true"</code>)</td></tr>
+          <tr><td>2</td><td>No filter indicator on gear icon</td><td>Red badge + tooltip showing active filter count</td></tr>
+          <tr><td>3</td><td>Multiple videos playing during scroll</td><td>Debounce mutex on <code>forcePlayVisibleVideos</code>, removed redundant stop/play from queue handler</td></tr>
+          <tr><td>4</td><td><code>updateMuteControl is not defined</code> error</td><td>Try-catch guard (function is scoped inside <code>createMuteControl</code>)</td></tr>
+          <tr><td>5</td><td>Top 50 auto-play: next video not from Top 50</td><td>Cards now inject <em>after</em> current position via <code>afterElement</code> param, not at feed end</td></tr>
+          <tr><td>6</td><td>Freestyle auto-play: same injection issue</td><td>Chained insertion with <code>lastSlide</code> tracking</td></tr>
+        </table>
+
+        <h4>MS3 Fixes (index.html)</h4>
+        <table>
+          <tr><th>#</th><th>Bug</th><th>Fix</th></tr>
+          <tr><td>7</td><td>Videos don't play on mobile (Samsung)</td><td>Added <code>activateLazyCard()</code> with click handler on <code>.video-wrapper</code></td></tr>
+          <tr><td>8</td><td>postMessage 'about:' console errors</td><td>Guards in <code>stopYouTubeIframe</code> and <code>stopAllPlaying</code> check src before postMessage</td></tr>
+          <tr><td>9</td><td>Play button visible but not clickable</td><td><code>poster-play-icon</code> changed from <code>pointer-events:none</code> to <code>pointer-events:auto</code></td></tr>
+          <tr><td>10</td><td>No category continuation after browse play</td><td>Auto-queues up to 20 remaining genre items on browse play</td></tr>
+          <tr><td>11</td><td>No freestyle auto-play continuation</td><td>Remaining search results auto-queued when playing freestyle result</td></tr>
+        </table>
+      </div>
+    </div>
+
     <!-- Feb 19, 2026 — ML Pipeline Wiring: Regime Bridge + Pick Accelerator -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="machine-learning,regime-terminal,alpha-engine,kimi,pipeline,trading,automation" data-category="trading" data-types="feature,improvement">
       <div class="update-date">Feb 19, 2026</div>
