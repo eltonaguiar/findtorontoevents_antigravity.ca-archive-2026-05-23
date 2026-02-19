@@ -464,24 +464,6 @@
 
     <div class="section-year">February 2026</div>
 
-    <!-- Feb 19, 2026 — MS3 First Video + Freestyle Queue Order -->
-    <div class="update-entry" style="--dot-color: #ef4444;" data-tags="movieshows,ms3,bugfix,autoplay,queue,freestyle" data-category="movieshows" data-types="fix">
-      <div class="update-date">Feb 19, 2026</div>
-      <div class="update-title">
-        <span class="badge badge-fix">Fix</span>
-        MS3: First Video Not Playing + Freestyle Queue Order
-      </div>
-      <div class="update-body">
-        <h4>First Video (The Wrecking Crew) Not Playing</h4>
-        <p>Root cause: <code>stopAllPlaying()</code> safety sweep killed card 0's iframe via <code>about:blank</code>. Card 0 is the only non-lazy card (has real YouTube URL, no <code>data-embed-url</code>), so the re-activation path couldn't restore the URL.</p>
-        <p><strong>Fix:</strong> Added <code>exceptIndex</code> parameter to <code>stopAllPlaying()</code>. The IntersectionObserver now passes the target card index, protecting it from the nuclear stop.</p>
-
-        <h4>Freestyle Category Continuation Not Working</h4>
-        <p>Root cause: Freestyle results were <code>.push()</code>'d to the END of <code>myQueue</code>. Any existing queue items (from previous browse/category) sat in front, so those played first instead of the freestyle results.</p>
-        <p><strong>Fix:</strong> Freestyle results now <code>.concat()</code> to the FRONT of the queue. Same fix applied to browse category continuation — category items always play next.</p>
-      </div>
-    </div>
-
     <!-- Feb 19, 2026 — MS2 Freestyle Hijack + MS3 Multi-Video + Scroll Debounce -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="movieshows,ms2,ms3,bugfix,freestyle,scroll,autoplay,queue" data-category="movieshows" data-types="fix,improvement">
       <div class="update-date">Feb 19, 2026</div>
