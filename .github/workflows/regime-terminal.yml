@@ -4,9 +4,10 @@ on:
   schedule:
     - cron: '*/30 * * * *'   # Every 30 minutes
   workflow_dispatch:          # Manual trigger
-  push:
-    paths:
-      - 'regime_terminal/**'
+
+concurrency:
+  group: regime-terminal
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -53,8 +54,16 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "Regime Terminal scan: $(date -u '+%Y-%m-%d %H:%M UTC')"
-            git pull --rebase origin main || true
-            git push origin main
+            # Handle concurrent pushes: fetch, reset to keep our data files, force commit
+            for i in 1 2 3; do
+              git push origin main && break
+              echo "Push attempt $i failed, rebasing..."
+              git fetch origin main
+              git reset --soft origin/main
+              git checkout HEAD -- regime_terminal/data/ || true
+              git add regime_terminal/data/regime_state.json regime_terminal/data/active_signals.json || true
+              git diff --cached --quiet || git commit -m "Regime Terminal scan: $(date -u '+%Y-%m-%d %H:%M UTC')"
+            done
           fi
 
       - name: Deploy dashboard to GitHub Pages
