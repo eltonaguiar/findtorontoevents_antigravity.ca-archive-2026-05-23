@@ -33,15 +33,16 @@ if (($client_secret === false || $client_secret === null || $client_secret === '
 if ($client_secret === false || $client_secret === null) {
     $client_secret = '';
 }
-// Dynamic redirect URI — must match what google_auth.php sent.
-// Uses current domain so each site works independently.
+// Must match what google_auth.php sent (GitHub Pages landing page).
+$redirect_uri = 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/oauth_return.html';
+
+// Detect current domain for redirects
 $current_host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'findtorontoevents.ca';
 $allowed_hosts = array('findtorontoevents.ca', 'torontoevent.net', 'tdotevent.ca', 'www.findtorontoevents.ca', 'www.torontoevent.net', 'www.tdotevent.ca');
 if (!in_array($current_host, $allowed_hosts)) {
     $current_host = 'findtorontoevents.ca';
 }
 $current_host = str_replace('www.', '', $current_host);
-$redirect_uri = 'https://' . $current_host . '/fc/api/google_callback.php';
 
 // Accept code from POST (response_mode=form_post) or GET (legacy/fallback)
 $code = isset($_POST['code']) ? $_POST['code'] : (isset($_GET['code']) ? $_GET['code'] : null);

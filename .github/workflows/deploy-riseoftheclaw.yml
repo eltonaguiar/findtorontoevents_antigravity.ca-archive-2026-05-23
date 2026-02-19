@@ -22,6 +22,7 @@ on:
       - 'findforex2/portfolio/index.html'
       - 'regime_terminal/index.html'
       - 'regime_terminal/data/**'
+      - 'oauth_return.html'
       - '.github/workflows/deploy-riseoftheclaw.yml'
 
 # Required permissions for GitHub Pages deployment
@@ -116,6 +117,9 @@ jobs:
           cp updates/unified-dashboard.html _site/unified-dashboard.html
           cp live-monitor/goldmine-alerts.html _site/goldmine-alerts.html
           cp findforex2/portfolio/index.html _site/forex-portfolio.html
+
+          # OAuth landing page (bypasses 50webs mod_security)
+          cp oauth_return.html _site/oauth_return.html
 
           # Create index redirect for convenience
           cat > _site/index.html << 'EOF'
