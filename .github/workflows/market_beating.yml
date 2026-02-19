@@ -106,12 +106,12 @@ jobs:
         # Generate commit message with stats
         COMMIT_MSG="🎯 Auto: Market beating cycle - $TIMESTAMP
 
-💎 Crypto + 💱 Forex Analysis
-📊 Signals tracked and validated
-🔧 Parameters auto-tweaked
-🎯 Progress toward beating market
+        💎 Crypto + 💱 Forex Analysis
+        📊 Signals tracked and validated
+        🔧 Parameters auto-tweaked
+        🎯 Progress toward beating market
 
-Run #${{ github.run_number }}"
+        Run #${{ github.run_number }}"
         
         git commit -m "$COMMIT_MSG" || echo "No changes to commit"
         git push || echo "Push failed"

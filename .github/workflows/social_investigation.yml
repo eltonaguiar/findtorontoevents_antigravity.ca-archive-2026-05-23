@@ -42,7 +42,7 @@ jobs:
         
     - name: 📊 Generate Investigation Report
       run: |
-        cat > SOCIAL_MEDIA_INVESTIGATION_REPORT.md <> 'REPORT'
+        cat > SOCIAL_MEDIA_INVESTIGATION_REPORT.md << 'REPORT'
         # Social Media Algo Trader Investigation Report
         
         ## Investigation Status: $(date -u '+%Y-%m-%d %H:%M UTC')
@@ -103,12 +103,12 @@ jobs:
         
         git commit -m "🔍 Social media trader investigation - $(date -u '+%Y-%m-%d %H:%M UTC')
 
-Investigating algo traders across Reddit, Discord, Twitter, YouTube:
-- Finding traders with real proof
-- Verifying trade authenticity
-- Reverse engineering strategies
-- Building verified trader database
+        Investigating algo traders across Reddit, Discord, Twitter, YouTube:
+        - Finding traders with real proof
+        - Verifying trade authenticity
+        - Reverse engineering strategies
+        - Building verified trader database
 
-Agents actively researching..." || echo "No changes"
+        Agents actively researching..." || echo "No changes"
         
         git push || echo "Push failed"

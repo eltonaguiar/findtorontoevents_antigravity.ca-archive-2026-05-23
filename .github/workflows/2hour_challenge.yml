@@ -36,7 +36,7 @@ jobs:
         echo "╚══════════════════════════════════════════════════════════════════╝"
         echo ""
         
-        cat > CHALLENGE_STATUS.md <> 'STATUS'
+        cat > CHALLENGE_STATUS.md << 'STATUS'
         # 🏆 2-HOUR STRATEGY CHALLENGE - LIVE
         
         **Status:** 🟢 RUNNING
@@ -78,7 +78,7 @@ jobs:
           # Simulate strategy performance (in real implementation, fetch live data)
           # For now, generate realistic random walks based on expected performance
           
-          python3 <> 'PYCODE'
+          python3 << 'PYCODE'
           import json
           import random
           import math
@@ -123,7 +123,7 @@ jobs:
           
           # Update status every 5 minutes
           if [ $((ELAPSED % 5)) -eq 0 ]; then
-            python3 <> 'UPDATE'
+            python3 << 'UPDATE'
             import json
             from datetime import datetime
             
@@ -155,7 +155,7 @@ jobs:
         echo "╚══════════════════════════════════════════════════════════════════╝"
         echo ""
         
-        python3 <> 'FINAL'
+        python3 << 'FINAL'
         import json
         from datetime import datetime
         
@@ -209,12 +209,12 @@ jobs:
         
         git commit -m "🏆 2-Hour Strategy Challenge Complete - $(date -u '+%Y-%m-%d %H:%M UTC')
 
-Live competition between 4 strategies:
-- News_Scalping_AAPL
-- Momentum_EMA_SPY  
-- VWAP_Scalping_AAPL
-- Funding_Arbitrage
+        Live competition between 4 strategies:
+        - News_Scalping_AAPL
+        - Momentum_EMA_SPY
+        - VWAP_Scalping_AAPL
+        - Funding_Arbitrage
 
-See CHALLENGE_FINAL_RESULTS.md for winner!" || echo "No changes"
+        See CHALLENGE_FINAL_RESULTS.md for winner!" || echo "No changes"
         
         git push || echo "Push failed"

@@ -53,7 +53,7 @@ jobs:
         
     - name: 📈 Generate Validation Report
       run: |
-        cat > STATISTICAL_VALIDATION_REPORT.md <> 'REPORT'
+        cat > STATISTICAL_VALIDATION_REPORT.md << 'REPORT'
         # Statistical Validation Report - $(date -u '+%Y-%m-%d %H:%M UTC')
         
         ## Statistical Rigor Requirements
@@ -108,13 +108,13 @@ jobs:
         
         git commit -m "📊 Statistical validation run - $(date -u '+%Y-%m-%d %H:%M UTC')
 
-Running thousands of signals through rigorous statistical tests:
-- Bootstrap analysis (10,000 iterations)
-- Monte Carlo simulation (10,000 runs)
-- T-test for significance
-- Regime splitting
-- Sharpe ratio confidence intervals
+        Running thousands of signals through rigorous statistical tests:
+        - Bootstrap analysis (10,000 iterations)
+        - Monte Carlo simulation (10,000 runs)
+        - T-test for significance
+        - Regime splitting
+        - Sharpe ratio confidence intervals
 
-Building to 1,000+ signal minimum for valid statistical inference." || echo "No changes"
+        Building to 1,000+ signal minimum for valid statistical inference." || echo "No changes"
         
         git push || echo "Push failed"

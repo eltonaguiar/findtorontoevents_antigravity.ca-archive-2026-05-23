@@ -46,7 +46,7 @@ jobs:
     - name: 📊 Update Trading Results
       run: |
         # Create results summary
-        cat > LIVE_TRADING_RESULTS.md <> 'RESULTS'
+        cat > LIVE_TRADING_RESULTS.md << 'RESULTS'
         # 🔴 LIVE SPIKE TRADING RESULTS
         
         **Last Updated:** $(date -u '+%Y-%m-%d %H:%M UTC')
@@ -103,12 +103,12 @@ jobs:
         
         git commit -m "🔴 Live spike trading update - $(date -u '+%Y-%m-%d %H:%M UTC')
 
-Autonomous crypto spike prediction:
-- Monitoring BTC, ETH, SOL, XRP, DOGE
-- Real-time signal generation
-- True forward testing (no backtest)
-- Building statistical sample for validation
+        Autonomous crypto spike prediction:
+        - Monitoring BTC, ETH, SOL, XRP, DOGE
+        - Real-time signal generation
+        - True forward testing (no backtest)
+        - Building statistical sample for validation
 
-Next update in 15 minutes..." || echo "No changes"
+        Next update in 15 minutes..." || echo "No changes"
         
         git push || echo "Push failed"

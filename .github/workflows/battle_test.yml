@@ -66,7 +66,7 @@ jobs:
           echo "" >> BATTLE_REPORT.md
           
           # Extract key metrics
-          python3 <>> BATTLE_REPORT.md
+          python3 << 'EOF' >> BATTLE_REPORT.md
         import json
         with open('battle_test_results.json') as f:
             data = json.load(f)
@@ -120,12 +120,12 @@ jobs:
         TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
         git commit -m "⚔️ Battle Test: Real-time algorithm validation - $TIMESTAMP
 
-🎯 Tested with REAL market data
-⚔️ Eliminated losing strategies
-✅ Confirmed battle-tested survivors
-📈 Generated live trading signals
+        🎯 Tested with REAL market data
+        ⚔️ Eliminated losing strategies
+        ✅ Confirmed battle-tested survivors
+        📈 Generated live trading signals
 
-Run #${{ github.run_number }}" || echo "No changes"
+        Run #${{ github.run_number }}" || echo "No changes"
         
         git push || echo "Push failed"
         

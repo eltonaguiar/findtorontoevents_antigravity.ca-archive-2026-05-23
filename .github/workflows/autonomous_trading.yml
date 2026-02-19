@@ -116,12 +116,12 @@ jobs:
         TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
         git commit -m "🤖 Auto: Trading cycle complete - $TIMESTAMP
 
-📊 Results:
-- Data: CoinGecko + CryptoCompare (FREE)
-- Mode: Paper Trading
-- Run: #${{ github.run_number }}
+        📊 Results:
+        - Data: CoinGecko + CryptoCompare (FREE)
+        - Mode: Paper Trading
+        - Run: #${{ github.run_number }}
 
-[skip ci]" || echo "No changes to commit"
+        [skip ci]" || echo "No changes to commit"
         
         # Push back to repo
         git push || echo "Push failed (may be up to date)"
