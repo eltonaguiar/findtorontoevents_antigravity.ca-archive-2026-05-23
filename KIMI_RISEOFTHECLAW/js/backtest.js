@@ -40,7 +40,7 @@ async function loadBacktest() {
 
     try {
         var cacheBust = '?_=' + Date.now();
-        var basePath  = (window.location.pathname.indexOf('riseoftheclaw') !== -1) ? '/riseoftheclaw/' : '';
+        var basePath = (typeof getBasePath === 'function') ? getBasePath() : '/riseoftheclaw/';
         var resp = await fetch(basePath + 'data/backtest_rankings.json' + cacheBust);
 
         if (!resp.ok) {

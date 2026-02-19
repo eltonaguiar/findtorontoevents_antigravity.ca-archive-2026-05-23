@@ -73,7 +73,12 @@ function updateModeToggle() {
 }
 
 function getBasePath() {
-    if (window.location.pathname.indexOf('riseoftheclaw') !== -1) return '/riseoftheclaw/';
+    var path = window.location.pathname;
+    // GitHub Pages: /findtorontoevents_antigravity.ca/riseoftheclaw.html
+    var ghMatch = path.match(/^(\/[^/]+\/)riseoftheclaw/);
+    if (ghMatch) return ghMatch[1] + 'riseoftheclaw/';
+    // Direct host: /riseoftheclaw/... or /riseoftheclaw.html
+    if (path.indexOf('riseoftheclaw') !== -1) return '/riseoftheclaw/';
     return '';
 }
 
@@ -189,7 +194,8 @@ async function fetchLiveData() {
 async function fetchBacktestedData() {
     try {
         var cacheBust = '?_=' + Date.now();
-        var resp = await fetch('/kimi-claw/data/dashboard_data.json' + cacheBust);
+        var basePath = getBasePath();
+        var resp = await fetch(basePath + 'data/dashboard_data.json' + cacheBust);
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         var data = await resp.json();
 

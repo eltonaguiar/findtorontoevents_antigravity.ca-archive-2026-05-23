@@ -79,7 +79,7 @@ async function loadTournament() {
 
     try {
         var cacheBust = '?_=' + Date.now();
-        var basePath = (window.location.pathname.indexOf('riseoftheclaw') !== -1) ? '/riseoftheclaw/' : '';
+        var basePath = (typeof getBasePath === 'function') ? getBasePath() : '/riseoftheclaw/';
         var resp = await fetch(basePath + 'data/tournament.json' + cacheBust);
 
         if (!resp.ok) {
