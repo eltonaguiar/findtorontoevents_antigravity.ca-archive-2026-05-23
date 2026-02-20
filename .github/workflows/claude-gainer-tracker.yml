@@ -62,6 +62,7 @@ jobs:
           cp -f claude_gainer_ml/tracker/claude_performance.json updates/data/claude_ml_performance.json 2>/dev/null || true
           cp -f claude_gainer_ml/tracker/claude_pick_history.json updates/data/claude_ml_history.json 2>/dev/null || true
           cp -f claude_gainer_ml/tracker/claude_live_picks.json updates/data/claude_ml_picks.json 2>/dev/null || true
+          cp -f claude_gainer_ml/tracker/claude_scan_log.json updates/data/claude_ml_scan_log.json 2>/dev/null || true
 
       - name: "Step 5: Commit results"
         run: |
@@ -70,7 +71,7 @@ jobs:
           git add claude_gainer_ml/tracker/ updates/data/ || true
 
           TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
-          PICKS=$(python3 -c "import json; print(len(json.load(open('claude_gainer_ml/tracker/claude_live_picks.json'))))" 2>/dev/null || echo "0")
+          PICKS=$(python3 -c "import json; d=json.load(open('claude_gainer_ml/tracker/claude_live_picks.json')); print(len(d.get('picks',d) if isinstance(d,dict) else d))" 2>/dev/null || echo "0")
           RESOLVED=$(python3 -c "import json,os; f='claude_gainer_ml/tracker/claude_pick_history.json'; print(len(json.load(open(f))) if os.path.exists(f) else 0)" 2>/dev/null || echo "0")
 
           git diff --staged --quiet || git commit -m "Claude Code ML: ${PICKS} active, ${RESOLVED} resolved @ ${TIMESTAMP}"

@@ -205,7 +205,20 @@ def update_performance(resolved_picks, all_picks):
     # Calculate performance summary
     total_resolved = len(history)
     if total_resolved == 0:
-        print("[PERF] No resolved picks yet")
+        print("[PERF] No resolved picks yet — writing stub performance file")
+        stub = {
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "total_picks": 0,
+            "active_picks": sum(1 for p in all_picks if p.get("status") == "ACTIVE"),
+            "win_rate": 0, "total_wins": 0, "total_losses": 0,
+            "avg_pnl_pct": 0, "total_pnl_pct": 0,
+            "avg_win_pct": 0, "avg_loss_pct": 0,
+            "profit_factor": 0, "sharpe_ratio": 0, "max_drawdown_pct": 0,
+            "tp1_hit_rate": 0, "tp2_hit_rate": 0, "sl_hit_rate": 0, "time_exit_rate": 0,
+            "by_confidence": {}, "recent_10": [],
+        }
+        with open(PERFORMANCE_FILE, "w") as f:
+            json.dump(stub, f, indent=2)
         return
 
     wins = [p for p in history if (p.get("pnl_pct") or 0) > 0]

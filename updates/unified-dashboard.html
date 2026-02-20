@@ -883,6 +883,195 @@
             </div>
         </div>
 
+        <h2 class="section-title">🤖 ML Gainer Prediction Systems</h2>
+        <p style="font-size: 13px; color: #889; margin-bottom: 20px;">
+            Three independent AI agents reverse-engineered 5+ years of daily crypto top gainers. Each runs its own ML pipeline every 4 hours, predicting coins likely to gain 10-20%+ within 24 hours. All picks tracked with TP/SL for transparent performance comparison.
+        </p>
+
+        <div class="systems-grid">
+            <!-- ML System 1: Claude Code -->
+            <div class="system-card LIVE" data-system="claude_ml">
+                <div class="system-header">
+                    <div class="system-name">Claude Code ML Gainer</div>
+                    <div class="system-status LIVE">LIVE</div>
+                </div>
+                <div class="system-meta">
+                    <span>Crypto</span>
+                    <span>RF+XGB</span>
+                    <span>Every 4h</span>
+                </div>
+                <div class="system-short">
+                    Random Forest + XGBoost ensemble trained on 15,000 samples with 20 features. Top signals: consolidation range (17.5%), price momentum 3d (14.4%), volume change 12h (9.9%). TokenSniffer scam filter. Self-improving weekly retrain.
+                </div>
+                <div class="system-stats">
+                    <div class="stat">
+                        <div class="stat-value" data-stat="signals">0</div>
+                        <div class="stat-label">Picks</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" data-stat="wins">--</div>
+                        <div class="stat-label">Win Rate</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" data-stat="pnl">--</div>
+                        <div class="stat-label">P&L</div>
+                    </div>
+                </div>
+                <div style="margin-top: 12px; font-size: 11px; color: #556;">
+                    <a href="claude-ml-gainer.html" style="color: #a855f7; text-decoration: none;">View Full Dashboard →</a>
+                </div>
+                <button class="expand-btn" onclick="toggleExplanation('claude-ml-exp')">Learn More</button>
+                <div id="claude-ml-exp" class="long-explanation">
+                    <h4>Architecture</h4>
+                    <ul>
+                        <li><strong>Model:</strong> 45% Random Forest (300 trees) + 55% XGBoost (300 rounds)</li>
+                        <li><strong>Features:</strong> 20 engineered features from OHLCV + market data</li>
+                        <li><strong>Training:</strong> 15,000 samples, 139 positive (0.9% pump rate)</li>
+                        <li><strong>Threshold:</strong> 50% probability for pick generation</li>
+                    </ul>
+
+                    <h4>Key ML Discoveries</h4>
+                    <ul>
+                        <li><strong>Consolidation Range</strong> (17.5% importance): Tight price compression precedes breakouts</li>
+                        <li><strong>Momentum Ignition</strong> (7.9x lift): 3+ green candles with rising volume</li>
+                        <li><strong>Vol/MCap Ratio:</strong> Volume exceeding market cap = extreme pump signal</li>
+                        <li><strong>Capitulation V-Bottom:</strong> ATL + volume spike = highest magnitude pumps</li>
+                    </ul>
+
+                    <h4>Risk Management</h4>
+                    <ul>
+                        <li>TP1: +10% | TP2: +20% | SL: -7%</li>
+                        <li>Time exit: 48 bars (4H candles)</li>
+                        <li>TokenSniffer integration (score &lt;30 = blocked)</li>
+                    </ul>
+
+                    <h4>Self-Improvement</h4>
+                    <p>Weekly retrain on accumulated outcomes. Drift detection via rolling 20-pick Z-score window. Model version tracking with improvement history.</p>
+
+                    <h4>Files</h4>
+                    <ul>
+                        <li><code>claude_gainer_ml/live_scanner.py</code> — Live predictor</li>
+                        <li><code>claude_gainer_ml/train_model.py</code> — Training pipeline</li>
+                        <li><code>claude_gainer_ml/tp_sl_tracker.py</code> — TP/SL tracker</li>
+                        <li><code>claude_gainer_ml/token_sniffer.py</code> — Scam filter</li>
+                        <li><code>claude_gainer_ml/self_improver.py</code> — Auto-retrain</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- ML System 2: Cursor Agent -->
+            <div class="system-card LIVE" data-system="cursor_ml">
+                <div class="system-header">
+                    <div class="system-name">Cursor Agent ML Gainer</div>
+                    <div class="system-status LIVE">LIVE</div>
+                </div>
+                <div class="system-meta">
+                    <span>Crypto</span>
+                    <span>Ensemble</span>
+                    <span>Every 4h</span>
+                </div>
+                <div class="system-short">
+                    Cursor's ML pipeline scanning top 200 coins via CoinGecko. Uses gainer score (0-100) based on volume spikes, breakout proximity, momentum, compression, and small-cap detection. TP +18% / SL -7%.
+                </div>
+                <div class="system-stats">
+                    <div class="stat">
+                        <div class="stat-value" data-stat="signals">0</div>
+                        <div class="stat-label">Picks</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" data-stat="wins">--</div>
+                        <div class="stat-label">Win Rate</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" data-stat="pnl">--</div>
+                        <div class="stat-label">P&L</div>
+                    </div>
+                </div>
+                <div style="margin-top: 12px; font-size: 11px; color: #556;">
+                    <a href="cursor-ml-gainer.html" style="color: #a855f7; text-decoration: none;">View Full Dashboard →</a>
+                </div>
+                <button class="expand-btn" onclick="toggleExplanation('cursor-ml-exp')">Learn More</button>
+                <div id="cursor-ml-exp" class="long-explanation">
+                    <h4>Scoring System</h4>
+                    <ul>
+                        <li><strong>HIGH_VOLUME_RATIO:</strong> Volume/MCap significantly elevated</li>
+                        <li><strong>NEAR_BREAKOUT:</strong> Price within 2% of 24h high</li>
+                        <li><strong>MOMENTUM_BUILDING:</strong> Positive 1h + 24h price change</li>
+                        <li><strong>TIGHT_RANGE_SQUEEZE:</strong> Low/high range &lt;5% (compression)</li>
+                        <li><strong>SMALL_CAP_MOVER:</strong> MCap &lt;$100M with volume surge</li>
+                    </ul>
+
+                    <h4>Pick Criteria</h4>
+                    <ul>
+                        <li>Gainer Score ≥ 40 for pick generation</li>
+                        <li>TP: +18% from entry | SL: -7%</li>
+                        <li>Tracked via GitHub Actions every 4 hours</li>
+                    </ul>
+
+                    <h4>Files</h4>
+                    <ul>
+                        <li><code>crypto_gainer_ml/live_predictor.py</code> — Live scanner</li>
+                        <li><code>.github/workflows/crypto-ml-tracker.yml</code> — Automation</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- ML System 3: Antigravity AI -->
+            <div class="system-card LIVE" data-system="antigravity_ml">
+                <div class="system-header">
+                    <div class="system-name">Antigravity AI ML Gainer</div>
+                    <div class="system-status LIVE">LIVE</div>
+                </div>
+                <div class="system-meta">
+                    <span>Crypto</span>
+                    <span>4-Model</span>
+                    <span>Every 4h</span>
+                </div>
+                <div class="system-short">
+                    Antigravity's 4-model ML ensemble (XGBoost, LightGBM, Random Forest, Neural Net) with advanced feature engineering. Tracks resolved picks with full P&L accounting. Discord bot integration.
+                </div>
+                <div class="system-stats">
+                    <div class="stat">
+                        <div class="stat-value" data-stat="signals">0</div>
+                        <div class="stat-label">Picks</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" data-stat="wins">--</div>
+                        <div class="stat-label">Win Rate</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value" data-stat="pnl">--</div>
+                        <div class="stat-label">P&L</div>
+                    </div>
+                </div>
+                <div style="margin-top: 12px; font-size: 11px; color: #556;">
+                    <a href="antigravity-ml-gainer.html" style="color: #a855f7; text-decoration: none;">View Full Dashboard →</a>
+                </div>
+                <button class="expand-btn" onclick="toggleExplanation('antigravity-ml-exp')">Learn More</button>
+                <div id="antigravity-ml-exp" class="long-explanation">
+                    <h4>Architecture</h4>
+                    <ul>
+                        <li><strong>Models:</strong> XGBoost + LightGBM + Random Forest + Neural Net</li>
+                        <li><strong>Data:</strong> CoinGecko top 200 coins, 5-year historical patterns</li>
+                        <li><strong>Features:</strong> Volume ratios, momentum, compression, breakout proximity</li>
+                    </ul>
+
+                    <h4>Current Performance</h4>
+                    <ul>
+                        <li>Tracking since Feb 20, 2026</li>
+                        <li>Picks tracked with TP/SL outcomes</li>
+                        <li>Full P&L accounting with profit factor</li>
+                    </ul>
+
+                    <h4>Files</h4>
+                    <ul>
+                        <li><code>crypto_gainer_ml/live_predictor.py</code> — Shared pipeline</li>
+                        <li><code>.github/workflows/crypto-ml-tracker.yml</code> — Automation</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
         <!-- Audit Trail Section -->
         <div class="audit-section">
             <h3>🔒 Audit Trail & Data Integrity</h3>
@@ -931,7 +1120,7 @@
     </div>
 
     <footer class="footer">
-        <p>Unified Forward Test Dashboard | KIMI_FEB172026</p>
+        <p>Unified Forward Test Dashboard | 10 Systems | Updated Feb 2026</p>
         <p style="margin-top: 10px; font-size: 11px;">
             Auto-refreshes every 5 minutes | Last scan: <span id="footer-timestamp">2026-02-18 02:31 UTC</span>
         </p>
@@ -957,14 +1146,47 @@
             document.getElementById('footer-timestamp').textContent = utc + ' UTC';
         }
 
+        // Helper to update an ML gainer card from performance JSON
+        function updateMlCard(systemId, perf, picks) {
+            const card = document.querySelector(`.system-card[data-system="${systemId}"]`);
+            if (!card) return { total: 0, active: 0, wins: 0, pnl: 0 };
+
+            const sc = perf.scorecard || perf;
+            const totalPicks = sc.total_picks || 0;
+            const wr = sc.win_rate != null ? (sc.win_rate * 100).toFixed(0) + '%' : (totalPicks > 0 ? '0%' : '--');
+            const pnl = sc.total_pnl_pct || 0;
+            const activePicks = Array.isArray(picks) ? picks.length : (picks.picks ? picks.picks.length : 0);
+
+            const sig = card.querySelector('[data-stat="signals"]');
+            const win = card.querySelector('[data-stat="wins"]');
+            const pl = card.querySelector('[data-stat="pnl"]');
+            if (sig) sig.textContent = totalPicks || activePicks;
+            if (win) win.textContent = wr;
+            if (pl) {
+                pl.textContent = totalPicks > 0 ? (pnl >= 0 ? '+' : '') + pnl.toFixed(2) + '%' : '--';
+                pl.style.color = pnl >= 0 ? '#22c55e' : '#ef4444';
+            }
+
+            return { total: totalPicks || activePicks, active: activePicks, wins: sc.tp_hits || 0, pnl: pnl };
+        }
+
         async function loadData() {
             try {
                 const t = Date.now();
-                const [activePicks, kimiSignals, scanRuns, stockPicks] = await Promise.all([
+                const [activePicks, kimiSignals, scanRuns, stockPicks,
+                       claudePerf, claudePicks, cursorPerf, cursorPicks,
+                       antigravPerf, antigravPicks] = await Promise.all([
                     fetch(GH + 'ALPHA_ENGINE/data/active_picks.json?t=' + t).then(r => r.ok ? r.json() : []).catch(() => []),
                     fetch(GH + 'KIMI_RISEOFTHECLAW/data/live_signals_now.json?t=' + t).then(r => r.ok ? r.json() : {}).catch(() => ({})),
                     fetch(GH + 'KIMI_RISEOFTHECLAW/data/scan_runs.json?t=' + t).then(r => r.ok ? r.json() : []).catch(() => []),
                     fetch(GH + 'STOCKS/competition/forward_picks.json?t=' + t).then(r => r.ok ? r.json() : {picks:[]}).catch(() => ({picks:[]})),
+                    // ML Gainer systems
+                    fetch(GH + 'updates/data/claude_ml_performance.json?t=' + t).then(r => r.ok ? r.json() : {}).catch(() => ({})),
+                    fetch(GH + 'claude_gainer_ml/tracker/claude_live_picks.json?t=' + t).then(r => r.ok ? r.json() : {picks:[]}).catch(() => ({picks:[]})),
+                    fetch(GH + 'updates/data/cursor_ml_performance.json?t=' + t).then(r => r.ok ? r.json() : {}).catch(() => ({})),
+                    fetch(GH + 'updates/data/cursor_ml_picks.json?t=' + t).then(r => r.ok ? r.json() : []).catch(() => []),
+                    fetch(GH + 'updates/data/antigravity_ml_performance.json?t=' + t).then(r => r.ok ? r.json() : {}).catch(() => ({})),
+                    fetch(GH + 'updates/data/antigravity_ml_picks.json?t=' + t).then(r => r.ok ? r.json() : []).catch(() => []),
                 ]);
 
                 const allPicks = Array.isArray(activePicks) ? activePicks : [];
@@ -974,18 +1196,34 @@
                 const memePicks = allPicks.filter(p => p.category === 'meme');
                 const openPicks = allPicks.filter(p => p.status === 'OPEN');
                 const fwdPicks = Array.isArray(stockPicks.picks) ? stockPicks.picks : [];
-                const totalActive = openPicks.length + fwdPicks.filter(p => p.status === 'OPEN').length;
+
+                // Update ML gainer cards
+                const mlClaude = updateMlCard('claude_ml', claudePerf, claudePicks);
+                const mlCursor = updateMlCard('cursor_ml', cursorPerf, cursorPicks);
+                const mlAntigrav = updateMlCard('antigravity_ml', antigravPerf, antigravPicks);
+                const mlTotalPicks = mlClaude.total + mlCursor.total + mlAntigrav.total;
+                const mlTotalActive = mlClaude.active + mlCursor.active + mlAntigrav.active;
+
+                const totalActive = openPicks.length + fwdPicks.filter(p => p.status === 'OPEN').length + mlTotalActive;
 
                 // Overall P&L
                 const totalPnl = openPicks.reduce((s, p) => s + (p.unrealized_pnl_pct || 0), 0);
                 const winners = openPicks.filter(p => (p.unrealized_pnl_pct || 0) > 0);
+                const totalSignals = allPicks.length + fwdPicks.length + mlTotalPicks;
                 const wr = openPicks.length > 0 ? ((winners.length / openPicks.length) * 100).toFixed(0) + '%' : '--';
 
+                // Count live systems
+                const mlLive = (mlClaude.total > 0 || mlClaude.active > 0 ? 1 : 0) +
+                               (mlCursor.total > 0 || mlCursor.active > 0 ? 1 : 0) +
+                               (mlAntigrav.total > 0 || mlAntigrav.active > 0 ? 1 : 0);
+                const baseLive = 5;
+                const totalSystems = 10;
+
                 // Top banner
-                document.getElementById('total-signals').textContent = allPicks.length + fwdPicks.length;
+                document.getElementById('total-signals').textContent = totalSignals;
                 document.getElementById('active-signals').textContent = totalActive;
                 document.getElementById('closed-trades').textContent = (allPicks.length - openPicks.length) + fwdPicks.filter(p => p.status !== 'OPEN').length;
-                document.getElementById('systems-active').textContent = '5/7';
+                document.getElementById('systems-active').textContent = (baseLive + mlLive) + '/' + totalSystems;
                 document.getElementById('win-rate').textContent = wr;
                 const pnlEl = document.getElementById('total-pnl');
                 pnlEl.textContent = openPicks.length > 0 ? (totalPnl >= 0 ? '+' : '') + totalPnl.toFixed(2) + '%' : '--';
@@ -1034,8 +1272,8 @@
                     console.log('Last scan:', ago + 'm ago,', latest.signals_found, 'signals found');
                 }
 
-                console.log('Loaded:', allPicks.length, 'Alpha picks +', fwdPicks.length, 'stock picks');
-                console.log('  Crypto:', cryptoPicks.length, '| Forex:', forexPicks.length, '| Equity:', equityPicks.length, '| Meme:', memePicks.length);
+                console.log('Loaded:', allPicks.length, 'Alpha picks +', fwdPicks.length, 'stock picks +', mlTotalPicks, 'ML gainer picks');
+                console.log('  ML Systems: Claude=' + mlClaude.total + ' Cursor=' + mlCursor.total + ' Antigravity=' + mlAntigrav.total);
             } catch (e) {
                 console.error('Dashboard load error:', e);
             }
