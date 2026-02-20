@@ -232,7 +232,7 @@ function renderActivePicks(data) {
         } else {
             msg = 'No active picks found.';
         }
-        tbody.innerHTML = '<tr><td colspan="11" class="loading-cell">' + msg + '</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="18" class="loading-cell">' + msg + '</td></tr>';
         return;
     }
 
@@ -250,10 +250,40 @@ function renderActivePicks(data) {
             return '$' + p.toFixed(6);
         };
 
+        // Safety badge
+        var safetyCell = '--';
+        if (typeof pick.safety_score === 'number' && pick.safety_score >= 0) {
+            var sColor = pick.safety_score >= 70 ? '#22c55e' : pick.safety_score >= 30 ? '#f59e0b' : '#ef4444';
+            var sIcon = pick.safety_score >= 70 ? '\u{1F6E1}' : pick.safety_score >= 30 ? '\u26A0' : '\u{1F6AB}';
+            safetyCell = '<span style="color:' + sColor + '; font-weight:700; font-size:11px;">' + sIcon + ' ' + pick.safety_score + '</span>';
+        }
+
+        // Performance breakdown cells
+        var pb = pick.performance_breakdown || {};
+        var perfCell = function(period) {
+            var d = pb[period];
+            if (!d) return '<td style="color:#555; font-size:11px;">—</td>';
+            var c = d.pct > 0.5 ? '#22c55e' : d.pct < -0.5 ? '#ef4444' : '#888';
+            var s = d.pct >= 0 ? '+' : '';
+            return '<td style="color:' + c + '; font-size:11px; font-weight:600; font-family:monospace;">' + s + d.pct.toFixed(1) + '%</td>';
+        };
+        var gradeColors = {'A+':'#22c55e','A':'#4ade80','B':'#3b82f6','C':'#f59e0b','D':'#ef4444','F':'#ef4444'};
+        var tg = pick.trend_grade || '?';
+        var tgColor = gradeColors[tg] || '#888';
+        var gradeCell = '<span style="color:' + tgColor + '; font-weight:800; font-size:13px;">' + tg + '</span>';
+        if (pick.super_bullish) gradeCell += ' <span style="font-size:9px; color:#22c55e; background:rgba(34,197,94,0.12); padding:1px 4px; border-radius:4px;">BULL</span>';
+
         return '<tr onclick="showAlgorithmDetails(\'' + (pick.algorithmId || '') + '\')" style="cursor:pointer;" title="Click for full audit">' +
             '<td><strong>' + pick.symbol + '</strong></td>' +
             '<td>' + pick.algorithm + '</td>' +
             '<td><span class="category-badge ' + pick.category + '">' + getCategoryName(pick.category) + '</span></td>' +
+            '<td>' + safetyCell + '</td>' +
+            perfCell('1w') +
+            perfCell('1m') +
+            perfCell('3m') +
+            perfCell('ytd') +
+            perfCell('1y') +
+            '<td>' + gradeCell + '</td>' +
             '<td style="font-size:12px; white-space:nowrap;">' + formatEST(pick.entryDate) + '</td>' +
             '<td>' + priceFormat(entry) + '</td>' +
             '<td>' + priceFormat(current) + '</td>' +

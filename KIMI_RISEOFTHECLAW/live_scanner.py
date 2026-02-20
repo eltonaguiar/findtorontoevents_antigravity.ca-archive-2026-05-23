@@ -9090,6 +9090,25 @@ def run_scanner() -> int:
     for algo in live["algorithms"]:
         for p in algo.get("activePicks", []):
             all_picks.append({**p, "algorithm": algo["id"], "algorithmName": algo.get("name", "")})
+
+    # Safety check + performance breakdown (shared modules)
+    try:
+        _shared_dir = str(Path(__file__).resolve().parent.parent / "shared")
+        if _shared_dir not in sys.path:
+            sys.path.insert(0, _shared_dir)
+        from safety_checker import SafetyChecker
+        _safety = SafetyChecker(cache_dir=DATA_DIR / "cache")
+        all_picks = _safety.enrich_picks(all_picks)
+        all_picks = [p for p in all_picks if p.get("safety_score", 100) >= 30]
+    except Exception as _e:
+        print(f"  [SAFETY] Skipped: {_e}")
+    try:
+        from performance_breakdown import PerformanceBreakdown
+        _perf_bd = PerformanceBreakdown(cache_dir=DATA_DIR / "cache")
+        all_picks = _perf_bd.enrich_picks(all_picks)
+    except Exception as _e:
+        print(f"  [PERF] Skipped: {_e}")
+
     save_json(active_path, {
         "dataType": "FORWARD_TEST",
         "disclaimer": "Only real, auditable trades. Each entry has a timestamp, signal source, and verifiable price.",

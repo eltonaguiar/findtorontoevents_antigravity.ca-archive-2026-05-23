@@ -58,9 +58,194 @@ PICKS_FILE = TRACKER_DIR / "live_picks.json"
 SCORECARD_FILE = TRACKER_DIR / "scorecard.json"
 HISTORY_FILE = TRACKER_DIR / "pick_history.json"
 PERFORMANCE_FILE = TRACKER_DIR / "performance_summary.json"
+WEIGHTS_FILE = TRACKER_DIR / "learned_weights.json"
 
 
-# ─── CoinGecko Live Data ─────────────────────────────────────
+# ─── AsterDEX API (Primary Price Source) ─────────────────────
+
+ASTERDEX_KEY = os.environ.get("ASTERDEX_API_KEY", "")
+ASTERDEX_SECRET = os.environ.get("ASTERDEX_API_SECRET", "")
+ASTERDEX_BASE = "https://fapi.asterdex.com"
+
+COIN_TO_ASTERDEX = {
+    "bitcoin": "BTCUSDT", "ethereum": "ETHUSDT", "binancecoin": "BNBUSDT",
+    "solana": "SOLUSDT", "ripple": "XRPUSDT", "cardano": "ADAUSDT",
+    "avalanche-2": "AVAXUSDT", "polkadot": "DOTUSDT", "dogecoin": "DOGEUSDT",
+    "shiba-inu": "1000SHIBUSDT", "chainlink": "LINKUSDT", "near": "NEARUSDT",
+    "litecoin": "LTCUSDT", "uniswap": "UNIUSDT", "cosmos": "ATOMUSDT",
+    "stellar": "XLMUSDT", "filecoin": "FILUSDT", "aptos": "APTUSDT",
+    "arbitrum": "ARBUSDT", "optimism": "OPUSDT", "injective": "INJUSDT",
+    "sui": "SUIUSDT", "celestia": "TIAUSDT", "stacks": "STXUSDT",
+    "pepe": "1000PEPEUSDT", "floki": "1000FLOKIUSDT", "bonk-1": "1000BONKUSDT",
+    "starknet": "STRKUSDT", "mantle": "MNTUSDT", "aave": "AAVEUSDT",
+    "the-graph": "GRTUSDT", "fetch-ai": "FETUSDT", "wormhole": "WUSDT",
+    "jito-governance-token": "JTOUSDT", "tensor": "TNSRUSDT",
+    "drift-protocol": "DRIFTUSDT", "render-token": "RENDERUSDT",
+    "jupiter-exchange-solana": "JUPUSDT",
+}
+
+ASTERDEX_MULTIPLIER = {
+    "1000SHIBUSDT": 1000, "1000PEPEUSDT": 1000,
+    "1000FLOKIUSDT": 1000, "1000BONKUSDT": 1000,
+}
+
+
+def _asterdex_get(path: str, params: dict = None) -> dict:
+    """Make a GET request to AsterDEX API."""
+    if not HAS_REQUESTS or not ASTERDEX_KEY:
+        return {}
+    try:
+        headers = {"X-MBX-APIKEY": ASTERDEX_KEY}
+        resp = requests.get(f"{ASTERDEX_BASE}{path}", params=params or {},
+                            headers=headers, timeout=15)
+        if resp.status_code == 200:
+            return resp.json()
+    except Exception:
+        pass
+    return {}
+
+
+def fetch_asterdex_prices_for_picks(coin_ids: list) -> Dict:
+    """Fetch prices from AsterDEX for pick coins. Returns {coin_id: {price, high_24h, low_24h}}."""
+    if not ASTERDEX_KEY:
+        return {}
+
+    price_map = {}
+    all_prices_raw = _asterdex_get("/fapi/v1/ticker/price")
+    if not isinstance(all_prices_raw, list):
+        return {}
+
+    asterdex_prices = {p["symbol"]: float(p["price"]) for p in all_prices_raw}
+    print(f"  AsterDEX: {len(asterdex_prices)} symbols available")
+
+    for coin_id in coin_ids:
+        aster_sym = COIN_TO_ASTERDEX.get(coin_id)
+        if not aster_sym or aster_sym not in asterdex_prices:
+            continue
+
+        multiplier = ASTERDEX_MULTIPLIER.get(aster_sym, 1)
+        price = asterdex_prices[aster_sym] / multiplier
+
+        ticker = _asterdex_get("/fapi/v1/ticker/24hr", {"symbol": aster_sym})
+        time.sleep(0.15)
+        if ticker and "highPrice" in ticker:
+            high_24h = float(ticker["highPrice"]) / multiplier
+            low_24h = float(ticker["lowPrice"]) / multiplier
+        else:
+            high_24h = price * 1.02
+            low_24h = price * 0.98
+
+        price_map[coin_id] = {"price": price, "high_24h": high_24h, "low_24h": low_24h}
+
+    return price_map
+
+
+# ─── ML Feedback Loop ────────────────────────────────────────
+
+DEFAULT_SIGNAL_WEIGHTS = {
+    "HIGH_VOLUME_RATIO": 20.0,
+    "ELEVATED_VOLUME": 10.0,
+    "TIGHT_RANGE_SQUEEZE": 15.0,
+    "MODERATE_COMPRESSION": 8.0,
+    "AT_24H_HIGH": 15.0,
+    "NEAR_BREAKOUT": 8.0,
+    "MOMENTUM_BUILDING": 15.0,
+    "EARLY_MOMENTUM": 8.0,
+    "REVERSAL_PATTERN": 10.0,
+    "SMALL_CAP_MOVER": 10.0,
+    "ATH_RECOVERY_ZONE": 5.0,
+}
+
+FEEDBACK_LEARNING_RATE = 0.15
+WEIGHT_MIN = 1.0
+WEIGHT_MAX = 35.0
+
+
+def load_learned_weights() -> Dict:
+    """Load learned signal weights from disk, or return defaults."""
+    if WEIGHTS_FILE.exists():
+        try:
+            with open(WEIGHTS_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            return data.get("weights", DEFAULT_SIGNAL_WEIGHTS.copy())
+        except Exception:
+            pass
+    return DEFAULT_SIGNAL_WEIGHTS.copy()
+
+
+def save_learned_weights(weights: Dict, feedback_summary: Dict):
+    """Persist learned weights with metadata."""
+    payload = {
+        "weights": weights,
+        "last_updated": datetime.now(timezone.utc).isoformat(),
+        "feedback_summary": feedback_summary,
+        "learning_rate": FEEDBACK_LEARNING_RATE,
+        "version": "v1.1-feedback",
+    }
+    with open(WEIGHTS_FILE, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2)
+
+
+def run_feedback_loop(history: List[Dict]) -> Dict:
+    """
+    Analyze resolved pick outcomes and auto-adjust signal weights.
+
+    TP_HIT picks: boost signals that were present (correctly predicted).
+    SL_HIT picks: reduce signals that were present (incorrectly predicted).
+    """
+    if not history:
+        return load_learned_weights()
+
+    weights = load_learned_weights()
+    signal_wins = {}
+    signal_losses = {}
+
+    for pick in history:
+        outcome = pick.get("outcome", "")
+        signals = pick.get("signals", [])
+        pnl = pick.get("pnl_pct", 0)
+
+        for sig in signals:
+            signal_wins.setdefault(sig, 0)
+            signal_losses.setdefault(sig, 0)
+            if outcome == "TP_HIT" or (outcome == "EXPIRED" and pnl > 0):
+                signal_wins[sig] += 1
+            elif outcome == "SL_HIT" or (outcome == "EXPIRED" and pnl <= 0):
+                signal_losses[sig] += 1
+
+    adjustments = {}
+    for sig in set(list(signal_wins.keys()) + list(signal_losses.keys())):
+        wins = signal_wins.get(sig, 0)
+        losses = signal_losses.get(sig, 0)
+        total = wins + losses
+        if total == 0:
+            continue
+        win_rate = wins / total
+        adj = FEEDBACK_LEARNING_RATE * (win_rate - 0.5) * 2 * weights.get(sig, 10)
+        adjustments[sig] = round(adj, 2)
+        old_w = weights.get(sig, 10)
+        weights[sig] = round(max(WEIGHT_MIN, min(WEIGHT_MAX, old_w + adj)), 1)
+
+    summary = {"total_resolved": len(history), "adjustments": adjustments, "signal_stats": {}}
+    for sig in sorted(set(list(signal_wins.keys()) + list(signal_losses.keys()))):
+        w = signal_wins.get(sig, 0)
+        l = signal_losses.get(sig, 0)
+        t = w + l
+        summary["signal_stats"][sig] = {
+            "wins": w, "losses": l, "win_rate": round(w / t * 100, 1) if t else 0,
+            "weight": weights.get(sig, 0),
+        }
+
+    save_learned_weights(weights, summary)
+    print(f"  Feedback: {len(adjustments)} signals adjusted")
+    for sig, adj in sorted(adjustments.items(), key=lambda x: x[1]):
+        direction = "+" if adj > 0 else ""
+        print(f"    {sig}: {direction}{adj} -> {weights.get(sig, 0)}")
+
+    return weights
+
+
+# ─── CoinGecko Live Data (fallback) ─────────────────────────
 
 COINGECKO_API = "https://api.coingecko.com/api/v3"
 
@@ -165,6 +350,7 @@ def _simulate_live_prices() -> List[Dict]:
 # based on live performance. Manual overrides noted with [LESSON].
 
 FEEDBACK_FILE = TRACKER_DIR / "feedback_config.json"
+WEIGHTS_FILE = TRACKER_DIR / "learned_weights.json"
 
 def load_feedback_config() -> Dict:
     """Load or create feedback configuration. Adjusted automatically each cycle."""
@@ -265,6 +451,152 @@ def run_feedback_loop(history: List[Dict], config: Dict) -> Dict:
     
     save_feedback_config(config)
     return config
+
+
+# ─── Per-Signal Weight Learning ──────────────────────────────
+
+DEFAULT_SIGNAL_WEIGHTS = {
+    "HIGH_VOLUME_RATIO": 20.0, "ELEVATED_VOLUME": 10.0,
+    "TIGHT_RANGE_SQUEEZE": 15.0, "MODERATE_COMPRESSION": 8.0,
+    "AT_24H_HIGH": 15.0, "AT_24H_HIGH_PENALTY": -10.0,
+    "NEAR_BREAKOUT": 8.0, "MOMENTUM_BUILDING": 15.0,
+    "EARLY_MOMENTUM": 8.0, "REVERSAL_PATTERN": 10.0,
+    "SMALL_CAP_MOVER": 10.0, "ATH_RECOVERY_ZONE": 5.0,
+}
+
+WEIGHT_LR = 0.15
+WEIGHT_FLOOR = 1.0
+WEIGHT_CEIL = 35.0
+
+
+def load_signal_weights() -> Dict:
+    """Load per-signal learned weights (separate from threshold-based feedback_config)."""
+    if WEIGHTS_FILE.exists():
+        try:
+            with open(WEIGHTS_FILE, "r", encoding="utf-8") as f:
+                return json.load(f).get("weights", DEFAULT_SIGNAL_WEIGHTS.copy())
+        except Exception:
+            pass
+    return DEFAULT_SIGNAL_WEIGHTS.copy()
+
+
+def save_signal_weights(weights: Dict, stats: Dict):
+    with open(WEIGHTS_FILE, "w", encoding="utf-8") as f:
+        json.dump({
+            "weights": weights,
+            "last_updated": datetime.now(timezone.utc).isoformat(),
+            "stats": stats,
+            "learning_rate": WEIGHT_LR,
+        }, f, indent=2)
+
+
+def update_signal_weights(history: List[Dict]) -> Dict:
+    """
+    Granular per-signal weight adjustment based on all resolved picks.
+    Boosts signals present in TP_HIT picks, penalizes signals in SL_HIT picks.
+    """
+    weights = load_signal_weights()
+    if len(history) < 2:
+        return weights
+
+    sig_wins, sig_losses = {}, {}
+    for pick in history:
+        outcome = pick.get("outcome", "")
+        pnl = pick.get("pnl_pct", 0)
+        for sig in pick.get("signals", []):
+            sig_wins.setdefault(sig, 0)
+            sig_losses.setdefault(sig, 0)
+            if outcome == "TP_HIT" or (outcome == "EXPIRED" and pnl > 0):
+                sig_wins[sig] += 1
+            elif outcome == "SL_HIT" or (outcome == "EXPIRED" and pnl <= 0):
+                sig_losses[sig] += 1
+
+    adjustments = {}
+    all_sigs = set(list(sig_wins.keys()) + list(sig_losses.keys()))
+    for sig in all_sigs:
+        w, l = sig_wins.get(sig, 0), sig_losses.get(sig, 0)
+        total = w + l
+        if total == 0:
+            continue
+        wr = w / total
+        adj = WEIGHT_LR * (wr - 0.5) * 2 * abs(weights.get(sig, 10))
+        old = weights.get(sig, 10)
+        weights[sig] = round(max(WEIGHT_FLOOR, min(WEIGHT_CEIL, old + adj)), 1)
+        adjustments[sig] = round(adj, 2)
+
+    stats = {}
+    for sig in sorted(all_sigs):
+        w, l = sig_wins.get(sig, 0), sig_losses.get(sig, 0)
+        stats[sig] = {"wins": w, "losses": l, "wr": round(w/(w+l)*100, 1) if w+l else 0, "weight": weights.get(sig, 0)}
+
+    save_signal_weights(weights, stats)
+    if adjustments:
+        print(f"  Signal weights updated ({len(adjustments)} signals):")
+        for sig, adj in sorted(adjustments.items(), key=lambda x: x[1]):
+            print(f"    {sig}: {'+' if adj>0 else ''}{adj} -> {weights.get(sig, 0)}")
+    return weights
+
+
+# ─── AsterDEX Price Fetch for TP/SL Checking ────────────────
+
+ASTERDEX_KEY = os.environ.get("ASTERDEX_API_KEY", "")
+ASTERDEX_SECRET = os.environ.get("ASTERDEX_API_SECRET", "")
+ASTERDEX_BASE = "https://fapi.asterdex.com"
+
+COIN_TO_ASTERDEX = {
+    "bitcoin": "BTCUSDT", "ethereum": "ETHUSDT", "binancecoin": "BNBUSDT",
+    "solana": "SOLUSDT", "ripple": "XRPUSDT", "cardano": "ADAUSDT",
+    "avalanche-2": "AVAXUSDT", "polkadot": "DOTUSDT", "dogecoin": "DOGEUSDT",
+    "shiba-inu": "1000SHIBUSDT", "chainlink": "LINKUSDT", "near": "NEARUSDT",
+    "litecoin": "LTCUSDT", "uniswap": "UNIUSDT", "cosmos": "ATOMUSDT",
+    "stellar": "XLMUSDT", "filecoin": "FILUSDT", "aptos": "APTUSDT",
+    "arbitrum": "ARBUSDT", "optimism": "OPUSDT", "injective": "INJUSDT",
+    "sui": "SUIUSDT", "celestia": "TIAUSDT", "stacks": "STXUSDT",
+    "pepe": "1000PEPEUSDT", "floki": "1000FLOKIUSDT", "bonk-1": "1000BONKUSDT",
+    "starknet": "STRKUSDT", "mantle": "MNTUSDT", "aave": "AAVEUSDT",
+    "the-graph": "GRTUSDT", "fetch-ai": "FETUSDT", "wormhole": "WUSDT",
+    "jito-governance-token": "JTOUSDT", "tensor": "TNSRUSDT",
+    "drift-protocol": "DRIFTUSDT", "render-token": "RENDERUSDT",
+    "jupiter-exchange-solana": "JUPUSDT",
+}
+ASTERDEX_MULT = {"1000SHIBUSDT": 1000, "1000PEPEUSDT": 1000, "1000FLOKIUSDT": 1000, "1000BONKUSDT": 1000}
+
+
+def fetch_asterdex_tp_sl_data(coin_ids: list) -> Dict:
+    """Fetch high/low/price from AsterDEX for TP/SL checking. Returns {coin_id: {price, high_24h, low_24h}}."""
+    if not ASTERDEX_KEY or not HAS_REQUESTS:
+        return {}
+    result = {}
+    try:
+        headers = {"X-MBX-APIKEY": ASTERDEX_KEY}
+        resp = requests.get(f"{ASTERDEX_BASE}/fapi/v1/ticker/price", headers=headers, timeout=15)
+        if resp.status_code != 200:
+            return {}
+        all_px = {p["symbol"]: float(p["price"]) for p in resp.json()} if isinstance(resp.json(), list) else {}
+    except Exception:
+        return {}
+
+    for cid in coin_ids:
+        sym = COIN_TO_ASTERDEX.get(cid)
+        if not sym or sym not in all_px:
+            continue
+        mult = ASTERDEX_MULT.get(sym, 1)
+        price = all_px[sym] / mult
+        try:
+            tr = requests.get(f"{ASTERDEX_BASE}/fapi/v1/ticker/24hr", params={"symbol": sym}, headers=headers, timeout=10)
+            time.sleep(0.15)
+            if tr.status_code == 200:
+                td = tr.json()
+                result[cid] = {
+                    "price": price,
+                    "high_24h": float(td["highPrice"]) / mult,
+                    "low_24h": float(td["lowPrice"]) / mult,
+                }
+                continue
+        except Exception:
+            pass
+        result[cid] = {"price": price, "high_24h": price * 1.02, "low_24h": price * 0.98}
+    return result
 
 
 # ─── Signal Scoring (Rule-Based + ML) ─────────────────────────
@@ -413,9 +745,23 @@ def save_history(history: List[Dict]):
 def check_tp_sl(picks: List[Dict], current_prices: List[Dict]) -> List[Dict]:
     """
     Check if any active picks have hit TP or SL based on current prices.
-    Uses candle open/close (price) to determine hits.
+    Uses AsterDEX as primary price source, CoinGecko as fallback.
     """
     price_map = {c["coin_id"]: c for c in current_prices}
+
+    # Overlay AsterDEX data for more accurate high/low
+    pick_coin_ids = [p["coin_id"] for p in picks]
+    asterdex_data = fetch_asterdex_tp_sl_data(pick_coin_ids)
+    if asterdex_data:
+        print(f"  AsterDEX overlay: {len(asterdex_data)} coins for TP/SL check")
+        for cid, adata in asterdex_data.items():
+            if cid in price_map:
+                price_map[cid]["price"] = adata["price"]
+                price_map[cid]["high_24h"] = adata["high_24h"]
+                price_map[cid]["low_24h"] = adata["low_24h"]
+            else:
+                price_map[cid] = {"coin_id": cid, **adata}
+
     history = load_history()
     updated_picks = []
     
@@ -513,7 +859,7 @@ def generate_scorecard(history: List[Dict]) -> Dict:
         "best_pick": max(history, key=lambda x: x.get("pnl_pct", 0)),
         "worst_pick": min(history, key=lambda x: x.get("pnl_pct", 0)),
         "last_updated": datetime.now(timezone.utc).isoformat(),
-        "agent": "Antigravity (Google Gemini)",
+        "agent": "Cursor Agent",
     }
     
     with open(SCORECARD_FILE, "w", encoding="utf-8") as f:
@@ -525,10 +871,10 @@ def generate_scorecard(history: List[Dict]) -> Dict:
 def generate_performance_page(scorecard: Dict, active_picks: List[Dict]) -> Dict:
     """Generate data for the updates page display."""
     performance = {
-        "title": "Antigravity AI - Crypto Gainer ML Predictions",
-        "agent": "Antigravity",
+        "title": "Cursor Agent - Crypto Gainer ML Predictions",
+        "agent": "Cursor Agent",
         "last_run": datetime.now(timezone.utc).isoformat(),
-        "model_version": "v1.0-synthetic",
+        "model_version": "v1.1-feedback",
         "scorecard": scorecard,
         "active_picks": [{
             "coin": p["coin_id"],
@@ -566,7 +912,7 @@ DISCORD_API = "https://discord.com/api/v10"
 DASHBOARD_URL = "https://findtorontoevents.ca/updates/cursor-ml-gainer.html"
 GITHUB_ACTIONS_URL = "https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/workflows/crypto-ml-tracker.yml"
 
-DISCORD_HEADER = "GOOGLE GEMINI - REVERSE ENGINEERED DAILY TOP GAINERS STRAT -->"
+DISCORD_HEADER = "CURSOR - REVERSE ENGINEERED DAILY TOP GAINERS STRAT -->"
 
 
 def _fmt_price(price):
@@ -658,7 +1004,7 @@ def send_discord_notification(
             ),
             "color": color,
             "fields": fields,
-            "footer": {"text": f"Antigravity AI (Google Gemini) | {now_str} | Paper trade only - NOT financial advice"},
+            "footer": {"text": f"Cursor Agent (v1.1-feedback) | {now_str} | Paper trade only - NOT financial advice"},
         }],
     }
 
@@ -691,7 +1037,7 @@ def run_live_prediction():
     """Execute one cycle of live prediction + tracking + ML feedback loop."""
     
     print("="*60)
-    print("ANTIGRAVITY (GOOGLE GEMINI) - LIVE CRYPTO GAINER PREDICTOR")
+    print("CURSOR AGENT - LIVE CRYPTO GAINER PREDICTOR (v1.1-feedback)")
     print(f"Time: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
     print("="*60)
     
@@ -754,6 +1100,25 @@ def run_live_prediction():
               f"Signals={','.join(coin['signals'])}")
     
     all_active = active_picks + new_picks
+
+    # Safety check + performance breakdown (shared modules)
+    try:
+        _shared_dir = str(Path(__file__).resolve().parent.parent / "shared")
+        if _shared_dir not in sys.path:
+            sys.path.insert(0, _shared_dir)
+        from safety_checker import SafetyChecker
+        _safety = SafetyChecker(cache_dir=TRACKER_DIR / "cache")
+        all_active = _safety.enrich_picks(all_active)
+        all_active = [p for p in all_active if p.get("safety_score", 100) >= 30]
+    except Exception as _e:
+        print(f"  [SAFETY] Skipped: {_e}")
+    try:
+        from performance_breakdown import PerformanceBreakdown
+        _perf_bd = PerformanceBreakdown(cache_dir=TRACKER_DIR / "cache")
+        all_active = _perf_bd.enrich_picks(all_active)
+    except Exception as _e:
+        print(f"  [PERF] Skipped: {_e}")
+
     save_picks(all_active)
     
     # 5. Generate scorecard and performance page
@@ -761,9 +1126,13 @@ def run_live_prediction():
     scorecard = generate_scorecard(history)
     performance = generate_performance_page(scorecard, all_active)
     
-    # 5b. Run automated feedback loop
-    print("\n[5b] Running ML feedback loop...")
+    # 5b. Run automated feedback loop (threshold adjustments)
+    print("\n[5b] Running ML feedback loop (thresholds)...")
     feedback_config = run_feedback_loop(history, feedback_config)
+    
+    # 5c. Update per-signal learned weights
+    print("\n[5c] Updating per-signal weights...")
+    learned_weights = update_signal_weights(history)
     
     # Print summary
     print("\n" + "="*60)
