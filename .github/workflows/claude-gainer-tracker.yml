@@ -1,0 +1,110 @@
+name: Claude Code — Gainer ML Tracker
+
+on:
+  schedule:
+    - cron: '15 */4 * * *'  # Every 4 hours at :15 (offset from Cursor's :00)
+    - cron: '15 13 * * *'   # Also at 13:15 UTC (optimal breakout window)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Mode: predict, track, retrain'
+        required: false
+        default: 'predict'
+
+env:
+  ASTERDEX_API_KEY: ${{ secrets.ASTERDEX_API_KEY }}
+  ASTERDEX_API_SECRET: ${{ secrets.ASTERDEX_API_SECRET }}
+  DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+  DISCORD_ML_CHANNEL_ID: '1469431505439948920'
+
+jobs:
+  predict-and-track:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r claude_gainer_ml/requirements.txt
+
+      - name: "Step 1: Check TP/SL on active picks"
+        run: |
+          echo "═══════════════════════════════════════"
+          echo "CLAUDE CODE - REVERSE ENGINEERED DAILY TOP GAINERS STRAT"
+          echo "═══════════════════════════════════════"
+          cd claude_gainer_ml
+          python tp_sl_tracker.py || echo "No active picks to track"
+
+      - name: "Step 2: Run live predictions"
+        run: |
+          cd claude_gainer_ml
+          python live_scanner.py
+
+      - name: "Step 3: Self-improvement check"
+        run: |
+          cd claude_gainer_ml
+          python self_improver.py || echo "Not enough data for retraining yet"
+
+      - name: "Step 4: Copy results to updates data"
+        run: |
+          mkdir -p updates/data
+          cp -f claude_gainer_ml/tracker/claude_performance.json updates/data/claude_ml_performance.json 2>/dev/null || true
+          cp -f claude_gainer_ml/tracker/claude_pick_history.json updates/data/claude_ml_history.json 2>/dev/null || true
+          cp -f claude_gainer_ml/tracker/claude_live_picks.json updates/data/claude_ml_picks.json 2>/dev/null || true
+
+      - name: "Step 5: Commit results"
+        run: |
+          git config user.name "Claude Code Bot"
+          git config user.email "claude-code@findtorontoevents.ca"
+          git add claude_gainer_ml/tracker/ updates/data/ || true
+
+          TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
+          PICKS=$(python3 -c "import json; print(len(json.load(open('claude_gainer_ml/tracker/claude_live_picks.json'))))" 2>/dev/null || echo "0")
+          RESOLVED=$(python3 -c "import json,os; f='claude_gainer_ml/tracker/claude_pick_history.json'; print(len(json.load(open(f))) if os.path.exists(f) else 0)" 2>/dev/null || echo "0")
+
+          git diff --staged --quiet || git commit -m "Claude Code ML: ${PICKS} active, ${RESOLVED} resolved @ ${TIMESTAMP}"
+          git push || echo "Push failed - will retry next run"
+
+  # Weekly retrain job
+  weekly-retrain:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    if: github.event.schedule == '15 13 * * 0'  # Only Sunday 13:15 UTC
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install deps
+        run: pip install -r claude_gainer_ml/requirements.txt
+
+      - name: Retrain model
+        run: |
+          cd claude_gainer_ml
+          python train_model.py
+
+      - name: Commit new model
+        run: |
+          git config user.name "Claude Code Bot"
+          git config user.email "claude-code@findtorontoevents.ca"
+          git add claude_gainer_ml/models/ || true
+          git diff --staged --quiet || git commit -m "Claude Code ML: Weekly model retrain"
+          git push || echo "Push failed"

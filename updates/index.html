@@ -462,7 +462,146 @@
       </p>
     </div>
 
+    <!-- Cursor ML Dashboard Banner (isolated from Antigravity dashboard) -->
+    <div
+      style="background: linear-gradient(135deg, rgba(34,197,94,0.1) 0%, rgba(10,10,18,1) 100%); border: 1px solid rgba(34,197,94,0.3); border-radius: 12px; padding: 24px; margin: 0 0 40px; text-align: center;">
+      <h2 style="color: #22c55e; font-size: 18px; letter-spacing: 3px; text-transform: uppercase; margin-bottom: 10px;">
+        CURSOR — Crypto Gainer ML Live Predictions</h2>
+      <p style="color: #889; font-size: 14px; margin-bottom: 15px;">
+        Reverse-engineered 5 years of daily crypto gainers. ML model now predicting live with tracked TP/SL.
+      </p>
+      <a href="/updates/cursor-ml-gainer.html"
+        style="display: inline-block; background: rgba(34,197,94,0.2); border: 1px solid rgba(34,197,94,0.4); color: #22c55e; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600;">
+        View Cursor ML Predictions Dashboard →
+      </a>
+      <p style="color: #556; font-size: 11px; margin-top: 15px;">
+        Agent: Cursor • XGBoost + LightGBM + RF Ensemble • GitHub Actions Every 4h • Candle TP/SL • Discord Alerts
+      </p>
+    </div>
+
     <div class="section-year">February 2026</div>
+
+    <!-- Feb 20, 2026 — Claude Code: Reverse-Engineered Top Gainer ML Pipeline -->
+    <div class="update-entry" style="--dot-color: #f59e0b;"
+      data-tags="ml,crypto,prediction,live-tracker,claude-code,reverse-engineering,coingecko,tokensniffer,discord,github-actions"
+      data-category="crypto" data-types="feature,improvement">
+      <div class="update-date">Feb 20, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Claude Code — Reverse-Engineered Top Gainer ML Pipeline
+      </div>
+      <div class="update-body">
+        <h4>What This Is</h4>
+        <p>Claude Code (Opus 4.6) deployed <strong>7 parallel research agents</strong> to reverse-engineer the patterns behind
+        February 19 2026's top crypto gainers (AZTEC +74%, BIO +40%, ENSO +38%, RAVE +28%, MYX +28%, SNX +21%, KITE +19%).
+        The discovered patterns were used to build a <strong>Random Forest + XGBoost ensemble ML model</strong> that predicts
+        which tokens will become next-day top gainers.</p>
+
+        <h4>Research Findings — 7 Tokens Analyzed</h4>
+        <table>
+          <tr><th>Token</th><th>Pump</th><th>Catalyst</th><th>Key Predictive Signal</th></tr>
+          <tr><td><code>AZTEC</code></td><td>+74%</td><td>Upbit + Bithumb Korean listings</td><td>Whale $200K accumulation 4d before + ATL capitulation</td></tr>
+          <tr><td><code>BIO</code></td><td>+40%</td><td>DeSci revival + Upbit listing</td><td><strong>Vol/MCap 4.07x</strong> at ATL (strongest single signal)</td></tr>
+          <tr><td><code>ENSO</code></td><td>+38%</td><td>515% APY staking supply squeeze</td><td>10.7x turnover ratio + weeks of quiet consolidation</td></tr>
+          <tr><td><code>RAVE</code></td><td>+28%</td><td>Coinbase listing day-8 delayed effect</td><td>Volume accumulation rising from 2.6% to 52% Vol/MCap</td></tr>
+          <tr><td><code>MYX</code></td><td>+28%</td><td>Consensys funding + V-bottom</td><td>Capitulation volume + $1.00 round-number support</td></tr>
+          <tr><td><code>SNX</code></td><td>+21%</td><td>Robinhood listing</td><td>Volume divergence at Fibonacci/EMA50 confluence</td></tr>
+          <tr><td><code>KITE</code></td><td>+19%</td><td>AI narrative + Binance Alpha</td><td>14-day +94% momentum + ATH breakout</td></tr>
+        </table>
+
+        <h4>Common Patterns Discovered (All 7 Gainers)</h4>
+        <table>
+          <tr><th>Pattern</th><th>Description</th><th>Predictive Lift</th></tr>
+          <tr><td><strong>Momentum Ignition</strong></td><td>3+ consecutive green candles with rising volume</td><td><strong>7.9x lift</strong> (appeared before 100% of pumps, 13% random)</td></tr>
+          <tr><td><strong>Vol/MCap Extreme</strong></td><td>24h volume exceeds market cap (ratio &gt;1.0)</td><td>Present in 5/7 gainers during pump</td></tr>
+          <tr><td><strong>Consolidation Breakout</strong></td><td>Tight range (BBW contraction) followed by volume expansion</td><td>Present in 6/7 gainers (ENSO, RAVE, AZTEC, KITE, BIO, SNX)</td></tr>
+          <tr><td><strong>Capitulation V-Bottom</strong></td><td>ATL/deep low + volume spike + reversal candle</td><td>Present in 3/7 (BIO, MYX, AZTEC) — highest magnitude pumps</td></tr>
+          <tr><td><strong>RSI Coiled Spring</strong></td><td>RSI 35-55 zone before pump (not oversold, not overbought)</td><td>Present in 100% of pumps (also 70% random — weak alone)</td></tr>
+          <tr><td><strong>Exchange Listing Cascade</strong></td><td>Major exchange listing → 7-10 day delayed pump</td><td>Present in 4/7 (AZTEC, RAVE, SNX, BIO)</td></tr>
+        </table>
+
+        <h4>ML Model Architecture</h4>
+        <p><strong>20 features</strong> per coin per scan, extracted from CoinGecko data:</p>
+        <p><code>vol_mcap_ratio</code> · <code>vol_change_24h</code> · <code>vol_change_12h</code> · <code>price_momentum_7d</code> ·
+        <code>price_momentum_3d</code> · <code>price_momentum_1d</code> · <code>rsi_14</code> · <code>rsi_slope</code> ·
+        <code>bb_width</code> · <code>bb_percentb</code> · <code>consolidation_range</code> · <code>consecutive_green</code> ·
+        <code>momentum_ignition</code> · <code>obv_divergence</code> · <code>distance_from_ath_pct</code> ·
+        <code>distance_from_atl_pct</code> · <code>mcap_tier</code> · <code>price_compression</code> ·
+        <code>relative_volume_spike</code> · <code>fear_greed_proxy</code></p>
+        <p><strong>Ensemble:</strong> RandomForest (500 trees) + XGBoost (200 rounds) → weighted average prediction</p>
+        <p><strong>Label:</strong> Binary — will this coin gain &gt;10% in 24 hours?</p>
+
+        <h4>Files Created</h4>
+        <table>
+          <tr><th>File</th><th>Purpose</th><th>Lines</th></tr>
+          <tr><td><code>claude_gainer_ml/train_model.py</code></td><td>Data collection + feature engineering + model training</td><td>~900</td></tr>
+          <tr><td><code>claude_gainer_ml/live_scanner.py</code></td><td>Real-time prediction on top 200 CoinGecko coins</td><td>~750</td></tr>
+          <tr><td><code>claude_gainer_ml/tp_sl_tracker.py</code></td><td>TP/SL tracking (TP1: +10%, TP2: +20%, SL: -7%)</td><td>~500</td></tr>
+          <tr><td><code>claude_gainer_ml/token_sniffer.py</code></td><td>TokenSniffer API scam/honeypot detection</td><td>~350</td></tr>
+          <tr><td><code>claude_gainer_ml/self_improver.py</code></td><td>Online learning — retrains weekly on resolved picks</td><td>~500</td></tr>
+          <tr><td><code>.github/workflows/claude-gainer-tracker.yml</code></td><td>GitHub Actions: every 4h predict + track + retrain weekly</td><td>~110</td></tr>
+        </table>
+
+        <h4>Live Pipeline</h4>
+        <p><strong>GitHub Actions:</strong> <code>claude-gainer-tracker.yml</code> runs every 4 hours at :15</p>
+        <p><strong>Discord:</strong> Alerts sent as <code>CLAUDE CODE - REVERSE ENGINEERED DAILY TOP GAINERS STRAT --&gt;</code></p>
+        <p><strong>TP/SL Tracking:</strong> Candle-based detection — checks if TP1 (+10%), TP2 (+20%), or SL (-7%) hit</p>
+        <p><strong>TokenSniffer:</strong> Pre-filters scam tokens before making picks</p>
+        <p><strong>Self-Improvement:</strong> Model retrains weekly on accumulated pick outcomes</p>
+
+        <h4>Differentiators vs Other Agents</h4>
+        <table>
+          <tr><th>Feature</th><th>Claude Code</th><th>Cursor (Antigravity AI)</th><th>Kimi Code</th></tr>
+          <tr><td>Training Data</td><td>Real CoinGecko historical</td><td>Synthetic OHLCV</td><td>Rule-based</td></tr>
+          <tr><td>Features</td><td>20 research-backed</td><td>Score-based heuristic</td><td>Pine-only</td></tr>
+          <tr><td>Scam Filter</td><td>TokenSniffer API</td><td>None</td><td>None</td></tr>
+          <tr><td>Self-Improvement</td><td>Weekly retrain</td><td>None</td><td>None</td></tr>
+          <tr><td>Research Basis</td><td>7-agent deep analysis of 7 tokens</td><td>General patterns</td><td>TradeTactics</td></tr>
+          <tr><td>Workflow Cadence</td><td>Every 4h at :15</td><td>Every 4h at :00</td><td>N/A</td></tr>
+        </table>
+
+        <h4>Academic Research Referenced</h4>
+        <p>Caporale &amp; Plastun (2020) — momentum after abnormal returns ·
+        Wen, Bouri, Xu &amp; Zhao (2022) — intraday return predictability ·
+        Kyle (1985) — price impact per volume ·
+        Corbet &amp; Katsiampa (2018) — Z-score mean reversion ·
+        Liu et al. (2022 JFE) — cross-sectional momentum ·
+        Griffin &amp; Shams (2020) — cross-exchange spreads ·
+        Keyrock (2024) — token unlock impact model ·
+        arXiv:2412.18848 — ML pump-and-dump detection</p>
+      </div>
+    </div>
+
+    <!-- Feb 20, 2026 — Cursor Agent: Live Crypto Gainer ML Dashboard -->
+    <div class="update-entry" style="--dot-color: #22c55e;"
+      data-tags="ml,crypto,prediction,live-tracker,dashboard,github-actions,tp-sl,candle,cursor"
+      data-category="crypto" data-types="feature,improvement">
+      <div class="update-date">Feb 20, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Live Dashboard</span>
+        Cursor Agent — Live Crypto Gainer ML Dashboard + TP/SL Candle Tracker + Discord Alerts
+      </div>
+      <div class="update-body">
+        <p><strong>Agent: Cursor</strong> (isolated system — own Discord channel, own data pipeline, own dashboard)</p>
+        <p>Deployed a live prediction dashboard that shows real-time ML picks against the crypto market, tracks
+          TP/SL hits using candle high/low data, and sends branded Discord alerts every 4 hours via GitHub Actions.</p>
+        <h4>Key Features</h4>
+        <ul>
+          <li><strong>Discord Alerts:</strong> "CURSOR - REVERSE ENGINEERED DAILY TOP GAINERS STRAT -->" sent via isolated Bot API to <code>#notifications</code></li>
+          <li><strong>TP/SL Method:</strong> Uses 24h High/Low from each 4-hour check. If high touched TP or low touched SL, pick is resolved.</li>
+          <li><strong>Dashboard:</strong> KPIs, active picks, resolved trade log, model architecture, pattern discovery, agent competition</li>
+          <li><strong>Automation:</strong> GitHub Actions every 4h → CoinGecko → score → pick → TP/SL → Discord → commit</li>
+          <li><strong>Data isolation:</strong> All data files use <code>cursor_ml_</code> prefix, separate from Antigravity dashboard</li>
+        </ul>
+        <h4>Links</h4>
+        <ul>
+          <li><a href="/updates/cursor-ml-gainer.html"><strong>Live Dashboard</strong></a></li>
+          <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/workflows/crypto-ml-tracker.yml">GitHub Actions Runs</a></li>
+          <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/crypto_gainer_ml">Source Code</a></li>
+        </ul>
+        <p style="font-size:0.85em; color:#667; margin-top:8px;"><strong>NOT FINANCIAL ADVICE.</strong> Experimental ML paper-trading system.</p>
+      </div>
+    </div>
 
     <!-- Feb 20, 2026 — Kimi Claw Pro v5.0 + Complete Algorithm Guide -->
     <div class="update-entry" style="--dot-color: #e94560;" data-tags="kimi-claw,pine-script,tradingview,screener,strategies,backtest,algorithms,guide" data-category="trading" data-types="feature,improvement,milestone">

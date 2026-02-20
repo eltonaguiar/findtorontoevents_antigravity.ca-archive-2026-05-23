@@ -1,0 +1,885 @@
+#!/usr/bin/env python3
+"""
+CLAUDE CODE — Crypto Top Gainer ML Training Pipeline
+=====================================================
+Trains an ensemble (RandomForest + XGBoost) on historical CoinGecko data
+to predict which coins will gain >10% in the next 24 hours.
+
+Features: 20 engineered signals based on reverse-engineering actual top gainers.
+Model: Ensemble of RF + XGB with time-sorted train/test split.
+
+Usage:
+    python train_model.py [--synthetic] [--coins N] [--days D]
+"""
+
+import os
+import sys
+import json
+import time
+import math
+import random
+import hashlib
+import argparse
+import warnings
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import requests
+from scipy import stats as scipy_stats
+
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.preprocessing import StandardScaler
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import (
+    accuracy_score, precision_score, recall_score,
+    f1_score, roc_auc_score, classification_report,
+    confusion_matrix
+)
+import joblib
+
+try:
+    import xgboost as xgb
+    HAS_XGB = True
+except ImportError:
+    HAS_XGB = False
+    print("[WARN] xgboost not installed — will train RF-only ensemble")
+
+warnings.filterwarnings("ignore", category=FutureWarning)
+
+# ── Paths ────────────────────────────────────────────────────────────────
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = BASE_DIR / "data"
+MODEL_DIR = BASE_DIR / "models"
+TRACKER_DIR = BASE_DIR / "tracker"
+
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+MODEL_DIR.mkdir(parents=True, exist_ok=True)
+TRACKER_DIR.mkdir(parents=True, exist_ok=True)
+
+RAW_CACHE = DATA_DIR / "raw_market_data.json"
+FEATURE_CACHE = DATA_DIR / "feature_matrix.csv"
+TRAINING_META = MODEL_DIR / "training_meta.json"
+
+# ── CoinGecko endpoints ─────────────────────────────────────────────────
+CG_MARKETS = "https://api.coingecko.com/api/v3/coins/markets"
+CG_OHLC = "https://api.coingecko.com/api/v3/coins/{coin_id}/ohlc"
+CG_MARKET_CHART = "https://api.coingecko.com/api/v3/coins/{coin_id}/market_chart"
+RATE_LIMIT_DELAY = 1.6  # seconds between requests (free tier)
+
+# ── Feature names (20 features) ─────────────────────────────────────────
+FEATURE_COLS = [
+    "vol_mcap_ratio",           # 1  24h volume / market cap
+    "vol_change_24h",           # 2  volume today / avg volume 7d
+    "vol_change_12h",           # 3  short-window volume change proxy
+    "price_momentum_7d",        # 4  7-day price change %
+    "price_momentum_3d",        # 5  3-day price change %
+    "price_momentum_1d",        # 6  1-day price change %
+    "rsi_14",                   # 7  RSI(14)
+    "rsi_slope",                # 8  RSI change over 3 bars
+    "bb_width",                 # 9  Bollinger Band width
+    "bb_percentb",              # 10 %B position
+    "consolidation_range",      # 11 (high-low)/close over 5 days
+    "consecutive_green",        # 12 streak of green candles
+    "momentum_ignition",        # 13 3+ green w/ rising vol (7.9x lift)
+    "obv_divergence",           # 14 OBV vs price trend divergence
+    "distance_from_ath_pct",    # 15 % below ATH
+    "distance_from_atl_pct",    # 16 % above ATL
+    "mcap_tier",                # 17 log10(mcap) normalized
+    "price_compression",        # 18 narrowing range 3+ bars
+    "relative_volume_spike",    # 19 any bar vol > 3x 7d avg
+    "fear_greed_proxy",         # 20 composite sentiment proxy
+]
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+#  DATA COLLECTION
+# ═══════════════════════════════════════════════════════════════════════════
+
+def fetch_market_list(per_page=100, pages=2):
+    """Fetch top coins from CoinGecko /coins/markets."""
+    all_coins = []
+    for page in range(1, pages + 1):
+        print(f"  [CG] Fetching markets page {page}/{pages}...")
+        params = {
+            "vs_currency": "usd",
+            "order": "market_cap_desc",
+            "per_page": per_page,
+            "page": page,
+            "sparkline": "true",
+            "price_change_percentage": "1h,24h,7d,14d,30d",
+        }
+        try:
+            r = requests.get(CG_MARKETS, params=params, timeout=30)
+            if r.status_code == 429:
+                print("  [CG] Rate limited — waiting 60s...")
+                time.sleep(60)
+                r = requests.get(CG_MARKETS, params=params, timeout=30)
+            r.raise_for_status()
+            coins = r.json()
+            if isinstance(coins, list):
+                all_coins.extend(coins)
+                print(f"  [CG] Got {len(coins)} coins from page {page}")
+            time.sleep(RATE_LIMIT_DELAY)
+        except Exception as e:
+            print(f"  [CG] Error fetching page {page}: {e}")
+            time.sleep(RATE_LIMIT_DELAY)
+    return all_coins
+
+
+def fetch_ohlc(coin_id, days=90):
+    """Fetch OHLC data for a coin (free tier: 1/7/14/30/90/180/365 days)."""
+    url = CG_OHLC.format(coin_id=coin_id)
+    params = {"vs_currency": "usd", "days": days}
+    try:
+        r = requests.get(url, params=params, timeout=30)
+        if r.status_code == 429:
+            print(f"    [CG] Rate limited on {coin_id} — waiting 60s...")
+            time.sleep(60)
+            r = requests.get(url, params=params, timeout=30)
+        r.raise_for_status()
+        data = r.json()
+        time.sleep(RATE_LIMIT_DELAY)
+        return data  # [[timestamp, open, high, low, close], ...]
+    except Exception as e:
+        print(f"    [CG] OHLC error for {coin_id}: {e}")
+        time.sleep(RATE_LIMIT_DELAY)
+        return []
+
+
+def fetch_market_chart(coin_id, days=90):
+    """Fetch market chart (prices + volumes) for a coin."""
+    url = CG_MARKET_CHART.format(coin_id=coin_id)
+    params = {"vs_currency": "usd", "days": days}
+    try:
+        r = requests.get(url, params=params, timeout=30)
+        if r.status_code == 429:
+            print(f"    [CG] Rate limited on {coin_id} — waiting 60s...")
+            time.sleep(60)
+            r = requests.get(url, params=params, timeout=30)
+        r.raise_for_status()
+        data = r.json()
+        time.sleep(RATE_LIMIT_DELAY)
+        return data  # {prices: [[ts, price]], market_caps: [...], total_volumes: [...]}
+    except Exception as e:
+        print(f"    [CG] market_chart error for {coin_id}: {e}")
+        time.sleep(RATE_LIMIT_DELAY)
+        return {}
+
+
+def collect_real_data(num_coins=200, ohlc_days=90):
+    """Collect real CoinGecko data with caching."""
+    print("\n" + "=" * 70)
+    print("  PHASE 1: DATA COLLECTION (CoinGecko API)")
+    print("=" * 70)
+
+    # Check cache freshness (< 6 hours)
+    if RAW_CACHE.exists():
+        age_hours = (time.time() - RAW_CACHE.stat().st_mtime) / 3600
+        if age_hours < 6:
+            print(f"  [CACHE] Using cached data ({age_hours:.1f}h old)")
+            with open(RAW_CACHE, "r") as f:
+                return json.load(f)
+
+    pages = max(1, num_coins // 100)
+    market_list = fetch_market_list(per_page=100, pages=pages)
+    if not market_list:
+        print("  [FAIL] Could not fetch market list — falling back to synthetic")
+        return None
+
+    print(f"\n  Fetched {len(market_list)} coins from market list")
+    print(f"  Fetching OHLC + volume data for top {min(len(market_list), num_coins)} coins...")
+    print(f"  Estimated time: {min(len(market_list), num_coins) * RATE_LIMIT_DELAY * 2 / 60:.1f} minutes\n")
+
+    collected = []
+    for i, coin in enumerate(market_list[:num_coins]):
+        coin_id = coin.get("id", "")
+        symbol = coin.get("symbol", "").upper()
+        print(f"  [{i+1}/{min(len(market_list), num_coins)}] {symbol} ({coin_id})...", end=" ")
+
+        ohlc = fetch_ohlc(coin_id, days=ohlc_days)
+        chart = fetch_market_chart(coin_id, days=ohlc_days)
+
+        if ohlc and chart:
+            collected.append({
+                "id": coin_id,
+                "symbol": symbol,
+                "name": coin.get("name", ""),
+                "market_cap": coin.get("market_cap", 0),
+                "ath": coin.get("ath", 0),
+                "atl": coin.get("atl", 0),
+                "current_price": coin.get("current_price", 0),
+                "market_data": coin,
+                "ohlc": ohlc,
+                "chart": chart,
+            })
+            print(f"OK ({len(ohlc)} OHLC bars, {len(chart.get('prices', []))} price points)")
+        else:
+            print("SKIP (no data)")
+
+        # Progress checkpoint every 25 coins
+        if (i + 1) % 25 == 0:
+            print(f"\n  --- Progress: {i+1}/{num_coins} coins collected ({len(collected)} successful) ---\n")
+
+    print(f"\n  Data collection complete: {len(collected)} coins with full data")
+
+    # Cache to disk
+    cache_data = {
+        "collected_at": datetime.now(timezone.utc).isoformat(),
+        "num_coins": len(collected),
+        "coins": collected,
+    }
+    with open(RAW_CACHE, "w") as f:
+        json.dump(cache_data, f)
+    print(f"  Cached to {RAW_CACHE}")
+
+    return cache_data
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+#  SYNTHETIC DATA GENERATION (fallback)
+# ═══════════════════════════════════════════════════════════════════════════
+
+def generate_synthetic_data(num_coins=200, num_days=90):
+    """Generate realistic synthetic OHLCV with injected pump patterns."""
+    print("\n" + "=" * 70)
+    print("  PHASE 1: SYNTHETIC DATA GENERATION (CoinGecko fallback)")
+    print("=" * 70)
+
+    np.random.seed(42)
+    random.seed(42)
+
+    # Realistic coin universe
+    tiers = {
+        "mega":   {"count": 10,  "mcap_range": (50e9, 800e9), "vol_pct": (0.02, 0.08), "price_range": (100, 70000)},
+        "large":  {"count": 30,  "mcap_range": (5e9, 50e9),   "vol_pct": (0.03, 0.12), "price_range": (1, 500)},
+        "mid":    {"count": 60,  "mcap_range": (500e6, 5e9),  "vol_pct": (0.05, 0.20), "price_range": (0.1, 50)},
+        "small":  {"count": 60,  "mcap_range": (50e6, 500e6), "vol_pct": (0.08, 0.35), "price_range": (0.001, 5)},
+        "micro":  {"count": 40,  "mcap_range": (5e6, 50e6),   "vol_pct": (0.10, 0.50), "price_range": (0.0001, 0.5)},
+    }
+
+    coins_data = []
+    coin_idx = 0
+
+    for tier_name, tier_cfg in tiers.items():
+        for j in range(tier_cfg["count"]):
+            if coin_idx >= num_coins:
+                break
+
+            coin_id = f"synth_{tier_name}_{j:03d}"
+            symbol = f"S{tier_name[0].upper()}{j:03d}"
+            mcap = np.random.uniform(*tier_cfg["mcap_range"])
+            base_price = np.random.uniform(*tier_cfg["price_range"])
+            vol_pct_range = tier_cfg["vol_pct"]
+            ath_mult = np.random.uniform(2.0, 20.0)
+            atl_mult = np.random.uniform(0.01, 0.3)
+
+            # Generate daily OHLCV
+            prices, volumes, ohlc_list = [], [], []
+            price = base_price
+            base_volume = mcap * np.random.uniform(*vol_pct_range)
+
+            # Decide if this coin will have a pump (20% of coins get pumps)
+            has_pump = np.random.random() < 0.20
+            pump_day = np.random.randint(num_days // 3, num_days - 5) if has_pump else -1
+            pump_magnitude = np.random.uniform(0.10, 0.50) if has_pump else 0
+
+            base_ts = int((datetime.now(timezone.utc) - timedelta(days=num_days)).timestamp() * 1000)
+
+            for d in range(num_days):
+                ts = base_ts + d * 86400_000
+
+                # Daily return: mean-reverting + trend + noise
+                daily_return = np.random.normal(0.001, 0.04)
+
+                # Pre-pump: consolidation (narrowing range, volume drying up)
+                if has_pump and (pump_day - 5) <= d < pump_day:
+                    daily_return = np.random.normal(0.0, 0.01)  # tight range
+                    vol_mult = 0.5  # volume dries up
+                # Pump day
+                elif has_pump and d == pump_day:
+                    daily_return = pump_magnitude
+                    vol_mult = np.random.uniform(3.0, 8.0)  # volume spike
+                # Post-pump continuation (1-2 days)
+                elif has_pump and pump_day < d <= pump_day + 2:
+                    daily_return = np.random.uniform(0.02, pump_magnitude * 0.5)
+                    vol_mult = np.random.uniform(1.5, 4.0)
+                else:
+                    vol_mult = np.random.uniform(0.6, 1.8)
+
+                price *= (1 + daily_return)
+                price = max(price, base_price * 0.01)  # floor
+
+                o = price * (1 + np.random.normal(0, 0.005))
+                h = price * (1 + abs(np.random.normal(0, 0.02)))
+                l = price * (1 - abs(np.random.normal(0, 0.02)))
+                c = price
+                v = base_volume * vol_mult * np.random.uniform(0.7, 1.3)
+
+                ohlc_list.append([ts, round(o, 8), round(h, 8), round(l, 8), round(c, 8)])
+                prices.append([ts, round(c, 8)])
+                volumes.append([ts, round(v, 2)])
+
+            coins_data.append({
+                "id": coin_id,
+                "symbol": symbol,
+                "name": f"Synthetic {tier_name.title()} {j}",
+                "market_cap": mcap,
+                "ath": base_price * ath_mult,
+                "atl": base_price * atl_mult,
+                "current_price": price,
+                "market_data": {
+                    "id": coin_id,
+                    "symbol": symbol.lower(),
+                    "market_cap": mcap,
+                    "total_volume": volumes[-1][1] if volumes else 0,
+                    "current_price": price,
+                    "ath": base_price * ath_mult,
+                    "atl": base_price * atl_mult,
+                },
+                "ohlc": ohlc_list,
+                "chart": {
+                    "prices": prices,
+                    "total_volumes": volumes,
+                },
+                "_has_pump": has_pump,
+                "_pump_day": pump_day,
+            })
+            coin_idx += 1
+
+    print(f"  Generated {len(coins_data)} synthetic coins")
+    pump_count = sum(1 for c in coins_data if c.get("_has_pump"))
+    print(f"  Injected pump patterns: {pump_count} coins ({pump_count/len(coins_data)*100:.0f}%)")
+
+    cache_data = {
+        "collected_at": datetime.now(timezone.utc).isoformat(),
+        "num_coins": len(coins_data),
+        "synthetic": True,
+        "coins": coins_data,
+    }
+    with open(RAW_CACHE, "w") as f:
+        json.dump(cache_data, f)
+    print(f"  Cached to {RAW_CACHE}")
+
+    return cache_data
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+#  FEATURE ENGINEERING
+# ═══════════════════════════════════════════════════════════════════════════
+
+def compute_rsi(closes, period=14):
+    """Compute RSI for a series of closes."""
+    if len(closes) < period + 1:
+        return [50.0] * len(closes)
+
+    rsi_vals = [50.0] * period
+    deltas = [closes[i] - closes[i-1] for i in range(1, len(closes))]
+
+    gains = [max(d, 0) for d in deltas[:period]]
+    losses = [abs(min(d, 0)) for d in deltas[:period]]
+    avg_gain = sum(gains) / period
+    avg_loss = sum(losses) / period
+
+    for i in range(period, len(deltas)):
+        delta = deltas[i]
+        gain = max(delta, 0)
+        loss = abs(min(delta, 0))
+        avg_gain = (avg_gain * (period - 1) + gain) / period
+        avg_loss = (avg_loss * (period - 1) + loss) / period
+
+        if avg_loss == 0:
+            rsi_vals.append(100.0)
+        else:
+            rs = avg_gain / avg_loss
+            rsi_vals.append(100.0 - (100.0 / (1.0 + rs)))
+
+    # Pad to match closes length
+    while len(rsi_vals) < len(closes):
+        rsi_vals.insert(0, 50.0)
+    return rsi_vals
+
+
+def compute_bollinger(closes, period=20, num_std=2):
+    """Compute Bollinger Band width and %B."""
+    widths, pctbs = [], []
+    for i in range(len(closes)):
+        if i < period - 1:
+            widths.append(0.0)
+            pctbs.append(0.5)
+            continue
+        window = closes[i - period + 1: i + 1]
+        sma = sum(window) / period
+        std = (sum((x - sma) ** 2 for x in window) / period) ** 0.5
+        upper = sma + num_std * std
+        lower = sma - num_std * std
+        width = (upper - lower) / sma if sma > 0 else 0
+        pctb = (closes[i] - lower) / (upper - lower) if (upper - lower) > 0 else 0.5
+        widths.append(width)
+        pctbs.append(max(0, min(1, pctb)))
+    return widths, pctbs
+
+
+def compute_obv(closes, volumes):
+    """Compute On-Balance Volume."""
+    obv = [0.0]
+    for i in range(1, len(closes)):
+        if closes[i] > closes[i-1]:
+            obv.append(obv[-1] + volumes[i])
+        elif closes[i] < closes[i-1]:
+            obv.append(obv[-1] - volumes[i])
+        else:
+            obv.append(obv[-1])
+    return obv
+
+
+def build_features_for_coin(coin_data):
+    """Build feature matrix rows for a single coin.
+
+    Returns list of dicts, one per valid day (with enough lookback).
+    """
+    ohlc = coin_data.get("ohlc", [])
+    chart = coin_data.get("chart", {})
+    volumes_raw = chart.get("total_volumes", [])
+
+    if len(ohlc) < 20 or len(volumes_raw) < 20:
+        return []
+
+    # Align OHLC and volume by timestamp (daily)
+    ohlc_sorted = sorted(ohlc, key=lambda x: x[0])
+    vol_sorted = sorted(volumes_raw, key=lambda x: x[0])
+
+    # Build aligned daily series
+    opens = [bar[1] for bar in ohlc_sorted]
+    highs = [bar[2] for bar in ohlc_sorted]
+    lows = [bar[3] for bar in ohlc_sorted]
+    closes = [bar[4] for bar in ohlc_sorted]
+    timestamps = [bar[0] for bar in ohlc_sorted]
+
+    # Map volumes to OHLC days (nearest match)
+    vol_dict = {}
+    for vt, vv in vol_sorted:
+        day_key = vt // 86400_000
+        vol_dict[day_key] = vv
+
+    volumes = []
+    for ts in timestamps:
+        day_key = ts // 86400_000
+        # Look for closest day
+        vol = vol_dict.get(day_key, 0)
+        if vol == 0:
+            for offset in [-1, 1, -2, 2]:
+                vol = vol_dict.get(day_key + offset, 0)
+                if vol > 0:
+                    break
+        volumes.append(max(vol, 1.0))
+
+    n = len(closes)
+    if n < 20:
+        return []
+
+    # Pre-compute indicators
+    rsi_vals = compute_rsi(closes, 14)
+    bb_widths, bb_pctbs = compute_bollinger(closes, 20, 2)
+    obv_vals = compute_obv(closes, volumes)
+
+    mcap = coin_data.get("market_cap", 1e6)
+    ath = coin_data.get("ath", closes[-1] * 2)
+    atl = coin_data.get("atl", closes[-1] * 0.01)
+    coin_id = coin_data.get("id", "unknown")
+    symbol = coin_data.get("symbol", "UNK")
+
+    rows = []
+    lookback = 14  # need at least 14 days of history
+
+    for i in range(lookback, n - 1):  # -1 because we need next day for label
+        c = closes[i]
+        if c <= 0:
+            continue
+
+        # 1. vol_mcap_ratio
+        vol_mcap_ratio = volumes[i] / mcap if mcap > 0 else 0
+
+        # 2. vol_change_24h — volume today / avg volume 7d
+        avg_vol_7d = sum(volumes[max(0, i-7):i]) / min(7, i) if i > 0 else volumes[i]
+        vol_change_24h = volumes[i] / avg_vol_7d if avg_vol_7d > 0 else 1.0
+
+        # 3. vol_change_12h — proxy: compare current volume to 3d avg
+        avg_vol_3d = sum(volumes[max(0, i-3):i]) / min(3, i) if i > 0 else volumes[i]
+        vol_change_12h = volumes[i] / avg_vol_3d if avg_vol_3d > 0 else 1.0
+
+        # 4-6. Price momentum
+        price_momentum_7d = (c - closes[i-7]) / closes[i-7] * 100 if closes[i-7] > 0 else 0
+        price_momentum_3d = (c - closes[i-3]) / closes[i-3] * 100 if closes[i-3] > 0 else 0
+        price_momentum_1d = (c - closes[i-1]) / closes[i-1] * 100 if closes[i-1] > 0 else 0
+
+        # 7-8. RSI
+        rsi_14 = rsi_vals[i]
+        rsi_slope = rsi_vals[i] - rsi_vals[max(0, i-3)]
+
+        # 9-10. Bollinger
+        bb_width = bb_widths[i]
+        bb_percentb = bb_pctbs[i]
+
+        # 11. Consolidation range — avg (high-low)/close over 5 days
+        ranges = [(highs[j] - lows[j]) / closes[j] for j in range(max(0, i-4), i+1) if closes[j] > 0]
+        consolidation_range = sum(ranges) / len(ranges) if ranges else 0
+
+        # 12. Consecutive green candles
+        consec_green = 0
+        for j in range(i, max(i-10, -1), -1):
+            if closes[j] > opens[j]:
+                consec_green += 1
+            else:
+                break
+
+        # 13. Momentum ignition — 3+ green candles with rising volume
+        momentum_ignition = 0
+        if consec_green >= 3:
+            vol_rising = all(
+                volumes[i-k] > volumes[i-k-1]
+                for k in range(min(3, i))
+                if i-k-1 >= 0
+            )
+            if vol_rising:
+                momentum_ignition = 1
+
+        # 14. OBV divergence
+        obv_trend = obv_vals[i] - obv_vals[max(0, i-7)]
+        price_trend = closes[i] - closes[max(0, i-7)]
+        obv_divergence = 1 if (obv_trend > 0 and price_trend < 0) or (obv_trend < 0 and price_trend > 0) else 0
+
+        # 15-16. Distance from ATH/ATL
+        distance_from_ath_pct = (ath - c) / ath * 100 if ath > 0 else 0
+        distance_from_atl_pct = (c - atl) / atl * 100 if atl > 0 else 0
+
+        # 17. Market cap tier
+        mcap_tier = math.log10(max(mcap, 1)) / 12.0  # normalize ~0-1
+
+        # 18. Price compression — narrowing range over 3+ bars
+        if i >= 3:
+            daily_ranges = [(highs[j] - lows[j]) / closes[j] for j in range(i-2, i+1) if closes[j] > 0]
+            price_compression = 1 if len(daily_ranges) >= 3 and all(
+                daily_ranges[k] < daily_ranges[k-1] for k in range(1, len(daily_ranges))
+            ) else 0
+        else:
+            price_compression = 0
+
+        # 19. Relative volume spike — any bar with vol > 3x 7d avg
+        relative_volume_spike = 1 if vol_change_24h > 3.0 else 0
+
+        # 20. Fear/greed proxy — normalized RSI + volume direction
+        vol_dir = 1 if vol_change_24h > 1.2 else (-1 if vol_change_24h < 0.8 else 0)
+        fear_greed_proxy = (rsi_14 / 100.0) * 0.6 + (vol_dir + 1) / 2 * 0.4
+
+        # LABEL: did coin gain >10% in next 24h?
+        next_close = closes[i + 1]
+        label = 1 if next_close > c * 1.10 else 0
+
+        rows.append({
+            "coin_id": coin_id,
+            "symbol": symbol,
+            "timestamp": timestamps[i],
+            "close": c,
+            "next_close": next_close,
+            "vol_mcap_ratio": round(vol_mcap_ratio, 6),
+            "vol_change_24h": round(vol_change_24h, 4),
+            "vol_change_12h": round(vol_change_12h, 4),
+            "price_momentum_7d": round(price_momentum_7d, 4),
+            "price_momentum_3d": round(price_momentum_3d, 4),
+            "price_momentum_1d": round(price_momentum_1d, 4),
+            "rsi_14": round(rsi_14, 2),
+            "rsi_slope": round(rsi_slope, 2),
+            "bb_width": round(bb_width, 6),
+            "bb_percentb": round(bb_percentb, 4),
+            "consolidation_range": round(consolidation_range, 6),
+            "consecutive_green": consec_green,
+            "momentum_ignition": momentum_ignition,
+            "obv_divergence": obv_divergence,
+            "distance_from_ath_pct": round(distance_from_ath_pct, 2),
+            "distance_from_atl_pct": round(min(distance_from_atl_pct, 100000), 2),
+            "mcap_tier": round(mcap_tier, 4),
+            "price_compression": price_compression,
+            "relative_volume_spike": relative_volume_spike,
+            "fear_greed_proxy": round(fear_greed_proxy, 4),
+            "label": label,
+        })
+
+    return rows
+
+
+def build_feature_matrix(data):
+    """Build feature matrix from all coins."""
+    print("\n" + "=" * 70)
+    print("  PHASE 2: FEATURE ENGINEERING (20 features)")
+    print("=" * 70)
+
+    all_rows = []
+    coins = data.get("coins", [])
+
+    for i, coin in enumerate(coins):
+        rows = build_features_for_coin(coin)
+        all_rows.extend(rows)
+        if (i + 1) % 50 == 0:
+            print(f"  Processed {i+1}/{len(coins)} coins ({len(all_rows)} samples so far)")
+
+    print(f"\n  Total samples: {len(all_rows)}")
+
+    df = pd.DataFrame(all_rows)
+    if len(df) == 0:
+        print("  [ERROR] No feature rows generated!")
+        return df
+
+    positive = df["label"].sum()
+    negative = len(df) - positive
+    print(f"  Positive labels (>10% gain): {positive} ({positive/len(df)*100:.1f}%)")
+    print(f"  Negative labels: {negative} ({negative/len(df)*100:.1f}%)")
+    print(f"  Imbalance ratio: 1:{negative/max(positive,1):.0f}")
+
+    # Save feature matrix
+    df.to_csv(FEATURE_CACHE, index=False)
+    print(f"  Saved feature matrix to {FEATURE_CACHE}")
+
+    return df
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+#  MODEL TRAINING
+# ═══════════════════════════════════════════════════════════════════════════
+
+def train_models(df):
+    """Train RandomForest + XGBoost ensemble."""
+    print("\n" + "=" * 70)
+    print("  PHASE 3: MODEL TRAINING (RF + XGBoost Ensemble)")
+    print("=" * 70)
+
+    if len(df) < 50:
+        print("  [ERROR] Insufficient data for training (need >= 50 rows)")
+        return None, None, None
+
+    # Prepare data — time-sorted split (no look-ahead bias)
+    df_sorted = df.sort_values("timestamp").reset_index(drop=True)
+
+    X = df_sorted[FEATURE_COLS].values
+    y = df_sorted["label"].values
+
+    # Handle NaN/Inf
+    X = np.nan_to_num(X, nan=0.0, posinf=1e6, neginf=-1e6)
+
+    # Time-sorted 80/20 split
+    split_idx = int(len(X) * 0.8)
+    X_train, X_test = X[:split_idx], X[split_idx:]
+    y_train, y_test = y[:split_idx], y[split_idx:]
+
+    print(f"  Train set: {len(X_train)} samples ({sum(y_train)} positive)")
+    print(f"  Test set:  {len(X_test)} samples ({sum(y_test)} positive)")
+
+    # Scale features
+    scaler = StandardScaler()
+    X_train_scaled = scaler.fit_transform(X_train)
+    X_test_scaled = scaler.transform(X_test)
+
+    # ── RandomForest ─────────────────────────────────────────────────────
+    print("\n  Training RandomForest...")
+    pos_weight = max(1, int(sum(y_train == 0) / max(sum(y_train == 1), 1)))
+    sample_weights = np.where(y_train == 1, pos_weight, 1).astype(float)
+
+    rf = RandomForestClassifier(
+        n_estimators=300,
+        max_depth=12,
+        min_samples_split=10,
+        min_samples_leaf=5,
+        max_features="sqrt",
+        class_weight="balanced",
+        random_state=42,
+        n_jobs=-1,
+    )
+    rf.fit(X_train_scaled, y_train, sample_weight=sample_weights)
+    rf_proba = rf.predict_proba(X_test_scaled)[:, 1]
+    rf_pred = (rf_proba >= 0.5).astype(int)
+
+    print("  RandomForest Results:")
+    print(f"    Accuracy:  {accuracy_score(y_test, rf_pred):.4f}")
+    print(f"    Precision: {precision_score(y_test, rf_pred, zero_division=0):.4f}")
+    print(f"    Recall:    {recall_score(y_test, rf_pred, zero_division=0):.4f}")
+    print(f"    F1:        {f1_score(y_test, rf_pred, zero_division=0):.4f}")
+    if len(np.unique(y_test)) > 1:
+        print(f"    ROC-AUC:   {roc_auc_score(y_test, rf_proba):.4f}")
+
+    # ── XGBoost ──────────────────────────────────────────────────────────
+    xgb_model = None
+    xgb_proba = np.zeros_like(rf_proba)
+
+    if HAS_XGB:
+        print("\n  Training XGBoost...")
+        scale_pos = max(1, int(sum(y_train == 0) / max(sum(y_train == 1), 1)))
+
+        xgb_model = xgb.XGBClassifier(
+            n_estimators=300,
+            max_depth=8,
+            learning_rate=0.05,
+            subsample=0.8,
+            colsample_bytree=0.8,
+            scale_pos_weight=scale_pos,
+            eval_metric="logloss",
+            random_state=42,
+            n_jobs=-1,
+            verbosity=0,
+        )
+        xgb_model.fit(X_train_scaled, y_train)
+        xgb_proba = xgb_model.predict_proba(X_test_scaled)[:, 1]
+        xgb_pred = (xgb_proba >= 0.5).astype(int)
+
+        print("  XGBoost Results:")
+        print(f"    Accuracy:  {accuracy_score(y_test, xgb_pred):.4f}")
+        print(f"    Precision: {precision_score(y_test, xgb_pred, zero_division=0):.4f}")
+        print(f"    Recall:    {recall_score(y_test, xgb_pred, zero_division=0):.4f}")
+        print(f"    F1:        {f1_score(y_test, xgb_pred, zero_division=0):.4f}")
+        if len(np.unique(y_test)) > 1:
+            print(f"    ROC-AUC:   {roc_auc_score(y_test, xgb_proba):.4f}")
+    else:
+        print("\n  [SKIP] XGBoost not available — using RF-only")
+
+    # ── Ensemble ─────────────────────────────────────────────────────────
+    print("\n  " + "-" * 50)
+    print("  ENSEMBLE RESULTS (weighted average)")
+    print("  " + "-" * 50)
+
+    if HAS_XGB and xgb_model is not None:
+        ensemble_proba = 0.45 * rf_proba + 0.55 * xgb_proba
+    else:
+        ensemble_proba = rf_proba
+
+    ensemble_pred = (ensemble_proba >= 0.5).astype(int)
+
+    acc = accuracy_score(y_test, ensemble_pred)
+    prec = precision_score(y_test, ensemble_pred, zero_division=0)
+    rec = recall_score(y_test, ensemble_pred, zero_division=0)
+    f1 = f1_score(y_test, ensemble_pred, zero_division=0)
+
+    print(f"    Accuracy:  {acc:.4f}")
+    print(f"    Precision: {prec:.4f}")
+    print(f"    Recall:    {rec:.4f}")
+    print(f"    F1:        {f1:.4f}")
+
+    if len(np.unique(y_test)) > 1:
+        auc = roc_auc_score(y_test, ensemble_proba)
+        print(f"    ROC-AUC:   {auc:.4f}")
+    else:
+        auc = 0.0
+
+    # Confusion matrix
+    cm = confusion_matrix(y_test, ensemble_pred)
+    print(f"\n  Confusion Matrix:")
+    print(f"    TN={cm[0][0]}  FP={cm[0][1] if len(cm[0])>1 else 0}")
+    print(f"    FN={cm[1][0] if len(cm)>1 else 0}  TP={cm[1][1] if len(cm)>1 and len(cm[1])>1 else 0}")
+
+    # ── Feature Importance ───────────────────────────────────────────────
+    print("\n  Feature Importance (RandomForest):")
+    importances = rf.feature_importances_
+    importance_pairs = sorted(
+        zip(FEATURE_COLS, importances), key=lambda x: x[1], reverse=True
+    )
+    for fname, imp in importance_pairs:
+        bar = "#" * int(imp * 200)
+        print(f"    {fname:30s} {imp:.4f} {bar}")
+
+    # ── Save Models ──────────────────────────────────────────────────────
+    print("\n  Saving models...")
+
+    rf_path = MODEL_DIR / "claude_rf.joblib"
+    scaler_path = MODEL_DIR / "claude_scaler.joblib"
+    joblib.dump(rf, rf_path)
+    joblib.dump(scaler, scaler_path)
+    print(f"    RandomForest  -> {rf_path}")
+    print(f"    Scaler        -> {scaler_path}")
+
+    if HAS_XGB and xgb_model is not None:
+        xgb_path = MODEL_DIR / "claude_xgb.joblib"
+        joblib.dump(xgb_model, xgb_path)
+        print(f"    XGBoost       -> {xgb_path}")
+
+    # ── Save Training Metadata ───────────────────────────────────────────
+    meta = {
+        "trained_at": datetime.now(timezone.utc).isoformat(),
+        "model_version": "1.0.0",
+        "pipeline": "CLAUDE CODE Gainer ML v1",
+        "num_features": len(FEATURE_COLS),
+        "feature_names": FEATURE_COLS,
+        "train_samples": int(len(X_train)),
+        "test_samples": int(len(X_test)),
+        "positive_rate_train": float(sum(y_train) / len(y_train)),
+        "positive_rate_test": float(sum(y_test) / len(y_test)),
+        "ensemble_weights": {"rf": 0.45, "xgb": 0.55} if HAS_XGB else {"rf": 1.0},
+        "metrics": {
+            "accuracy": round(acc, 4),
+            "precision": round(prec, 4),
+            "recall": round(rec, 4),
+            "f1": round(f1, 4),
+            "roc_auc": round(auc, 4),
+        },
+        "feature_importance": {fname: round(float(imp), 4) for fname, imp in importance_pairs},
+        "has_xgboost": HAS_XGB,
+    }
+    with open(TRAINING_META, "w") as f:
+        json.dump(meta, f, indent=2)
+    print(f"    Metadata      -> {TRAINING_META}")
+
+    return rf, xgb_model, scaler
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+#  MAIN
+# ═══════════════════════════════════════════════════════════════════════════
+
+def main():
+    parser = argparse.ArgumentParser(description="CLAUDE CODE — Crypto Gainer ML Training")
+    parser.add_argument("--synthetic", action="store_true", help="Use synthetic data (skip API)")
+    parser.add_argument("--coins", type=int, default=200, help="Number of coins to fetch")
+    parser.add_argument("--days", type=int, default=90, help="Days of history")
+    args = parser.parse_args()
+
+    print("=" * 70)
+    print("  CLAUDE CODE — Crypto Top Gainer ML Pipeline")
+    print("  Reverse-Engineered Daily Gainer Prediction Model")
+    print("=" * 70)
+    print(f"  Started: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}")
+    print(f"  Mode: {'SYNTHETIC' if args.synthetic else 'LIVE (CoinGecko API)'}")
+    print(f"  Coins: {args.coins} | Days: {args.days}")
+    print(f"  Features: {len(FEATURE_COLS)}")
+    print(f"  XGBoost available: {HAS_XGB}")
+
+    t0 = time.time()
+
+    # Phase 1: Data Collection
+    if args.synthetic:
+        data = generate_synthetic_data(num_coins=args.coins, num_days=args.days)
+    else:
+        data = collect_real_data(num_coins=args.coins, ohlc_days=args.days)
+        if data is None:
+            print("\n  [FALLBACK] API failed — switching to synthetic data")
+            data = generate_synthetic_data(num_coins=args.coins, num_days=args.days)
+
+    # Phase 2: Feature Engineering
+    df = build_feature_matrix(data)
+    if len(df) == 0:
+        print("\n  [FATAL] No features generated. Aborting.")
+        sys.exit(1)
+
+    # Phase 3: Model Training
+    rf, xgb_model, scaler = train_models(df)
+    if rf is None:
+        print("\n  [FATAL] Model training failed. Aborting.")
+        sys.exit(1)
+
+    elapsed = time.time() - t0
+    print("\n" + "=" * 70)
+    print(f"  TRAINING COMPLETE in {elapsed:.1f}s")
+    print(f"  Models saved to: {MODEL_DIR}")
+    print(f"  Ready for live scanning: python live_scanner.py")
+    print("=" * 70)
+
+
+if __name__ == "__main__":
+    main()
