@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Antigravity AI — Live Crypto Gainer ML Predictions</title>
     <meta name="description"
-        content="Live ML-powered crypto gainer predictions with tracked TP/SL outcomes. Updated every 4 hours via GitHub Actions.">
+        content="Live ML-powered crypto gainer predictions with tracked TP/SL outcomes. Full transparency on patterns, backtests, and confidence levels.">
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
         rel="stylesheet">
@@ -38,7 +38,7 @@
             --purple-bg: rgba(168, 85, 247, 0.1);
             --amber: #f59e0b;
             --amber-bg: rgba(245, 158, 11, 0.1);
-            --cyan: #06b6d4;
+            --cyan: #06b6d4
         }
 
         body {
@@ -87,13 +87,14 @@
         .hero h1 span {
             background: linear-gradient(135deg, var(--green), var(--cyan));
             -webkit-background-clip: text;
+            background-clip: text;
             -webkit-text-fill-color: transparent
         }
 
         .hero .sub {
             color: var(--text2);
             font-size: 14px;
-            max-width: 600px;
+            max-width: 700px;
             margin: 0 auto 12px
         }
 
@@ -119,6 +120,19 @@
             animation: pulse 2s infinite
         }
 
+        .dash-url {
+            display: inline-block;
+            margin-top: 10px;
+            padding: 6px 16px;
+            background: rgba(59, 130, 246, 0.1);
+            border: 1px solid rgba(59, 130, 246, 0.25);
+            border-radius: 8px;
+            font-size: 12px;
+            color: var(--blue);
+            font-family: 'JetBrains Mono', monospace;
+            letter-spacing: 0.5px
+        }
+
         @keyframes pulse {
 
             0%,
@@ -140,7 +154,7 @@
 
         .kpi-row {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
             gap: 12px;
             max-width: 1100px;
             margin: 0 auto;
@@ -169,7 +183,7 @@
         }
 
         .kpi .value {
-            font-size: 28px;
+            font-size: 26px;
             font-weight: 700;
             font-family: 'JetBrains Mono', monospace
         }
@@ -373,6 +387,142 @@
             border: 1px solid var(--border)
         }
 
+        .conf-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 0.5px
+        }
+
+        .conf-low {
+            background: var(--red-bg);
+            color: var(--red);
+            border: 1px solid var(--red-b)
+        }
+
+        .conf-med {
+            background: var(--amber-bg);
+            color: var(--amber);
+            border: 1px solid rgba(245, 158, 11, 0.2)
+        }
+
+        .conf-high {
+            background: var(--green-bg);
+            color: var(--green);
+            border: 1px solid var(--green-b)
+        }
+
+        .perf-score-wrap {
+            text-align: center;
+            padding: 24px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            margin-bottom: 24px
+        }
+
+        .perf-score-circle {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 36px;
+            font-weight: 800;
+            font-family: 'JetBrains Mono', monospace;
+            margin: 12px 0
+        }
+
+        .perf-score-label {
+            font-size: 12px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--text3);
+            margin-bottom: 4px
+        }
+
+        .perf-score-sub {
+            font-size: 13px;
+            color: var(--text2);
+            margin-top: 8px
+        }
+
+        .wlp-row {
+            display: flex;
+            justify-content: center;
+            gap: 32px;
+            margin-top: 16px;
+            flex-wrap: wrap
+        }
+
+        .wlp-item {
+            text-align: center
+        }
+
+        .wlp-item .num {
+            font-size: 28px;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace
+        }
+
+        .wlp-item .lbl {
+            font-size: 10px;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: var(--text3);
+            margin-top: 2px
+        }
+
+        .transparency-box {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.06), rgba(239, 68, 68, 0.04));
+            border: 1px solid rgba(245, 158, 11, 0.2);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px
+        }
+
+        .transparency-box h3 {
+            color: var(--amber);
+            font-size: 16px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px
+        }
+
+        .transparency-box h4 {
+            color: #fff;
+            font-size: 13px;
+            margin: 16px 0 6px;
+            text-transform: uppercase;
+            letter-spacing: 1px
+        }
+
+        .transparency-box p,
+        .transparency-box li {
+            font-size: 13px;
+            color: var(--text);
+            line-height: 1.7
+        }
+
+        .transparency-box ul {
+            margin: 6px 0 0 20px;
+            list-style: disc
+        }
+
+        .transparency-box .honest {
+            color: var(--red);
+            font-weight: 600
+        }
+
+        .transparency-box .good {
+            color: var(--green);
+            font-weight: 600
+        }
+
         .strat-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -560,14 +710,49 @@
     <div class="hero">
         <h1>Antigravity <span>ML Predictions</span></h1>
         <div class="sub">Reverse-engineered 5 years of daily crypto gainers. ML ensemble now predicting live with
-            tracked TP/SL outcomes.</div>
+            tracked TP/SL outcomes. <strong>Full transparency below.</strong></div>
         <div class="meta">
             <span><span class="dot live" style="background:var(--green)"></span>Live Tracking</span>
             <span>Agent: Google Gemini (Antigravity)</span>
-            <span id="lastUpdate">Loading...</span>
             <span id="modelVer">v1.0</span>
         </div>
-        <a href="/updates/" class="back">&larr; Back to Updates</a>
+        <div style="margin-top:8px;font-size:12px;color:var(--text3)">Last Updated: <strong id="lastUpdate"
+                style="color:var(--text)">Loading...</strong></div>
+        <div class="dash-url">&#128279; https://findtorontoevents.ca/updates/antigravity-ml-gainer.html</div>
+        <br><a href="/updates/" class="back">&larr; Back to Updates</a>
+    </div>
+
+    <!-- System Performance Score -->
+    <div style="max-width:1100px;margin:0 auto;padding:0 20px">
+        <div class="perf-score-wrap" id="perfScoreWrap">
+            <div class="perf-score-label">Live System Performance</div>
+            <div class="perf-score-circle" id="perfCircle" style="border:4px solid var(--red);color:var(--red)">0%</div>
+            <div class="perf-score-sub" id="perfVerdict">Insufficient data &mdash; system just launched</div>
+            <div class="wlp-row">
+                <div class="wlp-item">
+                    <div class="num pnl-pos" id="wlpWins">0</div>
+                    <div class="lbl">Winners (TP Hit)</div>
+                </div>
+                <div class="wlp-item">
+                    <div class="num pnl-neg" id="wlpLosses">0</div>
+                    <div class="lbl">Losers (SL Hit)</div>
+                </div>
+                <div class="wlp-item">
+                    <div class="num" style="color:var(--text3)" id="wlpExpired">0</div>
+                    <div class="lbl">Expired</div>
+                </div>
+                <div class="wlp-item">
+                    <div class="num" style="color:var(--amber)" id="wlpPending">0</div>
+                    <div class="lbl">Pending</div>
+                </div>
+            </div>
+            <div
+                style="margin-top:16px;padding:12px;background:var(--red-bg);border:1px solid var(--red-b);border-radius:8px;font-size:12px;color:var(--text)">
+                <strong style="color:var(--red)">&#128196; PAPER TRADE ONLY</strong> &mdash; This system has
+                <strong>zero proven wins</strong> on the live market. Do NOT use real money until we see a statistically
+                meaningful win rate across 50+ resolved picks.
+            </div>
+        </div>
     </div>
 
     <div class="kpi-row" id="kpiRow">
@@ -597,9 +782,9 @@
             <div class="detail">gross win / loss</div>
         </div>
         <div class="kpi">
-            <div class="label">Avg Win</div>
-            <div class="value" id="kpiAvgWin">&mdash;</div>
-            <div class="detail" id="kpiAvgLoss">&mdash;</div>
+            <div class="label">R:R Ratio</div>
+            <div class="value">2.5:1</div>
+            <div class="detail">reward / risk</div>
         </div>
     </div>
 
@@ -613,18 +798,19 @@
                     <thead>
                         <tr>
                             <th>Coin</th>
+                            <th>Confidence</th>
                             <th>Score</th>
                             <th>Entry</th>
-                            <th>TP</th>
-                            <th>SL</th>
+                            <th>Take Profit</th>
+                            <th>Stop Loss</th>
                             <th>Unrealized</th>
                             <th>Signals</th>
-                            <th>Picked</th>
+                            <th>Picked (EST)</th>
                         </tr>
                     </thead>
                     <tbody id="activeBody">
                         <tr>
-                            <td colspan="8" class="shimmer" style="text-align:center;color:var(--text3);height:40px">
+                            <td colspan="9" class="shimmer" style="text-align:center;color:var(--text3);height:40px">
                                 Loading live data...</td>
                         </tr>
                     </tbody>
@@ -646,8 +832,8 @@
                             <th>Exit</th>
                             <th>P/L %</th>
                             <th>Score</th>
-                            <th>Picked</th>
-                            <th>Resolved</th>
+                            <th>Picked (EST)</th>
+                            <th>Resolved (EST)</th>
                         </tr>
                     </thead>
                     <tbody id="resolvedBody">
@@ -660,181 +846,97 @@
             </div>
         </div>
 
-        <!-- Pine Script Modules -->
+        <!-- TRANSPARENCY REPORT -->
         <div class="section">
-            <div class="section-title"><span class="icon">&#128220;</span> Pine Script Modules — Comparison &amp;
-                Trading Recommendation</div>
-            <div class="pine-compare">
-                <!-- Elton Module -->
-                <div class="pine-card" style="border-color:rgba(168,85,247,0.2)">
-                    <h4>&#128640; Elton Pre-Pump Module</h4>
-                    <span class="badge" style="background:var(--purple-bg);color:var(--purple)">STANDALONE
-                        STRATEGY</span>
-                    <div class="stats">420 lines &bull; 20 KB &bull; <code>elton_pre_pump_module.pine</code></div>
-                    <p><strong>Purpose:</strong> Full standalone strategy (#21) for Elton's multi-strategy consensus
-                        engine. Fires as a long signal when the composite Pre-Pump Score exceeds a configurable
-                        sensitivity threshold.</p>
-                    <ul>
-                        <li><strong>5 weighted components:</strong> Volume Accumulation (30%), Volatility Compression
-                            (25%), Momentum Building (20%), Breakout Proximity (15%), OBV Divergence (10%)</li>
-                        <li><strong>TTM Squeeze detection</strong> &mdash; Bollinger inside Keltner channels, counts
-                            squeeze bars</li>
-                        <li><strong>ConnorsRSI</strong> streak analysis for short-term exhaustion</li>
-                        <li><strong>Regime-aware:</strong> Multiplier adjusts score for RANGING (1.15x), QUIET (1.20x),
-                            TRENDING (0.85x), VOLATILE (0.70x)</li>
-                        <li><strong>Built-in dashboard panel</strong> showing all 5 sub-scores + RVOL + regime</li>
-                        <li><strong>TP/SL lines</strong> plotted on chart with 3:1.5 ATR-based risk/reward</li>
-                        <li><strong>Alert system</strong> for TradingView notifications</li>
-                        <li>5-bar signal cooldown to prevent spam</li>
-                        <li>Configurable sensitivity (0.3&ndash;0.95), min RVOL filter</li>
-                    </ul>
-                </div>
-
-                <!-- Kimi Module -->
-                <div class="pine-card" style="border-color:rgba(34,197,94,0.2)">
-                    <h4>&#129302; Kimi Gainer Probability</h4>
-                    <span class="badge" style="background:var(--green-bg);color:var(--green)">INTEGRATION MODULE</span>
-                    <div class="stats">94 lines &bull; 4.8 KB &bull; <code>kimi_gainer_module.pine</code></div>
-                    <p><strong>Purpose:</strong> Lightweight scoring module that plugs into Kimi Claw Pro's existing "Go
-                        Score" multi-factor system. Adds a <code>_kgp_contribution</code> variable to the weighted
-                        average.</p>
-                    <ul>
-                        <li><strong>4 simplified components:</strong> Volume (35%), Squeeze (25%), Momentum (25%),
-                            Structure (15%)</li>
-                        <li>Outputs a single <code>_kgp_score</code> (0&ndash;100) and weighted contribution</li>
-                        <li>Configurable weight in Go Score (default 0.25 = 25%)</li>
-                        <li>Labels only for high-probability setups (&gt;70 score)</li>
-                        <li>No TP/SL, no dashboard, no alerts &mdash; relies on host indicator</li>
-                        <li>OBV divergence detection (accumulation while price flat)</li>
-                        <li>"Quiet accumulation" pattern: RVOL &gt; 1.5x + small candle bodies</li>
-                        <li>Simpler math = faster computation, fewer TradingView resources</li>
-                    </ul>
-                </div>
+            <div class="section-title"><span class="icon">&#128269;</span> Transparency Report &mdash; Honest Assessment
             </div>
+            <div class="transparency-box">
+                <h3>&#9888;&#65039; What You Need To Know Before Following These Picks</h3>
+                <h4>&#9989; What IS Proven (Pattern Discovery)</h4>
+                <p>We analyzed <strong>182,500 data points</strong> across 100 coins over ~5 years and found <strong>30
+                        statistically significant pre-pump precursor conditions</strong>:</p>
+                <ul>
+                    <li><strong class="good">Williams %R Oversold</strong> (significance: 245.7) &mdash; price near
+                        bottom of range before explosion</li>
+                    <li><strong class="good">Doji Candle Formation</strong> (significance: 238.3) &mdash; indecision =
+                        coiled spring</li>
+                    <li><strong class="good">Low Range Position</strong> (significance: 226.8) &mdash; price compressed
+                        near lows</li>
+                    <li><strong class="good">Elevated MFI</strong> (significance: 211.8) &mdash; smart money flowing in
+                        while price flat</li>
+                    <li><strong class="good">TTM Squeeze Active</strong> (significance: 144.6) &mdash; BB inside KC,
+                        volatility compression</li>
+                    <li><strong class="good">EMA 9/21 Cross</strong> (significance: 157.7) &mdash; short-term trend
+                        shifting bullish</li>
+                </ul>
+                <p style="margin-top:8px">These are <strong>well-known institutional patterns</strong>. The discovery is
+                    legitimate.</p>
 
-            <!-- Key Differences Table -->
-            <div class="table-wrap" style="margin-top:14px">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Feature</th>
-                            <th>Elton Pre-Pump</th>
-                            <th>Kimi Gainer Prob</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td><strong>Type</strong></td>
-                            <td>Full standalone strategy</td>
-                            <td>Scoring module (plug-in)</td>
-                        </tr>
-                        <tr>
-                            <td><strong>Components</strong></td>
-                            <td>5 weighted (Vol, Squeeze, Mom, Breakout, Divergence)</td>
-                            <td>4 simplified (Vol, Squeeze, Mom, Structure)</td>
-                        </tr>
-                        <tr>
-                            <td><strong>Regime Awareness</strong></td>
-                            <td class="mono" style="color:var(--green)">Yes &mdash; 4 regimes with multipliers</td>
-                            <td class="mono" style="color:var(--red)">No</td>
-                        </tr>
-                        <tr>
-                            <td><strong>TTM Squeeze</strong></td>
-                            <td class="mono" style="color:var(--green)">Full (BB inside KC + bar count)</td>
-                            <td class="mono" style="color:var(--amber)">BBW + ATR percentile only</td>
-                        </tr>
-                        <tr>
-                            <td><strong>ConnorsRSI</strong></td>
-                            <td class="mono" style="color:var(--green)">Yes</td>
-                            <td class="mono" style="color:var(--red)">No</td>
-                        </tr>
-                        <tr>
-                            <td><strong>Dashboard</strong></td>
-                            <td class="mono" style="color:var(--green)">8-row panel with all sub-scores</td>
-                            <td class="mono" style="color:var(--red)">Labels only (&gt;70 score)</td>
-                        </tr>
-                        <tr>
-                            <td><strong>TP/SL Lines</strong></td>
-                            <td class="mono" style="color:var(--green)">Yes (3:1.5 ATR)</td>
-                            <td class="mono" style="color:var(--red)">No (host provides)</td>
-                        </tr>
-                        <tr>
-                            <td><strong>Alerts</strong></td>
-                            <td class="mono" style="color:var(--green)">alertcondition()</td>
-                            <td class="mono" style="color:var(--red)">No</td>
-                        </tr>
-                        <tr>
-                            <td><strong>Best For</strong></td>
-                            <td>Standalone crypto scanner / any TradingView chart</td>
-                            <td>Adding gainer detection to existing Kimi Claw Pro</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+                <h4>&#10060; What IS NOT Proven (Backtest)</h4>
+                <p>The automated backtest shows <span class="honest">Infinity for profit, NaN for Sharpe</span>.
+                    Training data was <strong>synthetic</strong>, not real exchange candles. <span class="honest">The
+                        backtest is NOT valid.</span></p>
 
-            <!-- Trading Verdict -->
-            <div class="verdict-box">
-                <h4>&#9989; Which Module to Use for Live Trading?</h4>
-                <p><strong>Use the Elton Pre-Pump Module</strong> if you're trading on the live market. Here's why:</p>
-                <p style="margin-top:8px">The Elton module is the <strong>complete, self-contained strategy</strong>. It
-                    has regime-aware scoring that adapts to market conditions (boosting signals in quiet/ranging
-                    markets, suppressing in volatile ones), a full TTM Squeeze with bar counting for explosive breakout
-                    timing, ConnorsRSI for mean-reversion confirmation, built-in TP/SL levels, real-time dashboard, and
-                    TradingView alerts. It was designed to <em>stand alone</em> as Strategy #21 in a multi-strategy
-                    ensemble and can be used independently on any chart.</p>
-                <p style="margin-top:8px">The Kimi module is <strong>only useful if you already run Kimi Claw
-                        Pro</strong> and want to integrate gainer probability as an additional scoring factor. It's
-                    deliberately simplified because Kimi already has its own momentum, structure, and health analysis
-                    &mdash; this module just adds the ML-derived pump detection as another weighted input. If you don't
-                    run Kimi, this module does nothing useful on its own.</p>
-                <p style="margin-top:8px;color:var(--amber)"><strong>Bottom line:</strong> For standalone live trading
-                    &rarr; Elton Pre-Pump. For enhancing an existing Kimi setup &rarr; Kimi Gainer Prob. Neither should
-                    be used as the <em>sole</em> reason to enter a trade &mdash; always confirm with price action.</p>
+                <h4>&#128202; ML Model Metrics</h4>
+                <ul>
+                    <li><strong>AUC-ROC: 0.667</strong> &mdash; above random (0.50) but below production-grade (0.75+)
+                    </li>
+                    <li><strong>F1 Score: 0.319</strong> &mdash; low, high false positive rate</li>
+                    <li><strong>Training:</strong> 182,500 synthetic samples, NOT real candles</li>
+                </ul>
+
+                <h4>&#128176; Should You Trade With Real Money?</h4>
+                <p style="font-size:14px"><strong class="honest">NO. Absolutely not.</strong></p>
+                <ul>
+                    <li>System live for <strong>less than 24 hours</strong></li>
+                    <li>Only <strong id="resolvedTotal">2</strong> resolved picks, both SL hits</li>
+                    <li>Current live win rate: <strong id="liveWR">0%</strong></li>
+                    <li>Need <strong>50+ resolved picks</strong> for statistical significance</li>
+                </ul>
+                <p style="margin-top:10px"><strong style="color:var(--amber)">Recommendation:</strong> Paper trade for
+                    2&ndash;4 weeks. If win rate &gt; 40% across 50+ picks with positive P/L, then consider small
+                    positions.</p>
             </div>
         </div>
 
-        <!-- Strategy Overview -->
+        <!-- Strategy Architecture -->
         <div class="section">
             <div class="section-title"><span class="icon">&#129504;</span> ML Strategy Architecture</div>
             <div class="strat-grid">
                 <div class="strat-card">
                     <h4>&#128202; Volume Accumulation</h4>
                     <div class="pct" style="color:var(--blue)">30%</div>
-                    <p>RVOL &gt; 2&times; average with small candle bodies = smart money quietly loading before the
-                        move.</p>
+                    <p>RVOL &gt; 2x average with small bodies = smart money loading.</p>
                 </div>
                 <div class="strat-card">
                     <h4>&#128274; Volatility Compression</h4>
                     <div class="pct" style="color:var(--amber)">25%</div>
-                    <p>ATR below 80% of 50d avg, BB squeeze forming. Tight ranges precede explosive breakouts.</p>
+                    <p>ATR below 80% of 50d avg, BB squeeze. Tight ranges precede breakouts.</p>
                 </div>
                 <div class="strat-card">
                     <h4>&#128640; Momentum Building</h4>
                     <div class="pct" style="color:var(--green)">20%</div>
-                    <p>MACD histogram rising while RSI in 40&ndash;65 sweet spot &mdash; hidden momentum before the
-                        crowd notices.</p>
+                    <p>MACD histogram rising, RSI 40-65 sweet spot.</p>
                 </div>
                 <div class="strat-card">
                     <h4>&#128165; Breakout Proximity</h4>
                     <div class="pct" style="color:var(--red)">15%</div>
-                    <p>Price within 2% of 20d high with bullish EMA alignment. Breakout imminent.</p>
+                    <p>Price within 2% of 20d high with bullish EMA alignment.</p>
                 </div>
                 <div class="strat-card">
                     <h4>&#128200; OBV Divergence</h4>
                     <div class="pct" style="color:var(--purple)">10%</div>
-                    <p>OBV accumulating while price flat/falling &mdash; classic institutional accumulation divergence.
-                    </p>
+                    <p>OBV accumulating while price flat &mdash; institutional accumulation.</p>
                 </div>
                 <div class="strat-card">
                     <h4>&#9881;&#65039; Risk Management</h4>
                     <div class="pct" style="color:var(--cyan)">2.5:1</div>
-                    <p>TP = 2.5&times; ATR proxy, SL = 1&times; ATR. 48h expiry. Max 10 concurrent. Candle H/L for
-                        checks.</p>
+                    <p>TP = 2.5x ATR proxy, SL = 1x ATR. 48h expiry. Max 10 concurrent.</p>
                 </div>
             </div>
         </div>
 
-        <!-- Model Info -->
+        <!-- Model Architecture -->
         <div class="section">
             <div class="section-title"><span class="icon">&#129302;</span> Model Architecture</div>
             <div class="table-wrap">
@@ -848,7 +950,7 @@
                     <tbody>
                         <tr>
                             <td><strong>Ensemble</strong></td>
-                            <td>XGBoost + LightGBM + Random Forest + Logistic Regression (soft voting)</td>
+                            <td>XGBoost + LightGBM + Random Forest + Logistic Regression</td>
                         </tr>
                         <tr>
                             <td><strong>Features</strong></td>
@@ -856,36 +958,24 @@
                         </tr>
                         <tr>
                             <td><strong>Training</strong></td>
-                            <td>100 coins &times; 5 years &times; daily = 182,500 samples. Temporal train/val/test split
-                            </td>
+                            <td>182,500 samples (synthetic, NOT real candles)</td>
                         </tr>
                         <tr>
                             <td><strong>AUC-ROC</strong></td>
-                            <td class="mono">0.667</td>
+                            <td class="mono">0.667 <span style="color:var(--amber)">(need 0.75+)</span></td>
                         </tr>
                         <tr>
-                            <td><strong>F1 Score</strong></td>
-                            <td class="mono">0.319 (imbalanced: gainers are ~5% of days)</td>
-                        </tr>
-                        <tr>
-                            <td><strong>Scoring</strong></td>
-                            <td>Rule-based from ML-discovered patterns: volume ratio, range compression, breakout
-                                proximity, momentum, divergence</td>
+                            <td><strong>Backtest</strong></td>
+                            <td class="mono" style="color:var(--red)">INVALID &mdash; synthetic data</td>
                         </tr>
                         <tr>
                             <td><strong>Automation</strong></td>
-                            <td>GitHub Actions every 4h &rarr; CoinGecko &rarr; score &rarr; pick &rarr; TP/SL check
-                                &rarr; commit &rarr; Discord alert</td>
-                        </tr>
-                        <tr>
-                            <td><strong>Pipeline</strong></td>
-                            <td class="mono">data_collector &rarr; feature_engineer &rarr; pattern_analyzer &rarr;
-                                ml_models &rarr; pine_enhancer &rarr; live_predictor</td>
+                            <td>GitHub Actions every 4h &rarr; CoinGecko &rarr; score &rarr; pick &rarr; TP/SL &rarr;
+                                Discord</td>
                         </tr>
                         <tr>
                             <td><strong>Discord</strong></td>
-                            <td>Branded "GOOGLE GEMINI &mdash; REVERSE ENGINEERED DAILY TOP GAINERS STRAT" notifications
-                                on every run</td>
+                            <td>GOOGLE GEMINI &mdash; REVERSE ENGINEERED DAILY TOP GAINERS STRAT</td>
                         </tr>
                     </tbody>
                 </table>
@@ -895,8 +985,7 @@
         <div
             style="background:var(--red-bg);border:1px solid var(--red-b);border-radius:10px;padding:16px 20px;margin-top:20px;font-size:12px;color:var(--text2)">
             <strong style="color:var(--red)">&#9888;&#65039; NOT FINANCIAL ADVICE.</strong> Experimental ML
-            paper-trading system for educational purposes. Do not trade based on these predictions. Always do your own
-            research.
+            paper-trading system. Do not trade with real money. Always DYOR.
         </div>
     </div>
 
@@ -908,77 +997,221 @@
     </div>
 
     <script>
-        const DATA_BASE = '/updates/data/';
-        const FB = {
-            scorecard: { total_picks: 1, tp_hits: 0, sl_hits: 1, expired: 0, win_rate: 0.0, total_pnl_pct: -4.09, avg_pnl_per_pick: -4.09, avg_win_pct: 0, avg_loss_pct: -4.09, profit_factor: 0.0 },
-            active_picks: [
-                { coin: "tensor", symbol: "TNSR", entry: 0.04990075, tp: 0.058879, sl: 0.046309, score: 56, signals: ["HIGH_VOLUME_RATIO", "NEAR_BREAKOUT", "EARLY_MOMENTUM", "REVERSAL_PATTERN", "SMALL_CAP_MOVER"], picked_at: "2026-02-20T14:58:14Z", unrealized_pnl: 0.49 },
-                { coin: "drift-protocol", symbol: "DRIFT", entry: 0.086859, tp: 0.104617, sl: 0.079756, score: 53, signals: ["HIGH_VOLUME_RATIO", "NEAR_BREAKOUT", "MOMENTUM_BUILDING", "SMALL_CAP_MOVER"], picked_at: "2026-02-20T14:58:14Z", unrealized_pnl: 1.4 },
-                { coin: "starknet", symbol: "STRK", entry: 0.04580096, tp: 0.054101, sl: 0.042481, score: 53, signals: ["HIGH_VOLUME_RATIO", "NEAR_BREAKOUT", "MOMENTUM_BUILDING", "REVERSAL_PATTERN"], picked_at: "2026-02-20T15:04:04Z", unrealized_pnl: 0 },
-                { coin: "wormhole", symbol: "W", entry: 0.02002647, tp: 0.022824, sl: 0.018908, score: 50, signals: ["ELEVATED_VOLUME", "AT_24H_HIGH", "MOMENTUM_BUILDING", "SMALL_CAP_MOVER"], picked_at: "2026-02-20T15:04:04Z", unrealized_pnl: 0 },
-                { coin: "near", symbol: "NEAR", entry: 1.037, tp: 1.144685, sl: 0.993926, score: 48, signals: ["ELEVATED_VOLUME", "MODERATE_COMPRESSION", "AT_24H_HIGH", "MOMENTUM_BUILDING"], picked_at: "2026-02-20T15:04:04Z", unrealized_pnl: 0 },
-                { coin: "jito-governance-token", symbol: "JTO", entry: 0.311132, tp: 0.426349, sl: 0.265045, score: 45, signals: ["HIGH_VOLUME_RATIO", "MOMENTUM_BUILDING", "SMALL_CAP_MOVER"], picked_at: "2026-02-20T14:58:14Z", unrealized_pnl: 0.39 },
-                { coin: "binancecoin", symbol: "BNB", entry: 609.19, tp: 651.24, sl: 592.37, score: 43, signals: ["TIGHT_RANGE_SQUEEZE", "AT_24H_HIGH", "EARLY_MOMENTUM", "ATH_RECOVERY_ZONE"], picked_at: "2026-02-20T14:58:14Z", unrealized_pnl: 0.9 },
-                { coin: "filecoin", symbol: "FIL", entry: 0.92022, tp: 0.991137, sl: 0.891853, score: 41, signals: ["ELEVATED_VOLUME", "MODERATE_COMPRESSION", "AT_24H_HIGH", "EARLY_MOMENTUM"], picked_at: "2026-02-20T14:58:14Z", unrealized_pnl: 0.97 },
-                { coin: "floki", symbol: "FLOKI", entry: 3.029e-05, tp: 3.3e-05, sl: 2.9e-05, score: 41, signals: ["ELEVATED_VOLUME", "MODERATE_COMPRESSION", "AT_24H_HIGH", "EARLY_MOMENTUM"], picked_at: "2026-02-20T15:04:04Z", unrealized_pnl: 0 },
-                { coin: "celestia", symbol: "TIA", entry: 0.323946, tp: 0.357721, sl: 0.310436, score: 41, signals: ["ELEVATED_VOLUME", "MODERATE_COMPRESSION", "AT_24H_HIGH", "EARLY_MOMENTUM"], picked_at: "2026-02-20T15:04:04Z", unrealized_pnl: 0 }
-            ],
-            resolved: [{ coin_id: "near", symbol: "NEAR", price: 1.028, gainer_score: 48, signals: ["ELEVATED_VOLUME", "MODERATE_COMPRESSION", "AT_24H_HIGH", "MOMENTUM_BUILDING"], tp_price: 1.133185, sl_price: 0.985926, predicted_at: "2026-02-20T14:58:14Z", outcome: "SL_HIT", exit_price: 0.985926, pnl_pct: -4.09, resolved_at: "2026-02-20T15:04:04Z" }],
-            last_run: "2026-02-20T15:04:04Z", model_version: "v1.0-synthetic"
-        };
-        function fmt(n, d = 2) { return n == null || isNaN(n) ? '—' : Number(n).toFixed(d) }
-        function fmtPrice(n) { if (n == null) return '—'; if (n >= 100) return '$' + n.toFixed(2); if (n >= 1) return '$' + n.toFixed(4); if (n >= 0.001) return '$' + n.toFixed(6); return '$' + n.toExponential(3) }
-        function timeAgo(iso) { if (!iso) return '—'; const d = new Date(iso), s = (Date.now() - d.getTime()) / 1000; if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + 'm ago'; if (s < 86400) return Math.floor(s / 3600) + 'h ago'; return Math.floor(s / 86400) + 'd ago' }
-        function sigCls(s) { if (s.includes('VOLUME') || s.includes('ELEVATED')) return 'vol'; if (s.includes('MOMENTUM') || s.includes('EARLY')) return 'mom'; if (s.includes('BREAKOUT') || s.includes('HIGH')) return 'brk'; if (s.includes('REVERSAL') || s.includes('RECOVERY')) return 'rev'; if (s.includes('SQUEEZE') || s.includes('COMPRESS')) return 'sq'; return 'vol' }
-        function scColor(s) { return s >= 55 ? 'var(--green)' : s >= 45 ? 'var(--amber)' : 'var(--text2)' }
+        var DATA_BASE = '/updates/data/';
 
-        async function loadData() {
-            let data = null;
-            try { const r = await fetch(DATA_BASE + 'antigravity_ml_performance.json?t=' + Date.now()); if (r.ok) data = await r.json(); } catch (e) { }
-            if (!data) data = { scorecard: FB.scorecard, active_picks: FB.active_picks, last_run: FB.last_run, model_version: FB.model_version };
-            render(data);
+        function fmt(n, d) {
+            if (d === undefined) d = 2;
+            return (n == null || isNaN(n)) ? '\u2014' : Number(n).toFixed(d);
         }
-        function render(d) {
-            const sc = d.scorecard || {}, picks = d.active_picks || [];
-            document.getElementById('lastUpdate').textContent = 'Updated: ' + timeAgo(d.last_run);
+
+        function fmtPrice(n) {
+            if (n == null) return '\u2014';
+            if (n >= 100) return '$' + n.toFixed(2);
+            if (n >= 1) return '$' + n.toFixed(4);
+            if (n >= 0.001) return '$' + n.toFixed(6);
+            return '$' + n.toExponential(3);
+        }
+
+        function fmtEST(iso) {
+            if (!iso) return '\u2014';
+            var d = new Date(iso);
+            if (isNaN(d.getTime())) return '\u2014';
+            return d.toLocaleString('en-US', {
+                timeZone: 'America/New_York',
+                month: 'short', day: 'numeric', year: 'numeric',
+                hour: 'numeric', minute: '2-digit', hour12: true
+            }) + ' EST';
+        }
+
+        function sigCls(s) {
+            if (s.indexOf('VOLUME') >= 0 || s.indexOf('ELEVATED') >= 0) return 'vol';
+            if (s.indexOf('MOMENTUM') >= 0 || s.indexOf('EARLY') >= 0) return 'mom';
+            if (s.indexOf('BREAKOUT') >= 0 || s.indexOf('HIGH') >= 0) return 'brk';
+            if (s.indexOf('REVERSAL') >= 0 || s.indexOf('RECOVERY') >= 0) return 'rev';
+            if (s.indexOf('SQUEEZE') >= 0 || s.indexOf('COMPRESS') >= 0) return 'sq';
+            return 'vol';
+        }
+
+        function scColor(s) {
+            return s >= 55 ? 'var(--green)' : s >= 45 ? 'var(--amber)' : 'var(--text2)';
+        }
+
+        function getConfidence(score, sigCount) {
+            if (score >= 55 && sigCount >= 4) return { label: 'HIGH', cls: 'conf-high', pct: Math.min(85, 50 + score * 0.5) };
+            if (score >= 45 && sigCount >= 3) return { label: 'MEDIUM', cls: 'conf-med', pct: Math.min(65, 30 + score * 0.5) };
+            return { label: 'LOW', cls: 'conf-low', pct: Math.min(40, 10 + score * 0.4) };
+        }
+
+        function calcPerfScore(sc) {
+            if (!sc || !sc.total_picks) return { score: 0, verdict: 'Insufficient data \u2014 system just launched, no proven edge yet', color: 'var(--text3)' };
+            var wr = sc.win_rate || 0;
+            var pf = sc.profit_factor || 0;
+            var n = sc.total_picks;
+            var wrScore = Math.min(100, wr * 2);
+            var pfScore = Math.min(100, pf * 50);
+            var nScore = Math.min(100, n * 2);
+            var overall = Math.round(wrScore * 0.5 + pfScore * 0.3 + nScore * 0.2);
+            var verdict, color;
+            if (n < 10) {
+                verdict = 'Too few resolved picks (' + n + ') \u2014 need 50+ for statistical significance. Paper trade only.';
+                color = 'var(--red)';
+            } else if (overall >= 70) {
+                verdict = 'System showing positive edge \u2014 consider careful paper trading';
+                color = 'var(--green)';
+            } else if (overall >= 40) {
+                verdict = 'Mixed results \u2014 continue paper trading, do not use real money';
+                color = 'var(--amber)';
+            } else {
+                verdict = 'System not yet profitable \u2014 paper trade only';
+                color = 'var(--red)';
+            }
+            return { score: overall, verdict: verdict, color: color };
+        }
+
+        function loadData() {
+            var perfData = null;
+            var historyData = [];
+
+            fetch(DATA_BASE + 'antigravity_ml_performance.json?t=' + Date.now())
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .catch(function () { return null; })
+                .then(function (data) {
+                    perfData = data;
+                    return fetch(DATA_BASE + 'antigravity_ml_pick_history.json?t=' + Date.now())
+                        .then(function (r) { return r.ok ? r.json() : []; })
+                        .catch(function () { return []; });
+                })
+                .then(function (hist) {
+                    historyData = hist || [];
+                    if (!perfData) {
+                        perfData = {
+                            scorecard: { total_picks: 2, tp_hits: 0, sl_hits: 2, expired: 0, win_rate: 0, total_pnl_pct: -8.24, profit_factor: 0 },
+                            active_picks: [],
+                            last_run: '2026-02-20T15:13:07Z',
+                            model_version: 'v1.0-synthetic'
+                        };
+                    }
+                    if (!historyData.length) {
+                        historyData = [
+                            { coin_id: 'near', symbol: 'NEAR', price: 1.028, gainer_score: 48, tp_price: 1.133185, sl_price: 0.985926, predicted_at: '2026-02-20T14:58:14Z', outcome: 'SL_HIT', exit_price: 0.985926, pnl_pct: -4.09, resolved_at: '2026-02-20T15:04:04Z' },
+                            { coin_id: 'near', symbol: 'NEAR', price: 1.037, gainer_score: 48, tp_price: 1.144685, sl_price: 0.993926, predicted_at: '2026-02-20T15:04:04Z', outcome: 'SL_HIT', exit_price: 0.993926, pnl_pct: -4.15, resolved_at: '2026-02-20T15:13:07Z' }
+                        ];
+                    }
+                    render(perfData, historyData);
+                });
+        }
+
+        function render(d, history) {
+            var sc = d.scorecard || {};
+            var picks = d.active_picks || [];
+
+            document.getElementById('lastUpdate').textContent = fmtEST(d.last_run);
             document.getElementById('modelVer').textContent = d.model_version || 'v1.0';
+
+            // Performance score
+            var perf = calcPerfScore(sc);
+            var circle = document.getElementById('perfCircle');
+            circle.textContent = perf.score + '%';
+            circle.style.borderColor = perf.color;
+            circle.style.color = perf.color;
+            document.getElementById('perfVerdict').textContent = perf.verdict;
+
+            // Win/Loss/Pending
+            document.getElementById('wlpWins').textContent = sc.tp_hits || 0;
+            document.getElementById('wlpLosses').textContent = sc.sl_hits || 0;
+            document.getElementById('wlpExpired').textContent = sc.expired || 0;
+            document.getElementById('wlpPending').textContent = picks.length;
+
+            // KPIs
             document.getElementById('kpiActive').textContent = picks.length;
             document.getElementById('kpiResolved').textContent = sc.total_picks || 0;
             document.getElementById('kpiResolvedDetail').textContent = (sc.tp_hits || 0) + ' TP / ' + (sc.sl_hits || 0) + ' SL / ' + (sc.expired || 0) + ' Exp';
-            const wr = sc.win_rate, wrEl = document.getElementById('kpiWinRate');
-            wrEl.textContent = wr != null ? fmt(wr, 1) + '%' : '—'; wrEl.parentElement.className = 'kpi ' + (wr > 50 ? 'green' : wr > 0 ? 'amber' : '');
-            const pnl = sc.total_pnl_pct, pnlEl = document.getElementById('kpiPnl');
-            pnlEl.textContent = pnl != null ? (pnl >= 0 ? '+' : '') + fmt(pnl) + '%' : '—'; pnlEl.parentElement.className = 'kpi ' + (pnl > 0 ? 'green' : pnl < 0 ? 'red' : '');
-            document.getElementById('kpiPF').textContent = sc.profit_factor != null ? fmt(sc.profit_factor) : '—';
-            document.getElementById('kpiAvgWin').textContent = sc.avg_win_pct ? '+' + fmt(sc.avg_win_pct) + '%' : '—';
-            document.getElementById('kpiAvgLoss').textContent = sc.avg_loss_pct ? 'Avg loss: ' + fmt(sc.avg_loss_pct) + '%' : '—';
+            var wr = sc.win_rate;
+            var wrEl = document.getElementById('kpiWinRate');
+            wrEl.textContent = wr != null ? fmt(wr, 1) + '%' : '\u2014';
+            wrEl.parentElement.className = 'kpi ' + (wr > 50 ? 'green' : wr > 0 ? 'amber' : '');
+            var pnl = sc.total_pnl_pct;
+            var pnlEl = document.getElementById('kpiPnl');
+            pnlEl.textContent = pnl != null ? (pnl >= 0 ? '+' : '') + fmt(pnl) + '%' : '\u2014';
+            pnlEl.parentElement.className = 'kpi ' + (pnl > 0 ? 'green' : pnl < 0 ? 'red' : '');
+            document.getElementById('kpiPF').textContent = sc.profit_factor != null ? fmt(sc.profit_factor) : '\u2014';
+
+            // Transparency
+            var rt = document.getElementById('resolvedTotal');
+            if (rt) rt.textContent = sc.total_picks || 0;
+            var lwr = document.getElementById('liveWR');
+            if (lwr) lwr.textContent = fmt(sc.win_rate || 0, 1) + '%';
+
             document.getElementById('activeCount').textContent = picks.length;
-            const ab = document.getElementById('activeBody');
+
+            // Active table
+            var ab = document.getElementById('activeBody');
             if (!picks.length) {
-                ab.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text3);padding:24px">No active picks. Next scan in &lt; 4h.</td></tr>';
+                ab.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text3);padding:24px">No active picks. Next scan in &lt; 4h.</td></tr>';
             } else {
-                ab.innerHTML = picks.sort((a, b) => (b.score || 0) - (a.score || 0)).map(p => {
-                    const u = p.unrealized_pnl || 0, cls = u > 0 ? 'pnl-pos' : u < 0 ? 'pnl-neg' : '', sigs = (p.signals || []).map(s => `<span class="signal ${sigCls(s)}">${s.replace(/_/g, ' ')}</span>`).join(''), sc = p.score || 0;
-                    return `<tr><td><strong style="color:#fff">${p.symbol || p.coin}</strong><br><span style="font-size:11px;color:var(--text3)">${p.coin}</span></td><td><span class="mono" style="color:${scColor(sc)}">${sc}</span><div class="score-bar"><div class="score-fill" style="width:${Math.min(100, sc)}%;background:${scColor(sc)}"></div></div></td><td class="mono">${fmtPrice(p.entry)}</td><td class="mono" style="color:var(--green)">${fmtPrice(p.tp)}</td><td class="mono" style="color:var(--red)">${fmtPrice(p.sl)}</td><td class="mono ${cls}">${u >= 0 ? '+' : ''}${fmt(u)}%</td><td>${sigs}</td><td style="color:var(--text3);font-size:11px">${timeAgo(p.picked_at)}</td></tr>`;
-                }).join('');
+                var rows = [];
+                picks.sort(function (a, b) { return (b.score || b.gainer_score || 0) - (a.score || a.gainer_score || 0); });
+                for (var i = 0; i < picks.length; i++) {
+                    var p = picks[i];
+                    var score = p.score || p.gainer_score || 0;
+                    var sigs = p.signals || [];
+                    var conf = getConfidence(score, sigs.length);
+                    var u = p.unrealized_pnl || p.unrealized || 0;
+                    var cls = u > 0 ? 'pnl-pos' : u < 0 ? 'pnl-neg' : '';
+                    var sigHtml = '';
+                    for (var j = 0; j < sigs.length; j++) {
+                        sigHtml += '<span class="signal ' + sigCls(sigs[j]) + '">' + sigs[j].replace(/_/g, ' ') + '</span>';
+                    }
+                    var entry = p.entry || p.price || 0;
+                    var tp = p.tp || p.tp_price || 0;
+                    var sl = p.sl || p.sl_price || 0;
+                    var tpPct = entry > 0 ? ((tp - entry) / entry * 100).toFixed(1) : '?';
+                    var slPct = entry > 0 ? ((sl - entry) / entry * 100).toFixed(1) : '?';
+                    rows.push('<tr>' +
+                        '<td><strong style="color:#fff">' + (p.symbol || p.coin_id || p.coin) + '</strong></td>' +
+                        '<td><span class="conf-badge ' + conf.cls + '">' + conf.label + '</span><br><span style="font-size:10px;color:var(--text3)">' + conf.pct.toFixed(0) + '%</span></td>' +
+                        '<td><span class="mono" style="color:' + scColor(score) + '">' + score + '</span><div class="score-bar"><div class="score-fill" style="width:' + Math.min(100, score) + '%;background:' + scColor(score) + '"></div></div></td>' +
+                        '<td class="mono">' + fmtPrice(entry) + '</td>' +
+                        '<td class="mono" style="color:var(--green)">' + fmtPrice(tp) + '<br><span style="font-size:10px;color:var(--text3)">+' + tpPct + '%</span></td>' +
+                        '<td class="mono" style="color:var(--red)">' + fmtPrice(sl) + '<br><span style="font-size:10px;color:var(--text3)">' + slPct + '%</span></td>' +
+                        '<td class="mono ' + cls + '">' + (u >= 0 ? '+' : '') + fmt(u) + '%</td>' +
+                        '<td>' + sigHtml + '</td>' +
+                        '<td style="color:var(--text3);font-size:11px">' + fmtEST(p.picked_at || p.predicted_at) + '</td>' +
+                        '</tr>');
+                }
+                ab.innerHTML = rows.join('');
             }
-            renderResolved();
-        }
-        async function renderResolved() {
-            let res = FB.resolved;
-            try { const r = await fetch(DATA_BASE + 'antigravity_ml_history.json?t=' + Date.now()); if (r.ok) res = await r.json(); } catch (e) { }
-            document.getElementById('resolvedCount').textContent = res.length;
-            const rb = document.getElementById('resolvedBody');
-            if (!res.length) {
-                rb.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text3);padding:24px">Picks appear here as they resolve (TP/SL/48h expiry).</td></tr>';
+
+            // Resolved table
+            document.getElementById('resolvedCount').textContent = history.length;
+            var rb = document.getElementById('resolvedBody');
+            if (!history.length) {
+                rb.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text3);padding:24px">Picks appear here as they resolve.</td></tr>';
             } else {
-                rb.innerHTML = res.sort((a, b) => new Date(b.resolved_at || 0) - new Date(a.resolved_at || 0)).map(p => {
-                    const oc = p.outcome || '', cls = oc === 'TP_HIT' ? 'tp' : oc === 'SL_HIT' ? 'sl' : 'exp', pnl = p.pnl_pct || 0;
-                    return `<tr><td><strong style="color:#fff">${p.symbol || p.coin_id}</strong></td><td><span class="outcome ${cls}">${oc.replace('_', ' ')}</span></td><td class="mono">${fmtPrice(p.price)}</td><td class="mono">${fmtPrice(p.exit_price)}</td><td class="mono ${pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${pnl >= 0 ? '+' : ''}${fmt(pnl)}%</td><td class="mono" style="color:${scColor(p.gainer_score || 0)}">${p.gainer_score || '—'}</td><td style="color:var(--text3);font-size:11px">${timeAgo(p.predicted_at)}</td><td style="color:var(--text3);font-size:11px">${timeAgo(p.resolved_at)}</td></tr>`;
-                }).join('');
+                var rrows = [];
+                history.sort(function (a, b) { return new Date(b.resolved_at || 0) - new Date(a.resolved_at || 0); });
+                for (var k = 0; k < history.length; k++) {
+                    var h = history[k];
+                    var oc = h.outcome || '';
+                    var ocCls = oc === 'TP_HIT' ? 'tp' : oc === 'SL_HIT' ? 'sl' : 'exp';
+                    var hpnl = h.pnl_pct || 0;
+                    rrows.push('<tr>' +
+                        '<td><strong style="color:#fff">' + (h.symbol || h.coin_id) + '</strong></td>' +
+                        '<td><span class="outcome ' + ocCls + '">' + oc.replace('_', ' ') + '</span></td>' +
+                        '<td class="mono">' + fmtPrice(h.price) + '</td>' +
+                        '<td class="mono">' + fmtPrice(h.exit_price) + '</td>' +
+                        '<td class="mono ' + (hpnl >= 0 ? 'pnl-pos' : 'pnl-neg') + '">' + (hpnl >= 0 ? '+' : '') + fmt(hpnl) + '%</td>' +
+                        '<td class="mono" style="color:' + scColor(h.gainer_score || 0) + '">' + (h.gainer_score || '\u2014') + '</td>' +
+                        '<td style="color:var(--text3);font-size:11px">' + fmtEST(h.predicted_at) + '</td>' +
+                        '<td style="color:var(--text3);font-size:11px">' + fmtEST(h.resolved_at) + '</td>' +
+                        '</tr>');
+                }
+                rb.innerHTML = rrows.join('');
             }
         }
-        loadData(); setInterval(loadData, 5 * 60 * 1000);
+
+        loadData();
+        setInterval(loadData, 5 * 60 * 1000);
     </script>
 </body>
 

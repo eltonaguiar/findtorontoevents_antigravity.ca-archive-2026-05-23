@@ -12,7 +12,7 @@ Flow:
 5. Update performance scorecard
 6. Save results to JSON for the updates page
 
-Author: Elton Aguiar — Antigravity AI
+Author: Elton Aguiar — Cursor Agent
 Date: Feb 20, 2026
 """
 
@@ -58,13 +58,6 @@ PICKS_FILE = TRACKER_DIR / "live_picks.json"
 SCORECARD_FILE = TRACKER_DIR / "scorecard.json"
 HISTORY_FILE = TRACKER_DIR / "pick_history.json"
 PERFORMANCE_FILE = TRACKER_DIR / "performance_summary.json"
-
-# Discord webhook
-DISCORD_WEBHOOK_URL = os.getenv(
-    "DISCORD_WEBHOOK_URL",
-    "https://discord.com/api/webhooks/1469431568543252620/V5Cn3KHTl76NDXoaYzCxb3dBj6FqKSSX25ggB2Fek3Hqm2B--tTIQwHm2L_kn2dwsmgw"
-)
-DASHBOARD_URL = "https://findtorontoevents.ca/updates/antigravity-ml-gainer.html"
 
 
 # ─── CoinGecko Live Data ─────────────────────────────────────
@@ -399,7 +392,7 @@ def generate_scorecard(history: List[Dict]) -> Dict:
         "best_pick": max(history, key=lambda x: x.get("pnl_pct", 0)),
         "worst_pick": min(history, key=lambda x: x.get("pnl_pct", 0)),
         "last_updated": datetime.now(timezone.utc).isoformat(),
-        "agent": "Antigravity AI",
+        "agent": "Cursor Agent",
     }
     
     with open(SCORECARD_FILE, "w", encoding="utf-8") as f:
@@ -443,13 +436,24 @@ def generate_performance_page(scorecard: Dict, active_picks: List[Dict]) -> Dict
     return performance
 
 
-# ─── Discord Notifications ────────────────────────────────────
+# ─── Discord Notifications (isolated — uses Bot API, NOT shared webhook) ───
 
-DISCORD_WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "")
+DISCORD_BOT_TOKEN = os.environ.get("DISCORD_BOT_TOKEN", "")
+DISCORD_ML_CHANNEL_ID = os.environ.get("DISCORD_ML_CHANNEL_ID", "1469431505439948920")
+DISCORD_API = "https://discord.com/api/v10"
+
 DASHBOARD_URL = "https://findtorontoevents.ca/updates/antigravity-ml-gainer.html"
 GITHUB_ACTIONS_URL = "https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/workflows/crypto-ml-tracker.yml"
 
-DISCORD_HEADER = "CURSOR - REVERSE ENGINEERED DAILY TOP GAINERS STRAT -->"
+DISCORD_HEADER = "GOOGLE GEMINI - REVERSE ENGINEERED DAILY TOP GAINERS STRAT -->"
+
+
+def _fmt_price(price):
+    if price < 0.01:
+        return f"${price:.6f}"
+    if price < 1:
+        return f"${price:.4f}"
+    return f"${price:.2f}"
 
 
 def send_discord_notification(
@@ -458,31 +462,30 @@ def send_discord_notification(
     new_picks: List[Dict],
     resolved_since_last: List[Dict],
 ):
-    """Send a rich embed to Discord with pick summary."""
-    if not DISCORD_WEBHOOK_URL or not HAS_REQUESTS:
-        print("  Discord: skipped (no webhook URL or requests missing)")
+    """Send a rich embed to the dedicated #notifications channel via Bot API.
+    
+    Isolated from other dashboards — uses its own Bot API channel.
+    Uses DISCORD_BOT_TOKEN + DISCORD_ML_CHANNEL_ID (Bot API, not webhook).
+    """
+    if not DISCORD_BOT_TOKEN or not HAS_REQUESTS:
+        print("  Discord: skipped (no bot token or requests missing)")
         return
 
     now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    headers = {
+        "Authorization": f"Bot {DISCORD_BOT_TOKEN}",
+        "Content-Type": "application/json",
+    }
 
-    # Build new picks text
     new_lines = []
     for p in new_picks[:5]:
         sym = p.get("symbol", p["coin_id"][:5].upper())
-        score = p["gainer_score"]
-        price = p["price"]
-        tp = p["tp_price"]
-        sl = p["sl_price"]
         sigs = ", ".join(s.replace("_", " ").title() for s in p.get("signals", [])[:3])
-        price_fmt = f"${price:.6f}" if price < 0.01 else f"${price:.4f}" if price < 1 else f"${price:.2f}"
-        tp_fmt = f"${tp:.6f}" if tp < 0.01 else f"${tp:.4f}" if tp < 1 else f"${tp:.2f}"
-        sl_fmt = f"${sl:.6f}" if sl < 0.01 else f"${sl:.4f}" if sl < 1 else f"${sl:.2f}"
         new_lines.append(
-            f"**{sym}** | Score {score:.0f} | Entry {price_fmt}\n"
-            f"  TP {tp_fmt} / SL {sl_fmt} | {sigs}"
+            f"**{sym}** | Score {p['gainer_score']:.0f} | Entry {_fmt_price(p['price'])}\n"
+            f"  TP {_fmt_price(p['tp_price'])} / SL {_fmt_price(p['sl_price'])} | {sigs}"
         )
 
-    # Build resolved text
     resolved_lines = []
     for p in resolved_since_last[:5]:
         sym = p.get("symbol", p.get("coin_id", "?")[:5].upper())
@@ -492,16 +495,11 @@ def send_discord_notification(
         sign = "+" if pnl > 0 else ""
         resolved_lines.append(f"{emoji} **{sym}** {outcome} ({sign}{pnl:.2f}%)")
 
-    # Scorecard stats
     total = scorecard.get("total_picks", 0)
     wr = scorecard.get("win_rate", 0)
     total_pnl = scorecard.get("total_pnl_pct", 0)
     pf = scorecard.get("profit_factor", 0)
 
-    # Build embeds
-    embeds = []
-
-    # Main embed
     fields = [
         {"name": "Active Picks", "value": str(len(active_picks)), "inline": True},
         {"name": "Resolved", "value": str(total), "inline": True},
@@ -520,45 +518,38 @@ def send_discord_notification(
 
     if resolved_lines:
         fields.append({
-            "name": f"\U0001F4CA Resolved This Cycle",
+            "name": "\U0001F4CA Resolved This Cycle",
             "value": "\n".join(resolved_lines[:5]),
             "inline": False,
         })
 
     color = 0x22c55e if total_pnl > 0 else 0xf85149 if total_pnl < 0 else 0x58a6ff
 
-    embeds.append({
-        "title": "\U0001F4C8 Crypto Gainer ML — Live Scan",
-        "description": (
-            f"[View Dashboard]({DASHBOARD_URL}) | "
-            f"[GitHub Actions]({GITHUB_ACTIONS_URL})\n"
-            f"Model: XGBoost + LightGBM + RF Ensemble\n"
-            f"Strategy: Reverse-engineered 5yr daily top gainers"
-        ),
-        "color": color,
-        "fields": fields,
-        "footer": {
-            "text": f"Antigravity AI | {now_str} | Not financial advice"
-        },
-    })
-
     payload = {
         "content": f"**{DISCORD_HEADER}**",
-        "embeds": embeds,
+        "embeds": [{
+            "title": "\U0001F4C8 Crypto Gainer ML \u2014 Live Scan",
+            "description": (
+                f"[View Dashboard]({DASHBOARD_URL}) | "
+                f"[GitHub Actions]({GITHUB_ACTIONS_URL})\n"
+                f"Model: XGBoost + LightGBM + RF Ensemble\n"
+                f"Strategy: Reverse-engineered 5yr daily top gainers"
+            ),
+            "color": color,
+            "fields": fields,
+            "footer": {"text": f"Antigravity AI (Google Gemini) | {now_str} | Paper trade only - NOT financial advice"},
+        }],
     }
 
     try:
-        resp = requests.post(
-            DISCORD_WEBHOOK_URL,
-            json=payload,
-            timeout=15,
-        )
-        if resp.status_code in (200, 204):
-            print(f"  Discord: notification sent successfully")
+        url = f"{DISCORD_API}/channels/{DISCORD_ML_CHANNEL_ID}/messages"
+        resp = requests.post(url, headers=headers, json=payload, timeout=15)
+        if resp.status_code == 200:
+            print(f"  Discord: sent to #{DISCORD_ML_CHANNEL_ID}")
         else:
-            print(f"  Discord: HTTP {resp.status_code} — {resp.text[:200]}")
+            print(f"  Discord: HTTP {resp.status_code} \u2014 {resp.text[:200]}")
     except Exception as e:
-        print(f"  Discord: error sending — {e}")
+        print(f"  Discord: error \u2014 {e}")
 
 
 # ─── Main Execution ───────────────────────────────────────────
@@ -567,7 +558,7 @@ def run_live_prediction():
     """Execute one cycle of live prediction + tracking."""
     
     print("="*60)
-    print("ANTIGRAVITY AI - LIVE CRYPTO GAINER PREDICTOR")
+    print("CURSOR AGENT - LIVE CRYPTO GAINER PREDICTOR")
     print(f"Time: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
     print("="*60)
     
@@ -640,75 +631,16 @@ def run_live_prediction():
     
     print(f"\nResults saved to {TRACKER_DIR}")
 
-    # 6. Discord notifications
-    print("\n[6/6] Sending Discord notifications...")
-    send_discord_alerts(new_picks, history, scorecard)
+    # 6. Send Discord notification (isolated — Bot API, own channel)
+    print("\n[6/6] Sending Discord notification...")
+    recently_resolved = [
+        p for p in history
+        if p.get("resolved_at") and
+        (datetime.now(timezone.utc) - datetime.fromisoformat(p["resolved_at"])).total_seconds() < 4 * 3600
+    ]
+    send_discord_notification(scorecard, all_active, new_picks, recently_resolved)
 
     return performance
-
-
-# ─── Discord Notifications ────────────────────────────────────
-
-def send_discord_alerts(new_picks: List[Dict], history: List[Dict], scorecard: Dict):
-    """Send pick alerts to Discord."""
-    if not HAS_REQUESTS or not DISCORD_WEBHOOK_URL:
-        print("  Discord notifications skipped (no requests or webhook)")
-        return
-
-    HEADER = "**GOOGLE GEMINI — REVERSE ENGINEERED DAILY TOP GAINERS STRAT →**"
-
-    try:
-        # Build new picks message
-        if new_picks:
-            lines = [HEADER, "", "📡 **NEW PICKS** — " + datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), ""]
-            for p in new_picks:
-                sym = p.get("symbol", p["coin_id"].upper())
-                entry = p["price"]
-                tp = p["tp_price"]
-                sl = p["sl_price"]
-                score = p["gainer_score"]
-                sigs = ", ".join(s.replace("_", " ").title() for s in p.get("signals", [])[:3])
-                tp_pct = (tp - entry) / entry * 100
-                sl_pct = (sl - entry) / entry * 100
-                lines.append(
-                    f"🚀 **{sym}** — Score {score}/100\n"
-                    f"  Entry: `${entry:.6g}` → TP: `${tp:.6g}` (+{tp_pct:.1f}%) | SL: `${sl:.6g}` ({sl_pct:.1f}%)\n"
-                    f"  Signals: {sigs}"
-                )
-            wr = scorecard.get("win_rate", "N/A")
-            pnl = scorecard.get("total_pnl_pct", "N/A")
-            resolved = scorecard.get("total_picks", 0)
-            lines.append(f"\n📊 **Scorecard:** {resolved} resolved | WR: {wr}% | P/L: {pnl}%")
-            lines.append(f"🔗 [Live Dashboard]({DASHBOARD_URL})")
-            lines.append("\n*Not financial advice. Experimental ML paper-trading.*")
-
-            payload = {"content": "\n".join(lines)}
-            r = requests.post(DISCORD_WEBHOOK_URL, json=payload, timeout=10)
-            print(f"  Discord new picks: {r.status_code}")
-
-        # Notify resolved picks (last 4 hours only)
-        recent_resolved = [
-            p for p in history
-            if p.get("resolved_at") and
-            (datetime.now(timezone.utc) - datetime.fromisoformat(p["resolved_at"])).total_seconds() < 14400
-        ]
-        for p in recent_resolved[-3:]:  # max 3 to avoid spam
-            outcome = p.get("outcome", "?")
-            sym = p.get("symbol", p.get("coin_id", "?").upper())
-            pnl = p.get("pnl_pct", 0)
-            emoji = "✅" if pnl > 0 else "❌"
-            msg = (
-                f"{HEADER}\n\n"
-                f"{emoji} **{outcome.replace('_', ' ')}** — **{sym}**\n"
-                f"Entry: `${p.get('price', 0):.6g}` → Exit: `${p.get('exit_price', 0):.6g}`\n"
-                f"P/L: **{'+' if pnl > 0 else ''}{pnl:.2f}%**\n"
-                f"🔗 [Dashboard]({DASHBOARD_URL})"
-            )
-            r = requests.post(DISCORD_WEBHOOK_URL, json={"content": msg}, timeout=10)
-            print(f"  Discord resolved {sym}: {r.status_code}")
-
-    except Exception as e:
-        print(f"  Discord error: {e}")
 
 
 if __name__ == "__main__":
