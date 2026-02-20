@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """
-Multi-Timeframe Performance Breakdown
-=======================================
+Multi-Timeframe Performance Breakdown + Trend Analysis
+========================================================
 Calculates 1W, 1M, 3M, YTD, 1Y performance for any symbol.
 Like the TradingView Performance tab — shows how a symbol performed
 over multiple timeframes with trend grading and bullish entry detection.
+
+Also provides multi-timeframe trend analysis (Bullish/Bearish/Neutral)
+across 5m, 15m, 30m, 1H, 4H, 1D, 1W timeframes using EMA crossovers
+and RSI — similar to TradingView's MTF Trend Analysis panel.
 
 Usage:
     from shared.performance_breakdown import PerformanceBreakdown
@@ -188,6 +192,14 @@ class PerformanceBreakdown:
                     bullish += 1
             else:
                 skipped += 1
+
+            # Multi-timeframe trend analysis (5m through 1W)
+            try:
+                mtf = self.compute_mtf_trend(symbol)
+                if mtf:
+                    pick["mtf_trend"] = mtf
+            except Exception:
+                pass
 
         self._save_cache()
         print(f"  [PERF] {computed} computed, {skipped} skipped, {bullish} super bullish")
@@ -469,6 +481,162 @@ class PerformanceBreakdown:
             "fetched_at": datetime.now(timezone.utc).isoformat(),
             "data": data,
         }
+
+    # ── Multi-Timeframe Trend Analysis ─────────────────────────────────────
+    # Bullish/Bearish/Neutral per timeframe using EMA(9) vs EMA(21) crossover
+    # + RSI(14) confirmation. Timeframes: 5m, 15m, 30m, 1H, 4H, 1D, 1W
+
+    MTF_TIMEFRAMES = [
+        ("5m",  "5m",  50),   # label, Binance interval, bars to fetch
+        ("15m", "15m", 50),
+        ("30m", "30m", 50),
+        ("1H",  "1h",  50),
+        ("4H",  "4h",  50),
+        ("1D",  "1d",  50),
+        ("1W",  "1w",  50),
+    ]
+
+    def compute_mtf_trend(self, symbol):
+        """
+        Compute multi-timeframe trend analysis for a symbol.
+
+        Returns dict like:
+            {
+                "5m":  {"trend": "Bullish",  "strength": 72},
+                "15m": {"trend": "Bearish",  "strength": 35},
+                "1H":  {"trend": "Neutral",  "strength": 50},
+                ...
+                "overall": "Bullish",   # majority vote
+                "bullish_count": 5,
+                "bearish_count": 1,
+                "neutral_count": 1,
+            }
+        """
+        clean = self._clean_symbol(symbol)
+        if clean in NON_CRYPTO_SYMBOLS or self._is_forex(symbol):
+            return None
+
+        pair = BINANCE_PAIRS.get(clean.upper())
+        if not pair:
+            pair = f"{clean.upper()}USDT"
+
+        results = {}
+        bullish_count = 0
+        bearish_count = 0
+        neutral_count = 0
+
+        for label, interval, bars in self.MTF_TIMEFRAMES:
+            cache_key = f"mtf_{clean}_{interval}"
+            klines = self._get_cached(cache_key)
+            if klines is None:
+                klines = self._fetch_binance_klines(pair, interval, bars)
+                if klines:
+                    self._set_cached(cache_key, klines)
+                    time.sleep(0.1)  # Light rate limiting
+
+            if not klines or len(klines) < 22:
+                results[label] = {"trend": "N/A", "strength": 0}
+                continue
+
+            closes = [k["close"] for k in klines]
+
+            # EMA(9) vs EMA(21) for trend direction
+            ema9 = self._ema(closes, 9)
+            ema21 = self._ema(closes, 21)
+
+            # RSI(14) for strength/confirmation
+            rsi = self._rsi(closes, 14)
+
+            if ema9 is None or ema21 is None:
+                results[label] = {"trend": "N/A", "strength": 0}
+                continue
+
+            # Trend logic: EMA crossover + RSI confirmation
+            if ema9 > ema21:
+                if rsi and rsi > 50:
+                    trend = "Bullish"
+                    strength = min(round(50 + (rsi - 50) * 1.0), 100)
+                elif rsi and rsi > 40:
+                    trend = "Neutral"
+                    strength = 50
+                else:
+                    trend = "Neutral"
+                    strength = 45
+            elif ema9 < ema21:
+                if rsi and rsi < 50:
+                    trend = "Bearish"
+                    strength = max(round(50 - (50 - rsi) * 1.0), 0)
+                elif rsi and rsi < 60:
+                    trend = "Neutral"
+                    strength = 50
+                else:
+                    trend = "Neutral"
+                    strength = 55
+            else:
+                trend = "Neutral"
+                strength = 50
+
+            results[label] = {"trend": trend, "strength": strength}
+
+            if trend == "Bullish":
+                bullish_count += 1
+            elif trend == "Bearish":
+                bearish_count += 1
+            else:
+                neutral_count += 1
+
+        # Overall trend = majority vote
+        if bullish_count > bearish_count and bullish_count > neutral_count:
+            overall = "Bullish"
+        elif bearish_count > bullish_count and bearish_count > neutral_count:
+            overall = "Bearish"
+        else:
+            overall = "Neutral"
+
+        results["overall"] = overall
+        results["bullish_count"] = bullish_count
+        results["bearish_count"] = bearish_count
+        results["neutral_count"] = neutral_count
+
+        return results
+
+    @staticmethod
+    def _ema(closes, period):
+        """Calculate EMA of the last value."""
+        if len(closes) < period:
+            return None
+        multiplier = 2 / (period + 1)
+        ema = sum(closes[:period]) / period  # SMA seed
+        for price in closes[period:]:
+            ema = (price - ema) * multiplier + ema
+        return ema
+
+    @staticmethod
+    def _rsi(closes, period=14):
+        """Calculate RSI(14) of the last value."""
+        if len(closes) < period + 1:
+            return None
+        gains = []
+        losses = []
+        for i in range(1, len(closes)):
+            delta = closes[i] - closes[i - 1]
+            gains.append(max(delta, 0))
+            losses.append(max(-delta, 0))
+
+        if len(gains) < period:
+            return None
+
+        avg_gain = sum(gains[:period]) / period
+        avg_loss = sum(losses[:period]) / period
+
+        for i in range(period, len(gains)):
+            avg_gain = (avg_gain * (period - 1) + gains[i]) / period
+            avg_loss = (avg_loss * (period - 1) + losses[i]) / period
+
+        if avg_loss == 0:
+            return 100.0
+        rs = avg_gain / avg_loss
+        return round(100 - 100 / (1 + rs), 1)
 
 
 # ── Standalone test ──────────────────────────────────────────────────────

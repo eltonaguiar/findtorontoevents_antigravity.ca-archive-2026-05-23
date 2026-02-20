@@ -526,6 +526,64 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 20, 2026 — KIMI Rescue + Double Ignite Flame + MTF Trend Analysis -->
+    <div class="update-entry" style="--dot-color: #f59e0b;"
+      data-tags="kimi-claw,elimination,ml-ranker,proven-strategies,ignite,flame,mtf-trend,trend-analysis,rescue,audit"
+      data-category="kimi-claw"
+      data-types="feature,improvement,fix">
+      <div class="update-date">Feb 20, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        KIMI Rescue: Tighter Elimination + Proven Strategy Protection + Double Ignite Flame + MTF Trend Analysis
+      </div>
+      <div class="update-body">
+        <h4>Post-Audit KIMI Rescue (C+ → Recovery Plan)</h4>
+        <p>Following a rigorous audit that graded KIMI at C+ (0/54 live wins, 78% strategy failure rate), we tightened thresholds and protected the strategies that matter most:</p>
+
+        <h4>Elimination Engine — Tightened Thresholds</h4>
+        <table style="width:100%; font-size:13px; border-collapse:collapse;">
+          <tr><th style="text-align:left; padding:4px 8px; border-bottom:1px solid #333;">Parameter</th><th style="padding:4px 8px; border-bottom:1px solid #333;">Before</th><th style="padding:4px 8px; border-bottom:1px solid #333;">After</th></tr>
+          <tr><td style="padding:4px 8px;">Danger Zone Threshold</td><td style="padding:4px 8px; text-align:center; color:#ef4444;">25</td><td style="padding:4px 8px; text-align:center; color:#22c55e;"><strong>40</strong></td></tr>
+          <tr><td style="padding:4px 8px;">Danger Zone Days</td><td style="padding:4px 8px; text-align:center; color:#ef4444;">7 days</td><td style="padding:4px 8px; text-align:center; color:#22c55e;"><strong>3 days</strong></td></tr>
+          <tr><td style="padding:4px 8px;">Probation Threshold</td><td style="padding:4px 8px; text-align:center; color:#ef4444;">20</td><td style="padding:4px 8px; text-align:center; color:#22c55e;"><strong>30</strong></td></tr>
+          <tr><td style="padding:4px 8px;">Probation Days</td><td style="padding:4px 8px; text-align:center; color:#ef4444;">3 days</td><td style="padding:4px 8px; text-align:center; color:#22c55e;"><strong>2 days</strong></td></tr>
+        </table>
+
+        <h4>ML Signal Ranker — Boosted TIER_1 Advantage</h4>
+        <ul>
+          <li><code>TIER_1 tier_bonus</code>: 0.1 → <strong>0.25</strong> (2.5x increase — proven strategies get much higher allocation weight)</li>
+          <li><code>SCOUT penalty</code>: new <strong>-0.05</strong> (untested strategies now penalized to create clear separation)</li>
+        </ul>
+
+        <h4>Proven Strategy Protection (5 Untouchable Strategies)</h4>
+        <p>These 5 research-backed strategies can <strong>never be eliminated</strong>, regardless of short-term performance dips:</p>
+        <ul>
+          <li><code>funding-rate-arb</code> — Market-neutral carry (19-115% annual documented)</li>
+          <li><code>pairs-trading</code> — Statistical arbitrage</li>
+          <li><code>betting-against-beta</code> — Low-beta outperformance (Frazzini & Pedersen 2014)</li>
+          <li><code>quality-minus-junk</code> — Quality factor (Asness et al. 2019)</li>
+          <li><code>flash-crash-reversal</code> — V-bounce after extreme drawdowns</li>
+        </ul>
+
+        <h4>🔥 Double Ignite Flame Detection (NEW)</h4>
+        <p>When the same symbol shows <strong>convergence</strong> (2+ strategies firing) in <strong>two consecutive scans</strong>, it now gets marked with a 🔥 flame icon on the dashboard. This indicates "something is cooking" — persistent multi-strategy agreement is a strong signal.</p>
+        <ul>
+          <li>Cross-scan memory via <code>data/last_convergence.json</code></li>
+          <li>Pulsing orange glow animation on the flame icon</li>
+          <li>Active on both KIMI and Alpha Engine dashboards</li>
+        </ul>
+
+        <h4>Multi-Timeframe Trend Analysis Panel (NEW)</h4>
+        <p>Each pick now shows a <strong>Bullish / Bearish / Neutral</strong> trend strip across 7 timeframes: 5m, 15m, 30m, 1H, 4H, 1D, 1W — like TradingView's MTF Trend Analysis panel.</p>
+        <ul>
+          <li>EMA(9) vs EMA(21) crossover for direction</li>
+          <li>RSI(14) confirmation for strength scoring</li>
+          <li>Color-coded mini-cells: <span style="color:#22c55e;">green</span>=Bullish, <span style="color:#ef4444;">red</span>=Bearish, <span style="color:#8888aa;">grey</span>=Neutral</li>
+          <li>Overall trend = majority vote across all timeframes</li>
+        </ul>
+      </div>
+    </div>
+
     <!-- Feb 20, 2026 — Rugpull Safety + Multi-Timeframe Performance Breakdown -->
     <div class="update-entry" style="--dot-color: #22c55e;"
       data-tags="safety,rugpull,honeypot,goplus,performance,multi-timeframe,dashboard,alpha-engine,kimi-claw,crypto-gainer-ml"

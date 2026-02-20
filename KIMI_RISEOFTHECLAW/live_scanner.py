@@ -8896,6 +8896,44 @@ def run_scanner() -> int:
         print(f"  Convergence boost applied to {boost_applied} picks (+25% for 2 strategies, +50% for 3+)")
 
     # -----------------------------------------------------------------------
+    # DOUBLE IGNITE DETECTION — consecutive convergence = 🔥 flame signal
+    # If a symbol had convergence in BOTH this scan AND the previous scan,
+    # mark it as "double_ignite" — something significant may be cooking.
+    # -----------------------------------------------------------------------
+    last_convergence_path = DATA_DIR / "last_convergence.json"
+    prev_convergence_symbols: set[str] = set()
+    try:
+        if last_convergence_path.exists():
+            with open(last_convergence_path) as _f:
+                _prev = json.load(_f)
+                prev_convergence_symbols = set(_prev.get("symbols", []))
+    except Exception:
+        pass
+
+    current_convergence_symbols = {cv["symbol"] for cv in convergence} if convergence else set()
+    double_ignite_symbols = current_convergence_symbols & prev_convergence_symbols
+    if double_ignite_symbols:
+        print(f"  🔥 DOUBLE IGNITE: {double_ignite_symbols} — convergence in 2 consecutive scans!")
+
+    # Tag picks with double_ignite flag
+    for pick in new_picks_flat:
+        sym = pick.get("symbol", "")
+        if sym in double_ignite_symbols:
+            pick["double_ignite"] = True
+            pick["ignite_streak"] = 2
+        else:
+            pick["double_ignite"] = False
+
+    # Save current convergence symbols for next scan comparison
+    try:
+        save_json(last_convergence_path, {
+            "symbols": list(current_convergence_symbols),
+            "timestamp": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        })
+    except Exception:
+        pass
+
+    # -----------------------------------------------------------------------
     # CORRELATION DEDUPLICATION — reduce allocation for highly correlated new picks (v6.0)
     # -----------------------------------------------------------------------
     if new_picks_flat:
@@ -8966,10 +9004,28 @@ def run_scanner() -> int:
           f"{tournament['rankings'][0]['name']} (score={tournament['rankings'][0]['score']})")
 
     # ── v11.0 ANTIGRAVITY: Elimination Engine ─────────────────────────
+    # Proven strategies that can NEVER be eliminated (post-audit protection)
+    PROTECTED_STRATEGY_IDS = {
+        "funding-rate-arb", "pairs-trading", "betting-against-beta",
+        "quality-minus-junk", "flash-crash-reversal",
+    }
     if _HAS_ELIMINATION:
         try:
             elim_engine = EliminationEngine()
             eliminated_ids = elim_engine.check_eliminations(tournament)
+            # Filter out protected strategies — they survive no matter what
+            if eliminated_ids:
+                protected_saved = [eid for eid in eliminated_ids if eid in PROTECTED_STRATEGY_IDS]
+                eliminated_ids = [eid for eid in eliminated_ids if eid not in PROTECTED_STRATEGY_IDS]
+                if protected_saved:
+                    print(f"  [ELIM] PROTECTED from elimination: {protected_saved}")
+                    # Remove them from elimination state so they stay active
+                    state = elim_engine.get_state()
+                    for pid in protected_saved:
+                        state["eliminated"] = [e for e in state.get("eliminated", []) if e.get("id") != pid]
+                        state["probation"] = [e for e in state.get("probation", []) if e.get("id") != pid]
+                        state["danger_zone"] = [e for e in state.get("danger_zone", []) if e.get("id") != pid]
+                    elim_engine._save_state(state)
             elim_state = elim_engine.get_state()
             print(f"  [ELIM] Danger zone: {len(elim_state['danger_zone'])} | "
                   f"Probation: {len(elim_state['probation'])} | "
@@ -9089,7 +9145,13 @@ def run_scanner() -> int:
     all_picks: list[dict] = []
     for algo in live["algorithms"]:
         for p in algo.get("activePicks", []):
-            all_picks.append({**p, "algorithm": algo["id"], "algorithmName": algo.get("name", "")})
+            entry = {**p, "algorithm": algo["id"], "algorithmName": algo.get("name", "")}
+            # Carry double_ignite flag from new_picks_flat to all_picks
+            sym = entry.get("symbol", "")
+            if sym in double_ignite_symbols:
+                entry["double_ignite"] = True
+                entry["ignite_streak"] = 2
+            all_picks.append(entry)
 
     # Safety check + performance breakdown (shared modules)
     try:

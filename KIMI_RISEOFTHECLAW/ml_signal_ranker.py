@@ -262,7 +262,8 @@ class MLSignalRanker:
         t_stats = self._load_tournament_stats()
         weights = {}
         for algo_id, stats in t_stats.items():
-            tier_bonus = 0.1 if stats.get("tier") == "TIER_1" else 0.0
+            tier = stats.get("tier", "")
+            tier_bonus = 0.25 if tier == "TIER_1" else (-0.05 if tier == "SCOUT" else 0.0)
             wr = stats.get("win_rate", 0.5)
             sharpe = min(stats.get("sharpe", 0.0), 3.0) / 3.0
             drought = stats.get("drought", 0)

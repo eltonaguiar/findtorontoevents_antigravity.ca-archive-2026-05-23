@@ -308,6 +308,35 @@
         .mode-toggle-btn:active {
             transform: translateY(0);
         }
+
+        /* Flame icon for double ignite */
+        .flame-icon {
+            animation: flame-pulse 1s ease-in-out infinite alternate;
+            font-size: 14px;
+        }
+        @keyframes flame-pulse {
+            from { opacity: 0.7; }
+            to { opacity: 1; text-shadow: 0 0 8px #f59e0b; }
+        }
+
+        /* MTF Trend strip */
+        .mtf-strip {
+            display: flex;
+            gap: 2px;
+            margin-top: 4px;
+            flex-wrap: nowrap;
+        }
+        .mtf-cell {
+            font-size: 9px;
+            padding: 1px 3px;
+            border-radius: 3px;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+        .mtf-bull { background: rgba(34,197,94,0.15); color: #22c55e; }
+        .mtf-bear { background: rgba(239,68,68,0.15); color: #ef4444; }
+        .mtf-neutral { background: rgba(136,136,170,0.1); color: #8888aa; }
+        .mtf-na { color: #555; }
     </style>
 </body>
 

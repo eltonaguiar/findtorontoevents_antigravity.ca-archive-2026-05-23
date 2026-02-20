@@ -273,8 +273,28 @@ function renderActivePicks(data) {
         var gradeCell = '<span style="color:' + tgColor + '; font-weight:800; font-size:13px;">' + tg + '</span>';
         if (pick.super_bullish) gradeCell += ' <span style="font-size:9px; color:#22c55e; background:rgba(34,197,94,0.12); padding:1px 4px; border-radius:4px;">BULL</span>';
 
+        // Double ignite flame emoji
+        var flameTag = '';
+        if (pick.double_ignite) {
+            flameTag = '<span class="flame-icon" title="Double Ignite — convergence 2 scans in a row">\uD83D\uDD25</span> ';
+        }
+
+        // MTF trend mini-panel
+        var mtfRow = '';
+        if (pick.mtf_trend) {
+            var mtf = pick.mtf_trend;
+            var tfLabels = ['5m','15m','30m','1H','4H','1D','1W'];
+            var mtfCells = tfLabels.map(function(tf) {
+                var d = mtf[tf];
+                if (!d || d.trend === 'N/A') return '<span class="mtf-cell mtf-na">—</span>';
+                var cls = d.trend === 'Bullish' ? 'mtf-bull' : d.trend === 'Bearish' ? 'mtf-bear' : 'mtf-neutral';
+                return '<span class="mtf-cell ' + cls + '" title="' + tf + ': ' + d.trend + ' (' + d.strength + ')">' + tf + '</span>';
+            }).join('');
+            mtfRow = '<div class="mtf-strip">' + mtfCells + '</div>';
+        }
+
         return '<tr onclick="showAlgorithmDetails(\'' + (pick.algorithmId || '') + '\')" style="cursor:pointer;" title="Click for full audit">' +
-            '<td><strong>' + pick.symbol + '</strong></td>' +
+            '<td><strong>' + flameTag + pick.symbol + '</strong>' + mtfRow + '</td>' +
             '<td>' + pick.algorithm + '</td>' +
             '<td><span class="category-badge ' + pick.category + '">' + getCategoryName(pick.category) + '</span></td>' +
             '<td>' + safetyCell + '</td>' +

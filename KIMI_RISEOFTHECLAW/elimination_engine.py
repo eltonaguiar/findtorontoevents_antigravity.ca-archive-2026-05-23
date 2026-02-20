@@ -2,9 +2,9 @@
 elimination_engine.py — KIMI Rise of the Claw v11.0
 Tournament Elimination & Challenger Injection Engine
 
-Rules:
-- Score < 25 (Danger Zone) for 7+ consecutive days → PROBATION
-- Score < 20 during probation for 3+ days → ELIMINATED
+Rules (tightened post-audit — Feb 20 2026):
+- Score < 40 (Danger Zone) for 3+ consecutive days → PROBATION
+- Score < 30 during probation for 2+ days → ELIMINATED
 - Min 5 closed picks before eligible for elimination
 - Eliminated algorithms replaced by challenger pool
 - Promotions: Challenger→Premier (≥55 for 5 days), Premier→Champions (≥75 for 3 days)
@@ -27,10 +27,10 @@ ELIMINATION_STATE_PATH = DATA_DIR / "elimination_state.json"
 # ---------------------------------------------------------------------------
 
 ELIMINATION_RULES = {
-    "danger_zone_threshold": 25,    # Score below this = danger zone
-    "probation_threshold": 20,      # Score below this during probation = eliminated
-    "danger_zone_days": 7,          # Days in danger zone before probation
-    "probation_days": 3,            # Days in probation before elimination
+    "danger_zone_threshold": 40,    # Score below this = danger zone (was 25, tightened post-audit)
+    "probation_threshold": 30,      # Score below this during probation = eliminated (was 20)
+    "danger_zone_days": 3,          # Days in danger zone before probation (was 7)
+    "probation_days": 2,            # Days in probation before elimination (was 3)
     "min_picks_for_elimination": 5, # Min closed picks before eligible
     "promotion_challenger_score": 55,  # Score to move Challenger → Premier
     "promotion_challenger_days": 5,
