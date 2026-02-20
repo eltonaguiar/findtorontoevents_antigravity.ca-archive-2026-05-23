@@ -26,6 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 require_once dirname(__FILE__) . '/db_connect.php';
 require_once dirname(__FILE__) . '/guest_usage_schema.php';
+require_once dirname(__FILE__) . '/sync_log.php';
 
 $AI_MESSAGE_LIMIT = 100;
 $SITE_DAY_LIMIT   = 200;
@@ -170,6 +171,16 @@ if ($action === 'check_site') {
                     distinct_days = IF(last_day_counted != '$today', distinct_days + 1, distinct_days),
                     last_day_counted = '$today'";
         $conn->query($sql);
+
+        $vd_q = $conn->query("SELECT * FROM user_visit_days WHERE user_id = $user_id LIMIT 1");
+        if ($vd_q && $vd_q->num_rows > 0) {
+            $vd_row = $vd_q->fetch_assoc();
+            $vd_sv = isset($vd_row['sync_version']) ? (int)$vd_row['sync_version'] + 1 : 1;
+            $conn->query("UPDATE user_visit_days SET sync_version = $vd_sv WHERE user_id = $user_id");
+            $vd_row['sync_version'] = $vd_sv;
+            $vd_email = sync_get_user_email_local($conn, $user_id);
+            sync_log_write($conn, 'user_visit_days', 'UPDATE', array('user_id' => $user_id), $vd_row, $vd_email, null);
+        }
     }
 
     $row = get_guest_row($conn, $esc_ip);

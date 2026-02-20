@@ -18,10 +18,18 @@ ML_MODEL_PATH = DATA_DIR / "rf_model.pkl"
 ML_WEIGHTS_PATH = DATA_DIR / "ml_weights.json"
 
 # ---------------------------------------------------------------------------
-# Capital & position sizing
+# Capital & position sizing (v1.2: risk-based sizing)
 # ---------------------------------------------------------------------------
 STARTING_CAPITAL = 10_000.0
-ALLOCATION_PER_PICK = 2_000.0
+
+# v1.2: Risk-based position sizing replaces fixed $2K allocation
+# Old: ALLOCATION_PER_PICK = 2_000.0 (20% of capital -- way too concentrated)
+# New: Size = risk_amount / stop_distance, capped at MAX_ALLOCATION_PER_PICK
+MAX_RISK_PER_TRADE = 0.02        # Risk 2% of capital per trade ($200 on $10K)
+MAX_ALLOCATION_PER_PICK = 0.15   # Max 15% of capital in any single pick ($1,500)
+MAX_TOTAL_EXPOSURE = 0.80        # Max 80% of capital deployed at once
+MAX_CORRELATED_EXPOSURE = 0.30   # Max 30% in same asset class (e.g. all crypto)
+
 MAX_OPEN_PICKS = 20
 MAX_PICKS_PER_STRATEGY = 3
 KELLY_CAP = 0.05  # Max 5% of capital per trade (Kelly capped)
@@ -29,13 +37,15 @@ KELLY_CAP = 0.05  # Max 5% of capital per trade (Kelly capped)
 # ---------------------------------------------------------------------------
 # Per-category risk parameters  (stop_loss_pct, take_profit_pct, max_hold_days)
 # These are DEFAULTS — strategies can override with ATR-based TP/SL
+# Tightened max_hold_days for faster forward-test validation cycle:
+#   crypto 7->5d, meme 5->3d, penny 7->5d, forex 10->7d, stock 10->7d
 # ---------------------------------------------------------------------------
 CATEGORY_RISK: dict[str, tuple[float, float, int]] = {
-    "crypto":  (-0.08, 0.20, 7),
-    "meme":    (-0.15, 0.35, 5),
-    "penny":   (-0.12, 0.25, 7),
-    "forex":   (-0.025, 0.05, 10),
-    "stock":   (-0.06, 0.12, 10),
+    "crypto":  (-0.08, 0.20, 5),
+    "meme":    (-0.15, 0.35, 3),
+    "penny":   (-0.12, 0.25, 5),
+    "forex":   (-0.025, 0.05, 7),
+    "stock":   (-0.06, 0.12, 7),
 }
 
 # Trailing stop (activates after TRAIL_ACTIVATE_PCT profit)

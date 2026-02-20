@@ -193,8 +193,10 @@ class SQLiteStore:
         return pick_id
 
     def close_pick(self, pick_id: str, exit_price: float, exit_reason: str,
-                   high_water_mark: Optional[float] = None) -> dict:
-        """Close an open pick. Returns summary."""
+                   high_water_mark: Optional[float] = None,
+                   transaction_cost_pct: float = 0.0,
+                   cost_model: str = "") -> dict:
+        """Close an open pick with transaction cost deduction. Returns summary."""
         row = self._conn.execute(
             "SELECT * FROM picks WHERE id = ?", (pick_id,)
         ).fetchone()
@@ -202,9 +204,20 @@ class SQLiteStore:
             return {"error": f"Pick {pick_id} not found"}
 
         entry_price = row["entry_price"]
-        pnl_pct = (exit_price - entry_price) / entry_price
-        pnl_dollar = pnl_pct * 2000  # ALLOCATION_PER_PICK
-        status = "WON" if pnl_pct > 0 else "LOST"
+
+        # Gross P&L (before costs)
+        gross_pnl_pct = (exit_price - entry_price) / entry_price if entry_price > 0 else 0.0
+
+        # Net P&L (after transaction costs)
+        net_pnl_pct = gross_pnl_pct - transaction_cost_pct
+
+        # Use allocation from extra_json if available, else fallback
+        extra = json.loads(row["extra_json"]) if row["extra_json"] else {}
+        allocation = float(extra.get("allocation", 2000))
+        pnl_dollar = net_pnl_pct * allocation
+
+        # Status based on NET P&L (not gross)
+        status = "WON" if net_pnl_pct > 0 else "LOST"
         now = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         entry_dt = row["entry_date"]
         hold_days = 1
@@ -214,21 +227,32 @@ class SQLiteStore:
         except (ValueError, TypeError):
             pass
 
+        # Store net P&L in the main columns; gross P&L and costs in extra_json
+        extra["gross_pnl_pct"] = round(gross_pnl_pct, 6)
+        extra["net_pnl_pct"] = round(net_pnl_pct, 6)
+        extra["transaction_cost_pct"] = round(transaction_cost_pct, 6)
+        extra["cost_model"] = cost_model
+
         self._conn.execute("""
             UPDATE picks SET
                 exit_price = ?, exit_date = ?, exit_reason = ?,
                 pnl_pct = ?, pnl_dollar = ?, status = ?,
-                high_water_mark = ?, hold_days = ?
+                high_water_mark = ?, hold_days = ?, extra_json = ?
             WHERE id = ?
-        """, (exit_price, now, exit_reason, round(pnl_pct, 6),
-              round(pnl_dollar, 2), status, high_water_mark, hold_days, pick_id))
+        """, (exit_price, now, exit_reason, round(net_pnl_pct, 6),
+              round(pnl_dollar, 2), status, high_water_mark, hold_days,
+              json.dumps(extra), pick_id))
         self._conn.commit()
 
         return {
             "pick_id": pick_id, "symbol": row["symbol"],
-            "strategy": row["strategy"], "pnl_pct": round(pnl_pct * 100, 2),
+            "strategy": row["strategy"],
+            "gross_pnl_pct": round(gross_pnl_pct * 100, 2),
+            "net_pnl_pct": round(net_pnl_pct * 100, 2),
+            "pnl_pct": round(net_pnl_pct * 100, 2),
             "pnl_dollar": round(pnl_dollar, 2), "status": status,
             "exit_reason": exit_reason, "hold_days": hold_days,
+            "transaction_cost_pct": round(transaction_cost_pct * 100, 4),
         }
 
     def get_open_picks(self, strategy: Optional[str] = None) -> list[dict]:

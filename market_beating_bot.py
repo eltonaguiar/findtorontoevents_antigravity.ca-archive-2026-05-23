@@ -27,7 +27,8 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # Import signal tracker components
-sys.path.insert(0, '/root/.openclaw/workspace')
+# Use the repo root (where this script lives) as the import path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from signal_tracker import SignalTracker, Config as SignalConfig
 
 @dataclass

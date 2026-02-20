@@ -15,6 +15,7 @@ header('Access-Control-Allow-Headers: Content-Type');
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { exit; }
 
 require_once dirname(__FILE__) . '/../db_connect.php';
+require_once dirname(__FILE__) . '/../sync_log.php';
 require_once dirname(__FILE__) . '/../discord_config.php';
 
 if (!isset($conn) || !$conn) {
@@ -81,6 +82,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     // Perform opt-out
     $esc_id = $conn->real_escape_string($discord_id);
     $conn->query("INSERT IGNORE INTO accountability_followup_optouts (discord_user_id) VALUES ('" . $esc_id . "')");
+    $row_data = array('discord_user_id' => $discord_id, 'sync_version' => 1);
+    sync_log_write($conn, 'accountability_followup_optouts', 'INSERT', array('discord_user_id' => $discord_id), $row_data, '', null);
 
     header('Content-Type: text/html; charset=utf-8');
     echo _render_optout_page('success', '');
@@ -120,13 +123,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($discord_id) {
             $esc_id = $conn->real_escape_string($discord_id);
             $conn->query("INSERT IGNORE INTO accountability_followup_optouts (discord_user_id) VALUES ('" . $esc_id . "')");
+            $row_data = array('discord_user_id' => $discord_id, 'sync_version' => 1);
+            $email = '';
+            if ($app_user_id > 0) { $email = sync_get_user_email_local($conn, $app_user_id); }
+            sync_log_write($conn, 'accountability_followup_optouts', 'INSERT', array('discord_user_id' => $discord_id), $row_data, $email, null);
         }
         if ($app_user_id && !$discord_id) {
             $conn->query("INSERT IGNORE INTO accountability_followup_optouts (app_user_id) VALUES (" . $app_user_id . ")");
+            $email = sync_get_user_email_local($conn, $app_user_id);
+            $row_data = array('discord_user_id' => '', 'app_user_id' => $app_user_id, 'sync_version' => 1);
+            sync_log_write($conn, 'accountability_followup_optouts', 'INSERT', array('discord_user_id' => ''), $row_data, $email, null);
         }
         echo json_encode(array('success' => true, 'opted_out' => true, 'message' => 'Morning follow-ups stopped.'));
     } else {
-        // optin — remove the opt-out record
+        // optin — remove the opt-out record (log tombstones first)
+        $email = '';
+        if ($app_user_id > 0) { $email = sync_get_user_email_local($conn, $app_user_id); }
         $conditions = array();
         if ($discord_id) {
             $conditions[] = "discord_user_id = '" . $conn->real_escape_string($discord_id) . "'";
@@ -135,6 +147,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $conditions[] = "app_user_id = " . $app_user_id;
         }
         if (count($conditions) > 0) {
+            $del_rows = $conn->query("SELECT * FROM accountability_followup_optouts WHERE " . implode(' OR ', $conditions));
+            if ($del_rows) {
+                while ($dr = $del_rows->fetch_assoc()) {
+                    $d_id = isset($dr['discord_user_id']) ? $dr['discord_user_id'] : '';
+                    $dr['sync_version'] = isset($dr['sync_version']) ? (int)$dr['sync_version'] + 1 : 1;
+                    sync_log_write($conn, 'accountability_followup_optouts', 'DELETE', array('discord_user_id' => $d_id), $dr, $email, null);
+                }
+            }
             $conn->query("DELETE FROM accountability_followup_optouts WHERE " . implode(' OR ', $conditions));
         }
         echo json_encode(array('success' => true, 'opted_out' => false, 'message' => 'Morning follow-ups re-enabled!'));

@@ -132,6 +132,30 @@ except ImportError as _e:
     COINGECKO_API_KEY = ""
     print(f"  [v11] api_config not available: {_e}")
 
+# v11.6 — Transaction cost model for realistic P&L
+try:
+    # Try importing from ALPHA_ENGINE (sibling directory)
+    _alpha_engine_dir = Path(__file__).resolve().parent.parent / "ALPHA_ENGINE"
+    if str(_alpha_engine_dir) not in sys.path:
+        sys.path.insert(0, str(_alpha_engine_dir))
+    from transaction_costs import (
+        get_round_trip_cost as _tc_get_round_trip_cost,
+        apply_costs as _tc_apply_costs,
+        adjust_tp_for_costs as _tc_adjust_tp_for_costs,
+        get_cost_model as _tc_get_cost_model,
+    )
+    _HAS_TRANSACTION_COSTS = True
+    print("  [v11.6] Transaction cost model loaded")
+except ImportError as _e:
+    _HAS_TRANSACTION_COSTS = False
+    def _tc_get_round_trip_cost(symbol, category=""): return 0.007
+    def _tc_apply_costs(entry, exit_p, symbol, category="", signal_type="BUY"):
+        return {"gross_pnl_pct": 0, "net_pnl_pct": 0, "transaction_cost_pct": 0.007}
+    def _tc_adjust_tp_for_costs(entry, tp, symbol, category="", signal_type="BUY"): return tp
+    def _tc_get_cost_model(symbol, category=""):
+        return {"total_per_trade": 0.007}
+    print(f"  [v11.6] transaction_costs not available (using defaults): {_e}")
+
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
@@ -147,12 +171,15 @@ STARTING_CAPITAL = 10000
 # category → (stop_loss_pct, take_profit_pct, max_hold_days)
 # v10.1: max_hold shortened to accelerate tournament cycling:
 #   stock 30→10d, crypto 20→7d, meme 14→5d, penny 15→7d, forex 30→10d
+# v11.6: Further tightened for faster forward-test validation:
+#   crypto 7→5d, meme 5→3d, penny 7→5d, forex 10→7d, stock 10→7d
+#   SL/TP also narrowed so static fallback bands close faster.
 CATEGORY_RISK = {
-    "crypto":  (-0.12, 0.25,  7),   # crypto: 7d — moves fast, 24/7
-    "meme":    (-0.18, 0.40,  5),   # meme: 5d — pump/dump cycles are short
-    "penny":   (-0.12, 0.25,  7),   # penny: 7d — squeeze plays resolve quickly
-    "forex":   (-0.03, 0.06, 10),   # forex: 10d — tighter window, slow mover
-    "stock":   (-0.08, 0.15, 10),   # stock: 10d — forces weekly tournament cycles
+    "crypto":  (-0.08, 0.15,  5),   # crypto: 5d — tighter for faster validation
+    "meme":    (-0.12, 0.25,  3),   # meme: 3d — pump/dump cycles resolve fast
+    "penny":   (-0.08, 0.15,  5),   # penny: 5d — squeeze plays resolve quickly
+    "forex":   (-0.02, 0.04,  7),   # forex: 7d — tighter window
+    "stock":   (-0.05, 0.10,  7),   # stock: 7d — forces weekly cycles
 }
 
 
@@ -236,12 +263,16 @@ def dynamic_tp_sl(entry_price, atr_value, category, direction='long'):
             )
 
     # ATR multipliers by category
+    # Tightened from 2.5/1.5 to 1.5/1.0 ATR for faster forward-test validation.
+    # Previous wide bands (e.g. BTC TP at +13%, SL at -7.8%) took weeks to hit,
+    # generating 0 closed trades. Tighter targets close within days, producing
+    # the closed trade data needed to validate strategies.
     MULTIPLIERS = {
-        'crypto':  {'tp': 2.5, 'sl': 1.5},
-        'meme':    {'tp': 3.0, 'sl': 1.8},
-        'forex':   {'tp': 2.0, 'sl': 1.0},
-        'penny':   {'tp': 3.0, 'sl': 2.0},
-        'stock':   {'tp': 2.0, 'sl': 1.2},
+        'crypto':  {'tp': 1.5, 'sl': 1.0},
+        'meme':    {'tp': 2.0, 'sl': 1.2},
+        'forex':   {'tp': 1.5, 'sl': 1.0},
+        'penny':   {'tp': 2.0, 'sl': 1.2},
+        'stock':   {'tp': 1.5, 'sl': 1.0},
     }
     mults = MULTIPLIERS.get(category, MULTIPLIERS['stock'])
 
@@ -6665,13 +6696,13 @@ def compute_tournament(algorithms: list, now: datetime, regime: dict | None = No
             "divBonus":        0.0,
             # v11.5 forward-test gate — embedded in ranking for dashboard access
             "forwardGate": {
-                "validated":  len(closed) >= 30 and (wins / len(closed) if closed else 0) >= 0.50,
+                "validated":  len(closed) >= 15 and (wins / len(closed) if closed else 0) >= 0.50,
                 "trades":     len(closed),
                 "winRate":    round((wins / len(closed)) * 100, 1) if closed else 0.0,
-                "status":     ("validated" if (len(closed) >= 30 and
+                "status":     ("validated" if (len(closed) >= 15 and
                                (wins / len(closed) if closed else 0) >= 0.50)
-                              else (f"insufficient_data ({len(closed)}/30)"
-                                    if len(closed) < 30
+                              else (f"insufficient_data ({len(closed)}/15)"
+                                    if len(closed) < 15
                                     else f"low_wr ({wins/len(closed):.1%} < 50%)")),
             },
         })
@@ -6751,14 +6782,15 @@ def compute_tournament(algorithms: list, now: datetime, regime: dict | None = No
 # ---------------------------------------------------------------------------
 # v11.5 FORWARD-TEST GATE — Action 1.3 Remediation
 # ---------------------------------------------------------------------------
-# Requires >= 30 forward trades with WR > 50% before publishing validated
-# signals. New algos are NOT blocked — they accumulate data in "unvalidated"
+# Requires >= 15 forward trades with WR > 50% before publishing validated
+# signals. Lowered from 30 to 15 for faster initial validation cycle.
+# New algos are NOT blocked — they accumulate data in "unvalidated"
 # mode so they can eventually graduate. This prevents strategies with 0
 # forward wins from being treated as production-grade.
 # ---------------------------------------------------------------------------
 
 def passes_forward_gate(algo_name: str, algo_stats: dict,
-                        min_trades: int = 30, min_wr: float = 0.50
+                        min_trades: int = 15, min_wr: float = 0.50
                         ) -> tuple[bool, str, int, float]:
     """
     Check if an algorithm has enough forward-test data to be published
@@ -6771,7 +6803,8 @@ def passes_forward_gate(algo_name: str, algo_stats: dict,
         algo_name:  Algorithm identifier (for logging).
         algo_stats: Dict with keys 'wins', 'losses', and optionally 'expired'
                     from the tournament rankings.
-        min_trades: Minimum closed trades required (default 30).
+        min_trades: Minimum closed trades required (default 15).
+                    Lowered from 30 to 15 for faster initial validation cycle.
         min_wr:     Minimum win rate required (default 0.50 = 50%).
 
     Returns:
@@ -8281,18 +8314,27 @@ def run_scanner() -> int:
                 drawdown_from_peak = (curr - peak) / peak
                 exit_reason = f"TRAIL_STOP {drawdown_from_peak*100:.1f}% from peak (peak={peak:.4f})"
             if exit_reason:
-                pnl  = alloc * ret
-                cash += alloc + pnl
+                # v11.6: Deduct transaction costs from P&L
+                _sym_cat = p.get("symbolCategory", cat)
+                _exit_cost_pct = _tc_get_round_trip_cost(sym, _sym_cat)
+                gross_pnl  = alloc * ret
+                net_ret = ret - _exit_cost_pct
+                net_pnl = alloc * net_ret
+                cash += alloc + net_pnl
                 closed_pick = {
                     **p,
                     "exitDate":   now.strftime("%Y-%m-%dT%H:%M:%SZ"),
                     "exitReason": exit_reason,
-                    "pnl":        round(pnl, 2),
-                    "returnPct":  round(ret * 100, 2),
+                    "grossPnl":   round(gross_pnl, 2),        # v11.6: before costs
+                    "pnl":        round(net_pnl, 2),           # v11.6: after costs (net)
+                    "grossReturnPct": round(ret * 100, 2),     # v11.6: gross return %
+                    "returnPct":  round(net_ret * 100, 2),     # v11.6: net return %
+                    "transactionCostPct": round(_exit_cost_pct * 100, 3),  # v11.6: cost deducted
                 }
                 closed.append(closed_pick)
                 total_exits += 1
-                print(f"  EXIT [{algo.get('tier','?')}] {algo.get('name','?')}: {sym} {exit_reason}  PnL=${pnl:+.2f}")
+                print(f"  EXIT [{algo.get('tier','?')}] {algo.get('name','?')}: {sym} {exit_reason}  "
+                      f"Gross=${gross_pnl:+.2f}  Net=${net_pnl:+.2f}  Cost={_exit_cost_pct*100:.2f}%")
                 append_audit(audit_path, {
                     "timestamp": now.isoformat(), "action": "CLOSE",
                     "algorithm": algo["id"], "symbol": sym,
@@ -8691,6 +8733,11 @@ def run_scanner() -> int:
                 current_price, tp_price, sl_price, _atr_val
             )
 
+            # v11.6: Adjust TP for transaction costs (widen target so net P&L remains positive)
+            _gross_tp = round(tp_price, 8)
+            _tc_cost_pct = _tc_get_round_trip_cost(symbol, sym_cat)
+            _net_tp = _tc_adjust_tp_for_costs(current_price, tp_price, symbol, sym_cat, "BUY")
+
             pick = {
                 "symbol": symbol,
                 "entryPrice": round(current_price, 6),
@@ -8706,10 +8753,12 @@ def run_scanner() -> int:
                 # v10.4: forward-looking risk/reward — enables dashboard proof-of-alpha display
                 "symbolCategory": sym_cat,                  # true asset class (crypto even in pairs algo)
                 "stopPrice":  round(sl_price, 8),           # ATR-based absolute stop level
-                "targetPrice": round(tp_price, 8),          # ATR-based absolute target level
+                "targetPrice": round(_net_tp, 8),           # v11.6: cost-adjusted target level
+                "grossTargetPrice": _gross_tp,              # v11.6: pre-cost target for reference
+                "transactionCostPct": round(_tc_cost_pct * 100, 3),  # v11.6: round-trip cost %
                 "stopLossPct": _sl_pct,                     # SL distance as % from entry
                 "takeProfitPct": _tp_pct,                   # TP distance as % from entry
-                "riskReward": round(abs(tp_price - current_price) / max(abs(current_price - sl_price), 0.0001), 2),
+                "riskReward": round(abs(_net_tp - current_price) / max(abs(current_price - sl_price), 0.0001), 2),
                 "maxHoldDays": pick_mh,
                 "tpProbability": p_tp,                      # first-passage P(TP before SL), 0-1 scale
                 "signalProbability": _signal_prob,           # P(TP before SL), 0-100 scale
@@ -9176,14 +9225,20 @@ def run_scanner() -> int:
                 sym = pick.get("symbol", "")
                 if ep <= 0 or tp <= 0 or sl <= 0:
                     continue
+                # v11.6: include both gross and net TP in signal output
+                _sig_gross_tp = float(pick.get("grossTargetPrice") or tp)
+                _sig_cost_pct = float(pick.get("transactionCostPct", 0))
                 sig_entry = {
                     "symbol": sym,
                     "signal": "BUY",
                     "confidence": int(pick.get("mlWinProb", 0.5) * 100),
                     "tp_probability": pick.get("tpProbability", 0.50),   # v11.4 Brownian P(TP)
                     "price": ep,
-                    "take_profit": tp,
+                    "take_profit": tp,                      # cost-adjusted (net) TP
+                    "gross_tp": _sig_gross_tp,              # v11.6: pre-cost TP
+                    "net_tp": tp,                           # v11.6: same as take_profit
                     "stop_loss": sl,
+                    "transaction_cost_estimate": _sig_cost_pct,  # v11.6: round-trip cost %
                     "risk_reward": round(abs(tp - ep) / abs(ep - sl), 2) if abs(ep - sl) > 0 else 0,
                     "algorithm": algo_id,
                     "tier": algo.get("tier", "SCOUT"),

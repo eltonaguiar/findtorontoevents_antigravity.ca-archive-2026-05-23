@@ -31,6 +31,7 @@ if (!isset($conn) || !$conn) {
     exit;
 }
 require_once dirname(__FILE__) . '/ensure_tables.php';
+require_once dirname(__FILE__) . '/sync_log.php';
 
 $input = file_get_contents('php://input');
 $data = json_decode($input, true);
@@ -51,12 +52,20 @@ $event_id = $conn->real_escape_string($event['id']);
 $event_json = $conn->real_escape_string(json_encode($event));
 
 if ($action === 'remove') {
+    $pk = array('user_id' => $user_id, 'event_id' => $event['id']);
+    $tombstone = sync_log_fetch_before_delete($conn, 'user_saved_events', $pk);
     $q = "DELETE FROM user_saved_events WHERE user_id = $user_id AND event_id = '$event_id'";
     if (!$conn->query($q)) {
         echo json_encode(array('error' => $conn->error));
         $conn->close();
         exit;
     }
+    $email = sync_get_user_email_local($conn, $user_id);
+    if ($tombstone !== null) {
+        $sv = isset($tombstone['sync_version']) ? (int)$tombstone['sync_version'] + 1 : 1;
+        $tombstone['sync_version'] = $sv;
+    }
+    sync_log_write($conn, 'user_saved_events', 'DELETE', $pk, $tombstone, $email, null);
     echo json_encode(array('status' => 'success'));
     $conn->close();
     exit;
@@ -69,6 +78,15 @@ if (!$conn->query($q)) {
     $conn->close();
     exit;
 }
-
+$email = sync_get_user_email_local($conn, $user_id);
+$sv_q = $conn->query("SELECT sync_version FROM user_saved_events WHERE user_id = $user_id AND event_id = '$event_id' LIMIT 1");
+$sv = 1;
+if ($sv_q && $sv_q->num_rows > 0) {
+    $sv_row = $sv_q->fetch_assoc();
+    $sv = isset($sv_row['sync_version']) ? (int)$sv_row['sync_version'] + 1 : 1;
+    $conn->query("UPDATE user_saved_events SET sync_version = $sv WHERE user_id = $user_id AND event_id = '$event_id'");
+}
+$row_data = array('user_id' => $user_id, 'event_id' => $event['id'], 'event_data' => json_encode($event), 'sync_version' => $sv);
+sync_log_write($conn, 'user_saved_events', 'UPDATE', array('user_id' => $user_id, 'event_id' => $event['id']), $row_data, $email, null);
 echo json_encode(array('status' => 'success'));
 $conn->close();

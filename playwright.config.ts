@@ -61,6 +61,7 @@ export default defineConfig({
     /(?:^|\/)tests\/vr_cross_platform_full\.spec\.ts$/,
     /(?:^|\/)tests\/ant_rush_smoke\.spec\.ts$/,
     /(?:^|\/)tests\/dashboard_data_loading\.spec\.ts$/,
+    /(?:^|\/)tests\/ms3_browse_play\.spec\.ts$/,
   ],
   timeout: isRemoteVerify ? 90000 : 30000,
   retries: isRemoteVerify ? 1 : 0,

@@ -96,11 +96,8 @@ COINGECKO_BASE = (
 # CurrencyLayer forex rates helper
 # ---------------------------------------------------------------------------
 
-def get_live_forex_rates(currencies: str = "EUR,GBP,AUD,NZD,CAD,CHF,JPY") -> dict:
-    """
-    Fetch live forex rates from CurrencyLayer.
-    Returns {USDEUR: 0.92, USDGBP: 0.79, ...}
-    """
+def _fetch_currencylayer(currencies: str) -> dict:
+    """Primary source: CurrencyLayer (250 req/month free plan)."""
     if not CURRENCYLAYER_API_KEY:
         return {}
     try:
@@ -110,9 +107,85 @@ def get_live_forex_rates(currencies: str = "EUR,GBP,AUD,NZD,CAD,CHF,JPY") -> dic
                f"?access_key={CURRENCYLAYER_API_KEY}&currencies={currencies}&format=1")
         with urllib.request.urlopen(url, timeout=8) as r:
             data = json.loads(r.read())
-        return data.get("quotes", {})
+        if not data.get("success", True):
+            return {}  # Rate-limited or error
+        quotes = data.get("quotes", {})
+        if quotes:
+            return quotes
     except Exception:
-        return {}
+        pass
+    return {}
+
+
+def _fetch_frankfurter(currencies: str) -> dict:
+    """Fallback source: Frankfurter API (free, unlimited, no key needed).
+    Converts Frankfurter format {EUR: 0.92, ...} to CurrencyLayer format {USDEUR: 0.92, ...}
+    for compatibility with downstream consumers.
+    """
+    try:
+        import urllib.request
+        import json
+        url = f"https://api.frankfurter.dev/v1/latest?from=USD&to={currencies}"
+        req = urllib.request.Request(url, headers={"User-Agent": "KIMI/11.0"})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            data = json.loads(r.read())
+        rates = data.get("rates", {})
+        if rates:
+            # Convert to CurrencyLayer format: {USDEUR: 0.92, USDGBP: 0.79, ...}
+            return {f"USD{k}": v for k, v in rates.items()}
+    except Exception:
+        pass
+    return {}
+
+
+def _fetch_yfinance_forex(currencies: str) -> dict:
+    """Last-resort fallback: yfinance forex symbols (free, unlimited)."""
+    try:
+        import yfinance as yf
+        currency_list = [c.strip() for c in currencies.split(",")]
+        quotes = {}
+        for cur in currency_list:
+            try:
+                ticker = yf.Ticker(f"{cur}=X")
+                info = ticker.fast_info
+                if hasattr(info, "last_price") and info.last_price:
+                    quotes[f"USD{cur}"] = float(info.last_price)
+                else:
+                    hist = ticker.history(period="1d")
+                    if hist is not None and len(hist) > 0:
+                        quotes[f"USD{cur}"] = float(hist["Close"].iloc[-1])
+            except Exception:
+                continue
+        return quotes
+    except ImportError:
+        pass
+    return {}
+
+
+def get_live_forex_rates(currencies: str = "EUR,GBP,AUD,NZD,CAD,CHF,JPY") -> dict:
+    """
+    Fetch live forex rates with fallback chain:
+      1. CurrencyLayer (primary, 250 req/month free plan)
+      2. Frankfurter API (free, unlimited, no key needed)
+      3. yfinance forex symbols (free, unlimited)
+    Returns {USDEUR: 0.92, USDGBP: 0.79, ...}
+    """
+    # Try CurrencyLayer first
+    rates = _fetch_currencylayer(currencies)
+    if rates:
+        return rates
+
+    # Fallback to Frankfurter API (free, unlimited)
+    rates = _fetch_frankfurter(currencies)
+    if rates:
+        return rates
+
+    # Last resort: yfinance
+    rates = _fetch_yfinance_forex(currencies)
+    if rates:
+        return rates
+
+    return {}
 
 
 # ---------------------------------------------------------------------------

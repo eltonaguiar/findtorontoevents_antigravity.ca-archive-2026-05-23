@@ -10,7 +10,7 @@ This system keeps **user data** synchronized between two independent websites th
 | torontoevent.net | GoDaddy | MariaDB 10.6 | Mirror |
 | tdotevent.ca | 50webs | MySQL 8.4 | Shares primary DB (no sync needed) |
 
-**Before this system:** A daily one-way dump (`db-sync-to-mirror.yml`) wiped torontoevent.net's database and replaced it entirely with findtorontoevents.ca's data. Any user who registered or made changes on torontoevent.net lost everything at 9 AM UTC.
+**Before this system:** A daily one-way dump (`db-sync-to-mirror.yml`) wiped torontoevent.net's database and replaced it entirely with findtorontoevents.ca's data. Any user who registered or made changes on torontoevent.net lost everything at 4:00 AM EST.
 
 **After this system:** User-related changes are tracked on both sites via a changelog. Once per day (or on demand), the sync job exchanges those changes bi-directionally, merging them with smart per-table strategies instead of overwriting.
 
@@ -30,7 +30,7 @@ findtorontoevents.ca                    torontoevent.net
 │  sync_changelog    │                  │  sync_changelog    │
 └────────┬───────────┘                  └────────┬───────────┘
          │                                        │
-         │    GitHub Actions (daily 9:30 UTC)      │
+         │    GitHub Actions (daily 4:30 AM EST)   │
          │    ┌──────────────────────────┐        │
          └───►│  1. Export unsynced A    │◄───────┘
               │  2. Apply A → B          │
@@ -90,7 +90,7 @@ These are deployed **temporarily** by GitHub Actions during each sync run, then 
 | Table | Merge Strategy | What It Stores |
 |-------|---------------|----------------|
 | `users` | LWW | User accounts (email, password, role, display_name) |
-| `user_lists` | JSON_UNION | Creator lists (JSON blob merged by creator ID) |
+| `user_lists` | LWW | Creator lists (full JSON blob, latest version wins) |
 | `user_notes` | LWW | Notes on creators (per user+creator) |
 | `user_secondary_notes` | LWW | Secondary notes on creators |
 | `user_link_lists` | LWW | Custom link lists (per user+list_name) |
@@ -99,7 +99,7 @@ These are deployed **temporarily** by GitHub Actions during each sync run, then 
 | `user_visit_days` | AGGREGATE | Visit metrics: MAX(distinct_days), MIN(first_visit), MAX(last_visit) |
 | `notification_preferences` | UNION_DEL | Bell icon / notification settings per creator |
 | `accountability_reminder_settings` | LWW | Accountability feature settings |
-| `accountability_followup_optouts` | LWW | Users who opted out of follow-ups |
+| `accountability_followup_optouts` | UNION_DEL | Users who opted out of follow-ups (opt-in DELETE honored) |
 | `accountability_followup_log` | UNION | Follow-up message history (append-only) |
 | `accountability_reminder_log` | UNION | Reminder history (append-only) |
 | `stock_subscriptions` | UNION_DEL | Stock watchlist subscriptions |
@@ -121,17 +121,11 @@ These are deployed **temporarily** by GitHub Actions during each sync run, then 
 
 The row with the higher `sync_version` wins. If versions are equal, the later `changed_at` timestamp breaks the tie. Best for scalar preferences where one value must win.
 
-**Risk:** If User edits preferences on Site A at 9:00 and on Site B at 9:01, Site B's version wins and Site A's changes are lost.
-
-### JSON_UNION
-
-For `user_lists.creators`: the JSON arrays from both sites are merged by creator `id`. If a creator exists on both sites, the version from Site A is kept (arbitrary but deterministic). Creators unique to either site are included.
-
-**Risk:** If a user removes a creator from their list on Site A, but the creator still exists on Site B's copy, the merge will re-add it. To handle removals, users should use the site they most recently synced from, or we should track individual creator-level add/remove operations (future enhancement).
+**Risk:** If a user edits preferences on Site A at 9:00 AM EST and on Site B at 9:01 AM EST, Site B's version wins and Site A's changes are lost.
 
 ### UNION / UNION_DEL
 
-Rows from both sites are kept (merged by composite primary key). New rows from either site are inserted. For UNION_DEL, DELETE operations win if the delete is newer than the competing insert/update.
+Rows from both sites are kept (merged by composite primary key). New rows from either site are inserted. For UNION_DEL, DELETE operations win if the delete has a newer `sync_version` than the competing insert/update.
 
 **Risk:** Minimal -- additive merges rarely lose data. The DELETE priority means a user who explicitly removes something won't have it re-appear.
 
@@ -143,9 +137,152 @@ For `user_visit_days`: each field uses a specific aggregate function. `distinct_
 
 ---
 
+## User-Facing Behavior: What Happens When...
+
+This section documents exactly what happens for every user action across both sites, including how removals/deletions propagate.
+
+### Creator List (user_lists)
+
+| User Action | What Gets Logged | Sync Behavior | Removal Honored? |
+|-------------|-----------------|---------------|-----------------|
+| Add a creator | UPDATE with full JSON blob | Latest version wins (LWW) | N/A |
+| Remove a creator | UPDATE with full JSON blob (minus removed creator) | Latest version wins (LWW) | **Yes** -- the newer, smaller list replaces the older, larger one |
+| Reorder creators | UPDATE with full JSON blob | Latest version wins (LWW) | N/A |
+
+**Key design decision:** `user_lists` uses **LWW** (not JSON_UNION). When a user removes a creator, their latest save has the smaller list. Because LWW picks the highest `sync_version`, the removal is respected. Previously JSON_UNION was used, which would silently re-add removed creators from the other site's copy.
+
+**Edge case:** If a user adds creator X on Site A and removes creator Y on Site B (between syncs), only one site's version wins. The other's changes are lost. This is acceptable because daily sync means the window is small, and users typically use one site consistently.
+
+### Saved Events (user_saved_events)
+
+| User Action | What Gets Logged | Sync Behavior | Removal Honored? |
+|-------------|-----------------|---------------|-----------------|
+| Save an event | UPDATE (INSERT + version bump) | Added to both sites | N/A |
+| Unsave an event | DELETE with tombstone | DELETE wins if newer version | **Yes** -- unsave propagates and won't be re-added unless the user explicitly saves it again on the other site |
+
+**How it works:** When a user unsaves an event, the endpoint fetches the row data (tombstone) before deleting, logs it as a DELETE operation with a bumped `sync_version`. During sync, DELETEs always win if their version >= the local version, regardless of merge strategy.
+
+### Bell Icon / Notification Preferences (notification_preferences)
+
+| User Action | What Gets Logged | Sync Behavior | Removal Honored? |
+|-------------|-----------------|---------------|-----------------|
+| Enable bell for creator | INSERT new row | Row added on both sites | N/A |
+| Disable bell for creator | DELETE with tombstone | DELETE wins if newer version | **Yes** -- bell stays off unless re-enabled |
+| Unlink Discord (clears all bells) | Multiple DELETEs with tombstones | Each creator's bell row is individually deleted | **Yes** -- all notification prefs cleared on both sites |
+
+**Note:** The bell icon is managed via the `notification_preferences` table with `(user_id, creator_id)` as the key. Each bell toggle is an individual row INSERT/DELETE, so the UNION_DEL strategy handles it correctly.
+
+### Accountability Features
+
+| User Action | What Gets Logged | Sync Behavior | Removal Honored? |
+|-------------|-----------------|---------------|-----------------|
+| Set reminder (time, channels) | UPDATE (upsert) | Latest settings win (LWW) | N/A |
+| Disable reminder | UPDATE with disabled flags | Latest settings win (LWW) | **Yes** -- disabled state propagates |
+| Opt out of follow-ups | INSERT opt-out row | Added to both sites | N/A |
+| Re-enable follow-ups (opt in) | DELETE opt-out row with tombstone | DELETE wins if newer version | **Yes** -- opt-in (removal of opt-out) propagates and won't be re-added |
+
+**How opt-in works:** Opting in means DELETING the opt-out row. The `accountability_followup_optouts` table uses UNION_DEL, so the DELETE propagates. If a user opts out on Site A and then opts back in on Site B (between syncs), the opt-in DELETE has a higher version and wins.
+
+### Stock Subscriptions
+
+| User Action | What Gets Logged | Sync Behavior | Removal Honored? |
+|-------------|-----------------|---------------|-----------------|
+| Subscribe to stock | INSERT new row | Added to both sites | N/A |
+| Unsubscribe from stock | DELETE with tombstone | DELETE wins if newer version | **Yes** -- unsubscribe propagates |
+
+### Notes (user_notes, user_secondary_notes)
+
+| User Action | What Gets Logged | Sync Behavior | Removal Honored? |
+|-------------|-----------------|---------------|-----------------|
+| Write/edit a note | UPDATE (upsert) | Latest version wins (LWW) | N/A |
+| Clear a note (set to empty) | UPDATE with empty string | Latest version wins (LWW) | **Yes** -- empty note propagates as the latest version |
+
+### Link Lists (user_link_lists)
+
+| User Action | What Gets Logged | Sync Behavior | Removal Honored? |
+|-------------|-----------------|---------------|-----------------|
+| Create/update a link list | UPDATE (upsert) | Latest version wins (LWW) | N/A |
+| Delete a link list | DELETE with tombstone | DELETE wins if newer version | **Yes** -- deletion propagates |
+
+### User Preferences (user_preferences)
+
+| User Action | What Gets Logged | Sync Behavior | Removal Honored? |
+|-------------|-----------------|---------------|-----------------|
+| Change platform preferences | UPDATE | Latest version wins (LWW) | N/A |
+
+### User Visit Metrics (user_visit_days)
+
+| User Action | What Gets Logged | Sync Behavior | Removal Honored? |
+|-------------|-----------------|---------------|-----------------|
+| Visit the site | UPDATE (auto-tracked) | AGGREGATE: MAX(days), MIN(first_visit), MAX(last_visit) | N/A -- metrics only grow |
+
+### Movie/TV Queue (user_queues) -- tvmoviestrailers DB
+
+| User Action | What Gets Logged | Sync Behavior | Removal Honored? |
+|-------------|-----------------|---------------|-----------------|
+| Add to queue | INSERT new row | Added to both sites | N/A |
+| Remove from queue | DELETE with tombstone | DELETE wins if newer version | **Yes** -- removal propagates |
+
+### Playlists (shared_playlists, playlist_items) -- tvmoviestrailers DB
+
+| User Action | What Gets Logged | Sync Behavior | Removal Honored? |
+|-------------|-----------------|---------------|-----------------|
+| Create/edit playlist | UPDATE (upsert) | Latest version wins (LWW) | N/A |
+| Delete playlist | DELETE | Propagates if newer | **Yes** |
+| Add item to playlist | INSERT row | Added to both sites | N/A |
+| Remove item from playlist | DELETE with tombstone | DELETE wins if newer | **Yes** |
+
+**Note:** The tvmoviestrailers tables currently have 0 rows on both sites and no PHP endpoints exist for these tables yet. Sync instrumentation will be needed when these endpoints are built.
+
+---
+
+## Endpoint Instrumentation Status
+
+All user-facing PHP endpoints are now instrumented with `sync_log_write()` calls. This means every change a user makes is recorded in the `sync_changelog` table for bi-directional sync.
+
+### Instrumented Endpoints (12 files)
+
+| Endpoint | Table(s) | Actions Logged |
+|----------|----------|---------------|
+| `save_creators.php` | `user_lists` | UPDATE (full creator list save, user_id > 0 only) |
+| `save_events.php` | `user_saved_events` | UPDATE (save), DELETE with tombstone (unsave) |
+| `save_note.php` | `user_notes` | UPDATE (user_id > 0 only, skips admin global defaults) |
+| `save_secondary_note.php` | `user_secondary_notes` | UPDATE |
+| `save_link_list.php` | `user_link_lists` | UPDATE (create/edit) |
+| `delete_link_list.php` | `user_link_lists` | DELETE with tombstone |
+| `user_preferences.php` | `user_preferences` | UPDATE |
+| `google_callback.php` | `users` | INSERT (new user registration) |
+| `guest_usage.php` | `user_visit_days` | UPDATE (daily visit tracking) |
+| `discord_unlink.php` | `notification_preferences` | DELETE with tombstones (each creator's bell row individually) |
+| `accountability/reminder_settings.php` | `accountability_reminder_settings` | UPDATE (upsert per task) |
+| `accountability/goal_followup_optout.php` | `accountability_followup_optouts` | INSERT (opt-out), DELETE with tombstone (opt-in) |
+
+### Not Yet Instrumented (write to non-synced tables or admin-only)
+
+| Endpoint | Reason |
+|----------|--------|
+| `add_creator_for_guest.php` | Admin-only, writes to guest list (user_id=0), not synced |
+| `sync_creators_table.php` | Admin-only one-time setup |
+| `seed_creator_defaults.php` | Admin-only one-time setup |
+| `ensure_tables.php` | Setup/migration, not user data |
+| `add_social_accounts.php` | Admin-only, writes to user_id=2 specifically |
+| `discord_callback.php` | Only updates Discord link fields on `users` (not yet critical for sync) |
+| `accountability/goal_followup.php` | Cron job (writes to `accountability_followup_log`), needs instrumentation |
+| `accountability/send_reminders.php` | Cron job (writes to `accountability_reminder_log`), needs instrumentation |
+
+### Known Gaps
+
+1. **notification_preferences INSERT**: The endpoint that enables the bell icon for a specific creator has not been found in the codebase. The 25 existing rows were likely created through the Discord bot interaction backend or a mechanism not in this PHP API directory. When that endpoint is identified, it needs `sync_log_write()` instrumentation.
+
+2. **tvmoviestrailers endpoints**: The `user_queues`, `shared_playlists`, and `playlist_items` tables have no PHP endpoints yet. When they are built, they must include sync logging.
+
+3. **Cron jobs**: `accountability/goal_followup.php` and `accountability/send_reminders.php` write to append-only log tables. These are low priority since log tables use UNION (additive) strategy, but they should eventually be instrumented.
+
+---
+
 ## How to Use
 
-### First-Time Setup (COMPLETED 2026-02-19)
+### First-Time Setup (COMPLETED 2026-02-18 at 8:40 PM EST)
 
 The automated setup script handles everything:
 
@@ -165,7 +302,7 @@ python tools/sync_first_time_setup.py --step verify      # Check status only
 
 ### Ongoing Operation
 
-The workflow runs **automatically every day at 9:30 AM UTC** (30 minutes after the existing content sync). It:
+The workflow runs **automatically every day at 4:30 AM EST** (30 minutes after the existing content sync at 4:00 AM EST). It:
 
 1. Deploys sync scripts to both sites temporarily
 2. Creates/verifies sync tables
@@ -250,17 +387,19 @@ GET https://findtorontoevents.ca/_sync_tmp/db_sync_prune.php?token=SECRET&db=ALL
 
 **Prevention:** The workflow prunes automatically after each sync. Entries are kept for 30 days (configurable in `sync_config.php` via `sync_get_retention_days()`).
 
-### 6. User Unfollows a Creator, But It Re-Appears After Sync
+### 6. Both Sites Modify Same Data Between Syncs
 
-**Symptom:** User removes a creator from their list on Site A, but after sync it comes back.
+**Symptom:** One site's changes are lost after sync.
 
-**Cause:** The `user_lists.creators` field uses JSON_UNION merge, which unions creator arrays by ID. If the creator still exists in Site B's copy, the merge brings it back.
+**Cause:** A user (or two users with the same email) made changes on both sites within the same 24-hour sync window.
 
-**Current limitation:** JSON_UNION doesn't track individual creator removals. It's a union operation.
+**LWW tables:** The higher `sync_version` wins. Since version is incremented on each write, the site with more recent activity wins. The other site's changes are overwritten.
 
-**Workaround:** The sync_changelog DOES log the `user_lists` UPDATE with the new (smaller) list. When both sites' lists are compared, the higher `sync_version` should win for the overall row, not just merge. However, if both sites modified the list independently, the union applies.
+**UNION_DEL tables:** Both additions are kept. Only conflicts between INSERT and DELETE for the same row require version comparison (DELETE wins if newer).
 
-**Future fix:** Track individual creator add/remove operations as separate changelog entries instead of logging the entire JSON blob.
+**AGGREGATE tables:** Both sites' data is merged (MAX/MIN), so no data is lost.
+
+**This is the main trade-off of daily sync.** For real-time consistency, you would need MySQL replication or a shared external database.
 
 ### 7. Sync Scripts Aren't Cleaned Up
 
@@ -316,7 +455,7 @@ GET https://findtorontoevents.ca/_sync_tmp/db_sync_prune.php?token=SECRET&db=ALL
 
 2. **Graceful degradation.** If the sync system isn't set up yet, or the changelog table doesn't exist, all API endpoints continue working normally. `sync_log_write()` silently fails.
 
-3. **Per-table merge strategies.** Not all data is the same. Creator lists are unioned (additive), visit metrics are aggregated (MAX), preferences use LWW (latest wins). This avoids the one-size-fits-all problem.
+3. **Per-table merge strategies.** Not all data is the same. Creator lists use LWW (latest wins, removals respected), visit metrics are aggregated (MAX), notification preferences use UNION_DEL (individual add/remove per creator). This avoids the one-size-fits-all problem.
 
 4. **Ping-pong prevention.** The `origin_site` field prevents changes from bouncing between sites indefinitely.
 
@@ -324,19 +463,23 @@ GET https://findtorontoevents.ca/_sync_tmp/db_sync_prune.php?token=SECRET&db=ALL
 
 6. **Backward compatible.** The existing one-way content sync (`db-sync-to-mirror.yml`) continues unchanged for non-user tables. This system runs alongside it.
 
+7. **Removals propagate correctly.** DELETE operations are logged with tombstones (row snapshot before deletion) and always win when their `sync_version` >= the local version. Unsaving events, disabling bells, opting in (removing opt-out), unsubscribing from stocks, and removing queue items all propagate correctly.
+
 ### Weaknesses and Known Limitations
 
 1. **Daily sync lag.** Changes made on one site take up to 24 hours to appear on the other. For most user data this is acceptable, but real-time sync would require a fundamentally different approach (WebSocket push, MySQL replication, or a shared external database).
 
-2. **JSON_UNION doesn't handle individual removals.** If a user removes a single creator from their JSON list on Site A, but the full list on Site B still has that creator, the merge will re-add it. A proper fix would track add/remove operations per creator, not the whole JSON blob.
+2. **LWW loses one side on simultaneous edits.** If both sites independently modify the same LWW row between syncs, one set of changes is lost. This affects `user_lists`, `user_notes`, `user_preferences`, etc. The risk is low because users typically use one site consistently.
 
-3. **Not all endpoints are instrumented yet.** 6 of 19 PHP endpoints have sync logging. The remaining 13 follow the same pattern and are straightforward to add but haven't been done yet. Until they are, changes made through those endpoints won't sync.
+3. **notification_preferences INSERT not yet instrumented.** The endpoint that enables the bell icon for a specific creator hasn't been found in the PHP API directory. Until it's identified and instrumented, new bell enables won't be logged (but the existing reconciliation captured the baseline, and UNION_DEL will prevent deletions from being reverted).
 
-4. **Accountability tables use dual IDs.** Some tables key by `discord_user_id` (string) while others use `app_user_id` (int). The sync system handles this but it adds complexity to the user_id remapping.
+4. **Accountability tables use dual IDs.** Some tables key by `discord_user_id` (string) while others use `app_user_id` (int). The sync system handles this via the natural unique keys, but rows with NULL discord_user_id may not sync correctly if the same user has different app_user_ids across sites.
 
 5. **No automated testing.** There are no unit tests for the merge logic. A test suite that simulates concurrent changes on both sites and verifies merge outcomes would significantly increase confidence.
 
 6. **Single-threaded.** The GitHub Actions workflow processes entries sequentially. For very large changelogs (10k+ entries), this could approach the 30-minute timeout.
+
+7. **tvmoviestrailers tables have no endpoints.** The 4 tables in the tvmoviestrailers DB are defined in the sync config but have 0 rows and no PHP endpoints. When endpoints are built, they must include sync_log instrumentation.
 
 ### Compared to Alternatives
 
@@ -349,9 +492,29 @@ GET https://findtorontoevents.ca/_sync_tmp/db_sync_prune.php?token=SECRET&db=ALL
 
 ---
 
+## Strategy Changes Log
+
+### 2026-02-18 (EST)
+
+1. **`user_lists`: Changed from `JSON_UNION` to `LWW`**
+   - **Why:** JSON_UNION always merged creator arrays from both sites, which meant removing a creator on one site would be silently reverted when the other site's copy (still containing that creator) was merged back in. LWW ensures the most recent save of the entire list wins, properly reflecting removals.
+   - **Trade-off:** If both sites independently modify the list between syncs, one set of changes is lost. But this is better than silently reverting user removals, which was confusing and frustrating.
+
+2. **`accountability_followup_optouts`: Changed from `LWW` to `UNION_DEL`**
+   - **Why:** Opting back in (re-enabling follow-ups) is a DELETE operation (removes the opt-out row). LWW doesn't have explicit DELETE handling at the strategy level -- DELETEs are handled before strategy is checked, but UNION_DEL explicitly ensures that if a user opts in (DELETE) and another action opts out (INSERT) for the same row, the DELETE wins if it has a higher version.
+
+3. **Accountability table PK definitions fixed:**
+   - `accountability_reminder_settings`: Changed from `(id)` to `(discord_user_id, app_user_id, task_id)` -- the `id` is auto-increment and would collide between sites; the natural unique key is the composite of user+task.
+   - `accountability_followup_optouts`: Changed from `(id)` to `(discord_user_id)` -- same auto-increment collision issue.
+   - `accountability_reminder_log`: Changed from `(id)` to `(setting_id, channel, sent_at)` -- matches the actual table structure.
+
+4. **All user-facing endpoints instrumented with `sync_log_write()`** -- 12 PHP files now log every user change to the sync_changelog table, including tombstones for DELETE operations.
+
+---
+
 ## First-Time Setup Results
 
-Setup was run on **2026-02-19 at 01:40 UTC** using `tools/sync_first_time_setup.py`.
+Setup was run on **2026-02-18 at 8:40 PM EST** using `tools/sync_first_time_setup.py`.
 
 ### Infrastructure Tables Created (0 errors)
 
@@ -379,7 +542,7 @@ No local-only or remote-only users were found.
 
 | Table | Inserted | Merged | Skipped | Strategy |
 |-------|----------|--------|---------|----------|
-| user_lists | 0 | 4 | 1 | JSON_UNION |
+| user_lists | 0 | 4 | 1 | JSON_UNION (at time of reconciliation; now LWW) |
 | user_notes | 1 | 0 | 7 | LWW |
 | user_visit_days | 0 | 2 | 3 | AGGREGATE |
 | notification_preferences | 3 | 0 | 22 | UNION_DEL |
@@ -389,7 +552,7 @@ No local-only or remote-only users were found.
 
 | Table | Inserted | Merged | Skipped | Strategy |
 |-------|----------|--------|---------|----------|
-| user_lists | 0 | 4 | 1 | JSON_UNION |
+| user_lists | 0 | 4 | 1 | JSON_UNION (at time of reconciliation; now LWW) |
 | user_visit_days | 0 | 2 | 3 | AGGREGATE |
 | (all others) | 0 | 0 | 0 | -- |
 
@@ -433,6 +596,23 @@ Both sites had 0 rows across all 4 tables. No data to reconcile. (The reconcile 
 
 - `sync_log.php` deployed to `fc/api/sync_log.php` on both sites
 
+### Sync-Instrumented Endpoint Deployment (2026-02-18 ~11:30 PM EST)
+
+13 PHP files deployed to both sites using `tools/deploy_sync_instrumented.py`:
+
+| Site | Files Uploaded | Failures |
+|------|---------------|----------|
+| findtorontoevents.ca (50webs, FTP_TLS) | 13 | 0 |
+| torontoevent.net (GoDaddy, plain FTP) | 13 | 0 |
+
+**Post-deploy smoke test** (all endpoints responding, no PHP parse errors):
+
+| Endpoint | findtorontoevents.ca | torontoevent.net |
+|----------|---------------------|------------------|
+| `save_creators.php` (GET) | 401 Unauthorized (expected -- requires session) | 401 Unauthorized (expected) |
+| `save_events.php` (GET) | 200 `{"error":"Use POST"}` (valid JSON, no parse error) | 200 `{"error":"Use POST"}` |
+| `guest_usage.php?action=check_site` | 200 `{"ok":true,"allowed":true}` (fully working) | 200 `{"ok":true,"allowed":true}` |
+
 ---
 
 ## Setup Automation
@@ -459,17 +639,24 @@ A per-DB credential map was added to `sync_config.php` via `sync_get_db_creds()`
 
 ### Must Do Before First Real Sync
 
-- [x] Run `ensure_sync_tables` on both sites to create infrastructure tables (done 2026-02-19)
-- [x] Run `db_sync_initial_reconcile` to merge existing data (done 2026-02-19)
-- [x] Deploy `favcreators/docs/api/sync_log.php` permanently to both sites (done 2026-02-19)
-- [x] Verify the workflow runs successfully with `dry_run: true` (verified 2026-02-19, run #22165187052, all 11 steps passed in 28s)
+- [x] Run `ensure_sync_tables` on both sites to create infrastructure tables (done 2026-02-18 at 8:40 PM EST)
+- [x] Run `db_sync_initial_reconcile` to merge existing data (done 2026-02-18 at 8:40 PM EST)
+- [x] Deploy `favcreators/docs/api/sync_log.php` permanently to both sites (done 2026-02-18 at 8:40 PM EST)
+- [x] Verify the workflow runs successfully with `dry_run: true` (verified 2026-02-18 at ~11:55 PM EST, run #22165187052, all 11 steps passed in 28s)
+- [x] Instrument all user-facing endpoints with `sync_log_write()` (done 2026-02-18, 12 endpoints instrumented)
+- [x] Fix `user_lists` strategy from JSON_UNION to LWW (done 2026-02-18)
+- [x] Fix accountability table PK definitions for cross-site sync (done 2026-02-18)
+- [x] Deploy updated `sync_log.php`-instrumented endpoints to both sites (deployed 2026-02-18, 13 files, 0 failures on both findtorontoevents.ca and torontoevent.net)
+- [ ] Deploy updated `sync_config.php` (with LWW for user_lists) via the workflow (auto-deployed on next sync run)
 
 ### Should Do Soon
 
-- [ ] Instrument the remaining 13 PHP endpoints with `sync_log_write()` calls
+- [ ] Identify and instrument the notification_preferences INSERT endpoint (bell icon enable)
 - [ ] Add `sync_version` column to `user_preferences` table in `ejaguiar1_tvmoviestrailers`
-- [ ] Test the JSON_UNION merge with real creator list data
-- [x] Verify `sync_status.php` returns sensible data from both sites (verified 2026-02-19)
+- [ ] Instrument `accountability/goal_followup.php` (cron job, writes to followup_log)
+- [ ] Instrument `accountability/send_reminders.php` (cron job, writes to reminder_log)
+- [ ] Instrument `discord_callback.php` (Discord link on `users` table)
+- [x] Verify `sync_status.php` returns sensible data from both sites (verified 2026-02-18 at 8:40 PM EST)
 
 ### Code Review Fixes Applied
 
@@ -480,12 +667,13 @@ The following bugs were found by automated code review and fixed:
 - **sync_status.php**: Fixed duplicate COUNT queries and added null-safety checks on all `$r->fetch_assoc()` calls to prevent fatal errors if queries fail.
 - **All sync scripts**: Added per-DB credential map support via `sync_get_db_creds()` in `sync_config.php` to fix 50webs multi-database authentication.
 - **db-sync-bidirectional.yml**: Updated to inject per-DB credentials from `FINDTORONTOEVENTS_DB_CREDENTIALS` JSON secret.
+- **sync_config.php**: Changed `user_lists` from JSON_UNION to LWW; changed `accountability_followup_optouts` from LWW to UNION_DEL; fixed PK definitions for accountability tables.
+- **12 PHP endpoints**: Instrumented with `sync_log_write()` calls for INSERT, UPDATE, and DELETE operations with proper tombstones.
 
 ### Nice to Have
 
 - [ ] Automated test suite for merge strategies
 - [ ] Increase sync frequency to every 6 hours (change cron in workflow)
 - [ ] Build a simple admin dashboard page that calls `sync_status.php` and displays results
-- [ ] Track individual creator add/remove operations for better JSON merge
 - [ ] Add Slack/Discord webhook for sync failure alerts
 - [ ] Schema version check before sync (abort if table schemas don't match)

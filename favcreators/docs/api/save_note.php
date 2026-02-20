@@ -32,6 +32,7 @@ if (!isset($conn) || !$conn) {
     echo json_encode(array('error' => 'Database not available'));
     exit;
 }
+require_once dirname(__FILE__) . '/sync_log.php';
 
 $input = file_get_contents('php://input');
 $data = json_decode($input, true);
@@ -86,6 +87,18 @@ if ($user_id === 0) {
 
 ob_end_clean();
 if ($conn->query($query) === TRUE) {
+    if ($user_id > 0) {
+        $email = sync_get_user_email_local($conn, $user_id);
+        $sv_q = $conn->query("SELECT sync_version FROM user_notes WHERE user_id = $user_id AND creator_id = '$creator_id' LIMIT 1");
+        $sv = 1;
+        if ($sv_q && $sv_q->num_rows > 0) {
+            $sv_row = $sv_q->fetch_assoc();
+            $sv = isset($sv_row['sync_version']) ? (int)$sv_row['sync_version'] + 1 : 1;
+            $conn->query("UPDATE user_notes SET sync_version = $sv WHERE user_id = $user_id AND creator_id = '$creator_id'");
+        }
+        $row_data = array('user_id' => $user_id, 'creator_id' => $data['creator_id'], 'note' => $data['note'], 'sync_version' => $sv);
+        sync_log_write($conn, 'user_notes', 'UPDATE', array('user_id' => $user_id, 'creator_id' => $data['creator_id']), $row_data, $email, null);
+    }
     echo json_encode(array('status' => 'success', 'message' => 'Note saved'));
 } else {
     echo json_encode(array('error' => 'Failed to save note: ' . $conn->error));

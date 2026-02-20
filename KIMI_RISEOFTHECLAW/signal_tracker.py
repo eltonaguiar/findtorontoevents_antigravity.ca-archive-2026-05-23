@@ -32,6 +32,12 @@ TRACKING_OUTPUT = DATA_DIR / "signal_tracking.json"
 
 BINANCE_BASE = "https://api.binance.com"
 
+# Time-based expiry: close signals that have been open too long without hitting TP/SL
+# This prevents infinite open positions and generates closed trade data faster
+MAX_HOLD_DAYS_CRYPTO = 7   # Crypto moves fast, 24/7 markets
+MAX_HOLD_DAYS_FOREX = 14   # Forex is slower, need more time
+MAX_HOLD_DAYS_DEFAULT = 7  # Default for unknown asset classes
+
 YF_TO_BINANCE = {
     "BTC-USD": "BTCUSDT",  "ETH-USD": "ETHUSDT",  "SOL-USD": "SOLUSDT",
     "BNB-USD": "BNBUSDT",  "AVAX-USD": "AVAXUSDT", "XRP-USD": "XRPUSDT",
@@ -248,10 +254,17 @@ def validate_signals(conn, prices):
         entry_price = sig["entry_price"]
         tp = sig["take_profit"]
         sl = sig["stop_loss"]
+        signal_type = (sig.get("signal_type") or "BUY").upper()
+        is_long = signal_type in ("BUY", "LONG")
         highest = max(sig["highest_price"] or entry_price, current_price)
         lowest = min(sig["lowest_price"] or entry_price, current_price)
-        pnl_pct = ((current_price - entry_price) / entry_price) * 100
         checks = (sig["checks_count"] or 0) + 1
+
+        # P&L depends on direction
+        if is_long:
+            pnl_pct = ((current_price - entry_price) / entry_price) * 100
+        else:
+            pnl_pct = ((entry_price - current_price) / entry_price) * 100
 
         # Record price history
         cursor.execute("""
@@ -259,35 +272,86 @@ def validate_signals(conn, prices):
             VALUES (?, ?, ?, ?)
         """, (sig["signal_id"], now, current_price, round(pnl_pct, 4)))
 
-        # Check if TP or SL hit
+        # Check if TP or SL hit (direction-aware)
         status = "OPEN"
         exit_reason = None
         exit_price = None
 
-        if current_price >= tp:
-            status = "WIN"
-            exit_reason = f"TP hit at ${current_price:,.6f} (target was ${tp:,.6f})"
-            exit_price = current_price
-            results["wins"] += 1
-        elif current_price <= sl:
-            status = "LOSS"
-            exit_reason = f"SL hit at ${current_price:,.6f} (stop was ${sl:,.6f})"
-            exit_price = current_price
-            results["losses"] += 1
-        elif highest >= tp:
-            # Price touched TP at some point (inferred from highest)
-            status = "WIN"
-            exit_reason = f"TP was touched (highest=${highest:,.6f}, target=${tp:,.6f})"
-            exit_price = tp
-            results["wins"] += 1
-        elif lowest <= sl:
-            # Price touched SL at some point
-            status = "LOSS"
-            exit_reason = f"SL was touched (lowest=${lowest:,.6f}, stop=${sl:,.6f})"
-            exit_price = sl
-            results["losses"] += 1
+        if is_long:
+            # LONG/BUY: price UP = TP, price DOWN = SL
+            if current_price >= tp:
+                status = "WIN"
+                exit_reason = f"TP hit at ${current_price:,.6f} (target was ${tp:,.6f})"
+                exit_price = current_price
+                results["wins"] += 1
+            elif current_price <= sl:
+                status = "LOSS"
+                exit_reason = f"SL hit at ${current_price:,.6f} (stop was ${sl:,.6f})"
+                exit_price = current_price
+                results["losses"] += 1
+            elif highest >= tp:
+                status = "WIN"
+                exit_reason = f"TP was touched (highest=${highest:,.6f}, target=${tp:,.6f})"
+                exit_price = tp
+                results["wins"] += 1
+            elif lowest <= sl:
+                status = "LOSS"
+                exit_reason = f"SL was touched (lowest=${lowest:,.6f}, stop=${sl:,.6f})"
+                exit_price = sl
+                results["losses"] += 1
         else:
-            results["open"] += 1
+            # SHORT/SELL: price DOWN = TP (tp < entry), price UP = SL (sl > entry)
+            if current_price <= tp:
+                status = "WIN"
+                exit_reason = f"TP hit at ${current_price:,.6f} (target was ${tp:,.6f})"
+                exit_price = current_price
+                results["wins"] += 1
+            elif current_price >= sl:
+                status = "LOSS"
+                exit_reason = f"SL hit at ${current_price:,.6f} (stop was ${sl:,.6f})"
+                exit_price = current_price
+                results["losses"] += 1
+            elif lowest <= tp:
+                status = "WIN"
+                exit_reason = f"TP was touched (lowest=${lowest:,.6f}, target=${tp:,.6f})"
+                exit_price = tp
+                results["wins"] += 1
+            elif highest >= sl:
+                status = "LOSS"
+                exit_reason = f"SL was touched (highest=${highest:,.6f}, stop=${sl:,.6f})"
+                exit_price = sl
+                results["losses"] += 1
+
+        if status == "OPEN":
+            # Time-based expiry: close positions that have been open too long
+            # This prevents infinite open positions and generates closed trade data faster
+            try:
+                entry_time = datetime.fromisoformat(sig["entry_time"].replace("Z", "+00:00"))
+                hold_days = (datetime.now(timezone.utc) - entry_time).days
+            except (ValueError, TypeError):
+                hold_days = 0
+
+            asset_class = sig.get("asset_class", "crypto")
+            max_hold = {
+                "crypto": MAX_HOLD_DAYS_CRYPTO,
+                "forex": MAX_HOLD_DAYS_FOREX,
+            }.get(asset_class, MAX_HOLD_DAYS_DEFAULT)
+
+            if hold_days >= max_hold:
+                # EXPIRED: close at current price with actual P&L
+                exit_price = current_price
+                if pnl_pct >= 0:
+                    status = "WIN"
+                    exit_reason = (f"EXPIRED after {hold_days}d (max {max_hold}d) "
+                                   f"at ${current_price:,.6f} P&L: {pnl_pct:+.2f}%")
+                    results["wins"] += 1
+                else:
+                    status = "LOSS"
+                    exit_reason = (f"EXPIRED after {hold_days}d (max {max_hold}d) "
+                                   f"at ${current_price:,.6f} P&L: {pnl_pct:+.2f}%")
+                    results["losses"] += 1
+            else:
+                results["open"] += 1
 
         # Update the signal
         update_fields = {

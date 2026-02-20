@@ -19,6 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 require_once dirname(__FILE__) . '/session_auth.php';
 require_once dirname(__FILE__) . '/db_connect.php';
+require_once dirname(__FILE__) . '/sync_log.php';
 
 // Must be logged in
 $user_id = get_session_user_id();
@@ -44,7 +45,16 @@ if (!$result) {
     exit;
 }
 
-// Also clear notification preferences
+// Log each notification_preference deletion before removing
+$np_rows = $conn->query("SELECT * FROM notification_preferences WHERE user_id = $user_id_int");
+$email = sync_get_user_email_local($conn, $user_id_int);
+if ($np_rows) {
+    while ($np_row = $np_rows->fetch_assoc()) {
+        $pk = array('user_id' => $user_id_int, 'creator_id' => $np_row['creator_id']);
+        $np_row['sync_version'] = isset($np_row['sync_version']) ? (int)$np_row['sync_version'] + 1 : 1;
+        sync_log_write($conn, 'notification_preferences', 'DELETE', $pk, $np_row, $email, null);
+    }
+}
 $conn->query("DELETE FROM notification_preferences WHERE user_id = $user_id_int");
 
 echo json_encode(array('ok' => true, 'message' => 'Discord unlinked'));

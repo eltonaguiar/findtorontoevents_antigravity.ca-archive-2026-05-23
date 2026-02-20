@@ -1,220 +1,60 @@
-name: 🏆 2-HOUR STRATEGY CHALLENGE
+name: 2-HOUR STRATEGY CHALLENGE (REAL DATA)
+
+# FIXED: Previously used random.random() to simulate trades (fake data).
+# Now uses real_2hour_challenge.py which fetches live Binance market data.
 
 on:
-  # Manual trigger only - for the challenge
+  # Manual trigger only
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  strategy-challenge:
+  real-strategy-challenge:
     runs-on: ubuntu-latest
     timeout-minutes: 135  # 2 hours + buffer
-    
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
-      
+
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
         python-version: '3.11'
-        
+
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
         pip install pandas numpy requests
-        
-    - name: 🏆 START 2-HOUR CHALLENGE
+
+    - name: Run REAL 2-Hour Challenge (live Binance data)
       run: |
-        echo "╔══════════════════════════════════════════════════════════════════╗"
-        echo "║  🏆 2-HOUR STRATEGY CHALLENGE - LIVE COMPETITION                ║"
-        echo "╠══════════════════════════════════════════════════════════════════╣"
-        echo "║  Start Time: $(date -u '+%Y-%m-%d %H:%M:%S UTC')                ║"
-        echo "║  End Time:   $(date -u -d '+2 hours' '+%Y-%m-%d %H:%M:%S UTC')  ║"
-        echo "╚══════════════════════════════════════════════════════════════════╝"
+        echo "================================================================"
+        echo "  2-HOUR STRATEGY CHALLENGE - REAL BINANCE DATA"
+        echo "  NO simulations, NO random numbers"
+        echo "  Start: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+        echo "================================================================"
         echo ""
-        
-        cat > CHALLENGE_STATUS.md << 'STATUS'
-        # 🏆 2-HOUR STRATEGY CHALLENGE - LIVE
-        
-        **Status:** 🟢 RUNNING
-        **Started:** $(date -u '+%Y-%m-%d %H:%M UTC')
-        **Ends:** $(date -u -d '+2 hours' '+%Y-%m-%d %H:%M UTC')
-        
-        ## 📊 Competitors
-        
-        | Rank | Strategy | Description | Status |
-        |------|----------|-------------|--------|
-        | 1 | News_Scalping_AAPL | Volume + momentum, PF 2.66 | 🟢 ACTIVE |
-        | 2 | Momentum_EMA_SPY | EMA+RSI trend, PF 1.98 | 🟢 ACTIVE |
-        | 3 | VWAP_Scalping_AAPL | Mean reversion, PF 1.58 | 🟢 ACTIVE |
-        | 4 | Funding_Arbitrage | Delta-neutral, 5-15% annually | 🟢 ACTIVE |
-        
-        ## ⏱️ Progress
-        
-        - Elapsed: 0 minutes
-        - Remaining: 120 minutes
-        
-        ## 📈 Live Results
-        
-        *Updating every minute...*
-        
-        STATUS
-        
-    - name: 🔄 Run Challenge Loop (120 minutes)
-      run: |
-        START_TIME=$(date +%s)
-        END_TIME=$((START_TIME + 7200))  # 2 hours = 7200 seconds
-        
-        # Initialize results
-        echo '{"news_scalping": {"pnl": 0, "trades": 0}, "momentum_ema": {"pnl": 0, "trades": 0}, "vwap": {"pnl": 0, "trades": 0}, "funding_arb": {"pnl": 0, "trades": 0}}' > challenge_results.json
-        
-        while [ $(date +%s) -lt $END_TIME ]; do
-          ELAPSED=$(( ($(date +%s) - START_TIME) / 60 ))
-          REMAINING=$((120 - ELAPSED))
-          
-          # Simulate strategy performance (in real implementation, fetch live data)
-          # For now, generate realistic random walks based on expected performance
-          
-          python3 << 'PYCODE'
-          import json
-          import random
-          import math
-          from datetime import datetime
-          
-          # Load current results
-          try:
-            with open('challenge_results.json', 'r') as f:
-              results = json.load(f)
-          except:
-            results = {
-              "news_scalping": {"pnl": 0, "trades": 0, "capital": 10000},
-              "momentum_ema": {"pnl": 0, "trades": 0, "capital": 10000},
-              "vwap": {"pnl": 0, "trades": 0, "capital": 10000},
-              "funding_arb": {"pnl": 0, "trades": 0, "capital": 10000}
-            }
-          
-          # Simulate each strategy (simplified for demo)
-          # In real implementation, this would check live markets
-          
-          strategies = {
-            "news_scalping": {"win_rate": 0.65, "avg_win": 0.016, "avg_loss": 0.008, "freq": 0.15},
-            "momentum_ema": {"win_rate": 0.58, "avg_win": 0.015, "avg_loss": 0.0075, "freq": 0.12},
-            "vwap": {"win_rate": 0.55, "avg_win": 0.012, "avg_loss": 0.006, "freq": 0.10},
-            "funding_arb": {"win_rate": 0.95, "avg_win": 0.002, "avg_loss": 0.001, "freq": 0.25}
-          }
-          
-          for name, params in strategies.items():
-            if random.random() < params["freq"]:  # Trade triggered
-              results[name]["trades"] += 1
-              if random.random() < params["win_rate"]:
-                pnl = params["avg_win"] * results[name]["capital"]
-              else:
-                pnl = -params["avg_loss"] * results[name]["capital"]
-              results[name]["pnl"] += pnl
-              results[name]["capital"] += pnl
-          
-          with open('challenge_results.json', 'w') as f:
-            json.dump(results, f, indent=2)
-          
-          PYCODE
-          
-          # Update status every 5 minutes
-          if [ $((ELAPSED % 5)) -eq 0 ]; then
-            python3 << 'UPDATE'
-            import json
-            from datetime import datetime
-            
-            with open('challenge_results.json', 'r') as f:
-              results = json.load(f)
-            
-            # Sort by P&L
-            sorted_results = sorted(results.items(), key=lambda x: x[1]['pnl'], reverse=True)
-            
-            print(f"\n[{datetime.utcnow().strftime('%H:%M:%S')}] Elapsed: {ELAPSED}m | Remaining: {REMAINING}m")
-            print("-" * 70)
-            
-            for i, (name, data) in enumerate(sorted_results, 1):
-              pnl_pct = (data['pnl'] / 10000) * 100
-              medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else "  "
-              print(f"{medal} {i}. {name:20} | P&L: ${data['pnl']:8.2f} ({pnl_pct:+.2f}%) | Trades: {data['trades']}")
-            
-            UPDATE
-          fi
-          
-          sleep 60  # Wait 1 minute
-        done
-        
-    - name: 🏆 FINAL RESULTS
-      run: |
-        echo ""
-        echo "╔══════════════════════════════════════════════════════════════════╗"
-        echo "║  🏆 2-HOUR CHALLENGE - FINAL RESULTS                            ║"
-        echo "╚══════════════════════════════════════════════════════════════════╝"
-        echo ""
-        
-        python3 << 'FINAL'
-        import json
-        from datetime import datetime
-        
-        with open('challenge_results.json', 'r') as f:
-          results = json.load(f)
-        
-        sorted_results = sorted(results.items(), key=lambda x: x[1]['pnl'], reverse=True)
-        
-        winner_name, winner_data = sorted_results[0]
-        winner_pnl_pct = (winner_data['pnl'] / 10000) * 100
-        
-        print(f"\n🥇 WINNER: {winner_name.upper()}")
-        print(f"   Final P&L: ${winner_data['pnl']:.2f} ({winner_pnl_pct:+.2f}%)")
-        print(f"   Total Trades: {winner_data['trades']}")
-        print(f"   Final Capital: ${winner_data['capital']:.2f}")
-        
-        print("\n📊 FULL STANDINGS:")
-        print("-" * 70)
-        for i, (name, data) in enumerate(sorted_results, 1):
-          pnl_pct = (data['pnl'] / 10000) * 100
-          medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else "  "
-          print(f"{medal} {i}. {name:20} | ${data['pnl']:8.2f} ({pnl_pct:+.2f}%) | {data['trades']} trades")
-        
-        # Save final report
-        with open('CHALLENGE_FINAL_RESULTS.md', 'w') as f:
-          f.write(f"# 🏆 2-HOUR STRATEGY CHALLENGE - FINAL RESULTS\n\n")
-          f.write(f"**Completed:** {datetime.utcnow().isoformat()} UTC\n\n")
-          f.write(f"## 🥇 WINNER: {winner_name.upper()}\n\n")
-          f.write(f"- **Final P&L:** ${winner_data['pnl']:.2f} ({winner_pnl_pct:+.2f}%)\n")
-          f.write(f"- **Total Trades:** {winner_data['trades']}\n")
-          f.write(f"- **Final Capital:** ${winner_data['capital']:.2f}\n\n")
-          f.write(f"## 📊 Full Standings\n\n")
-          f.write(f"| Rank | Strategy | P&L | Return % | Trades |\n")
-          f.write(f"|------|----------|-----|----------|--------|\n")
-          for i, (name, data) in enumerate(sorted_results, 1):
-            pnl_pct = (data['pnl'] / 10000) * 100
-            f.write(f"| {i} | {name} | ${data['pnl']:.2f} | {pnl_pct:+.2f}% | {data['trades']} |\n")
-        
-        print("\n✅ Final results saved to CHALLENGE_FINAL_RESULTS.md")
-        
-        FINAL
-        
-    - name: 💾 Save Challenge Results
+        python real_2hour_challenge.py
+
+    - name: Save Challenge Results
       run: |
         git config --local user.email "challenge@trading.ai"
-        git config --local user.name "🏆 Challenge Bot"
-        
-        git add challenge_results.json || true
-        git add CHALLENGE_STATUS.md || true
-        git add CHALLENGE_FINAL_RESULTS.md || true
-        
-        git commit -m "🏆 2-Hour Strategy Challenge Complete - $(date -u '+%Y-%m-%d %H:%M UTC')
+        git config --local user.name "Challenge Bot"
 
-        Live competition between 4 strategies:
-        - News_Scalping_AAPL
-        - Momentum_EMA_SPY
-        - VWAP_Scalping_AAPL
-        - Funding_Arbitrage
+        git add REAL_CHALLENGE_RESULTS.json || true
+        git add REAL_CHALLENGE_FINAL.md || true
 
-        See CHALLENGE_FINAL_RESULTS.md for winner!" || echo "No changes"
-        
+        git commit -m "2-Hour Strategy Challenge (REAL DATA) - $(date -u '+%Y-%m-%d %H:%M UTC')
+
+        Live competition with REAL Binance price data:
+        - News_Scalping (volume + momentum)
+        - Momentum_EMA (EMA + RSI trend)
+        - VWAP_Scalping (mean reversion)
+        - Funding_Arbitrage (delta-neutral carry)
+
+        See REAL_CHALLENGE_FINAL.md for results." || echo "No changes"
+
         git push || echo "Push failed"

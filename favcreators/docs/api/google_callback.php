@@ -50,8 +50,14 @@ if (!$code) {
     die("Error: No code returned.");
 }
 
-$return_to = isset($_POST['state']) ? $_POST['state'] : (isset($_GET['state']) ? $_GET['state'] : '/fc/');
-$return_to = preg_replace('/[^a-zA-Z0-9\/\-_.]/', '', $return_to);
+$state = isset($_POST['state']) ? $_POST['state'] : (isset($_GET['state']) ? $_GET['state'] : $current_host . ':/fc/');
+$state_parts = explode(':', $state, 2);
+$state_host = trim($state_parts[0]);
+$state_return_to = isset($state_parts[1]) ? trim($state_parts[1]) : '/fc/';
+if (in_array($state_host, $allowed_hosts)) {
+    $current_host = $state_host;
+}
+$return_to = preg_replace('/[^a-zA-Z0-9\/\-_.]/', '', $state_return_to);
 if ($return_to === '' || $return_to[0] !== '/') {
     $return_to = '/fc/';
 }

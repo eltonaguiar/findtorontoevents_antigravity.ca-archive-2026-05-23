@@ -197,11 +197,11 @@ def mvrv_sma_proxy(data: dict[str, pd.DataFrame]) -> list[dict]:
 # premium data variant: 78% success rate.
 # =====================================================================
 
-_HASHRATE_URL = "https://api.blockchain.info/charts/hash-rate?timespan=90days&format=json&rollingAverage=1days"
+_HASHRATE_URL = "https://api.blockchain.info/charts/hash-rate?timespan=180days&format=json&rollingAverage=1days"
 
 
 def hash_ribbon_buy(data: dict[str, pd.DataFrame]) -> list[dict]:
-    """BUY BTC when Hash Ribbon flips bullish (30d MA crosses above 60d MA)."""
+    """BUY BTC when Hash Ribbon is bullish (30d MA above 60d MA after recent cross or proximity)."""
     signals: list[dict] = []
 
     # Only for BTC
@@ -209,7 +209,7 @@ def hash_ribbon_buy(data: dict[str, pd.DataFrame]) -> list[dict]:
         return signals
 
     try:
-        # Fetch hash rate from blockchain.info (FREE)
+        # Fetch hash rate from blockchain.info (FREE) -- 180 days for reliable MAs
         raw = _fetch_json(_HASHRATE_URL, timeout=10)
         if not raw or "values" not in raw:
             return signals
@@ -232,13 +232,22 @@ def hash_ribbon_buy(data: dict[str, pd.DataFrame]) -> list[dict]:
 
         current_30 = float(ma_30.iloc[-1])
         current_60 = float(ma_60.iloc[-1])
-        prev_30 = float(ma_30.iloc[-2])
-        prev_60 = float(ma_60.iloc[-2])
 
-        # BUY signal: 30d MA crosses ABOVE 60d MA (capitulation ending)
-        crossed_up = prev_30 <= prev_60 and current_30 > current_60
+        # Check for recent crossover in last 7 data points (not just 1-bar)
+        crossed_up_recently = False
+        for lookback in range(1, min(8, len(ma_30) - 1)):
+            p30 = float(ma_30.iloc[-(lookback + 1)])
+            p60 = float(ma_60.iloc[-(lookback + 1)])
+            if p30 <= p60 and current_30 > current_60:
+                crossed_up_recently = True
+                break
 
-        if not crossed_up:
+        # Also allow: 30d MA is above 60d MA and gap is still small (< 3%)
+        # This captures the early recovery phase after capitulation
+        bullish_ribbon = (current_30 > current_60 and
+                          (current_30 - current_60) / current_60 < 0.03)
+
+        if not crossed_up_recently and not bullish_ribbon:
             return signals
 
         df = data["BTC-USD"]
@@ -268,8 +277,8 @@ def hash_ribbon_buy(data: dict[str, pd.DataFrame]) -> list[dict]:
             "confidence": round(conf, 2),
             "risk_reward": round(rr, 2),
             "reason": (
-                f"Hash Ribbon BUY: 30d MA crossed above 60d MA "
-                f"(gap {gap_pct:.1f}%), miner capitulation ending"
+                f"Hash Ribbon BUY: 30d MA above 60d MA "
+                f"(gap {gap_pct:.1f}%), miner capitulation recovery phase"
             ),
             "timeframe": "1d",
             "rsi_at_entry": round(rsi_val, 1),
@@ -461,7 +470,8 @@ def nvt_overvaluation(data: dict[str, pd.DataFrame]) -> list[dict]:
         rsi_val = float(rsi(close, 14).iloc[-1])
 
         # BUY: NVT below mean (undervalued network activity relative to price)
-        if z < -1.0 and rsi_val < 60:
+        # Relaxed from z < -1.0 to z < -0.7 to catch more value opportunities
+        if z < -0.7 and rsi_val < 65:
             entry, tp, sl = _atr_tp_sl(close, high, low, 3.5, 1.5)
             rr = abs(tp - entry) / max(abs(entry - sl), 0.01)
             if rr < 1.3:
@@ -496,7 +506,8 @@ def nvt_overvaluation(data: dict[str, pd.DataFrame]) -> list[dict]:
             })
 
         # SELL: NVT very high (overvalued, price disconnected from usage)
-        elif z > 2.0 and nvt > 120:
+        # Relaxed from z > 2.0 to z > 1.5 and nvt > 100 (from 120)
+        elif z > 1.5 and nvt > 100:
             entry_p = float(close.iloc[-1])
             atr_val = float(atr(high, low, close, 14).iloc[-1])
             tp_sell = entry_p - 3.0 * atr_val  # target below

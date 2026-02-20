@@ -37,6 +37,7 @@ if (!isset($conn) || !$conn) {
     exit;
 }
 require_once dirname(__FILE__) . '/db_schema.php';
+require_once dirname(__FILE__) . '/sync_log.php';
 
 $input = file_get_contents('php://input');
 $data = json_decode($input, true);
@@ -62,6 +63,16 @@ if ($check && $check->num_rows > 0) {
 
 ob_end_clean();
 if ($conn->query($query) === TRUE) {
+    $email = sync_get_user_email_local($conn, $user_id);
+    $sv_q = $conn->query("SELECT sync_version FROM user_secondary_notes WHERE user_id = $user_id AND creator_id = '$creator_id' LIMIT 1");
+    $sv = 1;
+    if ($sv_q && $sv_q->num_rows > 0) {
+        $sv_row = $sv_q->fetch_assoc();
+        $sv = isset($sv_row['sync_version']) ? (int)$sv_row['sync_version'] + 1 : 1;
+        $conn->query("UPDATE user_secondary_notes SET sync_version = $sv WHERE user_id = $user_id AND creator_id = '$creator_id'");
+    }
+    $row_data = array('user_id' => $user_id, 'creator_id' => $data['creator_id'], 'secondary_note' => isset($data['secondary_note']) ? $data['secondary_note'] : '', 'sync_version' => $sv);
+    sync_log_write($conn, 'user_secondary_notes', 'UPDATE', array('user_id' => $user_id, 'creator_id' => $data['creator_id']), $row_data, $email, null);
     echo json_encode(array('status' => 'success', 'message' => 'Secondary note saved'));
 } else {
     echo json_encode(array('error' => 'Failed to save secondary note: ' . $conn->error));

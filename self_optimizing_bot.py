@@ -502,8 +502,15 @@ class AdaptiveMeanReversion:
 # ============================================================================
 
 class AdaptivePortfolioManager:
-    """Portfolio manager with dynamic risk adjustment"""
-    
+    """Portfolio manager with truly adaptive risk adjustment based on real performance metrics."""
+
+    # Optimization constants
+    POSITION_SIZE_FLOOR = 0.005   # Never risk less than 0.5% per trade
+    POSITION_SIZE_CAP   = 0.04    # Never risk more than 4% per trade
+    DRAWDOWN_HALT_PCT   = 0.15    # Halt new positions if drawdown > 15%
+    DEFENSIVE_SHARPE    = 0.5     # Switch to defensive mode below this Sharpe
+    DEFENSIVE_CONFIDENCE_MIN = 75 # Only high-confidence signals in defensive mode
+
     def __init__(self, config: Config, validator: PerformanceValidator):
         self.config = config
         self.validator = validator
@@ -512,24 +519,120 @@ class AdaptivePortfolioManager:
         self.equity = config.INITIAL_CAPITAL
         self.trade_history = []
         self.current_risk = config.RISK_PER_TRADE
-    
+        self.peak_equity = config.INITIAL_CAPITAL
+        self.halted = False          # True when drawdown > 15%
+        self.defensive_mode = False  # True when Sharpe < 0.5
+        self.equity_curve = [config.INITIAL_CAPITAL]
+
+    def _compute_win_rate(self, trades: list) -> float:
+        """Compute win rate from a list of trade dicts."""
+        if not trades:
+            return 0.0
+        wins = sum(1 for t in trades if t.get('pnl', 0) > 0)
+        return wins / len(trades)
+
+    def _compute_sharpe(self, trades: list, annualize_factor: float = 252) -> float:
+        """Compute Sharpe ratio from trade P&L percentages (annualized)."""
+        if len(trades) < 5:
+            return 0.0
+        pnl_pcts = [t.get('pnl_pct', 0) for t in trades]
+        mean_pnl = np.mean(pnl_pcts)
+        std_pnl = np.std(pnl_pcts)
+        if std_pnl == 0:
+            return 0.0
+        return float((mean_pnl / std_pnl) * np.sqrt(min(annualize_factor, len(trades))))
+
+    def _compute_max_drawdown(self) -> float:
+        """Compute current drawdown from peak equity."""
+        if self.peak_equity <= 0:
+            return 0.0
+        return (self.peak_equity - self.equity) / self.peak_equity
+
     def adjust_risk_based_on_performance(self):
-        """Dynamically adjust risk based on recent performance"""
-        validation = self.validator.validate_performance(self.trade_history)
-        
-        if validation['status'] == 'VALIDATED':
-            recs = validation.get('recommendations', {})
-            
-            if recs.get('risk_adjustment') == 'DECREASE':
-                new_risk = recs.get('new_risk', self.current_risk * 0.7)
-                logger.warning(f"📉 Reducing risk from {self.current_risk:.1%} to {new_risk:.1%}")
-                self.current_risk = new_risk
-            elif recs.get('risk_adjustment') == 'INCREASE':
-                new_risk = recs.get('new_risk', self.current_risk * 1.2)
-                logger.info(f"📈 Increasing risk from {self.current_risk:.1%} to {new_risk:.1%}")
-                self.current_risk = new_risk
-            else:
-                logger.info(f"✅ Risk maintained at {self.current_risk:.1%}")
+        """
+        Truly adaptive risk management based on real performance metrics:
+          a. Track last N trades and compute win rate
+          b. If win_rate < 45% over last 20: reduce position size by 30%
+          c. If win_rate > 60% over last 20: increase position size by 20% (capped)
+          d. If max drawdown > 15%: halt new positions until recovery
+          e. If Sharpe < 0.5 over recent trades: switch to defensive mode
+        """
+        # Update peak equity for drawdown tracking
+        if self.equity > self.peak_equity:
+            self.peak_equity = self.equity
+
+        # (d) Check drawdown halt
+        current_drawdown = self._compute_max_drawdown()
+        if current_drawdown > self.DRAWDOWN_HALT_PCT:
+            if not self.halted:
+                logger.warning(
+                    f"HALT: Drawdown {current_drawdown:.1%} exceeds {self.DRAWDOWN_HALT_PCT:.0%}. "
+                    f"No new positions until equity recovers above ${self.peak_equity * 0.90:,.2f}"
+                )
+                self.halted = True
+        elif self.halted:
+            # Resume if drawdown recovers to < 10%
+            if current_drawdown < 0.10:
+                logger.info(
+                    f"RESUME: Drawdown recovered to {current_drawdown:.1%}. "
+                    f"Resuming trading with reduced risk."
+                )
+                self.halted = False
+                # Come back with reduced risk after halt
+                self.current_risk = max(self.POSITION_SIZE_FLOOR,
+                                        self.config.RISK_PER_TRADE * 0.7)
+
+        # Need enough trades for meaningful analysis
+        recent_20 = self.trade_history[-20:] if len(self.trade_history) >= 5 else []
+        recent_30 = self.trade_history[-30:] if len(self.trade_history) >= 10 else []
+
+        if not recent_20:
+            logger.info(f"Insufficient trades ({len(self.trade_history)}) for risk adjustment")
+            return
+
+        win_rate = self._compute_win_rate(recent_20)
+        sharpe = self._compute_sharpe(recent_30) if recent_30 else 0.0
+
+        # (e) Defensive mode check (Sharpe-based)
+        if sharpe < self.DEFENSIVE_SHARPE and len(recent_30) >= 10:
+            if not self.defensive_mode:
+                logger.warning(
+                    f"DEFENSIVE MODE: Sharpe {sharpe:.2f} < {self.DEFENSIVE_SHARPE}. "
+                    f"Only accepting high-confidence signals (>={self.DEFENSIVE_CONFIDENCE_MIN}%)."
+                )
+                self.defensive_mode = True
+        elif sharpe >= self.DEFENSIVE_SHARPE * 1.5:
+            if self.defensive_mode:
+                logger.info(f"Normal mode restored: Sharpe {sharpe:.2f}")
+                self.defensive_mode = False
+
+        # (b) Win rate < 45% -> reduce by 30%
+        if win_rate < self.config.MIN_WIN_RATE_THRESHOLD:
+            new_risk = max(self.POSITION_SIZE_FLOOR, self.current_risk * 0.70)
+            logger.warning(
+                f"Reducing risk: win rate {win_rate:.1%} < {self.config.MIN_WIN_RATE_THRESHOLD:.0%} "
+                f"over last {len(recent_20)} trades. "
+                f"Risk {self.current_risk:.2%} -> {new_risk:.2%}"
+            )
+            self.current_risk = new_risk
+
+        # (c) Win rate > 60% -> increase by 20% (capped)
+        elif win_rate > self.config.HIGH_WIN_RATE_THRESHOLD:
+            new_risk = min(self.POSITION_SIZE_CAP, self.current_risk * 1.20)
+            logger.info(
+                f"Increasing risk: win rate {win_rate:.1%} > {self.config.HIGH_WIN_RATE_THRESHOLD:.0%} "
+                f"over last {len(recent_20)} trades. "
+                f"Risk {self.current_risk:.2%} -> {new_risk:.2%}"
+            )
+            self.current_risk = new_risk
+        else:
+            logger.info(
+                f"Risk maintained at {self.current_risk:.2%} "
+                f"(WR: {win_rate:.1%}, Sharpe: {sharpe:.2f}, DD: {current_drawdown:.1%})"
+            )
+
+        # Run full validation for strategy-level insights
+        self.validator.validate_performance(self.trade_history)
     
     def calculate_position_size(self, signal: Dict, current_price: float) -> float:
         """Calculate position size with dynamic risk"""
@@ -542,9 +645,30 @@ class AdaptivePortfolioManager:
         
         return min(position_size, max_size)
     
-    def can_open_position(self, symbol: str) -> bool:
-        return len(self.positions) < self.config.MAX_POSITIONS and symbol not in self.positions
-    
+    def can_open_position(self, symbol: str, signal: Optional[Dict] = None) -> bool:
+        """Check whether a new position is allowed given current risk state."""
+        if len(self.positions) >= self.config.MAX_POSITIONS:
+            return False
+        if symbol in self.positions:
+            return False
+        # Drawdown halt: no new positions until recovery
+        if self.halted:
+            logger.info(f"Position blocked for {symbol}: trading halted (drawdown > {self.DRAWDOWN_HALT_PCT:.0%})")
+            return False
+        # Defensive mode: only high-confidence signals
+        if self.defensive_mode and signal:
+            confidence = signal.get('confidence', signal.get('strength', 0))
+            # Normalize: if strength is 0-1 range, convert to percentage
+            if isinstance(confidence, (int, float)) and confidence <= 1.0:
+                confidence = confidence * 100
+            if confidence < self.DEFENSIVE_CONFIDENCE_MIN:
+                logger.info(
+                    f"Position blocked for {symbol}: defensive mode "
+                    f"(confidence {confidence:.0f}% < {self.DEFENSIVE_CONFIDENCE_MIN}%)"
+                )
+                return False
+        return True
+
     def open_position(self, signal: Dict, price: float, timestamp: str, symbol: str):
         """Open a new position"""
         direction = signal['signal']
@@ -631,41 +755,53 @@ class AdaptivePortfolioManager:
         logger.info(f"CLOSED {symbol}: ${pnl:+.2f} ({reason})")
     
     def update_equity(self, current_prices: Dict):
-        """Update portfolio equity"""
+        """Update portfolio equity and track equity curve for drawdown calculations."""
         position_value = 0
         for symbol, pos in self.positions.items():
             if symbol in current_prices:
                 position_value += pos['size'] * current_prices[symbol]
-        
+
         self.equity = self.cash + position_value
+        self.equity_curve.append(self.equity)
+
+        # Update peak for drawdown calculation
+        if self.equity > self.peak_equity:
+            self.peak_equity = self.equity
     
     def get_stats(self) -> Dict:
-        """Get portfolio statistics"""
+        """Get portfolio statistics including adaptive optimization metrics."""
+        base = {
+            'total_trades': 0,
+            'win_rate': 0,
+            'total_pnl': 0,
+            'avg_trade': 0,
+            'current_risk': self.current_risk,
+            'current_equity': self.equity,
+            'return_pct': ((self.equity - self.config.INITIAL_CAPITAL) / self.config.INITIAL_CAPITAL) * 100,
+            'max_drawdown_pct': self._compute_max_drawdown() * 100,
+            'halted': self.halted,
+            'defensive_mode': self.defensive_mode,
+            'peak_equity': self.peak_equity,
+        }
+
         if not self.trade_history:
-            return {
-                'total_trades': 0,
-                'win_rate': 0,
-                'total_pnl': 0,
-                'avg_trade': 0,
-                'current_risk': self.current_risk,
-                'current_equity': self.equity,
-                'return_pct': ((self.equity - self.config.INITIAL_CAPITAL) / self.config.INITIAL_CAPITAL) * 100
-            }
-        
+            return base
+
         wins = sum(1 for t in self.trade_history if t['pnl'] > 0)
         total_pnl = sum(t['pnl'] for t in self.trade_history)
-        
-        return {
+        sharpe = self._compute_sharpe(self.trade_history[-30:]) if len(self.trade_history) >= 5 else 0.0
+
+        base.update({
             'total_trades': len(self.trade_history),
             'winning_trades': wins,
             'losing_trades': len(self.trade_history) - wins,
             'win_rate': (wins / len(self.trade_history)) * 100,
             'total_pnl': total_pnl,
             'avg_trade': total_pnl / len(self.trade_history),
-            'current_equity': self.equity,
-            'return_pct': ((self.equity - self.config.INITIAL_CAPITAL) / self.config.INITIAL_CAPITAL) * 100,
-            'current_risk': self.current_risk
-        }
+            'sharpe_ratio': round(sharpe, 2),
+        })
+
+        return base
 
 # ============================================================================
 # MAIN SELF-OPTIMIZING BOT
@@ -730,7 +866,7 @@ class SelfOptimizingBot:
         # Then check entries
         for signal in signals_generated:
             symbol = signal['symbol']
-            if symbol in current_prices and self.portfolio.can_open_position(symbol):
+            if symbol in current_prices and self.portfolio.can_open_position(symbol, signal):
                 self.portfolio.open_position(signal, current_prices[symbol], datetime.now().isoformat(), symbol)
         
         # Update equity

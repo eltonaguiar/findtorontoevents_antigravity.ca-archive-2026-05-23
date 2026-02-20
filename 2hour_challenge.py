@@ -220,17 +220,45 @@ class TwoHourChallenge:
         self.print_final_results()
     
     async def check_all_strategies(self, session: aiohttp.ClientSession):
-        """Check all strategies for signals"""
-        # Fetch data for each asset
-        assets = {
-            'AAPL': 'AAPL',  # Would need actual API
-            'SPY': 'SPY',
-            'BTC': 'BTCUSDT'
-        }
-        
-        for strategy in self.strategies:
-            # Simplified - in real implementation, fetch actual data
-            pass
+        """Check all strategies against real Binance data."""
+        try:
+            # Fetch real BTC data from Binance
+            url = "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=100"
+            async with session.get(url, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+                if resp.status != 200:
+                    return
+                raw = await resp.json()
+
+            df = pd.DataFrame(raw, columns=[
+                'timestamp', 'open', 'high', 'low', 'close', 'volume',
+                'close_time', 'quote_volume', 'trades', 'taker_buy',
+                'taker_buy_quote', 'ignore'
+            ])
+            for col in ['open', 'high', 'low', 'close', 'volume']:
+                df[col] = df[col].astype(float)
+
+            current_price = df['close'].iloc[-1]
+
+            for strategy in self.strategies:
+                signal = strategy.generate_signal(df)
+                if signal:
+                    strategy.trades.append({
+                        'time': datetime.utcnow().isoformat(),
+                        'signal': signal,
+                        'price': current_price,
+                    })
+                    # Evaluate simple P&L from last trade if any
+                    if len(strategy.trades) >= 2:
+                        prev = strategy.trades[-2]
+                        prev_price = prev['price']
+                        direction = prev['signal'].get('direction', 'LONG')
+                        if direction == 'LONG':
+                            pnl_pct = (current_price - prev_price) / prev_price
+                        else:
+                            pnl_pct = (prev_price - current_price) / prev_price
+                        strategy.update_performance(pnl_pct)
+        except Exception as e:
+            print(f"  Error in check_all_strategies: {e}")
     
     async def update_leaderboard(self):
         """Update and display leaderboard"""

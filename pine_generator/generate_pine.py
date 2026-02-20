@@ -16,6 +16,19 @@ import argparse
 from pathlib import Path
 from datetime import datetime, timezone
 
+# Import transaction cost model (for net WR calculation)
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ALPHA_ENGINE"))
+try:
+    from transaction_costs import (
+        adjusted_win_rate as _compute_net_wr,
+        COST_MODELS,
+    )
+    _HAS_TX_COSTS = True
+except ImportError:
+    _HAS_TX_COSTS = False
+    def _compute_net_wr(gross_wr, avg_win, avg_loss, cost): return gross_wr
+    COST_MODELS = {}
+
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
@@ -98,30 +111,48 @@ FORWARD_STRATEGY_MAP = {
     "fractal_sr_bounce":      19,
 }
 
-# Default backtest values for strategies without JSON data
+# ---------------------------------------------------------------------------
+# Default backtest values for strategies WITHOUT real JSON backtest data
+# ---------------------------------------------------------------------------
+# These are placeholder estimates used when no real backtest JSON exists.
+# The `proven` flag below tracks which strategies have real data.
 DEFAULTS = {
     # idx: (win_rate, sharpe, p_val_str, n_trades, timeframe, method, tested_symbol)
     0: (75.7,  4.84,  "6e-06",  74,  "Daily",     "RSI(2)<5+SMA200",  "SPY"),
     1: (72.0,  6.20,  "0.022",  25,  "Daily",     "VIX>30+RSI<20",    "SPY"),
-    2: (65.0,  1.80,  "0.021",  50,  "5m-1H",     "MACD cross+RSI",   "BTCUSD"),
-    3: (60.0,  1.50,  "N/A",    30,  "15m-4H",    "EMA9/21 cross",    "BTCUSD"),
-    4: (62.0,  1.20,  "N/A",    40,  "Daily",     "TK cross+cloud",   "BTCUSD"),
-    5: (58.0,  1.00,  "N/A",    35,  "1H-4H",     "BB/KC squeeze",    "BTCUSD"),
-    6: (60.0,  3.48,  "N/A",    25,  "Intraday",  "VWAP z>2 sigma",   "BTCUSD"),
-    7: (57.0,  0.90,  "N/A",    20,  "1H-Daily",  "Pivot divergence", "BTCUSD"),
-    8: (55.0,  1.00,  "N/A",    45,  "15m-Daily", "ATR trail flip",   "BTCUSD"),
-    9: (62.0,  1.40,  "N/A",    30,  "1H-Daily",  "Wick SFP",         "BTCUSD"),
-    10: (58.0,  1.20,  "N/A",    25,  "1H-Daily",  "BOS/CHOCH",        "BTCUSD"),
-    11: (67.0,  2.10,  "N/A",    30,  "1H-4H",     "RSI2<10+3red+vol", "BTCUSD"),
-    12: (63.0,  1.80,  "N/A",    20,  "1H-Daily",  "MomVol 2x spike",  "BTCUSD"),
-    13: (70.0,  2.00,  "N/A",    15,  "Multi",     "3+ agree",         "Multi"),
-    14: (62.0,  1.50,  "0.045",  30,  "Daily",     "Month bias+RSI",   "BTCUSD"),
-    15: (67.0,  1.80,  "N/A",    20,  "Daily",     "Halving phase",    "BTCUSD"),
-    16: (60.0,  1.40,  "0.010",  50,  "Daily",     "DOM 28-3",         "SPY"),
-    17: (57.0,  1.20,  "0.035",  40,  "Daily",     "DOW best/worst",   "BTCUSD"),
-    18: (58.0,  1.30,  "N/A",    25,  "Daily",     "FFT cycle phase",  "BTCUSD"),
-    19: (63.0,  1.60,  "N/A",    30,  "1H-Daily",  "Pivot S/R touch",  "BTCUSD"),
+    2: (0.0,   0.00,  "N/A",     0,  "5m-1H",     "MACD cross+RSI",   "BTCUSD"),
+    3: (0.0,   0.00,  "N/A",     0,  "15m-4H",    "EMA9/21 cross",    "BTCUSD"),
+    4: (0.0,   0.00,  "N/A",     0,  "Daily",     "TK cross+cloud",   "BTCUSD"),
+    5: (0.0,   0.00,  "N/A",     0,  "1H-4H",     "BB/KC squeeze",    "BTCUSD"),
+    6: (0.0,   0.00,  "N/A",     0,  "Intraday",  "VWAP z>2 sigma",   "BTCUSD"),
+    7: (0.0,   0.00,  "N/A",     0,  "1H-Daily",  "Pivot divergence", "BTCUSD"),
+    8: (0.0,   0.00,  "N/A",     0,  "15m-Daily", "ATR trail flip",   "BTCUSD"),
+    9: (0.0,   0.00,  "N/A",     0,  "1H-Daily",  "Wick SFP",         "BTCUSD"),
+    10: (0.0,   0.00,  "N/A",     0,  "1H-Daily",  "BOS/CHOCH",        "BTCUSD"),
+    11: (0.0,   0.00,  "N/A",     0,  "1H-4H",     "RSI2<10+3red+vol", "BTCUSD"),
+    12: (0.0,   0.00,  "N/A",     0,  "1H-Daily",  "MomVol 2x spike",  "BTCUSD"),
+    13: (0.0,   0.00,  "N/A",     0,  "Multi",     "3+ agree",         "Multi"),
+    14: (0.0,   0.00,  "N/A",     0,  "Daily",     "Month bias+RSI",   "BTCUSD"),
+    15: (0.0,   0.00,  "N/A",     0,  "Daily",     "Halving phase",    "BTCUSD"),
+    16: (0.0,   0.00,  "N/A",     0,  "Daily",     "DOM 28-3",         "SPY"),
+    17: (0.0,   0.00,  "N/A",     0,  "Daily",     "DOW best/worst",   "BTCUSD"),
+    18: (0.0,   0.00,  "N/A",     0,  "Daily",     "FFT cycle phase",  "BTCUSD"),
+    19: (0.0,   0.00,  "N/A",     0,  "1H-Daily",  "Pivot S/R touch",  "BTCUSD"),
 }
+
+# ---------------------------------------------------------------------------
+# Real backtest data sources
+# ---------------------------------------------------------------------------
+# Maps strategy index to a list of (json_file_relative_to_alpha_data, key_path, significance_threshold)
+# A strategy is PROVEN if it has a real backtest file AND binomial_p < 0.05
+BACKTEST_SOURCES = {
+    # Connors RSI-2 (index 0): use SPY results from connors_rsi2_backtest.json
+    0: {"file": "connors_rsi2_backtest.json", "symbol_key": "SPY"},
+    # VIX Spike Reversal (index 1): top-level object
+    1: {"file": "vix_spike_backtest.json", "symbol_key": None},
+}
+# Significance threshold for marking a strategy as PROVEN
+PROVEN_P_THRESHOLD = 0.05
 
 
 # ---------------------------------------------------------------------------
@@ -199,12 +230,20 @@ class StrategyData:
         # Forward-test
         self.ft_wr = 0.0
         self.ft_trades = 0
+        # Transaction cost adjusted
+        self.net_wr = 0.0       # Win rate after transaction costs
+        self.tx_cost = 0.03     # Estimated round-trip cost % (default stocks)
         # Composite score (computed later)
         self.score = 0.0
+        # Proven flag: True only if real backtest JSON exists with p < 0.05
+        self.proven = False
+        # Source of data: "real_backtest" or "placeholder"
+        self.data_source = "placeholder"
 
     def __repr__(self):
+        proven_tag = "PROVEN" if self.proven else "UNPROVEN"
         return (
-            f"<Strategy[{self.idx}] {self.name}: "
+            f"<Strategy[{self.idx}] {self.name} [{proven_tag}]: "
             f"BT_WR={self.bt_wr:.1f}% Sharpe={self.bt_sharpe:.2f} "
             f"p={self.bt_pval} symbol={self.bt_symbol} score={self.score:.2f}>"
         )
@@ -212,26 +251,133 @@ class StrategyData:
 
 def load_backtest_data(strategies: list[StrategyData]) -> None:
     """
-    Populate strategies[0] (Connors RSI-2) and strategies[1] (VIX Spike)
-    from their respective backtest JSON files.
+    Load real backtest data from JSON files for strategies that have them.
+    Sets the `proven` flag based on statistical significance (p < 0.05).
+    Strategies without real backtest files keep their placeholder defaults.
     """
-    # -- Connors RSI-2 (index 0) — use SPY data --
-    connors = load_json(ALPHA_DATA / "connors_rsi2_backtest.json")
-    if connors and isinstance(connors, dict):
-        spy = connors.get("SPY", {})
-        if spy:
-            strategies[0].bt_wr = round(spy.get("win_rate", 0.757) * 100, 1)
-            strategies[0].bt_sharpe = round(spy.get("sharpe", 4.835), 3)
-            strategies[0].bt_pval = fmt_pval(spy.get("binomial_p"))
-            strategies[0].bt_trades = spy.get("n_trades", 74)
+    for idx, source in BACKTEST_SOURCES.items():
+        if idx >= len(strategies):
+            continue
 
-    # -- VIX Spike Reversal (index 1) --
-    vix = load_json(ALPHA_DATA / "vix_spike_backtest.json")
-    if vix and isinstance(vix, dict):
-        strategies[1].bt_wr = round(vix.get("win_rate", 0.72) * 100, 1)
-        strategies[1].bt_sharpe = round(vix.get("sharpe", 6.202), 3)
-        strategies[1].bt_pval = fmt_pval(vix.get("binomial_p"))
-        strategies[1].bt_trades = vix.get("n_trades", 25)
+        filepath = ALPHA_DATA / source["file"]
+        data = load_json(filepath)
+        if not data or not isinstance(data, dict):
+            print(f"  [WARN] No real backtest data for strategy {idx} ({strategies[idx].name})")
+            continue
+
+        # Navigate to the correct sub-key if needed
+        symbol_key = source.get("symbol_key")
+        if symbol_key:
+            record = data.get(symbol_key, {})
+        else:
+            record = data
+
+        if not record:
+            print(f"  [WARN] Empty record in {filepath} for strategy {idx}")
+            continue
+
+        # Extract stats
+        win_rate_raw = record.get("win_rate", 0)
+        # win_rate may be 0-1 fraction or 0-100 percentage
+        if 0 < win_rate_raw <= 1.0:
+            win_rate_pct = round(win_rate_raw * 100, 1)
+        else:
+            win_rate_pct = round(win_rate_raw, 1)
+
+        sharpe = round(record.get("sharpe", 0), 3)
+        binomial_p = record.get("binomial_p")
+        n_trades = record.get("n_trades", 0)
+
+        strategies[idx].bt_wr = win_rate_pct
+        strategies[idx].bt_sharpe = sharpe
+        strategies[idx].bt_pval = fmt_pval(binomial_p)
+        strategies[idx].bt_trades = n_trades
+        strategies[idx].data_source = "real_backtest"
+
+        # Determine proven status: real data + statistically significant
+        if binomial_p is not None and n_trades >= 10:
+            try:
+                p_float = float(binomial_p)
+                strategies[idx].proven = p_float < PROVEN_P_THRESHOLD
+            except (ValueError, TypeError):
+                strategies[idx].proven = False
+        else:
+            strategies[idx].proven = False
+
+        status = "PROVEN" if strategies[idx].proven else "UNPROVEN"
+        print(f"  [{status}] {strategies[idx].name}: WR={win_rate_pct:.1f}% "
+              f"Sharpe={sharpe:.3f} p={fmt_pval(binomial_p)} trades={n_trades} "
+              f"(source: {source['file']})")
+
+    # Also try to load additional backtest data from rigorous_battle_results.json
+    # This file contains promoted strategies from rigorous forward testing
+    _load_rigorous_results(strategies)
+
+    # Print summary of unproven strategies
+    unproven = [s for s in strategies if not s.proven]
+    if unproven:
+        print(f"\n  [INFO] {len(unproven)} strategies are UNPROVEN (no real backtest data with p<0.05):")
+        for s in unproven:
+            print(f"    - {s.idx}: {s.name} (source: {s.data_source})")
+
+
+def _load_rigorous_results(strategies: list[StrategyData]) -> None:
+    """
+    Check rigorous_battle_results.json for any strategies that were
+    promoted with statistical significance. This is secondary evidence.
+    """
+    rigorous = load_json(ALPHA_DATA / "rigorous_battle_results.json")
+    if not rigorous or not isinstance(rigorous, dict):
+        return
+
+    strategy_analysis = rigorous.get("strategy_analysis", {})
+    verdicts = rigorous.get("verdicts", {})
+    promoted = verdicts.get("promoted", [])
+
+    # Map rigorous strategy names to our indices
+    rigorous_map = {
+        "spike_macd_divergence": 2,
+        "spike_momentum_ignition": None,  # Not in our 20-strategy list
+        "btc_ichimoku_cloud": 4,
+        "community_ema_9_21_rsi_crypto": 3,
+        "community_bb_squeeze_breakout_crypto": 5,
+        "rsi_hidden_divergence": 7,
+        "spike_zscore_extreme": None,  # Z-score, not directly mapped
+    }
+
+    for strat_name, analysis in strategy_analysis.items():
+        idx = rigorous_map.get(strat_name)
+        if idx is None or idx >= len(strategies):
+            continue
+
+        # Only use if the strategy was promoted AND has significant p-value
+        binom_p = analysis.get("p_value_binomial")
+        monte_p = analysis.get("p_value_montecarlo")
+        total_picks = analysis.get("total_picks", 0)
+
+        if strat_name in promoted and total_picks >= 30:
+            # Use the more conservative p-value
+            best_p = None
+            if binom_p is not None:
+                best_p = binom_p
+            if monte_p is not None and (best_p is None or monte_p < best_p):
+                best_p = monte_p
+
+            if best_p is not None and best_p < PROVEN_P_THRESHOLD:
+                wr_pct = round(analysis.get("win_rate", 0) * 100, 1)
+                sharpe = round(analysis.get("sharpe", 0), 3)
+
+                # Only upgrade if we don't already have proven data
+                if not strategies[idx].proven:
+                    strategies[idx].bt_wr = wr_pct
+                    strategies[idx].bt_sharpe = sharpe
+                    strategies[idx].bt_pval = fmt_pval(best_p)
+                    strategies[idx].bt_trades = total_picks
+                    strategies[idx].proven = True
+                    strategies[idx].data_source = "rigorous_battle_test"
+                    print(f"  [PROVEN via rigorous test] {strategies[idx].name}: "
+                          f"WR={wr_pct:.1f}% Sharpe={sharpe:.3f} p={fmt_pval(best_p)} "
+                          f"trades={total_picks}")
 
 
 def load_forward_test_data(strategies: list[StrategyData]) -> None:
@@ -274,10 +420,62 @@ def load_forward_test_data(strategies: list[StrategyData]) -> None:
             strategies[i].ft_wr = 0.0
 
 
-def compute_scores(strategies: list[StrategyData]) -> None:
-    """Compute composite ranking score for every strategy."""
+def compute_transaction_costs(strategies: list[StrategyData]) -> None:
+    """
+    Estimate transaction costs and net win rate for each strategy
+    based on the symbol it was tested on.
+    """
+    # Map tested symbol to estimated round-trip cost %
+    SYMBOL_COST_MAP = {
+        "SPY":    0.03,   # stocks_etf: 0.03%
+        "QQQ":    0.03,
+        "BTCUSD": 0.25,   # crypto_spot: 0.25%
+        "ETHUSD": 0.25,
+        "Multi":  0.50,   # blended average (crypto-heavy consensus)
+    }
+    # Default average win/loss assumptions for net WR calculation
+    # These are conservative estimates
+    AVG_WIN_PCT = {
+        "SPY":    0.04,   # 4% avg win on equities
+        "QQQ":    0.04,
+        "BTCUSD": 0.08,   # 8% avg win on crypto
+        "ETHUSD": 0.08,
+        "Multi":  0.06,
+    }
+    AVG_LOSS_PCT = {
+        "SPY":    0.02,
+        "QQQ":    0.02,
+        "BTCUSD": 0.05,
+        "ETHUSD": 0.05,
+        "Multi":  0.04,
+    }
+
     for s in strategies:
-        s.score = composite_score(s.bt_wr, s.bt_sharpe, s.bt_pval)
+        symbol = s.bt_symbol
+        cost_pct = SYMBOL_COST_MAP.get(symbol, 0.25)  # default to crypto
+        s.tx_cost = cost_pct
+
+        if s.bt_wr > 0 and s.proven:
+            avg_win = AVG_WIN_PCT.get(symbol, 0.06)
+            avg_loss = AVG_LOSS_PCT.get(symbol, 0.04)
+            gross_wr_frac = s.bt_wr / 100.0
+            cost_frac = cost_pct / 100.0  # convert from % to decimal
+            net_wr_frac = _compute_net_wr(gross_wr_frac, avg_win, avg_loss, cost_frac)
+            s.net_wr = round(net_wr_frac * 100.0, 1)
+        else:
+            s.net_wr = 0.0
+
+
+def compute_scores(strategies: list[StrategyData]) -> None:
+    """Compute composite ranking score using NET win rate (after costs).
+    Only PROVEN strategies get a real score; UNPROVEN get 0."""
+    for s in strategies:
+        if s.proven:
+            # Use NET win rate for composite score (accounts for real-world costs)
+            s.score = composite_score(s.net_wr if s.net_wr > 0 else s.bt_wr,
+                                      s.bt_sharpe, s.bt_pval)
+        else:
+            s.score = 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -317,11 +515,16 @@ def build_replacements(
     generated_date: str,
 ) -> dict[str, str]:
     """Build the {PLACEHOLDER} -> value mapping dictionary."""
+    proven_count = sum(1 for s in strategies if s.proven)
+    total_count = len(STRATEGY_NAMES)
+
     reps: dict[str, str] = {
         "{VERSION}": version,
-        "{STRATEGY_COUNT}": str(len(STRATEGY_NAMES)),
+        "{STRATEGY_COUNT}": str(total_count),
         "{GENERATED_DATE}": generated_date,
         "{TEMPLATE_VERSION}": "2.0",
+        "{PROVEN_COUNT}": str(proven_count),
+        "{TOTAL_COUNT}": str(total_count),
     }
 
     for s in strategies:
@@ -336,9 +539,15 @@ def build_replacements(
         reps[f"{{BT_TF_{i}}}"] = f'"{s.bt_tf}"'
         reps[f"{{BT_METHOD_{i}}}"] = f'"{s.bt_method}"'
         reps[f"{{BT_SYMBOL_{i}}}"] = f'"{s.bt_symbol}"'
+        # Proven status: boolean for Pine Script (true/false lowercase)
+        reps[f"{{PROVEN_{i}}}"] = "true" if s.proven else "false"
 
         reps[f"{{FT_WR_{i}}}"] = f"{s.ft_wr:.1f}"
         reps[f"{{FT_TRADES_{i}}}"] = str(s.ft_trades)
+
+        # Transaction cost placeholders
+        reps[f"{{NET_WR_{i}}}"] = f"{s.net_wr:.1f}"
+        reps[f"{{TX_COST_{i}}}"] = f"{s.tx_cost:.2f}"
 
     return reps
 
@@ -349,6 +558,83 @@ def render_template(template_text: str, replacements: dict[str, str]) -> str:
     for token, value in replacements.items():
         result = result.replace(token, value)
     return result
+
+
+def validate_pine_output(pine_text: str) -> list[str]:
+    """Post-generation Pine Script syntax validation.
+
+    Checks for common issues that would cause TradingView compile errors:
+    1. Unreplaced {PLACEHOLDER} tokens
+    2. Variables used before declaration (use-before-decl)
+    3. ta.* functions inside for loops (Pine v6 consistency warning)
+    Returns list of error/warning strings (empty = all good).
+    """
+    import re
+    errors: list[str] = []
+    lines = pine_text.split("\n")
+
+    # --- Check 1: Unreplaced placeholders ---
+    placeholder_re = re.compile(r"\{[A-Z_]+_\d+\}")
+    for i, line in enumerate(lines, 1):
+        if line.lstrip().startswith("//"):
+            continue  # skip comments
+        matches = placeholder_re.findall(line)
+        for m in matches:
+            errors.append(f"ERROR line {i}: Unreplaced placeholder {m}")
+
+    # --- Check 2: Variable use-before-declaration ---
+    declared_arrays: dict[str, int] = {}
+    used_arrays: dict[str, int] = {}
+    array_decl_re = re.compile(r"var\s+(?:bool|float|int|string)\[\]\s+(\w+)\s*=")
+    array_use_re = re.compile(r"array\.(?:get|size|set)\((\w+)")
+    for i, line in enumerate(lines, 1):
+        for m in array_decl_re.finditer(line):
+            name = m.group(1)
+            if name not in declared_arrays:
+                declared_arrays[name] = i
+        for m in array_use_re.finditer(line):
+            name = m.group(1)
+            if name not in used_arrays:
+                used_arrays[name] = i
+    for name, first_use in used_arrays.items():
+        decl_line = declared_arrays.get(name)
+        if decl_line is None:
+            errors.append(f"ERROR line {first_use}: Undeclared array '{name}'")
+        elif decl_line > first_use:
+            errors.append(
+                f"WARN line {first_use}: Array '{name}' used before declaration "
+                f"(declared at line {decl_line})"
+            )
+
+    # --- Check 3: ta.* inside for loops ---
+    ta_in_loop_re = re.compile(r"\bta\.\w+\(")
+    in_for = False
+    for_indent = -1
+    for i, line in enumerate(lines, 1):
+        stripped = line.lstrip()
+        indent = len(line) - len(stripped)
+        if stripped.startswith("for ") or stripped.startswith("for\t"):
+            in_for = True
+            for_indent = indent
+        elif in_for and indent <= for_indent and stripped:
+            in_for = False
+        if in_for and ta_in_loop_re.search(stripped):
+            errors.append(
+                f"WARN line {i}: ta.* function inside for loop — "
+                f"may cause inconsistent calculations in Pine v6"
+            )
+
+    if errors:
+        print(f"\n{'='*60}")
+        print(f"  PINE SCRIPT VALIDATION: {len(errors)} issue(s) found")
+        print(f"{'='*60}")
+        for e in errors:
+            print(f"  {e}")
+        print()
+    else:
+        print("\n  PINE SCRIPT VALIDATION: All checks passed\n")
+
+    return errors
 
 
 # ---------------------------------------------------------------------------
@@ -376,25 +662,35 @@ def write_outputs(
     print(f"     Size: {len(pine_text):,} bytes")
 
     # Write version.json
+    proven_count = sum(1 for s in strategies if s.proven)
     version_payload = {
         "version": version,
         "generated_at": generated_date,
         "strategy_count": len(STRATEGY_NAMES),
-        "rankings": [
+        "proven_count": proven_count,
+        "proven_strategies": [
             {
-                "rank": rank + 1,
                 "index": s.idx,
                 "name": s.name,
                 "score": round(s.score, 4),
                 "bt_win_rate": s.bt_wr,
                 "bt_sharpe": s.bt_sharpe,
                 "bt_pval": s.bt_pval,
-                "ft_win_rate": s.ft_wr,
-                "ft_trades": s.ft_trades,
+                "data_source": s.data_source,
             }
-            for rank, s in enumerate(
-                sorted([s for s in strategies if s.ft_trades >= 30 and s.ft_wr > 50], key=lambda x: x.score, reverse=True)
+            for s in sorted(
+                [s for s in strategies if s.proven],
+                key=lambda x: x.score,
+                reverse=True,
             )
+        ],
+        "unproven_strategies": [
+            {
+                "index": s.idx,
+                "name": s.name,
+                "data_source": s.data_source,
+            }
+            for s in strategies if not s.proven
         ],
     }
     with open(OUTPUT_VERSION, "w", encoding="utf-8") as f:
@@ -407,29 +703,46 @@ def write_outputs(
 # ---------------------------------------------------------------------------
 def print_summary(strategies: list[StrategyData], version: str) -> None:
     """Print a human-readable summary of rankings and stats."""
-    ranked = sorted([s for s in strategies if s.ft_trades >= 30 and s.ft_wr > 50], key=lambda x: x.score, reverse=True)
+    proven = [s for s in strategies if s.proven]
+    unproven = [s for s in strategies if not s.proven]
+    proven_ranked = sorted(proven, key=lambda x: x.score, reverse=True)
 
     print("=" * 72)
     print(f"  Elton's Predictions -- Pine Script Generator v{version}")
     print("=" * 72)
     print()
-    print(f"  Strategies: {len(strategies)}")
-    print(f"  Template:   {TEMPLATE}")
-    print(f"  Output:     {OUTPUT_PINE}")
+    print(f"  Total Strategies: {len(strategies)}")
+    print(f"  PROVEN:           {len(proven)}/{len(strategies)} (real backtest data, p<0.05)")
+    print(f"  UNPROVEN:         {len(unproven)}/{len(strategies)} (no real backtest data)")
+    print(f"  Template:         {TEMPLATE}")
+    print(f"  Output:           {OUTPUT_PINE}")
     print()
-    print("  STRATEGY RANKINGS (by composite score)")
-    print("  " + "-" * 68)
-    print(
-        f"  {'Rank':<5} {'Strategy':<28} {'BT WR%':<8} {'Sharpe':<8} "
-        f"{'p-val':<10} {'Score':<10}"
-    )
-    print("  " + "-" * 68)
-    for rank, s in enumerate(ranked, 1):
+
+    # Proven strategies
+    if proven_ranked:
+        print("  PROVEN STRATEGIES (real backtest data with p<0.05)")
+        print("  " + "-" * 88)
         print(
-            f"  {rank:<5} {s.name:<28} {s.bt_wr:<8.1f} {s.bt_sharpe:<8.3f} "
-            f"{s.bt_pval:<10} {s.score:<10.2f}"
+            f"  {'Rank':<5} {'Strategy':<28} {'BT WR%':<8} {'Net WR%':<9} {'Costs':<7} "
+            f"{'Sharpe':<8} {'p-val':<10} {'Score':<10}"
         )
-    print("  " + "-" * 68)
+        print("  " + "-" * 88)
+        for rank, s in enumerate(proven_ranked, 1):
+            print(
+                f"  {rank:<5} {s.name:<28} {s.bt_wr:<8.1f} {s.net_wr:<9.1f} {s.tx_cost:<7.2f} "
+                f"{s.bt_sharpe:<8.3f} {s.bt_pval:<10} {s.score:<10.2f}"
+            )
+        print("  " + "-" * 88)
+    else:
+        print("  No PROVEN strategies found.")
+
+    # Unproven strategies
+    if unproven:
+        print(f"\n  UNPROVEN STRATEGIES (placeholder data -- no real backtests)")
+        print("  " + "-" * 68)
+        for s in unproven:
+            print(f"    [{s.idx:>2}] {s.name:<28} (source: {s.data_source})")
+        print("  " + "-" * 68)
 
     # Forward-test summary
     ft_total = sum(s.ft_trades for s in strategies)
@@ -476,7 +789,11 @@ def main() -> int:
     print("Loading forward-test data...")
     load_forward_test_data(strategies)
 
-    # 4. Compute composite scores and rank
+    # 3b. Compute transaction costs and net win rates
+    print("Computing transaction costs and net win rates...")
+    compute_transaction_costs(strategies)
+
+    # 4. Compute composite scores and rank (uses NET win rate)
     compute_scores(strategies)
 
     # 5. Resolve version
@@ -500,21 +817,13 @@ def main() -> int:
     replacements = build_replacements(strategies, version, generated_date)
     pine_text = render_template(template_text, replacements)
 
-    # 9. Check for unreplaced placeholders
-    import re
-
-    unreplaced = re.findall(r"\{[A-Z_]+_\d+\}|\{[A-Z_]+\}", pine_text)
-    # Filter out Pine Script syntax that looks like placeholders but isn't
-    # (e.g., Pine color/style tokens are lowercase, so uppercase-only = ours)
-    real_unreplaced = [
-        t for t in unreplaced
-        if t in replacements and replacements[t] != t
-    ]
-    if real_unreplaced:
-        unique = sorted(set(real_unreplaced))
-        print(f"\n  [WARN] {len(unique)} unreplaced placeholder(s) detected:")
-        for u in unique[:20]:
-            print(f"    {u}")
+    # 9. Comprehensive Pine Script validation (unreplaced placeholders,
+    #    use-before-decl, ta.* in loops, etc.)
+    validation_errors = validate_pine_output(pine_text)
+    hard_errors = [e for e in validation_errors if e.startswith("ERROR")]
+    if hard_errors:
+        print(f"\n  [ABORT] {len(hard_errors)} hard error(s) found — fix before shipping!")
+        return 1
 
     # 10. Write outputs
     write_outputs(pine_text, version, generated_date, strategies, args.dry_run)

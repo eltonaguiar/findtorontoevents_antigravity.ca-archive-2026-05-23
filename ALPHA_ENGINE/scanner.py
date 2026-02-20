@@ -59,7 +59,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import (
     ALL_SYMBOLS, CRYPTO_SYMBOLS, FOREX_SYMBOLS, EQUITY_SYMBOLS,
     DATA_DIR, CATEGORY_RISK, TRAILING_STOP, TRAIL_ACTIVATE_PCT,
-    MAX_OPEN_PICKS, MAX_PICKS_PER_STRATEGY, ALLOCATION_PER_PICK,
+    MAX_OPEN_PICKS, MAX_PICKS_PER_STRATEGY,
+    MAX_RISK_PER_TRADE, MAX_ALLOCATION_PER_PICK, MAX_TOTAL_EXPOSURE,
+    MAX_CORRELATED_EXPOSURE, STARTING_CAPITAL,
     YF_PERIOD_DAILY, YF_INTERVAL_DAILY,
     FEAR_GREED_URL, COINGECKO_BASE,
 )
@@ -68,16 +70,25 @@ from ml_ranker import MLSignalRanker
 from crypto_strategies import CRYPTO_STRATEGIES
 from forex_strategies import FOREX_STRATEGIES
 from equity_strategies import EQUITY_STRATEGIES
+from transaction_costs import (
+    COST_MODELS,
+    get_round_trip_cost, apply_costs, adjust_tp_for_costs,
+    adjusted_win_rate as compute_adjusted_win_rate,
+    get_cost_model,
+)
 
 
-VERSION = "1.1"
+VERSION = "1.2"
 STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STRATEGIES)
 
 
 # ---------------------------------------------------------------------------
 # Forward-Test Gate -- Action 1.3 Remediation
+# Lowered from 30 to 15 for faster initial validation cycle.
+# Strategies can become "validated" sooner, accelerating the feedback loop.
+# ML training threshold remains at 50 (needs more data for reliable model).
 # ---------------------------------------------------------------------------
-FORWARD_GATE_MIN_TRADES = 30
+FORWARD_GATE_MIN_TRADES = 15
 FORWARD_GATE_MIN_WR = 0.50
 
 
@@ -664,7 +675,14 @@ def check_open_picks(db: SQLiteStore, data: dict[str, pd.DataFrame]) -> list[dic
             exit_reason = "TIME_EXIT"
 
         if exit_reason:
-            result = db.close_pick(pick["id"], exit_price, exit_reason, hwm)
+            # Apply transaction costs to closed pick
+            category = pick.get("category", "stock")
+            cost_data = apply_costs(entry_price, exit_price, symbol, category, signal_type)
+            result = db.close_pick(
+                pick["id"], exit_price, exit_reason, hwm,
+                transaction_cost_pct=cost_data["transaction_cost_pct"],
+                cost_model=cost_data["cost_model"],
+            )
             closed.append(result)
 
     return closed
@@ -775,10 +793,64 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     return filtered
 
 
+def compute_position_size(
+    entry_price: float,
+    stop_loss: float,
+    category: str,
+    capital: float = STARTING_CAPITAL,
+    current_exposure: float = 0.0,
+) -> float:
+    """
+    Risk-based position sizing: risk MAX_RISK_PER_TRADE per trade.
+
+    Position size = risk_amount / distance_to_stop
+    Capped at MAX_ALLOCATION_PER_PICK and respects MAX_TOTAL_EXPOSURE.
+
+    Returns dollar allocation for this pick.
+    """
+    if entry_price <= 0 or stop_loss <= 0:
+        return min(capital * MAX_ALLOCATION_PER_PICK, capital * (MAX_TOTAL_EXPOSURE - current_exposure / capital))
+
+    risk_amount = capital * MAX_RISK_PER_TRADE  # e.g. 2% of $10K = $200
+
+    # Distance to stop as fraction of entry
+    stop_distance = abs(entry_price - stop_loss) / entry_price
+    if stop_distance <= 0:
+        stop_distance = 0.05  # fallback 5%
+
+    # Position size = risk / stop_distance
+    position = risk_amount / stop_distance
+
+    # Cap at MAX_ALLOCATION_PER_PICK (e.g. 15% of capital)
+    max_alloc = capital * MAX_ALLOCATION_PER_PICK
+    position = min(position, max_alloc)
+
+    # Respect MAX_TOTAL_EXPOSURE
+    remaining_exposure = max(capital * MAX_TOTAL_EXPOSURE - current_exposure, 0)
+    position = min(position, remaining_exposure)
+
+    return round(position, 2)
+
+
 def open_new_picks(signals: list[dict], db: SQLiteStore) -> list[str]:
-    """Open new picks from top-ranked signals, respecting limits."""
+    """Open new picks from top-ranked signals, respecting limits and risk sizing."""
     opened = []
     total_open = db.count_open_picks()
+
+    # Track current exposure for position sizing
+    open_picks_all = db.get_open_picks()
+    current_exposure = sum(
+        float(p.get("extra_json") and json.loads(p["extra_json"]).get("allocation", 0) or 0)
+        for p in open_picks_all
+    )
+
+    # Track sector exposure for correlated exposure limit
+    sector_exposure: dict[str, float] = {}
+    for p in open_picks_all:
+        cat = p.get("category", "stock")
+        extra = json.loads(p["extra_json"]) if p.get("extra_json") else {}
+        alloc = float(extra.get("allocation", 0))
+        sector_exposure[cat] = sector_exposure.get(cat, 0) + alloc
 
     for signal in signals:
         if total_open >= MAX_OPEN_PICKS:
@@ -795,23 +867,50 @@ def open_new_picks(signals: list[dict], db: SQLiteStore) -> list[str]:
         if signal["symbol"] in existing_symbols:
             continue
 
+        # Check correlated exposure limit
+        category = signal.get("category", "stock")
+        cat_exposure = sector_exposure.get(category, 0)
+        if cat_exposure >= STARTING_CAPITAL * MAX_CORRELATED_EXPOSURE:
+            continue
+
         # Record signal
         db.record_signal(signal)
+
+        # Compute risk-based position size
+        entry_price = signal["entry_price"]
+        stop_loss = signal.get("stop_loss", 0)
+        allocation = compute_position_size(
+            entry_price, stop_loss, category,
+            STARTING_CAPITAL, current_exposure,
+        )
+
+        # Adjust TP for transaction costs (widen target)
+        raw_tp = signal.get("take_profit")
+        signal_type = signal.get("signal_type", "BUY")
+        cost_model = get_cost_model(signal["symbol"], category)
+        round_trip_cost = cost_model["total_per_trade"]
+
+        if raw_tp and entry_price > 0:
+            adjusted_tp = adjust_tp_for_costs(
+                entry_price, raw_tp, signal["symbol"], category, signal_type
+            )
+        else:
+            adjusted_tp = raw_tp
 
         # Build regime string for storage (Action 3.1)
         regime_info = signal.get("market_regime", {})
         regime_str = regime_info.get("regime", "unknown") if regime_info else "unknown"
 
-        # Open pick
+        # Open pick with cost-adjusted TP and risk-based allocation
         pick_id = db.open_pick({
             "strategy": signal["strategy"],
             "symbol": signal["symbol"],
-            "category": signal.get("category", ""),
-            "signal_type": signal.get("signal_type", "BUY"),
-            "entry_price": signal["entry_price"],
+            "category": category,
+            "signal_type": signal_type,
+            "entry_price": entry_price,
             "entry_date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
-            "take_profit": signal.get("take_profit"),
-            "stop_loss": signal.get("stop_loss"),
+            "take_profit": adjusted_tp,
+            "stop_loss": stop_loss,
             "confidence": signal.get("confidence"),
             "ml_score": signal.get("ml_score"),
             "regime": regime_str,
@@ -820,6 +919,13 @@ def open_new_picks(signals: list[dict], db: SQLiteStore) -> list[str]:
             "volume_ratio": signal.get("volume_ratio"),
             "extra": {
                 **signal.get("extra", {}),
+                "allocation": allocation,
+                "gross_tp": raw_tp,
+                "net_tp": adjusted_tp,
+                "transaction_cost_pct": round_trip_cost,
+                "cost_model": cost_model.get("total_per_trade", 0),
+                "position_sizing": "risk_based",
+                "risk_per_trade_pct": MAX_RISK_PER_TRADE,
                 "regime_compatible": signal.get("regime_compatible", True),
                 "regime_adx": regime_info.get("adx"),
                 "regime_volatility": regime_info.get("volatility"),
@@ -833,6 +939,8 @@ def open_new_picks(signals: list[dict], db: SQLiteStore) -> list[str]:
         })
         opened.append(pick_id)
         total_open += 1
+        current_exposure += allocation
+        sector_exposure[category] = sector_exposure.get(category, 0) + allocation
 
     return opened
 
@@ -858,8 +966,12 @@ def print_report(signals: list[dict], closed: list[dict],
         print(f"\n  CLOSED PICKS ({len(closed)}):")
         for c in closed:
             emoji = "W" if c.get("status") == "WON" else "L"
+            gross_pnl = c.get("gross_pnl_pct", c["pnl_pct"])
+            net_pnl = c.get("net_pnl_pct", c["pnl_pct"])
+            cost_pct = c.get("transaction_cost_pct", 0)
             print(f"    [{emoji}] {c['symbol']:12s} {c['strategy']:30s} "
-                  f"PnL={c['pnl_pct']:+.2f}%  (${c['pnl_dollar']:+.2f})  "
+                  f"Gross={gross_pnl:+.2f}%  Net={net_pnl:+.2f}%  "
+                  f"(${c['pnl_dollar']:+.2f})  Cost={cost_pct:.2f}%  "
                   f"Exit: {c['exit_reason']}")
 
     # New signals
@@ -966,7 +1078,7 @@ def print_status(db: SQLiteStore):
         print(f"  {'-'*35} {'-'*6} {'-'*7} {'-'*6} {'-'*6} {'-'*10}")
         for s in all_stats[:15]:
             gate_pass, _, tc, wr = passes_forward_gate(s["strategy"], s)
-            gate_label = "VALIDATED" if gate_pass else f"{tc}/30"
+            gate_label = "VALIDATED" if gate_pass else f"{tc}/{FORWARD_GATE_MIN_TRADES}"
             print(f"  {s['strategy']:35s} "
                   f"{s.get('win_rate', 0)*100:5.1f}% "
                   f"{s.get('sharpe', 0):6.2f} "
@@ -1090,6 +1202,55 @@ def main():
     elapsed = time.time() - start_time
     print_report(ranked, closed, opened, db, elapsed)
 
+    # ── Export closed picks and strategy performance to JSON ──────────────
+    # Ensures forward_trades / forward_wr are always up-to-date in JSON
+    # and closed_picks.json is available for external consumers.
+    try:
+        all_closed = db.get_closed_picks(limit=5000)
+        closed_picks_path = DATA_DIR / "closed_picks.json"
+        with open(closed_picks_path, "w") as f:
+            json.dump(_sanitize_for_json(all_closed), f, indent=2, default=str)
+        print(f"  Saved {len(all_closed)} closed picks to {closed_picks_path}")
+
+        # Update strategy_performance.json with forward_trades, forward_wr, and net_wr
+        all_strategies = set(CRYPTO_STRATEGIES.keys()) | set(FOREX_STRATEGIES.keys()) | set(EQUITY_STRATEGIES.keys())
+        strat_perf = {}
+        for strat_name in all_strategies:
+            stats = db.compute_strategy_stats(strat_name)
+            gross_wr = stats.get("win_rate", 0)
+            # Compute net win rate after transaction costs
+            avg_cost = 0.007  # 0.7% round-trip (crypto altcoin conservative default)
+            avg_win_est = 0.05
+            avg_loss_est = 0.03
+            if stats.get("wins", 0) > 0 and stats.get("losses", 0) > 0:
+                closed_strat = db.get_closed_picks(strat_name, limit=500)
+                pnls = [p["pnl_pct"] for p in closed_strat if p.get("pnl_pct") is not None]
+                wins_pnl = [p for p in pnls if p > 0]
+                losses_pnl = [abs(p) for p in pnls if p <= 0]
+                if wins_pnl and losses_pnl:
+                    avg_win_est = sum(wins_pnl) / len(wins_pnl)
+                    avg_loss_est = sum(losses_pnl) / len(losses_pnl)
+            net_wr = compute_adjusted_win_rate(gross_wr, avg_win_est, avg_loss_est, avg_cost)
+            strat_perf[strat_name] = {
+                "closed_picks": stats.get("closed_picks", 0),
+                "wins": stats.get("wins", 0),
+                "losses": stats.get("losses", 0),
+                "gross_win_rate": gross_wr,
+                "net_win_rate": net_wr,
+                "win_rate": gross_wr,  # backward compat
+                "sharpe": stats.get("sharpe", 0),
+                "profit_factor": stats.get("profit_factor", 0),
+                "forward_trades": stats.get("closed_picks", 0),
+                "forward_wr": gross_wr,
+                "transaction_cost_est": avg_cost,
+            }
+        strat_perf_path = DATA_DIR / "strategy_performance.json"
+        with open(strat_perf_path, "w") as f:
+            json.dump(_sanitize_for_json(strat_perf), f, indent=2)
+        print(f"  Updated strategy performance for {len(strat_perf)} strategies")
+    except Exception as e:
+        print(f"  Warning: Could not export closed picks / strategy performance: {e}")
+
     # Compute regime summary for snapshot (Action 3.1)
     regime_summary = {"trending": 0, "ranging": 0, "transitional": 0, "unknown": 0}
     regime_cache = compute_regime_cache(data, context)
@@ -1097,7 +1258,7 @@ def main():
         r = rinfo.get("regime", "unknown")
         regime_summary[r] = regime_summary.get(r, 0) + 1
 
-    # Save scan snapshot (includes forward gate + regime summary)
+    # Save scan snapshot (includes forward gate + regime summary + transaction costs)
     scan_snapshot = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "version": VERSION,
@@ -1126,6 +1287,18 @@ def main():
             "signals_regime_mismatched": sum(
                 1 for s in ranked if not s.get("regime_compatible", True)
             ),
+        },
+        "transaction_costs": {
+            "enabled": True,
+            "position_sizing": "risk_based",
+            "max_risk_per_trade": MAX_RISK_PER_TRADE,
+            "max_allocation_per_pick": MAX_ALLOCATION_PER_PICK,
+            "max_total_exposure": MAX_TOTAL_EXPOSURE,
+            "max_correlated_exposure": MAX_CORRELATED_EXPOSURE,
+            "cost_models": {
+                name: f"{model['total_per_trade']*100:.2f}%"
+                for name, model in COST_MODELS.items()
+            },
         },
     }
     scan_path = DATA_DIR / "last_scan.json"

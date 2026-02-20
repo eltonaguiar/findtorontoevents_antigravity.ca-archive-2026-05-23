@@ -25,6 +25,7 @@ if (!isset($_SESSION['user']) || !$_SESSION['user']) {
 $user_id = (int) $_SESSION['user']['id'];
 
 require_once dirname(__FILE__) . '/db_connect.php';
+require_once dirname(__FILE__) . '/sync_log.php';
 
 // Ensure table exists
 $conn->query("CREATE TABLE IF NOT EXISTS `user_preferences` (
@@ -49,6 +50,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ON DUPLICATE KEY UPDATE
             default_live_platforms = $live_s,
             default_follow_platforms = $follow_s");
+
+    $email = isset($_SESSION['user']['email']) ? $_SESSION['user']['email'] : '';
+    $sv_q = $conn->query("SELECT sync_version FROM user_preferences WHERE user_id = $user_id LIMIT 1");
+    $sv = 1;
+    if ($sv_q && $sv_q->num_rows > 0) {
+        $sv_row = $sv_q->fetch_assoc();
+        $sv = isset($sv_row['sync_version']) ? (int)$sv_row['sync_version'] + 1 : 1;
+        $conn->query("UPDATE user_preferences SET sync_version = $sv WHERE user_id = $user_id");
+    }
+    $row_data = array('user_id' => $user_id, 'default_live_platforms' => $live, 'default_follow_platforms' => $follow, 'sync_version' => $sv);
+    sync_log_write($conn, 'user_preferences', 'UPDATE', array('user_id' => $user_id), $row_data, $email, null);
 
     echo json_encode(array('ok' => true));
 } else {

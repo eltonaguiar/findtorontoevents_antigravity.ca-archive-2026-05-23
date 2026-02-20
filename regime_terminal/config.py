@@ -46,7 +46,10 @@ LEVERAGE_MAP = {
 MIN_REGIME_BARS = 3  # Must be in same regime for 3+ periods before trading
 
 # ─── Confirmation Requirements ────────────────────────────────────────────────
-MIN_CONFIRMATIONS = 7  # Out of 8 technical conditions
+# Lowered from 7/8 to 4/8 to generate more signals for forward-test validation.
+# At 7/8, the gate was so strict it generated 0 signals — no data to validate.
+# 4/8 allows signals through while still requiring majority confirmation.
+MIN_CONFIRMATIONS = 4  # Out of 8 technical conditions
 CONFIRMATION_INDICATORS = [
     "rsi",           # RSI alignment with regime
     "macd",          # MACD histogram direction

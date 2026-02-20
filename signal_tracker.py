@@ -44,15 +44,20 @@ class Config:
     PRIMARY_EXCHANGE: str = 'FREE_DATA'
     COINGECKO_API_KEY: str = 'CG-gYjRbGZZoUcGe8LwAxsXxjeT'
     CRYPTOCOMPARE_API_KEY: str = '25ed315527a9858bdbeefa30084e4e22ec4e619c2d617059cfef2f8be8ecc67c'
-    
+
     # Asset priority: Crypto first, then Forex
     CRYPTO_SYMBOLS: List[str] = None
     FOREX_PAIRS: List[str] = None
-    
+
     # Validation settings
     VALIDATION_PERIODS: List[int] = None  # Hours to validate
     TAKE_PROFIT_PCT: float = 0.03  # 3%
     STOP_LOSS_PCT: float = 0.02    # 2%
+
+    # Time-based expiry: close positions that have been open too long
+    # This prevents infinite open positions and generates closed trade data faster
+    MAX_HOLD_HOURS_CRYPTO: int = 168   # 7 days for crypto (24/7 markets)
+    MAX_HOLD_HOURS_FOREX: int = 336    # 14 days for forex (slower)
     
     # Accuracy thresholds
     MIN_ACCURACY: float = 0.55  # 55% minimum
@@ -284,8 +289,9 @@ class ValidationEngine:
     
     def validate_signal(self, signal: Dict, period: int) -> Dict:
         """
-        Validate a signal after specified period
-        
+        Validate a signal after specified period.
+        Also checks TP/SL and time-based expiry to CLOSE positions.
+
         Returns:
             {
                 'correct': bool,
@@ -295,16 +301,18 @@ class ValidationEngine:
                 'max_profit_pct': float,
                 'max_drawdown_pct': float,
                 'actual_price': float,
-                'validation_time': str
+                'validation_time': str,
+                'closed': bool,
+                'close_reason': str
             }
         """
         current_price = self.fetcher.get_current_price(signal['symbol'])
         if not current_price:
             return {'error': 'Could not fetch current price'}
-        
+
         entry_price = signal['entry_price']
         signal_type = signal['signal_type']
-        
+
         # Calculate profit/loss
         if signal_type == 'LONG':
             profit_pct = ((current_price - entry_price) / entry_price) * 100
@@ -312,14 +320,45 @@ class ValidationEngine:
         else:  # SHORT
             profit_pct = ((entry_price - current_price) / entry_price) * 100
             correct = profit_pct > 0
-        
+
         # Check if TP/SL would have been hit
         tp_pct = self.config.TAKE_PROFIT_PCT * 100
         sl_pct = -self.config.STOP_LOSS_PCT * 100
-        
+
         hit_tp = profit_pct >= tp_pct
         hit_sl = profit_pct <= sl_pct
-        
+
+        # Determine if position should be closed
+        closed = False
+        close_reason = None
+
+        if hit_tp:
+            closed = True
+            close_reason = f"TP_HIT ({profit_pct:+.2f}%)"
+        elif hit_sl:
+            closed = True
+            close_reason = f"SL_HIT ({profit_pct:+.2f}%)"
+        else:
+            # Time-based expiry check
+            try:
+                signal_time = datetime.fromisoformat(signal['timestamp'])
+                hours_elapsed = (datetime.now() - signal_time).total_seconds() / 3600
+            except (ValueError, TypeError):
+                hours_elapsed = 0
+
+            symbol = signal.get('symbol', '')
+            is_crypto = '-USD' in symbol or '-USDT' in symbol
+            max_hold = (self.config.MAX_HOLD_HOURS_CRYPTO if is_crypto
+                        else self.config.MAX_HOLD_HOURS_FOREX)
+
+            if hours_elapsed >= max_hold:
+                closed = True
+                close_reason = f"EXPIRED after {hours_elapsed:.0f}h (max {max_hold}h), P&L: {profit_pct:+.2f}%"
+
+        # If closed, mark signal as validated immediately
+        if closed:
+            signal['validated'] = True
+
         result = {
             'correct': correct,
             'profit_pct': profit_pct,
@@ -329,32 +368,95 @@ class ValidationEngine:
             'max_drawdown_pct': profit_pct if profit_pct < 0 else 0,
             'actual_price': current_price,
             'validation_time': datetime.now().isoformat(),
-            'period_hours': period
+            'period_hours': period,
+            'closed': closed,
+            'close_reason': close_reason,
         }
-        
+
         return result
     
     def run_validations(self):
-        """Run all pending validations"""
+        """Run all pending validations. Also checks TP/SL and time-based expiry."""
         pending = self.database.get_pending_validations()
-        logger.info(f"🔍 Running validations for {len(pending)} signals...")
-        
+        logger.info(f"Running validations for {len(pending)} signals...")
+
         validated_count = 0
+        closed_count = 0
         for item in pending:
             signal = item['signal']
             period = item['validation_period']
-            
+
             result = self.validate_signal(signal, period)
-            
+
             if 'error' not in result:
                 self.database.update_validation(signal['id'], period, result)
                 validated_count += 1
-                
-                status = "✅ CORRECT" if result['correct'] else "❌ WRONG"
+
+                status = "CORRECT" if result['correct'] else "WRONG"
                 logger.info(f"{status} {signal['symbol']} {signal['signal_type']} "
                           f"({period}h): {result['profit_pct']:+.2f}%")
-        
-        logger.info(f"✅ Validated {validated_count} signals")
+
+                if result.get('closed'):
+                    closed_count += 1
+                    logger.info(f"CLOSED {signal['symbol']}: {result['close_reason']}")
+
+        # Also run TP/SL and expiry checks on ALL open signals (not just pending)
+        # This ensures we close positions even if they haven't reached a validation period
+        all_open = [s for s in self.database.signals if not s.get('validated', False)]
+        for signal in all_open:
+            current_price = self.fetcher.get_current_price(signal['symbol'])
+            if not current_price:
+                continue
+
+            entry_price = signal.get('entry_price', 0)
+            signal_type = signal.get('signal_type', 'LONG')
+            if entry_price <= 0:
+                continue
+
+            if signal_type == 'LONG':
+                profit_pct = ((current_price - entry_price) / entry_price) * 100
+            else:
+                profit_pct = ((entry_price - current_price) / entry_price) * 100
+
+            tp_pct = self.config.TAKE_PROFIT_PCT * 100
+            sl_pct = -self.config.STOP_LOSS_PCT * 100
+
+            close_reason = None
+            if profit_pct >= tp_pct:
+                close_reason = f"TP_HIT ({profit_pct:+.2f}%)"
+            elif profit_pct <= sl_pct:
+                close_reason = f"SL_HIT ({profit_pct:+.2f}%)"
+            else:
+                try:
+                    signal_time = datetime.fromisoformat(signal['timestamp'])
+                    hours_elapsed = (datetime.now() - signal_time).total_seconds() / 3600
+                except (ValueError, TypeError):
+                    hours_elapsed = 0
+
+                is_crypto = '-USD' in signal.get('symbol', '') or '-USDT' in signal.get('symbol', '')
+                max_hold = (self.config.MAX_HOLD_HOURS_CRYPTO if is_crypto
+                            else self.config.MAX_HOLD_HOURS_FOREX)
+
+                if hours_elapsed >= max_hold:
+                    close_reason = f"EXPIRED after {hours_elapsed:.0f}h"
+
+            if close_reason:
+                signal['validated'] = True
+                signal['validation_results']['forced_close'] = {
+                    'correct': profit_pct > 0,
+                    'profit_pct': profit_pct,
+                    'actual_price': current_price,
+                    'close_reason': close_reason,
+                    'validation_time': datetime.now().isoformat(),
+                }
+                closed_count += 1
+                logger.info(f"FORCE-CLOSED {signal['symbol']}: {close_reason} "
+                          f"P&L: {profit_pct:+.2f}%")
+
+        if closed_count > 0:
+            self.database.save_data()
+
+        logger.info(f"Validated {validated_count} signals, closed {closed_count}")
         return validated_count
 
 # ============================================================================
