@@ -464,6 +464,83 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 20, 2026 — AsterDEX Paper Trader v1.0 -->
+    <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="asterdex,paper-trading,perpetual-futures,alpha-engine,kimi" data-category="trading" data-types="feature">
+      <div class="update-date">Feb 20, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        AsterDEX Paper Trader v1.0 — Perpetual Futures Paper Trading
+      </div>
+      <div class="update-body">
+        <h4>Alpha Engine + KIMI signals now execute on AsterDEX perpetual futures</h4>
+        <p>Built a full paper trading pipeline connecting our 100+ strategies to <strong>AsterDEX</strong>, a next-gen decentralized perpetual futures exchange (backed by Yzi Labs / CZ). The system reads live signals from both KIMI Rise of the Claw and Alpha Engine, then executes paper trades against real AsterDEX prices with proper risk management.</p>
+
+        <h4>Architecture</h4>
+        <table>
+          <tr><td><code>asterdex_paper/client.py</code></td><td>HMAC SHA256 authenticated API client (Binance-compatible)</td></tr>
+          <tr><td><code>asterdex_paper/paper_trader.py</code></td><td>Signal reader + position sizing + TP/SL monitoring</td></tr>
+          <tr><td><code>asterdex_paper/dashboard.html</code></td><td>Live dashboard with portfolio stats, open positions, trade history</td></tr>
+          <tr><td><code>asterdex-paper-trader.yml</code></td><td>GitHub Actions: runs every 30 min, commits dashboard data</td></tr>
+        </table>
+
+        <h4>Features</h4>
+        <ul>
+          <li><strong>Dual signal sources:</strong> KIMI (81 algorithms) + Alpha Engine (100 strategies)</li>
+          <li><strong>Risk-based sizing:</strong> 2% risk per trade, 15% max position, 80% max exposure</li>
+          <li><strong>283 tradeable symbols</strong> on AsterDEX (crypto + tokenized stocks)</li>
+          <li><strong>Real price validation:</strong> Entry, TP, SL checked against live AsterDEX prices</li>
+          <li><strong>SQLite persistence:</strong> Full trade history with MFE/MAE tracking</li>
+          <li><strong>Batch orders:</strong> Market entry + TP + SL placed atomically</li>
+          <li><strong>Paper → Live toggle:</strong> Set <code>ASTERDEX_PAPER_MODE=false</code> to go live</li>
+        </ul>
+
+        <h4>First Trades Opened</h4>
+        <table>
+          <tr><th>Symbol</th><th>Strategy</th><th>Source</th><th>Entry</th></tr>
+          <tr><td>BTCUSDT</td><td>keltner-bounce</td><td>KIMI</td><td>$67,239</td></tr>
+          <tr><td>ETHUSDT</td><td>keltner-bounce</td><td>KIMI</td><td>$1,943</td></tr>
+          <tr><td>SOLUSDT</td><td>keltner-bounce</td><td>KIMI</td><td>$82.75</td></tr>
+          <tr><td>DOGEUSDT</td><td>smart_money_fvg</td><td>ALPHA</td><td>$0.0985</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <!-- Feb 20, 2026 — Elton's Predictions v6.1.0 + Kimi Claw Pro v2.1 -->
+    <div class="update-entry" style="--dot-color: #22c55e;" data-tags="pine-script,tradingview,eltons-predictions,kimi-claw,research" data-category="trading" data-types="feature,improvement">
+      <div class="update-date">Feb 20, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Elton's Predictions v6.1.0 — Research-Backed Non-Repainting Engine + Kimi Claw Pro v2.1
+      </div>
+      <div class="update-body">
+        <h4>Elton's Predictions v6.1.0 (20 Strategies | 2 Proven)</h4>
+        <p>Complete research-backed overhaul of the Decision Engine, informed by three independent deep-research analyses (ChatGPT, Gemini, academic literature).</p>
+        <table>
+          <tr><th>Enhancement</th><th>What it does</th><th>Research basis</th></tr>
+          <tr><td><code>barstate.isconfirmed</code> gate</td><td>Signals only fire on closed bars — eliminates intrabar repainting</td><td>TradingView Pine v6 best practice</td></tr>
+          <tr><td>Confirmed HTF values</td><td><code>[1]</code> offset + <code>lookahead_on</code> on both HTF calls</td><td>Prevents higher-TF data leakage</td></tr>
+          <tr><td>Regime Hysteresis</td><td>Sticky regime labels with relaxed exit thresholds — no more bar-to-bar whipsaw</td><td>Hurst exponent, Choppiness Index research</td></tr>
+          <tr><td>Composite Volume Z-Score</td><td>5-component weighted score (0-100): Z-score, trend strength, vol-price divergence, rising bars, excess</td><td>Replaces binary volume thresholds</td></tr>
+          <tr><td>ATR Scaling by Regime</td><td>VOLATILE 1.5x, RANGING 1.1x, QUIET 0.8x multiplier on TP/SL</td><td>Dynamic stop engineering (ATR percentile)</td></tr>
+          <tr><td>Dual TP Targets</td><td>TP1 (standard) + TP2 (1.667x) with separate box/label</td><td>Scaled exits: 25-33% at each level</td></tr>
+          <tr><td>Signal Letter Grading</td><td>A+ through F grade on every signal label</td><td>Intuitive confidence mapping</td></tr>
+          <tr><td>Expert Commentary</td><td>Contextual insight label — regime, counter-trend warnings, circuit breaker alerts</td><td>Actionable trade management</td></tr>
+          <tr><td>Bayesian Confidence</td><td>Logistic regression P(win) with 7 features replaces additive scoring</td><td>Probabilistic framework</td></tr>
+          <tr><td>Kelly Criterion Sizing</td><td>Half-Kelly position sizing capped at 25%</td><td>Thorp (2006), Kelly (1956)</td></tr>
+          <tr><td>Correlation Group Caps</td><td>5 groups capped at 2/2/1/1/1 = max 7 consensus votes</td><td>Prevents correlated strategy stacking</td></tr>
+          <tr><td>Circuit Breaker</td><td>-0.7 logit penalty per consecutive loss</td><td>Automated drawdown protection</td></tr>
+        </table>
+        <h4>Kimi Claw Pro v2.1</h4>
+        <ul>
+          <li><strong>Non-repainting mode:</strong> <code>barstate.isconfirmed</code> gate (default ON)</li>
+          <li><strong>Line spam fix:</strong> Persistent <code>var line</code> with extend — no more hundreds of overlapping lines</li>
+          <li><strong>Dual TP lines:</strong> TP1 (dashed) + TP2 (dotted) with cleanup on new signals</li>
+        </ul>
+        <h4>Research Paper Published</h4>
+        <p>Comprehensive HTML research paper: <em>"Proof Behind Winning TradingView Systems That Actually Beat the Market"</em> — 14 sections, 25+ academic citations, Pine Script code examples, before/after metrics tables. Synthesizes ChatGPT deep research + Google Gemini quantitative analysis + academic literature.</p>
+      </div>
+    </div>
+
     <!-- Feb 19, 2026 — MS2 Freestyle Hijack + MS3 Multi-Video + Scroll Debounce -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="movieshows,ms2,ms3,bugfix,freestyle,scroll,autoplay,queue" data-category="movieshows" data-types="fix,improvement">
       <div class="update-date">Feb 19, 2026</div>

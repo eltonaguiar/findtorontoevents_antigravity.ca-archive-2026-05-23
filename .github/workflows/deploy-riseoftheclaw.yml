@@ -23,6 +23,7 @@ on:
       - 'regime_terminal/index.html'
       - 'regime_terminal/data/**'
       - 'oauth_return.html'
+      - 'asterdex_paper/**'
       - '.github/workflows/deploy-riseoftheclaw.yml'
 
 # Required permissions for GitHub Pages deployment
@@ -121,6 +122,11 @@ jobs:
           # OAuth landing page (bypasses 50webs mod_security)
           cp oauth_return.html _site/oauth_return.html
 
+          # AsterDEX Paper Trading Dashboard
+          mkdir -p _site/asterdex/data
+          cp asterdex_paper/dashboard.html _site/asterdex/index.html
+          [ -f asterdex_paper/data/dashboard.json ] && cp asterdex_paper/data/dashboard.json _site/asterdex/data/dashboard.json
+
           # Create index redirect for convenience
           cat > _site/index.html << 'EOF'
           <!DOCTYPE html>
@@ -184,7 +190,7 @@ jobs:
 
           echo ""
           echo "📊 Wired dashboards:"
-          for page in alpha/premium.html pair-fingerprints.html unified-dashboard.html goldmine-alerts.html forex-portfolio.html riseoftheclaw/scanner-log.html; do
+          for page in alpha/premium.html pair-fingerprints.html unified-dashboard.html goldmine-alerts.html forex-portfolio.html riseoftheclaw/scanner-log.html asterdex/index.html; do
             pg_status=$(curl -o /dev/null -s -w "%{http_code}" "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/${page}?_=${GITHUB_RUN_NUMBER}")
             echo "  ${page}: $pg_status"
           done

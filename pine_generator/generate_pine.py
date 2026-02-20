@@ -522,7 +522,7 @@ def build_replacements(
         "{VERSION}": version,
         "{STRATEGY_COUNT}": str(total_count),
         "{GENERATED_DATE}": generated_date,
-        "{TEMPLATE_VERSION}": "2.0",
+        "{TEMPLATE_VERSION}": "3.1",  # v6.1 Non-Repainting + Research Enhancements
         "{PROVEN_COUNT}": str(proven_count),
         "{TOTAL_COUNT}": str(total_count),
     }
@@ -586,9 +586,15 @@ def validate_pine_output(pine_text: str) -> list[str]:
     declared_arrays: dict[str, int] = {}
     used_arrays: dict[str, int] = {}
     array_decl_re = re.compile(r"var\s+(?:bool|float|int|string)\[\]\s+(\w+)\s*=")
+    # Also match local array declarations: `name = array.from(...)`
+    local_array_decl_re = re.compile(r"^\s+(\w+)\s*=\s*array\.from\(")
     array_use_re = re.compile(r"array\.(?:get|size|set)\((\w+)")
     for i, line in enumerate(lines, 1):
         for m in array_decl_re.finditer(line):
+            name = m.group(1)
+            if name not in declared_arrays:
+                declared_arrays[name] = i
+        for m in local_array_decl_re.finditer(line):
             name = m.group(1)
             if name not in declared_arrays:
                 declared_arrays[name] = i
