@@ -62,10 +62,22 @@ CG_MARKET_CHART = _CG_BASE + "/coins/{coin_id}/market_chart"
 RATE_LIMIT_DELAY = 2.5  # safer delay between requests
 MAX_RETRIES = 4  # retry up to 4 times on rate limit
 
+# ── AsterDex API (Binance-compatible fallback) ────────────────────────────
+ASTERDEX_API_KEY = os.environ.get("ASTERDEX_API_KEY", "")
+ASTERDEX_API_SECRET = os.environ.get("ASTERDEX_API_SECRET", "")
+ASTERDEX_BASE = "https://fapi.asterdex.com"
+
+# ── Binance free API (secondary fallback) ─────────────────────────────────
+BINANCE_BASE = "https://api.binance.com/api/v3"
+
 # ── Discord ──────────────────────────────────────────────────────────────
 DISCORD_WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "")
 DISCORD_ML_CHANNEL_ID = os.environ.get("DISCORD_ML_CHANNEL_ID", "")
 DISCORD_HEADER = "**CLAUDE CODE - REVERSE ENGINEERED DAILY TOP GAINERS STRAT -->**"
+
+# ── Adaptive Threshold ────────────────────────────────────────────────────
+DEFAULT_THRESHOLD = 0.35  # Lowered from 0.50 to generate picks for ML feedback
+ADAPTIVE_THRESHOLD_FILE = TRACKER_DIR / "adaptive_threshold.json"
 
 # ── Feature definitions (must match train_model.py) ──────────────────────
 FEATURE_COLS = [
@@ -146,6 +158,107 @@ def _cg_get(url, params, label=""):
             return None
     print(f"  [CG] Exhausted retries for {label}")
     return None
+
+
+def _binance_get_prices(symbols):
+    """Fallback: fetch prices from Binance free API."""
+    try:
+        r = requests.get(f"{BINANCE_BASE}/ticker/24hr", timeout=15)
+        r.raise_for_status()
+        data = r.json()
+        prices = {}
+        for t in data:
+            s = t.get("symbol", "")
+            if s.endswith("USDT"):
+                coin = s.replace("USDT", "")
+                prices[coin] = {
+                    "price": float(t.get("lastPrice", 0)),
+                    "volume": float(t.get("quoteVolume", 0)),
+                    "change_24h": float(t.get("priceChangePercent", 0)),
+                    "high_24h": float(t.get("highPrice", 0)),
+                    "low_24h": float(t.get("lowPrice", 0)),
+                }
+        return prices
+    except Exception as e:
+        print(f"  [BINANCE] Fallback error: {e}")
+        return {}
+
+
+def _asterdex_get_prices():
+    """Fallback: fetch prices from AsterDex API (Binance-compatible)."""
+    if not ASTERDEX_API_KEY:
+        return {}
+    try:
+        headers = {"X-MBX-APIKEY": ASTERDEX_API_KEY}
+        r = requests.get(f"{ASTERDEX_BASE}/fapi/v1/ticker/24hr", headers=headers, timeout=15)
+        r.raise_for_status()
+        data = r.json()
+        prices = {}
+        for t in data:
+            s = t.get("symbol", "")
+            if s.endswith("USDT"):
+                coin = s.replace("USDT", "")
+                prices[coin] = {
+                    "price": float(t.get("lastPrice", 0)),
+                    "volume": float(t.get("quoteVolume", 0)),
+                    "change_24h": float(t.get("priceChangePercent", 0)),
+                }
+        return prices
+    except Exception as e:
+        print(f"  [ASTERDEX] Fallback error: {e}")
+        return {}
+
+
+def get_adaptive_threshold():
+    """Load adaptive threshold or return default."""
+    if ADAPTIVE_THRESHOLD_FILE.exists():
+        try:
+            with open(ADAPTIVE_THRESHOLD_FILE) as f:
+                data = json.load(f)
+            t = data.get("threshold", DEFAULT_THRESHOLD)
+            print(f"[THRESHOLD] Adaptive: {t:.2f} (adjusted {data.get('reason', 'N/A')})")
+            return t
+        except Exception:
+            pass
+    return DEFAULT_THRESHOLD
+
+
+def update_adaptive_threshold(resolved_picks):
+    """Auto-adjust threshold based on pick performance."""
+    if len(resolved_picks) < 5:
+        return  # Need at least 5 resolved picks
+
+    recent = resolved_picks[-20:]  # Last 20
+    wins = sum(1 for p in recent if (p.get("pnl_pct") or 0) > 0)
+    wr = wins / len(recent) if recent else 0
+
+    current = get_adaptive_threshold()
+    reason = ""
+
+    if wr < 0.20 and current < 0.50:
+        # Too many losses — raise threshold
+        new_t = min(current + 0.05, 0.60)
+        reason = f"WR {wr:.0%} too low, raising"
+    elif wr > 0.50 and current > 0.25:
+        # Good performance — can lower threshold for more picks
+        new_t = max(current - 0.03, 0.25)
+        reason = f"WR {wr:.0%} strong, lowering"
+    else:
+        new_t = current
+        reason = f"WR {wr:.0%}, no change"
+
+    if new_t != current:
+        data = {
+            "threshold": round(new_t, 3),
+            "previous": round(current, 3),
+            "win_rate": round(wr, 3),
+            "sample_size": len(recent),
+            "reason": reason,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        with open(ADAPTIVE_THRESHOLD_FILE, "w") as f:
+            json.dump(data, f, indent=2)
+        print(f"[THRESHOLD] Adjusted: {current:.2f} -> {new_t:.2f} ({reason})")
 
 
 def fetch_market_data(num_coins=200):
@@ -484,6 +597,9 @@ def generate_picks(ranked_coins, threshold=0.5, max_picks=10):
         if f.get("relative_volume_spike", 0) == 1:
             signals.append("EXTREME_VOLUME")
 
+        # Store full feature vector for ML feedback loop retraining
+        feature_snapshot = {col: float(coin["features"].get(col, 0)) for col in FEATURE_COLS}
+
         pick = {
             "pick_id": f"claude_{coin['symbol'].lower()}_{now.strftime('%Y%m%d_%H%M')}",
             "coin_id": coin["coin_id"],
@@ -501,6 +617,7 @@ def generate_picks(ranked_coins, threshold=0.5, max_picks=10):
             "pump_probability": prob,
             "confidence": confidence,
             "signals": signals,
+            "features": feature_snapshot,  # Full features for ML feedback
             "market_cap": coin["market_cap"],
             "entry_time": now.isoformat(),
             "expiry_time": (now + timedelta(hours=48 * 4)).isoformat(),
@@ -574,13 +691,17 @@ def send_discord_alert(picks, scan_summary):
 #  MAIN SCAN LOOP
 # ═══════════════════════════════════════════════════════════════════════════
 
-def run_scan(top_n=200, threshold=0.5, max_picks=10, send_alerts=True, history_days=30):
+def run_scan(top_n=200, threshold=None, max_picks=10, send_alerts=True, history_days=30):
     """Execute one full scan cycle."""
+    # Use adaptive threshold if not explicitly set
+    if threshold is None:
+        threshold = get_adaptive_threshold()
+
     print("\n" + "=" * 70)
     print("  CLAUDE CODE — Live Crypto Gainer Scanner")
     print("=" * 70)
     print(f"  Time: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}")
-    print(f"  Coins: top {top_n} | Threshold: {threshold} | Max picks: {max_picks}")
+    print(f"  Coins: top {top_n} | Threshold: {threshold:.2f} | Max picks: {max_picks}")
 
     t0 = time.time()
 
@@ -594,7 +715,27 @@ def run_scan(top_n=200, threshold=0.5, max_picks=10, send_alerts=True, history_d
         print("[ERROR] No market data fetched")
         return []
 
-    print(f"[SCAN] Got {len(market_data)} coins from CoinGecko")
+    if not market_data:
+        # Fallback: try Binance free API for top coins
+        print("[SCAN] CoinGecko failed — trying Binance fallback...")
+        binance_prices = _binance_get_prices([])
+        if binance_prices:
+            # Convert Binance data to CoinGecko format
+            for sym, data in list(binance_prices.items())[:top_n]:
+                market_data.append({
+                    "id": sym.lower(),
+                    "symbol": sym.lower(),
+                    "name": sym,
+                    "current_price": data["price"],
+                    "market_cap": 0,
+                    "total_volume": data["volume"],
+                    "price_change_percentage_24h_in_currency": data["change_24h"],
+                    "high_24h": data.get("high_24h", 0),
+                    "low_24h": data.get("low_24h", 0),
+                })
+            print(f"[SCAN] Got {len(market_data)} coins from Binance fallback")
+
+    print(f"[SCAN] Got {len(market_data)} coins")
 
     # Compute features for each coin
     print(f"\n[SCAN] Computing features for {len(market_data)} coins...")
@@ -715,7 +856,7 @@ def run_scan(top_n=200, threshold=0.5, max_picks=10, send_alerts=True, history_d
 def main():
     parser = argparse.ArgumentParser(description="CLAUDE CODE — Live Crypto Gainer Scanner")
     parser.add_argument("--top", type=int, default=200, help="Number of coins to scan")
-    parser.add_argument("--threshold", type=float, default=0.50, help="Minimum probability threshold")
+    parser.add_argument("--threshold", type=float, default=None, help="Minimum probability threshold (default: adaptive or 0.35)")
     parser.add_argument("--max-picks", type=int, default=10, help="Max picks per scan")
     parser.add_argument("--no-discord", action="store_true", help="Disable Discord alerts")
     parser.add_argument("--history-days", type=int, default=30, help="Days of history to fetch per coin")

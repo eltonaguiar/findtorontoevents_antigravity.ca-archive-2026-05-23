@@ -63,7 +63,7 @@ FEATURE_COLS = [
 
 # ── Thresholds ───────────────────────────────────────────────────────────
 RETRAIN_INTERVAL_DAYS = 7
-RETRAIN_MIN_NEW_SAMPLES = 50
+RETRAIN_MIN_NEW_SAMPLES = 10   # Lower: faster ML feedback loop
 PRECISION_DRIFT_THRESHOLD = 0.40  # Alert if precision drops below this
 RECALL_DRIFT_THRESHOLD = 0.20    # Alert if recall drops below this
 
@@ -98,6 +98,7 @@ def collect_online_data():
         existing_df = pd.DataFrame()
 
     new_rows = []
+    skipped_no_features = 0
     for pick in history:
         pick_id = pick.get("pick_id", "")
         if pick_id in existing_ids:
@@ -110,26 +111,30 @@ def collect_online_data():
         # The label: did the coin actually gain >10%?
         actual_label = 1 if pnl >= 10.0 else 0
 
-        # We need the features that were used for the prediction
-        # These should be stored in the pick's signals/features
-        # For now, create a partial row from available data
         row = {"pick_id": pick_id, "label": actual_label, "pnl_pct": pnl}
 
-        # If the pick was made by our scanner, it should have features
-        # stored. For picks without features, we'll skip them.
-        signals = pick.get("signals", [])
-        row["momentum_ignition"] = 1 if any("MOMENTUM_IGNITION" in s for s in signals) else 0
-        row["relative_volume_spike"] = 1 if any("EXTREME_VOLUME" in s for s in signals) else 0
-        row["obv_divergence"] = 1 if any("OBV_DIVERGENCE" in s for s in signals) else 0
-        row["price_compression"] = 1 if any("COMPRESSION" in s for s in signals) else 0
-
-        # Fill remaining features with defaults (these are partial — ideally we'd
-        # store full feature vectors with picks)
-        for col in FEATURE_COLS:
-            if col not in row:
-                row[col] = 0.0
+        # Use stored feature vectors if available (added in v1.1+)
+        stored_features = pick.get("features", {})
+        if stored_features and any(v != 0 for v in stored_features.values()):
+            # Full feature vector stored with pick — use it directly
+            for col in FEATURE_COLS:
+                row[col] = float(stored_features.get(col, 0.0))
+        else:
+            # Legacy picks without stored features — reconstruct from signals
+            signals = pick.get("signals", [])
+            row["momentum_ignition"] = 1 if any("MOMENTUM_IGNITION" in str(s) for s in signals) else 0
+            row["relative_volume_spike"] = 1 if any("EXTREME_VOLUME" in str(s) for s in signals) else 0
+            row["obv_divergence"] = 1 if any("OBV_DIVERGENCE" in str(s) for s in signals) else 0
+            row["price_compression"] = 1 if any("COMPRESSION" in str(s) for s in signals) else 0
+            for col in FEATURE_COLS:
+                if col not in row:
+                    row[col] = 0.0
+            skipped_no_features += 1
 
         new_rows.append(row)
+
+    if skipped_no_features:
+        print(f"[ONLINE] {skipped_no_features} picks had partial features (legacy format)")
 
     if new_rows:
         new_df = pd.DataFrame(new_rows)
@@ -572,6 +577,24 @@ def main():
     # Step 4: Check drift regardless
     print("\n[STEP 5] Drift detection...")
     check_drift()
+
+    # Step 5: Update adaptive threshold based on resolved picks
+    print("\n[STEP 6] Adaptive threshold update...")
+    try:
+        if PICK_HISTORY_FILE.exists():
+            with open(PICK_HISTORY_FILE) as f:
+                all_picks = json.load(f)
+            if all_picks:
+                # Import from live_scanner
+                sys.path.insert(0, str(BASE_DIR))
+                from live_scanner import update_adaptive_threshold
+                update_adaptive_threshold(all_picks)
+            else:
+                print("  No resolved picks yet — threshold unchanged")
+        else:
+            print("  No pick history — threshold unchanged")
+    except Exception as e:
+        print(f"  Threshold update skipped: {e}")
 
     # Print history
     print_improvement_history()

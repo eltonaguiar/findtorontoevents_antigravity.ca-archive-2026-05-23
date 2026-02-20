@@ -38,7 +38,10 @@ jobs:
       - name: Install dependencies
         run: pip install -r claude_gainer_ml/requirements.txt
 
-      - name: "Step 1: Check TP/SL on active picks"
+      - name: "Step 1: Check TP/SL on active picks (ML feedback)"
+        env:
+          ASTERDEX_API_KEY: ${{ secrets.ASTERDEX_API_KEY }}
+          ASTERDEX_API_SECRET: ${{ secrets.ASTERDEX_API_SECRET }}
         run: |
           echo "═══════════════════════════════════════"
           echo "CLAUDE CODE - REVERSE ENGINEERED DAILY TOP GAINERS STRAT"
@@ -46,12 +49,15 @@ jobs:
           cd claude_gainer_ml
           python tp_sl_tracker.py || echo "No active picks to track"
 
-      - name: "Step 2: Run live predictions"
+      - name: "Step 2: Run live predictions (threshold=adaptive)"
+        env:
+          ASTERDEX_API_KEY: ${{ secrets.ASTERDEX_API_KEY }}
+          ASTERDEX_API_SECRET: ${{ secrets.ASTERDEX_API_SECRET }}
         run: |
           cd claude_gainer_ml
           python live_scanner.py
 
-      - name: "Step 3: Self-improvement check"
+      - name: "Step 3: Self-improvement + ML feedback loop"
         run: |
           cd claude_gainer_ml
           python self_improver.py || echo "Not enough data for retraining yet"
