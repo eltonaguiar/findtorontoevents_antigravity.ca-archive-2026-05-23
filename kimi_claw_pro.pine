@@ -1,12 +1,10 @@
 //@version=6
 // Kimi Claw Pro - World-Class Trading Indicator
 // Institutional-Grade Multi-Factor Signal Generator
-// Version: 6.0 Quantitative (Gemini Research + Connors RSI-2 + SFP + Go Score + Elton's + Scalp/Microstructure)
+// Version: 5.0 Quantitative (Gemini Research + Connors RSI-2 + SFP + Go Score + Elton's Strategies)
 // Author: Enhanced with Statistical Rigor & ML-Inspired Architecture
-// New in v6.0: Z-Score MR Triple Filter (p=0.015), Absorption Detection, CVD Divergence,
-//              TTM Squeeze, BTC/ETH Cointegration, Kyle's Lambda, Hurst Regime Switching
 
-indicator("Kimi Claw Pro v6.0 [World-Class + Scalping]", "KimiClaw", overlay=true, max_labels_count=500, max_lines_count=500)
+indicator("Kimi Claw Pro v5.0 [World-Class + Elton's]", "KimiClaw", overlay=true, max_labels_count=500, max_lines_count=500)
 
 // ══════════════════════════════════════════════════════════════════════════════
 // INPUT CONFIGURATION
@@ -311,150 +309,6 @@ elton_long_bonus = math.min(15, _e_bull * 3)
 elton_short_bonus = math.min(15, _e_bear * 3)
 
 // ══════════════════════════════════════════════════════════════════════════════
-// SCALPING & MICROSTRUCTURE MODULE (v6.0)
-// Backtested strategies with statistical significance + order flow research
-// ══════════════════════════════════════════════════════════════════════════════
-
-// Pre-calculate BB and RSI locally (needed before main section defines them)
-_s_bb_basis = ta.sma(close, 20)
-_s_bb_dev = 2 * ta.stdev(close, 20)
-_s_bb_upper = _s_bb_basis + _s_bb_dev
-_s_bb_lower = _s_bb_basis - _s_bb_dev
-_s_rsi = ta.rsi(close, 14)
-
-// ── 1. Z-SCORE MR WITH TRIPLE FILTER (★★★ PROVEN: p=0.015, 76.9% WR, Sharpe 2.95)
-// Source: Corbet & Katsiampa (2018), backtested on BTC-USD hourly
-// Filters: ADX<25 (ranging), BBW contraction, ATR floor
-_zs_score = (close - ta.sma(close, 50)) / ta.stdev(close, 50)
-_zs_bbw = (_s_bb_upper - _s_bb_lower) / _s_bb_basis  // Bollinger BandWidth
-_zs_bbw_sma = ta.sma(_zs_bbw, 100)
-_zs_atr_floor = ta.sma(ta.atr(14), 100)
-_zs_adx_filter = adx_val < 25  // Only trade in ranging markets
-_zs_bbw_filter = _zs_bbw < _zs_bbw_sma  // Not in volatility expansion
-_zs_atr_filter = ta.atr(14) > 0.5 * _zs_atr_floor  // Enough volatility to trade
-_zs_all_pass = _zs_adx_filter and _zs_bbw_filter and _zs_atr_filter
-
-zs_mr_long = _zs_score < -2.0 and _zs_all_pass  // Z-score extreme oversold + all filters pass
-zs_mr_short = _zs_score > 2.0 and _zs_all_pass  // Z-score extreme overbought + all filters pass
-
-// ── 2. ABSORPTION / EXHAUSTION DETECTION (Wyckoff + Quantitative: 61-67% WR)
-// Source: Wyckoff (1931), Easley et al. (2012), Steidlmayer (1985)
-// Absorption: high volume + small range = large orders being absorbed by passive limits
-_abs_range = high - low
-_abs_rel_range = atr_short > 0 ? _abs_range / atr_short : 1.0
-_abs_vol_ratio = vol_sma > 0 ? volume / vol_sma : 1.0
-_abs_score = _abs_rel_range > 0 ? _abs_vol_ratio / _abs_rel_range : 0
-
-// Absorption at support (bullish): high vol, small range, close in upper half
-absorption_bull = _abs_score > 4.0 and close > (high + low) / 2 and close > open
-// Absorption at resistance (bearish): high vol, small range, close in lower half
-absorption_bear = _abs_score > 4.0 and close < (high + low) / 2 and close < open
-
-// Climactic volume (exhaustion): 3x volume + new extreme + reversal close
-_climax_vol = volume > vol_sma * 3
-_climax_new_low = low == ta.lowest(low, 20)
-_climax_new_high = high == ta.highest(high, 20)
-climax_buy = _climax_vol and _climax_new_low and close > low + _abs_range * 0.6  // Sell climax (buy signal)
-climax_sell = _climax_vol and _climax_new_high and close < high - _abs_range * 0.6  // Buy climax (sell signal)
-
-// ── 3. CVD (CUMULATIVE VOLUME DELTA) VIA CANDLE BODY DECOMPOSITION
-// Source: Chordia & Subrahmanyam (2004), 58-68% WR with RSI confirmation
-// Approximates order flow from OHLCV data
-_cvd_range = high - low
-_cvd_buy_vol = _cvd_range > 0 ? volume * (close - low) / _cvd_range : volume * 0.5
-_cvd_sell_vol = _cvd_range > 0 ? volume * (high - close) / _cvd_range : volume * 0.5
-_cvd_delta = _cvd_buy_vol - _cvd_sell_vol
-cvd = ta.cum(_cvd_delta)
-
-// CVD divergence: price makes new high but CVD declining (or vice versa)
-_cvd_ph = ta.pivothigh(close, 5, 5)
-_cvd_pl = ta.pivotlow(close, 5, 5)
-_cvd_at_high = ta.valuewhen(not na(_cvd_ph), cvd, 0)
-_cvd_at_prev_high = ta.valuewhen(not na(_cvd_ph), cvd, 1)
-_cvd_at_low = ta.valuewhen(not na(_cvd_pl), cvd, 0)
-_cvd_at_prev_low = ta.valuewhen(not na(_cvd_pl), cvd, 1)
-_price_at_high = ta.valuewhen(not na(_cvd_ph), high, 0)
-_price_at_prev_high = ta.valuewhen(not na(_cvd_ph), high, 1)
-_price_at_low = ta.valuewhen(not na(_cvd_pl), low, 0)
-_price_at_prev_low = ta.valuewhen(not na(_cvd_pl), low, 1)
-
-// Bearish CVD div: price higher high but CVD lower high
-cvd_bearish_div = _price_at_high > _price_at_prev_high and _cvd_at_high < _cvd_at_prev_high
-// Bullish CVD div: price lower low but CVD higher low
-cvd_bullish_div = _price_at_low < _price_at_prev_low and _cvd_at_low > _cvd_at_prev_low
-
-// CVD + RSI confirmation (dual divergence = higher confidence)
-cvd_rsi_bull = cvd_bullish_div and _s_rsi < 35
-cvd_rsi_bear = cvd_bearish_div and _s_rsi > 65
-
-// ── 4. TTM SQUEEZE (Profitable across all 4 tests, best ETH 1H: Sharpe 2.25)
-// Source: John Carter, "Mastering the Trade"
-// Squeeze = BB inside Keltner Channels = volatility compression before breakout
-_kc_basis = ta.sma(close, 20)
-_kc_range = 1.5 * ta.atr(20)
-_kc_upper = _kc_basis + _kc_range
-_kc_lower = _kc_basis - _kc_range
-_squeeze_on = _s_bb_lower > _kc_lower and _s_bb_upper < _kc_upper  // BB inside KC = squeeze
-_squeeze_off = not _squeeze_on
-_squeeze_fired = _squeeze_off and _squeeze_on[1]  // Squeeze just released
-
-// TTM Momentum (simplified): midline = avg(highest, lowest, SMA) deviation
-_ttm_avg = (ta.highest(high, 20) + ta.lowest(low, 20)) / 2
-_ttm_mid = (_ttm_avg + ta.sma(close, 20)) / 2
-_ttm_mom = close - _ttm_mid  // Linear deviation from midline
-_ttm_mom_rising = _ttm_mom > _ttm_mom[1]
-_ttm_mom_falling = _ttm_mom < _ttm_mom[1]
-
-ttm_long = _squeeze_fired and _ttm_mom > 0 and _ttm_mom_rising
-ttm_short = _squeeze_fired and _ttm_mom < 0 and _ttm_mom_falling
-ttm_squeeze_active = _squeeze_on  // For dashboard display
-
-// ── 5. BTC/ETH COINTEGRATION SIGNAL (Academic: p=0.00065 cointegration)
-// Source: Gatev et al. (2006), Amberdata (2024), Sharpe ~1.0
-// Only active when on BTC or ETH — fetches the other asset for spread calculation
-_is_btc = str.contains(str.upper(syminfo.ticker), "BTC") or str.contains(str.upper(syminfo.ticker), "XBT")
-_is_eth = str.contains(str.upper(syminfo.ticker), "ETH")
-_cointegration_applicable = _is_btc or _is_eth
-
-// Fetch counterpart price (must run at global scope per Pine v6 rules)
-_eth_close = request.security("BINANCE:ETHUSDT", timeframe.period, close, gaps=barmerge.gaps_on, lookahead=barmerge.lookahead_off)
-_btc_close = request.security("BINANCE:BTCUSDT", timeframe.period, close, gaps=barmerge.gaps_on, lookahead=barmerge.lookahead_off)
-
-// Compute log spread (BTC perspective: log(ETH) - beta * log(BTC))
-// Using empirical beta ≈ 0.8 (ETH roughly tracks BTC with 0.8x sensitivity)
-_coint_beta = 0.8
-_coint_spread = _is_btc ? math.log(_eth_close) - _coint_beta * math.log(close) : math.log(close) - _coint_beta * math.log(_btc_close)
-_coint_spread_ma = ta.sma(_coint_spread, 60)
-_coint_spread_std = ta.stdev(_coint_spread, 60)
-_coint_zscore = _coint_spread_std > 0 ? (_coint_spread - _coint_spread_ma) / _coint_spread_std : 0
-
-// Cointegration signals (z-score based mean reversion on the spread)
-coint_long = _cointegration_applicable and _coint_zscore < -2.0  // Spread oversold = buy this asset
-coint_short = _cointegration_applicable and _coint_zscore > 2.0  // Spread overbought = sell this asset
-
-// ── 6. KYLE'S LAMBDA (Liquidity Regime Proxy)
-// Source: Kyle (1985), Dyhrberg et al. (2018)
-// Lambda = price impact per unit of volume; rising lambda = thinning liquidity
-_kyle_return = math.abs(close - close[1])
-_kyle_lambda = volume > 0 ? _kyle_return / volume : 0
-_kyle_ma = ta.sma(_kyle_lambda, 50)
-kyle_low_liquidity = _kyle_lambda > _kyle_ma * 2  // Liquidity is dangerously thin
-kyle_normal = not kyle_low_liquidity
-
-// ── SCALP MODULE CONSENSUS ──
-_s_bull = (zs_mr_long ? 2 : 0) + (absorption_bull ? 1 : 0) + (climax_buy ? 1 : 0) +
-          (cvd_rsi_bull ? 1 : 0) + (ttm_long ? 1 : 0) + (coint_long ? 1 : 0)
-_s_bear = (zs_mr_short ? 2 : 0) + (absorption_bear ? 1 : 0) + (climax_sell ? 1 : 0) +
-          (cvd_rsi_bear ? 1 : 0) + (ttm_short ? 1 : 0) + (coint_short ? 1 : 0)
-
-// Z-Score MR gets 2x weight because it's statistically proven (p=0.015)
-scalp_long_bonus = math.min(20, _s_bull * 3)
-scalp_short_bonus = math.min(20, _s_bear * 3)
-scalp_score = math.round(_s_bull / 7.0 * 100)
-scalp_bear_score = math.round(_s_bear / 7.0 * 100)
-scalp_net = scalp_score - scalp_bear_score
-
-// ══════════════════════════════════════════════════════════════════════════════
 // MULTI-TIMEFRAME CONSENSUS ENGINE
 // ══════════════════════════════════════════════════════════════════════════════
 
@@ -609,7 +463,7 @@ short_volume_ok = not require_volume_confirmation or volume_confirmed or session
 short_mtf_ok = not require_mtf_agreement or consensus_agreement
 
 // Composite confluence score (0-100)
-long_confluence = trend_score + momentum_score + vol_score + statistical_score + quant_score + elton_long_bonus + scalp_long_bonus
+long_confluence = trend_score + momentum_score + vol_score + statistical_score + quant_score + elton_long_bonus
 
 short_confluence = (kama_bearish ? 15 : 0) + (hma_bearish ? 10 : 0) + (consensus_score < 0 ? 5 : 0) + 
                    (macd_bearish ? 10 : 0) + (rsi_bearish ? 5 : 0) + (strong_trend ? 5 : 0) + 
@@ -618,11 +472,10 @@ short_confluence = (kama_bearish ? 15 : 0) + (hma_bearish ? 10 : 0) + (consensus
                    (session_volume_surge ? 10 : 0) +
                    (zscore_extreme_short ? 10 : math.abs(price_zscore) < 1.5 ? 5 : 0) +
                    (extreme_greed ? 5 : 0) +
-                   (bearish_sfp ? 5 : 0) +
+                   (bearish_sfp ? 5 : 0) + 
                    (hurst_val < 0.5 and kama_bearish ? 3 : 0) +
                    (not choppy_market ? 2 : 0) +
-                   elton_short_bonus +
-                   scalp_short_bonus
+                   elton_short_bonus
 
 // Signal conditions (ENHANCED with quantitative filters)
 // Note: go_score is a post-signal quality metric (depends on long_confluence + health_score),
@@ -782,11 +635,11 @@ if long_trigger and not final_long_trigger and show_signals
 // ══════════════════════════════════════════════════════════════════════════════
 
 if show_dashboard and barstate.islast
-    var table dash = table.new(position.top_right, 3, 31, bgcolor=color.new(#1a1a2e, 10), border_color=color.new(#16213e, 0), border_width=2, frame_color=color.new(#0f3460, 0), frame_width=1)
+    var table dash = table.new(position.top_right, 3, 26, bgcolor=color.new(#1a1a2e, 10), border_color=color.new(#16213e, 0), border_width=2, frame_color=color.new(#0f3460, 0), frame_width=1)
     
     // Header
     table.cell(dash, 0, 0, "KIMI CLAW", text_color=#e94560, text_size=size.normal, text_font_family=font.family_monospace)
-    table.cell(dash, 1, 0, "PRO v6.0", text_color=#00c853, text_size=size.small)
+    table.cell(dash, 1, 0, "PRO v5.0", text_color=#00c853, text_size=size.small)
     table.cell(dash, 2, 0, detected_fingerprint, text_color=#ffeb3b, text_size=size.small)
     
     // Asset Info
@@ -941,38 +794,6 @@ if show_dashboard and barstate.islast
     table.cell(dash, 1, 25, str.length(_e_sigs) > 0 ? _e_sigs : "---", text_color=_e_sigs_color, text_size=size.tiny)
     table.cell(dash, 2, 25, "+" + str.tostring(elton_long_bonus) + "pts", text_color=_e_color, text_size=size.tiny)
 
-    // ── Scalp & Microstructure Module (v6.0) ──
-    table.cell(dash, 0, 26, "─────────────────", text_color=#e94560, text_size=size.tiny)
-    table.cell(dash, 1, 26, "SCALP", text_color=#e94560, text_size=size.tiny)
-    table.cell(dash, 2, 26, "v6.0", text_color=#e94560, text_size=size.tiny)
-
-    // Scalp Score
-    _sc_color = scalp_net > 30 ? #00c853 : scalp_net > 0 ? #aeea00 : scalp_net > -30 ? #ffeb3b : #ff5252
-    _sc_status = _s_bull >= 3 ? "STRONG" : _s_bull >= 2 ? "ACTIVE" : _s_bull >= 1 ? "WEAK" : _s_bear >= 2 ? "BEARISH" : "---"
-    table.cell(dash, 0, 27, "Scalp Score", text_color=color.gray, text_size=size.tiny)
-    table.cell(dash, 1, 27, str.tostring(_s_bull) + "B/" + str.tostring(_s_bear) + "S", text_color=_sc_color, text_size=size.tiny)
-    table.cell(dash, 2, 27, _sc_status + " +" + str.tostring(scalp_long_bonus) + "pt", text_color=_sc_color, text_size=size.tiny)
-
-    // Active scalp signals
-    _sc_sigs = (zs_mr_long ? "ZS★ " : zs_mr_short ? "-ZS★ " : "") + (absorption_bull ? "ABS " : absorption_bear ? "-ABS " : "") + (climax_buy ? "CLX " : climax_sell ? "-CLX " : "") + (cvd_rsi_bull ? "CVD " : cvd_rsi_bear ? "-CVD " : "") + (ttm_long ? "TTM " : ttm_short ? "-TTM " : "") + (coint_long ? "COI " : coint_short ? "-COI " : "")
-    table.cell(dash, 0, 28, "Scalp Sigs", text_color=color.gray, text_size=size.tiny)
-    table.cell(dash, 1, 28, str.length(_sc_sigs) > 0 ? _sc_sigs : "---", text_color=_sc_color, text_size=size.tiny)
-    table.cell(dash, 2, 28, ttm_squeeze_active ? "SQUEEZE" : "", text_color=#ff9800, text_size=size.tiny)
-
-    // CVD & Absorption detail
-    _abs_disp = _abs_score > 4 ? str.tostring(_abs_score, "0.0") : "---"
-    _abs_col = _abs_score > 6 ? #ff5252 : _abs_score > 4 ? #ff9800 : color.gray
-    table.cell(dash, 0, 29, "Absorb/CVD", text_color=color.gray, text_size=size.tiny)
-    table.cell(dash, 1, 29, "A:" + _abs_disp, text_color=_abs_col, text_size=size.tiny)
-    table.cell(dash, 2, 29, kyle_low_liquidity ? "LOW LIQ" : "LIQ OK", text_color=kyle_low_liquidity ? #ff5252 : #00c853, text_size=size.tiny)
-
-    // Cointegration Z-Score (BTC/ETH only)
-    _coint_disp = _cointegration_applicable ? str.tostring(_coint_zscore, "0.00") : "N/A"
-    _coint_col = _coint_zscore < -2 ? #00c853 : _coint_zscore > 2 ? #ff5252 : color.white
-    table.cell(dash, 0, 30, "BTC/ETH Coint", text_color=color.gray, text_size=size.tiny)
-    table.cell(dash, 1, 30, _coint_disp, text_color=_cointegration_applicable ? _coint_col : color.gray, text_size=size.tiny)
-    table.cell(dash, 2, 30, _cointegration_applicable ? (_coint_zscore < -2 ? "BUY SPR" : _coint_zscore > 2 ? "SELL SPR" : "") : "", text_color=_coint_col, text_size=size.tiny)
-
 // ══════════════════════════════════════════════════════════════════════════════
 // TP/SL LEVEL VISUALIZATION
 // ══════════════════════════════════════════════════════════════════════════════
@@ -1112,21 +933,6 @@ plot(hma_turn_up ? 1 : hma_turn_dn ? -1 : 0, "HMA Turn", display=display.data_wi
 plot(elton_net, "Elton Net", display=display.data_window, color=color.new(color.blue, 100))
 plot(_e_bull, "Elton Bulls", display=display.data_window, color=color.new(color.blue, 100))
 plot(_e_bear, "Elton Bears", display=display.data_window, color=color.new(color.blue, 100))
-
-// Scalp & Microstructure Module Screener Columns (v6.0)
-plot(zs_mr_long ? 1 : zs_mr_short ? -1 : 0, "ZS-MR★", display=display.data_window, color=color.new(color.blue, 100))
-plot(absorption_bull ? 1 : absorption_bear ? -1 : 0, "Absorption", display=display.data_window, color=color.new(color.blue, 100))
-plot(climax_buy ? 1 : climax_sell ? -1 : 0, "Climax Vol", display=display.data_window, color=color.new(color.blue, 100))
-plot(cvd_rsi_bull ? 1 : cvd_rsi_bear ? -1 : 0, "CVD+RSI Div", display=display.data_window, color=color.new(color.blue, 100))
-plot(ttm_long ? 1 : ttm_short ? -1 : 0, "TTM Squeeze", display=display.data_window, color=color.new(color.blue, 100))
-plot(ttm_squeeze_active ? 1 : 0, "Squeeze On", display=display.data_window, color=color.new(color.blue, 100))
-plot(coint_long ? 1 : coint_short ? -1 : 0, "Cointegration", display=display.data_window, color=color.new(color.blue, 100))
-plot(_cointegration_applicable ? _coint_zscore : 0, "Coint Z", display=display.data_window, color=color.new(color.blue, 100))
-plot(_abs_score, "Absorb Score", display=display.data_window, color=color.new(color.blue, 100))
-plot(kyle_low_liquidity ? 1 : 0, "Low Liquidity", display=display.data_window, color=color.new(color.blue, 100))
-plot(scalp_net, "Scalp Net", display=display.data_window, color=color.new(color.blue, 100))
-plot(_s_bull, "Scalp Bulls", display=display.data_window, color=color.new(color.blue, 100))
-plot(_s_bear, "Scalp Bears", display=display.data_window, color=color.new(color.blue, 100))
 
 // ══════════════════════════════════════════════════════════════════════════════
 // END OF INDICATOR
