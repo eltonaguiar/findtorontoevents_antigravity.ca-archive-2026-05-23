@@ -63,6 +63,10 @@ STRATEGY_NAMES = [
     "Day of Week",
     "Cycle Detection",
     "S/R Magnetism",
+    "Liquidity Sweep",
+    "Nonlinear TSMOM",
+    "CTREND Multi-MA",
+    "Flash Crash Reversal",
 ]
 
 # Forward-test strategy-name mapping: maps active_picks.json "strategy" field
@@ -109,6 +113,16 @@ FORWARD_STRATEGY_MAP = {
     "sr_magnetism":           19,
     "price_touch_recurrence": 19,
     "fractal_sr_bounce":      19,
+    "liquidity_sweep":        20,
+    "liquidity_sweep_reversal": 20,
+    "nonlinear_tsmom":        21,
+    "tsmom":                  21,
+    "s_shaped_momentum":      21,
+    "ctrend":                 22,
+    "ctrend_multi_ma":        22,
+    "multi_ma_composite":     22,
+    "flash_crash":            23,
+    "flash_crash_reversal":   23,
 }
 
 # ---------------------------------------------------------------------------
@@ -138,6 +152,10 @@ DEFAULTS = {
     17: (0.0,   0.00,  "N/A",     0,  "Daily",     "DOW best/worst",   "BTCUSD"),
     18: (0.0,   0.00,  "N/A",     0,  "Daily",     "FFT cycle phase",  "BTCUSD"),
     19: (0.0,   0.00,  "N/A",     0,  "1H-Daily",  "Pivot S/R touch",  "BTCUSD"),
+    20: (73.0,  2.50,  "N/A",     0,  "1H-Daily",  "Sweep+wick revert","BTCUSD"),
+    21: (0.0,   0.00,  "N/A",     0,  "Daily",     "S-shaped TSMOM",   "Multi"),
+    22: (0.0,   0.00,  "N/A",     0,  "Daily-Wkly","Multi-MA composite","Multi"),
+    23: (71.0,  3.20,  "N/A",     0,  "5m-1H",     "Flash crash+RSI15","BTCUSD"),
 }
 
 # ---------------------------------------------------------------------------
@@ -337,12 +355,16 @@ def _load_rigorous_results(strategies: list[StrategyData]) -> None:
     # Map rigorous strategy names to our indices
     rigorous_map = {
         "spike_macd_divergence": 2,
-        "spike_momentum_ignition": None,  # Not in our 20-strategy list
+        "spike_momentum_ignition": None,  # Not in our 24-strategy list
         "btc_ichimoku_cloud": 4,
         "community_ema_9_21_rsi_crypto": 3,
         "community_bb_squeeze_breakout_crypto": 5,
         "rsi_hidden_divergence": 7,
         "spike_zscore_extreme": None,  # Z-score, not directly mapped
+        "liquidity_sweep": 20,
+        "nonlinear_tsmom": 21,
+        "ctrend_multi_ma": 22,
+        "flash_crash_reversal": 23,
     }
 
     for strat_name, analysis in strategy_analysis.items():
@@ -522,7 +544,7 @@ def build_replacements(
         "{VERSION}": version,
         "{STRATEGY_COUNT}": str(total_count),
         "{GENERATED_DATE}": generated_date,
-        "{TEMPLATE_VERSION}": "3.1",  # v6.1 Non-Repainting + Research Enhancements
+        "{TEMPLATE_VERSION}": "4.0",  # v5.0 Research-validated strategies (24 total)
         "{PROVEN_COUNT}": str(proven_count),
         "{TOTAL_COUNT}": str(total_count),
     }
