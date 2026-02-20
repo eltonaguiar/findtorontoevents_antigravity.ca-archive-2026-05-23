@@ -641,6 +641,41 @@ short_confluence = (kama_bearish ? 15 : 0) + (hma_bearish ? 10 : 0) + (consensus
                    elton_short_bonus +
                    scalp_short_bonus
 
+// ══════════════════════════════════════════════════════════════════════════════
+// DOUBLE IGNITE DETECTION — Multi-Source Convergence Fire
+// When 3+ independent signal groups agree on same bar, or 2+ agree for 2
+// consecutive bars → "something is cooking" — pulsing flame on chart
+// ══════════════════════════════════════════════════════════════════════════════
+
+// Count independent signal sources (each group = 1 vote max)
+_ig_trend_bull    = (kama_bullish and hma_bullish) ? 1 : 0           // Trend group
+_ig_elton_bull    = _e_bull >= 3 ? 1 : 0                             // Elton consensus (3+ of 7)
+_ig_scalp_bull    = _s_bull >= 2 ? 1 : 0                             // Scalp module (2+ of 7)
+_ig_stat_bull     = zscore_extreme_long ? 1 : 0                      // Statistical extreme
+_ig_pattern_bull  = (bullish_sfp or rsi_2_extreme_long) ? 1 : 0      // Pattern/reversal
+_ig_volume_bull   = session_volume_surge ? 1 : 0                     // Volume surge
+
+_ig_trend_bear    = (kama_bearish and hma_bearish) ? 1 : 0
+_ig_elton_bear    = _e_bear >= 2 ? 1 : 0
+_ig_scalp_bear    = _s_bear >= 2 ? 1 : 0
+_ig_stat_bear     = zscore_extreme_short ? 1 : 0
+_ig_pattern_bear  = (bearish_sfp or rsi_2_extreme_short) ? 1 : 0
+_ig_volume_bear   = session_volume_surge ? 1 : 0
+
+_ig_bull_count = _ig_trend_bull + _ig_elton_bull + _ig_scalp_bull + _ig_stat_bull + _ig_pattern_bull + _ig_volume_bull
+_ig_bear_count = _ig_trend_bear + _ig_elton_bear + _ig_scalp_bear + _ig_stat_bear + _ig_pattern_bear + _ig_volume_bear
+
+// Double Ignite: 3+ sources on same bar, OR 2+ sources for 2 consecutive bars
+_ig_bull_hot = _ig_bull_count >= 2
+_ig_bear_hot = _ig_bear_count >= 2
+
+double_ignite_long  = _ig_bull_count >= 3 or (_ig_bull_hot and _ig_bull_hot[1])
+double_ignite_short = _ig_bear_count >= 3 or (_ig_bear_hot and _ig_bear_hot[1])
+
+// Confluence boost for Double Ignite (+15 points)
+long_confluence  := long_confluence  + (double_ignite_long  ? 15 : 0)
+short_confluence := short_confluence + (double_ignite_short ? 15 : 0)
+
 // Signal conditions (ENHANCED with quantitative filters)
 // Note: go_score is a post-signal quality metric (depends on long_confluence + health_score),
 // so it cannot gate the signals it scores. It's displayed on the dashboard instead.
@@ -781,18 +816,74 @@ bgcolor(show_regime_bg ? regime_bg_color : na, title="Market Regime")
 
 // Signal Labels
 // Use final triggers (with safety overrides)
+_di_long_tag  = double_ignite_long  ? "🔥 DOUBLE IGNITE 🔥\n" : ""
+_di_short_tag = double_ignite_short ? "🔥 DOUBLE IGNITE 🔥\n" : ""
+_di_long_color  = double_ignite_long  ? color.new(#ff6d00, 0) : signal_color_long
+_di_short_color = double_ignite_short ? color.new(#ff6d00, 0) : signal_color_short
+
 if show_signals and final_long_trigger
-    label.new(bar_index, low, text="BUY " + signal_grade_long + "\nConf: " + str.tostring(long_confluence) + "\nSize: " + str.tostring(position_size_pct * 100, "0.0") + "%" + "\nTP1/TP2: " + str.tostring(long_tp1, format.mintick) + "/" + str.tostring(long_tp2, format.mintick) + "\nSL: " + str.tostring(long_sl, format.mintick), color=signal_color_long, textcolor=color.white, style=label.style_label_up, size=size.normal, yloc=yloc.belowbar)
-    alert("Kimi Claw Pro: LONG " + syminfo.ticker + " @ " + str.tostring(close) + " | Grade: " + signal_grade_long + " | Conf: " + str.tostring(long_confluence), alert.freq_once_per_bar_close)
+    label.new(bar_index, low, text=_di_long_tag + "BUY " + signal_grade_long + "\nConf: " + str.tostring(long_confluence) + (double_ignite_long ? " 🔥" : "") + "\nSize: " + str.tostring(position_size_pct * 100, "0.0") + "%" + "\nTP1/TP2: " + str.tostring(long_tp1, format.mintick) + "/" + str.tostring(long_tp2, format.mintick) + "\nSL: " + str.tostring(long_sl, format.mintick), color=_di_long_color, textcolor=color.white, style=label.style_label_up, size=double_ignite_long ? size.large : size.normal, yloc=yloc.belowbar)
+    alert("Kimi Claw Pro: " + (double_ignite_long ? "🔥 DOUBLE IGNITE " : "") + "LONG " + syminfo.ticker + " @ " + str.tostring(close) + " | Grade: " + signal_grade_long + " | Conf: " + str.tostring(long_confluence) + " | Sources: " + str.tostring(_ig_bull_count), alert.freq_once_per_bar_close)
 
 if show_signals and final_short_trigger
-    label.new(bar_index, high, text="SELL " + signal_grade_short + "\nConf: " + str.tostring(short_confluence) + "\nSize: " + str.tostring(position_size_pct * 100, "0.0") + "%" + "\nTP1/TP2: " + str.tostring(short_tp1, format.mintick) + "/" + str.tostring(short_tp2, format.mintick) + "\nSL: " + str.tostring(short_sl, format.mintick), color=signal_color_short, textcolor=color.white, style=label.style_label_down, size=size.normal, yloc=yloc.abovebar)
-    alert("Kimi Claw Pro: SHORT " + syminfo.ticker + " @ " + str.tostring(close) + " | Grade: " + signal_grade_short + " | Conf: " + str.tostring(short_confluence), alert.freq_once_per_bar_close)
+    label.new(bar_index, high, text=_di_short_tag + "SELL " + signal_grade_short + "\nConf: " + str.tostring(short_confluence) + (double_ignite_short ? " 🔥" : "") + "\nSize: " + str.tostring(position_size_pct * 100, "0.0") + "%" + "\nTP1/TP2: " + str.tostring(short_tp1, format.mintick) + "/" + str.tostring(short_tp2, format.mintick) + "\nSL: " + str.tostring(short_sl, format.mintick), color=_di_short_color, textcolor=color.white, style=label.style_label_down, size=double_ignite_short ? size.large : size.normal, yloc=yloc.abovebar)
+    alert("Kimi Claw Pro: " + (double_ignite_short ? "🔥 DOUBLE IGNITE " : "") + "SHORT " + syminfo.ticker + " @ " + str.tostring(close) + " | Grade: " + signal_grade_short + " | Conf: " + str.tostring(short_confluence) + " | Sources: " + str.tostring(_ig_bear_count), alert.freq_once_per_bar_close)
+
+// Double Ignite standalone marker (even when no BUY/SELL trigger — highlights convergence building)
+if show_signals and double_ignite_long and not final_long_trigger and _ig_bull_count >= 3
+    label.new(bar_index, low, text="🔥 " + str.tostring(_ig_bull_count) + " sources", color=color.new(#ff6d00, 20), textcolor=#ff6d00, style=label.style_label_up, size=size.tiny, yloc=yloc.belowbar)
+
+if show_signals and double_ignite_short and not final_short_trigger and _ig_bear_count >= 3
+    label.new(bar_index, high, text="🔥 " + str.tostring(_ig_bear_count) + " sources", color=color.new(#ff6d00, 20), textcolor=#ff6d00, style=label.style_label_down, size=size.tiny, yloc=yloc.abovebar)
 
 // Warning labels for blocked signals (safety overrides active)
 if long_trigger and not final_long_trigger and show_signals
     warning_text = degradation_critical ? "BLOCKED: Health Critical" : daily_circuit_breaker ? "BLOCKED: Circuit Breaker" : "BLOCKED: Risk Limit"
     label.new(bar_index, low, text=warning_text, color=color.new(#ff9800, 0), textcolor=color.white, style=label.style_label_up, size=size.small, yloc=yloc.belowbar)
+
+// ══════════════════════════════════════════════════════════════════════════════
+// TOP GAINER MODULE - Global Calculations (v1.0)
+// ══════════════════════════════════════════════════════════════════════════════
+
+// Volume analysis for gainers (global scope)
+_gainer_avg_vol = ta.sma(volume, 20)
+_gainer_rel_vol = volume / _gainer_avg_vol
+_gainer_vol_spike_early = _gainer_rel_vol >= vol_threshold_gainer_1
+_gainer_vol_spike_confirmed = _gainer_rel_vol >= vol_threshold_gainer_2
+
+// Consecutive green candles (global scope)
+_gainer_green = close > open
+var int _gainer_cons_green = 0
+_gainer_cons_green := _gainer_green ? nz(_gainer_cons_green[1]) + 1 : 0
+_gainer_cons_in_range = _gainer_cons_green >= min_consecutive_gainer and _gainer_cons_green <= max_consecutive_gainer
+
+// Consolidation detection (global scope)
+_gainer_high_consol = ta.highest(high, consolidation_bars_gainer)
+_gainer_low_consol = ta.lowest(low, consolidation_bars_gainer)
+_gainer_consol_range = ((_gainer_high_consol - _gainer_low_consol) / _gainer_low_consol) * 100
+_gainer_in_consol = _gainer_consol_range <= consolidation_pct_gainer
+
+// RSI optimal range (global scope)
+_gainer_rsi = ta.rsi(close, 14)
+_gainer_rsi_ok = _gainer_rsi >= rsi_lower_gainer and _gainer_rsi <= rsi_upper_gainer
+
+// Scoring (0-100) (global scope)
+_gainer_vol_score = _gainer_vol_spike_confirmed ? 30 : _gainer_vol_spike_early ? 20 : 0
+_gainer_pattern_score = (_gainer_cons_in_range ? 10 : 0) + (_gainer_in_consol ? 10 : 0)
+_gainer_momentum_score = (_gainer_rsi_ok ? 10 : 0) + (_gainer_rsi < rsi_lower_gainer + 5 ? 5 : 0)
+_gainer_ema21 = ta.ema(close, 21)
+_gainer_ema50 = ta.ema(close, 50)
+_gainer_trend_score = (close > _gainer_ema21 ? 8 : 0) + (close > _gainer_ema50 ? 7 : 0)
+_gainer_total_score = _gainer_vol_score + _gainer_pattern_score + _gainer_momentum_score + _gainer_trend_score + 25
+
+// Signals (global scope)
+_gainer_setup = _gainer_total_score >= 75 and _gainer_vol_spike_early and _gainer_rsi_ok and close > _gainer_ema21
+_gainer_trigger = _gainer_setup and close > _gainer_high_consol and _gainer_vol_spike_confirmed
+_gainer_watch = _gainer_total_score >= 60 and _gainer_in_consol and _gainer_rsi_ok
+
+// Dashboard colors (global scope)
+_gainer_color = _gainer_trigger ? #00c853 : _gainer_setup ? #aeea00 : _gainer_watch ? #ffeb3b : color.gray
+_gainer_status = _gainer_trigger ? "🚀 TRIGGER" : _gainer_setup ? "✅ SETUP" : _gainer_watch ? "👀 WATCH" : ""
 
 // ══════════════════════════════════════════════════════════════════════════════
 // TOP GAINER MODULE - Visual Alerts (v1.0)
@@ -820,7 +911,7 @@ if gainer_enabled and _gainer_watch and not _gainer_watch[1] and not _gainer_set
 // ══════════════════════════════════════════════════════════════════════════════
 
 if show_dashboard and barstate.islast
-    var table dash = table.new(position.top_right, 3, 31, bgcolor=color.new(#1a1a2e, 10), border_color=color.new(#16213e, 0), border_width=2, frame_color=color.new(#0f3460, 0), frame_width=1)
+    var table dash = table.new(position.top_right, 3, 35, bgcolor=color.new(#1a1a2e, 10), border_color=color.new(#16213e, 0), border_width=2, frame_color=color.new(#0f3460, 0), frame_width=1)
     
     // Header
     table.cell(dash, 0, 0, "KIMI CLAW", text_color=#e94560, text_size=size.normal, text_font_family=font.family_monospace)
@@ -997,49 +1088,19 @@ if show_dashboard and barstate.islast
     table.cell(dash, 1, 28, str.length(_sc_sigs) > 0 ? _sc_sigs : "---", text_color=_sc_color, text_size=size.tiny)
     table.cell(dash, 2, 28, ttm_squeeze_active ? "SQUEEZE" : "", text_color=#ff9800, text_size=size.tiny)
 
+    // Double Ignite status
+    _di_active = double_ignite_long or double_ignite_short
+    _di_dir = double_ignite_long ? "BULL" : double_ignite_short ? "BEAR" : "---"
+    _di_color = double_ignite_long ? #00c853 : double_ignite_short ? #ff5252 : color.gray
+    _di_sources = double_ignite_long ? _ig_bull_count : double_ignite_short ? _ig_bear_count : 0
+    table.cell(dash, 0, 29, "🔥 Ignite", text_color=#ff6d00, text_size=size.tiny)
+    table.cell(dash, 1, 29, _di_active ? _di_dir + " (" + str.tostring(_di_sources) + " src)" : "---", text_color=_di_active ? #ff6d00 : color.gray, text_size=size.tiny)
+    table.cell(dash, 2, 29, _di_active ? "🔥 ACTIVE" : "", text_color=#ff6d00, text_size=size.tiny)
+
     // ══════════════════════════════════════════════════════════════════════════════
-    // TOP GAINER MODULE - Dashboard Integration (v1.0)
-    // Based on 5-year analysis of 10%+ daily crypto gainers
+    // TOP GAINER MODULE - Dashboard Display (v1.0)
     // ══════════════════════════════════════════════════════════════════════════════
-    
-    // Volume analysis for gainers
-    _gainer_avg_vol = ta.sma(volume, 20)
-    _gainer_rel_vol = volume / _gainer_avg_vol
-    _gainer_vol_spike_early = _gainer_rel_vol >= vol_threshold_gainer_1
-    _gainer_vol_spike_confirmed = _gainer_rel_vol >= vol_threshold_gainer_2
-    
-    // Consecutive green candles
-    _gainer_green = close > open
-    _gainer_cons_green = 0
-    _gainer_cons_green := _gainer_green ? nz(_gainer_cons_green[1]) + 1 : 0
-    _gainer_cons_in_range = _gainer_cons_green >= min_consecutive_gainer and _gainer_cons_green <= max_consecutive_gainer
-    
-    // Consolidation detection
-    _gainer_high_consol = ta.highest(high, consolidation_bars_gainer)
-    _gainer_low_consol = ta.lowest(low, consolidation_bars_gainer)
-    _gainer_consol_range = ((_gainer_high_consol - _gainer_low_consol) / _gainer_low_consol) * 100
-    _gainer_in_consol = _gainer_consol_range <= consolidation_pct_gainer
-    
-    // RSI optimal range
-    _gainer_rsi = ta.rsi(close, 14)
-    _gainer_rsi_ok = _gainer_rsi >= rsi_lower_gainer and _gainer_rsi <= rsi_upper_gainer
-    
-    // Scoring (0-100)
-    _gainer_vol_score = _gainer_vol_spike_confirmed ? 30 : _gainer_vol_spike_early ? 20 : 0
-    _gainer_pattern_score = (_gainer_cons_in_range ? 10 : 0) + (_gainer_in_consol ? 10 : 0)
-    _gainer_momentum_score = (_gainer_rsi_ok ? 10 : 0) + (_gainer_rsi < rsi_lower_gainer + 5 ? 5 : 0)
-    _gainer_trend_score = (close > ta.ema(close, 21) ? 8 : 0) + (close > ta.ema(close, 50) ? 7 : 0)
-    _gainer_total_score = _gainer_vol_score + _gainer_pattern_score + _gainer_momentum_score + _gainer_trend_score + 25
-    
-    // Signals
-    _gainer_setup = _gainer_total_score >= 75 and _gainer_vol_spike_early and _gainer_rsi_ok and close > ta.ema(close, 21)
-    _gainer_trigger = _gainer_setup and close > _gainer_high_consol and _gainer_vol_spike_confirmed
-    _gainer_watch = _gainer_total_score >= 60 and _gainer_in_consol and _gainer_rsi_ok
-    
-    // Dashboard display
-    _gainer_color = _gainer_trigger ? #00c853 : _gainer_setup ? #aeea00 : _gainer_watch ? #ffeb3b : color.gray
-    _gainer_status = _gainer_trigger ? "🚀 TRIGGER" : _gainer_setup ? "✅ SETUP" : _gainer_watch ? "👀 WATCH" : ""
-    
+
     table.cell(dash, 0, 31, "─────────────────", text_color=#00bcd4, text_size=size.tiny)
     table.cell(dash, 1, 31, "GAINER", text_color=#00bcd4, text_size=size.tiny)
     table.cell(dash, 2, 31, "v1.0", text_color=#00bcd4, text_size=size.tiny)
@@ -1050,7 +1111,7 @@ if show_dashboard and barstate.islast
     
     table.cell(dash, 0, 33, "Volume Spike", text_color=color.gray, text_size=size.tiny)
     table.cell(dash, 1, 33, str.tostring(_gainer_rel_vol, "0.0") + "x", text_color=_gainer_vol_spike_confirmed ? #00c853 : _gainer_vol_spike_early ? #ffeb3b : color.gray, text_size=size.tiny)
-    table.cell(dash, 2, 33, _gainer_cons_green + " green", text_color=color.gray, text_size=size.tiny)
+    table.cell(dash, 2, 33, str.tostring(_gainer_cons_green) + " green", text_color=color.gray, text_size=size.tiny)
     
     table.cell(dash, 0, 34, "Consolidation", text_color=color.gray, text_size=size.tiny)
     table.cell(dash, 1, 34, str.tostring(_gainer_consol_range, "0.0") + "%", text_color=_gainer_in_consol ? #00c853 : color.gray, text_size=size.tiny)
@@ -1192,11 +1253,11 @@ plot(volume_confirmed ? 1 : 0, "Vol Confirmed", display=display.data_window, col
 plot(bullish_sfp ? 1 : bearish_sfp ? -1 : 0, "SFP", display=display.data_window, color=color.new(color.blue, 100))
 plot(daily_circuit_breaker ? 1 : 0, "Circuit Break", display=display.data_window, color=color.new(color.blue, 100))
 
-// Price levels
-plot(kama_fast, "KAMA Fast", display=display.data_window, color=color.new(color.blue, 100))
-plot(kama_slow, "KAMA Slow", display=display.data_window, color=color.new(color.blue, 100))
-plot(hma_entry, "HMA Entry", display=display.data_window, color=color.new(color.blue, 100))
-plot(vwap_val, "VWAP", display=display.data_window, color=color.new(color.blue, 100))
+// Price levels (screener)
+plot(kama_fast, "Scr KAMA Fast", display=display.data_window, color=color.new(color.blue, 100))
+plot(kama_slow, "Scr KAMA Slow", display=display.data_window, color=color.new(color.blue, 100))
+plot(hma_entry, "Scr HMA Entry", display=display.data_window, color=color.new(color.blue, 100))
+plot(vwap_val, "Scr VWAP", display=display.data_window, color=color.new(color.blue, 100))
 
 // Elton's Strategy Screener Columns (from Elton's Predictions v5.1.0)
 // Each column is filterable/sortable in TradingView Pine Screener
@@ -1220,6 +1281,11 @@ plot(ttm_squeeze_active ? 1 : 0, "Squeeze On", display=display.data_window, colo
 plot(coint_long ? 1 : coint_short ? -1 : 0, "Cointegration", display=display.data_window, color=color.new(color.blue, 100))
 plot(_cointegration_applicable ? _coint_zscore : 0, "Coint Z", display=display.data_window, color=color.new(color.blue, 100))
 plot(_abs_score, "Absorb Score", display=display.data_window, color=color.new(color.blue, 100))
+
+// Double Ignite Screener Columns
+plot(double_ignite_long ? 1 : double_ignite_short ? -1 : 0, "🔥 Double Ignite", display=display.data_window, color=color.new(#ff6d00, 100))
+plot(_ig_bull_count, "Ignite Bull Sources", display=display.data_window, color=color.new(#ff6d00, 100))
+plot(_ig_bear_count, "Ignite Bear Sources", display=display.data_window, color=color.new(#ff6d00, 100))
 plot(kyle_low_liquidity ? 1 : 0, "Low Liquidity", display=display.data_window, color=color.new(color.blue, 100))
 plot(scalp_net, "Scalp Net", display=display.data_window, color=color.new(color.blue, 100))
 plot(_s_bull, "Scalp Bulls", display=display.data_window, color=color.new(color.blue, 100))

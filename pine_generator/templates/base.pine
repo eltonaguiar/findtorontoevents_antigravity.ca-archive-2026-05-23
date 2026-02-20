@@ -1562,7 +1562,31 @@ _recentBear = _rbTrendBear + _rbMRBear + _rbVolBear + _rbSeasBear + _rbDivBear +
 // Rolling window: with corr caps, max is 8. 3+ = strong consensus, 2 = moderate
 _consLong = _recentBull >= 3
 _consShort = _recentBear >= 3
-_consBase = _recentBull >= 5 ? 40.0 : _recentBull >= 4 ? 37.0 : _recentBull >= 3 ? 35.0 : _recentBull >= 2 ? 30.0 : _recentBear >= 5 ? 40.0 : _recentBear >= 4 ? 37.0 : _recentBear >= 3 ? 35.0 : _recentBear >= 2 ? 30.0 : 0.0
+
+// ============================================================================
+//     🔥 DOUBLE IGNITE DETECTION — Multi-Strategy Convergence Fire (v6.1)
+// ============================================================================
+// Fires when 3+ correlation groups agree on same bar (raw, not rolling),
+// OR when 2+ groups agree for 2 consecutive bars → "something is cooking"
+//
+// Uses correlation-group COUNTS (not raw strategy counts) to ensure
+// independent signal sources, not correlated strategies stacking up.
+
+_igGroupBull = (_trendBullRaw > 0 ? 1 : 0) + (_mrBullRaw > 0 ? 1 : 0) + (_volBullRaw > 0 ? 1 : 0) + (_seasBullRaw > 0 ? 1 : 0) + ((_g_l8 or _g_l30) ? 1 : 0) + (_smcBullRaw > 0 ? 1 : 0)
+_igGroupBear = (_trendBearRaw > 0 ? 1 : 0) + (_mrBearRaw > 0 ? 1 : 0) + (_volBearRaw > 0 ? 1 : 0) + (_seasBearRaw > 0 ? 1 : 0) + ((_g_s8 or _g_s30) ? 1 : 0) + (_smcBearRaw > 0 ? 1 : 0)
+
+// Hot = 2+ independent groups firing
+_igBullHot = _igGroupBull >= 2
+_igBearHot = _igGroupBear >= 2
+
+// Double Ignite: 3+ groups same bar, OR 2+ groups for 2 consecutive bars
+_doubleIgniteBull = _igGroupBull >= 3 or (_igBullHot and _igBullHot[1])
+_doubleIgniteBear = _igGroupBear >= 3 or (_igBearHot and _igBearHot[1])
+
+// Confidence boost: Double Ignite adds +10 to base strength
+_igniteBoost = _doubleIgniteBull ? 10.0 : _doubleIgniteBear ? 10.0 : 0.0
+
+_consBase = (_doubleIgniteBull or _doubleIgniteBear) ? 45.0 : _recentBull >= 5 ? 40.0 : _recentBull >= 4 ? 37.0 : _recentBull >= 3 ? 35.0 : _recentBull >= 2 ? 30.0 : _recentBear >= 5 ? 40.0 : _recentBear >= 4 ? 37.0 : _recentBear >= 3 ? 35.0 : _recentBear >= 2 ? 30.0 : 0.0
 
 
 // ============================================================================
@@ -2134,12 +2158,14 @@ if isLong and i_showSignals
         // Signal grade + confidence-colored label (v6.1)
         _grade = f_signal_grade(dynamicConfidence)
         _gradeCol = f_grade_color(dynamicConfidence)
-        labelCol = dynamicConfidence >= 75.0 ? #22c55e : dynamicConfidence >= 60.0 ? #eab308 : #f97316
+        labelCol = _doubleIgniteBull ? color.new(#ff6d00, 0) : dynamicConfidence >= 75.0 ? #22c55e : dynamicConfidence >= 60.0 ? #eab308 : #f97316
         confPct = str.tostring(dynamicConfidence, "#")
         rrStr = str.tostring(rrRatio, "#.#")
         agreeStr = str.tostring(_biasAgree)
-        labelText = _grade + " BUY " + confPct + "% (" + agreeStr + "/7)\nR:R " + rrStr
-        _prevSigLabel := label.new(bar_index, low, labelText, style=label.style_label_up, color=labelCol, textcolor=color.white, size=size.small)
+        _diTag = _doubleIgniteBull ? "🔥 IGNITE 🔥\n" : ""
+        _diSrcStr = _doubleIgniteBull ? " [" + str.tostring(_igGroupBull) + " grp]" : ""
+        labelText = _diTag + _grade + " BUY " + confPct + "% (" + agreeStr + "/7)\nR:R " + rrStr + _diSrcStr
+        _prevSigLabel := label.new(bar_index, low, labelText, style=label.style_label_up, color=labelCol, textcolor=color.white, size=_doubleIgniteBull ? size.normal : size.small)
 
         // Track for Decision Panel
         _lastSigBar := bar_index
@@ -2190,12 +2216,14 @@ if isShort and i_showSignals
         // Signal grade + confidence-colored label (v6.1)
         _grade = f_signal_grade(dynamicConfidence)
         _gradeCol = f_grade_color(dynamicConfidence)
-        labelCol = dynamicConfidence >= 75.0 ? #ef4444 : dynamicConfidence >= 60.0 ? #eab308 : #f97316
+        labelCol = _doubleIgniteBear ? color.new(#ff6d00, 0) : dynamicConfidence >= 75.0 ? #ef4444 : dynamicConfidence >= 60.0 ? #eab308 : #f97316
         confPct = str.tostring(dynamicConfidence, "#")
         rrStr = str.tostring(rrRatio, "#.#")
         agreeStr = str.tostring(_biasAgree)
-        labelText = _grade + " SELL " + confPct + "% (" + agreeStr + "/7)\nR:R " + rrStr
-        _prevSigLabel := label.new(bar_index, high, labelText, style=label.style_label_down, color=labelCol, textcolor=color.white, size=size.small)
+        _diTag = _doubleIgniteBear ? "🔥 IGNITE 🔥\n" : ""
+        _diSrcStr = _doubleIgniteBear ? " [" + str.tostring(_igGroupBear) + " grp]" : ""
+        labelText = _diTag + _grade + " SELL " + confPct + "% (" + agreeStr + "/7)\nR:R " + rrStr + _diSrcStr
+        _prevSigLabel := label.new(bar_index, high, labelText, style=label.style_label_down, color=labelCol, textcolor=color.white, size=_doubleIgniteBear ? size.normal : size.small)
 
         // Track for Decision Panel
         _lastSigBar := bar_index
@@ -2268,17 +2296,24 @@ if barstate.islast and i_showCommentary
 
 // Dynamic alerts with Decision Engine data
 if isLong and i_showSignals
-    alert("Decision Engine BUY on " + syminfo.ticker + " | Conf: " + str.tostring(dynamicConfidence, "#") + "% | " + _stratDisplay + " | Bias: " + str.tostring(_biasBull) + "B/" + str.tostring(_biasBear) + "R | HTF: " + _htf_trend_str, alert.freq_once_per_bar)
+    _diAlert = _doubleIgniteBull ? "🔥 DOUBLE IGNITE " : ""
+    alert(_diAlert + "Decision Engine BUY on " + syminfo.ticker + " | Conf: " + str.tostring(dynamicConfidence, "#") + "% | " + _stratDisplay + " | Bias: " + str.tostring(_biasBull) + "B/" + str.tostring(_biasBear) + "R | HTF: " + _htf_trend_str + (_doubleIgniteBull ? " | Ignite: " + str.tostring(_igGroupBull) + " groups" : ""), alert.freq_once_per_bar)
 if isShort and i_showSignals
-    alert("Decision Engine SELL on " + syminfo.ticker + " | Conf: " + str.tostring(dynamicConfidence, "#") + "% | " + _stratDisplay + " | Bias: " + str.tostring(_biasBull) + "B/" + str.tostring(_biasBear) + "R | HTF: " + _htf_trend_str, alert.freq_once_per_bar)
+    _diAlert = _doubleIgniteBear ? "🔥 DOUBLE IGNITE " : ""
+    alert(_diAlert + "Decision Engine SELL on " + syminfo.ticker + " | Conf: " + str.tostring(dynamicConfidence, "#") + "% | " + _stratDisplay + " | Bias: " + str.tostring(_biasBull) + "B/" + str.tostring(_biasBear) + "R | HTF: " + _htf_trend_str + (_doubleIgniteBear ? " | Ignite: " + str.tostring(_igGroupBear) + " groups" : ""), alert.freq_once_per_bar)
 
 // Static alertconditions (for TradingView alert dialog — const string required)
 alertcondition(isLong, title="Elton BUY Signal", message="Elton's Predictions: BUY signal on {{ticker}} at {{close}}")
 alertcondition(isShort, title="Elton SELL Signal", message="Elton's Predictions: SELL signal on {{ticker}} at {{close}}")
 alertcondition(isLong or isShort, title="Elton Any Signal", message="Elton's Predictions: Signal on {{ticker}} at {{close}}")
+alertcondition(_doubleIgniteBull, title="🔥 Double Ignite BULL", message="🔥 DOUBLE IGNITE: Multiple independent strategy groups firing BULLISH on {{ticker}} at {{close}}")
+alertcondition(_doubleIgniteBear, title="🔥 Double Ignite BEAR", message="🔥 DOUBLE IGNITE: Multiple independent strategy groups firing BEARISH on {{ticker}} at {{close}}")
 
 // Confidence plot (hidden, available for alerts and data window)
 plot(dynamicConfidence, "Confidence %", display=display.data_window, color=color.new(color.blue, 100))
+plot(_doubleIgniteBull ? 1 : _doubleIgniteBear ? -1 : 0, "🔥 Double Ignite", display=display.data_window, color=color.new(#ff6d00, 100))
+plot(_igGroupBull, "Ignite Bull Groups", display=display.data_window, color=color.new(#ff6d00, 100))
+plot(_igGroupBear, "Ignite Bear Groups", display=display.data_window, color=color.new(#ff6d00, 100))
 
 // ============================================================================
 //               PINE SCREENER OUTPUTS
