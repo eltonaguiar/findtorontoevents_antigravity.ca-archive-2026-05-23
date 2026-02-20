@@ -328,45 +328,84 @@ class PaperTrader:
         )
         self.conn.commit()
 
+    def _get_candle_extremes(self, symbol: str) -> tuple[float, float, float] | None:
+        """Fetch 5m klines for the last 35 min and return (high, low, close).
+
+        This catches every wick between scan cycles so TP/SL hits are never
+        missed, even if the price touched the level for only seconds.
+        """
+        # 7 candles × 5 min = 35 min of coverage (exceeds 30-min scan gap)
+        klines = self.client.get_klines(symbol, interval="5m", limit=7)
+        if not isinstance(klines, list) or len(klines) == 0:
+            return None
+        # kline format: [open_time, open, high, low, close, volume, ...]
+        period_high = max(float(k[2]) for k in klines)
+        period_low = min(float(k[3]) for k in klines)
+        last_close = float(klines[-1][4])
+        return period_high, period_low, last_close
+
     def check_tp_sl(self, prices: dict[str, float]):
-        """Check all open trades against current AsterDEX prices for TP/SL hits."""
+        """Check open trades using candle high/low (not just last price).
+
+        Fetches 5-minute klines covering the full interval between scans,
+        so a wick that touches TP or SL for even one second is detected.
+        """
         open_trades = self._get_open_trades()
         for trade in open_trades:
             sym = trade["asterdex_symbol"]
-            if sym not in prices:
-                continue
-
-            current = prices[sym]
             entry = trade["entry_price"]
             tp = trade["take_profit"]
             sl = trade["stop_loss"]
             side = trade["side"]
 
-            # Calculate unrealized P&L
+            # Fetch candle high/low for full inter-scan coverage
+            extremes = self._get_candle_extremes(sym)
+            if extremes is None:
+                # Fallback to snapshot price if klines unavailable
+                if sym not in prices:
+                    continue
+                period_high = period_low = current = prices[sym]
+            else:
+                period_high, period_low, current = extremes
+
+            # Check TP/SL against candle extremes (catches every wick)
             if side == "BUY":
                 pnl_pct = (current - entry) / entry
-                hit_tp = current >= tp if tp > 0 else False
-                hit_sl = current <= sl if sl > 0 else False
+                hit_tp = period_high >= tp if tp > 0 else False
+                hit_sl = period_low <= sl if sl > 0 else False
+                # MFE/MAE from extremes
+                mfe_candidate = (period_high - entry) / entry
+                mae_candidate = (period_low - entry) / entry
             else:  # SELL / SHORT
                 pnl_pct = (entry - current) / entry
-                hit_tp = current <= tp if tp > 0 else False
-                hit_sl = current >= sl if sl > 0 else False
+                hit_tp = period_low <= tp if tp > 0 else False
+                hit_sl = period_high >= sl if sl > 0 else False
+                mfe_candidate = (entry - period_low) / entry
+                mae_candidate = (entry - period_high) / entry
 
             pnl_usd = pnl_pct * trade["notional"]
-            # Track MFE/MAE
-            mfe = max(trade["mfe"], pnl_pct)
-            mae = min(trade["mae"], pnl_pct)
+            mfe = max(trade["mfe"], mfe_candidate)
+            mae = min(trade["mae"], mae_candidate)
 
             close_reason = None
-            if hit_tp:
+            # If both TP and SL hit in same period (huge wick), be
+            # conservative: assume SL hit first (worst case)
+            if hit_tp and hit_sl:
+                close_reason = "STOP_LOSS"
+                log.warning(f"  {sym}: both TP & SL wicked in same period — "
+                            f"assuming SL hit first (conservative)")
+            elif hit_tp:
                 close_reason = "TAKE_PROFIT"
+            elif hit_sl:
+                close_reason = "STOP_LOSS"
+
+            if close_reason == "TAKE_PROFIT":
                 if side == "BUY":
                     pnl_pct = (tp - entry) / entry
                 else:
                     pnl_pct = (entry - tp) / entry
                 pnl_usd = pnl_pct * trade["notional"]
-            elif hit_sl:
-                close_reason = "STOP_LOSS"
+            elif close_reason == "STOP_LOSS":
                 if side == "BUY":
                     pnl_pct = (sl - entry) / entry
                 else:
@@ -402,13 +441,15 @@ class PaperTrader:
                 if self.mode == "live" and not PAPER_MODE:
                     self.client.cancel_all_orders(sym)
 
-                log.info(f"  CLOSED {trade['id']}: {close_reason} | "
+                log.info(f"  CLOSED {trade['id']}: {close_reason} "
+                         f"(high=${period_high:,.2f} low=${period_low:,.2f}) | "
                          f"P&L: {pnl_pct:+.2%} (${pnl_usd:+,.2f})")
 
                 self.conn.execute(
                     "INSERT INTO trade_log (trade_id, action, price, details, timestamp) VALUES (?, ?, ?, ?, ?)",
                     (trade["id"], close_reason, current,
-                     f"P&L: {pnl_pct:+.2%} (${pnl_usd:+,.2f})", _now())
+                     f"P&L: {pnl_pct:+.2%} (${pnl_usd:+,.2f}) | "
+                     f"high={period_high:.2f} low={period_low:.2f}", _now())
                 )
             else:
                 # Update current price and MFE/MAE
