@@ -160,15 +160,129 @@ def _simulate_live_prices() -> List[Dict]:
     return coins
 
 
+# ─── ML Feedback Loop Config ─────────────────────────────────
+# These thresholds are automatically adjusted by the feedback loop
+# based on live performance. Manual overrides noted with [LESSON].
+
+FEEDBACK_FILE = TRACKER_DIR / "feedback_config.json"
+
+def load_feedback_config() -> Dict:
+    """Load or create feedback configuration. Adjusted automatically each cycle."""
+    defaults = {
+        "min_pick_score": 50,           # [LESSON 1] raised from 40 → 50
+        "at_high_penalty": -10,          # [LESSON 2] flipped from +15 → -10
+        "sl_buffer_multiplier": 0.5,     # [LESSON 4] SL = low - 0.5×ATR (buffer)
+        "cooldown_hours": 48,            # [LESSON 3] no re-pick within 48h of SL
+        "max_concurrent_picks": 10,
+        "win_rate_threshold_for_increase": 50,  # if WR > 50%, lower threshold
+        "win_rate_threshold_for_decrease": 30,  # if WR < 30%, raise threshold
+        "last_adjustment": None,
+        "adjustment_history": [],
+        "version": "v1.1-feedback",
+    }
+    if FEEDBACK_FILE.exists():
+        try:
+            with open(FEEDBACK_FILE, "r", encoding="utf-8") as f:
+                saved = json.load(f)
+            # Merge with defaults for any new keys
+            for k, v in defaults.items():
+                if k not in saved:
+                    saved[k] = v
+            return saved
+        except Exception:
+            pass
+    return defaults
+
+
+def save_feedback_config(config: Dict):
+    """Save feedback configuration."""
+    with open(FEEDBACK_FILE, "w", encoding="utf-8") as f:
+        json.dump(config, f, indent=2)
+
+
+def run_feedback_loop(history: List[Dict], config: Dict) -> Dict:
+    """
+    Automated ML feedback loop: adjusts scoring thresholds based on
+    accumulated live performance. Runs every cycle.
+    
+    Lessons learned from failures are encoded as rules that automatically
+    tighten or loosen parameters based on win rate and P/L.
+    """
+    if len(history) < 5:
+        print("  Feedback loop: not enough data yet (need 5+ resolved picks)")
+        return config
+    
+    # Calculate recent performance (last 20 picks)
+    recent = history[-20:]
+    wins = [p for p in recent if p.get("pnl_pct", 0) > 0]
+    losses = [p for p in recent if p.get("pnl_pct", 0) <= 0]
+    win_rate = len(wins) / len(recent) * 100 if recent else 0
+    avg_pnl = sum(p.get("pnl_pct", 0) for p in recent) / len(recent)
+    
+    adjustments = []
+    
+    # Auto-adjust pick threshold based on win rate
+    if win_rate < config["win_rate_threshold_for_decrease"]:
+        # Losing too much — raise threshold (be more selective)
+        old_thresh = config["min_pick_score"]
+        config["min_pick_score"] = min(70, old_thresh + 5)
+        if config["min_pick_score"] != old_thresh:
+            adjustments.append(f"Raised pick threshold {old_thresh}→{config['min_pick_score']} (WR={win_rate:.1f}% too low)")
+    elif win_rate > config["win_rate_threshold_for_increase"] and len(history) >= 20:
+        # Winning enough — can slightly lower threshold (capture more opportunities)
+        old_thresh = config["min_pick_score"]
+        config["min_pick_score"] = max(40, old_thresh - 3)
+        if config["min_pick_score"] != old_thresh:
+            adjustments.append(f"Lowered pick threshold {old_thresh}→{config['min_pick_score']} (WR={win_rate:.1f}% good)")
+    
+    # Auto-adjust SL buffer based on wick-through rate
+    sl_hits = [p for p in recent if p.get("outcome") == "SL_HIT"]
+    quick_sl_hits = [p for p in sl_hits 
+                     if p.get("resolved_at") and p.get("predicted_at")
+                     and (datetime.fromisoformat(p["resolved_at"]) - 
+                          datetime.fromisoformat(p["predicted_at"])).total_seconds() < 1800]  # SL hit within 30min
+    if len(quick_sl_hits) > len(recent) * 0.3:
+        old_buf = config["sl_buffer_multiplier"]
+        config["sl_buffer_multiplier"] = min(1.0, old_buf + 0.1)
+        if config["sl_buffer_multiplier"] != old_buf:
+            adjustments.append(f"Widened SL buffer {old_buf}→{config['sl_buffer_multiplier']} (too many quick SL hits)")
+    
+    if adjustments:
+        config["last_adjustment"] = datetime.now(timezone.utc).isoformat()
+        config["adjustment_history"].append({
+            "time": config["last_adjustment"],
+            "win_rate": round(win_rate, 1),
+            "avg_pnl": round(avg_pnl, 2),
+            "sample_size": len(recent),
+            "changes": adjustments,
+        })
+        # Keep only last 50 adjustments
+        config["adjustment_history"] = config["adjustment_history"][-50:]
+        for adj in adjustments:
+            print(f"  FEEDBACK: {adj}")
+    else:
+        print(f"  Feedback loop: no adjustments needed (WR={win_rate:.1f}%, avg_pnl={avg_pnl:.2f}%)")
+    
+    save_feedback_config(config)
+    return config
+
+
 # ─── Signal Scoring (Rule-Based + ML) ─────────────────────────
 
-def compute_gainer_score(coin: Dict) -> Dict:
+def compute_gainer_score(coin: Dict, feedback_config: Dict = None) -> Dict:
     """
     Compute a gainer probability score for a single coin using
     the ML-discovered precursor patterns.
     
+    [v1.1] Now incorporates feedback loop lessons:
+    - AT_24H_HIGH flipped to PENALTY (buying at resistance = bad)
+    - SL widened with ATR buffer to survive wicks
+    
     Returns the coin dict with added scoring fields.
     """
+    if feedback_config is None:
+        feedback_config = load_feedback_config()
+    
     score = 0.0
     signals = []
     
@@ -200,12 +314,15 @@ def compute_gainer_score(coin: Dict) -> Dict:
             score += 8
             signals.append("MODERATE_COMPRESSION")
     
-    # Proximity to 24h high (near breakout)
+    # [LESSON 2] Proximity to 24h high — FLIPPED to PENALTY
+    # Buying at the 24h high means buying at resistance. Both NEAR picks
+    # entered at the 24h high and immediately hit SL. Now penalized.
     if high_24h > 0 and price > 0:
         dist_from_high = (price - high_24h) / high_24h * 100
+        at_high_penalty = feedback_config.get("at_high_penalty", -10)
         if dist_from_high > -1:
-            score += 15
-            signals.append("AT_24H_HIGH")
+            score += at_high_penalty  # PENALTY: buying at resistance
+            signals.append("AT_24H_HIGH_PENALTY")
         elif dist_from_high > -3:
             score += 8
             signals.append("NEAR_BREAKOUT")
@@ -234,8 +351,8 @@ def compute_gainer_score(coin: Dict) -> Dict:
         score += 5
         signals.append("ATH_RECOVERY_ZONE")
     
-    # Cap score
-    score = min(100, score)
+    # Cap score (floor at 0 due to penalties)
+    score = max(0, min(100, score))
     
     # Calculate TP/SL
     if high_24h > 0 and low_24h > 0:
@@ -244,13 +361,17 @@ def compute_gainer_score(coin: Dict) -> Dict:
         atr_proxy = price * 0.05  # 5% default
     
     tp = price + atr_proxy * 2.5  # 2.5:1 R:R
-    sl = price - atr_proxy * 1.0
+    
+    # [LESSON 4] SL widened with buffer — previous SL at exact 24h low
+    # caused immediate wick-through. Now includes ATR buffer.
+    sl_buffer = feedback_config.get("sl_buffer_multiplier", 0.5)
+    sl = low_24h - (atr_proxy * sl_buffer) if low_24h > 0 else price - atr_proxy * 1.5
     
     coin.update({
         "gainer_score": round(score, 1),
         "signals": signals,
         "tp_price": round(tp, 6),
-        "sl_price": round(sl, 6),
+        "sl_price": round(max(sl, price * 0.9), 6),  # Floor SL at -10% max
         "rr_ratio": 2.5,
         "atr_proxy": round(atr_proxy, 6),
         "predicted_at": datetime.now(timezone.utc).isoformat(),
@@ -392,7 +513,7 @@ def generate_scorecard(history: List[Dict]) -> Dict:
         "best_pick": max(history, key=lambda x: x.get("pnl_pct", 0)),
         "worst_pick": min(history, key=lambda x: x.get("pnl_pct", 0)),
         "last_updated": datetime.now(timezone.utc).isoformat(),
-        "agent": "Cursor Agent",
+        "agent": "Antigravity (Google Gemini)",
     }
     
     with open(SCORECARD_FILE, "w", encoding="utf-8") as f:
@@ -442,7 +563,7 @@ DISCORD_BOT_TOKEN = os.environ.get("DISCORD_BOT_TOKEN", "")
 DISCORD_ML_CHANNEL_ID = os.environ.get("DISCORD_ML_CHANNEL_ID", "1469431505439948920")
 DISCORD_API = "https://discord.com/api/v10"
 
-DASHBOARD_URL = "https://findtorontoevents.ca/updates/antigravity-ml-gainer.html"
+DASHBOARD_URL = "https://findtorontoevents.ca/updates/cursor-ml-gainer.html"
 GITHUB_ACTIONS_URL = "https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/workflows/crypto-ml-tracker.yml"
 
 DISCORD_HEADER = "GOOGLE GEMINI - REVERSE ENGINEERED DAILY TOP GAINERS STRAT -->"
@@ -554,16 +675,36 @@ def send_discord_notification(
 
 # ─── Main Execution ───────────────────────────────────────────
 
+def _get_cooldown_coins(history: List[Dict], cooldown_hours: int) -> set:
+    """[LESSON 3] Get coins that recently hit SL — no re-pick within cooldown period."""
+    cooldown_coins = set()
+    now = datetime.now(timezone.utc)
+    for pick in history:
+        if pick.get("outcome") == "SL_HIT" and pick.get("resolved_at"):
+            resolved = datetime.fromisoformat(pick["resolved_at"])
+            if (now - resolved).total_seconds() < cooldown_hours * 3600:
+                cooldown_coins.add(pick["coin_id"])
+    return cooldown_coins
+
+
 def run_live_prediction():
-    """Execute one cycle of live prediction + tracking."""
+    """Execute one cycle of live prediction + tracking + ML feedback loop."""
     
     print("="*60)
-    print("CURSOR AGENT - LIVE CRYPTO GAINER PREDICTOR")
+    print("ANTIGRAVITY (GOOGLE GEMINI) - LIVE CRYPTO GAINER PREDICTOR")
     print(f"Time: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
     print("="*60)
     
+    # 0. Load feedback config (auto-adjusted each cycle)
+    feedback_config = load_feedback_config()
+    min_score = feedback_config["min_pick_score"]
+    max_picks = feedback_config["max_concurrent_picks"]
+    cooldown_hours = feedback_config["cooldown_hours"]
+    print(f"  Feedback config: min_score={min_score}, max_picks={max_picks}, "
+          f"cooldown={cooldown_hours}h, SL_buffer={feedback_config['sl_buffer_multiplier']}x ATR")
+    
     # 1. Fetch live prices
-    print("\n[1/5] Fetching live market data...")
+    print("\n[1/6] Fetching live market data...")
     live_data = fetch_live_prices()
     
     if not live_data:
@@ -571,7 +712,7 @@ def run_live_prediction():
         return
     
     # 2. Check existing picks for TP/SL
-    print("\n[2/5] Checking active picks...")
+    print("\n[2/6] Checking active picks...")
     active_picks = load_picks()
     if active_picks:
         print(f"  Active picks: {len(active_picks)}")
@@ -580,22 +721,29 @@ def run_live_prediction():
     else:
         print("  No active picks")
     
-    # 3. Score all coins
-    print("\n[3/5] Scoring coins for gainer probability...")
-    scored = [compute_gainer_score(coin) for coin in live_data]
+    # 3. Score all coins (with feedback-adjusted parameters)
+    print("\n[3/6] Scoring coins for gainer probability...")
+    scored = [compute_gainer_score(coin, feedback_config) for coin in live_data]
     scored.sort(key=lambda x: x["gainer_score"], reverse=True)
     
-    # 4. Make new picks (top 5 with score > 40, max 10 active at a time)
-    print("\n[4/5] Generating new picks...")
+    # 4. Make new picks with feedback-loop rules
+    print(f"\n[4/6] Generating new picks (threshold={min_score})...")
     active_coin_ids = {p["coin_id"] for p in active_picks}
-    new_picks = []
+    history = load_history()
+    cooldown_coins = _get_cooldown_coins(history, cooldown_hours)
+    if cooldown_coins:
+        print(f"  Cooldown active for: {', '.join(cooldown_coins)}")
     
+    new_picks = []
     for coin in scored:
-        if len(active_picks) + len(new_picks) >= 10:
+        if len(active_picks) + len(new_picks) >= max_picks:
             break
-        if coin["gainer_score"] < 40:
+        if coin["gainer_score"] < min_score:  # [LESSON 1] Dynamic threshold
             break
         if coin["coin_id"] in active_coin_ids:
+            continue
+        if coin["coin_id"] in cooldown_coins:  # [LESSON 3] Cooldown
+            print(f"  SKIPPED (cooldown): {coin['coin_id']} — SL hit within {cooldown_hours}h")
             continue
         
         new_picks.append(coin)
@@ -609,10 +757,13 @@ def run_live_prediction():
     save_picks(all_active)
     
     # 5. Generate scorecard and performance page
-    print("\n[5/5] Updating scorecard...")
-    history = load_history()
+    print("\n[5/6] Updating scorecard...")
     scorecard = generate_scorecard(history)
     performance = generate_performance_page(scorecard, all_active)
+    
+    # 5b. Run automated feedback loop
+    print("\n[5b] Running ML feedback loop...")
+    feedback_config = run_feedback_loop(history, feedback_config)
     
     # Print summary
     print("\n" + "="*60)
@@ -623,6 +774,9 @@ def run_live_prediction():
     print(f"  Completed picks: {scorecard.get('total_picks', 0)}")
     print(f"  Win rate: {scorecard.get('win_rate', 'N/A')}%")
     print(f"  Total P/L: {scorecard.get('total_pnl_pct', 'N/A')}%")
+    print(f"  Feedback config v{feedback_config.get('version', '?')}: "
+          f"min_score={feedback_config['min_pick_score']}, "
+          f"SL_buffer={feedback_config['sl_buffer_multiplier']}x")
     
     print("\nTop 10 Scored Coins:")
     for i, coin in enumerate(scored[:10]):
