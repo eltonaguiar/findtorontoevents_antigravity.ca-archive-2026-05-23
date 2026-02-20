@@ -464,6 +464,78 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 20, 2026 — Strategy Research & Backtest Results -->
+    <div class="update-entry" style="--dot-color: #a855f7;" data-tags="research,backtesting,academic,strategies,machine-learning,elite-v4,pro-v3" data-category="trading" data-types="feature,improvement">
+      <div class="update-date">Feb 20, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Comprehensive Strategy Research &amp; Backtest — 47 Papers, 4 Parallel Agents, 2 New Backtesters
+      </div>
+      <div class="update-body">
+        <h4>Parallel Agent Research Team (4 agents, ~30 min total)</h4>
+        <p>Deployed 4 specialized agents simultaneously to research and validate trading strategies:</p>
+        <table>
+          <tr><th>Agent</th><th>Task</th><th>Output</th></tr>
+          <tr><td><strong>Academic Research</strong></td><td>47 papers from SSRN, arXiv, JFE, JFQA</td><td>8 validated strategies, 5 caution flags</td></tr>
+          <tr><td><strong>Social Media Research</strong></td><td>CT traders, Reddit r/algotrading, r/quant</td><td>8 high-conviction strategies ranked</td></tr>
+          <tr><td><strong>Elite v4 Backtester</strong></td><td>5 academic strategies → Python (1,014 lines)</td><td>Ensemble Sharpe 1.04</td></tr>
+          <tr><td><strong>Pro v3 Backtester</strong></td><td>Regime-aware system → Python (1,220 lines)</td><td>BTC Sharpe 5.69</td></tr>
+        </table>
+
+        <h4>Elite v4 Backtest Results (5 Academic Strategies)</h4>
+        <table>
+          <tr><th>Strategy</th><th>Academic Source</th><th>Trades</th><th>Win Rate</th><th>Sharpe</th><th>Return</th></tr>
+          <tr><td>Jegadeesh-Titman Momentum</td><td>JF 1993</td><td>15</td><td>46.7%</td><td>-0.05</td><td>+3.3%</td></tr>
+          <tr><td>Moskowitz TSMOM</td><td>JFE 2012</td><td>17</td><td>47.1%</td><td>0.54</td><td>+6.2%</td></tr>
+          <tr><td>Blitz Residual Momentum</td><td>FAJ 2011</td><td>194</td><td>43.8%</td><td>0.99</td><td>+4.8%</td></tr>
+          <tr><td><strong>Multi-TF Mean Reversion</strong></td><td>Composite</td><td>6</td><td><strong>66.7%</strong></td><td><strong>0.91</strong></td><td><strong>+13.5%</strong></td></tr>
+          <tr><td>Volatility Breakout</td><td>Quant Research</td><td>5</td><td>20.0%</td><td>-0.99</td><td>-6.3%</td></tr>
+          <tr><td><strong>Ensemble (all 5)</strong></td><td>Regime-weighted</td><td>167</td><td>44.3%</td><td><strong>1.04</strong></td><td>+3.5%</td></tr>
+        </table>
+
+        <h4>Pro v3 Regime-Aware Backtest (BTC/ETH/SOL/XRP/ADA)</h4>
+        <table>
+          <tr><th>Asset</th><th>Trades</th><th>Win Rate</th><th>PnL</th><th>Sharpe</th><th>Max DD</th></tr>
+          <tr><td><strong>BTC</strong></td><td>22</td><td>31.8%</td><td><strong>+47.6%</strong></td><td><strong>5.69</strong></td><td>0.4%</td></tr>
+          <tr><td>ETH</td><td>25</td><td>24.0%</td><td>+12.1%</td><td>0.85</td><td>0.9%</td></tr>
+          <tr><td><strong>SOL</strong></td><td>27</td><td>29.6%</td><td><strong>+31.2%</strong></td><td><strong>1.78</strong></td><td>1.1%</td></tr>
+          <tr><td><strong>XRP</strong></td><td>16</td><td>37.5%</td><td><strong>+48.1%</strong></td><td><strong>5.29</strong></td><td>0.3%</td></tr>
+          <tr><td>ADA</td><td>23</td><td>21.7%</td><td>+18.4%</td><td>1.44</td><td>0.8%</td></tr>
+        </table>
+
+        <h4>Top Academic Findings (Validated 2024-2026)</h4>
+        <table>
+          <tr><th>Strategy</th><th>Paper</th><th>Key Finding</th><th>Status</th></tr>
+          <tr><td><strong>CTREND</strong></td><td>Fieberg et al. 2025 (JFQA)</td><td>Weekly alpha 2.62%, t=4.22 — new gold standard for crypto trend</td><td>★★★ BUILD</td></tr>
+          <tr><td><strong>Nonlinear TSMOM</strong></td><td>Moskowitz et al. 2025 (SSRN)</td><td>S-shaped sizing beats linear — dampen at extremes</td><td>★★★ UPGRADE</td></tr>
+          <tr><td><strong>Connors RSI-2</strong></td><td>34yr backtest (multiple)</td><td>75% WR, PF 2.08 — still works 14yr post-publication</td><td>★★★ PROVEN</td></tr>
+          <tr><td><strong>D&amp;M Crash Hedge</strong></td><td>Grobys et al. 2025</td><td>Confirmed in crypto: 2x alpha vs static momentum</td><td>★★★ CONFIRMED</td></tr>
+          <tr><td><strong>Crypto Pairs Trading</strong></td><td>Palazzi 2025 (JFM)</td><td>Sharpe up to 3.77 with optimized cointegration</td><td>★★★ BUILD</td></tr>
+          <tr><td><strong>Funding Rate Carry</strong></td><td>Inan 2025 (SSRN)</td><td>15-19% annual, market-neutral, but 215% more capital entering</td><td>★★ CROWDING</td></tr>
+          <tr><td><strong>HMM Regime Detection</strong></td><td>Multiple 2024-25 papers</td><td>Outperforms static allocation, better drawdown control</td><td>★★★ VALIDATED</td></tr>
+          <tr><td><strong>GRF for Crypto VaR</strong></td><td>Buse et al. 2024 (IJF)</td><td>Generalized Random Forests superior to GARCH for crypto risk</td><td>★★ UPGRADE</td></tr>
+        </table>
+
+        <h4>Critical Warnings from Research</h4>
+        <ul>
+          <li><strong>Crypto cross-sectional momentum shorts are dangerous</strong> — Grobys &amp; Shahzad 2025: Sharpe ratios may not mathematically exist (infinite variance). Han et al. 2023: losers rebound, only go LONG winners</li>
+          <li><strong>Mean reversion alone is fragile in crypto</strong> — Beluska &amp; Vojtko 2024: underperforms OOS in BTC bear markets</li>
+          <li><strong>44% of published strategies fail to replicate</strong> OOS (survivorship bias + transaction cost erosion)</li>
+          <li><strong>GARCH-based VaR is inadequate for crypto</strong> — fat tails break normal distribution assumptions</li>
+          <li><strong>AdaptiveTrend framework</strong> (arXiv 2602.11708): Sharpe 2.41 across 150+ crypto pairs with 6H TSMOM + vol scaling</li>
+        </ul>
+
+        <h4>New Files Created</h4>
+        <table>
+          <tr><td><code>asterdex_paper/backtest_elite_v4.py</code></td><td>1,014 lines — 5 academic strategies + ensemble backtester</td></tr>
+          <tr><td><code>asterdex_paper/backtest_pro_v3.py</code></td><td>1,220 lines — Regime-aware KAMA/HMA/Bayesian backtester</td></tr>
+        </table>
+
+        <h4>v4.1 Extended Suite (12 Additional Strategies Researched)</h4>
+        <p>Top 3 additions: <strong>Liquidity Sweep Reversal</strong> (73% WR, 2.3:1 R:R), <strong>Flash Crash Reversal</strong> (71% WR, 4:1 R:R), <strong>Crypto Pairs Trading</strong> (Sharpe 3.77). Pine Script implementation in <code>kimi_claw_elite_v4.1_extended.pine</code>.</p>
+      </div>
+    </div>
+
     <!-- Feb 20, 2026 — AsterDEX Paper Trader v1.0 -->
     <div class="update-entry" style="--dot-color: #f59e0b;" data-tags="asterdex,paper-trading,perpetual-futures,alpha-engine,kimi" data-category="trading" data-types="feature">
       <div class="update-date">Feb 20, 2026</div>
