@@ -1,11 +1,11 @@
 // This source code is subject to the terms of the Mozilla Public License 2.0
 // https://mozilla.org/MPL/2.0/
 // (c) Elton Aguiar — findtorontoevents.ca/alpha-engine
-// Generated: 2026-02-20T23:43:30Z
+// Generated: 2026-02-20T23:49:32Z
 // Template version: 5.0
 
 //@version=6
-indicator("Elton's Predictions v6.0.8 [30 Strategies | 2 Proven] Decision Engine", "Elton's v6.0.8 DE", overlay=true, max_labels_count=500, max_boxes_count=500)
+indicator("Elton's Predictions v6.0.9 [30 Strategies | 0 Proven] Decision Engine", "Elton's v6.0.9 DE", overlay=true, max_labels_count=500, max_boxes_count=500)
 
 // ============================================================================
 //                          INPUT SECTION
@@ -1705,7 +1705,7 @@ _tf_match_str = _tf_match_score >= 10.0 ? "MATCH" : _tf_match_score >= 5.0 ? "CL
 // ============================================================================
 
 // --- Proven status array (moved here from decision panel for Bayesian access) ---
-var bool[] strat_proven = array.from(true, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false)
+var bool[] strat_proven = array.from(false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false)
 _activeProven = _activeIdx >= 0 and _activeIdx < array.size(strat_proven) ? array.get(strat_proven, _activeIdx) : false
 
 // --- Active strategy regime fitness (0.0-1.0) ---
@@ -2577,7 +2577,7 @@ var table decPanel = table.new(decPos, 2, 17, bgcolor=#0a0a14, border_color=#2a2
 
 if barstate.islast and i_showDecisionPanel
     // Row 0: Title with proven count + engine version
-    table.cell(decPanel, 0, 0, "DECISION ENGINE v6.0.8 [2/30] Bayesian", text_color=#00d4ff, text_size=size.small, text_halign=text.align_center)
+    table.cell(decPanel, 0, 0, "DECISION ENGINE v6.0.9 [0/30] Bayesian", text_color=#00d4ff, text_size=size.small, text_halign=text.align_center)
     table.merge_cells(decPanel, 0, 0, 1, 0)
 
     // Row 1: VERDICT (BUY NOW / SELL NOW / LEAN BUY / LEAN SELL / WAIT)
@@ -2926,19 +2926,19 @@ var string[] strat_names = array.from("Connors RSI-2", "VIX Spike", "MACD Moment
 
 // --- Backtest stats (embedded by generator) ---
 var float[] bt_wr     = array.from(75.7, 72.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 73.0, 0.0, 0.0, 71.0, 59.1, 65.0, 77.0, 60.0, 63.0, 0.0)
-var float[] bt_sharpe = array.from(4.835, 6.202, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 2.500, 0.000, 0.000, 3.200, 4.450, 0.000, 0.000, 0.000, 0.000, 0.000)
-var string[] bt_pval  = array.from("6.0e-06", "0.021643", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "0.26", "N/A", "N/A", "N/A", "N/A", "N/A")
+var float[] bt_sharpe = array.from(4.840, 6.200, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 2.500, 0.000, 0.000, 3.200, 4.450, 0.000, 0.000, 0.000, 0.000, 0.000)
+var string[] bt_pval  = array.from("6e-06", "0.022", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A", "0.26", "N/A", "N/A", "N/A", "N/A", "N/A")
 var int[] bt_trades   = array.from(74, 25, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 22, 0, 0, 0, 0, 0)
 var string[] bt_tf    = array.from("Daily", "Daily", "5m-1H", "15m-4H", "Daily", "1H-4H", "Intraday", "1H-Daily", "15m-Daily", "1H-Daily", "1H-Daily", "1H-4H", "1H-Daily", "Multi", "Daily", "Daily", "Daily", "Daily", "Daily", "1H-Daily", "1H-Daily", "Daily", "Daily-Wkly", "5m-1H", "1H-Daily", "1H-Daily", "1H-Daily", "1H-Daily", "1H-Daily", "1H-Daily")
 var string[] bt_method = array.from("RSI(2)<5+SMA200", "VIX>30+RSI<20", "MACD cross+RSI", "EMA9/21 cross", "TK cross+cloud", "BB/KC squeeze", "VWAP z>2 sigma", "Pivot divergence", "ATR trail flip", "Wick SFP", "BOS/CHOCH", "RSI2<10+3red+vol", "MomVol 2x spike", "3+ agree", "Month bias+RSI", "Halving phase", "DOM 28-3", "DOW best/worst", "FFT cycle phase", "Pivot S/R touch", "Sweep+wick revert", "S-shaped TSMOM", "Multi-MA composite", "Flash crash+RSI15", "HMA50 dir+SMA50", "FVG retrace+HTF", "BB/KC squeeze+mom", "OB retrace+disp", "Spring/upthrust", "CVD price diverg")
 var string[] bt_symbol = array.from("SPY", "SPY", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "Multi", "BTCUSD", "BTCUSD", "SPY", "BTCUSD", "BTCUSD", "BTCUSD", "BTCUSD", "Multi", "Multi", "BTCUSD", "SPY", "BTCUSD", "SPY", "BTCUSD", "BTCUSD", "BTCUSD")
 
 // --- Forward-test stats (embedded by generator) ---
-var float[] ft_wr     = array.from(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
-var int[] ft_trades   = array.from(0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+var float[] ft_wr     = array.from(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+var int[] ft_trades   = array.from(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
 // --- Net WR% after transaction costs (embedded by generator) ---
-var float[] net_wr    = array.from(75.1, 71.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+var float[] net_wr    = array.from(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 
 // --- Estimated round-trip transaction cost per trade (embedded by generator) ---
 var float[] tx_cost   = array.from(0.03, 0.03, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.50, 0.25, 0.25, 0.03, 0.25, 0.25, 0.25, 0.25, 0.50, 0.50, 0.25, 0.03, 0.25, 0.03, 0.25, 0.25, 0.25)
@@ -2954,11 +2954,11 @@ var table dash = table.new(dashPos, 12, 35, bgcolor=#0f0f1a, border_color=#2a2a4
 
 if barstate.islast and i_showDashboard
     // --- Title row ---
-    table.cell(dash, 0, 0, "Elton's Predictions v6.0.8 | 2/30 Strategies Proven", text_color=#00d4ff, text_size=dSize, text_halign=text.align_center)
+    table.cell(dash, 0, 0, "Elton's Predictions v6.0.9 | 0/30 Strategies Proven", text_color=#00d4ff, text_size=dSize, text_halign=text.align_center)
     table.merge_cells(dash, 0, 0, 11, 0)
 
     // --- Generated date row ---
-    table.cell(dash, 0, 1, "Generated: 2026-02-20T23:43:30Z", text_color=#666666, text_size=size.tiny, text_halign=text.align_center)
+    table.cell(dash, 0, 1, "Generated: 2026-02-20T23:49:32Z", text_color=#666666, text_size=size.tiny, text_halign=text.align_center)
     table.merge_cells(dash, 0, 1, 11, 1)
 
     // --- Header row ---
@@ -3035,7 +3035,7 @@ if barstate.islast and i_showDashboard
     table.merge_cells(dash, 0, 27, 11, 27)
 
     // --- Proven summary row ---
-    table.cell(dash, 0, 28, "2/30 strategies backed by real backtest data with statistical significance | Costs: exchange fees + spread + slippage", text_color=#22c55e, text_size=size.tiny, text_halign=text.align_center)
+    table.cell(dash, 0, 28, "0/30 strategies backed by real backtest data with statistical significance | Costs: exchange fees + spread + slippage", text_color=#22c55e, text_size=size.tiny, text_halign=text.align_center)
     table.merge_cells(dash, 0, 28, 11, 28)
 
     // --- Footer row: Active strategy summary with dynamic confidence ---
@@ -3084,7 +3084,7 @@ bgcolor(bgShort, title="Short Signal Background")
 
 if barstate.islast and _effectiveStrategy == "Multi-Strategy Consensus" and i_showSignals
     // Uses pre-computed _consBull / _consBear from global scope (no conditional function calls)
-    meterText = "CONSENSUS METER\n" + "Bull: " + str.tostring(_consBull) + "/23 | Bear: " + str.tostring(_consBear) + "/23\n" + "2/30 strategies proven (p<0.05)"
+    meterText = "CONSENSUS METER\n" + "Bull: " + str.tostring(_consBull) + "/23 | Bear: " + str.tostring(_consBear) + "/23\n" + "0/30 strategies proven (p<0.05)"
     meterColor = _consBull >= 3 ? color.new(#22c55e, 30) : _consBear >= 3 ? color.new(#ef4444, 30) : color.new(#888888, 30)
     label.new(bar_index + 6, high, meterText, style=label.style_label_left, color=meterColor, textcolor=color.white, size=size.small)
 
@@ -3123,8 +3123,8 @@ if barstate.islast and _effectiveStrategy == "Multi-Strategy Consensus" and i_sh
 //
 // Backtest placeholders:
 //   75.7 .. 0.0           float  Win rate percentage (e.g. 75.7)
-//   4.835 .. 4.450   float  Sharpe ratio (e.g. 4.84)
-//   "6.0e-06" .. "0.26"       string P-value (e.g. "6e-06")
+//   4.840 .. 4.450   float  Sharpe ratio (e.g. 4.84)
+//   "6e-06" .. "0.26"       string P-value (e.g. "6e-06")
 //   74 .. 22   int    Number of trades (e.g. 148)
 //   "Daily" .. "1H-Daily"           string Timeframe (e.g. "1D")
 //   "RSI(2)<5+SMA200" .. "HMA50 dir+SMA50"   string Method name (e.g. "Mean Reversion")
@@ -3135,16 +3135,16 @@ if barstate.islast and _effectiveStrategy == "Multi-Strategy Consensus" and i_sh
 //   0 .. 0   int    Forward-test trade count
 //
 // Transaction cost placeholders:
-//   75.1 .. 0.0         float  Net win rate after transaction costs (e.g. 72.5)
+//   0.0 .. 0.0         float  Net win rate after transaction costs (e.g. 72.5)
 //   0.03 .. 0.03       float  Estimated round-trip cost % (e.g. 0.25)
 //
 // Proven status placeholders:
-//   true .. false          bool   true if real backtest with p<0.05
+//   false .. false          bool   true if real backtest with p<0.05
 //
 // Global placeholders:
-//   6.0.8          string  Version number (e.g. "5.0.0")
+//   6.0.9          string  Version number (e.g. "5.0.0")
 //   30   string  Number of strategies (e.g. "24")
-//   2     string  Number of proven strategies (e.g. "2")
+//   0     string  Number of proven strategies (e.g. "2")
 //   30      string  Total number of strategies (e.g. "24")
-//   2026-02-20T23:43:30Z   string  ISO date of generation (e.g. "2026-02-20")
+//   2026-02-20T23:49:32Z   string  ISO date of generation (e.g. "2026-02-20")
 //   5.0 string  Template version (e.g. "4.0")
