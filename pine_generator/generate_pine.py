@@ -67,6 +67,7 @@ STRATEGY_NAMES = [
     "Nonlinear TSMOM",
     "CTREND Multi-MA",
     "Flash Crash Reversal",
+    "HMA Trend",
 ]
 
 # Forward-test strategy-name mapping: maps active_picks.json "strategy" field
@@ -123,6 +124,9 @@ FORWARD_STRATEGY_MAP = {
     "multi_ma_composite":     22,
     "flash_crash":            23,
     "flash_crash_reversal":   23,
+    "hma_trend":              24,
+    "hull_ma":                24,
+    "hull_moving_average":    24,
 }
 
 # ---------------------------------------------------------------------------
@@ -156,6 +160,7 @@ DEFAULTS = {
     21: (0.0,   0.00,  "N/A",     0,  "Daily",     "S-shaped TSMOM",   "Multi"),
     22: (0.0,   0.00,  "N/A",     0,  "Daily-Wkly","Multi-MA composite","Multi"),
     23: (71.0,  3.20,  "N/A",     0,  "5m-1H",     "Flash crash+RSI15","BTCUSD"),
+    24: (59.1,  4.45,  "0.26",   22,  "1H-Daily",  "HMA50 dir+SMA50",  "SPY"),
 }
 
 # ---------------------------------------------------------------------------
@@ -544,7 +549,7 @@ def build_replacements(
         "{VERSION}": version,
         "{STRATEGY_COUNT}": str(total_count),
         "{GENERATED_DATE}": generated_date,
-        "{TEMPLATE_VERSION}": "4.0",  # v5.0 Research-validated strategies (24 total)
+        "{TEMPLATE_VERSION}": "4.1",  # v5.1 HMA Trend addition (25 total)
         "{PROVEN_COUNT}": str(proven_count),
         "{TOTAL_COUNT}": str(total_count),
     }

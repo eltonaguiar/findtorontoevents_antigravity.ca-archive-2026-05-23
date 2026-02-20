@@ -464,6 +464,39 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 20, 2026 — Pine Script v5.1.0: HMA Trend Strategy -->
+    <div class="update-entry" style="--dot-color: #3b82f6;" data-tags="pine-script,tradingview,hma,hull-moving-average,strategies,backtest" data-category="trading" data-types="feature,improvement">
+      <div class="update-date">Feb 20, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">New Strategy</span>
+        Elton's Predictions v5.1.0 — HMA Trend (25 Strategies)
+      </div>
+      <div class="update-body">
+        <h4>New Strategy: Hull Moving Average Trend</h4>
+        <p>Added <strong>HMA Trend</strong> as strategy #25. The Hull Moving Average (Alan Hull, 2005) uses <code>WMA(2*WMA(n/2) - WMA(n), sqrt(n))</code> to achieve faster trend detection with less lag than traditional EMAs.</p>
+
+        <h4>Backtest Results (1-year, daily bars)</h4>
+        <table style="width:100%; border-collapse:collapse; margin:8px 0;">
+          <tr style="border-bottom:1px solid #333;">
+            <th style="text-align:left; padding:4px;">Symbol</th>
+            <th style="text-align:center; padding:4px;">WR%</th>
+            <th style="text-align:center; padding:4px;">Sharpe</th>
+            <th style="text-align:center; padding:4px;">Return</th>
+          </tr>
+          <tr><td style="padding:4px;">SPY</td><td style="text-align:center;">59.1%</td><td style="text-align:center;">4.45</td><td style="text-align:center; color:#22c55e;">+17.5%</td></tr>
+          <tr><td style="padding:4px;">QQQ</td><td style="text-align:center;">60.0%</td><td style="text-align:center;">3.77</td><td style="text-align:center; color:#22c55e;">+33.8%</td></tr>
+          <tr><td style="padding:4px;">BTC-USD</td><td style="text-align:center;">41.9%</td><td style="text-align:center;">3.54</td><td style="text-align:center; color:#22c55e;">+120.6%</td></tr>
+          <tr><td style="padding:4px;">ETH-USD</td><td style="text-align:center;">40.0%</td><td style="text-align:center;">2.11</td><td style="text-align:center; color:#22c55e;">+77.9%</td></tr>
+        </table>
+
+        <h4>Source Analysis</h4>
+        <p>Evaluated 4 external strategy scripts (Smart Turtle, AlgoAlpha Breakout, Z-Score Scalper, Crypto Wolf V5.1). Backtested 3 candidates: Z-Score Mean Reversion rejected (-93.9% ETH), Donchian Turtle marginal (low WR). HMA Trend selected for consistently positive Sharpe ratios across all assets.</p>
+
+        <h4>Integration</h4>
+        <p>Trend correlation group (caps with MACD, EMA Cross, Supertrend, etc.). Regime fitness: excels in TRENDING markets. Timeframe: 1H to Daily.</p>
+      </div>
+    </div>
+
     <!-- Feb 20, 2026 — Pine Script v5.0 + v4.1 ML Backtest -->
     <div class="update-entry" style="--dot-color: #22c55e;" data-tags="pine-script,tradingview,backtesting,ml-validation,strategies,v5" data-category="trading" data-types="feature,improvement">
       <div class="update-date">Feb 20, 2026</div>
