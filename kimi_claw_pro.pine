@@ -1,10 +1,10 @@
 //@version=6
 // Kimi Claw Pro - World-Class Trading Indicator
 // Institutional-Grade Multi-Factor Signal Generator
-// Version: 4.0 Quantitative (Gemini Research + Connors RSI-2 + SFP + Go Score)
+// Version: 5.0 Quantitative (Gemini Research + Connors RSI-2 + SFP + Go Score + Elton's Strategies)
 // Author: Enhanced with Statistical Rigor & ML-Inspired Architecture
 
-indicator("Kimi Claw Pro v4.0 [World-Class]", "KimiClaw", overlay=true, max_labels_count=500, max_lines_count=500)
+indicator("Kimi Claw Pro v5.0 [World-Class + Elton's]", "KimiClaw", overlay=true, max_labels_count=500, max_lines_count=500)
 
 // ══════════════════════════════════════════════════════════════════════════════
 // INPUT CONFIGURATION
@@ -257,6 +257,58 @@ bars_since_entry = bar_index - signal_bar
 no_profit_exit = bars_since_entry >= time_exit_bars and close < active_entry  // For longs
 
 // ══════════════════════════════════════════════════════════════════════════════
+// ELTON'S PROVEN STRATEGIES (from Elton's Predictions v5.1.0)
+// 6 research-backed strategies + composite consensus for screener filtering
+// ══════════════════════════════════════════════════════════════════════════════
+
+// 1. Ichimoku Cloud Breakout (strategy #4, cloud break = trend confirmation)
+_ichi_conv = (ta.highest(high, 9) + ta.lowest(low, 9)) / 2
+_ichi_base = (ta.highest(high, 26) + ta.lowest(low, 26)) / 2
+_ichi_spanA = (_ichi_conv + _ichi_base) / 2
+_ichi_spanB = (ta.highest(high, 52) + ta.lowest(low, 52)) / 2
+_ichi_cTop = math.max(_ichi_spanA[26], _ichi_spanB[26])
+_ichi_cBot = math.min(_ichi_spanA[26], _ichi_spanB[26])
+ichi_long = close > _ichi_cTop and _ichi_conv > _ichi_base
+ichi_short = close < _ichi_cBot and _ichi_conv < _ichi_base
+
+// 2. Supertrend (factor=3, ATR=10 — clear directional bias for screening)
+[_st_val, _st_dir] = ta.supertrend(3.0, 10)
+st_long = _st_dir < 0
+st_short = _st_dir > 0
+
+// 3. Liquidation Cascade (crypto V-bounce after >5% crash + volume surge)
+_lc_drop = (close - ta.highest(high, 10)) / ta.highest(high, 10) * 100
+_lc_volSpike = volume > vol_sma * 3
+_e_rsi = ta.rsi(close, 14)
+lc_long = _lc_drop < -5 and _lc_volSpike and close > open and _e_rsi < 35
+
+// 4. Flash Crash Reversal (rapid 5%+ drop in 3 bars + RSI extreme + volume spike)
+_fc_drop = (close - close[3]) / close[3] * 100
+fc_long = _fc_drop < -5 and _e_rsi < 25 and volume > vol_sma * 3 and close > open
+
+// 5. Liquidity Sweep Reversal (sweep prior swing level and reclaim)
+_ls_plo = ta.lowest(low, 20)[1]
+_ls_phi = ta.highest(high, 20)[1]
+ls_long = low < _ls_plo and close > _ls_plo and close > open
+ls_short = high > _ls_phi and close < _ls_phi and close < open
+
+// 6. HMA Trend Inflection (Hull MA direction change — already plotted, detect turns)
+hma_turn_up = hma_entry > hma_entry[1] and hma_entry[1] <= hma_entry[2]
+hma_turn_dn = hma_entry < hma_entry[1] and hma_entry[1] >= hma_entry[2]
+
+// Elton Consensus: 7 bullish signals, 5 bearish signals
+_e_bull = (ichi_long ? 1 : 0) + (st_long ? 1 : 0) + (lc_long ? 1 : 0) +
+          (fc_long ? 1 : 0) + (ls_long ? 1 : 0) + (hma_turn_up ? 1 : 0) +
+          (rsi_2_extreme_long ? 1 : 0)
+_e_bear = (ichi_short ? 1 : 0) + (st_short ? 1 : 0) + (ls_short ? 1 : 0) +
+          (hma_turn_dn ? 1 : 0) + (rsi_2_extreme_short ? 1 : 0)
+elton_score = math.round(_e_bull / 7.0 * 100)
+elton_bear = math.round(_e_bear / 5.0 * 100)
+elton_net = elton_score - elton_bear
+elton_long_bonus = math.min(15, _e_bull * 3)
+elton_short_bonus = math.min(15, _e_bear * 3)
+
+// ══════════════════════════════════════════════════════════════════════════════
 // MULTI-TIMEFRAME CONSENSUS ENGINE
 // ══════════════════════════════════════════════════════════════════════════════
 
@@ -411,7 +463,7 @@ short_volume_ok = not require_volume_confirmation or volume_confirmed or session
 short_mtf_ok = not require_mtf_agreement or consensus_agreement
 
 // Composite confluence score (0-100)
-long_confluence = trend_score + momentum_score + vol_score + statistical_score + quant_score
+long_confluence = trend_score + momentum_score + vol_score + statistical_score + quant_score + elton_long_bonus
 
 short_confluence = (kama_bearish ? 15 : 0) + (hma_bearish ? 10 : 0) + (consensus_score < 0 ? 5 : 0) + 
                    (macd_bearish ? 10 : 0) + (rsi_bearish ? 5 : 0) + (strong_trend ? 5 : 0) + 
@@ -422,7 +474,8 @@ short_confluence = (kama_bearish ? 15 : 0) + (hma_bearish ? 10 : 0) + (consensus
                    (extreme_greed ? 5 : 0) +
                    (bearish_sfp ? 5 : 0) + 
                    (hurst_val < 0.5 and kama_bearish ? 3 : 0) +
-                   (not choppy_market ? 2 : 0)
+                   (not choppy_market ? 2 : 0) +
+                   elton_short_bonus
 
 // Signal conditions (ENHANCED with quantitative filters)
 // Note: go_score is a post-signal quality metric (depends on long_confluence + health_score),
@@ -582,11 +635,11 @@ if long_trigger and not final_long_trigger and show_signals
 // ══════════════════════════════════════════════════════════════════════════════
 
 if show_dashboard and barstate.islast
-    var table dash = table.new(position.top_right, 3, 24, bgcolor=color.new(#1a1a2e, 10), border_color=color.new(#16213e, 0), border_width=2, frame_color=color.new(#0f3460, 0), frame_width=1)
+    var table dash = table.new(position.top_right, 3, 26, bgcolor=color.new(#1a1a2e, 10), border_color=color.new(#16213e, 0), border_width=2, frame_color=color.new(#0f3460, 0), frame_width=1)
     
     // Header
     table.cell(dash, 0, 0, "KIMI CLAW", text_color=#e94560, text_size=size.normal, text_font_family=font.family_monospace)
-    table.cell(dash, 1, 0, "PRO v4.0", text_color=#00c853, text_size=size.small)
+    table.cell(dash, 1, 0, "PRO v5.0", text_color=#00c853, text_size=size.small)
     table.cell(dash, 2, 0, detected_fingerprint, text_color=#ffeb3b, text_size=size.small)
     
     // Asset Info
@@ -727,6 +780,20 @@ if show_dashboard and barstate.islast
     table.cell(dash, 1, 23, risk_compliant ? "PASS" : "FAIL", text_color=risk_color, text_size=size.tiny)
     table.cell(dash, 2, 23, str.tostring(actual_risk * 100, "0.00") + "%", text_color=risk_color, text_size=size.tiny)
 
+    // Elton's Strategy Integration (v5.1.0)
+    _e_color = elton_net > 30 ? #00c853 : elton_net > 0 ? #aeea00 : elton_net > -30 ? #ffeb3b : #ff5252
+    _e_status = _e_bull >= 3 ? "STRONG" : _e_bull >= 2 ? "ACTIVE" : _e_bull >= 1 ? "WEAK" : _e_bear >= 2 ? "BEARISH" : "---"
+    table.cell(dash, 0, 24, "Elton Score", text_color=color.gray, text_size=size.tiny)
+    table.cell(dash, 1, 24, str.tostring(_e_bull) + "B/" + str.tostring(_e_bear) + "S", text_color=_e_color, text_size=size.tiny)
+    table.cell(dash, 2, 24, _e_status, text_color=_e_color, text_size=size.tiny)
+
+    // Active Elton signals detail
+    _e_sigs = (ichi_long ? "Ichi " : ichi_short ? "-Ich " : "") + (st_long ? "ST " : st_short ? "-ST " : "") + (lc_long ? "LC " : "") + (fc_long ? "FC " : "") + (ls_long ? "LS " : ls_short ? "-LS " : "") + (hma_turn_up ? "HMA " : hma_turn_dn ? "-HMA " : "")
+    _e_sigs_color = _e_bull > _e_bear ? #00c853 : _e_bear > _e_bull ? #ff5252 : color.gray
+    table.cell(dash, 0, 25, "Elton Sigs", text_color=color.gray, text_size=size.tiny)
+    table.cell(dash, 1, 25, str.length(_e_sigs) > 0 ? _e_sigs : "---", text_color=_e_sigs_color, text_size=size.tiny)
+    table.cell(dash, 2, 25, "+" + str.tostring(elton_long_bonus) + "pts", text_color=_e_color, text_size=size.tiny)
+
 // ══════════════════════════════════════════════════════════════════════════════
 // TP/SL LEVEL VISUALIZATION
 // ══════════════════════════════════════════════════════════════════════════════
@@ -854,6 +921,18 @@ plot(kama_fast, "KAMA Fast", display=display.data_window, color=color.new(color.
 plot(kama_slow, "KAMA Slow", display=display.data_window, color=color.new(color.blue, 100))
 plot(hma_entry, "HMA Entry", display=display.data_window, color=color.new(color.blue, 100))
 plot(vwap_val, "VWAP", display=display.data_window, color=color.new(color.blue, 100))
+
+// Elton's Strategy Screener Columns (from Elton's Predictions v5.1.0)
+// Each column is filterable/sortable in TradingView Pine Screener
+plot(ichi_long ? 1 : ichi_short ? -1 : 0, "Ichimoku", display=display.data_window, color=color.new(color.blue, 100))
+plot(st_long ? 1 : st_short ? -1 : 0, "Supertrend", display=display.data_window, color=color.new(color.blue, 100))
+plot(lc_long ? 1 : 0, "Liq Cascade", display=display.data_window, color=color.new(color.blue, 100))
+plot(fc_long ? 1 : 0, "Flash Crash", display=display.data_window, color=color.new(color.blue, 100))
+plot(ls_long ? 1 : ls_short ? -1 : 0, "Liq Sweep", display=display.data_window, color=color.new(color.blue, 100))
+plot(hma_turn_up ? 1 : hma_turn_dn ? -1 : 0, "HMA Turn", display=display.data_window, color=color.new(color.blue, 100))
+plot(elton_net, "Elton Net", display=display.data_window, color=color.new(color.blue, 100))
+plot(_e_bull, "Elton Bulls", display=display.data_window, color=color.new(color.blue, 100))
+plot(_e_bear, "Elton Bears", display=display.data_window, color=color.new(color.blue, 100))
 
 // ══════════════════════════════════════════════════════════════════════════════
 // END OF INDICATOR
