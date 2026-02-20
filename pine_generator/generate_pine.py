@@ -68,6 +68,11 @@ STRATEGY_NAMES = [
     "CTREND Multi-MA",
     "Flash Crash Reversal",
     "HMA Trend",
+    "Fair Value Gap",
+    "Keltner Squeeze",
+    "Order Block",
+    "Wyckoff Spring",
+    "CVD Divergence",
 ]
 
 # Forward-test strategy-name mapping: maps active_picks.json "strategy" field
@@ -127,6 +132,19 @@ FORWARD_STRATEGY_MAP = {
     "hma_trend":              24,
     "hull_ma":                24,
     "hull_moving_average":    24,
+    "fvg":                    25,
+    "fair_value_gap":         25,
+    "keltner_squeeze":        26,
+    "ttm_squeeze":            26,
+    "keltner":                26,
+    "order_block":            27,
+    "ob_detection":           27,
+    "wyckoff_spring":         28,
+    "wyckoff":                28,
+    "spring_upthrust":        28,
+    "cvd_divergence":         29,
+    "cvd_approx":             29,
+    "buying_pressure":        29,
 }
 
 # ---------------------------------------------------------------------------
@@ -161,6 +179,11 @@ DEFAULTS = {
     22: (0.0,   0.00,  "N/A",     0,  "Daily-Wkly","Multi-MA composite","Multi"),
     23: (71.0,  3.20,  "N/A",     0,  "5m-1H",     "Flash crash+RSI15","BTCUSD"),
     24: (59.1,  4.45,  "0.26",   22,  "1H-Daily",  "HMA50 dir+SMA50",  "SPY"),
+    25: (65.0,  0.00,  "N/A",     0,  "1H-Daily",  "FVG retrace+HTF",  "BTCUSD"),
+    26: (77.0,  0.00,  "N/A",     0,  "1H-Daily",  "BB/KC squeeze+mom","SPY"),
+    27: (60.0,  0.00,  "N/A",     0,  "1H-Daily",  "OB retrace+disp",  "BTCUSD"),
+    28: (63.0,  0.00,  "N/A",     0,  "1H-Daily",  "Spring/upthrust",  "BTCUSD"),
+    29: (0.0,   0.00,  "N/A",     0,  "1H-Daily",  "CVD price diverg", "BTCUSD"),
 }
 
 # ---------------------------------------------------------------------------
@@ -370,6 +393,11 @@ def _load_rigorous_results(strategies: list[StrategyData]) -> None:
         "nonlinear_tsmom": 21,
         "ctrend_multi_ma": 22,
         "flash_crash_reversal": 23,
+        "fair_value_gap": 25,
+        "keltner_squeeze": 26,
+        "order_block": 27,
+        "wyckoff_spring": 28,
+        "cvd_divergence": 29,
     }
 
     for strat_name, analysis in strategy_analysis.items():
@@ -549,7 +577,7 @@ def build_replacements(
         "{VERSION}": version,
         "{STRATEGY_COUNT}": str(total_count),
         "{GENERATED_DATE}": generated_date,
-        "{TEMPLATE_VERSION}": "4.1",  # v5.1 HMA Trend addition (25 total)
+        "{TEMPLATE_VERSION}": "5.0",  # v6.0 FVG+Keltner+OB+Wyckoff+CVD (30 total)
         "{PROVEN_COUNT}": str(proven_count),
         "{TOTAL_COUNT}": str(total_count),
     }
