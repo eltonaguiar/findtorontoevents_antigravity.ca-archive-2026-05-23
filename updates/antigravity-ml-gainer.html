@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Antigravity AI — Live Crypto Gainer ML Predictions</title>
+    <meta name="description"
+        content="Live ML-powered crypto gainer predictions with tracked TP/SL outcomes. Updated every 4 hours via GitHub Actions.">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box
+        }
+
+        :root {
+            --bg: #06060e;
+            --bg2: #0c0c1a;
+            --card: #0f0f20;
+            --border: rgba(255, 255, 255, 0.06);
+            --border2: rgba(255, 255, 255, 0.1);
+            --text: #c8c8d8;
+            --text2: #8890a8;
+            --text3: #556;
+            --green: #22c55e;
+            --green-bg: rgba(34, 197, 94, 0.1);
+            --green-b: rgba(34, 197, 94, 0.25);
+            --red: #ef4444;
+            --red-bg: rgba(239, 68, 68, 0.1);
+            --red-b: rgba(239, 68, 68, 0.25);
+            --blue: #3b82f6;
+            --blue-bg: rgba(59, 130, 246, 0.1);
+            --purple: #a855f7;
+            --purple-bg: rgba(168, 85, 247, 0.1);
+            --amber: #f59e0b;
+            --amber-bg: rgba(245, 158, 11, 0.1);
+            --cyan: #06b6d4;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            line-height: 1.6
+        }
+
+        a {
+            color: var(--blue);
+            text-decoration: none
+        }
+
+        a:hover {
+            text-decoration: underline
+        }
+
+        .hero {
+            text-align: center;
+            padding: 48px 20px 32px;
+            position: relative;
+            overflow: hidden
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(ellipse at 50% 0%, rgba(34, 197, 94, 0.06) 0%, transparent 60%);
+            pointer-events: none
+        }
+
+        .hero h1 {
+            font-size: 32px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            color: #fff;
+            margin-bottom: 6px
+        }
+
+        .hero h1 span {
+            background: linear-gradient(135deg, var(--green), var(--cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent
+        }
+
+        .hero .sub {
+            color: var(--text2);
+            font-size: 14px;
+            max-width: 600px;
+            margin: 0 auto 12px
+        }
+
+        .hero .meta {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            flex-wrap: wrap;
+            font-size: 12px;
+            color: var(--text3)
+        }
+
+        .hero .meta .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 4px;
+            vertical-align: middle
+        }
+
+        .hero .meta .live {
+            animation: pulse 2s infinite
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1
+            }
+
+            50% {
+                opacity: 0.3
+            }
+        }
+
+        .back {
+            display: inline-block;
+            margin-top: 14px;
+            font-size: 13px;
+            color: var(--text3)
+        }
+
+        .kpi-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 0 20px 24px
+        }
+
+        .kpi {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 18px 16px;
+            text-align: center;
+            transition: border-color .2s
+        }
+
+        .kpi:hover {
+            border-color: var(--border2)
+        }
+
+        .kpi .label {
+            font-size: 10px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--text3);
+            margin-bottom: 6px
+        }
+
+        .kpi .value {
+            font-size: 28px;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace
+        }
+
+        .kpi .detail {
+            font-size: 11px;
+            color: var(--text3);
+            margin-top: 4px
+        }
+
+        .kpi.green .value {
+            color: var(--green)
+        }
+
+        .kpi.red .value {
+            color: var(--red)
+        }
+
+        .kpi.blue .value {
+            color: var(--blue)
+        }
+
+        .kpi.amber .value {
+            color: var(--amber)
+        }
+
+        .kpi.purple .value {
+            color: var(--purple)
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 0 20px 60px
+        }
+
+        .section {
+            margin-bottom: 32px
+        }
+
+        .section-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #fff;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px
+        }
+
+        .section-title .icon {
+            font-size: 20px
+        }
+
+        .section-title .count {
+            background: var(--blue-bg);
+            color: var(--blue);
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-weight: 600
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--card)
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px
+        }
+
+        th {
+            background: rgba(255, 255, 255, 0.03);
+            text-align: left;
+            padding: 10px 12px;
+            font-size: 10px;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: var(--text3);
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap
+        }
+
+        td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle
+        }
+
+        tr:last-child td {
+            border-bottom: none
+        }
+
+        tr:hover td {
+            background: rgba(255, 255, 255, 0.02)
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px
+        }
+
+        .pnl-pos {
+            color: var(--green);
+            font-weight: 600
+        }
+
+        .pnl-neg {
+            color: var(--red);
+            font-weight: 600
+        }
+
+        .signal {
+            display: inline-block;
+            font-size: 9px;
+            letter-spacing: 0.5px;
+            padding: 2px 7px;
+            border-radius: 4px;
+            margin: 1px 2px;
+            font-weight: 600;
+            text-transform: uppercase
+        }
+
+        .signal.vol {
+            background: var(--blue-bg);
+            color: var(--blue);
+            border: 1px solid rgba(59, 130, 246, 0.2)
+        }
+
+        .signal.mom {
+            background: var(--green-bg);
+            color: var(--green);
+            border: 1px solid var(--green-b)
+        }
+
+        .signal.brk {
+            background: var(--amber-bg);
+            color: var(--amber);
+            border: 1px solid rgba(245, 158, 11, 0.2)
+        }
+
+        .signal.rev {
+            background: var(--purple-bg);
+            color: var(--purple);
+            border: 1px solid rgba(168, 85, 247, 0.2)
+        }
+
+        .signal.sq {
+            background: var(--red-bg);
+            color: var(--red);
+            border: 1px solid var(--red-b)
+        }
+
+        .score-bar {
+            width: 60px;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 3px;
+            overflow: hidden;
+            display: inline-block;
+            vertical-align: middle;
+            margin-left: 6px
+        }
+
+        .score-fill {
+            height: 100%;
+            border-radius: 3px
+        }
+
+        .outcome {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1px
+        }
+
+        .outcome.tp {
+            background: var(--green-bg);
+            color: var(--green);
+            border: 1px solid var(--green-b)
+        }
+
+        .outcome.sl {
+            background: var(--red-bg);
+            color: var(--red);
+            border: 1px solid var(--red-b)
+        }
+
+        .outcome.exp {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text3);
+            border: 1px solid var(--border)
+        }
+
+        .strat-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 14px
+        }
+
+        .strat-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            transition: border-color .2s
+        }
+
+        .strat-card:hover {
+            border-color: var(--border2)
+        }
+
+        .strat-card h4 {
+            color: #fff;
+            font-size: 14px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px
+        }
+
+        .strat-card .pct {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 4px
+        }
+
+        .strat-card p,
+        .strat-card li {
+            font-size: 12px;
+            color: var(--text2);
+            line-height: 1.5
+        }
+
+        .strat-card ul {
+            margin: 8px 0 0 18px;
+            list-style: disc
+        }
+
+        .pine-compare {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px
+        }
+
+        .pine-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            transition: border-color .2s
+        }
+
+        .pine-card:hover {
+            border-color: var(--border2)
+        }
+
+        .pine-card h4 {
+            color: #fff;
+            font-size: 14px;
+            margin-bottom: 4px
+        }
+
+        .pine-card .badge {
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 4px;
+            letter-spacing: 1px;
+            display: inline-block;
+            margin-bottom: 10px
+        }
+
+        .pine-card .stats {
+            font-size: 11px;
+            color: var(--text3);
+            margin-bottom: 10px
+        }
+
+        .pine-card p,
+        .pine-card li {
+            font-size: 12px;
+            color: var(--text2);
+            line-height: 1.5
+        }
+
+        .pine-card ul {
+            margin: 6px 0 0 16px;
+            list-style: disc
+        }
+
+        .verdict-box {
+            background: linear-gradient(135deg, rgba(34, 197, 94, 0.08), rgba(6, 182, 212, 0.06));
+            border: 1px solid rgba(34, 197, 94, 0.2);
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 14px
+        }
+
+        .verdict-box h4 {
+            color: var(--green);
+            font-size: 14px;
+            margin-bottom: 6px
+        }
+
+        .verdict-box p {
+            font-size: 13px;
+            color: var(--text);
+            line-height: 1.6
+        }
+
+        .footer {
+            text-align: center;
+            padding: 32px 20px;
+            border-top: 1px solid var(--border);
+            color: var(--text3);
+            font-size: 11px;
+            letter-spacing: 1px
+        }
+
+        .footer a {
+            color: var(--text2)
+        }
+
+        @media(max-width:700px) {
+            .hero h1 {
+                font-size: 22px
+            }
+
+            .kpi-row {
+                grid-template-columns: repeat(3, 1fr)
+            }
+
+            .kpi .value {
+                font-size: 20px
+            }
+
+            .strat-grid,
+            .pine-compare {
+                grid-template-columns: 1fr
+            }
+
+            table {
+                font-size: 11px
+            }
+
+            th,
+            td {
+                padding: 7px 8px
+            }
+        }
+
+        @media(max-width:480px) {
+            .kpi-row {
+                grid-template-columns: repeat(2, 1fr)
+            }
+        }
+
+        .shimmer {
+            background: linear-gradient(90deg, var(--card) 25%, rgba(255, 255, 255, 0.04) 50%, var(--card) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite
+        }
+
+        @keyframes shimmer {
+            0% {
+                background-position: 200% 0
+            }
+
+            100% {
+                background-position: -200% 0
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="hero">
+        <h1>Antigravity <span>ML Predictions</span></h1>
+        <div class="sub">Reverse-engineered 5 years of daily crypto gainers. ML ensemble now predicting live with
+            tracked TP/SL outcomes.</div>
+        <div class="meta">
+            <span><span class="dot live" style="background:var(--green)"></span>Live Tracking</span>
+            <span>Agent: Google Gemini (Antigravity)</span>
+            <span id="lastUpdate">Loading...</span>
+            <span id="modelVer">v1.0</span>
+        </div>
+        <a href="/updates/" class="back">&larr; Back to Updates</a>
+    </div>
+
+    <div class="kpi-row" id="kpiRow">
+        <div class="kpi blue">
+            <div class="label">Active Picks</div>
+            <div class="value" id="kpiActive">&mdash;</div>
+            <div class="detail">max 10 concurrent</div>
+        </div>
+        <div class="kpi purple">
+            <div class="label">Resolved</div>
+            <div class="value" id="kpiResolved">&mdash;</div>
+            <div class="detail" id="kpiResolvedDetail">&mdash;</div>
+        </div>
+        <div class="kpi">
+            <div class="label">Win Rate</div>
+            <div class="value" id="kpiWinRate">&mdash;</div>
+            <div class="detail">TP hits / total</div>
+        </div>
+        <div class="kpi">
+            <div class="label">Total P/L</div>
+            <div class="value" id="kpiPnl">&mdash;</div>
+            <div class="detail">cumulative %</div>
+        </div>
+        <div class="kpi">
+            <div class="label">Profit Factor</div>
+            <div class="value" id="kpiPF">&mdash;</div>
+            <div class="detail">gross win / loss</div>
+        </div>
+        <div class="kpi">
+            <div class="label">Avg Win</div>
+            <div class="value" id="kpiAvgWin">&mdash;</div>
+            <div class="detail" id="kpiAvgLoss">&mdash;</div>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- Active Picks -->
+        <div class="section">
+            <div class="section-title"><span class="icon">&#128225;</span> Active Predictions <span class="count"
+                    id="activeCount">0</span></div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Coin</th>
+                            <th>Score</th>
+                            <th>Entry</th>
+                            <th>TP</th>
+                            <th>SL</th>
+                            <th>Unrealized</th>
+                            <th>Signals</th>
+                            <th>Picked</th>
+                        </tr>
+                    </thead>
+                    <tbody id="activeBody">
+                        <tr>
+                            <td colspan="8" class="shimmer" style="text-align:center;color:var(--text3);height:40px">
+                                Loading live data...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Resolved Picks -->
+        <div class="section">
+            <div class="section-title"><span class="icon">&#128203;</span> Resolved Trade Log <span class="count"
+                    id="resolvedCount">0</span></div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Coin</th>
+                            <th>Outcome</th>
+                            <th>Entry</th>
+                            <th>Exit</th>
+                            <th>P/L %</th>
+                            <th>Score</th>
+                            <th>Picked</th>
+                            <th>Resolved</th>
+                        </tr>
+                    </thead>
+                    <tbody id="resolvedBody">
+                        <tr>
+                            <td colspan="8" style="text-align:center;color:var(--text3);padding:20px">Picks appear here
+                                as they resolve...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Pine Script Modules -->
+        <div class="section">
+            <div class="section-title"><span class="icon">&#128220;</span> Pine Script Modules — Comparison &amp;
+                Trading Recommendation</div>
+            <div class="pine-compare">
+                <!-- Elton Module -->
+                <div class="pine-card" style="border-color:rgba(168,85,247,0.2)">
+                    <h4>&#128640; Elton Pre-Pump Module</h4>
+                    <span class="badge" style="background:var(--purple-bg);color:var(--purple)">STANDALONE
+                        STRATEGY</span>
+                    <div class="stats">420 lines &bull; 20 KB &bull; <code>elton_pre_pump_module.pine</code></div>
+                    <p><strong>Purpose:</strong> Full standalone strategy (#21) for Elton's multi-strategy consensus
+                        engine. Fires as a long signal when the composite Pre-Pump Score exceeds a configurable
+                        sensitivity threshold.</p>
+                    <ul>
+                        <li><strong>5 weighted components:</strong> Volume Accumulation (30%), Volatility Compression
+                            (25%), Momentum Building (20%), Breakout Proximity (15%), OBV Divergence (10%)</li>
+                        <li><strong>TTM Squeeze detection</strong> &mdash; Bollinger inside Keltner channels, counts
+                            squeeze bars</li>
+                        <li><strong>ConnorsRSI</strong> streak analysis for short-term exhaustion</li>
+                        <li><strong>Regime-aware:</strong> Multiplier adjusts score for RANGING (1.15x), QUIET (1.20x),
+                            TRENDING (0.85x), VOLATILE (0.70x)</li>
+                        <li><strong>Built-in dashboard panel</strong> showing all 5 sub-scores + RVOL + regime</li>
+                        <li><strong>TP/SL lines</strong> plotted on chart with 3:1.5 ATR-based risk/reward</li>
+                        <li><strong>Alert system</strong> for TradingView notifications</li>
+                        <li>5-bar signal cooldown to prevent spam</li>
+                        <li>Configurable sensitivity (0.3&ndash;0.95), min RVOL filter</li>
+                    </ul>
+                </div>
+
+                <!-- Kimi Module -->
+                <div class="pine-card" style="border-color:rgba(34,197,94,0.2)">
+                    <h4>&#129302; Kimi Gainer Probability</h4>
+                    <span class="badge" style="background:var(--green-bg);color:var(--green)">INTEGRATION MODULE</span>
+                    <div class="stats">94 lines &bull; 4.8 KB &bull; <code>kimi_gainer_module.pine</code></div>
+                    <p><strong>Purpose:</strong> Lightweight scoring module that plugs into Kimi Claw Pro's existing "Go
+                        Score" multi-factor system. Adds a <code>_kgp_contribution</code> variable to the weighted
+                        average.</p>
+                    <ul>
+                        <li><strong>4 simplified components:</strong> Volume (35%), Squeeze (25%), Momentum (25%),
+                            Structure (15%)</li>
+                        <li>Outputs a single <code>_kgp_score</code> (0&ndash;100) and weighted contribution</li>
+                        <li>Configurable weight in Go Score (default 0.25 = 25%)</li>
+                        <li>Labels only for high-probability setups (&gt;70 score)</li>
+                        <li>No TP/SL, no dashboard, no alerts &mdash; relies on host indicator</li>
+                        <li>OBV divergence detection (accumulation while price flat)</li>
+                        <li>"Quiet accumulation" pattern: RVOL &gt; 1.5x + small candle bodies</li>
+                        <li>Simpler math = faster computation, fewer TradingView resources</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Key Differences Table -->
+            <div class="table-wrap" style="margin-top:14px">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Feature</th>
+                            <th>Elton Pre-Pump</th>
+                            <th>Kimi Gainer Prob</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Type</strong></td>
+                            <td>Full standalone strategy</td>
+                            <td>Scoring module (plug-in)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Components</strong></td>
+                            <td>5 weighted (Vol, Squeeze, Mom, Breakout, Divergence)</td>
+                            <td>4 simplified (Vol, Squeeze, Mom, Structure)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Regime Awareness</strong></td>
+                            <td class="mono" style="color:var(--green)">Yes &mdash; 4 regimes with multipliers</td>
+                            <td class="mono" style="color:var(--red)">No</td>
+                        </tr>
+                        <tr>
+                            <td><strong>TTM Squeeze</strong></td>
+                            <td class="mono" style="color:var(--green)">Full (BB inside KC + bar count)</td>
+                            <td class="mono" style="color:var(--amber)">BBW + ATR percentile only</td>
+                        </tr>
+                        <tr>
+                            <td><strong>ConnorsRSI</strong></td>
+                            <td class="mono" style="color:var(--green)">Yes</td>
+                            <td class="mono" style="color:var(--red)">No</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Dashboard</strong></td>
+                            <td class="mono" style="color:var(--green)">8-row panel with all sub-scores</td>
+                            <td class="mono" style="color:var(--red)">Labels only (&gt;70 score)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>TP/SL Lines</strong></td>
+                            <td class="mono" style="color:var(--green)">Yes (3:1.5 ATR)</td>
+                            <td class="mono" style="color:var(--red)">No (host provides)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Alerts</strong></td>
+                            <td class="mono" style="color:var(--green)">alertcondition()</td>
+                            <td class="mono" style="color:var(--red)">No</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Best For</strong></td>
+                            <td>Standalone crypto scanner / any TradingView chart</td>
+                            <td>Adding gainer detection to existing Kimi Claw Pro</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Trading Verdict -->
+            <div class="verdict-box">
+                <h4>&#9989; Which Module to Use for Live Trading?</h4>
+                <p><strong>Use the Elton Pre-Pump Module</strong> if you're trading on the live market. Here's why:</p>
+                <p style="margin-top:8px">The Elton module is the <strong>complete, self-contained strategy</strong>. It
+                    has regime-aware scoring that adapts to market conditions (boosting signals in quiet/ranging
+                    markets, suppressing in volatile ones), a full TTM Squeeze with bar counting for explosive breakout
+                    timing, ConnorsRSI for mean-reversion confirmation, built-in TP/SL levels, real-time dashboard, and
+                    TradingView alerts. It was designed to <em>stand alone</em> as Strategy #21 in a multi-strategy
+                    ensemble and can be used independently on any chart.</p>
+                <p style="margin-top:8px">The Kimi module is <strong>only useful if you already run Kimi Claw
+                        Pro</strong> and want to integrate gainer probability as an additional scoring factor. It's
+                    deliberately simplified because Kimi already has its own momentum, structure, and health analysis
+                    &mdash; this module just adds the ML-derived pump detection as another weighted input. If you don't
+                    run Kimi, this module does nothing useful on its own.</p>
+                <p style="margin-top:8px;color:var(--amber)"><strong>Bottom line:</strong> For standalone live trading
+                    &rarr; Elton Pre-Pump. For enhancing an existing Kimi setup &rarr; Kimi Gainer Prob. Neither should
+                    be used as the <em>sole</em> reason to enter a trade &mdash; always confirm with price action.</p>
+            </div>
+        </div>
+
+        <!-- Strategy Overview -->
+        <div class="section">
+            <div class="section-title"><span class="icon">&#129504;</span> ML Strategy Architecture</div>
+            <div class="strat-grid">
+                <div class="strat-card">
+                    <h4>&#128202; Volume Accumulation</h4>
+                    <div class="pct" style="color:var(--blue)">30%</div>
+                    <p>RVOL &gt; 2&times; average with small candle bodies = smart money quietly loading before the
+                        move.</p>
+                </div>
+                <div class="strat-card">
+                    <h4>&#128274; Volatility Compression</h4>
+                    <div class="pct" style="color:var(--amber)">25%</div>
+                    <p>ATR below 80% of 50d avg, BB squeeze forming. Tight ranges precede explosive breakouts.</p>
+                </div>
+                <div class="strat-card">
+                    <h4>&#128640; Momentum Building</h4>
+                    <div class="pct" style="color:var(--green)">20%</div>
+                    <p>MACD histogram rising while RSI in 40&ndash;65 sweet spot &mdash; hidden momentum before the
+                        crowd notices.</p>
+                </div>
+                <div class="strat-card">
+                    <h4>&#128165; Breakout Proximity</h4>
+                    <div class="pct" style="color:var(--red)">15%</div>
+                    <p>Price within 2% of 20d high with bullish EMA alignment. Breakout imminent.</p>
+                </div>
+                <div class="strat-card">
+                    <h4>&#128200; OBV Divergence</h4>
+                    <div class="pct" style="color:var(--purple)">10%</div>
+                    <p>OBV accumulating while price flat/falling &mdash; classic institutional accumulation divergence.
+                    </p>
+                </div>
+                <div class="strat-card">
+                    <h4>&#9881;&#65039; Risk Management</h4>
+                    <div class="pct" style="color:var(--cyan)">2.5:1</div>
+                    <p>TP = 2.5&times; ATR proxy, SL = 1&times; ATR. 48h expiry. Max 10 concurrent. Candle H/L for
+                        checks.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Model Info -->
+        <div class="section">
+            <div class="section-title"><span class="icon">&#129302;</span> Model Architecture</div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Component</th>
+                            <th>Detail</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Ensemble</strong></td>
+                            <td>XGBoost + LightGBM + Random Forest + Logistic Regression (soft voting)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Features</strong></td>
+                            <td>139 features: momentum, volume, volatility, price structure, trend, temporal</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Training</strong></td>
+                            <td>100 coins &times; 5 years &times; daily = 182,500 samples. Temporal train/val/test split
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><strong>AUC-ROC</strong></td>
+                            <td class="mono">0.667</td>
+                        </tr>
+                        <tr>
+                            <td><strong>F1 Score</strong></td>
+                            <td class="mono">0.319 (imbalanced: gainers are ~5% of days)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Scoring</strong></td>
+                            <td>Rule-based from ML-discovered patterns: volume ratio, range compression, breakout
+                                proximity, momentum, divergence</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Automation</strong></td>
+                            <td>GitHub Actions every 4h &rarr; CoinGecko &rarr; score &rarr; pick &rarr; TP/SL check
+                                &rarr; commit &rarr; Discord alert</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Pipeline</strong></td>
+                            <td class="mono">data_collector &rarr; feature_engineer &rarr; pattern_analyzer &rarr;
+                                ml_models &rarr; pine_enhancer &rarr; live_predictor</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Discord</strong></td>
+                            <td>Branded "GOOGLE GEMINI &mdash; REVERSE ENGINEERED DAILY TOP GAINERS STRAT" notifications
+                                on every run</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div
+            style="background:var(--red-bg);border:1px solid var(--red-b);border-radius:10px;padding:16px 20px;margin-top:20px;font-size:12px;color:var(--text2)">
+            <strong style="color:var(--red)">&#9888;&#65039; NOT FINANCIAL ADVICE.</strong> Experimental ML
+            paper-trading system for educational purposes. Do not trade based on these predictions. Always do your own
+            research.
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>Antigravity AI &mdash; Crypto Gainer ML v1.0 &mdash; <a href="/updates/">Updates</a> | <a
+                href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/crypto_gainer_ml">GitHub</a>
+        </p>
+        <p style="margin-top:6px">&copy; 2026 findtorontoevents.ca</p>
+    </div>
+
+    <script>
+        const DATA_BASE = '/updates/data/';
+        const FB = {
+            scorecard: { total_picks: 1, tp_hits: 0, sl_hits: 1, expired: 0, win_rate: 0.0, total_pnl_pct: -4.09, avg_pnl_per_pick: -4.09, avg_win_pct: 0, avg_loss_pct: -4.09, profit_factor: 0.0 },
+            active_picks: [
+                { coin: "tensor", symbol: "TNSR", entry: 0.04990075, tp: 0.058879, sl: 0.046309, score: 56, signals: ["HIGH_VOLUME_RATIO", "NEAR_BREAKOUT", "EARLY_MOMENTUM", "REVERSAL_PATTERN", "SMALL_CAP_MOVER"], picked_at: "2026-02-20T14:58:14Z", unrealized_pnl: 0.49 },
+                { coin: "drift-protocol", symbol: "DRIFT", entry: 0.086859, tp: 0.104617, sl: 0.079756, score: 53, signals: ["HIGH_VOLUME_RATIO", "NEAR_BREAKOUT", "MOMENTUM_BUILDING", "SMALL_CAP_MOVER"], picked_at: "2026-02-20T14:58:14Z", unrealized_pnl: 1.4 },
+                { coin: "starknet", symbol: "STRK", entry: 0.04580096, tp: 0.054101, sl: 0.042481, score: 53, signals: ["HIGH_VOLUME_RATIO", "NEAR_BREAKOUT", "MOMENTUM_BUILDING", "REVERSAL_PATTERN"], picked_at: "2026-02-20T15:04:04Z", unrealized_pnl: 0 },
+                { coin: "wormhole", symbol: "W", entry: 0.02002647, tp: 0.022824, sl: 0.018908, score: 50, signals: ["ELEVATED_VOLUME", "AT_24H_HIGH", "MOMENTUM_BUILDING", "SMALL_CAP_MOVER"], picked_at: "2026-02-20T15:04:04Z", unrealized_pnl: 0 },
+                { coin: "near", symbol: "NEAR", entry: 1.037, tp: 1.144685, sl: 0.993926, score: 48, signals: ["ELEVATED_VOLUME", "MODERATE_COMPRESSION", "AT_24H_HIGH", "MOMENTUM_BUILDING"], picked_at: "2026-02-20T15:04:04Z", unrealized_pnl: 0 },
+                { coin: "jito-governance-token", symbol: "JTO", entry: 0.311132, tp: 0.426349, sl: 0.265045, score: 45, signals: ["HIGH_VOLUME_RATIO", "MOMENTUM_BUILDING", "SMALL_CAP_MOVER"], picked_at: "2026-02-20T14:58:14Z", unrealized_pnl: 0.39 },
+                { coin: "binancecoin", symbol: "BNB", entry: 609.19, tp: 651.24, sl: 592.37, score: 43, signals: ["TIGHT_RANGE_SQUEEZE", "AT_24H_HIGH", "EARLY_MOMENTUM", "ATH_RECOVERY_ZONE"], picked_at: "2026-02-20T14:58:14Z", unrealized_pnl: 0.9 },
+                { coin: "filecoin", symbol: "FIL", entry: 0.92022, tp: 0.991137, sl: 0.891853, score: 41, signals: ["ELEVATED_VOLUME", "MODERATE_COMPRESSION", "AT_24H_HIGH", "EARLY_MOMENTUM"], picked_at: "2026-02-20T14:58:14Z", unrealized_pnl: 0.97 },
+                { coin: "floki", symbol: "FLOKI", entry: 3.029e-05, tp: 3.3e-05, sl: 2.9e-05, score: 41, signals: ["ELEVATED_VOLUME", "MODERATE_COMPRESSION", "AT_24H_HIGH", "EARLY_MOMENTUM"], picked_at: "2026-02-20T15:04:04Z", unrealized_pnl: 0 },
+                { coin: "celestia", symbol: "TIA", entry: 0.323946, tp: 0.357721, sl: 0.310436, score: 41, signals: ["ELEVATED_VOLUME", "MODERATE_COMPRESSION", "AT_24H_HIGH", "EARLY_MOMENTUM"], picked_at: "2026-02-20T15:04:04Z", unrealized_pnl: 0 }
+            ],
+            resolved: [{ coin_id: "near", symbol: "NEAR", price: 1.028, gainer_score: 48, signals: ["ELEVATED_VOLUME", "MODERATE_COMPRESSION", "AT_24H_HIGH", "MOMENTUM_BUILDING"], tp_price: 1.133185, sl_price: 0.985926, predicted_at: "2026-02-20T14:58:14Z", outcome: "SL_HIT", exit_price: 0.985926, pnl_pct: -4.09, resolved_at: "2026-02-20T15:04:04Z" }],
+            last_run: "2026-02-20T15:04:04Z", model_version: "v1.0-synthetic"
+        };
+        function fmt(n, d = 2) { return n == null || isNaN(n) ? '—' : Number(n).toFixed(d) }
+        function fmtPrice(n) { if (n == null) return '—'; if (n >= 100) return '$' + n.toFixed(2); if (n >= 1) return '$' + n.toFixed(4); if (n >= 0.001) return '$' + n.toFixed(6); return '$' + n.toExponential(3) }
+        function timeAgo(iso) { if (!iso) return '—'; const d = new Date(iso), s = (Date.now() - d.getTime()) / 1000; if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + 'm ago'; if (s < 86400) return Math.floor(s / 3600) + 'h ago'; return Math.floor(s / 86400) + 'd ago' }
+        function sigCls(s) { if (s.includes('VOLUME') || s.includes('ELEVATED')) return 'vol'; if (s.includes('MOMENTUM') || s.includes('EARLY')) return 'mom'; if (s.includes('BREAKOUT') || s.includes('HIGH')) return 'brk'; if (s.includes('REVERSAL') || s.includes('RECOVERY')) return 'rev'; if (s.includes('SQUEEZE') || s.includes('COMPRESS')) return 'sq'; return 'vol' }
+        function scColor(s) { return s >= 55 ? 'var(--green)' : s >= 45 ? 'var(--amber)' : 'var(--text2)' }
+
+        async function loadData() {
+            let data = null;
+            try { const r = await fetch(DATA_BASE + 'antigravity_ml_performance.json?t=' + Date.now()); if (r.ok) data = await r.json(); } catch (e) { }
+            if (!data) data = { scorecard: FB.scorecard, active_picks: FB.active_picks, last_run: FB.last_run, model_version: FB.model_version };
+            render(data);
+        }
+        function render(d) {
+            const sc = d.scorecard || {}, picks = d.active_picks || [];
+            document.getElementById('lastUpdate').textContent = 'Updated: ' + timeAgo(d.last_run);
+            document.getElementById('modelVer').textContent = d.model_version || 'v1.0';
+            document.getElementById('kpiActive').textContent = picks.length;
+            document.getElementById('kpiResolved').textContent = sc.total_picks || 0;
+            document.getElementById('kpiResolvedDetail').textContent = (sc.tp_hits || 0) + ' TP / ' + (sc.sl_hits || 0) + ' SL / ' + (sc.expired || 0) + ' Exp';
+            const wr = sc.win_rate, wrEl = document.getElementById('kpiWinRate');
+            wrEl.textContent = wr != null ? fmt(wr, 1) + '%' : '—'; wrEl.parentElement.className = 'kpi ' + (wr > 50 ? 'green' : wr > 0 ? 'amber' : '');
+            const pnl = sc.total_pnl_pct, pnlEl = document.getElementById('kpiPnl');
+            pnlEl.textContent = pnl != null ? (pnl >= 0 ? '+' : '') + fmt(pnl) + '%' : '—'; pnlEl.parentElement.className = 'kpi ' + (pnl > 0 ? 'green' : pnl < 0 ? 'red' : '');
+            document.getElementById('kpiPF').textContent = sc.profit_factor != null ? fmt(sc.profit_factor) : '—';
+            document.getElementById('kpiAvgWin').textContent = sc.avg_win_pct ? '+' + fmt(sc.avg_win_pct) + '%' : '—';
+            document.getElementById('kpiAvgLoss').textContent = sc.avg_loss_pct ? 'Avg loss: ' + fmt(sc.avg_loss_pct) + '%' : '—';
+            document.getElementById('activeCount').textContent = picks.length;
+            const ab = document.getElementById('activeBody');
+            if (!picks.length) {
+                ab.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text3);padding:24px">No active picks. Next scan in &lt; 4h.</td></tr>';
+            } else {
+                ab.innerHTML = picks.sort((a, b) => (b.score || 0) - (a.score || 0)).map(p => {
+                    const u = p.unrealized_pnl || 0, cls = u > 0 ? 'pnl-pos' : u < 0 ? 'pnl-neg' : '', sigs = (p.signals || []).map(s => `<span class="signal ${sigCls(s)}">${s.replace(/_/g, ' ')}</span>`).join(''), sc = p.score || 0;
+                    return `<tr><td><strong style="color:#fff">${p.symbol || p.coin}</strong><br><span style="font-size:11px;color:var(--text3)">${p.coin}</span></td><td><span class="mono" style="color:${scColor(sc)}">${sc}</span><div class="score-bar"><div class="score-fill" style="width:${Math.min(100, sc)}%;background:${scColor(sc)}"></div></div></td><td class="mono">${fmtPrice(p.entry)}</td><td class="mono" style="color:var(--green)">${fmtPrice(p.tp)}</td><td class="mono" style="color:var(--red)">${fmtPrice(p.sl)}</td><td class="mono ${cls}">${u >= 0 ? '+' : ''}${fmt(u)}%</td><td>${sigs}</td><td style="color:var(--text3);font-size:11px">${timeAgo(p.picked_at)}</td></tr>`;
+                }).join('');
+            }
+            renderResolved();
+        }
+        async function renderResolved() {
+            let res = FB.resolved;
+            try { const r = await fetch(DATA_BASE + 'antigravity_ml_history.json?t=' + Date.now()); if (r.ok) res = await r.json(); } catch (e) { }
+            document.getElementById('resolvedCount').textContent = res.length;
+            const rb = document.getElementById('resolvedBody');
+            if (!res.length) {
+                rb.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text3);padding:24px">Picks appear here as they resolve (TP/SL/48h expiry).</td></tr>';
+            } else {
+                rb.innerHTML = res.sort((a, b) => new Date(b.resolved_at || 0) - new Date(a.resolved_at || 0)).map(p => {
+                    const oc = p.outcome || '', cls = oc === 'TP_HIT' ? 'tp' : oc === 'SL_HIT' ? 'sl' : 'exp', pnl = p.pnl_pct || 0;
+                    return `<tr><td><strong style="color:#fff">${p.symbol || p.coin_id}</strong></td><td><span class="outcome ${cls}">${oc.replace('_', ' ')}</span></td><td class="mono">${fmtPrice(p.price)}</td><td class="mono">${fmtPrice(p.exit_price)}</td><td class="mono ${pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${pnl >= 0 ? '+' : ''}${fmt(pnl)}%</td><td class="mono" style="color:${scColor(p.gainer_score || 0)}">${p.gainer_score || '—'}</td><td style="color:var(--text3);font-size:11px">${timeAgo(p.predicted_at)}</td><td style="color:var(--text3);font-size:11px">${timeAgo(p.resolved_at)}</td></tr>`;
+                }).join('');
+            }
+        }
+        loadData(); setInterval(loadData, 5 * 60 * 1000);
+    </script>
+</body>
+
+</html>
