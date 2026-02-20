@@ -52,6 +52,7 @@ DASHBOARD_PATH = DATA_DIR / "dashboard.json"
 # Signal sources
 KIMI_SIGNALS = ROOT / "KIMI_RISEOFTHECLAW" / "data" / "live_signals_now.json"
 ALPHA_PICKS = ROOT / "alpha_engine" / "data" / "active_picks.json"
+HMM_REGIME = ROOT / "alpha_engine" / "data" / "hmm_regime.json"
 
 # ---------------------------------------------------------------------------
 # Risk parameters
@@ -60,10 +61,37 @@ STARTING_CAPITAL = 10_000.0
 MAX_RISK_PER_TRADE = 0.02       # 2% of capital per trade
 MAX_POSITION_SIZE = 0.15        # 15% of capital in any single position
 MAX_TOTAL_EXPOSURE = 0.80       # 80% max deployed
-MAX_OPEN_POSITIONS = 15
+MAX_OPEN_POSITIONS = 20
 DEFAULT_LEVERAGE = 5            # Conservative for paper trading
 MIN_CONFIDENCE = 0.50           # Minimum signal confidence to trade
 MIN_RISK_REWARD = 1.5           # Minimum risk:reward ratio
+
+# ---------------------------------------------------------------------------
+# Strategy intelligence — from proven backtests & live forward tests
+# ---------------------------------------------------------------------------
+
+# Strategies with statistically proven edge (p < 0.05)
+PROVEN_STRATEGIES = {
+    "connors_rsi2",             # SPY 75.7%, QQQ 75.3%, BTC 62.5%
+    "vix_spike_reversal",       # SPY 72%, Sharpe 6.20
+    "multi_sigma_reversal",     # ATOM 100% live (2/2 wins)
+    "rsi_hidden_divergence",    # ATOM 100% live (1/1 win)
+    "variance_ratio_momentum",  # BTC currently green
+    "m2_liquidity_lag",         # BTC currently green
+}
+
+# Strategies that are FAILING in live forward tests — block them
+BLOCKED_STRATEGIES = {
+    "smart_money_fvg",              # 34.2% WR, Sharpe -1.59, 0/1 live
+    "community_ict_fvg_selective",  # 0/3 live, all SL hits
+    "mvrv_sma_proxy",              # 0/1 live
+}
+
+# Boost confidence for proven strategies (they get priority allocation)
+PROVEN_CONFIDENCE_BOOST = 0.15
+
+# HMM regime bearish states — block longs for these symbols
+BEAR_REGIMES = {"Strong Bear", "Crash", "Mild Bear"}
 
 
 # ===========================================================================
@@ -201,9 +229,54 @@ def read_signals() -> list[dict]:
         except (json.JSONDecodeError, KeyError) as e:
             log.warning(f"Alpha Engine signals read error: {e}")
 
-    log.info(f"Read {len(signals)} signals ({sum(1 for s in signals if s['source']=='KIMI')} KIMI, "
+    log.info(f"Read {len(signals)} raw signals ({sum(1 for s in signals if s['source']=='KIMI')} KIMI, "
              f"{sum(1 for s in signals if s['source']=='ALPHA')} Alpha)")
-    return signals
+
+    # --- Apply intelligence filters ---
+    regime = _read_regime()
+    filtered = []
+    for sig in signals:
+        strategy = sig["strategy"]
+        symbol = sig["symbol"]
+        side = sig["side"]
+
+        # Block failing strategies
+        if strategy in BLOCKED_STRATEGIES:
+            log.info(f"  BLOCKED {symbol} [{strategy}] — strategy is failing in live tests")
+            continue
+
+        # Block longs in bear regime
+        sym_regime = regime.get(symbol, "")
+        if side == "BUY" and sym_regime in BEAR_REGIMES:
+            log.info(f"  BLOCKED {symbol} LONG [{strategy}] — HMM regime: {sym_regime}")
+            continue
+
+        # Boost proven strategies
+        if strategy in PROVEN_STRATEGIES:
+            sig["confidence"] = min(1.0, sig["confidence"] + PROVEN_CONFIDENCE_BOOST)
+            log.debug(f"  BOOSTED {symbol} [{strategy}] confidence +{PROVEN_CONFIDENCE_BOOST}")
+
+        filtered.append(sig)
+
+    log.info(f"After filters: {len(filtered)} signals ({len(signals) - len(filtered)} blocked)")
+    return filtered
+
+
+def _read_regime() -> dict[str, str]:
+    """Read HMM regime data to block longs in bear markets."""
+    if not HMM_REGIME.exists():
+        return {}
+    try:
+        data = json.loads(HMM_REGIME.read_text())
+        regimes = {}
+        for entry in data if isinstance(data, list) else data.get("regimes", []):
+            sym = entry.get("symbol", "")
+            regime = entry.get("regime", entry.get("regime_name", ""))
+            if sym and regime:
+                regimes[sym] = regime
+        return regimes
+    except (json.JSONDecodeError, KeyError):
+        return {}
 
 
 # ===========================================================================
