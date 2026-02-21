@@ -431,19 +431,19 @@
         <h2 class="section-title">🎯 Active Trading Systems</h2>
         
         <div class="systems-grid">
-            <!-- System 1: Crypto Funding -->
-            <div class="system-card LIVE" data-system="crypto_funding">
+            <!-- System 1: Crypto On-Chain Alpha -->
+            <div class="system-card LIVE" data-system="crypto_onchain">
                 <div class="system-header">
-                    <div class="system-name">Crypto Funding Arbitrage</div>
+                    <div class="system-name">Crypto On-Chain Alpha</div>
                     <div class="system-status LIVE">LIVE</div>
                 </div>
                 <div class="system-meta">
                     <span>Crypto</span>
-                    <span>Sharpe 1.8</span>
+                    <span>On-Chain</span>
                     <span>Real-Time</span>
                 </div>
                 <div class="system-short">
-                    Exploits extreme funding rates on Binance perpetuals. When shorts overwhelm longs (negative funding), price typically reverts upward within 8 hours.
+                    Fundamental on-chain signals: MVRV ratio mean-reversion, M2 liquidity lag correlation, and monthly seasonality patterns. Captures macro-driven crypto moves before they hit price.
                 </div>
                 <div class="system-stats">
                     <div class="stat">
@@ -459,37 +459,27 @@
                         <div class="stat-label">P&L</div>
                     </div>
                 </div>
-                <button class="expand-btn" onclick="toggleExplanation('crypto-funding-exp')">Learn More</button>
-                <div id="crypto-funding-exp" class="long-explanation">
+                <button class="expand-btn" onclick="toggleExplanation('crypto-onchain-exp')">Learn More</button>
+                <div id="crypto-onchain-exp" class="long-explanation">
                     <h4>The Strategy</h4>
-                    <p>Perpetual futures on Binance charge funding every 8 hours. When funding goes extreme (typically >0.1% or <-0.1%), it indicates massive positioning imbalance. Retail traders are overleveraged on one side, creating a predictable reversion.</p>
+                    <p>Uses on-chain and macro fundamentals — MVRV ratio (Market Value vs Realized Value), M2 money supply lag correlation, and monthly seasonality — to identify crypto that is fundamentally undervalued relative to on-chain activity.</p>
                     
                     <h4>Why It Works</h4>
                     <ul>
-                        <li><strong>Behavioral edge:</strong> Retail FOMO creates predictable extremes</li>
-                        <li><strong>Time decay:</strong> Funding payments force position unwinds</li>
-                        <li><strong>Mean reversion:</strong> Extreme readings revert 70%+ of the time</li>
-                    </ul>
-                    
-                    <h4>Entry Criteria</h4>
-                    <ul>
-                        <li>Funding rate < -0.1% → LONG signal</li>
-                        <li>Funding rate > +0.1% → SHORT signal</li>
-                        <li>Major coins only (BTC, ETH, SOL, AVAX, DOGE, XRP)</li>
+                        <li><strong>MVRV SMA Proxy:</strong> When market value dips below realized value, coins are historically undervalued</li>
+                        <li><strong>M2 Liquidity Lag:</strong> Global money supply expansion leads crypto rallies by 2-3 months</li>
+                        <li><strong>Monthly Seasonality:</strong> Crypto exhibits strong calendar effects (Jan/Oct historically bullish)</li>
                     </ul>
                     
                     <h4>Risk Management</h4>
                     <ul>
-                        <li>Stop: 5% from entry</li>
-                        <li>Target: 2-3% mean reversion</li>
-                        <li>Hold: Maximum 8 hours (next funding)</li>
+                        <li>Stop: Based on ATR volatility bands</li>
+                        <li>Target: Mean reversion to on-chain fair value</li>
+                        <li>Hold: 1-14 days typical</li>
                     </ul>
                     
-                    <h4>Why Institutions Ignore It</h4>
-                    <p>$1M capacity is meaningless to Renaissance. Requires 24/7 monitoring. Too small for their infrastructure costs.</p>
-                    
                     <h4>Forward Test Validation</h4>
-                    <p>Currently in 24-72 hour forward test. All signals logged with SHA-256 hashes for audit trail. No backtests - only forward performance counts.</p>
+                    <p>All signals logged with full audit trail. No backtests — only forward performance counts.</p>
                 </div>
             </div>
 
@@ -555,19 +545,19 @@
                 </div>
             </div>
 
-            <!-- System 3: Connors RSI-2 -->
-            <div class="system-card LIVE" data-system="connors_rsi2">
+            <!-- System 3: Stock Forward Test -->
+            <div class="system-card LIVE" data-system="stock_competition">
                 <div class="system-header">
-                    <div class="system-name">Connors RSI-2 Mean Reversion</div>
+                    <div class="system-name">Stock Competition Forward Test</div>
                     <div class="system-status LIVE">LIVE</div>
                 </div>
                 <div class="system-meta">
                     <span>Equity</span>
-                    <span>75.7% WR</span>
-                    <span>Proven</span>
+                    <span>Multi-Strategy</span>
+                    <span>Forward Test</span>
                 </div>
                 <div class="system-short">
-                    Larry Connors' legendary mean reversion strategy. Buys SPY/QQQ when RSI(2) drops below 5 while price remains above 200-day SMA. Published 73-76% WR over 25 years.
+                    Multi-strategy stock competition across mean-reversion, momentum, and fundamental approaches. 50+ forward-tested picks tracked with full P&L audit trail.
                 </div>
                 <div class="system-stats">
                     <div class="stat">
@@ -583,53 +573,44 @@
                         <div class="stat-label">P&L</div>
                     </div>
                 </div>
-                <button class="expand-btn" onclick="toggleExplanation('connors-rsi2-exp')">Learn More</button>
-                <div id="connors-rsi2-exp" class="long-explanation">
+                <button class="expand-btn" onclick="toggleExplanation('stock-competition-exp')">Learn More</button>
+                <div id="stock-competition-exp" class="long-explanation">
                     <h4>The Strategy</h4>
-                    <p>Larry Connors published this strategy in 2008. It exploits short-term oversold conditions in trending markets. The 2-period RSI is hyper-sensitive, creating frequent but high-probability entries.</p>
+                    <p>Multiple stock-picking strategies compete head-to-head in real-time forward testing. Includes Connors RSI-2, sector momentum, fundamental value, and technical breakout approaches.</p>
                     
-                    <h4>Our 5-Year Backtest (2021-2026)</h4>
+                    <h4>Key Features</h4>
                     <ul>
-                        <li><strong>SPY:</strong> 74 trades, 75.7% WR, Sharpe 4.84, p=6×10⁻⁶</li>
-                        <li><strong>QQQ:</strong> 73 trades, 75.3% WR, Sharpe 6.55, p=8×10⁻⁶</li>
-                        <li>Matches published results from 1993-2008</li>
-                    </ul>
-                    
-                    <h4>Entry Criteria</h4>
-                    <ul>
-                        <li>RSI(2) < 5 (extreme oversold)</li>
-                        <li>Price > 200-day SMA (trend filter)</li>
-                        <li>Exit when RSI(2) > 65</li>
+                        <li><strong>Multi-strategy:</strong> 5+ strategies competing simultaneously</li>
+                        <li><strong>Real picks:</strong> All entries logged at time of signal</li>
+                        <li><strong>Full tracking:</strong> TP/SL monitored with automatic resolution</li>
+                        <li><strong>Transparent:</strong> Wins AND losses tracked — no cherry-picking</li>
                     </ul>
                     
                     <h4>Risk Management</h4>
                     <ul>
-                        <li>Stop: 3% hard stop</li>
-                        <li>Target: RSI(2) > 65 (typically 2-4 days)</li>
-                        <li>Position: 10% of equity max</li>
+                        <li>Position size: 2-5% per trade</li>
+                        <li>Stop loss: Strategy-dependent (2-5%)</li>
+                        <li>Take profit: Based on ATR multiples</li>
                     </ul>
                     
-                    <h4>Why Institutions Ignore It</h4>
-                    <p>Requires holding through drawdowns. Short-term strategy doesn't fit their quarter-by-quarter performance reporting. Too boring for PMs.</p>
-                    
-                    <h4>Academic Validation</h4>
-                    <p>Published in "Short-Term Trading Strategies That Work" (2008). Independently verified by multiple quant firms. Most reliable mean reversion signal in equity markets.</p>
+                    <h4>Forward Test Status</h4>
+                    <p>Actively tracking 40+ open positions with real-time P&L. Worst strategies will be eliminated; best will be scaled.</p>
                 </div>
             </div>
 
-            <!-- System 4: VIX Spike -->
-            <div class="system-card LIVE" data-system="vix_spike">
+            <!-- System 4: Meme & Smart Money -->
+            <div class="system-card LIVE" data-system="meme_smart">
                 <div class="system-header">
-                    <div class="system-name">VIX Spike Reversal</div>
+                    <div class="system-name">Meme & Smart Money</div>
                     <div class="system-status LIVE">LIVE</div>
                 </div>
                 <div class="system-meta">
-                    <span>Equity</span>
-                    <span>72% WR</span>
-                    <span>Proven</span>
+                    <span>Meme/Crypto</span>
+                    <span>ICT/FVG</span>
+                    <span>Real-Time</span>
                 </div>
                 <div class="system-short">
-                    Buys SPY when VIX spikes above 20 AND exceeds 1.5x its 20-day moving average. Fear peaks are systematically followed by mean reversion.
+                    Smart Money Concept (SMC) and Fair Value Gap (FVG) detection on meme and high-volatility crypto tokens. Captures institutional order flow footprints in retail-dominated markets.
                 </div>
                 <div class="system-stats">
                     <div class="stat">
@@ -645,59 +626,43 @@
                         <div class="stat-label">P&L</div>
                     </div>
                 </div>
-                <button class="expand-btn" onclick="toggleExplanation('vix-spike-exp')">Learn More</button>
-                <div id="vix-spike-exp" class="long-explanation">
+                <button class="expand-btn" onclick="toggleExplanation('meme-smart-exp')">Learn More</button>
+                <div id="meme-smart-exp" class="long-explanation">
                     <h4>The Strategy</h4>
-                    <p>VIX measures expected market volatility. When VIX spikes >50% above its recent average, it indicates panic. Panic is systematically overdone. Buying SPY during VIX spikes captures the fear premium.</p>
+                    <p>Identifies Smart Money footprints using ICT (Inner Circle Trader) concepts: Fair Value Gaps, Order Blocks, and Liquidity Sweeps. Applied to meme tokens and high-volatility crypto where institutional flow creates exploitable patterns.</p>
                     
-                    <h4>Our 10-Year Backtest (2014-2024)</h4>
+                    <h4>Why It Works</h4>
                     <ul>
-                        <li>25 VIX spike events</li>
-                        <li>72% win rate</li>
-                        <li>Sharpe ratio: 6.20</li>
-                        <li>p-value: 0.022 (statistically significant)</li>
-                        <li>Average return: +3.2% per trade</li>
-                    </ul>
-                    
-                    <h4>Entry Criteria</h4>
-                    <ul>
-                        <li>VIX > 20 (elevated fear)</li>
-                        <li>VIX > 1.5 × 20-day MA (spike)</li>
-                        <li>Buy SPY at market close</li>
+                        <li><strong>Smart Money FVG:</strong> Institutional orders leave gaps that price revisits</li>
+                        <li><strong>ICT Selective:</strong> Only trades high-probability setups with volume confirmation</li>
+                        <li><strong>Meme edge:</strong> Retail-dominated tokens amplify smart money signals</li>
                     </ul>
                     
                     <h4>Risk Management</h4>
                     <ul>
-                        <li>Stop: 5% from entry</li>
-                        <li>Target: 5% gain</li>
-                        <li>Hold: 5-10 days typical</li>
+                        <li>Stop: Below order block / FVG low</li>
+                        <li>Target: Opposing liquidity pool</li>
+                        <li>Hold: Hours to 3 days</li>
                     </ul>
                     
-                    <h4>Why Institutions Ignore It</h4>
-                    <p>Requires buying when everyone is panicking. Career risk for PMs. "Don't catch a falling knife" institutional bias.</p>
-                    
-                    <h4>Famous Examples</h4>
-                    <ul>
-                        <li>March 2020 COVID crash: +15% in 3 days</li>
-                        <li>August 2015 China devaluation: +8% in 5 days</li>
-                        <li>February 2018 vol-pocalypse: +5% in 3 days</li>
-                    </ul>
+                    <h4>Forward Test Validation</h4>
+                    <p>All signals from the Alpha Engine logged with full audit trail. Meme picks carry extra risk but also outsized reward potential.</p>
                 </div>
             </div>
 
-            <!-- System 5: BTC-ETH Pairs -->
-            <div class="system-card LIVE" data-system="btc_eth_pairs">
+            <!-- System 5: Crypto Technical Alpha -->
+            <div class="system-card LIVE" data-system="crypto_technical">
                 <div class="system-header">
-                    <div class="system-name">BTC-ETH Pairs Trading</div>
+                    <div class="system-name">Crypto Technical Alpha</div>
                     <div class="system-status LIVE">LIVE</div>
                 </div>
                 <div class="system-meta">
                     <span>Crypto</span>
-                    <span>Sharpe 4.99</span>
-                    <span>Proven</span>
+                    <span>Statistical</span>
+                    <span>Real-Time</span>
                 </div>
                 <div class="system-short">
-                    Statistical arbitrage between BTC and ETH. When their price ratio diverges >2 standard deviations from mean, trade the mean reversion. +396% total return over 5 years.
+                    Statistical and technical crypto strategies: Hurst exponent regime detection, variance ratio momentum, double top/bottom pattern detection, and MACD divergence signals.
                 </div>
                 <div class="system-stats">
                     <div class="stat">
@@ -713,41 +678,28 @@
                         <div class="stat-label">P&L</div>
                     </div>
                 </div>
-                <button class="expand-btn" onclick="toggleExplanation('btc-eth-pairs-exp')">Learn More</button>
-                <div id="btc-eth-pairs-exp" class="long-explanation">
+                <button class="expand-btn" onclick="toggleExplanation('crypto-technical-exp')">Learn More</button>
+                <div id="crypto-technical-exp" class="long-explanation">
                     <h4>The Strategy</h4>
-                    <p>BTC and ETH are cointegrated - they move together long-term but diverge short-term. When the ratio hits extremes, it reliably mean-reverts. This is market-neutral (profits regardless of crypto direction).</p>
+                    <p>Uses advanced statistical methods to identify crypto trading opportunities: Hurst exponent for regime classification (trending vs mean-reverting), variance ratio tests for momentum persistence, and classical pattern detection.</p>
                     
-                    <h4>Our 5-Year Backtest (2021-2026)</h4>
+                    <h4>Key Components</h4>
                     <ul>
-                        <li>123 trades</li>
-                        <li>57.7% win rate</li>
-                        <li>Sharpe ratio: 4.99</li>
-                        <li>Total return: +396.7%</li>
-                        <li>Profit factor: 2.56</li>
-                    </ul>
-                    
-                    <h4>Entry Criteria</h4>
-                    <ul>
-                        <li>Calculate BTC/ETH ratio</li>
-                        <li>20-day mean and standard deviation</li>
-                        <li>Z-score > +2 → Short BTC, Long ETH</li>
-                        <li>Z-score < -2 → Long BTC, Short ETH</li>
-                        <li>Exit when ratio returns to mean</li>
+                        <li><strong>Hurst Regime Adaptive:</strong> H>0.5 = trending (momentum), H&lt;0.5 = mean-reverting (fade)</li>
+                        <li><strong>Variance Ratio Momentum:</strong> Detects persistent directional moves vs random walk</li>
+                        <li><strong>Double Top/Bottom:</strong> Classical reversal patterns with volume confirmation</li>
+                        <li><strong>MACD Divergence:</strong> Price/momentum divergence signals trend exhaustion</li>
                     </ul>
                     
                     <h4>Risk Management</h4>
                     <ul>
-                        <li>Stop: Z-score exceeds 3.5</li>
-                        <li>Target: Ratio returns to 20-day MA</li>
-                        <li>Hold: 3-15 days typical</li>
+                        <li>Stop: ATR-based dynamic stops</li>
+                        <li>Target: Regime-dependent (trend-follow vs mean-revert)</li>
+                        <li>Hold: Hours to 7 days</li>
                     </ul>
                     
-                    <h4>Why Institutions Ignore It</h4>
-                    <p>Requires shorting crypto (hard for institutions). Small capacity. Correlation breakdown risk during crypto crashes.</p>
-                    
                     <h4>Academic Basis</h4>
-                    <p>Pairs trading is one of the most documented arbitrage strategies in academic literature. Gatev, Goetzmann, and Rouwenhorst (2006) showed pairs trading works across all asset classes. Crypto pairs exhibit even stronger mean reversion due to retail dominance.</p>
+                    <p>Hurst exponent (Mandelbrot, 1968), Variance Ratio test (Lo & MacKinlay, 1988). These are well-established statistical tools repurposed for crypto markets where retail dominance amplifies predictable patterns.</p>
                 </div>
             </div>
 
@@ -1229,24 +1181,30 @@
                 pnlEl.textContent = openPicks.length > 0 ? (totalPnl >= 0 ? '+' : '') + totalPnl.toFixed(2) + '%' : '--';
                 pnlEl.style.color = totalPnl >= 0 ? '#22c55e' : '#ef4444';
 
-                // Map strategies to system cards
-                const fundingStrats = ['funding_rate_carry','funding_rate_arbitrage','oi_funding_squeeze','funding_rate'];
-                const rsiStrats = ['connors_rsi2','connors_rsi2_crypto','rsi_hidden_divergence','rsi'];
-                const vixStrats = ['vix_spike_reversal','fear_greed_extreme','fear_greed'];
+                // Map strategies to system cards based on actual Alpha Engine strategy names
+                const onchainStrats = ['mvrv_sma_proxy','m2_liquidity_lag','monthly_seasonality'];
+                const technicalStrats = ['hurst_regime_adaptive','variance_ratio_momentum','double_top_bottom_detector','spike_macd_divergence'];
+                const smartMoneyStrats = ['smart_money_fvg','community_ict_fvg_selective'];
 
                 const systems = {
-                    crypto_funding: cryptoPicks.filter(p => fundingStrats.some(s => (p.strategy||'').includes(s))),
+                    crypto_onchain: cryptoPicks.filter(p => onchainStrats.some(s => (p.strategy||'').includes(s))),
                     forex_momentum: forexPicks,
-                    connors_rsi2: allPicks.filter(p => rsiStrats.some(s => (p.strategy||'').includes(s))),
-                    vix_spike: allPicks.filter(p => vixStrats.some(s => (p.strategy||'').includes(s))),
-                    btc_eth_pairs: cryptoPicks.filter(p => !fundingStrats.some(s => (p.strategy||'').includes(s))),
+                    stock_competition: fwdPicks,
+                    meme_smart: [...memePicks, ...allPicks.filter(p => smartMoneyStrats.some(s => (p.strategy||'').includes(s)))],
+                    crypto_technical: cryptoPicks.filter(p => technicalStrats.some(s => (p.strategy||'').includes(s))),
                 };
 
                 for (const [id, picks] of Object.entries(systems)) {
                     const card = document.querySelector(`.system-card[data-system="${id}"]`);
                     if (!card) continue;
-                    const w = picks.filter(p => (p.unrealized_pnl_pct || 0) > 0);
-                    const pnl = picks.reduce((s, p) => s + (p.unrealized_pnl_pct || 0), 0);
+                    let w, pnl;
+                    if (id === 'stock_competition') {
+                        w = picks.filter(p => p.status === 'WON' || (p.unrealized_pnl_pct || p.pnl_pct || 0) > 0);
+                        pnl = picks.reduce((s, p) => s + (p.unrealized_pnl_pct || p.pnl_pct || 0), 0);
+                    } else {
+                        w = picks.filter(p => (p.unrealized_pnl_pct || 0) > 0);
+                        pnl = picks.reduce((s, p) => s + (p.unrealized_pnl_pct || 0), 0);
+                    }
                     const sig = card.querySelector('[data-stat="signals"]');
                     const win = card.querySelector('[data-stat="wins"]');
                     const pl = card.querySelector('[data-stat="pnl"]');
