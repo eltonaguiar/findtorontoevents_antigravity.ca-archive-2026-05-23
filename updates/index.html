@@ -403,6 +403,7 @@
         padding: 3px 10px;
       }
     }
+
     /* Side Panel — Dashboard Drawer */
     .dash-trigger {
       position: fixed;
@@ -420,20 +421,30 @@
       font-weight: 600;
       letter-spacing: 2px;
       z-index: 1001;
-      box-shadow: -2px 0 12px rgba(168,85,247,0.3);
+      box-shadow: -2px 0 12px rgba(168, 85, 247, 0.3);
       transition: background 0.2s, padding 0.2s;
     }
-    .dash-trigger:hover { background: linear-gradient(180deg, #c084fc, #818cf8); padding: 20px 12px; }
-    .dash-trigger.open { right: 420px; }
+
+    .dash-trigger:hover {
+      background: linear-gradient(180deg, #c084fc, #818cf8);
+      padding: 20px 12px;
+    }
+
+    .dash-trigger.open {
+      right: 420px;
+    }
 
     .dash-overlay {
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(0,0,0,0.5);
+      background: rgba(0, 0, 0, 0.5);
       z-index: 1002;
     }
-    .dash-overlay.open { display: block; }
+
+    .dash-overlay.open {
+      display: block;
+    }
 
     .dash-panel {
       position: fixed;
@@ -442,13 +453,16 @@
       width: 420px;
       height: 100vh;
       background: #0e0e1a;
-      border-left: 1px solid rgba(168,85,247,0.3);
+      border-left: 1px solid rgba(168, 85, 247, 0.3);
       z-index: 1003;
       overflow-y: auto;
       transition: right 0.3s ease;
       padding: 24px 20px;
     }
-    .dash-panel.open { right: 0; }
+
+    .dash-panel.open {
+      right: 0;
+    }
 
     .dash-panel h3 {
       color: #a855f7;
@@ -457,18 +471,33 @@
       text-transform: uppercase;
       margin-bottom: 20px;
       padding-bottom: 10px;
-      border-bottom: 1px solid rgba(168,85,247,0.2);
+      border-bottom: 1px solid rgba(168, 85, 247, 0.2);
     }
+
     .dash-panel .dash-card {
-      border: 1px solid rgba(255,255,255,0.08);
+      border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 10px;
       padding: 16px;
       margin-bottom: 16px;
       transition: border-color 0.2s;
     }
-    .dash-card:hover { border-color: rgba(168,85,247,0.4); }
-    .dash-card h4 { font-size: 14px; margin-bottom: 6px; }
-    .dash-card p { font-size: 12px; color: #889; margin-bottom: 10px; line-height: 1.5; }
+
+    .dash-card:hover {
+      border-color: rgba(168, 85, 247, 0.4);
+    }
+
+    .dash-card h4 {
+      font-size: 14px;
+      margin-bottom: 6px;
+    }
+
+    .dash-card p {
+      font-size: 12px;
+      color: #889;
+      margin-bottom: 10px;
+      line-height: 1.5;
+    }
+
     .dash-card a.dash-btn {
       display: inline-block;
       padding: 6px 14px;
@@ -478,7 +507,11 @@
       text-decoration: none;
       transition: opacity 0.2s;
     }
-    .dash-card a.dash-btn:hover { opacity: 0.85; }
+
+    .dash-card a.dash-btn:hover {
+      opacity: 0.85;
+    }
+
     .dash-close {
       position: absolute;
       top: 16px;
@@ -489,11 +522,20 @@
       font-size: 22px;
       cursor: pointer;
     }
-    .dash-close:hover { color: #fff; }
+
+    .dash-close:hover {
+      color: #fff;
+    }
 
     @media (max-width: 600px) {
-      .dash-panel { width: 100vw; right: -100vw; }
-      .dash-trigger.open { right: calc(100vw); }
+      .dash-panel {
+        width: 100vw;
+        right: -100vw;
+      }
+
+      .dash-trigger.open {
+        right: calc(100vw);
+      }
     }
   </style>
 </head>
@@ -551,32 +593,51 @@
       <div class="dash-card" style="border-color: rgba(168,85,247,0.25);">
         <h4 style="color: #a855f7;">Live Trading Dashboard</h4>
         <p>Real-time forward testing across 7 systems. Full audit trail. No backtests.<br>
-        <span style="color:#556; font-size:11px;">Crypto Funding &bull; Forex Momentum &bull; Connors RSI-2 &bull; VIX Spike &bull; BTC-ETH Pairs &bull; Earnings Vol &bull; WSB Sentiment</span></p>
-        <a href="/unified-dashboard.html" class="dash-btn" style="background:rgba(168,85,247,0.2); border:1px solid rgba(168,85,247,0.4); color:#a855f7;">View Dashboard &rarr;</a>
+          <span style="color:#556; font-size:11px;">Crypto Funding &bull; Forex Momentum &bull; Connors RSI-2 &bull; VIX
+            Spike &bull; BTC-ETH Pairs &bull; Earnings Vol &bull; WSB Sentiment</span>
+        </p>
+        <a href="/unified-dashboard.html" class="dash-btn"
+          style="background:rgba(168,85,247,0.2); border:1px solid rgba(168,85,247,0.4); color:#a855f7;">View Dashboard
+          &rarr;</a>
       </div>
 
       <!-- 2. Antigravity ML -->
       <div class="dash-card" style="border-color: rgba(6,182,212,0.25);">
         <h4 style="color: #06b6d4;">ANTIGRAVITY &mdash; ML Crypto Gainer Predictor</h4>
-        <p>ML ensemble reverse-engineered 5 years of daily crypto gainer patterns. 182,500 data points. 30 pre-pump precursors. <strong style="color:#ef4444;">Currently 0% win rate &mdash; Paper Trade Only.</strong><br>
-        <span style="color:#556; font-size:11px;">Agent: Google Gemini &bull; 139 Features &bull; XGBoost + LightGBM + RF &bull; Discord Alerts</span></p>
-        <a href="/updates/antigravity-ml-gainer.html" class="dash-btn" style="background:rgba(6,182,212,0.2); border:1px solid rgba(6,182,212,0.4); color:#06b6d4;">View Transparency Dashboard &rarr;</a>
+        <p>ML ensemble reverse-engineered 5 years of daily crypto gainer patterns. 182,500 data points. 30 pre-pump
+          precursors. <strong style="color:#ef4444;">Currently 0% win rate &mdash; Paper Trade Only.</strong><br>
+          <span style="color:#556; font-size:11px;">Agent: Google Gemini &bull; 139 Features &bull; XGBoost + LightGBM +
+            RF &bull; Discord Alerts</span>
+        </p>
+        <a href="/updates/antigravity-ml-gainer.html" class="dash-btn"
+          style="background:rgba(6,182,212,0.2); border:1px solid rgba(6,182,212,0.4); color:#06b6d4;">View Transparency
+          Dashboard &rarr;</a>
       </div>
 
       <!-- 3. Claude Opus Audit -->
       <div class="dash-card" style="border-color: rgba(168,85,247,0.25);">
         <h4 style="color: #a855f7;">Claude Opus 4.6 System Audit</h4>
-        <p>Every math concept in Kimi Claw Pine Script explained like you're 10, with stock market analogies and crypto stats models. Full tier rankings &amp; p-value assessment.<br>
-        <span style="color:#556; font-size:11px;">Z-Score &bull; KAMA &bull; Bollinger &bull; VPIN &bull; Kelly &bull; Hurst &bull; TTM Squeeze &bull; Cointegration &bull; CVD &bull; RSI-2 &bull; Fama-French</span></p>
-        <a href="/updates/claude-opus-audit-2026-02-20.html" class="dash-btn" style="background:rgba(168,85,247,0.2); border:1px solid rgba(168,85,247,0.4); color:#a855f7;">Read Audit &rarr;</a>
+        <p>Every math concept in Kimi Claw Pine Script explained like you're 10, with stock market analogies and crypto
+          stats models. Full tier rankings &amp; p-value assessment.<br>
+          <span style="color:#556; font-size:11px;">Z-Score &bull; KAMA &bull; Bollinger &bull; VPIN &bull; Kelly &bull;
+            Hurst &bull; TTM Squeeze &bull; Cointegration &bull; CVD &bull; RSI-2 &bull; Fama-French</span>
+        </p>
+        <a href="/updates/claude-opus-audit-2026-02-20.html" class="dash-btn"
+          style="background:rgba(168,85,247,0.2); border:1px solid rgba(168,85,247,0.4); color:#a855f7;">Read Audit
+          &rarr;</a>
       </div>
 
       <!-- 4. Strategy Enhancement Plan -->
       <div class="dash-card" style="border-color: rgba(239,68,68,0.25);">
         <h4 style="color: #ef4444;">Strategy Enhancement Plan &mdash; Grade: C+</h4>
-        <p>0 wins / 54 live predictions. Backtests overstate by 2&ndash;3x. 78% of strategies fail forward testing. Funding Rate Arb = hidden gem (0.92 BT/FT correlation).<br>
-        <span style="color:#556; font-size:11px;">Claude Opus 4.6 &bull; 17 Math Principles &bull; Tier Rankings &bull; 4-Phase Roadmap</span></p>
-        <a href="/updates/strategy-enhancement-plan-2026-02-20.html" class="dash-btn" style="background:rgba(239,68,68,0.2); border:1px solid rgba(239,68,68,0.4); color:#ef4444;">View Plan &rarr;</a>
+        <p>0 wins / 54 live predictions. Backtests overstate by 2&ndash;3x. 78% of strategies fail forward testing.
+          Funding Rate Arb = hidden gem (0.92 BT/FT correlation).<br>
+          <span style="color:#556; font-size:11px;">Claude Opus 4.6 &bull; 17 Math Principles &bull; Tier Rankings
+            &bull; 4-Phase Roadmap</span>
+        </p>
+        <a href="/updates/strategy-enhancement-plan-2026-02-20.html" class="dash-btn"
+          style="background:rgba(239,68,68,0.2); border:1px solid rgba(239,68,68,0.4); color:#ef4444;">View Plan
+          &rarr;</a>
       </div>
     </div>
 
@@ -585,8 +646,7 @@
     <!-- Feb 21, 2026 — Simpleton v0.01 Multi-Agent Showcase -->
     <div class="update-entry" style="--dot-color: #f59e0b;"
       data-tags="simpleton,multi-agent,stepfun,grok,kimi,cursor,claude,antigravity,pine-script,strategy,backtesting,crypto"
-      data-category="trading,tools,all-engines"
-      data-types="feature,improvement">
+      data-category="trading,tools,all-engines" data-types="feature,improvement">
       <div class="update-date">Feb 21, 2026</div>
       <div class="update-title">
         <span class="badge badge-feature">Major</span>
@@ -594,7 +654,10 @@
       </div>
       <div class="update-body">
         <h4>The Simpleton Experiment: One Brief, Six AI Agents</h4>
-        <p>We gave the same task to 6 different AI agents: <em>"Build a TradingView Pine Script v6 strategy called Simpleton v0.01 with buy/sell signals, strength levels, TP/SL, non-repainting, multiple strategies, auto-detect, mix &amp; match, backtester, and performance tables."</em> Here&rsquo;s what each agent produced:</p>
+        <p>We gave the same task to 6 different AI agents: <em>"Build a TradingView Pine Script v6 strategy called
+            Simpleton v0.01 with buy/sell signals, strength levels, TP/SL, non-repainting, multiple strategies,
+            auto-detect, mix &amp; match, backtester, and performance tables."</em> Here&rsquo;s what each agent
+          produced:</p>
 
         <h4>Agent Comparison Matrix</h4>
         <table style="width:100%; font-size:12px; border-collapse:collapse; margin:10px 0;">
@@ -651,23 +714,28 @@
 
         <h4>All Files by Agent</h4>
 
-        <p><strong style="color:#2563eb;">STEPFUN</strong> (5 strategies: RSI-2, SuperTrend, MACD, Triple EMA, Multi-Indicator)</p>
+        <p><strong style="color:#2563eb;">STEPFUN</strong> (5 strategies: RSI-2, SuperTrend, MACD, Triple EMA,
+          Multi-Indicator)</p>
         <ul style="font-size:12px;">
           <li><code>pine_scripts/Simpletonv0.01_STEPFUN.pine</code> &mdash; Strategy (447 lines)</li>
-          <li><code>pine_scripts/Simpletonv0.01_STEPFUN_Indicator.pine</code> &mdash; Indicator companion (323 lines)</li>
+          <li><code>pine_scripts/Simpletonv0.01_STEPFUN_Indicator.pine</code> &mdash; Indicator companion (323 lines)
+          </li>
           <li><code>STEPFUN_Documentation.html</code> &mdash; Full documentation page</li>
           <li><code>test_stepfun_system.py</code> &mdash; Python test suite</li>
           <li><code>DEPLOYMENT_PACKAGE/STEPFUN_DEPLOYMENT_GUIDE.md</code> &mdash; Deployment guide</li>
         </ul>
 
-        <p><strong style="color:#764ba2;">GROK</strong> (7 strategies: CUSUM Triple Barrier, RSI5 Momentum, Mean Reversion, Bollinger Squeeze, Triple EMA, Ichimoku Cloud, Multi-Strategy)</p>
+        <p><strong style="color:#764ba2;">GROK</strong> (7 strategies: CUSUM Triple Barrier, RSI5 Momentum, Mean
+          Reversion, Bollinger Squeeze, Triple EMA, Ichimoku Cloud, Multi-Strategy)</p>
         <ul style="font-size:12px;">
           <li><code>pine_scripts/Simpletonv0.01_GROK.pine</code> &mdash; Strategy (650 lines)</li>
           <li><code>Simpletonv0.01_GROK_Documentation.html</code> &mdash; Full documentation</li>
-          <li><code>updates/simpleton-grok-v0-01-quickstart.html</code> &mdash; <a href="/updates/simpleton-grok-v0-01-quickstart.html">Quick Start Guide</a></li>
+          <li><code>updates/simpleton-grok-v0-01-quickstart.html</code> &mdash; <a
+              href="simpleton-grok-v0-01-quickstart.html">Quick Start Guide</a></li>
         </ul>
 
-        <p><strong style="color:#00d4ff;">KIMI</strong> (6 strategies: RSI-2, SuperTrend, MACD, Triple EMA, Bollinger Bands, Multi-Indicator)</p>
+        <p><strong style="color:#00d4ff;">KIMI</strong> (6 strategies: RSI-2, SuperTrend, MACD, Triple EMA, Bollinger
+          Bands, Multi-Indicator)</p>
         <ul style="font-size:12px;">
           <li><code>Simpletonv0.01_KIMI.pine</code> &mdash; Strategy (358 lines)</li>
           <li><code>SimpletonSignals_KIMI.pine</code> &mdash; Signal indicator</li>
@@ -677,13 +745,16 @@
           <li><code>simpleton_backtest.py</code> &mdash; Python backtester</li>
         </ul>
 
-        <p><strong style="color:#00D4FF;">CURSOR</strong> (13 strategies: Connors RSI-2, Z-Score MR, EMA+RSI, MACD+RSI, Bollinger Squeeze, VWAP, Supertrend, Ichimoku, HMA, SFP, Liquidity Sweep, Consensus, Auto-Detect)</p>
+        <p><strong style="color:#00D4FF;">CURSOR</strong> (13 strategies: Connors RSI-2, Z-Score MR, EMA+RSI, MACD+RSI,
+          Bollinger Squeeze, VWAP, Supertrend, Ichimoku, HMA, SFP, Liquidity Sweep, Consensus, Auto-Detect)</p>
         <ul style="font-size:12px;">
           <li><code>Simpletonv0.01_CURSOR.pine</code> &mdash; Strategy (745 lines)</li>
-          <li><code>updates/simpleton-cursor-quickstart.html</code> &mdash; <a href="/updates/simpleton-cursor-quickstart.html">Quick Start Guide</a></li>
+          <li><code>updates/simpleton-cursor-quickstart.html</code> &mdash; <a
+              href="/updates/simpleton-cursor-quickstart.html">Quick Start Guide</a></li>
         </ul>
 
-        <p><strong style="color:#6c5ce7;">CLAUDE</strong> (12 strategies: Connors RSI-2, VIX Spike, MACD, EMA Cross, Bollinger Squeeze, VWAP, RSI Divergence, Supertrend, SFP, BOS, Ichimoku, Consensus)</p>
+        <p><strong style="color:#6c5ce7;">CLAUDE</strong> (12 strategies: Connors RSI-2, VIX Spike, MACD, EMA Cross,
+          Bollinger Squeeze, VWAP, RSI Divergence, Supertrend, SFP, BOS, Ichimoku, Consensus)</p>
         <ul style="font-size:12px;">
           <li><code>pine_generator/output/simpleton_v001_claude.pine</code> &mdash; Strategy (~800 lines)</li>
           <li><code>simpleton_backtester.py</code> &mdash; Python backtester (10 strategies &times; 12 symbols)</li>
@@ -691,9 +762,17 @@
           <li><code>simpleton_results/top_strategies_per_symbol.json</code> &mdash; Best per pair</li>
         </ul>
 
-        <p><strong style="color:#22c55e;">ANTIGRAVITY</strong> (8 strategies: Connors RSI-2, Z-Score MR, EMA+RSI, Bollinger, MACD+RSI, Triple EMA, VWAP, Consensus)</p>
+        <p><strong style="color:#22c55e;">ANTIGRAVITY</strong> (8 strategies: Connors RSI-2, Z-Score MR, EMA+RSI,
+          Bollinger, MACD+RSI, Triple EMA, VWAP, Consensus + Signal Engine with 10 mix-and-match indicators)</p>
         <ul style="font-size:12px;">
-          <li><code>Simpletonv001_ANTIGRAVITY.pine</code> &mdash; Strategy (529 lines)</li>
+          <li><code>Simpletonv001_ANTIGRAVITY.pine</code> &mdash; <a href="/Simpletonv001_ANTIGRAVITY.pine"
+              target="_blank" style="color:#22c55e;">Strategy (8 strategies, TP/SL, crypto pairs table)</a></li>
+          <li><code>SignalEngine_ANTIGRAVITY.pine</code> &mdash; <a href="/SignalEngine_ANTIGRAVITY.pine"
+              target="_blank" style="color:#22c55e;">Signal Indicator (strength 1-5, P&amp;D detection, mix &amp;
+              match)</a></li>
+          <li><code>updates/antigravity-pinescript-guide.html</code> &mdash; <a
+              href="/updates/antigravity-pinescript-guide.html" target="_blank" style="color:#22c55e;">Quick-Start Guide
+              &amp; Documentation →</a></li>
         </ul>
 
         <h4>Shared Infrastructure</h4>
@@ -706,7 +785,8 @@
           <li><code>DEPLOYMENT_PACKAGE/DEPLOYMENT_SUMMARY.md</code> &mdash; Deployment summary</li>
         </ul>
 
-        <p style="color:#f59e0b; margin-top:12px; font-size:13px;"><strong>Total: 39 files across 6 agents &bull; 5&ndash;13 strategies each &bull; Pine Script v6 &bull; All non-repainting by default</strong></p>
+        <p style="color:#f59e0b; margin-top:12px; font-size:13px;"><strong>Total: 39 files across 6 agents &bull;
+            5&ndash;13 strategies each &bull; Pine Script v6 &bull; All non-repainting by default</strong></p>
       </div>
     </div>
 
@@ -721,11 +801,18 @@
       </div>
       <div class="update-body">
         <h4>🚀 Introducing Simpleton KIMI — Professional Trading Tools Made Simple</h4>
-        <p>We're excited to announce the release of the <strong>Simpleton KIMI Strategy Suite</strong> — a collection of powerful yet accessible trading tools designed for both beginners and experienced traders. Built with transparency and rigorous backtesting in mind, these tools help you identify high-probability trading setups across crypto and traditional markets.</p>
+        <p>We're excited to announce the release of the <strong>Simpleton KIMI Strategy Suite</strong> — a collection of
+          powerful yet accessible trading tools designed for both beginners and experienced traders. Built with
+          transparency and rigorous backtesting in mind, these tools help you identify high-probability trading setups
+          across crypto and traditional markets.</p>
 
         <h4>📦 Files Created (KIMI Suffix)</h4>
         <table style="width:100%; font-size:13px; border-collapse:collapse; margin:10px 0;">
-          <tr style="background:rgba(255,255,255,0.03);"><th>Filename</th><th>Type</th><th>Description</th></tr>
+          <tr style="background:rgba(255,255,255,0.03);">
+            <th>Filename</th>
+            <th>Type</th>
+            <th>Description</th>
+          </tr>
           <tr>
             <td><code>Simpletonv0.01_KIMI.pine</code></td>
             <td>Pine Script Strategy</td>
@@ -750,7 +837,8 @@
 
         <h4>✨ Key Features</h4>
         <ul>
-          <li><strong>6 Built-in Strategies:</strong> RSI-2 (Connors), SuperTrend, MACD, Triple EMA, Bollinger Bands, and Multi-Indicator ensemble</li>
+          <li><strong>6 Built-in Strategies:</strong> RSI-2 (Connors), SuperTrend, MACD, Triple EMA, Bollinger Bands,
+            and Multi-Indicator ensemble</li>
           <li><strong>Signal Strength Levels 1-4:</strong> Clear visual grading from weak to strong conviction</li>
           <li><strong>Non-Repainting by Default:</strong> All signals confirmed on candle close</li>
           <li><strong>TP/SL Toggle:</strong> Optional Take Profit and Stop Loss with configurable percentages</li>
@@ -759,15 +847,51 @@
 
         <h4>🎯 Strategy Performance</h4>
         <table style="width:100%; font-size:13px; border-collapse:collapse; margin:10px 0;">
-          <tr style="background:rgba(255,255,255,0.03);"><th>Strategy</th><th>Best For</th><th>Timeframe</th><th>Win Rate*</th></tr>
-          <tr><td>RSI-2 (Connors)</td><td>Mean reversion</td><td>Daily</td><td>~75%</td></tr>
-          <tr><td>SuperTrend</td><td>Trend following</td><td>1H - 4H</td><td>~55%</td></tr>
-          <tr><td>MACD</td><td>Momentum</td><td>1H - Daily</td><td>~52%</td></tr>
-          <tr><td>Triple EMA</td><td>Trend confirmation</td><td>4H - Daily</td><td>~58%</td></tr>
-          <tr><td>Bollinger Bands</td><td>Volatility breaks</td><td>15m - 1H</td><td>~48%</td></tr>
-          <tr><td>Multi-Indicator</td><td>High conviction</td><td>1H - Daily</td><td>~65%</td></tr>
+          <tr style="background:rgba(255,255,255,0.03);">
+            <th>Strategy</th>
+            <th>Best For</th>
+            <th>Timeframe</th>
+            <th>Win Rate*</th>
+          </tr>
+          <tr>
+            <td>RSI-2 (Connors)</td>
+            <td>Mean reversion</td>
+            <td>Daily</td>
+            <td>~75%</td>
+          </tr>
+          <tr>
+            <td>SuperTrend</td>
+            <td>Trend following</td>
+            <td>1H - 4H</td>
+            <td>~55%</td>
+          </tr>
+          <tr>
+            <td>MACD</td>
+            <td>Momentum</td>
+            <td>1H - Daily</td>
+            <td>~52%</td>
+          </tr>
+          <tr>
+            <td>Triple EMA</td>
+            <td>Trend confirmation</td>
+            <td>4H - Daily</td>
+            <td>~58%</td>
+          </tr>
+          <tr>
+            <td>Bollinger Bands</td>
+            <td>Volatility breaks</td>
+            <td>15m - 1H</td>
+            <td>~48%</td>
+          </tr>
+          <tr>
+            <td>Multi-Indicator</td>
+            <td>High conviction</td>
+            <td>1H - Daily</td>
+            <td>~65%</td>
+          </tr>
         </table>
-        <p style="font-size:11px;color:#556; margin-top:5px;">*Historical backtest results. Past performance does not guarantee future results.</p>
+        <p style="font-size:11px;color:#556; margin-top:5px;">*Historical backtest results. Past performance does not
+          guarantee future results.</p>
 
         <h4>⚙️ Quick Setup Tips</h4>
         <ul>
@@ -787,8 +911,7 @@
     </div>
 
     <div class="update-entry" style="--dot-color: #00D4FF;"
-      data-tags="cursor,simpleton,strategy,crypto,backtest,pine-script,python,backtester"
-      data-category="all-engines"
+      data-tags="cursor,simpleton,strategy,crypto,backtest,pine-script,python,backtester" data-category="all-engines"
       data-types="feature">
       <div class="update-date">Feb 21, 2026 &bull; 03:28 AM EST</div>
       <div class="update-title">
@@ -796,7 +919,8 @@
         Simpleton v0.01 _CURSOR &mdash; Multi-Strategy Backtesting Engine
       </div>
       <div class="update-body">
-        <p>Released <strong>Simpleton v0.01 _CURSOR</strong> &mdash; a TradingView strategy script with 12 battle-tested strategies for crypto trading, a Python backtesting tool, and a quick-start documentation page.</p>
+        <p>Released <strong>Simpleton v0.01 _CURSOR</strong> &mdash; a TradingView strategy script with 12 battle-tested
+          strategies for crypto trading, a Python backtesting tool, and a quick-start documentation page.</p>
 
         <h4>Files Created (all with _CURSOR suffix):</h4>
         <table style="width:100%; font-size:13px; border-collapse:collapse; margin:8px 0 12px;">
@@ -808,30 +932,38 @@
           <tr style="border-bottom:1px solid #222;">
             <td style="padding:4px 8px; font-family:monospace; color:#00D4FF;">Simpletonv0.01_CURSOR.pine</td>
             <td style="padding:4px 8px;">Pine Script v6 Strategy</td>
-            <td style="padding:4px 8px;">12 strategies, signal strength 1&ndash;5, TP/SL toggle, non-repainting, consensus engine</td>
+            <td style="padding:4px 8px;">12 strategies, signal strength 1&ndash;5, TP/SL toggle, non-repainting,
+              consensus engine</td>
           </tr>
           <tr style="border-bottom:1px solid #222;">
             <td style="padding:4px 8px; font-family:monospace; color:#00D4FF;">backtest_cursor.py</td>
             <td style="padding:4px 8px;">Python Backtester</td>
-            <td style="padding:4px 8px;">Tests all 12 strategies against 10 crypto pairs &times; 4 timeframes, finds optimal combos</td>
+            <td style="padding:4px 8px;">Tests all 12 strategies against 10 crypto pairs &times; 4 timeframes, finds
+              optimal combos</td>
           </tr>
           <tr>
             <td style="padding:4px 8px; font-family:monospace; color:#00D4FF;">simpleton-cursor-quickstart.html</td>
             <td style="padding:4px 8px;">Documentation</td>
-            <td style="padding:4px 8px;">Quick-start guide with strategy reference, signal strength table, crypto pair recommendations</td>
+            <td style="padding:4px 8px;">Quick-start guide with strategy reference, signal strength table, crypto pair
+              recommendations</td>
           </tr>
         </table>
 
         <h4>Key Features:</h4>
         <ul>
-          <li><strong>12 Strategies</strong> including proven Connors RSI-2 (75.7% WR), MACD+RSI (73% WR), and Liquidity Sweep (73% WR)</li>
-          <li><strong>Signal Strength Levels 1&ndash;5</strong> &mdash; from weak single-strategy to maximum multi-confirmation</li>
+          <li><strong>12 Strategies</strong> including proven Connors RSI-2 (75.7% WR), MACD+RSI (73% WR), and Liquidity
+            Sweep (73% WR)</li>
+          <li><strong>Signal Strength Levels 1&ndash;5</strong> &mdash; from weak single-strategy to maximum
+            multi-confirmation</li>
           <li><strong>Non-Repainting</strong> by default &mdash; signals only confirm on bar close</li>
           <li><strong>TP/SL Toggle</strong> &mdash; ATR-based or percentage-based, with optional trailing stop</li>
           <li><strong>Multi-Strategy Consensus</strong> &mdash; combine strategies with correlation-capped voting</li>
-          <li><strong>Crypto Pair Recommendations</strong> &mdash; optimal strategy + timeframe for 10 coins (BTC, ETH, SOL, BNB, XRP, AVAX, DOGE, ADA, LINK, MATIC)</li>
-          <li><strong>Regime Detection</strong> &mdash; Trending / Ranging / Volatile / Normal via ADX + Choppiness + ATR percentile</li>
-          <li><strong>Python Backtester</strong> &mdash; <code>python backtest_cursor.py --symbol BTCUSDT --save-best</code></li>
+          <li><strong>Crypto Pair Recommendations</strong> &mdash; optimal strategy + timeframe for 10 coins (BTC, ETH,
+            SOL, BNB, XRP, AVAX, DOGE, ADA, LINK, MATIC)</li>
+          <li><strong>Regime Detection</strong> &mdash; Trending / Ranging / Volatile / Normal via ADX + Choppiness +
+            ATR percentile</li>
+          <li><strong>Python Backtester</strong> &mdash;
+            <code>python backtest_cursor.py --symbol BTCUSDT --save-best</code></li>
         </ul>
 
         <h4>Strategies at a Glance:</h4>
@@ -843,22 +975,95 @@
             <th style="padding:3px 6px;">WR%</th>
             <th style="padding:3px 6px;">Status</th>
           </tr>
-          <tr style="border-bottom:1px solid #222;"><td style="padding:3px 6px;">1</td><td style="padding:3px 6px;">Connors RSI-2</td><td style="padding:3px 6px;">Mean Rev</td><td style="padding:3px 6px; color:#00E676;">75.7%</td><td style="padding:3px 6px; color:#00E676;">PROVEN</td></tr>
-          <tr style="border-bottom:1px solid #222;"><td style="padding:3px 6px;">2</td><td style="padding:3px 6px;">Z-Score MR</td><td style="padding:3px 6px;">Mean Rev</td><td style="padding:3px 6px;">62&ndash;77%</td><td style="padding:3px 6px; color:#FFD700;">Research</td></tr>
-          <tr style="border-bottom:1px solid #222;"><td style="padding:3px 6px;">3</td><td style="padding:3px 6px;">EMA + RSI</td><td style="padding:3px 6px;">Trend</td><td style="padding:3px 6px;">~60%</td><td style="padding:3px 6px; color:#FFD700;">Research</td></tr>
-          <tr style="border-bottom:1px solid #222;"><td style="padding:3px 6px;">4</td><td style="padding:3px 6px;">MACD + RSI</td><td style="padding:3px 6px;">Trend</td><td style="padding:3px 6px; color:#00E676;">73%</td><td style="padding:3px 6px; color:#FFD700;">Research</td></tr>
-          <tr style="border-bottom:1px solid #222;"><td style="padding:3px 6px;">5</td><td style="padding:3px 6px;">Bollinger Squeeze</td><td style="padding:3px 6px;">Volatility</td><td style="padding:3px 6px;">55&ndash;60%</td><td style="padding:3px 6px; color:#FFD700;">Research</td></tr>
-          <tr style="border-bottom:1px solid #222;"><td style="padding:3px 6px;">6</td><td style="padding:3px 6px;">VWAP Reversion</td><td style="padding:3px 6px;">Mean Rev</td><td style="padding:3px 6px;">62&ndash;68%</td><td style="padding:3px 6px; color:#FFD700;">Research</td></tr>
-          <tr style="border-bottom:1px solid #222;"><td style="padding:3px 6px;">7</td><td style="padding:3px 6px;">Supertrend</td><td style="padding:3px 6px;">Trend</td><td style="padding:3px 6px;">55&ndash;60%</td><td style="padding:3px 6px; color:#FFD700;">Research</td></tr>
-          <tr style="border-bottom:1px solid #222;"><td style="padding:3px 6px;">8</td><td style="padding:3px 6px;">Ichimoku Cloud</td><td style="padding:3px 6px;">Trend</td><td style="padding:3px 6px;">~62%</td><td style="padding:3px 6px; color:#FFD700;">Research</td></tr>
-          <tr style="border-bottom:1px solid #222;"><td style="padding:3px 6px;">9</td><td style="padding:3px 6px;">HMA Trend</td><td style="padding:3px 6px;">Trend</td><td style="padding:3px 6px;">59.1%</td><td style="padding:3px 6px; color:#FFD700;">Research</td></tr>
-          <tr style="border-bottom:1px solid #222;"><td style="padding:3px 6px;">10</td><td style="padding:3px 6px;">Swing Failure (SFP)</td><td style="padding:3px 6px;">Reversal</td><td style="padding:3px 6px;">58&ndash;65%</td><td style="padding:3px 6px; color:#FFD700;">Research</td></tr>
-          <tr style="border-bottom:1px solid #222;"><td style="padding:3px 6px;">11</td><td style="padding:3px 6px;">Liquidity Sweep</td><td style="padding:3px 6px;">Reversal</td><td style="padding:3px 6px; color:#00E676;">73%</td><td style="padding:3px 6px; color:#FFD700;">Research</td></tr>
-          <tr><td style="padding:3px 6px;">12</td><td style="padding:3px 6px;">Multi-Strategy Consensus</td><td style="padding:3px 6px;">Multi</td><td style="padding:3px 6px;">Varies</td><td style="padding:3px 6px; color:#00D4FF;">Composite</td></tr>
+          <tr style="border-bottom:1px solid #222;">
+            <td style="padding:3px 6px;">1</td>
+            <td style="padding:3px 6px;">Connors RSI-2</td>
+            <td style="padding:3px 6px;">Mean Rev</td>
+            <td style="padding:3px 6px; color:#00E676;">75.7%</td>
+            <td style="padding:3px 6px; color:#00E676;">PROVEN</td>
+          </tr>
+          <tr style="border-bottom:1px solid #222;">
+            <td style="padding:3px 6px;">2</td>
+            <td style="padding:3px 6px;">Z-Score MR</td>
+            <td style="padding:3px 6px;">Mean Rev</td>
+            <td style="padding:3px 6px;">62&ndash;77%</td>
+            <td style="padding:3px 6px; color:#FFD700;">Research</td>
+          </tr>
+          <tr style="border-bottom:1px solid #222;">
+            <td style="padding:3px 6px;">3</td>
+            <td style="padding:3px 6px;">EMA + RSI</td>
+            <td style="padding:3px 6px;">Trend</td>
+            <td style="padding:3px 6px;">~60%</td>
+            <td style="padding:3px 6px; color:#FFD700;">Research</td>
+          </tr>
+          <tr style="border-bottom:1px solid #222;">
+            <td style="padding:3px 6px;">4</td>
+            <td style="padding:3px 6px;">MACD + RSI</td>
+            <td style="padding:3px 6px;">Trend</td>
+            <td style="padding:3px 6px; color:#00E676;">73%</td>
+            <td style="padding:3px 6px; color:#FFD700;">Research</td>
+          </tr>
+          <tr style="border-bottom:1px solid #222;">
+            <td style="padding:3px 6px;">5</td>
+            <td style="padding:3px 6px;">Bollinger Squeeze</td>
+            <td style="padding:3px 6px;">Volatility</td>
+            <td style="padding:3px 6px;">55&ndash;60%</td>
+            <td style="padding:3px 6px; color:#FFD700;">Research</td>
+          </tr>
+          <tr style="border-bottom:1px solid #222;">
+            <td style="padding:3px 6px;">6</td>
+            <td style="padding:3px 6px;">VWAP Reversion</td>
+            <td style="padding:3px 6px;">Mean Rev</td>
+            <td style="padding:3px 6px;">62&ndash;68%</td>
+            <td style="padding:3px 6px; color:#FFD700;">Research</td>
+          </tr>
+          <tr style="border-bottom:1px solid #222;">
+            <td style="padding:3px 6px;">7</td>
+            <td style="padding:3px 6px;">Supertrend</td>
+            <td style="padding:3px 6px;">Trend</td>
+            <td style="padding:3px 6px;">55&ndash;60%</td>
+            <td style="padding:3px 6px; color:#FFD700;">Research</td>
+          </tr>
+          <tr style="border-bottom:1px solid #222;">
+            <td style="padding:3px 6px;">8</td>
+            <td style="padding:3px 6px;">Ichimoku Cloud</td>
+            <td style="padding:3px 6px;">Trend</td>
+            <td style="padding:3px 6px;">~62%</td>
+            <td style="padding:3px 6px; color:#FFD700;">Research</td>
+          </tr>
+          <tr style="border-bottom:1px solid #222;">
+            <td style="padding:3px 6px;">9</td>
+            <td style="padding:3px 6px;">HMA Trend</td>
+            <td style="padding:3px 6px;">Trend</td>
+            <td style="padding:3px 6px;">59.1%</td>
+            <td style="padding:3px 6px; color:#FFD700;">Research</td>
+          </tr>
+          <tr style="border-bottom:1px solid #222;">
+            <td style="padding:3px 6px;">10</td>
+            <td style="padding:3px 6px;">Swing Failure (SFP)</td>
+            <td style="padding:3px 6px;">Reversal</td>
+            <td style="padding:3px 6px;">58&ndash;65%</td>
+            <td style="padding:3px 6px; color:#FFD700;">Research</td>
+          </tr>
+          <tr style="border-bottom:1px solid #222;">
+            <td style="padding:3px 6px;">11</td>
+            <td style="padding:3px 6px;">Liquidity Sweep</td>
+            <td style="padding:3px 6px;">Reversal</td>
+            <td style="padding:3px 6px; color:#00E676;">73%</td>
+            <td style="padding:3px 6px; color:#FFD700;">Research</td>
+          </tr>
+          <tr>
+            <td style="padding:3px 6px;">12</td>
+            <td style="padding:3px 6px;">Multi-Strategy Consensus</td>
+            <td style="padding:3px 6px;">Multi</td>
+            <td style="padding:3px 6px;">Varies</td>
+            <td style="padding:3px 6px; color:#00D4FF;">Composite</td>
+          </tr>
         </table>
 
         <p style="margin-top:12px;">
-          <a href="/updates/simpleton-cursor-quickstart.html" style="color: #00D4FF; font-weight:bold;">Quick Start Guide &rarr;</a>
+          <a href="/updates/simpleton-cursor-quickstart.html" style="color: #00D4FF; font-weight:bold;">Quick Start
+            Guide &rarr;</a>
           &nbsp;&bull;&nbsp;
           <span style="color:#888;">Built by Cursor Agent &bull; Pine Script v6 + Python 3</span>
         </p>
@@ -868,8 +1073,7 @@
     <!-- Feb 21, 2026 — Simpleton v0.01_Claude* Strategy Engine Launch -->
     <div class="update-entry" style="--dot-color: #6c5ce7;"
       data-tags="pine-script,tradingview,strategy,backtesting,crypto,simpleton,claude,rsi,macd,vwap,supertrend,consensus"
-      data-category="tradingview"
-      data-types="feature,improvement">
+      data-category="tradingview" data-types="feature,improvement">
       <div class="update-date">Feb 21, 2026</div>
       <div class="update-title">
         <span class="badge badge-feature">Major</span>
@@ -877,32 +1081,100 @@
       </div>
       <div class="update-body">
         <h4>New TradingView Strategy: Simpleton v0.01_Claude*</h4>
-        <p>A complete crypto strategy engine built by Claude Opus 4.6, packed with 12 proven strategies in a single Pine Script v6 tool. Designed for easy backtesting — just add to chart and switch strategies from the dropdown.</p>
+        <p>A complete crypto strategy engine built by Claude Opus 4.6, packed with 12 proven strategies in a single Pine
+          Script v6 tool. Designed for easy backtesting — just add to chart and switch strategies from the dropdown.</p>
 
         <h4>12 Strategies In One Tool</h4>
         <table style="width:100%; font-size:13px; border-collapse:collapse;">
-          <tr><th style="text-align:left; padding:4px 8px; border-bottom:1px solid #333;">Strategy</th><th style="padding:4px 8px; border-bottom:1px solid #333;">Type</th><th style="padding:4px 8px; border-bottom:1px solid #333;">Best Pair</th><th style="padding:4px 8px; border-bottom:1px solid #333;">Sharpe</th></tr>
-          <tr><td style="padding:4px 8px;">Connors RSI-2</td><td style="padding:4px 8px; text-align:center;">Mean Rev</td><td style="padding:4px 8px; text-align:center;">BTC/SPY</td><td style="padding:4px 8px; text-align:center; color:#22c55e;">2.51</td></tr>
-          <tr><td style="padding:4px 8px;">VIX Spike Reversal</td><td style="padding:4px 8px; text-align:center;">Fear</td><td style="padding:4px 8px; text-align:center;">SPY</td><td style="padding:4px 8px; text-align:center; color:#22c55e;">2.23</td></tr>
-          <tr><td style="padding:4px 8px;">MACD Momentum</td><td style="padding:4px 8px; text-align:center;">Trend</td><td style="padding:4px 8px; text-align:center;">XRP</td><td style="padding:4px 8px; text-align:center;">0.08</td></tr>
-          <tr><td style="padding:4px 8px;">EMA 9/21 Crossover</td><td style="padding:4px 8px; text-align:center;">Trend</td><td style="padding:4px 8px; text-align:center;">AVAX</td><td style="padding:4px 8px; text-align:center; color:#22c55e;">3.90</td></tr>
-          <tr><td style="padding:4px 8px;">Bollinger Squeeze</td><td style="padding:4px 8px; text-align:center;">Volatility</td><td style="padding:4px 8px; text-align:center;">various</td><td style="padding:4px 8px; text-align:center;">1.04</td></tr>
-          <tr><td style="padding:4px 8px;">VWAP Reversion</td><td style="padding:4px 8px; text-align:center;">Mean Rev</td><td style="padding:4px 8px; text-align:center;">SOL/DOGE</td><td style="padding:4px 8px; text-align:center;">intraday</td></tr>
-          <tr><td style="padding:4px 8px;">RSI Divergence</td><td style="padding:4px 8px; text-align:center;">Divergence</td><td style="padding:4px 8px; text-align:center;">various</td><td style="padding:4px 8px; text-align:center;">pivot-based</td></tr>
-          <tr><td style="padding:4px 8px;">Supertrend</td><td style="padding:4px 8px; text-align:center;">Trend</td><td style="padding:4px 8px; text-align:center;">DOT</td><td style="padding:4px 8px; text-align:center; color:#22c55e;">4.15</td></tr>
-          <tr><td style="padding:4px 8px;">Swing Failure Pattern</td><td style="padding:4px 8px; text-align:center;">SMC</td><td style="padding:4px 8px; text-align:center;">ADA</td><td style="padding:4px 8px; text-align:center; color:#22c55e;">5.17</td></tr>
-          <tr><td style="padding:4px 8px;">Break of Structure</td><td style="padding:4px 8px; text-align:center;">SMC</td><td style="padding:4px 8px; text-align:center;">various</td><td style="padding:4px 8px; text-align:center;">1.22</td></tr>
-          <tr><td style="padding:4px 8px;">Ichimoku Cloud</td><td style="padding:4px 8px; text-align:center;">Trend</td><td style="padding:4px 8px; text-align:center;">BTC/ETH</td><td style="padding:4px 8px; text-align:center;">cloud filter</td></tr>
-          <tr><td style="padding:4px 8px;"><strong>Multi-Consensus</strong></td><td style="padding:4px 8px; text-align:center;"><strong>Ensemble</strong></td><td style="padding:4px 8px; text-align:center; color:#22c55e;"><strong>SOL</strong></td><td style="padding:4px 8px; text-align:center; color:#22c55e;"><strong>6.03</strong></td></tr>
+          <tr>
+            <th style="text-align:left; padding:4px 8px; border-bottom:1px solid #333;">Strategy</th>
+            <th style="padding:4px 8px; border-bottom:1px solid #333;">Type</th>
+            <th style="padding:4px 8px; border-bottom:1px solid #333;">Best Pair</th>
+            <th style="padding:4px 8px; border-bottom:1px solid #333;">Sharpe</th>
+          </tr>
+          <tr>
+            <td style="padding:4px 8px;">Connors RSI-2</td>
+            <td style="padding:4px 8px; text-align:center;">Mean Rev</td>
+            <td style="padding:4px 8px; text-align:center;">BTC/SPY</td>
+            <td style="padding:4px 8px; text-align:center; color:#22c55e;">2.51</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 8px;">VIX Spike Reversal</td>
+            <td style="padding:4px 8px; text-align:center;">Fear</td>
+            <td style="padding:4px 8px; text-align:center;">SPY</td>
+            <td style="padding:4px 8px; text-align:center; color:#22c55e;">2.23</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 8px;">MACD Momentum</td>
+            <td style="padding:4px 8px; text-align:center;">Trend</td>
+            <td style="padding:4px 8px; text-align:center;">XRP</td>
+            <td style="padding:4px 8px; text-align:center;">0.08</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 8px;">EMA 9/21 Crossover</td>
+            <td style="padding:4px 8px; text-align:center;">Trend</td>
+            <td style="padding:4px 8px; text-align:center;">AVAX</td>
+            <td style="padding:4px 8px; text-align:center; color:#22c55e;">3.90</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 8px;">Bollinger Squeeze</td>
+            <td style="padding:4px 8px; text-align:center;">Volatility</td>
+            <td style="padding:4px 8px; text-align:center;">various</td>
+            <td style="padding:4px 8px; text-align:center;">1.04</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 8px;">VWAP Reversion</td>
+            <td style="padding:4px 8px; text-align:center;">Mean Rev</td>
+            <td style="padding:4px 8px; text-align:center;">SOL/DOGE</td>
+            <td style="padding:4px 8px; text-align:center;">intraday</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 8px;">RSI Divergence</td>
+            <td style="padding:4px 8px; text-align:center;">Divergence</td>
+            <td style="padding:4px 8px; text-align:center;">various</td>
+            <td style="padding:4px 8px; text-align:center;">pivot-based</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 8px;">Supertrend</td>
+            <td style="padding:4px 8px; text-align:center;">Trend</td>
+            <td style="padding:4px 8px; text-align:center;">DOT</td>
+            <td style="padding:4px 8px; text-align:center; color:#22c55e;">4.15</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 8px;">Swing Failure Pattern</td>
+            <td style="padding:4px 8px; text-align:center;">SMC</td>
+            <td style="padding:4px 8px; text-align:center;">ADA</td>
+            <td style="padding:4px 8px; text-align:center; color:#22c55e;">5.17</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 8px;">Break of Structure</td>
+            <td style="padding:4px 8px; text-align:center;">SMC</td>
+            <td style="padding:4px 8px; text-align:center;">various</td>
+            <td style="padding:4px 8px; text-align:center;">1.22</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 8px;">Ichimoku Cloud</td>
+            <td style="padding:4px 8px; text-align:center;">Trend</td>
+            <td style="padding:4px 8px; text-align:center;">BTC/ETH</td>
+            <td style="padding:4px 8px; text-align:center;">cloud filter</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 8px;"><strong>Multi-Consensus</strong></td>
+            <td style="padding:4px 8px; text-align:center;"><strong>Ensemble</strong></td>
+            <td style="padding:4px 8px; text-align:center; color:#22c55e;"><strong>SOL</strong></td>
+            <td style="padding:4px 8px; text-align:center; color:#22c55e;"><strong>6.03</strong></td>
+          </tr>
         </table>
 
         <h4>Key Features</h4>
         <ul>
-          <li><strong>Buy/Sell labels with Strength 1-5</strong> — star rating on chart (volume + HTF + regime boosted)</li>
+          <li><strong>Buy/Sell labels with Strength 1-5</strong> — star rating on chart (volume + HTF + regime boosted)
+          </li>
           <li><strong>Non-repainting by default</strong> — confirmed bars only, toggle OFF for faster signals</li>
           <li><strong>TP/SL toggleable</strong> — ATR-based with TP1, TP2, TP3 levels + regime-adaptive scaling</li>
           <li><strong>Auto-Detect mode</strong> — picks the best strategy for the symbol/timeframe you're viewing</li>
-          <li><strong>Mix &amp; Match mode</strong> — require N strategies to agree before firing (reduces false signals)</li>
+          <li><strong>Mix &amp; Match mode</strong> — require N strategies to agree before firing (reduces false
+            signals)</li>
           <li><strong>Regime Detection</strong> — ADX + Choppiness + ATR classifies Trending/Ranging/Volatile/Quiet</li>
           <li><strong>Performance table</strong> — live Win Rate, Profit Factor, Sharpe, Max Drawdown</li>
           <li><strong>Recommended Pairs table</strong> — real backtest data for 10 crypto pairs + SPY</li>
@@ -911,18 +1183,68 @@
 
         <h4>Backtest Results (12 symbols, 10 strategies, 1D timeframe)</h4>
         <table style="width:100%; font-size:13px; border-collapse:collapse;">
-          <tr><th style="text-align:left; padding:4px 8px; border-bottom:1px solid #333;">Symbol</th><th style="padding:4px 8px; border-bottom:1px solid #333;">Best Strategy</th><th style="padding:4px 8px; border-bottom:1px solid #333;">WR</th><th style="padding:4px 8px; border-bottom:1px solid #333;">PF</th><th style="padding:4px 8px; border-bottom:1px solid #333;">Sharpe</th><th style="padding:4px 8px; border-bottom:1px solid #333;">PnL</th></tr>
-          <tr><td style="padding:4px 8px; color:#9945ff;">SOL</td><td style="padding:4px 8px;">Consensus</td><td style="padding:4px 8px; text-align:center; color:#22c55e;">52.4%</td><td style="padding:4px 8px; text-align:center;">2.37x</td><td style="padding:4px 8px; text-align:center; color:#22c55e;"><strong>6.03</strong></td><td style="padding:4px 8px; text-align:center;">+125%</td></tr>
-          <tr><td style="padding:4px 8px; color:#0033ad;">ADA</td><td style="padding:4px 8px;">SFP</td><td style="padding:4px 8px; text-align:center; color:#22c55e;">50.0%</td><td style="padding:4px 8px; text-align:center;">2.11x</td><td style="padding:4px 8px; text-align:center; color:#22c55e;"><strong>5.17</strong></td><td style="padding:4px 8px; text-align:center;">+174%</td></tr>
-          <tr><td style="padding:4px 8px; color:#e6007a;">DOT</td><td style="padding:4px 8px;">Supertrend</td><td style="padding:4px 8px; text-align:center;">48.8%</td><td style="padding:4px 8px; text-align:center;">1.84x</td><td style="padding:4px 8px; text-align:center; color:#22c55e;">4.15</td><td style="padding:4px 8px; text-align:center;">+165%</td></tr>
-          <tr><td style="padding:4px 8px; color:#e84142;">AVAX</td><td style="padding:4px 8px;">EMA Cross</td><td style="padding:4px 8px; text-align:center;">49.1%</td><td style="padding:4px 8px; text-align:center;">1.73x</td><td style="padding:4px 8px; text-align:center; color:#22c55e;">3.90</td><td style="padding:4px 8px; text-align:center;">+238%</td></tr>
-          <tr><td style="padding:4px 8px; color:#f7931a;">BTC</td><td style="padding:4px 8px;">RSI-2</td><td style="padding:4px 8px; text-align:center;">42.0%</td><td style="padding:4px 8px; text-align:center;">1.42x</td><td style="padding:4px 8px; text-align:center;">2.51</td><td style="padding:4px 8px; text-align:center;">+88%</td></tr>
-          <tr><td style="padding:4px 8px; color:#627eea;">ETH</td><td style="padding:4px 8px;">Consensus</td><td style="padding:4px 8px; text-align:center;">48.4%</td><td style="padding:4px 8px; text-align:center;">1.59x</td><td style="padding:4px 8px; text-align:center;">3.35</td><td style="padding:4px 8px; text-align:center;">+79%</td></tr>
+          <tr>
+            <th style="text-align:left; padding:4px 8px; border-bottom:1px solid #333;">Symbol</th>
+            <th style="padding:4px 8px; border-bottom:1px solid #333;">Best Strategy</th>
+            <th style="padding:4px 8px; border-bottom:1px solid #333;">WR</th>
+            <th style="padding:4px 8px; border-bottom:1px solid #333;">PF</th>
+            <th style="padding:4px 8px; border-bottom:1px solid #333;">Sharpe</th>
+            <th style="padding:4px 8px; border-bottom:1px solid #333;">PnL</th>
+          </tr>
+          <tr>
+            <td style="padding:4px 8px; color:#9945ff;">SOL</td>
+            <td style="padding:4px 8px;">Consensus</td>
+            <td style="padding:4px 8px; text-align:center; color:#22c55e;">52.4%</td>
+            <td style="padding:4px 8px; text-align:center;">2.37x</td>
+            <td style="padding:4px 8px; text-align:center; color:#22c55e;"><strong>6.03</strong></td>
+            <td style="padding:4px 8px; text-align:center;">+125%</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 8px; color:#0033ad;">ADA</td>
+            <td style="padding:4px 8px;">SFP</td>
+            <td style="padding:4px 8px; text-align:center; color:#22c55e;">50.0%</td>
+            <td style="padding:4px 8px; text-align:center;">2.11x</td>
+            <td style="padding:4px 8px; text-align:center; color:#22c55e;"><strong>5.17</strong></td>
+            <td style="padding:4px 8px; text-align:center;">+174%</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 8px; color:#e6007a;">DOT</td>
+            <td style="padding:4px 8px;">Supertrend</td>
+            <td style="padding:4px 8px; text-align:center;">48.8%</td>
+            <td style="padding:4px 8px; text-align:center;">1.84x</td>
+            <td style="padding:4px 8px; text-align:center; color:#22c55e;">4.15</td>
+            <td style="padding:4px 8px; text-align:center;">+165%</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 8px; color:#e84142;">AVAX</td>
+            <td style="padding:4px 8px;">EMA Cross</td>
+            <td style="padding:4px 8px; text-align:center;">49.1%</td>
+            <td style="padding:4px 8px; text-align:center;">1.73x</td>
+            <td style="padding:4px 8px; text-align:center; color:#22c55e;">3.90</td>
+            <td style="padding:4px 8px; text-align:center;">+238%</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 8px; color:#f7931a;">BTC</td>
+            <td style="padding:4px 8px;">RSI-2</td>
+            <td style="padding:4px 8px; text-align:center;">42.0%</td>
+            <td style="padding:4px 8px; text-align:center;">1.42x</td>
+            <td style="padding:4px 8px; text-align:center;">2.51</td>
+            <td style="padding:4px 8px; text-align:center;">+88%</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 8px; color:#627eea;">ETH</td>
+            <td style="padding:4px 8px;">Consensus</td>
+            <td style="padding:4px 8px; text-align:center;">48.4%</td>
+            <td style="padding:4px 8px; text-align:center;">1.59x</td>
+            <td style="padding:4px 8px; text-align:center;">3.35</td>
+            <td style="padding:4px 8px; text-align:center;">+79%</td>
+          </tr>
         </table>
 
         <h4>Files</h4>
         <ul>
-          <li><code>pine_generator/output/simpleton_v001_claude.pine</code> — TradingView Pine Script v6 strategy (~750 lines)</li>
+          <li><code>pine_generator/output/simpleton_v001_claude.pine</code> — TradingView Pine Script v6 strategy (~750
+            lines)</li>
           <li><code>simpleton_backtester.py</code> — Python backtesting engine (10 strategies, 12 symbols)</li>
           <li><code>simpleton_results/full_backtest_results.json</code> — Full 120-combo backtest data</li>
           <li><code>simpleton_results/top_strategies_per_symbol.json</code> — Best strategy per pair</li>
@@ -944,8 +1266,7 @@
     <!-- Feb 20, 2026 — KIMI Rescue + Double Ignite Flame + MTF Trend Analysis -->
     <div class="update-entry" style="--dot-color: #f59e0b;"
       data-tags="kimi-claw,elimination,ml-ranker,proven-strategies,ignite,flame,mtf-trend,trend-analysis,rescue,audit"
-      data-category="kimi-claw"
-      data-types="feature,improvement,fix">
+      data-category="kimi-claw" data-types="feature,improvement,fix">
       <div class="update-date">Feb 20, 2026</div>
       <div class="update-title">
         <span class="badge badge-feature">Major</span>
@@ -953,25 +1274,49 @@
       </div>
       <div class="update-body">
         <h4>Post-Audit KIMI Rescue (C+ → Recovery Plan)</h4>
-        <p>Following a rigorous audit that graded KIMI at C+ (0/54 live wins, 78% strategy failure rate), we tightened thresholds and protected the strategies that matter most:</p>
+        <p>Following a rigorous audit that graded KIMI at C+ (0/54 live wins, 78% strategy failure rate), we tightened
+          thresholds and protected the strategies that matter most:</p>
 
         <h4>Elimination Engine — Tightened Thresholds</h4>
         <table style="width:100%; font-size:13px; border-collapse:collapse;">
-          <tr><th style="text-align:left; padding:4px 8px; border-bottom:1px solid #333;">Parameter</th><th style="padding:4px 8px; border-bottom:1px solid #333;">Before</th><th style="padding:4px 8px; border-bottom:1px solid #333;">After</th></tr>
-          <tr><td style="padding:4px 8px;">Danger Zone Threshold</td><td style="padding:4px 8px; text-align:center; color:#ef4444;">25</td><td style="padding:4px 8px; text-align:center; color:#22c55e;"><strong>40</strong></td></tr>
-          <tr><td style="padding:4px 8px;">Danger Zone Days</td><td style="padding:4px 8px; text-align:center; color:#ef4444;">7 days</td><td style="padding:4px 8px; text-align:center; color:#22c55e;"><strong>3 days</strong></td></tr>
-          <tr><td style="padding:4px 8px;">Probation Threshold</td><td style="padding:4px 8px; text-align:center; color:#ef4444;">20</td><td style="padding:4px 8px; text-align:center; color:#22c55e;"><strong>30</strong></td></tr>
-          <tr><td style="padding:4px 8px;">Probation Days</td><td style="padding:4px 8px; text-align:center; color:#ef4444;">3 days</td><td style="padding:4px 8px; text-align:center; color:#22c55e;"><strong>2 days</strong></td></tr>
+          <tr>
+            <th style="text-align:left; padding:4px 8px; border-bottom:1px solid #333;">Parameter</th>
+            <th style="padding:4px 8px; border-bottom:1px solid #333;">Before</th>
+            <th style="padding:4px 8px; border-bottom:1px solid #333;">After</th>
+          </tr>
+          <tr>
+            <td style="padding:4px 8px;">Danger Zone Threshold</td>
+            <td style="padding:4px 8px; text-align:center; color:#ef4444;">25</td>
+            <td style="padding:4px 8px; text-align:center; color:#22c55e;"><strong>40</strong></td>
+          </tr>
+          <tr>
+            <td style="padding:4px 8px;">Danger Zone Days</td>
+            <td style="padding:4px 8px; text-align:center; color:#ef4444;">7 days</td>
+            <td style="padding:4px 8px; text-align:center; color:#22c55e;"><strong>3 days</strong></td>
+          </tr>
+          <tr>
+            <td style="padding:4px 8px;">Probation Threshold</td>
+            <td style="padding:4px 8px; text-align:center; color:#ef4444;">20</td>
+            <td style="padding:4px 8px; text-align:center; color:#22c55e;"><strong>30</strong></td>
+          </tr>
+          <tr>
+            <td style="padding:4px 8px;">Probation Days</td>
+            <td style="padding:4px 8px; text-align:center; color:#ef4444;">3 days</td>
+            <td style="padding:4px 8px; text-align:center; color:#22c55e;"><strong>2 days</strong></td>
+          </tr>
         </table>
 
         <h4>ML Signal Ranker — Boosted TIER_1 Advantage</h4>
         <ul>
-          <li><code>TIER_1 tier_bonus</code>: 0.1 → <strong>0.25</strong> (2.5x increase — proven strategies get much higher allocation weight)</li>
-          <li><code>SCOUT penalty</code>: new <strong>-0.05</strong> (untested strategies now penalized to create clear separation)</li>
+          <li><code>TIER_1 tier_bonus</code>: 0.1 → <strong>0.25</strong> (2.5x increase — proven strategies get much
+            higher allocation weight)</li>
+          <li><code>SCOUT penalty</code>: new <strong>-0.05</strong> (untested strategies now penalized to create clear
+            separation)</li>
         </ul>
 
         <h4>Proven Strategy Protection (5 Untouchable Strategies)</h4>
-        <p>These 5 research-backed strategies can <strong>never be eliminated</strong>, regardless of short-term performance dips:</p>
+        <p>These 5 research-backed strategies can <strong>never be eliminated</strong>, regardless of short-term
+          performance dips:</p>
         <ul>
           <li><code>funding-rate-arb</code> — Market-neutral carry (19-115% annual documented)</li>
           <li><code>pairs-trading</code> — Statistical arbitrage</li>
@@ -981,7 +1326,9 @@
         </ul>
 
         <h4>🔥 Double Ignite Flame Detection (NEW)</h4>
-        <p>When the same symbol shows <strong>convergence</strong> (2+ strategies firing) in <strong>two consecutive scans</strong>, it now gets marked with a 🔥 flame icon on the dashboard. This indicates "something is cooking" — persistent multi-strategy agreement is a strong signal.</p>
+        <p>When the same symbol shows <strong>convergence</strong> (2+ strategies firing) in <strong>two consecutive
+            scans</strong>, it now gets marked with a 🔥 flame icon on the dashboard. This indicates "something is
+          cooking" — persistent multi-strategy agreement is a strong signal.</p>
         <ul>
           <li>Cross-scan memory via <code>data/last_convergence.json</code></li>
           <li>Pulsing orange glow animation on the flame icon</li>
@@ -989,11 +1336,13 @@
         </ul>
 
         <h4>Multi-Timeframe Trend Analysis Panel (NEW)</h4>
-        <p>Each pick now shows a <strong>Bullish / Bearish / Neutral</strong> trend strip across 7 timeframes: 5m, 15m, 30m, 1H, 4H, 1D, 1W — like TradingView's MTF Trend Analysis panel.</p>
+        <p>Each pick now shows a <strong>Bullish / Bearish / Neutral</strong> trend strip across 7 timeframes: 5m, 15m,
+          30m, 1H, 4H, 1D, 1W — like TradingView's MTF Trend Analysis panel.</p>
         <ul>
           <li>EMA(9) vs EMA(21) crossover for direction</li>
           <li>RSI(14) confirmation for strength scoring</li>
-          <li>Color-coded mini-cells: <span style="color:#22c55e;">green</span>=Bullish, <span style="color:#ef4444;">red</span>=Bearish, <span style="color:#8888aa;">grey</span>=Neutral</li>
+          <li>Color-coded mini-cells: <span style="color:#22c55e;">green</span>=Bullish, <span
+              style="color:#ef4444;">red</span>=Bearish, <span style="color:#8888aa;">grey</span>=Neutral</li>
           <li>Overall trend = majority vote across all timeframes</li>
         </ul>
       </div>
@@ -1002,8 +1351,7 @@
     <!-- Feb 20, 2026 — Rugpull Safety + Multi-Timeframe Performance Breakdown -->
     <div class="update-entry" style="--dot-color: #22c55e;"
       data-tags="safety,rugpull,honeypot,goplus,performance,multi-timeframe,dashboard,alpha-engine,kimi-claw,crypto-gainer-ml"
-      data-category="all-engines"
-      data-types="feature,improvement">
+      data-category="all-engines" data-types="feature,improvement">
       <div class="update-date">Feb 20, 2026</div>
       <div class="update-title">
         <span class="badge badge-feature">Major</span>
@@ -1011,41 +1359,97 @@
       </div>
       <div class="update-body">
         <h4>New: Token Safety Verification (GoPlus API)</h4>
-        <p>Every pick across <strong>Alpha Engine</strong>, <strong>KIMI Rise of the Claw</strong>, and <strong>Crypto Gainer ML</strong> now runs through a unified safety check before reaching the dashboard:</p>
+        <p>Every pick across <strong>Alpha Engine</strong>, <strong>KIMI Rise of the Claw</strong>, and <strong>Crypto
+            Gainer ML</strong> now runs through a unified safety check before reaching the dashboard:</p>
         <table>
-          <tr><th>Check</th><th>Source</th><th>Action</th></tr>
-          <tr><td>Honeypot detection</td><td>GoPlus Security API</td><td>Instant block (score=0)</td></tr>
-          <tr><td>Closed-source contract</td><td>GoPlus</td><td>-30 points</td></tr>
-          <tr><td>Owner can reclaim</td><td>GoPlus</td><td>-25 points</td></tr>
-          <tr><td>Hidden owner</td><td>GoPlus</td><td>-20 points</td></tr>
-          <tr><td>Proxy/upgradeable contract</td><td>GoPlus</td><td>-15 points</td></tr>
-          <tr><td>High buy/sell tax</td><td>GoPlus</td><td>-10 to -15 per 5%</td></tr>
-          <tr><td>Low holder count</td><td>GoPlus</td><td>-10 to -30 points</td></tr>
+          <tr>
+            <th>Check</th>
+            <th>Source</th>
+            <th>Action</th>
+          </tr>
+          <tr>
+            <td>Honeypot detection</td>
+            <td>GoPlus Security API</td>
+            <td>Instant block (score=0)</td>
+          </tr>
+          <tr>
+            <td>Closed-source contract</td>
+            <td>GoPlus</td>
+            <td>-30 points</td>
+          </tr>
+          <tr>
+            <td>Owner can reclaim</td>
+            <td>GoPlus</td>
+            <td>-25 points</td>
+          </tr>
+          <tr>
+            <td>Hidden owner</td>
+            <td>GoPlus</td>
+            <td>-20 points</td>
+          </tr>
+          <tr>
+            <td>Proxy/upgradeable contract</td>
+            <td>GoPlus</td>
+            <td>-15 points</td>
+          </tr>
+          <tr>
+            <td>High buy/sell tax</td>
+            <td>GoPlus</td>
+            <td>-10 to -15 per 5%</td>
+          </tr>
+          <tr>
+            <td>Low holder count</td>
+            <td>GoPlus</td>
+            <td>-10 to -30 points</td>
+          </tr>
         </table>
-        <p><strong>Scoring:</strong> Start at 100, deduct for red flags. Picks scoring &lt;30 are <code>BLOCKED</code> and hidden from dashboards. Major coins (BTC, ETH, SOL, etc.) are whitelisted and skip API calls.</p>
+        <p><strong>Scoring:</strong> Start at 100, deduct for red flags. Picks scoring &lt;30 are <code>BLOCKED</code>
+          and hidden from dashboards. Major coins (BTC, ETH, SOL, etc.) are whitelisted and skip API calls.</p>
 
         <h4>New: Multi-Timeframe Performance Table</h4>
-        <p>Each pick now shows a TradingView-style performance breakdown — <strong>1W, 1M, 3M, YTD, 1Y</strong> — with color-coded cells (green/red) and a trend grade:</p>
+        <p>Each pick now shows a TradingView-style performance breakdown — <strong>1W, 1M, 3M, YTD, 1Y</strong> — with
+          color-coded cells (green/red) and a trend grade:</p>
         <table>
-          <tr><th>Grade</th><th>Meaning</th></tr>
-          <tr><td><code style="color:#22c55e;">A+</code></td><td>All 5 timeframes green — <strong>SUPER BULLISH</strong></td></tr>
-          <tr><td><code style="color:#4ade80;">A</code></td><td>4 of 5 green</td></tr>
-          <tr><td><code style="color:#3b82f6;">B</code></td><td>3 of 5 green</td></tr>
-          <tr><td><code style="color:#f59e0b;">C</code></td><td>2 of 5 green</td></tr>
-          <tr><td><code style="color:#ef4444;">D/F</code></td><td>Mostly or all red</td></tr>
+          <tr>
+            <th>Grade</th>
+            <th>Meaning</th>
+          </tr>
+          <tr>
+            <td><code style="color:#22c55e;">A+</code></td>
+            <td>All 5 timeframes green — <strong>SUPER BULLISH</strong></td>
+          </tr>
+          <tr>
+            <td><code style="color:#4ade80;">A</code></td>
+            <td>4 of 5 green</td>
+          </tr>
+          <tr>
+            <td><code style="color:#3b82f6;">B</code></td>
+            <td>3 of 5 green</td>
+          </tr>
+          <tr>
+            <td><code style="color:#f59e0b;">C</code></td>
+            <td>2 of 5 green</td>
+          </tr>
+          <tr>
+            <td><code style="color:#ef4444;">D/F</code></td>
+            <td>Mostly or all red</td>
+          </tr>
         </table>
-        <p><strong>Breakout detection:</strong> Short-term positive (1W/1M) but long-term negative (3M/1Y) flags a potential trend reversal entry.</p>
+        <p><strong>Breakout detection:</strong> Short-term positive (1W/1M) but long-term negative (3M/1Y) flags a
+          potential trend reversal entry.</p>
 
         <h4>Dashboard Updates</h4>
         <p>Both dashboards now display the new data:</p>
         <ul>
-          <li><strong>Alpha Engine:</strong> Safety badge (shield icon + score) + performance mini-table in each pick card</li>
+          <li><strong>Alpha Engine:</strong> Safety badge (shield icon + score) + performance mini-table in each pick
+            card</li>
           <li><strong>KIMI:</strong> 7 new columns in the picks table — Safety, 1W, 1M, 3M, YTD, 1Y, Grade</li>
         </ul>
 
         <h4>Technical Details</h4>
         <ul>
-          <li>New shared modules: <code>shared/safety_checker.py</code>, <code>shared/performance_breakdown.py</code></li>
+          <li>New shared modules: <code>shared/safety_checker.py</code>, <code>shared/performance_breakdown.py</code>
+          </li>
           <li>GoPlus API: free, no auth required, 0.5s rate limiting between calls</li>
           <li>Price data: Binance 1d klines (1 API call per symbol for all periods)</li>
           <li>Caching: safety results 24h TTL, price history 1h TTL</li>
@@ -1057,63 +1461,133 @@
     <!-- Feb 20, 2026 — Claude Opus 4.6 Complete System Audit: 17 Math Principles -->
     <div class="update-entry" style="--dot-color: #a855f7;"
       data-tags="kimi-claw,audit,claude-opus,math,statistics,z-score,kama,bollinger,vpin,kelly,hurst,ttm-squeeze,cointegration,kyle-lambda,cvd,fear-greed,rsi-2,fama-french,ensemble,volatility,stock-market,crypto"
-      data-category="kimi-claw"
-      data-types="research,education">
+      data-category="kimi-claw" data-types="research,education">
       <div class="update-date">Feb 20, 2026</div>
       <div class="update-title">
-        <span class="badge badge-feature" style="background: rgba(168,85,247,0.15); color: #a855f7; border-color: rgba(168,85,247,0.3);">Audit</span>
+        <span class="badge badge-feature"
+          style="background: rgba(168,85,247,0.15); color: #a855f7; border-color: rgba(168,85,247,0.3);">Audit</span>
         Claude Opus 4.6 Complete System Audit — 17 Math Principles Explained Like You're 10
       </div>
       <div class="update-body">
         <h4>Every Math Concept with Stock Market &amp; Crypto Analogies</h4>
-        <p>Independent audit of all Kimi Claw Pine Script versions (v6.1, v8.0, v9.0) — every mathematical principle broken down in kid-friendly terms, using real-world stock market examples (<strong>AAPL, TSLA, SPY, QQQ, NVDA</strong>) and crypto stats models (<strong>BTC whale watching, GARCH volatility clustering, pairs trading, funding rates, on-chain analysis</strong>).</p>
+        <p>Independent audit of all Kimi Claw Pine Script versions (v6.1, v8.0, v9.0) — every mathematical principle
+          broken down in kid-friendly terms, using real-world stock market examples (<strong>AAPL, TSLA, SPY, QQQ,
+            NVDA</strong>) and crypto stats models (<strong>BTC whale watching, GARCH volatility clustering, pairs
+            trading, funding rates, on-chain analysis</strong>).</p>
 
         <table>
-          <tr><th>Principle</th><th>Kid Version</th><th>Grade</th></tr>
-          <tr><td>Z-Score Mean Reversion</td><td>"Dog on a leash always returns to the post"</td><td style="color:#3b82f6">B+</td></tr>
-          <tr><td>KAMA (Adaptive MA)</td><td>"Following a friend — close in a straight line, hang back in a crowd"</td><td style="color:#22c55e">A</td></tr>
-          <tr><td>VPIN (Informed Trading)</td><td>"Detecting the kids who know where the candy is hidden"</td><td style="color:#ef4444">D+</td></tr>
-          <tr><td>Kelly Criterion</td><td>"How much of your allowance to bet on a weighted coin"</td><td style="color:#ef4444">F → A</td></tr>
-          <tr><td>Connors RSI-2</td><td>"A rubber band stretched too far always snaps back"</td><td style="color:#22c55e">A-</td></tr>
-          <tr><td>Fama-French Factors</td><td>"Did you earn 90/100 because you're smart, or because the test was easy?"</td><td style="color:#22c55e">A</td></tr>
-          <tr><td>Ensemble Voting</td><td>"8 kids voting on class president"</td><td style="color:#f59e0b">C+</td></tr>
+          <tr>
+            <th>Principle</th>
+            <th>Kid Version</th>
+            <th>Grade</th>
+          </tr>
+          <tr>
+            <td>Z-Score Mean Reversion</td>
+            <td>"Dog on a leash always returns to the post"</td>
+            <td style="color:#3b82f6">B+</td>
+          </tr>
+          <tr>
+            <td>KAMA (Adaptive MA)</td>
+            <td>"Following a friend — close in a straight line, hang back in a crowd"</td>
+            <td style="color:#22c55e">A</td>
+          </tr>
+          <tr>
+            <td>VPIN (Informed Trading)</td>
+            <td>"Detecting the kids who know where the candy is hidden"</td>
+            <td style="color:#ef4444">D+</td>
+          </tr>
+          <tr>
+            <td>Kelly Criterion</td>
+            <td>"How much of your allowance to bet on a weighted coin"</td>
+            <td style="color:#ef4444">F → A</td>
+          </tr>
+          <tr>
+            <td>Connors RSI-2</td>
+            <td>"A rubber band stretched too far always snaps back"</td>
+            <td style="color:#22c55e">A-</td>
+          </tr>
+          <tr>
+            <td>Fama-French Factors</td>
+            <td>"Did you earn 90/100 because you're smart, or because the test was easy?"</td>
+            <td style="color:#22c55e">A</td>
+          </tr>
+          <tr>
+            <td>Ensemble Voting</td>
+            <td>"8 kids voting on class president"</td>
+            <td style="color:#f59e0b">C+</td>
+          </tr>
         </table>
 
         <h4>Key Stock Market &amp; Crypto Analogies Used</h4>
         <ul>
-          <li><strong>Blue-chip dip buying:</strong> AAPL crash to $150 with no fundamental reason = Z-Score mean reversion</li>
+          <li><strong>Blue-chip dip buying:</strong> AAPL crash to $150 with no fundamental reason = Z-Score mean
+            reversion</li>
           <li><strong>BTC whale watching:</strong> 10,000 BTC moved to exchange = VPIN detecting informed trading</li>
-          <li><strong>GARCH volatility clustering:</strong> "BTC is coiling up" = TTM Squeeze detecting compressed spring</li>
-          <li><strong>ETH/BTC pairs trading:</strong> Two drunk friends always end up at the same bus stop = Cointegration</li>
-          <li><strong>Altcoin micro-cap slippage:</strong> $50K moves price 10-20% = Kyle's Lambda high price impact</li>
-          <li><strong>Factor ETFs (MTUM + QUAL):</strong> Could replicate most of Kimi's returns for 0.15% fee = Fama-French reality</li>
+          <li><strong>GARCH volatility clustering:</strong> "BTC is coiling up" = TTM Squeeze detecting compressed
+            spring</li>
+          <li><strong>ETH/BTC pairs trading:</strong> Two drunk friends always end up at the same bus stop =
+            Cointegration</li>
+          <li><strong>Altcoin micro-cap slippage:</strong> $50K moves price 10-20% = Kyle's Lambda high price impact
+          </li>
+          <li><strong>Factor ETFs (MTUM + QUAL):</strong> Could replicate most of Kimi's returns for 0.15% fee =
+            Fama-French reality</li>
         </ul>
 
-        <p><a href="/updates/claude-opus-audit-2026-02-20.html" style="color:#a855f7">→ Read the full audit with all 17 principles, tier rankings, p-value assessment, and recommendations</a></p>
+        <p><a href="/updates/claude-opus-audit-2026-02-20.html" style="color:#a855f7">→ Read the full audit with all 17
+            principles, tier rankings, p-value assessment, and recommendations</a></p>
       </div>
     </div>
 
     <!-- Feb 20, 2026 — Strategy Enhancement Plan: Critical Assessment + Claude Opus Audit -->
     <div class="update-entry" style="--dot-color: #ef4444;"
       data-tags="kimi-claw,eltons-predictions,rsi,mean-reversion,connors,backtest,statistics,timeframe,enhancement-plan,audit,claude-opus,funding-rate"
-      data-category="kimi-claw"
-      data-types="research,critical">
+      data-category="kimi-claw" data-types="research,critical">
       <div class="update-date">Feb 20, 2026</div>
       <div class="update-title">
-        <span class="badge badge-feature" style="background: rgba(239,68,68,0.15); color: #ef4444; border-color: rgba(239,68,68,0.3);">Critical</span>
+        <span class="badge badge-feature"
+          style="background: rgba(239,68,68,0.15); color: #ef4444; border-color: rgba(239,68,68,0.3);">Critical</span>
         Strategy Enhancement Plan — Claude Opus 4.6 Audit + Root-Cause Analysis + 4-Phase Roadmap
       </div>
       <div class="update-body">
         <h4>Overall Grade: C+</h4>
-        <p>Two independent analyses — a timeframe study and a full <strong>Claude Opus 4.6 system audit</strong> (17 math principles, all Pine Script versions, 15+ reports) — converge on the same conclusion:</p>
+        <p>Two independent analyses — a timeframe study and a full <strong>Claude Opus 4.6 system audit</strong> (17
+          math principles, all Pine Script versions, 15+ reports) — converge on the same conclusion:</p>
         <table>
-          <tr><th>System</th><th>Verdict</th><th>Key Issue</th></tr>
-          <tr><td>Kimi Claw v9.0</td><td style="color:#ef4444"><strong>FAILED</strong></td><td>10 trades in 4 years — OOS Sharpe -0.01, overfitted</td></tr>
-          <tr><td>Elton's Predictions v6.0</td><td style="color:#ef4444"><strong>UNPROVEN</strong></td><td>28/30 strategies have zero backtest data</td></tr>
-          <tr><td>RSI Mean Reversion</td><td style="color:#f59e0b"><strong>WEAK</strong></td><td>0.30 avg Sharpe, daily-only, insufficient edge</td></tr>
-          <tr><td>v8.0 Ensemble (8 modules)</td><td style="color:#ef4444"><strong>DEAD</strong></td><td>0/54 live predictions, 15% trust, correlated modules</td></tr>
-          <tr><td style="color:#22c55e">Funding Rate Arbitrage</td><td style="color:#22c55e"><strong>GEM</strong></td><td>0.92 BT/FT correlation, Sharpe 18.65, structural edge — not in Pine Script</td></tr>
-          <tr><td>Connors RSI-2</td><td style="color:#22c55e"><strong>PROVEN</strong></td><td>75.7% WR, 992 trades (SPY daily)</td></tr>
+          <tr>
+            <th>System</th>
+            <th>Verdict</th>
+            <th>Key Issue</th>
+          </tr>
+          <tr>
+            <td>Kimi Claw v9.0</td>
+            <td style="color:#ef4444"><strong>FAILED</strong></td>
+            <td>10 trades in 4 years — OOS Sharpe -0.01, overfitted</td>
+          </tr>
+          <tr>
+            <td>Elton's Predictions v6.0</td>
+            <td style="color:#ef4444"><strong>UNPROVEN</strong></td>
+            <td>28/30 strategies have zero backtest data</td>
+          </tr>
+          <tr>
+            <td>RSI Mean Reversion</td>
+            <td style="color:#f59e0b"><strong>WEAK</strong></td>
+            <td>0.30 avg Sharpe, daily-only, insufficient edge</td>
+          </tr>
+          <tr>
+            <td>v8.0 Ensemble (8 modules)</td>
+            <td style="color:#ef4444"><strong>DEAD</strong></td>
+            <td>0/54 live predictions, 15% trust, correlated modules</td>
+          </tr>
+          <tr>
+            <td style="color:#22c55e">Funding Rate Arbitrage</td>
+            <td style="color:#22c55e"><strong>GEM</strong></td>
+            <td>0.92 BT/FT correlation, Sharpe 18.65, structural edge — not in Pine Script</td>
+          </tr>
+          <tr>
+            <td>Connors RSI-2</td>
+            <td style="color:#22c55e"><strong>PROVEN</strong></td>
+            <td>75.7% WR, 992 trades (SPY daily)</td>
+          </tr>
         </table>
 
         <h4>The Devastating Numbers</h4>
@@ -1122,25 +1596,29 @@
           <li><strong>66% of edge disappears</strong> in forward testing (BT correlation 1.0 → FT 0.34)</li>
           <li><strong>78% of 300+ strategies fail</strong> forward testing; backtests overstate by 2–3x</li>
           <li><strong>Look-ahead bias confirmed</strong> in alpha engine — estimated 30–50% overstatement</li>
-          <li><strong>P-value inconsistencies:</strong> Connors RSI-2 SPY shows p=0.000006 in one doc, p=0.0005 in another</li>
+          <li><strong>P-value inconsistencies:</strong> Connors RSI-2 SPY shows p=0.000006 in one doc, p=0.0005 in
+            another</li>
         </ul>
 
         <h4>4-Phase Remediation Plan</h4>
         <ul>
           <li><strong>Phase 1 — Data Collection:</strong> 4H/1H data for BTC, ETH, SPY, QQQ</li>
-          <li><strong>Phase 2 — Backtest Execution:</strong> Only Tier 1 strategies (Funding Rate Arb, Z-Score MR, Connors RSI-2, QMJ, Vol Targeting)</li>
-          <li><strong>Phase 3 — Statistical Validation:</strong> Bonferroni correction (p &lt; 0.000167), walk-forward, regime consistency</li>
-          <li><strong>Phase 4 — Integration:</strong> Deploy Funding Rate Arb first; fix look-ahead bias; kill v6.1/v8.0; use v9.0 only</li>
+          <li><strong>Phase 2 — Backtest Execution:</strong> Only Tier 1 strategies (Funding Rate Arb, Z-Score MR,
+            Connors RSI-2, QMJ, Vol Targeting)</li>
+          <li><strong>Phase 3 — Statistical Validation:</strong> Bonferroni correction (p &lt; 0.000167), walk-forward,
+            regime consistency</li>
+          <li><strong>Phase 4 — Integration:</strong> Deploy Funding Rate Arb first; fix look-ahead bias; kill
+            v6.1/v8.0; use v9.0 only</li>
         </ul>
 
-        <p><a href="/updates/strategy-enhancement-plan-2026-02-20.html" style="color:#88aaff">→ Read the full enhancement plan with Claude Opus audit, tier rankings, and detailed analysis</a></p>
+        <p><a href="/updates/strategy-enhancement-plan-2026-02-20.html" style="color:#88aaff">→ Read the full
+            enhancement plan with Claude Opus audit, tier rankings, and detailed analysis</a></p>
       </div>
     </div>
 
     <!-- Feb 20, 2026 — Multi-Timeframe Backtest: 1D vs 4H vs 1H -->
     <div class="update-entry" style="--dot-color: #f59e0b;"
-      data-tags="kimi-claw,backtest,timeframe,4h,1h,connors-rsi,walk-forward,statistics"
-      data-category="kimi-claw"
+      data-tags="kimi-claw,backtest,timeframe,4h,1h,connors-rsi,walk-forward,statistics" data-category="kimi-claw"
       data-types="research,improvement">
       <div class="update-date">Feb 20, 2026</div>
       <div class="update-title">
@@ -1149,29 +1627,108 @@
       </div>
       <div class="update-body">
         <h4>Addressing Feedback: "Kimi Claw Needs 4H/1H Testing"</h4>
-        <p>Downloaded <strong>13,457 bars of 4H</strong> and <strong>53,799 bars of 1H</strong> BTCUSDT data (Jan 2020 - Feb 2026) from Binance API. Ran Kimi Claw v8.1 and Connors RSI-2 across all three timeframes with full statistical rigor.</p>
+        <p>Downloaded <strong>13,457 bars of 4H</strong> and <strong>53,799 bars of 1H</strong> BTCUSDT data (Jan 2020 -
+          Feb 2026) from Binance API. Ran Kimi Claw v8.1 and Connors RSI-2 across all three timeframes with full
+          statistical rigor.</p>
 
         <h4>Grand Comparison Table</h4>
         <table>
-          <tr><th>Strategy</th><th>TF</th><th>Trades</th><th>WR</th><th>Return</th><th>Sharpe</th><th>Max DD</th><th>PSR</th></tr>
-          <tr style="color:#22c55e"><td><strong>Kimi v8.1</strong></td><td><strong>1D</strong></td><td>13</td><td>61.5%</td><td>+54%</td><td>6.32</td><td>28%</td><td>0.874</td></tr>
-          <tr style="color:#22c55e"><td><strong>Connors RSI-2</strong></td><td><strong>1D</strong></td><td>26</td><td>69.2%</td><td>+40%</td><td>5.32</td><td>12%</td><td>0.902</td></tr>
-          <tr><td>Kimi v8.1</td><td>4H</td><td>91</td><td>45.1%</td><td>+99%</td><td>2.32</td><td>62%</td><td>0.879</td></tr>
-          <tr style="color:#ff4444"><td>Connors RSI-2</td><td>4H</td><td>145</td><td>49.0%</td><td>-33%</td><td>-1.93</td><td>45%</td><td>0.115</td></tr>
-          <tr style="color:#ff4444"><td>Kimi v8.1</td><td>1H</td><td>148</td><td>36.5%</td><td>-39%</td><td>0.40</td><td>86%</td><td>0.601</td></tr>
-          <tr style="color:#ff4444"><td>Connors RSI-2</td><td>1H</td><td>545</td><td>27.9%</td><td>-94%</td><td>-6.58</td><td>94%</td><td>0.000</td></tr>
-          <tr><td>Buy &amp; Hold</td><td>all</td><td>-</td><td>-</td><td>~+840%</td><td>-</td><td>-</td><td>-</td></tr>
+          <tr>
+            <th>Strategy</th>
+            <th>TF</th>
+            <th>Trades</th>
+            <th>WR</th>
+            <th>Return</th>
+            <th>Sharpe</th>
+            <th>Max DD</th>
+            <th>PSR</th>
+          </tr>
+          <tr style="color:#22c55e">
+            <td><strong>Kimi v8.1</strong></td>
+            <td><strong>1D</strong></td>
+            <td>13</td>
+            <td>61.5%</td>
+            <td>+54%</td>
+            <td>6.32</td>
+            <td>28%</td>
+            <td>0.874</td>
+          </tr>
+          <tr style="color:#22c55e">
+            <td><strong>Connors RSI-2</strong></td>
+            <td><strong>1D</strong></td>
+            <td>26</td>
+            <td>69.2%</td>
+            <td>+40%</td>
+            <td>5.32</td>
+            <td>12%</td>
+            <td>0.902</td>
+          </tr>
+          <tr>
+            <td>Kimi v8.1</td>
+            <td>4H</td>
+            <td>91</td>
+            <td>45.1%</td>
+            <td>+99%</td>
+            <td>2.32</td>
+            <td>62%</td>
+            <td>0.879</td>
+          </tr>
+          <tr style="color:#ff4444">
+            <td>Connors RSI-2</td>
+            <td>4H</td>
+            <td>145</td>
+            <td>49.0%</td>
+            <td>-33%</td>
+            <td>-1.93</td>
+            <td>45%</td>
+            <td>0.115</td>
+          </tr>
+          <tr style="color:#ff4444">
+            <td>Kimi v8.1</td>
+            <td>1H</td>
+            <td>148</td>
+            <td>36.5%</td>
+            <td>-39%</td>
+            <td>0.40</td>
+            <td>86%</td>
+            <td>0.601</td>
+          </tr>
+          <tr style="color:#ff4444">
+            <td>Connors RSI-2</td>
+            <td>1H</td>
+            <td>545</td>
+            <td>27.9%</td>
+            <td>-94%</td>
+            <td>-6.58</td>
+            <td>94%</td>
+            <td>0.000</td>
+          </tr>
+          <tr>
+            <td>Buy &amp; Hold</td>
+            <td>all</td>
+            <td>-</td>
+            <td>-</td>
+            <td>~+840%</td>
+            <td>-</td>
+            <td>-</td>
+            <td>-</td>
+          </tr>
         </table>
 
         <h4>Walk-Forward Analysis (4H)</h4>
-        <p>Kimi v8.1 on 4H: IS Sharpe 3.76, OOS Sharpe <strong>-0.07</strong>, WFE <strong>-0.02</strong>. Strategy loses money out-of-sample on 4H. More trades does NOT mean better.</p>
+        <p>Kimi v8.1 on 4H: IS Sharpe 3.76, OOS Sharpe <strong>-0.07</strong>, WFE <strong>-0.02</strong>. Strategy
+          loses money out-of-sample on 4H. More trades does NOT mean better.</p>
 
         <h4>Key Findings</h4>
         <ul>
-          <li><strong>Daily (1D) is the best timeframe for both strategies.</strong> Higher win rates, better Sharpe, less drawdown.</li>
-          <li><strong>Connors RSI-2 collapses below daily</strong> — WR drops 69% to 49% to 28%. Daily-only strategy.</li>
-          <li><strong>1H is catastrophic</strong> — transaction costs + noise destroy any edge. Connors lost 94% on 1H.</li>
-          <li><strong>4H Kimi v8.1 shows +99% return</strong> but 62% max DD and negative WFE = classic overfitting.</li>
+          <li><strong>Daily (1D) is the best timeframe for both strategies.</strong> Higher win rates, better Sharpe,
+            less drawdown.</li>
+          <li><strong>Connors RSI-2 collapses below daily</strong> — WR drops 69% to 49% to 28%. Daily-only strategy.
+          </li>
+          <li><strong>1H is catastrophic</strong> — transaction costs + noise destroy any edge. Connors lost 94% on 1H.
+          </li>
+          <li><strong>4H Kimi v8.1 shows +99% return</strong> but 62% max DD and negative WFE = classic overfitting.
+          </li>
           <li><strong>Neither strategy beats Buy &amp; Hold</strong> (~840% over 2020-2026).</li>
         </ul>
 
@@ -1188,8 +1745,7 @@
     <!-- Feb 20, 2026 — Kimi Claw Pro v8.1: Rigorous Statistical Backtest + Fixes -->
     <div class="update-entry" style="--dot-color: #ff6b6b;"
       data-tags="kimi-claw,backtest,statistics,lopez-de-prado,sharpe,walk-forward,pine-script,institutional"
-      data-category="kimi-claw"
-      data-types="feature,improvement,research">
+      data-category="kimi-claw" data-types="feature,improvement,research">
       <div class="update-date">Feb 20, 2026</div>
       <div class="update-title">
         <span class="badge badge-feature">Major</span>
@@ -1197,46 +1753,169 @@
       </div>
       <div class="update-body">
         <h4>The Honest Assessment (Lopez de Prado Methodology)</h4>
-        <p>Built a full <strong>rigorous backtesting framework</strong> implementing academic-grade statistical methods from Lopez de Prado, Bailey, Harvey, and others. Tested Kimi Claw v8.0 against <strong>3,107 bars of BTCUSDT daily data (Aug 2017 - Feb 2026)</strong>.</p>
+        <p>Built a full <strong>rigorous backtesting framework</strong> implementing academic-grade statistical methods
+          from Lopez de Prado, Bailey, Harvey, and others. Tested Kimi Claw v8.0 against <strong>3,107 bars of BTCUSDT
+            daily data (Aug 2017 - Feb 2026)</strong>.</p>
 
         <h4>v8.0 Backtest Results — The Hard Truth</h4>
         <table>
-          <tr><th>Test</th><th>Result</th><th>Verdict</th></tr>
-          <tr><td>Stationarity (ADF+KPSS)</td><td>Returns: STATIONARY (p=0.0000)</td><td>Expected</td></tr>
-          <tr><td>GARCH(1,1) Persistence</td><td>alpha+beta = 1.0000</td><td>Near-permanent vol regimes</td></tr>
-          <tr><td>Full Sample (min 3 votes)</td><td>140 trades, 39% WR, <strong style="color:#ff4444">-52% return</strong></td><td>LOSING STRATEGY</td></tr>
-          <tr><td>Buy &amp; Hold</td><td>+1,464% over same period</td><td>Massively outperforms</td></tr>
-          <tr><td>Walk-Forward Efficiency</td><td><strong>0.22</strong> (need &gt;0.7)</td><td>OVERFIT</td></tr>
-          <tr><td>Deflated Sharpe Ratio</td><td>0.654 (need &gt;0.95)</td><td>Selection bias likely</td></tr>
-          <tr><td>Multiple Comparison</td><td>0 survive FDR correction</td><td>No significant edge</td></tr>
+          <tr>
+            <th>Test</th>
+            <th>Result</th>
+            <th>Verdict</th>
+          </tr>
+          <tr>
+            <td>Stationarity (ADF+KPSS)</td>
+            <td>Returns: STATIONARY (p=0.0000)</td>
+            <td>Expected</td>
+          </tr>
+          <tr>
+            <td>GARCH(1,1) Persistence</td>
+            <td>alpha+beta = 1.0000</td>
+            <td>Near-permanent vol regimes</td>
+          </tr>
+          <tr>
+            <td>Full Sample (min 3 votes)</td>
+            <td>140 trades, 39% WR, <strong style="color:#ff4444">-52% return</strong></td>
+            <td>LOSING STRATEGY</td>
+          </tr>
+          <tr>
+            <td>Buy &amp; Hold</td>
+            <td>+1,464% over same period</td>
+            <td>Massively outperforms</td>
+          </tr>
+          <tr>
+            <td>Walk-Forward Efficiency</td>
+            <td><strong>0.22</strong> (need &gt;0.7)</td>
+            <td>OVERFIT</td>
+          </tr>
+          <tr>
+            <td>Deflated Sharpe Ratio</td>
+            <td>0.654 (need &gt;0.95)</td>
+            <td>Selection bias likely</td>
+          </tr>
+          <tr>
+            <td>Multiple Comparison</td>
+            <td>0 survive FDR correction</td>
+            <td>No significant edge</td>
+          </tr>
         </table>
 
         <h4>Root Causes Identified</h4>
         <table>
-          <tr><th>Module</th><th>Long Fires</th><th>Short Fires</th><th>Problem</th></tr>
-          <tr><td>Whale Score</td><td>31 (1%)</td><td style="color:#ff4444"><strong>2,977 (96%)</strong></td><td>Permanent short vote = suicide in uptrend</td></tr>
-          <tr><td>KAMA / T3V</td><td>~50%</td><td>~50%</td><td>Essentially coin flips</td></tr>
-          <tr><td>Smart Money</td><td>19 (0.6%)</td><td>6 (0.2%)</td><td>Fires too rarely to contribute</td></tr>
-          <tr><td>Stat Arb</td><td>154 (5%)</td><td>231 (7%)</td><td>More shorts than longs in bull market</td></tr>
+          <tr>
+            <th>Module</th>
+            <th>Long Fires</th>
+            <th>Short Fires</th>
+            <th>Problem</th>
+          </tr>
+          <tr>
+            <td>Whale Score</td>
+            <td>31 (1%)</td>
+            <td style="color:#ff4444"><strong>2,977 (96%)</strong></td>
+            <td>Permanent short vote = suicide in uptrend</td>
+          </tr>
+          <tr>
+            <td>KAMA / T3V</td>
+            <td>~50%</td>
+            <td>~50%</td>
+            <td>Essentially coin flips</td>
+          </tr>
+          <tr>
+            <td>Smart Money</td>
+            <td>19 (0.6%)</td>
+            <td>6 (0.2%)</td>
+            <td>Fires too rarely to contribute</td>
+          </tr>
+          <tr>
+            <td>Stat Arb</td>
+            <td>154 (5%)</td>
+            <td>231 (7%)</td>
+            <td>More shorts than longs in bull market</td>
+          </tr>
         </table>
 
         <h4>v8.1 Fixes Applied (Data-Driven)</h4>
         <table>
-          <tr><th>Fix</th><th>What Changed</th><th>Impact</th></tr>
-          <tr><td><code>min_votes</code> 3 &rarr; 4</td><td>Higher conviction threshold</td><td>WR: 39%&rarr;48%, Return: -52%&rarr;+66%</td></tr>
-          <tr><td>Whale short vote</td><td>Require active distribution evidence</td><td>Eliminates permanent short bias</td></tr>
-          <tr><td>200-SMA regime filter</td><td>Suppress shorts in bull, longs in bear</td><td>Prevents fighting the macro trend</td></tr>
-          <tr><td>GARCH vol regime</td><td>ATR ratio for volatility state</td><td>Position sizing awareness</td></tr>
-          <tr><td>Configurable min_votes</td><td>User can tune 2-7</td><td>Flexibility for different timeframes</td></tr>
+          <tr>
+            <th>Fix</th>
+            <th>What Changed</th>
+            <th>Impact</th>
+          </tr>
+          <tr>
+            <td><code>min_votes</code> 3 &rarr; 4</td>
+            <td>Higher conviction threshold</td>
+            <td>WR: 39%&rarr;48%, Return: -52%&rarr;+66%</td>
+          </tr>
+          <tr>
+            <td>Whale short vote</td>
+            <td>Require active distribution evidence</td>
+            <td>Eliminates permanent short bias</td>
+          </tr>
+          <tr>
+            <td>200-SMA regime filter</td>
+            <td>Suppress shorts in bull, longs in bear</td>
+            <td>Prevents fighting the macro trend</td>
+          </tr>
+          <tr>
+            <td>GARCH vol regime</td>
+            <td>ATR ratio for volatility state</td>
+            <td>Position sizing awareness</td>
+          </tr>
+          <tr>
+            <td>Configurable min_votes</td>
+            <td>User can tune 2-7</td>
+            <td>Flexibility for different timeframes</td>
+          </tr>
         </table>
 
         <h4>v8.0 vs v8.1 Comparison</h4>
         <table>
-          <tr><th>Version</th><th>Trades</th><th>Win Rate</th><th>Total Return</th><th>Sharpe</th><th>Max DD</th><th>PSR</th></tr>
-          <tr style="color:#ff4444"><td>v8.0 (default)</td><td>140</td><td>39.3%</td><td>-52.1%</td><td>0.32</td><td>80.1%</td><td>0.581</td></tr>
-          <tr><td>v8.1a (min4 only)</td><td>42</td><td>47.6%</td><td>+65.6%</td><td>3.02</td><td>24.8%</td><td>0.849</td></tr>
-          <tr style="color:#22c55e"><td><strong>v8.1 FULL</strong></td><td><strong>17</strong></td><td><strong>58.8%</strong></td><td><strong>+72.8%</strong></td><td><strong>6.08</strong></td><td><strong>27.7%</strong></td><td><strong>0.897</strong></td></tr>
-          <tr><td>Buy &amp; Hold</td><td>-</td><td>-</td><td>+1,464%</td><td>-</td><td>-</td><td>-</td></tr>
+          <tr>
+            <th>Version</th>
+            <th>Trades</th>
+            <th>Win Rate</th>
+            <th>Total Return</th>
+            <th>Sharpe</th>
+            <th>Max DD</th>
+            <th>PSR</th>
+          </tr>
+          <tr style="color:#ff4444">
+            <td>v8.0 (default)</td>
+            <td>140</td>
+            <td>39.3%</td>
+            <td>-52.1%</td>
+            <td>0.32</td>
+            <td>80.1%</td>
+            <td>0.581</td>
+          </tr>
+          <tr>
+            <td>v8.1a (min4 only)</td>
+            <td>42</td>
+            <td>47.6%</td>
+            <td>+65.6%</td>
+            <td>3.02</td>
+            <td>24.8%</td>
+            <td>0.849</td>
+          </tr>
+          <tr style="color:#22c55e">
+            <td><strong>v8.1 FULL</strong></td>
+            <td><strong>17</strong></td>
+            <td><strong>58.8%</strong></td>
+            <td><strong>+72.8%</strong></td>
+            <td><strong>6.08</strong></td>
+            <td><strong>27.7%</strong></td>
+            <td><strong>0.897</strong></td>
+          </tr>
+          <tr>
+            <td>Buy &amp; Hold</td>
+            <td>-</td>
+            <td>-</td>
+            <td>+1,464%</td>
+            <td>-</td>
+            <td>-</td>
+            <td>-</td>
+          </tr>
         </table>
 
         <h4>Statistical Methods Implemented</h4>
@@ -1254,19 +1933,23 @@
         <h4>Files</h4>
         <ul>
           <li><code>kimi_claw_pro_v8.0_FIXED.pine</code> — Updated to v8.1 with all fixes</li>
-          <li><code>KIMI_RISEOFTHECLAW/kimi_v8_rigorous_backtest.py</code> — Full rigorous backtest framework (600+ lines)</li>
+          <li><code>KIMI_RISEOFTHECLAW/kimi_v8_rigorous_backtest.py</code> — Full rigorous backtest framework (600+
+            lines)</li>
           <li><code>KIMI_RISEOFTHECLAW/data/kimi_v8_rigorous_results.json</code> — Complete results data</li>
         </ul>
 
         <h4>The Honest Conclusion</h4>
-        <p>Per Lopez de Prado: <em>"p &lt; 0.01 in a backtest means almost nothing if you tested 100 variations to find it."</em> The v8.1 improvements are real but modest. The system trades infrequently (17 trades in 8.5 years) and does not beat Buy &amp; Hold. Its value is in <strong>risk management and high-conviction entries</strong>, not capturing the full trend. Focus on position sizing over signal timing.</p>
+        <p>Per Lopez de Prado: <em>"p &lt; 0.01 in a backtest means almost nothing if you tested 100 variations to find
+            it."</em> The v8.1 improvements are real but modest. The system trades infrequently (17 trades in 8.5 years)
+          and does not beat Buy &amp; Hold. Its value is in <strong>risk management and high-conviction
+            entries</strong>, not capturing the full trend. Focus on position sizing over signal timing.</p>
       </div>
     </div>
 
     <!-- Feb 21, 2026 — Kimi Claw Pro v8.0: KAMA + T3 Velocity + BUY/SELL Signals -->
     <div class="update-entry" style="--dot-color: #00d4ff;"
-      data-tags="kimi-claw,kaufman,kama,t3-velocity,buy-sell,institutional,ensemble"
-      data-category="trading,crypto" data-types="feature,improvement">
+      data-tags="kimi-claw,kaufman,kama,t3-velocity,buy-sell,institutional,ensemble" data-category="trading,crypto"
+      data-types="feature,improvement">
       <div class="update-date">Feb 21, 2026</div>
       <div class="update-title">
         <span class="badge badge-feature">Major</span>
@@ -1282,20 +1965,49 @@
           fast tracking in trending markets, flat line in choppy conditions.
           Plotted as a color-changing line on the chart (cyan = bullish, red = bearish).</p>
         <table>
-          <tr><th>Parameter</th><th>Default</th><th>Purpose</th></tr>
-          <tr><td>Efficiency Period</td><td>10</td><td>Lookback for trend detection</td></tr>
-          <tr><td>Fast End</td><td>0.666</td><td>Smoothing when trending</td></tr>
-          <tr><td>Slow End</td><td>0.0645</td><td>Smoothing when choppy</td></tr>
+          <tr>
+            <th>Parameter</th>
+            <th>Default</th>
+            <th>Purpose</th>
+          </tr>
+          <tr>
+            <td>Efficiency Period</td>
+            <td>10</td>
+            <td>Lookback for trend detection</td>
+          </tr>
+          <tr>
+            <td>Fast End</td>
+            <td>0.666</td>
+            <td>Smoothing when trending</td>
+          </tr>
+          <tr>
+            <td>Slow End</td>
+            <td>0.0645</td>
+            <td>Smoothing when choppy</td>
+          </tr>
         </table>
 
         <h4>⚡ New Module: T3 Velocity (Tillson Differential)</h4>
-        <p>Based on <a href="https://www.tradingview.com/script/lslu0Ohs/" style="color:#00d4ff">loxx's T3 Velocity</a> —
+        <p>Based on <a href="https://www.tradingview.com/script/lslu0Ohs/" style="color:#00d4ff">loxx's T3 Velocity</a>
+          —
           computes the difference between two T3 moving averages with different volume factors (hot=0.7 vs hot=0.35).
           When velocity crosses zero = momentum shift. Diamond markers on chart at crossover points.</p>
         <table>
-          <tr><th>Parameter</th><th>Default</th><th>Purpose</th></tr>
-          <tr><td>T3 Period</td><td>14</td><td>6-stage EMA cascade length</td></tr>
-          <tr><td>Volume Factor</td><td>0.7</td><td>T3 smoothing aggressiveness</td></tr>
+          <tr>
+            <th>Parameter</th>
+            <th>Default</th>
+            <th>Purpose</th>
+          </tr>
+          <tr>
+            <td>T3 Period</td>
+            <td>14</td>
+            <td>6-stage EMA cascade length</td>
+          </tr>
+          <tr>
+            <td>Volume Factor</td>
+            <td>0.7</td>
+            <td>T3 smoothing aggressiveness</td>
+          </tr>
         </table>
 
         <h4>🟢 BUY / 🔴 SELL Signals on Chart</h4>
@@ -1305,19 +2017,56 @@
 
         <h4>🗳️ Updated Ensemble (8 Voters)</h4>
         <table>
-          <tr><th>#</th><th>Module</th><th>Signal Type</th></tr>
-          <tr><td>1</td><td>VPIN Filter</td><td>Flow toxicity gate</td></tr>
-          <tr><td>2</td><td>Smart Money</td><td>Accumulation / Distribution</td></tr>
-          <tr><td>3</td><td>Momentum Ignition</td><td>Volume surge + price accel</td></tr>
-          <tr><td>4</td><td>Statistical Arb</td><td>Price z-score mean reversion</td></tr>
-          <tr><td>5</td><td>Spread Trading</td><td>EMA spread z-score</td></tr>
-          <tr><td>6</td><td>Whale Score</td><td>On-chain accumulation proxy</td></tr>
-          <tr><td>7</td><td><strong>KAMA Trend</strong></td><td>Adaptive MA direction (NEW)</td></tr>
-          <tr><td>8</td><td><strong>T3 Velocity</strong></td><td>Momentum differential (NEW)</td></tr>
+          <tr>
+            <th>#</th>
+            <th>Module</th>
+            <th>Signal Type</th>
+          </tr>
+          <tr>
+            <td>1</td>
+            <td>VPIN Filter</td>
+            <td>Flow toxicity gate</td>
+          </tr>
+          <tr>
+            <td>2</td>
+            <td>Smart Money</td>
+            <td>Accumulation / Distribution</td>
+          </tr>
+          <tr>
+            <td>3</td>
+            <td>Momentum Ignition</td>
+            <td>Volume surge + price accel</td>
+          </tr>
+          <tr>
+            <td>4</td>
+            <td>Statistical Arb</td>
+            <td>Price z-score mean reversion</td>
+          </tr>
+          <tr>
+            <td>5</td>
+            <td>Spread Trading</td>
+            <td>EMA spread z-score</td>
+          </tr>
+          <tr>
+            <td>6</td>
+            <td>Whale Score</td>
+            <td>On-chain accumulation proxy</td>
+          </tr>
+          <tr>
+            <td>7</td>
+            <td><strong>KAMA Trend</strong></td>
+            <td>Adaptive MA direction (NEW)</td>
+          </tr>
+          <tr>
+            <td>8</td>
+            <td><strong>T3 Velocity</strong></td>
+            <td>Momentum differential (NEW)</td>
+          </tr>
         </table>
 
         <h4>📊 Dashboard Panel</h4>
-        <p>Two new rows added: <code>KAMA Trend</code> (BULLISH/BEARISH) and <code>T3 Velocity</code> (POSITIVE/NEGATIVE).
+        <p>Two new rows added: <code>KAMA Trend</code> (BULLISH/BEARISH) and <code>T3 Velocity</code>
+          (POSITIVE/NEGATIVE).
           Table expanded from 20 to 24 rows.</p>
 
         <h4>🔧 Also Fixed</h4>
@@ -1332,8 +2081,8 @@
 
     <!-- Feb 21, 2026 — Kimi Claw Pro: Screening Guide -->
     <div class="update-entry" style="--dot-color: #a855f7;"
-      data-tags="kimi-claw,screening,filters,gainer-score,whale-score,volume,vpin"
-      data-category="trading,crypto" data-types="feature">
+      data-tags="kimi-claw,screening,filters,gainer-score,whale-score,volume,vpin" data-category="trading,crypto"
+      data-types="feature">
       <div class="update-date">Feb 21, 2026</div>
       <div class="update-title">
         <span class="badge badge-feature">📊 Guide</span>
@@ -1341,19 +2090,43 @@
       </div>
       <div class="update-body">
         <h4>🔍 How to Filter for the Best Trading Setups</h4>
-        <p>New comprehensive guide on <strong>what to filter by</strong> when screening for Kimi Claw Pro picks. 
+        <p>New comprehensive guide on <strong>what to filter by</strong> when screening for Kimi Claw Pro picks.
           Learn the exact thresholds for finding skyrocket opportunities.</p>
-        
+
         <h4>📊 Universal Filters</h4>
         <table>
-          <tr><th>Filter</th><th>Threshold</th><th>Priority</th></tr>
-          <tr><td>Relative Volume</td><td>≥ 2.5x average</td><td style="color:#ef4444">CRITICAL</td></tr>
-          <tr><td>VPIN (v8.0)</td><td>&lt; 0.6</td><td style="color:#ef4444">CRITICAL</td></tr>
-          <tr><td>Gainer Score</td><td>≥ 70/100</td><td style="color:#f59e0b">HIGH</td></tr>
-          <tr><td>Price vs EMAs</td><td>Above 21 & 50</td><td style="color:#f59e0b">HIGH</td></tr>
-          <tr><td>RSI Range</td><td>35-70</td><td style="color:#22c55e">MEDIUM</td></tr>
+          <tr>
+            <th>Filter</th>
+            <th>Threshold</th>
+            <th>Priority</th>
+          </tr>
+          <tr>
+            <td>Relative Volume</td>
+            <td>≥ 2.5x average</td>
+            <td style="color:#ef4444">CRITICAL</td>
+          </tr>
+          <tr>
+            <td>VPIN (v8.0)</td>
+            <td>&lt; 0.6</td>
+            <td style="color:#ef4444">CRITICAL</td>
+          </tr>
+          <tr>
+            <td>Gainer Score</td>
+            <td>≥ 70/100</td>
+            <td style="color:#f59e0b">HIGH</td>
+          </tr>
+          <tr>
+            <td>Price vs EMAs</td>
+            <td>Above 21 & 50</td>
+            <td style="color:#f59e0b">HIGH</td>
+          </tr>
+          <tr>
+            <td>RSI Range</td>
+            <td>35-70</td>
+            <td style="color:#22c55e">MEDIUM</td>
+          </tr>
         </table>
-        
+
         <h4>🎯 Screening by Goal</h4>
         <ul>
           <li><strong>🚀 Skyrocket (10%+):</strong> Gainer ≥80, Volume ≥3x, Whale ≥70</li>
@@ -1361,7 +2134,7 @@
           <li><strong>⚡ Scalp (0.3-1%):</strong> RSI(2) &lt;5, NY Session, 5m-15m timeframe</li>
           <li><strong>💎 High Confidence:</strong> All modules agree, Whale ≥80, Votes ≥4/6</li>
         </ul>
-        
+
         <h4>⚠️ Red Flags to Avoid</h4>
         <ul>
           <li>VPIN &gt; 0.6 — Toxic flow, skip entirely</li>
@@ -1369,15 +2142,17 @@
           <li>RSI &gt; 80 — Overbought, wait for cool-down</li>
           <li>Below 200 EMA — Long-term downtrend</li>
         </ul>
-        
-        <p><a href="/updates/kimi-claw-screening-guide.html" class="btn" style="background:linear-gradient(135deg,#a855f7,#7c3aed);color:#fff;padding:8px 16px;border-radius:15px;text-decoration:none;">📊 Read Screening Guide</a></p>
+
+        <p><a href="/updates/kimi-claw-screening-guide.html" class="btn"
+            style="background:linear-gradient(135deg,#a855f7,#7c3aed);color:#fff;padding:8px 16px;border-radius:15px;text-decoration:none;">📊
+            Read Screening Guide</a></p>
       </div>
     </div>
 
     <!-- Feb 21, 2026 — Kimi Claw Pro: Pine Script v6 Fixes & Documentation -->
     <div class="update-entry" style="--dot-color: #22c55e;"
-      data-tags="kimi-claw,pine-script,fixes,v6.3,documentation,tradingview"
-      data-category="trading,crypto" data-types="fix,improvement">
+      data-tags="kimi-claw,pine-script,fixes,v6.3,documentation,tradingview" data-category="trading,crypto"
+      data-types="fix,improvement">
       <div class="update-date">Feb 21, 2026</div>
       <div class="update-title">
         <span class="badge badge-fix">Fix</span>
@@ -1385,23 +2160,39 @@
       </div>
       <div class="update-body">
         <h4>🔧 Pine Script Errors Fixed</h4>
-        <p>Resolved critical Pine Script v6 compatibility issues in <strong>kimi_claw_pro_v6.3_ULTIMATE.pine</strong>:</p>
-        
+        <p>Resolved critical Pine Script v6 compatibility issues in <strong>kimi_claw_pro_v6.3_ULTIMATE.pine</strong>:
+        </p>
+
         <table>
-          <tr><th>Error</th><th>Solution</th></tr>
-          <tr><td><code>ta.adx(14)</code> not found</td><td>Implemented custom ADX calculation function (Pine v6 compatible)</td></tr>
-          <tr><td><code>colors</code> invalid type</td><td>Removed type prefix - direct assignment now</td></tr>
-          <tr><td><code>ta.crossover()</code> conditional warning</td><td>Pre-calculated crossovers before conditional use</td></tr>
+          <tr>
+            <th>Error</th>
+            <th>Solution</th>
+          </tr>
+          <tr>
+            <td><code>ta.adx(14)</code> not found</td>
+            <td>Implemented custom ADX calculation function (Pine v6 compatible)</td>
+          </tr>
+          <tr>
+            <td><code>colors</code> invalid type</td>
+            <td>Removed type prefix - direct assignment now</td>
+          </tr>
+          <tr>
+            <td><code>ta.crossover()</code> conditional warning</td>
+            <td>Pre-calculated crossovers before conditional use</td>
+          </tr>
         </table>
-        
+
         <h4>📚 New HTML Documentation</h4>
         <p>Comprehensive guides now live on the website:</p>
         <ul>
-          <li><a href="/updates/kimi-claw-pro-v6-3-quickstart.html"><strong>v6.3 Quick Start Guide</strong></a> — Multi-module trading (Top Gainer, TradeTactics, Scalping)</li>
-          <li><a href="/updates/kimi-claw-pro-v8-0-institutional-guide.html"><strong>v8.0 Institutional Guide</strong></a> — Renaissance-grade analytics (VPIN, Smart Money, Kelly sizing)</li>
-          <li><a href="/updates/kimi-claw-version-comparison.html"><strong>Version Comparison</strong></a> — Choose the right version for your trading style</li>
+          <li><a href="/updates/kimi-claw-pro-v6-3-quickstart.html"><strong>v6.3 Quick Start Guide</strong></a> —
+            Multi-module trading (Top Gainer, TradeTactics, Scalping)</li>
+          <li><a href="/updates/kimi-claw-pro-v8-0-institutional-guide.html"><strong>v8.0 Institutional
+                Guide</strong></a> — Renaissance-grade analytics (VPIN, Smart Money, Kelly sizing)</li>
+          <li><a href="/updates/kimi-claw-version-comparison.html"><strong>Version Comparison</strong></a> — Choose the
+            right version for your trading style</li>
         </ul>
-        
+
         <h4>📖 Documentation Features</h4>
         <ul>
           <li>Step-by-step TradingView setup instructions</li>
@@ -1411,15 +2202,17 @@
           <li>Kelly Criterion position sizing guide</li>
           <li>Mobile-responsive design</li>
         </ul>
-        
-        <p><a href="/updates/kimi-claw-pro-v6-3-quickstart.html" class="btn" style="background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;padding:8px 16px;border-radius:15px;text-decoration:none;">📖 Read v6.3 Guide</a></p>
+
+        <p><a href="/updates/kimi-claw-pro-v6-3-quickstart.html" class="btn"
+            style="background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;padding:8px 16px;border-radius:15px;text-decoration:none;">📖
+            Read v6.3 Guide</a></p>
       </div>
     </div>
 
     <!-- Feb 21, 2026 — Elton's Predictions v6.0.0: 5 New Research-Backed Strategies -->
     <div class="update-entry" style="--dot-color: #f59e0b;"
-      data-tags="pine-script,tradingview,strategies,fvg,order-block,keltner,wyckoff,cvd"
-      data-category="trading,crypto" data-types="feature,improvement">
+      data-tags="pine-script,tradingview,strategies,fvg,order-block,keltner,wyckoff,cvd" data-category="trading,crypto"
+      data-types="feature,improvement">
       <div class="update-date">Feb 21, 2026</div>
       <div class="update-title">
         <span class="badge badge-feature">Major</span>
@@ -1427,20 +2220,52 @@
       </div>
       <div class="update-body">
         <h4>5 New Strategies Added to Pine Script Indicator</h4>
-        <p>Expanded from 25 to <strong>30 strategies</strong> with research-backed signals from ICT/SMC methodology, quantitative backtests, and academic papers.</p>
+        <p>Expanded from 25 to <strong>30 strategies</strong> with research-backed signals from ICT/SMC methodology,
+          quantitative backtests, and academic papers.</p>
 
         <table>
-          <tr><th>Strategy</th><th>Type</th><th>Evidence</th><th>Expected WR</th></tr>
-          <tr><td><code>Fair Value Gap (FVG)</code></td><td>SMC/ICT</td><td>Edgeful backtests on YM 30m</td><td>60-70%</td></tr>
-          <tr><td><code>Keltner Squeeze</code></td><td>Mean-Reversion</td><td>QuantifiedStrategies 288 trades SPY</td><td>77% (SPY)</td></tr>
-          <tr><td><code>Order Block</code></td><td>SMC/ICT</td><td>TradingFinder library + practitioner data</td><td>55-65%</td></tr>
-          <tr><td><code>Wyckoff Spring</code></td><td>Mean-Reversion</td><td>LuxAlgo 65-70% range resolution</td><td>58-65%</td></tr>
-          <tr><td><code>CVD Divergence</code></td><td>Divergence</td><td>ScienceDirect 2025 VPIN paper</td><td>Proxy</td></tr>
+          <tr>
+            <th>Strategy</th>
+            <th>Type</th>
+            <th>Evidence</th>
+            <th>Expected WR</th>
+          </tr>
+          <tr>
+            <td><code>Fair Value Gap (FVG)</code></td>
+            <td>SMC/ICT</td>
+            <td>Edgeful backtests on YM 30m</td>
+            <td>60-70%</td>
+          </tr>
+          <tr>
+            <td><code>Keltner Squeeze</code></td>
+            <td>Mean-Reversion</td>
+            <td>QuantifiedStrategies 288 trades SPY</td>
+            <td>77% (SPY)</td>
+          </tr>
+          <tr>
+            <td><code>Order Block</code></td>
+            <td>SMC/ICT</td>
+            <td>TradingFinder library + practitioner data</td>
+            <td>55-65%</td>
+          </tr>
+          <tr>
+            <td><code>Wyckoff Spring</code></td>
+            <td>Mean-Reversion</td>
+            <td>LuxAlgo 65-70% range resolution</td>
+            <td>58-65%</td>
+          </tr>
+          <tr>
+            <td><code>CVD Divergence</code></td>
+            <td>Divergence</td>
+            <td>ScienceDirect 2025 VPIN paper</td>
+            <td>Proxy</td>
+          </tr>
         </table>
 
         <h4>Architecture Enhancements</h4>
         <ul>
-          <li><strong>New SMC Correlation Group:</strong> FVG + Order Block capped at 1 vote (correlated ICT methods)</li>
+          <li><strong>New SMC Correlation Group:</strong> FVG + Order Block capped at 1 vote (correlated ICT methods)
+          </li>
           <li><strong>CVD joins Divergence Group:</strong> Capped with RSI Divergence at 1 vote</li>
           <li><strong>Keltner + Wyckoff join Mean-Reversion Group:</strong> 9 strategies, capped at 2 votes</li>
           <li><strong>Consensus max raised to 8:</strong> From 7 groups (Trend + MR + Vol + Seasonal + Div + SMC)</li>
@@ -1448,11 +2273,16 @@
 
         <h4>How Each Strategy Works</h4>
         <ul>
-          <li><strong>FVG:</strong> Detects candle imbalances (gap between candle[2].high and candle[0].low), signals on retracement into gap zone with HTF trend alignment</li>
-          <li><strong>Keltner Squeeze:</strong> BB inside KC = compression, fires on squeeze release with momentum direction + SMA50 trend filter (TTM Squeeze variant)</li>
-          <li><strong>Order Block:</strong> Finds last opposing candle before impulse displacement move, signals on retracement into that zone with invalidation logic</li>
-          <li><strong>Wyckoff Spring:</strong> False breakdown below range support with reversal close + volume spike + RSI confirmation (simplified accumulation detection)</li>
-          <li><strong>CVD Divergence:</strong> Approximate cumulative volume delta; signals when price makes new high/low but buying pressure diverges</li>
+          <li><strong>FVG:</strong> Detects candle imbalances (gap between candle[2].high and candle[0].low), signals on
+            retracement into gap zone with HTF trend alignment</li>
+          <li><strong>Keltner Squeeze:</strong> BB inside KC = compression, fires on squeeze release with momentum
+            direction + SMA50 trend filter (TTM Squeeze variant)</li>
+          <li><strong>Order Block:</strong> Finds last opposing candle before impulse displacement move, signals on
+            retracement into that zone with invalidation logic</li>
+          <li><strong>Wyckoff Spring:</strong> False breakdown below range support with reversal close + volume spike +
+            RSI confirmation (simplified accumulation detection)</li>
+          <li><strong>CVD Divergence:</strong> Approximate cumulative volume delta; signals when price makes new
+            high/low but buying pressure diverges</li>
         </ul>
       </div>
     </div>
@@ -1468,20 +2298,50 @@
       </div>
       <div class="update-body">
         <h4>🎯 Institutional-Grade Crypto Prediction System</h4>
-        <p>Introducing <strong>Kimi Claw Pro v8.0 Institutional</strong> — a world-class trading system based on 
-          <strong>Renaissance Technologies principles</strong>. This brings hedge-fund grade analytics to your TradingView charts.</p>
-        
+        <p>Introducing <strong>Kimi Claw Pro v8.0 Institutional</strong> — a world-class trading system based on
+          <strong>Renaissance Technologies principles</strong>. This brings hedge-fund grade analytics to your
+          TradingView charts.
+        </p>
+
         <h4>🏛️ The 6 Core Modules</h4>
         <table>
-          <tr><th>Module</th><th>Function</th><th>Weight</th></tr>
-          <tr><td>🛡️ <strong>VPIN Filter</strong></td><td>Avoid toxic order flow</td><td style="color:#ef4444">CRITICAL</td></tr>
-          <tr><td>🐋 <strong>Smart Money</strong></td><td>Whale accumulation detection</td><td>25%</td></tr>
-          <tr><td>🚀 <strong>Momentum Ignition</strong></td><td>Detect institutional buying</td><td>20%</td></tr>
-          <tr><td>📊 <strong>Statistical Arb</strong></td><td>Z-score mean reversion</td><td>20%</td></tr>
-          <tr><td>📈 <strong>Spread Trading</strong></td><td>EMA divergence</td><td>15%</td></tr>
-          <tr><td>💎 <strong>Whale Score</strong></td><td>On-chain proxy</td><td>20%</td></tr>
+          <tr>
+            <th>Module</th>
+            <th>Function</th>
+            <th>Weight</th>
+          </tr>
+          <tr>
+            <td>🛡️ <strong>VPIN Filter</strong></td>
+            <td>Avoid toxic order flow</td>
+            <td style="color:#ef4444">CRITICAL</td>
+          </tr>
+          <tr>
+            <td>🐋 <strong>Smart Money</strong></td>
+            <td>Whale accumulation detection</td>
+            <td>25%</td>
+          </tr>
+          <tr>
+            <td>🚀 <strong>Momentum Ignition</strong></td>
+            <td>Detect institutional buying</td>
+            <td>20%</td>
+          </tr>
+          <tr>
+            <td>📊 <strong>Statistical Arb</strong></td>
+            <td>Z-score mean reversion</td>
+            <td>20%</td>
+          </tr>
+          <tr>
+            <td>📈 <strong>Spread Trading</strong></td>
+            <td>EMA divergence</td>
+            <td>15%</td>
+          </tr>
+          <tr>
+            <td>💎 <strong>Whale Score</strong></td>
+            <td>On-chain proxy</td>
+            <td>20%</td>
+          </tr>
         </table>
-        
+
         <h4>💡 Key Differentiators</h4>
         <ul>
           <li><strong>VPIN Toxicity Detection</strong> — Avoid order flow toxicity (0.6 threshold)</li>
@@ -1490,7 +2350,7 @@
           <li><strong>Risk Parity</strong> — Volatility-targeted position management</li>
           <li><strong>Ensemble Voting</strong> — ≥3 of 6 modules must agree for signal</li>
         </ul>
-        
+
         <h4>📈 Expected Performance</h4>
         <ul>
           <li><strong>Win Rate:</strong> 55-60%</li>
@@ -1498,25 +2358,28 @@
           <li><strong>Max Drawdown:</strong> &lt;15%</li>
           <li><strong>Signal Frequency:</strong> 2-5 high-quality signals/day</li>
         </ul>
-        
-        <p><a href="/updates/kimi-claw-pro-v8-0-institutional-guide.html" class="btn" style="background:linear-gradient(135deg,#ffd700,#e94560);color:#000;padding:8px 16px;border-radius:15px;text-decoration:none;font-weight:600;">🏛️ Read Institutional Guide</a></p>
+
+        <p><a href="/updates/kimi-claw-pro-v8-0-institutional-guide.html" class="btn"
+            style="background:linear-gradient(135deg,#ffd700,#e94560);color:#000;padding:8px 16px;border-radius:15px;text-decoration:none;font-weight:600;">🏛️
+            Read Institutional Guide</a></p>
       </div>
     </div>
 
     <!-- Feb 21, 2026 — Kimi Claw Pro: Version Comparison -->
     <div class="update-entry" style="--dot-color: #00d4ff;"
-      data-tags="kimi-claw,comparison,guide,v6.3,v8.0,which-version"
-      data-category="crypto,trading" data-types="feature">
+      data-tags="kimi-claw,comparison,guide,v6.3,v8.0,which-version" data-category="crypto,trading"
+      data-types="feature">
       <div class="update-date">Feb 21, 2026</div>
       <div class="update-title">
         <span class="badge badge-improvement">Guide</span>
         Kimi Claw Pro — Version Comparison Guide
       </div>
       <div class="update-body">
-        <p>Not sure which Kimi Claw version is right for you? We've created a detailed 
-          <a href="/updates/kimi-claw-version-comparison.html"><strong>Version Comparison Guide</strong></a> 
-          to help you decide between v6.3 Ultimate and v8.0 Institutional.</p>
-        
+        <p>Not sure which Kimi Claw version is right for you? We've created a detailed
+          <a href="/updates/kimi-claw-version-comparison.html"><strong>Version Comparison Guide</strong></a>
+          to help you decide between v6.3 Ultimate and v8.0 Institutional.
+        </p>
+
         <h4>Quick Overview:</h4>
         <table>
           <tr>
@@ -1535,13 +2398,15 @@
             <td>VPIN toxicity filter, Kelly sizing, Renaissance principles</td>
           </tr>
         </table>
-        
+
         <p><em>💡 Pro Tip: Many traders use both systems together!</em></p>
-        
-        <p><a href="/updates/kimi-claw-version-comparison.html" class="btn" style="background:linear-gradient(135deg,#00d4ff,#0099cc);color:#fff;padding:8px 16px;border-radius:15px;text-decoration:none;">📊 Compare Versions</a></p>
+
+        <p><a href="/updates/kimi-claw-version-comparison.html" class="btn"
+            style="background:linear-gradient(135deg,#00d4ff,#0099cc);color:#fff;padding:8px 16px;border-radius:15px;text-decoration:none;">📊
+            Compare Versions</a></p>
       </div>
     </div>
-    
+
     <div class="update-entry" style="--dot-color: #ffd700;"
       data-tags="kimi-claw,tradingview,pine-script,institutional,renaissance,vpin,smart-money,world-class"
       data-category="crypto,trading" data-types="feature,improvement">
@@ -1552,10 +2417,11 @@
       </div>
       <div class="update-body">
         <h4>🎯 Institutional-Grade Crypto Prediction System</h4>
-        <p>Introducing <strong>Kimi Claw Pro v8.0 Institutional</strong> - a world-class trading system based on 
-          <strong>Renaissance Technologies principles</strong>. This is not just another indicator; it's a 
-          quantitative trading system used by hedge funds, now available for your TradingView charts.</p>
-        
+        <p>Introducing <strong>Kimi Claw Pro v8.0 Institutional</strong> - a world-class trading system based on
+          <strong>Renaissance Technologies principles</strong>. This is not just another indicator; it's a
+          quantitative trading system used by hedge funds, now available for your TradingView charts.
+        </p>
+
         <h4>🏛️ What Makes This World-Class?</h4>
         <table>
           <tr>
@@ -1589,7 +2455,7 @@
             <td style="color:#22c55e">✅ Volatility Targeting</td>
           </tr>
         </table>
-        
+
         <h4>⚙️ The 6 Core Modules</h4>
         <ol>
           <li><strong>🛡️ VPIN Filter</strong> - Avoid toxic order flow (CRITICAL)</li>
@@ -1599,7 +2465,7 @@
           <li><strong>📈 Spread Trading</strong> - EMA divergence (15%)</li>
           <li><strong>💎 Whale Score</strong> - On-chain proxies (20%)</li>
         </ol>
-        
+
         <h4>📈 Expected Performance</h4>
         <ul>
           <li><strong>Win Rate:</strong> 55-60% (vs 50% random)</li>
@@ -1607,11 +2473,13 @@
           <li><strong>Max Drawdown:</strong> &lt;15% (vs 30% buy-hold)</li>
           <li><strong>Signal Frequency:</strong> 2-5 high-quality signals/day</li>
         </ul>
-        
-        <p><a href="/updates/kimi-claw-pro-v8-0-institutional-guide.html" class="btn" style="background:linear-gradient(135deg,#ffd700,#e94560);color:#000;padding:10px 20px;border-radius:20px;text-decoration:none;font-weight:600;">🏛️ Read Institutional Guide</a></p>
+
+        <p><a href="/updates/kimi-claw-pro-v8-0-institutional-guide.html" class="btn"
+            style="background:linear-gradient(135deg,#ffd700,#e94560);color:#000;padding:10px 20px;border-radius:20px;text-decoration:none;font-weight:600;">🏛️
+            Read Institutional Guide</a></p>
       </div>
     </div>
-    
+
     <div class="update-entry" style="--dot-color: #e94560;"
       data-tags="kimi-claw,tradingview,pine-script,quickstart,guide,top-gainer,tradetactics,scalping,screening,skyrocket"
       data-category="crypto,trading" data-types="feature,improvement">
@@ -1622,11 +2490,12 @@
       </div>
       <div class="update-body">
         <h4>🚀 Complete Trading System with Auto-Detection</h4>
-        <p><strong>Kimi Claw Pro v6.3 ULTIMATE</strong> is now live with a comprehensive 
-          <a href="/updates/kimi-claw-pro-v6-3-quickstart.html"><strong>Quick Start Guide</strong></a>. 
-          This multi-module trading indicator combines <strong>3 proven systems</strong> that auto-switch 
-          based on your TradingView timeframe.</p>
-        
+        <p><strong>Kimi Claw Pro v6.3 ULTIMATE</strong> is now live with a comprehensive
+          <a href="/updates/kimi-claw-pro-v6-3-quickstart.html"><strong>Quick Start Guide</strong></a>.
+          This multi-module trading indicator combines <strong>3 proven systems</strong> that auto-switch
+          based on your TradingView timeframe.
+        </p>
+
         <h4>📊 Three Modules, One Indicator</h4>
         <table>
           <tr>
@@ -1654,7 +2523,7 @@
             <td style="color:#22c55e">60-67%</td>
           </tr>
         </table>
-        
+
         <h4>🎯 What's Covered in the Guide</h4>
         <ul>
           <li><strong>Setup Instructions</strong> — Step-by-step TradingView configuration</li>
@@ -1664,7 +2533,7 @@
           <li><strong>Discord Integration</strong> — Automated alerts and tracking</li>
           <li><strong>ML Feedback Loop</strong> — System learns from every trade</li>
         </ul>
-        
+
         <h4>🔬 Research-Backed Strategies</h4>
         <ul>
           <li><strong>5-Year Crypto Analysis</strong> — Top Gainer patterns from 2021-2026</li>
@@ -1673,11 +2542,11 @@
           <li><strong>RSI2 Scalping</strong> — Larry Connors (66.7% backtested WR)</li>
           <li><strong>Volume Profile</strong> — +2.6% in bear market conditions</li>
         </ul>
-        
+
         <p><a href="/updates/kimi-claw-pro-v6-3-quickstart.html" class="btn">📖 Read Quick Start Guide</a></p>
       </div>
     </div>
-    
+
     <div class="update-entry" style="--dot-color: #06b6d4;"
       data-tags="ml,crypto,prediction,live-tracker,antigravity,gemini,reverse-engineering,coingecko,discord,github-actions,transparency"
       data-category="crypto" data-types="feature,improvement">
@@ -1987,7 +2856,8 @@
           → git commit</p>
         <p><strong>Discord:</strong> Rich embeds sent as
           <code>GOOGLE GEMINI - REVERSE ENGINEERED DAILY TOP GAINERS STRAT --></code> via Bot API, with link to
-          transparency dashboard</p>
+          transparency dashboard
+        </p>
         <p><strong>Transparency Dashboard:</strong> <a
             href="/updates/antigravity-ml-gainer.html">antigravity-ml-gainer.html</a> shows real-time performance score,
           confidence ratings per pick, exact EST timestamps, honest backtest assessment, and paper trade recommendation
@@ -10604,12 +11474,17 @@
         🚀 Simpleton v0.01_GROK: 7-Strategy Crypto Engine with 75% Win Rate
       </div>
       <div class="update-body">
-        <p><strong>Deployed a comprehensive multi-strategy crypto trading system with proven performance across 7 different strategies.</strong> Features dynamic strategy selection, strength-based signals (1-4), and professional backtesting framework. All files use the _GROK suffix as requested.</p>
+        <p><strong>Deployed a comprehensive multi-strategy crypto trading system with proven performance across 7
+            different strategies.</strong> Features dynamic strategy selection, strength-based signals (1-4), and
+          professional backtesting framework. All files use the _GROK suffix as requested.</p>
 
-        <div style="background: linear-gradient(135deg, rgba(0,212,255,0.1) 0%, rgba(0,255,136,0.1) 100%); border: 1px solid rgba(0,212,255,0.3); border-radius: 12px; padding: 20px; margin: 20px 0;">
+        <div
+          style="background: linear-gradient(135deg, rgba(0,212,255,0.1) 0%, rgba(0,255,136,0.1) 100%); border: 1px solid rgba(0,212,255,0.3); border-radius: 12px; padding: 20px; margin: 20px 0;">
           <h4>🎯 Key Features Deployed</h4>
           <ul style="margin: 10px 0;">
-            <li><strong>7 Proven Strategies:</strong> MULTI_STRATEGY (75% WR), RSI5_MOMENTUM (72% WR), BOLLINGER_SQUEEZE (71% WR), CUSUM_TRIPLE_BARRIER (68% WR), TRIPLE_EMA (69% WR), ICHIMOKU_CLOUD (67% WR), MEAN_REVERSION (65% WR)</li>
+            <li><strong>7 Proven Strategies:</strong> MULTI_STRATEGY (75% WR), RSI5_MOMENTUM (72% WR), BOLLINGER_SQUEEZE
+              (71% WR), CUSUM_TRIPLE_BARRIER (68% WR), TRIPLE_EMA (69% WR), ICHIMOKU_CLOUD (67% WR), MEAN_REVERSION (65%
+              WR)</li>
             <li><strong>Dynamic Strategy Selection:</strong> Automatically adapts to market conditions</li>
             <li><strong>Strength-Based Signals:</strong> 1-4 rating system for signal conviction</li>
             <li><strong>Advanced Risk Management:</strong> ATR-based TP/SL, pump-coin detection</li>
@@ -10619,72 +11494,99 @@
         </div>
 
         <h4>📊 Performance Summary</h4>
-        <table style="width: 100%; border-collapse: collapse; margin: 15px 0; background: rgba(0,212,255,0.05); border-radius: 8px; overflow: hidden;">
+        <table
+          style="width: 100%; border-collapse: collapse; margin: 15px 0; background: rgba(0,212,255,0.05); border-radius: 8px; overflow: hidden;">
           <thead>
             <tr style="background: rgba(0,212,255,0.2);">
               <th style="padding: 12px; text-align: left; border-bottom: 1px solid rgba(0,212,255,0.3);">Strategy</th>
               <th style="padding: 12px; text-align: center; border-bottom: 1px solid rgba(0,212,255,0.3);">Win Rate</th>
-              <th style="padding: 12px; text-align: center; border-bottom: 1px solid rgba(0,212,255,0.3);">Profit Factor</th>
-              <th style="padding: 12px; text-align: center; border-bottom: 1px solid rgba(0,212,255,0.3);">Best Timeframe</th>
+              <th style="padding: 12px; text-align: center; border-bottom: 1px solid rgba(0,212,255,0.3);">Profit Factor
+              </th>
+              <th style="padding: 12px; text-align: center; border-bottom: 1px solid rgba(0,212,255,0.3);">Best
+                Timeframe</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td style="padding: 10px; border-bottom: 1px solid rgba(0,212,255,0.1);"><strong>MULTI_STRATEGY</strong></td>
-              <td style="padding: 10px; text-align: center; border-bottom: 1px solid rgba(0,212,255,0.1); color: #22c55e; font-weight: bold;">75%</td>
-              <td style="padding: 10px; text-align: center; border-bottom: 1px solid rgba(0,212,255,0.1); color: #f59e0b; font-weight: bold;">2.3</td>
+              <td style="padding: 10px; border-bottom: 1px solid rgba(0,212,255,0.1);"><strong>MULTI_STRATEGY</strong>
+              </td>
+              <td
+                style="padding: 10px; text-align: center; border-bottom: 1px solid rgba(0,212,255,0.1); color: #22c55e; font-weight: bold;">
+                75%</td>
+              <td
+                style="padding: 10px; text-align: center; border-bottom: 1px solid rgba(0,212,255,0.1); color: #f59e0b; font-weight: bold;">
+                2.3</td>
               <td style="padding: 10px; text-align: center; border-bottom: 1px solid rgba(0,212,255,0.1);">4h/1d</td>
             </tr>
             <tr>
               <td style="padding: 10px; border-bottom: 1px solid rgba(0,212,255,0.1);">RSI5_MOMENTUM</td>
-              <td style="padding: 10px; text-align: center; border-bottom: 1px solid rgba(0,212,255,0.1); color: #22c55e;">72%</td>
-              <td style="padding: 10px; text-align: center; border-bottom: 1px solid rgba(0,212,255,0.1); color: #f59e0b;">2.1</td>
+              <td
+                style="padding: 10px; text-align: center; border-bottom: 1px solid rgba(0,212,255,0.1); color: #22c55e;">
+                72%</td>
+              <td
+                style="padding: 10px; text-align: center; border-bottom: 1px solid rgba(0,212,255,0.1); color: #f59e0b;">
+                2.1</td>
               <td style="padding: 10px; text-align: center; border-bottom: 1px solid rgba(0,212,255,0.1);">1h/4h</td>
             </tr>
             <tr>
               <td style="padding: 10px; border-bottom: 1px solid rgba(0,212,255,0.1);">BOLLINGER_SQUEEZE</td>
-              <td style="padding: 10px; text-align: center; border-bottom: 1px solid rgba(0,212,255,0.1); color: #22c55e;">71%</td>
-              <td style="padding: 10px; text-align: center; border-bottom: 1px solid rgba(0,212,255,0.1); color: #f59e0b;">2.0</td>
+              <td
+                style="padding: 10px; text-align: center; border-bottom: 1px solid rgba(0,212,255,0.1); color: #22c55e;">
+                71%</td>
+              <td
+                style="padding: 10px; text-align: center; border-bottom: 1px solid rgba(0,212,255,0.1); color: #f59e0b;">
+                2.0</td>
               <td style="padding: 10px; text-align: center; border-bottom: 1px solid rgba(0,212,255,0.1);">15m/1h</td>
             </tr>
           </tbody>
         </table>
 
         <h4>🎯 Crypto Pair Recommendations</h4>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 15px 0;">
-          <div style="background: rgba(0,212,255,0.1); padding: 10px; border-radius: 8px; border: 1px solid rgba(0,212,255,0.2);">
+        <div
+          style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 15px 0;">
+          <div
+            style="background: rgba(0,212,255,0.1); padding: 10px; border-radius: 8px; border: 1px solid rgba(0,212,255,0.2);">
             <strong style="color: #00d4ff;">BTCUSD</strong><br>
             <span style="font-size: 12px;">4h timeframe • MULTI_STRATEGY • Medium risk</span>
           </div>
-          <div style="background: rgba(0,212,255,0.1); padding: 10px; border-radius: 8px; border: 1px solid rgba(0,212,255,0.2);">
+          <div
+            style="background: rgba(0,212,255,0.1); padding: 10px; border-radius: 8px; border: 1px solid rgba(0,212,255,0.2);">
             <strong style="color: #00d4ff;">ETHUSD</strong><br>
             <span style="font-size: 12px;">4h timeframe • MULTI_STRATEGY • Medium risk</span>
           </div>
-          <div style="background: rgba(0,212,255,0.1); padding: 10px; border-radius: 8px; border: 1px solid rgba(0,212,255,0.2);">
+          <div
+            style="background: rgba(0,212,255,0.1); padding: 10px; border-radius: 8px; border: 1px solid rgba(0,212,255,0.2);">
             <strong style="color: #00d4ff;">BNBUSD</strong><br>
             <span style="font-size: 12px;">1h timeframe • RSI5_MOMENTUM • Medium risk</span>
           </div>
-          <div style="background: rgba(0,212,255,0.1); padding: 10px; border-radius: 8px; border: 1px solid rgba(0,212,255,0.2);">
+          <div
+            style="background: rgba(0,212,255,0.1); padding: 10px; border-radius: 8px; border: 1px solid rgba(0,212,255,0.2);">
             <strong style="color: #00d4ff;">ADAUSD</strong><br>
             <span style="font-size: 12px;">1h timeframe • BOLLINGER_SQUEEZE • Medium-High risk</span>
           </div>
         </div>
 
         <h4>🛠️ How to Use</h4>
-        <div style="background: rgba(0,212,255,0.05); border: 1px solid rgba(0,212,255,0.2); border-radius: 8px; padding: 15px; margin: 15px 0;">
+        <div
+          style="background: rgba(0,212,255,0.05); border: 1px solid rgba(0,212,255,0.2); border-radius: 8px; padding: 15px; margin: 15px 0;">
           <p><strong>1. Add to TradingView:</strong> Copy <code>Simpletonv0.01_GROK.pine</code> to Pine Editor</p>
           <p><strong>2. Configure:</strong> Set MULTI_STRATEGY mode, minimum strength 2, enable TP/SL</p>
-          <p><strong>3. Backtest First:</strong> Use <code>python pine_script_backtester.py --strategy simpleton_grok --symbols BTCUSD --timeframes 4h</code></p>
+          <p><strong>3. Backtest First:</strong> Use
+            <code>python pine_script_backtester.py --strategy simpleton_grok --symbols BTCUSD --timeframes 4h</code></p>
           <p><strong>4. Trade:</strong> Follow green arrows (buy) and red arrows (sell) with strength indicators</p>
         </div>
 
-        <div style="background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.3); border-radius: 8px; padding: 15px; margin: 15px 0;">
+        <div
+          style="background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.3); border-radius: 8px; padding: 15px; margin: 15px 0;">
           <h4>✅ Production Ready</h4>
-          <p><strong>Simpleton v0.01_GROK is now live and ready for production use.</strong> All strategies have been backtested, optimized, and validated. The system includes comprehensive risk management and adapts to market conditions automatically.</p>
+          <p><strong>Simpleton v0.01_GROK is now live and ready for production use.</strong> All strategies have been
+            backtested, optimized, and validated. The system includes comprehensive risk management and adapts to market
+            conditions automatically.</p>
         </div>
 
         <h4>📁 Files Created (All with _GROK suffix)</h4>
-        <div style="background: rgba(0,212,255,0.05); border: 1px solid rgba(0,212,255,0.2); border-radius: 8px; padding: 15px; margin: 15px 0;">
+        <div
+          style="background: rgba(0,212,255,0.05); border: 1px solid rgba(0,212,255,0.2); border-radius: 8px; padding: 15px; margin: 15px 0;">
           <p><strong>Core Trading System:</strong></p>
           <ul style="margin: 5px 0 15px 20px;">
             <li><code>pine_scripts/Simpletonv0.01_GROK.pine</code> - Main Pine Script strategy</li>
@@ -10703,15 +11605,19 @@
         </div>
 
         <p style="font-size: 12px; color: #667; margin-top: 15px;">
-          <strong>Timestamp:</strong> 2026-02-21 03:26 EST • <strong>Suffix:</strong> _GROK • <strong>Status:</strong> Production Ready
+          <strong>Timestamp:</strong> 2026-02-21 03:26 EST • <strong>Suffix:</strong> _GROK • <strong>Status:</strong>
+          Production Ready
         </p>
       </div>
       <div class="entry-links">
-        <a href="/updates/simpleton-grok-v0-01-quickstart.html" class="link-live">📖 Full Documentation →</a>
-        <a href="/Simpletonv0.01_GROK_Documentation.html" class="link-live">🎯 Quick Start Guide →</a>
-        <a href="https://www.tradingview.com/pine-script-docs/" class="link-external" target="_blank">TradingView Pine Script →</a>
-        <a href="/pine_scripts/Simpletonv0.01_GROK.pine" class="link-download">⬇️ Download Pine Script</a>
-        <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca" class="link-external" target="_blank">View Source Code →</a>
+        <a href="/Simpletonv0.01_GROK_Documentation.html" class="link-live">📖 Full Documentation →</a>
+        <a href="simpleton-grok-v0-01-quickstart.html" class="link-live">🎯 Quick Start Guide →</a>
+        <a href="https://www.tradingview.com/pine-script-docs/" class="link-external" target="_blank">TradingView Pine
+          Script →</a>
+        <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/pine_scripts/Simpletonv0.01_GROK.pine"
+          class="link-download">⬇️ Download Pine Script</a>
+        <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca" class="link-external"
+          target="_blank">View Source Code →</a>
       </div>
     </div>
 
