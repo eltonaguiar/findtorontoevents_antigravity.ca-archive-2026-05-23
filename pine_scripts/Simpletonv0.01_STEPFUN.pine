@@ -215,9 +215,9 @@ sell_signal = sell_norm > buy_norm and sell_norm >= 0.5 and final_strength >= mi
 // ============================================
 
 // Signal arrows
-plotshape(buy_signal, title="BUY Signal", location=location.belowbar, color=color.new(color.green, 0), style=shape.triangleup, size=size.small, text=str.tostring(final_strength), textcolor=color.white)
+plotshape(buy_signal, title="BUY Signal", location=location.belowbar, color=color.new(color.green, 0), style=shape.triangleup, size=size.small, text="BUY", textcolor=color.white)
 
-plotshape(sell_signal, title="SELL Signal", location=location.abovebar, color=color.new(color.red, 0), style=shape.triangledown, size=size.small, text=str.tostring(final_strength), textcolor=color.white)
+plotshape(sell_signal, title="SELL Signal", location=location.abovebar, color=color.new(color.red, 0), style=shape.triangledown, size=size.small, text="SELL", textcolor=color.white)
 
 // Strength meter (background color)
 bgcolor(buy_signal ? color.new(color.green, 85) : na)
