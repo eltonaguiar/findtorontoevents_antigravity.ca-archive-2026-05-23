@@ -83,10 +83,13 @@ float rSLS=regime=="Volatile"?1.3:1.0
 // STRATEGIES
 bool c1L=r2<i_rsiOS and close>e200, bool c1S=r2>i_rsiOB and close<e200
 int c1St=c1L?(r2<5?5:r2<10?4:3):c1S?(r2>95?5:r2>90?4:3):0
-bool c2L=r14<25 and close>e50 and volSp, bool c2S=r14>75 and close<e50 and volSp
-int c2St=c2L?(r14<20?5:4):c2S?(r14>80?5:4):0
-bool c3L=ta.crossover(ml,ms) and mh>0, bool c3S=ta.crossunder(ml,ms) and mh<0
-int c3St=c3L?(math.abs(mh)>atr14*0.5?4:3):c3S?(math.abs(mh)>atr14*0.5?4:3):0
+// VIX Spike Reversal: fear capitulation. Crypto uses ATR percentile > 90 as VIX proxy.
+bool _atrFear=aPR>90
+bool c2L=_atrFear and r2<20 and close>e200, bool c2S=_atrFear and r2>80 and close<e200
+int c2St=c2L?(r2<10?5:r2<15?4:3):c2S?(r2>90?5:r2>85?4:3):0
+bool c3L=ta.crossover(ml,ms) and r14<50 and mh>nz(mh[1]) and close>e200
+bool c3S=ta.crossunder(ml,ms) and r14>50 and mh<nz(mh[1]) and close<e200
+int c3St=c3L?(math.abs(mh)>atr14*0.5?5:mh>nz(mh[1])?4:3):c3S?(math.abs(mh)>atr14*0.5?5:mh<nz(mh[1])?4:3):0
 bool c4L=ta.crossover(e9,e21) and close>e50, bool c4S=ta.crossunder(e9,e21) and close<e50
 int c4St=c4L?(close>e200?4:3):c4S?(close<e200?4:3):0
 bool c5L=bbSq<20 and close>bbM and ta.crossover(close,bbU)

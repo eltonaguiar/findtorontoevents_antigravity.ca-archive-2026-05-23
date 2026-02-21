@@ -709,9 +709,9 @@ if barstate.islast
 // ============================================================================
 //                     ALERTS
 // ============================================================================
-alertcondition(finalLong and not finalLong[1], title="CURSOR Buy Signal", message="BUY L{{plot(\"Signal Strength\")}} | {{ticker}} | {{interval}} | Strategy: " + _effective)
-alertcondition(finalShort and not finalShort[1], title="CURSOR Sell Signal", message="SELL L{{plot(\"Signal Strength\")}} | {{ticker}} | {{interval}} | Strategy: " + _effective)
-alertcondition(_strength >= 4 and (finalLong or finalShort), title="High Conviction Signal", message="HIGH CONVICTION L{{plot(\"Signal Strength\")}} | {{ticker}} | {{interval}}")
+alertcondition(finalLong and not finalLong[1], title="CURSOR Buy Signal", message="CURSOR BUY | {{ticker}} | {{interval}}")
+alertcondition(finalShort and not finalShort[1], title="CURSOR Sell Signal", message="CURSOR SELL | {{ticker}} | {{interval}}")
+alertcondition(_strength >= 4 and (finalLong or finalShort), title="High Conviction Signal", message="HIGH CONVICTION | {{ticker}} | {{interval}}")
 alertcondition(_longVotes >= 3, title="Consensus Long (3+)", message="CONSENSUS LONG ({{plot_9}} strategies agree) | {{ticker}}")
 alertcondition(_shortVotes >= 3, title="Consensus Short (3+)", message="CONSENSUS SHORT ({{plot_10}} strategies agree) | {{ticker}}")
 
