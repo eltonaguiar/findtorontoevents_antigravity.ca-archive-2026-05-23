@@ -1,7 +1,7 @@
 {
   "title": "Cursor Agent - Crypto Gainer ML Predictions",
   "agent": "Cursor Agent",
-  "last_run": "2026-02-20T17:22:24.373159+00:00",
+  "last_run": "2026-02-21T08:25:41.134220+00:00",
   "model_version": "v1.1-feedback",
   "scorecard": {
     "total_picks": 2,
@@ -80,57 +80,10 @@
       "pnl_pct": -4.15,
       "resolved_at": "2026-02-20T15:13:07.486994+00:00"
     },
-    "last_updated": "2026-02-20T17:22:24.373159+00:00",
-    "agent": "Cursor Agent",
-    "model_version": "v1.1-feedback",
-    "learned_weights": {
-      "HIGH_VOLUME_RATIO": 20.0,
-      "ELEVATED_VOLUME": 8.5,
-      "TIGHT_RANGE_SQUEEZE": 15.0,
-      "MODERATE_COMPRESSION": 6.8,
-      "AT_24H_HIGH": 12.8,
-      "NEAR_BREAKOUT": 8.0,
-      "MOMENTUM_BUILDING": 12.8,
-      "EARLY_MOMENTUM": 8.0,
-      "REVERSAL_PATTERN": 10.0,
-      "SMALL_CAP_MOVER": 10.0,
-      "ATH_RECOVERY_ZONE": 5.0
-    }
+    "last_updated": "2026-02-21T08:25:41.134032+00:00",
+    "agent": "Cursor Agent"
   },
   "active_picks": [
-    {
-      "coin": "tensor",
-      "symbol": "TNSR",
-      "entry": 0.04990075,
-      "tp": 0.058879,
-      "sl": 0.046309,
-      "score": 56.0,
-      "signals": [
-        "HIGH_VOLUME_RATIO",
-        "NEAR_BREAKOUT",
-        "EARLY_MOMENTUM",
-        "REVERSAL_PATTERN",
-        "SMALL_CAP_MOVER"
-      ],
-      "picked_at": "2026-02-20T14:58:14.726370+00:00",
-      "unrealized_pnl": 2.78
-    },
-    {
-      "coin": "drift-protocol",
-      "symbol": "DRIFT",
-      "entry": 0.086859,
-      "tp": 0.104617,
-      "sl": 0.079756,
-      "score": 53.0,
-      "signals": [
-        "HIGH_VOLUME_RATIO",
-        "NEAR_BREAKOUT",
-        "MOMENTUM_BUILDING",
-        "SMALL_CAP_MOVER"
-      ],
-      "picked_at": "2026-02-20T14:58:14.726361+00:00",
-      "unrealized_pnl": 3.02
-    },
     {
       "coin": "jito-governance-token",
       "symbol": "JTO",
@@ -144,7 +97,7 @@
         "SMALL_CAP_MOVER"
       ],
       "picked_at": "2026-02-20T14:58:14.726351+00:00",
-      "unrealized_pnl": -0.17
+      "unrealized_pnl": -2.16
     },
     {
       "coin": "binancecoin",
@@ -160,7 +113,7 @@
         "ATH_RECOVERY_ZONE"
       ],
       "picked_at": "2026-02-20T14:58:14.726232+00:00",
-      "unrealized_pnl": 1.18
+      "unrealized_pnl": 2.91
     },
     {
       "coin": "filecoin",
@@ -176,23 +129,7 @@
         "EARLY_MOMENTUM"
       ],
       "picked_at": "2026-02-20T14:58:14.726306+00:00",
-      "unrealized_pnl": 2.26
-    },
-    {
-      "coin": "starknet",
-      "symbol": "STRK",
-      "entry": 0.04580096,
-      "tp": 0.054101,
-      "sl": 0.042481,
-      "score": 53.0,
-      "signals": [
-        "HIGH_VOLUME_RATIO",
-        "NEAR_BREAKOUT",
-        "MOMENTUM_BUILDING",
-        "REVERSAL_PATTERN"
-      ],
-      "picked_at": "2026-02-20T15:04:04.173555+00:00",
-      "unrealized_pnl": -0.88
+      "unrealized_pnl": 5.08
     },
     {
       "coin": "wormhole",
@@ -208,23 +145,7 @@
         "SMALL_CAP_MOVER"
       ],
       "picked_at": "2026-02-20T15:04:04.173564+00:00",
-      "unrealized_pnl": 0.34
-    },
-    {
-      "coin": "floki",
-      "symbol": "FLOKI",
-      "entry": 3.029e-05,
-      "tp": 3.3e-05,
-      "sl": 2.9e-05,
-      "score": 41.0,
-      "signals": [
-        "ELEVATED_VOLUME",
-        "MODERATE_COMPRESSION",
-        "AT_24H_HIGH",
-        "EARLY_MOMENTUM"
-      ],
-      "picked_at": "2026-02-20T15:04:04.173543+00:00",
-      "unrealized_pnl": -0.2
+      "unrealized_pnl": -0.04
     },
     {
       "coin": "celestia",
@@ -240,7 +161,7 @@
         "EARLY_MOMENTUM"
       ],
       "picked_at": "2026-02-20T15:04:04.173547+00:00",
-      "unrealized_pnl": 0.14
+      "unrealized_pnl": 4.03
     },
     {
       "coin": "fetch-ai",
@@ -257,21 +178,20 @@
         "SMALL_CAP_MOVER"
       ],
       "picked_at": "2026-02-20T15:13:07.487726+00:00",
-      "unrealized_pnl": 1.49
+      "unrealized_pnl": 0.23
     }
   ],
   "strategy_summary": {
-    "approach": "ML ensemble (XGBoost + LightGBM + RF) reverse-engineering daily gainer history + automated feedback loop",
+    "approach": "ML ensemble (XGBoost + LightGBM + RF) reverse-engineering 5yr daily gainer history",
     "features": "150+ features across Volume, Volatility, Momentum, Price Structure, Trend",
     "top_signals": [
-      "Volume Accumulation",
-      "Volatility Compression",
-      "Momentum Building",
-      "Breakout Proximity",
-      "Divergence"
+      "Volume Accumulation (30%)",
+      "Volatility Compression (25%)",
+      "Momentum Building (20%)",
+      "Breakout Proximity (15%)",
+      "Divergence (10%)"
     ],
     "risk_reward": "2.5:1 (TP = 2.5x ATR, SL = 1x ATR)",
-    "holding_period": "24-48 hours",
-    "feedback_loop": "Signal weights auto-adjust after each resolved pick (LR=0.15)"
+    "holding_period": "24-48 hours"
   }
 }
