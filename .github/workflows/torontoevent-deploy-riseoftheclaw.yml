@@ -17,7 +17,6 @@ on:
       - 'updates/unified-dashboard.html'
       - 'live-monitor/goldmine-alerts.html'
       - 'findforex2/portfolio/index.html'
-      - 'favcreators/docs/**'
       - '.github/workflows/torontoevent-deploy-riseoftheclaw.yml'
 
 permissions:
@@ -100,20 +99,6 @@ jobs:
 
           # Also copy dashboard_live.html (Antigravity Alpha live dashboard)
           cp KIMI_RISEOFTHECLAW/dashboard_live.html deploy_riseoftheclaw/KIMI_RISEOFTHECLAW/dashboard_live.html || true
-
-          # Copy FavCreators frontend (SPA at /fc/)
-          mkdir -p deploy_riseoftheclaw/fc/assets
-          mkdir -p deploy_riseoftheclaw/fc/avatars
-          mkdir -p deploy_riseoftheclaw/fc/creator_updates
-          cp favcreators/docs/index.html deploy_riseoftheclaw/fc/index.html
-          cp favcreators/docs/vite.svg deploy_riseoftheclaw/fc/vite.svg || true
-          cp favcreators/docs/favicon.ico deploy_riseoftheclaw/fc/favicon.ico || true
-          cp favcreators/docs/privacy.html deploy_riseoftheclaw/fc/privacy.html || true
-          cp favcreators/docs/tos.html deploy_riseoftheclaw/fc/tos.html || true
-          cp favcreators/docs/.nojekyll deploy_riseoftheclaw/fc/.nojekyll || true
-          cp -r favcreators/docs/assets/* deploy_riseoftheclaw/fc/assets/ || true
-          cp -r favcreators/docs/avatars/* deploy_riseoftheclaw/fc/avatars/ || true
-          cp -r favcreators/docs/creator_updates/* deploy_riseoftheclaw/fc/creator_updates/ || true
 
           echo "✅ Deployment directory ready"
 
@@ -207,15 +192,6 @@ jobs:
           if dl.exists():
               upload(ftp, dl, "KIMI_RISEOFTHECLAW/dashboard_live.html")
               uploaded += 1
-
-          # Upload FavCreators frontend (SPA at /fc/)
-          fc_dir = src / "fc"
-          if fc_dir.exists():
-              for f in fc_dir.rglob("*"):
-                  if f.is_file():
-                      rel = f.relative_to(fc_dir)
-                      upload(ftp, f, f"fc/{rel.as_posix()}")
-                      uploaded += 1
 
           ftp.quit()
           print(f"\n✅ Deployed {uploaded} files to torontoevent.net")
@@ -315,15 +291,6 @@ jobs:
               upload(ftp, dl, f"{SITE_ROOT}/KIMI_RISEOFTHECLAW/dashboard_live.html")
               uploaded += 1
 
-          # Upload FavCreators frontend (SPA at /fc/)
-          fc_dir = src / "fc"
-          if fc_dir.exists():
-              for f in fc_dir.rglob("*"):
-                  if f.is_file():
-                      rel = f.relative_to(fc_dir)
-                      upload(ftp, f, f"{SITE_ROOT}/fc/{rel.as_posix()}")
-                      uploaded += 1
-
           ftp.quit()
           print(f"\n✅ Deployed {uploaded} files to findtorontoevents.ca (50webs)")
           PYEOF
@@ -349,9 +316,6 @@ jobs:
           else
             echo "⚠️ findtorontoevents.ca returned $status2 (may need time)"
           fi
-
-          fc_status=$(curl -o /dev/null -s -w "%{http_code}" --max-time 10 "https://torontoevent.net/fc/?_=${GITHUB_RUN_NUMBER}")
-          echo "FavCreators (torontoevent.net/fc/): $fc_status"
 
           echo ""
           echo "📊 Wired dashboards (torontoevent.net):"
