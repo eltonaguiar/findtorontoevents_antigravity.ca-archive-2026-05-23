@@ -272,19 +272,37 @@ jobs:
           dump_dir = Path("/tmp/db_sync")
           success  = []
           failed   = []
-          skipped  = []
 
           dump_files = sorted(dump_dir.glob("*.b64gz"))
           if not dump_files:
               print("⚠️ No dump files found — nothing to import")
               exit(0)
 
+          # Run diagnostics first
+          diag_url = f"{import_url}?token={token}&db=__diag__"
+          try:
+              req = urllib.request.Request(diag_url)
+              req.add_header('User-Agent', 'GitHub-Actions-DB-Sync/1.0')
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  diag = json.loads(resp.read())
+              print(f"🔧 Target diagnostics:")
+              print(f"  PHP: {diag.get('php_version')}")
+              print(f"  exec: {diag.get('exec_available')}")
+              print(f"  PDO:  {diag.get('pdo_available')}")
+              print(f"  gzdecode: {diag.get('gzdecode_available')}")
+              print(f"  db_user: {diag.get('db_user')}")
+              print(f"  dump_dir: {diag.get('dump_dir_exists')}")
+              print(f"  dump_files: {diag.get('dump_files')}")
+              if diag.get('disabled_functions'):
+                  print(f"  disabled: {diag.get('disabled_functions')[:200]}")
+          except Exception as e:
+              print(f"⚠️ Diagnostics failed: {e}")
+
           for dump_file in dump_files:
               dbname = dump_file.stem
               size_kb = dump_file.stat().st_size / 1024
               print(f"\n📦 Importing {dbname} ({size_kb:.1f} KB)...")
 
-              # Trigger import via GET with file=1 (reads from _sync_dumps/ on disk)
               url = f"{import_url}?token={token}&db={dbname}&file=1"
               result = None
 
@@ -294,8 +312,10 @@ jobs:
                       req.add_header('User-Agent', 'GitHub-Actions-DB-Sync/1.0')
                       with urllib.request.urlopen(req, timeout=300) as resp:
                           raw = resp.read()
-                          print(f"  HTTP {resp.status}, response: {len(raw)} bytes")
+                          print(f"  HTTP {resp.status}, {len(raw)} bytes")
                           result = json.loads(raw)
+                          # Print full response for debugging
+                          print(f"  Response: {json.dumps(result)}")
                       break
                   except Exception as e:
                       print(f"  Attempt {attempt+1} for {dbname} failed: {e}")
@@ -307,15 +327,18 @@ jobs:
               if result:
                   if result.get('status') == 'ok':
                       success.append(dbname)
-                      print(f"  ✅ {dbname} — imported OK")
+                      print(f"  ✅ {dbname} — OK (method={result.get('method')}, sql={result.get('sql_bytes')} bytes)")
                   else:
-                      failed.append(f"{dbname}: {result.get('error', 'unknown error')}")
-                      print(f"  ❌ {dbname} — {result.get('error')}")
+                      err = result.get('errors', result.get('error', 'unknown'))
+                      failed.append(f"{dbname}: {err}")
+                      print(f"  ❌ {dbname} — {err}")
 
           print(f"\n{'='*50}")
           print(f"✅ Synced: {len(success)} databases")
           if failed:
-              print(f"❌ Failed: {failed}")
+              print(f"❌ Failed ({len(failed)}):")
+              for f in failed:
+                  print(f"  - {f}")
               exit(1)
           PYEOF
 

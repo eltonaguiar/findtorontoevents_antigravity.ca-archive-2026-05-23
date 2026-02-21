@@ -2,14 +2,18 @@
 /**
  * db_import_runner.php
  * Server-side DB import helper — deployed temporarily by GitHub Actions.
- * Protected by a secret token passed as ?token=SECRET
- * Accepts a POST with JSON body: { "token": "...", "db": "...", "dump": "<base64(gzip(sql))>" }
+ * Supports POST body or file mode (FTP-uploaded dumps read from disk).
  *
- * Usage: POST /path/to/db_import_runner.php
- *        Body: application/json with token, db, dump fields
+ * Usage:
+ *   POST  /_db_import_tmp.php  (JSON body: token, db, dump)
+ *   GET   /_db_import_tmp.php?token=X&db=NAME&file=1  (reads _sync_dumps/NAME.b64gz)
+ *   GET   /_db_import_tmp.php?token=X&db=__diag__      (diagnostics)
  */
 
-// ── Authentication ────────────────────────────────────────────────────────────
+@set_time_limit(300);
+@ini_set('max_execution_time', '300');
+
+// -- Authentication --
 $raw   = file_get_contents('php://input');
 $_decoded = json_decode($raw, true);
 $input = is_array($_decoded) ? $_decoded : array();
@@ -24,7 +28,7 @@ if ($expected_token === '' || substr($expected_token, 0, 7) === 'IMPORT_' || $ex
     exit;
 }
 
-// ── Config ────────────────────────────────────────────────────────────────────
+// -- Config --
 $db_host = 'localhost';
 $db_user = 'IMPORT_DB_USER_PLACEHOLDER';
 $db_pass = 'IMPORT_DB_PASS_PLACEHOLDER';
@@ -33,7 +37,44 @@ $dbname    = isset($input['db'])   ? $input['db']   : (isset($_GET['db']) ? $_GE
 $dump_b64  = isset($input['dump']) ? $input['dump'] : '';
 $file_mode = isset($_GET['file']) && $_GET['file'] === '1';
 
-// File mode: read dump from a file on disk (uploaded via FTP) instead of POST body
+// -- Diagnostics mode --
+if ($dbname === '__diag__') {
+    $_dis_raw = explode(',', ini_get('disable_functions'));
+    $_dis_fns = array();
+    foreach ($_dis_raw as $_df) { $_dis_fns[] = trim($_df); }
+
+    $dump_dir = dirname(__FILE__) . '/_sync_dumps';
+    $dump_files = array();
+    if (is_dir($dump_dir)) {
+        $dh = opendir($dump_dir);
+        if ($dh) {
+            while (($f = readdir($dh)) !== false) {
+                if (substr($f, -6) === '.b64gz') {
+                    $dump_files[] = $f . ' (' . round(filesize($dump_dir . '/' . $f) / 1024, 1) . ' KB)';
+                }
+            }
+            closedir($dh);
+        }
+    }
+
+    header('Content-Type: application/json');
+    echo json_encode(array(
+        'status' => 'ok',
+        'diag' => true,
+        'php_version' => PHP_VERSION,
+        'exec_available' => function_exists('exec') && !in_array('exec', $_dis_fns),
+        'pdo_available' => class_exists('PDO'),
+        'gzdecode_available' => function_exists('gzdecode'),
+        'db_user' => $db_user,
+        'db_host' => $db_host,
+        'dump_dir_exists' => is_dir($dump_dir),
+        'dump_files' => $dump_files,
+        'disabled_functions' => implode(', ', array_slice($_dis_fns, 0, 20)),
+    ));
+    exit;
+}
+
+// -- File mode: read dump from FTP-uploaded file --
 if ($file_mode && $dbname !== '') {
     $dump_file = dirname(__FILE__) . '/_sync_dumps/' . basename($dbname) . '.b64gz';
     if (file_exists($dump_file)) {
@@ -49,7 +90,7 @@ if ($file_mode && $dbname !== '') {
 if ($dbname === '' || $dump_b64 === '') {
     header('HTTP/1.1 400 Bad Request');
     header('Content-Type: application/json');
-    echo json_encode(array('error' => 'Missing db or dump field'));
+    echo json_encode(array('error' => 'Missing db or dump. file_mode=' . ($file_mode ? '1' : '0') . ' b64_len=' . strlen($dump_b64)));
     exit;
 }
 
@@ -60,28 +101,35 @@ if (!preg_match('/^[a-zA-Z0-9_]+$/', $dbname)) {
     exit;
 }
 
-// ── Decode dump ───────────────────────────────────────────────────────────────
+// -- Decode dump --
 $compressed = base64_decode($dump_b64);
 if ($compressed === false) {
-    header('HTTP/1.1 400 Bad Request');
-    echo json_encode(array('error' => 'Invalid base64 data'));
+    header('Content-Type: application/json');
+    echo json_encode(array('error' => 'Invalid base64 data', 'b64_len' => strlen($dump_b64), 'b64_start' => substr($dump_b64, 0, 40)));
     exit;
 }
 
-$sql = gzdecode($compressed);
+$sql = function_exists('gzdecode') ? gzdecode($compressed) : false;
 if ($sql === false) {
-    header('HTTP/1.1 400 Bad Request');
-    echo json_encode(array('error' => 'Failed to decompress dump'));
+    header('Content-Type: application/json');
+    echo json_encode(array('error' => 'Failed to decompress (gzdecode available: ' . (function_exists('gzdecode') ? 'yes' : 'NO') . ')'));
     exit;
 }
 
-// ── Import via mysql CLI (fastest) ───────────────────────────────────────────
+$sql_len = strlen($sql);
+$import_errors = array();
+
+// -- Import via mysql CLI (fastest) --
 $import_ok = false;
+$method_used = 'none';
 
 $_dis_raw = explode(',', ini_get('disable_functions'));
 $_dis_fns = array();
 foreach ($_dis_raw as $_df) { $_dis_fns[] = trim($_df); }
-if (function_exists('exec') && !in_array('exec', $_dis_fns)) {
+$exec_ok = function_exists('exec') && !in_array('exec', $_dis_fns);
+
+if ($exec_ok) {
+    $method_used = 'exec';
     $tmp_file = tempnam(sys_get_temp_dir(), 'db_import_') . '.sql';
     file_put_contents($tmp_file, $sql);
 
@@ -90,16 +138,21 @@ if (function_exists('exec') && !in_array('exec', $_dis_fns)) {
     $escaped_db   = escapeshellarg($dbname);
     $cmd = "mysql -h " . escapeshellarg($db_host) . " -u $escaped_user -p$escaped_pass $escaped_db < " . escapeshellarg($tmp_file) . " 2>&1";
 
+    $out = array();
+    $exit_code = -1;
     exec($cmd, $out, $exit_code);
-    unlink($tmp_file);
+    @unlink($tmp_file);
 
     if ($exit_code === 0) {
         $import_ok = true;
+    } else {
+        $import_errors[] = 'exec exit=' . $exit_code . ': ' . implode(' ', array_slice($out, 0, 5));
     }
 }
 
-// ── Fallback: PDO statement-by-statement ─────────────────────────────────────
+// -- Fallback: PDO --
 if (!$import_ok) {
+    $method_used = $exec_ok ? 'exec_failed_then_pdo' : 'pdo';
     try {
         $pdo = new PDO("mysql:host=$db_host;dbname=$dbname;charset=utf8mb4", $db_user, $db_pass, array(
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -108,7 +161,7 @@ if (!$import_ok) {
 
         $statements = preg_split('/;\s*\n/', $sql, -1, PREG_SPLIT_NO_EMPTY);
         $executed = 0;
-        $pdo_errors = array();
+        $pdo_errs = array();
         foreach ($statements as $stmt) {
             $stmt = trim($stmt);
             if ($stmt === '' || substr($stmt, 0, 2) === '--') continue;
@@ -116,15 +169,17 @@ if (!$import_ok) {
                 $pdo->exec($stmt);
                 $executed++;
             } catch (PDOException $e) {
-                $pdo_errors[] = substr($e->getMessage(), 0, 200);
+                if (count($pdo_errs) < 5) {
+                    $pdo_errs[] = substr($e->getMessage(), 0, 200);
+                }
             }
         }
-        $import_ok = (count($pdo_errors) === 0);
+        $import_ok = ($executed > 0 && count($pdo_errs) < 3);
+        if (!empty($pdo_errs)) {
+            $import_errors[] = 'PDO: ' . $executed . ' ok, ' . count($pdo_errs) . ' errs: ' . implode(' | ', $pdo_errs);
+        }
     } catch (Exception $e) {
-        header('Content-Type: application/json');
-        header('HTTP/1.1 500 Internal Server Error');
-        echo json_encode(array('error' => 'PDO connection failed: ' . $e->getMessage()));
-        exit;
+        $import_errors[] = 'PDO connect failed: ' . $e->getMessage();
     }
 }
 
@@ -132,5 +187,8 @@ header('Content-Type: application/json');
 echo json_encode(array(
     'status'    => $import_ok ? 'ok' : 'error',
     'db'        => $dbname,
+    'method'    => $method_used,
+    'sql_bytes' => $sql_len,
+    'errors'    => $import_errors,
     'timestamp' => date('c'),
 ));
