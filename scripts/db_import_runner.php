@@ -17,7 +17,7 @@ $input = is_array($_decoded) ? $_decoded : array();
 $expected_token = 'IMPORT_TOKEN_PLACEHOLDER';
 $provided_token = isset($input['token']) ? $input['token'] : (isset($_GET['token']) ? $_GET['token'] : '');
 
-if ($expected_token === '' || $expected_token === 'IMPORT_TOKEN_PLACEHOLDER' || $expected_token !== $provided_token) {
+if ($expected_token === '' || substr($expected_token, 0, 7) === 'IMPORT_' || $expected_token !== $provided_token) {
     header('HTTP/1.1 403 Forbidden');
     header('Content-Type: application/json');
     echo json_encode(array('error' => 'Forbidden'));

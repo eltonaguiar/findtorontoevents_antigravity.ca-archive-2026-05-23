@@ -5,7 +5,7 @@
  * PHP 5.2 compatible (runs on 50webs shared hosting).
  *
  * Placeholders replaced at deploy time by the workflow:
- *   EXPORT_TOKEN_PLACEHOLDER  → actual secret token
+ *   Token placeholder → actual secret token (replaced at deploy time)
  *   array(); // EXPORT_DB_CRED_MAP  → array('db' => array('user','pass'), ...)
  *
  * Usage: GET /_db_export_tmp.php?token=SECRET&db=ALL
@@ -17,7 +17,7 @@
 $expected_token = 'EXPORT_TOKEN_PLACEHOLDER';
 $provided_token = isset($_GET['token']) ? $_GET['token'] : '';
 
-if ($expected_token === '' || $expected_token === 'EXPORT_TOKEN_PLACEHOLDER' || !_safe_str_equals($expected_token, $provided_token)) {
+if ($expected_token === '' || substr($expected_token, 0, 7) === 'EXPORT_' || !_safe_str_equals($expected_token, $provided_token)) {
     header('HTTP/1.1 403 Forbidden');
     header('Content-Type: application/json');
     echo json_encode(array('error' => 'Forbidden'));
