@@ -120,15 +120,71 @@ mom_sell = use_momentum and mom_val < 0 and mom_val < mom_val[1]
 // ============================================================================
 // SIGNAL STRENGTH (1-5)
 // ============================================================================
-buy_count = (rsi_buy ? 1 : 0) + (macd_buy ? 1 : 0) + (bb_buy ? 1 : 0) +
-            (ema_buy ? 1 : 0) + (stoch_buy ? 1 : 0) + (adx_buy ? 1 : 0) +
-            (vwap_buy_sig ? 1 : 0) + (ichi_buy ? 1 : 0) + (vol_buy ? 1 : 0) + (mom_buy ? 1 : 0)
-sell_count = (rsi_sell ? 1 : 0) + (macd_sell ? 1 : 0) + (bb_sell ? 1 : 0) +
-             (ema_sell ? 1 : 0) + (stoch_sell ? 1 : 0) + (adx_sell ? 1 : 0) +
-             (vwap_sell_sig ? 1 : 0) + (ichi_sell ? 1 : 0) + (vol_sell ? 1 : 0) + (mom_sell ? 1 : 0)
-active_count = (use_rsi ? 1 : 0) + (use_macd ? 1 : 0) + (use_bb ? 1 : 0) +
-               (use_ema ? 1 : 0) + (use_stoch ? 1 : 0) + (use_adx ? 1 : 0) +
-               (use_vwap_sig ? 1 : 0) + (use_ichimoku ? 1 : 0) + (use_vol_confirm ? 1 : 0) + (use_momentum ? 1 : 0)
+int buy_count = 0
+if rsi_buy
+    buy_count += 1
+if macd_buy
+    buy_count += 1
+if bb_buy
+    buy_count += 1
+if ema_buy
+    buy_count += 1
+if stoch_buy
+    buy_count += 1
+if adx_buy
+    buy_count += 1
+if vwap_buy_sig
+    buy_count += 1
+if ichi_buy
+    buy_count += 1
+if vol_buy
+    buy_count += 1
+if mom_buy
+    buy_count += 1
+
+int sell_count = 0
+if rsi_sell
+    sell_count += 1
+if macd_sell
+    sell_count += 1
+if bb_sell
+    sell_count += 1
+if ema_sell
+    sell_count += 1
+if stoch_sell
+    sell_count += 1
+if adx_sell
+    sell_count += 1
+if vwap_sell_sig
+    sell_count += 1
+if ichi_sell
+    sell_count += 1
+if vol_sell
+    sell_count += 1
+if mom_sell
+    sell_count += 1
+
+int active_count = 0
+if use_rsi
+    active_count += 1
+if use_macd
+    active_count += 1
+if use_bb
+    active_count += 1
+if use_ema
+    active_count += 1
+if use_stoch
+    active_count += 1
+if use_adx
+    active_count += 1
+if use_vwap_sig
+    active_count += 1
+if use_ichimoku
+    active_count += 1
+if use_vol_confirm
+    active_count += 1
+if use_momentum
+    active_count += 1
 
 buy_pct = active_count > 0 ? buy_count / active_count * 100 : 0
 sell_pct = active_count > 0 ? sell_count / active_count * 100 : 0
@@ -184,32 +240,22 @@ if show_tp_sl and is_new_sell
 // SIGNAL LABELS
 // ============================================================================
 if is_new_buy
-    stars = final_buy_strength == 5 ? "*****" : final_buy_strength == 4 ? "****" : final_buy_strength == 3 ? "***" : "**"
-    lbl_color = final_buy_strength >= 4 ? color.new(#00E676, 0) : final_buy_strength >= 3 ? color.new(#4CAF50, 0) : color.new(#81C784, 0)
-    tp_text = show_tp_sl ? "\nTP: " + str.tostring(tp_line, "#.##") + "\nSL: " + str.tostring(sl_line, "#.##") : ""
-    label.new(bar_index, low,
-         "BUY " + str.tostring(final_buy_strength) + "\n" + stars +
-         "\n" + str.tostring(buy_count) + "/" + str.tostring(active_count) + " agree" + tp_text,
-         color=lbl_color, textcolor=color.white,
-         style=label.style_label_up, size=final_buy_strength >= 4 ? size.normal : size.small,
-         yloc=yloc.belowbar)
+    string stars = final_buy_strength == 5 ? "*****" : final_buy_strength == 4 ? "****" : final_buy_strength == 3 ? "***" : "**"
+    color lbl_color = final_buy_strength >= 4 ? color.new(#00E676, 0) : final_buy_strength >= 3 ? color.new(#4CAF50, 0) : color.new(#81C784, 0)
+    string tp_text = show_tp_sl ? "\nTP: " + str.tostring(tp_line, "#.##") + "\nSL: " + str.tostring(sl_line, "#.##") : ""
+    string buy_txt = "BUY " + str.tostring(final_buy_strength) + "\n" + stars + "\n" + str.tostring(buy_count) + "/" + str.tostring(active_count) + " agree" + tp_text
+    label.new(bar_index, low, buy_txt, color=lbl_color, textcolor=color.white, style=label.style_label_up, size=final_buy_strength >= 4 ? size.normal : size.small, yloc=yloc.belowbar)
 
 if is_new_sell
-    stars = final_sell_strength == 5 ? "*****" : final_sell_strength == 4 ? "****" : final_sell_strength == 3 ? "***" : "**"
-    lbl_color = final_sell_strength >= 4 ? color.new(#FF1744, 0) : final_sell_strength >= 3 ? color.new(#E53935, 0) : color.new(#EF9A9A, 0)
-    tp_text = show_tp_sl ? "\nTP: " + str.tostring(tp_line, "#.##") + "\nSL: " + str.tostring(sl_line, "#.##") : ""
-    label.new(bar_index, high,
-         "SELL " + str.tostring(final_sell_strength) + "\n" + stars +
-         "\n" + str.tostring(sell_count) + "/" + str.tostring(active_count) + " agree" + tp_text,
-         color=lbl_color, textcolor=color.white,
-         style=label.style_label_down, size=final_sell_strength >= 4 ? size.normal : size.small,
-         yloc=yloc.abovebar)
+    string stars = final_sell_strength == 5 ? "*****" : final_sell_strength == 4 ? "****" : final_sell_strength == 3 ? "***" : "**"
+    color lbl_color = final_sell_strength >= 4 ? color.new(#FF1744, 0) : final_sell_strength >= 3 ? color.new(#E53935, 0) : color.new(#EF9A9A, 0)
+    string tp_text = show_tp_sl ? "\nTP: " + str.tostring(tp_line, "#.##") + "\nSL: " + str.tostring(sl_line, "#.##") : ""
+    string sell_txt = "SELL " + str.tostring(final_sell_strength) + "\n" + stars + "\n" + str.tostring(sell_count) + "/" + str.tostring(active_count) + " agree" + tp_text
+    label.new(bar_index, high, sell_txt, color=lbl_color, textcolor=color.white, style=label.style_label_down, size=final_sell_strength >= 4 ? size.normal : size.small, yloc=yloc.abovebar)
 
 if is_pump and not is_pump[1]
-    label.new(bar_index, high,
-         "P&D WARNING\nVol: " + str.tostring(vol_ratio, "#.#") + "x",
-         color=color.new(#FF6D00, 0), textcolor=color.white,
-         style=label.style_label_down, size=size.normal, yloc=yloc.abovebar)
+    string pnd_txt = "P&D WARNING\nVol: " + str.tostring(vol_ratio, "#.#") + "x"
+    label.new(bar_index, high, pnd_txt, color=color.new(#FF6D00, 0), textcolor=color.white, style=label.style_label_down, size=size.normal, yloc=yloc.abovebar)
 
 // ============================================================================
 // VISUAL OVERLAYS

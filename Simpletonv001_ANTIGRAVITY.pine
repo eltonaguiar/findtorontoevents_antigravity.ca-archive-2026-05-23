@@ -171,10 +171,37 @@ vwap_exit_long = close > vwap_val
 vwap_exit_short = close < vwap_val
 
 // STRATEGY 8: MULTI-STRATEGY CONSENSUS
-long_votes = (connors_long ? 1 : 0) + (zscore_long ? 1 : 0) + (emarsi_long ? 1 : 0) +
-             (bb_long ? 1 : 0) + (macd_long ? 1 : 0) + (tema_long ? 1 : 0) + (vwap_long ? 1 : 0)
-short_votes = (connors_short ? 1 : 0) + (zscore_short ? 1 : 0) + (emarsi_short ? 1 : 0) +
-              (bb_short ? 1 : 0) + (macd_short ? 1 : 0) + (tema_short ? 1 : 0) + (vwap_short ? 1 : 0)
+int long_votes = 0
+if connors_long
+    long_votes += 1
+if zscore_long
+    long_votes += 1
+if emarsi_long
+    long_votes += 1
+if bb_long
+    long_votes += 1
+if macd_long
+    long_votes += 1
+if tema_long
+    long_votes += 1
+if vwap_long
+    long_votes += 1
+
+int short_votes = 0
+if connors_short
+    short_votes += 1
+if zscore_short
+    short_votes += 1
+if emarsi_short
+    short_votes += 1
+if bb_short
+    short_votes += 1
+if macd_short
+    short_votes += 1
+if tema_short
+    short_votes += 1
+if vwap_short
+    short_votes += 1
 consensus_long = long_votes >= consensus_threshold
 consensus_short = short_votes >= consensus_threshold
 consensus_exit_long = long_votes == 0
