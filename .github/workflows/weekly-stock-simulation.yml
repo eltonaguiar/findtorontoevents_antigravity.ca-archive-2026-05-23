@@ -129,9 +129,10 @@ jobs:
     # Step 4: Refresh daily report to include simulation results
     # ──────────────────────────────────────────────
     - name: Refresh daily report with simulation data
+      continue-on-error: true
       run: |
         echo "=== Re-running daily refresh to incorporate simulation results ==="
-        RESPONSE=$(curl -s --max-time 120 \
+        RESPONSE=$(curl -s --max-time 300 --retry 2 --retry-delay 10 \
           "https://findtorontoevents.ca/findstocks/api/daily_refresh.php?key=stocksrefresh2026")
 
         if echo "$RESPONSE" | grep -q '"ok":true'; then

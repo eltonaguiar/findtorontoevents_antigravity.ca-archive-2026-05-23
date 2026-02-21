@@ -1,28 +1,21 @@
 # hmm_regime.py - Detect market regime using HMM on SPY/VIX data
 # Run daily via cron/batch or GitHub Actions
-# Requirements: pip install yfinance numpy hmmlearn mysql-connector-python
+# Requirements: pip install yfinance numpy hmmlearn requests
 #
 # NOTE: The lm_market_regime table already exists with a RICHER schema
 # managed by the worldclass regime detection system. This script UPDATES
-# the existing row rather than creating a new one, using the actual columns:
-#   date, hmm_regime, hmm_confidence, vix_level, created_at
-# The table also has: hurst, ewma_vol, composite_score, ticker_regimes, etc.
-# Those are populated by the main regime system, not this script.
+# the existing row via API (ingest_regime) rather than direct DB.
+# Columns: date, hmm_regime, hmm_confidence, vix_level, created_at
 
 import yfinance as yf
 import numpy as np
-import mysql.connector
 import datetime
 import os
-import json
+import sys
 
-# DB config - use env vars for security
-DB_HOST = os.getenv('DB_HOST', 'mysql.50webs.com')
-DB_USER = os.getenv('DB_USER', 'ejaguiar1_stocks')
-DB_PASS = os.getenv('DB_PASS', 'stocks')
-DB_NAME = os.getenv('DB_NAME', 'ejaguiar1_stocks')
-
-API_HEADERS = {"User-Agent": "WorldClassIntelligence/1.0"}
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from utils import post_to_api
+from config import API_BASE, ADMIN_KEY
 
 def fetch_data(ticker, period='1y'):
     data = yf.download(ticker, period=period, progress=False)
@@ -74,37 +67,16 @@ def detect_regime():
     return regime, float(spy_rets[-1][0]), vix_current, confidence
 
 def insert_regime(regime, spy_ret, vix_value, confidence):
-    """Update the existing lm_market_regime row with HMM results.
-
-    Uses the ACTUAL column names from the DB:
-    - date (datetime), hmm_regime (varchar), hmm_confidence (decimal),
-    - vix_level (decimal), created_at (datetime)
-    """
-    conn = mysql.connector.connect(host=DB_HOST, user=DB_USER, password=DB_PASS, database=DB_NAME)
-    cursor = conn.cursor()
+    """Send HMM results to API (ingest_regime)."""
     now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-
-    # Check if today's row exists
-    cursor.execute("SELECT id FROM lm_market_regime ORDER BY id DESC LIMIT 1")
-    row = cursor.fetchone()
-
-    if row:
-        # Update existing row with fresh HMM results
-        cursor.execute("""
-            UPDATE lm_market_regime
-            SET hmm_regime = %s, hmm_confidence = %s, vix_level = %s, created_at = %s
-            WHERE id = %s
-        """, (regime, confidence, vix_value, now, row[0]))
-    else:
-        # Insert new row (first run)
-        cursor.execute("""
-            INSERT INTO lm_market_regime (date, hmm_regime, hmm_confidence, vix_level, created_at)
-            VALUES (%s, %s, %s, %s, %s)
-        """, (now, regime, confidence, vix_value, now))
-
-    conn.commit()
-    cursor.close()
-    conn.close()
+    result = post_to_api('ingest_regime', {
+        'date': now,
+        'hmm_regime': regime,
+        'hmm_confidence': confidence,
+        'vix_level': vix_value,
+        'created_at': now,
+    })
+    return result
 
 if __name__ == '__main__':
     regime, spy_ret, vix_value, confidence = detect_regime()

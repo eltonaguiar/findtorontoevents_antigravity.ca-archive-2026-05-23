@@ -1,25 +1,20 @@
 # garch_vol.py - GARCH volatility forecasting for sizing
-# Requirements: pip install arch pandas yfinance mysql-connector-python
+# Requirements: pip install arch pandas yfinance requests
 
 import os
-import mysql.connector
+import sys
 import pandas as pd
 import yfinance as yf
 from arch import arch_model
 
-# DB config
-DB_HOST = os.getenv('DB_HOST', 'mysql.50webs.com')
-DB_USER = os.getenv('DB_USER', 'ejaguiar1_stocks')
-DB_PASS = os.getenv('DB_PASS', 'stocks')
-DB_NAME = os.getenv('DB_NAME', 'ejaguiar1_stocks')
-
-def connect_db():
-    return mysql.connector.connect(
-        host=DB_HOST, user=DB_USER, password=DB_PASS, database=DB_NAME
-    )
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from utils import call_api, post_to_api
 
 def fetch_returns(ticker, period='1y'):
-    data = yf.download(ticker, period=period)['Adj Close']
+    data = yf.download(ticker, period=period)
+    if isinstance(data.columns, pd.MultiIndex):
+        data.columns = data.columns.get_level_values(0)
+    data = data['Adj Close'] if 'Adj Close' in data.columns else data['Close']
     returns = 100 * data.pct_change().dropna()  # In percent
     return returns
 
@@ -35,35 +30,32 @@ def adjust_kelly(kelly, vol_forecast, vol_target=0.02):  # 2% daily vol target
     return kelly * adjustment
 
 def run_vol_forecast():
-    conn = connect_db()
-    cursor = conn.cursor(dictionary=True)
-    
-    # Get active algos
-    cursor.execute("SELECT DISTINCT algo_name FROM lm_kelly_fractions")
-    algos = [row['algo_name'] for row in cursor.fetchall()]
-    
-    for algo in algos:
-        # Assume algo tied to SPY vol for simplicity; customize per algo if needed
-        returns = fetch_returns('SPY')
-        vol = forecast_vol(returns)
-        
-        # Get current Kelly
-        cursor.execute("SELECT kelly_fraction FROM lm_kelly_fractions WHERE algo_name = %s ORDER BY calculation_date DESC LIMIT 1", (algo,))
-        row = cursor.fetchone()
-        if row:
-            kelly = float(row['kelly_fraction'])
-            adjusted = adjust_kelly(kelly, vol)
-            
-            # Update DB (add vol_adjusted_kelly column first if needed)
-            cursor.execute("""
-            UPDATE lm_kelly_fractions 
-            SET vol_adjusted_kelly = %s 
-            WHERE algo_name = %s 
-            ORDER BY calculation_date DESC LIMIT 1
-            """, (adjusted, algo))
-    
-    conn.commit()
-    conn.close()
+    data = call_api('get_position_sizing')
+    if not data or not data.get('ok'):
+        print('get_position_sizing API failed or returned no data')
+        return
+
+    # Expect list of {algorithm_name, half_kelly or kelly_fraction, ...}
+    rows = data.get('sizing', data.get('rows', data.get('data', [])))
+    if isinstance(rows, dict):
+        rows = [rows]
+    if not rows:
+        return
+
+    returns = fetch_returns('SPY')
+    vol = forecast_vol(returns)
+
+    for row in rows:
+        algo = row.get('algorithm_name', row.get('algo_name', ''))
+        if not algo:
+            continue
+        kelly = float(row.get('half_kelly') or row.get('kelly_fraction') or row.get('full_kelly') or 0.1)
+        adjusted = adjust_kelly(kelly, vol)
+        post_to_api('update_position_sizing', {
+            'algorithm_name': algo,
+            'vol_adjusted_kelly': round(adjusted, 4),
+            'vol_forecast': round(vol, 4),
+        })
 
 if __name__ == '__main__':
     run_vol_forecast()
