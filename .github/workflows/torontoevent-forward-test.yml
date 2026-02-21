@@ -24,6 +24,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Fix broken submodule entry
+        run: |
+          git rm --cached tmp/fte_clone 2>/dev/null || true
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -68,8 +73,12 @@ jobs:
             echo "No changes"
           else
             ACTION="${{ steps.action.outputs.action }}"
-            git commit -m "forward-test: ${ACTION} picks ($(date -u +%Y-%m-%d %H:%M UTC))"
-            git push
+            git commit -m "forward-test: ${ACTION} picks ($(date -u '+%Y-%m-%d %H:%M UTC'))"
+            for i in 1 2 3; do
+              git pull --rebase origin main && git push && break
+              echo "Push attempt $i failed, retrying in 5s..."
+              sleep 5
+            done
           fi
 
       - name: Deploy forward_picks.json to torontoevent.net via FTP

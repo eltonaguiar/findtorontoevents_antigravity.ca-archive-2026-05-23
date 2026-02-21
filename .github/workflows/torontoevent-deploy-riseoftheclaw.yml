@@ -30,6 +30,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Fix broken submodule entry
+        run: |
+          git rm --cached tmp/fte_clone 2>/dev/null || true
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -164,8 +169,9 @@ jobs:
               subpath = src / "riseoftheclaw" / subdir
               if subpath.exists():
                   for f in subpath.glob("*"):
-                      upload(ftp, f, f"riseoftheclaw/{subdir}/{f.name}")
-                      uploaded += 1
+                      if f.is_file():
+                          upload(ftp, f, f"riseoftheclaw/{subdir}/{f.name}")
+                          uploaded += 1
 
           # Upload Alpha Engine dashboard
           alpha_html = src / "alpha" / "index.html"
@@ -262,8 +268,9 @@ jobs:
               subpath = src / "riseoftheclaw" / subdir
               if subpath.exists():
                   for f in subpath.glob("*"):
-                      upload(ftp, f, f"{SITE_ROOT}/riseoftheclaw/{subdir}/{f.name}")
-                      uploaded += 1
+                      if f.is_file():
+                          upload(ftp, f, f"{SITE_ROOT}/riseoftheclaw/{subdir}/{f.name}")
+                          uploaded += 1
 
           # Upload Alpha Engine dashboard
           alpha_html = src / "alpha" / "index.html"
