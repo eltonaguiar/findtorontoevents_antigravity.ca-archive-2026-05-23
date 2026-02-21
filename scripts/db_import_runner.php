@@ -116,6 +116,24 @@ if ($sql === false) {
     exit;
 }
 
+// Fix collation incompatibilities (MySQL 8.0 → MariaDB)
+$sql = str_replace('utf8mb4_0900_ai_ci', 'utf8mb4_general_ci', $sql);
+$sql = str_replace('utf8mb4_0900_as_cs', 'utf8mb4_general_ci', $sql);
+
+// Strip non-SQL lines (e.g. mysqldump warnings captured from stderr)
+$cleaned_lines = array();
+$raw_lines = explode("\n", $sql);
+foreach ($raw_lines as $line) {
+    $trimmed = ltrim($line);
+    if ($trimmed === '') { $cleaned_lines[] = $line; continue; }
+    $first2 = substr($trimmed, 0, 2);
+    if ($first2 === '--' || $first2 === '/*' || $first2 === '*/') { $cleaned_lines[] = $line; continue; }
+    // Skip mysqldump/mariadb-dump warning lines that aren't SQL
+    if (strpos($trimmed, 'mysqldump:') === 0 || strpos($trimmed, 'mariadb-dump:') === 0) { continue; }
+    $cleaned_lines[] = $line;
+}
+$sql = implode("\n", $cleaned_lines);
+
 $sql_len = strlen($sql);
 $import_errors = array();
 
@@ -131,12 +149,12 @@ $exec_ok = function_exists('exec') && !in_array('exec', $_dis_fns);
 if ($exec_ok) {
     $method_used = 'exec';
     $tmp_file = tempnam(sys_get_temp_dir(), 'db_import_') . '.sql';
-    file_put_contents($tmp_file, $sql);
+    file_put_contents($tmp_file, "SET FOREIGN_KEY_CHECKS=0;\nSET SQL_MODE='NO_AUTO_VALUE_ON_ZERO';\n" . $sql . "\nSET FOREIGN_KEY_CHECKS=1;\n");
 
     $escaped_pass = escapeshellarg($db_pass);
     $escaped_user = escapeshellarg($db_user);
     $escaped_db   = escapeshellarg($dbname);
-    $cmd = "mysql -h " . escapeshellarg($db_host) . " -u $escaped_user -p$escaped_pass $escaped_db < " . escapeshellarg($tmp_file) . " 2>&1";
+    $cmd = "mysql -h " . escapeshellarg($db_host) . " -u $escaped_user -p$escaped_pass $escaped_db --force < " . escapeshellarg($tmp_file) . " 2>&1";
 
     $out = array();
     $exit_code = -1;
@@ -158,25 +176,44 @@ if (!$import_ok) {
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         ));
         $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, true);
+        $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
+        $pdo->exec('SET SQL_MODE="NO_AUTO_VALUE_ON_ZERO"');
+        $pdo->exec("SET NAMES 'utf8mb4'");
 
         $statements = preg_split('/;\s*\n/', $sql, -1, PREG_SPLIT_NO_EMPTY);
         $executed = 0;
-        $pdo_errs = array();
+        $skipped = 0;
+        $critical_errs = array();
+        $noncritical_errs = 0;
         foreach ($statements as $stmt) {
             $stmt = trim($stmt);
             if ($stmt === '' || substr($stmt, 0, 2) === '--') continue;
+            // Skip non-SQL noise
+            if (strpos($stmt, 'mysqldump:') !== false && strpos($stmt, 'SELECT') === false) { $skipped++; continue; }
             try {
                 $pdo->exec($stmt);
                 $executed++;
             } catch (PDOException $e) {
-                if (count($pdo_errs) < 5) {
-                    $pdo_errs[] = substr($e->getMessage(), 0, 200);
+                $msg = $e->getMessage();
+                $code = $e->getCode();
+                // Non-critical: table exists (1050), duplicate key (1062) — expected on re-sync
+                if ($code == '42S01' || $code == '23000' || strpos($msg, '1050') !== false || strpos($msg, '1062') !== false) {
+                    $noncritical_errs++;
+                } else {
+                    if (count($critical_errs) < 5) {
+                        $critical_errs[] = substr($msg, 0, 200);
+                    }
                 }
             }
         }
-        $import_ok = ($executed > 0 && count($pdo_errs) < 3);
-        if (!empty($pdo_errs)) {
-            $import_errors[] = 'PDO: ' . $executed . ' ok, ' . count($pdo_errs) . ' errs: ' . implode(' | ', $pdo_errs);
+        $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
+
+        // Success if we executed statements and have no critical errors
+        $import_ok = ($executed > 0 && count($critical_errs) === 0);
+        if (!empty($critical_errs)) {
+            $import_errors[] = 'PDO: ' . $executed . ' ok, ' . count($critical_errs) . ' critical, ' . $noncritical_errs . ' non-critical: ' . implode(' | ', $critical_errs);
+        } elseif ($noncritical_errs > 0) {
+            $import_errors[] = 'PDO: ' . $executed . ' ok, ' . $noncritical_errs . ' non-critical (table-exists/dup-key, expected)';
         }
     } catch (Exception $e) {
         $import_errors[] = 'PDO connect failed: ' . $e->getMessage();

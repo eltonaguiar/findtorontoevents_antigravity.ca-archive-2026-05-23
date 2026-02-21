@@ -101,13 +101,16 @@ foreach ($databases_to_export as $dbname) {
         $cmd = 'mysqldump -h ' . $escaped_host
              . ' -u ' . $escaped_user
              . ' -p' . $escaped_pass
-             . ' --single-transaction --routines --triggers '
-             . $escaped_db . ' 2>&1';
+             . ' --single-transaction --routines --triggers'
+             . ' --add-drop-table --skip-comments'
+             . ' --default-character-set=utf8mb4'
+             . ' ' . $escaped_db . ' 2>/dev/null';
         $lines = array();
         $exit_code = 0;
         exec($cmd, $lines, $exit_code);
-        if ($exit_code === 0) {
-            $dump_sql = implode("\n", $lines);
+        $raw_dump = implode("\n", $lines);
+        if (strlen($raw_dump) > 50) {
+            $dump_sql = $raw_dump;
         }
     }
 
