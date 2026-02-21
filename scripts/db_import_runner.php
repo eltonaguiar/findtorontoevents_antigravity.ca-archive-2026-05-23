@@ -11,59 +11,63 @@
 
 // ── Authentication ────────────────────────────────────────────────────────────
 $raw   = file_get_contents('php://input');
-$input = json_decode($raw, true) ?: [];
+$_decoded = json_decode($raw, true);
+$input = is_array($_decoded) ? $_decoded : array();
 
-$expected_token = getenv('DB_SCRIPT_TOKEN') ?: (defined('DB_SCRIPT_TOKEN') ? DB_SCRIPT_TOKEN : '');
-$provided_token = $input['token'] ?? ($_GET['token'] ?? '');
+$expected_token = 'IMPORT_TOKEN_PLACEHOLDER';
+$provided_token = isset($input['token']) ? $input['token'] : (isset($_GET['token']) ? $_GET['token'] : '');
 
-if (empty($expected_token) || !hash_equals($expected_token, $provided_token)) {
-    http_response_code(403);
+if ($expected_token === '' || $expected_token === 'IMPORT_TOKEN_PLACEHOLDER' || $expected_token !== $provided_token) {
+    header('HTTP/1.1 403 Forbidden');
     header('Content-Type: application/json');
-    echo json_encode(['error' => 'Forbidden']);
+    echo json_encode(array('error' => 'Forbidden'));
     exit;
 }
 
 // ── Config ────────────────────────────────────────────────────────────────────
 $db_host = 'localhost';
-$db_user = getenv('DB_USER') ?: 'admin';
-$db_pass = getenv('DB_PASS') ?: '';
+$db_user = 'IMPORT_DB_USER_PLACEHOLDER';
+$db_pass = 'IMPORT_DB_PASS_PLACEHOLDER';
 
-$dbname    = $input['db']   ?? '';
-$dump_b64  = $input['dump'] ?? '';
+$dbname    = isset($input['db'])   ? $input['db']   : '';
+$dump_b64  = isset($input['dump']) ? $input['dump'] : '';
 
-if (empty($dbname) || empty($dump_b64)) {
-    http_response_code(400);
+if ($dbname === '' || $dump_b64 === '') {
+    header('HTTP/1.1 400 Bad Request');
     header('Content-Type: application/json');
-    echo json_encode(['error' => 'Missing db or dump field']);
+    echo json_encode(array('error' => 'Missing db or dump field'));
     exit;
 }
 
 if (!preg_match('/^[a-zA-Z0-9_]+$/', $dbname)) {
-    http_response_code(400);
+    header('HTTP/1.1 400 Bad Request');
     header('Content-Type: application/json');
-    echo json_encode(['error' => 'Invalid database name']);
+    echo json_encode(array('error' => 'Invalid database name'));
     exit;
 }
 
 // ── Decode dump ───────────────────────────────────────────────────────────────
 $compressed = base64_decode($dump_b64);
 if ($compressed === false) {
-    http_response_code(400);
-    echo json_encode(['error' => 'Invalid base64 data']);
+    header('HTTP/1.1 400 Bad Request');
+    echo json_encode(array('error' => 'Invalid base64 data'));
     exit;
 }
 
 $sql = gzdecode($compressed);
 if ($sql === false) {
-    http_response_code(400);
-    echo json_encode(['error' => 'Failed to decompress dump']);
+    header('HTTP/1.1 400 Bad Request');
+    echo json_encode(array('error' => 'Failed to decompress dump'));
     exit;
 }
 
 // ── Import via mysql CLI (fastest) ───────────────────────────────────────────
 $import_ok = false;
 
-if (function_exists('proc_open') && !in_array('proc_open', array_map('trim', explode(',', ini_get('disable_functions'))))) {
+$_dis_raw = explode(',', ini_get('disable_functions'));
+$_dis_fns = array();
+foreach ($_dis_raw as $_df) { $_dis_fns[] = trim($_df); }
+if (function_exists('exec') && !in_array('exec', $_dis_fns)) {
     $tmp_file = tempnam(sys_get_temp_dir(), 'db_import_') . '.sql';
     file_put_contents($tmp_file, $sql);
 
@@ -83,37 +87,36 @@ if (function_exists('proc_open') && !in_array('proc_open', array_map('trim', exp
 // ── Fallback: PDO statement-by-statement ─────────────────────────────────────
 if (!$import_ok) {
     try {
-        $pdo = new PDO("mysql:host=$db_host;dbname=$dbname;charset=utf8mb4", $db_user, $db_pass, [
+        $pdo = new PDO("mysql:host=$db_host;dbname=$dbname;charset=utf8mb4", $db_user, $db_pass, array(
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        ]);
+        ));
         $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, true);
 
-        // Split SQL into individual statements
         $statements = preg_split('/;\s*\n/', $sql, -1, PREG_SPLIT_NO_EMPTY);
         $executed = 0;
-        $errors = [];
+        $pdo_errors = array();
         foreach ($statements as $stmt) {
             $stmt = trim($stmt);
-            if (empty($stmt) || str_starts_with($stmt, '--')) continue;
+            if ($stmt === '' || substr($stmt, 0, 2) === '--') continue;
             try {
                 $pdo->exec($stmt);
                 $executed++;
             } catch (PDOException $e) {
-                $errors[] = substr($e->getMessage(), 0, 200);
+                $pdo_errors[] = substr($e->getMessage(), 0, 200);
             }
         }
-        $import_ok = (count($errors) === 0);
+        $import_ok = (count($pdo_errors) === 0);
     } catch (Exception $e) {
         header('Content-Type: application/json');
-        http_response_code(500);
-        echo json_encode(['error' => 'PDO connection failed: ' . $e->getMessage()]);
+        header('HTTP/1.1 500 Internal Server Error');
+        echo json_encode(array('error' => 'PDO connection failed: ' . $e->getMessage()));
         exit;
     }
 }
 
 header('Content-Type: application/json');
-echo json_encode([
+echo json_encode(array(
     'status'    => $import_ok ? 'ok' : 'error',
     'db'        => $dbname,
     'timestamp' => date('c'),
-]);
+));

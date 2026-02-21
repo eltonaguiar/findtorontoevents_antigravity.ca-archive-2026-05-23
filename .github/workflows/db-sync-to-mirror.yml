@@ -46,23 +46,27 @@ jobs:
           token         = os.environ.get('DB_SCRIPT_TOKEN', '')
 
           try:
-              json.loads(db_creds_json)
+              creds = json.loads(db_creds_json)
           except Exception:
-              db_creds_json = '{}'
+              creds = {}
+
+          # Build PHP 5.2 array literal for per-DB credential map
+          cred_map_parts = []
+          for dbname, dbcreds in creds.items():
+              u = dbcreds[0].replace("'", "\\'")
+              p = dbcreds[1].replace("'", "\\'")
+              cred_map_parts.append(f"'{dbname}' => array('{u}', '{p}')")
+          cred_map_php = 'array(' + ', '.join(cred_map_parts) + ')' if cred_map_parts else 'array()'
 
           with open('scripts/db_export_runner.php', 'r') as f:
               content = f.read()
 
-          safe_json = db_creds_json.replace("'", "\\'")
-          content = content.replace(
-              "'DB_CREDENTIALS_JSON_PLACEHOLDER'", f"'{safe_json}'"
-          ).replace(
-              "getenv('DB_SCRIPT_TOKEN') ?: (defined('DB_SCRIPT_TOKEN') ? DB_SCRIPT_TOKEN : '')", f"'{token}'"
-          )
+          content = content.replace('EXPORT_TOKEN_PLACEHOLDER', token)
+          content = content.replace('array(); // EXPORT_DB_CRED_MAP', cred_map_php + '; // EXPORT_DB_CRED_MAP')
 
           with open('/tmp/export_runner.php', 'w') as f:
               f.write(content)
-          print("✅ Export runner prepared with per-DB credentials")
+          print("✅ Export runner prepared (PHP 5.2 compatible) with per-DB credentials")
           PYEOF
 
           cat > /tmp/lftp_src_deploy.script << LFTPEOF
@@ -96,13 +100,9 @@ jobs:
           with open('scripts/db_import_runner.php', 'r') as f:
               content = f.read()
 
-          content = content.replace(
-              "getenv('DB_USER') ?: 'admin'", f"'{db_user}'"
-          ).replace(
-              "getenv('DB_PASS') ?: ''", f"'{db_pass}'"
-          ).replace(
-              "getenv('DB_SCRIPT_TOKEN') ?: (defined('DB_SCRIPT_TOKEN') ? DB_SCRIPT_TOKEN : '')", f"'{token}'"
-          )
+          content = content.replace('IMPORT_TOKEN_PLACEHOLDER', token)
+          content = content.replace('IMPORT_DB_USER_PLACEHOLDER', db_user)
+          content = content.replace('IMPORT_DB_PASS_PLACEHOLDER', db_pass)
 
           with open('/tmp/import_runner.php', 'w') as f:
               f.write(content)
@@ -125,15 +125,27 @@ jobs:
           DB_SCRIPT_TOKEN: ${{ secrets.DB_SCRIPT_TOKEN }}
         run: |
           echo "🔍 Verifying export script is accessible..."
-          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" \
+          RESP_FILE=$(mktemp)
+          HTTP_CODE=$(curl -s -o "$RESP_FILE" -w "%{http_code}" \
             -H "User-Agent: GitHub-Actions-DB-Sync/1.0" \
             "https://findtorontoevents.ca/_db_export_tmp.php?token=${DB_SCRIPT_TOKEN}&db=__ping__")
           echo "  HTTP status: $HTTP_CODE"
-          if [ "$HTTP_CODE" = "000" ] || [ "$HTTP_CODE" = "502" ] || [ "$HTTP_CODE" = "503" ]; then
-            echo "❌ Export script not reachable (HTTP $HTTP_CODE). Server may be down."
+          echo "  Response body (first 500 chars):"
+          head -c 500 "$RESP_FILE" || true
+          echo ""
+          if [ "$HTTP_CODE" = "000" ] || [ "$HTTP_CODE" = "403" ] || [ "$HTTP_CODE" = "500" ] || [ "$HTTP_CODE" = "502" ] || [ "$HTTP_CODE" = "503" ]; then
+            echo "❌ Export script failed (HTTP $HTTP_CODE). Check response above for PHP errors."
+            rm -f "$RESP_FILE"
             exit 1
           fi
-          echo "✅ Export script is reachable"
+          # Verify response is valid JSON with ping=true
+          if ! python3 -c "import json,sys; d=json.load(open('$RESP_FILE')); assert d.get('ping')==True" 2>/dev/null; then
+            echo "⚠️ Ping response is not valid JSON or missing ping flag"
+            rm -f "$RESP_FILE"
+            exit 1
+          fi
+          rm -f "$RESP_FILE"
+          echo "✅ Export script is reachable and returns valid JSON"
 
       # ── Export databases one at a time (avoids PHP timeout) ─────────────────
       - name: Export databases from findtorontoevents.ca
