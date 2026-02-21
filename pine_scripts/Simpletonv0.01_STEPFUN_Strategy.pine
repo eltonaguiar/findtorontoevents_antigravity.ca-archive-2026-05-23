@@ -220,9 +220,11 @@ sell_signal = sell_norm > buy_norm and sell_norm >= 0.5 and final_strength >= mi
 // ============================================
 
 // Calculate TP/SL levels
+float tp_price = na
+float sl_price = na
 if enable_tp_sl
-    tp_price = buy_signal ? close * (1 + tp_percent / 100) : sell_signal ? close * (1 - tp_percent / 100) : na
-    sl_price = buy_signal ? close * (1 - sl_percent / 100) : sell_signal ? close * (1 + sl_percent / 100) : na
+    tp_price := buy_signal ? close * (1 + tp_percent / 100) : sell_signal ? close * (1 - tp_percent / 100) : na
+    sl_price := buy_signal ? close * (1 - sl_percent / 100) : sell_signal ? close * (1 + sl_percent / 100) : na
 
 // Entry logic
 if buy_signal and strategy.position_size == 0
@@ -266,9 +268,11 @@ bgcolor(buy_signal ? color.new(color.green, 85) : na)
 bgcolor(sell_signal ? color.new(color.red, 85) : na)
 
 // TP/SL levels visualization
+float tp_level = na
+float sl_level = na
 if enable_tp_sl and (buy_signal or sell_signal)
-    tp_level = buy_signal ? close * (1 + tp_percent / 100) : close * (1 - tp_percent / 100)
-    sl_level = buy_signal ? close * (1 - sl_percent / 100) : close * (1 + sl_percent / 100)
+    tp_level := buy_signal ? close * (1 + tp_percent / 100) : close * (1 - tp_percent / 100)
+    sl_level := buy_signal ? close * (1 - sl_percent / 100) : close * (1 + sl_percent / 100)
     
     // Only show on most recent bars
     if bar_index >= bar_index[10]
@@ -318,5 +322,5 @@ if barstate.islast
 // ============================================
 // ALERTS
 // ============================================
-alertcondition(buy_signal, "BUY Signal", "STEPFUN Buy Signal - Strength: " + str.tostring(final_strength))
-alertcondition(sell_signal, "SELL Signal", "STEPFUN Sell Signal - Strength: " + str.tostring(final_strength))
+alertcondition(buy_signal, "BUY Signal", "STEPFUN Buy Signal | {{ticker}} @ {{close}}")
+alertcondition(sell_signal, "SELL Signal", "STEPFUN Sell Signal | {{ticker}} @ {{close}}")
