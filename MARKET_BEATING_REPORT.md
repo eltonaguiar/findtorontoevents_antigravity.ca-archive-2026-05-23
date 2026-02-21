@@ -1,13 +1,13 @@
 # 🎯 Market Beating Trading System Report
 
-**Generated:** 2026-02-21T06:47:59.993456
+**Generated:** 2026-02-21T12:54:58.461782
 **Status:** ⏳ OPTIMIZING
 
 ---
 
 ## 📊 Overall Performance
 - **Total Signals Tracked:** 11
-- **Signals Validated:** 4
+- **Signals Validated:** 5
 - **Overall Accuracy:** 0.0%
 - **Target Accuracy:** 60%
 - **Status:** ⏳ BELOW TARGET
@@ -16,7 +16,7 @@
 | Asset | Accuracy | Signals | Status |
 |-------|----------|---------|--------|
 | ADA-USD | 0.0% | 1 | ❌ |
-| DOT-USD | 0.0% | 2 | ❌ |
+| DOT-USD | 0.0% | 3 | ❌ |
 
 ## 💱 Forex Performance
 | Pair | Accuracy | Signals | Status |
