@@ -7,12 +7,20 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   refresh:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Fix broken submodule entry
+        run: |
+          if [ -f .gitmodules ]; then
+            git config -f .gitmodules --remove-section submodule.tmp/fte_clone 2>/dev/null || true
+            git config -f .gitmodules --remove-section submodule.STOCKSUNIFY 2>/dev/null || true
+          fi
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -46,3 +54,10 @@ jobs:
           gh workflow run deploy-movieshows-all.yml
         env:
           GH_TOKEN: ${{ github.token }}
+
+      - name: Restore workspace (prevent post-checkout submodule error)
+        if: always()
+        run: |
+          git config -f .gitmodules --remove-section submodule.tmp/fte_clone 2>/dev/null || true
+          git config -f .gitmodules --remove-section submodule.STOCKSUNIFY 2>/dev/null || true
+          git rm --cached tmp/fte_clone 2>/dev/null || true
