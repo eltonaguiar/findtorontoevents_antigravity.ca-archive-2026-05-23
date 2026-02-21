@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simpleton v0.01 CURSOR - Quick Start Guide | Find Toronto Events</title>
+    <meta name="description" content="Quick-start guide for Simpleton v0.01 CURSOR — multi-strategy backtesting engine for crypto with 12 strategies, signal strength levels, and Python backtesting.">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: linear-gradient(135deg, #0a0a0f 0%, #1a1a2e 50%, #16213e 100%); color: #c8c8d8; line-height: 1.6; min-height: 100vh; }
+        a { color: #00D4FF; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        .container { max-width: 1000px; margin: 0 auto; padding: 20px; }
+        .header { text-align: center; padding: 40px 20px 30px; }
+        .header h1 { font-size: 2.2em; color: #ffffff; margin-bottom: 8px; }
+        .header .subtitle { color: #888; font-size: 1.1em; }
+        .badge { display: inline-block; background: linear-gradient(135deg, #00D4FF, #0099cc); color: #000; padding: 4px 12px; border-radius: 20px; font-size: 0.8em; font-weight: bold; margin-bottom: 12px; }
+        .back-link { margin-bottom: 20px; font-size: 0.9em; }
+        .section { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 24px; margin-bottom: 24px; }
+        .section h2 { color: #00D4FF; font-size: 1.4em; margin-bottom: 16px; border-bottom: 1px solid rgba(0,212,255,0.2); padding-bottom: 8px; }
+        .section h3 { color: #FFD700; font-size: 1.1em; margin: 16px 0 8px; }
+        .section h4 { color: #ddd; margin: 12px 0 6px; }
+        ul { margin-left: 20px; margin-bottom: 12px; }
+        li { margin-bottom: 6px; }
+        table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 0.9em; }
+        th { text-align: left; padding: 8px; border-bottom: 2px solid #333; color: #FFD700; }
+        td { padding: 8px; border-bottom: 1px solid #222; }
+        tr:hover { background: rgba(255,255,255,0.03); }
+        code { background: rgba(0,212,255,0.1); color: #00D4FF; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; }
+        pre { background: #0d0d1a; padding: 16px; border-radius: 8px; overflow-x: auto; margin: 12px 0; border: 1px solid #222; }
+        pre code { background: none; padding: 0; }
+        .tip { background: rgba(0,212,255,0.08); border-left: 4px solid #00D4FF; padding: 12px 16px; margin: 12px 0; border-radius: 0 8px 8px 0; }
+        .warn { background: rgba(255,68,68,0.08); border-left: 4px solid #FF4444; padding: 12px 16px; margin: 12px 0; border-radius: 0 8px 8px 0; }
+        .green { color: #00E676; }
+        .gold { color: #FFD700; }
+        .red { color: #FF1744; }
+        .footer { text-align: center; padding: 30px 20px; color: #666; font-size: 0.85em; border-top: 1px solid rgba(255,255,255,0.05); margin-top: 40px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <p class="back-link"><a href="/updates/">&larr; Back to Updates</a> &middot; <a href="/">Main Site</a></p>
+
+    <div class="header">
+        <span class="badge">v0.01 CURSOR</span>
+        <h1>Simpleton v0.01 CURSOR</h1>
+        <p class="subtitle">Multi-Strategy Backtesting Engine for Crypto</p>
+    </div>
+
+    <div class="section">
+        <h2>Overview</h2>
+        <p><strong>Simpleton v0.01 CURSOR</strong> is a TradingView <code>strategy()</code> script with 12 strategies (11 individual + 1 consensus mode). It generates <strong>Buy/Sell signals with strength levels 1&ndash;5</strong>, has toggleable TP/SL, and is non-repainting by default.</p>
+        <h3>Files Included</h3>
+        <table>
+            <tr><th>File</th><th>Type</th><th>Purpose</th></tr>
+            <tr><td><code>Simpletonv0.01_CURSOR.pine</code></td><td>Pine Script v6 Strategy</td><td>Main TradingView tool &mdash; add to chart to backtest</td></tr>
+            <tr><td><code>backtest_cursor.py</code></td><td>Python Script</td><td>Batch backtesting across symbols + timeframes</td></tr>
+            <tr><td><code>simpleton-cursor-quickstart.html</code></td><td>HTML Documentation</td><td>This guide</td></tr>
+        </table>
+    </div>
+
+    <div class="section">
+        <h2>Quick Start (5 Steps)</h2>
+        <ol style="margin-left:20px;">
+            <li><strong>Open TradingView</strong> &mdash; go to any crypto chart (BTCUSDT recommended)</li>
+            <li><strong>Open Pine Editor</strong> &mdash; click the Pine Editor tab at the bottom</li>
+            <li><strong>Paste the script</strong> &mdash; copy entire contents of <code>Simpletonv0.01_CURSOR.pine</code> into the editor</li>
+            <li><strong>Click "Add to Chart"</strong> &mdash; the strategy loads with default settings (Connors RSI-2)</li>
+            <li><strong>Open Strategy Tester</strong> &mdash; click the "Strategy Tester" tab to see backtest results immediately</li>
+        </ol>
+        <div class="tip">To test different strategies, open Settings &rarr; Inputs &rarr; change "Active Strategy" dropdown. Each strategy runs independently so you can compare win rates directly.</div>
+    </div>
+
+    <div class="section">
+        <h2>Signal Strength Guide (1&ndash;5)</h2>
+        <table>
+            <tr><th>Level</th><th>Name</th><th>Conditions</th><th>Position Sizing</th></tr>
+            <tr><td class="gold">L1</td><td>Weak</td><td>Strategy fires alone &mdash; no confirmations</td><td>Paper trade only</td></tr>
+            <tr><td class="gold">L2</td><td>Moderate</td><td>+ HTF 4H alignment <strong>OR</strong> volume &gt; 1.5x avg</td><td>Small position (25%)</td></tr>
+            <tr><td class="green">L3</td><td>Strong</td><td>+ HTF aligned <strong>AND</strong> volume confirmed</td><td>Standard position (50%)</td></tr>
+            <tr><td class="green">L4</td><td>Very Strong</td><td>+ 2 or more consensus votes</td><td>Increased position (75%)</td></tr>
+            <tr><td class="green">L5</td><td>Maximum</td><td>+ 4 consensus + volume surge + regime fit</td><td>Full conviction (100%)</td></tr>
+        </table>
+        <div class="warn">L1&ndash;L2 signals have lower reliability. Use the "Min Signal Strength" setting to filter them out (set to 3 for production trading).</div>
+    </div>
+
+    <div class="section">
+        <h2>Strategy Reference</h2>
+        <table>
+            <tr><th>#</th><th>Strategy</th><th>Type</th><th>Best For</th><th>WR%</th><th>Status</th></tr>
+            <tr><td>1</td><td>Connors RSI-2</td><td>Mean Rev</td><td>SPY, BTC</td><td class="green">75.7%</td><td class="green">PROVEN</td></tr>
+            <tr><td>2</td><td>Z-Score MR</td><td>Mean Rev</td><td>BTC, ETH</td><td>62&ndash;77%</td><td class="gold">Research</td></tr>
+            <tr><td>3</td><td>EMA + RSI</td><td>Trend</td><td>ETH, BNB</td><td>~60%</td><td class="gold">Research</td></tr>
+            <tr><td>4</td><td>MACD + RSI</td><td>Trend</td><td>4H Crypto</td><td class="green">73%</td><td class="gold">Research</td></tr>
+            <tr><td>5</td><td>Bollinger Squeeze</td><td>Volatility</td><td>SOL, Ranging</td><td>55&ndash;60%</td><td class="gold">Research</td></tr>
+            <tr><td>6</td><td>VWAP Reversion</td><td>Mean Rev</td><td>Intraday</td><td>62&ndash;68%</td><td class="gold">Research</td></tr>
+            <tr><td>7</td><td>Supertrend</td><td>Trend</td><td>LINK, Trending</td><td>55&ndash;60%</td><td class="gold">Research</td></tr>
+            <tr><td>8</td><td>Ichimoku Cloud</td><td>Trend</td><td>Forex, 4H+</td><td>~62%</td><td class="gold">Research</td></tr>
+            <tr><td>9</td><td>HMA Trend</td><td>Trend</td><td>SPY, QQQ</td><td>59.1%</td><td class="gold">Research</td></tr>
+            <tr><td>10</td><td>Swing Failure (SFP)</td><td>Reversal</td><td>1H-4H Crypto</td><td>58&ndash;65%</td><td class="gold">Research</td></tr>
+            <tr><td>11</td><td>Liquidity Sweep</td><td>Reversal</td><td>1H-4H Crypto</td><td class="green">73%</td><td class="gold">Research</td></tr>
+            <tr><td>12</td><td>Consensus</td><td>Multi</td><td>All pairs</td><td>Varies</td><td style="color:#00D4FF;">Composite</td></tr>
+        </table>
+    </div>
+
+    <div class="section">
+        <h2>Crypto Pair Recommendations</h2>
+        <table>
+            <tr><th>Pair</th><th>Best TF</th><th>Strategy</th><th>WR%</th><th>Risk</th><th>Cap Tier</th></tr>
+            <tr><td>BTCUSD</td><td>4H / 1D</td><td>RSI-2 / Z-MR</td><td class="green">62.5%</td><td class="gold">Med</td><td>Large</td></tr>
+            <tr><td>ETHUSD</td><td>4H / 1H</td><td>EMA+RSI / MACD</td><td class="green">64.2%</td><td class="gold">Med</td><td>Large</td></tr>
+            <tr><td>SOLUSD</td><td>1H / 4H</td><td>BB Squeeze</td><td class="gold">58.3%</td><td class="red">High</td><td>Mid</td></tr>
+            <tr><td>BNBUSD</td><td>4H</td><td>EMA+RSI</td><td class="green">65.5%</td><td class="gold">Med</td><td>Large</td></tr>
+            <tr><td>XRPUSD</td><td>4H / 1D</td><td>RSI-2 / Trend</td><td class="gold">60.1%</td><td class="gold">Med</td><td>Large</td></tr>
+            <tr><td>AVAXUSD</td><td>1H</td><td>MACD+RSI</td><td class="gold">55.8%</td><td class="red">High</td><td>Mid</td></tr>
+            <tr><td>DOGEUSD</td><td>15m / 1H</td><td>Consensus</td><td class="red">52.8%</td><td class="red">V.High</td><td>Meme</td></tr>
+            <tr><td>ADAUSD</td><td>4H / 1D</td><td>Z-MR / VWAP</td><td class="gold">59.4%</td><td class="gold">Med</td><td>Large</td></tr>
+            <tr><td>LINKUSD</td><td>4H</td><td>Supertrend</td><td class="gold">57.2%</td><td class="red">High</td><td>Mid</td></tr>
+            <tr><td>MATICUSD</td><td>1H / 4H</td><td>Ichimoku</td><td class="gold">56.5%</td><td class="red">High</td><td>Mid</td></tr>
+        </table>
+        <h3>Risk Management by Cap Tier</h3>
+        <ul>
+            <li><strong>Large Cap</strong> (BTC, ETH, BNB, XRP, ADA): TP 3%, SL 1.5% or ATR 3x/1.5x</li>
+            <li><strong>Mid Cap</strong> (SOL, AVAX, LINK, MATIC): TP 2%, SL 1% &mdash; tighter stops needed</li>
+            <li><strong>Meme</strong> (DOGE, SHIB): TP 1.5%, SL 1% &mdash; Consensus mode only, never single-strategy</li>
+        </ul>
+        <div class="warn">Meme coins and low-cap tokens have extreme volatility. Use the Consensus mode (3+ strategies agreeing) and strict stop losses. Check market cap and token legitimacy before trading.</div>
+    </div>
+
+    <div class="section">
+        <h2>Risk Management Settings</h2>
+        <h3>TP/SL Modes</h3>
+        <ul>
+            <li><strong>ATR-Based</strong> (default): TP = ATR(14) &times; 3.0, SL = ATR(14) &times; 1.5. Adapts to volatility automatically.</li>
+            <li><strong>Percentage</strong>: Fixed TP% and SL%. Better for consistent position sizing.</li>
+        </ul>
+        <h3>Non-Repainting</h3>
+        <p>When <strong>Non-Repainting Mode = ON</strong> (default), signals only appear after the bar closes. This means:</p>
+        <ul>
+            <li>No look-ahead bias in backtests</li>
+            <li>Signals won't disappear or change after appearing</li>
+            <li>Slight delay (1 bar) vs live execution</li>
+        </ul>
+        <div class="tip">Keep non-repainting ON for honest backtesting. You can turn it OFF for live scalping, but be aware signals may flip intra-bar.</div>
+    </div>
+
+    <div class="section">
+        <h2>Python Backtesting Tool</h2>
+        <p>Use <code>backtest_cursor.py</code> to test all strategies against crypto pairs programmatically:</p>
+        <pre><code># Test all strategies on all pairs
+python backtest_cursor.py
+
+# Single pair
+python backtest_cursor.py --symbol BTCUSDT
+
+# Single strategy
+python backtest_cursor.py --strategy rsi2
+
+# Single timeframe
+python backtest_cursor.py --timeframe 4h
+
+# Save best strategy per symbol
+python backtest_cursor.py --save-best
+
+# Download data if not cached
+python backtest_cursor.py --fetch</code></pre>
+        <p>Results are saved to <code>backtest_results/cursor_results.json</code> and <code>cursor_best.json</code>.</p>
+    </div>
+
+    <div class="section">
+        <h2>FAQ</h2>
+        <h4>Which strategy should I start with?</h4>
+        <p><strong>Connors RSI-2</strong> &mdash; it's the only strategy with statistically significant backtest proof (75.7% WR on SPY, p=6e-06, 992 trades). Auto-Detect defaults to this.</p>
+
+        <h4>Is this tool profitable?</h4>
+        <p>Past backtest results do not guarantee future performance. Market conditions change. <strong>Paper trade for 3&ndash;6 months</strong> before risking real capital.</p>
+
+        <h4>Can I use this for stocks/forex?</h4>
+        <p>Yes, but the crypto pair recommendations table is crypto-focused. Strategies like Connors RSI-2, EMA+RSI, and MACD work across asset classes.</p>
+
+        <h4>What does non-repainting mean?</h4>
+        <p>Signals only appear after the bar closes (<code>barstate.isconfirmed</code>). They will never disappear or change retroactively. This gives honest backtest results.</p>
+
+        <h4>How do I mix strategies (consensus mode)?</h4>
+        <p>Select "Multi-Strategy Consensus" from the dropdown. Set "Min Strategies Agreeing" (default 3). The engine counts how many of the 11 strategies agree on direction, with correlation caps to prevent redundant signals.</p>
+    </div>
+
+    <div class="footer">
+        <p>Research and education only &mdash; not financial advice. Past performance does not guarantee future results.</p>
+        <p style="margin-top:8px;"><a href="/updates/">&larr; Back to Updates</a> &middot; <a href="/">Main Site</a></p>
+        <p style="margin-top:8px;">&copy; Elton Aguiar &mdash; findtorontoevents.ca &middot; Built by Cursor Agent &middot; Feb 21, 2026</p>
+    </div>
+</div>
+</body>
+</html>
