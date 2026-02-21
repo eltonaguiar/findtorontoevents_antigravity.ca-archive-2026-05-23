@@ -18,7 +18,7 @@ def alpha_1(data):
     returns = data['Close'].pct_change()
     std = returns.rolling(20).std()
     powered = np.where(returns < 0, std, data['Close']) ** 2
-    argmax = pd.Series(powered.values.flatten(), index=data.index).rolling(5).apply(np.argmax)
+    argmax = pd.Series(np.asarray(powered).flatten(), index=data.index).rolling(5).apply(np.argmax)
     rank = argmax.rank(pct=True)
     return rank - 0.5
 
