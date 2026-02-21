@@ -72,8 +72,10 @@ jobs:
 
       - name: Install TA-Lib C library
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq libta-lib0 libta-lib-dev
+          wget -q http://prdownloads.sourceforge.net/ta-lib/ta-lib-0.4.0-src.tar.gz
+          tar -xzf ta-lib-0.4.0-src.tar.gz
+          cd ta-lib && ./configure --prefix=/usr && make -j$(nproc) && sudo make install
+          cd .. && rm -rf ta-lib ta-lib-0.4.0-src.tar.gz
 
       - name: Install dependencies
         run: |
