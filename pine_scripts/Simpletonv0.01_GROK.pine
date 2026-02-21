@@ -72,8 +72,10 @@ triple_sell = ema1 < ema2 and ema2 < ema3
 triple_strength = get_strength(3)
 
 // ICHIMOKU_CLOUD
-ichimoku_buy = close > ta.tenkan(high, low, 9) and close > ta.kijun(high, low, 26)
-ichimoku_sell = close < ta.tenkan(high, low, 9) and close < ta.kijun(high, low, 26)
+tenkan = (ta.highest(high, 9) + ta.lowest(low, 9)) / 2
+kijun = (ta.highest(high, 26) + ta.lowest(low, 26)) / 2
+ichimoku_buy = close > tenkan and close > kijun
+ichimoku_sell = close < tenkan and close < kijun
 ichimoku_strength = get_strength(2)
 
 // MEAN_REVERSION
@@ -137,7 +139,7 @@ if enable_mean_reversion
         sell_votes += 1
 
 // Average strength
-avg_strength = total_strength / max(buy_votes + sell_votes, 1)
+avg_strength = total_strength / math.max(buy_votes + sell_votes, 1)
 
 // Buy/Sell conditions
 buy_signal = buy_votes > sell_votes and avg_strength >= strength_threshold

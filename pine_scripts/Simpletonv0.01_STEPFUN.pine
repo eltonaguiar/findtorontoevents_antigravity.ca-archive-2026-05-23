@@ -130,8 +130,8 @@ if enable_ichimoku
         confirmation_count -= 1
 
 // Multi-confirmation requires at least 4 agreeing indicators (75% if 5 enabled, 66% if 4 enabled)
-multi_buy = confirmation_count >= max(ceil(total_enabled * 0.75), 3)
-multi_sell = confirmation_count <= -max(ceil(total_enabled * 0.75), 3)
+multi_buy = confirmation_count >= math.max(math.ceil(total_enabled * 0.75), 3)
+multi_sell = confirmation_count <= -math.max(math.ceil(total_enabled * 0.75), 3)
 
 // ============================================
 // STRENGTH CALCULATION (1-4)
