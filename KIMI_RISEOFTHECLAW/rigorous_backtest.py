@@ -180,14 +180,48 @@ def get_spy_regime(start="2022-01-01", end=None):
 # --- Data fetching helpers ----------------------------------------------------
 
 def fetch_ohlcv(symbol: str, interval="1d", period="2y") -> Optional[pd.DataFrame]:
-    """Fetch OHLCV from yfinance. Returns None on failure."""
+    """
+    Fetch OHLCV data with multiple fallbacks:
+    1. Check local cache (data/ohlcv_cache/{interval}/{symbol}.csv)
+    2. Try yfinance (limited to 730 days for 1h)
+    3. For stocks on 4H, use daily data resampled to 4H (extends history)
+    """
+    # Check cache first
+    cache_file = DATA_DIR / "ohlcv_cache" / interval / f"{symbol}.csv"
+    if cache_file.exists():
+        try:
+            df = pd.read_csv(cache_file, index_col=0, parse_dates=True)
+            if len(df) >= 50:
+                return df[["open", "high", "low", "close", "volume"]].rename(
+                    columns={"open": "Open", "high": "High", "low": "Low", "close": "Close", "volume": "Volume"}
+                )
+        except Exception:
+            pass  # fall through to yfinance
+
+    # yfinance fetch
     try:
         df = yf.Ticker(symbol).history(period=period, interval=interval, auto_adjust=True)
         if df.empty or len(df) < 50:
             return None
         df.index = pd.to_datetime(df.index).tz_localize(None)
         return df[["Open", "High", "Low", "Close", "Volume"]].dropna()
-    except Exception:
+    except Exception as e:
+        # Special handling: for stocks on 4H, fallback to daily resampled
+        if interval == "4h" and symbol in ("SPY", "QQQ", "IWM", "DIA", "GLD", "TLT"):
+            try:
+                df_daily = yf.Ticker(symbol).history(period="5y", interval="1d", auto_adjust=True)
+                if df_daily.empty or len(df_daily) < 100:
+                    return None
+                df_daily.index = pd.to_datetime(df_daily.index).tz_localize(None)
+                # Resample daily to 4H by upsampling and forward-filling
+                # This creates more bars but preserves daily OHLC as repeated values
+                # For backtesting, we treat each day as 6 bars of 4H (24/4=6)
+                df_4h = df_daily.resample("4h").ffill()
+                # Keep only bars that correspond to market hours (roughly)
+                # For simplicity, use all bars
+                return df_4h[["Open", "High", "Low", "Close", "Volume"]].dropna()
+            except Exception:
+                return None
         return None
 
 
@@ -288,6 +322,143 @@ def backtest_rsi_macd_4h(symbol="BTC-USD") -> list[TradeRecord]:
             pnl = (closes[i] - ep) / ep * 100
             if cross_dn or rsi[i] > 65 or (i - entry_i) >= 20 or pnl <= -6.0:
                 trades.append(TradeRecord(entry_i, i, ep, closes[i], regime))
+                in_trade = False
+    return trades
+
+
+# --- Strategy 1b: MACD+RSI Momentum (4H crypto) ------------------------------
+# This is the PROVEN strategy from proven_mean_reversion.py
+# Claims: 73% WR, 235 trades, avg gain 0.88% (QuantifiedStrategies.com)
+
+def backtest_macd_rsi_momentum_4h(symbol="BTC-USD") -> list[TradeRecord]:
+    """
+    MACD + RSI Combo (4H timeframe, momentum version).
+    Entry: MACD crossover UP + RSI 40-60 + price > MA50.
+    Exit: MACD crosses DOWN OR RSI > 70.
+    """
+    # For stocks, use daily data (5y) resampled to 4H; for crypto use 1h (2y)
+    if symbol in ("SPY", "QQQ", "IWM", "DIA", "GLD", "TLT", "XLK", "XLF", "XLE", "XLV"):
+        df_daily = fetch_ohlcv(symbol, interval="1d", period="5y")
+        if df_daily is None:
+            return []
+        df = df_daily.resample("4h").ffill()
+    else:
+        df = fetch_ohlcv(symbol, interval="1h", period="2y")
+        if df is None:
+            return []
+        df = df.resample("4h").agg({"Open": "first", "High": "max", "Low": "min",
+                                    "Close": "last", "Volume": "sum"}).dropna()
+
+    if len(df) < 100:
+        return []
+    closes = df["Close"].values.astype(float)
+    # For ATR we need highs/lows, but we can compute without them or use close-based proxy
+    # Since we may not have High/Low after resampling, skip volume confirmation if not available
+    if "High" in df.columns:
+        highs = df["High"].values.astype(float)
+        lows = df["Low"].values.astype(float)
+    else:
+        highs = lows = closes
+    if "Volume" in df.columns:
+        vols = df["Volume"].values.astype(float)
+    else:
+        vols = np.ones(len(closes))
+
+    # Indicators
+    rsi14 = compute_rsi(closes, 14)
+    macd, sig = compute_macd(closes, 12, 26, 9)
+    ma50 = np.full(len(closes), np.nan)
+    for i in range(49, len(closes)):
+        ma50[i] = np.mean(closes[i-49:i+1])
+
+    trades = []
+    in_trade = False
+    entry_i = 0
+    entry_price = 0.0
+
+    for i in range(50, len(closes) - 1):
+        price = closes[i]
+        curr_macd = macd[i]; prev_macd = macd[i-1]
+        curr_sig = sig[i]; prev_sig = sig[i-1]
+        curr_rsi = rsi14[i]
+        curr_ma50 = ma50[i]
+
+        if np.isnan(curr_ma50):
+            continue
+
+        macd_cross_up = prev_macd < prev_sig and curr_macd >= curr_sig
+        macd_cross_dn = prev_macd > prev_sig and curr_macd <= curr_sig
+        rsi_momentum = 40 <= curr_rsi <= 62
+        above_ma50 = price > curr_ma50
+
+        # Entry
+        if not in_trade and macd_cross_up and rsi_momentum and above_ma50:
+            in_trade = True
+            entry_i = i
+            entry_price = price
+        # Exit
+        elif in_trade:
+            if macd_cross_dn or curr_rsi > 70:
+                trades.append(TradeRecord(entry_i, i, entry_price, price))
+                in_trade = False
+    return trades
+
+
+# --- Strategy 1c: Connors RSI-2 Mean Reversion (4H) ---------------------------
+# Adaptation of the proven daily strategy to 4H timeframe
+
+def backtest_connors_rsi2_4h(symbol="BTC-USD") -> list[TradeRecord]:
+    """
+    Connors RSI-2 system adapted to 4H timeframe.
+    Original: 992 trades, 75% WR on SPY daily (1993-2024).
+    Entry: price > SMA200 AND RSI-2 < 5.
+    Exit: RSI-2 > 70 OR +3% TP OR -3% SL OR max 10 bars (40H).
+    """
+    # For stocks, use daily data (5y available) and resample to 4H by upsampling
+    # For crypto, use 1h data (2y from Binance cache) and resample to 4H
+    if symbol in ("SPY", "QQQ", "IWM", "DIA", "GLD", "TLT", "XLK", "XLF", "XLE", "XLV"):
+        df_daily = fetch_ohlcv(symbol, interval="1d", period="5y")
+        if df_daily is None:
+            return []
+        # Resample daily to 4H by forward-filling (each day becomes 6 bars)
+        df = df_daily.resample("4h").ffill()
+    else:
+        df = fetch_ohlcv(symbol, interval="1h", period="2y")
+        if df is None:
+            return []
+        # Resample to 4H
+        df = df.resample("4h").agg({"Open": "first", "High": "max", "Low": "min",
+                                    "Close": "last", "Volume": "sum"}).dropna()
+
+    # Ensure we have enough data
+    if len(df) < 100:
+        return []
+    closes = df["Close"].values.astype(float)
+
+    # Compute RSI-2 and SMA200 on 4H bars
+    rsi2 = compute_rsi(closes, 2)
+    sma200 = np.full(len(closes), np.nan)
+    for i in range(200, len(closes)):
+        sma200[i] = np.mean(closes[i-200:i])
+
+    trades = []
+    in_trade = False
+    entry_i = 0
+    entry_price = 0.0
+
+    for i in range(200, len(closes) - 1):
+        price = closes[i]
+        if np.isnan(sma200[i]) or np.isnan(rsi2[i]):
+            continue
+
+        if not in_trade and price > sma200[i] and rsi2[i] < 5:
+            in_trade = True
+            entry_i = i
+            entry_price = price
+        elif in_trade:
+            pnl = (price - entry_price) / entry_price * 100
+            if rsi2[i] > 70 or pnl >= 3.0 or pnl <= -3.0 or (i - entry_i) >= 10:
+                trades.append(TradeRecord(entry_i, i, entry_price, price))
                 in_trade = False
     return trades
 
@@ -638,28 +809,68 @@ def backtest_carry_trade(symbol="AUDJPY=X") -> list[TradeRecord]:
 
 def backtest_rsi2_mean_reversion(symbol="SPY") -> list[TradeRecord]:
     """
-    Larry Connors' RSI-2 system. Buy when price > 200-SMA AND RSI-2 < 5.
-    Exit when RSI-2 > 70. Max hold: 7 days. SL: -3%.
+    Larry Connors' RSI-2 system (FULL VERSION from proven_mean_reversion.py).
+    Buy when: price > 200-SMA AND RSI-2 declining 3 days AND first RSI < 60 AND current RSI < 10.
+    Exit: RSI-2 > 70 OR +5% TP OR -3% SL OR max 10 days.
+    This is the ACTUAL strategy that achieved 992 trades, 75% WR (1993-2024).
     """
-    df = fetch_ohlcv(symbol, interval="1d", period="5y")
+    # Use "max" period for stocks to get full history (1993+)
+    period = "max" if symbol in ("SPY", "QQQ", "IWM", "DIA", "GLD", "TLT") else "5y"
+    df = fetch_ohlcv(symbol, interval="1d", period=period)
     if df is None:
         return []
     closes = df["Close"].values.astype(float)
-    rsi2   = compute_rsi(closes, 2)
+    if len(closes) < 210:
+        return []
+    rsi2 = compute_rsi(closes, 2)
     sma200 = np.zeros(len(closes))
     for i in range(200, len(closes)):
         sma200[i] = np.mean(closes[i - 200:i])
 
     trades = []
-    in_trade = False; ep = 0.0; entry_i = 0
+    in_trade = False
+    ep = 0.0
+    entry_i = 0
+
     for i in range(200, len(closes) - 1):
-        if not in_trade and closes[i] > sma200[i] and rsi2[i] < 5:
-            ep = closes[i]; in_trade = True; entry_i = i
+        price = closes[i]
+        # Need at least 4 bars of RSI history for 3-day decline check
+        if i < 203:
+            continue
+
+        rsi_curr = rsi2[i]
+        rsi_1 = rsi2[i-1]
+        rsi_2 = rsi2[i-2]
+        rsi_3 = rsi2[i-3]
+        sma200_val = sma200[i]
+
+        if np.isnan(sma200_val) or np.isnan(rsi_curr):
+            continue
+
+        # Trend filter: price above 200-SMA
+        above_trend = price > sma200_val
+
+        # 3-day RSI decline
+        rsi_declining = rsi_curr < rsi_1 < rsi_2 < rsi_3
+
+        # First day's RSI was below 60 (not starting from overbought)
+        first_rsi_below60 = rsi_3 < 60
+
+        # Current RSI extremely oversold
+        rsi_oversold = rsi_curr < 10
+
+        if above_trend and rsi_declining and first_rsi_below60 and rsi_oversold:
+            # Entry signal
+            if not in_trade:
+                in_trade = True
+                ep = price
+                entry_i = i
         elif in_trade:
-            pnl = (closes[i] - ep) / ep * 100
-            if rsi2[i] > 70 or pnl <= -3.0 or (i - entry_i) >= 7:
-                trades.append(TradeRecord(entry_i, i, ep, closes[i]))
+            pnl = (price - ep) / ep * 100
+            if rsi_curr > 70 or pnl >= 5.0 or pnl <= -3.0 or (i - entry_i) >= 10:
+                trades.append(TradeRecord(entry_i, i, ep, price))
                 in_trade = False
+
     return trades
 
 
@@ -829,6 +1040,22 @@ STRATEGIES = {
         "category": "crypto",
         "claimed_wr": 65.0,
         "source": "Academic: multiple quant papers; BTC 4H commonly cited",
+    },
+    "macd_rsi_momentum_4h": {
+        "name": "MACD+RSI Momentum (4H)",
+        "fn": backtest_macd_rsi_momentum_4h,
+        "symbols": ["BTC-USD", "ETH-USD", "SOL-USD", "AVAX-USD", "BNB-USD"],
+        "category": "crypto",
+        "claimed_wr": 73.0,
+        "source": "QuantifiedStrategies.com — 235 trades, 73% WR, avg +0.88%",
+    },
+    "connors_rsi2_4h": {
+        "name": "Connors RSI-2 Mean Reversion (4H)",
+        "fn": backtest_connors_rsi2_4h,
+        "symbols": ["BTC-USD", "ETH-USD", "SPY", "QQQ"],
+        "category": "crypto_stock",
+        "claimed_wr": 75.7,
+        "source": "Larry Connors — 992 trades on SPY daily (1993-2024), adapted to 4H",
     },
     "london_breakout": {
         "name": "London Session Breakout",

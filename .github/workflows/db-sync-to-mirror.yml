@@ -119,46 +119,106 @@ jobs:
           lftp -f /tmp/lftp_dst_deploy.script
           echo "✅ Import runner deployed to torontoevent.net"
 
-      # ── Export all databases from source ─────────────────────────────────────
-      - name: Export all databases from findtorontoevents.ca
+      # ── Verify export script is accessible ─────────────────────────────────
+      - name: Verify export script deployed
+        env:
+          DB_SCRIPT_TOKEN: ${{ secrets.DB_SCRIPT_TOKEN }}
+        run: |
+          echo "🔍 Verifying export script is accessible..."
+          HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "User-Agent: GitHub-Actions-DB-Sync/1.0" \
+            "https://findtorontoevents.ca/_db_export_tmp.php?token=${DB_SCRIPT_TOKEN}&db=__ping__")
+          echo "  HTTP status: $HTTP_CODE"
+          if [ "$HTTP_CODE" = "000" ] || [ "$HTTP_CODE" = "502" ] || [ "$HTTP_CODE" = "503" ]; then
+            echo "❌ Export script not reachable (HTTP $HTTP_CODE). Server may be down."
+            exit 1
+          fi
+          echo "✅ Export script is reachable"
+
+      # ── Export databases one at a time (avoids PHP timeout) ─────────────────
+      - name: Export databases from findtorontoevents.ca
         env:
           DB_SCRIPT_TOKEN: ${{ secrets.DB_SCRIPT_TOKEN }}
         run: |
           mkdir -p /tmp/db_sync
-          echo "🔄 Exporting databases from findtorontoevents.ca..."
+          echo "🔄 Exporting databases from findtorontoevents.ca (one at a time)..."
 
           python3 - <<'PYEOF'
-          import urllib.request, json, base64, os, time
+          import urllib.request, json, os, time, sys
 
-          token    = os.environ.get('DB_SCRIPT_TOKEN', '')
-          url      = f"https://findtorontoevents.ca/_db_export_tmp.php?token={token}&db=ALL"
+          token = os.environ.get('DB_SCRIPT_TOKEN', '')
+          base_url = "https://findtorontoevents.ca/_db_export_tmp.php"
 
-          for attempt in range(3):
-              try:
-                  req = urllib.request.Request(url)
-                  req.add_header('User-Agent', 'GitHub-Actions-DB-Sync/1.0')
-                  with urllib.request.urlopen(req, timeout=180) as resp:
-                      data = json.loads(resp.read())
-                  break
-              except Exception as e:
-                  print(f"  Attempt {attempt+1} failed: {e}")
-                  if attempt == 2:
-                      raise
-                  time.sleep(15)
+          databases = [
+              'ejaguiar1_deals',
+              'ejaguiar1_events',
+              'ejaguiar1_favcreators',
+              'ejaguiar1_memecoin',
+              'ejaguiar1_news',
+              'ejaguiar1_sportsbet',
+              'ejaguiar1_stocks',
+              'ejaguiar1_tvmovietrailers',
+          ]
 
-          print(f"Export status: {data.get('status')}")
-          if data.get('errors'):
-              print(f"Export errors: {data['errors']}")
+          exported = 0
+          errors = []
 
-          dumps = data.get('dumps', {})
-          for dbname, b64_gz in dumps.items():
-              out_path = f"/tmp/db_sync/{dbname}.b64gz"
-              with open(out_path, 'w') as f:
-                  f.write(b64_gz)
-              size_kb = len(b64_gz) / 1024
-              print(f"  ✅ {dbname}: {size_kb:.1f} KB (compressed)")
+          for dbname in databases:
+              url = f"{base_url}?token={token}&db={dbname}"
+              print(f"\n📦 Exporting {dbname}...")
 
-          print(f"\nTotal databases exported: {len(dumps)}")
+              raw_body = None
+              for attempt in range(3):
+                  try:
+                      req = urllib.request.Request(url)
+                      req.add_header('User-Agent', 'GitHub-Actions-DB-Sync/1.0')
+                      with urllib.request.urlopen(req, timeout=300) as resp:
+                          status = resp.status
+                          raw_body = resp.read()
+                          print(f"  HTTP {status}, response size: {len(raw_body)} bytes")
+
+                          if len(raw_body) == 0:
+                              raise ValueError("Empty response body (PHP may have timed out)")
+
+                          data = json.loads(raw_body)
+                      break
+                  except Exception as e:
+                      print(f"  Attempt {attempt+1} failed: {e}")
+                      if raw_body and len(raw_body) < 500:
+                          print(f"  Raw response: {raw_body[:500]}")
+                      if attempt == 2:
+                          errors.append(f"{dbname}: {e}")
+                          data = None
+                      else:
+                          time.sleep(15)
+
+              if data is None:
+                  continue
+
+              if data.get('errors'):
+                  print(f"  ⚠️  Export errors: {data['errors']}")
+                  errors.append(f"{dbname}: {data['errors']}")
+                  continue
+
+              dumps = data.get('dumps', {})
+              if dbname in dumps:
+                  out_path = f"/tmp/db_sync/{dbname}.b64gz"
+                  with open(out_path, 'w') as f:
+                      f.write(dumps[dbname])
+                  size_kb = len(dumps[dbname]) / 1024
+                  print(f"  ✅ {dbname}: {size_kb:.1f} KB (compressed)")
+                  exported += 1
+              else:
+                  errors.append(f"{dbname}: not found in response dumps")
+                  print(f"  ❌ {dbname}: not in response")
+
+          print(f"\n{'='*50}")
+          print(f"Total exported: {exported}/{len(databases)}")
+          if errors:
+              print(f"Errors: {errors}")
+          if exported == 0:
+              print("❌ No databases exported — aborting")
+              sys.exit(1)
           PYEOF
 
       # ── Import each database into torontoevent.net ───────────────────────────

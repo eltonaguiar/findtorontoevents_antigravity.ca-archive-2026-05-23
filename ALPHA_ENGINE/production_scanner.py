@@ -641,6 +641,26 @@ def main():
     # 6. Build track record
     track = build_track_record(closed, perf)
 
+    # 6b. Safety check (GoPlus rugpull/honeypot detection)
+    try:
+        shared_dir = str(Path(__file__).resolve().parent.parent / "shared")
+        if shared_dir not in sys.path:
+            sys.path.insert(0, shared_dir)
+        from safety_checker import SafetyChecker
+        safety = SafetyChecker(cache_dir=DATA_DIR / "cache")
+        active = safety.enrich_picks(active)
+        active = [p for p in active if p.get("safety_score", 100) >= 30]
+    except Exception as e:
+        print(f"  [SAFETY] Skipped: {e}")
+
+    # 6c. Multi-timeframe performance breakdown (1W/1M/3M/YTD/1Y)
+    try:
+        from performance_breakdown import PerformanceBreakdown
+        perf_bd = PerformanceBreakdown(cache_dir=DATA_DIR / "cache")
+        active = perf_bd.enrich_picks(active)
+    except Exception as e:
+        print(f"  [PERF] Skipped: {e}")
+
     # 7. Write premium_signals.json
     write_premium_signals(market_ctx, active, track)
 

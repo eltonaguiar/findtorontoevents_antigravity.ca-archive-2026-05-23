@@ -582,6 +582,114 @@
   .pick-pnl.pos { color: var(--green); }
   .pick-pnl.neg { color: var(--red); }
 
+  /* ── SAFETY BADGE ── */
+  .safety-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 7px;
+    border-radius: 10px;
+    font-size: 10px;
+    font-weight: 700;
+    font-family: var(--mono);
+  }
+  .safety-badge.safe { background: rgba(34,197,94,0.12); color: var(--green); border: 1px solid rgba(34,197,94,0.25); }
+  .safety-badge.warn { background: rgba(249,115,22,0.12); color: var(--orange); border: 1px solid rgba(249,115,22,0.25); }
+  .safety-badge.danger { background: rgba(239,68,68,0.12); color: var(--red); border: 1px solid rgba(239,68,68,0.25); }
+
+  /* ── PERFORMANCE BREAKDOWN TABLE ── */
+  .pick-perf {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr) auto;
+    gap: 3px;
+    padding: 8px 0;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .perf-cell {
+    text-align: center;
+    padding: 3px 2px;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  .perf-cell .perf-label {
+    font-size: 8px;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-bottom: 1px;
+  }
+  .perf-cell.up { background: rgba(34,197,94,0.08); color: var(--green); }
+  .perf-cell.down { background: rgba(239,68,68,0.08); color: var(--red); }
+  .perf-cell.flat { background: rgba(148,163,184,0.08); color: var(--text-dim); }
+  .perf-grade {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 14px;
+    font-family: var(--mono);
+  }
+  .perf-grade.a-plus { color: var(--green); }
+  .perf-grade.a { color: #4ade80; }
+  .perf-grade.b { color: var(--blue); }
+  .perf-grade.c { color: var(--orange); }
+  .perf-grade.d, .perf-grade.f { color: var(--red); }
+
+  .bullish-tag {
+    display: inline-block;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 8px;
+    background: rgba(34,197,94,0.15);
+    color: var(--green);
+    border: 1px solid rgba(34,197,94,0.3);
+    margin-left: 4px;
+  }
+  .breakout-tag {
+    display: inline-block;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 8px;
+    background: rgba(59,130,246,0.15);
+    color: var(--blue);
+    border: 1px solid rgba(59,130,246,0.3);
+    margin-left: 4px;
+  }
+
+  /* ── FLAME ICON (double ignite) ── */
+  .flame-icon {
+    animation: flame-pulse 1s ease-in-out infinite alternate;
+    font-size: 14px;
+  }
+  @keyframes flame-pulse {
+    from { opacity: 0.7; }
+    to { opacity: 1; text-shadow: 0 0 8px #f59e0b; }
+  }
+
+  /* ── MTF TREND STRIP ── */
+  .mtf-strip {
+    display: flex;
+    gap: 2px;
+    margin-top: 4px;
+    flex-wrap: nowrap;
+  }
+  .mtf-cell {
+    font-size: 9px;
+    padding: 1px 3px;
+    border-radius: 3px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .mtf-bull { background: rgba(34,197,94,0.15); color: var(--green); }
+  .mtf-bear { background: rgba(239,68,68,0.15); color: var(--red); }
+  .mtf-neutral { background: rgba(136,136,170,0.1); color: #8888aa; }
+  .mtf-na { color: #555; }
+
   /* ── STATUS MESSAGES ── */
   .status-box {
     background: var(--card);
@@ -1245,17 +1353,73 @@ function renderPicks() {
       pnlBadge = `<span class="pick-pnl ${cls}">${sign}${pct}%</span>`;
     }
 
+    // Safety badge
+    let safetyBadge = '';
+    if (typeof p.safety_score === 'number' && p.safety_score >= 0) {
+      const sCls = p.safety_score >= 70 ? 'safe' : p.safety_score >= 30 ? 'warn' : 'danger';
+      const sIcon = p.safety_score >= 70 ? '\u{1F6E1}' : p.safety_score >= 30 ? '\u26A0' : '\u{1F6AB}';
+      safetyBadge = `<span class="safety-badge ${sCls}">${sIcon} ${p.safety_score}</span>`;
+    }
+
+    // Performance breakdown table
+    let perfHtml = '';
+    if (p.performance_breakdown) {
+      const pb = p.performance_breakdown;
+      const periods = ['1w', '1m', '3m', 'ytd', '1y'];
+      perfHtml = '<div class="pick-perf">';
+      for (const pd of periods) {
+        const d = pb[pd];
+        if (d) {
+          const cls = d.pct > 0.5 ? 'up' : d.pct < -0.5 ? 'down' : 'flat';
+          const sign = d.pct >= 0 ? '+' : '';
+          perfHtml += `<div class="perf-cell ${cls}"><div class="perf-label">${pd.toUpperCase()}</div>${sign}${d.pct.toFixed(1)}%</div>`;
+        } else {
+          perfHtml += `<div class="perf-cell flat"><div class="perf-label">${pd.toUpperCase()}</div>—</div>`;
+        }
+      }
+      const gCls = (p.trend_grade||'').replace('+','plus').toLowerCase().replace(' ','');
+      perfHtml += `<div class="perf-grade ${gCls}">${escHtml(p.trend_grade||'?')}</div>`;
+      perfHtml += '</div>';
+    }
+
+    // Bullish / breakout tags + flame
+    let trendTags = '';
+    if (p.double_ignite) trendTags += '<span class="flame-icon" title="Double Ignite — convergence 2 scans in a row">\uD83D\uDD25</span> ';
+    if (p.super_bullish) trendTags += '<span class="bullish-tag">SUPER BULLISH</span>';
+    if (p.breakout_from_downtrend) trendTags += '<span class="breakout-tag">BREAKOUT</span>';
+
+    // MTF trend mini-strip
+    let mtfHtml = '';
+    if (p.mtf_trend) {
+      const mtf = p.mtf_trend;
+      const tfs = ['5m','15m','30m','1H','4H','1D','1W'];
+      mtfHtml = '<div class="mtf-strip">';
+      for (const tf of tfs) {
+        const d = mtf[tf];
+        if (!d || d.trend === 'N/A') { mtfHtml += `<span class="mtf-cell mtf-na">\u2014</span>`; continue; }
+        const cls = d.trend === 'Bullish' ? 'mtf-bull' : d.trend === 'Bearish' ? 'mtf-bear' : 'mtf-neutral';
+        mtfHtml += `<span class="mtf-cell ${cls}" title="${tf}: ${d.trend} (${d.strength})">${tf}</span>`;
+      }
+      const ov = mtf.overall || 'Neutral';
+      const ovCls = ov === 'Bullish' ? 'mtf-bull' : ov === 'Bearish' ? 'mtf-bear' : 'mtf-neutral';
+      mtfHtml += `<span class="mtf-cell ${ovCls}" style="font-weight:800; margin-left:4px;">${ov}</span>`;
+      mtfHtml += '</div>';
+    }
+
     cards += `<div class="pick-card ${cat} fade-in">
       <div class="pick-header">
         <div>
-          <div class="pick-symbol">${escHtml(p.symbol)}</div>
+          <div class="pick-symbol">${trendTags}${escHtml(p.symbol)}</div>
+          ${mtfHtml}
           <div class="pick-strategy">${escHtml(p.strategy)}</div>
         </div>
         <div class="pick-badges">
+          ${safetyBadge}
           <span class="badge ${signalClass}">${p.signal_type}</span>
           <span class="badge ${catClass}">${cat}</span>
         </div>
       </div>
+      ${perfHtml}
       <div class="pick-prices">
         <div class="price-item">
           <div class="price-label">Entry</div>

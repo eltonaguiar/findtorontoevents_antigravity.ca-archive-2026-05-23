@@ -20,6 +20,10 @@ if (empty($expected_token) || !hash_equals($expected_token, $provided_token)) {
     exit;
 }
 
+// ── Extend execution time (shared hosting default is often 30s) ──────────────
+@set_time_limit(300);
+@ini_set('max_execution_time', '300');
+
 // ── Config ────────────────────────────────────────────────────────────────────
 $db_host = 'localhost';
 
@@ -44,6 +48,14 @@ $all_databases = [
 ];
 
 $requested_db = $_GET['db'] ?? 'ALL';
+
+// Health-check ping — returns immediately without touching any database
+if ($requested_db === '__ping__') {
+    header('Content-Type: application/json');
+    echo json_encode(['status' => 'ok', 'ping' => true, 'timestamp' => date('c')]);
+    exit;
+}
+
 $databases_to_export = ($requested_db === 'ALL') ? $all_databases : [$requested_db];
 
 // ── Export ────────────────────────────────────────────────────────────────────
@@ -51,6 +63,9 @@ $results = [];
 $errors  = [];
 
 foreach ($databases_to_export as $dbname) {
+    // Reset time limit per database to avoid cumulative timeout
+    @set_time_limit(120);
+
     if (!preg_match('/^[a-zA-Z0-9_]+$/', $dbname)) {
         $errors[] = "Invalid database name: $dbname";
         continue;

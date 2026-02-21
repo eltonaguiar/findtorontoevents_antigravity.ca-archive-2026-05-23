@@ -8338,7 +8338,7 @@ def run_scanner() -> int:
                 append_audit(audit_path, {
                     "timestamp": now.isoformat(), "action": "CLOSE",
                     "algorithm": algo["id"], "symbol": sym,
-                    "reason": exit_reason, "price": curr, "pnl": round(pnl, 2),
+                    "reason": exit_reason, "price": curr, "pnl": round(net_pnl, 2),
                 })
             else:
                 surviving.append(p)

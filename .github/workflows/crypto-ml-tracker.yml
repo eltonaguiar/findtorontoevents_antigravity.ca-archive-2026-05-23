@@ -33,7 +33,8 @@ jobs:
           PYTHONIOENCODING: utf-8
           ASTERDEX_API_KEY: ${{ secrets.ASTERDEX_API_KEY }}
           ASTERDEX_API_SECRET: ${{ secrets.ASTERDEX_API_SECRET }}
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_ML_CHANNEL_ID: '1469431505439948920'
         run: |
           cd crypto_gainer_ml
           python live_predictor.py
@@ -41,16 +42,15 @@ jobs:
       - name: Copy results to updates page data
         run: |
           mkdir -p updates/data
-          for f in performance_summary scorecard live_picks pick_history; do
-            src="crypto_gainer_ml/tracker/${f}.json"
-            dst="updates/data/antigravity_ml_${f}.json"
-            if [ -f "$src" ]; then cp "$src" "$dst"; fi
-          done
+          cp -f crypto_gainer_ml/tracker/performance_summary.json updates/data/cursor_ml_performance.json 2>/dev/null || true
+          cp -f crypto_gainer_ml/tracker/pick_history.json        updates/data/cursor_ml_history.json      2>/dev/null || true
+          cp -f crypto_gainer_ml/tracker/scorecard.json           updates/data/cursor_ml_scorecard.json    2>/dev/null || true
+          cp -f crypto_gainer_ml/tracker/live_picks.json          updates/data/cursor_ml_picks.json        2>/dev/null || true
 
       - name: Commit and push results
         run: |
-          git config user.name "Antigravity AI Bot"
-          git config user.email "bot@antigravity.ca"
+          git config user.name "Cursor ML Bot"
+          git config user.email "cursor-bot@findtorontoevents.ca"
           git add -A crypto_gainer_ml/tracker/ updates/data/ || true
           
           TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')

@@ -207,6 +207,50 @@ Think of it like a human reviewing their journal and updating their mental model
 
 The goal: Be helpful without being annoying. Check in a few times a day, do useful background work, but respect quiet time.
 
+## Pine Script Coding Rules
+
+When working with Pine Script (TradingView indicators):
+
+### Variable Declaration Order
+- **ALWAYS declare variables BEFORE they are used**
+- Pine Script executes sequentially - a variable referenced on line 100 must be declared on line 1-99
+- If using inside `if barstate.islast` blocks, the variable must be declared at global scope BEFORE the if block
+
+Example:
+```pinescript
+// ✅ CORRECT: Declare first
+buy_sell_score = long_votes - short_votes
+
+if barstate.islast
+    // Can use buy_sell_score here because it's already declared
+    table.cell(panel, 0, 0, str.tostring(buy_sell_score))
+```
+
+### Pine v6 Syntax Rules
+- Use `display=data_window` (not `display=display.data_window`)
+- Use `display=pane` (not `display=display.pane`)  
+- All `ta.*()` functions must be at global scope, never inside conditionals
+- `var` declarations should be at global scope
+- Table row count in `table.new()` must exceed highest row index used
+
+### Plot Limits (CRITICAL)
+- **TradingView hard limit: 64 total plots per script** (includes `plot()`, `plotshape()`, `plotchar()`, `plotarrow()`, `plotcandle()`, `plotbar()`, `bgcolor()`, and `fill()`)
+- **BEFORE adding ANY new `plot()` or `bgcolor()` call**, count ALL existing ones first: `grep -c "^plot\|^bgcolor\|^plotshape\|^plotchar\|^fill(" file.pine`
+- If at or near 64, **remove or consolidate** lower-priority plots before adding new ones
+- Prefer aggregated screener outputs (e.g. `Elton Bulls`/`Elton Bears`) over individual signal plots (e.g. separate Ichimoku, Supertrend, etc.)
+- Data already shown on the dashboard table does NOT need a separate `plot()` — plots are only needed for the Pine Screener and Data Window
+- Current Kimi Claw Pro: **61 plots + 2 bgcolor = 63/64** — only 1 slot free
+
+### Table Row Collisions
+- **Never write to the same `table.cell(dash, col, ROW)` twice** — the second write silently overwrites the first
+- Before adding dashboard rows, audit ALL existing row indices to find the next free row
+- When shifting rows, update ALL subsequent row references — a single missed index creates invisible overwrites
+
+### Logic Validation
+- **Voting/Ensemble systems**: Never add to both long AND short in the same condition (cancels out)
+- Each module should contribute to ONE side only based on directional bias
+- Test edge cases: what if all modules fire? Should get max signal on one side
+
 ## Make It Yours
 
 This is a starting point. Add your own conventions, style, and rules as you figure out what works.
