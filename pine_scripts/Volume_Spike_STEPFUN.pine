@@ -1,8 +1,5 @@
 //@version=5
-strategy("Volume_Spike_STEPFUN", overlay=true,
-     default_qty_type=strategy.percent_of_equity, default_qty_value=100,
-     commission_type=strategy.commission.percent, commission_value=0.1,
-     initial_capital=10000, pyramiding=0)
+strategy("Volume_Spike_STEPFUN", overlay=true, default_qty_type=strategy.percent_of_equity, default_qty_value=100, commission_type=strategy.commission.percent, commission_value=0.1, initial_capital=10000, pyramiding=0)
 
 // ============================================
 // VOLUME SPIKE DETECTOR STRATEGY
@@ -89,22 +86,26 @@ short_signal = volume_spike and bearish_candle and significant_move and (not use
 // ============================================
 
 // Calculate exit levels
+float long_tp = na
+float long_sl = na
+float short_tp = na
+float short_sl = na
 if exit_mode == "Fixed %"
-    long_tp = close * (1 + fixed_tp_pct / 100)
-    long_sl = close * (1 - fixed_sl_pct / 100)
-    short_tp = close * (1 - fixed_tp_pct / 100)
-    short_sl = close * (1 + fixed_sl_pct / 100)
+    long_tp := close * (1 + fixed_tp_pct / 100)
+    long_sl := close * (1 - fixed_sl_pct / 100)
+    short_tp := close * (1 - fixed_tp_pct / 100)
+    short_sl := close * (1 + fixed_sl_pct / 100)
 else if exit_mode == "Trailing"
     // Trailing based on recent high/low
-    long_tp = ta.highest(high, 10) * (1 - 0.5/100)  // 0.5% below recent high
-    long_sl = ta.lowest(low, 10)  // Recent low
-    short_tp = ta.lowest(low, 10) * (1 + 0.5/100)  // 0.5% above recent low
-    short_sl = ta.highest(high, 10)  // Recent high
+    long_tp := ta.highest(high, 10) * (1 - 0.5/100)  // 0.5% below recent high
+    long_sl := ta.lowest(low, 10)  // Recent low
+    short_tp := ta.lowest(low, 10) * (1 + 0.5/100)  // 0.5% above recent low
+    short_sl := ta.highest(high, 10)  // Recent high
 else if exit_mode == "ATR Based"
-    long_tp = close + atr * 2
-    long_sl = close - atr * 1
-    short_tp = close - atr * 2
-    short_sl = close + atr * 1
+    long_tp := close + atr * 2
+    long_sl := close - atr * 1
+    short_tp := close - atr * 2
+    short_sl := close + atr * 1
 
 // ============================================
 // STRATEGY EXECUTION
@@ -112,26 +113,26 @@ else if exit_mode == "ATR Based"
 
 // Enter long
 if long_signal and strategy.position_size == 0
-    strategy.entry("Long", strategy.long, qty=strategy.percent_of_equity * position_size_pct / 100)
+    strategy.entry("Long", strategy.long, qty=position_size_pct)
     if exit_mode == "Fixed %"
         strategy.exit("Long Exit", "Long", limit=long_tp, stop=long_sl)
 
 // Enter short
 if short_signal and strategy.position_size == 0
-    strategy.entry("Short", strategy.short, qty=strategy.percent_of_equity * position_size_pct / 100)
+    strategy.entry("Short", strategy.short, qty=position_size_pct)
     if exit_mode == "Fixed %"
         strategy.exit("Short Exit", "Short", limit=short_tp, stop=short_sl)
 
 // Exit on opposite signal
 if long_signal and strategy.position_size < 0
     strategy.close("Short")
-    strategy.entry("Long", strategy.long, qty=strategy.percent_of_equity * position_size_pct / 100)
+    strategy.entry("Long", strategy.long, qty=position_size_pct)
     if exit_mode == "Fixed %"
         strategy.exit("Long Exit", "Long", limit=long_tp, stop=long_sl)
 
 if short_signal and strategy.position_size > 0
     strategy.close("Long")
-    strategy.entry("Short", strategy.short, qty=strategy.percent_of_equity * position_size_pct / 100)
+    strategy.entry("Short", strategy.short, qty=position_size_pct)
     if exit_mode == "Fixed %"
         strategy.exit("Short Exit", "Short", limit=short_tp, stop=short_sl)
 
@@ -140,13 +141,9 @@ if short_signal and strategy.position_size > 0
 // ============================================
 
 // Volume spike markers
-plotshape(long_signal, title="Volume Spike Long", location=location.belowbar,
-     color=color.new(color.green, 0), style=shape.diamond, size=size.small,
-     text="VOL+")
+plotshape(long_signal, title="Volume Spike Long", location=location.belowbar, color=color.new(color.green, 0), style=shape.diamond, size=size.small, text="VOL+")
 
-plotshape(short_signal, title="Volume Spike Short", location=location.abovebar,
-     color=color.new(color.red, 0), style=shape.diamond, size=size.small,
-     text="VOL-")
+plotshape(short_signal, title="Volume Spike Short", location=location.abovebar, color=color.new(color.red, 0), style=shape.diamond, size=size.small, text="VOL-")
 
 // Volume MA
 plot(volume_ma, "Volume MA", color=color.orange, linewidth=2)
@@ -186,8 +183,7 @@ if barstate.islast
     table.cell(info_table, 1, 7, exit_mode, text_color=color.white)
     
     table.cell(info_table, 0, 8, "Position", bgcolor=color.new(color.purple, 80))
-    table.cell(info_table, 1, 8, strategy.position_size > 0 ? "LONG" : strategy.position_size < 0 ? "SHORT" : "FLAT", 
-               text_color=color.white)
+    table.cell(info_table, 1, 8, strategy.position_size > 0 ? "LONG" : strategy.position_size < 0 ? "SHORT" : "FLAT", text_color=color.white)
     
     table.cell(info_table, 0, 9, "Equity", bgcolor=color.new(color.green, 80))
     table.cell(info_table, 1, 9, str.tostring(strategy.equity, "#.##"), text_color=color.white)

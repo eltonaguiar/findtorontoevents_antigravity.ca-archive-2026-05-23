@@ -71,10 +71,10 @@ ema_sell = ema1 < ema2 and ema2 < ema3 and ema1 < ema1[1]
 ema_strength = ema_buy or ema_sell ? 2 : 1
 
 // Ichimoku
-tenkan = ta.tenkan(high, low, 9)
-kijun = ta.kijun(high, low, 26)
-senkou_a = ta.senkou(high, low, 9, 26, 52, false)
-senkou_b = ta.senkou(high, low, 9, 26, 52, true)
+tenkan = (ta.highest(high, 9) + ta.lowest(low, 9)) / 2
+kijun = (ta.highest(high, 26) + ta.lowest(low, 26)) / 2
+senkou_a = (tenkan + kijun) / 2
+senkou_b = (ta.highest(high, 52) + ta.lowest(low, 52)) / 2
 cloud_top = math.max(senkou_a, senkou_b)
 cloud_bottom = math.min(senkou_a, senkou_b)
 ichimoku_buy = close > cloud_top and tenkan > kijun
@@ -177,13 +177,9 @@ quality_score = (agreement_pct * 0.4) + (signal_strength * 15) + (total_active *
 // ============================================
 
 // Plot signals
-plotshape(final_buy, title="Ensemble Buy", location=location.belowbar,
-     color=color.new(color.green, 0), style=shape.circle, size=size.small,
-     text=str.tostring(signal_strength, "#.##"))
+plotshape(final_buy, title="Ensemble Buy", location=location.belowbar, color=color.new(color.green, 0), style=shape.circle, size=size.small, text="BUY")
 
-plotshape(final_sell, title="Ensemble Sell", location=location.abovebar,
-     color=color.new(color.red, 0), style=shape.circle, size=size.small,
-     text=str.tostring(signal_strength, "#.##"))
+plotshape(final_sell, title="Ensemble Sell", location=location.abovebar, color=color.new(color.red, 0), style=shape.circle, size=size.small, text="SELL")
 
 // Background
 bgcolor(final_buy ? color.new(color.green, 85) : final_sell ? color.new(color.red, 85) : na)
@@ -193,7 +189,7 @@ bgcolor(final_buy ? color.new(color.green, 85) : final_sell ? color.new(color.re
 // ============================================
 
 if show_validation and barstate.islast
-    var table validation_table = table.new(position.top_right, 4, 15, border_width=1)
+    var table validation_table = table.new(position.top_right, 4, 16, border_width=1)
     
     // Header
     table.cell(validation_table, 0, 0, "Ensemble Validator", bgcolor=color.blue, text_color=color.white, col_span=4)
@@ -204,69 +200,39 @@ if show_validation and barstate.islast
     
     // RSI-2
     table.cell(validation_table, 0, 2, "RSI-2", bgcolor=color.new(color.blue, 70))
-    table.cell(validation_table, 1, 2, rsi2_buy ? "BUY" : rsi2_sell ? "SELL" : "NONE",
-               bgcolor=rsi2_buy ? color.green : rsi2_sell ? color.red : color.gray,
-               text_color=color.white)
-    table.cell(validation_table, 2, 2, str.tostring(rsi2_strength), 
-               bgcolor=rsi2_strength >= rsi2_min_strength ? color.green : color.red,
-               text_color=color.white)
-    table.cell(validation_table, 3, 2, use_rsi2 ? "ON" : "OFF", 
-               bgcolor=use_rsi2 ? color.green : color.red, text_color=color.white)
+    table.cell(validation_table, 1, 2, rsi2_buy ? "BUY" : rsi2_sell ? "SELL" : "NONE", bgcolor=rsi2_buy ? color.green : rsi2_sell ? color.red : color.gray, text_color=color.white)
+    table.cell(validation_table, 2, 2, str.tostring(rsi2_strength), bgcolor=rsi2_strength >= rsi2_min_strength ? color.green : color.red, text_color=color.white)
+    table.cell(validation_table, 3, 2, use_rsi2 ? "ON" : "OFF", bgcolor=use_rsi2 ? color.green : color.red, text_color=color.white)
     
     // MACD
     table.cell(validation_table, 0, 3, "MACD", bgcolor=color.new(color.blue, 70))
-    table.cell(validation_table, 1, 3, macd_buy ? "BUY" : macd_sell ? "SELL" : "NONE",
-               bgcolor=macd_buy ? color.green : macd_sell ? color.red : color.gray,
-               text_color=color.white)
-    table.cell(validation_table, 2, 3, str.tostring(macd_strength), 
-               bgcolor=macd_strength >= macd_min_strength ? color.green : color.red,
-               text_color=color.white)
-    table.cell(validation_table, 3, 3, use_macd ? "ON" : "OFF", 
-               bgcolor=use_macd ? color.green : color.red, text_color=color.white)
+    table.cell(validation_table, 1, 3, macd_buy ? "BUY" : macd_sell ? "SELL" : "NONE", bgcolor=macd_buy ? color.green : macd_sell ? color.red : color.gray, text_color=color.white)
+    table.cell(validation_table, 2, 3, str.tostring(macd_strength), bgcolor=macd_strength >= macd_min_strength ? color.green : color.red, text_color=color.white)
+    table.cell(validation_table, 3, 3, use_macd ? "ON" : "OFF", bgcolor=use_macd ? color.green : color.red, text_color=color.white)
     
     // Bollinger Squeeze
     table.cell(validation_table, 0, 4, "BB Squeeze", bgcolor=color.new(color.blue, 70))
-    table.cell(validation_table, 1, 4, bb_buy ? "BUY" : bb_sell ? "SELL" : "NONE",
-               bgcolor=bb_buy ? color.green : bb_sell ? color.red : color.gray,
-               text_color=color.white)
-    table.cell(validation_table, 2, 4, str.tostring(bb_strength), 
-               bgcolor=bb_strength >= bb_min_strength ? color.green : color.red,
-               text_color=color.white)
-    table.cell(validation_table, 3, 4, use_bb_squeeze ? "ON" : "OFF", 
-               bgcolor=use_bb_squeeze ? color.green : color.red, text_color=color.white)
+    table.cell(validation_table, 1, 4, bb_buy ? "BUY" : bb_sell ? "SELL" : "NONE", bgcolor=bb_buy ? color.green : bb_sell ? color.red : color.gray, text_color=color.white)
+    table.cell(validation_table, 2, 4, str.tostring(bb_strength), bgcolor=bb_strength >= bb_min_strength ? color.green : color.red, text_color=color.white)
+    table.cell(validation_table, 3, 4, use_bb_squeeze ? "ON" : "OFF", bgcolor=use_bb_squeeze ? color.green : color.red, text_color=color.white)
     
     // Volume Spike
     table.cell(validation_table, 0, 5, "Volume Spike", bgcolor=color.new(color.blue, 70))
-    table.cell(validation_table, 1, 5, volume_buy ? "BUY" : volume_sell ? "SELL" : "NONE",
-               bgcolor=volume_buy ? color.green : volume_sell ? color.red : color.gray,
-               text_color=color.white)
-    table.cell(validation_table, 2, 5, str.tostring(volume_strength), 
-               bgcolor=volume_strength >= volume_min_strength ? color.green : color.red,
-               text_color=color.white)
-    table.cell(validation_table, 3, 5, use_volume ? "ON" : "OFF", 
-               bgcolor=use_volume ? color.green : color.red, text_color=color.white)
+    table.cell(validation_table, 1, 5, volume_buy ? "BUY" : volume_sell ? "SELL" : "NONE", bgcolor=volume_buy ? color.green : volume_sell ? color.red : color.gray, text_color=color.white)
+    table.cell(validation_table, 2, 5, str.tostring(volume_strength), bgcolor=volume_strength >= volume_min_strength ? color.green : color.red, text_color=color.white)
+    table.cell(validation_table, 3, 5, use_volume ? "ON" : "OFF", bgcolor=use_volume ? color.green : color.red, text_color=color.white)
     
     // Triple EMA
     table.cell(validation_table, 0, 6, "Triple EMA", bgcolor=color.new(color.blue, 70))
-    table.cell(validation_table, 1, 6, ema_buy ? "BUY" : ema_sell ? "SELL" : "NONE",
-               bgcolor=ema_buy ? color.green : ema_sell ? color.red : color.gray,
-               text_color=color.white)
-    table.cell(validation_table, 2, 6, str.tostring(ema_strength), 
-               bgcolor=ema_strength >= ema_min_strength ? color.green : color.red,
-               text_color=color.white)
-    table.cell(validation_table, 3, 6, use_triple_ema ? "ON" : "OFF", 
-               bgcolor=use_triple_ema ? color.green : color.red, text_color=color.white)
+    table.cell(validation_table, 1, 6, ema_buy ? "BUY" : ema_sell ? "SELL" : "NONE", bgcolor=ema_buy ? color.green : ema_sell ? color.red : color.gray, text_color=color.white)
+    table.cell(validation_table, 2, 6, str.tostring(ema_strength), bgcolor=ema_strength >= ema_min_strength ? color.green : color.red, text_color=color.white)
+    table.cell(validation_table, 3, 6, use_triple_ema ? "ON" : "OFF", bgcolor=use_triple_ema ? color.green : color.red, text_color=color.white)
     
     // Ichimoku
     table.cell(validation_table, 0, 7, "Ichimoku", bgcolor=color.new(color.blue, 70))
-    table.cell(validation_table, 1, 7, ichimoku_buy ? "BUY" : ichimoku_sell ? "SELL" : "NONE",
-               bgcolor=ichimoku_buy ? color.green : ichimoku_sell ? color.red : color.gray,
-               text_color=color.white)
-    table.cell(validation_table, 2, 7, str.tostring(ichimoku_strength), 
-               bgcolor=ichimoku_strength >= ichimoku_min_strength ? color.green : color.red,
-               text_color=color.white)
-    table.cell(validation_table, 3, 7, use_ichimoku ? "ON" : "OFF", 
-               bgcolor=use_ichimoku ? color.green : color.red, text_color=color.white)
+    table.cell(validation_table, 1, 7, ichimoku_buy ? "BUY" : ichimoku_sell ? "SELL" : "NONE", bgcolor=ichimoku_buy ? color.green : ichimoku_sell ? color.red : color.gray, text_color=color.white)
+    table.cell(validation_table, 2, 7, str.tostring(ichimoku_strength), bgcolor=ichimoku_strength >= ichimoku_min_strength ? color.green : color.red, text_color=color.white)
+    table.cell(validation_table, 3, 7, use_ichimoku ? "ON" : "OFF", bgcolor=use_ichimoku ? color.green : color.red, text_color=color.white)
     
     // Separator
     table.cell(validation_table, 0, 8, "─────────────", bgcolor=color.gray, col_span=4)
@@ -276,21 +242,16 @@ if show_validation and barstate.islast
     table.cell(validation_table, 2, 9, str.tostring(total_active) + "/6", bgcolor=color.new(color.purple, 80), col_span=2)
     
     table.cell(validation_table, 0, 10, "Buy Votes", bgcolor=color.new(color.green, 80), col_span=2)
-    table.cell(validation_table, 2, 10, str.tostring(buy_votes) + "/" + str.tostring(total_active), 
-               bgcolor=color.new(color.green, 80), col_span=2)
+    table.cell(validation_table, 2, 10, str.tostring(buy_votes) + "/" + str.tostring(total_active), bgcolor=color.new(color.green, 80), col_span=2)
     
     table.cell(validation_table, 0, 11, "Sell Votes", bgcolor=color.new(color.red, 80), col_span=2)
-    table.cell(validation_table, 2, 11, str.tostring(sell_votes) + "/" + str.tostring(total_active), 
-               bgcolor=color.new(color.red, 80), col_span=2)
+    table.cell(validation_table, 2, 11, str.tostring(sell_votes) + "/" + str.tostring(total_active), bgcolor=color.new(color.red, 80), col_span=2)
     
     table.cell(validation_table, 0, 12, "Agreement", bgcolor=color.new(color.blue, 80), col_span=2)
-    table.cell(validation_table, 2, 12, str.tostring(agreement_pct, "#.##") + "%", 
-               bgcolor=agreement_pct >= consensus_threshold ? color.green : color.orange,
-               col_span=2)
+    table.cell(validation_table, 2, 12, str.tostring(agreement_pct, "#.##") + "%", bgcolor=agreement_pct >= consensus_threshold ? color.green : color.orange, col_span=2)
     
     table.cell(validation_table, 0, 13, "Avg Strength", bgcolor=color.new(color.orange, 80), col_span=2)
-    table.cell(validation_table, 2, 13, str.tostring(signal_strength, "#.##"), 
-               bgcolor=signal_strength >= 2 ? color.green : color.red, col_span=2)
+    table.cell(validation_table, 2, 13, str.tostring(signal_strength, "#.##"), bgcolor=signal_strength >= 2 ? color.green : color.red, col_span=2)
     
     table.cell(validation_table, 0, 14, "FINAL SIGNAL", bgcolor=color.blue, col_span=4)
     signal_text = final_buy ? "BUY" : final_sell ? "SELL" : "HOLD"

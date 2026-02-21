@@ -1,8 +1,5 @@
 //@version=5
-strategy("Bollinger_Squeeze_STEPFUN", overlay=true,
-     default_qty_type=strategy.percent_of_equity, default_qty_value=100,
-     commission_type=strategy.commission.percent, commission_value=0.1,
-     initial_capital=10000, pyramiding=0)
+strategy("Bollinger_Squeeze_STEPFUN", overlay=true, default_qty_type=strategy.percent_of_equity, default_qty_value=100, commission_type=strategy.commission.percent, commission_value=0.1, initial_capital=10000, pyramiding=0)
 
 // ============================================
 // BOLLINGER BAND SQUEEZE STRATEGY
@@ -93,16 +90,20 @@ else if trade_direction == "Short Only"
 // ============================================
 
 // Calculate exit levels
+float long_tp = na
+float long_sl = na
+float short_tp = na
+float short_sl = na
 if exit_mode == "TP/SL"
-    long_tp = close * (1 + tp_percent / 100)
-    long_sl = close * (1 - sl_percent / 100)
-    short_tp = close * (1 - tp_percent / 100)
-    short_sl = close * (1 + sl_percent / 100)
+    long_tp := close * (1 + tp_percent / 100)
+    long_sl := close * (1 - sl_percent / 100)
+    short_tp := close * (1 - tp_percent / 100)
+    short_sl := close * (1 + sl_percent / 100)
 else if exit_mode == "Trailing"
-    long_tp = ta.highest(high, 10) * (1 - trail_offset_pct / 100)
-    long_sl = ta.lowest(low, 5)
-    short_tp = ta.lowest(low, 10) * (1 + trail_offset_pct / 100)
-    short_sl = ta.highest(high, 5)
+    long_tp := ta.highest(high, 10) * (1 - trail_offset_pct / 100)
+    long_sl := ta.lowest(low, 5)
+    short_tp := ta.lowest(low, 10) * (1 + trail_offset_pct / 100)
+    short_sl := ta.highest(high, 5)
 
 // RSI exit
 long_rsi_exit = rsi >= 70
@@ -114,13 +115,13 @@ short_rsi_exit = rsi <= 30
 
 // Enter long
 if breakout_long and strategy.position_size == 0
-    strategy.entry("Long", strategy.long, qty=strategy.percent_of_equity * position_size_pct / 100)
+    strategy.entry("Long", strategy.long, qty=position_size_pct)
     if exit_mode == "TP/SL"
         strategy.exit("Long Exit", "Long", limit=long_tp, stop=long_sl)
 
 // Enter short
 if breakout_short and strategy.position_size == 0
-    strategy.entry("Short", strategy.short, qty=strategy.percent_of_equity * position_size_pct / 100)
+    strategy.entry("Short", strategy.short, qty=position_size_pct)
     if exit_mode == "TP/SL"
         strategy.exit("Short Exit", "Short", limit=short_tp, stop=short_sl)
 
@@ -149,13 +150,9 @@ fill(upper, lower, color.new(color.blue, 90), title="BB Fill")
 bgcolor(is_squeeze ? color.new(color.yellow, 90) : na)
 
 // Breakout markers
-plotshape(breakout_long, title="BB Long", location=location.belowbar,
-     color=color.green, style=shape.triangleup, size=size.small,
-     text="BB+")
+plotshape(breakout_long, title="BB Long", location=location.belowbar, color=color.green, style=shape.triangleup, size=size.small, text="BB+")
 
-plotshape(breakout_short, title="BB Short", location=location.abovebar,
-     color=color.red, style=shape.triangledown, size=size.small,
-     text="BB-")
+plotshape(breakout_short, title="BB Short", location=location.abovebar, color=color.red, style=shape.triangledown, size=size.small, text="BB-")
 
 // Position background
 bgcolor(strategy.position_size > 0 ? color.new(color.green, 90) : na)
@@ -189,8 +186,7 @@ if barstate.islast
     table.cell(info_table, 1, 6, exit_mode, text_color=color.white)
     
     table.cell(info_table, 0, 7, "Position", bgcolor=color.new(color.purple, 80))
-    table.cell(info_table, 1, 7, strategy.position_size > 0 ? "LONG" : strategy.position_size < 0 ? "SHORT" : "FLAT", 
-               text_color=color.white)
+    table.cell(info_table, 1, 7, strategy.position_size > 0 ? "LONG" : strategy.position_size < 0 ? "SHORT" : "FLAT", text_color=color.white)
     
     table.cell(info_table, 0, 8, "Equity", bgcolor=color.new(color.green, 80))
     table.cell(info_table, 1, 8, str.tostring(strategy.equity, "#.##"), text_color=color.white)

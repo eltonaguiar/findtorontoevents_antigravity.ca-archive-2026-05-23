@@ -1,8 +1,5 @@
 //@version=5
-strategy("Ichimoku_Cloud_STEPFUN", overlay=true,
-     default_qty_type=strategy.percent_of_equity, default_qty_value=100,
-     commission_type=strategy.commission.percent, commission_value=0.1,
-     initial_capital=10000, pyramiding=0)
+strategy("Ichimoku_Cloud_STEPFUN", overlay=true, default_qty_type=strategy.percent_of_equity, default_qty_value=100, commission_type=strategy.commission.percent, commission_value=0.1, initial_capital=10000, pyramiding=0)
 
 // ============================================
 // ICHIMOKU CLOUD STRATEGY
@@ -84,11 +81,15 @@ if not require_cloud_confirmation
 // ============================================
 
 // Calculate exit levels
+float long_tp = na
+float long_sl = na
+float short_tp = na
+float short_sl = na
 if exit_mode == "TP/SL"
-    long_tp = close * (1 + tp_percent / 100)
-    long_sl = close * (1 - sl_percent / 100)
-    short_tp = close * (1 - tp_percent / 100)
-    short_sl = close * (1 + sl_percent / 100)
+    long_tp := close * (1 + tp_percent / 100)
+    long_sl := close * (1 - sl_percent / 100)
+    short_tp := close * (1 - tp_percent / 100)
+    short_sl := close * (1 + sl_percent / 100)
 
 // Kijun-based exit
 long_kijun_exit = close < kijun
@@ -100,13 +101,13 @@ short_kijun_exit = close > kijun
 
 // Enter long
 if long_condition and strategy.position_size == 0
-    strategy.entry("Long", strategy.long, qty=strategy.percent_of_equity * position_size_pct / 100)
+    strategy.entry("Long", strategy.long, qty=position_size_pct)
     if exit_mode == "TP/SL"
         strategy.exit("Long Exit", "Long", limit=long_tp, stop=long_sl)
 
 // Enter short
 if short_condition and strategy.position_size == 0
-    strategy.entry("Short", strategy.short, qty=strategy.percent_of_equity * position_size_pct / 100)
+    strategy.entry("Short", strategy.short, qty=position_size_pct)
     if exit_mode == "TP/SL"
         strategy.exit("Short Exit", "Short", limit=short_tp, stop=short_sl)
 
@@ -136,17 +137,12 @@ plot(senkou_b, "Span B", color=color.new(color.red, 0), linewidth=1)
 
 // Cloud fill
 fill_color = bullish_cloud ? color.new(color.green, 85) : color.new(color.red, 85)
-fill(plot(senkou_a, display=display.none), plot(senkou_b, display=display.none), 
-     color=fill_color, title="Cloud")
+fill(plot(senkou_a, display=display.none), plot(senkou_b, display=display.none), color=fill_color, title="Cloud")
 
 // Entry markers
-plotshape(long_condition, title="Ichimoku Long", location=location.belowbar,
-     color=color.green, style=shape.triangleup, size=size.small,
-     text="ICH+")
+plotshape(long_condition, title="Ichimoku Long", location=location.belowbar, color=color.green, style=shape.triangleup, size=size.small, text="ICH+")
 
-plotshape(short_condition, title="Ichimoku Short", location=location.abovebar,
-     color=color.red, style=shape.triangledown, size=size.small,
-     text="ICH-")
+plotshape(short_condition, title="Ichimoku Short", location=location.abovebar, color=color.red, style=shape.triangledown, size=size.small, text="ICH-")
 
 // Background
 bgcolor(strategy.position_size > 0 ? color.new(color.green, 90) : na)
@@ -186,8 +182,7 @@ if barstate.islast
     table.cell(info_table, 1, 8, exit_mode, text_color=color.white)
     
     table.cell(info_table, 0, 9, "Position", bgcolor=color.new(color.purple, 80))
-    table.cell(info_table, 1, 9, strategy.position_size > 0 ? "LONG" : strategy.position_size < 0 ? "SHORT" : "FLAT", 
-               text_color=color.white)
+    table.cell(info_table, 1, 9, strategy.position_size > 0 ? "LONG" : strategy.position_size < 0 ? "SHORT" : "FLAT", text_color=color.white)
     
     table.cell(info_table, 0, 10, "Equity", bgcolor=color.new(color.green, 80))
     table.cell(info_table, 1, 10, str.tostring(strategy.equity, "#.##"), text_color=color.white)
