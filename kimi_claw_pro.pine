@@ -1253,11 +1253,9 @@ plot(volume_confirmed ? 1 : 0, "Vol Confirmed", display=display.data_window, col
 plot(bullish_sfp ? 1 : bearish_sfp ? -1 : 0, "SFP", display=display.data_window, color=color.new(color.blue, 100))
 plot(daily_circuit_breaker ? 1 : 0, "Circuit Break", display=display.data_window, color=color.new(color.blue, 100))
 
-// Price levels (screener)
-plot(kama_fast, "Scr KAMA Fast", display=display.data_window, color=color.new(color.blue, 100))
-plot(kama_slow, "Scr KAMA Slow", display=display.data_window, color=color.new(color.blue, 100))
+// Price levels (screener) — KAMA/VWAP already plotted on chart, keep HMA + KAMA spread only
 plot(hma_entry, "Scr HMA Entry", display=display.data_window, color=color.new(color.blue, 100))
-plot(vwap_val, "Scr VWAP", display=display.data_window, color=color.new(color.blue, 100))
+plot(kama_fast - kama_slow, "Scr KAMA Spread", display=display.data_window, color=color.new(color.blue, 100))
 
 // Elton's Strategy Screener Columns (from Elton's Predictions v5.1.0)
 // Each column is filterable/sortable in TradingView Pine Screener
@@ -1282,10 +1280,8 @@ plot(coint_long ? 1 : coint_short ? -1 : 0, "Cointegration", display=display.dat
 plot(_cointegration_applicable ? _coint_zscore : 0, "Coint Z", display=display.data_window, color=color.new(color.blue, 100))
 plot(_abs_score, "Absorb Score", display=display.data_window, color=color.new(color.blue, 100))
 
-// Double Ignite Screener Columns
-plot(double_ignite_long ? 1 : double_ignite_short ? -1 : 0, "🔥 Double Ignite", display=display.data_window, color=color.new(#ff6d00, 100))
-plot(_ig_bull_count, "Ignite Bull Sources", display=display.data_window, color=color.new(#ff6d00, 100))
-plot(_ig_bear_count, "Ignite Bear Sources", display=display.data_window, color=color.new(#ff6d00, 100))
+// Double Ignite Screener (positive = bull sources, negative = bear sources, 0 = no ignite)
+plot(double_ignite_long ? _ig_bull_count : double_ignite_short ? -_ig_bear_count : 0, "🔥 Ignite Sources", display=display.data_window, color=color.new(#ff6d00, 100))
 plot(kyle_low_liquidity ? 1 : 0, "Low Liquidity", display=display.data_window, color=color.new(color.blue, 100))
 plot(scalp_net, "Scalp Net", display=display.data_window, color=color.new(color.blue, 100))
 plot(_s_bull, "Scalp Bulls", display=display.data_window, color=color.new(color.blue, 100))
