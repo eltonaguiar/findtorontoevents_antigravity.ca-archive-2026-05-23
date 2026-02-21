@@ -209,10 +209,11 @@ jobs:
           # Upload main HTML
           upload(ftp, src / "riseoftheclaw.html", "riseoftheclaw.html")
 
-          # Upload supporting dirs
+          # Upload supporting dirs (skip subdirectories)
           for subdir in ["css", "js", "data"]:
               for f in (src / "riseoftheclaw" / subdir).glob("*"):
-                  upload(ftp, f, f"riseoftheclaw/{subdir}/{f.name}")
+                  if f.is_file():
+                      upload(ftp, f, f"riseoftheclaw/{subdir}/{f.name}")
 
           ftp.quit()
           print("✅ Rise of the Claw deployed to torontoevent.net")
