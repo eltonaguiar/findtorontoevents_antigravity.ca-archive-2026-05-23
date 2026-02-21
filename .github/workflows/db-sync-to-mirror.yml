@@ -233,54 +233,74 @@ jobs:
               sys.exit(1)
           PYEOF
 
-      # ── Import each database into torontoevent.net ───────────────────────────
+      # ── Upload dumps to target via FTP (avoids HTTP 413 body limit) ────────
+      - name: Upload dumps to torontoevent.net via FTP
+        env:
+          DST_FTP_HOST: ${{ secrets.FTPGODADDYHOST_TE_DOTNET }}
+          DST_FTP_USER: ${{ secrets.FTPGODADDYUSER }}
+          DST_FTP_PASS: ${{ secrets.FTPGODADDYPASS }}
+        run: |
+          DUMP_COUNT=$(ls /tmp/db_sync/*.b64gz 2>/dev/null | wc -l)
+          echo "📤 Uploading $DUMP_COUNT dump files to torontoevent.net via FTP..."
+
+          cat > /tmp/lftp_upload_dumps.script << LFTPEOF
+          set ftp:ssl-force true
+          set ssl:verify-certificate no
+          open -u "$DST_FTP_USER","$DST_FTP_PASS" "$DST_FTP_HOST"
+          mkdir -p _sync_dumps
+          lcd /tmp/db_sync
+          mput -O _sync_dumps *.b64gz
+          quit
+          LFTPEOF
+          lftp -f /tmp/lftp_upload_dumps.script
+          echo "✅ Dump files uploaded to torontoevent.net/_sync_dumps/"
+
+      # ── Trigger import on target (reads from disk, no body limit) ──────────
       - name: Import databases into torontoevent.net
         env:
           DB_SCRIPT_TOKEN: ${{ secrets.DB_SCRIPT_TOKEN }}
         run: |
-          echo "📥 Importing databases into torontoevent.net..."
+          echo "📥 Importing databases into torontoevent.net (file mode)..."
 
           python3 - <<'PYEOF'
-          import urllib.request, urllib.error, json, os, time
+          import urllib.request, json, os, time
           from pathlib import Path
 
-          token       = os.environ.get('DB_SCRIPT_TOKEN', '')
-          import_url  = "https://torontoevent.net/_db_import_tmp.php"
+          token      = os.environ.get('DB_SCRIPT_TOKEN', '')
+          import_url = "https://torontoevent.net/_db_import_tmp.php"
 
           dump_dir = Path("/tmp/db_sync")
           success  = []
           failed   = []
+          skipped  = []
 
-          for dump_file in sorted(dump_dir.glob("*.b64gz")):
-              dbname = dump_file.stem  # e.g. ejaguiar1_events
+          dump_files = sorted(dump_dir.glob("*.b64gz"))
+          if not dump_files:
+              print("⚠️ No dump files found — nothing to import")
+              exit(0)
 
-              with open(dump_file, 'r') as f:
-                  b64_gz = f.read().strip()
+          for dump_file in dump_files:
+              dbname = dump_file.stem
+              size_kb = dump_file.stat().st_size / 1024
+              print(f"\n📦 Importing {dbname} ({size_kb:.1f} KB)...")
 
-              payload = json.dumps({
-                  "token": token,
-                  "db": dbname,
-                  "dump": b64_gz
-              }).encode('utf-8')
+              # Trigger import via GET with file=1 (reads from _sync_dumps/ on disk)
+              url = f"{import_url}?token={token}&db={dbname}&file=1"
+              result = None
 
               for attempt in range(3):
                   try:
-                      req = urllib.request.Request(
-                          import_url,
-                          data=payload,
-                          headers={
-                              'Content-Type': 'application/json',
-                              'User-Agent': 'GitHub-Actions-DB-Sync/1.0',
-                          }
-                      )
-                      with urllib.request.urlopen(req, timeout=180) as resp:
-                          result = json.loads(resp.read())
+                      req = urllib.request.Request(url)
+                      req.add_header('User-Agent', 'GitHub-Actions-DB-Sync/1.0')
+                      with urllib.request.urlopen(req, timeout=300) as resp:
+                          raw = resp.read()
+                          print(f"  HTTP {resp.status}, response: {len(raw)} bytes")
+                          result = json.loads(raw)
                       break
                   except Exception as e:
                       print(f"  Attempt {attempt+1} for {dbname} failed: {e}")
                       if attempt == 2:
                           failed.append(f"{dbname}: {e}")
-                          result = None
                       else:
                           time.sleep(10)
 
@@ -292,7 +312,8 @@ jobs:
                       failed.append(f"{dbname}: {result.get('error', 'unknown error')}")
                       print(f"  ❌ {dbname} — {result.get('error')}")
 
-          print(f"\n✅ Synced: {len(success)} databases")
+          print(f"\n{'='*50}")
+          print(f"✅ Synced: {len(success)} databases")
           if failed:
               print(f"❌ Failed: {failed}")
               exit(1)
@@ -323,13 +344,14 @@ jobs:
           LFTPEOF
           lftp -f /tmp/lftp_src_clean.script 2>/dev/null || echo "⚠️ Source cleanup attempted"
 
-          echo "🧹 Cleaning mirror server..."
+          echo "🧹 Cleaning mirror server (import script + dump files)..."
           cat > /tmp/lftp_dst_clean.script << LFTPEOF
           set ftp:ssl-force true
           set ssl:verify-certificate no
           open -u "$DST_FTP_USER","$DST_FTP_PASS" "$DST_FTP_HOST"
           put /tmp/stub.php -o $IMPORT_SCRIPT_PATH
           rm $IMPORT_SCRIPT_PATH
+          rm -rf _sync_dumps
           quit
           LFTPEOF
           lftp -f /tmp/lftp_dst_clean.script 2>/dev/null || echo "⚠️ Mirror cleanup attempted"

@@ -29,8 +29,22 @@ $db_host = 'localhost';
 $db_user = 'IMPORT_DB_USER_PLACEHOLDER';
 $db_pass = 'IMPORT_DB_PASS_PLACEHOLDER';
 
-$dbname    = isset($input['db'])   ? $input['db']   : '';
+$dbname    = isset($input['db'])   ? $input['db']   : (isset($_GET['db']) ? $_GET['db'] : '');
 $dump_b64  = isset($input['dump']) ? $input['dump'] : '';
+$file_mode = isset($_GET['file']) && $_GET['file'] === '1';
+
+// File mode: read dump from a file on disk (uploaded via FTP) instead of POST body
+if ($file_mode && $dbname !== '') {
+    $dump_file = dirname(__FILE__) . '/_sync_dumps/' . basename($dbname) . '.b64gz';
+    if (file_exists($dump_file)) {
+        $dump_b64 = trim(file_get_contents($dump_file));
+    } else {
+        header('HTTP/1.1 404 Not Found');
+        header('Content-Type: application/json');
+        echo json_encode(array('error' => 'Dump file not found: ' . basename($dbname) . '.b64gz'));
+        exit;
+    }
+}
 
 if ($dbname === '' || $dump_b64 === '') {
     header('HTTP/1.1 400 Bad Request');
