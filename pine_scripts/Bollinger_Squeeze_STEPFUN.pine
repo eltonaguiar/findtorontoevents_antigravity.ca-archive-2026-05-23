@@ -140,11 +140,11 @@ if strategy.position_size < 0
 
 // Bollinger Bands
 plot(basis, "BB Basis", color=color.orange, linewidth=2)
-plot(upper, "BB Upper", color=color.blue, linewidth=1)
-plot(lower, "BB Lower", color=color.blue, linewidth=1)
+p_upper = plot(upper, "BB Upper", color=color.blue, linewidth=1)
+p_lower = plot(lower, "BB Lower", color=color.blue, linewidth=1)
 
 // Fill between bands
-fill(upper, lower, color.new(color.blue, 90), title="BB Fill")
+fill(p_upper, p_lower, color.new(color.blue, 90), title="BB Fill")
 
 // Squeeze visualization
 bgcolor(is_squeeze ? color.new(color.yellow, 90) : na)

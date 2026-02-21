@@ -215,10 +215,11 @@ else if current_regime == "LOW_VOL"
 // DISPLAY RESULTS
 // ============================================
 
-var table perf_data = table.new(position.center, 6, 25, border_width=2)
+var table perf_data = table.new(position.middle_center, 6, 25, border_width=2)
 
 if barstate.islast
-    table.cell(perf_data, 0, 0, "Crypto Pair Selector", bgcolor=color.blue, text_color=color.white, col_span=6)
+    table.cell(perf_data, 0, 0, "Crypto Pair Selector", bgcolor=color.blue, text_color=color.white)
+    table.merge_cells(perf_data, 0, 0, 5, 0)
     table.cell(perf_data, 0, 1, "Pair", bgcolor=color.gray, text_color=color.white)
     table.cell(perf_data, 1, 1, "Strategy", bgcolor=color.gray, text_color=color.white)
     table.cell(perf_data, 2, 1, "Win Rate", bgcolor=color.gray, text_color=color.white)
@@ -237,7 +238,8 @@ if barstate.islast
     table.cell(perf_data, 5, 2, optimal_tf, bgcolor=color.new(color.purple, 80), text_color=color.white)
 
     if show_recommendations
-        table.cell(perf_data, 0, 3, "RECOMMENDATIONS", bgcolor=color.blue, text_color=color.white, col_span=6)
+        table.cell(perf_data, 0, 3, "RECOMMENDATIONS", bgcolor=color.blue, text_color=color.white)
+        table.merge_cells(perf_data, 0, 3, 5, 3)
         table.cell(perf_data, 0, 4, "Risk Level:", bgcolor=color.new(color.red, 80), text_color=color.white)
         color risk_color = risk_level == "HIGH" ? color.red : risk_level == "MED-HIGH" ? color.orange : risk_level == "MEDIUM" ? color.yellow : color.green
         table.cell(perf_data, 1, 4, risk_level, bgcolor=risk_color, text_color=color.white)
@@ -254,7 +256,8 @@ if barstate.islast
         table.cell(perf_data, 5, 5, "ACTIVE", bgcolor=color.green, text_color=color.white)
 
     if show_metrics
-        table.cell(perf_data, 0, 6, "PAIR COMPARISON", bgcolor=color.blue, text_color=color.white, col_span=6)
+        table.cell(perf_data, 0, 6, "PAIR COMPARISON", bgcolor=color.blue, text_color=color.white)
+        table.merge_cells(perf_data, 0, 6, 5, 6)
         // BTC rows
         [btc_wr1, btc_pf1, btc_sh1, _btc_sz1] = get_metrics("BTCUSD", "RSI-2")
         [btc_wr2, btc_pf2, btc_sh2, _btc_sz2] = get_metrics("BTCUSD", "Volume Spike")
@@ -350,4 +353,4 @@ if barstate.islast
 
 if show_recommendations and barstate.islast
     string info_txt = "Pair: " + selected_pair + "\nStrategy: " + primary_strategy + "\nWin Rate: " + str.tostring(win_rate, "#.##") + "%\nOptimal TF: " + optimal_tf + "\nRisk: " + risk_level
-    label.new(bar_index, high, text=info_txt, color=color.new(color.blue, 80), text_color=color.white, style=label.style_label_center, yloc=yloc.price)
+    label.new(bar_index, high, text=info_txt, color=color.new(color.blue, 80), textcolor=color.white, style=label.style_label_center, yloc=yloc.price)
