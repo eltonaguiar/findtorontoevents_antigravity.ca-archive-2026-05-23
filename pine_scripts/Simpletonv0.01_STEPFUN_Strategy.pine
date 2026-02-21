@@ -1,8 +1,5 @@
 //@version=5
-strategy("Simpletonv0.01_STEPFUN_Strategy", overlay=true,
-     default_qty_type=strategy.percent_of_equity, default_qty_value=100,
-     commission_type=strategy.commission.percent, commission_value=0.1,
-     initial_capital=10000, pyramiding=0)
+strategy("Simpletonv0.01_STEPFUN_Strategy", overlay=true, default_qty_type=strategy.percent_of_equity, default_qty_value=100, commission_type=strategy.commission.percent, commission_value=0.1, initial_capital=10000, pyramiding=0)
 
 // ============================================
 // STEPFUN STRATEGY - BACKTESTABLE VERSION
@@ -84,10 +81,10 @@ ema_buy = ema_fast > ema_mid and ema_mid > ema_slow and ema_fast > ema_fast[1]
 ema_sell = ema_fast < ema_mid and ema_mid < ema_slow and ema_fast < ema_fast[1]
 
 // Ichimoku Cloud
-tenkan = ta.tenkan(high, low, 9)
-kijun = ta.kijun(high, low, 26)
-senkou_span_a = ta.senkou(high, low, 9, 26, 52, false)
-senkou_span_b = ta.senkou(high, low, 9, 26, 52, true)
+tenkan = (ta.highest(high, 9) + ta.lowest(low, 9)) / 2
+kijun = (ta.highest(high, 26) + ta.lowest(low, 26)) / 2
+senkou_span_a = (tenkan + kijun) / 2
+senkou_span_b = (ta.highest(high, 52) + ta.lowest(low, 52)) / 2
 ichimoku_buy = close > tenkan and close > kijun and close > senkou_span_a and close > senkou_span_b
 ichimoku_sell = close < tenkan and close < kijun and close < senkou_span_a and close < senkou_span_b
 
@@ -228,25 +225,25 @@ if enable_tp_sl
 
 // Entry logic
 if buy_signal and strategy.position_size == 0
-    strategy.entry("Long", strategy.long, qty=strategy.percent_of_equity * position_size_pct / 100)
+    strategy.entry("Long", strategy.long, qty=position_size_pct)
     if enable_tp_sl
         strategy.exit("Long Exit", "Long", limit=tp_price, stop=sl_price)
 
 if sell_signal and strategy.position_size == 0
-    strategy.entry("Short", strategy.short, qty=strategy.percent_of_equity * position_size_pct / 100)
+    strategy.entry("Short", strategy.short, qty=position_size_pct)
     if enable_tp_sl
         strategy.exit("Short Exit", "Short", limit=tp_price, stop=sl_price)
 
 // Exit on opposite signal
 if buy_signal and strategy.position_size < 0
     strategy.close("Short", comment="Opposite Signal")
-    strategy.entry("Long", strategy.long, qty=strategy.percent_of_equity * position_size_pct / 100)
+    strategy.entry("Long", strategy.long, qty=position_size_pct)
     if enable_tp_sl
         strategy.exit("Long Exit", "Long", limit=tp_price, stop=sl_price)
 
 if sell_signal and strategy.position_size > 0
     strategy.close("Long", comment="Opposite Signal")
-    strategy.entry("Short", strategy.short, qty=strategy.percent_of_equity * position_size_pct / 100)
+    strategy.entry("Short", strategy.short, qty=position_size_pct)
     if enable_tp_sl
         strategy.exit("Short Exit", "Short", limit=tp_price, stop=sl_price)
 
@@ -255,13 +252,9 @@ if sell_signal and strategy.position_size > 0
 // ============================================
 
 // Signal arrows
-plotshape(buy_signal, title="BUY Signal", location=location.belowbar,
-     color=color.new(color.green, 0), style=shape.triangleup, size=size.small,
-     text=str.tostring(final_strength), textcolor=color.white)
+plotshape(buy_signal, title="BUY Signal", location=location.belowbar, color=color.new(color.green, 0), style=shape.triangleup, size=size.small, text=str.tostring(final_strength), textcolor=color.white)
 
-plotshape(sell_signal, title="SELL Signal", location=location.abovebar,
-     color=color.new(color.red, 0), style=shape.triangledown, size=size.small,
-     text=str.tostring(final_strength), textcolor=color.white)
+plotshape(sell_signal, title="SELL Signal", location=location.abovebar, color=color.new(color.red, 0), style=shape.triangledown, size=size.small, text=str.tostring(final_strength), textcolor=color.white)
 
 // Background color for signals
 bgcolor(buy_signal ? color.new(color.green, 85) : na)
@@ -276,10 +269,8 @@ if enable_tp_sl and (buy_signal or sell_signal)
     
     // Only show on most recent bars
     if bar_index >= bar_index[10]
-        line.new(bar_index - 1, tp_level, bar_index, tp_level,
-                color=color.new(color.green, 70), width=1, style=line.style_dashed)
-        line.new(bar_index - 1, sl_level, bar_index, sl_level,
-                color=color.new(color.red, 70), width=1, style=line.style_dashed)
+        line.new(bar_index - 1, tp_level, bar_index, tp_level, color=color.new(color.green, 70), width=1, style=line.style_dashed)
+        line.new(bar_index - 1, sl_level, bar_index, sl_level, color=color.new(color.red, 70), width=1, style=line.style_dashed)
 
 // ============================================
 // PERFORMANCE TABLE
@@ -291,8 +282,7 @@ if barstate.islast
     table.cell(perf_table, 1, 0, "Value", bgcolor=color.blue, text_color=color.white)
     
     table.cell(perf_table, 0, 1, "Signal", bgcolor=buy_signal ? color.green : sell_signal ? color.red : color.gray)
-    table.cell(perf_table, 1, 1, buy_signal ? "BUY" : sell_signal ? "SELL" : "HOLD", 
-               text_color=buy_signal ? color.white : sell_signal ? color.white : color.black)
+    table.cell(perf_table, 1, 1, buy_signal ? "BUY" : sell_signal ? "SELL" : "HOLD", text_color=buy_signal ? color.white : sell_signal ? color.white : color.black)
     
     table.cell(perf_table, 0, 2, "Strength", bgcolor=color.orange)
     table.cell(perf_table, 1, 2, str.tostring(final_strength) + "/4", text_color=color.white)
@@ -313,8 +303,7 @@ if barstate.islast
     table.cell(perf_table, 1, 7, use_non_repainting ? "ON" : "OFF", text_color=color.white)
     
     table.cell(perf_table, 0, 8, "Position", bgcolor=color.new(color.purple, 80))
-    table.cell(perf_table, 1, 8, strategy.position_size > 0 ? "LONG" : strategy.position_size < 0 ? "SHORT" : "FLAT", 
-               text_color=color.white)
+    table.cell(perf_table, 1, 8, strategy.position_size > 0 ? "LONG" : strategy.position_size < 0 ? "SHORT" : "FLAT", text_color=color.white)
     
     table.cell(perf_table, 0, 9, "Equity", bgcolor=color.new(color.orange, 80))
     table.cell(perf_table, 1, 9, str.tostring(strategy.equity, "#.##"), text_color=color.white)

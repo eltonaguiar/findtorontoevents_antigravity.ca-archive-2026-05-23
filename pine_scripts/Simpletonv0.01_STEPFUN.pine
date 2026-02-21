@@ -215,13 +215,9 @@ sell_signal = sell_norm > buy_norm and sell_norm >= 0.5 and final_strength >= mi
 // ============================================
 
 // Signal arrows
-plotshape(buy_signal, title="BUY Signal", location=location.belowbar,
-     color=color.new(color.green, 0), style=shape.triangleup, size=size.small,
-     text=str.tostring(final_strength), textcolor=color.white)
+plotshape(buy_signal, title="BUY Signal", location=location.belowbar, color=color.new(color.green, 0), style=shape.triangleup, size=size.small, text=str.tostring(final_strength), textcolor=color.white)
 
-plotshape(sell_signal, title="SELL Signal", location=location.abovebar,
-     color=color.new(color.red, 0), style=shape.triangledown, size=size.small,
-     text=str.tostring(final_strength), textcolor=color.white)
+plotshape(sell_signal, title="SELL Signal", location=location.abovebar, color=color.new(color.red, 0), style=shape.triangledown, size=size.small, text=str.tostring(final_strength), textcolor=color.white)
 
 // Strength meter (background color)
 bgcolor(buy_signal ? color.new(color.green, 85) : na)
@@ -234,10 +230,8 @@ if enable_tp_sl and (buy_signal or sell_signal)
     
     // Plot horizontal lines for TP/SL (last 10 bars only to avoid clutter)
     if barstate.isconfirmed
-        line.new(bar_index - 1, tp_level, bar_index, tp_level,
-                color=color.new(color.green, 70), width=1, style=line.style_dashed)
-        line.new(bar_index - 1, sl_level, bar_index, sl_level,
-                color=color.new(color.red, 70), width=1, style=line.style_dashed)
+        line.new(bar_index - 1, tp_level, bar_index, tp_level, color=color.new(color.green, 70), width=1, style=line.style_dashed)
+        line.new(bar_index - 1, sl_level, bar_index, sl_level, color=color.new(color.red, 70), width=1, style=line.style_dashed)
 
 // ============================================
 // ALERTS
@@ -255,8 +249,7 @@ if barstate.islast
     table.cell(info_table, 1, 0, "Value", bgcolor=color.blue, text_color=color.white)
     
     table.cell(info_table, 0, 1, "Signal", bgcolor=buy_signal ? color.green : sell_signal ? color.red : color.gray)
-    table.cell(info_table, 1, 1, buy_signal ? "BUY" : sell_signal ? "SELL" : "HOLD", 
-               text_color=buy_signal ? color.white : sell_signal ? color.white : color.black)
+    table.cell(info_table, 1, 1, buy_signal ? "BUY" : sell_signal ? "SELL" : "HOLD", text_color=buy_signal ? color.white : sell_signal ? color.white : color.black)
     
     table.cell(info_table, 0, 2, "Strength", bgcolor=color.orange)
     table.cell(info_table, 1, 2, str.tostring(final_strength) + "/4", text_color=color.white)
