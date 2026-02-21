@@ -206,11 +206,5 @@ if barstate.islast
 
 // Display on chart
 if show_recommendations
-    label.new(bar_index, high, 
-         text="Pair: " + selected_pair + "\n" +
-              "Strategy: " + primary_strategy + "\n" +
-              "Win Rate: " + str.tostring(win_rate, "#.##") + "%\n" +
-              "Optimal TF: " + optimal_tf + "\n" +
-              "Risk: " + risk_level,
-         color=color.new(color.blue, 80), text_color=color.white,
-         style=label.style_label_center, yloc=yloc.price)
+    string info_txt = "Pair: " + selected_pair + "\nStrategy: " + primary_strategy + "\nWin Rate: " + str.tostring(win_rate, "#.##") + "%\nOptimal TF: " + optimal_tf + "\nRisk: " + risk_level
+    label.new(bar_index, high, text=info_txt, color=color.new(color.blue, 80), text_color=color.white, style=label.style_label_center, yloc=yloc.price)

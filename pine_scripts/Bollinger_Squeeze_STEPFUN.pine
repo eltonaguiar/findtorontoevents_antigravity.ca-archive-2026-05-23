@@ -126,15 +126,11 @@ if breakout_short and strategy.position_size == 0
 
 // Exit conditions
 if strategy.position_size > 0
-    if (exit_mode == "Trailing" and low <= long_sl) or
-       (exit_mode == "Fixed RSI" and long_rsi_exit) or
-       (breakout_short and exit_mode == "Opposite Signal")
+    if (exit_mode == "Trailing" and low <= long_sl) or (exit_mode == "Fixed RSI" and long_rsi_exit) or (breakout_short and exit_mode == "Opposite Signal")
         strategy.close("Long")
 
 if strategy.position_size < 0
-    if (exit_mode == "Trailing" and high >= short_sl) or
-       (exit_mode == "Fixed RSI" and short_rsi_exit) or
-       (breakout_long and exit_mode == "Opposite Signal")
+    if (exit_mode == "Trailing" and high >= short_sl) or (exit_mode == "Fixed RSI" and short_rsi_exit) or (breakout_long and exit_mode == "Opposite Signal")
         strategy.close("Short")
 
 // ============================================

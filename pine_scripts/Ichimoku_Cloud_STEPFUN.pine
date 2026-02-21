@@ -69,16 +69,10 @@ chikou_bullish = chikou > close
 chikou_bearish = chikou < close
 
 // Long signal: Price above cloud + TK bullish cross + cloud bullish
-long_condition = price_above_cloud and 
-                 tk_bullish_cross and 
-                 bullish_cloud and
-                 (not use_chikou_span or chikou_bullish)
+long_condition = price_above_cloud and tk_bullish_cross and bullish_cloud and (not use_chikou_span or chikou_bullish)
 
 // Short signal: Price below cloud + TK bearish cross + cloud bearish
-short_condition = price_below_cloud and 
-                  tk_bearish_cross and 
-                  bearish_cloud and
-                  (not use_chikou_span or chikou_bearish)
+short_condition = price_below_cloud and tk_bearish_cross and bearish_cloud and (not use_chikou_span or chikou_bearish)
 
 // If cloud confirmation not required, simplify
 if not require_cloud_confirmation

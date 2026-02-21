@@ -74,15 +74,9 @@ if use_divergence
 bullish_cross = ta.crossover(macd_line, signal_line)
 bearish_cross = ta.crossunder(macd_line, signal_line)
 
-long_condition = bullish_cross and 
-                 (not use_histogram_confirm or hist_bullish) and
-                 (not use_trend_filter or bullish_trend) and
-                 (not use_divergence or use_divergence_ok)
+long_condition = bullish_cross and (not use_histogram_confirm or hist_bullish) and (not use_trend_filter or bullish_trend) and (not use_divergence or use_divergence_ok)
 
-short_condition = bearish_cross and 
-                  (not use_histogram_confirm or hist_bearish) and
-                  (not use_trend_filter or bearish_trend) and
-                  (not use_divergence or use_divergence_ok)
+short_condition = bearish_cross and (not use_histogram_confirm or hist_bearish) and (not use_trend_filter or bearish_trend) and (not use_divergence or use_divergence_ok)
 
 // ============================================
 // EXIT LOGIC

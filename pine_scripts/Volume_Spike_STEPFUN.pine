@@ -79,20 +79,10 @@ atr = ta.atr(atr_length)
 // ============================================
 
 // Long signal: Volume spike + bullish price action + trend confirmation
-long_signal = volume_spike and 
-              bullish_candle and 
-              significant_move and 
-              (not use_trend_filter or bullish_trend) and
-              in_trading_hours and
-              consecutive_spikes
+long_signal = volume_spike and bullish_candle and significant_move and (not use_trend_filter or bullish_trend) and in_trading_hours and consecutive_spikes
 
 // Short signal: Volume spike + bearish price action + trend confirmation
-short_signal = volume_spike and 
-               bearish_candle and 
-               significant_move and 
-               (not use_trend_filter or bearish_trend) and
-               in_trading_hours and
-               consecutive_spikes
+short_signal = volume_spike and bearish_candle and significant_move and (not use_trend_filter or bearish_trend) and in_trading_hours and consecutive_spikes
 
 // ============================================
 // EXIT LOGIC

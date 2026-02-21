@@ -55,14 +55,10 @@ price_below_ema1 = close < ema1
 // ============================================
 
 // Long: All EMAs stacked bullish + price above fastest EMA + momentum confirmation
-long_condition = bullish_stack and 
-                 price_above_ema1 and 
-                 (not use_momentum_confirm or momentum_bullish)
+long_condition = bullish_stack and price_above_ema1 and (not use_momentum_confirm or momentum_bullish)
 
 // Short: All EMAs stacked bearish + price below fastest EMA + momentum confirmation
-short_condition = bearish_stack and 
-                  price_below_ema1 and 
-                  (not use_momentum_confirm or momentum_bearish)
+short_condition = bearish_stack and price_below_ema1 and (not use_momentum_confirm or momentum_bearish)
 
 // If not requiring full alignment, allow partial stacks
 if not require_alignment

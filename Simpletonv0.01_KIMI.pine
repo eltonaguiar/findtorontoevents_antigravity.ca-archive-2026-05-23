@@ -4,7 +4,7 @@
 // @author=KIMI
 // @version=0.01
 
-strategy("Simpleton v0.01 KIMI - Multi-Strategy", shorttitle="SIMPv0.01_KIMI", overlay=true, 
+strategy("Simpleton v0.01 KIMI - Multi-Strategy", shorttitle="SIMP_KIMI", overlay=true,
      initial_capital=10000, default_qty_type=strategy.percent_of_equity, default_qty_value=10,
      commission_type=strategy.commission.percent, commission_value=0.1)
 
@@ -110,10 +110,8 @@ macdBuy = macdLine > signalLine and macdLine[1] <= signalLine[1]
 macdSell = macdLine < signalLine and macdLine[1] >= signalLine[1]
 
 // Triple EMA Signals
-tripleEMABuy = fastEMA > mediumEMA and mediumEMA > slowEMA and 
-               (fastEMA[1] <= mediumEMA[1] or fastEMA[2] <= mediumEMA[2])
-tripleEMASell = fastEMA < mediumEMA and mediumEMA < slowEMA and 
-                (fastEMA[1] >= mediumEMA[1] or fastEMA[2] >= mediumEMA[2])
+tripleEMABuy = fastEMA > mediumEMA and mediumEMA > slowEMA and (fastEMA[1] <= mediumEMA[1] or fastEMA[2] <= mediumEMA[2])
+tripleEMASell = fastEMA < mediumEMA and mediumEMA < slowEMA and (fastEMA[1] >= mediumEMA[1] or fastEMA[2] >= mediumEMA[2])
 
 // Bollinger Bands Signals
 bbBuy = close < bbLower and close[1] <= bbLower[1]
@@ -155,38 +153,50 @@ var int lastSignalStrength = 0
 
 if strategyMode == "RSI-2 Mean Reversion"
     currentStrategy := "RSI-2"
-    strategy.entry("Long", strategy.long, when=rsiBuy)
-    strategy.entry("Short", strategy.short, when=rsiSell)
+    if rsiBuy
+        strategy.entry("Long", strategy.long)
+    if rsiSell
+        strategy.entry("Short", strategy.short)
     lastSignalStrength := rsiBuy or rsiSell ? 1 : 0
 
 else if strategyMode == "SuperTrend"
     currentStrategy := "SuperTrend"
-    strategy.entry("Long", strategy.long, when=stBuy)
-    strategy.entry("Short", strategy.short, when=stSell)
+    if stBuy
+        strategy.entry("Long", strategy.long)
+    if stSell
+        strategy.entry("Short", strategy.short)
     lastSignalStrength := stBuy or stSell ? 1 : 0
 
 else if strategyMode == "MACD Crossover"
     currentStrategy := "MACD"
-    strategy.entry("Long", strategy.long, when=macdBuy)
-    strategy.entry("Short", strategy.short, when=macdSell)
+    if macdBuy
+        strategy.entry("Long", strategy.long)
+    if macdSell
+        strategy.entry("Short", strategy.short)
     lastSignalStrength := macdBuy or macdSell ? 1 : 0
 
 else if strategyMode == "Triple EMA"
     currentStrategy := "Triple EMA"
-    strategy.entry("Long", strategy.long, when=tripleEMABuy)
-    strategy.entry("Short", strategy.short, when=tripleEMASell)
+    if tripleEMABuy
+        strategy.entry("Long", strategy.long)
+    if tripleEMASell
+        strategy.entry("Short", strategy.short)
     lastSignalStrength := tripleEMABuy or tripleEMASell ? 1 : 0
 
 else if strategyMode == "Bollinger Bands"
     currentStrategy := "Bollinger"
-    strategy.entry("Long", strategy.long, when=bbBuy)
-    strategy.entry("Short", strategy.short, when=bbSell)
+    if bbBuy
+        strategy.entry("Long", strategy.long)
+    if bbSell
+        strategy.entry("Short", strategy.short)
     lastSignalStrength := bbBuy or bbSell ? 1 : 0
 
 else // Multi-Indicator
     currentStrategy := "Multi-Indicator"
-    strategy.entry("Long", strategy.long, when=multiBuy)
-    strategy.entry("Short", strategy.short, when=multiSell)
+    if multiBuy
+        strategy.entry("Long", strategy.long)
+    if multiSell
+        strategy.entry("Short", strategy.short)
     lastSignalStrength := signalStrength
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -215,10 +225,8 @@ plot(bbUpper, color=color.new(color.gray, 70), title="BB Upper")
 plot(bbLower, color=color.new(color.gray, 70), title="BB Lower")
 
 // Buy/Sell Signals on Chart
-plotshape(rsiBuy or stBuy or macdBuy or tripleEMABuy or bbBuy or multiBuy, 
-     title="Buy Signal", location=location.belowbar, color=color.green, style=shape.triangleup, size=size.small)
-plotshape(rsiSell or stSell or macdSell or tripleEMASell or bbSell or multiSell, 
-     title="Sell Signal", location=location.abovebar, color=color.red, style=shape.triangledown, size=size.small)
+plotshape(rsiBuy or stBuy or macdBuy or tripleEMABuy or bbBuy or multiBuy, title="Buy Signal", location=location.belowbar, color=color.green, style=shape.triangleup, size=size.small)
+plotshape(rsiSell or stSell or macdSell or tripleEMASell or bbSell or multiSell, title="Sell Signal", location=location.abovebar, color=color.red, style=shape.triangledown, size=size.small)
 
 // Background color for trend
 bgcolor(trendUp ? color.new(color.green, 90) : trendDown ? color.new(color.red, 90) : color.new(color.gray, 95), title="Trend Background")
@@ -266,7 +274,5 @@ if barstate.islast
 // ALERTS
 // ═════════════════════════════════════════════════════════════════════════════
 
-alertcondition(rsiBuy or stBuy or macdBuy or tripleEMABuy or bbBuy or multiBuy, 
-     title="Buy Signal", message="Simpleton KIMI: BUY Signal - {{ticker}} @ {{close}}")
-alertcondition(rsiSell or stSell or macdSell or tripleEMASell or bbSell or multiSell, 
-     title="Sell Signal", message="Simpleton KIMI: SELL Signal - {{ticker}} @ {{close}}")
+alertcondition(rsiBuy or stBuy or macdBuy or tripleEMABuy or bbBuy or multiBuy, title="Buy Signal", message="Simpleton KIMI: BUY Signal - {{ticker}} @ {{close}}")
+alertcondition(rsiSell or stSell or macdSell or tripleEMASell or bbSell or multiSell, title="Sell Signal", message="Simpleton KIMI: SELL Signal - {{ticker}} @ {{close}}")
