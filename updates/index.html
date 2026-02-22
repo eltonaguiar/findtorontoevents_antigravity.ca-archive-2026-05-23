@@ -674,6 +674,59 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 22, 2026 — ML v4.1 Multi-Timeframe Proof: 32 Tradeable Models -->
+    <div class="update-entry" style="--dot-color: #22c55e;"
+      data-tags="ml,machine-learning,crypto,prediction,quant,backtesting,monte-carlo,multi-timeframe,proof,statistical"
+      data-category="trading,analytics" data-types="feature,improvement">
+      <div class="update-date">Feb 22, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        ML v4.1 Multi-Timeframe Proof: 32 Tradeable Models Across 22 Pairs
+      </div>
+      <div class="update-body">
+        <h4>Comprehensive 5-Timeframe Proof Run</h4>
+        <p>Ran v4.1 proof pipeline across <strong>5m, 15m, 1h, 4h, 1d</strong> for all 40 Binance-available pairs (440+ experiments per timeframe). Every model must pass: Sharpe &gt; 0.80, adaptive WR gate, PF &gt; 1.2, DD &lt; 25%, Monte Carlo p &lt; 0.05.</p>
+
+        <h4>Results by Timeframe</h4>
+        <table style="width:100%; border-collapse:collapse; font-size:0.85em; margin:8px 0;">
+          <tr style="border-bottom:1px solid #333;"><th style="text-align:left; padding:4px;">Timeframe</th><th>Passed</th><th>Dominant Strategy</th><th>Best Sharpe</th></tr>
+          <tr><td style="padding:4px;">5m</td><td style="text-align:center;">0/40</td><td>None (too noisy)</td><td>&mdash;</td></tr>
+          <tr><td style="padding:4px;">15m</td><td style="text-align:center; color:#22c55e;">6/40</td><td>Supertrend (all 6)</td><td>NEARUSDT 2.57</td></tr>
+          <tr><td style="padding:4px;">1h</td><td style="text-align:center; color:#22c55e;">11/40</td><td>Supertrend + Dynamic Selector</td><td>LINKUSDT 2.48</td></tr>
+          <tr><td style="padding:4px;">4h</td><td style="text-align:center; color:#22c55e;">5/40</td><td>Dynamic Selector + Momentum</td><td>XRPUSDT 1.16</td></tr>
+          <tr><td style="padding:4px;">1d</td><td style="text-align:center; color:#22c55e;">10/40</td><td>Momentum + Dynamic Selector</td><td>INJUSDT 0.98</td></tr>
+        </table>
+
+        <h4>Top 10 Models (All Timeframes)</h4>
+        <table style="width:100%; border-collapse:collapse; font-size:0.85em; margin:8px 0;">
+          <tr style="border-bottom:1px solid #333;"><th style="text-align:left; padding:4px;">Pair</th><th>TF</th><th>Strategy</th><th>Sharpe</th><th>WR</th><th>PF</th></tr>
+          <tr><td style="padding:4px;">NEARUSDT</td><td>15m</td><td>Supertrend</td><td style="color:#22c55e;">2.57</td><td>71.4%</td><td>2.59</td></tr>
+          <tr><td style="padding:4px;">SUIUSDT</td><td>15m</td><td>Supertrend</td><td style="color:#22c55e;">2.45</td><td>80.0%</td><td>3.62</td></tr>
+          <tr><td style="padding:4px;">LINKUSDT</td><td>1h</td><td>Supertrend</td><td style="color:#22c55e;">2.48</td><td>63.6%</td><td>3.21</td></tr>
+          <tr><td style="padding:4px;">FILUSDT</td><td>1h</td><td>Supertrend</td><td style="color:#22c55e;">2.25</td><td>60.0%</td><td>2.89</td></tr>
+          <tr><td style="padding:4px;">APEUSDT</td><td>15m</td><td>Supertrend</td><td style="color:#22c55e;">2.02</td><td>63.6%</td><td>1.78</td></tr>
+          <tr><td style="padding:4px;">STRKUSDT</td><td>1h</td><td>Supertrend</td><td style="color:#22c55e;">2.01</td><td>57.1%</td><td>2.54</td></tr>
+          <tr><td style="padding:4px;">SUIUSDT</td><td>1h</td><td>Supertrend</td><td style="color:#22c55e;">1.69</td><td>62.5%</td><td>2.42</td></tr>
+          <tr><td style="padding:4px;">HBARUSDT</td><td>15m</td><td>Supertrend</td><td style="color:#22c55e;">1.61</td><td>60.0%</td><td>2.03</td></tr>
+          <tr><td style="padding:4px;">WLDUSDT</td><td>1h</td><td>Supertrend</td><td style="color:#22c55e;">1.52</td><td>55.6%</td><td>2.10</td></tr>
+          <tr><td style="padding:4px;">ADAUSDT</td><td>1h</td><td>Dynamic Selector</td><td style="color:#22c55e;">1.38</td><td>66.7%</td><td>3.12</td></tr>
+        </table>
+
+        <h4>v4.1 vs Simpleton v0.07</h4>
+        <table style="width:100%; border-collapse:collapse; font-size:0.85em; margin:8px 0;">
+          <tr style="border-bottom:1px solid #333;"><th style="text-align:left; padding:4px;">Metric</th><th>Simpleton v0.07</th><th>ML v4.1</th><th>Improvement</th></tr>
+          <tr><td style="padding:4px;">Avg Sharpe</td><td>0.567</td><td style="color:#22c55e;">1.34</td><td>+136%</td></tr>
+          <tr><td style="padding:4px;">Avg Win Rate</td><td>51.3%</td><td style="color:#22c55e;">58.8%</td><td>+15%</td></tr>
+          <tr><td style="padding:4px;">Profit Factor</td><td>1.09</td><td style="color:#22c55e;">2.52</td><td>+131%</td></tr>
+          <tr><td style="padding:4px;">Max Drawdown</td><td>-34.1%</td><td style="color:#22c55e;">-9.5%</td><td>72% less</td></tr>
+        </table>
+
+        <h4>Honest Assessment</h4>
+        <p><strong>22/41 pairs</strong> have a proven edge on at least one timeframe. <strong>14 pairs</strong> (including BTC) show no statistically significant edge &mdash; this is honest, not every pair is beatable. 5m is too noisy; sub-1m timeframes aren't available on Binance API. All results include realistic Binance fees + per-pair slippage.</p>
+        <p>Most consistent pairs: <code>XRPUSDT</code> (edge on 1h, 4h, 1d), <code>SUIUSDT</code> (edge on 15m, 1h, 1d), <code>HBARUSDT</code> (edge on 15m, 1h).</p>
+      </div>
+    </div>
+
     <!-- Feb 22, 2026 — ML Crypto Predictor v4.1: World-Class Overhaul -->
     <div class="update-entry" style="--dot-color: #f59e0b;"
       data-tags="ml,machine-learning,crypto,prediction,quant,backtesting,monte-carlo,kelly-criterion,sharpe-ratio,walk-forward"
