@@ -148,95 +148,85 @@ def build_embed_what(now, base, scalp, swing, optim, days_live, level_name, leve
 
 
 def build_embed_picks(now, base, optim, level_color):
-    """Embed 2: Top forward picks ranked by model confidence + live alpha picks."""
+    """Embed 2: ML forward picks with reasoning — loaded from live picks tracker."""
+    from datetime import timezone as tz
 
-    results = base.get("results", {}) if base else {}
-    optim_data = optim.get("results", {}) if optim else {}
+    # --- Load ML forward picks ---
+    ml_base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "live_picks")
+    ml_active = _load_json(os.path.join(ml_base, "active_picks.json")) or []
+    ml_closed = _load_json(os.path.join(ml_base, "closed_picks.json")) or []
 
-    sorted_pairs = sorted(
-        results.items(),
-        key=lambda x: x[1].get("winner_f1", 0),
-        reverse=True,
-    )
-
-    pick_lines = []
-    medals = ["1.", "2.", "3.", "4.", "5.", "6.", "7."]
-    for i, (pair, data) in enumerate(sorted_pairs[:7]):
-        winner = data.get("winner", "?")
-        winner_f1 = data.get("winner_f1", 0)
-        winner_data = data.get(winner, {})
-        acc = winner_data.get("accuracy", 0)
-        prec = winner_data.get("precision", 0)
-
-        opt = optim_data.get(pair, {})
-        tp = opt.get("tp", 0.02)
-        sl = opt.get("sl", -0.01)
-
-        if winner_f1 >= 0.30:
-            signal = "BUY ZONE"
-        elif winner_f1 >= 0.20:
-            signal = "WATCH"
-        elif winner_f1 >= 0.10:
-            signal = "LEARNING"
-        else:
-            signal = "EARLY"
-
-        model_name = "GB" if winner == "gradient_boost" else "RF"
-
-        pick_lines.append(
-            f"**{medals[i]} {pair}** — {model_name} | F1: {winner_f1:.3f} | "
-            f"WR: {acc:.1%} | TP: +{tp * 100:.1f}% SL: {sl * 100:.1f}% | `{signal}`"
-        )
-
-    picks_text = "\n".join(pick_lines) if pick_lines else "No models trained yet."
-
-    # --- Load LIVE forward picks from Alpha Engine ---
+    # --- Also load Alpha Engine picks ---
     alpha_base = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "alpha_engine", "data")
-    active_picks = _load_json(os.path.join(alpha_base, "active_picks.json")) or []
-    closed_picks = _load_json(os.path.join(alpha_base, "closed_picks.json")) or []
+    alpha_active = _load_json(os.path.join(alpha_base, "active_picks.json")) or []
+    alpha_closed = _load_json(os.path.join(alpha_base, "closed_picks.json")) or []
 
-    # Active picks summary (top 5 by absolute PnL)
-    active_sorted = sorted(active_picks, key=lambda x: abs(x.get("unrealized_pnl_pct", 0)), reverse=True)
-    active_lines = []
-    for p in active_sorted[:5]:
+    # EST time
+    est_offset = -5  # EST = UTC-5
+    est_now = now + __import__("datetime").timedelta(hours=est_offset)
+    est_str = est_now.strftime("%I:%M %p EST")
+
+    # Top ML picks by probability (show up to 5)
+    ml_sorted = sorted(ml_active, key=lambda x: float(x.get("probability", 0)), reverse=True)
+    pick_lines = []
+    for p in ml_sorted[:5]:
         sym = p.get("symbol", "?")
-        sig = p.get("signal_type", "?")
-        pnl = p.get("unrealized_pnl_pct", 0) * 100
-        strat = p.get("strategy", "?")
-        emoji = "🟢" if pnl >= 0 else "🔴"
-        active_lines.append(f"{emoji} **{sym}** {sig} | {pnl:+.1f}% | `{strat}`")
+        direction = p.get("direction", "?")
+        prob = float(p.get("probability", 0))
+        conf = p.get("confidence", "?")
+        entry = p.get("entry_price", 0)
+        tp = p.get("take_profit", 0)
+        sl = p.get("stop_loss", 0)
+        tf = p.get("timeframe", "?")
+        gen_est = p.get("generated_at_est", "?")
 
-    active_text = "\n".join(active_lines) if active_lines else "No active picks."
-    if len(active_picks) > 5:
-        active_text += f"\n*... +{len(active_picks) - 5} more positions*"
+        emoji = "🟢" if direction == "BUY" else "🔴"
+        conf_emoji = "🔥" if conf == "HIGH" else "⚡" if conf == "MEDIUM" else "📊"
 
-    # Closed picks summary
-    fwd_wins = sum(1 for p in closed_picks if p.get("status") == "WON")
-    fwd_losses = sum(1 for p in closed_picks if p.get("status") == "LOST")
-    fwd_total = fwd_wins + fwd_losses
-    fwd_pnl = sum(p.get("pnl_dollar", 0) for p in closed_picks)
-    fwd_wr = f"{fwd_wins/fwd_total*100:.0f}%" if fwd_total > 0 else "N/A"
+        line = f"{emoji} **{sym}** `{direction}` {tf} | {prob:.0%} {conf_emoji}{conf}"
+        line += f"\n   Entry: ${entry} → TP: ${tp} / SL: ${sl}"
 
-    forward_record = (
-        f"**Forward Record:** {fwd_wins}W / {fwd_losses}L ({fwd_wr} WR) | P&L: ${fwd_pnl:+,.0f}\n"
-        f"**Open Positions:** {len(active_picks)}\n\n"
-        "**Self-Improvement Loop:**\n"
-        "- Daily retraining on fresh data at midnight UTC\n"
-        "- Failed predictions feed back into next cycle\n"
-        "- TP/SL levels re-optimized daily per pair\n"
-        "- Walk-forward validation prevents overfitting\n\n"
-        f"[📊 ML Dashboard]({DASHBOARD_URL}) | [🎯 Live Picks]({LIVE_PICKS_URL})"
+        # Add reasoning if available
+        reasons = p.get("reasoning", [])
+        if reasons:
+            # Show first 3 most important reasons
+            reason_str = " | ".join(reasons[:3])
+            line += f"\n   *Why: {reason_str}*"
+
+        pick_lines.append(line)
+
+    if not pick_lines:
+        pick_lines = ["No ML picks yet — next scan at midnight UTC"]
+
+    picks_text = "\n".join(pick_lines)
+
+    # ML closed stats
+    ml_wins = sum(1 for p in ml_closed if p.get("outcome") == "TP_HIT")
+    ml_losses = sum(1 for p in ml_closed if p.get("outcome") == "SL_HIT")
+    ml_total = ml_wins + ml_losses
+    ml_pnl = sum(float(p.get("actual_pnl_pct", 0)) for p in ml_closed)
+    ml_wr = f"{ml_wins/ml_total*100:.0f}%" if ml_total > 0 else "N/A"
+
+    # Alpha closed stats
+    alpha_wins = sum(1 for p in alpha_closed if p.get("status") == "WON")
+    alpha_losses = sum(1 for p in alpha_closed if p.get("status") == "LOST")
+
+    record_text = (
+        f"**ML Forward Record:** {ml_wins}W / {ml_losses}L ({ml_wr} WR) | P&L: {ml_pnl:+.2f}%\n"
+        f"**ML Active Picks:** {len(ml_active)} | **Alpha Active:** {len(alpha_active)}\n"
+        f"**Alpha Record:** {alpha_wins}W / {alpha_losses}L\n\n"
+        f"🕐 Last updated: **{est_str}** | Next scan: **midnight UTC (7 PM EST)**\n\n"
+        f"[📊 ML Dashboard]({DASHBOARD_URL}) | [🎯 Live Picks Tracker]({LIVE_PICKS_URL})"
     )
 
     embed = {
-        "title": "ANTIGRAVITY_ML_TRAINER — Forward Picks & Live Positions",
-        "description": f"*{len(active_picks)} live positions | {fwd_total} closed trades | Forward WR: {fwd_wr}*",
-        "color": 0x10b981 if fwd_wins >= fwd_losses else 0xef4444,
+        "title": f"ANTIGRAVITY_ML_TRAINER — Forward Picks ({est_str})",
+        "description": f"*{len(ml_active)} ML picks active | {len(alpha_active)} alpha picks | {ml_total} closed | WR: {ml_wr}*",
+        "color": 0x10b981 if ml_wins >= ml_losses else 0xef4444 if ml_total > 0 else 0x3b82f6,
         "timestamp": now.isoformat(),
         "fields": [
-            {"name": "🎯 Live Positions (Top 5)", "value": _trunc(active_text), "inline": False},
-            {"name": "📊 Model Confidence Rankings", "value": _trunc(picks_text), "inline": False},
-            {"name": "📈 Forward Record & Self-Improvement", "value": _trunc(forward_record), "inline": False},
+            {"name": f"🎯 Top ML Picks ({est_str})", "value": _trunc(picks_text), "inline": False},
+            {"name": "📈 Forward Record & Links", "value": _trunc(record_text), "inline": False},
         ],
     }
     return embed
