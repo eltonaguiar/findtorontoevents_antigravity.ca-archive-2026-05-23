@@ -303,7 +303,12 @@ V4_CONFIG = {
     "priority_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT"],
     "priority_timeframes": ["1h", "4h"],
     # Annualization factors (bars per year)
-    "bars_per_year": {"5m": 105120, "15m": 35040, "1h": 8760, "4h": 2190, "1d": 365},
+    "bars_per_year": {
+        "1m": 525600, "3m": 175200, "5m": 105120,
+        "15m": 35040, "30m": 17520, "45m": 11680,
+        "1h": 8760, "4h": 2190, "1d": 365,
+        "2d": 182, "1w": 52, "1M": 12,
+    },
 }
 
 # Per-pair slippage (accounts for liquidity differences)
