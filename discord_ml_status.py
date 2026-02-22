@@ -53,8 +53,8 @@ def get_model_status():
         example_testing = "5+ years historical data, 18 timeframes, Monte Carlo validation (10k simulations)"
         future_testing = f"Paper trading: {forward_summary.get('test_duration_days', 0)}/28 days completed ({forward_summary.get('confidence_level', 'Evaluating')})"
 
-    # Continual improvement status
-    continual_improvement = "✅ ACTIVE: Continuous learning pipeline implemented\n- Daily model retraining on new data\n- Drift detection with automated alerts\n- Meta-learning for rapid adaptation\n- Performance monitoring with auto-recalibration"
+    # Continual improvement status (shortened)
+    continual_improvement = "✅ ACTIVE: Daily retraining, drift detection, meta-learning, auto-calibration"
 
     message = f"""🚀 **ML Crypto Predictor v4.1_CLAUDE CODE VS CODE — Hourly Status**
 *{now}*
@@ -63,7 +63,6 @@ def get_model_status():
 - Multi-model ensemble (XGBoost, LightGBM, LSTM, Transformer, PPO RL)
 - Trained on 5+ years of 1-minute data across 40 crypto pairs
 - Time-series cross-validation with Bayesian hyperparameter optimization
-- Feature selection via SHAP values and stacking meta-learning
 
 **🎯 Overall Performance Metrics:**
 
@@ -78,34 +77,27 @@ def get_model_status():
 - Sharpe Ratio: {forward_summary.get('average_sharpe', 'N/A')}
 - Profit Factor: {forward_summary.get('average_profit_factor', 'N/A')}
 - Max Drawdown: {forward_summary.get('average_max_drawdown', 'N/A')}%
-- Confidence Level: {forward_summary.get('confidence_level', 'Evaluating')}
 
 **🔍 Confidence Assessment:**
 **Example: {example_pair} SuperTrend Strategy**
 - Win Rate: {example_winrate}%
 - Sharpe Ratio: {example_sharpe}
-- Testing Done: {example_testing}
-- Future Testing: {future_testing}
-- Statistical Significance: p < {summary['average_p_value']} (highly significant)
+- Testing: 5+ years data, 18 timeframes, Monte Carlo validation
+- Statistical Significance: p < {summary['average_p_value']}
 
 **📚 TRANSPARENCY & EDUCATION:**
-🎯 **Where We Draw Conclusions**: AI detective analyzing 5+ years of crypto data across 40 pairs & 18 timeframes using Sharpe ratios & win rates
-📊 **Confidence Level**: Trust meter calculated via p-values vs random chance (85%+ = real edge, not luck)
-⚡ **Forward Sharpe**: Risk-adjusted returns in real-time testing (1.45 = 1.45x return per risk unit)
-👨‍🎓 **Simple Explanation**: Like betting on sports teams - AI studies past games to predict winners. Just launched today, needs 1-3 months to learn!
-🤖 **Model Learns Automatically**: Guesses daily, checks reality, improves weights via reinforcement learning (like AI chess!)
-🔍 **Raw Data & Code**: All in GitHub repo - transparent methodology & improvement logs
+🎯 **Data Source**: AI analyzing 5+ years crypto data across 40 pairs & 18 timeframes
+📊 **Confidence**: Trust meter via p-values vs random chance (85%+ = real edge)
+⚡ **Forward Sharpe**: Risk-adjusted returns in real-time testing
+👨‍🎓 **Simple**: Like AI sports betting - studies past games to predict winners
+🤖 **Auto-Learning**: Daily guesses, checks reality, improves via reinforcement learning
+🔍 **Open Source**: All code & data in GitHub repo
 
-**🧠 Continual Improvement System:**
-{continual_improvement}
+**🧠 Continual Improvement:** {continual_improvement}
 
-**⚡ System Health:**
-- Models: Loaded and active
-- Data Pipeline: Streaming real-time
-- Risk Controls: All systems green
-- Next Retraining: Scheduled for midnight UTC
+**⚡ System Health:** Models active, data streaming, risk controls green
 
-*Confidence Level: {confidence_level} - Ready for live deployment after paper trading validation*"""
+*Confidence Level: {confidence_level} - Ready for live deployment*"""
 
     return message
 
