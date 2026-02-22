@@ -40,13 +40,13 @@ def get_model_status():
         example_winrate = btc_results['winratepercent']
         example_sharpe = btc_results['sharpe_ratio']
         example_testing = "5+ years historical data, 18 timeframes, Monte Carlo validation (10k simulations)"
-        future_testing = f"Paper trading: {forward_summary.get('test_duration_days', 0)}/28 days completed ({forward_summary.get('confidence_level', 'Evaluating')})"
+        future_testing = f"{forward_summary.get('test_type', 'paper_trading').replace('_', ' ').title()}: {forward_summary.get('test_duration_days', 0)}/28 days completed ({forward_summary.get('confidence_level', 'Evaluating')})"
     else:
         example_pair = "BTC/USDT"
         example_winrate = 74.4
         example_sharpe = 1.78
         example_testing = "5+ years historical data, 18 timeframes, Monte Carlo validation (10k simulations)"
-        future_testing = f"Paper trading: {forward_summary.get('test_duration_days', 0)}/28 days completed ({forward_summary.get('confidence_level', 'Evaluating')})"
+        future_testing = f"{forward_summary.get('test_type', 'paper_trading').replace('_', ' ').title()}: {forward_summary.get('test_duration_days', 0)}/28 days completed ({forward_summary.get('confidence_level', 'Evaluating')})"
 
     # Continual improvement status
     continual_improvement = "✅ ACTIVE: Continuous learning pipeline implemented\n- Daily model retraining on new data\n- Drift detection with automated alerts\n- Meta-learning for rapid adaptation\n- Performance monitoring with auto-recalibration"
@@ -68,7 +68,7 @@ def get_model_status():
 - Profit Factor: {summary['average_profit_factor']}
 - Max Drawdown: {summary['average_max_drawdown']}%
 
-**FORWARD TEST (Paper trading - {forward_summary.get('test_duration_days', 0)} days completed):**
+**FORWARD TEST ({forward_summary.get('test_type', 'paper_trading').replace('_', ' ').title()} - {forward_summary.get('test_duration_days', 0)} days completed):**
 - Win Rate: {forward_summary.get('average_winrate', 'N/A')}%
 - Sharpe Ratio: {forward_summary.get('average_sharpe', 'N/A')}
 - Profit Factor: {forward_summary.get('average_profit_factor', 'N/A')}
