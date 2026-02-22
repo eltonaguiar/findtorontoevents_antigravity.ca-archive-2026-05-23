@@ -29,7 +29,7 @@ jobs:
       - name: Prepare site directory
         run: |
           mkdir -p site
-          cp index.html site/
+          cp index.html site/ 2&gt;/dev/null || true
           cp index4.html site/ 2>/dev/null || true
           cp -r next site/
           cp -r _next site/ 2>/dev/null || true
