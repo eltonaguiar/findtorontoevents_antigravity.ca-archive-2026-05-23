@@ -74,10 +74,7 @@ def get_model_status():
 **FORWARD TEST SIMULATED ONLY (Paper trading - {forward_summary.get('test_duration_days', 0)} days completed):**
 - Win Rate: {forward_summary.get('average_winrate', 'N/A')}%
 - Sharpe Ratio: {forward_summary.get('average_sharpe', 'N/A')}
-- Status: SIMULATED DATA - System just launched (Feb 2026), real forward testing begins in 30-60 days
-
-**📈 TOP BACK-TESTED PICKS:**
-{chr(10).join([f"🥇 {pick['pair']}/USDT: {pick['sharpe_ratio']:.2f} Sharpe, {pick['winratepercent']:.1f}% Win Rate" for pick in top_backtest_picks[:3]])}
+- Status: **NO REAL FORWARD DATA YET** - System just launched (Feb 2026), real forward testing begins in 30-60 days
 
 **📊 CURRENT FORWARD-TEST STATUS (SIMULATED):**
 {chr(10).join([f"📍 {pick['pair']}/USDT: Paper trading simulation - Real forward testing starts March/April 2026" for pick in top_forward_picks[:3]])}

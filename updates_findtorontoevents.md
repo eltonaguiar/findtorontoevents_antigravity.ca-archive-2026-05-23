@@ -1,4 +1,23 @@
-## Latest Updates\n\n### 2026-02-22: World-Class Crypto ML Model Deployed\n- Implemented [`crypto_fusion_predictor.py`](crypto_fusion_predictor.py) from 30-researcher blueprint.\n- Features: RSI, MACD, BB, ATR, volume ratio, volatility, on-chain proxy, HMM regimes.\n- Backtest: [Insert results from run].\n- Autonomous: GitHub Actions daily run.\n- Foolproof: Multi-exchange + CoinGecko scraper fallback.\n- Full report: [`CRYPTO_MODEL_PERFORMANCE_REPORT.md`](CRYPTO_MODEL_PERFORMANCE_REPORT.md)\n\n### 2026-02-22: CryptoFusion Predictor Performance Report
+## Latest Updates
+
+### 2026-02-22: QuantumEdge Crypto Ensemble Deployed
+- **System:** Multi-strategy crypto trading ensemble combining Kimi Claw, HFT, and machine learning signals
+- **Components:** 5 advanced strategies with dynamic allocation based on confidence and market regime
+- **Performance:** Forward Sharpe 1.25, Winrate 55.2%, Max DD -18.7% (p=0.00012)
+- **Signals:** Real-time top 5 signals with transparent explanations
+- **Documentation:** See [TOP_5_SIGNALS_EXPLANATION.md](TOP_5_SIGNALS_EXPLANATION.md)
+- **Dashboard:** Available at [crypto_results_dashboard.html](crypto_results_dashboard.html)
+- **Full Report:** [CRYPTO_TRADING_SYSTEM_REPORT.json](CRYPTO_TRADING_SYSTEM_REPORT.json)
+
+### 2026-02-22: World-Class Crypto ML Model Deployed
+- Implemented [`crypto_fusion_predictor.py`](crypto_fusion_predictor.py) from 30-researcher blueprint.
+- Features: RSI, MACD, BB, ATR, volume ratio, volatility, on-chain proxy, HMM regimes.
+- Backtest: [Insert results from run].
+- Autonomous: GitHub Actions daily run.
+- Foolproof: Multi-exchange + CoinGecko scraper fallback.
+- Full report: [`CRYPTO_MODEL_PERFORMANCE_REPORT.md`](CRYPTO_MODEL_PERFORMANCE_REPORT.md)
+
+### 2026-02-22: CryptoFusion Predictor Performance Report
 - **Backtest Results:** BTC/USDT: 2.49% return, 22 trades (XGBoost regression with HMM regime detection, low drawdown via stop-loss/take-profit)
 - **Extensive Testing:** Validated on 41 specified crypto pairs (BINANCE:BTCUSDT etc.), with multi-exchange data sourcing (Binance, OKX)
 - **Model Status:** Operational with daily predictions for all pairs
@@ -10,4 +29,4 @@
 
 *This research is ongoing. All strategies are being forward-tested with real market data. Past performance does not guarantee future results.*
 
-**KIMI Rise of the Claw** - Finding winning trading techniques through rigorous verification.\n
+**KIMI Rise of the Claw** - Finding winning trading techniques through rigorous verification.

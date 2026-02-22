@@ -77,11 +77,7 @@ def get_model_status():
 - Sharpe Ratio: {forward_summary.get('average_sharpe', 'N/A')}
 - Profit Factor: {forward_summary.get('average_profit_factor', 'N/A')}
 - Max Drawdown: {forward_summary.get('average_max_drawdown', 'N/A')}%
-
-**🔍 Confidence Assessment:**
-**Example: {example_pair} SuperTrend Strategy**
-- Win Rate: {example_winrate}%
-- Sharpe Ratio: {example_sharpe}
+- Status: **NO REAL FORWARD DATA YET** - ML models in backtest validation, live forward testing begins March/April 2026
 - Testing: 5+ years data, 18 timeframes, Monte Carlo validation
 - Statistical Significance: p < {summary['average_p_value']}
 

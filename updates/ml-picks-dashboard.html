@@ -872,9 +872,9 @@
                     'The model failed to recognize a regime change (likely bear/sideways market) and continued entering long positions.';
                 analysis.tweaks.push({
                     title: 'Add Regime Detection Filter',
-                    text: 'Implement a bull/bear/sideways regime classifier using 50 vs 200 EMA slope + ADX. ' +
-                        'Only allow long entries when regime = BULL or NEUTRAL. This would have prevented ' +
-                        catastrophicFold.n_trades + ' losing trades in this period.'
+                    status: 'done',
+                    text: 'IMPLEMENTED (v1.3): BTC regime filter blocks BUY signals when BTC is bearish (4h drop >0.3% OR 12h drop >0.5% OR price below EMA20 & EMA50). ' +
+                        'Additionally, trend alignment filter requires EMA20 vs EMA50 agreement with signal direction.'
                 });
             }
 
@@ -885,7 +885,8 @@
                     '33% breakeven threshold for 2:1 risk-reward. The model\'s features do not capture the dynamics of this pair.';
                 analysis.tweaks.push({
                     title: 'Pair-Specific Feature Engineering',
-                    text: 'This pair may require different features (e.g., cross-pair correlation with BTC, ' +
+                    status: 'todo',
+                    text: 'NEEDS WORK: This pair may require different features (e.g., cross-pair correlation with BTC, ' +
                         'funding rate, open interest). Consider removing this pair from the universe until feature engineering is improved.'
                 });
             }
@@ -897,8 +898,9 @@
                     'The market dynamics this pair exhibits have shifted, and the model trained on historic data no longer applies.';
                 analysis.tweaks.push({
                     title: 'Implement Rolling Retraining',
-                    text: 'Use only the most recent 500 bars for training (currently 720). Add exponential decay weighting ' +
-                        'so recent data matters more. Consider online learning for faster adaptation.'
+                    status: 'partial',
+                    text: 'PARTIAL: Daily retrain at 02:00 UTC is active (fixed schedule). NEEDS WORK: Exponential decay weighting ' +
+                        'and reducing training window from 720 to 500 bars still needs manual implementation.'
                 });
             }
 
@@ -909,8 +911,9 @@
                     'The 1.5% SL may be too tight for this pair\'s volatility — price is hitting SL before reaching TP.';
                 analysis.tweaks.push({
                     title: 'Adaptive TP/SL Based on Pair Volatility',
-                    text: 'Use pair-specific ATR to set TP/SL instead of fixed 3%/1.5%. High-volatility pairs ' +
-                        '(DYDX, FET, SOL) need wider stops. Formula: SL = 1.0 × ATR(14), TP = 2.5 × ATR(14).'
+                    status: 'done',
+                    text: 'IMPLEMENTED (v1.3): ATR-based TP/SL replaces fixed percentages. Minimum SL distance raised to 0.8% of entry price. ' +
+                        'Scalp: 2.5×ATR TP / 2.0×ATR SL. Intraday: 3.5×ATR TP / 2.5×ATR SL. Swing: 4.5×ATR TP / 2.5×ATR SL.'
                 });
             }
 
@@ -918,8 +921,10 @@
             if (trades > 150) {
                 analysis.tweaks.push({
                     title: 'Increase Selectivity',
-                    text: 'The model placed ' + trades + ' trades — that\'s too many for a 70-day backtest. ' +
-                        'Raise min_probability threshold from 0.60 to 0.70 for this pair to reduce noise trades.'
+                    status: 'done',
+                    text: 'IMPLEMENTED (v1.3): Confidence threshold raised to 0.65 (was 0.60). 1h timeframe requires 0.70+. ' +
+                        'Max picks per direction reduced to 3. Circuit breaker pauses after 4 consecutive losses. ' +
+                        'Pair blacklisting at -2% cumulative forward PnL.'
                 });
             }
 
@@ -948,17 +953,39 @@
                 html += '<span class="pick-symbol">' + (p.symbol || '?') + '</span>';
                 html += '<span style="color:var(--text2);font-size:0.85rem">' + (p.name || '') + '</span>';
                 html += '</div>';
+                html += '<div style="display:flex;align-items:center;gap:10px">';
+                if (p.generated_at_est) {
+                    html += '<span style="font-size:0.7rem;color:var(--text3);font-family:JetBrains Mono,monospace">' + p.generated_at_est + '</span>';
+                } else if (p.generated_at) {
+                    var genDate = new Date(p.generated_at);
+                    html += '<span style="font-size:0.7rem;color:var(--text3);font-family:JetBrains Mono,monospace">' + genDate.toLocaleString('en-US', {timeZone:'America/New_York', month:'short', day:'numeric', hour:'numeric', minute:'2-digit', hour12:true}) + ' EST</span>';
+                }
                 html += '<span class="pick-confidence ' + conf + '">' + confLabel + '</span>';
+                html += '</div>';
                 html += '</div>';
 
                 // Metrics grid
+                // Calculate current price and PnL from live data fields
+                var entryP = p.entry_price || 0;
+                var currentP = p.current_price || entryP;
+                var direction = p.direction || 'BUY';
+                var unrealizedPnl = p.unrealized_pnl_pct || 0;
+                // Also support the alternate field names from live tracker
+                var tpPrice = p.tp_price || p.take_profit || 0;
+                var slPrice = p.sl_price || p.stop_loss || 0;
+                var tpPct = p.tp_pct || p.tp_distance_pct || 0;
+                var slPct = p.sl_pct || p.sl_distance_pct || 0;
+                var prob = p.pump_probability || p.probability || 0;
+
                 html += '<div class="pick-grid">';
-                html += '<div class="pick-metric"><div class="label">Entry Price</div><div class="val">$' + (p.entry_price || 0).toFixed(p.entry_price > 100 ? 2 : 6) + '</div></div>';
-                html += '<div class="pick-metric"><div class="label">Take Profit</div><div class="val green">$' + (p.tp_price || 0).toFixed(p.tp_price > 100 ? 2 : 6) + ' (' + (p.tp_pct > 0 ? '+' : '') + (p.tp_pct || 0).toFixed(2) + '%)</div></div>';
-                html += '<div class="pick-metric"><div class="label">Stop Loss</div><div class="val red">$' + (p.sl_price || 0).toFixed(p.sl_price > 100 ? 2 : 6) + ' (' + (p.sl_pct || 0).toFixed(2) + '%)</div></div>';
-                html += '<div class="pick-metric"><div class="label">ML Probability</div><div class="val ' + (p.pump_probability > 0.5 ? 'green' : p.pump_probability > 0.2 ? 'amber' : '') + '">' + ((p.pump_probability || 0) * 100).toFixed(1) + '%</div></div>';
-                html += '<div class="pick-metric"><div class="label">Risk:Reward</div><div class="val blue">' + (p.rr_ratio || 0).toFixed(1) + ':1</div></div>';
-                html += '<div class="pick-metric"><div class="label">Data Source</div><div class="val">' + (p._data_source === 'live' ? '🟢 Live' : '📊 DB') + '</div></div>';
+                html += '<div class="pick-metric"><div class="label">Entry Price</div><div class="val">$' + entryP.toFixed(entryP > 100 ? 2 : 6) + '</div></div>';
+                html += '<div class="pick-metric"><div class="label">Current Price</div><div class="val ' + (unrealizedPnl > 0 ? 'green' : unrealizedPnl < 0 ? 'red' : '') + '">$' + currentP.toFixed(currentP > 100 ? 2 : 6) + '</div></div>';
+                html += '<div class="pick-metric"><div class="label">Unrealized P&L</div><div class="val ' + (unrealizedPnl > 0 ? 'green' : unrealizedPnl < 0 ? 'red' : '') + '">' + (unrealizedPnl > 0 ? '+' : '') + unrealizedPnl.toFixed(2) + '%</div></div>';
+                html += '<div class="pick-metric"><div class="label">Take Profit</div><div class="val green">$' + tpPrice.toFixed(tpPrice > 100 ? 2 : 6) + ' (' + (tpPct > 0 ? '+' : '') + tpPct.toFixed(2) + '%)</div></div>';
+                html += '<div class="pick-metric"><div class="label">Stop Loss</div><div class="val red">$' + slPrice.toFixed(slPrice > 100 ? 2 : 6) + ' (' + (-Math.abs(slPct)).toFixed(2) + '%)</div></div>';
+                html += '<div class="pick-metric"><div class="label">ML Probability</div><div class="val ' + (prob > 0.5 ? 'green' : prob > 0.2 ? 'amber' : '') + '">' + (prob * 100).toFixed(1) + '%</div></div>';
+                html += '<div class="pick-metric"><div class="label">Direction</div><div class="val ' + (direction === 'BUY' ? 'green' : 'red') + '">' + direction + '</div></div>';
+                html += '<div class="pick-metric"><div class="label">Risk:Reward</div><div class="val blue">' + (p.rr_ratio || (tpPct / Math.max(slPct, 0.01)) || 0).toFixed(1) + ':1</div></div>';
                 html += '</div>';
 
                 // Backtest validation badges
@@ -1202,7 +1229,7 @@
                 html += '<div style="font-size:0.8rem;font-weight:700;color:#fff;margin-bottom:8px">Recent Closed Picks:</div>';
                 html += '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.75rem;font-family:JetBrains Mono,monospace">';
                 html += '<thead><tr style="border-bottom:1px solid var(--border)">';
-                ['', 'Pair', 'TF', 'Dir', 'Entry', 'Close', 'PnL', 'Outcome', 'Model'].forEach(function(h) {
+                ['', 'Generated (EST)', 'Pair', 'TF', 'Dir', 'Entry', 'Close', 'PnL', 'Outcome', 'Model'].forEach(function(h) {
                     html += '<th style="padding:6px 8px;text-align:left;color:var(--text3);font-size:0.65rem;text-transform:uppercase">' + h + '</th>';
                 });
                 html += '</tr></thead><tbody>';
@@ -1211,8 +1238,15 @@
                     var p = sorted[c];
                     var won = p.outcome === 'TP_HIT';
                     var pnl = p.actual_pnl_pct || 0;
+                    // EST timestamp
+                    var estStr = p.generated_at_est || '';
+                    if (!estStr && p.generated_at) {
+                        var gd = new Date(p.generated_at);
+                        estStr = gd.toLocaleString('en-US', {timeZone:'America/New_York', month:'short', day:'numeric', hour:'numeric', minute:'2-digit', hour12:true}) + ' EST';
+                    }
                     html += '<tr style="border-bottom:1px solid var(--border)">';
                     html += '<td style="padding:6px 8px">' + (won ? '✅' : p.outcome === 'EXPIRED' ? '⏰' : '❌') + '</td>';
+                    html += '<td style="padding:6px 8px;font-size:0.65rem;color:var(--text2)">' + estStr + '</td>';
                     html += '<td style="padding:6px 8px;color:#fff;font-weight:600">' + (p.symbol || '?') + '</td>';
                     html += '<td style="padding:6px 8px">' + (p.timeframe || '?') + '</td>';
                     html += '<td style="padding:6px 8px;color:' + (p.direction === 'BUY' ? 'var(--green)' : 'var(--red)') + '">' + (p.direction || '?') + '</td>';

@@ -660,6 +660,15 @@
                         <div class="metric-label">Live Profit Factor</div>
                     </div>
                     
+                    <div class="comparison-metric">
+                        <div class="metric-value" id="forward-signal-count">--</div>
+                        <div class="metric-label">Total Signals</div>
+                    </div>
+                    <div class="comparison-metric">
+                        <div class="metric-value" id="forward-total-pnl">--</div>
+                        <div class="metric-label">Total P&L</div>
+                    </div>
+
                     <div class="comparison-description">
                         <h4>What It Shows:</h4>
                         <ul>
@@ -709,8 +718,9 @@
             
             <div class="forward-status">
                 <h4>📊 Current Forward Test Status</h4>
-                <p>Our systems are currently in <strong>forward testing mode</strong> - all signals shown are from real market execution, not backtests. This dashboard displays live P&L from actual trades placed with real capital.</p>
-                <p><em>Forward testing began: February 2026 | Total signals tracked: <span id="forward-signal-count">0</span> | Real P&L: <span id="forward-total-pnl">--</span></em></p>
+                <p><strong>⚠️ IMPORTANT:</strong> Our <em>ML prediction systems</em> (QuantumFusion, Claude ML, etc.) are currently in <strong>backtest-only mode</strong>. Forward testing begins March/April 2026.</p>
+                <p>The data shown below is from <strong>live trading systems</strong> (Alpha Engine) that are actively trading with real capital. This is <em>not</em> forward testing of our ML models - it's the performance of established trading strategies.</p>
+                <p><em>ML Forward testing begins: March/April 2026 | Current status: Backtest validation complete, awaiting live deployment</em></p>
             </div>
         </div>
     </div>
@@ -966,6 +976,9 @@
                         <div class="stat-label">P&L</div>
                     </div>
                 </div>
+                <div style="margin-top: 12px; font-size: 11px; color: #556;">
+                    <a href="alpha_engine/live_dashboard.html" style="color: #a855f7; text-decoration: none;">View Full Dashboard →</a>
+                </div>
                 <button class="expand-btn" onclick="toggleExplanation('crypto-technical-exp')">Learn More</button>
                 <div id="crypto-technical-exp" class="long-explanation">
                     <h4>The Strategy</h4>
@@ -1157,7 +1170,8 @@
                         <div class="stat-label">P&L</div>
                     </div>
                 </div>
-                <div style="margin-top: 12px; font-size: 11px; color: #556;">
+                <div style="margin-top: 8px; font-size: 10px; color: #445; font-family: monospace;" data-last-updated="claude_ml">Last updated: --</div>
+                <div style="margin-top: 6px; font-size: 11px; color: #556;">
                     <a href="claude-ml-gainer.html" style="color: #a855f7; text-decoration: none;">View Full Dashboard →</a>
                 </div>
                 <button class="expand-btn" onclick="toggleExplanation('claude-ml-exp')">Learn More</button>
@@ -1227,7 +1241,8 @@
                         <div class="stat-label">P&L</div>
                     </div>
                 </div>
-                <div style="margin-top: 12px; font-size: 11px; color: #556;">
+                <div style="margin-top: 8px; font-size: 10px; color: #445; font-family: monospace;" data-last-updated="cursor_ml">Last updated: --</div>
+                <div style="margin-top: 6px; font-size: 11px; color: #556;">
                     <a href="cursor-ml-gainer.html" style="color: #a855f7; text-decoration: none;">View Full Dashboard →</a>
                 </div>
                 <button class="expand-btn" onclick="toggleExplanation('cursor-ml-exp')">Learn More</button>
@@ -1396,7 +1411,9 @@
 
             const sc = perf.scorecard || perf;
             const totalPicks = sc.total_picks || 0;
-            const wr = sc.win_rate != null ? (sc.win_rate * 100).toFixed(0) + '%' : (totalPicks > 0 ? '0%' : '--');
+            // win_rate is stored as percentage (e.g. 23.5 = 23.5%), NOT decimal
+            const wrRaw = sc.win_rate;
+            const wr = wrRaw != null ? (wrRaw > 1 ? wrRaw.toFixed(1) : (wrRaw * 100).toFixed(1)) + '%' : (totalPicks > 0 ? '0%' : '--');
             const pnl = sc.total_pnl_pct || 0;
             const activePicks = Array.isArray(picks) ? picks.length : (picks.picks ? picks.picks.length : 0);
 
@@ -1456,11 +1473,17 @@
                 const wr = openPicks.length > 0 ? ((winners.length / openPicks.length) * 100).toFixed(0) + '%' : '--';
 
                 // Update forward test comparison metrics
-                const forwardWinRate = openPicks.length > 0 ? ((winners.length / openPicks.length) * 100).toFixed(0) + '%' : '--';
-                const forwardSharpe = openPicks.length > 5 ? (totalPnl / (openPicks.length * 0.1)).toFixed(2) : '--'; // Rough Sharpe estimate
-                const forwardPf = winners.length > 0 && (openPicks.length - winners.length) > 0 ? 
-                    (winners.reduce((s, p) => s + Math.abs(p.unrealized_pnl_pct || 0), 0) / 
-                     (openPicks.length - winners.length) * Math.abs(totalPnl / winners.length)).toFixed(2) : '--';
+                // NOTE: QuantumFusion and other ML systems are in backtest-only mode
+                // Forward testing begins March/April 2026 - show N/A until then
+                const hasRealForwardData = false; // Set to true when real forward testing begins
+
+                const forwardWinRate = hasRealForwardData && openPicks.length > 0 ?
+                    ((winners.length / openPicks.length) * 100).toFixed(0) + '%' : 'N/A';
+                const forwardSharpe = hasRealForwardData && openPicks.length > 5 ?
+                    (totalPnl / (openPicks.length * 0.1)).toFixed(2) : 'N/A'; // Only calculate when real forward data exists
+                const forwardPf = hasRealForwardData && winners.length > 0 && (openPicks.length - winners.length) > 0 ?
+                    (winners.reduce((s, p) => s + Math.abs(p.unrealized_pnl_pct || 0), 0) /
+                     (openPicks.length - winners.length) * Math.abs(totalPnl / winners.length)).toFixed(2) : 'N/A';
 
                 document.getElementById('forward-win-rate').textContent = forwardWinRate;
                 document.getElementById('forward-sharpe').textContent = forwardSharpe;

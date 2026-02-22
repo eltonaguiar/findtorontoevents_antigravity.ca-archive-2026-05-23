@@ -111,6 +111,11 @@ jobs:
               print(f'ML Training result: {result}')
           "
 
+      # ── Winning Trade Monitor ──
+      - name: Check for winning trades
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
+        run: python alpha_engine_winning_monitor.py
+
       # ── Commit results to git ──
       - name: Commit results
         if: steps.mode.outputs.mode != 'report'

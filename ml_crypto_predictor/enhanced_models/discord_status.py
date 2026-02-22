@@ -184,7 +184,7 @@ def build_embed_picks(now, base, optim, level_color):
         conf_emoji = "🔥" if conf == "HIGH" else "⚡" if conf == "MEDIUM" else "📊"
 
         line = f"{emoji} **{sym}** `{direction}` {tf} | {prob:.0%} {conf_emoji}{conf}"
-        line += f"\n   Entry: ${entry} → TP: ${tp} / SL: ${sl}"
+        line += f"\n   Entry: ${entry} → TP: ${tp} / SL: ${sl} | {gen_est}"
 
         # Add reasoning if available
         reasons = p.get("reasoning", [])
@@ -233,11 +233,26 @@ def build_embed_picks(now, base, optim, level_color):
 
     failure_text = "\n".join(failure_lines) if failure_lines else "No closed picks yet"
 
+    # Forward performance honesty box
+    if ml_total > 0:
+        pf_val = abs(sum(float(p.get("actual_pnl_pct", 0)) for p in ml_closed if float(p.get("actual_pnl_pct", 0)) > 0))
+        gross_loss = abs(sum(float(p.get("actual_pnl_pct", 0)) for p in ml_closed if float(p.get("actual_pnl_pct", 0)) <= 0))
+        pf_ratio = f"{pf_val / gross_loss:.2f}" if gross_loss > 0 else "N/A"
+        quality = "POOR" if float(ml_wr.replace("%", "").replace("N/A", "0")) < 40 else "DEVELOPING" if float(ml_wr.replace("%", "").replace("N/A", "0")) < 55 else "GOOD"
+        quality_emoji = "🔴" if quality == "POOR" else "🟡" if quality == "DEVELOPING" else "🟢"
+    else:
+        pf_ratio = "N/A"
+        quality = "NO DATA"
+        quality_emoji = "⚪"
+
     record_text = (
-        f"**ML Forward Record:** {ml_wins}W / {ml_losses}L ({ml_wr} WR) | P&L: {ml_pnl:+.2f}%\n"
-        f"**ML Active Picks:** {len(ml_active)} | **Alpha Active:** {len(alpha_active)}\n"
-        f"**Alpha Record:** {alpha_wins}W / {alpha_losses}L\n\n"
-        f"🕐 Last updated: **{est_str}** | Next scan: **midnight UTC (7 PM EST)**\n\n"
+        f"**{quality_emoji} Live Performance Quality: {quality}**\n"
+        f"```\n"
+        f"ML Forward: {ml_wins}W / {ml_losses}L | WR: {ml_wr} | P&L: {ml_pnl:+.2f}%\n"
+        f"Profit Factor: {pf_ratio} | Active: {len(ml_active)} picks\n"
+        f"Alpha Engine: {alpha_wins}W / {alpha_losses}L | Active: {len(alpha_active)}\n"
+        f"```\n"
+        f"🕐 Updated: **{est_str}** | Next scan: **midnight UTC (7 PM EST)**\n"
         f"[📊 ML Dashboard]({DASHBOARD_URL}) | [🎯 Live Picks Tracker]({LIVE_PICKS_URL})"
     )
 
