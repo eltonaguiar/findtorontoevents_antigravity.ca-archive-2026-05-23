@@ -612,66 +612,67 @@ def generate_html():
     <div class="container">
         <!-- HONEST PERFORMANCE BANNER -->
         <div class="honest-banner">
-            <h3>⚠️ Honest Performance Disclosure — Model v1.2 Results</h3>
+            <h3>⚠️ Honest Performance Disclosure — Model v1.2 FORWARD Results</h3>
             <p>
                 <span class="metric metric-bad">{wr:.1f}% Win Rate</span> across
-                <span class="metric">{total_picks}</span> forward picks ·
-                Sharpe <span class="metric metric-bad">{sharpe:.2f}</span> ·
-                Profit Factor <span class="metric metric-bad">{pf:.2f}</span> ·
-                Total P&L <span class="metric metric-bad">{total_pnl:+.1f}%</span><br><br>
+                <span class="metric">{total_picks}</span> <strong>FORWARD</strong> picks (real predictions, not backtested) ·
+                FORWARD Sharpe <span class="metric metric-bad">{sharpe:.2f}</span> ·
+                FORWARD Profit Factor <span class="metric metric-bad">{pf:.2f}</span> ·
+                FORWARD P&L <span class="metric metric-bad">{total_pnl:+.1f}%</span><br><br>
                 <strong>But there's a signal buried in the noise:</strong>
-                SELL picks hit <span class="metric metric-good">{sell_wr:.0f}% WR</span> ({sell["w"]}W/{sell["l"]}L)
-                while BUY picks were <span class="metric metric-bad">{buy_wr:.0f}%</span> ({buy["w"]}W/{buy["l"]}L).
+                SELL forward picks hit <span class="metric metric-good">{sell_wr:.0f}% WR</span> ({sell["w"]}W/{sell["l"]}L)
+                while BUY forward picks were <span class="metric metric-bad">{buy_wr:.0f}%</span> ({buy["w"]}W/{buy["l"]}L).
                 This means the model CAN detect patterns — it was just BUY-biased in a bearish market.<br>
-                <em style="font-size:0.85rem">This dashboard exists because we believe in radical transparency. Every loss is documented. Every fix is tracked.</em>
+                <em style="font-size:0.85rem">All metrics on this page are clearly labeled as FORWARD (live) or BACKTEST (historical). No ambiguity.</em>
             </p>
         </div>
 
-        <!-- Stats Grid -->
+        <!-- Stats Grid — ALL FORWARD METRICS -->
         <div class="stats-grid">
             <div class="stat-card">
                 <div class="stat-val stat-purple">{len(active)}</div>
-                <div class="stat-label">Active Picks</div>
+                <div class="stat-label">Active Forward Picks</div>
             </div>
             <div class="stat-card">
                 <div class="stat-val stat-blue">{total_picks}</div>
-                <div class="stat-label">Completed v1.2</div>
+                <div class="stat-label">Closed Forward Picks (v1.2)</div>
             </div>
             <div class="stat-card">
                 <div class="stat-val {'stat-green' if wr > 50 else 'stat-red'}">{wr:.1f}%</div>
-                <div class="stat-label">Win Rate</div>
+                <div class="stat-label">Forward Win Rate</div>
             </div>
             <div class="stat-card">
                 <div class="stat-val {'stat-green' if sharpe > 0 else 'stat-red'}">{sharpe:.2f}</div>
-                <div class="stat-label">Sharpe Ratio</div>
+                <div class="stat-label">Forward Sharpe</div>
             </div>
             <div class="stat-card">
                 <div class="stat-val {'stat-green' if total_pnl > 0 else 'stat-red'}">{total_pnl:+.1f}%</div>
-                <div class="stat-label">Total P&L</div>
+                <div class="stat-label">Forward P&amp;L</div>
             </div>
             <div class="stat-card">
                 <div class="stat-val {'stat-green' if pf > 1 else 'stat-red'}">{pf:.2f}</div>
-                <div class="stat-label">Profit Factor</div>
+                <div class="stat-label">Forward Profit Factor</div>
             </div>
         </div>
 
-        <!-- BUY vs SELL Direction Analysis -->
+        <!-- BUY vs SELL Direction Analysis — FORWARD PICKS -->
         <div class="section">
-            <h2>📊 Direction Analysis — Where the Signal Is</h2>
+            <h2>📊 Forward-Pick Direction Analysis — Where the Signal Is</h2>
+            <p style="color:var(--text-dim);margin-bottom:1rem;font-size:0.85rem">All metrics below are from <strong>FORWARD picks</strong> (real live predictions), not backtests.</p>
             <div class="dir-comparison">
                 <div class="dir-card" style="border-color:rgba(239,68,68,0.3)">
-                    <h3 style="color:var(--red)">BUY Picks</h3>
+                    <h3 style="color:var(--red)">BUY Forward Picks</h3>
                     <div class="big-wr" style="color:var(--red)">{buy_wr:.0f}%</div>
-                    <p style="color:var(--text-dim)">{buy["w"]}W / {buy["l"]}L · {buy_total} total · P&L: {buy["pnl"]:+.1f}%</p>
+                    <p style="color:var(--text-dim)">{buy["w"]}W / {buy["l"]}L · {buy_total} forward picks · Forward P&L: {buy["pnl"]:+.1f}%</p>
                     <p style="color:var(--red);font-size:0.85rem;margin-top:0.5rem">
                         ❌ Model was BUY-biased in a falling market<br>
                         Fix: BTC regime filter + EMA trend alignment
                     </p>
                 </div>
                 <div class="dir-card" style="border-color:rgba(34,197,94,0.3)">
-                    <h3 style="color:var(--green)">SELL Picks</h3>
+                    <h3 style="color:var(--green)">SELL Forward Picks</h3>
                     <div class="big-wr" style="color:var(--green)">{sell_wr:.0f}%</div>
-                    <p style="color:var(--text-dim)">{sell["w"]}W / {sell["l"]}L · {sell_total} total · P&L: {sell["pnl"]:+.1f}%</p>
+                    <p style="color:var(--text-dim)">{sell["w"]}W / {sell["l"]}L · {sell_total} forward picks · Forward P&L: {sell["pnl"]:+.1f}%</p>
                     <p style="color:var(--green);font-size:0.85rem;margin-top:0.5rem">
                         ✅ SELL signals show the model CAN work<br>
                         If regime-aware, overall WR improves dramatically
@@ -764,34 +765,35 @@ def generate_html():
             </div>
         </div>
 
-        <!-- Forward vs Simpleton Comparison -->
+        <!-- Forward vs Backtest Comparison -->
         <div class="section">
-            <h2>🏆 Forward Results vs Simpleton Signals v0.07</h2>
+            <h2>🏆 FORWARD Results vs BACKTEST Baseline</h2>
+            <p style="color:var(--text-dim);margin-bottom:1rem;font-size:0.85rem"><strong>FORWARD</strong> = real live predictions tracked from entry to exit. <strong>BACKTEST</strong> = simulated results on historical data.</p>
             <div class="comparison">
-                <div class="comp-card">
-                    <h3 style="color:var(--purple)">Our Forward Results (LIVE)</h3>
-                    <div class="comp-row"><span class="comp-label">Win Rate</span><span>{wr:.1f}%</span></div>
-                    <div class="comp-row"><span class="comp-label">Sharpe Ratio</span><span>{sharpe:.3f}</span></div>
-                    <div class="comp-row"><span class="comp-label">Profit Factor</span><span>{pf:.2f}</span></div>
-                    <div class="comp-row"><span class="comp-label">Total P&L</span><span>{total_pnl:+.1f}%</span></div>
-                    <div class="comp-row"><span class="comp-label">TP Hits</span><span>{tp_hits}</span></div>
-                    <div class="comp-row"><span class="comp-label">SL Hits</span><span>{sl_hits}</span></div>
+                <div class="comp-card" style="border-color:rgba(139,92,246,0.3)">
+                    <h3 style="color:var(--purple)">📡 Our FORWARD Results (LIVE)</h3>
+                    <div class="comp-row"><span class="comp-label">Forward Win Rate</span><span>{wr:.1f}%</span></div>
+                    <div class="comp-row"><span class="comp-label">Forward Sharpe</span><span>{sharpe:.3f}</span></div>
+                    <div class="comp-row"><span class="comp-label">Forward Profit Factor</span><span>{pf:.2f}</span></div>
+                    <div class="comp-row"><span class="comp-label">Forward P&amp;L</span><span>{total_pnl:+.1f}%</span></div>
+                    <div class="comp-row"><span class="comp-label">Forward TP Hits</span><span>{tp_hits}</span></div>
+                    <div class="comp-row"><span class="comp-label">Forward SL Hits</span><span>{sl_hits}</span></div>
                 </div>
-                <div class="comp-card">
-                    <h3 style="color:var(--amber)">Simpleton Signals v0.07 (Baseline)</h3>
-                    <div class="comp-row"><span class="comp-label">Win Rate</span><span>51.3%</span></div>
-                    <div class="comp-row"><span class="comp-label">Sharpe Ratio</span><span>0.567</span></div>
-                    <div class="comp-row"><span class="comp-label">Profit Factor</span><span>1.09</span></div>
-                    <div class="comp-row"><span class="comp-label">Max Drawdown</span><span>-34.1%</span></div>
-                    <div class="comp-row"><span class="comp-label">Status</span><span>Pine Script Indicator</span></div>
-                    <div class="comp-row"><span class="comp-label">Note</span><span>Need 50+ picks to compare fairly</span></div>
+                <div class="comp-card" style="border-color:rgba(245,158,11,0.3)">
+                    <h3 style="color:var(--amber)">📊 Simpleton Signals v0.07 (BACKTEST Baseline)</h3>
+                    <div class="comp-row"><span class="comp-label">Backtest Win Rate</span><span>51.3%</span></div>
+                    <div class="comp-row"><span class="comp-label">Backtest Sharpe</span><span>0.567</span></div>
+                    <div class="comp-row"><span class="comp-label">Backtest Profit Factor</span><span>1.09</span></div>
+                    <div class="comp-row"><span class="comp-label">Backtest Max Drawdown</span><span>-34.1%</span></div>
+                    <div class="comp-row"><span class="comp-label">Data Source</span><span>Pine Script Backtest (Historical)</span></div>
+                    <div class="comp-row"><span class="comp-label">Note</span><span>Backtests exaggerate — need 50+ forward picks to compare</span></div>
                 </div>
             </div>
         </div>
 
-        <!-- Closed Picks History -->
+        <!-- Closed Forward Picks History -->
         <div class="section">
-            <h2>📋 All Closed Picks — v1.2 Archive ({len(all_closed)} picks)</h2>
+            <h2>📋 All Closed FORWARD Picks — v1.2 Archive ({len(all_closed)} picks)</h2>
             <div class="table-wrap">
                 <table>
                     <thead>

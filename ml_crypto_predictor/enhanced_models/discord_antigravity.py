@@ -117,8 +117,8 @@ def build_live_picks_embed(now, active_picks, forward_stats, training_summary):
 
     perf_text = (
         f"⚠️ **Model NOT profitable yet** ({version})\n"
-        f"WR: **{fwd_wr:.1f}%** | Sharpe: **{fwd_sharpe:.2f}** | PF: **{fwd_pf:.2f}** | P&L: **{fwd_pnl:+.1f}%**\n"
-        f"BUY WR: {buy_wr:.0f}% ({buy_wins}W/{buy_total-buy_wins}L) | SELL WR: {sell_wr:.0f}% ({sell_wins}W/{sell_total-sell_wins}L)\n"
+        f"FORWARD WR: **{fwd_wr:.1f}%** | FORWARD Sharpe: **{fwd_sharpe:.2f}** | FORWARD PF: **{fwd_pf:.2f}** | FORWARD P&L: **{fwd_pnl:+.1f}%**\n"
+        f"FORWARD BUY WR: {buy_wr:.0f}% ({buy_wins}W/{buy_total-buy_wins}L) | FORWARD SELL WR: {sell_wr:.0f}% ({sell_wins}W/{sell_total-sell_wins}L)\n"
         f"📊 [Forensic Analysis Dashboard](https://findtorontoevents.ca/crypto_roocode/live-picks.html)\n"
         f"*6 root causes identified. All fixes deployed. Paper trading only.*"
     )
@@ -154,7 +154,7 @@ def build_live_picks_embed(now, active_picks, forward_stats, training_summary):
             },
         ],
         "footer": {
-            "text": f"ANTIGRAVITY-CLAUDEOPUS {version} | {fwd_wr:.0f}% WR ({fwd_picks} picks) | NOT FINANCIAL ADVICE",
+            "text": f"ANTIGRAVITY-CLAUDEOPUS {version} | FORWARD: {fwd_wr:.0f}% WR ({fwd_picks} forward picks) | NOT FINANCIAL ADVICE",
         },
     }
     return embed
@@ -174,14 +174,14 @@ def build_forward_vs_backtest_embed(now, forward_stats, ab_report):
     if forward_stats and forward_stats.get("total_picks", 0) > 0:
         fs = forward_stats
         forward_text = (
-            f"**Forward Picks (REAL):**\n"
+            f"**FORWARD Picks (REAL — not backtested):**\n"
             f"Total: {fs['total_picks']} | W:{fs['wins']} L:{fs['losses']}\n"
-            f"Win Rate: **{fs['win_rate']}%**\n"
-            f"Sharpe: **{fs['sharpe_ratio']}**\n"
-            f"Profit Factor: **{fs['profit_factor']}**\n"
-            f"Max Drawdown: **{fs['max_drawdown_pct']}%**\n"
-            f"Total P&L: **{fs['total_pnl_pct']:+.1f}%**\n"
-            f"TP Hits: {fs['tp_hits']} | SL Hits: {fs['sl_hits']} | Expired: {fs['expired']}"
+            f"FORWARD Win Rate: **{fs['win_rate']}%**\n"
+            f"FORWARD Sharpe: **{fs['sharpe_ratio']}**\n"
+            f"FORWARD Profit Factor: **{fs['profit_factor']}**\n"
+            f"FORWARD Max Drawdown: **{fs['max_drawdown_pct']}%**\n"
+            f"FORWARD P&L: **{fs['total_pnl_pct']:+.1f}%**\n"
+            f"Forward TP Hits: {fs['tp_hits']} | SL Hits: {fs['sl_hits']} | Expired: {fs['expired']}"
         )
 
         # Comparison — compute directly from numbers, don't rely on stored booleans
@@ -191,19 +191,19 @@ def build_forward_vs_backtest_embed(now, forward_stats, ab_report):
         our_pf = float(fs.get("profit_factor", 0))
 
         if our_sharpe > simpleton["sharpe"]:
-            markers.append("\U00002705 Sharpe BEATS Simpleton")
+            markers.append("\U00002705 FORWARD Sharpe BEATS BACKTEST Simpleton")
         else:
-            markers.append(f"\U0000274c Sharpe {our_sharpe:.3f} vs Simpleton {simpleton['sharpe']}")
+            markers.append(f"\U0000274c FORWARD Sharpe {our_sharpe:.3f} vs BACKTEST Simpleton {simpleton['sharpe']}")
 
         if our_wr > simpleton["win_rate"]:
-            markers.append("\U00002705 Win Rate BEATS Simpleton")
+            markers.append("\U00002705 FORWARD Win Rate BEATS BACKTEST Simpleton")
         else:
-            markers.append(f"\U0000274c WR {our_wr}% vs Simpleton {simpleton['win_rate']}%")
+            markers.append(f"\U0000274c FORWARD WR {our_wr}% vs BACKTEST Simpleton {simpleton['win_rate']}%")
 
         if our_pf > simpleton["pf"]:
-            markers.append("\U00002705 Profit Factor BEATS Simpleton")
+            markers.append("\U00002705 FORWARD Profit Factor BEATS BACKTEST Simpleton")
         else:
-            markers.append(f"\U0000274c PF {our_pf} vs Simpleton {simpleton['pf']}")
+            markers.append(f"\U0000274c FORWARD PF {our_pf} vs BACKTEST Simpleton {simpleton['pf']}")
 
         comparison_text = "\n".join(markers)
     else:
@@ -231,13 +231,13 @@ def build_forward_vs_backtest_embed(now, forward_stats, ab_report):
         above60 = sum(1 for a in aucs if a > 0.60)
 
         backtest_text = (
-            f"**Backtest Results (Historical):**\n"
+            f"**BACKTEST Results (Historical simulation):**\n"
             f"Total models: {total_exp * 4} across {total_exp} pair/TF combos\n"
-            f"Avg AUC: {avg_auc:.4f} | AUC>0.60: {above60}/{len(aucs)}\n"
-            f"Positive Sharpe models: {len(pos_sharpes)}\n"
+            f"BACKTEST Avg AUC: {avg_auc:.4f} | AUC>0.60: {above60}/{len(aucs)}\n"
+            f"BACKTEST Positive Sharpe models: {len(pos_sharpes)}\n"
             f"Champion: {variant_wins}\n\n"
-            f"**Key:** Backtest = past data. Forward = live data.\n"
-            f"Typically forward = 60-80% of backtest due to slippage + regime shifts."
+            f"**Key:** BACKTEST = past data only. FORWARD = real live data.\n"
+            f"Typically FORWARD = 60-80% of BACKTEST due to slippage + regime shifts."
         )
     else:
         backtest_text = "No backtest data available."
@@ -264,10 +264,10 @@ def build_forward_vs_backtest_embed(now, forward_stats, ab_report):
             {
                 "name": f"\U0001f3c6 vs Simpleton Signals v0.07",
                 "value": _trunc(
-                    f"**Simpleton Baseline:**\n"
-                    f"Sharpe: {simpleton['sharpe']} | WR: {simpleton['win_rate']}% | "
-                    f"PF: {simpleton['pf']} | MaxDD: {simpleton['max_dd']}%\n\n"
-                    f"**Our Status:**\n{comparison_text}"
+                    f"**Simpleton BACKTEST Baseline:**\n"
+                    f"BACKTEST Sharpe: {simpleton['sharpe']} | BACKTEST WR: {simpleton['win_rate']}% | "
+                    f"BACKTEST PF: {simpleton['pf']} | BACKTEST MaxDD: {simpleton['max_dd']}%\n\n"
+                    f"**Our FORWARD Status:**\n{comparison_text}"
                 ),
                 "inline": False,
             },
