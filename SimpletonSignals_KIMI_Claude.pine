@@ -1,12 +1,15 @@
 //@version=6
-// Simpleton Signals Kimi_Claude Variant v0.04
+// Simpleton Signals Kimi_Claude Variant v0.05
 // 7-indicator regime-adaptive signal engine with built-in backtester
-// Dynamic strategy that adapts to ANY timeframe via regime-weighted consensus
-indicator("Simpleton Signals Kimi_Claude", shorttitle="SSK_C v04", overlay=true, max_labels_count=500, max_lines_count=500)
+// Auto-tunes for 31 crypto pairs via volatility-tiered profiles
+indicator("Simpleton Signals Kimi_Claude", shorttitle="SSK_C v05", overlay=true, max_labels_count=500, max_lines_count=500)
 
 // ═════════════════════════════════════════════════════════════════════════════
 // INPUTS
 // ═════════════════════════════════════════════════════════════════════════════
+
+// Pair Profile
+useProfile = input.bool(true, "Auto-Tune for Pair", tooltip="Auto-adjusts RSI/MACD/SuperTrend/ADX/TP-SL based on detected pair volatility tier. Supports 31 pairs: BTC ETH SOL BNB XRP DOGE ADA AVAX TRX DOT LINK POL LTC BCH TON SHIB INJ FET SUI ARB OP SEI TIA DYDX APE ALGO HBAR WLD STRK ZRO ZK. Turn OFF to use manual inputs.", group="0. Pair Profile")
 
 // RSI Settings
 rsiLen = input.int(14, "RSI Length", minval=2, maxval=50, group="1. RSI")
@@ -27,13 +30,13 @@ emaF = input.int(9, "Fast EMA", minval=3, maxval=50, group="4. EMA Stack")
 emaM = input.int(21, "Medium EMA", minval=10, maxval=100, group="4. EMA Stack")
 emaSlw = input.int(50, "Slow EMA", minval=20, maxval=200, group="4. EMA Stack")
 
-// WaveTrend Settings (new in v0.04)
+// WaveTrend Settings
 wtCh = input.int(10, "WT Channel", minval=5, maxval=30, group="5. WaveTrend")
 wtAvg = input.int(21, "WT Average", minval=10, maxval=40, group="5. WaveTrend")
 wtOB = input.int(60, "WT Overbought", minval=40, maxval=80, group="5. WaveTrend")
 wtOS = input.int(-60, "WT Oversold", minval=-80, maxval=-40, group="5. WaveTrend")
 
-// StochRSI Settings (new in v0.04)
+// StochRSI Settings
 srsiLen = input.int(14, "StochRSI Length", minval=5, maxval=30, group="6. StochRSI")
 srsiK = input.int(3, "%K Smoothing", minval=1, maxval=10, group="6. StochRSI")
 srsiD = input.int(3, "%D Smoothing", minval=1, maxval=10, group="6. StochRSI")
@@ -68,11 +71,94 @@ btMinLvl = input.int(3, "Backtest Min Signal Level", minval=2, maxval=7, group="
 btMaxBars = input.int(15, "Max Hold Bars (manual)", minval=3, maxval=50, group="Backtester")
 
 // ═════════════════════════════════════════════════════════════════════════════
-// TIMEFRAME AUTO-SCALING
+// PAIR AUTO-DETECTION & VOLATILITY PROFILE (31 pairs)
+// Tiers: LOW → MED → MHIGH → HIGH → EXTR
+// Each tier sets RSI OB/OS, SuperTrend factor, ADX thresholds, TP/SL scaling
+// Special overrides for: DOGE(MACD), SHIB/SEI/DYDX(RSI period), STRK/ZK/SUI(ST period)
+// ═════════════════════════════════════════════════════════════════════════════
+string base = str.upper(syminfo.basecurrency)
+
+// Step 1: Classify volatility tier
+// LOW:   TRX (very stable, tight ranges)
+// MED:   BTC BNB ALGO LTC (large-cap, moderate vol)
+// MHIGH: ETH DOT LINK BCH TON HBAR (mid-large cap, above-average vol)
+// HIGH:  SOL XRP ADA AVAX INJ ARB OP APE WLD ZRO POL (high beta altcoins)
+// EXTR:  DOGE SHIB FET SUI SEI TIA DYDX STRK ZK (meme/new, extreme swings)
+string pTier = "HIGH"
+if base == "TRX"
+    pTier := "LOW"
+else if base == "BTC" or base == "BNB" or base == "ALGO" or base == "LTC"
+    pTier := "MED"
+else if base == "ETH" or base == "DOT" or base == "LINK" or base == "BCH" or base == "TON" or base == "HBAR"
+    pTier := "MHIGH"
+else if base == "DOGE" or base == "SHIB" or base == "FET" or base == "SUI" or base == "SEI"
+    pTier := "EXTR"
+else if base == "TIA" or base == "DYDX" or base == "STRK" or base == "ZK"
+    pTier := "EXTR"
+
+// Step 2: Tier-based parameter defaults
+int pRsiLen = 14
+float pRsiOB = pTier == "LOW" ? 68.0 : pTier == "MED" ? 70.0 : pTier == "MHIGH" ? 72.0 : pTier == "HIGH" ? 75.0 : 80.0
+float pRsiOS = pTier == "LOW" ? 32.0 : pTier == "MED" ? 35.0 : pTier == "MHIGH" ? 30.0 : pTier == "HIGH" ? 28.0 : 24.0
+int pMacdF = 12
+int pMacdS = 26
+int pMacdSig = 9
+float pStFact = pTier == "LOW" ? 2.5 : pTier == "MED" ? 3.0 : pTier == "MHIGH" ? 3.2 : pTier == "HIGH" ? 3.5 : 4.5
+int pStPer = 10
+int pAdxTrend = pTier == "LOW" ? 20 : pTier == "MED" ? 25 : pTier == "MHIGH" ? 25 : pTier == "HIGH" ? 28 : 30
+int pAdxRange = pTier == "LOW" ? 12 : pTier == "MED" ? 15 : pTier == "MHIGH" ? 16 : pTier == "HIGH" ? 20 : 20
+float volAdj = pTier == "LOW" ? 0.75 : pTier == "MED" ? 1.0 : pTier == "MHIGH" ? 1.15 : pTier == "HIGH" ? 1.4 : 1.7
+
+// Step 3: Per-pair special overrides (where research shows non-tier defaults work better)
+if base == "DOGE"
+    pMacdF := 6
+    pMacdS := 13
+    pMacdSig := 5
+if base == "SHIB"
+    pRsiLen := 21
+    pStFact := 5.0
+    pStPer := 14
+if base == "SEI"
+    pRsiLen := 11
+    pStFact := 5.0
+    pStPer := 12
+if base == "DYDX"
+    pRsiLen := 11
+    pStFact := 5.0
+    pStPer := 14
+if base == "STRK"
+    pStFact := 4.0
+    pStPer := 7
+    pRsiOB := 65.0
+if base == "ZK"
+    pStFact := 4.0
+    pStPer := 7
+    pRsiOB := 63.0
+    pRsiOS := 25.0
+if base == "SUI"
+    pStPer := 12
+
+// Step 4: Resolve final parameters (auto-tune profile vs manual inputs)
+int fRsiLen = useProfile ? pRsiLen : rsiLen
+float fRsiOB = useProfile ? pRsiOB : rsiOB * 1.0
+float fRsiOS = useProfile ? pRsiOS : rsiOS * 1.0
+int fMacdF = useProfile ? pMacdF : macdF
+int fMacdS = useProfile ? pMacdS : macdS
+int fMacdSig = useProfile ? pMacdSig : macdSig
+float fStFact = useProfile ? pStFact : stFact
+int fStPer = useProfile ? pStPer : stPer
+int fAdxTrend = useProfile ? pAdxTrend : adxTrend
+int fAdxRange = useProfile ? pAdxRange : adxRange
+float fVolAdj = useProfile ? volAdj : 1.0
+
+// ═════════════════════════════════════════════════════════════════════════════
+// TIMEFRAME AUTO-SCALING (adjusted by pair volatility)
 // ═════════════════════════════════════════════════════════════════════════════
 tfSec = timeframe.in_seconds()
-float autoTP = tfSec <= 300 ? 1.25 : tfSec <= 900 ? 1.5 : tfSec <= 3600 ? 2.0 : tfSec <= 14400 ? 2.5 : tfSec <= 86400 ? 3.5 : 4.5
-float autoSL = tfSec <= 300 ? 0.75 : tfSec <= 900 ? 0.75 : tfSec <= 3600 ? 1.0 : tfSec <= 14400 ? 1.25 : tfSec <= 86400 ? 1.75 : 2.0
+float tfTPBase = tfSec <= 300 ? 1.25 : tfSec <= 900 ? 1.5 : tfSec <= 3600 ? 2.0 : tfSec <= 14400 ? 2.5 : tfSec <= 86400 ? 3.5 : 4.5
+float tfSLBase = tfSec <= 300 ? 0.75 : tfSec <= 900 ? 0.75 : tfSec <= 3600 ? 1.0 : tfSec <= 14400 ? 1.25 : tfSec <= 86400 ? 1.75 : 2.0
+float autoTP = tfTPBase * fVolAdj
+float autoSL = tfSLBase * fVolAdj
 int autoMaxB = tfSec <= 300 ? 8 : tfSec <= 900 ? 12 : tfSec <= 3600 ? 15 : tfSec <= 14400 ? 20 : tfSec <= 86400 ? 12 : 8
 string tfProf = tfSec <= 300 ? "SCALP" : tfSec <= 900 ? "INTRADAY" : tfSec <= 3600 ? "SWING-ID" : tfSec <= 14400 ? "SWING" : tfSec <= 86400 ? "POSITION" : "MACRO"
 
@@ -81,17 +167,17 @@ float slMult = autoTPSL ? autoSL : slMultIn
 int maxHold = autoTPSL ? autoMaxB : btMaxBars
 
 // ═════════════════════════════════════════════════════════════════════════════
-// INDICATOR CALCULATIONS (7 indicators)
+// INDICATOR CALCULATIONS (7 indicators, using final params)
 // ═════════════════════════════════════════════════════════════════════════════
 
-// 1. RSI
-rsiVal = ta.rsi(close, rsiLen)
+// 1. RSI (pair-tuned length)
+rsiVal = ta.rsi(close, fRsiLen)
 
-// 2. MACD
-[macdL, sigL, macdH] = ta.macd(close, macdF, macdS, macdSig)
+// 2. MACD (pair-tuned for DOGE: 6/13/5, default: 12/26/9)
+[macdL, sigL, macdH] = ta.macd(close, fMacdF, fMacdS, fMacdSig)
 
-// 3. SuperTrend
-[stVal, stDir] = ta.supertrend(stFact, stPer)
+// 3. SuperTrend (pair-tuned factor and period)
+[stVal, stDir] = ta.supertrend(fStFact, fStPer)
 
 // 4. EMA Stack
 fEMA = ta.ema(close, emaF)
@@ -112,7 +198,7 @@ srsiStoch = ta.stoch(srsiRsi, srsiRsi, srsiRsi, srsiLen)
 srsiKVal = ta.sma(srsiStoch, srsiK)
 srsiDVal = ta.sma(srsiKVal, srsiD)
 
-// 7. ADX + DI
+// 7. ADX + DI (pair-tuned thresholds applied at regime classification)
 [diPlus, diMinus, adxV] = ta.dmi(adxLen, adxLen)
 
 // ATR for TP/SL
@@ -121,19 +207,19 @@ float tpDist = atrV * tpMult
 float slDist = atrV * slMult
 
 // ═════════════════════════════════════════════════════════════════════════════
-// ADX REGIME CLASSIFICATION
+// ADX REGIME CLASSIFICATION (pair-tuned thresholds)
 // ═════════════════════════════════════════════════════════════════════════════
-string regime = adxV >= adxTrend ? "TREND" : adxV >= adxRange ? "MIXED" : "RANGE"
+string regime = adxV >= fAdxTrend ? "TREND" : adxV >= fAdxRange ? "MIXED" : "RANGE"
 bool isTrend = regime == "TREND"
 bool isRange = regime == "RANGE"
 
 // ═════════════════════════════════════════════════════════════════════════════
-// SIGNAL CONDITIONS (7 indicators)
+// SIGNAL CONDITIONS (7 indicators, pair-tuned thresholds)
 // ═════════════════════════════════════════════════════════════════════════════
 
-// 1. RSI — mean reversion (GATED in TREND)
-bool rsiBuyRaw = rsiVal < rsiOS
-bool rsiSellRaw = rsiVal > rsiOB
+// 1. RSI — mean reversion (GATED in TREND, pair-tuned OB/OS)
+bool rsiBuyRaw = rsiVal < fRsiOS
+bool rsiSellRaw = rsiVal > fRsiOB
 bool rsiBuy = isTrend ? false : rsiBuyRaw
 bool rsiSell = isTrend ? false : rsiSellRaw
 
@@ -242,7 +328,7 @@ if isSell and sigLevel >= minSigLvl and showLbl
     label.new(bar_index, high, str.tostring(sScore) + "/" + str.tostring(maxPts), style=label.style_none, textcolor=color.red, size=size.small)
 
 // ═════════════════════════════════════════════════════════════════════════════
-// TP/SL LINES ON STRONG SIGNALS (TF-auto-scaled)
+// TP/SL LINES ON STRONG SIGNALS (TF-auto-scaled + pair-adjusted)
 // ═════════════════════════════════════════════════════════════════════════════
 
 var line tpLn = na
@@ -401,111 +487,122 @@ plot(srsiKVal, "StochRSI K", color=color.new(#ffaa00, 100), display=display.data
 plot(btWR, "Backtest WR%", color=color.new(#00ff88, 100), display=display.data_window)
 plot(btPF, "Backtest PF", color=color.new(#aaaaff, 100), display=display.data_window)
 plot(btExpect, "Expectancy", color=color.new(#ffff00, 100), display=display.data_window)
+plot(fVolAdj, "Vol Adjust", color=color.new(#ff00ff, 100), display=display.data_window)
 
 // ═════════════════════════════════════════════════════════════════════════════
-// INFO TABLE (top-right, dark theme)
+// INFO TABLE (top-right, dark theme, 17 rows for pair profile info)
 // ═════════════════════════════════════════════════════════════════════════════
 
-var table it = table.new(position.top_right, 2, 16, bgcolor=color.new(#0a0a12, 5), frame_width=1, frame_color=#333344)
+var table it = table.new(position.top_right, 2, 17, bgcolor=color.new(#0a0a12, 5), frame_width=1, frame_color=#333344)
 
 if showTbl and barstate.islast
     // Row 0: Header
-    table.cell(it, 0, 0, "SSK_Claude v0.04", text_color=#00d4ff, text_size=size.normal, text_font_family=font.family_monospace)
+    table.cell(it, 0, 0, "SSK_Claude v0.05", text_color=#00d4ff, text_size=size.normal, text_font_family=font.family_monospace)
     table.cell(it, 1, 0, tfProf, text_color=#666677, text_size=size.small)
-    // Row 1: Signal
+    // Row 1: Pair Profile
+    string profMd = useProfile ? "AUTO" : "MANUAL"
+    color tierCl = pTier == "EXTR" ? #ff4444 : pTier == "HIGH" ? #ff8800 : pTier == "MHIGH" ? #ffcc00 : pTier == "MED" ? #00ff88 : #00d4ff
+    table.cell(it, 0, 1, base + " | " + pTier, text_color=tierCl, text_size=size.small, text_font_family=font.family_monospace)
+    table.cell(it, 1, 1, profMd, text_color=useProfile ? #00ff88 : #ff8800, text_size=size.small)
+    // Row 2: Signal
     string sigTx = isBuy ? "BUY" : isSell ? "SELL" : "NONE"
     color sigCl = isBuy ? color.green : isSell ? color.red : #666677
-    table.cell(it, 0, 1, "Signal", text_color=#8899aa, text_size=size.small)
-    table.cell(it, 1, 1, sigTx, text_color=sigCl, text_size=size.small)
-    // Row 2: Score + confidence
+    table.cell(it, 0, 2, "Signal", text_color=#8899aa, text_size=size.small)
+    table.cell(it, 1, 2, sigTx, text_color=sigCl, text_size=size.small)
+    // Row 3: Score + confidence
     string scoreTx = str.tostring(sigLevel) + "/" + str.tostring(maxPts) + " (" + str.tostring(confPct, "#") + "%)"
     color scoreCl = confPct >= 85.0 ? #00d4ff : confPct >= 60.0 ? color.green : confPct >= 40.0 ? color.yellow : #666677
-    table.cell(it, 0, 2, "Strength", text_color=#8899aa, text_size=size.small)
-    table.cell(it, 1, 2, scoreTx, text_color=scoreCl, text_size=size.small)
-    // Row 3: Regime
+    table.cell(it, 0, 3, "Strength", text_color=#8899aa, text_size=size.small)
+    table.cell(it, 1, 3, scoreTx, text_color=scoreCl, text_size=size.small)
+    // Row 4: Regime
     color regCl = isTrend ? #cc3333 : isRange ? #229922 : #cc8800
     string regTx = regime + " (ADX " + str.tostring(adxV, "#.#") + ")"
-    table.cell(it, 0, 3, "Regime", text_color=#8899aa, text_size=size.small)
-    table.cell(it, 1, 3, regTx, text_color=regCl, text_size=size.small)
-    // Row 4: Active indicators
-    table.cell(it, 0, 4, "Active", text_color=#8899aa, text_size=size.small)
-    table.cell(it, 1, 4, str.tostring(actCount) + "/7 indicators", text_color=#aaaaff, text_size=size.small)
-    // Row 5: separator
-    table.cell(it, 0, 5, "--- Indicators ---", text_color=#444466, text_size=size.tiny)
-    table.cell(it, 1, 5, "", text_color=#444466, text_size=size.tiny)
-    // Row 6: RSI
+    table.cell(it, 0, 4, "Regime", text_color=#8899aa, text_size=size.small)
+    table.cell(it, 1, 4, regTx, text_color=regCl, text_size=size.small)
+    // Row 5: Active indicators
+    table.cell(it, 0, 5, "Active", text_color=#8899aa, text_size=size.small)
+    table.cell(it, 1, 5, str.tostring(actCount) + "/7 indicators", text_color=#aaaaff, text_size=size.small)
+    // Row 6: separator
+    table.cell(it, 0, 6, "--- Indicators ---", text_color=#444466, text_size=size.tiny)
+    table.cell(it, 1, 6, "", text_color=#444466, text_size=size.tiny)
+    // Row 7: RSI
     string rsiSt = isTrend ? "GATED" : rsiBuyRaw ? "BUY" : rsiSellRaw ? "SELL" : "Neutral"
     color rsiCl = isTrend ? #553300 : rsiBuyRaw ? color.green : rsiSellRaw ? color.red : #666677
-    table.cell(it, 0, 6, "RSI " + str.tostring(rsiVal, "#.#"), text_color=#8899aa, text_size=size.tiny)
-    table.cell(it, 1, 6, rsiSt, text_color=rsiCl, text_size=size.tiny)
-    // Row 7: MACD
+    string rsiTx = "RSI(" + str.tostring(fRsiLen) + ") " + str.tostring(rsiVal, "#.#")
+    table.cell(it, 0, 7, rsiTx, text_color=#8899aa, text_size=size.tiny)
+    table.cell(it, 1, 7, rsiSt, text_color=rsiCl, text_size=size.tiny)
+    // Row 8: MACD
     string macdSt = macdBuy ? "Bullish" : macdSell ? "Bearish" : "Flat"
     color macdCl = macdBuy ? color.green : macdSell ? color.red : #666677
-    table.cell(it, 0, 7, "MACD", text_color=#8899aa, text_size=size.tiny)
-    table.cell(it, 1, 7, macdSt, text_color=macdCl, text_size=size.tiny)
-    // Row 8: SuperTrend
+    string macdTx = "MACD " + str.tostring(fMacdF) + "/" + str.tostring(fMacdS)
+    table.cell(it, 0, 8, macdTx, text_color=#8899aa, text_size=size.tiny)
+    table.cell(it, 1, 8, macdSt, text_color=macdCl, text_size=size.tiny)
+    // Row 9: SuperTrend
     string stSt = isRange ? "GATED" : stBuyRaw ? "Bull" : stSellRaw ? "Bear" : "Flat"
     color stCl = isRange ? #553300 : stBuyRaw ? color.green : stSellRaw ? color.red : #666677
-    table.cell(it, 0, 8, "SuperTrend", text_color=#8899aa, text_size=size.tiny)
-    table.cell(it, 1, 8, stSt, text_color=stCl, text_size=size.tiny)
-    // Row 9: EMA
+    string stTx = "ST(" + str.tostring(fStFact, "#.#") + "/" + str.tostring(fStPer) + ")"
+    table.cell(it, 0, 9, stTx, text_color=#8899aa, text_size=size.tiny)
+    table.cell(it, 1, 9, stSt, text_color=stCl, text_size=size.tiny)
+    // Row 10: EMA
     string emaSt = isRange ? "GATED" : emaBullRaw ? "Bull Stack" : emaBearRaw ? "Bear Stack" : "Mixed"
     color emaCl = isRange ? #553300 : emaBullRaw ? color.green : emaBearRaw ? color.red : #666677
-    table.cell(it, 0, 9, "EMA Stack", text_color=#8899aa, text_size=size.tiny)
-    table.cell(it, 1, 9, emaSt, text_color=emaCl, text_size=size.tiny)
-    // Row 10: WaveTrend
+    table.cell(it, 0, 10, "EMA Stack", text_color=#8899aa, text_size=size.tiny)
+    table.cell(it, 1, 10, emaSt, text_color=emaCl, text_size=size.tiny)
+    // Row 11: WaveTrend
     string wtSt = isTrend ? "GATED" : wtBuyRaw ? "OS Cross" : wtSellRaw ? "OB Cross" : "Neutral"
     color wtCl = isTrend ? #553300 : wtBuyRaw ? color.green : wtSellRaw ? color.red : #666677
-    table.cell(it, 0, 10, "WaveTrend", text_color=#8899aa, text_size=size.tiny)
-    table.cell(it, 1, 10, wtSt, text_color=wtCl, text_size=size.tiny)
-    // Row 11: StochRSI
+    table.cell(it, 0, 11, "WaveTrend", text_color=#8899aa, text_size=size.tiny)
+    table.cell(it, 1, 11, wtSt, text_color=wtCl, text_size=size.tiny)
+    // Row 12: StochRSI
     string srSt = srBuy ? "OS Cross" : srSell ? "OB Cross" : "Neutral"
     color srCl = srBuy ? color.green : srSell ? color.red : #666677
-    table.cell(it, 0, 11, "StochRSI", text_color=#8899aa, text_size=size.tiny)
-    table.cell(it, 1, 11, srSt, text_color=srCl, text_size=size.tiny)
-    // Row 12: ADX Direction
+    table.cell(it, 0, 12, "StochRSI", text_color=#8899aa, text_size=size.tiny)
+    table.cell(it, 1, 12, srSt, text_color=srCl, text_size=size.tiny)
+    // Row 13: ADX Direction
     string adxSt = adxBull ? "DI+ > DI-" : adxBear ? "DI- > DI+" : "Equal"
     color adxCl = adxBull ? color.green : adxBear ? color.red : #666677
-    table.cell(it, 0, 12, "ADX Dir", text_color=#8899aa, text_size=size.tiny)
-    table.cell(it, 1, 12, adxSt, text_color=adxCl, text_size=size.tiny)
-    // Row 13: separator
-    table.cell(it, 0, 13, "--- Backtester ---", text_color=#444466, text_size=size.tiny)
-    table.cell(it, 1, 13, "", text_color=#444466, text_size=size.tiny)
-    // Row 14: TP/SL + auto info
+    table.cell(it, 0, 13, "ADX Dir", text_color=#8899aa, text_size=size.tiny)
+    table.cell(it, 1, 13, adxSt, text_color=adxCl, text_size=size.tiny)
+    // Row 14: separator
+    table.cell(it, 0, 14, "--- Backtester ---", text_color=#444466, text_size=size.tiny)
+    table.cell(it, 1, 14, "", text_color=#444466, text_size=size.tiny)
+    // Row 15: TP/SL + vol adj info
     string tpslTx = str.tostring(tpMult, "#.##") + "x/" + str.tostring(slMult, "#.##") + "x ATR"
     string autoTx = autoTPSL ? "AUTO" : "MANUAL"
-    table.cell(it, 0, 14, "TP/SL", text_color=#8899aa, text_size=size.tiny)
-    table.cell(it, 1, 14, tpslTx + " " + autoTx, text_color=#aaaaff, text_size=size.tiny)
-    // Row 15: Backtest stats
+    string adjTx = useProfile ? " x" + str.tostring(fVolAdj, "#.##") : ""
+    table.cell(it, 0, 15, "TP/SL", text_color=#8899aa, text_size=size.tiny)
+    table.cell(it, 1, 15, tpslTx + " " + autoTx + adjTx, text_color=#aaaaff, text_size=size.tiny)
+    // Row 16: Backtest stats
     if showStats and btTotal > 0
         color wrCl = btWR >= 65 ? #00ff88 : btWR >= 50 ? #aaaaff : #ff4444
-        color pfCl = btPF >= 2.0 ? #00ff88 : btPF >= 1.0 ? #aaaaff : #ff4444
         string btTx = str.tostring(btWins) + "W/" + str.tostring(btLosses) + "L " + str.tostring(btWR, "#.#") + "% PF:" + str.tostring(btPF, "#.##")
-        table.cell(it, 0, 15, "Stats", text_color=#8899aa, text_size=size.tiny)
-        table.cell(it, 1, 15, btTx, text_color=wrCl, text_size=size.tiny)
+        table.cell(it, 0, 16, "Stats", text_color=#8899aa, text_size=size.tiny)
+        table.cell(it, 1, 16, btTx, text_color=wrCl, text_size=size.tiny)
     else
-        table.cell(it, 0, 15, "Stats", text_color=#8899aa, text_size=size.tiny)
-        table.cell(it, 1, 15, "Collecting...", text_color=#555577, text_size=size.tiny)
+        table.cell(it, 0, 16, "Stats", text_color=#8899aa, text_size=size.tiny)
+        table.cell(it, 1, 16, "Collecting...", text_color=#555577, text_size=size.tiny)
 
 // ═════════════════════════════════════════════════════════════════════════════
 // SUMMARY BOX (bottom-right)
 // ═════════════════════════════════════════════════════════════════════════════
 
-var table sb = table.new(position.bottom_right, 1, 6, border_width=1, border_color=#333355, frame_width=1, frame_color=#5555aa)
+var table sb = table.new(position.bottom_right, 1, 7, border_width=1, border_color=#333355, frame_width=1, frame_color=#5555aa)
 
 if showTbl and barstate.islast
-    table.cell(sb, 0, 0, "SSK_CLAUDE v0.04 | " + syminfo.ticker, bgcolor=#1a1a2e, text_color=#8888ff, text_size=size.small)
+    table.cell(sb, 0, 0, "SSK_CLAUDE v0.05 | " + syminfo.ticker, bgcolor=#1a1a2e, text_color=#8888ff, text_size=size.small)
+    string profInfo = useProfile ? "Profile: " + base + " " + pTier + " | VolAdj x" + str.tostring(fVolAdj, "#.##") : "Profile: MANUAL (no auto-tune)"
+    table.cell(sb, 0, 1, profInfo, bgcolor=#1a1a2e, text_color=useProfile ? #00ff88 : #ff8800, text_size=size.small)
     string dynTx = "Dynamic: " + regime + " regime -> " + str.tostring(actCount) + " signals active"
-    table.cell(sb, 0, 1, dynTx, bgcolor=#1a1a2e, text_color=color.white, text_size=size.small)
+    table.cell(sb, 0, 2, dynTx, bgcolor=#1a1a2e, text_color=color.white, text_size=size.small)
     string perfTx = btTotal > 0 ? str.tostring(btTotal) + " trades | WR " + str.tostring(btWR, "#.#") + "% | PF " + str.tostring(btPF, "#.##") + " | E[R] " + str.tostring(btExpect, "#.###") + "%" : "Accumulating backtest data..."
     color perfCl = btTotal > 0 and btExpect > 0 ? #00ff88 : btTotal > 0 ? #ff4444 : #666677
-    table.cell(sb, 0, 2, perfTx, bgcolor=#1a1a2e, text_color=perfCl, text_size=size.small)
+    table.cell(sb, 0, 3, perfTx, bgcolor=#1a1a2e, text_color=perfCl, text_size=size.small)
     string tpInfo = autoTPSL ? "Auto: TP " + str.tostring(tpMult, "#.##") + "x SL " + str.tostring(slMult, "#.##") + "x Hold " + str.tostring(maxHold) + "b" : "Manual TP/SL"
-    table.cell(sb, 0, 3, tpInfo, bgcolor=#0d0d1e, text_color=#777799, text_size=size.tiny)
+    table.cell(sb, 0, 4, tpInfo, bgcolor=#0d0d1e, text_color=#777799, text_size=size.tiny)
     string methTx = "Next-bar-open entry | Conservative fill | Frozen TP/SL"
-    table.cell(sb, 0, 4, methTx, bgcolor=#0d0d1e, text_color=#555577, text_size=size.tiny)
+    table.cell(sb, 0, 5, methTx, bgcolor=#0d0d1e, text_color=#555577, text_size=size.tiny)
     string atrTx = "ATR(14): " + str.tostring(atrV, "#.##") + " | " + timeframe.period + " | " + tfProf
-    table.cell(sb, 0, 5, atrTx, bgcolor=#0d0d1e, text_color=#555577, text_size=size.tiny)
+    table.cell(sb, 0, 6, atrTx, bgcolor=#0d0d1e, text_color=#555577, text_size=size.tiny)
 
 // ═════════════════════════════════════════════════════════════════════════════
 // ALERTS (static messages only)

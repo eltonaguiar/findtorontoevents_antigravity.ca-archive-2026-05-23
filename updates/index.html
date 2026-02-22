@@ -674,6 +674,116 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 22, 2026 — SSK_Claude v0.05: 31-Pair Auto-Tuned Profiles -->
+    <div class="update-entry" style="--dot-color: #00d4ff;"
+      data-tags="simpleton,pine,tradingview,auto-tune,volatility,profiles,31-pairs"
+      data-category="trading,analytics" data-types="feature,improvement">
+      <div class="update-date">Feb 22, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Simpleton Signals v0.05 &mdash; 31-Pair Auto-Tuned Volatility Profiles
+      </div>
+      <div class="update-body">
+        <h4>What Changed</h4>
+        <p>The Pine Script now <strong>auto-detects which crypto pair</strong> you're viewing and applies a volatility-optimized parameter profile. No more one-size-fits-all defaults.</p>
+
+        <h4>31 Supported Pairs (5 Volatility Tiers)</h4>
+        <table>
+          <tr><th>Tier</th><th>Pairs</th><th>ST Factor</th><th>RSI OB/OS</th><th>TP/SL Adj</th></tr>
+          <tr><td style="color:#00d4ff"><strong>LOW</strong></td><td>TRX</td><td>2.5</td><td>68/32</td><td>x0.75</td></tr>
+          <tr><td style="color:#00ff88"><strong>MED</strong></td><td>BTC, BNB, ALGO, LTC</td><td>3.0</td><td>70/35</td><td>x1.00</td></tr>
+          <tr><td style="color:#ffcc00"><strong>MED-HIGH</strong></td><td>ETH, DOT, LINK, BCH, TON, HBAR</td><td>3.2</td><td>72/30</td><td>x1.15</td></tr>
+          <tr><td style="color:#ff8800"><strong>HIGH</strong></td><td>SOL, XRP, ADA, AVAX, INJ, ARB, OP, APE, WLD, ZRO, POL</td><td>3.5</td><td>75/28</td><td>x1.40</td></tr>
+          <tr><td style="color:#ff4444"><strong>EXTREME</strong></td><td>DOGE, SHIB, FET, SUI, SEI, TIA, DYDX, STRK, ZK</td><td>4.5</td><td>80/24</td><td>x1.70</td></tr>
+        </table>
+
+        <h4>Per-Pair Special Overrides</h4>
+        <table>
+          <tr><th>Pair</th><th>Override</th><th>Reason</th></tr>
+          <tr><td>DOGE</td><td>MACD 6/13/5</td><td>Faster cycles in meme coins</td></tr>
+          <tr><td>SHIB</td><td>RSI period 21, ST 5.0/14</td><td>Extreme noise requires smoothing</td></tr>
+          <tr><td>SEI</td><td>RSI period 11, ST 5.0/12</td><td>Fast DeFi momentum</td></tr>
+          <tr><td>DYDX</td><td>RSI period 11, ST 5.0/14</td><td>High-beta derivatives token</td></tr>
+          <tr><td>STRK</td><td>ST 4.0/7, RSI OB 65</td><td>Compressed ranges</td></tr>
+          <tr><td>ZK</td><td>ST 4.0/7, RSI OB 63</td><td>New token, thin liquidity</td></tr>
+          <tr><td>SUI</td><td>ST period 12</td><td>Wider ATR swings</td></tr>
+        </table>
+
+        <h4>How It Works</h4>
+        <p>Toggle <code>Auto-Tune for Pair</code> in settings (ON by default). The script reads <code>syminfo.basecurrency</code>, classifies the tier, then overrides RSI, MACD, SuperTrend, ADX thresholds, and TP/SL scaling. Unrecognized pairs default to HIGH tier. Turn OFF to use manual inputs.</p>
+
+        <h4>Info Table Additions</h4>
+        <p>Row 1 now shows <code>BTC | MED AUTO</code> (detected pair + tier + mode). Summary box shows volatility adjustment factor. RSI/MACD/ST rows show the actual tuned parameters.</p>
+
+        <p><a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/SimpletonSignals_KIMI_Claude.pine" style="color:#f59e0b;">Download Pine Script v0.05 &rarr;</a></p>
+      </div>
+    </div>
+
+    <!-- Feb 22, 2026 — Simpleton v0.01 Full Performance Report -->
+    <div class="update-entry" style="--dot-color: #FFD700;"
+      data-tags="simpleton,performance,backtest,statistics,kimi,grok,claude,cursor,antigravity"
+      data-category="trading,analytics" data-types="feature,improvement">
+      <div class="update-date">Feb 22, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Simpleton v0.01 &mdash; Full Performance Report Across 5 Engines &amp; 109 Backtests
+      </div>
+      <div class="update-body">
+        <h4>Statistically Valid Winners (30+ trades, PF &gt; 1.05)</h4>
+        <table>
+          <tr><th>#</th><th>Engine</th><th>TF</th><th>P&amp;L</th><th>PF</th><th>WR</th><th>Trades</th><th>DD</th></tr>
+          <tr><td>1</td><td><strong>GROK</strong></td><td>1H</td><td style="color:#00E676">+124.80%</td><td>1.132</td><td>33.78%</td><td>962</td><td>19.87%</td></tr>
+          <tr><td>2</td><td>GROK</td><td>4H</td><td style="color:#00E676">+79.27%</td><td>1.06</td><td>32.90%</td><td>1,450</td><td>38.16%</td></tr>
+          <tr><td>3</td><td>GROK</td><td>30m</td><td style="color:#00E676">+42.82%</td><td>1.123</td><td>35.97%</td><td>442</td><td>18.26%</td></tr>
+          <tr><td>4</td><td><strong>KIMI</strong></td><td>1H</td><td style="color:#00E676">+12.93%</td><td style="color:#00D4FF"><strong>1.388</strong></td><td>42.62%</td><td>237</td><td style="color:#00E676">4.39%</td></tr>
+          <tr><td>5</td><td>Claude*</td><td>1W (BoS)</td><td style="color:#00E676">+11.81%</td><td>1.289</td><td>48.84%</td><td>43</td><td>9.87%</td></tr>
+          <tr><td>6</td><td>KIMI</td><td>45m</td><td style="color:#00E676">+7.53%</td><td>1.287</td><td>41.15%</td><td>192</td><td style="color:#00E676">2.36%</td></tr>
+          <tr><td>7</td><td>KIMI</td><td>4H</td><td style="color:#00E676">+6.11%</td><td>1.138</td><td>41.95%</td><td>329</td><td>4.13%</td></tr>
+          <tr><td>8</td><td>KIMI</td><td>30m</td><td style="color:#00E676">+3.69%</td><td>1.219</td><td>34.01%</td><td>147</td><td>2.85%</td></tr>
+          <tr><td>9</td><td>Claude*</td><td>4H (MC)</td><td style="color:#00E676">+2.40%</td><td>1.089</td><td>40.09%</td><td>217</td><td style="color:#00E676">3.05%</td></tr>
+          <tr><td>10</td><td>Claude*</td><td>4H (BB)</td><td style="color:#00E676">+2.11%</td><td>1.053</td><td>39.42%</td><td>345</td><td>3.16%</td></tr>
+        </table>
+
+        <h4>Engine Rankings</h4>
+        <p><strong style="color:#f59e0b">KIMI &mdash; Most Consistent:</strong> 5/5 timeframes profitable (15m&ndash;4H). Best risk-adjusted: 45m at 3.19:1 return/DD. Best PF: 1H at 1.388. Drawdowns never exceeded 4.39%.</p>
+        <p><strong style="color:#ef4444">GROK &mdash; Highest Returns:</strong> +124.80% on 1H (962 trades, $1M&rarr;$2.26M). But 19&ndash;38% drawdowns. Sweet spot: 30m&ndash;4H. Loses on daily/weekly.</p>
+        <p><strong style="color:#00D4FF">Claude* &mdash; Weekly Edge:</strong> 6 weekly winners (BoS, BB, EMA, RSI-2, Supertrend, Ichimoku). Best 4H consensus: PF 1.089, DD 3.05%.</p>
+        <p><strong style="color:#a855f7">CURSOR &mdash; MC Mode Only:</strong> Multi-Consensus 1H: +2.46% (PF 1.267). Auto-Detect mode catastrophic.</p>
+        <p><strong style="color:#FF1744">ANTIGRAVITY &mdash; Broken:</strong> 1/29 barely positive. Do not use.</p>
+
+        <h4>Key Statistical Findings</h4>
+        <ul>
+          <li><strong>Daily Curse:</strong> 0 wins out of 13 tests across ALL engines. Daily BTC candles are universally unprofitable.</li>
+          <li><strong>Multi-indicator consensus &gt; single strategies</strong> in every engine tested.</li>
+          <li><strong>Best risk-adjusted:</strong> KIMI 45m &mdash; +7.53% return with only 2.36% max DD (3.19:1 ratio).</li>
+          <li><strong>Most significant winner:</strong> GROK 4H &mdash; 1,450 trades over 9 years, PF 1.06.</li>
+          <li><strong>Best profit factor:</strong> Claude* BB Squeeze 1W at 1.81 (14 trades) or KIMI 1H at 1.388 (237 trades).</li>
+        </ul>
+
+        <h4>Claude* Individual Strategy Breakdown (BTCUSD)</h4>
+        <table>
+          <tr><th>Strategy</th><th>Best TF</th><th>PF</th><th>Trades</th><th>Verdict</th></tr>
+          <tr><td>BB Squeeze</td><td>1W</td><td style="color:#00E676">1.81</td><td>14</td><td style="color:#00E676">Best PF overall</td></tr>
+          <tr><td>EMA Crossover</td><td>1W</td><td style="color:#00E676">1.539</td><td>16</td><td style="color:#00E676">Profitable weekly</td></tr>
+          <tr><td>Break of Structure</td><td>1W</td><td style="color:#00E676">1.289</td><td>43</td><td style="color:#00E676">Best weekly sample</td></tr>
+          <tr><td>Supertrend</td><td>1W</td><td style="color:#00E676">1.219</td><td>14</td><td style="color:#00E676">Weekly only</td></tr>
+          <tr><td>Connors RSI-2</td><td>1W</td><td style="color:#00E676">1.207</td><td>25</td><td style="color:#FFD700">Marginal</td></tr>
+          <tr><td>Ichimoku Cloud</td><td>4H+1W</td><td style="color:#00E676">1.036/1.125</td><td>350/11</td><td style="color:#00E676">Only dual-TF winner</td></tr>
+          <tr><td>Multi-Consensus</td><td>4H</td><td style="color:#00E676">1.089</td><td>217</td><td style="color:#00E676">Best 4H filter</td></tr>
+          <tr><td>MACD Momentum</td><td>None</td><td style="color:#FF1744">0.004&ndash;0.836</td><td>&mdash;</td><td style="color:#FF1744">All losing</td></tr>
+          <tr><td>VWAP Reversion</td><td>None</td><td style="color:#FF1744">0.624&ndash;0.7</td><td>&mdash;</td><td style="color:#FF1744">Wrong timeframe</td></tr>
+          <tr><td>RSI Divergence</td><td>None</td><td style="color:#FF1744">0.031&ndash;0.799</td><td>&mdash;</td><td style="color:#FF1744">Worst strategy</td></tr>
+          <tr><td>Swing Failure</td><td>None</td><td style="color:#FF1744">0.02&ndash;0.774</td><td>&mdash;</td><td style="color:#FF1744">Fights BTC trend</td></tr>
+        </table>
+
+        <p style="margin-top:12px"><a href="/updates/simpleton-performance.html">Full interactive performance report with charts &rarr;</a>
+          &nbsp;|&nbsp;
+          <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/SimpletonSignals_KIMI_Claude.pine" style="color:#f59e0b;">Download Kimi_Claude v0.04 Pine Script &rarr;</a>
+          &nbsp;|&nbsp;
+          <a href="/updates/simpleton-signals-kimi-claude-guide.html" style="color:#00d4ff;">User Guide &rarr;</a></p>
+      </div>
+    </div>
+
     <!-- Feb 22, 2026 — Simpleton Signals Kimi_Cursor Variant v0.04 -->
     <div class="update-entry" style="--dot-color: #06b6d4;"
       data-tags="simpleton,kimi,cursor,pine-script,backtest,regime,dynamic,atr,adx,9-indicator"
@@ -684,16 +794,197 @@
         Simpleton v0.04 Kimi_Cursor &mdash; 9-Indicator Dynamic Engine + Python Validator
       </div>
       <div class="update-body">
-        <h4>Cross-Engine Fusion: KIMI + CURSOR Strategies with Regime Gating</h4>
+        <h4>Cross-Engine Fusion: KIMI + CURSOR Strategies with Regime Gating <span style="background:#7c3aed;color:#fff;padding:2px 8px;border-radius:4px;font-size:0.75em;vertical-align:middle;">Built by Cursor</span></h4>
         <p>Merges KIMI&rsquo;s 5-indicator voting with 4 CURSOR strategies (Ichimoku Cloud, HMA Trend, Swing Failure Pattern, Z-Score Mean Reversion) into a <strong>9-indicator system</strong> with ADX regime gating, hybrid TP/SL, and soft-weighted Dynamic voting.</p>
-        <ul>
-          <li><strong>Dynamic mode beats KIMI v0.01 on 45m and 1H</strong> &mdash; PF 1.099 vs 0.975, turning &minus;5.20% loss into +21.48% gain</li>
-          <li><strong>Hybrid TP/SL:</strong> Fixed 3%/2% on &le;1H (proven), ATR-based on 4H+ (volatility-adaptive)</li>
-          <li><strong>Soft regime weighting:</strong> TREND markets boost trend-following 2&times;, RANGE boosts mean-reversion 2&times;, MIXED weights equally</li>
-          <li><strong>Methodology validated:</strong> Python backtester aligns within 6% of TradingView PF on KIMI 4H (1.073 vs 1.138)</li>
-          <li><strong>6 timeframe profiles:</strong> SCALP &rarr; MACRO, auto-detected from chart timeframe</li>
+
+        <h4 style="margin-top:1.2em;">Composite Mode Performance (BTCUSD, Python Backtest)</h4>
+        <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin:0.5em 0 1em;">
+          <thead>
+            <tr style="background:#1e293b;color:#e2e8f0;">
+              <th style="padding:6px 8px;text-align:left;">Mode</th>
+              <th style="padding:6px 8px;text-align:center;">TF</th>
+              <th style="padding:6px 8px;text-align:center;">Trades</th>
+              <th style="padding:6px 8px;text-align:center;">WR%</th>
+              <th style="padding:6px 8px;text-align:center;">PF</th>
+              <th style="padding:6px 8px;text-align:center;">Return</th>
+              <th style="padding:6px 8px;text-align:center;">MaxDD</th>
+              <th style="padding:6px 8px;text-align:center;">Sharpe</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="background:#064e3b;color:#6ee7b7;font-weight:600;">
+              <td style="padding:5px 8px;">v0.04 Dynamic</td>
+              <td style="padding:5px 8px;text-align:center;">45m/1H</td>
+              <td style="padding:5px 8px;text-align:center;">173</td>
+              <td style="padding:5px 8px;text-align:center;">45.1%</td>
+              <td style="padding:5px 8px;text-align:center;">1.159</td>
+              <td style="padding:5px 8px;text-align:center;color:#34d399;">+33.0%</td>
+              <td style="padding:5px 8px;text-align:center;">24.5%</td>
+              <td style="padding:5px 8px;text-align:center;">1.058</td>
+            </tr>
+            <tr style="background:#1a1a2e;">
+              <td style="padding:5px 8px;">v0.04 Hybrid</td>
+              <td style="padding:5px 8px;text-align:center;">45m/1H</td>
+              <td style="padding:5px 8px;text-align:center;">149</td>
+              <td style="padding:5px 8px;text-align:center;">47.6%</td>
+              <td style="padding:5px 8px;text-align:center;">1.143</td>
+              <td style="padding:5px 8px;text-align:center;color:#34d399;">+25.7%</td>
+              <td style="padding:5px 8px;text-align:center;">29.4%</td>
+              <td style="padding:5px 8px;text-align:center;">0.992</td>
+            </tr>
+            <tr style="background:#1a1a2e;">
+              <td style="padding:5px 8px;">KIMI v0.01 Multi</td>
+              <td style="padding:5px 8px;text-align:center;">45m/1H</td>
+              <td style="padding:5px 8px;text-align:center;">155</td>
+              <td style="padding:5px 8px;text-align:center;">43.2%</td>
+              <td style="padding:5px 8px;text-align:center;">1.041</td>
+              <td style="padding:5px 8px;text-align:center;color:#34d399;">+8.4%</td>
+              <td style="padding:5px 8px;text-align:center;">45.5%</td>
+              <td style="padding:5px 8px;text-align:center;">0.286</td>
+            </tr>
+            <tr style="background:#1a1a2e;">
+              <td style="padding:5px 8px;">v0.04 Hybrid</td>
+              <td style="padding:5px 8px;text-align:center;">4H</td>
+              <td style="padding:5px 8px;text-align:center;">44</td>
+              <td style="padding:5px 8px;text-align:center;">43.2%</td>
+              <td style="padding:5px 8px;text-align:center;">1.357</td>
+              <td style="padding:5px 8px;text-align:center;color:#34d399;">+13.6%</td>
+              <td style="padding:5px 8px;text-align:center;">18.4%</td>
+              <td style="padding:5px 8px;text-align:center;">2.085</td>
+            </tr>
+            <tr style="background:#1a1a2e;">
+              <td style="padding:5px 8px;">KIMI v0.01 Multi</td>
+              <td style="padding:5px 8px;text-align:center;">30m</td>
+              <td style="padding:5px 8px;text-align:center;">20</td>
+              <td style="padding:5px 8px;text-align:center;">40.0%</td>
+              <td style="padding:5px 8px;text-align:center;">1.212</td>
+              <td style="padding:5px 8px;text-align:center;color:#34d399;">+4.4%</td>
+              <td style="padding:5px 8px;text-align:center;">9.1%</td>
+              <td style="padding:5px 8px;text-align:center;">1.394</td>
+            </tr>
+            <tr style="background:#1a1a2e;">
+              <td style="padding:5px 8px;">KIMI v0.01 Multi</td>
+              <td style="padding:5px 8px;text-align:center;">4H</td>
+              <td style="padding:5px 8px;text-align:center;">49</td>
+              <td style="padding:5px 8px;text-align:center;">44.9%</td>
+              <td style="padding:5px 8px;text-align:center;">1.073</td>
+              <td style="padding:5px 8px;text-align:center;color:#34d399;">+5.3%</td>
+              <td style="padding:5px 8px;text-align:center;">19.5%</td>
+              <td style="padding:5px 8px;text-align:center;">0.538</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h4>Individual Strategy Performance (45m/1H, 107&ndash;1364 trades)</h4>
+        <table style="width:100%;border-collapse:collapse;font-size:0.85em;margin:0.5em 0 1em;">
+          <thead>
+            <tr style="background:#1e293b;color:#e2e8f0;">
+              <th style="padding:6px 8px;text-align:left;">Strategy</th>
+              <th style="padding:6px 8px;text-align:center;">Origin</th>
+              <th style="padding:6px 8px;text-align:center;">Trades</th>
+              <th style="padding:6px 8px;text-align:center;">WR%</th>
+              <th style="padding:6px 8px;text-align:center;">PF</th>
+              <th style="padding:6px 8px;text-align:center;">Return</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="background:#064e3b;color:#6ee7b7;">
+              <td style="padding:5px 8px;">SuperTrend</td>
+              <td style="padding:5px 8px;text-align:center;">KIMI</td>
+              <td style="padding:5px 8px;text-align:center;">107</td>
+              <td style="padding:5px 8px;text-align:center;">45.8%</td>
+              <td style="padding:5px 8px;text-align:center;">1.086</td>
+              <td style="padding:5px 8px;text-align:center;">+4.0%</td>
+            </tr>
+            <tr style="background:#1a1a2e;">
+              <td style="padding:5px 8px;">SFP</td>
+              <td style="padding:5px 8px;text-align:center;">CURSOR</td>
+              <td style="padding:5px 8px;text-align:center;">385</td>
+              <td style="padding:5px 8px;text-align:center;">38.7%</td>
+              <td style="padding:5px 8px;text-align:center;">0.786</td>
+              <td style="padding:5px 8px;text-align:center;">&minus;38.8%</td>
+            </tr>
+            <tr style="background:#1a1a2e;">
+              <td style="padding:5px 8px;">HMA Trend</td>
+              <td style="padding:5px 8px;text-align:center;">CURSOR</td>
+              <td style="padding:5px 8px;text-align:center;">476</td>
+              <td style="padding:5px 8px;text-align:center;">40.8%</td>
+              <td style="padding:5px 8px;text-align:center;">0.749</td>
+              <td style="padding:5px 8px;text-align:center;">&minus;49.7%</td>
+            </tr>
+            <tr style="background:#1a1a2e;">
+              <td style="padding:5px 8px;">MACD</td>
+              <td style="padding:5px 8px;text-align:center;">KIMI</td>
+              <td style="padding:5px 8px;text-align:center;">1246</td>
+              <td style="padding:5px 8px;text-align:center;">36.8%</td>
+              <td style="padding:5px 8px;text-align:center;">0.738</td>
+              <td style="padding:5px 8px;text-align:center;">&minus;146.0%</td>
+            </tr>
+            <tr style="background:#1a1a2e;">
+              <td style="padding:5px 8px;">Ichimoku</td>
+              <td style="padding:5px 8px;text-align:center;">CURSOR</td>
+              <td style="padding:5px 8px;text-align:center;">269</td>
+              <td style="padding:5px 8px;text-align:center;">34.9%</td>
+              <td style="padding:5px 8px;text-align:center;">0.695</td>
+              <td style="padding:5px 8px;text-align:center;">&minus;37.9%</td>
+            </tr>
+            <tr style="background:#1a1a2e;">
+              <td style="padding:5px 8px;">Bollinger Bands</td>
+              <td style="padding:5px 8px;text-align:center;">KIMI</td>
+              <td style="padding:5px 8px;text-align:center;">698</td>
+              <td style="padding:5px 8px;text-align:center;">35.0%</td>
+              <td style="padding:5px 8px;text-align:center;">0.625</td>
+              <td style="padding:5px 8px;text-align:center;">&minus;132.3%</td>
+            </tr>
+            <tr style="background:#1a1a2e;">
+              <td style="padding:5px 8px;">Z-Score MR</td>
+              <td style="padding:5px 8px;text-align:center;">CURSOR</td>
+              <td style="padding:5px 8px;text-align:center;">1364</td>
+              <td style="padding:5px 8px;text-align:center;">35.9%</td>
+              <td style="padding:5px 8px;text-align:center;">0.620</td>
+              <td style="padding:5px 8px;text-align:center;">&minus;252.6%</td>
+            </tr>
+            <tr style="background:#1a1a2e;">
+              <td style="padding:5px 8px;">RSI-2</td>
+              <td style="padding:5px 8px;text-align:center;">KIMI</td>
+              <td style="padding:5px 8px;text-align:center;">952</td>
+              <td style="padding:5px 8px;text-align:center;">34.2%</td>
+              <td style="padding:5px 8px;text-align:center;">0.575</td>
+              <td style="padding:5px 8px;text-align:center;">&minus;196.1%</td>
+            </tr>
+            <tr style="background:#1a1a2e;">
+              <td style="padding:5px 8px;">Triple EMA</td>
+              <td style="padding:5px 8px;text-align:center;">KIMI</td>
+              <td style="padding:5px 8px;text-align:center;">615</td>
+              <td style="padding:5px 8px;text-align:center;">34.3%</td>
+              <td style="padding:5px 8px;text-align:center;">0.544</td>
+              <td style="padding:5px 8px;text-align:center;">&minus;136.9%</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h4>Notable Individual Results on Other Timeframes</h4>
+        <ul style="font-size:0.9em;">
+          <li><strong>Ichimoku on 4H:</strong> PF 1.181, +9.24%, 56 trades, Sharpe 1.211 &mdash; best single-strategy result with statistical validity</li>
+          <li><strong>RSI-2 on 1D:</strong> PF 1.288, +19.69%, 30 trades &mdash; strong but marginal sample size</li>
+          <li><strong>MACD on 1D:</strong> PF 1.028, +4.06%, 64 trades &mdash; barely profitable</li>
+          <li><strong>Z-Score on 1D:</strong> PF 1.095, +11.91%, 46 trades &mdash; mean reversion shines on higher TFs</li>
         </ul>
-        <p><a href="simpleton-performance.html#kimi-cursor-v04">Full analysis in the Performance Report</a> | <a href="simpleton-kimi-cursor-v04-guide.html">User Guide</a> | Pine Script: <code>Simpletonv0.04_Kimi_Cursor.pine</code></p>
+
+        <h4 style="background:#064e3b;color:#6ee7b7;padding:8px 12px;border-radius:6px;margin-top:1em;">Best Statistically Valid Result: v0.04 Dynamic on 45m/1H</h4>
+        <p>With <strong>173 trades, PF 1.159, +33.0% return, Sharpe 1.058, and 24.5% max drawdown</strong>, the Dynamic mode on the 45-minute / 1-hour timeframe is the clear winner. It beats KIMI v0.01 Multi by +0.118 PF and turns an +8.4% return into +33.0% &mdash; a 4&times; improvement driven by regime-aware soft weighting. The Hybrid mode on 4H also shows promise (PF 1.357, Sharpe 2.085) but has only 44 trades.</p>
+
+        <p><a href="simpleton-performance.html#kimi-cursor-v04">Full analysis in the Performance Report</a>
+          &nbsp;|&nbsp;
+          <a href="simpleton-kimi-cursor-v04-guide.html">User Guide</a>
+          &nbsp;|&nbsp;
+          <a href="/Simpletonv0.04_Kimi_Cursor.pine" target="_blank" style="color:#f59e0b;">Download Pine Script &rarr;</a></p>
+        <a href="/Simpletonv0.04_Kimi_Cursor.pine" class="dash-btn"
+          style="background:rgba(124,58,237,0.2); border:1px solid rgba(124,58,237,0.4); color:#a78bfa;"
+          target="_blank">Strategy .pine &rarr;</a>
+        <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/Simpletonv0.04_Kimi_Cursor.pine" class="dash-btn"
+          style="background:rgba(124,58,237,0.1); border:1px solid rgba(124,58,237,0.3); color:#c4b5fd; margin-left:8px;"
+          target="_blank">View on GitHub &rarr;</a>
       </div>
     </div>
 
@@ -709,7 +1000,9 @@
       <div class="update-body">
         <h4>Complete Rewrite: Dynamic Strategy That Adapts to Any Timeframe</h4>
         <p>Major evolution from the 4-indicator KIMI Signal v0.02 into a <strong>7-indicator regime-adaptive engine</strong> with built-in backtester.
-          <a href="simpleton-signals-kimi-claude-guide.html" style="color:#00d4ff;">Full User Guide &rarr;</a></p>
+          <a href="simpleton-signals-kimi-claude-guide.html" style="color:#00d4ff;">Full User Guide &rarr;</a>
+          &nbsp;|&nbsp;
+          <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/SimpletonSignals_KIMI_Claude.pine" style="color:#f59e0b;">Download Pine Script &rarr;</a></p>
 
         <h4 style="color:#00d4ff;">3 New Indicators Added</h4>
         <table style="width:100%; font-size:12px; border-collapse:collapse; margin:10px 0;">

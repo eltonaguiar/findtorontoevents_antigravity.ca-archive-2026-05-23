@@ -4338,15 +4338,15 @@
             <tbody>
                 <tr><td>15m</td><td>INTRADAY</td><td>39</td><td>33.3%</td><td class="red">0.785</td><td class="red">&minus;9.65%</td><td>39</td><td>33.3%</td><td class="red">0.718</td><td class="red">&minus;11.10%</td><td class="red">&minus;0.067</td></tr>
                 <tr><td>30m</td><td>SWING-ID</td><td>20</td><td>40.0%</td><td class="green">1.212</td><td class="green">+4.36%</td><td>23</td><td>43.5%</td><td class="red">0.897</td><td class="red">&minus;2.60%</td><td class="red">&minus;0.315</td></tr>
-                <tr style="background:rgba(6,182,212,0.08)"><td><strong>45m</strong></td><td>SWING-ID</td><td>159</td><td>42.8%</td><td class="red">0.975</td><td class="red">&minus;5.20%</td><td><strong>181</strong></td><td><strong>45.3%</strong></td><td class="green"><strong>1.099</strong></td><td class="green"><strong>+21.48%</strong></td><td class="green"><strong>+0.124</strong></td></tr>
-                <tr style="background:rgba(6,182,212,0.08)"><td><strong>1H</strong></td><td>SWING-ID</td><td>159</td><td>42.8%</td><td class="red">0.975</td><td class="red">&minus;5.20%</td><td><strong>181</strong></td><td><strong>45.3%</strong></td><td class="green"><strong>1.099</strong></td><td class="green"><strong>+21.48%</strong></td><td class="green"><strong>+0.124</strong></td></tr>
-                <tr><td>4H</td><td>SWING</td><td>49</td><td>44.9%</td><td class="green">1.073</td><td class="green">+5.31%</td><td>53</td><td>34.0%</td><td class="red">0.681</td><td class="red">&minus;18.78%</td><td class="red">&minus;0.392</td></tr>
+                <tr style="background:rgba(6,182,212,0.08)"><td><strong>45m</strong></td><td>SWING-ID</td><td>155</td><td>43.2%</td><td class="green">1.041</td><td class="green">+8.36%</td><td><strong>173</strong></td><td><strong>45.1%</strong></td><td class="green"><strong>1.159</strong></td><td class="green"><strong>+32.99%</strong></td><td class="green"><strong>+0.118</strong></td></tr>
+                <tr style="background:rgba(6,182,212,0.08)"><td><strong>1H</strong></td><td>SWING-ID</td><td>155</td><td>43.2%</td><td class="green">1.041</td><td class="green">+8.36%</td><td><strong>173</strong></td><td><strong>45.1%</strong></td><td class="green"><strong>1.159</strong></td><td class="green"><strong>+32.99%</strong></td><td class="green"><strong>+0.118</strong></td></tr>
+                <tr><td>4H</td><td>SWING</td><td>49</td><td>44.9%</td><td class="green">1.073</td><td class="green">+5.31%</td><td>52</td><td>32.7%</td><td class="red">0.640</td><td class="red">&minus;21.18%</td><td class="red">&minus;0.433</td></tr>
                 <tr><td>1D</td><td>POSITION</td><td>16</td><td>43.8%</td><td class="red">0.903</td><td class="red">&minus;2.49%</td><td>8</td><td>12.5%</td><td class="red">0.274</td><td class="red">&minus;23.16%</td><td class="red">&minus;0.629</td></tr>
             </tbody>
         </table>
 
         <div class="insight-box" style="border-left-color:#06b6d4">
-            <p><strong style="color:#06b6d4">v0.04 Dynamic wins 45m and 1H, turning losses into profits.</strong> KIMI v0.01 lost &minus;5.20% on these timeframes; v0.04 Dynamic produced <strong>+21.48%</strong> with PF <strong>1.099</strong> (vs 0.975). Win rate improved from 42.8% to 45.3%. The regime-aware soft weighting filters bad signals while preserving dip-buying in trends.</p>
+            <p><strong style="color:#06b6d4">v0.04 Dynamic wins 45m and 1H with strong outperformance.</strong> KIMI v0.01 returned +8.36% on these timeframes; v0.04 Dynamic produced <strong>+32.99%</strong> with PF <strong>1.159</strong> (vs 1.041) and Sharpe <strong>1.058</strong>. Win rate improved from 43.2% to 45.1%. The regime-aware soft weighting filters bad signals while preserving dip-buying in trends.</p>
             <p><strong>4H and Daily need 9-year TradingView validation.</strong> The Python backtest is limited to ~2 years of yfinance data. KIMI&rsquo;s 4H benchmark (PF 1.138, 329 trades) was tested over 9 years on TradingView. Load <code>Simpletonv0.04_Kimi_Cursor.pine</code> into TradingView for full-period validation.</p>
             <p><strong>Hybrid TP/SL is data-driven.</strong> ATR-based stops hurt short timeframes (too tight relative to noise) but dramatically help longer ones. Fixed 3%/2% remains optimal at &le;1H. The hybrid approach gives you the best of both worlds automatically.</p>
         </div>
@@ -4358,7 +4358,7 @@
             </thead>
             <tbody>
                 <tr><td>Indicator coverage</td><td>5 indicators</td><td class="green"><strong>9 indicators</strong></td><td>+Ichimoku, HMA, SFP, Z-Score from CURSOR engine</td></tr>
-                <tr><td>45m/1H performance</td><td class="red">PF 0.975 (&minus;5.20%)</td><td class="green"><strong>PF 1.099 (+21.48%)</strong></td><td>Regime-weighted soft voting filters noise</td></tr>
+                <tr><td>45m/1H performance</td><td>PF 1.041 (+8.36%)</td><td class="green"><strong>PF 1.159 (+32.99%)</strong></td><td>Regime-weighted soft voting filters noise</td></tr>
                 <tr><td>TP/SL system</td><td>Fixed 3%/2% everywhere</td><td class="green"><strong>Hybrid: fixed &le;1H, ATR 4H+</strong></td><td>Volatility-adaptive on longer TFs, proven on shorter</td></tr>
                 <tr><td>Regime awareness</td><td>None</td><td class="green"><strong>ADX-based TREND/RANGE/MIXED</strong></td><td>Soft-weights favor matching strategies per regime</td></tr>
                 <tr><td>Max hold timeout</td><td>None</td><td class="green"><strong>TF-scaled (8&ndash;20 bars)</strong></td><td>Prevents stale positions on ATR-exit timeframes</td></tr>
