@@ -10,7 +10,7 @@ pairs = [
 ]
 
 db_path = 'crypto_data.db'
-binance = ccxt.binance()
+kraken = ccxt.kraken()
 timeframe = '1h'
 
 conn = sqlite3.connect(db_path)
@@ -20,7 +20,7 @@ for pair in pairs:
     # Get last timestamp from DB
     cursor.execute("SELECT MAX(timestamp) FROM klines WHERE pair = ?", (pair,))
     last_ts = cursor.fetchone()[0]
-    since = binance.parse8601(last_ts) + 3600000 if last_ts else binance.parse8601('2020-01-01T00:00:00Z')  # 1 hour in ms
+    since = kraken.parse8601(last_ts) + 3600000 if last_ts else kraken.parse8601('2020-01-01T00:00:00Z')  # 1 hour in ms
     
     klines = binance.fetch_ohlcv(pair, timeframe, since)
     if not klines:
