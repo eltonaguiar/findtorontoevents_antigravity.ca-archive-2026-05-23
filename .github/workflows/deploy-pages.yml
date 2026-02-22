@@ -29,7 +29,7 @@ jobs:
       - name: Prepare site directory
         run: |
           mkdir -p site
-          cp index.html site/ 2&gt;/dev/null || true
+          cp index.html site/ 2>/dev/null || true
           cp index4.html site/ 2>/dev/null || true
           cp -r next site/
           cp -r _next site/ 2>/dev/null || true
@@ -58,6 +58,12 @@ jobs:
           if [ -d predictions ]; then
             mkdir -p site/predictions
             cp -r predictions/* site/predictions/
+          fi
+          # Updates page
+          if [ -d updates ]; then
+            mkdir -p site/updates
+            cp updates/index.html site/updates/ 2>/dev/null || true
+            cp -r updates/data site/updates/ 2>/dev/null || true
           fi
 
       - name: Rewrite asset base path for GitHub Pages

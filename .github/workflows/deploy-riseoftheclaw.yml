@@ -13,11 +13,12 @@ on:
     paths:
       - 'KIMI_RISEOFTHECLAW/**'
       - 'tools/**'
-      - 'ALPHA_ENGINE/live_dashboard.html'
-      - 'ALPHA_ENGINE/premium_dashboard.html'
-      - 'ALPHA_ENGINE/data/premium_signals.json'
+      - 'alpha_engine/live_dashboard.html'
+      - 'alpha_engine/premium_dashboard.html'
+      - 'alpha_engine/data/premium_signals.json'
       - 'pair-fingerprints.html'
       - 'updates/unified-dashboard.html'
+      - 'updates/index.html'
       - 'live-monitor/goldmine-alerts.html'
       - 'findforex2/portfolio/index.html'
       - 'regime_terminal/index.html'
@@ -102,13 +103,13 @@ jobs:
           cp -r KIMI_RISEOFTHECLAW/data/* _site/riseoftheclaw/data/
 
           # Alpha Engine dashboards
-          cp ALPHA_ENGINE/live_dashboard.html _site/alpha/index.html
-          cp ALPHA_ENGINE/premium_dashboard.html _site/alpha/premium.html
+          cp alpha_engine/live_dashboard.html _site/alpha/index.html
+          cp alpha_engine/premium_dashboard.html _site/alpha/premium.html
 
           # Alpha Engine data (for dashboard fallback fetching)
           mkdir -p _site/alpha/data
           for f in premium_signals.json active_picks.json closed_picks.json strategy_performance.json; do
-            [ -f "ALPHA_ENGINE/data/$f" ] && cp "ALPHA_ENGINE/data/$f" "_site/alpha/data/$f"
+            [ -f "alpha_engine/data/$f" ] && cp "alpha_engine/data/$f" "_site/alpha/data/$f"
           done
 
           # Regime Terminal (HMM Regime Detection)
@@ -121,6 +122,11 @@ jobs:
           cp pair-fingerprints.html _site/pair-fingerprints.html
           cp KIMI_RISEOFTHECLAW/scanner_log.html _site/riseoftheclaw/scanner-log.html
           cp updates/unified-dashboard.html _site/unified-dashboard.html
+
+          # Updates page (full changelog)
+          mkdir -p _site/updates
+          cp updates/index.html _site/updates/index.html
+          cp -r updates/data _site/updates/ 2>/dev/null || true
           cp live-monitor/goldmine-alerts.html _site/goldmine-alerts.html
           cp findforex2/portfolio/index.html _site/forex-portfolio.html
 
