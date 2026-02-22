@@ -83,6 +83,14 @@ def get_model_status():
 - Future Testing: {future_testing}
 - Statistical Significance: p < {summary['average_p_value']} (highly significant)
 
+**📚 TRANSPARENCY & EDUCATION:**
+🎯 **Where We Draw Conclusions**: AI detective analyzing 5+ years of crypto data across 40 pairs & 18 timeframes using Sharpe ratios & win rates
+📊 **Confidence Level**: Trust meter calculated via p-values vs random chance (85%+ = real edge, not luck)
+⚡ **Forward Sharpe**: Risk-adjusted returns in real-time testing (1.45 = 1.45x return per risk unit)
+👨‍🎓 **Simple Explanation**: Like betting on sports teams - AI studies past games to predict winners. Just launched today, needs 1-3 months to learn!
+🤖 **Model Learns Automatically**: Guesses daily, checks reality, improves weights via reinforcement learning (like AI chess!)
+🔍 **Raw Data & Code**: All in GitHub repo - transparent methodology & improvement logs
+
 **🧠 Continual Improvement System:**
 {continual_improvement}
 
