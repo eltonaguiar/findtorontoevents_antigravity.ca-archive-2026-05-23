@@ -123,9 +123,9 @@ jobs:
           cp KIMI_RISEOFTHECLAW/scanner_log.html _site/riseoftheclaw/scanner-log.html
           cp updates/unified-dashboard.html _site/unified-dashboard.html
 
-          # Updates page (full changelog)
+          # Updates page (all HTML files + data)
           mkdir -p _site/updates
-          cp updates/index.html _site/updates/index.html
+          cp updates/*.html _site/updates/ 2>/dev/null || true
           cp -r updates/data _site/updates/ 2>/dev/null || true
           cp live-monitor/goldmine-alerts.html _site/goldmine-alerts.html
           cp findforex2/portfolio/index.html _site/forex-portfolio.html

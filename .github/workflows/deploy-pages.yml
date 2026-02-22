@@ -59,10 +59,10 @@ jobs:
             mkdir -p site/predictions
             cp -r predictions/* site/predictions/
           fi
-          # Updates page
+          # Updates page (all HTML files + data)
           if [ -d updates ]; then
             mkdir -p site/updates
-            cp updates/index.html site/updates/ 2>/dev/null || true
+            cp updates/*.html site/updates/ 2>/dev/null || true
             cp -r updates/data site/updates/ 2>/dev/null || true
           fi
 
