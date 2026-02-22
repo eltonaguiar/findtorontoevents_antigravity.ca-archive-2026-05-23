@@ -428,17 +428,19 @@ def post_to_discord(embeds):
             print(json.dumps(embed, indent=2, default=str))
         return
 
-    payload = {"content": None, "embeds": embeds}
-    try:
-        r = requests.post(webhook_url, json=payload, timeout=15)
-        if r.status_code == 204:
-            print(f"[discord_status] Discord notification sent ({len(embeds)} embeds)")
-        else:
-            print(f"[discord_status] Discord returned {r.status_code}: {r.text[:300]}")
-            r.raise_for_status()
-    except Exception as e:
-        print(f"[discord_status] Discord webhook failed: {e}")
-        sys.exit(1)
+    # Send each embed as a separate message to stay under Discord's 6000 char limit
+    for i, embed in enumerate(embeds):
+        payload = {"content": None, "embeds": [embed]}
+        try:
+            r = requests.post(webhook_url, json=payload, timeout=15)
+            if r.status_code == 204:
+                print(f"[discord_status] Embed {i+1}/{len(embeds)} sent")
+            else:
+                print(f"[discord_status] Embed {i+1} returned {r.status_code}: {r.text[:300]}")
+                r.raise_for_status()
+        except Exception as e:
+            print(f"[discord_status] Embed {i+1} failed: {e}")
+            sys.exit(1)
 
 
 def main():
