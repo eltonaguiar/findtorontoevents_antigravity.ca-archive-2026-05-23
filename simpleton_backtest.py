@@ -101,7 +101,7 @@ class SimpletonBacktester:
         result['supertrend'], result['st_direction'] = self._supertrend(result, 3.0, 10)
         
         # MACD
-        result['macd'], result['signal'], result['hist'] = self._macd(result['close'])
+        result['macd'], result['signal_line'], result['hist'] = self._macd(result['close'])
         
         # EMAs
         result['ema9'] = result['close'].ewm(span=9).mean()
