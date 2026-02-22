@@ -81,6 +81,15 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
                  "binance": "DOTUSDT"},
     "NEAR-USD": {"name": "NEAR",      "tier": "major", "cat": "crypto",
                  "binance": "NEARUSDT"},
+    "TRX-USD":  {"name": "TRON",      "tier": "major", "cat": "crypto",
+                 "binance": "TRXUSDT"},
+    "TON-USD":  {"name": "Toncoin",   "tier": "major", "cat": "crypto",
+                 "binance": "TONUSDT"},
+    "LTC-USD":  {"name": "Litecoin",  "tier": "major", "cat": "crypto",
+                 "binance": "LTCUSDT"},
+    "ETC-USD":  {"name": "Ethereum Classic", "tier": "major", "cat": "crypto",
+                 "binance": "ETCUSDT"},
+    
     # Alts / L1
     "SUI20947-USD": {"name": "Sui",      "tier": "alt", "cat": "crypto",
                      "binance": "SUIUSDT"},
@@ -92,19 +101,40 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
                      "binance": "ATOMUSDT"},
     "FIL-USD":      {"name": "Filecoin", "tier": "alt", "cat": "crypto",
                      "binance": "FILUSDT"},
-    # Meme
-    "DOGE-USD":  {"name": "Dogecoin",  "tier": "meme", "cat": "meme",
-                  "binance": "DOGEUSDT"},
-    "SHIB-USD":  {"name": "Shiba Inu", "tier": "meme", "cat": "meme",
-                  "binance": "SHIBUSDT"},
-    "PEPE24478-USD": {"name": "Pepe",  "tier": "meme", "cat": "meme",
+    "APT-USD":      {"name": "Aptos",    "tier": "alt", "cat": "crypto",
+                     "binance": "APTUSDT"},
+    "SEI-USD":      {"name": "Sei",      "tier": "alt", "cat": "crypto",
+                     "binance": "SEIUSDT"},
+    "PENDLE-USD":   {"name": "Pendle",   "tier": "alt", "cat": "crypto",
+                     "binance": "PENDLEUSDT"},
+    "GALA-USD":     {"name": "Gala",     "tier": "alt", "cat": "crypto",
+                     "binance": "GALAUSDT"},
+    "WLD-USD":      {"name": "Worldcoin","tier": "alt", "cat": "crypto",
+                     "binance": "WLDUSDT"},
+    "NOT-USD":      {"name": "Notcoin",  "tier": "alt", "cat": "crypto",
+                     "binance": "NOTUSDT"},
+    "TURBO-USD":    {"name": "Turbo",    "tier": "alt", "cat": "crypto",
+                     "binance": "TURBOUSDT"},
+    
+    # DeFi
+    "UNI-USD":      {"name": "Uniswap",  "tier": "defi", "cat": "crypto",
+                     "binance": "UNIUSDT"},
+    "AAVE-USD":     {"name": "Aave",     "tier": "defi", "cat": "crypto",
+                     "binance": "AAVEUSDT"},
+    "MAV-USD":      {"name": "Maverick","tier": "defi", "cat": "crypto",
+                     "binance": "MAVUSDT"},
+    "PEPE24478-USD": {"name": "Pepe",    "tier": "meme", "cat": "meme",
                       "binance": "PEPEUSDT"},
-    "WIF-USD":   {"name": "dogwifhat", "tier": "meme", "cat": "meme",
-                  "binance": "WIFUSDT"},
-    "BONK-USD":  {"name": "Bonk",      "tier": "meme", "cat": "meme",
-                  "binance": "BONKUSDT"},
-    "FLOKI-USD": {"name": "Floki",     "tier": "meme", "cat": "meme",
-                  "binance": "FLOKIUSDT"},
+    "WIF-USD":      {"name": "dogwifhat","tier": "meme", "cat": "meme",
+                     "binance": "WIFUSDT"},
+    "BONK-USD":     {"name": "Bonk",     "tier": "meme", "cat": "meme",
+                     "binance": "BONKUSDT"},
+    "FLOKI-USD":    {"name": "Floki",    "tier": "meme", "cat": "meme",
+                     "binance": "FLOKIUSDT"},
+    "MEME-USD":     {"name": "Meme",     "tier": "meme", "cat": "crypto",
+                     "binance": "MEMEUSDT"},
+    "BOME-USD":     {"name": "Book of Meme","tier": "meme", "cat": "crypto",
+                     "binance": "BOMEUSDT"},
 }
 
 # -- Forex (yfinance tickers) --
@@ -168,7 +198,43 @@ ALL_SYMBOLS: dict[str, dict] = {**CRYPTO_SYMBOLS, **FOREX_SYMBOLS, **EQUITY_SYMB
 BINANCE_BASE = "https://api.binance.com"
 BINANCE_FUTURES_BASE = "https://fapi.binance.com"
 COINGECKO_BASE = "https://api.coingecko.com/api/v3"
+CRYPTOCOMPARE_BASE = "https://min-api.cryptocompare.com/data"
 FEAR_GREED_URL = "https://api.alternative.me/fng/"
+
+# Data storage optimization
+# ---------------------------------------------------------------------------
+DATA_STORAGE_FORMAT = "parquet"  # Use Parquet for 2-3x scalability
+PARQUET_COMPRESSION = "snappy"   # Optimal compression ratio
+MAX_BATCH_SIZE = 10000           # Batch processing for large datasets
+MAX_MEMORY_USAGE = "2GB"         # Memory limit for feature engineering
+
+# Timeframe configurations
+# ---------------------------------------------------------------------------
+TIME_FRAMES = {
+    "1m": 60,
+    "3m": 180,
+    "5m": 300,
+    "15m": 900,
+    "30m": 1800,
+    "45m": 2700,
+    "1h": 3600,
+    "2h": 7200,
+    "4h": 14400,
+    "6h": 21600,
+    "12h": 43200,
+    "1d": 86400,
+    "1w": 604800,
+    "2w": 1209600,
+    "3w": 1814400,
+    "1M": 2592000,
+}
+
+# Feature engineering optimization
+# ---------------------------------------------------------------------------
+FEATURE_BATCH_SIZE = 5000       # Batch size for DataFrame operations
+MAX_FEATURES = 500              # Maximum features per symbol
+LAG_FEATURES = [1, 3, 5, 10, 20, 50, 100, 200]  # Extended lag features
+ROLLING_WINDOWS = [5, 10, 20, 50, 100, 200, 500]  # Extended rolling windows
 
 # ---------------------------------------------------------------------------
 # yfinance fetch parameters
