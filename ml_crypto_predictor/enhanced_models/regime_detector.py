@@ -1,14 +1,15 @@
 """
-Market Regime Detector — Adaptive Model Selection
-===================================================
-Detects 4 market regimes using K-Means clustering:
-  - Bull + Low Volatility (trending up, calm)
-  - Bull + High Volatility (trending up, choppy)
-  - Bear + Low Volatility (trending down, calm)
-  - Bear + High Volatility (trending down, panic)
+Market Regime Detector -- HMM-Based Adaptive Model Selection
+=============================================================
+Detects 3 market regimes using Gaussian Hidden Markov Model:
+  - Bull   (trending up, expanding)
+  - Bear   (trending down, contracting/panic)
+  - Sideways (range-bound, low conviction)
 
-The regime informs which model variant to prefer and
-adjusts TP/SL multipliers dynamically.
+Outputs transition probability matrix, regime persistence
+probabilities, and per-regime TP/SL + position-size recs.
+
+Falls back to KMeans (4 clusters) if hmmlearn is unavailable.
 """
 
 import json
@@ -18,50 +19,79 @@ from pathlib import Path
 from typing import Dict, Optional, Tuple
 from datetime import datetime, timezone
 
-from sklearn.cluster import KMeans
 from sklearn.preprocessing import StandardScaler
 import joblib
 
 from .config import REGIME_CONFIG, MODELS_DIR, DATA_DIR
 
+# ---------- optional HMM import ----------
+try:
+    from hmmlearn.hmm import GaussianHMM
+    HMM_AVAILABLE = True
+except ImportError:
+    HMM_AVAILABLE = False
+
 
 class RegimeDetector:
     """
-    Adaptive market regime detection using K-Means clustering.
-    
-    Features used for regime classification:
-    - 20-day return (trend direction)
-    - 20-day realized volatility (calm vs wild)
-    - RSI-14 (momentum state)
-    - ADX-14 (trend strength)
+    Adaptive market regime detection.
+
+    Primary:  GaussianHMM with 3 hidden states (Bull / Bear / Sideways).
+    Fallback: KMeans with 4 clusters (original behaviour) when hmmlearn
+              is not installed.
+
+    Features (unchanged from v1):
+      - 20-day return  (trend direction)
+      - 20-day realised volatility  (calm vs wild)
+      - RSI-14  (momentum state)
+      - ADX-14  (trend strength)
     """
-    
+
+    BULL     = "bull"
+    BEAR     = "bear"
+    SIDEWAYS = "sideways"
+
+    N_HMM_STATES = 3
+
     def __init__(self):
         self.model = None
         self.scaler = StandardScaler()
+        self.use_hmm = HMM_AVAILABLE
         self.regime_labels = REGIME_CONFIG["labels"]
-        self.n_regimes = REGIME_CONFIG["n_regimes"]
+        self.n_regimes = self.N_HMM_STATES if self.use_hmm else REGIME_CONFIG["n_regimes"]
+        self._state_label_map: Dict[int, str] = {}
         self._load_model()
-    
+
     def _load_model(self):
-        """Load saved regime model if exists."""
+        """Load saved regime model if it exists."""
         model_path = MODELS_DIR / "regime_detector.joblib"
         scaler_path = MODELS_DIR / "regime_scaler.joblib"
-        
+        map_path = MODELS_DIR / "regime_state_map.json"
+
         if model_path.exists() and scaler_path.exists():
             try:
                 self.model = joblib.load(str(model_path))
                 self.scaler = joblib.load(str(scaler_path))
-                print("[RegimeDetector] Loaded saved model")
-            except Exception:
+                self.use_hmm = hasattr(self.model, "transmat_")
+                if map_path.exists():
+                    with open(map_path) as fh:
+                        raw = json.load(fh)
+                    self._state_label_map = {int(k): v for k, v in raw.items()}
+                backend = "HMM" if self.use_hmm else "KMeans"
+                print(f"[RegimeDetector] Loaded saved model ({backend})")
+            except Exception as exc:
+                print(f"[RegimeDetector] Failed to load model: {exc}")
                 self.model = None
-    
+
     def _save_model(self):
-        """Save trained regime model."""
+        """Persist trained model + scaler + state-label mapping."""
         MODELS_DIR.mkdir(parents=True, exist_ok=True)
         joblib.dump(self.model, str(MODELS_DIR / "regime_detector.joblib"))
         joblib.dump(self.scaler, str(MODELS_DIR / "regime_scaler.joblib"))
-    
+        if self._state_label_map:
+            with open(MODELS_DIR / "regime_state_map.json", "w") as fh:
+                json.dump(self._state_label_map, fh)
+
     def _compute_features(self, df: pd.DataFrame) -> pd.DataFrame:
         """
         Compute regime classification features from OHLCV data.
@@ -111,107 +141,192 @@ class RegimeDetector:
     def train(self, btc_df: pd.DataFrame):
         """
         Train regime detector on BTC data (BTC drives overall market regime).
-        
-        Should be called with at least 1 year of daily BTC data.
+
+        Uses GaussianHMM when hmmlearn is available, else KMeans.
+        Should be called with >= 1 year of daily BTC data.
         """
         features = self._compute_features(btc_df)
-        
+
         if len(features) < 100:
             print("[RegimeDetector] Insufficient data for training")
             return
-        
+
         X = features.values
         X_scaled = self.scaler.fit_transform(X)
-        
+
+        if self.use_hmm:
+            self._train_hmm(X_scaled, features)
+        else:
+            self._train_kmeans(X_scaled, features)
+
+        self._save_model()
+
+    def _train_hmm(self, X_scaled: np.ndarray, features: pd.DataFrame):
+        """Fit a 3-state GaussianHMM and assign semantic labels."""
+        self.model = GaussianHMM(
+            n_components=self.N_HMM_STATES,
+            covariance_type="full",
+            n_iter=200,
+            random_state=42,
+            verbose=False,
+        )
+        self.model.fit(X_scaled)
+
+        hidden_states = self.model.predict(X_scaled)
+
+        state_means = {}
+        for s in range(self.N_HMM_STATES):
+            mask = hidden_states == s
+            if mask.sum() > 0:
+                state_means[s] = features.iloc[np.where(mask)[0]].mean()
+            else:
+                state_means[s] = pd.Series(
+                    {"return_20d": 0, "volatility_20d": 0, "rsi_14": 50, "adx_14": 20}
+                )
+
+        sorted_by_return = sorted(state_means.items(), key=lambda kv: kv[1]["return_20d"])
+        self._state_label_map = {
+            sorted_by_return[0][0]: self.BEAR,
+            sorted_by_return[1][0]: self.SIDEWAYS,
+            sorted_by_return[2][0]: self.BULL,
+        }
+
+        print(f"[RegimeDetector] HMM trained on {len(features)} samples  "
+              f"(3 states, log-likelihood={self.model.score(X_scaled):.1f})")
+        for s in range(self.N_HMM_STATES):
+            label = self._state_label_map[s]
+            count = (hidden_states == s).sum()
+            pct = count / len(hidden_states) * 100
+            m = state_means[s]
+            print(f"  State {s} [{label:>8s}]: return={m['return_20d']:.1f}%, "
+                  f"vol={m['volatility_20d']:.1f}%, "
+                  f"rsi={m['rsi_14']:.0f}, adx={m['adx_14']:.0f} "
+                  f"({count} samples, {pct:.0f}%)")
+
+        self._print_transition_matrix()
+
+    def _print_transition_matrix(self):
+        """Pretty-print the HMM transition probability matrix."""
+        if not self.use_hmm or self.model is None:
+            return
+        T = self.model.transmat_
+        labels = [self._state_label_map.get(i, f"S{i}") for i in range(T.shape[0])]
+        print("\n  Transition Matrix (row -> col):")
+        header = "           " + "  ".join(f"{l:>8s}" for l in labels)
+        print(header)
+        for i, row in enumerate(T):
+            vals = "  ".join(f"{v:8.3f}" for v in row)
+            print(f"  {labels[i]:>8s}  {vals}")
+        print()
+
+    def _train_kmeans(self, X_scaled: np.ndarray, features: pd.DataFrame):
+        """Original KMeans-4 training (fallback)."""
+        from sklearn.cluster import KMeans
+
+        n_clusters = REGIME_CONFIG["n_regimes"]
         self.model = KMeans(
-            n_clusters=self.n_regimes,
+            n_clusters=n_clusters,
             init="k-means++",
             n_init=10,
             max_iter=300,
             random_state=42,
         )
         self.model.fit(X_scaled)
-        
-        # Label clusters by analyzing centroid characteristics
+
         centroids = self.scaler.inverse_transform(self.model.cluster_centers_)
-        
-        # Sort by return (column 0): negative = bear, positive = bull
-        # Then by volatility (column 1): low vs high
-        cluster_info = []
-        for i, centroid in enumerate(centroids):
-            cluster_info.append({
-                "cluster": i,
-                "return_20d": centroid[0],
-                "volatility_20d": centroid[1],
-                "rsi_14": centroid[2],
-                "adx_14": centroid[3],
-            })
-        
-        # Assign labels based on return + volatility
-        sorted_clusters = sorted(cluster_info, key=lambda x: (x["return_20d"], x["volatility_20d"]))
-        
-        self._save_model()
-        
-        # Report
         labels = self.model.labels_
-        print(f"[RegimeDetector] Trained on {len(features)} samples")
-        for i, info in enumerate(cluster_info):
+        print(f"[RegimeDetector] KMeans trained on {len(features)} samples (fallback)")
+        for i, centroid in enumerate(centroids):
             count = (labels == i).sum()
             pct = count / len(labels) * 100
-            print(f"  Regime {i}: return={info['return_20d']:.1f}%, "
-                  f"vol={info['volatility_20d']:.1f}%, "
-                  f"rsi={info['rsi_14']:.0f}, adx={info['adx_14']:.0f} "
+            print(f"  Regime {i}: return={centroid[0]:.1f}%, "
+                  f"vol={centroid[1]:.1f}%, "
+                  f"rsi={centroid[2]:.0f}, adx={centroid[3]:.0f} "
                   f"({count} samples, {pct:.0f}%)")
-    
+
     def detect_current_regime(self, df: pd.DataFrame) -> Dict:
         """
         Detect current market regime from latest OHLCV data.
-        
-        Returns: {
-            regime_id: int,
-            regime_label: str,
-            confidence: float (0-1),
-            features: dict,
-            recommendations: dict,
-        }
+
+        Returns dict with keys:
+            regime_id, regime_label, confidence, features,
+            recommendations, transition_probs, persistence_prob
         """
         if self.model is None:
-            return {
-                "regime_id": -1,
-                "regime_label": "unknown",
-                "confidence": 0.0,
-                "recommendations": self._default_recommendations(),
-            }
-        
+            return self._unknown_result()
+
         features = self._compute_features(df)
         if features.empty:
-            return {
-                "regime_id": -1,
-                "regime_label": "unknown",
-                "confidence": 0.0,
-                "recommendations": self._default_recommendations(),
-            }
-        
+            return self._unknown_result()
+
+        if self.use_hmm:
+            return self._detect_hmm(features)
+        else:
+            return self._detect_kmeans(features)
+
+    def _detect_hmm(self, features: pd.DataFrame) -> Dict:
+        """Detect regime using HMM (Viterbi on recent window)."""
+        window = features.iloc[-60:] if len(features) >= 60 else features
+        X = self.scaler.transform(window.values)
+
+        _, state_seq = self.model.decode(X, algorithm="viterbi")
+        current_state = int(state_seq[-1])
+        label = self._state_label_map.get(current_state, self.SIDEWAYS)
+
+        posteriors = self.model.predict_proba(X)
+        last_posterior = posteriors[-1]
+        confidence = float(last_posterior[current_state])
+
+        trans_row = self.model.transmat_[current_state]
+        transition_probs = {
+            self._state_label_map.get(j, f"state_{j}"): round(float(trans_row[j]), 4)
+            for j in range(self.N_HMM_STATES)
+        }
+
+        persistence_prob = round(float(trans_row[current_state]), 4)
+        expected_duration = round(1.0 / (1.0 - persistence_prob + 1e-10), 1)
+
+        latest_feats = features.iloc[-1]
+
+        return {
+            "regime_id": current_state,
+            "regime_label": label,
+            "confidence": round(confidence, 3),
+            "features": {
+                "return_20d": round(float(latest_feats["return_20d"]), 2),
+                "volatility_20d": round(float(latest_feats["volatility_20d"]), 2),
+                "rsi_14": round(float(latest_feats["rsi_14"]), 1),
+                "adx_14": round(float(latest_feats["adx_14"]), 1),
+            },
+            "transition_probs": transition_probs,
+            "persistence_prob": persistence_prob,
+            "expected_duration_bars": expected_duration,
+            "recommendations": self._regime_recommendations(label),
+            "backend": "hmm",
+        }
+
+    def _detect_kmeans(self, features: pd.DataFrame) -> Dict:
+        """Detect regime using KMeans (original logic)."""
         latest = features.iloc[-1:].values
         latest_scaled = self.scaler.transform(latest)
-        
+
         regime_id = int(self.model.predict(latest_scaled)[0])
-        
-        # Distance to centroid = inverse confidence proxy
+
         distances = self.model.transform(latest_scaled)[0]
         min_dist = distances[regime_id]
         max_dist = distances.max()
         confidence = 1.0 - (min_dist / (max_dist + 1e-10))
-        
-        # Get centroid characteristics
-        centroid = self.scaler.inverse_transform(self.model.cluster_centers_[regime_id:regime_id+1])[0]
-        
-        # Determine label
-        is_bull = centroid[0] > 0  # positive return
-        is_high_vol = centroid[1] > np.median(
+
+        centroid = self.scaler.inverse_transform(
+            self.model.cluster_centers_[regime_id : regime_id + 1]
+        )[0]
+
+        is_bull = centroid[0] > 0
+        median_vol = np.median(
             self.scaler.inverse_transform(self.model.cluster_centers_)[:, 1]
         )
-        
+        is_high_vol = centroid[1] > median_vol
+
         if is_bull and not is_high_vol:
             label = "bull_low_vol"
         elif is_bull and is_high_vol:
@@ -220,59 +335,161 @@ class RegimeDetector:
             label = "bear_low_vol"
         else:
             label = "bear_high_vol"
-        
+
+        latest_feats = features.iloc[-1]
+
         return {
             "regime_id": regime_id,
             "regime_label": label,
             "confidence": round(confidence, 3),
             "features": {
-                "return_20d": round(float(features.iloc[-1]["return_20d"]), 2),
-                "volatility_20d": round(float(features.iloc[-1]["volatility_20d"]), 2),
-                "rsi_14": round(float(features.iloc[-1]["rsi_14"]), 1),
-                "adx_14": round(float(features.iloc[-1]["adx_14"]), 1),
+                "return_20d": round(float(latest_feats["return_20d"]), 2),
+                "volatility_20d": round(float(latest_feats["volatility_20d"]), 2),
+                "rsi_14": round(float(latest_feats["rsi_14"]), 1),
+                "adx_14": round(float(latest_feats["adx_14"]), 1),
             },
+            "transition_probs": {},
+            "persistence_prob": None,
+            "expected_duration_bars": None,
             "recommendations": self._regime_recommendations(label),
+            "backend": "kmeans",
         }
-    
+
+    def get_transition_matrix(self) -> Optional[Dict]:
+        """
+        Return the HMM transition probability matrix as a labelled dict.
+
+        Returns None if using KMeans fallback or model is untrained.
+        """
+        if not self.use_hmm or self.model is None:
+            return None
+
+        T = self.model.transmat_
+        result = {}
+        for i in range(T.shape[0]):
+            from_label = self._state_label_map.get(i, f"state_{i}")
+            result[from_label] = {
+                self._state_label_map.get(j, f"state_{j}"): round(float(T[i, j]), 4)
+                for j in range(T.shape[1])
+            }
+        return result
+
+    def get_regime_persistence(self) -> Dict[str, float]:
+        """
+        Return {label: P(stay)} for every regime.
+
+        Persistence = diagonal of transition matrix.
+        """
+        if not self.use_hmm or self.model is None:
+            return {}
+
+        T = self.model.transmat_
+        return {
+            self._state_label_map.get(i, f"state_{i}"): round(float(T[i, i]), 4)
+            for i in range(T.shape[0])
+        }
+
     def _regime_recommendations(self, label: str) -> Dict:
-        """Per-regime model and TP/SL recommendations."""
+        """Per-regime model preference, TP/SL adjustment, and position sizing."""
         recommendations = {
+            "bull": {
+                "preferred_model": "B_lightgbm",
+                "tp_adjustment": 1.3,
+                "sl_adjustment": 0.8,
+                "position_size_mult": 1.2,
+                "strategy_note": (
+                    "Bull regime -- trend-following bias, wider TP, "
+                    "tighter SL, larger position sizes"
+                ),
+            },
+            "bear": {
+                "preferred_model": "D_ensemble_stack",
+                "tp_adjustment": 0.7,
+                "sl_adjustment": 1.4,
+                "position_size_mult": 0.3,
+                "strategy_note": (
+                    "Bear regime -- defensive, very tight TP, wide SL "
+                    "to avoid stop-hunts, minimal exposure"
+                ),
+            },
+            "sideways": {
+                "preferred_model": "A_xgboost",
+                "tp_adjustment": 0.9,
+                "sl_adjustment": 0.9,
+                "position_size_mult": 0.7,
+                "strategy_note": (
+                    "Sideways regime -- mean-reversion bias, modest "
+                    "TP/SL, reduced size to avoid chop"
+                ),
+            },
             "bull_low_vol": {
                 "preferred_model": "B_lightgbm",
                 "tp_adjustment": 1.2,
                 "sl_adjustment": 0.8,
                 "position_size_mult": 1.2,
-                "strategy_note": "Trending market — wider TP, tighter SL, larger positions",
+                "strategy_note": "Trending market -- wider TP, tighter SL, larger positions",
             },
             "bull_high_vol": {
                 "preferred_model": "A_xgboost",
                 "tp_adjustment": 1.5,
                 "sl_adjustment": 1.2,
                 "position_size_mult": 0.8,
-                "strategy_note": "Volatile uptrend — wider everything, smaller positions",
+                "strategy_note": "Volatile uptrend -- wider everything, smaller positions",
             },
             "bear_low_vol": {
                 "preferred_model": "C_random_forest",
                 "tp_adjustment": 0.8,
                 "sl_adjustment": 0.6,
                 "position_size_mult": 0.5,
-                "strategy_note": "Grinding down — tight TP, tight SL, small positions",
+                "strategy_note": "Grinding down -- tight TP, tight SL, small positions",
             },
             "bear_high_vol": {
                 "preferred_model": "D_ensemble_stack",
                 "tp_adjustment": 0.7,
                 "sl_adjustment": 1.5,
                 "position_size_mult": 0.3,
-                "strategy_note": "Panic mode — very tight TP, wide SL for stops, tiny positions",
+                "strategy_note": "Panic mode -- very tight TP, wide SL for stops, tiny positions",
             },
         }
         return recommendations.get(label, self._default_recommendations())
-    
+
     def _default_recommendations(self) -> Dict:
         return {
             "preferred_model": "D_ensemble_stack",
             "tp_adjustment": 1.0,
             "sl_adjustment": 1.0,
             "position_size_mult": 1.0,
-            "strategy_note": "Default regime — balanced approach",
+            "strategy_note": "Default regime -- balanced approach",
         }
+
+    def _unknown_result(self) -> Dict:
+        return {
+            "regime_id": -1,
+            "regime_label": "unknown",
+            "confidence": 0.0,
+            "features": {},
+            "transition_probs": {},
+            "persistence_prob": None,
+            "expected_duration_bars": None,
+            "recommendations": self._default_recommendations(),
+            "backend": "hmm" if self.use_hmm else "kmeans",
+        }
+
+    def export_regime_json(self, df: pd.DataFrame, path: Optional[Path] = None) -> Dict:
+        """
+        Detect regime and write results + transition matrix to JSON.
+
+        Writes to DATA_DIR / "hmm_regime.json" by default.
+        """
+        result = self.detect_current_regime(df)
+        result["transition_matrix"] = self.get_transition_matrix()
+        result["regime_persistence"] = self.get_regime_persistence()
+        result["updated_at"] = datetime.now(timezone.utc).isoformat()
+
+        out_path = path or (DATA_DIR / "hmm_regime.json")
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(out_path, "w") as fh:
+            json.dump(result, fh, indent=2)
+
+        print(f"[RegimeDetector] Exported regime data -> {out_path}")
+        return result

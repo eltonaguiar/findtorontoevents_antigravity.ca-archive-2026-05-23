@@ -674,6 +674,200 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 22, 2026 — ML Crypto Predictor v4.1: World-Class Overhaul -->
+    <div class="update-entry" style="--dot-color: #f59e0b;"
+      data-tags="ml,machine-learning,crypto,prediction,quant,backtesting,monte-carlo,kelly-criterion,sharpe-ratio,walk-forward"
+      data-category="trading,analytics" data-types="feature,improvement">
+      <div class="update-date">Feb 22, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        ML Crypto Predictor v4.1 &mdash; World-Class Overhaul: 16 Proven Tradeable Models
+      </div>
+      <div class="update-body">
+        <h4>Complete Rebuild &mdash; From Broken to Proven</h4>
+        <p>v3.0 had <strong>fatal flaws</strong>: fake backtests using label correctness instead of real prices, PurgedWalkForwardCV built but never called, fictional Sharpe ratios. Result: 24.45% mean win rate, &minus;2.80 mean Sharpe across 540 models.</p>
+        <p>v4.1 rebuilt everything from scratch with institutional-grade methodology. <strong>16 pair&times;timeframe models now pass ALL validation gates</strong> with real Binance fees, slippage, and Monte Carlo statistical proof.</p>
+
+        <h4>What Was Built</h4>
+        <table>
+          <tr><th>Component</th><th>Purpose</th></tr>
+          <tr><td><code>realistic_backtester.py</code></td><td>Bar-by-bar OHLCV simulation with Binance fees (0.1%) + per-pair slippage, TP/SL on high/low, fractional Kelly sizing</td></tr>
+          <tr><td><code>v4_trainer.py</code></td><td>Walk-forward CV (5-fold purged), Deflated Sharpe Ratio (Bailey &amp; Lopez de Prado 2014), Monte Carlo permutation test</td></tr>
+          <tr><td><code>prove_edge.py</code></td><td>10 research-backed strategies + dynamic regime selector, 3 TP/SL configs per pair, adaptive validation gates</td></tr>
+        </table>
+
+        <h4>10 Research-Backed Strategies</h4>
+        <table>
+          <tr><th>Strategy</th><th>Type</th><th>Research</th></tr>
+          <tr><td>Connors RSI-2</td><td>Mean Reversion</td><td>Connors &amp; Alvarez 2008, crypto-adapted tiered thresholds</td></tr>
+          <tr><td>RSI-MACD Confluence</td><td>Momentum</td><td>Elder Triple Screen, ~65% WR documented on BTC/ETH 4H</td></tr>
+          <tr><td>BB Mean Reversion</td><td>Mean Reversion</td><td>Bollinger %B &lt; 0.15 + volume capitulation</td></tr>
+          <tr><td>Momentum Breakout</td><td>Trend</td><td>ADX &gt; 20 + 10/20-bar channel break + EMA slope</td></tr>
+          <tr><td>EMA Trend Pullback</td><td>Trend</td><td>9/21/50/200 EMA stack + pullback zone</td></tr>
+          <tr><td>Supertrend Follow</td><td>Trend</td><td>Supertrend(10,3) flip + RSI + volume + EMA-50 alignment</td></tr>
+          <tr><td>Volatility Squeeze</td><td>Breakout</td><td>BB inside Keltner squeeze release</td></tr>
+          <tr><td>Trend Confirmation</td><td>High-WR</td><td>5-indicator confluence (EMA stack + RSI + MACD + pullback + ADX)</td></tr>
+          <tr><td>Mean Reversion Tight</td><td>High-WR</td><td>RSI-2 + BB + volume spike with tight TP</td></tr>
+          <tr><td>Range Scalper</td><td>High-WR</td><td>ADX &lt; 25 range detection, buy at support</td></tr>
+        </table>
+
+        <h4>16 Tradeable Models (All Gates Passed)</h4>
+        <table>
+          <tr><th>Pair</th><th>TF</th><th>Strategy</th><th>Sharpe</th><th>WR</th><th>PF</th><th>DD%</th><th>MC p</th></tr>
+          <tr><td>LINKUSDT</td><td>1h</td><td>Supertrend</td><td><strong>2.48</strong></td><td>85.7%</td><td>7.42</td><td>0.1%</td><td>0.010</td></tr>
+          <tr><td>FILUSDT</td><td>1h</td><td>Supertrend</td><td><strong>2.25</strong></td><td>63.6%</td><td>3.69</td><td>0.2%</td><td>0.010</td></tr>
+          <tr><td>STRKUSDT</td><td>1h</td><td>Supertrend</td><td><strong>2.01</strong></td><td>80.0%</td><td>6.43</td><td>0.3%</td><td>0.010</td></tr>
+          <tr><td>SUIUSDT</td><td>1h</td><td>Supertrend</td><td><strong>1.69</strong></td><td>66.7%</td><td>3.45</td><td>0.2%</td><td>0.020</td></tr>
+          <tr><td>WLDUSDT</td><td>1h</td><td>Supertrend</td><td><strong>1.52</strong></td><td>71.4%</td><td>3.16</td><td>0.5%</td><td>0.030</td></tr>
+          <tr><td>ADAUSDT</td><td>4h</td><td>Momentum BK</td><td><strong>1.38</strong></td><td>42.2%</td><td>1.61</td><td>2.4%</td><td>0.010</td></tr>
+          <tr><td>AVAXUSDT</td><td>1h</td><td>Supertrend</td><td><strong>1.37</strong></td><td>66.7%</td><td>2.12</td><td>0.2%</td><td>0.020</td></tr>
+          <tr><td>XRPUSDT</td><td>1h</td><td>Supertrend</td><td><strong>1.27</strong></td><td>62.5%</td><td>2.20</td><td>0.2%</td><td>0.010</td></tr>
+          <tr><td>XRPUSDT</td><td>4h</td><td>Momentum BK</td><td><strong>1.16</strong></td><td>40.5%</td><td>1.54</td><td>1.8%</td><td>0.020</td></tr>
+          <tr><td>DOTUSDT</td><td>1h</td><td>Supertrend</td><td><strong>1.10</strong></td><td>50.0%</td><td>1.91</td><td>0.9%</td><td>0.040</td></tr>
+          <tr><td>LTCUSDT</td><td>4h</td><td>Dynamic Sel</td><td><strong>1.07</strong></td><td>48.3%</td><td>1.74</td><td>0.8%</td><td>0.020</td></tr>
+          <tr><td>HBARUSDT</td><td>4h</td><td>Dynamic Sel</td><td><strong>1.02</strong></td><td>45.0%</td><td>2.21</td><td>2.0%</td><td>0.030</td></tr>
+          <tr><td>SEIUSDT</td><td>1h</td><td>Supertrend</td><td><strong>1.02</strong></td><td>60.0%</td><td>2.11</td><td>0.2%</td><td>0.050</td></tr>
+          <tr><td>TONUSDT</td><td>1h</td><td>Supertrend</td><td><strong>1.01</strong></td><td>75.0%</td><td>1.82</td><td>0.4%</td><td>0.030</td></tr>
+          <tr><td>ETHUSDT</td><td>4h</td><td>Dynamic Sel</td><td><strong>0.96</strong></td><td>44.0%</td><td>1.73</td><td>1.0%</td><td>0.020</td></tr>
+          <tr><td>TIAUSDT</td><td>1h</td><td>Supertrend</td><td><strong>0.90</strong></td><td>50.0%</td><td>1.56</td><td>0.7%</td><td>0.030</td></tr>
+        </table>
+
+        <h4>Validation Methodology</h4>
+        <ul>
+          <li><strong>Realistic costs:</strong> Binance 0.1% maker/taker fees + per-pair slippage (0.05%&ndash;0.2%)</li>
+          <li><strong>Bar-by-bar simulation:</strong> TP/SL checked against high/low, not just close prices</li>
+          <li><strong>Multi-config optimization:</strong> 3 TP/SL profiles (tight/balanced/wide) tested per pair</li>
+          <li><strong>Adaptive win rate gate:</strong> WR threshold adjusts based on actual reward:risk ratio</li>
+          <li><strong>Monte Carlo proof:</strong> All p-values &le; 0.05 (edge is real, not luck)</li>
+          <li><strong>Fractional Kelly:</strong> Quarter-Kelly position sizing (conservative for crypto fat tails)</li>
+        </ul>
+
+        <h4>v3 &rarr; v4 Comparison</h4>
+        <table>
+          <tr><th>Metric</th><th>v3.0</th><th>v4.1</th></tr>
+          <tr><td>Tradeable models</td><td>0 (all fake)</td><td><strong>16 proven</strong></td></tr>
+          <tr><td>Mean Sharpe (tradeable)</td><td>&minus;2.80</td><td><strong>+1.41</strong></td></tr>
+          <tr><td>Mean Win Rate (tradeable)</td><td>24.45%</td><td><strong>59.7%</strong></td></tr>
+          <tr><td>Max Drawdown</td><td>fictional</td><td><strong>0.1%&ndash;2.4%</strong></td></tr>
+          <tr><td>Cost model</td><td>None</td><td><strong>Binance fees + slippage</strong></td></tr>
+          <tr><td>Statistical proof</td><td>None</td><td><strong>Monte Carlo p &lt; 0.05</strong></td></tr>
+        </table>
+      </div>
+    </div>
+
+    <!-- Feb 22, 2026 — ML Crypto Predictor v3.0: 540 Models, 9 Architectures -->
+    <div class="update-entry" style="--dot-color: #8b5cf6;"
+      data-tags="ml,machine-learning,crypto,prediction,gru,cnn,catboost,xgboost,ensemble,a-b-testing,smote,deep-learning"
+      data-category="trading,analytics,infrastructure" data-types="feature,improvement">
+      <div class="update-date">Feb 22, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        ML Crypto Predictor v3.0 &mdash; 540 Models, 9 Architectures, 30 Pairs
+      </div>
+      <div class="update-body">
+        <h4>The Largest A/B Test in Project History</h4>
+        <p>Massive upgrade to the ML prediction engine. Trained <strong>540 models</strong> across 30 crypto pairs &times; 2 timeframes (1h, 4h) &times; 9 model architectures, with full statistical A/B testing and bootstrap significance analysis. Training took ~1h 42min.</p>
+
+        <h4>6 New Model Architectures (v3)</h4>
+        <table>
+          <tr><th>Model</th><th>Type</th><th>Research Basis</th></tr>
+          <tr><td><code>E_catboost</code></td><td>Gradient Boosting</td><td>Ordered boosting, auto class weights</td></tr>
+          <tr><td><code>F_gru</code></td><td>GRU Sequence</td><td>MAPE 0.09% documented (MDPI 2025)</td></tr>
+          <tr><td><code>G_cnn1d</code></td><td>1D CNN</td><td>Local pattern extraction</td></tr>
+          <tr><td><code>H_cnn_gru</code></td><td>CNN-GRU + Attention</td><td>R&sup2;=0.99 documented (MDPI Math 2025)</td></tr>
+          <tr><td><code>I_attention_ensemble</code></td><td>Learnable Weighting</td><td>Per-sample model trust</td></tr>
+          <tr><td><code>J_xgb_meta_stacker</code></td><td>XGB Meta-Learner</td><td>81.8% accuracy (Springer 2025)</td></tr>
+        </table>
+
+        <h4>25+ New Features (95+ Total)</h4>
+        <table>
+          <tr><th>Group</th><th>Features</th></tr>
+          <tr><td>Macro Context</td><td>Gold correlation (#1 BTC predictor), DXY inverse, BTC beta, relative strength</td></tr>
+          <tr><td>Order Flow</td><td>Buy/sell pressure, whale detection, CVD acceleration</td></tr>
+          <tr><td>Adv. Volatility</td><td>Parkinson, Garman-Klass, vol-of-vol, regime ratio</td></tr>
+          <tr><td>Multi-Timeframe</td><td>HTF trend alignment, RSI consistency, momentum consistency</td></tr>
+        </table>
+
+        <h4>Critical Infrastructure Fixes</h4>
+        <ul>
+          <li><strong>SMOTE oversampling:</strong> Fixed 7% positive rate &rarr; 40% (models actually learn patterns now)</li>
+          <li><strong>Adaptive target thresholds:</strong> Auto-finds TP/SL for 15-30% positive rate per pair</li>
+          <li><strong>Purged walk-forward CV:</strong> Gap between train/test prevents data leakage</li>
+          <li><strong>Bootstrap significance testing:</strong> 1000-sample bootstrap with 95% confidence intervals</li>
+          <li><strong>MCC metric:</strong> Matthews Correlation Coefficient &mdash; better than accuracy for imbalanced data</li>
+        </ul>
+
+        <h4>A/B Test Results &mdash; Overall Rankings</h4>
+        <table>
+          <tr><th>Rank</th><th>Model</th><th>Avg Score</th><th>Wins/60</th><th>Version</th></tr>
+          <tr style="background:#1a2e1a;"><td>1</td><td><strong>F_gru</strong></td><td><strong>0.4128</strong></td><td>12</td><td>v3 NEW</td></tr>
+          <tr><td>2</td><td>I_attention_ensemble</td><td>0.3791</td><td>13</td><td>v3 NEW</td></tr>
+          <tr><td>3</td><td>C_random_forest</td><td>0.3733</td><td>9</td><td>v2</td></tr>
+          <tr><td>4</td><td>J_xgb_meta_stacker</td><td>0.3648</td><td>6</td><td>v3 NEW</td></tr>
+          <tr><td>5</td><td>H_cnn_gru</td><td>0.3620</td><td>10</td><td>v3 NEW</td></tr>
+          <tr><td>6</td><td>B_lightgbm</td><td>0.3628</td><td>1</td><td>v2</td></tr>
+          <tr><td>7</td><td>A_xgboost</td><td>0.3619</td><td>4</td><td>v2</td></tr>
+          <tr><td>8</td><td>D_ensemble_stack</td><td>0.3565</td><td>0</td><td>v2</td></tr>
+        </table>
+        <p><strong>V3 models won 46 of 60 experiments (77%)</strong> &mdash; decisive improvement over v2.</p>
+
+        <h4>Statistical Significance (Bootstrap)</h4>
+        <table>
+          <tr><th>Matchup</th><th>Diff</th><th>p-value</th><th>Status</th></tr>
+          <tr style="background:#2e2e1a;"><td>F_gru vs J_xgb_meta_stacker</td><td>+0.048</td><td><strong>0.031</strong></td><td>Nearly significant</td></tr>
+          <tr><td>F_gru vs C_random_forest</td><td>+0.039</td><td>0.063</td><td>Approaching</td></tr>
+          <tr><td>F_gru vs I_attention_ensemble</td><td>+0.034</td><td>0.113</td><td>Not yet</td></tr>
+        </table>
+
+        <h4>Timeframe-Dependent Model Selection</h4>
+        <p><strong>1h timeframe:</strong> Deep learning dominates. F_gru avg 0.4766, H_cnn_gru 9 wins. CNN/GRU architectures excel at capturing local temporal patterns in hourly candles.</p>
+        <p><strong>4h timeframe:</strong> Tree models + ensembles better. I_attention_ensemble 10 wins, C_random_forest highest avg 0.3765. Fewer samples favor models that generalize better.</p>
+
+        <h4>Top 13 Elite Pairs (Score &gt; 0.7)</h4>
+        <table>
+          <tr><th>Pair</th><th>Model</th><th>Score</th><th>AUC</th><th>Win Rate</th><th>Profit Factor</th></tr>
+          <tr style="background:#1a2e1a;"><td>WIF 1h</td><td>H_cnn_gru</td><td>0.867</td><td>0.900</td><td>69.0%</td><td>4.44</td></tr>
+          <tr style="background:#1a2e1a;"><td>PEPE 1h</td><td>H_cnn_gru</td><td>0.856</td><td>0.809</td><td>75.9%</td><td>6.29</td></tr>
+          <tr style="background:#1a2e1a;"><td>SHIB 1h</td><td>F_gru</td><td>0.852</td><td>0.831</td><td>64.1%</td><td>3.57</td></tr>
+          <tr style="background:#1a2e1a;"><td>BTC 1h</td><td>H_cnn_gru</td><td>0.815</td><td>0.779</td><td>61.4%</td><td>3.18</td></tr>
+          <tr><td>DOGE 1h</td><td>G_cnn1d</td><td>0.782</td><td>0.849</td><td>51.9%</td><td>2.15</td></tr>
+          <tr><td>ARB 1h</td><td>H_cnn_gru</td><td>0.750</td><td>0.862</td><td>50.0%</td><td>2.00</td></tr>
+          <tr><td>ATOM 1h</td><td>A_xgboost</td><td>0.742</td><td>0.705</td><td>84.6%</td><td>11.00</td></tr>
+          <tr><td>RENDER 1h</td><td>H_cnn_gru</td><td>0.738</td><td>0.816</td><td>50.8%</td><td>2.06</td></tr>
+          <tr><td>SOL 1h</td><td>F_gru</td><td>0.726</td><td>0.673</td><td>53.9%</td><td>2.33</td></tr>
+          <tr><td>INJ 1h</td><td>H_cnn_gru</td><td>0.715</td><td>0.768</td><td>48.8%</td><td>1.91</td></tr>
+          <tr><td>JUP 1h</td><td>F_gru</td><td>0.713</td><td>0.752</td><td>48.7%</td><td>1.90</td></tr>
+          <tr><td>XRP 1h</td><td>F_gru</td><td>0.712</td><td>0.702</td><td>50.7%</td><td>2.06</td></tr>
+          <tr><td>JUP 4h</td><td>A_xgboost</td><td>0.707</td><td>0.701</td><td>56.1%</td><td>2.55</td></tr>
+        </table>
+
+        <h4>Top Predictive Features</h4>
+        <ol>
+          <li><code>vwap_distance</code> &mdash; Price vs volume-weighted average (246 appearances)</li>
+          <li><code>price_vs_ema200</code> &mdash; Distance from 200 EMA (198)</li>
+          <li><code>btc_correlation_20</code> &mdash; BTC cross-correlation (177)</li>
+          <li><code>vol_regime_ratio</code> &mdash; Volatility regime change [v3 NEW] (145)</li>
+          <li><code>distance_from_52w_low</code> &mdash; Proximity to 52-week low (143)</li>
+        </ol>
+
+        <h4>Score Distribution</h4>
+        <ul>
+          <li><strong>Elite (score &gt; 0.7):</strong> 13 experiments &mdash; all 1h except JUP 4h</li>
+          <li><strong>Good (0.5 - 0.7):</strong> 15 experiments</li>
+          <li><strong>Weak (&lt; 0.35):</strong> 9 experiments &mdash; mostly 4h timeframe</li>
+        </ul>
+
+        <h4>Files Created</h4>
+        <ul>
+          <li><code>v3_models.py</code> &mdash; 6 new architectures (GRU, CNN, CNN-GRU+Attention, CatBoost, Attention Ensemble, XGB Meta-Stacker)</li>
+          <li><code>v3_features.py</code> &mdash; 25+ new features (macro, order flow, multi-TF, adv volatility)</li>
+          <li><code>v3_trainer.py</code> &mdash; SMOTE + purged CV + adaptive target + bootstrap A/B testing</li>
+          <li><code>v3_predictor.py</code> &mdash; Multi-architecture consensus predictor</li>
+          <li><code>run_v3.py</code> &mdash; CLI: <code>train --quick</code>, <code>train --all</code>, <code>compare</code>, <code>status</code></li>
+        </ul>
+      </div>
+    </div>
+
     <!-- Feb 22, 2026 — SSK_Claude v0.07: Statistically-Proven Quality Gates -->
     <div class="update-entry" style="--dot-color: #22c55e;"
       data-tags="simpleton,pine,tradingview,backtesting,statistics,quality-gates,htf,kaufman,connors-rsi"

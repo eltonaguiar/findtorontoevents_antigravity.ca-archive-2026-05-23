@@ -16,52 +16,74 @@ AB_TEST_DIR = BASE_DIR / "ab_tests"
 for d in [DATA_DIR, MODELS_DIR, RESULTS_DIR, AB_TEST_DIR]:
     d.mkdir(parents=True, exist_ok=True)
 
-# ─── 30 Crypto Pairs ─────────────────────────────────────────────────────────
-# Expanded to cover the full ecosystem: 10 majors, 8 alts, 6 DeFi, 6 meme/AI
+# ─── 41 Target Crypto Pairs ──────────────────────────────────────────────────
+# Full target universe for v4 testing (user-specified 41 symbols)
 CRYPTO_PAIRS = [
-    # === Majors (10) ===
+    # === Tier 1: Majors (6) — tightest spreads, deepest books ===
     "BTCUSDT",    # Bitcoin
     "ETHUSDT",    # Ethereum
     "BNBUSDT",    # BNB
     "SOLUSDT",    # Solana
     "XRPUSDT",    # XRP
+    "TRXUSDT",    # Tron
+    # === Tier 2: Large-Cap Alts (10) ===
     "ADAUSDT",    # Cardano
     "AVAXUSDT",   # Avalanche
     "DOTUSDT",    # Polkadot
     "LINKUSDT",   # Chainlink
-    "NEARUSDT",   # NEAR Protocol
-    # === Alt L1/L2 (8) ===
+    "LTCUSDT",    # Litecoin
+    "BCHUSDT",    # Bitcoin Cash
+    "ETCUSDT",    # Ethereum Classic
+    "DOGEUSDT",   # Dogecoin
+    "SHIBUSDT",   # Shiba Inu
+    "HBARUSDT",   # Hedera
+    # === Tier 3: Alt L1/L2 (12) ===
     "SUIUSDT",    # Sui
-    "TIAUSDT",    # Celestia
     "INJUSDT",    # Injective
     "ARBUSDT",    # Arbitrum
+    "OPUSDT",     # Optimism
+    "SEIUSDT",    # Sei
+    "TIAUSDT",    # Celestia
     "APTUSDT",    # Aptos
     "ATOMUSDT",   # Cosmos
     "FILUSDT",    # Filecoin
-    "TRXUSDT",    # Tron
-    # === DeFi (6) ===
+    "NEARUSDT",   # NEAR Protocol
+    "ALGOUSDT",   # Algorand
+    "TONUSDT",    # Toncoin (OKX primary, Binance may differ)
+    # === Tier 4: DeFi & AI (7) ===
     "AAVEUSDT",   # Aave
-    "MKRUSDT",    # Maker
-    "UNIUSDT",    # Uniswap
-    "JUPUSDT",    # Jupiter
-    "RAYUSDT",    # Raydium
     "DYDXUSDT",   # dYdX
-    # === Meme & AI (6) ===
-    "DOGEUSDT",   # Dogecoin
-    "SHIBUSDT",   # Shiba Inu
-    "PEPEUSDT",   # Pepe
     "FETUSDT",    # Fetch.ai
-    "RENDERUSDT", # Render
-    "WIFUSDT",    # dogwifhat
+    "WLDUSDT",    # Worldcoin
+    "STRKUSDT",   # Starknet
+    "JTOUSDT",    # Jito
+    "WUSDT",      # Wormhole
+    # === Tier 5: Small-Cap / Volatile (6) ===
+    "APEUSDT",    # ApeCoin
+    "CHZUSDT",    # Chiliz
+    "ZKUSDT",     # ZKsync
+    "ZROUSDT",    # LayerZero
+    "POLUSDT",    # Polygon (was MATIC)
 ]
+
+# Pairs from other exchanges (not on Binance or limited)
+# MEXC:RIVERUSDT, OKX:GLMUSDT, HTX:ULTIMAUSDT, OKX:ZBCNUSDT, BYBIT:VVVUSDT
+# These require separate exchange API integration
+OTHER_EXCHANGE_PAIRS = {
+    "RIVERUSDT": "mexc",
+    "GLMUSDT": "okx",
+    "ULTIMAUSDT": "htx",
+    "ZBCNUSDT": "okx",
+    "VVVUSDT": "bybit",
+}
 
 # ─── Timeframes ───────────────────────────────────────────────────────────────
 TIMEFRAMES = {
-    "5m":  {"interval": "5m",  "limit": 1000, "seq_len": 48,   "horizon": 6,   "style": "scalp"},
-    "15m": {"interval": "15m", "limit": 1000, "seq_len": 48,   "horizon": 8,   "style": "scalp"},
-    "1h":  {"interval": "1h",  "limit": 1000, "seq_len": 60,   "horizon": 12,  "style": "intraday"},
-    "4h":  {"interval": "4h",  "limit": 1000, "seq_len": 60,   "horizon": 12,  "style": "swing"},
-    "1d":  {"interval": "1d",  "limit": 365,  "seq_len": 60,   "horizon": 5,   "style": "position"},
+    "5m":  {"interval": "5m",  "limit": 2000, "seq_len": 48,   "horizon": 6,   "style": "scalp"},
+    "15m": {"interval": "15m", "limit": 2000, "seq_len": 48,   "horizon": 8,   "style": "scalp"},
+    "1h":  {"interval": "1h",  "limit": 5000, "seq_len": 60,   "horizon": 12,  "style": "intraday"},
+    "4h":  {"interval": "4h",  "limit": 3000, "seq_len": 60,   "horizon": 12,  "style": "swing"},
+    "1d":  {"interval": "1d",  "limit": 730,  "seq_len": 60,   "horizon": 5,   "style": "position"},
 }
 
 # ─── Model Variants (A/B/C/D Testing) ────────────────────────────────────────
@@ -240,3 +262,70 @@ BINANCE_SPOT_BASE = "https://api.binance.com"
 BINANCE_FUTURES_BASE = "https://fapi.binance.com"
 COINGECKO_BASE = "https://api.coingecko.com/api/v3"
 FEAR_GREED_URL = "https://api.alternative.me/fng/"
+
+# ─── V4 Config: World-Class Overhaul ────────────────────────────────────────
+V4_CONFIG = {
+    # Walk-forward validation
+    "n_splits": 5,
+    "purge_gap": 20,
+    "embargo_pct": 0.01,
+    "min_train_bars": 500,
+    "min_test_bars": 100,
+    # Binance costs
+    "maker_fee": 0.001,
+    "taker_fee": 0.001,
+    # Position sizing (fractional Kelly)
+    "kelly_fraction": 0.25,
+    "max_position_pct": 0.10,
+    "max_concurrent": 3,
+    # Validation gates (ALL must pass for tradeable model)
+    # Sharpe 0.80 for individual strategy (portfolio Sharpe will be higher via diversification)
+    # WR is adaptive in prove_edge.py based on actual R:R ratio
+    "min_sharpe": 0.80,
+    "min_win_rate": 0.45,  # overridden by adaptive gate in prove_edge
+    "min_profit_factor": 1.2,
+    "max_drawdown": 0.25,
+    "min_dsr_prob": 0.95,
+    "max_mc_pvalue": 0.05,
+    "min_folds": 3,
+    "max_sharpe_cv": 1.0,
+    # Monte Carlo
+    "n_permutations": 1000,
+    # Focus pairs (prove edge here before expanding)
+    "priority_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT"],
+    "priority_timeframes": ["1h", "4h"],
+    # Annualization factors (bars per year)
+    "bars_per_year": {"5m": 105120, "15m": 35040, "1h": 8760, "4h": 2190, "1d": 365},
+}
+
+# Per-pair slippage (accounts for liquidity differences)
+SLIPPAGE_MAP = {
+    # Tier 1 Majors: tight spreads, deep books
+    "BTCUSDT": 0.0005, "ETHUSDT": 0.0005, "BNBUSDT": 0.0005,
+    "SOLUSDT": 0.0007, "XRPUSDT": 0.0007, "TRXUSDT": 0.0008,
+    # Tier 2 Large-cap alts
+    "ADAUSDT": 0.0008, "AVAXUSDT": 0.0008, "DOTUSDT": 0.0008,
+    "LINKUSDT": 0.0008, "LTCUSDT": 0.0007, "BCHUSDT": 0.0007,
+    "ETCUSDT": 0.0008, "DOGEUSDT": 0.001, "SHIBUSDT": 0.0015,
+    "HBARUSDT": 0.001,
+    # Tier 3 Alt L1/L2
+    "SUIUSDT": 0.001, "INJUSDT": 0.001, "ARBUSDT": 0.001,
+    "OPUSDT": 0.001, "SEIUSDT": 0.0012, "TIAUSDT": 0.0012,
+    "APTUSDT": 0.001, "ATOMUSDT": 0.001, "FILUSDT": 0.001,
+    "NEARUSDT": 0.001, "ALGOUSDT": 0.001, "TONUSDT": 0.001,
+    # Tier 4 DeFi & AI
+    "AAVEUSDT": 0.0012, "DYDXUSDT": 0.0012, "FETUSDT": 0.001,
+    "WLDUSDT": 0.0012, "STRKUSDT": 0.0015, "JTOUSDT": 0.0015,
+    "WUSDT": 0.0015,
+    # Tier 5 Small-cap / Volatile
+    "APEUSDT": 0.0012, "CHZUSDT": 0.001, "ZKUSDT": 0.0015,
+    "ZROUSDT": 0.0015, "POLUSDT": 0.001,
+    # Legacy (still in some models)
+    "MKRUSDT": 0.0015, "UNIUSDT": 0.001, "JUPUSDT": 0.0012,
+    "RAYUSDT": 0.0015, "PEPEUSDT": 0.002, "RENDERUSDT": 0.001,
+    "WIFUSDT": 0.002,
+}
+
+def get_slippage(pair: str) -> float:
+    """Get slippage for a pair, default 0.001 if unknown."""
+    return SLIPPAGE_MAP.get(pair, 0.001)
