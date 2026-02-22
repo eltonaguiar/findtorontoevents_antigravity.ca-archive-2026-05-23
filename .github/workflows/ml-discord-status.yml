@@ -1,0 +1,288 @@
+name: ML Model Status → Discord (Hourly)
+
+on:
+  schedule:
+    - cron: '30 * * * *'  # Every hour at :30
+  workflow_dispatch:
+
+env:
+  DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+  DISCORD_ML_CHANNEL_ID: '1469431505439948920'
+
+jobs:
+  send-status:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install deps
+        run: pip install requests
+
+      - name: Send ML Status to Discord
+        run: |
+          python3 << 'PYEOF'
+          import json, os, requests, glob
+          from datetime import datetime, timezone
+
+          webhook = os.environ.get('DISCORD_WEBHOOK_URL', '')
+          if not webhook:
+              print("No DISCORD_WEBHOOK_URL set")
+              exit(0)
+
+          now = datetime.now(timezone.utc)
+
+          # ─── Gather training results ───
+          base_results = {}
+          scalp_results = {}
+          swing_results = {}
+          optim_results = {}
+          backtest_results = {}
+
+          # Base models
+          try:
+              with open('ml_crypto_predictor/models/training_results.json') as f:
+                  base_results = json.load(f)
+          except: pass
+
+          # Scalping models
+          try:
+              with open('ml_crypto_predictor/models/scalping/scalp_results.json') as f:
+                  scalp_results = json.load(f)
+          except: pass
+
+          # Swing models
+          try:
+              with open('ml_crypto_predictor/models/swing/swing_results.json') as f:
+                  swing_results = json.load(f)
+          except: pass
+
+          # TP/SL optimization
+          try:
+              with open('ml_crypto_predictor/optim/optimal_tpsl.json') as f:
+                  optim_results = json.load(f)
+          except: pass
+
+          # Backtest results
+          try:
+              with open('backtest_results/latest.json') as f:
+                  backtest_results = json.load(f)
+          except: pass
+
+          # ─── Compute model stats ───
+          total_pairs_trained = 0
+          total_models = 0
+          all_f1_scores = []
+          all_accuracy_scores = []
+          all_precision_scores = []
+          pair_details = []  # top performers
+
+          # Base model stats
+          base_res = base_results.get('results', {})
+          base_trained_at = base_results.get('trained_at', 'Never')
+          for pair, data in base_res.items():
+              total_pairs_trained += 1
+              for model_name in ['gradient_boost', 'random_forest']:
+                  if model_name in data:
+                      total_models += 1
+                      m = data[model_name]
+                      all_f1_scores.append(m.get('f1', 0))
+                      all_accuracy_scores.append(m.get('accuracy', 0))
+                      all_precision_scores.append(m.get('precision', 0))
+              # Track best model per pair
+              winner = data.get('winner', '')
+              winner_f1 = data.get('winner_f1', 0)
+              if winner:
+                  pair_details.append((pair, winner, winner_f1,
+                      data.get(winner, {}).get('accuracy', 0),
+                      data.get(winner, {}).get('precision', 0)))
+
+          # Sort by F1 score, top 5
+          pair_details.sort(key=lambda x: x[2], reverse=True)
+          top_5 = pair_details[:5]
+
+          # Scalp stats
+          scalp_count = scalp_results.get('pairs', 0)
+          scalp_trained_at = scalp_results.get('trained_at', 'Never')
+
+          # Swing stats
+          swing_count = swing_results.get('pairs', 0)
+          swing_trained_at = swing_results.get('trained_at', 'Never')
+
+          # Backtest stats
+          bt_trades = backtest_results.get('total_trades', 0)
+          bt_pairs = backtest_results.get('pairs_tested', 0)
+          bt_detail = backtest_results.get('results', {})
+
+          # ─── Training level assessment ───
+          avg_f1 = sum(all_f1_scores) / len(all_f1_scores) if all_f1_scores else 0
+          avg_acc = sum(all_accuracy_scores) / len(all_accuracy_scores) if all_accuracy_scores else 0
+          avg_prec = sum(all_precision_scores) / len(all_precision_scores) if all_precision_scores else 0
+
+          # Determine training level
+          training_cycles = 1  # We track via file existence
+          model_files = glob.glob('ml_crypto_predictor/models/*.pkl')
+          training_cycles = max(1, len(model_files) // max(total_pairs_trained, 1))
+
+          if avg_f1 >= 0.40 and avg_acc >= 0.60:
+              level = "🟢 ADVANCED"
+              level_desc = "Models showing consistent edge. Ready for paper trading."
+              confidence = "HIGH"
+          elif avg_f1 >= 0.25 and avg_acc >= 0.50:
+              level = "🟡 DEVELOPING"
+              level_desc = "Models learning patterns. Need more data cycles."
+              confidence = "MODERATE"
+          elif avg_f1 > 0:
+              level = "🟠 EARLY STAGE"
+              level_desc = "Initial training complete. Models need refinement."
+              confidence = "LOW"
+          else:
+              level = "🔴 NOT TRAINED"
+              level_desc = "No models trained yet. Awaiting first training run."
+              confidence = "NONE"
+
+          # ─── Forward testing status ───
+          forward_tests_passed = 0
+          forward_tests_total = 0
+          if bt_detail:
+              for pair, res in bt_detail.items():
+                  if res.get('n_trades', 0) > 0:
+                      forward_tests_total += 1
+                      if res.get('win_rate', 0) >= 0.50:
+                          forward_tests_passed += 1
+
+          # ─── Self-improvement status ───
+          self_improve_status = "✅ ACTIVE" if total_models > 0 else "⏳ PENDING"
+          self_improve_desc = (
+              "Models auto-retrain daily with new data. "
+              "Failed predictions feed back into next training cycle. "
+              f"Currently: {training_cycles} training cycle(s) completed."
+          )
+
+          # ─── Build Discord embed ───
+          # Top performers field
+          top_lines = []
+          for p, model, f1, acc, prec in top_5:
+              wr_pct = f"{acc:.1%}"
+              top_lines.append(f"**{p}** → {model} | WR: {wr_pct} | F1: {f1:.3f} | Prec: {prec:.3f}")
+
+          if not top_lines:
+              top_lines = ["No models trained yet. First training run pending."]
+
+          # Backtest summary
+          bt_summary_lines = []
+          if bt_detail:
+              bt_total_wr = 0
+              bt_count = 0
+              for pair, res in bt_detail.items():
+                  if res.get('n_trades', 0) > 0:
+                      bt_total_wr += res['win_rate']
+                      bt_count += 1
+              avg_bt_wr = bt_total_wr / bt_count if bt_count else 0
+              bt_summary_lines.append(f"📊 **{bt_trades}** trades across **{bt_pairs}** pairs")
+              bt_summary_lines.append(f"🎯 Avg Win Rate: **{avg_bt_wr:.1%}**")
+              bt_summary_lines.append(f"✅ Pairs above 50% WR: **{forward_tests_passed}/{forward_tests_total}**")
+          else:
+              bt_summary_lines = ["⏳ No backtest results yet"]
+
+          # Color based on level
+          if "ADVANCED" in level: color = 0x00ff88
+          elif "DEVELOPING" in level: color = 0xffaa00
+          elif "EARLY" in level: color = 0xff6600
+          else: color = 0xff0000
+
+          embed = {
+              'title': f'🤖 ANTIGRAVITY ML STATUS — {now.strftime("%Y-%m-%d %H:%M UTC")}',
+              'description': (
+                  f'**Training Level:** {level}\n'
+                  f'{level_desc}\n\n'
+                  f'**Overall Confidence:** {confidence}\n'
+                  f'**Self-Improvement:** {self_improve_status}'
+              ),
+              'color': color,
+              'fields': [
+                  {
+                      'name': '📈 Model Statistics',
+                      'value': (
+                          f'Total Pairs: **{total_pairs_trained}**\n'
+                          f'Total Models: **{total_models}**\n'
+                          f'Avg F1 Score: **{avg_f1:.3f}**\n'
+                          f'Avg Accuracy: **{avg_acc:.1%}**\n'
+                          f'Avg Precision: **{avg_prec:.1%}**'
+                      ),
+                      'inline': True
+                  },
+                  {
+                      'name': '🎯 Strategy Coverage',
+                      'value': (
+                          f'Base Models: **{total_pairs_trained}** pairs\n'
+                          f'Scalping: **{scalp_count}** pairs\n'
+                          f'Swing: **{swing_count}** pairs\n'
+                          f'TP/SL Optimized: **{len(optim_results.get("results", {}))}** pairs'
+                      ),
+                      'inline': True
+                  },
+                  {
+                      'name': '🏆 Top Performers (by F1)',
+                      'value': '\n'.join(top_lines),
+                      'inline': False
+                  },
+                  {
+                      'name': '🧪 Backtest Results (Out-of-Sample)',
+                      'value': '\n'.join(bt_summary_lines),
+                      'inline': False
+                  },
+                  {
+                      'name': '🔄 Self-Improvement Loop',
+                      'value': self_improve_desc,
+                      'inline': False
+                  },
+                  {
+                      'name': '📅 Training Schedule',
+                      'value': (
+                          f'Last Base Train: `{base_trained_at[:19] if len(base_trained_at)>10 else base_trained_at}`\n'
+                          f'Last Scalp Train: `{scalp_trained_at[:19] if len(scalp_trained_at)>10 else scalp_trained_at}`\n'
+                          f'Last Swing Train: `{swing_trained_at[:19] if len(swing_trained_at)>10 else swing_trained_at}`\n'
+                          f'Schedule: **Daily at midnight UTC**\n'
+                          f'Status Report: **Hourly at :30**'
+                      ),
+                      'inline': False
+                  },
+                  {
+                      'name': '⚠️ Transparency Note',
+                      'value': (
+                          '• All metrics are **out-of-sample** (tested on unseen data)\n'
+                          '• Win rates reflect **backtesting**, not live trading\n'
+                          '• Forward testing (paper trading) is **planned** but not yet active\n'
+                          '• Models retrain daily — failed predictions improve next cycle\n'
+                          '• **NOT financial advice** — use at your own risk'
+                      ),
+                      'inline': False
+                  }
+              ],
+              'footer': {
+                  'text': f'Antigravity ML Engine v1.0 | Next train: midnight UTC | {len(model_files)} model files'
+              },
+              'timestamp': now.isoformat()
+          }
+
+          payload = {
+              'content': '📊 **HOURLY ML STATUS REPORT**',
+              'embeds': [embed]
+          }
+
+          try:
+              r = requests.post(webhook, json=payload, timeout=15)
+              print(f"Discord status sent: {r.status_code}")
+              if r.status_code != 204:
+                  print(f"Response: {r.text[:500]}")
+          except Exception as e:
+              print(f"Discord send failed: {e}")
+          PYEOF

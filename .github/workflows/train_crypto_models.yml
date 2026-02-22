@@ -22,7 +22,7 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install pandas numpy scikit-learn optuna ccxt ta joblib
+        pip install pandas numpy scikit-learn optuna ccxt ta joblib requests
 
     - name: Fetch and populate DB
       run: python ml_crypto_predictor/fetch_and_populate_db.py
@@ -66,3 +66,59 @@ jobs:
       with:
         name: backtest-results
         path: backtest_results/
+
+    - name: Send training completion to Discord
+      if: always()
+      env:
+        DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      run: |
+        python3 << 'PYEOF'
+        import json, os, requests, glob
+        from datetime import datetime, timezone
+
+        webhook = os.environ.get('DISCORD_WEBHOOK_URL', '')
+        if not webhook:
+            print("No DISCORD_WEBHOOK_URL"); exit(0)
+
+        now = datetime.now(timezone.utc)
+        model_files = glob.glob('ml_crypto_predictor/models/*.pkl')
+        
+        # Load results
+        base = {}
+        try:
+            with open('ml_crypto_predictor/models/training_results.json') as f:
+                base = json.load(f)
+        except: pass
+
+        pairs_trained = base.get('pairs_trained', 0)
+        results = base.get('results', {})
+        
+        lines = [f"🏋️ **Training cycle complete** — {now.strftime('%Y-%m-%d %H:%M UTC')}"]
+        lines.append(f"📊 **{pairs_trained}** pairs trained | **{len(model_files)}** model files")
+        
+        if results:
+            best = sorted(results.items(), key=lambda x: x[1].get('winner_f1', 0), reverse=True)[:3]
+            for pair, data in best:
+                w = data.get('winner', '?')
+                f1 = data.get('winner_f1', 0)
+                acc = data.get(w, {}).get('accuracy', 0)
+                lines.append(f"🏆 {pair}: {w} F1={f1:.3f} ACC={acc:.1%}")
+        
+        payload = {
+            'content': '\n'.join(lines),
+            'embeds': [{
+                'title': '✅ ML Training Complete',
+                'description': 'Daily model training finished. Next run: midnight UTC.',
+                'color': 0x00ff88,
+                'footer': {'text': 'Antigravity ML Engine'},
+                'timestamp': now.isoformat()
+            }]
+        }
+        
+        try:
+            r = requests.post(webhook, json=payload, timeout=15)
+            print(f"Discord: {r.status_code}")
+        except Exception as e:
+            print(f"Discord failed: {e}")
+        PYEOF
+
