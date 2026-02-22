@@ -230,11 +230,12 @@ def run_backtest():
 
         # Compute features
         features = compute_features_for_backtest(test_df)
-        features = features.dropna()
+        features = features.replace([np.inf, -np.inf], np.nan).dropna()
 
         if len(features) < 20:
             continue
 
+        features = features.fillna(0)
         X_test = scaler.transform(features)
         predictions = model.predict(X_test)
         probabilities = model.predict_proba(X_test)[:, 1] if hasattr(model, 'predict_proba') else predictions.astype(float)
