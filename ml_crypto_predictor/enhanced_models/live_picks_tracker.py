@@ -79,24 +79,34 @@ def save_json(path: Path, data) -> None:
 
 
 # ─── CONFIDENCE & QUALITY GATES ─────────────────────────────────────────────
-# DIRECTIONAL confidence threshold (applies to BOTH BUY and SELL):
-#   BUY:  prob_up >= 0.60  → 60% chance of up
-#   SELL: prob_up <= 0.40  → 60% chance of down (i.e., 1-prob_up >= 0.60)
-#   SKIP: 0.40 < prob_up < 0.60  → no meaningful edge
+# v1.3 POST-MORTEM (Feb 22 — 34 picks, 23.5% WR, -28.5% PnL):
 #
-# CRITICAL BUG FIX (Feb 22 post-mortem):
-#   Old logic: MIN_PROBABILITY = 0.60 applied to raw prob_up
-#   This made SELL signals IMPOSSIBLE (SELL needs prob_up < 0.50, but 0.50 < 0.60 = filtered)
-#   But 6/7 wins on 15m WERE SELL signals! The model is good at shorts.
-MIN_DIRECTIONAL_CONFIDENCE = 0.60  # Both directions: need 60%+ edge
+# ROOT CAUSES:
+#   1. 31/34 picks had prob < 0.60 — confidence gate wasn't enforced
+#   2. Model selection picked most overconfident model, not best model
+#   3. 1h BUY-only bias in falling market (11/12 picks = BUY, 1 won)
+#   4. SELL signals actually worked (6/7 on 15m = TP_HIT) but were suppressed
+#   5. SL not enforced in real-time → ZROUSDT lost -6.73% vs 2.16% SL
+#
+# FIXES v1.3:
+#   - Raise confidence to 0.65 (was 0.60 — still too many coin-flip picks)
+#   - Prefer A/B test winner model (C_random_forest) instead of highest prob
+#   - Loosen BTC regime filter to catch slow downtrends
+#   - Reduce MAX_PER_DIRECTION to 3 (was 5 — too much correlated risk)
+#   - Add trend alignment filter (EMA20 vs EMA50 must agree with direction)
+#   - Require HIGH confidence (≥0.70) for 1h picks specifically
+MIN_DIRECTIONAL_CONFIDENCE = 0.65  # v1.3: raised 0.60→0.65 (both directions)
+MIN_DIRECTIONAL_CONFIDENCE_1H = 0.70  # v1.3: 1h needs higher bar (was 8.3% WR)
 # Fix #2: Minimum SL distance as % of entry price (prevents noise exits)
-MIN_SL_DISTANCE_PCT = 0.005  # 0.5% minimum
+MIN_SL_DISTANCE_PCT = 0.008  # v1.3: raised 0.5%→0.8% (ZROUSDT gapped through 0.5%)
 # Fix #4: Max concurrent picks per direction to avoid correlated risk
-MAX_PER_DIRECTION = 5  # Raised from 3 → 5 (was too restrictive)
+MAX_PER_DIRECTION = 3  # v1.3: reduced 5→3 (too much correlated risk at 5)
 # Fix #6: Daily loss circuit breaker — stop after N consecutive losses
-MAX_CONSECUTIVE_LOSSES = 5  # Pause new picks after 5 straight losses
+MAX_CONSECUTIVE_LOSSES = 4  # v1.3: reduced 5→4 (faster circuit breaker)
 # Fix #7: Pair blacklist — pairs with consistently bad results
-PAIR_BLACKLIST_THRESHOLD = -3.0  # If total PnL for a pair < -3%, temporary blacklist
+PAIR_BLACKLIST_THRESHOLD = -2.0  # v1.3: tightened -3%→-2% (faster blacklist)
+# Fix #8: Prefer A/B test winner model
+PREFERRED_MODEL_VARIANT = "C_random_forest"  # A/B test winner (81 wins, 0.275 avg)
 
 
 def _check_circuit_breaker() -> bool:
@@ -140,17 +150,28 @@ def generate_predictions() -> list:
     funding_rates = fetch_funding_rates(CRYPTO_PAIRS[:10])
 
     # Fix #3: BTC Regime Filter — check if BTC is in a downtrend
+    # v1.3: Loosened thresholds to catch slow downtrends (old: -0.5% 4h AND -0.2% 1h)
+    # Feb 22 lesson: market drifted down slowly, old filter didn't trigger, 11/12 BUYs lost
     btc_regime_bearish = False
+    btc_regime_bullish = False
     try:
         btc_1h = fetch_klines("BTCUSDT", "1h", 24)
-        if not btc_1h.empty and len(btc_1h) >= 4:
+        if not btc_1h.empty and len(btc_1h) >= 12:
             btc_close = btc_1h["close"].astype(float)
             btc_return_4h = (btc_close.iloc[-1] - btc_close.iloc[-4]) / btc_close.iloc[-4]
-            btc_return_1h = (btc_close.iloc[-1] - btc_close.iloc[-2]) / btc_close.iloc[-2]
-            # If BTC dropped >0.5% in last 4h AND >0.2% in last 1h → bearish
-            if btc_return_4h < -0.005 and btc_return_1h < -0.002:
+            btc_return_12h = (btc_close.iloc[-1] - btc_close.iloc[-12]) / btc_close.iloc[-12]
+            # EMA trend check
+            btc_ema20 = btc_close.ewm(span=20).mean().iloc[-1]
+            btc_ema50 = btc_close.ewm(span=min(50, len(btc_close))).mean().iloc[-1]
+            btc_below_emas = btc_close.iloc[-1] < btc_ema20 and btc_close.iloc[-1] < btc_ema50
+            btc_above_emas = btc_close.iloc[-1] > btc_ema20 and btc_close.iloc[-1] > btc_ema50
+            # v1.3: Bearish if ANY of: 4h drop >0.3% OR 12h drop >0.5% OR price below both EMAs
+            if btc_return_4h < -0.003 or btc_return_12h < -0.005 or btc_below_emas:
                 btc_regime_bearish = True
-                print(f"  [REGIME] BTC bearish: 4h={btc_return_4h:.3%} 1h={btc_return_1h:.3%} — blocking BUY signals")
+                print(f"  [REGIME] BTC bearish: 4h={btc_return_4h:.3%} 12h={btc_return_12h:.3%} below_EMAs={btc_below_emas} — blocking BUY signals")
+            elif btc_return_4h > 0.003 and btc_above_emas:
+                btc_regime_bullish = True
+                print(f"  [REGIME] BTC bullish: 4h={btc_return_4h:.3%} above EMAs — favoring BUY signals")
     except Exception as e:
         print(f"  [REGIME] BTC check failed: {e}")
 
@@ -188,9 +209,11 @@ def generate_predictions() -> list:
             # Get the latest feature row
             latest_features = features.iloc[[-1]]
 
-            # Load best model and predict
-            best_prob = 0.0
-            best_variant = None
+            # Load models and predict — PREFER A/B TEST WINNER
+            # v1.3 FIX: Old logic picked highest prob_up (most overconfident model)
+            # An overfit model predicting 85% always "won" selection → bad picks
+            # New logic: prefer the A/B test winner, fall back to consensus
+            model_predictions = {}  # variant → prob_up
 
             for model_path in model_files:
                 try:
@@ -198,7 +221,6 @@ def generate_predictions() -> list:
                     # Handle feature name mismatches
                     if hasattr(model, 'feature_names_in_'):
                         missing = set(model.feature_names_in_) - set(latest_features.columns)
-                        extra = set(latest_features.columns) - set(model.feature_names_in_)
                         if missing:
                             for col in missing:
                                 latest_features[col] = 0
@@ -208,35 +230,74 @@ def generate_predictions() -> list:
 
                     proba = model.predict_proba(feat_aligned)
                     prob_up = proba[0][1] if proba.shape[1] > 1 else proba[0][0]
-
-                    if prob_up > best_prob:
-                        best_prob = prob_up
-                        best_variant = model_path.stem
+                    model_predictions[model_path.stem] = prob_up
                 except Exception:
                     continue
+
+            if not model_predictions:
+                continue
+
+            # v1.3: Prefer A/B test winner (C_random_forest), fall back to consensus
+            preferred_key = None
+            for key in model_predictions:
+                if PREFERRED_MODEL_VARIANT in key:
+                    preferred_key = key
+                    break
+
+            if preferred_key:
+                best_prob = model_predictions[preferred_key]
+                best_variant = preferred_key
+            else:
+                # Fall back to median prediction (consensus, not max — avoids overfit outlier)
+                probs = list(model_predictions.values())
+                median_prob = sorted(probs)[len(probs) // 2]
+                # Find the model closest to median
+                best_variant = min(model_predictions, key=lambda k: abs(model_predictions[k] - median_prob))
+                best_prob = model_predictions[best_variant]
 
             if best_variant is None:
                 continue
 
-            # ─── DIRECTION + CONFIDENCE (FIXED Feb 22 post-mortem) ───
-            # prob_up = probability of price going UP
-            # BUY when prob_up >= 0.60 (strong up signal)
-            # SELL when prob_up <= 0.40 (strong down signal, i.e. prob_down >= 0.60)
-            # SKIP when 0.40 < prob_up < 0.60 (no edge — "coin flip zone")
-            if best_prob >= MIN_DIRECTIONAL_CONFIDENCE:
+            # ─── DIRECTION + CONFIDENCE (v1.3 — stricter gates) ───
+            # v1.3: Use higher threshold for 1h (was 8.3% WR at 0.60)
+            conf_threshold = MIN_DIRECTIONAL_CONFIDENCE_1H if tf_name == "1h" else MIN_DIRECTIONAL_CONFIDENCE
+            if best_prob >= conf_threshold:
                 direction = "BUY"
                 directional_confidence = best_prob
-            elif best_prob <= (1.0 - MIN_DIRECTIONAL_CONFIDENCE):
+            elif best_prob <= (1.0 - conf_threshold):
                 direction = "SELL"
                 directional_confidence = 1.0 - best_prob  # prob_down
             else:
                 # Coin flip zone — no edge, skip
                 continue
 
+            # v1.3: Trend alignment filter — direction must agree with short-term EMA trend
+            try:
+                close_vals = df["close"].astype(float)
+                pair_ema20 = close_vals.ewm(span=20).mean().iloc[-1]
+                pair_ema50 = close_vals.ewm(span=50).mean().iloc[-1]
+                if direction == "BUY" and pair_ema20 < pair_ema50:
+                    # BUY signal against bearish EMA trend — require higher confidence
+                    if directional_confidence < 0.75:
+                        print(f"    [TREND FILTER] {pair} {tf_name} BUY against EMA trend (conf={directional_confidence:.2f}<0.75)")
+                        continue
+                if direction == "SELL" and pair_ema20 > pair_ema50:
+                    # SELL signal against bullish EMA trend — require higher confidence
+                    if directional_confidence < 0.75:
+                        print(f"    [TREND FILTER] {pair} {tf_name} SELL against EMA trend (conf={directional_confidence:.2f}<0.75)")
+                        continue
+            except Exception:
+                pass  # If EMA calc fails, proceed without filter
+
             # Fix #3: Block BUY signals during bearish regime
             if btc_regime_bearish and direction == "BUY":
                 print(f"    [BLOCKED] {pair} {tf_name} BUY blocked — BTC bearish regime")
                 continue
+            # v1.3: Block SELL signals during strong bullish regime
+            if btc_regime_bullish and direction == "SELL":
+                if directional_confidence < 0.75:
+                    print(f"    [BLOCKED] {pair} {tf_name} SELL blocked — BTC bullish regime (conf={directional_confidence:.2f}<0.75)")
+                    continue
 
             # Fix #6: Check consecutive loss circuit breaker
             if _check_circuit_breaker():
@@ -578,10 +639,12 @@ def calculate_forward_stats(closed_picks: list) -> dict:
     }
 
 
+TRACKER_VERSION = "v1.3"  # Incremented after each fix batch
+
 def run_prediction_cycle():
     """Full cycle: generate predictions + update existing picks."""
     print("=" * 70)
-    print("ANTIGRAVITY LIVE PICKS — Prediction Cycle")
+    print(f"ANTIGRAVITY LIVE PICKS {TRACKER_VERSION} — Prediction Cycle")
     print(f"Time: {datetime.now(timezone.utc).isoformat()}")
     print("=" * 70)
 

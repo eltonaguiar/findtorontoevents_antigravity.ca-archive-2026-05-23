@@ -230,25 +230,28 @@ REGIME_CONFIG = {
 }
 
 # ─── TP/SL Config (ATR-based, per style) ──────────────────────────────────────
-# v1.2 LESSONS FROM FORWARD PICKS (Feb 22):
-#   - Scalp 15m: 31.8% WR with 3.0/1.5 = workable, keep
-#   - Intraday 1h: 8.3% WR (!) with 2.5/1.0 = SL too tight for hourly noise
-#     → Widened SL to 1.5x ATR, TP to 3.0x for better R:R
-#   - Swing/Position: Widened proportionally
-#   - BUY-only bias in falling market killed us — need regime filter
+# v1.3 LESSONS FROM FORWARD PICKS (Feb 22 — 34 picks, 23.5% WR):
+#   - Scalp 15m: 31.8% WR with 3.0/1.5 — SELL signals won 6/7, BUY lost
+#     → Tighten TP to 2.5x (more achievable), widen SL to 2.0x (fewer noise exits)
+#   - Intraday 1h: 8.3% WR — catastrophic. 1.5x SL still too tight.
+#     → Widen SL to 2.5x ATR, keep TP at 3.5x (2.5x SL catches normal pullbacks)
+#   - ZROUSDT lost -6.73% vs 2.16% SL — price gapped through hourly check
+#     → MIN_SL_DISTANCE_PCT raised to 0.8% in tracker
+#   - Key insight: R:R matters less than WR. A 50% WR with 1.5:1 R:R = profitable.
 TPSL_CONFIG = {
-    "scalp":    {"tp_atr_mult": 3.0, "sl_atr_mult": 1.5, "max_hold_bars": 24},
-    "intraday": {"tp_atr_mult": 3.0, "sl_atr_mult": 1.5, "max_hold_bars": 24},  # v1.2: SL 1.0→1.5, TP 2.5→3.0
-    "swing":    {"tp_atr_mult": 4.0, "sl_atr_mult": 2.0, "max_hold_bars": 20},  # v1.2: SL 1.5→2.0, TP 3.5→4.0
-    "position": {"tp_atr_mult": 5.0, "sl_atr_mult": 2.5, "max_hold_bars": 10},  # v1.2: widened for daily
+    "scalp":    {"tp_atr_mult": 2.5, "sl_atr_mult": 2.0, "max_hold_bars": 24},   # v1.3: TP 3.0→2.5, SL 1.5→2.0
+    "intraday": {"tp_atr_mult": 3.5, "sl_atr_mult": 2.5, "max_hold_bars": 24},   # v1.3: SL 1.5→2.5, TP 3.0→3.5
+    "swing":    {"tp_atr_mult": 4.5, "sl_atr_mult": 2.5, "max_hold_bars": 20},   # v1.3: SL 2.0→2.5, TP 4.0→4.5
+    "position": {"tp_atr_mult": 5.0, "sl_atr_mult": 3.0, "max_hold_bars": 10},   # v1.3: SL 2.5→3.0
 }
 
 # ─── Live Picks Confidence Thresholds ─────────────────────────────────────────
-# LESSON: Taking sub-0.55 probability picks = near-random = 23.5% WR
-# Only generate picks above these thresholds
-MIN_CONFIDENCE = 0.55   # Minimum probability to generate a pick
-HIGH_CONFIDENCE = 0.65  # Tagged as HIGH confidence
-MEDIUM_CONFIDENCE = 0.55  # Tagged as MEDIUM
+# v1.3 LESSON: 31/34 picks had prob < 0.60 — all coin flips that lost
+# Only 3 picks with prob ≥ 0.60, and even BNB 0.8463 still lost (overfit model)
+# New strategy: fewer, higher-quality picks only
+MIN_CONFIDENCE = 0.65   # v1.3: raised 0.55→0.65 (matches tracker gate)
+HIGH_CONFIDENCE = 0.75  # v1.3: raised 0.65→0.75
+MEDIUM_CONFIDENCE = 0.65  # v1.3: raised 0.55→0.65
 
 # ─── A/B Test Evaluation Metrics ──────────────────────────────────────────────
 EVALUATION_METRICS = [

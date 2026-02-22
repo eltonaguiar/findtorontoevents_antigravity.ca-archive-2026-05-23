@@ -676,6 +676,51 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 22, 2026 — v1.3: ML Forensic Deep Dive — 34 Picks, 5 Root Causes, Complete Overhaul -->
+    <div class="update-entry" style="--dot-color: #f59e0b;"
+      data-tags="ml,machine-learning,crypto,trading,fix,forensic,v1.3,model-selection,confidence,regime,tp-sl"
+      data-category="trading,crypto,analytics" data-types="fix,improvement">
+      <div class="update-date">Feb 22, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-fix">Critical Fix</span>
+        ML v1.3 — 34-Pick Deep Forensic: 5 Root Causes Found &amp; Fixed
+      </div>
+      <div class="update-body">
+        <h4>The Problem: 23.5% Win Rate, -28.49% P/L, Sharpe -2.8</h4>
+        <p>After 34 forward picks, the ML predictor was <strong>catastrophically losing</strong>: 8 wins, 26 losses.
+          1h timeframe was worst at 8.3% WR (1 win out of 12). A forensic analysis of every single pick revealed 5 critical bugs.</p>
+
+        <h4>5 Root Causes Identified &amp; Fixed</h4>
+        <table>
+          <tr><th>Bug</th><th>Impact</th><th>Fix</th></tr>
+          <tr><td><code>Confidence gate broken</code></td><td>31/34 picks had prob &lt;0.60 — coin flips</td><td>Raised to 0.65 (0.70 for 1h)</td></tr>
+          <tr><td><code>Model selection: highest prob</code></td><td>Picked most overconfident (overfit) model</td><td>Now uses A/B test winner (C_random_forest)</td></tr>
+          <tr><td><code>BTC regime filter too strict</code></td><td>Missed slow downtrends → 11/12 BUYs lost on 1h</td><td>Loosened: OR logic + EMA check + 12h window</td></tr>
+          <tr><td><code>No trend alignment filter</code></td><td>BUY against EMA downtrend = guaranteed loss</td><td>EMA20 vs EMA50 must agree with direction</td></tr>
+          <tr><td><code>SL too tight / gap-through</code></td><td>ZROUSDT lost -6.73% vs 2.16% SL</td><td>Min SL 0.5%→0.8%, intraday SL 1.5→2.5x ATR</td></tr>
+        </table>
+
+        <h4>Key Insight: SELL Signals Actually Worked</h4>
+        <p>6 out of 7 SELL signals on 15m hit TP — but the old confidence gate <strong>blocked most SELL signals</strong> because
+          it required prob_up ≥ 0.60, making SELL (which needs prob_up ≤ 0.40) nearly impossible. The model was <em>good at shorting</em>
+          but the code prevented it. v1.3 properly handles both directions with a symmetric confidence gate.</p>
+
+        <h4>v1.3 Changes Summary</h4>
+        <ul>
+          <li>Model: Prefer <code>C_random_forest</code> (A/B winner, 81 wins) over LightGBM/Ensemble</li>
+          <li>Confidence: 0.65 min (0.70 for 1h), trend-counter signals need 0.75+</li>
+          <li>Regime: BTC bearish if 4h &lt;-0.3% OR 12h &lt;-0.5% OR below both EMAs</li>
+          <li>TP/SL: Scalp 2.5/2.0x ATR, Intraday 3.5/2.5x, Swing 4.5/2.5x</li>
+          <li>Max 3 concurrent picks per direction (was 5)</li>
+          <li>Forward stats reset — v1.2 archived (34 picks, -28.49% PnL)</li>
+        </ul>
+
+        <h4>Dashboard Data Path Fix</h4>
+        <p>The <code>antigravity-ml-gainer.html</code> dashboard used absolute path <code>/updates/data/</code> which failed on
+          GitHub Pages (project site). Changed to relative <code>./data/</code>. Dashboard now loads real data instead of stale fallback.</p>
+      </div>
+    </div>
+
     <!-- Feb 22, 2026 — ML Failure Analysis & 5 Deployed Fixes -->
     <div class="update-entry" style="--dot-color: #ef4444;"
       data-tags="ml,machine-learning,crypto,trading,fix,forensic,analysis,discord,picks,reasoning,est"
