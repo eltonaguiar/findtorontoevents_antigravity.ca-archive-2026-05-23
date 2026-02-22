@@ -2,7 +2,8 @@ import requests
 import json
 from datetime import datetime
 
-DISCORD_WEBHOOK = "YOUR_DISCORD_WEBHOOK_URL"  # Replace with actual webhook
+import os
+DISCORD_WEBHOOK = os.getenv("DISCORD_WEBHOOK_URL")
 
 def send_status():
     # Load latest summary
