@@ -36,6 +36,7 @@ BACKTEST_DIR = REPO_ROOT / "backtest_results"
 VERSION = "v1.0"
 LAUNCH_DATE = "2026-02-22"
 DASHBOARD_URL = "https://findtorontoevents.ca/updates/antigravity-ml-trainer.html"
+LIVE_PICKS_URL = "https://findtorontoevents.ca/updates/ml-live-picks.html"
 GITHUB_URL = "https://github.com/eltonaguiar/findtorontoevents_antigravity.ca"
 
 
@@ -147,7 +148,7 @@ def build_embed_what(now, base, scalp, swing, optim, days_live, level_name, leve
 
 
 def build_embed_picks(now, base, optim, level_color):
-    """Embed 2: Top forward picks ranked by model confidence."""
+    """Embed 2: Top forward picks ranked by model confidence + live alpha picks."""
 
     results = base.get("results", {}) if base else {}
     optim_data = optim.get("results", {}) if optim else {}
@@ -189,25 +190,53 @@ def build_embed_picks(now, base, optim, level_color):
 
     picks_text = "\n".join(pick_lines) if pick_lines else "No models trained yet."
 
-    forward_text = (
-        "These are the model's **highest-confidence pairs** right now.\n"
-        "Picks are **tracked** — when TP/SL is hit, the outcome feeds back.\n\n"
+    # --- Load LIVE forward picks from Alpha Engine ---
+    alpha_base = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "alpha_engine", "data")
+    active_picks = _load_json(os.path.join(alpha_base, "active_picks.json")) or []
+    closed_picks = _load_json(os.path.join(alpha_base, "closed_picks.json")) or []
+
+    # Active picks summary (top 5 by absolute PnL)
+    active_sorted = sorted(active_picks, key=lambda x: abs(x.get("unrealized_pnl_pct", 0)), reverse=True)
+    active_lines = []
+    for p in active_sorted[:5]:
+        sym = p.get("symbol", "?")
+        sig = p.get("signal_type", "?")
+        pnl = p.get("unrealized_pnl_pct", 0) * 100
+        strat = p.get("strategy", "?")
+        emoji = "🟢" if pnl >= 0 else "🔴"
+        active_lines.append(f"{emoji} **{sym}** {sig} | {pnl:+.1f}% | `{strat}`")
+
+    active_text = "\n".join(active_lines) if active_lines else "No active picks."
+    if len(active_picks) > 5:
+        active_text += f"\n*... +{len(active_picks) - 5} more positions*"
+
+    # Closed picks summary
+    fwd_wins = sum(1 for p in closed_picks if p.get("status") == "WON")
+    fwd_losses = sum(1 for p in closed_picks if p.get("status") == "LOST")
+    fwd_total = fwd_wins + fwd_losses
+    fwd_pnl = sum(p.get("pnl_dollar", 0) for p in closed_picks)
+    fwd_wr = f"{fwd_wins/fwd_total*100:.0f}%" if fwd_total > 0 else "N/A"
+
+    forward_record = (
+        f"**Forward Record:** {fwd_wins}W / {fwd_losses}L ({fwd_wr} WR) | P&L: ${fwd_pnl:+,.0f}\n"
+        f"**Open Positions:** {len(active_picks)}\n\n"
         "**Self-Improvement Loop:**\n"
         "- Daily retraining on fresh data at midnight UTC\n"
         "- Failed predictions feed back into next cycle\n"
         "- TP/SL levels re-optimized daily per pair\n"
         "- Walk-forward validation prevents overfitting\n\n"
-        "**Forward pick tracking activating soon.**"
+        f"[📊 ML Dashboard]({DASHBOARD_URL}) | [🎯 Live Picks]({LIVE_PICKS_URL})"
     )
 
     embed = {
-        "title": "ANTIGRAVITY_ML_TRAINER — Top Forward Picks",
-        "description": "*Ranked by model confidence (F1 score). NOT live trades — tracked predictions.*",
-        "color": 0x10b981,
+        "title": "ANTIGRAVITY_ML_TRAINER — Forward Picks & Live Positions",
+        "description": f"*{len(active_picks)} live positions | {fwd_total} closed trades | Forward WR: {fwd_wr}*",
+        "color": 0x10b981 if fwd_wins >= fwd_losses else 0xef4444,
         "timestamp": now.isoformat(),
         "fields": [
-            {"name": "Top Picks by Model Confidence", "value": _trunc(picks_text), "inline": False},
-            {"name": "Forward Tracking & Self-Improvement", "value": _trunc(forward_text), "inline": False},
+            {"name": "🎯 Live Positions (Top 5)", "value": _trunc(active_text), "inline": False},
+            {"name": "📊 Model Confidence Rankings", "value": _trunc(picks_text), "inline": False},
+            {"name": "📈 Forward Record & Self-Improvement", "value": _trunc(forward_record), "inline": False},
         ],
     }
     return embed
@@ -259,9 +288,9 @@ def build_embed_reliability(now, days_live, avg_f1, level_name, level_color):
             {
                 "name": "Links",
                 "value": _trunc(
-                    f"[Full ML Dashboard]({DASHBOARD_URL}) | "
-                    f"[Source Code]({GITHUB_URL}/tree/main/ml_crypto_predictor) | "
-                    f"[Training Results]({GITHUB_URL}/blob/main/ml_crypto_predictor/models/training_results.json)"
+                    f"[📊 ML Dashboard]({DASHBOARD_URL}) | "
+                    f"[🎯 Live Picks Tracker]({LIVE_PICKS_URL}) | "
+                    f"[💻 Source Code]({GITHUB_URL}/tree/main/ml_crypto_predictor)"
                 ),
                 "inline": False,
             },

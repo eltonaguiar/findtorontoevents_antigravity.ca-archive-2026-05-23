@@ -231,7 +231,7 @@ REGIME_CONFIG = {
 
 # ─── TP/SL Config (ATR-based, per style) ──────────────────────────────────────
 TPSL_CONFIG = {
-    "scalp":    {"tp_atr_mult": 1.5, "sl_atr_mult": 0.75, "max_hold_bars": 24},
+    "scalp":    {"tp_atr_mult": 3.0, "sl_atr_mult": 1.5, "max_hold_bars": 24},  # v1.1: widened from 1.5/0.75 — old SL was inside noise
     "intraday": {"tp_atr_mult": 2.5, "sl_atr_mult": 1.0,  "max_hold_bars": 24},
     "swing":    {"tp_atr_mult": 3.5, "sl_atr_mult": 1.5,  "max_hold_bars": 20},
     "position": {"tp_atr_mult": 4.0, "sl_atr_mult": 2.0,  "max_hold_bars": 10},

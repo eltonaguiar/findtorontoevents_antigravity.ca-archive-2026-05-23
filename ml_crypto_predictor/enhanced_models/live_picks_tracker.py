@@ -78,10 +78,26 @@ def save_json(path: Path, data) -> None:
     tmp.replace(path)
 
 
+# ─── CONFIDENCE & QUALITY GATES ─────────────────────────────────────────────
+# Fix #1: Raised from 0.45 (coin-flip) to 0.60 (meaningful edge)
+MIN_PROBABILITY = 0.60
+# Fix #2: Minimum SL distance as % of entry price (prevents noise exits)
+MIN_SL_DISTANCE_PCT = 0.005  # 0.5% minimum
+# Fix #4: Max concurrent picks per direction to avoid correlated risk
+MAX_PER_DIRECTION = 3
+
+
 def generate_predictions() -> list:
     """
     Generate FORWARD-LOOKING predictions from all trained models.
     Returns a list of prediction dicts with entry, TP, SL, confidence.
+
+    IMPROVEMENTS (v1.1 — post 0/5 loss review):
+    - Probability threshold raised 0.45 → 0.60
+    - Minimum SL distance enforced (0.5% of entry)
+    - BTC regime filter: no BUY during confirmed bearish move
+    - Max 3 concurrent picks per direction
+    - Prefer 1h/4h over 15m (less noise)
     """
     from .data_fetcher import fetch_klines, fetch_fear_greed, fetch_funding_rates
 
@@ -92,8 +108,23 @@ def generate_predictions() -> list:
     fear_greed = fetch_fear_greed()
     funding_rates = fetch_funding_rates(CRYPTO_PAIRS[:10])
 
-    # Focus on positive-Sharpe timeframes: 15m, 1h, 4h, 1d
-    priority_tfs = ["15m", "1h", "4h", "1d"]
+    # Fix #3: BTC Regime Filter — check if BTC is in a downtrend
+    btc_regime_bearish = False
+    try:
+        btc_1h = fetch_klines("BTCUSDT", "1h", 24)
+        if not btc_1h.empty and len(btc_1h) >= 4:
+            btc_close = btc_1h["close"].astype(float)
+            btc_return_4h = (btc_close.iloc[-1] - btc_close.iloc[-4]) / btc_close.iloc[-4]
+            btc_return_1h = (btc_close.iloc[-1] - btc_close.iloc[-2]) / btc_close.iloc[-2]
+            # If BTC dropped >0.5% in last 4h AND >0.2% in last 1h → bearish
+            if btc_return_4h < -0.005 and btc_return_1h < -0.002:
+                btc_regime_bearish = True
+                print(f"  [REGIME] BTC bearish: 4h={btc_return_4h:.3%} 1h={btc_return_1h:.3%} — blocking BUY signals")
+    except Exception as e:
+        print(f"  [REGIME] BTC check failed: {e}")
+
+    # Fix #5: Prefer 1h/4h over 15m — order by expected signal quality
+    priority_tfs = ["1h", "4h", "1d", "15m"]
 
     for tf_name in priority_tfs:
         if tf_name not in TIMEFRAMES:
@@ -156,8 +187,14 @@ def generate_predictions() -> list:
             if best_variant is None:
                 continue
 
-            # Only generate picks above confidence threshold
-            if best_prob < 0.45:
+            # Fix #1: Only generate picks above MEANINGFUL confidence threshold
+            if best_prob < MIN_PROBABILITY:
+                continue
+
+            # Fix #3: Block BUY signals during bearish regime
+            direction = "BUY" if best_prob >= 0.50 else "SELL"
+            if btc_regime_bearish and direction == "BUY":
+                print(f"    [BLOCKED] {pair} {tf_name} BUY blocked — BTC bearish regime")
                 continue
 
             current_price = get_current_price(pair)
@@ -166,19 +203,27 @@ def generate_predictions() -> list:
 
             # Calculate TP/SL based on ATR
             atr_val = float((df["high"] - df["low"]).rolling(14).mean().iloc[-1])
-            tp_price = current_price + atr_val * tpsl["tp_atr_mult"]
-            sl_price = current_price - atr_val * tpsl["sl_atr_mult"]
 
-            # Direction
-            direction = "BUY" if best_prob >= 0.50 else "SELL"
-            if direction == "SELL":
-                tp_price = current_price - atr_val * tpsl["tp_atr_mult"]
-                sl_price = current_price + atr_val * tpsl["sl_atr_mult"]
+            # Fix #2: Enforce minimum SL distance
+            min_sl_distance = current_price * MIN_SL_DISTANCE_PCT
+            atr_sl = atr_val * tpsl["sl_atr_mult"]
+            actual_sl_distance = max(atr_sl, min_sl_distance)
 
-            # Confidence level
-            if best_prob >= 0.70:
+            # Scale TP proportionally to maintain R:R ratio
+            rr_ratio = tpsl["tp_atr_mult"] / tpsl["sl_atr_mult"]
+            actual_tp_distance = actual_sl_distance * rr_ratio
+
+            if direction == "BUY":
+                tp_price = current_price + actual_tp_distance
+                sl_price = current_price - actual_sl_distance
+            else:
+                tp_price = current_price - actual_tp_distance
+                sl_price = current_price + actual_sl_distance
+
+            # Confidence level (adjusted thresholds for higher bar)
+            if best_prob >= 0.75:
                 confidence = "HIGH"
-            elif best_prob >= 0.55:
+            elif best_prob >= 0.65:
                 confidence = "MEDIUM"
             else:
                 confidence = "LOW"
@@ -435,16 +480,32 @@ def run_prediction_cycle():
     print(f"  Generated: {len(new_predictions)} predictions")
 
     # 3. Add to active picks (avoid duplicate pair/TF combos)
+    # Fix #4: Enforce max concurrent picks per direction
     active = load_json(ACTIVE_PICKS_FILE)
     existing_keys = {(p["symbol"], p["timeframe"]) for p in active}
+    buy_count = sum(1 for p in active if p["direction"] == "BUY")
+    sell_count = sum(1 for p in active if p["direction"] == "SELL")
 
     added = 0
+    blocked_direction = 0
     for pred in new_predictions:
         key = (pred["symbol"], pred["timeframe"])
-        if key not in existing_keys:
-            active.append(pred)
-            existing_keys.add(key)
-            added += 1
+        if key in existing_keys:
+            continue
+        # Enforce direction limits
+        if pred["direction"] == "BUY" and buy_count >= MAX_PER_DIRECTION:
+            blocked_direction += 1
+            continue
+        if pred["direction"] == "SELL" and sell_count >= MAX_PER_DIRECTION:
+            blocked_direction += 1
+            continue
+        active.append(pred)
+        existing_keys.add(key)
+        if pred["direction"] == "BUY":
+            buy_count += 1
+        else:
+            sell_count += 1
+        added += 1
 
     save_json(ACTIVE_PICKS_FILE, active)
 
