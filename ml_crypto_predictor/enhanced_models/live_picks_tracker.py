@@ -107,6 +107,13 @@ MAX_CONSECUTIVE_LOSSES = 4  # v1.3: reduced 5→4 (faster circuit breaker)
 PAIR_BLACKLIST_THRESHOLD = -2.0  # v1.3: tightened -3%→-2% (faster blacklist)
 # Fix #8: Prefer A/B test winner model
 PREFERRED_MODEL_VARIANT = "C_random_forest"  # A/B test winner (81 wins, 0.275 avg)
+# Fix #9 (v1.4): Per-symbol dedup — never have same coin in BUY on two timeframes
+# v1.2 lesson: BNB lost on 15m+1h+15m (3 picks!), ZRO lost -6.73% on BOTH 15m and 1h
+MAX_PER_SYMBOL = 1  # v1.4: max 1 active pick per coin (was unlimited)
+# Fix #10 (v1.4): Cross-timeframe conflict detection
+# v1.2 lesson: LINK SELL won on 15m (+0.80%) but LINK BUY lost on 1h (-0.80%)
+# When 15m says SELL and 1h says BUY, skip the weaker signal
+REQUIRE_TF_AGREEMENT = True  # v1.4: block if existing pick has opposite direction
 
 
 def _check_circuit_breaker() -> bool:
@@ -639,7 +646,7 @@ def calculate_forward_stats(closed_picks: list) -> dict:
     }
 
 
-TRACKER_VERSION = "v1.3"  # Incremented after each fix batch
+TRACKER_VERSION = "v1.4"  # v1.4: per-symbol dedup, cross-TF conflict detection, real backtest
 
 def run_prediction_cycle():
     """Full cycle: generate predictions + update existing picks."""
@@ -666,17 +673,45 @@ def run_prediction_cycle():
 
     # 3. Add to active picks (avoid duplicate pair/TF combos)
     # Fix #4: Enforce max concurrent picks per direction
+    # Fix #9 (v1.4): Per-symbol dedup — max 1 pick per coin across all timeframes
+    # Fix #10 (v1.4): Cross-TF conflict detection — block opposite-direction signals
     active = load_json(ACTIVE_PICKS_FILE)
     existing_keys = {(p["symbol"], p["timeframe"]) for p in active}
     buy_count = sum(1 for p in active if p["direction"] == "BUY")
     sell_count = sum(1 for p in active if p["direction"] == "SELL")
 
+    # v1.4: Track active symbols and their directions
+    active_symbols = {}  # symbol → direction
+    for p in active:
+        sym = p["symbol"]
+        if sym not in active_symbols:
+            active_symbols[sym] = p["direction"]
+
     added = 0
     blocked_direction = 0
+    blocked_symbol = 0
+    blocked_conflict = 0
     for pred in new_predictions:
         key = (pred["symbol"], pred["timeframe"])
         if key in existing_keys:
             continue
+
+        sym = pred["symbol"]
+
+        # v1.4 Fix #9: Per-symbol dedup — max MAX_PER_SYMBOL active picks per coin
+        symbol_count = sum(1 for p in active if p["symbol"] == sym)
+        if symbol_count >= MAX_PER_SYMBOL:
+            blocked_symbol += 1
+            print(f"    [SYMBOL DEDUP] {sym} {pred['timeframe']} blocked — already have {symbol_count} active pick(s)")
+            continue
+
+        # v1.4 Fix #10: Cross-TF conflict detection
+        if REQUIRE_TF_AGREEMENT and sym in active_symbols:
+            if active_symbols[sym] != pred["direction"]:
+                blocked_conflict += 1
+                print(f"    [TF CONFLICT] {sym} {pred['timeframe']} {pred['direction']} conflicts with active {active_symbols[sym]}")
+                continue
+
         # Enforce direction limits
         if pred["direction"] == "BUY" and buy_count >= MAX_PER_DIRECTION:
             blocked_direction += 1
@@ -684,8 +719,10 @@ def run_prediction_cycle():
         if pred["direction"] == "SELL" and sell_count >= MAX_PER_DIRECTION:
             blocked_direction += 1
             continue
+
         active.append(pred)
         existing_keys.add(key)
+        active_symbols[sym] = pred["direction"]
         if pred["direction"] == "BUY":
             buy_count += 1
         else:
@@ -699,7 +736,8 @@ def run_prediction_cycle():
     all_log.extend(new_predictions)
     save_json(PICKS_LOG_FILE, all_log)
 
-    print(f"  Added to active: {added} (skipped {len(new_predictions) - added} duplicates)")
+    skipped = len(new_predictions) - added
+    print(f"  Added to active: {added} (skipped {skipped}: {blocked_direction} direction, {blocked_symbol} symbol-dedup, {blocked_conflict} TF-conflict)")
     print(f"  Total active now: {len(active)}")
 
     # 4. Show top picks by confidence

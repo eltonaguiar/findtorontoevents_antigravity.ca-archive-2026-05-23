@@ -970,6 +970,69 @@
             </div>
         </div>
 
+        <!-- LOSS FORENSICS — Why Did 24 Picks Lose? -->
+        <div class="section" id="lossForensics">
+            <div class="section-title"><span class="icon">&#128300;</span> Loss Forensics &mdash; Why 24 Picks Lost <span class="count" style="background:var(--red-bg);color:var(--red)">Deep Analysis</span></div>
+            <div style="background:linear-gradient(135deg, rgba(239,68,68,0.08), rgba(245,158,11,0.04));border:1px solid rgba(239,68,68,0.2);border-radius:12px;padding:24px;margin-bottom:16px">
+                <h3 style="color:var(--red);font-size:16px;margin-bottom:8px;display:flex;align-items:center;gap:8px">&#128270; Root Cause Analysis: 34 Picks, 23.5% Win Rate, -28.49% P/L</h3>
+                <p style="font-size:13px;color:var(--text);line-height:1.7;margin-bottom:12px">
+                    <strong style="color:var(--green)">Key Finding:</strong> SELL signals on 15m were <strong style="color:var(--green)">85.7% accurate</strong> (6/7 TP hits). BUY signals on 1h were <strong style="color:var(--red)">8.3% accurate</strong> (1/12). The model predicts drops better than rallies in bearish conditions.
+                </p>
+                <div id="forensicsGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px">
+                    <!-- Populated by JS from loss_forensics.json -->
+                </div>
+            </div>
+
+            <!-- Direction + Timeframe Breakdown -->
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px">
+                <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px">
+                    <h4 style="color:#fff;font-size:14px;margin-bottom:12px">&#128205; By Direction</h4>
+                    <table style="width:100%;font-size:12px">
+                        <tr><th style="text-align:left;padding:4px 8px">Direction</th><th>Picks</th><th>Wins</th><th>WR</th><th>Avg P/L</th></tr>
+                        <tr><td style="padding:4px 8px"><strong style="color:var(--green)">BUY</strong></td><td class="mono" style="text-align:center">27</td><td class="mono" style="text-align:center">1</td><td class="mono pnl-neg" style="text-align:center">3.7%</td><td class="mono pnl-neg" style="text-align:center">-1.14%</td></tr>
+                        <tr><td style="padding:4px 8px"><strong style="color:var(--red)">SELL</strong></td><td class="mono" style="text-align:center">7</td><td class="mono" style="text-align:center">6</td><td class="mono pnl-pos" style="text-align:center">85.7%</td><td class="mono pnl-pos" style="text-align:center">+0.73%</td></tr>
+                    </table>
+                </div>
+                <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px">
+                    <h4 style="color:#fff;font-size:14px;margin-bottom:12px">&#9200; By Timeframe</h4>
+                    <table style="width:100%;font-size:12px">
+                        <tr><th style="text-align:left;padding:4px 8px">Timeframe</th><th>Picks</th><th>Wins</th><th>WR</th><th>Avg P/L</th></tr>
+                        <tr><td style="padding:4px 8px"><strong>15m</strong></td><td class="mono" style="text-align:center">22</td><td class="mono" style="text-align:center">7</td><td class="mono" style="text-align:center;color:var(--amber)">31.8%</td><td class="mono pnl-neg" style="text-align:center">-0.46%</td></tr>
+                        <tr><td style="padding:4px 8px"><strong>1h</strong></td><td class="mono" style="text-align:center">12</td><td class="mono" style="text-align:center">1</td><td class="mono pnl-neg" style="text-align:center">8.3%</td><td class="mono pnl-neg" style="text-align:center">-1.78%</td></tr>
+                    </table>
+                </div>
+            </div>
+
+            <!-- v1.4 Fixes Applied -->
+            <div style="background:linear-gradient(135deg, rgba(34,197,94,0.08), rgba(6,182,212,0.06));border:1px solid rgba(34,197,94,0.2);border-radius:12px;padding:20px;margin-bottom:16px">
+                <h4 style="color:var(--green);font-size:14px;margin-bottom:10px">&#9989; v1.4 Model Tweaks Applied Based on This Analysis</h4>
+                <table style="width:100%;font-size:12px;border-collapse:collapse">
+                    <thead>
+                        <tr><th style="text-align:left;padding:6px 8px;border-bottom:1px solid var(--border)">Fix</th><th style="text-align:left;padding:6px 8px;border-bottom:1px solid var(--border)">Before</th><th style="text-align:left;padding:6px 8px;border-bottom:1px solid var(--border)">After</th><th style="text-align:left;padding:6px 8px;border-bottom:1px solid var(--border)">Impact</th></tr>
+                    </thead>
+                    <tbody style="color:var(--text)">
+                        <tr><td style="padding:6px 8px;border-bottom:1px solid var(--border)">Confidence gate</td><td class="mono pnl-neg" style="padding:6px 8px;border-bottom:1px solid var(--border)">0.60</td><td class="mono pnl-pos" style="padding:6px 8px;border-bottom:1px solid var(--border)">0.65 (0.70 for 1h)</td><td style="padding:6px 8px;border-bottom:1px solid var(--border)">Blocks 19 coin-flip picks</td></tr>
+                        <tr><td style="padding:6px 8px;border-bottom:1px solid var(--border)">Model selection</td><td class="mono pnl-neg" style="padding:6px 8px;border-bottom:1px solid var(--border)">max prob (overfit)</td><td class="mono pnl-pos" style="padding:6px 8px;border-bottom:1px solid var(--border)">C_random_forest</td><td style="padding:6px 8px;border-bottom:1px solid var(--border)">Stops rewarding overconfident models</td></tr>
+                        <tr><td style="padding:6px 8px;border-bottom:1px solid var(--border)">BTC regime</td><td class="mono pnl-neg" style="padding:6px 8px;border-bottom:1px solid var(--border)">4h candle only</td><td class="mono pnl-pos" style="padding:6px 8px;border-bottom:1px solid var(--border)">4h OR 12h OR EMA</td><td style="padding:6px 8px;border-bottom:1px solid var(--border)">Catches slow BTC bleeds</td></tr>
+                        <tr><td style="padding:6px 8px;border-bottom:1px solid var(--border)">Per-symbol dedup</td><td class="mono pnl-neg" style="padding:6px 8px;border-bottom:1px solid var(--border)">unlimited</td><td class="mono pnl-pos" style="padding:6px 8px;border-bottom:1px solid var(--border)">max 1 per coin</td><td style="padding:6px 8px;border-bottom:1px solid var(--border)">Prevents BNB x3 / ZRO x2 disasters</td></tr>
+                        <tr><td style="padding:6px 8px;border-bottom:1px solid var(--border)">TF conflict check</td><td class="mono pnl-neg" style="padding:6px 8px;border-bottom:1px solid var(--border)">none</td><td class="mono pnl-pos" style="padding:6px 8px;border-bottom:1px solid var(--border)">block opposite signals</td><td style="padding:6px 8px;border-bottom:1px solid var(--border)">Stops LINK SELL+BUY contradictions</td></tr>
+                        <tr><td style="padding:6px 8px;border-bottom:1px solid var(--border)">Trend alignment</td><td class="mono pnl-neg" style="padding:6px 8px;border-bottom:1px solid var(--border)">none</td><td class="mono pnl-pos" style="padding:6px 8px;border-bottom:1px solid var(--border)">EMA20 vs EMA50</td><td style="padding:6px 8px;border-bottom:1px solid var(--border)">BUY must agree with trend (or 0.75+ conf)</td></tr>
+                        <tr><td style="padding:6px 8px;border-bottom:1px solid var(--border)">SL distance</td><td class="mono pnl-neg" style="padding:6px 8px;border-bottom:1px solid var(--border)">0.5% min</td><td class="mono pnl-pos" style="padding:6px 8px;border-bottom:1px solid var(--border)">0.8% min</td><td style="padding:6px 8px;border-bottom:1px solid var(--border)">Prevents ZRO-style -6.73% gap-through</td></tr>
+                        <tr><td style="padding:6px 8px">TP/SL ratios (scalp)</td><td class="mono pnl-neg" style="padding:6px 8px">3.0/1.5 ATR</td><td class="mono pnl-pos" style="padding:6px 8px">2.5/2.0 ATR</td><td style="padding:6px 8px">More achievable TP, fewer noise SL exits</td></tr>
+                    </tbody>
+                </table>
+                <p style="font-size:12px;color:var(--text2);margin-top:10px"><strong>Estimated impact:</strong> Of the original 34 picks, only 9 would pass v1.4 gates. Projected win rate: <strong style="color:var(--green)">45-55%</strong> (vs 23.5% actual).</p>
+            </div>
+        </div>
+
+        <!-- REAL BACKTEST RESULTS -->
+        <div class="section" id="backtestSection">
+            <div class="section-title"><span class="icon">&#128202;</span> Backtest &mdash; Real Binance Kline Data <span class="count" id="backtestStatus" style="background:var(--blue-bg);color:var(--blue)">Loading...</span></div>
+            <div id="backtestContent" style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px">
+                <p style="color:var(--text2);font-size:13px">Loading real backtest results from walk-forward validation on actual Binance kline data...</p>
+            </div>
+        </div>
+
         <!-- TRANSPARENCY REPORT -->
         <div class="section">
             <div class="section-title"><span class="icon">&#128269;</span> Transparency Report &mdash; Honest Assessment
@@ -997,9 +1060,8 @@
                     legitimate.</p>
 
                 <h4>&#10060; What IS NOT Proven (Backtest)</h4>
-                <p>The automated backtest shows <span class="honest">Infinity for profit, NaN for Sharpe</span>.
-                    Training data was <strong>synthetic</strong>, not real exchange candles. <span class="honest">The
-                        backtest is NOT valid.</span></p>
+                <p>The real walk-forward backtest on Binance klines shows <span class="honest">aggregate Sharpe of -10.44 and 35.4% win rate across 4,031 trades</span>.
+                    The models are not yet profitable in backtesting. Training data quality needs improvement &mdash; <a href="#backtestSection" style="color:var(--blue)">see real backtest results</a>.</p>
 
                 <h4>&#128202; ML Model Metrics</h4>
                 <ul>
@@ -1090,7 +1152,7 @@
                         </tr>
                         <tr>
                             <td><strong>Backtest</strong></td>
-                            <td class="mono" style="color:var(--red)">INVALID &mdash; synthetic data</td>
+                            <td class="mono" id="backtestArchLabel" style="color:var(--amber)">Walk-forward on real Binance klines &mdash; <a href="#backtestSection" style="color:var(--blue)">see results below</a></td>
                         </tr>
                         <tr>
                             <td><strong>Automation</strong></td>
@@ -1114,7 +1176,7 @@
     </div>
 
     <div class="footer">
-        <p>Antigravity AI &mdash; Crypto Gainer ML v2.0 &mdash; <a href="/updates/">Updates</a> | <a
+        <p>Antigravity AI &mdash; Crypto Gainer ML v1.4 &mdash; <a href="/updates/">Updates</a> | <a
                 href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/claude_gainer_ml">GitHub</a>
         </p>
         <p style="margin-top:6px">Discord: <code>!refresh</code> <code>!dashboard</code> <code>!status</code>
@@ -1526,6 +1588,146 @@
 
         updateNextScanInfo();
         setInterval(updateNextScanInfo, 60000);
+
+        // ═══════════════════════════════════════════════════════════════
+        //  LOSS FORENSICS + REAL BACKTEST LOADER
+        // ═══════════════════════════════════════════════════════════════
+
+        function loadForensics() {
+            fetch(DATA_BASE + 'antigravity_ml_loss_forensics.json?t=' + Date.now())
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .catch(function () { return null; })
+                .then(function (data) {
+                    if (!data || !data.root_causes) return;
+                    var grid = document.getElementById('forensicsGrid');
+                    if (!grid) return;
+                    var html = '';
+                    for (var i = 0; i < data.root_causes.length; i++) {
+                        var rc = data.root_causes[i];
+                        var sevColor = rc.severity === 'critical' ? 'var(--red)' : rc.severity === 'high' ? 'var(--amber)' : 'var(--blue)';
+                        var sevLabel = rc.severity.toUpperCase();
+                        html += '<div style="background:var(--bg2);border:1px solid ' + rc.color + '33;border-radius:10px;padding:16px">' +
+                            '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">' +
+                            '<span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;background:' + rc.color + '20;color:' + rc.color + ';border:1px solid ' + rc.color + '40;letter-spacing:0.5px">' + sevLabel + '</span>' +
+                            '<strong style="color:#fff;font-size:13px">' + rc.title + '</strong>' +
+                            '</div>' +
+                            '<p style="font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:8px">' + rc.description + '</p>' +
+                            '<div style="display:flex;gap:12px;font-size:11px;color:var(--text3);margin-bottom:6px">' +
+                            '<span>' + rc.affected_picks + ' picks affected</span>' +
+                            '<span>' + rc.pct_of_losses.toFixed(0) + '% of losses</span>' +
+                            '</div>' +
+                            '<div style="font-size:11px;padding:6px 10px;background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.15);border-radius:6px;color:var(--green)">' +
+                            '<strong>Fix:</strong> ' + rc.fix +
+                            '</div>' +
+                            '</div>';
+                    }
+                    grid.innerHTML = html;
+                });
+        }
+
+        function loadBacktestResults() {
+            fetch(DATA_BASE + 'antigravity_ml_backtest_results.json?t=' + Date.now())
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .catch(function () { return null; })
+                .then(function (data) {
+                    var status = document.getElementById('backtestStatus');
+                    var content = document.getElementById('backtestContent');
+                    var archLabel = document.getElementById('backtestArchLabel');
+
+                    if (!data || !data.summary) {
+                        if (status) status.textContent = 'Pending';
+                        if (content) content.innerHTML = '<p style="color:var(--text2);font-size:13px">Real backtest has not been run yet. The next scheduled run will generate walk-forward results using actual Binance kline data with realistic fees and slippage.</p>' +
+                            '<p style="font-size:12px;color:var(--text3);margin-top:8px"><strong>Method:</strong> 70% train / 30% out-of-sample test | Binance spot fees (0.1%) + per-pair slippage | ATR-14 TP/SL | Bar-by-bar high/low checking</p>';
+                        return;
+                    }
+
+                    var s = data.summary;
+                    var wr = s.aggregate_win_rate || 0;
+                    var sharpe = s.aggregate_sharpe || 0;
+                    var pf = s.aggregate_pf || 0;
+                    var wrColor = wr > 0.5 ? 'var(--green)' : wr > 0.35 ? 'var(--amber)' : 'var(--red)';
+                    var sharpeColor = sharpe > 0.8 ? 'var(--green)' : sharpe > 0 ? 'var(--amber)' : 'var(--red)';
+
+                    if (status) {
+                        status.textContent = 'Real Data';
+                        status.style.background = 'var(--green-bg)';
+                        status.style.color = 'var(--green)';
+                    }
+                    if (archLabel) {
+                        archLabel.style.color = sharpe > 0 ? 'var(--green)' : 'var(--red)';
+                        archLabel.innerHTML = 'Walk-forward on real klines: Sharpe=' + sharpe.toFixed(2) + ' WR=' + (wr * 100).toFixed(1) + '% &mdash; <a href="#backtestSection" style="color:var(--blue)">details below</a>';
+                    }
+
+                    var html = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-bottom:16px">' +
+                        '<div style="text-align:center;padding:12px;background:var(--bg);border-radius:8px;border:1px solid var(--border)">' +
+                        '<div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3);margin-bottom:4px">Pairs Tested</div>' +
+                        '<div class="mono" style="font-size:22px;font-weight:700;color:var(--blue)">' + (s.total_pairs_tested || 0) + '</div></div>' +
+                        '<div style="text-align:center;padding:12px;background:var(--bg);border-radius:8px;border:1px solid var(--border)">' +
+                        '<div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3);margin-bottom:4px">Total Trades</div>' +
+                        '<div class="mono" style="font-size:22px;font-weight:700;color:#fff">' + (s.total_trades || 0) + '</div></div>' +
+                        '<div style="text-align:center;padding:12px;background:var(--bg);border-radius:8px;border:1px solid var(--border)">' +
+                        '<div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3);margin-bottom:4px">Win Rate</div>' +
+                        '<div class="mono" style="font-size:22px;font-weight:700;color:' + wrColor + '">' + (wr * 100).toFixed(1) + '%</div></div>' +
+                        '<div style="text-align:center;padding:12px;background:var(--bg);border-radius:8px;border:1px solid var(--border)">' +
+                        '<div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3);margin-bottom:4px">Sharpe</div>' +
+                        '<div class="mono" style="font-size:22px;font-weight:700;color:' + sharpeColor + '">' + sharpe.toFixed(2) + '</div></div>' +
+                        '<div style="text-align:center;padding:12px;background:var(--bg);border-radius:8px;border:1px solid var(--border)">' +
+                        '<div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3);margin-bottom:4px">Profit Factor</div>' +
+                        '<div class="mono" style="font-size:22px;font-weight:700;color:' + (pf > 1 ? 'var(--green)' : 'var(--red)') + '">' + pf.toFixed(2) + '</div></div>' +
+                        '</div>';
+
+                    html += '<p style="font-size:12px;color:var(--text3);margin-bottom:12px"><strong>Method:</strong> ' + (data.method || 'Walk-forward validation') + ' | <strong>Costs:</strong> ' + (data.cost_model || 'Binance fees + slippage') + '</p>';
+
+                    // Per-pair results table (top 10 by Sharpe)
+                    var pairs = data.pair_results || [];
+                    var rows = [];
+                    for (var i = 0; i < pairs.length; i++) {
+                        var p = pairs[i];
+                        for (var side of ['buy', 'sell']) {
+                            var r = p[side];
+                            if (r && r.total_trades > 0) {
+                                rows.push({pair: p.pair, tf: p.timeframe, side: side, r: r});
+                            }
+                        }
+                    }
+                    rows.sort(function(a, b) { return (b.r.sharpe_ratio || 0) - (a.r.sharpe_ratio || 0); });
+
+                    if (rows.length > 0) {
+                        html += '<div style="overflow-x:auto;border:1px solid var(--border);border-radius:8px;background:var(--bg)">' +
+                            '<table style="width:100%;font-size:11px"><thead><tr>' +
+                            '<th>Pair</th><th>TF</th><th>Side</th><th>Trades</th><th>Win Rate</th><th>Sharpe</th><th>PF</th><th>Max DD</th><th>Return</th>' +
+                            '</tr></thead><tbody>';
+                        var shown = Math.min(rows.length, 15);
+                        for (var j = 0; j < shown; j++) {
+                            var row = rows[j];
+                            var r = row.r;
+                            var wrC = r.win_rate > 0.5 ? 'pnl-pos' : r.win_rate > 0.35 ? '' : 'pnl-neg';
+                            var srC = r.sharpe_ratio > 0 ? 'pnl-pos' : 'pnl-neg';
+                            var retC = r.total_return_pct > 0 ? 'pnl-pos' : 'pnl-neg';
+                            html += '<tr>' +
+                                '<td style="padding:6px 8px"><strong style="color:#fff">' + row.pair.replace('USDT','') + '</strong></td>' +
+                                '<td style="padding:6px 8px">' + row.tf + '</td>' +
+                                '<td style="padding:6px 8px"><span style="color:' + (row.side === 'buy' ? 'var(--green)' : 'var(--red)') + ';font-weight:600;text-transform:uppercase;font-size:10px">' + row.side + '</span></td>' +
+                                '<td class="mono" style="padding:6px 8px;text-align:center">' + r.total_trades + '</td>' +
+                                '<td class="mono ' + wrC + '" style="padding:6px 8px;text-align:center">' + (r.win_rate * 100).toFixed(1) + '%</td>' +
+                                '<td class="mono ' + srC + '" style="padding:6px 8px;text-align:center">' + r.sharpe_ratio.toFixed(2) + '</td>' +
+                                '<td class="mono" style="padding:6px 8px;text-align:center">' + r.profit_factor.toFixed(2) + '</td>' +
+                                '<td class="mono pnl-neg" style="padding:6px 8px;text-align:center">-' + r.max_drawdown_pct.toFixed(1) + '%</td>' +
+                                '<td class="mono ' + retC + '" style="padding:6px 8px;text-align:center">' + (r.total_return_pct > 0 ? '+' : '') + r.total_return_pct.toFixed(2) + '%</td>' +
+                                '</tr>';
+                        }
+                        html += '</tbody></table></div>';
+                        if (s.best_pair) {
+                            html += '<p style="font-size:11px;color:var(--text3);margin-top:8px">Best: <strong style="color:var(--green)">' + s.best_pair + '</strong> | Worst: <strong style="color:var(--red)">' + s.worst_pair + '</strong></p>';
+                        }
+                    }
+
+                    if (content) content.innerHTML = html;
+                });
+        }
+
+        loadForensics();
+        loadBacktestResults();
     </script>
 </body>
 
