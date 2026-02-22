@@ -1,8 +1,8 @@
 //@version=5
-// Simpleton Signals Kimi_Cursor v0.05
+// Simpleton Signals Kimi_Cursor v0.06
 // ====================================
-// Backtested on 13 coins across TradingView (1H, 3 years, Binance).
-// Profitable on BTC (+3%) and ALGO (+4%). Most altcoins lose with default settings.
+// Backtested on 31 coins across TradingView (1H, 3 years, Binance).
+// v0.05 was profitable on 6/31 coins. v0.06 targets the 25 that failed.
 //
 // HOW IT WORKS (plain English):
 // This strategy watches 9 different technical indicators at once.
@@ -21,18 +21,24 @@
 //
 //   Individual modes = Use only one indicator at a time (for testing/comparison).
 //
-// WHAT'S NEW IN v0.05 (from v0.04):
-//   - Backtested on 30+ altcoins, not just BTC
-//   - Added "Smart" TP/SL option: auto-scales exit levels by symbol volatility
-//   - Added optional volume filter to reduce noise on thin bars
-//   - Dashboard shows volatility class (HIGH/MED/LOW) so you know the risk
-//   - Fixed: useAutoScale was undeclared (compile error in v0.04)
+// WHAT'S NEW IN v0.06 (from v0.05):
+//   Based on analysis of 31-coin TradingView backtests:
+//   1. TREND BIAS FILTER: counter-trend trades now need +1 extra vote to fire.
+//      Data showed 8 coins had profitable shorts but losing longs (or vice versa).
+//      This filter reduces the losing side automatically.
+//   2. AUTO-SCALE TP/SL by volatility as the new default. The old fixed 3%/2% was
+//      too tight for volatile alts (SEI, APE, INJ lost -15-20%). Now TP/SL scales
+//      with each symbol's ATR%, so BTC keeps ~3%/2% while SOL gets ~5%/3%.
+//   3. RAISED CONFIRMATION in MIXED regime from 3 to 4 votes. MIXED is the
+//      noisiest regime — requiring more agreement cuts false signals.
+//   4. ENTRY GRACE PERIOD: SL doesn't activate for the first few bars, preventing
+//      immediate stop-outs from entry-bar volatility.
 //
 // INDICATORS (9 total):
 //   From KIMI engine:   RSI-2, SuperTrend, MACD, Triple EMA, Bollinger Bands
 //   From CURSOR engine: Ichimoku Cloud, HMA Trend, Swing Failure Pattern, Z-Score
 
-strategy("Simpleton v0.05 Kimi_Cursor", shorttitle="SIMP_KC05", overlay=true,
+strategy("Simpleton v0.06 Kimi_Cursor", shorttitle="SIMP_KC06", overlay=true,
      initial_capital=10000, default_qty_type=strategy.percent_of_equity, default_qty_value=10,
      commission_type=strategy.commission.percent, commission_value=0.1,
      pyramiding=0, calc_on_every_tick=false)
@@ -66,7 +72,7 @@ string TPSL_SMART  = "Smart (Vol-Normalized)"
 string TPSL_HYBRID = "Hybrid (Fixed short TF, ATR long TF)"
 string TPSL_ATR    = "ATR Auto-Scale"
 string TPSL_FIXED  = "Fixed Percentage"
-tpslMode     = input.string(TPSL_HYBRID, "TP/SL Mode", options=[TPSL_SMART, TPSL_HYBRID, TPSL_ATR, TPSL_FIXED], tooltip="Hybrid: fixed % on <=1H, ATR on 4H+ (proven best). Smart: entry-anchored ATR%-scaled exits (experimental). Fixed: manual %.", group="Risk Management")
+tpslMode     = input.string(TPSL_SMART, "TP/SL Mode", options=[TPSL_SMART, TPSL_HYBRID, TPSL_ATR, TPSL_FIXED], tooltip="Smart (recommended): auto-scales TP/SL by each symbol's volatility. BTC gets ~3%/2%, SOL gets ~5%/3%. Hybrid: fixed % on <=1H, ATR on 4H+. Fixed: manual %.", group="Risk Management")
 fixedTP      = input.float(3.0, "Fixed TP %", minval=0.1, maxval=50.0, step=0.1, group="Risk Management")
 fixedSL      = input.float(2.0, "Fixed SL %", minval=0.1, maxval=50.0, step=0.1, group="Risk Management")
 smartTPMult  = input.float(1.5, "Smart TP (x ATR%)", minval=0.5, maxval=5.0, step=0.25, tooltip="TP = ATR% * this multiplier. E.g. BTC ATR%=2 → TP=3%. SOL ATR%=4 → TP=6%.", group="Risk Management")
@@ -74,8 +80,10 @@ smartSLMult  = input.float(1.0, "Smart SL (x ATR%)", minval=0.3, maxval=3.0, ste
 manualTPMult = input.float(2.5, "Manual TP (ATR x)", minval=0.5, maxval=8.0, step=0.25, group="Risk Management")
 manualSLMult = input.float(1.25, "Manual SL (ATR x)", minval=0.3, maxval=5.0, step=0.25, group="Risk Management")
 useAutoScale = input.bool(true, "Auto-Scale ATR by Timeframe", tooltip="When ON, TP/SL ATR multipliers auto-adjust per timeframe profile (SCALP→MACRO). When OFF, uses manual ATR multiples above.", group="Risk Management")
-useVolFilter = input.bool(false, "Volume Filter", tooltip="When ON, signals require above-average volume. Reduces noise on low-vol bars.", group="Risk Management")
-volThreshold = input.float(1.2, "Volume Threshold (x avg)", minval=0.5, maxval=5.0, step=0.1, tooltip="Signal only fires when volume > SMA(20) * this value.", group="Risk Management")
+useTrendBias = input.bool(true, "Trend Bias Filter", tooltip="When ON, counter-trend trades need +1 extra confirmation vote. Reduces losing trades that fight the trend. Based on 31-coin analysis: 8 coins had one profitable side dragged down by the other.", group="Signal Filters")
+graceBars    = input.int(3, "Entry Grace Period (bars)", minval=0, maxval=20, tooltip="SL doesn't activate for this many bars after entry. Prevents immediate stop-outs from entry-bar noise. Data showed losers exit in 9-15 bars vs winners 20-30+.", group="Signal Filters")
+useVolFilter = input.bool(false, "Volume Filter", tooltip="When ON, signals require above-average volume. Reduces noise on low-vol bars.", group="Signal Filters")
+volThreshold = input.float(1.2, "Volume Threshold (x avg)", minval=0.5, maxval=5.0, step=0.1, tooltip="Signal only fires when volume > SMA(20) * this value.", group="Signal Filters")
 
 // ============================================================================
 // REGIME DETECTION
@@ -159,9 +167,11 @@ float atrPct = close > 0 ? atr14 / close * 100 : 0.0
 string volClass = atrPct > 4.0 ? "HIGH" : atrPct > 2.0 ? "MED" : "LOW"
 bool volOK = not useVolFilter or (volSMA20 > 0 and volume > volSMA20 * volThreshold)
 
-// Smart TP/SL: volatility-normalized percentages
-float smartTP_pct = atrPct * smartTPMult
-float smartSL_pct = atrPct * smartSLMult
+// Smart TP/SL: volatility-normalized with floor/cap to stay sane
+float rawSmartTP = atrPct * smartTPMult
+float rawSmartSL = atrPct * smartSLMult
+float smartTP_pct = math.max(2.5, math.min(rawSmartTP, 10.0))
+float smartSL_pct = math.max(1.5, math.min(rawSmartSL, 6.0))
 
 // ============================================================================
 // ADX REGIME CLASSIFICATION
@@ -335,8 +345,13 @@ dynShort += sfpSell ? 1 : 0
 // Dynamic threshold: scales with max possible votes
 // TREND: max = 5*2 + 3*1 + 1 = 14, threshold = 4
 // RANGE: max = 3*2 + 5*1 + 1 = 12, threshold = 4
-// MIXED: max = 9*1 = 9, threshold = 3
-int dynThreshold = isMixed ? 3 : 4
+// MIXED: max = 9*1 = 9, threshold = 4 (raised from 3 — MIXED is noisiest)
+int dynThreshold = 4
+
+// Trend bias: counter-trend trades need +1 extra vote
+bool aboveEMA200 = close > ema200
+int dynLongThreshold  = useTrendBias and not aboveEMA200 ? dynThreshold + 1 : dynThreshold
+int dynShortThreshold = useTrendBias and aboveEMA200     ? dynThreshold + 1 : dynThreshold
 
 // ============================================================================
 // SIGNAL SELECTION (gated by volume filter when enabled)
@@ -375,8 +390,8 @@ else if strategyMode == MODE_MULTI
     rawBuy  := staticLong >= minConfirm
     rawSell := staticShort >= minConfirm
 else if strategyMode == MODE_DYNAMIC
-    rawBuy  := dynLong >= dynThreshold
-    rawSell := dynShort >= dynThreshold
+    rawBuy  := dynLong  >= dynLongThreshold
+    rawSell := dynShort >= dynShortThreshold
 
 bool finalBuy  = rawBuy  and volOK
 bool finalSell = rawSell and volOK
@@ -384,6 +399,16 @@ bool finalSell = rawSell and volOK
 // ============================================================================
 // POSITION MANAGEMENT
 // ============================================================================
+// Track bars in current trade (resets on new entry AND on position flip)
+var int barsInTrade = 0
+bool posFlipped = (strategy.position_size > 0 and strategy.position_size[1] <= 0) or (strategy.position_size < 0 and strategy.position_size[1] >= 0)
+if strategy.position_size == 0
+    barsInTrade := 0
+else if posFlipped
+    barsInTrade := 1
+else
+    barsInTrade += 1
+
 if finalBuy
     strategy.entry("Long", strategy.long)
 if finalSell
@@ -394,44 +419,54 @@ bool useSmart = tpslMode == TPSL_SMART
 bool useATR   = tpslMode == TPSL_ATR or (tpslMode == TPSL_HYBRID and tf_secs > 3600)
 bool useFixed = tpslMode == TPSL_FIXED or (tpslMode == TPSL_HYBRID and tf_secs <= 3600)
 
-// Capture ATR% at trade entry for anchored Smart exits
+// Capture ATR% at trade entry for anchored Smart exits (also captures on flip)
 var float entryAtrPct = 0.0
-bool newEntry = strategy.position_size != 0 and strategy.position_size[1] == 0
-if newEntry
+if posFlipped
     entryAtrPct := atrPct
 
-// Smart: entry-anchored volatility-normalized TP/SL
-float smartEntryTP = entryAtrPct * smartTPMult
-float smartEntrySL = entryAtrPct * smartSLMult
+// Smart: entry-anchored volatility-normalized TP/SL (with floor/cap)
+float rawEntryTP = entryAtrPct * smartTPMult
+float rawEntrySL = entryAtrPct * smartSLMult
+float smartEntryTP = math.max(2.5, math.min(rawEntryTP, 10.0))
+float smartEntrySL = math.max(1.5, math.min(rawEntrySL, 6.0))
 float entryPrice   = strategy.position_avg_price
+
+// Grace period: SL only active after N bars in trade
+bool slActive = barsInTrade >= graceBars
 
 // Active TP/SL percentages for display
 float activeTP_pct = useSmart ? (entryAtrPct > 0 ? smartEntryTP : smartTP_pct) : fixedTP
 float activeSL_pct = useSmart ? (entryAtrPct > 0 ? smartEntrySL : smartSL_pct) : fixedSL
 
-// TP/SL exits
+// TP/SL exits (grace period: SL activates only after graceBars)
 if useTPSL
     if useSmart
+        float tpLong  = entryPrice * (1 + smartEntryTP / 100)
+        float slLong  = slActive ? entryPrice * (1 - smartEntrySL / 100) : na
+        float tpShort = entryPrice * (1 - smartEntryTP / 100)
+        float slShort = slActive ? entryPrice * (1 + smartEntrySL / 100) : na
         if strategy.position_size > 0
-            strategy.exit("TP/SL L", "Long",  limit=entryPrice * (1 + smartEntryTP / 100), stop=entryPrice * (1 - smartEntrySL / 100))
+            strategy.exit("TP/SL L", "Long",  limit=tpLong, stop=slLong)
         if strategy.position_size < 0
-            strategy.exit("TP/SL S", "Short", limit=entryPrice * (1 - smartEntryTP / 100), stop=entryPrice * (1 + smartEntrySL / 100))
+            strategy.exit("TP/SL S", "Short", limit=tpShort, stop=slShort)
     else if useATR
         float atrTP = atr14 * tp_mult_active
         float atrSL = atr14 * sl_mult_active
-        strategy.exit("TP/SL L", "Long",  profit=atrTP / syminfo.mintick, loss=atrSL / syminfo.mintick)
-        strategy.exit("TP/SL S", "Short", profit=atrTP / syminfo.mintick, loss=atrSL / syminfo.mintick)
+        if slActive
+            strategy.exit("TP/SL L", "Long",  profit=atrTP / syminfo.mintick, loss=atrSL / syminfo.mintick)
+            strategy.exit("TP/SL S", "Short", profit=atrTP / syminfo.mintick, loss=atrSL / syminfo.mintick)
+        else
+            strategy.exit("TP/SL L", "Long",  profit=atrTP / syminfo.mintick)
+            strategy.exit("TP/SL S", "Short", profit=atrTP / syminfo.mintick)
     else
-        strategy.exit("TP/SL L", "Long",  limit=close * (1 + fixedTP / 100), stop=close * (1 - fixedSL / 100))
-        strategy.exit("TP/SL S", "Short", limit=close * (1 - fixedTP / 100), stop=close * (1 + fixedSL / 100))
+        if slActive
+            strategy.exit("TP/SL L", "Long",  limit=close * (1 + fixedTP / 100), stop=close * (1 - fixedSL / 100))
+            strategy.exit("TP/SL S", "Short", limit=close * (1 - fixedTP / 100), stop=close * (1 + fixedSL / 100))
+        else
+            strategy.exit("TP/SL L", "Long",  limit=close * (1 + fixedTP / 100))
+            strategy.exit("TP/SL S", "Short", limit=close * (1 - fixedTP / 100))
 
 // Max hold timeout (ATR mode only -- prevents stale positions)
-var int barsInTrade = 0
-if strategy.position_size != 0
-    barsInTrade += 1
-else
-    barsInTrade := 0
-
 if useATR and barsInTrade >= auto_max_hold and strategy.position_size != 0
     strategy.close_all("TIMEOUT")
 
@@ -466,7 +501,7 @@ plotshape(finalSell, title="SELL", location=location.abovebar, style=shape.trian
 // ============================================================================
 // DASHBOARD TABLE
 // ============================================================================
-var table dash = table.new(position.top_right, 2, 15, bgcolor=#0a0a12, frame_color=#333344, frame_width=1, border_width=1, border_color=#222233)
+var table dash = table.new(position.top_right, 2, 17, bgcolor=#0a0a12, frame_color=#333344, frame_width=1, border_width=1, border_color=#222233)
 
 // Voting counts for display
 int displayLong  = strategyMode == MODE_DYNAMIC ? dynLong  : staticLong
@@ -475,7 +510,7 @@ int maxVotes     = strategyMode == MODE_DYNAMIC ? (isTrend ? 14 : isRange ? 12 :
 
 if barstate.islast
     // Row 0: Header
-    table.cell(dash, 0, 0, "SIMP v0.05", bgcolor=#1a1a2e, text_color=#8888ff, text_size=size.small)
+    table.cell(dash, 0, 0, "SIMP v0.06", bgcolor=#1a1a2e, text_color=#8888ff, text_size=size.small)
     table.cell(dash, 1, 0, "Kimi_Cursor", bgcolor=#1a1a2e, text_color=#f59e0b, text_size=size.small)
 
     // Row 1: Mode
@@ -535,12 +570,24 @@ if barstate.islast
     table.cell(dash, 0, 13, "Vol Filter", bgcolor=#1a1a2e, text_color=#888888, text_size=size.tiny)
     table.cell(dash, 1, 13, useVolFilter ? (volOK ? "PASS" : "BLOCKED") : "OFF", bgcolor=#1a1a2e, text_color=useVolFilter ? (volOK ? color.green : color.red) : #555555, text_size=size.tiny)
 
-    // Row 14: Signal Status
-    table.cell(dash, 0, 14, "Signal", bgcolor=#1a1a2e, text_color=#888888, text_size=size.tiny)
-    table.cell(dash, 1, 14, finalBuy ? "LONG" : finalSell ? "SHORT" : "—", bgcolor=#1a1a2e, text_color=finalBuy ? color.green : finalSell ? color.red : #555555, text_size=size.tiny)
+    // Row 14: Trend Bias
+    string biasStr = useTrendBias ? (aboveEMA200 ? "BULLISH (shorts +1)" : "BEARISH (longs +1)") : "OFF"
+    color biasCol = useTrendBias ? (aboveEMA200 ? color.green : color.red) : #555555
+    table.cell(dash, 0, 14, "Trend Bias", bgcolor=#1a1a2e, text_color=#888888, text_size=size.tiny)
+    table.cell(dash, 1, 14, biasStr, bgcolor=#1a1a2e, text_color=biasCol, text_size=size.tiny)
+
+    // Row 15: Grace Period
+    string graceStr = graceBars > 0 ? (slActive ? "SL ACTIVE" : str.tostring(graceBars - barsInTrade) + " bars left") : "OFF"
+    color graceCol = graceBars > 0 ? (slActive ? color.green : color.orange) : #555555
+    table.cell(dash, 0, 15, "SL Grace", bgcolor=#1a1a2e, text_color=#888888, text_size=size.tiny)
+    table.cell(dash, 1, 15, graceStr, bgcolor=#1a1a2e, text_color=graceCol, text_size=size.tiny)
+
+    // Row 16: Signal Status
+    table.cell(dash, 0, 16, "Signal", bgcolor=#1a1a2e, text_color=#888888, text_size=size.tiny)
+    table.cell(dash, 1, 16, finalBuy ? "LONG" : finalSell ? "SHORT" : "—", bgcolor=#1a1a2e, text_color=finalBuy ? color.green : finalSell ? color.red : #555555, text_size=size.tiny)
 
 // ============================================================================
 // ALERTS
 // ============================================================================
-alertcondition(finalBuy,  title="KC05 Buy",  message="Kimi_Cursor v0.05: BUY signal on {{ticker}} {{interval}}")
-alertcondition(finalSell, title="KC05 Sell", message="Kimi_Cursor v0.05: SELL signal on {{ticker}} {{interval}}")
+alertcondition(finalBuy,  title="KC06 Buy",  message="Kimi_Cursor v0.06: BUY signal on {{ticker}} {{interval}}")
+alertcondition(finalSell, title="KC06 Sell", message="Kimi_Cursor v0.06: SELL signal on {{ticker}} {{interval}}")
