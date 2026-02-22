@@ -164,6 +164,17 @@ def fractional_kelly(
 
 
 class RealisticBacktester:
+    def load_data(self, pair: str, timeframe: str) -> pd.DataFrame:
+        """Load OHLCV data from SQLite DB."""
+        conn = sqlite3.connect(DB_PATH)
+        table = f"klines_{pair.replace('/', '_')}_{timeframe}"
+        query = f"SELECT * FROM {table} ORDER BY timestamp ASC"
+        df = pd.read_sql_query(query, conn, parse_dates=["timestamp"])
+        conn.close()
+        if df.empty:
+            return pd.DataFrame()
+        df = df.set_index("timestamp")
+        return df[["open", "high", "low", "close", "volume"]]
     """
     Bar-by-bar backtester using actual OHLCV price data.
 
