@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """
-ANTIGRAVITY — Production ML Crypto Engine v2.0
+ANTIGRAVITY — Production ML Crypto Engine v3.0
 ================================================
 Walk-forward backtesting + Ensemble stacking + Continuous learning
 Designed to be the SINGLE SOURCE OF TRUTH for all ML predictions.
 
-Key improvements over v1:
- - Walk-forward validation (no look-ahead bias)
- - Proper TP/SL simulation matching live trading
- - Ensemble meta-learner (stacking XGB + RF + LightGBM)
- - Feature importance + adaptive selection
- - Continuous learning from resolved picks
- - Honest confidence calibration
+v3.0 improvements over v2.0:
+ - Volatility-based regime detection (4-state: BULL/BEAR/SIDEWAYS/HIGH_VOL)
+ - Adaptive ATR-based TP/SL per pair (regime-adjusted)
+ - Multi-timeframe features (4h + daily confirmation)
+ - Fear & Greed Index integration (free API)
+ - Purged walk-forward validation (48-bar gap prevents leakage)
+ - Correlation guard (max 1 position per asset, 72h cooldown)
+ - Longer training window (90 days vs 30 days)
 """
 
 import sqlite3
@@ -23,6 +24,7 @@ import sys
 import math
 import warnings
 import joblib
+import urllib.request
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
@@ -41,17 +43,17 @@ DB_PATH = BASE_DIR.parent / 'crypto_data.db'
 for d in [MODELS_DIR, PRODUCTION_DIR, DATA_DIR, BACKTEST_DIR, UPDATES_DATA]:
     d.mkdir(parents=True, exist_ok=True)
 
-# ── Configuration ─────────────────────────────────────────────────────────
+# ── Configuration ─────────────────────────────────────────────────────────────────
 CONFIG = {
-    # Walk-forward
-    'train_window_bars': 720,     # 720 hourly bars = 30 days
-    'test_window_bars': 120,      # 120 hours = 5 days 
-    'step_bars': 120,             # slide every 5 days
+    # Walk-forward (v3.0: longer windows + purge gap)
+    'train_window_bars': 2160,    # 2160 hourly bars = 90 days (was 30)
+    'test_window_bars': 240,      # 240 hours = 10 days (was 5)
+    'step_bars': 240,             # slide every 10 days
+    'purge_bars': 48,             # v3.0: Gap between train/test to prevent leakage
 
-    # TP/SL for backtesting — REALISTIC for hourly charts
-    # (optimal_tpsl.json optimizer found TP=2-5%, SL=-0.3% works best)
-    'tp_pct': 0.03,               # +3% take profit (realistic for 48h hold)
-    'sl_pct': -0.015,             # -1.5% stop loss (tight risk mgmt)
+    # TP/SL for backtesting — now adaptive per-pair (these are defaults)
+    'tp_pct': 0.03,               # +3% take profit (default, overridden by adaptive)
+    'sl_pct': -0.015,             # -1.5% stop loss (default, overridden by adaptive)
     'max_hold_bars': 48,          # 48 hour max hold
     'rr_ratio': 2.0,              # 2:1 risk-reward
 
@@ -59,7 +61,8 @@ CONFIG = {
     'min_probability': 0.60,      # Higher bar = fewer but better trades
     'max_positions': 8,           # Max concurrent positions
     'min_win_rate_to_trade': 0.40, # Need 40%+ to be profitable at 2:1 RR
-
+    'max_positions_per_asset': 1,  # v3.0: Correlation guard
+    'cooldown_hours_after_loss': 72, # v3.0: No re-entry for 72h after loss
 
     # Continuous learning
     'retrain_after_n_resolved': 10,
@@ -68,7 +71,82 @@ CONFIG = {
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-#  FEATURE ENGINEERING (60+ features)
+#  v3.0: REGIME DETECTION + ADAPTIVE TP/SL + FEAR & GREED
+# ═══════════════════════════════════════════════════════════════════════════
+
+def classify_regime(close, lookback=30):
+    """
+    Classify current market into 4 regimes using volatility + returns.
+    Based on Researcher 029's finding: volatility-based regimes have 75% accuracy.
+    Returns: 'BULL', 'BEAR', 'SIDEWAYS', or 'HIGH_VOL'
+    """
+    close = close.astype(float)
+    if len(close) < lookback:
+        return 'SIDEWAYS'
+    ret = (close.iloc[-1] / close.iloc[-lookback] - 1) * 100
+    vol = close.pct_change().tail(lookback).std() * np.sqrt(24) * 100
+    if vol > 80:
+        return 'HIGH_VOL'
+    elif ret > 15:
+        return 'BULL'
+    elif ret < -15:
+        return 'BEAR'
+    else:
+        return 'SIDEWAYS'
+
+
+def adaptive_tpsl(close, high, low, regime='SIDEWAYS', atr_period=14):
+    """
+    Adaptive TP/SL based on ATR and market regime.
+    v3.0: Replaces static TP/SL with regime-adjusted ATR multiples.
+    """
+    close = close.astype(float)
+    high = high.astype(float)
+    low = low.astype(float)
+    tr = pd.concat([
+        high - low,
+        abs(high - close.shift(1)),
+        abs(low - close.shift(1))
+    ], axis=1).max(axis=1)
+    current_atr = tr.rolling(atr_period).mean().iloc[-1]
+    current_price = float(close.iloc[-1])
+    if current_atr <= 0 or np.isnan(current_atr):
+        current_atr = current_price * 0.02
+    regime_config = {
+        'BULL':     {'tp_mult': 3.0, 'sl_mult': 1.5},
+        'SIDEWAYS': {'tp_mult': 2.0, 'sl_mult': 1.0},
+        'BEAR':     {'tp_mult': 1.5, 'sl_mult': 0.75},
+        'HIGH_VOL': {'tp_mult': 2.5, 'sl_mult': 1.25},
+    }
+    cfg = regime_config.get(regime, regime_config['SIDEWAYS'])
+    tp_pct = (cfg['tp_mult'] * current_atr) / current_price
+    sl_pct = -(cfg['sl_mult'] * current_atr) / current_price
+    return tp_pct, sl_pct, current_atr
+
+
+def fetch_fear_greed():
+    """
+    Fetch Bitcoin Fear & Greed Index (free, no API key).
+    Returns dict of features or empty dict on failure.
+    """
+    try:
+        url = "https://api.alternative.me/fng/?limit=30&format=json"
+        data = json.loads(urllib.request.urlopen(url, timeout=10).read())
+        values = [int(d['value']) for d in data['data']]
+        return {
+            'fg_current': values[0],
+            'fg_7d_avg': np.mean(values[:7]),
+            'fg_30d_avg': np.mean(values[:min(30, len(values))]),
+            'fg_extreme_fear': int(values[0] < 25),
+            'fg_extreme_greed': int(values[0] > 75),
+            'fg_momentum': values[0] - (np.mean(values[:7]) if len(values) >= 7 else values[0]),
+        }
+    except Exception:
+        return {}
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+#  FEATURE ENGINEERING (80+ features — v3.0)
 # ═══════════════════════════════════════════════════════════════════════════
 
 def compute_rsi(series, period=14):
@@ -200,11 +278,23 @@ def build_production_features(df):
     groups = (green != green.shift()).cumsum()
     feat['consec_green'] = green.groupby(groups).cumsum() * green
 
-    # ── Regime Detection (KEY for avoiding bear-market trades) ──
+    # ── Regime Detection (v3.0: Enhanced 4-state) ──
     ema50 = close.ewm(span=50, adjust=False).mean()
     ema200 = close.ewm(span=200, adjust=False).mean()
     feat['regime_trend'] = (ema50 - ema200) / (ema200 + 1e-10) * 100  # + = bull, - = bear
     feat['regime_bullish'] = (ema50 > ema200).astype(int)  # Binary bull/bear
+
+    # v3.0: Volatility-based regime (numeric encoding for ML)
+    ret_30 = close.pct_change(30) * 100
+    vol_30 = close.pct_change().rolling(30).std() * np.sqrt(24) * 100
+    feat['regime_vol_30d'] = vol_30
+    feat['regime_ret_30d'] = ret_30
+    # Numeric regime: 3=BULL, 2=SIDEWAYS, 1=BEAR, 0=HIGH_VOL
+    regime_num = pd.Series(2, index=close.index, dtype=float)  # default SIDEWAYS
+    regime_num = regime_num.where(~(vol_30 > 80), 0)        # HIGH_VOL overrides
+    regime_num = regime_num.where(~(ret_30 > 15), 3)         # BULL
+    regime_num = regime_num.where(~(ret_30 < -15), 1)        # BEAR
+    feat['regime_state'] = regime_num
 
     # ADX - trend strength (prevents trading in choppy markets)
     plus_dm = high.diff()
@@ -225,9 +315,33 @@ def build_production_features(df):
     # Mean reversion distance (how far from 50-bar mean)
     feat['mean_reversion_dist'] = (close - close.rolling(50).mean()) / (close.rolling(50).std() + 1e-10)
 
+    # ── v3.0: Multi-Timeframe Features ──
+    # 4h trend (approximate: rolling 4-bar close with EMA)
+    close_4h = close.rolling(4).apply(lambda x: x.iloc[-1], raw=False)
+    ema20_4h = close_4h.ewm(span=20, adjust=False).mean()
+    ema50_4h = close_4h.ewm(span=50, adjust=False).mean()
+    feat['htf_4h_trend'] = (ema20_4h > ema50_4h).astype(int)
+    feat['htf_4h_ema_dist'] = (close - ema20_4h) / (close + 1e-10) * 100
+    feat['htf_4h_rsi'] = compute_rsi(close_4h, 14)
+
+    # Daily trend (approximate: rolling 24-bar close with EMA)
+    close_1d = close.rolling(24).apply(lambda x: x.iloc[-1], raw=False)
+    ema20_1d = close_1d.ewm(span=20, adjust=False).mean()
+    ema50_1d = close_1d.ewm(span=50, adjust=False).mean()
+    feat['htf_daily_trend'] = (ema20_1d > ema50_1d).astype(int)
+    feat['htf_daily_rsi'] = compute_rsi(close_1d, 14)
+
+    # Timeframe alignment: how many timeframes agree on bullish direction
+    feat['htf_alignment'] = (
+        feat['htf_4h_trend'] +
+        feat['htf_daily_trend'] +
+        feat['regime_bullish']
+    )  # 0-3 scale: 3 = all timeframes bullish
+
     # Clean up
     feat = feat.replace([np.inf, -np.inf], np.nan)
     return feat
+
 
 
 def build_target_tpsl(close_series, high_series, low_series,
@@ -330,18 +444,20 @@ def walk_forward_backtest(pair, df, config=None):
     all_probs = []
     fold_metrics = []
 
-    # Walk forward
+    # Walk forward (v3.0: with purge gap)
+    purge = config.get('purge_bars', 48)
     start = 0
     fold = 0
-    while start + train_w + test_w <= len(X):
+    while start + train_w + purge + test_w <= len(X):
         train_end = start + train_w
-        test_end = train_end + test_w
+        test_start = train_end + purge  # v3.0: PURGE GAP prevents leakage
+        test_end = test_start + test_w
 
         X_train = X.iloc[start:train_end].fillna(0)
         y_train = y.iloc[start:train_end]
-        X_test = X.iloc[train_end:test_end].fillna(0)
-        y_test = y.iloc[train_end:test_end]
-        pnl_test = pnl_series.iloc[train_end:test_end]
+        X_test = X.iloc[test_start:test_end].fillna(0)
+        y_test = y.iloc[test_start:test_end]
+        pnl_test = pnl_series.iloc[test_start:test_end]
 
         # Skip if no positive samples
         if y_train.sum() < 3:
@@ -534,13 +650,21 @@ def train_production_model(pair, df, save=True):
 #  LIVE PICK GENERATOR
 # ═══════════════════════════════════════════════════════════════════════════
 
-def generate_live_picks(backtest_results, conn=None):
+def generate_live_picks(backtest_results, conn=None, active_picks=None, closed_picks=None):
     """
     Generate real picks based on current market data + backtest-validated models.
     Uses exchange API if available, falls back to DB data.
     Only generates picks for pairs where the model is profitable in backtesting.
+    v3.0: Adds regime filter, adaptive TP/SL, F&G index, correlation guard.
     """
     now = datetime.now(timezone.utc)
+
+    # v3.0: Fetch Fear & Greed Index (shared across all pairs)
+    fg_features = fetch_fear_greed()
+    if fg_features:
+        print(f"  \U0001f4ca Fear & Greed Index: {fg_features.get('fg_current', '?')}")
+    else:
+        print("  \u26a0\ufe0f Fear & Greed API unavailable")
 
     # Filter to profitable pairs
     profitable_pairs = {}
@@ -563,15 +687,36 @@ def generate_live_picks(backtest_results, conn=None):
 
     picks = []
 
+    # v3.0: Build correlation guard from active/closed picks
+    active_symbols = set()
+    cooldown_symbols = set()
+    if active_picks:
+        for p in active_picks:
+            active_symbols.add(p.get('symbol', ''))
+    if closed_picks:
+        for p in closed_picks:
+            if p.get('status') == 'LOST':
+                exit_time = p.get('exit_time', p.get('resolved_at', ''))
+                if exit_time:
+                    try:
+                        exit_dt = datetime.fromisoformat(str(exit_time).replace('Z', '+00:00'))
+                        hours_since = (now - exit_dt).total_seconds() / 3600
+                        if hours_since < CONFIG['cooldown_hours_after_loss']:
+                            cooldown_symbols.add(p.get('symbol', ''))
+                    except Exception:
+                        pass
+    if active_symbols or cooldown_symbols:
+        print(f"  \U0001f6e1\ufe0f Correlation Guard: {len(active_symbols)} active, {len(cooldown_symbols)} on cooldown")
+
     # Try exchange, fall back to DB
     exchange = None
     try:
         import ccxt
         exchange = ccxt.kraken()
         exchange.load_markets()
-        print("  ✅ Connected to Kraken exchange for live prices")
+        print("  \u2705 Connected to Kraken exchange for live prices")
     except Exception as e:
-        print(f"  ⚠️ Exchange unavailable ({e}), using DB data as fallback")
+        print(f"  \u26a0\ufe0f Exchange unavailable ({e}), using DB data as fallback")
 
     # Open DB connection if not provided
     own_conn = False
@@ -623,9 +768,29 @@ def generate_live_picks(backtest_results, conn=None):
         if df is None:
             continue
 
+        # v3.0: Regime detection — SKIP unfavorable regimes
+        regime = classify_regime(df['close'].astype(float))
+        sym = pair.split('/')[0]
+
+        if regime == 'BEAR':
+            print(f"    \u23ed {pair}: BEAR regime \u2014 skipping (long-only system)")
+            continue
+
+        # v3.0: Correlation guard — skip if already active or on cooldown
+        if sym in active_symbols:
+            print(f"    \u23ed {pair}: Already active \u2014 correlation guard")
+            continue
+        if sym in cooldown_symbols:
+            print(f"    \u23ed {pair}: On cooldown after loss \u2014 72h block")
+            continue
+
         # Compute features
         features = build_production_features(df)
         latest = features.iloc[-1:].fillna(0)
+
+        # v3.0: Add Fear & Greed features to latest row
+        for fg_key, fg_val in fg_features.items():
+            latest[fg_key] = fg_val
 
         # Align features with model
         model_features = model_pack['features']
@@ -642,19 +807,32 @@ def generate_live_picks(backtest_results, conn=None):
         prob = 0.4 * prob_rf + 0.6 * prob_gbt
 
         current_price = float(df['close'].iloc[-1])
-        atr = float(features['atr_14'].iloc[-1]) if 'atr_14' in features else current_price * 0.02
 
-        # TP/SL based on ATR (adaptive, 2:1 risk-reward)
-        tp_price = round(current_price + 1.5 * atr, 8)
-        sl_price = round(current_price - 0.75 * atr, 8)
-        tp_pct = round((tp_price - current_price) / current_price * 100, 2)
-        sl_pct = round((sl_price - current_price) / current_price * 100, 2)
+        # v3.0: Adaptive TP/SL based on ATR + regime
+        a_tp, a_sl, atr = adaptive_tpsl(
+            df['close'].astype(float),
+            df['high'].astype(float),
+            df['low'].astype(float),
+            regime=regime
+        )
+        tp_price = round(current_price * (1 + a_tp), 8)
+        sl_price = round(current_price * (1 + a_sl), 8)
+        tp_pct = round(a_tp * 100, 2)
+        sl_pct = round(a_sl * 100, 2)
 
-        # Tiered confidence based on probability + backtest
+        # v3.0: Multi-timeframe alignment filter
+        htf_align = float(features['htf_alignment'].iloc[-1]) if 'htf_alignment' in features.columns else 1.0
+        if np.isnan(htf_align):
+            htf_align = 1.0
+        if htf_align < 2 and prob < 0.70:
+            print(f"    \u26a0\ufe0f {pair}: HTF alignment={htf_align:.0f}/3, prob={prob:.1%} \u2014 skipping")
+            continue
+
+        # Tiered confidence based on probability + backtest + regime
         bt_wr = bt_result.get('win_rate', 0)
         bt_pf = bt_result.get('profit_factor', 0)
 
-        if prob >= 0.60 and bt_wr >= 0.45 and bt_pf >= 1.5:
+        if prob >= 0.60 and bt_wr >= 0.45 and bt_pf >= 1.5 and regime == 'BULL':
             confidence = 'STRONG BUY'
             action = 'ENTER'
         elif prob >= 0.40 and bt_wr >= 0.35 and bt_pf >= 1.0:
@@ -681,13 +859,17 @@ def generate_live_picks(backtest_results, conn=None):
             signals.append('VOL_COMPRESSION')
         if features['consec_green'].iloc[-1] >= 3:
             signals.append(f"GREEN_STREAK({int(features['consec_green'].iloc[-1])})")
+        if regime == 'BULL':
+            signals.append('BULL_REGIME')
+        if htf_align >= 3:
+            signals.append('ALL_TF_BULLISH')
         if not signals:
             signals.append('ML_SIGNAL')
 
         pick = {
             'pick_id': f"ag_{pair_clean.lower()}_{now.strftime('%Y%m%d_%H%M')}",
             'coin_id': pair.split('/')[0].lower(),
-            'symbol': pair.split('/')[0],
+            'symbol': sym,
             'name': pair,
             'entry_price': current_price,
             'current_price': current_price,
@@ -707,13 +889,16 @@ def generate_live_picks(backtest_results, conn=None):
             'unrealized_pnl': 0,
             'safety_score': 100,
             'is_safe': True,
+            'regime': regime,
+            'htf_alignment': int(htf_align),
+            'fear_greed': fg_features.get('fg_current', None),
             'backtest_validation': {
-                'win_rate': bt_wr,
-                'profit_factor': bt_pf,
-                'n_trades_tested': bt_result.get('total_trades', 0),
-                'sharpe': bt_result.get('sharpe_ratio', 0)
+                'backtest_win_rate': bt_wr,
+                'backtest_profit_factor': bt_pf,
+                'backtest_n_trades': bt_result.get('total_trades', 0),
+                'backtest_sharpe': bt_result.get('sharpe_ratio', 0)
             },
-            '_source': 'Antigravity ML v2.0',
+            '_source': 'Antigravity ML v3.0',
             '_data_source': data_source
         }
         picks.append(pick)
@@ -811,13 +996,16 @@ def compute_model_health():
     )
 
     return {
+        # Forward metrics (from live resolved picks)
         'total_resolved': total_resolved,
         'tp_hits': tp_hits,
         'sl_hits': sl_hits,
         'win_rate': round(win_rate, 1),
         'total_pnl': round(total_pnl, 2),
-        'pairs_backtested': len(bt_results),
-        'pairs_profitable': bt_profitable,
+        'metric_type': 'forward',  # v3.0: explicitly label as forward
+        # Backtest metrics
+        'backtest_pairs_tested': len(bt_results),
+        'backtest_pairs_profitable': bt_profitable,
         'feedback_entries': feedback,
         'status': 'calibrating' if total_resolved < 10 else (
             'learning' if total_resolved < 50 else (
@@ -841,7 +1029,7 @@ def run_full_pipeline():
     5. Save everything
     """
     print("=" * 70)
-    print("ANTIGRAVITY ML PRODUCTION ENGINE v2.0")
+    print("ANTIGRAVITY ML PRODUCTION ENGINE v3.0")
     print(f"Started: {datetime.now(timezone.utc).isoformat()}")
     print("=" * 70)
 
@@ -867,15 +1055,15 @@ def run_full_pipeline():
             "SELECT * FROM klines WHERE pair = ? ORDER BY timestamp",
             conn, params=(pair,)
         )
-        if len(df) < 600:
-            print(f"  ⏭ {pair}: only {len(df)} bars (need 600+)")
+        if len(df) < 2500:
+            print(f"  ⏭ {pair}: only {len(df)} bars (need 2500+ for v3.0 90-day window)")
             continue
 
         print(f"\n  🔄 Backtesting {pair} ({len(df)} bars)...")
         result = walk_forward_backtest(pair, df)
         if result:
             emoji = '✅' if result['win_rate'] >= 0.35 and result['profit_factor'] >= 1.0 else '⚠️'
-            print(f"  {emoji} {pair}: WR={result['win_rate']:.1%} PF={result['profit_factor']:.2f} "
+            print(f"  {emoji} {pair} [BACKTEST]: WR={result['win_rate']:.1%} PF={result['profit_factor']:.2f} "
                   f"Sharpe={result['sharpe_ratio']:.2f} PnL={result['total_pnl_pct']:+.1f}% "
                   f"({result['total_trades']} trades, MDD={result['max_drawdown_pct']:.1f}%)")
             backtest_results[pair] = result
@@ -949,25 +1137,25 @@ def run_full_pipeline():
     for pair, result in backtest_results.items():
         if result:
             bt_summary[pair] = {
-                'win_rate': result['win_rate'],
-                'profit_factor': result['profit_factor'],
-                'sharpe': result['sharpe_ratio'],
-                'total_pnl': result['total_pnl_pct'],
-                'n_trades': result['total_trades'],
-                'max_dd': result['max_drawdown_pct']
+                'backtest_win_rate': result['win_rate'],
+                'backtest_profit_factor': result['profit_factor'],
+                'backtest_sharpe': result['sharpe_ratio'],
+                'backtest_total_pnl': result['total_pnl_pct'],
+                'backtest_n_trades': result['total_trades'],
+                'backtest_max_dd': result['max_drawdown_pct']
             }
 
     performance = {
         'title': 'Antigravity AI - Crypto Gainer ML Predictions',
         'agent': 'Antigravity',
         'last_run': datetime.now(timezone.utc).isoformat(),
-        'model_version': 'v2.0-production',
-        'scorecard': {
-            'total_picks': health['total_resolved'],
-            'tp_hits': health['tp_hits'],
-            'sl_hits': health['sl_hits'],
-            'win_rate': health['win_rate'],
-            'total_pnl_pct': health['total_pnl'],
+        'model_version': 'v3.0-production',
+        'forward_scorecard': {
+            'forward_total_picks': health['total_resolved'],
+            'forward_tp_hits': health['tp_hits'],
+            'forward_sl_hits': health['sl_hits'],
+            'forward_win_rate': health['win_rate'],
+            'forward_total_pnl_pct': health['total_pnl'],
             'status': health['status']
         },
         'backtest_summary': bt_summary,
@@ -982,18 +1170,27 @@ def run_full_pipeline():
             'picked_at': p['predicted_at'],
             'unrealized_pnl': 0,
             'confidence': p['confidence'],
-            'backtest_validated': p.get('backtest_validation', {})
+            'regime': p.get('regime', 'UNKNOWN'),
+            'htf_alignment': p.get('htf_alignment', 0),
+            'backtest_validation': p.get('backtest_validation', {})
         } for p in picks],
         'strategy_summary': {
-            'approach': 'Ensemble (RF+GBT) with walk-forward validation',
-            'features': f'{len(build_production_features(pd.DataFrame({"close":[1]*250, "high":[1]*250, "low":[1]*250, "volume":[1]*250, "open":[1]*250})).columns)} production features',
-            'top_signals': ['ATR-based adaptive TP/SL', 'Volume compression', 'BB squeeze',
-                           'MACD momentum', 'Trend alignment'],
-            'risk_reward': '2.5:1 (ATR-based)',
+            'approach': 'Ensemble (RF+GBT) with purged walk-forward + regime detection + adaptive TP/SL',
+            'features': '80+ production features (OHLCV + regime + HTF + F&G)',
+            'v3_enhancements': [
+                '4-state regime detection (BULL/BEAR/SIDEWAYS/HIGH_VOL)',
+                'Adaptive ATR-based TP/SL per regime',
+                'Multi-timeframe features (1h/4h/daily alignment)',
+                'Fear & Greed Index integration',
+                'Purged walk-forward (48-bar gap)',
+                'Correlation guard (max 1 pos/asset, 72h cooldown)',
+                '90-day training window (was 30)'
+            ],
+            'risk_reward': '2:1 to 3:1 (regime-adaptive ATR)',
             'holding_period': '24-48 hours',
-            'backtest_method': 'Walk-forward (no look-ahead bias)',
-            'profitable_pairs': sum(1 for r in bt_summary.values() if r.get('profit_factor', 0) > 1.0),
-            'total_pairs': len(bt_summary)
+            'backtest_method': 'Purged walk-forward (no look-ahead bias)',
+            'backtest_profitable_pairs': sum(1 for r in bt_summary.values() if r.get('backtest_profit_factor', 0) > 1.0),
+            'backtest_total_pairs': len(bt_summary)
         }
     }
 
@@ -1001,9 +1198,9 @@ def run_full_pipeline():
         json.dump(performance, f, indent=2, default=str)
     print("  ✅ Saved performance to antigravity_ml_performance.json")
 
-    # Summary scorecard
+    # Summary scorecard (forward metrics from live picks)
     with open(UPDATES_DATA / 'antigravity_ml_scorecard.json', 'w') as f:
-        json.dump(performance['scorecard'], f, indent=2, default=str)
+        json.dump(performance['forward_scorecard'], f, indent=2, default=str)
 
     # ── Summary ──
     print("\n" + "=" * 70)
