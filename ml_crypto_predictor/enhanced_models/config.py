@@ -166,8 +166,30 @@ FEATURE_GROUPS = {
     ],
 }
 
+# V3 additional feature groups (25+ new features)
+V3_FEATURE_GROUPS = {
+    "order_flow": [
+        "buy_pressure", "sell_pressure", "pressure_imbalance",
+        "whale_buy_signal", "whale_sell_signal", "cvd_acceleration",
+    ],
+    "advanced_volatility": [
+        "parkinson_vol_20", "garman_klass_vol_20", "vol_regime_ratio",
+        "vol_of_vol", "vol_zscore",
+    ],
+    "multi_timeframe": [
+        "htf_trend_slope", "htf_ema_alignment", "rsi_consistency",
+        "rsi_cross_tf_divergence", "momentum_consistency", "htf_range_position",
+    ],
+    "macro_context": [
+        "gold_correlation_20", "gold_return_24h", "gold_momentum_diff",
+        "dxy_correlation_20", "dxy_return_24h",
+        "btc_beta_20", "relative_strength_btc",
+    ],
+}
+
 # Total features per observation
 TOTAL_FEATURES = sum(len(v) for v in FEATURE_GROUPS.values())
+V3_TOTAL_FEATURES = TOTAL_FEATURES + sum(len(v) for v in V3_FEATURE_GROUPS.values())
 
 # ─── Regime Detection ─────────────────────────────────────────────────────────
 REGIME_CONFIG = {
@@ -202,6 +224,16 @@ EVALUATION_METRICS = [
 # Minimum samples to declare a winner in A/B test
 AB_TEST_MIN_SAMPLES = 100
 AB_TEST_CONFIDENCE = 0.95
+
+# V3 model-specific config
+V3_CONFIG = {
+    "smote_target_ratio": 0.4,       # Target minority class ratio after SMOTE
+    "adaptive_target_min": 0.15,     # Min positive rate for adaptive thresholds
+    "adaptive_target_max": 0.30,     # Max positive rate for adaptive thresholds
+    "purge_gap": 20,                 # Bars gap between train/test in purged CV
+    "cv_folds": 4,                   # Number of walk-forward CV folds
+    "bootstrap_samples": 1000,       # Bootstrap iterations for significance tests
+}
 
 # ─── Binance API Config ──────────────────────────────────────────────────────
 BINANCE_SPOT_BASE = "https://api.binance.com"
