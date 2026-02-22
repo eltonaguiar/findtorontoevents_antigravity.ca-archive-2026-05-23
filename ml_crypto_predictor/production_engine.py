@@ -200,6 +200,31 @@ def build_production_features(df):
     groups = (green != green.shift()).cumsum()
     feat['consec_green'] = green.groupby(groups).cumsum() * green
 
+    # ── Regime Detection (KEY for avoiding bear-market trades) ──
+    ema50 = close.ewm(span=50, adjust=False).mean()
+    ema200 = close.ewm(span=200, adjust=False).mean()
+    feat['regime_trend'] = (ema50 - ema200) / (ema200 + 1e-10) * 100  # + = bull, - = bear
+    feat['regime_bullish'] = (ema50 > ema200).astype(int)  # Binary bull/bear
+
+    # ADX - trend strength (prevents trading in choppy markets)
+    plus_dm = high.diff()
+    minus_dm = -low.diff()
+    plus_dm = plus_dm.where((plus_dm > minus_dm) & (plus_dm > 0), 0)
+    minus_dm = minus_dm.where((minus_dm > plus_dm) & (minus_dm > 0), 0)
+    atr_for_adx = tr.rolling(14).mean()
+    plus_di = 100 * (plus_dm.rolling(14).mean() / (atr_for_adx + 1e-10))
+    minus_di = 100 * (minus_dm.rolling(14).mean() / (atr_for_adx + 1e-10))
+    dx = 100 * abs(plus_di - minus_di) / (plus_di + minus_di + 1e-10)
+    feat['adx'] = dx.rolling(14).mean()
+    feat['plus_di_minus_di'] = plus_di - minus_di  # +DI > -DI = bullish trend
+
+    # Higher-highs / lower-lows structure
+    feat['hh_ll'] = (close.rolling(20).max() > close.rolling(40).max().shift(20)).astype(int) - \
+                    (close.rolling(20).min() < close.rolling(40).min().shift(20)).astype(int)
+
+    # Mean reversion distance (how far from 50-bar mean)
+    feat['mean_reversion_dist'] = (close - close.rolling(50).mean()) / (close.rolling(50).std() + 1e-10)
+
     # Clean up
     feat = feat.replace([np.inf, -np.inf], np.nan)
     return feat
