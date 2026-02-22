@@ -228,7 +228,7 @@ def build_status_embed(now, summary, report, active_picks, alpha_closed, alpha_p
     )
 
     embed = {
-        "title": f"ML Crypto Predictor {VERSION} - Hourly Status",
+        "title": f"ML Crypto Predictor {VERSION} - Hourly Status (1 of 2)",
         "description": (
             "*Our AI analyzes price patterns, volume, momentum, and 100+ indicators "
             "to predict which pairs will go up or down. "
@@ -342,7 +342,7 @@ def build_explainer_embed(now, summary, report) -> dict:
     )
 
     embed = {
-        "title": f"How It Works - {VERSION} Explained (for everyone)",
+        "title": f"How It Works - {VERSION} Explained (2 of 2)",
         "description": (
             "*Everything is transparent. Every number has a source. "
             "Every claim links to raw data you can check yourself. "
