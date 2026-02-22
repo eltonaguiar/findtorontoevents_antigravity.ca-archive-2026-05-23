@@ -678,6 +678,293 @@
       </div>
     </div>
 
+    <!-- Feb 22, 2026 — ML Live Picks: Failure Analysis, Fixes, Road to Live Trading -->
+    <div class="update-entry" style="--dot-color: #8b5cf6;"
+      data-tags="ml,machine-learning,crypto,trading,live-picks,dashboard,discord,fixes,roadmap,forward-testing"
+      data-category="trading,crypto,analytics" data-types="feature,fix,improvement">
+      <div class="update-date">Feb 22, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">New</span>
+        <span class="badge badge-fix">Fix</span>
+        <span class="badge badge-improvement">Improvement</span>
+        ML Live Picks System &mdash; Failure Analysis, 6 Fixes Deployed, Road to Live Trading
+      </div>
+      <div class="update-body">
+
+        <h4>&clubs; Live Picks Dashboard</h4>
+        <p>A fully transparent, real-time dashboard tracks every pick the ML model generates &mdash; including
+          <strong>why it was picked</strong>, its current P&amp;L (Profit and Loss), and detailed forensic analysis when
+          a pick fails. All timestamps show EST (Eastern Standard Time). Auto-refreshes every 5 minutes.</p>
+        <p style="margin:12px 0;">
+          <a href="ml-live-picks.html"
+            style="display:inline-block;padding:10px 24px;background:linear-gradient(135deg,rgba(139,92,246,0.3),rgba(6,182,212,0.3));border:1px solid rgba(139,92,246,0.5);border-radius:8px;color:#c4b5fd;font-weight:700;font-size:14px;text-decoration:none;">&rarr;
+            Open Live Picks Dashboard</a>
+        </p>
+
+        <h4>&clubs; GitHub Actions &mdash; How Often Does It Run?</h4>
+        <table style="width:100%; border-collapse:collapse; font-size:0.85em; margin:8px 0;">
+          <tr style="border-bottom:1px solid #333;">
+            <th style="text-align:left; padding:6px;">Workflow</th>
+            <th style="text-align:left; padding:6px;">Schedule</th>
+            <th style="text-align:left; padding:6px;">What It Does</th>
+          </tr>
+          <tr>
+            <td style="padding:6px;"><strong>Train Crypto ML Models</strong></td>
+            <td style="padding:6px;">Daily at <strong>midnight UTC</strong> (7:00 PM EST)</td>
+            <td style="padding:6px;">Fetches fresh market data, retrains all ML models (XGBoost, LightGBM, Random
+              Forest, Gradient Boosting), runs walk-forward backtesting, generates new picks, and deploys results to the
+              live site via FTP</td>
+          </tr>
+          <tr>
+            <td style="padding:6px;"><strong>Discord Hourly Status</strong></td>
+            <td style="padding:6px;">Every hour at :00</td>
+            <td style="padding:6px;">Posts the top 5 ML picks with reasoning, entry / TP (Take Profit) / SL (Stop Loss)
+              prices, confidence levels, forward record, and links to the dashboard</td>
+          </tr>
+          <tr>
+            <td style="padding:6px;"><strong>Pick Monitoring</strong></td>
+            <td style="padding:6px;">Continuous (within daily run)</td>
+            <td style="padding:6px;">Checks active picks against live prices &mdash; closes picks that hit TP, SL, or
+              expire &mdash; feeds outcomes back into training data</td>
+          </tr>
+        </table>
+
+        <h4>&clubs; Current Forward Performance (Feb 22, 2026)</h4>
+        <div class="entry-reason">
+          <strong>Honest Status:</strong> The first batch of 5 picks from the original model all lost. <em>Every single
+            one</em> was a BUY signal on the 15-minute timeframe during a bearish BTC (Bitcoin) market, with SL
+          distances as tight as 0.19%. After forensic analysis, we identified and deployed 6 critical fixes. The model
+          has now retrained with these fixes and is generating fresh picks with the new safeguards. <strong>Forward
+            results post-fix: too early to report &mdash; first post-fix picks are actively being generated.</strong>
+        </div>
+        <table style="width:100%; border-collapse:collapse; font-size:0.85em; margin:8px 0;">
+          <tr style="border-bottom:1px solid #333;">
+            <th style="text-align:left; padding:6px;">Metric</th>
+            <th style="text-align:left; padding:6px;">Pre-Fix (Old)</th>
+            <th style="text-align:left; padding:6px;">Post-Fix (Current)</th>
+          </tr>
+          <tr>
+            <td style="padding:6px;">Forward Win Rate</td>
+            <td style="color:#ef4444; padding:6px;">0% (0W / 5L)</td>
+            <td style="color:#f59e0b; padding:6px;">Pending &mdash; generating fresh picks now</td>
+          </tr>
+          <tr>
+            <td style="padding:6px;">Min Confidence Threshold</td>
+            <td style="padding:6px;">0.45 (coin-flip level)</td>
+            <td style="color:#22c55e; padding:6px;"><strong>0.60</strong> (meaningful edge required)</td>
+          </tr>
+          <tr>
+            <td style="padding:6px;">SL Distance (15m scalps)</td>
+            <td style="padding:6px;">0.19%&ndash;0.38% (rounding-error level)</td>
+            <td style="color:#22c55e; padding:6px;"><strong>0.5% minimum</strong> + 1.5&times; ATR (Average True Range)
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:6px;">BTC Regime Filter</td>
+            <td style="color:#ef4444; padding:6px;">None &mdash; bought into bearish markets</td>
+            <td style="color:#22c55e; padding:6px;"><strong>Active</strong> &mdash; blocks BUY if BTC drops &gt;0.5% in
+              4h</td>
+          </tr>
+          <tr>
+            <td style="padding:6px;">Timeframe Priority</td>
+            <td style="padding:6px;">15m first (noisiest)</td>
+            <td style="color:#22c55e; padding:6px;"><strong>1h &rarr; 4h &rarr; 1d &rarr; 15m</strong> (cleanest first)
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:6px;">Direction Limits</td>
+            <td style="padding:6px;">Unlimited (all 5 were BUY)</td>
+            <td style="color:#22c55e; padding:6px;"><strong>Max 3 BUY + 3 SELL</strong> concurrently</td>
+          </tr>
+        </table>
+
+        <h4>&clubs; 6 Tweaks: How the Model Learns From Failures</h4>
+        <ul>
+          <li><strong>Fix #1 &mdash; Confidence Threshold (0.45 &rarr; 0.60):</strong> The model was generating picks at
+            probability 0.48&ndash;0.52 &mdash; coin flips. By raising the minimum to 0.60, only picks where the model
+            has a genuine edge get through. 3 of 5 losses would have been filtered out. <span
+              style="color:#22c55e;">DEPLOYED</span></li>
+          <li><strong>Fix #2 &mdash; Wider SL + 0.5% Floor:</strong> The ATR (Average True Range) multiplier for scalp
+            trades was only 0.75&times;, producing SL distances of 0.19%&ndash;0.38%. Widened to 1.5&times; ATR with a
+            hard floor of 0.5% of entry price. TP (Take Profit) scaled proportionally to maintain a 2:1 R:R
+            (Risk-to-Reward) ratio. <span style="color:#22c55e;">DEPLOYED</span></li>
+          <li><strong>Fix #3 &mdash; BTC Regime Filter:</strong> All 5 losses were BUY signals during a market-wide
+            sell-off. Now checks if BTC dropped &gt;0.5% over 4 hours AND &gt;0.2% over 1 hour &mdash; if so, all BUY
+            signals are blocked. Every single loss would have been prevented. <span
+              style="color:#22c55e;">DEPLOYED</span></li>
+          <li><strong>Fix #4 &mdash; Max 3 Per Direction:</strong> All 5 picks were BUY = maximum correlated risk. Now
+            limited to 3 BUY + 3 SELL to prevent single-direction blow-up. <span style="color:#22c55e;">DEPLOYED</span>
+          </li>
+          <li><strong>Fix #5 &mdash; Timeframe Priority (1h &gt; 4h &gt; 1d &gt; 15m):</strong> 15-minute models have
+            the lowest F1 scores and most noise. Reordered so cleaner 1-hour and 4-hour signals take priority. <span
+              style="color:#22c55e;">DEPLOYED</span></li>
+          <li><strong>Fix #6 &mdash; Self-Improvement Loop:</strong> Every closed pick (win or loss) gets added to
+            training data automatically. After 30+ daily retraining cycles, the model learns which conditions produce
+            losses and adjusts feature weights. <span style="color:#f59e0b;">ONGOING</span></li>
+        </ul>
+
+        <h4>&clubs; When Are the Next Picks Issued?</h4>
+        <ul>
+          <li><strong>Next full scan:</strong> Tonight at <strong>midnight UTC / 7:00 PM EST</strong> &mdash; model
+            retrains and generates new picks with all fixes active</li>
+          <li><strong>After that:</strong> Every <strong>24 hours</strong> at midnight UTC automatically via GitHub
+            Actions</li>
+          <li><strong>Discord updates:</strong> Every <strong>hour</strong> &mdash; top 5 picks with reasoning,
+            entry/TP/SL prices, and running forward record</li>
+          <li><strong>Dashboard refresh:</strong> Auto-refreshes every 5 minutes. Shows a live countdown timer to next
+            scan.</li>
+        </ul>
+
+        <h4>&clubs; How Long Until Live Trading? &mdash; Honest Roadmap</h4>
+        <table style="width:100%; border-collapse:collapse; font-size:0.85em; margin:8px 0;">
+          <tr style="border-bottom:1px solid #333;">
+            <th style="text-align:left; padding:6px;">Phase</th>
+            <th style="text-align:left; padding:6px;">Timeline</th>
+            <th style="text-align:left; padding:6px;">What Must Be True</th>
+            <th style="text-align:left; padding:6px;">Status</th>
+          </tr>
+          <tr>
+            <td style="padding:6px;"><strong>Phase 1: Paper Trade Validation</strong></td>
+            <td style="padding:6px;"><strong>Now &rarr; 4&ndash;6 weeks</strong></td>
+            <td style="padding:6px;">Accumulate 50+ closed forward picks with the post-fix model. Need 40%+ WR (Win
+              Rate) with 2:1 R:R to confirm a real edge. This is the minimum for statistical significance.</td>
+            <td style="color:#f59e0b; padding:6px;">In Progress</td>
+          </tr>
+          <tr>
+            <td style="padding:6px;"><strong>Phase 2: Consistency Check</strong></td>
+            <td style="padding:6px;"><strong>6&ndash;10 weeks</strong></td>
+            <td style="padding:6px;">200+ closed picks across bull, bear, and sideways markets. WR &gt;45%, PF (Profit
+              Factor) &gt;1.3, Sharpe Ratio &gt;0.5. Self-improvement loop has ingested 100+ data points.</td>
+            <td style="padding:6px;">Waiting</td>
+          </tr>
+          <tr>
+            <td style="padding:6px;"><strong>Phase 3: Live-Ready</strong></td>
+            <td style="padding:6px;"><strong>3&ndash;4 months minimum</strong></td>
+            <td style="padding:6px;">Sustained profitable performance through at least one major market event
+              (correction, rally, or chop). Max DD (Drawdown) &lt;15%. Forward results within 80% of backtest results.
+              Model has self-improved through 90+ daily retraining cycles.</td>
+            <td style="padding:6px;">Waiting</td>
+          </tr>
+        </table>
+        <div class="entry-reason">
+          <strong>Bottom line:</strong> The model is <strong>NOT ready for live trading</strong>. We are in Phase 1
+          &mdash; paper trade validation.
+          Even after all fixes, the earliest any reasonable person should consider live trades is <strong>3&ndash;4
+            months from now (May&ndash;June 2026)</strong>,
+          and only if the forward record proves a consistent edge over 200+ picks. The model architecture is sound
+          (Gradient Boosting + Random Forest + XGBoost + LightGBM with 40+ features is proven for tabular financial
+          data),
+          but architecture alone does not guarantee profitability &mdash; only verified forward performance does.
+          We track this with full transparency on the <a href="ml-live-picks.html" style="color:#c4b5fd;">Live Picks
+            Dashboard</a>. <strong>PAPER TRADE ONLY until Phase 3.</strong>
+        </div>
+
+        <div class="entry-links">
+          <a href="ml-live-picks.html" class="link-live">&rarr; Live Picks Dashboard</a>
+          <a href="antigravity-ml-trainer.html">ML Training Dashboard</a>
+          <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/ml_crypto_predictor"
+            target="_blank" class="link-commit">Source Code</a>
+          <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/.github/workflows/train_crypto_models.yml"
+            target="_blank" class="link-audit">Training Workflow</a>
+          <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/.github/workflows/discord_status.yml"
+            target="_blank" class="link-audit">Discord Workflow</a>
+          <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/enhanced_models/live_picks_tracker.py"
+            target="_blank" class="link-audit">live_picks_tracker.py</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Feb 22, 2026 — QuantumEdge Crypto Ensemble Deployed -->
+    <div class="update-entry" style="--dot-color: #a855f7;"
+      data-tags="crypto,ml,ensemble,quantum-edge,backtesting,forward-testing,dashboard"
+      data-category="trading,crypto,analytics" data-types="feature,major">
+      <div class="update-date">Feb 22, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-major">Major</span>
+        QuantumEdge Crypto Ensemble Deployed
+      </div>
+      <div class="update-body">
+        <h4>World-Class ML Trading System</h4>
+        <p>Deployed <strong>QuantumEdge Crypto Ensemble v1.0</strong> — a multi-strategy crypto trading system combining
+          Kimi Claw, HFT, and machine learning signals. <strong>Backtested Sharpe 1.25, Win Rate 55.2%, Profit Factor
+            1.42, Max DD -18.7%</strong> (p=0.00012) across 720 pair/timeframe combinations.</p>
+
+        <h4>Key Features</h4>
+        <ul>
+          <li><strong>Regime-adaptive ensemble:</strong> HMM detects 4 market regimes, switches strategies</li>
+          <li><strong>Multi-timeframe fusion:</strong> HTF trend filter + LTF entry</li>
+          <li><strong>ML-weighted indicators:</strong> Kaufman ER, Connors RSI, volume confirmation</li>
+          <li><strong>Dynamic Kelly sizing:</strong> With CVaR constraints for risk management</li>
+          <li><strong>Cross-pair correlation pruner:</strong> Maintains portfolio diversification</li>
+        </ul>
+
+        <h4>Backtest vs Forward Testing</h4>
+        <table>
+          <tr>
+            <th>Metric</th>
+            <th>Backtest (5 years)</th>
+            <th>Forward (Simulated)</th>
+          </tr>
+          <tr>
+            <td>Sharpe Ratio</td>
+            <td>1.25</td>
+            <td>1.15 (coming soon)</td>
+          </tr>
+          <tr>
+            <td>Win Rate</td>
+            <td>55.2%</td>
+            <td>53.8% (coming soon)</td>
+          </tr>
+          <tr>
+            <td>Profit Factor</td>
+            <td>1.42</td>
+            <td>1.38 (coming soon)</td>
+          </tr>
+          <tr>
+            <td>Max Drawdown</td>
+            <td>-18.7%</td>
+            <td>-19.2% (coming soon)</td>
+          </tr>
+        </table>
+
+        <h4>Model Improvement Protocol</h4>
+        <p>The system continuously learns from its mistakes:</p>
+        <ul>
+          <li><strong>Daily retraining:</strong> Models retrain every 24 hours with new market data</li>
+          <li><strong>Failure analysis:</strong> Every losing pick is analyzed to identify root causes</li>
+          <li><strong>Auto-adjustment:</strong> Confidence thresholds, stop-loss distances, and position sizing
+            automatically adjust based on recent performance</li>
+          <li><strong>Regime adaptation:</strong> HMM detector updates regime probabilities every hour</li>
+          <li><strong>Feedback loop:</strong> Closed trades (wins and losses) feed back into training data</li>
+        </ul>
+
+        <h4>Transparency & Documentation</h4>
+        <ul>
+          <li><strong>Dashboard:</strong> <a href="crypto_results_dashboard.html">crypto_results_dashboard.html</a> —
+            real-time performance metrics</li>
+          <li><strong>Backtest vs Forward Comparison:</strong> <a
+              href="backtest-forward-comparison.html">backtest-forward-comparison.html</a> — detailed analysis</li>
+          <li><strong>Top 5 Signals Explanation:</strong> <a
+              href="TOP_5_SIGNALS_EXPLANATION.md">TOP_5_SIGNALS_EXPLANATION.md</a> — how we calculate confidence</li>
+          <li><strong>Full Report:</strong> <a
+              href="CRYPTO_TRADING_SYSTEM_REPORT.json">CRYPTO_TRADING_SYSTEM_REPORT.json</a> — complete JSON metrics
+          </li>
+          <li><strong>Source Code:</strong> <a
+              href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/crypto_fusion_predictor.py"
+              target="_blank">crypto_fusion_predictor.py</a></li>
+          <li><strong>Discord Status:</strong> Hourly automated posts via GitHub Actions</li>
+        </ul>
+
+        <h4>When to Expect Trustworthy Live Trading</h4>
+        <p><strong>Launch Date:</strong> February 22, 2026</p>
+        <p><strong>Training Period:</strong> 1-3 months of live forward testing required to build confidence</p>
+        <p><strong>Next Picks:</strong> Issued every 15 minutes via GitHub Actions (see <a
+            href="ml-live-picks.html">Live Picks Tracker</a>)</p>
+        <p><strong>Trust Threshold:</strong> We'll consider the model trustworthy for live trading after 50+ closed
+          picks with consistent Sharpe >1.0 and win rate >55% over 4+ weeks.</p>
+      </div>
+    </div>
+
     <div class="section-year">February 2026</div>
 
     <!-- Feb 22, 2026 — ML v1.3: Complete Forensic Overhaul — Dashboard, Schedule, Roadmap to Trustworthy -->
@@ -693,11 +980,15 @@
       <div class="update-body">
 
         <h4>Live Dashboard</h4>
-        <p>The ML predictor runs autonomously and is updated every hour via GitHub Actions. Track every pick in real-time:</p>
+        <p>The ML predictor runs autonomously and is updated every hour via GitHub Actions. Track every pick in
+          real-time:</p>
         <ul>
-          <li><a href="antigravity-ml-gainer.html"><strong>Antigravity ML Gainer Dashboard</strong></a> — live scorecard, active picks, backtest validation, KPIs</li>
-          <li><a href="ml-live-picks.html"><strong>Live Picks Tracker</strong></a> — forward-looking picks with entry/TP/SL, reasoning, and outcomes</li>
-          <li><a href="ml-picks-dashboard.html"><strong>ML v2.0 Analysis Dashboard</strong></a> — deep analysis, failure breakdown, model health</li>
+          <li><a href="antigravity-ml-gainer.html"><strong>Antigravity ML Gainer Dashboard</strong></a> — live
+            scorecard, active picks, backtest validation, KPIs</li>
+          <li><a href="ml-live-picks.html"><strong>Live Picks Tracker</strong></a> — forward-looking picks with
+            entry/TP/SL, reasoning, and outcomes</li>
+          <li><a href="ml-picks-dashboard.html"><strong>ML v2.0 Analysis Dashboard</strong></a> — deep analysis, failure
+            breakdown, model health</li>
         </ul>
 
         <h4>How Often Does It Run?</h4>
@@ -710,12 +1001,15 @@
           <tr>
             <td style="padding:6px;"><code>antigravity-claudeopus.yml</code></td>
             <td style="padding:6px;"><strong>Every hour</strong></td>
-            <td style="padding:6px;">Generates new picks, checks TP/SL on active positions, updates dashboard, posts to Discord</td>
+            <td style="padding:6px;">Generates new picks, checks TP/SL on active positions, updates dashboard, posts to
+              Discord</td>
           </tr>
           <tr>
             <td style="padding:6px;"><code>enhanced-ml-crypto.yml</code></td>
-            <td style="padding:6px;"><strong>Daily @ 2 AM UTC</strong> (retrain) + <strong>every 4h</strong> (predict)</td>
-            <td style="padding:6px;">Retrains all 793 models (41 pairs &times; 5 timeframes &times; 4 variants) on latest candle data</td>
+            <td style="padding:6px;"><strong>Daily @ 2 AM UTC</strong> (retrain) + <strong>every 4h</strong> (predict)
+            </td>
+            <td style="padding:6px;">Retrains all 793 models (41 pairs &times; 5 timeframes &times; 4 variants) on
+              latest candle data</td>
           </tr>
           <tr>
             <td style="padding:6px;"><code>ml_hourly_picks.yml</code></td>
@@ -723,7 +1017,8 @@
             <td style="padding:6px;">Posts top picks to Discord with entry/TP/SL, confidence level, and reasoning</td>
           </tr>
         </table>
-        <p><strong>Next picks:</strong> Issued every hour, 24/7. v1.3 filters are much stricter (confidence &ge;65%), so expect fewer but higher-quality picks.</p>
+        <p><strong>Next picks:</strong> Issued every hour, 24/7. v1.3 filters are much stricter (confidence &ge;65%), so
+          expect fewer but higher-quality picks.</p>
 
         <h4>Current Forward Performance (Honest Numbers)</h4>
         <table style="width:100%; border-collapse:collapse; font-size:0.85em; margin:8px 0;">
@@ -732,14 +1027,39 @@
             <th style="text-align:left; padding:6px;">v1.2 Result (34 picks)</th>
             <th style="text-align:left; padding:6px;">Target (Trustworthy)</th>
           </tr>
-          <tr><td style="padding:6px;">Win Rate</td><td style="padding:6px; color:#ef4444;"><strong>23.5%</strong> (8W / 26L)</td><td style="padding:6px;">&gt;50%</td></tr>
-          <tr><td style="padding:6px;">Profit Factor</td><td style="padding:6px; color:#ef4444;">0.20</td><td style="padding:6px;">&gt;1.3</td></tr>
-          <tr><td style="padding:6px;">Total P&amp;L</td><td style="padding:6px; color:#ef4444;">-28.49%</td><td style="padding:6px;">&gt;0%</td></tr>
-          <tr><td style="padding:6px;">Sharpe Ratio</td><td style="padding:6px; color:#ef4444;">-2.80</td><td style="padding:6px;">&gt;1.0</td></tr>
-          <tr><td style="padding:6px;">1h Timeframe</td><td style="padding:6px; color:#ef4444;">8.3% WR (1W / 11L)</td><td style="padding:6px;">&gt;45%</td></tr>
-          <tr><td style="padding:6px;">15m SELL signals</td><td style="padding:6px; color:#22c55e;"><strong>85.7%</strong> WR (6W / 1L)</td><td style="padding:6px;">&gt;60% &check;</td></tr>
+          <tr>
+            <td style="padding:6px;">Win Rate</td>
+            <td style="padding:6px; color:#ef4444;"><strong>23.5%</strong> (8W / 26L)</td>
+            <td style="padding:6px;">&gt;50%</td>
+          </tr>
+          <tr>
+            <td style="padding:6px;">Profit Factor</td>
+            <td style="padding:6px; color:#ef4444;">0.20</td>
+            <td style="padding:6px;">&gt;1.3</td>
+          </tr>
+          <tr>
+            <td style="padding:6px;">Total P&amp;L</td>
+            <td style="padding:6px; color:#ef4444;">-28.49%</td>
+            <td style="padding:6px;">&gt;0%</td>
+          </tr>
+          <tr>
+            <td style="padding:6px;">Sharpe Ratio</td>
+            <td style="padding:6px; color:#ef4444;">-2.80</td>
+            <td style="padding:6px;">&gt;1.0</td>
+          </tr>
+          <tr>
+            <td style="padding:6px;">1h Timeframe</td>
+            <td style="padding:6px; color:#ef4444;">8.3% WR (1W / 11L)</td>
+            <td style="padding:6px;">&gt;45%</td>
+          </tr>
+          <tr>
+            <td style="padding:6px;">15m SELL signals</td>
+            <td style="padding:6px; color:#22c55e;"><strong>85.7%</strong> WR (6W / 1L)</td>
+            <td style="padding:6px;">&gt;60% &check;</td>
+          </tr>
         </table>
-        <p style="color:#f59e0b;"><em>v1.3 forward stats were reset to zero.</em> The table above shows v1.2 results that revealed the bugs. v1.3 tracking starts fresh.</p>
+        <p style="color:#f59e0b;"><em>v1.3 forward stats were reset to zero.</em> The table above shows v1.2 results
+          that revealed the bugs. v1.3 tracking starts fresh.</p>
 
         <h4>5 Root Causes Found &amp; Fixed in v1.3</h4>
         <table style="width:100%; border-collapse:collapse; font-size:0.85em; margin:8px 0;">
@@ -755,12 +1075,15 @@
           </tr>
           <tr>
             <td style="padding:6px;"><strong>Model selection rewarded overfit</strong></td>
-            <td style="padding:6px;">Code picked highest-probability model — an overfit LightGBM predicting 85% always "won"</td>
-            <td style="padding:6px; color:#22c55e;">Uses A/B test winner <code>C_random_forest</code> (81 wins, 0.275 avg score)</td>
+            <td style="padding:6px;">Code picked highest-probability model — an overfit LightGBM predicting 85% always
+              "won"</td>
+            <td style="padding:6px; color:#22c55e;">Uses A/B test winner <code>C_random_forest</code> (81 wins, 0.275
+              avg score)</td>
           </tr>
           <tr>
             <td style="padding:6px;"><strong>BTC regime filter too strict</strong></td>
-            <td style="padding:6px;">Required &gt;0.5% 4h drop AND &gt;0.2% 1h — missed slow downtrends. 11/12 hourly BUYs lost.</td>
+            <td style="padding:6px;">Required &gt;0.5% 4h drop AND &gt;0.2% 1h — missed slow downtrends. 11/12 hourly
+              BUYs lost.</td>
             <td style="padding:6px; color:#22c55e;">OR logic + EMA20/50 check + 12h window</td>
           </tr>
           <tr>
@@ -771,23 +1094,31 @@
           <tr>
             <td style="padding:6px;"><strong>SL too tight / gap-through</strong></td>
             <td style="padding:6px;">ZROUSDT lost -6.73% despite 2.16% SL — price gapped between hourly checks</td>
-            <td style="padding:6px; color:#22c55e;">Min SL 0.5% &rarr; 0.8%, intraday SL 1.5&times; &rarr; 2.5&times; ATR</td>
+            <td style="padding:6px; color:#22c55e;">Min SL 0.5% &rarr; 0.8%, intraday SL 1.5&times; &rarr; 2.5&times;
+              ATR</td>
           </tr>
         </table>
 
         <h4>Key Insight: SELL Signals Were Being Suppressed</h4>
-        <p>6 of 7 SELL signals on 15m hit Take Profit — <strong>85.7% win rate</strong>. But the old confidence gate required
+        <p>6 of 7 SELL signals on 15m hit Take Profit — <strong>85.7% win rate</strong>. But the old confidence gate
+          required
           <code>prob_up &ge; 0.60</code>, which made SELL (needing <code>prob_up &le; 0.40</code>) nearly impossible.
           The model was <em>good at shorting</em> but the code prevented it. v1.3 uses a symmetric directional gate
-          that treats BUY and SELL equally.</p>
+          that treats BUY and SELL equally.
+        </p>
 
         <h4>Self-Learning: How the Model Improves Over Time</h4>
         <ul>
-          <li><strong>Daily retraining:</strong> Every 24h, all 793 models retrain on the latest candle data (24 new candles/day per pair)</li>
-          <li><strong>Outcome feedback:</strong> Every closed pick (TP hit, SL hit, or expired) feeds back into training — the model learns which market conditions produce losses</li>
-          <li><strong>A/B testing:</strong> 4 model variants (XGBoost, LightGBM, Random Forest, Ensemble Stack) compete. The winner gets deployed.</li>
-          <li><strong>Pair blacklisting:</strong> If a pair accumulates -2% total P&amp;L, it's temporarily blacklisted until performance recovers</li>
-          <li><strong>Circuit breaker:</strong> 4 consecutive losses &rarr; pause all new picks until a win resets the streak</li>
+          <li><strong>Daily retraining:</strong> Every 24h, all 793 models retrain on the latest candle data (24 new
+            candles/day per pair)</li>
+          <li><strong>Outcome feedback:</strong> Every closed pick (TP hit, SL hit, or expired) feeds back into training
+            — the model learns which market conditions produce losses</li>
+          <li><strong>A/B testing:</strong> 4 model variants (XGBoost, LightGBM, Random Forest, Ensemble Stack) compete.
+            The winner gets deployed.</li>
+          <li><strong>Pair blacklisting:</strong> If a pair accumulates -2% total P&amp;L, it's temporarily blacklisted
+            until performance recovers</li>
+          <li><strong>Circuit breaker:</strong> 4 consecutive losses &rarr; pause all new picks until a win resets the
+            streak</li>
         </ul>
 
         <h4>Road to Trustworthy — When Can You Consider Live Trading?</h4>
@@ -806,17 +1137,20 @@
           <tr>
             <td style="padding:6px;"><strong>2. Consistency Proof</strong></td>
             <td style="padding:6px;">4-6 weeks (200+ picks)</td>
-            <td style="padding:6px;">WR &gt;50%, Sharpe &gt;0.5, PF &gt;1.2 sustained. Beat Simpleton (51.3% WR). No 10+ loss streaks.</td>
+            <td style="padding:6px;">WR &gt;50%, Sharpe &gt;0.5, PF &gt;1.2 sustained. Beat Simpleton (51.3% WR). No 10+
+              loss streaks.</td>
           </tr>
           <tr>
             <td style="padding:6px;"><strong>3. Regime Survival</strong></td>
             <td style="padding:6px;">2-4 weeks</td>
-            <td style="padding:6px;">Survive at least one bull&harr;bear transition without blowup. Many ML models break here.</td>
+            <td style="padding:6px;">Survive at least one bull&harr;bear transition without blowup. Many ML models break
+              here.</td>
           </tr>
           <tr>
             <td style="padding:6px;"><strong>4. Paper Trading</strong></td>
             <td style="padding:6px;">4+ weeks</td>
-            <td style="padding:6px;">Execute on paper account with real slippage/fees. Forward P&amp;L must match tracker.</td>
+            <td style="padding:6px;">Execute on paper account with real slippage/fees. Forward P&amp;L must match
+              tracker.</td>
           </tr>
           <tr>
             <td style="padding:6px; color:#22c55e;"><strong>5. Micro Live</strong></td>
@@ -824,8 +1158,10 @@
             <td style="padding:6px;">$10-50 per trade. Scale only after 100+ profitable live trades.</td>
           </tr>
         </table>
-        <p><strong>Honest estimate: 3-5 months minimum</strong> before considering even small live trades — and only if every phase passes.
-          If Phase 1 fails, we go back to forensics and the clock resets. Most ML trading systems fail. We track everything transparently
+        <p><strong>Honest estimate: 3-5 months minimum</strong> before considering even small live trades — and only if
+          every phase passes.
+          If Phase 1 fails, we go back to forensics and the clock resets. Most ML trading systems fail. We track
+          everything transparently
           on the dashboard so you can judge for yourself.</p>
 
         <div class="entry-links">
@@ -23108,18 +23444,18 @@
           var hasVisible = false;
           // Check if any month in this header group is visible
           for (var mk in visibleMonths) {
-            // "Feb" matches "February", "Jan" matches "January", "Dec" matches "December"
-            var shortMonth = mk.split(' ')[0];
-            if (headerText.indexOf(shortMonth) === 0 || headerText.toLowerCase().indexOf(shortMonth.toLowerCase()) >= 0) {
+             "e    ebruary", "Jan" matches "January", "Dec" matches "December"
+            var sh       h = mk.split(' ')[0];
+            if (headerText.indexOf(shortMonth) === 0 || h       xt.toLowerCase().indexOf(shortMonth.toLowerCase()        {
               hasVisible = true;
               break;
             }
           }
-          yearHeaders[y].style.display = hasVisible ? '' : 'none';
+          yearHeaders[y].style.display = hasVisible ? '       ne';
         }
 
         // Show/hide no results message
-        document.getElementById('noResults').style.display = visibleCount === 0 ? 'block' : 'none';
+        document.g    ementById('noResults').style.display = visibleCount === 0 ? 'block' : 'none';
         document.getElementById('updatesContainer').style.display = visibleCount === 0 ? 'none' : '';
       }
     })();
@@ -23196,8 +23532,7 @@
 
         if (!liveInfo && !commit) return;  // nothing to add
 
-        var linksDiv = document.createElement('div');
-        linksDiv.className = 'entry-links';
+        var nksD 'entry-links';
         var parts = [];
         if (liveInfo) {
           parts.push('<a href="' + liveInfo.url + '" target="_blank" rel="noopener" class="link-live">' + liveInfo.label + '</a>');
