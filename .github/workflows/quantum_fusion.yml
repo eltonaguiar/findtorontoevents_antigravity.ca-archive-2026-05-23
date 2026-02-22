@@ -37,7 +37,7 @@ jobs:
         git config --local user.email "action@github.com"
         git config --local user.name "GitHub Action"
         git add quantum_fusion_report.json
-        git commit -m "Update QuantumFusion performance report [$(date +'%Y-%m-%d')]" || echo "No changes to commit"
+        git commit -m "Update QuantumFusion performance report" || echo "No changes to commit"
         git push
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
