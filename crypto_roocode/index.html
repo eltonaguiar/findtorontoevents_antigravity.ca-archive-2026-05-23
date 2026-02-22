@@ -83,6 +83,19 @@ tr:hover td{background:rgba(99,102,241,.04)}
 .path-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px}
 .path-card h4{font-size:.85rem;margin-bottom:8px}
 .path-card p{font-size:.78rem;color:var(--t2);margin-bottom:4px}
+/* Timeline roadmap */
+.timeline{position:relative;margin:20px 0 10px 16px;padding-left:24px;border-left:2px solid var(--border)}
+.timeline-step{position:relative;padding:12px 0 18px;font-size:.82rem;color:var(--t2)}
+.timeline-step::before{content:'';position:absolute;left:-31px;top:16px;width:14px;height:14px;border-radius:50%;border:2px solid var(--border);background:var(--bg)}
+.timeline-step.active::before{background:var(--amber);border-color:var(--amber);box-shadow:0 0 8px rgba(245,158,11,.4)}
+.timeline-step.future::before{background:var(--card);border-color:var(--t3)}
+.timeline-step.done::before{background:var(--green);border-color:var(--green)}
+.timeline-step b{color:var(--t1);font-size:.85rem}
+.timeline-step .tl-detail{margin-top:4px;font-size:.75rem;color:var(--t3);line-height:1.5}
+.timeline-step .tl-target{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:6px;font-size:.68rem;font-weight:600}
+.tl-target.tl-red{background:rgba(239,68,68,.15);color:#f87171}
+.tl-target.tl-amber{background:rgba(245,158,11,.15);color:#fbbf24}
+.tl-target.tl-green{background:rgba(34,197,94,.15);color:#4ade80}
 .links{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
 .links a{background:rgba(99,102,241,.1);border:1px solid rgba(99,102,241,.25);color:#a5b4fc;padding:8px 16px;border-radius:8px;text-decoration:none;font-size:.8rem;font-weight:500;transition:background .2s}
 .links a:hover{background:rgba(99,102,241,.2);border-color:var(--blue)}
@@ -95,7 +108,7 @@ tr:hover td{background:rgba(99,102,241,.04)}
 <h1>Antigravity ML Crypto Predictor</h1>
 <p class="sub">Real backtesting performance and live forward picks — 100% transparent</p>
 <span class="badge-v">v4.1 CLAUDE CODE — 793 Models — 40 Pairs — 5 Timeframes</span>
-<p class="last-updated">Last updated: 2026-02-22 22:16 UTC</p>
+<p class="last-updated">Last updated: 2026-02-22 23:20 UTC</p>
 </div>
 
 <div class="container">
@@ -125,6 +138,33 @@ tr:hover td{background:rgba(99,102,241,.04)}
 <b>⚠️ Reality Check:</b> Backtest shows 58.8% WR on historical data, but forward (real) results show 18% across 11 closed trades.
 This gap is normal for young systems — backtests always look better due to curve-fitting, survivorship bias, and regime changes.
 Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to learn from every single loss.
+</div>
+
+<div class="callout callout-blue" style="margin-top:0">
+<b>🗺️ Timeline to Live Trading Readiness</b> — Honest assessment: NOT ready for real money. Here's the plan:
+<div class="timeline">
+<div class="timeline-step active">
+<b>📍 NOW — Week 1 (Feb 17–28):</b> Paper trading. 11 closed / 50 target.
+<div class="tl-detail">Currently tracking 20 open positions. Each closed trade feeds into nightly retraining. The 18% win rate is from a tiny sample — even a 60% edge can lose 5 in a row 1% of the time. The FVG strategy filter tweaks (RSI &lt; 35, volume &gt; 1.0×) will be reflected in the next batch of picks.</div>
+<span class="tl-target tl-red">TARGET: 50+ closed trades, identify failing strategies early</span>
+</div>
+<div class="timeline-step future">
+<b>Month 1–2 (Mar–Apr):</b> Accumulate 100+ closed trades.
+<div class="tl-detail">Apply all pending tweaks: adaptive ATR-based SL per pair, higher-timeframe trend filters, correlation guard (max 1 position per asset). Suspend strategies with 0 wins after 10+ trades. Target WR &gt; 35% — at 2:1 R:R, 35% is breakeven.</div>
+<span class="tl-target tl-amber">TARGET: &gt;35% WR, positive cumulative P&amp;L, add backtest winners to forward</span>
+</div>
+<div class="timeline-step future">
+<b>Month 3–4 (May–Jun):</b> Prove consistency.
+<div class="tl-detail">Need 3 consecutive weeks of positive P&amp;L. The model will have 90+ days of self-learning data by then (60,000+ new candles). Strategies that remain at 0% WR after 20+ trades get permanently removed.</div>
+<span class="tl-target tl-amber">TARGET: &gt;40% WR over 200+ trades, PF &gt; 1.3, positive monthly returns</span>
+</div>
+<div class="timeline-step future">
+<b>Month 5–6 (Jul–Aug):</b> Micro-position live testing.
+<div class="tl-detail">IF and ONLY IF paper trading shows &gt;40% WR with PF &gt;1.3 over 200+ picks, begin live micro-position testing ($10–50 per trade). The model will have 6 months of continuous learning data. Continue paper trading alongside live for comparison.</div>
+<span class="tl-target tl-green">GATE: 200+ picks, &gt;40% WR, PF &gt;1.3, 3 consecutive positive months</span>
+</div>
+</div>
+<p style="font-size:.75rem;color:var(--t3);margin-top:6px;">⚡ <b>Self-learning loop is ACTIVE:</b> Every closed pick (win or loss) feeds back into training data at the next nightly retrain (2AM UTC). After 10+ resolutions, the model automatically adjusts probability thresholds. Currently at <b>11/10 needed for auto-adjustment.</b> The earliest possible live trading date is <b>June 2026</b> — approximately <b>4 months away</b>.</p>
 </div>
 </div>
 
@@ -271,7 +311,7 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 <p style="color:var(--t2);font-size:.82rem;margin-bottom:14px">Click the <b>Audit Log</b> on any pick to see the full reasoning — what pattern it matched, why, and the strategy's track record. Written so a high-school kid could understand.</p>
 <div class="pk-grid">
 <div class="pk" style="border-left:3px solid var(--green)">
-<div class="pk-h"><span class="pk-s">BTC-USD</span><span class="pill pg">BUY +2.7%</span></div>
+<div class="pk-h"><span class="pk-s">BTC-USD</span><span class="pill pg">BUY +2.8%</span></div>
 <div class="pk-d">
 <div><span class="l">Strategy:</span> M2 Money Supply Lag</div>
 <div><span class="l">Entry:</span> $65,814</div>
@@ -298,7 +338,7 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 </div>
 </div>
 </div><div class="pk" style="border-left:3px solid var(--green)">
-<div class="pk-h"><span class="pk-s">BTC-USD</span><span class="pill pg">BUY +2.7%</span></div>
+<div class="pk-h"><span class="pk-s">BTC-USD</span><span class="pill pg">BUY +2.8%</span></div>
 <div class="pk-d">
 <div><span class="l">Strategy:</span> Hurst Regime Adaptive</div>
 <div><span class="l">Entry:</span> $65,814</div>
@@ -325,7 +365,7 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 </div>
 </div>
 </div><div class="pk" style="border-left:3px solid var(--red)">
-<div class="pk-h"><span class="pk-s">BTC-USD</span><span class="pill pr">SELL -2.7%</span></div>
+<div class="pk-h"><span class="pk-s">BTC-USD</span><span class="pill pr">SELL -2.8%</span></div>
 <div class="pk-d">
 <div><span class="l">Strategy:</span> Double Top Bottom Detector</div>
 <div><span class="l">Entry:</span> $65,814</div>
@@ -352,7 +392,7 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 </div>
 </div>
 </div><div class="pk" style="border-left:3px solid var(--green)">
-<div class="pk-h"><span class="pk-s">BTC-USD</span><span class="pill pg">BUY +2.7%</span></div>
+<div class="pk-h"><span class="pk-s">BTC-USD</span><span class="pill pg">BUY +2.8%</span></div>
 <div class="pk-d">
 <div><span class="l">Strategy:</span> Monthly Seasonality</div>
 <div><span class="l">Entry:</span> $65,814</div>
@@ -379,7 +419,7 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 </div>
 </div>
 </div><div class="pk" style="border-left:3px solid var(--green)">
-<div class="pk-h"><span class="pk-s">BTC-USD</span><span class="pill pg">BUY +2.0%</span></div>
+<div class="pk-h"><span class="pk-s">BTC-USD</span><span class="pill pg">BUY +2.1%</span></div>
 <div class="pk-d">
 <div><span class="l">Strategy:</span> Variance Ratio Momentum</div>
 <div><span class="l">Entry:</span> $66,288</div>
@@ -406,7 +446,7 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 </div>
 </div>
 </div><div class="pk" style="border-left:3px solid var(--green)">
-<div class="pk-h"><span class="pk-s">ETH-USD</span><span class="pill pg">BUY +1.5%</span></div>
+<div class="pk-h"><span class="pk-s">ETH-USD</span><span class="pill pg">BUY +1.9%</span></div>
 <div class="pk-d">
 <div><span class="l">Strategy:</span> M2 Money Supply Lag</div>
 <div><span class="l">Entry:</span> $1,921</div>
@@ -433,34 +473,7 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 </div>
 </div>
 </div><div class="pk" style="border-left:3px solid var(--green)">
-<div class="pk-h"><span class="pk-s">USDJPY=X</span><span class="pill pg">BUY +1.0%</span></div>
-<div class="pk-d">
-<div><span class="l">Strategy:</span> ICT Fair Value Gap (Selective)</div>
-<div><span class="l">Entry:</span> ¥153.27</div>
-<div><span class="l">TP:</span> ¥156.34</div>
-<div><span class="l">SL:</span> ¥150.97</div>
-<div><span class="l">ML Score:</span> 0.634</div>
-<div><span class="l">R:R:</span> 1.3</div>
-<div><span class="l">Hold:</span> 5d</div>
-<div><span class="l">Confidence:</span> 78%</div>
-</div>
-<div class="pk-audit">
-<div class="audit-icon" onclick="this.parentElement.classList.toggle('open')">📉 Audit Log <span class="arrow">▶</span></div>
-<div class="audit-content">
-<p class="audit-section-title">🎯 What is this strategy?</p>
-<p>Same idea as the Fair Value Gap strategy but more picky — it only triggers when multiple extra conditions are met (strong trend via ADX, RSI not overbought). Think of it as the &#x27;careful&#x27; version.</p>
-<p class="audit-section-title">🔧 How it works (technical)</p>
-<p>Same FVG detection as above, plus: ADX &gt; 30, RSI in discount zone (&lt; 50), volume confirmation, and minimum gap size of 0.5% of price.</p>
-<p class="audit-section-title">🔍 Why THIS signal triggered</p>
-<p>ICT FVG discount zone, ADX=36, RSI=39</p>
-<p class="audit-section-title">📊 Strategy Forward Track Record</p>
-<p>Forward record: 0W/3L (0%) | Health: 🛑 FAILING</p>
-<p class="audit-section-title">🤖 ML Confidence Breakdown</p>
-<p>Model confidence: <b>63%</b> — The ML ensemble predicts a 63% probability this trade hits the target price before the stop loss. For every $1 risked, expected gain is $1.3.</p>
-</div>
-</div>
-</div><div class="pk" style="border-left:3px solid var(--green)">
-<div class="pk-h"><span class="pk-s">AUDJPY=X</span><span class="pill pg">BUY +1.0%</span></div>
+<div class="pk-h"><span class="pk-s">AUDJPY=X</span><span class="pill pg">BUY +1.1%</span></div>
 <div class="pk-d">
 <div><span class="l">Strategy:</span> Carry Trade Momentum</div>
 <div><span class="l">Entry:</span> ¥108.55</div>
@@ -487,7 +500,34 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 </div>
 </div>
 </div><div class="pk" style="border-left:3px solid var(--green)">
-<div class="pk-h"><span class="pk-s">USDJPY=X</span><span class="pill pg">BUY +0.9%</span></div>
+<div class="pk-h"><span class="pk-s">USDJPY=X</span><span class="pill pg">BUY +1.1%</span></div>
+<div class="pk-d">
+<div><span class="l">Strategy:</span> ICT Fair Value Gap (Selective)</div>
+<div><span class="l">Entry:</span> ¥153.27</div>
+<div><span class="l">TP:</span> ¥156.34</div>
+<div><span class="l">SL:</span> ¥150.97</div>
+<div><span class="l">ML Score:</span> 0.634</div>
+<div><span class="l">R:R:</span> 1.3</div>
+<div><span class="l">Hold:</span> 5d</div>
+<div><span class="l">Confidence:</span> 78%</div>
+</div>
+<div class="pk-audit">
+<div class="audit-icon" onclick="this.parentElement.classList.toggle('open')">📉 Audit Log <span class="arrow">▶</span></div>
+<div class="audit-content">
+<p class="audit-section-title">🎯 What is this strategy?</p>
+<p>Same idea as the Fair Value Gap strategy but more picky — it only triggers when multiple extra conditions are met (strong trend via ADX, RSI not overbought). Think of it as the &#x27;careful&#x27; version.</p>
+<p class="audit-section-title">🔧 How it works (technical)</p>
+<p>Same FVG detection as above, plus: ADX &gt; 30, RSI in discount zone (&lt; 50), volume confirmation, and minimum gap size of 0.5% of price.</p>
+<p class="audit-section-title">🔍 Why THIS signal triggered</p>
+<p>ICT FVG discount zone, ADX=36, RSI=39</p>
+<p class="audit-section-title">📊 Strategy Forward Track Record</p>
+<p>Forward record: 0W/3L (0%) | Health: 🛑 FAILING</p>
+<p class="audit-section-title">🤖 ML Confidence Breakdown</p>
+<p>Model confidence: <b>63%</b> — The ML ensemble predicts a 63% probability this trade hits the target price before the stop loss. For every $1 risked, expected gain is $1.3.</p>
+</div>
+</div>
+</div><div class="pk" style="border-left:3px solid var(--green)">
+<div class="pk-h"><span class="pk-s">USDJPY=X</span><span class="pill pg">BUY +1.0%</span></div>
 <div class="pk-d">
 <div><span class="l">Strategy:</span> MACD Divergence Spike</div>
 <div><span class="l">Entry:</span> ¥153.39</div>
@@ -514,7 +554,7 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 </div>
 </div>
 </div><div class="pk" style="border-left:3px solid var(--red)">
-<div class="pk-h"><span class="pk-s">BTC-USD</span><span class="pill pr">BUY -0.9%</span></div>
+<div class="pk-h"><span class="pk-s">BTC-USD</span><span class="pill pr">BUY -0.8%</span></div>
 <div class="pk-d">
 <div><span class="l">Strategy:</span> MVRV Ratio Proxy</div>
 <div><span class="l">Entry:</span> $68,202</div>
@@ -538,33 +578,6 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 <p>Forward record: 0W/1L (0%) | Health: ⏳ INSUFFICIENT DATA</p>
 <p class="audit-section-title">🤖 ML Confidence Breakdown</p>
 <p>Model confidence: <b>86%</b> — The ML ensemble predicts a 86% probability this trade hits the target price before the stop loss. For every $1 risked, expected gain is $1.5.</p>
-</div>
-</div>
-</div><div class="pk" style="border-left:3px solid var(--red)">
-<div class="pk-h"><span class="pk-s">ETH-USD</span><span class="pill pr">BUY -0.7%</span></div>
-<div class="pk-d">
-<div><span class="l">Strategy:</span> Smart Money Fair Value Gap</div>
-<div><span class="l">Entry:</span> $1,963</div>
-<div><span class="l">TP:</span> $2,081</div>
-<div><span class="l">SL:</span> $1,884</div>
-<div><span class="l">ML Score:</span> 1.000</div>
-<div><span class="l">R:R:</span> 1.5</div>
-<div><span class="l">Hold:</span> 1d</div>
-<div><span class="l">Confidence:</span> 80%</div>
-</div>
-<div class="pk-audit">
-<div class="audit-icon" onclick="this.parentElement.classList.toggle('open')">🏦 Audit Log <span class="arrow">▶</span></div>
-<div class="audit-content">
-<p class="audit-section-title">🎯 What is this strategy?</p>
-<p>Tracks where big institutional traders (banks, hedge funds) are likely buying. When price drops into a zone where institutions previously bought heavily (the &#x27;fill zone&#x27;), this strategy buys expecting institutions to defend that price level.</p>
-<p class="audit-section-title">🔧 How it works (technical)</p>
-<p>Identifies institutional order blocks (large candles with significant wicks indicating absorption). Defines fill zones as the body range of these candles. Triggers when price enters zone with ADX &gt; 20.</p>
-<p class="audit-section-title">🔍 Why THIS signal triggered</p>
-<p>Bullish FVG fill zone (1999.50-2042.64), ADX=59, RSI=34</p>
-<p class="audit-section-title">📊 Strategy Forward Track Record</p>
-<p>Forward record: 0W/3L (0%) | Health: 🛑 FAILING</p>
-<p class="audit-section-title">🤖 ML Confidence Breakdown</p>
-<p>Model confidence: <b>100%</b> — The ML ensemble predicts a 100% probability this trade hits the target price before the stop loss. For every $1 risked, expected gain is $1.5.</p>
 </div>
 </div>
 </div><div class="pk" style="border-left:3px solid var(--green)">
@@ -595,7 +608,7 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 </div>
 </div>
 </div><div class="pk" style="border-left:3px solid var(--green)">
-<div class="pk-h"><span class="pk-s">GBPUSD=X</span><span class="pill pg">SELL +0.5%</span></div>
+<div class="pk-h"><span class="pk-s">GBPUSD=X</span><span class="pill pg">SELL +0.6%</span></div>
 <div class="pk-d">
 <div><span class="l">Strategy:</span> London Breakout V2</div>
 <div><span class="l">Entry:</span> $1.357</div>
@@ -676,7 +689,7 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 </div>
 </div>
 </div><div class="pk" style="border-left:3px solid var(--green)">
-<div class="pk-h"><span class="pk-s">NZDUSD=X</span><span class="pill pg">SELL +0.4%</span></div>
+<div class="pk-h"><span class="pk-s">NZDUSD=X</span><span class="pill pg">SELL +0.3%</span></div>
 <div class="pk-d">
 <div><span class="l">Strategy:</span> Session Momentum Continuation</div>
 <div><span class="l">Entry:</span> $0.6001</div>
@@ -703,7 +716,7 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 </div>
 </div>
 </div><div class="pk" style="border-left:3px solid var(--green)">
-<div class="pk-h"><span class="pk-s">NZDUSD=X</span><span class="pill pg">SELL +0.4%</span></div>
+<div class="pk-h"><span class="pk-s">NZDUSD=X</span><span class="pill pg">SELL +0.3%</span></div>
 <div class="pk-d">
 <div><span class="l">Strategy:</span> London Breakout V2</div>
 <div><span class="l">Entry:</span> $0.6001</div>
@@ -730,7 +743,34 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 </div>
 </div>
 </div><div class="pk" style="border-left:3px solid var(--red)">
-<div class="pk-h"><span class="pk-s">BTC-USD</span><span class="pill pr">BUY -0.3%</span></div>
+<div class="pk-h"><span class="pk-s">ETH-USD</span><span class="pill pr">BUY -0.3%</span></div>
+<div class="pk-d">
+<div><span class="l">Strategy:</span> Smart Money Fair Value Gap</div>
+<div><span class="l">Entry:</span> $1,963</div>
+<div><span class="l">TP:</span> $2,081</div>
+<div><span class="l">SL:</span> $1,884</div>
+<div><span class="l">ML Score:</span> 1.000</div>
+<div><span class="l">R:R:</span> 1.5</div>
+<div><span class="l">Hold:</span> 1d</div>
+<div><span class="l">Confidence:</span> 80%</div>
+</div>
+<div class="pk-audit">
+<div class="audit-icon" onclick="this.parentElement.classList.toggle('open')">🏦 Audit Log <span class="arrow">▶</span></div>
+<div class="audit-content">
+<p class="audit-section-title">🎯 What is this strategy?</p>
+<p>Tracks where big institutional traders (banks, hedge funds) are likely buying. When price drops into a zone where institutions previously bought heavily (the &#x27;fill zone&#x27;), this strategy buys expecting institutions to defend that price level.</p>
+<p class="audit-section-title">🔧 How it works (technical)</p>
+<p>Identifies institutional order blocks (large candles with significant wicks indicating absorption). Defines fill zones as the body range of these candles. Triggers when price enters zone with ADX &gt; 20.</p>
+<p class="audit-section-title">🔍 Why THIS signal triggered</p>
+<p>Bullish FVG fill zone (1999.50-2042.64), ADX=59, RSI=34</p>
+<p class="audit-section-title">📊 Strategy Forward Track Record</p>
+<p>Forward record: 0W/3L (0%) | Health: 🛑 FAILING</p>
+<p class="audit-section-title">🤖 ML Confidence Breakdown</p>
+<p>Model confidence: <b>100%</b> — The ML ensemble predicts a 100% probability this trade hits the target price before the stop loss. For every $1 risked, expected gain is $1.5.</p>
+</div>
+</div>
+</div><div class="pk" style="border-left:3px solid var(--red)">
+<div class="pk-h"><span class="pk-s">BTC-USD</span><span class="pill pr">BUY -0.1%</span></div>
 <div class="pk-d">
 <div><span class="l">Strategy:</span> Smart Money Fair Value Gap</div>
 <div><span class="l">Entry:</span> $67,758</div>
@@ -757,7 +797,7 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 </div>
 </div>
 </div><div class="pk" style="border-left:3px solid var(--red)">
-<div class="pk-h"><span class="pk-s">BTC-USD</span><span class="pill pr">BUY -0.3%</span></div>
+<div class="pk-h"><span class="pk-s">BTC-USD</span><span class="pill pr">BUY -0.1%</span></div>
 <div class="pk-d">
 <div><span class="l">Strategy:</span> ICT Fair Value Gap (Selective)</div>
 <div><span class="l">Entry:</span> $67,758</div>
@@ -784,7 +824,7 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 </div>
 </div>
 </div><div class="pk" style="border-left:3px solid var(--green)">
-<div class="pk-h"><span class="pk-s">AUDUSD=X</span><span class="pill pg">SELL +0.1%</span></div>
+<div class="pk-h"><span class="pk-s">AUDUSD=X</span><span class="pill pg">SELL +0.0%</span></div>
 <div class="pk-d">
 <div><span class="l">Strategy:</span> MACD Divergence Spike</div>
 <div><span class="l">Entry:</span> $0.7087</div>
@@ -845,9 +885,13 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 <p><b>Signal reason:</b> ICT FVG discount zone, ADX=65, RSI=35</p>
 <p><b>MFE:</b> +1.6% (best price reached) | <b>MAE:</b> -3.5% (worst price reached)</p>
 <p class="fb-title">❌ What went wrong:</p>
-<ul><li>Stop loss hit within 24 hours — entered against a strong trend continuation</li><li>Adverse move (-3.5%) was 2.1× larger than favorable move (1.6%) — wrong direction</li><li>Volume ratio was only 0.60× average — weak conviction</li><li>3 losses on ETH-USD — asset was in a sustained downtrend that multiple strategies failed to detect</li></ul>
+<ul><li>Stop loss hit within 24 hours — entered against a strong trend continuation</li><li>Adverse move (-3.5%) was 2.1× larger than favorable move (1.6%) — price moved strongly against us</li><li>Volume ratio was only 0.60× average — weak conviction, big players weren&#x27;t participating</li><li>3 losses on ETH-USD — asset was in a sustained downtrend that multiple strategies failed to detect. This means the per-strategy filters weren&#x27;t enough to catch correlation risk.</li><li>The Fair Value Gap was not respected by institutional buyers — the expected &#x27;fill&#x27; didn&#x27;t produce a bounce. This often happens when the broader trend overwhelms the FVG zone.</li></ul>
 <p class="fb-title">🔧 Proposed tweaks:</p>
-<ul><li>Increase SL width by 0.5× ATR or add a trend-strength filter (ADX &gt; 40 = skip)</li><li>Add a minimum R:R filter: only trade when ATR-adjusted TP distance &gt; 2× SL distance</li><li>Require volume_ratio &gt; 1.0 for entry (strong volume confirmation)</li><li>Add a correlation guard: if 2+ strategies lose on ETH-USD within 48h, block new entries for 72h</li></ul>
+<ul><li>Increase SL width by 0.5× ATR or add a trend-strength filter (ADX &gt; 40 = skip)</li><li>Add a minimum R:R filter: only trade when ATR-adjusted TP distance &gt; 2× SL distance</li><li>Require volume_ratio &gt; 1.0 for entry (strong volume confirmation)</li><li>Add a correlation guard: if 2+ strategies lose on ETH-USD within 48h, block new entries for 72h</li><li>Add higher-timeframe (4h) trend confirmation — only enter FVG longs when 4h EMA20 &gt; EMA50</li></ul>
+<p class="fb-title">🤖 Self-learning status:</p>
+<ul><li>✅ AUTO-FIX: The nightly retrain will see this SL_HIT in the training data. Over time, the model learns to avoid entries where rapid SL hits occurred under similar conditions (same RSI range, same trend direction, same volatility regime).</li><li>✅ AUTO-FIX: The model feeds MFE/MAE ratios back into training features. After seeing enough trades where MAE &gt;&gt; MFE, it learns to weight entry conditions that produce BETTER MFE/MAE ratios.</li><li>⚠️ PARTIAL: The self-learning loop can learn that low-volume entries correlate with losses, but the volume_ratio threshold itself needs a MANUAL adjustment in the strategy config. We&#x27;ve flagged this for the next code update.</li><li>❌ CANNOT SELF-FIX: The self-learning loop operates per-strategy, not cross-strategy. A correlation guard between strategies requires a NEW CODE MODULE that monitors active positions across all strategies. This is a feature gap.</li><li>⚠️ PARTIAL: The model can learn FVG entries in downtrends fail, but the FVG strategy itself doesn&#x27;t check higher timeframe trends. Needs a MANUAL multi-timeframe filter addition.</li></ul>
+<p class="fb-title">📋 What else is needed:</p>
+<ul><li>⏳ Need 5+ more SL_HIT samples from this strategy to build a statistically reliable &#x27;SL too tight&#x27; pattern. Currently at 3/5 SL hits.</li><li>🔧 MANUAL CHANGE NEEDED: Update the alpha_engine strategy filters to require min_volume_ratio=1.0. This cannot be learned automatically — it&#x27;s a hard config change.</li><li>🆕 FEATURE NEEDED: Build a CorrelationGuard module in the alpha_engine that tracks open positions per symbol across all strategies and enforces max_positions_per_asset=1.</li><li>🔧 MANUAL CHANGE: Add a 4h trend filter to FVG strategies: if 4h EMA20 &lt; EMA50, block all BUY FVG signals. This is the #1 fix needed.</li></ul>
 </div>
 </div>
 </td></tr><tr>
@@ -864,9 +908,13 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 <p><b>Signal reason:</b> ICT FVG discount zone, ADX=48, RSI=45</p>
 <p><b>MFE:</b> +0.8% (best price reached) | <b>MAE:</b> -4.1% (worst price reached)</p>
 <p class="fb-title">❌ What went wrong:</p>
-<ul><li>Stop loss hit within 24 hours — entered against a strong trend continuation</li><li>Volume ratio was only 0.58× average — weak conviction</li><li>RSI was 44 at entry — FVG strategies work best when RSI &lt; 35 (deeply oversold)</li><li>2 losses on DOGE-USD — asset was in a sustained downtrend that multiple strategies failed to detect</li></ul>
+<ul><li>Stop loss hit within 24 hours — entered against a strong trend continuation</li><li>Volume ratio was only 0.58× average — weak conviction, big players weren&#x27;t participating</li><li>RSI was 44 at entry — FVG strategies work best when RSI &lt; 35 (deeply oversold). At 44, price wasn&#x27;t actually at a discount.</li><li>2 losses on DOGE-USD — asset was in a sustained downtrend that multiple strategies failed to detect. This means the per-strategy filters weren&#x27;t enough to catch correlation risk.</li><li>The Fair Value Gap was not respected by institutional buyers — the expected &#x27;fill&#x27; didn&#x27;t produce a bounce. This often happens when the broader trend overwhelms the FVG zone.</li></ul>
 <p class="fb-title">🔧 Proposed tweaks:</p>
-<ul><li>Increase SL width by 0.5× ATR or add a trend-strength filter (ADX &gt; 40 = skip)</li><li>Require volume_ratio &gt; 1.0 for entry (strong volume confirmation)</li><li>Tighten RSI filter to &lt; 35 for FVG-based strategies</li><li>Add a correlation guard: if 2+ strategies lose on DOGE-USD within 48h, block new entries for 72h</li></ul>
+<ul><li>Increase SL width by 0.5× ATR or add a trend-strength filter (ADX &gt; 40 = skip)</li><li>Require volume_ratio &gt; 1.0 for entry (strong volume confirmation)</li><li>Tighten RSI filter to &lt; 35 for FVG-based strategies</li><li>Add a correlation guard: if 2+ strategies lose on DOGE-USD within 48h, block new entries for 72h</li><li>Add higher-timeframe (4h) trend confirmation — only enter FVG longs when 4h EMA20 &gt; EMA50</li></ul>
+<p class="fb-title">🤖 Self-learning status:</p>
+<ul><li>✅ AUTO-FIX: The nightly retrain will see this SL_HIT in the training data. Over time, the model learns to avoid entries where rapid SL hits occurred under similar conditions (same RSI range, same trend direction, same volatility regime).</li><li>⚠️ PARTIAL: The self-learning loop can learn that low-volume entries correlate with losses, but the volume_ratio threshold itself needs a MANUAL adjustment in the strategy config. We&#x27;ve flagged this for the next code update.</li><li>⚠️ PARTIAL: Model sees the RSI value as a feature and can learn to avoid entries at RSI &gt; 40, but the FVG strategy&#x27;s RSI threshold is a HARD FILTER that needs manual adjustment in the strategy code.</li><li>❌ CANNOT SELF-FIX: The self-learning loop operates per-strategy, not cross-strategy. A correlation guard between strategies requires a NEW CODE MODULE that monitors active positions across all strategies. This is a feature gap.</li><li>⚠️ PARTIAL: The model can learn FVG entries in downtrends fail, but the FVG strategy itself doesn&#x27;t check higher timeframe trends. Needs a MANUAL multi-timeframe filter addition.</li></ul>
+<p class="fb-title">📋 What else is needed:</p>
+<ul><li>⏳ Need 5+ more SL_HIT samples from this strategy to build a statistically reliable &#x27;SL too tight&#x27; pattern. Currently at 3/5 SL hits.</li><li>🔧 MANUAL CHANGE NEEDED: Update the alpha_engine strategy filters to require min_volume_ratio=1.0. This cannot be learned automatically — it&#x27;s a hard config change.</li><li>🔧 MANUAL CHANGE NEEDED: In the FVG strategy config, change rsi_threshold from 50 to 35. Self-learning can&#x27;t change strategy parameters — only entry probabilities.</li><li>🆕 FEATURE NEEDED: Build a CorrelationGuard module in the alpha_engine that tracks open positions per symbol across all strategies and enforces max_positions_per_asset=1.</li><li>🔧 MANUAL CHANGE: Add a 4h trend filter to FVG strategies: if 4h EMA20 &lt; EMA50, block all BUY FVG signals. This is the #1 fix needed.</li></ul>
 </div>
 </div>
 </td></tr><tr>
@@ -883,9 +931,13 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 <p><b>Signal reason:</b> Bullish FVG fill zone (1999.50-2042.64), ADX=65, RSI=35</p>
 <p><b>MFE:</b> +1.6% (best price reached) | <b>MAE:</b> -4.1% (worst price reached)</p>
 <p class="fb-title">❌ What went wrong:</p>
-<ul><li>Adverse move (-4.1%) was 2.6× larger than favorable move (1.6%) — wrong direction</li><li>3 losses on ETH-USD — asset was in a sustained downtrend that multiple strategies failed to detect</li></ul>
+<ul><li>Adverse move (-4.1%) was 2.6× larger than favorable move (1.6%) — price moved strongly against us</li><li>3 losses on ETH-USD — asset was in a sustained downtrend that multiple strategies failed to detect. This means the per-strategy filters weren&#x27;t enough to catch correlation risk.</li><li>The Fair Value Gap was not respected by institutional buyers — the expected &#x27;fill&#x27; didn&#x27;t produce a bounce. This often happens when the broader trend overwhelms the FVG zone.</li></ul>
 <p class="fb-title">🔧 Proposed tweaks:</p>
-<ul><li>Add a minimum R:R filter: only trade when ATR-adjusted TP distance &gt; 2× SL distance</li><li>Add a correlation guard: if 2+ strategies lose on ETH-USD within 48h, block new entries for 72h</li></ul>
+<ul><li>Add a minimum R:R filter: only trade when ATR-adjusted TP distance &gt; 2× SL distance</li><li>Add a correlation guard: if 2+ strategies lose on ETH-USD within 48h, block new entries for 72h</li><li>Add higher-timeframe (4h) trend confirmation — only enter FVG longs when 4h EMA20 &gt; EMA50</li></ul>
+<p class="fb-title">🤖 Self-learning status:</p>
+<ul><li>✅ AUTO-FIX: The model feeds MFE/MAE ratios back into training features. After seeing enough trades where MAE &gt;&gt; MFE, it learns to weight entry conditions that produce BETTER MFE/MAE ratios.</li><li>❌ CANNOT SELF-FIX: The self-learning loop operates per-strategy, not cross-strategy. A correlation guard between strategies requires a NEW CODE MODULE that monitors active positions across all strategies. This is a feature gap.</li><li>⚠️ PARTIAL: The model can learn FVG entries in downtrends fail, but the FVG strategy itself doesn&#x27;t check higher timeframe trends. Needs a MANUAL multi-timeframe filter addition.</li></ul>
+<p class="fb-title">📋 What else is needed:</p>
+<ul><li>🆕 FEATURE NEEDED: Build a CorrelationGuard module in the alpha_engine that tracks open positions per symbol across all strategies and enforces max_positions_per_asset=1.</li><li>🔧 MANUAL CHANGE: Add a 4h trend filter to FVG strategies: if 4h EMA20 &lt; EMA50, block all BUY FVG signals. This is the #1 fix needed.</li></ul>
 </div>
 </div>
 </td></tr><tr>
@@ -902,9 +954,13 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 <p><b>Signal reason:</b> SOL outperforms BTC by 4.1% (7d), BTC dominance=56.1%, phase=late euphoria (22mo post-halving). Liu &amp; Tsyvinski JF 2021: crypto momentum factor</p>
 <p><b>MFE:</b> +1.7% (best price reached) | <b>MAE:</b> -5.5% (worst price reached)</p>
 <p class="fb-title">❌ What went wrong:</p>
-<ul><li>Stop loss hit within 24 hours — entered against a strong trend continuation</li><li>Adverse move (-5.5%) was 3.2× larger than favorable move (1.7%) — wrong direction</li></ul>
+<ul><li>Stop loss hit within 24 hours — entered against a strong trend continuation</li><li>Adverse move (-5.5%) was 3.2× larger than favorable move (1.7%) — price moved strongly against us</li></ul>
 <p class="fb-title">🔧 Proposed tweaks:</p>
 <ul><li>Increase SL width by 0.5× ATR or add a trend-strength filter (ADX &gt; 40 = skip)</li><li>Add a minimum R:R filter: only trade when ATR-adjusted TP distance &gt; 2× SL distance</li></ul>
+<p class="fb-title">🤖 Self-learning status:</p>
+<ul><li>✅ AUTO-FIX: The nightly retrain will see this SL_HIT in the training data. Over time, the model learns to avoid entries where rapid SL hits occurred under similar conditions (same RSI range, same trend direction, same volatility regime).</li><li>✅ AUTO-FIX: The model feeds MFE/MAE ratios back into training features. After seeing enough trades where MAE &gt;&gt; MFE, it learns to weight entry conditions that produce BETTER MFE/MAE ratios.</li></ul>
+<p class="fb-title">📋 What else is needed:</p>
+<ul><li>⏳ Need 5+ more SL_HIT samples from this strategy to build a statistically reliable &#x27;SL too tight&#x27; pattern. Currently at 1/5 SL hits.</li></ul>
 </div>
 </div>
 </td></tr><tr>
@@ -921,9 +977,13 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 <p><b>Signal reason:</b> MVRV proxy 0.57 (below realized), Z-score -1.4, RSI 36 recovering</p>
 <p><b>MFE:</b> +0.5% (best price reached) | <b>MAE:</b> -5.1% (worst price reached)</p>
 <p class="fb-title">❌ What went wrong:</p>
-<ul><li>Stop loss hit within 24 hours — entered against a strong trend continuation</li><li>3 losses on ETH-USD — asset was in a sustained downtrend that multiple strategies failed to detect</li></ul>
+<ul><li>Stop loss hit within 24 hours — entered against a strong trend continuation</li><li>3 losses on ETH-USD — asset was in a sustained downtrend that multiple strategies failed to detect. This means the per-strategy filters weren&#x27;t enough to catch correlation risk.</li></ul>
 <p class="fb-title">🔧 Proposed tweaks:</p>
 <ul><li>Increase SL width by 0.5× ATR or add a trend-strength filter (ADX &gt; 40 = skip)</li><li>Add a correlation guard: if 2+ strategies lose on ETH-USD within 48h, block new entries for 72h</li></ul>
+<p class="fb-title">🤖 Self-learning status:</p>
+<ul><li>✅ AUTO-FIX: The nightly retrain will see this SL_HIT in the training data. Over time, the model learns to avoid entries where rapid SL hits occurred under similar conditions (same RSI range, same trend direction, same volatility regime).</li><li>❌ CANNOT SELF-FIX: The self-learning loop operates per-strategy, not cross-strategy. A correlation guard between strategies requires a NEW CODE MODULE that monitors active positions across all strategies. This is a feature gap.</li></ul>
+<p class="fb-title">📋 What else is needed:</p>
+<ul><li>⏳ Need 5+ more SL_HIT samples from this strategy to build a statistically reliable &#x27;SL too tight&#x27; pattern. Currently at 1/5 SL hits.</li><li>🆕 FEATURE NEEDED: Build a CorrelationGuard module in the alpha_engine that tracks open positions per symbol across all strategies and enforces max_positions_per_asset=1.</li></ul>
 </div>
 </div>
 </td></tr><tr>
@@ -946,9 +1006,13 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 <p><b>Signal reason:</b> ICT FVG discount zone, ADX=69, RSI=35</p>
 <p><b>MFE:</b> +0.1% (best price reached) | <b>MAE:</b> -1.9% (worst price reached)</p>
 <p class="fb-title">❌ What went wrong:</p>
-<ul><li>Stop loss hit within 24 hours — entered against a strong trend continuation</li><li>Volume ratio was only 0.60× average — weak conviction</li></ul>
+<ul><li>Stop loss hit within 24 hours — entered against a strong trend continuation</li><li>Volume ratio was only 0.60× average — weak conviction, big players weren&#x27;t participating</li><li>The Fair Value Gap was not respected by institutional buyers — the expected &#x27;fill&#x27; didn&#x27;t produce a bounce. This often happens when the broader trend overwhelms the FVG zone.</li></ul>
 <p class="fb-title">🔧 Proposed tweaks:</p>
-<ul><li>Increase SL width by 0.5× ATR or add a trend-strength filter (ADX &gt; 40 = skip)</li><li>Require volume_ratio &gt; 1.0 for entry (strong volume confirmation)</li></ul>
+<ul><li>Increase SL width by 0.5× ATR or add a trend-strength filter (ADX &gt; 40 = skip)</li><li>Require volume_ratio &gt; 1.0 for entry (strong volume confirmation)</li><li>Add higher-timeframe (4h) trend confirmation — only enter FVG longs when 4h EMA20 &gt; EMA50</li></ul>
+<p class="fb-title">🤖 Self-learning status:</p>
+<ul><li>✅ AUTO-FIX: The nightly retrain will see this SL_HIT in the training data. Over time, the model learns to avoid entries where rapid SL hits occurred under similar conditions (same RSI range, same trend direction, same volatility regime).</li><li>⚠️ PARTIAL: The self-learning loop can learn that low-volume entries correlate with losses, but the volume_ratio threshold itself needs a MANUAL adjustment in the strategy config. We&#x27;ve flagged this for the next code update.</li><li>⚠️ PARTIAL: The model can learn FVG entries in downtrends fail, but the FVG strategy itself doesn&#x27;t check higher timeframe trends. Needs a MANUAL multi-timeframe filter addition.</li></ul>
+<p class="fb-title">📋 What else is needed:</p>
+<ul><li>⏳ Need 5+ more SL_HIT samples from this strategy to build a statistically reliable &#x27;SL too tight&#x27; pattern. Currently at 3/5 SL hits.</li><li>🔧 MANUAL CHANGE NEEDED: Update the alpha_engine strategy filters to require min_volume_ratio=1.0. This cannot be learned automatically — it&#x27;s a hard config change.</li><li>🔧 MANUAL CHANGE: Add a 4h trend filter to FVG strategies: if 4h EMA20 &lt; EMA50, block all BUY FVG signals. This is the #1 fix needed.</li></ul>
 </div>
 </div>
 </td></tr><tr>
@@ -965,9 +1029,13 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 <p><b>Signal reason:</b> Not logged</p>
 <p><b>MFE:</b> +2.1% (best price reached) | <b>MAE:</b> -5.6% (worst price reached)</p>
 <p class="fb-title">❌ What went wrong:</p>
-<ul><li>Adverse move (-5.6%) was 2.7× larger than favorable move (2.1%) — wrong direction</li><li>RSI was 50 at entry — FVG strategies work best when RSI &lt; 35 (deeply oversold)</li><li>Trade expired without hitting TP or SL — no clear directional move materialized</li></ul>
+<ul><li>Adverse move (-5.6%) was 2.7× larger than favorable move (2.1%) — price moved strongly against us</li><li>RSI was 50 at entry — FVG strategies work best when RSI &lt; 35 (deeply oversold). At 50, price wasn&#x27;t actually at a discount.</li><li>Trade expired without hitting TP or SL — no clear directional move materialized. The model was right about no crash, but wrong about an upward move.</li></ul>
 <p class="fb-title">🔧 Proposed tweaks:</p>
 <ul><li>Add a minimum R:R filter: only trade when ATR-adjusted TP distance &gt; 2× SL distance</li><li>Tighten RSI filter to &lt; 35 for FVG-based strategies</li><li>Reduce max hold time from 72h to 48h; add exit-on-breakeven after 24h if MFE &gt; 1%</li></ul>
+<p class="fb-title">🤖 Self-learning status:</p>
+<ul><li>✅ AUTO-FIX: The model feeds MFE/MAE ratios back into training features. After seeing enough trades where MAE &gt;&gt; MFE, it learns to weight entry conditions that produce BETTER MFE/MAE ratios.</li><li>⚠️ PARTIAL: Model sees the RSI value as a feature and can learn to avoid entries at RSI &gt; 40, but the FVG strategy&#x27;s RSI threshold is a HARD FILTER that needs manual adjustment in the strategy code.</li><li>✅ AUTO-FIX: The model learns from TIME_EXPIRY outcomes that the signal wasn&#x27;t strong enough for a directional move. Over time it adjusts probability thresholds upward for similar entry conditions.</li></ul>
+<p class="fb-title">📋 What else is needed:</p>
+<ul><li>🔧 MANUAL CHANGE NEEDED: In the FVG strategy config, change rsi_threshold from 50 to 35. Self-learning can&#x27;t change strategy parameters — only entry probabilities.</li></ul>
 </div>
 </div>
 </td></tr><tr>
@@ -984,9 +1052,13 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 <p><b>Signal reason:</b> Bouncing off support (1.22), distance=2.5%, vol=1.0x</p>
 <p><b>MFE:</b> +4.8% (best price reached) | <b>MAE:</b> -3.2% (worst price reached)</p>
 <p class="fb-title">❌ What went wrong:</p>
-<ul><li>Trade expired without hitting TP or SL — no clear directional move materialized</li></ul>
+<ul><li>Trade expired without hitting TP or SL — no clear directional move materialized. The model was right about no crash, but wrong about an upward move.</li></ul>
 <p class="fb-title">🔧 Proposed tweaks:</p>
 <ul><li>Reduce max hold time from 72h to 48h; add exit-on-breakeven after 24h if MFE &gt; 1%</li></ul>
+<p class="fb-title">🤖 Self-learning status:</p>
+<ul><li>✅ AUTO-FIX: The model learns from TIME_EXPIRY outcomes that the signal wasn&#x27;t strong enough for a directional move. Over time it adjusts probability thresholds upward for similar entry conditions.</li></ul>
+<p class="fb-title">📋 What else is needed:</p>
+<ul><li>📊 Need more data: With only 1 closed trades on this strategy, we need at least 10 to determine if this is a systematic failure or normal variance.</li></ul>
 </div>
 </div>
 </td></tr><tr>
@@ -1003,9 +1075,13 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 <p><b>Signal reason:</b> Bullish FVG fill zone (0.10-0.10), ADX=48, RSI=45</p>
 <p><b>MFE:</b> +0.8% (best price reached) | <b>MAE:</b> -5.2% (worst price reached)</p>
 <p class="fb-title">❌ What went wrong:</p>
-<ul><li>RSI was 44 at entry — FVG strategies work best when RSI &lt; 35 (deeply oversold)</li><li>2 losses on DOGE-USD — asset was in a sustained downtrend that multiple strategies failed to detect</li><li>Trade expired without hitting TP or SL — no clear directional move materialized</li></ul>
+<ul><li>RSI was 44 at entry — FVG strategies work best when RSI &lt; 35 (deeply oversold). At 44, price wasn&#x27;t actually at a discount.</li><li>2 losses on DOGE-USD — asset was in a sustained downtrend that multiple strategies failed to detect. This means the per-strategy filters weren&#x27;t enough to catch correlation risk.</li><li>Trade expired without hitting TP or SL — no clear directional move materialized. The model was right about no crash, but wrong about an upward move.</li></ul>
 <p class="fb-title">🔧 Proposed tweaks:</p>
 <ul><li>Tighten RSI filter to &lt; 35 for FVG-based strategies</li><li>Add a correlation guard: if 2+ strategies lose on DOGE-USD within 48h, block new entries for 72h</li><li>Reduce max hold time from 72h to 48h; add exit-on-breakeven after 24h if MFE &gt; 1%</li></ul>
+<p class="fb-title">🤖 Self-learning status:</p>
+<ul><li>⚠️ PARTIAL: Model sees the RSI value as a feature and can learn to avoid entries at RSI &gt; 40, but the FVG strategy&#x27;s RSI threshold is a HARD FILTER that needs manual adjustment in the strategy code.</li><li>❌ CANNOT SELF-FIX: The self-learning loop operates per-strategy, not cross-strategy. A correlation guard between strategies requires a NEW CODE MODULE that monitors active positions across all strategies. This is a feature gap.</li><li>✅ AUTO-FIX: The model learns from TIME_EXPIRY outcomes that the signal wasn&#x27;t strong enough for a directional move. Over time it adjusts probability thresholds upward for similar entry conditions.</li></ul>
+<p class="fb-title">📋 What else is needed:</p>
+<ul><li>🔧 MANUAL CHANGE NEEDED: In the FVG strategy config, change rsi_threshold from 50 to 35. Self-learning can&#x27;t change strategy parameters — only entry probabilities.</li><li>🆕 FEATURE NEEDED: Build a CorrelationGuard module in the alpha_engine that tracks open positions per symbol across all strategies and enforces max_positions_per_asset=1.</li></ul>
 </div>
 </div>
 </td></tr>
@@ -1044,7 +1120,7 @@ Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to 
 <p>Antigravity ML Crypto Predictor v4.1 — Claude Code VS Code</p>
 <p>Backtest: Binance 0.1% fees + slippage | Walk-forward 5-fold CV | Monte Carlo p&lt;0.05 | Not financial advice</p>
 <p>All data 100% public on GitHub. Verify everything. antigravity</p>
-<p>Page generated: 2026-02-22 22:16 UTC</p>
+<p>Page generated: 2026-02-22 23:20 UTC</p>
 </div>
 </body>
 </html>

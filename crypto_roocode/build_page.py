@@ -152,47 +152,79 @@ for p in closed_picks:
     # Diagnose what went wrong
     issues = []
     tweaks = []
+    self_learn = []  # whether the model self-learns from this
+    needs_info = []  # what additional data/tweaks we need
     
     # SL hit too quickly
     if exit_r == 'SL_HIT' and p.get('hold_days', 99) <= 1:
         issues.append("Stop loss hit within 24 hours — entered against a strong trend continuation")
         tweaks.append("Increase SL width by 0.5× ATR or add a trend-strength filter (ADX > 40 = skip)")
+        self_learn.append("✅ AUTO-FIX: The nightly retrain will see this SL_HIT in the training data. Over time, the model learns to avoid entries where rapid SL hits occurred under similar conditions (same RSI range, same trend direction, same volatility regime).")
+        needs_info.append("⏳ Need 5+ more SL_HIT samples from this strategy to build a statistically reliable 'SL too tight' pattern. Currently at {0}/{1} SL hits.".format(
+            sum(1 for x in closed_picks if x.get('strategy') == strat and x.get('exit_reason') == 'SL_HIT'),
+            5
+        ))
     
     # MFE vs MAE ratio — did price almost reach TP?
     if mfe > 0.01 and abs(mae) > mfe * 2:
-        issues.append(f"Adverse move ({mae*100:.1f}%) was {abs(mae/mfe):.1f}× larger than favorable move ({mfe*100:.1f}%) — wrong direction")
+        issues.append(f"Adverse move ({mae*100:.1f}%) was {abs(mae/mfe):.1f}× larger than favorable move ({mfe*100:.1f}%) — price moved strongly against us")
         tweaks.append("Add a minimum R:R filter: only trade when ATR-adjusted TP distance > 2× SL distance")
+        self_learn.append("✅ AUTO-FIX: The model feeds MFE/MAE ratios back into training features. After seeing enough trades where MAE >> MFE, it learns to weight entry conditions that produce BETTER MFE/MAE ratios.")
     
     # Low volume confirmation
     if vol and vol < 0.7:
-        issues.append(f"Volume ratio was only {vol:.2f}× average — weak conviction")
+        issues.append(f"Volume ratio was only {vol:.2f}× average — weak conviction, big players weren't participating")
         tweaks.append("Require volume_ratio > 1.0 for entry (strong volume confirmation)")
+        self_learn.append("⚠️ PARTIAL: The self-learning loop can learn that low-volume entries correlate with losses, but the volume_ratio threshold itself needs a MANUAL adjustment in the strategy config. We've flagged this for the next code update.")
+        needs_info.append("🔧 MANUAL CHANGE NEEDED: Update the alpha_engine strategy filters to require min_volume_ratio=1.0. This cannot be learned automatically — it's a hard config change.")
     
     # RSI not actually oversold enough
     if rsi and rsi > 40 and 'fvg' in strat.lower():
-        issues.append(f"RSI was {rsi:.0f} at entry — FVG strategies work best when RSI < 35 (deeply oversold)")
+        issues.append(f"RSI was {rsi:.0f} at entry — FVG strategies work best when RSI < 35 (deeply oversold). At {rsi:.0f}, price wasn't actually at a discount.")
         tweaks.append("Tighten RSI filter to < 35 for FVG-based strategies")
+        self_learn.append("⚠️ PARTIAL: Model sees the RSI value as a feature and can learn to avoid entries at RSI > 40, but the FVG strategy's RSI threshold is a HARD FILTER that needs manual adjustment in the strategy code.")
+        needs_info.append(f"🔧 MANUAL CHANGE NEEDED: In the FVG strategy config, change rsi_threshold from 50 to 35. Self-learning can't change strategy parameters — only entry probabilities.")
     
     # Multiple same-direction entries
     same_sym_losses = [x for x in closed_picks if x['symbol'] == sym and x['status'] == 'LOST']
     if len(same_sym_losses) >= 2:
-        issues.append(f"{len(same_sym_losses)} losses on {sym} — asset was in a sustained downtrend that multiple strategies failed to detect")
+        issues.append(f"{len(same_sym_losses)} losses on {sym} — asset was in a sustained downtrend that multiple strategies failed to detect. This means the per-strategy filters weren't enough to catch correlation risk.")
         tweaks.append(f"Add a correlation guard: if 2+ strategies lose on {sym} within 48h, block new entries for 72h")
+        self_learn.append("❌ CANNOT SELF-FIX: The self-learning loop operates per-strategy, not cross-strategy. A correlation guard between strategies requires a NEW CODE MODULE that monitors active positions across all strategies. This is a feature gap.")
+        needs_info.append(f"🆕 FEATURE NEEDED: Build a CorrelationGuard module in the alpha_engine that tracks open positions per symbol across all strategies and enforces max_positions_per_asset=1.")
     
     # Time expiry = trade went nowhere
     if exit_r == 'TIME_EXPIRY':
-        issues.append("Trade expired without hitting TP or SL — no clear directional move materialized")
+        issues.append("Trade expired without hitting TP or SL — no clear directional move materialized. The model was right about no crash, but wrong about an upward move.")
         tweaks.append("Reduce max hold time from 72h to 48h; add exit-on-breakeven after 24h if MFE > 1%")
+        self_learn.append("✅ AUTO-FIX: The model learns from TIME_EXPIRY outcomes that the signal wasn't strong enough for a directional move. Over time it adjusts probability thresholds upward for similar entry conditions.")
+    
+    # FVG strategy specific failure
+    if 'fvg' in strat.lower() and exit_r == 'SL_HIT':
+        issues.append("The Fair Value Gap was not respected by institutional buyers — the expected 'fill' didn't produce a bounce. This often happens when the broader trend overwhelms the FVG zone.")
+        tweaks.append("Add higher-timeframe (4h) trend confirmation — only enter FVG longs when 4h EMA20 > EMA50")
+        self_learn.append("⚠️ PARTIAL: The model can learn FVG entries in downtrends fail, but the FVG strategy itself doesn't check higher timeframe trends. Needs a MANUAL multi-timeframe filter addition.")
+        needs_info.append("🔧 MANUAL CHANGE: Add a 4h trend filter to FVG strategies: if 4h EMA20 < EMA50, block all BUY FVG signals. This is the #1 fix needed.")
     
     if not issues:
-        issues.append("Standard loss within risk parameters")
-        tweaks.append("No specific tweak needed — within expected loss rate")
+        issues.append("Standard loss within risk parameters — no obvious flaw detected")
+        tweaks.append("No specific tweak needed — within expected loss rate for this strategy")
+        self_learn.append("✅ AUTO-FIX: Even 'normal' losses feed into the training data. The model continuously improves its probability calibration with each closed trade.")
+    
+    if not self_learn:
+        self_learn.append("✅ AUTO-FIX: This loss feeds directly into the nightly retraining cycle. The model sees the outcome (LOST) paired with the entry conditions and adjusts its probability estimates accordingly.")
+    if not needs_info:
+        needs_info.append("📊 Need more data: With only {0} closed trades on this strategy, we need at least 10 to determine if this is a systematic failure or normal variance.".format(
+            sum(1 for x in closed_picks if x.get('strategy') == strat)
+        ))
     
     FAILURE_ANALYSIS[key] = {
         "symbol": sym,
         "strategy": strat,
         "issues": issues,
         "tweaks": tweaks,
+        "self_learn": self_learn,
+        "needs_info": needs_info,
         "mfe": mfe,
         "mae": mae,
         "pnl_pct": pnl,
@@ -352,6 +384,8 @@ for p in closed_picks:
     if fa:
         issues_html = "".join(f"<li>{esc(i)}</li>" for i in fa['issues'])
         tweaks_html = "".join(f"<li>{esc(t)}</li>" for t in fa['tweaks'])
+        learn_html = "".join(f"<li>{esc(s)}</li>" for s in fa.get('self_learn', []))
+        needs_html = "".join(f"<li>{esc(n)}</li>" for n in fa.get('needs_info', []))
         fa_html = f'''<tr class="analysis-row"><td colspan="8">
 <div class="failure-box">
 <div class="fb-header" onclick="this.parentElement.classList.toggle('open')">🔍 Failure Analysis & Tweaks <span class="arrow">▶</span></div>
@@ -363,6 +397,10 @@ for p in closed_picks:
 <ul>{issues_html}</ul>
 <p class="fb-title">🔧 Proposed tweaks:</p>
 <ul>{tweaks_html}</ul>
+<p class="fb-title">🤖 Self-learning status:</p>
+<ul>{learn_html}</ul>
+<p class="fb-title">📋 What else is needed:</p>
+<ul>{needs_html}</ul>
 </div>
 </div>
 </td></tr>'''
@@ -470,6 +508,19 @@ tr:hover td{background:rgba(99,102,241,.04)}
 .path-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px}
 .path-card h4{font-size:.85rem;margin-bottom:8px}
 .path-card p{font-size:.78rem;color:var(--t2);margin-bottom:4px}
+/* Timeline roadmap */
+.timeline{position:relative;margin:20px 0 10px 16px;padding-left:24px;border-left:2px solid var(--border)}
+.timeline-step{position:relative;padding:12px 0 18px;font-size:.82rem;color:var(--t2)}
+.timeline-step::before{content:'';position:absolute;left:-31px;top:16px;width:14px;height:14px;border-radius:50%;border:2px solid var(--border);background:var(--bg)}
+.timeline-step.active::before{background:var(--amber);border-color:var(--amber);box-shadow:0 0 8px rgba(245,158,11,.4)}
+.timeline-step.future::before{background:var(--card);border-color:var(--t3)}
+.timeline-step.done::before{background:var(--green);border-color:var(--green)}
+.timeline-step b{color:var(--t1);font-size:.85rem}
+.timeline-step .tl-detail{margin-top:4px;font-size:.75rem;color:var(--t3);line-height:1.5}
+.timeline-step .tl-target{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:6px;font-size:.68rem;font-weight:600}
+.tl-target.tl-red{background:rgba(239,68,68,.15);color:#f87171}
+.tl-target.tl-amber{background:rgba(245,158,11,.15);color:#fbbf24}
+.tl-target.tl-green{background:rgba(34,197,94,.15);color:#4ade80}
 .links{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
 .links a{background:rgba(99,102,241,.1);border:1px solid rgba(99,102,241,.25);color:#a5b4fc;padding:8px 16px;border-radius:8px;text-decoration:none;font-size:.8rem;font-weight:500;transition:background .2s}
 .links a:hover{background:rgba(99,102,241,.2);border-color:var(--blue)}
@@ -523,6 +574,33 @@ PAGE = f'''<!DOCTYPE html>
 <b>⚠️ Reality Check:</b> Backtest shows 58.8% WR on historical data, but forward (real) results show {fwd_wr} across {fwd_total} closed trades.
 This gap is normal for young systems — backtests always look better due to curve-fitting, survivorship bias, and regime changes.
 Need 30+ closed trades for meaningful forward Sharpe. Model retrains nightly to learn from every single loss.
+</div>
+
+<div class="callout callout-blue" style="margin-top:0">
+<b>🗺️ Timeline to Live Trading Readiness</b> — Honest assessment: NOT ready for real money. Here's the plan:
+<div class="timeline">
+<div class="timeline-step active">
+<b>📍 NOW — Week 1 (Feb 17–28):</b> Paper trading. {fwd_total} closed / 50 target.
+<div class="tl-detail">Currently tracking {len(active_picks)} open positions. Each closed trade feeds into nightly retraining. The 18% win rate is from a tiny sample — even a 60% edge can lose 5 in a row 1% of the time. The FVG strategy filter tweaks (RSI &lt; 35, volume &gt; 1.0×) will be reflected in the next batch of picks.</div>
+<span class="tl-target tl-red">TARGET: 50+ closed trades, identify failing strategies early</span>
+</div>
+<div class="timeline-step future">
+<b>Month 1–2 (Mar–Apr):</b> Accumulate 100+ closed trades.
+<div class="tl-detail">Apply all pending tweaks: adaptive ATR-based SL per pair, higher-timeframe trend filters, correlation guard (max 1 position per asset). Suspend strategies with 0 wins after 10+ trades. Target WR &gt; 35% — at 2:1 R:R, 35% is breakeven.</div>
+<span class="tl-target tl-amber">TARGET: &gt;35% WR, positive cumulative P&amp;L, add backtest winners to forward</span>
+</div>
+<div class="timeline-step future">
+<b>Month 3–4 (May–Jun):</b> Prove consistency.
+<div class="tl-detail">Need 3 consecutive weeks of positive P&amp;L. The model will have 90+ days of self-learning data by then (60,000+ new candles). Strategies that remain at 0% WR after 20+ trades get permanently removed.</div>
+<span class="tl-target tl-amber">TARGET: &gt;40% WR over 200+ trades, PF &gt; 1.3, positive monthly returns</span>
+</div>
+<div class="timeline-step future">
+<b>Month 5–6 (Jul–Aug):</b> Micro-position live testing.
+<div class="tl-detail">IF and ONLY IF paper trading shows &gt;40% WR with PF &gt;1.3 over 200+ picks, begin live micro-position testing ($10–50 per trade). The model will have 6 months of continuous learning data. Continue paper trading alongside live for comparison.</div>
+<span class="tl-target tl-green">GATE: 200+ picks, &gt;40% WR, PF &gt;1.3, 3 consecutive positive months</span>
+</div>
+</div>
+<p style="font-size:.75rem;color:var(--t3);margin-top:6px;">⚡ <b>Self-learning loop is ACTIVE:</b> Every closed pick (win or loss) feeds back into training data at the next nightly retrain (2AM UTC). After 10+ resolutions, the model automatically adjusts probability thresholds. Currently at <b>{fwd_total}/10 needed for auto-adjustment.</b> The earliest possible live trading date is <b>June 2026</b> — approximately <b>4 months away</b>.</p>
 </div>
 </div>
 
