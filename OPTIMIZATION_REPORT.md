@@ -1,10 +1,10 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-02-22T10:17:33.204791
+**Generated:** 2026-02-22T16:21:23.271648
 
 ## 📊 Overall Accuracy
-- **Total Signals:** 10
-- **Accuracy:** 75.0%
+- **Total Signals:** 11
+- **Accuracy:** 80.0%
 - **Target:** 65.0%
 
 ## 📈 Accuracy by Asset Class
