@@ -707,7 +707,7 @@ var _fxPromise = null;
 function _loadFxData() {
     if (_fxPicks !== null) return Promise.resolve();
     if (!_fxPromise) {
-        _fxPromise = fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/ALPHA_ENGINE/data/active_picks.json?t=' + Date.now())
+        _fxPromise = fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/active_picks.json?t=' + Date.now())
             .then(function(r) { return r.ok ? r.json() : []; })
             .then(function(data) { _fxPicks = Array.isArray(data) ? data : []; })
             .catch(function() { _fxPicks = []; });

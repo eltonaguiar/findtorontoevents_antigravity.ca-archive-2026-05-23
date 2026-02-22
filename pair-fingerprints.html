@@ -246,7 +246,7 @@ function _ensureGH() {
     if (!_ghPromise) {
         var t = Date.now();
         _ghPromise = Promise.all([
-            fetch(GH_RAW + 'ALPHA_ENGINE/data/active_picks.json?t=' + t).then(function(r){return r.ok?r.json():[]}).catch(function(){return []}),
+            fetch(GH_RAW + 'alpha_engine/data/active_picks.json?t=' + t).then(function(r){return r.ok?r.json():[]}).catch(function(){return []}),
             fetch(GH_RAW + 'KIMI_RISEOFTHECLAW/data/live_signals_now.json?t=' + t).then(function(r){return r.ok?r.json():{}}).catch(function(){return {}})
         ]).then(function(res){ _ghPicks = Array.isArray(res[0])?res[0]:[]; _ghKimi = res[1]||{}; });
     }

@@ -627,7 +627,7 @@
             });
             // Also verify JSON data feeds are accessible
             var dataFeeds = [
-                {name:'Active Picks JSON', url:'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/ALPHA_ENGINE/data/active_picks.json'},
+                {name:'Active Picks JSON', url:'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/active_picks.json'},
                 {name:'Live Signals JSON', url:'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/KIMI_RISEOFTHECLAW/data/live_signals_now.json'},
                 {name:'Scan Runs JSON', url:'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/KIMI_RISEOFTHECLAW/data/scan_runs.json'}
             ];
@@ -657,7 +657,7 @@
             var GH = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/';
             var t = Date.now();
             Promise.all([
-                fetch(GH + 'ALPHA_ENGINE/data/active_picks.json?t=' + t).then(function(r){return r.ok?r.json():[]}).catch(function(){return []}),
+                fetch(GH + 'alpha_engine/data/active_picks.json?t=' + t).then(function(r){return r.ok?r.json():[]}).catch(function(){return []}),
                 fetch(GH + 'KIMI_RISEOFTHECLAW/data/scan_runs.json?t=' + t).then(function(r){return r.ok?r.json():[]}).catch(function(){return []}),
                 fetch(GH + 'KIMI_RISEOFTHECLAW/data/live_signals_now.json?t=' + t).then(function(r){return r.ok?r.json():{}}).catch(function(){return {}})
             ]).then(function(results) {

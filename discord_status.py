@@ -1,6 +1,6 @@
 import json
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 import requests
 from pathlib import Path
 
@@ -27,7 +27,7 @@ def get_ml_status():
     ml_report = load_json(ml_report_path) if ml_report_path.exists() else {}
     forward_test = load_json(forward_test_path) if forward_test_path.exists() else {}
 
-    now = datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC")
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
     # Training level
     training_level = f"Feedback Iterations: {len(pick_history)} | Version: {perf_summary.get('model_version', 'N/A')} | Active Picks: {len(live_picks)}"
@@ -44,19 +44,24 @@ def get_ml_status():
         for sig, stat in learned_weights['stats'].items():
             wr = stat.get('wr', 0)
             stats_str += f"{sig}: {wr:.0f}% | "
-    confidence += f"\\nSignals: {stats_str}"
+    confidence += f"\nSignals: {stats_str}"
+
+    # Fun Math explanations
+    confidence += '\n\n**Fun Math (High School Level):**\n• Sharpe Ratio: Profit scoops / Risk wobble (>1.5 excellent!)\n• p-value: Luck chance (<0.05 = real edge, not coin flips)\n• Profit Factor: Total wins / losses (>1.5 ideal)'
 
     # Testing done/future
     back_sharpe = ml_report.get('executive_summary', {}).get('target_metrics', {}).get('sharpe_ratio', 'N/A')
     fwd_days = forward_test.get('forward_test_period', {}).get('trading_days', 'N/A')
     testing = f"Resolved: {len(pick_history)} | Backtest Sharpe: {back_sharpe} | Forward Test: {fwd_days} days | Future: Ongoing live + monthly retrain"
 
+    testing += '\n\n**Sharpe Explained:** Reward per risk unit. Like MPG for profits — higher = better mileage on your money!'
+
     # Continual improvement
-    improve_str = "Learned Weights (recent):\\n"
+    improve_str = "Learned Weights (recent):\n"
     if learned_weights.get('weights'):
         for sig, w in list(learned_weights['weights'].items())[:5]:  # Top 5
             improve_str += f"{sig}: {w} | "
-    improve_str += f"\\nLast update: {learned_weights.get('last_updated', 'N/A')}"
+    improve_str += f"\nLast update: {learned_weights.get('last_updated', 'N/A')}"
 
     # Example signal
     example = "No active picks"
@@ -82,9 +87,13 @@ def send_discord_status(webhook_url=None):
     scorecard = load_json(TRACKER_DIR / "scorecard.json")
     color = 0x00ff00 if scorecard.get('win_rate', 0) > 50 else 0xffa500 if scorecard.get('win_rate', 0) > 30 else 0xff0000
 
+    launch_status = "2026-02-22; needs 1-3 months training"
+
+    dashboard_links = '`Live Picks`: https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/crypto_gainer_ml/tracker/live_picks.json\n`Scorecard`: https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/crypto_gainer_ml/tracker/scorecard.json\n`Perf Summary`: https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/crypto_gainer_ml/tracker/performance_summary.json\n`Learned Weights`: https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/crypto_gainer_ml/tracker/learned_weights.json\n\n[GitHub Repo](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/crypto_gainer_ml)\n[Live Dashboard](https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/)'
+
     embed = {
-        "title": "🤖 Crypto ML Model - Hourly Status Report",
-        "description": "Cursor Agent Gainer Predictor Status",
+        "title": "Crypto Gainer ML - Full Status Report! (Fun Math + Raw Data + Sharpe)",
+        "description": "🤖 High-school friendly AI report!\n\nThis bot uses machine learning to predict crypto gainers.\nLike training a dog: Show past trades (data), reward good predictions.\n\nIncludes:\n• Raw numbers & JSON links\n• Fun math explanations (Sharpe, p-value)\n• Live picks & performance",
         "color": color,
         "fields": [
             {
@@ -93,46 +102,58 @@ def send_discord_status(webhook_url=None):
                 "inline": False
             },
             {
-                "name": "📈 Confidence (p-values)",
+                "name": "📈 Confidence (Live Stats + p-values)",
                 "value": status['confidence'],
                 "inline": False
             },
             {
-                "name": "🧪 Testing Done/Future",
+                "name": "🧪 Testing (Backtest + Forward)",
                 "value": status['testing'],
                 "inline": False
             },
             {
-                "name": "🔄 Continual Improvement",
+                "name": "🔄 Self-Improvement (Learned Weights)",
                 "value": status['improvement'],
                 "inline": False
             },
             {
-                "name": "🎯 Example Signal",
+                "name": "🎯 Top Live Signal Example",
                 "value": status['example_signal'],
+                "inline": False
+            },
+            {
+                "name": "🚀 Launch Status",
+                "value": launch_status,
+                "inline": False
+            },
+            {
+                "name": "🔗 Dashboard & Raw Data (Click to Verify!)",
+                "value": dashboard_links,
                 "inline": False
             }
         ],
         "footer": {
-            "text": f"{status['timestamp']} | Paper Trading Only"
+            "text": f"VS CODE_ROOCODE_GROKFAST1 | {status['timestamp']} | Paper Trading Only | Not financial advice — DYOR!"
         }
     }
 
     webhook_url = webhook_url or os.getenv("DISCORD_STATUS_WEBHOOK")
     if not webhook_url:
-        print("🚫 No DISCORD_STATUS_WEBHOOK env var set. Printing status instead:")
+        print("No DISCORD_STATUS_WEBHOOK env var set. Printing status instead:")
         print(json.dumps(status, indent=2))
+        print("\nEmbed preview:")
+        print(json.dumps(embed, indent=2))
         return
 
     payload = { "embeds": [embed] }
     try:
         resp = requests.post(webhook_url, json=payload, timeout=10)
         if resp.status_code == 204:
-            print("✅ Discord message sent successfully")
+            print("Discord message sent successfully")
         else:
-            print(f"❌ Discord error: {resp.status_code} - {resp.text}")
+            print(f"Discord error: {resp.status_code} - {resp.text}")
     except Exception as e:
-        print(f"❌ Send error: {e}")
+        print(f"Send error: {e}")
 
 if __name__ == "__main__":
     send_discord_status()

@@ -122,7 +122,8 @@ if __name__ == "__main__":
     print("Generated Message:")
     print(message)
 
-    if WEBHOOK_URL != 'YOUR_WEBHOOK_URL_HERE':
+    # Force send if webhook is available (for local testing)
+    if WEBHOOK_URL and WEBHOOK_URL != 'YOUR_WEBHOOK_URL_HERE':
         success = send_discord_message(WEBHOOK_URL, message)
         print(f"Discord message sent: {success}")
     else:

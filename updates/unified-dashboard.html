@@ -1128,7 +1128,7 @@
                 const [activePicks, kimiSignals, scanRuns, stockPicks,
                        claudePerf, claudePicks, cursorPerf, cursorPicks,
                        antigravPerf, antigravPicks] = await Promise.all([
-                    fetch(GH + 'ALPHA_ENGINE/data/active_picks.json?t=' + t).then(r => r.ok ? r.json() : []).catch(() => []),
+                    fetch(GH + 'alpha_engine/data/active_picks.json?t=' + t).then(r => r.ok ? r.json() : []).catch(() => []),
                     fetch(GH + 'KIMI_RISEOFTHECLAW/data/live_signals_now.json?t=' + t).then(r => r.ok ? r.json() : {}).catch(() => ({})),
                     fetch(GH + 'KIMI_RISEOFTHECLAW/data/scan_runs.json?t=' + t).then(r => r.ok ? r.json() : []).catch(() => []),
                     fetch(GH + 'STOCKS/competition/forward_picks.json?t=' + t).then(r => r.ok ? r.json() : {picks:[]}).catch(() => ({picks:[]})),
