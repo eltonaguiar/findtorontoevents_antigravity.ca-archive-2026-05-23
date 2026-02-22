@@ -226,6 +226,16 @@ if barstate.islast
     table.cell(panel, 0, 0, str.tostring(buy_sell_score))
 ```
 
+### Undeclared Identifier Check (CRITICAL — MANDATORY BEFORE SAVE)
+- **Every identifier used in the script must be either: (a) a Pine built-in, (b) an `input.*()` parameter, or (c) explicitly declared/assigned earlier in the script**
+- **Before finalizing any Pine Script file**, do a sweep: for every variable on the RHS of an expression or inside a ternary (`foo ? bar : baz`), confirm `foo` is declared above
+- **Common mistake**: writing `useAutoScale ? auto_tp_mult : manualTPMult` but forgetting to add the `useAutoScale = input.bool(...)` declaration — causes "Undeclared identifier" on TradingView compile
+- **Checklist before save:**
+  1. Search the file for every `input.*()` reference — does each one have a matching `input.*()` assignment?
+  2. Search for every ternary `?` — is the condition variable declared?
+  3. Search for every `if` / `else if` condition — is every variable in the condition declared?
+- **If you add a new feature that references a new variable, add its `input.*()` declaration in the same edit** — never leave a reference dangling
+
 ### Pine v6 Syntax Rules
 - Use `display=data_window` (not `display=display.data_window`)
 - Use `display=pane` (not `display=display.pane`)  

@@ -402,6 +402,70 @@ def backtest_atr(df: pd.DataFrame, buy_sig: pd.Series, sell_sig: pd.Series,
     }
 
 
+def backtest_smart_pct(df: pd.DataFrame, buy_sig: pd.Series, sell_sig: pd.Series,
+                       tp_mult: float = 1.5, sl_mult: float = 1.0,
+                       commission_pct: float = 0.1) -> Dict:
+    """Smart TP/SL: per-bar ATR% * tp_mult / sl_mult. atrPct = ATR(14)/close*100."""
+    atr14 = calc_atr(df, 14)
+    atr_pct = (atr14 / df["close"].replace(0, np.nan) * 100).fillna(2.0)  # fallback 2% -> 3%/2% equiv
+    tp_pct_series = atr_pct * tp_mult
+    sl_pct_series = atr_pct * sl_mult
+
+    trades = []
+    position = 0
+    entry_price = 0.0
+    entry_bar = 0
+
+    for i in range(len(df)):
+        c = df["close"].iloc[i]
+        tp_pct = float(tp_pct_series.iloc[i])
+        sl_pct = float(sl_pct_series.iloc[i])
+        if position != 0:
+            bars_held = i - entry_bar
+            pnl = (c / entry_price - 1) * position * 100
+            hit_tp = pnl >= tp_pct
+            hit_sl = pnl <= -sl_pct
+            flip = (position == 1 and sell_sig.iloc[i]) or (position == -1 and buy_sig.iloc[i])
+            if hit_tp or hit_sl or flip:
+                net = pnl - commission_pct * 2
+                trades.append({"pnl": net, "bars": bars_held,
+                               "reason": "TP" if hit_tp else "SL" if hit_sl else "FLIP"})
+                position = 0
+        if position == 0:
+            if buy_sig.iloc[i]:
+                position = 1
+                entry_price = c
+                entry_bar = i
+            elif sell_sig.iloc[i]:
+                position = -1
+                entry_price = c
+                entry_bar = i
+
+    if not trades:
+        return {"num_trades": 0, "win_rate": 0.0, "profit_factor": 0.0,
+                "total_return": 0.0, "max_drawdown": 0.0, "sharpe": 0.0, "avg_bars": 0.0}
+    pnls = [t["pnl"] for t in trades]
+    wins = [p for p in pnls if p > 0]
+    losses = [p for p in pnls if p <= 0]
+    gross_win = sum(wins) if wins else 0.0
+    gross_loss = abs(sum(losses)) if losses else 0.001
+    equity = np.cumsum(pnls)
+    peak = np.maximum.accumulate(equity)
+    dd = equity - peak
+    max_dd = abs(dd.min()) if len(dd) > 0 else 0.0
+    pnl_arr = np.array(pnls)
+    sharpe = (pnl_arr.mean() / pnl_arr.std() * np.sqrt(252)) if pnl_arr.std() > 0 else 0.0
+    return {
+        "num_trades": len(trades),
+        "win_rate": round(len(wins) / len(trades) * 100, 2),
+        "profit_factor": round(gross_win / gross_loss, 3),
+        "total_return": round(float(sum(pnls)), 2),
+        "max_drawdown": round(float(max_dd), 2),
+        "sharpe": round(float(sharpe), 3),
+        "avg_bars": round(float(np.mean([t["bars"] for t in trades])), 1),
+    }
+
+
 def backtest_fixed_pct(df: pd.DataFrame, buy_sig: pd.Series, sell_sig: pd.Series,
                        tp_pct: float = 3.0, sl_pct: float = 2.0,
                        commission_pct: float = 0.1) -> Dict:
@@ -467,6 +531,31 @@ def backtest_fixed_pct(df: pd.DataFrame, buy_sig: pd.Series, sell_sig: pd.Series
 # ---------------------------------------------------------------------------
 # Data fetching
 # ---------------------------------------------------------------------------
+
+def fetch_ohlc(symbol: str, tf: str, days: int = 729) -> Optional[pd.DataFrame]:
+    """Fetch OHLC for any symbol. tf in 5m,15m,30m,45m,1h,4h,1d,1wk,1mo."""
+    interval_map = {
+        "5m": "5m", "15m": "15m", "30m": "30m", "45m": "1h",
+        "1h": "1h", "4h": "1h", "1d": "1d", "1wk": "1wk", "1mo": "1mo",
+    }
+    raw_interval = interval_map.get(tf, "1d")
+    max_days = {"5m": 59, "15m": 59, "30m": 59, "1h": 729, "1d": 3650, "1wk": 3650, "1mo": 3650}
+    limit = min(days, max_days.get(raw_interval, days))
+    ticker = yf.Ticker(symbol)
+    df = ticker.history(period=f"{limit}d", interval=raw_interval)
+    if df is None or len(df) == 0:
+        return None
+    df.columns = [c.lower() for c in df.columns]
+    df.drop(columns=["stock splits", "dividends"], errors="ignore", inplace=True)
+    if tf == "4h" and raw_interval == "1h":
+        df = df.resample("4h").agg({"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"}).dropna()
+    elif tf == "45m" and raw_interval == "1h":
+        df = df.resample("45min").agg({"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"}).dropna()
+    elif tf == "2d" and raw_interval == "1d":
+        df = df.resample("2D").agg({"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"}).dropna()
+    df = df.dropna(subset=["close"])
+    return df
+
 
 def fetch_btcusd(tf: str, days: int = 700) -> Optional[pd.DataFrame]:
     interval_map = {
