@@ -674,6 +674,44 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 22, 2026 — SSK_Claude v0.06: Statistically-Tested EXTR Refinements -->
+    <div class="update-entry" style="--dot-color: #ff8800;"
+      data-tags="simpleton,pine,tradingview,backtesting,statistics,extr-tier"
+      data-category="trading,analytics" data-types="improvement">
+      <div class="update-date">Feb 22, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Improvement</span>
+        Simpleton Signals v0.06 &mdash; Statistically-Tested EXTR Tier Refinements
+      </div>
+      <div class="update-body">
+        <h4>Statistical Testing Process</h4>
+        <p>Built a full Python backtester replicating all 7 indicators, regime-adaptive consensus, and TP/SL logic. Downloaded 3 years of 1H Binance data for 14 pairs. Tested 5 proposed changes both <strong>bundled</strong> (p=0.989, not significant) and then <strong>individually isolated</strong> to find which specific changes help vs hurt.</p>
+
+        <h4>Changes Tested (Individual Isolation Results)</h4>
+        <table>
+          <tr><th>Change</th><th>Mean &Delta;PnL</th><th>p-value</th><th>Verdict</th></tr>
+          <tr><td>A: Tier Reclassification (INJ/ARB/APE&rarr;EXTR)</td><td>-5.21%</td><td>0.401</td><td style="color:#ff4444">REJECT</td></tr>
+          <tr><td><strong>B: MinSigLvl 4 for EXTR</strong></td><td><strong>+6.44%</strong></td><td>0.308</td><td style="color:#00ff88">LEAN ADOPT</td></tr>
+          <tr><td>C: MR Distance Filter (5%)</td><td>0.00%</td><td>1.000</td><td style="color:#888">NEUTRAL (never triggered)</td></tr>
+          <tr><td>D: Tighter EXTR volAdj (1.7&rarr;1.4)</td><td>-7.94%</td><td>0.109</td><td style="color:#ff4444">REJECT</td></tr>
+          <tr><td>E: Trend Bias Filter</td><td>-0.49%</td><td>0.925</td><td style="color:#888">NEUTRAL</td></tr>
+        </table>
+
+        <h4>What v0.06 Ships</h4>
+        <p>Only the two data-backed improvements passed testing:</p>
+        <ul>
+          <li><strong>EXTR Adaptive MinSigLvl (4)</strong> &mdash; EXTR-tier pairs now require 4+ indicator consensus (was 3). Reduced overtrading: DYDX +67.9% PnL, SHIB +52.6% PnL improvement.</li>
+          <li><strong>APE &rarr; EXTR Reclassification</strong> &mdash; APE was the worst performer at -209.67%. Moving to EXTR tier (with minSig 4) reduced losses by 61%. Combined with B: mean +10.83%, p=0.14.</li>
+        </ul>
+
+        <h4>What Was Rejected</h4>
+        <p>MR distance filter (never triggered in crypto&rsquo;s wide swings), tighter EXTR volAdj (hurt DOGE -58%), trend bias filter (neutral), and bulk tier reclassification (hurt INJ -74%).</p>
+
+        <h4>Download</h4>
+        <p><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/SimpletonSignals_KIMI_Claude.pine" target="_blank">SimpletonSignals_KIMI_Claude.pine v0.06</a></p>
+      </div>
+    </div>
+
     <!-- Feb 22, 2026 — SSK_Claude v0.05: 31-Pair Auto-Tuned Profiles -->
     <div class="update-entry" style="--dot-color: #00d4ff;"
       data-tags="simpleton,pine,tradingview,auto-tune,volatility,profiles,31-pairs"

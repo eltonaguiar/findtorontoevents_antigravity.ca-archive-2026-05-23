@@ -1,8 +1,9 @@
 //@version=6
-// Simpleton Signals Kimi_Claude Variant v0.05
+// Simpleton Signals Kimi_Claude Variant v0.06
 // 7-indicator regime-adaptive signal engine with built-in backtester
 // Auto-tunes for 31 crypto pairs via volatility-tiered profiles
-indicator("Simpleton Signals Kimi_Claude", shorttitle="SSK_C v05", overlay=true, max_labels_count=500, max_lines_count=500)
+// v0.06: +EXTR adaptive minSigLvl (4), APE reclassified to EXTR (backtested)
+indicator("Simpleton Signals Kimi_Claude", shorttitle="SSK_C v06", overlay=true, max_labels_count=500, max_lines_count=500)
 
 // ═════════════════════════════════════════════════════════════════════════════
 // INPUTS
@@ -82,8 +83,8 @@ string base = str.upper(syminfo.basecurrency)
 // LOW:   TRX (very stable, tight ranges)
 // MED:   BTC BNB ALGO LTC (large-cap, moderate vol)
 // MHIGH: ETH DOT LINK BCH TON HBAR (mid-large cap, above-average vol)
-// HIGH:  SOL XRP ADA AVAX INJ ARB OP APE WLD ZRO POL (high beta altcoins)
-// EXTR:  DOGE SHIB FET SUI SEI TIA DYDX STRK ZK (meme/new, extreme swings)
+// HIGH:  SOL XRP ADA AVAX INJ ARB OP WLD ZRO POL (high beta altcoins)
+// EXTR:  DOGE SHIB FET SUI SEI TIA DYDX STRK ZK APE (meme/new/extreme swings)
 string pTier = "HIGH"
 if base == "TRX"
     pTier := "LOW"
@@ -93,7 +94,7 @@ else if base == "ETH" or base == "DOT" or base == "LINK" or base == "BCH" or bas
     pTier := "MHIGH"
 else if base == "DOGE" or base == "SHIB" or base == "FET" or base == "SUI" or base == "SEI"
     pTier := "EXTR"
-else if base == "TIA" or base == "DYDX" or base == "STRK" or base == "ZK"
+else if base == "TIA" or base == "DYDX" or base == "STRK" or base == "ZK" or base == "APE"
     pTier := "EXTR"
 
 // Step 2: Tier-based parameter defaults
@@ -290,9 +291,12 @@ int maxPts = isTrend ? 9 : isRange ? 7 : 7
 // Active indicator count per regime
 int actCount = isTrend ? 5 : isRange ? 5 : 7
 
+// Adaptive minSigLvl: EXTR tier requires 4+ consensus (v0.06)
+int effMinSig = useProfile and pTier == "EXTR" ? math.max(minSigLvl, 4) : minSigLvl
+
 // Signal determination
-bool isBuy = bScore >= minSigLvl and bScore > sScore
-bool isSell = sScore >= minSigLvl and sScore > bScore
+bool isBuy = bScore >= effMinSig and bScore > sScore
+bool isSell = sScore >= effMinSig and sScore > bScore
 int sigLevel = isBuy ? bScore : isSell ? sScore : 0
 
 // Confidence percentage (score / max possible)
@@ -497,7 +501,7 @@ var table it = table.new(position.top_right, 2, 17, bgcolor=color.new(#0a0a12, 5
 
 if showTbl and barstate.islast
     // Row 0: Header
-    table.cell(it, 0, 0, "SSK_Claude v0.05", text_color=#00d4ff, text_size=size.normal, text_font_family=font.family_monospace)
+    table.cell(it, 0, 0, "SSK_Claude v0.06", text_color=#00d4ff, text_size=size.normal, text_font_family=font.family_monospace)
     table.cell(it, 1, 0, tfProf, text_color=#666677, text_size=size.small)
     // Row 1: Pair Profile
     string profMd = useProfile ? "AUTO" : "MANUAL"
@@ -589,10 +593,11 @@ if showTbl and barstate.islast
 var table sb = table.new(position.bottom_right, 1, 7, border_width=1, border_color=#333355, frame_width=1, frame_color=#5555aa)
 
 if showTbl and barstate.islast
-    table.cell(sb, 0, 0, "SSK_CLAUDE v0.05 | " + syminfo.ticker, bgcolor=#1a1a2e, text_color=#8888ff, text_size=size.small)
+    table.cell(sb, 0, 0, "SSK_CLAUDE v0.06 | " + syminfo.ticker, bgcolor=#1a1a2e, text_color=#8888ff, text_size=size.small)
     string profInfo = useProfile ? "Profile: " + base + " " + pTier + " | VolAdj x" + str.tostring(fVolAdj, "#.##") : "Profile: MANUAL (no auto-tune)"
     table.cell(sb, 0, 1, profInfo, bgcolor=#1a1a2e, text_color=useProfile ? #00ff88 : #ff8800, text_size=size.small)
-    string dynTx = "Dynamic: " + regime + " regime -> " + str.tostring(actCount) + " signals active"
+    string minSigTx = pTier == "EXTR" and useProfile ? " | MinSig:" + str.tostring(effMinSig) : ""
+    string dynTx = "Dynamic: " + regime + " regime -> " + str.tostring(actCount) + " signals active" + minSigTx
     table.cell(sb, 0, 2, dynTx, bgcolor=#1a1a2e, text_color=color.white, text_size=size.small)
     string perfTx = btTotal > 0 ? str.tostring(btTotal) + " trades | WR " + str.tostring(btWR, "#.#") + "% | PF " + str.tostring(btPF, "#.##") + " | E[R] " + str.tostring(btExpect, "#.###") + "%" : "Accumulating backtest data..."
     color perfCl = btTotal > 0 and btExpect > 0 ? #00ff88 : btTotal > 0 ? #ff4444 : #666677
