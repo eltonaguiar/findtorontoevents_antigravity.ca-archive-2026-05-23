@@ -171,6 +171,18 @@ def cmd_full():
     }
 
 
+def cmd_live_picks():
+    """Run live prediction cycle."""
+    from .live_picks_tracker import run_prediction_cycle
+    return run_prediction_cycle()
+
+
+def cmd_discord():
+    """Post ANTIGRAVITY-CLAUDEOPUS status to Discord."""
+    from .discord_antigravity import main as discord_main
+    discord_main()
+
+
 def main():
     """CLI entry point."""
     args = sys.argv[1:] if len(sys.argv) > 1 else ["status"]
@@ -190,11 +202,16 @@ def main():
         cmd_status()
     elif command == "full":
         cmd_full()
+    elif command in ("live-picks", "picks", "live"):
+        cmd_live_picks()
+    elif command == "discord":
+        cmd_discord()
     else:
         print(f"Unknown command: {command}")
-        print("Available: train, train-quick, train-massive, predict, regime, status, full")
+        print("Available: train, train-quick, train-massive, predict, regime, status, full, live-picks, discord")
         sys.exit(1)
 
 
 if __name__ == "__main__":
     main()
+

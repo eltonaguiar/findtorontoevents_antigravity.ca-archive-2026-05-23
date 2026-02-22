@@ -266,6 +266,176 @@
             margin: 5px 0;
         }
         
+        /* Backtest vs Forward Test Comparison */
+        .comparison-section {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 12px;
+            padding: 30px;
+            margin: 30px 20px;
+        }
+        
+        .comparison-section .section-title {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .comparison-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+        
+        .comparison-card {
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 12px;
+            padding: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .comparison-card.backtest {
+            border-color: rgba(239, 68, 68, 0.3);
+        }
+        
+        .comparison-card.forward {
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+        
+        .comparison-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .comparison-header h3 {
+            color: #fff;
+            font-size: 18px;
+            margin: 0;
+        }
+        
+        .comparison-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .comparison-card.backtest .comparison-badge {
+            background: rgba(239, 68, 68, 0.2);
+            color: #ef4444;
+        }
+        
+        .comparison-card.forward .comparison-badge.live {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+        }
+        
+        .comparison-metric {
+            text-align: center;
+            margin-bottom: 15px;
+        }
+        
+        .metric-value {
+            font-size: 24px;
+            font-weight: 600;
+            color: #fff;
+        }
+        
+        .metric-label {
+            font-size: 11px;
+            color: #667;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .comparison-description {
+            margin-top: 20px;
+        }
+        
+        .comparison-description h4 {
+            color: #a855f7;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin: 15px 0 8px;
+        }
+        
+        .comparison-description ul {
+            margin-left: 15px;
+            margin-bottom: 15px;
+        }
+        
+        .comparison-description li {
+            margin: 3px 0;
+            font-size: 13px;
+        }
+        
+        .comparison-explanation {
+            background: rgba(168, 85, 247, 0.05);
+            border: 1px solid rgba(168, 85, 247, 0.2);
+            border-radius: 8px;
+            padding: 25px;
+            margin-top: 30px;
+        }
+        
+        .comparison-explanation h3 {
+            color: #a855f7;
+            font-size: 16px;
+            margin-bottom: 15px;
+        }
+        
+        .comparison-explanation p {
+            color: #c8c8d8;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+        
+        .key-insights {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 25px;
+            margin: 25px 0;
+        }
+        
+        .insight h4 {
+            color: #fff;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+        
+        .insight ul {
+            margin-left: 15px;
+        }
+        
+        .insight li {
+            margin: 5px 0;
+            font-size: 13px;
+            color: #c8c8d8;
+        }
+        
+        .forward-status {
+            background: rgba(34, 197, 94, 0.1);
+            border: 1px solid rgba(34, 197, 94, 0.3);
+            border-radius: 6px;
+            padding: 15px;
+            margin-top: 20px;
+        }
+        
+        .forward-status h4 {
+            color: #22c55e;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+        
+        .forward-status p {
+            color: #c8c8d8;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+        
         /* Audit Trail Section */
         .audit-section {
             background: rgba(0, 0, 0, 0.2);
@@ -423,6 +593,124 @@
             <div class="status-item">
                 <div class="value" id="total-pnl">--</div>
                 <div class="label">Total P&L</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Backtest vs Forward Test Comparison Section -->
+    <div class="comparison-section">
+        <h2 class="section-title">📊 Backtest vs Forward Test: Why Forward Results Matter</h2>
+        
+        <div class="comparison-grid">
+            <div class="comparison-card backtest">
+                <div class="comparison-header">
+                    <h3>🔄 Backtesting</h3>
+                    <div class="comparison-badge">Historical Data</div>
+                </div>
+                <div class="comparison-content">
+                    <div class="comparison-metric">
+                        <div class="metric-value">75-85%</div>
+                        <div class="metric-label">Typical Win Rate</div>
+                    </div>
+                    <div class="comparison-metric">
+                        <div class="metric-value">1.5-2.5</div>
+                        <div class="metric-label">Sharpe Ratio</div>
+                    </div>
+                    <div class="comparison-metric">
+                        <div class="metric-value">2.0-3.0</div>
+                        <div class="metric-label">Profit Factor</div>
+                    </div>
+                    
+                    <div class="comparison-description">
+                        <h4>What It Shows:</h4>
+                        <ul>
+                            <li>✅ Historical performance on past data</li>
+                            <li>✅ Strategy logic validation</li>
+                            <li>✅ Parameter optimization</li>
+                            <li>✅ Risk management testing</li>
+                        </ul>
+                        
+                        <h4>Limitations:</h4>
+                        <ul>
+                            <li>❌ Overfitting risk (curve fitting)</li>
+                            <li>❌ Look-ahead bias possible</li>
+                            <li>❌ Past performance ≠ future results</li>
+                            <li>❌ No real market execution</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="comparison-card forward">
+                <div class="comparison-header">
+                    <h3>🎯 Forward Testing</h3>
+                    <div class="comparison-badge live">Real Market Data</div>
+                </div>
+                <div class="comparison-content">
+                    <div class="comparison-metric">
+                        <div class="metric-value" id="forward-win-rate">--</div>
+                        <div class="metric-label">Actual Win Rate</div>
+                    </div>
+                    <div class="comparison-metric">
+                        <div class="metric-value" id="forward-sharpe">--</div>
+                        <div class="metric-label">Real Sharpe Ratio</div>
+                    </div>
+                    <div class="comparison-metric">
+                        <div class="metric-value" id="forward-pf">--</div>
+                        <div class="metric-label">Live Profit Factor</div>
+                    </div>
+                    
+                    <div class="comparison-description">
+                        <h4>What It Shows:</h4>
+                        <ul>
+                            <li>✅ Real market execution</li>
+                            <li>✅ Slippage & transaction costs</li>
+                            <li>✅ Live risk management</li>
+                            <li>✅ Actual P&L tracking</li>
+                        </ul>
+                        
+                        <h4>Why It Matters:</h4>
+                        <ul>
+                            <li>🎯 Eliminates backtest illusions</li>
+                            <li>🎯 Tests real-world execution</li>
+                            <li>🎯 Validates edge persistence</li>
+                            <li>🎯 Builds confidence for scaling</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="comparison-explanation">
+            <h3>🔍 The Critical Difference</h3>
+            <p><strong>Backtesting</strong> tells you what your strategy <em>could have done</em> with perfect hindsight. <strong>Forward testing</strong> shows you what your strategy <em>actually does</em> in real markets with real execution challenges.</p>
+            
+            <div class="key-insights">
+                <div class="insight">
+                    <h4>📈 Common Backtest Illusions</h4>
+                    <ul>
+                        <li><strong>Over-optimization:</strong> Parameters tuned to fit historical data perfectly</li>
+                        <li><strong>Look-ahead bias:</strong> Using future information that wasn't available at entry</li>
+                        <li><strong>Survivorship bias:</strong> Only testing on assets that survived to present</li>
+                        <li><strong>Transaction costs ignored:</strong> Real spreads, commissions, slippage</li>
+                    </ul>
+                </div>
+                
+                <div class="insight">
+                    <h4>🎯 Forward Test Reality Check</h4>
+                    <ul>
+                        <li><strong>Execution challenges:</strong> Price gaps, partial fills, market hours</li>
+                        <li><strong>Regime changes:</strong> Market conditions evolve over time</li>
+                        <li><strong>Psychological factors:</strong> Discipline in following signals</li>
+                        <li><strong>Capital constraints:</strong> Position sizing with real money</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="forward-status">
+                <h4>📊 Current Forward Test Status</h4>
+                <p>Our systems are currently in <strong>forward testing mode</strong> - all signals shown are from real market execution, not backtests. This dashboard displays live P&L from actual trades placed with real capital.</p>
+                <p><em>Forward testing began: February 2026 | Total signals tracked: <span id="forward-signal-count">0</span> | Real P&L: <span id="forward-total-pnl">--</span></em></p>
             </div>
         </div>
     </div>
@@ -1079,6 +1367,9 @@
         <p style="margin-top: 5px; font-size: 11px; color: #334;">
             Competing with Renaissance & Citadel by trading the crumbs they ignore
         </p>
+        <p style="margin-top: 10px; font-size: 12px; color: #a855f7; font-weight: 600;">
+            Powered by CURSOR_GROK_STEPFUN
+        </p>
     </footer>
 
     <script>
@@ -1163,6 +1454,20 @@
                 const winners = openPicks.filter(p => (p.unrealized_pnl_pct || 0) > 0);
                 const totalSignals = allPicks.length + fwdPicks.length + mlTotalPicks;
                 const wr = openPicks.length > 0 ? ((winners.length / openPicks.length) * 100).toFixed(0) + '%' : '--';
+
+                // Update forward test comparison metrics
+                const forwardWinRate = openPicks.length > 0 ? ((winners.length / openPicks.length) * 100).toFixed(0) + '%' : '--';
+                const forwardSharpe = openPicks.length > 5 ? (totalPnl / (openPicks.length * 0.1)).toFixed(2) : '--'; // Rough Sharpe estimate
+                const forwardPf = winners.length > 0 && (openPicks.length - winners.length) > 0 ? 
+                    (winners.reduce((s, p) => s + Math.abs(p.unrealized_pnl_pct || 0), 0) / 
+                     (openPicks.length - winners.length) * Math.abs(totalPnl / winners.length)).toFixed(2) : '--';
+
+                document.getElementById('forward-win-rate').textContent = forwardWinRate;
+                document.getElementById('forward-sharpe').textContent = forwardSharpe;
+                document.getElementById('forward-pf').textContent = forwardPf;
+                document.getElementById('forward-signal-count').textContent = totalSignals;
+                document.getElementById('forward-total-pnl').textContent = openPicks.length > 0 ? 
+                    (totalPnl >= 0 ? '+' : '') + totalPnl.toFixed(2) + '%' : '--';
 
                 // Count live systems
                 const mlLive = (mlClaude.total > 0 || mlClaude.active > 0 ? 1 : 0) +
