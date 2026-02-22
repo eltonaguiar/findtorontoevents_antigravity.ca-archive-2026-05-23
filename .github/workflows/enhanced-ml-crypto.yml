@@ -1,0 +1,103 @@
+name: Enhanced ML Crypto — Train & Predict
+# Multi-model A/B testing pipeline for 30 crypto pairs × 5 timeframes
+
+on:
+  schedule:
+    # Train models daily at 2 AM UTC
+    - cron: '0 2 * * *'
+    # Run predictions every 4 hours
+    - cron: '0 */4 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Run mode'
+        required: true
+        default: 'predict'
+        type: choice
+        options:
+          - predict
+          - train-quick
+          - train
+          - full
+          - regime
+          - status
+
+jobs:
+  enhanced-ml:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 60
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install requests pandas numpy scikit-learn xgboost lightgbm \
+                    joblib scipy pyarrow pytz
+
+      - name: Determine run mode
+        id: mode
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "mode=${{ github.event.inputs.mode }}" >> $GITHUB_OUTPUT
+          elif [ "$(date -u +%H)" = "02" ]; then
+            # 2 AM UTC = training time
+            echo "mode=train-quick" >> $GITHUB_OUTPUT
+          else
+            echo "mode=predict" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Run enhanced ML pipeline
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          cd ${{ github.workspace }}
+          python -m ml_crypto_predictor.enhanced_models.main ${{ steps.mode.outputs.mode }}
+
+      - name: Copy results to dashboard data
+        run: |
+          mkdir -p updates/data
+          
+          # Enhanced ML predictions
+          cp -f ml_crypto_predictor/enhanced_models/results/training_summary.json \
+                updates/data/enhanced_ml_training.json 2>/dev/null || true
+          cp -f ml_crypto_predictor/enhanced_models/results/current_regime.json \
+                updates/data/enhanced_ml_regime.json 2>/dev/null || true
+          cp -f ml_crypto_predictor/enhanced_models/ab_tests/ab_test_report.json \
+                updates/data/enhanced_ml_ab_test.json 2>/dev/null || true
+          
+          # Also update existing tracker if enhanced picks exist
+          if [ -f crypto_gainer_ml/tracker/enhanced_ml_picks.json ]; then
+            cp -f crypto_gainer_ml/tracker/enhanced_ml_picks.json \
+                  updates/data/enhanced_ml_predictions.json
+          fi
+
+      - name: Commit and push results
+        run: |
+          git config user.name "Antigravity ML Bot"
+          git config user.email "ml-bot@findtorontoevents.ca"
+          git add -A ml_crypto_predictor/enhanced_models/results/ \
+                    ml_crypto_predictor/enhanced_models/ab_tests/ \
+                    ml_crypto_predictor/enhanced_models/models/ \
+                    ml_crypto_predictor/enhanced_models/data/ \
+                    crypto_gainer_ml/tracker/ \
+                    updates/data/ || true
+          
+          TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
+          MODE="${{ steps.mode.outputs.mode }}"
+          
+          git diff --staged --quiet || \
+            git commit -m "Enhanced ML [$MODE]: ${TIMESTAMP}"
+          git push || echo "Nothing to push"
