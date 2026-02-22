@@ -674,6 +674,55 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 22, 2026 — Discord Hourly ML Status Notifications -->
+    <div class="update-entry" style="--dot-color: #6366f1;"
+      data-tags="ml,machine-learning,crypto,discord,notifications,monitoring,automation"
+      data-category="trading,analytics,infrastructure" data-types="feature">
+      <div class="update-date">Feb 22, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">New</span>
+        Discord Hourly ML Status — v4.1_CLAUDE CODE VS CODE
+      </div>
+      <div class="update-body">
+        <h4>Automated Hourly Discord Notifications</h4>
+        <p>New GitHub Actions workflow sends an hourly Discord embed with the full state of the ML Crypto Predictor v4.1_CLAUDE CODE VS CODE system. Brutally honest about what's proven and what isn't.</p>
+
+        <h4>What the Discord Message Shows</h4>
+        <table>
+          <tr><th>Section</th><th>Content</th></tr>
+          <tr><td><strong>Training State</strong></td><td>Last trained date, model count, A/B winner, 32/793 pass all gates, 22/41 pairs with edge</td></tr>
+          <tr><td><strong>Top 5 Models</strong></td><td>Pair/TF/strategy, Sharpe, WR, PF, trade count, confidence tier (HIGH/MEDIUM/LOW/SPECULATIVE)</td></tr>
+          <tr><td><strong>Confidence Assessment</strong></td><td>Monte Carlo test results, trade count warnings, high-confidence vs speculative models</td></tr>
+          <tr><td><strong>Forward Testing</strong></td><td>HONEST: ML v4.1 has ZERO live forward results. Alpha Engine stats shown separately.</td></tr>
+          <tr><td><strong>Auto-Improvement</strong></td><td>Daily retrain at 02:00 UTC. Conditional retrain trigger planned (WR &lt; 45% with 10+ picks).</td></tr>
+        </table>
+
+        <h4>Confidence Tier System</h4>
+        <table>
+          <tr><th>Tier</th><th>Criteria</th></tr>
+          <tr><td>HIGH</td><td>30+ trades, Monte Carlo p &lt; 0.02</td></tr>
+          <tr><td>MEDIUM</td><td>15+ trades, p &lt; 0.05</td></tr>
+          <tr><td>LOW</td><td>7+ trades, p &lt; 0.05</td></tr>
+          <tr><td>SPECULATIVE</td><td>&lt;7 trades — promising leads, not proven systems</td></tr>
+        </table>
+
+        <h4>Source Code &amp; Workflow</h4>
+        <ul>
+          <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/enhanced_models/discord_status.py" target="_blank">discord_status.py</a> — Reads JSON results, builds Discord embed, POSTs to webhook</li>
+          <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/.github/workflows/ml-discord-status.yml" target="_blank">ml-discord-status.yml</a> — GitHub Actions workflow (hourly cron + manual dispatch)</li>
+          <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/enhanced_models/config.py" target="_blank">config.py</a> — AUTO_IMPROVE_CONFIG thresholds</li>
+          <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/enhanced_models/results/v4_comprehensive_report.json" target="_blank">v4_comprehensive_report.json</a> — 32 tradeable models data source</li>
+          <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions/workflows/ml-discord-status.yml" target="_blank">View Workflow Runs</a> — GitHub Actions run history</li>
+        </ul>
+
+        <h4>GitHub Actions Workflow</h4>
+        <table>
+          <tr><th>Workflow</th><th>Schedule</th><th>Purpose</th></tr>
+          <tr><td><code>ML Crypto — Discord Hourly Status</code></td><td>Every hour at :00</td><td>Send ML status embed to Discord</td></tr>
+        </table>
+      </div>
+    </div>
+
     <!-- Feb 22, 2026 — ML v4.1 Multi-Timeframe Proof: 32 Tradeable Models -->
     <div class="update-entry" style="--dot-color: #22c55e;"
       data-tags="ml,machine-learning,crypto,prediction,quant,backtesting,monte-carlo,multi-timeframe,proof,statistical"
