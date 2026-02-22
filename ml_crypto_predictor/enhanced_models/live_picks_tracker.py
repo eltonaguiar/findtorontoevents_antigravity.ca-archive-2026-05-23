@@ -79,12 +79,43 @@ def save_json(path: Path, data) -> None:
 
 
 # ─── CONFIDENCE & QUALITY GATES ─────────────────────────────────────────────
-# Fix #1: Raised from 0.45 (coin-flip) to 0.60 (meaningful edge)
-MIN_PROBABILITY = 0.60
+# DIRECTIONAL confidence threshold (applies to BOTH BUY and SELL):
+#   BUY:  prob_up >= 0.60  → 60% chance of up
+#   SELL: prob_up <= 0.40  → 60% chance of down (i.e., 1-prob_up >= 0.60)
+#   SKIP: 0.40 < prob_up < 0.60  → no meaningful edge
+#
+# CRITICAL BUG FIX (Feb 22 post-mortem):
+#   Old logic: MIN_PROBABILITY = 0.60 applied to raw prob_up
+#   This made SELL signals IMPOSSIBLE (SELL needs prob_up < 0.50, but 0.50 < 0.60 = filtered)
+#   But 6/7 wins on 15m WERE SELL signals! The model is good at shorts.
+MIN_DIRECTIONAL_CONFIDENCE = 0.60  # Both directions: need 60%+ edge
 # Fix #2: Minimum SL distance as % of entry price (prevents noise exits)
 MIN_SL_DISTANCE_PCT = 0.005  # 0.5% minimum
 # Fix #4: Max concurrent picks per direction to avoid correlated risk
-MAX_PER_DIRECTION = 3
+MAX_PER_DIRECTION = 5  # Raised from 3 → 5 (was too restrictive)
+# Fix #6: Daily loss circuit breaker — stop after N consecutive losses
+MAX_CONSECUTIVE_LOSSES = 5  # Pause new picks after 5 straight losses
+# Fix #7: Pair blacklist — pairs with consistently bad results
+PAIR_BLACKLIST_THRESHOLD = -3.0  # If total PnL for a pair < -3%, temporary blacklist
+
+
+def _check_circuit_breaker() -> bool:
+    """Check if we've hit MAX_CONSECUTIVE_LOSSES in recent closed picks."""
+    closed = load_json(CLOSED_PICKS_FILE)
+    if len(closed) < MAX_CONSECUTIVE_LOSSES:
+        return False
+    recent = closed[-MAX_CONSECUTIVE_LOSSES:]
+    return all(p.get("actual_pnl_pct", 0) <= 0 for p in recent)
+
+
+def _is_pair_blacklisted(pair: str) -> bool:
+    """Check if a pair has been consistently losing in forward picks."""
+    closed = load_json(CLOSED_PICKS_FILE)
+    pair_picks = [p for p in closed if p.get("symbol") == pair]
+    if len(pair_picks) < 2:
+        return False
+    total_pnl = sum(p.get("actual_pnl_pct", 0) for p in pair_picks)
+    return total_pnl < PAIR_BLACKLIST_THRESHOLD
 
 
 def generate_predictions() -> list:
@@ -187,14 +218,34 @@ def generate_predictions() -> list:
             if best_variant is None:
                 continue
 
-            # Fix #1: Only generate picks above MEANINGFUL confidence threshold
-            if best_prob < MIN_PROBABILITY:
+            # ─── DIRECTION + CONFIDENCE (FIXED Feb 22 post-mortem) ───
+            # prob_up = probability of price going UP
+            # BUY when prob_up >= 0.60 (strong up signal)
+            # SELL when prob_up <= 0.40 (strong down signal, i.e. prob_down >= 0.60)
+            # SKIP when 0.40 < prob_up < 0.60 (no edge — "coin flip zone")
+            if best_prob >= MIN_DIRECTIONAL_CONFIDENCE:
+                direction = "BUY"
+                directional_confidence = best_prob
+            elif best_prob <= (1.0 - MIN_DIRECTIONAL_CONFIDENCE):
+                direction = "SELL"
+                directional_confidence = 1.0 - best_prob  # prob_down
+            else:
+                # Coin flip zone — no edge, skip
                 continue
 
             # Fix #3: Block BUY signals during bearish regime
-            direction = "BUY" if best_prob >= 0.50 else "SELL"
             if btc_regime_bearish and direction == "BUY":
                 print(f"    [BLOCKED] {pair} {tf_name} BUY blocked — BTC bearish regime")
+                continue
+
+            # Fix #6: Check consecutive loss circuit breaker
+            if _check_circuit_breaker():
+                print(f"    [CIRCUIT BREAKER] {MAX_CONSECUTIVE_LOSSES} consecutive losses — pausing new picks")
+                break  # Stop all new picks this cycle
+
+            # Fix #7: Check pair blacklist
+            if _is_pair_blacklisted(pair):
+                print(f"    [BLACKLISTED] {pair} — forward PnL below {PAIR_BLACKLIST_THRESHOLD}%")
                 continue
 
             current_price = get_current_price(pair)
@@ -220,10 +271,10 @@ def generate_predictions() -> list:
                 tp_price = current_price - actual_tp_distance
                 sl_price = current_price + actual_sl_distance
 
-            # Confidence level (adjusted thresholds for higher bar)
-            if best_prob >= 0.75:
+            # Confidence level based on DIRECTIONAL confidence (works for both BUY & SELL)
+            if directional_confidence >= 0.75:
                 confidence = "HIGH"
-            elif best_prob >= 0.65:
+            elif directional_confidence >= 0.65:
                 confidence = "MEDIUM"
             else:
                 confidence = "LOW"
@@ -306,7 +357,7 @@ def generate_predictions() -> list:
                 "entry_price": round(current_price, 8),
                 "take_profit": round(tp_price, 8),
                 "stop_loss": round(sl_price, 8),
-                "probability": round(best_prob, 4),
+                "probability": round(directional_confidence, 4),
                 "confidence": confidence,
                 "model_variant": best_variant,
                 "generated_at": now.isoformat(),
