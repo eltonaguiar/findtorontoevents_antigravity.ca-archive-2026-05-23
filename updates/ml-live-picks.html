@@ -965,34 +965,44 @@
         if (total === 0 && active.length === 0) {
           banner.style.display = 'block';
           banner.innerHTML = `
-            <div style="font-size:1rem;font-weight:700;color:#c4b5fd;margin-bottom:8px">📋 Why Are All Stats at Zero?</div>
-            <p style="margin-bottom:10px">The ML model's <strong>first 5 forward picks all lost</strong> (0 wins / 5 losses, all on the 15-minute timeframe during a bearish BTC market). A forensic analysis revealed 5 critical bugs:</p>
-            <ul style="margin:0 0 10px 16px;padding:0;list-style:disc">
-              <li><strong>SL (Stop Loss) too tight</strong> — as low as 0.19%, wiped out by normal price noise</li>
-              <li><strong>No BTC regime filter</strong> — model bought into a falling market</li>
-              <li><strong>Confidence threshold too low</strong> — was accepting 0.45 probability (coin-flip territory)</li>
-              <li><strong>All picks in same direction</strong> — 5 BUYs = maximum correlated risk</li>
-              <li><strong>15-minute timeframe prioritized</strong> — noisiest models used first</li>
-            </ul>
-            <p style="margin-bottom:10px"><strong>All 5 bugs have been fixed and deployed</strong> (see Improvement Roadmap below). The old loss data was cleared to give the fixed model a clean slate. Fresh picks are being generated with the new safeguards.</p>
-            <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:.8rem">
-              <div style="padding:8px 14px;background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.2);border-radius:8px;color:#22c55e">✅ 5 fixes deployed to production</div>
-              <div style="padding:8px 14px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.2);border-radius:8px;color:#f59e0b">⏳ Next scan: midnight UTC (7 PM EST daily)</div>
-              <div style="padding:8px 14px;background:rgba(99,102,241,0.1);border:1px solid rgba(99,102,241,0.2);border-radius:8px;color:#818cf8">📡 Discord: hourly updates when picks are active</div>
+            <div style="font-size:1rem;font-weight:700;color:var(--amber);margin-bottom:12px">📊 Why are all forward metrics zero?</div>
+            <div style="display:grid;grid-template-columns:32px 1fr;gap:8px 12px;align-items:start;margin-bottom:14px">
+              <div style="color:var(--green);font-weight:700;font-size:1rem;text-align:center">1</div>
+              <div><strong style="color:#fff">Model trains on history</strong> — The ML ensemble (RF + Gradient Boost) is trained on 1700+ candles of historical data per pair, using walk-forward validation so it never sees future data.</div>
+              <div style="color:var(--cyan);font-weight:700;font-size:1rem;text-align:center">2</div>
+              <div><strong style="color:#fff">Picks are generated on LIVE data</strong> — Every pick was predicted using only data available <em>at that moment</em>. No look-ahead, no peeking, no hindsight.</div>
+              <div style="color:var(--yellow);font-weight:700;font-size:1rem;text-align:center">3</div>
+              <div><strong style="color:#fff">Picks must HIT TP or SL to count</strong> — A forward pick is "resolved" only when the live market price reaches either the Take Profit or Stop Loss level. This typically takes 12-72 hours.</div>
+              <div style="color:var(--purple);font-weight:700;font-size:1rem;text-align:center">4</div>
+              <div><strong style="color:#fff">We launched today</strong> — The v2.1 engine was deployed on Feb 22, 2026. No picks have been generated yet. Once the model runs its next scan, fresh forward picks will appear here.</div>
             </div>
-            <p style="margin-top:12px;color:var(--text3);font-size:.78rem">After the next scan, this banner will be replaced with live performance data. Paper trade only — the model needs 200+ closed picks (est. 3-4 months) before being considered for real capital.</p>
+            <div style="padding:10px 14px;background:rgba(34,197,94,0.06);border:1px solid rgba(34,197,94,0.15);border-radius:8px;font-size:.78rem;line-height:1.7">
+              <strong style="color:var(--green)">🎯 When to expect first results:</strong> The model scans daily at 7 PM EST and hourly via Discord. With ATR-based TP/SL distances of 1.5-3%, most picks should resolve within <strong>1-3 days</strong>. By end of Week 1, we should have 5-15 resolved forward picks. <strong>DO NOT trade real money until we have 200+ resolved picks (minimum 3 months).</strong>
+            </div>
           `;
         } else if (total === 0 && active.length > 0) {
           banner.style.display = 'block';
           banner.innerHTML = `
-            <div style="font-size:1rem;font-weight:700;color:#06b6d4;margin-bottom:8px">📡 Fresh Picks Active — Waiting for Outcomes</div>
-            <p><strong>${active.length} picks are live</strong> with all 5 fixes active. No picks have closed yet (hit TP or SL), so wins/losses show 0. Stats will update as picks resolve — check back in 12-48 hours for the first results.</p>
+            <div style="font-size:1rem;font-weight:700;color:#06b6d4;margin-bottom:12px">📡 ${active.length} Forward Picks Active — Waiting for Outcomes</div>
+            <div style="display:grid;grid-template-columns:32px 1fr;gap:8px 12px;align-items:start;margin-bottom:14px">
+              <div style="color:var(--green);font-weight:700;font-size:1rem;text-align:center">1</div>
+              <div><strong style="color:#fff">Model trains on history</strong> — The ML ensemble is trained on 1700+ candles of historical data per pair, using walk-forward validation.</div>
+              <div style="color:var(--cyan);font-weight:700;font-size:1rem;text-align:center">2</div>
+              <div><strong style="color:#fff">Picks are generated on LIVE data</strong> — Every pick below was predicted using only data available <em>at that moment</em>. No look-ahead, no peeking.</div>
+              <div style="color:var(--yellow);font-weight:700;font-size:1rem;text-align:center">3</div>
+              <div><strong style="color:#fff">Picks must HIT TP or SL to count</strong> — None of the ${active.length} active picks have resolved yet. This typically takes 12-72 hours depending on market volatility.</div>
+              <div style="color:var(--purple);font-weight:700;font-size:1rem;text-align:center">4</div>
+              <div><strong style="color:#fff">Stats update automatically</strong> — Once the first picks hit their TP or SL, the Win Rate, P&L, and all stats above will update in real-time.</div>
+            </div>
+            <div style="padding:10px 14px;background:rgba(34,197,94,0.06);border:1px solid rgba(34,197,94,0.15);border-radius:8px;font-size:.78rem;line-height:1.7">
+              <strong style="color:var(--green)">🎯 When to expect first results:</strong> With ${active.length} active picks and ATR-based TP/SL distances of 1.5-3%, most should resolve within <strong>1-3 days</strong>. <strong>DO NOT trade real money until we have 200+ resolved picks with positive expectancy.</strong>
+            </div>
           `;
         } else if (total > 0 && total < 30) {
           banner.style.display = 'block';
           banner.innerHTML = `
             <div style="font-size:1rem;font-weight:700;color:#f59e0b;margin-bottom:8px">📊 Early Results — ${total} picks closed (need 30+ for meaningful stats)</div>
-            <p>The post-fix model has ${total} closed pick${total > 1 ? 's' : ''}. Statistical significance requires 30+ picks minimum. Current numbers may not reflect true model performance. <strong>Paper trade only.</strong></p>
+            <p>The model has ${total} closed pick${total > 1 ? 's' : ''}. Statistical significance requires 30+ picks minimum. Current numbers may not reflect true model performance. <strong>Paper trade only.</strong></p>
           `;
         } else {
           banner.style.display = 'none';

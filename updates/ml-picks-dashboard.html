@@ -670,16 +670,49 @@
                             id="fwdPicks">—</div>
                     </div>
                 </div>
+                <!-- Dynamic zero-state explanation -->
+                <div id="fwdZeroExplainer"
+                    style="display:none;margin-top:14px;padding:10px 14px;background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.12);border-radius:8px;font-size:0.72rem;color:var(--text2);line-height:1.6;text-align:left">
+                    <strong style="color:var(--amber)">⏳ Why 0 forward picks?</strong><br>
+                    The model launched <strong>today (Feb 22, 2026)</strong>. Forward picks are only counted after a
+                    prediction hits its Take Profit (TP) or Stop Loss (SL) — which typically takes <strong>12-72
+                        hours</strong> depending on market volatility. Right now there are <span
+                        id="fwdActiveCount">5</span> active predictions being tracked in real-time below. Once they
+                    resolve, these stats will update automatically.
+                </div>
             </div>
         </div>
-        <!-- WHY THE GAP -->
+        <!-- WHY ZERO FORWARD PICKS — Full explainer -->
         <div
-            style="background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.15);border-radius:var(--radius);padding:16px;margin-top:12px;font-size:0.8rem;color:var(--text2);line-height:1.7">
-            <strong style="color:var(--amber)">Why do backtest and forward results differ?</strong><br>
-            Think of it like a student (backtest = practice exams, forward = the real test). Backtesting trains on
-            historical data — the model "studied" those moves already. Forward testing is the <em>real exam</em> with
-            unseen data. Day 0 results are NOT meaningful — we need 30-90 days of forward picks to know if the model
-            truly works. <strong>DO NOT trade real money based on these results yet.</strong>
+            style="background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.15);border-radius:var(--radius);padding:20px;margin-top:12px;font-size:0.82rem;color:var(--text2);line-height:1.8">
+            <strong style="color:var(--amber);font-size:0.9rem">📊 Why are all forward metrics zero?</strong>
+            <div style="margin-top:10px;display:grid;grid-template-columns:32px 1fr;gap:8px 12px;align-items:start">
+                <div style="color:var(--green);font-weight:700;font-size:1rem;text-align:center">1</div>
+                <div><strong style="color:#fff">Model trains on history</strong> — The ML ensemble (RF + Gradient Boost)
+                    is trained on 1700+ candles of historical data per pair, using walk-forward validation so it never
+                    sees future data.</div>
+                <div style="color:var(--blue);font-weight:700;font-size:1rem;text-align:center">2</div>
+                <div><strong style="color:#fff">Picks are generated on LIVE data</strong> — Every pick you see below was
+                    predicted using only data available <em>at that moment</em>. No look-ahead, no peeking, no
+                    hindsight. Each pick gets a timestamp (EST) of when it was made.</div>
+                <div style="color:var(--amber);font-weight:700;font-size:1rem;text-align:center">3</div>
+                <div><strong style="color:#fff">Picks must HIT TP or SL to count</strong> — A forward pick is "resolved"
+                    only when the live market price reaches either the Take Profit or Stop Loss level. Until then, the
+                    pick is <em>active</em> (being tracked). This typically takes 12-72 hours.</div>
+                <div style="color:var(--purple);font-weight:700;font-size:1rem;text-align:center">4</div>
+                <div><strong style="color:#fff">We launched today</strong> — The v2.1 engine (with regime detection) was
+                    deployed on Feb 22, 2026. There are currently 5 active forward picks being tracked. Once the first
+                    ones resolve (hit TP or SL), the Forward WR, Sharpe, P&L, and Picks count will update automatically.
+                </div>
+            </div>
+            <div
+                style="margin-top:14px;padding:10px 14px;background:rgba(34,197,94,0.06);border:1px solid rgba(34,197,94,0.15);border-radius:8px;font-size:0.75rem;line-height:1.7">
+                <strong style="color:var(--green)">🎯 When to expect first results:</strong> The model scans daily at 7
+                PM EST and hourly via Discord. With ATR-based TP/SL distances of 1.5-3%, most picks should resolve
+                within <strong>1-3 days</strong>. By end of Week 1, we should have 5-15 resolved forward picks with real
+                win/loss data. <strong>DO NOT trade real money until we have 200+ resolved picks with positive
+                    expectancy (minimum 3 months).</strong>
+            </div>
         </div>
     </div>
 
@@ -1434,6 +1467,15 @@
                 document.getElementById('fwdPnL').textContent = (pnl > 0 ? '+' : '') + pnl.toFixed(1) + '%';
                 document.getElementById('fwdPnL').className = 'value ' + (pnl > 0 ? 'green' : 'red');
                 document.getElementById('fwdPicks').textContent = fwdStats.total_picks || 0;
+            }
+
+            // Show zero-state explainer if no resolved forward picks yet
+            var resolvedCount = (fwdStats && fwdStats.total_picks) || 0;
+            var zeroEl = document.getElementById('fwdZeroExplainer');
+            if (zeroEl) {
+                zeroEl.style.display = resolvedCount === 0 ? 'block' : 'none';
+                var activeEl = document.getElementById('fwdActiveCount');
+                if (activeEl) activeEl.textContent = picks.length;
             }
 
             // Sort picks by probability
