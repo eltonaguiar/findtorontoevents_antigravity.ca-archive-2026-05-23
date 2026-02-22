@@ -1,0 +1,335 @@
+name: World-Class Crypto Prediction Research Pipeline
+# Multi-researcher academic deep learning framework
+# Runs comprehensive research and produces production-ready models
+
+on:
+  schedule:
+    # Daily research run at 3 AM UTC
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Pipeline mode'
+        required: true
+        default: 'full'
+        type: choice
+        options:
+          - full
+          - quick
+          - train
+          - predict
+          - validate
+      researchers:
+        description: 'Comma-separated researcher IDs (leave empty for all active)'
+        required: false
+        type: string
+      questions:
+        description: 'Comma-separated question IDs (optional)'
+        required: false
+        type: string
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    timeout-minutes: 180  # 3 hours max
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0  # Full history for versioning
+    
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+        cache: 'pip'
+    
+    - name: Install system dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y \
+          build-essential \
+          cmake \
+          libssl-dev \
+          libffi-dev \
+          python3-dev \
+          git \
+          curl
+    
+    - name: Install Python dependencies
+      run: |
+        pip install --upgrade pip setuptools wheel
+        
+        # Core ML stack
+        pip install numpy pandas scikit-learn joblib scipy pyarrow
+        
+        # Deep learning
+        pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+        
+        # Gradient boosting
+        pip install xgboost lightgbm catboost
+        
+        # Optional dependencies
+        pip install shap featuretools  # Feature engineering
+        # torch-geometric requires special install, skip for now
+        
+        # Project dependencies
+        pip install -e ml_crypto_predictor
+        pip install -e crypto_gainer_ml
+        
+        # Verify installation
+        python -c "import torch; print(f'PyTorch: {torch.__version__}')"
+        python -c "import xgboost; print(f'XGBoost: {xgboost.__version__}')"
+    
+    - name: Create data directories
+      run: |
+        mkdir -p ml_crypto_predictor/data/klines
+        mkdir -p ml_crypto_predictor/models
+        mkdir -p ml_crypto_predictor/results
+        mkdir -p ml_crypto_predictor/results/research
+        mkdir -p ml_crypto_predictor/results/research/coordinator
+        mkdir -p updates/data
+    
+    - name: Determine run configuration
+      id: config
+      run: |
+        if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          MODE="${{ github.event.inputs.mode }}"
+          RESEARCHERS="${{ github.event.inputs.researchers }}"
+          QUESTIONS="${{ github.event.inputs.questions }}"
+        else
+          # Scheduled run: full pipeline
+          MODE="full"
+          RESEARCHERS=""
+          QUESTIONS=""
+        fi
+        
+        echo "mode=$MODE" >> $GITHUB_OUTPUT
+        echo "researchers=$RESEARCHERS" >> $GITHUB_OUTPUT
+        echo "questions=$QUESTIONS" >> $GITHUB_OUTPUT
+        
+        echo "Running in $MODE mode"
+        if [ -n "$RESEARCHERS" ]; then
+          echo "Researchers: $RESEARCHERS"
+        fi
+        if [ -n "$QUESTIONS" ]; then
+          echo "Questions: $QUESTIONS"
+        fi
+    
+    - name: Run research pipeline
+      env:
+        PYTHONPATH: ${{ github.workspace }}
+        OMP_NUM_THREADS: 2
+        MKL_NUM_THREADS: 2
+      run: |
+        cd ${{ github.workspace }}
+        
+        # Build command
+        CMD="python -m ml_crypto_predictor.researchers.run_research"
+        
+        MODE="${{ steps.config.outputs.mode }}"
+        case $MODE in
+          full)
+            CMD="$CMD --all"
+            ;;
+          quick)
+            CMD="$CMD --all --quick"
+            ;;
+          train)
+            CMD="$CMD --researchers sequence_models,transformers,ensemble"
+            ;;
+          predict)
+            CMD="$CMD --researchers ensemble,regime_detection,feature_engineering"
+            ;;
+          validate)
+            CMD="$CMD --questions seq_001,trf_001,ens_001,reg_001,feat_001"
+            ;;
+        esac
+        
+        # Add specific researchers if provided
+        if [ -n "${{ steps.config.outputs.researchers }}" ]; then
+          CMD="$CMD --researchers ${{ steps.config.outputs.researchers }}"
+        fi
+        
+        # Add specific questions if provided
+        if [ -n "${{ steps.config.outputs.questions }}" ]; then
+          CMD="$CMD --questions ${{ steps.config.outputs.questions }}"
+        fi
+        
+        echo "Executing: $CMD"
+        eval $CMD
+        
+        # Capture exit code
+        EXIT_CODE=$?
+        if [ $EXIT_CODE -ne 0 ]; then
+          echo "Research pipeline failed with exit code $EXIT_CODE"
+          exit $EXIT_CODE
+        fi
+    
+    - name: Validate results
+      run: |
+        echo "Validating research results..."
+        
+        # Check that results directory exists and has files
+        if [ ! -d "ml_crypto_predictor/results/research" ]; then
+          echo "ERROR: Results directory not found"
+          exit 1
+        fi
+        
+        RESULT_COUNT=$(find ml_crypto_predictor/results/research -name "*.json" | wc -l)
+        echo "Found $RESULT_COUNT result files"
+        
+        if [ $RESULT_COUNT -lt 1 ]; then
+          echo "ERROR: No result files found"
+          exit 1
+        fi
+        
+        # Check synthesis report
+        if [ -f "ml_crypto_predictor/results/research/coordinator/synthesis_report.json" ]; then
+          echo "✓ Synthesis report generated"
+          
+          # Extract key metrics
+          python -c "
+          import json
+          with open('ml_crypto_predictor/results/research/coordinator/synthesis_report.json') as f:
+            report = json.load(f)
+          print(f\"  Total questions: {report['total_questions']}\")
+          print(f\"  Completed: {report['completed']}\")
+          print(f\"  Researchers: {len(report['researchers'])}\")
+          "
+        else
+          echo "WARNING: No synthesis report found"
+        fi
+        
+        echo "✓ Validation passed"
+    
+    - name: Generate production model package
+      run: |
+        echo "Packaging best models for production..."
+        
+        # Create production models directory
+        mkdir -p production_models
+        
+        # Copy best models from each researcher
+        # (In full implementation, would select based on validation metrics)
+        
+        # For now, just copy the latest models
+        find ml_crypto_predictor/models -name "*.joblib" -type f | head -20 | while read model; do
+          echo "  Including: $(basename $model)"
+          cp "$model" production_models/ 2>/dev/null || true
+        done
+        
+        # Create model manifest
+        echo "{\"models\": [" > production_models/manifest.json
+        find production_models -name "*.joblib" -type f | head -20 | while read model; do
+          size=$(stat -c%s "$model" 2>/dev/null || stat -f%z "$model")
+          name=$(basename "$model")
+          echo "  {\"name\": \"$name\", \"size\": $size, \"path\": \"$model\"}," >> production_models/manifest.json
+        done
+        # Remove trailing comma and close array
+        sed -i '$ s/,$//' production_models/manifest.json 2>/dev/null || true
+        echo "]}" >> production_models/manifest.json
+        
+        echo "✓ Production package created"
+    
+    - name: Update dashboard data
+      run: |
+        echo "Updating dashboard with research results..."
+        
+        # Copy synthesis report to dashboard
+        if [ -f "ml_crypto_predictor/results/research/coordinator/synthesis_report.json" ]; then
+          cp ml_crypto_predictor/results/research/coordinator/synthesis_report.json \
+            updates/data/research_synthesis.json
+        fi
+        
+        # Copy program state
+        if [ -f "ml_crypto_predictor/results/research/coordinator/program_state.json" ]; then
+          cp ml_crypto_predictor/results/research/coordinator/program_state.json \
+            updates/data/research_program_state.json
+        fi
+        
+        # Copy knowledge base
+        if [ -f "ml_crypto_predictor/results/research/knowledge_base.json" ]; then
+          cp ml_crypto_predictor/results/research/knowledge_base.json \
+            updates/data/research_knowledge_base.json
+        fi
+        
+        echo "✓ Dashboard data updated"
+    
+    - name: Commit and push results
+      run: |
+        git config user.name "Antigravity Research Bot"
+        git config user.email "research-bot@findtorontoevents.ca"
+        
+        git add -A ml_crypto_predictor/results/research/ \
+                ml_crypto_predictor/models/ \
+                production_models/ \
+                updates/data/research_*.json \
+                || true
+        
+        # Check if there are changes
+        if git diff --staged --quiet; then
+          echo "No changes to commit"
+        else
+          TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
+          MODE="${{ steps.config.outputs.mode }}"
+          
+          git commit -m "Research pipeline [$MODE]: $TIMESTAMP"
+          
+          # Push with retry
+          for i in 1 2 3; do
+            git push && break || sleep 5
+          done
+        fi
+    
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: research-results-${{ github.run_number }}
+        path: |
+          ml_crypto_predictor/results/research/
+          production_models/
+          updates/data/research_*.json
+        retention-days: 30
+    
+    - name: Generate summary report
+      run: |
+        echo "## Research Pipeline Summary" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "**Mode:** ${{ steps.config.outputs.mode }}" >> $GITHUB_STEP_SUMMARY
+        echo "**Run ID:** ${{ github.run_id }}" >> $GITHUB_STEP_SUMMARY
+        echo "**Started:** $(date -u '+%Y-%m-%d %H:%M UTC')" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        
+        if [ -f "ml_crypto_predictor/results/research/coordinator/synthesis_report.json" ]; then
+          echo "### Results Overview" >> $GITHUB_STEP_SUMMARY
+          python -c "
+          import json
+          with open('ml_crypto_predictor/results/research/coordinator/synthesis_report.json') as f:
+            report = json.load(f)
+          print(f\"- Total questions: {report['total_questions']}\")
+          print(f\"- Completed: {report['completed']}\")
+          print(f\"- Success rate: {report['completed']/report['total_questions']*100:.1f}%\")
+          print(f\"- Researchers: {len(report['researchers'])}\")
+          print('')
+          print('By researcher:')
+          for rid, info in report['findings_by_researcher'].items():
+            print(f\"  - {info['name']}: {info['completed']} questions, avg confidence={info['avg_confidence']:.1%}\")
+          \" >> $GITHUB_STEP_SUMMARY
+        fi
+        
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "**Artifacts:**" >> $GITHUB_STEP_SUMMARY
+        echo "- Research results: `ml_crypto_predictor/results/research/`" >> $GITHUB_STEP_SUMMARY
+        echo "- Production models: `production_models/`" >> $GITHUB_STEP_SUMMARY
+        echo "- Dashboard data: `updates/data/research_*.json`" >> $GITHUB_STEP_SUMMARY
+    
+    - name: Notification (on failure)
+      if: failure()
+      run: |
+        echo "::error::Research pipeline failed! Check the logs for details."
+        # Could add Slack/Discord notification here

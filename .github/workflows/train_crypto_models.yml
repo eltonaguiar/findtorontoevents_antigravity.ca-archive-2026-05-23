@@ -1,0 +1,55 @@
+name: Train Crypto ML Models
+
+on:
+  schedule:
+    - cron: '0 0 * * *'  # Daily at midnight
+  workflow_dispatch:
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.10'
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install tensorflow pandas numpy scikit-learn optuna ccxt ta sqlite3
+    
+    - name: Fetch and populate DB
+      run: python ml_crypto_predictor/fetch_and_populate_db.py
+    
+    - name: Train base models
+      run: python ml_crypto_predictor/train_base_models.py
+    
+    - name: Train scalping models
+      run: python ml_crypto_predictor/train_scalping_models.py
+    
+    - name: Train swing models
+      run: python ml_crypto_predictor/train_swing_models.py
+    
+    - name: Optimize TP/SL
+      run: python ml_crypto_predictor/optimize_tp_sl.py
+    
+    - name: Commit updated models and DB
+      run: |
+        git config --global user.name 'GitHub Action'
+        git config --global user.email 'action@github.com'
+        git add ml_crypto_predictor/models/* ml_crypto_predictor/optim/* crypto_data.db
+        git commit -m "Updated models and DB from scheduled training" || echo "No changes to commit"
+        git push
+    
+    - name: Run backtest
+      run: python ml_crypto_predictor/backtest_ml.py > backtest_results/latest.txt
+    
+    - name: Upload backtest results
+      uses: actions/upload-artifact@v4
+      with:
+        name: backtest-results
+        path: backtest_results/latest.txt
