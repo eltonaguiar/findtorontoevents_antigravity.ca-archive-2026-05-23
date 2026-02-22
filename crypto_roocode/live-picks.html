@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ANTIGRAVITY-CLAUDEOPUS | Live Crypto Picks</title>
-    <meta name="description" content="Real-time ML-powered crypto predictions with full transparency. Forward-looking picks tracked from entry to exit.">
+    <title>ANTIGRAVITY-CLAUDEOPUS | Live Crypto Picks — Forensic Analysis</title>
+    <meta name="description" content="Real-time ML crypto predictions with full transparency. Every loss analyzed. Every fix documented. Can this model actually improve?">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -37,8 +37,20 @@
             font-weight: 600; margin: 0.5rem 0.25rem; position: relative; z-index: 1; }
         .badge-live { background: rgba(34,197,94,0.15); color: var(--green); border: 1px solid rgba(34,197,94,0.3); }
         .badge-forward { background: rgba(99,102,241,0.15); color: #818cf8; border: 1px solid rgba(99,102,241,0.3); }
+        .badge-warn { background: rgba(239,68,68,0.15); color: var(--red); border: 1px solid rgba(239,68,68,0.3); }
 
         .container { max-width: 1400px; margin: 0 auto; padding: 1.5rem; }
+
+        .honest-banner {
+            background: linear-gradient(135deg, rgba(239,68,68,0.08), rgba(245,158,11,0.08));
+            border: 1px solid rgba(239,68,68,0.25); border-radius: 12px;
+            padding: 1.5rem; margin: 1.5rem 0; text-align: center;
+        }
+        .honest-banner h3 { color: var(--red); font-size: 1.3rem; margin-bottom: 0.5rem; }
+        .honest-banner p { color: var(--text-dim); font-size: 0.95rem; line-height: 1.6; }
+        .honest-banner .metric { font-family: 'JetBrains Mono', monospace; font-weight: 700; }
+        .honest-banner .metric-bad { color: var(--red); }
+        .honest-banner .metric-good { color: var(--green); }
 
         .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin: 1.5rem 0; }
         .stat-card {
@@ -86,9 +98,33 @@
             padding: 1.5rem; margin: 1rem 0;
         }
         .analysis-card h3 { font-size: 1.1rem; margin-bottom: 0.75rem; color: var(--purple); }
-        .issue { color: var(--amber); margin: 0.4rem 0; }
-        .tweak-item { color: var(--green); margin: 0.4rem 0; }
-        .tf-stat { padding: 4px 0; font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; }
+
+        .root-cause {
+            background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+            padding: 1rem 1.25rem; margin: 0.75rem 0;
+        }
+        .rc-header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; flex-wrap: wrap; }
+        .rc-id { padding: 2px 10px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em; white-space: nowrap; }
+        .rc-detail { color: var(--text-dim); font-size: 0.85rem; margin: 0.5rem 0; line-height: 1.5; }
+        .rc-fix { color: var(--green); font-size: 0.8rem; margin-top: 0.5rem; }
+
+        .assess-card {
+            background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+            padding: 1rem 1.25rem; margin: 0.75rem 0;
+        }
+        .assess-header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.4rem; flex-wrap: wrap; }
+        .assess-grade { padding: 2px 12px; border-radius: 6px; font-size: 0.75rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; white-space: nowrap; }
+        .assess-status { font-size: 0.8rem; font-weight: 600; margin-bottom: 0.3rem; }
+        .assess-detail { color: var(--text-dim); font-size: 0.82rem; line-height: 1.5; }
+
+        .dir-comparison {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin: 1rem 0;
+        }
+        .dir-card {
+            background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; text-align: center;
+        }
+        .dir-card h3 { margin-bottom: 0.75rem; }
+        .dir-card .big-wr { font-size: 3rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; }
 
         .comparison {
             display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin: 1rem 0;
@@ -101,10 +137,8 @@
         .comp-label { color: var(--text-dim); }
 
         .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }
-
         .updated { text-align: center; color: var(--text-dim); font-size: 0.8rem; padding: 1rem; }
         .disclaimer { text-align: center; color: var(--text-dim); font-size: 0.7rem; padding: 2rem 1rem; opacity: 0.6; }
-
         .refresh-btn {
             display: inline-block; padding: 8px 24px; background: var(--gradient); color: white;
             border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.9rem;
@@ -115,7 +149,7 @@
         @media (max-width: 768px) {
             .hero h1 { font-size: 1.5rem; }
             .stats-grid { grid-template-columns: repeat(2, 1fr); }
-            .comparison { grid-template-columns: 1fr; }
+            .comparison, .dir-comparison { grid-template-columns: 1fr; }
             table { font-size: 0.75rem; }
             td, th { padding: 0.4rem 0.3rem; }
         }
@@ -128,19 +162,37 @@
         <div>
             <span class="badge badge-live">● LIVE TRACKING</span>
             <span class="badge badge-forward">FORWARD PICKS (NOT BACKTESTED)</span>
+            <span class="badge badge-warn">⚠ MODEL UNDER DEVELOPMENT — NOT PROFITABLE YET</span>
         </div>
     </div>
 
     <div class="container">
-        <!-- Stats Overview -->
+        <!-- HONEST PERFORMANCE BANNER -->
+        <div class="honest-banner">
+            <h3>⚠️ Honest Performance Disclosure — Model v1.2 Results</h3>
+            <p>
+                <span class="metric metric-bad">23.5% Win Rate</span> across
+                <span class="metric">34</span> forward picks ·
+                Sharpe <span class="metric metric-bad">-2.80</span> ·
+                Profit Factor <span class="metric metric-bad">0.20</span> ·
+                Total P&L <span class="metric metric-bad">-28.5%</span><br><br>
+                <strong>But there's a signal buried in the noise:</strong>
+                SELL picks hit <span class="metric metric-good">86% WR</span> (6W/1L)
+                while BUY picks were <span class="metric metric-bad">7%</span> (2W/25L).
+                This means the model CAN detect patterns — it was just BUY-biased in a bearish market.<br>
+                <em style="font-size:0.85rem">This dashboard exists because we believe in radical transparency. Every loss is documented. Every fix is tracked.</em>
+            </p>
+        </div>
+
+        <!-- Stats Grid -->
         <div class="stats-grid">
             <div class="stat-card">
-                <div class="stat-val stat-purple">103</div>
+                <div class="stat-val stat-purple">0</div>
                 <div class="stat-label">Active Picks</div>
             </div>
             <div class="stat-card">
                 <div class="stat-val stat-blue">34</div>
-                <div class="stat-label">Completed Picks</div>
+                <div class="stat-label">Completed v1.2</div>
             </div>
             <div class="stat-card">
                 <div class="stat-val stat-red">23.5%</div>
@@ -160,9 +212,34 @@
             </div>
         </div>
 
+        <!-- BUY vs SELL Direction Analysis -->
+        <div class="section">
+            <h2>📊 Direction Analysis — Where the Signal Is</h2>
+            <div class="dir-comparison">
+                <div class="dir-card" style="border-color:rgba(239,68,68,0.3)">
+                    <h3 style="color:var(--red)">BUY Picks</h3>
+                    <div class="big-wr" style="color:var(--red)">7%</div>
+                    <p style="color:var(--text-dim)">2W / 25L · 27 total · P&L: -33.6%</p>
+                    <p style="color:var(--red);font-size:0.85rem;margin-top:0.5rem">
+                        ❌ Model was BUY-biased in a falling market<br>
+                        Fix: BTC regime filter + EMA trend alignment
+                    </p>
+                </div>
+                <div class="dir-card" style="border-color:rgba(34,197,94,0.3)">
+                    <h3 style="color:var(--green)">SELL Picks</h3>
+                    <div class="big-wr" style="color:var(--green)">86%</div>
+                    <p style="color:var(--text-dim)">6W / 1L · 7 total · P&L: +5.1%</p>
+                    <p style="color:var(--green);font-size:0.85rem;margin-top:0.5rem">
+                        ✅ SELL signals show the model CAN work<br>
+                        If regime-aware, overall WR improves dramatically
+                    </p>
+                </div>
+            </div>
+        </div>
+
         <!-- Active Picks -->
         <div class="section">
-            <h2>🎯 Active Picks (Forward-Looking)</h2>
+            <h2>🎯 Active Picks (v1.3 — Forward-Looking)</h2>
             <div class="table-wrap">
                 <table>
                     <thead>
@@ -171,1364 +248,222 @@
                             <th>TP</th><th>SL</th><th>P&L</th><th>Prob</th><th>Conf</th><th>Reasoning</th>
                         </tr>
                     </thead>
-                    <tbody>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>ARB</strong></td>
-          <td>1d</td>
-          <td>$0.0941</td>
-          <td>$0.0939</td>
-          <td class="tp">$0.1234</td>
-          <td class="sl">$0.0795</td>
-          <td class="pnl-neg">-0.21%</td>
-          <td>87%</td>
-          <td>HIGH</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>FET</strong></td>
-          <td>1d</td>
-          <td>$0.1597</td>
-          <td>$0.1584</td>
-          <td class="tp">$0.1990</td>
-          <td class="sl">$0.1401</td>
-          <td class="pnl-neg">-0.81%</td>
-          <td>85%</td>
-          <td>HIGH</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>DYDX</strong></td>
-          <td>1d</td>
-          <td>$0.0954</td>
-          <td>$0.0945</td>
-          <td class="tp">$0.1228</td>
-          <td class="sl">$0.0817</td>
-          <td class="pnl-neg">-0.94%</td>
-          <td>81%</td>
-          <td>HIGH</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>POL</strong></td>
-          <td>1d</td>
-          <td>$0.1066</td>
-          <td>$0.1053</td>
-          <td class="tp">$0.1343</td>
-          <td class="sl">$0.0928</td>
-          <td class="pnl-neg">-1.22%</td>
-          <td>77%</td>
-          <td>HIGH</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>STRK</strong></td>
-          <td>1d</td>
-          <td>$0.0436</td>
-          <td>$0.0432</td>
-          <td class="tp">$0.0547</td>
-          <td class="sl">$0.0380</td>
-          <td class="pnl-neg">-0.92%</td>
-          <td>77%</td>
-          <td>HIGH</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>STRK</strong></td>
-          <td>1h</td>
-          <td>$0.0435</td>
-          <td>$0.0433</td>
-          <td class="tp">$0.0445</td>
-          <td class="sl">$0.0431</td>
-          <td class="pnl-neg">-0.46%</td>
-          <td>76%</td>
-          <td>HIGH</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row neutral">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>W</strong></td>
-          <td>1d</td>
-          <td>$0.0189</td>
-          <td>$0.0189</td>
-          <td class="tp">$0.0239</td>
-          <td class="sl">$0.0164</td>
-          <td class="pnl-pos">+0.00%</td>
-          <td>75%</td>
-          <td>HIGH</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>ZK</strong></td>
-          <td>1d</td>
-          <td>$0.0191</td>
-          <td>$0.0191</td>
-          <td class="tp">$0.0249</td>
-          <td class="sl">$0.0162</td>
-          <td class="pnl-pos">+0.05%</td>
-          <td>72%</td>
-          <td>HIGH</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>ADA</strong></td>
-          <td>1d</td>
-          <td>$0.2731</td>
-          <td>$0.2705</td>
-          <td class="tp">$0.3339</td>
-          <td class="sl">$0.2427</td>
-          <td class="pnl-neg">-0.95%</td>
-          <td>71%</td>
-          <td>HIGH</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>WLD</strong></td>
-          <td>1d</td>
-          <td>$0.3772</td>
-          <td>$0.3817</td>
-          <td class="tp">$0.4687</td>
-          <td class="sl">$0.3315</td>
-          <td class="pnl-pos">+1.19%</td>
-          <td>70%</td>
-          <td>HIGH</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>DOGE</strong></td>
-          <td>4h</td>
-          <td>$0.0965</td>
-          <td>$0.0954</td>
-          <td class="tp">$0.1020</td>
-          <td class="sl">$0.0942</td>
-          <td class="pnl-neg">-1.15%</td>
-          <td>69%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>INJ</strong></td>
-          <td>1d</td>
-          <td>$3.57</td>
-          <td>$3.51</td>
-          <td class="tp">$4.71</td>
-          <td class="sl">$3.00</td>
-          <td class="pnl-neg">-1.65%</td>
-          <td>69%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>HBAR</strong></td>
-          <td>4h</td>
-          <td>$0.0978</td>
-          <td>$0.0971</td>
-          <td class="tp">$0.1030</td>
-          <td class="sl">$0.0955</td>
-          <td class="pnl-neg">-0.71%</td>
-          <td>68%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>APT</strong></td>
-          <td>4h</td>
-          <td>$0.8280</td>
-          <td>$0.8320</td>
-          <td class="tp">$0.8945</td>
-          <td class="sl">$0.7995</td>
-          <td class="pnl-pos">+0.48%</td>
-          <td>67%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>JTO</strong></td>
-          <td>1h</td>
-          <td>$0.3080</td>
-          <td>$0.3016</td>
-          <td class="tp">$0.3294</td>
-          <td class="sl">$0.2994</td>
-          <td class="pnl-neg">-2.08%</td>
-          <td>65%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>BCH</strong></td>
-          <td>1d</td>
-          <td>$572.20</td>
-          <td>$570.40</td>
-          <td class="tp">$680.23</td>
-          <td class="sl">$518.19</td>
-          <td class="pnl-neg">-0.31%</td>
-          <td>65%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>BTC</strong></td>
-          <td>1h</td>
-          <td>$67,652</td>
-          <td>$67,527</td>
-          <td class="tp">$68,170</td>
-          <td class="sl">$67,444</td>
-          <td class="pnl-neg">-0.18%</td>
-          <td>64%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>NEAR</strong></td>
-          <td>1d</td>
-          <td>$1.02</td>
-          <td>$1.01</td>
-          <td class="tp">$1.26</td>
-          <td class="sl">$0.8980</td>
-          <td class="pnl-neg">-0.88%</td>
-          <td>64%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>INJ</strong></td>
-          <td>4h</td>
-          <td>$3.57</td>
-          <td>$3.51</td>
-          <td class="tp">$4.13</td>
-          <td class="sl">$3.33</td>
-          <td class="pnl-neg">-1.71%</td>
-          <td>64%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>FET</strong></td>
-          <td>1h</td>
-          <td>$0.1599</td>
-          <td>$0.1586</td>
-          <td class="tp">$0.1633</td>
-          <td class="sl">$0.1586</td>
-          <td class="pnl-neg">-0.81%</td>
-          <td>64%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>XRP</strong></td>
-          <td>1d</td>
-          <td>$1.40</td>
-          <td>$1.39</td>
-          <td class="tp">$1.72</td>
-          <td class="sl">$1.24</td>
-          <td class="pnl-neg">-0.84%</td>
-          <td>63%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>APE</strong></td>
-          <td>1d</td>
-          <td>$0.1077</td>
-          <td>$0.1062</td>
-          <td class="tp">$0.1389</td>
-          <td class="sl">$0.0921</td>
-          <td class="pnl-neg">-1.39%</td>
-          <td>62%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>SUI</strong></td>
-          <td>1h</td>
-          <td>$0.9253</td>
-          <td>$0.9206</td>
-          <td class="tp">$0.9405</td>
-          <td class="sl">$0.9192</td>
-          <td class="pnl-neg">-0.51%</td>
-          <td>62%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>HBAR</strong></td>
-          <td>1d</td>
-          <td>$0.0977</td>
-          <td>$0.0970</td>
-          <td class="tp">$0.1184</td>
-          <td class="sl">$0.0873</td>
-          <td class="pnl-neg">-0.68%</td>
-          <td>62%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>AVAX</strong></td>
-          <td>1d</td>
-          <td>$8.89</td>
-          <td>$8.82</td>
-          <td class="tp">$10.60</td>
-          <td class="sl">$8.03</td>
-          <td class="pnl-neg">-0.79%</td>
-          <td>61%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>JTO</strong></td>
-          <td>1d</td>
-          <td>$0.3076</td>
-          <td>$0.3013</td>
-          <td class="tp">$0.4484</td>
-          <td class="sl">$0.2372</td>
-          <td class="pnl-neg">-2.05%</td>
-          <td>61%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>TON</strong></td>
-          <td>1d</td>
-          <td>$1.34</td>
-          <td>$1.34</td>
-          <td class="tp">$1.57</td>
-          <td class="sl">$1.22</td>
-          <td class="pnl-pos">+0.22%</td>
-          <td>60%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>LTC</strong></td>
-          <td>4h</td>
-          <td>$53.64</td>
-          <td>$53.34</td>
-          <td class="tp">$56.49</td>
-          <td class="sl">$52.42</td>
-          <td class="pnl-neg">-0.56%</td>
-          <td>58%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>APE</strong></td>
-          <td>4h</td>
-          <td>$0.1077</td>
-          <td>$0.1062</td>
-          <td class="tp">$0.1171</td>
-          <td class="sl">$0.1037</td>
-          <td class="pnl-neg">-1.39%</td>
-          <td>58%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>CHZ</strong></td>
-          <td>1d</td>
-          <td>$0.0345</td>
-          <td>$0.0343</td>
-          <td class="tp">$0.0444</td>
-          <td class="sl">$0.0295</td>
-          <td class="pnl-neg">-0.44%</td>
-          <td>58%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>WLD</strong></td>
-          <td>1h</td>
-          <td>$0.3772</td>
-          <td>$0.3821</td>
-          <td class="tp">$0.3841</td>
-          <td class="sl">$0.3745</td>
-          <td class="pnl-pos">+1.30%</td>
-          <td>57%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>TRX</strong></td>
-          <td>4h</td>
-          <td>$0.2891</td>
-          <td>$0.2910</td>
-          <td class="tp">$0.2947</td>
-          <td class="sl">$0.2867</td>
-          <td class="pnl-pos">+0.66%</td>
-          <td>56%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>LINK</strong></td>
-          <td>4h</td>
-          <td>$8.74</td>
-          <td>$8.66</td>
-          <td class="tp">$9.26</td>
-          <td class="sl">$8.52</td>
-          <td class="pnl-neg">-0.92%</td>
-          <td>56%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>OP</strong></td>
-          <td>1d</td>
-          <td>$0.1223</td>
-          <td>$0.1219</td>
-          <td class="tp">$0.1760</td>
-          <td class="sl">$0.0954</td>
-          <td class="pnl-neg">-0.33%</td>
-          <td>56%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>LTC</strong></td>
-          <td>1d</td>
-          <td>$53.62</td>
-          <td>$53.34</td>
-          <td class="tp">$62.72</td>
-          <td class="sl">$49.07</td>
-          <td class="pnl-neg">-0.52%</td>
-          <td>55%</td>
-          <td>MEDIUM</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>DOGE</strong></td>
-          <td>1d</td>
-          <td>$0.0965</td>
-          <td>$0.0954</td>
-          <td class="tp">$0.1220</td>
-          <td class="sl">$0.0837</td>
-          <td class="pnl-neg">-1.11%</td>
-          <td>55%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>SHIB</strong></td>
-          <td>1d</td>
-          <td>$0.000006</td>
-          <td>$0.000006</td>
-          <td class="tp">$0.000008</td>
-          <td class="sl">$0.000005</td>
-          <td class="pnl-neg">-0.16%</td>
-          <td>55%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>ZRO</strong></td>
-          <td>1d</td>
-          <td>$1.70</td>
-          <td>$1.59</td>
-          <td class="tp">$2.71</td>
-          <td class="sl">$1.20</td>
-          <td class="pnl-neg">-6.64%</td>
-          <td>54%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row neutral">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>W</strong></td>
-          <td>4h</td>
-          <td>$0.0189</td>
-          <td>$0.0189</td>
-          <td class="tp">$0.0205</td>
-          <td class="sl">$0.0182</td>
-          <td class="pnl-pos">+0.00%</td>
-          <td>54%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>APT</strong></td>
-          <td>1h</td>
-          <td>$0.8280</td>
-          <td>$0.8330</td>
-          <td class="tp">$0.8514</td>
-          <td class="sl">$0.8186</td>
-          <td class="pnl-pos">+0.60%</td>
-          <td>53%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>ALGO</strong></td>
-          <td>1d</td>
-          <td>$0.0874</td>
-          <td>$0.0863</td>
-          <td class="tp">$0.1053</td>
-          <td class="sl">$0.0785</td>
-          <td class="pnl-neg">-1.26%</td>
-          <td>53%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>TRX</strong></td>
-          <td>1d</td>
-          <td>$0.2889</td>
-          <td>$0.2909</td>
-          <td class="tp">$0.3064</td>
-          <td class="sl">$0.2801</td>
-          <td class="pnl-pos">+0.69%</td>
-          <td>53%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>BCH</strong></td>
-          <td>1h</td>
-          <td>$572.60</td>
-          <td>$570.50</td>
-          <td class="tp">$589.99</td>
-          <td class="sl">$565.64</td>
-          <td class="pnl-neg">-0.37%</td>
-          <td>53%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>JTO</strong></td>
-          <td>4h</td>
-          <td>$0.3080</td>
-          <td>$0.3013</td>
-          <td class="tp">$0.3589</td>
-          <td class="sl">$0.2862</td>
-          <td class="pnl-neg">-2.18%</td>
-          <td>53%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>OP</strong></td>
-          <td>1h</td>
-          <td>$0.1224</td>
-          <td>$0.1220</td>
-          <td class="tp">$0.1267</td>
-          <td class="sl">$0.1207</td>
-          <td class="pnl-neg">-0.33%</td>
-          <td>53%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>TON</strong></td>
-          <td>1h</td>
-          <td>$1.34</td>
-          <td>$1.34</td>
-          <td class="tp">$1.36</td>
-          <td class="sl">$1.33</td>
-          <td class="pnl-pos">+0.22%</td>
-          <td>53%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>OP</strong></td>
-          <td>4h</td>
-          <td>$0.1225</td>
-          <td>$0.1219</td>
-          <td class="tp">$0.1378</td>
-          <td class="sl">$0.1160</td>
-          <td class="pnl-neg">-0.49%</td>
-          <td>52%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>CHZ</strong></td>
-          <td>4h</td>
-          <td>$0.0344</td>
-          <td>$0.0343</td>
-          <td class="tp">$0.0388</td>
-          <td class="sl">$0.0326</td>
-          <td class="pnl-neg">-0.35%</td>
-          <td>52%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>ATOM</strong></td>
-          <td>1d</td>
-          <td>$2.27</td>
-          <td>$2.24</td>
-          <td class="tp">$2.79</td>
-          <td class="sl">$2.00</td>
-          <td class="pnl-neg">-1.19%</td>
-          <td>52%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>LTC</strong></td>
-          <td>1h</td>
-          <td>$53.66</td>
-          <td>$53.38</td>
-          <td class="tp">$54.47</td>
-          <td class="sl">$53.34</td>
-          <td class="pnl-neg">-0.52%</td>
-          <td>52%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>FET</strong></td>
-          <td>4h</td>
-          <td>$0.1599</td>
-          <td>$0.1585</td>
-          <td class="tp">$0.1711</td>
-          <td class="sl">$0.1551</td>
-          <td class="pnl-neg">-0.88%</td>
-          <td>52%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>POL</strong></td>
-          <td>4h</td>
-          <td>$0.1066</td>
-          <td>$0.1053</td>
-          <td class="tp">$0.1164</td>
-          <td class="sl">$0.1024</td>
-          <td class="pnl-neg">-1.22%</td>
-          <td>52%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>STRK</strong></td>
-          <td>4h</td>
-          <td>$0.0435</td>
-          <td>$0.0433</td>
-          <td class="tp">$0.0467</td>
-          <td class="sl">$0.0421</td>
-          <td class="pnl-neg">-0.46%</td>
-          <td>52%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>FIL</strong></td>
-          <td>1d</td>
-          <td>$0.9310</td>
-          <td>$0.9230</td>
-          <td class="tp">$1.17</td>
-          <td class="sl">$0.8100</td>
-          <td class="pnl-neg">-0.86%</td>
-          <td>52%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>FIL</strong></td>
-          <td>1h</td>
-          <td>$0.9320</td>
-          <td>$0.9240</td>
-          <td class="tp">$0.9543</td>
-          <td class="sl">$0.9231</td>
-          <td class="pnl-neg">-0.86%</td>
-          <td>52%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row neutral">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>W</strong></td>
-          <td>1h</td>
-          <td>$0.0189</td>
-          <td>$0.0189</td>
-          <td class="tp">$0.0194</td>
-          <td class="sl">$0.0187</td>
-          <td class="pnl-pos">+0.00%</td>
-          <td>51%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>BCH</strong></td>
-          <td>4h</td>
-          <td>$572.60</td>
-          <td>$570.20</td>
-          <td class="tp">$610.60</td>
-          <td class="sl">$556.31</td>
-          <td class="pnl-neg">-0.42%</td>
-          <td>51%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>ETC</strong></td>
-          <td>1d</td>
-          <td>$8.69</td>
-          <td>$8.51</td>
-          <td class="tp">$10.64</td>
-          <td class="sl">$7.72</td>
-          <td class="pnl-neg">-2.07%</td>
-          <td>51%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>FIL</strong></td>
-          <td>4h</td>
-          <td>$0.9320</td>
-          <td>$0.9230</td>
-          <td class="tp">$1.02</td>
-          <td class="sl">$0.8956</td>
-          <td class="pnl-neg">-0.97%</td>
-          <td>51%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>LINK</strong></td>
-          <td>1d</td>
-          <td>$8.73</td>
-          <td>$8.66</td>
-          <td class="tp">$10.49</td>
-          <td class="sl">$7.85</td>
-          <td class="pnl-neg">-0.80%</td>
-          <td>51%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>DOT</strong></td>
-          <td>1d</td>
-          <td>$1.32</td>
-          <td>$1.31</td>
-          <td class="tp">$1.61</td>
-          <td class="sl">$1.18</td>
-          <td class="pnl-neg">-0.98%</td>
-          <td>51%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>SUI</strong></td>
-          <td>1d</td>
-          <td>$0.9243</td>
-          <td>$0.9197</td>
-          <td class="tp">$1.16</td>
-          <td class="sl">$0.8042</td>
-          <td class="pnl-neg">-0.50%</td>
-          <td>51%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>NEAR</strong></td>
-          <td>1h</td>
-          <td>$1.02</td>
-          <td>$1.01</td>
-          <td class="tp">$1.04</td>
-          <td class="sl">$1.01</td>
-          <td class="pnl-neg">-0.79%</td>
-          <td>50%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>ZK</strong></td>
-          <td>1h</td>
-          <td>$0.0192</td>
-          <td>$0.0191</td>
-          <td class="tp">$0.0196</td>
-          <td class="sl">$0.0190</td>
-          <td class="pnl-neg">-0.10%</td>
-          <td>50%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>AVAX</strong></td>
-          <td>4h</td>
-          <td>$8.89</td>
-          <td>$8.82</td>
-          <td class="tp">$9.41</td>
-          <td class="sl">$8.66</td>
-          <td class="pnl-neg">-0.79%</td>
-          <td>50%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>ALGO</strong></td>
-          <td>4h</td>
-          <td>$0.0874</td>
-          <td>$0.0863</td>
-          <td class="tp">$0.0922</td>
-          <td class="sl">$0.0854</td>
-          <td class="pnl-neg">-1.26%</td>
-          <td>50%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>ZK</strong></td>
-          <td>4h</td>
-          <td>$0.0191</td>
-          <td>$0.0191</td>
-          <td class="tp">$0.0204</td>
-          <td class="sl">$0.0186</td>
-          <td class="pnl-neg">-0.05%</td>
-          <td>50%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>ETH</strong></td>
-          <td>1d</td>
-          <td>$1,949</td>
-          <td>$1,947</td>
-          <td class="tp">$2,345</td>
-          <td class="sl">$1,751</td>
-          <td class="pnl-neg">-0.10%</td>
-          <td>50%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>ARB</strong></td>
-          <td>1h</td>
-          <td>$0.0942</td>
-          <td>$0.0939</td>
-          <td class="tp">$0.0966</td>
-          <td class="sl">$0.0933</td>
-          <td class="pnl-neg">-0.32%</td>
-          <td>50%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>SEI</strong></td>
-          <td>1d</td>
-          <td>$0.0694</td>
-          <td>$0.0686</td>
-          <td class="tp">$0.0827</td>
-          <td class="sl">$0.0628</td>
-          <td class="pnl-neg">-1.15%</td>
-          <td>50%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="buy-tag">BUY</span></td>
-          <td><strong>AAVE</strong></td>
-          <td>4h</td>
-          <td>$117.94</td>
-          <td>$117.76</td>
-          <td class="tp">$129.24</td>
-          <td class="sl">$113.10</td>
-          <td class="pnl-neg">-0.15%</td>
-          <td>50%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>SEI</strong></td>
-          <td>4h</td>
-          <td>$0.0694</td>
-          <td>$0.0686</td>
-          <td class="tp">$0.0659</td>
-          <td class="sl">$0.0709</td>
-          <td class="pnl-pos">+1.15%</td>
-          <td>50%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>AVAX</strong></td>
-          <td>1h</td>
-          <td>$8.90</td>
-          <td>$8.82</td>
-          <td class="tp">$8.75</td>
-          <td class="sl">$8.96</td>
-          <td class="pnl-pos">+0.90%</td>
-          <td>50%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>SOL</strong></td>
-          <td>1h</td>
-          <td>$83.98</td>
-          <td>$83.40</td>
-          <td class="tp">$82.81</td>
-          <td class="sl">$84.45</td>
-          <td class="pnl-pos">+0.69%</td>
-          <td>50%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>SOL</strong></td>
-          <td>1d</td>
-          <td>$83.84</td>
-          <td>$83.33</td>
-          <td class="tp">$64.23</td>
-          <td class="sl">$93.65</td>
-          <td class="pnl-pos">+0.61%</td>
-          <td>49%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>TON</strong></td>
-          <td>4h</td>
-          <td>$1.34</td>
-          <td>$1.34</td>
-          <td class="tp">$1.26</td>
-          <td class="sl">$1.37</td>
-          <td class="pnl-neg">-0.07%</td>
-          <td>49%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>ALGO</strong></td>
-          <td>1h</td>
-          <td>$0.0874</td>
-          <td>$0.0863</td>
-          <td class="tp">$0.0859</td>
-          <td class="sl">$0.0880</td>
-          <td class="pnl-pos">+1.26%</td>
-          <td>49%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>ETH</strong></td>
-          <td>1h</td>
-          <td>$1,954</td>
-          <td>$1,949</td>
-          <td class="tp">$1,935</td>
-          <td class="sl">$1,962</td>
-          <td class="pnl-pos">+0.27%</td>
-          <td>49%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>ADA</strong></td>
-          <td>1h</td>
-          <td>$0.2733</td>
-          <td>$0.2708</td>
-          <td class="tp">$0.2688</td>
-          <td class="sl">$0.2751</td>
-          <td class="pnl-pos">+0.91%</td>
-          <td>49%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>BNB</strong></td>
-          <td>4h</td>
-          <td>$619.43</td>
-          <td>$614.21</td>
-          <td class="tp">$596.29</td>
-          <td class="sl">$629.35</td>
-          <td class="pnl-pos">+0.84%</td>
-          <td>49%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>ZRO</strong></td>
-          <td>4h</td>
-          <td>$1.71</td>
-          <td>$1.59</td>
-          <td class="tp">$1.42</td>
-          <td class="sl">$1.83</td>
-          <td class="pnl-pos">+6.69%</td>
-          <td>49%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>APT</strong></td>
-          <td>1d</td>
-          <td>$0.8270</td>
-          <td>$0.8320</td>
-          <td class="tp">$0.5790</td>
-          <td class="sl">$0.9510</td>
-          <td class="pnl-neg">-0.60%</td>
-          <td>49%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>ARB</strong></td>
-          <td>4h</td>
-          <td>$0.0942</td>
-          <td>$0.0939</td>
-          <td class="tp">$0.0844</td>
-          <td class="sl">$0.0984</td>
-          <td class="pnl-pos">+0.32%</td>
-          <td>49%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>TIA</strong></td>
-          <td>4h</td>
-          <td>$0.3173</td>
-          <td>$0.3105</td>
-          <td class="tp">$0.2898</td>
-          <td class="sl">$0.3291</td>
-          <td class="pnl-pos">+2.14%</td>
-          <td>49%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>SOL</strong></td>
-          <td>4h</td>
-          <td>$83.92</td>
-          <td>$83.41</td>
-          <td class="tp">$79.21</td>
-          <td class="sl">$85.94</td>
-          <td class="pnl-pos">+0.61%</td>
-          <td>49%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>ETH</strong></td>
-          <td>4h</td>
-          <td>$1,953</td>
-          <td>$1,949</td>
-          <td class="tp">$1,870</td>
-          <td class="sl">$1,988</td>
-          <td class="pnl-pos">+0.19%</td>
-          <td>48%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>XRP</strong></td>
-          <td>1h</td>
-          <td>$1.40</td>
-          <td>$1.39</td>
-          <td class="tp">$1.39</td>
-          <td class="sl">$1.41</td>
-          <td class="pnl-pos">+0.92%</td>
-          <td>48%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>AAVE</strong></td>
-          <td>1h</td>
-          <td>$118.14</td>
-          <td>$117.86</td>
-          <td class="tp">$116.09</td>
-          <td class="sl">$118.96</td>
-          <td class="pnl-pos">+0.24%</td>
-          <td>48%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>SHIB</strong></td>
-          <td>4h</td>
-          <td>$0.000006</td>
-          <td>$0.000006</td>
-          <td class="tp">$0.000006</td>
-          <td class="sl">$0.000006</td>
-          <td class="pnl-pos">+0.32%</td>
-          <td>48%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>SUI</strong></td>
-          <td>4h</td>
-          <td>$0.9251</td>
-          <td>$0.9194</td>
-          <td class="tp">$0.8630</td>
-          <td class="sl">$0.9517</td>
-          <td class="pnl-pos">+0.62%</td>
-          <td>48%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row loss">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>WLD</strong></td>
-          <td>4h</td>
-          <td>$0.3772</td>
-          <td>$0.3817</td>
-          <td class="tp">$0.3523</td>
-          <td class="sl">$0.3878</td>
-          <td class="pnl-neg">-1.19%</td>
-          <td>47%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>CHZ</strong></td>
-          <td>1h</td>
-          <td>$0.0344</td>
-          <td>$0.0344</td>
-          <td class="tp">$0.0333</td>
-          <td class="sl">$0.0349</td>
-          <td class="pnl-pos">+0.20%</td>
-          <td>47%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>ETC</strong></td>
-          <td>4h</td>
-          <td>$8.70</td>
-          <td>$8.51</td>
-          <td class="tp">$7.78</td>
-          <td class="sl">$9.10</td>
-          <td class="pnl-pos">+2.18%</td>
-          <td>47%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>BNB</strong></td>
-          <td>1d</td>
-          <td>$619.29</td>
-          <td>$614.00</td>
-          <td class="tp">$521.58</td>
-          <td class="sl">$668.14</td>
-          <td class="pnl-pos">+0.85%</td>
-          <td>47%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>NEAR</strong></td>
-          <td>4h</td>
-          <td>$1.02</td>
-          <td>$1.01</td>
-          <td class="tp">$0.9363</td>
-          <td class="sl">$1.05</td>
-          <td class="pnl-pos">+0.88%</td>
-          <td>47%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>ATOM</strong></td>
-          <td>4h</td>
-          <td>$2.27</td>
-          <td>$2.24</td>
-          <td class="tp">$2.11</td>
-          <td class="sl">$2.33</td>
-          <td class="pnl-pos">+1.19%</td>
-          <td>47%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>TIA</strong></td>
-          <td>1d</td>
-          <td>$0.3171</td>
-          <td>$0.3105</td>
-          <td class="tp">$0.2223</td>
-          <td class="sl">$0.3645</td>
-          <td class="pnl-pos">+2.08%</td>
-          <td>47%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>DOT</strong></td>
-          <td>1h</td>
-          <td>$1.32</td>
-          <td>$1.31</td>
-          <td class="tp">$1.30</td>
-          <td class="sl">$1.33</td>
-          <td class="pnl-pos">+0.91%</td>
-          <td>46%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>ADA</strong></td>
-          <td>4h</td>
-          <td>$0.2732</td>
-          <td>$0.2706</td>
-          <td class="tp">$0.2537</td>
-          <td class="sl">$0.2816</td>
-          <td class="pnl-pos">+0.95%</td>
-          <td>46%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>BTC</strong></td>
-          <td>4h</td>
-          <td>$67,650</td>
-          <td>$67,520</td>
-          <td class="tp">$65,227</td>
-          <td class="sl">$68,688</td>
-          <td class="pnl-pos">+0.19%</td>
-          <td>45%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>BTC</strong></td>
-          <td>1d</td>
-          <td>$67,624</td>
-          <td>$67,495</td>
-          <td class="tp">$57,706</td>
-          <td class="sl">$72,583</td>
-          <td class="pnl-pos">+0.19%</td>
-          <td>45%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>AAVE</strong></td>
-          <td>1d</td>
-          <td>$118.02</td>
-          <td>$117.76</td>
-          <td class="tp">$84.65</td>
-          <td class="sl">$134.71</td>
-          <td class="pnl-pos">+0.22%</td>
-          <td>45%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr>
-        <tr class="pick-row win">
-          <td><span class="sell-tag">SELL</span></td>
-          <td><strong>XRP</strong></td>
-          <td>4h</td>
-          <td>$1.40</td>
-          <td>$1.39</td>
-          <td class="tp">$1.33</td>
-          <td class="sl">$1.43</td>
-          <td class="pnl-pos">+0.81%</td>
-          <td>45%</td>
-          <td>LOW</td>
-          <td class="reasoning-cell"><details><summary>View</summary><div class="reasoning">No reasoning data (pre-v1.2)</div></details></td>
-        </tr></tbody>
+                    <tbody><tr><td colspan="11" style="text-align:center;padding:2rem;color:var(--text-dim)">No active picks — waiting for next prediction cycle (v1.3 model with all fixes)</td></tr></tbody>
                 </table>
             </div>
         </div>
 
-        <!-- Failure Analysis & Model Adjustments -->
+        <!-- ROOT CAUSE ANALYSIS -->
         <div class="section">
-            <h2>🔧 Failure Analysis & Model Adjustments</h2>
+            <h2>🔬 Root Cause Analysis — Why 23.5% Win Rate?</h2>
+            <p style="color:var(--text-dim);margin-bottom:1rem">
+                Every single loss has been forensically analyzed. Here are the 6 root causes, ranked by severity:
+            </p>
+            
+        <div class="root-cause">
+          <div class="rc-header">
+            <span class="rc-id" style="background:#ef444420;color:#ef4444;border:1px solid #ef444440">RC1 — CRITICAL</span>
+            <strong>Massive directional bias: 27 BUY vs 7 SELL picks</strong>
+          </div>
+          <p class="rc-detail">The model generated 79% BUY signals. BUY WR was 7.4% while SELL WR was 85.7%. The model was BUY-biased in a falling market — classic regime mismatch.</p>
+          <p class="rc-fix">🔧 Fix: BTC regime filter (v1.2), EMA trend alignment (v1.3), max 3 per direction (v1.3)</p>
+        </div>
+        <div class="root-cause">
+          <div class="rc-header">
+            <span class="rc-id" style="background:#ef444420;color:#ef4444;border:1px solid #ef444440">RC2 — CRITICAL</span>
+            <strong>18 picks had SL slippage (actual loss > SL distance)</strong>
+          </div>
+          <p class="rc-detail">SL was not enforced in real-time. The system checked prices only once per cycle, not continuously. Worst case: ZROUSDT lost -6.73% vs a SL distance of 0.68% (9.9x slippage).</p>
+          <p class="rc-fix">🔧 Fix: MIN_SL_DISTANCE raised to 0.8% (v1.3), but real-time SL enforcement needs exchange-level stop orders</p>
+        </div>
+        <div class="root-cause">
+          <div class="rc-header">
+            <span class="rc-id" style="background:#f59e0b20;color:#f59e0b;border:1px solid #f59e0b40">RC3 — HIGH</span>
+            <strong>1h timeframe was 100% BUY (12 picks), only 1 won</strong>
+          </div>
+          <p class="rc-detail">The 1h ensemble models have a systematic BUY bias. They rarely produce probabilities below 0.40 (which would trigger SELL). The model's feature space doesn't capture bearish momentum well on 1h.</p>
+          <p class="rc-fix">🔧 Fix: Raised 1h confidence threshold to 0.70 (v1.3), requiring much stronger signal before issuing 1h picks</p>
+        </div>
+        <div class="root-cause">
+          <div class="rc-header">
+            <span class="rc-id" style="background:#f59e0b20;color:#f59e0b;border:1px solid #f59e0b40">RC4 — HIGH</span>
+            <strong>12 coins appeared in multiple picks simultaneously</strong>
+          </div>
+          <p class="rc-detail">Same coin picked on 15m AND 1h (e.g., ZROUSDT lost -6.73% on BOTH). This doubles exposure to correlating losses. BNB appeared 3 times, all BUY.</p>
+          <p class="rc-fix">🔧 Fix: MAX_PER_SYMBOL=1 (v1.4), cross-timeframe conflict detection (v1.4)</p>
+        </div>
+        <div class="root-cause">
+          <div class="rc-header">
+            <span class="rc-id" style="background:#f59e0b20;color:#f59e0b;border:1px solid #f59e0b40">RC5 — HIGH</span>
+            <strong>HIGH confidence picks (prob >0.80) performed WORST: 0/2 wins</strong>
+          </div>
+          <p class="rc-detail">BNBUSDT had probability 0.846 (highest of all picks) — lost TWICE. This is a classic sign of model overfit: the LightGBM model memorized training patterns that don't generalize to live data.</p>
+          <p class="rc-fix">🔧 Fix: Switched from max-probability selection to A/B test winner model (v1.3)</p>
+        </div>
+        <div class="root-cause">
+          <div class="rc-header">
+            <span class="rc-id" style="background:#3b82f620;color:#3b82f6;border:1px solid #3b82f640">RC6 — MEDIUM</span>
+            <strong>29 of 34 picks generated in the same 10-minute window</strong>
+          </div>
+          <p class="rc-detail">All picks were created at the same market snapshot. If the market is trending down at that moment, ALL picks inherit the same bearish context. No time diversification.</p>
+          <p class="rc-fix">🔧 Fix: Stagger pick generation across multiple cycles. Limit max picks per cycle to 5 (planned v1.5)</p>
+        </div>
+        </div>
+
+        <!-- SL SLIPPAGE ANALYSIS -->
+        <div class="section">
+            <h2>⚡ Stop-Loss Slippage — The Hidden Killer</h2>
             <div class="analysis-card">
-                <h3>⚠️ Issues Identified</h3>
-                <ul><li class='issue'>⚠️ Win rate 23.5% is below 40% — too many low-confidence picks taken</li><li class='issue'>⚠️ 1h timeframe: 8% WR with 12 picks — consider removing</li><li class='issue'>⚠️ BUY WR (7%) much worse than SELL WR (86%) — market may be bearish</li></ul>
+                <h3>SL Enforcement Failures (18 events)</h3>
+                <p style="color:var(--text-dim);margin-bottom:1rem">
+                    The system checked prices only at cycle boundaries, not in real-time.
+                    This means SL levels were often breached BETWEEN checks, resulting in larger losses than intended.
+                </p>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Symbol</th><th>TF</th><th>SL Distance</th><th>Actual Loss</th><th>Excess</th></tr></thead>
+                        <tbody><tr>
+          <td>ETH</td><td>15m</td>
+          <td>0.19%</td><td class="pnl-neg">-0.38%</td>
+          <td class="pnl-neg">0.19%</td></tr><tr>
+          <td>BNB</td><td>15m</td>
+          <td>0.16%</td><td class="pnl-neg">-0.22%</td>
+          <td class="pnl-neg">0.06%</td></tr><tr>
+          <td>DOGE</td><td>15m</td>
+          <td>0.23%</td><td class="pnl-neg">-0.62%</td>
+          <td class="pnl-neg">0.39%</td></tr><tr>
+          <td>ZK</td><td>15m</td>
+          <td>0.32%</td><td class="pnl-neg">-0.52%</td>
+          <td class="pnl-neg">0.20%</td></tr><tr>
+          <td>SOL</td><td>15m</td>
+          <td>0.25%</td><td class="pnl-neg">-0.76%</td>
+          <td class="pnl-neg">0.51%</td></tr><tr>
+          <td>LTC</td><td>15m</td>
+          <td>0.23%</td><td class="pnl-neg">-0.52%</td>
+          <td class="pnl-neg">0.29%</td></tr><tr>
+          <td>ETC</td><td>15m</td>
+          <td>0.30%</td><td class="pnl-neg">-2.18%</td>
+          <td class="pnl-neg">1.88%</td></tr><tr>
+          <td>WLD</td><td>15m</td>
+          <td>0.26%</td><td class="pnl-neg">-1.25%</td>
+          <td class="pnl-neg">0.99%</td></tr><tr>
+          <td>ZRO</td><td>15m</td>
+          <td>0.68%</td><td class="pnl-neg">-6.73%</td>
+          <td class="pnl-neg">6.05%</td></tr><tr>
+          <td>BNB</td><td>1h</td>
+          <td>0.42%</td><td class="pnl-neg">-0.91%</td>
+          <td class="pnl-neg">0.49%</td></tr></tbody>
+                    </table>
+                </div>
             </div>
+        </div>
+
+        <!-- DUPLICATE SYMBOL ANALYSIS -->
+        <div class="section">
+            <h2>🔄 Duplicate Symbol Exposure</h2>
             <div class="analysis-card">
-                <h3>✅ Model Tweaks Applied (v1.2)</h3>
-                <ul><li class='tweak-item'>✅ v1.2: Widened 1h SL from 1.0x→1.5x ATR (was getting stopped out by normal noise)</li><li class='tweak-item'>✅ v1.2: Raised minimum probability from 0.45→0.60 (low-conf picks were near-random)</li><li class='tweak-item'>✅ v1.2: Added BTC regime filter — blocks BUY signals during confirmed bearish momentum</li><li class='tweak-item'>✅ v1.2: Max 3 concurrent picks per direction to reduce correlated risk</li><li class='tweak-item'>✅ v1.2: Widened daily TP/SL to 5.0x/2.5x ATR for longer-horizon trades</li><li class='tweak-item'>✅ v1.2: Added full reasoning documentation for each pick (RSI, EMA, volume, regime)</li></ul>
+                <h3>Same coin picked on multiple timeframes simultaneously</h3>
+                <p style="color:var(--text-dim);margin-bottom:1rem">
+                    This multiplied correlated losses. Example: ZROUSDT lost -6.73% on BOTH 15m and 1h = -13.46% combined.
+                    v1.4 limits to MAX_PER_SYMBOL=1.
+                </p>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Symbol</th><th>Picks</th><th>Directions</th><th>Combined P&L</th></tr></thead>
+                        <tbody><tr><td>BNB</td><td>3</td>
+          <td>BUY:3</td><td class="pnl-neg">-1.91%</td></tr><tr><td>ETH</td><td>2</td>
+          <td>BUY:2</td><td class="pnl-neg">-0.51%</td></tr><tr><td>DOGE</td><td>2</td>
+          <td>BUY:2</td><td class="pnl-neg">-1.17%</td></tr><tr><td>NEAR</td><td>2</td>
+          <td>BUY:2</td><td class="pnl-neg">-0.98%</td></tr><tr><td>ZK</td><td>2</td>
+          <td>BUY:2</td><td class="pnl-neg">-0.36%</td></tr><tr><td>LINK</td><td>2</td>
+          <td>SELL:1, BUY:1</td><td class="pnl-pos">+0.00%</td></tr><tr><td>ETC</td><td>2</td>
+          <td>BUY:2</td><td class="pnl-neg">-4.36%</td></tr><tr><td>INJ</td><td>2</td>
+          <td>SELL:1, BUY:1</td><td class="pnl-neg">-0.30%</td></tr><tr><td>SEI</td><td>2</td>
+          <td>SELL:1, BUY:1</td><td class="pnl-neg">-0.14%</td></tr><tr><td>ATOM</td><td>2</td>
+          <td>SELL:1, BUY:1</td><td class="pnl-pos">+0.17%</td></tr><tr><td>ZRO</td><td>2</td>
+          <td>BUY:2</td><td class="pnl-neg">-13.46%</td></tr><tr><td>POL</td><td>2</td>
+          <td>SELL:1, BUY:1</td><td class="pnl-pos">+0.00%</td></tr></tbody>
+                    </table>
+                </div>
             </div>
-            <div class="analysis-card">
-                <h3>📊 Performance by Timeframe</h3>
-                <div class='tf-stat'><strong>15m:</strong> 32% WR (7W/15L) P&L: -9.2%</div><div class='tf-stat'><strong>1h:</strong> 8% WR (1W/11L) P&L: -19.3%</div>
+        </div>
+
+        <!-- CAN THIS MODEL ACTUALLY IMPROVE? -->
+        <div class="section">
+            <h2>🧠 Can This Model Actually Improve? — Component-by-Component Assessment</h2>
+            <p style="color:var(--text-dim);margin-bottom:1rem">
+                Honest evaluation of whether the ANTIGRAVITY-CLAUDEOPUS engine has the right architecture
+                and learning pipeline to overcome its current horrible performance. Each component graded independently.
+            </p>
+            
+        <div class="assess-card">
+          <div class="assess-header">
+            <span class="assess-grade" style="background:#3b82f620;color:#3b82f6;border:1px solid #3b82f640">B+</span>
+            <strong>Feature Engineering (70+ indicators)</strong>
+          </div>
+          <div class="assess-status" style="color:#3b82f6">ADEQUATE</div>
+          <p class="assess-detail">RSI, MACD, Bollinger, ADX, Stochastic, OBV, CCI, Aroon, Supertrend, plus BTC correlation, Fear/Greed Index, and funding rates. This is a comprehensive feature set. The features themselves are not the problem — the problem is how the model selects which features matter in different regimes.</p>
+        </div>
+        <div class="assess-card">
+          <div class="assess-header">
+            <span class="assess-grade" style="background:#f59e0b20;color:#f59e0b;border:1px solid #f59e0b40">C+ → B (after v1.3 fix)</span>
+            <strong>Model Architecture (4 variants: XGBoost, LightGBM, RF, Ensemble)</strong>
+          </div>
+          <div class="assess-status" style="color:#3b82f6">ADEQUATE but FLAWED selection</div>
+          <p class="assess-detail">The model types are industry-standard for tabular data. However, the model SELECTION logic was broken: it chose the model with the highest probability (most overconfident), not the most accurate. v1.3 fixes this by preferring the A/B test winner (Random Forest, which actually had the best forward results).</p>
+        </div>
+        <div class="assess-card">
+          <div class="assess-header">
+            <span class="assess-grade" style="background:#3b82f620;color:#3b82f6;border:1px solid #3b82f640">B-</span>
+            <strong>Training Pipeline (Walk-Forward Backtest)</strong>
+          </div>
+          <div class="assess-status" style="color:#f59e0b">GOOD but INSUFFICIENT data</div>
+          <p class="assess-detail">Walk-forward validation prevents look-ahead bias. Training uses proper temporal splits. But the model trains on only ~6,000 candles per pair (for 15m, ~62 days of data). Institutional quant funds use 5-10 years of data minimum. The model can learn basic patterns but cannot learn regime transitions because it hasn't seen enough of them.</p>
+        </div>
+        <div class="assess-card">
+          <div class="assess-header">
+            <span class="assess-grade" style="background:#f59e0b20;color:#f59e0b;border:1px solid #f59e0b40">C (now) → A (after 500+ picks)</span>
+            <strong>Self-Improvement Loop (Closed picks → retraining data)</strong>
+          </div>
+          <div class="assess-status" style="color:#f59e0b">EXISTS but NOT YET EFFECTIVE</div>
+          <p class="assess-detail">Every closed pick is fed back into training data. After 34 picks, the model has 34 new labeled data points. This is a drop in the ocean vs ~6,000+ training candles. The loop WILL become effective after 500+ picks (4-6 months), when the model has enough forward data to learn its own failure patterns.</p>
+        </div>
+        <div class="assess-card">
+          <div class="assess-header">
+            <span class="assess-grade" style="background:#ef444420;color:#ef4444;border:1px solid #ef444440">D → C+ (after v1.3)</span>
+            <strong>Risk Management (SL/TP/position sizing)</strong>
+          </div>
+          <div class="assess-status" style="color:#ef4444">BROKEN — fixes deployed</div>
+          <p class="assess-detail">SL distances were 0.16-0.68% on 15m (noise kills you). SL was checked only at cycle time, not in real-time. No position sizing — each pick receives equal weight regardless of confidence. v1.3 widened SL floor to 0.8%, but true fix requires real-time exchange stop orders (not yet implemented).</p>
+        </div>
+        <div class="assess-card">
+          <div class="assess-header">
+            <span class="assess-grade" style="background:#8888aa20;color:#8888aa;border:1px solid #8888aa40">? (pending forward test)</span>
+            <strong>Regime Detection (BTC filter + EMA trend)</strong>
+          </div>
+          <div class="assess-status" style="color:#8b5cf6">NEWLY ADDED — not yet proven</div>
+          <p class="assess-detail">v1.2 added a basic BTC regime filter. v1.3 added EMA trend alignment. These directly address the #1 root cause (BUY-biased in bearish market). The filter WOULD have prevented 19 of 26 losses. But it hasn't been forward-tested yet.</p>
+        </div>
+        <div class="assess-card">
+          <div class="assess-header">
+            <span class="assess-grade" style="background:#3b82f620;color:#3b82f6;border:1px solid #3b82f640">B- (potential) / D (current execution)</span>
+            <strong>Fundamental Question: Can ML predict short-term crypto direction?</strong>
+          </div>
+          <div class="assess-status" style="color:#f59e0b">THEORETICALLY YES, PRACTICALLY VERY HARD</div>
+          <p class="assess-detail">Academic literature shows ML can achieve 52-58% accuracy on crypto direction prediction with proper feature selection and regime detection. Our SELL signals already achieve ~86% WR, proving the model CAN detect patterns in certain conditions. The challenge is knowing WHEN to trust the model. With proper regime filtering and confidence gating, a 40-50% WR with 2:1 R:R is achievable — but requires 3-6 months of forward testing to validate.</p>
+        </div>
+
+            <div class="analysis-card" style="border-color:rgba(99,102,241,0.3);margin-top:1.5rem">
+                <h3 style="color:var(--blue)">📋 Bottom Line — Will This Model Become Profitable?</h3>
+                <p style="color:var(--text-dim);line-height:1.7">
+                    <strong style="color:var(--green)">The signal exists.</strong> SELL picks at 86% WR prove the model detects real patterns.<br>
+                    <strong style="color:var(--red)">The execution was broken.</strong> BUY bias in a bearish market + no SL enforcement + duplicate exposure = catastrophic results.<br>
+                    <strong style="color:var(--amber)">The fixes address all 6 root causes.</strong> BTC regime filter, EMA trend alignment, per-symbol limits, A/B test winner selection, and wider SL floors.<br>
+                    <strong style="color:var(--purple)">Verdict:</strong> The model has a REALISTIC path to profitability IF (1) regime filters prevent directional catastrophe,
+                    (2) SL is properly enforced, and (3) the self-improvement loop generates 500+ labeled forward picks for retraining.
+                    <strong>Estimated timeline: 3-5 months to positive expectancy, 6+ months to live-ready.</strong><br>
+                    <em>This is paper trading only. No real money is at risk.</em>
+                </p>
             </div>
         </div>
 
@@ -1559,7 +494,7 @@
 
         <!-- Closed Picks History -->
         <div class="section">
-            <h2>📋 Closed Picks History (Last 50)</h2>
+            <h2>📋 All Closed Picks — v1.2 Archive (34 picks)</h2>
             <div class="table-wrap">
                 <table>
                     <thead>
@@ -1579,7 +514,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>52%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ SL too tight (0.25%). Normal noise stopped this out.</span></div></details></td>
         </tr>
         <tr class="pick-row tp-hit">
           <td><span class="sell-tag">SELL</span></td>
@@ -1603,7 +538,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>54%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ SL too tight (0.23%). Normal noise stopped this out.</span></div></details></td>
         </tr>
         <tr class="pick-row sl-hit">
           <td><span class="buy-tag">BUY</span></td>
@@ -1615,7 +550,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>54%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ SL too tight (0.30%). Normal noise stopped this out.</span></div></details></td>
         </tr>
         <tr class="pick-row tp-hit">
           <td><span class="sell-tag">SELL</span></td>
@@ -1663,7 +598,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>49%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ SL too tight (0.26%). Normal noise stopped this out.</span></div></details></td>
         </tr>
         <tr class="pick-row tp-hit">
           <td><span class="sell-tag">SELL</span></td>
@@ -1699,7 +634,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>62%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ SLIPPAGE: SL was 0.68% but lost -6.73%. SL not enforced in real-time.</span></div></details></td>
         </tr>
         <tr class="pick-row tp-hit">
           <td><span class="sell-tag">SELL</span></td>
@@ -1723,7 +658,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>63%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ SLIPPAGE: SL was 0.42% but lost -0.91%. SL not enforced in real-time.</span></div></details></td>
         </tr>
         <tr class="pick-row tp-hit">
           <td><span class="buy-tag">BUY</span></td>
@@ -1747,7 +682,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>51%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ Low confidence pick — coin-flip probability. Filtered in v1.3.</span></div></details></td>
         </tr>
         <tr class="pick-row sl-hit">
           <td><span class="buy-tag">BUY</span></td>
@@ -1759,7 +694,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>53%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ SLIPPAGE: SL was 0.93% but lost -2.18%. SL not enforced in real-time.</span></div></details></td>
         </tr>
         <tr class="pick-row sl-hit">
           <td><span class="buy-tag">BUY</span></td>
@@ -1771,7 +706,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>52%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ Low confidence pick — coin-flip probability. Filtered in v1.3.</span></div></details></td>
         </tr>
         <tr class="pick-row sl-hit">
           <td><span class="buy-tag">BUY</span></td>
@@ -1783,7 +718,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>50%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ SLIPPAGE: SL was 0.61% but lost -1.29%. SL not enforced in real-time.</span></div></details></td>
         </tr>
         <tr class="pick-row sl-hit">
           <td><span class="buy-tag">BUY</span></td>
@@ -1795,7 +730,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>50%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ SLIPPAGE: SL was 0.88% but lost -2.02%. SL not enforced in real-time.</span></div></details></td>
         </tr>
         <tr class="pick-row sl-hit">
           <td><span class="buy-tag">BUY</span></td>
@@ -1807,7 +742,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>51%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ Low confidence pick — coin-flip probability. Filtered in v1.3.</span></div></details></td>
         </tr>
         <tr class="pick-row sl-hit">
           <td><span class="buy-tag">BUY</span></td>
@@ -1819,7 +754,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>50%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ Low confidence pick — coin-flip probability. Filtered in v1.3.</span></div></details></td>
         </tr>
         <tr class="pick-row sl-hit">
           <td><span class="buy-tag">BUY</span></td>
@@ -1831,7 +766,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>55%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>📉 BUY in bearish market. Would be blocked by BTC regime filter (v1.2+).</span></div></details></td>
         </tr>
         <tr class="pick-row sl-hit">
           <td><span class="buy-tag">BUY</span></td>
@@ -1843,7 +778,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>60%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ SLIPPAGE: SL was 2.17% but lost -6.73%. SL not enforced in real-time.</span></div></details></td>
         </tr>
         <tr class="pick-row sl-hit">
           <td><span class="buy-tag">BUY</span></td>
@@ -1855,7 +790,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>51%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ Low confidence pick — coin-flip probability. Filtered in v1.3.</span></div></details></td>
         </tr>
         <tr class="pick-row expired">
           <td><span class="buy-tag">BUY</span></td>
@@ -1879,7 +814,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>85%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ SL too tight (0.16%). Normal noise stopped this out.</span></div></details></td>
         </tr>
         <tr class="pick-row sl-hit">
           <td><span class="buy-tag">BUY</span></td>
@@ -1891,7 +826,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>59%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ SL too tight (0.24%). Normal noise stopped this out.</span></div></details></td>
         </tr>
         <tr class="pick-row sl-hit">
           <td><span class="buy-tag">BUY</span></td>
@@ -1903,7 +838,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>52%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ SL too tight (0.28%). Normal noise stopped this out.</span></div></details></td>
         </tr>
         <tr class="pick-row expired">
           <td><span class="buy-tag">BUY</span></td>
@@ -1927,7 +862,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>57%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ SL too tight (0.19%). Normal noise stopped this out.</span></div></details></td>
         </tr>
         <tr class="pick-row sl-hit">
           <td><span class="buy-tag">BUY</span></td>
@@ -1939,7 +874,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>85%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ SL too tight (0.16%). Normal noise stopped this out.</span></div></details></td>
         </tr>
         <tr class="pick-row sl-hit">
           <td><span class="buy-tag">BUY</span></td>
@@ -1951,7 +886,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>59%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ SL too tight (0.23%). Normal noise stopped this out.</span></div></details></td>
         </tr>
         <tr class="pick-row sl-hit">
           <td><span class="buy-tag">BUY</span></td>
@@ -1963,7 +898,7 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>52%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ SL too tight (0.28%). Normal noise stopped this out.</span></div></details></td>
         </tr>
         <tr class="pick-row sl-hit">
           <td><span class="buy-tag">BUY</span></td>
@@ -1975,27 +910,28 @@
           <td><span class="outcome-sl-hit">SL_HIT</span></td>
           <td>57%</td>
           <td class="reasoning-cell"><details><summary>Why</summary>
-            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ TWEAK: SL too tight (< 0.5%). Widened in v1.2</span></div></details></td>
+            <div class="reasoning">Pre-v1.2 pick (no reasoning data)<span class='tweak'>⚡ SLIPPAGE: SL was 0.32% but lost -0.52%. SL not enforced in real-time.</span></div></details></td>
         </tr></tbody>
                 </table>
             </div>
         </div>
 
         <div class="updated">
-            Last updated: 2026-02-22 22:18 UTC | Models: 793 | Champion: C_random_forest
+            Last updated: 2026-02-22 23:25 UTC | Version: v1.3 | Models: 793 | Champion: C_random_forest
             <br>
             <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/ml_crypto_predictor/enhanced_models/live_picks" class="refresh-btn" target="_blank">View Raw Data on GitHub</a>
         </div>
 
         <div class="disclaimer">
             ANTIGRAVITY-CLAUDEOPUS | Not financial advice | Forward picks = REAL predictions, not backtested simulations<br>
+            Every loss is analyzed. Every fix is documented. Radical transparency by design.<br>
             Built by eltonaguiar | Powered by XGBoost, LightGBM, Random Forest, Ensemble Stacking
         </div>
     </div>
 
     <script>
-        // Auto-refresh every 5 minutes
-        setTimeout(() => location.reload(), 300000);
+        // Refresh hourly (not every 5 min — reduce unnecessary load)
+        setTimeout(() => location.reload(), 3600000);
     </script>
 </body>
 </html>

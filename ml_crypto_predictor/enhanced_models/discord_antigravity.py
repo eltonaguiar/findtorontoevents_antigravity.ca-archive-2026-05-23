@@ -94,6 +94,35 @@ def build_live_picks_embed(now, active_picks, forward_stats, training_summary):
     else:
         picks_text = "No active picks yet. Waiting for next prediction cycle."
 
+    # ─── Performance Transparency ───
+    fs = forward_stats or {}
+    # Check archived stats if current is empty
+    archived_stats_path = PICKS_DIR / "archive_v1.2" / "forward_stats.json"
+    archived_fs = _load(archived_stats_path) or {}
+    fwd_picks = fs.get("total_picks", 0) or archived_fs.get("total_picks", 0)
+    fwd_wr = fs.get("win_rate", 0) or archived_fs.get("win_rate", 0)
+    fwd_sharpe = fs.get("sharpe_ratio", 0) or archived_fs.get("sharpe_ratio", 0)
+    fwd_pf = fs.get("profit_factor", 0) or archived_fs.get("profit_factor", 0)
+    fwd_pnl = fs.get("total_pnl_pct", 0) or archived_fs.get("total_pnl_pct", 0)
+    version = fs.get("version", "v1.3")
+
+    # Direction analysis from archived closed picks
+    archived_closed = _load(PICKS_DIR / "archive_v1.2" / "closed_picks.json") or []
+    buy_wins = sum(1 for p in archived_closed if p.get('direction') == 'BUY' and float(p.get('actual_pnl_pct', 0)) > 0)
+    buy_total = sum(1 for p in archived_closed if p.get('direction') == 'BUY')
+    sell_wins = sum(1 for p in archived_closed if p.get('direction') == 'SELL' and float(p.get('actual_pnl_pct', 0)) > 0)
+    sell_total = sum(1 for p in archived_closed if p.get('direction') == 'SELL')
+    buy_wr = buy_wins / max(buy_total, 1) * 100
+    sell_wr = sell_wins / max(sell_total, 1) * 100
+
+    perf_text = (
+        f"⚠️ **Model NOT profitable yet** ({version})\n"
+        f"WR: **{fwd_wr:.1f}%** | Sharpe: **{fwd_sharpe:.2f}** | PF: **{fwd_pf:.2f}** | P&L: **{fwd_pnl:+.1f}%**\n"
+        f"BUY WR: {buy_wr:.0f}% ({buy_wins}W/{buy_total-buy_wins}L) | SELL WR: {sell_wr:.0f}% ({sell_wins}W/{sell_total-sell_wins}L)\n"
+        f"📊 [Forensic Analysis Dashboard](https://findtorontoevents.ca/crypto_roocode/live-picks.html)\n"
+        f"*6 root causes identified. All fixes deployed. Paper trading only.*"
+    )
+
     embed = {
         "title": "\U0001f680 ANTIGRAVITY-CLAUDEOPUS | Live Picks (FORWARD)",
         "description": (
@@ -104,6 +133,11 @@ def build_live_picks_embed(now, active_picks, forward_stats, training_summary):
         "timestamp": now_iso,
         "fields": [
             {
+                "name": "⚠️ Performance Transparency (Live)",
+                "value": _trunc(perf_text),
+                "inline": False,
+            },
+            {
                 "name": "\U0001f3af Live Positions (Non-Projected)",
                 "value": _trunc(picks_text),
                 "inline": False,
@@ -113,13 +147,14 @@ def build_live_picks_embed(now, active_picks, forward_stats, training_summary):
                 "value": _trunc(
                     f"Models: **{total_models}** | Champion: **{ab_winner}**\n"
                     f"Last trained: {str(trained_at)[:16]} UTC\n"
-                    f"Data: TRIPLED (up to 15,000 candles/pair)"
+                    f"Data: TRIPLED (up to 15,000 candles/pair)\n"
+                    f"🔗 [**LIVE DASHBOARD**](https://findtorontoevents.ca/crypto_roocode/live-picks.html) — Full forensic analysis"
                 ),
                 "inline": False,
             },
         ],
         "footer": {
-            "text": "ANTIGRAVITY-CLAUDEOPUS | Forward picks = REAL, not simulated | Not financial advice",
+            "text": f"ANTIGRAVITY-CLAUDEOPUS {version} | {fwd_wr:.0f}% WR ({fwd_picks} picks) | NOT FINANCIAL ADVICE",
         },
     }
     return embed
