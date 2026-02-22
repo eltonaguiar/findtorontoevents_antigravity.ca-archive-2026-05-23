@@ -687,6 +687,27 @@
         <h4>Comprehensive 5-Timeframe Proof Run</h4>
         <p>Ran v4.1 proof pipeline across <strong>5m, 15m, 1h, 4h, 1d</strong> for all 40 Binance-available pairs (440+ experiments per timeframe). Every model must pass: Sharpe &gt; 0.80, adaptive WR gate, PF &gt; 1.2, DD &lt; 25%, Monte Carlo p &lt; 0.05.</p>
 
+        <h4>Key Links</h4>
+        <ul>
+          <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/enhanced_models/results/v4_comprehensive_report.json" target="_blank">Full Comprehensive Report (JSON)</a></li>
+          <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/enhanced_models/prove_edge.py" target="_blank">Proof Pipeline Source: prove_edge.py</a> &mdash; 10 strategies + dynamic selector</li>
+          <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/enhanced_models/realistic_backtester.py" target="_blank">Realistic Backtester: realistic_backtester.py</a> &mdash; bar-by-bar OHLCV with costs</li>
+          <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/enhanced_models/v4_trainer.py" target="_blank">Walk-Forward Trainer: v4_trainer.py</a> &mdash; purged CV + DSR + Monte Carlo</li>
+          <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/enhanced_models/config.py" target="_blank">Configuration: config.py</a> &mdash; V4_CONFIG, SLIPPAGE_MAP, bars_per_year</li>
+          <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/enhanced_models/regime_detector.py" target="_blank">HMM Regime Detector: regime_detector.py</a> &mdash; 3-state Bull/Bear/Sideways</li>
+        </ul>
+
+        <h4>GitHub Actions</h4>
+        <ul>
+          <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/.github/workflows/train-crypto-ml.yml" target="_blank">Train Crypto ML Models</a> &mdash; trains all pairs/timeframes (manual trigger + on push)</li>
+          <li><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions" target="_blank">All Workflow Runs</a></li>
+        </ul>
+
+        <h4>Current ML State &amp; Prediction Quality</h4>
+        <p><strong>Backtesting (completed):</strong> 32 models pass all gates with realistic costs. Walk-forward CV ensures no look-ahead bias. Monte Carlo permutation confirms edge is not random (p &lt; 0.05).</p>
+        <p><strong>Forward testing (next phase):</strong> Models are deployed via GitHub Actions but have NOT yet accumulated enough live forward-test data to confirm out-of-sample performance. This is the critical gap &mdash; backtested edge needs 2-4 weeks of live signal tracking to validate.</p>
+        <p><strong>Prediction quality:</strong> Backtested avg Sharpe 1.34, WR 58.8%, PF 2.52 across 32 models. However, these are <em>backtested</em> metrics. Real forward performance will likely be lower due to regime shifts, market microstructure changes, and execution differences. Honest estimate: expect 60-80% of backtested Sharpe in live trading.</p>
+
         <h4>Results by Timeframe</h4>
         <table style="width:100%; border-collapse:collapse; font-size:0.85em; margin:8px 0;">
           <tr style="border-bottom:1px solid #333;"><th style="text-align:left; padding:4px;">Timeframe</th><th>Passed</th><th>Dominant Strategy</th><th>Best Sharpe</th></tr>
@@ -744,10 +765,27 @@
         <h4>What Was Built</h4>
         <table>
           <tr><th>Component</th><th>Purpose</th></tr>
-          <tr><td><code>realistic_backtester.py</code></td><td>Bar-by-bar OHLCV simulation with Binance fees (0.1%) + per-pair slippage, TP/SL on high/low, fractional Kelly sizing</td></tr>
-          <tr><td><code>v4_trainer.py</code></td><td>Walk-forward CV (5-fold purged), Deflated Sharpe Ratio (Bailey &amp; Lopez de Prado 2014), Monte Carlo permutation test</td></tr>
-          <tr><td><code>prove_edge.py</code></td><td>10 research-backed strategies + dynamic regime selector, 3 TP/SL configs per pair, adaptive validation gates</td></tr>
+          <tr><td><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/enhanced_models/realistic_backtester.py" target="_blank"><code>realistic_backtester.py</code></a></td><td>Bar-by-bar OHLCV simulation with Binance fees (0.1%) + per-pair slippage, TP/SL on high/low, fractional Kelly sizing</td></tr>
+          <tr><td><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/enhanced_models/v4_trainer.py" target="_blank"><code>v4_trainer.py</code></a></td><td>Walk-forward CV (5-fold purged), Deflated Sharpe Ratio (Bailey &amp; Lopez de Prado 2014), Monte Carlo permutation test</td></tr>
+          <tr><td><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/enhanced_models/prove_edge.py" target="_blank"><code>prove_edge.py</code></a></td><td>10 research-backed strategies + dynamic regime selector, 3 TP/SL configs per pair, adaptive validation gates</td></tr>
+          <tr><td><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/enhanced_models/regime_detector.py" target="_blank"><code>regime_detector.py</code></a></td><td>HMM 3-state regime detector (Bull/Bear/Sideways) with transition probabilities + per-regime TP/SL multipliers</td></tr>
+          <tr><td><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/enhanced_models/config.py" target="_blank"><code>config.py</code></a></td><td>V4 config: validation gates, slippage map, 12 timeframes, bars_per_year, priority pairs</td></tr>
         </table>
+
+        <h4>GitHub Actions &amp; Automation</h4>
+        <table>
+          <tr><th>Workflow</th><th>Schedule</th><th>Purpose</th></tr>
+          <tr><td><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/.github/workflows/train-crypto-ml.yml" target="_blank">Train Crypto ML Models</a></td><td>Manual + push</td><td>Trains XGBoost/LightGBM/RF/Ensemble across 30 pairs &times; 5 TFs</td></tr>
+          <tr><td><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/.github/workflows/deploy-riseoftheclaw.yml" target="_blank">Deploy Rise of the Claw</a></td><td>Every 15 min</td><td>Runs KIMI live scanner + deploys dashboards to GitHub Pages</td></tr>
+          <tr><td><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/.github/workflows/deploy-competition-to-site.yml" target="_blank">Deploy to findtorontoevents.ca</a></td><td>On push (updates/)</td><td>FTP deploy of updates page + competition files</td></tr>
+          <tr><td><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/.github/workflows/deploy-pages.yml" target="_blank">Deploy GitHub Pages</a></td><td>On push</td><td>Static site deploy (index, data, updates, predictions)</td></tr>
+          <tr><td><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions" target="_blank">All Workflows Dashboard</a></td><td>&mdash;</td><td>View all running/completed jobs</td></tr>
+        </table>
+
+        <h4>ML Progress: Backtesting vs Forward Testing</h4>
+        <p><strong>Backtesting (COMPLETE):</strong> Walk-forward CV with realistic Binance fees + slippage on historical OHLCV. 32 models pass all statistical gates. This is the foundation.</p>
+        <p><strong>Forward testing (IN PROGRESS):</strong> GitHub Actions generates live signals every 15 min via KIMI scanner. The <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/KIMI_RISEOFTHECLAW/signal_tracker.py" target="_blank">signal_tracker.py</a> autonomously validates TP/SL hits against real Binance prices. Need 50+ closed picks for statistical confidence.</p>
+        <p><strong>Current quality:</strong> Backtested Sharpe 1.34 avg. Real-world performance TBD &mdash; expect 60-80% of backtest performance due to execution slippage, regime shifts, and data snooping residual.</p>
 
         <h4>10 Research-Backed Strategies</h4>
         <table>
