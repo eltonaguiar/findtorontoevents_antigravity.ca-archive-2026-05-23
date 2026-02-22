@@ -17,14 +17,28 @@ COORDINATOR_DIR = RESEARCH_DIR / "coordinator"
 # ─── Active Researchers ───────────────────────────────────────────────────────
 # Enable/disable specific researchers based on available resources and priorities
 ACTIVE_RESEARCHERS = {
+    # Deep Learning Architecture Researchers
     "sequence_models": True,      # LSTM/GRU/CNN - high priority
     "transformers": True,         # Attention models - high priority
     "graph_neural": False,       # GNN - requires torch_geometric
     "contrastive": False,        # Self-supervised - experimental
     "meta_learning": False,      # Few-shot - complex, low priority
     "ensemble": True,            # Stacking/boosting - high priority
+    
+    # Strategy & Signal Researchers
+    "momentum": True,            # Trend-following - high priority
+    "mean_reversion": True,      # Statistical arbitrage - high priority
     "regime_detection": True,    # Market regimes - high priority
     "feature_engineering": True, # Feature discovery - high priority
+    "alternative_data": True,    # Sentiment/on-chain - medium priority
+    
+    # Risk & Validation Researchers
+    "execution": True,           # Market microstructure - high priority
+    "risk_management": True,     # Portfolio construction - high priority
+    "validation": True,          # Overfitting detection - high priority
+    "robustness": True,          # Stress testing - high priority
+    "data_quality": True,        # Data integrity - high priority
+    "governance": True,          # Compliance & audit - high priority
 }
 
 # ─── Resource Allocation ───────────────────────────────────────────────────────
@@ -124,6 +138,7 @@ def get_researcher_config(researcher_id: str) -> Dict[str, Any]:
     
     # Researcher-specific overrides
     overrides = {
+        # Deep Learning
         "sequence_models": {
             "max_epochs": 50,
             "batch_size": 64,
@@ -131,7 +146,7 @@ def get_researcher_config(researcher_id: str) -> Dict[str, Any]:
         },
         "transformers": {
             "max_epochs": 30,
-            "batch_size": 32,  # Transformers need smaller batches
+            "batch_size": 32,
             "learning_rate": 0.0005,
         },
         "graph_neural": {
@@ -140,7 +155,7 @@ def get_researcher_config(researcher_id: str) -> Dict[str, Any]:
         },
         "contrastive": {
             "max_epochs": 200,
-            "batch_size": 128,  # Contrastive needs large batches
+            "batch_size": 128,
             "learning_rate": 0.01,
         },
         "meta_learning": {
@@ -149,13 +164,53 @@ def get_researcher_config(researcher_id: str) -> Dict[str, Any]:
             "learning_rate": 0.001,
         },
         "ensemble": {
-            "max_epochs": 100,  # For neural base learners
+            "max_epochs": 100,
+        },
+        
+        # Strategy & Signal
+        "momentum": {
+            "max_epochs": 50,
+            "batch_size": 64,
+        },
+        "mean_reversion": {
+            "max_epochs": 50,
+            "batch_size": 64,
         },
         "regime_detection": {
             "max_epochs": 100,
         },
         "feature_engineering": {
             "max_epochs": 50,
+        },
+        "alternative_data": {
+            "max_epochs": 30,
+            "batch_size": 32,
+        },
+        
+        # Risk & Validation
+        "execution": {
+            "max_epochs": 30,
+            "batch_size": 64,
+        },
+        "risk_management": {
+            "max_epochs": 50,
+            "batch_size": 64,
+        },
+        "validation": {
+            "max_epochs": 30,
+            "batch_size": 64,
+        },
+        "robustness": {
+            "max_epochs": 30,
+            "batch_size": 64,
+        },
+        "data_quality": {
+            "max_epochs": 30,
+            "batch_size": 64,
+        },
+        "governance": {
+            "max_epochs": 30,
+            "batch_size": 64,
         },
     }
     

@@ -185,6 +185,121 @@ python backtest_cursor.py --fetch</code></pre>
         <p>Select "Multi-Strategy Consensus" from the dropdown. Set "Min Strategies Agreeing" (default 3). The engine counts how many of the 11 strategies agree on direction, with correlation caps to prevent redundant signals.</p>
     </div>
 
+    <div class="section">
+        <h2>Understanding Strong Consensus Across Timeframes</h2>
+        <p>Based on the Pine Script code for Kimi Claw Pro v6.5, the phrase "strong bullish consensus across timeframes" (or "strong bearish") is a specific tooltip message that appears on the chart when certain conditions are met. It's not a standalone strategy but a summary insight from the <strong>Multi-Timeframe (MTF) Consensus Engine</strong>. Here's exactly what it means, how it's calculated, and what drives it:</p>
+
+        <h3>What It Means</h3>
+        <ul>
+            <li><strong>Strong Bullish Consensus</strong>: The indicator detects strong agreement on a bullish (upward) trend across multiple timeframes. It shows the message if the agreement score is very high (>80% bullish).</li>
+            <li><strong>Strong Bearish Consensus</strong>: Same but for a downward trend (score <-80% bearish).</li>
+            <li>This is <strong>not</strong> a buy/sell signal—it's like a note saying "trends are lining up strongly" to help you decide. It's triggered in the code's "EXPERT COMMENTARY" section and displayed as a blue label on the last bar.</li>
+        </ul>
+
+        <h3>Which Timeframes?</h3>
+        <ul>
+            <li><strong>Three timeframes</strong> are always checked (user-configurable in inputs):</li>
+            <li><strong>Primary</strong>: Your current chart timeframe (e.g., 1H in the screenshot).</li>
+            <li><strong>Intermediate</strong>: Shorter higher timeframe (default: 60 min; yours is set to 60).</li>
+            <li><strong>Higher</strong>: Longer timeframe (default: 240 min; yours is set to 240).</li>
+            <li>Data from higher timeframes is fetched using <code>request.security</code> (non-repainting, meaning it uses confirmed/closed bars to avoid false signals).</li>
+        </ul>
+
+        <h3>Which Statistical/Strategy Models Are Used?</h3>
+        <ul>
+            <li>The consensus is a <strong>weighted average</strong> of trend scores from each timeframe. Each timeframe's score (-1 to +1) comes from 3 simple models:</li>
+            <li>1. <strong>EMA Crossover</strong> (Exponential Moving Average, periods 9 and 21): Checks if a short-term average is above/below a medium-term one. +1 if short > medium (bullish), -1 if short < medium (bearish), 0 if neutral. (Weight in score: 1/3).</li>
+            <li>2. <strong>MACD</strong> (Moving Average Convergence Divergence, periods 12/26/9): Measures momentum. +1 if MACD line > signal line (bullish), -1 if below (bearish), 0 if neutral. (Weight: 1/3).</li>
+            <li>3. <strong>Price vs EMA</strong>: Checks if current price is above/below the short EMA (9). +1 if above (bullish), -1 if below (bearish), 0 if equal. (Weight: 1/3).</li>
+            <li><strong>Overall Consensus Score</strong> (<code>consensus_score</code>): 
+                <pre><code>consensus_score = (0.5 * higher_trend) + (0.3 * intermediate_trend) + (0.2 * primary_trend)</code></pre>
+                Higher timeframes have more weight (50%) because they're considered more reliable for the "big picture."
+                If >0.8 (+80%), it's "strong bullish." If <-0.8 (-80%), "strong bearish."
+            </li>
+            <li><strong>Agreement Check</strong>: Separately, if the absolute score >0.6 (60%), it's considered "agreement" (shown as MTF Agree=1 in data window). But "strong" requires >0.8 specifically for the message.</li>
+        </ul>
+        <p>This system is inspired by ensemble methods (combining multiple models for better accuracy) and statistical agreement (like in machine learning voting classifiers).</p>
+    </div>
+
+    <div class="section">
+        <h2>Simple Explanations of the Current Strategy (Kimi Claw Pro v6.5)</h2>
+        <p>The overall strategy is a "multi-tool" trading indicator that combines many ideas to spot buy/sell opportunities. It looks at trends, momentum, volume, risk, and more to give scores and signals. I'll explain each major part like I'm talking to a high-school student—think of it as tools in a toolbox, each doing one job, and the indicator uses them together to decide "buy now" or "sell now."</p>
+
+        <h3>1. Adaptive Moving Averages (KAMA and HMA)</h3>
+        <p><strong>What it does</strong>: These are like "smart lines" on the chart that follow price but smooth out noise. KAMA adjusts based on how wild the market is (fast in trends, slow in choppy times). HMA is quick to spot turns.</p>
+        <p><strong>How it works in the strategy</strong>: If price is above these lines, it's bullish (buy signal boost). Below = bearish. It's like checking if a river is flowing uphill or downhill.</p>
+        <p><strong>Why simple?</strong> Imagine averaging your test scores but weighting recent ones more—helps see if you're improving.</p>
+
+        <h3>2. Regime Detection (Hurst, Volatility, ADX)</h3>
+        <p><strong>What it does</strong>: Figures out if the market is "trending" (steady up/down), "ranging" (bouncing around), or "normal" (mixed).</p>
+        <p><strong>How it works in the strategy</strong>: Uses math like Hurst (checks if prices are random or patterned) and ADX (measures trend strength). Adjusts other tools—e.g., in trends, it favors following the flow; in ranges, it looks for bounces.</p>
+        <p><strong>Why simple?</strong> Like weather: Sunny (trending) = go outside and run with it; rainy (ranging) = stay inside and wait for breaks.</p>
+
+        <h3>3. Quantitative Enhancements (RSI-2, RVOL-T, Choppiness, SFP)</h3>
+        <p><strong>RSI-2</strong>: Measures if something is "overbought" (too expensive, sell) or "oversold" (cheap, buy) over just 2 periods. Quick for short-term flips.</p>
+        <p><strong>RVOL-T</strong>: Checks if trading volume is unusually high for the time of day (like a sudden crowd at school—something's happening).</p>
+        <p><strong>Choppiness</strong>: Scores how "jumpy" prices are (high = messy, low = smooth trend).</p>
+        <p><strong>SFP (Swing Failure Pattern)</strong>: Spots when price pokes beyond a recent high/low but snaps back (like a fake-out in sports).</p>
+        <p><strong>How they work in the strategy</strong>: Add points to buy/sell scores. E.g., extreme RSI-2 + low choppiness = strong mean-reversion buy.</p>
+        <p><strong>Why simple?</strong> RSI-2 is like checking if a toy is too popular (sell) or ignored (buy). SFP is spotting a trick play that fails.</p>
+
+        <h3>4. Elton's Strategies (Ichimoku, Supertrend, Liquidation Cascade, etc.)</h3>
+        <p><strong>Ichimoku Cloud</strong>: A "cloud" on the chart—price above = buy, below = sell. Like a weather cloud forecasting rain or sun.</p>
+        <p><strong>Supertrend</strong>: A line that flips colors for buy/sell. Combines trends with volatility.</p>
+        <p><strong>Liquidation/Flash Crash/Sweep</strong>: Detects big price drops with volume spikes (buy the dip) or fake-outs.</p>
+        <p><strong>How they work in the strategy</strong>: Each "votes" on buy/sell. Combined into "Elton Net" score (e.g., +20 = bullish bias).</p>
+        <p><strong>Why simple?</strong> Think of a team vote: If most players say "pass the ball," you do it. Each strategy is one player.</p>
+
+        <h3>5. Scalping Module (Z-Score MR, Absorption, CVD, TTM Squeeze, Cointegration, Kyle's Lambda)</h3>
+        <p><strong>Z-Score MR</strong>: Checks if price is too far from average (buy low, sell high).</p>
+        <p><strong>Absorption/Climax</strong>: Spots when big trades are "absorbed" without moving price much (hidden buying/selling).</p>
+        <p><strong>CVD (Volume Delta)</strong>: Estimates if buyers or sellers are stronger by looking at candle shapes.</p>
+        <p><strong>TTM Squeeze</strong>: Detects "squeezed" low volatility before big moves (like a spring uncoiling).</p>
+        <p><strong>Cointegration</strong>: For BTC/ETH, checks if their prices are out of sync (buy the cheap one).</p>
+        <p><strong>Kyle's Lambda</strong>: Measures how easily price moves (high = low liquidity, risky).</p>
+        <p><strong>How they work in the strategy</strong>: Short-term signals for quick trades. Combined into "Scalp Net" score.</p>
+        <p><strong>Why simple?</strong> Z-Score is like grading on a curve—if your score is way below average, it's a comeback opportunity. Squeeze is like pressure building in a balloon before it pops.</p>
+
+        <h3>6. MTF Consensus Engine (The "Consensus" Part)</h3>
+        <p><strong>What it does</strong>: Checks trend agreement across 3 timeframes (short, medium, long).</p>
+        <p><strong>How it works in the strategy</strong>: Averages EMA, MACD, and price signals per timeframe, then weights them (longer TFs count more). Score >80% bullish = "strong consensus" message.</p>
+        <p><strong>Why simple?</strong> Like asking friends in different grades if a movie is good—if most say yes, it's probably worth watching.</p>
+
+        <h3>7. Volume Analysis</h3>
+        <p><strong>What it does</strong>: Scores volume strength (spikes, trends) to confirm signals.</p>
+        <p><strong>How it works in the strategy</strong>: High volume boosts buy/sell scores. Required for signals if enabled.</p>
+        <p><strong>Why simple?</strong> Volume is like crowd noise at a game—loud means excitement, quiet means boring.</p>
+
+        <h3>8. Momentum & Statistical Indicators (RSI, MACD, Z-Score, Bollinger %B)</h3>
+        <p><strong>What it does</strong>: Measures speed and extremes (e.g., RSI >70 = overbought).</p>
+        <p><strong>How it works in the strategy</strong>: Adds to confluence scores. E.g., bullish MACD = +10 points.</p>
+        <p><strong>Why simple?</strong> Momentum is like a ball's speed—if rolling fast uphill, it might keep going.</p>
+
+        <h3>9. Fear & Greed Proxy</h3>
+        <p><strong>What it does</strong>: Combines RSI, volatility, momentum, and volume into a "mood" score (0=extreme fear, 100=greed).</p>
+        <p><strong>How it works in the strategy</strong>: Extreme fear boosts buy scores (contrarian).</p>
+        <p><strong>Why simple?</strong> Like gauging if people are panicking (buy cheap) or too excited (sell high).</p>
+
+        <h3>10. Doomsday Factor (Risk Score)</h3>
+        <p><strong>What it does</strong>: Calculates overall danger (0-100) from volatility, liquidity, size, etc.</p>
+        <p><strong>How it works in the strategy</strong>: High score tightens TP/SL to reduce risk.</p>
+        <p><strong>Why simple?</strong> Like a "danger meter" in a video game—high danger means play safer.</p>
+
+        <h3>11. Signal Generation & Risk Management</h3>
+        <p><strong>What it does</strong>: Combines all above into buy/sell signals if scores > threshold (e.g., 75).</p>
+        <p><strong>How it works in the strategy</strong>: Checks trend/momentum/volume/MTF, adds bonuses (e.g., from Elton/Scalp). Uses Kelly for sizing, ATR for stops.</p>
+        <p><strong>Why simple?</strong> Like a recipe: Mix ingredients (scores), bake if hot enough (threshold), serve with safety (stops).</p>
+
+        <h3>12. Double Ignite & ALT-ELT</h3>
+        <p><strong>What it does</strong>: Spots when multiple groups "ignite" (agree) for high-confidence alerts. ALT-ELT gives a final "buy/sell/wait" recommendation.</p>
+        <p><strong>How it works in the strategy</strong>: Counts agreeing groups (e.g., trend + momentum = ignite). Boosts scores.</p>
+        <p><strong>Why simple?</strong> Ignite is like multiple friends shouting "go!" at once. ALT-ELT is the final vote.</p>
+
+        <h3>Overall How the Strategy Works</h3>
+        <p>It's like a voting committee of 9+ tools. Each tool votes buy/sell based on its specialty (trends, bounces, volume). In "Dynamic" mode (recommended), votes are weighted by market type (trend vs range). If enough agree (e.g., 4+ votes) and filters pass (volume, trend bias), it signals. Risk tools (stops, sizing) keep you safe.</p>
+        <p><strong>For High-School Analogy</strong>: Imagine planning a party. Tools check weather (regime), crowd excitement (volume/momentum), budget (risk), and friend opinions (votes). If most say "yes" and it's sunny, party on—but with a backup plan (stops) if it rains.</p>
+    </div>
+
     <div class="footer">
         <p>Research and education only &mdash; not financial advice. Past performance does not guarantee future results.</p>
         <p style="margin-top:8px;"><a href="/updates/">&larr; Back to Updates</a> &middot; <a href="/">Main Site</a></p>

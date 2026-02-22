@@ -32,10 +32,11 @@ for pair in pairs:
     
     # Insert to DB
     for _, row in df.iterrows():
+        timestamp_str = row['timestamp'].strftime('%Y-%m-%d %H:%M:%S')
         cursor.execute('''
         INSERT OR IGNORE INTO klines (pair, timestamp, open, high, low, close, volume)
         VALUES (?, ?, ?, ?, ?, ?, ?)
-        ''', (row['pair'], row['timestamp'], row['open'], row['high'], row['low'], row['close'], row['volume']))
+        ''', (row['pair'], timestamp_str, row['open'], row['high'], row['low'], row['close'], row['volume']))
     
     print(f'Populated {len(klines)} new bars for {pair}')
 

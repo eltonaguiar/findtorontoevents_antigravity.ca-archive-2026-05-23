@@ -8,10 +8,50 @@ Ensures consistency across the multi-agent research framework.
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Dict, List, Any, Optional
+from typing import Dict, List, Any, Optional, Union
 from datetime import datetime, timezone
 from pathlib import Path
 import json
+
+# Import data access types (with fallbacks for type hints)
+try:
+    from .data_access import Exchange, OnChainMetric, SentimentSource, DataFrequency
+    HAS_DATA_ACCESS_TYPES = True
+except ImportError:
+    # Define placeholder types for type hints if data_access not available
+    HAS_DATA_ACCESS_TYPES = False
+    
+    class Exchange:
+        BINANCE = "binance"
+        COINBASE = "coinbase"
+        KRAKEN = "kraken"
+    
+    class OnChainMetric:
+        EXCHANGE_INFLOW = "exchange_inflow"
+        EXCHANGE_OUTFLOW = "exchange_outflow"
+        EXCHANGE_NET_FLOW = "exchange_net_flow"
+        SOPR = "sopr"
+        MVRV = "mvrv"
+        NUPL = "nupl"
+        ACTIVE_ADDRESSES = "active_addresses"
+        TRANSACTION_COUNT = "transaction_count"
+        TRANSACTION_VOLUME = "transaction_volume"
+        HASH_RATE = "hash_rate"
+        DIFFICULTY = "difficulty"
+    
+    class SentimentSource:
+        NEWS = "news"
+        TWITTER = "twitter"
+        REDDIT = "reddit"
+        OPTIONS_FLOW = "options_flow"
+    
+    class DataFrequency:
+        MINUTE_1 = "1m"
+        MINUTE_5 = "5m"
+        MINUTE_15 = "15m"
+        HOUR_1 = "1h"
+        HOUR_4 = "4h"
+        DAY_1 = "1d"
 
 
 @dataclass
@@ -115,6 +155,18 @@ class Researcher(ABC):
         # Create directories
         for d in [self.data_dir, self.models_dir, self.results_dir]:
             d.mkdir(parents=True, exist_ok=True)
+        
+        # Initialize DataManager for unified data access
+        if HAS_DATA_ACCESS:
+            self.data_manager = DataManager(
+                cache_dir=self.data_dir,
+                cache_ttl_hours=self.config.get("cache_ttl_hours", 1.0),
+                rate_limit_delay=self.config.get("rate_limit_delay", 0.15),
+                log_level=self.config.get("log_level", "INFO")
+            )
+        else:
+            self.data_manager = None
+            print("[WARN] DataManager not available. Data access methods will fail.")
     
     @abstractmethod
     def formulate_questions(self) -> List[ResearchQuestion]:
@@ -184,6 +236,141 @@ class Researcher(ABC):
             Validation report with pass/fail status and diagnostics
         """
         pass
+
+    # ============================================================================
+    # Data Access Convenience Methods
+    # ============================================================================
+    
+    def get_price_data(
+        self,
+        symbol: str,
+        exchange: Union[str, Exchange] = "binance",
+        timeframe: Union[str, DataFrequency] = "1h",
+        start: Optional[datetime] = None,
+        end: Optional[datetime] = None,
+        include_indicators: bool = False
+    ) -> pd.DataFrame:
+        """
+        Convenience wrapper for DataManager.get_price_data().
+        
+        Returns OHLCV price data for the specified symbol and timeframe.
+        """
+        if not self.data_manager:
+            raise RuntimeError("DataManager not initialized. Cannot fetch price data.")
+        
+        return self.data_manager.get_price_data(
+            symbol=symbol,
+            exchange=exchange,
+            timeframe=timeframe,
+            start=start,
+            end=end,
+            include_indicators=include_indicators
+        )
+    
+    def get_onchain_metrics(
+        self,
+        coin: str,
+        metric: Union[str, OnChainMetric],
+        start: Optional[datetime] = None,
+        end: Optional[datetime] = None,
+        frequency: Union[str, DataFrequency] = "1d"
+    ) -> pd.DataFrame:
+        """
+        Convenience wrapper for DataManager.get_onchain_metrics().
+        
+        Returns on-chain blockchain metrics.
+        """
+        if not self.data_manager:
+            raise RuntimeError("DataManager not initialized. Cannot fetch on-chain data.")
+        
+        return self.data_manager.get_onchain_metrics(
+            coin=coin,
+            metric=metric,
+            start=start,
+            end=end,
+            frequency=frequency
+        )
+    
+    def get_sentiment_data(
+        self,
+        coin: str,
+        source: Union[str, SentimentSource],
+        start: Optional[datetime] = None,
+        end: Optional[datetime] = None,
+        frequency: Union[str, DataFrequency] = "1h"
+    ) -> pd.DataFrame:
+        """
+        Convenience wrapper for DataManager.get_sentiment_data().
+        
+        Returns sentiment data from specified source.
+        """
+        if not self.data_manager:
+            raise RuntimeError("DataManager not initialized. Cannot fetch sentiment data.")
+        
+        return self.data_manager.get_sentiment_data(
+            coin=coin,
+            source=source,
+            start=start,
+            end=end,
+            frequency=frequency
+        )
+    
+    def get_google_trends(
+        self,
+        keyword: str,
+        start: Optional[datetime] = None,
+        end: Optional[datetime] = None,
+        frequency: Union[str, DataFrequency] = "1d"
+    ) -> pd.DataFrame:
+        """
+        Convenience wrapper for DataManager.get_google_trends().
+        
+        Returns Google Trends data.
+        """
+        if not self.data_manager:
+            raise RuntimeError("DataManager not initialized. Cannot fetch Google Trends data.")
+        
+        return self.data_manager.get_google_trends(
+            keyword=keyword,
+            start=start,
+            end=end,
+            frequency=frequency
+        )
+    
+    def get_github_activity(
+        self,
+        repo: str,
+        start: Optional[datetime] = None,
+        end: Optional[datetime] = None,
+        frequency: Union[str, DataFrequency] = "1d"
+    ) -> pd.DataFrame:
+        """
+        Convenience wrapper for DataManager.get_github_activity().
+        
+        Returns GitHub repository activity metrics.
+        """
+        if not self.data_manager:
+            raise RuntimeError("DataManager not initialized. Cannot fetch GitHub activity.")
+        
+        return self.data_manager.get_github_activity(
+            repo=repo,
+            start=start,
+            end=end,
+            frequency=frequency
+        )
+    
+    def clear_data_cache(self, data_type: Optional[str] = None):
+        """
+        Clear cached data.
+        
+        Args:
+            data_type: Type of data to clear (price, onchain, sentiment, alternative)
+                      If None, clears all caches.
+        """
+        if self.data_manager:
+            self.data_manager.clear_cache(data_type)
+        else:
+            print("[WARN] DataManager not initialized. Cannot clear cache.")
     
     def share_knowledge(self) -> Dict[str, Any]:
         """

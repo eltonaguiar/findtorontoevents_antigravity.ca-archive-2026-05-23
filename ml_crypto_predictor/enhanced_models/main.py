@@ -22,12 +22,23 @@ from datetime import datetime, timezone
 from .config import CRYPTO_PAIRS, TIMEFRAMES, MODELS_DIR, RESULTS_DIR, AB_TEST_DIR
 
 
-def cmd_train(quick: bool = False):
+def cmd_train(quick: bool = False, massive: bool = False):
     """Train all model variants across pairs and timeframes."""
     from .model_trainer import train_full_suite
     
-    timeframes = ["1h"] if quick else None
-    pairs = CRYPTO_PAIRS[:10] if quick else None  # Top 10 for quick mode
+    if massive:
+        # ALL 30 pairs × ALL 5 timeframes × 4 variants = 600 models
+        pairs = None       # All 30
+        timeframes = None  # All 5
+        print("🔥 MASSIVE TRAINING MODE: 30 pairs × 5 timeframes × 4 variants = 600 models")
+    elif quick:
+        # Top 10 pairs × 3 key timeframes = 120 models  
+        pairs = CRYPTO_PAIRS[:10]
+        timeframes = ["1h", "4h", "1d"]
+    else:
+        # All 30 pairs × 3 key timeframes = 360 models
+        pairs = None       # All 30
+        timeframes = ["1h", "4h", "1d"]
     
     summary = train_full_suite(pairs=pairs, timeframes=timeframes)
     
@@ -140,8 +151,8 @@ def cmd_full():
     print("FULL PIPELINE: TRAIN → REGIME → PREDICT")
     print("="*70)
     
-    print("\n[1/3] Training models...")
-    train_result = cmd_train(quick=False)
+    print("\n[1/3] Training models (massive mode)...")
+    train_result = cmd_train(massive=True)
     
     print("\n[2/3] Detecting market regime...")
     regime = cmd_regime()
@@ -169,6 +180,8 @@ def main():
         cmd_train(quick=False)
     elif command in ("train-quick", "quick"):
         cmd_train(quick=True)
+    elif command in ("train-massive", "massive"):
+        cmd_train(massive=True)
     elif command == "predict":
         cmd_predict()
     elif command == "regime":
@@ -179,7 +192,7 @@ def main():
         cmd_full()
     else:
         print(f"Unknown command: {command}")
-        print("Available: train, train-quick, predict, regime, status, full")
+        print("Available: train, train-quick, train-massive, predict, regime, status, full")
         sys.exit(1)
 
 

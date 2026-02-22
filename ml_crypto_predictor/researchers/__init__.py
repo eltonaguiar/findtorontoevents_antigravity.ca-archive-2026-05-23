@@ -58,6 +58,15 @@ _try_import("MetaLearningResearcher", ".meta_learning_researcher")
 _try_import("EnsembleResearcher", ".ensemble_researcher")
 _try_import("RegimeResearcher", ".regime_researcher")
 _try_import("FeatureResearcher", ".feature_researcher")
+_try_import("MeanReversionResearcher", ".mean_reversion_researcher")
+_try_import("MomentumResearcher", ".momentum_researcher")
+_try_import("DataQualityResearcher", ".data_quality_researcher")
+_try_import("ExecutionResearcher", ".execution_researcher")
+_try_import("RiskResearcher", ".risk_researcher")
+_try_import("ValidationResearcher", ".validation_researcher")
+_try_import("AlternativeDataResearcher", ".alternative_data_researcher")
+_try_import("RobustnessResearcher", ".robustness_researcher")
+_try_import("GovernanceResearcher", ".governance_researcher")
 
 __all__ = [
     "Researcher",

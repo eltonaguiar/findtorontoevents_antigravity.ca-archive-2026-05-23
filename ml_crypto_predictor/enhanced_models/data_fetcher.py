@@ -28,11 +28,11 @@ def fetch_klines(symbol: str, interval: str, limit: int = 1000,
     Args:
         symbol: e.g. "BTCUSDT"
         interval: e.g. "1h", "4h", "1d"
-        limit: number of candles (max 1000)
+        limit: number of candles (auto-batches if > 1000)
         cache: whether to cache to disk
     
     Returns:
-        DataFrame with columns: [timestamp, open, high, low, close, volume]
+        DataFrame with columns: [open, high, low, close, volume]
     """
     cache_dir = DATA_DIR / "klines"
     cache_dir.mkdir(parents=True, exist_ok=True)
@@ -48,23 +48,97 @@ def fetch_klines(symbol: str, interval: str, limit: int = 1000,
             except Exception:
                 pass
     
+    # For limits > 1000 we need to batch fetch
+    if limit > 1000:
+        df = _batch_fetch_klines(symbol, interval, limit)
+    else:
+        df = _single_fetch_klines(symbol, interval, limit)
+    
+    if df.empty:
+        # Try cached data even if stale
+        if cache and cache_file.exists():
+            try:
+                return pd.read_parquet(cache_file)
+            except Exception:
+                pass
+        return pd.DataFrame()
+    
+    if cache:
+        try:
+            df.to_parquet(cache_file)
+        except Exception:
+            pass
+    
+    return df
+
+
+def _single_fetch_klines(symbol: str, interval: str, limit: int) -> pd.DataFrame:
+    """Fetch up to 1000 candles in a single API call."""
     url = f"{BINANCE_SPOT_BASE}/api/v3/klines"
-    params = {"symbol": symbol, "interval": interval, "limit": limit}
+    params = {"symbol": symbol, "interval": interval, "limit": min(limit, 1000)}
     
     try:
-        resp = requests.get(url, params=params, timeout=10)
+        resp = requests.get(url, params=params, timeout=15)
         resp.raise_for_status()
         data = resp.json()
     except Exception as e:
         print(f"[WARN] Failed to fetch {symbol} {interval}: {e}")
-        # Try cached data even if stale
-        if cache_file.exists():
-            return pd.read_parquet(cache_file)
         return pd.DataFrame()
     
     if not data:
         return pd.DataFrame()
     
+    return _parse_klines(data)
+
+
+def _batch_fetch_klines(symbol: str, interval: str, total_candles: int) -> pd.DataFrame:
+    """Fetch > 1000 candles using multiple API calls (paginated backward)."""
+    all_dfs = []
+    end_time = int(datetime.now(timezone.utc).timestamp() * 1000)
+    remaining = total_candles
+    batch_num = 0
+    
+    while remaining > 0:
+        batch_size = min(remaining, 1000)
+        url = f"{BINANCE_SPOT_BASE}/api/v3/klines"
+        params = {
+            "symbol": symbol,
+            "interval": interval,
+            "limit": batch_size,
+            "endTime": end_time,
+        }
+        
+        try:
+            resp = requests.get(url, params=params, timeout=15)
+            resp.raise_for_status()
+            data = resp.json()
+        except Exception as e:
+            print(f"[WARN] Batch {batch_num} failed for {symbol}: {e}")
+            break
+        
+        if not data:
+            break
+        
+        df_batch = _parse_klines(data)
+        all_dfs.append(df_batch)
+        
+        # Move end_time to before earliest candle in this batch
+        end_time = int(data[0][0]) - 1
+        remaining -= len(data)
+        batch_num += 1
+        time.sleep(0.15)  # Rate limiting
+    
+    if not all_dfs:
+        return pd.DataFrame()
+    
+    df = pd.concat(all_dfs)
+    df.sort_index(inplace=True)
+    df = df[~df.index.duplicated(keep='first')]
+    return df
+
+
+def _parse_klines(data: list) -> pd.DataFrame:
+    """Parse raw Binance klines API response into DataFrame."""
     df = pd.DataFrame(data, columns=[
         "timestamp", "open", "high", "low", "close", "volume",
         "close_time", "quote_volume", "trades", "taker_buy_base",
@@ -77,13 +151,6 @@ def fetch_klines(symbol: str, interval: str, limit: int = 1000,
     
     df = df[["timestamp", "open", "high", "low", "close", "volume"]].copy()
     df.set_index("timestamp", inplace=True)
-    
-    if cache:
-        try:
-            df.to_parquet(cache_file)
-        except Exception:
-            pass
-    
     return df
 
 

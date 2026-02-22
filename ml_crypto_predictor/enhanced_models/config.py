@@ -78,12 +78,20 @@ OTHER_EXCHANGE_PAIRS = {
 }
 
 # ─── Timeframes ───────────────────────────────────────────────────────────────
+# 10 tradeable timeframes covering scalp → position
+# Sub-minute (1s-30s) requires exchange co-location and is not ML-feasible here
+# DATA LIMITS TRIPLED for world-class model quality
 TIMEFRAMES = {
-    "5m":  {"interval": "5m",  "limit": 2000, "seq_len": 48,   "horizon": 6,   "style": "scalp"},
-    "15m": {"interval": "15m", "limit": 2000, "seq_len": 48,   "horizon": 8,   "style": "scalp"},
-    "1h":  {"interval": "1h",  "limit": 5000, "seq_len": 60,   "horizon": 12,  "style": "intraday"},
-    "4h":  {"interval": "4h",  "limit": 3000, "seq_len": 60,   "horizon": 12,  "style": "swing"},
-    "1d":  {"interval": "1d",  "limit": 730,  "seq_len": 60,   "horizon": 5,   "style": "position"},
+    "1m":  {"interval": "1m",  "limit": 4500,  "seq_len": 30,   "horizon": 3,   "style": "scalp"},
+    "3m":  {"interval": "3m",  "limit": 4500,  "seq_len": 36,   "horizon": 4,   "style": "scalp"},
+    "5m":  {"interval": "5m",  "limit": 6000,  "seq_len": 48,   "horizon": 6,   "style": "scalp"},
+    "15m": {"interval": "15m", "limit": 6000,  "seq_len": 48,   "horizon": 8,   "style": "scalp"},
+    "30m": {"interval": "30m", "limit": 6000,  "seq_len": 48,   "horizon": 8,   "style": "scalp"},
+    "1h":  {"interval": "1h",  "limit": 15000, "seq_len": 60,   "horizon": 12,  "style": "intraday"},
+    "4h":  {"interval": "4h",  "limit": 9000,  "seq_len": 60,   "horizon": 12,  "style": "swing"},
+    "1d":  {"interval": "1d",  "limit": 2000,  "seq_len": 60,   "horizon": 5,   "style": "position"},
+    "1w":  {"interval": "1w",  "limit": 500,   "seq_len": 30,   "horizon": 3,   "style": "position"},
+    "1M":  {"interval": "1M",  "limit": 120,   "seq_len": 12,   "horizon": 2,   "style": "position"},
 }
 
 # ─── Model Variants (A/B/C/D Testing) ────────────────────────────────────────
