@@ -73,6 +73,18 @@ def _trunc(s: str, n: int = 1024) -> str:
     return s[:n] if len(s) > n else s
 
 
+def _fmt_price(price: float) -> str:
+    """Format price as human-readable (no scientific notation)."""
+    if price >= 1000:
+        return f"${price:,.0f}"
+    elif price >= 1:
+        return f"${price:,.2f}"
+    elif price >= 0.01:
+        return f"${price:.4f}"
+    else:
+        return f"${price:.6f}"
+
+
 def confidence_label(trades: int | None, mc_p: float | None) -> str:
     if trades is None or mc_p is None:
         return "MEDIUM (backtest-only, no MC detail)"
@@ -166,8 +178,8 @@ def build_status_embed(now, summary, report, active_picks, alpha_closed, alpha_p
             pnl_sign = "+" if pnl >= 0 else ""
             emoji = "\U0001f7e2" if pnl >= 0 else "\U0001f534"
             pick_lines.append(
-                f"{emoji} **{sig}** `{sym}` @ {entry:.4g} -> {current:.4g} ({pnl_sign}{pnl:.1%}) | "
-                f"TP:{tp:.4g} SL:{sl:.4g} | {hold}d"
+                f"{emoji} **{sig}** `{sym}` @ {_fmt_price(entry)} -> {_fmt_price(current)} ({pnl_sign}{pnl:.1%}) | "
+                f"TP:{_fmt_price(tp)} SL:{_fmt_price(sl)} | {hold}d"
             )
         total_open = len(open_picks)
         total_green = sum(1 for p in open_picks if p.get("unrealized_pnl_pct", 0) > 0)
@@ -245,12 +257,13 @@ def build_status_embed(now, summary, report, active_picks, alpha_closed, alpha_p
             {
                 "name": "Links & Raw Data (verify everything yourself)",
                 "value": _trunc(
-                    "[Live Dashboard](https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/) | "
+                    "[Live Dashboard](https://findtorontoevents.ca/alpha/) | "
+                    "[Mirror Dashboard](https://torontoevent.net/alpha/) | "
                     "[Active Picks JSON](https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/active_picks.json)\n"
                     "[Proof Report](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/enhanced_models/results/v4_comprehensive_report.json) | "
                     "[Training Summary](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/enhanced_models/results/v3_training_summary.json)\n"
                     "[All Source Code](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/ml_crypto_predictor/enhanced_models) | "
-                    "[Methodology](https://findtorontoevents.ca/updates/)"
+                    "[Methodology & Updates](https://findtorontoevents.ca/updates/)"
                 ),
                 "inline": False,
             },
