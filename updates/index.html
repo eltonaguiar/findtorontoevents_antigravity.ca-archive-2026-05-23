@@ -1047,6 +1047,205 @@
 
         <div class="section-year">February 2026</div>
 
+        <!-- Feb 22, 2026 — ML v1.4: Dashboard Transparency, EST Timestamps, Failure Learning Loop -->
+        <div class="update-entry" style="--dot-color: #a855f7;"
+          data-tags="ml,machine-learning,crypto,trading,claudeopus,dashboard,transparency,timestamps,discord,failure-analysis,model-improvement"
+          data-category="trading,crypto,analytics" data-types="feature,improvement,fix">
+          <div class="update-date">Feb 22, 2026 — 9:00 PM EST</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            <span class="badge badge-improvement">Improvement</span>
+            <span class="badge badge-fix">Fix</span>
+            ML Predictor v1.4 — Full Transparency Dashboard, Failure Learning Loop &amp; Honest Discord Reports
+          </div>
+          <div class="update-body">
+
+            <h4>Live Dashboard (Real-Time)</h4>
+            <p>The ML Picks Dashboard is live at <a href="ml-picks-dashboard.html" style="color:#a855f7; font-weight:600;">ml-picks-dashboard.html</a> — completely redesigned for honesty:</p>
+            <ul>
+              <li><strong>Side-by-side scorecard:</strong> BACKTESTED (historical) vs FORWARD (live) metrics shown separately — no more misleading combined numbers</li>
+              <li><strong>EST timestamps on every pick</strong> — each prediction card shows exactly when it was generated (e.g. "Feb 22, 2026 08:38 PM EST")</li>
+              <li><strong>Current price + unrealized P&amp;L</strong> — active picks now show entry price, current price, and live % difference in green/red</li>
+              <li><strong>Forward Test Results table</strong> with Generated (EST), Entry, Close, PnL, Outcome columns for all 34 closed picks</li>
+              <li><strong>3 Active Trading Systems</strong> with direct JSON links: ML Predictor, Alpha Engine (100 strategies), KIMI Rise of the Claw (81 algos)</li>
+            </ul>
+
+            <h4>Forward Performance (Brutally Honest)</h4>
+            <table style="width:100%; border-collapse:collapse; font-size:0.85rem; margin:10px 0">
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.1)">
+                <td style="padding:6px"><strong>Total Closed Picks:</strong></td><td style="padding:6px">34</td>
+              </tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.1)">
+                <td style="padding:6px"><strong>Win Rate:</strong></td><td style="padding:6px; color:#ef4444">23.5% (8W / 26L)</td>
+              </tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.1)">
+                <td style="padding:6px"><strong>Total P&amp;L:</strong></td><td style="padding:6px; color:#ef4444">-28.49%</td>
+              </tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.1)">
+                <td style="padding:6px"><strong>Sharpe Ratio:</strong></td><td style="padding:6px; color:#ef4444">-2.80</td>
+              </tr>
+              <tr>
+                <td style="padding:6px"><strong>Status:</strong></td><td style="padding:6px; color:#f59e0b">EARLY STAGE — model is learning from failures</td>
+              </tr>
+            </table>
+
+            <h4>Model Fixes Applied (v1.3 → v1.4)</h4>
+            <p>Post-mortem on 34 closed picks identified 5 root causes. Here's what was fixed:</p>
+            <table style="width:100%; border-collapse:collapse; font-size:0.82rem; margin:10px 0">
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.1)">
+                <td style="padding:6px; color:#22c55e; font-weight:700">DONE</td>
+                <td style="padding:6px"><strong>BTC Regime Filter</strong> — blocks BUY signals when BTC bearish (4h drop &gt;0.3%, 12h drop &gt;0.5%, or price below EMA20/50)</td>
+              </tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.1)">
+                <td style="padding:6px; color:#22c55e; font-weight:700">DONE</td>
+                <td style="padding:6px"><strong>ATR-based TP/SL</strong> — replaced fixed % with volatility-adaptive levels. Min SL distance raised 0.5% → 0.8%</td>
+              </tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.1)">
+                <td style="padding:6px; color:#22c55e; font-weight:700">DONE</td>
+                <td style="padding:6px"><strong>Confidence gate raised</strong> — 0.60 → 0.65 (1h requires 0.70+). Prefers A/B test winner model (C_random_forest)</td>
+              </tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.1)">
+                <td style="padding:6px; color:#22c55e; font-weight:700">DONE</td>
+                <td style="padding:6px"><strong>Circuit breaker</strong> — pauses all new picks after 4 consecutive losses. Pair blacklist at -2% cumulative PnL</td>
+              </tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.1)">
+                <td style="padding:6px; color:#22c55e; font-weight:700">DONE</td>
+                <td style="padding:6px"><strong>v1.4: Per-symbol dedup</strong> — max 1 active pick per coin (was unlimited). Cross-TF conflict detection blocks opposite-direction signals</td>
+              </tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.1)">
+                <td style="padding:6px; color:#f59e0b; font-weight:700">PARTIAL</td>
+                <td style="padding:6px"><strong>Rolling retraining</strong> — daily at 02:00 UTC (fixed). Decay weighting + shorter window still TODO</td>
+              </tr>
+              <tr>
+                <td style="padding:6px; color:#ef4444; font-weight:700">TODO</td>
+                <td style="padding:6px"><strong>Pair-specific features</strong> — BTC correlation, funding rate, open interest per pair not yet added</td>
+              </tr>
+            </table>
+
+            <h4>Discord Hourly Status</h4>
+            <p>Every hour, Discord receives a 3-embed report via <code>ml-discord-status.yml</code> GitHub Action:</p>
+            <ul>
+              <li><strong>Embed 1:</strong> Training state — model type, F1 scores, strategy coverage</li>
+              <li><strong>Embed 2:</strong> Forward picks with EST timestamps, honest W/L/P&amp;L quality rating (POOR/DEVELOPING/GOOD), worst losses with failure reasons</li>
+              <li><strong>Embed 3:</strong> Reliability timeline — how many days/weeks until the model can be trusted</li>
+            </ul>
+
+            <h4>Scan Schedule &amp; Next Picks</h4>
+            <table style="width:100%; border-collapse:collapse; font-size:0.82rem; margin:10px 0">
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.1)">
+                <td style="padding:6px"><strong>Full scan + new picks:</strong></td><td style="padding:6px">Daily at 7:00 PM EST (midnight UTC)</td>
+              </tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.1)">
+                <td style="padding:6px"><strong>Price tracking:</strong></td><td style="padding:6px">Every 12h — checks TP/SL hits on active picks</td>
+              </tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.1)">
+                <td style="padding:6px"><strong>Discord status:</strong></td><td style="padding:6px">Hourly at :10 past each hour</td>
+              </tr>
+              <tr>
+                <td style="padding:6px"><strong>Model retrain:</strong></td><td style="padding:6px">Daily at 02:00 UTC (9:00 PM EST)</td>
+              </tr>
+            </table>
+
+            <h4>When Will It Be Trustworthy?</h4>
+            <table style="width:100%; border-collapse:collapse; font-size:0.82rem; margin:10px 0">
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.1)">
+                <td style="padding:6px; color:#ef4444">Week 1-2 (NOW)</td>
+                <td style="padding:6px">EARLY STAGE — model learning. F1 range 0.05-0.43. <strong>DO NOT trade real money.</strong></td>
+              </tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.1)">
+                <td style="padding:6px; color:#f59e0b">Week 3-6</td>
+                <td style="padding:6px">DEVELOPING — 2000+ candles, 20+ training cycles. Need WR &gt; 40% and PF &gt; 1.0 to continue.</td>
+              </tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.1)">
+                <td style="padding:6px; color:#3b82f6">Week 7-12</td>
+                <td style="padding:6px">ADVANCED — if WR sustains &gt; 50% with 100+ closed picks, begin paper trading with small positions.</td>
+              </tr>
+              <tr>
+                <td style="padding:6px; color:#22c55e">Month 4+ (June 2026)</td>
+                <td style="padding:6px">PRODUCTION — 200+ closed picks, positive Sharpe, proven across multiple market regimes. Cautious live trading possible.</td>
+              </tr>
+            </table>
+            <p style="color:#f59e0b; font-weight:600; margin-top:8px">Minimum 3 months of positive forward results required before any real money. No shortcuts.</p>
+
+          </div>
+        </div>
+
+        <!-- Feb 22, 2026 — FULL ML SYSTEMS AUDIT: 16 Systems, 9 Bug Fixes, Methodology Documentation -->
+        <div class="update-entry" style="--dot-color: #ef4444;"
+          data-tags="ml,machine-learning,crypto,trading,audit,dashboard,unified,methodology,bugs,fixes,alpha-engine,kimi,regime,claude,cursor,antigravity"
+          data-category="ml,alpha,kimi" data-types="bugfix,improvement,feature">
+          <div class="update-date">Feb 22, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Critical</span>
+            Full ML Systems Audit: 16 Systems | 9 Bugs Fixed | Methodology Documented
+          </div>
+          <div class="update-body">
+            <h4>Comprehensive Audit of ALL Prediction Systems</h4>
+            <p>Conducted a full internal audit of every ML prediction system, dashboard, workflow, and data pipeline. Found and fixed 9 critical bugs across 16 systems.</p>
+
+            <h4>Systems Audited (16 Total)</h4>
+            <table>
+              <tr><th>System</th><th>Status</th><th>Schedule</th><th>Issues Found</th></tr>
+              <tr><td>Alpha Engine v2.0</td><td>LIVE</td><td>Every 15min</td><td>performance_snapshot showing zeros</td></tr>
+              <tr><td>KIMI Rise of the Claw v11.0</td><td>LIVE</td><td>Every 15min</td><td>All confidence=50%, stale stats</td></tr>
+              <tr><td>Enhanced ML Predictor v2.1</td><td>LIVE</td><td>Daily 2AM + 4h</td><td>Low predictive power (27.5%)</td></tr>
+              <tr><td>Antigravity AI ML Gainer</td><td>LIVE</td><td>Every 4h</td><td>-28.49% P&L, Sharpe -2.799</td></tr>
+              <tr><td>Cursor Agent ML Gainer</td><td>LIVE</td><td>Every 4h</td><td>-13.34% P&L, 25% WR</td></tr>
+              <tr><td>Claude Code ML Gainer</td><td>LIVE</td><td>Every 4h</td><td>0 picks (threshold too high)</td></tr>
+              <tr><td>Regime Terminal (HMM)</td><td>LIVE</td><td>Weekdays</td><td>No forward validation</td></tr>
+              <tr><td>Battle Test</td><td>LIVE</td><td>Hourly</td><td>Running correctly</td></tr>
+              <tr><td>Signal Tracker</td><td>LIVE</td><td>Every 2h</td><td>Running correctly</td></tr>
+              <tr><td>Autonomous Paper Trader</td><td>LIVE</td><td>Every 4h</td><td>Running correctly</td></tr>
+              <tr><td>Forward Test Daily</td><td>LIVE</td><td>Weekdays</td><td>Running correctly</td></tr>
+              <tr><td>Pine Script Generator</td><td>LIVE</td><td>On trigger</td><td>14 strategies, v4.0.0</td></tr>
+              <tr><td>Simpleton v0.01</td><td>STABLE</td><td>Manual</td><td>12 strategies backtested</td></tr>
+              <tr><td>Asterdex Paper Trader</td><td>LIVE</td><td>Scheduled</td><td>v4.1, 41 variants</td></tr>
+              <tr><td>Hourly Discord Picks</td><td>LIVE</td><td>Hourly</td><td>Posting correctly</td></tr>
+              <tr><td>KIMI FEB172026</td><td>EXPERIMENTAL</td><td>Every 5min</td><td>Agent orchestration research</td></tr>
+            </table>
+
+            <h4>Critical Bugs Fixed (9)</h4>
+            <table>
+              <tr><th>#</th><th>Bug</th><th>Impact</th><th>Fix</th></tr>
+              <tr><td>1</td><td><strong>Win Rate Display: 2500% instead of 25%</strong></td><td>Dashboard showed impossible metrics (Cursor=2500%, Antigravity=2350%)</td><td>Fixed <code>updateMlCard()</code> in unified-dashboard.html — win_rate stored as percentage, not decimal</td></tr>
+              <tr><td>2</td><td><strong>Performance Snapshot Zeros</strong></td><td>Alpha Engine showed 0 signals despite 29 active picks</td><td>Fixed <code>auto_tuner.py</code> — now reads from JSON files (ground truth) instead of empty SQLite DB</td></tr>
+              <tr><td>3</td><td><strong>KIMI Confidence All 50%</strong></td><td>ML ranker couldn't differentiate signal quality; all signals treated as equal</td><td>Fixed <code>live_scanner.py</code> — signal confidence now transferred to pick dict (v11.7)</td></tr>
+              <tr><td>4</td><td><strong>KIMI Dict-Return Signals Dropped</strong></td><td>3 newer signal functions (apewisdom, opex, deribit) returned dicts not tuples — silently rejected</td><td>Fixed signal handling to accept both dict and tuple returns</td></tr>
+              <tr><td>5</td><td><strong>Claude ML: 0 Picks Generated</strong></td><td>Model ROC-AUC=0.537 outputs 0.01-0.20 probabilities, but threshold was 0.35</td><td>Lowered <code>DEFAULT_THRESHOLD</code> from 0.35 to 0.12 to generate feedback picks for learning</td></tr>
+              <tr><td>6</td><td><strong>Dead Page: ml-live-picks.html</strong></td><td>URL returned 404 — file existed locally but not in FTP deployment</td><td>Added ALL updates/*.html files to FTP deploy workflow (torontoevent-deploy-riseoftheclaw.yml)</td></tr>
+              <tr><td>7</td><td><strong>Missing DOM Elements</strong></td><td>JS referenced forward-signal-count and forward-total-pnl but elements didn't exist</td><td>Added missing metric elements to forward test comparison section</td></tr>
+              <tr><td>8</td><td><strong>Missing Systems in Unified Dashboard</strong></td><td>Only 10 of 16 systems were displayed</td><td>Added 6 new system cards: Alpha Engine, KIMI, Enhanced ML, Regime Terminal, Battle Test, Paper Trader</td></tr>
+              <tr><td>9</td><td><strong>No Timestamps on ML Cards</strong></td><td>Users couldn't tell when data was last refreshed</td><td>Added EST timestamps with color-coded staleness indicators (green/yellow/red)</td></tr>
+            </table>
+
+            <h4>Methodology & Learning Pipeline (Now Documented)</h4>
+            <p>Added a full "Methodology & Learning Cycles" section to the unified dashboard covering:</p>
+            <ul>
+              <li><strong>Data Collection:</strong> Binance OHLCV, CoinGecko, CurrencyLayer, Yahoo Finance, blockchain.info, FRED</li>
+              <li><strong>Feature Engineering:</strong> 60+ features (technical, statistical, on-chain, market structure, regime)</li>
+              <li><strong>Model Training:</strong> Walk-forward 7-fold validation, 4-model A/B testing, 793 total models</li>
+              <li><strong>Signal Generation:</strong> Confidence thresholds, ATR-based TP/SL, regime-adjusted position sizing</li>
+              <li><strong>Continuous Learning:</strong> Daily retrain 2AM, 4h predictions, 15min validate/tweak, weekly meta-labeler</li>
+              <li><strong>Known Flaws:</strong> Overfitting (0.34 correlation), low predictive power (27.5%), catastrophic pairs (ALGO -64.5%)</li>
+            </ul>
+
+            <h4>Honest Performance Assessment</h4>
+            <table>
+              <tr><th>System</th><th>Picks</th><th>Win Rate</th><th>P&L</th><th>Status</th></tr>
+              <tr><td>Antigravity AI</td><td>34</td><td>23.5%</td><td style="color:#ef4444">-28.49%</td><td>Fixing (v1.3)</td></tr>
+              <tr><td>Cursor Agent</td><td>8</td><td>25.0%</td><td style="color:#ef4444">-13.34%</td><td>Learning</td></tr>
+              <tr><td>Claude Code</td><td>0</td><td>--</td><td>--</td><td>Threshold fixed, awaiting picks</td></tr>
+              <tr><td>Alpha Engine</td><td>29 active</td><td>0% fwd</td><td>Mixed</td><td>Needs 30+ trades per strategy</td></tr>
+              <tr><td>KIMI</td><td>24 signals</td><td>0% fwd</td><td>--</td><td>Confidence bug fixed</td></tr>
+            </table>
+
+            <h4>Live Dashboard</h4>
+            <p>All 16 systems now documented at: <a href="unified-dashboard.html">Unified Forward Test Dashboard</a></p>
+            <p>ML Picks with full reasoning: <a href="ml-picks-dashboard.html">ML Picks Dashboard</a></p>
+            <p>Backtest vs Forward comparison: <a href="backtest-forward-comparison.html">Backtest Analysis</a></p>
+          </div>
+        </div>
+
         <!-- Feb 22, 2026 — ANTIGRAVITY-CLAUDEOPUS: Live Forward Picks Dashboard + v1.2 Model Fixes -->
         <div class="update-entry" style="--dot-color: #6366f1;"
           data-tags="ml,machine-learning,crypto,trading,claudeopus,picks,dashboard,discord,forward,live,html,failure-analysis"
