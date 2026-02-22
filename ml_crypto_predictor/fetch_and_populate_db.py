@@ -22,7 +22,8 @@ for pair in pairs:
     last_ts = cursor.fetchone()[0]
     since = kraken.parse8601(last_ts) + 3600000 if last_ts else kraken.parse8601('2020-01-01T00:00:00Z')  # 1 hour in ms
     
-    klines = binance.fetch_ohlcv(pair, timeframe, since)
+    kraken_symbol = pair.replace('/USDT', '/USD')
+    klines = kraken.fetch_ohlcv(kraken_symbol, timeframe, since)
     if not klines:
         continue
     
