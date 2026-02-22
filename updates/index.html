@@ -601,7 +601,24 @@
           &rarr;</a>
       </div>
 
-      <!-- 2. Antigravity ML -->
+      <!-- 2. ANTIGRAVITY-CLAUDEOPUS Live Forward Picks -->
+      <div class="dash-card" style="border-color: rgba(99,102,241,0.35);">
+        <h4 style="color: #6366f1;">🚀 ANTIGRAVITY-CLAUDEOPUS — Live Forward Picks</h4>
+        <p>Real forward-looking ML predictions tracked from entry to exit. Full reasoning for every pick. Failure
+          analysis with model tweaks. Updated hourly via GitHub Actions &amp; Discord.<br>
+          <span style="color:#556; font-size:11px;">103 active &bull; 34 closed &bull; 7 TP hits &bull; Hourly
+            Discord &bull; v1.2 model &bull; XGBoost + LightGBM + RF + Ensemble</span>
+        </p>
+        <a href="/crypto_roocode/live-picks.html" class="dash-btn"
+          style="background:rgba(99,102,241,0.2); border:1px solid rgba(99,102,241,0.4); color:#818cf8;">Live
+          Dashboard &rarr;</a>
+        <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/ml_crypto_predictor/enhanced_models/live_picks"
+          class="dash-btn"
+          style="background:rgba(99,102,241,0.2); border:1px solid rgba(99,102,241,0.4); color:#818cf8; margin-left:8px;"
+          target="_blank">Raw Data &rarr;</a>
+      </div>
+
+      <!-- 2b. Antigravity ML -->
       <div class="dash-card" style="border-color: rgba(6,182,212,0.25);">
         <h4 style="color: #06b6d4;">ANTIGRAVITY — ML Engine v2.1 (Regime Detection)</h4>
         <p>Walk-forward validated ML picks across 14 crypto pairs. <strong style="color:#22c55e;">7/14 pairs
@@ -870,6 +887,134 @@
             target="_blank" class="link-audit">Discord Workflow</a>
           <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/enhanced_models/live_picks_tracker.py"
             target="_blank" class="link-audit">live_picks_tracker.py</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-year">February 2026</div>
+
+    <!-- Feb 22, 2026 — ANTIGRAVITY-CLAUDEOPUS: Live Forward Picks Dashboard + v1.2 Model Fixes -->
+    <div class="update-entry" style="--dot-color: #6366f1;"
+      data-tags="ml,machine-learning,crypto,trading,claudeopus,picks,dashboard,discord,forward,live,html,failure-analysis"
+      data-category="trading,crypto,analytics" data-types="feature,improvement,fix">
+      <div class="update-date">Feb 22, 2026 — 5:30 PM EST</div>
+      <div class="update-title">
+        <span class="badge badge-feature">New</span>
+        <span class="badge badge-improvement">Improvement</span>
+        <span class="badge badge-fix">Fix</span>
+        🚀 ANTIGRAVITY-CLAUDEOPUS — Live Picks Dashboard, Model v1.2 Fixes &amp; Hourly Discord
+      </div>
+      <div class="update-body">
+
+        <h4>📊 Live Forward Picks Dashboard</h4>
+        <p>A full HTML dashboard is now live at <a href="/crypto_roocode/live-picks.html" style="color:#6366f1; font-weight:600;">/crypto_roocode/live-picks.html</a> showing:</p>
+        <ul>
+          <li><strong>103 active forward-looking picks</strong> across 41 crypto pairs × 4 timeframes (15m, 1h, 4h, 1d) — each with <strong>full reasoning</strong> for WHY it was selected (RSI level, EMA trend, volume context, ATR volatility, Fear/Greed index, BTC regime, R:R ratio)</li>
+          <li><strong>34 closed picks with outcomes</strong> — every TP hit, SL hit, and expired pick documented with specific <strong>failure tweaks</strong> explaining what was learned and what was changed</li>
+          <li><strong>Forward vs Simpleton Signals v0.07</strong> honest comparison table — no backtested numbers, only real market results</li>
+          <li><strong>Failure analysis section</strong> with 3 identified issues and 6 model adjustments applied</li>
+        </ul>
+
+        <h4>📈 Current Forward-Looking Performance (34 Closed Picks)</h4>
+        <div class="entry-reason">
+          <strong>Honest numbers — these are REAL forward picks, not backtests:</strong><br><br>
+          <table style="width:100%; border-collapse:collapse; font-size:0.85em;">
+            <tr style="border-bottom:1px solid #333;">
+              <th style="text-align:left; padding:6px;">Metric</th>
+              <th style="text-align:left; padding:6px;">Our Forward (34 picks)</th>
+              <th style="text-align:left; padding:6px;">Simpleton v0.07 (baseline)</th>
+              <th style="text-align:left; padding:6px;">Status</th>
+            </tr>
+            <tr>
+              <td style="padding:6px;"><strong>Win Rate</strong></td>
+              <td style="color:#ef4444; padding:6px;">23.5%</td>
+              <td style="padding:6px;">51.3%</td>
+              <td style="color:#ef4444; padding:6px;">❌ Below baseline</td>
+            </tr>
+            <tr>
+              <td style="padding:6px;"><strong>Sharpe Ratio</strong></td>
+              <td style="color:#ef4444; padding:6px;">-2.80</td>
+              <td style="padding:6px;">0.567</td>
+              <td style="color:#ef4444; padding:6px;">❌ Negative (early stage)</td>
+            </tr>
+            <tr>
+              <td style="padding:6px;"><strong>Profit Factor</strong></td>
+              <td style="color:#ef4444; padding:6px;">0.20</td>
+              <td style="padding:6px;">1.09</td>
+              <td style="color:#ef4444; padding:6px;">❌ Below 1.0</td>
+            </tr>
+            <tr>
+              <td style="padding:6px;"><strong>TP Hits / SL Hits</strong></td>
+              <td style="padding:6px;">7 / 24</td>
+              <td style="padding:6px;">—</td>
+              <td style="padding:6px;">3 expired</td>
+            </tr>
+          </table>
+          <br>
+          <strong>Key finding:</strong> 15m scalps: 31.8% WR (workable). <span style="color:#ef4444;">1h intraday: 8.3% WR (broken — fixed in v1.2)</span>. SELL picks outperform BUY picks — the model was BUY-biased in a bearish market.
+        </div>
+
+        <h4>🔧 Model v1.2 — Learning from Failures (6 Tweaks Applied)</h4>
+        <table style="width:100%; border-collapse:collapse; font-size:0.85em; margin:8px 0;">
+          <tr style="border-bottom:1px solid #333;">
+            <th style="text-align:left; padding:6px;">Issue Found</th>
+            <th style="text-align:left; padding:6px;">Tweak Applied</th>
+            <th style="text-align:left; padding:6px;">Expected Impact</th>
+          </tr>
+          <tr>
+            <td style="padding:6px;"><strong>1h SL too tight</strong> (1.0× ATR)</td>
+            <td style="padding:6px;">Widened to <strong>1.5× ATR</strong></td>
+            <td style="color:#22c55e; padding:6px;">1h WR: 8.3% → ~30%+</td>
+          </tr>
+          <tr>
+            <td style="padding:6px;"><strong>Low-confidence picks</strong> (sub-0.55 probability)</td>
+            <td style="padding:6px;">Min threshold at <strong>0.60</strong></td>
+            <td style="color:#22c55e; padding:6px;">Filter ~40% of noise picks</td>
+          </tr>
+          <tr>
+            <td style="padding:6px;"><strong>BUY in bearish market</strong></td>
+            <td style="padding:6px;"><strong>BTC regime filter</strong> blocks BUY during confirmed downtrend</td>
+            <td style="color:#22c55e; padding:6px;">Prevent trend-opposite entries</td>
+          </tr>
+          <tr>
+            <td style="padding:6px;"><strong>Correlated risk</strong> (88 BUYs at once)</td>
+            <td style="padding:6px;">Max <strong>3 picks per direction</strong></td>
+            <td style="color:#22c55e; padding:6px;">Reduce portfolio correlation</td>
+          </tr>
+          <tr>
+            <td style="padding:6px;"><strong>Daily SL too tight</strong></td>
+            <td style="padding:6px;">Position SL: <strong>2.0→2.5× ATR</strong>, TP: <strong>4.0→5.0×</strong></td>
+            <td style="color:#22c55e; padding:6px;">Room for daily swings</td>
+          </tr>
+          <tr>
+            <td style="padding:6px;"><strong>No reasoning trail</strong></td>
+            <td style="padding:6px;">Full reasoning chain logged for every pick (RSI, EMA, vol, regime, R:R)</td>
+            <td style="color:#22c55e; padding:6px;">Debuggable, transparent picks</td>
+          </tr>
+        </table>
+
+        <h4>⏰ GitHub Actions Automation (Hourly)</h4>
+        <ul>
+          <li><strong>Every hour, 24/7</strong> — <code>antigravity-claudeopus.yml</code> runs the full cycle: generates new forward predictions, updates active pick outcomes (TP/SL/expired), regenerates the HTML dashboard, posts branded embed to Discord, and commits all data to GitHub for full transparency</li>
+          <li><strong>Next picks issued:</strong> Top of every hour. Discord webhook sends ANTIGRAVITY-CLAUDEOPUS branded embeds with live picks, unrealized P&amp;L, and forward vs backtest comparison</li>
+          <li><strong>Self-improvement loop:</strong> Every losing pick gets a documented failure analysis. Closed picks feed back into model retraining. Monthly rolling retraining windows incorporate live market lessons</li>
+        </ul>
+
+        <h4>🗺️ Timeline to Live Trading Readiness</h4>
+        <div class="entry-reason">
+          <strong>Honest assessment — the model is NOT ready for real money.</strong> Here's the realistic roadmap:<br><br>
+          <strong>Phase 1 — Weeks 1-4 (Now → Mar 22):</strong> Paper trading only. Target: 200+ forward picks tracked. v1.2 fixes should bring WR above 35% and Profit Factor above 1.0. Currently at <strong>34 closed picks — Week 1, Day 1</strong>.<br><br>
+          <strong>Phase 2 — Weeks 5-8 (Mar 22 → Apr 19):</strong> If WR > 35%, begin adaptive TP/SL per-pair tuning. Add cross-pair BTC dominance correlation. Target: 500+ tracked picks, 45%+ WR, PF > 1.2.<br><br>
+          <strong>Phase 3 — Weeks 9-16 (Apr → Jun):</strong> If 500+ picks show positive P&amp;L and PF > 1.3, begin live micro-position testing ($10-25 per trade). Continuous rolling retraining. Target: beat Simpleton v0.07 Sharpe of 0.567.<br><br>
+          <strong>Phase 4 — Month 5-6 (Jun → Aug):</strong> Scale up positions only after 1,000+ forward-tested picks with verified positive expectancy and Sharpe > 0.5.<br><br>
+          <strong style="color:#f59e0b;">Minimum requirement for live trading: 500+ forward-tracked picks with positive expectancy. No earlier than <span style="color:#ef4444;">3-4 months</span> of paper trading. Current progress: 34/500 picks (7%).</strong>
+        </div>
+
+        <div class="entry-links">
+          <a href="/crypto_roocode/live-picks.html" class="link-live">🚀 LIVE PICKS DASHBOARD →</a>
+          <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/ml_crypto_predictor/enhanced_models/live_picks" target="_blank">📁 Raw Pick Data (GitHub)</a>
+          <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/.github/workflows/antigravity-claudeopus.yml" target="_blank" class="link-commit">⏰ Hourly Workflow (.yml)</a>
+          <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/ml_crypto_predictor/enhanced_models" target="_blank" class="link-audit">🧠 Source Code</a>
         </div>
       </div>
     </div>
