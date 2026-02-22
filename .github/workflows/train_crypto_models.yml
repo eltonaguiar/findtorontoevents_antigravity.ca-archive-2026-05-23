@@ -2,123 +2,61 @@ name: Train Crypto ML Models
 
 on:
   schedule:
-    - cron: '0 0 * * *'  # Daily at midnight UTC
+    - cron: '0 * * * *'  # Hourly
   workflow_dispatch:
-
-permissions:
-  contents: write
 
 jobs:
   train:
     runs-on: ubuntu-latest
+
     steps:
     - uses: actions/checkout@v4
-
+    
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
         python-version: '3.10'
-
+    
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install pandas numpy scikit-learn optuna ccxt ta joblib requests
-
+        pip install torch pandas numpy scikit-learn optuna ccxt ta
+    
     - name: Fetch and populate DB
       run: python ml_crypto_predictor/fetch_and_populate_db.py
-
+    
     - name: Train base models
       run: python ml_crypto_predictor/train_base_models.py
-
+    
     - name: Train scalping models
       run: python ml_crypto_predictor/train_scalping_models.py
-
+    
     - name: Train swing models
       run: python ml_crypto_predictor/train_swing_models.py
-
+    
     - name: Optimize TP/SL
       run: python ml_crypto_predictor/optimize_tp_sl.py
-
+    
+    - name: Run backtest and generate picks
+      run: python ml_crypto_predictor/backtest_ml.py > backtest_results/latest.txt
+    
+    - name: Post picks to Discord
+      env:
+        DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      run: |
+        PICKS=$(python -c \"with open('backtest_results/latest.txt') as f: print('Top Crypto Picks (Cursor-Grok): ' + f.read()[:500])\")  # Truncate for Discord
+        curl -H \"Content-Type: application/json\" -d \"{\\\"content\\\": \\\"$PICKS\\\"}\" $DISCORD_WEBHOOK
+    
     - name: Commit updated models and DB
       run: |
         git config --global user.name 'GitHub Action'
         git config --global user.email 'action@github.com'
-        mkdir -p backtest_results
-        git add ml_crypto_predictor/models/ ml_crypto_predictor/optim/ crypto_data.db backtest_results/ || true
-        git commit -m "Updated models and DB from scheduled training" || echo "No changes to commit"
-        git push || echo "Push failed"
-
-    - name: Run backtest
-      run: |
-        mkdir -p backtest_results
-        python ml_crypto_predictor/backtest_ml.py
-
-    - name: Commit backtest results
-      run: |
-        git config --global user.name 'GitHub Action'
-        git config --global user.email 'action@github.com'
-        git add backtest_results/ || true
-        git commit -m "Updated backtest results" || echo "No changes to commit"
-        git push || echo "Push failed"
-
+        git add ml_crypto_predictor/models/* ml_crypto_predictor/optim/* crypto_data.db backtest_results/*
+        git commit -m \"Cursor-Grok Update: Hourly ML training and picks\" || echo \"No changes to commit\"
+        git push
+    
     - name: Upload backtest results
       uses: actions/upload-artifact@v4
       with:
         name: backtest-results
-        path: backtest_results/
-
-    - name: Send training completion to Discord
-      if: always()
-      env:
-        DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-      run: |
-        python3 << 'PYEOF'
-        import json, os, requests, glob
-        from datetime import datetime, timezone
-
-        webhook = os.environ.get('DISCORD_WEBHOOK_URL', '')
-        if not webhook:
-            print("No DISCORD_WEBHOOK_URL"); exit(0)
-
-        now = datetime.now(timezone.utc)
-        model_files = glob.glob('ml_crypto_predictor/models/*.pkl')
-        
-        # Load results
-        base = {}
-        try:
-            with open('ml_crypto_predictor/models/training_results.json') as f:
-                base = json.load(f)
-        except: pass
-
-        pairs_trained = base.get('pairs_trained', 0)
-        results = base.get('results', {})
-        
-        lines = [f"🏋️ **Training cycle complete** — {now.strftime('%Y-%m-%d %H:%M UTC')}"]
-        lines.append(f"📊 **{pairs_trained}** pairs trained | **{len(model_files)}** model files")
-        
-        if results:
-            best = sorted(results.items(), key=lambda x: x[1].get('winner_f1', 0), reverse=True)[:3]
-            for pair, data in best:
-                w = data.get('winner', '?')
-                f1 = data.get('winner_f1', 0)
-                acc = data.get(w, {}).get('accuracy', 0)
-                lines.append(f"🏆 {pair}: {w} F1={f1:.3f} ACC={acc:.1%}")
-        
-        payload = {
-            'content': '\n'.join(lines),
-            'embeds': [{
-                'title': '✅ ML Training Complete',
-                'description': 'Daily model training finished. Next run: midnight UTC.',
-                'color': 0x00ff88,
-                'footer': {'text': 'Antigravity ML Engine'},
-                'timestamp': now.isoformat()
-            }]
-        }
-        
-        try:
-            r = requests.post(webhook, json=payload, timeout=15)
-            print(f"Discord: {r.status_code}")
-        except Exception as e:
-            print(f"Discord failed: {e}")
-        PYEOF
-
+        path: backtest_results/latest.txt
