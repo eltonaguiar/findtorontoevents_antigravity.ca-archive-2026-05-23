@@ -597,38 +597,124 @@
 
 <body>
     <div class="hero">
-        <h1>⚛️ Antigravity ML Engine</h1>
-        <div class="sub">Walk-Forward Validated Crypto Picks • Production Grade</div>
-        <div class="version">v2.0 — Ensemble RF + GBT • 60+ Features</div>
+        <h1>Antigravity ML Engine</h1>
+        <div class="sub">Walk-Forward Validated Crypto Picks • Transparent Reporting</div>
+        <div class="version">v2.1 — Ensemble RF + GBT • 60+ Features • Day 0 (Launched Feb 22, 2026)</div>
     </div>
 
-    <div class="health-bar" id="healthBar">
+    <!-- HONEST SCORECARD: Backtest vs Forward side by side -->
+    <div style="max-width:900px;margin:0 auto 20px;padding:0 24px">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+            <!-- BACKTEST column -->
+            <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px">
+                <div style="text-align:center;margin-bottom:14px">
+                    <span style="background:var(--blue-bg);border:1px solid var(--blue-b);padding:3px 12px;border-radius:20px;font-size:0.65rem;font-weight:700;color:var(--blue);text-transform:uppercase;letter-spacing:1px">BACKTESTED (Historical)</span>
+                </div>
+                <div style="text-align:center;font-size:0.7rem;color:var(--text3);margin-bottom:10px">Tested on 1700+ past candles per pair. NOT real money.</div>
+                <div style="display:flex;justify-content:center;gap:16px;flex-wrap:wrap">
+                    <div style="text-align:center">
+                        <div style="font-size:0.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px">Profitable Pairs</div>
+                        <div style="font-size:1.3rem;font-weight:800;font-family:'JetBrains Mono',monospace;color:var(--green)" id="profitPairs">—</div>
+                    </div>
+                    <div style="text-align:center">
+                        <div style="font-size:0.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px">Best BT Sharpe</div>
+                        <div style="font-size:1.3rem;font-weight:800;font-family:'JetBrains Mono',monospace" id="bestSharpe">—</div>
+                    </div>
+                    <div style="text-align:center">
+                        <div style="font-size:0.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px">Best BT Pair</div>
+                        <div style="font-size:1.3rem;font-weight:800;font-family:'JetBrains Mono',monospace;color:var(--green)" id="bestPair">—</div>
+                    </div>
+                </div>
+            </div>
+            <!-- FORWARD column -->
+            <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px">
+                <div style="text-align:center;margin-bottom:14px">
+                    <span style="background:var(--amber-bg);border:1px solid var(--amber-b);padding:3px 12px;border-radius:20px;font-size:0.65rem;font-weight:700;color:var(--amber);text-transform:uppercase;letter-spacing:1px">FORWARD TEST (Live)</span>
+                </div>
+                <div style="text-align:center;font-size:0.7rem;color:var(--text3);margin-bottom:10px">Real predictions tracked against live prices since launch.</div>
+                <div style="display:flex;justify-content:center;gap:16px;flex-wrap:wrap">
+                    <div style="text-align:center">
+                        <div style="font-size:0.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px">Forward WR</div>
+                        <div style="font-size:1.3rem;font-weight:800;font-family:'JetBrains Mono',monospace" id="fwdWR">—</div>
+                    </div>
+                    <div style="text-align:center">
+                        <div style="font-size:0.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px">Forward Sharpe</div>
+                        <div style="font-size:1.3rem;font-weight:800;font-family:'JetBrains Mono',monospace" id="fwdSharpe">—</div>
+                    </div>
+                    <div style="text-align:center">
+                        <div style="font-size:0.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px">Forward P&L</div>
+                        <div style="font-size:1.3rem;font-weight:800;font-family:'JetBrains Mono',monospace" id="fwdPnL">—</div>
+                    </div>
+                    <div style="text-align:center">
+                        <div style="font-size:0.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:1px">Picks</div>
+                        <div style="font-size:1.3rem;font-weight:800;font-family:'JetBrains Mono',monospace;color:var(--blue)" id="fwdPicks">—</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- WHY THE GAP -->
+        <div style="background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.15);border-radius:var(--radius);padding:16px;margin-top:12px;font-size:0.8rem;color:var(--text2);line-height:1.7">
+            <strong style="color:var(--amber)">Why do backtest and forward results differ?</strong><br>
+            Think of it like a student (backtest = practice exams, forward = the real test). Backtesting trains on historical data — the model "studied" those moves already. Forward testing is the <em>real exam</em> with unseen data. Day 0 results are NOT meaningful — we need 30-90 days of forward picks to know if the model truly works. <strong>DO NOT trade real money based on these results yet.</strong>
+        </div>
+    </div>
+
+    <!-- Active Systems Bar -->
+    <div class="health-bar">
         <div class="health-item">
             <div class="label">Model Status</div>
             <div class="value blue" id="modelStatus">—</div>
         </div>
         <div class="health-item">
-            <div class="label">Profitable Pairs</div>
-            <div class="value green" id="profitPairs">—</div>
-        </div>
-        <div class="health-item">
-            <div class="label">Best Sharpe</div>
-            <div class="value" id="bestSharpe">—</div>
-        </div>
-        <div class="health-item">
-            <div class="label">Active Picks</div>
+            <div class="label">ML Active Picks</div>
             <div class="value amber" id="activePicks">—</div>
         </div>
         <div class="health-item">
-            <div class="label">Best Pair</div>
-            <div class="value green" id="bestPair">—</div>
+            <div class="label">Alpha Engine Picks</div>
+            <div class="value amber" id="alphaPicks">—</div>
+        </div>
+    </div>
+
+    <!-- ACTIVE TRADING SYSTEMS -->
+    <div style="max-width:1100px;margin:0 auto;padding:0 24px 16px">
+        <div class="section-header" style="margin-top:0">
+            <h2>Active Trading Systems — Live Signals</h2>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px">
+            <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px">
+                <div style="font-weight:700;color:#fff;margin-bottom:6px">ML Crypto Predictor v4.1</div>
+                <div style="font-size:0.8rem;color:var(--text2);margin-bottom:10px">Gradient Boost + Random Forest ensemble. Scans 41 pairs every 12h.</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                    <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/ml_crypto_predictor/enhanced_models/live_picks/active_picks.json" target="_blank" style="padding:4px 12px;background:var(--green-bg);border:1px solid var(--green-b);border-radius:6px;font-size:0.7rem;font-weight:600;color:var(--green);text-decoration:none">Active Picks JSON</a>
+                    <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/ml_crypto_predictor/enhanced_models/live_picks/forward_stats.json" target="_blank" style="padding:4px 12px;background:var(--blue-bg);border:1px solid var(--blue-b);border-radius:6px;font-size:0.7rem;font-weight:600;color:var(--blue);text-decoration:none">Forward Stats JSON</a>
+                    <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/ml_crypto_predictor/enhanced_models/live_picks/closed_picks.json" target="_blank" style="padding:4px 12px;background:var(--red-bg);border:1px solid var(--red-b);border-radius:6px;font-size:0.7rem;font-weight:600;color:var(--red);text-decoration:none">Closed Picks JSON</a>
+                </div>
+            </div>
+            <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px">
+                <div style="font-weight:700;color:#fff;margin-bottom:6px">Alpha Engine (100 Strategies)</div>
+                <div style="font-size:0.8rem;color:var(--text2);margin-bottom:10px">RSI-2, VIX Spike, Funding Rate, ICT FVG, On-Chain, Event-Driven. Scans every 30min.</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                    <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/active_picks.json" target="_blank" style="padding:4px 12px;background:var(--green-bg);border:1px solid var(--green-b);border-radius:6px;font-size:0.7rem;font-weight:600;color:var(--green);text-decoration:none">Active Picks JSON</a>
+                    <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/closed_picks.json" target="_blank" style="padding:4px 12px;background:var(--red-bg);border:1px solid var(--red-b);border-radius:6px;font-size:0.7rem;font-weight:600;color:var(--red);text-decoration:none">Closed Picks JSON</a>
+                    <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" target="_blank" style="padding:4px 12px;background:var(--purple-bg);border:1px solid rgba(168,85,247,0.3);border-radius:6px;font-size:0.7rem;font-weight:600;color:var(--purple);text-decoration:none">Live Dashboard</a>
+                </div>
+            </div>
+            <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px">
+                <div style="font-weight:700;color:#fff;margin-bottom:6px">KIMI Rise of the Claw (81 Algos)</div>
+                <div style="font-size:0.8rem;color:var(--text2);margin-bottom:10px">81 trading algorithms with elimination engine. Scans every 15min.</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                    <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/KIMI_RISEOFTHECLAW/data/live_signals_now.json" target="_blank" style="padding:4px 12px;background:var(--green-bg);border:1px solid var(--green-b);border-radius:6px;font-size:0.7rem;font-weight:600;color:var(--green);text-decoration:none">Live Signals JSON</a>
+                    <a href="https://findtorontoevents.ca/riseoftheclaw.html" target="_blank" style="padding:4px 12px;background:var(--purple-bg);border:1px solid rgba(168,85,247,0.3);border-radius:6px;font-size:0.7rem;font-weight:600;color:var(--purple);text-decoration:none">Live Dashboard</a>
+                </div>
+            </div>
         </div>
     </div>
 
     <div class="container">
         <!-- LIVE PICKS -->
         <div class="section-header">
-            <h2>📋 Live Picks — Full Reasoning</h2>
+            <h2>ML Scanner Picks — Full Reasoning</h2>
+            <span class="badge" style="background:var(--green-bg);border-color:var(--green-b);color:var(--green)">BACKTESTED signals — not yet forward-validated</span>
             <span class="badge" id="pickCount">Loading...</span>
         </div>
         <div id="picksContainer">
@@ -649,10 +735,24 @@
             </div>
         </div>
 
+        <!-- FORWARD TEST RESULTS -->
+        <div class="section-header">
+            <h2>Forward Test Results (LIVE)</h2>
+            <span class="badge" style="background:var(--amber-bg);border-color:var(--amber-b);color:var(--amber)">Real Predictions vs Real Prices</span>
+        </div>
+        <div id="forwardContainer">
+            <div class="loading-state">
+                <div class="spin"></div>
+            </div>
+        </div>
+
         <!-- PERFORMANCE TABLE -->
         <div class="section-header">
-            <h2>📊 Walk-Forward Backtest Results</h2>
-            <span class="badge">All 14 Pairs</span>
+            <h2>Walk-Forward Backtest Results</h2>
+            <span class="badge">BACKTESTED — Historical Data Only</span>
+        </div>
+        <div style="font-size:0.8rem;color:var(--text3);margin-bottom:12px;padding:10px 14px;background:rgba(99,102,241,0.04);border-radius:8px">
+            These results are from <strong>backtesting on historical data</strong> — the model trained and tested on past candles using walk-forward validation (no look-ahead bias). They represent what the model <em>would have done</em>, not what it actually did with real money. Forward test results above show the real scorecard.
         </div>
         <div id="backtestContainer">
             <div class="loading-state">
@@ -1012,10 +1112,10 @@
                 { status: 'done', title: 'Ensemble Model (RF + GBT)', desc: 'Random Forest + Gradient Boosting weighted 40/60 — calibrated probabilities with class balancing' },
                 { status: 'done', title: 'Identify Profitable Pairs', desc: '4/14 pairs validated profitable: TRX (PF 3.57), BTC (PF 2.55), ETH (PF 1.24), DOGE (PF 1.22)' },
                 { status: 'done', title: 'Live Pick Generation', desc: 'ATR-based adaptive TP/SL with 2:1 risk-reward. Tiered confidence: STRONG BUY / BUY / WATCH / HOLD' },
-                { status: 'active', title: 'Regime Detection Filter', desc: 'Adding bull/bear/sideways classification to prevent trading in adverse conditions. This alone could save 40%+ of losses on failing pairs.' },
-                { status: 'active', title: 'Hourly Discord Alerts', desc: 'Automated hourly picks pushed to Discord with full reasoning — enables tracking and verification.' },
-                { status: 'future', title: 'Pair-Adaptive TP/SL', desc: 'Replace fixed 3%/1.5% with pair-specific ATR-based levels. High-vol pairs need wider stops.' },
-                { status: 'future', title: 'Continuous Learning Loop', desc: 'Resolved picks feed back into training. Model retrains when 10+ picks resolve. Weights recent data 2x.' },
+                { status: 'done', title: 'Regime Detection Filter', desc: 'BTC regime filter blocks BUY signals during confirmed bearish moves (4h drop > 0.5% AND 1h drop > 0.2%). Prevents catastrophic losses in falling markets.' },
+                { status: 'done', title: 'Hourly Discord Alerts', desc: 'Automated hourly ANTIGRAVITY_ML_TRAINER status pushed to Discord with 3 embeds: model state, forward picks, reliability timeline.' },
+                { status: 'done', title: 'Pair-Adaptive TP/SL', desc: 'ATR-based TP/SL with minimum 0.5% distance enforcement. Scalp 3.0/1.5 ATR, Intraday 3.0/1.5, Swing 4.0/2.0.' },
+                { status: 'active', title: 'Continuous Learning Loop', desc: 'Daily retrain at 02:00 UTC. Circuit breaker pauses picks after 5 consecutive losses. Pair blacklist disables consistently failing pairs.' },
                 { status: 'future', title: 'Cross-Pair Correlation', desc: 'Add BTC dominance, ETH/BTC ratio, and sector correlation as features for altcoin models.' },
                 { status: 'future', title: '10+ Profitable Pairs', desc: 'Target: expand from 4/14 to 10/14 profitable pairs through regime filters + adaptive parameters.' }
             ];
@@ -1056,20 +1156,108 @@
             return result;
         }
 
+        function renderForwardResults(fwdStats, closedPicks) {
+            var container = document.getElementById('forwardContainer');
+            if (!fwdStats || fwdStats.total_picks === 0) {
+                container.innerHTML = '<div class="pick-card"><p style="text-align:center;color:var(--text3)">No forward test results yet. Model was just launched — check back in 24h.</p></div>';
+                return;
+            }
+
+            var wr = fwdStats.win_rate || 0;
+            var sharpe = fwdStats.sharpe_ratio || 0;
+            var pf = fwdStats.profit_factor || 0;
+            var total = fwdStats.total_picks || 0;
+            var totalPnl = fwdStats.total_pnl_pct || 0;
+
+            // Summary card
+            var html = '<div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:16px">';
+            html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-bottom:16px">';
+            html += '<div style="text-align:center"><div style="font-size:0.65rem;color:var(--text3);text-transform:uppercase">Total Picks</div><div style="font-size:1.3rem;font-weight:800;font-family:JetBrains Mono,monospace">' + total + '</div></div>';
+            html += '<div style="text-align:center"><div style="font-size:0.65rem;color:var(--text3);text-transform:uppercase">Wins</div><div style="font-size:1.3rem;font-weight:800;font-family:JetBrains Mono,monospace;color:var(--green)">' + fwdStats.wins + '</div></div>';
+            html += '<div style="text-align:center"><div style="font-size:0.65rem;color:var(--text3);text-transform:uppercase">Losses</div><div style="font-size:1.3rem;font-weight:800;font-family:JetBrains Mono,monospace;color:var(--red)">' + fwdStats.losses + '</div></div>';
+            html += '<div style="text-align:center"><div style="font-size:0.65rem;color:var(--text3);text-transform:uppercase">Win Rate</div><div style="font-size:1.3rem;font-weight:800;font-family:JetBrains Mono,monospace;color:' + (wr > 50 ? 'var(--green)' : 'var(--red)') + '">' + wr.toFixed(1) + '%</div></div>';
+            html += '<div style="text-align:center"><div style="font-size:0.65rem;color:var(--text3);text-transform:uppercase">Total P&L</div><div style="font-size:1.3rem;font-weight:800;font-family:JetBrains Mono,monospace;color:' + (totalPnl > 0 ? 'var(--green)' : 'var(--red)') + '">' + (totalPnl > 0 ? '+' : '') + totalPnl.toFixed(2) + '%</div></div>';
+            html += '<div style="text-align:center"><div style="font-size:0.65rem;color:var(--text3);text-transform:uppercase">Sharpe</div><div style="font-size:1.3rem;font-weight:800;font-family:JetBrains Mono,monospace;color:' + (sharpe > 0 ? 'var(--green)' : 'var(--red)') + '">' + sharpe.toFixed(2) + '</div></div>';
+            html += '<div style="text-align:center"><div style="font-size:0.65rem;color:var(--text3);text-transform:uppercase">Profit Factor</div><div style="font-size:1.3rem;font-weight:800;font-family:JetBrains Mono,monospace;color:' + (pf > 1 ? 'var(--green)' : 'var(--red)') + '">' + pf.toFixed(2) + '</div></div>';
+            html += '</div>';
+
+            // By timeframe breakdown
+            var byTf = fwdStats.by_timeframe || {};
+            var tfKeys = Object.keys(byTf);
+            if (tfKeys.length > 0) {
+                html += '<div style="font-size:0.8rem;font-weight:700;color:#fff;margin-bottom:8px">By Timeframe:</div>';
+                html += '<div style="display:flex;gap:10px;flex-wrap:wrap">';
+                for (var t = 0; t < tfKeys.length; t++) {
+                    var tf = byTf[tfKeys[t]];
+                    html += '<div style="background:var(--bg2);border-radius:8px;padding:10px 14px;font-family:JetBrains Mono,monospace;font-size:0.75rem">';
+                    html += '<strong>' + tfKeys[t] + '</strong>: ' + tf.picks + ' picks, WR ' + (tf.win_rate || 0).toFixed(1) + '%, PnL ' + (tf.total_pnl || 0).toFixed(1) + '%';
+                    html += '</div>';
+                }
+                html += '</div>';
+            }
+            html += '</div>';
+
+            // Individual closed picks
+            if (closedPicks && closedPicks.length > 0) {
+                html += '<div style="font-size:0.8rem;font-weight:700;color:#fff;margin-bottom:8px">Recent Closed Picks:</div>';
+                html += '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.75rem;font-family:JetBrains Mono,monospace">';
+                html += '<thead><tr style="border-bottom:1px solid var(--border)">';
+                ['', 'Pair', 'TF', 'Dir', 'Entry', 'Close', 'PnL', 'Outcome', 'Model'].forEach(function(h) {
+                    html += '<th style="padding:6px 8px;text-align:left;color:var(--text3);font-size:0.65rem;text-transform:uppercase">' + h + '</th>';
+                });
+                html += '</tr></thead><tbody>';
+                var sorted = closedPicks.slice().sort(function(a,b) { return new Date(b.closed_at || 0) - new Date(a.closed_at || 0); });
+                for (var c = 0; c < Math.min(sorted.length, 20); c++) {
+                    var p = sorted[c];
+                    var won = p.outcome === 'TP_HIT';
+                    var pnl = p.actual_pnl_pct || 0;
+                    html += '<tr style="border-bottom:1px solid var(--border)">';
+                    html += '<td style="padding:6px 8px">' + (won ? '✅' : p.outcome === 'EXPIRED' ? '⏰' : '❌') + '</td>';
+                    html += '<td style="padding:6px 8px;color:#fff;font-weight:600">' + (p.symbol || '?') + '</td>';
+                    html += '<td style="padding:6px 8px">' + (p.timeframe || '?') + '</td>';
+                    html += '<td style="padding:6px 8px;color:' + (p.direction === 'BUY' ? 'var(--green)' : 'var(--red)') + '">' + (p.direction || '?') + '</td>';
+                    var ep = p.entry_price || 0;
+                    var cp = p.close_price || 0;
+                    html += '<td style="padding:6px 8px">$' + (ep > 100 ? ep.toFixed(2) : ep > 1 ? ep.toFixed(4) : ep.toFixed(6)) + '</td>';
+                    html += '<td style="padding:6px 8px">$' + (cp > 100 ? cp.toFixed(2) : cp > 1 ? cp.toFixed(4) : cp.toFixed(6)) + '</td>';
+                    html += '<td style="padding:6px 8px;color:' + (pnl > 0 ? 'var(--green)' : 'var(--red)') + ';font-weight:700">' + (pnl > 0 ? '+' : '') + pnl.toFixed(2) + '%</td>';
+                    html += '<td style="padding:6px 8px">' + (p.outcome || '?') + '</td>';
+                    html += '<td style="padding:6px 8px;font-size:0.65rem;color:var(--text3)">' + (p.model_variant || '?').split('_').slice(-2).join('_') + '</td>';
+                    html += '</tr>';
+                }
+                html += '</tbody></table></div>';
+            }
+
+            container.innerHTML = html;
+        }
+
         // Load all data — walk-forward JSON has full detail, performance.json has summary
         Promise.all([
             fetchJSON('antigravity_ml_live_picks.json'),
             fetchJSON('antigravity_ml_performance.json'),
             fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/backtest_results/walk_forward_results.json?t=' + Date.now())
+                .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+            fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/ml_crypto_predictor/enhanced_models/live_picks/forward_stats.json?t=' + Date.now())
+                .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+            fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/ml_crypto_predictor/enhanced_models/live_picks/closed_picks.json?t=' + Date.now())
+                .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+            fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/ml_crypto_predictor/enhanced_models/live_picks/active_picks.json?t=' + Date.now())
+                .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+            fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/active_picks.json?t=' + Date.now())
                 .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
         ]).then(function (results) {
             var picks = results[0] || [];
             var perf = results[1] || {};
             var wfResults = results[2];
+            var fwdStats = results[3];
+            var closedPicks = results[4] || [];
+            var mlActive = results[5] || [];
+            var alphaActive = results[6] || [];
+
             // Use full walk-forward results if available, else use summary from performance
             var btResults = wfResults || normalizeBT(perf.backtest_summary || perf.backtest_results || {});
 
-            // Health bar
+            // BACKTEST Health bar
             var profitPairs = 0, totalPairs = 0, bestSharpe = 0, bestPairName = '—';
             var pairKeys = Object.keys(btResults);
             for (var i = 0; i < pairKeys.length; i++) {
@@ -1084,28 +1272,41 @@
                 }
             }
 
-            document.getElementById('modelStatus').textContent = profitPairs >= 3 ? 'ACTIVE' : 'CALIBRATING';
-            document.getElementById('modelStatus').className = 'value ' + (profitPairs >= 3 ? 'green' : 'amber');
+            document.getElementById('modelStatus').textContent = fwdStats && fwdStats.total_picks > 10 ? (fwdStats.win_rate > 45 ? 'ACTIVE' : 'CALIBRATING') : 'EARLY STAGE';
+            document.getElementById('modelStatus').className = 'value ' + (fwdStats && fwdStats.win_rate > 45 ? 'green' : 'amber');
             document.getElementById('profitPairs').textContent = profitPairs + '/' + totalPairs;
             document.getElementById('bestSharpe').textContent = bestSharpe.toFixed(1);
             document.getElementById('bestSharpe').className = 'value ' + (bestSharpe > 5 ? 'green' : bestSharpe > 1 ? 'amber' : 'red');
-            document.getElementById('activePicks').textContent = picks.length;
+            document.getElementById('activePicks').textContent = mlActive.length;
+            document.getElementById('alphaPicks').textContent = alphaActive.length;
             document.getElementById('bestPair').textContent = bestPairName;
+
+            // FORWARD Health bar
+            if (fwdStats) {
+                var wr = fwdStats.win_rate || 0;
+                document.getElementById('fwdWR').textContent = wr.toFixed(1) + '%';
+                document.getElementById('fwdWR').className = 'value ' + (wr > 50 ? 'green' : 'red');
+                document.getElementById('fwdSharpe').textContent = (fwdStats.sharpe_ratio || 0).toFixed(2);
+                document.getElementById('fwdSharpe').className = 'value ' + ((fwdStats.sharpe_ratio || 0) > 0 ? 'green' : 'red');
+                var pnl = fwdStats.total_pnl_pct || 0;
+                document.getElementById('fwdPnL').textContent = (pnl > 0 ? '+' : '') + pnl.toFixed(1) + '%';
+                document.getElementById('fwdPnL').className = 'value ' + (pnl > 0 ? 'green' : 'red');
+                document.getElementById('fwdPicks').textContent = fwdStats.total_picks || 0;
+            }
 
             // Sort picks by probability
             picks.sort(function (a, b) { return (b.pump_probability || 0) - (a.pump_probability || 0); });
 
             renderPicks(picks);
+            renderForwardResults(fwdStats, closedPicks);
             renderFailures(btResults);
             renderBacktestTable(btResults);
             renderRoadmap();
 
             // Update time
-            if (picks.length > 0 && picks[0].predicted_at) {
-                var dt = new Date(picks[0].predicted_at);
-                document.getElementById('updateTime').innerHTML = 'Last updated: ' + dt.toLocaleString() +
-                    ' | <a href="antigravity-ml-gainer.html">← Back to Scanner</a> | <a href="../index.html">Home</a>';
-            }
+            var updateStr = fwdStats && fwdStats.last_updated ? new Date(fwdStats.last_updated).toLocaleString() : 'loading...';
+            document.getElementById('updateTime').innerHTML = 'Last updated: ' + updateStr +
+                ' | <a href="antigravity-ml-gainer.html">&larr; Back to Scanner</a> | <a href="../index.html">Home</a>';
         });
     </script>
 </body>

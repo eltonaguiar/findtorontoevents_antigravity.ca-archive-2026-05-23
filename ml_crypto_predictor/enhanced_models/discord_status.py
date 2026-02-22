@@ -211,6 +211,28 @@ def build_embed_picks(now, base, optim, level_color):
     alpha_wins = sum(1 for p in alpha_closed if p.get("status") == "WON")
     alpha_losses = sum(1 for p in alpha_closed if p.get("status") == "LOST")
 
+    # Failure analysis — top 3 worst losses and why
+    failure_lines = []
+    worst = sorted(ml_closed, key=lambda x: float(x.get("actual_pnl_pct", 0)))[:3]
+    for w in worst:
+        sym = w.get("symbol", "?")
+        pnl_val = float(w.get("actual_pnl_pct", 0))
+        direction = w.get("direction", "?")
+        prob = float(w.get("probability", 0))
+        conf = w.get("confidence", "?")
+        # Determine failure reason
+        if direction == "BUY" and pnl_val < -2:
+            reason = "BUY in falling market + SL slippage"
+        elif direction == "BUY" and prob < 0.55:
+            reason = "Low confidence BUY (near coin-flip)"
+        elif direction == "BUY":
+            reason = "BUY signal, market went against"
+        else:
+            reason = "SELL signal hit SL"
+        failure_lines.append(f"**{sym}** {direction} {pnl_val:+.2f}% | prob={prob:.0%} {conf} | {reason}")
+
+    failure_text = "\n".join(failure_lines) if failure_lines else "No closed picks yet"
+
     record_text = (
         f"**ML Forward Record:** {ml_wins}W / {ml_losses}L ({ml_wr} WR) | P&L: {ml_pnl:+.2f}%\n"
         f"**ML Active Picks:** {len(ml_active)} | **Alpha Active:** {len(alpha_active)}\n"
@@ -227,6 +249,7 @@ def build_embed_picks(now, base, optim, level_color):
         "fields": [
             {"name": f"🎯 Top ML Picks ({est_str})", "value": _trunc(picks_text), "inline": False},
             {"name": "📈 Forward Record & Links", "value": _trunc(record_text), "inline": False},
+            {"name": "❌ Worst Losses & Why", "value": _trunc(failure_text), "inline": False},
         ],
     }
     return embed
