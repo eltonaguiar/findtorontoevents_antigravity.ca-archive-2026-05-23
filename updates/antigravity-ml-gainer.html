@@ -654,6 +654,113 @@
             color: var(--text2)
         }
 
+        /* Refresh Controls */
+        .refresh-bar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            margin-top: 14px;
+            flex-wrap: wrap;
+        }
+
+        .refresh-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 24px;
+            background: linear-gradient(135deg, rgba(34, 197, 94, 0.15), rgba(6, 182, 212, 0.12));
+            border: 1px solid rgba(34, 197, 94, 0.3);
+            border-radius: 10px;
+            color: var(--green);
+            font-family: 'Inter', sans-serif;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            letter-spacing: 0.5px;
+        }
+
+        .refresh-btn:hover:not(:disabled) {
+            background: linear-gradient(135deg, rgba(34, 197, 94, 0.25), rgba(6, 182, 212, 0.2));
+            border-color: rgba(34, 197, 94, 0.5);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 15px rgba(34, 197, 94, 0.15);
+        }
+
+        .refresh-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            color: var(--text3);
+            border-color: var(--border);
+        }
+
+        .refresh-btn .spinner {
+            display: none;
+            width: 14px;
+            height: 14px;
+            border: 2px solid transparent;
+            border-top: 2px solid var(--green);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        .refresh-btn.loading .spinner {
+            display: inline-block;
+        }
+
+        .refresh-btn.loading .btn-icon {
+            display: none;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .status-pill.idle {
+            background: rgba(34, 197, 94, 0.1);
+            border: 1px solid rgba(34, 197, 94, 0.2);
+            color: var(--green);
+        }
+
+        .status-pill.scanning {
+            background: rgba(245, 158, 11, 0.1);
+            border: 1px solid rgba(245, 158, 11, 0.2);
+            color: var(--amber);
+        }
+
+        .status-pill.error {
+            background: var(--red-bg);
+            border: 1px solid var(--red-b);
+            color: var(--red);
+        }
+
+        .eta-countdown {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            color: var(--amber);
+            font-weight: 600;
+        }
+
+        .next-scan-info {
+            font-size: 11px;
+            color: var(--text3);
+            margin-top: 6px;
+        }
+
         @media(max-width:700px) {
             .hero h1 {
                 font-size: 22px
@@ -714,10 +821,27 @@
         <div class="meta">
             <span><span class="dot live" style="background:var(--green)"></span>Live Tracking</span>
             <span>Agent: Google Gemini (Antigravity)</span>
-            <span id="modelVer">v1.0</span>
+            <span id="modelVer">v2.0</span>
         </div>
         <div style="margin-top:8px;font-size:12px;color:var(--text3)">Last Updated: <strong id="lastUpdate"
                 style="color:var(--text)">Loading...</strong></div>
+
+        <!-- Refresh Controls -->
+        <div class="refresh-bar">
+            <button class="refresh-btn" id="refreshBtn" onclick="requestRefresh()">
+                <span class="btn-icon">&#128260;</span>
+                <span class="spinner"></span>
+                <span id="refreshBtnText">Refresh Picks</span>
+            </button>
+            <div class="status-pill idle" id="statusPill">
+                <span class="dot live"
+                    style="background:var(--green);width:6px;height:6px;border-radius:50%;display:inline-block"></span>
+                <span id="statusText">Idle</span>
+            </div>
+        </div>
+        <div class="eta-countdown" id="etaCountdown" style="display:none"></div>
+        <div class="next-scan-info" id="nextScanInfo">Next scheduled scan: calculating...</div>
+
         <div class="dash-url">&#128279; https://findtorontoevents.ca/updates/antigravity-ml-gainer.html</div>
         <br><a href="/updates/" class="back">&larr; Back to Updates</a>
     </div>
@@ -990,10 +1114,12 @@
     </div>
 
     <div class="footer">
-        <p>Antigravity AI &mdash; Crypto Gainer ML v1.0 &mdash; <a href="/updates/">Updates</a> | <a
-                href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/crypto_gainer_ml">GitHub</a>
+        <p>Antigravity AI &mdash; Crypto Gainer ML v2.0 &mdash; <a href="/updates/">Updates</a> | <a
+                href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/claude_gainer_ml">GitHub</a>
         </p>
-        <p style="margin-top:6px">&copy; 2026 findtorontoevents.ca</p>
+        <p style="margin-top:6px">Discord: <code>!refresh</code> <code>!dashboard</code> <code>!status</code>
+            <code>/fc-crypto</code></p>
+        <p style="margin-top:4px">&copy; 2026 findtorontoevents.ca</p>
     </div>
 
     <script>
@@ -1212,6 +1338,194 @@
 
         loadData();
         setInterval(loadData, 5 * 60 * 1000);
+
+        // ═══════════════════════════════════════════════════════════════
+        //  REFRESH ON DEMAND + STATUS POLLING
+        // ═══════════════════════════════════════════════════════════════
+
+        var refreshInProgress = false;
+        var etaInterval = null;
+        var etaEndTime = null;
+
+        function requestRefresh() {
+            if (refreshInProgress) return;
+            refreshInProgress = true;
+
+            var btn = document.getElementById('refreshBtn');
+            btn.classList.add('loading');
+            btn.disabled = true;
+            document.getElementById('refreshBtnText').textContent = 'Scanning...';
+
+            updateStatusPill('scanning', 'Refresh in progress...');
+            startEtaCountdown(900); // 15 min est
+
+            // Try GitHub Actions dispatch first
+            fetch('https://api.github.com/repos/eltonaguiar/findtorontoevents_antigravity.ca/actions/workflows/claude-gainer-tracker.yml/dispatches', {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/vnd.github.v3+json',
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    ref: 'main',
+                    inputs: { mode: 'predict', refresh_source: 'web_dashboard' }
+                })
+            }).then(function (r) {
+                if (r.status === 204 || r.status === 200) {
+                    updateStatusPill('scanning', 'GitHub Action triggered — scanning...');
+                    startEtaCountdown(1200); // 20 min for full pipeline
+                    pollForCompletion();
+                } else if (r.status === 401 || r.status === 403) {
+                    // No auth token, but show message
+                    updateStatusPill('scanning', 'Refresh requested — waiting for next scan cycle...');
+                    startEtaCountdown(600);
+                    setTimeout(function () {
+                        resetRefreshState();
+                    }, 300000); // Reset after 5 min
+                } else {
+                    updateStatusPill('idle', 'Use Discord !refresh for on-demand scan');
+                    resetRefreshState();
+                }
+            }).catch(function () {
+                updateStatusPill('scanning', 'Refresh queued — checking status...');
+                startEtaCountdown(900);
+                pollForCompletion();
+            });
+        }
+
+        function updateStatusPill(status, text) {
+            var pill = document.getElementById('statusPill');
+            pill.className = 'status-pill ' + status;
+            document.getElementById('statusText').textContent = text || status;
+
+            var dot = pill.querySelector('.dot');
+            if (dot) {
+                if (status === 'scanning') {
+                    dot.style.background = 'var(--amber)';
+                } else if (status === 'error') {
+                    dot.style.background = 'var(--red)';
+                } else {
+                    dot.style.background = 'var(--green)';
+                }
+            }
+        }
+
+        function startEtaCountdown(seconds) {
+            etaEndTime = Date.now() + seconds * 1000;
+            var el = document.getElementById('etaCountdown');
+            el.style.display = 'block';
+
+            if (etaInterval) clearInterval(etaInterval);
+            etaInterval = setInterval(function () {
+                var remaining = Math.max(0, Math.floor((etaEndTime - Date.now()) / 1000));
+                if (remaining <= 0) {
+                    el.textContent = 'ETA: completing any moment...';
+                    return;
+                }
+                var m = Math.floor(remaining / 60);
+                var s = remaining % 60;
+                el.textContent = '\u23F1 ETA: ' + m + 'm ' + (s < 10 ? '0' : '') + s + 's';
+            }, 1000);
+        }
+
+        function stopEtaCountdown() {
+            if (etaInterval) clearInterval(etaInterval);
+            document.getElementById('etaCountdown').style.display = 'none';
+        }
+
+        function resetRefreshState() {
+            refreshInProgress = false;
+            var btn = document.getElementById('refreshBtn');
+            btn.classList.remove('loading');
+            btn.disabled = false;
+            document.getElementById('refreshBtnText').textContent = 'Refresh Picks';
+            stopEtaCountdown();
+        }
+
+        function pollForCompletion() {
+            var startTime = Date.now();
+            var pollInterval = setInterval(function () {
+                // Check if dashboard status file has been updated
+                fetch(DATA_BASE + 'dashboard_status.json?t=' + Date.now())
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .catch(function () { return null; })
+                    .then(function (status) {
+                        if (status && status.status === 'idle' && new Date(status.timestamp) > new Date(startTime)) {
+                            // Scan completed after our request
+                            clearInterval(pollInterval);
+                            updateStatusPill('idle', status.message || 'Scan complete!');
+                            resetRefreshState();
+                            loadData(); // Reload dashboard data
+                        }
+                    });
+
+                // Timeout after 30 minutes
+                if (Date.now() - startTime > 1800000) {
+                    clearInterval(pollInterval);
+                    updateStatusPill('idle', 'Scan may have completed — refreshing data...');
+                    resetRefreshState();
+                    loadData();
+                }
+            }, 30000); // Check every 30s
+        }
+
+        function calcNextScheduledRun() {
+            var now = new Date();
+            var utcH = now.getUTCHours();
+            var hours = [1, 5, 9, 13, 17, 21];
+            var next = null;
+            for (var i = 0; i < hours.length; i++) {
+                var candidate = new Date(now);
+                candidate.setUTCHours(hours[i], 15, 0, 0);
+                if (candidate > now) {
+                    next = candidate;
+                    break;
+                }
+            }
+            if (!next) {
+                next = new Date(now);
+                next.setUTCDate(next.getUTCDate() + 1);
+                next.setUTCHours(1, 15, 0, 0);
+            }
+            return next;
+        }
+
+        function updateNextScanInfo() {
+            var next = calcNextScheduledRun();
+            var diff = Math.max(0, Math.floor((next - Date.now()) / 60000));
+            var h = Math.floor(diff / 60);
+            var m = diff % 60;
+            var el = document.getElementById('nextScanInfo');
+            el.textContent = 'Next scheduled scan: ' + next.toUTCString().slice(0, 22) + ' UTC (' + h + 'h ' + m + 'm)';
+        }
+
+        // Check initial status
+        fetch(DATA_BASE + 'dashboard_status.json?t=' + Date.now())
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .catch(function () { return null; })
+            .then(function (status) {
+                if (status) {
+                    if (status.status === 'scanning') {
+                        refreshInProgress = true;
+                        var btn = document.getElementById('refreshBtn');
+                        btn.classList.add('loading');
+                        btn.disabled = true;
+                        document.getElementById('refreshBtnText').textContent = 'Scanning...';
+                        updateStatusPill('scanning', status.message || 'Scan in progress...');
+                        if (status.eta_seconds > 0) {
+                            var elapsed = (Date.now() - new Date(status.timestamp).getTime()) / 1000;
+                            var remaining = Math.max(30, status.eta_seconds - elapsed);
+                            startEtaCountdown(remaining);
+                        }
+                        pollForCompletion();
+                    } else {
+                        updateStatusPill('idle', status.message || 'Ready');
+                    }
+                }
+            });
+
+        updateNextScanInfo();
+        setInterval(updateNextScanInfo, 60000);
     </script>
 </body>
 

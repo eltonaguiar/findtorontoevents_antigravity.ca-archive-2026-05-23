@@ -36,6 +36,7 @@ TRACKER_DIR.mkdir(parents=True, exist_ok=True)
 
 LIVE_PICKS_FILE = TRACKER_DIR / "claude_live_picks.json"
 SCAN_LOG_FILE = TRACKER_DIR / "claude_scan_log.json"
+LOCK_FILE = TRACKER_DIR / "refresh_lock.json"
 
 # ── CoinGecko ────────────────────────────────────────────────────────────
 # Try to load API key from env or KIMI .env file
@@ -74,6 +75,7 @@ BINANCE_BASE = "https://api.binance.com/api/v3"
 DISCORD_WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "")
 DISCORD_ML_CHANNEL_ID = os.environ.get("DISCORD_ML_CHANNEL_ID", "")
 DISCORD_HEADER = "**CLAUDE CODE - REVERSE ENGINEERED DAILY TOP GAINERS STRAT -->**"
+DASHBOARD_URL = "https://findtorontoevents.ca/updates/antigravity-ml-gainer.html"
 
 # ── Adaptive Threshold ────────────────────────────────────────────────────
 DEFAULT_THRESHOLD = 0.35  # Lowered from 0.50 to generate picks for ML feedback
@@ -640,7 +642,7 @@ def generate_picks(ranked_coins, threshold=0.5, max_picks=10):
 # ═══════════════════════════════════════════════════════════════════════════
 
 def send_discord_alert(picks, scan_summary):
-    """Send Discord webhook with picks."""
+    """Send enhanced Discord webhook with picks + dashboard link."""
     if not DISCORD_WEBHOOK_URL:
         print("[DISCORD] No webhook URL configured — skipping alert")
         return
@@ -648,7 +650,7 @@ def send_discord_alert(picks, scan_summary):
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
     embed_fields = []
-    for pick in picks[:5]:  # Top 5 picks max
+    for pick in picks[:8]:  # Top 8 picks max
         signals_str = " | ".join(pick["signals"][:3]) if pick["signals"] else "ML Signal"
         embed_fields.append({
             "name": f"{pick['symbol']} — {pick['confidence']} ({pick['pump_probability']:.0%})",
@@ -663,19 +665,38 @@ def send_discord_alert(picks, scan_summary):
         })
 
     payload = {
-        "content": DISCORD_HEADER,
+        "content": f"Captain Hook: {DISCORD_HEADER}",
         "embeds": [{
             "title": f"Top Gainer Predictions — {now}",
             "description": (
                 f"Scanned {scan_summary['coins_scanned']} coins | "
                 f"{scan_summary['coins_with_features']} analyzed | "
-                f"{len(picks)} picks generated"
+                f"{len(picks)} picks generated\n\n"
+                f"🔗 [**View Full Dashboard**]({DASHBOARD_URL})\n"
+                f"💬 `!refresh` for on-demand scan | `!dashboard` for link | `/fc-crypto` for picks"
             ),
             "color": 0x00ff88,
             "fields": embed_fields,
-            "footer": {"text": "CLAUDE CODE ML Pipeline v1.0 | Not financial advice"},
+            "footer": {"text": "CLAUDE CODE ML v2.0 | !refresh for on-demand | Dashboard ↑ | Not financial advice"},
         }],
     }
+
+    # Also update dashboard status file
+    status_file = TRACKER_DIR / "dashboard_status.json"
+    try:
+        import json as _json
+        status_data = {
+            "status": "idle",
+            "message": f"Last scan: {len(picks)} new picks at {now}",
+            "eta_seconds": 0,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "triggered_by": "live_scanner",
+            "active_picks": len(picks),
+        }
+        with open(status_file, "w") as sf:
+            _json.dump(status_data, sf, indent=2)
+    except Exception:
+        pass
 
     try:
         r = requests.post(DISCORD_WEBHOOK_URL, json=payload, timeout=10)
@@ -693,6 +714,25 @@ def send_discord_alert(picks, scan_summary):
 
 def run_scan(top_n=200, threshold=None, max_picks=10, send_alerts=True, history_days=30):
     """Execute one full scan cycle."""
+    # Check refresh lock
+    if LOCK_FILE.exists():
+        try:
+            with open(LOCK_FILE, 'r') as f:
+                lock_data = json.load(f)
+            if time.time() - lock_data.get('timestamp', 0) < 300:  # 5 minutes
+                print(f"[LOCK] Refresh in progress (started {datetime.fromtimestamp(lock_data['timestamp']).strftime('%H:%M UTC')}), skipping scan")
+                return []
+        except Exception as e:
+            print(f"[LOCK] Invalid lock file, ignoring: {e}")
+
+    # Create lock
+    lock_data = {'timestamp': time.time(), 'triggered_by': 'auto_scan'}
+    try:
+        with open(LOCK_FILE, 'w') as f:
+            json.dump(lock_data, f)
+    except Exception as e:
+        print(f"[LOCK] Failed to create lock: {e}")
+
     # Use adaptive threshold if not explicitly set
     if threshold is None:
         threshold = get_adaptive_threshold()
@@ -815,6 +855,14 @@ def run_scan(top_n=200, threshold=None, max_picks=10, send_alerts=True, history_
     with open(LIVE_PICKS_FILE, "w") as f:
         json.dump(picks_data, f, indent=2)
     print(f"\n[PICKS] Saved {len(new_picks)} new picks ({len(all_picks)} total) to {LIVE_PICKS_FILE}")
+
+    # Release lock
+    try:
+        if LOCK_FILE.exists():
+            LOCK_FILE.unlink()
+            print("[LOCK] Released")
+    except:
+        pass
 
     # Scan summary
     elapsed = time.time() - t0

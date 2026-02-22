@@ -7,9 +7,13 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Mode: predict, track, retrain'
+        description: 'Mode: predict, track, retrain, dashboard-only'
         required: false
         default: 'predict'
+      refresh_source:
+        description: 'Source of refresh trigger (discord, web, manual)'
+        required: false
+        default: 'manual'
 
 env:
   ASTERDEX_API_KEY: ${{ secrets.ASTERDEX_API_KEY }}
@@ -38,7 +42,20 @@ jobs:
       - name: Install dependencies
         run: pip install -r claude_gainer_ml/requirements.txt
 
+      - name: "Step 0: Write dashboard status (scanning)"
+        run: |
+          mkdir -p updates/data
+          echo '{
+            "status": "scanning",
+            "message": "ML scan in progress (triggered by ${{ github.event.inputs.refresh_source || 'scheduled' }})",
+            "eta_seconds": 900,
+            "timestamp": "'$(date -u -Iseconds)'",
+            "triggered_by": "${{ github.event.inputs.refresh_source || 'github_actions' }}",
+            "run_id": "${{ github.run_id }}"
+          }' > updates/data/dashboard_status.json
+
       - name: "Step 1: Check TP/SL on active picks (ML feedback)"
+        if: ${{ github.event.inputs.mode != 'dashboard-only' }}
         env:
           ASTERDEX_API_KEY: ${{ secrets.ASTERDEX_API_KEY }}
           ASTERDEX_API_SECRET: ${{ secrets.ASTERDEX_API_SECRET }}
@@ -50,6 +67,7 @@ jobs:
           python tp_sl_tracker.py || echo "No active picks to track"
 
       - name: "Step 2: Run live predictions (threshold=adaptive)"
+        if: ${{ github.event.inputs.mode != 'dashboard-only' }}
         env:
           ASTERDEX_API_KEY: ${{ secrets.ASTERDEX_API_KEY }}
           ASTERDEX_API_SECRET: ${{ secrets.ASTERDEX_API_SECRET }}
@@ -58,6 +76,7 @@ jobs:
           python live_scanner.py
 
       - name: "Step 3: Self-improvement + ML feedback loop"
+        if: ${{ github.event.inputs.mode != 'dashboard-only' }}
         run: |
           cd claude_gainer_ml
           python self_improver.py || echo "Not enough data for retraining yet"
@@ -70,7 +89,20 @@ jobs:
           cp -f claude_gainer_ml/tracker/claude_live_picks.json updates/data/claude_ml_picks.json 2>/dev/null || true
           cp -f claude_gainer_ml/tracker/claude_scan_log.json updates/data/claude_ml_scan_log.json 2>/dev/null || true
 
-      - name: "Step 5: Commit results"
+      - name: "Step 5: Write dashboard status (complete)"
+        run: |
+          PICKS=$(python3 -c "import json; d=json.load(open('claude_gainer_ml/tracker/claude_live_picks.json')); print(len([p for p in d.get('picks',d) if isinstance(d,dict) and p.get('status')=='ACTIVE'] if isinstance(d,dict) else d))" 2>/dev/null || echo "0")
+          echo '{
+            "status": "idle",
+            "message": "Last scan complete — '"$PICKS"' active picks",
+            "eta_seconds": 0,
+            "timestamp": "'$(date -u -Iseconds)'",
+            "triggered_by": "${{ github.event.inputs.refresh_source || 'github_actions' }}",
+            "run_id": "${{ github.run_id }}",
+            "active_picks": '"$PICKS"'
+          }' > updates/data/dashboard_status.json
+
+      - name: "Step 6: Commit results"
         run: |
           git config user.name "Claude Code Bot"
           git config user.email "claude-code@findtorontoevents.ca"
@@ -82,6 +114,57 @@ jobs:
 
           git diff --staged --quiet || git commit -m "Claude Code ML: ${PICKS} active, ${RESOLVED} resolved @ ${TIMESTAMP}"
           git push || echo "Push failed - will retry next run"
+
+      - name: "Step 7: Send enhanced Discord notification"
+        if: ${{ github.event.inputs.mode != 'dashboard-only' }}
+        run: |
+          python3 -c "
+          import json, os, requests
+          webhook = os.environ.get('DISCORD_WEBHOOK_URL', '')
+          if not webhook:
+              print('No webhook URL')
+              exit(0)
+
+          # Load picks data
+          picks_data = {}
+          try:
+              with open('claude_gainer_ml/tracker/claude_live_picks.json') as f:
+                  picks_data = json.load(f)
+          except: pass
+
+          active = [p for p in picks_data.get('picks', []) if p.get('status') == 'ACTIVE']
+          
+          if not active:
+              print('No active picks to notify')
+              exit(0)
+
+          fields = []
+          for p in active[:5]:
+              sig = ' | '.join(p.get('signals', ['ML Signal'])[:3])
+              fields.append({
+                  'name': f\"{p.get('symbol','?')} — {p.get('confidence','LOW')} ({p.get('pump_probability',0):.0%})\",
+                  'value': f\"Entry: \${p.get('entry_price',0):.6f}\nTP1: \${p.get('tp1_price',0):.6f} (+10%)\nSL: \${p.get('sl_price',0):.6f} (-7%)\nSignals: {sig}\",
+                  'inline': False
+              })
+          
+          from datetime import datetime, timezone
+          now = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+          source = '${{ github.event.inputs.refresh_source || 'scheduled' }}'
+          
+          payload = {
+              'content': 'Captain Hook: **CLAUDE CODE - REVERSE ENGINEERED DAILY TOP GAINERS STRAT -->**',
+              'embeds': [{
+                  'title': f'Top Gainer Predictions — {now}',
+                  'description': f'📊 {len(active)} active picks | Source: {source}\n\n🔗 [**View Full Dashboard**](https://findtorontoevents.ca/updates/antigravity-ml-gainer.html)\n💬 Use \`!refresh\` for on-demand scan | \`!dashboard\` for link | \`/fc-crypto\` for picks',
+                  'color': 0x00ff88,
+                  'fields': fields,
+                  'footer': {'text': 'CLAUDE CODE ML v2.0 | !refresh for on-demand | Dashboard ↑ | Not financial advice'},
+              }]
+          }
+          
+          r = requests.post(webhook, json=payload, timeout=10)
+          print(f'Discord: {r.status_code}')
+          "
 
   # Weekly retrain job
   weekly-retrain:
