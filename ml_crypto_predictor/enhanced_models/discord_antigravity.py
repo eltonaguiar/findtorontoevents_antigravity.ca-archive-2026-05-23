@@ -239,7 +239,8 @@ def build_forward_vs_backtest_embed(now, forward_stats, ab_report):
             {
                 "name": "\U0001f517 Links",
                 "value": _trunc(
-                    "[Forward Picks](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/ml_crypto_predictor/enhanced_models/live_picks) | "
+                    "📊 [**LIVE DASHBOARD**](https://findtorontoevents.ca/crypto_roocode/live-picks.html) — Full picks with reasoning\n"
+                    "[Forward Picks Data](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/ml_crypto_predictor/enhanced_models/live_picks) | "
                     "[Source Code](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/ml_crypto_predictor/enhanced_models) | "
                     "[Architecture](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/ANTIGRAVITY_ALPHA_ENGINE.md)"
                 ),
@@ -283,7 +284,7 @@ def post_to_discord(embeds):
 
 
 def main():
-    """Full cycle: update picks → build embeds → post to Discord."""
+    """Full cycle: update picks → build HTML → build embeds → post to Discord."""
     print("=" * 70)
     print("ANTIGRAVITY-CLAUDEOPUS — Discord Status Update")
     print(f"Time: {datetime.now(timezone.utc).isoformat()}")
@@ -294,6 +295,14 @@ def main():
     # Run prediction cycle first
     from .live_picks_tracker import run_prediction_cycle
     cycle_result = run_prediction_cycle()
+
+    # Generate HTML page
+    try:
+        from .generate_picks_html import generate_html
+        html_path = generate_html()
+        print(f"[discord] HTML page generated: {html_path}")
+    except Exception as e:
+        print(f"[discord] HTML generation failed: {e}")
 
     # Load data for embeds
     active_picks = _load(PICKS_DIR / "active_picks.json") or []
@@ -313,3 +322,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

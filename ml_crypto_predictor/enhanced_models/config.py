@@ -230,12 +230,25 @@ REGIME_CONFIG = {
 }
 
 # ─── TP/SL Config (ATR-based, per style) ──────────────────────────────────────
+# v1.2 LESSONS FROM FORWARD PICKS (Feb 22):
+#   - Scalp 15m: 31.8% WR with 3.0/1.5 = workable, keep
+#   - Intraday 1h: 8.3% WR (!) with 2.5/1.0 = SL too tight for hourly noise
+#     → Widened SL to 1.5x ATR, TP to 3.0x for better R:R
+#   - Swing/Position: Widened proportionally
+#   - BUY-only bias in falling market killed us — need regime filter
 TPSL_CONFIG = {
-    "scalp":    {"tp_atr_mult": 3.0, "sl_atr_mult": 1.5, "max_hold_bars": 24},  # v1.1: widened from 1.5/0.75 — old SL was inside noise
-    "intraday": {"tp_atr_mult": 2.5, "sl_atr_mult": 1.0,  "max_hold_bars": 24},
-    "swing":    {"tp_atr_mult": 3.5, "sl_atr_mult": 1.5,  "max_hold_bars": 20},
-    "position": {"tp_atr_mult": 4.0, "sl_atr_mult": 2.0,  "max_hold_bars": 10},
+    "scalp":    {"tp_atr_mult": 3.0, "sl_atr_mult": 1.5, "max_hold_bars": 24},
+    "intraday": {"tp_atr_mult": 3.0, "sl_atr_mult": 1.5, "max_hold_bars": 24},  # v1.2: SL 1.0→1.5, TP 2.5→3.0
+    "swing":    {"tp_atr_mult": 4.0, "sl_atr_mult": 2.0, "max_hold_bars": 20},  # v1.2: SL 1.5→2.0, TP 3.5→4.0
+    "position": {"tp_atr_mult": 5.0, "sl_atr_mult": 2.5, "max_hold_bars": 10},  # v1.2: widened for daily
 }
+
+# ─── Live Picks Confidence Thresholds ─────────────────────────────────────────
+# LESSON: Taking sub-0.55 probability picks = near-random = 23.5% WR
+# Only generate picks above these thresholds
+MIN_CONFIDENCE = 0.55   # Minimum probability to generate a pick
+HIGH_CONFIDENCE = 0.65  # Tagged as HIGH confidence
+MEDIUM_CONFIDENCE = 0.55  # Tagged as MEDIUM
 
 # ─── A/B Test Evaluation Metrics ──────────────────────────────────────────────
 EVALUATION_METRICS = [

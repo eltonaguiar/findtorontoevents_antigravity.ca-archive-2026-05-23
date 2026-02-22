@@ -206,6 +206,9 @@ def main():
         cmd_live_picks()
     elif command == "discord":
         cmd_discord()
+    elif command in ("generate-html", "html"):
+        from .generate_picks_html import generate_html
+        generate_html()
     else:
         print(f"Unknown command: {command}")
         print("Available: train, train-quick, train-massive, predict, regime, status, full, live-picks, discord")
