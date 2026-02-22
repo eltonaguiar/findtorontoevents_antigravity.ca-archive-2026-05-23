@@ -111,9 +111,16 @@ def get_model_status():
 
 def send_discord_message(webhook_url, message):
     """Send message to Discord webhook"""
-    data = {"content": message}
-    response = requests.post(webhook_url, json=data)
-    return response.status_code == 204
+    try:
+        data = {"content": message}
+        response = requests.post(webhook_url, json=data)
+        print(f"Discord response status: {response.status_code}")
+        if response.status_code != 204:
+            print(f"Discord response text: {response.text}")
+        return response.status_code == 204
+    except Exception as e:
+        print(f"Error sending Discord message: {e}")
+        return False
 
 if __name__ == "__main__":
     # Example usage - replace with your webhook URL
