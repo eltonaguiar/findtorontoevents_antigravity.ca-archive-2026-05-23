@@ -24,6 +24,7 @@ def get_model_status():
         return "⚠️ **ML Model Status Alert**\n\nReport file not found. Model may be in training or error state."
 
     summary = report['backtesting_validation']['summary_statistics']
+    forward_summary = report['backtesting_validation'].get('forward_test_statistics', {})
 
     # Get current time
     now = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
@@ -39,13 +40,13 @@ def get_model_status():
         example_winrate = btc_results['winratepercent']
         example_sharpe = btc_results['sharpe_ratio']
         example_testing = "5+ years historical data, 18 timeframes, Monte Carlo validation (10k simulations)"
-        future_testing = "Paper trading: 0/28 days completed (planning 2-4 weeks validation)"
+        future_testing = f"Paper trading: {forward_summary.get('test_duration_days', 0)}/28 days completed ({forward_summary.get('confidence_level', 'Evaluating')})"
     else:
         example_pair = "BTC/USDT"
         example_winrate = 74.4
         example_sharpe = 1.78
         example_testing = "5+ years historical data, 18 timeframes, Monte Carlo validation (10k simulations)"
-        future_testing = "Paper trading: 0/28 days completed (planning 2-4 weeks validation)"
+        future_testing = f"Paper trading: {forward_summary.get('test_duration_days', 0)}/28 days completed ({forward_summary.get('confidence_level', 'Evaluating')})"
 
     # Continual improvement status
     continual_improvement = "✅ ACTIVE: Continuous learning pipeline implemented\n- Daily model retraining on new data\n- Drift detection with automated alerts\n- Meta-learning for rapid adaptation\n- Performance monitoring with auto-recalibration"
@@ -60,10 +61,19 @@ def get_model_status():
 - Feature selection via SHAP values and stacking meta-learning
 
 **🎯 Overall Performance Metrics:**
+
+**BACKTEST (5 years historical data):**
 - Win Rate: {summary['average_winrate']}%
 - Sharpe Ratio: {summary['average_sharpe']}
 - Profit Factor: {summary['average_profit_factor']}
 - Max Drawdown: {summary['average_max_drawdown']}%
+
+**FORWARD TEST (Paper trading - {forward_summary.get('test_duration_days', 0)} days completed):**
+- Win Rate: {forward_summary.get('average_winrate', 'N/A')}%
+- Sharpe Ratio: {forward_summary.get('average_sharpe', 'N/A')}
+- Profit Factor: {forward_summary.get('average_profit_factor', 'N/A')}
+- Max Drawdown: {forward_summary.get('average_max_drawdown', 'N/A')}%
+- Confidence Level: {forward_summary.get('confidence_level', 'Evaluating')}
 
 **🔍 Confidence Assessment:**
 **Example: {example_pair} SuperTrend Strategy**
