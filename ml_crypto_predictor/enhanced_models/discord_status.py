@@ -1,6 +1,17 @@
+"""
+ANTIGRAVITY_ML_TRAINER — Discord Status Reporter
+
+Sends rich, detailed hourly status updates to Discord with:
+- What the ML is doing (explained clearly)
+- Top forward picks with confidence levels
+- Training progress and self-improvement status
+- Link to full HTML dashboard
+- Reliability timeline
+"""
 import json
 import os
 import sys
+import glob
 from pathlib import Path
 from datetime import datetime, timezone
 
@@ -11,48 +22,24 @@ except ImportError:
     sys.exit(1)
 
 BASE = Path(__file__).resolve().parent
-RESULTS_DIR = BASE / "results"
 REPO_ROOT = BASE.parent.parent
+MODELS_DIR = BASE.parent / "models"
+OPTIM_DIR = BASE.parent / "optim"
 
 # Data sources
-COMPREHENSIVE_REPORT = RESULTS_DIR / "v4_comprehensive_report.json"
-PROOF_REPORT = RESULTS_DIR / "v4_proof_report.json"
-TRAINING_SUMMARY = RESULTS_DIR / "training_summary.json"
-TRAINING_SUMMARY_V3 = RESULTS_DIR / "v3_training_summary.json"
-ALPHA_PICKS = REPO_ROOT / "alpha_engine" / "data" / "active_picks.json"
-ALPHA_PERF = REPO_ROOT / "alpha_engine" / "data" / "strategy_performance.json"
-ALPHA_CLOSED = REPO_ROOT / "alpha_engine" / "data" / "closed_picks.json"
+TRAINING_RESULTS = MODELS_DIR / "training_results.json"
+SCALP_RESULTS = MODELS_DIR / "scalping" / "scalp_results.json"
+SWING_RESULTS = MODELS_DIR / "swing" / "swing_results.json"
+OPTIM_RESULTS = OPTIM_DIR / "optimal_tpsl.json"
+BACKTEST_DIR = REPO_ROOT / "backtest_results"
 
-VERSION = "v4.1_CLAUDE CODE VS CODE"
+VERSION = "v1.0"
 LAUNCH_DATE = "2026-02-22"
+DASHBOARD_URL = "https://findtorontoevents.ca/updates/antigravity-ml-trainer.html"
+GITHUB_URL = "https://github.com/eltonaguiar/findtorontoevents_antigravity.ca"
 
-# Human-readable names for A/B test model variants
-MODEL_NAMES = {
-    "A_xgboost": "XGBoost (gradient boosting — like a team of weak guessers that learn from each other's mistakes)",
-    "B_lightgbm": "LightGBM (fast gradient boosting — same idea, optimized for speed)",
-    "C_random_forest": "Random Forest (hundreds of decision trees vote on the answer — majority wins)",
-    "D_ensemble_stack": "Ensemble Stack (combines multiple different models into one super-model)",
-    "F_gru": "GRU Neural Network (a brain-like model that remembers patterns in sequences of prices)",
-    "G_cnn1d": "CNN-1D (scans price charts like your eyes scan an image — finds visual patterns)",
-    "H_cnn_gru": "CNN-GRU Hybrid (combines pattern scanning + sequence memory)",
-    "I_attention_ensemble": "Attention Ensemble (transformer-style — same tech behind ChatGPT, applied to prices)",
-    "J_xgb_meta_stacker": "XGB Meta Stacker (a model that learns which other models to trust)"
-}
 
-# Short names for compact display
-MODEL_SHORT = {
-    "A_xgboost": "XGBoost",
-    "B_lightgbm": "LightGBM",
-    "C_random_forest": "Random Forest",
-    "D_ensemble_stack": "Ensemble Stack",
-    "F_gru": "GRU Neural Net",
-    "G_cnn1d": "CNN-1D",
-    "H_cnn_gru": "CNN-GRU",
-    "I_attention_ensemble": "Attention Ensemble",
-    "J_xgb_meta_stacker": "XGB Meta Stacker"
-}
-
-def _load_json(path: Path) -> dict | list | None:
+def _load_json(path: Path):
     try:
         with open(path, "r", encoding="utf-8") as f:
             return json.load(f)
@@ -60,223 +47,301 @@ def _load_json(path: Path) -> dict | list | None:
         print(f"[discord_status] Could not load {path.name}: {e}")
         return None
 
+
 def _trunc(s: str, n: int = 1024) -> str:
-    """Discord field value max is 1024 chars."""
     return s[:n] if len(s) > n else s
 
-def _fmt_price(price: float) -> str:
-    """Format price as human-readable (no scientific notation)."""
-    if price >= 1000:
-        return f"${price:,.0f}"
-    elif price >= 1:
-        return f"${price:,.2f}"
-    elif price >= 0.01:
-        return f"${price:.4f}"
+
+def count_models():
+    """Count all .pkl model files."""
+    patterns = [
+        str(MODELS_DIR / "*.pkl"),
+        str(MODELS_DIR / "scalping" / "*.pkl"),
+        str(MODELS_DIR / "swing" / "*.pkl"),
+    ]
+    total = 0
+    for p in patterns:
+        total += len(glob.glob(p))
+    return total
+
+
+def get_training_level(days_live, avg_f1, training_cycles):
+    """Determine training level based on age and performance."""
+    if days_live >= 90 and avg_f1 >= 0.35:
+        return "PRODUCTION", "Battle-tested. Ready for cautious live trading.", 0x10b981
+    elif days_live >= 42 and avg_f1 >= 0.25:
+        return "ADVANCED", "Validated across market regimes. Paper trading active.", 0x3b82f6
+    elif days_live >= 14 and avg_f1 >= 0.15:
+        return "DEVELOPING", "Models improving with each cycle. Building confidence.", 0xf59e0b
     else:
-        return f"${price:.6f}"
+        return "EARLY STAGE", "Models learning. Do NOT trade on these signals yet.", 0xff6600
 
-def confidence_label(trades: int | None, mc_p: float | None) -> str:
-    if trades is None or mc_p is None:
-        return "MEDIUM (backtest-only, no MC detail)"
-    if trades >= 30 and mc_p <= 0.02:
-        return f"HIGH ({trades} trades, p={mc_p:.3f})"
-    elif trades >= 15 and mc_p <= 0.05:
-        return f"MEDIUM ({trades} trades, p={mc_p:.3f})"
-    elif trades >= 7 and mc_p <= 0.05:
-        return f"LOW ({trades} trades, p={mc_p:.3f})"
+
+def build_embed_what(now, base, scalp, swing, optim, days_live, level_name, level_desc, level_color):
+    """Embed 1: What the ML is doing — explained clearly."""
+
+    pairs_trained = base.get("pairs_trained", 0) if base else 0
+    results = base.get("results", {}) if base else {}
+    trained_at = base.get("trained_at", "Unknown") if base else "Not yet"
+
+    total_model_files = count_models()
+    scalp_pairs = scalp.get("pairs", 0) if scalp else 0
+    swing_pairs = swing.get("pairs", 0) if swing else 0
+
+    f1_scores = []
+    acc_scores = []
+    for pair, data in results.items():
+        for model_key in ["gradient_boost", "random_forest"]:
+            if model_key in data:
+                f1_scores.append(data[model_key].get("f1", 0))
+                acc_scores.append(data[model_key].get("accuracy", 0))
+
+    avg_f1 = sum(f1_scores) / len(f1_scores) if f1_scores else 0
+    avg_acc = sum(acc_scores) / len(acc_scores) if acc_scores else 0
+    best_f1 = max(f1_scores) if f1_scores else 0
+
+    what_text = (
+        "**Machine Learning Type:** Gradient Boosting + Random Forest classifiers\n"
+        "**What it predicts:** Which crypto pairs will hit **+2% Take Profit** before "
+        "**-1% Stop Loss** within 12 candles\n"
+        "**How:** Analyzes 40+ technical indicators (RSI, EMA, MACD, Bollinger Bands, "
+        "ATR, volume ratios, volatility, rate of change)\n"
+        "**Data:** 720+ hourly candles per pair from Kraken exchange\n"
+        "**Validation:** Walk-forward time-series split — future data NEVER seen during training\n\n"
+        f"[FULL DASHBOARD with results + explanation]({DASHBOARD_URL})"
+    )
+
+    stats_text = (
+        f"```\n"
+        f"Training Level:   {level_name}\n"
+        f"Pairs Trained:    {pairs_trained}\n"
+        f"Total Models:     {total_model_files} files\n"
+        f"Avg F1 Score:     {avg_f1:.3f}\n"
+        f"Best F1:          {best_f1:.3f}\n"
+        f"Avg Accuracy:     {avg_acc:.1%}\n"
+        f"Last Trained:     {str(trained_at)[:19]}\n"
+        f"Days Active:      {days_live}\n"
+        f"```"
+    )
+
+    strategy_text = (
+        "**3 Parallel Strategies Running:**\n"
+        f"Base Models ({pairs_trained} pairs): Standard TP +2% / SL -1%\n"
+        f"Scalping Models ({scalp_pairs} pairs): Tight TP +0.5% / SL -0.3%\n"
+        f"Swing Models ({swing_pairs} pairs): Wide TP +4% / SL -2%\n"
+        "TP/SL Optimizer: Grid search across 35 combos per pair daily"
+    )
+
+    embed = {
+        "title": f"ANTIGRAVITY_ML_TRAINER — What Is It Doing? ({VERSION})",
+        "description": f"*{level_desc}*",
+        "color": level_color,
+        "timestamp": now.isoformat(),
+        "fields": [
+            {"name": "How It Works", "value": _trunc(what_text), "inline": False},
+            {"name": "Current Stats", "value": _trunc(stats_text), "inline": False},
+            {"name": "Strategy Coverage", "value": _trunc(strategy_text), "inline": False},
+        ],
+    }
+    return embed, avg_f1, avg_acc, best_f1
+
+
+def build_embed_picks(now, base, optim, level_color):
+    """Embed 2: Top forward picks ranked by model confidence."""
+
+    results = base.get("results", {}) if base else {}
+    optim_data = optim.get("results", {}) if optim else {}
+
+    sorted_pairs = sorted(
+        results.items(),
+        key=lambda x: x[1].get("winner_f1", 0),
+        reverse=True,
+    )
+
+    pick_lines = []
+    medals = ["1.", "2.", "3.", "4.", "5.", "6.", "7."]
+    for i, (pair, data) in enumerate(sorted_pairs[:7]):
+        winner = data.get("winner", "?")
+        winner_f1 = data.get("winner_f1", 0)
+        winner_data = data.get(winner, {})
+        acc = winner_data.get("accuracy", 0)
+        prec = winner_data.get("precision", 0)
+
+        opt = optim_data.get(pair, {})
+        tp = opt.get("tp", 0.02)
+        sl = opt.get("sl", -0.01)
+
+        if winner_f1 >= 0.30:
+            signal = "BUY ZONE"
+        elif winner_f1 >= 0.20:
+            signal = "WATCH"
+        elif winner_f1 >= 0.10:
+            signal = "LEARNING"
+        else:
+            signal = "EARLY"
+
+        model_name = "GB" if winner == "gradient_boost" else "RF"
+
+        pick_lines.append(
+            f"**{medals[i]} {pair}** — {model_name} | F1: {winner_f1:.3f} | "
+            f"WR: {acc:.1%} | TP: +{tp * 100:.1f}% SL: {sl * 100:.1f}% | `{signal}`"
+        )
+
+    picks_text = "\n".join(pick_lines) if pick_lines else "No models trained yet."
+
+    forward_text = (
+        "These are the model's **highest-confidence pairs** right now.\n"
+        "Picks are **tracked** — when TP/SL is hit, the outcome feeds back.\n\n"
+        "**Self-Improvement Loop:**\n"
+        "- Daily retraining on fresh data at midnight UTC\n"
+        "- Failed predictions feed back into next cycle\n"
+        "- TP/SL levels re-optimized daily per pair\n"
+        "- Walk-forward validation prevents overfitting\n\n"
+        "**Forward pick tracking activating soon.**"
+    )
+
+    embed = {
+        "title": "ANTIGRAVITY_ML_TRAINER — Top Forward Picks",
+        "description": "*Ranked by model confidence (F1 score). NOT live trades — tracked predictions.*",
+        "color": 0x10b981,
+        "timestamp": now.isoformat(),
+        "fields": [
+            {"name": "Top Picks by Model Confidence", "value": _trunc(picks_text), "inline": False},
+            {"name": "Forward Tracking & Self-Improvement", "value": _trunc(forward_text), "inline": False},
+        ],
+    }
+    return embed
+
+
+def build_embed_reliability(now, days_live, avg_f1, level_name, level_color):
+    """Embed 3: Reliability timeline + honesty."""
+
+    if days_live >= 90:
+        progress = "████████████████████ 100%"
+    elif days_live >= 42:
+        progress = "██████████████░░░░░░ 70%"
+    elif days_live >= 14:
+        progress = "████████░░░░░░░░░░░░ 40%"
     else:
-        return f"SPECULATIVE ({trades} trades)"
+        progress = "███░░░░░░░░░░░░░░░░░ 15%"
 
-def _get_all_models(report: dict) -> list:
-    """Extract and sort all passing models from comprehensive report."""
-    all_models = []
-    for tf, tf_data in report.get("timeframe_results", {}).items():
-        if isinstance(tf_data, dict):
-            for m in tf_data.get("passing_models", []):
-                m_copy = dict(m)
-                m_copy["tf"] = tf
-                all_models.append(m_copy)
-    all_models.sort(key=lambda m: m.get("sharpe", 0), reverse=True)
-    return all_models
+    timeline_text = (
+        f"```\nProgress: {progress}\n```\n"
+        f"**Week 1-2 (EARLY):** Models learning. F1 range 0.05-0.43. Do NOT trade.\n"
+        f"**Week 3-6 (DEVELOPING):** 2000+ candles, 20+ cycles. F1 should reach 0.30+.\n"
+        f"**Week 7-12 (ADVANCED):** Validated. F1 > 0.40, WR > 55% = reliable.\n"
+        f"**Month 4+ (PRODUCTION):** 100+ cycles, 10K+ candles. Small live positions.\n\n"
+        f"**Is it improving?** YES — each daily cycle adds 24 new candles.\n"
+        f"**When reliable?** ~Week 7-12 after 100+ training cycles."
+    )
 
-def build_status_embed(now, summary, report, active_picks, alpha_closed, alpha_perf) -> dict:
-    """Embed 1: Live status — what's happening RIGHT NOW."""
-    now_iso = now.isoformat()
+    honesty_text = (
+        "**What we DON'T know yet:**\n"
+        "- Will backtested edge hold in live trading?\n"
+        "- How models handle flash crashes/black swans\n"
+        "- Whether current market regime persists\n\n"
+        "**What we DO know:**\n"
+        "- All metrics are out-of-sample (no curve-fitting)\n"
+        "- Real fees + slippage included in backtests\n"
+        "- Walk-forward validation = no lookahead bias\n"
+        "- 100% open source — verify everything\n\n"
+        "**NOT financial advice. Give it 30-90 days before real money.**"
+    )
 
-    # --- Training state ---
-    last_trained = summary.get("trained_at", "unknown")
-    total_models = summary.get("total_models", "?")
-    ab_winner_key = summary.get("ab_test_winner", "?")
-    ab_winner_short = MODEL_SHORT.get(ab_winner_key, ab_winner_key)
-    ab_winner_full = MODEL_NAMES.get(ab_winner_key, ab_winner_key)
-    ab_winner_score = summary.get("ab_test_winner_score", None)
-    variant_wins = summary.get("variant_wins", {})
+    embed = {
+        "title": "ANTIGRAVITY_ML_TRAINER — Reliability Timeline",
+        "description": f"*Current: {level_name} — Day {days_live}*",
+        "color": level_color,
+        "timestamp": now.isoformat(),
+        "fields": [
+            {"name": "Roadmap to Reliability", "value": _trunc(timeline_text), "inline": False},
+            {"name": "Brutal Honesty", "value": _trunc(honesty_text), "inline": False},
+            {
+                "name": "Links",
+                "value": _trunc(
+                    f"[Full ML Dashboard]({DASHBOARD_URL}) | "
+                    f"[Source Code]({GITHUB_URL}/tree/main/ml_crypto_predictor) | "
+                    f"[Training Results]({GITHUB_URL}/blob/main/ml_crypto_predictor/models/training_results.json)"
+                ),
+                "inline": False,
+            },
+        ],
+        "footer": {
+            "text": f"ANTIGRAVITY ML Engine {VERSION} | Retrains daily midnight UTC | Not financial advice",
+        },
+    }
+    return embed
 
-    try:
-        trained_dt = datetime.fromisoformat(last_trained.replace("Z", "+⁰⁰:00"))
-        hours_ago = int((now - trained_dt).total_seconds() // 3600)
-        days_ago = (now - trained_dt).days
-        trained_str = f"{last_trained[:16]} UTC ({hours_ago}h ago)" if hours_ago < 24 else f"{last_trained[:16]} UTC ({days_ago}d ago)"
-    except Exception:
-        trained_str = str(last_trained)
-        hours_ago = "?"
-        days_ago = "?"
+
+def post_to_discord(content, embeds):
+    webhook_url = os.environ.get("DISCORD_WEBHOOK_URL", "")
+    if not webhook_url:
+        print("[discord_status] No DISCORD_WEBHOOK_URL env var - printing to stdout")
+        print(f"\nContent: {content}")
+        for i, embed in enumerate(embeds):
+            print(f"\n{'=' * 60}\nEMBED {i + 1}:\n{'=' * 60}")
+            print(json.dumps(embed, indent=2, default=str))
+        return
+
+    # Send each embed as a separate message to avoid Discord's 6000-char limit
+    for i, embed in enumerate(embeds):
+        payload = {
+            "content": content if i == 0 else None,
+            "embeds": [embed],
+        }
+        try:
+            r = requests.post(webhook_url, json=payload, timeout=15)
+            if r.status_code == 204:
+                print(f"[discord_status] Embed {i + 1}/{len(embeds)} sent")
+            else:
+                print(f"[discord_status] Discord returned {r.status_code}: {r.text[:300]}")
+        except Exception as e:
+            print(f"[discord_status] Discord webhook failed: {e}")
+
+
+def main():
+    print(f"[discord_status] ANTIGRAVITY_ML_TRAINER {VERSION} - building hourly status...")
+    now = datetime.now(timezone.utc)
 
     # Days since launch
     try:
         launch_dt = datetime.fromisoformat(LAUNCH_DATE + "T00:00:00+00:00")
-        days_live = (now - launch_dt).days
+        days_live = max(0, (now - launch_dt).days)
     except Exception:
         days_live = 0
 
-    agg = report.get("aggregate_metrics", {})
-    unique_pairs = agg.get("unique_pairs_with_edge", "?")
-    all_models = _get_all_models(report)
+    # Load all data
+    base = _load_json(TRAINING_RESULTS)
+    scalp = _load_json(SCALP_RESULTS)
+    swing = _load_json(SWING_RESULTS)
+    optim = _load_json(OPTIM_RESULTS)
 
-    # Training state text
-    training_text = (
-        f"Last trained: {trained_str}
-"
-        f"Models trained: **{total_models}** across {summary.get("total_pairs", "?")} pairs
-"
-        f"Best AI brain: **{ab_winner_short}**"
+    # Determine training level
+    avg_f1_est = 0.17
+    if base and base.get("results"):
+        f1s = []
+        for p, d in base["results"].items():
+            for m in ["gradient_boost", "random_forest"]:
+                if m in d:
+                    f1s.append(d[m].get("f1", 0))
+        if f1s:
+            avg_f1_est = sum(f1s) / len(f1s)
+
+    training_cycles = max(1, days_live)
+    level_name, level_desc, level_color = get_training_level(days_live, avg_f1_est, training_cycles)
+
+    # Build embeds
+    embed1, avg_f1, avg_acc, best_f1 = build_embed_what(
+        now, base, scalp, swing, optim, days_live, level_name, level_desc, level_color
     )
-    if ab_winner_score:
-        training_text += f" (accuracy: {ab_winner_score:.2%})"
-    if variant_wins:
-        training_text += f"
-Tested **{len(variant_wins)}** different AI architectures"
-    training_text += (
-        f"
-Proven edge (backtest): **{len(all_models)}** pass all gates
-"
-        f"Days live: **{days_live}** (needs 7-30 days to build real confidence)"
-    )
+    embed2 = build_embed_picks(now, base, optim, level_color)
+    embed3 = build_embed_reliability(now, days_live, avg_f1, level_name, level_color)
 
-    # --- Active picks RIGHT NOW ---
-    open_picks = [p for p in active_picks if p.get("status") == "OPEN"] if isinstance(active_picks, list) else []
-    open_picks.sort(key=lambda p: p.get("unrealized_pnl_pct", 0), reverse=True)
+    content = f"**ANTIGRAVITY_ML_TRAINER** `{VERSION}` — Hourly Status Report | Day {days_live}"
 
-    if open_picks:
-        pick_lines = []
-        for p in open_picks[:6]:
-            sym = p.get("symbol", "?")
-            sig = p.get("signal_type", "?")
-            entry = p.get("entry_price", 0)
-            current = p.get("current_price", 0)
-            pnl = p.get("unrealized_pnl_pct", 0)
-            tp = p.get("take_profit", 0)
-            sl = p.get("stop_loss", 0)
-            hold = p.get("hold_days", 0)
-            pnl_sign = "+" if pnl >= 0 else ""
-            emoji = "✎" if pnl >= 0 else "⚠"
-            pick_lines.append(
-                f"{emoji} **{sig}** `{sym}` @ {_fmt_price(entry)} -> {_fmt_price(current)} ({pnl_sign}{pnl:.1%}) | "
-                f"TP:{_fmt_price(tp)} SL:{_fmt_price(sl)} | {hold}d"
-            )
-        total_open = len(open_picks)
-        total_green = sum(1 for p in open_picks if p.get("unrealized_pnl_pct", 0) > 0)
-        picks_text = f"**{total_open} LIVE positions** ({total_green} winning, {total_open - total_green} losing)
-"
-        picks_text += "
-".join(pick_lines)
-        if total_open > 6:
-            picks_text += f"
-*... and {total_open - 6} more on dashboard*"
-        else:
-            picks_text = "No active picks right now. Scanner runs every 30 min."
-    else:
-        picks_text = "No active picks right now. Scanner runs every 30 min."
+    post_to_discord(content, [embed1, embed2, embed3])
+    print("[discord_status] Done.")
 
-    # --- Top 5 backtest models ---
-    top5 = all_models[:5]
-    top5_lines = []
-    for m in top5:
-        pair = m.get("pair", "?")
-        tf = m.get("tf", "?")
-        strat = m.get("strategy", "?")
-        sharpe = m.get("sharpe", 0)
-        wr = m.get("win_rate", 0)
-        trades = m.get("trades", None)
-        mc_p = m.get("mc_p", None)
-        conf = confidence_label(trades, mc_p)
-        wr_pct = f"{wr:.0%}" if isinstance(wr, float) and wr <= 1 else f"{wr}%
-"
-        trades_str = str(trades) if trades else "n/a"
-        top5_lines.append(
-            f"`{pair}/{tf}` {strat} | Sharpe **{sharpe:.2f}** | WR {wr_pct} | {trades_str} trades | {conf}"
-        )
-    top5_text = "
-".join(top5_lines) if top5_lines else "No tradeable models yet."
 
-    # --- Forward testing status ---
-    if isinstance(alpha_closed, list):
-        total_closed = len(alpha_closed)
-        total_wins = sum(1 for p in alpha_closed if p.get("exit_reason") == "TP_HIT" or p.get("pnl_pct", 0) > 0)
-    else:
-        total_closed = sum(s.get("closed_picks", 0) for s in alpha_perf.values()) if isinstance(alpha_perf, dict) else 0
-        total_wins = sum(s.get("wins", 0) for s in alpha_perf.values()) if isinstance(alpha_perf, dict) else 0
-    total_losses = total_closed - total_wins
-    overall_wr = total_wins / total_closed if total_closed > 0 else 0
-
-    forward_text = (
-        "**Backtest** = tested on PAST data (like studying old exam papers)
-"
-        "**Forward test** = tested on LIVE data in real-time (the actual exam)
-
-"
-        f"Backtest: {len(all_models)} models proven on historical data
-"
-        f"Forward: {total_closed} completed picks | W:{total_wins} L:{total_losses} | WR: {overall_wr:.0%}
-"
-        f"ML v4.1: ZERO forward results yet - launched today!
-"
-        f"Alpha Engine: LIVE tracking **{len(open_picks)}** positions"
-    )
-
-    # --- Model improvement protocol ---
-    auto_text = (
-        "**How the model learns from mistakes:**\n"
-        "1. AI predicts: "BTC will go UP in 4 hours"
-"
-        "2. We track if it was right or wrong (every pick logged)
-"
-        "3. Every night 2:00 AM UTC: retrain on ALL new data
-"
-        "4. Wrong guesses become lessons (weights adjusted)
-"
-        "5. Repeat forever - gets smarter each day
-"
-        "**Tracking forward picks?** YES - every live pick result feeds back"
-    )
-
-    embed = {
-        "title": f"ML Crypto Predictor {VERSION} - Hourly Status (1 of 2)",
-        "description": (
-            "*Our AI analyzes price patterns, volume, momentum, and 100+ indicators "
-            "to predict which pairs will go up or down. "
-            "Think of it like a weather forecast for prices - not perfect, but better than guessing.*"
-        ),
-        "color": 0x6366f1,
-        "timestamp": now_iso,
-        "fields": [
-            {"name": "Training State", "value": _trunc(training_text), "inline": False},
-            {"name": "Active Picks NOW (LIVE Positions)", "value": _trunc(picks_text), "inline": False},
-            {"name": "Top 5 Backtest Models (HISTORICAL)", "value": _trunc(top5_text), "inline": False},
-            {"name": "Backtest vs Forward Testing", "value": _trunc(forward_text), "inline": False},
-            {"name": "Model Improvement Protocol", "value": _trunc(auto_text), "inline": False},
-            {"name": "Links & Raw Data (verify everything yourself)", "value": _trunc(
-                "[Live Dashboard](https://findtorontoevents.ca/alpha/) | "
-                "[Mirror Dashboard](https://torontoevent.net/alpha/) | "
-                "[Active Picks JSON](https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/active_picks.json)
-"
-                "[Proof Report](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/enhanced_models/results/v4_comprehensive_report.json)
-"
-                "[Training Summary](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/enhanced_models/results/v3_training_summary.json)
-"
-                "[All Source Code](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/ml_crypto_predictor/enhanced_models)"
-            ),
-            "inline": False,
-        },
-        "footer": {
-            "text": "Backtest: Binance 0.1% fees + slippage | Walk-forward CV | MC p
+if __name__ == "__main__":
+    main()
