@@ -572,6 +572,11 @@
     <div class="hero">
       <h1>ANTIGRAVITY_ML_TRAINER</h1>
       <div class="subtitle">Live Picks Tracker — Real Forward Performance (Not Backtest)</div>
+      <div style="font-size:.8rem;color:var(--text2);margin:8px 0;font-family:'JetBrains Mono',monospace">
+        🕐 Dashboard updated: <strong id="last-updated-est">—</strong> |
+        📡 Next scan: <strong id="next-scan-est">midnight UTC (7:00 PM EST)</strong> |
+        🔄 Discord: <strong>hourly updates</strong>
+      </div>
       <div class="nav-links">
         <a href="antigravity-ml-trainer.html" class="nav-link">📊 ML Dashboard</a>
         <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/ml_crypto_predictor"
@@ -585,7 +590,7 @@
       ⏰ <strong>Next ML Scan (with all fixes applied):</strong>
       <div class="countdown" id="next-scan-countdown">Calculating...</div>
       <div style="font-size:.75rem;color:var(--text3)">Retrains daily at <strong>midnight UTC</strong> (7:00 PM EST) —
-        all code fixes below activate on next scan</div>
+        all code fixes below activate on next scan | Discord picks posted <strong>every hour</strong></div>
     </div>
 
     <!-- Live Stats -->
@@ -638,18 +643,19 @@
               <th>Pair</th>
               <th>TF</th>
               <th>Dir</th>
+              <th>Picked (EST)</th>
               <th>Entry</th>
               <th>TP</th>
               <th>SL</th>
               <th>Prob</th>
               <th>Conf</th>
               <th>P&L</th>
-              <th>Model</th>
+              <th>Why Picked</th>
             </tr>
           </thead>
           <tbody id="active-body">
             <tr>
-              <td colspan="10" class="loading">Loading...</td>
+              <td colspan="11" class="loading">Loading...</td>
             </tr>
           </tbody>
         </table>
@@ -862,10 +868,18 @@
       grid.innerHTML = html;
     }
 
+    function fmtEST(isoStr) {
+      if (!isoStr) return '—';
+      try {
+        const d = new Date(isoStr);
+        return d.toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) + ' EST';
+      } catch { return isoStr; }
+    }
+
     function buildActiveTable(picks) {
       const body = document.getElementById('active-body');
       const badge = document.getElementById('active-badge');
-      if (!picks || !picks.length) { body.innerHTML = '<tr><td colspan="10" style="color:var(--text3)">No active picks</td></tr>'; badge.textContent = '0'; return }
+      if (!picks || !picks.length) { body.innerHTML = '<tr><td colspan="11" style="color:var(--text3)">No active picks</td></tr>'; badge.textContent = '0'; return }
 
       // Sort by probability desc
       picks.sort((a, b) => parseFloat(b.probability) - parseFloat(a.probability));
@@ -877,17 +891,21 @@
         const pnl = parseFloat(p.unrealized_pnl_pct || 0);
         const pnlClass = pnl >= 0 ? 'pnl-pos' : 'pnl-neg';
         const dirClass = p.direction === 'BUY' ? 'buy' : 'sell';
+        const estTime = p.generated_at_est || fmtEST(p.generated_at);
+        const reasons = p.reasoning || [];
+        const reasonText = reasons.length ? reasons.slice(0, 3).join(' · ') : (p.model_variant || '').split('_').pop();
         html += `<tr>
       <td><strong>${p.symbol}</strong></td>
       <td>${p.timeframe}</td>
       <td class="${dirClass}">${p.direction}</td>
+      <td style="font-size:.7rem">${estTime}</td>
       <td>${fmtPrice(p.entry_price)}</td>
       <td>${fmtPrice(p.take_profit)}</td>
       <td>${fmtPrice(p.stop_loss)}</td>
       <td>${parseFloat(p.probability).toFixed(2)}</td>
       <td><span class="badge ${p.confidence === 'HIGH' ? 'green' : p.confidence === 'MEDIUM' ? 'yellow' : 'blue'}">${p.confidence}</span></td>
       <td class="${pnlClass}">${fmtPct(pnl)}</td>
-      <td style="font-size:.7rem;color:var(--text3)">${(p.model_variant || '').split('_').pop()}</td>
+      <td style="font-size:.7rem;color:var(--text2);max-width:200px;white-space:normal">${reasonText}</td>
     </tr>`;
       });
       body.innerHTML = html;
@@ -965,6 +983,12 @@
       grid.innerHTML = html;
     }
 
+    function updateTimestamps() {
+      const now = new Date();
+      const estStr = now.toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true });
+      document.getElementById('last-updated-est').textContent = estStr + ' EST';
+    }
+
     async function loadData() {
       try {
         const [closedRes, activeRes, trainingRes] = await Promise.all([
@@ -978,6 +1002,7 @@
         buildActiveTable(activeRes);
         buildClosedTable(closedRes);
         buildQualityGrid(trainingRes);
+        updateTimestamps();
       } catch (e) {
         console.error('Failed to load data:', e);
         document.getElementById('forensic-grid').innerHTML = '<p style="color:var(--red)">Failed to load data. Check console.</p>';
@@ -987,6 +1012,8 @@
     loadData();
     // Auto-refresh every 5 minutes
     setInterval(loadData, 300000);
+    // Keep timestamp current
+    setInterval(updateTimestamps, 1000);
 
     // Next scan countdown — midnight UTC daily
     function updateCountdown() {

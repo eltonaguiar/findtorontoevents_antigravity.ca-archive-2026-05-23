@@ -233,6 +233,71 @@ def generate_predictions() -> list:
                 "15m": 2, "1h": 12, "4h": 48, "1d": 120
             }.get(tf_name, 24)
 
+            # ─── Build reasoning: WHY was this pick selected? ───
+            reasons = []
+            try:
+                close_vals = df["close"].astype(float)
+                # RSI
+                delta = close_vals.diff()
+                gain = delta.where(delta > 0, 0).rolling(14).mean()
+                loss = (-delta.where(delta < 0, 0)).rolling(14).mean()
+                rs = gain.iloc[-1] / max(loss.iloc[-1], 1e-10)
+                rsi = 100 - (100 / (1 + rs))
+                if rsi < 30:
+                    reasons.append(f"RSI oversold ({rsi:.0f})")
+                elif rsi > 70:
+                    reasons.append(f"RSI overbought ({rsi:.0f})")
+                else:
+                    reasons.append(f"RSI neutral ({rsi:.0f})")
+
+                # EMA trend
+                ema20 = close_vals.ewm(span=20).mean().iloc[-1]
+                ema50 = close_vals.ewm(span=50).mean().iloc[-1]
+                if ema20 > ema50:
+                    reasons.append("EMA20 > EMA50 (bullish trend)")
+                else:
+                    reasons.append("EMA20 < EMA50 (bearish trend)")
+
+                # Volume
+                vol = df["volume"].astype(float)
+                vol_ratio = vol.iloc[-1] / max(vol.rolling(20).mean().iloc[-1], 1e-10)
+                if vol_ratio > 1.5:
+                    reasons.append(f"Volume surge ({vol_ratio:.1f}x avg)")
+                elif vol_ratio > 1.0:
+                    reasons.append(f"Volume above avg ({vol_ratio:.1f}x)")
+                else:
+                    reasons.append(f"Volume below avg ({vol_ratio:.1f}x)")
+
+                # ATR volatility context
+                atr_pct = (atr_val / current_price) * 100
+                reasons.append(f"ATR: {atr_pct:.2f}% of price")
+
+                # Fear & Greed
+                if fear_greed:
+                    fg_val = fear_greed.get("value", "?")
+                    fg_class = fear_greed.get("value_classification", "?")
+                    reasons.append(f"Fear/Greed: {fg_val} ({fg_class})")
+
+                # BTC regime
+                if btc_regime_bearish:
+                    reasons.append("BTC regime: BEARISH (SELL only)")
+                else:
+                    reasons.append("BTC regime: neutral/bullish")
+
+                # Model info
+                reasons.append(f"Model: {best_variant} (prob={best_prob:.3f})")
+            except Exception:
+                reasons.append(f"Model: {best_variant} (prob={best_prob:.3f})")
+
+            # SL/TP reasoning
+            sl_pct = abs(actual_sl_distance / current_price) * 100
+            tp_pct = abs(actual_tp_distance / current_price) * 100
+            reasons.append(f"R:R = {tp_pct:.2f}% TP / {sl_pct:.2f}% SL = {tp_pct/max(sl_pct,0.01):.1f}:1")
+
+            # EST timestamp
+            from zoneinfo import ZoneInfo
+            est_now = now.astimezone(ZoneInfo("America/New_York"))
+
             prediction = {
                 "id": f"{pair}_{tf_name}_{now.strftime('%Y%m%d_%H%M')}",
                 "symbol": pair,
@@ -245,6 +310,7 @@ def generate_predictions() -> list:
                 "confidence": confidence,
                 "model_variant": best_variant,
                 "generated_at": now.isoformat(),
+                "generated_at_est": est_now.strftime("%Y-%m-%d %I:%M %p EST"),
                 "expires_at": (now + timedelta(hours=horizon_hours)).isoformat(),
                 "status": "ACTIVE",
                 "current_price": round(current_price, 8),
@@ -253,6 +319,11 @@ def generate_predictions() -> list:
                 "closed_at": None,
                 "close_price": None,
                 "actual_pnl_pct": None,
+                "reasoning": reasons,
+                "sl_distance_pct": round(sl_pct, 3),
+                "tp_distance_pct": round(tp_pct, 3),
+                "fear_greed": fear_greed.get("value", None) if fear_greed else None,
+                "btc_regime": "bearish" if btc_regime_bearish else "neutral",
             }
             predictions.append(prediction)
             time.sleep(0.05)  # Rate limit

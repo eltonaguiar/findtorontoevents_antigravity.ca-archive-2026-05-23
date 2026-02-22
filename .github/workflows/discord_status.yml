@@ -1,8 +1,8 @@
-name: Discord Alpha Engine Status
+name: ANTIGRAVITY ML — Hourly Discord Status + Picks
 
 on:
   schedule:
-    - cron: '0 * * * *'
+    - cron: '0 * * * *'  # Every hour at minute 0
   workflow_dispatch:
 
 jobs:
@@ -19,7 +19,7 @@ jobs:
     - name: Install dependencies
       run: pip install requests
 
-    - name: Generate and post Discord status
+    - name: Generate and post Discord status with picks
       env:
         DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-      run: python discord_status.py
+      run: python ml_crypto_predictor/enhanced_models/discord_status.py
