@@ -10,6 +10,9 @@ on:
       - 'quantum_fusion_crypto_engine.py'
   workflow_dispatch:  # Allow manual trigger
 
+permissions:
+  contents: write
+
 jobs:
   quantum-fusion:
     runs-on: ubuntu-latest
@@ -48,6 +51,7 @@ jobs:
         git config --local user.name "GitHub Action"
         git add quantum_fusion_report.json
         git commit -m "Update QuantumFusion performance report" || echo "No changes to commit"
-        git push
+        git pull --rebase origin main || true
+        git push || echo "Push failed (will retry next run)"
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

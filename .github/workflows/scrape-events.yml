@@ -71,7 +71,12 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "chore: update events from scraper (GitHub Actions)"
-            git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:main
+            for i in 1 2 3; do
+              git pull --rebase "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" main 2>/dev/null || true
+              git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:main && echo "Pushed successfully" && break
+              echo "Push attempt $i failed, retrying..."
+              sleep 3
+            done
           fi
 
       # Trigger the server to re-sync its database from its own events.json

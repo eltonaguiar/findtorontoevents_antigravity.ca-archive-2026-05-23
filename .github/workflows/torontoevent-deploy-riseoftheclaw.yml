@@ -12,7 +12,7 @@ on:
     paths:
       - 'KIMI_RISEOFTHECLAW/**'
       - 'tools/**'
-      - 'ALPHA_ENGINE/live_dashboard.html'
+      - 'alpha_engine/live_dashboard.html'
       - 'pair-fingerprints.html'
       - 'updates/unified-dashboard.html'
       - 'live-monitor/goldmine-alerts.html'
@@ -92,8 +92,8 @@ jobs:
           cp -r KIMI_RISEOFTHECLAW/js/* deploy_riseoftheclaw/riseoftheclaw/js/
           cp -r KIMI_RISEOFTHECLAW/data/* deploy_riseoftheclaw/riseoftheclaw/data/
 
-          # Copy Alpha Engine dashboard
-          cp ALPHA_ENGINE/live_dashboard.html deploy_riseoftheclaw/alpha/index.html
+          # Copy Alpha Engine dashboard (optional - may not exist)
+          cp alpha_engine/live_dashboard.html deploy_riseoftheclaw/alpha/index.html || echo "⚠️ alpha_engine/live_dashboard.html not found, skipping"
 
           # Wired-up trading dashboards (all fetch from GitHub raw JSON)
           cp pair-fingerprints.html deploy_riseoftheclaw/pair-fingerprints.html

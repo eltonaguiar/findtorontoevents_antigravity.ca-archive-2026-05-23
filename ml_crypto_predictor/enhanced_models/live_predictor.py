@@ -54,7 +54,7 @@ def run_live_scan(timeframe: str = "1h", threshold: float = 0.55):
                     "pair": pair,
                     "timeframe": timeframe,
                     "variant": variant,
-                    "confidence": proba,
+                    "confidence": float(proba),
                     "timestamp": datetime.now(timezone.utc).isoformat()
                 })
     

@@ -1,1 +1,25 @@
-name: Discord Alpha Engine Status\n\non:\n  schedule:\n    - cron: '0 * * * *'\n  workflow_dispatch:\n\njobs:\n  post-status:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v4\n\n    - name: Set up Python\n      uses: actions/setup-python@v5\n      with:\n        python-version: '3.12'\n\n    - name: Install dependencies\n      run: pip install requests\n\n    - name: Generate and post Discord status\n      env:\n        DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}\n      run: python discord_status.py
+name: Discord Alpha Engine Status
+
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+jobs:
+  post-status:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+
+    - name: Install dependencies
+      run: pip install requests
+
+    - name: Generate and post Discord status
+      env:
+        DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      run: python discord_status.py

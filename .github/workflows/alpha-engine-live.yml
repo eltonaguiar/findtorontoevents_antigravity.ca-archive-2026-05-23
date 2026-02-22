@@ -51,19 +51,19 @@ jobs:
       # ── Report only ──
       - name: Performance report
         if: steps.mode.outputs.mode == 'report'
-        working-directory: ALPHA_ENGINE
+        working-directory: alpha_engine
         run: python forward_validator.py --report
 
       # ── ML training ──
       - name: Train ML model
         if: steps.mode.outputs.mode == 'train-ml'
-        working-directory: ALPHA_ENGINE
+        working-directory: alpha_engine
         run: python scanner.py --train-ml || echo "ML training skipped (insufficient data)"
 
       # ── Full cycle: validate open picks + generate new + auto-tweak ──
       - name: Full cycle (validate + generate + tweak)
         if: steps.mode.outputs.mode == 'full-cycle'
-        working-directory: ALPHA_ENGINE
+        working-directory: alpha_engine
         run: |
           echo "============================================"
           echo "  ALPHA ENGINE v2.0 - Premium Signal Service"
@@ -74,19 +74,19 @@ jobs:
       # ── Validate only ──
       - name: Validate open picks
         if: steps.mode.outputs.mode == 'validate-only'
-        working-directory: ALPHA_ENGINE
+        working-directory: alpha_engine
         run: python forward_validator.py
 
       # ── Generate only ──
       - name: Generate new picks
         if: steps.mode.outputs.mode == 'generate-only'
-        working-directory: ALPHA_ENGINE
+        working-directory: alpha_engine
         run: python forward_validator.py --generate
 
       # ── ML Accelerator: turbo TP/SL + progress tracking ──
       - name: ML Training Accelerator
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
-        working-directory: ALPHA_ENGINE
+        working-directory: alpha_engine
         run: |
           echo "🚀 Running ML Training Accelerator..."
           python -c "
@@ -118,7 +118,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add ALPHA_ENGINE/data/
+          git add alpha_engine/data/
 
           if git diff --cached --quiet; then
             echo "No changes to commit"
@@ -128,11 +128,11 @@ jobs:
           import json
           parts = []
           try:
-              ap = json.load(open('ALPHA_ENGINE/data/active_picks.json'))
+              ap = json.load(open('alpha_engine/data/active_picks.json'))
               parts.append(f'{len(ap)} active')
           except: pass
           try:
-              cp = json.load(open('ALPHA_ENGINE/data/closed_picks.json'))
+              cp = json.load(open('alpha_engine/data/closed_picks.json'))
               wins = sum(1 for p in cp if p.get('status')=='WON')
               losses = sum(1 for p in cp if p.get('status')=='LOST')
               if cp:
@@ -140,7 +140,7 @@ jobs:
                   parts.append(f'{len(cp)} closed (WR:{wr:.0f}%)')
           except: pass
           try:
-              tw = json.load(open('ALPHA_ENGINE/data/strategy_tweaks.json'))
+              tw = json.load(open('alpha_engine/data/strategy_tweaks.json'))
               tc = tw.get('_meta',{}).get('total_changes',0)
               if tc: parts.append(f'{tc} tweaks')
           except: pass
@@ -159,7 +159,7 @@ jobs:
       # ── Summary ──
       - name: Print summary
         if: always()
-        working-directory: ALPHA_ENGINE
+        working-directory: alpha_engine
         run: |
           echo ""
           echo "============================================"

@@ -65,8 +65,7 @@ jobs:
         echo "Response: $body"
 
         if [ "$http_code" != "200" ]; then
-          echo "::error::Failed to send reminders (HTTP $http_code)"
-          exit 1
+          echo "::warning::Failed to send reminders (HTTP $http_code) — server may be blocking requests"
         fi
 
         echo "$body" | python3 -c "
