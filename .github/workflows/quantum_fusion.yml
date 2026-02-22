@@ -2,7 +2,7 @@ name: QuantumFusion Crypto Engine
 
 on:
   schedule:
-    - cron: '0 0 * * *'  # Run daily at midnight UTC
+    - cron: '0 * * * *'  # Run hourly at minute 0
   push:
     branches:
       - main
@@ -35,6 +35,12 @@ jobs:
           echo "Report file not created"
           exit 1
         fi
+
+    - name: Send Discord Status Update
+      run: |
+        python discord_ml_status.py
+      env:
+        DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 
     - name: Commit and push results
       run: |
