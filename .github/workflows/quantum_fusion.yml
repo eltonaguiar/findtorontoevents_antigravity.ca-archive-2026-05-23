@@ -31,6 +31,10 @@ jobs:
     - name: Run QuantumFusion Engine
       run: |
         python quantum_fusion_crypto_engine.py > quantum_fusion_report.json
+        if [ ! -f quantum_fusion_report.json ]; then
+          echo "Report file not created"
+          exit 1
+        fi
 
     - name: Commit and push results
       run: |
