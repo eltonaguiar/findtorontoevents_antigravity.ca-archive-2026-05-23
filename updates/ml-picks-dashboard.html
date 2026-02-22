@@ -1032,14 +1032,42 @@
             document.getElementById('roadmapContainer').innerHTML = html;
         }
 
-        // Load all data
+        // Normalize fields from summary format to full format
+        function normalizeBT(obj) {
+            var result = {};
+            var keys = Object.keys(obj);
+            for (var i = 0; i < keys.length; i++) {
+                var k = keys[i];
+                var v = obj[k];
+                if (typeof v !== 'object' || v === null) { result[k] = v; continue; }
+                var d = {};
+                d.win_rate = v.win_rate || 0;
+                d.profit_factor = v.profit_factor || 0;
+                d.sharpe_ratio = v.sharpe_ratio || v.sharpe || 0;
+                d.total_pnl_pct = v.total_pnl_pct || v.total_pnl || 0;
+                d.total_trades = v.total_trades || v.n_trades || 0;
+                d.max_drawdown_pct = v.max_drawdown_pct || v.max_dd || 0;
+                d.tp_hits = v.tp_hits || 0;
+                d.sl_hits = v.sl_hits || 0;
+                d.folds = v.folds || 0;
+                d.fold_details = v.fold_details || [];
+                result[k] = d;
+            }
+            return result;
+        }
+
+        // Load all data — walk-forward JSON has full detail, performance.json has summary
         Promise.all([
             fetchJSON('antigravity_ml_live_picks.json'),
-            fetchJSON('antigravity_ml_performance.json')
+            fetchJSON('antigravity_ml_performance.json'),
+            fetch('https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/backtest_results/walk_forward_results.json?t=' + Date.now())
+                .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
         ]).then(function (results) {
             var picks = results[0] || [];
             var perf = results[1] || {};
-            var btResults = perf.backtest_results || {};
+            var wfResults = results[2];
+            // Use full walk-forward results if available, else use summary from performance
+            var btResults = wfResults || normalizeBT(perf.backtest_summary || perf.backtest_results || {});
 
             // Health bar
             var profitPairs = 0, totalPairs = 0, bestSharpe = 0, bestPairName = '—';
@@ -1049,8 +1077,9 @@
                 if (!d) continue;
                 totalPairs++;
                 if (d.profit_factor > 1.0 && d.win_rate > 0.33) profitPairs++;
-                if (d.sharpe_ratio > bestSharpe) {
-                    bestSharpe = d.sharpe_ratio;
+                var sh = d.sharpe_ratio || d.sharpe || 0;
+                if (sh > bestSharpe) {
+                    bestSharpe = sh;
                     bestPairName = pairKeys[i].split('/')[0];
                 }
             }
