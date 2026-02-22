@@ -24,24 +24,10 @@ COMPREHENSIVE_REPORT = RESULTS_DIR / "v4_comprehensive_report.json"
 PROOF_REPORT = RESULTS_DIR / "v4_proof_report.json"
 TRAINING_SUMMARY = RESULTS_DIR / "training_summary.json"
 TRAINING_SUMMARY_V3 = RESULTS_DIR / "v3_training_summary.json"
-ALPHA_PICKS = REPO_ROOT / "alpha_engine" / "data" / "active_picks.json"
 ALPHA_PERF = REPO_ROOT / "alpha_engine" / "data" / "strategy_performance.json"
 ALPHA_CLOSED = REPO_ROOT / "alpha_engine" / "data" / "closed_picks.json"
 
 VERSION = "v4.1_CLAUDE CODE VS CODE"
-
-# Human-readable names for A/B test model variants
-MODEL_NAMES = {
-    "A_xgboost": "XGBoost (gradient boosting)",
-    "B_lightgbm": "LightGBM (gradient boosting)",
-    "C_random_forest": "Random Forest (decision tree ensemble)",
-    "D_ensemble_stack": "Ensemble Stack (multi-model blend)",
-    "F_gru": "GRU (recurrent neural network)",
-    "G_cnn1d": "CNN-1D (convolutional neural network)",
-    "H_cnn_gru": "CNN-GRU (hybrid conv + recurrent)",
-    "I_attention_ensemble": "Attention Ensemble (transformer-style)",
-    "J_xgb_meta_stacker": "XGB Meta Stacker (stacked generalization)",
-}
 
 
 def _load_json(path: Path) -> dict | list | None:
@@ -78,42 +64,26 @@ def build_embed() -> dict:
     report = _load_json(COMPREHENSIVE_REPORT) or {}
     proof = _load_json(PROOF_REPORT) or {}
     summary = _load_json(TRAINING_SUMMARY) or _load_json(TRAINING_SUMMARY_V3) or {}
-    active_picks = _load_json(ALPHA_PICKS) or []
     alpha_perf = _load_json(ALPHA_PERF) or {}
     alpha_closed = _load_json(ALPHA_CLOSED) or []
 
     # --- Training state ---
     last_trained = summary.get("trained_at", "unknown")
     total_models = summary.get("total_models", "?")
-    ab_winner_key = summary.get("ab_test_winner", "?")
-    ab_winner_name = MODEL_NAMES.get(ab_winner_key, ab_winner_key)
-    ab_winner_score = summary.get("ab_test_winner_score", None)
+    ab_winner = summary.get("ab_test_winner", "?")
     try:
         trained_dt = datetime.fromisoformat(last_trained.replace("Z", "+00:00"))
         days_ago = (now - trained_dt).days
-        hours_ago = int((now - trained_dt).total_seconds() // 3600)
-        if hours_ago < 24:
-            trained_str = f"{last_trained[:16]} UTC ({hours_ago}h ago)"
-        else:
-            trained_str = f"{last_trained[:16]} UTC ({days_ago}d ago)"
+        trained_str = f"{last_trained[:16]} UTC ({days_ago}d ago)"
     except Exception:
         trained_str = str(last_trained)
         days_ago = "?"
-        hours_ago = "?"
 
     agg = report.get("aggregate_metrics", {})
+    tradeable_count = agg.get("total_tradeable_models", report.get("timeframe_results", {}).get("1h", {}).get("models_passed", "?"))
     unique_pairs = agg.get("unique_pairs_with_edge", "?")
 
-    # Explain A/B test winner clearly
-    ab_text = f"{ab_winner_key} = **{ab_winner_name}**"
-    if ab_winner_score:
-        ab_text += f" (score: {ab_winner_score:.4f})"
-    # Count how many variants were tested
-    variant_wins = summary.get("variant_wins", {})
-    if variant_wins:
-        ab_text += f"\nTested {len(variant_wins)} ML architectures head-to-head across all pairs"
-
-    # --- Top 5 BACKTEST models ---
+    # --- Top 5 models ---
     all_models = []
     for tf, tf_data in report.get("timeframe_results", {}).items():
         if isinstance(tf_data, dict):
@@ -142,41 +112,6 @@ def build_embed() -> dict:
         )
     top5_text = "\n".join(top5_lines) if top5_lines else "No tradeable models found."
 
-    # --- Active picks RIGHT NOW (from Alpha Engine) ---
-    open_picks = [p for p in active_picks if p.get("status") == "OPEN"] if isinstance(active_picks, list) else []
-    # Sort by unrealized P&L descending
-    open_picks.sort(key=lambda p: p.get("unrealized_pnl_pct", 0), reverse=True)
-
-    if open_picks:
-        pick_lines = []
-        for p in open_picks[:8]:  # Show top 8
-            sym = p.get("symbol", "?")
-            sig = p.get("signal_type", "?")
-            entry = p.get("entry_price", 0)
-            current = p.get("current_price", 0)
-            pnl = p.get("unrealized_pnl_pct", 0)
-            tp = p.get("take_profit", 0)
-            sl = p.get("stop_loss", 0)
-            strat = p.get("strategy", "?")
-            hold = p.get("hold_days", 0)
-            conf = p.get("confidence", 0)
-            pnl_emoji = "+" if pnl >= 0 else ""
-            pick_lines.append(
-                f"**{sig}** `{sym}` @ {entry:.4g} | Now: {current:.4g} ({pnl_emoji}{pnl:.1%}) | "
-                f"TP: {tp:.4g} SL: {sl:.4g} | {strat} | {hold}d | conf: {conf:.0%}"
-            )
-        total_open = len(open_picks)
-        total_green = sum(1 for p in open_picks if p.get("unrealized_pnl_pct", 0) > 0)
-        total_red = total_open - total_green
-        picks_text = (
-            f"**{total_open} OPEN positions** ({total_green} green, {total_red} red)\n"
-            + "\n".join(pick_lines)
-        )
-        if total_open > 8:
-            picks_text += f"\n... and {total_open - 8} more"
-    else:
-        picks_text = "No active picks right now. Scanner runs every 30 min."
-
     # --- Confidence assessment ---
     high_conf = [m for m in all_models if (m.get("trades", m.get("total_trades", 0)) or 0) >= 30]
     spec_count = sum(1 for m in all_models if (m.get("trades", m.get("total_trades", 0)) or 0) < 15)
@@ -202,10 +137,9 @@ def build_embed() -> dict:
     overall_wr = total_wins / total_closed if total_closed > 0 else 0
 
     forward_text = (
-        f"**BACKTEST** (historical): {len(all_models)} models proven on past data (walk-forward CV, no look-ahead bias)\n"
-        f"**FORWARD TEST** (live paper): Alpha Engine has {total_closed} closed picks | W:{total_wins} L:{total_losses} | WR: {overall_wr:.0%}\n"
-        f"**ML v4.1 specifically**: ZERO forward test results yet — all 32 models are backtest-only\n"
-        f"Stage: **PRE-DEPLOYMENT** for ML v4.1 | Alpha Engine is LIVE with {len(open_picks)} open positions"
+        f"**ML {VERSION} has ZERO live forward test results.** All {len(all_models)} models are backtest-only.\n"
+        f"Alpha Engine (separate system): {total_closed} closed picks | W:{total_wins} L:{total_losses} | WR: {overall_wr:.0%}\n"
+        f"Stage: **PRE-DEPLOYMENT**. No real capital results from ML v4.1 yet."
     )
 
     # --- Auto-improvement ---
@@ -220,10 +154,10 @@ def build_embed() -> dict:
         cond_enabled = False
 
     auto_text = (
-        f"Retrain: Daily at 02:00 UTC (auto, uses latest market data)\n"
-        f"Last trained: {trained_str}\n"
-        f"Self-improving: YES — each retrain incorporates new price action\n"
-        f"Conditional retrain: {'ENABLED' if cond_enabled else 'PLANNED (WR < ' + f'{wr_thresh:.0%}' + f' with {min_picks}+ picks → auto-retrain)'}"
+        f"Retrain: Daily at 02:00 UTC (fixed schedule, not performance-triggered)\n"
+        f"Days since last train: {days_ago}\n"
+        f"Conditional retrain: {'ENABLED' if cond_enabled else 'NOT YET LIVE'}\n"
+        f"Planned trigger: WR < {wr_thresh:.0%} with {min_picks}+ closed picks"
     )
 
     # --- Build embed ---
@@ -236,32 +170,27 @@ def build_embed() -> dict:
                 "name": "Training State",
                 "value": _trunc(
                     f"Last trained: {trained_str}\n"
-                    f"Models trained: {total_models} across {summary.get('total_pairs', '?')} pairs\n"
-                    f"A/B winner: {ab_text}\n"
-                    f"Proven edge (backtest): {len(all_models)} pass all gates\n"
+                    f"Models on record: {total_models}\n"
+                    f"A/B winner: {ab_winner}\n"
+                    f"Proven edge models: {len(all_models)} pass all gates\n"
                     f"Pairs with edge: {unique_pairs} / 41 tested\n"
                     f"Timeframes: 15m, 1h, 4h, 1d (5m: no edge)"
                 ),
                 "inline": False,
             },
             {
-                "name": "Active Picks NOW (Alpha Engine — LIVE)",
-                "value": _trunc(picks_text),
-                "inline": False,
-            },
-            {
-                "name": "Top 5 Backtest Models (HISTORICAL — by Sharpe)",
+                "name": "Top 5 Models (by Sharpe)",
                 "value": _trunc(top5_text),
-                "inline": False,
-            },
-            {
-                "name": "Backtest vs Forward Testing",
-                "value": _trunc(forward_text),
                 "inline": False,
             },
             {
                 "name": "Confidence Assessment",
                 "value": _trunc(confidence_text),
+                "inline": False,
+            },
+            {
+                "name": "Forward Testing",
+                "value": _trunc(forward_text),
                 "inline": False,
             },
             {
@@ -272,11 +201,10 @@ def build_embed() -> dict:
             {
                 "name": "Links",
                 "value": _trunc(
-                    "[Live Dashboard](https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/) | "
-                    "[Active Picks JSON](https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/active_picks.json) | "
                     "[Proof Report](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/enhanced_models/results/v4_comprehensive_report.json) | "
                     "[Source Code](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/ml_crypto_predictor/enhanced_models) | "
-                    "[Updates](https://findtorontoevents.ca/updates/)"
+                    "[Updates Page](https://findtorontoevents.ca/updates/) | "
+                    "[All Workflows](https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/actions)"
                 ),
                 "inline": False,
             },
