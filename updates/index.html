@@ -674,6 +674,73 @@
 
     <div class="section-year">February 2026</div>
 
+    <!-- Feb 21, 2026 — Simpleton Signals Kimi_Claude Variant v0.04 -->
+    <div class="update-entry" style="--dot-color: #00d4ff;"
+      data-tags="simpleton,kimi,claude,pine-script,signals,backtester,regime,wavetrend,stochrsi,adx,dynamic-strategy"
+      data-category="trading,tools" data-types="feature,improvement">
+      <div class="update-date">Feb 21, 2026 • 11:59 PM EST</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Simpleton Signals Kimi_Claude Variant v0.04 &mdash; 7-Indicator Regime-Adaptive Engine
+      </div>
+      <div class="update-body">
+        <h4>Complete Rewrite: Dynamic Strategy That Adapts to Any Timeframe</h4>
+        <p>Major evolution from the 4-indicator KIMI Signal v0.02 into a <strong>7-indicator regime-adaptive engine</strong> with built-in backtester.
+          <a href="simpleton-signals-kimi-claude-guide.html" style="color:#00d4ff;">Full User Guide &rarr;</a></p>
+
+        <h4 style="color:#00d4ff;">3 New Indicators Added</h4>
+        <table style="width:100%; font-size:12px; border-collapse:collapse; margin:10px 0;">
+          <tr style="border-bottom:1px solid #333;">
+            <th style="text-align:left; padding:4px 6px;">Indicator</th>
+            <th style="padding:4px 6px;">Type</th>
+            <th style="padding:4px 6px;">Signal</th>
+            <th style="padding:4px 6px;">Research Source</th>
+          </tr>
+          <tr style="border-bottom:1px solid #222;">
+            <td style="padding:4px 6px; color:#00d4ff; font-weight:600;">WaveTrend Oscillator</td>
+            <td style="padding:4px 6px; text-align:center;">Oscillator</td>
+            <td style="padding:4px 6px;">Cross from oversold (&lt;-60)</td>
+            <td style="padding:4px 6px; color:#888;">LazyBear, Top 5 TradingView script</td>
+          </tr>
+          <tr style="border-bottom:1px solid #222;">
+            <td style="padding:4px 6px; color:#00d4ff; font-weight:600;">Stochastic RSI</td>
+            <td style="padding:4px 6px; text-align:center;">Timing</td>
+            <td style="padding:4px 6px;">%K/%D cross from below 20</td>
+            <td style="padding:4px 6px; color:#888;">78% WR documented (QuantifiedStrategies)</td>
+          </tr>
+          <tr style="border-bottom:1px solid #222;">
+            <td style="padding:4px 6px; color:#00d4ff; font-weight:600;">ADX Direction</td>
+            <td style="padding:4px 6px; text-align:center;">Directional</td>
+            <td style="padding:4px 6px;">DI+ vs DI- comparison</td>
+            <td style="padding:4px 6px; color:#888;">Welles Wilder (1978), ADX regime gating</td>
+          </tr>
+        </table>
+
+        <h4 style="color:#00ff88;">ADX Regime-Adaptive Scoring (The Dynamic Strategy)</h4>
+        <p>The core innovation: indicators are <strong>weighted differently</strong> based on market regime. In <span style="color:#ff4444;">TREND</span> (ADX&ge;25), trend indicators get 2x weight. In <span style="color:#00ff88;">RANGE</span> (ADX&lt;15), oscillators get 2x. This makes the same indicator automatically pick the right strategy for any timeframe.</p>
+        <ul style="padding-left:20px; font-size:13px;">
+          <li>TREND: SuperTrend/EMA/MACD score 2 pts each (max 9)</li>
+          <li>RANGE: RSI/WaveTrend score 2 pts each (max 7)</li>
+          <li>MIXED: All equal at 1 pt each (max 7)</li>
+        </ul>
+
+        <h4 style="color:#ffaa00;">Built-In Backtester</h4>
+        <p>Tracks real win/loss with <strong>next-bar-open entry</strong> (matches TradingView's strategy tester default), frozen TP/SL, conservative same-bar fill, and reports Win Rate, Profit Factor, and Expectancy directly in the table. Methodology comparison with TV strategy tester confirmed directional alignment.</p>
+
+        <h4 style="color:#f59e0b;">Timeframe Auto-Scaled TP/SL</h4>
+        <p>6 profiles (SCALP/INTRADAY/SWING-ID/SWING/POSITION/MACRO) automatically adjust ATR multipliers. R:R ratio always &ge;1.67:1 across all timeframes.</p>
+
+        <h4>Also in This Update</h4>
+        <ul style="padding-left:20px; font-size:13px;">
+          <li><strong>Crypto Pair Selector v0.02:</strong> Fixed Ichimoku trade tracking (frozen TP/SL + loss tracking)</li>
+          <li><strong>Crypto Pair Selector v0.02:</strong> min_signals raised 5&rarr;20 (reduces 44% false positive rate)</li>
+          <li><strong>Crypto Pair Selector v0.02:</strong> BB Squeeze gated in RANGE regime</li>
+          <li><strong>Crypto Pair Selector v0.02:</strong> Profit Factor column added to scanner table</li>
+          <li><strong>All Pine scripts:</strong> Full v6 syntax validation (12 rules, all PASS)</li>
+        </ul>
+      </div>
+    </div>
+
     <!-- Feb 21, 2026 — Simpleton Performance Report: Ichimoku Cloud + Consistency Analysis -->
     <div class="update-entry" style="--dot-color: #f59e0b;"
       data-tags="simpleton,performance,ichimoku,stepfun,consistency,backtesting,crypto,leaderboard,cross-timeframe"
