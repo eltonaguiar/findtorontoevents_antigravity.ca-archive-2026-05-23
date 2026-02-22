@@ -6,7 +6,7 @@ Sends automated status updates to Discord webhook
 
 import json
 import requests
-from datetime import datetime
+from datetime import datetime, timezone
 import os
 
 def load_report():
@@ -26,14 +26,14 @@ def get_model_status():
     summary = report['backtesting_validation']['summary_statistics']
 
     # Get current time
-    now = datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')
+    now = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
 
     # Training level assessment
     training_level = "Production-Ready"
     confidence_level = "High Confidence"
 
     # Example pair performance (using BTC as representative)
-    btc_results = next((p for p in report['per_pair_results'] if p['pair'] == 'BTC'), None)
+    btc_results = next((p for p in report['backtesting_validation']['per_pair_results'] if p['pair'] == 'BTC'), None)
     if btc_results:
         example_pair = "BTC/USDT"
         example_winrate = btc_results['winratepercent']
