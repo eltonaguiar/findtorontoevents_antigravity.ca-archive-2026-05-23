@@ -517,7 +517,7 @@ Also add data augmentation:
 | **12** | Longer Train Windows | ★★★☆☆ | ★★☆☆☆ | ✅ **v3.0** | 90-day train (2160 bars) + 10-day test (240 bars) |
 | **—** | Feature Correlation Cleanup | ★★★☆☆ | ★☆☆☆☆ | ✅ **v3.1** | Drops features with r>0.9 correlation |
 | **9** | On-Chain Data (CoinGecko) | ★★★☆☆ | ★★★★☆ | ✅ **v3.1** | BTC dominance, market cap, per-coin metrics via API |
-| **11** | Per-Strategy Evaluation | ★★★☆☆ | ★★☆☆☆ | ⏳ PENDING | Needs 10+ closed picks per strategy |
+| **11** | Per-Strategy Evaluation | ★★★☆☆ | ★★☆☆☆ | ✅ **v3.1** | Per-pair forward WR tracking + auto-suspend at 0% after 5 trades |
 
 ### Metric Labeling (v3.0+)
 All metrics in the JSON output and dashboard are now explicitly labeled:

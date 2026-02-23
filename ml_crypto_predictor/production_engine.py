@@ -1426,7 +1426,7 @@ def run_full_pipeline():
         } for p in picks],
         'strategy_summary': {
             'approach': 'Ensemble (RF+GBT+XGBoost) with calibration + purged walk-forward + regime detection',
-            'features': '80+ production features (OHLCV + regime + HTF + F&G, corr filtered)',
+            'features': '80+ production features (OHLCV + regime + HTF + F&G + on-chain, corr filtered)',
             'v3_enhancements': [
                 '4-state regime detection (BULL/BEAR/SIDEWAYS/HIGH_VOL)',
                 'Adaptive ATR-based TP/SL per regime',
@@ -1438,7 +1438,9 @@ def run_full_pipeline():
                 'XGBoost added to ensemble (RF 25% + GBT 35% + XGB 40%)',
                 'Probability calibration (Platt + Isotonic)',
                 'SHAP feature importance (top 20)',
-                'Feature correlation cleanup (r>0.9 dropped)'
+                'Feature correlation cleanup (r>0.9 dropped)',
+                'On-chain data (CoinGecko: BTC dom, mcap, per-coin)',
+                'Per-pair forward evaluation + auto-suspension'
             ],
             'risk_reward': '2:1 to 3:1 (regime-adaptive ATR)',
             'holding_period': '24-48 hours',
@@ -1447,6 +1449,57 @@ def run_full_pipeline():
             'backtest_total_pairs': len(bt_summary)
         }
     }
+
+    # v3.1 Enhancement #11: Per-pair forward evaluation
+    try:
+        closed_path = UPDATES_DATA / 'antigravity_ml_closed_picks.json'
+        if closed_path.exists():
+            closed = json.load(open(closed_path))
+        else:
+            closed = []
+
+        pair_stats = {}
+        for cp in closed:
+            sym = cp.get('symbol', cp.get('coin_id', ''))
+            if not sym:
+                continue
+            if sym not in pair_stats:
+                pair_stats[sym] = {'wins': 0, 'losses': 0, 'total_pnl': 0}
+            status = cp.get('status', '')
+            if status in ('WON', 'TP_HIT'):
+                pair_stats[sym]['wins'] += 1
+            elif status in ('LOST', 'SL_HIT'):
+                pair_stats[sym]['losses'] += 1
+            pair_stats[sym]['total_pnl'] += cp.get('pnl_pct', 0)
+
+        strategy_per_pair = {}
+        suspended_pairs = []
+        for sym, stats in pair_stats.items():
+            total = stats['wins'] + stats['losses']
+            wr = stats['wins'] / max(total, 1)
+            bt = bt_summary.get(sym, bt_summary.get(sym.replace('-', '/'), {}))
+            is_suspended = total >= 5 and wr == 0
+            strategy_per_pair[sym] = {
+                'forward_trades': total,
+                'forward_wr': round(wr, 3),
+                'forward_pnl': round(stats['total_pnl'], 2),
+                'backtest_wr': bt.get('backtest_win_rate', None),
+                'backtest_pf': bt.get('backtest_profit_factor', None),
+                'bt_forward_gap': round(bt.get('backtest_win_rate', 0) - wr, 3) if bt.get('backtest_win_rate') else None,
+                'status': 'SUSPENDED' if is_suspended else ('active' if total < 5 else 'validated'),
+            }
+            if is_suspended:
+                suspended_pairs.append(sym)
+
+        performance['strategy_per_pair'] = strategy_per_pair
+
+        if suspended_pairs:
+            print(f"  ⛔ Suspended {len(suspended_pairs)} pairs with 0% forward WR: {suspended_pairs}")
+            performance['suspended_pairs'] = suspended_pairs
+        elif pair_stats:
+            print(f"  📊 Per-pair eval: {len(pair_stats)} pairs tracked, none suspended")
+    except Exception as e:
+        print(f"  ⚠️ Per-pair evaluation: {e}")
 
     with open(UPDATES_DATA / 'antigravity_ml_performance.json', 'w') as f:
         json.dump(performance, f, indent=2, default=str)
