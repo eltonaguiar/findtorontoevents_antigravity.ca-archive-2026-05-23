@@ -1,0 +1,104 @@
+name: "Crypto ML Edge — GSD Scanner"
+
+on:
+  schedule:
+    - cron: "0 */4 * * *"  # Every 4 hours (PIPE-03)
+  workflow_dispatch:        # Manual trigger
+  push:
+    paths:
+      - "crypto_ml_edge/**"
+      - ".github/workflows/crypto-ml-edge.yml"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install pandas numpy requests lightgbm scikit-learn joblib shap optuna
+
+      - name: Run Edge Engine Scanner
+        env:
+          PYTHONPATH: .
+        run: |
+          echo "GSD Edge Engine — Scan cycle starting..."
+          python -c "
+          from crypto_ml_edge.scanner import scan, track_picks
+          import json
+
+          # Track existing picks first
+          track_picks()
+
+          # Run new scan
+          result = scan()
+          print(f'Scan complete: {len(result.get(\"picks\", []))} active picks')
+          "
+
+      - name: Run Gainer Detector
+        env:
+          PYTHONPATH: .
+        continue-on-error: true
+        run: |
+          echo "GSD Gainer Detector — Scanning for breakouts..."
+          python -c "
+          from crypto_ml_edge.gainer_detector import GainerEngine
+          import json
+
+          engine = GainerEngine()
+          signals = engine.scan()
+          print(f'Gainer scan: {len(signals)} signals detected')
+          "
+
+      - name: Send Discord Notification
+        if: always()
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          PYTHONPATH: .
+        continue-on-error: true
+        run: |
+          python -c "
+          from crypto_ml_edge.discord_notify import send_scan_notification
+          send_scan_notification()
+          "
+
+      - name: Commit updated picks
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add crypto_ml_edge/data/active_picks.json
+          git diff --cached --quiet || git commit -m "GSD Edge Engine: auto-update picks $(date -u +%Y-%m-%d\ %H:%M\ UTC)"
+          git push || echo "Push failed, will retry next cycle"
+
+  deploy-dashboard:
+    needs: scan
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Pull latest picks
+        run: git pull origin main || true
+
+      - name: Deploy to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./crypto_ml_edge/dashboard
+          destination_dir: edge
+          keep_files: true

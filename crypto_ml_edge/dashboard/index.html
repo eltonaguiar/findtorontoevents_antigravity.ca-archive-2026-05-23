@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crypto ML Edge Engine — GSD</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#0a0a12;--bg2:#11111b;--bg3:#1a1a2e;--bg4:#232340;
+    --text:#e2e8f0;--text2:#94a3b8;--text3:#64748b;
+    --green:#22c55e;--green-bg:rgba(34,197,94,.12);
+    --red:#ef4444;--red-bg:rgba(239,68,68,.12);
+    --yellow:#eab308;--yellow-bg:rgba(234,179,8,.12);
+    --blue:#3b82f6;--blue-bg:rgba(59,130,246,.12);
+    --purple:#a855f7;--purple-bg:rgba(168,85,247,.12);
+    --border:#2a2a3e;--radius:8px;
+  }
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;min-height:100vh}
+  a{color:var(--blue);text-decoration:none}
+
+  /* Header */
+  .header{background:linear-gradient(135deg,#0f0f1a 0%,#1a1a2e 100%);border-bottom:1px solid var(--border);padding:20px 24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+  .header-left{display:flex;align-items:center;gap:16px}
+  .header h1{font-size:1.5rem;font-weight:700;letter-spacing:-.02em}
+  .header h1 .gsd{color:var(--green);font-weight:800}
+  .header-meta{display:flex;gap:16px;align-items:center;font-size:.8rem;color:var(--text3)}
+  .version-badge{background:var(--bg4);padding:2px 10px;border-radius:12px;font-size:.7rem;color:var(--text2);border:1px solid var(--border)}
+  .refresh-timer{font-size:.75rem;color:var(--text3)}
+
+  /* Status bar */
+  .status-bar{display:flex;gap:16px;padding:12px 24px;background:var(--bg2);border-bottom:1px solid var(--border);flex-wrap:wrap;align-items:center}
+  .status-item{display:flex;align-items:center;gap:6px;font-size:.82rem;color:var(--text2)}
+  .status-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+  .status-dot.active{background:var(--green);box-shadow:0 0 6px var(--green)}
+  .status-dot.inactive{background:var(--red);box-shadow:0 0 6px var(--red)}
+  .status-dot.warning{background:var(--yellow);box-shadow:0 0 6px var(--yellow)}
+
+  /* Container */
+  .container{max-width:1400px;margin:0 auto;padding:20px 24px}
+
+  /* Tabs */
+  .tabs{display:flex;gap:4px;margin-bottom:20px;background:var(--bg2);border-radius:var(--radius);padding:4px;border:1px solid var(--border)}
+  .tab{padding:10px 24px;border-radius:6px;cursor:pointer;font-size:.88rem;font-weight:500;color:var(--text3);transition:all .2s;border:none;background:none}
+  .tab:hover{color:var(--text2)}
+  .tab.active{background:var(--bg4);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.3)}
+  .tab-content{display:none}
+  .tab-content.active{display:block}
+
+  /* Cards grid */
+  .metrics-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:24px}
+  .metric-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;position:relative;overflow:hidden}
+  .metric-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+  .metric-card.green::before{background:var(--green)}
+  .metric-card.red::before{background:var(--red)}
+  .metric-card.blue::before{background:var(--blue)}
+  .metric-card.yellow::before{background:var(--yellow)}
+  .metric-card.purple::before{background:var(--purple)}
+  .metric-label{font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--text3);margin-bottom:6px}
+  .metric-value{font-size:1.8rem;font-weight:700;font-variant-numeric:tabular-nums}
+  .metric-sub{font-size:.75rem;color:var(--text3);margin-top:4px}
+
+  /* Assessment box */
+  .assessment{border-radius:var(--radius);padding:20px 24px;margin-bottom:24px;border:1px solid}
+  .assessment.edge{background:var(--green-bg);border-color:rgba(34,197,94,.3)}
+  .assessment.early{background:var(--yellow-bg);border-color:rgba(234,179,8,.3)}
+  .assessment.noedge{background:var(--red-bg);border-color:rgba(239,68,68,.3)}
+  .assessment-title{font-size:1rem;font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+  .assessment-title .icon{font-size:1.2rem}
+  .assessment-body{font-size:.88rem;color:var(--text2);line-height:1.6}
+
+  /* Tables */
+  .table-section{margin-bottom:24px}
+  .table-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .table-header h2{font-size:1.1rem;font-weight:600}
+  .table-header .count{font-size:.8rem;color:var(--text3);background:var(--bg3);padding:2px 10px;border-radius:10px}
+  .table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg2)}
+  table{width:100%;border-collapse:collapse;font-size:.84rem}
+  thead{background:var(--bg3)}
+  th{text-align:left;padding:10px 14px;font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.04em;color:var(--text3);white-space:nowrap;cursor:pointer;user-select:none}
+  th:hover{color:var(--text2)}
+  th.sorted-asc::after{content:' \u25B2';font-size:.6rem}
+  th.sorted-desc::after{content:' \u25BC';font-size:.6rem}
+  td{padding:10px 14px;border-top:1px solid var(--border);white-space:nowrap}
+  tr:hover td{background:rgba(255,255,255,.02)}
+  .long{color:var(--green)}
+  .short{color:var(--red)}
+  .badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:.72rem;font-weight:600;text-transform:uppercase}
+  .badge-long{background:var(--green-bg);color:var(--green)}
+  .badge-short{background:var(--red-bg);color:var(--red)}
+  .badge-win{background:var(--green-bg);color:var(--green)}
+  .badge-loss{background:var(--red-bg);color:var(--red)}
+  .badge-timeout{background:var(--yellow-bg);color:var(--yellow)}
+  .badge-active{background:var(--blue-bg);color:var(--blue)}
+  .confidence-bar{width:60px;height:6px;background:var(--bg);border-radius:3px;overflow:hidden;display:inline-block;vertical-align:middle;margin-left:6px}
+  .confidence-fill{height:100%;border-radius:3px}
+
+  /* Scrollable history */
+  .history-wrap{max-height:400px;overflow-y:auto}
+  .history-wrap::-webkit-scrollbar{width:6px}
+  .history-wrap::-webkit-scrollbar-track{background:var(--bg2)}
+  .history-wrap::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:3px}
+
+  /* Health grid */
+  .health-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:24px}
+  .health-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px;text-align:center}
+  .health-card .label{font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--text3);margin-bottom:6px}
+  .health-card .value{font-size:1.2rem;font-weight:600}
+
+  /* Empty state */
+  .empty{text-align:center;padding:48px 24px;color:var(--text3)}
+  .empty .icon{font-size:2.5rem;margin-bottom:12px;opacity:.4}
+  .empty p{font-size:.9rem}
+
+  /* Loading */
+  .loading{text-align:center;padding:60px;color:var(--text3)}
+  .spinner{width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--green);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* Error */
+  .error-box{background:var(--red-bg);border:1px solid rgba(239,68,68,.3);border-radius:var(--radius);padding:16px 20px;margin-bottom:20px;font-size:.88rem;color:var(--red)}
+
+  /* Footer */
+  .footer{text-align:center;padding:24px;font-size:.75rem;color:var(--text3);border-top:1px solid var(--border);margin-top:40px}
+
+  /* Responsive */
+  @media(max-width:768px){
+    .header{padding:16px}
+    .header h1{font-size:1.2rem}
+    .container{padding:16px}
+    .metrics-grid{grid-template-columns:repeat(2,1fr);gap:10px}
+    .metric-value{font-size:1.3rem}
+    .tabs{flex-wrap:wrap}
+    .tab{padding:8px 16px;font-size:.82rem}
+    td,th{padding:8px 10px;font-size:.78rem}
+  }
+  @media(max-width:480px){
+    .metrics-grid{grid-template-columns:1fr 1fr}
+    .metric-card{padding:14px}
+  }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-left">
+    <h1>Crypto ML Edge Engine -- <span class="gsd">GSD</span></h1>
+    <span class="version-badge" id="versionBadge">v1.0.0</span>
+  </div>
+  <div class="header-meta">
+    <span id="lastUpdated">Last updated: --</span>
+    <span class="refresh-timer" id="refreshTimer">Next refresh: 5:00</span>
+  </div>
+</header>
+
+<div class="status-bar" id="statusBar">
+  <div class="status-item">
+    <span class="status-dot inactive" id="systemDot"></span>
+    <span id="systemStatus">System: Loading...</span>
+  </div>
+  <div class="status-item">
+    <span id="modelsLoaded">Models: --</span>
+  </div>
+  <div class="status-item">
+    <span id="lastScan">Last scan: --</span>
+  </div>
+  <div class="status-item">
+    <span id="dsrStatus">DSR: --</span>
+  </div>
+  <div class="status-item">
+    <span id="capitalBase">Capital: --</span>
+  </div>
+</div>
+
+<div class="container">
+  <div id="errorContainer"></div>
+  <div id="loadingState" class="loading">
+    <div class="spinner"></div>
+    <p>Loading dashboard data...</p>
+  </div>
+
+  <div id="dashboardContent" style="display:none">
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab active" data-tab="edge" onclick="switchTab('edge')">Edge Engine</button>
+      <button class="tab" data-tab="gainer" onclick="switchTab('gainer')">Gainer Detector</button>
+      <button class="tab" data-tab="health" onclick="switchTab('health')">Model Health</button>
+    </div>
+
+    <!-- ===== Edge Engine Tab ===== -->
+    <div class="tab-content active" id="tab-edge">
+
+      <!-- Honest Assessment -->
+      <div class="assessment early" id="assessment">
+        <div class="assessment-title">
+          <span class="icon" id="assessIcon">--</span>
+          <span id="assessTitle">Honest Forward-Test Assessment</span>
+        </div>
+        <div class="assessment-body" id="assessBody">Loading assessment...</div>
+      </div>
+
+      <!-- Performance metrics -->
+      <div class="metrics-grid" id="edgeMetrics">
+        <div class="metric-card green">
+          <div class="metric-label">Win Rate</div>
+          <div class="metric-value" id="mWinRate">--</div>
+          <div class="metric-sub" id="mWinSub">-- / -- picks</div>
+        </div>
+        <div class="metric-card blue">
+          <div class="metric-label">Sharpe Ratio</div>
+          <div class="metric-value" id="mSharpe">--</div>
+          <div class="metric-sub">Estimated from closed picks</div>
+        </div>
+        <div class="metric-card purple">
+          <div class="metric-label">Total Return</div>
+          <div class="metric-value" id="mReturn">--</div>
+          <div class="metric-sub" id="mReturnSub">On $10,000 base</div>
+        </div>
+        <div class="metric-card yellow">
+          <div class="metric-label">Total Picks</div>
+          <div class="metric-value" id="mTotal">--</div>
+          <div class="metric-sub" id="mTotalSub">W: -- / L: -- / T: --</div>
+        </div>
+      </div>
+
+      <!-- Active picks -->
+      <div class="table-section">
+        <div class="table-header">
+          <h2>Active Picks</h2>
+          <span class="count" id="activeCount">0</span>
+        </div>
+        <div class="table-wrap">
+          <table id="activeTable">
+            <thead>
+              <tr>
+                <th data-sort="pair">Pair</th>
+                <th data-sort="direction">Dir</th>
+                <th data-sort="confidence" class="sorted-desc">Confidence</th>
+                <th data-sort="entry_price">Entry</th>
+                <th data-sort="tp">TP</th>
+                <th data-sort="sl">SL</th>
+                <th data-sort="position_size">Size</th>
+                <th data-sort="opened_at">Time</th>
+                <th data-sort="source">Source</th>
+              </tr>
+            </thead>
+            <tbody id="activeBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Closed picks -->
+      <div class="table-section">
+        <div class="table-header">
+          <h2>Closed Picks History</h2>
+          <span class="count" id="closedCount">0</span>
+        </div>
+        <div class="history-wrap">
+          <div class="table-wrap">
+            <table id="closedTable">
+              <thead>
+                <tr>
+                  <th data-sort="pair">Pair</th>
+                  <th data-sort="direction">Dir</th>
+                  <th data-sort="result">Result</th>
+                  <th data-sort="pnl_pct">P&L %</th>
+                  <th data-sort="confidence">Conf</th>
+                  <th data-sort="entry_price">Entry</th>
+                  <th data-sort="exit_price">Exit</th>
+                  <th data-sort="closed_at">Closed</th>
+                </tr>
+              </thead>
+              <tbody id="closedBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== Gainer Detector Tab ===== -->
+    <div class="tab-content" id="tab-gainer">
+
+      <!-- Gainer metrics -->
+      <div class="metrics-grid" id="gainerMetrics">
+        <div class="metric-card green">
+          <div class="metric-label">Gainer Win Rate</div>
+          <div class="metric-value" id="gWinRate">--</div>
+          <div class="metric-sub" id="gWinSub">-- / -- picks</div>
+        </div>
+        <div class="metric-card purple">
+          <div class="metric-label">Gainer Return</div>
+          <div class="metric-value" id="gReturn">--</div>
+          <div class="metric-sub">Gainer detector picks</div>
+        </div>
+        <div class="metric-card yellow">
+          <div class="metric-label">Total Gainer Picks</div>
+          <div class="metric-value" id="gTotal">--</div>
+          <div class="metric-sub" id="gTotalSub">W: -- / L: -- / T: --</div>
+        </div>
+      </div>
+
+      <!-- Gainer active picks -->
+      <div class="table-section">
+        <div class="table-header">
+          <h2>Active Gainer Picks</h2>
+          <span class="count" id="gainerActiveCount">0</span>
+        </div>
+        <div class="table-wrap">
+          <table id="gainerTable">
+            <thead>
+              <tr>
+                <th data-sort="pair">Pair</th>
+                <th data-sort="direction">Dir</th>
+                <th data-sort="confidence">Confidence</th>
+                <th data-sort="entry_price">Entry</th>
+                <th data-sort="tp">TP</th>
+                <th data-sort="sl">SL</th>
+                <th data-sort="position_size">Size</th>
+                <th data-sort="opened_at">Time</th>
+              </tr>
+            </thead>
+            <tbody id="gainerBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== Model Health Tab ===== -->
+    <div class="tab-content" id="tab-health">
+      <div class="health-grid">
+        <div class="health-card">
+          <div class="label">Models Loaded</div>
+          <div class="value" id="hModels" style="color:var(--blue)">--</div>
+        </div>
+        <div class="health-card">
+          <div class="label">Last Training</div>
+          <div class="value" id="hTraining" style="font-size:.9rem">--</div>
+        </div>
+        <div class="health-card">
+          <div class="label">Last Scan</div>
+          <div class="value" id="hScan" style="font-size:.9rem">--</div>
+        </div>
+        <div class="health-card">
+          <div class="label">DSR Pass</div>
+          <div class="value" id="hDSRPass" style="color:var(--green)">--</div>
+        </div>
+        <div class="health-card">
+          <div class="label">DSR Fail</div>
+          <div class="value" id="hDSRFail" style="color:var(--red)">--</div>
+        </div>
+        <div class="health-card">
+          <div class="label">Validation</div>
+          <div class="value" id="hValidation" style="color:var(--yellow)">--</div>
+        </div>
+      </div>
+
+      <div class="assessment early" id="healthAssessment">
+        <div class="assessment-title">
+          <span class="icon">*</span>
+          <span>Model Health Summary</span>
+        </div>
+        <div class="assessment-body" id="healthBody">Loading health data...</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<footer class="footer">
+  Crypto ML Edge Engine -- GSD | Auto-refreshes every 5 minutes | Data from forward-testing only
+</footer>
+
+<script>
+(function(){
+  'use strict';
+
+  /* --- Config --- */
+  const DATA_URLS = [
+    '../data/active_picks.json',
+    'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/crypto_ml_edge/data/active_picks.json'
+  ];
+  const REFRESH_MS = 5 * 60 * 1000;
+  let refreshCountdown = REFRESH_MS / 1000;
+  let sortState = {};
+  let currentData = null;
+
+  /* --- Fetch with fallback --- */
+  async function fetchData() {
+    for (const url of DATA_URLS) {
+      try {
+        const resp = await fetch(url, { cache: 'no-store' });
+        if (resp.ok) {
+          const data = await resp.json();
+          return data;
+        }
+      } catch (e) {
+        console.warn('Fetch failed for', url, e.message);
+      }
+    }
+    return null;
+  }
+
+  /* --- Render --- */
+  function render(data) {
+    currentData = data;
+    document.getElementById('loadingState').style.display = 'none';
+    document.getElementById('dashboardContent').style.display = 'block';
+    document.getElementById('errorContainer').innerHTML = '';
+
+    // Version + time
+    document.getElementById('versionBadge').textContent = 'v' + (data.engine_version || '1.0.0');
+    document.getElementById('lastUpdated').textContent = 'Last updated: ' + formatTime(data.generated_at);
+
+    // Status bar
+    const health = data.model_health || {};
+    const perf = data.performance || {};
+    const hasActivity = (perf.total_picks || 0) > 0 || (data.picks || []).length > 0;
+    const dot = document.getElementById('systemDot');
+    const statusEl = document.getElementById('systemStatus');
+    if (hasActivity) {
+      dot.className = 'status-dot active';
+      statusEl.textContent = 'System: Active';
+    } else if (health.models_loaded > 0) {
+      dot.className = 'status-dot warning';
+      statusEl.textContent = 'System: Standby';
+    } else {
+      dot.className = 'status-dot inactive';
+      statusEl.textContent = 'System: Inactive';
+    }
+    document.getElementById('modelsLoaded').textContent = 'Models: ' + (health.models_loaded || 0);
+    document.getElementById('lastScan').textContent = 'Last scan: ' + (health.last_scan ? formatTime(health.last_scan) : 'Never');
+    document.getElementById('dsrStatus').textContent = 'DSR: ' + (health.dsr_pass_count || 0) + ' pass / ' + (health.dsr_fail_count || 0) + ' fail';
+    document.getElementById('capitalBase').textContent = 'Capital: $' + (data.capital_base || 10000).toLocaleString();
+
+    renderEdgeMetrics(perf);
+    renderAssessment(perf);
+    renderActivePicks(data.picks || []);
+    renderClosedPicks(data.closed_picks || []);
+    renderGainerTab(data);
+    renderHealth(health);
+  }
+
+  function renderEdgeMetrics(p) {
+    const wr = p.total_picks > 0 ? p.win_rate : 0;
+    document.getElementById('mWinRate').textContent = wr.toFixed(1) + '%';
+    document.getElementById('mWinRate').style.color = wr > 55 ? 'var(--green)' : wr > 45 ? 'var(--yellow)' : 'var(--red)';
+    document.getElementById('mWinSub').textContent = (p.wins || 0) + ' / ' + (p.total_picks || 0) + ' picks';
+
+    const sharpe = p.sharpe_estimate || 0;
+    document.getElementById('mSharpe').textContent = sharpe.toFixed(2);
+    document.getElementById('mSharpe').style.color = sharpe > 1 ? 'var(--green)' : sharpe > 0 ? 'var(--yellow)' : 'var(--red)';
+
+    const ret = p.total_return_pct || 0;
+    document.getElementById('mReturn').textContent = (ret >= 0 ? '+' : '') + ret.toFixed(2) + '%';
+    document.getElementById('mReturn').style.color = ret >= 0 ? 'var(--green)' : 'var(--red)';
+
+    document.getElementById('mTotal').textContent = p.total_picks || 0;
+    document.getElementById('mTotalSub').textContent = 'W: ' + (p.wins||0) + ' / L: ' + (p.losses||0) + ' / T: ' + (p.timeouts||0);
+  }
+
+  function renderAssessment(p) {
+    const el = document.getElementById('assessment');
+    const title = document.getElementById('assessTitle');
+    const body = document.getElementById('assessBody');
+    const icon = document.getElementById('assessIcon');
+
+    if ((p.total_picks || 0) < 30) {
+      el.className = 'assessment early';
+      icon.textContent = '\u26A0';
+      title.textContent = 'Early Stage -- Insufficient Data';
+      body.textContent = 'The system has only ' + (p.total_picks || 0) + ' closed picks. A minimum of 30 picks is needed for a statistically meaningful assessment. Forward testing continues.';
+    } else if ((p.win_rate || 0) > 55) {
+      el.className = 'assessment edge';
+      icon.textContent = '\u2713';
+      title.textContent = 'System is Showing Edge -- Forward Testing Positive';
+      body.textContent = 'Win rate of ' + p.win_rate.toFixed(1) + '% across ' + p.total_picks + ' picks with Sharpe ' + (p.sharpe_estimate||0).toFixed(2) + '. The system is demonstrating a measurable edge in live forward testing. This is not a backtest.';
+    } else {
+      el.className = 'assessment noedge';
+      icon.textContent = '\u2717';
+      title.textContent = 'System is NOT Yet Winning -- Research Continues';
+      body.textContent = 'Win rate of ' + (p.win_rate||0).toFixed(1) + '% across ' + p.total_picks + ' picks is below the 55% threshold. The system does not yet have a proven edge. Research and iteration continue.';
+    }
+  }
+
+  function renderActivePicks(picks) {
+    document.getElementById('activeCount').textContent = picks.length;
+    const tbody = document.getElementById('activeBody');
+    if (picks.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="9" class="empty"><div class="icon">---</div><p>No active picks. Scanner will populate on next cycle.</p></td></tr>';
+      return;
+    }
+    const sorted = [...picks].sort((a,b) => (b.confidence||0) - (a.confidence||0));
+    tbody.innerHTML = sorted.map(p => {
+      const dir = (p.direction||'LONG').toUpperCase();
+      const conf = (p.confidence||0);
+      const confColor = conf >= 70 ? 'var(--green)' : conf >= 50 ? 'var(--yellow)' : 'var(--red)';
+      return '<tr>' +
+        '<td><strong>' + esc(p.pair||'--') + '</strong></td>' +
+        '<td><span class="badge badge-' + (dir==='LONG'?'long':'short') + '">' + dir + '</span></td>' +
+        '<td>' + conf.toFixed(1) + '%<span class="confidence-bar"><span class="confidence-fill" style="width:' + conf + '%;background:' + confColor + '"></span></span></td>' +
+        '<td>' + fmtPrice(p.entry_price) + '</td>' +
+        '<td class="long">' + fmtPrice(p.tp) + '</td>' +
+        '<td class="short">' + fmtPrice(p.sl) + '</td>' +
+        '<td>$' + (p.position_size||0).toFixed(0) + '</td>' +
+        '<td>' + formatTime(p.opened_at) + '</td>' +
+        '<td>' + esc(p.source||'edge') + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function renderClosedPicks(picks) {
+    document.getElementById('closedCount').textContent = picks.length;
+    const tbody = document.getElementById('closedBody');
+    if (picks.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" class="empty"><div class="icon">---</div><p>No closed picks yet. History will appear as picks hit TP/SL.</p></td></tr>';
+      return;
+    }
+    const sorted = [...picks].sort((a,b) => new Date(b.closed_at||0) - new Date(a.closed_at||0));
+    tbody.innerHTML = sorted.map(p => {
+      const dir = (p.direction||'LONG').toUpperCase();
+      const res = (p.result||'').toLowerCase();
+      const pnl = p.pnl_pct || 0;
+      return '<tr>' +
+        '<td><strong>' + esc(p.pair||'--') + '</strong></td>' +
+        '<td><span class="badge badge-' + (dir==='LONG'?'long':'short') + '">' + dir + '</span></td>' +
+        '<td><span class="badge badge-' + (res==='win'?'win':res==='loss'?'loss':'timeout') + '">' + esc(p.result||'--') + '</span></td>' +
+        '<td style="color:' + (pnl>=0?'var(--green)':'var(--red)') + '">' + (pnl>=0?'+':'') + pnl.toFixed(2) + '%</td>' +
+        '<td>' + (p.confidence||0).toFixed(1) + '%</td>' +
+        '<td>' + fmtPrice(p.entry_price) + '</td>' +
+        '<td>' + fmtPrice(p.exit_price) + '</td>' +
+        '<td>' + formatTime(p.closed_at) + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function renderGainerTab(data) {
+    const gp = data.gainer_performance || {};
+    const picks = data.gainer_picks || [];
+
+    const wr = gp.total_picks > 0 ? gp.win_rate : 0;
+    document.getElementById('gWinRate').textContent = wr.toFixed(1) + '%';
+    document.getElementById('gWinRate').style.color = wr > 55 ? 'var(--green)' : wr > 45 ? 'var(--yellow)' : 'var(--red)';
+    document.getElementById('gWinSub').textContent = (gp.wins||0) + ' / ' + (gp.total_picks||0) + ' picks';
+
+    const ret = gp.total_return_pct || 0;
+    document.getElementById('gReturn').textContent = (ret>=0?'+':'') + ret.toFixed(2) + '%';
+    document.getElementById('gReturn').style.color = ret >= 0 ? 'var(--green)' : 'var(--red)';
+
+    document.getElementById('gTotal').textContent = gp.total_picks || 0;
+    document.getElementById('gTotalSub').textContent = 'W: ' + (gp.wins||0) + ' / L: ' + (gp.losses||0) + ' / T: ' + (gp.timeouts||0);
+
+    document.getElementById('gainerActiveCount').textContent = picks.length;
+    const tbody = document.getElementById('gainerBody');
+    if (picks.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" class="empty"><div class="icon">---</div><p>No active gainer picks. Detector will populate when momentum signals fire.</p></td></tr>';
+      return;
+    }
+    const sorted = [...picks].sort((a,b) => (b.confidence||0) - (a.confidence||0));
+    tbody.innerHTML = sorted.map(p => {
+      const dir = (p.direction||'LONG').toUpperCase();
+      const conf = (p.confidence||0);
+      const confColor = conf >= 70 ? 'var(--green)' : conf >= 50 ? 'var(--yellow)' : 'var(--red)';
+      return '<tr>' +
+        '<td><strong>' + esc(p.pair||'--') + '</strong></td>' +
+        '<td><span class="badge badge-' + (dir==='LONG'?'long':'short') + '">' + dir + '</span></td>' +
+        '<td>' + conf.toFixed(1) + '%<span class="confidence-bar"><span class="confidence-fill" style="width:' + conf + '%;background:' + confColor + '"></span></span></td>' +
+        '<td>' + fmtPrice(p.entry_price) + '</td>' +
+        '<td class="long">' + fmtPrice(p.tp) + '</td>' +
+        '<td class="short">' + fmtPrice(p.sl) + '</td>' +
+        '<td>$' + (p.position_size||0).toFixed(0) + '</td>' +
+        '<td>' + formatTime(p.opened_at) + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function renderHealth(h) {
+    document.getElementById('hModels').textContent = h.models_loaded || 0;
+    document.getElementById('hTraining').textContent = h.last_training ? formatTime(h.last_training) : 'Never';
+    document.getElementById('hScan').textContent = h.last_scan ? formatTime(h.last_scan) : 'Never';
+    document.getElementById('hDSRPass').textContent = h.dsr_pass_count || 0;
+    document.getElementById('hDSRFail').textContent = h.dsr_fail_count || 0;
+
+    const total = (h.dsr_pass_count||0) + (h.dsr_fail_count||0);
+    const passRate = total > 0 ? ((h.dsr_pass_count||0) / total * 100) : 0;
+    document.getElementById('hValidation').textContent = total > 0 ? passRate.toFixed(0) + '% pass' : 'No data';
+    document.getElementById('hValidation').style.color = passRate >= 80 ? 'var(--green)' : passRate >= 50 ? 'var(--yellow)' : 'var(--red)';
+
+    const bodyEl = document.getElementById('healthBody');
+    if (total === 0 && !h.last_scan) {
+      bodyEl.textContent = 'No models have been loaded or scanned yet. The system will populate health data once the scanner runs its first cycle.';
+    } else {
+      bodyEl.textContent = (h.models_loaded||0) + ' models loaded. DSR validation: ' + (h.dsr_pass_count||0) + ' pass, ' + (h.dsr_fail_count||0) + ' fail (' + passRate.toFixed(0) + '% pass rate). Last scan: ' + (h.last_scan ? formatTime(h.last_scan) : 'Never') + '.';
+    }
+  }
+
+  function showError(msg) {
+    document.getElementById('loadingState').style.display = 'none';
+    document.getElementById('dashboardContent').style.display = 'none';
+    document.getElementById('errorContainer').innerHTML = '<div class="error-box">' + esc(msg) + '</div>';
+  }
+
+  /* --- Tabs --- */
+  window.switchTab = function(name) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === 'tab-' + name));
+  };
+
+  /* --- Column sorting --- */
+  document.querySelectorAll('th[data-sort]').forEach(th => {
+    th.addEventListener('click', function() {
+      const table = this.closest('table');
+      const tbody = table.querySelector('tbody');
+      const rows = Array.from(tbody.querySelectorAll('tr'));
+      if (rows.length === 0 || rows[0].querySelector('.empty')) return;
+
+      const col = this.dataset.sort;
+      const idx = Array.from(this.parentElement.children).indexOf(this);
+      const key = table.id + '_' + col;
+      const asc = sortState[key] === 'desc';
+      sortState[key] = asc ? 'asc' : 'desc';
+
+      // Update header classes
+      this.parentElement.querySelectorAll('th').forEach(h => h.classList.remove('sorted-asc','sorted-desc'));
+      this.classList.add(asc ? 'sorted-asc' : 'sorted-desc');
+
+      rows.sort((a,b) => {
+        let va = a.children[idx]?.textContent.trim() || '';
+        let vb = b.children[idx]?.textContent.trim() || '';
+        const na = parseFloat(va.replace(/[^0-9.\-]/g,''));
+        const nb = parseFloat(vb.replace(/[^0-9.\-]/g,''));
+        if (!isNaN(na) && !isNaN(nb)) {
+          return asc ? na - nb : nb - na;
+        }
+        return asc ? va.localeCompare(vb) : vb.localeCompare(va);
+      });
+      rows.forEach(r => tbody.appendChild(r));
+    });
+  });
+
+  /* --- Helpers --- */
+  function formatTime(ts) {
+    if (!ts) return '--';
+    try {
+      const d = new Date(ts);
+      if (isNaN(d.getTime())) return ts;
+      const now = new Date();
+      const diff = (now - d) / 1000;
+      if (diff < 60) return Math.floor(diff) + 's ago';
+      if (diff < 3600) return Math.floor(diff/60) + 'm ago';
+      if (diff < 86400) return Math.floor(diff/3600) + 'h ago';
+      return d.toLocaleDateString('en-US', {month:'short',day:'numeric'}) + ' ' + d.toLocaleTimeString('en-US', {hour:'2-digit',minute:'2-digit',hour12:false});
+    } catch(e) { return ts; }
+  }
+
+  function fmtPrice(v) {
+    if (v == null) return '--';
+    const n = parseFloat(v);
+    if (isNaN(n)) return '--';
+    if (n >= 1000) return '$' + n.toFixed(2);
+    if (n >= 1) return '$' + n.toFixed(4);
+    return '$' + n.toFixed(6);
+  }
+
+  function esc(s) {
+    const d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  /* --- Init + refresh --- */
+  async function load() {
+    const data = await fetchData();
+    if (data) {
+      render(data);
+    } else {
+      showError('Failed to load data from all sources. Check that active_picks.json exists and is accessible.');
+    }
+  }
+
+  function startRefreshTimer() {
+    refreshCountdown = REFRESH_MS / 1000;
+    setInterval(() => {
+      refreshCountdown--;
+      if (refreshCountdown <= 0) {
+        refreshCountdown = REFRESH_MS / 1000;
+        load();
+      }
+      const m = Math.floor(refreshCountdown / 60);
+      const s = refreshCountdown % 60;
+      document.getElementById('refreshTimer').textContent = 'Next refresh: ' + m + ':' + String(s).padStart(2,'0');
+    }, 1000);
+  }
+
+  load();
+  startRefreshTimer();
+})();
+</script>
+
+</body>
+</html>
