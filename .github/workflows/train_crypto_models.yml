@@ -23,12 +23,12 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install pandas numpy scikit-learn ccxt joblib requests
+        pip install pandas numpy scikit-learn ccxt joblib requests xgboost shap
 
     - name: Fetch and populate DB
       run: python ml_crypto_predictor/fetch_and_populate_db.py
 
-    - name: Run Production ML Engine v2.0
+    - name: Run Production ML Engine v3.1
       run: python ml_crypto_predictor/production_engine.py
 
     - name: Deploy picks to live site
@@ -73,7 +73,7 @@ jobs:
         git add ml_crypto_predictor/models/ ml_crypto_predictor/production_models/ \
                 ml_crypto_predictor/optim/ backtest_results/ \
                 updates/data/ crypto_data.db || true
-        git commit -m "ML Engine v2.0: Daily training + walk-forward backtest" || echo "No changes"
+        git commit -m "ML Engine v3.1: Daily training + XGB ensemble + calibration" || echo "No changes"
         git pull --rebase origin main || true
         git push || echo "Push failed"
 
@@ -126,7 +126,7 @@ jobs:
                                if isinstance(r, dict) and r.get('profit_factor', 0) > 1.0)
         pairs_total = len(bt_results)
 
-        scorecard = perf.get('scorecard', {})
+        scorecard = perf.get('forward_scorecard', perf.get('scorecard', {}))
         model_status = scorecard.get('status', 'unknown').upper()
 
         fields = []
@@ -172,7 +172,7 @@ jobs:
 
         payload = {
             'embeds': [{
-                'title': f'🏋️ ML Engine v2.0 — {model_status}',
+                'title': f'🏋️ ML Engine v3.1 — {model_status}',
                 'description': (
                     f"Daily training complete — {now.strftime('%Y-%m-%d %H:%M UTC')}\n"
                     f"Walk-forward validated: **{pairs_profitable}/{pairs_total}** pairs profitable\n"
@@ -182,7 +182,7 @@ jobs:
                 ),
                 'color': color,
                 'fields': fields,
-                'footer': {'text': 'Antigravity ML v2.0 | PAPER TRADE ONLY'},
+                'footer': {'text': 'Antigravity ML v3.1 | PAPER TRADE ONLY'},
                 'timestamp': now.isoformat()
             }]
         }

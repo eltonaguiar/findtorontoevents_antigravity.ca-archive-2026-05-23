@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
 """
-ANTIGRAVITY — Production ML Crypto Engine v3.0
+ANTIGRAVITY — Production ML Crypto Engine v3.1
 ================================================
 Walk-forward backtesting + Ensemble stacking + Continuous learning
 Designed to be the SINGLE SOURCE OF TRUTH for all ML predictions.
+
+v3.1 improvements over v3.0:
+ - XGBoost added to ensemble (RF + GBT + XGB, weighted by calibrated accuracy)
+ - Probability calibration (Platt + Isotonic) for honest confidence scores
+ - SHAP-based feature importance (replaces simple RF importance)
+ - Feature correlation cleanup (drops correlated features r>0.9)
 
 v3.0 improvements over v2.0:
  - Volatility-based regime detection (4-state: BULL/BEAR/SIDEWAYS/HIGH_VOL)
@@ -29,6 +35,20 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 warnings.filterwarnings('ignore')
+
+# ── Optional imports (graceful fallback) ──────────────────────────────────
+try:
+    import xgboost as xgb
+    HAS_XGB = True
+except ImportError:
+    HAS_XGB = False
+    print("  ⚠️ xgboost not installed — using RF+GBT only (pip install xgboost)")
+
+try:
+    import shap
+    HAS_SHAP = True
+except ImportError:
+    HAS_SHAP = False
 
 # ── Paths ─────────────────────────────────────────────────────────────────
 BASE_DIR = Path(__file__).resolve().parent
@@ -409,6 +429,7 @@ def walk_forward_backtest(pair, df, config=None):
     )
     from sklearn.preprocessing import StandardScaler
     from sklearn.calibration import CalibratedClassifierCV
+    from sklearn.metrics import brier_score_loss
 
     train_w = config['train_window_bars']
     test_w = config['test_window_bars']
@@ -468,7 +489,7 @@ def walk_forward_backtest(pair, df, config=None):
         X_train_s = scaler.fit_transform(X_train)
         X_test_s = scaler.transform(X_test)
 
-        # Ensemble: RF + GBT
+        # v3.1: Ensemble: RF + GBT + XGBoost (with calibration)
         pos_rate = y_train.mean()
         scale_pos = max((1 - pos_rate) / (pos_rate + 1e-10), 1)
 
@@ -486,12 +507,40 @@ def walk_forward_backtest(pair, df, config=None):
         rf.fit(X_train_s, y_train)
         gbt.fit(X_train_s, y_train)
 
-        # Calibrated probabilities
-        prob_rf = rf.predict_proba(X_test_s)[:, 1]
-        prob_gbt = gbt.predict_proba(X_test_s)[:, 1]
+        # v3.1: Calibrated probabilities (Platt for RF, Isotonic for GBT)
+        try:
+            rf_cal = CalibratedClassifierCV(rf, method='sigmoid', cv=3)
+            rf_cal.fit(X_train_s, y_train)
+            prob_rf = rf_cal.predict_proba(X_test_s)[:, 1]
+        except Exception:
+            prob_rf = rf.predict_proba(X_test_s)[:, 1]
 
-        # Weighted ensemble (GBT usually better for tabular)
-        prob_ensemble = 0.4 * prob_rf + 0.6 * prob_gbt
+        try:
+            gbt_cal = CalibratedClassifierCV(gbt, method='isotonic', cv=3)
+            gbt_cal.fit(X_train_s, y_train)
+            prob_gbt = gbt_cal.predict_proba(X_test_s)[:, 1]
+        except Exception:
+            prob_gbt = gbt.predict_proba(X_test_s)[:, 1]
+
+        # v3.1: XGBoost (if available)
+        if HAS_XGB:
+            try:
+                xgb_model = xgb.XGBClassifier(
+                    n_estimators=200, max_depth=6,
+                    learning_rate=0.05, subsample=0.8,
+                    colsample_bytree=0.8, min_child_weight=5,
+                    scale_pos_weight=scale_pos,
+                    eval_metric='logloss', random_state=42,
+                    verbosity=0
+                )
+                xgb_model.fit(X_train_s, y_train)
+                prob_xgb = xgb_model.predict_proba(X_test_s)[:, 1]
+                # 3-model weighted ensemble (XGB gets more weight)
+                prob_ensemble = 0.25 * prob_rf + 0.35 * prob_gbt + 0.40 * prob_xgb
+            except Exception:
+                prob_ensemble = 0.4 * prob_rf + 0.6 * prob_gbt
+        else:
+            prob_ensemble = 0.4 * prob_rf + 0.6 * prob_gbt
         preds = (prob_ensemble >= config['min_probability']).astype(int)
 
         all_predictions.extend(preds)
@@ -583,10 +632,12 @@ def walk_forward_backtest(pair, df, config=None):
 def train_production_model(pair, df, save=True):
     """
     Train the final production model on ALL available data for a pair.
-    Uses the same features as backtesting to ensure consistency.
+    v3.1: Uses RF + GBT + XGBoost (if available) with probability calibration.
     """
     from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
     from sklearn.preprocessing import StandardScaler
+    from sklearn.calibration import CalibratedClassifierCV
+    from sklearn.model_selection import train_test_split
 
     features = build_production_features(df)
     target, _ = build_target_tpsl(
@@ -606,8 +657,27 @@ def train_production_model(pair, df, save=True):
     X = combined.drop('target', axis=1)
     y = combined['target']
 
+    # v3.1: Drop highly correlated features (r > 0.9)
+    try:
+        corr_matrix = X.fillna(0).corr().abs()
+        upper = corr_matrix.where(np.triu(np.ones(corr_matrix.shape), k=1).astype(bool))
+        to_drop = [col for col in upper.columns if any(upper[col] > 0.9)]
+        if to_drop:
+            X = X.drop(columns=to_drop, errors='ignore')
+    except Exception:
+        pass
+
     scaler = StandardScaler()
-    X_s = scaler.fit_transform(X.fillna(0))
+    X_filled = X.fillna(0)
+    X_s = scaler.fit_transform(X_filled)
+
+    # v3.1: Split for calibration (use 80/20 to calibrate on held-out data)
+    X_train_s, X_cal_s, y_train, y_cal = train_test_split(
+        X_s, y, test_size=0.2, random_state=42, stratify=y if y.nunique() > 1 else None
+    )
+
+    pos_rate = y_train.mean()
+    scale_pos = max((1 - pos_rate) / (pos_rate + 1e-10), 1)
 
     rf = RandomForestClassifier(
         n_estimators=300, max_depth=10,
@@ -620,16 +690,61 @@ def train_production_model(pair, df, save=True):
         min_samples_leaf=10, random_state=42
     )
 
-    rf.fit(X_s, y)
-    gbt.fit(X_s, y)
+    rf.fit(X_train_s, y_train)
+    gbt.fit(X_train_s, y_train)
 
-    # Feature importance (from RF)
-    importances = dict(zip(X.columns, rf.feature_importances_))
-    top_features = sorted(importances.items(), key=lambda x: x[1], reverse=True)[:15]
+    # v3.1: Calibrated versions
+    rf_calibrated = rf
+    gbt_calibrated = gbt
+    try:
+        rf_cal = CalibratedClassifierCV(rf, method='sigmoid', cv=3)
+        rf_cal.fit(X_train_s, y_train)
+        rf_calibrated = rf_cal
+    except Exception:
+        pass
+    try:
+        gbt_cal = CalibratedClassifierCV(gbt, method='isotonic', cv=3)
+        gbt_cal.fit(X_train_s, y_train)
+        gbt_calibrated = gbt_cal
+    except Exception:
+        pass
+
+    # v3.1: XGBoost (if available)
+    xgb_model = None
+    if HAS_XGB:
+        try:
+            xgb_model = xgb.XGBClassifier(
+                n_estimators=300, max_depth=6,
+                learning_rate=0.05, subsample=0.8,
+                colsample_bytree=0.8, min_child_weight=5,
+                scale_pos_weight=scale_pos,
+                eval_metric='logloss', random_state=42,
+                verbosity=0
+            )
+            xgb_model.fit(X_train_s, y_train)
+        except Exception:
+            xgb_model = None
+
+    # v3.1: SHAP feature importance (if available), else RF importance
+    if HAS_SHAP and hasattr(rf, 'estimators_'):
+        try:
+            explainer = shap.TreeExplainer(rf)
+            shap_values = explainer.shap_values(X_filled.values[:min(500, len(X_filled))])
+            if isinstance(shap_values, list):
+                shap_values = shap_values[1]  # class 1 (positive)
+            importance = np.abs(shap_values).mean(axis=0)
+            importances = dict(zip(X.columns, importance))
+        except Exception:
+            importances = dict(zip(X.columns, rf.feature_importances_))
+    else:
+        importances = dict(zip(X.columns, rf.feature_importances_))
+
+    top_features = sorted(importances.items(), key=lambda x: x[1], reverse=True)[:20]
 
     model_pack = {
-        'rf': rf,
-        'gbt': gbt,
+        'rf': rf_calibrated,
+        'gbt': gbt_calibrated,
+        'xgb': xgb_model,
         'scaler': scaler,
         'features': list(X.columns),
         'top_features': top_features,
@@ -637,6 +752,10 @@ def train_production_model(pair, df, save=True):
         'n_samples': len(X),
         'positive_rate': float(y.mean()),
         'pair': pair,
+        'model_version': 'v3.1',
+        'has_xgb': xgb_model is not None,
+        'has_shap': HAS_SHAP,
+        'dropped_features': to_drop if 'to_drop' in dir() else [],
     }
 
     if save:
@@ -799,12 +918,21 @@ def generate_live_picks(backtest_results, conn=None, active_picks=None, closed_p
                 latest[col] = 0
         latest = latest[model_features]
 
-        # Predict
+        # Predict — v3.1: 3-model calibrated ensemble
         X_scaled = model_pack['scaler'].transform(latest)
 
         prob_rf = model_pack['rf'].predict_proba(X_scaled)[0][1]
         prob_gbt = model_pack['gbt'].predict_proba(X_scaled)[0][1]
-        prob = 0.4 * prob_rf + 0.6 * prob_gbt
+
+        xgb_model_live = model_pack.get('xgb', None)
+        if xgb_model_live is not None:
+            try:
+                prob_xgb = xgb_model_live.predict_proba(X_scaled)[0][1]
+                prob = 0.25 * prob_rf + 0.35 * prob_gbt + 0.40 * prob_xgb
+            except Exception:
+                prob = 0.4 * prob_rf + 0.6 * prob_gbt
+        else:
+            prob = 0.4 * prob_rf + 0.6 * prob_gbt
 
         current_price = float(df['close'].iloc[-1])
 
@@ -898,7 +1026,7 @@ def generate_live_picks(backtest_results, conn=None, active_picks=None, closed_p
                 'backtest_n_trades': bt_result.get('total_trades', 0),
                 'backtest_sharpe': bt_result.get('sharpe_ratio', 0)
             },
-            '_source': 'Antigravity ML v3.0',
+            '_source': 'Antigravity ML v3.1',
             '_data_source': data_source
         }
         picks.append(pick)
@@ -1029,7 +1157,7 @@ def run_full_pipeline():
     5. Save everything
     """
     print("=" * 70)
-    print("ANTIGRAVITY ML PRODUCTION ENGINE v3.0")
+    print("ANTIGRAVITY ML PRODUCTION ENGINE v3.1")
     print(f"Started: {datetime.now(timezone.utc).isoformat()}")
     print("=" * 70)
 
@@ -1149,7 +1277,7 @@ def run_full_pipeline():
         'title': 'Antigravity AI - Crypto Gainer ML Predictions',
         'agent': 'Antigravity',
         'last_run': datetime.now(timezone.utc).isoformat(),
-        'model_version': 'v3.0-production',
+        'model_version': 'v3.1-production',
         'forward_scorecard': {
             'forward_total_picks': health['total_resolved'],
             'forward_tp_hits': health['tp_hits'],

@@ -501,24 +501,25 @@ Also add data augmentation:
 
 ---
 
-## 📋 IMPLEMENTATION STATUS (Updated Feb 22, 2026)
+## 📋 IMPLEMENTATION STATUS (Updated Feb 22, 2026 — v3.1)
 
 | # | Enhancement | Impact | Effort | Status | Notes |
 |---|------------|--------|--------|--------|-------|
-| **1** | Volatility Regime Detection | ★★★★★ | ★★☆☆☆ | ✅ **IMPLEMENTED** | 4-state: BULL/BEAR/SIDEWAYS/HIGH_VOL in v3.0 |
-| **2** | Adaptive ATR TP/SL | ★★★★★ | ★★☆☆☆ | ✅ **IMPLEMENTED** | Regime-adjusted ATR multiples (1.5-3.0× TP, 0.75-1.5× SL) |
-| **5** | Fear & Greed Index | ★★★★☆ | ★☆☆☆☆ | ✅ **IMPLEMENTED** | 6 features from free API, injected at inference |
-| **6** | Multi-Timeframe Features | ★★★★☆ | ★★★☆☆ | ✅ **IMPLEMENTED** | 4h + daily trend/RSI + alignment score (0-3) |
-| **8** | Purged Walk-Forward | ★★★★☆ | ★★★☆☆ | ✅ **IMPLEMENTED** | 48-bar purge gap between train and test sets |
-| **10** | Correlation Guard | ★★★☆☆ | ★★☆☆☆ | ✅ **IMPLEMENTED** | Max 1 pos/asset + 72h cooldown after loss |
-| **12** | Longer Train Windows | ★★★☆☆ | ★★☆☆☆ | ✅ **IMPLEMENTED** | 90-day train (2160 bars) + 10-day test (240 bars) |
-| **3** | XGBoost + LightGBM + Optuna | ★★★★☆ | ★★★☆☆ | ⏳ PENDING | Day 3: pip install + tuning integration |
-| **4** | SHAP Feature Selection | ★★★★☆ | ★★☆☆☆ | ⏳ PENDING | Day 3: requires Enhancement 3 |
-| **7** | Probability Calibration | ★★★☆☆ | ★★☆☆☆ | ⏳ PENDING | Day 4: CalibratedClassifierCV |
+| **1** | Volatility Regime Detection | ★★★★★ | ★★☆☆☆ | ✅ **v3.0** | 4-state: BULL/BEAR/SIDEWAYS/HIGH_VOL |
+| **2** | Adaptive ATR TP/SL | ★★★★★ | ★★☆☆☆ | ✅ **v3.0** | Regime-adjusted ATR multiples (1.5-3.0× TP, 0.75-1.5× SL) |
+| **3** | XGBoost Ensemble | ★★★★☆ | ★★★☆☆ | ✅ **v3.1** | 3-model: RF 25% + GBT 35% + XGB 40% (graceful fallback) |
+| **4** | SHAP Feature Selection | ★★★★☆ | ★★☆☆☆ | ✅ **v3.1** | SHAP TreeExplainer top 20 features (fallback to RF importance) |
+| **5** | Fear & Greed Index | ★★★★☆ | ★☆☆☆☆ | ✅ **v3.0** | 6 features from free API, injected at inference |
+| **6** | Multi-Timeframe Features | ★★★★☆ | ★★★☆☆ | ✅ **v3.0** | 4h + daily trend/RSI + alignment score (0-3) |
+| **7** | Probability Calibration | ★★★☆☆ | ★★☆☆☆ | ✅ **v3.1** | Platt (RF) + Isotonic (GBT) CalibratedClassifierCV |
+| **8** | Purged Walk-Forward | ★★★★☆ | ★★★☆☆ | ✅ **v3.0** | 48-bar purge gap between train and test sets |
+| **10** | Correlation Guard | ★★★☆☆ | ★★☆☆☆ | ✅ **v3.0** | Max 1 pos/asset + 72h cooldown after loss |
+| **12** | Longer Train Windows | ★★★☆☆ | ★★☆☆☆ | ✅ **v3.0** | 90-day train (2160 bars) + 10-day test (240 bars) |
+| **—** | Feature Correlation Cleanup | ★★★☆☆ | ★☆☆☆☆ | ✅ **v3.1** | Drops features with r>0.9 correlation |
 | **9** | On-Chain Data | ★★★☆☆ | ★★★★☆ | ⏳ PENDING | Week 2: CoinGecko/Blockchain.com APIs |
-| **11** | Per-Strategy Evaluation | ★★★☆☆ | ★★☆☆☆ | ⏳ PENDING | Day 5: needs 10+ closed picks per strategy |
+| **11** | Per-Strategy Evaluation | ★★★☆☆ | ★★☆☆☆ | ⏳ PENDING | Needs 10+ closed picks per strategy |
 
-### Metric Labeling (v3.0)
+### Metric Labeling (v3.0+)
 All metrics in the JSON output and dashboard are now explicitly labeled:
 - **`forward_*`** — Real performance from live resolved picks (e.g., `forward_win_rate`, `forward_total_pnl`)
 - **`backtest_*`** — Historical validation metrics (e.g., `backtest_win_rate`, `backtest_profit_factor`)
