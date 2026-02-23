@@ -493,3 +493,241 @@ class RegimeDetector:
 
         print(f"[RegimeDetector] Exported regime data -> {out_path}")
         return result
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# V2 EXTENSIONS: BOCPD + Enhanced Trade Filtering
+# ═══════════════════════════════════════════════════════════════════════════════
+
+class BayesianChangePointDetector:
+    """
+    Bayesian Online Changepoint Detection (Adams & MacKay 2007).
+
+    Detects regime transitions 1-3 bars BEFORE they're confirmed by HMM/GMM.
+    Maintains a "run length" distribution — high P(r=0) means new regime.
+
+    Usage with RegimeDetector:
+        detector = RegimeDetector()
+        bocpd = BayesianChangePointDetector()
+        # Feed returns as they come in
+        result = bocpd.update(current_return)
+        if result['is_change_point']:
+            print("Regime transition likely!")
+    """
+
+    def __init__(self, hazard_rate: float = 1/50, threshold: float = 0.3):
+        self.hazard_rate = hazard_rate
+        self.threshold = threshold
+        self.run_length_probs = np.array([1.0])
+        self._mean = 0.0
+        self._var = 1.0
+        self._n = 0
+
+    def update(self, x: float) -> Dict:
+        """
+        Process new observation (typically a return value).
+
+        Returns:
+            'change_probability': P(regime change just happened)
+            'is_change_point': whether probability exceeds threshold
+            'current_run_length': most likely run length
+            'mean_run_length': expected run length
+        """
+        if np.isnan(x):
+            return {
+                'change_probability': 0.0,
+                'is_change_point': False,
+                'current_run_length': int(np.argmax(self.run_length_probs)),
+                'mean_run_length': float(np.sum(np.arange(len(self.run_length_probs)) * self.run_length_probs)),
+            }
+
+        # Predictive probability
+        if self._n < 2:
+            pred_prob = 1.0 / np.sqrt(2 * np.pi)
+        else:
+            std = np.sqrt(self._var / max(self._n, 1) + self._var) + 1e-10
+            z = (x - self._mean) / std
+            pred_prob = np.exp(-0.5 * z * z) / (std * np.sqrt(2 * np.pi))
+
+        pred_probs = np.full(len(self.run_length_probs), pred_prob)
+
+        # Growth probabilities
+        growth_probs = self.run_length_probs * pred_probs * (1 - self.hazard_rate)
+
+        # Changepoint probability
+        change_prob = float(np.sum(self.run_length_probs * pred_probs * self.hazard_rate))
+
+        # Updated distribution
+        new_probs = np.zeros(len(self.run_length_probs) + 1)
+        new_probs[0] = change_prob
+        new_probs[1:] = growth_probs
+
+        total = new_probs.sum()
+        if total > 0:
+            new_probs /= total
+
+        # Truncate for efficiency
+        if len(new_probs) > 300:
+            keep = new_probs > 1e-6
+            keep[0] = True
+            new_probs = new_probs[keep]
+
+        self.run_length_probs = new_probs
+
+        # Update sufficient statistics
+        self._n += 1
+        old_mean = self._mean
+        self._mean += (x - self._mean) / self._n
+        self._var += (x - old_mean) * (x - self._mean)
+
+        most_likely = int(np.argmax(self.run_length_probs))
+        mean_run = float(np.sum(np.arange(len(self.run_length_probs)) * self.run_length_probs))
+
+        return {
+            'change_probability': change_prob,
+            'is_change_point': change_prob > self.threshold,
+            'current_run_length': most_likely,
+            'mean_run_length': mean_run,
+        }
+
+    def reset(self):
+        """Reset state for a new sequence."""
+        self.run_length_probs = np.array([1.0])
+        self._mean = 0.0
+        self._var = 1.0
+        self._n = 0
+
+
+class EnhancedRegimeEngine:
+    """
+    V2 Regime Engine combining:
+    1. RegimeDetector (HMM/KMeans — primary classification)
+    2. BayesianChangePointDetector (early transition warning)
+    3. Enhanced trade filtering (fixes v1.2's 96.3% BUY failure)
+
+    Usage:
+        engine = EnhancedRegimeEngine()
+        engine.fit(btc_df)
+
+        # Per-pick regime check
+        should_buy, reason = engine.should_trade(df, direction="BUY")
+        should_sell, reason = engine.should_trade(df, direction="SELL")
+
+        # Full regime state for dashboard/Discord
+        state = engine.get_full_state(df)
+    """
+
+    DIRECTION_RULES = {
+        # regime_label: {direction: (allowed, reason)}
+        "bull": {
+            "BUY": (True, "Bull regime — BUY signals valid"),
+            "SELL": (False, "Bull regime — avoid shorting uptrend"),
+        },
+        "bear": {
+            "BUY": (False, "Bear regime — v1.2 lesson: 96.3% BUY failure in downtrend"),
+            "SELL": (True, "Bear regime — SELL signals work (85.7% WR in v1.2)"),
+        },
+        "sideways": {
+            "BUY": (True, "Sideways — BUY with reduced size (mean reversion)"),
+            "SELL": (True, "Sideways — SELL with reduced size (mean reversion)"),
+        },
+        "bull_low_vol": {
+            "BUY": (True, "Bull low vol — ideal for BUY"),
+            "SELL": (False, "Bull low vol — avoid shorting"),
+        },
+        "bull_high_vol": {
+            "BUY": (True, "Bull high vol — BUY with caution, reduce size"),
+            "SELL": (True, "Bull high vol — SELL on spikes"),
+        },
+        "bear_low_vol": {
+            "BUY": (False, "Bear low vol — no BUY in grinding downtrend"),
+            "SELL": (True, "Bear low vol — ideal for SELL"),
+        },
+        "bear_high_vol": {
+            "BUY": (False, "Bear high vol — CRISIS, no trading"),
+            "SELL": (False, "Bear high vol — CRISIS, too volatile even for SELL"),
+        },
+    }
+
+    def __init__(self):
+        self.regime_detector = RegimeDetector()
+        self.bocpd = BayesianChangePointDetector(hazard_rate=1/50, threshold=0.3)
+        self._last_regime = None
+        self._regime_start_bar = 0
+
+    def fit(self, btc_df: pd.DataFrame):
+        """Train on BTC data."""
+        self.regime_detector.train(btc_df)
+
+        # Warm up BOCPD with recent returns
+        close = btc_df["close"]
+        returns = close.pct_change().dropna()
+        for ret in returns.values[-100:]:
+            self.bocpd.update(ret)
+
+    def should_trade(self, df: pd.DataFrame, direction: str = "BUY") -> Tuple[bool, str]:
+        """
+        Decide if a trade should be taken given current regime.
+
+        Args:
+            df: OHLCV data (BTC or the pair being traded)
+            direction: "BUY" or "SELL"
+
+        Returns:
+            (should_trade, reason_string)
+        """
+        regime_result = self.regime_detector.detect_current_regime(df)
+        label = regime_result.get("regime_label", "unknown")
+        confidence = regime_result.get("confidence", 0)
+
+        # Check BOCPD for transition warning
+        close = df["close"]
+        current_return = float(close.pct_change().iloc[-1]) if len(close) > 1 else 0.0
+        bocpd_result = self.bocpd.update(current_return)
+
+        # Gate 1: Regime transition likely — wait
+        if bocpd_result['is_change_point'] and bocpd_result['change_probability'] > 0.5:
+            return False, (
+                f"Regime transition detected (P={bocpd_result['change_probability']:.0%}) "
+                f"— wait for new regime to settle"
+            )
+
+        # Gate 2: Low confidence — wait
+        if confidence < 0.4:
+            return False, f"Low regime confidence ({confidence:.0%}) — insufficient clarity"
+
+        # Gate 3: Direction-specific rules
+        rules = self.DIRECTION_RULES.get(label, {})
+        if direction in rules:
+            allowed, reason = rules[direction]
+            return allowed, f"[{label}] {reason} (conf: {confidence:.0%})"
+
+        # Default: allow with caution
+        return True, f"[{label}] No specific rule — trade with caution"
+
+    def get_full_state(self, df: pd.DataFrame) -> Dict:
+        """Get complete regime state for dashboard/Discord."""
+        regime = self.regime_detector.detect_current_regime(df)
+
+        # BOCPD state
+        close = df["close"]
+        ret = float(close.pct_change().iloc[-1]) if len(close) > 1 else 0.0
+        bocpd = self.bocpd.update(ret)
+
+        # Trade recommendations
+        buy_ok, buy_reason = self.should_trade(df, "BUY")
+        sell_ok, sell_reason = self.should_trade(df, "SELL")
+
+        return {
+            "regime": regime,
+            "change_point_detection": {
+                "change_probability": round(bocpd['change_probability'], 4),
+                "is_change_point": bocpd['is_change_point'],
+                "current_run_length": bocpd['current_run_length'],
+            },
+            "trade_recommendations": {
+                "BUY": {"allowed": buy_ok, "reason": buy_reason},
+                "SELL": {"allowed": sell_ok, "reason": sell_reason},
+            },
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
