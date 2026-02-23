@@ -76,8 +76,8 @@ def scan():
             if len(df) < 210:
                 continue
 
-            # Run 8 strategies
-            signals = run_all_strategies(df, pair)
+            # Run 12 strategies
+            signals = run_all_strategies(df, pair, interval=interval, funding_rate=funding_rates.get(pair, 0.0))
             if not signals:
                 continue
 

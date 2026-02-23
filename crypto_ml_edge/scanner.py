@@ -454,17 +454,43 @@ def _update_performance(data: dict) -> None:
 
 # ─── TP/SL Tracking ────────────────────────────────────────────────────────
 
+_PAIR_TO_COINGECKO_ID = {
+    "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
+    "BNBUSDT": "binancecoin", "XRPUSDT": "ripple", "DOGEUSDT": "dogecoin",
+    "ADAUSDT": "cardano", "AVAXUSDT": "avalanche-2", "LINKUSDT": "chainlink",
+    "DOTUSDT": "polkadot", "SUIUSDT": "sui", "NEARUSDT": "near",
+    "APTUSDT": "aptos", "ARBUSDT": "arbitrum", "INJUSDT": "injective-protocol",
+}
+
+
 def _fetch_current_price(pair: str) -> Optional[float]:
-    """Fetch the current price for a pair from Binance."""
+    """Fetch the current price for a pair. Tries Binance first, falls back to CoinGecko."""
     import requests
+
+    # Try Binance first
     try:
         url = f"{BINANCE_SPOT_BASE}/api/v3/ticker/price"
         resp = requests.get(url, params={"symbol": pair}, timeout=10)
         resp.raise_for_status()
         return float(resp.json()["price"])
     except Exception as e:
-        logger.warning("Price fetch failed for %s: %s", pair, e)
-        return None
+        logger.debug("Binance price fetch failed for %s: %s", pair, e)
+
+    # Fallback: CoinGecko (works from US IPs)
+    cg_id = _PAIR_TO_COINGECKO_ID.get(pair)
+    if cg_id:
+        try:
+            url = f"https://api.coingecko.com/api/v3/simple/price?ids={cg_id}&vs_currencies=usd"
+            resp = requests.get(url, timeout=10)
+            resp.raise_for_status()
+            price = resp.json().get(cg_id, {}).get("usd")
+            if price:
+                return float(price)
+        except Exception as e2:
+            logger.warning("CoinGecko price fetch also failed for %s: %s", pair, e2)
+
+    logger.warning("All price sources failed for %s", pair)
+    return None
 
 
 def track_picks(data: Optional[dict] = None) -> dict:

@@ -70,11 +70,24 @@ jobs:
           echo "GSD Gainer Detector — Scanning for breakouts..."
           python -c "
           from crypto_ml_edge.gainer_detector import GainerEngine
+          from crypto_ml_edge.features.engine import fetch_ohlcv
+          from crypto_ml_edge.config import DEFAULT_PAIRS
           import json
 
           engine = GainerEngine()
-          signals = engine.scan()
-          print(f'Gainer scan: {len(signals)} signals detected')
+          ohlcv = {}
+          for pair in DEFAULT_PAIRS[:5]:
+              try:
+                  df = fetch_ohlcv(pair, '1h', limit=200)
+                  if df is not None and len(df) > 0:
+                      ohlcv[pair] = df
+              except Exception:
+                  pass
+          if ohlcv:
+              signals = engine.run_scan(ohlcv)
+              print(f'Gainer scan: {len(signals)} signals detected')
+          else:
+              print('Gainer scan: skipped (no OHLCV data available)')
           "
 
       - name: Send Discord Notification
@@ -104,26 +117,6 @@ jobs:
           git diff --cached --quiet || git commit -m "GSD Edge Engine: auto-update picks $(date -u +%Y-%m-%d\ %H:%M\ UTC)"
           git push || echo "Push failed, will retry next cycle"
 
-  deploy-dashboard:
-    needs: scan
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-
-      - name: Pull latest picks
-        run: git pull origin main || true
-
-      - name: Copy picks data to dashboard
-        run: |
-          cp crypto_ml_edge/data/active_picks.json crypto_ml_edge/dashboard/active_picks.json 2>/dev/null || echo "No picks file yet"
-
-      - name: Deploy to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./crypto_ml_edge/dashboard
-          destination_dir: edge
-          keep_files: true
+  # Dashboard deployment handled by deploy-pages.yml (triggered on push to main)
+  # The scan job's git push will trigger deploy-pages.yml which copies
+  # crypto_ml_edge/dashboard/ + data/ to site/edge/
