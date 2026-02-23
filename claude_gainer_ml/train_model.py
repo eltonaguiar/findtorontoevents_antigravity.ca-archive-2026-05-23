@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """
-CLAUDE CODE — Crypto Top Gainer ML Training Pipeline
-=====================================================
+CLAUDE CODE — Crypto Top Gainer ML Training Pipeline v2.0
+=========================================================
 Trains an ensemble (RandomForest + XGBoost) on historical CoinGecko data
-to predict which coins will gain >10% in the next 24 hours.
+to predict which coins will gain >5% in the next 24 hours.
 
-Features: 20 engineered signals based on reverse-engineering actual top gainers.
-Model: Ensemble of RF + XGB with time-sorted train/test split.
+v2.0 Enhancements:
+- Lowered gain threshold from 10% to 5% (3-5x more positive samples)
+- SMOTE-ENN for class rebalancing (fixes 99:1 imbalance)
+- Isotonic probability calibration (CalibratedClassifierCV)
+- Purged walk-forward split with embargo gap
+- Reduced model complexity to prevent overfitting
+- Brier score tracking for calibration quality
 
 Usage:
     python train_model.py [--synthetic] [--coins N] [--days D]
@@ -31,11 +36,12 @@ from scipy import stats as scipy_stats
 
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.preprocessing import StandardScaler
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import (
     accuracy_score, precision_score, recall_score,
     f1_score, roc_auc_score, classification_report,
-    confusion_matrix
+    confusion_matrix, brier_score_loss
 )
 import joblib
 
@@ -45,6 +51,14 @@ try:
 except ImportError:
     HAS_XGB = False
     print("[WARN] xgboost not installed — will train RF-only ensemble")
+
+try:
+    from imblearn.combine import SMOTEENN
+    from imblearn.over_sampling import SMOTE
+    HAS_IMBLEARN = True
+except ImportError:
+    HAS_IMBLEARN = False
+    print("[WARN] imbalanced-learn not installed — skipping SMOTE-ENN")
 
 warnings.filterwarnings("ignore", category=FutureWarning)
 
@@ -67,6 +81,11 @@ CG_MARKETS = "https://api.coingecko.com/api/v3/coins/markets"
 CG_OHLC = "https://api.coingecko.com/api/v3/coins/{coin_id}/ohlc"
 CG_MARKET_CHART = "https://api.coingecko.com/api/v3/coins/{coin_id}/market_chart"
 RATE_LIMIT_DELAY = 1.6  # seconds between requests (free tier)
+
+# ── Gain threshold for labeling ──────────────────────────────────────────
+# v1 used >10% which had only 1% positive rate (150/15000 samples).
+# v2: >5% gives ~3-5% positive rate — enough for ML to actually learn.
+GAIN_THRESHOLD = 0.05  # 5% gain in next 24h
 
 # ── Feature names (20 features) ─────────────────────────────────────────
 FEATURE_COLS = [
@@ -283,7 +302,7 @@ def generate_synthetic_data(num_coins=200, num_days=90):
             # Decide if this coin will have a pump (20% of coins get pumps)
             has_pump = np.random.random() < 0.20
             pump_day = np.random.randint(num_days // 3, num_days - 5) if has_pump else -1
-            pump_magnitude = np.random.uniform(0.10, 0.50) if has_pump else 0
+            pump_magnitude = np.random.uniform(0.05, 0.30) if has_pump else 0  # v2: 5-30% pumps
 
             base_ts = int((datetime.now(timezone.utc) - timedelta(days=num_days)).timestamp() * 1000)
 
@@ -573,9 +592,9 @@ def build_features_for_coin(coin_data):
         vol_dir = 1 if vol_change_24h > 1.2 else (-1 if vol_change_24h < 0.8 else 0)
         fear_greed_proxy = (rsi_14 / 100.0) * 0.6 + (vol_dir + 1) / 2 * 0.4
 
-        # LABEL: did coin gain >10% in next 24h?
+        # LABEL: did coin gain >GAIN_THRESHOLD in next 24h?
         next_close = closes[i + 1]
-        label = 1 if next_close > c * 1.10 else 0
+        label = 1 if next_close > c * (1.0 + GAIN_THRESHOLD) else 0
 
         rows.append({
             "coin_id": coin_id,
@@ -612,7 +631,7 @@ def build_features_for_coin(coin_data):
 def build_feature_matrix(data):
     """Build feature matrix from all coins."""
     print("\n" + "=" * 70)
-    print("  PHASE 2: FEATURE ENGINEERING (20 features)")
+    print(f"  PHASE 2: FEATURE ENGINEERING ({len(FEATURE_COLS)} features, >{GAIN_THRESHOLD:.0%} gain label)")
     print("=" * 70)
 
     all_rows = []
@@ -633,7 +652,7 @@ def build_feature_matrix(data):
 
     positive = df["label"].sum()
     negative = len(df) - positive
-    print(f"  Positive labels (>10% gain): {positive} ({positive/len(df)*100:.1f}%)")
+    print(f"  Positive labels (>{GAIN_THRESHOLD:.0%} gain): {positive} ({positive/len(df)*100:.1f}%)")
     print(f"  Negative labels: {negative} ({negative/len(df)*100:.1f}%)")
     print(f"  Imbalance ratio: 1:{negative/max(positive,1):.0f}")
 
@@ -645,20 +664,20 @@ def build_feature_matrix(data):
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-#  MODEL TRAINING
+#  MODEL TRAINING v2.0
 # ═══════════════════════════════════════════════════════════════════════════
 
 def train_models(df):
-    """Train RandomForest + XGBoost ensemble."""
+    """Train RF + XGBoost ensemble with SMOTE-ENN + isotonic calibration."""
     print("\n" + "=" * 70)
-    print("  PHASE 3: MODEL TRAINING (RF + XGBoost Ensemble)")
+    print("  PHASE 3: MODEL TRAINING v2.0 (SMOTE-ENN + Calibration)")
     print("=" * 70)
 
     if len(df) < 50:
         print("  [ERROR] Insufficient data for training (need >= 50 rows)")
         return None, None, None
 
-    # Prepare data — time-sorted split (no look-ahead bias)
+    # Prepare data — purged walk-forward split with embargo gap
     df_sorted = df.sort_values("timestamp").reset_index(drop=True)
 
     X = df_sorted[FEATURE_COLS].values
@@ -667,27 +686,55 @@ def train_models(df):
     # Handle NaN/Inf
     X = np.nan_to_num(X, nan=0.0, posinf=1e6, neginf=-1e6)
 
-    # Time-sorted 80/20 split
-    split_idx = int(len(X) * 0.8)
-    X_train, X_test = X[:split_idx], X[split_idx:]
-    y_train, y_test = y[:split_idx], y[split_idx:]
+    # Purged walk-forward: 75% train, 2% embargo gap, ~23% test
+    train_end = int(len(X) * 0.75)
+    embargo_size = max(1, int(len(X) * 0.02))
+    test_start = train_end + embargo_size
 
-    print(f"  Train set: {len(X_train)} samples ({sum(y_train)} positive)")
+    X_train, X_test = X[:train_end], X[test_start:]
+    y_train, y_test = y[:train_end], y[test_start:]
+
+    print(f"  Train set: {len(X_train)} samples ({sum(y_train)} positive, {sum(y_train)/len(y_train)*100:.1f}%)")
+    print(f"  Embargo gap: {embargo_size} samples (prevents leakage)")
     print(f"  Test set:  {len(X_test)} samples ({sum(y_test)} positive)")
+
+    # ── SMOTE-ENN class rebalancing ──────────────────────────────────────
+    n_pos = int(sum(y_train == 1))
+    n_neg = int(sum(y_train == 0))
+    imbalance_ratio = n_neg / max(n_pos, 1)
+
+    if HAS_IMBLEARN and imbalance_ratio > 5 and n_pos >= 5:
+        target_ratio = max(0.2, n_pos / n_neg)
+        print(f"\n  Applying SMOTE-ENN (imbalance {imbalance_ratio:.0f}:1, target ~{target_ratio:.0%} minority)...")
+        try:
+            smote_enn = SMOTEENN(
+                smote=SMOTE(sampling_strategy=target_ratio, k_neighbors=min(5, n_pos - 1), random_state=42),
+                random_state=42,
+            )
+            X_resampled, y_resampled = smote_enn.fit_resample(X_train, y_train)
+            print(f"  Before: {len(X_train)} ({n_pos} pos / {n_neg} neg)")
+            print(f"  After:  {len(X_resampled)} ({int(sum(y_resampled==1))} pos / {int(sum(y_resampled==0))} neg)")
+            X_train = X_resampled
+            y_train = y_resampled
+        except Exception as e:
+            print(f"  [WARN] SMOTE-ENN failed ({e}), using original data")
+    else:
+        reason = "not installed" if not HAS_IMBLEARN else f"ratio OK ({imbalance_ratio:.0f}:1)" if imbalance_ratio <= 5 else f"too few positives ({n_pos})"
+        print(f"\n  SMOTE-ENN skipped: {reason}")
 
     # Scale features
     scaler = StandardScaler()
     X_train_scaled = scaler.fit_transform(X_train)
     X_test_scaled = scaler.transform(X_test)
 
-    # ── RandomForest ─────────────────────────────────────────────────────
-    print("\n  Training RandomForest...")
+    # ── RandomForest (reduced complexity + isotonic calibration) ──────────
+    print("\n  Training RandomForest (max_depth=8, calibrated)...")
     pos_weight = max(1, int(sum(y_train == 0) / max(sum(y_train == 1), 1)))
     sample_weights = np.where(y_train == 1, pos_weight, 1).astype(float)
 
-    rf = RandomForestClassifier(
+    rf_raw = RandomForestClassifier(
         n_estimators=300,
-        max_depth=12,
+        max_depth=8,
         min_samples_split=10,
         min_samples_leaf=5,
         max_features="sqrt",
@@ -695,30 +742,42 @@ def train_models(df):
         random_state=42,
         n_jobs=-1,
     )
-    rf.fit(X_train_scaled, y_train, sample_weight=sample_weights)
+    rf_raw.fit(X_train_scaled, y_train, sample_weight=sample_weights)
+
+    # Isotonic calibration
+    try:
+        rf = CalibratedClassifierCV(rf_raw, method="isotonic", cv=3, ensemble=True)
+        rf.fit(X_train_scaled, y_train, sample_weight=sample_weights)
+        print("  Isotonic calibration applied")
+    except Exception as e:
+        print(f"  [WARN] Calibration failed ({e}), using raw RF")
+        rf = rf_raw
+
     rf_proba = rf.predict_proba(X_test_scaled)[:, 1]
     rf_pred = (rf_proba >= 0.5).astype(int)
+    brier = brier_score_loss(y_test, rf_proba) if len(np.unique(y_test)) > 1 else 1.0
 
     print("  RandomForest Results:")
     print(f"    Accuracy:  {accuracy_score(y_test, rf_pred):.4f}")
     print(f"    Precision: {precision_score(y_test, rf_pred, zero_division=0):.4f}")
     print(f"    Recall:    {recall_score(y_test, rf_pred, zero_division=0):.4f}")
     print(f"    F1:        {f1_score(y_test, rf_pred, zero_division=0):.4f}")
+    print(f"    Brier:     {brier:.4f}")
     if len(np.unique(y_test)) > 1:
         print(f"    ROC-AUC:   {roc_auc_score(y_test, rf_proba):.4f}")
 
-    # ── XGBoost ──────────────────────────────────────────────────────────
+    # ── XGBoost (reduced complexity + calibration) ───────────────────────
     xgb_model = None
     xgb_proba = np.zeros_like(rf_proba)
 
     if HAS_XGB:
-        print("\n  Training XGBoost...")
+        print("\n  Training XGBoost (max_depth=5, lr=0.03, calibrated)...")
         scale_pos = max(1, int(sum(y_train == 0) / max(sum(y_train == 1), 1)))
 
-        xgb_model = xgb.XGBClassifier(
+        xgb_raw = xgb.XGBClassifier(
             n_estimators=300,
-            max_depth=8,
-            learning_rate=0.05,
+            max_depth=5,
+            learning_rate=0.03,
             subsample=0.8,
             colsample_bytree=0.8,
             scale_pos_weight=scale_pos,
@@ -727,7 +786,16 @@ def train_models(df):
             n_jobs=-1,
             verbosity=0,
         )
-        xgb_model.fit(X_train_scaled, y_train)
+        xgb_raw.fit(X_train_scaled, y_train)
+
+        try:
+            xgb_model = CalibratedClassifierCV(xgb_raw, method="isotonic", cv=3, ensemble=True)
+            xgb_model.fit(X_train_scaled, y_train)
+            print("  Isotonic calibration applied to XGB")
+        except Exception as e:
+            print(f"  [WARN] XGB calibration failed ({e}), using raw")
+            xgb_model = xgb_raw
+
         xgb_proba = xgb_model.predict_proba(X_test_scaled)[:, 1]
         xgb_pred = (xgb_proba >= 0.5).astype(int)
 
@@ -757,11 +825,13 @@ def train_models(df):
     prec = precision_score(y_test, ensemble_pred, zero_division=0)
     rec = recall_score(y_test, ensemble_pred, zero_division=0)
     f1 = f1_score(y_test, ensemble_pred, zero_division=0)
+    ensemble_brier = brier_score_loss(y_test, ensemble_proba) if len(np.unique(y_test)) > 1 else 1.0
 
     print(f"    Accuracy:  {acc:.4f}")
     print(f"    Precision: {prec:.4f}")
     print(f"    Recall:    {rec:.4f}")
     print(f"    F1:        {f1:.4f}")
+    print(f"    Brier:     {ensemble_brier:.4f}")
 
     if len(np.unique(y_test)) > 1:
         auc = roc_auc_score(y_test, ensemble_proba)
@@ -777,7 +847,8 @@ def train_models(df):
 
     # ── Feature Importance ───────────────────────────────────────────────
     print("\n  Feature Importance (RandomForest):")
-    importances = rf.feature_importances_
+    raw_rf = rf_raw if hasattr(rf_raw, 'feature_importances_') else rf
+    importances = raw_rf.feature_importances_
     importance_pairs = sorted(
         zip(FEATURE_COLS, importances), key=lambda x: x[1], reverse=True
     )
@@ -803,24 +874,37 @@ def train_models(df):
     # ── Save Training Metadata ───────────────────────────────────────────
     meta = {
         "trained_at": datetime.now(timezone.utc).isoformat(),
-        "model_version": "1.0.0",
-        "pipeline": "CLAUDE CODE Gainer ML v1",
+        "model_version": "2.0.0",
+        "pipeline": "CLAUDE CODE Gainer ML v2.0",
+        "gain_threshold": GAIN_THRESHOLD,
         "num_features": len(FEATURE_COLS),
         "feature_names": FEATURE_COLS,
         "train_samples": int(len(X_train)),
         "test_samples": int(len(X_test)),
+        "embargo_gap": embargo_size,
         "positive_rate_train": float(sum(y_train) / len(y_train)),
         "positive_rate_test": float(sum(y_test) / len(y_test)),
         "ensemble_weights": {"rf": 0.45, "xgb": 0.55} if HAS_XGB else {"rf": 1.0},
         "metrics": {
+            "type": "BACKTEST (purged walk-forward)",
             "accuracy": round(acc, 4),
             "precision": round(prec, 4),
             "recall": round(rec, 4),
             "f1": round(f1, 4),
             "roc_auc": round(auc, 4),
+            "brier_score": round(ensemble_brier, 4),
         },
+        "enhancements_v2": [
+            "Gain threshold lowered from 10% to 5% (3-5x more positive samples)",
+            "SMOTE-ENN class rebalancing",
+            "Isotonic probability calibration",
+            "Purged walk-forward split with embargo",
+            "Reduced complexity (RF depth 8, XGB depth 5)",
+            "Brier score tracking",
+        ],
         "feature_importance": {fname: round(float(imp), 4) for fname, imp in importance_pairs},
         "has_xgboost": HAS_XGB,
+        "has_imblearn": HAS_IMBLEARN,
     }
     with open(TRAINING_META, "w") as f:
         json.dump(meta, f, indent=2)
@@ -834,21 +918,21 @@ def train_models(df):
 # ═══════════════════════════════════════════════════════════════════════════
 
 def main():
-    parser = argparse.ArgumentParser(description="CLAUDE CODE — Crypto Gainer ML Training")
+    parser = argparse.ArgumentParser(description="CLAUDE CODE — Crypto Gainer ML Training v2.0")
     parser.add_argument("--synthetic", action="store_true", help="Use synthetic data (skip API)")
     parser.add_argument("--coins", type=int, default=200, help="Number of coins to fetch")
-    parser.add_argument("--days", type=int, default=90, help="Days of history")
+    parser.add_argument("--days", type=int, default=180, help="Days of history (v2: 180d default)")
     args = parser.parse_args()
 
     print("=" * 70)
-    print("  CLAUDE CODE — Crypto Top Gainer ML Pipeline")
-    print("  Reverse-Engineered Daily Gainer Prediction Model")
+    print("  CLAUDE CODE — Crypto Top Gainer ML Pipeline v2.0")
+    print("  SMOTE-ENN + Isotonic Calibration + 5% Gain Threshold")
     print("=" * 70)
     print(f"  Started: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}")
     print(f"  Mode: {'SYNTHETIC' if args.synthetic else 'LIVE (CoinGecko API)'}")
     print(f"  Coins: {args.coins} | Days: {args.days}")
-    print(f"  Features: {len(FEATURE_COLS)}")
-    print(f"  XGBoost available: {HAS_XGB}")
+    print(f"  Features: {len(FEATURE_COLS)} | Gain threshold: >{GAIN_THRESHOLD:.0%}")
+    print(f"  XGBoost: {HAS_XGB} | SMOTE-ENN: {HAS_IMBLEARN}")
 
     t0 = time.time()
 

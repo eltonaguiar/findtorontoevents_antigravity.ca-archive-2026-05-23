@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """
-CLAUDE CODE — Live Crypto Top Gainer Scanner
-=============================================
+CLAUDE CODE — Live Crypto Top Gainer Scanner v2.0
+==================================================
 Real-time scanner that fetches current market data from CoinGecko,
 computes 20 ML features, runs ensemble prediction, ranks coins by
 pump probability, and generates picks with TP/SL levels.
+
+v2.0: Percentile-based confidence, regime-aware sizing, 5% TP target.
 
 Usage:
     python live_scanner.py [--top N] [--threshold 0.6] [--no-discord]
@@ -78,7 +80,7 @@ DISCORD_HEADER = "**CLAUDE CODE - REVERSE ENGINEERED DAILY TOP GAINERS STRAT -->
 DASHBOARD_URL = "https://findtorontoevents.ca/updates/antigravity-ml-gainer.html"
 
 # ── Adaptive Threshold ────────────────────────────────────────────────────
-DEFAULT_THRESHOLD = 0.35  # Lowered from 0.50 to generate picks for ML feedback
+DEFAULT_THRESHOLD = 0.30  # v2: lowered from 0.35 to allow more picks through
 ADAPTIVE_THRESHOLD_FILE = TRACKER_DIR / "adaptive_threshold.json"
 
 # ── Feature definitions (must match train_model.py) ──────────────────────
@@ -91,6 +93,29 @@ FEATURE_COLS = [
     "mcap_tier", "price_compression", "relative_volume_spike",
     "fear_greed_proxy",
 ]
+
+# ── Regime-Aware Position Sizing ─────────────────────────────────────────
+REGIME_SIZING = {
+    "extreme_fear":  {"label": "Extreme Fear (F&G < 20)",  "kelly_mult": 1.5, "max_picks": 8},
+    "fear":          {"label": "Fear (F&G 20-40)",         "kelly_mult": 1.2, "max_picks": 6},
+    "neutral":       {"label": "Neutral (F&G 40-60)",      "kelly_mult": 1.0, "max_picks": 5},
+    "greed":         {"label": "Greed (F&G 60-80)",        "kelly_mult": 0.6, "max_picks": 3},
+    "extreme_greed": {"label": "Extreme Greed (F&G > 80)", "kelly_mult": 0.3, "max_picks": 2},
+}
+
+
+def get_regime_from_fg(fear_greed_value):
+    """Determine market regime from Fear & Greed index value."""
+    if fear_greed_value < 20:
+        return "extreme_fear"
+    elif fear_greed_value < 40:
+        return "fear"
+    elif fear_greed_value < 60:
+        return "neutral"
+    elif fear_greed_value < 80:
+        return "greed"
+    else:
+        return "extreme_greed"
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -123,6 +148,7 @@ def load_models():
     print(f"[MODEL] Loaded RF + {'XGB' if xgb_model else 'RF-only'} ensemble")
     print(f"[MODEL] Version: {meta.get('model_version', 'unknown')}")
     print(f"[MODEL] Trained: {meta.get('trained_at', 'unknown')}")
+    print(f"[MODEL] Gain threshold: >{meta.get('gain_threshold', 0.10):.0%}")
     if meta.get("metrics"):
         m = meta["metrics"]
         print(f"[MODEL] Test metrics — P:{m.get('precision',0):.3f} R:{m.get('recall',0):.3f} F1:{m.get('f1',0):.3f} AUC:{m.get('roc_auc',0):.3f}")
@@ -241,9 +267,9 @@ def update_adaptive_threshold(resolved_picks):
         # Too many losses — raise threshold
         new_t = min(current + 0.05, 0.60)
         reason = f"WR {wr:.0%} too low, raising"
-    elif wr > 0.50 and current > 0.25:
+    elif wr > 0.50 and current > 0.20:
         # Good performance — can lower threshold for more picks
-        new_t = max(current - 0.03, 0.25)
+        new_t = max(current - 0.03, 0.20)
         reason = f"WR {wr:.0%} strong, lowering"
     else:
         new_t = current
@@ -553,30 +579,51 @@ def predict_coins(coins_with_features, rf, xgb_model, scaler, weights):
     return results
 
 
-def generate_picks(ranked_coins, threshold=0.5, max_picks=10):
-    """Generate TP/SL picks from top-ranked coins."""
+def generate_picks(ranked_coins, threshold=0.5, max_picks=10, regime_info=None):
+    """Generate TP/SL picks from top-ranked coins.
+
+    v2.0 changes:
+    - Percentile-based confidence (relative to current scan, not absolute)
+    - TP1=+5%, TP2=+10%, SL=-5% (realistic for 5% gain model)
+    - Regime-aware max_picks cap
+    """
     picks = []
     now = datetime.now(timezone.utc)
 
-    for coin in ranked_coins[:max_picks]:
-        if coin["pump_probability"] < threshold:
-            continue
+    # Cap max_picks by regime if available
+    if regime_info:
+        regime_max = regime_info.get("max_picks", max_picks)
+        max_picks = min(max_picks, regime_max)
 
+    # Collect coins above threshold
+    candidates = [c for c in ranked_coins if c["pump_probability"] >= threshold]
+    if not candidates:
+        return []
+
+    # Percentile-based confidence tiers (relative to THIS scan's distribution)
+    # This ensures we always have a mix of confidence levels
+    all_probs = [c["pump_probability"] for c in ranked_coins]
+    p95 = np.percentile(all_probs, 95) if len(all_probs) > 10 else 0.6
+    p80 = np.percentile(all_probs, 80) if len(all_probs) > 10 else 0.5
+    p60 = np.percentile(all_probs, 60) if len(all_probs) > 10 else 0.4
+
+    for coin in candidates[:max_picks]:
         price = coin["current_price"]
         if price <= 0:
             continue
 
-        tp1_price = round(price * 1.10, 8)
-        tp2_price = round(price * 1.20, 8)
-        sl_price = round(price * 0.93, 8)
+        # v2: Realistic TP/SL matching 5% gain model
+        tp1_price = round(price * 1.05, 8)
+        tp2_price = round(price * 1.10, 8)
+        sl_price = round(price * 0.95, 8)
 
-        # Determine confidence tier
+        # Percentile-based confidence
         prob = coin["pump_probability"]
-        if prob >= 0.80:
+        if prob >= p95:
             confidence = "VERY HIGH"
-        elif prob >= 0.65:
+        elif prob >= p80:
             confidence = "HIGH"
-        elif prob >= 0.50:
+        elif prob >= p60:
             confidence = "MEDIUM"
         else:
             confidence = "LOW"
@@ -609,11 +656,11 @@ def generate_picks(ranked_coins, threshold=0.5, max_picks=10):
             "name": coin["name"],
             "entry_price": price,
             "tp1_price": tp1_price,
-            "tp1_pct": 10.0,
+            "tp1_pct": 5.0,
             "tp2_price": tp2_price,
-            "tp2_pct": 20.0,
+            "tp2_pct": 10.0,
             "sl_price": sl_price,
-            "sl_pct": -7.0,
+            "sl_pct": -5.0,
             "time_exit_bars": 48,
             "bar_size": "4H",
             "pump_probability": prob,
@@ -631,6 +678,10 @@ def generate_picks(ranked_coins, threshold=0.5, max_picks=10):
             "exit_time": None,
             "exit_reason": None,
             "pnl_pct": None,
+            "metric_type": "FORWARD",
+            "regime": regime_info.get("regime", "unknown") if regime_info else "unknown",
+            "fear_greed": regime_info.get("fear_greed", 50) if regime_info else 50,
+            "kelly_mult": regime_info.get("kelly_mult", 1.0) if regime_info else 1.0,
         }
         picks.append(pick)
 
@@ -656,13 +707,17 @@ def send_discord_alert(picks, scan_summary):
             "name": f"{pick['symbol']} — {pick['confidence']} ({pick['pump_probability']:.0%})",
             "value": (
                 f"Entry: ${pick['entry_price']:.6f}\n"
-                f"TP1: ${pick['tp1_price']:.6f} (+10%)\n"
-                f"TP2: ${pick['tp2_price']:.6f} (+20%)\n"
-                f"SL: ${pick['sl_price']:.6f} (-7%)\n"
+                f"TP1: ${pick['tp1_price']:.6f} (+5%)\n"
+                f"TP2: ${pick['tp2_price']:.6f} (+10%)\n"
+                f"SL: ${pick['sl_price']:.6f} (-5%)\n"
                 f"Signals: {signals_str}"
             ),
             "inline": False,
         })
+
+    regime_str = ""
+    if picks and picks[0].get("regime", "unknown") != "unknown":
+        regime_str = f" | Regime: {picks[0]['regime']} (F&G={picks[0].get('fear_greed', '?')})"
 
     payload = {
         "content": f"Captain Hook: {DISCORD_HEADER}",
@@ -671,13 +726,13 @@ def send_discord_alert(picks, scan_summary):
             "description": (
                 f"Scanned {scan_summary['coins_scanned']} coins | "
                 f"{scan_summary['coins_with_features']} analyzed | "
-                f"{len(picks)} picks generated\n\n"
+                f"{len(picks)} picks{regime_str}\n\n"
                 f"🔗 [**View Full Dashboard**]({DASHBOARD_URL})\n"
                 f"💬 `!refresh` for on-demand scan | `!dashboard` for link | `/fc-crypto` for picks"
             ),
             "color": 0x00ff88,
             "fields": embed_fields,
-            "footer": {"text": "CLAUDE CODE ML v2.0 | !refresh for on-demand | Dashboard ↑ | Not financial advice"},
+            "footer": {"text": "CLAUDE CODE ML v2.0 | TP1=+5% TP2=+10% SL=-5% | Not financial advice"},
         }],
     }
 
@@ -738,7 +793,7 @@ def run_scan(top_n=200, threshold=None, max_picks=10, send_alerts=True, history_
         threshold = get_adaptive_threshold()
 
     print("\n" + "=" * 70)
-    print("  CLAUDE CODE — Live Crypto Gainer Scanner")
+    print("  CLAUDE CODE — Live Crypto Gainer Scanner v2.0")
     print("=" * 70)
     print(f"  Time: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}")
     print(f"  Coins: top {top_n} | Threshold: {threshold:.2f} | Max picks: {max_picks}")
@@ -747,6 +802,25 @@ def run_scan(top_n=200, threshold=None, max_picks=10, send_alerts=True, history_
 
     # Load models
     rf, xgb_model, scaler, weights = load_models()
+
+    # Fetch Fear & Greed for regime-aware sizing
+    regime_info = None
+    try:
+        fg_resp = requests.get("https://api.alternative.me/fng/?limit=1", timeout=10)
+        if fg_resp.ok:
+            fg_val = int(fg_resp.json().get("data", [{}])[0].get("value", 50))
+            regime_key = get_regime_from_fg(fg_val)
+            regime_data = REGIME_SIZING[regime_key]
+            regime_info = {
+                "regime": regime_key,
+                "fear_greed": fg_val,
+                "kelly_mult": regime_data["kelly_mult"],
+                "max_picks": regime_data["max_picks"],
+                "label": regime_data["label"],
+            }
+            print(f"[REGIME] F&G={fg_val} -> {regime_data['label']} (kelly={regime_data['kelly_mult']}x, max={regime_data['max_picks']} picks)")
+    except Exception as e:
+        print(f"[REGIME] F&G fetch failed ({e}), using defaults")
 
     # Fetch market data
     print("\n[SCAN] Fetching market data...")
@@ -829,8 +903,8 @@ def run_scan(top_n=200, threshold=None, max_picks=10, send_alerts=True, history_
         marker = " ***" if coin["pump_probability"] >= threshold else ""
         print(f"  {idx+1:>3} {coin['symbol']:<8} {coin['name'][:20]:<20} ${coin['current_price']:>10.6f} {coin['pump_probability']:>7.1%} {sig_count} sigs{marker}")
 
-    # Generate picks
-    picks = generate_picks(ranked, threshold=threshold, max_picks=max_picks)
+    # Generate picks (regime-aware)
+    picks = generate_picks(ranked, threshold=threshold, max_picks=max_picks, regime_info=regime_info)
 
     # Load existing active picks and merge
     existing_picks = []
@@ -875,6 +949,8 @@ def run_scan(top_n=200, threshold=None, max_picks=10, send_alerts=True, history_
         "threshold": threshold,
         "top_coin": ranked[0]["symbol"] if ranked else None,
         "top_probability": ranked[0]["pump_probability"] if ranked else 0,
+        "regime": regime_info.get("regime", "unknown") if regime_info else "unknown",
+        "fear_greed": regime_info.get("fear_greed", 50) if regime_info else 50,
     }
 
     # Append to scan log
@@ -902,9 +978,9 @@ def run_scan(top_n=200, threshold=None, max_picks=10, send_alerts=True, history_
 
 
 def main():
-    parser = argparse.ArgumentParser(description="CLAUDE CODE — Live Crypto Gainer Scanner")
+    parser = argparse.ArgumentParser(description="CLAUDE CODE — Live Crypto Gainer Scanner v2.0")
     parser.add_argument("--top", type=int, default=200, help="Number of coins to scan")
-    parser.add_argument("--threshold", type=float, default=None, help="Minimum probability threshold (default: adaptive or 0.35)")
+    parser.add_argument("--threshold", type=float, default=None, help="Minimum probability threshold (default: adaptive or 0.30)")
     parser.add_argument("--max-picks", type=int, default=10, help="Max picks per scan")
     parser.add_argument("--no-discord", action="store_true", help="Disable Discord alerts")
     parser.add_argument("--history-days", type=int, default=30, help="Days of history to fetch per coin")
