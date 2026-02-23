@@ -658,6 +658,7 @@ def train_production_model(pair, df, save=True):
     y = combined['target']
 
     # v3.1: Drop highly correlated features (r > 0.9)
+    to_drop = []
     try:
         corr_matrix = X.fillna(0).corr().abs()
         upper = corr_matrix.where(np.triu(np.ones(corr_matrix.shape), k=1).astype(bool))
@@ -672,9 +673,15 @@ def train_production_model(pair, df, save=True):
     X_s = scaler.fit_transform(X_filled)
 
     # v3.1: Split for calibration (use 80/20 to calibrate on held-out data)
-    X_train_s, X_cal_s, y_train, y_cal = train_test_split(
-        X_s, y, test_size=0.2, random_state=42, stratify=y if y.nunique() > 1 else None
-    )
+    try:
+        X_train_s, X_cal_s, y_train, y_cal = train_test_split(
+            X_s, y, test_size=0.2, random_state=42, stratify=y if y.nunique() > 1 else None
+        )
+    except ValueError:
+        # Fallback without stratification if class distribution doesn't support it
+        X_train_s, X_cal_s, y_train, y_cal = train_test_split(
+            X_s, y, test_size=0.2, random_state=42
+        )
 
     pos_rate = y_train.mean()
     scale_pos = max((1 - pos_rate) / (pos_rate + 1e-10), 1)
@@ -738,7 +745,8 @@ def train_production_model(pair, df, save=True):
             importances = dict(zip(X.columns, rf.feature_importances_))
     else:
         importances = dict(zip(X.columns, rf.feature_importances_))
-
+    # Ensure all importance values are scalar floats (avoid numpy array comparison errors)
+    importances = {k: float(v) if hasattr(v, '__float__') else float(np.mean(v)) for k, v in importances.items()}
     top_features = sorted(importances.items(), key=lambda x: x[1], reverse=True)[:20]
 
     model_pack = {
@@ -755,7 +763,7 @@ def train_production_model(pair, df, save=True):
         'model_version': 'v3.1',
         'has_xgb': xgb_model is not None,
         'has_shap': HAS_SHAP,
-        'dropped_features': to_drop if 'to_drop' in dir() else [],
+        'dropped_features': to_drop,
     }
 
     if save:
