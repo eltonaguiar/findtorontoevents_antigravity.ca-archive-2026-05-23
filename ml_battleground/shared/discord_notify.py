@@ -21,6 +21,10 @@ COLOR_RED = 0xEF4444      # losing / needs work
 COLOR_PURPLE = 0x8B5CF6   # no data yet
 COLOR_BLUE = 0x3B82F6     # informational
 
+# Pre-defined unicode strings (Python 3.11 disallows backslashes in f-string expressions)
+_check = "\u2705"
+_proven_check = "PROVEN \u2705"
+
 
 def send_system_status(
     system_name: str,
@@ -84,9 +88,9 @@ def send_system_status(
         perf_text = (
             f"{status_emoji} **{status_text}** \u2014 {trades} closed trades\n"
             f"```\n"
-            f"Win Rate:       {wr:.1%} {'(target: >55%)' if not proven else '\u2705'}\n"
-            f"Sharpe Ratio:   {sharpe:.2f} {'(target: >1.0)' if not proven else '\u2705'}\n"
-            f"Max Drawdown:   {max_dd:.1%} {'(target: <15%)' if not proven else '\u2705'}\n"
+            f"Win Rate:       {wr:.1%} {'(target: >55%)' if not proven else _check}\n"
+            f"Sharpe Ratio:   {sharpe:.2f} {'(target: >1.0)' if not proven else _check}\n"
+            f"Max Drawdown:   {max_dd:.1%} {'(target: <15%)' if not proven else _check}\n"
             f"Profit Factor:  {pf:.2f}\n"
             f"Total PnL:      {total_pnl:+.2f}%\n"
             f"```\n"
@@ -161,7 +165,7 @@ def send_system_status(
             "footer": {
                 "text": (
                     f"SUPERPOWERS {system_label} v{version} | "
-                    f"{'PROVEN \u2705' if proven else f'{trades}/50 trades to gate'} | "
+                    f"{_proven_check if proven else f'{trades}/50 trades to gate'} | "
                     f"Not financial advice | All metrics honest"
                 ),
             },
