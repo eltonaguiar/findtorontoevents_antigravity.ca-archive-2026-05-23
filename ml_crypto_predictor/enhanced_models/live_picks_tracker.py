@@ -46,6 +46,7 @@ FORWARD_STATS_FILE = PICKS_DIR / "forward_stats.json"
 from .config import CRYPTO_PAIRS, TIMEFRAMES, TPSL_CONFIG, BINANCE_SPOT_BASE
 from .data_fetcher import fetch_klines
 from .feature_engine import build_features
+from .meta_labeler import apply_meta_filter
 
 
 def get_current_price(symbol: str) -> Optional[float]:
@@ -277,6 +278,19 @@ def generate_predictions() -> list:
             else:
                 # Coin flip zone — no edge, skip
                 continue
+
+            # v1.5: Meta-labeling filter (M2 trade/no-trade)
+            try:
+                should_trade, meta_conf = apply_meta_filter(
+                    pair, tf_name, latest_features.values[0] if hasattr(latest_features, 'values') else latest_features.flatten(),
+                    best_prob, list(features_df.columns) if hasattr(features_df, 'columns') else [],
+                    threshold=0.55,
+                )
+                if not should_trade:
+                    print(f"    [META-FILTER] {pair} {tf_name} blocked by M2 (meta_conf={meta_conf:.3f})")
+                    continue
+            except Exception:
+                pass  # If meta model not available, proceed without filter
 
             # v1.3: Trend alignment filter — direction must agree with short-term EMA trend
             try:
@@ -646,7 +660,7 @@ def calculate_forward_stats(closed_picks: list) -> dict:
     }
 
 
-TRACKER_VERSION = "v1.4"  # v1.4: per-symbol dedup, cross-TF conflict detection, real backtest
+TRACKER_VERSION = "v1.5"  # v1.5: Triple Barrier, meta-labeling, calibration, purged CV, feature pruning
 
 def run_prediction_cycle():
     """Full cycle: generate predictions + update existing picks."""
