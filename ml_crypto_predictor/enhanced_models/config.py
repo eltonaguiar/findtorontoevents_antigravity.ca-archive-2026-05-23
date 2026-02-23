@@ -358,3 +358,15 @@ SLIPPAGE_MAP = {
 def get_slippage(pair: str) -> float:
     """Get slippage for a pair, default 0.001 if unknown."""
     return SLIPPAGE_MAP.get(pair, 0.001)
+
+
+# ---------------------------------------------------------------------------
+# Auto-Improvement Configuration
+# ---------------------------------------------------------------------------
+AUTO_IMPROVE_CONFIG = {
+    "min_closed_picks_to_evaluate": 10,
+    "retrain_trigger_wr_threshold": 0.45,
+    "retrain_trigger_pf_threshold": 1.0,
+    "scheduled_retrain_cron": "0 2 * * *",
+    "conditional_retrain_enabled": False,  # Not yet implemented
+}

@@ -1047,6 +1047,29 @@
 
         <div class="section-year">February 2026</div>
 
+        <!-- Feb 22, 2026 — Discord Hourly ML Status + Auto-Improve Config -->
+        <div class="update-entry" style="--dot-color: #7c3aed;"
+          data-tags="discord,ml,automation,status,monitoring"
+          data-category="trading,crypto,infrastructure" data-types="feature">
+          <div class="update-date">Feb 22, 2026 — Late Night EST</div>
+          <div class="update-title">
+            <span class="badge badge-feature">New</span>
+            Discord Hourly ML Status Reporter + Auto-Improve Config
+          </div>
+          <div class="update-body">
+            <h4>What shipped</h4>
+            <table>
+              <tr><td><code>discord_status.py</code></td><td>Hourly Discord embed: training state, top 5 models by Sharpe, confidence tiers, forward test honesty, auto-improvement status</td></tr>
+              <tr><td><code>ml-discord-status.yml</code></td><td>GitHub Actions workflow — runs every hour + manual trigger</td></tr>
+              <tr><td><code>config.py</code></td><td>Added <code>AUTO_IMPROVE_CONFIG</code> — retrain triggers (WR &lt; 45%, 10+ picks), conditional flag</td></tr>
+            </table>
+            <h4>Confidence Tiers</h4>
+            <p>Every model gets an honest tier: <strong>HIGH</strong> (30+ trades, p&lt;0.02), <strong>MEDIUM</strong> (15+, p&lt;0.05), <strong>LOW</strong> (7+, p&lt;0.05), <strong>SPECULATIVE</strong> (&lt;7 trades). Discord embed shows all of this clearly.</p>
+            <h4>Forward Testing Honesty</h4>
+            <p>The Discord message explicitly states: "ML v4.1 backtest-only models: 32. Forward picks below." Alpha Engine forward stats shown separately. No sugar-coating.</p>
+          </div>
+        </div>
+
         <!-- Feb 22, 2026 — World-Class Transformer v2 + Advanced Feature Engine + Validation Gauntlet -->
         <div class="update-entry" style="--dot-color: #f59e0b;"
           data-tags="ml,transformer,bayesian,regime,fractional-differentiation,microstructure,validation,cpcv,uncertainty"
