@@ -4,9 +4,15 @@ Scores each raw signal as "take" (1) or "skip" (0).
 Falls back to heuristic when no trained model available.
 """
 import os
+import sys
 import numpy as np
 import joblib
 from typing import Optional
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from shared import indicators as ind
+from shared.sr_engine import nearest_support, nearest_resistance
 
 MODEL_PATH = os.path.join(os.path.dirname(__file__), "models", "filter_xgb.joblib")
 SCALER_PATH = os.path.join(os.path.dirname(__file__), "models", "filter_scaler.joblib")
@@ -36,6 +42,9 @@ FEATURE_NAMES = [
     "strategy_volume_climax",
     "strategy_sfp",
     "strategy_ou",
+    "strategy_rsi_bb_macd",
+    "strategy_supertrend_vol",
+    "strategy_funding_extreme",
 ]
 
 
@@ -48,13 +57,6 @@ def compute_filter_features(
     btc_return_1h: float = 0.0,
 ) -> np.ndarray:
     """Compute feature vector for the ML filter."""
-    try:
-        from ..shared import indicators as ind
-        from ..shared.sr_engine import nearest_support, nearest_resistance
-    except (ImportError, ValueError):
-        from shared import indicators as ind
-        from shared.sr_engine import nearest_support, nearest_resistance
-
     price = signal["entry_price"]
     close = df["Close"]
     high = df["High"]
@@ -97,14 +99,17 @@ def compute_filter_features(
     # Strategy one-hot
     strat = signal.get("strategy", "")
     strat_features = [
-        1.0 if "supertrend" in strat else 0.0,
+        1.0 if "supertrend" in strat and "volume" not in strat else 0.0,
         1.0 if "connors" in strat else 0.0,
         1.0 if "squeeze" in strat else 0.0,
-        1.0 if "rsi_macd" in strat else 0.0,
+        1.0 if "rsi_macd" in strat and "bb" not in strat else 0.0,
         1.0 if "ema_stack" in strat else 0.0,
         1.0 if "volume_climax" in strat else 0.0,
-        1.0 if "sfp" in strat else 0.0,
+        1.0 if "swing_failure" in strat or "sfp" in strat else 0.0,
         1.0 if "ornstein" in strat or "ou" in strat else 0.0,
+        1.0 if "rsi_bb_macd" in strat else 0.0,
+        1.0 if "supertrend_volume" in strat else 0.0,
+        1.0 if "funding_rate" in strat else 0.0,
     ]
 
     features = [
