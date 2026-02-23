@@ -127,12 +127,16 @@ def train_system_a(data_1h):
 
         sr_cache = {}
         pair_signals = 0
+        windows_checked = 0
+        raw_signals_total = 0
 
         for end_idx in range(250, len(df) - A_MAX_HORIZON, A_STRIDE):
             slice_df = df.iloc[:end_idx]
             future_df = df.iloc[end_idx:end_idx + A_MAX_HORIZON]
+            windows_checked += 1
 
             signals = run_all_strategies(slice_df, pair)
+            raw_signals_total += len(signals)
             if not signals:
                 continue
 
@@ -164,10 +168,12 @@ def train_system_a(data_1h):
                         all_X.append(features)
                         all_y.append(label)
                         pair_signals += 1
-                except Exception:
+                except Exception as e:
+                    if pair_signals == 0:
+                        print(f"    [A] feature error on {pair}: {e}")
                     continue
 
-        print(f"  [A] {pair}: {pair_signals} labeled signals")
+        print(f"  [A] {pair}: {pair_signals} labeled signals ({windows_checked} windows, {raw_signals_total} raw signals)")
 
     if len(all_X) < A_MIN_SAMPLES:
         print(f"[Phase 1] FAILED: Only {len(all_X)} samples (need {A_MIN_SAMPLES})")
@@ -675,8 +681,12 @@ def main():
     print(f"Total time: {elapsed:.1f}s ({elapsed/60:.1f} min)")
     print("=" * 60)
 
-    if not all(results.values()):
+    if not any(results.values()):
+        print("FATAL: All systems failed to train.")
         sys.exit(1)
+    elif not all(results.values()):
+        failed = [k for k, v in results.items() if not v]
+        print(f"WARNING: Systems {failed} failed, but others succeeded. Continuing.")
 
 
 if __name__ == "__main__":

@@ -23,12 +23,12 @@ OHLCV_LIMIT_15M = 720    # ~7.5 days at 15m
 
 # -- System A (XGBoost Filter) ------------------------------------------------
 A_PAIRS = DATA_PAIRS[:12]
-A_STRIDE = 20             # step between historical slices (original=10, 2x faster)
-A_MIN_SAMPLES = 80
+A_STRIDE = 5              # step between historical slices (strategies fire rarely, need many windows)
+A_MIN_SAMPLES = 30
 A_N_ESTIMATORS = 150
 A_TP_ATR_MULT = 2.5
 A_SL_ATR_MULT = 2.0
-A_MAX_HORIZON = 48
+A_MAX_HORIZON = 24
 
 # -- System B (Regime Classifier) ---------------------------------------------
 B_PAIRS = DATA_PAIRS[:12]

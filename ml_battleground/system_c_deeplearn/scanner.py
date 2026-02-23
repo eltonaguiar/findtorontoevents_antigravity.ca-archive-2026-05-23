@@ -14,7 +14,7 @@ import sys
 import json
 import time
 import numpy as np
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import Optional
 
 # Ensure imports work from project root
@@ -46,6 +46,8 @@ VERSION = "1.0.0"
 SYSTEM_NAME = "system_c_deeplearn"
 SYSTEM_LABEL = "The Neural Net"
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
+EST = timezone(timedelta(hours=-5))
+SCAN_FREQUENCY = "Every 30 minutes"
 MODEL_DIR = os.path.join(os.path.dirname(__file__), "models")
 MODEL_PATH = os.path.join(MODEL_DIR, "gru_attention.pt")
 SCALER_PATH = os.path.join(MODEL_DIR, "feature_scaler.joblib")
@@ -424,6 +426,13 @@ def scan():
             "fear_greed": fear_greed,
             "funding_rate": funding,
             "transaction_cost_pct": round(cost * 100, 3),
+            "timestamp_est": now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST"),
+            "pick_reason": (
+                f"GRU-Attention neural net entry probability {entry_prob:.2f} "
+                f"(threshold {ENTRY_THRESHOLD}) | R:R {rr:.1f} (min {MIN_RR}) "
+                f"| TP={tp_dist_atr:.2f}x ATR, SL={sl_dist_atr:.2f}x ATR "
+                f"| RSI={rsi_val:.1f} | F&G={fear_greed} | Funding={funding:.4f}"
+            ),
         }
 
         new_signals.append(signal)
@@ -479,7 +488,9 @@ def _write_dashboard_data(active: list, closed: list, stats: dict,
         "system": SYSTEM_LABEL,
         "system_name": SYSTEM_NAME,
         "version": VERSION,
+        "scan_frequency": SCAN_FREQUENCY,
         "updated": datetime.now(timezone.utc).isoformat(),
+        "updated_est": datetime.now(EST).strftime("%Y-%m-%d %I:%M %p EST"),
         "model_loaded": model_loaded,
         "active_picks": active,
         "stats": {k: v for k, v in stats.items() if k != "equity_curve"},

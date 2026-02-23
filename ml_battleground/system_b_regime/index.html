@@ -114,6 +114,7 @@ canvas{width:100%!important;height:250px!important;display:block}
       </div>
     </div>
     <div class="header-right">
+      <span style="font-size:12px;color:#64748b;margin-right:8px" id="scanFreq"></span>
       <a href="../arena.html" class="back-link">ARENA</a>
       <span><span class="pulse-dot"></span> <span id="lastUpdated">Loading...</span></span>
     </div>
@@ -168,8 +169,8 @@ canvas{width:100%!important;height:250px!important;display:block}
   <div class="table-section">
     <div class="section-title">Active Picks</div>
     <table>
-      <thead><tr><th>Symbol</th><th>Signal</th><th>Strategy</th><th>Entry</th><th>TP</th><th>SL</th><th>R:R</th><th>ML Score</th><th>TP/SL Method</th><th>Unreal. PnL</th></tr></thead>
-      <tbody id="activePicksBody"><tr><td colspan="10" class="loading">Waiting for data...</td></tr></tbody>
+      <thead><tr><th>Symbol</th><th>Signal</th><th>Strategy</th><th>Entry</th><th>TP</th><th>SL</th><th>R:R</th><th>ML Score</th><th>TP/SL Method</th><th>Opened (EST)</th><th>Reason</th><th>Unreal. PnL</th></tr></thead>
+      <tbody id="activePicksBody"><tr><td colspan="12" class="loading">Waiting for data...</td></tr></tbody>
     </table>
   </div>
 
@@ -177,8 +178,8 @@ canvas{width:100%!important;height:250px!important;display:block}
   <div class="table-section">
     <div class="section-title">Recent Closed Trades (Last 20)</div>
     <table>
-      <thead><tr><th>Symbol</th><th>Strategy</th><th>Entry</th><th>Exit</th><th>Net PnL%</th><th>Exit Reason</th><th>Duration</th></tr></thead>
-      <tbody id="closedTradesBody"><tr><td colspan="7" class="loading">Waiting for data...</td></tr></tbody>
+      <thead><tr><th>Symbol</th><th>Strategy</th><th>Entry</th><th>Exit</th><th>Net PnL%</th><th>Exit Reason</th><th>Closed (EST)</th><th>Duration</th></tr></thead>
+      <tbody id="closedTradesBody"><tr><td colspan="8" class="loading">Waiting for data...</td></tr></tbody>
     </table>
   </div>
 
@@ -227,7 +228,8 @@ async function loadData() {
 
 function render(d) {
   document.getElementById('versionBadge').textContent = d.version || 'v0.1.0';
-  document.getElementById('lastUpdated').textContent = d.last_updated ? new Date(d.last_updated).toLocaleString() : 'Just now';
+  document.getElementById('lastUpdated').textContent = d.updated_est || (d.last_updated ? new Date(d.last_updated).toLocaleString() : 'Just now');
+  document.getElementById('scanFreq').textContent = d.scan_frequency ? '\u23F1 ' + d.scan_frequency : '';
 
   // Regime
   const regime = d.regime || 'range_bound';
@@ -301,11 +303,13 @@ function render(d) {
         <td>${p.rr||'--'}</td>
         <td>${fmtNum(p.ml_score)}</td>
         <td>${p.tp_sl_method||'--'}</td>
+        <td>${p.timestamp_est||'--'}</td>
+        <td style="white-space:normal;max-width:300px;font-size:11px;color:#94a3b8">${p.pick_reason||'--'}</td>
         <td class="${pnlClass}">${fmtPct(p.unrealized_pnl)}</td>
       </tr>`;
     }).join('');
   } else {
-    apBody.innerHTML = '<tr><td colspan="10" class="loading">No active picks</td></tr>';
+    apBody.innerHTML = '<tr><td colspan="12" class="loading">No active picks</td></tr>';
   }
 
   // Closed Trades
@@ -321,11 +325,12 @@ function render(d) {
         <td>${fmtNum(t.exit,4)}</td>
         <td class="${pnlClass}">${fmtPct(t.net_pnl)}</td>
         <td>${t.exit_reason||'--'}</td>
+        <td>${t.closed_at_est||'--'}</td>
         <td>${t.duration||'--'}</td>
       </tr>`;
     }).join('');
   } else {
-    ctBody.innerHTML = '<tr><td colspan="7" class="loading">No closed trades yet</td></tr>';
+    ctBody.innerHTML = '<tr><td colspan="8" class="loading">No closed trades yet</td></tr>';
   }
 
   // Strategy Breakdown

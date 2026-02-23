@@ -16,7 +16,7 @@ import os
 import sys
 import json
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -37,6 +37,8 @@ SYSTEM_LABEL = "The Regime"
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 MIN_RR = 1.5
 MIN_CONFIDENCE = 0.40
+EST = timezone(timedelta(hours=-5))
+SCAN_FREQUENCY = "Every 30 minutes"
 
 
 def scan():
@@ -145,6 +147,13 @@ def scan():
                     "fear_greed": fear_greed,
                     "funding_rate": funding_rates.get(pair, 0.0),
                     "category": "crypto",
+                    "timestamp_est": now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST"),
+                    "pick_reason": (
+                        f"{sig.get('strategy', '?')} signal on {sig.get('timeframe', interval)} "
+                        f"| Regime: {sig.get('regime', regime)} ({sig.get('regime_confidence', regime_confidence):.0%} conf) "
+                        f"| Confidence {sig.get('confidence', 0):.2f} | R:R {sig.get('risk_reward', 0):.1f} "
+                        f"| F&G={fear_greed} | Funding={funding_rates.get(pair, 0.0):.4f}"
+                    ),
                 })
 
                 new_signals.append(sig)
@@ -301,7 +310,9 @@ def _write_dashboard_data(
         "system": SYSTEM_LABEL,
         "system_name": SYSTEM_NAME,
         "version": VERSION,
+        "scan_frequency": SCAN_FREQUENCY,
         "updated": datetime.now(timezone.utc).isoformat(),
+        "updated_est": datetime.now(EST).strftime("%Y-%m-%d %I:%M %p EST"),
         "dominant_regime": dominant_regime,
         "dominant_regime_confidence": round(dominant_conf, 4),
         "active_picks": active,

@@ -13,6 +13,7 @@ from typing import Optional
 from . import cost_model
 
 
+EST = timezone(timedelta(hours=-5))
 TRAIL_ACTIVATE_PCT = 0.03   # activate trailing after +3%
 TRAIL_STOP_PCT = 0.05       # trail 5% from high-water mark
 MAX_HOLD_HOURS = {
@@ -73,6 +74,7 @@ def validate_picks(
             pick["exit_price"] = current
             pick["exit_reason"] = "expiry"
             pick["closed_at"] = now.isoformat()
+            pick["closed_at_est"] = now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST")
             _record_pnl(pick)
             newly_closed.append(pick)
             continue
@@ -83,6 +85,7 @@ def validate_picks(
             pick["exit_price"] = sl
             pick["exit_reason"] = "stop_loss"
             pick["closed_at"] = now.isoformat()
+            pick["closed_at_est"] = now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST")
             _record_pnl(pick)
             newly_closed.append(pick)
             continue
@@ -93,6 +96,7 @@ def validate_picks(
             pick["exit_price"] = tp
             pick["exit_reason"] = "take_profit"
             pick["closed_at"] = now.isoformat()
+            pick["closed_at_est"] = now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST")
             _record_pnl(pick)
             newly_closed.append(pick)
             continue
@@ -106,6 +110,7 @@ def validate_picks(
                     pick["exit_price"] = trail_level
                     pick["exit_reason"] = "trailing_stop"
                     pick["closed_at"] = now.isoformat()
+                    pick["closed_at_est"] = now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST")
                     _record_pnl(pick)
                     newly_closed.append(pick)
                     continue
@@ -117,6 +122,7 @@ def validate_picks(
                     pick["exit_price"] = trail_level
                     pick["exit_reason"] = "trailing_stop"
                     pick["closed_at"] = now.isoformat()
+                    pick["closed_at_est"] = now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST")
                     _record_pnl(pick)
                     newly_closed.append(pick)
                     continue

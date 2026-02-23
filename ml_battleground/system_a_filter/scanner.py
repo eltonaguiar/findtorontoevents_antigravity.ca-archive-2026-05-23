@@ -7,7 +7,7 @@ import os
 import sys
 import json
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -27,6 +27,8 @@ SYSTEM_NAME = "system_a_filter"
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 FILTER_THRESHOLD = 0.55  # minimum ML score to take a signal
 VERSION = "1.0.0"
+EST = timezone(timedelta(hours=-5))
+SCAN_FREQUENCY = "Every 30 minutes"
 
 
 def scan():
@@ -128,6 +130,14 @@ def scan():
                     "version": VERSION,
                     "fear_greed": fear_greed,
                     "funding_rate": funding_rates.get(pair, 0.0),
+                    "timestamp_est": now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST"),
+                    "pick_reason": (
+                        f"{sig.get('strategy', '?')} signal on {sig.get('timeframe', '1h')} "
+                        f"| {sig.get('reason', '')} "
+                        f"| ML filter score {ml_score:.2f} (threshold {FILTER_THRESHOLD}) "
+                        f"| R:R {rr:.1f} | TP/SL via {tp_sl_method} "
+                        f"| F&G={fear_greed} | Funding={funding_rates.get(pair, 0.0):.4f}"
+                    ),
                 })
 
                 new_signals.append(sig)
@@ -186,7 +196,9 @@ def _write_dashboard_data(active: list, closed: list, stats: dict):
     dashboard_data = {
         "system": "The Filter",
         "version": VERSION,
+        "scan_frequency": SCAN_FREQUENCY,
         "updated": datetime.now(timezone.utc).isoformat(),
+        "updated_est": datetime.now(EST).strftime("%Y-%m-%d %I:%M %p EST"),
         "active_picks": active,
         "stats": {k: v for k, v in stats.items() if k != "equity_curve"},
         "equity_curve": stats.get("equity_curve", []),
