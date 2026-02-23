@@ -50,10 +50,20 @@ MODEL_DIR = os.path.join(os.path.dirname(__file__), "models")
 MODEL_PATH = os.path.join(MODEL_DIR, "gru_attention.pt")
 SCALER_PATH = os.path.join(MODEL_DIR, "feature_scaler.joblib")
 
+# Load architecture config if present (set by bootstrap training)
+def _load_arch_config():
+    cfg_path = os.path.join(MODEL_DIR, "arch_config.json")
+    if os.path.exists(cfg_path):
+        with open(cfg_path) as f:
+            return json.load(f)
+    return {}
+
+_ARCH_CFG = _load_arch_config()
+
 # Thresholds
 ENTRY_THRESHOLD = 0.65      # minimum entry probability
 MIN_RR = 1.5                # minimum risk-reward ratio
-SEQ_LEN = 200               # sequence length for model input
+SEQ_LEN = _ARCH_CFG.get("seq_len", 200)  # sequence length for model input
 NUM_FEATURES = 16
 
 
@@ -96,14 +106,14 @@ def load_model():
         scaler_15m = SimpleScaler(scaler_data["scaler_15m_mean"], scaler_data["scaler_15m_std"])
         scaler_1h = SimpleScaler(scaler_data["scaler_1h_mean"], scaler_data["scaler_1h_std"])
 
-        # Load model
+        # Load model (use arch_config.json if present for bootstrap-trained models)
         device = "cuda" if torch.cuda.is_available() else "cpu"
         model = GRUAttentionModel(
             input_size=NUM_FEATURES,
-            hidden_size=128,
-            num_layers=2,
-            n_heads=4,
-            dropout=0.3,
+            hidden_size=_ARCH_CFG.get("hidden_size", 128),
+            num_layers=_ARCH_CFG.get("num_layers", 2),
+            n_heads=_ARCH_CFG.get("n_heads", 4),
+            dropout=_ARCH_CFG.get("dropout", 0.3),
         )
         model.load_state_dict(torch.load(MODEL_PATH, map_location=device, weights_only=True))
         model.to(device)
