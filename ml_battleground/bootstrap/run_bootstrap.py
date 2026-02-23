@@ -121,8 +121,8 @@ def train_system_a(data_1h):
 
     for pair in A_PAIRS:
         df = data_1h.get(pair)
-        if df is None or len(df) < 250 + A_MAX_HORIZON:
-            print(f"  [A] {pair}: skipped (insufficient data)")
+        if df is None or len(df) < 215 + A_MAX_HORIZON:
+            print(f"  [A] {pair}: skipped (insufficient data, {len(df) if df is not None else 0} bars)")
             continue
 
         sr_cache = {}
@@ -130,7 +130,7 @@ def train_system_a(data_1h):
         windows_checked = 0
         raw_signals_total = 0
 
-        for end_idx in range(250, len(df) - A_MAX_HORIZON, A_STRIDE):
+        for end_idx in range(215, len(df) - A_MAX_HORIZON, A_STRIDE):
             slice_df = df.iloc[:end_idx]
             future_df = df.iloc[end_idx:end_idx + A_MAX_HORIZON]
             windows_checked += 1

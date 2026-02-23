@@ -48,8 +48,12 @@ def compute_filter_features(
     btc_return_1h: float = 0.0,
 ) -> np.ndarray:
     """Compute feature vector for the ML filter."""
-    from ..shared import indicators as ind
-    from ..shared.sr_engine import nearest_support, nearest_resistance
+    try:
+        from ..shared import indicators as ind
+        from ..shared.sr_engine import nearest_support, nearest_resistance
+    except (ImportError, ValueError):
+        from shared import indicators as ind
+        from shared.sr_engine import nearest_support, nearest_resistance
 
     price = signal["entry_price"]
     close = df["Close"]
