@@ -2,7 +2,7 @@ name: "Crypto ML Edge — GSD Scanner"
 
 on:
   schedule:
-    - cron: "0 */4 * * *"  # Every 4 hours (PIPE-03)
+    - cron: "*/30 * * * *"  # Every 30 minutes (PIPE-03)
   workflow_dispatch:        # Manual trigger
   push:
     paths:
@@ -28,8 +28,22 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install --upgrade pip
-          pip install pandas numpy requests lightgbm scikit-learn joblib shap optuna
+          pip install --upgrade pip && pip install pandas numpy requests lightgbm scikit-learn joblib shap optuna yfinance
+
+      - name: Run Quick Scanner (Proven Strategies)
+        env:
+          PYTHONPATH: .
+        continue-on-error: true
+        run: |
+          echo "GSD Quick Engine — Scanning proven strategies..."
+          python -c "
+          from crypto_ml_edge.quick_scanner import quick_scan
+          data = quick_scan()
+          qe = data.get('quick_engine', {})
+          print(f'Quick scan: {sum(qe.get(\"strategy_counts\", {}).values())} new picks')
+          print(f'Strategies: {qe.get(\"strategy_counts\", {})}')
+          print(f'Scan time: {qe.get(\"last_scan_est\", \"?\")}')
+          "
 
       - name: Run Edge Engine Scanner
         env:
@@ -71,8 +85,15 @@ jobs:
         continue-on-error: true
         run: |
           python -c "
+          import json
           from crypto_ml_edge.discord_notify import send_scan_notification
-          send_scan_notification()
+          try:
+              with open('crypto_ml_edge/data/active_picks.json') as f:
+                  data = json.load(f)
+          except FileNotFoundError:
+              data = {'picks': [], 'performance': {}}
+          n_strats = data.get('quick_engine', {}).get('strategies_active', 0)
+          send_scan_notification(data, n_models=n_strats)
           "
 
       - name: Commit updated picks
@@ -94,6 +115,10 @@ jobs:
 
       - name: Pull latest picks
         run: git pull origin main || true
+
+      - name: Copy picks data to dashboard
+        run: |
+          cp crypto_ml_edge/data/active_picks.json crypto_ml_edge/dashboard/active_picks.json 2>/dev/null || echo "No picks file yet"
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4

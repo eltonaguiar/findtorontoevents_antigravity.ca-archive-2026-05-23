@@ -69,15 +69,30 @@ def _get_embed_color(performance: dict) -> int:
 
 def _format_pick_line(pick: dict) -> str:
     """Format a single pick as a compact one-liner for Discord."""
-    pair = pick.get("pair", "???")
+    pair = pick.get("symbol_display") or pick.get("pair", "???")
     tf = pick.get("timeframe", "?")
     direction = pick.get("direction", "?")
     conf = pick.get("confidence", 0)
     size = pick.get("position_size_usd", 0)
     rr = pick.get("risk_reward_ratio", 0)
+    tier = pick.get("tier", "")
 
     arrow = "LONG" if direction == "long" else "SHORT"
-    return f"`{pair}` {tf} **{arrow}** | Conf: {conf:.1%} | Size: ${size:.0f} | RR: {rr:.1f}"
+    tier_emoji = {"HIGH": "\U0001f7e2", "MEDIUM": "\U0001f7e1", "WATCH": "\u26aa"}.get(tier, "")
+
+    # Strategy info from audit trail
+    audit = pick.get("audit", {})
+    strategy = audit.get("strategy_name", pick.get("source", "edge"))
+    reasons = audit.get("reasons", [])
+    first_reason = reasons[0][:80] if reasons else ""
+
+    line = f"{tier_emoji} `{pair}` {tf} **{arrow}** | Conf: {conf:.1%} | Size: ${size:.0f} | RR: {rr:.1f}"
+    if strategy:
+        line += f"\n> *{strategy}*"
+    if first_reason:
+        line += f" -- {first_reason}"
+
+    return line
 
 
 def _build_honest_assessment(performance: dict, n_models: int) -> str:
@@ -243,19 +258,24 @@ def send_scan_notification(
         "inline": False,
     })
 
+    # Dashboard URL (GitHub Pages deployment)
+    dashboard_url = "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/edge/"
+
     # Build embed
     embed = {
         "title": f"GSD Crypto ML Edge -- Scanner Report",
+        "url": dashboard_url,
         "description": (
             f"Scan completed at {now_str}\n"
             f"**{len(active_picks)}** active picks | "
-            f"**{total}** total closed"
+            f"**{total}** total closed\n"
+            f"[View Dashboard]({dashboard_url})"
         ),
         "color": color,
         "fields": fields,
         "footer": {
             "text": (
-                "GSD Crypto ML Edge Engine | Research-driven, DSR-gated | "
+                "GSD Crypto ML Edge Engine | Quick Engine + Research-driven | "
                 "Not financial advice"
             ),
         },
