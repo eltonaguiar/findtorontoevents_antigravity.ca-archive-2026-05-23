@@ -39,7 +39,7 @@ Academic References:
 
 import numpy as np
 import pandas as pd
-from typing import Optional, Tuple
+from typing import Dict, Optional, Tuple
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -692,6 +692,105 @@ def validate_v2_features():
     print("ALL FEATURE ENGINE V2 TESTS PASSED")
     print(f"{'=' * 60}")
     return True
+
+
+def build_advanced_volatility_features(df: pd.DataFrame) -> Dict[str, pd.Series]:
+    """
+    Advanced volatility estimators — better than realized vol for OHLC data.
+    These are FREE features from existing data (no new API needed).
+
+    References:
+    - Parkinson (1980): uses high-low range, 5x more efficient than close-close
+    - Garman-Klass (1980): uses OHLC, most efficient for non-drift case
+    - Rogers-Satchell (1991): drift-independent OHLC estimator
+    - Yang-Zhang (2000): combines overnight + OHLC, handles gaps
+    """
+    features = {}
+    h = np.log(df["high"])
+    l = np.log(df["low"])
+    c = np.log(df["close"])
+    o = np.log(df["open"])
+
+    # Parkinson volatility (1980) — 5x more efficient than close-close
+    parkinson_var = (1 / (4 * np.log(2))) * ((h - l) ** 2)
+    features["parkinson_vol_20"] = np.sqrt(parkinson_var.rolling(20).mean()) * np.sqrt(252)
+    features["parkinson_vol_5"] = np.sqrt(parkinson_var.rolling(5).mean()) * np.sqrt(252)
+
+    # Garman-Klass volatility (1980) — most efficient OHLC estimator
+    gk_var = 0.5 * (h - l) ** 2 - (2 * np.log(2) - 1) * (c - o) ** 2
+    features["garman_klass_vol_20"] = np.sqrt(gk_var.rolling(20).mean().clip(lower=0)) * np.sqrt(252)
+
+    # Rogers-Satchell volatility (1991) — handles drift
+    rs_var = (h - c) * (h - o) + (l - c) * (l - o)
+    features["rogers_satchell_vol_20"] = np.sqrt(rs_var.rolling(20).mean().clip(lower=0)) * np.sqrt(252)
+
+    # Yang-Zhang volatility (2000) — handles overnight gaps
+    overnight_var = (o - c.shift(1)) ** 2
+    open_close_var = (c - o) ** 2
+    alpha = 1.34 / (1 + 20 / (20 + 1))
+    yz_var = overnight_var.rolling(20).mean() + alpha * open_close_var.rolling(20).mean() + (1 - alpha) * rs_var.rolling(20).mean()
+    features["yang_zhang_vol_20"] = np.sqrt(yz_var.clip(lower=0)) * np.sqrt(252)
+
+    # Vol-of-vol (VVOL) — volatility clustering indicator
+    rv_20 = c.diff().rolling(20).std() * np.sqrt(252)
+    features["vol_of_vol_20"] = rv_20.rolling(20).std()
+
+    # Vol term structure: short-term vs long-term vol ratio
+    rv_5 = c.diff().rolling(5).std() * np.sqrt(252)
+    rv_60 = c.diff().rolling(60).std() * np.sqrt(252)
+    features["vol_term_structure"] = rv_5 / rv_60.replace(0, np.nan)
+
+    # Intrabar volatility ratio: Parkinson / realized — detects jumps
+    realized_var_20 = c.diff() ** 2
+    features["jump_detector"] = parkinson_var.rolling(20).mean() / realized_var_20.rolling(20).mean().replace(0, np.nan)
+
+    return features
+
+
+def build_multi_horizon_targets(close: pd.Series, high: pd.Series = None,
+                                 low: pd.Series = None) -> Dict[str, pd.Series]:
+    """
+    Multi-horizon forward return targets for richer signal extraction.
+    Instead of just binary TP/SL, provide magnitude + time information.
+
+    Returns dict of target series (each should be used independently).
+    """
+    targets = {}
+
+    # Forward returns at multiple horizons
+    for h in [1, 4, 12, 24]:
+        targets[f"fwd_return_{h}bar"] = close.pct_change(h).shift(-h)
+
+    # Directional magnitude: 5-class target
+    # 0=strong down (<-2%), 1=mild down (-2% to 0), 2=flat (0),
+    # 3=mild up (0 to +2%), 4=strong up (>+2%)
+    fwd_12 = close.pct_change(12).shift(-12)
+    targets["direction_5class_12bar"] = pd.cut(fwd_12,
+        bins=[-np.inf, -0.02, 0, 0.02, np.inf],
+        labels=[0, 1, 2, 3]).astype(float)
+
+    # Max adverse excursion (MAE) — how far against you before TP
+    if high is not None and low is not None:
+        for h in [12, 24]:
+            rolling_low = low.rolling(h).min().shift(-h)
+            targets[f"mae_{h}bar"] = (rolling_low - close) / close
+
+            rolling_high = high.rolling(h).max().shift(-h)
+            targets[f"mfe_{h}bar"] = (rolling_high - close) / close
+
+    # Time to target: how many bars until +2% reached (capped at horizon)
+    horizon = 24
+    time_to_tp = pd.Series(np.full(len(close), horizon, dtype=float), index=close.index)
+    for i in range(len(close) - horizon):
+        entry = close.iloc[i]
+        for j in range(1, horizon + 1):
+            if i + j < len(close):
+                if (close.iloc[i + j] - entry) / entry >= 0.02:
+                    time_to_tp.iloc[i] = j
+                    break
+    targets["time_to_tp_24bar"] = time_to_tp
+
+    return targets
 
 
 if __name__ == "__main__":

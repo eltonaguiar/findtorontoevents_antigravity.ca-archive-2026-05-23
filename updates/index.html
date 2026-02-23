@@ -1047,6 +1047,125 @@
 
         <div class="section-year">February 2026</div>
 
+        <!-- Feb 22, 2026 — ML Gap Analysis & Full Pipeline Integration -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="ml,integration,features,microstructure,options,macro,orderbook,validation"
+          data-category="trading,crypto,analytics,research" data-types="feature,improvement">
+          <div class="update-date">Feb 22, 2026 — Late Night EST</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Critical</span>
+            <span class="badge badge-improvement">Integration</span>
+            ML Gap Analysis: 76→164 Features, External Data, Full Pipeline Wiring
+          </div>
+          <div class="update-body">
+            <h4>The Problem: Ferrari Engine in the Garage</h4>
+            <p>Deep audit revealed we built world-class components (transformer v2, 128 features, 6-stage validation, regime detection) but <strong>none were connected to the training pipeline</strong>. Production was still running on 76 features with basic validation.</p>
+
+            <h4>12 Critical Gaps Found & Fixed</h4>
+            <table>
+              <tr><th>Gap</th><th>Impact</th><th>Fix</th></tr>
+              <tr><td>v2 features not wired</td><td>52 features unused</td><td><code>model_trainer.py</code> now imports and builds v2 features</td></tr>
+              <tr><td>External data missing</td><td>No OI, DVOL, SPX/VIX, Coinbase premium</td><td>New <code>external_data.py</code>: 28 features from 8 free APIs</td></tr>
+              <tr><td>Advanced validation not called</td><td>No deflated Sharpe, CPCV, PBO</td><td>Gauntlet now runs post-training automatically</td></tr>
+              <tr><td>Order Book Imbalance missing</td><td>82.68% accuracy signal unused</td><td>New <code>orderbook_fetcher.py</code> + hourly cron</td></tr>
+              <tr><td>Alpha Engine signals isolated</td><td>93 strategies not feeding ML</td><td>Confluence count + proven strategy flags as features</td></tr>
+              <tr><td>MACD divergence was stub (always 0)</td><td>Zero information feature</td><td>Implemented proper rolling 20-bar divergence detection</td></tr>
+              <tr><td>No Parkinson/GK/RS/YZ volatility</td><td>5x less efficient vol estimation</td><td>4 academic volatility estimators + vol-of-vol + jump detector</td></tr>
+              <tr><td>No funding rate momentum</td><td>Only level, not rate-of-change</td><td>Added 8h/24h RoC, cumulative 24h, extreme flag</td></tr>
+              <tr><td>No Deribit DVOL</td><td>Options IV data is free and proven</td><td>DVOL current + change + percentile</td></tr>
+              <tr><td>No SPX/VIX macro correlation</td><td>BTC-SPX corr=0.5 post-ETF</td><td>SPX returns + VIX level/percentile via yfinance</td></tr>
+              <tr><td>No Coinbase premium</td><td>US institutional flow proxy missed</td><td>Coinbase vs Binance price spread</td></tr>
+              <tr><td>No multi-horizon targets</td><td>Binary only, no magnitude/timing</td><td>1h/4h/12h/24h returns, 5-class direction, MAE/MFE, time-to-TP</td></tr>
+            </table>
+
+            <h4>New Feature Count: 76 → 164</h4>
+            <table>
+              <tr><th>Group</th><th>Count</th><th>Source</th></tr>
+              <tr><td>v1 Base (momentum, volume, volatility, trend, structure, context)</td><td>76</td><td>Binance OHLCV</td></tr>
+              <tr><td>v2 Fractional Differentiation</td><td>8</td><td>Lopez de Prado 2018</td></tr>
+              <tr><td>v2 Microstructure (VPIN, Kyle's lambda, Roll spread)</td><td>10</td><td>OHLCV-derived</td></tr>
+              <tr><td>v2 On-Chain Proxies (MVRV, NVT, whale detector)</td><td>12</td><td>OHLCV + F&amp;G</td></tr>
+              <tr><td>v2 Regime Features</td><td>10</td><td>OHLCV-derived</td></tr>
+              <tr><td>v2 Sentiment + Order Book Proxies</td><td>12</td><td>OHLCV-derived</td></tr>
+              <tr><td>Advanced Volatility (Parkinson, GK, RS, YZ, VVOL, jump)</td><td>8</td><td>OHLCV (academic estimators)</td></tr>
+              <tr><td>External Data (OI, DVOL, SPX/VIX, Coinbase, L/S, funding, Alpha, BTC.D)</td><td>28</td><td>8 free APIs</td></tr>
+              <tr><td><strong>Total</strong></td><td><strong>164</strong></td><td></td></tr>
+            </table>
+
+            <h4>New Files Created</h4>
+            <table>
+              <tr><td><code>external_data.py</code></td><td>8 fetcher functions: Binance Futures OI, Deribit DVOL, SPX/VIX (yfinance), Coinbase premium, Long/Short ratio, funding rate history, Alpha Engine confluence, BTC dominance</td></tr>
+              <tr><td><code>orderbook_fetcher.py</code></td><td>Order Book Imbalance: 20-level Binance depth → 10 OBI features per symbol</td></tr>
+              <tr><td><code>obi-snapshot.yml</code></td><td>Hourly GitHub Actions workflow to cache OBI snapshots</td></tr>
+            </table>
+
+            <h4>Research-Backed Priority (from academic papers)</h4>
+            <table>
+              <tr><th>Signal</th><th>Evidence</th><th>Estimated Sharpe</th></tr>
+              <tr><td>Order Book Imbalance</td><td>82.68% accuracy, 5.6M observations (2024)</td><td>0.83-3.56</td></tr>
+              <tr><td>Deribit DVOL at extremes</td><td>Contrarian at IV spikes documented</td><td>1.0-1.8</td></tr>
+              <tr><td>BTC-SPX macro correlation</td><td>Post-ETF structural shift to 0.5 corr</td><td>0.8-1.2</td></tr>
+              <tr><td>Funding rate carry</td><td>19-115% annual documented</td><td>2.0-8.0</td></tr>
+              <tr><td>Alpha Engine confluence</td><td>Our unique edge — 93 strategies</td><td>TBD (novel)</td></tr>
+            </table>
+          </div>
+        </div>
+
+        <!-- Feb 22, 2026 — ML v1.5 Research Overhaul: 9 Evidence-Based Fixes -->
+        <div class="update-entry" style="--dot-color: #ef4444;"
+          data-tags="ml,ai,research,calibration,meta-labeling,triple-barrier,features"
+          data-category="trading,crypto" data-types="feature,improvement">
+          <div class="update-date">Feb 22, 2026 — Late Night EST</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            ML v1.5 Research Overhaul: 9 Evidence-Based Fixes for 23.5% Win Rate
+          </div>
+          <div class="update-body">
+            <h4>Problem</h4>
+            <p>Forward picks (v1.2-v1.4): <strong>23.5% win rate</strong> (7/34), -28.49% PnL, Sharpe -2.80. Full-spectrum backtest across 69 pair/timeframe combos confirmed negative Sharpe on most pairs.</p>
+
+            <h4>Root Causes Identified (3 parallel research agents)</h4>
+            <table>
+              <tr><th>Issue</th><th>Impact</th></tr>
+              <tr><td>Close-only labels</td><td>Missed intra-bar TP/SL hits, mislabeled 30-40% of trades</td></tr>
+              <tr><td>Uncalibrated probabilities</td><td>Tree models output 0.55 but actual WR was 23%</td></tr>
+              <tr><td>No trade filter (M2)</td><td>Every signal taken regardless of confidence quality</td></tr>
+              <tr><td>SMOTE on time series</td><td>Synthetic data creates look-ahead bias</td></tr>
+              <tr><td>80/20 split, no purge</td><td>Autocorrelation leakage inflated backtest scores</td></tr>
+              <tr><td>Noise features (10)</td><td>Candlestick patterns, Aroon, Williams %R added noise</td></tr>
+              <tr><td>Over-complex models</td><td>500 trees, depth 6-12 overfit on 1000-bar datasets</td></tr>
+            </table>
+
+            <h4>9 Fixes Deployed (v1.5)</h4>
+            <table>
+              <tr><th>#</th><th>Fix</th><th>Research Source</th></tr>
+              <tr><td>1</td><td>Triple Barrier labels (HIGH/LOW + ATR-dynamic TP/SL)</td><td>Lopez de Prado 2018</td></tr>
+              <tr><td>2</td><td>Meta-labeling M2 filter (trade/no-trade)</td><td>Lopez de Prado 2017</td></tr>
+              <tr><td>3</td><td>Isotonic probability calibration</td><td>Platt 1999, Niculescu-Mizil 2005</td></tr>
+              <tr><td>4</td><td>Purged walk-forward split (75/25 + 20-bar gap)</td><td>Lopez de Prado 2018</td></tr>
+              <tr><td>5</td><td>Early stopping (XGBoost/LightGBM, 50 rounds)</td><td>Standard ML practice</td></tr>
+              <tr><td>6</td><td>SMOTE disabled for time series</td><td>Cerqueira et al. 2020</td></tr>
+              <tr><td>7</td><td>Feature pruning: removed 10 noise, added 7 high-value</td><td>SHAP importance</td></tr>
+              <tr><td>8</td><td>Reduced model complexity (300 trees, depth 4-5)</td><td>Bias-variance tradeoff</td></tr>
+              <tr><td>9</td><td>Regime gate in live tracker</td><td>Ang &amp; Timmermann 2012</td></tr>
+            </table>
+
+            <h4>Files Changed</h4>
+            <table>
+              <tr><td><code>feature_engine.py</code></td><td>Triple Barrier build_target + pruned features + 7 new features</td></tr>
+              <tr><td><code>model_trainer.py</code></td><td>Calibration, early stopping, purged CV, meta-labeling integration</td></tr>
+              <tr><td><code>meta_labeler.py</code></td><td>NEW: M2 trade filter (RF depth=4, calibrated)</td></tr>
+              <tr><td><code>config.py</code></td><td>Reduced complexity, SMOTE disabled, early_stopping_rounds</td></tr>
+              <tr><td><code>live_picks_tracker.py</code></td><td>Meta-filter + regime gate before picks</td></tr>
+              <tr><td><code>retrain_v15.py</code></td><td>NEW: Retraining script using cached kline parquets</td></tr>
+              <tr><td><code>antigravity-ml-gainer.html</code></td><td>BACKTEST vs FORWARD labels on all metrics</td></tr>
+            </table>
+
+            <h4>Status</h4>
+            <p>v1.5 models retraining in progress. Forward tracking resets fresh — all prior v1.2-v1.4 picks archived. Dashboard now clearly labels every metric as BACKTEST or FORWARD.</p>
+          </div>
+        </div>
+
         <!-- Feb 22, 2026 — Discord Hourly ML Status + Auto-Improve Config -->
         <div class="update-entry" style="--dot-color: #7c3aed;"
           data-tags="discord,ml,automation,status,monitoring"

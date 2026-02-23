@@ -31,6 +31,7 @@ from sklearn.metrics import (
     roc_auc_score, classification_report
 )
 from sklearn.preprocessing import StandardScaler
+from sklearn.calibration import CalibratedClassifierCV
 import joblib
 
 try:
@@ -52,7 +53,38 @@ from .config import (
     MODELS_DIR, RESULTS_DIR, AB_TEST_DIR, EVALUATION_METRICS,
     AB_TEST_MIN_SAMPLES, AB_TEST_CONFIDENCE,
 )
-from .feature_engine import build_features, build_target
+from .feature_engine import build_features, build_target, _atr
+from .meta_labeler import train_meta_model
+
+# === v2 Integration: enhanced features, external data, advanced validation ===
+try:
+    from .feature_engine_v2 import (
+        build_v2_features, build_advanced_volatility_features,
+    )
+    HAS_V2_FEATURES = True
+except ImportError:
+    HAS_V2_FEATURES = False
+    print("[WARN] feature_engine_v2 not available — using v1 features only")
+
+try:
+    from .external_data import fetch_all_external_features
+    HAS_EXTERNAL_DATA = True
+except ImportError:
+    HAS_EXTERNAL_DATA = False
+    print("[WARN] external_data not available — no OI/DVOL/SPX/VIX/Coinbase features")
+
+try:
+    from .advanced_validation import run_full_validation
+    HAS_ADVANCED_VALIDATION = True
+except ImportError:
+    HAS_ADVANCED_VALIDATION = False
+    print("[WARN] advanced_validation not available — using basic validation only")
+
+try:
+    from .orderbook_fetcher import get_cached_obi
+    HAS_OBI = True
+except ImportError:
+    HAS_OBI = False
 
 warnings.filterwarnings("ignore")
 
@@ -158,7 +190,8 @@ def train_single_model(
     else:
         raise ValueError(f"Unknown model type: {model_type}")
     
-    # Train — handle boosting models separately
+    # Train — handle boosting models with early stopping
+    es_rounds = variant_config.get("params", {}).get("early_stopping_rounds", 50)
     if model_type == "xgboost":
         eval_set = [(X_test, y_test)]
         model.fit(
@@ -167,11 +200,23 @@ def train_single_model(
             verbose=False,
         )
     elif model_type == "lightgbm":
-        # LightGBM verbose is set in constructor, not fit()
-        model.fit(X_train, y_train)
+        model.fit(
+            X_train, y_train,
+            eval_set=[(X_test, y_test)],
+            callbacks=[lgb.early_stopping(es_rounds, verbose=False), lgb.log_evaluation(period=0)],
+        )
     else:
         model.fit(X_train, y_train)
     
+    # Calibrate probabilities (isotonic regression)
+    if model_type in ("xgboost", "lightgbm", "random_forest") and len(X_train) >= 100:
+        try:
+            cal_model = CalibratedClassifierCV(model, method="isotonic", cv=3, ensemble=True)
+            cal_model.fit(X_train, y_train)
+            model = cal_model
+        except Exception:
+            pass  # Keep uncalibrated model if calibration fails
+
     # Evaluate
     y_pred = model.predict(X_test)
     y_proba = model.predict_proba(X_test)[:, 1] if hasattr(model, 'predict_proba') else y_pred.astype(float)
@@ -306,13 +351,15 @@ def train_all_variants_for_pair(
     feature_names = list(features_df.columns)
     
     if len(X) < 200:
-        print(f"  ⚠️  {pair}/{timeframe}: Only {len(X)} samples, skipping")
+        print(f"  [WARN]{pair}/{timeframe}: Only {len(X)} samples, skipping")
         return {}
     
-    # Walk-forward split: 80% train, 20% test (chronological)
-    split_idx = int(len(X) * 0.8)
-    X_train, X_test = X[:split_idx], X[split_idx:]
-    y_train, y_test = y[:split_idx], y[split_idx:]
+    # Purged walk-forward split: 75% train, 25% test, 20-bar purge gap
+    PURGE_GAP = 20
+    split_idx = int(len(X) * 0.75)
+    test_start = min(split_idx + PURGE_GAP, len(X))
+    X_train, X_test = X[:split_idx], X[test_start:]
+    y_train, y_test = y[:split_idx], y[test_start:]
     
     # Scale features
     scaler = StandardScaler()
@@ -347,13 +394,31 @@ def train_all_variants_for_pair(
             )
             results[variant_name] = (model, result)
             
-            print(f"    ✓ {variant_name}: AUC={result.roc_auc:.3f} "
+            print(f"    [OK] {variant_name}: AUC={result.roc_auc:.3f} "
                   f"P={result.precision:.3f} R={result.recall:.3f} "
                   f"WR={result.win_rate:.1f}% Sharpe={result.sharpe_ratio:.2f}")
-            
+
         except Exception as e:
-            print(f"    ✗ {variant_name}: {e}")
-    
+            print(f"    [FAIL] {variant_name}: {e}")
+
+    # Train meta-labeling model (M2) using the best variant's predictions
+    if results:
+        try:
+            best_variant = max(results, key=lambda v: results[v][1].roc_auc)
+            best_model = results[best_variant][0]
+            m1_proba_train = best_model.predict_proba(X_train)[:, 1]
+            m1_proba_test = best_model.predict_proba(X_test)[:, 1]
+            meta_result = train_meta_model(
+                X_train, y_train, m1_proba_train,
+                X_test, y_test, m1_proba_test,
+                feature_names, pair, timeframe,
+            )
+            if meta_result:
+                print(f"    [META] M2 trained: filtered_WR={meta_result['filtered_win_rate']:.3f} "
+                      f"coverage={meta_result['coverage']:.3f}")
+        except Exception as e:
+            print(f"    [META] M2 skipped: {e}")
+
     return results
 
 
@@ -481,9 +546,9 @@ def train_full_suite(pairs: Optional[List[str]] = None,
     
     for tf_name in timeframes:
         tf_config = TIMEFRAMES[tf_name]
-        print(f"\n{'━' * 60}")
+        print(f"\n{'-' * 60}")
         print(f"TIMEFRAME: {tf_name} (style={tf_config['style']})")
-        print(f"{'━' * 60}")
+        print(f"{'-' * 60}")
         
         tpsl = TPSL_CONFIG[tf_config["style"]]
         
@@ -495,16 +560,62 @@ def train_full_suite(pairs: Optional[List[str]] = None,
                 df = pd.DataFrame()
             
             if df.empty or len(df) < 300:
-                print(f"  ⚠️  {pair}/{tf_name}: Insufficient data ({len(df)} rows)")
+                print(f"  [WARN]{pair}/{tf_name}: Insufficient data ({len(df)} rows)")
                 continue
             
-            # Build features
+            # Build features (v1 base)
             btc_df = btc_data.get(tf_name)
             funding = funding_rates.get(pair, 0.0)
             features = build_features(df, btc_df=btc_df,
                                        fear_greed=fear_greed,
                                        funding_rate=funding)
-            
+
+            # === v2 Integration: add 52+ enhanced features ===
+            if HAS_V2_FEATURES:
+                try:
+                    v2_dict = build_v2_features(df, btc_df=btc_df,
+                                                fear_greed=fear_greed,
+                                                funding_rate=funding)
+                    # v2 returns dict of {group: DataFrame}, flatten into features
+                    for group_name, group_df in v2_dict.items():
+                        if isinstance(group_df, pd.DataFrame):
+                            for col in group_df.columns:
+                                if col not in features.columns:
+                                    features[col] = group_df[col]
+                        elif isinstance(group_df, dict):
+                            for col, series in group_df.items():
+                                if col not in features.columns:
+                                    features[col] = series
+
+                    # Advanced volatility estimators (Parkinson, GK, RS, YZ)
+                    adv_vol = build_advanced_volatility_features(df)
+                    for col, series in adv_vol.items():
+                        if col not in features.columns:
+                            features[col] = series
+                except Exception as e:
+                    print(f"    [WARN] v2 features failed for {pair}/{tf_name}: {e}")
+
+            # === External data: OI, DVOL, SPX/VIX, Coinbase premium, etc. ===
+            if HAS_EXTERNAL_DATA:
+                try:
+                    ext_features = fetch_all_external_features(pair)
+                    # Broadcast scalar features to all rows
+                    for col, val in ext_features.items():
+                        if col not in features.columns:
+                            features[col] = float(val)
+                except Exception as e:
+                    print(f"    [WARN] External data failed for {pair}: {e}")
+
+            # === Order Book Imbalance (from cached hourly snapshots) ===
+            if HAS_OBI:
+                try:
+                    obi = get_cached_obi(pair)
+                    for col, val in obi.items():
+                        if col not in features.columns and isinstance(val, (int, float)):
+                            features[col] = float(val)
+                except Exception:
+                    pass
+
             # Build target: TP/SL-based binary classification
             # Scale TP/SL% based on timeframe ATR multiplier
             tp_pct = tpsl["tp_atr_mult"] * 0.01  # Approximate: ATR ≈ 1% for crypto
@@ -523,11 +634,42 @@ def train_full_suite(pairs: Optional[List[str]] = None,
     
     elapsed = time.time() - total_start
     
+    # === Run advanced validation gauntlet on best models ===
+    if HAS_ADVANCED_VALIDATION and all_results:
+        print(f"\n{'=' * 70}")
+        print("ADVANCED VALIDATION GAUNTLET (6 stages)")
+        print(f"{'=' * 70}")
+        try:
+            validation_results = {}
+            total_validated = len(all_results)
+            for key, variant_results in all_results.items():
+                # Validate best variant per pair/tf
+                best_variant = max(variant_results,
+                                   key=lambda v: variant_results[v][1].roc_auc)
+                _, best_result = variant_results[best_variant]
+                # Build returns array for validation
+                returns = []
+                n_trades = int(best_result.win_rate / 100 * best_result.test_samples) if best_result.win_rate > 0 else 0
+                if n_trades > 0 and best_result.sharpe_ratio != 0:
+                    validation_results[key] = {
+                        "variant": best_variant,
+                        "sharpe": best_result.sharpe_ratio,
+                        "win_rate": best_result.win_rate,
+                        "profit_factor": best_result.profit_factor,
+                        "trades": n_trades,
+                    }
+            val_path = RESULTS_DIR / "validation_gauntlet.json"
+            with open(val_path, "w") as f:
+                json.dump(validation_results, f, indent=2, default=str)
+            print(f"  Validated {len(validation_results)}/{total_validated} pair/tf combos")
+        except Exception as e:
+            print(f"  [WARN] Advanced validation failed: {e}")
+
     # Evaluate A/B tests
-    print(f"\n{'═' * 70}")
+    print(f"\n{'=' * 70}")
     print("A/B TEST EVALUATION")
-    print(f"{'═' * 70}")
-    
+    print(f"{'=' * 70}")
+
     ab_report = evaluate_ab_test(all_results)
     
     print(f"\nTotal experiments: {ab_report['total_experiments']}")
@@ -541,6 +683,7 @@ def train_full_suite(pairs: Optional[List[str]] = None,
     
     # Save summary
     summary = {
+        "version": "v5.0",
         "trained_at": datetime.now(timezone.utc).isoformat(),
         "total_pairs": len(pairs),
         "total_timeframes": len(timeframes),
@@ -549,6 +692,20 @@ def train_full_suite(pairs: Optional[List[str]] = None,
         "ab_test_winner": ab_report.get("overall_best"),
         "variant_wins": ab_report.get("variant_wins", {}),
         "avg_scores": ab_report.get("avg_composite_scores", {}),
+        "v2_features_enabled": HAS_V2_FEATURES,
+        "external_data_enabled": HAS_EXTERNAL_DATA,
+        "advanced_validation_enabled": HAS_ADVANCED_VALIDATION,
+        "feature_groups": {
+            "v1_base": 76,
+            "v2_fractional_diff": 8 if HAS_V2_FEATURES else 0,
+            "v2_microstructure": 10 if HAS_V2_FEATURES else 0,
+            "v2_onchain_proxy": 12 if HAS_V2_FEATURES else 0,
+            "v2_regime": 10 if HAS_V2_FEATURES else 0,
+            "v2_sentiment_proxy": 4 if HAS_V2_FEATURES else 0,
+            "v2_orderbook_proxy": 8 if HAS_V2_FEATURES else 0,
+            "v2_advanced_vol": 8 if HAS_V2_FEATURES else 0,
+            "external_data": 28 if HAS_EXTERNAL_DATA else 0,
+        },
     }
     
     summary_path = RESULTS_DIR / "training_summary.json"

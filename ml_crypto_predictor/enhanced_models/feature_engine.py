@@ -159,7 +159,10 @@ def build_features(df: pd.DataFrame, btc_df: Optional[pd.DataFrame] = None,
     features["macd_hist"] = macd_hist
     features["macd_signal_cross"] = np.sign(macd_line - macd_sig).diff().fillna(0)
     # MACD divergence: price makes new low but MACD makes higher low
-    features["macd_divergence"] = 0.0
+    # Detect over rolling 20-bar windows
+    price_new_low = (c == c.rolling(20).min())
+    macd_higher_low = (macd_hist > macd_hist.rolling(20).min())
+    features["macd_divergence"] = (price_new_low & macd_higher_low).astype(float)
     
     features["roc_5"] = c.pct_change(5) * 100
     features["roc_10"] = c.pct_change(10) * 100
@@ -329,39 +332,47 @@ def build_features(df: pd.DataFrame, btc_df: Optional[pd.DataFrame] = None,
     return features
 
 
-def build_target(close: pd.Series, horizon: int, tp_pct: float = 0.02, sl_pct: float = -0.01) -> pd.Series:
+def build_target(close: pd.Series, horizon: int, tp_pct: float = 0.02, sl_pct: float = -0.01,
+                  high: Optional[pd.Series] = None, low: Optional[pd.Series] = None,
+                  atr: Optional[pd.Series] = None) -> pd.Series:
     """
-    Build binary classification target:
-    1 = price reaches tp_pct within horizon bars BEFORE hitting sl_pct
-    0 = otherwise
-    
-    This is more realistic than simple "price goes up" target because
-    it simulates actual TP/SL order execution.
+    Triple Barrier labeling (v1.5 — Lopez de Prado 2018):
+    Uses HIGH/LOW for realistic intra-bar TP/SL detection.
+    Optionally uses ATR for dynamic per-bar TP/SL levels.
     """
     target = pd.Series(0, index=close.index, dtype=int)
-    
+    h = high if high is not None else close
+    l = low if low is not None else close
+
     for i in range(len(close) - horizon):
         entry_price = close.iloc[i]
-        future_prices = close.iloc[i+1:i+1+horizon]
-        
-        tp_level = entry_price * (1 + tp_pct)
-        sl_level = entry_price * (1 + sl_pct)
-        
-        # Check which hits first
+
+        if atr is not None and not np.isnan(atr.iloc[i]) and atr.iloc[i] > 0:
+            atr_val = atr.iloc[i]
+            tp_level = entry_price + 2.5 * atr_val
+            sl_level = entry_price - 2.0 * atr_val
+        else:
+            tp_level = entry_price * (1 + tp_pct)
+            sl_level = entry_price * (1 + sl_pct)
+
         tp_hit = None
         sl_hit = None
-        
-        for j, price in enumerate(future_prices):
-            if tp_hit is None and price >= tp_level:
+
+        for j in range(1, min(horizon + 1, len(close) - i)):
+            if tp_hit is None and h.iloc[i + j] >= tp_level:
                 tp_hit = j
-            if sl_hit is None and price <= sl_level:
+            if sl_hit is None and l.iloc[i + j] <= sl_level:
                 sl_hit = j
             if tp_hit is not None and sl_hit is not None:
                 break
-        
+
         if tp_hit is not None and (sl_hit is None or tp_hit <= sl_hit):
             target.iloc[i] = 1
-    
+        elif tp_hit is None and sl_hit is None:
+            end_idx = min(i + horizon, len(close) - 1)
+            if close.iloc[end_idx] > entry_price:
+                target.iloc[i] = 1
+
     return target
 
 
