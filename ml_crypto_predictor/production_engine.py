@@ -1311,8 +1311,8 @@ def run_full_pipeline():
             'backtest_validation': p.get('backtest_validation', {})
         } for p in picks],
         'strategy_summary': {
-            'approach': 'Ensemble (RF+GBT) with purged walk-forward + regime detection + adaptive TP/SL',
-            'features': '80+ production features (OHLCV + regime + HTF + F&G)',
+            'approach': 'Ensemble (RF+GBT+XGBoost) with calibration + purged walk-forward + regime detection',
+            'features': '80+ production features (OHLCV + regime + HTF + F&G, corr filtered)',
             'v3_enhancements': [
                 '4-state regime detection (BULL/BEAR/SIDEWAYS/HIGH_VOL)',
                 'Adaptive ATR-based TP/SL per regime',
@@ -1320,7 +1320,11 @@ def run_full_pipeline():
                 'Fear & Greed Index integration',
                 'Purged walk-forward (48-bar gap)',
                 'Correlation guard (max 1 pos/asset, 72h cooldown)',
-                '90-day training window (was 30)'
+                '90-day training window (was 30)',
+                'XGBoost added to ensemble (RF 25% + GBT 35% + XGB 40%)',
+                'Probability calibration (Platt + Isotonic)',
+                'SHAP feature importance (top 20)',
+                'Feature correlation cleanup (r>0.9 dropped)'
             ],
             'risk_reward': '2:1 to 3:1 (regime-adaptive ATR)',
             'holding_period': '24-48 hours',
