@@ -98,44 +98,46 @@ TIMEFRAMES = {
 MODEL_VARIANTS = {
     "A_xgboost": {
         "type": "xgboost",
-        "description": "XGBoost gradient boosting — best for tabular features, trend prediction",
+        "description": "XGBoost gradient boosting — v1.5 reduced complexity",
         "params": {
-            "n_estimators": 500,
-            "max_depth": 6,
-            "learning_rate": 0.01,
+            "n_estimators": 300,
+            "max_depth": 4,
+            "learning_rate": 0.02,
             "subsample": 0.8,
             "colsample_bytree": 0.8,
-            "reg_alpha": 0.1,
-            "reg_lambda": 1.0,
+            "reg_alpha": 0.5,
+            "reg_lambda": 2.0,
             "gamma": 0.1,
-            "min_child_weight": 5,
-            "scale_pos_weight": 5.0,  # Handle class imbalance
+            "min_child_weight": 10,
+            "scale_pos_weight": 5.0,
+            "early_stopping_rounds": 50,
         },
     },
     "B_lightgbm": {
         "type": "lightgbm",
-        "description": "LightGBM — faster training, leaf-wise splits, better on noisy data",
+        "description": "LightGBM — v1.5 reduced complexity",
         "params": {
-            "n_estimators": 500,
-            "max_depth": 7,
-            "learning_rate": 0.01,
-            "num_leaves": 63,
+            "n_estimators": 300,
+            "max_depth": 5,
+            "learning_rate": 0.02,
+            "num_leaves": 31,
             "subsample": 0.8,
             "colsample_bytree": 0.8,
-            "reg_alpha": 0.1,
-            "reg_lambda": 1.0,
+            "reg_alpha": 0.5,
+            "reg_lambda": 2.0,
             "min_child_samples": 20,
             "is_unbalance": True,
+            "early_stopping_rounds": 50,
         },
     },
     "C_random_forest": {
         "type": "random_forest",
-        "description": "Random Forest — diverse trees, robust to noise, less overfitting",
+        "description": "Random Forest — v1.5 reduced complexity",
         "params": {
             "n_estimators": 300,
-            "max_depth": 12,
-            "min_samples_split": 50,
-            "min_samples_leaf": 20,
+            "max_depth": 8,
+            "min_samples_split": 80,
+            "min_samples_leaf": 30,
             "max_features": "sqrt",
             "class_weight": "balanced_subsample",
             "bootstrap": True,
@@ -273,11 +275,12 @@ AB_TEST_CONFIDENCE = 0.95
 
 # V3 model-specific config
 V3_CONFIG = {
-    "smote_target_ratio": 0.4,       # Target minority class ratio after SMOTE
+    "smote_target_ratio": 0.0,       # SMOTE disabled (v1.5)
+    "use_smote": False,              # v1.5: explicitly disabled
     "adaptive_target_min": 0.15,     # Min positive rate for adaptive thresholds
     "adaptive_target_max": 0.30,     # Max positive rate for adaptive thresholds
     "purge_gap": 20,                 # Bars gap between train/test in purged CV
-    "cv_folds": 4,                   # Number of walk-forward CV folds
+    "cv_folds": 5,                   # v1.5: 4->5 folds
     "bootstrap_samples": 1000,       # Bootstrap iterations for significance tests
 }
 
