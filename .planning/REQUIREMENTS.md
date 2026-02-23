@@ -74,6 +74,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **PIPE-02**: Active picks written to JSON file (entry price, TP, SL, confidence, timestamp)
 - [ ] **PIPE-03**: Pipeline runs on configurable schedule (default: every 4 hours)
 - [ ] **PIPE-04**: Automated TP/SL tracking validates picks against real Binance prices
+- [ ] **PIPE-05**: Discord notification on each pipeline run with GSD branding, honest performance assessment (training status, forward win rate, whether system is a "winner" yet)
 
 ### Dashboard
 
