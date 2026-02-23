@@ -1,0 +1,161 @@
+"""
+Train the ML filter for System A.
+Uses walk-forward validation on historical strategy signals.
+Run: python -m ml_battleground.system_a_filter.train_filter
+"""
+import os
+import sys
+import numpy as np
+import pandas as pd
+import joblib
+from datetime import datetime, timezone
+from sklearn.preprocessing import StandardScaler
+from xgboost import XGBClassifier
+from sklearn.model_selection import TimeSeriesSplit
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from shared.data_fetcher import fetch_ohlcv, PAIRS
+from shared.indicators import atr, rsi
+from shared.sr_engine import detect_sr_levels
+from system_a_filter.strategies import run_all_strategies
+from system_a_filter.ml_filter import compute_filter_features, FEATURE_NAMES, MODEL_PATH, SCALER_PATH
+
+
+def build_training_data(
+    pairs: list[str] = None,
+    interval: str = "1h",
+    limit: int = 500,
+    tp_atr_mult: float = 2.5,
+    sl_atr_mult: float = 2.0,
+    max_horizon: int = 48,
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Build labeled dataset from historical strategy signals.
+    Label = 1 if TP hit before SL within horizon, else 0.
+    """
+    pairs = pairs or PAIRS[:10]  # Train on subset for speed
+    all_X = []
+    all_y = []
+
+    data = fetch_ohlcv(pairs, interval, limit)
+
+    for pair, df in data.items():
+        if len(df) < 200:
+            continue
+
+        # Run strategies on historical slices
+        for end_idx in range(250, len(df) - max_horizon, 10):
+            slice_df = df.iloc[:end_idx].copy()
+            future_df = df.iloc[end_idx:end_idx + max_horizon]
+
+            signals = run_all_strategies(slice_df, pair)
+            if not signals:
+                continue
+
+            sr_levels = detect_sr_levels(slice_df)
+            atr_val = atr(slice_df["High"], slice_df["Low"], slice_df["Close"])
+
+            for sig in signals:
+                entry = sig["entry_price"]
+                atr_now = float(atr_val.iloc[-1]) if len(atr_val) > 0 else entry * 0.02
+
+                tp = entry + tp_atr_mult * atr_now
+                sl = entry - sl_atr_mult * atr_now
+
+                # Label via triple barrier on future data
+                label = _triple_barrier_label(future_df, entry, tp, sl, sig.get("signal_type", "BUY"))
+
+                features = compute_filter_features(sig, sr_levels, slice_df)
+                all_X.append(features)
+                all_y.append(label)
+
+    if not all_X:
+        return np.array([]), np.array([])
+
+    return np.array(all_X), np.array(all_y)
+
+
+def _triple_barrier_label(
+    future_df: pd.DataFrame,
+    entry: float,
+    tp: float,
+    sl: float,
+    signal_type: str,
+) -> int:
+    """1 if TP hit first, 0 if SL hit first or neither."""
+    for _, row in future_df.iterrows():
+        if signal_type == "BUY":
+            if row["Low"] <= sl:
+                return 0
+            if row["High"] >= tp:
+                return 1
+        else:
+            if row["High"] >= sl:
+                return 0
+            if row["Low"] <= tp:
+                return 1
+    return 0  # horizon expired
+
+
+def train():
+    """Main training loop."""
+    print("Building training data...")
+    X, y = build_training_data()
+
+    if len(X) < 100:
+        print(f"Insufficient data: {len(X)} samples. Need 100+. Skipping training.")
+        return
+
+    print(f"Training on {len(X)} samples. Positive rate: {y.mean():.1%}")
+
+    # Scale
+    scaler = StandardScaler()
+    X_scaled = scaler.fit_transform(X)
+
+    # Walk-forward CV
+    tscv = TimeSeriesSplit(n_splits=5)
+    scores = []
+
+    for fold, (train_idx, val_idx) in enumerate(tscv.split(X_scaled)):
+        X_train, X_val = X_scaled[train_idx], X_scaled[val_idx]
+        y_train, y_val = y[train_idx], y[val_idx]
+
+        model = XGBClassifier(
+            n_estimators=200,
+            max_depth=4,
+            learning_rate=0.03,
+            subsample=0.8,
+            colsample_bytree=0.8,
+            reg_alpha=0.5,
+            reg_lambda=2.0,
+            scale_pos_weight=max(1, (y_train == 0).sum() / max(1, (y_train == 1).sum())),
+            eval_metric="logloss",
+            random_state=42,
+        )
+        model.fit(X_train, y_train, eval_set=[(X_val, y_val)], verbose=False)
+        score = model.score(X_val, y_val)
+        scores.append(score)
+        print(f"  Fold {fold + 1}: accuracy {score:.3f}")
+
+    print(f"Mean CV accuracy: {np.mean(scores):.3f}")
+
+    # Train final model on all data
+    final_model = XGBClassifier(
+        n_estimators=200, max_depth=4, learning_rate=0.03,
+        subsample=0.8, colsample_bytree=0.8,
+        reg_alpha=0.5, reg_lambda=2.0,
+        scale_pos_weight=max(1, (y == 0).sum() / max(1, (y == 1).sum())),
+        eval_metric="logloss", random_state=42,
+    )
+    final_model.fit(X_scaled, y, verbose=False)
+
+    # Save
+    os.makedirs(os.path.dirname(MODEL_PATH), exist_ok=True)
+    joblib.dump(final_model, MODEL_PATH)
+    joblib.dump(scaler, SCALER_PATH)
+    print(f"Model saved to {MODEL_PATH}")
+
+
+if __name__ == "__main__":
+    train()

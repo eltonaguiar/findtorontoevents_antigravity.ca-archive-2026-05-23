@@ -1,0 +1,538 @@
+"""
+System A: 9 proven strategies for "The Filter".
+Each returns list[dict] of raw signals (TP/SL set by S/R engine in scanner).
+
+Strategies:
+1. supertrend_follow — Supertrend direction flip
+2. connors_rsi2 — RSI(2) < 5 + price > SMA(200)
+3. bollinger_keltner_squeeze — BB inside Keltner ≥3 bars, signal on release
+4. rsi_macd_confluence — RSI crosses 30 from below + MACD hist rising
+5. ema_stack — EMA 9>21>50>200 + pullback to EMA9
+6. volume_climax_reversal — Vol > 5x avg + close in top 30%
+7. swing_failure_pattern — Wick below swing low + close above
+8. ornstein_uhlenbeck — Mean-reversion when deviation > 1.5σ
+9. narrative_sniper — CryptoGodJohn-inspired: volume acceleration + trending + sector momentum
+"""
+import numpy as np
+import pandas as pd
+from datetime import datetime, timezone
+from typing import Optional
+
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from shared import indicators as ind
+
+
+def run_all_strategies(df: pd.DataFrame, pair: str, interval: str = "1h") -> list[dict]:
+    """Run all 9 strategies on a single pair's OHLCV DataFrame."""
+    if len(df) < 210:
+        return []
+
+    signals = []
+    for strategy_fn in [
+        supertrend_follow,
+        connors_rsi2,
+        bollinger_keltner_squeeze,
+        rsi_macd_confluence,
+        ema_stack,
+        volume_climax_reversal,
+        swing_failure_pattern,
+        ornstein_uhlenbeck,
+        narrative_sniper,
+    ]:
+        try:
+            sigs = strategy_fn(df, pair)
+            for s in sigs:
+                s["timeframe"] = interval
+            signals.extend(sigs)
+        except Exception as e:
+            pass  # strategy failed on this data, skip
+
+    return signals
+
+
+def _base_signal(strategy: str, pair: str, signal_type: str, entry: float,
+                 confidence: float, reason: str, **extra) -> dict:
+    """Create a standardized signal dict."""
+    sig = {
+        "strategy": strategy,
+        "symbol": pair,
+        "signal_type": signal_type,
+        "entry_price": round(entry, 8),
+        "confidence": round(min(0.90, confidence), 4),
+        "reason": reason,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "category": "crypto",
+    }
+    sig.update(extra)
+    return sig
+
+
+# --- Strategy 1: Supertrend Follow ---
+
+def supertrend_follow(df: pd.DataFrame, pair: str) -> list[dict]:
+    """Signal on Supertrend direction change."""
+    direction = ind.supertrend(df["High"], df["Low"], df["Close"])
+    if len(direction) < 3:
+        return []
+
+    curr = direction.iloc[-1]
+    prev = direction.iloc[-2]
+
+    if curr == prev:
+        return []  # no flip
+
+    close = float(df["Close"].iloc[-1])
+    atr_val = ind.atr(df["High"], df["Low"], df["Close"])
+    vol_ratio = float(df["Volume"].iloc[-1] / df["Volume"].rolling(20).mean().iloc[-1]) if df["Volume"].rolling(20).mean().iloc[-1] > 0 else 1.0
+
+    if curr == 1 and prev == -1:
+        confidence = min(0.82, 0.55 + vol_ratio * 0.03)
+        return [_base_signal(
+            "supertrend_follow", pair, "BUY", close, confidence,
+            f"Supertrend flipped bullish, vol ratio {vol_ratio:.1f}x",
+            atr_value=float(atr_val.iloc[-1]),
+            volume_ratio=vol_ratio,
+        )]
+    elif curr == -1 and prev == 1:
+        confidence = min(0.82, 0.55 + vol_ratio * 0.03)
+        return [_base_signal(
+            "supertrend_follow", pair, "SELL", close, confidence,
+            f"Supertrend flipped bearish, vol ratio {vol_ratio:.1f}x",
+            atr_value=float(atr_val.iloc[-1]),
+            volume_ratio=vol_ratio,
+        )]
+
+    return []
+
+
+# --- Strategy 2: Connors RSI-2 ---
+
+def connors_rsi2(df: pd.DataFrame, pair: str) -> list[dict]:
+    """RSI(2) extreme oversold + trend filter."""
+    close = df["Close"]
+    rsi2 = ind.rsi(close, 2)
+    rsi14 = ind.rsi(close, 14)
+    sma200 = ind.sma(close, 200)
+
+    if len(rsi2) < 5 or len(sma200) < 1:
+        return []
+
+    curr_rsi2 = float(rsi2.iloc[-1])
+    curr_rsi14 = float(rsi14.iloc[-1])
+    curr_price = float(close.iloc[-1])
+    curr_sma200 = float(sma200.iloc[-1])
+
+    # BUY: RSI(2) < 5, price > SMA(200), RSI(14) > 20
+    if curr_rsi2 < 5.0 and curr_price > curr_sma200 and curr_rsi14 >= 20:
+        atr_val = ind.atr(df["High"], df["Low"], close)
+        confidence = min(0.80, 0.60 + (5.0 - curr_rsi2) * 0.02)
+        return [_base_signal(
+            "connors_rsi2", pair, "BUY", curr_price, confidence,
+            f"RSI(2)={curr_rsi2:.1f} extreme oversold, above SMA200",
+            atr_value=float(atr_val.iloc[-1]),
+            rsi_value=curr_rsi2,
+        )]
+
+    return []
+
+
+# --- Strategy 3: Bollinger-Keltner Squeeze ---
+
+def bollinger_keltner_squeeze(df: pd.DataFrame, pair: str) -> list[dict]:
+    """BB inside Keltner for ≥3 bars, signal on first release."""
+    close = df["Close"]
+    high = df["High"]
+    low = df["Low"]
+
+    bb_upper, _, bb_lower, _, _ = ind.bollinger_bands(close)
+    kc_upper, _, kc_lower = ind.keltner_channels(high, low, close)
+
+    if len(bb_upper) < 5:
+        return []
+
+    # Check squeeze: BB inside Keltner
+    squeeze = (bb_upper < kc_upper) & (bb_lower > kc_lower)
+
+    # Need ≥3 bars of squeeze, then release on current bar
+    if not squeeze.iloc[-2] or squeeze.iloc[-1]:
+        return []  # not a release bar
+
+    squeeze_count = 0
+    for i in range(len(squeeze) - 2, max(0, len(squeeze) - 20), -1):
+        if squeeze.iloc[i]:
+            squeeze_count += 1
+        else:
+            break
+
+    if squeeze_count < 3:
+        return []
+
+    curr_price = float(close.iloc[-1])
+    prev_price = float(close.iloc[-2])
+    atr_val = ind.atr(high, low, close)
+    confidence = min(0.80, 0.55 + squeeze_count * 0.02)
+
+    if curr_price > prev_price:
+        return [_base_signal(
+            "bollinger_keltner_squeeze", pair, "BUY", curr_price, confidence,
+            f"Squeeze release after {squeeze_count} bars, bullish breakout",
+            atr_value=float(atr_val.iloc[-1]),
+            squeeze_bars=squeeze_count,
+        )]
+    else:
+        return [_base_signal(
+            "bollinger_keltner_squeeze", pair, "SELL", curr_price, confidence,
+            f"Squeeze release after {squeeze_count} bars, bearish breakout",
+            atr_value=float(atr_val.iloc[-1]),
+            squeeze_bars=squeeze_count,
+        )]
+
+
+# --- Strategy 4: RSI + MACD Confluence ---
+
+def rsi_macd_confluence(df: pd.DataFrame, pair: str) -> list[dict]:
+    """RSI crosses 30 from below + MACD histogram rising + price > SMA(200)."""
+    close = df["Close"]
+    rsi14 = ind.rsi(close, 14)
+    _, _, macd_hist = ind.macd(close)
+    sma200 = ind.sma(close, 200)
+
+    if len(rsi14) < 3 or len(macd_hist) < 3:
+        return []
+
+    curr_rsi = float(rsi14.iloc[-1])
+    prev_rsi = float(rsi14.iloc[-2])
+    curr_hist = float(macd_hist.iloc[-1])
+    prev_hist = float(macd_hist.iloc[-2])
+    curr_price = float(close.iloc[-1])
+    curr_sma200 = float(sma200.iloc[-1])
+    atr_val = ind.atr(df["High"], df["Low"], close)
+
+    # Bullish: RSI was < 30, now >= 30, MACD hist rising, price > SMA200
+    if prev_rsi < 30 and curr_rsi >= 30 and curr_hist > prev_hist and curr_price > curr_sma200:
+        depth = 30 - prev_rsi
+        vol_ratio = float(df["Volume"].iloc[-1] / df["Volume"].rolling(20).mean().iloc[-1]) if df["Volume"].rolling(20).mean().iloc[-1] > 0 else 1.0
+        confidence = min(0.82, 0.55 + depth * 0.01 + vol_ratio * 0.02)
+        return [_base_signal(
+            "rsi_macd_confluence", pair, "BUY", curr_price, confidence,
+            f"RSI crossed 30 from {prev_rsi:.1f}, MACD hist rising, above SMA200",
+            atr_value=float(atr_val.iloc[-1]),
+            rsi_value=curr_rsi,
+        )]
+
+    # Bearish: RSI was > 70, now <= 70, MACD hist falling, price < SMA200
+    if prev_rsi > 70 and curr_rsi <= 70 and curr_hist < prev_hist and curr_price < curr_sma200:
+        depth = prev_rsi - 70
+        confidence = min(0.82, 0.55 + depth * 0.01)
+        return [_base_signal(
+            "rsi_macd_confluence", pair, "SELL", curr_price, confidence,
+            f"RSI crossed 70 from {prev_rsi:.1f}, MACD hist falling, below SMA200",
+            atr_value=float(atr_val.iloc[-1]),
+            rsi_value=curr_rsi,
+        )]
+
+    return []
+
+
+# --- Strategy 5: EMA Stack ---
+
+def ema_stack(df: pd.DataFrame, pair: str) -> list[dict]:
+    """EMA 9>21>50>200 alignment + pullback to EMA9."""
+    close = df["Close"]
+    ema9 = ind.ema(close, 9)
+    ema21 = ind.ema(close, 21)
+    ema50 = ind.ema(close, 50)
+    sma200 = ind.sma(close, 200)
+
+    if len(ema9) < 3:
+        return []
+
+    e9 = float(ema9.iloc[-1])
+    e21 = float(ema21.iloc[-1])
+    e50 = float(ema50.iloc[-1])
+    s200 = float(sma200.iloc[-1])
+    curr_price = float(close.iloc[-1])
+    prev_price = float(close.iloc[-2])
+
+    atr_val = ind.atr(df["High"], df["Low"], close)
+    vol_ratio = float(df["Volume"].iloc[-1] / df["Volume"].rolling(20).mean().iloc[-1]) if df["Volume"].rolling(20).mean().iloc[-1] > 0 else 1.0
+
+    # Bullish stack: 9 > 21 > 50 > 200, price pulled back to EMA9 and bounced
+    if e9 > e21 > e50 > s200:
+        if prev_price < float(ema9.iloc[-2]) and curr_price > e9:
+            spread = (e9 - s200) / s200 * 100
+            confidence = min(0.82, 0.55 + spread * 0.01 + vol_ratio * 0.02)
+            return [_base_signal(
+                "ema_stack", pair, "BUY", curr_price, confidence,
+                f"EMA stack aligned (9>21>50>200), pullback bounce off EMA9",
+                atr_value=float(atr_val.iloc[-1]),
+                volume_ratio=vol_ratio,
+            )]
+
+    # Bearish stack: 9 < 21 < 50 < 200
+    if e9 < e21 < e50 < s200:
+        if prev_price > float(ema9.iloc[-2]) and curr_price < e9:
+            confidence = min(0.82, 0.55 + vol_ratio * 0.02)
+            return [_base_signal(
+                "ema_stack", pair, "SELL", curr_price, confidence,
+                f"EMA stack aligned bearish (9<21<50<200), rejection at EMA9",
+                atr_value=float(atr_val.iloc[-1]),
+                volume_ratio=vol_ratio,
+            )]
+
+    return []
+
+
+# --- Strategy 6: Volume Climax Reversal ---
+
+def volume_climax_reversal(df: pd.DataFrame, pair: str) -> list[dict]:
+    """Vol > 5x avg + close in top 30% of bar = absorption → reversal."""
+    close = df["Close"]
+    high = df["High"]
+    low = df["Low"]
+    volume = df["Volume"]
+
+    if len(df) < 25:
+        return []
+
+    # Check previous bar for climax
+    prev_vol = float(volume.iloc[-2])
+    avg_vol = float(volume.iloc[-22:-2].mean())
+    if avg_vol <= 0:
+        return []
+    vol_ratio = prev_vol / avg_vol
+
+    if vol_ratio < 5.0:
+        return []
+
+    prev_range = float(high.iloc[-2]) - float(low.iloc[-2])
+    atr_val = ind.atr(high, low, close)
+    avg_atr = float(atr_val.iloc[-2])
+
+    if prev_range < 2 * avg_atr:
+        return []  # not a climax bar
+
+    prev_close = float(close.iloc[-2])
+    prev_high = float(high.iloc[-2])
+    prev_low = float(low.iloc[-2])
+
+    # Close in top 30% = absorption (buying at highs)
+    if prev_range > 0:
+        close_position = (prev_close - prev_low) / prev_range
+    else:
+        return []
+
+    curr_close = float(close.iloc[-1])
+    prev_mid = (prev_high + prev_low) / 2
+
+    if close_position > 0.70 and curr_close > prev_mid:
+        # Bullish absorption — close near top of climax bar
+        confidence = min(0.82, 0.55 + (vol_ratio - 5.0) * 0.02 + close_position * 0.1)
+        return [_base_signal(
+            "volume_climax_reversal", pair, "BUY", curr_close, confidence,
+            f"Volume climax {vol_ratio:.1f}x, absorption (close top 30%), bullish follow-through",
+            atr_value=float(atr_val.iloc[-1]),
+            volume_ratio=vol_ratio,
+        )]
+
+    if close_position < 0.30 and curr_close < prev_mid:
+        # Bearish absorption — close near bottom
+        confidence = min(0.82, 0.55 + (vol_ratio - 5.0) * 0.02)
+        return [_base_signal(
+            "volume_climax_reversal", pair, "SELL", curr_close, confidence,
+            f"Volume climax {vol_ratio:.1f}x, distribution (close bottom 30%), bearish follow-through",
+            atr_value=float(atr_val.iloc[-1]),
+            volume_ratio=vol_ratio,
+        )]
+
+    return []
+
+
+# --- Strategy 7: Swing Failure Pattern ---
+
+def swing_failure_pattern(df: pd.DataFrame, pair: str) -> list[dict]:
+    """Wick beyond swing high/low + close inside = SFP (Hsaka/ICT)."""
+    close = df["Close"]
+    high = df["High"]
+    low = df["Low"]
+    open_ = df["Open"]
+
+    if len(df) < 25:
+        return []
+
+    # Find 20-bar swing low/high
+    lookback = 20
+    swing_low = float(low.iloc[-lookback - 1:-1].min())
+    swing_high = float(high.iloc[-lookback - 1:-1].max())
+
+    curr_low = float(low.iloc[-1])
+    curr_high = float(high.iloc[-1])
+    curr_close = float(close.iloc[-1])
+    curr_open = float(open_.iloc[-1])
+    curr_range = curr_high - curr_low
+
+    atr_val = ind.atr(high, low, close)
+    vol_ratio = float(df["Volume"].iloc[-1] / df["Volume"].rolling(20).mean().iloc[-1]) if df["Volume"].rolling(20).mean().iloc[-1] > 0 else 1.0
+
+    # Bullish SFP: wick below swing low, close above it
+    if curr_low < swing_low and curr_close > swing_low:
+        wick_below = swing_low - curr_low
+        if curr_range > 0:
+            wick_depth = wick_below / curr_range
+        else:
+            return []
+        if wick_depth >= 0.30 and curr_close > curr_open:
+            confidence = min(0.82, 0.52 + wick_depth * 0.2 + vol_ratio * 0.02)
+            return [_base_signal(
+                "swing_failure_pattern", pair, "BUY", curr_close, confidence,
+                f"Bullish SFP: wick {wick_depth:.0%} below swing low, closed above",
+                atr_value=float(atr_val.iloc[-1]),
+                volume_ratio=vol_ratio,
+            )]
+
+    # Bearish SFP: wick above swing high, close below it
+    if curr_high > swing_high and curr_close < swing_high:
+        wick_above = curr_high - swing_high
+        if curr_range > 0:
+            wick_depth = wick_above / curr_range
+        else:
+            return []
+        if wick_depth >= 0.30 and curr_close < curr_open:
+            confidence = min(0.82, 0.52 + wick_depth * 0.2 + vol_ratio * 0.02)
+            return [_base_signal(
+                "swing_failure_pattern", pair, "SELL", curr_close, confidence,
+                f"Bearish SFP: wick {wick_depth:.0%} above swing high, closed below",
+                atr_value=float(atr_val.iloc[-1]),
+                volume_ratio=vol_ratio,
+            )]
+
+    return []
+
+
+# --- Strategy 8: Ornstein-Uhlenbeck Mean Reversion ---
+
+def ornstein_uhlenbeck(df: pd.DataFrame, pair: str) -> list[dict]:
+    """Mean-reversion when price deviates > 1.5σ from equilibrium."""
+    close = df["Close"]
+
+    if len(close) < 120:
+        return []
+
+    log_price = np.log(close.values)
+    delta_y = np.diff(log_price)
+    y_lag = log_price[:-1]
+
+    # OLS AR(1): delta_y = alpha + rho * y_lag + epsilon
+    n = len(delta_y)
+    if n < 60:
+        return []
+
+    cov_xy = np.cov(delta_y[-60:], y_lag[-60:])[0][1]
+    var_x = np.var(y_lag[-60:])
+    if var_x == 0:
+        return []
+
+    rho = cov_xy / var_x
+
+    # Must be mean-reverting (rho < 0)
+    if rho >= 0:
+        return []
+
+    half_life = -np.log(2) / rho
+    if half_life < 5 or half_life > 60:
+        return []
+
+    # Equilibrium = SMA(60)
+    mu = float(ind.sma(close, 60).iloc[-1])
+    rolling_std = float(close.rolling(60).std().iloc[-1])
+
+    if rolling_std == 0 or mu == 0:
+        return []
+
+    curr_price = float(close.iloc[-1])
+    deviation = (curr_price - mu) / rolling_std
+    atr_val = ind.atr(df["High"], df["Low"], close)
+
+    if deviation < -1.5:
+        confidence = min(0.85, 0.50 + abs(rho) * 2.0)
+        return [_base_signal(
+            "ornstein_uhlenbeck", pair, "BUY", curr_price, confidence,
+            f"O-U mean reversion: {deviation:.1f}σ below equilibrium, half-life {half_life:.0f} bars",
+            atr_value=float(atr_val.iloc[-1]),
+            deviation_sigma=deviation,
+            half_life=half_life,
+            equilibrium=mu,
+        )]
+
+    if deviation > 1.5:
+        confidence = min(0.85, 0.50 + abs(rho) * 2.0)
+        return [_base_signal(
+            "ornstein_uhlenbeck", pair, "SELL", curr_price, confidence,
+            f"O-U mean reversion: {deviation:.1f}σ above equilibrium, half-life {half_life:.0f} bars",
+            atr_value=float(atr_val.iloc[-1]),
+            deviation_sigma=deviation,
+            half_life=half_life,
+            equilibrium=mu,
+        )]
+
+    return []
+
+
+# --- Strategy 9: Narrative Sniper (CryptoGodJohn-inspired) ---
+
+def narrative_sniper(df: pd.DataFrame, pair: str) -> list[dict]:
+    """
+    CryptoGodJohn-inspired: detect narrative momentum plays.
+    Combines volume acceleration + price breakout from range + trend alignment.
+    Targets coins experiencing rapid attention/volume increase.
+    """
+    close = df["Close"]
+    high = df["High"]
+    low = df["Low"]
+    volume = df["Volume"]
+
+    if len(df) < 50:
+        return []
+
+    # Volume acceleration: last 6 bars avg vs prior 6 bars avg
+    recent_vol = float(volume.iloc[-6:].mean())
+    prior_vol = float(volume.iloc[-12:-6].mean())
+    if prior_vol <= 0:
+        return []
+    vol_accel = recent_vol / prior_vol
+
+    # Need strong volume acceleration (smart money entering)
+    if vol_accel < 3.0:
+        return []
+
+    # Price breakout: above 20-bar high
+    curr_price = float(close.iloc[-1])
+    prev_high_20 = float(high.iloc[-21:-1].max())
+    prev_low_20 = float(low.iloc[-21:-1].min())
+    range_20 = prev_high_20 - prev_low_20
+
+    # Trend alignment: price > EMA21
+    ema21 = ind.ema(close, 21)
+    above_ema21 = curr_price > float(ema21.iloc[-1])
+
+    atr_val = ind.atr(high, low, close)
+
+    # Bullish narrative: volume spike + price breaking above range + trend aligned
+    if curr_price > prev_high_20 and above_ema21 and vol_accel >= 3.0:
+        # Check it's not already too extended (CryptoGodJohn: don't chase >8%)
+        daily_change = (curr_price - float(close.iloc[-24])) / float(close.iloc[-24]) if len(close) >= 24 else 0
+        if daily_change > 0.08:
+            return []  # gap-chase rejection
+
+        confidence = min(0.78, 0.50 + (vol_accel - 3.0) * 0.03)
+        return [_base_signal(
+            "narrative_sniper", pair, "BUY", curr_price, confidence,
+            f"Narrative play: {vol_accel:.1f}x volume acceleration, breakout above 20-bar range",
+            atr_value=float(atr_val.iloc[-1]),
+            volume_acceleration=vol_accel,
+            breakout_pct=(curr_price - prev_high_20) / prev_high_20 * 100 if prev_high_20 > 0 else 0,
+        )]
+
+    return []

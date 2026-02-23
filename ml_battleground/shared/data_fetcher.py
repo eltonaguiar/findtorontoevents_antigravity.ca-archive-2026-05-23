@@ -1,0 +1,163 @@
+"""
+Shared OHLCV data fetcher for ML Battleground.
+Primary: Binance REST. Failover: OKX, Bybit.
+Returns: dict[str, pd.DataFrame] with columns [Open, High, Low, Close, Volume].
+"""
+import time
+import requests
+import pandas as pd
+import numpy as np
+from datetime import datetime, timezone
+from typing import Optional
+
+PAIRS = [
+    # Tier 1 (liquid)
+    "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT",
+    # Tier 2 (alt L1)
+    "ADAUSDT", "DOTUSDT", "AVAXUSDT", "LINKUSDT", "NEARUSDT",
+    "SUIUSDT", "APTUSDT",
+    # Tier 3 (mid-cap)
+    "DOGEUSDT", "ARBUSDT", "OPUSDT", "INJUSDT", "FETUSDT",
+    "TIAUSDT", "SEIUSDT", "FILUSDT",
+]
+
+BINANCE_BASE = "https://api.binance.com"
+OKX_BASE = "https://www.okx.com"
+BYBIT_BASE = "https://api.bybit.com"
+
+
+def fetch_ohlcv(
+    pairs: Optional[list[str]] = None,
+    interval: str = "1h",
+    limit: int = 500,
+) -> dict[str, pd.DataFrame]:
+    """Fetch OHLCV for all pairs. Returns {pair: DataFrame}."""
+    pairs = pairs or PAIRS
+    result = {}
+
+    for pair in pairs:
+        df = _fetch_binance_klines(pair, interval, limit)
+        if df is None or len(df) < 50:
+            df = _fetch_okx_klines(pair, interval, limit)
+        if df is None or len(df) < 50:
+            df = _fetch_bybit_klines(pair, interval, limit)
+        if df is not None and len(df) >= 50:
+            result[pair] = df
+        time.sleep(0.1)
+
+    return result
+
+
+def fetch_single(pair: str, interval: str = "1h", limit: int = 500) -> Optional[pd.DataFrame]:
+    """Fetch OHLCV for a single pair."""
+    df = _fetch_binance_klines(pair, interval, limit)
+    if df is None or len(df) < 50:
+        df = _fetch_okx_klines(pair, interval, limit)
+    if df is None or len(df) < 50:
+        df = _fetch_bybit_klines(pair, interval, limit)
+    return df
+
+
+def _fetch_binance_klines(pair: str, interval: str, limit: int) -> Optional[pd.DataFrame]:
+    try:
+        url = f"{BINANCE_BASE}/api/v3/klines"
+        resp = requests.get(url, params={"symbol": pair, "interval": interval, "limit": limit}, timeout=10)
+        resp.raise_for_status()
+        data = resp.json()
+        if not data:
+            return None
+        df = pd.DataFrame(data, columns=[
+            "timestamp", "Open", "High", "Low", "Close", "Volume",
+            "close_time", "quote_vol", "trades", "taker_buy_base",
+            "taker_buy_quote", "ignore"
+        ])
+        df = df[["timestamp", "Open", "High", "Low", "Close", "Volume"]].copy()
+        for col in ["Open", "High", "Low", "Close", "Volume"]:
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+        df["timestamp"] = pd.to_datetime(df["timestamp"], unit="ms", utc=True)
+        df.set_index("timestamp", inplace=True)
+        df.dropna(inplace=True)
+        return df
+    except Exception:
+        return None
+
+
+def _fetch_okx_klines(pair: str, interval: str, limit: int) -> Optional[pd.DataFrame]:
+    try:
+        inst_id = pair.replace("USDT", "-USDT")
+        bar_map = {"1m": "1m", "5m": "5m", "15m": "15m", "1h": "1H", "4h": "4H", "1d": "1D"}
+        bar = bar_map.get(interval, "1H")
+        url = f"{OKX_BASE}/api/v5/market/candles"
+        resp = requests.get(url, params={"instId": inst_id, "bar": bar, "limit": str(min(limit, 300))}, timeout=10)
+        resp.raise_for_status()
+        data = resp.json().get("data", [])
+        if not data:
+            return None
+        data.reverse()
+        df = pd.DataFrame(data, columns=["timestamp", "Open", "High", "Low", "Close", "Volume", "vol_ccy", "vol_ccy_quote", "confirm"])
+        df = df[["timestamp", "Open", "High", "Low", "Close", "Volume"]].copy()
+        for col in ["Open", "High", "Low", "Close", "Volume"]:
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+        df["timestamp"] = pd.to_datetime(df["timestamp"].astype(float), unit="ms", utc=True)
+        df.set_index("timestamp", inplace=True)
+        df.dropna(inplace=True)
+        return df
+    except Exception:
+        return None
+
+
+def _fetch_bybit_klines(pair: str, interval: str, limit: int) -> Optional[pd.DataFrame]:
+    try:
+        interval_map = {"1m": "1", "5m": "5", "15m": "15", "1h": "60", "4h": "240", "1d": "D"}
+        bybit_interval = interval_map.get(interval, "60")
+        url = f"{BYBIT_BASE}/v5/market/kline"
+        resp = requests.get(url, params={"category": "spot", "symbol": pair, "interval": bybit_interval, "limit": str(min(limit, 200))}, timeout=10)
+        resp.raise_for_status()
+        data = resp.json().get("result", {}).get("list", [])
+        if not data:
+            return None
+        data.reverse()
+        df = pd.DataFrame(data, columns=["timestamp", "Open", "High", "Low", "Close", "Volume", "turnover"])
+        df = df[["timestamp", "Open", "High", "Low", "Close", "Volume"]].copy()
+        for col in ["Open", "High", "Low", "Close", "Volume"]:
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+        df["timestamp"] = pd.to_datetime(df["timestamp"].astype(float), unit="ms", utc=True)
+        df.set_index("timestamp", inplace=True)
+        df.dropna(inplace=True)
+        return df
+    except Exception:
+        return None
+
+
+def fetch_fear_greed() -> int:
+    """Fetch current Fear & Greed Index (0-100)."""
+    try:
+        resp = requests.get("https://api.alternative.me/fng/?limit=1", timeout=5)
+        return int(resp.json()["data"][0]["value"])
+    except Exception:
+        return 50
+
+
+def fetch_funding_rates(pairs: Optional[list[str]] = None) -> dict[str, float]:
+    """Fetch Binance futures funding rates."""
+    pairs = pairs or PAIRS
+    result = {}
+    try:
+        resp = requests.get(f"{BINANCE_BASE.replace('api', 'fapi')}/fapi/v1/premiumIndex", timeout=10)
+        resp.raise_for_status()
+        for item in resp.json():
+            sym = item.get("symbol", "")
+            if sym in pairs:
+                result[sym] = float(item.get("lastFundingRate", 0))
+    except Exception:
+        pass
+    return result
+
+
+def fetch_btc_price() -> float:
+    """Quick BTC price fetch."""
+    try:
+        resp = requests.get(f"{BINANCE_BASE}/api/v3/ticker/price", params={"symbol": "BTCUSDT"}, timeout=5)
+        return float(resp.json()["price"])
+    except Exception:
+        return 0.0

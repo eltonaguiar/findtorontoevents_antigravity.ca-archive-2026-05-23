@@ -1,0 +1,160 @@
+"""
+ML Context Filter for System A.
+Scores each raw signal as "take" (1) or "skip" (0).
+Falls back to heuristic when no trained model available.
+"""
+import os
+import numpy as np
+import joblib
+from typing import Optional
+
+MODEL_PATH = os.path.join(os.path.dirname(__file__), "models", "filter_xgb.joblib")
+SCALER_PATH = os.path.join(os.path.dirname(__file__), "models", "filter_scaler.joblib")
+
+FEATURE_NAMES = [
+    "dist_to_support_pct",
+    "dist_to_resistance_pct",
+    "sr_support_strength",
+    "sr_resistance_strength",
+    "sr_spread_pct",
+    "volume_ratio_20",
+    "rsi_14",
+    "atr_percentile",
+    "fear_greed",
+    "funding_rate",
+    "hour_sin",
+    "hour_cos",
+    "btc_correlation",
+    "btc_return_1h",
+    "consecutive_green",
+    "bollinger_pctb",
+    "strategy_supertrend",
+    "strategy_connors",
+    "strategy_squeeze",
+    "strategy_rsi_macd",
+    "strategy_ema_stack",
+    "strategy_volume_climax",
+    "strategy_sfp",
+    "strategy_ou",
+]
+
+
+def compute_filter_features(
+    signal: dict,
+    sr_levels: list,
+    df,
+    fear_greed: int = 50,
+    funding_rate: float = 0.0,
+    btc_return_1h: float = 0.0,
+) -> np.ndarray:
+    """Compute feature vector for the ML filter."""
+    from ..shared import indicators as ind
+    from ..shared.sr_engine import nearest_support, nearest_resistance
+
+    price = signal["entry_price"]
+    close = df["Close"]
+    high = df["High"]
+    low = df["Low"]
+    volume = df["Volume"]
+
+    # S/R features
+    sup = nearest_support(sr_levels, price)
+    res = nearest_resistance(sr_levels, price)
+    dist_sup = (price - sup.price) / price if sup else 0.05
+    dist_res = (res.price - price) / price if res else 0.05
+    sup_strength = sup.strength if sup else 0.0
+    res_strength = res.strength if res else 0.0
+    sr_spread = dist_sup + dist_res
+
+    # Technical features
+    vol_ratio = float(volume.iloc[-1] / volume.rolling(20).mean().iloc[-1]) if volume.rolling(20).mean().iloc[-1] > 0 else 1.0
+    rsi_val = float(ind.rsi(close).iloc[-1])
+    atr_val = ind.atr(high, low, close)
+    atr_pctile = float((atr_val.iloc[-1] <= atr_val.tail(60)).mean()) if len(atr_val) >= 60 else 0.5
+    _, _, _, _, pctb = ind.bollinger_bands(close)
+    pctb_val = float(pctb.iloc[-1]) if not np.isnan(pctb.iloc[-1]) else 0.5
+
+    # Time features
+    hour = df.index[-1].hour if hasattr(df.index[-1], 'hour') else 12
+    hour_sin = np.sin(2 * np.pi * hour / 24)
+    hour_cos = np.cos(2 * np.pi * hour / 24)
+
+    # BTC correlation (placeholder — computed in scanner with BTC data)
+    btc_corr = 0.5
+
+    # Consecutive green candles
+    greens = 0
+    for i in range(len(close) - 1, max(0, len(close) - 11), -1):
+        if close.iloc[i] > df["Open"].iloc[i]:
+            greens += 1
+        else:
+            break
+
+    # Strategy one-hot
+    strat = signal.get("strategy", "")
+    strat_features = [
+        1.0 if "supertrend" in strat else 0.0,
+        1.0 if "connors" in strat else 0.0,
+        1.0 if "squeeze" in strat else 0.0,
+        1.0 if "rsi_macd" in strat else 0.0,
+        1.0 if "ema_stack" in strat else 0.0,
+        1.0 if "volume_climax" in strat else 0.0,
+        1.0 if "sfp" in strat else 0.0,
+        1.0 if "ornstein" in strat or "ou" in strat else 0.0,
+    ]
+
+    features = [
+        dist_sup, dist_res, sup_strength, res_strength, sr_spread,
+        vol_ratio, rsi_val, atr_pctile, fear_greed / 100.0, funding_rate,
+        hour_sin, hour_cos, btc_corr, btc_return_1h, float(greens), pctb_val,
+    ] + strat_features
+
+    return np.array(features, dtype=np.float64)
+
+
+def predict(features: np.ndarray) -> tuple[float, str]:
+    """
+    Predict whether to take a signal.
+    Returns (score 0-1, method "ml"|"heuristic").
+    """
+    if os.path.exists(MODEL_PATH) and os.path.exists(SCALER_PATH):
+        try:
+            model = joblib.load(MODEL_PATH)
+            scaler = joblib.load(SCALER_PATH)
+            X = scaler.transform(features.reshape(1, -1))
+            prob = float(model.predict_proba(X)[0][1])
+            return prob, "ml"
+        except Exception:
+            pass
+
+    # Heuristic fallback
+    return _heuristic_score(features), "heuristic"
+
+
+def _heuristic_score(features: np.ndarray) -> float:
+    """Simple rule-based scoring when no ML model available."""
+    score = 0.5
+
+    dist_sup = features[0]
+    dist_res = features[1]
+    sup_strength = features[2]
+    rsi_val = features[6]
+    vol_ratio = features[5]
+
+    # Close to strong support = good for BUY
+    if dist_sup < 0.02 and sup_strength >= 3:
+        score += 0.15
+    # Good R:R (far resistance, close support)
+    if dist_res > 2 * dist_sup and dist_sup > 0:
+        score += 0.10
+    # Oversold RSI
+    if rsi_val < 35:
+        score += 0.10
+    # Volume confirmation
+    if vol_ratio > 1.5:
+        score += 0.05
+    # Extreme greed penalty
+    if features[8] > 0.80:
+        score -= 0.10
+
+    return max(0.0, min(1.0, score))

@@ -1,0 +1,327 @@
+"""
+System B Scanner: "The Regime"
+Classify regime -> Route to strategies -> ATR TP/SL -> Validate -> Save
+
+Pipeline:
+  1. Load active picks, validate existing (TP/SL/trailing/expiry)
+  2. Fetch OHLCV for 15m and 1h timeframes
+  3. For each pair: classify regime -> route to appropriate strategies
+  4. Set regime-specific ATR TP/SL, enforce R:R >= 1.5
+  5. Apply risk management (max 5 concurrent, 2% per trade, 10% DD breaker)
+  6. Save picks, send Discord notifications, write dashboard data
+
+Run: python -m ml_battleground.system_b_regime.scanner
+"""
+import os
+import sys
+import json
+import time
+from datetime import datetime, timezone
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from shared.data_fetcher import fetch_ohlcv, fetch_fear_greed, fetch_funding_rates, PAIRS
+from shared import indicators as ind
+from shared.risk_manager import can_open_trade, calculate_drawdown, position_size
+from shared.cost_model import round_trip_cost
+from shared.validator import validate_picks, save_picks, load_active, load_closed, passes_validation_gate
+from shared.performance import compute_stats
+from shared.discord_notify import send_system_status, send_pick_alert, send_pick_exit
+
+from system_b_regime.regime_classifier import classify
+from system_b_regime.strategy_router import route, get_regime_config
+
+VERSION = "1.0.0"
+SYSTEM_NAME = "system_b_regime"
+SYSTEM_LABEL = "The Regime"
+DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
+MIN_RR = 1.5
+MIN_CONFIDENCE = 0.40
+
+
+def scan():
+    """Main scan cycle for System B."""
+    now = datetime.now(timezone.utc)
+    print(f"[System B - The Regime] Scan started at {now.isoformat()}")
+    print(f"  Version: {VERSION}")
+
+    # -------------------------------------------------------------------------
+    # 1. Load existing state and validate active picks
+    # -------------------------------------------------------------------------
+    active = load_active(DATA_DIR)
+    closed = load_closed(DATA_DIR)
+
+    print(f"  Loaded: {len(active)} active, {len(closed)} closed")
+
+    active, newly_closed = validate_picks(active, SYSTEM_NAME, DATA_DIR)
+
+    if newly_closed:
+        closed_symbols = [p["symbol"] for p in newly_closed]
+        print(f"  Closed {len(newly_closed)} picks: {closed_symbols}")
+
+        # Send Discord exit notifications
+        for pick in newly_closed:
+            try:
+                send_pick_exit(SYSTEM_LABEL, pick)
+            except Exception:
+                pass
+
+    # -------------------------------------------------------------------------
+    # 2. Compute stats and check risk budget
+    # -------------------------------------------------------------------------
+    stats = compute_stats(closed)
+    equity_curve = stats.get("equity_curve", [10000.0])
+    dd = calculate_drawdown(equity_curve)
+    can_trade, reason = can_open_trade(len(active), dd)
+
+    if not can_trade:
+        print(f"  Cannot open new trades: {reason}")
+        save_picks(active, newly_closed, DATA_DIR)
+        _write_dashboard_data(active, closed, stats, "range_bound", 0.0)
+        _send_status(active, closed, stats, "range_bound", 0.0)
+        print(f"[System B] Scan complete (risk limit).")
+        return
+
+    # -------------------------------------------------------------------------
+    # 3. Fetch market context
+    # -------------------------------------------------------------------------
+    fear_greed = fetch_fear_greed()
+    funding_rates = fetch_funding_rates()
+    print(f"  Fear & Greed: {fear_greed}")
+
+    # -------------------------------------------------------------------------
+    # 4. Fetch OHLCV and run regime-based strategy routing
+    # -------------------------------------------------------------------------
+    new_signals = []
+    active_symbols = {p["symbol"] for p in active}
+    regime_summary = {}  # track per-pair regime for dashboard
+
+    for interval in ["15m", "1h"]:
+        limit = 500 if interval == "1h" else 400
+        data = fetch_ohlcv(PAIRS, interval, limit)
+
+        for pair, df in data.items():
+            if pair in active_symbols:
+                continue
+            if len(df) < 210:
+                continue
+
+            # Classify regime using 1h data preferentially
+            # (for 15m, we still classify but use 1h regime if available)
+            try:
+                regime, regime_confidence = classify(df, fear_greed=float(fear_greed))
+            except Exception as e:
+                print(f"  [WARN] Regime classification failed for {pair}: {e}")
+                regime, regime_confidence = "range_bound", 0.40
+
+            # Track regime for dashboard
+            if pair not in regime_summary or interval == "1h":
+                regime_summary[pair] = {
+                    "regime": regime,
+                    "confidence": regime_confidence,
+                    "timeframe": interval,
+                }
+
+            # Route to regime-appropriate strategies
+            signals = route(
+                regime=regime,
+                regime_confidence=regime_confidence,
+                df=df,
+                pair=pair,
+                interval=interval,
+                min_rr=MIN_RR,
+            )
+
+            for sig in signals:
+                # Skip low-confidence signals
+                if sig.get("confidence", 0) < MIN_CONFIDENCE:
+                    continue
+
+                # Attach system metadata
+                sig.update({
+                    "system": SYSTEM_NAME,
+                    "version": VERSION,
+                    "timestamp": now.isoformat(),
+                    "fear_greed": fear_greed,
+                    "funding_rate": funding_rates.get(pair, 0.0),
+                    "category": "crypto",
+                })
+
+                new_signals.append(sig)
+
+    # -------------------------------------------------------------------------
+    # 5. Rank and select best signals within risk budget
+    # -------------------------------------------------------------------------
+    # Sort by combined score: confidence * regime_confidence * R:R
+    new_signals.sort(
+        key=lambda s: s.get("confidence", 0) * s.get("risk_reward", 1.0),
+        reverse=True,
+    )
+
+    # Deduplicate by symbol (keep best signal per pair)
+    seen_symbols = set(active_symbols)
+    deduped = []
+    for sig in new_signals:
+        if sig["symbol"] not in seen_symbols:
+            deduped.append(sig)
+            seen_symbols.add(sig["symbol"])
+
+    added = 0
+    for sig in deduped:
+        can, reason = can_open_trade(len(active), dd)
+        if not can:
+            break
+        active.append(sig)
+        added += 1
+        print(
+            f"  NEW: {sig['symbol']} {sig['signal_type']} via {sig['strategy']} "
+            f"| regime={sig.get('regime', '?')} ({sig.get('regime_confidence', 0):.0%}) "
+            f"| conf={sig.get('confidence', 0):.2f} | R:R={sig.get('risk_reward', 0):.1f} "
+            f"| TP={sig.get('take_profit', 0):.6g} SL={sig.get('stop_loss', 0):.6g}"
+        )
+
+        # Send Discord alert for high-confidence picks
+        if sig.get("confidence", 0) >= 0.55:
+            try:
+                send_pick_alert(SYSTEM_LABEL, sig)
+            except Exception:
+                pass
+
+    # -------------------------------------------------------------------------
+    # 6. Determine dominant regime (most common across scanned pairs)
+    # -------------------------------------------------------------------------
+    if regime_summary:
+        regime_counts = {}
+        for info in regime_summary.values():
+            r = info["regime"]
+            regime_counts[r] = regime_counts.get(r, 0) + 1
+        dominant_regime = max(regime_counts, key=regime_counts.get)
+        dominant_conf = np.mean([
+            info["confidence"]
+            for info in regime_summary.values()
+            if info["regime"] == dominant_regime
+        ])
+    else:
+        dominant_regime = "range_bound"
+        dominant_conf = 0.50
+
+    # -------------------------------------------------------------------------
+    # 7. Save and report
+    # -------------------------------------------------------------------------
+    save_picks(active, newly_closed, DATA_DIR)
+    _write_dashboard_data(active, closed, stats, dominant_regime, dominant_conf, regime_summary)
+
+    print(f"\n  Active: {len(active)} | Closed: {len(closed)} | New: {added}")
+    print(f"  Dominant regime: {dominant_regime} ({dominant_conf:.0%})")
+    print(f"  Stats: WR={stats.get('win_rate', 0):.1%} Sharpe={stats.get('sharpe', 0):.2f} DD={dd:.1%}")
+
+    # Send Discord status
+    _send_status(active, closed, stats, dominant_regime, dominant_conf)
+
+    print(f"[System B - The Regime] Scan complete.")
+
+
+def _send_status(
+    active: list[dict],
+    closed: list[dict],
+    stats: dict,
+    regime: str,
+    regime_confidence: float,
+):
+    """Send Discord system status notification."""
+    try:
+        proven, proven_reason = passes_validation_gate(stats)
+        send_system_status(
+            system_name=SYSTEM_NAME,
+            system_label=SYSTEM_LABEL,
+            version=VERSION,
+            active_picks=active,
+            closed_picks=closed,
+            stats=stats,
+            proven=proven,
+            proven_reason=proven_reason,
+            regime=regime,
+            regime_confidence=regime_confidence,
+        )
+    except Exception as e:
+        print(f"  [WARN] Discord notification failed: {e}")
+
+
+def _write_dashboard_data(
+    active: list[dict],
+    closed: list[dict],
+    stats: dict,
+    dominant_regime: str,
+    dominant_conf: float,
+    regime_summary: dict = None,
+):
+    """Write JSON data for dashboard consumption."""
+    os.makedirs(DATA_DIR, exist_ok=True)
+
+    # Per-regime stats
+    regime_stats = {}
+    if closed:
+        for regime_name in ["trending_up", "trending_down", "range_bound", "high_volatility"]:
+            regime_picks = [p for p in closed if p.get("regime") == regime_name]
+            if regime_picks:
+                pnls = [p.get("net_pnl_pct", 0) for p in regime_picks]
+                wins = [p for p in pnls if p > 0]
+                regime_stats[regime_name] = {
+                    "trades": len(regime_picks),
+                    "win_rate": len(wins) / len(regime_picks) if regime_picks else 0,
+                    "avg_pnl": float(np.mean(pnls)) if pnls else 0,
+                    "total_pnl": sum(pnls),
+                }
+
+    # Per-strategy stats
+    strategy_stats = {}
+    if closed:
+        for pick in closed:
+            strat = pick.get("strategy", "unknown")
+            if strat not in strategy_stats:
+                strategy_stats[strat] = {"trades": 0, "wins": 0, "total_pnl": 0}
+            strategy_stats[strat]["trades"] += 1
+            pnl = pick.get("net_pnl_pct", 0)
+            strategy_stats[strat]["total_pnl"] += pnl
+            if pnl > 0:
+                strategy_stats[strat]["wins"] += 1
+        for strat, s in strategy_stats.items():
+            s["win_rate"] = s["wins"] / s["trades"] if s["trades"] > 0 else 0
+
+    # Regime timeline (for pairs being tracked)
+    regime_timeline = {}
+    if regime_summary:
+        for pair, info in regime_summary.items():
+            regime_timeline[pair] = {
+                "regime": info["regime"],
+                "confidence": round(info["confidence"], 4),
+            }
+
+    dashboard_data = {
+        "system": SYSTEM_LABEL,
+        "system_name": SYSTEM_NAME,
+        "version": VERSION,
+        "updated": datetime.now(timezone.utc).isoformat(),
+        "dominant_regime": dominant_regime,
+        "dominant_regime_confidence": round(dominant_conf, 4),
+        "active_picks": active,
+        "stats": {k: v for k, v in stats.items() if k != "equity_curve"},
+        "equity_curve": stats.get("equity_curve", []),
+        "total_closed": len(closed),
+        "recent_closed": closed[-20:] if closed else [],
+        "regime_stats": regime_stats,
+        "strategy_stats": strategy_stats,
+        "regime_timeline": regime_timeline,
+    }
+
+    dashboard_path = os.path.join(DATA_DIR, "dashboard.json")
+    with open(dashboard_path, "w") as f:
+        json.dump(dashboard_data, f, indent=2, default=str)
+
+
+# numpy needed for mean calculation in scan()
+import numpy as np
+
+
+if __name__ == "__main__":
+    scan()

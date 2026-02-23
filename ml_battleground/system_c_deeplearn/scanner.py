@@ -1,0 +1,517 @@
+"""
+System C Scanner: "The Neural Net"
+GRU-Attention model inference -> ATR-based TP/SL -> forward validation -> save picks.
+
+Loads trained model, feeds 200 bars of 15m + 1h per pair,
+entry threshold: probability > 0.65, R:R gate >= 1.5.
+
+Falls back to "no signals" if model not yet trained (no fake data).
+
+Run: python -m ml_battleground.system_c_deeplearn.scanner
+"""
+import os
+import sys
+import json
+import time
+import numpy as np
+from datetime import datetime, timezone
+from typing import Optional
+
+# Ensure imports work from project root
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+try:
+    import torch
+    TORCH_AVAILABLE = True
+except ImportError:
+    TORCH_AVAILABLE = False
+
+try:
+    import joblib
+except ImportError:
+    joblib = None
+
+from shared.data_fetcher import (
+    fetch_single, fetch_fear_greed, fetch_funding_rates,
+    fetch_btc_price, PAIRS,
+)
+from shared.indicators import atr, rsi, ema
+from shared.risk_manager import can_open_trade, calculate_drawdown, position_size
+from shared.cost_model import round_trip_cost
+from shared.validator import validate_picks, save_picks, load_active, load_closed
+from shared.performance import compute_stats
+from shared.discord_notify import send_system_status, send_pick_alert, send_pick_exit
+
+VERSION = "1.0.0"
+SYSTEM_NAME = "system_c_deeplearn"
+SYSTEM_LABEL = "The Neural Net"
+DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
+MODEL_DIR = os.path.join(os.path.dirname(__file__), "models")
+MODEL_PATH = os.path.join(MODEL_DIR, "gru_attention.pt")
+SCALER_PATH = os.path.join(MODEL_DIR, "feature_scaler.joblib")
+
+# Thresholds
+ENTRY_THRESHOLD = 0.65      # minimum entry probability
+MIN_RR = 1.5                # minimum risk-reward ratio
+SEQ_LEN = 200               # sequence length for model input
+NUM_FEATURES = 16
+
+
+def load_model():
+    """
+    Load trained GRU-Attention model and feature scalers.
+    Returns (model, scaler_15m, scaler_1h) or (None, None, None) if not available.
+    """
+    if not TORCH_AVAILABLE:
+        print("[System C] PyTorch not available. Model inference skipped.")
+        return None, None, None
+
+    if joblib is None:
+        print("[System C] joblib not available. Model loading skipped.")
+        return None, None, None
+
+    if not os.path.exists(MODEL_PATH):
+        print(f"[System C] Model not trained yet: {MODEL_PATH} not found.")
+        print("[System C] Run: python -m ml_battleground.system_c_deeplearn.train_model")
+        return None, None, None
+
+    if not os.path.exists(SCALER_PATH):
+        print(f"[System C] Scaler not found: {SCALER_PATH}")
+        return None, None, None
+
+    try:
+        from system_c_deeplearn.model_arch import GRUAttentionModel
+
+        # Load scaler data
+        scaler_data = joblib.load(SCALER_PATH)
+
+        class SimpleScaler:
+            def __init__(self, mean, std):
+                self.mean = mean
+                self.std = std
+
+            def transform(self, X):
+                return ((X - self.mean) / self.std).astype(np.float32)
+
+        scaler_15m = SimpleScaler(scaler_data["scaler_15m_mean"], scaler_data["scaler_15m_std"])
+        scaler_1h = SimpleScaler(scaler_data["scaler_1h_mean"], scaler_data["scaler_1h_std"])
+
+        # Load model
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        model = GRUAttentionModel(
+            input_size=NUM_FEATURES,
+            hidden_size=128,
+            num_layers=2,
+            n_heads=4,
+            dropout=0.3,
+        )
+        model.load_state_dict(torch.load(MODEL_PATH, map_location=device, weights_only=True))
+        model.to(device)
+        model.eval()
+
+        print(f"[System C] Model loaded from {MODEL_PATH} (device={device})")
+        return model, scaler_15m, scaler_1h
+
+    except Exception as e:
+        print(f"[System C] Error loading model: {e}")
+        return None, None, None
+
+
+def build_features_for_inference(df, fear_greed_val, funding_rate, btc_returns=None):
+    """
+    Build feature matrix for a single pair DataFrame.
+    Same features as train_model.build_features_for_df but imported inline
+    to avoid circular dependency.
+    """
+    from shared.indicators import rsi as calc_rsi, macd as calc_macd
+    from shared.indicators import bollinger_bands as calc_bb, atr as calc_atr, ema as calc_ema
+
+    close = df["Close"]
+    high = df["High"]
+    low = df["Low"]
+    opn = df["Open"]
+    volume = df["Volume"]
+    n = len(df)
+
+    # Rolling means for normalization
+    close_rm200 = close.rolling(200, min_periods=50).mean()
+    vol_rm200 = volume.rolling(200, min_periods=50).mean()
+    close_rm200 = close_rm200.replace(0, np.nan).fillna(close.mean())
+    vol_rm200 = vol_rm200.replace(0, np.nan).fillna(volume.mean())
+
+    # OHLCV normalized
+    f_open = (opn / close_rm200).values
+    f_high = (high / close_rm200).values
+    f_low = (low / close_rm200).values
+    f_close = (close / close_rm200).values
+    f_volume = (volume / vol_rm200).values
+
+    # RSI(14) / 100
+    rsi_vals = calc_rsi(close, 14).values / 100.0
+
+    # MACD histogram normalized by close
+    _, _, macd_hist = calc_macd(close)
+    f_macd = (macd_hist / close.replace(0, np.nan)).fillna(0).values
+
+    # Bollinger %B
+    _, _, _, _, pctb = calc_bb(close)
+    f_bb = pctb.fillna(0.5).clip(-0.5, 1.5).values
+
+    # Volume ratio vs 20-bar MA
+    vol_ma20 = volume.rolling(20, min_periods=5).mean().replace(0, np.nan).fillna(volume.mean())
+    f_vol_ratio = (volume / vol_ma20).fillna(1.0).values
+
+    # ATR normalized by close
+    atr_vals = calc_atr(high, low, close, 14)
+    f_atr = (atr_vals / close.replace(0, np.nan)).fillna(0.02).values
+
+    # Hour sin/cos
+    if hasattr(df.index, 'hour'):
+        hours = df.index.hour.values.astype(float)
+    else:
+        hours = np.full(n, 12.0)
+    f_hour_sin = np.sin(2 * np.pi * hours / 24)
+    f_hour_cos = np.cos(2 * np.pi * hours / 24)
+
+    # BTC return
+    if btc_returns is not None and len(btc_returns) == n:
+        f_btc_ret = btc_returns.values
+    else:
+        f_btc_ret = np.zeros(n)
+
+    # Fear & Greed (constant)
+    f_fg = np.full(n, fear_greed_val)
+
+    # Funding rate (constant)
+    f_funding = np.full(n, funding_rate)
+
+    # Price vs EMA(200)
+    ema200 = calc_ema(close, 200)
+    f_price_ema = (close / ema200.replace(0, np.nan)).fillna(1.0).values
+
+    features = np.column_stack([
+        f_open, f_high, f_low, f_close, f_volume,
+        rsi_vals, f_macd, f_bb, f_vol_ratio, f_atr,
+        f_hour_sin, f_hour_cos, f_btc_ret, f_fg, f_funding, f_price_ema,
+    ])
+
+    return np.nan_to_num(features, nan=0.0, posinf=0.0, neginf=0.0)
+
+
+def run_inference(model, scaler_15m, scaler_1h, df_15m, df_1h,
+                  fear_greed_val, funding_rate, btc_ret_15m, btc_ret_1h):
+    """
+    Run model inference on a single pair.
+    Returns (entry_prob, tp_dist, sl_dist, attn_weights) or None on failure.
+    """
+    if model is None:
+        return None
+
+    try:
+        # Build features
+        feat_15m = build_features_for_inference(df_15m, fear_greed_val, funding_rate, btc_ret_15m)
+        feat_1h = build_features_for_inference(df_1h, fear_greed_val, funding_rate, btc_ret_1h)
+
+        # Take last SEQ_LEN bars
+        if len(feat_15m) < SEQ_LEN or len(feat_1h) < SEQ_LEN:
+            return None
+
+        seq_15m = feat_15m[-SEQ_LEN:]
+        seq_1h = feat_1h[-SEQ_LEN:]
+
+        # Scale
+        seq_15m_scaled = scaler_15m.transform(seq_15m)
+        seq_1h_scaled = scaler_1h.transform(seq_1h)
+
+        # Convert to tensors
+        device = next(model.parameters()).device
+        x_15m = torch.tensor(seq_15m_scaled, dtype=torch.float32).unsqueeze(0).to(device)
+        x_1h = torch.tensor(seq_1h_scaled, dtype=torch.float32).unsqueeze(0).to(device)
+
+        # Inference
+        with torch.no_grad():
+            entry_prob, tp_dist, sl_dist, attn_weights = model(x_15m, x_1h)
+
+        return (
+            float(entry_prob.cpu().item()),
+            float(tp_dist.cpu().item()),
+            float(sl_dist.cpu().item()),
+            attn_weights.cpu().numpy() if attn_weights is not None else None,
+        )
+
+    except Exception as e:
+        print(f"[System C] Inference error: {e}")
+        return None
+
+
+def scan():
+    """Main scan cycle for System C."""
+    now = datetime.now(timezone.utc)
+    print(f"\n{'=' * 60}")
+    print(f"[System C] The Neural Net v{VERSION} -- Scan at {now.isoformat()}")
+    print(f"{'=' * 60}")
+
+    # Load model
+    model, scaler_15m, scaler_1h = load_model()
+    if model is None:
+        print("[System C] No trained model available. Writing empty state and exiting.")
+        # Still validate existing picks and write dashboard
+        active = load_active(DATA_DIR)
+        closed = load_closed(DATA_DIR)
+        if active:
+            active, newly_closed = validate_picks(active, SYSTEM_NAME, DATA_DIR)
+            if newly_closed:
+                closed.extend(newly_closed)
+                save_picks(active, newly_closed, DATA_DIR)
+                for pick in newly_closed:
+                    send_pick_exit(SYSTEM_LABEL, pick)
+        stats = compute_stats(closed)
+        _write_dashboard_data(active, closed, stats, model_loaded=False)
+        _send_status(active, closed, stats)
+        return
+
+    # Load existing state
+    active = load_active(DATA_DIR)
+    closed = load_closed(DATA_DIR)
+
+    # Validate existing picks first
+    active, newly_closed = validate_picks(active, SYSTEM_NAME, DATA_DIR)
+    if newly_closed:
+        print(f"  Closed {len(newly_closed)} picks:")
+        for p in newly_closed:
+            pnl = p.get("net_pnl_pct", 0)
+            print(f"    {p['symbol']} -> {p.get('exit_reason', '?')} ({pnl:+.2f}%)")
+            send_pick_exit(SYSTEM_LABEL, p)
+
+    # Check risk budget
+    stats = compute_stats(closed + [p for p in newly_closed])
+    equity_curve = stats.get("equity_curve", [10000.0])
+    dd = calculate_drawdown(equity_curve)
+    can_trade, reason = can_open_trade(len(active), dd)
+
+    if not can_trade:
+        print(f"  Cannot open new trades: {reason}")
+        save_picks(active, newly_closed, DATA_DIR)
+        _write_dashboard_data(active, closed + newly_closed, stats)
+        _send_status(active, closed + newly_closed, stats)
+        return
+
+    # Fetch market context
+    print("\n  Fetching market context...")
+    fear_greed = fetch_fear_greed()
+    fear_greed_val = fear_greed / 100.0
+    funding_rates = fetch_funding_rates()
+
+    # Fetch BTC data for BTC return feature
+    btc_15m = fetch_single("BTCUSDT", "15m", SEQ_LEN + 50)
+    btc_1h = fetch_single("BTCUSDT", "1h", SEQ_LEN + 50)
+    btc_ret_15m_series = btc_15m["Close"].pct_change().fillna(0) if btc_15m is not None else None
+    btc_ret_1h_series = btc_1h["Close"].pct_change().fillna(0) if btc_1h is not None else None
+
+    # Scan all pairs
+    print(f"\n  Scanning {len(PAIRS)} pairs (threshold={ENTRY_THRESHOLD}, R:R>={MIN_RR})...")
+    new_signals = []
+    active_symbols = {p["symbol"] for p in active}
+    scan_results = []
+
+    for pair in PAIRS:
+        if pair in active_symbols:
+            continue
+
+        # Fetch both timeframes
+        df_15m = fetch_single(pair, "15m", SEQ_LEN + 50)
+        df_1h = fetch_single(pair, "1h", SEQ_LEN + 50)
+
+        if df_15m is None or df_1h is None:
+            continue
+        if len(df_15m) < SEQ_LEN or len(df_1h) < SEQ_LEN:
+            continue
+
+        funding = funding_rates.get(pair, 0.0)
+
+        # Align BTC returns to pair's index
+        btc_r_15m = None
+        btc_r_1h = None
+        if btc_ret_15m_series is not None:
+            btc_r_15m = btc_ret_15m_series.reindex(df_15m.index, method="nearest").fillna(0)
+        if btc_ret_1h_series is not None:
+            btc_r_1h = btc_ret_1h_series.reindex(df_1h.index, method="nearest").fillna(0)
+
+        # Run inference
+        result = run_inference(
+            model, scaler_15m, scaler_1h,
+            df_15m, df_1h,
+            fear_greed_val, funding,
+            btc_r_15m, btc_r_1h,
+        )
+
+        if result is None:
+            continue
+
+        entry_prob, tp_dist_atr, sl_dist_atr, attn_weights = result
+
+        # Current price and ATR
+        current_price = float(df_1h["Close"].iloc[-1])
+        atr_1h = atr(df_1h["High"], df_1h["Low"], df_1h["Close"], 14)
+        atr_now = float(atr_1h.iloc[-1]) if len(atr_1h) > 0 else current_price * 0.02
+        rsi_val = float(rsi(df_1h["Close"], 14).iloc[-1]) if len(df_1h) > 14 else 50.0
+
+        scan_results.append({
+            "pair": pair,
+            "entry_prob": entry_prob,
+            "tp_dist_atr": tp_dist_atr,
+            "sl_dist_atr": sl_dist_atr,
+        })
+
+        # Entry gate
+        if entry_prob < ENTRY_THRESHOLD:
+            continue
+
+        # Convert TP/SL from ATR units to price
+        tp_price = current_price + tp_dist_atr * atr_now
+        sl_price = current_price - sl_dist_atr * atr_now
+
+        # R:R gate
+        risk = current_price - sl_price
+        reward = tp_price - current_price
+        rr = reward / risk if risk > 0 else 0
+
+        if rr < MIN_RR:
+            continue
+
+        # Check transaction cost viability
+        cost = round_trip_cost(pair)
+        gross_reward_pct = reward / current_price
+        if gross_reward_pct < cost * 2:
+            continue  # not enough reward to cover costs
+
+        # Position sizing
+        wr = stats.get("win_rate", 0.5) if stats.get("trades", 0) > 10 else 0.5
+        avg_win = stats.get("avg_win_pct", 2.0)
+        avg_loss = abs(stats.get("avg_loss_pct", -1.5))
+        pos_size = position_size(wr, avg_win, avg_loss, confidence=entry_prob)
+
+        signal = {
+            "symbol": pair,
+            "signal_type": "BUY",
+            "entry_price": round(current_price, 8),
+            "take_profit": round(tp_price, 8),
+            "stop_loss": round(sl_price, 8),
+            "risk_reward": round(rr, 2),
+            "confidence": round(entry_prob, 4),
+            "ml_score": round(entry_prob, 4),
+            "tp_dist_atr": round(tp_dist_atr, 3),
+            "sl_dist_atr": round(sl_dist_atr, 3),
+            "atr_value": round(atr_now, 8),
+            "rsi_value": round(rsi_val, 2),
+            "position_size_pct": round(pos_size * 100, 2),
+            "strategy": "gru_attention",
+            "tp_sl_method": "neural_net",
+            "timeframe": "1h",
+            "timestamp": now.isoformat(),
+            "system": SYSTEM_NAME,
+            "version": VERSION,
+            "fear_greed": fear_greed,
+            "funding_rate": funding,
+            "transaction_cost_pct": round(cost * 100, 3),
+        }
+
+        new_signals.append(signal)
+        active_symbols.add(pair)
+        time.sleep(0.1)  # rate limit
+
+    # Sort by entry probability, take top N that fit risk budget
+    new_signals.sort(key=lambda s: s["confidence"], reverse=True)
+
+    added = 0
+    for sig in new_signals:
+        can, reason = can_open_trade(len(active), dd)
+        if not can:
+            break
+        active.append(sig)
+        added += 1
+        print(
+            f"  NEW: {sig['symbol']} BUY @ {sig['entry_price']:.6g} | "
+            f"prob={sig['confidence']:.3f} R:R={sig['risk_reward']:.1f} "
+            f"TP={sig['tp_dist_atr']:.1f}xATR SL={sig['sl_dist_atr']:.1f}xATR"
+        )
+        send_pick_alert(SYSTEM_LABEL, sig)
+
+    # Summary
+    all_closed = closed + newly_closed
+    stats = compute_stats(all_closed)
+    print(f"\n  Results: {len(PAIRS)} scanned, {added} new picks, "
+          f"{len(active)} active, {len(all_closed)} closed")
+    print(f"  Stats: WR={stats.get('win_rate', 0):.1%} "
+          f"Sharpe={stats.get('sharpe', 0):.2f} DD={dd:.1%}")
+
+    if scan_results:
+        probs = [r["entry_prob"] for r in scan_results]
+        print(f"  Model output: mean_prob={np.mean(probs):.3f} "
+              f"max_prob={np.max(probs):.3f} "
+              f"above_threshold={sum(1 for p in probs if p >= ENTRY_THRESHOLD)}")
+
+    # Save everything
+    save_picks(active, newly_closed, DATA_DIR)
+    _write_dashboard_data(active, all_closed, stats, scan_results=scan_results)
+    _send_status(active, all_closed, stats)
+
+    print(f"\n[System C] Scan complete.\n")
+
+
+def _write_dashboard_data(active: list, closed: list, stats: dict,
+                          model_loaded: bool = True,
+                          scan_results: Optional[list] = None):
+    """Write JSON data for dashboard consumption."""
+    os.makedirs(DATA_DIR, exist_ok=True)
+
+    dashboard_data = {
+        "system": SYSTEM_LABEL,
+        "system_name": SYSTEM_NAME,
+        "version": VERSION,
+        "updated": datetime.now(timezone.utc).isoformat(),
+        "model_loaded": model_loaded,
+        "active_picks": active,
+        "stats": {k: v for k, v in stats.items() if k != "equity_curve"},
+        "equity_curve": stats.get("equity_curve", []),
+        "total_closed": len(closed),
+        "recent_closed": closed[-20:] if closed else [],
+        "entry_threshold": ENTRY_THRESHOLD,
+        "min_rr": MIN_RR,
+    }
+
+    if scan_results:
+        dashboard_data["scan_heatmap"] = [
+            {
+                "pair": r["pair"],
+                "entry_prob": round(r["entry_prob"], 4),
+                "tp_dist_atr": round(r["tp_dist_atr"], 3),
+                "sl_dist_atr": round(r["sl_dist_atr"], 3),
+            }
+            for r in scan_results
+        ]
+
+    with open(os.path.join(DATA_DIR, "dashboard.json"), "w") as f:
+        json.dump(dashboard_data, f, indent=2, default=str)
+
+
+def _send_status(active: list, closed: list, stats: dict):
+    """Send Discord status notification."""
+    from shared.validator import passes_validation_gate
+
+    proven, proven_reason = passes_validation_gate(stats)
+
+    send_system_status(
+        system_name=SYSTEM_NAME,
+        system_label=SYSTEM_LABEL,
+        version=VERSION,
+        active_picks=active,
+        closed_picks=closed,
+        stats=stats,
+        proven=proven,
+        proven_reason=proven_reason,
+    )
+
+
+if __name__ == "__main__":
+    scan()

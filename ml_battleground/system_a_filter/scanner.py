@@ -1,0 +1,201 @@
+"""
+System A Scanner: "The Filter"
+Proven strategies -> ML filter -> S/R-based TP/SL
+Run: python -m ml_battleground.system_a_filter.scanner
+"""
+import os
+import sys
+import json
+import time
+from datetime import datetime, timezone
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from shared.data_fetcher import fetch_ohlcv, fetch_fear_greed, fetch_funding_rates, PAIRS
+from shared.indicators import atr, rsi
+from shared.sr_engine import detect_sr_levels, sr_based_tp_sl
+from shared.risk_manager import can_open_trade, calculate_drawdown, position_size
+from shared.cost_model import round_trip_cost
+from shared.validator import validate_picks, save_picks, load_active, load_closed
+from shared.performance import compute_stats
+from shared.discord_notify import send_system_status, send_pick_alert, send_pick_exit
+from shared.validator import passes_validation_gate
+from system_a_filter.strategies import run_all_strategies
+from system_a_filter.ml_filter import compute_filter_features, predict
+
+SYSTEM_NAME = "system_a_filter"
+DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
+FILTER_THRESHOLD = 0.55  # minimum ML score to take a signal
+VERSION = "1.0.0"
+
+
+def scan():
+    """Main scan cycle."""
+    now = datetime.now(timezone.utc)
+    print(f"[System A] Scan started at {now.isoformat()}")
+
+    # Load existing state
+    active = load_active(DATA_DIR)
+    closed = load_closed(DATA_DIR)
+
+    # Validate existing picks first
+    active, newly_closed = validate_picks(active, SYSTEM_NAME, DATA_DIR)
+    closed.extend(newly_closed)
+    if newly_closed:
+        print(f"  Closed {len(newly_closed)} picks: {[p['symbol'] for p in newly_closed]}")
+
+    # Check if we can open new trades
+    stats = compute_stats(closed)
+    equity_curve = stats.get("equity_curve", [10000.0])
+    dd = calculate_drawdown(equity_curve)
+    can_trade, reason = can_open_trade(len(active), dd)
+
+    if not can_trade:
+        print(f"  Cannot open new trades: {reason}")
+        save_picks(active, newly_closed, DATA_DIR)
+        _write_dashboard_data(active, closed, stats)
+        return
+
+    # Fetch market context
+    fear_greed = fetch_fear_greed()
+    funding_rates = fetch_funding_rates()
+
+    # Fetch OHLCV for both timeframes
+    new_signals = []
+    active_symbols = {p["symbol"] for p in active}
+
+    for interval in ["15m", "1h"]:
+        limit = 500 if interval == "1h" else 400
+        data = fetch_ohlcv(PAIRS, interval, limit)
+
+        for pair, df in data.items():
+            if pair in active_symbols:
+                continue  # already have a position
+            if len(df) < 210:
+                continue
+
+            # Run 8 strategies
+            signals = run_all_strategies(df, pair)
+            if not signals:
+                continue
+
+            # Compute S/R levels
+            sr_levels = detect_sr_levels(df)
+
+            # ML filter each signal
+            for sig in signals:
+                sig["timeframe"] = interval
+                features = compute_filter_features(
+                    sig, sr_levels, df,
+                    fear_greed=fear_greed,
+                    funding_rate=funding_rates.get(pair, 0.0),
+                )
+                ml_score, method = predict(features)
+
+                if ml_score < FILTER_THRESHOLD:
+                    continue
+
+                # Set S/R-based TP/SL
+                atr_val = atr(df["High"], df["Low"], df["Close"])
+                atr_now = float(atr_val.iloc[-1]) if len(atr_val) > 0 else sig["entry_price"] * 0.02
+
+                tp, sl, tp_sl_method = sr_based_tp_sl(
+                    sig["entry_price"], sr_levels, atr_now,
+                    signal_type=sig.get("signal_type", "BUY"),
+                )
+
+                # Calculate R:R
+                entry = sig["entry_price"]
+                if sig.get("signal_type", "BUY") == "BUY":
+                    risk = entry - sl
+                    reward = tp - entry
+                else:
+                    risk = sl - entry
+                    reward = entry - tp
+
+                rr = reward / risk if risk > 0 else 0
+
+                sig.update({
+                    "take_profit": round(tp, 8),
+                    "stop_loss": round(sl, 8),
+                    "risk_reward": round(rr, 2),
+                    "ml_score": round(ml_score, 4),
+                    "ml_method": method,
+                    "tp_sl_method": tp_sl_method,
+                    "confidence": round(sig.get("confidence", 0.5) * ml_score, 4),
+                    "timestamp": now.isoformat(),
+                    "system": SYSTEM_NAME,
+                    "version": VERSION,
+                    "fear_greed": fear_greed,
+                    "funding_rate": funding_rates.get(pair, 0.0),
+                })
+
+                new_signals.append(sig)
+                active_symbols.add(pair)
+
+    # Sort by combined confidence, take top N that fit risk budget
+    new_signals.sort(key=lambda s: s.get("confidence", 0), reverse=True)
+
+    added = 0
+    for sig in new_signals:
+        can, reason = can_open_trade(len(active), dd)
+        if not can:
+            break
+        active.append(sig)
+        added += 1
+        print(f"  NEW: {sig['symbol']} {sig['signal_type']} via {sig['strategy']} "
+              f"(ML:{sig['ml_score']:.2f}, R:R:{sig['risk_reward']:.1f}, TP/SL:{sig['tp_sl_method']})")
+
+    print(f"  Active: {len(active)} | Closed: {len(closed)} | New: {added}")
+    print(f"  Stats: WR={stats.get('win_rate', 0):.1%} Sharpe={stats.get('sharpe', 0):.2f} DD={dd:.1%}")
+
+    # Save everything
+    save_picks(active, newly_closed, DATA_DIR)
+    _write_dashboard_data(active, closed, stats)
+
+    # Send Discord notifications
+    proven, proven_reason = passes_validation_gate(stats)
+
+    # Notify exits
+    for closed_pick in newly_closed:
+        send_pick_exit("The Filter", closed_pick)
+
+    # Notify new picks
+    for sig in active[-added:] if added > 0 else []:
+        if sig.get("confidence", 0) >= 0.65:
+            send_pick_alert("The Filter", sig)
+
+    # Hourly status
+    send_system_status(
+        system_name=SYSTEM_NAME,
+        system_label="The Filter",
+        version=VERSION,
+        active_picks=active,
+        closed_picks=closed,
+        stats=stats,
+        proven=proven,
+        proven_reason=proven_reason,
+        ml_filter_acceptance_rate=added / max(1, len(new_signals)) if new_signals else None,
+    )
+
+    print(f"[System A] Scan complete.")
+
+
+def _write_dashboard_data(active: list, closed: list, stats: dict):
+    """Write JSON data for dashboard consumption."""
+    dashboard_data = {
+        "system": "The Filter",
+        "version": VERSION,
+        "updated": datetime.now(timezone.utc).isoformat(),
+        "active_picks": active,
+        "stats": {k: v for k, v in stats.items() if k != "equity_curve"},
+        "equity_curve": stats.get("equity_curve", []),
+        "total_closed": len(closed),
+        "recent_closed": closed[-20:] if closed else [],
+    }
+    with open(os.path.join(DATA_DIR, "dashboard.json"), "w") as f:
+        json.dump(dashboard_data, f, indent=2, default=str)
+
+
+if __name__ == "__main__":
+    scan()

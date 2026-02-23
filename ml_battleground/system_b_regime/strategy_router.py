@@ -1,0 +1,191 @@
+"""
+System B: Strategy Router for "The Regime".
+Maps each detected market regime to appropriate strategies with
+regime-specific ATR-based TP/SL multipliers.
+
+Reuses strategies from System A (system_a_filter/strategies.py) --
+no duplication. Each regime activates a subset of strategies and
+tunes TP/SL aggressiveness accordingly.
+"""
+import sys
+import os
+import numpy as np
+import pandas as pd
+from datetime import datetime, timezone
+from typing import Optional
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from shared import indicators as ind
+from system_a_filter.strategies import (
+    supertrend_follow,
+    connors_rsi2,
+    bollinger_keltner_squeeze,
+    rsi_macd_confluence,
+    ema_stack,
+    volume_climax_reversal,
+    swing_failure_pattern,
+    ornstein_uhlenbeck,
+)
+
+
+# --- Regime-to-Strategy mapping ---
+REGIME_STRATEGIES = {
+    "trending_up": {
+        "strategies": ["supertrend_follow", "ema_stack", "rsi_macd_confluence"],
+        "tp_atr_mult": 3.5,
+        "sl_atr_mult": 1.5,
+        "position_scale": 1.0,
+        "prefer_sell": False,
+        "description": "Trend-following with wide TP targets",
+    },
+    "trending_down": {
+        "strategies": ["swing_failure_pattern", "volume_climax_reversal"],
+        "tp_atr_mult": 3.0,
+        "sl_atr_mult": 1.5,
+        "position_scale": 1.0,
+        "prefer_sell": True,
+        "description": "Counter-trend reversals and short setups",
+    },
+    "range_bound": {
+        "strategies": ["ornstein_uhlenbeck", "connors_rsi2", "bollinger_keltner_squeeze"],
+        "tp_atr_mult": 1.5,
+        "sl_atr_mult": 1.0,
+        "position_scale": 1.0,
+        "description": "Mean-reversion strategies with tight targets",
+    },
+    "high_volatility": {
+        "strategies": ["bollinger_keltner_squeeze"],
+        "tp_atr_mult": 2.0,
+        "sl_atr_mult": 2.5,
+        "position_scale": 0.5,  # half size in volatile markets
+        "description": "Squeeze-only with wide stops, reduced size",
+    },
+}
+
+# Map strategy names to functions
+STRATEGY_FUNCTIONS = {
+    "supertrend_follow": supertrend_follow,
+    "connors_rsi2": connors_rsi2,
+    "bollinger_keltner_squeeze": bollinger_keltner_squeeze,
+    "rsi_macd_confluence": rsi_macd_confluence,
+    "ema_stack": ema_stack,
+    "volume_climax_reversal": volume_climax_reversal,
+    "swing_failure_pattern": swing_failure_pattern,
+    "ornstein_uhlenbeck": ornstein_uhlenbeck,
+}
+
+
+def route(
+    regime: str,
+    regime_confidence: float,
+    df: pd.DataFrame,
+    pair: str,
+    interval: str = "1h",
+    min_rr: float = 1.5,
+) -> list[dict]:
+    """
+    Route to appropriate strategies based on detected regime.
+    Sets regime-specific ATR TP/SL on each signal.
+
+    Args:
+        regime: one of REGIMES (trending_up, trending_down, range_bound, high_volatility)
+        regime_confidence: 0.0-1.0 confidence in regime classification
+        df: OHLCV DataFrame
+        pair: trading pair (e.g. "BTCUSDT")
+        interval: timeframe string
+        min_rr: minimum risk:reward ratio to accept a signal
+
+    Returns:
+        list of signal dicts with TP/SL/regime metadata attached
+    """
+    config = REGIME_STRATEGIES.get(regime, REGIME_STRATEGIES["range_bound"])
+    strategy_names = config["strategies"]
+    tp_mult = config["tp_atr_mult"]
+    sl_mult = config["sl_atr_mult"]
+    position_scale = config.get("position_scale", 1.0)
+    prefer_sell = config.get("prefer_sell", False)
+
+    if len(df) < 210:
+        return []
+
+    # Compute ATR for TP/SL
+    atr_val = ind.atr(df["High"], df["Low"], df["Close"], 14)
+    if len(atr_val) == 0:
+        return []
+    atr_now = float(atr_val.iloc[-1])
+    if atr_now <= 0:
+        return []
+
+    signals = []
+
+    for strat_name in strategy_names:
+        fn = STRATEGY_FUNCTIONS.get(strat_name)
+        if fn is None:
+            continue
+
+        try:
+            raw_signals = fn(df, pair)
+        except Exception as e:
+            print(f"[Router] Strategy {strat_name} failed on {pair}: {e}")
+            continue
+
+        for sig in raw_signals:
+            # In trending_down regime, prefer SELL signals
+            if prefer_sell and sig.get("signal_type") == "BUY":
+                # Reduce confidence for BUY signals in downtrend
+                sig["confidence"] = sig.get("confidence", 0.5) * 0.6
+
+            # Set ATR-based TP/SL according to regime config
+            entry = sig["entry_price"]
+            signal_type = sig.get("signal_type", "BUY")
+
+            if signal_type == "BUY":
+                tp = entry + tp_mult * atr_now
+                sl = entry - sl_mult * atr_now
+                risk = entry - sl
+                reward = tp - entry
+            else:
+                tp = entry - tp_mult * atr_now
+                sl = entry + sl_mult * atr_now
+                risk = sl - entry
+                reward = entry - tp
+
+            # R:R gate
+            rr = reward / risk if risk > 0 else 0
+            if rr < min_rr:
+                continue
+
+            # Attach regime metadata
+            sig.update({
+                "take_profit": round(tp, 8),
+                "stop_loss": round(sl, 8),
+                "risk_reward": round(rr, 2),
+                "tp_atr_mult": tp_mult,
+                "sl_atr_mult": sl_mult,
+                "tp_sl_method": "regime_atr",
+                "regime": regime,
+                "regime_confidence": round(regime_confidence, 4),
+                "position_scale": position_scale,
+                "timeframe": interval,
+                "atr_value": round(atr_now, 8),
+            })
+
+            # Scale confidence by regime confidence
+            raw_conf = sig.get("confidence", 0.5)
+            sig["confidence"] = round(min(0.90, raw_conf * (0.7 + 0.3 * regime_confidence)), 4)
+
+            signals.append(sig)
+
+    return signals
+
+
+def get_regime_config(regime: str) -> dict:
+    """Get the full config dict for a regime (for dashboard display)."""
+    return REGIME_STRATEGIES.get(regime, REGIME_STRATEGIES["range_bound"])
+
+
+def get_allowed_strategies(regime: str) -> list[str]:
+    """Get list of strategy names allowed for a given regime."""
+    config = REGIME_STRATEGIES.get(regime, REGIME_STRATEGIES["range_bound"])
+    return config["strategies"]

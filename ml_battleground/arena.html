@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SUPERPOWERS ARENA - The Horse Race</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0a0a12;color:#e2e8f0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.6}
+a{color:#3b82f6;text-decoration:none}
+.container{max-width:1400px;margin:0 auto;padding:16px}
+
+/* Header */
+.header{text-align:center;padding:32px 0 20px;border-bottom:1px solid #1e1e3a}
+.header-title{font-size:36px;font-weight:900;background:linear-gradient(135deg,#22c55e,#3b82f6,#a855f7);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.header-sub{font-size:14px;color:#94a3b8;margin-top:6px;font-style:italic}
+.header-meta{display:flex;justify-content:center;align-items:center;gap:16px;margin-top:12px;font-size:13px;color:#64748b}
+.pulse-dot{width:8px;height:8px;background:#22c55e;border-radius:50%;display:inline-block;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* Winner Badge */
+.winner-section{text-align:center;margin:24px 0}
+.winner-badge{display:inline-block;padding:16px 32px;border-radius:12px;font-size:20px;font-weight:800}
+.winner-crowned{background:linear-gradient(135deg,#eab30822,#f59e0b22);border:2px solid #eab30866;color:#eab308}
+.winner-pending{background:#12121f;border:2px solid #1e1e3a;color:#64748b;font-size:16px}
+
+/* Comparison Table */
+.compare-section{background:#12121f;border:1px solid #1e1e3a;border-radius:12px;padding:20px;margin:20px 0;overflow-x:auto}
+.section-title{font-size:18px;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;padding:12px 14px;border-bottom:2px solid #1e1e3a;color:#64748b;text-transform:uppercase;font-size:11px;letter-spacing:.5px;white-space:nowrap}
+td{padding:12px 14px;border-bottom:1px solid #1e1e3a22;white-space:nowrap}
+tr:hover{background:#ffffff06}
+.col-leader{font-weight:800;color:#eab308}
+.system-name{font-weight:700;font-size:15px}
+.system-a{color:#22c55e}.system-b{color:#3b82f6}.system-c{color:#a855f7}
+.status-proven{background:#22c55e22;color:#22c55e;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:700}
+.status-pending{background:#eab30822;color:#eab308;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:700}
+
+/* Equity Chart */
+.chart-section{background:#12121f;border:1px solid #1e1e3a;border-radius:12px;padding:20px;margin:20px 0}
+canvas{width:100%!important;height:300px!important;display:block}
+.chart-legend{display:flex;justify-content:center;gap:24px;margin-top:12px}
+.legend-item{display:flex;align-items:center;gap:8px;font-size:13px}
+.legend-line{width:24px;height:3px;border-radius:2px}
+
+/* Consensus Signals */
+.consensus-section{background:#12121f;border:1px solid #1e1e3a;border-radius:12px;padding:20px;margin:20px 0}
+.consensus-signal{display:flex;align-items:center;gap:12px;padding:12px 16px;background:#0a0a12;border-radius:8px;margin:8px 0;border-left:4px solid #22c55e}
+.consensus-signal.sell{border-left-color:#ef4444}
+.consensus-symbol{font-size:18px;font-weight:800}
+.consensus-direction{font-size:13px;font-weight:700;padding:3px 10px;border-radius:4px}
+.consensus-buy{background:#22c55e22;color:#22c55e}
+.consensus-sell{background:#ef444422;color:#ef4444}
+.consensus-systems{font-size:12px;color:#94a3b8;margin-left:auto}
+
+/* System Cards */
+.system-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:24px 0 12px}
+.system-card{background:#12121f;border:1px solid #1e1e3a;border-radius:12px;padding:20px;text-align:center;transition:border-color .2s,transform .2s;cursor:pointer}
+.system-card:hover{transform:translateY(-2px)}
+.system-card-a:hover{border-color:#22c55e55}
+.system-card-b:hover{border-color:#3b82f655}
+.system-card-c:hover{border-color:#a855f755}
+.system-card-icon{font-size:36px;margin-bottom:8px}
+.system-card-name{font-size:18px;font-weight:800;margin-bottom:4px}
+.system-card-desc{font-size:12px;color:#64748b;margin-bottom:12px}
+.system-card-stat{font-size:24px;font-weight:800}
+.system-card-statlabel{font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:1px}
+
+/* Responsive */
+@media(max-width:768px){
+  .system-cards{grid-template-columns:1fr}
+  .header-title{font-size:24px}
+  .chart-legend{flex-direction:column;align-items:center}
+}
+@media(max-width:480px){
+  .container{padding:10px}
+}
+
+.loading{text-align:center;padding:40px;color:#64748b}
+.error-banner{background:#ef444422;border:1px solid #ef4444;color:#ef4444;padding:12px 16px;border-radius:8px;margin:12px 0;display:none}
+.no-data{text-align:center;color:#64748b;padding:20px;font-style:italic}
+</style>
+</head>
+<body>
+<div class="container">
+  <!-- Header -->
+  <div class="header">
+    <div class="header-title">SUPERPOWERS ARENA -- The Horse Race</div>
+    <div class="header-sub">3 ML systems compete. Honest metrics. May the best algorithm win.</div>
+    <div class="header-meta">
+      <span><span class="pulse-dot"></span> Live</span>
+      <span id="lastUpdated">Loading...</span>
+    </div>
+  </div>
+
+  <div id="errorBanner" class="error-banner"></div>
+
+  <!-- Winner Badge -->
+  <div class="winner-section">
+    <div class="winner-badge" id="winnerBadge">Loading...</div>
+  </div>
+
+  <!-- Head-to-Head Comparison -->
+  <div class="compare-section">
+    <div class="section-title">Head-to-Head Comparison</div>
+    <table>
+      <thead>
+        <tr><th>System</th><th>Trades</th><th>Win Rate</th><th>Sharpe</th><th>Max DD</th><th>Total PnL</th><th>Status</th></tr>
+      </thead>
+      <tbody id="compareBody">
+        <tr><td colspan="7" class="loading">Loading all systems...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Overlaid Equity Curves -->
+  <div class="chart-section">
+    <div class="section-title">Equity Curves Overlay</div>
+    <canvas id="equityChart"></canvas>
+    <div class="chart-legend">
+      <div class="legend-item"><div class="legend-line" style="background:#22c55e"></div>System A: The Filter</div>
+      <div class="legend-item"><div class="legend-line" style="background:#3b82f6"></div>System B: The Regime</div>
+      <div class="legend-item"><div class="legend-line" style="background:#a855f7"></div>System C: The Neural Net</div>
+    </div>
+  </div>
+
+  <!-- Consensus Signals -->
+  <div class="consensus-section">
+    <div class="section-title">Consensus Signals (2+ Systems Agree)</div>
+    <div id="consensusBody"><div class="no-data">Analyzing system signals...</div></div>
+  </div>
+
+  <!-- System Cards -->
+  <div class="section-title" style="margin-top:24px">Individual System Dashboards</div>
+  <div class="system-cards">
+    <a href="system_a_filter/index.html" style="text-decoration:none;color:inherit">
+      <div class="system-card system-card-a">
+        <div class="system-card-icon">&#9889;</div>
+        <div class="system-card-name system-a">The Filter</div>
+        <div class="system-card-desc">ML Signal Quality Filter</div>
+        <div class="system-card-stat system-a" id="cardStatA">--</div>
+        <div class="system-card-statlabel">Win Rate</div>
+      </div>
+    </a>
+    <a href="system_b_regime/index.html" style="text-decoration:none;color:inherit">
+      <div class="system-card system-card-b">
+        <div class="system-card-icon">&#127919;</div>
+        <div class="system-card-name system-b">The Regime</div>
+        <div class="system-card-desc">Market Regime Detector</div>
+        <div class="system-card-stat system-b" id="cardStatB">--</div>
+        <div class="system-card-statlabel">Win Rate</div>
+      </div>
+    </a>
+    <a href="system_c_deeplearn/index.html" style="text-decoration:none;color:inherit">
+      <div class="system-card system-card-c">
+        <div class="system-card-icon">&#129504;</div>
+        <div class="system-card-name system-c">The Neural Net</div>
+        <div class="system-card-desc">Deep Learning Predictor</div>
+        <div class="system-card-stat system-c" id="cardStatC">--</div>
+        <div class="system-card-statlabel">Win Rate</div>
+      </div>
+    </a>
+  </div>
+</div>
+
+<script>
+const BASE = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/ml_battleground';
+const URLS = {
+  a: BASE + '/system_a_filter/data/dashboard.json',
+  b: BASE + '/system_b_regime/data/dashboard.json',
+  c: BASE + '/system_c_deeplearn/data/dashboard.json'
+};
+const NAMES = { a: 'The Filter', b: 'The Regime', c: 'The Neural Net' };
+const COLORS = { a: '#22c55e', b: '#3b82f6', c: '#a855f7' };
+const CLASSES = { a: 'system-a', b: 'system-b', c: 'system-c' };
+
+function fmtPct(v) { return v != null ? v.toFixed(2) + '%' : '--'; }
+function fmtNum(v, d) { return v != null ? v.toFixed(d || 2) : '--'; }
+
+function isProven(m) {
+  if (!m) return false;
+  return (m.total_trades || 0) >= 50 && (m.win_rate || 0) > 55 && (m.sharpe_ratio || 0) > 1.0 && (m.max_drawdown || 100) < 15;
+}
+
+async function loadAll() {
+  const results = {};
+  const fetches = Object.entries(URLS).map(async ([key, url]) => {
+    try {
+      const r = await fetch(url + '?t=' + Date.now());
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      results[key] = await r.json();
+    } catch(e) {
+      results[key] = null;
+    }
+  });
+  await Promise.all(fetches);
+  render(results);
+}
+
+function render(systems) {
+  const now = new Date().toLocaleString();
+  document.getElementById('lastUpdated').textContent = 'Updated: ' + now;
+
+  const metrics = {};
+  ['a','b','c'].forEach(k => {
+    metrics[k] = systems[k]?.metrics || { win_rate: 0, sharpe_ratio: 0, total_trades: 0, max_drawdown: 0, total_pnl: 0 };
+  });
+
+  // Find leaders per column
+  const cols = ['total_trades','win_rate','sharpe_ratio','max_drawdown','total_pnl'];
+  const leaders = {};
+  cols.forEach(col => {
+    let best = null, bestVal = col === 'max_drawdown' ? Infinity : -Infinity;
+    ['a','b','c'].forEach(k => {
+      const v = metrics[k][col] ?? (col === 'max_drawdown' ? Infinity : -Infinity);
+      if (col === 'max_drawdown' ? v < bestVal : v > bestVal) { bestVal = v; best = k; }
+    });
+    leaders[col] = best;
+  });
+
+  // Comparison table
+  const tbody = document.getElementById('compareBody');
+  tbody.innerHTML = ['a','b','c'].map(k => {
+    const m = metrics[k];
+    const proven = isProven(m);
+    const ld = (col) => leaders[col] === k ? ' col-leader' : '';
+    return `<tr>
+      <td class="system-name ${CLASSES[k]}">${NAMES[k]}</td>
+      <td class="${ld('total_trades')}">${m.total_trades || 0}</td>
+      <td class="${ld('win_rate')}">${fmtPct(m.win_rate)}</td>
+      <td class="${ld('sharpe_ratio')}">${fmtNum(m.sharpe_ratio)}</td>
+      <td class="${ld('max_drawdown')}">${fmtPct(m.max_drawdown)}</td>
+      <td class="${ld('total_pnl')}">${fmtPct(m.total_pnl)}</td>
+      <td><span class="${proven ? 'status-proven' : 'status-pending'}">${proven ? 'PROVEN' : 'Pending'}</span></td>
+    </tr>`;
+  }).join('');
+
+  // Winner badge
+  const wb = document.getElementById('winnerBadge');
+  const provenSystems = ['a','b','c'].filter(k => isProven(metrics[k]));
+  if (provenSystems.length) {
+    // Pick best by Sharpe among proven
+    let best = provenSystems[0];
+    provenSystems.forEach(k => {
+      if ((metrics[k].sharpe_ratio || 0) > (metrics[best].sharpe_ratio || 0)) best = k;
+    });
+    wb.textContent = '\uD83C\uDFC6 CURRENT WINNER: ' + NAMES[best];
+    wb.className = 'winner-badge winner-crowned';
+  } else {
+    wb.textContent = '\u23F3 No winner yet -- the race continues...';
+    wb.className = 'winner-badge winner-pending';
+  }
+
+  // Card stats
+  document.getElementById('cardStatA').textContent = fmtPct(metrics.a.win_rate);
+  document.getElementById('cardStatB').textContent = fmtPct(metrics.b.win_rate);
+  document.getElementById('cardStatC').textContent = fmtPct(metrics.c.win_rate);
+
+  // Equity curves overlay
+  drawOverlay({
+    a: systems.a?.equity_curve || [],
+    b: systems.b?.equity_curve || [],
+    c: systems.c?.equity_curve || []
+  });
+
+  // Consensus signals
+  buildConsensus(systems);
+}
+
+function drawOverlay(curves) {
+  const canvas = document.getElementById('equityChart');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = 300 * dpr;
+  ctx.scale(dpr, dpr);
+  const W = rect.width, H = 300;
+  ctx.clearRect(0, 0, W, H);
+
+  // Normalize all curves
+  const allSeries = {};
+  let anyData = false;
+  ['a','b','c'].forEach(k => {
+    const raw = curves[k] || [];
+    allSeries[k] = raw.map(p => typeof p === 'number' ? p : p.value || p.equity || 0);
+    if (allSeries[k].length >= 2) anyData = true;
+  });
+
+  if (!anyData) {
+    ctx.fillStyle = '#64748b';ctx.font = '14px sans-serif';ctx.textAlign = 'center';
+    ctx.fillText('Equity curves will appear after systems generate trades', W/2, H/2);
+    return;
+  }
+
+  // Global min/max
+  let gMin = Infinity, gMax = -Infinity;
+  ['a','b','c'].forEach(k => {
+    allSeries[k].forEach(v => { if (v < gMin) gMin = v; if (v > gMax) gMax = v; });
+  });
+  const range = gMax - gMin || 1;
+  const pad = {t:20,b:30,l:60,r:20};
+  const cw = W-pad.l-pad.r, ch = H-pad.t-pad.b;
+
+  // Grid
+  ctx.strokeStyle = '#1e1e3a';ctx.lineWidth = 1;
+  for(let i=0;i<=4;i++){
+    const y = pad.t + ch * i/4;
+    ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(W-pad.r,y);ctx.stroke();
+    ctx.fillStyle='#64748b';ctx.font='11px sans-serif';ctx.textAlign='right';
+    ctx.fillText((gMax - range*i/4).toFixed(2), pad.l-8, y+4);
+  }
+
+  // Draw each line
+  ['a','b','c'].forEach(k => {
+    const vals = allSeries[k];
+    if (vals.length < 2) return;
+    ctx.beginPath();
+    ctx.strokeStyle = COLORS[k];
+    ctx.lineWidth = 2.5;
+    vals.forEach((v,i) => {
+      const x = pad.l + (i/(vals.length-1))*cw;
+      const y = pad.t + (1-(v-gMin)/range)*ch;
+      i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+  });
+}
+
+function buildConsensus(systems) {
+  const container = document.getElementById('consensusBody');
+  const picksBySymbol = {};
+
+  ['a','b','c'].forEach(k => {
+    const picks = systems[k]?.active_picks || [];
+    picks.forEach(p => {
+      if (!p.symbol || !p.signal) return;
+      const sym = p.symbol.toUpperCase();
+      const dir = p.signal.toUpperCase();
+      if (!picksBySymbol[sym]) picksBySymbol[sym] = {};
+      if (!picksBySymbol[sym][dir]) picksBySymbol[sym][dir] = [];
+      picksBySymbol[sym][dir].push(NAMES[k]);
+    });
+  });
+
+  const consensus = [];
+  Object.entries(picksBySymbol).forEach(([sym, dirs]) => {
+    Object.entries(dirs).forEach(([dir, sysNames]) => {
+      if (sysNames.length >= 2) {
+        consensus.push({ symbol: sym, direction: dir, systems: sysNames });
+      }
+    });
+  });
+
+  if (consensus.length) {
+    container.innerHTML = consensus.map(c => {
+      const isBuy = c.direction === 'BUY';
+      return `<div class="consensus-signal${isBuy ? '' : ' sell'}">
+        <span class="consensus-direction ${isBuy ? 'consensus-buy' : 'consensus-sell'}">${c.direction}</span>
+        <span class="consensus-symbol">${c.symbol}</span>
+        <span class="consensus-systems">${c.systems.join(' + ')} agree</span>
+      </div>`;
+    }).join('');
+  } else {
+    container.innerHTML = '<div class="no-data">No consensus signals right now -- systems are making independent calls</div>';
+  }
+}
+
+// Init
+loadAll();
+setInterval(loadAll, 60000);
+</script>
+</body>
+</html>

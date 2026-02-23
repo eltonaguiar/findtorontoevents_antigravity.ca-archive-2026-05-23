@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SUPERPOWERS: The Regime - ML Battleground System B</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0a0a12;color:#e2e8f0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.6}
+a{color:#3b82f6;text-decoration:none}
+.container{max-width:1400px;margin:0 auto;padding:16px}
+
+/* Header */
+.header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:20px 0;border-bottom:1px solid #1e1e3a}
+.header-left{display:flex;align-items:center;gap:14px}
+.header-title{font-size:28px;font-weight:800;background:linear-gradient(135deg,#3b82f6,#6366f1);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.version-badge{background:#3b82f622;color:#3b82f6;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:700;border:1px solid #3b82f644}
+.header-right{display:flex;align-items:center;gap:12px;font-size:13px;color:#94a3b8}
+.pulse-dot{width:8px;height:8px;background:#3b82f6;border-radius:50%;display:inline-block;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.back-link{font-size:13px;color:#a855f7;padding:6px 12px;border:1px solid #a855f744;border-radius:6px}
+.back-link:hover{background:#a855f722}
+
+/* Regime Indicator */
+.regime-section{background:#12121f;border:1px solid #1e1e3a;border-radius:12px;padding:24px;margin:20px 0;text-align:center}
+.regime-badge{display:inline-block;font-size:32px;font-weight:900;padding:16px 40px;border-radius:12px;margin:8px 0;letter-spacing:2px;text-transform:uppercase}
+.regime-trending_up{background:#22c55e18;color:#22c55e;border:2px solid #22c55e55}
+.regime-trending_down{background:#ef444418;color:#ef4444;border:2px solid #ef444455}
+.regime-range_bound{background:#3b82f618;color:#3b82f6;border:2px solid #3b82f655}
+.regime-high_volatility{background:#eab30818;color:#eab308;border:2px solid #eab30855}
+.confidence-bar-bg{max-width:400px;margin:12px auto;height:10px;background:#1e1e3a;border-radius:5px;overflow:hidden}
+.confidence-bar-fill{height:100%;border-radius:5px;transition:width .5s}
+.confidence-label{font-size:13px;color:#94a3b8;margin-top:4px}
+
+/* Regime Timeline */
+.timeline-section{background:#12121f;border:1px solid #1e1e3a;border-radius:12px;padding:20px;margin:20px 0}
+.section-title{font-size:16px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.timeline-bar{display:flex;height:32px;border-radius:6px;overflow:hidden;margin-top:8px}
+.timeline-segment{position:relative;min-width:4px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.timeline-legend{display:flex;gap:16px;margin-top:10px;flex-wrap:wrap}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:12px;color:#94a3b8}
+.legend-dot{width:10px;height:10px;border-radius:3px}
+
+/* Stats Bar */
+.stats-bar{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:20px 0}
+.stat-card{background:#12121f;border:1px solid #1e1e3a;border-radius:12px;padding:16px;text-align:center}
+.stat-label{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#64748b;margin-bottom:4px}
+.stat-value{font-size:28px;font-weight:800}
+.stat-sub{font-size:11px;color:#64748b;margin-top:2px}
+.green{color:#22c55e}.red{color:#ef4444}.yellow{color:#eab308}.blue{color:#3b82f6}.purple{color:#a855f7}
+
+/* Validation Gate */
+.validation-section{background:#12121f;border:1px solid #1e1e3a;border-radius:12px;padding:20px;margin:20px 0}
+.gate-bar{display:flex;gap:8px;flex-wrap:wrap}
+.gate-item{flex:1;min-width:140px;background:#0a0a12;border-radius:8px;padding:12px;text-align:center;border:1px solid #1e1e3a}
+.gate-icon{font-size:24px;margin-bottom:4px}
+.gate-label{font-size:11px;color:#94a3b8}
+.gate-value{font-size:14px;font-weight:700;margin-top:2px}
+.gate-pass{border-color:#22c55e44;background:#22c55e08}
+.gate-fail{border-color:#ef444444;background:#ef444408}
+.progress-bar-bg2{width:100%;height:8px;background:#1e1e3a;border-radius:4px;margin-top:14px;overflow:hidden}
+.progress-bar-fill2{height:100%;border-radius:4px;background:linear-gradient(90deg,#3b82f6,#6366f1);transition:width .5s}
+
+/* Tables */
+.table-section{background:#12121f;border:1px solid #1e1e3a;border-radius:12px;padding:20px;margin:20px 0;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:10px 12px;border-bottom:2px solid #1e1e3a;color:#64748b;text-transform:uppercase;font-size:11px;letter-spacing:.5px;white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid #1e1e3a11;white-space:nowrap}
+tr:hover{background:#ffffff06}
+.pnl-pos{color:#22c55e;font-weight:700}.pnl-neg{color:#ef4444;font-weight:700}
+.badge{padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600}
+.badge-buy{background:#22c55e22;color:#22c55e}.badge-sell{background:#ef444422;color:#ef4444}
+
+/* Strategy Breakdown */
+.strategy-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:12px}
+.strategy-card{background:#0a0a12;border:1px solid #1e1e3a;border-radius:8px;padding:12px;text-align:center}
+.strategy-name{font-size:12px;color:#94a3b8;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.strategy-wr{font-size:22px;font-weight:800}
+.strategy-trades{font-size:11px;color:#64748b}
+
+/* Equity Chart */
+.chart-section{background:#12121f;border:1px solid #1e1e3a;border-radius:12px;padding:20px;margin:20px 0}
+canvas{width:100%!important;height:250px!important;display:block}
+
+/* Responsive */
+@media(max-width:768px){
+  .stats-bar{grid-template-columns:repeat(2,1fr)}
+  .header{flex-direction:column;align-items:flex-start}
+  .header-title{font-size:20px}
+  .stat-value{font-size:22px}
+  .gate-bar{flex-direction:column}
+  .regime-badge{font-size:22px;padding:12px 24px}
+}
+@media(max-width:480px){
+  .stats-bar{grid-template-columns:1fr}
+  .container{padding:10px}
+}
+
+.loading{text-align:center;padding:40px;color:#64748b}
+.error-banner{background:#ef444422;border:1px solid #ef4444;color:#ef4444;padding:12px 16px;border-radius:8px;margin:12px 0;display:none}
+</style>
+</head>
+<body>
+<div class="container">
+  <!-- Header -->
+  <div class="header">
+    <div class="header-left">
+      <div>
+        <div class="header-title">SUPERPOWERS: THE REGIME</div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:4px">
+          <span class="version-badge" id="versionBadge">v0.1.0</span>
+          <span style="font-size:12px;color:#64748b">System B - Market Regime Detector</span>
+        </div>
+      </div>
+    </div>
+    <div class="header-right">
+      <a href="../arena.html" class="back-link">ARENA</a>
+      <span><span class="pulse-dot"></span> <span id="lastUpdated">Loading...</span></span>
+    </div>
+  </div>
+
+  <div id="errorBanner" class="error-banner"></div>
+
+  <!-- Regime Indicator -->
+  <div class="regime-section">
+    <div style="font-size:12px;text-transform:uppercase;letter-spacing:2px;color:#64748b;margin-bottom:8px">Current Market Regime</div>
+    <div class="regime-badge" id="regimeBadge">DETECTING...</div>
+    <div class="confidence-bar-bg">
+      <div class="confidence-bar-fill" id="confidenceBar" style="width:0%;background:#3b82f6"></div>
+    </div>
+    <div class="confidence-label" id="confidenceLabel">Confidence: --</div>
+  </div>
+
+  <!-- Regime Timeline -->
+  <div class="timeline-section">
+    <div class="section-title">Regime History (Last 7 Days)</div>
+    <div class="timeline-bar" id="timelineBar"><div style="flex:1;background:#1e1e3a;border-radius:6px"></div></div>
+    <div class="timeline-legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#22c55e"></div>Trending Up</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div>Trending Down</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#3b82f6"></div>Range Bound</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#eab308"></div>High Volatility</div>
+    </div>
+  </div>
+
+  <!-- Stats Bar -->
+  <div class="stats-bar">
+    <div class="stat-card"><div class="stat-label">Win Rate</div><div class="stat-value" id="statWR">--</div><div class="stat-sub" id="statWRsub"></div></div>
+    <div class="stat-card"><div class="stat-label">Sharpe Ratio</div><div class="stat-value blue" id="statSharpe">--</div></div>
+    <div class="stat-card"><div class="stat-label">Total Trades</div><div class="stat-value" id="statTrades" style="color:#e2e8f0">--</div></div>
+    <div class="stat-card"><div class="stat-label">Max Drawdown</div><div class="stat-value red" id="statDD">--</div></div>
+    <div class="stat-card"><div class="stat-label">Active Picks</div><div class="stat-value purple" id="statActive">--</div></div>
+  </div>
+
+  <!-- Validation Gate -->
+  <div class="validation-section">
+    <div class="section-title">Validation Gate - Path to PROVEN</div>
+    <div class="gate-bar">
+      <div class="gate-item" id="gate1"><div class="gate-icon">--</div><div class="gate-label">Trades >= 50</div><div class="gate-value">0 / 50</div></div>
+      <div class="gate-item" id="gate2"><div class="gate-icon">--</div><div class="gate-label">Win Rate > 55%</div><div class="gate-value">--</div></div>
+      <div class="gate-item" id="gate3"><div class="gate-icon">--</div><div class="gate-label">Sharpe > 1.0</div><div class="gate-value">--</div></div>
+      <div class="gate-item" id="gate4"><div class="gate-icon">--</div><div class="gate-label">Max DD < 15%</div><div class="gate-value">--</div></div>
+    </div>
+    <div class="progress-bar-bg2"><div class="progress-bar-fill2" id="gateProgress" style="width:0%"></div></div>
+  </div>
+
+  <!-- Active Picks -->
+  <div class="table-section">
+    <div class="section-title">Active Picks</div>
+    <table>
+      <thead><tr><th>Symbol</th><th>Signal</th><th>Strategy</th><th>Entry</th><th>TP</th><th>SL</th><th>R:R</th><th>ML Score</th><th>TP/SL Method</th><th>Unreal. PnL</th></tr></thead>
+      <tbody id="activePicksBody"><tr><td colspan="10" class="loading">Waiting for data...</td></tr></tbody>
+    </table>
+  </div>
+
+  <!-- Recent Closed Trades -->
+  <div class="table-section">
+    <div class="section-title">Recent Closed Trades (Last 20)</div>
+    <table>
+      <thead><tr><th>Symbol</th><th>Strategy</th><th>Entry</th><th>Exit</th><th>Net PnL%</th><th>Exit Reason</th><th>Duration</th></tr></thead>
+      <tbody id="closedTradesBody"><tr><td colspan="7" class="loading">Waiting for data...</td></tr></tbody>
+    </table>
+  </div>
+
+  <!-- Strategy Breakdown -->
+  <div class="validation-section">
+    <div class="section-title">Strategy Breakdown</div>
+    <div class="strategy-grid" id="strategyGrid"><div class="loading">Waiting for data...</div></div>
+  </div>
+
+  <!-- Equity Curve -->
+  <div class="chart-section">
+    <div class="section-title">Equity Curve</div>
+    <canvas id="equityChart"></canvas>
+  </div>
+</div>
+
+<script>
+const DATA_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/ml_battleground/system_b_regime/data/dashboard.json';
+const REGIME_COLORS = {
+  trending_up: '#22c55e', trending_down: '#ef4444',
+  range_bound: '#3b82f6', high_volatility: '#eab308'
+};
+const REGIME_LABELS = {
+  trending_up: 'TRENDING UP', trending_down: 'TRENDING DOWN',
+  range_bound: 'RANGE BOUND', high_volatility: 'HIGH VOLATILITY'
+};
+
+function wrColor(wr) { return wr >= 55 ? '#22c55e' : wr >= 45 ? '#eab308' : '#ef4444'; }
+function fmtPct(v) { return v != null ? v.toFixed(2) + '%' : '--'; }
+function fmtNum(v, d) { return v != null ? v.toFixed(d || 2) : '--'; }
+
+async function loadData() {
+  try {
+    const r = await fetch(DATA_URL + '?t=' + Date.now());
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    render(d);
+    document.getElementById('errorBanner').style.display = 'none';
+  } catch(e) {
+    const eb = document.getElementById('errorBanner');
+    eb.textContent = 'Data load failed: ' + e.message + '. Retrying in 60s...';
+    eb.style.display = 'block';
+    renderDemo();
+  }
+}
+
+function render(d) {
+  document.getElementById('versionBadge').textContent = d.version || 'v0.1.0';
+  document.getElementById('lastUpdated').textContent = d.last_updated ? new Date(d.last_updated).toLocaleString() : 'Just now';
+
+  // Regime
+  const regime = d.regime || 'range_bound';
+  const conf = d.regime_confidence ?? 0;
+  const badge = document.getElementById('regimeBadge');
+  badge.textContent = REGIME_LABELS[regime] || regime.toUpperCase();
+  badge.className = 'regime-badge regime-' + regime;
+  const color = REGIME_COLORS[regime] || '#3b82f6';
+  document.getElementById('confidenceBar').style.width = conf + '%';
+  document.getElementById('confidenceBar').style.background = color;
+  document.getElementById('confidenceLabel').textContent = 'Confidence: ' + conf.toFixed(1) + '%';
+
+  // Regime Timeline
+  const history = d.regime_history || [];
+  const tlBar = document.getElementById('timelineBar');
+  if (history.length) {
+    const total = history.length;
+    tlBar.innerHTML = history.map(h => {
+      const c = REGIME_COLORS[h.regime] || '#1e1e3a';
+      const w = (100 / total).toFixed(2);
+      return `<div class="timeline-segment" style="flex:1;background:${c}" title="${h.regime} (${(h.confidence||0).toFixed(0)}%) - ${h.timestamp||''}"></div>`;
+    }).join('');
+  } else {
+    tlBar.innerHTML = '<div style="flex:1;background:#1e1e3a;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:12px">No regime history yet</div>';
+  }
+
+  // Stats
+  const wr = d.metrics?.win_rate ?? 0;
+  const wrEl = document.getElementById('statWR');
+  wrEl.textContent = fmtPct(wr);
+  wrEl.style.color = wrColor(wr);
+  document.getElementById('statWRsub').textContent = (d.metrics?.wins || 0) + 'W / ' + (d.metrics?.losses || 0) + 'L';
+  document.getElementById('statSharpe').textContent = fmtNum(d.metrics?.sharpe_ratio);
+  document.getElementById('statTrades').textContent = d.metrics?.total_trades ?? 0;
+  document.getElementById('statDD').textContent = fmtPct(d.metrics?.max_drawdown);
+  document.getElementById('statActive').textContent = d.active_picks?.length ?? 0;
+
+  // Validation gates
+  const trades = d.metrics?.total_trades ?? 0;
+  const sharpe = d.metrics?.sharpe_ratio ?? 0;
+  const dd = d.metrics?.max_drawdown ?? 100;
+  const gates = [
+    { pass: trades >= 50, label: trades + ' / 50' },
+    { pass: wr > 55, label: fmtPct(wr) },
+    { pass: sharpe > 1.0, label: fmtNum(sharpe) },
+    { pass: dd < 15, label: fmtPct(dd) }
+  ];
+  let passed = 0;
+  gates.forEach((g, i) => {
+    const el = document.getElementById('gate' + (i+1));
+    el.className = 'gate-item ' + (g.pass ? 'gate-pass' : 'gate-fail');
+    el.querySelector('.gate-icon').textContent = g.pass ? '\u2705' : '\u274C';
+    el.querySelector('.gate-value').textContent = g.label;
+    if (g.pass) passed++;
+  });
+  document.getElementById('gateProgress').style.width = (passed / 4 * 100) + '%';
+
+  // Active Picks
+  const apBody = document.getElementById('activePicksBody');
+  if (d.active_picks?.length) {
+    apBody.innerHTML = d.active_picks.map(p => {
+      const pnlClass = (p.unrealized_pnl || 0) >= 0 ? 'pnl-pos' : 'pnl-neg';
+      const sigClass = (p.signal||'').toLowerCase() === 'buy' ? 'badge-buy' : 'badge-sell';
+      return `<tr>
+        <td><strong>${p.symbol||'--'}</strong></td>
+        <td><span class="badge ${sigClass}">${p.signal||'--'}</span></td>
+        <td>${p.strategy||'--'}</td>
+        <td>${fmtNum(p.entry,4)}</td>
+        <td>${fmtNum(p.tp,4)}</td>
+        <td>${fmtNum(p.sl,4)}</td>
+        <td>${p.rr||'--'}</td>
+        <td>${fmtNum(p.ml_score)}</td>
+        <td>${p.tp_sl_method||'--'}</td>
+        <td class="${pnlClass}">${fmtPct(p.unrealized_pnl)}</td>
+      </tr>`;
+    }).join('');
+  } else {
+    apBody.innerHTML = '<tr><td colspan="10" class="loading">No active picks</td></tr>';
+  }
+
+  // Closed Trades
+  const ctBody = document.getElementById('closedTradesBody');
+  const closed = (d.closed_trades || []).slice(0, 20);
+  if (closed.length) {
+    ctBody.innerHTML = closed.map(t => {
+      const pnlClass = (t.net_pnl || 0) >= 0 ? 'pnl-pos' : 'pnl-neg';
+      return `<tr>
+        <td><strong>${t.symbol||'--'}</strong></td>
+        <td>${t.strategy||'--'}</td>
+        <td>${fmtNum(t.entry,4)}</td>
+        <td>${fmtNum(t.exit,4)}</td>
+        <td class="${pnlClass}">${fmtPct(t.net_pnl)}</td>
+        <td>${t.exit_reason||'--'}</td>
+        <td>${t.duration||'--'}</td>
+      </tr>`;
+    }).join('');
+  } else {
+    ctBody.innerHTML = '<tr><td colspan="7" class="loading">No closed trades yet</td></tr>';
+  }
+
+  // Strategy Breakdown
+  const sg = document.getElementById('strategyGrid');
+  if (d.strategy_breakdown && Object.keys(d.strategy_breakdown).length) {
+    sg.innerHTML = Object.entries(d.strategy_breakdown).map(([name, s]) => {
+      const swr = s.win_rate ?? 0;
+      return `<div class="strategy-card">
+        <div class="strategy-name">${name}</div>
+        <div class="strategy-wr" style="color:${wrColor(swr)}">${fmtPct(swr)}</div>
+        <div class="strategy-trades">${s.trades||0} trades</div>
+      </div>`;
+    }).join('');
+  } else {
+    sg.innerHTML = '<div class="loading">No strategy data yet</div>';
+  }
+
+  drawEquity(d.equity_curve || []);
+}
+
+function drawEquity(data) {
+  const canvas = document.getElementById('equityChart');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = 250 * dpr;
+  ctx.scale(dpr, dpr);
+  const W = rect.width, H = 250;
+  ctx.clearRect(0, 0, W, H);
+
+  if (data.length < 2) {
+    ctx.fillStyle = '#64748b';ctx.font = '14px sans-serif';ctx.textAlign = 'center';
+    ctx.fillText('Equity curve will appear after trades', W/2, H/2);
+    return;
+  }
+
+  const vals = data.map(p => typeof p === 'number' ? p : p.value || p.equity || 0);
+  const min = Math.min(...vals), max = Math.max(...vals), range = max - min || 1;
+  const pad = {t:20,b:30,l:60,r:20};
+  const cw = W-pad.l-pad.r, ch = H-pad.t-pad.b;
+
+  ctx.strokeStyle = '#1e1e3a';ctx.lineWidth = 1;
+  for(let i=0;i<=4;i++){
+    const y = pad.t + ch * i/4;
+    ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(W-pad.r,y);ctx.stroke();
+    ctx.fillStyle='#64748b';ctx.font='11px sans-serif';ctx.textAlign='right';
+    ctx.fillText((max - range*i/4).toFixed(2), pad.l-8, y+4);
+  }
+
+  ctx.beginPath();ctx.strokeStyle = '#3b82f6';ctx.lineWidth = 2;
+  vals.forEach((v,i) => {
+    const x = pad.l + (i/(vals.length-1))*cw;
+    const y = pad.t + (1-(v-min)/range)*ch;
+    i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+
+  const lastX = pad.l + cw;
+  ctx.lineTo(lastX, pad.t+ch);ctx.lineTo(pad.l, pad.t+ch);ctx.closePath();
+  const grad = ctx.createLinearGradient(0,pad.t,0,pad.t+ch);
+  grad.addColorStop(0,'rgba(59,130,246,0.25)');grad.addColorStop(1,'rgba(59,130,246,0)');
+  ctx.fillStyle = grad;ctx.fill();
+}
+
+function renderDemo() {
+  render({
+    version: 'v0.1.0', last_updated: new Date().toISOString(),
+    regime: 'range_bound', regime_confidence: 0, regime_history: [],
+    metrics: { win_rate: 0, sharpe_ratio: 0, total_trades: 0, max_drawdown: 0, wins: 0, losses: 0 },
+    active_picks: [], closed_trades: [], strategy_breakdown: {}, equity_curve: []
+  });
+}
+
+loadData();
+setInterval(loadData, 60000);
+</script>
+</body>
+</html>
