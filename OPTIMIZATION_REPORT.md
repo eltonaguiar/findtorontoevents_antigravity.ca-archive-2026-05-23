@@ -1,10 +1,10 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-02-22T18:25:14.503011
+**Generated:** 2026-02-23T02:31:33.643173
 
 ## 📊 Overall Accuracy
-- **Total Signals:** 11
-- **Accuracy:** 80.0%
+- **Total Signals:** 13
+- **Accuracy:** 66.7%
 - **Target:** 65.0%
 
 ## 📈 Accuracy by Asset Class
@@ -12,9 +12,10 @@
 ### Crypto
 - ✅ **ETH-USD**: 100.0% (1 signals)
 - ❌ **ADA-USD**: 0.0% (1 signals)
-- ❌ **DOT-USD**: 0.0% (3 signals)
+- ❌ **DOT-USD**: 0.0% (4 signals)
 
 ### Forex
+- ❌ **EUR-USD**: 0.0% (1 signals)
 - ✅ **USD-JPY**: 100.0% (1 signals)
 
 ---
