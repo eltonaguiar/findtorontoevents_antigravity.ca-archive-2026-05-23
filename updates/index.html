@@ -1191,6 +1191,109 @@
 
         <div class="section-year">February 2026</div>
 
+        <!-- Feb 23, 2026 — ML Battleground: 3 SUPERPOWERS ML Systems Launch -->
+        <div class="update-entry" style="--dot-color: #8b5cf6;"
+          data-tags="ml,ai,superpowers,battleground,trading,crypto,xgboost,deeplearning,discord"
+          data-category="trading,crypto" data-types="feature,improvement">
+          <div class="update-date">Feb 23, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            SUPERPOWERS ML Battleground: 3 Competing ML Trading Systems Launch
+          </div>
+          <div class="update-body">
+            <h4>The Problem</h4>
+            <p>Existing ML systems take too long to accumulate trustworthy forward results. They try to predict price direction — a notoriously hard problem requiring hundreds of trades for statistical proof. Meanwhile, rule-based strategies (Connors RSI-2 at 75.7% WR, Supertrend at Sharpe 2.57) already have academic backing.</p>
+
+            <h4>The Solution: 3 Systems, Head-to-Head</h4>
+            <p>Built 3 independent ML trading systems as a competition. Each takes a fundamentally different approach. Real paper-trading data will determine the winner.</p>
+
+            <table>
+              <tr><th>System</th><th>Approach</th><th>Strategies</th><th>ML Role</th></tr>
+              <tr><td><strong>A: The Filter</strong></td><td>Proven strategies + ML gatekeeper</td><td>9 (incl. CryptoGodJohn Narrative Sniper)</td><td>XGBoost binary: take/skip signal</td></tr>
+              <tr><td><strong>B: The Regime</strong></td><td>Market regime classification</td><td>Regime-routed subsets</td><td>XGBoost 4-class: trending up/down, range, high vol</td></tr>
+              <tr><td><strong>C: The Neural Net</strong></td><td>End-to-end deep learning</td><td>GRU-Attention model</td><td>Dual-timeframe GRU + Multi-Head Attention → 3 output heads</td></tr>
+            </table>
+
+            <h4>Key Features</h4>
+            <ul>
+              <li><strong>S/R Engine:</strong> Williams fractal pivots + volume profile (POC/VAH/VAL) + round-number magnetism for dynamic TP/SL placement</li>
+              <li><strong>9 Strategies in System A:</strong> Supertrend, Connors RSI-2, Bollinger-Keltner Squeeze, RSI+MACD Confluence, EMA Stack, Volume Climax, Swing Failure Pattern, Ornstein-Uhlenbeck Mean Reversion, Narrative Sniper (CryptoGodJohn-inspired)</li>
+              <li><strong>Risk Management:</strong> 2% per trade, 10% max DD circuit breaker, fractional Kelly (0.25x), max 5 concurrent positions</li>
+              <li><strong>Validation Gate:</strong> 50+ trades, WR &gt; 55%, Sharpe &gt; 1.0, DD &lt; 15%, Monte Carlo p &lt; 0.05</li>
+              <li><strong>Discord Notifications:</strong> SUPERPOWERS-branded honest performance assessments — shows whether system is collecting data, warming up, promising, or proven</li>
+              <li><strong>Arena Dashboard:</strong> Head-to-head comparison of all 3 systems with overlaid equity curves and consensus signals</li>
+            </ul>
+
+            <h4>Infrastructure</h4>
+            <ul>
+              <li><strong>20 Binance USDT pairs</strong> across 3 liquidity tiers (BTC/ETH/BNB/SOL/XRP → mid-caps like FET/TIA/SEI/FIL)</li>
+              <li><strong>Dual timeframes:</strong> 15m scalp + 1h swing running in parallel</li>
+              <li><strong>3 GitHub Actions workflows:</strong> System A &amp; C every 15 min, System B every 30 min</li>
+              <li><strong>34 files, 9,341 lines</strong> of new code across scanners, ML models, shared modules, dashboards, and workflows</li>
+              <li><strong>4 SUPERPOWERS dashboards:</strong> dark-theme, auto-refresh, canvas charts</li>
+            </ul>
+
+            <h4>Files Created</h4>
+            <p><code>ml_battleground/</code> — shared/ (8 modules), system_a_filter/ (scanner + 9 strategies + ML filter + S/R engine), system_b_regime/ (scanner + regime classifier + strategy router), system_c_deeplearn/ (scanner + GRU-Attention model), arena.html, 3 YAML workflows</p>
+          </div>
+        </div>
+
+        <!-- Feb 23, 2026 — Gainer ML v3.0: Binance 1h + 30 Features + Multi-Exchange Failover -->
+        <div class="update-entry" style="--dot-color: #f59e0b;"
+          data-tags="ml,ai,gainer,binance,scanner,features,failover"
+          data-category="trading,crypto" data-types="feature,improvement">
+          <div class="update-date">Feb 23, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Gainer ML v3.0: Binance 1h Klines + 30 Features + 5-Exchange Failover
+          </div>
+          <div class="update-body">
+            <h4>What Changed</h4>
+            <p>The "Reverse Engineered Daily Top Gainers" ML system has been completely upgraded from v2.0 to v3.0. The old model had an AUC (prediction accuracy score) of only 0.537 — barely better than random guessing. v3.0 addresses every identified weakness.</p>
+
+            <h4>New Data Pipeline</h4>
+            <table>
+              <tr><th>Source</th><th>Role</th><th>Data</th></tr>
+              <tr><td>Binance</td><td>Primary</td><td>1h klines, 24h tickers, no API key needed</td></tr>
+              <tr><td>OKX</td><td>Failover 1</td><td>Spot tickers + 1h candles, no key needed</td></tr>
+              <tr><td>Bybit</td><td>Failover 2</td><td>Spot tickers + 1h candles, no key needed</td></tr>
+              <tr><td>CoinGecko</td><td>Enrichment</td><td>Market cap, ATH/ATL metadata</td></tr>
+              <tr><td>AsterDex</td><td>Failover 3</td><td>Futures tickers (needs API key)</td></tr>
+            </table>
+
+            <h4>10 New Features (20 → 30 total)</h4>
+            <table>
+              <tr><th>#</th><th>Feature</th><th>Why It Matters</th></tr>
+              <tr><td>21</td><td><code>is_yesterday_gainer</code></td><td>62.5% of 20%+ gainers continue the next day (from our own data)</td></tr>
+              <tr><td>22</td><td><code>yesterday_gain_pct</code></td><td>How much the coin gained yesterday — stronger momentum = higher signal</td></tr>
+              <tr><td>23</td><td><code>sector_momentum</code></td><td>Average change of all coins in the same sector (DeFi, AI, meme, etc.)</td></tr>
+              <tr><td>24</td><td><code>sector_relative_strength</code></td><td>How this coin performs versus its sector average</td></tr>
+              <tr><td>25</td><td><code>hourly_volatility</code></td><td>Standard deviation of hourly returns — volatile = more opportunity</td></tr>
+              <tr><td>26</td><td><code>volume_acceleration</code></td><td>Is volume increasing right now? (last 6h vs prior 6h)</td></tr>
+              <tr><td>27</td><td><code>high_low_range_24h</code></td><td>How wide the 24h trading range is relative to price</td></tr>
+              <tr><td>28</td><td><code>green_bar_ratio_24h</code></td><td>What % of last 24 hourly candles closed green (up)</td></tr>
+              <tr><td>29</td><td><code>max_hourly_gain_24h</code></td><td>Biggest single-hour jump in the last day</td></tr>
+              <tr><td>30</td><td><code>multi_day_gainer</code></td><td>Has the coin gained >1% each of the last 3 days? (sustained momentum)</td></tr>
+            </table>
+
+            <h4>Other Improvements</h4>
+            <ul>
+              <li><strong>Gain threshold lowered from 5% to 3%</strong> — gives the model ~3x more positive examples to learn from</li>
+              <li><strong>1h kline data instead of daily</strong> — 24x more data points per coin, much finer granularity</li>
+              <li><strong>TP1 adjusted to +3%</strong> (was +5%) with TP2 at +8% — more realistic targets</li>
+              <li><strong>Sector rotation tracking</strong> — detects when money flows between sectors (AI → meme → DeFi cycles)</li>
+              <li><strong>Graceful degradation</strong> — if Binance is down, automatically falls through OKX → Bybit → AsterDex</li>
+            </ul>
+
+            <h4>Files Modified</h4>
+            <ul>
+              <li><code>claude_gainer_ml/data_fetcher.py</code> — NEW: multi-source data fetcher with automatic failover</li>
+              <li><code>claude_gainer_ml/train_model.py</code> — v2.0 → v3.0: Binance 1h, 30 features, 3% threshold</li>
+              <li><code>claude_gainer_ml/live_scanner.py</code> — v2.0 → v3.0: multi-source scanner with new features</li>
+            </ul>
+          </div>
+        </div>
+
         <!-- Feb 23, 2026 — ML v1.5 Retraining Complete: 36 Pairs, 197 Models -->
         <div class="update-entry" style="--dot-color: #22c55e;"
           data-tags="ml,ai,training,models,calibration,meta-labeling,production"
