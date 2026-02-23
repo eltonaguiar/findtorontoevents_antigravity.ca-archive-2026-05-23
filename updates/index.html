@@ -1248,6 +1248,64 @@
 
         <div class="section-year">February 2026</div>
 
+        <!-- Feb 23, 2026 — Crypto ML Edge Engine: GSD SUPERPOWERS Build -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="ml,ai,crypto,trading,gsd,edge-engine,research,lightgbm,shap,optuna,dashboard"
+          data-category="trading,crypto" data-types="feature,improvement">
+          <div class="update-date">Feb 23, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Crypto ML Edge Engine — GSD SUPERPOWERS: Complete ML Trading System Built from Research
+          </div>
+          <div class="update-body">
+            <h4>What Is This?</h4>
+            <p>A brand-new, research-driven ML crypto trading system built from scratch using the GSD (Get Shit Done) methodology. Unlike our previous ML systems that had 100+ strategies and decorative validation, this engine focuses on <strong>fewer strategies with rigorous statistical proof</strong>. Target: consistent Sharpe > 2.</p>
+
+            <h4>Why Build Another System?</h4>
+            <p>Audit of existing systems found <strong>zero out-of-sample edge</strong>. ML Predictor v1.2 forward test: 34 picks, 23.5% WR, Sharpe -2.799. Root causes: broken validation (random k-fold on time series), SMOTE leakage, 116+ features (noise), no DSR gate enforcement.</p>
+
+            <h4>Architecture (5 Phases Built)</h4>
+            <table>
+              <tr><th>Phase</th><th>Module</th><th>Key Innovation</th></tr>
+              <tr><td>1. Data</td><td><code>data_fetcher.py</code>, <code>data_quality.py</code>, <code>stationarity.py</code></td><td>Fractional differentiation (d=0.4), Parquet cache, no raw prices enter model</td></tr>
+              <tr><td>2. ML Core</td><td><code>labeler.py</code>, <code>features/engine.py</code>, <code>validation.py</code></td><td>Triple-barrier labels, 16 features (not 116), walk-forward + DSR hard gate (p>0.95)</td></tr>
+              <tr><td>3. Training</td><td><code>trainer.py</code>, <code>risk.py</code></td><td>LightGBM + Optuna inside folds, SHAP pruning, ATR-based fractional Kelly sizing</td></tr>
+              <tr><td>4. Gainer</td><td><code>gainer_detector.py</code></td><td>Pre-pump detection (12 features) + live breakout detector, same DSR validation</td></tr>
+              <tr><td>5. Pipeline</td><td><code>scanner.py</code>, <code>discord_notify.py</code>, dashboard</td><td>Autonomous 4h scan cycle, Discord with honest assessment, GSD dashboard</td></tr>
+            </table>
+
+            <h4>Research-Backed Design</h4>
+            <ul>
+              <li><strong>16 features</strong> (not 116): momentum returns, funding rate, volume ratio, ATR, RSI, support/resistance, OBV slope</li>
+              <li><strong>Triple-barrier labeling</strong>: +1 TP hit, -1 SL hit, 0 timeout (Lopez de Prado 2018)</li>
+              <li><strong>Deflated Sharpe Rate</strong>: Only models with DSR p > 0.95 go live (Bailey 2014)</li>
+              <li><strong>Walk-forward validation</strong>: Expanding window 2020-2025 including 2022 bear market</li>
+              <li><strong>SHAP feature pruning</strong>: Drops low-importance features automatically</li>
+              <li><strong>Fractional Kelly (15%)</strong>: Position sizing scaled by ATR volatility, hard capped at 5%</li>
+            </ul>
+
+            <h4>Test Coverage</h4>
+            <p><strong>214 tests passing, 0 failures</strong> across 6 test modules covering data quality, stationarity, labeling, features, validation, training, risk, and gainer detection.</p>
+
+            <h4>Dashboard</h4>
+            <p>Live GSD-branded trading dashboard with Edge Engine and Gainer Detector tabs, honest forward-test assessment, and auto-refresh every 5 minutes.</p>
+
+            <h4>Discord Notifications</h4>
+            <p>Every 4h scan sends a Discord embed with GSD branding, active picks, performance metrics, and an <strong>honest assessment</strong> of whether the system is actually winning yet.</p>
+
+            <h4>What Makes This Different</h4>
+            <table>
+              <tr><th>Old Systems</th><th>Edge Engine (GSD)</th></tr>
+              <tr><td>100+ strategies (noise)</td><td>LightGBM per pair/TF (focused)</td></tr>
+              <tr><td>Random k-fold on time series</td><td>Walk-forward with purge + embargo</td></tr>
+              <tr><td>DSR implemented but not enforced</td><td>DSR is a hard gate — FAIL = no deployment</td></tr>
+              <tr><td>116+ features</td><td>16 research-backed features</td></tr>
+              <tr><td>SMOTE before split (leakage)</td><td>All preprocessing inside sklearn Pipeline</td></tr>
+              <tr><td>"75% win rate" (in-sample)</td><td>Honest OOS assessment with cost model</td></tr>
+            </table>
+          </div>
+        </div>
+
         <!-- Feb 23, 2026 — Gainer ML v3.0: Binance 1h + 30 Features + Multi-Exchange Failover -->
         <div class="update-entry" style="--dot-color: #f59e0b;"
           data-tags="ml,ai,gainer,binance,scanner,features,failover"
