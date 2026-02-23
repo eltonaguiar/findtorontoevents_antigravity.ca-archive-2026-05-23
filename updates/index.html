@@ -1207,12 +1207,21 @@
             <h4>Root Causes &amp; Fixes</h4>
             <table>
               <tr><th>Issue</th><th>Before</th><th>After (v2.0)</th></tr>
-              <tr><td>Gain label too rare</td><td>&gt;10% daily gain = ~1% positive rate</td><td>&gt;5% gain = ~3-5% positive rate</td></tr>
+              <tr><td>Gain label too rare</td><td>&gt;10% daily gain = ~1% positive rate</td><td>&gt;5% gain = ~3-5% positive rate (see below)</td></tr>
               <tr><td>Confidence tiers</td><td>Absolute thresholds (80/65/50%) &mdash; model max was 43%</td><td>Percentile-based (p95/p80/p60) &mdash; top picks = VERY HIGH</td></tr>
               <tr><td>TP/SL mismatch</td><td>TP1 +10%, SL -7%</td><td>TP1 +5%, SL -5% (matches 5% gain target)</td></tr>
               <tr><td>Training data</td><td>90 days (too little)</td><td>180 days default</td></tr>
               <tr><td>Git push failures</td><td>No rebase &rarr; every push failed</td><td><code>git pull --rebase</code> before push</td></tr>
             </table>
+
+            <h4>What "5% Gain Threshold" Actually Means</h4>
+            <p>The ML model's job is to predict: <strong>"Will this coin's price be at least X% higher 24 hours from now?"</strong> This is a binary classification — YES (label=1) or NO (label=0). The <code>GAIN_THRESHOLD</code> defines that X%.</p>
+            <ul>
+              <li><strong>Old (10%):</strong> The model was asking "will this coin gain &gt;10% in 24h?" — but only ~1% of coins ever do that on any given day. With 99% NO and 1% YES, the model had almost no positive examples to learn from. It's like studying for a test with 1 correct answer card and 99 wrong ones — you learn nothing useful.</li>
+              <li><strong>New (5%):</strong> Now asking "will this coin gain &gt;5% in 24h?" — roughly 3-5% of coins do this daily. That's 3-5x more positive samples, giving the model enough signal to distinguish real opportunities from noise.</li>
+              <li><strong>Why it matters for confidence:</strong> With only 1% positives, the model's maximum possible confidence was inherently capped low (~40-43%). The model was correctly uncertain because the event was so rare. With 3-5% positives, the calibrated probabilities can now meaningfully differentiate between strong and weak opportunities.</li>
+              <li><strong>TP/SL alignment:</strong> TP1 is now +5% (matching the gain threshold exactly) and SL is -5% (1:1 risk-reward). The old setup targeted +10% TP but the model was trained on +10% labels — an impossible standard that caused every pick to underperform expectations.</li>
+            </ul>
 
             <h4>Training Pipeline Upgrades</h4>
             <ul>
