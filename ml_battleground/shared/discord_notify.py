@@ -25,6 +25,15 @@ COLOR_BLUE = 0x3B82F6     # informational
 _check = "\u2705"
 _proven_check = "PROVEN \u2705"
 
+# Dashboard URLs (GitHub Pages — always available)
+_BASE = "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground"
+DASHBOARD_URLS = {
+    "system_a_filter": f"{_BASE}/a/",
+    "system_b_regime": f"{_BASE}/b/",
+    "system_c_deeplearn": f"{_BASE}/c/",
+    "arena": f"{_BASE}/",
+}
+
 
 def send_system_status(
     system_name: str,
@@ -142,7 +151,7 @@ def send_system_status(
     embeds = [
         {
             "title": f"\u26a1 SUPERPOWERS: {system_label} v{version}",
-            "description": f"Autonomous ML trading system \u2014 paper trading mode",
+            "description": f"Autonomous ML trading system \u2014 paper trading mode\n\U0001f517 [Open {system_label} Dashboard]({DASHBOARD_URLS.get(system_name, _BASE + '/')}) | [\U0001f3c6 Arena]({DASHBOARD_URLS['arena']})",
             "color": color,
             "timestamp": now.isoformat(),
             "fields": [
@@ -226,7 +235,13 @@ def send_arena_comparison(
     embeds = [
         {
             "title": "\u26a1 SUPERPOWERS ARENA \u2014 The Horse Race",
-            "description": "3 ML systems compete head-to-head. Honest, transparent metrics.",
+            "description": (
+                "3 ML systems compete head-to-head. Honest, transparent metrics.\n"
+                f"\U0001f517 [\U0001f3c6 Arena]({DASHBOARD_URLS['arena']}) | "
+                f"[The Filter]({DASHBOARD_URLS['system_a_filter']}) | "
+                f"[The Regime]({DASHBOARD_URLS['system_b_regime']}) | "
+                f"[The Neural Net]({DASHBOARD_URLS['system_c_deeplearn']})"
+            ),
             "color": COLOR_BLUE,
             "timestamp": now.isoformat(),
             "fields": [
@@ -267,6 +282,7 @@ def send_pick_alert(
     embeds = [
         {
             "title": f"\u26a1 SUPERPOWERS: {system_label} \u2014 {'BUY' if sig == 'BUY' else 'SELL'} {sym}",
+            "description": f"\U0001f517 [Open {system_label} Dashboard]({_dashboard_url_for_label(system_label)}) | [\U0001f3c6 Arena]({DASHBOARD_URLS['arena']})",
             "color": color,
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "fields": [
@@ -309,6 +325,7 @@ def send_pick_exit(
     embeds = [
         {
             "title": f"{result_emoji} SUPERPOWERS: {system_label} \u2014 {sym} CLOSED ({reason})",
+            "description": f"\U0001f517 [Open {system_label} Dashboard]({_dashboard_url_for_label(system_label)}) | [\U0001f3c6 Arena]({DASHBOARD_URLS['arena']})",
             "color": color,
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "fields": [
@@ -325,6 +342,16 @@ def send_pick_exit(
     ]
 
     _post(embeds)
+
+
+def _dashboard_url_for_label(label: str) -> str:
+    """Get dashboard URL from system label (e.g. 'The Filter')."""
+    label_map = {
+        "The Filter": DASHBOARD_URLS["system_a_filter"],
+        "The Regime": DASHBOARD_URLS["system_b_regime"],
+        "The Neural Net": DASHBOARD_URLS["system_c_deeplearn"],
+    }
+    return label_map.get(label, DASHBOARD_URLS["arena"])
 
 
 def _truncate(text: str, max_len: int = 1024) -> str:
