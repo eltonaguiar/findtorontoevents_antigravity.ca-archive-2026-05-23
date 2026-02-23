@@ -87,6 +87,11 @@ WALK_FORWARD_FOLDS = 5       # Number of walk-forward splits
 PURGE_GAP_BARS = 20          # Bars purged between train/test
 EMBARGO_PCT = 0.01           # Embargo as fraction of test set
 
+# ─── Capital & Inference ───────────────────────────────────────────────────
+CAPITAL_BASE = 10_000        # Default simulated capital ($10k)
+CONFIDENCE_THRESHOLD = 0.55  # Minimum confidence to generate a pick
+SCANNER_VERSION = "1.0.0"    # Scanner output version tag
+
 # ─── Position Sizing ────────────────────────────────────────────────────────
 KELLY_FRACTION = 0.15        # 15% of full Kelly (conservative)
 MAX_POSITION_PCT = 0.05      # Max 5% of capital per pick
