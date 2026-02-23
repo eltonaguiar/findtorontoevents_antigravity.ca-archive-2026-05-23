@@ -1260,49 +1260,84 @@
           <div class="update-body">
             <h4>What Is This?</h4>
             <p>A brand-new, research-driven ML crypto trading system built from scratch using the GSD (Get Shit Done) methodology. Unlike our previous ML systems that had 100+ strategies and decorative validation, this engine focuses on <strong>fewer strategies with rigorous statistical proof</strong>. Target: consistent Sharpe > 2.</p>
+            <p><strong><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/edge/">Live Dashboard &rarr;</a></strong> (GitHub Pages &mdash; always available)</p>
 
-            <h4>Why Build Another System?</h4>
-            <p>Audit of existing systems found <strong>zero out-of-sample edge</strong>. ML Predictor v1.2 forward test: 34 picks, 23.5% WR, Sharpe -2.799. Root causes: broken validation (random k-fold on time series), SMOTE leakage, 116+ features (noise), no DSR gate enforcement.</p>
-
-            <h4>Architecture (5 Phases Built)</h4>
+            <h4>Why Build Another System? The Honest Audit</h4>
+            <p>We conducted a full audit of every existing ML system. The results were sobering:</p>
             <table>
-              <tr><th>Phase</th><th>Module</th><th>Key Innovation</th></tr>
-              <tr><td>1. Data</td><td><code>data_fetcher.py</code>, <code>data_quality.py</code>, <code>stationarity.py</code></td><td>Fractional differentiation (d=0.4), Parquet cache, no raw prices enter model</td></tr>
-              <tr><td>2. ML Core</td><td><code>labeler.py</code>, <code>features/engine.py</code>, <code>validation.py</code></td><td>Triple-barrier labels, 16 features (not 116), walk-forward + DSR hard gate (p>0.95)</td></tr>
-              <tr><td>3. Training</td><td><code>trainer.py</code>, <code>risk.py</code></td><td>LightGBM + Optuna inside folds, SHAP pruning, ATR-based fractional Kelly sizing</td></tr>
-              <tr><td>4. Gainer</td><td><code>gainer_detector.py</code></td><td>Pre-pump detection (12 features) + live breakout detector, same DSR validation</td></tr>
-              <tr><td>5. Pipeline</td><td><code>scanner.py</code>, <code>discord_notify.py</code>, dashboard</td><td>Autonomous 4h scan cycle, Discord with honest assessment, GSD dashboard</td></tr>
+              <tr><th>System</th><th>Strategies</th><th>Forward WR</th><th>Forward Sharpe</th><th>Verdict</th></tr>
+              <tr><td>ML Predictor v1.2</td><td>4 ensemble models &times; 36 pairs</td><td>23.5% (34 picks)</td><td>-2.799</td><td style="color:#ef4444;">No edge</td></tr>
+              <tr><td>KIMI Rise of the Claw</td><td>81 algorithms</td><td>N/A (too few closed)</td><td>N/A</td><td style="color:#eab308;">Insufficient data</td></tr>
+              <tr><td>Alpha Engine</td><td>100 strategies</td><td>Mixed</td><td>Only RSI-2 equity significant</td><td style="color:#eab308;">No crypto edge</td></tr>
+              <tr><td>Gainer ML v2</td><td>1 model</td><td>AUC 0.537</td><td>N/A</td><td style="color:#ef4444;">Near-random</td></tr>
+              <tr><td>Simpleton Backtester</td><td>12 strategies</td><td>Backtest only</td><td>Up to 6.03 (in-sample)</td><td style="color:#eab308;">Not validated OOS</td></tr>
+            </table>
+            <p><strong>Root causes identified:</strong> broken validation (random k-fold on time series), SMOTE applied before train/test split (data leakage), 116+ features drowning signal in noise, DSR validation code existed but was never enforced as a hard gate, and labels were tuned for class balance rather than profitability after fees.</p>
+
+            <h4>How This System Is Fundamentally Different</h4>
+            <table>
+              <tr><th>Problem in Old Systems</th><th>How GSD Edge Engine Fixes It</th></tr>
+              <tr><td><strong>100+ strategies</strong> &mdash; picking the "best" from 100 backtests inflates Sharpe by 60-70% (multiple testing)</td><td><strong>1 LightGBM model per pair/timeframe</strong> &mdash; focused, no strategy zoo</td></tr>
+              <tr><td><strong>Random k-fold on time series</strong> &mdash; future data leaks into training folds</td><td><strong>Walk-forward validation</strong> with purge gap + embargo &mdash; train always before test, 2020-2025 including 2022 bear</td></tr>
+              <tr><td><strong>DSR implemented but not enforced</strong> &mdash; models got promoted without clearing the gate</td><td><strong>DSR is a hard gate</strong> &mdash; p &gt; 0.95 required or model does NOT deploy. Period.</td></tr>
+              <tr><td><strong>116+ features</strong> &mdash; mostly noise, causes overfitting</td><td><strong>16 research-backed features</strong> + SHAP pruning drops low-importance ones automatically</td></tr>
+              <tr><td><strong>SMOTE before split</strong> &mdash; synthetic samples leak across fold boundary (documented 99.97% inflated accuracy in 2024 MDPI study)</td><td><strong>All preprocessing inside sklearn Pipeline</strong> &mdash; scaler only sees training fold data</td></tr>
+              <tr><td><strong>"75% win rate" claims</strong> &mdash; in-sample metrics, no transaction cost model</td><td><strong>Honest OOS assessment</strong> with Binance fees + per-pair slippage deducted from every backtest return</td></tr>
+              <tr><td><strong>Adaptive label threshold</strong> &mdash; tuned to get ~50% positive rate (=coin flip)</td><td><strong>Cost-based label threshold</strong> &mdash; TP must clear round-trip fees per pair or label = 0 (no trade)</td></tr>
+              <tr><td><strong>No stationarity enforcement</strong> &mdash; raw prices fed to model (distribution shift between train and live)</td><td><strong>Fractional differentiation (d=0.4)</strong> &mdash; preserves memory while making inputs stationary (Lopez de Prado 2018)</td></tr>
             </table>
 
-            <h4>Research-Backed Design</h4>
+            <h4>Architecture (5 Phases Built in Single Session)</h4>
+            <table>
+              <tr><th>Phase</th><th>Module</th><th>Key Innovation</th><th>Tests</th></tr>
+              <tr><td>1. Data Foundation</td><td><code>data_fetcher.py</code>, <code>data_quality.py</code>, <code>stationarity.py</code></td><td>Fractional differentiation, Parquet cache, no raw prices enter model</td><td>18</td></tr>
+              <tr><td>2. ML Core</td><td><code>labeler.py</code>, <code>features/engine.py</code>, <code>validation.py</code></td><td>Triple-barrier labels, 16 features, walk-forward + DSR hard gate</td><td>113</td></tr>
+              <tr><td>3. Model Training</td><td><code>trainer.py</code>, <code>risk.py</code></td><td>LightGBM + Optuna inside folds, SHAP pruning, fractional Kelly sizing</td><td>52</td></tr>
+              <tr><td>4. Gainer Detector</td><td><code>gainer_detector.py</code></td><td>Pre-pump detection (12 features) + live breakout detector</td><td>37</td></tr>
+              <tr><td>5. Autonomous Pipeline</td><td><code>scanner.py</code>, <code>discord_notify.py</code>, <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/edge/">dashboard</a></td><td>4h scan cycle, Discord with honest assessment, GSD dashboard</td><td>&mdash;</td></tr>
+            </table>
+            <p><strong>Total: 214 tests passing, 0 failures</strong> across 6 test modules.</p>
+
+            <h4>Timeline to Real Results</h4>
+            <table>
+              <tr><th>Phase</th><th>When</th><th>What Happens</th></tr>
+              <tr><td><strong>Now (Day 0)</strong></td><td>Feb 23, 2026</td><td>All code built, tested, deployed. Pipeline and dashboard live. No trained models yet &mdash; system reports "No models trained" honestly.</td></tr>
+              <tr><td><strong>Initial Training (Days 1-3)</strong></td><td>Feb 24-26</td><td>First training run: fetches 2020-2025 Binance OHLCV for top 10 pairs &times; 2 timeframes (1h, 4h). Walk-forward validation runs. Models that pass DSR gate (p &gt; 0.95) get deployed. <em>Most models will likely FAIL the DSR gate &mdash; that's the system working correctly.</em></td></tr>
+              <tr><td><strong>First Picks (Days 3-7)</strong></td><td>Feb 26 - Mar 2</td><td>Any DSR-passing models begin generating live picks every 4 hours. Dashboard shows active picks with TP/SL levels. Discord notifications begin with "Early stage &mdash; insufficient data" honest assessment.</td></tr>
+              <tr><td><strong>Minimum Viable Assessment (Week 3-4)</strong></td><td>Mar 10-17</td><td>After 30+ closed picks, the system can make a statistically meaningful forward-test assessment. Dashboard shows real win rate and Sharpe. Discord changes from yellow (inconclusive) to green (winning) or red (losing).</td></tr>
+              <tr><td><strong>Statistical Significance (Month 2-3)</strong></td><td>Apr-May 2026</td><td>After 100+ closed picks across market conditions, the system has enough data to confidently assess whether the edge is real. If Sharpe &gt; 2 after costs: success. If not: retrain with updated data and iterate.</td></tr>
+            </table>
+            <p><strong>Key difference from old systems:</strong> We will NOT claim success until the forward-test data proves it. The honest assessment section on the dashboard and Discord notifications will tell you exactly where we stand &mdash; no hype, no inflated backtest numbers. If the system is losing, it will say so.</p>
+
+            <h4>Academic Research Behind the Design</h4>
             <ul>
-              <li><strong>16 features</strong> (not 116): momentum returns, funding rate, volume ratio, ATR, RSI, support/resistance, OBV slope</li>
-              <li><strong>Triple-barrier labeling</strong>: +1 TP hit, -1 SL hit, 0 timeout (Lopez de Prado 2018)</li>
-              <li><strong>Deflated Sharpe Rate</strong>: Only models with DSR p > 0.95 go live (Bailey 2014)</li>
-              <li><strong>Walk-forward validation</strong>: Expanding window 2020-2025 including 2022 bear market</li>
-              <li><strong>SHAP feature pruning</strong>: Drops low-importance features automatically</li>
-              <li><strong>Fractional Kelly (15%)</strong>: Position sizing scaled by ATR volatility, hard capped at 5%</li>
+              <li><strong>Lopez de Prado (2018)</strong> &mdash; "Advances in Financial Machine Learning": walk-forward CV, purge + embargo, triple-barrier labeling, fractional differentiation</li>
+              <li><strong>Bailey &amp; Lopez de Prado (2014)</strong> &mdash; "The Deflated Sharpe Ratio": corrects for multiple testing, our hard gate at p &gt; 0.95</li>
+              <li><strong>Lundberg &amp; Lee (2017)</strong> &mdash; SHAP TreeExplainer: interpretable feature importance for pruning</li>
+              <li><strong>Kelly (1956) / Thorp (2008)</strong> &mdash; Optimal growth criterion: our 15% fractional Kelly with ATR volatility scaling</li>
+              <li><strong>Momentum research (2024-2025)</strong> &mdash; Multiple peer-reviewed papers confirm lagged returns (1d, 7d) as strongest crypto predictor</li>
             </ul>
 
-            <h4>Test Coverage</h4>
-            <p><strong>214 tests passing, 0 failures</strong> across 6 test modules covering data quality, stationarity, labeling, features, validation, training, risk, and gainer detection.</p>
+            <h4>Dashboard Features</h4>
+            <ul>
+              <li><strong>Edge Engine tab</strong> &mdash; Active picks with entry/TP/SL, confidence bars, position sizes</li>
+              <li><strong>Gainer Detector tab</strong> &mdash; Separate section for breakout and pre-pump signals</li>
+              <li><strong>Model Health tab</strong> &mdash; Models loaded, DSR pass/fail rates, last training date</li>
+              <li><strong>Honest Assessment</strong> &mdash; Prominent section that honestly evaluates forward performance</li>
+              <li><strong>Performance Cards</strong> &mdash; Win rate, Sharpe, total return, total picks</li>
+              <li><strong>Auto-refresh</strong> every 5 minutes</li>
+            </ul>
+            <p><strong><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/edge/">View the GSD Edge Engine Dashboard &rarr;</a></strong></p>
 
-            <h4>Dashboard</h4>
-            <p>Live GSD-branded trading dashboard with Edge Engine and Gainer Detector tabs, honest forward-test assessment, and auto-refresh every 5 minutes.</p>
-
-            <h4>Discord Notifications</h4>
-            <p>Every 4h scan sends a Discord embed with GSD branding, active picks, performance metrics, and an <strong>honest assessment</strong> of whether the system is actually winning yet.</p>
-
-            <h4>What Makes This Different</h4>
-            <table>
-              <tr><th>Old Systems</th><th>Edge Engine (GSD)</th></tr>
-              <tr><td>100+ strategies (noise)</td><td>LightGBM per pair/TF (focused)</td></tr>
-              <tr><td>Random k-fold on time series</td><td>Walk-forward with purge + embargo</td></tr>
-              <tr><td>DSR implemented but not enforced</td><td>DSR is a hard gate — FAIL = no deployment</td></tr>
-              <tr><td>116+ features</td><td>16 research-backed features</td></tr>
-              <tr><td>SMOTE before split (leakage)</td><td>All preprocessing inside sklearn Pipeline</td></tr>
-              <tr><td>"75% win rate" (in-sample)</td><td>Honest OOS assessment with cost model</td></tr>
-            </table>
+            <h4>Discord Notifications (GSD Branded)</h4>
+            <p>Every 4 hours, a Discord embed is sent with:</p>
+            <ul>
+              <li>Active picks count and details (pair, direction, confidence, position size)</li>
+              <li>Performance metrics (win rate, Sharpe, total return)</li>
+              <li><strong>"Forward Testing &mdash; Honest Assessment"</strong> section: training status, whether system is winning, and a candid verdict</li>
+              <li>Color-coded: green (winning), yellow (early/inconclusive), red (losing)</li>
+              <li>Footer: "GSD Crypto ML Edge Engine | Research-driven, DSR-gated | Not financial advice"</li>
+            </ul>
           </div>
         </div>
 
