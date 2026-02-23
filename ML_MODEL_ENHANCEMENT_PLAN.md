@@ -516,7 +516,7 @@ Also add data augmentation:
 | **10** | Correlation Guard | ★★★☆☆ | ★★☆☆☆ | ✅ **v3.0** | Max 1 pos/asset + 72h cooldown after loss |
 | **12** | Longer Train Windows | ★★★☆☆ | ★★☆☆☆ | ✅ **v3.0** | 90-day train (2160 bars) + 10-day test (240 bars) |
 | **—** | Feature Correlation Cleanup | ★★★☆☆ | ★☆☆☆☆ | ✅ **v3.1** | Drops features with r>0.9 correlation |
-| **9** | On-Chain Data | ★★★☆☆ | ★★★★☆ | ⏳ PENDING | Week 2: CoinGecko/Blockchain.com APIs |
+| **9** | On-Chain Data (CoinGecko) | ★★★☆☆ | ★★★★☆ | ✅ **v3.1** | BTC dominance, market cap, per-coin metrics via API |
 | **11** | Per-Strategy Evaluation | ★★★☆☆ | ★★☆☆☆ | ⏳ PENDING | Needs 10+ closed picks per strategy |
 
 ### Metric Labeling (v3.0+)

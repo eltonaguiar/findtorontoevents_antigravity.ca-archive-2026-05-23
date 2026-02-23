@@ -29,6 +29,8 @@ jobs:
       run: python ml_crypto_predictor/fetch_and_populate_db.py
 
     - name: Run Production ML Engine v3.1
+      env:
+        COIN_GECKO: ${{ secrets.COIN_GECKO }}
       run: python ml_crypto_predictor/production_engine.py
 
     - name: Deploy picks to live site

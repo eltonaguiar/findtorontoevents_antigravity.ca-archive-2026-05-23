@@ -10,6 +10,7 @@ v3.1 improvements over v3.0:
  - Probability calibration (Platt + Isotonic) for honest confidence scores
  - SHAP-based feature importance (replaces simple RF importance)
  - Feature correlation cleanup (drops correlated features r>0.9)
+ - On-chain data integration (CoinGecko: BTC dominance, market cap, per-coin metrics)
 
 v3.0 improvements over v2.0:
  - Volatility-based regime detection (4-state: BULL/BEAR/SIDEWAYS/HIGH_VOL)
@@ -163,6 +164,96 @@ def fetch_fear_greed():
         }
     except Exception:
         return {}
+
+
+def fetch_onchain_data(symbol=None):
+    """
+    v3.1: Fetch on-chain/macro market data from CoinGecko.
+    Returns dict of features prefixed with 'onchain_'.
+    Uses COIN_GECKO env var for API key (optional, works without for basic endpoints).
+    """
+    cg_key = os.environ.get('COIN_GECKO', '')
+    headers = {}
+    if cg_key:
+        headers['x-cg-demo-api-key'] = cg_key
+
+    features = {}
+
+    # 1) Global market data (BTC dominance, total market cap, volume)
+    try:
+        url = "https://api.coingecko.com/api/v3/global"
+        req = urllib.request.Request(url, headers=headers)
+        data = json.loads(urllib.request.urlopen(req, timeout=10).read())['data']
+
+        btc_dom = data.get('market_cap_percentage', {}).get('btc', 50.0)
+        eth_dom = data.get('market_cap_percentage', {}).get('eth', 15.0)
+        total_mcap = data.get('total_market_cap', {}).get('usd', 0) / 1e12  # in trillions
+        total_vol = data.get('total_volume', {}).get('usd', 0) / 1e12
+        mcap_change_24h = data.get('market_cap_change_percentage_24h_usd', 0)
+
+        features.update({
+            'onchain_btc_dominance': round(btc_dom, 2),
+            'onchain_eth_dominance': round(eth_dom, 2),
+            'onchain_total_mcap_t': round(total_mcap, 3),
+            'onchain_total_vol_t': round(total_vol, 3),
+            'onchain_mcap_change_24h': round(mcap_change_24h, 2),
+            'onchain_vol_mcap_ratio': round(total_vol / max(total_mcap, 0.001), 4),
+            'onchain_alt_dominance': round(100 - btc_dom - eth_dom, 2),
+        })
+    except Exception as e:
+        print(f"    ⚠️ CoinGecko global data: {e}")
+
+    # 2) BTC market metrics (as macro indicator for all pairs)
+    try:
+        url = "https://api.coingecko.com/api/v3/coins/bitcoin?localization=false&tickers=false&community_data=false&developer_data=false"
+        req = urllib.request.Request(url, headers=headers)
+        data = json.loads(urllib.request.urlopen(req, timeout=10).read())
+        md = data.get('market_data', {})
+
+        features.update({
+            'onchain_btc_price_change_24h': round(md.get('price_change_percentage_24h', 0), 2),
+            'onchain_btc_price_change_7d': round(md.get('price_change_percentage_7d', 0), 2),
+            'onchain_btc_price_change_30d': round(md.get('price_change_percentage_30d', 0), 2),
+            'onchain_btc_ath_pct': round(md.get('ath_change_percentage', {}).get('usd', 0), 2),
+            'onchain_btc_mcap_rank': md.get('market_cap_rank', 1),
+        })
+    except Exception as e:
+        print(f"    ⚠️ CoinGecko BTC data: {e}")
+
+    # 3) Per-coin metrics (if symbol provided, e.g., 'BTC', 'ETH', 'SOL')
+    if symbol and symbol.upper() not in ('BTC', 'BITCOIN'):
+        coin_map = {
+            'ETH': 'ethereum', 'SOL': 'solana', 'XRP': 'ripple', 'ADA': 'cardano',
+            'DOGE': 'dogecoin', 'DOT': 'polkadot', 'AVAX': 'avalanche-2',
+            'MATIC': 'matic-network', 'LINK': 'chainlink', 'UNI': 'uniswap',
+            'ATOM': 'cosmos', 'FIL': 'filecoin', 'ARB': 'arbitrum', 'OP': 'optimism',
+            'TIA': 'celestia', 'SEI': 'sei-network', 'SUI': 'sui', 'APT': 'aptos',
+            'FET': 'artificial-superintelligence-alliance', 'NEAR': 'near',
+            'ALGO': 'algorand', 'HBAR': 'hedera-hashgraph', 'TON': 'the-open-network',
+            'SHIB': 'shiba-inu', 'PEPE': 'pepe', 'TRUMP': 'official-trump',
+        }
+        coin_id = coin_map.get(symbol.upper(), symbol.lower())
+        try:
+            url = f"https://api.coingecko.com/api/v3/coins/{coin_id}?localization=false&tickers=false&community_data=false&developer_data=false"
+            req = urllib.request.Request(url, headers=headers)
+            data = json.loads(urllib.request.urlopen(req, timeout=10).read())
+            md = data.get('market_data', {})
+
+            cm_usd = md.get('market_cap', {}).get('usd', 0)
+            vol_usd = md.get('total_volume', {}).get('usd', 0)
+
+            features.update({
+                'onchain_coin_mcap_rank': md.get('market_cap_rank', 999),
+                'onchain_coin_change_24h': round(md.get('price_change_percentage_24h', 0), 2),
+                'onchain_coin_change_7d': round(md.get('price_change_percentage_7d', 0), 2),
+                'onchain_coin_change_30d': round(md.get('price_change_percentage_30d', 0), 2),
+                'onchain_coin_vol_mcap': round(vol_usd / max(cm_usd, 1), 4),
+                'onchain_coin_ath_pct': round(md.get('ath_change_percentage', {}).get('usd', 0), 2),
+            })
+        except Exception as e:
+            print(f"    ⚠️ CoinGecko {symbol} data: {e}")
+
+    return features
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -793,6 +884,13 @@ def generate_live_picks(backtest_results, conn=None, active_picks=None, closed_p
     else:
         print("  \u26a0\ufe0f Fear & Greed API unavailable")
 
+    # v3.1: Fetch on-chain/macro data from CoinGecko (shared across all pairs)
+    onchain_global = fetch_onchain_data(symbol=None)
+    if onchain_global:
+        print(f"  \U0001f4ca On-Chain: BTC Dom={onchain_global.get('onchain_btc_dominance', '?')}%  MCap={onchain_global.get('onchain_total_mcap_t', '?')}T")
+    else:
+        print("  \u26a0\ufe0f CoinGecko API unavailable")
+
     # Filter to profitable pairs
     profitable_pairs = {}
     for pair, result in backtest_results.items():
@@ -919,6 +1017,13 @@ def generate_live_picks(backtest_results, conn=None, active_picks=None, closed_p
         for fg_key, fg_val in fg_features.items():
             latest[fg_key] = fg_val
 
+        # v3.1: Add on-chain data (global + per-coin)
+        coin_symbol = pair.split('/')[0].replace('USD', '').replace('USDT', '')
+        onchain_coin = fetch_onchain_data(symbol=coin_symbol) if coin_symbol else {}
+        all_onchain = {**onchain_global, **onchain_coin}
+        for oc_key, oc_val in all_onchain.items():
+            latest[oc_key] = oc_val
+
         # Align features with model
         model_features = model_pack['features']
         for col in model_features:
@@ -1028,6 +1133,8 @@ def generate_live_picks(backtest_results, conn=None, active_picks=None, closed_p
             'regime': regime,
             'htf_alignment': int(htf_align),
             'fear_greed': fg_features.get('fg_current', None),
+            'onchain_btc_dominance': onchain_global.get('onchain_btc_dominance', None),
+            'onchain_total_mcap_t': onchain_global.get('onchain_total_mcap_t', None),
             'backtest_validation': {
                 'backtest_win_rate': bt_wr,
                 'backtest_profit_factor': bt_pf,
