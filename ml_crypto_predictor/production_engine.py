@@ -837,7 +837,14 @@ def train_production_model(pair, df, save=True):
     else:
         importances = dict(zip(X.columns, rf.feature_importances_))
     # Ensure all importance values are scalar floats (avoid numpy array comparison errors)
-    importances = {k: float(v) if hasattr(v, '__float__') else float(np.mean(v)) for k, v in importances.items()}
+    def _to_float(v):
+        try:
+            if isinstance(v, np.ndarray):
+                return float(v.mean()) if v.size > 1 else float(v.item())
+            return float(v)
+        except (TypeError, ValueError):
+            return 0.0
+    importances = {k: _to_float(v) for k, v in importances.items()}
     top_features = sorted(importances.items(), key=lambda x: x[1], reverse=True)[:20]
 
     model_pack = {
