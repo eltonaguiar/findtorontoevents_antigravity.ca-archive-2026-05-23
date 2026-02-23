@@ -27,8 +27,9 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from shared.data_fetcher import fetch_single, PAIRS
-from shared.indicators import atr as compute_atr, adx as compute_adx, ema, rsi
-from shared.sr_engine import detect_sr_levels
+from shared.indicators import atr as compute_atr, adx as compute_adx, ema, rsi, bollinger_bands
+from shared.sr_engine import detect_sr_levels, nearest_support, nearest_resistance
+from shared import indicators as ind
 
 from bootstrap.quick_params import (
     DATA_PAIRS, OHLCV_LIMIT_1H, OHLCV_LIMIT_15M,
@@ -174,6 +175,96 @@ def train_system_a(data_1h):
                     continue
 
         print(f"  [A] {pair}: {pair_signals} labeled signals ({windows_checked} windows, {raw_signals_total} raw signals)")
+
+    # === FALLBACK: Direct labeling when strategies don't fire enough ===
+    if len(all_X) < A_MIN_SAMPLES:
+        print(f"  [A] Strategy-based: only {len(all_X)} samples. Using direct-label fallback...")
+        all_X, all_y = [], []  # reset
+
+        for pair in A_PAIRS:
+            df = data_1h.get(pair)
+            if df is None or len(df) < 100:
+                continue
+
+            min_lookback = 60  # minimum for O-U and rolling stats
+            pair_count = 0
+
+            atr_series = compute_atr(df["High"], df["Low"], df["Close"])
+            rsi_series = rsi(df["Close"])
+            volume_sma = df["Volume"].rolling(20).mean()
+            _, _, _, _, pctb = ind.bollinger_bands(df["Close"])
+
+            sr_cache = {}
+
+            for bar_idx in range(min_lookback, len(df) - A_MAX_HORIZON, 2):  # stride=2
+                slice_df = df.iloc[:bar_idx + 1]
+                future_df = df.iloc[bar_idx + 1:bar_idx + 1 + A_MAX_HORIZON]
+
+                if len(future_df) < 5:
+                    continue
+
+                price = float(df["Close"].iloc[bar_idx])
+                atr_now = float(atr_series.iloc[bar_idx]) if bar_idx < len(atr_series) else price * 0.02
+
+                # Triple barrier label
+                tp_price = price + A_TP_ATR_MULT * atr_now
+                sl_price = price - A_SL_ATR_MULT * atr_now
+                label = _triple_barrier(future_df, price, tp_price, sl_price, "BUY")
+
+                # Compute features manually (same 27 as compute_filter_features)
+                # S/R features
+                cache_key = (bar_idx // 50) * 50
+                if cache_key not in sr_cache:
+                    sr_cache[cache_key] = detect_sr_levels(df.iloc[:min(cache_key + 50, len(df))])
+                sr_levels = sr_cache[cache_key]
+
+                sup = nearest_support(sr_levels, price) if sr_levels else None
+                res = nearest_resistance(sr_levels, price) if sr_levels else None
+                dist_sup = (price - sup.price) / price if sup else 0.05
+                dist_res = (res.price - price) / price if res else 0.05
+                sup_strength = sup.strength if sup else 0.0
+                res_strength = res.strength if res else 0.0
+                sr_spread = dist_sup + dist_res
+
+                # Technical features
+                vol_val = float(df["Volume"].iloc[bar_idx])
+                vol_sma_val = float(volume_sma.iloc[bar_idx]) if bar_idx < len(volume_sma) and not np.isnan(volume_sma.iloc[bar_idx]) else vol_val
+                vol_ratio = vol_val / vol_sma_val if vol_sma_val > 0 else 1.0
+
+                rsi_val = float(rsi_series.iloc[bar_idx]) if bar_idx < len(rsi_series) else 50.0
+                atr_pctile = float((atr_series.iloc[bar_idx] <= atr_series.iloc[max(0, bar_idx - 60):bar_idx + 1]).mean()) if bar_idx >= 60 else 0.5
+                pctb_val = float(pctb.iloc[bar_idx]) if bar_idx < len(pctb) and not np.isnan(pctb.iloc[bar_idx]) else 0.5
+
+                # Time features
+                hour = df.index[bar_idx].hour if hasattr(df.index[bar_idx], 'hour') else 12
+                hour_sin = np.sin(2 * np.pi * hour / 24)
+                hour_cos = np.cos(2 * np.pi * hour / 24)
+
+                btc_corr = 0.5
+                btc_ret = 0.0
+
+                # Consecutive green candles
+                greens = 0
+                for i in range(bar_idx, max(0, bar_idx - 10), -1):
+                    if df["Close"].iloc[i] > df["Open"].iloc[i]:
+                        greens += 1
+                    else:
+                        break
+
+                # Strategy features: all neutral (0.5) in fallback mode
+                strat_features = [0.5] * 11
+
+                features = [
+                    dist_sup, dist_res, sup_strength, res_strength, sr_spread,
+                    vol_ratio, rsi_val / 100.0, atr_pctile, 0.5, 0.0,  # fear_greed=0.5, funding=0
+                    hour_sin, hour_cos, btc_corr, btc_ret, float(greens), pctb_val,
+                ] + strat_features
+
+                all_X.append(np.array(features, dtype=np.float64))
+                all_y.append(label)
+                pair_count += 1
+
+            print(f"  [A] {pair}: {pair_count} direct-label samples")
 
     if len(all_X) < A_MIN_SAMPLES:
         print(f"[Phase 1] FAILED: Only {len(all_X)} samples (need {A_MIN_SAMPLES})")
