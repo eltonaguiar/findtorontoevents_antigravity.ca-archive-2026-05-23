@@ -1191,6 +1191,57 @@
 
         <div class="section-year">February 2026</div>
 
+        <!-- Feb 22, 2026 — ML v2.0: Fix LOW Confidence Picks -->
+        <div class="update-entry" style="--dot-color: #ef4444;"
+          data-tags="ml,bugfix,training,calibration,workflow"
+          data-category="trading,crypto" data-types="fix,improvement">
+          <div class="update-date">Feb 22, 2026 — Night EST</div>
+          <div class="update-title">
+            <span class="badge badge-fix">Critical Fix</span>
+            ML v2.0: Fix LOW Confidence Picks &mdash; 5 Root Causes Resolved
+          </div>
+          <div class="update-body">
+            <h4>Problem</h4>
+            <p>Every single pick was <code>LOW</code> confidence (36-43% probability). Model ROC-AUC was <strong>0.537</strong> &mdash; barely above random coin-flip. Git push was silently failing on every workflow run, so no pick history was ever saved.</p>
+
+            <h4>Root Causes &amp; Fixes</h4>
+            <table>
+              <tr><th>Issue</th><th>Before</th><th>After (v2.0)</th></tr>
+              <tr><td>Gain label too rare</td><td>&gt;10% daily gain = ~1% positive rate</td><td>&gt;5% gain = ~3-5% positive rate</td></tr>
+              <tr><td>Confidence tiers</td><td>Absolute thresholds (80/65/50%) &mdash; model max was 43%</td><td>Percentile-based (p95/p80/p60) &mdash; top picks = VERY HIGH</td></tr>
+              <tr><td>TP/SL mismatch</td><td>TP1 +10%, SL -7%</td><td>TP1 +5%, SL -5% (matches 5% gain target)</td></tr>
+              <tr><td>Training data</td><td>90 days (too little)</td><td>180 days default</td></tr>
+              <tr><td>Git push failures</td><td>No rebase &rarr; every push failed</td><td><code>git pull --rebase</code> before push</td></tr>
+            </table>
+
+            <h4>Training Pipeline Upgrades</h4>
+            <ul>
+              <li><strong>SMOTE-ENN</strong> &mdash; Synthetic oversampling + edited nearest neighbors when imbalance &gt;5:1</li>
+              <li><strong>Isotonic calibration</strong> via <code>CalibratedClassifierCV</code> &mdash; probabilities now reflect actual win rates</li>
+              <li><strong>Purged walk-forward split</strong> (75/2/23) &mdash; 2% embargo gap prevents lookahead bias</li>
+              <li><strong>Reduced model complexity</strong> &mdash; RF max_depth 12&rarr;8, XGB max_depth 8&rarr;5 to reduce overfitting</li>
+              <li><strong>Brier score tracking</strong> &mdash; measures calibration quality alongside ROC-AUC</li>
+            </ul>
+
+            <h4>Live Scanner Upgrades</h4>
+            <ul>
+              <li><strong>Regime-aware sizing</strong> &mdash; Fear &amp; Greed index controls max picks (extreme fear=8, greed=2)</li>
+              <li><strong>Percentile confidence</strong> &mdash; picks ranked within each scan batch, not against impossible absolute thresholds</li>
+              <li><strong>Discord TP/SL corrected</strong> &mdash; now shows +5%/-5% instead of old +10%/-7%</li>
+            </ul>
+
+            <h4>Workflow Fixes</h4>
+            <ul>
+              <li>Added <code>git pull --rebase origin main</code> before push in both predict and retrain jobs</li>
+              <li>Fixed weekly retrain cron &mdash; Sunday 6 AM UTC (was broken, never triggered)</li>
+              <li>Retrain now uses <code>--coins 200 --days 180</code></li>
+              <li>Restored <code>imbalanced-learn</code> to requirements.txt for SMOTE-ENN</li>
+            </ul>
+
+            <p><strong>Backup branch:</strong> <code>backup/ml-v2.0-feb22-2026</code></p>
+          </div>
+        </div>
+
         <!-- Feb 22, 2026 — ML Gap Analysis & Full Pipeline Integration -->
         <div class="update-entry" style="--dot-color: #22c55e;"
           data-tags="ml,integration,features,microstructure,options,macro,orderbook,validation"
