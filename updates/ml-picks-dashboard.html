@@ -599,7 +599,7 @@
     <div class="hero">
         <h1>Antigravity ML Engine</h1>
         <div class="sub">Walk-Forward Validated Crypto Picks • Transparent Reporting</div>
-        <div class="version">v2.1 — Ensemble RF + GBT • 60+ Features • Day 0 (Launched Feb 22, 2026)</div>
+        <div class="version">v2.5 — Ensemble RF + GBT • 60+ Features • v1.5 Research Overhaul (Feb 23, 2026)</div>
     </div>
 
     <!-- HONEST SCORECARD: Backtest vs Forward side by side -->
@@ -758,9 +758,8 @@
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px">
             <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px">
-                <div style="font-weight:700;color:#fff;margin-bottom:6px">ML Crypto Predictor v4.1</div>
-                <div style="font-size:0.8rem;color:var(--text2);margin-bottom:10px">Gradient Boost + Random Forest
-                    ensemble. Scans 41 pairs every 12h.</div>
+                <div style="font-weight:700;color:#fff;margin-bottom:6px">ML Crypto Predictor v1.5</div>
+                <div style="font-size:0.8rem;color:var(--text2);margin-bottom:10px">XGBoost + LightGBM + RF ensemble with isotonic calibration, purged CV, meta-labeling filter. 36 pairs retrained. Scans every 12h.</div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                     <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/ml_crypto_predictor/enhanced_models/live_picks/active_picks.json"
                         target="_blank"
@@ -1283,6 +1282,7 @@
                 { status: 'done', title: 'Regime Detection Filter', desc: 'BTC regime filter blocks BUY signals during confirmed bearish moves (4h drop > 0.5% AND 1h drop > 0.2%). Prevents catastrophic losses in falling markets.' },
                 { status: 'done', title: 'Hourly Discord Alerts', desc: 'Automated hourly ANTIGRAVITY_ML_TRAINER status pushed to Discord with 3 embeds: model state, forward picks, reliability timeline.' },
                 { status: 'done', title: 'Pair-Adaptive TP/SL', desc: 'ATR-based TP/SL with minimum 0.5% distance enforcement. Scalp 3.0/1.5 ATR, Intraday 3.0/1.5, Swing 4.0/2.0.' },
+                { status: 'done', title: 'v1.5 Research Overhaul (Feb 23)', desc: '9 evidence-based fixes: isotonic calibration, purged walk-forward CV (75/25 + 20-bar gap), early stopping (50 rounds), meta-labeling M2 filter, SMOTE disabled, reduced complexity (300 trees, depth 4-5). 36 pair/TF combos retrained.' },
                 { status: 'active', title: 'Continuous Learning Loop', desc: 'Daily retrain at 02:00 UTC. Circuit breaker pauses picks after 5 consecutive losses. Pair blacklist disables consistently failing pairs.' },
                 { status: 'future', title: 'Cross-Pair Correlation', desc: 'Add BTC dominance, ETH/BTC ratio, and sector correlation as features for altcoin models.' },
                 { status: 'future', title: '10+ Profitable Pairs', desc: 'Target: expand from 4/14 to 10/14 profitable pairs through regime filters + adaptive parameters.' }

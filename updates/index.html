@@ -1191,6 +1191,42 @@
 
         <div class="section-year">February 2026</div>
 
+        <!-- Feb 23, 2026 — ML v1.5 Retraining Complete: 36 Pairs, 197 Models -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="ml,ai,training,models,calibration,meta-labeling,production"
+          data-category="trading,crypto" data-types="feature,improvement">
+          <div class="update-date">Feb 23, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            ML v1.5 Retraining Complete: 36 Pairs Retrained, 197 Models Live
+          </div>
+          <div class="update-body">
+            <h4>What Happened</h4>
+            <p>All v1.5 research overhaul enhancements have been retrained and pushed to production. 36 pair/timeframe combinations across 15m, 1h, and 4h timeframes were retrained with the full v1.5 pipeline.</p>
+
+            <h4>v1.5 Enhancements Now Live in All Models</h4>
+            <table>
+              <tr><th>Enhancement</th><th>Detail</th></tr>
+              <tr><td>Isotonic Calibration</td><td>CalibratedClassifierCV wrapping RF and select LGB models &mdash; probabilities now reflect actual win rates</td></tr>
+              <tr><td>Purged Walk-Forward CV</td><td>75/25 train/test split with 20-bar purge gap &mdash; no autocorrelation leakage</td></tr>
+              <tr><td>Early Stopping</td><td>XGBoost + LightGBM stop at 50 rounds of no improvement &mdash; prevents overfitting</td></tr>
+              <tr><td>Meta-Labeling Filter</td><td>M2 model (RF depth=4) gates trade/no-trade decisions &mdash; blocks low-quality signals</td></tr>
+              <tr><td>SMOTE Disabled</td><td>No synthetic oversampling on time series data &mdash; eliminates look-ahead bias</td></tr>
+              <tr><td>Reduced Complexity</td><td>300 trees (was 500), depth 4-5 (was 6-12) &mdash; smaller models generalize better</td></tr>
+            </table>
+
+            <h4>Dashboards Updated</h4>
+            <ul>
+              <li><a href="/updates/antigravity-ml-gainer.html">ML Gainer Dashboard</a> &mdash; version bumped to v2.5, architecture table updated with v1.5 details</li>
+              <li><a href="/updates/ml-picks-dashboard.html">ML Picks Dashboard</a> &mdash; version badge updated, v1.5 added to roadmap as completed</li>
+              <li><a href="/updates/ml-live-picks.html">ML Live Picks</a> &mdash; v1.5 fix added to improvement roadmap, footer version updated</li>
+            </ul>
+
+            <h4>What to Expect</h4>
+            <p>Forward picks generated from this point use the v1.5 models. The meta-labeling filter will block low-confidence signals, and calibrated probabilities should better reflect actual win rates. Prior v1.2-v1.4 forward performance (23.5% WR, -28.49% PnL) is archived &mdash; fresh tracking starts now.</p>
+          </div>
+        </div>
+
         <!-- Feb 22, 2026 — ML v2.0: Fix LOW Confidence Picks -->
         <div class="update-entry" style="--dot-color: #ef4444;"
           data-tags="ml,bugfix,training,calibration,workflow"
@@ -1366,7 +1402,7 @@
             </table>
 
             <h4>Status</h4>
-            <p>v1.5 models retraining in progress. Forward tracking resets fresh — all prior v1.2-v1.4 picks archived. Dashboard now clearly labels every metric as BACKTEST or FORWARD.</p>
+            <p><strong style="color:#22c55e">COMPLETE</strong> — 36 pair/TF combos retrained, 197 model files updated and pushed to production (Feb 23, 2026). Forward tracking resets fresh — all prior v1.2-v1.4 picks archived. Dashboard now clearly labels every metric as BACKTEST or FORWARD.</p>
           </div>
         </div>
 
