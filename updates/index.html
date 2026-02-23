@@ -598,11 +598,21 @@
         <p>Built 3 independent ML trading systems as a competition. Each takes a fundamentally different approach. Real paper-trading data will determine the winner.</p>
 
         <table>
-          <tr><th>System</th><th>Approach</th><th>Strategies</th><th>ML Role</th></tr>
-          <tr><td><strong>A: The Filter</strong></td><td>Proven strategies + ML gatekeeper</td><td>9 (incl. CryptoGodJohn Narrative Sniper)</td><td>XGBoost binary: take/skip signal</td></tr>
-          <tr><td><strong>B: The Regime</strong></td><td>Market regime classification</td><td>Regime-routed subsets</td><td>XGBoost 4-class: trending up/down, range, high vol</td></tr>
-          <tr><td><strong>C: The Neural Net</strong></td><td>End-to-end deep learning</td><td>GRU-Attention model</td><td>Dual-timeframe GRU + Multi-Head Attention → 3 output heads</td></tr>
+          <tr><th>System</th><th>Approach</th><th>ML Role</th><th>Status</th><th>Dashboard</th></tr>
+          <tr><td><strong>A: The Filter</strong></td><td>9 proven strategies + ML gatekeeper</td><td>XGBoost binary: take/skip signal</td><td style="color:#eab308;">Collecting Data</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/a/" target="_blank" style="color:#22c55e;">Open Dashboard</a></td></tr>
+          <tr><td><strong>B: The Regime</strong></td><td>Market regime classification</td><td>XGBoost 4-class: trending/range/volatile</td><td style="color:#eab308;">Collecting Data</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/b/" target="_blank" style="color:#3b82f6;">Open Dashboard</a></td></tr>
+          <tr><td><strong>C: The Neural Net</strong></td><td>End-to-end deep learning</td><td>GRU-Attention, 3 output heads</td><td style="color:#8b5cf6;">Awaiting Training</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/c/" target="_blank" style="color:#a855f7;">Open Dashboard</a></td></tr>
+          <tr><td><strong>Arena</strong></td><td colspan="2">Head-to-head comparison of all 3 systems</td><td style="color:#3b82f6;">Live</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" target="_blank" style="color:#f59e0b;">Open Arena</a></td></tr>
         </table>
+
+        <h4>Current Status &amp; Timeline</h4>
+        <ul>
+          <li><strong>Now (Feb 23):</strong> All 3 systems deployed and scanning. Paper trades accumulating. Dashboards live but data is sparse.</li>
+          <li><strong>Week 1-2:</strong> Systems A &amp; B begin generating signals immediately (rule-based strategies + heuristic ML filter). System C needs training data before its neural net can make predictions.</li>
+          <li><strong>Week 2-3:</strong> ~20-30 closed trades per system. "Warming Up" status. Early win rate and Sharpe visible on dashboards. Discord notifications show honest progress.</li>
+          <li><strong>Week 3-4:</strong> Target 50+ closed trades per system. First system may hit "PROVEN" status (WR &gt; 55%, Sharpe &gt; 1.0, DD &lt; 15%). Arena dashboard will crown a winner.</li>
+          <li><strong>Ongoing:</strong> ML models retrain weekly. Losing strategies get eliminated. Winning system gets promoted.</li>
+        </ul>
 
         <h4>Key Features</h4>
         <ul>
@@ -620,7 +630,7 @@
           <li><strong>Dual timeframes:</strong> 15m scalp + 1h swing running in parallel</li>
           <li><strong>3 GitHub Actions workflows:</strong> System A &amp; C every 15 min, System B every 30 min</li>
           <li><strong>34 files, 9,341 lines</strong> of new code across scanners, ML models, shared modules, dashboards, and workflows</li>
-          <li><strong>4 SUPERPOWERS dashboards:</strong> dark-theme, auto-refresh, canvas charts</li>
+          <li><strong>4 SUPERPOWERS dashboards:</strong> <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/a/" target="_blank" style="color:#22c55e;">The Filter</a> | <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/b/" target="_blank" style="color:#3b82f6;">The Regime</a> | <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/c/" target="_blank" style="color:#a855f7;">The Neural Net</a> | <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" target="_blank" style="color:#f59e0b;">Arena</a></li>
         </ul>
 
         <h4>Files Created</h4>
