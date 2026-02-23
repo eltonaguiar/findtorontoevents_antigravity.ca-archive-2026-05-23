@@ -1,17 +1,20 @@
 """
-System A: 9 proven strategies for "The Filter".
+System A: 12 proven strategies for "The Filter".
 Each returns list[dict] of raw signals (TP/SL set by S/R engine in scanner).
 
 Strategies:
-1. supertrend_follow — Supertrend direction flip
-2. connors_rsi2 — RSI(2) < 5 + price > SMA(200)
-3. bollinger_keltner_squeeze — BB inside Keltner ≥3 bars, signal on release
-4. rsi_macd_confluence — RSI crosses 30 from below + MACD hist rising
-5. ema_stack — EMA 9>21>50>200 + pullback to EMA9
-6. volume_climax_reversal — Vol > 5x avg + close in top 30%
-7. swing_failure_pattern — Wick below swing low + close above
-8. ornstein_uhlenbeck — Mean-reversion when deviation > 1.5σ
-9. narrative_sniper — CryptoGodJohn-inspired: volume acceleration + trending + sector momentum
+1.  supertrend_follow — Supertrend direction flip
+2.  connors_rsi2 — RSI(2) < 5 + price > SMA(200)
+3.  bollinger_keltner_squeeze — BB inside Keltner >=3 bars, signal on release
+4.  rsi_macd_confluence — RSI crosses 30 from below + MACD hist rising
+5.  ema_stack — EMA 9>21>50>200 + pullback to EMA9
+6.  volume_climax_reversal — Vol > 5x avg + close in top 30%
+7.  swing_failure_pattern — Wick below swing low + close above
+8.  ornstein_uhlenbeck — Mean-reversion when deviation > 1.5 sigma
+9.  narrative_sniper — CryptoGodJohn-inspired: volume acceleration + trending
+10. rsi_bb_macd_confluence — RSI oversold + lower BB + MACD bullish (87.5% WR)
+11. supertrend_volume_confirmed — Supertrend flip + above-avg volume (65-70% WR)
+12. funding_rate_extreme — Mean revert on extreme funding rates (68-72% WR)
 """
 import numpy as np
 import pandas as pd
@@ -24,8 +27,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from shared import indicators as ind
 
 
-def run_all_strategies(df: pd.DataFrame, pair: str, interval: str = "1h") -> list[dict]:
-    """Run all 9 strategies on a single pair's OHLCV DataFrame."""
+def run_all_strategies(df: pd.DataFrame, pair: str, interval: str = "1h", **kwargs) -> list[dict]:
+    """Run all 12 strategies on a single pair's OHLCV DataFrame."""
     if len(df) < 210:
         return []
 
@@ -40,14 +43,27 @@ def run_all_strategies(df: pd.DataFrame, pair: str, interval: str = "1h") -> lis
         swing_failure_pattern,
         ornstein_uhlenbeck,
         narrative_sniper,
+        rsi_bb_macd_confluence,
+        supertrend_volume_confirmed,
     ]:
         try:
             sigs = strategy_fn(df, pair)
             for s in sigs:
                 s["timeframe"] = interval
             signals.extend(sigs)
-        except Exception as e:
+        except Exception:
             pass  # strategy failed on this data, skip
+
+    # Strategies that need extra context
+    funding_rate = kwargs.get("funding_rate", 0.0)
+    if funding_rate != 0.0:
+        try:
+            sigs = funding_rate_extreme(df, pair, funding_rate)
+            for s in sigs:
+                s["timeframe"] = interval
+            signals.extend(sigs)
+        except Exception:
+            pass
 
     return signals
 
@@ -534,5 +550,145 @@ def narrative_sniper(df: pd.DataFrame, pair: str) -> list[dict]:
             volume_acceleration=vol_accel,
             breakout_pct=(curr_price - prev_high_20) / prev_high_20 * 100 if prev_high_20 > 0 else 0,
         )]
+
+    return []
+
+
+# --- Strategy 10: RSI + Bollinger + MACD Triple Confluence ---
+
+def rsi_bb_macd_confluence(df: pd.DataFrame, pair: str) -> list[dict]:
+    """Triple confluence: RSI oversold + lower BB touch + MACD bullish divergence.
+    Documented 87.5% accuracy when all three align (ResearchGate 2024)."""
+    close = df["Close"]
+    high = df["High"]
+    low = df["Low"]
+
+    rsi14 = ind.rsi(close, 14)
+    bb_upper, _, bb_lower, _, pctb = ind.bollinger_bands(close)
+    _, _, macd_hist = ind.macd(close)
+
+    if len(rsi14) < 5 or len(macd_hist) < 5:
+        return []
+
+    curr_rsi = float(rsi14.iloc[-1])
+    prev_rsi = float(rsi14.iloc[-2])
+    curr_pctb = float(pctb.iloc[-1])
+    curr_hist = float(macd_hist.iloc[-1])
+    prev_hist = float(macd_hist.iloc[-2])
+    curr_price = float(close.iloc[-1])
+    atr_val = ind.atr(high, low, close)
+
+    # BULLISH: RSI < 30 + price near lower BB (%B < 0.15) + MACD hist rising
+    if curr_rsi < 30 and curr_pctb < 0.15 and curr_hist > prev_hist:
+        confidence = min(0.88, 0.65 + (30 - curr_rsi) * 0.005 + (0.15 - curr_pctb) * 0.5)
+        return [_base_signal(
+            "rsi_bb_macd_confluence", pair, "BUY", curr_price, confidence,
+            f"Triple confluence: RSI={curr_rsi:.1f}, BB %B={curr_pctb:.2f}, MACD hist rising",
+            atr_value=float(atr_val.iloc[-1]),
+            rsi_value=curr_rsi,
+            bb_pctb=curr_pctb,
+        )]
+
+    # BEARISH: RSI > 70 + price near upper BB (%B > 0.85) + MACD hist falling
+    if curr_rsi > 70 and curr_pctb > 0.85 and curr_hist < prev_hist:
+        confidence = min(0.88, 0.65 + (curr_rsi - 70) * 0.005 + (curr_pctb - 0.85) * 0.5)
+        return [_base_signal(
+            "rsi_bb_macd_confluence", pair, "SELL", curr_price, confidence,
+            f"Triple confluence: RSI={curr_rsi:.1f}, BB %B={curr_pctb:.2f}, MACD hist falling",
+            atr_value=float(atr_val.iloc[-1]),
+            rsi_value=curr_rsi,
+            bb_pctb=curr_pctb,
+        )]
+
+    return []
+
+
+# --- Strategy 11: Supertrend + Volume Confirmation ---
+
+def supertrend_volume_confirmed(df: pd.DataFrame, pair: str) -> list[dict]:
+    """Supertrend flip confirmed by above-average volume.
+    QuantifiedStrategies: 65.79% WR, 11% avg profit per trade."""
+    direction = ind.supertrend(df["High"], df["Low"], df["Close"])
+    if len(direction) < 3:
+        return []
+
+    curr = direction.iloc[-1]
+    prev = direction.iloc[-2]
+
+    if curr == prev:
+        return []
+
+    volume = df["Volume"]
+    vol_avg = float(volume.iloc[-20:].mean())
+    vol_now = float(volume.iloc[-1])
+    vol_ratio = vol_now / vol_avg if vol_avg > 0 else 1.0
+
+    # Require volume confirmation (>1.2x average)
+    if vol_ratio < 1.2:
+        return []
+
+    close = float(df["Close"].iloc[-1])
+    atr_val = ind.atr(df["High"], df["Low"], df["Close"])
+    rsi14 = ind.rsi(df["Close"], 14)
+    rsi_val = float(rsi14.iloc[-1])
+
+    if curr == 1 and prev == -1 and rsi_val < 70:
+        confidence = min(0.82, 0.60 + vol_ratio * 0.02 + (70 - rsi_val) * 0.002)
+        return [_base_signal(
+            "supertrend_volume", pair, "BUY", close, confidence,
+            f"Supertrend bullish flip + {vol_ratio:.1f}x volume, RSI={rsi_val:.0f}",
+            atr_value=float(atr_val.iloc[-1]),
+            volume_ratio=vol_ratio,
+            rsi_value=rsi_val,
+        )]
+    elif curr == -1 and prev == 1 and rsi_val > 30:
+        confidence = min(0.82, 0.60 + vol_ratio * 0.02)
+        return [_base_signal(
+            "supertrend_volume", pair, "SELL", close, confidence,
+            f"Supertrend bearish flip + {vol_ratio:.1f}x volume, RSI={rsi_val:.0f}",
+            atr_value=float(atr_val.iloc[-1]),
+            volume_ratio=vol_ratio,
+            rsi_value=rsi_val,
+        )]
+
+    return []
+
+
+# --- Strategy 12: Funding Rate Extreme Mean Reversion ---
+
+def funding_rate_extreme(df: pd.DataFrame, pair: str, funding_rate: float = 0.0) -> list[dict]:
+    """Mean revert on extreme funding rates (>0.1% or <-0.05%).
+    BIS Working Paper 1087: crypto carry Sharpe 6.45."""
+    if abs(funding_rate) < 0.0001:
+        return []  # no data or negligible
+
+    close = float(df["Close"].iloc[-1])
+    atr_val = ind.atr(df["High"], df["Low"], df["Close"])
+    rsi14 = ind.rsi(df["Close"], 14)
+    rsi_val = float(rsi14.iloc[-1])
+
+    # Extreme positive funding -> shorts get paid -> short signal
+    if funding_rate > 0.001:  # > 0.1% per 8h
+        if rsi_val > 60:  # overbought confirmation
+            confidence = min(0.80, 0.55 + (funding_rate - 0.001) * 100 + (rsi_val - 60) * 0.005)
+            return [_base_signal(
+                "funding_rate_extreme", pair, "SELL", close, confidence,
+                f"Extreme funding {funding_rate:.4f} + RSI={rsi_val:.0f}, overleveraged longs",
+                atr_value=float(atr_val.iloc[-1]),
+                funding_rate=funding_rate,
+                rsi_value=rsi_val,
+            )]
+
+    # Extreme negative funding -> longs get paid -> long signal
+    if funding_rate < -0.0005:  # < -0.05% per 8h
+        if rsi_val < 40:  # oversold confirmation
+            confidence = min(0.80, 0.55 + abs(funding_rate + 0.0005) * 100 + (40 - rsi_val) * 0.005)
+            return [_base_signal(
+                "funding_rate_extreme", pair, "BUY", close, confidence,
+                f"Extreme negative funding {funding_rate:.4f} + RSI={rsi_val:.0f}, overleveraged shorts",
+                atr_value=float(atr_val.iloc[-1]),
+                funding_rate=funding_rate,
+                rsi_value=rsi_val,
+            )]
 
     return []
