@@ -7,6 +7,7 @@ import os
 import sys
 import json
 import time
+import numpy as np
 from datetime import datetime, timezone, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -20,6 +21,7 @@ from shared.validator import validate_picks, save_picks, load_active, load_close
 from shared.performance import compute_stats
 from shared.discord_notify import send_system_status, send_pick_alert, send_pick_exit
 from shared.validator import passes_validation_gate
+from shared.market_health import check_market_health, apply_health_gate, MarketHealth
 from system_a_filter.strategies import run_all_strategies
 from system_a_filter.ml_filter import compute_filter_features, predict
 
@@ -61,6 +63,29 @@ def scan():
     # Fetch market context
     fear_greed = fetch_fear_greed()
     funding_rates = fetch_funding_rates()
+
+    # --- Market Health Gate ---
+    btc_health_data = fetch_ohlcv(["BTCUSDT"], "1h", 300)
+    btc_df_health = btc_health_data.get("BTCUSDT")
+    health, health_details = check_market_health(fear_greed, btc_df_health, funding_rates)
+    print(f"  Market Health: {health.value} | F&G={fear_greed}, BTC trend={health_details.get('btc_trend','?')}, "
+          f"BTC 24h={health_details.get('btc_24h_change','?')}%, volatility={health_details.get('volatility','?')}")
+
+    if health == MarketHealth.PANIC:
+        print(f"  *** PANIC MODE: Skipping all new signal generation ***")
+        # Still validate existing picks (TP/SL already done above), but don't open new ones
+        save_picks(active, newly_closed, DATA_DIR)
+        _write_dashboard_data(active, closed, stats)
+        proven, proven_reason = passes_validation_gate(stats)
+        for closed_pick in newly_closed:
+            send_pick_exit("The Filter", closed_pick)
+        send_system_status(
+            system_name=SYSTEM_NAME, system_label="The Filter", version=VERSION,
+            active_picks=active, closed_picks=closed, stats=stats,
+            proven=proven, proven_reason=proven_reason,
+        )
+        print(f"[System A] Scan complete (PANIC mode -- no new trades).")
+        return
 
     # Fetch OHLCV for both timeframes
     new_signals = []
@@ -125,6 +150,27 @@ def scan():
 
                 rr = reward / risk if risk > 0 else 0
 
+                # --- Dynamic SL widening during volatility spikes ---
+                if len(df) >= 60:
+                    close_col = "close" if "close" in df.columns else "Close"
+                    high_col = "high" if "high" in df.columns else "High"
+                    low_col = "low" if "low" in df.columns else "Low"
+                    ranges = (df[high_col] - df[low_col]).values[-60:]
+                    current_range = float(ranges[-1])
+                    median_range = float(np.median(ranges[:-1]))
+                    if median_range > 0 and current_range / median_range > 2.0:
+                        old_sl = sl
+                        sl_dist = abs(entry - sl)
+                        if sig.get("signal_type", "BUY") == "BUY":
+                            sl = entry - sl_dist * 1.5
+                        else:
+                            sl = entry + sl_dist * 1.5
+                        # Recalculate R:R with widened SL
+                        tp_dist_new = abs(tp - entry)
+                        new_sl_dist = abs(entry - sl)
+                        rr = round(tp_dist_new / new_sl_dist, 2) if new_sl_dist > 0 else 0
+                        print(f"  [volatility] Widening SL for {pair}: {old_sl:.4g} -> {sl:.4g}")
+
                 sig.update({
                     "take_profit": round(tp, 8),
                     "stop_loss": round(sl, 8),
@@ -159,6 +205,12 @@ def scan():
                 new_signals.append(sig)
                 active_symbols.add(pair)
                 break  # one signal per symbol per scan
+
+    # Apply market health gate to filter/adjust signals
+    raw_count = len(new_signals)
+    new_signals = apply_health_gate(health, new_signals)
+    if raw_count > 0 and len(new_signals) < raw_count:
+        print(f"  Health gate ({health.value}): {raw_count} -> {len(new_signals)} signals")
 
     # Sort by combined confidence, take top N that fit risk budget
     new_signals.sort(key=lambda s: s.get("confidence", 0), reverse=True)
