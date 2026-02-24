@@ -803,6 +803,92 @@
     border: 1px solid var(--border);
   }
 
+  /* ── FILTER BAR ── */
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 14px;
+    align-items: center;
+  }
+  .filter-bar .filter-group {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px 6px;
+  }
+  .filter-bar .filter-group-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding: 0 6px 0 4px;
+    white-space: nowrap;
+  }
+  .filter-pill {
+    padding: 4px 12px;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+    user-select: none;
+  }
+  .filter-pill:hover { border-color: var(--purple); color: var(--text); }
+  .filter-pill.active {
+    background: var(--purple-glow);
+    border-color: var(--purple);
+    color: var(--purple-light);
+    font-weight: 600;
+  }
+  .filter-pill.active-green {
+    background: var(--green-dim);
+    border-color: var(--green);
+    color: var(--green);
+    font-weight: 600;
+  }
+  .filter-pill.active-red {
+    background: var(--red-dim);
+    border-color: var(--red);
+    color: var(--red);
+    font-weight: 600;
+  }
+  .filter-pill.active-blue {
+    background: var(--blue-dim);
+    border-color: var(--blue);
+    color: var(--blue);
+    font-weight: 600;
+  }
+  .filter-pill.active-orange {
+    background: var(--orange-dim);
+    border-color: var(--orange);
+    color: var(--orange);
+    font-weight: 600;
+  }
+  .filter-pill .pill-count {
+    display: inline-block;
+    background: rgba(255,255,255,0.1);
+    border-radius: 8px;
+    padding: 0 5px;
+    margin-left: 4px;
+    font-size: 9px;
+  }
+  .filter-summary {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-left: auto;
+    padding: 4px 10px;
+  }
+
   /* ── RESPONSIVE ── */
   @media (max-width: 640px) {
     .hero-stats { grid-template-columns: 1fr 1fr; }
@@ -970,6 +1056,7 @@
     <div class="section-badge" id="active-picks-badge">0 open</div>
   </div>
 
+  <div class="filter-bar" id="picks-filter-bar"></div>
   <div class="picks-section-meta" id="picks-meta"></div>
 
   <div id="picks-container" class="picks-grid">
@@ -1087,6 +1174,7 @@ function renderAll() {
   renderHero();
   renderChart();
   renderLeaderboard();
+  buildFilterBar();
   renderPicks();
   renderAuditLog();
 }
@@ -1168,10 +1256,11 @@ function renderChart() {
   const container = document.getElementById('chart-container');
   const badge = document.getElementById('chart-checks-badge');
 
-  const entries = Object.entries(strategyPerf)
-    .filter(([name]) => !KILLED_STRATEGIES.has(name))
-    .filter(([, s]) => (s.closed_picks || 0) > 0)
-    .sort((a, b) => (b[1].total_pnl_dollar || 0) - (a[1].total_pnl_dollar || 0));
+  const entries = filterStrategyPerf(
+    Object.entries(strategyPerf)
+      .filter(([name]) => !KILLED_STRATEGIES.has(name))
+      .filter(([, s]) => (s.closed_picks || 0) > 0)
+  ).sort((a, b) => (b[1].total_pnl_dollar || 0) - (a[1].total_pnl_dollar || 0));
 
   badge.textContent = entries.length + ' strategies';
 
@@ -1213,16 +1302,19 @@ function renderLeaderboard() {
   const container = document.getElementById('leaderboard-container');
   const badge = document.getElementById('leaderboard-badge');
 
-  const entries = Object.entries(strategyPerf)
-    .filter(([name]) => !KILLED_STRATEGIES.has(name))
-    .sort((a, b) => (b[1].total_pnl_dollar || 0) - (a[1].total_pnl_dollar || 0));
+  const entries = filterStrategyPerf(
+    Object.entries(strategyPerf).filter(([name]) => !KILLED_STRATEGIES.has(name))
+  ).sort((a, b) => (b[1].total_pnl_dollar || 0) - (a[1].total_pnl_dollar || 0));
 
   if (entries.length === 0) {
     container.innerHTML = '<div class="status-box">No strategy data available yet</div>';
     return;
   }
 
-  badge.textContent = `${entries.length} active strategies`;
+  const totalStrats = Object.keys(strategyPerf).filter(n => !KILLED_STRATEGIES.has(n)).length;
+  badge.textContent = entries.length < totalStrats
+    ? `${entries.length} / ${totalStrats} strategies`
+    : `${entries.length} active strategies`;
 
   const medals = ['\uD83E\uDD47', '\uD83E\uDD48', '\uD83E\uDD49'];
   const maxAbsPnl = Math.max(...entries.map(([,s]) => Math.abs(s.total_pnl_dollar || 0)), 1);
@@ -1283,6 +1375,137 @@ function renderLeaderboard() {
   </div>`;
 }
 
+// ── FILTER STATE ──────────────────────────────────────────────────────────────
+const filterState = { category: 'all', direction: 'all', strategy: 'all' };
+
+// Map each strategy to which categories/directions it has picks in
+function getStrategyFilterMaps() {
+  const cats = {}, dirs = {};
+  [...activePicks, ...closedPicks].forEach(p => {
+    if (!p.strategy) return;
+    if (!cats[p.strategy]) cats[p.strategy] = new Set();
+    if (!dirs[p.strategy]) dirs[p.strategy] = new Set();
+    if (p.category) cats[p.strategy].add(p.category);
+    if (p.signal_type) dirs[p.strategy].add(p.signal_type);
+  });
+  return { cats, dirs };
+}
+
+function filterStrategyPerf(entries) {
+  if (filterState.category === 'all' && filterState.direction === 'all' && filterState.strategy === 'all') return entries;
+  const { cats, dirs } = getStrategyFilterMaps();
+  return entries.filter(([name]) => {
+    if (filterState.category !== 'all' && (!cats[name] || !cats[name].has(filterState.category))) return false;
+    if (filterState.direction !== 'all' && (!dirs[name] || !dirs[name].has(filterState.direction))) return false;
+    if (filterState.strategy !== 'all' && name !== filterState.strategy) return false;
+    return true;
+  });
+}
+
+function buildFilterBar() {
+  const bar = document.getElementById('picks-filter-bar');
+  if (!bar) return;
+
+  // Collect unique values from active + closed picks
+  const allPicks = [...activePicks, ...closedPicks];
+  const categories = new Set();
+  const directions = new Set();
+  const strategies = new Set();
+
+  allPicks.forEach(p => {
+    if (p.category) categories.add(p.category);
+    if (p.signal_type) directions.add(p.signal_type);
+    if (p.strategy && !KILLED_STRATEGIES.has(p.strategy)) strategies.add(p.strategy);
+  });
+
+  // Count active picks per filter
+  function countActive(field, value) {
+    return activePicks.filter(p => p[field] === value).length;
+  }
+
+  // Category pills
+  const catItems = [{ val: 'all', label: 'All', count: activePicks.length }];
+  ['crypto', 'forex', 'equity', 'meme'].forEach(c => {
+    if (categories.has(c)) catItems.push({ val: c, label: c.charAt(0).toUpperCase() + c.slice(1), count: countActive('category', c) });
+  });
+
+  // Direction pills
+  const dirItems = [{ val: 'all', label: 'All', count: activePicks.length }];
+  if (directions.has('BUY')) dirItems.push({ val: 'BUY', label: 'Long', count: countActive('signal_type', 'BUY') });
+  if (directions.has('SELL')) dirItems.push({ val: 'SELL', label: 'Short', count: countActive('signal_type', 'SELL') });
+
+  // Strategy pills (top 8 by active picks, rest grouped)
+  const stratCounts = {};
+  activePicks.forEach(p => {
+    if (p.strategy && !KILLED_STRATEGIES.has(p.strategy)) {
+      stratCounts[p.strategy] = (stratCounts[p.strategy] || 0) + 1;
+    }
+  });
+  const sortedStrats = Object.entries(stratCounts).sort((a, b) => b[1] - a[1]);
+  const stratItems = [{ val: 'all', label: 'All', count: activePicks.length }];
+  sortedStrats.slice(0, 8).forEach(([s, n]) => {
+    const short = s.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    const label = short.length > 22 ? short.slice(0, 20) + '..' : short;
+    stratItems.push({ val: s, label, count: n });
+  });
+
+  function pillClass(group, val) {
+    const isActive = filterState[group] === val;
+    if (!isActive) return 'filter-pill';
+    if (group === 'category') {
+      const colorMap = { crypto: 'active', forex: 'active-blue', equity: 'active-green', meme: 'active-orange' };
+      return 'filter-pill ' + (colorMap[val] || 'active');
+    }
+    if (group === 'direction') {
+      return 'filter-pill ' + (val === 'BUY' ? 'active-green' : val === 'SELL' ? 'active-red' : 'active');
+    }
+    return 'filter-pill active';
+  }
+
+  function renderGroup(label, group, items) {
+    let html = `<div class="filter-group"><span class="filter-group-label">${label}</span>`;
+    items.forEach(item => {
+      html += `<button class="${pillClass(group, item.val)}" data-group="${group}" data-val="${item.val}">${escHtml(item.label)}<span class="pill-count">${item.count}</span></button>`;
+    });
+    html += '</div>';
+    return html;
+  }
+
+  // Filtered count
+  const filtered = getFilteredPicks();
+  const summaryText = filtered.length === activePicks.length
+    ? `Showing all ${activePicks.length} picks`
+    : `Showing ${filtered.length} of ${activePicks.length} picks`;
+
+  bar.innerHTML =
+    renderGroup('Asset', 'category', catItems) +
+    renderGroup('Direction', 'direction', dirItems) +
+    renderGroup('Strategy', 'strategy', stratItems) +
+    `<span class="filter-summary">${summaryText}</span>`;
+
+  // Wire up click handlers
+  bar.querySelectorAll('.filter-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const group = btn.dataset.group;
+      const val = btn.dataset.val;
+      filterState[group] = val;
+      buildFilterBar();
+      renderPicks();
+      renderLeaderboard();
+      renderChart();
+    });
+  });
+}
+
+function getFilteredPicks() {
+  return activePicks.filter(p => {
+    if (filterState.category !== 'all' && p.category !== filterState.category) return false;
+    if (filterState.direction !== 'all' && p.signal_type !== filterState.direction) return false;
+    if (filterState.strategy !== 'all' && p.strategy !== filterState.strategy) return false;
+    return true;
+  });
+}
+
 // ── PICKS ─────────────────────────────────────────────────────────────────────
 function formatDateEST(ts) {
   if (!ts) return 'N/A';
@@ -1300,17 +1523,26 @@ function renderPicks() {
   const badge = document.getElementById('active-picks-badge');
   const meta = document.getElementById('picks-meta');
 
-  const picks = activePicks;
+  const picks = getFilteredPicks();
+  const isFiltered = picks.length !== activePicks.length;
 
-  badge.textContent = picks.length + ' open';
+  badge.textContent = isFiltered
+    ? `${picks.length} / ${activePicks.length} open`
+    : `${activePicks.length} open`;
 
-  if (picks.length === 0) {
+  if (picks.length === 0 && activePicks.length === 0) {
     container.innerHTML = '<div class="status-box">No active picks — scanner runs every 15 min, new picks appear when strategies detect signals</div>';
     meta.innerHTML = '';
     return;
   }
 
-  // Category counts
+  if (picks.length === 0 && isFiltered) {
+    container.innerHTML = '<div class="status-box">No picks match the selected filters. Try changing filters above.</div>';
+    meta.innerHTML = '';
+    return;
+  }
+
+  // Category counts (of filtered picks)
   const cats = picks.reduce((acc, p) => { acc[p.category] = (acc[p.category] || 0) + 1; return acc; }, {});
   meta.innerHTML = Object.entries(cats)
     .map(([cat, n]) => `<span class="meta-pill badge-${cat}">${cat}: ${n}</span>`)
