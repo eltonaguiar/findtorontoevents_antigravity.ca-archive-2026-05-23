@@ -1,0 +1,98 @@
+{
+  "pilot": "cross_asset_momentum",
+  "timestamp": "2026-02-24T12:34:55.523438+00:00",
+  "regime": "RISK_OFF",
+  "regime_description": "Gold up, risk assets down - flight to safety",
+  "assets_loaded": 8,
+  "model_type": "heuristic",
+  "ml_result": null,
+  "reference": "CME Group: cross-asset momentum Sharpe 0.78, ML-enhanced to 1.0+",
+  "asset_features": {
+    "GLD": {
+      "mom_5d": 0.073806,
+      "mom_10d": 0.030512,
+      "mom_20d": 0.035679,
+      "mom_60d": 0.26626,
+      "vol_20d": 0.579138,
+      "price": 481.279999
+    },
+    "TLT": {
+      "mom_5d": -0.001447,
+      "mom_10d": 0.025366,
+      "mom_20d": 0.015733,
+      "mom_60d": -0.005541,
+      "vol_20d": 0.093352,
+      "price": 89.739998
+    },
+    "SPY": {
+      "mom_5d": -0.000674,
+      "mom_10d": -0.016658,
+      "mom_20d": -0.014926,
+      "mom_60d": 0.010918,
+      "vol_20d": 0.123755,
+      "price": 682.390015
+    },
+    "QQQ": {
+      "mom_5d": 0.000183,
+      "mom_10d": -0.021015,
+      "mom_20d": -0.038452,
+      "mom_60d": -0.012285,
+      "vol_20d": 0.173955,
+      "price": 601.409973
+    },
+    "IWM": {
+      "mom_5d": -0.009694,
+      "mom_10d": -0.023943,
+      "mom_20d": -0.013221,
+      "mom_60d": 0.062661,
+      "vol_20d": 0.197896,
+      "price": 260.48999
+    },
+    "DX-Y.NYB": {
+      "mom_5d": 0.002354,
+      "mom_10d": 0.011674,
+      "mom_20d": 0.017772,
+      "mom_60d": -0.016767,
+      "vol_20d": 0.064019,
+      "price": 97.93
+    },
+    "BTC-USD": {
+      "mom_5d": -0.069101,
+      "mom_10d": -0.079694,
+      "mom_20d": 0.009634,
+      "mom_60d": -0.278991,
+      "vol_20d": 0.746261,
+      "price": 63306.167969
+    },
+    "ETH-USD": {
+      "mom_5d": -0.072614,
+      "mom_10d": -0.071208,
+      "mom_20d": 0.002394,
+      "mom_60d": -0.380582,
+      "vol_20d": 0.836853,
+      "price": 1826.044678
+    }
+  },
+  "correlations": {
+    "corr_gold_btc_20d": 0.0,
+    "corr_spy_btc_20d": 0.0,
+    "corr_tlt_btc_20d": 0.0,
+    "corr_usd_btc_20d": 0.0,
+    "corr_gold_bond_20d": -0.0226,
+    "corr_spy_bond_20d": -0.5092
+  },
+  "picks": [
+    {
+      "asset": "GLD",
+      "direction": "BUY",
+      "reason": "Flight to gold",
+      "confidence": 0.65
+    },
+    {
+      "asset": "TLT",
+      "direction": "BUY",
+      "reason": "Safe haven bonds",
+      "confidence": 0.6
+    }
+  ]
+}
