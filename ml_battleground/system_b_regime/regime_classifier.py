@@ -10,6 +10,7 @@ Falls back to rule-based classification when no trained model exists.
 """
 import os
 import sys
+import json
 import numpy as np
 import pandas as pd
 import joblib
@@ -29,7 +30,7 @@ REGIMES = ["trending_up", "trending_down", "range_bound", "high_volatility"]
 REGIME_TO_INT = {r: i for i, r in enumerate(REGIMES)}
 INT_TO_REGIME = {i: r for r, i in REGIME_TO_INT.items()}
 
-# --- Feature names (15 features + 2 hour encoding = 17) ---
+# --- Feature names (16 core + 4 new = 20) ---
 FEATURE_NAMES = [
     "adx",
     "plus_di",
@@ -47,6 +48,10 @@ FEATURE_NAMES = [
     "rsi_14",
     "hour_sin",
     "hour_cos",
+    "rate_of_change_7",
+    "cmf",
+    "mfi",
+    "obv_slope",
 ]
 
 
@@ -55,7 +60,7 @@ def compute_regime_features(
     fear_greed: float = 50.0,
 ) -> np.ndarray:
     """
-    Compute the 16-dimensional feature vector for regime classification
+    Compute the 20-dimensional feature vector for regime classification
     from an OHLCV DataFrame.
 
     Args:
@@ -63,7 +68,7 @@ def compute_regime_features(
         fear_greed: Fear & Greed index value (0-100)
 
     Returns:
-        np.ndarray of shape (16,)
+        np.ndarray of shape (20,)
     """
     close = df["Close"]
     high = df["High"]
@@ -163,6 +168,26 @@ def compute_regime_features(
     hour_sin = np.sin(2 * np.pi * hour / 24)
     hour_cos = np.cos(2 * np.pi * hour / 24)
 
+    # Rate of change (7-bar)
+    roc = ind.rate_of_change(close, 7)
+    roc_val = float(roc.iloc[-1]) if not np.isnan(roc.iloc[-1]) else 0.0
+
+    # Chaikin Money Flow
+    cmf = ind.chaikin_money_flow(high, low, close, volume)
+    cmf_val = float(cmf.iloc[-1]) if not np.isnan(cmf.iloc[-1]) else 0.0
+
+    # Money Flow Index (normalized 0-1)
+    mfi_series = ind.mfi(high, low, close, volume)
+    mfi_val = float(mfi_series.iloc[-1]) / 100.0 if not np.isnan(mfi_series.iloc[-1]) else 0.5
+
+    # OBV slope (20-bar)
+    obv_series = ind.obv(close, volume)
+    if len(obv_series) >= 20:
+        obv_recent = obv_series.iloc[-20:]
+        obv_slope_val = float((obv_recent.iloc[-1] - obv_recent.iloc[0]) / (abs(obv_recent.iloc[0]) + 1e-10))
+    else:
+        obv_slope_val = 0.0
+
     features = np.array([
         adx_now,
         pdi_now,
@@ -180,6 +205,10 @@ def compute_regime_features(
         rsi_now,
         hour_sin,
         hour_cos,
+        roc_val,
+        cmf_val,
+        mfi_val,
+        obv_slope_val,
     ], dtype=np.float64)
 
     return features
@@ -267,13 +296,15 @@ def label_series(df: pd.DataFrame, lookback_min: int = 60) -> pd.Series:
 def classify(
     df: pd.DataFrame,
     fear_greed: float = 50.0,
-) -> Tuple[str, float]:
+) -> Tuple[str, float, int]:
     """
-    Classify the current market regime.
+    Classify the current market regime with transition smoothing.
 
     Returns:
-        (regime_name, confidence) where confidence is 0.0 - 1.0.
-        Falls back to rule-based classification when no trained model exists.
+        (regime_name, confidence, regime_duration) where:
+        - confidence is 0.0 - 1.0
+        - regime_duration is how many consecutive bars in this regime
+    Falls back to rule-based classification when no trained model exists.
     """
     # Try ML model first
     if os.path.exists(MODEL_PATH) and os.path.exists(SCALER_PATH):
@@ -288,17 +319,15 @@ def classify(
             confidence = float(probs[predicted_class])
 
             regime = INT_TO_REGIME.get(predicted_class, "range_bound")
-            return regime, confidence
+            return smooth_regime(regime, confidence)
         except Exception as e:
             print(f"[Regime] ML model failed, falling back to rules: {e}")
 
     # Rule-based fallback
     regime = rule_based_label(df)
-
-    # Estimate confidence from how clear the regime signals are
     confidence = _rule_based_confidence(df, regime)
 
-    return regime, confidence
+    return smooth_regime(regime, confidence)
 
 
 def _rule_based_confidence(df: pd.DataFrame, regime: str) -> float:
@@ -341,3 +370,71 @@ def _rule_based_confidence(df: pd.DataFrame, regime: str) -> float:
         confidence = min(0.85, 0.45 + adx_factor + vol_factor)
 
     return max(0.30, confidence)
+
+
+# --- Regime Persistence / Smoothing ---
+_REGIME_HISTORY_PATH = os.path.join(os.path.dirname(__file__), "data", "regime_history.json")
+
+
+def _load_regime_history() -> list:
+    """Load recent regime classifications for smoothing."""
+    if os.path.exists(_REGIME_HISTORY_PATH):
+        try:
+            with open(_REGIME_HISTORY_PATH) as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return []
+
+
+def _save_regime_history(history: list):
+    """Save regime history (keep last 20 entries)."""
+    os.makedirs(os.path.dirname(_REGIME_HISTORY_PATH), exist_ok=True)
+    with open(_REGIME_HISTORY_PATH, "w") as f:
+        json.dump(history[-20:], f)
+
+
+def smooth_regime(raw_regime: str, confidence: float, min_persistence: int = 3) -> tuple:
+    """
+    Prevent regime whipsaws by requiring min_persistence consecutive
+    bars of a new regime before switching.
+
+    Returns (smoothed_regime, smoothed_confidence, regime_duration)
+    """
+    history = _load_regime_history()
+
+    # Add current reading
+    history.append({"regime": raw_regime, "confidence": confidence})
+    _save_regime_history(history)
+
+    if len(history) < min_persistence:
+        return raw_regime, confidence, len(history)
+
+    # Check if last N readings all agree on a different regime than the previous stable one
+    recent = [h["regime"] for h in history[-min_persistence:]]
+
+    if len(set(recent)) == 1:
+        # All recent readings agree -- this is the current regime
+        current_regime = recent[0]
+        avg_conf = np.mean([h["confidence"] for h in history[-min_persistence:]])
+
+        # Count consecutive bars of this regime for duration
+        duration = 0
+        for h in reversed(history):
+            if h["regime"] == current_regime:
+                duration += 1
+            else:
+                break
+
+        return current_regime, float(avg_conf), duration
+    else:
+        # No consensus -- stick with the most recent stable regime
+        # Find the last regime that persisted for >= min_persistence
+        for i in range(len(history) - min_persistence, -1, -1):
+            window = [h["regime"] for h in history[i:i + min_persistence]]
+            if len(set(window)) == 1:
+                stable_regime = window[0]
+                return stable_regime, confidence * 0.8, 0  # lower confidence during transition
+
+        # No stable regime found -- use current reading
+        return raw_regime, confidence * 0.7, 0
