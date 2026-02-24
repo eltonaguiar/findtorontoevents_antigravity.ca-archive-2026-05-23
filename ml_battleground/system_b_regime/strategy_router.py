@@ -52,7 +52,7 @@ REGIME_STRATEGIES = {
     "range_bound": {
         "strategies": ["ornstein_uhlenbeck", "connors_rsi2", "bollinger_keltner_squeeze", "rsi_macd_confluence", "swing_failure_pattern"],
         "tp_atr_mult": 2.0,
-        "sl_atr_mult": 1.0,
+        "sl_atr_mult": 1.5,  # was 1.0 — too tight, instant stops in volatile ranges
         "position_scale": 1.0,
         "description": "Mean-reversion + confluence strategies",
     },
@@ -154,6 +154,26 @@ def route(
                 sl = entry + sl_mult * atr_now
                 risk = sl - entry
                 reward = entry - tp
+
+            # --- Dynamic SL widening during volatility spikes ---
+            if len(df) >= 60:
+                close_col = "close" if "close" in df.columns else "Close"
+                high_col = "high" if "high" in df.columns else "High"
+                low_col = "low" if "low" in df.columns else "Low"
+                ranges = (df[high_col] - df[low_col]).values[-60:]
+                current_range = float(ranges[-1])
+                median_range = float(np.median(ranges[:-1]))
+                if median_range > 0 and current_range / median_range > 2.0:
+                    old_sl = sl
+                    sl_dist = abs(entry - sl)
+                    if signal_type == "BUY":
+                        sl = entry - sl_dist * 1.5
+                        risk = entry - sl
+                    else:
+                        sl = entry + sl_dist * 1.5
+                        risk = sl - entry
+                    # reward stays the same, risk increased
+                    print(f"  [volatility] Widening SL for {pair}: {old_sl:.4g} -> {sl:.4g}")
 
             # R:R gate
             rr = reward / risk if risk > 0 else 0
