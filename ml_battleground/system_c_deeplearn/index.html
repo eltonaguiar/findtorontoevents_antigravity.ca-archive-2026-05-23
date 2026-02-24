@@ -344,7 +344,7 @@ function render(d) {
         <td>${fmtNum(t.exit_price ?? t.exit,4)}</td>
         <td class="${pnlClass}">${fmtPct(pnl)}</td>
         <td>${t.exit_reason||'--'}</td>
-        <td>${t.closed_est ?? t.closed_at_est||'--'}</td>
+        <td>${t.closed_at_est ?? t.closed_est||'--'}</td>
         <td>${t.duration||'--'}</td>
       </tr>`;
     }).join('');

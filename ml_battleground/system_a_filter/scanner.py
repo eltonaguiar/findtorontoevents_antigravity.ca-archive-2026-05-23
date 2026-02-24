@@ -158,6 +158,7 @@ def scan():
 
                 new_signals.append(sig)
                 active_symbols.add(pair)
+                break  # one signal per symbol per scan
 
     # Sort by combined confidence, take top N that fit risk budget
     new_signals.sort(key=lambda s: s.get("confidence", 0), reverse=True)

@@ -328,7 +328,7 @@ def send_pick_exit(
     exit_p = pick.get("exit_price", 0)
     strat = pick.get("strategy", "?")
     opened_est = pick.get("timestamp_est", "")
-    closed_est = pick.get("closed_est", "")
+    closed_est = pick.get("closed_at_est", pick.get("closed_est", ""))
 
     color = COLOR_GREEN if net_pnl > 0 else COLOR_RED
     result_emoji = "\U0001f7e2" if net_pnl > 0 else "\U0001f534"
