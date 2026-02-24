@@ -31,7 +31,7 @@ CONFIDENCE_THRESHOLD = 0.60
 def fetch_funding_rates(symbol, limit=100):
     """Fetch historical funding rates with Binance → synthetic fallback."""
     try:
-        from ml_battleground.pilots.data_fetch import fetch_funding_rates as _fetch_fr
+        from pilots.data_fetch import fetch_funding_rates as _fetch_fr
         rates = _fetch_fr(symbol, limit)
         if rates:
             return rates
@@ -88,7 +88,7 @@ def fetch_long_short_ratio(symbol, period="1h", limit=30):
 def fetch_price_history(symbol, interval="1d", limit=30):
     """Fetch recent price candles with Binance → CoinGecko → Yahoo fallback."""
     try:
-        from ml_battleground.pilots.data_fetch import fetch_crypto_daily
+        from pilots.data_fetch import fetch_crypto_daily
         df = fetch_crypto_daily(symbol, limit)
         if df is not None and len(df) >= 5:
             return df["Close"].tolist()

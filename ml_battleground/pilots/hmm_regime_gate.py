@@ -21,7 +21,7 @@ os.makedirs(DATA_DIR, exist_ok=True)
 def fetch_btc_daily(days=365):
     """Fetch BTC/USDT daily candles with Binance → CoinGecko → Yahoo fallback."""
     try:
-        from ml_battleground.pilots.data_fetch import fetch_crypto_daily
+        from pilots.data_fetch import fetch_crypto_daily
         df = fetch_crypto_daily("BTCUSDT", days)
         if df is not None:
             return df
@@ -118,11 +118,29 @@ def detect_current_regime():
 
     # Fetch data
     df = fetch_btc_daily(365)
+    if df is None or len(df) < 30:
+        print("  [ERROR] Could not fetch BTC daily data from any source")
+        output = {
+            "pilot": PILOT_NAME, "method": "no_data",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "current_regime": "unknown", "error": "No data available",
+        }
+        with open(os.path.join(DATA_DIR, "hmm_regime_gate.json"), "w") as f:
+            json.dump(output, f, indent=2)
+        return output
+
     df = compute_features(df)
     print(f"  Loaded {len(df)} daily BTC candles")
 
-    # Try HMM, fall back to rules
-    result = train_hmm(df)
+    if len(df) < 30:
+        print("  [WARN] Insufficient data after feature computation, using rule-based")
+        df = fetch_btc_daily(365)
+        df["returns"] = df["Close"].pct_change().fillna(0)
+        df["vol_20d"] = 0.5
+        result = None
+    else:
+        # Try HMM, fall back to rules
+        result = train_hmm(df)
     if result is None:
         df = rule_based_regime(df)
         method = "rule_based"
