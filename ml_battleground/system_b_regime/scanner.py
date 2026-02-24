@@ -4,7 +4,7 @@ Classify regime -> Route to strategies -> ATR TP/SL -> Validate -> Save
 
 Pipeline:
   1. Load active picks, validate existing (TP/SL/trailing/expiry)
-  2. Fetch OHLCV for 15m and 1h timeframes
+  2. Fetch OHLCV for 4h (primary) and 1h (secondary) timeframes
   3. For each pair: classify regime -> route to appropriate strategies
   4. Set regime-specific ATR TP/SL, enforce R:R >= 1.5
   5. Apply risk management (max 5 concurrent, 2% per trade, 10% DD breaker)
@@ -122,8 +122,10 @@ def scan():
     active_symbols = {p["symbol"] for p in active}
     regime_summary = {}  # track per-pair regime for dashboard
 
-    for interval in ["15m", "1h", "4h"]:
-        limit = 500 if interval in ("1h", "4h") else 400
+    # Primary: 4h (best signal-to-noise), Secondary: 1h
+    # 15m removed — too noisy for crypto, destroys profitability via transaction costs
+    for interval in ["4h", "1h"]:
+        limit = 500
         data = fetch_ohlcv(PAIRS, interval, limit)
 
         for pair, df in data.items():
@@ -226,8 +228,10 @@ def scan():
                 sl_dist_pct = abs(sig["stop_loss"] - entry) / entry if entry > 0 else 0
                 conf = sig.get("confidence", 0.5)
                 expected_return = conf * tp_dist_pct - (1 - conf) * sl_dist_pct - cost
-                if expected_return < cost * 2:
-                    print(f"    [filtered] {pair}: E[R]={expected_return:.4f} < min {cost*2:.4f}")
+                # 3x cost rule: E[R] must exceed 3 * round_trip_cost (min 30 bps)
+                min_er = max(cost * 3, 0.003)  # at least 30 bps
+                if expected_return < min_er:
+                    print(f"    [filtered] {pair}: E[R]={expected_return:.4f} < min {min_er:.4f} (3x cost rule)")
                     continue
 
                 # Adaptive threshold: cost-aware breakeven (Kissell 2020)

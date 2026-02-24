@@ -105,12 +105,13 @@ def scan():
     else:
         print(f"  Fear & Greed: {fear_greed} (no directional filter)")
 
-    # Fetch OHLCV for both timeframes
+    # Fetch OHLCV — Primary: 4h (best signal-to-noise), Secondary: 1h
+    # 15m removed — too noisy for crypto, destroys profitability via transaction costs
     new_signals = []
     active_symbols = {p["symbol"] for p in active}
 
-    for interval in ["15m", "1h", "4h"]:
-        limit = 500 if interval in ("1h", "4h") else 400
+    for interval in ["4h", "1h"]:
+        limit = 500
         data = fetch_ohlcv(PAIRS, interval, limit)
 
         print(f"  [{interval}] Fetched data for {len(data)} pairs")
@@ -240,9 +241,10 @@ def scan():
                 tp_dist = abs(tp - entry) / entry
                 sl_dist_pct = abs(entry - sl) / entry
                 expected_return = ml_score * tp_dist - (1 - ml_score) * sl_dist_pct - cost
-                min_expected = cost * 2  # must clear 2x costs
+                # 3x cost rule: E[R] must exceed 3 * round_trip_cost (min 30 bps)
+                min_expected = max(cost * 3, 0.003)
                 if expected_return < min_expected:
-                    print(f"    [filtered] {pair}: E[R]={expected_return:.4f} < min {min_expected:.4f} (prob={ml_score:.3f}, TP%={tp_dist:.4f}, SL%={sl_dist_pct:.4f}, cost={cost:.4f})")
+                    print(f"    [filtered] {pair}: E[R]={expected_return:.4f} < min {min_expected:.4f} (3x cost rule, prob={ml_score:.3f}, TP%={tp_dist:.4f}, SL%={sl_dist_pct:.4f}, cost={cost:.4f})")
                     continue
 
                 # Adaptive threshold: cost-aware breakeven (Kissell 2020)

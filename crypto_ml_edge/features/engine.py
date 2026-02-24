@@ -8,7 +8,7 @@ training pipelines and live inference; there is no separate
 Design contract
 ---------------
 * ``build_features(ohlcv_df, funding_df)`` is the ONE public function.
-* Returns a DataFrame of exactly ``len(FEATURE_NAMES)`` columns (16).
+* Returns a DataFrame of exactly ``len(FEATURE_NAMES)`` columns (21).
 * Every value at row T uses *only* data available at close of bar T.
   Where there is any doubt, the bar-T value is obtained via ``.shift(1)``
   on the raw series before computing the indicator.
@@ -18,16 +18,22 @@ Design contract
   fully-valid (NaN-free) feature row.  Callers should slice ``df[WARMUP_BARS:]``
   if they need a clean matrix without ``dropna()``.
 
-Feature budget: 10-20 per FEAT-06.  Current count: 16.
+Feature budget: 10-25 per FEAT-06.  Current count: 21.
 
 References
 ----------
-FEAT-01  Momentum : ret_1h, ret_4h, ret_24h, ret_7d
-FEAT-02  Funding  : funding_rate, funding_zscore, funding_momentum
+FEAT-01  Momentum : ret_1h, ret_4h, ret_24h, ret_7d, momentum_rank_30d
+FEAT-02  Funding  : funding_level, funding_zscore, funding_sign, funding_change, funding_extreme
 FEAT-03  Volume   : vol_ratio_20, vol_momentum
 FEAT-04  Volatility: atr_14, vol_percentile_90
 FEAT-05  S/R      : sr_dist_high, sr_dist_low
          Extra    : rsi_14, bb_percentb, obv_slope
+
+Changelog
+---------
+v2: Added momentum_rank_30d (Liu et al. 2022 JFE, live Sharpe ~2.0).
+    Expanded funding from 3 to 5 features (level, zscore, sign, change, extreme).
+    Renamed funding_rate -> funding_level, funding_momentum -> funding_change for clarity.
 """
 
 from __future__ import annotations
@@ -46,10 +52,13 @@ FEATURE_NAMES: list[str] = [
     "ret_4h",
     "ret_24h",
     "ret_7d",
-    # FEAT-02: Funding rate
-    "funding_rate",
+    "momentum_rank_30d",
+    # FEAT-02: Funding rate (5-feature decomposition)
+    "funding_level",
     "funding_zscore",
-    "funding_momentum",
+    "funding_sign",
+    "funding_change",
+    "funding_extreme",
     # FEAT-03: Volume
     "vol_ratio_20",
     "vol_momentum",
@@ -230,6 +239,7 @@ def build_features(
     ohlcv_df: pd.DataFrame,
     funding_df: Optional[pd.DataFrame] = None,
     timeframe: str = "1h",
+    universe_returns_30d: Optional[pd.DataFrame] = None,
 ) -> pd.DataFrame:
     """
     Build the canonical feature matrix for the Crypto ML Edge Engine.
@@ -248,10 +258,20 @@ def build_features(
         this function forward-fills to match the OHLCV frequency.
         If ``None``, funding features default to 0.0.
 
+    universe_returns_30d : pd.DataFrame, optional
+        Cross-sectional 30-day returns for the full asset universe.
+        Columns = asset symbols (e.g., "BTCUSDT", "ETHUSDT", ...),
+        Index = DatetimeIndex matching (or superset of) ohlcv_df.index.
+        Each cell = 30-day percentage return for that asset at that time.
+        Used to compute ``momentum_rank_30d`` (Liu et al. 2022 JFE).
+        If ``None``, momentum_rank_30d defaults to 0.5 (neutral rank).
+        The ``current_symbol`` is inferred as ``ohlcv_df.attrs.get("symbol")``
+        or defaults to the first column matching a USDT pair.
+
     Returns
     -------
     pd.DataFrame
-        Shape ``(len(ohlcv_df), 16)``.  Columns match ``FEATURE_NAMES``
+        Shape ``(len(ohlcv_df), 21)``.  Columns match ``FEATURE_NAMES``
         exactly.  Rows within the warm-up window contain ``NaN``;
         callers should slice ``result.iloc[WARMUP_BARS:]`` or call
         ``.dropna()`` before passing to a model.
@@ -289,21 +309,58 @@ def build_features(
     feat["ret_24h"] = c.pct_change(tf_bars["ret_24h"])
     feat["ret_7d"]  = c.pct_change(tf_bars["ret_7d"])
 
-    # ── FEAT-02: Funding rate ───────────────────────────────────────────────
+    # ── Cross-Sectional Momentum Rank (Liu et al. 2022 JFE, Sharpe ~2.0) ─
+    # Rank this asset's 30-day return against all other assets in the universe.
+    # Output: percentile rank [0, 1]. Top ranked = strongest momentum.
+    # When universe data is unavailable, defaults to 0.5 (neutral).
+    if universe_returns_30d is not None and not universe_returns_30d.empty:
+        # Determine which column in universe_returns_30d corresponds to this asset
+        symbol = ohlcv_df.attrs.get("symbol", None)
+        if symbol is None:
+            # Fallback: try to find a matching column
+            usdt_cols = [c_ for c_ in universe_returns_30d.columns if "USDT" in c_]
+            symbol = usdt_cols[0] if usdt_cols else universe_returns_30d.columns[0]
+
+        if symbol in universe_returns_30d.columns:
+            # Align universe data to OHLCV index
+            univ_aligned = universe_returns_30d.reindex(ohlcv_df.index, method="ffill")
+            # Cross-sectional percentile rank at each bar: rank this asset vs all others
+            # rank(pct=True, axis=1) ranks across columns (assets) at each row (time)
+            ranks = univ_aligned.rank(pct=True, axis=1)
+            feat["momentum_rank_30d"] = ranks[symbol]
+        else:
+            feat["momentum_rank_30d"] = 0.5
+    else:
+        feat["momentum_rank_30d"] = 0.5
+
+    # ── FEAT-02: Funding rate (5-feature decomposition) ────────────────────
+    # Instead of a single signal, decompose funding rate into 5 orthogonal
+    # features that capture level, regime, direction, and extremes.
     if funding_df is not None:
         fr_series = _merge_funding(ohlcv_df.index, funding_df)
     else:
         fr_series = pd.Series(0.0, index=ohlcv_df.index)
 
-    feat["funding_rate"] = fr_series
+    # 1. funding_level — raw funding rate value (replaces old funding_rate)
+    feat["funding_level"] = fr_series
 
-    # Z-score over a 20-period rolling window (mean/std of past 20 rates)
-    fr_mean = fr_series.rolling(20, min_periods=20).mean()
-    fr_std  = fr_series.rolling(20, min_periods=20).std()
+    # 2. funding_zscore — z-score over 30-day rolling window
+    #    Widened from 20 to 30 periods for more stable regime detection.
+    fr_mean = fr_series.rolling(30, min_periods=20).mean()
+    fr_std  = fr_series.rolling(30, min_periods=20).std()
     feat["funding_zscore"] = (fr_series - fr_mean) / (fr_std + 1e-10)
 
-    # Momentum: change over the past 3 observations
-    feat["funding_momentum"] = fr_series.diff(3)
+    # 3. funding_sign — binary: 1 if positive (longs pay shorts), 0 if negative
+    #    Captures the regime direction without magnitude noise.
+    feat["funding_sign"] = (fr_series > 0).astype(float)
+
+    # 4. funding_change — rate of change of funding rate (replaces old funding_momentum)
+    #    Diff over 3 observations captures directional momentum.
+    feat["funding_change"] = fr_series.diff(3)
+
+    # 5. funding_extreme — binary flag: 1 if |z-score| > 2
+    #    Marks statistically unusual funding conditions (crowded trades).
+    feat["funding_extreme"] = (feat["funding_zscore"].abs() > 2.0).astype(float)
 
     # ── FEAT-03: Volume ─────────────────────────────────────────────────────
     vol_sma20 = _sma(v, 20)

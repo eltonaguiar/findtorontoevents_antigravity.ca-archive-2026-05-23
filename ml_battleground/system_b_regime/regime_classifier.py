@@ -216,14 +216,192 @@ def compute_regime_features(
 
 def rule_based_label(df: pd.DataFrame) -> str:
     """
-    Assign a regime label to the current bar using deterministic rules.
-    Used for creating training data and as fallback when no model exists.
+    Assign a regime label using adaptive statistical thresholds.
 
-    Rules:
-      - trending_up:     ADX > 25 AND price > EMA50 AND higher highs (high > max of prev 5 highs)
-      - trending_down:   ADX > 25 AND price < EMA50 AND lower lows (low < min of prev 5 lows)
-      - high_volatility: ATR > 80th percentile over 60 bars
-      - range_bound:     everything else (ADX < 25 and normal vol)
+    Primary method: 3-state HMM-inspired statistical regime detection using
+    log returns, realized volatility, and volume ratio with rolling percentile
+    thresholds (adaptive to recent market conditions).
+
+    Fallback: ADX-based rules with lowered threshold (15 instead of 25) for crypto.
+
+    Returns one of: "trending_up", "trending_down", "range_bound", "high_volatility"
+    """
+    close = df["Close"]
+    high = df["High"]
+    low = df["Low"]
+    volume = df["Volume"] if "Volume" in df.columns else None
+
+    price_now = float(close.iloc[-1])
+
+    # --- ATR percentile (high_volatility takes priority regardless of method) ---
+    atr_val = ind.atr(high, low, close, 14)
+    if len(atr_val) >= 60:
+        atr_now = float(atr_val.iloc[-1])
+        atr_pctile = float((atr_val.iloc[-60:] <= atr_now).mean())
+    else:
+        atr_pctile = 0.5
+
+    if atr_pctile > 0.80:
+        return "high_volatility"
+
+    # --- Try HMM-based statistical regime detection ---
+    regime = _hmm_regime_detect(df)
+    if regime is not None:
+        return regime
+
+    # --- Adaptive statistical fallback (no hmmlearn) ---
+    regime = _adaptive_statistical_regime(df)
+    if regime is not None:
+        return regime
+
+    # --- Last resort: ADX-based with lowered threshold (15 for crypto) ---
+    return _adx_fallback_label(df)
+
+
+def _hmm_regime_detect(df: pd.DataFrame) -> Optional[str]:
+    """
+    3-state GaussianHMM regime detection.
+    States are labeled by mean return: bull (highest), bear (lowest), range (middle).
+    Returns None if hmmlearn is unavailable or insufficient data.
+    """
+    try:
+        from hmmlearn.hmm import GaussianHMM
+    except ImportError:
+        return None
+
+    close = df["Close"]
+    volume = df["Volume"] if "Volume" in df.columns else None
+
+    if len(close) < 60:
+        return None
+
+    # Features: log returns, realized vol (20d), volume ratio
+    log_returns = np.log(close / close.shift(1))
+    realized_vol = log_returns.rolling(20).std()
+
+    if volume is not None and len(volume) >= 20:
+        vol_sma = volume.rolling(20).mean()
+        volume_ratio = volume / vol_sma.replace(0, np.nan)
+    else:
+        volume_ratio = pd.Series(1.0, index=close.index)
+
+    features_df = pd.DataFrame({
+        "log_returns": log_returns,
+        "realized_vol": realized_vol,
+        "volume_ratio": volume_ratio,
+    }).dropna()
+
+    if len(features_df) < 40:
+        return None
+
+    features = features_df.values
+
+    try:
+        model = GaussianHMM(
+            n_components=3,
+            covariance_type="full",
+            n_iter=100,
+            random_state=42,
+        )
+        model.fit(features)
+        states = model.predict(features)
+
+        # Label states by mean return
+        state_means = {}
+        for s in range(3):
+            mask = states == s
+            if mask.sum() > 0:
+                state_means[s] = features[mask, 0].mean()  # mean of log_returns
+            else:
+                state_means[s] = 0.0
+
+        sorted_states = sorted(state_means, key=state_means.get)
+        # lowest = bear, middle = range, highest = bull
+        label_map = {
+            sorted_states[0]: "trending_down",
+            sorted_states[1]: "range_bound",
+            sorted_states[2]: "trending_up",
+        }
+
+        current_state = states[-1]
+        return label_map[current_state]
+    except Exception:
+        return None
+
+
+def _adaptive_statistical_regime(df: pd.DataFrame) -> Optional[str]:
+    """
+    Adaptive statistical regime detection using rolling percentiles.
+    No fixed thresholds - everything is relative to recent history.
+
+    Bull: returns > 0 AND vol below median AND momentum > 0 (adaptive)
+    Bear: returns < 0 AND vol above median (adaptive)
+    Range: everything else
+    """
+    close = df["Close"]
+    volume = df["Volume"] if "Volume" in df.columns else None
+
+    if len(close) < 40:
+        return None
+
+    # Compute features
+    log_returns = np.log(close / close.shift(1)).dropna()
+    if len(log_returns) < 30:
+        return None
+
+    # Rolling 20-bar return (smoothed direction signal)
+    rolling_return = close.pct_change(20)
+    # Realized vol 20d
+    realized_vol = log_returns.rolling(20).std()
+    # 10-bar momentum
+    momentum = close.pct_change(10)
+
+    # Get current values
+    ret_now = float(rolling_return.iloc[-1]) if not np.isnan(rolling_return.iloc[-1]) else 0.0
+    vol_now = float(realized_vol.iloc[-1]) if not np.isnan(realized_vol.iloc[-1]) else 0.0
+    mom_now = float(momentum.iloc[-1]) if not np.isnan(momentum.iloc[-1]) else 0.0
+
+    # Adaptive thresholds: use rolling percentiles over last 60 bars
+    lookback = min(60, len(realized_vol.dropna()))
+    vol_recent = realized_vol.dropna().iloc[-lookback:]
+    ret_recent = rolling_return.dropna().iloc[-lookback:]
+
+    vol_median = float(vol_recent.median()) if len(vol_recent) > 0 else vol_now
+    ret_p25 = float(ret_recent.quantile(0.25)) if len(ret_recent) > 0 else -0.01
+    ret_p75 = float(ret_recent.quantile(0.75)) if len(ret_recent) > 0 else 0.01
+
+    # Volume confirmation (if available)
+    vol_confirmed = True
+    if volume is not None and len(volume) >= 20:
+        vol_sma = volume.rolling(20).mean()
+        vol_ratio = float(volume.iloc[-1]) / float(vol_sma.iloc[-1]) if float(vol_sma.iloc[-1]) > 0 else 1.0
+    else:
+        vol_ratio = 1.0
+
+    # Bull: strong positive return, below-median vol, positive momentum
+    if ret_now > ret_p75 and vol_now <= vol_median and mom_now > 0:
+        return "trending_up"
+
+    # Bear: strong negative return, above-median vol
+    if ret_now < ret_p25 and vol_now > vol_median:
+        return "trending_down"
+
+    # Mild trending: positive return with momentum (doesn't need low vol)
+    if ret_now > 0 and mom_now > 0 and vol_ratio > 0.8:
+        return "trending_up"
+
+    # Mild bearish: negative return with negative momentum
+    if ret_now < 0 and mom_now < 0 and vol_ratio > 0.8:
+        return "trending_down"
+
+    return "range_bound"
+
+
+def _adx_fallback_label(df: pd.DataFrame) -> str:
+    """
+    ADX-based regime detection with lowered threshold (15) for crypto markets.
+    Original used 25 which was too strict - crypto ADX often sits at 15-20 during
+    clear trends due to higher baseline volatility.
     """
     close = df["Close"]
     high = df["High"]
@@ -238,18 +416,6 @@ def rule_based_label(df: pd.DataFrame) -> str:
     ema50_now = float(ema50.iloc[-1]) if not np.isnan(ema50.iloc[-1]) else float(close.iloc[-1])
     price_now = float(close.iloc[-1])
 
-    # ATR percentile
-    atr_val = ind.atr(high, low, close, 14)
-    if len(atr_val) >= 60:
-        atr_now = float(atr_val.iloc[-1])
-        atr_pctile = float((atr_val.iloc[-60:] <= atr_now).mean())
-    else:
-        atr_pctile = 0.5
-
-    # Check high_volatility first (takes priority)
-    if atr_pctile > 0.80:
-        return "high_volatility"
-
     # Higher highs / lower lows over last 5 bars
     if len(high) >= 6:
         curr_high = float(high.iloc[-1])
@@ -262,15 +428,13 @@ def rule_based_label(df: pd.DataFrame) -> str:
         higher_highs = False
         lower_lows = False
 
-    # Trending up
-    if adx_now > 25 and price_now > ema50_now and higher_highs:
+    # Lowered ADX threshold from 25 to 15 for crypto
+    if adx_now > 15 and price_now > ema50_now and higher_highs:
         return "trending_up"
 
-    # Trending down
-    if adx_now > 25 and price_now < ema50_now and lower_lows:
+    if adx_now > 15 and price_now < ema50_now and lower_lows:
         return "trending_down"
 
-    # Default: range_bound
     return "range_bound"
 
 
@@ -350,22 +514,22 @@ def _rule_based_confidence(df: pd.DataFrame, regime: str) -> float:
         atr_pctile = 0.5
 
     if regime == "trending_up":
-        # Confidence scales with ADX strength and DI spread
+        # Confidence scales with ADX strength and DI spread (lowered threshold to 15)
         pdi = float(plus_di.iloc[-1]) if not np.isnan(plus_di.iloc[-1]) else 25
         mdi = float(minus_di.iloc[-1]) if not np.isnan(minus_di.iloc[-1]) else 25
         di_spread = max(0, pdi - mdi)
-        confidence = min(0.90, 0.50 + (adx_now - 25) * 0.01 + di_spread * 0.005)
+        confidence = min(0.90, 0.50 + (adx_now - 15) * 0.01 + di_spread * 0.005)
     elif regime == "trending_down":
         pdi = float(plus_di.iloc[-1]) if not np.isnan(plus_di.iloc[-1]) else 25
         mdi = float(minus_di.iloc[-1]) if not np.isnan(minus_di.iloc[-1]) else 25
         di_spread = max(0, mdi - pdi)
-        confidence = min(0.90, 0.50 + (adx_now - 25) * 0.01 + di_spread * 0.005)
+        confidence = min(0.90, 0.50 + (adx_now - 15) * 0.01 + di_spread * 0.005)
     elif regime == "high_volatility":
         # Confidence scales with how extreme ATR percentile is
         confidence = min(0.90, 0.50 + (atr_pctile - 0.80) * 2.0)
     else:
         # range_bound: confidence higher when ADX is low and vol is normal
-        adx_factor = max(0, 25 - adx_now) * 0.015
+        adx_factor = max(0, 20 - adx_now) * 0.015
         vol_factor = max(0, 0.50 - abs(atr_pctile - 0.50)) * 0.5
         confidence = min(0.85, 0.45 + adx_factor + vol_factor)
 

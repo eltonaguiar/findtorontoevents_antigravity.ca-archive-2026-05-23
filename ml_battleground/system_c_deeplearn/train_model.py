@@ -246,8 +246,8 @@ def build_training_sequences(pairs: Optional[list] = None, limit: int = 500):
     Fetch data and build training sequences for both timeframes.
 
     Returns:
-      X_15m: np.ndarray (n_samples, SEQ_LEN, NUM_FEATURES)
-      X_1h:  np.ndarray (n_samples, SEQ_LEN, NUM_FEATURES)
+      X_4h:  np.ndarray (n_samples, SEQ_LEN, NUM_FEATURES) -- primary timeframe
+      X_1h:  np.ndarray (n_samples, SEQ_LEN, NUM_FEATURES) -- secondary timeframe
       y_entry: np.ndarray (n_samples,) -- binary labels
       y_tp:    np.ndarray (n_samples,) -- TP distance in ATR
       y_sl:    np.ndarray (n_samples,) -- SL distance in ATR
@@ -257,12 +257,14 @@ def build_training_sequences(pairs: Optional[list] = None, limit: int = 500):
     funding_rates = fetch_funding_rates(pairs)
 
     # Fetch BTC data for BTC return feature
+    # Primary: 4h (best signal-to-noise), Secondary: 1h
+    # 15m removed — too noisy for crypto, destroys profitability via transaction costs
     btc_1h = fetch_single("BTCUSDT", "1h", limit)
-    btc_15m = fetch_single("BTCUSDT", "15m", limit)
+    btc_4h = fetch_single("BTCUSDT", "4h", limit)
     btc_ret_1h = btc_1h["Close"].pct_change().fillna(0) if btc_1h is not None else None
-    btc_ret_15m = btc_15m["Close"].pct_change().fillna(0) if btc_15m is not None else None
+    btc_ret_4h = btc_4h["Close"].pct_change().fillna(0) if btc_4h is not None else None
 
-    all_X_15m = []
+    all_X_4h = []
     all_X_1h = []
     all_y_entry = []
     all_y_tp = []
@@ -271,61 +273,61 @@ def build_training_sequences(pairs: Optional[list] = None, limit: int = 500):
     for pair in pairs:
         print(f"  Processing {pair}...")
 
-        # Fetch both timeframes
-        df_15m = fetch_single(pair, "15m", limit)
+        # Fetch both timeframes: 4h (primary) + 1h (secondary)
+        df_4h = fetch_single(pair, "4h", limit)
         df_1h = fetch_single(pair, "1h", limit)
 
-        if df_15m is None or df_1h is None:
+        if df_4h is None or df_1h is None:
             print(f"    Skipping {pair}: insufficient data")
             continue
-        if len(df_15m) < SEQ_LEN + MAX_HORIZON or len(df_1h) < SEQ_LEN + MAX_HORIZON:
-            print(f"    Skipping {pair}: not enough bars (15m:{len(df_15m)}, 1h:{len(df_1h)})")
+        if len(df_4h) < SEQ_LEN + MAX_HORIZON or len(df_1h) < SEQ_LEN + MAX_HORIZON:
+            print(f"    Skipping {pair}: not enough bars (4h:{len(df_4h)}, 1h:{len(df_1h)})")
             continue
 
         funding = funding_rates.get(pair, 0.0)
 
         # Build BTC return series aligned to each timeframe
-        btc_r_15m = btc_ret_15m.reindex(df_15m.index, method="nearest").fillna(0) if btc_ret_15m is not None else None
+        btc_r_4h = btc_ret_4h.reindex(df_4h.index, method="nearest").fillna(0) if btc_ret_4h is not None else None
         btc_r_1h = btc_ret_1h.reindex(df_1h.index, method="nearest").fillna(0) if btc_ret_1h is not None else None
 
         # Build feature matrices
-        feat_15m = build_features_for_df(df_15m, fear_greed_val, funding, btc_r_15m)
+        feat_4h = build_features_for_df(df_4h, fear_greed_val, funding, btc_r_4h)
         feat_1h = build_features_for_df(df_1h, fear_greed_val, funding, btc_r_1h)
 
-        # Labels from 1h timeframe (primary signal timeframe)
-        atr_1h = atr(df_1h["High"], df_1h["Low"], df_1h["Close"], 14)
+        # Labels from 4h timeframe (primary signal timeframe)
+        atr_4h = atr(df_4h["High"], df_4h["Low"], df_4h["Close"], 14)
         labels, tp_tgt, sl_tgt = triple_barrier_labels(
-            df_1h, atr_1h, TP_ATR_MULT, SL_ATR_MULT, MAX_HORIZON
+            df_4h, atr_4h, TP_ATR_MULT, SL_ATR_MULT, MAX_HORIZON
         )
 
         # Create sliding window sequences
-        # Use 1h labels, align 15m sequences to the same endpoints
+        # Use 4h labels, align 1h sequences to the same endpoints
+        n_4h = len(feat_4h)
         n_1h = len(feat_1h)
-        n_15m = len(feat_15m)
 
-        # For each valid 1h window endpoint, we need a corresponding 15m window
-        # 1h bar i corresponds roughly to 15m bar i*4 (for 1h=4x15m)
-        for end_idx in range(SEQ_LEN, n_1h - MAX_HORIZON):
-            # 1h sequence: [end_idx - SEQ_LEN : end_idx]
-            seq_1h = feat_1h[end_idx - SEQ_LEN: end_idx]
+        # For each valid 4h window endpoint, we need a corresponding 1h window
+        # 4h bar i corresponds roughly to 1h bar i*4 (for 4h=4x1h)
+        for end_idx in range(SEQ_LEN, n_4h - MAX_HORIZON):
+            # 4h sequence: [end_idx - SEQ_LEN : end_idx]
+            seq_4h = feat_4h[end_idx - SEQ_LEN: end_idx]
 
-            # Corresponding 15m endpoint (roughly 4x the 1h index, capped)
-            end_15m = min(end_idx * 4, n_15m)
-            start_15m = end_15m - SEQ_LEN
-            if start_15m < 0:
-                start_15m = 0
-                end_15m = SEQ_LEN
+            # Corresponding 1h endpoint (roughly 4x the 4h index, capped)
+            end_1h = min(end_idx * 4, n_1h)
+            start_1h = end_1h - SEQ_LEN
+            if start_1h < 0:
+                start_1h = 0
+                end_1h = SEQ_LEN
 
-            if end_15m > n_15m:
+            if end_1h > n_1h:
                 continue
 
-            seq_15m = feat_15m[start_15m: end_15m]
+            seq_1h = feat_1h[start_1h: end_1h]
 
             # Ensure correct shape
-            if seq_15m.shape[0] != SEQ_LEN or seq_1h.shape[0] != SEQ_LEN:
+            if seq_4h.shape[0] != SEQ_LEN or seq_1h.shape[0] != SEQ_LEN:
                 continue
 
-            all_X_15m.append(seq_15m)
+            all_X_4h.append(seq_4h)
             all_X_1h.append(seq_1h)
             all_y_entry.append(labels[end_idx])
             all_y_tp.append(tp_tgt[end_idx])
@@ -333,16 +335,16 @@ def build_training_sequences(pairs: Optional[list] = None, limit: int = 500):
 
         time.sleep(0.2)  # rate limit
 
-    if not all_X_15m:
+    if not all_X_4h:
         return None, None, None, None, None
 
-    X_15m = np.array(all_X_15m, dtype=np.float32)
+    X_4h = np.array(all_X_4h, dtype=np.float32)
     X_1h = np.array(all_X_1h, dtype=np.float32)
     y_entry = np.array(all_y_entry, dtype=np.float32)
     y_tp = np.array(all_y_tp, dtype=np.float32)
     y_sl = np.array(all_y_sl, dtype=np.float32)
 
-    return X_15m, X_1h, y_entry, y_tp, y_sl
+    return X_4h, X_1h, y_entry, y_tp, y_sl
 
 
 def purged_walk_forward_split(n_samples: int, n_folds: int = 5,
@@ -415,22 +417,22 @@ def train():
 
     # Build training data
     print("\n[1/4] Fetching data and building training sequences...")
-    X_15m, X_1h, y_entry, y_tp, y_sl = build_training_sequences()
+    X_4h, X_1h, y_entry, y_tp, y_sl = build_training_sequences()
 
-    if X_15m is None or len(X_15m) < 100:
-        n = len(X_15m) if X_15m is not None else 0
+    if X_4h is None or len(X_4h) < 100:
+        n = len(X_4h) if X_4h is not None else 0
         print(f"\nInsufficient training data: {n} samples (need 100+). Skipping.")
         return
 
-    print(f"  Total samples: {len(X_15m)}")
+    print(f"  Total samples: {len(X_4h)}")
     print(f"  Positive rate: {y_entry.mean():.1%}")
-    print(f"  Shapes: X_15m={X_15m.shape}, X_1h={X_1h.shape}")
+    print(f"  Shapes: X_4h={X_4h.shape}, X_1h={X_1h.shape}")
 
-    # Scale features
+    # Scale features (scaler keys kept as "15m" for backward compat with saved models)
     print("\n[2/4] Scaling features...")
-    scaler_15m = FeatureScaler()
+    scaler_4h = FeatureScaler()
     scaler_1h = FeatureScaler()
-    X_15m_scaled = scaler_15m.fit_transform(X_15m)
+    X_4h_scaled = scaler_4h.fit_transform(X_4h)
     X_1h_scaled = scaler_1h.fit_transform(X_1h)
 
     # Determine device
@@ -442,18 +444,18 @@ def train():
     fold_results = []
 
     for fold_idx, (train_idx, val_idx) in enumerate(
-        purged_walk_forward_split(len(X_15m_scaled), NUM_FOLDS, 0.8, PURGE_GAP)
+        purged_walk_forward_split(len(X_4h_scaled), NUM_FOLDS, 0.8, PURGE_GAP)
     ):
         print(f"\n  --- Fold {fold_idx + 1} (train={len(train_idx)}, val={len(val_idx)}) ---")
 
-        # Create datasets
-        X15_tr = torch.tensor(X_15m_scaled[train_idx], dtype=torch.float32)
+        # Create datasets (X15 variable names kept for model arch compatibility)
+        X15_tr = torch.tensor(X_4h_scaled[train_idx], dtype=torch.float32)
         X1h_tr = torch.tensor(X_1h_scaled[train_idx], dtype=torch.float32)
         ye_tr = torch.tensor(y_entry[train_idx], dtype=torch.float32)
         ytp_tr = torch.tensor(y_tp[train_idx], dtype=torch.float32)
         ysl_tr = torch.tensor(y_sl[train_idx], dtype=torch.float32)
 
-        X15_val = torch.tensor(X_15m_scaled[val_idx], dtype=torch.float32)
+        X15_val = torch.tensor(X_4h_scaled[val_idx], dtype=torch.float32)
         X1h_val = torch.tensor(X_1h_scaled[val_idx], dtype=torch.float32)
         ye_val = torch.tensor(y_entry[val_idx], dtype=torch.float32)
         ytp_val = torch.tensor(y_tp[val_idx], dtype=torch.float32)
@@ -570,7 +572,7 @@ def train():
 
     # Train final model on all data
     print("\n[4/4] Training final model on all data...")
-    X15_all = torch.tensor(X_15m_scaled, dtype=torch.float32)
+    X15_all = torch.tensor(X_4h_scaled, dtype=torch.float32)
     X1h_all = torch.tensor(X_1h_scaled, dtype=torch.float32)
     ye_all = torch.tensor(y_entry, dtype=torch.float32)
     ytp_all = torch.tensor(y_tp, dtype=torch.float32)
@@ -626,10 +628,10 @@ def train():
     os.makedirs(MODEL_DIR, exist_ok=True)
     torch.save(final_model.state_dict(), MODEL_PATH)
 
-    # Save both scalers together
+    # Save both scalers together (keys kept as "15m" for backward compat with scanner)
     scaler_data = {
-        "scaler_15m_mean": scaler_15m.mean,
-        "scaler_15m_std": scaler_15m.std,
+        "scaler_15m_mean": scaler_4h.mean,
+        "scaler_15m_std": scaler_4h.std,
         "scaler_1h_mean": scaler_1h.mean,
         "scaler_1h_std": scaler_1h.std,
     }
@@ -641,7 +643,7 @@ def train():
     print(f"  Model saved: {MODEL_PATH}")
     print(f"  Scaler saved: {SCALER_PATH}")
     print(f"  Parameters: {count_parameters(final_model):,}")
-    print(f"  Samples: {len(X_15m)}")
+    print(f"  Samples: {len(X_4h)}")
     print(f"  CV mean val loss: {np.mean([r['best_val_loss'] for r in fold_results]):.4f}")
     print(f"  CV mean accuracy: {np.mean([r['val_accuracy'] for r in fold_results]):.3f}")
     print(f"{'=' * 60}")
@@ -650,7 +652,7 @@ def train():
     summary = {
         "trained_at": datetime.now(timezone.utc).isoformat(),
         "model_path": MODEL_PATH,
-        "n_samples": len(X_15m),
+        "n_samples": len(X_4h),
         "n_features": NUM_FEATURES,
         "seq_len": SEQ_LEN,
         "n_folds": NUM_FOLDS,

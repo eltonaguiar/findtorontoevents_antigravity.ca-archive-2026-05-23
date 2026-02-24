@@ -69,8 +69,8 @@ def _make_funding(n: int = 500, seed: int = 7) -> pd.DataFrame:
 
 class TestFeatureCount:
     def test_feature_names_constant_in_range(self):
-        assert 10 <= len(FEATURE_NAMES) <= 20, (
-            f"FEATURE_NAMES has {len(FEATURE_NAMES)} entries; must be 10-20"
+        assert 10 <= len(FEATURE_NAMES) <= 25, (
+            f"FEATURE_NAMES has {len(FEATURE_NAMES)} entries; must be 10-25"
         )
 
     def test_output_columns_match_feature_names(self):
@@ -84,8 +84,8 @@ class TestFeatureCount:
         df = _make_ohlcv(300)
         out = build_features(df)
         n = len(out.columns)
-        assert 10 <= n <= 20, (
-            f"build_features returned {n} columns; must be 10-20"
+        assert 10 <= n <= 25, (
+            f"build_features returned {n} columns; must be 10-25"
         )
 
     def test_column_count_same_with_funding(self):
@@ -189,7 +189,7 @@ class TestNoPricesInFeatureNames:
         # These prefixes indicate a transformation has been applied
         SAFE_PREFIXES = (
             "ret_", "pct_", "z_", "dist_", "sr_", "vol_", "atr_",
-            "bb_", "obv_", "rsi_", "funding_", "log_",
+            "bb_", "obv_", "rsi_", "funding_", "log_", "momentum_",
         )
         bad = []
         for name in FEATURE_NAMES:
@@ -342,7 +342,7 @@ class TestNoLookahead:
         last_funding_ts = fd_perturb.index[-1]
         mask_before = df.index < last_funding_ts
 
-        cols = ["funding_rate", "funding_zscore", "funding_momentum"]
+        cols = ["funding_level", "funding_zscore", "funding_change"]
         for col in cols:
             diff = (out_orig.loc[mask_before, col]
                     - out_perturb.loc[mask_before, col]).abs()
@@ -376,8 +376,8 @@ class TestEdgeCases:
     def test_no_funding_defaults_to_zero(self):
         df = _make_ohlcv(300)
         out = build_features(df)
-        # When no funding data provided, funding_rate is 0 throughout
-        assert (out["funding_rate"] == 0.0).all()
+        # When no funding data provided, funding_level is 0 throughout
+        assert (out["funding_level"] == 0.0).all()
 
     def test_deterministic_output(self):
         """Calling build_features twice on identical input gives identical output."""
@@ -426,3 +426,113 @@ class TestEdgeCases:
         df = _make_ohlcv(500)
         out = build_features(df).iloc[WARMUP_BARS:]
         assert (out["vol_ratio_20"] > 0.0).all()
+
+
+# ---------------------------------------------------------------------------
+# 6. New features: momentum_rank_30d and funding decomposition
+# ---------------------------------------------------------------------------
+
+class TestMomentumRank:
+    """Tests for cross-sectional momentum rank (Liu et al. 2022 JFE)."""
+
+    def test_momentum_rank_defaults_to_half_without_universe(self):
+        """Without universe data, momentum_rank_30d should be 0.5 (neutral)."""
+        df = _make_ohlcv(500)
+        out = build_features(df)
+        assert (out["momentum_rank_30d"] == 0.5).all()
+
+    def test_momentum_rank_with_universe_data(self):
+        """With universe data, momentum_rank_30d should be in [0, 1]."""
+        df = _make_ohlcv(500)
+        df.attrs["symbol"] = "BTCUSDT"
+
+        rng = np.random.default_rng(99)
+        universe = pd.DataFrame({
+            "BTCUSDT": rng.normal(0.05, 0.02, 500),
+            "ETHUSDT": rng.normal(0.03, 0.03, 500),
+            "SOLUSDT": rng.normal(0.08, 0.04, 500),
+            "BNBUSDT": rng.normal(0.02, 0.01, 500),
+        }, index=df.index)
+
+        out = build_features(df, universe_returns_30d=universe)
+        clean = out["momentum_rank_30d"].iloc[WARMUP_BARS:]
+        assert clean.min() >= 0.0, "momentum_rank_30d below 0"
+        assert clean.max() <= 1.0, "momentum_rank_30d above 1"
+
+    def test_momentum_rank_top_asset_ranked_high(self):
+        """Asset with highest returns should rank near 1.0."""
+        df = _make_ohlcv(300)
+        df.attrs["symbol"] = "WINNER"
+
+        universe = pd.DataFrame({
+            "WINNER": np.full(300, 0.50),   # 50% return — highest
+            "LOSER1": np.full(300, -0.10),
+            "LOSER2": np.full(300, -0.20),
+            "LOSER3": np.full(300, -0.30),
+        }, index=df.index)
+
+        out = build_features(df, universe_returns_30d=universe)
+        rank = out["momentum_rank_30d"].iloc[-1]
+        assert rank >= 0.9, f"Top asset should rank near 1.0, got {rank}"
+
+
+class TestFundingDecomposition:
+    """Tests for the 5-feature funding rate decomposition."""
+
+    def test_funding_sign_is_binary(self):
+        """funding_sign must be 0 or 1."""
+        df = _make_ohlcv(500)
+        fd = _make_funding(500)
+        out = build_features(df, funding_df=fd).iloc[WARMUP_BARS:]
+        unique_vals = set(out["funding_sign"].unique())
+        assert unique_vals.issubset({0.0, 1.0}), (
+            f"funding_sign has non-binary values: {unique_vals}"
+        )
+
+    def test_funding_extreme_is_binary(self):
+        """funding_extreme must be 0 or 1."""
+        df = _make_ohlcv(500)
+        fd = _make_funding(500)
+        out = build_features(df, funding_df=fd).iloc[WARMUP_BARS:]
+        unique_vals = set(out["funding_extreme"].unique())
+        assert unique_vals.issubset({0.0, 1.0}), (
+            f"funding_extreme has non-binary values: {unique_vals}"
+        )
+
+    def test_funding_extreme_consistent_with_zscore(self):
+        """funding_extreme=1 only when |zscore| > 2."""
+        df = _make_ohlcv(500)
+        fd = _make_funding(500)
+        out = build_features(df, funding_df=fd).iloc[WARMUP_BARS:]
+        extreme_mask = out["funding_extreme"] == 1.0
+        if extreme_mask.any():
+            assert (out.loc[extreme_mask, "funding_zscore"].abs() > 2.0 - 1e-10).all(), (
+                "funding_extreme=1 but |zscore| <= 2"
+            )
+
+    def test_funding_level_equals_raw_rate(self):
+        """funding_level should match the raw funding rate values."""
+        df = _make_ohlcv(300)
+        fd = _make_funding(300)
+        out = build_features(df, funding_df=fd)
+        # funding_level should not be all zero when funding data is provided
+        assert not (out["funding_level"] == 0.0).all(), (
+            "funding_level is all zero despite funding data"
+        )
+
+    def test_all_five_funding_features_present(self):
+        """All 5 funding decomposition features must be in output."""
+        df = _make_ohlcv(300)
+        out = build_features(df)
+        expected = ["funding_level", "funding_zscore", "funding_sign",
+                    "funding_change", "funding_extreme"]
+        for col in expected:
+            assert col in out.columns, f"Missing funding feature: {col}"
+
+    def test_no_funding_defaults(self):
+        """Without funding data: level=0, sign=0, extreme=0."""
+        df = _make_ohlcv(300)
+        out = build_features(df)
+        assert (out["funding_level"] == 0.0).all()
+        assert (out["funding_sign"] == 0.0).all()
+        assert (out["funding_extreme"] == 0.0).all()

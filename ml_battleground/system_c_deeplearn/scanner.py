@@ -2,7 +2,7 @@
 System C Scanner: "The Neural Net"
 GRU-Attention model inference -> ATR-based TP/SL -> forward validation -> save picks.
 
-Loads trained model, feeds 200 bars of 15m + 1h per pair,
+Loads trained model, feeds 200 bars of 4h (primary) + 1h (secondary) per pair,
 entry threshold: probability > 0.65, R:R gate >= 1.5.
 
 Falls back to "no signals" if model not yet trained (no fake data).
@@ -212,10 +212,12 @@ def build_features_for_inference(df, fear_greed_val, funding_rate, btc_returns=N
     return np.nan_to_num(features, nan=0.0, posinf=0.0, neginf=0.0)
 
 
-def run_inference(model, scaler_15m, scaler_1h, df_15m, df_1h,
-                  fear_greed_val, funding_rate, btc_ret_15m, btc_ret_1h):
+def run_inference(model, scaler_15m, scaler_1h, df_primary, df_1h,
+                  fear_greed_val, funding_rate, btc_ret_primary, btc_ret_1h):
     """
     Run model inference on a single pair.
+    df_primary: 4h data (was 15m, changed for better signal-to-noise).
+    scaler_15m: kept for backward compat with saved model artifacts.
     Returns (entry_prob, tp_dist, sl_dist, attn_weights) or None on failure.
     """
     if model is None:
@@ -223,28 +225,28 @@ def run_inference(model, scaler_15m, scaler_1h, df_15m, df_1h,
 
     try:
         # Build features
-        feat_15m = build_features_for_inference(df_15m, fear_greed_val, funding_rate, btc_ret_15m)
+        feat_primary = build_features_for_inference(df_primary, fear_greed_val, funding_rate, btc_ret_primary)
         feat_1h = build_features_for_inference(df_1h, fear_greed_val, funding_rate, btc_ret_1h)
 
         # Take last SEQ_LEN bars
-        if len(feat_15m) < SEQ_LEN or len(feat_1h) < SEQ_LEN:
+        if len(feat_primary) < SEQ_LEN or len(feat_1h) < SEQ_LEN:
             return None
 
-        seq_15m = feat_15m[-SEQ_LEN:]
+        seq_primary = feat_primary[-SEQ_LEN:]
         seq_1h = feat_1h[-SEQ_LEN:]
 
-        # Scale
-        seq_15m_scaled = scaler_15m.transform(seq_15m)
+        # Scale (scaler_15m used for primary/4h — model needs retraining for 4h)
+        seq_primary_scaled = scaler_15m.transform(seq_primary)
         seq_1h_scaled = scaler_1h.transform(seq_1h)
 
         # Convert to tensors
         device = next(model.parameters()).device
-        x_15m = torch.tensor(seq_15m_scaled, dtype=torch.float32).unsqueeze(0).to(device)
+        x_primary = torch.tensor(seq_primary_scaled, dtype=torch.float32).unsqueeze(0).to(device)
         x_1h = torch.tensor(seq_1h_scaled, dtype=torch.float32).unsqueeze(0).to(device)
 
         # Inference
         with torch.no_grad():
-            entry_prob, tp_dist, sl_dist, attn_weights = model(x_15m, x_1h)
+            entry_prob, tp_dist, sl_dist, attn_weights = model(x_primary, x_1h)
 
         return (
             float(entry_prob.cpu().item()),
@@ -347,9 +349,11 @@ def scan():
     funding_rates = fetch_funding_rates()
 
     # Fetch BTC data for BTC return feature
-    btc_15m = fetch_single("BTCUSDT", "15m", SEQ_LEN + 50)
+    # Primary: 4h (best signal-to-noise), Secondary: 1h
+    # 15m removed — too noisy for crypto, destroys profitability via transaction costs
+    btc_4h = fetch_single("BTCUSDT", "4h", SEQ_LEN + 50)
     btc_1h = fetch_single("BTCUSDT", "1h", SEQ_LEN + 50)
-    btc_ret_15m_series = btc_15m["Close"].pct_change().fillna(0) if btc_15m is not None else None
+    btc_ret_4h_series = btc_4h["Close"].pct_change().fillna(0) if btc_4h is not None else None
     btc_ret_1h_series = btc_1h["Close"].pct_change().fillna(0) if btc_1h is not None else None
 
     # --- Market Health Gate ---
@@ -395,13 +399,13 @@ def scan():
         if pair in active_symbols:
             continue
 
-        # Fetch both timeframes
-        df_15m = fetch_single(pair, "15m", SEQ_LEN + 50)
+        # Fetch both timeframes: 4h (primary) + 1h (secondary)
+        df_4h = fetch_single(pair, "4h", SEQ_LEN + 50)
         df_1h = fetch_single(pair, "1h", SEQ_LEN + 50)
 
-        if df_15m is None or df_1h is None:
+        if df_4h is None or df_1h is None:
             continue
-        if len(df_15m) < SEQ_LEN or len(df_1h) < SEQ_LEN:
+        if len(df_4h) < SEQ_LEN or len(df_1h) < SEQ_LEN:
             continue
 
         funding = funding_rates.get(pair, 0.0)
@@ -419,19 +423,19 @@ def scan():
             continue
 
         # Align BTC returns to pair's index
-        btc_r_15m = None
+        btc_r_4h = None
         btc_r_1h = None
-        if btc_ret_15m_series is not None:
-            btc_r_15m = btc_ret_15m_series.reindex(df_15m.index, method="nearest").fillna(0)
+        if btc_ret_4h_series is not None:
+            btc_r_4h = btc_ret_4h_series.reindex(df_4h.index, method="nearest").fillna(0)
         if btc_ret_1h_series is not None:
             btc_r_1h = btc_ret_1h_series.reindex(df_1h.index, method="nearest").fillna(0)
 
-        # Run inference
+        # Run inference (scaler_15m used for 4h data — model needs retraining for 4h)
         result = run_inference(
             model, scaler_15m, scaler_1h,
-            df_15m, df_1h,
+            df_4h, df_1h,
             fear_greed_val, funding,
-            btc_r_15m, btc_r_1h,
+            btc_r_4h, btc_r_1h,
         )
 
         if result is None:
@@ -539,14 +543,16 @@ def scan():
         cost = round_trip_cost(pair)
         tp_dist_pct = reward / current_price
         sl_dist_pct = risk / current_price
+        # 3x cost rule: gross reward must exceed 3x round_trip_cost (min 30 bps)
+        min_reward = max(cost * 3, 0.003)
         gross_reward_pct = tp_dist_pct
-        if gross_reward_pct < cost * 2:
+        if gross_reward_pct < min_reward:
             continue  # not enough reward to cover costs
 
         # --- Expected return pre-filter (Kimi/Lopez de Prado) ---
         expected_return = entry_prob * tp_dist_pct - (1 - entry_prob) * sl_dist_pct - cost
-        if expected_return < cost * 2:
-            print(f"    [filtered] {pair}: E[R]={expected_return:.4f} < min {cost*2:.4f}")
+        if expected_return < min_reward:
+            print(f"    [filtered] {pair}: E[R]={expected_return:.4f} < min {min_reward:.4f} (3x cost rule)")
             continue
 
         # Adaptive threshold: cost-aware breakeven (Kissell 2020)
@@ -579,7 +585,7 @@ def scan():
             "position_size_pct": round(pos_size * 100, 2),
             "strategy": "gru_attention",
             "tp_sl_method": "neural_net",
-            "timeframe": "1h",
+            "timeframe": "4h",
             "timestamp": now.isoformat(),
             "system": SYSTEM_NAME,
             "market_health": health.value,
