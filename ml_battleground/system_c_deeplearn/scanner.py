@@ -42,6 +42,7 @@ from shared.validator import validate_picks, save_picks, load_active, load_close
 from shared.performance import compute_stats
 from shared.discord_notify import send_system_status, send_pick_alert, send_pick_exit
 from shared.market_health import check_market_health, apply_health_gate, MarketHealth, dynamic_sl_multiplier
+from shared.trade_filters import adaptive_threshold, atr_percentile_filter, volume_confirmation
 
 VERSION = "1.0.0"
 SYSTEM_NAME = "system_c_deeplearn"
@@ -379,6 +380,18 @@ def scan():
 
         funding = funding_rates.get(pair, 0.0)
 
+        # --- Research-backed pre-trade filters ---
+        # ATR percentile filter (Wilder 1978)
+        atr_check = atr(df_1h["High"], df_1h["Low"], df_1h["Close"], 14)
+        if len(atr_check) >= 50 and not atr_percentile_filter(atr_check.values):
+            continue
+
+        # Volume confirmation gate
+        vol_col = "volume" if "volume" in df_1h.columns else "Volume"
+        vol_ok, vol_ratio = volume_confirmation(df_1h[vol_col].values)
+        if not vol_ok:
+            continue
+
         # Align BTC returns to pair's index
         btc_r_15m = None
         btc_r_1h = None
@@ -486,6 +499,13 @@ def scan():
         gross_reward_pct = reward / current_price
         if gross_reward_pct < cost * 2:
             continue  # not enough reward to cover costs
+
+        # Adaptive threshold: cost-aware breakeven (Kissell 2020)
+        tp_dist_pct = reward / current_price
+        sl_dist_pct = risk / current_price
+        min_conf = adaptive_threshold(tp_dist_pct, sl_dist_pct, cost)
+        if entry_prob < min_conf:
+            continue
 
         # Position sizing
         wr = stats.get("win_rate", 0.5) if stats.get("trades", 0) > 10 else 0.5

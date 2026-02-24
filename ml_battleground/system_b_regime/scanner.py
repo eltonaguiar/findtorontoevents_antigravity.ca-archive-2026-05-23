@@ -28,6 +28,8 @@ from shared.validator import validate_picks, save_picks, load_active, load_close
 from shared.performance import compute_stats
 from shared.discord_notify import send_system_status, send_pick_alert, send_pick_exit
 from shared.market_health import check_market_health, apply_health_gate, MarketHealth, dynamic_sl_multiplier
+from shared.trade_filters import adaptive_threshold, atr_percentile_filter, volume_confirmation
+from shared.cost_model import round_trip_cost
 
 from system_b_regime.regime_classifier import classify
 from system_b_regime.strategy_router import route, get_regime_config
@@ -151,6 +153,20 @@ def scan():
                     "timeframe": interval,
                 }
 
+            # --- Research-backed pre-trade filters ---
+            # ATR percentile filter (Wilder 1978)
+            atr_vals = ind.atr(df["High"], df["Low"], df["Close"], 14)
+            if len(atr_vals) >= 50 and not atr_percentile_filter(atr_vals.values):
+                print(f"    [filtered] {pair}: ATR outside 40-95th percentile")
+                continue
+
+            # Volume confirmation gate
+            vol_col = "volume" if "volume" in df.columns else "Volume"
+            vol_ok, vol_ratio = volume_confirmation(df[vol_col].values)
+            if not vol_ok:
+                print(f"    [filtered] {pair}: volume ratio {vol_ratio:.2f} < 0.7")
+                continue
+
             # Route to regime-appropriate strategies
             signals = route(
                 regime=regime,
@@ -187,6 +203,16 @@ def scan():
                     reward = abs(tp - entry)
                     sig["risk_reward"] = round(reward / risk, 2) if risk > 0 else 0
                     print(f"  [health={health.value}] Widening SL for {pair}: {health_sl_mult:.1f}x")
+
+                # Adaptive threshold: cost-aware breakeven (Kissell 2020)
+                entry = sig["entry_price"]
+                cost = round_trip_cost(pair)
+                tp_dist_pct = abs(sig["take_profit"] - entry) / entry if entry > 0 else 0
+                sl_dist_pct = abs(sig["stop_loss"] - entry) / entry if entry > 0 else 0
+                min_conf = adaptive_threshold(tp_dist_pct, sl_dist_pct, cost, regime=regime)
+                if sig.get("confidence", 0) < min_conf:
+                    print(f"    [filtered] {pair}: confidence {sig.get('confidence', 0):.3f} < adaptive threshold {min_conf:.3f}")
+                    continue
 
                 # Attach system metadata
                 sig.update({

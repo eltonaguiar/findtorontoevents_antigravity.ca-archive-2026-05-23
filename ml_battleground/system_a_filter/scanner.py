@@ -22,6 +22,7 @@ from shared.performance import compute_stats
 from shared.discord_notify import send_system_status, send_pick_alert, send_pick_exit
 from shared.validator import passes_validation_gate
 from shared.market_health import check_market_health, apply_health_gate, MarketHealth, dynamic_sl_multiplier
+from shared.trade_filters import adaptive_threshold, atr_percentile_filter, volume_confirmation
 from system_a_filter.strategies import run_all_strategies
 from system_a_filter.ml_filter import compute_filter_features, predict
 
@@ -160,10 +161,23 @@ def scan():
                     print(f"    [filtered] {pair} {sig.get('strategy','?')}: ML score {ml_score:.3f} < {FILTER_THRESHOLD}")
                     continue
 
-                # Set S/R-based TP/SL
+                # --- Research-backed pre-trade filters ---
                 atr_val = atr(df["High"], df["Low"], df["Close"])
                 atr_now = float(atr_val.iloc[-1]) if len(atr_val) > 0 else sig["entry_price"] * 0.02
 
+                # ATR percentile filter: only trade in goldilocks vol zone (Wilder 1978)
+                if not atr_percentile_filter(atr_val.values):
+                    print(f"    [filtered] {pair}: ATR outside 40-95th percentile")
+                    continue
+
+                # Volume confirmation gate (microstructure)
+                vol_col = "volume" if "volume" in df.columns else "Volume"
+                vol_ok, vol_ratio = volume_confirmation(df[vol_col].values)
+                if not vol_ok:
+                    print(f"    [filtered] {pair}: volume ratio {vol_ratio:.2f} < 0.7")
+                    continue
+
+                # Set S/R-based TP/SL
                 tp, sl, tp_sl_method = sr_based_tp_sl(
                     sig["entry_price"], sr_levels, atr_now,
                     signal_type=sig.get("signal_type", "BUY"),
@@ -214,6 +228,16 @@ def scan():
                     new_sl_dist = abs(entry - sl)
                     rr = round(tp_dist_new / new_sl_dist, 2) if new_sl_dist > 0 else 0
                     print(f"  [health={health.value}] Widening SL for {pair}: {old_sl:.4g} -> {sl:.4g} ({health_sl_mult:.1f}x)")
+
+                # Adaptive threshold: cost-aware breakeven (Kissell 2020)
+                cost = round_trip_cost(pair)
+                tp_dist = abs(tp - entry) / entry
+                sl_dist_pct = abs(entry - sl) / entry
+                min_conf = adaptive_threshold(tp_dist, sl_dist_pct, cost)
+                effective_conf = sig.get("confidence", 0.5) * ml_score
+                if effective_conf < min_conf:
+                    print(f"    [filtered] {pair}: confidence {effective_conf:.3f} < adaptive threshold {min_conf:.3f}")
+                    continue
 
                 sig.update({
                     "take_profit": round(tp, 8),
