@@ -146,13 +146,23 @@ def apply_health_gate(
     """
     Filter and adjust signals based on market health.
 
-    PANIC: Return empty list (no trading)
+    PANIC: Allow high-confidence SELL signals only (profit from crash)
     WARNING: Only signals with confidence >= 0.70, scale size to 25%
     CAUTION: Only signals with confidence >= 0.55, scale size to 50%
     SAFE: Pass through all signals
     """
     if health == MarketHealth.PANIC:
-        return []
+        # In PANIC: allow SELL signals with very high confidence (profit from crash)
+        # This is the key insight: our 2 winning trades were both SELLs during fear
+        panic_sells = []
+        for sig in signals:
+            conf = sig.get("confidence", sig.get("ml_score", 0))
+            if sig.get("signal_type") == "SELL" and conf >= 0.75:
+                sig["position_size_pct"] = sig.get("position_size_pct", 2.0) * 0.15  # 15% size
+                sig["health_adjusted"] = True
+                sig["panic_sell"] = True
+                panic_sells.append(sig)
+        return panic_sells
 
     if health == MarketHealth.SAFE:
         return signals
@@ -174,7 +184,7 @@ def apply_health_gate(
     for sig in signals:
         conf = sig.get("confidence", sig.get("ml_score", 0))
         if conf >= min_conf:
-            # In WARNING, block BUY signals if F&G < 25
+            # In WARNING, block BUY signals if Fear & Greed < 25
             if health == MarketHealth.WARNING:
                 fg = sig.get("fear_greed", 50)
                 if fg < 25 and sig.get("signal_type", "BUY") == "BUY":

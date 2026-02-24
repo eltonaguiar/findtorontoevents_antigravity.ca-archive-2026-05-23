@@ -28,7 +28,7 @@ from shared.validator import validate_picks, save_picks, load_active, load_close
 from shared.performance import compute_stats
 from shared.discord_notify import send_system_status, send_pick_alert, send_pick_exit
 from shared.market_health import check_market_health, apply_health_gate, MarketHealth, dynamic_sl_multiplier
-from shared.trade_filters import adaptive_threshold, atr_percentile_filter, volume_confirmation
+from shared.trade_filters import adaptive_threshold, atr_percentile_filter, volume_confirmation, reversal_confirmation
 from shared.cost_model import round_trip_cost
 
 from system_b_regime.regime_classifier import classify
@@ -102,17 +102,7 @@ def scan():
           f"BTC 24h={health_details.get('btc_24h_change','?')}%, volatility={health_details.get('volatility','?')}")
 
     if health == MarketHealth.PANIC:
-        print(f"  *** PANIC MODE: Skipping all new signal generation ***")
-        save_picks(active, newly_closed, DATA_DIR)
-        _write_dashboard_data(active, closed, stats, "range_bound", 0.0)
-        with open(os.path.join(DATA_DIR, "scan_summary.json"), "w") as f:
-            json.dump({"timestamp": now.isoformat(), "market_health": "panic",
-                        "fear_greed": fear_greed, "active_count": len(active),
-                        "closed_count": len(closed), "new_picks": 0,
-                        "newly_closed": len(newly_closed)}, f, indent=2)
-        _send_status(active, closed, stats, "range_bound", 0.0)
-        print(f"[System B] Scan complete (PANIC mode -- no new trades).")
-        return
+        print(f"  *** PANIC MODE: scanning for SELL-only opportunities ***")
 
     # --- F&G Directional Bias ---
     fg_direction = None
@@ -172,6 +162,15 @@ def scan():
                 print(f"    [filtered] {pair}: volume ratio {vol_ratio:.2f} < 0.7")
                 continue
 
+            # Reversal confirmation: require price action to confirm direction (Elder 1993)
+            # For System B, check both BUY and SELL directions — filter applied per-signal below
+            close_col = "close" if "close" in df.columns else "Close"
+            high_col = "high" if "high" in df.columns else "High"
+            low_col = "low" if "low" in df.columns else "Low"
+            _rev_closes = df[close_col].values
+            _rev_highs = df[high_col].values
+            _rev_lows = df[low_col].values
+
             # Route to regime-appropriate strategies
             signals = route(
                 regime=regime,
@@ -185,6 +184,15 @@ def scan():
             for sig in signals:
                 # Skip low-confidence signals
                 if sig.get("confidence", 0) < MIN_CONFIDENCE:
+                    continue
+
+                # Reversal confirmation: price action must confirm signal direction
+                rev_ok, rev_reason = reversal_confirmation(
+                    _rev_closes, _rev_highs, _rev_lows,
+                    signal_type=sig.get("signal_type", "BUY"),
+                )
+                if not rev_ok:
+                    print(f"    [filtered] {pair}: reversal not confirmed ({rev_reason})")
                     continue
 
                 # F&G directional filter

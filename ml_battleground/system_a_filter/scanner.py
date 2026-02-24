@@ -22,7 +22,7 @@ from shared.performance import compute_stats
 from shared.discord_notify import send_system_status, send_pick_alert, send_pick_exit
 from shared.validator import passes_validation_gate
 from shared.market_health import check_market_health, apply_health_gate, MarketHealth, dynamic_sl_multiplier
-from shared.trade_filters import adaptive_threshold, atr_percentile_filter, volume_confirmation
+from shared.trade_filters import adaptive_threshold, atr_percentile_filter, volume_confirmation, reversal_confirmation
 from system_a_filter.strategies import run_all_strategies
 from system_a_filter.ml_filter import compute_filter_features, predict
 
@@ -86,38 +86,21 @@ def scan():
             btc_trend = "NEUTRAL"
         print(f"  BTC trend: {btc_trend} (${btc_now:.0f} | SMA50=${btc_sma50:.0f} | SMA200=${btc_sma200:.0f})")
 
+    # PANIC mode: still scan for SELL signals (profit from crash) but skip BUYs
+    # apply_health_gate() handles the filtering — only high-confidence SELLs pass
     if health == MarketHealth.PANIC:
-        print(f"  *** PANIC MODE: Skipping all new signal generation ***")
-        # Still validate existing picks (TP/SL already done above), but don't open new ones
-        save_picks(active, newly_closed, DATA_DIR)
-        _write_dashboard_data(active, closed, stats)
-        # Write scan summary even in PANIC mode
-        with open(os.path.join(DATA_DIR, "scan_summary.json"), "w") as f:
-            json.dump({"timestamp": now.isoformat(), "market_health": "panic",
-                        "fear_greed": fear_greed, "active_count": len(active),
-                        "closed_count": len(closed), "new_picks": 0,
-                        "newly_closed": len(newly_closed)}, f, indent=2)
-        gate = passes_validation_gate(closed)
-        for closed_pick in newly_closed:
-            send_pick_exit("The Filter", closed_pick)
-        send_system_status(
-            system_name=SYSTEM_NAME, system_label="The Filter", version=VERSION,
-            active_picks=active, closed_picks=closed, stats=stats,
-            validation_gate=gate,
-        )
-        print(f"[System A] Scan complete (PANIC mode -- no new trades).")
-        return
+        print(f"  *** PANIC MODE: scanning for SELL-only opportunities ***")
 
-    # --- F&G Directional Bias ---
+    # --- Fear & Greed Directional Bias ---
     # In extreme fear (F&G < 25), only SELL signals are viable.
     # In extreme greed (F&G > 80), only BUY signals are viable.
     fg_direction = None  # None = no directional filter
     if fear_greed < 25:
         fg_direction = "SELL"
-        print(f"  F&G directional bias: SELL only (F&G={fear_greed} < 25)")
+        print(f"  Fear & Greed directional bias: SELL only (F&G={fear_greed} < 25)")
     elif fear_greed > 80:
         fg_direction = "BUY"
-        print(f"  F&G directional bias: BUY only (F&G={fear_greed} > 80)")
+        print(f"  Fear & Greed directional bias: BUY only (F&G={fear_greed} > 80)")
 
     # Fetch OHLCV for both timeframes
     new_signals = []
@@ -181,6 +164,18 @@ def scan():
                 vol_ok, vol_ratio = volume_confirmation(df[vol_col].values)
                 if not vol_ok:
                     print(f"    [filtered] {pair}: volume ratio {vol_ratio:.2f} < 0.7")
+                    continue
+
+                # Reversal confirmation: require price action to confirm direction (Elder 1993)
+                close_col = "close" if "close" in df.columns else "Close"
+                high_col = "high" if "high" in df.columns else "High"
+                low_col = "low" if "low" in df.columns else "Low"
+                rev_ok, rev_reason = reversal_confirmation(
+                    df[close_col].values, df[high_col].values, df[low_col].values,
+                    signal_type=sig.get("signal_type", "BUY"),
+                )
+                if not rev_ok:
+                    print(f"    [filtered] {pair}: reversal not confirmed ({rev_reason})")
                     continue
 
                 # Set S/R-based TP/SL

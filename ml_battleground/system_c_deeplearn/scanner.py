@@ -42,7 +42,7 @@ from shared.validator import validate_picks, save_picks, load_active, load_close
 from shared.performance import compute_stats
 from shared.discord_notify import send_system_status, send_pick_alert, send_pick_exit
 from shared.market_health import check_market_health, apply_health_gate, MarketHealth, dynamic_sl_multiplier
-from shared.trade_filters import adaptive_threshold, atr_percentile_filter, volume_confirmation
+from shared.trade_filters import adaptive_threshold, atr_percentile_filter, volume_confirmation, reversal_confirmation
 
 VERSION = "1.0.0"
 SYSTEM_NAME = "system_c_deeplearn"
@@ -258,6 +258,36 @@ def run_inference(model, scaler_15m, scaler_1h, df_15m, df_1h,
         return None
 
 
+def calibrate_confidence(raw_prob: float, temperature: float = 2.0) -> float:
+    """
+    Calibrate overconfident neural net probabilities using temperature scaling.
+
+    Problem: untrained/overfit model outputs 84-93% on losing trades.
+    Solution: apply temperature > 1.0 to logit before sigmoid, which
+    flattens the probability distribution toward 0.5.
+
+    Temperature=2.0 maps: 0.93 → 0.78, 0.85 → 0.72, 0.70 → 0.60, 0.55 → 0.52
+    This prevents the model from appearing confident when it shouldn't be.
+
+    Also caps at 0.85 — no untrained model should claim > 85% confidence.
+    """
+    # Clamp input to valid sigmoid range
+    raw_prob = max(0.001, min(0.999, raw_prob))
+
+    # Convert probability to logit
+    import math
+    logit = math.log(raw_prob / (1.0 - raw_prob))
+
+    # Apply temperature scaling (T > 1 flattens, T < 1 sharpens)
+    scaled_logit = logit / temperature
+
+    # Convert back to probability
+    calibrated = 1.0 / (1.0 + math.exp(-scaled_logit))
+
+    # Hard cap: no untrained model should claim > 85%
+    return min(calibrated, 0.85)
+
+
 def scan():
     """Main scan cycle for System C."""
     now = datetime.now(timezone.utc)
@@ -342,18 +372,7 @@ def scan():
         print(f"  BTC trend: {btc_trend} (${btc_now:.0f} | SMA50=${btc_sma50:.0f} | SMA200=${btc_sma200:.0f})")
 
     if health == MarketHealth.PANIC:
-        print(f"  *** PANIC MODE: Skipping neural net scanning ***")
-        all_closed = closed + newly_closed
-        save_picks(active, newly_closed, DATA_DIR)
-        _write_dashboard_data(active, all_closed, stats)
-        with open(os.path.join(DATA_DIR, "scan_summary.json"), "w") as f:
-            json.dump({"timestamp": now.isoformat(), "market_health": "panic",
-                        "fear_greed": fear_greed, "active_count": len(active),
-                        "closed_count": len(all_closed), "new_picks": 0,
-                        "newly_closed": len(newly_closed)}, f, indent=2)
-        _send_status(active, all_closed, stats)
-        print(f"[System C] Scan complete (PANIC mode -- no new trades).")
-        return
+        print(f"  *** PANIC MODE: scanning for SELL-only opportunities ***")
 
     # --- F&G Directional Bias ---
     fg_direction = None
@@ -416,7 +435,10 @@ def scan():
         if result is None:
             continue
 
-        entry_prob, tp_dist_atr, sl_dist_atr, attn_weights = result
+        raw_prob, tp_dist_atr, sl_dist_atr, attn_weights = result
+
+        # Calibrate overconfident neural net output (temperature scaling)
+        entry_prob = calibrate_confidence(raw_prob, temperature=2.0)
 
         # Current price and ATR
         current_price = float(df_1h["Close"].iloc[-1])
@@ -444,6 +466,18 @@ def scan():
             signal_direction = "SELL"
         else:
             signal_direction = "BUY"
+
+        # Reversal confirmation: price action must confirm signal direction (Elder 1993)
+        close_col = "close" if "close" in df_1h.columns else "Close"
+        high_col = "high" if "high" in df_1h.columns else "High"
+        low_col = "low" if "low" in df_1h.columns else "Low"
+        rev_ok, rev_reason = reversal_confirmation(
+            df_1h[close_col].values, df_1h[high_col].values, df_1h[low_col].values,
+            signal_type=signal_direction,
+        )
+        if not rev_ok:
+            print(f"    [filtered] {pair}: reversal not confirmed ({rev_reason})")
+            continue
 
         # Apply F&G directional filter
         if fg_direction and signal_direction != fg_direction:
@@ -529,6 +563,7 @@ def scan():
             "risk_reward": round(rr, 2),
             "confidence": round(entry_prob, 4),
             "ml_score": round(entry_prob, 4),
+            "raw_confidence": round(raw_prob, 4),
             "tp_dist_atr": round(tp_dist_atr, 3),
             "sl_dist_atr": round(sl_dist_atr, 3),
             "atr_value": round(atr_now, 8),
