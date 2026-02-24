@@ -124,8 +124,31 @@ def compute_filter_features(
 def predict(features: np.ndarray) -> tuple[float, str]:
     """
     Predict whether to take a signal.
-    Returns (score 0-1, method "ml"|"heuristic").
+    Returns (score 0-1, method "ml"|"heuristic"|"bootstrap").
+
+    During bootstrap phase (< MIN_CLOSED_FOR_ML closed picks), uses heuristic
+    scoring to allow signals through for forward-testing data collection.
+    Once enough closed picks exist, the ML model is retrained on real outcomes
+    and used for filtering.
     """
+    # Check if we have enough closed picks to trust the ML model
+    min_closed = int(os.environ.get("SYSTEM_A_MIN_CLOSED_FOR_ML", "30"))
+    closed_path = os.path.join(os.path.dirname(__file__), "data", "closed_picks.json")
+    n_closed = 0
+    if os.path.exists(closed_path):
+        try:
+            import json
+            with open(closed_path) as f:
+                n_closed = len(json.load(f))
+        except Exception:
+            pass
+
+    # Bootstrap phase: use heuristic (generous) to collect forward-test data
+    if n_closed < min_closed:
+        heuristic = _heuristic_score(features)
+        return heuristic, "bootstrap"
+
+    # Production phase: use trained ML model if available
     if os.path.exists(MODEL_PATH) and os.path.exists(SCALER_PATH):
         try:
             model = joblib.load(MODEL_PATH)
@@ -136,7 +159,7 @@ def predict(features: np.ndarray) -> tuple[float, str]:
         except Exception:
             pass
 
-    # Heuristic fallback
+    # Final fallback
     return _heuristic_score(features), "heuristic"
 
 
