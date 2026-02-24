@@ -29,7 +29,7 @@ from shared import indicators as ind
 
 def run_all_strategies(df: pd.DataFrame, pair: str, interval: str = "1h", **kwargs) -> list[dict]:
     """Run all 12 strategies on a single pair's OHLCV DataFrame."""
-    if len(df) < 210:
+    if len(df) < 100:
         return []
 
     signals = []
@@ -140,10 +140,10 @@ def connors_rsi2(df: pd.DataFrame, pair: str) -> list[dict]:
     curr_price = float(close.iloc[-1])
     curr_sma200 = float(sma200.iloc[-1])
 
-    # BUY: RSI(2) < 5, price > SMA(200), RSI(14) > 20
-    if curr_rsi2 < 5.0 and curr_price > curr_sma200 and curr_rsi14 >= 20:
+    # BUY: RSI(2) < 15, price > SMA(200), RSI(14) > 20
+    if curr_rsi2 < 15.0 and curr_price > curr_sma200 and curr_rsi14 >= 20:
         atr_val = ind.atr(df["High"], df["Low"], close)
-        confidence = min(0.80, 0.60 + (5.0 - curr_rsi2) * 0.02)
+        confidence = min(0.80, 0.50 + (15.0 - curr_rsi2) * 0.01)
         return [_base_signal(
             "connors_rsi2", pair, "BUY", curr_price, confidence,
             f"RSI(2)={curr_rsi2:.1f} extreme oversold, above SMA200",
@@ -182,7 +182,7 @@ def bollinger_keltner_squeeze(df: pd.DataFrame, pair: str) -> list[dict]:
         else:
             break
 
-    if squeeze_count < 3:
+    if squeeze_count < 2:
         return []
 
     curr_price = float(close.iloc[-1])
@@ -320,14 +320,14 @@ def volume_climax_reversal(df: pd.DataFrame, pair: str) -> list[dict]:
         return []
     vol_ratio = prev_vol / avg_vol
 
-    if vol_ratio < 5.0:
+    if vol_ratio < 2.5:
         return []
 
     prev_range = float(high.iloc[-2]) - float(low.iloc[-2])
     atr_val = ind.atr(high, low, close)
     avg_atr = float(atr_val.iloc[-2])
 
-    if prev_range < 2 * avg_atr:
+    if prev_range < 1.2 * avg_atr:
         return []  # not a climax bar
 
     prev_close = float(close.iloc[-2])
@@ -471,7 +471,7 @@ def ornstein_uhlenbeck(df: pd.DataFrame, pair: str) -> list[dict]:
     deviation = (curr_price - mu) / rolling_std
     atr_val = ind.atr(df["High"], df["Low"], close)
 
-    if deviation < -1.5:
+    if deviation < -1.0:
         confidence = min(0.85, 0.50 + abs(rho) * 2.0)
         return [_base_signal(
             "ornstein_uhlenbeck", pair, "BUY", curr_price, confidence,
@@ -482,7 +482,7 @@ def ornstein_uhlenbeck(df: pd.DataFrame, pair: str) -> list[dict]:
             equilibrium=mu,
         )]
 
-    if deviation > 1.5:
+    if deviation > 1.0:
         confidence = min(0.85, 0.50 + abs(rho) * 2.0)
         return [_base_signal(
             "ornstein_uhlenbeck", pair, "SELL", curr_price, confidence,

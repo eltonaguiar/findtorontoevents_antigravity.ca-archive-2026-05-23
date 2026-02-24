@@ -25,7 +25,7 @@ from system_a_filter.ml_filter import compute_filter_features, predict
 
 SYSTEM_NAME = "system_a_filter"
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
-FILTER_THRESHOLD = 0.55  # minimum ML score to take a signal
+FILTER_THRESHOLD = 0.40  # minimum ML score to take a signal
 VERSION = "1.0.0"
 EST = timezone(timedelta(hours=-5))
 SCAN_FREQUENCY = "Every 30 minutes"
@@ -73,7 +73,7 @@ def scan():
         for pair, df in data.items():
             if pair in active_symbols:
                 continue  # already have a position
-            if len(df) < 210:
+            if len(df) < 100:
                 continue
 
             # Run 12 strategies

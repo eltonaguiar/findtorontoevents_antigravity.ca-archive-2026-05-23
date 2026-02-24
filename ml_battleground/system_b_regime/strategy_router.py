@@ -26,6 +26,8 @@ from system_a_filter.strategies import (
     volume_climax_reversal,
     swing_failure_pattern,
     ornstein_uhlenbeck,
+    rsi_bb_macd_confluence,
+    supertrend_volume_confirmed,
 )
 
 
@@ -48,18 +50,18 @@ REGIME_STRATEGIES = {
         "description": "Counter-trend reversals and short setups",
     },
     "range_bound": {
-        "strategies": ["ornstein_uhlenbeck", "connors_rsi2", "bollinger_keltner_squeeze"],
-        "tp_atr_mult": 1.5,
+        "strategies": ["ornstein_uhlenbeck", "connors_rsi2", "bollinger_keltner_squeeze", "rsi_macd_confluence", "swing_failure_pattern"],
+        "tp_atr_mult": 2.0,
         "sl_atr_mult": 1.0,
         "position_scale": 1.0,
-        "description": "Mean-reversion strategies with tight targets",
+        "description": "Mean-reversion + confluence strategies",
     },
     "high_volatility": {
-        "strategies": ["bollinger_keltner_squeeze"],
-        "tp_atr_mult": 2.0,
-        "sl_atr_mult": 2.5,
+        "strategies": ["bollinger_keltner_squeeze", "swing_failure_pattern", "volume_climax_reversal"],
+        "tp_atr_mult": 2.5,
+        "sl_atr_mult": 2.0,
         "position_scale": 0.5,  # half size in volatile markets
-        "description": "Squeeze-only with wide stops, reduced size",
+        "description": "Squeeze + reversal with wide stops, reduced size",
     },
 }
 
@@ -73,6 +75,8 @@ STRATEGY_FUNCTIONS = {
     "volume_climax_reversal": volume_climax_reversal,
     "swing_failure_pattern": swing_failure_pattern,
     "ornstein_uhlenbeck": ornstein_uhlenbeck,
+    "rsi_bb_macd_confluence": rsi_bb_macd_confluence,
+    "supertrend_volume_confirmed": supertrend_volume_confirmed,
 }
 
 
@@ -82,7 +86,7 @@ def route(
     df: pd.DataFrame,
     pair: str,
     interval: str = "1h",
-    min_rr: float = 1.5,
+    min_rr: float = 1.2,
 ) -> list[dict]:
     """
     Route to appropriate strategies based on detected regime.
