@@ -26,6 +26,15 @@ on:
       - 'oauth_return.html'
       - 'asterdex_paper/**'
       - 'ml_battleground/**'
+      - 'next/**'
+      - 'data/**'
+      - 'events.json'
+      - 'STOCKS/**'
+      - 'predictions/**'
+      - 'favcreators/**'
+      - 'index.html'
+      - 'index4.html'
+      - 'crypto_ml_edge/**'
       - '.github/workflows/deploy-riseoftheclaw.yml'
 
 # Required permissions for GitHub Pages deployment
@@ -36,7 +45,7 @@ permissions:
 
 # Allow one concurrent deployment
 concurrency:
-  group: "pages-riseoftheclaw"
+  group: "pages"
   cancel-in-progress: true
 
 jobs:
@@ -155,6 +164,55 @@ jobs:
           cp crypto_ml_edge/dashboard/index.html _site/edge/index.html
           cp crypto_ml_edge/data/active_picks.json _site/edge/ 2>/dev/null || true
 
+          # === Events site content (merged from deploy-pages.yml) ===
+          cp index4.html _site/index4.html 2>/dev/null || true
+          cp -r next _site/next 2>/dev/null || true
+          cp -r _next _site/_next 2>/dev/null || true
+          cp -r data _site/data 2>/dev/null || true
+          [ -f events.json ] && cp events.json _site/
+          [ -f last_update.json ] && cp last_update.json _site/
+          [ -d stats ] && cp -r stats _site/
+          if [ -f favicon.ico ]; then
+            cp favicon.ico _site/
+          elif [ -f favcreators/docs/favicon.ico ]; then
+            cp favcreators/docs/favicon.ico _site/favicon.ico
+          elif [ -f favcreators/favicon.ico ]; then
+            cp favcreators/favicon.ico _site/favicon.ico
+          fi
+          touch _site/.nojekyll
+
+          # FavCreators
+          if [ -d favcreators/docs ]; then
+            mkdir -p _site/fc
+            cp -r favcreators/docs/* _site/fc/
+          fi
+
+          # STOCKS competition
+          if [ -d STOCKS/competition ]; then
+            mkdir -p _site/STOCKS/competition
+            cp STOCKS/competition/index.html _site/STOCKS/competition/
+            cp STOCKS/competition/competition-slim.json _site/STOCKS/competition/ 2>/dev/null || true
+            cp STOCKS/competition/competition-*.json _site/STOCKS/competition/ 2>/dev/null || true
+          fi
+          if [ -f STOCKS/algorithm-competition.html ]; then
+            mkdir -p _site/STOCKS
+            cp STOCKS/algorithm-competition.html _site/STOCKS/
+          fi
+
+          # Predictions
+          if [ -d predictions ]; then
+            mkdir -p _site/predictions
+            cp -r predictions/* _site/predictions/
+          fi
+
+          # Rewrite /next asset paths for GitHub Pages project site base path
+          PAGES_BASE=/findtorontoevents_antigravity.ca
+          for f in $(find _site -name '*.html'); do
+            sed -i "s|\"/next|\"$PAGES_BASE/next|g" "$f"
+            sed -i "s|'/next|'$PAGES_BASE/next|g" "$f"
+            sed -i "s|href=\"/favicon.ico\"|href=\"$PAGES_BASE/favicon.ico\"|g" "$f"
+          done
+
           # Create index redirect for convenience
           cat > _site/index.html << 'EOF'
           <!DOCTYPE html>
@@ -170,7 +228,7 @@ jobs:
           </html>
           EOF
 
-          echo "✅ GitHub Pages deployment directory ready"
+          echo "✅ Unified GitHub Pages deployment directory ready"
           echo "📂 Structure:"
           ls -lah _site/
           echo ""
