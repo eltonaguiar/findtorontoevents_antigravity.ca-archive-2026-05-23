@@ -27,7 +27,7 @@ from system_a_filter.ml_filter import compute_filter_features, predict
 
 SYSTEM_NAME = "system_a_filter"
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
-FILTER_THRESHOLD = 0.40  # minimum ML score to take a signal
+FILTER_THRESHOLD = 0.55  # minimum ML score to take a signal (raised from 0.40)
 VERSION = "1.0.0"
 EST = timezone(timedelta(hours=-5))
 SCAN_FREQUENCY = "Every 30 minutes"
@@ -101,6 +101,17 @@ def scan():
         print(f"[System A] Scan complete (PANIC mode -- no new trades).")
         return
 
+    # --- F&G Directional Bias ---
+    # In extreme fear (F&G < 25), only SELL signals are viable.
+    # In extreme greed (F&G > 80), only BUY signals are viable.
+    fg_direction = None  # None = no directional filter
+    if fear_greed < 25:
+        fg_direction = "SELL"
+        print(f"  F&G directional bias: SELL only (F&G={fear_greed} < 25)")
+    elif fear_greed > 80:
+        fg_direction = "BUY"
+        print(f"  F&G directional bias: BUY only (F&G={fear_greed} > 80)")
+
     # Fetch OHLCV for both timeframes
     new_signals = []
     active_symbols = {p["symbol"] for p in active}
@@ -139,6 +150,11 @@ def scan():
                 )
                 ml_score, method = predict(features)
                 print(f"    ML filter: {pair} {sig.get('strategy','?')} -> score={ml_score:.3f} ({method}), threshold={FILTER_THRESHOLD}")
+
+                # F&G directional filter: skip signals against market direction
+                if fg_direction and sig.get("signal_type", "BUY") != fg_direction:
+                    print(f"    [filtered] {pair} {sig.get('strategy','?')}: {sig.get('signal_type','BUY')} blocked (F&G={fear_greed} -> {fg_direction} only)")
+                    continue
 
                 if ml_score < FILTER_THRESHOLD:
                     print(f"    [filtered] {pair} {sig.get('strategy','?')}: ML score {ml_score:.3f} < {FILTER_THRESHOLD}")

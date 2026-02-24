@@ -248,8 +248,11 @@ def _heuristic_score(features: np.ndarray) -> float:
     # S/R levels exist (any strength)
     if sup_strength > 0 or features[3] > 0:
         score += 0.03
-    # Extreme greed penalty (mild — we still want data)
-    if features[8] > 0.85:
-        score -= 0.05
+    # F&G directional penalty
+    fg = features[8]  # fear_greed / 100.0
+    if fg < 0.25:
+        score -= 0.15  # Strong penalty for BUY in extreme fear
+    elif fg > 0.85:
+        score -= 0.05  # Mild penalty for extreme greed
 
     return max(0.0, min(1.0, score))

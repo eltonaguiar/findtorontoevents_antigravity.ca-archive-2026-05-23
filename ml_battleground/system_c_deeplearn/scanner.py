@@ -349,6 +349,15 @@ def scan():
         print(f"[System C] Scan complete (PANIC mode -- no new trades).")
         return
 
+    # --- F&G Directional Bias ---
+    fg_direction = None
+    if fear_greed < 25:
+        fg_direction = "SELL"
+        print(f"  F&G directional bias: SELL only (F&G={fear_greed} < 25)")
+    elif fear_greed > 80:
+        fg_direction = "BUY"
+        print(f"  F&G directional bias: BUY only (F&G={fear_greed} > 80)")
+
     # Scan all pairs
     print(f"\n  Scanning {len(PAIRS)} pairs (threshold={ENTRY_THRESHOLD}, R:R>={MIN_RR})...")
     new_signals = []
@@ -408,9 +417,27 @@ def scan():
         if entry_prob < ENTRY_THRESHOLD:
             continue
 
+        # Determine signal direction using RSI + trend
+        ema_200 = ema(df_1h["Close"], 200)
+        ema_200_val = float(ema_200.iloc[-1]) if len(ema_200) >= 200 else current_price
+        price_below_ema200 = current_price < ema_200_val * 0.99
+
+        if rsi_val < 40 and price_below_ema200:
+            signal_direction = "SELL"
+        else:
+            signal_direction = "BUY"
+
+        # Apply F&G directional filter
+        if fg_direction and signal_direction != fg_direction:
+            continue
+
         # Convert TP/SL from ATR units to price
-        tp_price = current_price + tp_dist_atr * atr_now
-        sl_price = current_price - sl_dist_atr * atr_now
+        if signal_direction == "BUY":
+            tp_price = current_price + tp_dist_atr * atr_now
+            sl_price = current_price - sl_dist_atr * atr_now
+        else:  # SELL
+            tp_price = current_price - tp_dist_atr * atr_now
+            sl_price = current_price + sl_dist_atr * atr_now
 
         # --- Dynamic SL widening during volatility spikes ---
         if len(df_1h) >= 60:
@@ -422,12 +449,19 @@ def scan():
             if median_range > 0 and current_range / median_range > 2.0:
                 old_sl = sl_price
                 sl_dist = abs(current_price - sl_price)
-                sl_price = current_price - sl_dist * 1.5
+                if signal_direction == "BUY":
+                    sl_price = current_price - sl_dist * 1.5
+                else:
+                    sl_price = current_price + sl_dist * 1.5
                 print(f"  [volatility] Widening SL for {pair}: {old_sl:.4g} -> {sl_price:.4g}")
 
         # R:R gate
-        risk = current_price - sl_price
-        reward = tp_price - current_price
+        if signal_direction == "BUY":
+            risk = current_price - sl_price
+            reward = tp_price - current_price
+        else:
+            risk = sl_price - current_price
+            reward = current_price - tp_price
         rr = reward / risk if risk > 0 else 0
 
         if rr < MIN_RR:
@@ -447,7 +481,7 @@ def scan():
 
         signal = {
             "symbol": pair,
-            "signal_type": "BUY",
+            "signal_type": signal_direction,
             "entry_price": round(current_price, 8),
             "take_profit": round(tp_price, 8),
             "stop_loss": round(sl_price, 8),

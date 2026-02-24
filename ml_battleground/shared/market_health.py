@@ -174,6 +174,11 @@ def apply_health_gate(
     for sig in signals:
         conf = sig.get("confidence", sig.get("ml_score", 0))
         if conf >= min_conf:
+            # In WARNING, block BUY signals if F&G < 25
+            if health == MarketHealth.WARNING:
+                fg = sig.get("fear_greed", 50)
+                if fg < 25 and sig.get("signal_type", "BUY") == "BUY":
+                    continue  # Skip BUY in extreme fear WARNING
             sig["position_size_pct"] = sig.get("position_size_pct", 2.0) * size_mult
             sig["health_adjusted"] = True
             filtered.append(sig)

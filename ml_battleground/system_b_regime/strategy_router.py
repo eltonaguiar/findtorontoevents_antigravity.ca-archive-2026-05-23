@@ -135,10 +135,9 @@ def route(
             continue
 
         for sig in raw_signals:
-            # In trending_down regime, prefer SELL signals
+            # In trending_down regime, BLOCK BUY signals entirely
             if prefer_sell and sig.get("signal_type") == "BUY":
-                # Reduce confidence for BUY signals in downtrend
-                sig["confidence"] = sig.get("confidence", 0.5) * 0.6
+                continue  # Skip BUY signals in downtrend — only SELL is viable
 
             # Set ATR-based TP/SL according to regime config
             entry = sig["entry_price"]

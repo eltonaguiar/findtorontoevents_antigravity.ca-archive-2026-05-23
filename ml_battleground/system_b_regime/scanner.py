@@ -107,6 +107,15 @@ def scan():
         print(f"[System B] Scan complete (PANIC mode -- no new trades).")
         return
 
+    # --- F&G Directional Bias ---
+    fg_direction = None
+    if fear_greed < 25:
+        fg_direction = "SELL"
+        print(f"  F&G directional bias: SELL only (F&G={fear_greed} < 25)")
+    elif fear_greed > 80:
+        fg_direction = "BUY"
+        print(f"  F&G directional bias: BUY only (F&G={fear_greed} > 80)")
+
     # -------------------------------------------------------------------------
     # 4. Fetch OHLCV and run regime-based strategy routing
     # -------------------------------------------------------------------------
@@ -155,6 +164,10 @@ def scan():
             for sig in signals:
                 # Skip low-confidence signals
                 if sig.get("confidence", 0) < MIN_CONFIDENCE:
+                    continue
+
+                # F&G directional filter
+                if fg_direction and sig.get("signal_type", "BUY") != fg_direction:
                     continue
 
                 # Attach system metadata
