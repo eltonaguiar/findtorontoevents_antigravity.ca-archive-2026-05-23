@@ -141,6 +141,9 @@ SCAN_SYMBOLS = {
     "QQQ":  {"name": "Nasdaq 100 ETF",        "cat": "equity", "min_sma200": True},
     "IWM":  {"name": "Russell 2000 ETF",      "cat": "equity", "min_sma200": True},
     "GLD":  {"name": "Gold ETF",              "cat": "commodity", "min_sma200": False},
+    "SLV":  {"name": "Silver ETF",            "cat": "commodity", "min_sma200": False},
+    "VDE":  {"name": "Vanguard Energy ETF",   "cat": "equity", "min_sma200": True},
+    "COPX": {"name": "Copper Miners ETF",     "cat": "commodity", "min_sma200": False},
     "TLT":  {"name": "20yr Treasury ETF",     "cat": "bond", "min_sma200": False},
     # Crypto (mean reversion documented in crypto academic papers)
     "BTC-USD": {"name": "Bitcoin",  "cat": "crypto", "min_sma200": False},

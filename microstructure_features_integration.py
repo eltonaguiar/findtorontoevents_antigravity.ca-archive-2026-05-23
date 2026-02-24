@@ -17,7 +17,7 @@ import asyncio
 import logging
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Any
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
@@ -53,11 +53,7 @@ class MicrostructureConfig:
     MAX_FEATURE_HISTORY: int = 1000
 
     # Symbols to track
-    SYMBOLS: List[str] = None
-
-    def __post_init__(self):
-        if self.SYMBOLS is None:
-            self.SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'ADAUSDT']
+    SYMBOLS: List[str] = field(default_factory=lambda: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'ADAUSDT'])
 
 # ============================================================================
 # MICROSTRUCTURE FEATURES COLLECTOR
@@ -216,7 +212,7 @@ class MicrostructureFeaturesCollector:
 class MicrostructureFeaturesIntegration:
     """Integration layer for production ML engine"""
 
-    def __init__(self, config: MicrostructureConfig = None):
+    def __init__(self, config: Optional[MicrostructureConfig] = None):
         self.config = config or MicrostructureConfig()
         self.collector = MicrostructureFeaturesCollector(self.config)
         self._collection_task = None

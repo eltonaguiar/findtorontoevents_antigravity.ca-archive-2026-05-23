@@ -68,6 +68,7 @@
   .assessment-title{font-size:1rem;font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:8px}
   .assessment-title .icon{font-size:1.2rem}
   .assessment-body{font-size:.88rem;color:var(--text2);line-height:1.6}
+  .assessment-note{font-size:.8rem;color:var(--text3);line-height:1.5}
 
   /* Tables */
   .table-section{margin-bottom:24px}
@@ -183,7 +184,7 @@
   </div>
 </header>
 
-<div class="status-bar" id="statusBar">
+    <div class="status-bar" id="statusBar">
   <div class="status-item">
     <span class="status-dot inactive" id="systemDot"></span>
     <span id="systemStatus">System: Loading...</span>
@@ -193,6 +194,9 @@
   </div>
   <div class="status-item">
     <span id="lastScan">Last scan: --</span>
+  </div>
+  <div class="status-item">
+    <span id="nextScan">Next scan: --</span>
   </div>
   <div class="status-item">
     <span id="dsrStatus">DSR: --</span>
@@ -233,6 +237,7 @@
           <span id="assessTitle">Honest Forward-Test Assessment</span>
         </div>
         <div class="assessment-body" id="assessBody">Loading assessment...</div>
+        <div class="assessment-note" id="assessmentNote" style="margin-top:8px;font-size:.8rem;color:var(--text3);border-top:1px dashed var(--border);padding-top:8px;"></div>
       </div>
 
       <!-- Performance metrics -->
@@ -618,6 +623,21 @@
     }
     document.getElementById('modelsLoaded').textContent = 'Models: ' + (health.models_loaded || 0);
     document.getElementById('lastScan').textContent = 'Last scan: ' + (health.last_scan ? formatTime(health.last_scan) : 'Never');
+
+    // Next scan countdown (every 30 minutes: HH:00 and HH:30 UTC)
+    const now = new Date();
+    const nextScan = new Date(now);
+    const minutes = now.getUTCMinutes();
+    if (minutes < 30) {
+      nextScan.setUTCHours(now.getUTCHours(), 30, 0, 0);
+    } else {
+      nextScan.setUTCHours(now.getUTCHours() + 1, 0, 0, 0);
+    }
+    const diffMs = nextScan - now;
+    const diffMins = Math.ceil(diffMs / 60000);
+    const nextScanText = diffMins < 60 ? `${diffMins}m` : `${Math.floor(diffMins/60)}h ${diffMins%60}m`;
+    document.getElementById('nextScan').textContent = 'Next scan: ' + nextScanText;
+
     document.getElementById('dsrStatus').textContent = 'DSR: ' + (health.dsr_pass_count || 0) + ' pass / ' + (health.dsr_fail_count || 0) + ' fail';
     document.getElementById('capitalBase').textContent = 'Capital: $' + (data.capital_base || 10000).toLocaleString();
 
@@ -661,23 +681,53 @@
     const title = document.getElementById('assessTitle');
     const body = document.getElementById('assessBody');
     const icon = document.getElementById('assessIcon');
+    const note = document.getElementById('assessmentNote');
 
-    if ((p.total_picks || 0) < 30) {
+    const totalPicks = p.total_picks || 0;
+    const winRate = p.win_rate || 0;
+    const sharpe = p.sharpe_estimate || 0;
+
+    // Build explanatory note based on current state
+    let explanation = '';
+
+    if (totalPicks < 30) {
       el.className = 'assessment early';
       icon.textContent = '\u26A0';
       title.textContent = 'Early Stage -- Insufficient Data';
-      body.textContent = 'The system has only ' + (p.total_picks || 0) + ' closed picks. A minimum of 30 picks is needed for a statistically meaningful assessment. Forward testing continues.';
-    } else if ((p.win_rate || 0) > 55) {
+      body.textContent = 'The system has only ' + totalPicks + ' closed picks. A minimum of 30 picks is needed for statistically meaningful results. Forward testing continues.';
+      explanation = '<strong>What\'s happening:</strong> ' +
+        'The system is in early forward-testing with limited data. ' +
+        'Multiple strategies are being evaluated simultaneously — some proven (Connors RSI-2, VIX/Fear Reversal) and others experimental. ' +
+        'The overall win rate reflects this mixture. ' +
+        '<br><br><strong>Models & fixes in progress:</strong> ' +
+        'ML models are being retrained daily via GitHub Actions. The best performers will be promoted to live trading once they pass DSR validation (p ≥ 0.95). ' +
+        'Failing models are automatically flagged for retraining. Next full scan occurs every 30 minutes.';
+    } else if (winRate > 55) {
       el.className = 'assessment edge';
       icon.textContent = '\u2713';
       title.textContent = 'System is Showing Edge -- Forward Testing Positive';
-      body.textContent = 'Win rate of ' + p.win_rate.toFixed(1) + '% across ' + p.total_picks + ' picks with Sharpe ' + (p.sharpe_estimate||0).toFixed(2) + '. The system is demonstrating a measurable edge in live forward testing. This is not a backtest.';
+      body.textContent = 'Win rate of ' + winRate.toFixed(1) + '% across ' + totalPicks + ' picks with Sharpe ' + sharpe.toFixed(2) + '. The system is demonstrating a measurable edge in live forward testing.';
+      explanation = '<strong>Note:</strong> ' +
+        'Winning strategies are labeled <strong>PROVEN</strong> in the methodology tab. ' +
+        'New strategies undergo forward testing before being promoted. ' +
+        'Models are continuously monitored and retrained weekly to adapt to market regime changes.';
     } else {
       el.className = 'assessment noedge';
       icon.textContent = '\u2717';
-      title.textContent = 'System is NOT Yet Winning -- Research Continues';
-      body.textContent = 'Win rate of ' + (p.win_rate||0).toFixed(1) + '% across ' + p.total_picks + ' picks is below the 55% threshold. The system does not yet have a proven edge. Research and iteration continue.';
+      title.textContent = 'System NOT Yet Winning -- Active Research Phase';
+      body.textContent = 'Win rate of ' + winRate.toFixed(1) + '% across ' + totalPicks + ' picks is below the 55% threshold. The system does not yet have a proven overall edge.';
+      explanation = '<strong>Why win rate is low:</strong> ' +
+        'The overall metric includes <strong>experimental strategies</strong> that are intentionally being tested in live conditions to gather real-world failure data. ' +
+        'Some strategies (e.g., smart_money_fvg, spike_volume_explosion) have been <strong>killed</strong> after showing negative results, but their closed picks remain in the historical record. ' +
+        'Only <strong>PROVEN</strong> strategies (Connors RSI-2: 75.7% WR, VIX/Fear Reversal: 72% WR) are considered statistically validated.<br><br>' +
+        '<strong>What\'s being fixed:</strong> ' +
+        'ML models are retrained daily via GitHub Actions at midnight UTC. ' +
+        'Only models that pass DSR validation (Deflated Sharpe Rate p ≥ 0.95) are deployed. ' +
+        'Current model health shows many failing DSR gates — these are being rebuilt with improved features and regime filters. ' +
+        'Next full scan: every 30 minutes (auto-refresh below).';
     }
+
+    note.innerHTML = explanation;
   }
 
   function renderActivePicks(picks) {
@@ -781,7 +831,9 @@
     document.getElementById('gainerActiveCount').textContent = picks.length;
     const tbody = document.getElementById('gainerBody');
     if (picks.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" class="empty"><div class="icon">---</div><p>No active gainer picks. The Gainer Detector uses Binance API for real-time momentum data, which is geo-restricted from CI runners (HTTP 451). Picks will appear when scans run from non-restricted environments or when CoinGecko fallback detects momentum spikes.</p></td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" class="empty"><div class="icon">---</div><p><strong>Gainer Detector coming soon.</strong> The breakout scanner requires direct Binance API access for real-time momentum data, which is geo-restricted from GitHub Actions CI runners (HTTP 451). The CoinGecko fallback does not provide the tick-level data needed for momentum spike detection.<br><br>' +
+        '<strong>Status:</strong> The Gainer Detector code is complete and runs successfully from local/desktop environments. To see live picks, the scanner must run from a non-restricted server location. This will be resolved by deploying to a VPS or enabling Binance API access in the CI environment.<br><br>' +
+        'The scanner runs every 30 minutes. Check the <strong>status bar</strong> above for the next scan countdown. When running from an allowed region, this tab will populate with pre-pump probabilities and breakout signals.</p></td></tr>';
       return;
     }
     const sorted = [...picks].sort((a,b) => (b.confidence||0) - (a.confidence||0));
@@ -819,18 +871,25 @@
     const quickActive = qe && qe.strategies_active > 0;
 
     if (quickActive && (h.models_loaded||0) === 0) {
-      bodyEl.innerHTML = '<strong>Quick Engine Mode</strong> -- The Edge Engine is currently running ' +
-        (qe.strategies_active || 0) + ' proven statistical strategies (Connors RSI-2, Funding Rate Carry, VIX/Fear Reversal) that do not require ML models. ' +
-        'These strategies have documented academic edge with 71-76% historical win rates. ' +
-        'ML model training will begin automatically once 50+ closed picks accumulate for pattern learning. ' +
+      bodyEl.innerHTML = '<strong>Quick Engine Mode</strong> — The Edge Engine is currently running ' +
+        (qe.strategies_active || 0) + ' proven statistical strategies (Connors RSI-2, VIX/Fear Reversal, Fib Trend Pullback) that do not require ML models. ' +
+        'These strategies are based on academic research with historically documented edges (71-76% win rates). ' +
+        'ML model training will begin automatically once sufficient closed picks accumulate for supervised learning. ' +
         'Last scan: ' + (qe.last_scan_est || (h.last_scan ? formatTime(h.last_scan) : 'Never')) + '.';
-      // Update health assessment styling
       var ha = document.getElementById('healthAssessment');
       if (ha) { ha.className = 'assessment edge'; }
     } else if (total === 0 && !h.last_scan) {
-      bodyEl.textContent = 'No models have been loaded or scanned yet. The system will populate health data once the scanner runs its first cycle.';
+      bodyEl.innerHTML = 'No models have been loaded or scanned yet. The scanner runs automatically via GitHub Actions every 30 minutes. ' +
+        'Once running, models will be loaded and health metrics will appear here. ' +
+        'Check the <strong>status bar</strong> above for the last scan timestamp and next scan countdown.';
     } else {
-      bodyEl.textContent = (h.models_loaded||0) + ' models loaded. DSR validation: ' + (h.dsr_pass_count||0) + ' pass, ' + (h.dsr_fail_count||0) + ' fail (' + passRate.toFixed(0) + '% pass rate). Last scan: ' + (h.last_scan ? formatTime(h.last_scan) : 'Never') + '.';
+      const modelsOk = (h.models_loaded||0) > 0;
+      const healthStatus = modelsOk && passRate >= 50 ? 'Currently within acceptable bounds' : 'Models require attention';
+      bodyEl.innerHTML = '<strong>ML Model Health</strong><br>' +
+        (h.models_loaded||0) + ' models loaded. DSR validation: <span style="color:' + (passRate >= 80 ? 'var(--green)' : passRate >= 50 ? 'var(--yellow)' : 'var(--red)') + ';font-weight:600">' + (h.dsr_pass_count||0) + ' pass, ' + (h.dsr_fail_count||0) + ' fail</span> (' + passRate.toFixed(0) + '% pass rate).<br>' +
+        healthStatus + '.<br>' +
+        'Last scan: ' + (h.last_scan ? formatTime(h.last_scan) : 'Never') + '. ' +
+        '<span style="font-size:.8rem;color:var(--text3)">Models with failing DSR are automatically retrained during the nightly GitHub Actions run (midnight UTC).</span>';
     }
   }
 

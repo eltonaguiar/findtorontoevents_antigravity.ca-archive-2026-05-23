@@ -298,7 +298,7 @@ def generate_signals(verbose: bool = True) -> list[dict]:
             try:
                 crypto_df = yf.download(
                     "BTC-USD ETH-USD SOL-USD",
-                    period="3mo", interval="1d",
+                    period="1y", interval="1d",
                     group_by="ticker", auto_adjust=True,
                     progress=False
                 )
@@ -311,6 +311,8 @@ def generate_signals(verbose: bool = True) -> list[dict]:
                         atr_val = float(atr(cdf, 14).iloc[-1])
                         tp = price + 3.0 * atr_val
                         sl = price - 1.5 * atr_val
+                        # 200-day SMA for falling knife protection
+                        crypto_sma200 = float(sma(cdf["Close"], 200).iloc[-1]) if len(cdf) >= 200 else 0
 
                         crypto_sig = {
                             "symbol": sym,
@@ -321,6 +323,7 @@ def generate_signals(verbose: bool = True) -> list[dict]:
                             "take_profit": round(tp, 6),
                             "stop_loss": round(sl, 6),
                             "risk_reward": round((tp - price) / (price - sl), 2) if price > sl else 0,
+                            "sma200": crypto_sma200,
                             "strategy": "vix_spike_reversal",
                             "signal_subtype": "crypto_fear_capitulation",
                             "confidence": 0.71,

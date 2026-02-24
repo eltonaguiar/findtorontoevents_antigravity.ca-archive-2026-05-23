@@ -478,7 +478,7 @@ def _update_performance(data: dict) -> None:
 
     rejected = sum(1 for p in closed if p.get("result") == "rejected")
     data["performance"] = {
-        "total_picks": total,
+        "total_picks": traded,  # Only count actual trades, not rejected
         "wins": wins,
         "losses": losses,
         "timeouts": timeouts,

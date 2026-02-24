@@ -20,7 +20,7 @@ import asyncio
 import logging
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple, Any
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, field
 import websockets
 import aiohttp
 import numpy as np
@@ -49,7 +49,7 @@ class L2Config:
     KRAKEN_SECRET: str = ''
 
     # Symbols to track
-    SYMBOLS: List[str] = None
+    SYMBOLS: List[str] = field(default_factory=lambda: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'ADAUSDT'])
 
     # Order book depth
     MAX_DEPTH: int = 50  # Levels to fetch
@@ -63,10 +63,6 @@ class L2Config:
     CALCULATE_SPREAD: bool = True
     CALCULATE_DEPTH: bool = True
     CALCULATE_SLIPPAGE: bool = True
-
-    def __post_init__(self):
-        if self.SYMBOLS is None:
-            self.SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'ADAUSDT']
 
 # ============================================================================
 # DATA STRUCTURES
