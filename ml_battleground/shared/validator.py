@@ -14,8 +14,8 @@ from . import cost_model
 
 
 EST = timezone(timedelta(hours=-5))
-TRAIL_ACTIVATE_PCT = 0.03   # activate trailing after +3%
-TRAIL_STOP_PCT = 0.05       # trail 5% from high-water mark
+TRAIL_ACTIVATE_PCT = 0.015  # activate trailing after +1.5%
+TRAIL_STOP_PCT = 0.02       # trail 2% from high-water mark
 MAX_HOLD_HOURS = {
     "15m": 48,    # 2 days for scalp
     "1h": 168,    # 7 days for swing
@@ -80,18 +80,35 @@ def validate_picks(
             newly_closed.append(pick)
             continue
 
+        # Trailing stop: ratchet SL up to lock in profits BEFORE checking SL
+        # This ensures the SL check uses the updated (tighter) level
+        if signal == "BUY":
+            unrealized = (hwm - entry) / entry
+            if unrealized > TRAIL_ACTIVATE_PCT:
+                trail_level = hwm * (1 - TRAIL_STOP_PCT)
+                if trail_level > sl:
+                    sl = trail_level
+                    pick["stop_loss"] = sl  # update the pick's SL
+                    pick["trailing_active"] = True
+        else:
+            unrealized = (entry - hwm) / entry
+            if unrealized > TRAIL_ACTIVATE_PCT:
+                trail_level = hwm * (1 + TRAIL_STOP_PCT)
+                if trail_level < sl:
+                    sl = trail_level
+                    pick["stop_loss"] = sl  # update the pick's SL
+                    pick["trailing_active"] = True
+
         # Check SL using CURRENT price with 0.3% buffer
-        # (accounts for spread/slippage between 30-min polls)
-        # OLD (buggy): sl_hit = (day_low <= sl) — used 24h rolling low,
-        #   which could include wicks from BEFORE the trade was opened
         SL_BUFFER = 0.003  # 0.3% tolerance
         if signal == "BUY":
             sl_hit = current <= sl * (1 + SL_BUFFER)
         else:
             sl_hit = current >= sl * (1 - SL_BUFFER)
         if sl_hit:
-            pick["exit_price"] = current  # realistic: exit at current, not exact SL
-            pick["exit_reason"] = "stop_loss"
+            pick["exit_price"] = current
+            exit_reason = "trailing_stop" if pick.get("trailing_active") else "stop_loss"
+            pick["exit_reason"] = exit_reason
             pick["closed_at"] = now.isoformat()
             pick["closed_at_est"] = now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST")
             _record_pnl(pick)
@@ -104,39 +121,13 @@ def validate_picks(
         else:
             tp_hit = current <= tp * (1 + SL_BUFFER)
         if tp_hit:
-            pick["exit_price"] = current  # realistic: exit at current, not exact TP
+            pick["exit_price"] = current
             pick["exit_reason"] = "take_profit"
             pick["closed_at"] = now.isoformat()
             pick["closed_at_est"] = now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST")
             _record_pnl(pick)
             newly_closed.append(pick)
             continue
-
-        # Check trailing stop using CURRENT price (not 24h extremes)
-        if signal == "BUY":
-            unrealized = (hwm - entry) / entry
-            if unrealized > TRAIL_ACTIVATE_PCT:
-                trail_level = hwm * (1 - TRAIL_STOP_PCT)
-                if current <= trail_level:
-                    pick["exit_price"] = current
-                    pick["exit_reason"] = "trailing_stop"
-                    pick["closed_at"] = now.isoformat()
-                    pick["closed_at_est"] = now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST")
-                    _record_pnl(pick)
-                    newly_closed.append(pick)
-                    continue
-        else:
-            unrealized = (entry - hwm) / entry
-            if unrealized > TRAIL_ACTIVATE_PCT:
-                trail_level = hwm * (1 + TRAIL_STOP_PCT)
-                if current >= trail_level:
-                    pick["exit_price"] = current
-                    pick["exit_reason"] = "trailing_stop"
-                    pick["closed_at"] = now.isoformat()
-                    pick["closed_at_est"] = now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST")
-                    _record_pnl(pick)
-                    newly_closed.append(pick)
-                    continue
 
         # Update current price for dashboard
         pick["current_price"] = current

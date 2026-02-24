@@ -109,12 +109,19 @@ def sr_based_tp_sl(
     Returns:
         (take_profit, stop_loss, method) where method is "sr" or "atr"
     """
+    # Minimum SL distance: 1x ATR to avoid noise-triggered stops
+    min_sl_dist = atr_value
+
     if signal_type == "BUY":
         resistance = nearest_resistance(levels, entry_price)
         support = nearest_support(levels, entry_price)
 
         tp = resistance.price if resistance else entry_price + tp_atr_fallback * atr_value
         sl = support.price * 0.998 if support else entry_price - sl_atr_fallback * atr_value
+
+        # Enforce minimum SL distance (1x ATR)
+        if entry_price - sl < min_sl_dist:
+            sl = entry_price - min_sl_dist
 
         # Ensure minimum R:R
         risk = entry_price - sl
@@ -129,6 +136,10 @@ def sr_based_tp_sl(
 
         tp = support.price if support else entry_price - tp_atr_fallback * atr_value
         sl = resistance.price * 1.002 if resistance else entry_price + sl_atr_fallback * atr_value
+
+        # Enforce minimum SL distance (1x ATR)
+        if sl - entry_price < min_sl_dist:
+            sl = entry_price + min_sl_dist
 
         risk = sl - entry_price
         reward = entry_price - tp

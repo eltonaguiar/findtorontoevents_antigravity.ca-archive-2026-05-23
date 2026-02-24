@@ -23,7 +23,7 @@ def position_size(
     capital: float = 10000.0,
 ) -> float:
     """Fractional Kelly position sizing. Returns fraction of capital."""
-    if avg_loss <= 0 or win_rate <= 0 or win_rate >= 1:
+    if avg_loss <= 0 or avg_win <= 0 or win_rate <= 0 or win_rate >= 1:
         return MIN_POSITION_SIZE
 
     b = avg_win / avg_loss
