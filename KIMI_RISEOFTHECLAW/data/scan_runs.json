@@ -1,64 +1,5 @@
 [
   {
-    "timestamp": "2026-02-17T07:40:02Z",
-    "status": "COMPLETE",
-    "runtime_sec": 9.6,
-    "symbols_scanned": 91,
-    "signals_found": 6,
-    "new_picks": 4,
-    "total_active_picks": 5,
-    "signal_details": [
-      {
-        "algorithm": "pairs-trading",
-        "algorithmName": "Pairs Trading (Cointegration)",
-        "tier": "TIER_1",
-        "symbol": "QQQ",
-        "reason": "Spread z-score -2.18 vs IWM (cointegration reversion)",
-        "new": true
-      },
-      {
-        "algorithm": "pairs-trading",
-        "algorithmName": "Pairs Trading (Cointegration)",
-        "tier": "TIER_1",
-        "symbol": "SLV",
-        "reason": "Spread z-score -2.19 vs GLD (cointegration reversion)",
-        "new": true
-      },
-      {
-        "algorithm": "pairs-trading",
-        "algorithmName": "Pairs Trading (Cointegration)",
-        "tier": "TIER_1",
-        "symbol": "LTC-USD",
-        "reason": "Spread z-score -2.20 vs BCH-USD (cointegration reversion)",
-        "new": true
-      },
-      {
-        "algorithm": "pairs-trading",
-        "algorithmName": "Pairs Trading (Cointegration)",
-        "tier": "TIER_1",
-        "symbol": "MSFT",
-        "reason": "Spread z-score -2.73 vs GOOGL (cointegration reversion)",
-        "new": false
-      },
-      {
-        "algorithm": "penny-tracker-live",
-        "algorithmName": "Penny Stock Scout",
-        "tier": "SCOUT",
-        "symbol": "RIVN",
-        "reason": "[Scout] Volume breakout (4.9x 20d avg)",
-        "new": true
-      },
-      {
-        "algorithm": "crypto-momentum-scout",
-        "algorithmName": "Crypto RSI Scout",
-        "tier": "SCOUT",
-        "symbol": "BNB-USD",
-        "reason": "[Scout] RSI oversold (28.8)",
-        "new": false
-      }
-    ]
-  },
-  {
     "timestamp": "2026-02-17T07:55:15Z",
     "status": "COMPLETE",
     "runtime_sec": 12.9,
@@ -17895,6 +17836,121 @@
         "tier": "TIER_1",
         "symbol": "DOGE-USD",
         "reason": "Extreme Fear Buy: F&G=8, RSI=53",
+        "new": false
+      },
+      {
+        "algorithm": "london-breakout-scout",
+        "algorithmName": "London Session Breakout (Forex)",
+        "tier": "TIER_1",
+        "symbol": "EURJPY=X",
+        "reason": "London Breakout: range 0.26301 < ATR 0.65616 (tight), broke 182.66653, strength 1.32x ATR",
+        "new": false
+      }
+    ]
+  },
+  {
+    "timestamp": "2026-02-24T18:34:13Z",
+    "status": "COMPLETE",
+    "runtime_sec": 376.3,
+    "symbols_scanned": 142,
+    "signals_found": 13,
+    "new_picks": 0,
+    "total_active_picks": 50,
+    "signal_details": [
+      {
+        "algorithm": "keltner-bounce",
+        "algorithmName": "Keltner Bounce Scout",
+        "tier": "SCOUT",
+        "symbol": "BNB-USD",
+        "reason": "Keltner bounce: below KC(mult=1.5), RSI 48.3\u2191",
+        "new": false
+      },
+      {
+        "algorithm": "carry-trade-momentum",
+        "algorithmName": "Carry Trade Momentum",
+        "tier": "TIER_1",
+        "symbol": "AUDJPY=X",
+        "reason": "Carry momentum: above SMA50, 10d=0.52%, RSI 48 [strong $]",
+        "new": false
+      },
+      {
+        "algorithm": "carry-trade-momentum",
+        "algorithmName": "Carry Trade Momentum",
+        "tier": "TIER_1",
+        "symbol": "CADJPY=X",
+        "reason": "Carry momentum: above SMA50, 10d=0.34%, RSI 40 [strong $]",
+        "new": false
+      },
+      {
+        "algorithm": "ema-ribbon",
+        "algorithmName": "EMA Ribbon (8/13/21/34/55)",
+        "tier": "TIER_1",
+        "symbol": "XBI",
+        "reason": "EMA Ribbon bullish (drought fallback): spread=2.7%",
+        "new": false
+      },
+      {
+        "algorithm": "options-flow-scout",
+        "algorithmName": "Options Flow Fear Contrarian",
+        "tier": "SCOUT",
+        "symbol": "META",
+        "reason": "Options fear spike: market PCR=1.15 (>0.9) + RSI=28.8 oversold",
+        "new": false
+      },
+      {
+        "algorithm": "vol-contraction-scout",
+        "algorithmName": "Volatility Contraction Breakout (BB Squeeze + NR7)",
+        "tier": "SCOUT",
+        "symbol": "SHOP",
+        "reason": "VolContraction: BB-squeeze=16.1% \u00b7 NR5 \u00b7 price vs SMA20=-2.7% \u00b7 RSI=42.1",
+        "new": false
+      },
+      {
+        "algorithm": "rsi-divergence-scout",
+        "algorithmName": "RSI Bullish Divergence Reversal",
+        "tier": "SCOUT",
+        "symbol": "COIN",
+        "reason": "RSI bullish divergence: price 160.24 < 164.05 (lower low), RSI 39.7 > 33.5 (higher low +6.2), RSI oversold at 39.7 \u2014 momentum reversal signal",
+        "new": false
+      },
+      {
+        "algorithm": "rsi-divergence-scout",
+        "algorithmName": "RSI Bullish Divergence Reversal",
+        "tier": "SCOUT",
+        "symbol": "MSTR",
+        "reason": "RSI bullish divergence: price 123.71 < 125.20 (lower low), RSI 41.9 > 37.3 (higher low +4.6), RSI oversold at 41.9 \u2014 momentum reversal signal",
+        "new": false
+      },
+      {
+        "algorithm": "crypto-fear-reversal-scout",
+        "algorithmName": "Extreme Fear Contrarian Buy",
+        "tier": "TIER_1",
+        "symbol": "BNB-USD",
+        "reason": "Extreme Fear Buy: F&G=8, RSI=48, price recovering",
+        "new": false
+      },
+      {
+        "algorithm": "crypto-fear-reversal-scout",
+        "algorithmName": "Extreme Fear Contrarian Buy",
+        "tier": "TIER_1",
+        "symbol": "XRP-USD",
+        "reason": "Extreme Fear Buy: F&G=8, RSI=51, price recovering",
+        "new": false
+      },
+      {
+        "algorithm": "crypto-fear-reversal-scout",
+        "algorithmName": "Extreme Fear Contrarian Buy",
+        "tier": "TIER_1",
+        "symbol": "ADA-USD",
+        "reason": "Extreme Fear Buy: F&G=8, RSI=54, price recovering",
+        "new": false
+      },
+      {
+        "algorithm": "crypto-fear-reversal-scout",
+        "algorithmName": "Extreme Fear Contrarian Buy",
+        "tier": "TIER_1",
+        "symbol": "DOGE-USD",
+        "reason": "Extreme Fear Buy: F&G=8, RSI=53, price recovering",
         "new": false
       },
       {
