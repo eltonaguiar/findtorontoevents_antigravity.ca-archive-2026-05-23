@@ -41,7 +41,7 @@ from shared.cost_model import round_trip_cost
 from shared.validator import validate_picks, save_picks, load_active, load_closed
 from shared.performance import compute_stats
 from shared.discord_notify import send_system_status, send_pick_alert, send_pick_exit
-from shared.market_health import check_market_health, apply_health_gate, MarketHealth
+from shared.market_health import check_market_health, apply_health_gate, MarketHealth, dynamic_sl_multiplier
 
 VERSION = "1.0.0"
 SYSTEM_NAME = "system_c_deeplearn"
@@ -431,6 +431,9 @@ def scan():
         if fg_direction and signal_direction != fg_direction:
             continue
 
+        # Clamp model SL to minimum 1.5x ATR (prevent noise-triggered stops)
+        sl_dist_atr = max(sl_dist_atr, 1.5)
+
         # Convert TP/SL from ATR units to price
         if signal_direction == "BUY":
             tp_price = current_price + tp_dist_atr * atr_now
@@ -454,6 +457,17 @@ def scan():
                 else:
                     sl_price = current_price + sl_dist * 1.5
                 print(f"  [volatility] Widening SL for {pair}: {old_sl:.4g} -> {sl_price:.4g}")
+
+        # Dynamic SL widening based on market health (WARNING/CAUTION = wider SL)
+        health_sl_mult = dynamic_sl_multiplier(health, base_mult=1.0)
+        if health_sl_mult > 1.0:
+            old_sl = sl_price
+            sl_dist = abs(current_price - sl_price)
+            if signal_direction == "BUY":
+                sl_price = current_price - sl_dist * health_sl_mult
+            else:
+                sl_price = current_price + sl_dist * health_sl_mult
+            print(f"  [health={health.value}] Widening SL for {pair}: {old_sl:.4g} -> {sl_price:.4g} ({health_sl_mult:.1f}x)")
 
         # R:R gate
         if signal_direction == "BUY":

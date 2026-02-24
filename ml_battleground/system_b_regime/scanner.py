@@ -27,7 +27,7 @@ from shared.cost_model import round_trip_cost
 from shared.validator import validate_picks, save_picks, load_active, load_closed, passes_validation_gate
 from shared.performance import compute_stats
 from shared.discord_notify import send_system_status, send_pick_alert, send_pick_exit
-from shared.market_health import check_market_health, apply_health_gate, MarketHealth
+from shared.market_health import check_market_health, apply_health_gate, MarketHealth, dynamic_sl_multiplier
 
 from system_b_regime.regime_classifier import classify
 from system_b_regime.strategy_router import route, get_regime_config
@@ -169,6 +169,24 @@ def scan():
                 # F&G directional filter
                 if fg_direction and sig.get("signal_type", "BUY") != fg_direction:
                     continue
+
+                # Dynamic SL widening based on market health
+                health_sl_mult = dynamic_sl_multiplier(health, base_mult=1.0)
+                if health_sl_mult > 1.0 and "stop_loss" in sig and "entry_price" in sig:
+                    entry = sig["entry_price"]
+                    sl = sig["stop_loss"]
+                    tp = sig["take_profit"]
+                    sl_dist = abs(entry - sl)
+                    if sig.get("signal_type", "BUY") == "BUY":
+                        sl = entry - sl_dist * health_sl_mult
+                    else:
+                        sl = entry + sl_dist * health_sl_mult
+                    sig["stop_loss"] = round(sl, 8)
+                    # Recalculate R:R
+                    risk = abs(entry - sl)
+                    reward = abs(tp - entry)
+                    sig["risk_reward"] = round(reward / risk, 2) if risk > 0 else 0
+                    print(f"  [health={health.value}] Widening SL for {pair}: {health_sl_mult:.1f}x")
 
                 # Attach system metadata
                 sig.update({

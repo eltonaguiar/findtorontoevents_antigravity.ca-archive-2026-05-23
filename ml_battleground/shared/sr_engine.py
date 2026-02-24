@@ -7,6 +7,8 @@ import numpy as np
 import pandas as pd
 from dataclasses import dataclass
 from typing import Optional
+from statsmodels.tsa.stattools import coint
+import itertools
 
 
 @dataclass
@@ -17,6 +19,141 @@ class SRLevel:
     level_type: str       # "support" | "resistance"
     source: str           # "fractal" | "volume_profile" | "round_number"
     recency: float        # 0-1, higher = more recent
+
+
+def find_cointegrated_pairs(price_data: dict, p_threshold: float = 0.05, min_periods: int = 100) -> list[dict]:
+    """
+    Find statistically cointegrated pairs using Engle-Granger test.
+    Returns list of dicts with pair info sorted by p-value.
+    """
+    pairs = []
+    symbols = list(price_data.keys())
+
+    for sym1, sym2 in itertools.combinations(symbols, 2):
+        if sym1 not in price_data or sym2 not in price_data:
+            continue
+
+        df1, df2 = price_data[sym1], price_data[sym2]
+        if len(df1) < min_periods or len(df2) < min_periods:
+            continue
+
+        prices1 = df1['Close'].values[-min_periods:]
+        prices2 = df2['Close'].values[-min_periods:]
+
+        try:
+            score, p_value, hedge_ratio = coint(prices1, prices2)
+            correlation = np.corrcoef(prices1, prices2)[0, 1]
+
+            if p_value < p_threshold and abs(correlation) > 0.6:  # Require decent correlation too
+                pairs.append({
+                    'pair': (sym1, sym2),
+                    'p_value': p_value,
+                    'hedge_ratio': float(hedge_ratio),
+                    'correlation': correlation,
+                    'spread_volatility': calculate_spread_volatility(prices1, prices2, hedge_ratio)
+                })
+        except Exception as e:
+            continue
+
+    return sorted(pairs, key=lambda x: x['p_value'])
+
+
+def calculate_spread_volatility(prices1: np.ndarray, prices2: np.ndarray, hedge_ratio: float) -> float:
+    """Calculate annualized volatility of the spread"""
+    spread = prices1 - hedge_ratio * prices2
+    returns = np.diff(spread) / spread[:-1]
+    return np.std(returns) * np.sqrt(365)
+
+
+def pairs_trading_signal(df1: pd.DataFrame, df2: pd.DataFrame, hedge_ratio: float,
+                        lookback: int = 60, z_threshold: float = 2.0) -> dict:
+    """
+    Generate z-score based pairs trading signals.
+    Returns signal dict with z-score, direction, and confidence.
+    """
+    spread = df1['Close'] - hedge_ratio * df2['Close']
+    spread_mean = spread.rolling(lookback).mean()
+    spread_std = spread.rolling(lookback).std()
+
+    if len(spread_std.dropna()) < lookback:
+        return {'signal': 'HOLD', 'z_score': 0.0, 'confidence': 0.0}
+
+    z_score = (spread.iloc[-1] - spread_mean.iloc[-1]) / spread_std.iloc[-1]
+
+    if abs(z_score) >= z_threshold:
+        signal = 'LONG_SPREAD' if z_score < 0 else 'SHORT_SPREAD'  # Buy cheap, sell expensive
+        confidence = min(abs(z_score) / 3.0, 1.0)
+    else:
+        signal = 'HOLD'
+        confidence = 0.0
+
+    return {
+        'signal': signal,
+        'z_score': z_score,
+        'confidence': confidence,
+        'spread': spread.iloc[-1],
+        'mean': spread_mean.iloc[-1],
+        'std': spread_std.iloc[-1]
+    }
+
+
+def detect_sr_levels(
+    df: pd.DataFrame,
+    current_price: Optional[float] = None,
+    fractal_window: int = 5,
+    cluster_tolerance: float = 0.003,
+    min_touches: int = 2,
+    n_volume_bins: int = 50,
+    volume_lookback: int = 100,
+    max_levels: int = 10,
+) -> list[SRLevel]:
+    """
+    Detect support and resistance levels from OHLCV data.
+
+    Args:
+        df: DataFrame with columns [Open, High, Low, Close, Volume]
+        current_price: Current price (defaults to last close)
+        fractal_window: Window for Williams fractal detection
+        cluster_tolerance: Clustering tolerance as fraction of price
+        min_touches: Minimum touches for a level to qualify
+        n_volume_bins: Number of bins for volume profile
+        volume_lookback: Bars to look back for volume profile
+        max_levels: Maximum S/R levels to return
+
+    Returns:
+        List of SRLevel sorted by strength (strongest first)
+    """
+    if current_price is None:
+        current_price = float(df["Close"].iloc[-1])
+
+    levels = []
+
+    # 1. Fractal pivots + clustering
+    fractal_levels = _fractal_sr(df, fractal_window, cluster_tolerance, min_touches)
+    levels.extend(fractal_levels)
+
+    # 2. Volume profile
+    vp_levels = _volume_profile_sr(df, n_volume_bins, volume_lookback)
+    levels.extend(vp_levels)
+
+    # 3. Round numbers
+    round_levels = _round_number_sr(current_price)
+    levels.extend(round_levels)
+
+    # Label as support/resistance relative to current price
+    for level in levels:
+        if level.price < current_price:
+            level.level_type = "support"
+        else:
+            level.level_type = "resistance"
+
+    # Merge nearby levels from different sources
+    levels = _merge_nearby(levels, tolerance=cluster_tolerance)
+
+    # Sort by strength descending
+    levels.sort(key=lambda x: x.strength, reverse=True)
+
+    return levels[:max_levels]
 
 
 def detect_sr_levels(
@@ -109,8 +246,8 @@ def sr_based_tp_sl(
     Returns:
         (take_profit, stop_loss, method) where method is "sr" or "atr"
     """
-    # Minimum SL distance: 1x ATR to avoid noise-triggered stops
-    min_sl_dist = atr_value
+    # Minimum SL distance: 1.5x ATR to avoid noise-triggered stops
+    min_sl_dist = 1.5 * atr_value
 
     if signal_type == "BUY":
         resistance = nearest_resistance(levels, entry_price)

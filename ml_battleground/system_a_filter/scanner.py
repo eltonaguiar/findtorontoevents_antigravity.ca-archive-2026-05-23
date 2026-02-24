@@ -21,7 +21,7 @@ from shared.validator import validate_picks, save_picks, load_active, load_close
 from shared.performance import compute_stats
 from shared.discord_notify import send_system_status, send_pick_alert, send_pick_exit
 from shared.validator import passes_validation_gate
-from shared.market_health import check_market_health, apply_health_gate, MarketHealth
+from shared.market_health import check_market_health, apply_health_gate, MarketHealth, dynamic_sl_multiplier
 from system_a_filter.strategies import run_all_strategies
 from system_a_filter.ml_filter import compute_filter_features, predict
 
@@ -200,6 +200,20 @@ def scan():
                         new_sl_dist = abs(entry - sl)
                         rr = round(tp_dist_new / new_sl_dist, 2) if new_sl_dist > 0 else 0
                         print(f"  [volatility] Widening SL for {pair}: {old_sl:.4g} -> {sl:.4g}")
+
+                # Dynamic SL widening based on market health
+                health_sl_mult = dynamic_sl_multiplier(health, base_mult=1.0)
+                if health_sl_mult > 1.0:
+                    old_sl = sl
+                    sl_dist = abs(entry - sl)
+                    if sig.get("signal_type", "BUY") == "BUY":
+                        sl = entry - sl_dist * health_sl_mult
+                    else:
+                        sl = entry + sl_dist * health_sl_mult
+                    tp_dist_new = abs(tp - entry)
+                    new_sl_dist = abs(entry - sl)
+                    rr = round(tp_dist_new / new_sl_dist, 2) if new_sl_dist > 0 else 0
+                    print(f"  [health={health.value}] Widening SL for {pair}: {old_sl:.4g} -> {sl:.4g} ({health_sl_mult:.1f}x)")
 
                 sig.update({
                     "take_profit": round(tp, 8),

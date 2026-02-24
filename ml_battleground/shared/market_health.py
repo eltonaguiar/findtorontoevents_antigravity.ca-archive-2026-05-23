@@ -42,10 +42,10 @@ def check_market_health(
 
     # --- Signal 1: Fear & Greed Index ---
     signals["fear_greed"] = fear_greed
-    if fear_greed <= 10:
+    if fear_greed <= 15:
         panic_count += 2  # Strong panic signal (double weight)
         signals["fg_status"] = "EXTREME_FEAR"
-    elif fear_greed <= 20:
+    elif fear_greed <= 25:
         warning_count += 1
         signals["fg_status"] = "FEAR"
     elif fear_greed <= 35:
