@@ -1,24 +1,5 @@
 [
   {
-    "timestamp": "2026-02-17T04:58:03.867067Z",
-    "status": "COMPLETE",
-    "runtime_sec": 0,
-    "symbols_scanned": 22,
-    "signals_found": 1,
-    "new_picks": 0,
-    "total_active_picks": 1,
-    "signal_details": [
-      {
-        "algorithm": "crypto-momentum-scout",
-        "algorithmName": "crypto-momentum-scout",
-        "tier": "SCOUT",
-        "symbol": "BNB-USD",
-        "reason": "[Scout] RSI oversold (27.2)",
-        "new": false
-      }
-    ]
-  },
-  {
     "timestamp": "2026-02-17T07:40:02Z",
     "status": "COMPLETE",
     "runtime_sec": 9.6,
@@ -17775,6 +17756,145 @@
         "tier": "TIER_1",
         "symbol": "DOGE-USD",
         "reason": "Extreme Fear Buy: F&G=8, RSI=53, price recovering",
+        "new": false
+      },
+      {
+        "algorithm": "london-breakout-scout",
+        "algorithmName": "London Session Breakout (Forex)",
+        "tier": "TIER_1",
+        "symbol": "EURJPY=X",
+        "reason": "London Breakout: range 0.26301 < ATR 0.65616 (tight), broke 182.66653, strength 1.32x ATR",
+        "new": false
+      }
+    ]
+  },
+  {
+    "timestamp": "2026-02-24T18:12:56Z",
+    "status": "COMPLETE",
+    "runtime_sec": 431.6,
+    "symbols_scanned": 142,
+    "signals_found": 16,
+    "new_picks": 2,
+    "total_active_picks": 50,
+    "signal_details": [
+      {
+        "algorithm": "pairs-trading",
+        "algorithmName": "Pairs Trading (Cointegration)",
+        "tier": "TIER_1",
+        "symbol": "XLF",
+        "reason": "Spread z-score -2.04 vs XLK (cointegration reversion)",
+        "new": false
+      },
+      {
+        "algorithm": "momentum-factor",
+        "algorithmName": "12-1 Momentum Factor",
+        "tier": "TIER_1",
+        "symbol": "AMD",
+        "reason": "Momentum factor: 12-1mo=132.5%, 3mo=6.3%, rank=99%ile",
+        "new": false
+      },
+      {
+        "algorithm": "keltner-bounce",
+        "algorithmName": "Keltner Bounce Scout",
+        "tier": "SCOUT",
+        "symbol": "BNB-USD",
+        "reason": "Keltner bounce: below KC(mult=1.5), RSI 47.5\u2191",
+        "new": false
+      },
+      {
+        "algorithm": "carry-trade-momentum",
+        "algorithmName": "Carry Trade Momentum",
+        "tier": "TIER_1",
+        "symbol": "AUDJPY=X",
+        "reason": "Carry momentum: above SMA50, 10d=0.52%, RSI 48 [strong $]",
+        "new": false
+      },
+      {
+        "algorithm": "carry-trade-momentum",
+        "algorithmName": "Carry Trade Momentum",
+        "tier": "TIER_1",
+        "symbol": "CADJPY=X",
+        "reason": "Carry momentum: above SMA50, 10d=0.34%, RSI 40 [strong $]",
+        "new": false
+      },
+      {
+        "algorithm": "ema-ribbon",
+        "algorithmName": "EMA Ribbon (8/13/21/34/55)",
+        "tier": "TIER_1",
+        "symbol": "XBI",
+        "reason": "EMA Ribbon bullish (drought fallback): spread=2.7%",
+        "new": false
+      },
+      {
+        "algorithm": "options-flow-scout",
+        "algorithmName": "Options Flow Fear Contrarian",
+        "tier": "SCOUT",
+        "symbol": "AMD",
+        "reason": "Options fear spike: market PCR=1.12 (>0.9) + RSI=39.5 oversold",
+        "new": false
+      },
+      {
+        "algorithm": "options-flow-scout",
+        "algorithmName": "Options Flow Fear Contrarian",
+        "tier": "SCOUT",
+        "symbol": "META",
+        "reason": "Options fear spike: market PCR=1.12 (>0.9) + RSI=29.0 oversold",
+        "new": false
+      },
+      {
+        "algorithm": "vol-contraction-scout",
+        "algorithmName": "Volatility Contraction Breakout (BB Squeeze + NR7)",
+        "tier": "SCOUT",
+        "symbol": "SHOP",
+        "reason": "VolContraction: BB-squeeze=16.1% \u00b7 NR5 \u00b7 price vs SMA20=-2.9% \u00b7 RSI=41.8",
+        "new": false
+      },
+      {
+        "algorithm": "gap-and-go-scout",
+        "algorithmName": "Gap-and-Go Open Drive",
+        "tier": "SCOUT",
+        "symbol": "AMD",
+        "reason": "Gap-and-Go: gap=7.7% + drive=2.3% = +10.0% \u00b7 vol=1.5x \u00b7 RSI=39.5",
+        "new": true
+      },
+      {
+        "algorithm": "call-surge-scout",
+        "algorithmName": "Options Call Volume Surge",
+        "tier": "SCOUT",
+        "symbol": "AMD",
+        "reason": "Call surge: vol/OI=198.8% \u00b7 PCR=0.77 \u00b7 RSI=39.5 \u00b7 above SMA20",
+        "new": true
+      },
+      {
+        "algorithm": "crypto-fear-reversal-scout",
+        "algorithmName": "Extreme Fear Contrarian Buy",
+        "tier": "TIER_1",
+        "symbol": "BNB-USD",
+        "reason": "Extreme Fear Buy: F&G=8, RSI=47",
+        "new": false
+      },
+      {
+        "algorithm": "crypto-fear-reversal-scout",
+        "algorithmName": "Extreme Fear Contrarian Buy",
+        "tier": "TIER_1",
+        "symbol": "XRP-USD",
+        "reason": "Extreme Fear Buy: F&G=8, RSI=50, price recovering",
+        "new": false
+      },
+      {
+        "algorithm": "crypto-fear-reversal-scout",
+        "algorithmName": "Extreme Fear Contrarian Buy",
+        "tier": "TIER_1",
+        "symbol": "ADA-USD",
+        "reason": "Extreme Fear Buy: F&G=8, RSI=54, price recovering",
+        "new": false
+      },
+      {
+        "algorithm": "crypto-fear-reversal-scout",
+        "algorithmName": "Extreme Fear Contrarian Buy",
+        "tier": "TIER_1",
+        "symbol": "DOGE-USD",
+        "reason": "Extreme Fear Buy: F&G=8, RSI=53",
         "new": false
       },
       {
