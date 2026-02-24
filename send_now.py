@@ -28,9 +28,9 @@ def get_model_status():
     # Get current time
     now = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
 
-    # Training level assessment
-    training_level = "Production-Ready"
-    confidence_level = "High Confidence"
+    # Training level assessment - honest about current state
+    training_level = "Backtest Validated — Awaiting Forward Test"
+    confidence_level = "Backtest Only — No Live Track Record Yet"
 
     # Example pair performance (using BTC as representative)
     btc_results = next((p for p in report['backtesting_validation']['per_pair_results'] if p['pair'] == 'BTC'), None)
@@ -93,7 +93,7 @@ def get_model_status():
 
 **⚡ System Health:** Models active, data streaming, risk controls green
 
-*Confidence Level: {confidence_level} - Ready for live deployment*"""
+*{confidence_level} — Forward testing target: March/April 2026*"""
 
     return message
 
