@@ -590,6 +590,15 @@ def track_picks(data: Optional[dict] = None) -> dict:
             )
         else:
             pick["bars_held"] = bars_held
+            pick["current_price"] = round(current_price, 8)
+            entry = pick.get("entry_price", 0)
+            if entry > 0:
+                if direction == "long":
+                    pnl = (current_price - entry) / entry
+                else:
+                    pnl = (entry - current_price) / entry
+                pick["unrealized_pnl_pct"] = round(pnl * 100, 4)
+            pick["last_checked"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             still_active.append(pick)
 
     data["picks"] = still_active
