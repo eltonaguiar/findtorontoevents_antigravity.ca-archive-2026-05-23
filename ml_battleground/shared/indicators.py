@@ -172,3 +172,70 @@ def realized_volatility(close: pd.Series, period: int = 20) -> pd.Series:
     """Annualized realized volatility from log returns."""
     log_ret = np.log(close / close.shift(1))
     return log_ret.rolling(period).std() * np.sqrt(365 * 24)  # hourly assumption
+
+
+def rate_of_change(close: pd.Series, period: int = 7) -> pd.Series:
+    """Price momentum: (close / close[n]) - 1. Strong alpha in 1-7 day horizons."""
+    return close / close.shift(period) - 1
+
+
+def mfi(high: pd.Series, low: pd.Series, close: pd.Series, volume: pd.Series, period: int = 14) -> pd.Series:
+    """Money Flow Index — volume-weighted RSI. Overbought >80, oversold <20."""
+    tp = (high + low + close) / 3
+    raw_mf = tp * volume
+    delta = tp.diff()
+    pos_mf = raw_mf.where(delta > 0, 0).rolling(period).sum()
+    neg_mf = raw_mf.where(delta <= 0, 0).rolling(period).sum()
+    mfi_ratio = pos_mf / neg_mf.replace(0, np.nan)
+    return 100 - (100 / (1 + mfi_ratio))
+
+
+def chaikin_money_flow(high: pd.Series, low: pd.Series, close: pd.Series, volume: pd.Series, period: int = 20) -> pd.Series:
+    """CMF: accumulation/distribution pressure. >0 = buying, <0 = selling."""
+    hl_range = (high - low).replace(0, np.nan)
+    clv = ((close - low) - (high - close)) / hl_range
+    return (clv * volume).rolling(period).sum() / volume.rolling(period).sum().replace(0, np.nan)
+
+
+def ichimoku_cloud(high: pd.Series, low: pd.Series, tenkan_period: int = 9, kijun_period: int = 26, senkou_b_period: int = 52):
+    """Returns (tenkan_sen, kijun_sen, senkou_a, senkou_b, chikou_span).
+    Tenkan = (highest high + lowest low) / 2 over period."""
+    tenkan = (high.rolling(tenkan_period).max() + low.rolling(tenkan_period).min()) / 2
+    kijun = (high.rolling(kijun_period).max() + low.rolling(kijun_period).min()) / 2
+    senkou_a = ((tenkan + kijun) / 2).shift(kijun_period)
+    senkou_b = ((high.rolling(senkou_b_period).max() + low.rolling(senkou_b_period).min()) / 2).shift(kijun_period)
+    chikou = low.shift(-kijun_period)  # simplified
+    return tenkan, kijun, senkou_a, senkou_b, chikou
+
+
+def volume_profile_poc(close: pd.Series, volume: pd.Series, n_bins: int = 20, lookback: int = 100) -> float:
+    """Point of Control: price level with highest volume in recent history.
+    Returns the POC price level."""
+    c = close.iloc[-lookback:].values
+    v = volume.iloc[-lookback:].values
+    bins = np.linspace(c.min(), c.max(), n_bins + 1)
+    vol_profile = np.zeros(n_bins)
+    for i in range(len(c)):
+        idx = min(int((c[i] - c.min()) / (c.max() - c.min() + 1e-10) * n_bins), n_bins - 1)
+        vol_profile[idx] += v[i]
+    poc_idx = int(np.argmax(vol_profile))
+    return float((bins[poc_idx] + bins[poc_idx + 1]) / 2)
+
+
+def linear_regression_slope(series: pd.Series, period: int = 20) -> pd.Series:
+    """Slope of linear regression over rolling window. Normalized by price."""
+    def _slope(arr):
+        if len(arr) < 2 or arr[-1] == 0:
+            return 0.0
+        x = np.arange(len(arr))
+        try:
+            m = np.polyfit(x, arr, 1)[0]
+            return m / arr[-1]  # normalize by current value
+        except Exception:
+            return 0.0
+    return series.rolling(period).apply(_slope, raw=True)
+
+
+def btc_correlation(close: pd.Series, btc_close: pd.Series, period: int = 30) -> pd.Series:
+    """Rolling correlation with BTC. High correlation = move with market, low = independent alpha."""
+    return close.pct_change().rolling(period).corr(btc_close.pct_change())
