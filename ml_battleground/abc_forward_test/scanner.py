@@ -792,11 +792,24 @@ def scan():
     # Run approaches (only generate if room for more active picks)
     a_new, b_new, c_new = [], [], []
 
+    def _dedup_extend(existing: list, new: list, slots: int):
+        """Add new picks, skipping any whose symbol already has an active pick."""
+        active_symbols = {p["symbol"] for p in existing}
+        added = 0
+        for p in new:
+            if added >= slots:
+                break
+            if p["symbol"] not in active_symbols:
+                existing.append(p)
+                active_symbols.add(p["symbol"])
+                added += 1
+        return added
+
     if len(a_picks["active"]) < MAX_ACTIVE_PER_APPROACH:
         try:
             a_new = run_approach_a()
             slots = MAX_ACTIVE_PER_APPROACH - len(a_picks["active"])
-            a_picks["active"].extend(a_new[:slots])
+            _dedup_extend(a_picks["active"], a_new, slots)
         except Exception as exc:
             log.error("[A] Failed: %s", exc)
 
@@ -804,7 +817,7 @@ def scan():
         try:
             b_new = run_approach_b()
             slots = MAX_ACTIVE_PER_APPROACH - len(b_picks["active"])
-            b_picks["active"].extend(b_new[:slots])
+            _dedup_extend(b_picks["active"], b_new, slots)
         except Exception as exc:
             log.error("[B] Failed: %s", exc)
 
@@ -812,7 +825,7 @@ def scan():
         try:
             c_new = run_approach_c()
             slots = MAX_ACTIVE_PER_APPROACH - len(c_picks["active"])
-            c_picks["active"].extend(c_new[:slots])
+            _dedup_extend(c_picks["active"], c_new, slots)
         except Exception as exc:
             log.error("[C] Failed: %s", exc)
 
