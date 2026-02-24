@@ -581,6 +581,214 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Feb 24, 2026 — Strategy Audit, Winning Picks, Expanded Universe -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="ml,ai,crypto,trading,alpha,strategy,audit,forex,etf,commodity,performance,winning"
+          data-category="trading,crypto" data-types="feature,improvement">
+          <div class="update-date">Feb 24, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Live</span>
+            Alpha Engine Goes Fully Autonomous &mdash; Winning Strategies Identified, Losers Killed
+          </div>
+          <div class="update-body">
+            <h4>Alpha Engine: Now Running 24/7 Autonomous</h4>
+            <p>The Alpha Engine is now in <strong>full production autonomous mode</strong> &mdash; scanning 75+ crypto, 11 forex, and 14 equity strategies every 15 minutes via GitHub Actions. No manual intervention required. Picks are validated against live Binance/Yahoo prices in real-time.</p>
+
+            <h4>&#127942; Winning Picks (Verified P&amp;L)</h4>
+            <table>
+              <tr><th>Pair</th><th>Direction</th><th>Entry</th><th>Exit/Current</th><th>P&amp;L</th><th>Strategy</th><th>Status</th></tr>
+              <tr style="color:#22c55e;"><td><strong>BTC-USD</strong></td><td>Long (F&amp;G)</td><td>$63,710</td><td>$64,491</td><td>+1.23%</td><td>VIX/Fear Capitulation</td><td style="color:#22c55e;">GREEN</td></tr>
+              <tr style="color:#22c55e;"><td><strong>ETH-USD</strong></td><td>Long (F&amp;G)</td><td>$1,832</td><td>$1,847</td><td>+0.84%</td><td>VIX/Fear Capitulation</td><td style="color:#22c55e;">GREEN</td></tr>
+              <tr style="color:#22c55e;"><td><strong>SOL-USD</strong></td><td>Long (F&amp;G)</td><td>$77.03</td><td>$78.75</td><td>+2.24%</td><td>VIX/Fear Capitulation</td><td style="color:#22c55e;">GREEN</td></tr>
+              <tr style="color:#22c55e;"><td><strong>IWM</strong></td><td>Long (RSI-2)</td><td>$260.49</td><td>$263.30</td><td>+1.08%</td><td>Connors RSI-2</td><td style="color:#eab308;">CLOSED (timeout, profit)</td></tr>
+              <tr style="color:#22c55e;"><td><strong>TON-USD</strong></td><td>Long</td><td>Various</td><td>Various</td><td>+$772</td><td>Variance Ratio Momentum</td><td style="color:#22c55e;">5/6 WINS (83% WR)</td></tr>
+              <tr style="color:#22c55e;"><td><strong>ATOM-USD</strong></td><td>Long</td><td>$5.83</td><td>$6.18</td><td>+6.0%</td><td>Multi-Sigma Reversal</td><td style="color:#22c55e;">TP HIT</td></tr>
+              <tr style="color:#22c55e;"><td><strong>AUD/JPY/EUR</strong></td><td>Forex</td><td>Various</td><td>Various</td><td>+$61</td><td>Spike MACD Divergence</td><td style="color:#22c55e;">3/3 WINS (100% WR)</td></tr>
+            </table>
+            <p><strong>Note:</strong> These picks were generated autonomously. To verify they&rsquo;re not a fluke, we need 30+ closed trades per strategy (statistical minimum). Currently tracking forward validation on all strategies.</p>
+
+            <h4>&#128200; Strategy Performance Audit (with Trade Counts)</h4>
+            <table>
+              <tr><th>Strategy</th><th>Trades</th><th>Win Rate</th><th>Total P&amp;L</th><th>Sharpe</th><th>Verdict</th></tr>
+              <tr style="color:#22c55e;"><td><strong>variance_ratio_momentum</strong></td><td>6</td><td>83.3%</td><td>+$772</td><td>21.9</td><td>&#11088; WINNING</td></tr>
+              <tr style="color:#22c55e;"><td><strong>spike_macd_divergence</strong></td><td>3</td><td>100%</td><td>+$61</td><td>31.1</td><td>&#11088; WINNING</td></tr>
+              <tr style="color:#22c55e;"><td><strong>multi_sigma_reversal</strong></td><td>1</td><td>100%</td><td>+$120</td><td>&mdash;</td><td>&#10003; Winner</td></tr>
+              <tr style="color:#22c55e;"><td><strong>fractal_sr_bounce</strong></td><td>1</td><td>100%</td><td>+$45</td><td>&mdash;</td><td>&#10003; Winner</td></tr>
+              <tr style="color:#22c55e;"><td><strong>carry_trade_momentum</strong></td><td>1</td><td>100%</td><td>+$18</td><td>&mdash;</td><td>&#10003; Winner (Forex)</td></tr>
+              <tr style="color:#22c55e;"><td><strong>price_level_magnetism</strong></td><td>2</td><td>100%</td><td>+$1</td><td>158.8</td><td>&#10003; Winner (tiny P&amp;L)</td></tr>
+              <tr><td>volume_profile_poc_reversion</td><td>2</td><td>50%</td><td>+$40</td><td>3.2</td><td>Monitoring</td></tr>
+              <tr style="color:#ef4444;"><td><s>spike_volume_explosion</s></td><td>8</td><td>0%</td><td>-$668</td><td>&mdash;</td><td>&#10060; KILLED</td></tr>
+              <tr style="color:#ef4444;"><td><s>smart_money_fvg</s></td><td>5</td><td>0%</td><td>-$369</td><td>&mdash;</td><td>&#10060; KILLED</td></tr>
+              <tr style="color:#ef4444;"><td><s>double_top_bottom_detector</s></td><td>21</td><td>4.8%</td><td><strong>-$17,404</strong></td><td>&mdash;</td><td>&#10060; KILLED (catastrophic)</td></tr>
+            </table>
+            <p><code>double_top_bottom_detector</code> had inverted TP/SL logic &mdash; recording &ldquo;TP_HIT&rdquo; on losing trades. -$17K loss across 21 trades at 4.8% WR. Eliminated immediately.</p>
+
+            <h4>&#127758; Expanded Asset Universe</h4>
+            <p>Added commodity ETFs to capitalize on the 2026 commodity supercycle:</p>
+            <table>
+              <tr><th>Ticker</th><th>Name</th><th>YTD Performance</th><th>Strategies</th></tr>
+              <tr><td><strong>SLV</strong></td><td>iShares Silver ETF</td><td style="color:#22c55e;">+120% YTD</td><td>Connors RSI-2, Fib Trend Pullback, Quick Scanner</td></tr>
+              <tr><td><strong>VDE</strong></td><td>Vanguard Energy ETF</td><td style="color:#22c55e;">+16% YTD</td><td>Connors RSI-2, Fib Trend Pullback, Quick Scanner</td></tr>
+              <tr><td><strong>COPX</strong></td><td>Global X Copper Miners</td><td>Structural deficit</td><td>Connors RSI-2, Fib Trend Pullback, Quick Scanner</td></tr>
+            </table>
+            <p>Gold at $5,200 is the #1 trade of 2026. Silver follows with a gold/silver ratio compression thesis.</p>
+
+            <h4>&#127919; LIVE DASHBOARDS &mdash; Click to Monitor</h4>
+            <div style="display:flex; flex-wrap:wrap; gap:10px; margin:15px 0;">
+              <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" target="_blank" style="display:inline-block; padding:12px 24px; background:linear-gradient(135deg,#22c55e,#16a34a); color:#fff; text-decoration:none; border-radius:8px; font-weight:bold; font-size:1.1em;">&#128200; Alpha Engine Dashboard</a>
+              <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/edge/" target="_blank" style="display:inline-block; padding:12px 24px; background:linear-gradient(135deg,#3b82f6,#2563eb); color:#fff; text-decoration:none; border-radius:8px; font-weight:bold; font-size:1.1em;">&#128200; GSD Edge Engine</a>
+              <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" target="_blank" style="display:inline-block; padding:12px 24px; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; text-decoration:none; border-radius:8px; font-weight:bold; font-size:1.1em;">&#9876; Battleground Arena</a>
+              <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw/" target="_blank" style="display:inline-block; padding:12px 24px; background:linear-gradient(135deg,#a855f7,#7c3aed); color:#fff; text-decoration:none; border-radius:8px; font-weight:bold; font-size:1.1em;">&#128025; KIMI Rise of the Claw</a>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:10px; margin:10px 0;">
+              <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/a/" target="_blank" style="display:inline-block; padding:8px 16px; background:#1e293b; border:1px solid #475569; color:#94a3b8; text-decoration:none; border-radius:6px; font-size:0.9em;">System A (XGBoost)</a>
+              <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/b/" target="_blank" style="display:inline-block; padding:8px 16px; background:#1e293b; border:1px solid #475569; color:#94a3b8; text-decoration:none; border-radius:6px; font-size:0.9em;">System B (Regime)</a>
+              <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/c/" target="_blank" style="display:inline-block; padding:8px 16px; background:#1e293b; border:1px solid #475569; color:#94a3b8; text-decoration:none; border-radius:6px; font-size:0.9em;">System C (GRU-Attention)</a>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:10px; margin:10px 0;">
+              <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/active_picks.json" target="_blank" style="display:inline-block; padding:8px 16px; background:#1e293b; border:1px solid #475569; color:#60a5fa; text-decoration:none; border-radius:6px; font-size:0.9em;">&#128202; Active Picks JSON</a>
+              <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/strategy_performance.json" target="_blank" style="display:inline-block; padding:8px 16px; background:#1e293b; border:1px solid #475569; color:#60a5fa; text-decoration:none; border-radius:6px; font-size:0.9em;">&#128202; Strategy Performance JSON</a>
+              <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/closed_picks.json" target="_blank" style="display:inline-block; padding:8px 16px; background:#1e293b; border:1px solid #475569; color:#60a5fa; text-decoration:none; border-radius:6px; font-size:0.9em;">&#128202; Closed Picks History</a>
+            </div>
+
+            <h4>&#128227; Discord Integration</h4>
+            <p>Discord notifications are wired into both the GSD Edge Engine and Alpha Engine scanners. New HIGH-tier picks and exit alerts are sent automatically. Set up your Discord webhook in the repository secrets (<code>DISCORD_WEBHOOK_URL</code>) to receive real-time alerts.</p>
+
+            <h4>What&rsquo;s Next</h4>
+            <ul>
+              <li><strong>Forward validation:</strong> Need 30+ trades per strategy to confirm edge is statistically real, not a fluke. Currently tracking all strategies.</li>
+              <li><strong>ML model retraining:</strong> 5 critical fixes shipped (cost model, binary labels, 4h timeframe, health gate, calibration). CI pipeline retraining models now.</li>
+              <li><strong>Kill underperformers:</strong> <code>double_top_bottom_detector</code>, <code>spike_volume_explosion</code>, and <code>smart_money_fvg</code> eliminated from future scans.</li>
+              <li><strong>Scale winners:</strong> <code>variance_ratio_momentum</code> (83% WR) and <code>spike_macd_divergence</code> (100% WR) get priority allocation.</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Feb 24, 2026 — 28-Agent Research Audit + Critical Bug Fixes -->
+        <div class="update-entry" style="--dot-color: #ef4444;"
+          data-tags="ml,ai,crypto,trading,research,audit,bugfix,attention,xgboost,regime,validation,battleground"
+          data-category="trading,crypto" data-types="feature,improvement,bugfix">
+          <div class="update-date">Feb 24, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Critical</span>
+            28 AI Research Agents Audit Entire ML Codebase &mdash; 10 Critical Bugs Found &amp; Being Fixed
+          </div>
+          <div class="update-body">
+            <h4>What Happened</h4>
+            <p>We deployed <strong>28 specialized AI research agents</strong> &mdash; each embodying a world-class expert (hedge fund quant, LSTM specialist, risk manager, HFT engineer, etc.) &mdash; to conduct an exhaustive audit of every ML trading system in the codebase. Over 500+ tool calls and 2M+ tokens were processed. The unanimous verdict: <strong>world-class validation infrastructure undermined by implementation bugs and misconfigured hyperparameters.</strong></p>
+
+            <h4>Live Dashboards</h4>
+            <table>
+              <tr><th>System</th><th>Dashboard</th><th>Status</th></tr>
+              <tr><td><strong>System A &mdash; The Filter</strong> (XGBoost)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/a/" target="_blank">Live Dashboard &rarr;</a></td><td style="color:#eab308;">Fixing hyperparams</td></tr>
+              <tr><td><strong>System B &mdash; The Regime</strong> (XGBoost Classifier)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/b/" target="_blank">Live Dashboard &rarr;</a></td><td style="color:#eab308;">Fixing regime labels</td></tr>
+              <tr><td><strong>System C &mdash; The Neural Net</strong> (GRU-Attention)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/c/" target="_blank">Live Dashboard &rarr;</a></td><td style="color:#ef4444;">Fixing attention bug</td></tr>
+              <tr><td><strong>Alpha Engine</strong> (100 strategies)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" target="_blank">Live Dashboard &rarr;</a></td><td style="color:#22c55e;">Active</td></tr>
+              <tr><td><strong>Crypto ML Edge</strong> (LightGBM)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/edge/" target="_blank">Live Dashboard &rarr;</a></td><td style="color:#22c55e;">5 fixes shipped &mdash; retraining</td></tr>
+              <tr><td><strong>KIMI Rise of the Claw</strong> (81 algorithms)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw/" target="_blank">Live Dashboard &rarr;</a></td><td style="color:#22c55e;">Active</td></tr>
+            </table>
+
+            <h4>Top 10 Critical Bugs Discovered</h4>
+            <table>
+              <tr><th>#</th><th>Bug</th><th>Impact</th><th>Status</th></tr>
+              <tr><td>1</td><td><strong>System C attention is a no-op</strong> &mdash; applied after squeeze to length 1</td><td style="color:#ef4444;">Explains 0% WR</td><td style="color:#eab308;">Fixing now</td></tr>
+              <tr><td>2</td><td><strong>XGBoost learning_rate ~6x too high</strong> (0.3 vs correct 0.005-0.05)</td><td style="color:#ef4444;">Guaranteed overfitting</td><td style="color:#eab308;">Fixing now</td></tr>
+              <tr><td>3</td><td><strong>Cost model charges every bar</strong>, not just trade bars</td><td style="color:#ef4444;">All DSR values invalid</td><td style="color:#22c55e;">&#10003; FIXED</td></tr>
+              <tr><td>4</td><td><strong>Regime labels everything &ldquo;range_bound&rdquo;</strong> (ADX&gt;25 too strict)</td><td style="color:#f59e0b;">Regime router broken</td><td>Queued</td></tr>
+              <tr><td>5</td><td><strong>SOPR proxy uses SMA</strong> instead of UTXO data</td><td style="color:#f59e0b;">False on-chain signals</td><td>Queued</td></tr>
+              <tr><td>6</td><td><strong>EnsembleStacker random split</strong> (data leakage)</td><td style="color:#f59e0b;">Meta-learner sees future</td><td style="color:#eab308;">Fixing now</td></tr>
+              <tr><td>7</td><td><strong>Stop losses too tight</strong> for 15m charts</td><td style="color:#f59e0b;">Negative expectancy</td><td>Queued</td></tr>
+              <tr><td>8</td><td>Sequential symbol fetching (12-50s bottleneck)</td><td>Stale data</td><td>Queued</td></tr>
+              <tr><td>9</td><td>Real-time scanner creates O=H=L=C candles</td><td>Destroys microstructure</td><td>Queued</td></tr>
+              <tr><td>10</td><td>CUSUM detector classifies but doesn&rsquo;t act</td><td>Passive monitoring</td><td>Queued</td></tr>
+            </table>
+
+            <h4>Current Performance (Before Fixes)</h4>
+            <table>
+              <tr><th>System</th><th>Win Rate</th><th>Sharpe</th><th>Status</th></tr>
+              <tr><td>System A (XGBoost Filter)</td><td>~28%</td><td>&lt;0</td><td>Negative expectancy</td></tr>
+              <tr><td>System B (Regime)</td><td>Labels all &ldquo;range_bound&rdquo;</td><td>N/A</td><td>Router broken</td></tr>
+              <tr><td>System C (GRU-Attention)</td><td>0%</td><td>&lt;0</td><td>Attention bug</td></tr>
+              <tr><td>Alpha Engine</td><td>28% (68 closed)</td><td>Mixed</td><td>Active, 20 open picks</td></tr>
+              <tr><td>KIMI Rise of the Claw</td><td>Tracking</td><td>TBD</td><td>81 algorithms active</td></tr>
+            </table>
+
+            <h4>90-Day Improvement Roadmap (Updated)</h4>
+            <table>
+              <tr><th>Timeline</th><th>Action</th><th>Expected Impact</th><th>Status</th></tr>
+              <tr><td><strong>Week 1</strong></td><td>Fix cost model, binary labels, 4h timeframe, health gate, probability calibration</td><td>Sharpe: &lt;0 &rarr; 0.3-0.5</td><td style="color:#22c55e;">&#10003; 5/5 DONE</td></tr>
+              <tr><td><strong>Week 1-2</strong></td><td>Fix remaining bugs (attention, hyperparams, regime labels, stop-loss sizing)</td><td>All systems profitable</td><td style="color:#eab308;">In progress</td></tr>
+              <tr><td><strong>Week 3-4</strong></td><td>Add signal quality (cross-sectional momentum, funding rate features, HMM regime detection)</td><td>Sharpe: 0.8-1.2</td><td>Planned</td></tr>
+              <tr><td><strong>Week 5-6</strong></td><td>Wire regime-conditioned ensemble, add Chronos-Bolt zero-shot AI, paper trading validation</td><td>Sharpe: 1.2-1.8</td><td>Planned</td></tr>
+              <tr><td><strong>Week 7-12</strong></td><td>LLM sentiment features, drift monitoring, Alpha Engine test suite, RL meta-allocator</td><td>Sharpe: 1.5-2.0 (target)</td><td>Planned</td></tr>
+            </table>
+
+            <h4>Key Research Insights (28 Agents)</h4>
+            <ul>
+              <li><strong>Signal quality &gt; model complexity</strong> &mdash; fix bugs before adding features (confirmed by 7 researchers)</li>
+              <li><strong>Transaction costs are #1 edge killer</strong> &mdash; moving to 4h timeframe + maker orders (confirmed by 5 researchers)</li>
+              <li><strong>Validation stack is world-class</strong> &mdash; <code>crypto_ml_edge/validation.py</code> has 3 independent purged-CV implementations (called &ldquo;world-class&rdquo; by R021)</li>
+              <li><strong>Live Sharpe 1.5-2.0 is achievable</strong> at 30-min scan on BTC/ETH/SOL &mdash; comparable to professional systematic crypto funds managing $100M-$1B (R001, institutional quant)</li>
+              <li><strong>Free API data offers +0.55-1.1 Sharpe</strong> &mdash; real funding rates, spot-perp basis, F&amp;G index from free Binance/public APIs (R009)</li>
+            </ul>
+
+            <h4>Dashboard Fix Shipped</h4>
+            <p>Fixed JavaScript syntax error (<code>??</code> + <code>||</code> without parentheses inside template literals) that was breaking all 3 Battleground dashboards. All dashboards are now live:</p>
+            <ul>
+              <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/a/" target="_blank">System A Dashboard</a></li>
+              <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/b/" target="_blank">System B Dashboard</a></li>
+              <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/c/" target="_blank">System C Dashboard</a></li>
+            </ul>
+
+            <h4 style="color:#22c55e;">&#9889; 5 Critical Fixes Shipped (Feb 24 Evening)</h4>
+            <p>All five highest-priority fixes from the 28-agent audit have been implemented and are awaiting model retraining:</p>
+            <table>
+              <tr><th>#</th><th>Fix</th><th>What Changed</th><th>Expected Impact</th></tr>
+              <tr><td style="color:#22c55e;">&#10003;</td><td><strong>Cost Model Bug</strong></td><td>Now charges fees only on trade-entry bars, not every bar. Was creating 10-20&times; phantom cost drag.</td><td style="color:#22c55e;">BTC Sharpe: -2.11 &rarr; positive</td></tr>
+              <tr><td style="color:#22c55e;">&#10003;</td><td><strong>Binary Long-Only Labels</strong></td><td>Removed 3-class <code>{-1,0,+1}</code> labeling. Now binary <code>{0=no-trade, 1=long}</code>. Stops wasting model capacity on shorts in structurally long-biased crypto.</td><td style="color:#22c55e;">Max probability 0.55 &rarr; 0.75</td></tr>
+              <tr><td style="color:#22c55e;">&#10003;</td><td><strong>4h Timeframe Support</strong></td><td>Added timeframe-aware bar counts to feature engine. 4h = 4&times; fewer trades = 4&times; less cost drag.</td><td style="color:#22c55e;">Net cost reduction ~75%</td></tr>
+              <tr><td style="color:#22c55e;">&#10003;</td><td><strong>Market Health Gate</strong></td><td>Wired Fear &amp; Greed circuit breaker into scanner. PANIC mode (F&amp;G &le;15) blocks all new picks automatically.</td><td style="color:#22c55e;">Avoids trading during crashes</td></tr>
+              <tr><td style="color:#22c55e;">&#10003;</td><td><strong>Probability Calibration</strong></td><td>Added isotonic calibration to LightGBM output. Raw probabilities were clustered 0.3-0.5; now properly spread for threshold filtering.</td><td style="color:#22c55e;">Better pick selection</td></tr>
+            </table>
+
+            <h4>&#128202; Current Picks Status Report</h4>
+            <table>
+              <tr><th>Metric</th><th>Value</th></tr>
+              <tr><td>Active Picks</td><td><strong>1</strong> &mdash; QQQ (Fibonacci Trend Pullback, 71% confidence, entry $607.87)</td></tr>
+              <tr><td>Closed Today</td><td>9 picks &mdash; 6 rejected by falling knife protection, 1 timeout (+1.08% IWM), 2 closed with -1.8% loss</td></tr>
+              <tr><td>Total Return</td><td style="color:#ef4444;">-4.61%</td></tr>
+              <tr><td>Market Condition</td><td style="color:#ef4444;">EXTREME FEAR (F&amp;G = 8) &mdash; BTC 35% below 200 SMA, ETH 47% below</td></tr>
+              <tr><td>Falling Knife Gate</td><td style="color:#22c55e;">Working correctly &mdash; blocked 6 crypto picks that would have lost money</td></tr>
+              <tr><td>ML Models (Edge)</td><td style="color:#eab308;">0 trained &mdash; retraining with all 5 fixes pending CI pipeline</td></tr>
+            </table>
+            <p><strong>Key insight:</strong> The falling knife protection saved us from 6 losing crypto trades today. Once the market health gate is deployed with the retrained models, the system will also block picks during F&amp;G &le;15 automatically.</p>
+
+            <h4>&#128640; Upcoming Picks Timeline (New Strategies)</h4>
+            <table>
+              <tr><th>When</th><th>What Happens</th><th>Picks Expected</th></tr>
+              <tr><td><strong>Next CI run</strong><br>(after push)</td><td>Models retrain with binary labels + cost fix + calibration. BTC/ETH/BNB on 1h and 4h timeframes.</td><td>6 new models (3 pairs &times; 2 timeframes)</td></tr>
+              <tr><td><strong>Within 24h</strong></td><td>First ML Edge picks with corrected cost model. DSR gate validates which models actually have edge.</td><td>Only DSR-passing models emit picks</td></tr>
+              <tr><td><strong>Ongoing</strong></td><td>Market health gate filters: PANIC &rarr; no new picks. CAUTION &rarr; higher confidence threshold. SAFE &rarr; normal operation.</td><td>Fewer but higher-quality picks</td></tr>
+              <tr><td><strong>Week 2-3</strong></td><td>Add HMM regime detection, cross-sectional momentum features, funding rate integration.</td><td>Sharpe target: 0.8-1.2</td></tr>
+              <tr><td><strong>Week 4-6</strong></td><td>Regime-conditioned ensemble, Chronos-Bolt zero-shot, paper trading validation.</td><td>Sharpe target: 1.2-1.8</td></tr>
+            </table>
+
+            <h4>&#127919; All Live Dashboards</h4>
+            <table>
+              <tr><th>System</th><th>Dashboard Link</th><th>Data Feed</th></tr>
+              <tr><td><strong>Alpha Engine</strong> (100 strategies)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" target="_blank" style="color:#60a5fa;">&#128200; Alpha Dashboard &rarr;</a></td><td><a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/active_picks.json" target="_blank">JSON Feed</a></td></tr>
+              <tr><td><strong>Crypto ML Edge</strong> (LightGBM)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/edge/" target="_blank" style="color:#60a5fa;">&#128200; Edge Dashboard &rarr;</a></td><td><a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/crypto_ml_edge/data/active_picks.json" target="_blank">JSON Feed</a></td></tr>
+              <tr><td><strong>KIMI Rise of the Claw</strong> (81 algos)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw/" target="_blank" style="color:#60a5fa;">&#128200; KIMI Dashboard &rarr;</a></td><td>Real-time signals</td></tr>
+              <tr><td><strong>System A</strong> (XGBoost Filter)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/a/" target="_blank" style="color:#60a5fa;">&#128200; System A &rarr;</a></td><td>Live picks</td></tr>
+              <tr><td><strong>System B</strong> (Regime Classifier)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/b/" target="_blank" style="color:#60a5fa;">&#128200; System B &rarr;</a></td><td>Live picks</td></tr>
+              <tr><td><strong>System C</strong> (GRU-Attention)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/c/" target="_blank" style="color:#60a5fa;">&#128200; System C &rarr;</a></td><td>Live picks</td></tr>
+            </table>
+
+            <h4>Full Research Report</h4>
+            <p><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/CRYPTO_ML_WORLDCLASS_RESEARCH/FINAL_SYNTHESIS_REPORT.md" target="_blank">Read the complete 28-researcher synthesis report &rarr;</a></p>
+          </div>
+        </div>
+
     <!-- Feb 24, 2026 — Deep Research + ML Pilots + Strategy Overhaul -->
     <div class="update-entry" style="--dot-color: #22c55e;"
       data-tags="ml,trading,research,strategies,gold,commodities,sentiment,fibonacci"
@@ -1375,216 +1583,6 @@
               <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/ml_crypto_predictor/enhanced_models/live_picks_tracker.py"
                 target="_blank" class="link-audit">live_picks_tracker.py</a>
             </div>
-          </div>
-        </div>
-
-        <div class="section-year">February 2026</div>
-
-        <!-- Feb 24, 2026 — Strategy Audit, Winning Picks, Expanded Universe -->
-        <div class="update-entry" style="--dot-color: #22c55e;"
-          data-tags="ml,ai,crypto,trading,alpha,strategy,audit,forex,etf,commodity,performance,winning"
-          data-category="trading,crypto" data-types="feature,improvement">
-          <div class="update-date">Feb 24, 2026</div>
-          <div class="update-title">
-            <span class="badge badge-feature">Live</span>
-            Alpha Engine Goes Fully Autonomous &mdash; Winning Strategies Identified, Losers Killed
-          </div>
-          <div class="update-body">
-            <h4>Alpha Engine: Now Running 24/7 Autonomous</h4>
-            <p>The Alpha Engine is now in <strong>full production autonomous mode</strong> &mdash; scanning 75+ crypto, 11 forex, and 14 equity strategies every 15 minutes via GitHub Actions. No manual intervention required. Picks are validated against live Binance/Yahoo prices in real-time.</p>
-
-            <h4>&#127942; Winning Picks (Verified P&amp;L)</h4>
-            <table>
-              <tr><th>Pair</th><th>Direction</th><th>Entry</th><th>Exit/Current</th><th>P&amp;L</th><th>Strategy</th><th>Status</th></tr>
-              <tr style="color:#22c55e;"><td><strong>BTC-USD</strong></td><td>Long (F&amp;G)</td><td>$63,710</td><td>$64,491</td><td>+1.23%</td><td>VIX/Fear Capitulation</td><td style="color:#22c55e;">GREEN</td></tr>
-              <tr style="color:#22c55e;"><td><strong>ETH-USD</strong></td><td>Long (F&amp;G)</td><td>$1,832</td><td>$1,847</td><td>+0.84%</td><td>VIX/Fear Capitulation</td><td style="color:#22c55e;">GREEN</td></tr>
-              <tr style="color:#22c55e;"><td><strong>SOL-USD</strong></td><td>Long (F&amp;G)</td><td>$77.03</td><td>$78.75</td><td>+2.24%</td><td>VIX/Fear Capitulation</td><td style="color:#22c55e;">GREEN</td></tr>
-              <tr style="color:#22c55e;"><td><strong>IWM</strong></td><td>Long (RSI-2)</td><td>$260.49</td><td>$263.30</td><td>+1.08%</td><td>Connors RSI-2</td><td style="color:#eab308;">CLOSED (timeout, profit)</td></tr>
-              <tr style="color:#22c55e;"><td><strong>TON-USD</strong></td><td>Long</td><td>Various</td><td>Various</td><td>+$772</td><td>Variance Ratio Momentum</td><td style="color:#22c55e;">5/6 WINS (83% WR)</td></tr>
-              <tr style="color:#22c55e;"><td><strong>ATOM-USD</strong></td><td>Long</td><td>$5.83</td><td>$6.18</td><td>+6.0%</td><td>Multi-Sigma Reversal</td><td style="color:#22c55e;">TP HIT</td></tr>
-              <tr style="color:#22c55e;"><td><strong>AUD/JPY/EUR</strong></td><td>Forex</td><td>Various</td><td>Various</td><td>+$61</td><td>Spike MACD Divergence</td><td style="color:#22c55e;">3/3 WINS (100% WR)</td></tr>
-            </table>
-            <p><strong>Note:</strong> These picks were generated autonomously. To verify they&rsquo;re not a fluke, we need 30+ closed trades per strategy (statistical minimum). Currently tracking forward validation on all strategies.</p>
-
-            <h4>&#128200; Strategy Performance Audit (with Trade Counts)</h4>
-            <table>
-              <tr><th>Strategy</th><th>Trades</th><th>Win Rate</th><th>Total P&amp;L</th><th>Sharpe</th><th>Verdict</th></tr>
-              <tr style="color:#22c55e;"><td><strong>variance_ratio_momentum</strong></td><td>6</td><td>83.3%</td><td>+$772</td><td>21.9</td><td>&#11088; WINNING</td></tr>
-              <tr style="color:#22c55e;"><td><strong>spike_macd_divergence</strong></td><td>3</td><td>100%</td><td>+$61</td><td>31.1</td><td>&#11088; WINNING</td></tr>
-              <tr style="color:#22c55e;"><td><strong>multi_sigma_reversal</strong></td><td>1</td><td>100%</td><td>+$120</td><td>&mdash;</td><td>&#10003; Winner</td></tr>
-              <tr style="color:#22c55e;"><td><strong>fractal_sr_bounce</strong></td><td>1</td><td>100%</td><td>+$45</td><td>&mdash;</td><td>&#10003; Winner</td></tr>
-              <tr style="color:#22c55e;"><td><strong>carry_trade_momentum</strong></td><td>1</td><td>100%</td><td>+$18</td><td>&mdash;</td><td>&#10003; Winner (Forex)</td></tr>
-              <tr style="color:#22c55e;"><td><strong>price_level_magnetism</strong></td><td>2</td><td>100%</td><td>+$1</td><td>158.8</td><td>&#10003; Winner (tiny P&amp;L)</td></tr>
-              <tr><td>volume_profile_poc_reversion</td><td>2</td><td>50%</td><td>+$40</td><td>3.2</td><td>Monitoring</td></tr>
-              <tr style="color:#ef4444;"><td><s>spike_volume_explosion</s></td><td>8</td><td>0%</td><td>-$668</td><td>&mdash;</td><td>&#10060; KILLED</td></tr>
-              <tr style="color:#ef4444;"><td><s>smart_money_fvg</s></td><td>5</td><td>0%</td><td>-$369</td><td>&mdash;</td><td>&#10060; KILLED</td></tr>
-              <tr style="color:#ef4444;"><td><s>double_top_bottom_detector</s></td><td>21</td><td>4.8%</td><td><strong>-$17,404</strong></td><td>&mdash;</td><td>&#10060; KILLED (catastrophic)</td></tr>
-            </table>
-            <p><code>double_top_bottom_detector</code> had inverted TP/SL logic &mdash; recording &ldquo;TP_HIT&rdquo; on losing trades. -$17K loss across 21 trades at 4.8% WR. Eliminated immediately.</p>
-
-            <h4>&#127758; Expanded Asset Universe</h4>
-            <p>Added commodity ETFs to capitalize on the 2026 commodity supercycle:</p>
-            <table>
-              <tr><th>Ticker</th><th>Name</th><th>YTD Performance</th><th>Strategies</th></tr>
-              <tr><td><strong>SLV</strong></td><td>iShares Silver ETF</td><td style="color:#22c55e;">+120% YTD</td><td>Connors RSI-2, Fib Trend Pullback, Quick Scanner</td></tr>
-              <tr><td><strong>VDE</strong></td><td>Vanguard Energy ETF</td><td style="color:#22c55e;">+16% YTD</td><td>Connors RSI-2, Fib Trend Pullback, Quick Scanner</td></tr>
-              <tr><td><strong>COPX</strong></td><td>Global X Copper Miners</td><td>Structural deficit</td><td>Connors RSI-2, Fib Trend Pullback, Quick Scanner</td></tr>
-            </table>
-            <p>Gold at $5,200 is the #1 trade of 2026. Silver follows with a gold/silver ratio compression thesis.</p>
-
-            <h4>&#127919; LIVE DASHBOARDS &mdash; Click to Monitor</h4>
-            <div style="display:flex; flex-wrap:wrap; gap:10px; margin:15px 0;">
-              <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" target="_blank" style="display:inline-block; padding:12px 24px; background:linear-gradient(135deg,#22c55e,#16a34a); color:#fff; text-decoration:none; border-radius:8px; font-weight:bold; font-size:1.1em;">&#128200; Alpha Engine Dashboard</a>
-              <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/edge/" target="_blank" style="display:inline-block; padding:12px 24px; background:linear-gradient(135deg,#3b82f6,#2563eb); color:#fff; text-decoration:none; border-radius:8px; font-weight:bold; font-size:1.1em;">&#128200; GSD Edge Engine</a>
-              <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" target="_blank" style="display:inline-block; padding:12px 24px; background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; text-decoration:none; border-radius:8px; font-weight:bold; font-size:1.1em;">&#9876; Battleground Arena</a>
-              <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw/" target="_blank" style="display:inline-block; padding:12px 24px; background:linear-gradient(135deg,#a855f7,#7c3aed); color:#fff; text-decoration:none; border-radius:8px; font-weight:bold; font-size:1.1em;">&#128025; KIMI Rise of the Claw</a>
-            </div>
-            <div style="display:flex; flex-wrap:wrap; gap:10px; margin:10px 0;">
-              <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/a/" target="_blank" style="display:inline-block; padding:8px 16px; background:#1e293b; border:1px solid #475569; color:#94a3b8; text-decoration:none; border-radius:6px; font-size:0.9em;">System A (XGBoost)</a>
-              <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/b/" target="_blank" style="display:inline-block; padding:8px 16px; background:#1e293b; border:1px solid #475569; color:#94a3b8; text-decoration:none; border-radius:6px; font-size:0.9em;">System B (Regime)</a>
-              <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/c/" target="_blank" style="display:inline-block; padding:8px 16px; background:#1e293b; border:1px solid #475569; color:#94a3b8; text-decoration:none; border-radius:6px; font-size:0.9em;">System C (GRU-Attention)</a>
-            </div>
-            <div style="display:flex; flex-wrap:wrap; gap:10px; margin:10px 0;">
-              <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/active_picks.json" target="_blank" style="display:inline-block; padding:8px 16px; background:#1e293b; border:1px solid #475569; color:#60a5fa; text-decoration:none; border-radius:6px; font-size:0.9em;">&#128202; Active Picks JSON</a>
-              <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/strategy_performance.json" target="_blank" style="display:inline-block; padding:8px 16px; background:#1e293b; border:1px solid #475569; color:#60a5fa; text-decoration:none; border-radius:6px; font-size:0.9em;">&#128202; Strategy Performance JSON</a>
-              <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/closed_picks.json" target="_blank" style="display:inline-block; padding:8px 16px; background:#1e293b; border:1px solid #475569; color:#60a5fa; text-decoration:none; border-radius:6px; font-size:0.9em;">&#128202; Closed Picks History</a>
-            </div>
-
-            <h4>&#128227; Discord Integration</h4>
-            <p>Discord notifications are wired into both the GSD Edge Engine and Alpha Engine scanners. New HIGH-tier picks and exit alerts are sent automatically. Set up your Discord webhook in the repository secrets (<code>DISCORD_WEBHOOK_URL</code>) to receive real-time alerts.</p>
-
-            <h4>What&rsquo;s Next</h4>
-            <ul>
-              <li><strong>Forward validation:</strong> Need 30+ trades per strategy to confirm edge is statistically real, not a fluke. Currently tracking all strategies.</li>
-              <li><strong>ML model retraining:</strong> 5 critical fixes shipped (cost model, binary labels, 4h timeframe, health gate, calibration). CI pipeline retraining models now.</li>
-              <li><strong>Kill underperformers:</strong> <code>double_top_bottom_detector</code>, <code>spike_volume_explosion</code>, and <code>smart_money_fvg</code> eliminated from future scans.</li>
-              <li><strong>Scale winners:</strong> <code>variance_ratio_momentum</code> (83% WR) and <code>spike_macd_divergence</code> (100% WR) get priority allocation.</li>
-            </ul>
-          </div>
-        </div>
-
-        <!-- Feb 24, 2026 — 28-Agent Research Audit + Critical Bug Fixes -->
-        <div class="update-entry" style="--dot-color: #ef4444;"
-          data-tags="ml,ai,crypto,trading,research,audit,bugfix,attention,xgboost,regime,validation,battleground"
-          data-category="trading,crypto" data-types="feature,improvement,bugfix">
-          <div class="update-date">Feb 24, 2026</div>
-          <div class="update-title">
-            <span class="badge badge-feature">Critical</span>
-            28 AI Research Agents Audit Entire ML Codebase &mdash; 10 Critical Bugs Found &amp; Being Fixed
-          </div>
-          <div class="update-body">
-            <h4>What Happened</h4>
-            <p>We deployed <strong>28 specialized AI research agents</strong> &mdash; each embodying a world-class expert (hedge fund quant, LSTM specialist, risk manager, HFT engineer, etc.) &mdash; to conduct an exhaustive audit of every ML trading system in the codebase. Over 500+ tool calls and 2M+ tokens were processed. The unanimous verdict: <strong>world-class validation infrastructure undermined by implementation bugs and misconfigured hyperparameters.</strong></p>
-
-            <h4>Live Dashboards</h4>
-            <table>
-              <tr><th>System</th><th>Dashboard</th><th>Status</th></tr>
-              <tr><td><strong>System A &mdash; The Filter</strong> (XGBoost)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/a/" target="_blank">Live Dashboard &rarr;</a></td><td style="color:#eab308;">Fixing hyperparams</td></tr>
-              <tr><td><strong>System B &mdash; The Regime</strong> (XGBoost Classifier)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/b/" target="_blank">Live Dashboard &rarr;</a></td><td style="color:#eab308;">Fixing regime labels</td></tr>
-              <tr><td><strong>System C &mdash; The Neural Net</strong> (GRU-Attention)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/c/" target="_blank">Live Dashboard &rarr;</a></td><td style="color:#ef4444;">Fixing attention bug</td></tr>
-              <tr><td><strong>Alpha Engine</strong> (100 strategies)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" target="_blank">Live Dashboard &rarr;</a></td><td style="color:#22c55e;">Active</td></tr>
-              <tr><td><strong>Crypto ML Edge</strong> (LightGBM)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/edge/" target="_blank">Live Dashboard &rarr;</a></td><td style="color:#22c55e;">5 fixes shipped &mdash; retraining</td></tr>
-              <tr><td><strong>KIMI Rise of the Claw</strong> (81 algorithms)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw/" target="_blank">Live Dashboard &rarr;</a></td><td style="color:#22c55e;">Active</td></tr>
-            </table>
-
-            <h4>Top 10 Critical Bugs Discovered</h4>
-            <table>
-              <tr><th>#</th><th>Bug</th><th>Impact</th><th>Status</th></tr>
-              <tr><td>1</td><td><strong>System C attention is a no-op</strong> &mdash; applied after squeeze to length 1</td><td style="color:#ef4444;">Explains 0% WR</td><td style="color:#eab308;">Fixing now</td></tr>
-              <tr><td>2</td><td><strong>XGBoost learning_rate ~6x too high</strong> (0.3 vs correct 0.005-0.05)</td><td style="color:#ef4444;">Guaranteed overfitting</td><td style="color:#eab308;">Fixing now</td></tr>
-              <tr><td>3</td><td><strong>Cost model charges every bar</strong>, not just trade bars</td><td style="color:#ef4444;">All DSR values invalid</td><td style="color:#22c55e;">&#10003; FIXED</td></tr>
-              <tr><td>4</td><td><strong>Regime labels everything &ldquo;range_bound&rdquo;</strong> (ADX&gt;25 too strict)</td><td style="color:#f59e0b;">Regime router broken</td><td>Queued</td></tr>
-              <tr><td>5</td><td><strong>SOPR proxy uses SMA</strong> instead of UTXO data</td><td style="color:#f59e0b;">False on-chain signals</td><td>Queued</td></tr>
-              <tr><td>6</td><td><strong>EnsembleStacker random split</strong> (data leakage)</td><td style="color:#f59e0b;">Meta-learner sees future</td><td style="color:#eab308;">Fixing now</td></tr>
-              <tr><td>7</td><td><strong>Stop losses too tight</strong> for 15m charts</td><td style="color:#f59e0b;">Negative expectancy</td><td>Queued</td></tr>
-              <tr><td>8</td><td>Sequential symbol fetching (12-50s bottleneck)</td><td>Stale data</td><td>Queued</td></tr>
-              <tr><td>9</td><td>Real-time scanner creates O=H=L=C candles</td><td>Destroys microstructure</td><td>Queued</td></tr>
-              <tr><td>10</td><td>CUSUM detector classifies but doesn&rsquo;t act</td><td>Passive monitoring</td><td>Queued</td></tr>
-            </table>
-
-            <h4>Current Performance (Before Fixes)</h4>
-            <table>
-              <tr><th>System</th><th>Win Rate</th><th>Sharpe</th><th>Status</th></tr>
-              <tr><td>System A (XGBoost Filter)</td><td>~28%</td><td>&lt;0</td><td>Negative expectancy</td></tr>
-              <tr><td>System B (Regime)</td><td>Labels all &ldquo;range_bound&rdquo;</td><td>N/A</td><td>Router broken</td></tr>
-              <tr><td>System C (GRU-Attention)</td><td>0%</td><td>&lt;0</td><td>Attention bug</td></tr>
-              <tr><td>Alpha Engine</td><td>28% (68 closed)</td><td>Mixed</td><td>Active, 20 open picks</td></tr>
-              <tr><td>KIMI Rise of the Claw</td><td>Tracking</td><td>TBD</td><td>81 algorithms active</td></tr>
-            </table>
-
-            <h4>90-Day Improvement Roadmap (Updated)</h4>
-            <table>
-              <tr><th>Timeline</th><th>Action</th><th>Expected Impact</th><th>Status</th></tr>
-              <tr><td><strong>Week 1</strong></td><td>Fix cost model, binary labels, 4h timeframe, health gate, probability calibration</td><td>Sharpe: &lt;0 &rarr; 0.3-0.5</td><td style="color:#22c55e;">&#10003; 5/5 DONE</td></tr>
-              <tr><td><strong>Week 1-2</strong></td><td>Fix remaining bugs (attention, hyperparams, regime labels, stop-loss sizing)</td><td>All systems profitable</td><td style="color:#eab308;">In progress</td></tr>
-              <tr><td><strong>Week 3-4</strong></td><td>Add signal quality (cross-sectional momentum, funding rate features, HMM regime detection)</td><td>Sharpe: 0.8-1.2</td><td>Planned</td></tr>
-              <tr><td><strong>Week 5-6</strong></td><td>Wire regime-conditioned ensemble, add Chronos-Bolt zero-shot AI, paper trading validation</td><td>Sharpe: 1.2-1.8</td><td>Planned</td></tr>
-              <tr><td><strong>Week 7-12</strong></td><td>LLM sentiment features, drift monitoring, Alpha Engine test suite, RL meta-allocator</td><td>Sharpe: 1.5-2.0 (target)</td><td>Planned</td></tr>
-            </table>
-
-            <h4>Key Research Insights (28 Agents)</h4>
-            <ul>
-              <li><strong>Signal quality &gt; model complexity</strong> &mdash; fix bugs before adding features (confirmed by 7 researchers)</li>
-              <li><strong>Transaction costs are #1 edge killer</strong> &mdash; moving to 4h timeframe + maker orders (confirmed by 5 researchers)</li>
-              <li><strong>Validation stack is world-class</strong> &mdash; <code>crypto_ml_edge/validation.py</code> has 3 independent purged-CV implementations (called &ldquo;world-class&rdquo; by R021)</li>
-              <li><strong>Live Sharpe 1.5-2.0 is achievable</strong> at 30-min scan on BTC/ETH/SOL &mdash; comparable to professional systematic crypto funds managing $100M-$1B (R001, institutional quant)</li>
-              <li><strong>Free API data offers +0.55-1.1 Sharpe</strong> &mdash; real funding rates, spot-perp basis, F&amp;G index from free Binance/public APIs (R009)</li>
-            </ul>
-
-            <h4>Dashboard Fix Shipped</h4>
-            <p>Fixed JavaScript syntax error (<code>??</code> + <code>||</code> without parentheses inside template literals) that was breaking all 3 Battleground dashboards. All dashboards are now live:</p>
-            <ul>
-              <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/a/" target="_blank">System A Dashboard</a></li>
-              <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/b/" target="_blank">System B Dashboard</a></li>
-              <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/c/" target="_blank">System C Dashboard</a></li>
-            </ul>
-
-            <h4 style="color:#22c55e;">&#9889; 5 Critical Fixes Shipped (Feb 24 Evening)</h4>
-            <p>All five highest-priority fixes from the 28-agent audit have been implemented and are awaiting model retraining:</p>
-            <table>
-              <tr><th>#</th><th>Fix</th><th>What Changed</th><th>Expected Impact</th></tr>
-              <tr><td style="color:#22c55e;">&#10003;</td><td><strong>Cost Model Bug</strong></td><td>Now charges fees only on trade-entry bars, not every bar. Was creating 10-20&times; phantom cost drag.</td><td style="color:#22c55e;">BTC Sharpe: -2.11 &rarr; positive</td></tr>
-              <tr><td style="color:#22c55e;">&#10003;</td><td><strong>Binary Long-Only Labels</strong></td><td>Removed 3-class <code>{-1,0,+1}</code> labeling. Now binary <code>{0=no-trade, 1=long}</code>. Stops wasting model capacity on shorts in structurally long-biased crypto.</td><td style="color:#22c55e;">Max probability 0.55 &rarr; 0.75</td></tr>
-              <tr><td style="color:#22c55e;">&#10003;</td><td><strong>4h Timeframe Support</strong></td><td>Added timeframe-aware bar counts to feature engine. 4h = 4&times; fewer trades = 4&times; less cost drag.</td><td style="color:#22c55e;">Net cost reduction ~75%</td></tr>
-              <tr><td style="color:#22c55e;">&#10003;</td><td><strong>Market Health Gate</strong></td><td>Wired Fear &amp; Greed circuit breaker into scanner. PANIC mode (F&amp;G &le;15) blocks all new picks automatically.</td><td style="color:#22c55e;">Avoids trading during crashes</td></tr>
-              <tr><td style="color:#22c55e;">&#10003;</td><td><strong>Probability Calibration</strong></td><td>Added isotonic calibration to LightGBM output. Raw probabilities were clustered 0.3-0.5; now properly spread for threshold filtering.</td><td style="color:#22c55e;">Better pick selection</td></tr>
-            </table>
-
-            <h4>&#128202; Current Picks Status Report</h4>
-            <table>
-              <tr><th>Metric</th><th>Value</th></tr>
-              <tr><td>Active Picks</td><td><strong>1</strong> &mdash; QQQ (Fibonacci Trend Pullback, 71% confidence, entry $607.87)</td></tr>
-              <tr><td>Closed Today</td><td>9 picks &mdash; 6 rejected by falling knife protection, 1 timeout (+1.08% IWM), 2 closed with -1.8% loss</td></tr>
-              <tr><td>Total Return</td><td style="color:#ef4444;">-4.61%</td></tr>
-              <tr><td>Market Condition</td><td style="color:#ef4444;">EXTREME FEAR (F&amp;G = 8) &mdash; BTC 35% below 200 SMA, ETH 47% below</td></tr>
-              <tr><td>Falling Knife Gate</td><td style="color:#22c55e;">Working correctly &mdash; blocked 6 crypto picks that would have lost money</td></tr>
-              <tr><td>ML Models (Edge)</td><td style="color:#eab308;">0 trained &mdash; retraining with all 5 fixes pending CI pipeline</td></tr>
-            </table>
-            <p><strong>Key insight:</strong> The falling knife protection saved us from 6 losing crypto trades today. Once the market health gate is deployed with the retrained models, the system will also block picks during F&amp;G &le;15 automatically.</p>
-
-            <h4>&#128640; Upcoming Picks Timeline (New Strategies)</h4>
-            <table>
-              <tr><th>When</th><th>What Happens</th><th>Picks Expected</th></tr>
-              <tr><td><strong>Next CI run</strong><br>(after push)</td><td>Models retrain with binary labels + cost fix + calibration. BTC/ETH/BNB on 1h and 4h timeframes.</td><td>6 new models (3 pairs &times; 2 timeframes)</td></tr>
-              <tr><td><strong>Within 24h</strong></td><td>First ML Edge picks with corrected cost model. DSR gate validates which models actually have edge.</td><td>Only DSR-passing models emit picks</td></tr>
-              <tr><td><strong>Ongoing</strong></td><td>Market health gate filters: PANIC &rarr; no new picks. CAUTION &rarr; higher confidence threshold. SAFE &rarr; normal operation.</td><td>Fewer but higher-quality picks</td></tr>
-              <tr><td><strong>Week 2-3</strong></td><td>Add HMM regime detection, cross-sectional momentum features, funding rate integration.</td><td>Sharpe target: 0.8-1.2</td></tr>
-              <tr><td><strong>Week 4-6</strong></td><td>Regime-conditioned ensemble, Chronos-Bolt zero-shot, paper trading validation.</td><td>Sharpe target: 1.2-1.8</td></tr>
-            </table>
-
-            <h4>&#127919; All Live Dashboards</h4>
-            <table>
-              <tr><th>System</th><th>Dashboard Link</th><th>Data Feed</th></tr>
-              <tr><td><strong>Alpha Engine</strong> (100 strategies)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" target="_blank" style="color:#60a5fa;">&#128200; Alpha Dashboard &rarr;</a></td><td><a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/active_picks.json" target="_blank">JSON Feed</a></td></tr>
-              <tr><td><strong>Crypto ML Edge</strong> (LightGBM)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/edge/" target="_blank" style="color:#60a5fa;">&#128200; Edge Dashboard &rarr;</a></td><td><a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/crypto_ml_edge/data/active_picks.json" target="_blank">JSON Feed</a></td></tr>
-              <tr><td><strong>KIMI Rise of the Claw</strong> (81 algos)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw/" target="_blank" style="color:#60a5fa;">&#128200; KIMI Dashboard &rarr;</a></td><td>Real-time signals</td></tr>
-              <tr><td><strong>System A</strong> (XGBoost Filter)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/a/" target="_blank" style="color:#60a5fa;">&#128200; System A &rarr;</a></td><td>Live picks</td></tr>
-              <tr><td><strong>System B</strong> (Regime Classifier)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/b/" target="_blank" style="color:#60a5fa;">&#128200; System B &rarr;</a></td><td>Live picks</td></tr>
-              <tr><td><strong>System C</strong> (GRU-Attention)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/c/" target="_blank" style="color:#60a5fa;">&#128200; System C &rarr;</a></td><td>Live picks</td></tr>
-            </table>
-
-            <h4>Full Research Report</h4>
-            <p><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/CRYPTO_ML_WORLDCLASS_RESEARCH/FINAL_SYNTHESIS_REPORT.md" target="_blank">Read the complete 28-researcher synthesis report &rarr;</a></p>
           </div>
         </div>
 
