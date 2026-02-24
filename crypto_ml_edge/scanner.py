@@ -414,14 +414,31 @@ def _update_performance(data: dict) -> None:
         }
         return
 
-    wins = sum(1 for p in closed if p.get("result") == "win")
-    losses = sum(1 for p in closed if p.get("result") == "loss")
-    timeouts = sum(1 for p in closed if p.get("result") == "timeout")
+    # Count wins/losses accurately: timeout with positive PnL = win, negative = loss
+    wins = 0
+    losses = 0
+    timeouts = 0
+    for p in closed:
+        result = p.get("result", "")
+        pnl = p.get("pnl_pct", 0.0) or 0.0
+        if result == "win" or (result == "timeout" and pnl > 0):
+            wins += 1
+        elif result == "loss" or (result == "timeout" and pnl < 0):
+            losses += 1
+        elif result == "rejected":
+            # Rejected picks (falling knife, etc.) — don't count as trades
+            pass
+        else:
+            timeouts += 1
     total = len(closed)
+    # Actual trades = wins + losses + timeouts (exclude rejected picks)
+    traded = wins + losses + timeouts
 
-    # Calculate returns
+    # Calculate returns (only for picks that actually traded)
     returns = []
     for p in closed:
+        if p.get("result") == "rejected" and p.get("pnl_pct", 0) == 0:
+            continue  # Skip rejected picks that never traded
         entry = p.get("entry_price", 0)
         exit_price = p.get("exit_price", 0)
         if entry > 0 and exit_price > 0:
@@ -445,12 +462,14 @@ def _update_performance(data: dict) -> None:
     else:
         sharpe = 0.0
 
+    rejected = sum(1 for p in closed if p.get("result") == "rejected")
     data["performance"] = {
         "total_picks": total,
         "wins": wins,
         "losses": losses,
         "timeouts": timeouts,
-        "win_rate": round(wins / total, 4) if total > 0 else 0.0,
+        "rejected": rejected,
+        "win_rate": round(wins / traded, 4) if traded > 0 else 0.0,
         "total_return_pct": round(total_return * 100, 2),
         "sharpe_estimate": round(sharpe, 2),
     }

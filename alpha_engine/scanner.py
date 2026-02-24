@@ -259,7 +259,7 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "crypto_fear_greed_contrarian":  ["trending", "ranging", "transitional"],
     "funding_rate_extreme":          ["trending", "ranging", "transitional"],
     "wyckoff_accumulation":          ["ranging", "transitional"],
-    "smart_money_fvg":               ["trending", "ranging", "transitional"],
+    # "smart_money_fvg":             ["trending", "ranging", "transitional"],  # KILLED: 0% WR, -$369 on 5 trades
     "coingecko_trending_volume":     ["trending", "ranging", "transitional"],
     "ape_wisdom_social_momentum":    ["trending", "ranging", "transitional"],
     "btc_dominance_reversal":        ["trending", "ranging", "transitional"],
@@ -286,7 +286,7 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "spike_momentum_ignition":  ["trending"],
     "spike_squeeze_breakout":   ["transitional", "trending"],
     "spike_rsi_extreme":        ["ranging"],
-    "spike_volume_explosion":   ["trending"],
+    # "spike_volume_explosion":   ["trending"],  # KILLED: 0% WR, -$668 on 8 trades
     "spike_macd_divergence":    ["ranging", "transitional"],
     "spike_zscore_extreme":     ["ranging"],
 

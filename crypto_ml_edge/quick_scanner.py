@@ -660,6 +660,64 @@ def _save_picks_json(data: dict) -> None:
             logger.error("Fallback save failed: %s", e2)
 
 
+# ─── Performance calculation ───────────────────────────────────────────────
+
+def _update_performance(data: dict) -> None:
+    """Recalculate performance metrics from closed picks."""
+    closed = data.get("closed_picks", [])
+    if not closed:
+        return
+
+    wins = 0
+    losses = 0
+    timeouts = 0
+    for p in closed:
+        result = p.get("result", "")
+        pnl = p.get("pnl_pct", 0.0) or 0.0
+        if result == "win" or (result == "timeout" and pnl > 0):
+            wins += 1
+        elif result == "loss" or (result == "timeout" and pnl < 0):
+            losses += 1
+        elif result == "rejected":
+            pass  # Don't count rejected picks as trades
+        else:
+            timeouts += 1
+
+    traded = wins + losses + timeouts
+    rejected = sum(1 for p in closed if p.get("result") == "rejected")
+
+    # Calculate returns (only for picks that actually traded)
+    returns = []
+    for p in closed:
+        if p.get("result") == "rejected" and p.get("pnl_pct", 0) == 0:
+            continue
+        pnl = p.get("pnl_pct")
+        if pnl is not None and pnl != 0:
+            returns.append(pnl / 100.0)
+
+    total_return = sum(returns) if returns else 0.0
+
+    import numpy as np
+    if len(returns) >= 2:
+        ret_arr = np.array(returns)
+        mean_ret = float(np.mean(ret_arr))
+        std_ret = float(np.std(ret_arr, ddof=1))
+        sharpe = (mean_ret / std_ret) * np.sqrt(min(len(returns), 365)) if std_ret > 0 else 0.0
+    else:
+        sharpe = 0.0
+
+    data["performance"] = {
+        "total_picks": len(closed),
+        "wins": wins,
+        "losses": losses,
+        "timeouts": timeouts,
+        "rejected": rejected,
+        "win_rate": round(wins / traded, 4) if traded > 0 else 0.0,
+        "total_return_pct": round(total_return * 100, 2),
+        "sharpe_estimate": round(sharpe, 2),
+    }
+
+
 # ─── Main scan function ────────────────────────────────────────────────────
 
 def quick_scan(dry_run: bool = False) -> dict:
@@ -784,6 +842,9 @@ def quick_scan(dry_run: bool = False) -> dict:
                 model_health["last_training"] = last_train
     except Exception:
         pass
+
+    # Recalculate performance from closed picks
+    _update_performance(data)
 
     if not dry_run:
         _save_picks_json(data)
