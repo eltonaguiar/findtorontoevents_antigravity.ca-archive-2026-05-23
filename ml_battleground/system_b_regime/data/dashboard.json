@@ -3,8 +3,8 @@
   "system_name": "system_b_regime",
   "version": "1.0.0",
   "scan_frequency": "Every 30 minutes",
-  "updated": "2026-02-24T04:48:00.045404+00:00",
-  "updated_est": "2026-02-23 11:48 PM EST",
+  "updated": "2026-02-24T05:16:17.759631+00:00",
+  "updated_est": "2026-02-24 12:16 AM EST",
   "dominant_regime": "range_bound",
   "dominant_regime_confidence": 0.0,
   "active_picks": [
@@ -36,32 +36,33 @@
       "timestamp_est": "2026-02-23 08:21 PM EST",
       "pick_reason": "volume_climax_reversal signal on 15m | Regime: trending_down (82% conf) | Confidence 0.49 | R:R 2.0 | F&G=8 | Funding=0.0000",
       "hwm": 1.3295,
-      "current_price": 1.3316,
-      "unrealized_pnl_pct": 1.1946278845440383
+      "current_price": 1.3381,
+      "unrealized_pnl_pct": 0.7123247013430163
     }
   ],
   "stats": {
-    "trades": 3,
+    "trades": 4,
     "wins": 0,
-    "losses": 3,
+    "losses": 4,
     "win_rate": 0.0,
     "avg_win_pct": 0,
-    "avg_loss_pct": -2.091133333333333,
-    "total_pnl_pct": -6.2734,
-    "sharpe": -20.885018479873185,
-    "sortino": -20.885018479873185,
-    "max_dd": 0.06180513738655991,
-    "max_dd_duration": 3,
+    "avg_loss_pct": -2.1685,
+    "total_pnl_pct": -8.674,
+    "sharpe": -24.890504958051245,
+    "sortino": -24.890504958051245,
+    "max_dd": 0.08432744325845815,
+    "max_dd_duration": 4,
     "profit_factor": 0.0,
-    "expectancy": -2.091133333333333
+    "expectancy": -2.1685
   },
   "equity_curve": [
     10000.0,
     9566.31,
     9481.6481565,
-    9381.948626134401
+    9381.948626134401,
+    9156.725567415418
   ],
-  "total_closed": 3,
+  "total_closed": 4,
   "recent_closed": [
     {
       "strategy": "ornstein_uhlenbeck",
@@ -180,21 +181,61 @@
       "gross_pnl_pct": -0.6515,
       "net_pnl_pct": -1.0515,
       "cost_pct": 0.4
+    },
+    {
+      "strategy": "ornstein_uhlenbeck",
+      "symbol": "TIAUSDT",
+      "signal_type": "BUY",
+      "entry_price": 0.2999,
+      "confidence": 0.5828,
+      "reason": "O-U mean reversion: -1.0\u03c3 below equilibrium, half-life 16 bars",
+      "timestamp": "2026-02-24T01:21:30.262619+00:00",
+      "category": "crypto",
+      "atr_value": 0.00393102,
+      "deviation_sigma": -1.0032816137487046,
+      "half_life": 15.798219029678972,
+      "equilibrium": 0.3137783333333333,
+      "take_profit": 0.30776204,
+      "stop_loss": 0.29596898,
+      "risk_reward": 2.0,
+      "tp_atr_mult": 2.0,
+      "sl_atr_mult": 1.0,
+      "tp_sl_method": "regime_atr",
+      "regime": "range_bound",
+      "regime_confidence": 0.9714,
+      "position_scale": 1.0,
+      "timeframe": "1h",
+      "system": "system_b_regime",
+      "version": "1.0.0",
+      "fear_greed": 8,
+      "funding_rate": 0.0,
+      "timestamp_est": "2026-02-23 08:21 PM EST",
+      "pick_reason": "ornstein_uhlenbeck signal on 1h | Regime: range_bound (97% conf) | Confidence 0.58 | R:R 2.0 | F&G=8 | Funding=0.0000",
+      "hwm": 0.2999,
+      "current_price": 0.2999,
+      "unrealized_pnl_pct": 0.0,
+      "exit_price": 0.2948,
+      "exit_reason": "stop_loss",
+      "closed_at": "2026-02-24T04:47:58.784116+00:00",
+      "closed_at_est": "2026-02-23 11:47 PM EST",
+      "gross_pnl_pct": -1.7006,
+      "net_pnl_pct": -2.4006,
+      "cost_pct": 0.7
     }
   ],
   "regime_stats": {
     "range_bound": {
-      "trades": 3,
+      "trades": 4,
       "win_rate": 0.0,
-      "avg_pnl": -2.091133333333333,
-      "total_pnl": -6.2734
+      "avg_pnl": -2.1685,
+      "total_pnl": -8.674
     }
   },
   "strategy_stats": {
     "ornstein_uhlenbeck": {
-      "trades": 2,
+      "trades": 3,
       "wins": 0,
-      "total_pnl": -5.2219,
+      "total_pnl": -7.6225,
       "win_rate": 0.0
     },
     "swing_failure_pattern": {
