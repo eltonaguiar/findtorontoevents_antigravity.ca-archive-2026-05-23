@@ -70,6 +70,24 @@ SYMBOL_TO_BINANCE = {
     "SPY": None, "QQQ": None, "IWM": None, "GLD": None, "TLT": None,
 }
 
+ASSET_CLASS = {
+    "BTC-USD": "Crypto", "ETH-USD": "Crypto", "SOL-USD": "Crypto",
+    "BTCUSDT": "Crypto", "ETHUSDT": "Crypto", "SOLUSDT": "Crypto",
+    "BNBUSDT": "Crypto", "AVAXUSDT": "Crypto", "LINKUSDT": "Crypto",
+    "DOGEUSDT": "Crypto", "XRPUSDT": "Crypto", "ADAUSDT": "Crypto",
+    "MATICUSDT": "Crypto",
+    "SPY": "ETF", "QQQ": "ETF", "IWM": "ETF",
+    "GLD": "ETF", "TLT": "ETF",
+}
+
+ASSET_DESCRIPTIONS = {
+    "IWM": "Russell 2000 Small-Cap ETF",
+    "SPY": "S&P 500 ETF",
+    "QQQ": "Nasdaq 100 ETF",
+    "GLD": "Gold ETF",
+    "TLT": "20+ Year Treasury Bond ETF",
+}
+
 BINANCE_TRACKABLE = {v for v in SYMBOL_TO_BINANCE.values() if v is not None}
 
 
@@ -142,10 +160,15 @@ def normalize_connors_signal(sig: dict) -> Optional[dict]:
     if sig.get("above_200sma") is False:
         conf_factors.append("Below 200 SMA penalty: -0.10")
 
+    asset_cls = ASSET_CLASS.get(symbol, "Crypto")
+    asset_desc = ASSET_DESCRIPTIONS.get(symbol)
+
     return {
         "id": _make_pick_id("connors_rsi2", symbol),
         "pair": binance_pair or symbol,
         "symbol_display": symbol,
+        "asset_class": asset_cls,
+        "asset_description": asset_desc,
         "timeframe": "1d",
         "direction": direction,
         "confidence": round(confidence, 4),
@@ -211,6 +234,7 @@ def normalize_funding_signal(sig: dict) -> Optional[dict]:
         "id": _make_pick_id("funding_rate", symbol),
         "pair": symbol,
         "symbol_display": symbol,
+        "asset_class": ASSET_CLASS.get(symbol, "Crypto"),
         "timeframe": "8h",
         "direction": "long",
         "confidence": round(confidence, 4),
@@ -277,10 +301,15 @@ def normalize_vix_signal(sig: dict) -> Optional[dict]:
         if sig.get(k) is not None:
             indicators[k] = sig[k]
 
+    asset_cls = ASSET_CLASS.get(symbol, "Crypto")
+    asset_desc = ASSET_DESCRIPTIONS.get(symbol)
+
     return {
         "id": _make_pick_id(f"vix_{subtype}", symbol),
         "pair": binance_pair or symbol,
         "symbol_display": symbol,
+        "asset_class": asset_cls,
+        "asset_description": asset_desc,
         "timeframe": "1d",
         "direction": "long",
         "confidence": round(confidence, 4),
