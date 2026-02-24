@@ -290,20 +290,47 @@ def _fetch_live_prices(symbols: list[str]) -> dict:
     return result
 
 
-def passes_validation_gate(stats: dict) -> tuple[bool, str]:
-    """Check if a system has earned 'proven' status."""
-    trades = stats.get("trades", 0)
-    wr = stats.get("win_rate", 0)
-    sr = stats.get("sharpe", 0)
-    dd = stats.get("max_dd", 1)
+def passes_validation_gate(closed_picks: list) -> dict:
+    """
+    Institutional 8-check validation gate.
+    Returns dict with status, checks_passed, and recommendation.
 
-    if trades < 50:
-        return False, f"need 50+ trades (have {trades})"
-    if wr < 0.55:
-        return False, f"need WR > 55% (have {wr:.1%})"
-    if sr < 1.0:
-        return False, f"need Sharpe > 1.0 (have {sr:.2f})"
-    if dd > 0.15:
-        return False, f"need DD < 15% (have {dd:.1%})"
+    Status levels:
+    - COLLECTING: <30 trades, still gathering data
+    - TESTING: 30+ trades but failing >5 checks
+    - MARGINAL: Passing 3-4 checks
+    - PROVEN: Passing 5-6 checks (WR>50%, Sharpe>1.0, DD<15%)
+    - ELITE: Passing 7-8 checks (institutional quality)
+    """
+    from .performance import compute_institutional_metrics
 
-    return True, "PROVEN"
+    metrics = compute_institutional_metrics(closed_picks)
+
+    result = {
+        "status": metrics["status"],
+        "checks_passed": metrics["checks_passed"],
+        "total_checks": 8,
+        "sample_size": metrics["sample_size"],
+        "win_rate": metrics["win_rate"],
+        "sharpe_ratio": metrics["sharpe_ratio"],
+        "profit_factor": metrics["profit_factor"],
+        "max_drawdown_pct": metrics["max_drawdown_pct"],
+        "expectancy": metrics["expectancy"],
+        "calmar_ratio": metrics["calmar_ratio"],
+        "p_value": metrics["p_value"],
+        "check_details": metrics["check_details"],
+    }
+
+    # Recommendation based on status
+    if metrics["status"] == "ELITE":
+        result["recommendation"] = "SCALE UP: Increase position size, reduce restrictions"
+    elif metrics["status"] == "PROVEN":
+        result["recommendation"] = "MAINTAIN: Continue current strategy, monitor for decay"
+    elif metrics["status"] == "MARGINAL":
+        result["recommendation"] = "OPTIMIZE: Review losing trades, tighten filters"
+    elif metrics["status"] == "TESTING":
+        result["recommendation"] = "REVIEW: Strategy may need fundamental changes"
+    else:
+        result["recommendation"] = "COLLECT: Need 30+ closed trades for evaluation"
+
+    return result

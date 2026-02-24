@@ -71,18 +71,32 @@ def scan():
     print(f"  Market Health: {health.value} | F&G={fear_greed}, BTC trend={health_details.get('btc_trend','?')}, "
           f"BTC 24h={health_details.get('btc_24h_change','?')}%, volatility={health_details.get('volatility','?')}")
 
+    # BTC trend context (for logging/awareness)
+    if btc_df_health is not None and len(btc_df_health) >= 200:
+        btc_close = btc_df_health["Close"].values
+        btc_sma50 = float(np.mean(btc_close[-50:]))
+        btc_sma200 = float(np.mean(btc_close[-200:]))
+        btc_now = float(btc_close[-1])
+        if btc_now > btc_sma50 and btc_now > btc_sma200:
+            btc_trend = "BULLISH"
+        elif btc_now < btc_sma200:
+            btc_trend = "BEARISH"
+        else:
+            btc_trend = "NEUTRAL"
+        print(f"  BTC trend: {btc_trend} (${btc_now:.0f} | SMA50=${btc_sma50:.0f} | SMA200=${btc_sma200:.0f})")
+
     if health == MarketHealth.PANIC:
         print(f"  *** PANIC MODE: Skipping all new signal generation ***")
         # Still validate existing picks (TP/SL already done above), but don't open new ones
         save_picks(active, newly_closed, DATA_DIR)
         _write_dashboard_data(active, closed, stats)
-        proven, proven_reason = passes_validation_gate(stats)
+        gate = passes_validation_gate(closed)
         for closed_pick in newly_closed:
             send_pick_exit("The Filter", closed_pick)
         send_system_status(
             system_name=SYSTEM_NAME, system_label="The Filter", version=VERSION,
             active_picks=active, closed_picks=closed, stats=stats,
-            proven=proven, proven_reason=proven_reason,
+            validation_gate=gate,
         )
         print(f"[System A] Scan complete (PANIC mode -- no new trades).")
         return
@@ -233,7 +247,7 @@ def scan():
     _write_dashboard_data(active, closed, stats)
 
     # Send Discord notifications
-    proven, proven_reason = passes_validation_gate(stats)
+    gate = passes_validation_gate(closed)
 
     # Notify exits
     for closed_pick in newly_closed:
@@ -252,8 +266,7 @@ def scan():
         active_picks=active,
         closed_picks=closed,
         stats=stats,
-        proven=proven,
-        proven_reason=proven_reason,
+        validation_gate=gate,
         ml_filter_acceptance_rate=added / max(1, len(new_signals)) if new_signals else None,
     )
 

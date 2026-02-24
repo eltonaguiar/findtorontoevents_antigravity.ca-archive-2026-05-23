@@ -42,15 +42,16 @@ def send_system_status(
     active_picks: list[dict],
     closed_picks: list[dict],
     stats: dict,
-    proven: bool,
-    proven_reason: str,
+    validation_gate: Optional[dict] = None,
     regime: Optional[str] = None,
     regime_confidence: Optional[float] = None,
     ml_filter_acceptance_rate: Optional[float] = None,
+    **kwargs,  # catch legacy proven/proven_reason
 ):
     """
     Send honest status update for a single system.
     Follows the 'Forward Testing — Honest Assessment' pattern.
+    Now uses institutional 8-check validation gate.
     """
     if not WEBHOOK_URL:
         print("[Discord] No DISCORD_WEBHOOK_URL set, skipping notification")
@@ -64,46 +65,45 @@ def send_system_status(
     total_pnl = stats.get("total_pnl_pct", 0)
     pf = stats.get("profit_factor", 0)
 
-    # Color based on honest assessment
-    if proven:
-        color = COLOR_GREEN
-        status_emoji = "\u2705"
-        status_text = "PROVEN"
-    elif trades >= 50 and wr >= 0.50:
-        color = COLOR_YELLOW
-        status_emoji = "\U0001f7e1"
-        status_text = "PROMISING"
-    elif trades >= 20:
-        color = COLOR_YELLOW
-        status_emoji = "\u26a0\ufe0f"
-        status_text = "WARMING UP"
-    elif trades > 0:
-        color = COLOR_PURPLE
-        status_emoji = "\U0001f52c"
-        status_text = "COLLECTING DATA"
-    else:
-        color = COLOR_PURPLE
-        status_emoji = "\U0001f195"
-        status_text = "NO TRADES YET"
+    # Extract validation gate info
+    gate = validation_gate or {}
+    gate_status = gate.get("status", "COLLECTING")
+    checks_passed = gate.get("checks_passed", 0)
+    proven = gate_status in ("PROVEN", "ELITE")
+
+    # Status mapping from gate
+    _STATUS_MAP = {
+        "ELITE": (COLOR_GREEN, "\U0001f3c6", "ELITE"),
+        "PROVEN": (COLOR_GREEN, "\u2705", "PROVEN"),
+        "MARGINAL": (COLOR_YELLOW, "\u26a0\ufe0f", "MARGINAL"),
+        "TESTING": (COLOR_YELLOW, "\U0001f52c", "TESTING"),
+        "COLLECTING": (COLOR_PURPLE, "\U0001f4ca", "COLLECTING DATA"),
+    }
+    color, status_emoji, status_text = _STATUS_MAP.get(gate_status, (COLOR_PURPLE, "\U0001f195", "NO TRADES YET"))
+    if trades == 0:
+        color, status_emoji, status_text = COLOR_PURPLE, "\U0001f195", "NO TRADES YET"
 
     # Build honest performance text
     if trades == 0:
         perf_text = (
             f"{status_emoji} **{status_text}** \u2014 No closed trades yet.\n"
             f"System is scanning and will accumulate paper trades.\n"
-            f"Need 50+ trades with WR>55% & Sharpe>1.0 for PROVEN status."
+            f"Need 30+ trades to begin institutional validation (8 checks)."
         )
     else:
+        gate_line = f"**Gate:** {checks_passed}/8 checks passed \u2014 {gate_status}"
+        if gate.get("recommendation"):
+            gate_line += f"\n{gate['recommendation']}"
         perf_text = (
             f"{status_emoji} **{status_text}** \u2014 {trades} closed trades\n"
             f"```\n"
-            f"Win Rate:       {wr:.1%} {'(target: >55%)' if not proven else _check}\n"
-            f"Sharpe Ratio:   {sharpe:.2f} {'(target: >1.0)' if not proven else _check}\n"
-            f"Max Drawdown:   {max_dd:.1%} {'(target: <15%)' if not proven else _check}\n"
-            f"Profit Factor:  {pf:.2f}\n"
+            f"Win Rate:       {wr:.1%} {'(>50%)' if not proven else _check}\n"
+            f"Sharpe Ratio:   {sharpe:.2f} {'(>1.0)' if not proven else _check}\n"
+            f"Max Drawdown:   {max_dd:.1%} {'(<15%)' if not proven else _check}\n"
+            f"Profit Factor:  {pf:.2f} {'(>1.3)' if not proven else _check}\n"
             f"Total PnL:      {total_pnl:+.2f}%\n"
             f"```\n"
-            f"**Gate:** {proven_reason}"
+            f"{gate_line}"
         )
 
     # Build active picks text
@@ -135,16 +135,19 @@ def send_system_status(
 
     # Build training/readiness text
     readiness_parts = []
-    if trades < 50:
-        readiness_parts.append(f"\U0001f4ca Need {50 - trades} more trades for validation gate")
-    if wr > 0 and wr < 0.55:
-        readiness_parts.append(f"\u26a0\ufe0f Win rate {wr:.1%} below 55% target")
-    if sharpe > 0 and sharpe < 1.0:
-        readiness_parts.append(f"\u26a0\ufe0f Sharpe {sharpe:.2f} below 1.0 target")
-    if max_dd > 0.15:
-        readiness_parts.append(f"\U0001f6a8 Drawdown {max_dd:.1%} exceeds 15% limit")
-    if proven:
-        readiness_parts.append("\u2705 All validation gates passed \u2014 this is a WINNER")
+    if trades < 30:
+        readiness_parts.append(f"\U0001f4ca Need {30 - trades} more trades for validation (8-check gate)")
+    # Show individual check results if available
+    check_details = gate.get("check_details", {})
+    for check_name, detail in check_details.items():
+        if isinstance(detail, dict) and not detail.get("passed", True):
+            val = detail.get("value", "?")
+            thresh = detail.get("threshold", "?")
+            readiness_parts.append(f"\u26a0\ufe0f {check_name}: {val} (need {'>' if check_name != 'max_drawdown' else '<'}{thresh})")
+    if gate_status == "ELITE":
+        readiness_parts.append("\U0001f3c6 ELITE: 7+/8 institutional checks passed!")
+    elif proven:
+        readiness_parts.append("\u2705 PROVEN: 5+/8 checks passed \u2014 system validated")
 
     if ml_filter_acceptance_rate is not None:
         readiness_parts.append(f"\U0001f916 ML Filter accepting {ml_filter_acceptance_rate:.0%} of raw signals")
@@ -180,7 +183,7 @@ def send_system_status(
             "footer": {
                 "text": (
                     f"SUPERPOWERS {system_label} v{version} | "
-                    f"{_proven_check if proven else f'{trades}/50 trades to gate'} | "
+                    f"{gate_status} ({checks_passed}/8 checks) | "
                     f"Not financial advice | All metrics honest"
                 ),
             },

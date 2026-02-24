@@ -326,6 +326,20 @@ def scan():
     print(f"  Market Health: {health.value} | F&G={fear_greed}, BTC trend={health_details.get('btc_trend','?')}, "
           f"BTC 24h={health_details.get('btc_24h_change','?')}%, volatility={health_details.get('volatility','?')}")
 
+    # BTC trend context (for logging/awareness)
+    if btc_1h is not None and len(btc_1h) >= 200:
+        btc_close = btc_1h["Close"].values
+        btc_sma50 = float(np.mean(btc_close[-50:]))
+        btc_sma200 = float(np.mean(btc_close[-200:]))
+        btc_now = float(btc_close[-1])
+        if btc_now > btc_sma50 and btc_now > btc_sma200:
+            btc_trend = "BULLISH"
+        elif btc_now < btc_sma200:
+            btc_trend = "BEARISH"
+        else:
+            btc_trend = "NEUTRAL"
+        print(f"  BTC trend: {btc_trend} (${btc_now:.0f} | SMA50=${btc_sma50:.0f} | SMA200=${btc_sma200:.0f})")
+
     if health == MarketHealth.PANIC:
         print(f"  *** PANIC MODE: Skipping neural net scanning ***")
         all_closed = closed + newly_closed
@@ -561,7 +575,7 @@ def _send_status(active: list, closed: list, stats: dict):
     """Send Discord status notification."""
     from shared.validator import passes_validation_gate
 
-    proven, proven_reason = passes_validation_gate(stats)
+    gate = passes_validation_gate(closed)
 
     send_system_status(
         system_name=SYSTEM_NAME,
@@ -570,8 +584,7 @@ def _send_status(active: list, closed: list, stats: dict):
         active_picks=active,
         closed_picks=closed,
         stats=stats,
-        proven=proven,
-        proven_reason=proven_reason,
+        validation_gate=gate,
     )
 
 

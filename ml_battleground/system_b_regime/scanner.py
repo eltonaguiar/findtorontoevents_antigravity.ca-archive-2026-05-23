@@ -127,16 +127,18 @@ def scan():
             # Classify regime using 1h data preferentially
             # (for 15m, we still classify but use 1h regime if available)
             try:
-                regime, regime_confidence = classify(df, fear_greed=float(fear_greed))
+                regime, regime_confidence, regime_duration = classify(df, fear_greed=float(fear_greed))
+                print(f"  {pair}: regime={regime} conf={regime_confidence:.2f} duration={regime_duration} bars")
             except Exception as e:
                 print(f"  [WARN] Regime classification failed for {pair}: {e}")
-                regime, regime_confidence = "range_bound", 0.40
+                regime, regime_confidence, regime_duration = "range_bound", 0.40, 0
 
             # Track regime for dashboard
             if pair not in regime_summary or interval == "1h":
                 regime_summary[pair] = {
                     "regime": regime,
                     "confidence": regime_confidence,
+                    "regime_duration": regime_duration,
                     "timeframe": interval,
                 }
 
@@ -162,6 +164,7 @@ def scan():
                     "timestamp": now.isoformat(),
                     "fear_greed": fear_greed,
                     "funding_rate": funding_rates.get(pair, 0.0),
+                    "regime_duration": regime_duration,
                     "category": "crypto",
                     "timestamp_est": now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST"),
                     "pick_reason": (
@@ -268,7 +271,7 @@ def _send_status(
 ):
     """Send Discord system status notification."""
     try:
-        proven, proven_reason = passes_validation_gate(stats)
+        gate = passes_validation_gate(closed)
         send_system_status(
             system_name=SYSTEM_NAME,
             system_label=SYSTEM_LABEL,
@@ -276,8 +279,7 @@ def _send_status(
             active_picks=active,
             closed_picks=closed,
             stats=stats,
-            proven=proven,
-            proven_reason=proven_reason,
+            validation_gate=gate,
             regime=regime,
             regime_confidence=regime_confidence,
         )
