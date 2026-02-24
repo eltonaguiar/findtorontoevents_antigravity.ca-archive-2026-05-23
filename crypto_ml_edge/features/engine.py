@@ -71,6 +71,14 @@ FEATURE_NAMES: list[str] = [
 # Callers may safely slice ``output.iloc[WARMUP_BARS:]`` for a clean matrix.
 WARMUP_BARS: int = 200
 
+# Timeframe-aware bar counts for return features.
+# On 1h data: ret_4h = 4 bars, ret_24h = 24 bars, ret_7d = 168 bars.
+# On 4h data: ret_4h = 1 bar,  ret_24h = 6 bars,  ret_7d = 42 bars.
+_TF_BAR_COUNTS = {
+    "1h": {"ret_4h": 4,  "ret_24h": 24,  "ret_7d": 168},
+    "4h": {"ret_4h": 1,  "ret_24h": 6,   "ret_7d": 42},
+}
+
 # ---------------------------------------------------------------------------
 # Private indicator helpers
 # NOTE: Every helper is written so that the output at index i depends only
@@ -221,6 +229,7 @@ def _merge_funding(ohlcv_idx: pd.DatetimeIndex,
 def build_features(
     ohlcv_df: pd.DataFrame,
     funding_df: Optional[pd.DataFrame] = None,
+    timeframe: str = "1h",
 ) -> pd.DataFrame:
     """
     Build the canonical feature matrix for the Crypto ML Edge Engine.
@@ -273,13 +282,12 @@ def build_features(
     # ── FEAT-01: Momentum (lagged returns) ─────────────────────────────────
     # pct_change(n) at index i = (c[i] - c[i-n]) / c[i-n]
     # Uses only historical closes — no lookahead.
+    # Bar counts are timeframe-aware: on 4h data, ret_4h = 1 bar, not 4.
+    tf_bars = _TF_BAR_COUNTS.get(timeframe, _TF_BAR_COUNTS["1h"])
     feat["ret_1h"]  = c.pct_change(1)
-    feat["ret_4h"]  = c.pct_change(4)
-    feat["ret_24h"] = c.pct_change(24)
-    # For 1h data: 7d = 168 bars.  For 4h data: 7d = 42 bars.
-    # We use 168 as a safe default; the caller should pass data at the
-    # correct timeframe granularity.
-    feat["ret_7d"]  = c.pct_change(168)
+    feat["ret_4h"]  = c.pct_change(tf_bars["ret_4h"])
+    feat["ret_24h"] = c.pct_change(tf_bars["ret_24h"])
+    feat["ret_7d"]  = c.pct_change(tf_bars["ret_7d"])
 
     # ── FEAT-02: Funding rate ───────────────────────────────────────────────
     if funding_df is not None:

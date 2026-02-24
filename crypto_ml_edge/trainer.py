@@ -58,6 +58,12 @@ except ImportError:
     _OPTUNA_AVAILABLE = False
 
 try:
+    from sklearn.calibration import CalibratedClassifierCV
+    _CALIBRATION_AVAILABLE = True
+except ImportError:
+    _CALIBRATION_AVAILABLE = False
+
+try:
     import joblib as _joblib
     _JOBLIB_AVAILABLE = True
 except ImportError:
@@ -132,28 +138,26 @@ _FALLBACK_PARAM_GRID = [
 
 # Default LightGBM parameters that are always fixed (not tuned).
 _LGBM_FIXED_PARAMS = {
-    "objective": "multiclass",
-    "num_class": 3,         # labels: -1 → 0, 0 → 1, 1 → 2 (remapped internally)
-    "metric": "multi_logloss",
+    "objective": "binary",       # Binary long-only: {0=no-trade, 1=long}
+    "metric": "binary_logloss",
     "verbose": -1,
     "n_jobs": -1,
     "random_state": 42,
-    "class_weight": "balanced",  # counteract label imbalance (LABL-03 note)
+    "is_unbalance": True,        # counteract label imbalance (LABL-03 note)
 }
 
 
 # ─── Label remapping helpers ──────────────────────────────────────────────────
-# LightGBM multiclass requires labels in {0, 1, 2}. Our labeler produces
-# {-1, 0, 1}. We remap: -1 → 0, 0 → 1, 1 → 2.
+# Binary long-only: labels are already {0, 1}. Remap is identity.
 
 def _remap_labels(y: pd.Series) -> np.ndarray:
-    """Convert triple-barrier labels {-1, 0, 1} → {0, 1, 2}."""
-    return (y.astype(int) + 1).values
+    """Binary long-only: labels are already {0, 1}. Identity remap."""
+    return y.astype(int).values
 
 
 def _unmap_labels(y_pred: np.ndarray) -> np.ndarray:
-    """Convert predicted {0, 1, 2} back to {-1, 0, 1}."""
-    return y_pred.astype(int) - 1
+    """Binary long-only: predictions are already {0, 1}. Identity unmap."""
+    return y_pred.astype(int)
 
 
 # ─── Main trainer class ───────────────────────────────────────────────────────
@@ -228,7 +232,7 @@ class EdgeTrainer:
         logger.info("EdgeTrainer.train: %s %s — start", self.pair, self.timeframe)
 
         # ── Step 1: Build features ──────────────────────────────────────
-        features_df = build_features(ohlcv, funding_df=funding)
+        features_df = build_features(ohlcv, funding_df=funding, timeframe=self.timeframe)
 
         # ── Step 2: Build labels ────────────────────────────────────────
         # ATR for the labeler: un-normalise from the percentage form stored
@@ -307,13 +311,11 @@ class EdgeTrainer:
 
             # ── 4c: OOS predictions ───────────────────────────────────
             proba = pipeline.predict_proba(X_test_clean)
-            # Class order: 0=-1 (short), 1=0 (hold), 2=1 (long)
-            # Use the "long" probability (index 2) as the signal confidence.
-            long_prob  = proba[:, 2]
-            short_prob = proba[:, 0]
+            # Binary: class 0 = no-trade, class 1 = long
+            long_prob  = proba[:, 1]
+            short_prob = np.zeros_like(long_prob)  # no shorts in binary mode
 
-            # Simple strategy: go long when long_prob > 0.5, short when
-            # short_prob > 0.5, else hold.  Compute per-bar returns for DSR.
+            # Go long when long_prob > threshold, else hold.
             fold_returns = self._compute_fold_returns(
                 X_test_clean, y_test_int, long_prob, short_prob
             )
@@ -385,6 +387,26 @@ class EdgeTrainer:
                 X_full.iloc[cutoff:],
                 _remap_labels(y_full.iloc[cutoff:].dropna().astype(int)),
             )
+
+        # ── Step 5.5: Probability calibration (isotonic) ───────────────
+        # LightGBM raw probabilities cluster near 0.3-0.5. Isotonic
+        # calibration spreads them for better threshold filtering.
+        if _CALIBRATION_AVAILABLE:
+            try:
+                X_final = X_pruned if selected_features else X_full
+                # Hold out first 10% as calibration set (already excluded from training)
+                cal_size = max(50, int(0.1 * len(X_final)))
+                X_cal = X_final.iloc[:cal_size]
+                y_cal = _remap_labels(y_full.iloc[:cal_size].dropna().astype(int))
+                if len(X_cal) >= 30 and len(np.unique(y_cal)) > 1:
+                    calibrated = CalibratedClassifierCV(
+                        final_pipeline, method="isotonic", cv="prefit"
+                    )
+                    calibrated.fit(X_cal, y_cal)
+                    final_pipeline = calibrated
+                    logger.info("Isotonic probability calibration applied")
+            except Exception as e:
+                logger.warning("Calibration failed (using uncalibrated): %s", e)
 
         # ── Step 6: DSR gate ────────────────────────────────────────────
         oos_array = np.asarray(oos_returns, dtype=float)
@@ -693,7 +715,7 @@ class EdgeTrainer:
         """
         signals = np.zeros(len(long_prob))
         signals[long_prob  > entry_threshold] =  1.0
-        signals[short_prob > entry_threshold] = -1.0
+        # Binary long-only: no short signals
 
         y_arr = y_test.values.astype(float)
         # Return = signal * label. Label +1 means price hit TP (profitable long).

@@ -239,7 +239,7 @@ class TestNoLookahead:
 # ─── LABL-02: Triple-barrier correctness ─────────────────────────────────────
 
 class TestTripleBarrierLabeling:
-    """LABL-02: +1 = TP hit first, -1 = SL hit first, 0 = timeout."""
+    """LABL-02: +1 = TP hit first, 0 = SL hit first OR timeout (binary long-only)."""
 
     def test_tp_hit_produces_label_plus_one(self):
         """When high crosses TP level before SL — label +1."""
@@ -250,14 +250,14 @@ class TestTripleBarrierLabeling:
         labels = build_labels(df["close"], df["high"], df["low"], atr_s, "1h")
         assert labels.iloc[0] == 1, f"Expected +1, got {labels.iloc[0]}"
 
-    def test_sl_hit_produces_label_minus_one(self):
-        """When low crosses SL level before TP — label -1."""
+    def test_sl_hit_produces_label_zero(self):
+        """When low crosses SL level before TP — label 0 (binary: no-trade)."""
         df, atr_s = _make_ohlcv_with_sl_hit(
             entry_price=100.0, atr=2.0, tp_mult=3.0, sl_mult=2.0,
             sl_hit_bar=4,
         )
         labels = build_labels(df["close"], df["high"], df["low"], atr_s, "1h")
-        assert labels.iloc[0] == -1, f"Expected -1, got {labels.iloc[0]}"
+        assert labels.iloc[0] == 0, f"Expected 0 (binary: SL hit = no-trade), got {labels.iloc[0]}"
 
     def test_timeout_produces_label_zero(self):
         """When neither barrier is hit within max_hold_bars — label 0."""
@@ -303,7 +303,7 @@ class TestTripleBarrierLabeling:
         )
 
     def test_sl_before_tp_wins(self):
-        """If SL is hit before TP — label -1."""
+        """If SL is hit before TP — label 0 (binary: no-trade)."""
         entry_price = 100.0
         atr_val = 2.0
         tf = "1h"
@@ -329,8 +329,8 @@ class TestTripleBarrierLabeling:
         atr_s = _make_atr(n, atr_val, dates)
         labels = build_labels(df["close"], df["high"], df["low"], atr_s, tf)
 
-        assert labels.iloc[0] == -1, (
-            f"Expected -1 (SL hit first at bar 2 vs TP at bar 8), got {labels.iloc[0]}"
+        assert labels.iloc[0] == 0, (
+            f"Expected 0 (binary: SL hit first at bar 2 vs TP at bar 8 = no-trade), got {labels.iloc[0]}"
         )
 
     def test_same_bar_tp_and_sl_hit_tp_wins(self):
@@ -372,7 +372,7 @@ class TestTripleBarrierLabeling:
         )
 
     def test_all_labels_in_valid_set(self):
-        """Every label must be one of {-1, 0, 1}."""
+        """Every label must be one of {0, 1} (binary long-only)."""
         import random
         random.seed(0)
         n = 200
@@ -388,7 +388,7 @@ class TestTripleBarrierLabeling:
         atr_s = _make_atr(n, 1.5, dates)
         labels = build_labels(df["close"], df["high"], df["low"], atr_s, "1h")
 
-        invalid = labels[~labels.isin([-1, 0, 1])]
+        invalid = labels[~labels.isin([0, 1])]
         assert len(invalid) == 0, f"Found invalid labels: {invalid.unique()}"
 
     def test_4h_config_used_correctly(self):
@@ -618,8 +618,8 @@ class TestEmbargo:
     def _make_labels(self, n: int = 100) -> Labels:
         """Build a label series of known values for embargo testing."""
         dates = pd.date_range("2024-01-01", periods=n, freq="1h", tz="UTC")
-        # Alternating 1/-1/0 for easy visual checking
-        vals = np.array([1, -1, 0] * (n // 3 + 1), dtype="int8")[:n]
+        # Alternating 1/0/0 for easy visual checking (binary long-only)
+        vals = np.array([1, 0, 0] * (n // 3 + 1), dtype="int8")[:n]
         return pd.Series(vals, index=dates, dtype="int8", name="label")
 
     def test_embargo_sets_boundary_region_to_nan(self):
@@ -788,22 +788,22 @@ class TestLabelDataframe:
 
 class TestLabelDistribution:
     def test_returns_all_keys(self):
-        labels = pd.Series([1, -1, 0, 1, 0, 0], dtype="int8")
+        labels = pd.Series([1, 0, 0, 1, 0, 0], dtype="int8")
         dist = label_distribution(labels)
         for key in ["n_total", "n_valid", "n_long", "n_short", "n_timeout",
                     "pct_long", "pct_short", "pct_timeout"]:
             assert key in dist
 
     def test_counts_match(self):
-        labels = pd.Series([1, 1, -1, 0, 0, 0], dtype="int8")
+        labels = pd.Series([1, 1, 0, 0, 0, 0], dtype="int8")
         dist = label_distribution(labels)
         assert dist["n_long"]    == 2
-        assert dist["n_short"]   == 1
-        assert dist["n_timeout"] == 3
+        assert dist["n_short"]   == 0  # binary: no shorts
+        assert dist["n_timeout"] == 4  # SL + timeout both map to 0
         assert dist["n_total"]   == 6
 
     def test_nan_excluded_from_valid(self):
-        labels = pd.Series([1.0, np.nan, -1.0, np.nan, 0.0])
+        labels = pd.Series([1.0, np.nan, 0.0, np.nan, 0.0])
         dist = label_distribution(labels)
         assert dist["n_valid"] == 3
         assert dist["n_total"] == 5

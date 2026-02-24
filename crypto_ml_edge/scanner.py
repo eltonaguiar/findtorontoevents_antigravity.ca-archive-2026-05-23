@@ -28,6 +28,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
+# Market health gate — circuit breaker for extreme conditions
+try:
+    from ml_battleground.shared.market_health import (
+        check_market_health, MarketHealth,
+    )
+    _HAS_HEALTH_GATE = True
+except ImportError:
+    _HAS_HEALTH_GATE = False
+
 import numpy as np
 import pandas as pd
 
@@ -174,7 +183,7 @@ def _fetch_live_features(
 
     # Build features using the same engine as training
     try:
-        features_df = build_features(ohlcv, funding_df=funding)
+        features_df = build_features(ohlcv, funding_df=funding, timeframe=timeframe)
     except Exception as e:
         logger.warning("Feature build failed for %s %s: %s", pair, timeframe, e)
         return None
@@ -235,28 +244,23 @@ def _run_inference(
         logger.warning("Inference failed: %s", e)
         return {"direction": "hold", "confidence": 0.0, "class_probabilities": []}
 
-    # proba[0] = P(short), proba[1] = P(hold), proba[2] = P(long)
-    short_prob = float(proba[0])
-    hold_prob = float(proba[1])
-    long_prob = float(proba[2])
+    # Binary long-only: proba[0] = P(no-trade), proba[1] = P(long)
+    no_trade_prob = float(proba[0])
+    long_prob = float(proba[1]) if len(proba) > 1 else 0.0
 
-    # Pick the strongest directional signal
-    if long_prob >= short_prob and long_prob > hold_prob:
+    # Go long when long_prob exceeds no-trade probability
+    if long_prob > no_trade_prob:
         direction = "long"
         confidence = long_prob
-    elif short_prob > long_prob and short_prob > hold_prob:
-        direction = "short"
-        confidence = short_prob
     else:
         direction = "hold"
-        confidence = hold_prob
+        confidence = no_trade_prob
 
     return {
         "direction": direction,
         "confidence": round(confidence, 4),
         "class_probabilities": {
-            "short": round(short_prob, 4),
-            "hold": round(hold_prob, 4),
+            "no_trade": round(no_trade_prob, 4),
             "long": round(long_prob, 4),
         },
     }
@@ -686,6 +690,33 @@ def scan(
     # Step 2: Track existing open picks (check TP/SL)
     data = track_picks(data)
     n_currently_active = len(data.get("picks", []))
+
+    # Step 2.5: Market health gate — skip new picks during PANIC conditions
+    market_health_status = None
+    if _HAS_HEALTH_GATE:
+        try:
+            from crypto_ml_edge.data_fetcher import fetch_fear_greed, fetch_ohlcv
+            fg_df = fetch_fear_greed(days=1)
+            fg = int(fg_df["fg_value"].iloc[-1]) if not fg_df.empty else 50
+            btc_ohlcv = fetch_ohlcv("BTCUSDT", "1h", limit=250)
+            health, health_details = check_market_health(
+                fear_greed=fg, btc_df=btc_ohlcv
+            )
+            market_health_status = health.value
+            data["market_health"] = health_details
+            logger.info("Market health: %s (F&G=%d)", health.value, fg)
+
+            if health == MarketHealth.PANIC:
+                logger.warning(
+                    "MARKET HEALTH: PANIC — circuit breaker active, skipping new picks"
+                )
+                if not dry_run:
+                    _save_picks_json(data)
+                elapsed = round(time.time() - t0, 1)
+                logger.info("=== SCAN CYCLE END === %.1fs | PANIC mode", elapsed)
+                return data
+        except Exception as e:
+            logger.warning("Market health check failed (proceeding): %s", e)
 
     # Step 3: Discover available models
     available_models = _get_available_models(pairs, timeframes)
