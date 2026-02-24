@@ -150,6 +150,11 @@ jobs:
           cp ml_battleground/system_b_regime/data/*.json _site/battleground/b/data/ 2>/dev/null || true
           cp ml_battleground/system_c_deeplearn/data/*.json _site/battleground/c/data/ 2>/dev/null || true
 
+          # Crypto ML Edge dashboard
+          mkdir -p _site/edge
+          cp crypto_ml_edge/dashboard/index.html _site/edge/index.html
+          cp crypto_ml_edge/data/active_picks.json _site/edge/ 2>/dev/null || true
+
           # Create index redirect for convenience
           cat > _site/index.html << 'EOF'
           <!DOCTYPE html>
