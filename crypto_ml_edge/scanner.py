@@ -460,14 +460,43 @@ _PAIR_TO_COINGECKO_ID = {
     "ADAUSDT": "cardano", "AVAXUSDT": "avalanche-2", "LINKUSDT": "chainlink",
     "DOTUSDT": "polkadot", "SUIUSDT": "sui", "NEARUSDT": "near",
     "APTUSDT": "aptos", "ARBUSDT": "arbitrum", "INJUSDT": "injective-protocol",
+    "MATICUSDT": "matic-network",
 }
+
+# ETF/Stock symbols that use Yahoo Finance instead of Binance/CoinGecko
+_ETF_STOCK_SYMBOLS = {"SPY", "QQQ", "IWM", "GLD", "TLT", "DIA", "VTI", "ARKK"}
+
+
+def _fetch_etf_price(symbol: str) -> Optional[float]:
+    """Fetch current price for an ETF/stock symbol via Yahoo Finance API."""
+    import requests
+
+    try:
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
+        params = {"range": "1d", "interval": "1d"}
+        headers = {"User-Agent": "Mozilla/5.0"}
+        resp = requests.get(url, params=params, headers=headers, timeout=10)
+        resp.raise_for_status()
+        data = resp.json()
+        meta = data.get("chart", {}).get("result", [{}])[0].get("meta", {})
+        price = meta.get("regularMarketPrice")
+        if price:
+            return float(price)
+    except Exception as e:
+        logger.warning("Yahoo Finance fetch failed for %s: %s", symbol, e)
+
+    return None
 
 
 def _fetch_current_price(pair: str) -> Optional[float]:
-    """Fetch the current price for a pair. Tries Binance first, falls back to CoinGecko."""
+    """Fetch the current price for a pair. Handles crypto (Binance/CoinGecko) and ETFs (Yahoo Finance)."""
     import requests
 
-    # Try Binance first
+    # Check if this is an ETF/stock symbol
+    if pair in _ETF_STOCK_SYMBOLS:
+        return _fetch_etf_price(pair)
+
+    # Try Binance first (for crypto)
     try:
         url = f"{BINANCE_SPOT_BASE}/api/v3/ticker/price"
         resp = requests.get(url, params={"symbol": pair}, timeout=10)

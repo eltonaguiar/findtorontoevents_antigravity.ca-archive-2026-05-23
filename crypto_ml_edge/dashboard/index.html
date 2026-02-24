@@ -100,6 +100,16 @@
   .badge-stock{background:rgba(168,85,247,.12);color:#a855f7;font-size:.65rem}
   .badge-forex{background:rgba(52,211,153,.12);color:#34d399;font-size:.65rem}
   .asset-desc{font-size:.68rem;color:var(--text3);display:block;margin-top:1px}
+  /* Asset class filters */
+  .asset-filters{display:flex;gap:4px}
+  .filter-btn{padding:4px 12px;border-radius:12px;font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;border:1px solid var(--border);background:var(--bg3);color:var(--text3);cursor:pointer;transition:all .2s}
+  .filter-btn:hover{color:var(--text2);border-color:var(--text3)}
+  .filter-btn.active{background:var(--blue-bg);color:var(--blue);border-color:rgba(59,130,246,.4)}
+  .filter-btn[data-filter="crypto"].active{background:rgba(251,146,60,.15);color:#fb923c;border-color:rgba(251,146,60,.4)}
+  .filter-btn[data-filter="etf"].active{background:rgba(56,189,248,.15);color:#38bdf8;border-color:rgba(56,189,248,.4)}
+  .filter-btn[data-filter="stock"].active{background:rgba(168,85,247,.15);color:#a855f7;border-color:rgba(168,85,247,.4)}
+  .filter-btn[data-filter="forex"].active{background:rgba(52,211,153,.15);color:#34d399;border-color:rgba(52,211,153,.4)}
+
   .audit-toggle{cursor:pointer;color:var(--blue);font-size:.75rem;margin-left:8px;text-decoration:underline}
   .audit-panel{display:none;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:12px 16px;margin-top:8px;font-size:.8rem;line-height:1.6}
   .audit-panel.open{display:block}
@@ -250,7 +260,16 @@
       <div class="table-section">
         <div class="table-header">
           <h2>Active Picks</h2>
-          <span class="count" id="activeCount">0</span>
+          <div style="display:flex;align-items:center;gap:8px">
+            <div class="asset-filters" id="assetFilters">
+              <button class="filter-btn active" data-filter="all" onclick="filterAssetClass('all')">All</button>
+              <button class="filter-btn" data-filter="crypto" onclick="filterAssetClass('crypto')">Crypto</button>
+              <button class="filter-btn" data-filter="etf" onclick="filterAssetClass('etf')">ETF</button>
+              <button class="filter-btn" data-filter="stock" onclick="filterAssetClass('stock')">Stock</button>
+              <button class="filter-btn" data-filter="forex" onclick="filterAssetClass('forex')">Forex</button>
+            </div>
+            <span class="count" id="activeCount">0</span>
+          </div>
         </div>
         <div class="table-wrap">
           <table id="activeTable">
@@ -808,6 +827,23 @@
     if (el) el.classList.toggle('open');
   };
 
+  /* --- Asset class filtering --- */
+  let currentAssetFilter = 'all';
+
+  window.filterAssetClass = function(filter) {
+    currentAssetFilter = filter;
+    document.querySelectorAll('#assetFilters .filter-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.filter === filter);
+    });
+    if (currentData) {
+      const picks = currentData.picks || [];
+      const filtered = filter === 'all' ? picks : picks.filter(p => (p.asset_class || 'Crypto').toLowerCase() === filter);
+      renderActivePicks(filtered);
+      // Update count to show filtered/total
+      document.getElementById('activeCount').textContent = filter === 'all' ? picks.length : filtered.length + ' / ' + picks.length;
+    }
+  };
+
   /* --- Column sorting --- */
   document.querySelectorAll('th[data-sort]').forEach(th => {
     th.addEventListener('click', function() {
@@ -870,10 +906,103 @@
     return d.innerHTML;
   }
 
+  /* --- Live Price Fetching --- */
+  const PAIR_TO_CG_ID = {
+    'BTCUSDT': 'bitcoin', 'ETHUSDT': 'ethereum', 'SOLUSDT': 'solana',
+    'BNBUSDT': 'binancecoin', 'XRPUSDT': 'ripple', 'DOGEUSDT': 'dogecoin',
+    'ADAUSDT': 'cardano', 'AVAXUSDT': 'avalanche-2', 'LINKUSDT': 'chainlink',
+    'DOTUSDT': 'polkadot', 'SUIUSDT': 'sui', 'NEARUSDT': 'near',
+    'APTUSDT': 'aptos', 'ARBUSDT': 'arbitrum', 'INJUSDT': 'injective-protocol',
+    'MATICUSDT': 'matic-network',
+  };
+  const ETF_SYMBOLS = ['SPY', 'QQQ', 'IWM', 'GLD', 'TLT'];
+
+  async function fetchLivePrices(picks) {
+    if (!picks || picks.length === 0) return {};
+    const prices = {};
+
+    // Collect CoinGecko IDs for crypto pairs
+    const cgIds = [];
+    const cgPairMap = {};
+    picks.forEach(p => {
+      const pair = p.pair || '';
+      const cgId = PAIR_TO_CG_ID[pair];
+      if (cgId && !cgPairMap[cgId]) {
+        cgIds.push(cgId);
+        cgPairMap[cgId] = pair;
+      }
+    });
+
+    // Fetch crypto prices from CoinGecko (CORS-friendly, no API key)
+    if (cgIds.length > 0) {
+      try {
+        const resp = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=' + cgIds.join(',') + '&vs_currencies=usd', { cache: 'no-store' });
+        if (resp.ok) {
+          const data = await resp.json();
+          for (const [cgId, pair] of Object.entries(cgPairMap)) {
+            if (data[cgId] && data[cgId].usd) {
+              prices[pair] = data[cgId].usd;
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('CoinGecko price fetch failed:', e.message);
+      }
+    }
+
+    // Fetch ETF prices from Yahoo Finance via allorigins proxy
+    const etfPairs = picks.filter(p => ETF_SYMBOLS.includes(p.pair)).map(p => p.pair);
+    for (const sym of [...new Set(etfPairs)]) {
+      try {
+        const yUrl = 'https://query1.finance.yahoo.com/v8/finance/chart/' + sym + '?range=1d&interval=1d';
+        const proxyUrl = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(yUrl);
+        const resp = await fetch(proxyUrl, { cache: 'no-store' });
+        if (resp.ok) {
+          const data = await resp.json();
+          const meta = data?.chart?.result?.[0]?.meta;
+          if (meta && meta.regularMarketPrice) {
+            prices[sym] = meta.regularMarketPrice;
+          }
+        }
+      } catch (e) {
+        console.warn('Yahoo Finance fetch failed for', sym, e.message);
+      }
+    }
+
+    return prices;
+  }
+
+  function updatePicksWithPrices(picks, prices) {
+    if (!picks || Object.keys(prices).length === 0) return;
+    let updated = false;
+    picks.forEach(p => {
+      const pair = p.pair || '';
+      if (prices[pair] != null) {
+        p.current_price = prices[pair];
+        const entry = p.entry_price || 0;
+        if (entry > 0) {
+          const dir = (p.direction || 'long').toLowerCase();
+          if (dir === 'long') {
+            p.unrealized_pnl_pct = ((prices[pair] - entry) / entry) * 100;
+          } else {
+            p.unrealized_pnl_pct = ((entry - prices[pair]) / entry) * 100;
+          }
+          p.unrealized_pnl_pct = Math.round(p.unrealized_pnl_pct * 100) / 100;
+        }
+        updated = true;
+      }
+    });
+    return updated;
+  }
+
   /* --- Init + refresh --- */
   async function load() {
     const data = await fetchData();
     if (data) {
+      // Fetch live prices and update picks before rendering
+      const picks = data.picks || [];
+      const prices = await fetchLivePrices(picks);
+      updatePicksWithPrices(picks, prices);
       render(data);
     } else {
       showError('Failed to load data from all sources. Check that active_picks.json exists and is accessible.');
