@@ -231,9 +231,9 @@ function render(d) {
   document.getElementById('lastUpdated').textContent = d.updated_est || (d.last_updated ? new Date(d.last_updated).toLocaleString() : 'Just now');
   document.getElementById('scanFreq').textContent = d.scan_frequency ? '\u23F1 ' + d.scan_frequency : '';
 
-  // Regime
-  const regime = d.regime || 'range_bound';
-  const conf = d.regime_confidence ?? 0;
+  // Regime — support both d.regime and d.dominant_regime
+  const regime = d.regime || d.dominant_regime || 'range_bound';
+  const conf = d.regime_confidence ?? (d.dominant_regime_confidence != null ? d.dominant_regime_confidence * 100 : 0);
   const badge = document.getElementById('regimeBadge');
   badge.textContent = REGIME_LABELS[regime] || regime.toUpperCase();
   badge.className = 'regime-badge regime-' + regime;
@@ -256,21 +256,23 @@ function render(d) {
     tlBar.innerHTML = '<div style="flex:1;background:#1e1e3a;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:12px">No regime history yet</div>';
   }
 
-  // Stats
-  const wr = d.metrics?.win_rate ?? 0;
+  // Stats — support both d.metrics.* and d.stats.* field names
+  const m = d.metrics || d.stats || {};
+  const wr = m.win_rate ?? 0;
   const wrEl = document.getElementById('statWR');
-  wrEl.textContent = fmtPct(wr);
-  wrEl.style.color = wrColor(wr);
-  document.getElementById('statWRsub').textContent = (d.metrics?.wins || 0) + 'W / ' + (d.metrics?.losses || 0) + 'L';
-  document.getElementById('statSharpe').textContent = fmtNum(d.metrics?.sharpe_ratio);
-  document.getElementById('statTrades').textContent = d.metrics?.total_trades ?? 0;
-  document.getElementById('statDD').textContent = fmtPct(d.metrics?.max_drawdown);
+  wrEl.textContent = fmtPct(wr * (wr <= 1 ? 100 : 1));
+  wrEl.style.color = wrColor(wr * (wr <= 1 ? 100 : 1));
+  document.getElementById('statWRsub').textContent = (m.wins || 0) + 'W / ' + (m.losses || 0) + 'L';
+  document.getElementById('statSharpe').textContent = fmtNum(m.sharpe_ratio ?? m.sharpe);
+  document.getElementById('statTrades').textContent = m.total_trades ?? m.trades ?? 0;
+  document.getElementById('statDD').textContent = fmtPct((m.max_drawdown ?? m.max_dd ?? 0) * ((m.max_drawdown ?? m.max_dd ?? 0) <= 1 ? 100 : 1));
   document.getElementById('statActive').textContent = d.active_picks?.length ?? 0;
 
   // Validation gates
-  const trades = d.metrics?.total_trades ?? 0;
-  const sharpe = d.metrics?.sharpe_ratio ?? 0;
-  const dd = d.metrics?.max_drawdown ?? 100;
+  const trades = m.total_trades ?? m.trades ?? 0;
+  const sharpe = m.sharpe_ratio ?? m.sharpe ?? 0;
+  const rawDD = m.max_drawdown ?? m.max_dd ?? 0;
+  const dd = rawDD <= 1 ? rawDD * 100 : rawDD;
   const gates = [
     { pass: trades >= 50, label: trades + ' / 50' },
     { pass: wr > 55, label: fmtPct(wr) },
@@ -291,21 +293,23 @@ function render(d) {
   const apBody = document.getElementById('activePicksBody');
   if (d.active_picks?.length) {
     apBody.innerHTML = d.active_picks.map(p => {
-      const pnlClass = (p.unrealized_pnl || 0) >= 0 ? 'pnl-pos' : 'pnl-neg';
-      const sigClass = (p.signal||'').toLowerCase() === 'buy' ? 'badge-buy' : 'badge-sell';
+      const pnl = p.unrealized_pnl_pct ?? p.unrealized_pnl ?? 0;
+      const pnlClass = pnl >= 0 ? 'pnl-pos' : 'pnl-neg';
+      const sig = p.signal_type || p.signal || '--';
+      const sigClass = sig.toLowerCase() === 'buy' ? 'badge-buy' : 'badge-sell';
       return `<tr>
         <td><strong>${p.symbol||'--'}</strong></td>
-        <td><span class="badge ${sigClass}">${p.signal||'--'}</span></td>
+        <td><span class="badge ${sigClass}">${sig}</span></td>
         <td>${p.strategy||'--'}</td>
-        <td>${fmtNum(p.entry,4)}</td>
-        <td>${fmtNum(p.tp,4)}</td>
-        <td>${fmtNum(p.sl,4)}</td>
-        <td>${p.rr||'--'}</td>
-        <td>${fmtNum(p.ml_score)}</td>
+        <td>${fmtNum(p.entry_price ?? p.entry,4)}</td>
+        <td>${fmtNum(p.take_profit ?? p.tp,4)}</td>
+        <td>${fmtNum(p.stop_loss ?? p.sl,4)}</td>
+        <td>${fmtNum(p.risk_reward ?? p.rr,1)}</td>
+        <td>${fmtNum(p.ml_score ?? p.confidence)}</td>
         <td>${p.tp_sl_method||'--'}</td>
         <td>${p.timestamp_est||'--'}</td>
         <td style="white-space:normal;max-width:300px;font-size:11px;color:#94a3b8">${p.pick_reason||'--'}</td>
-        <td class="${pnlClass}">${fmtPct(p.unrealized_pnl)}</td>
+        <td class="${pnlClass}">${fmtPct(pnl)}</td>
       </tr>`;
     }).join('');
   } else {
@@ -314,18 +318,19 @@ function render(d) {
 
   // Closed Trades
   const ctBody = document.getElementById('closedTradesBody');
-  const closed = (d.closed_trades || []).slice(0, 20);
+  const closed = (d.closed_trades || d.recent_closed || []).slice(0, 20);
   if (closed.length) {
     ctBody.innerHTML = closed.map(t => {
-      const pnlClass = (t.net_pnl || 0) >= 0 ? 'pnl-pos' : 'pnl-neg';
+      const pnl = t.net_pnl_pct ?? t.net_pnl ?? 0;
+      const pnlClass = pnl >= 0 ? 'pnl-pos' : 'pnl-neg';
       return `<tr>
         <td><strong>${t.symbol||'--'}</strong></td>
         <td>${t.strategy||'--'}</td>
-        <td>${fmtNum(t.entry,4)}</td>
-        <td>${fmtNum(t.exit,4)}</td>
-        <td class="${pnlClass}">${fmtPct(t.net_pnl)}</td>
+        <td>${fmtNum(t.entry_price ?? t.entry,4)}</td>
+        <td>${fmtNum(t.exit_price ?? t.exit,4)}</td>
+        <td class="${pnlClass}">${fmtPct(pnl)}</td>
         <td>${t.exit_reason||'--'}</td>
-        <td>${t.closed_at_est||'--'}</td>
+        <td>${t.closed_est ?? t.closed_at_est||'--'}</td>
         <td>${t.duration||'--'}</td>
       </tr>`;
     }).join('');

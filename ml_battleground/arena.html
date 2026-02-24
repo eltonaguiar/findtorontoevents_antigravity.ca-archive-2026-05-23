@@ -204,7 +204,16 @@ function render(systems) {
 
   const metrics = {};
   ['a','b','c'].forEach(k => {
-    metrics[k] = systems[k]?.metrics || { win_rate: 0, sharpe_ratio: 0, total_trades: 0, max_drawdown: 0, total_pnl: 0 };
+    const raw = systems[k]?.metrics || systems[k]?.stats || {};
+    metrics[k] = {
+      win_rate: (raw.win_rate ?? 0) * ((raw.win_rate ?? 0) <= 1 ? 100 : 1),
+      sharpe_ratio: raw.sharpe_ratio ?? raw.sharpe ?? 0,
+      total_trades: raw.total_trades ?? raw.trades ?? 0,
+      max_drawdown: (raw.max_drawdown ?? raw.max_dd ?? 0) * ((raw.max_drawdown ?? raw.max_dd ?? 0) <= 1 ? 100 : 1),
+      total_pnl: raw.total_pnl ?? raw.total_pnl_pct ?? 0,
+      wins: raw.wins ?? 0,
+      losses: raw.losses ?? 0
+    };
   });
 
   // Find leaders per column
@@ -335,9 +344,10 @@ function buildConsensus(systems) {
   ['a','b','c'].forEach(k => {
     const picks = systems[k]?.active_picks || [];
     picks.forEach(p => {
-      if (!p.symbol || !p.signal) return;
+      const sig = p.signal_type || p.signal;
+      if (!p.symbol || !sig) return;
       const sym = p.symbol.toUpperCase();
-      const dir = p.signal.toUpperCase();
+      const dir = sig.toUpperCase();
       if (!picksBySymbol[sym]) picksBySymbol[sym] = {};
       if (!picksBySymbol[sym][dir]) picksBySymbol[sym][dir] = [];
       picksBySymbol[sym][dir].push(NAMES[k]);
