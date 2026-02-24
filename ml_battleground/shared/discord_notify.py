@@ -109,22 +109,27 @@ def send_system_status(
     # Build active picks text
     if active_picks:
         picks_lines = []
-        for p in active_picks[:8]:  # max 8 shown
+        for p in active_picks[:6]:  # max 6 shown (more detail per pick)
             sym = p.get("symbol", "?")
             sig = p.get("signal_type", "BUY")
             entry = p.get("entry_price", 0)
+            tp = p.get("take_profit", 0)
+            sl = p.get("stop_loss", 0)
+            rr = p.get("risk_reward", 0)
             unrealized = p.get("unrealized_pnl_pct", 0)
             strat = p.get("strategy", "?")
             ml_score = p.get("ml_score", p.get("confidence", 0))
             issued = p.get("timestamp_est", "")
-            pnl_emoji = "\U0001f7e2" if unrealized > 0 else "\U0001f534"
+            pnl_emoji = "\U0001f7e2" if unrealized > 0 else ("\U0001f534" if unrealized < 0 else "\u26aa")
+            pnl_label = f"P&L: {unrealized:+.2f}%" if unrealized != 0 else "P&L: new"
             picks_lines.append(
-                f"{pnl_emoji} {sym} {sig} @ {entry:.4g} | "
-                f"{unrealized:+.2f}% | ML:{ml_score:.2f} | {issued}"
+                f"{pnl_emoji} **{sym}** {sig} @ `{entry:.4g}`\n"
+                f"   TP: `{tp:.4g}` | SL: `{sl:.4g}` | R:R: `{rr:.1f}` | ML: `{ml_score:.2f}`\n"
+                f"   {pnl_label} | {strat} | {issued}"
             )
-        picks_text = "```\n" + "\n".join(picks_lines) + "\n```"
-        if len(active_picks) > 8:
-            picks_text += f"\n+{len(active_picks) - 8} more active picks"
+        picks_text = "\n".join(picks_lines)
+        if len(active_picks) > 6:
+            picks_text += f"\n+{len(active_picks) - 6} more active picks"
     else:
         picks_text = "_No active positions_"
 

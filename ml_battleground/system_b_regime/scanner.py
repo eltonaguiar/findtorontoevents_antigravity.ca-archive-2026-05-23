@@ -105,7 +105,7 @@ def scan():
         for pair, df in data.items():
             if pair in active_symbols:
                 continue
-            if len(df) < 210:
+            if len(df) < 100:
                 continue
 
             # Classify regime using 1h data preferentially
