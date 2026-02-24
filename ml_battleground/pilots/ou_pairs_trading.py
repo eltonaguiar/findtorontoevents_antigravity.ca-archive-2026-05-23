@@ -173,8 +173,8 @@ def analyze_pair(sym_a, sym_b):
         "B": df_b["Close"],
     }).dropna()
 
-    if len(merged) < 100:
-        print(f"    [SKIP] Only {len(merged)} aligned candles (need 100+)")
+    if len(merged) < 50:
+        print(f"    [SKIP] Only {len(merged)} aligned candles (need 50+)")
         return None
 
     prices_a = merged["A"].values
