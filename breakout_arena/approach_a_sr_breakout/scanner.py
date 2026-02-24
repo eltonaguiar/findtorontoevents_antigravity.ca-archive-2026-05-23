@@ -70,29 +70,79 @@ class SRLevel:
 # ---------------------------------------------------------------------------
 def fetch_klines(symbol: str, interval: str = "4h", limit: int = 500) -> Optional[np.ndarray]:
     """
-    Fetch OHLCV from Binance. Returns numpy array with columns:
-    [timestamp_ms, open, high, low, close, volume]
-    Returns None on failure.
+    Fetch OHLCV with Binance → OKX → Bybit fallback chain.
+    Returns numpy array [timestamp_ms, open, high, low, close, volume] or None.
     """
+    # Try Binance first
+    arr = _fetch_binance(symbol, interval, limit)
+    if arr is not None:
+        return arr
+    # Fallback: OKX
+    arr = _fetch_okx(symbol, interval, limit)
+    if arr is not None:
+        print(f"  [INFO] {symbol} fetched from OKX fallback")
+        return arr
+    # Fallback: Bybit
+    arr = _fetch_bybit(symbol, interval, limit)
+    if arr is not None:
+        print(f"  [INFO] {symbol} fetched from Bybit fallback")
+        return arr
+    print(f"  [ERROR] All exchanges failed for {symbol}")
+    return None
+
+
+def _fetch_binance(symbol: str, interval: str, limit: int) -> Optional[np.ndarray]:
     try:
-        url = f"{BINANCE_BASE}/api/v3/klines"
         resp = requests.get(
-            url,
+            f"{BINANCE_BASE}/api/v3/klines",
             params={"symbol": symbol, "interval": interval, "limit": limit},
             timeout=10,
         )
         resp.raise_for_status()
         data = resp.json()
         if not data or len(data) < 50:
-            print(f"  [WARN] Insufficient data for {symbol}: {len(data) if data else 0} bars")
             return None
-        arr = np.array([
-            [float(d[0]), float(d[1]), float(d[2]), float(d[3]), float(d[4]), float(d[5])]
-            for d in data
-        ])
-        return arr
-    except Exception as e:
-        print(f"  [ERROR] Failed to fetch {symbol}: {e}")
+        return np.array([[float(d[0]), float(d[1]), float(d[2]), float(d[3]), float(d[4]), float(d[5])] for d in data])
+    except Exception:
+        return None
+
+
+def _fetch_okx(symbol: str, interval: str, limit: int) -> Optional[np.ndarray]:
+    try:
+        inst_id = symbol.replace("USDT", "-USDT")
+        bar_map = {"1m": "1m", "5m": "5m", "15m": "15m", "1h": "1H", "4h": "4H", "1d": "1D"}
+        bar = bar_map.get(interval, "4H")
+        resp = requests.get(
+            "https://www.okx.com/api/v5/market/candles",
+            params={"instId": inst_id, "bar": bar, "limit": str(min(limit, 300))},
+            timeout=10,
+        )
+        resp.raise_for_status()
+        data = resp.json().get("data", [])
+        if not data or len(data) < 50:
+            return None
+        data.reverse()
+        return np.array([[float(d[0]), float(d[1]), float(d[2]), float(d[3]), float(d[4]), float(d[5])] for d in data])
+    except Exception:
+        return None
+
+
+def _fetch_bybit(symbol: str, interval: str, limit: int) -> Optional[np.ndarray]:
+    try:
+        interval_map = {"1m": "1", "5m": "5", "15m": "15", "1h": "60", "4h": "240", "1d": "D"}
+        bybit_interval = interval_map.get(interval, "240")
+        resp = requests.get(
+            "https://api.bybit.com/v5/market/kline",
+            params={"category": "spot", "symbol": symbol, "interval": bybit_interval, "limit": str(min(limit, 200))},
+            timeout=10,
+        )
+        resp.raise_for_status()
+        data = resp.json().get("result", {}).get("list", [])
+        if not data or len(data) < 50:
+            return None
+        data.reverse()
+        return np.array([[float(d[0]), float(d[1]), float(d[2]), float(d[3]), float(d[4]), float(d[5])] for d in data])
+    except Exception:
         return None
 
 
