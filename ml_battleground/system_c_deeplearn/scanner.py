@@ -666,11 +666,25 @@ def _write_dashboard_data(active: list, closed: list, stats: dict,
     """Write JSON data for dashboard consumption."""
     os.makedirs(DATA_DIR, exist_ok=True)
 
+    # System C uses a single strategy (GRU-Attention) so inception is system-level
+    STRATEGY_INCEPTION = {
+        "gru_attention": {"inception": "2026-02-23T18:00:00Z", "last_code_update": "2026-02-24T20:00:00Z"},
+    }
+
+    # Enrich closed trades with strategy inception metadata
+    for trade in closed:
+        strat = trade.get("strategy", "")
+        if strat in STRATEGY_INCEPTION:
+            trade["strategy_inception"] = STRATEGY_INCEPTION[strat]["inception"]
+            trade["strategy_last_code_update"] = STRATEGY_INCEPTION[strat]["last_code_update"]
+
     dashboard_data = {
         "system": SYSTEM_LABEL,
         "system_name": SYSTEM_NAME,
         "version": VERSION,
         "scan_frequency": SCAN_FREQUENCY,
+        "inception_date": "2026-02-23T18:00:00Z",
+        "last_code_update": "2026-02-24T20:00:00Z",
         "updated": datetime.now(timezone.utc).isoformat(),
         "updated_est": datetime.now(EST).strftime("%Y-%m-%d %I:%M %p EST"),
         "model_loaded": model_loaded,
@@ -681,6 +695,13 @@ def _write_dashboard_data(active: list, closed: list, stats: dict,
         "recent_closed": closed[-20:] if closed else [],
         "entry_threshold": ENTRY_THRESHOLD,
         "min_rr": MIN_RR,
+        "strategy_breakdown": {
+            strat: {**meta, "trades": sum(1 for t in closed if t.get("strategy") == strat),
+                    "wins": sum(1 for t in closed if t.get("strategy") == strat and (t.get("net_pnl_pct", 0) > 0)),
+                    "total_pnl": round(sum(t.get("net_pnl_pct", 0) for t in closed if t.get("strategy") == strat), 4)}
+            for strat, meta in STRATEGY_INCEPTION.items()
+            if any(t.get("strategy") == strat for t in closed)
+        },
     }
 
     if scan_results:

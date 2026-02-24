@@ -427,11 +427,42 @@ def _write_dashboard_data(
                 "confidence": round(info["confidence"], 4),
             }
 
+    # Strategy inception registry — when each strategy was first added to System B
+    STRATEGY_INCEPTION = {
+        "supertrend_follow":          {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "connors_rsi2":               {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "bollinger_keltner_squeeze":  {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "rsi_macd_confluence":        {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "ema_stack":                  {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "volume_climax_reversal":     {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-24T05:00:00Z"},
+        "swing_failure_pattern":      {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "ornstein_uhlenbeck":         {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "narrative_sniper":           {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "rsi_bb_macd_confluence":     {"inception": "2026-02-24T12:00:00Z", "last_code_update": "2026-02-24T12:00:00Z"},
+        "supertrend_volume_confirmed":{"inception": "2026-02-24T12:00:00Z", "last_code_update": "2026-02-24T12:00:00Z"},
+        "funding_rate_extreme":       {"inception": "2026-02-24T12:00:00Z", "last_code_update": "2026-02-24T12:00:00Z"},
+    }
+
+    # Enrich strategy_stats with inception metadata
+    for strat_name, strat_data in strategy_stats.items():
+        meta = STRATEGY_INCEPTION.get(strat_name, {})
+        strat_data["inception"] = meta.get("inception")
+        strat_data["last_code_update"] = meta.get("last_code_update")
+
+    # Enrich closed trades with strategy inception metadata
+    for trade in closed:
+        strat = trade.get("strategy", "")
+        if strat in STRATEGY_INCEPTION:
+            trade["strategy_inception"] = STRATEGY_INCEPTION[strat]["inception"]
+            trade["strategy_last_code_update"] = STRATEGY_INCEPTION[strat]["last_code_update"]
+
     dashboard_data = {
         "system": SYSTEM_LABEL,
         "system_name": SYSTEM_NAME,
         "version": VERSION,
         "scan_frequency": SCAN_FREQUENCY,
+        "inception_date": "2026-02-23T01:00:00Z",
+        "last_code_update": "2026-02-24T20:00:00Z",
         "updated": datetime.now(timezone.utc).isoformat(),
         "updated_est": datetime.now(EST).strftime("%Y-%m-%d %I:%M %p EST"),
         "dominant_regime": dominant_regime,

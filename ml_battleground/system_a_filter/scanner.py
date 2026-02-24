@@ -356,10 +356,56 @@ def scan():
 
 def _write_dashboard_data(active: list, closed: list, stats: dict):
     """Write JSON data for dashboard consumption."""
+    # Strategy inception registry — when each strategy was first added to System A
+    STRATEGY_INCEPTION = {
+        "supertrend_follow":          {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "connors_rsi2":               {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "bollinger_keltner_squeeze":  {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "rsi_macd_confluence":        {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "ema_stack":                  {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "volume_climax_reversal":     {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "swing_failure_pattern":      {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "ornstein_uhlenbeck":         {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "narrative_sniper":           {"inception": "2026-02-23T01:00:00Z", "last_code_update": "2026-02-23T01:00:00Z"},
+        "rsi_bb_macd_confluence":     {"inception": "2026-02-24T12:00:00Z", "last_code_update": "2026-02-24T12:00:00Z"},
+        "supertrend_volume_confirmed":{"inception": "2026-02-24T12:00:00Z", "last_code_update": "2026-02-24T12:00:00Z"},
+        "funding_rate_extreme":       {"inception": "2026-02-24T12:00:00Z", "last_code_update": "2026-02-24T12:00:00Z"},
+    }
+
+    # Enrich closed trades with strategy inception metadata
+    for trade in closed:
+        strat = trade.get("strategy", "")
+        if strat in STRATEGY_INCEPTION:
+            trade["strategy_inception"] = STRATEGY_INCEPTION[strat]["inception"]
+            trade["strategy_last_code_update"] = STRATEGY_INCEPTION[strat]["last_code_update"]
+
+    # Build strategy breakdown with inception dates
+    strategy_breakdown = {}
+    for trade in closed:
+        strat = trade.get("strategy", "unknown")
+        if strat not in strategy_breakdown:
+            meta = STRATEGY_INCEPTION.get(strat, {})
+            strategy_breakdown[strat] = {
+                "trades": 0, "wins": 0, "total_pnl": 0.0,
+                "inception": meta.get("inception"),
+                "last_code_update": meta.get("last_code_update"),
+            }
+        entry = strategy_breakdown[strat]
+        entry["trades"] += 1
+        pnl = trade.get("net_pnl_pct", 0)
+        entry["total_pnl"] += pnl
+        if pnl > 0:
+            entry["wins"] += 1
+    for s in strategy_breakdown.values():
+        s["win_rate"] = round(s["wins"] / s["trades"] * 100, 1) if s["trades"] else 0
+        s["total_pnl"] = round(s["total_pnl"], 4)
+
     dashboard_data = {
         "system": "The Filter",
         "version": VERSION,
         "scan_frequency": SCAN_FREQUENCY,
+        "inception_date": "2026-02-23T01:00:00Z",
+        "last_code_update": "2026-02-24T20:00:00Z",
         "updated": datetime.now(timezone.utc).isoformat(),
         "updated_est": datetime.now(EST).strftime("%Y-%m-%d %I:%M %p EST"),
         "active_picks": active,
@@ -367,6 +413,7 @@ def _write_dashboard_data(active: list, closed: list, stats: dict):
         "equity_curve": stats.get("equity_curve", []),
         "total_closed": len(closed),
         "recent_closed": closed[-20:] if closed else [],
+        "strategy_breakdown": strategy_breakdown,
     }
     with open(os.path.join(DATA_DIR, "dashboard.json"), "w") as f:
         json.dump(dashboard_data, f, indent=2, default=str)

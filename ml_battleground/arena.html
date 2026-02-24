@@ -37,6 +37,21 @@ tr:hover{background:#ffffff06}
 .status-proven{background:#22c55e22;color:#22c55e;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:700}
 .status-pending{background:#eab30822;color:#eab308;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:700}
 
+/* Age badges & tooltips */
+.age-badge{padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;display:inline-block;margin-left:6px}
+.age-new{background:#22c55e22;color:#22c55e;border:1px solid #22c55e44}
+.age-recent{background:#3b82f622;color:#3b82f6;border:1px solid #3b82f644}
+.age-old{background:#ef444422;color:#ef4444;border:1px solid #ef444444}
+.tip{position:relative;cursor:help;border-bottom:1px dotted #64748b}
+.tip:hover::after{content:attr(data-tip);position:absolute;background:#1e1e3a;color:#e2e8f0;padding:8px 12px;border-radius:6px;font-size:11px;white-space:pre-line;margin-top:22px;left:50%;transform:translateX(-50%);z-index:100;border:1px solid #3b82f644;box-shadow:0 4px 12px rgba(0,0,0,.5);min-width:180px;text-align:left;line-height:1.5;font-weight:400}
+
+/* Filter bar */
+.filter-bar{display:flex;gap:8px;margin:16px 0;flex-wrap:wrap;align-items:center}
+.filter-label{font-size:12px;color:#64748b;text-transform:uppercase;letter-spacing:.5px;font-weight:600;margin-right:4px}
+.filter-btn{padding:6px 14px;border-radius:6px;font-size:12px;font-weight:600;border:1px solid #1e1e3a;background:#12121f;color:#94a3b8;cursor:pointer;transition:all .2s}
+.filter-btn:hover{border-color:#3b82f688;color:#e2e8f0}
+.filter-btn.active{background:#3b82f622;border-color:#3b82f6;color:#3b82f6}
+
 /* Equity Chart */
 .chart-section{background:#12121f;border:1px solid #1e1e3a;border-radius:12px;padding:20px;margin:20px 0}
 canvas{width:100%!important;height:300px!important;display:block}
@@ -54,6 +69,16 @@ canvas{width:100%!important;height:300px!important;display:block}
 .consensus-sell{background:#ef444422;color:#ef4444}
 .consensus-systems{font-size:12px;color:#94a3b8;margin-left:auto}
 
+/* Strategy breakdown */
+.strat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:12px}
+.strat-card{background:#0a0a12;border:1px solid #1e1e3a;border-radius:8px;padding:14px;position:relative;transition:opacity .2s}
+.strat-card.hidden{display:none}
+.strat-card-name{font-size:13px;color:#94a3b8;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.strat-card-wr{font-size:22px;font-weight:800}
+.strat-card-meta{font-size:11px;color:#64748b;margin-top:4px}
+.strat-card-system{position:absolute;top:8px;right:8px;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px}
+.pnl-pos{color:#22c55e;font-weight:700}.pnl-neg{color:#ef4444;font-weight:700}
+
 /* System Cards */
 .system-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:24px 0 12px}
 .system-card{background:#12121f;border:1px solid #1e1e3a;border-radius:12px;padding:20px;text-align:center;transition:border-color .2s,transform .2s;cursor:pointer}
@@ -66,12 +91,14 @@ canvas{width:100%!important;height:300px!important;display:block}
 .system-card-desc{font-size:12px;color:#64748b;margin-bottom:12px}
 .system-card-stat{font-size:24px;font-weight:800}
 .system-card-statlabel{font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:1px}
+.system-card-dates{font-size:10px;color:#475569;margin-top:8px;line-height:1.4}
 
 /* Responsive */
 @media(max-width:768px){
   .system-cards{grid-template-columns:1fr}
   .header-title{font-size:24px}
   .chart-legend{flex-direction:column;align-items:center}
+  .strat-grid{grid-template-columns:1fr}
 }
 @media(max-width:480px){
   .container{padding:10px}
@@ -106,12 +133,25 @@ canvas{width:100%!important;height:300px!important;display:block}
     <div class="section-title">Head-to-Head Comparison</div>
     <table>
       <thead>
-        <tr><th>System</th><th>Trades</th><th>Win Rate</th><th>Sharpe</th><th>Max DD</th><th>Total PnL</th><th>Status</th></tr>
+        <tr><th>System</th><th>Inception</th><th>Last Updated</th><th>Trades</th><th>Win Rate</th><th>Sharpe</th><th>Max DD</th><th>Total PnL</th><th>Status</th></tr>
       </thead>
       <tbody id="compareBody">
-        <tr><td colspan="7" class="loading">Loading all systems...</td></tr>
+        <tr><td colspan="9" class="loading">Loading all systems...</td></tr>
       </tbody>
     </table>
+  </div>
+
+  <!-- Strategy Breakdown with Filter -->
+  <div class="compare-section">
+    <div class="section-title">Strategy Breakdown (All Systems)</div>
+    <div class="filter-bar">
+      <span class="filter-label">Filter by age:</span>
+      <button class="filter-btn active" onclick="filterStrats('all')">All</button>
+      <button class="filter-btn" onclick="filterStrats('new')">New (&lt;12h)</button>
+      <button class="filter-btn" onclick="filterStrats('recent')">Recent (12-48h)</button>
+      <button class="filter-btn" onclick="filterStrats('old')">Old (&gt;48h)</button>
+    </div>
+    <div class="strat-grid" id="stratGrid"><div class="loading">Loading strategies...</div></div>
   </div>
 
   <!-- Overlaid Equity Curves -->
@@ -141,6 +181,7 @@ canvas{width:100%!important;height:300px!important;display:block}
         <div class="system-card-desc">ML Signal Quality Filter</div>
         <div class="system-card-stat system-a" id="cardStatA">--</div>
         <div class="system-card-statlabel">Win Rate</div>
+        <div class="system-card-dates" id="cardDatesA"></div>
       </div>
     </a>
     <a href="system_b_regime/index.html" style="text-decoration:none;color:inherit">
@@ -150,6 +191,7 @@ canvas{width:100%!important;height:300px!important;display:block}
         <div class="system-card-desc">Market Regime Detector</div>
         <div class="system-card-stat system-b" id="cardStatB">--</div>
         <div class="system-card-statlabel">Win Rate</div>
+        <div class="system-card-dates" id="cardDatesB"></div>
       </div>
     </a>
     <a href="system_c_deeplearn/index.html" style="text-decoration:none;color:inherit">
@@ -159,6 +201,7 @@ canvas{width:100%!important;height:300px!important;display:block}
         <div class="system-card-desc">Deep Learning Predictor</div>
         <div class="system-card-stat system-c" id="cardStatC">--</div>
         <div class="system-card-statlabel">Win Rate</div>
+        <div class="system-card-dates" id="cardDatesC"></div>
       </div>
     </a>
   </div>
@@ -178,10 +221,41 @@ const CLASSES = { a: 'system-a', b: 'system-b', c: 'system-c' };
 function fmtPct(v) { return v != null ? v.toFixed(2) + '%' : '--'; }
 function fmtNum(v, d) { return v != null ? v.toFixed(d || 2) : '--'; }
 
+function ageBadge(isoDate) {
+  if (!isoDate) return '';
+  const hrs = (Date.now() - new Date(isoDate).getTime()) / 3600000;
+  if (hrs < 12) return '<span class="age-badge age-new">NEW</span>';
+  if (hrs < 48) return '<span class="age-badge age-recent">RECENT</span>';
+  return '<span class="age-badge age-old">OLD</span>';
+}
+function ageClass(isoDate) {
+  if (!isoDate) return 'old';
+  const hrs = (Date.now() - new Date(isoDate).getTime()) / 3600000;
+  if (hrs < 12) return 'new';
+  if (hrs < 48) return 'recent';
+  return 'old';
+}
+function fmtDate(iso) {
+  if (!iso) return '--';
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-US', {month:'short', day:'numeric'}) + ' ' +
+         d.toLocaleTimeString('en-US', {hour:'2-digit', minute:'2-digit', hour12:true});
+}
+function timeAgo(iso) {
+  if (!iso) return '';
+  const hrs = (Date.now() - new Date(iso).getTime()) / 3600000;
+  if (hrs < 1) return Math.round(hrs * 60) + 'm ago';
+  if (hrs < 24) return Math.round(hrs) + 'h ago';
+  return Math.round(hrs / 24) + 'd ago';
+}
+function wrColor(wr) { return wr >= 55 ? '#22c55e' : wr >= 45 ? '#eab308' : '#ef4444'; }
+
 function isProven(m) {
   if (!m) return false;
   return (m.total_trades || 0) >= 50 && (m.win_rate || 0) > 55 && (m.sharpe_ratio || 0) > 1.0 && (m.max_drawdown || 100) < 15;
 }
+
+let _allStratCards = [];
 
 async function loadAll() {
   const results = {};
@@ -228,14 +302,20 @@ function render(systems) {
     leaders[col] = best;
   });
 
-  // Comparison table
+  // Comparison table with inception + last_updated columns
   const tbody = document.getElementById('compareBody');
   tbody.innerHTML = ['a','b','c'].map(k => {
     const m = metrics[k];
     const proven = isProven(m);
     const ld = (col) => leaders[col] === k ? ' col-leader' : '';
+    const inception = systems[k]?.inception_date;
+    const lastUpdate = systems[k]?.last_code_update;
+    const tipInc = inception ? 'Inception: ' + fmtDate(inception) + '\n(' + timeAgo(inception) + ')' : 'Unknown';
+    const tipUpd = lastUpdate ? 'Code updated: ' + fmtDate(lastUpdate) + '\n(' + timeAgo(lastUpdate) + ')' : 'Unknown';
     return `<tr>
-      <td class="system-name ${CLASSES[k]}">${NAMES[k]}</td>
+      <td class="system-name ${CLASSES[k]}">${NAMES[k]} ${ageBadge(lastUpdate)}</td>
+      <td><span class="tip" data-tip="${tipInc}">${inception ? fmtDate(inception) : '--'}</span></td>
+      <td><span class="tip" data-tip="${tipUpd}">${lastUpdate ? timeAgo(lastUpdate) : '--'}</span></td>
       <td class="${ld('total_trades')}">${m.total_trades || 0}</td>
       <td class="${ld('win_rate')}">${fmtPct(m.win_rate)}</td>
       <td class="${ld('sharpe_ratio')}">${fmtNum(m.sharpe_ratio)}</td>
@@ -249,7 +329,6 @@ function render(systems) {
   const wb = document.getElementById('winnerBadge');
   const provenSystems = ['a','b','c'].filter(k => isProven(metrics[k]));
   if (provenSystems.length) {
-    // Pick best by Sharpe among proven
     let best = provenSystems[0];
     provenSystems.forEach(k => {
       if ((metrics[k].sharpe_ratio || 0) > (metrics[best].sharpe_ratio || 0)) best = k;
@@ -261,10 +340,18 @@ function render(systems) {
     wb.className = 'winner-badge winner-pending';
   }
 
-  // Card stats
-  document.getElementById('cardStatA').textContent = fmtPct(metrics.a.win_rate);
-  document.getElementById('cardStatB').textContent = fmtPct(metrics.b.win_rate);
-  document.getElementById('cardStatC').textContent = fmtPct(metrics.c.win_rate);
+  // Card stats with inception dates
+  ['a','b','c'].forEach(k => {
+    document.getElementById('cardStat' + k.toUpperCase()).textContent = fmtPct(metrics[k].win_rate);
+    const datesEl = document.getElementById('cardDates' + k.toUpperCase());
+    const inc = systems[k]?.inception_date;
+    const upd = systems[k]?.last_code_update || systems[k]?.updated;
+    datesEl.innerHTML = (inc ? 'Since: ' + fmtDate(inc) : '') +
+      (upd ? '<br>Updated: ' + timeAgo(upd) : '');
+  });
+
+  // Build strategy breakdown grid (merged across all systems)
+  buildStratGrid(systems);
 
   // Equity curves overlay
   drawOverlay({
@@ -275,6 +362,63 @@ function render(systems) {
 
   // Consensus signals
   buildConsensus(systems);
+}
+
+function buildStratGrid(systems) {
+  const grid = document.getElementById('stratGrid');
+  const allStrats = [];
+
+  ['a','b','c'].forEach(k => {
+    const breakdown = systems[k]?.strategy_breakdown || systems[k]?.strategy_stats || {};
+    Object.entries(breakdown).forEach(([name, data]) => {
+      allStrats.push({
+        name,
+        system: k,
+        systemLabel: NAMES[k],
+        trades: data.trades || 0,
+        wins: data.wins || 0,
+        win_rate: data.win_rate ?? (data.trades ? Math.round(data.wins / data.trades * 100) : 0),
+        total_pnl: data.total_pnl || 0,
+        inception: data.inception || systems[k]?.inception_date,
+        last_code_update: data.last_code_update || systems[k]?.last_code_update,
+      });
+    });
+  });
+
+  if (!allStrats.length) {
+    grid.innerHTML = '<div class="no-data">No strategy data yet</div>';
+    return;
+  }
+
+  _allStratCards = allStrats;
+
+  grid.innerHTML = allStrats.map((s, i) => {
+    const wr = s.win_rate;
+    const pnlClass = s.total_pnl >= 0 ? 'pnl-pos' : 'pnl-neg';
+    const age = ageClass(s.last_code_update || s.inception);
+    const tipText = 'Inception: ' + fmtDate(s.inception) + '\\nCode updated: ' + fmtDate(s.last_code_update) + '\\nSystem: ' + s.systemLabel + '\\nTrades: ' + s.trades + '\\nPnL: ' + (s.total_pnl >= 0 ? '+' : '') + s.total_pnl.toFixed(2) + '%';
+    return `<div class="strat-card" data-age="${age}" data-idx="${i}">
+      <span class="strat-card-system" style="background:${COLORS[s.system]}22;color:${COLORS[s.system]}">${s.systemLabel.split(' ').pop()}</span>
+      <div class="strat-card-name tip" data-tip="${tipText}">${s.name.replace(/_/g, ' ')} ${ageBadge(s.last_code_update || s.inception)}</div>
+      <div class="strat-card-wr" style="color:${wrColor(wr)}">${wr.toFixed(0)}%</div>
+      <div class="strat-card-meta">${s.trades} trades | <span class="${pnlClass}">${s.total_pnl >= 0 ? '+' : ''}${s.total_pnl.toFixed(2)}%</span></div>
+      <div class="strat-card-meta">Since ${fmtDate(s.inception)}</div>
+    </div>`;
+  }).join('');
+}
+
+function filterStrats(filter) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+
+  document.querySelectorAll('.strat-card').forEach(card => {
+    const age = card.dataset.age;
+    if (filter === 'all') {
+      card.classList.remove('hidden');
+    } else {
+      card.classList.toggle('hidden', age !== filter);
+    }
+  });
 }
 
 function drawOverlay(curves) {
@@ -288,7 +432,6 @@ function drawOverlay(curves) {
   const W = rect.width, H = 300;
   ctx.clearRect(0, 0, W, H);
 
-  // Normalize all curves
   const allSeries = {};
   let anyData = false;
   ['a','b','c'].forEach(k => {
@@ -303,7 +446,6 @@ function drawOverlay(curves) {
     return;
   }
 
-  // Global min/max
   let gMin = Infinity, gMax = -Infinity;
   ['a','b','c'].forEach(k => {
     allSeries[k].forEach(v => { if (v < gMin) gMin = v; if (v > gMax) gMax = v; });
@@ -312,7 +454,6 @@ function drawOverlay(curves) {
   const pad = {t:20,b:30,l:60,r:20};
   const cw = W-pad.l-pad.r, ch = H-pad.t-pad.b;
 
-  // Grid
   ctx.strokeStyle = '#1e1e3a';ctx.lineWidth = 1;
   for(let i=0;i<=4;i++){
     const y = pad.t + ch * i/4;
@@ -321,7 +462,6 @@ function drawOverlay(curves) {
     ctx.fillText((gMax - range*i/4).toFixed(2), pad.l-8, y+4);
   }
 
-  // Draw each line
   ['a','b','c'].forEach(k => {
     const vals = allSeries[k];
     if (vals.length < 2) return;
