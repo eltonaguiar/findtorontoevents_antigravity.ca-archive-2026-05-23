@@ -35,7 +35,16 @@ LOOKBACK_HOURS = 500     # ~21 days of hourly data
 
 
 def fetch_hourly_candles(symbol, limit=500):
-    """Fetch 1h candles from Binance spot API."""
+    """Fetch 1h candles with Binance → Yahoo fallback."""
+    try:
+        from ml_battleground.pilots.data_fetch import fetch_crypto_hourly
+        df = fetch_crypto_hourly(symbol, limit)
+        if df is not None:
+            return df[["Close"]]
+    except ImportError:
+        pass
+
+    # Direct Binance fallback
     url = "https://api.binance.com/api/v3/klines"
     params = {"symbol": symbol, "interval": "1h", "limit": min(limit, 1000)}
     try:

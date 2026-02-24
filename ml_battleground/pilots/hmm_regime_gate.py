@@ -19,7 +19,16 @@ DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 os.makedirs(DATA_DIR, exist_ok=True)
 
 def fetch_btc_daily(days=365):
-    """Fetch BTC/USDT daily candles from Binance (no API key needed)."""
+    """Fetch BTC/USDT daily candles with Binance → CoinGecko → Yahoo fallback."""
+    try:
+        from ml_battleground.pilots.data_fetch import fetch_crypto_daily
+        df = fetch_crypto_daily("BTCUSDT", days)
+        if df is not None:
+            return df
+    except ImportError:
+        pass
+
+    # Direct Binance fallback
     url = "https://api.binance.com/api/v3/klines"
     params = {"symbol": "BTCUSDT", "interval": "1d", "limit": min(days, 1000)}
     resp = requests.get(url, params=params, timeout=15)
