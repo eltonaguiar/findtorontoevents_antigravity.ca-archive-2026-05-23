@@ -435,6 +435,13 @@ def scan():
             ),
         }
 
+        # Calculate initial unrealized P&L from latest close
+        signal["current_price"] = current_price
+        if signal["signal_type"] == "BUY":
+            signal["unrealized_pnl_pct"] = round((current_price - signal["entry_price"]) / signal["entry_price"] * 100, 4)
+        else:
+            signal["unrealized_pnl_pct"] = round((signal["entry_price"] - current_price) / signal["entry_price"] * 100, 4)
+
         new_signals.append(signal)
         active_symbols.add(pair)
         time.sleep(0.1)  # rate limit

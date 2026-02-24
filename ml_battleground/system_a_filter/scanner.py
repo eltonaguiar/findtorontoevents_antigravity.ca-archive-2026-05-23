@@ -140,6 +140,14 @@ def scan():
                     ),
                 })
 
+                # Calculate initial unrealized P&L from latest close
+                current_price = float(df["close"].iloc[-1]) if "close" in df.columns else float(df["Close"].iloc[-1])
+                sig["current_price"] = current_price
+                if sig.get("signal_type", "BUY") == "BUY":
+                    sig["unrealized_pnl_pct"] = round((current_price - sig["entry_price"]) / sig["entry_price"] * 100, 4)
+                else:
+                    sig["unrealized_pnl_pct"] = round((sig["entry_price"] - current_price) / sig["entry_price"] * 100, 4)
+
                 new_signals.append(sig)
                 active_symbols.add(pair)
 
