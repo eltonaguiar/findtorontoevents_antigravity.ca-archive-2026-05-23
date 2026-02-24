@@ -60,11 +60,12 @@ def validate_picks(
         timeframe = pick.get("timeframe", "1h")
         opened_at = datetime.fromisoformat(pick["timestamp"])
 
-        # Track high-water mark
+        # Track high-water mark using CURRENT price (not 24h extremes)
+        # Old bug: day_high/day_low includes wicks from before the trade opened
         if signal == "BUY":
-            hwm = max(pick.get("hwm", entry), day_high)
+            hwm = max(pick.get("hwm", entry), current)
         else:
-            hwm = min(pick.get("hwm", entry), day_low)
+            hwm = min(pick.get("hwm", entry), current)
         pick["hwm"] = hwm
 
         # Check expiry
@@ -79,10 +80,17 @@ def validate_picks(
             newly_closed.append(pick)
             continue
 
-        # Check SL (priority over TP — conservative)
-        sl_hit = (day_low <= sl) if signal == "BUY" else (day_high >= sl)
+        # Check SL using CURRENT price with 0.3% buffer
+        # (accounts for spread/slippage between 30-min polls)
+        # OLD (buggy): sl_hit = (day_low <= sl) — used 24h rolling low,
+        #   which could include wicks from BEFORE the trade was opened
+        SL_BUFFER = 0.003  # 0.3% tolerance
+        if signal == "BUY":
+            sl_hit = current <= sl * (1 + SL_BUFFER)
+        else:
+            sl_hit = current >= sl * (1 - SL_BUFFER)
         if sl_hit:
-            pick["exit_price"] = sl
+            pick["exit_price"] = current  # realistic: exit at current, not exact SL
             pick["exit_reason"] = "stop_loss"
             pick["closed_at"] = now.isoformat()
             pick["closed_at_est"] = now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST")
@@ -90,10 +98,13 @@ def validate_picks(
             newly_closed.append(pick)
             continue
 
-        # Check TP
-        tp_hit = (day_high >= tp) if signal == "BUY" else (day_low <= tp)
+        # Check TP using CURRENT price with buffer
+        if signal == "BUY":
+            tp_hit = current >= tp * (1 - SL_BUFFER)
+        else:
+            tp_hit = current <= tp * (1 + SL_BUFFER)
         if tp_hit:
-            pick["exit_price"] = tp
+            pick["exit_price"] = current  # realistic: exit at current, not exact TP
             pick["exit_reason"] = "take_profit"
             pick["closed_at"] = now.isoformat()
             pick["closed_at_est"] = now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST")
@@ -101,13 +112,13 @@ def validate_picks(
             newly_closed.append(pick)
             continue
 
-        # Check trailing stop
+        # Check trailing stop using CURRENT price (not 24h extremes)
         if signal == "BUY":
             unrealized = (hwm - entry) / entry
             if unrealized > TRAIL_ACTIVATE_PCT:
                 trail_level = hwm * (1 - TRAIL_STOP_PCT)
-                if day_low <= trail_level:
-                    pick["exit_price"] = trail_level
+                if current <= trail_level:
+                    pick["exit_price"] = current
                     pick["exit_reason"] = "trailing_stop"
                     pick["closed_at"] = now.isoformat()
                     pick["closed_at_est"] = now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST")
@@ -118,8 +129,8 @@ def validate_picks(
             unrealized = (entry - hwm) / entry
             if unrealized > TRAIL_ACTIVATE_PCT:
                 trail_level = hwm * (1 + TRAIL_STOP_PCT)
-                if day_high >= trail_level:
-                    pick["exit_price"] = trail_level
+                if current >= trail_level:
+                    pick["exit_price"] = current
                     pick["exit_reason"] = "trailing_stop"
                     pick["closed_at"] = now.isoformat()
                     pick["closed_at_est"] = now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST")

@@ -224,7 +224,10 @@ def compute_institutional_metrics(closed_picks: list) -> dict:
 
     # Check 8: Calmar Ratio (annualized return / max drawdown)
     total_return = (equity / 10000 - 1) * 100
-    annualized = total_return * (365 / max(1, n))  # rough annualization
+    # Annualize by calendar days, not trade count
+    avg_hold_hours = _estimate_holding_hours(closed_picks)
+    total_days = max(1, n * avg_hold_hours / 24)  # estimate calendar span from trades * avg hold
+    annualized = total_return * (365 / total_days)
     calmar = annualized / max_dd if max_dd > 0 else 0
     metrics["calmar_ratio"] = round(calmar, 2)
     check8 = calmar >= 1.0
