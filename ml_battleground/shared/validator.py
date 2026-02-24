@@ -190,10 +190,15 @@ def _record_pnl(pick: dict):
 
 
 def _fetch_live_prices(symbols: list[str]) -> dict:
-    """Fetch live prices with OKX fallback (Binance blocked on GitHub Actions)."""
+    """
+    Fetch live prices with 3-tier fallback:
+      1. Binance (best data, blocked on GitHub Actions)
+      2. OKX (good fallback, individual symbol calls)
+      3. CoinGecko (last resort, free tier, fewer pairs)
+    """
     result = {}
 
-    # Try Binance first (works locally, blocked on CI)
+    # --- Tier 1: Binance (single bulk call, works locally) ---
     try:
         resp = requests.get(
             "https://api.binance.com/api/v3/ticker/24hr",
@@ -209,15 +214,14 @@ def _fetch_live_prices(symbols: list[str]) -> dict:
                     "low": float(item["lowPrice"]),
                 }
     except Exception as e:
-        print(f"  [validator] Binance price fetch failed: {e}")
+        print(f"  [validator] Binance failed: {e}")
 
-    # Fallback to OKX for any missing symbols
+    # --- Tier 2: OKX (per-symbol, works on CI) ---
     missing = [s for s in symbols if s not in result]
     if missing:
-        print(f"  [validator] Fetching {len(missing)} symbols from OKX fallback")
+        print(f"  [validator] OKX fallback for {len(missing)} symbols")
         for sym in missing:
             try:
-                # OKX uses BTC-USDT format, not BTCUSDT
                 okx_sym = sym.replace("USDT", "-USDT")
                 resp = requests.get(
                     f"https://www.okx.com/api/v5/market/ticker?instId={okx_sym}",
@@ -232,16 +236,56 @@ def _fetch_live_prices(symbols: list[str]) -> dict:
                         "high": float(t["high24h"]),
                         "low": float(t["low24h"]),
                     }
-                time.sleep(0.1)  # Rate limit
+                time.sleep(0.1)
             except Exception as e:
-                print(f"  [validator] OKX fetch failed for {sym}: {e}")
+                print(f"  [validator] OKX failed for {sym}: {e}")
+
+    # --- Tier 3: CoinGecko (last resort — price only, no 24h high/low) ---
+    missing = [s for s in symbols if s not in result]
+    if missing:
+        print(f"  [validator] CoinGecko last-resort for {len(missing)} symbols")
+        # Map BTCUSDT → bitcoin, ETHUSDT → ethereum, etc.
+        _CG_IDS = {
+            "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
+            "BNBUSDT": "binancecoin", "XRPUSDT": "ripple", "ADAUSDT": "cardano",
+            "DOGEUSDT": "dogecoin", "DOTUSDT": "polkadot", "AVAXUSDT": "avalanche-2",
+            "LINKUSDT": "chainlink", "NEARUSDT": "near", "SUIUSDT": "sui",
+            "APTUSDT": "aptos", "ARBUSDT": "arbitrum", "OPUSDT": "optimism",
+            "INJUSDT": "injective-protocol", "FETUSDT": "fetch-ai",
+            "TIAUSDT": "celestia", "SEIUSDT": "sei-network", "FILUSDT": "filecoin",
+            "LTCUSDT": "litecoin", "BCHUSDT": "bitcoin-cash", "ETCUSDT": "ethereum-classic",
+            "ATOMUSDT": "cosmos", "HBARUSDT": "hedera-hashgraph", "TRXUSDT": "tron",
+            "SHIBUSDT": "shiba-inu",
+        }
+        cg_ids = [_CG_IDS[s] for s in missing if s in _CG_IDS]
+        if cg_ids:
+            try:
+                resp = requests.get(
+                    "https://api.coingecko.com/api/v3/simple/price",
+                    params={"ids": ",".join(cg_ids), "vs_currencies": "usd",
+                            "include_24hr_high": "true", "include_24hr_low": "true"},
+                    timeout=10,
+                )
+                resp.raise_for_status()
+                cg_data = resp.json()
+                # Reverse map: id → symbol
+                id_to_sym = {v: k for k, v in _CG_IDS.items() if k in missing}
+                for cg_id, info in cg_data.items():
+                    sym = id_to_sym.get(cg_id)
+                    if sym and "usd" in info:
+                        price = float(info["usd"])
+                        high = float(info.get("usd_24h_high", price))
+                        low = float(info.get("usd_24h_low", price))
+                        result[sym] = {"price": price, "high": high, "low": low}
+            except Exception as e:
+                print(f"  [validator] CoinGecko failed: {e}")
 
     found = len(result)
     total = len(symbols)
     if found < total:
         print(f"  [validator] WARNING: only got prices for {found}/{total} symbols")
     else:
-        print(f"  [validator] Got live prices for {found}/{total} symbols")
+        print(f"  [validator] Got live prices for all {total} symbols")
 
     return result
 
