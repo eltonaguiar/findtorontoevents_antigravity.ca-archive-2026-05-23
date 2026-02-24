@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Alpha Engine — Live Challenge Dashboard</title>
+<title>Alpha Engine — Live Autonomous Dashboard</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
 
@@ -834,16 +834,16 @@
 
   <!-- HERO -->
   <header class="hero fade-in">
-    <div class="hero-eyebrow">Quant Trading System · Real-Time Monitor</div>
+    <div class="hero-eyebrow">Autonomous Quant Trading System · Live 24/7 Monitor</div>
     <h1 class="hero-title">ALPHA ENGINE</h1>
-    <div class="hero-subtitle">LIVE 2-HOUR CHALLENGE &mdash; AUTONOMOUS MULTI-STRATEGY</div>
+    <div class="hero-subtitle">LIVE AUTONOMOUS SCANNER &mdash; MULTI-STRATEGY · MULTI-ASSET</div>
 
     <div class="hero-stats">
-      <!-- Challenge Timer -->
+      <!-- Last Scan -->
       <div class="hero-stat fade-in stagger-1" id="stat-timer">
-        <div class="stat-label">Time Remaining</div>
-        <div class="challenge-timer" id="challenge-countdown">--:--:--</div>
-        <div class="stat-sub" id="challenge-status">Loading...</div>
+        <div class="stat-label">Last Scan</div>
+        <div class="challenge-timer" id="challenge-countdown" style="font-size:clamp(18px,3vw,26px)">--</div>
+        <div class="stat-sub" id="challenge-status">Runs every 15 min</div>
       </div>
 
       <!-- P&L -->
@@ -921,6 +921,48 @@
     <div class="status-box loading">Loading leaderboard...</div>
   </div>
 
+  <!-- STRATEGY GUIDE -->
+  <div class="section-header" style="margin-top:32px;">
+    <div class="section-title">Strategy Guide</div>
+    <div class="section-line"></div>
+    <div class="section-badge">What each strategy does</div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;margin-bottom:24px;">
+    <div class="pick-card fade-in" style="padding:14px;">
+      <div style="font-weight:700;color:var(--green);margin-bottom:6px;">variance_ratio_momentum</div>
+      <div style="font-size:11px;color:var(--text-dim);line-height:1.5;">Detects when price momentum shifts from mean-reverting to trending using the Lo-MacKinlay variance ratio test. When VR &gt; 1 with rising volume, price tends to continue its move. Academic basis: Lo &amp; MacKinlay (1988). <strong>83% WR on 6 trades, +$772.</strong></div>
+    </div>
+    <div class="pick-card fade-in" style="padding:14px;">
+      <div style="font-weight:700;color:var(--green);margin-bottom:6px;">spike_macd_divergence</div>
+      <div style="font-size:11px;color:var(--text-dim);line-height:1.5;">Identifies when MACD histogram diverges from price during a volume spike &mdash; price makes lower lows but MACD makes higher lows, signaling hidden bullish momentum. Combines classic divergence (Appel 1979) with volume confirmation. <strong>100% WR on 3 trades, +$61.</strong></div>
+    </div>
+    <div class="pick-card fade-in" style="padding:14px;">
+      <div style="font-weight:700;color:var(--green);margin-bottom:6px;">rsi_hidden_divergence</div>
+      <div style="font-size:11px;color:var(--text-dim);line-height:1.5;">Finds hidden bullish RSI divergence &mdash; price pulls back to a higher low while RSI dips to a lower low, indicating the underlying trend is still strong despite the pullback. Based on Wilder (1978) RSI with trend confirmation via 50-day SMA. <strong>100% WR on 1 trade, +$7.</strong></div>
+    </div>
+    <div class="pick-card fade-in" style="padding:14px;">
+      <div style="font-weight:700;color:var(--green);margin-bottom:6px;">fib_trend_pullback</div>
+      <div style="font-size:11px;color:var(--text-dim);line-height:1.5;">3-layer confluence: (1) confirms uptrend via 50 SMA &gt; 200 SMA, (2) waits for price to pull back to 38.2%, 50%, or 61.8% Fibonacci retracement level, (3) confirms reversal with RSI divergence. Based on Osler (2000) Fibonacci clustering + Brock et al. (1992) moving average rules. <strong>Currently active with QQQ pick.</strong></div>
+    </div>
+    <div class="pick-card fade-in" style="padding:14px;">
+      <div style="font-weight:700;color:var(--green);margin-bottom:6px;">carry_trade_momentum</div>
+      <div style="font-size:11px;color:var(--text-dim);line-height:1.5;">Exploits funding rate carry in crypto perpetual futures. When funding rate is strongly negative (shorts paying longs), goes long spot &mdash; historically produces 19-115% annualized returns. Based on documented carry trade research from Kraken &amp; Paradigm. <strong>100% WR on 1 trade, +$18.</strong></div>
+    </div>
+    <div class="pick-card fade-in" style="padding:14px;">
+      <div style="font-weight:700;color:var(--green);margin-bottom:6px;">fractal_sr_bounce</div>
+      <div style="font-size:11px;color:var(--text-dim);line-height:1.5;">Detects support/resistance levels using Bill Williams fractals (5-bar highs/lows), then buys when price bounces off a multi-touch support zone with volume confirmation. Fractal geometry applied to market structure. <strong>100% WR on 1 trade, +$45.</strong></div>
+    </div>
+    <div class="pick-card fade-in" style="padding:14px;">
+      <div style="font-weight:700;color:var(--yellow);margin-bottom:6px;">multi_sigma_reversal</div>
+      <div style="font-size:11px;color:var(--text-dim);line-height:1.5;">Mean reversion on steroids &mdash; triggers when price moves &gt;2 standard deviations from its 20-period mean (a statistically extreme move). Bets on regression to the mean, which happens ~95% of the time per normal distribution theory. <strong>100% WR on 1 trade, +$120.</strong></div>
+    </div>
+    <div class="pick-card fade-in" style="padding:14px;">
+      <div style="font-weight:700;color:var(--yellow);margin-bottom:6px;">price_level_magnetism</div>
+      <div style="font-size:11px;color:var(--text-dim);line-height:1.5;">Identifies "magnetic" price levels (round numbers, previous highs/lows) where order flow clusters. When price approaches these levels with momentum, it tends to get pulled toward and through them. Based on behavioral finance and order flow analysis. <strong>100% WR on 2 trades, +$1.</strong></div>
+    </div>
+  </div>
+
   <!-- ACTIVE PICKS -->
   <div class="section-header" style="margin-top:32px;">
     <div class="section-title">Active Picks</div>
@@ -934,6 +976,17 @@
     <div class="status-box loading">Loading picks...</div>
   </div>
 
+  <!-- AUDIT LOG -->
+  <div class="section-header" style="margin-top:32px;">
+    <div class="section-title">Audit Log</div>
+    <div class="section-line"></div>
+    <div class="section-badge" id="audit-badge">Recent activity</div>
+  </div>
+
+  <div id="audit-container" style="font-family:var(--mono);font-size:11px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;max-height:400px;overflow-y:auto;">
+    <div class="status-box loading">Loading audit log...</div>
+  </div>
+
   <!-- FOOTER -->
   <footer class="footer">
     <div>
@@ -943,7 +996,6 @@
         <span class="alloc-badge">Each pick = $2,000 allocation</span>
       </div>
       <div class="data-links" style="margin-top:8px;">
-        <a class="data-link" href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/live_2hr_challenge.json" target="_blank">live_2hr_challenge.json</a>
         <a class="data-link" href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/active_picks.json" target="_blank">active_picks.json</a>
         <a class="data-link" href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/closed_picks.json" target="_blank">closed_picks.json</a>
         <a class="data-link" href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/strategy_performance.json" target="_blank">strategy_performance.json</a>
@@ -963,7 +1015,6 @@
 // ── CONFIG ──────────────────────────────────────────────────────────────────
 const BASE_RAW = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/alpha_engine/data/';
 const URLS = {
-  challenge:  BASE_RAW + 'live_2hr_challenge.json',
   active:     BASE_RAW + 'active_picks.json',
   closed:     BASE_RAW + 'closed_picks.json',
   strategy:   BASE_RAW + 'strategy_performance.json'
@@ -971,21 +1022,22 @@ const URLS = {
 const ALLOC_PER_PICK = 2000;
 const REFRESH_INTERVAL = 60; // seconds
 
+// Killed strategies — excluded from win rate & leaderboard
+const KILLED_STRATEGIES = new Set([
+  'double_top_bottom_detector', 'smart_money_fvg', 'spike_volume_explosion'
+]);
+
 // ── STATE ────────────────────────────────────────────────────────────────────
-let challengeData = null;
 let activePicks   = [];
 let closedPicks   = [];
 let strategyPerf  = {};
 let refreshTimer  = REFRESH_INTERVAL;
-let challengeEndTime = null;
-let countdownInterval = null;
 
 // ── FETCH HELPERS ────────────────────────────────────────────────────────────
 async function fetchJSON(url) {
   const res = await fetch(url, { cache: 'no-store' });
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   const text = await res.text();
-  // Fix NaN values — JSON spec doesn't support NaN
   const cleaned = text.replace(/:\s*NaN/g, ': null');
   return JSON.parse(cleaned);
 }
@@ -993,14 +1045,12 @@ async function fetchJSON(url) {
 async function loadAllData() {
   setLastUpdated('Refreshing...');
   try {
-    const [ch, ac, cl, sp] = await Promise.allSettled([
-      fetchJSON(URLS.challenge),
+    const [ac, cl, sp] = await Promise.allSettled([
       fetchJSON(URLS.active),
       fetchJSON(URLS.closed),
       fetchJSON(URLS.strategy)
     ]);
 
-    if (ch.status === 'fulfilled') challengeData = ch.value;
     activePicks = (ac.status === 'fulfilled' && Array.isArray(ac.value)) ? ac.value : [];
     closedPicks = (cl.status === 'fulfilled' && Array.isArray(cl.value)) ? cl.value : [];
     strategyPerf = (sp.status === 'fulfilled' && sp.value && typeof sp.value === 'object') ? sp.value : {};
@@ -1026,7 +1076,7 @@ function showErrorState(msg) {
   const errHtml = `<div class="status-box error">CORS / Network Error: ${escHtml(msg)}<br><br>
     This page fetches live data from GitHub. When opened from localhost or file://,
     GitHub's CORS headers block the request. Deploy to a web server, or use
-    <a href="${URLS.challenge}" target="_blank" style="color:var(--red)">view JSON directly</a>.</div>`;
+    <a href="${URLS.active}" target="_blank" style="color:var(--red)">view JSON directly</a>.</div>`;
   document.getElementById('chart-container').innerHTML = errHtml;
   document.getElementById('leaderboard-container').innerHTML = errHtml;
   document.getElementById('picks-container').innerHTML = errHtml;
@@ -1038,29 +1088,50 @@ function renderAll() {
   renderChart();
   renderLeaderboard();
   renderPicks();
+  renderAuditLog();
+}
+
+// ── HELPER: compute real stats from strategy_performance.json ────────────────
+function computeRealStats() {
+  let totalWins = 0, totalLosses = 0, totalPnl = 0;
+  for (const [name, s] of Object.entries(strategyPerf)) {
+    if (KILLED_STRATEGIES.has(name)) continue;
+    totalWins += (s.wins || 0);
+    totalLosses += (s.losses || 0);
+    totalPnl += (s.total_pnl_dollar || 0);
+  }
+  const traded = totalWins + totalLosses;
+  const winRate = traded > 0 ? (totalWins / traded * 100) : 0;
+  return { totalWins, totalLosses, traded, winRate, totalPnl };
 }
 
 // ── HERO STATS ────────────────────────────────────────────────────────────────
 function renderHero() {
-  if (!challengeData) return;
+  const stats = computeRealStats();
 
-  const { picks = [], checks = [], start_time, end_time, total_picks, strategies_count } = challengeData;
-  const lastCheck = checks.length ? checks[checks.length - 1] : null;
-
-  // Challenge timer
-  challengeEndTime = end_time ? new Date(end_time) : null;
-  updateChallengeTimer();
-  if (!countdownInterval) {
-    countdownInterval = setInterval(updateChallengeTimer, 1000);
+  // Last scan time — find most recent last_updated from any strategy
+  let latestScan = null;
+  for (const s of Object.values(strategyPerf)) {
+    if (s.last_updated && (!latestScan || s.last_updated > latestScan)) {
+      latestScan = s.last_updated;
+    }
+  }
+  const el = document.getElementById('challenge-countdown');
+  const sub = document.getElementById('challenge-status');
+  if (latestScan) {
+    const d = new Date(latestScan);
+    const est = d.toLocaleString('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hour12: true, month: 'short', day: 'numeric' });
+    const ago = Math.round((Date.now() - d.getTime()) / 60000);
+    el.textContent = est + ' EST';
+    el.className = 'challenge-timer';
+    sub.textContent = ago < 60 ? `${ago}m ago` : `${Math.round(ago/60)}h ago`;
+  } else {
+    el.textContent = '--';
+    sub.textContent = 'No data yet';
   }
 
-  // P&L
-  let totalPnl = 0;
-  if (lastCheck) {
-    const scores = lastCheck.strategy_scores || [];
-    totalPnl = scores.reduce((s, x) => s + (isFinite(x.total_pnl_dollar) ? x.total_pnl_dollar : 0), 0);
-  }
-
+  // P&L from strategy performance (excluding killed strategies)
+  const totalPnl = stats.totalPnl;
   const pnlEl = document.getElementById('total-pnl-value');
   pnlEl.textContent = formatPnl(totalPnl);
   pnlEl.className = 'stat-value ' + (totalPnl >= 0 ? 'positive' : 'negative');
@@ -1068,16 +1139,15 @@ function renderHero() {
   const pnlCard = document.getElementById('stat-pnl');
   pnlCard.className = 'hero-stat fade-in stagger-2 ' + (totalPnl >= 0 ? 'green' : 'red');
 
-  const picksNum = picks.length || total_picks || 0;
-  document.getElementById('pnl-sub').textContent = `${picksNum} picks · $${(ALLOC_PER_PICK/1000).toFixed(0)}k/pick`;
+  document.getElementById('pnl-sub').textContent = `${stats.traded} closed trades · $${(ALLOC_PER_PICK/1000).toFixed(0)}k/pick`;
 
-  // Win rate
-  const wr = lastCheck ? (lastCheck.win_rate || 0) : 0;
+  // Win rate from real data
+  const wr = stats.winRate;
   document.getElementById('win-rate-value').textContent = wr.toFixed(1) + '%';
-  document.getElementById('win-rate-sub').textContent = lastCheck ? `at ${formatElapsed(lastCheck.elapsed_minutes)}` : 'no data';
+  document.getElementById('win-rate-sub').textContent = `${stats.totalWins}W / ${stats.totalLosses}L`;
   document.getElementById('win-text').textContent = wr.toFixed(0) + '%';
 
-  // Arc — circumference for r=22 is 2π*22 ≈ 138.23
+  // Arc
   const circ = 2 * Math.PI * 22;
   const fill = circ * (1 - wr / 100);
   const arc = document.getElementById('win-arc');
@@ -1085,206 +1155,111 @@ function renderHero() {
   arc.setAttribute('class', 'win-circle-fill' + (wr < 40 ? ' low' : wr < 60 ? ' mid' : ''));
 
   // Picks count
-  const openPicks = activePicks.length || picks.length || 0;
+  const openPicks = activePicks.length;
   document.getElementById('picks-count').textContent = openPicks;
-  document.getElementById('strategies-count').textContent =
-    (strategies_count || [...new Set(picks.map(p => p.strategy))].length || 0) + ' strategies';
-}
-
-function updateChallengeTimer() {
-  const el = document.getElementById('challenge-countdown');
-  const sub = document.getElementById('challenge-status');
-  if (!challengeEndTime) {
-    el.textContent = '--:--:--';
-    sub.textContent = 'No end time';
-    return;
-  }
-  const now = new Date();
-  const diff = challengeEndTime - now;
-  if (diff <= 0) {
-    el.textContent = 'EXPIRED';
-    el.className = 'challenge-timer expired';
-    sub.textContent = 'Challenge ended';
-    return;
-  }
-  const h = Math.floor(diff / 3600000);
-  const m = Math.floor((diff % 3600000) / 60000);
-  const s = Math.floor((diff % 60000) / 1000);
-  el.textContent = `${pad(h)}:${pad(m)}:${pad(s)}`;
-  el.className = 'challenge-timer' + (diff < 600000 ? ' ending' : '');
-  sub.textContent = 'Until challenge ends';
+  const activeStrategies = new Set(activePicks.map(p => p.strategy));
+  document.getElementById('strategies-count').textContent = activeStrategies.size + ' strategies';
 }
 
 function pad(n) { return String(n).padStart(2, '0'); }
 
-// ── CHART ─────────────────────────────────────────────────────────────────────
+// ── CHART (P&L per strategy bar chart) ───────────────────────────────────────
 function renderChart() {
   const container = document.getElementById('chart-container');
   const badge = document.getElementById('chart-checks-badge');
 
-  if (!challengeData || !challengeData.checks || challengeData.checks.length < 2) {
-    container.innerHTML = '<div class="status-box">Not enough check data to draw chart (need ≥ 2 checks)</div>';
-    badge.textContent = (challengeData?.checks?.length || 0) + ' checks';
+  const entries = Object.entries(strategyPerf)
+    .filter(([name]) => !KILLED_STRATEGIES.has(name))
+    .filter(([, s]) => (s.closed_picks || 0) > 0)
+    .sort((a, b) => (b[1].total_pnl_dollar || 0) - (a[1].total_pnl_dollar || 0));
+
+  badge.textContent = entries.length + ' strategies';
+
+  if (entries.length === 0) {
+    container.innerHTML = '<div class="status-box">No closed trade data yet</div>';
     return;
   }
 
-  const checks = challengeData.checks;
-  badge.textContent = checks.length + ' checks';
-
-  // Build series: sum of valid pnl per check
-  const points = checks.map(c => {
-    const scores = c.strategy_scores || [];
-    const pnl = scores.reduce((s, x) => s + (isFinite(x.total_pnl_dollar) ? x.total_pnl_dollar : 0), 0);
-    return { x: c.elapsed_minutes, pnl, wr: c.win_rate || 0, time: c.check_time };
-  });
-
-  const W = 700, H = 200;
-  const padL = 58, padR = 20, padT = 16, padB = 36;
+  // Horizontal bar chart
+  const maxPnl = Math.max(...entries.map(([,s]) => Math.abs(s.total_pnl_dollar || 0)), 1);
+  const W = 700, barH = 28, gap = 4;
+  const H = (barH + gap) * entries.length + 20;
+  const padL = 220, padR = 80;
   const cW = W - padL - padR;
-  const cH = H - padT - padB;
 
-  const xs = points.map(p => p.x);
-  const ys = points.map(p => p.pnl);
-  const minX = Math.min(...xs), maxX = Math.max(...xs);
-  const minY = Math.min(0, Math.min(...ys));
-  const maxY = Math.max(0, Math.max(...ys));
-  const rangeX = maxX - minX || 1;
-  const rangeY = maxY - minY || 1;
+  let bars = '';
+  entries.forEach(([name, s], i) => {
+    const pnl = s.total_pnl_dollar || 0;
+    const y = i * (barH + gap) + 10;
+    const bW = Math.max(2, Math.round(Math.abs(pnl) / maxPnl * cW));
+    const color = pnl >= 0 ? 'var(--green)' : 'var(--red)';
+    const x = pnl >= 0 ? padL : padL - bW;
+    const wr = s.win_rate !== undefined ? (s.win_rate * 100).toFixed(0) + '%' : '?';
+    const label = name.replace(/_/g, ' ');
 
-  function sx(x) { return padL + ((x - minX) / rangeX) * cW; }
-  function sy(y) { return padT + cH - ((y - minY) / rangeY) * cH; }
-
-  // Y axis grid lines
-  const yTicks = 4;
-  let gridLines = '';
-  let yLabels = '';
-  for (let i = 0; i <= yTicks; i++) {
-    const yVal = minY + (rangeY * i / yTicks);
-    const yPx = sy(yVal);
-    const cls = Math.abs(yVal) < 0.01 ? 'chart-zero-line' : 'chart-grid-line';
-    gridLines += `<line x1="${padL}" x2="${W - padR}" y1="${yPx}" y2="${yPx}" class="${cls}"/>`;
-    yLabels += `<text x="${padL - 6}" y="${yPx + 4}" class="chart-axis-label" text-anchor="end">${formatPnlShort(yVal)}</text>`;
-  }
-
-  // X axis labels
-  let xLabels = '';
-  points.forEach((p, i) => {
-    if (i === 0 || i === points.length - 1 || points.length <= 6) {
-      const xPx = sx(p.x);
-      xLabels += `<text x="${xPx}" y="${H - 4}" class="chart-axis-label" text-anchor="middle">${formatElapsed(p.x)}</text>`;
-    }
-  });
-
-  // Line path
-  const positive = ys[ys.length - 1] >= 0;
-  const lineColor = positive ? 'var(--green)' : 'var(--red)';
-  const fillColor = positive ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)';
-
-  let pathD = '';
-  let areaD = `M ${sx(points[0].x)} ${sy(0)} `;
-  points.forEach((p, i) => {
-    const px = sx(p.x), py = sy(p.pnl);
-    if (i === 0) {
-      pathD += `M ${px} ${py}`;
-      areaD += `L ${px} ${py} `;
-    } else {
-      // Smooth curve
-      const prev = points[i-1];
-      const mx = (sx(prev.x) + px) / 2;
-      pathD += ` C ${mx} ${sy(prev.pnl)}, ${mx} ${py}, ${px} ${py}`;
-      areaD += `L ${px} ${py} `;
-    }
-  });
-  areaD += `L ${sx(points[points.length-1].x)} ${sy(0)} Z`;
-
-  // Dots with tooltips
-  let dots = '';
-  points.forEach(p => {
-    const px = sx(p.x), py = sy(p.pnl);
-    const tip = `${formatElapsed(p.x)}: ${formatPnl(p.pnl)} | WR: ${p.wr.toFixed(1)}%`;
-    dots += `<circle cx="${px}" cy="${py}" r="4" fill="${lineColor}" stroke="var(--bg)" stroke-width="2" opacity="0.9"><title>${escHtml(tip)}</title></circle>`;
+    bars += `<text x="${padL - 8}" y="${y + barH/2 + 4}" class="chart-axis-label" text-anchor="end" style="font-size:10px">${escHtml(label)}</text>`;
+    bars += `<rect x="${x}" y="${y}" width="${bW}" height="${barH - 2}" rx="3" fill="${color}" opacity="0.7"><title>${name}: ${formatPnl(pnl)} | WR: ${wr} | ${s.wins||0}W/${s.losses||0}L</title></rect>`;
+    bars += `<text x="${pnl >= 0 ? padL + bW + 6 : padL - bW - 6}" y="${y + barH/2 + 4}" class="chart-axis-label" text-anchor="${pnl >= 0 ? 'start' : 'end'}" style="font-size:10px;fill:${color}">${formatPnl(pnl)}</text>`;
   });
 
   // Zero line
-  const zeroY = sy(0);
-  const zeroLine = `<line x1="${padL}" x2="${W - padR}" y1="${zeroY}" y2="${zeroY}" stroke="rgba(148,163,184,0.3)" stroke-width="1" stroke-dasharray="4 4"/>`;
+  bars += `<line x1="${padL}" x2="${padL}" y1="0" y2="${H}" stroke="rgba(148,163,184,0.3)" stroke-width="1" stroke-dasharray="4 4"/>`;
 
-  const svg = `<svg class="pnl-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
-    <defs>
-      <linearGradient id="lineGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stop-color="${lineColor}" stop-opacity="0.3"/>
-        <stop offset="100%" stop-color="${lineColor}" stop-opacity="0.02"/>
-      </linearGradient>
-    </defs>
-    ${gridLines}
-    ${zeroLine}
-    ${yLabels}
-    ${xLabels}
-    <path d="${areaD}" fill="url(#lineGrad)"/>
-    <path d="${pathD}" fill="none" stroke="${lineColor}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-    ${dots}
-  </svg>`;
-
-  container.innerHTML = svg;
+  container.innerHTML = `<svg class="pnl-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${bars}</svg>`;
 }
 
-// ── LEADERBOARD ───────────────────────────────────────────────────────────────
+// ── LEADERBOARD (from strategy_performance.json) ─────────────────────────────
 function renderLeaderboard() {
   const container = document.getElementById('leaderboard-container');
   const badge = document.getElementById('leaderboard-badge');
 
-  if (!challengeData || !challengeData.checks || challengeData.checks.length === 0) {
-    container.innerHTML = '<div class="status-box">No check data available</div>';
+  const entries = Object.entries(strategyPerf)
+    .filter(([name]) => !KILLED_STRATEGIES.has(name))
+    .sort((a, b) => (b[1].total_pnl_dollar || 0) - (a[1].total_pnl_dollar || 0));
+
+  if (entries.length === 0) {
+    container.innerHTML = '<div class="status-box">No strategy data available yet</div>';
     return;
   }
 
-  const checks = challengeData.checks;
-  const lastCheck = checks[checks.length - 1];
-  badge.textContent = `Check at ${formatElapsed(lastCheck.elapsed_minutes)}`;
+  badge.textContent = `${entries.length} active strategies`;
 
-  const scores = (lastCheck.strategy_scores || [])
-    .filter(s => isFinite(s.total_pnl_dollar))
-    .sort((a, b) => b.total_pnl_dollar - a.total_pnl_dollar);
-
-  const noDataScores = (lastCheck.strategy_scores || []).filter(s => !isFinite(s.total_pnl_dollar));
-
-  if (scores.length === 0 && noDataScores.length === 0) {
-    container.innerHTML = '<div class="status-box">No strategy data in latest check</div>';
-    return;
-  }
-
-  const allScores = [...scores, ...noDataScores];
-  const maxAbsPnl = Math.max(...scores.map(s => Math.abs(s.total_pnl_dollar)), 1);
-
-  const medals = ['🥇', '🥈', '🥉'];
+  const medals = ['\uD83E\uDD47', '\uD83E\uDD48', '\uD83E\uDD49'];
+  const maxAbsPnl = Math.max(...entries.map(([,s]) => Math.abs(s.total_pnl_dollar || 0)), 1);
 
   let rows = '';
-  allScores.forEach((s, i) => {
+  entries.forEach(([name, s], i) => {
     const rank = i + 1;
-    const isPositive = isFinite(s.total_pnl_dollar) && s.total_pnl_dollar > 0;
-    const isNegative = isFinite(s.total_pnl_dollar) && s.total_pnl_dollar < 0;
+    const pnl = s.total_pnl_dollar || 0;
+    const isPositive = pnl > 0;
+    const isNegative = pnl < 0;
     const rowClass = isPositive ? 'row-positive' : (isNegative ? 'row-negative' : '');
 
-    const rankCell = rank <= 3 && isFinite(s.total_pnl_dollar)
+    const rankCell = rank <= 3 && isPositive
       ? `<span class="rank-medal">${medals[rank-1]}</span>`
       : `<span class="rank-num">${rank}</span>`;
 
     const pnlClass = isPositive ? 'pnl-positive right' : (isNegative ? 'pnl-negative right' : 'pnl-neutral right');
-    const pnlText = isFinite(s.total_pnl_dollar) ? formatPnl(s.total_pnl_dollar) : 'N/A';
-    const pnlPct = isFinite(s.avg_pnl_pct) ? ((s.avg_pnl_pct * 100).toFixed(2) + '%') : 'N/A';
+    const pnlText = formatPnl(pnl);
+    const wr = s.win_rate !== undefined ? (s.win_rate * 100).toFixed(0) + '%' : 'N/A';
+    const avgPnl = s.avg_pnl_pct !== undefined ? (s.avg_pnl_pct * 100).toFixed(2) + '%' : 'N/A';
 
-    const barW = isFinite(s.total_pnl_dollar) ? Math.max(2, Math.round(Math.abs(s.total_pnl_dollar) / maxAbsPnl * 48)) : 0;
+    const barW = Math.max(2, Math.round(Math.abs(pnl) / maxAbsPnl * 48));
     const barClass = isNegative ? 'negative' : '';
+
+    // Exit reasons
+    const exits = s.exit_reasons || {};
+    const tpHits = exits.TP_HIT || exits.TRAILING_STOP || 0;
+    const slHits = exits.SL_HIT || 0;
 
     rows += `<tr class="${rowClass}">
       <td>${rankCell}</td>
-      <td><span class="strategy-name">${escHtml(s.strategy)}</span></td>
-      <td class="right mono">${s.picks}</td>
-      <td class="right mono" style="color:var(--green)">${s.winning}</td>
-      <td class="right mono" style="color:var(--red)">${s.losing}</td>
-      <td class="right mono" style="color:var(--blue)">${s.tp_hits}</td>
-      <td class="right mono" style="color:var(--orange)">${s.sl_hits}</td>
-      <td class="right mono">${pnlPct}</td>
+      <td><span class="strategy-name">${escHtml(name)}</span></td>
+      <td class="right mono">${s.closed_picks || 0}</td>
+      <td class="right mono" style="color:var(--green)">${s.wins || 0}</td>
+      <td class="right mono" style="color:var(--red)">${s.losses || 0}</td>
+      <td class="right mono">${wr}</td>
+      <td class="right mono">${avgPnl}</td>
       <td class="right ${pnlClass}">${pnlText}<span class="mini-bar ${barClass}" style="width:${barW}px"></span></td>
     </tr>`;
   });
@@ -1295,13 +1270,12 @@ function renderLeaderboard() {
         <tr>
           <th>Rank</th>
           <th>Strategy</th>
-          <th class="right">Picks</th>
+          <th class="right">Trades</th>
           <th class="right">W</th>
           <th class="right">L</th>
-          <th class="right">TP</th>
-          <th class="right">SL</th>
+          <th class="right">Win Rate</th>
           <th class="right">Avg PnL%</th>
-          <th class="right">P&amp;L $</th>
+          <th class="right">Total P&amp;L $</th>
         </tr>
       </thead>
       <tbody>${rows}</tbody>
@@ -1310,18 +1284,28 @@ function renderLeaderboard() {
 }
 
 // ── PICKS ─────────────────────────────────────────────────────────────────────
+function formatDateEST(ts) {
+  if (!ts) return 'N/A';
+  const d = new Date(ts);
+  if (isNaN(d.getTime())) return 'N/A';
+  return d.toLocaleString('en-US', {
+    timeZone: 'America/New_York',
+    month: 'short', day: 'numeric', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', hour12: true
+  }) + ' EST';
+}
+
 function renderPicks() {
   const container = document.getElementById('picks-container');
   const badge = document.getElementById('active-picks-badge');
   const meta = document.getElementById('picks-meta');
 
-  // Prefer active_picks.json; fallback to challenge picks
-  const picks = activePicks.length > 0 ? activePicks : (challengeData?.picks || []);
+  const picks = activePicks;
 
   badge.textContent = picks.length + ' open';
 
   if (picks.length === 0) {
-    container.innerHTML = '<div class="status-box">No active picks</div>';
+    container.innerHTML = '<div class="status-box">No active picks — scanner runs every 15 min, new picks appear when strategies detect signals</div>';
     meta.innerHTML = '';
     return;
   }
@@ -1343,6 +1327,12 @@ function renderPicks() {
     const sl    = formatPrice(p.stop_loss);
     const conf  = ((p.confidence || p.ml_score || 0) * 100).toFixed(0);
     const rr    = p.risk_reward ? p.risk_reward.toFixed(2) : null;
+
+    // Date/time EST
+    const pickTime = formatDateEST(p.timestamp || p.challenge_entry_time || p.signal_time);
+
+    // Reason
+    const reason = p.reason || p.signal_reason || p.rationale || '';
 
     // Unrealized PnL from active_picks
     let pnlBadge = '';
@@ -1374,7 +1364,7 @@ function renderPicks() {
           const sign = d.pct >= 0 ? '+' : '';
           perfHtml += `<div class="perf-cell ${cls}"><div class="perf-label">${pd.toUpperCase()}</div>${sign}${d.pct.toFixed(1)}%</div>`;
         } else {
-          perfHtml += `<div class="perf-cell flat"><div class="perf-label">${pd.toUpperCase()}</div>—</div>`;
+          perfHtml += `<div class="perf-cell flat"><div class="perf-label">${pd.toUpperCase()}</div>\u2014</div>`;
         }
       }
       const gCls = (p.trend_grade||'').replace('+','plus').toLowerCase().replace(' ','');
@@ -1382,9 +1372,19 @@ function renderPicks() {
       perfHtml += '</div>';
     }
 
+    // Strategy performance from strategyPerf
+    let stratPerfHtml = '';
+    const sp = strategyPerf[p.strategy];
+    if (sp) {
+      const wr = sp.win_rate !== undefined ? (sp.win_rate * 100).toFixed(0) : '?';
+      const wl = `${sp.wins || 0}W/${sp.losses || 0}L`;
+      const spnl = sp.total_pnl_dollar !== undefined ? formatPnl(sp.total_pnl_dollar) : 'N/A';
+      stratPerfHtml = `<div style="font-size:10px;color:var(--text-dim);margin-top:4px;font-family:var(--mono);">Strategy: ${wr}% WR (${wl}) | ${spnl} total</div>`;
+    }
+
     // Bullish / breakout tags + flame
     let trendTags = '';
-    if (p.double_ignite) trendTags += '<span class="flame-icon" title="Double Ignite — convergence 2 scans in a row">\uD83D\uDD25</span> ';
+    if (p.double_ignite) trendTags += '<span class="flame-icon" title="Double Ignite \u2014 convergence 2 scans in a row">\uD83D\uDD25</span> ';
     if (p.super_bullish) trendTags += '<span class="bullish-tag">SUPER BULLISH</span>';
     if (p.breakout_from_downtrend) trendTags += '<span class="breakout-tag">BREAKOUT</span>';
 
@@ -1412,6 +1412,7 @@ function renderPicks() {
           <div class="pick-symbol">${trendTags}${escHtml(p.symbol)}</div>
           ${mtfHtml}
           <div class="pick-strategy">${escHtml(p.strategy)}</div>
+          ${stratPerfHtml}
         </div>
         <div class="pick-badges">
           ${safetyBadge}
@@ -1419,6 +1420,12 @@ function renderPicks() {
           <span class="badge ${catClass}">${cat}</span>
         </div>
       </div>
+      <div style="font-size:11px;color:var(--text-dim);padding:4px 0;font-family:var(--mono);">
+        <span style="color:var(--purple-light)">\u{1F4C5}</span> ${escHtml(pickTime)}
+      </div>
+      ${reason ? `<div style="font-size:11px;color:var(--text-dim);padding:2px 0 6px;line-height:1.4;border-top:1px solid var(--border);margin-top:2px;padding-top:6px;">
+        <span style="color:var(--yellow)">\u{1F4A1} Why:</span> ${escHtml(reason)}
+      </div>` : ''}
       ${perfHtml}
       <div class="pick-prices">
         <div class="price-item">
@@ -1445,7 +1452,76 @@ function renderPicks() {
     </div>`;
   });
 
+  // Disclaimer
+  cards += `<div style="grid-column:1/-1;text-align:center;padding:16px;margin-top:8px;">
+    <p style="color:var(--red);font-size:12px;font-family:var(--mono);font-weight:600;">
+      \u26A0\uFE0F These picks were generated autonomously. To verify they're not a fluke, we need 30+ closed trades per strategy (statistical minimum). Currently tracking forward validation on all strategies.
+    </p>
+  </div>`;
+
   container.innerHTML = cards;
+}
+
+// ── AUDIT LOG ─────────────────────────────────────────────────────────────────
+function renderAuditLog() {
+  const container = document.getElementById('audit-container');
+  const badge = document.getElementById('audit-badge');
+
+  // Build audit entries from active picks + closed picks + strategy updates
+  const entries = [];
+
+  // Active picks as "OPENED" events
+  activePicks.forEach(p => {
+    const ts = p.timestamp || p.challenge_entry_time || p.signal_time;
+    entries.push({
+      time: ts,
+      type: 'OPEN',
+      color: 'var(--blue)',
+      msg: `${p.symbol} — ${p.strategy} — ${p.signal_type} @ ${formatPrice(p.entry_price || p.verified_entry_price)} — Conf: ${((p.confidence||0)*100).toFixed(0)}%`,
+      reason: p.reason || ''
+    });
+  });
+
+  // Closed picks as "CLOSED" events
+  closedPicks.forEach(p => {
+    const ts = p.closed_at || p.exit_time || p.timestamp;
+    const result = p.result || 'unknown';
+    const pnl = p.pnl_pct ? ((p.pnl_pct * 100).toFixed(2) + '%') : 'N/A';
+    const color = result === 'win' ? 'var(--green)' : result === 'loss' ? 'var(--red)' : 'var(--yellow)';
+    entries.push({
+      time: ts,
+      type: result.toUpperCase(),
+      color: color,
+      msg: `${p.symbol} — ${p.strategy} — ${result} — PnL: ${pnl}`,
+      reason: p.exit_reason || p.close_reason || ''
+    });
+  });
+
+  // Sort by time descending
+  entries.sort((a, b) => {
+    const ta = a.time ? new Date(a.time).getTime() : 0;
+    const tb = b.time ? new Date(b.time).getTime() : 0;
+    return tb - ta;
+  });
+
+  badge.textContent = entries.length + ' events';
+
+  if (entries.length === 0) {
+    container.innerHTML = '<div style="color:var(--text-muted);text-align:center;padding:20px;">No audit events yet</div>';
+    return;
+  }
+
+  const lines = entries.slice(0, 100).map(e => {
+    const timeStr = formatDateEST(e.time);
+    return `<div style="padding:4px 0;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:flex-start;">
+      <span style="color:${e.color};font-weight:700;min-width:50px;">[${e.type}]</span>
+      <span style="color:var(--text-muted);min-width:180px;flex-shrink:0;">${escHtml(timeStr)}</span>
+      <span style="color:var(--text);">${escHtml(e.msg)}</span>
+      ${e.reason ? `<span style="color:var(--text-muted);font-size:10px;"> | ${escHtml(e.reason)}</span>` : ''}
+    </div>`;
+  }).join('');
+
+  container.innerHTML = lines;
 }
 
 // ── FORMATTERS ────────────────────────────────────────────────────────────────

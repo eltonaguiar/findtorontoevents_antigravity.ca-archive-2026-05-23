@@ -1,0 +1,72 @@
+{
+  "pair": "BNBUSDT",
+  "timeframe": "1h",
+  "feature_names": [
+    "vol_percentile_90",
+    "ret_7d",
+    "atr_14",
+    "ret_24h",
+    "sr_dist_high",
+    "vol_ratio_20",
+    "sr_dist_low",
+    "rsi_14",
+    "obv_slope",
+    "bb_percentb",
+    "ret_4h",
+    "vol_momentum",
+    "ret_1h"
+  ],
+  "n_features": 13,
+  "n_trials_used": 20,
+  "optuna_available": true,
+  "shap_available": true,
+  "validation": {
+    "verdict": "FAIL",
+    "gross_sharpe": -5.351601139820748,
+    "net_sharpe": -7.0095026245953616,
+    "dsr_probability": 0.0,
+    "n_obs": 11328,
+    "n_trials": 20,
+    "n_trials_capped": 10,
+    "fail_reasons": [
+      "Net Sharpe is non-positive after costs: -7.0095 (gross=-5.3516, cost_per_bar=0.000175)",
+      "DSR probability 0.0000 does not exceed gate 0.95 (VALD-04). Strategy edge is likely due to chance across 10 trials."
+    ],
+    "skew": 0.8435905191655702,
+    "kurtosis": 7.358918137230466,
+    "cost_per_bar": 0.00017505296610169493,
+    "total_cost": 0.003
+  },
+  "shap_importance": {},
+  "fold_metrics": [
+    {
+      "fold_id": 0,
+      "n_train": 3340,
+      "n_test": 2832,
+      "accuracy": 0.6695,
+      "n_oos_bars": 2832
+    },
+    {
+      "fold_id": 1,
+      "n_train": 6200,
+      "n_test": 2832,
+      "accuracy": 0.5565,
+      "n_oos_bars": 2832
+    },
+    {
+      "fold_id": 2,
+      "n_train": 9060,
+      "n_test": 2832,
+      "accuracy": 0.529,
+      "n_oos_bars": 2832
+    },
+    {
+      "fold_id": 3,
+      "n_train": 11920,
+      "n_test": 2832,
+      "accuracy": 0.6183,
+      "n_oos_bars": 2832
+    }
+  ],
+  "trained_at": "2026-02-24T04:31:44.849537+00:00"
+}

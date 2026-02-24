@@ -796,6 +796,59 @@ def quick_scan(dry_run: bool = False) -> dict:
         logger.error("Fib Trend Pullback failed: %s", e)
         errors.append(f"fib_trend_pullback: {e}")
 
+    # Strategy 5: Gainer Detector (breakout scan — no ML training needed)
+    gainer_picks = []
+    try:
+        from crypto_ml_edge.gainer_detector import BreakoutDetector
+        from crypto_ml_edge.data_fetcher import fetch_klines
+        detector = BreakoutDetector()
+        gainer_symbols = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT",
+                          "DOGEUSDT", "ADAUSDT", "LINKUSDT", "AVAXUSDT", "MATICUSDT"]
+        ohlcv_dict = {}
+        for sym in gainer_symbols:
+            try:
+                df = fetch_klines(sym, "1h", limit=200)
+                if df is not None and len(df) > 0:
+                    ohlcv_dict[sym] = df
+            except Exception:
+                continue
+        if ohlcv_dict:
+            signals = detector.scan(ohlcv_dict, min_strength=0.5)
+            logger.info("Gainer Detector: %d breakout signals from %d pairs", len(signals), len(ohlcv_dict))
+            for sig in signals:
+                symbol = sig.get("symbol", "UNKNOWN")
+                strength = sig.get("strength", 0.0)
+                features = sig.get("features", {})
+                current_close = features.get("current_close", 0.0)
+                conditions = sig.get("conditions", {})
+                fired = [k for k, v in conditions.items() if v]
+                pick = {
+                    "id": f"gainer::{symbol}::{scan_time_est[:10]}",
+                    "symbol": symbol.replace("USDT", "-USD"),
+                    "strategy": "gainer_breakout_detector",
+                    "signal_type": "BUY",
+                    "category": "crypto",
+                    "entry_price": current_close,
+                    "take_profit": round(current_close * 1.05, 6),
+                    "stop_loss": round(current_close * 0.97, 6),
+                    "confidence": round(min(strength, 1.0), 2),
+                    "risk_reward": round(0.05 / 0.03, 2),
+                    "reason": f"Breakout: {', '.join(fired)} ({strength*100:.0f}% strength)",
+                    "timestamp": _now_utc_iso(),
+                    "tier": "MEDIUM" if strength >= 0.75 else "LOW",
+                    "bars_held": 0,
+                    "max_bars": 48,
+                }
+                if not _is_duplicate(pick, existing_picks + new_picks + gainer_picks):
+                    gainer_picks.append(pick)
+                    strategy_counts["gainer_breakout"] = strategy_counts.get("gainer_breakout", 0) + 1
+        data["gainer_picks"] = gainer_picks
+        if gainer_picks:
+            new_picks.extend(gainer_picks)
+    except Exception as e:
+        logger.error("Gainer Detector failed: %s", e)
+        errors.append(f"gainer_detector: {e}")
+
     # Sort by confidence, limit by slots
     new_picks.sort(key=lambda p: p.get("confidence", 0), reverse=True)
     current_active = len(data.get("picks", []))
@@ -807,7 +860,7 @@ def quick_scan(dry_run: bool = False) -> dict:
     # Merge
     data["picks"] = data.get("picks", []) + new_picks
     data["quick_engine"] = {
-        "strategies_active": 4 - len(errors),
+        "strategies_active": 5 - len(errors),
         "last_scan_est": scan_time_est,
         "last_scan_utc": _now_utc_iso(),
         "strategy_counts": strategy_counts,
@@ -835,11 +888,18 @@ def quick_scan(dry_run: bool = False) -> dict:
                         last_train = ts
                 except Exception:
                     continue
-            model_health["models_loaded"] = pass_count
+            model_health["models_loaded"] = pass_count + fail_count
             model_health["dsr_pass_count"] = pass_count
             model_health["dsr_fail_count"] = fail_count
             if last_train:
                 model_health["last_training"] = last_train
+            elif meta_files:
+                # Fallback: use file modification time of newest meta file
+                newest = max(meta_files, key=lambda f: f.stat().st_mtime)
+                from datetime import datetime, timezone
+                model_health["last_training"] = datetime.fromtimestamp(
+                    newest.stat().st_mtime, tz=timezone.utc
+                ).isoformat()
     except Exception:
         pass
 

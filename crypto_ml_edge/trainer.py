@@ -30,6 +30,7 @@ import json
 import logging
 import time
 import warnings
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -801,6 +802,7 @@ class EdgeTrainer:
         sidecar = {
             "pair": self.pair,
             "timeframe": self.timeframe,
+            "trained_at": datetime.now(timezone.utc).isoformat(),
             "feature_names": self.feature_names_,
             "n_features": len(self.feature_names_),
             "n_trials_used": n_trials_used,

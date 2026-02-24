@@ -1,0 +1,71 @@
+{
+  "pair": "BTCUSDT",
+  "timeframe": "1h",
+  "feature_names": [
+    "vol_percentile_90",
+    "rsi_14",
+    "sr_dist_low",
+    "sr_dist_high",
+    "vol_ratio_20",
+    "ret_7d",
+    "atr_14",
+    "ret_24h",
+    "vol_momentum",
+    "obv_slope",
+    "ret_4h",
+    "bb_percentb"
+  ],
+  "n_features": 12,
+  "n_trials_used": 20,
+  "optuna_available": true,
+  "shap_available": true,
+  "validation": {
+    "verdict": "FAIL",
+    "gross_sharpe": -3.3769069151205438,
+    "net_sharpe": -3.57424649961232,
+    "dsr_probability": 6.660561865656703e-45,
+    "n_obs": 11328,
+    "n_trials": 20,
+    "n_trials_capped": 10,
+    "fail_reasons": [
+      "Net Sharpe is non-positive after costs: -3.5742 (gross=-3.3769, cost_per_bar=0.000005)",
+      "DSR probability 0.0000 does not exceed gate 0.95 (VALD-04). Strategy edge is likely due to chance across 10 trials."
+    ],
+    "skew": -4.715110663863584,
+    "kurtosis": 307.1110038293494,
+    "cost_per_bar": 4.5021186440677964e-06,
+    "total_cost": 0.003
+  },
+  "shap_importance": {},
+  "fold_metrics": [
+    {
+      "fold_id": 0,
+      "n_train": 3340,
+      "n_test": 2832,
+      "accuracy": 0.5964,
+      "n_oos_bars": 2832
+    },
+    {
+      "fold_id": 1,
+      "n_train": 6200,
+      "n_test": 2832,
+      "accuracy": 0.566,
+      "n_oos_bars": 2832
+    },
+    {
+      "fold_id": 2,
+      "n_train": 9060,
+      "n_test": 2832,
+      "accuracy": 0.5618,
+      "n_oos_bars": 2832
+    },
+    {
+      "fold_id": 3,
+      "n_train": 11920,
+      "n_test": 2832,
+      "accuracy": 0.6183,
+      "n_oos_bars": 2832
+    }
+  ],
+  "trained_at": "2026-02-24T04:33:14.394723+00:00"
+}
