@@ -105,6 +105,11 @@ def scan():
         print(f"  *** PANIC MODE: Skipping all new signal generation ***")
         save_picks(active, newly_closed, DATA_DIR)
         _write_dashboard_data(active, closed, stats, "range_bound", 0.0)
+        with open(os.path.join(DATA_DIR, "scan_summary.json"), "w") as f:
+            json.dump({"timestamp": now.isoformat(), "market_health": "panic",
+                        "fear_greed": fear_greed, "active_count": len(active),
+                        "closed_count": len(closed), "new_picks": 0,
+                        "newly_closed": len(newly_closed)}, f, indent=2)
         _send_status(active, closed, stats, "range_bound", 0.0)
         print(f"[System B] Scan complete (PANIC mode -- no new trades).")
         return

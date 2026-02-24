@@ -91,6 +91,12 @@ def scan():
         # Still validate existing picks (TP/SL already done above), but don't open new ones
         save_picks(active, newly_closed, DATA_DIR)
         _write_dashboard_data(active, closed, stats)
+        # Write scan summary even in PANIC mode
+        with open(os.path.join(DATA_DIR, "scan_summary.json"), "w") as f:
+            json.dump({"timestamp": now.isoformat(), "market_health": "panic",
+                        "fear_greed": fear_greed, "active_count": len(active),
+                        "closed_count": len(closed), "new_picks": 0,
+                        "newly_closed": len(newly_closed)}, f, indent=2)
         gate = passes_validation_gate(closed)
         for closed_pick in newly_closed:
             send_pick_exit("The Filter", closed_pick)

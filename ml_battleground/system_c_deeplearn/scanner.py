@@ -346,6 +346,11 @@ def scan():
         all_closed = closed + newly_closed
         save_picks(active, newly_closed, DATA_DIR)
         _write_dashboard_data(active, all_closed, stats)
+        with open(os.path.join(DATA_DIR, "scan_summary.json"), "w") as f:
+            json.dump({"timestamp": now.isoformat(), "market_health": "panic",
+                        "fear_greed": fear_greed, "active_count": len(active),
+                        "closed_count": len(all_closed), "new_picks": 0,
+                        "newly_closed": len(newly_closed)}, f, indent=2)
         _send_status(active, all_closed, stats)
         print(f"[System C] Scan complete (PANIC mode -- no new trades).")
         return
