@@ -27,6 +27,7 @@ from shared.cost_model import round_trip_cost
 from shared.validator import validate_picks, save_picks, load_active, load_closed, passes_validation_gate
 from shared.performance import compute_stats
 from shared.discord_notify import send_system_status, send_pick_alert, send_pick_exit
+from shared.market_health import check_market_health, apply_health_gate, MarketHealth
 
 from system_b_regime.regime_classifier import classify
 from system_b_regime.strategy_router import route, get_regime_config
@@ -90,6 +91,21 @@ def scan():
     fear_greed = fetch_fear_greed()
     funding_rates = fetch_funding_rates()
     print(f"  Fear & Greed: {fear_greed}")
+
+    # --- Market Health Gate ---
+    btc_health_data = fetch_ohlcv(["BTCUSDT"], "1h", 300)
+    btc_df_health = btc_health_data.get("BTCUSDT")
+    health, health_details = check_market_health(fear_greed, btc_df_health, funding_rates)
+    print(f"  Market Health: {health.value} | F&G={fear_greed}, BTC trend={health_details.get('btc_trend','?')}, "
+          f"BTC 24h={health_details.get('btc_24h_change','?')}%, volatility={health_details.get('volatility','?')}")
+
+    if health == MarketHealth.PANIC:
+        print(f"  *** PANIC MODE: Skipping all new signal generation ***")
+        save_picks(active, newly_closed, DATA_DIR)
+        _write_dashboard_data(active, closed, stats, "range_bound", 0.0)
+        _send_status(active, closed, stats, "range_bound", 0.0)
+        print(f"[System B] Scan complete (PANIC mode -- no new trades).")
+        return
 
     # -------------------------------------------------------------------------
     # 4. Fetch OHLCV and run regime-based strategy routing
@@ -167,8 +183,13 @@ def scan():
                 new_signals.append(sig)
 
     # -------------------------------------------------------------------------
-    # 5. Rank and select best signals within risk budget
+    # 5. Apply market health gate, then rank and select
     # -------------------------------------------------------------------------
+    raw_count = len(new_signals)
+    new_signals = apply_health_gate(health, new_signals)
+    if raw_count > 0 and len(new_signals) < raw_count:
+        print(f"  Health gate ({health.value}): {raw_count} -> {len(new_signals)} signals")
+
     # Sort by combined score: confidence * regime_confidence * R:R
     new_signals.sort(
         key=lambda s: s.get("confidence", 0) * s.get("risk_reward", 1.0),
