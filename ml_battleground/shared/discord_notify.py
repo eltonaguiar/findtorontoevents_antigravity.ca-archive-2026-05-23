@@ -116,10 +116,11 @@ def send_system_status(
             unrealized = p.get("unrealized_pnl_pct", 0)
             strat = p.get("strategy", "?")
             ml_score = p.get("ml_score", p.get("confidence", 0))
+            issued = p.get("timestamp_est", "")
             pnl_emoji = "\U0001f7e2" if unrealized > 0 else "\U0001f534"
             picks_lines.append(
                 f"{pnl_emoji} {sym} {sig} @ {entry:.4g} | "
-                f"{unrealized:+.2f}% | {strat} | ML:{ml_score:.2f}"
+                f"{unrealized:+.2f}% | ML:{ml_score:.2f} | {issued}"
             )
         picks_text = "```\n" + "\n".join(picks_lines) + "\n```"
         if len(active_picks) > 8:
@@ -276,13 +277,15 @@ def send_pick_alert(
     confidence = pick.get("confidence", 0)
     ml_score = pick.get("ml_score", confidence)
     tp_sl_method = pick.get("tp_sl_method", "atr")
+    issued_est = pick.get("timestamp_est", "")
+    timeframe = pick.get("timeframe", "")
 
     color = COLOR_GREEN if sig == "BUY" else COLOR_RED
 
     embeds = [
         {
             "title": f"\u26a1 SUPERPOWERS: {system_label} \u2014 {'BUY' if sig == 'BUY' else 'SELL'} {sym}",
-            "description": f"\U0001f517 [Open {system_label} Dashboard]({_dashboard_url_for_label(system_label)}) | [\U0001f3c6 Arena]({DASHBOARD_URLS['arena']})",
+            "description": f"\U0001f4c5 **Issued:** {issued_est}\n\U0001f517 [Open {system_label} Dashboard]({_dashboard_url_for_label(system_label)}) | [\U0001f3c6 Arena]({DASHBOARD_URLS['arena']})",
             "color": color,
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "fields": [
@@ -291,8 +294,9 @@ def send_pick_alert(
                 {"name": "Stop Loss", "value": f"`{sl:.6g}`", "inline": True},
                 {"name": "R:R", "value": f"`{rr:.1f}`", "inline": True},
                 {"name": "ML Score", "value": f"`{ml_score:.2f}`", "inline": True},
-                {"name": "TP/SL Method", "value": f"`{tp_sl_method}`", "inline": True},
+                {"name": "Timeframe", "value": f"`{timeframe}`" if timeframe else "`--`", "inline": True},
                 {"name": "Strategy", "value": strat, "inline": True},
+                {"name": "TP/SL Method", "value": f"`{tp_sl_method}`", "inline": True},
                 {"name": "Confidence", "value": f"{confidence:.0%}", "inline": True},
             ],
             "footer": {
@@ -318,6 +322,8 @@ def send_pick_exit(
     entry = pick.get("entry_price", 0)
     exit_p = pick.get("exit_price", 0)
     strat = pick.get("strategy", "?")
+    opened_est = pick.get("timestamp_est", "")
+    closed_est = pick.get("closed_est", "")
 
     color = COLOR_GREEN if net_pnl > 0 else COLOR_RED
     result_emoji = "\U0001f7e2" if net_pnl > 0 else "\U0001f534"
@@ -325,7 +331,7 @@ def send_pick_exit(
     embeds = [
         {
             "title": f"{result_emoji} SUPERPOWERS: {system_label} \u2014 {sym} CLOSED ({reason})",
-            "description": f"\U0001f517 [Open {system_label} Dashboard]({_dashboard_url_for_label(system_label)}) | [\U0001f3c6 Arena]({DASHBOARD_URLS['arena']})",
+            "description": f"\U0001f4c5 **Opened:** {opened_est} | **Closed:** {closed_est}\n\U0001f517 [Open {system_label} Dashboard]({_dashboard_url_for_label(system_label)}) | [\U0001f3c6 Arena]({DASHBOARD_URLS['arena']})",
             "color": color,
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "fields": [
