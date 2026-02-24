@@ -504,7 +504,9 @@ def scan():
         tp_dist_pct = reward / current_price
         sl_dist_pct = risk / current_price
         min_conf = adaptive_threshold(tp_dist_pct, sl_dist_pct, cost)
-        if entry_prob < min_conf:
+        # Hard confidence floor: never open below 0.55
+        effective_min = max(min_conf, 0.55)
+        if entry_prob < effective_min:
             continue
 
         # Position sizing
@@ -532,6 +534,7 @@ def scan():
             "timeframe": "1h",
             "timestamp": now.isoformat(),
             "system": SYSTEM_NAME,
+            "market_health": health.value,
             "version": VERSION,
             "fear_greed": fear_greed,
             "funding_rate": funding,
@@ -597,6 +600,22 @@ def scan():
     save_picks(active, newly_closed, DATA_DIR)
     _write_dashboard_data(active, all_closed, stats, scan_results=scan_results)
     _send_status(active, all_closed, stats)
+
+    # Write scan summary for debugging
+    scan_summary = {
+        "timestamp": now.isoformat(),
+        "market_health": health.value,
+        "fear_greed": fear_greed,
+        "active_count": len(active),
+        "closed_count": len(all_closed),
+        "new_picks": added,
+        "newly_closed": len(newly_closed),
+        "win_rate": stats.get("win_rate", 0),
+        "sharpe": stats.get("sharpe", 0),
+        "drawdown": round(dd, 4),
+    }
+    with open(os.path.join(DATA_DIR, "scan_summary.json"), "w") as f:
+        json.dump(scan_summary, f, indent=2)
 
     print(f"\n[System C] Scan complete.\n")
 

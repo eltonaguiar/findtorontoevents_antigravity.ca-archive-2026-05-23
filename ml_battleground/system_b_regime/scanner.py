@@ -210,13 +210,16 @@ def scan():
                 tp_dist_pct = abs(sig["take_profit"] - entry) / entry if entry > 0 else 0
                 sl_dist_pct = abs(sig["stop_loss"] - entry) / entry if entry > 0 else 0
                 min_conf = adaptive_threshold(tp_dist_pct, sl_dist_pct, cost, regime=regime)
-                if sig.get("confidence", 0) < min_conf:
-                    print(f"    [filtered] {pair}: confidence {sig.get('confidence', 0):.3f} < adaptive threshold {min_conf:.3f}")
+                # Hard confidence floor: never open below 0.55
+                effective_min = max(min_conf, 0.55)
+                if sig.get("confidence", 0) < effective_min:
+                    print(f"    [filtered] {pair}: confidence {sig.get('confidence', 0):.3f} < threshold {effective_min:.3f}")
                     continue
 
                 # Attach system metadata
                 sig.update({
                     "system": SYSTEM_NAME,
+                    "market_health": health.value,
                     "version": VERSION,
                     "timestamp": now.isoformat(),
                     "fear_greed": fear_greed,
@@ -308,6 +311,23 @@ def scan():
     # -------------------------------------------------------------------------
     save_picks(active, newly_closed, DATA_DIR)
     _write_dashboard_data(active, closed, stats, dominant_regime, dominant_conf, regime_summary)
+
+    # Write scan summary for debugging
+    scan_summary = {
+        "timestamp": now.isoformat(),
+        "market_health": health.value,
+        "fear_greed": fear_greed,
+        "dominant_regime": dominant_regime,
+        "active_count": len(active),
+        "closed_count": len(closed),
+        "new_picks": added,
+        "newly_closed": len(newly_closed),
+        "win_rate": stats.get("win_rate", 0),
+        "sharpe": stats.get("sharpe", 0),
+        "drawdown": round(dd, 4),
+    }
+    with open(os.path.join(DATA_DIR, "scan_summary.json"), "w") as f:
+        json.dump(scan_summary, f, indent=2)
 
     print(f"\n  Active: {len(active)} | Closed: {len(closed)} | New: {added}")
     print(f"  Dominant regime: {dominant_regime} ({dominant_conf:.0%})")

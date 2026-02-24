@@ -234,9 +234,9 @@ def scan():
                 tp_dist = abs(tp - entry) / entry
                 sl_dist_pct = abs(entry - sl) / entry
                 min_conf = adaptive_threshold(tp_dist, sl_dist_pct, cost)
-                effective_conf = sig.get("confidence", 0.5) * ml_score
-                if effective_conf < min_conf:
-                    print(f"    [filtered] {pair}: confidence {effective_conf:.3f} < adaptive threshold {min_conf:.3f}")
+                # Use ML score as confidence (not compounded — that creates sub-0.50 scores)
+                if ml_score < max(min_conf, 0.55):
+                    print(f"    [filtered] {pair}: ML score {ml_score:.3f} < threshold {max(min_conf, 0.55):.3f}")
                     continue
 
                 sig.update({
@@ -246,7 +246,8 @@ def scan():
                     "ml_score": round(ml_score, 4),
                     "ml_method": method,
                     "tp_sl_method": tp_sl_method,
-                    "confidence": round(sig.get("confidence", 0.5) * ml_score, 4),
+                    "confidence": round(ml_score, 4),
+                    "market_health": health.value,
                     "timestamp": now.isoformat(),
                     "system": SYSTEM_NAME,
                     "version": VERSION,
@@ -280,8 +281,17 @@ def scan():
     if raw_count > 0 and len(new_signals) < raw_count:
         print(f"  Health gate ({health.value}): {raw_count} -> {len(new_signals)} signals")
 
-    # Sort by combined confidence, take top N that fit risk budget
+    # Deduplicate: keep best signal per symbol (prevents BUY+SELL on same pair)
     new_signals.sort(key=lambda s: s.get("confidence", 0), reverse=True)
+    seen_syms = set(active_symbols)
+    deduped = []
+    for sig in new_signals:
+        if sig["symbol"] not in seen_syms:
+            deduped.append(sig)
+            seen_syms.add(sig["symbol"])
+    if len(deduped) < len(new_signals):
+        print(f"  Dedup: {len(new_signals)} -> {len(deduped)} signals (removed duplicate symbols)")
+    new_signals = deduped
 
     added = 0
     for sig in new_signals:
@@ -299,6 +309,22 @@ def scan():
     # Save everything
     save_picks(active, newly_closed, DATA_DIR)
     _write_dashboard_data(active, closed, stats)
+
+    # Write scan summary for debugging
+    scan_summary = {
+        "timestamp": now.isoformat(),
+        "market_health": health.value,
+        "fear_greed": fear_greed,
+        "active_count": len(active),
+        "closed_count": len(closed),
+        "new_picks": added,
+        "newly_closed": len(newly_closed),
+        "win_rate": stats.get("win_rate", 0),
+        "sharpe": stats.get("sharpe", 0),
+        "drawdown": round(dd, 4),
+    }
+    with open(os.path.join(DATA_DIR, "scan_summary.json"), "w") as f:
+        json.dump(scan_summary, f, indent=2)
 
     # Send Discord notifications
     gate = passes_validation_gate(closed)
