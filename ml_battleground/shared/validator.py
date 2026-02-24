@@ -190,8 +190,10 @@ def _record_pnl(pick: dict):
 
 
 def _fetch_live_prices(symbols: list[str]) -> dict:
-    """Fetch 24h ticker from Binance for price + high + low."""
+    """Fetch live prices with OKX fallback (Binance blocked on GitHub Actions)."""
     result = {}
+
+    # Try Binance first (works locally, blocked on CI)
     try:
         resp = requests.get(
             "https://api.binance.com/api/v3/ticker/24hr",
@@ -206,8 +208,41 @@ def _fetch_live_prices(symbols: list[str]) -> dict:
                     "high": float(item["highPrice"]),
                     "low": float(item["lowPrice"]),
                 }
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"  [validator] Binance price fetch failed: {e}")
+
+    # Fallback to OKX for any missing symbols
+    missing = [s for s in symbols if s not in result]
+    if missing:
+        print(f"  [validator] Fetching {len(missing)} symbols from OKX fallback")
+        for sym in missing:
+            try:
+                # OKX uses BTC-USDT format, not BTCUSDT
+                okx_sym = sym.replace("USDT", "-USDT")
+                resp = requests.get(
+                    f"https://www.okx.com/api/v5/market/ticker?instId={okx_sym}",
+                    timeout=10,
+                )
+                resp.raise_for_status()
+                data = resp.json().get("data", [])
+                if data:
+                    t = data[0]
+                    result[sym] = {
+                        "price": float(t["last"]),
+                        "high": float(t["high24h"]),
+                        "low": float(t["low24h"]),
+                    }
+                time.sleep(0.1)  # Rate limit
+            except Exception as e:
+                print(f"  [validator] OKX fetch failed for {sym}: {e}")
+
+    found = len(result)
+    total = len(symbols)
+    if found < total:
+        print(f"  [validator] WARNING: only got prices for {found}/{total} symbols")
+    else:
+        print(f"  [validator] Got live prices for {found}/{total} symbols")
+
     return result
 
 
