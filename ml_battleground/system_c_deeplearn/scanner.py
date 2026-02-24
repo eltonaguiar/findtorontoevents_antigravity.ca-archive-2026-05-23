@@ -41,6 +41,7 @@ from shared.cost_model import round_trip_cost
 from shared.validator import validate_picks, save_picks, load_active, load_closed
 from shared.performance import compute_stats
 from shared.discord_notify import send_system_status, send_pick_alert, send_pick_exit
+from shared.market_health import check_market_health, apply_health_gate, MarketHealth
 
 VERSION = "1.0.0"
 SYSTEM_NAME = "system_c_deeplearn"
@@ -320,6 +321,20 @@ def scan():
     btc_ret_15m_series = btc_15m["Close"].pct_change().fillna(0) if btc_15m is not None else None
     btc_ret_1h_series = btc_1h["Close"].pct_change().fillna(0) if btc_1h is not None else None
 
+    # --- Market Health Gate ---
+    health, health_details = check_market_health(fear_greed, btc_1h, funding_rates)
+    print(f"  Market Health: {health.value} | F&G={fear_greed}, BTC trend={health_details.get('btc_trend','?')}, "
+          f"BTC 24h={health_details.get('btc_24h_change','?')}%, volatility={health_details.get('volatility','?')}")
+
+    if health == MarketHealth.PANIC:
+        print(f"  *** PANIC MODE: Skipping neural net scanning ***")
+        all_closed = closed + newly_closed
+        save_picks(active, newly_closed, DATA_DIR)
+        _write_dashboard_data(active, all_closed, stats)
+        _send_status(active, all_closed, stats)
+        print(f"[System C] Scan complete (PANIC mode -- no new trades).")
+        return
+
     # Scan all pairs
     print(f"\n  Scanning {len(PAIRS)} pairs (threshold={ENTRY_THRESHOLD}, R:R>={MIN_RR})...")
     new_signals = []
@@ -383,6 +398,19 @@ def scan():
         tp_price = current_price + tp_dist_atr * atr_now
         sl_price = current_price - sl_dist_atr * atr_now
 
+        # --- Dynamic SL widening during volatility spikes ---
+        if len(df_1h) >= 60:
+            high_col = "high" if "high" in df_1h.columns else "High"
+            low_col = "low" if "low" in df_1h.columns else "Low"
+            ranges = (df_1h[high_col] - df_1h[low_col]).values[-60:]
+            current_range = float(ranges[-1])
+            median_range = float(np.median(ranges[:-1]))
+            if median_range > 0 and current_range / median_range > 2.0:
+                old_sl = sl_price
+                sl_dist = abs(current_price - sl_price)
+                sl_price = current_price - sl_dist * 1.5
+                print(f"  [volatility] Widening SL for {pair}: {old_sl:.4g} -> {sl_price:.4g}")
+
         # R:R gate
         risk = current_price - sl_price
         reward = tp_price - current_price
@@ -445,6 +473,12 @@ def scan():
         new_signals.append(signal)
         active_symbols.add(pair)
         time.sleep(0.1)  # rate limit
+
+    # Apply market health gate to filter/adjust signals
+    raw_count = len(new_signals)
+    new_signals = apply_health_gate(health, new_signals)
+    if raw_count > 0 and len(new_signals) < raw_count:
+        print(f"  Health gate ({health.value}): {raw_count} -> {len(new_signals)} signals")
 
     # Sort by entry probability, take top N that fit risk budget
     new_signals.sort(key=lambda s: s["confidence"], reverse=True)
