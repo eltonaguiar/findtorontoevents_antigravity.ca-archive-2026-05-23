@@ -4,7 +4,7 @@
 import os
 import mysql.connector
 import pandas as pd
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import TimeSeriesSplit
 from sklearn.metrics import accuracy_score
 import xgboost as xgb
 import numpy as np
@@ -60,8 +60,12 @@ def train_stacker(asset_class=None):
         return None
         
     X, y, features = prepare_stacking_data(df)
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
-    
+
+    # Time-series safe split: use last 20% as test (no random shuffling)
+    split_idx = int(len(X) * 0.8)
+    X_train, X_test = X.iloc[:split_idx], X.iloc[split_idx:]
+    y_train, y_test = y.iloc[:split_idx], y.iloc[split_idx:]
+
     model = xgb.XGBClassifier(
         n_estimators=200,
         learning_rate=0.02,
@@ -69,7 +73,7 @@ def train_stacker(asset_class=None):
         random_state=42
     )
     model.fit(X_train, y_train)
-    
+
     preds = model.predict(X_test)
     acc = accuracy_score(y_test, preds)
     print(f"Stacker Accuracy: {acc:.2f}")

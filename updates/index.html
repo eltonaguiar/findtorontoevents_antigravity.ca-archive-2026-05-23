@@ -1365,6 +1365,86 @@
 
         <div class="section-year">February 2026</div>
 
+        <!-- Feb 24, 2026 — 28-Agent Research Audit + Critical Bug Fixes -->
+        <div class="update-entry" style="--dot-color: #ef4444;"
+          data-tags="ml,ai,crypto,trading,research,audit,bugfix,attention,xgboost,regime,validation,battleground"
+          data-category="trading,crypto" data-types="feature,improvement,bugfix">
+          <div class="update-date">Feb 24, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Critical</span>
+            28 AI Research Agents Audit Entire ML Codebase &mdash; 10 Critical Bugs Found &amp; Being Fixed
+          </div>
+          <div class="update-body">
+            <h4>What Happened</h4>
+            <p>We deployed <strong>28 specialized AI research agents</strong> &mdash; each embodying a world-class expert (hedge fund quant, LSTM specialist, risk manager, HFT engineer, etc.) &mdash; to conduct an exhaustive audit of every ML trading system in the codebase. Over 500+ tool calls and 2M+ tokens were processed. The unanimous verdict: <strong>world-class validation infrastructure undermined by implementation bugs and misconfigured hyperparameters.</strong></p>
+
+            <h4>Live Dashboards</h4>
+            <table>
+              <tr><th>System</th><th>Dashboard</th><th>Status</th></tr>
+              <tr><td><strong>System A &mdash; The Filter</strong> (XGBoost)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/a/" target="_blank">Live Dashboard &rarr;</a></td><td style="color:#eab308;">Fixing hyperparams</td></tr>
+              <tr><td><strong>System B &mdash; The Regime</strong> (XGBoost Classifier)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/b/" target="_blank">Live Dashboard &rarr;</a></td><td style="color:#eab308;">Fixing regime labels</td></tr>
+              <tr><td><strong>System C &mdash; The Neural Net</strong> (GRU-Attention)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/c/" target="_blank">Live Dashboard &rarr;</a></td><td style="color:#ef4444;">Fixing attention bug</td></tr>
+              <tr><td><strong>Alpha Engine</strong> (100 strategies)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" target="_blank">Live Dashboard &rarr;</a></td><td style="color:#22c55e;">Active</td></tr>
+              <tr><td><strong>Crypto ML Edge</strong> (LightGBM)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/edge/" target="_blank">Live Dashboard &rarr;</a></td><td style="color:#eab308;">Fixing cost model</td></tr>
+              <tr><td><strong>KIMI Rise of the Claw</strong> (81 algorithms)</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw/" target="_blank">Live Dashboard &rarr;</a></td><td style="color:#22c55e;">Active</td></tr>
+            </table>
+
+            <h4>Top 10 Critical Bugs Discovered</h4>
+            <table>
+              <tr><th>#</th><th>Bug</th><th>Impact</th><th>Status</th></tr>
+              <tr><td>1</td><td><strong>System C attention is a no-op</strong> &mdash; applied after squeeze to length 1</td><td style="color:#ef4444;">Explains 0% WR</td><td style="color:#eab308;">Fixing now</td></tr>
+              <tr><td>2</td><td><strong>XGBoost learning_rate ~6x too high</strong> (0.3 vs correct 0.005-0.05)</td><td style="color:#ef4444;">Guaranteed overfitting</td><td style="color:#eab308;">Fixing now</td></tr>
+              <tr><td>3</td><td><strong>Cost model charges every bar</strong>, not just trade bars</td><td style="color:#ef4444;">All DSR values invalid</td><td style="color:#eab308;">Fixing now</td></tr>
+              <tr><td>4</td><td><strong>Regime labels everything &ldquo;range_bound&rdquo;</strong> (ADX&gt;25 too strict)</td><td style="color:#f59e0b;">Regime router broken</td><td>Queued</td></tr>
+              <tr><td>5</td><td><strong>SOPR proxy uses SMA</strong> instead of UTXO data</td><td style="color:#f59e0b;">False on-chain signals</td><td>Queued</td></tr>
+              <tr><td>6</td><td><strong>EnsembleStacker random split</strong> (data leakage)</td><td style="color:#f59e0b;">Meta-learner sees future</td><td style="color:#eab308;">Fixing now</td></tr>
+              <tr><td>7</td><td><strong>Stop losses too tight</strong> for 15m charts</td><td style="color:#f59e0b;">Negative expectancy</td><td>Queued</td></tr>
+              <tr><td>8</td><td>Sequential symbol fetching (12-50s bottleneck)</td><td>Stale data</td><td>Queued</td></tr>
+              <tr><td>9</td><td>Real-time scanner creates O=H=L=C candles</td><td>Destroys microstructure</td><td>Queued</td></tr>
+              <tr><td>10</td><td>CUSUM detector classifies but doesn&rsquo;t act</td><td>Passive monitoring</td><td>Queued</td></tr>
+            </table>
+
+            <h4>Current Performance (Before Fixes)</h4>
+            <table>
+              <tr><th>System</th><th>Win Rate</th><th>Sharpe</th><th>Status</th></tr>
+              <tr><td>System A (XGBoost Filter)</td><td>~28%</td><td>&lt;0</td><td>Negative expectancy</td></tr>
+              <tr><td>System B (Regime)</td><td>Labels all &ldquo;range_bound&rdquo;</td><td>N/A</td><td>Router broken</td></tr>
+              <tr><td>System C (GRU-Attention)</td><td>0%</td><td>&lt;0</td><td>Attention bug</td></tr>
+              <tr><td>Alpha Engine</td><td>28% (68 closed)</td><td>Mixed</td><td>Active, 20 open picks</td></tr>
+              <tr><td>KIMI Rise of the Claw</td><td>Tracking</td><td>TBD</td><td>81 algorithms active</td></tr>
+            </table>
+
+            <h4>90-Day Improvement Roadmap</h4>
+            <table>
+              <tr><th>Timeline</th><th>Action</th><th>Expected Impact</th></tr>
+              <tr><td><strong>Week 1-2</strong></td><td>Fix all 10 critical bugs (attention, hyperparams, cost model, regime labels, timeframe)</td><td>Sharpe: &lt;0 &rarr; 0.3-0.5</td></tr>
+              <tr><td><strong>Week 3-4</strong></td><td>Add signal quality (cross-sectional momentum, funding rate features, HMM regime detection)</td><td>Sharpe: 0.8-1.2</td></tr>
+              <tr><td><strong>Week 5-6</strong></td><td>Wire regime-conditioned ensemble, add Chronos-Bolt zero-shot AI, paper trading validation</td><td>Sharpe: 1.2-1.8</td></tr>
+              <tr><td><strong>Week 7-12</strong></td><td>LLM sentiment features, drift monitoring, Alpha Engine test suite, RL meta-allocator</td><td>Sharpe: 1.5-2.0 (target)</td></tr>
+            </table>
+
+            <h4>Key Research Insights (28 Agents)</h4>
+            <ul>
+              <li><strong>Signal quality &gt; model complexity</strong> &mdash; fix bugs before adding features (confirmed by 7 researchers)</li>
+              <li><strong>Transaction costs are #1 edge killer</strong> &mdash; moving to 4h timeframe + maker orders (confirmed by 5 researchers)</li>
+              <li><strong>Validation stack is world-class</strong> &mdash; <code>crypto_ml_edge/validation.py</code> has 3 independent purged-CV implementations (called &ldquo;world-class&rdquo; by R021)</li>
+              <li><strong>Live Sharpe 1.5-2.0 is achievable</strong> at 30-min scan on BTC/ETH/SOL &mdash; comparable to professional systematic crypto funds managing $100M-$1B (R001, institutional quant)</li>
+              <li><strong>Free API data offers +0.55-1.1 Sharpe</strong> &mdash; real funding rates, spot-perp basis, F&amp;G index from free Binance/public APIs (R009)</li>
+            </ul>
+
+            <h4>Dashboard Fix Shipped</h4>
+            <p>Fixed JavaScript syntax error (<code>??</code> + <code>||</code> without parentheses inside template literals) that was breaking all 3 Battleground dashboards. All dashboards are now live:</p>
+            <ul>
+              <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/a/" target="_blank">System A Dashboard</a></li>
+              <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/b/" target="_blank">System B Dashboard</a></li>
+              <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/c/" target="_blank">System C Dashboard</a></li>
+            </ul>
+
+            <h4>Full Research Report</h4>
+            <p><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/CRYPTO_ML_WORLDCLASS_RESEARCH/FINAL_SYNTHESIS_REPORT.md" target="_blank">Read the complete 28-researcher synthesis report &rarr;</a></p>
+          </div>
+        </div>
+
         <!-- Feb 23, 2026 — ML Battleground: 3 Competing AI Systems -->
         <div class="update-entry" style="--dot-color: #f59e0b;"
           data-tags="ml,ai,crypto,trading,battleground,xgboost,gru,neural-net,discord,bootstrap"

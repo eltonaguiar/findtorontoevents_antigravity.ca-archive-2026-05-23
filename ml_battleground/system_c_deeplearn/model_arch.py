@@ -1,13 +1,15 @@
 """
 GRU-Attention architecture for System C: "The Neural Net".
-Input: 200 bars x 16 features x 2 timeframes (15m and 1h)
+Input: 60 bars x 16 features x 2 timeframes (15m and 1h)
 Output: entry_prob (sigmoid), tp_dist (linear, min 0.5 ATR), sl_dist (linear, min 0.5 ATR)
 
 Architecture:
   - GRU(128, 2 layers, dropout=0.3) per timeframe
-  - Multi-Head Self-Attention (4 heads) on concatenated hidden states
+  - Multi-Head Self-Attention (4 heads) across full GRU output sequences
+  - Attentive pooling to aggregate sequence into fixed-size representation
   - 3 output heads: entry probability, TP distance, SL distance
 """
+
 try:
     import torch
     import torch.nn as nn
@@ -19,6 +21,10 @@ except ImportError:
         pass
     class nn:  # type: ignore[no-redef]
         Module = _StubModule
+
+# Default sequence length — 60 bars is sufficient for the patterns we target
+# and keeps memory/compute manageable.
+SEQ_LEN = 60
 
 
 class GRUAttentionModel(nn.Module):
@@ -77,18 +83,25 @@ class GRUAttentionModel(nn.Module):
             dropout=dropout if num_layers > 1 else 0.0,
         )
 
-        # Multi-head self-attention on concatenated hidden states
+        # Multi-head self-attention across full GRU output sequences.
+        # Applied to each timeframe's GRU outputs (embed_dim = hidden_size),
+        # then the two sequences are concatenated along the time axis so
+        # attention can learn cross-timeframe relationships.
         self.attention = nn.MultiheadAttention(
-            embed_dim=hidden_size * 2,
+            embed_dim=hidden_size,
             num_heads=n_heads,
             dropout=dropout,
             batch_first=True,
         )
-        self.layer_norm = nn.LayerNorm(hidden_size * 2)
+        self.layer_norm = nn.LayerNorm(hidden_size)
 
-        # Shared trunk after attention
+        # Attentive pooling: learnable query vector to aggregate variable-length
+        # attended sequence into a single fixed-size vector.
+        self.pool_query = nn.Parameter(torch.randn(1, 1, hidden_size))
+
+        # Shared trunk after attention pooling
         self.fc = nn.Sequential(
-            nn.Linear(hidden_size * 2, 64),
+            nn.Linear(hidden_size, 64),
             nn.ReLU(),
             nn.Dropout(dropout),
         )
@@ -105,9 +118,9 @@ class GRUAttentionModel(nn.Module):
         Parameters
         ----------
         x_15m : torch.Tensor
-            Shape (batch, seq_len, input_size) -- 200 bars of 15m data.
+            Shape (batch, seq_len, input_size) -- 60 bars of 15m data.
         x_1h : torch.Tensor
-            Shape (batch, seq_len, input_size) -- 200 bars of 1h data.
+            Shape (batch, seq_len, input_size) -- 60 bars of 1h data.
 
         Returns
         -------
@@ -120,25 +133,28 @@ class GRUAttentionModel(nn.Module):
         attn_weights : torch.Tensor
             Attention weight matrix for diagnostics.
         """
-        # Encode each timeframe through its GRU
-        out_15m, _ = self.gru_15m(x_15m)   # (batch, seq, hidden)
-        out_1h, _ = self.gru_1h(x_1h)      # (batch, seq, hidden)
+        # Encode each timeframe through its GRU — keep FULL output sequences
+        out_15m, _ = self.gru_15m(x_15m)   # (batch, seq_15m, hidden)
+        out_1h, _ = self.gru_1h(x_1h)      # (batch, seq_1h, hidden)
 
-        # Take last hidden state from each sequence
-        h_15m = out_15m[:, -1, :]   # (batch, hidden)
-        h_1h = out_1h[:, -1, :]     # (batch, hidden)
+        # Concatenate the two timeframe sequences along the time axis so
+        # attention can learn relationships across ALL timesteps from BOTH
+        # timeframes (total tokens = seq_15m + seq_1h).
+        combined_seq = torch.cat([out_15m, out_1h], dim=1)  # (batch, seq_15m+seq_1h, hidden)
 
-        # Concatenate timeframe representations
-        combined = torch.cat([h_15m, h_1h], dim=-1)  # (batch, hidden*2)
-        combined = combined.unsqueeze(1)  # (batch, 1, hidden*2) for attention
+        # Self-attention across the full combined sequence
+        attn_out, attn_weights = self.attention(combined_seq, combined_seq, combined_seq)
+        combined_seq = self.layer_norm(combined_seq + attn_out)  # residual + layer norm
 
-        # Self-attention with residual connection + layer norm
-        attn_out, attn_weights = self.attention(combined, combined, combined)
-        combined = self.layer_norm(combined + attn_out)
-        combined = combined.squeeze(1)  # (batch, hidden*2)
+        # Attentive pooling: use a learnable query to aggregate the attended
+        # sequence into a single vector.  Expand query to match batch size.
+        batch_size = combined_seq.size(0)
+        query = self.pool_query.expand(batch_size, -1, -1)  # (batch, 1, hidden)
+        pooled, _ = self.attention(query, combined_seq, combined_seq)  # (batch, 1, hidden)
+        pooled = pooled.squeeze(1)  # (batch, hidden)
 
         # Shared feature extraction trunk
-        features = self.fc(combined)
+        features = self.fc(pooled)
 
         # Three output heads
         entry_prob = torch.sigmoid(self.head_entry(features))

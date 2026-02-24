@@ -403,6 +403,7 @@ def cost_adjusted_sharpe(
     trades_per_year: float,
     pair: str,
     bars_per_year: int = 8760,
+    positions: Optional[np.ndarray] = None,
 ) -> float:
     """
     Deduct transaction costs from returns and recompute the annualised Sharpe.
@@ -415,14 +416,15 @@ def cost_adjusted_sharpe(
         total_round_trip = ROUND_TRIP_FEE + 2 * slippage[pair]
         (from config.get_total_cost — 0.30% for BTC, up to 0.40% for small-caps)
 
-    Cost is expressed as a per-bar deduction so it can be subtracted from
-    the return series directly:
-        cost_per_bar = total_round_trip * (trades_per_year / bars_per_year)
+    When a ``positions`` array is provided, costs are charged only on bars
+    where the position changes (actual trade entries/exits). This is the
+    accurate approach and should be preferred whenever position data is
+    available.
 
-    This is conservative — it assumes costs are uniformly distributed, whereas
-    in reality they cluster around entry/exit bars. The effect is to slightly
-    underestimate the Sharpe of low-frequency strategies and slightly over-
-    estimate for high-frequency ones, but it is unbiased in expectation.
+    When ``positions`` is *not* provided, a heuristic entry-detection mask
+    is used: bars where the return changes from the previous bar AND is
+    non-zero are assumed to be trade bars. This is a reasonable fallback
+    but may slightly over- or under-count trades.
 
     Args:
         returns:         Array of per-bar returns (not annualised). Must be
@@ -433,6 +435,9 @@ def cost_adjusted_sharpe(
                          look up the per-pair slippage from config.SLIPPAGE_MAP.
         bars_per_year:   Bars per calendar year for the timeframe.
                          Default 8760 = 1h bars. Use 2190 for 4h bars.
+        positions:       Optional array of position states (e.g. 1=long,
+                         -1=short, 0=flat). When provided, costs are charged
+                         only on bars where position changes.
 
     Returns:
         Net annualised Sharpe ratio after cost deduction.
@@ -443,9 +448,17 @@ def cost_adjusted_sharpe(
         return 0.0
 
     total_cost_round_trip = get_total_cost(pair)
-    cost_per_bar = total_cost_round_trip * (trades_per_year / bars_per_year)
 
-    net_returns = returns - cost_per_bar
+    if positions is not None:
+        # Accurate mode: charge cost only on bars where position changes
+        positions = np.asarray(positions, dtype=float)
+        trade_mask = np.diff(positions, prepend=positions[0]) != 0
+    else:
+        # Heuristic fallback: detect likely trade bars from return changes
+        trade_mask = (np.diff(returns, prepend=0.0) != 0) & (returns != 0)
+
+    cost_array = np.where(trade_mask, total_cost_round_trip, 0.0)
+    net_returns = returns - cost_array
 
     std = net_returns.std()
     if std < 1e-10:
@@ -468,6 +481,7 @@ def validate_model(
     bars_per_year: int = 8760,
     skew: Optional[float] = None,
     kurtosis: Optional[float] = None,
+    positions: Optional[np.ndarray] = None,
 ) -> dict:
     """
     Run the full validation gate for a single model.
@@ -486,6 +500,8 @@ def validate_model(
         bars_per_year:   Bars per year for annualisation (8760 for 1h).
         skew:            Return skewness. Computed from returns if None.
         kurtosis:        Return kurtosis (raw, not excess). Computed if None.
+        positions:       Optional position-state array for accurate cost
+                         charging. See cost_adjusted_sharpe() for details.
 
     Returns:
         dict with keys:
@@ -564,8 +580,16 @@ def validate_model(
 
     # ── VALD-06: Net Sharpe after costs ─────────────────────────────────────
     total_cost = get_total_cost(pair)
-    cost_per_bar = total_cost * (trades_per_year / bars_per_year)
-    net_returns = returns - cost_per_bar
+
+    if positions is not None:
+        pos = np.asarray(positions, dtype=float)
+        trade_mask = np.diff(pos, prepend=pos[0]) != 0
+    else:
+        trade_mask = (np.diff(returns, prepend=0.0) != 0) & (returns != 0)
+
+    cost_array = np.where(trade_mask, total_cost, 0.0)
+    net_returns = returns - cost_array
+    cost_per_bar = total_cost * (trades_per_year / bars_per_year)  # kept for reporting
     net_std = net_returns.std()
     net_sharpe = (
         (net_returns.mean() / net_std * np.sqrt(bars_per_year))

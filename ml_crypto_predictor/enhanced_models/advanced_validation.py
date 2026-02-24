@@ -361,7 +361,8 @@ def cost_adjusted_sharpe(gross_returns: np.ndarray,
                           taker_fee: float = 0.001,
                           slippage: float = 0.001,
                           market_impact_sigma: float = 0.15,
-                          participation_rate: float = 0.01) -> Dict[str, float]:
+                          participation_rate: float = 0.01,
+                          positions: Optional[np.ndarray] = None) -> Dict[str, float]:
     """
     Post-transaction cost Sharpe ratio.
 
@@ -378,6 +379,9 @@ def cost_adjusted_sharpe(gross_returns: np.ndarray,
         slippage: per-trade slippage
         market_impact_sigma: daily volatility for impact calc
         participation_rate: fraction of daily volume
+        positions: optional array of position states (e.g. 1=long, -1=short,
+                   0=flat). When provided, costs are charged only on bars
+                   where position changes instead of being amortized.
 
     Returns:
         dict with gross and net Sharpe + cost breakdown
@@ -394,8 +398,17 @@ def cost_adjusted_sharpe(gross_returns: np.ndarray,
     trade_frequency = n_trades / n_bars  # Trades per bar
     cost_per_bar = total_per_trade_cost * trade_frequency
 
-    # Net returns
-    net_returns = gross_returns - cost_per_bar
+    # Net returns: charge costs only on trade bars when positions available
+    if positions is not None:
+        positions = np.asarray(positions, dtype=float)
+        trade_mask = np.diff(positions, prepend=positions[0]) != 0
+        cost_array = np.where(trade_mask, total_per_trade_cost, 0.0)
+        net_returns = gross_returns - cost_array
+    else:
+        # Fallback: heuristic entry detection from return changes
+        trade_mask = (np.diff(gross_returns, prepend=0.0) != 0) & (gross_returns != 0)
+        cost_array = np.where(trade_mask, total_per_trade_cost, 0.0)
+        net_returns = gross_returns - cost_array
 
     # Sharpe ratios
     gross_sharpe = np.mean(gross_returns) / (np.std(gross_returns) + 1e-10) * np.sqrt(252)

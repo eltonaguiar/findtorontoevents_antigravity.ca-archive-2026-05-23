@@ -7,7 +7,7 @@ import pandas as pd
 import numpy as np
 from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
 from sklearn.linear_model import LinearRegression, Ridge
-from sklearn.model_selection import train_test_split, cross_val_score
+from sklearn.model_selection import train_test_split, cross_val_score, TimeSeriesSplit
 from sklearn.metrics import mean_squared_error, r2_score
 from sklearn.preprocessing import StandardScaler
 import warnings
@@ -50,12 +50,14 @@ class EnsembleStacker:
         self.feature_names = None
     
     def prepare_data(self, X, y):
-        """Prepare data for stacking"""
-        # Split into training and validation sets
-        X_train, X_val, y_train, y_val = train_test_split(
-            X, y, test_size=self.test_size, random_state=self.random_state
-        )
-        
+        """Prepare data for stacking using temporal split (no shuffling)"""
+        # Time-series safe split: use the last test_size fraction as validation
+        split_idx = int(len(X) * (1 - self.test_size))
+        X_train = X.iloc[:split_idx] if hasattr(X, 'iloc') else X[:split_idx]
+        X_val = X.iloc[split_idx:] if hasattr(X, 'iloc') else X[split_idx:]
+        y_train = y.iloc[:split_idx] if hasattr(y, 'iloc') else y[:split_idx]
+        y_val = y.iloc[split_idx:] if hasattr(y, 'iloc') else y[split_idx:]
+
         return X_train, X_val, y_train, y_val
     
     def train_base_models(self, X_train, y_train):
@@ -183,42 +185,41 @@ class EnsembleStacker:
         return weights
     
     def cross_validate(self, X, y, cv=5):
-        """Perform cross-validation on the stacking ensemble"""
-        from sklearn.model_selection import cross_val_score
-        
-        # Create a function for cross-validation
-        def stacking_cv(X_train, y_train):
-            # Split into training and validation
-            X_tr, X_val, y_tr, y_val = train_test_split(
-                X_train, y_train, test_size=self.test_size, random_state=self.random_state
-            )
-            
-            # Train base models
+        """Perform time-series cross-validation on the stacking ensemble"""
+        tscv = TimeSeriesSplit(n_splits=cv)
+        cv_scores = []
+
+        for train_idx, val_idx in tscv.split(X):
+            X_train = X.iloc[train_idx] if hasattr(X, 'iloc') else X[train_idx]
+            X_val = X.iloc[val_idx] if hasattr(X, 'iloc') else X[val_idx]
+            y_train = y.iloc[train_idx] if hasattr(y, 'iloc') else y[train_idx]
+            y_val = y.iloc[val_idx] if hasattr(y, 'iloc') else y[val_idx]
+
+            # Further split training data for meta-model training
+            inner_split = int(len(X_train) * (1 - self.test_size))
+            X_tr = X_train.iloc[:inner_split] if hasattr(X_train, 'iloc') else X_train[:inner_split]
+            X_inner_val = X_train.iloc[inner_split:] if hasattr(X_train, 'iloc') else X_train[inner_split:]
+            y_tr = y_train.iloc[:inner_split] if hasattr(y_train, 'iloc') else y_train[:inner_split]
+            y_inner_val = y_train.iloc[inner_split:] if hasattr(y_train, 'iloc') else y_train[inner_split:]
+
+            # Train base models on inner training set
             base_models_trained = self.train_base_models(X_tr, y_tr)
-            
-            # Get predictions
-            base_preds = self.get_base_predictions(base_models_trained, X_val)
-            meta_features = self.create_meta_features(base_preds)
-            
-            # Scale and train meta-model
-            meta_features_scaled = self.scaler.fit_transform(meta_features)
-            meta_model = self.meta_model.fit(meta_features_scaled, y_val)
-            
-            # Make predictions
-            predictions = meta_model.predict(meta_features_scaled)
-            
-            return mean_squared_error(y_val, predictions)
-        
-        # Perform cross-validation
-        cv_scores = cross_val_score(
-            estimator=None,
-            X=X, y=y,
-            scoring='neg_mean_squared_error',
-            cv=cv,
-            fit_params=None
-        )
-        
-        return -cv_scores  # Convert back to positive MSE
+
+            # Get predictions on inner validation set for meta-model training
+            base_preds_inner = self.get_base_predictions(base_models_trained, X_inner_val)
+            meta_features_inner = self.create_meta_features(base_preds_inner)
+            meta_features_inner_scaled = self.scaler.fit_transform(meta_features_inner)
+            meta_model = self.meta_model.fit(meta_features_inner_scaled, y_inner_val)
+
+            # Evaluate on outer validation fold
+            base_preds_val = self.get_base_predictions(base_models_trained, X_val)
+            meta_features_val = self.create_meta_features(base_preds_val)
+            meta_features_val_scaled = self.scaler.transform(meta_features_val)
+            predictions = meta_model.predict(meta_features_val_scaled)
+
+            cv_scores.append(mean_squared_error(y_val, predictions))
+
+        return np.array(cv_scores)
 
 # Performance-weighted blender
 class PerformanceWeightedBlender:
