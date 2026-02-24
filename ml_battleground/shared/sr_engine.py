@@ -7,8 +7,12 @@ import numpy as np
 import pandas as pd
 from dataclasses import dataclass
 from typing import Optional
-from statsmodels.tsa.stattools import coint
 import itertools
+
+try:
+    from statsmodels.tsa.stattools import coint
+except ImportError:
+    coint = None  # pairs trading features unavailable without statsmodels
 
 
 @dataclass
@@ -26,6 +30,8 @@ def find_cointegrated_pairs(price_data: dict, p_threshold: float = 0.05, min_per
     Find statistically cointegrated pairs using Engle-Granger test.
     Returns list of dicts with pair info sorted by p-value.
     """
+    if coint is None:
+        return []  # statsmodels not installed
     pairs = []
     symbols = list(price_data.keys())
 
