@@ -29,7 +29,8 @@ from shared import indicators as ind
 
 def run_all_strategies(df: pd.DataFrame, pair: str, interval: str = "1h", **kwargs) -> list[dict]:
     """Run all 12 strategies on a single pair's OHLCV DataFrame."""
-    if len(df) < 100:
+    if len(df) < 50:
+        print(f"    [strategies] {pair}: only {len(df)} bars, need 50 minimum")
         return []
 
     signals = []
@@ -48,22 +49,29 @@ def run_all_strategies(df: pd.DataFrame, pair: str, interval: str = "1h", **kwar
     ]:
         try:
             sigs = strategy_fn(df, pair)
+            if sigs:
+                print(f"    [+] {pair} {strategy_fn.__name__}: {len(sigs)} signal(s)")
             for s in sigs:
                 s["timeframe"] = interval
             signals.extend(sigs)
-        except Exception:
-            pass  # strategy failed on this data, skip
+        except Exception as e:
+            print(f"    [!] {pair} {strategy_fn.__name__} error: {e}")
 
     # Strategies that need extra context
     funding_rate = kwargs.get("funding_rate", 0.0)
     if funding_rate != 0.0:
         try:
             sigs = funding_rate_extreme(df, pair, funding_rate)
+            if sigs:
+                print(f"    [+] {pair} funding_rate_extreme: {len(sigs)} signal(s)")
             for s in sigs:
                 s["timeframe"] = interval
             signals.extend(sigs)
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"    [!] {pair} funding_rate_extreme error: {e}")
+
+    if not signals:
+        print(f"    [-] {pair} ({interval}): 0 signals from all strategies")
 
     return signals
 
@@ -126,27 +134,47 @@ def supertrend_follow(df: pd.DataFrame, pair: str) -> list[dict]:
 # --- Strategy 2: Connors RSI-2 ---
 
 def connors_rsi2(df: pd.DataFrame, pair: str) -> list[dict]:
-    """RSI(2) extreme oversold + trend filter."""
+    """RSI(2) extreme oversold + trend filter.
+    Relaxed: use SMA(50) as trend filter when <250 bars available."""
     close = df["Close"]
     rsi2 = ind.rsi(close, 2)
     rsi14 = ind.rsi(close, 14)
-    sma200 = ind.sma(close, 200)
 
-    if len(rsi2) < 5 or len(sma200) < 1:
+    if len(rsi2) < 5:
         return []
 
     curr_rsi2 = float(rsi2.iloc[-1])
     curr_rsi14 = float(rsi14.iloc[-1])
     curr_price = float(close.iloc[-1])
-    curr_sma200 = float(sma200.iloc[-1])
 
-    # BUY: RSI(2) < 15, price > SMA(200), RSI(14) > 20
-    if curr_rsi2 < 15.0 and curr_price > curr_sma200 and curr_rsi14 >= 20:
+    # Use SMA(200) if enough data, else SMA(50) as trend filter
+    if len(close) >= 200:
+        trend_sma = ind.sma(close, 200)
+    else:
+        trend_sma = ind.sma(close, 50)
+
+    if pd.isna(trend_sma.iloc[-1]):
+        return []
+    curr_trend = float(trend_sma.iloc[-1])
+
+    # BUY: RSI(2) < 20 (relaxed from 15), price > trend SMA, RSI(14) > 15
+    if curr_rsi2 < 20.0 and curr_price > curr_trend and curr_rsi14 >= 15:
         atr_val = ind.atr(df["High"], df["Low"], close)
-        confidence = min(0.80, 0.50 + (15.0 - curr_rsi2) * 0.01)
+        confidence = min(0.80, 0.50 + (20.0 - curr_rsi2) * 0.01)
         return [_base_signal(
             "connors_rsi2", pair, "BUY", curr_price, confidence,
-            f"RSI(2)={curr_rsi2:.1f} extreme oversold, above SMA200",
+            f"RSI(2)={curr_rsi2:.1f} extreme oversold, above trend SMA",
+            atr_value=float(atr_val.iloc[-1]),
+            rsi_value=curr_rsi2,
+        )]
+
+    # SELL: RSI(2) > 80 (new - capture overbought extremes too)
+    if curr_rsi2 > 80.0 and curr_price < curr_trend and curr_rsi14 <= 85:
+        atr_val = ind.atr(df["High"], df["Low"], close)
+        confidence = min(0.80, 0.50 + (curr_rsi2 - 80.0) * 0.01)
+        return [_base_signal(
+            "connors_rsi2", pair, "SELL", curr_price, confidence,
+            f"RSI(2)={curr_rsi2:.1f} extreme overbought, below trend SMA",
             atr_value=float(atr_val.iloc[-1]),
             rsi_value=curr_rsi2,
         )]
@@ -182,7 +210,7 @@ def bollinger_keltner_squeeze(df: pd.DataFrame, pair: str) -> list[dict]:
         else:
             break
 
-    if squeeze_count < 2:
+    if squeeze_count < 1:
         return []
 
     curr_price = float(close.iloc[-1])
@@ -209,42 +237,63 @@ def bollinger_keltner_squeeze(df: pd.DataFrame, pair: str) -> list[dict]:
 # --- Strategy 4: RSI + MACD Confluence ---
 
 def rsi_macd_confluence(df: pd.DataFrame, pair: str) -> list[dict]:
-    """RSI crosses 30 from below + MACD histogram rising + price > SMA(200)."""
+    """RSI crosses 30 from below + MACD histogram rising.
+    Relaxed: trend filter uses SMA(50) when <250 bars; also checks within 3 bars."""
     close = df["Close"]
     rsi14 = ind.rsi(close, 14)
     _, _, macd_hist = ind.macd(close)
-    sma200 = ind.sma(close, 200)
 
     if len(rsi14) < 3 or len(macd_hist) < 3:
         return []
 
+    # Use SMA(200) if enough data, else SMA(50)
+    if len(close) >= 200:
+        trend_sma = ind.sma(close, 200)
+    else:
+        trend_sma = ind.sma(close, 50)
+
     curr_rsi = float(rsi14.iloc[-1])
-    prev_rsi = float(rsi14.iloc[-2])
     curr_hist = float(macd_hist.iloc[-1])
     prev_hist = float(macd_hist.iloc[-2])
     curr_price = float(close.iloc[-1])
-    curr_sma200 = float(sma200.iloc[-1])
+    curr_trend = float(trend_sma.iloc[-1]) if not pd.isna(trend_sma.iloc[-1]) else curr_price
     atr_val = ind.atr(df["High"], df["Low"], close)
 
-    # Bullish: RSI was < 30, now >= 30, MACD hist rising, price > SMA200
-    if prev_rsi < 30 and curr_rsi >= 30 and curr_hist > prev_hist and curr_price > curr_sma200:
-        depth = 30 - prev_rsi
+    # Check RSI crossed 30 from below within last 3 bars (relaxed from exactly 1 bar)
+    rsi_crossed_up = False
+    for lookback in range(1, min(4, len(rsi14))):
+        prev_rsi = float(rsi14.iloc[-1 - lookback])
+        if prev_rsi < 35 and curr_rsi >= 30:
+            rsi_crossed_up = True
+            break
+
+    # Bullish: RSI crossed up from oversold, MACD hist rising
+    if rsi_crossed_up and curr_hist > prev_hist and curr_price >= curr_trend * 0.98:
+        depth = max(0, 35 - prev_rsi)
         vol_ratio = float(df["Volume"].iloc[-1] / df["Volume"].rolling(20).mean().iloc[-1]) if df["Volume"].rolling(20).mean().iloc[-1] > 0 else 1.0
         confidence = min(0.82, 0.55 + depth * 0.01 + vol_ratio * 0.02)
         return [_base_signal(
             "rsi_macd_confluence", pair, "BUY", curr_price, confidence,
-            f"RSI crossed 30 from {prev_rsi:.1f}, MACD hist rising, above SMA200",
+            f"RSI crossed 30 from {prev_rsi:.1f}, MACD hist rising",
             atr_value=float(atr_val.iloc[-1]),
             rsi_value=curr_rsi,
         )]
 
-    # Bearish: RSI was > 70, now <= 70, MACD hist falling, price < SMA200
-    if prev_rsi > 70 and curr_rsi <= 70 and curr_hist < prev_hist and curr_price < curr_sma200:
-        depth = prev_rsi - 70
+    # Check RSI crossed 70 from above within last 3 bars
+    rsi_crossed_down = False
+    for lookback in range(1, min(4, len(rsi14))):
+        prev_rsi = float(rsi14.iloc[-1 - lookback])
+        if prev_rsi > 65 and curr_rsi <= 70:
+            rsi_crossed_down = True
+            break
+
+    # Bearish: RSI crossed down from overbought, MACD hist falling
+    if rsi_crossed_down and curr_hist < prev_hist and curr_price <= curr_trend * 1.02:
+        depth = max(0, prev_rsi - 65)
         confidence = min(0.82, 0.55 + depth * 0.01)
         return [_base_signal(
             "rsi_macd_confluence", pair, "SELL", curr_price, confidence,
-            f"RSI crossed 70 from {prev_rsi:.1f}, MACD hist falling, below SMA200",
+            f"RSI crossed 70 from {prev_rsi:.1f}, MACD hist falling",
             atr_value=float(atr_val.iloc[-1]),
             rsi_value=curr_rsi,
         )]
@@ -255,12 +304,12 @@ def rsi_macd_confluence(df: pd.DataFrame, pair: str) -> list[dict]:
 # --- Strategy 5: EMA Stack ---
 
 def ema_stack(df: pd.DataFrame, pair: str) -> list[dict]:
-    """EMA 9>21>50>200 alignment + pullback to EMA9."""
+    """EMA 9>21>50 alignment + pullback near EMA9.
+    Relaxed: no SMA(200) requirement, price near EMA9 (within 0.5 ATR) counts."""
     close = df["Close"]
     ema9 = ind.ema(close, 9)
     ema21 = ind.ema(close, 21)
     ema50 = ind.ema(close, 50)
-    sma200 = ind.sma(close, 200)
 
     if len(ema9) < 3:
         return []
@@ -268,33 +317,38 @@ def ema_stack(df: pd.DataFrame, pair: str) -> list[dict]:
     e9 = float(ema9.iloc[-1])
     e21 = float(ema21.iloc[-1])
     e50 = float(ema50.iloc[-1])
-    s200 = float(sma200.iloc[-1])
     curr_price = float(close.iloc[-1])
     prev_price = float(close.iloc[-2])
 
     atr_val = ind.atr(df["High"], df["Low"], close)
+    atr_now = float(atr_val.iloc[-1]) if len(atr_val) > 0 else curr_price * 0.02
     vol_ratio = float(df["Volume"].iloc[-1] / df["Volume"].rolling(20).mean().iloc[-1]) if df["Volume"].rolling(20).mean().iloc[-1] > 0 else 1.0
 
-    # Bullish stack: 9 > 21 > 50 > 200, price pulled back to EMA9 and bounced
-    if e9 > e21 > e50 > s200:
-        if prev_price < float(ema9.iloc[-2]) and curr_price > e9:
-            spread = (e9 - s200) / s200 * 100
+    # Bullish stack: 9 > 21 > 50
+    if e9 > e21 > e50:
+        # Relaxed: price near EMA9 (within 0.5 ATR) or pulled back and bounced
+        near_ema9 = abs(curr_price - e9) < 0.5 * atr_now
+        bounced = prev_price < float(ema9.iloc[-2]) and curr_price > e9
+        if near_ema9 or bounced:
+            spread = (e9 - e50) / e50 * 100
             confidence = min(0.82, 0.55 + spread * 0.01 + vol_ratio * 0.02)
             return [_base_signal(
                 "ema_stack", pair, "BUY", curr_price, confidence,
-                f"EMA stack aligned (9>21>50>200), pullback bounce off EMA9",
-                atr_value=float(atr_val.iloc[-1]),
+                f"EMA stack aligned (9>21>50), price near EMA9",
+                atr_value=atr_now,
                 volume_ratio=vol_ratio,
             )]
 
-    # Bearish stack: 9 < 21 < 50 < 200
-    if e9 < e21 < e50 < s200:
-        if prev_price > float(ema9.iloc[-2]) and curr_price < e9:
+    # Bearish stack: 9 < 21 < 50
+    if e9 < e21 < e50:
+        near_ema9 = abs(curr_price - e9) < 0.5 * atr_now
+        rejected = prev_price > float(ema9.iloc[-2]) and curr_price < e9
+        if near_ema9 or rejected:
             confidence = min(0.82, 0.55 + vol_ratio * 0.02)
             return [_base_signal(
                 "ema_stack", pair, "SELL", curr_price, confidence,
-                f"EMA stack aligned bearish (9<21<50<200), rejection at EMA9",
-                atr_value=float(atr_val.iloc[-1]),
+                f"EMA stack aligned bearish (9<21<50), price near EMA9",
+                atr_value=atr_now,
                 volume_ratio=vol_ratio,
             )]
 
@@ -320,14 +374,14 @@ def volume_climax_reversal(df: pd.DataFrame, pair: str) -> list[dict]:
         return []
     vol_ratio = prev_vol / avg_vol
 
-    if vol_ratio < 2.5:
+    if vol_ratio < 2.0:
         return []
 
     prev_range = float(high.iloc[-2]) - float(low.iloc[-2])
     atr_val = ind.atr(high, low, close)
     avg_atr = float(atr_val.iloc[-2])
 
-    if prev_range < 1.2 * avg_atr:
+    if prev_range < 0.8 * avg_atr:
         return []  # not a climax bar
 
     prev_close = float(close.iloc[-2])
@@ -433,7 +487,7 @@ def ornstein_uhlenbeck(df: pd.DataFrame, pair: str) -> list[dict]:
     """Mean-reversion when price deviates > 1.5σ from equilibrium."""
     close = df["Close"]
 
-    if len(close) < 120:
+    if len(close) < 80:
         return []
 
     log_price = np.log(close.values)
@@ -442,11 +496,12 @@ def ornstein_uhlenbeck(df: pd.DataFrame, pair: str) -> list[dict]:
 
     # OLS AR(1): delta_y = alpha + rho * y_lag + epsilon
     n = len(delta_y)
-    if n < 60:
+    lookback = min(60, n - 1)
+    if lookback < 30:
         return []
 
-    cov_xy = np.cov(delta_y[-60:], y_lag[-60:])[0][1]
-    var_x = np.var(y_lag[-60:])
+    cov_xy = np.cov(delta_y[-lookback:], y_lag[-lookback:])[0][1]
+    var_x = np.var(y_lag[-lookback:])
     if var_x == 0:
         return []
 
@@ -457,12 +512,13 @@ def ornstein_uhlenbeck(df: pd.DataFrame, pair: str) -> list[dict]:
         return []
 
     half_life = -np.log(2) / rho
-    if half_life < 5 or half_life > 60:
+    if half_life < 3 or half_life > 80:
         return []
 
-    # Equilibrium = SMA(60)
-    mu = float(ind.sma(close, 60).iloc[-1])
-    rolling_std = float(close.rolling(60).std().iloc[-1])
+    # Equilibrium = SMA(lookback)
+    sma_period = min(60, len(close) - 1)
+    mu = float(ind.sma(close, sma_period).iloc[-1])
+    rolling_std = float(close.rolling(sma_period).std().iloc[-1])
 
     if rolling_std == 0 or mu == 0:
         return []
@@ -519,8 +575,8 @@ def narrative_sniper(df: pd.DataFrame, pair: str) -> list[dict]:
         return []
     vol_accel = recent_vol / prior_vol
 
-    # Need strong volume acceleration (smart money entering)
-    if vol_accel < 3.0:
+    # Need volume acceleration (smart money entering) — relaxed from 3.0
+    if vol_accel < 1.8:
         return []
 
     # Price breakout: above 20-bar high
@@ -536,13 +592,13 @@ def narrative_sniper(df: pd.DataFrame, pair: str) -> list[dict]:
     atr_val = ind.atr(high, low, close)
 
     # Bullish narrative: volume spike + price breaking above range + trend aligned
-    if curr_price > prev_high_20 and above_ema21 and vol_accel >= 3.0:
-        # Check it's not already too extended (CryptoGodJohn: don't chase >8%)
+    if curr_price > prev_high_20 and above_ema21 and vol_accel >= 1.8:
+        # Check it's not already too extended (CryptoGodJohn: don't chase >12%)
         daily_change = (curr_price - float(close.iloc[-24])) / float(close.iloc[-24]) if len(close) >= 24 else 0
-        if daily_change > 0.08:
+        if daily_change > 0.12:
             return []  # gap-chase rejection
 
-        confidence = min(0.78, 0.50 + (vol_accel - 3.0) * 0.03)
+        confidence = min(0.78, 0.50 + (vol_accel - 1.8) * 0.03)
         return [_base_signal(
             "narrative_sniper", pair, "BUY", curr_price, confidence,
             f"Narrative play: {vol_accel:.1f}x volume acceleration, breakout above 20-bar range",
@@ -578,9 +634,9 @@ def rsi_bb_macd_confluence(df: pd.DataFrame, pair: str) -> list[dict]:
     curr_price = float(close.iloc[-1])
     atr_val = ind.atr(high, low, close)
 
-    # BULLISH: RSI < 30 + price near lower BB (%B < 0.15) + MACD hist rising
-    if curr_rsi < 30 and curr_pctb < 0.15 and curr_hist > prev_hist:
-        confidence = min(0.88, 0.65 + (30 - curr_rsi) * 0.005 + (0.15 - curr_pctb) * 0.5)
+    # BULLISH: RSI < 35 + price near lower BB (%B < 0.25) + MACD hist rising
+    if curr_rsi < 35 and curr_pctb < 0.25 and curr_hist > prev_hist:
+        confidence = min(0.88, 0.60 + (35 - curr_rsi) * 0.005 + (0.25 - curr_pctb) * 0.3)
         return [_base_signal(
             "rsi_bb_macd_confluence", pair, "BUY", curr_price, confidence,
             f"Triple confluence: RSI={curr_rsi:.1f}, BB %B={curr_pctb:.2f}, MACD hist rising",
@@ -589,9 +645,9 @@ def rsi_bb_macd_confluence(df: pd.DataFrame, pair: str) -> list[dict]:
             bb_pctb=curr_pctb,
         )]
 
-    # BEARISH: RSI > 70 + price near upper BB (%B > 0.85) + MACD hist falling
-    if curr_rsi > 70 and curr_pctb > 0.85 and curr_hist < prev_hist:
-        confidence = min(0.88, 0.65 + (curr_rsi - 70) * 0.005 + (curr_pctb - 0.85) * 0.5)
+    # BEARISH: RSI > 65 + price near upper BB (%B > 0.75) + MACD hist falling
+    if curr_rsi > 65 and curr_pctb > 0.75 and curr_hist < prev_hist:
+        confidence = min(0.88, 0.60 + (curr_rsi - 65) * 0.005 + (curr_pctb - 0.75) * 0.3)
         return [_base_signal(
             "rsi_bb_macd_confluence", pair, "SELL", curr_price, confidence,
             f"Triple confluence: RSI={curr_rsi:.1f}, BB %B={curr_pctb:.2f}, MACD hist falling",

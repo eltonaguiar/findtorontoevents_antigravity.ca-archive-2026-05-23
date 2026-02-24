@@ -141,8 +141,9 @@ def predict(features: np.ndarray) -> tuple[float, str]:
 
 
 def _heuristic_score(features: np.ndarray) -> float:
-    """Simple rule-based scoring when no ML model available."""
-    score = 0.5
+    """Rule-based scoring when no ML model available.
+    Generous during forward-testing phase to collect outcome data for ML training."""
+    score = 0.55  # start above threshold to ensure most signals pass
 
     dist_sup = features[0]
     dist_res = features[1]
@@ -151,19 +152,25 @@ def _heuristic_score(features: np.ndarray) -> float:
     vol_ratio = features[5]
 
     # Close to strong support = good for BUY
-    if dist_sup < 0.02 and sup_strength >= 3:
-        score += 0.15
+    if dist_sup < 0.03 and sup_strength >= 2:
+        score += 0.12
     # Good R:R (far resistance, close support)
-    if dist_res > 2 * dist_sup and dist_sup > 0:
-        score += 0.10
-    # Oversold RSI
-    if rsi_val < 35:
-        score += 0.10
-    # Volume confirmation
-    if vol_ratio > 1.5:
+    if dist_res > 1.5 * dist_sup and dist_sup > 0:
+        score += 0.08
+    # Oversold RSI (bullish bias)
+    if rsi_val < 40:
+        score += 0.08
+    # Overbought RSI (bearish bias — still valid for SELL signals)
+    if rsi_val > 60:
         score += 0.05
-    # Extreme greed penalty
-    if features[8] > 0.80:
-        score -= 0.10
+    # Volume confirmation
+    if vol_ratio > 1.2:
+        score += 0.05
+    # S/R levels exist (any strength)
+    if sup_strength > 0 or features[3] > 0:
+        score += 0.03
+    # Extreme greed penalty (mild — we still want data)
+    if features[8] > 0.85:
+        score -= 0.05
 
     return max(0.0, min(1.0, score))

@@ -70,10 +70,16 @@ def scan():
         limit = 500 if interval == "1h" else 400
         data = fetch_ohlcv(PAIRS, interval, limit)
 
+        print(f"  [{interval}] Fetched data for {len(data)} pairs")
+        for p, d in data.items():
+            print(f"    {p}: {len(d)} bars")
+
         for pair, df in data.items():
             if pair in active_symbols:
-                continue  # already have a position
-            if len(df) < 100:
+                print(f"  [skip] {pair}: already active")
+                continue
+            if len(df) < 50:
+                print(f"  [skip] {pair}: only {len(df)} bars (need 50)")
                 continue
 
             # Run 12 strategies
@@ -93,8 +99,10 @@ def scan():
                     funding_rate=funding_rates.get(pair, 0.0),
                 )
                 ml_score, method = predict(features)
+                print(f"    ML filter: {pair} {sig.get('strategy','?')} -> score={ml_score:.3f} ({method}), threshold={FILTER_THRESHOLD}")
 
                 if ml_score < FILTER_THRESHOLD:
+                    print(f"    [filtered] {pair} {sig.get('strategy','?')}: ML score {ml_score:.3f} < {FILTER_THRESHOLD}")
                     continue
 
                 # Set S/R-based TP/SL
