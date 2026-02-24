@@ -35,6 +35,7 @@ on:
       - 'index.html'
       - 'index4.html'
       - 'crypto_ml_edge/**'
+      - 'breakout_arena/**'
       - '.github/workflows/deploy-riseoftheclaw.yml'
 
 # Required permissions for GitHub Pages deployment
@@ -158,6 +159,13 @@ jobs:
           cp ml_battleground/system_a_filter/data/*.json _site/battleground/a/data/ 2>/dev/null || true
           cp ml_battleground/system_b_regime/data/*.json _site/battleground/b/data/ 2>/dev/null || true
           cp ml_battleground/system_c_deeplearn/data/*.json _site/battleground/c/data/ 2>/dev/null || true
+
+          # Breakout Arena dashboards
+          mkdir -p _site/arena/approach_a_sr_breakout/data _site/arena/approach_b_ml_breakout/data _site/arena/approach_c_spike_reverse/data
+          cp breakout_arena/index.html _site/arena/index.html
+          cp breakout_arena/approach_a_sr_breakout/data/*.json _site/arena/approach_a_sr_breakout/data/ 2>/dev/null || true
+          cp breakout_arena/approach_b_ml_breakout/data/*.json _site/arena/approach_b_ml_breakout/data/ 2>/dev/null || true
+          cp breakout_arena/approach_c_spike_reverse/data/*.json _site/arena/approach_c_spike_reverse/data/ 2>/dev/null || true
 
           # Crypto ML Edge dashboard
           mkdir -p _site/edge
