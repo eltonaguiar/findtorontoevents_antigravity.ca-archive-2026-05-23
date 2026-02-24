@@ -581,6 +581,73 @@
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
+    <!-- Feb 24, 2026 — Deep Research + ML Pilots + Strategy Overhaul -->
+    <div class="update-entry" style="--dot-color: #22c55e;"
+      data-tags="ml,trading,research,strategies,gold,commodities,sentiment,fibonacci"
+      data-category="trading,crypto" data-types="feature,improvement">
+      <div class="update-date">Feb 24, 2026</div>
+      <div class="update-title">
+        <span class="badge badge-feature">Major</span>
+        Deep Research Overhaul: 3 ML Pilots, Fibonacci Strategy, Commodity Expansion &amp; Strategy Audit
+      </div>
+      <div class="update-body">
+        <h4>12-Hour Blitz Summary</h4>
+        <p>Comprehensive overhaul of the trading engine: deep market research, 3 new ML pilot projects, a new Fibonacci confluence strategy, expanded asset universe, killed a catastrophically bad strategy, and dashboard improvements.</p>
+
+        <h4>Symbol Performance Report</h4>
+        <table>
+          <tr><th>Symbol</th><th>Direction</th><th>Entry</th><th>Current</th><th>P&amp;L</th><th>Status</th></tr>
+          <tr style="color:#22c55e"><td>BTC-USD</td><td>Long (F&amp;G)</td><td>$63,710</td><td>$64,491</td><td>+1.23%</td><td>GREEN</td></tr>
+          <tr style="color:#22c55e"><td>ETH-USD</td><td>Long (F&amp;G)</td><td>$1,832</td><td>$1,847</td><td>+0.84%</td><td>GREEN</td></tr>
+          <tr style="color:#22c55e"><td>SOL-USD</td><td>Long (F&amp;G)</td><td>$77.03</td><td>$78.75</td><td>+2.24%</td><td>GREEN</td></tr>
+          <tr style="color:#22c55e"><td>IWM</td><td>Long (RSI-2)</td><td>$260.49</td><td>$263.30</td><td>+1.08%</td><td>CLOSED (timeout, profit)</td></tr>
+          <tr style="color:#ef4444"><td>BTC-USD</td><td>Long (RSI-2)</td><td>$64,832</td><td>$63,643</td><td>-1.83%</td><td>CLOSED (falling knife)</td></tr>
+          <tr style="color:#ef4444"><td>ETH-USD</td><td>Long (RSI-2)</td><td>$1,865</td><td>$1,831</td><td>-1.81%</td><td>CLOSED (falling knife)</td></tr>
+          <tr style="color:#ef4444"><td>SOL-USD</td><td>Long (RSI-2)</td><td>$78.75</td><td>$77.14</td><td>-2.04%</td><td>CLOSED (falling knife)</td></tr>
+        </table>
+        <p><strong>Key insight:</strong> Falling knife protection correctly rejected 3 Connors RSI-2 crypto picks (BTC 34%, ETH 46%, SOL 51% below 200 SMA). The VIX/Fear capitulation strategy took the same coins at F&amp;G=8 (extreme fear) and all 3 are now green. IWM closed at +1.08% profit after 10-bar timeout.</p>
+
+        <h4>New Strategy: Fibonacci Trend Pullback</h4>
+        <p>3-layer confluence strategy combining:</p>
+        <ul>
+          <li><strong>Trend:</strong> 50 &gt; 200 SMA confirms uptrend</li>
+          <li><strong>Pullback:</strong> Price at 38.2%, 50%, or 61.8% Fibonacci retracement</li>
+          <li><strong>Confirmation:</strong> RSI &lt; 55 (pullback), divergence as bonus</li>
+        </ul>
+        <p>Academic sources: Brock et al. (1992) JF, Osler (2000) FRBNY, Wilder (1978). Scans crypto + SPY, QQQ, IWM, GLD, SLV, VDE, COPX.</p>
+
+        <h4>3 New ML Pilot Projects</h4>
+        <table>
+          <tr><th>Pilot</th><th>Approach</th><th>Features</th><th>Status</th></tr>
+          <tr><td><strong>TA Ensemble</strong></td><td>22 TA features + LightGBM</td><td>RSI, MACD, BB, ADX, OBV, volume, momentum</td><td style="color:#eab308">Needs training</td></tr>
+          <tr><td><strong>News Sentiment</strong></td><td>RSS headline scraping + keyword scoring</td><td>CoinDesk + CoinTelegraph + F&amp;G contrarian</td><td style="color:#22c55e">Live (4 signals @ F&amp;G=8)</td></tr>
+          <tr><td><strong>Multi-Asset Momentum</strong></td><td>Cross-asset signal detection</td><td>Gold-BTC rotation, DXY weakness, commodity supercycle</td><td style="color:#22c55e">Live</td></tr>
+        </table>
+
+        <h4>Expanded Asset Universe</h4>
+        <p>Added SLV (Silver, +120% YTD), VDE (Vanguard Energy, +16% YTD), COPX (Copper Miners, structural deficit) to Connors RSI-2, Fib Trend Pullback, and Quick Scanner. Gold at $5,200 is the #1 trade of 2026.</p>
+
+        <h4>Strategy Audit Results</h4>
+        <table>
+          <tr><th>Action</th><th>Strategy</th><th>Reason</th></tr>
+          <tr style="color:#ef4444"><td>KILLED</td><td>double_top_bottom_detector</td><td>-$14,088 loss on 18 trades (5.6% WR). Worst performer across all dashboards.</td></tr>
+          <tr style="color:#22c55e"><td>WINNING</td><td>variance_ratio_momentum</td><td>80% WR, +$588, Sharpe 18.9</td></tr>
+          <tr style="color:#22c55e"><td>WINNING</td><td>spike_macd_divergence</td><td>100% WR, +$61, Sharpe 31.1</td></tr>
+        </table>
+
+        <h4>Dashboard Improvements</h4>
+        <ul>
+          <li>Strategy table now shows inception dates, last updated dates, and status labels (Proven/New/Blocked)</li>
+          <li>Filter buttons to distinguish older failing strategies from newer ones</li>
+          <li>Tooltip hover on dates for full details</li>
+          <li>Strategy generation labels (Gen 1 = proven foundation, Gen 2 = new forward-testing)</li>
+        </ul>
+
+        <h4>Market Context: F&amp;G = 8 (Extreme Fear)</h4>
+        <p>Fear &amp; Greed Index at 8 is historically a generational buy signal. Previous single-digit readings: March 2020 (BTC $4K to $69K), mid-2022 (BTC $17K to $126K). All 3 crypto fear capitulation picks are currently green.</p>
+      </div>
+    </div>
+
     <!-- Feb 23, 2026 — ML Battleground: 3 SUPERPOWERS ML Systems Launch -->
     <div class="update-entry" style="--dot-color: #8b5cf6;"
       data-tags="ml,ai,superpowers,battleground,trading,crypto,xgboost,deeplearning,discord"

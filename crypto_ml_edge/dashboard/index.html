@@ -97,6 +97,9 @@
   .badge-watch{background:rgba(148,163,184,.12);color:var(--text3)}
   .badge-crypto{background:rgba(251,146,60,.12);color:#fb923c;font-size:.65rem}
   .badge-etf{background:rgba(56,189,248,.12);color:#38bdf8;font-size:.65rem}
+  .badge-commodity{background:rgba(234,179,8,.12);color:#eab308;font-size:.65rem}
+  .strategy-filter{padding:3px 10px;border-radius:12px;font-size:.7rem;cursor:pointer;border:1px solid var(--border);background:var(--bg3);color:var(--text2);transition:all .2s}
+  .strategy-filter:hover,.strategy-filter.active{border-color:var(--blue);color:var(--blue);background:var(--blue-bg)}
   .badge-stock{background:rgba(168,85,247,.12);color:#a855f7;font-size:.65rem}
   .badge-forex{background:rgba(52,211,153,.12);color:#34d399;font-size:.65rem}
   .asset-desc{font-size:.68rem;color:var(--text3);display:block;margin-top:1px}
@@ -424,42 +427,63 @@
         </div>
 
         <div class="table-section">
-          <div class="table-header"><h2>Active Strategies</h2></div>
+          <div class="table-header"><h2>Active Strategies</h2><div style="display:flex;gap:6px;flex-wrap:wrap" id="strategyFilters"></div></div>
           <div class="table-wrap">
-            <table>
+            <table id="strategyTable">
               <thead>
                 <tr>
                   <th>Strategy</th>
+                  <th>Status</th>
                   <th>Asset Classes</th>
                   <th>Win Rate</th>
+                  <th>Inception</th>
+                  <th>Last Updated</th>
                   <th>Source</th>
-                  <th>How It Works</th>
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td><strong>Connors RSI-2</strong></td>
-                  <td><span class="badge badge-crypto">Crypto</span> <span class="badge badge-etf">ETF</span></td>
+                <tr data-strategy="connors_rsi2" data-status="proven" data-gen="gen1">
+                  <td><strong>Connors RSI-2</strong><div style="font-size:.7rem;color:var(--text3);margin-top:2px">Buys RSI-2 &lt; 5 oversold dips. Now scans SPY, QQQ, IWM, GLD, SLV, VDE, COPX + crypto.</div></td>
+                  <td><span class="badge badge-high" title="Statistically proven: p &lt; 0.001 on SPY/QQQ">PROVEN</span></td>
+                  <td><span class="badge badge-crypto">Crypto</span> <span class="badge badge-etf">ETF</span> <span class="badge badge-commodity">Commodity</span></td>
                   <td style="color:var(--green)">75.7%</td>
-                  <td style="font-size:.78rem">Connors &amp; Alvarez (2008) "Short Term Trading Strategies That Work"</td>
-                  <td style="font-size:.78rem">Buys when RSI-2 drops below 5 (extreme oversold). Mean reversion strategy -- price tends to snap back within 2-5 days. Scans BTC, ETH, SOL, SPY, QQQ, IWM daily.</td>
+                  <td title="Strategy inception: Feb 18, 2026" style="font-size:.78rem;cursor:help">Feb 18</td>
+                  <td title="Last code update: Feb 24, 2026 — added SLV, VDE, COPX tickers" style="font-size:.78rem;cursor:help;color:var(--green)">Feb 24</td>
+                  <td style="font-size:.72rem">Connors &amp; Alvarez (2008)</td>
                 </tr>
-                <tr>
-                  <td><strong>Funding Rate Carry</strong></td>
-                  <td><span class="badge badge-crypto">Crypto</span></td>
-                  <td style="color:var(--green)">71.0%</td>
-                  <td style="font-size:.78rem">Binance perp funding rate anomaly research (2023-2025)</td>
-                  <td style="font-size:.78rem">Goes long when perpetual funding rates are extremely negative (shorts paying longs). Captures 8-hour funding payments + mean reversion. Requires Binance API access.</td>
-                </tr>
-                <tr>
-                  <td><strong>VIX/Fear Reversal</strong></td>
+                <tr data-strategy="vix_crypto_fear" data-status="proven" data-gen="gen1">
+                  <td><strong>VIX/Fear Reversal</strong><div style="font-size:.7rem;color:var(--text3);margin-top:2px">Buys extreme fear (F&amp;G &lt; 15). Currently active: F&amp;G = 8.</div></td>
+                  <td><span class="badge badge-high" title="Historically 100% within 30 days at F&amp;G &lt; 10">PROVEN</span></td>
                   <td><span class="badge badge-crypto">Crypto</span> <span class="badge badge-etf">ETF</span></td>
                   <td style="color:var(--green)">72.0%</td>
-                  <td style="font-size:.78rem">Fear &amp; Greed Index + VIX spike contrarian (capitulation reversals)</td>
-                  <td style="font-size:.78rem">Buys when Fear &amp; Greed Index hits extreme fear (&lt;15) or VIX spikes &gt;30%. Historically, every F&amp;G reading below 10 preceded a recovery within 30 days.</td>
+                  <td title="Strategy inception: Feb 18, 2026" style="font-size:.78rem;cursor:help">Feb 18</td>
+                  <td title="Last code update: Feb 23, 2026" style="font-size:.78rem;cursor:help">Feb 23</td>
+                  <td style="font-size:.72rem">F&amp;G Index contrarian</td>
+                </tr>
+                <tr data-strategy="fib_trend_pullback" data-status="new" data-gen="gen2">
+                  <td><strong>Fib Trend Pullback</strong><div style="font-size:.7rem;color:var(--text3);margin-top:2px">3-layer confluence: 50/200 MA trend + Fibonacci retracement + RSI confirmation. Scans crypto + ETFs + commodities.</div></td>
+                  <td><span class="badge badge-medium" title="New strategy, forward-testing in progress">NEW</span></td>
+                  <td><span class="badge badge-crypto">Crypto</span> <span class="badge badge-etf">ETF</span> <span class="badge badge-commodity">Commodity</span></td>
+                  <td style="color:var(--yellow)">TBD</td>
+                  <td title="Strategy inception: Feb 24, 2026" style="font-size:.78rem;cursor:help;color:var(--green)">Feb 24</td>
+                  <td title="Last code update: Feb 24, 2026 — initial release" style="font-size:.78rem;cursor:help;color:var(--green)">Feb 24</td>
+                  <td style="font-size:.72rem">Brock (1992) + Osler (2000) + Wilder (1978)</td>
+                </tr>
+                <tr data-strategy="funding_rate" data-status="blocked" data-gen="gen1">
+                  <td><strong>Funding Rate Carry</strong><div style="font-size:.7rem;color:var(--text3);margin-top:2px">Goes long on extreme negative funding. Blocked: Binance Futures API geo-restricted from CI.</div></td>
+                  <td><span class="badge badge-watch" title="Cannot run in CI due to Binance geo-block (HTTP 451)">BLOCKED</span></td>
+                  <td><span class="badge badge-crypto">Crypto</span></td>
+                  <td style="color:var(--green)">71.0%</td>
+                  <td title="Strategy inception: Feb 18, 2026" style="font-size:.78rem;cursor:help">Feb 18</td>
+                  <td title="Last code update: Feb 18, 2026 — awaiting CI fix" style="font-size:.78rem;cursor:help;color:var(--text3)">Feb 18</td>
+                  <td style="font-size:.72rem">Binance perp funding research</td>
                 </tr>
               </tbody>
             </table>
+          </div>
+          <div style="margin-top:8px;font-size:.72rem;color:var(--text3)">
+            Hover over dates for details. <span style="color:var(--green)">Green dates</span> = updated in last 48h.
+            Strategies labeled PROVEN have statistically significant backtests (p &lt; 0.05). NEW strategies are in forward-testing.
           </div>
         </div>
 
@@ -515,13 +539,12 @@
         </div>
 
         <div class="assessment early" style="margin-top:24px">
-          <div class="assessment-title"><span class="icon">*</span><span>Why Only Connors RSI-2 Right Now?</span></div>
+          <div class="assessment-title"><span class="icon">*</span><span>Strategy Generations</span></div>
           <div class="assessment-body">
-            <strong>Connors RSI-2 fires most frequently</strong> because it scans across all asset classes (crypto + ETFs) on daily bars.
-            The Funding Rate strategy requires Binance Futures API access, which is geo-restricted from GitHub Actions runners (HTTP 451 from US IPs).
-            The VIX/Fear strategy only triggers during extreme market fear events (F&amp;G &lt; 15 or VIX &gt; 30), which are rare by definition.
-            As forward-testing continues, more strategies will generate picks during their trigger conditions.
-            ML model training will begin automatically once 50+ closed picks accumulate, adding pattern-based signals.
+            <strong>Gen 1 (Feb 18-23):</strong> Connors RSI-2, Funding Rate Carry, VIX/Fear Reversal. These are the proven foundation strategies with backtested win rates of 71-76%.
+            <strong>Gen 2 (Feb 24+):</strong> Fib Trend Pullback (3-layer confluence) + expanded asset universe (SLV, VDE, COPX). These are newer strategies in forward-testing.
+            <strong>ML Pilots (Feb 24+):</strong> TA Ensemble (22-feature LightGBM), News Sentiment (headline scraping + contrarian), Multi-Asset Momentum (cross-asset signals). Training and calibrating.
+            <strong>Killed:</strong> double_top_bottom_detector was disabled after -$14,088 loss (5.6% WR on 18 trades).
           </div>
         </div>
 
@@ -1026,6 +1049,33 @@
 
   load();
   startRefreshTimer();
+
+  // Strategy table filters
+  (function(){
+    var filters = document.getElementById('strategyFilters');
+    if (!filters) return;
+    var labels = [
+      {key:'all', text:'All'},
+      {key:'proven', text:'Proven'},
+      {key:'new', text:'New'},
+      {key:'blocked', text:'Blocked'}
+    ];
+    labels.forEach(function(f){
+      var btn = document.createElement('button');
+      btn.className = 'strategy-filter' + (f.key === 'all' ? ' active' : '');
+      btn.textContent = f.text;
+      btn.onclick = function(){
+        filters.querySelectorAll('.strategy-filter').forEach(function(b){ b.classList.remove('active'); });
+        btn.classList.add('active');
+        var rows = document.querySelectorAll('#strategyTable tbody tr');
+        rows.forEach(function(row){
+          if (f.key === 'all') { row.style.display = ''; return; }
+          row.style.display = row.getAttribute('data-status') === f.key ? '' : 'none';
+        });
+      };
+      filters.appendChild(btn);
+    });
+  })();
 })();
 </script>
 

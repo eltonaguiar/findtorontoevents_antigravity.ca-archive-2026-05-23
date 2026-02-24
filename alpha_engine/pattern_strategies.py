@@ -1870,7 +1870,8 @@ def failed_breakout_reversal(
 
 PATTERN_STRATEGIES = {
     "fractal_sr_bounce": fractal_sr_bounce,
-    "double_top_bottom_detector": double_top_bottom_detector,
+    # DISABLED: -$14,088 loss on 18 trades (5.6% WR). Removed 2026-02-24.
+    # "double_top_bottom_detector": double_top_bottom_detector,
     "head_shoulders_detector": head_shoulders_detector,
     "ascending_triangle_breakout": ascending_triangle_breakout,
     "sr_breakout_retest": sr_breakout_retest,

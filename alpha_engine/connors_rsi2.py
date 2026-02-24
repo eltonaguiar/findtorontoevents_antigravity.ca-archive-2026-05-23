@@ -146,6 +146,10 @@ SCAN_SYMBOLS = {
     "BTC-USD": {"name": "Bitcoin",  "cat": "crypto", "min_sma200": False},
     "ETH-USD": {"name": "Ethereum", "cat": "crypto", "min_sma200": False},
     "SOL-USD": {"name": "Solana",   "cat": "crypto", "min_sma200": False},
+    # Commodity plays (Feb 24 2026 - gold/silver/energy/copper supercycle)
+    "SLV":  {"name": "Silver ETF",            "cat": "commodity", "min_sma200": False},
+    "VDE":  {"name": "Vanguard Energy ETF",   "cat": "equity", "min_sma200": True},
+    "COPX": {"name": "Copper Miners ETF",     "cat": "commodity", "min_sma200": False},
 }
 
 # Thresholds — Connors' published optimal values

@@ -71,6 +71,7 @@ SYMBOL_TO_BINANCE = {
     "DOGEUSDT": "DOGEUSDT", "XRPUSDT": "XRPUSDT", "ADAUSDT": "ADAUSDT",
     "MATICUSDT": "MATICUSDT",
     "SPY": None, "QQQ": None, "IWM": None, "GLD": None, "TLT": None,
+    "SLV": None, "VDE": None, "COPX": None,
 }
 
 ASSET_CLASS = {
@@ -81,6 +82,7 @@ ASSET_CLASS = {
     "MATICUSDT": "Crypto",
     "SPY": "ETF", "QQQ": "ETF", "IWM": "ETF",
     "GLD": "ETF", "TLT": "ETF",
+    "SLV": "ETF", "VDE": "ETF", "COPX": "ETF",
 }
 
 ASSET_DESCRIPTIONS = {
@@ -89,6 +91,9 @@ ASSET_DESCRIPTIONS = {
     "QQQ": "Nasdaq 100 ETF",
     "GLD": "Gold ETF",
     "TLT": "20+ Year Treasury Bond ETF",
+    "SLV": "Silver ETF",
+    "VDE": "Vanguard Energy ETF",
+    "COPX": "Copper Miners ETF",
 }
 
 BINANCE_TRACKABLE = {v for v in SYMBOL_TO_BINANCE.values() if v is not None}
