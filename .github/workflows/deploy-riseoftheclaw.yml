@@ -108,6 +108,10 @@ jobs:
           sed -i 's|href="css/|href="/findtorontoevents_antigravity.ca/riseoftheclaw/css/|g' _site/riseoftheclaw.html
           sed -i 's|src="js/|src="/findtorontoevents_antigravity.ca/riseoftheclaw/js/|g' _site/riseoftheclaw.html
 
+          # Also serve at /riseoftheclaw/ (directory URL with index.html)
+          mkdir -p _site/riseoftheclaw
+          cp _site/riseoftheclaw.html _site/riseoftheclaw/index.html
+
           # Copy supporting files
           cp -r KIMI_RISEOFTHECLAW/css/* _site/riseoftheclaw/css/
           cp -r KIMI_RISEOFTHECLAW/js/* _site/riseoftheclaw/js/
