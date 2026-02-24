@@ -34,6 +34,16 @@ FEATURE_NAMES = [
     "btc_return_1h",
     "consecutive_green",
     "bollinger_pctb",
+    "macd_histogram",
+    "obv_slope",
+    "volume_climax_ratio",
+    "realized_vol_20",
+    "rate_of_change_7",
+    "price_vs_ema200",
+    "chaikin_mf",
+    "mfi_14",
+    "linear_reg_slope",
+    "hurst",
     "strategy_supertrend",
     "strategy_connors",
     "strategy_squeeze",
@@ -96,6 +106,50 @@ def compute_filter_features(
         else:
             break
 
+    # MACD histogram (normalized by price)
+    _, _, macd_hist = ind.macd(close)
+    macd_hist_val = float(macd_hist.iloc[-1]) / price if price > 0 else 0.0
+
+    # OBV slope (20-bar normalized)
+    obv_series = ind.obv(close, volume)
+    if len(obv_series) >= 20:
+        obv_recent = obv_series.iloc[-20:]
+        obv_slope = float((obv_recent.iloc[-1] - obv_recent.iloc[0]) / (abs(obv_recent.iloc[0]) + 1e-10))
+    else:
+        obv_slope = 0.0
+
+    # Volume climax ratio (current bar vs 60-bar max)
+    vol_max_60 = float(volume.tail(60).max()) if len(volume) >= 60 else float(volume.max())
+    vol_climax = float(volume.iloc[-1]) / vol_max_60 if vol_max_60 > 0 else 0.0
+
+    # Realized volatility (20-bar, annualized)
+    rv = ind.realized_volatility(close, 20)
+    rv_val = float(rv.iloc[-1]) if not np.isnan(rv.iloc[-1]) else 0.0
+
+    # Rate of change (7-bar momentum)
+    roc = ind.rate_of_change(close, 7)
+    roc_val = float(roc.iloc[-1]) if not np.isnan(roc.iloc[-1]) else 0.0
+
+    # Price vs EMA(200)
+    ema200 = ind.ema(close, 200) if len(close) >= 200 else ind.sma(close, min(len(close), 200))
+    ema200_val = float(ema200.iloc[-1]) if not np.isnan(ema200.iloc[-1]) else price
+    price_vs_ema200 = price / ema200_val if ema200_val > 0 else 1.0
+
+    # Chaikin Money Flow
+    cmf = ind.chaikin_money_flow(high, low, close, volume)
+    cmf_val = float(cmf.iloc[-1]) if not np.isnan(cmf.iloc[-1]) else 0.0
+
+    # Money Flow Index
+    mfi_series = ind.mfi(high, low, close, volume)
+    mfi_val = float(mfi_series.iloc[-1]) / 100.0 if not np.isnan(mfi_series.iloc[-1]) else 0.5
+
+    # Linear regression slope
+    lr_slope = ind.linear_regression_slope(close, 20)
+    lr_slope_val = float(lr_slope.iloc[-1]) if not np.isnan(lr_slope.iloc[-1]) else 0.0
+
+    # Hurst exponent
+    hurst_val = ind.hurst_exponent(close)
+
     # Strategy one-hot
     strat = signal.get("strategy", "")
     strat_features = [
@@ -116,6 +170,8 @@ def compute_filter_features(
         dist_sup, dist_res, sup_strength, res_strength, sr_spread,
         vol_ratio, rsi_val, atr_pctile, fear_greed / 100.0, funding_rate,
         hour_sin, hour_cos, btc_corr, btc_return_1h, float(greens), pctb_val,
+        macd_hist_val, obv_slope, vol_climax, rv_val, roc_val,
+        price_vs_ema200, cmf_val, mfi_val, lr_slope_val, hurst_val,
     ] + strat_features
 
     return np.array(features, dtype=np.float64)
