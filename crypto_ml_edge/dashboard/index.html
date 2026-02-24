@@ -473,9 +473,10 @@
                 <tr><td>Capital Base</td><td style="color:var(--green)">$10,000</td><td style="font-size:.78rem">Simulated starting capital. Position sizes are 2-5% per trade based on confidence.</td></tr>
                 <tr><td>Max Concurrent Picks</td><td>10</td><td style="font-size:.78rem">Prevents over-concentration. New picks queued if all slots full.</td></tr>
                 <tr><td>Position Sizing</td><td>2-5% of capital</td><td style="font-size:.78rem">Scaled by confidence: 60% conf = 2%, 75%+ conf = 4.4%. Hard cap at 5%.</td></tr>
-                <tr><td>Max Hold Time</td><td>48 bars</td><td style="font-size:.78rem">Auto-closes positions after 48 periods (2 days on daily timeframe). Prevents bagholding.</td></tr>
+                <tr><td>Max Hold Time</td><td>10 bars</td><td style="font-size:.78rem">Auto-closes positions after 10 daily bars. Mean reversion should resolve in 2-5 days — if it hasn't by day 10, the thesis is wrong.</td></tr>
                 <tr><td>Confidence Threshold</td><td>60%</td><td style="font-size:.78rem">Picks below 60% are filtered out. Only high-conviction signals are published.</td></tr>
-                <tr><td>Risk/Reward</td><td>2:1 minimum</td><td style="font-size:.78rem">TP is 2x the distance to SL. Ensures positive expectancy even at 50% WR.</td></tr>
+                <tr><td>Risk/Reward</td><td>1.2-1.5:1</td><td style="font-size:.78rem">TP is 1.2x ATR (crypto) or 1.5x ATR (ETF). Tight targets match mean reversion reality — capture the bounce, not a trend reversal.</td></tr>
+                <tr><td>Falling Knife Filter</td><td>20% max below SMA</td><td style="font-size:.78rem">Rejects signals where price is &gt;20% below 200 SMA. Connors RSI-2 was proven on temporary dips in uptrends, not structural bear markets.</td></tr>
                 <tr><td>Price Tracking</td><td>Binance + CoinGecko</td><td style="font-size:.78rem">Tries Binance API first, falls back to CoinGecko for CI environments where Binance is geo-blocked (451).</td></tr>
                 <tr><td>Data Refresh</td><td>5 min (dashboard)</td><td style="font-size:.78rem">Dashboard auto-fetches latest active_picks.json every 5 minutes from GitHub raw.</td></tr>
               </tbody>

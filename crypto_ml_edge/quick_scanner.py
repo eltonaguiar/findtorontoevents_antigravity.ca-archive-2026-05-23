@@ -39,7 +39,10 @@ CAPITAL_BASE = 10_000
 MAX_CONCURRENT_PICKS = 10
 CONFIDENCE_THRESHOLD = 0.60
 MAX_POSITION_PCT = 0.05
-MAX_HOLD_BARS = 48
+MAX_HOLD_BARS = 10  # Mean reversion = 2-5 day hold, 10 bar max forces fast resolution
+
+# Falling knife protection: reject signals where price is >20% below 200 SMA
+MAX_BELOW_SMA_PCT = 0.20
 
 # ─── Strategy imports (deferred to avoid import errors in CI) ────────────────
 
@@ -130,10 +133,45 @@ def normalize_connors_signal(sig: dict) -> Optional[dict]:
     if not entry or confidence < CONFIDENCE_THRESHOLD:
         return None
 
+    # --- Falling knife protection ---
+    # Reject if price is >20% below 200 SMA (not a mean reversion dip, it's a collapse)
+    sma200 = sig.get("sma200", 0)
+    if sma200 and entry > 0 and sig.get("above_200sma") is False:
+        pct_below = (sma200 - entry) / sma200
+        if pct_below > MAX_BELOW_SMA_PCT:
+            logger.info(
+                "REJECTED %s: %.1f%% below 200 SMA (max %.0f%%) — falling knife protection",
+                symbol, pct_below * 100, MAX_BELOW_SMA_PCT * 100,
+            )
+            return None
+
     direction = "long" if sig.get("signal_type") == "BUY" else "short"
-    tp = sig.get("take_profit", 0)
-    sl = sig.get("stop_loss", 0)
-    rr = sig.get("risk_reward", 0)
+    atr_val = sig.get("atr", 0)
+
+    # --- Override TP/SL for mean reversion reality ---
+    # Connors RSI-2 captures 2-5 day bounces, not trend reversals
+    # Crypto: tighter targets (high volatility, fast moves)
+    # ETF: even tighter (lower volatility, more efficient)
+    asset_cls = ASSET_CLASS.get(symbol, "Crypto")
+    if asset_cls == "Crypto":
+        tp_mult = 1.2   # 1.2x ATR TP (~3-5% for BTC/ETH)
+        sl_mult = 1.0   # 1.0x ATR SL (~2.5-4%)
+    else:
+        tp_mult = 1.5   # 1.5x ATR TP (~1.5-2% for ETFs)
+        sl_mult = 1.0   # 1.0x ATR SL (~1%)
+
+    if atr_val > 0 and entry > 0:
+        if direction == "long":
+            tp = entry + tp_mult * atr_val
+            sl = entry - sl_mult * atr_val
+        else:
+            tp = entry - tp_mult * atr_val
+            sl = entry + sl_mult * atr_val
+        rr = round(tp_mult / sl_mult, 2)
+    else:
+        tp = sig.get("take_profit", 0)
+        sl = sig.get("stop_loss", 0)
+        rr = sig.get("risk_reward", 0)
 
     sizing = _compute_position_size(confidence, CAPITAL_BASE)
     if sizing["position_size_usd"] <= 0:
@@ -357,7 +395,7 @@ def _is_duplicate(pick: dict, existing_picks: list) -> bool:
 def _load_picks_json() -> dict:
     default = {
         "generated_at": "",
-        "engine_version": "1.1.0-quick",
+        "engine_version": "1.2.0-quick",
         "capital_base": CAPITAL_BASE,
         "picks": [],
         "closed_picks": [],
@@ -396,7 +434,7 @@ def _load_picks_json() -> dict:
 
 def _save_picks_json(data: dict) -> None:
     data["generated_at"] = _now_utc_iso()
-    data["engine_version"] = "1.1.0-quick"
+    data["engine_version"] = "1.2.0-quick"
     data["capital_base"] = CAPITAL_BASE
     ACTIVE_PICKS_PATH.parent.mkdir(parents=True, exist_ok=True)
     tmp = ACTIVE_PICKS_PATH.with_suffix(".tmp")
