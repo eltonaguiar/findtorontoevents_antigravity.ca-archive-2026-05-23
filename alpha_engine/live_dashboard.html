@@ -1329,7 +1329,7 @@ function renderPicks() {
     const rr    = p.risk_reward ? p.risk_reward.toFixed(2) : null;
 
     // Date/time EST
-    const pickTime = formatDateEST(p.timestamp || p.challenge_entry_time || p.signal_time);
+    const pickTime = formatDateEST(p.created_at || p.timestamp || p.signal_time || p.entry_date);
 
     // Reason
     const reason = p.reason || p.signal_reason || p.rationale || '';
@@ -1472,7 +1472,7 @@ function renderAuditLog() {
 
   // Active picks as "OPENED" events
   activePicks.forEach(p => {
-    const ts = p.timestamp || p.challenge_entry_time || p.signal_time;
+    const ts = p.created_at || p.timestamp || p.signal_time || p.entry_date;
     entries.push({
       time: ts,
       type: 'OPEN',
@@ -1484,7 +1484,7 @@ function renderAuditLog() {
 
   // Closed picks as "CLOSED" events
   closedPicks.forEach(p => {
-    const ts = p.closed_at || p.exit_time || p.timestamp;
+    const ts = p.closed_at || p.exit_time || p.created_at || p.timestamp;
     const result = p.result || 'unknown';
     const pnl = p.pnl_pct ? ((p.pnl_pct * 100).toFixed(2) + '%') : 'N/A';
     const color = result === 'win' ? 'var(--green)' : result === 'loss' ? 'var(--red)' : 'var(--yellow)';

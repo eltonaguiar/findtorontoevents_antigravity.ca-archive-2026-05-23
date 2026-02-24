@@ -686,11 +686,11 @@ def _update_performance(data: dict) -> None:
     traded = wins + losses + timeouts
     rejected = sum(1 for p in closed if p.get("result") == "rejected")
 
-    # Calculate returns (only for picks that actually traded)
+    # Calculate returns (only for picks that actually traded -- never rejected)
     returns = []
     for p in closed:
-        if p.get("result") == "rejected" and p.get("pnl_pct", 0) == 0:
-            continue
+        if p.get("result") == "rejected":
+            continue  # Rejected picks never count toward returns
         pnl = p.get("pnl_pct")
         if pnl is not None and pnl != 0:
             returns.append(pnl / 100.0)
@@ -707,7 +707,7 @@ def _update_performance(data: dict) -> None:
         sharpe = 0.0
 
     data["performance"] = {
-        "total_picks": len(closed),
+        "total_picks": traded,  # Only count actual trades, not rejected
         "wins": wins,
         "losses": losses,
         "timeouts": timeouts,
