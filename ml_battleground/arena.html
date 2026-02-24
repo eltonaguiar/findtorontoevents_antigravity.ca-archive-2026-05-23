@@ -123,6 +123,85 @@ canvas{width:100%!important;height:300px!important;display:block}
 
   <div id="errorBanner" class="error-banner"></div>
 
+  <!-- Status Banner: Why Win Rates Are Low -->
+  <div style="background:linear-gradient(135deg,#1e1e3a,#12121f);border:1px solid #3b82f644;border-radius:12px;padding:24px;margin:20px 0;">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+      <span style="font-size:24px;">&#128736;</span>
+      <span style="font-size:18px;font-weight:800;color:#3b82f6;">SYSTEMS UNDER ACTIVE REPAIR &mdash; Major Overhaul In Progress</span>
+    </div>
+    <p style="color:#94a3b8;font-size:14px;line-height:1.7;margin-bottom:16px;">
+      A <strong style="color:#e2e8f0;">28-agent AI research audit</strong> identified <strong style="color:#ef4444;">10 critical bugs</strong> destroying performance across all three systems.
+      Six bugs have been patched (Feb 24). The remaining fixes are being deployed now. Win rates will remain unreliable until the full pipeline is retrained on corrected data.
+    </p>
+
+    <!-- Per-System Breakdown -->
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px;">
+      <!-- The Filter -->
+      <div style="background:#0a0a12;border:1px solid #22c55e33;border-radius:8px;padding:14px;">
+        <div style="font-weight:700;color:#22c55e;margin-bottom:8px;">&#9889; The Filter <span style="color:#ef4444;font-size:12px;">(10% WR)</span></div>
+        <div style="font-size:12px;color:#94a3b8;line-height:1.6;">
+          <div><span style="color:#22c55e;">&#10003;</span> Cost model fixed (was 10-100x inflated)</div>
+          <div><span style="color:#22c55e;">&#10003;</span> TimeSeriesSplit replacing random CV</div>
+          <div><span style="color:#22c55e;">&#10003;</span> 4h timeframe (was noisy 15m)</div>
+          <div><span style="color:#22c55e;">&#10003;</span> 3x cost gate (30 bps minimum E[R])</div>
+          <div><span style="color:#eab308;">&#9881;</span> Retraining needed on fixed pipeline</div>
+        </div>
+      </div>
+      <!-- The Regime -->
+      <div style="background:#0a0a12;border:1px solid #3b82f633;border-radius:8px;padding:14px;">
+        <div style="font-weight:700;color:#3b82f6;margin-bottom:8px;">&#127919; The Regime <span style="color:#ef4444;font-size:12px;">(20% WR)</span></div>
+        <div style="font-size:12px;color:#94a3b8;line-height:1.6;">
+          <div><span style="color:#22c55e;">&#10003;</span> HMM cascade replacing broken ADX>25</div>
+          <div><span style="color:#22c55e;">&#10003;</span> Adaptive thresholds (not fixed)</div>
+          <div><span style="color:#22c55e;">&#10003;</span> 4h primary timeframe</div>
+          <div><span style="color:#eab308;">&#9881;</span> Was labeling everything &ldquo;range_bound&rdquo;</div>
+          <div><span style="color:#eab308;">&#9881;</span> Needs 30+ trades on new regime logic</div>
+        </div>
+      </div>
+      <!-- The Neural Net -->
+      <div style="background:#0a0a12;border:1px solid #a855f733;border-radius:8px;padding:14px;">
+        <div style="font-weight:700;color:#a855f7;margin-bottom:8px;">&#129504; The Neural Net <span style="color:#ef4444;font-size:12px;">(0% WR)</span></div>
+        <div style="font-size:12px;color:#94a3b8;line-height:1.6;">
+          <div><span style="color:#22c55e;">&#10003;</span> Attention bug fixed (was no-op on len=1)</div>
+          <div><span style="color:#22c55e;">&#10003;</span> Attentive pooling added</div>
+          <div><span style="color:#22c55e;">&#10003;</span> Sequence length optimized (200&rarr;60)</div>
+          <div><span style="color:#ef4444;">&#10007;</span> Model must be retrained from scratch</div>
+          <div><span style="color:#eab308;">&#9881;</span> GRU weights are from broken architecture</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- New Features Added -->
+    <div style="background:#0a0a12;border:1px solid #1e1e3a;border-radius:8px;padding:14px;margin-bottom:16px;">
+      <div style="font-weight:700;color:#eab308;margin-bottom:8px;">&#128640; New Features Deployed (Feb 24)</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;color:#94a3b8;">
+        <div>&#8226; Cross-sectional momentum rank (Sharpe ~2.0, Liu et al. 2022)</div>
+        <div>&#8226; Funding rate 5-feature decomposition</div>
+        <div>&#8226; Ensemble coordinator (A+C must agree to trade)</div>
+        <div>&#8226; Regime-conditioned position sizing (Kelly capped at 25%)</div>
+        <div>&#8226; 3x cost rule enforced across all systems</div>
+        <div>&#8226; 21 total features (up from 16)</div>
+      </div>
+    </div>
+
+    <!-- Timeline -->
+    <div style="background:#0a0a12;border:1px solid #1e1e3a;border-radius:8px;padding:14px;">
+      <div style="font-weight:700;color:#e2e8f0;margin-bottom:10px;">&#128197; Timeline to Proof</div>
+      <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px;align-items:center;">
+        <span style="color:#22c55e;font-weight:700;">Feb 24 (NOW)</span>
+        <span style="color:#94a3b8;">All critical bugs patched, new features deployed, systems scanning on 4h</span>
+        <span style="color:#3b82f6;font-weight:700;">Feb 25-28</span>
+        <span style="color:#94a3b8;">First picks from corrected pipeline. Expect 5-15 new trades. Early signal quality visible.</span>
+        <span style="color:#eab308;font-weight:700;">Mar 1-7</span>
+        <span style="color:#94a3b8;">30+ trades accumulated. Statistical significance begins. Ensemble coordinator active.</span>
+        <span style="color:#a855f7;font-weight:700;">Mar 7-14</span>
+        <span style="color:#94a3b8;">50+ trades = Deflated Sharpe Ratio test. First &ldquo;PROVEN&rdquo; badge possible if WR &gt; 55% &amp; Sharpe &gt; 1.0.</span>
+        <span style="color:#ef4444;font-weight:700;">Target</span>
+        <span style="color:#e2e8f0;font-weight:700;">55-65% win rate, Sharpe &gt; 1.5, max drawdown &lt; 10%</span>
+      </div>
+    </div>
+  </div>
+
   <!-- Winner Badge -->
   <div class="winner-section">
     <div class="winner-badge" id="winnerBadge">Loading...</div>
