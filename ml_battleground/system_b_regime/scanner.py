@@ -104,14 +104,16 @@ def scan():
     if health == MarketHealth.PANIC:
         print(f"  *** PANIC MODE: scanning for SELL-only opportunities ***")
 
-    # --- F&G Directional Bias ---
+    # --- F&G Contrarian Bias (research-backed) ---
     fg_direction = None
-    if fear_greed < 25:
-        fg_direction = "SELL"
-        print(f"  F&G directional bias: SELL only (F&G={fear_greed} < 25)")
-    elif fear_greed > 80:
+    if fear_greed <= 15:
         fg_direction = "BUY"
-        print(f"  F&G directional bias: BUY only (F&G={fear_greed} > 80)")
+        print(f"  F&G CONTRARIAN bias: BUY only (F&G={fear_greed} <= 15, extreme fear = buy opportunity)")
+    elif fear_greed > 80:
+        fg_direction = "SELL"
+        print(f"  F&G CONTRARIAN bias: SELL only (F&G={fear_greed} > 80, extreme greed = sell opportunity)")
+    else:
+        print(f"  F&G: {fear_greed} (no directional filter)")
 
     # -------------------------------------------------------------------------
     # 4. Fetch OHLCV and run regime-based strategy routing
@@ -120,8 +122,8 @@ def scan():
     active_symbols = {p["symbol"] for p in active}
     regime_summary = {}  # track per-pair regime for dashboard
 
-    for interval in ["15m", "1h"]:
-        limit = 500 if interval == "1h" else 400
+    for interval in ["15m", "1h", "4h"]:
+        limit = 500 if interval in ("1h", "4h") else 400
         data = fetch_ohlcv(PAIRS, interval, limit)
 
         for pair, df in data.items():
@@ -217,16 +219,23 @@ def scan():
                     sig["risk_reward"] = round(reward / risk, 2) if risk > 0 else 0
                     print(f"  [health={health.value}] Widening SL for {pair}: {health_sl_mult:.1f}x")
 
-                # Adaptive threshold: cost-aware breakeven (Kissell 2020)
+                # --- Expected return pre-filter (Kimi/Lopez de Prado) ---
                 entry = sig["entry_price"]
                 cost = round_trip_cost(pair)
                 tp_dist_pct = abs(sig["take_profit"] - entry) / entry if entry > 0 else 0
                 sl_dist_pct = abs(sig["stop_loss"] - entry) / entry if entry > 0 else 0
+                conf = sig.get("confidence", 0.5)
+                expected_return = conf * tp_dist_pct - (1 - conf) * sl_dist_pct - cost
+                if expected_return < cost * 2:
+                    print(f"    [filtered] {pair}: E[R]={expected_return:.4f} < min {cost*2:.4f}")
+                    continue
+
+                # Adaptive threshold: cost-aware breakeven (Kissell 2020)
                 min_conf = adaptive_threshold(tp_dist_pct, sl_dist_pct, cost, regime=regime)
                 # Hard confidence floor: never open below 0.55
                 effective_min = max(min_conf, 0.55)
-                if sig.get("confidence", 0) < effective_min:
-                    print(f"    [filtered] {pair}: confidence {sig.get('confidence', 0):.3f} < threshold {effective_min:.3f}")
+                if conf < effective_min:
+                    print(f"    [filtered] {pair}: confidence {conf:.3f} < threshold {effective_min:.3f}")
                     continue
 
                 # Attach system metadata

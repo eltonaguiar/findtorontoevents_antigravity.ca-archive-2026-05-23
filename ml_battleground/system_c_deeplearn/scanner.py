@@ -374,14 +374,16 @@ def scan():
     if health == MarketHealth.PANIC:
         print(f"  *** PANIC MODE: scanning for SELL-only opportunities ***")
 
-    # --- F&G Directional Bias ---
+    # --- F&G Contrarian Bias (research-backed) ---
     fg_direction = None
-    if fear_greed < 25:
-        fg_direction = "SELL"
-        print(f"  F&G directional bias: SELL only (F&G={fear_greed} < 25)")
-    elif fear_greed > 80:
+    if fear_greed <= 15:
         fg_direction = "BUY"
-        print(f"  F&G directional bias: BUY only (F&G={fear_greed} > 80)")
+        print(f"  F&G CONTRARIAN bias: BUY only (F&G={fear_greed} <= 15, extreme fear = buy opportunity)")
+    elif fear_greed > 80:
+        fg_direction = "SELL"
+        print(f"  F&G CONTRARIAN bias: SELL only (F&G={fear_greed} > 80, extreme greed = sell opportunity)")
+    else:
+        print(f"  F&G: {fear_greed} (no directional filter)")
 
     # Scan all pairs
     print(f"\n  Scanning {len(PAIRS)} pairs (threshold={ENTRY_THRESHOLD}, R:R>={MIN_RR})...")
@@ -535,13 +537,19 @@ def scan():
 
         # Check transaction cost viability
         cost = round_trip_cost(pair)
-        gross_reward_pct = reward / current_price
+        tp_dist_pct = reward / current_price
+        sl_dist_pct = risk / current_price
+        gross_reward_pct = tp_dist_pct
         if gross_reward_pct < cost * 2:
             continue  # not enough reward to cover costs
 
+        # --- Expected return pre-filter (Kimi/Lopez de Prado) ---
+        expected_return = entry_prob * tp_dist_pct - (1 - entry_prob) * sl_dist_pct - cost
+        if expected_return < cost * 2:
+            print(f"    [filtered] {pair}: E[R]={expected_return:.4f} < min {cost*2:.4f}")
+            continue
+
         # Adaptive threshold: cost-aware breakeven (Kissell 2020)
-        tp_dist_pct = reward / current_price
-        sl_dist_pct = risk / current_price
         min_conf = adaptive_threshold(tp_dist_pct, sl_dist_pct, cost)
         # Hard confidence floor: never open below 0.55
         effective_min = max(min_conf, 0.55)

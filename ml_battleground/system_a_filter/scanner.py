@@ -91,23 +91,26 @@ def scan():
     if health == MarketHealth.PANIC:
         print(f"  *** PANIC MODE: scanning for SELL-only opportunities ***")
 
-    # --- Fear & Greed Directional Bias ---
-    # In extreme fear (F&G < 25), only SELL signals are viable.
-    # In extreme greed (F&G > 80), only BUY signals are viable.
+    # --- Fear & Greed Contrarian Bias (research-backed) ---
+    # Extreme fear (F&G < 15) = contrarian BUY opportunity (Buffett, Nasdaq backtest 14.6% annual)
+    # Moderate fear (15-25) = allow both directions
+    # Extreme greed (F&G > 80) = contrarian SELL opportunity
     fg_direction = None  # None = no directional filter
-    if fear_greed < 25:
-        fg_direction = "SELL"
-        print(f"  Fear & Greed directional bias: SELL only (F&G={fear_greed} < 25)")
-    elif fear_greed > 80:
+    if fear_greed <= 15:
         fg_direction = "BUY"
-        print(f"  Fear & Greed directional bias: BUY only (F&G={fear_greed} > 80)")
+        print(f"  Fear & Greed CONTRARIAN bias: BUY only (F&G={fear_greed} <= 15, extreme fear = buy opportunity)")
+    elif fear_greed > 80:
+        fg_direction = "SELL"
+        print(f"  Fear & Greed CONTRARIAN bias: SELL only (F&G={fear_greed} > 80, extreme greed = sell opportunity)")
+    else:
+        print(f"  Fear & Greed: {fear_greed} (no directional filter)")
 
     # Fetch OHLCV for both timeframes
     new_signals = []
     active_symbols = {p["symbol"] for p in active}
 
-    for interval in ["15m", "1h"]:
-        limit = 500 if interval == "1h" else 400
+    for interval in ["15m", "1h", "4h"]:
+        limit = 500 if interval in ("1h", "4h") else 400
         data = fetch_ohlcv(PAIRS, interval, limit)
 
         print(f"  [{interval}] Fetched data for {len(data)} pairs")
@@ -230,10 +233,19 @@ def scan():
                     rr = round(tp_dist_new / new_sl_dist, 2) if new_sl_dist > 0 else 0
                     print(f"  [health={health.value}] Widening SL for {pair}: {old_sl:.4g} -> {sl:.4g} ({health_sl_mult:.1f}x)")
 
-                # Adaptive threshold: cost-aware breakeven (Kissell 2020)
+                # --- Expected return pre-filter (Kimi/Lopez de Prado) ---
+                # E[R] = prob × TP_dist - (1-prob) × SL_dist - costs
+                # Only trade when E[R] > cost × 2 (minimum edge requirement)
                 cost = round_trip_cost(pair)
                 tp_dist = abs(tp - entry) / entry
                 sl_dist_pct = abs(entry - sl) / entry
+                expected_return = ml_score * tp_dist - (1 - ml_score) * sl_dist_pct - cost
+                min_expected = cost * 2  # must clear 2x costs
+                if expected_return < min_expected:
+                    print(f"    [filtered] {pair}: E[R]={expected_return:.4f} < min {min_expected:.4f} (prob={ml_score:.3f}, TP%={tp_dist:.4f}, SL%={sl_dist_pct:.4f}, cost={cost:.4f})")
+                    continue
+
+                # Adaptive threshold: cost-aware breakeven (Kissell 2020)
                 min_conf = adaptive_threshold(tp_dist, sl_dist_pct, cost)
                 # Use ML score as confidence (not compounded — that creates sub-0.50 scores)
                 if ml_score < max(min_conf, 0.55):
@@ -370,6 +382,9 @@ def _write_dashboard_data(active: list, closed: list, stats: dict):
         "rsi_bb_macd_confluence":     {"inception": "2026-02-24T12:00:00Z", "last_code_update": "2026-02-24T12:00:00Z"},
         "supertrend_volume_confirmed":{"inception": "2026-02-24T12:00:00Z", "last_code_update": "2026-02-24T12:00:00Z"},
         "funding_rate_extreme":       {"inception": "2026-02-24T12:00:00Z", "last_code_update": "2026-02-24T12:00:00Z"},
+        "fear_capitulation_dca":      {"inception": "2026-02-24T22:00:00Z", "last_code_update": "2026-02-24T22:00:00Z"},
+        "bb_mean_reversion":          {"inception": "2026-02-24T22:00:00Z", "last_code_update": "2026-02-24T22:00:00Z"},
+        "keltner_channel_breakout":   {"inception": "2026-02-24T22:00:00Z", "last_code_update": "2026-02-24T22:00:00Z"},
     }
 
     # Enrich closed trades with strategy inception metadata

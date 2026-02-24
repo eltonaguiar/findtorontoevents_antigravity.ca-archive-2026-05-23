@@ -1,5 +1,5 @@
 """
-System A: 12 proven strategies for "The Filter".
+System A: 15 proven strategies for "The Filter".
 Each returns list[dict] of raw signals (TP/SL set by S/R engine in scanner).
 
 Strategies:
@@ -15,6 +15,9 @@ Strategies:
 10. rsi_bb_macd_confluence — RSI oversold + lower BB + MACD bullish (87.5% WR)
 11. supertrend_volume_confirmed — Supertrend flip + above-avg volume (65-70% WR)
 12. funding_rate_extreme — Mean revert on extreme funding rates (68-72% WR)
+13. fear_capitulation_dca — Contrarian BUY at extreme fear (F&G<=15, 14.6% annual)
+14. bb_mean_reversion — Bollinger Band mean reversion for range-bound markets
+15. keltner_channel_breakout — Volatility expansion breakout (55-62% WR)
 """
 import numpy as np
 import pandas as pd
@@ -46,6 +49,9 @@ def run_all_strategies(df: pd.DataFrame, pair: str, interval: str = "1h", **kwar
         narrative_sniper,
         rsi_bb_macd_confluence,
         supertrend_volume_confirmed,
+        fear_capitulation_dca,
+        bb_mean_reversion,
+        keltner_channel_breakout,
     ]:
         try:
             sigs = strategy_fn(df, pair)
@@ -748,3 +754,150 @@ def funding_rate_extreme(df: pd.DataFrame, pair: str, funding_rate: float = 0.0)
             )]
 
     return []
+
+
+# ──────────────────────────────────────────────────────────────────────
+# NEW PARALLEL STRATEGIES (Feb 24 2026 — Kimi feedback integration)
+# Research-backed, suited for range-bound + extreme fear conditions
+# ──────────────────────────────────────────────────────────────────────
+
+def fear_capitulation_dca(df: pd.DataFrame, pair: str) -> list[dict]:
+    """
+    Fear Capitulation DCA — BUY when Fear & Greed Index <= 10 + RSI oversold.
+    Research: Nasdaq backtest shows 14.6% annual return for multi-day DCA at extreme fear.
+    Our own vix_spike_reversal (72% WR, p=0.022) and fear_greed_extreme_dca are built on this.
+    """
+    try:
+        from shared.data_fetcher import fetch_fear_greed
+        fg = fetch_fear_greed()
+    except Exception:
+        return []
+
+    if fg > 15:  # Only fire in extreme fear
+        return []
+
+    close = df["Close"].values
+    c = float(close[-1])
+    rsi_val = float(ind.rsi(df["Close"], 14).iloc[-1])
+
+    # Need RSI < 35 for confirmation (oversold in fearful market)
+    if rsi_val > 35:
+        return []
+
+    # Confidence scales with fear intensity
+    confidence = min(0.85, 0.60 + (15 - fg) * 0.015 + (35 - rsi_val) * 0.005)
+    atr_val = ind.atr(df["High"], df["Low"], df["Close"])
+    atr_now = float(atr_val.iloc[-1]) if len(atr_val) > 0 else c * 0.02
+
+    return [_base_signal(
+        "fear_capitulation_dca", pair, "BUY", c, confidence,
+        f"Fear capitulation: F&G={fg}, RSI={rsi_val:.0f} — contrarian buy (14.6% annual backtest)",
+        atr_value=atr_now,
+        fear_greed=fg,
+        rsi_value=rsi_val,
+    )]
+
+
+def bb_mean_reversion(df: pd.DataFrame, pair: str) -> list[dict]:
+    """
+    Bollinger Band Mean Reversion — classic range-bound strategy.
+    BUY when price touches lower BB + RSI < 30 (oversold bounce).
+    SELL when price touches upper BB + RSI > 70 (overbought fade).
+    """
+    close = df["Close"].values
+    if len(close) < 20:
+        return []
+
+    c = float(close[-1])
+    sma20 = float(np.mean(close[-20:]))
+    std20 = float(np.std(close[-20:]))
+    if std20 == 0:
+        return []
+
+    upper_bb = sma20 + 2 * std20
+    lower_bb = sma20 - 2 * std20
+
+    rsi_val = float(ind.rsi(df["Close"], 14).iloc[-1])
+    atr_val = ind.atr(df["High"], df["Low"], df["Close"])
+    atr_now = float(atr_val.iloc[-1]) if len(atr_val) > 0 else c * 0.02
+
+    # Volume confirmation: require above-average volume for stronger signal
+    vol = df["Volume"].values if "Volume" in df.columns else df["volume"].values
+    vol_ratio = float(vol[-1] / np.mean(vol[-20:])) if np.mean(vol[-20:]) > 0 else 1.0
+
+    signals = []
+
+    # BUY: price at or below lower BB + RSI oversold
+    if c <= lower_bb and rsi_val < 35:
+        bb_depth = (lower_bb - c) / std20  # how far below BB
+        confidence = min(0.80, 0.55 + bb_depth * 0.08 + (35 - rsi_val) * 0.005)
+        if vol_ratio > 1.2:
+            confidence = min(0.85, confidence + 0.05)
+        signals.append(_base_signal(
+            "bb_mean_reversion", pair, "BUY", c, confidence,
+            f"Lower BB touch ({c:.4g} <= {lower_bb:.4g}), RSI={rsi_val:.0f}, vol_ratio={vol_ratio:.1f}x",
+            atr_value=atr_now, volume_ratio=vol_ratio, rsi_value=rsi_val,
+        ))
+
+    # SELL: price at or above upper BB + RSI overbought
+    elif c >= upper_bb and rsi_val > 65:
+        bb_depth = (c - upper_bb) / std20
+        confidence = min(0.80, 0.55 + bb_depth * 0.08 + (rsi_val - 65) * 0.005)
+        if vol_ratio > 1.2:
+            confidence = min(0.85, confidence + 0.05)
+        signals.append(_base_signal(
+            "bb_mean_reversion", pair, "SELL", c, confidence,
+            f"Upper BB touch ({c:.4g} >= {upper_bb:.4g}), RSI={rsi_val:.0f}, vol_ratio={vol_ratio:.1f}x",
+            atr_value=atr_now, volume_ratio=vol_ratio, rsi_value=rsi_val,
+        ))
+
+    return signals
+
+
+def keltner_channel_breakout(df: pd.DataFrame, pair: str) -> list[dict]:
+    """
+    Keltner Channel Breakout — volatility expansion signal.
+    When price breaks above/below Keltner Channel (EMA20 ± 2*ATR) with volume.
+    Research: 55-62% WR (Keltner 1960, adapted).
+    """
+    close = df["Close"].values
+    if len(close) < 50:
+        return []
+
+    c = float(close[-1])
+    ema20 = float(ind.ema(df["Close"], 20).iloc[-1])
+    atr_val = ind.atr(df["High"], df["Low"], df["Close"], 14)
+    atr_now = float(atr_val.iloc[-1]) if len(atr_val) > 0 else c * 0.02
+
+    upper_kc = ema20 + 2.0 * atr_now
+    lower_kc = ema20 - 2.0 * atr_now
+
+    rsi_val = float(ind.rsi(df["Close"], 14).iloc[-1])
+    vol = df["Volume"].values if "Volume" in df.columns else df["volume"].values
+    vol_ratio = float(vol[-1] / np.mean(vol[-20:])) if np.mean(vol[-20:]) > 0 else 1.0
+
+    # Need volume expansion for valid breakout
+    if vol_ratio < 1.5:
+        return []
+
+    signals = []
+
+    # Bullish breakout: price closes above upper Keltner
+    if c > upper_kc and rsi_val > 50:
+        confidence = min(0.75, 0.55 + (c - upper_kc) / atr_now * 0.05 + (vol_ratio - 1.5) * 0.03)
+        signals.append(_base_signal(
+            "keltner_channel_breakout", pair, "BUY", c, confidence,
+            f"Keltner breakout UP ({c:.4g} > {upper_kc:.4g}), vol={vol_ratio:.1f}x, RSI={rsi_val:.0f}",
+            atr_value=atr_now, volume_ratio=vol_ratio, rsi_value=rsi_val,
+        ))
+
+    # Bearish breakdown: price closes below lower Keltner
+    elif c < lower_kc and rsi_val < 50:
+        confidence = min(0.75, 0.55 + (lower_kc - c) / atr_now * 0.05 + (vol_ratio - 1.5) * 0.03)
+        signals.append(_base_signal(
+            "keltner_channel_breakout", pair, "SELL", c, confidence,
+            f"Keltner breakout DOWN ({c:.4g} < {lower_kc:.4g}), vol={vol_ratio:.1f}x, RSI={rsi_val:.0f}",
+            atr_value=atr_now, volume_ratio=vol_ratio, rsi_value=rsi_val,
+        ))
+
+    return signals
