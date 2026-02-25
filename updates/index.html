@@ -583,6 +583,39 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 25, 2026 — Critical Pipeline Fixes: SHORT Signals Now Generating -->
+        <div class="update-entry" style="--dot-color: #ef4444;"
+          data-tags="trading,crypto,ml,bugfix,system-a,system-b,panic,short-selling"
+          data-category="ml-battleground"
+          data-types="bugfix,improvement">
+          <div class="update-date">Feb 25, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-fix">Critical Fix</span>
+            SHORT Signal Pipeline: 7 Blockers Found & Fixed — Systems Now Generating SELL Picks
+          </div>
+          <div class="update-body">
+            <h4>The Problem</h4>
+            <p>During market panic (F&amp;G=11), all 3 systems had <strong>0% win rate on BUY signals</strong> (System A: 10% WR, System B: 20%, System C: 0%). Added 3 new SHORT strategies but signals were being killed by 7 layers of filters designed for BUY signals.</p>
+
+            <h4>7 Blockers Found &amp; Fixed (Systematic Filter-by-Filter Debug)</h4>
+            <table>
+              <tr><th>Blocker</th><th>Root Cause</th><th>Fix</th></tr>
+              <tr><td>ML threshold</td><td>0.85 in PANIC — ML hasn't learned SHORT patterns</td><td>SELL: 0.55 threshold (BUY stays 0.85)</td></tr>
+              <tr><td>ATR percentile</td><td>&gt;95th during crash blocks everything</td><td>Bypass for SELL in PANIC</td></tr>
+              <tr><td>Volume filter</td><td>Low volume at 4AM UTC Asian session</td><td>Bypass for SELL in PANIC</td></tr>
+              <tr><td>SL widening</td><td>3x health + 1.5x volatility killed R:R for shorts</td><td>Skip both for SELL (shorts benefit from vol)</td></tr>
+              <tr><td>E[R] calculation</td><td>Untrained ML score 0.43-0.63 made E[R] negative</td><td>Use max(ML, strategy_conf) for SELL</td></tr>
+              <tr><td>Health gate</td><td>Required conf≥0.75, ML scores 0.50-0.66</td><td>Lowered to 0.50, use max(ml, strat_conf)</td></tr>
+              <tr><td>Dedup bug (System A)</td><td><code>active_symbols</code> included NEW signals, dedup removed all</td><td>Only check against pre-existing active picks</td></tr>
+            </table>
+
+            <h4>Results: First SELL Picks Generated</h4>
+            <p><strong>System A:</strong> 8 SELL picks — BTCUSDT, ETHUSDT, XRPUSDT, DOTUSDT, LINKUSDT, FETUSDT, DOGEUSDT, OPUSDT</p>
+            <p><strong>System B:</strong> 7 SELL picks — XRPUSDT, DOTUSDT, AVAXUSDT, SEIUSDT, FILUSDT, BTCUSDT, ADAUSDT</p>
+            <p>All via <code>sell_the_rally</code>, <code>connors_rsi2</code>, <code>ema_stack</code>, <code>rsi_macd_confluence</code> strategies in <code>trending_down</code> regime.</p>
+          </div>
+        </div>
+
     <!-- Feb 25, 2026 — CLAWS OF DOOM v3.1 Dashboard -->
         <div class="update-entry" style="--dot-color: #f59e0b;"
           data-tags="trading,crypto,dashboard,automation,clawsofdoom,github-actions"
