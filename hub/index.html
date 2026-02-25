@@ -38,7 +38,7 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 .sys-picks::-webkit-scrollbar{width:4px}
 .sys-picks::-webkit-scrollbar-thumb{background:#333;border-radius:2px}
 .pick-section-label{font-size:.65rem;color:#888;text-transform:uppercase;letter-spacing:.5px;padding:6px 0 3px;border-bottom:1px solid #1e1e3a;margin-bottom:2px}
-.pick-row{display:grid;grid-template-columns:80px 48px 1fr auto auto;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #0e0e1a;font-size:.78rem}
+.pick-row{display:grid;grid-template-columns:80px 48px 1fr 140px 90px;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #0e0e1a;font-size:.78rem}
 .pick-row:last-child{border:none}
 .pick-sym{font-weight:600}
 .pick-dir{font-size:.6rem;padding:1px 6px;border-radius:4px;font-weight:600;text-align:center}
@@ -66,7 +66,18 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 .legend{display:flex;gap:16px;flex-wrap:wrap;padding:8px 0;margin-bottom:12px;font-size:.72rem;color:#888}
 .legend span{display:flex;align-items:center;gap:4px}
 .legend .dot-sm{width:6px;height:6px;border-radius:50%;display:inline-block}
-@media(max-width:600px){.systems-grid{grid-template-columns:1fr}.top-bar{flex-direction:column}.sys-stats{grid-template-columns:repeat(3,1fr)}.pick-row{grid-template-columns:65px 40px 1fr auto}}
+.filter-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
+.filter-bar .label{color:#888;font-size:.75rem}
+.filter-pill{background:#1e1e3a;color:#888;border:1px solid #333;padding:4px 14px;border-radius:16px;cursor:pointer;font-size:.72rem;transition:all .2s}
+.filter-pill:hover{color:#fff;border-color:#3b82f6}
+.filter-pill.active{background:#3b82f622;color:#3b82f6;border-color:#3b82f6}
+.sort-pill{background:#1e1e3a;color:#888;border:1px solid #333;padding:4px 14px;border-radius:16px;cursor:pointer;font-size:.72rem;transition:all .2s}
+.sort-pill:hover{color:#fff;border-color:#8b5cf6}
+.sort-pill.active{background:#8b5cf622;color:#8b5cf6;border-color:#8b5cf6}
+.auto-refresh-badge{font-size:.65rem;color:#22c55e;display:flex;align-items:center;gap:4px}
+.auto-refresh-badge .pulse{width:6px;height:6px;border-radius:50%;background:#22c55e;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+@media(max-width:600px){.systems-grid{grid-template-columns:1fr}.top-bar{flex-direction:column}.sys-stats{grid-template-columns:repeat(3,1fr)}.pick-row{grid-template-columns:65px 40px 1fr auto}.filter-bar{flex-direction:column;align-items:flex-start}}
 </style>
 </head>
 <body>
@@ -76,7 +87,8 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 
 <div class="refresh-bar">
   <span class="ts" id="lastUpdate">Loading...</span>
-  <button onclick="location.reload()">Refresh</button>
+  <span class="auto-refresh-badge"><span class="pulse"></span> Auto-refreshes every 5 min</span>
+  <button onclick="location.reload()">Refresh Now</button>
 </div>
 
 <div class="top-bar" id="topMetrics">
@@ -86,12 +98,26 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
   <div class="metric-card"><div class="label">Active Picks (Unrealized)</div><div class="value purple" id="totalActive">--</div></div>
   <div class="metric-card"><div class="label">Closed Trades (Realized)</div><div class="value" id="totalClosed">--</div></div>
   <div class="metric-card"><div class="label">Best System WR</div><div class="value green" id="bestWR">--</div></div>
+  <div class="metric-card"><div class="label">Portfolio Realized P/L</div><div class="value" id="portfolioPnl">--</div></div>
 </div>
 
 <div class="legend">
   <span><span class="dot-sm" style="background:#22c55e"></span> Unrealized P/L = open position, not yet closed</span>
   <span><span class="dot-sm" style="background:#3b82f6"></span> Realized P/L = closed trade, final result</span>
   <span>* = closed trade</span>
+</div>
+
+<div class="filter-bar">
+  <span class="label">Show picks:</span>
+  <span class="filter-pill active" data-filter="all" onclick="setFilter('all')">All Time</span>
+  <span class="filter-pill" data-filter="120" onclick="setFilter('120')">Last 2 Hours</span>
+  <span class="filter-pill" data-filter="60" onclick="setFilter('60')">Last 1 Hour</span>
+  <span class="filter-pill" data-filter="30" onclick="setFilter('30')">Last 30 Min</span>
+  <span style="margin-left:auto"></span>
+  <span class="label">Sort by:</span>
+  <span class="sort-pill active" data-sort="wr" onclick="setSort('wr')">Win Rate</span>
+  <span class="sort-pill" data-sort="pnl" onclick="setSort('pnl')">Realized P/L</span>
+  <span class="sort-pill" data-sort="active" onclick="setSort('active')">Active Picks</span>
 </div>
 
 <div class="section-title"><span class="dot" style="background:#22c55e"></span> Active Systems</div>
@@ -218,21 +244,23 @@ function getDir(p){
   return d;
 }
 
-function getEntryDate(p){
-  const raw = p.entryDate || p.timestamp_est || p.timestamp || p.entry_time || p.created_at || null;
+function fmtDateEST(raw){
   if(!raw) return null;
   try {
     const d = new Date(raw);
-    if(isNaN(d.getTime())) return raw; // return raw string if can't parse
-    // Format: Feb 25, 11:43 AM
-    const mo = d.toLocaleString('en-US',{month:'short'});
-    const day = d.getDate();
-    const h = d.getHours();
-    const m = String(d.getMinutes()).padStart(2,'0');
-    const ampm = h>=12?'PM':'AM';
-    const h12 = h%12||12;
-    return `${mo} ${day}, ${h12}:${m} ${ampm}`;
+    if(isNaN(d.getTime())) return raw;
+    return d.toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true})+' EST';
   } catch(e) { return raw; }
+}
+
+function getEntryDate(p){
+  const raw = p.entryDate || p.timestamp_est || p.timestamp || p.entry_time || p.created_at || null;
+  return fmtDateEST(raw);
+}
+
+function getCloseDate(p){
+  const raw = p.close_time || p.exit_time || p.closed_at || p.closeDate || null;
+  return fmtDateEST(raw);
 }
 
 function getPnlInfo(p){
@@ -302,11 +330,16 @@ function renderPick(p, showAlgo){
   const sl = p.stop_loss || p.sl_price || p.stopPrice || 0;
   const closed = isClosed(p);
   const entryDate = getEntryDate(p);
+  const closeDate = closed ? getCloseDate(p) : null;
   const algo = showAlgo ? getAlgoName(p) : '';
 
   const pnlVal = pnlInfo.value;
   const pnlLabel = pnlInfo.type === 'realized' ? 'Realized' : pnlInfo.type === 'unrealized' ? 'Unrealized' : '';
   const pnlColor = pnlVal > 0 ? 'green' : pnlVal < 0 ? 'red' : '';
+
+  const dateStr = closed
+    ? (entryDate ? entryDate : '--') + (closeDate ? '<br><span style="color:#888">Closed: '+closeDate+'</span>' : '')
+    : (entryDate || '--');
 
   return `<div class="pick-row">
     <span class="pick-sym">${sym}${closed?' *':''}</span>
@@ -315,7 +348,7 @@ function renderPick(p, showAlgo){
       ${algo ? '<span class="algo">'+algo+'</span><br>' : ''}
       <span class="prices">E:${fmtPrice(entry)} TP:${fmtPrice(tp)} SL:${fmtPrice(sl)}</span>
     </span>
-    <span class="pick-date">${entryDate||'--'}</span>
+    <span class="pick-date">${dateStr}</span>
     <span class="pick-pnl ${pnlColor}">${pnlVal!==null?(pnlVal>0?'+':'')+pnlVal.toFixed(2)+'%':'--'}<span class="pnl-type">${pnlLabel}</span></span>
   </div>`;
 }
@@ -325,7 +358,7 @@ function renderSystemCard(sys, activeData, closedData){
   const closedPicks = closedData ? extractPicks(closedData) : [];
 
   // Separate active vs closed from active_picks file (some systems mix them)
-  const trueActive = activePicks.filter(p=>!isClosed(p));
+  const trueActive = activePicks.filter(p=>!isClosed(p)).filter(p=>isWithinMinutes(p, currentFilter));
   const closedInActive = activePicks.filter(p=>isClosed(p));
   const allClosed = [...closedPicks, ...closedInActive];
 
@@ -424,6 +457,33 @@ function renderSystemCard(sys, activeData, closedData){
   return {html, activeCount:trueActive.length, closedCount:totalClosed||allClosed.length, wr, realizedPnl, unrealizedPnl, wins};
 }
 
+let currentFilter = 'all';
+let currentSort = 'wr';
+let allResults = [];
+
+function setFilter(f){
+  currentFilter = f;
+  document.querySelectorAll('.filter-pill').forEach(p => p.classList.toggle('active', p.dataset.filter === f));
+  renderAll();
+}
+
+function setSort(s){
+  currentSort = s;
+  document.querySelectorAll('.sort-pill').forEach(p => p.classList.toggle('active', p.dataset.sort === s));
+  renderAll();
+}
+
+function isWithinMinutes(p, mins){
+  if(mins === 'all') return true;
+  const raw = p.entryDate || p.timestamp_est || p.timestamp || p.entry_time || p.created_at || null;
+  if(!raw) return true; // show picks without dates
+  try {
+    const d = new Date(raw);
+    if(isNaN(d.getTime())) return true;
+    return (Date.now() - d.getTime()) <= mins * 60 * 1000;
+  } catch(e){ return true; }
+}
+
 function toggleExpand(id, btn){
   const el = document.getElementById(id);
   if(el.style.display === 'none'){
@@ -431,9 +491,52 @@ function toggleExpand(id, btn){
     btn.textContent = 'Collapse';
   } else {
     el.style.display = 'none';
-    btn.textContent = btn.textContent; // will be reset on next render
-    location.reload(); // simplest way to reset
+    btn.textContent = 'Show more';
   }
+}
+
+function renderAll(){
+  let activeGrid='', dormantGrid='';
+  let totalActive=0, totalClosed=0, bestWR=0, bestWRName='', activeSysCount=0, portfolioRealizedPnl=0;
+
+  // First pass: render all cards and collect stats
+  const rendered = allResults.map(({sys, active, closed}) => {
+    const r = renderSystemCard(sys, active, closed);
+    return {sys, r};
+  });
+
+  // Sort by selected metric
+  rendered.sort((a,b) => {
+    if(currentSort === 'wr') return (b.r.wr||0) - (a.r.wr||0);
+    if(currentSort === 'pnl') return (b.r.realizedPnl||0) - (a.r.realizedPnl||0);
+    if(currentSort === 'active') return (b.r.activeCount||0) - (a.r.activeCount||0);
+    return 0;
+  });
+
+  rendered.forEach(({sys, r}) => {
+    totalActive += r.activeCount;
+    totalClosed += r.closedCount;
+    portfolioRealizedPnl += r.realizedPnl || 0;
+    if(r.wr !== null && r.wr > bestWR){ bestWR = r.wr; bestWRName = sys.name; }
+
+    if(sys.badge === 'dormant' || (r.activeCount === 0 && r.closedCount === 0)){
+      dormantGrid += r.html;
+    } else {
+      activeGrid += r.html;
+      activeSysCount++;
+    }
+  });
+
+  document.getElementById('systemsGrid').innerHTML = activeGrid || '<div class="loading">No active systems found</div>';
+  document.getElementById('dormantGrid').innerHTML = dormantGrid || '<div class="loading">None</div>';
+  document.getElementById('totalSys').textContent = activeSysCount;
+  document.getElementById('totalActive').textContent = totalActive;
+  document.getElementById('totalClosed').textContent = totalClosed;
+  document.getElementById('bestWR').textContent = bestWR > 0 ? bestWR.toFixed(0)+'% ('+bestWRName+')' : '--';
+  const pEl = document.getElementById('portfolioPnl');
+  pEl.textContent = (portfolioRealizedPnl>0?'+':'')+portfolioRealizedPnl.toFixed(1)+'%';
+  pEl.className = 'value '+(portfolioRealizedPnl>0?'green':portfolioRealizedPnl<0?'red':'');
+  document.getElementById('lastUpdate').textContent = 'Last refreshed: '+new Date().toLocaleString()+' | Data updates every 5-30 min via GitHub Actions';
 }
 
 async function loadAll(){
@@ -459,33 +562,12 @@ async function loadAll(){
     return {sys, active, closed};
   });
 
-  const results = await Promise.all(promises);
-
-  let activeGrid='', dormantGrid='';
-  let totalActive=0, totalClosed=0, bestWR=0, bestWRName='', activeSysCount=0;
-
-  results.forEach(({sys, active, closed}) => {
-    const r = renderSystemCard(sys, active, closed);
-    totalActive += r.activeCount;
-    totalClosed += r.closedCount;
-    if(r.wr !== null && r.wr > bestWR){ bestWR = r.wr; bestWRName = sys.name; }
-
-    if(sys.badge === 'dormant' || (r.activeCount === 0 && r.closedCount === 0)){
-      dormantGrid += r.html;
-    } else {
-      activeGrid += r.html;
-      activeSysCount++;
-    }
-  });
-
-  document.getElementById('systemsGrid').innerHTML = activeGrid || '<div class="loading">No active systems found</div>';
-  document.getElementById('dormantGrid').innerHTML = dormantGrid || '<div class="loading">None</div>';
-  document.getElementById('totalSys').textContent = activeSysCount;
-  document.getElementById('totalActive').textContent = totalActive;
-  document.getElementById('totalClosed').textContent = totalClosed;
-  document.getElementById('bestWR').textContent = bestWR > 0 ? bestWR.toFixed(0)+'% ('+bestWRName+')' : '--';
-  document.getElementById('lastUpdate').textContent = 'Last refreshed: '+new Date().toLocaleString()+' | Data updates every 5-30 min via GitHub Actions';
+  allResults = await Promise.all(promises);
+  renderAll();
 }
+
+// Auto-refresh every 5 minutes
+setInterval(loadAll, 5 * 60 * 1000);
 
 loadAll();
 </script>
