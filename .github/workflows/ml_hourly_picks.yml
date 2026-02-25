@@ -23,8 +23,8 @@ jobs:
       run: pip install requests
 
     - name: Send hourly picks to Discord
-      env:
-        DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      # env:
+        # DISABLED: noisy/underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
       run: |
         python3 << 'PYEOF'
         import json, os, requests

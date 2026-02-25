@@ -13,8 +13,8 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 .metric-card{background:#12121e;border:1px solid #1e1e3a;border-radius:8px;padding:12px 16px;min-width:130px;flex:1}
 .metric-card .label{color:#888;font-size:.7rem;text-transform:uppercase;letter-spacing:.5px}
 .metric-card .value{font-size:1.4rem;font-weight:700;margin-top:2px}
-.green{color:#22c55e}.red{color:#ef4444}.yellow{color:#eab308}.blue{color:#3b82f6}.purple{color:#8b5cf6}
-.systems-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:16px;margin-bottom:24px}
+.green{color:#22c55e}.red{color:#ef4444}.yellow{color:#eab308}.blue{color:#3b82f6}.purple{color:#8b5cf6}.gray{color:#888}
+.systems-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(480px,1fr));gap:16px;margin-bottom:24px}
 .sys-card{background:#12121e;border:1px solid #1e1e3a;border-radius:10px;overflow:hidden;transition:border-color .2s}
 .sys-card:hover{border-color:#3b82f6}
 .sys-header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #1e1e3a}
@@ -26,21 +26,30 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 .badge-fail{background:#ef444422;color:#ef4444;border:1px solid #ef444444}
 .badge-dormant{background:#66666622;color:#999;border:1px solid #66666644}
 .badge-solid{background:#8b5cf622;color:#8b5cf6;border:1px solid #8b5cf644}
-.sys-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#1e1e3a}
-.sys-stat{background:#12121e;padding:8px 12px;text-align:center}
+.badge-retrain{background:#f9731622;color:#f97316;border:1px solid #f9731644}
+.sys-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:#1e1e3a}
+.sys-stat{background:#12121e;padding:8px 10px;text-align:center}
 .sys-stat .sl{font-size:.6rem;color:#888;text-transform:uppercase;letter-spacing:.3px}
-.sys-stat .sv{font-size:1rem;font-weight:700;margin-top:1px}
-.sys-picks{padding:8px 12px;max-height:220px;overflow-y:auto}
+.sys-stat .sv{font-size:.95rem;font-weight:700;margin-top:1px}
+.sys-note{padding:6px 12px;font-size:.7rem;color:#666;border-bottom:1px solid #1e1e3a}
+.sys-note.warning{color:#eab308;background:#eab30808}
+.sys-note.info{color:#3b82f6;background:#3b82f608}
+.sys-picks{padding:8px 12px}
 .sys-picks::-webkit-scrollbar{width:4px}
 .sys-picks::-webkit-scrollbar-thumb{background:#333;border-radius:2px}
-.pick-row{display:flex;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px solid #1a1a2e;font-size:.8rem}
+.pick-section-label{font-size:.65rem;color:#888;text-transform:uppercase;letter-spacing:.5px;padding:6px 0 3px;border-bottom:1px solid #1e1e3a;margin-bottom:2px}
+.pick-row{display:grid;grid-template-columns:80px 48px 1fr auto auto;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #0e0e1a;font-size:.78rem}
 .pick-row:last-child{border:none}
-.pick-sym{font-weight:600;min-width:80px}
-.pick-dir{font-size:.65rem;padding:1px 6px;border-radius:4px;font-weight:600}
+.pick-sym{font-weight:600}
+.pick-dir{font-size:.6rem;padding:1px 6px;border-radius:4px;font-weight:600;text-align:center}
 .pick-dir.long{background:#22c55e22;color:#22c55e}
 .pick-dir.short{background:#ef444422;color:#ef4444}
-.pick-prices{color:#888;font-size:.75rem}
-.pick-pnl{font-weight:700;min-width:60px;text-align:right}
+.pick-meta{color:#888;font-size:.7rem;line-height:1.3}
+.pick-meta .algo{color:#aaa}
+.pick-meta .prices{color:#666}
+.pick-date{color:#555;font-size:.65rem;white-space:nowrap}
+.pick-pnl{font-weight:700;min-width:80px;text-align:right;font-size:.8rem}
+.pick-pnl .pnl-type{font-size:.55rem;font-weight:400;color:#888;display:block}
 .sys-footer{display:flex;gap:8px;padding:8px 12px;border-top:1px solid #1e1e3a;flex-wrap:wrap}
 .sys-footer a{font-size:.75rem;color:#3b82f6;text-decoration:none;padding:3px 10px;border:1px solid #3b82f644;border-radius:12px;transition:all .2s}
 .sys-footer a:hover{background:#3b82f622;color:#60a5fa}
@@ -52,10 +61,12 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 .refresh-bar button{background:#1e1e3a;color:#888;border:1px solid #333;padding:4px 12px;border-radius:6px;cursor:pointer;font-size:.75rem}
 .refresh-bar button:hover{color:#fff;border-color:#3b82f6}
 .loading{color:#666;font-style:italic;font-size:.8rem;padding:12px}
-table.perf{width:100%;border-collapse:collapse;font-size:.8rem;margin:8px 0}
-table.perf th{text-align:left;color:#888;font-size:.65rem;text-transform:uppercase;padding:4px 8px;border-bottom:1px solid #1e1e3a}
-table.perf td{padding:4px 8px;border-bottom:1px solid #0e0e1a}
-@media(max-width:600px){.systems-grid{grid-template-columns:1fr}.top-bar{flex-direction:column}.sys-stats{grid-template-columns:repeat(2,1fr)}}
+.expand-btn{background:none;border:1px solid #333;color:#888;padding:3px 10px;border-radius:6px;cursor:pointer;font-size:.7rem;margin-top:4px;transition:all .2s}
+.expand-btn:hover{color:#fff;border-color:#3b82f6}
+.legend{display:flex;gap:16px;flex-wrap:wrap;padding:8px 0;margin-bottom:12px;font-size:.72rem;color:#888}
+.legend span{display:flex;align-items:center;gap:4px}
+.legend .dot-sm{width:6px;height:6px;border-radius:50%;display:inline-block}
+@media(max-width:600px){.systems-grid{grid-template-columns:1fr}.top-bar{flex-direction:column}.sys-stats{grid-template-columns:repeat(3,1fr)}.pick-row{grid-template-columns:65px 40px 1fr auto}}
 </style>
 </head>
 <body>
@@ -71,10 +82,16 @@ table.perf td{padding:4px 8px;border-bottom:1px solid #0e0e1a}
 <div class="top-bar" id="topMetrics">
   <div class="metric-card"><div class="label">Fear & Greed</div><div class="value" id="fng">--</div></div>
   <div class="metric-card"><div class="label">BTC Price</div><div class="value" id="btcPrice">--</div></div>
-  <div class="metric-card"><div class="label">Total Systems</div><div class="value blue" id="totalSys">12</div></div>
-  <div class="metric-card"><div class="label">Active Picks</div><div class="value purple" id="totalActive">--</div></div>
-  <div class="metric-card"><div class="label">Total Closed</div><div class="value" id="totalClosed">--</div></div>
+  <div class="metric-card"><div class="label">Active Systems</div><div class="value blue" id="totalSys">--</div></div>
+  <div class="metric-card"><div class="label">Active Picks (Unrealized)</div><div class="value purple" id="totalActive">--</div></div>
+  <div class="metric-card"><div class="label">Closed Trades (Realized)</div><div class="value" id="totalClosed">--</div></div>
   <div class="metric-card"><div class="label">Best System WR</div><div class="value green" id="bestWR">--</div></div>
+</div>
+
+<div class="legend">
+  <span><span class="dot-sm" style="background:#22c55e"></span> Unrealized P/L = open position, not yet closed</span>
+  <span><span class="dot-sm" style="background:#3b82f6"></span> Realized P/L = closed trade, final result</span>
+  <span>* = closed trade</span>
 </div>
 
 <div class="section-title"><span class="dot" style="background:#22c55e"></span> Active Systems</div>
@@ -92,62 +109,92 @@ const COD_BASE = 'https://raw.githubusercontent.com/eltonaguiar/CLAWSOFDOOM/main
 
 const SYSTEMS = [
   {
-    id: 'mercury2', name: 'Mercury 2', badge: 'best', methodology: 'Ensemble of 3 XGBoost models (conservative/aggressive/balanced) with F&G + ATR + funding rate guards',
+    id: 'mercury2', name: 'ML: Mercury 2', badge: 'best',
+    methodology: 'Ensemble of 3 XGBoost models (conservative/aggressive/balanced) with F&G + ATR + funding rate guards.',
     activePath: BASE+'mercury2/data/active_picks.json', closedPath: BASE+'mercury2/data/closed_picks.json',
-    dashboard: PAGES+'mercury2/', extra: [{label:'Blueprint',url:'https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/BLUEPRINT_ANALYSIS_v2.md'}]
+    dashboard: PAGES+'mercury2/',
+    extra: [{label:'Blueprint',url:'https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/BLUEPRINT_ANALYSIS_v2.md'}]
   },
   {
-    id: 'claws_of_doom', name: 'Claws of Doom (F)', badge: 'new', methodology: '6 strategies: Extreme Fear Contrarian, Crash Reversal, Momentum Breakout, RSI+SMA, EMA+RSI, Funding Carry',
+    id: 'claws_of_doom', name: 'ML: Claws of Doom (F)', badge: 'new',
+    methodology: '6 strategies: Extreme Fear Contrarian, Crash Reversal, Momentum Breakout, RSI+SMA, EMA+RSI, Funding Carry.',
     activePath: COD_BASE+'active_picks.json', closedPath: COD_BASE+'closed_picks.json',
-    dashboard: 'https://eltonaguiar.github.io/CLAWSOFDOOM/', extra: [{label:'Source Repo',url:'https://github.com/eltonaguiar/CLAWSOFDOOM'}]
+    dashboard: 'https://eltonaguiar.github.io/CLAWSOFDOOM/',
+    extra: [{label:'Source Repo',url:'https://github.com/eltonaguiar/CLAWSOFDOOM'}]
   },
   {
-    id: 'alpha_engine', name: 'Alpha Engine', badge: 'solid', methodology: '100 strategies (75 crypto + 11 forex + 14 equity). Connors RSI-2, VIX Spike, MVRV, M2 liquidity, on-chain analytics',
+    id: 'alpha_engine', name: 'ML: Alpha Engine', badge: 'retrain',
+    methodology: '100 strategies (75 crypto + 11 forex + 14 equity). Connors RSI-2, VIX Spike, MVRV, M2 liquidity, on-chain analytics.',
+    statusNote: {type:'warning', text:'28.6% WR on 70 closed trades. Currently in retraining phase — strategy weights being recalibrated based on forward-test results. Backtested strategies (RSI-2 75% WR, VIX 72% WR) haven\'t translated to live yet. Kept active to continue collecting forward data for model improvement.'},
     activePath: BASE+'alpha_engine/data/active_picks.json', closedPath: BASE+'alpha_engine/data/closed_picks.json',
-    dashboard: PAGES+'alpha/', extra: [{label:'Premium',url:PAGES+'alpha/premium.html'}]
+    dashboard: PAGES+'alpha/',
+    extra: [{label:'Premium',url:PAGES+'alpha/premium.html'}]
   },
   {
-    id: 'kimi', name: 'KIMI Rise of the Claw', badge: 'solid', methodology: '81 algorithms: pairs trading, CCI reversal, calendar effects, elimination engine. Best as consensus aggregator.',
+    id: 'kimi', name: 'KIMI Rise of the Claw', badge: 'solid',
+    methodology: '81 algorithms across crypto, stocks, forex: pairs trading, CCI reversal, calendar effects, Betting Against Beta, momentum factors, carry trade. Elimination engine auto-removes underperformers.',
     activePath: BASE+'KIMI_RISEOFTHECLAW/data/active_picks.json', closedPath: null,
-    dashboard: PAGES+'riseoftheclaw.html', extra: [{label:'Scanner Log',url:PAGES+'riseoftheclaw/scanner-log.html'}]
+    dashboard: PAGES+'riseoftheclaw.html',
+    extra: [{label:'Scanner Log',url:PAGES+'riseoftheclaw/scanner-log.html'}]
   },
   {
-    id: 'crypto_ml_edge', name: 'Crypto ML Edge', badge: 'new', methodology: 'LightGBM binary classifier. 10 models (5 pairs x 2 TF). DSR-gated validation. Isotonic calibration.',
+    id: 'crypto_ml_edge', name: 'ML: Crypto ML Edge', badge: 'new',
+    methodology: 'LightGBM binary classifier. 10 models (5 pairs x 2 TF). DSR-gated validation. Isotonic calibration.',
     activePath: BASE+'crypto_ml_edge/data/active_picks.json', closedPath: null,
-    dashboard: PAGES+'edge/', extra: []
+    dashboard: PAGES+'edge/',
+    extra: []
   },
   {
-    id: 'ml_bg_a', name: 'ML Battleground A', badge: 'fix', methodology: 'EMA stack + Connors RSI-2 + Volume climax. Bootstrap confidence scoring. PANIC_SELL logic (needs fix).',
+    id: 'claude_gainer', name: 'ML: Claude Gainer Tracker', badge: 'solid',
+    methodology: 'XGBoost + LightGBM + RF ensemble. Reverse-engineers daily top gainer patterns from 5yr data. TP1=+5%, TP2=+10%, SL=-5%.',
+    activePath: BASE+'claude_gainer_ml/tracker/claude_live_picks.json', closedPath: null,
+    dashboard: 'https://findtorontoevents.ca/updates/antigravity-ml-gainer.html',
+    extra: [{label:'Winners',url:'https://findtorontoevents.ca/findcryptopairs/winners.html'}]
+  },
+  {
+    id: 'ml_bg_a', name: 'ML: Battleground A', badge: 'fail',
+    methodology: 'EMA stack + Connors RSI-2 + Volume climax. Bootstrap confidence scoring.',
+    statusNote: {type:'warning', text:'0% WR across 15 closed trades. PANIC_SELL logic triggers exits too early in fear regimes. Short bias in extreme fear (F&G=11) causes repeated losses as market bounces. Needs fundamental redesign of exit logic before reactivation.'},
     activePath: BASE+'ml_battleground/system_a_filter/data/active_picks.json', closedPath: BASE+'ml_battleground/system_a_filter/data/closed_picks.json',
-    dashboard: PAGES+'battleground/a/', extra: [{label:'Arena',url:PAGES+'battleground/'}]
+    dashboard: PAGES+'battleground/a/',
+    extra: [{label:'Arena',url:PAGES+'battleground/'}]
   },
   {
-    id: 'ml_bg_b', name: 'ML Battleground B', badge: 'fix', methodology: 'Regime-aware adaptive. HMM regime detection + ATR stops. Sell-the-rally pattern.',
+    id: 'ml_bg_b', name: 'ML: Battleground B', badge: 'fix',
+    methodology: 'Regime-aware adaptive. HMM regime detection + ATR stops. Sell-the-rally pattern.',
     activePath: BASE+'ml_battleground/system_b_regime/data/active_picks.json', closedPath: BASE+'ml_battleground/system_b_regime/data/closed_picks.json',
-    dashboard: PAGES+'battleground/b/', extra: []
+    dashboard: PAGES+'battleground/b/',
+    extra: []
   },
   {
-    id: 'ml_bg_c', name: 'ML Battleground C', badge: 'fail', methodology: 'GRU-Attention neural net. High confidence (0.84-0.93) but 0% forward WR. Overfitting confirmed.',
+    id: 'ml_bg_c', name: 'ML: Battleground C', badge: 'fail',
+    methodology: 'GRU-Attention neural net. High ML confidence (0.84-0.93) but 0% forward WR. Overfitting confirmed.',
+    statusNote: {type:'warning', text:'0% WR. Highest ML confidence scores in fleet yet worst performance — classic overfitting. Model memorized training data patterns that don\'t generalize. Disabled from Discord notifications.'},
     activePath: BASE+'ml_battleground/system_c_deeplearn/data/active_picks.json', closedPath: BASE+'ml_battleground/system_c_deeplearn/data/closed_picks.json',
-    dashboard: PAGES+'battleground/c/', extra: []
+    dashboard: PAGES+'battleground/c/',
+    extra: []
   },
   {
-    id: 'signal_engine', name: 'Signal Engine', badge: 'dormant', methodology: 'Crypto signal generator with validation pipeline.',
+    id: 'signal_engine', name: 'Signal Engine', badge: 'dormant',
+    methodology: 'Crypto signal generator with validation pipeline.',
     activePath: BASE+'crypto_signal_engine/data/active_picks.json', closedPath: null,
     dashboard: PAGES+'signal-engine/', extra: []
   },
   {
-    id: 'breakout_a', name: 'Breakout Arena A', badge: 'dormant', methodology: 'Support/Resistance breakout detection.',
+    id: 'breakout_a', name: 'ML: Breakout Arena A', badge: 'dormant',
+    methodology: 'Support/Resistance breakout detection.',
     activePath: BASE+'breakout_arena/approach_a_sr_breakout/data/active_picks.json', closedPath: BASE+'breakout_arena/approach_a_sr_breakout/data/closed_picks.json',
     dashboard: PAGES+'arena/', extra: []
   },
   {
-    id: 'breakout_b', name: 'Breakout Arena B', badge: 'dormant', methodology: 'ML-based breakout detection.',
+    id: 'breakout_b', name: 'ML: Breakout Arena B', badge: 'dormant',
+    methodology: 'ML-based breakout detection.',
     activePath: BASE+'breakout_arena/approach_b_ml_breakout/data/active_picks.json', closedPath: BASE+'breakout_arena/approach_b_ml_breakout/data/closed_picks.json',
     dashboard: PAGES+'arena/', extra: []
   },
   {
-    id: 'breakout_c', name: 'Breakout Arena C', badge: 'dormant', methodology: 'Spike reversal detection. Momentum continuation archetype scoring.',
+    id: 'breakout_c', name: 'ML: Breakout Arena C', badge: 'dormant',
+    methodology: 'Spike reversal detection. Momentum continuation archetype scoring.',
     activePath: BASE+'breakout_arena/approach_c_spike_reverse/data/active_picks.json', closedPath: BASE+'breakout_arena/approach_c_spike_reverse/data/closed_picks.json',
     dashboard: PAGES+'arena/', extra: []
   },
@@ -171,23 +218,50 @@ function getDir(p){
   return d;
 }
 
-function getConf(p){
-  let c=p.confidence||p.signalProbability||0;
-  if(c>1) c=c/100;
-  return c;
+function getEntryDate(p){
+  const raw = p.entryDate || p.timestamp_est || p.timestamp || p.entry_time || p.created_at || null;
+  if(!raw) return null;
+  try {
+    const d = new Date(raw);
+    if(isNaN(d.getTime())) return raw; // return raw string if can't parse
+    // Format: Feb 25, 11:43 AM
+    const mo = d.toLocaleString('en-US',{month:'short'});
+    const day = d.getDate();
+    const h = d.getHours();
+    const m = String(d.getMinutes()).padStart(2,'0');
+    const ampm = h>=12?'PM':'AM';
+    const h12 = h%12||12;
+    return `${mo} ${day}, ${h12}:${m} ${ampm}`;
+  } catch(e) { return raw; }
 }
 
-function getPnl(p){
-  if(p.realized_pnl_pct!==undefined) return p.realized_pnl_pct;
-  if(p.unrealized_pnl_pct!==undefined) return p.unrealized_pnl_pct;
-  if(p.pnl_pct!==undefined) return p.pnl_pct;
-  if(p.current_price && p.entry_price){
-    const dir=getDir(p);
-    const entry=p.entry_price, cur=p.current_price;
-    if(dir==='LONG') return ((cur-entry)/entry*100);
-    if(dir==='SHORT') return ((entry-cur)/entry*100);
+function getPnlInfo(p){
+  // Returns {value, type: 'realized'|'unrealized'|'calculated'}
+  if(p.realized_pnl_pct !== undefined && isClosed(p)){
+    return {value: p.realized_pnl_pct, type: 'realized'};
   }
-  return null;
+  if(p.unrealized_pnl_pct !== undefined){
+    return {value: p.unrealized_pnl_pct, type: isClosed(p) ? 'realized' : 'unrealized'};
+  }
+  if(p.pnl_pct !== undefined){
+    return {value: p.pnl_pct, type: isClosed(p) ? 'realized' : 'unrealized'};
+  }
+  // Calculate from prices
+  const entry = p.entry_price || p.entryPrice || 0;
+  const cur = p.current_price || p.currentPrice || 0;
+  if(entry && cur){
+    const dir = getDir(p);
+    let pnl;
+    if(dir==='LONG') pnl = ((cur-entry)/entry*100);
+    else if(dir==='SHORT') pnl = ((entry-cur)/entry*100);
+    else pnl = ((cur-entry)/entry*100);
+    return {value: pnl, type: isClosed(p) ? 'realized' : 'unrealized'};
+  }
+  return {value: null, type: 'unknown'};
+}
+
+function getAlgoName(p){
+  return p.algorithmName || p.algorithm || p.strategy_name || p.strategy || '';
 }
 
 function isWin(p){
@@ -201,7 +275,7 @@ function isWin(p){
 
 function isClosed(p){
   const s=(p.status||'').toUpperCase();
-  return s.includes('WIN')||s.includes('LOSS')||s.includes('CLOSED')||s.includes('STOPPED')||p.exit_price!==undefined;
+  return s.includes('WIN')||s.includes('LOSS')||s.includes('CLOSED')||s.includes('STOPPED')||p.exit_price!==undefined||p.exit_reason!==undefined;
 }
 
 async function fetchJSON(url){
@@ -219,119 +293,198 @@ function fmtPrice(v){
   return v.toPrecision(4);
 }
 
-function renderPick(p){
-  const sym=normSym(p.symbol);
-  const dir=getDir(p);
-  const pnl=getPnl(p);
-  const entry=p.entry_price||p.entryPrice||0;
-  const tp=p.take_profit||p.tp_price||p.targetPrice||0;
-  const sl=p.stop_loss||p.sl_price||p.stopPrice||0;
-  const closed=isClosed(p);
+function renderPick(p, showAlgo){
+  const sym = normSym(p.symbol);
+  const dir = getDir(p);
+  const pnlInfo = getPnlInfo(p);
+  const entry = p.entry_price || p.entryPrice || 0;
+  const tp = p.take_profit || p.tp_price || p.targetPrice || 0;
+  const sl = p.stop_loss || p.sl_price || p.stopPrice || 0;
+  const closed = isClosed(p);
+  const entryDate = getEntryDate(p);
+  const algo = showAlgo ? getAlgoName(p) : '';
+
+  const pnlVal = pnlInfo.value;
+  const pnlLabel = pnlInfo.type === 'realized' ? 'Realized' : pnlInfo.type === 'unrealized' ? 'Unrealized' : '';
+  const pnlColor = pnlVal > 0 ? 'green' : pnlVal < 0 ? 'red' : '';
 
   return `<div class="pick-row">
-    <span class="pick-sym">${sym}</span>
+    <span class="pick-sym">${sym}${closed?' *':''}</span>
     <span class="pick-dir ${dir.toLowerCase()}">${dir}</span>
-    <span class="pick-prices">E:${fmtPrice(entry)} TP:${fmtPrice(tp)} SL:${fmtPrice(sl)}</span>
-    <span class="pick-pnl ${pnl>0?'green':pnl<0?'red':''}">${pnl!==null?(pnl>0?'+':'')+pnl.toFixed(2)+'%':'--'}${closed?' *':''}</span>
+    <span class="pick-meta">
+      ${algo ? '<span class="algo">'+algo+'</span><br>' : ''}
+      <span class="prices">E:${fmtPrice(entry)} TP:${fmtPrice(tp)} SL:${fmtPrice(sl)}</span>
+    </span>
+    <span class="pick-date">${entryDate||'--'}</span>
+    <span class="pick-pnl ${pnlColor}">${pnlVal!==null?(pnlVal>0?'+':'')+pnlVal.toFixed(2)+'%':'--'}<span class="pnl-type">${pnlLabel}</span></span>
   </div>`;
 }
 
 function renderSystemCard(sys, activeData, closedData){
-  const activePicks=extractPicks(activeData);
-  const closedPicks=closedData?extractPicks(closedData):[];
+  const activePicks = extractPicks(activeData);
+  const closedPicks = closedData ? extractPicks(closedData) : [];
 
   // Separate active vs closed from active_picks file (some systems mix them)
-  const trueActive=activePicks.filter(p=>!isClosed(p));
-  const closedInActive=activePicks.filter(p=>isClosed(p));
-  const allClosed=[...closedPicks,...closedInActive];
+  const trueActive = activePicks.filter(p=>!isClosed(p));
+  const closedInActive = activePicks.filter(p=>isClosed(p));
+  const allClosed = [...closedPicks, ...closedInActive];
 
-  const wins=allClosed.filter(p=>isWin(p)===true).length;
-  const losses=allClosed.filter(p=>isWin(p)===false).length;
-  const totalClosed=wins+losses;
-  const wr=totalClosed>0?(wins/totalClosed*100):null;
-  const totalPnl=allClosed.reduce((s,p)=>{const v=p.realized_pnl_pct;return v!==undefined?s+v:s},0);
+  const wins = allClosed.filter(p=>isWin(p)===true).length;
+  const losses = allClosed.filter(p=>isWin(p)===false).length;
+  const totalClosed = wins + losses;
+  const wr = totalClosed > 0 ? (wins/totalClosed*100) : null;
 
-  const badgeClass={'best':'badge-best','new':'badge-new','fix':'badge-fix','fail':'badge-fail','dormant':'badge-dormant','solid':'badge-solid'}[sys.badge]||'';
-  const badgeText={'best':'BEST','new':'NEW','fix':'NEEDS FIX','fail':'FAILED','dormant':'DORMANT','solid':'SOLID'}[sys.badge]||'';
+  // Separate realized and unrealized P/L
+  const realizedPnl = allClosed.reduce((s,p) => {
+    const v = p.realized_pnl_pct || p.unrealized_pnl_pct || p.pnl_pct;
+    return v !== undefined ? s + v : s;
+  }, 0);
 
-  // Latest picks to show (up to 6)
-  const showPicks=[...trueActive.slice(0,4),...allClosed.slice(-2)];
+  const unrealizedPnl = trueActive.reduce((s,p) => {
+    const info = getPnlInfo(p);
+    return info.value !== null ? s + info.value : s;
+  }, 0);
 
-  let html=`<div class="sys-card" id="card-${sys.id}">
+  const badgeMap = {
+    best: ['badge-best','TOP PERFORMER'],
+    new: ['badge-new','NEW'],
+    fix: ['badge-fix','NEEDS FIX'],
+    fail: ['badge-fail','FAILING'],
+    dormant: ['badge-dormant','DORMANT'],
+    solid: ['badge-solid','SOLID'],
+    retrain: ['badge-retrain','RETRAINING']
+  };
+  const [badgeClass, badgeText] = badgeMap[sys.badge] || ['',''];
+
+  // Determine if we should show algo name (KIMI has many algorithms)
+  const showAlgo = sys.id === 'kimi' || sys.id === 'claws_of_doom' || sys.id === 'alpha_engine';
+
+  // Show first 5 picks, then expandable
+  const INITIAL_SHOW = 5;
+
+  let html = `<div class="sys-card" id="card-${sys.id}">
     <div class="sys-header">
       <div class="sys-name">${sys.name} <span class="sys-badge ${badgeClass}">${badgeText}</span></div>
     </div>
     <div class="sys-stats">
       <div class="sys-stat"><div class="sl">Win Rate</div><div class="sv ${wr!==null?(wr>=60?'green':wr>=40?'yellow':'red'):''}">${wr!==null?wr.toFixed(0)+'%':'--'}</div></div>
-      <div class="sys-stat"><div class="sl">Active</div><div class="sv blue">${trueActive.length}</div></div>
-      <div class="sys-stat"><div class="sl">Closed</div><div class="sv">${totalClosed||allClosed.length||'--'}</div></div>
-      <div class="sys-stat"><div class="sl">Total P&L</div><div class="sv ${totalPnl>0?'green':totalPnl<0?'red':''}">${totalClosed>0?(totalPnl>0?'+':'')+totalPnl.toFixed(1)+'%':'--'}</div></div>
+      <div class="sys-stat"><div class="sl">Active Picks</div><div class="sv blue">${trueActive.length}</div></div>
+      <div class="sys-stat"><div class="sl">Closed Trades</div><div class="sv">${totalClosed||'--'}</div></div>
+      <div class="sys-stat"><div class="sl">Realized P/L</div><div class="sv ${realizedPnl>0?'green':realizedPnl<0?'red':''}">${totalClosed>0?(realizedPnl>0?'+':'')+realizedPnl.toFixed(1)+'%':'--'}</div></div>
+      <div class="sys-stat"><div class="sl">Unrealized P/L</div><div class="sv ${unrealizedPnl>0?'green':unrealizedPnl<0?'red':''}">${trueActive.length>0?(unrealizedPnl>0?'+':'')+unrealizedPnl.toFixed(1)+'%':'--'}</div></div>
     </div>
-    <div style="padding:6px 12px;font-size:.7rem;color:#666;border-bottom:1px solid #1e1e3a">${sys.methodology}</div>
-    <div class="sys-picks">`;
+    <div class="sys-note">${sys.methodology}</div>`;
 
-  if(showPicks.length===0){
-    html+=`<div class="no-picks">No picks available</div>`;
-  } else {
-    showPicks.forEach(p=>{html+=renderPick(p)});
-    if(trueActive.length>4) html+=`<div class="no-picks">...and ${trueActive.length-4} more active picks</div>`;
+  // Status note (explanations for underperformers)
+  if(sys.statusNote){
+    html += `<div class="sys-note ${sys.statusNote.type}">${sys.statusNote.text}</div>`;
   }
 
-  html+=`</div><div class="sys-footer">
-    <a href="${sys.dashboard}" target="_blank">Dashboard</a>`;
-  if(sys.extra) sys.extra.forEach(e=>{html+=`<a href="${e.url}" target="_blank">${e.label}</a>`});
-  html+=`</div></div>`;
+  html += `<div class="sys-picks">`;
 
-  return {html, activeCount:trueActive.length, closedCount:totalClosed||allClosed.length, wr, totalPnl, wins};
+  // Active picks section
+  if(trueActive.length > 0){
+    html += `<div class="pick-section-label">Active Picks (Unrealized P/L)</div>`;
+    const visibleActive = trueActive.slice(0, INITIAL_SHOW);
+    const hiddenActive = trueActive.slice(INITIAL_SHOW);
+    visibleActive.forEach(p => { html += renderPick(p, showAlgo); });
+    if(hiddenActive.length > 0){
+      const expandId = 'expand-active-'+sys.id;
+      html += `<div id="${expandId}" style="display:none">`;
+      hiddenActive.forEach(p => { html += renderPick(p, showAlgo); });
+      html += `</div>`;
+      html += `<button class="expand-btn" onclick="toggleExpand('${expandId}',this)">Show ${hiddenActive.length} more active picks</button>`;
+    }
+  }
+
+  // Closed picks section (show last few)
+  if(allClosed.length > 0){
+    html += `<div class="pick-section-label" style="margin-top:8px">Recent Closed Trades (Realized P/L) — ${wins}W / ${losses}L</div>`;
+    const recentClosed = allClosed.slice(-INITIAL_SHOW).reverse();
+    const olderClosed = allClosed.slice(0, Math.max(0, allClosed.length - INITIAL_SHOW)).reverse();
+    recentClosed.forEach(p => { html += renderPick(p, showAlgo); });
+    if(olderClosed.length > 0){
+      const expandId = 'expand-closed-'+sys.id;
+      html += `<div id="${expandId}" style="display:none">`;
+      olderClosed.forEach(p => { html += renderPick(p, showAlgo); });
+      html += `</div>`;
+      html += `<button class="expand-btn" onclick="toggleExpand('${expandId}',this)">Show ${olderClosed.length} more closed trades</button>`;
+    }
+  }
+
+  if(trueActive.length === 0 && allClosed.length === 0){
+    html += `<div class="no-picks">No picks available</div>`;
+  }
+
+  html += `</div><div class="sys-footer">
+    <a href="${sys.dashboard}" target="_blank">Dashboard</a>`;
+  if(sys.extra) sys.extra.forEach(e => { html += `<a href="${e.url}" target="_blank">${e.label}</a>`; });
+  html += `</div></div>`;
+
+  return {html, activeCount:trueActive.length, closedCount:totalClosed||allClosed.length, wr, realizedPnl, unrealizedPnl, wins};
+}
+
+function toggleExpand(id, btn){
+  const el = document.getElementById(id);
+  if(el.style.display === 'none'){
+    el.style.display = 'block';
+    btn.textContent = 'Collapse';
+  } else {
+    el.style.display = 'none';
+    btn.textContent = btn.textContent; // will be reset on next render
+    location.reload(); // simplest way to reset
+  }
 }
 
 async function loadAll(){
   // Fetch F&G and BTC price
-  const [fngData,btcData]=await Promise.all([
+  const [fngData, btcData] = await Promise.all([
     fetchJSON('https://api.alternative.me/fng/?limit=1'),
     fetchJSON('https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT'),
   ]);
   if(fngData){
-    const v=fngData.data[0].value;
-    const el=document.getElementById('fng');
-    el.textContent=v+' ('+fngData.data[0].value_classification+')';
-    el.className='value '+(v<=25?'red':v<=45?'yellow':'green');
+    const v = fngData.data[0].value;
+    const el = document.getElementById('fng');
+    el.textContent = v+' ('+fngData.data[0].value_classification+')';
+    el.className = 'value '+(v<=25?'red':v<=45?'yellow':'green');
   }
-  if(btcData) document.getElementById('btcPrice').textContent='$'+parseFloat(btcData.price).toLocaleString(undefined,{maximumFractionDigits:0});
+  if(btcData) document.getElementById('btcPrice').textContent = '$'+parseFloat(btcData.price).toLocaleString(undefined,{maximumFractionDigits:0});
 
   // Fetch all system data in parallel
-  const promises=SYSTEMS.map(async sys=>{
-    const [active,closed]=await Promise.all([
+  const promises = SYSTEMS.map(async sys => {
+    const [active, closed] = await Promise.all([
       fetchJSON(sys.activePath),
-      sys.closedPath?fetchJSON(sys.closedPath):null
+      sys.closedPath ? fetchJSON(sys.closedPath) : null
     ]);
-    return {sys,active,closed};
+    return {sys, active, closed};
   });
 
-  const results=await Promise.all(promises);
+  const results = await Promise.all(promises);
 
   let activeGrid='', dormantGrid='';
-  let totalActive=0, totalClosed=0, bestWR=0, bestWRName='';
+  let totalActive=0, totalClosed=0, bestWR=0, bestWRName='', activeSysCount=0;
 
-  results.forEach(({sys,active,closed})=>{
-    const r=renderSystemCard(sys,active,closed);
-    totalActive+=r.activeCount;
-    totalClosed+=r.closedCount;
-    if(r.wr!==null && r.wr>bestWR){bestWR=r.wr;bestWRName=sys.name}
+  results.forEach(({sys, active, closed}) => {
+    const r = renderSystemCard(sys, active, closed);
+    totalActive += r.activeCount;
+    totalClosed += r.closedCount;
+    if(r.wr !== null && r.wr > bestWR){ bestWR = r.wr; bestWRName = sys.name; }
 
-    if(sys.badge==='dormant'||(r.activeCount===0 && r.closedCount===0)){
-      dormantGrid+=r.html;
+    if(sys.badge === 'dormant' || (r.activeCount === 0 && r.closedCount === 0)){
+      dormantGrid += r.html;
     } else {
-      activeGrid+=r.html;
+      activeGrid += r.html;
+      activeSysCount++;
     }
   });
 
-  document.getElementById('systemsGrid').innerHTML=activeGrid||'<div class="loading">No active systems found</div>';
-  document.getElementById('dormantGrid').innerHTML=dormantGrid||'<div class="loading">None</div>';
-  document.getElementById('totalActive').textContent=totalActive;
-  document.getElementById('totalClosed').textContent=totalClosed;
-  document.getElementById('bestWR').textContent=bestWR>0?bestWR.toFixed(0)+'% ('+bestWRName+')':'--';
-  document.getElementById('lastUpdate').textContent='Last refreshed: '+new Date().toLocaleString()+' | Auto-refresh: manual';
+  document.getElementById('systemsGrid').innerHTML = activeGrid || '<div class="loading">No active systems found</div>';
+  document.getElementById('dormantGrid').innerHTML = dormantGrid || '<div class="loading">None</div>';
+  document.getElementById('totalSys').textContent = activeSysCount;
+  document.getElementById('totalActive').textContent = totalActive;
+  document.getElementById('totalClosed').textContent = totalClosed;
+  document.getElementById('bestWR').textContent = bestWR > 0 ? bestWR.toFixed(0)+'% ('+bestWRName+')' : '--';
+  document.getElementById('lastUpdate').textContent = 'Last refreshed: '+new Date().toLocaleString()+' | Data updates every 5-30 min via GitHub Actions';
 }
 
 loadAll();

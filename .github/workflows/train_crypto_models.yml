@@ -89,8 +89,8 @@ jobs:
 
     - name: Send training completion to Discord
       if: always()
-      env:
-        DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      # env:
+        # DISABLED: noisy/underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
       run: |
         python3 << 'PYEOF'
         import json, os, requests, glob

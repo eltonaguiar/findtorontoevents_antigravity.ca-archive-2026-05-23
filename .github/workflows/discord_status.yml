@@ -20,6 +20,6 @@ jobs:
       run: pip install requests
 
     - name: Generate and post Discord status with picks
-      env:
-        DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      # env:
+        # DISABLED: noisy/underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
       run: python ml_crypto_predictor/enhanced_models/discord_status.py

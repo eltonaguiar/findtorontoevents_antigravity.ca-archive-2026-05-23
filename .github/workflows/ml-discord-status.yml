@@ -24,8 +24,8 @@ jobs:
         run: pip install requests
 
       - name: Send ML status to Discord
-        env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        # env:
+          # DISABLED: noisy/underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
           echo "Sending ML Crypto Predictor v4.1_CLAUDE CODE VS CODE hourly status..."
           python -m ml_crypto_predictor.enhanced_models.discord_status

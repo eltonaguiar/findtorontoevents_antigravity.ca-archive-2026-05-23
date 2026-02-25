@@ -110,13 +110,14 @@ def send_status(
             lines.append(f"`{p['symbol']:12s}` {status} {icon}{pnl:.2f}%")
         fields.append({"name": "Just Resolved", "value": "\n".join(lines)})
 
-    # Top gainers
+    # Top gainers — ML-predicted next-24h returns (informational, not traded)
     if top_gainers:
         tg_lines = [
             f"`{g['symbol']:12s}` {g['predicted_return_pct']:+.1f}%"
             for g in top_gainers[:5]
         ]
-        fields.append({"name": "Top Gainers (24h pred)", "value": "\n".join(tg_lines)})
+        tg_lines.append("_ML prediction only — not auto-traded_")
+        fields.append({"name": "Top Gainers (24h ML Forecast)", "value": "\n".join(tg_lines)})
 
     embed = {
         "title": title,
