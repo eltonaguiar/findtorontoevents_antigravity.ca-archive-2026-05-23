@@ -2266,6 +2266,15 @@ def swing_failure_pattern(data: dict[str, pd.DataFrame]) -> list[dict]:
 
 def break_of_structure(data: dict[str, pd.DataFrame]) -> list[dict]:
     """ICT Break of Structure: price breaks prior swing high/low with momentum."""
+    # REGIME GATE: Disable BOS in extreme fear
+    try:
+        import requests as _req
+        _fng = int(_req.get("https://api.alternative.me/fng/", timeout=5).json()["data"][0]["value"])
+    except Exception:
+        _fng = 50
+    if _fng < 20:
+        return []
+
     signals = []
     for symbol in CRYPTO_SYMBOLS:
         df = data.get(symbol)
@@ -2306,7 +2315,7 @@ def break_of_structure(data: dict[str, pd.DataFrame]) -> list[dict]:
 
             # BULLISH BOS: price breaks above last swing high with volume
             if current > last_swing_high and prev_close <= last_swing_high:
-                if vol_r < 1.2:
+                if vol_r < 2.0:  # Raised from 1.2 (TJR requires 2x minimum on BOS)
                     continue  # Need volume confirmation
                 if rsi_val > 80:
                     continue

@@ -654,6 +654,13 @@ def community_penny_volume_surge(data: dict[str, pd.DataFrame],
 def community_ict_fvg_selective(data: dict[str, pd.DataFrame],
                                context: Optional[dict] = None) -> list[dict]:
     """FVG entry ONLY if: price in discount (below 50% of recent range), ADX > 20, RSI < 45. TP 2x ATR, SL below FVG low."""
+    # REGIME GATE: Disable ICT/SMC in extreme fear (F&G < 20).
+    # These strategies assume normal market structure; panic destroys structure.
+    # TJR Trades analysis: 70% WR requires normal volatility + structure.
+    fng = (context or {}).get("fear_greed", 50)
+    if fng < 20:
+        return []  # Sit out during extreme fear
+
     symbols = list(CRYPTO_SYMBOLS) + list(FOREX_SYMBOLS)
     signals = []
     for symbol in symbols:
@@ -683,12 +690,21 @@ def community_ict_fvg_selective(data: dict[str, pd.DataFrame],
         for _, gap in bullish.tail(3).iterrows():
             gap_high = gap["gap_high"]
             gap_low = gap["gap_low"]
+            # FVG Quality Filter (TJR-style): skip young/tiny FVGs
+            gap_age = len(df) - int(gap.name) if hasattr(gap, 'name') else 0
+            if gap_age < 5:
+                continue  # FVG must be at least 5 bars old
+            gap_size_pct = (gap_high - gap_low) / current if current > 0 else 0
+            if gap_size_pct < 0.005:
+                continue  # FVG too small (noise)
             if not (gap_low * 0.98 <= current <= gap_high * 1.02):
                 continue
             if close.iloc[-1] <= close.iloc[-2]:
                 continue
             atr_val = float(atr(high, low, close, 14).iloc[-1])
-            tp = current + 2.0 * atr_val
+            # Scale-out TP (TJR-style: 1:3 R:R instead of ~1:1.4)
+            risk = current - gap_low * 0.97
+            tp = current + 3.0 * risk if risk > 0 else current + 2.0 * atr_val
             sl = gap_low * 0.97
             rr = (tp - current) / (current - sl) if current > sl else 0
             if rr < 1.0:

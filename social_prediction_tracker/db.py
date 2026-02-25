@@ -1,0 +1,147 @@
+"""SQLite database for the Social Media Prediction Competition."""
+import sqlite3
+import json
+from pathlib import Path
+from datetime import datetime, timezone
+
+DB_PATH = Path(__file__).parent / "data" / "predictions.db"
+
+
+def get_db() -> sqlite3.Connection:
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(DB_PATH))
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    _create_tables(conn)
+    return conn
+
+
+def _create_tables(conn: sqlite3.Connection) -> None:
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS predictions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            predictor_id TEXT NOT NULL,
+            platform TEXT NOT NULL,
+            symbol TEXT NOT NULL,
+            direction TEXT NOT NULL,
+            entry_price REAL,
+            take_profit REAL,
+            stop_loss REAL,
+            sentiment_score REAL,
+            source_url TEXT,
+            source_text TEXT,
+            scraped_at TEXT NOT NULL,
+            status TEXT DEFAULT 'ACTIVE',
+            outcome_pnl_pct REAL,
+            resolved_at TEXT,
+            resolution_price REAL
+        );
+        CREATE TABLE IF NOT EXISTS predictors (
+            predictor_id TEXT PRIMARY KEY,
+            platform TEXT NOT NULL,
+            display_name TEXT DEFAULT '',
+            profile_url TEXT,
+            total_predictions INTEGER DEFAULT 0,
+            wins INTEGER DEFAULT 0,
+            losses INTEGER DEFAULT 0,
+            win_rate REAL DEFAULT 0.0,
+            avg_pnl_pct REAL DEFAULT 0.0,
+            best_pick_pnl REAL,
+            worst_pick_pnl REAL,
+            sharpe REAL DEFAULT 0.0,
+            first_seen TEXT,
+            last_active TEXT,
+            tier TEXT DEFAULT 'UNRANKED'
+        );
+        CREATE TABLE IF NOT EXISTS scrape_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            platform TEXT,
+            scraped_at TEXT,
+            posts_found INTEGER DEFAULT 0,
+            predictions_extracted INTEGER DEFAULT 0,
+            errors TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_pred_symbol ON predictions(symbol);
+        CREATE INDEX IF NOT EXISTS idx_pred_status ON predictions(status);
+        CREATE INDEX IF NOT EXISTS idx_pred_predictor ON predictions(predictor_id);
+    """)
+    conn.commit()
+
+
+def insert_prediction(conn: sqlite3.Connection, pred: dict) -> int:
+    if pred.get("source_url"):
+        existing = conn.execute(
+            "SELECT id FROM predictions WHERE source_url = ?",
+            (pred["source_url"],)
+        ).fetchone()
+        if existing:
+            return existing["id"]
+    cur = conn.execute("""
+        INSERT INTO predictions
+            (predictor_id, platform, symbol, direction, entry_price,
+             take_profit, stop_loss, sentiment_score, source_url,
+             source_text, scraped_at, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE')
+    """, (
+        pred["predictor_id"], pred["platform"], pred["symbol"],
+        pred["direction"], pred.get("entry_price"),
+        pred.get("take_profit"), pred.get("stop_loss"),
+        pred.get("sentiment_score"), pred.get("source_url"),
+        pred.get("source_text"),
+        pred.get("scraped_at", datetime.now(timezone.utc).isoformat()),
+    ))
+    conn.commit()
+    _upsert_predictor(conn, pred)
+    return cur.lastrowid
+
+
+def _upsert_predictor(conn: sqlite3.Connection, pred: dict) -> None:
+    now = datetime.now(timezone.utc).isoformat()
+    conn.execute("""
+        INSERT INTO predictors (predictor_id, platform, display_name, first_seen, last_active, total_predictions)
+        VALUES (?, ?, ?, ?, ?, 1)
+        ON CONFLICT(predictor_id) DO UPDATE SET
+            last_active = ?, total_predictions = total_predictions + 1
+    """, (pred["predictor_id"], pred["platform"],
+          pred.get("display_name", pred["predictor_id"]), now, now, now))
+    conn.commit()
+
+
+def resolve_prediction(conn: sqlite3.Connection, pred_id: int,
+                       status: str, exit_price: float, pnl_pct: float) -> None:
+    now = datetime.now(timezone.utc).isoformat()
+    conn.execute("""
+        UPDATE predictions SET status = ?, resolution_price = ?,
+               outcome_pnl_pct = ?, resolved_at = ?
+        WHERE id = ?
+    """, (status, exit_price, pnl_pct, now, pred_id))
+    conn.commit()
+
+
+def get_active_predictions(conn: sqlite3.Connection) -> list[dict]:
+    rows = conn.execute(
+        "SELECT * FROM predictions WHERE status = 'ACTIVE' ORDER BY scraped_at DESC"
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_leaderboard(conn: sqlite3.Connection, min_picks: int = 3) -> list[dict]:
+    rows = conn.execute("""
+        SELECT * FROM predictors WHERE total_predictions >= ?
+        ORDER BY win_rate DESC, total_predictions DESC
+    """, (min_picks,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def export_leaderboard_json(conn: sqlite3.Connection, path: Path) -> None:
+    leaders = get_leaderboard(conn)
+    active = get_active_predictions(conn)
+    data = {
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "leaderboard": leaders,
+        "active_predictions": active[:50],
+        "total_predictions": conn.execute("SELECT COUNT(*) FROM predictions").fetchone()[0],
+        "total_predictors": conn.execute("SELECT COUNT(*) FROM predictors").fetchone()[0],
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2, default=str))
