@@ -20,6 +20,8 @@ import json
 import logging
 import sys
 import time
+
+import requests
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Optional
@@ -41,10 +43,27 @@ CONFIDENCE_THRESHOLD = 0.70  # Synced with config.py ENTRY_THRESHOLD for consist
 MAX_POSITION_PCT = 0.05
 MAX_HOLD_BARS = 10  # Mean reversion = 2-5 day hold, 10 bar max forces fast resolution
 
-# Falling knife protection: reject signals where price is >20% below 200 SMA
-# P0 FIX: Relax to 35% when F&G < 20 (extreme fear = bounce opportunity, not structural decline)
-MAX_BELOW_SMA_PCT = 0.20
-MAX_BELOW_SMA_PCT_RELAXED = 0.35  # Used when F&G < 20 (capitulation dip)
+# Falling knife protection: regime-adaptive threshold
+# Normal: 20% (original). Fear: 35%. Extreme fear: 50% (nearly disabled).
+# Mercury 2 proved extreme fear bounces = #1 edge (8/8 wins, +28.66%).
+_FALLING_KNIFE_NORMAL = 0.20
+_FALLING_KNIFE_FEAR = 0.35
+_FALLING_KNIFE_EXTREME = 0.50
+MAX_BELOW_SMA_PCT = _FALLING_KNIFE_NORMAL  # Static fallback
+
+
+def _get_dynamic_falling_knife_threshold() -> float:
+    """Dynamic threshold based on Fear & Greed regime."""
+    try:
+        resp = requests.get("https://api.alternative.me/fng/", timeout=5)
+        fng = int(resp.json()["data"][0]["value"])
+    except Exception:
+        return _FALLING_KNIFE_NORMAL
+    if fng <= 15:
+        return _FALLING_KNIFE_EXTREME
+    elif fng <= 30:
+        return _FALLING_KNIFE_FEAR
+    return _FALLING_KNIFE_NORMAL
 
 # ─── Strategy imports (deferred to avoid import errors in CI) ────────────────
 
@@ -193,7 +212,8 @@ def _retroactive_falling_knife_sweep(data: dict) -> int:
         except Exception as e:
             logger.warning("Retroactive sweep: failed to fetch %s: %s", sym, e)
 
-    # Sweep: close any pick where entry is >20% below 200 SMA
+    # Sweep: close any pick where entry exceeds dynamic falling knife threshold
+    _dynamic_fk = _get_dynamic_falling_knife_threshold()
     closed_count = 0
     still_active = []
     closed = data.get("closed_picks", [])
@@ -207,11 +227,11 @@ def _retroactive_falling_knife_sweep(data: dict) -> int:
             entry = pick.get("entry_price", 0)
             if entry > 0:
                 pct_below = (sma - entry) / sma
-                if pct_below > MAX_BELOW_SMA_PCT:
+                if pct_below > _dynamic_fk:
                     sym_display = pick.get("symbol_display", pair)
                     logger.info(
-                        "CLOSING %s (retroactive): %.1f%% below 200 SMA ($%.0f) — structural decline",
-                        sym_display, pct_below * 100, sma,
+                        "CLOSING %s (retroactive): %.1f%% below 200 SMA ($%.0f, threshold=%.0f%%) — structural decline",
+                        sym_display, pct_below * 100, sma, _dynamic_fk * 100,
                     )
                     pick["status"] = "closed"
                     pick["result"] = "rejected"
@@ -243,17 +263,15 @@ def normalize_connors_signal(sig: dict) -> Optional[dict]:
     if not entry or confidence < CONFIDENCE_THRESHOLD:
         return None
 
-    # --- Falling knife protection (regime-adaptive) ---
-    # P0 FIX: Relax threshold when F&G < 20 (extreme fear = capitulation bounce, not collapse)
-    fg_index = sig.get("fear_greed_index", 50)
-    threshold = MAX_BELOW_SMA_PCT_RELAXED if fg_index < 20 else MAX_BELOW_SMA_PCT
+    # --- Falling knife protection (regime-adaptive via live F&G API) ---
+    _dynamic_fk = _get_dynamic_falling_knife_threshold()
     sma200 = sig.get("sma200", 0)
     if sma200 and entry > 0 and sig.get("above_200sma") is False:
         pct_below = (sma200 - entry) / sma200
-        if pct_below > threshold:
+        if pct_below > _dynamic_fk:
             logger.info(
-                "REJECTED %s: %.1f%% below 200 SMA (max %.0f%%, F&G=%d) — falling knife protection",
-                symbol, pct_below * 100, threshold * 100, fg_index,
+                "REJECTED %s: %.1f%% below 200 SMA (threshold=%.0f%%) — falling knife protection",
+                symbol, pct_below * 100, _dynamic_fk * 100,
             )
             return None
 
@@ -424,18 +442,15 @@ def normalize_vix_signal(sig: dict) -> Optional[dict]:
     if not entry or confidence < CONFIDENCE_THRESHOLD:
         return None
 
-    # --- Falling knife protection (crypto fear signals, regime-adaptive) ---
-    # P0 FIX: When F&G < 20, relax the threshold — "F&G < 15 preceded recovery" IS valid
-    # in capitulation scenarios (Mercury 2 went 8/8 here). Only block structural bear markets.
-    fg_index = sig.get("fear_greed_index", sig.get("fear_greed", 50))
-    threshold = MAX_BELOW_SMA_PCT_RELAXED if fg_index < 20 else MAX_BELOW_SMA_PCT
+    # --- Falling knife protection (crypto fear signals, regime-adaptive via live F&G API) ---
+    _dynamic_fk = _get_dynamic_falling_knife_threshold()
     sma200 = sig.get("sma200", 0)
     if sma200 and entry > 0:
         pct_below = (sma200 - entry) / sma200
-        if pct_below > threshold:
+        if pct_below > _dynamic_fk:
             logger.info(
-                "REJECTED %s (F&G): %.1f%% below 200 SMA (max %.0f%%, F&G=%d) — structural decline",
-                symbol, pct_below * 100, threshold * 100, fg_index,
+                "REJECTED %s (F&G): %.1f%% below 200 SMA (threshold=%.0f%%) — structural decline",
+                symbol, pct_below * 100, _dynamic_fk * 100,
             )
             return None
 
@@ -511,14 +526,13 @@ def normalize_fib_pullback_signal(sig: dict) -> Optional[dict]:
     if not entry or confidence < CONFIDENCE_THRESHOLD:
         return None
 
-    # Falling knife protection (regime-adaptive)
-    fg_index = sig.get("fear_greed_index", 50)
-    threshold = MAX_BELOW_SMA_PCT_RELAXED if fg_index < 20 else MAX_BELOW_SMA_PCT
+    # Falling knife protection (regime-adaptive via live F&G API)
+    _dynamic_fk = _get_dynamic_falling_knife_threshold()
     sma200 = sig.get("sma200", 0)
     if sma200 and entry > 0:
         pct_below = (sma200 - entry) / sma200
-        if pct_below > threshold:
-            logger.info("REJECTED %s (Fib): %.1f%% below 200 SMA (F&G=%d)", symbol, pct_below * 100, fg_index)
+        if pct_below > _dynamic_fk:
+            logger.info("REJECTED %s (Fib): %.1f%% below 200 SMA (threshold=%.0f%%)", symbol, pct_below * 100, _dynamic_fk * 100)
             return None
 
     tp = sig.get("take_profit", 0)
