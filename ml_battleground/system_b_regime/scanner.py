@@ -127,7 +127,11 @@ def scan():
     # Extreme fear = SELL only (market crashing), extreme greed = BUY only
     fg_direction = None
     fg_confidence_boost = 0.0
-    if fear_greed < 25:
+    if fear_greed < 15:
+        # P0 BOUNCE DETECTOR: F&G < 15 = capitulation bottom 70-80% of historical cases
+        fg_direction = None
+        print(f"  F&G BOUNCE ZONE: F&G={fear_greed} < 15, extreme capitulation — bounce detector active (no forced SELL)")
+    elif fear_greed < 25:
         fg_direction = "SELL"
         print(f"  F&G HARD BLOCK: SELL only (F&G={fear_greed} < 25, extreme fear — no BUYs)")
     elif fear_greed > 85:

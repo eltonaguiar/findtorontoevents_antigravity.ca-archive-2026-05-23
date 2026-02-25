@@ -42,7 +42,9 @@ MAX_POSITION_PCT = 0.05
 MAX_HOLD_BARS = 10  # Mean reversion = 2-5 day hold, 10 bar max forces fast resolution
 
 # Falling knife protection: reject signals where price is >20% below 200 SMA
+# P0 FIX: Relax to 35% when F&G < 20 (extreme fear = bounce opportunity, not structural decline)
 MAX_BELOW_SMA_PCT = 0.20
+MAX_BELOW_SMA_PCT_RELAXED = 0.35  # Used when F&G < 20 (capitulation dip)
 
 # ─── Strategy imports (deferred to avoid import errors in CI) ────────────────
 
@@ -241,15 +243,17 @@ def normalize_connors_signal(sig: dict) -> Optional[dict]:
     if not entry or confidence < CONFIDENCE_THRESHOLD:
         return None
 
-    # --- Falling knife protection ---
-    # Reject if price is >20% below 200 SMA (not a mean reversion dip, it's a collapse)
+    # --- Falling knife protection (regime-adaptive) ---
+    # P0 FIX: Relax threshold when F&G < 20 (extreme fear = capitulation bounce, not collapse)
+    fg_index = sig.get("fear_greed_index", 50)
+    threshold = MAX_BELOW_SMA_PCT_RELAXED if fg_index < 20 else MAX_BELOW_SMA_PCT
     sma200 = sig.get("sma200", 0)
     if sma200 and entry > 0 and sig.get("above_200sma") is False:
         pct_below = (sma200 - entry) / sma200
-        if pct_below > MAX_BELOW_SMA_PCT:
+        if pct_below > threshold:
             logger.info(
-                "REJECTED %s: %.1f%% below 200 SMA (max %.0f%%) — falling knife protection",
-                symbol, pct_below * 100, MAX_BELOW_SMA_PCT * 100,
+                "REJECTED %s: %.1f%% below 200 SMA (max %.0f%%, F&G=%d) — falling knife protection",
+                symbol, pct_below * 100, threshold * 100, fg_index,
             )
             return None
 
@@ -420,18 +424,18 @@ def normalize_vix_signal(sig: dict) -> Optional[dict]:
     if not entry or confidence < CONFIDENCE_THRESHOLD:
         return None
 
-    # --- Falling knife protection (crypto fear signals) ---
-    # Research (SUPERPOWERS_STOPLOSS_ANALYSIS.md): "F&G < 15 preceded recovery"
-    # only applies to dips in bull markets, NOT structural bear markets where
-    # price is 30-50% below 200 SMA.  Apply the same falling knife filter
-    # that protects Connors RSI-2 signals.
+    # --- Falling knife protection (crypto fear signals, regime-adaptive) ---
+    # P0 FIX: When F&G < 20, relax the threshold — "F&G < 15 preceded recovery" IS valid
+    # in capitulation scenarios (Mercury 2 went 8/8 here). Only block structural bear markets.
+    fg_index = sig.get("fear_greed_index", sig.get("fear_greed", 50))
+    threshold = MAX_BELOW_SMA_PCT_RELAXED if fg_index < 20 else MAX_BELOW_SMA_PCT
     sma200 = sig.get("sma200", 0)
     if sma200 and entry > 0:
         pct_below = (sma200 - entry) / sma200
-        if pct_below > MAX_BELOW_SMA_PCT:
+        if pct_below > threshold:
             logger.info(
-                "REJECTED %s (F&G): %.1f%% below 200 SMA — structural decline, not capitulation dip",
-                symbol, pct_below * 100,
+                "REJECTED %s (F&G): %.1f%% below 200 SMA (max %.0f%%, F&G=%d) — structural decline",
+                symbol, pct_below * 100, threshold * 100, fg_index,
             )
             return None
 
@@ -507,12 +511,14 @@ def normalize_fib_pullback_signal(sig: dict) -> Optional[dict]:
     if not entry or confidence < CONFIDENCE_THRESHOLD:
         return None
 
-    # Falling knife protection (should already be filtered by trend, but double-check)
+    # Falling knife protection (regime-adaptive)
+    fg_index = sig.get("fear_greed_index", 50)
+    threshold = MAX_BELOW_SMA_PCT_RELAXED if fg_index < 20 else MAX_BELOW_SMA_PCT
     sma200 = sig.get("sma200", 0)
     if sma200 and entry > 0:
         pct_below = (sma200 - entry) / sma200
-        if pct_below > MAX_BELOW_SMA_PCT:
-            logger.info("REJECTED %s (Fib): %.1f%% below 200 SMA", symbol, pct_below * 100)
+        if pct_below > threshold:
+            logger.info("REJECTED %s (Fib): %.1f%% below 200 SMA (F&G=%d)", symbol, pct_below * 100, fg_index)
             return None
 
     tp = sig.get("take_profit", 0)

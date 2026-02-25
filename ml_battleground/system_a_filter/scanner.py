@@ -123,7 +123,12 @@ def scan():
     # not for intraday/4h swing trades with tight stops.
     fg_direction = None
     fg_confidence_boost = 0.0
-    if fear_greed < 25:
+    if fear_greed < 15:
+        # P0 BOUNCE DETECTOR: F&G < 15 = capitulation bottom 70-80% of historical cases
+        # Mercury 2 went 8/8 buying here. Don't force SELL at bottoms.
+        fg_direction = None  # Allow both directions — let bounce detector in health gate decide
+        print(f"  F&G BOUNCE ZONE: F&G={fear_greed} < 15, extreme capitulation — bounce detector active (no forced SELL)")
+    elif fear_greed < 25:
         fg_direction = "SELL"
         print(f"  F&G HARD BLOCK: SELL only (F&G={fear_greed} < 25, extreme fear — no BUYs)")
     elif fear_greed > 85:

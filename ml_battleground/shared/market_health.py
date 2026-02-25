@@ -152,20 +152,52 @@ def apply_health_gate(
     SAFE: Pass through all signals
     """
     if health == MarketHealth.PANIC:
-        # In PANIC: allow SELL signals with moderate+ confidence (profit from crash)
-        # ML model hasn't learned SHORT patterns yet, so use strategy confidence as fallback
-        # Once ML trains on SHORT data, can raise threshold back
-        panic_sells = []
+        # BOUNCE DETECTOR (P0 fix — Mercury/Grok/Perplexity all agree):
+        # When F&G <= 15 AND deep drawdown, extreme fear = LOCAL BOTTOM in 70-80%
+        # of historical cases. Shorts here get wrecked by dead-cat bounce.
+        # Evidence: Mercury 2 went 8/8 wins buying F&G=11 dips.
+        # ML Battleground lost -1.95% avg by shorting the exact same conditions.
+        #
+        # New logic:
+        #   - If F&G <= 15 AND 7d drawdown > 10%: SKIP shorts, allow high-conf BUYs
+        #   - Otherwise: allow reduced-size SELLs (original behavior)
+        fg = 50
+        btc_7d_change = 0
         for sig in signals:
-            ml_score = sig.get("ml_score", 0)
-            strat_conf = sig.get("confidence", 0)
-            conf = max(ml_score, strat_conf)  # Use whichever is higher
-            if sig.get("signal_type") == "SELL" and conf >= 0.50:
-                sig["position_size_pct"] = sig.get("position_size_pct", 2.0) * 0.25  # 25% size
-                sig["health_adjusted"] = True
-                sig["panic_sell"] = True
-                panic_sells.append(sig)
-        return panic_sells
+            if "fear_greed" in sig:
+                fg = sig["fear_greed"]
+            if "btc_7d_change" in sig:
+                btc_7d_change = sig["btc_7d_change"]
+
+        is_bounce_setup = fg <= 15 and abs(btc_7d_change) > 10
+
+        if is_bounce_setup:
+            # SKIP shorts — this is a capitulation bounce setup
+            bounce_buys = []
+            for sig in signals:
+                ml_score = sig.get("ml_score", 0)
+                strat_conf = sig.get("confidence", 0)
+                conf = max(ml_score, strat_conf)
+                if sig.get("signal_type") == "BUY" and conf >= 0.60:
+                    sig["position_size_pct"] = sig.get("position_size_pct", 2.0) * 0.25
+                    sig["health_adjusted"] = True
+                    sig["bounce_buy"] = True
+                    sig["reason_override"] = f"Bounce detector: F&G={fg}, 7d DD={abs(btc_7d_change):.1f}%"
+                    bounce_buys.append(sig)
+            return bounce_buys
+        else:
+            # Original PANIC behavior: reduced-size SELLs only
+            panic_sells = []
+            for sig in signals:
+                ml_score = sig.get("ml_score", 0)
+                strat_conf = sig.get("confidence", 0)
+                conf = max(ml_score, strat_conf)
+                if sig.get("signal_type") == "SELL" and conf >= 0.50:
+                    sig["position_size_pct"] = sig.get("position_size_pct", 2.0) * 0.25
+                    sig["health_adjusted"] = True
+                    sig["panic_sell"] = True
+                    panic_sells.append(sig)
+            return panic_sells
 
     if health == MarketHealth.SAFE:
         return signals

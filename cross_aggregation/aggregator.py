@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""
+Cross-System Signal Aggregator
+===============================
+Reads active_picks.json from ALL trading systems, groups by symbol,
+applies a consensus rule (>= CONSENSUS_THRESHOLD systems agree on direction),
+and writes a unified aggregated_picks.json.
+
+Only consensus-validated picks pass to the execution layer, eliminating
+internal conflicts (e.g., Mercury 2 LONG vs. ML Battleground SHORT).
+
+Run: python cross_aggregation/aggregator.py
+"""
+
+import json
+import pathlib
+import datetime as dt
+from collections import defaultdict, Counter
+from typing import List, Dict, Tuple, Optional
+
+# ---------------------------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------------------------
+# Map of system name -> relative path to active_picks.json
+SYSTEMS: Dict[str, str] = {
+    "mercury2":         "mercury2/data/active_picks.json",
+    "alpha_engine":     "alpha_engine/data/active_picks.json",
+    "kimi":             "KIMI_RISEOFTHECLAW/data/active_picks.json",
+    "signal_engine":    "crypto_signal_engine/data/active_picks.json",
+    "crypto_ml_edge":   "crypto_ml_edge/data/active_picks.json",
+    "ml_bg_a":          "ml_battleground/system_a_filter/data/active_picks.json",
+    "ml_bg_b":          "ml_battleground/system_b_regime/data/active_picks.json",
+    "ml_bg_c":          "ml_battleground/system_c_deeplearn/data/active_picks.json",
+    "breakout_a":       "breakout_arena/approach_a_sr_breakout/data/active_picks.json",
+    "breakout_b":       "breakout_arena/approach_b_ml_breakout/data/active_picks.json",
+    "breakout_c":       "breakout_arena/approach_c_spike_reverse/data/active_picks.json",
+}
+
+CONSENSUS_THRESHOLD: int = 3       # Minimum agreeing systems to emit a pick
+CONFIDENCE_BOOST: float = 0.08     # Boost applied to consensus picks (capped at 0.99)
+OUTPUT_PATH = pathlib.Path("data/aggregated_picks.json")
+
+# Root of the repository (for resolving relative paths)
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+def _load_json(path: pathlib.Path) -> List[Dict]:
+    """Safely load a JSON file; return empty list on any error."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            if isinstance(data, list):
+                return data
+            # Some systems wrap picks in {"active_picks": [...]}
+            if isinstance(data, dict):
+                for key in ("active_picks", "picks", "signals"):
+                    if key in data and isinstance(data[key], list):
+                        return data[key]
+            return []
+    except Exception as exc:
+        print(f"  [WARN] Could not load {path}: {exc}")
+        return []
+
+
+def _normalize_direction(raw: str) -> Optional[str]:
+    """Normalize direction strings across systems."""
+    d = str(raw).upper().strip()
+    if d in ("LONG", "BUY"):
+        return "LONG"
+    if d in ("SHORT", "SELL"):
+        return "SHORT"
+    return None
+
+
+def aggregate() -> List[Dict]:
+    """Run the aggregation pipeline and return consensus picks."""
+    picks_by_symbol: defaultdict[str, List[Tuple[str, Dict]]] = defaultdict(list)
+    system_stats = {}
+
+    for sys_name, rel_path in SYSTEMS.items():
+        full_path = REPO_ROOT / rel_path
+        picks = _load_json(full_path)
+        system_stats[sys_name] = len(picks)
+
+        for pick in picks:
+            direction = _normalize_direction(
+                pick.get("direction", pick.get("signal_type", ""))
+            )
+            if not direction:
+                continue
+            symbol = str(pick.get("symbol", pick.get("pair", ""))).strip().upper()
+            if not symbol:
+                continue
+            picks_by_symbol[symbol].append((sys_name, {**pick, "direction": direction}))
+
+    # Apply consensus rule
+    aggregated: List[Dict] = []
+    conflicts: List[Dict] = []
+    now_iso = dt.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
+
+    for symbol, entries in picks_by_symbol.items():
+        dir_counter = Counter(e[1]["direction"] for e in entries)
+        long_cnt = dir_counter.get("LONG", 0)
+        short_cnt = dir_counter.get("SHORT", 0)
+
+        if long_cnt >= CONSENSUS_THRESHOLD:
+            chosen_dir = "LONG"
+        elif short_cnt >= CONSENSUS_THRESHOLD:
+            chosen_dir = "SHORT"
+        else:
+            # Log conflicts (multiple systems disagree)
+            if long_cnt > 0 and short_cnt > 0:
+                conflicts.append({
+                    "symbol": symbol,
+                    "long_systems": [e[0] for e in entries if e[1]["direction"] == "LONG"],
+                    "short_systems": [e[0] for e in entries if e[1]["direction"] == "SHORT"],
+                })
+            continue
+
+        # Pick the most confident entry among the agreeing systems
+        agreeing = [e[1] for e in entries if e[1]["direction"] == chosen_dir]
+        best = max(agreeing, key=lambda p: float(p.get("confidence", p.get("ml_score", 0))))
+
+        # Boost confidence (capped at 0.99)
+        raw_conf = float(best.get("confidence", best.get("ml_score", 0.50)))
+        boosted_conf = min(raw_conf + CONFIDENCE_BOOST, 0.99)
+
+        unified = {
+            "symbol": symbol,
+            "direction": chosen_dir,
+            "confidence": round(boosted_conf, 3),
+            "entry": best.get("entry", best.get("entry_price", 0)),
+            "tp": best.get("tp", best.get("take_profit", 0)),
+            "sl": best.get("sl", best.get("stop_loss", 0)),
+            "source_systems": [e[0] for e in entries if e[1]["direction"] == chosen_dir],
+            "agreement_count": long_cnt if chosen_dir == "LONG" else short_cnt,
+            "total_systems": len(entries),
+            "generated_at": now_iso,
+        }
+        aggregated.append(unified)
+
+    # Write output
+    output_path = REPO_ROOT / OUTPUT_PATH
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(output_path, "w", encoding="utf-8") as f:
+        json.dump(aggregated, f, indent=2, sort_keys=False)
+
+    # Summary
+    print(f"\n{'='*60}")
+    print(f"CROSS-SYSTEM AGGREGATOR — {now_iso}")
+    print(f"{'='*60}")
+    print(f"Systems loaded: {sum(1 for v in system_stats.values() if v > 0)}/{len(SYSTEMS)}")
+    for sys_name, count in system_stats.items():
+        status = f"{count} picks" if count > 0 else "offline/empty"
+        print(f"  {sys_name:20s} {status}")
+    print(f"\nSymbols analyzed: {len(picks_by_symbol)}")
+    print(f"Consensus picks: {len(aggregated)} (threshold >= {CONSENSUS_THRESHOLD} systems)")
+    if conflicts:
+        print(f"Conflicts blocked: {len(conflicts)}")
+        for c in conflicts[:5]:
+            print(f"  {c['symbol']}: LONG={c['long_systems']} vs SHORT={c['short_systems']}")
+    print(f"Output: {output_path}")
+    print(f"{'='*60}\n")
+
+    return aggregated
+
+
+if __name__ == "__main__":
+    aggregate()

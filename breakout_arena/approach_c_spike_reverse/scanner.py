@@ -155,7 +155,8 @@ def _fetch_funding_rate(symbol: str = "BTCUSDT") -> float:
 
 
 def _fetch_live_price(symbol: str = "BTCUSDT") -> Optional[dict]:
-    """Live price + 24h high/low."""
+    """Live price + 24h high/low. Multi-exchange fallback to prevent stale picks."""
+    # Attempt 1: Binance ticker
     try:
         resp = requests.get(
             f"{BINANCE_BASE}/api/v3/ticker/24hr",
@@ -169,8 +170,41 @@ def _fetch_live_price(symbol: str = "BTCUSDT") -> Optional[dict]:
             "high": float(d["highPrice"]),
             "low": float(d["lowPrice"]),
         }
-    except Exception:
-        return None
+    except Exception as e:
+        print(f"  [WARN] Binance ticker failed for {symbol}: {e}")
+
+    # Attempt 2: OKX ticker
+    try:
+        inst_id = symbol.replace("USDT", "-USDT")
+        resp = requests.get(
+            "https://www.okx.com/api/v5/market/ticker",
+            params={"instId": inst_id},
+            timeout=10,
+        )
+        resp.raise_for_status()
+        d = resp.json().get("data", [{}])[0]
+        return {
+            "price": float(d["last"]),
+            "high": float(d["high24h"]),
+            "low": float(d["low24h"]),
+        }
+    except Exception as e:
+        print(f"  [WARN] OKX ticker failed for {symbol}: {e}")
+
+    # Attempt 3: Extract from OHLCV (most reliable fallback)
+    try:
+        df = _fetch_klines(symbol, "1h", limit=5)
+        if df is not None and len(df) > 0:
+            return {
+                "price": float(df["Close"].iloc[-1]),
+                "high": float(df["High"].iloc[-1]),
+                "low": float(df["Low"].iloc[-1]),
+            }
+    except Exception as e:
+        print(f"  [WARN] OHLCV fallback failed for {symbol}: {e}")
+
+    print(f"  [ERROR] ALL price sources failed for {symbol} — picks will be stale")
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -794,6 +828,7 @@ def validate_active_picks(active: list[dict]) -> tuple[list[dict], list[dict]]:
 
     price_data = _fetch_live_price("BTCUSDT")
     if not price_data:
+        print("  [ERROR] Could not fetch live price from ANY source — active picks will have stale prices")
         return active, []
 
     current = price_data["price"]

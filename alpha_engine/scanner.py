@@ -734,12 +734,30 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
         regime_counts[r] = regime_counts.get(r, 0) + 1
     print(f"  Regime detection: {regime_counts}")
 
+    # P1 FIX: ICT/SMC strategies generate false signals during panic (41% WR).
+    # Disable them when F&G < 20 (extreme fear = structural breakdown, not clean S/R).
+    ICT_SMC_PANIC_GUARD = {"swing_failure_pattern", "break_of_structure"}
+    fg_value = 50
+    try:
+        fg_data = context.get("fear_greed", {})
+        if isinstance(fg_data, dict) and "data" in fg_data:
+            fg_value = int(fg_data["data"][0].get("value", 50))
+        elif isinstance(fg_data, (int, float)):
+            fg_value = int(fg_data)
+    except (ValueError, IndexError, TypeError, KeyError):
+        pass
+
     for name, func in strategies.items():
         if name in hard_kill:
             # Hard-killed strategies: NEVER run, no exceptions, no ensemble
             continue
         if name in disabled and name not in ensemble_only:
             # Soft-disabled strategies that aren't ensemble candidates
+            continue
+
+        # P1: Skip ICT/SMC strategies during extreme fear (F&G < 20)
+        if name in ICT_SMC_PANIC_GUARD and fg_value < 20:
+            print(f"  [{name}] SKIPPED (F&G={fg_value} < 20 — ICT/SMC disabled during panic)")
             continue
 
         try:
