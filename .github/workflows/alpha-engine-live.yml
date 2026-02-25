@@ -116,6 +116,67 @@ jobs:
         if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'validate-only'
         run: python alpha_engine_winning_monitor.py
 
+      # ── FreshPicks: Send new picks to #fresh-picks Discord channel ──
+      - name: Send FreshPicks for new active picks
+        if: steps.mode.outputs.mode == 'full-cycle' || steps.mode.outputs.mode == 'generate-only'
+        env:
+          DISCORD_WEBHOOK_FRESHPICKS: ${{ secrets.DISCORD_WEBHOOK_FRESHPICKS }}
+        run: |
+          if [ -n "$DISCORD_WEBHOOK_FRESHPICKS" ]; then
+            python3 -c "
+          import json, os, sys
+          sys.path.insert(0, '.')
+          from cross_aggregation.freshpicks_notify import send_fresh_pick
+
+          picks_path = 'alpha_engine/data/active_picks.json'
+          sent_path = 'alpha_engine/data/freshpicks_sent.json'
+
+          if not os.path.exists(picks_path):
+              print('No active_picks.json found')
+              exit(0)
+
+          picks = json.load(open(picks_path))
+          if not picks:
+              print('No active picks')
+              exit(0)
+
+          # Load previously sent to avoid duplicates (track by pick id)
+          sent_ids = set()
+          if os.path.exists(sent_path):
+              try:
+                  sent_ids = set(json.load(open(sent_path)))
+              except: pass
+
+          new_picks = [p for p in picks if p.get('id','') not in sent_ids]
+          if not new_picks:
+              print(f'All {len(picks)} picks already sent to FreshPicks')
+              exit(0)
+
+          dashboard = 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/'
+          sent = 0
+          for p in new_picks:
+              fp = {
+                  'symbol': p.get('symbol', ''),
+                  'direction': p.get('signal_type', 'BUY'),
+                  'entry_price': p.get('entry_price', 0),
+                  'tp_price': p.get('take_profit', 0),
+                  'sl_price': p.get('stop_loss', 0),
+                  'confidence': p.get('ml_score', p.get('confidence', 0)),
+                  'strategy': p.get('strategy', 'unknown'),
+                  'reason': p.get('reason', '')[:200],
+              }
+              if send_fresh_pick('Alpha Engine', fp, dashboard):
+                  sent += 1
+
+          # Save sent pick IDs
+          all_sent = list(sent_ids | {p.get('id','') for p in new_picks})
+          json.dump(all_sent, open(sent_path, 'w'))
+          print(f'Sent {sent}/{len(new_picks)} new Alpha picks to #fresh-picks')
+          " || echo "FreshPicks notification failed (non-fatal)"
+          else
+            echo "No DISCORD_WEBHOOK_FRESHPICKS set, skipping"
+          fi
+
       # ── Commit results to git ──
       - name: Commit results
         if: steps.mode.outputs.mode != 'report'
@@ -124,6 +185,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add alpha_engine/data/
+          git add alpha_engine/data/freshpicks_sent.json 2>/dev/null || true
 
           if git diff --cached --quiet; then
             echo "No changes to commit"

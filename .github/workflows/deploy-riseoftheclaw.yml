@@ -94,6 +94,72 @@ jobs:
           echo "   - v6.1: Pre-Earnings Momentum Drift (earnings announcement premium, 32nd algo)"
           echo "   - League Brackets: Champions ≥75 | Premier ≥55 | Challenger ≥40 | Qualification ≥25 | Danger <25"
 
+      - name: Send FreshPicks for KIMI RISEOFTHECLAW picks
+        env:
+          DISCORD_WEBHOOK_FRESHPICKS: ${{ secrets.DISCORD_WEBHOOK_FRESHPICKS }}
+        run: |
+          if [ -n "$DISCORD_WEBHOOK_FRESHPICKS" ]; then
+            python3 -c "
+          import json, os, sys
+          sys.path.insert(0, '.')
+          from cross_aggregation.freshpicks_notify import send_fresh_pick
+
+          picks_path = 'KIMI_RISEOFTHECLAW/data/active_picks.json'
+          sent_path = 'KIMI_RISEOFTHECLAW/data/freshpicks_sent.json'
+
+          if not os.path.exists(picks_path):
+              print('No RISEOFTHECLAW active_picks.json')
+              exit(0)
+
+          data = json.load(open(picks_path))
+          if isinstance(data, dict):
+              picks = data.get('activePicks', data.get('picks', []))
+          else:
+              picks = data
+
+          if not picks:
+              print('No active picks')
+              exit(0)
+
+          sent_keys = set()
+          if os.path.exists(sent_path):
+              try: sent_keys = set(json.load(open(sent_path)))
+              except: pass
+
+          new_picks = []
+          for p in picks:
+              key = f\"{p.get('symbol','')}__{p.get('algorithm', p.get('algorithmName',''))}\"
+              if key not in sent_keys:
+                  new_picks.append((key, p))
+
+          if not new_picks:
+              print(f'All {len(picks)} KIMI picks already sent')
+              exit(0)
+
+          dashboard = 'https://findtorontoevents.ca/riseoftheclaw.html'
+          sent = 0
+          for key, p in new_picks:
+              fp = {
+                  'symbol': p.get('symbol', ''),
+                  'direction': p.get('signal', 'BUY'),
+                  'entry_price': p.get('entryPrice', p.get('entry_price', 0)),
+                  'tp_price': p.get('targetPrice', p.get('take_profit', 0)),
+                  'sl_price': p.get('stopPrice', p.get('stop_loss', 0)),
+                  'confidence': p.get('signalProbability', p.get('confidence', 0)) / 100 if p.get('signalProbability', 0) > 1 else p.get('confidence', 0),
+                  'strategy': p.get('algorithmName', p.get('algorithm', 'unknown')),
+                  'reason': p.get('reason', '')[:200],
+              }
+              if send_fresh_pick('KIMI Rise of the Claw', fp, dashboard):
+                  sent += 1
+
+          all_sent = list(sent_keys | {k for k, _ in new_picks})
+          json.dump(all_sent, open(sent_path, 'w'))
+          print(f'Sent {sent}/{len(new_picks)} KIMI picks to #fresh-picks')
+          " || echo "FreshPicks notification failed (non-fatal)"
+          else
+            echo "No DISCORD_WEBHOOK_FRESHPICKS set, skipping"
+          fi
+
       - name: Prepare deployment directory
         run: |
           echo "📦 Preparing Rise of the Claw deployment for GitHub Pages..."
