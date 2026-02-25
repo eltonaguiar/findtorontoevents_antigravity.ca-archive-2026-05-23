@@ -11,11 +11,11 @@ import numpy as np
 
 
 MAX_RISK_PER_TRADE = 0.02
-MAX_DRAWDOWN = 0.10
-MAX_CONCURRENT = 5
+MAX_DRAWDOWN = 0.15        # widened from 10% to 15% — allow systems to learn through drawdowns
+MAX_CONCURRENT = 8         # raised from 5 to 8 — more concurrent picks = faster data collection
 KELLY_FRACTION = 0.25
 MIN_POSITION_SIZE = 0.005  # 0.5% minimum
-DRAWDOWN_HALT_PCT = 0.08   # 8% drawdown -> should_trade() returns False
+DRAWDOWN_HALT_PCT = 0.12   # raised from 8% to 12% — don't halt too early during learning phase
 
 
 def position_size(
@@ -34,14 +34,16 @@ def position_size(
 
     Returns fraction of capital (0.0 = do not trade).
     """
-    # --- Win-rate circuit breakers ---
+    # --- Win-rate circuit breakers (fast-learn: never fully halt, just reduce size) ---
     if recent_trades is not None and len(recent_trades) >= 5:
         last_5 = recent_trades[-5:]
         last_5_wins = sum(1 for t in last_5 if t.get("net_pnl_pct", 0) > 0)
 
-        # Zero wins in last 5 trades: full halt
+        # Zero wins in last 5: micro-position for data collection (not full halt)
+        # Old behavior: return 0.0 (halted System C entirely, preventing learning)
+        # New behavior: 0.1% position = still collecting data, minimal capital at risk
         if last_5_wins == 0:
-            return 0.0
+            return 0.001  # 0.1% micro-position — learn without bleeding
 
     if recent_trades is not None and len(recent_trades) >= 10:
         last_10 = recent_trades[-10:]

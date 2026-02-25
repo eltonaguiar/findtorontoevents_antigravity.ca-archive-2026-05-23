@@ -270,15 +270,16 @@ def run_inference(model, scaler_primary, scaler_1h, df_primary, df_1h,
         return None
 
 
-def calibrate_confidence(raw_prob: float, temperature: float = 3.5) -> float:
+def calibrate_confidence(raw_prob: float, temperature: float = 2.5) -> float:
     """
     Calibrate overconfident neural net probabilities using temperature scaling.
 
     Problem: untrained/overfit/bootstrap model outputs 84-93% on losing trades.
     Old T=2.0 barely compressed: 0.90 → 0.8967 (useless).
+    T=3.5 over-suppressed: 0.93 → 0.68 (blocked all trades during bootstrap).
 
-    New T=3.5 maps: 0.93 → 0.68, 0.85 → 0.61, 0.70 → 0.55, 0.55 → 0.51
-    This actually forces the model to earn confidence through quality predictions.
+    T=2.5 (fast-learn balance): 0.93 → 0.73, 0.85 → 0.64, 0.70 → 0.56
+    Compresses overconfidence while still allowing enough signals for data collection.
 
     Hard cap at 0.75 — no bootstrap model should claim > 75% confidence.
     """
@@ -353,35 +354,26 @@ def scan():
         _send_status(active, closed + newly_closed, stats)
         return
 
-    # --- Circuit Breaker: pause/reduce if win rate is terrible ---
+    # --- Circuit Breaker: reduce size on cold streaks (never fully halt — fast-learn mode) ---
+    # Full pausing prevented System C from collecting data needed to improve.
+    # risk_manager.py handles micro-positions (0.1% on 0/5 streaks, 0.25% on <30% WR)
     all_closed_so_far = closed + [p for p in newly_closed]
-    circuit_breaker_pause = False
     circuit_breaker_reduce = False
 
     if len(all_closed_so_far) >= 5:
-        # Check last 5 trades for 0% win rate -> PAUSE
         last_5 = all_closed_so_far[-5:]
         wins_last_5 = sum(1 for t in last_5 if t.get("net_pnl_pct", 0) > 0)
-        wr_last_5 = wins_last_5 / len(last_5)
-        if wr_last_5 == 0:
-            circuit_breaker_pause = True
-            print(f"  *** CIRCUIT BREAKER: 0% win rate over last 5 trades — PAUSING new signals ***")
+        if wins_last_5 == 0:
+            circuit_breaker_reduce = True
+            print(f"  *** FAST-LEARN: 0/5 wins — micro-positions only (0.1% via risk_manager) ***")
 
-    if not circuit_breaker_pause and len(all_closed_so_far) >= 10:
-        # Check last 10 trades for < 25% win rate -> reduce position size
+    if not circuit_breaker_reduce and len(all_closed_so_far) >= 10:
         last_10 = all_closed_so_far[-10:]
         wins_last_10 = sum(1 for t in last_10 if t.get("net_pnl_pct", 0) > 0)
         wr_last_10 = wins_last_10 / len(last_10)
         if wr_last_10 < 0.25:
             circuit_breaker_reduce = True
-            print(f"  *** CIRCUIT BREAKER: {wr_last_10:.0%} win rate over last 10 trades — reducing position size to 0.25% ***")
-
-    if circuit_breaker_pause:
-        print(f"  Skipping signal generation due to circuit breaker (0/5 wins).")
-        save_picks(active, newly_closed, DATA_DIR)
-        _write_dashboard_data(active, all_closed_so_far, stats)
-        _send_status(active, all_closed_so_far, stats)
-        return
+            print(f"  *** FAST-LEARN: {wr_last_10:.0%} WR over last 10 — capped at 0.25% position ***")
 
     # Fetch market context
     print("\n  Fetching market context...")
@@ -500,7 +492,9 @@ def scan():
         raw_prob, tp_dist_atr, sl_dist_atr, attn_weights = result
 
         # Calibrate overconfident neural net output (temperature scaling)
-        entry_prob = calibrate_confidence(raw_prob, temperature=2.0)
+        # T=2.5: moderate compression (0.93→0.73, 0.85→0.64, 0.70→0.56)
+        # Balances between raw overconfidence and over-suppression (T=3.5 blocked everything)
+        entry_prob = calibrate_confidence(raw_prob, temperature=2.5)
 
         # Current price and ATR
         current_price = float(df_1h["Close"].iloc[-1])
@@ -515,13 +509,12 @@ def scan():
             "sl_dist_atr": sl_dist_atr,
         })
 
-        # Entry gate — raise threshold during bootstrap (< 30 closed trades)
-        # CRITICAL: 0% WR on 5 trades proves the bootstrap model is unreliable.
-        # With T=3.5 calibration: raw 0.93 → 0.68, raw 0.99 → 0.73.
-        # Bootstrap threshold 0.68 means only raw > ~0.93 passes. This is appropriate:
-        # the model must be EXTREMELY confident to trade during bootstrap.
+        # Entry gate — slightly raised threshold during bootstrap (< 30 closed trades)
+        # With T=2.5 calibration: raw 0.93 → 0.73, raw 0.85 → 0.64
+        # Bootstrap threshold 0.55 lets more signals through for fast data collection
+        # while still filtering out low-confidence noise (raw < ~0.75)
         n_closed_total = len(closed) + len(newly_closed)
-        effective_threshold = 0.68 if n_closed_total < 30 else ENTRY_THRESHOLD
+        effective_threshold = 0.55 if n_closed_total < 30 else ENTRY_THRESHOLD
         if entry_prob < effective_threshold:
             continue
 
