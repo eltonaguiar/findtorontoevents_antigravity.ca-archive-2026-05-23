@@ -1,0 +1,88 @@
+name: ML Battleground — System F (Claws of Doom)
+
+on:
+  schedule:
+    - cron: '5,35 * * * *'  # Every 30 min at :05 and :35
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Sync Claws of Doom data
+        run: |
+          echo "=== System F: Claws of Doom — Syncing from CLAWSOFDOOM repo ==="
+          mkdir -p ml_battleground/system_f_clawsofdoom/data
+
+          # Fetch active_picks.json
+          curl -sL -o ml_battleground/system_f_clawsofdoom/data/active_picks.json \
+            "https://raw.githubusercontent.com/eltonaguiar/CLAWSOFDOOM/main/docs/active_picks.json" || true
+
+          # Fetch closed_picks.json
+          curl -sL -o ml_battleground/system_f_clawsofdoom/data/closed_picks.json \
+            "https://raw.githubusercontent.com/eltonaguiar/CLAWSOFDOOM/main/docs/closed_picks.json" || true
+
+          # Fetch full picks.json (includes market snapshot, strategies, audit trail)
+          curl -sL -o ml_battleground/system_f_clawsofdoom/data/picks.json \
+            "https://raw.githubusercontent.com/eltonaguiar/CLAWSOFDOOM/main/docs/picks.json" || true
+
+          # Fetch picks history
+          curl -sL -o ml_battleground/system_f_clawsofdoom/data/picks_history.json \
+            "https://raw.githubusercontent.com/eltonaguiar/CLAWSOFDOOM/main/docs/picks_history.json" || true
+
+          # Generate scan_summary.json for cross-system compatibility
+          python3 -c "
+          import json
+          from datetime import datetime, timezone
+
+          try:
+              active = json.load(open('ml_battleground/system_f_clawsofdoom/data/active_picks.json'))
+              closed = json.load(open('ml_battleground/system_f_clawsofdoom/data/closed_picks.json'))
+              picks_data = json.load(open('ml_battleground/system_f_clawsofdoom/data/picks.json'))
+          except:
+              active, closed, picks_data = [], [], {}
+
+          wins = sum(1 for c in closed if c.get('exit_reason') == 'TP_HIT')
+          total = len(closed)
+          wr = (wins / total * 100) if total > 0 else 0
+          pnl = sum(c.get('realized_pnl_pct', 0) for c in closed)
+          fg = picks_data.get('market_snapshot', {}).get('fear_greed', 0)
+
+          summary = {
+              'timestamp': datetime.now(timezone.utc).isoformat(),
+              'system': 'system_f_clawsofdoom',
+              'system_label': 'Claws of Doom',
+              'version': picks_data.get('version', '3.1.0'),
+              'active_count': len(active),
+              'closed_count': total,
+              'win_rate': round(wr, 1),
+              'total_pnl_pct': round(pnl, 2),
+              'fear_greed': fg,
+              'wins': wins,
+              'losses': total - wins,
+              'dashboard': 'https://eltonaguiar.github.io/CLAWSOFDOOM/',
+          }
+          json.dump(summary, open('ml_battleground/system_f_clawsofdoom/data/scan_summary.json', 'w'), indent=2)
+          print(f'  Active: {len(active)} | Closed: {total} | WR: {wr:.1f}% | PnL: {pnl:.2f}%')
+          "
+
+      - name: Commit synced data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add ml_battleground/system_f_clawsofdoom/data/ || true
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "System F Claws of Doom: sync $(date -u '+%Y-%m-%d %H:%M UTC')"
+            git pull --rebase origin main || true
+            git push origin main
+          fi
