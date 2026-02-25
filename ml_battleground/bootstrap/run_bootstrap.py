@@ -556,7 +556,9 @@ def train_system_c(data_1h, data_15m):
     y_tp = np.array(all_y_tp, dtype=np.float32)
     y_sl = np.array(all_y_sl, dtype=np.float32)
 
-    print(f"  [C] Total: {len(X_15m)} samples, pos_rate={y_entry.mean():.1%}")
+    # Detect actual feature count from data (was hardcoded 16, now 24 with research features)
+    actual_input_size = X_15m.shape[-1]
+    print(f"  [C] Total: {len(X_15m)} samples, pos_rate={y_entry.mean():.1%}, features={actual_input_size}")
 
     # Scale features
     scaler_15m = FeatureScaler()
@@ -596,7 +598,7 @@ def train_system_c(data_1h, data_15m):
         val_ld = DataLoader(val_ds, batch_size=C_BATCH_SIZE, shuffle=False)
 
         model = GRUAttentionModel(
-            input_size=16,
+            input_size=actual_input_size,
             hidden_size=C_HIDDEN_SIZE,
             num_layers=C_NUM_LAYERS,
             n_heads=C_N_HEADS,
@@ -654,7 +656,7 @@ def train_system_c(data_1h, data_15m):
     # Final model on all data
     print("  [C] Training final model on all data...")
     final_model = GRUAttentionModel(
-        input_size=16, hidden_size=C_HIDDEN_SIZE,
+        input_size=actual_input_size, hidden_size=C_HIDDEN_SIZE,
         num_layers=C_NUM_LAYERS, n_heads=C_N_HEADS, dropout=C_DROPOUT,
     ).to(device)
 
@@ -687,13 +689,15 @@ def train_system_c(data_1h, data_15m):
     scaler_data = {
         "scaler_15m_mean": scaler_15m.mean,
         "scaler_15m_std": scaler_15m.std,
+        "scaler_4h_mean": scaler_15m.mean,   # backward compat — scanner may look for 4h key
+        "scaler_4h_std": scaler_15m.std,
         "scaler_1h_mean": scaler_1h.mean,
         "scaler_1h_std": scaler_1h.std,
     }
     joblib.dump(scaler_data, SCALER_PATH)
 
     arch_config = {
-        "input_size": 16,
+        "input_size": actual_input_size,
         "hidden_size": C_HIDDEN_SIZE,
         "num_layers": C_NUM_LAYERS,
         "n_heads": C_N_HEADS,
