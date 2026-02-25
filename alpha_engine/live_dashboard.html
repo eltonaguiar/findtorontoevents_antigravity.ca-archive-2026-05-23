@@ -1841,96 +1841,191 @@ function renderCalendar() {
 }
 
 // ── SYSTEM HEALTH MONITOR ─────────────────────────────────────────────────────
-function renderSystemHealth() {
+const REPO_RAW = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/';
+
+async function renderSystemHealth() {
   const container = document.getElementById('health-container');
   const badge = document.getElementById('health-badge');
 
-  // Define all known systems with their data URLs and expected behavior
+  // Fetch external system data in parallel
+  const fetchJSON = async (path) => {
+    try {
+      const r = await fetch(REPO_RAW + path + '?t=' + Date.now());
+      if (!r.ok) return null;
+      return await r.json();
+    } catch { return null; }
+  };
+
+  const [edgeActive, edgeClosed, gainerActive, gainerClosed,
+         bgAActive, bgAClosed, bgBActive, bgBClosed, bgCActive, bgCClosed,
+         arenaAActive, arenaBActive, arenaCActive,
+         arenaAClosed, arenaBClosed, arenaCClosed,
+         codActive, codClosed] = await Promise.all([
+    fetchJSON('crypto_ml_edge/data/active_picks.json'),
+    fetchJSON('crypto_ml_edge/data/closed_picks.json'),
+    fetchJSON('claude_gainer_ml/data/active_picks.json'),
+    fetchJSON('claude_gainer_ml/data/closed_picks.json'),
+    fetchJSON('ml_battleground/system_a_filter/data/active_picks.json'),
+    fetchJSON('ml_battleground/system_a_filter/data/closed_picks.json'),
+    fetchJSON('ml_battleground/system_b_regime/data/active_picks.json'),
+    fetchJSON('ml_battleground/system_b_regime/data/closed_picks.json'),
+    fetchJSON('ml_battleground/system_c_deeplearn/data/active_picks.json'),
+    fetchJSON('ml_battleground/system_c_deeplearn/data/closed_picks.json'),
+    fetchJSON('breakout_arena/approach_a_sr_breakout/data/active_picks.json'),
+    fetchJSON('breakout_arena/approach_b_ml_breakout/data/active_picks.json'),
+    fetchJSON('breakout_arena/approach_c_spike_reverse/data/active_picks.json'),
+    fetchJSON('breakout_arena/approach_a_sr_breakout/data/closed_picks.json'),
+    fetchJSON('breakout_arena/approach_b_ml_breakout/data/closed_picks.json'),
+    fetchJSON('breakout_arena/approach_c_spike_reverse/data/closed_picks.json'),
+    fetchJSON('CLAWSOFDOOM/docs/active_picks.json'),
+    fetchJSON('CLAWSOFDOOM/docs/closed_picks.json'),
+  ]);
+
+  // Helper: extract picks array from various formats
+  const getPicks = (d) => {
+    if (!d) return [];
+    if (Array.isArray(d)) return d;
+    if (d.picks && Array.isArray(d.picks)) return d.picks;
+    if (d.active_picks && Array.isArray(d.active_picks)) return d.active_picks;
+    if (d.closed_picks && Array.isArray(d.closed_picks)) return d.closed_picks;
+    return [];
+  };
+
+  // Helper: check data freshness (hours since last update)
+  const getStaleHours = (picks) => {
+    if (!picks || picks.length === 0) return null;
+    const times = picks.map(p => new Date(p.timestamp_est || p.timestamp || p.entry_time || p.created_at || 0).getTime()).filter(t => t > 0);
+    if (times.length === 0) return null;
+    return (Date.now() - Math.max(...times)) / 3600000;
+  };
+
+  // Helper: compute system state from data
+  const systemState = (activeData, closedData, opts = {}) => {
+    const active = getPicks(activeData);
+    const closed = getPicks(closedData);
+    const staleH = getStaleHours([...active, ...closed]);
+    const wins = closed.filter(p => (p.result||'').toLowerCase() === 'win' || (p.realized_pnl_pct||0) > 0).length;
+    const losses = closed.length - wins;
+    const wr = closed.length > 0 ? (wins/closed.length*100).toFixed(0) : null;
+
+    let status = 'ok';
+    if (activeData === null && closedData === null) status = 'fail';
+    else if (active.length === 0 && closed.length === 0) status = staleH === null ? 'fail' : 'warn';
+    else if (staleH !== null && staleH > 24) status = 'warn';
+
+    if (opts.forceStatus) status = opts.forceStatus;
+
+    return { active: active.length, closed: closed.length, wins, losses, wr, staleH, status };
+  };
+
+  // Build dynamic system definitions
+  const edgeSt = systemState(edgeActive, edgeClosed);
+  const gainerSt = systemState(gainerActive, gainerClosed);
+  const bgASt = systemState(bgAActive, bgAClosed);
+  const bgBSt = systemState(bgBActive, bgBClosed);
+  const bgCSt = systemState(bgCActive, bgCClosed);
+  const arenaASt = systemState(arenaAActive, arenaAClosed);
+  const arenaBSt = systemState(arenaBActive, arenaBClosed);
+  const arenaCSt = systemState(arenaCActive, arenaCClosed);
+  const codSt = systemState(codActive, codClosed);
+
+  const fmtStale = (h) => h === null ? 'no timestamp' : h < 1 ? `${Math.round(h*60)}m ago` : h < 24 ? `${Math.round(h)}h ago` : `${Math.round(h/24)}d ago`;
+  const fmtDetail = (st, extra) => {
+    let parts = [`${st.active} active`, `${st.closed} closed`];
+    if (st.wr !== null) parts.push(`${st.wr}% WR (${st.wins}W/${st.losses}L)`);
+    if (st.staleH !== null) parts.push(`Last update: ${fmtStale(st.staleH)}`);
+    if (extra) parts.push(extra);
+    return parts.join('. ') + '.';
+  };
+
   const systems = [
     {
       name: 'Alpha Engine',
       desc: '104 strategies (4 experimental), Quarter Kelly sizing',
       url: 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/',
-      dataUrl: BASE_RAW + 'active_picks.json',
-      type: 'active',
       status: activePicks.length > 0 ? 'ok' : 'warn',
-      picks: activePicks.length,
-      closed: closedPicks.length,
-      strategies: new Set(activePicks.map(p => p.strategy)).size,
       detail: `${activePicks.length} active picks | ${closedPicks.length} closed | ${new Set(activePicks.map(p => p.strategy)).size} strategies firing`,
       issue: activePicks.length === 0 ? 'No active picks - scanner may be idle or all picks closed' : null,
     },
     {
       name: 'Crypto ML Edge (GSD)',
-      desc: '5 proven strategies + ML models',
+      desc: '5 proven strategies + ML models. Scans every 30 min.',
       url: 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/edge/',
-      status: 'ok',
-      detail: 'Quick scanner running every 30 min. 11 ML models loaded (1 DSR pass, 10 fail).',
-      issue: null,
+      status: edgeSt.status,
+      detail: fmtDetail(edgeSt, '11 ML models. DSR-gated validation'),
+      issue: edgeSt.staleH > 2 ? `Data stale (${fmtStale(edgeSt.staleH)}). Scanner may have errored.` : null,
     },
     {
       name: 'KIMI Rise of the Claw',
       desc: '81 algorithms, 5-min scans',
       url: 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw.html',
       status: 'ok',
-      detail: 'v11.2 live scanner with elimination engine. Missing premium APIs (CryptoQuant, Telegram) but free fallbacks work.',
+      detail: 'v11.2 live scanner with elimination engine. Scans every 5 min via GitHub Actions.',
       issue: null,
     },
     {
       name: 'Claude Gainer ML',
-      desc: 'Top gainer ML prediction',
+      desc: 'Top gainer ML prediction. Runs every 4 hours.',
       url: null,
-      status: 'ok',
-      detail: '29 active picks. ML ensemble with 20 features. Runs every 4 hours.',
-      issue: null,
+      status: gainerSt.status,
+      detail: fmtDetail(gainerSt, 'ML ensemble with 20 features'),
+      issue: gainerSt.staleH > 6 ? `Data stale (${fmtStale(gainerSt.staleH)}). Workflow may need check.` : null,
+    },
+    {
+      name: 'Claws of Doom (F)',
+      desc: '6 strategies: Extreme Fear Contrarian, Crash Reversal, Momentum.',
+      url: 'https://eltonaguiar.github.io/CLAWSOFDOOM/',
+      status: codSt.status,
+      detail: fmtDetail(codSt, 'Scans every 15 min'),
+      issue: codSt.active === 0 && codSt.closed === 0 ? 'No data found. Scanner may not be pushing to this repo.' : null,
     },
     {
       name: 'ML Battleground A (Filter)',
       desc: 'ML-gated entry filter \u2192 ensemble contributor',
       url: null,
-      status: 'warn',
-      detail: '10/30 closed picks toward ML training. Now using ROC-AUC metric (was accuracy). BTC correlation computed from real data (was 0.5 placeholder).',
-      issue: 'Bootstrap mode (10/30 picks). Heuristic scoring active. ML model will auto-train at 30 closed picks. Fixes: ROC-AUC metric, real BTC correlation.',
+      status: bgASt.status,
+      detail: fmtDetail(bgASt, 'ROC-AUC metric, real BTC correlation. Scans every 15 min'),
+      issue: bgASt.closed < 30 ? `Bootstrap mode (${bgASt.closed}/30 picks). Heuristic scoring until ML auto-trains at 30 closed.` : null,
     },
     {
       name: 'ML Battleground B (Regime)',
       desc: 'HMM regime detection \u2192 ensemble contributor',
       url: null,
-      status: 'warn',
-      detail: '0 solo picks. 6 closed. HMM regime classification feeds into Alpha Engine regime weighting.',
-      issue: 'Solo trading paused. 4-state HMM (trending_up/down/range/high_vol) powers regime-aware confluence scoring.',
+      status: bgBSt.status,
+      detail: fmtDetail(bgBSt, '4-state HMM powers regime-aware confluence. Scans every 30 min'),
+      issue: bgBSt.active === 0 && bgBSt.closed === 0 ? 'Solo trading paused. Feeds regime signals to ensemble only.' : null,
     },
     {
       name: 'ML Battleground C (DeepLearn)',
       desc: 'Neural network \u2192 ensemble contributor',
       url: null,
-      status: 'warn',
-      detail: '0 solo picks. 5 closed. GRU-Attention model available for ensemble scoring.',
-      issue: 'Solo trading paused. Neural net confidence signals can boost/suppress Alpha picks via confluence engine.',
+      status: bgCSt.status,
+      detail: fmtDetail(bgCSt, 'GRU-Attention model. Scans every 15 min'),
+      issue: bgCSt.active === 0 && bgCSt.closed === 0 ? 'Solo trading paused. Neural net confidence feeds ensemble scoring.' : null,
     },
     {
       name: 'Breakout Arena A (S/R)',
       desc: 'Support/resistance breakout',
       url: null,
-      status: 'fail',
-      detail: '0 picks. Data stale 36+ hours.',
-      issue: 'Scanner not producing output. May have import error or workflow not scheduled.',
+      status: arenaASt.status,
+      detail: fmtDetail(arenaASt),
+      issue: arenaASt.status === 'fail' ? 'Scanner not producing output. May have import error or workflow issue.' : arenaASt.staleH > 24 ? `Data stale (${fmtStale(arenaASt.staleH)}). Needs investigation.` : null,
     },
     {
       name: 'Breakout Arena B (ML)',
       desc: 'ML breakout detection',
       url: null,
-      status: 'fail',
-      detail: '0 picks. Data stale 36+ hours.',
-      issue: 'Scanner not producing output. Similar to Arena A - needs investigation.',
+      status: arenaBSt.status,
+      detail: fmtDetail(arenaBSt),
+      issue: arenaBSt.status === 'fail' ? 'Scanner not producing output. Needs investigation.' : null,
     },
     {
       name: 'Breakout Arena C (Spike)',
       desc: 'Momentum spike reversal',
       url: null,
-      status: 'ok',
-      detail: '2 active BTC SHORT signals. Last update within 12 hours.',
-      issue: null,
+      status: arenaCSt.status,
+      detail: fmtDetail(arenaCSt),
+      issue: arenaCSt.staleH > 24 ? `Data stale (${fmtStale(arenaCSt.staleH)}). Scanner may be idle.` : null,
     },
   ];
 

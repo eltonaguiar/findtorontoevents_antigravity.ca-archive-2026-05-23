@@ -361,7 +361,7 @@ function getEntryDate(p){
 }
 
 function getCloseDate(p){
-  const raw = p.close_time || p.exit_time || p.closed_at || p.closeDate || null;
+  const raw = p.close_time || p.exit_time || p.exit_time_est || p.closed_at || p.closeDate || null;
   return fmtDateEST(raw);
 }
 
