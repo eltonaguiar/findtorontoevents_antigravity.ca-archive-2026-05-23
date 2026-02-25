@@ -115,12 +115,23 @@ SYNERGY_PAIRS = {
 }
 
 # Anti-synergy: these combinations SUPPRESS confidence (correlated losses).
+# Research (49 trades): crypto convergence = 25% WR vs 52.9% solo.
+# FVG pairs and on-chain pairs are the worst offenders.
 ANTI_SYNERGY_PAIRS = {
     # spike_volume_explosion anti-correlated with variance_ratio on TON
     frozenset({"spike_volume_explosion", "variance_ratio_momentum"}): 0.60,
     # double_top is 4.8% WR — suppress unless very strong confluence
     frozenset({"double_top_bottom_detector", "spike_volume_explosion"}): 0.40,
+    # FVG + FVG: 0% WR on 2 trades, same methodology = correlated failure
+    frozenset({"community_ict_fvg_selective", "smart_money_fvg"}): 0.30,
+    # FVG + on-chain: 0% WR, ignores macro shifts
+    frozenset({"community_ict_fvg_selective", "mvrv_sma_proxy"}): 0.40,
+    # On-chain + stat momentum: 0% WR on BTC (conflicting signals)
+    frozenset({"mvrv_sma_proxy", "variance_ratio_momentum"}): 0.50,
 }
+
+# Forex convergence golden pairs (100% WR in data)
+SYNERGY_PAIRS[frozenset({"session_momentum_continuation", "community_london_breakout_v2_forex"})] = 1.50
 
 # Symbol-specific golden zones (from actual trade data)
 SYMBOL_STRATEGY_GOLDEN = {
@@ -284,10 +295,24 @@ def compute_confluence_scores(
             score *= 1.10
             reasons.append("ensemble-confirmed(+10%)")
 
-        # ── 6. Convergence count bonus (on top of existing +0.03/strategy) ──
+        # ── 6. Convergence count bonus / crypto convergence discount ──
+        # Research (49 trades): crypto convergence = 25% WR vs 52.9% solo.
+        # Forex convergence = 100% WR.  Apply penalty for crypto, bonus for forex.
+        is_crypto = sym.endswith("USDT") or sym.endswith("-USD") or sym.startswith("BTC") or sym.startswith("ETH")
+        is_forex = "=" in sym or sym.endswith("USD") and not is_crypto
         if len(co_strategies) >= 3:
-            score *= 1.15
-            reasons.append(f"strong-convergence({len(co_strategies)+1} strategies)")
+            if is_crypto:
+                # Crypto convergence trap: more signals ≠ better in crypto
+                score *= 0.75
+                reasons.append(f"crypto-convergence-discount({len(co_strategies)+1} strategies)=-25%")
+            elif is_forex:
+                # Forex convergence is golden
+                score *= 1.25
+                reasons.append(f"forex-convergence-bonus({len(co_strategies)+1} strategies)")
+            else:
+                # Equity / other — mild bonus
+                score *= 1.10
+                reasons.append(f"convergence({len(co_strategies)+1} strategies)+10%")
 
         sig["confluence_score"] = round(score, 3)
         sig["confluence_reason"] = " | ".join(reasons) if reasons else "no-confluence"
