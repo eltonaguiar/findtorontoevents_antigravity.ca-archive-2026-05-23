@@ -82,10 +82,18 @@ def train_xgb_ensemble(df, features=None):
         X_test = X.iloc[split + purge:]
         y_test = y.iloc[split + purge:]
 
+    # Class weighting to balance bullish/bearish bias in imbalanced markets
+    n_pos = int(y_train.sum())
+    n_neg = len(y_train) - n_pos
+    scale_pos = n_neg / n_pos if n_pos > 0 else 1.0
+    logger.info(f"  Class weighting: scale_pos_weight={scale_pos:.3f} "
+                f"(pos={n_pos}, neg={n_neg})")
+
     models = {}
     for name, params in config.XGB_CONFIGS.items():
         model = xgb.XGBClassifier(
             **params,
+            scale_pos_weight=scale_pos,
             use_label_encoder=False,
             eval_metric="logloss",
             early_stopping_rounds=config.EARLY_STOPPING_ROUNDS,
