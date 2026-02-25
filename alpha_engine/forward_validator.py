@@ -716,6 +716,11 @@ def run_generation():
             "unrealized_pnl_pct": 0,
             "hold_days": 0,
             "created_at": _now_iso(),
+            # Confluence engine metadata
+            "confluence_score": signal.get("confluence_score", 1.0),
+            "confluence_reason": signal.get("confluence_reason", ""),
+            "confluence_strategies": signal.get("confluence_strategies", []),
+            "ensemble_only": signal.get("ensemble_only", False),
         }
 
         # Apply tweaks if any exist

@@ -259,7 +259,7 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "crypto_fear_greed_contrarian":  ["trending", "ranging", "transitional"],
     "funding_rate_extreme":          ["trending", "ranging", "transitional"],
     "wyckoff_accumulation":          ["ranging", "transitional"],
-    # "smart_money_fvg":             ["trending", "ranging", "transitional"],  # KILLED: 0% WR, -$369 on 5 trades
+    "smart_money_fvg":             ["trending", "ranging", "transitional"],  # ENSEMBLE-ONLY: 0% WR solo, but FVG zones confirm breakouts
     "coingecko_trending_volume":     ["trending", "ranging", "transitional"],
     "ape_wisdom_social_momentum":    ["trending", "ranging", "transitional"],
     "btc_dominance_reversal":        ["trending", "ranging", "transitional"],
@@ -286,7 +286,7 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "spike_momentum_ignition":  ["trending"],
     "spike_squeeze_breakout":   ["transitional", "trending"],
     "spike_rsi_extreme":        ["ranging"],
-    # "spike_volume_explosion":   ["trending"],  # KILLED: 0% WR, -$668 on 8 trades
+    "spike_volume_explosion":   ["trending"],  # ENSEMBLE-ONLY: 0% WR solo, but volume spike confirms other signals
     "spike_macd_divergence":    ["ranging", "transitional"],
     "spike_zscore_extreme":     ["ranging"],
 
@@ -706,12 +706,21 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
         strategies.update(EQUITY_STRATEGIES)
 
     # Load disabled strategies from auto-tuner
+    # NOTE: "disabled" strategies are NOT fully killed anymore — they run in
+    # "ensemble-only" mode via confluence_engine.  Their signals are collected
+    # but heavily suppressed unless another strategy agrees on the same symbol.
     disabled = set()
+    ensemble_only = set()
     try:
         from auto_tuner import get_disabled_strategies
         disabled = get_disabled_strategies()
         if disabled:
-            print(f"  Auto-tuner: {len(disabled)} strategies disabled")
+            print(f"  Auto-tuner: {len(disabled)} strategies -> ensemble-only mode")
+    except Exception:
+        pass
+    try:
+        from confluence_engine import ENSEMBLE_ONLY_STRATEGIES
+        ensemble_only = ENSEMBLE_ONLY_STRATEGIES
     except Exception:
         pass
 
@@ -724,8 +733,10 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     print(f"  Regime detection: {regime_counts}")
 
     for name, func in strategies.items():
-        if name in disabled:
-            continue  # Skip disabled strategy
+        if name in disabled and name not in ensemble_only:
+            # Fully disabled strategies that aren't even ensemble candidates
+            # Still run ensemble-only strategies — confluence_engine will gate them
+            continue
 
         try:
             # Some strategies accept context (fear_greed, funding rates, etc.)
@@ -751,7 +762,7 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
 
 def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
                             db: SQLiteStore) -> list[dict]:
-    """Rank signals with ML and apply filters."""
+    """Rank signals with ML, apply confluence engine, and filter."""
     if not signals:
         return []
 
@@ -761,7 +772,32 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
         sym = s["symbol"]
         symbol_counts[sym] = symbol_counts.get(sym, 0) + 1
 
-    # Score each signal
+    # ── Step 1: Confluence scoring (BEFORE ML scoring) ──
+    # This detects synergy pairs, anti-synergy, golden zones, type diversity
+    try:
+        from confluence_engine import (
+            compute_confluence_scores, apply_confluence_to_ml_scores,
+            filter_ensemble_only_signals, get_ensemble_summary,
+        )
+        # Load strategy performance for dynamic weighting
+        strategy_perf = {}
+        try:
+            perf_path = Path(__file__).parent / "data" / "strategy_performance.json"
+            if perf_path.exists():
+                strategy_perf = json.loads(perf_path.read_text())
+        except Exception:
+            pass
+        compute_confluence_scores(signals, strategy_perf)
+        n_confluent = sum(1 for s in signals if s.get("confluence_score", 1.0) > 1.0)
+        n_suppressed = sum(1 for s in signals if s.get("confluence_score", 1.0) < 1.0)
+        if n_confluent or n_suppressed:
+            print(f"  Confluence: {n_confluent} boosted, {n_suppressed} suppressed")
+        has_confluence = True
+    except Exception as e:
+        print(f"  Confluence engine not available: {e}")
+        has_confluence = False
+
+    # ── Step 2: ML scoring ──
     for signal in signals:
         strategy_stats = db.compute_strategy_stats(signal["strategy"])
         convergence = symbol_counts.get(signal["symbol"], 1) - 1
@@ -783,12 +819,24 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
             signal["ml_score_pre_regime"] = signal["ml_score"]
             signal["ml_score"] = round(signal["ml_score"] * 0.90, 3)
 
+    # ── Step 3: Apply confluence multipliers to ML scores ──
+    if has_confluence:
+        apply_confluence_to_ml_scores(signals)
+
     # Sort by ML score (highest first)
     signals.sort(key=lambda x: x.get("ml_score", 0), reverse=True)
 
     # Filter: minimum ML score threshold
     MIN_ML_SCORE = 0.40
     filtered = [s for s in signals if s.get("ml_score", 0) >= MIN_ML_SCORE]
+
+    # ── Step 4: Remove ensemble-only strategies that didn't make the cut ──
+    if has_confluence:
+        before = len(filtered)
+        filtered = filter_ensemble_only_signals(filtered, MIN_ML_SCORE)
+        removed = before - len(filtered)
+        if removed:
+            print(f"  Ensemble filter: removed {removed} solo ensemble-only signals")
 
     return filtered
 

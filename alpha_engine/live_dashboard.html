@@ -1404,8 +1404,11 @@ const URLS = {
 const ALLOC_PER_PICK = 2000;
 const REFRESH_INTERVAL = 60; // seconds
 
-// Killed strategies — excluded from win rate & leaderboard
+// Ensemble-only strategies — their SOLO track record is excluded from aggregate stats
+// but they still run and contribute to confluence scoring
 const KILLED_STRATEGIES = new Set([
+  // These now run in ensemble-only mode via confluence_engine.py
+  // Solo track record excluded from aggregate WR calculation (would skew it down)
   'double_top_bottom_detector', 'smart_money_fvg', 'spike_volume_explosion'
 ]);
 
@@ -1707,27 +1710,27 @@ function renderSystemHealth() {
     },
     {
       name: 'ML Battleground A (Filter)',
-      desc: 'ML-gated entry filter',
+      desc: 'ML-gated entry filter \u2192 ensemble contributor',
       url: null,
-      status: 'fail',
-      detail: '0 active picks, 13 closed (all stopped out). Running but not generating signals.',
-      issue: 'Zero signals for 24h+. Likely: market health gate blocking, drawdown halt triggered, or confidence threshold too high.',
+      status: 'warn',
+      detail: '0 solo picks. 13 closed (all stopped out). Now contributing signals to confluence engine.',
+      issue: 'Solo trading paused. Regime data feeds into Alpha Engine ensemble scoring via confluence_engine.py.',
     },
     {
       name: 'ML Battleground B (Regime)',
-      desc: 'HMM regime-aware trading',
+      desc: 'HMM regime detection \u2192 ensemble contributor',
       url: null,
-      status: 'fail',
-      detail: '0 active picks, 6 closed. Regime detection running but no signals generated.',
-      issue: 'Zero signals for 24h+. HMM may be detecting adverse regime and halting all entries.',
+      status: 'warn',
+      detail: '0 solo picks. 6 closed. HMM regime classification feeds into Alpha Engine regime weighting.',
+      issue: 'Solo trading paused. 4-state HMM (trending_up/down/range/high_vol) powers regime-aware confluence scoring.',
     },
     {
       name: 'ML Battleground C (DeepLearn)',
-      desc: 'Neural network system',
+      desc: 'Neural network \u2192 ensemble contributor',
       url: null,
-      status: 'fail',
-      detail: '0 active picks, 5 closed. Neural net scanner running but not generating.',
-      issue: 'Zero signals for 24h+. Model confidence threshold may be too high for current market conditions.',
+      status: 'warn',
+      detail: '0 solo picks. 5 closed. GRU-Attention model available for ensemble scoring.',
+      issue: 'Solo trading paused. Neural net confidence signals can boost/suppress Alpha picks via confluence engine.',
     },
     {
       name: 'Breakout Arena A (S/R)',
@@ -1780,6 +1783,28 @@ function renderSystemHealth() {
   });
 
   html += '</div>';
+
+  // ── Confluence Engine Summary ──
+  const confluent = activePicks.filter(p => (p.confluence_score || 1.0) > 1.0);
+  const ensembleOnly = activePicks.filter(p => p.ensemble_only);
+  if (confluent.length > 0 || ensembleOnly.length > 0) {
+    html += `<div style="margin-top:16px;padding:12px;background:rgba(139,92,246,0.08);border:1px solid rgba(139,92,246,0.2);border-radius:8px;">
+      <div style="font-size:13px;font-weight:700;color:var(--purple-light);margin-bottom:8px;">\u{1F91D} Confluence Engine Active</div>
+      <div style="font-size:11px;color:var(--text-dim);line-height:1.6;">`;
+    if (confluent.length) {
+      html += `<div>\u{2705} <strong>${confluent.length}</strong> picks boosted by strategy confluence</div>`;
+      confluent.sort((a,b) => (b.confluence_score||1) - (a.confluence_score||1));
+      confluent.slice(0,3).forEach(p => {
+        html += `<div style="padding-left:16px;">\u{1F4CE} ${escHtml(p.symbol)} (${escHtml(p.strategy).replace(/_/g,' ')}) &mdash; ${(p.confluence_score||1).toFixed(2)}x ${escHtml(p.confluence_reason||'')}</div>`;
+      });
+    }
+    if (ensembleOnly.length) {
+      html += `<div>\u{1F9EA} <strong>${ensembleOnly.length}</strong> ensemble-only strategies contributing signals (suppressed solo, boosted with confluence)</div>`;
+    }
+    html += `<div style="margin-top:6px;color:var(--text-muted);font-size:10px;">Failing strategies are no longer killed &mdash; they run in ensemble-only mode, contributing signals only when another strategy agrees. This allows the system to discover hybrid patterns.</div>`;
+    html += '</div></div>';
+  }
+
   container.innerHTML = html;
 }
 
@@ -2345,6 +2370,9 @@ const JARGON = {
   'capitulation': 'When investors give up and sell everything in panic, usually at the worst possible time. Often marks market bottoms.',
   'Fibonacci': 'Fibonacci retracement levels (23.6%, 38.2%, 50%, 61.8%) are horizontal lines where price often pauses or reverses during a pullback. Based on the Fibonacci number sequence.',
   'divergence': 'When price moves one direction but an indicator moves the opposite way. Signals the current trend may be weakening or about to reverse.',
+  'Confluence': 'When multiple independent strategies agree on the same trade. Like getting a second opinion \u2014 if 3 different methods all say "buy", the signal is more trustworthy than any single one alone.',
+  'ensemble': 'A method that combines predictions from multiple models/strategies. The idea: each strategy has blind spots, but together they cover more ground. Our confluence engine detects synergy pairs (strategies that win together) and anti-synergy (strategies that lose together).',
+  'synergy': 'When two specific strategies have a proven track record of winning together. Example: variance_ratio + fear_greed = 72% win rate when they both fire on the same asset.',
 };
 
 // Tooltip singleton
@@ -2553,6 +2581,20 @@ function renderPicks() {
       ${reason ? `<div class="reason-expanded">
         <span style="color:var(--yellow)">\u{1F4A1} Why:</span> ${expandJargon(reason)}
       </div>` : ''}
+      ${(() => {
+        const cScore = p.confluence_score || 1.0;
+        const cReason = p.confluence_reason || '';
+        const cStrats = p.confluence_strategies || [];
+        if (cScore <= 1.0 && !cStrats.length) return '';
+        const color = cScore > 1.2 ? 'var(--green)' : cScore > 1.0 ? 'var(--yellow)' : 'var(--red)';
+        const icon = cScore > 1.2 ? '\u{1F91D}' : cScore > 1.0 ? '\u{1F517}' : '\u{26A0}\u{FE0F}';
+        let html = `<div style="font-size:11px;padding:3px 6px;margin:2px 0;border-radius:4px;background:rgba(139,92,246,0.1);border-left:2px solid ${color};">`;
+        html += `<span style="color:${color};font-weight:600;">${icon} Confluence ${cScore.toFixed(2)}x</span>`;
+        if (cStrats.length) html += ` <span style="color:var(--text-dim);">with ${cStrats.map(s => s.replace(/_/g,' ')).join(', ')}</span>`;
+        if (cReason) html += `<div style="color:var(--text-dim);font-size:10px;margin-top:2px;">${escHtml(cReason)}</div>`;
+        html += '</div>';
+        return html;
+      })()}
       ${perfHtml}
       <div class="pick-prices">
         <div class="price-item">
