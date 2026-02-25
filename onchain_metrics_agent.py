@@ -20,7 +20,7 @@ import asyncio
 import logging
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple, Any
-from dataclasses import dataclass, asdict, field
+from dataclasses import dataclass, asdict
 import aiohttp
 import numpy as np
 import pandas as pd
@@ -47,25 +47,32 @@ class OnChainConfig:
     BLOCKCHAIN_COM_API_KEY: str = ''
 
     # Assets to track
-    SYMBOLS: List[str] = field(default_factory=lambda: ['BTC', 'ETH', 'SOL', 'ADA'])
+    SYMBOLS: Optional[List[str]] = None
 
     # Update frequencies
     METRICS_INTERVAL: int = 300  # 5 minutes
     WHALE_INTERVAL: int = 60     # 1 minute
 
     # Whale transaction thresholds (in USD)
-    WHALE_THRESHOLDS: Dict[str, float] = field(default_factory=lambda: {
-        'BTC': 1000000,  # $1M
-        'ETH': 500000,   # $500K
-        'SOL': 100000,   # $100K
-        'ADA': 50000     # $50K
-    })
+    WHALE_THRESHOLDS: Optional[Dict[str, float]] = None
 
     # Metrics to calculate
     ENABLE_WHALE_TRACKING: bool = True
     ENABLE_EXCHANGE_FLOWS: bool = True
     ENABLE_NETWORK_METRICS: bool = True
     ENABLE_MINING_METRICS: bool = True
+
+    def __post_init__(self):
+        if self.SYMBOLS is None:
+            self.SYMBOLS = ['BTC', 'ETH', 'SOL', 'ADA']
+
+        if self.WHALE_THRESHOLDS is None:
+            self.WHALE_THRESHOLDS = {
+                'BTC': 1000000,  # $1M
+                'ETH': 500000,   # $500K
+                'SOL': 100000,   # $100K
+                'ADA': 50000     # $50K
+            }
 
 # ============================================================================
 # DATA STRUCTURES

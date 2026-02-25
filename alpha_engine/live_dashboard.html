@@ -1294,7 +1294,8 @@
   </div>
 
   <div class="chart-card fade-in">
-    <div class="chart-title">Cumulative P&amp;L ($) per strategy check · $2,000 per pick allocation</div>
+    <div class="chart-title">P&amp;L per Strategy (Forward-Tracked) · $2,000 per pick allocation</div>
+    <div id="chart-net-summary" style="font-family:var(--mono);font-size:12px;padding:6px 12px;margin-bottom:8px;border-radius:6px;background:rgba(148,163,184,0.08);display:none"></div>
     <div class="chart-wrap" id="chart-container">
       <div class="status-box loading">Loading chart data...</div>
     </div>
@@ -2086,6 +2087,7 @@ function pad(n) { return String(n).padStart(2, '0'); }
 function renderChart() {
   const container = document.getElementById('chart-container');
   const badge = document.getElementById('chart-checks-badge');
+  const netSummary = document.getElementById('chart-net-summary');
 
   const entries = filterStrategyPerf(
     Object.entries(strategyPerf)
@@ -2097,14 +2099,34 @@ function renderChart() {
 
   if (entries.length === 0) {
     container.innerHTML = '<div class="status-box">No closed trade data yet</div>';
+    if (netSummary) netSummary.style.display = 'none';
     return;
   }
 
-  // Horizontal bar chart
+  // Net summary — show the REAL picture
+  const totalPnl = entries.reduce((sum, [,s]) => sum + (s.total_pnl_dollar || 0), 0);
+  const totalWins = entries.reduce((sum, [,s]) => sum + (s.wins || 0), 0);
+  const totalLosses = entries.reduce((sum, [,s]) => sum + (s.losses || 0), 0);
+  const totalClosed = entries.reduce((sum, [,s]) => sum + (s.closed_picks || 0), 0);
+  const profitableStrats = entries.filter(([,s]) => (s.total_pnl_dollar || 0) > 0).length;
+  const losingStrats = entries.filter(([,s]) => (s.total_pnl_dollar || 0) < 0).length;
+  const overallWR = totalClosed > 0 ? (totalWins / totalClosed * 100).toFixed(1) : '0';
+  const netColor = totalPnl >= 0 ? 'var(--green)' : 'var(--red)';
+
+  if (netSummary) {
+    netSummary.style.display = 'block';
+    netSummary.innerHTML = `<span style="color:${netColor};font-weight:600">NET P&L: ${formatPnl(totalPnl)}</span> &nbsp;|&nbsp; `
+      + `${totalWins}W / ${totalLosses}L (${overallWR}% WR) &nbsp;|&nbsp; `
+      + `${totalClosed} closed picks &nbsp;|&nbsp; `
+      + `<span style="color:var(--green)">${profitableStrats} profitable</span> / `
+      + `<span style="color:var(--red)">${losingStrats} losing</span> strategies`;
+  }
+
+  // Horizontal bar chart — now with W/L and avg/min/max P&L
   const maxPnl = Math.max(...entries.map(([,s]) => Math.abs(s.total_pnl_dollar || 0)), 1);
-  const W = 700, barH = 28, gap = 4;
+  const W = 900, barH = 28, gap = 4;
   const H = (barH + gap) * entries.length + 20;
-  const padL = 220, padR = 80;
+  const padL = 220, padR = 260;
   const cW = W - padL - padR;
 
   let bars = '';
@@ -2114,12 +2136,38 @@ function renderChart() {
     const bW = Math.max(2, Math.round(Math.abs(pnl) / maxPnl * cW));
     const color = pnl >= 0 ? 'var(--green)' : 'var(--red)';
     const x = pnl >= 0 ? padL : padL - bW;
+    const wins = s.wins || 0;
+    const losses = s.losses || 0;
     const wr = s.win_rate !== undefined ? (s.win_rate * 100).toFixed(0) + '%' : '?';
+    const avgPnl = s.avg_pnl_pct !== undefined ? (s.avg_pnl_pct * 100).toFixed(1) + '%' : '?';
     const label = name.replace(/_/g, ' ');
 
+    // Compute min/max P&L from by_symbol data
+    let minPnl = 0, maxPnlPct = 0;
+    if (s.by_symbol) {
+      const symPnls = Object.values(s.by_symbol).map(v => v.total_pnl || 0);
+      if (symPnls.length) {
+        minPnl = Math.min(...symPnls);
+        maxPnlPct = Math.max(...symPnls);
+      }
+    }
+
+    // Strategy name on left
     bars += `<text x="${padL - 8}" y="${y + barH/2 + 4}" class="chart-axis-label" text-anchor="end" style="font-size:10px">${escHtml(label)}</text>`;
-    bars += `<rect x="${x}" y="${y}" width="${bW}" height="${barH - 2}" rx="3" fill="${color}" opacity="0.7"><title>${name}: ${formatPnl(pnl)} | WR: ${wr} | ${s.wins||0}W/${s.losses||0}L</title></rect>`;
-    bars += `<text x="${pnl >= 0 ? padL + bW + 6 : padL - bW - 6}" y="${y + barH/2 + 4}" class="chart-axis-label" text-anchor="${pnl >= 0 ? 'start' : 'end'}" style="font-size:10px;fill:${color}">${formatPnl(pnl)}</text>`;
+
+    // Bar with tooltip
+    const tooltip = `${name}: ${formatPnl(pnl)} | ${wins}W/${losses}L (${wr}) | Avg: ${avgPnl} | Min: ${(minPnl*100).toFixed(1)}% | Max: ${(maxPnlPct*100).toFixed(1)}%`;
+    bars += `<rect x="${x}" y="${y}" width="${bW}" height="${barH - 2}" rx="3" fill="${color}" opacity="0.7"><title>${tooltip}</title></rect>`;
+
+    // P&L value right of bar
+    const pnlX = pnl >= 0 ? padL + bW + 6 : padL - bW - 6;
+    const pnlAnchor = pnl >= 0 ? 'start' : 'end';
+    bars += `<text x="${pnlX}" y="${y + barH/2 + 4}" class="chart-axis-label" text-anchor="${pnlAnchor}" style="font-size:10px;fill:${color}">${formatPnl(pnl)}</text>`;
+
+    // Stats annotation on far right: W/L | Avg P&L
+    const statsX = W - 8;
+    const dimColor = 'rgba(148,163,184,0.7)';
+    bars += `<text x="${statsX}" y="${y + barH/2 + 4}" class="chart-axis-label" text-anchor="end" style="font-size:9px;fill:${dimColor}">${wins}W/${losses}L (${wr}) avg:${avgPnl}</text>`;
   });
 
   // Zero line
