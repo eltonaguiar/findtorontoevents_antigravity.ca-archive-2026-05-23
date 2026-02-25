@@ -290,7 +290,8 @@ def scan():
                 rr = reward / risk if risk > 0 else 0
 
                 # --- Dynamic SL widening during volatility spikes ---
-                if len(df) >= 60:
+                # Skip SL widening for SELL signals — shorts thrive on volatility
+                if len(df) >= 60 and sig_dir != "SELL":
                     close_col = "close" if "close" in df.columns else "Close"
                     high_col = "high" if "high" in df.columns else "High"
                     low_col = "low" if "low" in df.columns else "Low"
@@ -311,8 +312,10 @@ def scan():
                         print(f"  [volatility] Widening SL for {pair}: {old_sl:.4g} -> {sl:.4g}")
 
                 # Dynamic SL widening based on market health
+                # EXCEPTION: SELL signals during PANIC should NOT have widened SL
+                # — shorts benefit from volatility expanding downward, tight SL is OK
                 health_sl_mult = dynamic_sl_multiplier(health, base_mult=1.0)
-                if health_sl_mult > 1.0:
+                if health_sl_mult > 1.0 and not (sig_dir == "SELL" and health == MarketHealth.PANIC):
                     old_sl = sl
                     sl_dist = abs(entry - sl)
                     if sig.get("signal_type", "BUY") == "BUY":
