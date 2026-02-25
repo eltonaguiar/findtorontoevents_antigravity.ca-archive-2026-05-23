@@ -74,6 +74,75 @@ jobs:
           print(f'  Active: {len(active)} | Closed: {total} | WR: {wr:.1f}% | PnL: {pnl:.2f}%')
           "
 
+      - name: Send Discord Notifications
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          pip install -q requests
+          python3 << 'PYEOF'
+          import json, os, requests
+
+          webhook = os.environ.get('DISCORD_WEBHOOK_URL', '')
+          if not webhook:
+              print('  No DISCORD_WEBHOOK_URL set, skipping')
+              exit(0)
+
+          try:
+              active = json.load(open('ml_battleground/system_f_clawsofdoom/data/active_picks.json'))
+              closed = json.load(open('ml_battleground/system_f_clawsofdoom/data/closed_picks.json'))
+              picks_data = json.load(open('ml_battleground/system_f_clawsofdoom/data/picks.json'))
+          except:
+              active, closed, picks_data = [], [], {}
+
+          wins = sum(1 for c in closed if c.get('exit_reason') == 'TP_HIT')
+          total = len(closed)
+          wr = (wins / total * 100) if total > 0 else 0
+          pnl = sum(c.get('realized_pnl_pct', 0) for c in closed)
+          pnl_dollar = sum(c.get('realized_pnl_dollar', 0) for c in closed)
+          fg = picks_data.get('market_snapshot', {}).get('fear_greed', 0)
+
+          color = 0x00FF66 if wr >= 60 else (0xFF6600 if wr >= 40 else 0xFF3333)
+
+          fields = [
+              {'name': 'Active Picks', 'value': str(len(active)), 'inline': True},
+              {'name': 'Closed', 'value': f'{wins}W / {total - wins}L ({total} total)', 'inline': True},
+              {'name': 'Win Rate', 'value': f'**{wr:.1f}%**', 'inline': True},
+              {'name': 'Realized PnL', 'value': f'**{pnl:+.2f}%** (${abs(pnl_dollar):.2f})', 'inline': True},
+              {'name': 'F&G Index', 'value': str(fg), 'inline': True},
+              {'name': 'Strategies', 'value': '6 (3L/2S/1C)', 'inline': True},
+          ]
+
+          if active:
+              lines = []
+              for p in active[:8]:
+                  u = p.get('unrealized_pnl_pct', 0)
+                  sign = '+' if u >= 0 else ''
+                  lines.append(f"`{p['symbol']:10s}` {p.get('direction','LONG')} {sign}{u:.2f}%")
+              unrealized = sum(p.get('unrealized_pnl_pct', 0) for p in active)
+              usign = '+' if unrealized >= 0 else ''
+              lines.append(f'**Unrealized: {usign}{unrealized:.2f}%**')
+              fields.append({'name': 'Open Positions', 'value': '\n'.join(lines)})
+
+          new_picks = picks_data.get('picks', [])
+          if new_picks:
+              np_lines = [f"`{p['symbol']:10s}` {p.get('direction','LONG')} conf={p.get('confidence',0)*100:.0f}%" for p in new_picks[:5]]
+              fields.append({'name': 'Latest Scan Picks', 'value': '\n'.join(np_lines)})
+
+          embed = {
+              'title': 'CLAWS OF DOOM v3 — System F Status',
+              'color': color,
+              'fields': fields,
+              'footer': {'text': 'System F — Claws of Doom | https://eltonaguiar.github.io/CLAWSOFDOOM/'},
+              'url': 'https://eltonaguiar.github.io/CLAWSOFDOOM/',
+          }
+
+          try:
+              r = requests.post(webhook, json={'embeds': [embed]}, timeout=10)
+              print(f'  Discord: sent ({r.status_code})')
+          except Exception as e:
+              print(f'  Discord: failed ({e})')
+          PYEOF
+
       - name: Commit synced data
         run: |
           git config user.name "github-actions[bot]"
