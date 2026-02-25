@@ -1,5 +1,5 @@
 # SUPER DETAILED BLUEPRINT — All Trading Systems
-## Generated: Feb 25, 2026 at 08:18 AM EST (13:18 UTC) | Updated: 11:30 PM EST
+## Generated: Feb 25, 2026 at 08:18 AM EST (13:18 UTC) | Updated: Feb 26 00:30 AM EST
 ## Repository: github.com/eltonaguiar/findtorontoevents_antigravity.ca
 
 ---
@@ -747,5 +747,89 @@ External review from **Inception Labs Mercury** suggested ~30 improvements. Tria
 
 ---
 
-*End of SUPER DETAILED Blueprint — Feb 25, 2026 11:30 PM EST (updated from 09:35 PM)*
+## SECTION 12: ALPHA ENGINE DASHBOARD ENHANCEMENTS (Feb 26, 2026 00:30 EST)
+
+### 12.1 Strategy Guide Redesign
+
+**Problem:** Dashboard showed only 8 of 42 strategies in a static HTML grid. Users had no idea what strategies like "autocorrelation_exploiter" actually do. The "Why" reason text on pick cards used unexplained statistical jargon (r=, p<, Hurst H=, sigma, lag).
+
+**Solution: Dynamic Strategy Guide**
+
+| Component | Before | After |
+|-----------|--------|-------|
+| Strategy count | 8 static cards | **42 dynamic cards** from `STRATEGY_GLOSSARY` |
+| Sorting | None | By win rate (descending), profitable first |
+| Filtering | None | Category (Crypto/Forex/Equity) + Style (Reversal/Momentum/Breakout/Carry/Seasonal) + text search |
+| Pagination | All visible | Top 8 shown, "Show all N strategies" expander |
+| Stats | Hardcoded WR | **Live from strategy_performance.json** (WR, W/L, P&L, avg%) |
+| Detail | Plain text | **Click-to-expand** → plain-English explanation + academic source + jargon tooltips |
+| Color coding | Green/yellow | Green = profitable, Red = losing, Yellow = no data, Red+DISABLED badge = killed |
+
+**Glossary coverage:** 44 strategies documented (was 24). Each entry has: `name`, `explain` (plain English, 2-3 sentences), `source` (academic citation), `category`, `style`.
+
+**Jargon dictionary:** 55+ terms with inline tooltips. New statistical terms added:
+- `p-value`, `p<0.05`, `p<0.01` — statistical significance
+- `autocorrelation`, `correlation` — how price moves predict future moves
+- `lag` — time periods back for comparison
+- `Hurst` — market regime detection (trending vs mean-reverting)
+- `sigma`, `σ` — standard deviation / extreme move detection
+- `bar` — candlestick period explanation
+- `regime` — market mode (trending/ranging/volatile)
+- `NVT`, `FVG`, `BOS`, `CHOCH`, `ICT`, `SMC` — on-chain + institutional terms
+- `OI`, `funding rate`, `drawdown` — derivatives + risk terms
+
+**Pattern-matching `expandJargon()`:** Enhanced to catch statistical notation in reason text:
+- `r=-0.120` → tooltip explaining correlation coefficient
+- `p<0.05` → tooltip explaining statistical significance
+- `H=0.183` → tooltip explaining Hurst exponent
+- `VR(5)=0.59` → tooltip explaining variance ratio
+- `3.1-sigma` → tooltip explaining standard deviations
+- `1-bar return` → tooltip explaining candlestick returns
+
+### 12.2 P&L Honesty Fix
+
+**Problem:** P&L Timeline chart sorted strategies by P&L descending, putting all green (profitable) bars at the top. Users saw only green and assumed the system was profitable. Reality: NET -$4,192 across 129 closed picks.
+
+**Audit results:**
+- 15 profitable strategies: +$5,627 combined (75.5% WR)
+- 24 losing strategies: -$9,819 combined
+- NET: -$4,192 total
+
+**Top 5 winners:** autocorrelation_exploiter (83% WR, +$1,459), hurst_regime_adaptive (83%, +$963), volume_profile_value_area (80%, +$887), multi_sigma_reversal (100%, +$656), adaptive_vr_confluence (67%, +$436)
+
+**Top 5 losers (recommend disable):** double_top_bottom_detector (-$1,134), fourier_cycle_detector (-$935), m2_liquidity_lag (-$879), price_touch_recurrence (-$874), smart_money_fvg (-$744)
+
+**Changes:**
+- NET P&L summary banner above chart (shows filtered vs full-system context)
+- Chart filter bar: Top 5 / Top 10 / All / Positive P&L / Negative P&L / strategy search
+- W/L count + WR% annotation on every bar
+- Strategy detail expand: click any bar → entry/close prices, dates EST, realized/unrealized P&L
+
+### 12.3 Dynamic System Health Monitor
+
+**Problem:** Health monitor had hardcoded static text. 5 of 8 external systems showed wrong data (e.g., claimed "6 closed picks" for Battleground B but file was empty; claimed "2 active BTC SHORT" for Arena C but had 0 active picks).
+
+**Solution:** `renderSystemHealth()` now:
+1. Fetches real JSON data from each system's GitHub raw URLs (18 parallel `fetch()` calls)
+2. Computes actual: pick counts, win rates, data freshness (hours since last update)
+3. Auto-classifies: >24h stale = DEGRADED, no data = FAILING, fresh + picks = OPERATIONAL
+4. Added Claws of Doom to monitor (was missing)
+
+**Systems fetched:**
+```
+crypto_ml_edge/data/{active,closed}_picks.json
+claude_gainer_ml/data/{active,closed}_picks.json
+ml_battleground/system_{a,b,c}*/data/{active,closed}_picks.json
+breakout_arena/approach_{a,b,c}*/data/{active,closed}_picks.json
+CLAWSOFDOOM/docs/{active,closed}_picks.json
+```
+
+### 12.4 Hub Dashboard Updates
+
+- **Alpha Engine statusNote:** Updated from generic "28.6% WR" to structured breakdown with top 5 winners (green, with WR + P&L) and 5 worst (red, recommended for disable). Links to Alpha dashboard for full breakdown.
+- **COD timestamp fix:** `getCloseDate()` now checks `exit_time_est` field (Claws of Doom writes `exit_time_est`, Hub expected `exit_time`).
+
+---
+
+*End of SUPER DETAILED Blueprint — Feb 26, 2026 00:30 AM EST*
 *Repository: github.com/eltonaguiar/findtorontoevents_antigravity.ca*

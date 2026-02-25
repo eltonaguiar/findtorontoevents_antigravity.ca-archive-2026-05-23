@@ -1,5 +1,5 @@
 # SIMPLE BLUEPRINT — Executive Summary
-## Updated: Feb 25, 2026 at 11:30 PM EST (was 09:35 PM)
+## Updated: Feb 26, 2026 at 12:30 AM EST (was 11:30 PM)
 ## For: AI/Analyst Review of Trading System Performance
 
 ---
@@ -277,4 +277,38 @@ Systems tracked for rolling WR: Mercury 2, Alpha Engine, Claws of Doom, ML Battl
 
 ---
 
-*End of Simple Blueprint — Feb 25, 2026 23:30 EST*
+## LATEST ENHANCEMENTS (Feb 26, 2026 00:30 EST)
+
+### Alpha Engine Strategy Guide Redesign
+- **Was:** Static 8 hardcoded strategy cards, no explanations for 80% of strategies
+- **Now:** Dynamic guide with **all 42 strategies**, sorted by win rate
+- **Filters:** Category (Crypto/Forex/Equity) + Style (Reversal/Momentum/Breakout/Carry/Seasonal) + Search
+- **Click-to-expand:** Each card reveals plain-English explanation + academic source
+- **Live stats:** WR%, W/L, P&L pulled from `strategy_performance.json` in real-time
+- **Jargon tooltips:** 55+ terms auto-highlighted in pick reason text (p-value, autocorrelation, Hurst, sigma, lag, etc.)
+
+### Alpha Engine P&L Honesty Fix
+- **Problem:** P&L chart showed only green bars (sorted winners to top), hiding NET -$4,192 in losses
+- **Fix:** NET P&L summary banner, W/L annotations per bar, chart filter bar (Top 5/10/Positive/Negative/Search)
+- **Strategy detail expand:** Click any bar → entry/close prices, dates EST, realized/unrealized P&L breakdown
+
+### Dynamic System Health Monitor
+- **Was:** Hardcoded static status text (5 of 8 systems had wrong data)
+- **Now:** Fetches real JSON data from each system's GitHub files (18 parallel requests)
+- **Auto-detects:** Pick counts, win rates, data freshness (stale >24h = DEGRADED, no data = FAILING)
+- **Added:** Claws of Doom to health monitor
+
+### Hub Dashboard Updates
+- **Alpha Engine status note:** Now shows top 5 winning strategies with WR/P&L + 5 worst strategies recommended for disabling
+- **COD timestamp fix:** Closed trades now show proper timestamps (was "Closed: no timestamp")
+
+### Systems Requiring Investigation
+| System | Issue | Priority |
+|--------|-------|----------|
+| Breakout Arena A (S/R) | Dormant 2+ days, no output since Feb 23 | Medium |
+| Claude Gainer ML | Data 9h+ stale, not updating on schedule | Medium |
+| Battleground B & C | Workflows running but producing empty data files | Low |
+
+---
+
+*End of Simple Blueprint — Feb 26, 2026 00:30 EST*
