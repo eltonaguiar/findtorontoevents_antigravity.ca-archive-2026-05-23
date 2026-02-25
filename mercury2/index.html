@@ -86,6 +86,10 @@
 
 <div class="section">
   <div class="section-title">Top 5 Predicted Gainers (Next 24h)</div>
+  <div style="color:var(--muted);font-size:11px;margin-bottom:8px;padding:8px;background:var(--card);border:1px solid var(--border);border-radius:6px">
+    <strong style="color:var(--text)">What is this?</strong> A LightGBM regression model predicts which coins will gain the most in the next 24 hours. The <strong style="color:var(--text)">%</strong> shown is the <em>predicted</em> return, not actual performance. These are <strong style="color:var(--text)">NOT traded signals</strong> — the actual trading signals come from the XGBoost ensemble above (with TP/SL). Think of these as "watchlist" items.
+    <span id="gainers-timestamp" style="display:block;margin-top:4px;color:var(--muted)"></span>
+  </div>
   <div id="gainers-container"><div class="loading">Loading...</div></div>
 </div>
 
@@ -94,9 +98,9 @@
   <table id="closed-table">
     <thead><tr>
       <th>Symbol</th><th>Direction</th><th>Entry</th><th>Exit</th>
-      <th>Result</th><th>P&L</th><th>Exit Time</th><th>Reason</th>
+      <th>Result</th><th>P&L</th><th>Opened</th><th>Closed</th><th>Reason</th>
     </tr></thead>
-    <tbody id="closed-body"><tr><td colspan="8" class="loading">Loading...</td></tr></tbody>
+    <tbody id="closed-body"><tr><td colspan="9" class="loading">Loading...</td></tr></tbody>
   </table>
 </div>
 
@@ -173,14 +177,22 @@ async function load() {
   // Top gainers
   const gc = document.getElementById("gainers-container");
   if (gainers && gainers.length > 0) {
+    // Show when predictions were generated
+    const gTs = document.getElementById("gainers-timestamp");
+    if (summary && summary.timestamp) {
+      gTs.textContent = "Predictions generated: " + fmtTime(summary.timestamp) + " — valid for ~24h from that time";
+    }
     gc.innerHTML = gainers.map((g, i) => `<div class="gainer-card">
       <div>
         <span style="color:var(--muted);font-size:11px">#${i+1}</span>
         <span class="gainer-sym">${g.symbol}</span>
         <span style="color:var(--muted);margin-left:8px">$${fmt(g.current_price, 2)}</span>
       </div>
-      <div class="gainer-ret ${g.predicted_return_pct >= 0 ? 'pnl-pos' : 'pnl-neg'}">
-        ${g.predicted_return_pct >= 0 ? '+' : ''}${g.predicted_return_pct}%
+      <div>
+        <div class="gainer-ret ${g.predicted_return_pct >= 0 ? 'pnl-pos' : 'pnl-neg'}">
+          ${g.predicted_return_pct >= 0 ? '+' : ''}${g.predicted_return_pct}%
+        </div>
+        <div style="font-size:10px;color:var(--muted);text-align:right">predicted</div>
       </div>
     </div>`).join("");
   } else {
@@ -198,11 +210,12 @@ async function load() {
       <td>${fmt(p.exit_price)}</td>
       <td><span class="tag-${(p.status||'').toLowerCase()}">${p.status||'—'}</span></td>
       <td>${fmtPct(p.realized_pnl_pct)}</td>
+      <td style="font-size:11px">${fmtTime(p.timestamp || p.entry_time)}</td>
       <td style="font-size:11px">${fmtTime(p.exit_time)}</td>
       <td class="reason">${p.exit_reason || '—'}</td>
     </tr>`).join("");
   } else {
-    cbody.innerHTML = '<tr><td colspan="8" class="loading">No closed picks yet</td></tr>';
+    cbody.innerHTML = '<tr><td colspan="9" class="loading">No closed picks yet</td></tr>';
   }
 }
 
