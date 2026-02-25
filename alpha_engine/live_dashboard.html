@@ -1357,42 +1357,30 @@
   <div class="section-header" style="margin-top:32px;">
     <div class="section-title">Strategy Guide</div>
     <div class="section-line"></div>
-    <div class="section-badge">What each strategy does</div>
+    <div class="section-badge" id="guide-badge">Loading...</div>
   </div>
 
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;margin-bottom:24px;">
-    <div class="pick-card fade-in" style="padding:14px;">
-      <div style="font-weight:700;color:var(--green);margin-bottom:6px;">variance_ratio_momentum</div>
-      <div style="font-size:11px;color:var(--text-dim);line-height:1.5;">Detects when price momentum shifts from mean-reverting to trending using the Lo-MacKinlay variance ratio test. When VR &gt; 1 with rising volume, price tends to continue its move. Academic basis: Lo &amp; MacKinlay (1988). <strong>83% WR on 6 trades, +$772.</strong></div>
-    </div>
-    <div class="pick-card fade-in" style="padding:14px;">
-      <div style="font-weight:700;color:var(--green);margin-bottom:6px;">spike_macd_divergence</div>
-      <div style="font-size:11px;color:var(--text-dim);line-height:1.5;">Identifies when MACD histogram diverges from price during a volume spike &mdash; price makes lower lows but MACD makes higher lows, signaling hidden bullish momentum. Combines classic divergence (Appel 1979) with volume confirmation. <strong>100% WR on 3 trades, +$61.</strong></div>
-    </div>
-    <div class="pick-card fade-in" style="padding:14px;">
-      <div style="font-weight:700;color:var(--green);margin-bottom:6px;">rsi_hidden_divergence</div>
-      <div style="font-size:11px;color:var(--text-dim);line-height:1.5;">Finds hidden bullish RSI divergence &mdash; price pulls back to a higher low while RSI dips to a lower low, indicating the underlying trend is still strong despite the pullback. Based on Wilder (1978) RSI with trend confirmation via 50-day SMA. <strong>100% WR on 1 trade, +$7.</strong></div>
-    </div>
-    <div class="pick-card fade-in" style="padding:14px;">
-      <div style="font-weight:700;color:var(--green);margin-bottom:6px;">fib_trend_pullback</div>
-      <div style="font-size:11px;color:var(--text-dim);line-height:1.5;">3-layer confluence: (1) confirms uptrend via 50 SMA &gt; 200 SMA, (2) waits for price to pull back to 38.2%, 50%, or 61.8% Fibonacci retracement level, (3) confirms reversal with RSI divergence. Based on Osler (2000) Fibonacci clustering + Brock et al. (1992) moving average rules. <strong>Currently active with QQQ pick.</strong></div>
-    </div>
-    <div class="pick-card fade-in" style="padding:14px;">
-      <div style="font-weight:700;color:var(--green);margin-bottom:6px;">carry_trade_momentum</div>
-      <div style="font-size:11px;color:var(--text-dim);line-height:1.5;">Exploits funding rate carry in crypto perpetual futures. When funding rate is strongly negative (shorts paying longs), goes long spot &mdash; historically produces 19-115% annualized returns. Based on documented carry trade research from Kraken &amp; Paradigm. <strong>100% WR on 1 trade, +$18.</strong></div>
-    </div>
-    <div class="pick-card fade-in" style="padding:14px;">
-      <div style="font-weight:700;color:var(--green);margin-bottom:6px;">fractal_sr_bounce</div>
-      <div style="font-size:11px;color:var(--text-dim);line-height:1.5;">Detects support/resistance levels using Bill Williams fractals (5-bar highs/lows), then buys when price bounces off a multi-touch support zone with volume confirmation. Fractal geometry applied to market structure. <strong>100% WR on 1 trade, +$45.</strong></div>
-    </div>
-    <div class="pick-card fade-in" style="padding:14px;">
-      <div style="font-weight:700;color:var(--yellow);margin-bottom:6px;">multi_sigma_reversal</div>
-      <div style="font-size:11px;color:var(--text-dim);line-height:1.5;">Mean reversion on steroids &mdash; triggers when price moves &gt;2 standard deviations from its 20-period mean (a statistically extreme move). Bets on regression to the mean, which happens ~95% of the time per normal distribution theory. <strong>100% WR on 1 trade, +$120.</strong></div>
-    </div>
-    <div class="pick-card fade-in" style="padding:14px;">
-      <div style="font-weight:700;color:var(--yellow);margin-bottom:6px;">price_level_magnetism</div>
-      <div style="font-size:11px;color:var(--text-dim);line-height:1.5;">Identifies "magnetic" price levels (round numbers, previous highs/lows) where order flow clusters. When price approaches these levels with momentum, it tends to get pulled toward and through them. Based on behavioral finance and order flow analysis. <strong>100% WR on 2 trades, +$1.</strong></div>
-    </div>
+  <div id="guide-filter-bar" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 0 10px;font-size:11px;">
+    <span style="color:var(--text-muted);font-size:10px;text-transform:uppercase;letter-spacing:1px;margin-right:4px;">Category:</span>
+    <button class="filter-pill active" data-guide-cat="all">All</button>
+    <button class="filter-pill" data-guide-cat="crypto">Crypto</button>
+    <button class="filter-pill" data-guide-cat="forex">Forex</button>
+    <button class="filter-pill" data-guide-cat="equity">Equity</button>
+    <span style="color:var(--text-muted);font-size:10px;margin-left:8px;">|</span>
+    <span style="color:var(--text-muted);font-size:10px;text-transform:uppercase;letter-spacing:1px;margin-left:4px;margin-right:4px;">Style:</span>
+    <button class="filter-pill active" data-guide-style="all">All</button>
+    <button class="filter-pill" data-guide-style="reversal">Reversal</button>
+    <button class="filter-pill" data-guide-style="momentum">Momentum</button>
+    <button class="filter-pill" data-guide-style="breakout">Breakout</button>
+    <button class="filter-pill" data-guide-style="carry">Carry</button>
+    <button class="filter-pill" data-guide-style="seasonal">Seasonal</button>
+    <span style="color:var(--text-muted);font-size:10px;margin-left:8px;">|</span>
+    <input type="text" id="guide-search" placeholder="Search strategy..." style="background:var(--card);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:3px 8px;font-size:11px;width:160px;outline:none;" />
+  </div>
+
+  <div id="guide-container" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;margin-bottom:8px;"></div>
+  <div style="text-align:center;margin-bottom:24px;">
+    <button id="guide-show-more" class="filter-pill" style="padding:6px 20px;font-size:12px;cursor:pointer;">Show all strategies</button>
   </div>
 
   <!-- ACTIVE PICKS -->
@@ -2102,6 +2090,154 @@ async function renderSystemHealth() {
   container.innerHTML = html;
 }
 
+// ── STRATEGY GUIDE (dynamic) ─────────────────────────────────────────────────
+let guideFilterCat = 'all';
+let guideFilterStyle = 'all';
+let guideSearchTerm = '';
+let guideShowAll = false;
+const GUIDE_INITIAL = 8;
+
+function renderStrategyGuide() {
+  const container = document.getElementById('guide-container');
+  const badge = document.getElementById('guide-badge');
+  const showMoreBtn = document.getElementById('guide-show-more');
+  if (!container) return;
+
+  // Build array of strategies with perf data merged
+  const entries = Object.entries(STRATEGY_GLOSSARY).map(([key, g]) => {
+    const perf = strategyPerf[key] || {};
+    const closed = perf.closed_picks || 0;
+    const wins = perf.wins || 0;
+    const losses = perf.losses || 0;
+    const wr = closed > 0 ? (wins / closed * 100) : null;
+    const pnl = perf.total_pnl_dollar || 0;
+    const avgPnl = perf.avg_pnl_pct || 0;
+    const active = activePicks.filter(p => p.strategy === key).length;
+    const isKilled = KILLED_STRATEGIES.has(key);
+    return { key, ...g, closed, wins, losses, wr, pnl, avgPnl, active, isKilled };
+  });
+
+  // Filter
+  let filtered = entries.filter(e => {
+    if (guideFilterCat !== 'all' && (e.category || 'crypto') !== guideFilterCat) return false;
+    if (guideFilterStyle !== 'all' && (e.style || '') !== guideFilterStyle) return false;
+    if (guideSearchTerm) {
+      const q = guideSearchTerm.toLowerCase();
+      return e.key.includes(q) || (e.name||'').toLowerCase().includes(q) || (e.explain||'').toLowerCase().includes(q);
+    }
+    return true;
+  });
+
+  // Sort: profitable first (by WR desc, then P&L), then no-data, then losers
+  filtered.sort((a, b) => {
+    if (a.isKilled !== b.isKilled) return a.isKilled ? 1 : -1;
+    if (a.wr !== null && b.wr === null) return -1;
+    if (a.wr === null && b.wr !== null) return 1;
+    if (a.wr !== null && b.wr !== null) return b.wr - a.wr || b.pnl - a.pnl;
+    return 0;
+  });
+
+  const total = filtered.length;
+  const visible = guideShowAll || guideSearchTerm ? filtered : filtered.slice(0, GUIDE_INITIAL);
+
+  badge.textContent = `${total} strategies` + (guideFilterCat !== 'all' || guideFilterStyle !== 'all' || guideSearchTerm ? ' (filtered)' : '');
+
+  let html = '';
+  visible.forEach(e => {
+    const nameColor = e.isKilled ? 'var(--red)' : e.pnl > 0 ? 'var(--green)' : e.closed > 0 ? 'var(--red)' : 'var(--yellow)';
+    const catBadge = e.category ? `<span style="background:${e.category==='crypto'?'rgba(139,92,246,0.2);color:#a78bfa':e.category==='forex'?'rgba(59,130,246,0.2);color:#60a5fa':'rgba(34,197,94,0.2);color:#4ade80'};padding:1px 6px;border-radius:4px;font-size:9px;text-transform:uppercase;">${escHtml(e.category)}</span>` : '';
+    const styleBadge = e.style ? `<span style="background:rgba(255,255,255,0.05);color:var(--text-muted);padding:1px 6px;border-radius:4px;font-size:9px;text-transform:uppercase;">${escHtml(e.style)}</span>` : '';
+    const killedBadge = e.isKilled ? '<span style="background:rgba(239,68,68,0.2);color:#ef4444;padding:1px 6px;border-radius:4px;font-size:9px;text-transform:uppercase;">DISABLED</span>' : '';
+
+    // Stats line
+    let statsHtml = '';
+    if (e.closed > 0) {
+      const wrColor = e.wr >= 60 ? 'var(--green)' : e.wr >= 40 ? 'var(--yellow)' : 'var(--red)';
+      const pnlColor = e.pnl > 0 ? 'var(--green)' : 'var(--red)';
+      statsHtml = `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:10px;">
+        <span style="color:${wrColor};font-weight:600;">${e.wr.toFixed(0)}% WR</span>
+        <span style="color:var(--text-muted);">${e.wins}W / ${e.losses}L</span>
+        <span style="color:${pnlColor};font-weight:600;">${e.pnl > 0 ? '+' : ''}$${e.pnl.toFixed(0)}</span>
+        ${e.avgPnl ? `<span style="color:var(--text-muted);">avg ${e.avgPnl > 0 ? '+' : ''}${e.avgPnl.toFixed(1)}%</span>` : ''}
+        ${e.active > 0 ? `<span style="color:var(--green);">${e.active} active</span>` : ''}
+      </div>`;
+    } else if (e.active > 0) {
+      statsHtml = `<div style="margin-top:6px;font-size:10px;color:var(--yellow);">${e.active} active pick${e.active > 1 ? 's' : ''} (no closed data yet)</div>`;
+    } else {
+      statsHtml = `<div style="margin-top:6px;font-size:10px;color:var(--text-muted);">No trades yet</div>`;
+    }
+
+    // Expandable detail
+    const detailId = 'guide-detail-' + e.key;
+    html += `<div class="pick-card fade-in" style="padding:14px;cursor:pointer;" onclick="document.getElementById('${detailId}').style.display=document.getElementById('${detailId}').style.display==='none'?'block':'none'">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px;">
+        <div style="font-weight:700;color:${nameColor};font-size:12px;">${escHtml(e.name || e.key)}</div>
+        <div style="display:flex;gap:4px;flex-shrink:0;">${catBadge}${styleBadge}${killedBadge}</div>
+      </div>
+      <div style="font-size:10px;color:var(--text-muted);margin-bottom:2px;font-family:monospace;">${escHtml(e.key)}</div>
+      ${statsHtml}
+      <div id="${detailId}" style="display:none;margin-top:10px;padding-top:8px;border-top:1px solid var(--border);">
+        <div style="font-size:11px;color:var(--text-dim);line-height:1.6;margin-bottom:6px;">${expandJargon(e.explain || 'No description available.')}</div>
+        ${e.source ? `<div style="font-size:10px;color:var(--text-muted);font-style:italic;">Source: ${escHtml(e.source)}</div>` : ''}
+      </div>
+    </div>`;
+  });
+
+  container.innerHTML = html;
+
+  // Show more button
+  if (guideSearchTerm || guideShowAll || total <= GUIDE_INITIAL) {
+    showMoreBtn.style.display = 'none';
+  } else {
+    showMoreBtn.style.display = '';
+    showMoreBtn.textContent = `Show all ${total} strategies`;
+  }
+
+  // Wire jargon tooltips inside guide cards
+  container.querySelectorAll('.jargon').forEach(el => {
+    el.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const term = el.dataset.jargon;
+      const entry = JARGON[term];
+      if (entry) showTooltip(el, term, entry);
+    });
+  });
+}
+
+// Wire guide filter events
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('[data-guide-cat]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      guideFilterCat = btn.dataset.guideCat;
+      document.querySelectorAll('[data-guide-cat]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      guideShowAll = false;
+      renderStrategyGuide();
+    });
+  });
+  document.querySelectorAll('[data-guide-style]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      guideFilterStyle = btn.dataset.guideStyle;
+      document.querySelectorAll('[data-guide-style]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      guideShowAll = false;
+      renderStrategyGuide();
+    });
+  });
+  const searchInput = document.getElementById('guide-search');
+  if (searchInput) {
+    let debounce;
+    searchInput.addEventListener('input', () => {
+      clearTimeout(debounce);
+      debounce = setTimeout(() => { guideSearchTerm = searchInput.value.trim(); renderStrategyGuide(); }, 200);
+    });
+  }
+  const showMoreBtn = document.getElementById('guide-show-more');
+  if (showMoreBtn) {
+    showMoreBtn.addEventListener('click', () => { guideShowAll = true; renderStrategyGuide(); });
+  }
+});
+
 // ── RENDER ALL ────────────────────────────────────────────────────────────────
 function renderAll() {
   renderHero();
@@ -2109,6 +2245,7 @@ function renderAll() {
   renderCalendar();
   renderSystemHealth();
   renderLeaderboard();
+  renderStrategyGuide();
   buildFilterBar();
   renderPicks();
   renderAuditLog();
@@ -2663,122 +2800,260 @@ const STRATEGY_GLOSSARY = {
   fear_greed_extreme_dca: {
     name: 'Fear & Greed Extreme DCA',
     explain: 'Uses the Crypto Fear & Greed Index (a 0-100 score combining volatility, social media, surveys, BTC dominance, and Google trends) to detect when the market is in "Extreme Fear" (below 10). Historically, buying during extreme fear and selling when greed returns has beaten buy-and-hold. DCA means Dollar-Cost Averaging \u2014 buying a fixed dollar amount at regular intervals to reduce timing risk.',
-    source: 'Alternative.me Fear & Greed Index; Nasdaq backtest 2018-2024 showed 14.6% annual return using F&G DCA.'
+    source: 'Alternative.me Fear & Greed Index; Nasdaq backtest 2018-2024 showed 14.6% annual return using F&G DCA.',
+    category: 'crypto', style: 'reversal'
   },
   connors_rsi2: {
     name: 'Connors RSI-2 Mean Reversion',
     explain: 'When RSI-2 (a 2-day momentum score from 0-100) drops below 5, the asset is extremely oversold \u2014 meaning it dropped fast. This strategy buys the dip, betting the price will snap back to normal (called "mean reversion"). It only buys when the long-term trend is still up (price above 200-day average).',
-    source: 'Larry Connors & Cesar Alvarez (2008) "Short Term Trading Strategies That Work" \u2014 73% historical win rate on S&P 500.'
+    source: 'Larry Connors & Cesar Alvarez (2008) "Short Term Trading Strategies That Work" \u2014 73% historical win rate on S&P 500.',
+    category: 'equity', style: 'reversal'
   },
   vix_crypto_fear_capitulation: {
     name: 'VIX / Fear Capitulation Reversal',
     explain: 'When the VIX (stock market fear gauge) spikes above 30 OR the Crypto Fear & Greed drops below 15, it means panic selling. This strategy buys during panic because historically, extreme fear precedes a recovery \u2014 the "crowd" sells at the worst time. "Capitulation" means investors give up and dump everything.',
-    source: 'Alternative.me F&G documented by crypto researchers; VIX mean-reversion documented by CBOE.'
+    source: 'Alternative.me F&G documented by crypto researchers; VIX mean-reversion documented by CBOE.',
+    category: 'crypto', style: 'reversal'
   },
   variance_ratio_momentum: {
     name: 'Variance Ratio Momentum',
     explain: 'Compares short-term price swings to long-term price swings. If the ratio deviates from 1.0, the price is trending (not random). When it detects a strong trend, it rides the momentum. Think of it as a "is this move for real?" detector.',
-    source: 'Lo & MacKinlay (1988) "Stock Market Prices Do Not Follow Random Walks" \u2014 foundational quant finance paper.'
+    source: 'Lo & MacKinlay (1988) "Stock Market Prices Do Not Follow Random Walks" \u2014 foundational quant finance paper.',
+    category: 'crypto', style: 'momentum'
   },
   session_momentum_continuation: {
     name: 'Session Momentum Continuation',
     explain: 'If a trading session (London, NY, Tokyo) starts with a strong move in one direction, this strategy bets it continues. Like a train \u2014 once it builds speed, it tends to keep going within the same session. Uses MACD (Moving Average Convergence/Divergence) to measure momentum strength.',
-    source: 'Well-documented intraday pattern across forex markets.'
+    source: 'Well-documented intraday pattern across forex markets.',
+    category: 'crypto', style: 'momentum'
   },
   community_london_breakout_v2_forex: {
     name: 'London Breakout (Forex)',
     explain: 'During the quiet Asian session, currency prices consolidate in a narrow range. When London opens at 8am GMT, heavy volume breaks the range. This strategy buys/sells the breakout direction. Works because London is the world\'s largest forex center \u2014 its opening creates genuine price discovery.',
-    source: 'Documented 62% win rate across GBP, EUR, and JPY pairs.'
+    source: 'Documented 62% win rate across GBP, EUR, and JPY pairs.',
+    category: 'forex', style: 'breakout'
   },
   fib_trend_pullback: {
     name: 'Fibonacci Trend Pullback + RSI Divergence',
     explain: 'In an uptrend, prices often pull back to Fibonacci levels (38.2%, 50%, 61.8% of the prior swing) before resuming. These levels come from the Fibonacci sequence and act as natural support. The strategy buys at these pullback levels, especially if RSI (Relative Strength Index \u2014 a 0-100 momentum score) shows the pullback is losing steam.',
-    source: 'Brock et al. (1992) J. Finance; Osler (2000) FRBNY; Wilder (1978) for RSI.'
+    source: 'Brock et al. (1992) J. Finance; Osler (2000) FRBNY; Wilder (1978) for RSI.',
+    category: 'equity', style: 'reversal'
   },
   halving_cycle_position: {
     name: 'Bitcoin Halving Cycle Position',
     explain: 'Every ~4 years, Bitcoin\'s block reward is cut in half ("halving"), reducing new supply. Historically, BTC price surges 12-18 months after each halving. This strategy positions for the cycle based on where we are relative to the last halving date.',
-    source: 'Plan B "Stock-to-Flow" model; observed pattern across 2012, 2016, 2020, and 2024 halvings.'
+    source: 'Plan B "Stock-to-Flow" model; observed pattern across 2012, 2016, 2020, and 2024 halvings.',
+    category: 'crypto', style: 'seasonal'
   },
   stablecoin_buying_power: {
     name: 'Stablecoin Buying Power (SSR)',
     explain: 'Tracks the ratio of stablecoins (USDT, USDC \u2014 dollar-pegged coins) sitting on exchanges vs. Bitcoin\'s market cap. When lots of stablecoins are waiting on the sidelines, there\'s "dry powder" ready to buy. High buying power = bullish signal.',
-    source: 'CryptoQuant SSR (Stablecoin Supply Ratio) indicator, 2020.'
+    source: 'CryptoQuant SSR (Stablecoin Supply Ratio) indicator, 2020.',
+    category: 'crypto', style: 'reversal'
   },
   autocorrelation_exploiter: {
     name: 'Autocorrelation Exploiter',
     explain: 'Measures whether recent price moves predict the next move. If today\'s gain predicts tomorrow\'s gain (positive autocorrelation = momentum) or loss (negative = mean-reversion), the strategy trades accordingly. It\'s like checking if a coin flip is truly random or has a pattern.',
-    source: 'Academic time-series analysis; adaptive approach based on rolling statistical tests.'
+    source: 'Academic time-series analysis; adaptive approach based on rolling statistical tests.',
+    category: 'crypto', style: 'reversal'
   },
   break_of_structure: {
     name: 'Break of Structure (ICT/SMC)',
     explain: 'From "Smart Money Concepts" \u2014 tracks when price breaks above a recent high (bullish break) or below a recent low (bearish break). A "Change of Character" (CHOCH) signals the trend is reversing. Used by institutional traders to identify where big money is entering or exiting.',
-    source: 'Inner Circle Trader (ICT) methodology; Smart Money Concepts framework.'
+    source: 'Inner Circle Trader (ICT) methodology; Smart Money Concepts framework.',
+    category: 'crypto', style: 'breakout'
   },
   hurst_regime_adaptive: {
     name: 'Hurst Exponent Regime Adaptive',
     explain: 'The Hurst exponent (0 to 1) tells you if a market is trending (>0.5), random walking (=0.5), or mean-reverting (<0.5). This strategy adapts: in trending regimes it follows momentum, in mean-reverting regimes it fades moves. Think of it as a "what kind of market are we in?" detector.',
-    source: 'H.E. Hurst (1951); applied to financial markets by Mandelbrot and Peters.'
+    source: 'H.E. Hurst (1951); applied to financial markets by Mandelbrot and Peters.',
+    category: 'crypto', style: 'reversal'
   },
   volume_profile_poc_reversion: {
     name: 'Volume Profile POC Reversion',
     explain: 'Identifies the "Point of Control" (POC) \u2014 the price level where the most trading volume occurred. Price tends to get pulled back to the POC like a magnet. When price drifts far from the POC, this strategy bets on a reversion back. Think of it as finding where the "fair value" is based on where most trading happened.',
-    source: 'Market Profile theory by J. Peter Steidlmayer, CBOT.'
+    source: 'Market Profile theory by J. Peter Steidlmayer, CBOT.',
+    category: 'crypto', style: 'reversal'
   },
   volume_profile_value_area: {
     name: 'Volume Profile Value Area',
     explain: 'The "Value Area" is the price range where 70% of all trading volume occurred. When price breaks above the Value Area High, it signals strong buying interest. When it drops below the Value Area Low, it signals selling. This strategy trades these breakouts/breakdowns.',
-    source: 'Market Profile theory; Value Area concept (70% rule) from CBOT.'
+    source: 'Market Profile theory; Value Area concept (70% rule) from CBOT.',
+    category: 'crypto', style: 'breakout'
   },
   rsi_hidden_divergence: {
     name: 'RSI Hidden Divergence',
     explain: 'RSI (Relative Strength Index, 0-100) measures momentum. "Hidden divergence" occurs when price makes a higher low but RSI makes a lower low \u2014 suggesting the uptrend still has hidden strength. It\'s a subtle signal that the trend will continue, even though momentum appears to be weakening.',
-    source: 'Andrew Cardwell\'s RSI divergence framework; Wilder (1978).'
+    source: 'Andrew Cardwell\'s RSI divergence framework; Wilder (1978).',
+    category: 'crypto', style: 'reversal'
   },
   mvrv_sma_proxy: {
     name: 'MVRV SMA Proxy (On-Chain)',
     explain: 'MVRV (Market Value to Realized Value) compares Bitcoin\'s current price to what holders actually paid. When MVRV is low (price below average cost basis), BTC is "undervalued." We approximate this using the 200-day Simple Moving Average as a proxy for realized value. Below the 200d SMA = historically great buying opportunity.',
-    source: 'Mahmudov & Puell (2018); Glassnode on-chain analytics.'
+    source: 'Mahmudov & Puell (2018); Glassnode on-chain analytics.',
+    category: 'crypto', style: 'reversal'
   },
   price_level_magnetism: {
     name: 'Price Level Magnetism',
     explain: 'Round numbers ($50,000, $100, etc.) and previous highs/lows act like magnets for price. When price approaches these "magnetic" levels with momentum, it tends to get pulled through them because that\'s where the most buy/sell orders cluster. This strategy rides the pull.',
-    source: 'Behavioral finance (round number bias); order flow clustering research.'
+    source: 'Behavioral finance (round number bias); order flow clustering research.',
+    category: 'crypto', style: 'momentum'
   },
   fractal_sr_bounce: {
     name: 'Fractal Support/Resistance Bounce',
     explain: 'Identifies support (price floor) and resistance (price ceiling) levels using Williams Fractals \u2014 patterns where a candle has two lower highs on each side (resistance) or two higher lows (support). When price bounces off these levels, the strategy enters.',
-    source: 'Bill Williams "Trading Chaos" (1995); fractal geometry applied to markets.'
+    source: 'Bill Williams "Trading Chaos" (1995); fractal geometry applied to markets.',
+    category: 'crypto', style: 'reversal'
   },
   multi_sigma_reversal: {
     name: 'Multi-Sigma Reversal',
     explain: 'When price moves more than 2 standard deviations from its mean (a "multi-sigma" event), it\'s statistically extreme and likely to revert. Think of it like a rubber band stretched too far \u2014 the further it stretches, the harder it snaps back. "Sigma" (\u03C3) is a statistical measure of how unusual a move is.',
-    source: 'Bollinger Bands theory; statistical mean reversion in financial time series.'
+    source: 'Bollinger Bands theory; statistical mean reversion in financial time series.',
+    category: 'crypto', style: 'reversal'
   },
   spike_volume_explosion: {
     name: 'Spike Volume Explosion',
     explain: 'Detects sudden volume spikes (5x+ normal volume) combined with price breakout and momentum. Massive volume = real interest from big players, not just noise. If the volume spike aligns with bullish indicators, it signals the start of a big move.',
-    source: 'Volume analysis; volume precedes price (Granville 1963).'
+    source: 'Volume analysis; volume precedes price (Granville 1963).',
+    category: 'crypto', style: 'breakout'
   },
   m2_liquidity_lag: {
     name: 'M2 Liquidity Lag',
     explain: 'Global M2 money supply (total cash + checking + savings in the economy) historically leads Bitcoin and stocks by 3-6 months. When central banks print money, some of it flows into risk assets. This strategy tracks M2 growth from the Fed to position ahead of the liquidity wave.',
-    source: 'Arthur Hayes "Dust on Crust" thesis; FRED M2 data from Federal Reserve.'
+    source: 'Arthur Hayes "Dust on Crust" thesis; FRED M2 data from Federal Reserve.',
+    category: 'crypto', style: 'momentum'
   },
   monthly_seasonality: {
     name: 'Monthly Seasonality',
     explain: 'Certain months historically have better returns (November-April tends to outperform May-October). "Sell in May and go away" is the old Wall Street saying. This strategy uses historical monthly return patterns to time entries.',
-    source: 'Bouman & Jacobsen (2002) American Economic Review; Halloween Effect.'
+    source: 'Bouman & Jacobsen (2002) American Economic Review; Halloween Effect.',
+    category: 'equity', style: 'seasonal'
   },
   carry_trade_momentum: {
     name: 'Carry Trade Momentum (Forex)',
     explain: 'Borrows in low-interest-rate currencies (JPY, CHF) and buys high-interest-rate currencies (AUD, NZD). You earn the interest rate difference daily ("carry"). Momentum filter ensures you\'re only in carry trades when the trend supports it, avoiding sudden reversals.',
-    source: 'Burnside et al. (2011); forward rate bias in FX markets.'
+    source: 'Burnside et al. (2011); forward rate bias in FX markets.',
+    category: 'forex', style: 'carry'
   },
   altcoin_season_rotation: {
     name: 'Altcoin Season Rotation',
     explain: 'When Bitcoin dominance drops, money rotates into altcoins ("altseason"). This strategy tracks BTC dominance and positions in altcoins when the rotation begins. Combined with halving cycle analysis \u2014 historically, altseason peaks 8-14 months after the halving.',
-    source: 'CoinMarketCap BTC Dominance; observed cycle pattern across 2017, 2021.'
+    source: 'CoinMarketCap BTC Dominance; observed cycle pattern across 2017, 2021.',
+    category: 'crypto', style: 'seasonal'
+  },
+  adaptive_vr_confluence: {
+    name: 'Adaptive VR Confluence',
+    explain: 'Combines the Variance Ratio test with multiple other signals (RSI, volume, trend) and adapts which combination to use based on recent market behavior. When VR detects a mean-reverting regime, it pairs with oversold indicators; when trending, it pairs with momentum. Think of it as a strategy that picks the best tool for the current market type.',
+    source: 'Adaptive approach combining Lo & MacKinlay (1988) VR with dynamic signal selection.',
+    category: 'crypto', style: 'reversal'
+  },
+  community_bb_squeeze_breakout_crypto: {
+    name: 'Bollinger Band Squeeze Breakout',
+    explain: 'Bollinger Bands measure volatility \u2014 they widen when price is volatile and narrow when calm. A "squeeze" is when bands become extremely tight, meaning volatility is compressed like a coiled spring. This strategy buys the breakout when the squeeze releases, betting that the compressed energy leads to a big directional move.',
+    source: 'John Bollinger\'s Bollinger Band Squeeze concept; TTM Squeeze indicator by John Carter.',
+    category: 'crypto', style: 'breakout'
+  },
+  community_ict_fvg_selective: {
+    name: 'ICT Fair Value Gap (Selective)',
+    explain: 'A Fair Value Gap (FVG) is a price gap left when a strong candle moves so fast that there\'s no overlap between the candle before and after it. Institutional traders ("smart money") often push price back into these gaps to fill orders. This strategy waits for price to return to the gap zone, then enters in the original direction.',
+    source: 'Inner Circle Trader (ICT) methodology; Smart Money Concepts framework.',
+    category: 'crypto', style: 'reversal'
+  },
+  community_momentum_breakout_volume_crypto: {
+    name: 'Momentum Breakout + Volume',
+    explain: 'Classic breakout strategy: when price breaks above a resistance level (recent highs) with significantly above-average volume, it signals genuine buyer interest \u2014 not a false breakout. Volume confirms that real money is behind the move. Without volume, breakouts often fail and reverse.',
+    source: 'Darvas Box method (1960); volume-price analysis by Wyckoff.',
+    category: 'crypto', style: 'breakout'
+  },
+  coingecko_trending_volume: {
+    name: 'CoinGecko Trending + Volume',
+    explain: 'Monitors which coins are trending on CoinGecko (the crypto data aggregator). When a coin starts trending AND shows a volume surge on the actual exchange, it signals growing retail attention that can push prices higher. Essentially a "social momentum" indicator backed by real trading activity.',
+    source: 'CoinGecko Trending API; social momentum research.',
+    category: 'crypto', style: 'momentum'
+  },
+  cross_sectional_momentum: {
+    name: 'Cross-Sectional Momentum',
+    explain: 'Ranks all assets by their recent returns (e.g., 7-day or 30-day performance), then buys the top performers and shorts the worst. The idea: winners tend to keep winning over short periods. It\'s not about any single asset but about which ones are outperforming the pack right now.',
+    source: 'Jegadeesh & Titman (1993); Liu et al. (2022) Journal of Financial Economics, Sharpe ~2.1.',
+    category: 'crypto', style: 'momentum'
+  },
+  double_top_bottom_detector: {
+    name: 'Double Top/Bottom Detector',
+    explain: 'Scans for classic chart patterns: a "double top" (price hits resistance twice and fails = bearish reversal) or "double bottom" (price hits support twice and holds = bullish reversal). These are among the most recognized reversal patterns in technical analysis, signaling that a trend is exhausting.',
+    source: 'Edwards & Magee "Technical Analysis of Stock Trends" (1948); classic charting.',
+    category: 'crypto', style: 'reversal'
+  },
+  dynamic_momentum_scaling: {
+    name: 'Dynamic Momentum Scaling',
+    explain: 'Adjusts position size based on how strong the momentum signal is. Stronger signals (faster price acceleration + higher volume) get larger allocations. Weaker signals get smaller ones. This way you bet big when confidence is high and small when the signal is marginal \u2014 rather than going all-in on every trade.',
+    source: 'Kelly Criterion applied to momentum signals; adaptive position sizing research.',
+    category: 'crypto', style: 'momentum'
+  },
+  exchange_netflow_reversal: {
+    name: 'Exchange Netflow Reversal',
+    explain: 'Tracks the net flow of crypto into and out of exchanges. Large inflows to exchanges = people depositing to sell (bearish). Large outflows = people withdrawing to hold long-term (bullish). When netflow hits extremes, this strategy fades the crowd \u2014 buying on massive outflows and selling on massive inflows.',
+    source: 'CryptoQuant Exchange Netflow indicator; Glassnode on-chain analytics.',
+    category: 'crypto', style: 'reversal'
+  },
+  failed_breakout_reversal: {
+    name: 'Failed Breakout Reversal',
+    explain: 'When price breaks above resistance but immediately falls back below it, trapped buyers panic-sell \u2014 creating a powerful downward move. This strategy identifies these "bull traps" (and the opposite "bear traps") and trades the reversal. Failed breakouts often produce stronger moves than successful ones.',
+    source: 'Bulkowski\'s "Encyclopedia of Chart Patterns" failure rate analysis.',
+    category: 'crypto', style: 'reversal'
+  },
+  fourier_cycle_detector: {
+    name: 'Fourier Cycle Detector',
+    explain: 'Uses Fourier analysis (a mathematical technique that decomposes price data into repeating cycles of different lengths) to detect dominant market cycles. If a 20-day cycle is dominant, it predicts the next peak and trough. Think of it like finding the rhythm in seemingly random price moves.',
+    source: 'Spectral analysis applied to financial data; Ehlers (2001) "Rocket Science for Traders".',
+    category: 'crypto', style: 'reversal'
+  },
+  halloween_effect: {
+    name: 'Halloween Effect',
+    explain: 'The stock market historically performs better from November to April than May to October. "Sell in May and go away" is the old saying. This strategy goes long in November and exits in May \u2014 a simple calendar-based approach that has worked across multiple decades and markets.',
+    source: 'Bouman & Jacobsen (2002) American Economic Review; Doeswijk (2008).',
+    category: 'equity', style: 'seasonal'
+  },
+  momentum_mean_rev_blend: {
+    name: 'Momentum + Mean Reversion Blend',
+    explain: 'Combines two opposite strategies: momentum (buy winners) and mean reversion (buy losers). The blend switches between them based on market regime \u2014 trending markets favor momentum, choppy/range-bound markets favor mean reversion. Having both gives the system all-weather capability.',
+    source: 'Adaptive approach; Baltas & Kosowski (2013) on combining strategies.',
+    category: 'crypto', style: 'momentum'
+  },
+  multi_touch_level_strength: {
+    name: 'Multi-Touch Level Strength',
+    explain: 'A support or resistance level that has been tested 3+ times is stronger than one tested once \u2014 each touch confirms that buyers/sellers are defending that price. This strategy identifies these heavily-tested levels and trades the bounce, with confidence increasing per touch.',
+    source: 'Supply/demand zone analysis; order flow clustering at key levels.',
+    category: 'crypto', style: 'reversal'
+  },
+  price_touch_recurrence: {
+    name: 'Price Touch Recurrence',
+    explain: 'Tracks how often price returns to specific price levels and how it reacts each time. If a level has been visited 4 times and price bounced 3 of those times, the next visit has a statistical edge. Essentially, it learns from price\'s "memory" of key levels.',
+    source: 'Statistical pattern recognition applied to price levels; empirical market microstructure.',
+    category: 'crypto', style: 'reversal'
+  },
+  sector_momentum_7d: {
+    name: 'Sector Momentum (7-Day)',
+    explain: 'Groups crypto assets by sector (DeFi, L1, L2, Gaming, Memes, etc.) and identifies which sectors are gaining momentum over the past 7 days. Then buys the top-performing sector\'s leaders. Sectors often move together because catalysts (regulatory news, tech upgrades) affect the whole group.',
+    source: 'Sector rotation theory (Sam Stovall); adapted for crypto sectors.',
+    category: 'crypto', style: 'momentum'
+  },
+  smart_money_fvg: {
+    name: 'Smart Money Fair Value Gap',
+    explain: 'From institutional trading theory: when a strong move creates a gap in the price structure (candle 1 high doesn\'t overlap candle 3 low), "smart money" left unfilled orders there. This strategy enters when price retraces to fill these gaps, betting institutions will defend their positions.',
+    source: 'Inner Circle Trader (ICT) Smart Money Concepts; order block theory.',
+    category: 'crypto', style: 'reversal'
+  },
+  spike_squeeze_breakout: {
+    name: 'Spike Squeeze Breakout',
+    explain: 'Detects when a sudden volume spike occurs right as Bollinger Bands are at their tightest squeeze. The combination of compressed volatility + sudden volume rush creates explosive moves. Like lighting a match in a room full of gas \u2014 the squeeze provides the fuel, the spike provides the ignition.',
+    source: 'Combines Bollinger Squeeze (John Carter) with volume spike detection.',
+    category: 'crypto', style: 'breakout'
+  },
+  support_resistance_bounce: {
+    name: 'Support/Resistance Bounce',
+    explain: 'Identifies key price levels where buyers previously stepped in (support) or sellers appeared (resistance). When price approaches these levels again, this strategy enters in the direction of the expected bounce. The more times a level has held, the more likely it holds again \u2014 until it doesn\'t.',
+    source: 'Classical technical analysis; supply/demand zones.',
+    category: 'crypto', style: 'reversal'
   }
 };
 
@@ -2816,6 +3091,26 @@ const JARGON = {
   'variance ratio': 'Lo-MacKinlay (1988) test that compares return variance across time periods. VR > 1 = momentum (trend continuation), VR < 1 = mean reversion (reversal expected). Our #1 strategy at 83% win rate.',
   'hard kill': 'A strategy that has been permanently disabled due to catastrophic losses. Unlike "ensemble-only" (which still runs for confluence), hard-killed strategies never execute at all. Reviewed quarterly.',
   'triple screen': 'Elder\'s (1993) method requiring signals to pass THREE filters: trend direction (slow), momentum (medium), and timing (fast). Our macd_rsi_multi_tf strategy uses RSI at 3 timeframes (6/14/21 period) plus MACD histogram turns.',
+  'p-value': 'A statistical test \u2014 measures the probability a pattern is random luck. p<0.05 = less than 5% chance it\'s luck (significant). p<0.01 = very strong evidence the pattern is real.',
+  'p<0.05': 'Statistically significant \u2014 less than 5% chance this result is random luck. The standard academic threshold for "real" vs. "noise".',
+  'p<0.01': 'Highly significant \u2014 less than 1% chance this is random luck. Very strong evidence.',
+  'correlation': 'A number from -1 to +1 measuring how things move together. +1 = perfectly together, -1 = perfectly opposite, 0 = no link. r=-0.12 = weak tendency to reverse.',
+  'autocorrelation': 'Measures whether past price moves predict future moves. Positive = momentum (up follows up). Negative = mean reversion (up follows down). Near zero = random.',
+  'lag': 'How many bars back we compare. "Lag 1" = each bar vs. the previous one. "Lag 5" = 5 bars back.',
+  'Hurst': 'Hurst exponent (H), 0 to 1. H<0.5 = mean-reverting (prices reverse). H=0.5 = random walk. H>0.5 = trending (prices continue). Named after H.E. Hurst (1951).',
+  'sigma': 'Standard deviation (\u03C3) \u2014 measures how unusual a move is. 2\u03C3 = happens ~5% of the time. 3\u03C3 = ~0.3%, extremely rare. Prime reversal setup.',
+  '\u03C3': 'Sigma = standard deviation. 1\u03C3 = normal (68%), 2\u03C3 = uncommon (95%), 3\u03C3 = rare (99.7%).',
+  'bar': 'One candlestick on a chart = one time period (1min, 1hr, 1day). "1-bar return" = price change over that single candle.',
+  'regime': 'Market "mode": trending, mean-reverting, high-vol, or low-vol. Different strategies work best in different regimes.',
+  'NVT': 'Network Value to Transactions \u2014 crypto P/E ratio. Compares market cap to blockchain volume. High NVT = overvalued, low = undervalued.',
+  'FVG': 'Fair Value Gap \u2014 a price gap from a fast candle. Smart money pushes price back to fill these gaps.',
+  'BOS': 'Break of Structure \u2014 price breaks above a swing high (bullish) or below a swing low (bearish). Signals trend change.',
+  'CHOCH': 'Change of Character \u2014 first structure break against the current trend. Bearish CHOCH in uptrend = first reversal sign.',
+  'ICT': 'Inner Circle Trader \u2014 institutional trading methodology. Fair Value Gaps, Order Blocks, liquidity sweeps.',
+  'SMC': 'Smart Money Concepts \u2014 how institutions manipulate price: sweeping stops, filling at FVGs, creating false breakouts.',
+  'OI': 'Open Interest \u2014 total outstanding futures contracts. Rising OI + rising price = strong trend. Extreme OI precedes reversals.',
+  'funding rate': 'Fee between longs/shorts every 8h in crypto perps. Positive = longs pay shorts (overleveraged long). Extremes precede reversals.',
+  'drawdown': 'Peak-to-trough portfolio decline. 20% drawdown = dropped 20% from highest point before recovering.',
 };
 
 // Tooltip singleton
@@ -2859,11 +3154,25 @@ document.addEventListener('click', (e) => {
 function expandJargon(text) {
   if (!text) return '';
   let html = escHtml(text);
-  // Replace known jargon terms with clickable spans
-  const terms = Object.keys(JARGON).sort((a, b) => b.length - a.length); // longest first
+
+  // Phase 1: Match statistical patterns in reason text (r=X.XX, p<X.XX, H=X.XX, VR(N)=X.XX)
+  const statPatterns = [
+    { re: /(r\s*=\s*-?[\d.]+)/gi, term: 'correlation', label: 'correlation coefficient' },
+    { re: /(p\s*[<>]\s*[\d.]+)/gi, term: 'p-value', label: 'statistical significance' },
+    { re: /(H\s*=\s*[\d.]+)/gi, term: 'Hurst', label: 'Hurst exponent' },
+    { re: /(VR\s*\(\d+\)\s*=\s*[\d.]+)/gi, term: 'variance ratio', label: 'variance ratio test' },
+    { re: /([\d.]+[-\s]*sigma)/gi, term: 'sigma', label: 'standard deviations' },
+    { re: /(\d+[-\s]*bar return[s]?)/gi, term: 'bar', label: 'candlestick return' },
+  ];
+  for (const sp of statPatterns) {
+    html = html.replace(sp.re, `<span class="jargon" data-jargon="${escHtml(sp.term)}" title="${escHtml(sp.label)}">$1</span>`);
+  }
+
+  // Phase 2: Match dictionary terms (longest first, skip already-wrapped spans)
+  const terms = Object.keys(JARGON).sort((a, b) => b.length - a.length);
   for (const term of terms) {
-    // Case-insensitive match, word-boundary-ish
-    const re = new RegExp(`(\\b${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b)`, 'gi');
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`(?![^<]*>)(\\b${escaped}\\b)(?![^<]*<\\/span>)`, 'gi');
     html = html.replace(re, `<span class="jargon" data-jargon="${escHtml(term)}">$1</span>`);
   }
   return html;
