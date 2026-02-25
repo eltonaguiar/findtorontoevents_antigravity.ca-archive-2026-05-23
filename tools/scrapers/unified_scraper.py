@@ -36,6 +36,12 @@ try:
     from .creative_code_sheet import CreativeCodeSheetScraper
     from .lightmorning_calendar import LightMorningCalendarScraper
     from .sofiaadelgiudice_notion import SofiaAdelGiudiceNotionScraper
+    # Enhanced scrapers (Scrapling-powered — Ticketmaster venues, concert halls, gardens)
+    from .scrapling_enhanced import (
+        ScotiabankArenaScraper, MasseyHallScraper, CasaLomaScraper,
+        TOLiveScraper, UofTEventsScraper, TorontoBotanicalGardenScraper,
+        BMOFieldScraper, RogersCentreScraper,
+    )
 except ImportError:
     # Allow running as standalone
     import sys
@@ -63,6 +69,12 @@ except ImportError:
     from creative_code_sheet import CreativeCodeSheetScraper
     from lightmorning_calendar import LightMorningCalendarScraper
     from sofiaadelgiudice_notion import SofiaAdelGiudiceNotionScraper
+    # Enhanced scrapers (Scrapling-powered)
+    from scrapling_enhanced import (
+        ScotiabankArenaScraper, MasseyHallScraper, CasaLomaScraper,
+        TOLiveScraper, UofTEventsScraper, TorontoBotanicalGardenScraper,
+        BMOFieldScraper, RogersCentreScraper,
+    )
 
 
 class UnifiedTorontoScraper:
@@ -100,6 +112,16 @@ class UnifiedTorontoScraper:
             CreativeCodeSheetScraper(),
             LightMorningCalendarScraper(),
             AmericanArenasScraper(),
+
+            # Enhanced scrapers (Scrapling-powered — Ticketmaster venues, etc.)
+            ScotiabankArenaScraper(),      # Leafs, Raptors, concerts
+            MasseyHallScraper(),           # Massey Hall + Roy Thomson Hall
+            CasaLomaScraper(),             # Heritage events
+            TOLiveScraper(),               # Meridian Hall, St Lawrence Centre
+            UofTEventsScraper(),           # Public lectures, exhibitions
+            TorontoBotanicalGardenScraper(),  # Garden events
+            BMOFieldScraper(),              # TFC, concerts
+            RogersCentreScraper(),          # Blue Jays, concerts
         ]
         self.seen_titles: Set[str] = set()
     
