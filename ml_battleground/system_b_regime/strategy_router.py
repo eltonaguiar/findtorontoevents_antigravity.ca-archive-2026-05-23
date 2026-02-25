@@ -29,6 +29,9 @@ from system_a_filter.strategies import (
     rsi_bb_macd_confluence,
     supertrend_volume_confirmed,
     fibonacci_retracement,
+    ema_crossover_short,
+    sell_the_rally,
+    bear_trend_short,
 )
 
 
@@ -43,12 +46,12 @@ REGIME_STRATEGIES = {
         "description": "Trend-following with wide TP targets",
     },
     "trending_down": {
-        "strategies": ["swing_failure_pattern", "volume_climax_reversal"],
+        "strategies": ["ema_crossover_short", "sell_the_rally", "bear_trend_short", "swing_failure_pattern", "supertrend_follow"],
         "tp_atr_mult": 3.0,
         "sl_atr_mult": 1.5,
         "position_scale": 1.0,
         "prefer_sell": True,
-        "description": "Counter-trend reversals and short setups",
+        "description": "Bear market shorts: EMA cross, rally rejection, trend continuation",
     },
     "range_bound": {
         "strategies": ["ornstein_uhlenbeck", "connors_rsi2", "bollinger_keltner_squeeze", "rsi_macd_confluence", "swing_failure_pattern", "fibonacci_retracement"],
@@ -58,11 +61,11 @@ REGIME_STRATEGIES = {
         "description": "Mean-reversion + confluence strategies",
     },
     "high_volatility": {
-        "strategies": ["bollinger_keltner_squeeze", "swing_failure_pattern", "volume_climax_reversal"],
+        "strategies": ["bollinger_keltner_squeeze", "swing_failure_pattern", "ema_crossover_short", "sell_the_rally"],
         "tp_atr_mult": 4.0,   # raised from 2.5 — enforce minimum 2:1 TP:SL ratio
         "sl_atr_mult": 2.0,
         "position_scale": 0.5,  # half size in volatile markets
-        "description": "Squeeze + reversal with wide stops, reduced size",
+        "description": "Squeeze + reversal + bear shorts with wide stops, reduced size",
     },
 }
 
@@ -79,6 +82,9 @@ STRATEGY_FUNCTIONS = {
     "rsi_bb_macd_confluence": rsi_bb_macd_confluence,
     "supertrend_volume_confirmed": supertrend_volume_confirmed,
     "fibonacci_retracement": fibonacci_retracement,
+    "ema_crossover_short": ema_crossover_short,
+    "sell_the_rally": sell_the_rally,
+    "bear_trend_short": bear_trend_short,
 }
 
 

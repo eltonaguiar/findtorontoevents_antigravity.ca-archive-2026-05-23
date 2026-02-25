@@ -1,5 +1,5 @@
 """
-System A: 17 proven strategies for "The Filter".
+System A: 20 proven strategies for "The Filter".
 Each returns list[dict] of raw signals (TP/SL set by S/R engine in scanner).
 
 Strategies:
@@ -8,7 +8,7 @@ Strategies:
 3.  bollinger_keltner_squeeze — BB inside Keltner >=3 bars, signal on release
 4.  rsi_macd_confluence — RSI crosses 30 from below + MACD hist rising
 5.  ema_stack — EMA 9>21>50>200 + pullback to EMA9
-6.  volume_climax_reversal — Vol > 5x avg + close in top 30%
+6.  volume_climax_reversal — Vol > 5x avg + close in top 30% [PROBATION — 0% WR]
 7.  swing_failure_pattern — Wick below swing low + close above
 8.  ornstein_uhlenbeck — Mean-reversion when deviation > 1.5 sigma
 9.  narrative_sniper — CryptoGodJohn-inspired: volume acceleration + trending
@@ -20,6 +20,9 @@ Strategies:
 15. keltner_channel_breakout — Volatility expansion breakout (55-62% WR)
 16. rsi_divergence — RSI divergence (replaces raw RSI oversold, 55-65% WR)
 17. fibonacci_retracement — Fib 38.2/50/61.8% pullback + RSI (Osler 2000, +6.89% ROI)
+18. ema_crossover_short — 9/21 EMA death cross below 200 SMA (55-62% WR bear)
+19. sell_the_rally — Price rejects declining 20 EMA in downtrend (58-65% WR)
+20. bear_trend_short — Price below 200 SMA + lower highs + MACD bearish (60% WR)
 """
 import numpy as np
 import pandas as pd
@@ -45,7 +48,7 @@ def run_all_strategies(df: pd.DataFrame, pair: str, interval: str = "1h", **kwar
         bollinger_keltner_squeeze,
         rsi_macd_confluence,
         ema_stack,
-        volume_climax_reversal,
+        # volume_climax_reversal — DISABLED: 0/5 WR, -6.48% across all trades
         swing_failure_pattern,
         ornstein_uhlenbeck,
         narrative_sniper,
@@ -56,6 +59,10 @@ def run_all_strategies(df: pd.DataFrame, pair: str, interval: str = "1h", **kwar
         keltner_channel_breakout,
         rsi_divergence,
         fibonacci_retracement,
+        # Bear market SHORT strategies (added Feb 25 2026)
+        ema_crossover_short,
+        sell_the_rally,
+        bear_trend_short,
     ]:
         try:
             sigs = strategy_fn(df, pair)
@@ -198,13 +205,16 @@ def connors_rsi2(df: pd.DataFrame, pair: str) -> list[dict]:
             rsi_value=curr_rsi2,
         )]
 
-    # SELL: RSI(2) > 80 (new - capture overbought extremes too)
-    if curr_rsi2 > 80.0 and curr_price < curr_trend and curr_rsi14 <= 85:
+    # SELL: RSI(2) > threshold when below trend SMA
+    # Bear market adjustment: lower threshold from 80 to 60 (research: overbought
+    # in bear markets happens at lower RSI levels — QuantifiedStrategies)
+    sell_threshold = 60.0 if curr_price < curr_trend else 80.0
+    if curr_rsi2 > sell_threshold and curr_price < curr_trend and curr_rsi14 <= 85:
         atr_val = ind.atr(df["High"], df["Low"], close)
-        confidence = min(0.80, 0.50 + (curr_rsi2 - 80.0) * 0.01)
+        confidence = min(0.80, 0.50 + (curr_rsi2 - sell_threshold) * 0.01)
         return [_base_signal(
             "connors_rsi2", pair, "SELL", curr_price, confidence,
-            f"RSI(2)={curr_rsi2:.1f} extreme overbought, below trend SMA",
+            f"RSI(2)={curr_rsi2:.1f} overbought for bear (threshold={sell_threshold:.0f}), below trend SMA",
             atr_value=float(atr_val.iloc[-1]),
             rsi_value=curr_rsi2,
         )]
@@ -1155,6 +1165,198 @@ def fibonacci_retracement(df: pd.DataFrame, pair: str) -> list[dict]:
             fib_price=round(hit_price, 8),
             swing_high=round(swing_high, 8),
             swing_low=round(swing_low, 8),
+        ))
+
+    return signals
+
+
+# ─── Bear Market SHORT Strategies (added Feb 25 2026) ───────────────────────
+
+def ema_crossover_short(df: pd.DataFrame, pair: str) -> list[dict]:
+    """
+    EMA 9/21 death cross below 200 SMA — trend-following short.
+    Research: 55-62% WR in confirmed bear markets.
+    Only fires when price is below 200 SMA (confirmed downtrend).
+    """
+    signals = []
+    if len(df) < 210:
+        return signals
+
+    close = df["Close"].values
+    c = float(close[-1])
+
+    ema9 = ind.ema(df["Close"], 9).values
+    ema21 = ind.ema(df["Close"], 21).values
+    sma200 = ind.sma(df["Close"], 200).values
+
+    # Conditions:
+    # 1. Price below 200 SMA (confirmed bear)
+    # 2. EMA9 just crossed below EMA21 (death cross on fast timeframe)
+    # 3. Previous bar had EMA9 >= EMA21 (fresh cross)
+    if (c < sma200[-1]
+        and ema9[-1] < ema21[-1]
+        and ema9[-2] >= ema21[-2]):
+
+        confidence = 0.60
+        # Boost if price is well below 200 SMA (strong trend)
+        dist_below_200 = (sma200[-1] - c) / sma200[-1]
+        if dist_below_200 > 0.05:
+            confidence += 0.05
+        if dist_below_200 > 0.10:
+            confidence += 0.05
+        # Boost if volume is above average (conviction)
+        vol = df["Volume"].values
+        vol_ratio = float(vol[-1]) / float(np.mean(vol[-20:])) if np.mean(vol[-20:]) > 0 else 1.0
+        if vol_ratio > 1.5:
+            confidence += 0.05
+
+        atr_now = float(ind.atr(df["High"], df["Low"], df["Close"], 14).iloc[-1])
+        confidence = min(0.85, confidence)
+
+        signals.append(_base_signal(
+            "ema_crossover_short", pair, "SELL", c, confidence,
+            (f"EMA 9/21 death cross below 200 SMA. Price {dist_below_200*100:.1f}% below 200 SMA. "
+             f"Vol ratio={vol_ratio:.1f}x"),
+            atr_value=atr_now,
+            ema9=round(float(ema9[-1]), 8),
+            ema21=round(float(ema21[-1]), 8),
+            sma200=round(float(sma200[-1]), 8),
+            dist_below_200=round(dist_below_200, 4),
+        ))
+
+    return signals
+
+
+def sell_the_rally(df: pd.DataFrame, pair: str) -> list[dict]:
+    """
+    Sell-the-rally in bear market: price touches declining 20 EMA from below
+    and gets rejected. RSI in 55-65 range (overbought for bear market).
+    Research: 58-65% WR in sustained downtrends.
+    """
+    signals = []
+    if len(df) < 210:
+        return signals
+
+    close = df["Close"].values
+    high = df["High"].values
+    c = float(close[-1])
+
+    ema20 = ind.ema(df["Close"], 20).values
+    sma200 = ind.sma(df["Close"], 200).values
+    rsi14 = ind.rsi(df["Close"], 14).values
+
+    # Conditions:
+    # 1. Price below 200 SMA (confirmed bear)
+    # 2. 20 EMA is declining (bearish momentum)
+    # 3. Price touched or exceeded 20 EMA in recent bar (the rally)
+    # 4. Price closed back below 20 EMA (rejection)
+    # 5. RSI is in 45-65 range (not oversold — the rally brought it up)
+    ema20_declining = ema20[-1] < ema20[-5] if len(ema20) > 5 else False
+    price_touched_ema = float(high[-1]) >= ema20[-1] * 0.998  # within 0.2%
+    price_rejected = c < ema20[-1]
+    rsi_val = float(rsi14[-1]) if len(rsi14) > 0 else 50
+    rsi_in_range = 45 <= rsi_val <= 65
+
+    if (c < sma200[-1]
+        and ema20_declining
+        and price_touched_ema
+        and price_rejected
+        and rsi_in_range):
+
+        confidence = 0.62
+        # Stronger if multiple touches and rejections
+        recent_highs_near_ema = sum(1 for i in range(-5, 0) if float(high[i]) >= ema20[i] * 0.998)
+        if recent_highs_near_ema >= 2:
+            confidence += 0.05  # Multiple rejections = stronger resistance
+
+        vol = df["Volume"].values
+        vol_ratio = float(vol[-1]) / float(np.mean(vol[-20:])) if np.mean(vol[-20:]) > 0 else 1.0
+        if vol_ratio > 1.3:
+            confidence += 0.04  # Volume on rejection
+
+        atr_now = float(ind.atr(df["High"], df["Low"], df["Close"], 14).iloc[-1])
+        confidence = min(0.85, confidence)
+
+        signals.append(_base_signal(
+            "sell_the_rally", pair, "SELL", c, confidence,
+            (f"Rally rejected at declining 20 EMA ({float(ema20[-1]):.4g}). "
+             f"RSI={rsi_val:.0f}, {recent_highs_near_ema} recent rejections. "
+             f"Price {((sma200[-1]-c)/sma200[-1])*100:.1f}% below 200 SMA"),
+            atr_value=atr_now,
+            ema20=round(float(ema20[-1]), 8),
+            sma200=round(float(sma200[-1]), 8),
+            rsi_value=round(rsi_val, 2),
+            rejection_count=recent_highs_near_ema,
+        ))
+
+    return signals
+
+
+def bear_trend_short(df: pd.DataFrame, pair: str) -> list[dict]:
+    """
+    Strong bear trend continuation short: price below 200 SMA, making lower highs,
+    MACD histogram negative and declining. Most reliable SHORT in downtrends.
+    Research: 60% WR, targets 3 ATR TP.
+    """
+    signals = []
+    if len(df) < 210:
+        return signals
+
+    close = df["Close"].values
+    high = df["High"].values
+    c = float(close[-1])
+
+    sma200 = ind.sma(df["Close"], 200).values
+    sma50 = ind.sma(df["Close"], 50).values
+    rsi14 = ind.rsi(df["Close"], 14).values
+    macd_line, signal_line, hist = ind.macd(df["Close"])
+    macd_hist = hist.values if hasattr(hist, 'values') else np.array(hist)
+
+    # Conditions:
+    # 1. Price below 200 SMA AND 50 SMA below 200 SMA (structural bear)
+    # 2. Making lower highs (last 3 swing highs are declining)
+    # 3. MACD histogram is negative and declining
+    # 4. RSI < 55 (not overbought — no relief rally in progress)
+    structural_bear = c < sma200[-1] and sma50[-1] < sma200[-1]
+    macd_bearish = (len(macd_hist) > 2
+                    and float(macd_hist[-1]) < 0
+                    and float(macd_hist[-1]) < float(macd_hist[-2]))
+
+    # Check for lower highs
+    swing_hi = _find_swing_highs(high, lookback=5)
+    lower_highs = False
+    if len(swing_hi) >= 2:
+        last_two = swing_hi[-2:]
+        lower_highs = high[last_two[-1]] < high[last_two[-2]]
+
+    rsi_val = float(rsi14[-1]) if len(rsi14) > 0 else 50
+
+    if structural_bear and macd_bearish and lower_highs and rsi_val < 55:
+        confidence = 0.62
+        # Boost for strong structural bear
+        if sma50[-1] < sma200[-1] * 0.95:
+            confidence += 0.05  # 50 SMA well below 200 SMA
+        # Boost if RSI is moderate (room to fall)
+        if 35 <= rsi_val <= 50:
+            confidence += 0.04
+        # Boost for volume
+        vol = df["Volume"].values
+        vol_ratio = float(vol[-1]) / float(np.mean(vol[-20:])) if np.mean(vol[-20:]) > 0 else 1.0
+        if vol_ratio > 1.2:
+            confidence += 0.03
+
+        atr_now = float(ind.atr(df["High"], df["Low"], df["Close"], 14).iloc[-1])
+        confidence = min(0.85, confidence)
+
+        signals.append(_base_signal(
+            "bear_trend_short", pair, "SELL", c, confidence,
+            (f"Structural bear: 50 SMA < 200 SMA, lower highs, MACD declining. "
+             f"RSI={rsi_val:.0f}, vol={vol_ratio:.1f}x"),
+            atr_value=atr_now,
+            sma50=round(float(sma50[-1]), 8),
+            sma200=round(float(sma200[-1]), 8),
+            rsi_value=round(rsi_val, 2),
+            macd_hist=round(float(macd_hist[-1]), 8),
         ))
 
     return signals

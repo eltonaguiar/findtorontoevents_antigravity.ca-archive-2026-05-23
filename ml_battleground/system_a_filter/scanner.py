@@ -210,9 +210,18 @@ def scan():
                 print(f"    ML filter: {pair} {sig.get('strategy','?')} -> score={ml_score:.3f} ({method}), threshold={dynamic_filter} (health={health.value})")
 
                 # F&G directional filter: skip signals against market direction
+                # Exception: fear_capitulation_dca is DESIGNED for extreme fear — let it through
+                # with reduced position size (tiered DCA, not all-in)
+                strat_name = sig.get("strategy", "")
                 if fg_direction and sig.get("signal_type", "BUY") != fg_direction:
-                    print(f"    [filtered] {pair} {sig.get('strategy','?')}: {sig.get('signal_type','BUY')} blocked (F&G={fear_greed} -> {fg_direction} only)")
-                    continue
+                    if strat_name == "fear_capitulation_dca" and fg_direction == "SELL":
+                        # Allow fear DCA through but mark as small tiered position
+                        sig["position_scale"] = 0.25  # Only 25% position during extreme fear
+                        sig["reason"] = sig.get("reason", "") + " [TIERED DCA: 25% position, F&G extreme]"
+                        print(f"    [exempt] {pair} fear_capitulation_dca: BUY allowed through F&G filter (tiered 25%)")
+                    else:
+                        print(f"    [filtered] {pair} {strat_name}: {sig.get('signal_type','BUY')} blocked (F&G={fear_greed} -> {fg_direction} only)")
+                        continue
 
                 # Regime directional filter (from System B backtest results)
                 sig_dir = sig.get("signal_type", "BUY")
