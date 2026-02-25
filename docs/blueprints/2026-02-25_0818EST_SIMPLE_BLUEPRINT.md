@@ -1,5 +1,5 @@
 # SIMPLE BLUEPRINT — Executive Summary
-## Updated: Feb 25, 2026 at 09:30 PM EST (was 02:30 PM)
+## Updated: Feb 25, 2026 at 09:35 PM EST (was 09:30 PM)
 ## For: AI/Analyst Review of Trading System Performance
 
 ---
@@ -8,7 +8,7 @@
 
 We run **13 autonomous ML/algo trading systems** scanning crypto, stocks, forex, and meme coins every 5-30 minutes via GitHub Actions. **3 systems are profitable, 4 are losing, 6 are too early to judge.**
 
-**Best performer:** Mercury 2 (100% WR, +38.81% total P/L on 12 closed trades)
+**Best performer:** Mercury 2 (94% WR, +44.32% total P/L on 16 closed trades — 15W/1L)
 **Second best:** Claws of Doom (100% WR, +12.80% realized P/L on 2 closed trades)
 **Worst performer:** ML Battleground A (0% WR, 15 consecutive losses)
 
@@ -16,11 +16,11 @@ We run **13 autonomous ML/algo trading systems** scanning crypto, stocks, forex,
 
 ---
 
-## SCORECARD — Feb 25, 2026 21:30 EST
+## SCORECARD — Feb 25, 2026 21:35 EST
 
 | System | Type | Active | Closed | WR | Total Realized P/L | Verdict |
 |--------|------|--------|--------|-----|-------------------|---------|
-| ML: Mercury 2 | XGBoost ensemble | 6 | 12W/0L | **100%** | **+38.81%** | WINNER |
+| ML: Mercury 2 | XGBoost ensemble | 6 | 15W/1L | **94%** | **+44.32%** | WINNER |
 | ML: Claws of Doom (F) | 6 strategies | 3 | 2W/0L | **100%** | **+12.80%** | WINNER |
 | ML: Claude Gainer | XGB+LGB+RF | 23 | 2W/7L | 22% | -13.34% | LOSING |
 | ML: Alpha Engine | 100 strategies | 10 | 20W/50L | **29%** | N/A | LOSING |
@@ -36,7 +36,7 @@ We run **13 autonomous ML/algo trading systems** scanning crypto, stocks, forex,
 
 ## STRATEGY-LEVEL PERFORMANCE
 
-### Mercury 2 — What's Working (100% WR)
+### Mercury 2 — What's Working (94% WR, +44.32% realized)
 | Strategy Component | Description | Impact |
 |---|---|---|
 | Fear & Greed entry guard | Only enters when F&G <= 20 (extreme fear) | #1 edge — buys at retail panic bottoms |
@@ -97,6 +97,7 @@ We run **13 autonomous ML/algo trading systems** scanning crypto, stocks, forex,
 | Relax crypto falling knife filter in extreme fear | Capture bounces | Low | P1 |
 | Fix Breakout Arena C price updater | Stop stale picks | Medium | P2 |
 | Cross-system signal aggregation | Reduce conflicts | High | ✅ DONE |
+| Fix System D/E data dir creation | Allow revision marker to write | Low | ✅ DONE |
 
 ---
 
@@ -119,6 +120,24 @@ We run **13 autonomous ML/algo trading systems** scanning crypto, stocks, forex,
 **Reality:** Models are near coin-flip quality. The edge comes from **regime filters** (only trade in extreme fear) and **risk management** (trailing stops, time exits, ATR sizing), not from ML predictions.
 
 ---
+
+## DASHBOARD IMPROVEMENTS (Feb 25 2026 evening)
+
+### Master Hub v4
+- **"Fresh Picks Only" filter** — shows only actionable, open positions across all systems
+- **ACTIVE/WIN/LOSS/CLOSED badges** — every pick clearly labeled
+- **Active picks highlighted** with green left border; closed picks dimmed
+- **EST dates on every pick** — "Opened: Feb 25, 4:12 PM EST / Closed: Feb 25, 8:43 AM EST"
+- **Scan interval shown** per system (e.g., "Scans every 15 min")
+- **Metric tooltips** — hover any stat to see avg/min/max/median P/L breakdown
+- **Portfolio Realized P/L tooltip** — per-system contribution breakdown
+- **Sort by** Win Rate, Realized P/L, or Active Picks
+- **Auto-refresh every 5 min** with countdown timer
+
+### Mercury 2 Dashboard
+- **Closed picks now show both entry AND exit dates** (was only exit)
+- **Top Gainers section** has explanation box: "NOT traded signals — predictions only"
+- **Abbreviation legend** added for all technical terms
 
 ## LIVE LINKS
 
@@ -205,4 +224,4 @@ Every FreshPicks notification includes **forward performance only** (live TP/SL 
 
 ---
 
-*End of Simple Blueprint — Feb 25, 2026 21:30 EST*
+*End of Simple Blueprint — Feb 25, 2026 21:35 EST*

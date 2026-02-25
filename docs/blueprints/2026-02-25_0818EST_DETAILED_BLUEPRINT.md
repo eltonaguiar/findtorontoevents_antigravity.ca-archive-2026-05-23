@@ -1,5 +1,5 @@
 # SUPER DETAILED BLUEPRINT — All Trading Systems
-## Generated: Feb 25, 2026 at 08:18 AM EST (13:18 UTC) | Updated: 09:30 PM EST
+## Generated: Feb 25, 2026 at 08:18 AM EST (13:18 UTC) | Updated: 09:35 PM EST
 ## Repository: github.com/eltonaguiar/findtorontoevents_antigravity.ca
 
 ---
@@ -27,7 +27,7 @@
 
 | # | System | Asset Class | Active Picks | Closed | Win Rate | Avg P&L | Schedule | Status |
 |---|--------|-------------|-------------|--------|----------|---------|----------|--------|
-| 1 | **Mercury 2** | Crypto (20 pairs) | 7 LONG | 2 | **100%** (2/2) | **+2.23%** | 30 min | BEATING MARKET |
+| 1 | **Mercury 2** | Crypto (20 pairs) | 6 LONG | 16 | **94%** (15/16) | **+44.32%** | 15 min | BEATING MARKET |
 | 2 | **Alpha Engine** | Crypto/Forex/Equity | 19 | 54 | 41.2% (21/51) | +1.89% | 15 min | MIXED — stocks good, crypto weak |
 | 3 | **KIMI v11.2** | Crypto/Forex/Equity | 16 | N/A | N/A (forward test) | +0.82% | 5 min | EARLY — insufficient data |
 | 4 | **Crypto Signal Engine** | Crypto (3 pairs) | 1 LONG | 1 | **100%** (1/1) | +0.58% | 30 min | TOO EARLY to judge |
