@@ -1,5 +1,5 @@
 """
-System A: 15 proven strategies for "The Filter".
+System A: 16 proven strategies for "The Filter".
 Each returns list[dict] of raw signals (TP/SL set by S/R engine in scanner).
 
 Strategies:
@@ -18,6 +18,7 @@ Strategies:
 13. fear_capitulation_dca — Contrarian BUY at extreme fear (F&G<=15, 14.6% annual)
 14. bb_mean_reversion — Bollinger Band mean reversion for range-bound markets
 15. keltner_channel_breakout — Volatility expansion breakout (55-62% WR)
+16. rsi_divergence — RSI divergence (replaces raw RSI oversold, 55-65% WR)
 """
 import numpy as np
 import pandas as pd
@@ -52,6 +53,7 @@ def run_all_strategies(df: pd.DataFrame, pair: str, interval: str = "1h", **kwar
         fear_capitulation_dca,
         bb_mean_reversion,
         keltner_channel_breakout,
+        rsi_divergence,
     ]:
         try:
             sigs = strategy_fn(df, pair)
@@ -80,6 +82,26 @@ def run_all_strategies(df: pd.DataFrame, pair: str, interval: str = "1h", **kwar
         print(f"    [-] {pair} ({interval}): 0 signals from all strategies")
 
     return signals
+
+
+def _find_swing_lows(series, lookback=5):
+    """Find swing low indices: local minima over `lookback` bars on each side."""
+    indices = []
+    for i in range(lookback, len(series) - lookback):
+        window = series[i - lookback:i + lookback + 1]
+        if series[i] == np.min(window):
+            indices.append(i)
+    return indices
+
+
+def _find_swing_highs(series, lookback=5):
+    """Find swing high indices: local maxima over `lookback` bars on each side."""
+    indices = []
+    for i in range(lookback, len(series) - lookback):
+        window = series[i - lookback:i + lookback + 1]
+        if series[i] == np.max(window):
+            indices.append(i)
+    return indices
 
 
 def _base_signal(strategy: str, pair: str, signal_type: str, entry: float,
@@ -899,5 +921,103 @@ def keltner_channel_breakout(df: pd.DataFrame, pair: str) -> list[dict]:
             f"Keltner breakout DOWN ({c:.4g} < {lower_kc:.4g}), vol={vol_ratio:.1f}x, RSI={rsi_val:.0f}",
             atr_value=atr_now, volume_ratio=vol_ratio, rsi_value=rsi_val,
         ))
+
+    return signals
+
+
+# --- Strategy 16: RSI Divergence (replaces raw RSI oversold logic) ---
+
+def rsi_divergence(df: pd.DataFrame, pair: str) -> list[dict]:
+    """
+    RSI Divergence — bullish and bearish divergence detection.
+
+    Backtest finding: raw RSI<35 catches falling knives (39.3% WR).
+    Fix: use RSI DIVERGENCE instead — price makes lower low but RSI makes
+    higher low = bullish reversal. Vice versa for bearish.
+
+    Uses 5-bar lookback for swing detection + volume confirmation (1.5x avg).
+    Research: RSI divergence 55-65% WR (Wilder 1978, Cardwell extensions).
+    """
+    close = df["Close"].values
+    high = df["High"].values
+    low = df["Low"].values
+
+    if len(close) < 30:
+        return []
+
+    rsi_vals = ind.rsi(df["Close"], 14).values
+
+    # Find swing lows and highs using 5-bar lookback
+    swing_low_idxs = _find_swing_lows(low, lookback=5)
+    swing_high_idxs = _find_swing_highs(high, lookback=5)
+
+    c = float(close[-1])
+    curr_rsi = float(rsi_vals[-1]) if not np.isnan(rsi_vals[-1]) else 50.0
+    atr_val = ind.atr(df["High"], df["Low"], df["Close"], 14)
+    atr_now = float(atr_val.iloc[-1]) if len(atr_val) > 0 else c * 0.02
+
+    # Volume confirmation: require volume > 1.5x 20-period average
+    vol = df["Volume"].values if "Volume" in df.columns else df["volume"].values
+    vol_avg_20 = float(np.mean(vol[-20:])) if len(vol) >= 20 else float(np.mean(vol))
+    vol_ratio = float(vol[-1] / vol_avg_20) if vol_avg_20 > 0 else 1.0
+    if vol_ratio < 1.5:
+        return []
+
+    signals = []
+
+    # --- Bullish RSI Divergence ---
+    # Price makes LOWER LOW but RSI makes HIGHER LOW
+    # Current bar should be near a swing low region and RSI < 45
+    if len(swing_low_idxs) >= 2 and curr_rsi < 45:
+        # Get the two most recent swing lows
+        prev_sw = swing_low_idxs[-2]
+        curr_sw = swing_low_idxs[-1]
+
+        # Current swing low must be recent (within last 10 bars)
+        if len(close) - curr_sw <= 10:
+            price_lower_low = low[curr_sw] < low[prev_sw]
+            rsi_higher_low = (
+                not np.isnan(rsi_vals[curr_sw]) and
+                not np.isnan(rsi_vals[prev_sw]) and
+                rsi_vals[curr_sw] > rsi_vals[prev_sw]
+            )
+
+            if price_lower_low and rsi_higher_low:
+                divergence_strength = (rsi_vals[curr_sw] - rsi_vals[prev_sw]) / 10.0
+                confidence = min(0.82, 0.60 + divergence_strength * 0.15 + vol_ratio * 0.02)
+                signals.append(_base_signal(
+                    "rsi_divergence", pair, "BUY", c, confidence,
+                    (f"Bullish RSI divergence: price LL ({low[curr_sw]:.4g} < {low[prev_sw]:.4g}) "
+                     f"but RSI HL ({rsi_vals[curr_sw]:.1f} > {rsi_vals[prev_sw]:.1f}), "
+                     f"vol={vol_ratio:.1f}x"),
+                    atr_value=atr_now, volume_ratio=vol_ratio, rsi_value=curr_rsi,
+                ))
+
+    # --- Bearish RSI Divergence ---
+    # Price makes HIGHER HIGH but RSI makes LOWER HIGH
+    # Current bar should be near a swing high region and RSI > 55
+    if len(swing_high_idxs) >= 2 and curr_rsi > 55:
+        prev_sw = swing_high_idxs[-2]
+        curr_sw = swing_high_idxs[-1]
+
+        # Current swing high must be recent (within last 10 bars)
+        if len(close) - curr_sw <= 10:
+            price_higher_high = high[curr_sw] > high[prev_sw]
+            rsi_lower_high = (
+                not np.isnan(rsi_vals[curr_sw]) and
+                not np.isnan(rsi_vals[prev_sw]) and
+                rsi_vals[curr_sw] < rsi_vals[prev_sw]
+            )
+
+            if price_higher_high and rsi_lower_high:
+                divergence_strength = (rsi_vals[prev_sw] - rsi_vals[curr_sw]) / 10.0
+                confidence = min(0.82, 0.60 + divergence_strength * 0.15 + vol_ratio * 0.02)
+                signals.append(_base_signal(
+                    "rsi_divergence", pair, "SELL", c, confidence,
+                    (f"Bearish RSI divergence: price HH ({high[curr_sw]:.4g} > {high[prev_sw]:.4g}) "
+                     f"but RSI LH ({rsi_vals[curr_sw]:.1f} < {rsi_vals[prev_sw]:.1f}), "
+                     f"vol={vol_ratio:.1f}x"),
+                    atr_value=atr_now, volume_ratio=vol_ratio, rsi_value=curr_rsi,
+                ))
 
     return signals

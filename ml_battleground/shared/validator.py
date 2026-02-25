@@ -19,6 +19,7 @@ TRAIL_STOP_PCT = 0.02       # trail 2% from high-water mark
 MAX_HOLD_HOURS = {
     "15m": 48,    # 2 days for scalp
     "1h": 168,    # 7 days for swing
+    "4h": 120,    # 30 bars x 4h = 120h (5 days) for System C neural net
 }
 
 

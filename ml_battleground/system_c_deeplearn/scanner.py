@@ -548,11 +548,12 @@ def scan():
         if fg_direction and signal_direction != fg_direction:
             continue
 
-        # Clamp model SL to minimum 2.0x ATR (crypto needs room for volatility)
-        sl_dist_atr = max(sl_dist_atr, 2.0)
+        # Clamp model SL to minimum 1.5x ATR (tightened from 2.0x)
+        sl_dist_atr = max(sl_dist_atr, 1.5)
 
-        # Ensure TP is at least 2x the SL distance (minimum 2:1 R:R)
-        tp_dist_atr = max(tp_dist_atr, sl_dist_atr * 2.0)
+        # TP capped at 2.0x ATR (was ~4.0x effective; 37.8% trades expired)
+        tp_dist_atr = max(tp_dist_atr, sl_dist_atr * 1.33)
+        tp_dist_atr = min(tp_dist_atr, 2.0)
 
         # Convert TP/SL from ATR units to price
         if signal_direction == "BUY":

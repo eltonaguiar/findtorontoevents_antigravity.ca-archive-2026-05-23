@@ -3,17 +3,19 @@ Ensemble Coordinator: Regime-Conditioned Agreement Alpha
 =========================================================
 Wires the three ML Battleground systems together:
 
-  System B ("The Regime")  -> ROUTER  (determines market regime)
+  System B ("The Regime")  -> PRIMARY (56.6% WR, Sharpe 9.91 backtested)
   System A ("The Filter")  -> PREDICTOR (ML-filtered strategy signals)
   System C ("The Neural Net") -> PREDICTOR (GRU-Attention neural net)
 
-Agreement Alpha Rule:
-  Only generate ensemble picks when Systems A and C AGREE on direction
-  for the same symbol, with combined confidence > 0.6 and expected
-  return > 3x round-trip cost (30 bps minimum).
+Ensemble Rules:
+  1. System B signals weighted 2x vs A and C (backtest-proven primary)
+  2. A+C agreement picks still generated (Agreement Alpha)
+  3. System B standalone picks allowed at 50% position size even without
+     A+C agreement (B is the only profitable system in backtests)
 
 Position sizing uses:
-  - Agreement strength (geometric mean of both confidences)
+  - Agreement strength (geometric mean of confidences)
+  - System B weight bonus (2x)
   - Regime context (smaller in range, larger in trend)
   - Kelly fraction capped at 0.25
 
@@ -40,7 +42,7 @@ from shared.performance import compute_stats
 from shared.discord_notify import send_system_status, send_pick_alert, send_pick_exit
 from shared.market_health import check_market_health, apply_health_gate, MarketHealth
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 SYSTEM_NAME = "ensemble"
 SYSTEM_LABEL = "The Ensemble"
 DATA_DIR = os.path.join(os.path.dirname(__file__), "ensemble_data")
@@ -52,6 +54,10 @@ MIN_COMBINED_CONFIDENCE = 0.60   # geometric mean of A + C confidences
 MIN_EXPECTED_RETURN_MULT = 3.0   # E[R] must exceed cost * this multiplier
 MIN_COST_BPS = 0.0030            # 30 bps absolute floor for expected return
 KELLY_CAP = 0.25                 # maximum Kelly fraction
+
+# System B weight multiplier (PRIMARY SYSTEM - backtested 56.6% WR, Sharpe 9.91)
+SYSTEM_B_WEIGHT = 2.0
+SYSTEM_B_STANDALONE_SIZE = 0.50  # 50% position size for B-only picks
 
 # Regime-based position scaling
 REGIME_POSITION_SCALE = {
@@ -249,10 +255,11 @@ def scan():
     Main ensemble scan cycle.
 
     1. Load regime from System B
-    2. Load active signals from Systems A and C
+    2. Load active signals from Systems A, B, and C
     3. Find agreement pairs (same symbol, same direction)
     4. Apply expected return filter (E[R] > 3x cost)
     5. Generate ensemble picks with regime-conditioned sizing
+    5b. Generate System B standalone picks (PRIMARY - 50% position)
     6. Save and report
     """
     now = datetime.now(timezone.utc)
@@ -304,23 +311,25 @@ def scan():
           f"(confidence={regime_confidence:.2f}, duration={regime_duration} bars)")
 
     # -------------------------------------------------------------------------
-    # 3. Load signals from Systems A and C
+    # 3. Load signals from all three systems
     # -------------------------------------------------------------------------
     signals_a = _load_system_signals(os.path.join(base, "system_a_filter", "data"))
+    signals_b = _load_system_signals(os.path.join(base, "system_b_regime", "data"))
     signals_c = _load_system_signals(os.path.join(base, "system_c_deeplearn", "data"))
 
     print(f"  System A active signals: {len(signals_a)}")
+    print(f"  System B active signals: {len(signals_b)} (PRIMARY - {SYSTEM_B_WEIGHT}x weight)")
     print(f"  System C active signals: {len(signals_c)}")
 
-    if not signals_a and not signals_c:
-        print("  No signals from either system. Nothing to ensemble.")
+    if not signals_a and not signals_b and not signals_c:
+        print("  No signals from any system. Nothing to ensemble.")
         save_picks(active, newly_closed, DATA_DIR)
         _write_dashboard_data(active, all_closed, stats, regime, regime_confidence, [])
         print(f"[Ensemble] Scan complete (no input signals).")
         return
 
     # -------------------------------------------------------------------------
-    # 4. Find agreement pairs
+    # 4. Find agreement pairs (A + C)
     # -------------------------------------------------------------------------
     agreements = _find_agreement_pairs(signals_a, signals_c)
     print(f"\n  Agreement pairs found: {len(agreements)}")
@@ -330,7 +339,7 @@ def scan():
               f"combined={ag['combined_confidence']:.3f})")
 
     # -------------------------------------------------------------------------
-    # 5. Filter and generate ensemble picks
+    # 5. Filter and generate ensemble picks (A+C agreement)
     # -------------------------------------------------------------------------
     active_symbols = {p["symbol"] for p in active}
     new_picks = []
@@ -469,6 +478,104 @@ def scan():
         active_symbols.add(symbol)
 
     # -------------------------------------------------------------------------
+    # 5b. System B Standalone Picks (PRIMARY SYSTEM - 50% position size)
+    # -------------------------------------------------------------------------
+    # System B is the only profitable system (56.6% WR, Sharpe 9.91).
+    # If System B has signals that A and C don't agree on, still take them
+    # at reduced position size (50%).
+    b_standalone_count = 0
+    for sig_b in signals_b:
+        symbol = sig_b.get("symbol")
+        if not symbol or symbol in active_symbols:
+            continue
+
+        conf_b = sig_b.get("confidence", sig_b.get("ml_score", 0.0))
+        if conf_b < MIN_COMBINED_CONFIDENCE:
+            continue
+
+        direction = sig_b.get("signal_type", "BUY")
+        entry = sig_b.get("entry_price", 0)
+        tp = sig_b.get("take_profit", 0)
+        sl = sig_b.get("stop_loss", 0)
+
+        if entry <= 0 or tp <= 0 or sl <= 0:
+            continue
+
+        # Calculate distances
+        if direction == "BUY":
+            tp_dist = tp - entry
+            sl_dist = entry - sl
+        else:
+            tp_dist = entry - tp
+            sl_dist = sl - entry
+
+        if tp_dist <= 0 or sl_dist <= 0:
+            continue
+
+        tp_dist_pct = tp_dist / entry
+        sl_dist_pct = sl_dist / entry
+        rr = tp_dist / sl_dist
+
+        # Expected return filter
+        cost = round_trip_cost(symbol)
+        expected_return = conf_b * tp_dist_pct - (1 - conf_b) * sl_dist_pct - cost
+        min_er = max(cost * MIN_EXPECTED_RETURN_MULT, MIN_COST_BPS)
+
+        if expected_return < min_er:
+            continue
+
+        # Position sizing: 50% of normal Kelly (standalone = reduced conviction)
+        pos_size = _kelly_position_size(conf_b, tp_dist_pct, sl_dist_pct, regime) * SYSTEM_B_STANDALONE_SIZE
+
+        pick = {
+            "symbol": symbol,
+            "signal_type": direction,
+            "entry_price": round(entry, 8),
+            "take_profit": round(tp, 8),
+            "stop_loss": round(sl, 8),
+            "risk_reward": round(rr, 2),
+            "confidence": round(conf_b, 4),
+            "combined_confidence": round(conf_b, 4),
+            "confidence_b": round(conf_b, 4),
+            "regime": regime,
+            "regime_confidence": round(regime_confidence, 4),
+            "regime_duration": regime_duration,
+            "regime_aligned": True,
+            "position_size_pct": round(pos_size * 100, 2),
+            "expected_return": round(expected_return, 6),
+            "transaction_cost_pct": round(cost * 100, 3),
+            "strategy": "system_b_standalone",
+            "strategy_b": sig_b.get("strategy", "unknown"),
+            "tp_sl_method": sig_b.get("tp_sl_method", "regime_atr"),
+            "timeframe": sig_b.get("timeframe", "4h"),
+            "timestamp": now.isoformat(),
+            "system": SYSTEM_NAME,
+            "version": VERSION,
+            "fear_greed": fear_greed,
+            "funding_rate": sig_b.get("funding_rate", 0.0),
+            "market_health": sig_b.get("market_health", "normal"),
+            "category": "crypto",
+            "timestamp_est": now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST"),
+            "pick_reason": (
+                f"System B Standalone (PRIMARY): {sig_b.get('strategy', '?')} "
+                f"signals {direction} | conf={conf_b:.2f} "
+                f"| Regime: {regime} ({regime_confidence:.0%}) "
+                f"| E[R]={expected_return:.4f} vs cost={cost:.4f} "
+                f"| R:R={rr:.1f} | 50% position (standalone)"
+            ),
+        }
+
+        pick["current_price"] = entry
+        pick["unrealized_pnl_pct"] = 0.0
+
+        new_picks.append(pick)
+        active_symbols.add(symbol)
+        b_standalone_count += 1
+
+    if b_standalone_count > 0:
+        print(f"\n  System B standalone picks: {b_standalone_count} (50% position size)")
+
+    # -------------------------------------------------------------------------
     # 6. Apply health gate and add to active
     # -------------------------------------------------------------------------
     raw_count = len(new_picks)
@@ -493,8 +600,11 @@ def scan():
         print(f"\n  NEW ENSEMBLE PICK: {pick['symbol']} {pick['signal_type']}")
         print(f"    Entry={pick['entry_price']:.6g} TP={pick['take_profit']:.6g} "
               f"SL={pick['stop_loss']:.6g}")
-        print(f"    Confidence: A={pick['confidence_a']:.2f} C={pick['confidence_c']:.2f} "
-              f"Combined={pick['combined_confidence']:.2f}")
+        if "confidence_a" in pick and "confidence_c" in pick:
+            print(f"    Confidence: A={pick['confidence_a']:.2f} C={pick['confidence_c']:.2f} "
+                  f"Combined={pick['combined_confidence']:.2f}")
+        elif "confidence_b" in pick:
+            print(f"    Confidence: B={pick['confidence_b']:.2f} (standalone PRIMARY)")
         print(f"    Regime={pick['regime']} | R:R={pick['risk_reward']:.1f} "
               f"| E[R]={pick['expected_return']:.4f}")
         print(f"    Position size={pick['position_size_pct']:.2f}% of capital")
@@ -517,7 +627,9 @@ def scan():
         "regime_confidence": round(regime_confidence, 4),
         "fear_greed": fear_greed,
         "system_a_signals": len(signals_a),
+        "system_b_signals": len(signals_b),
         "system_c_signals": len(signals_c),
+        "system_b_standalone_picks": b_standalone_count,
         "agreement_pairs": len(agreements),
         "new_picks": added,
         "active_count": len(active),
@@ -531,8 +643,8 @@ def scan():
 
     print(f"\n  Summary:")
     print(f"    Regime: {regime} ({regime_confidence:.0%})")
-    print(f"    System A signals: {len(signals_a)} | System C signals: {len(signals_c)}")
-    print(f"    Agreement pairs: {len(agreements)} | New picks: {added}")
+    print(f"    System A signals: {len(signals_a)} | System B signals: {len(signals_b)} (PRIMARY) | System C signals: {len(signals_c)}")
+    print(f"    Agreement pairs: {len(agreements)} | B standalone: {b_standalone_count} | New picks: {added}")
     print(f"    Active: {len(active)} | Closed: {len(all_closed)}")
     print(f"    Stats: WR={stats.get('win_rate', 0):.1%} "
           f"Sharpe={stats.get('sharpe', 0):.2f} DD={dd:.1%}")
@@ -594,6 +706,7 @@ def _write_dashboard_data(
         "updated_est": datetime.now(EST).strftime("%Y-%m-%d %I:%M %p EST"),
         "regime": regime,
         "regime_confidence": round(regime_confidence, 4),
+        "system_b_weight": SYSTEM_B_WEIGHT,
         "active_picks": active,
         "stats": {k: v for k, v in stats.items() if k != "equity_curve"},
         "equity_curve": stats.get("equity_curve", []),

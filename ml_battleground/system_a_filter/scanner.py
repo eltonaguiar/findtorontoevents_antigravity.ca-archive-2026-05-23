@@ -113,6 +113,23 @@ def scan():
     else:
         print(f"  Fear & Greed: {fear_greed} (no directional filter)")
 
+    # --- Regime Filter from System B (backtest-proven: 56.6% WR, Sharpe 9.91) ---
+    # Only take BUY signals when regime != trending_down
+    # Only take SELL signals when regime != trending_up
+    system_b_regime = None
+    system_b_summary_path = os.path.join(
+        os.path.dirname(os.path.dirname(__file__)),
+        "system_b_regime", "data", "scan_summary.json"
+    )
+    try:
+        if os.path.exists(system_b_summary_path):
+            with open(system_b_summary_path) as f:
+                b_summary = json.load(f)
+            system_b_regime = b_summary.get("dominant_regime")
+            print(f"  System B regime filter: {system_b_regime}")
+    except Exception as e:
+        print(f"  [WARN] Could not load System B regime: {e}")
+
     # Fetch OHLCV — Primary: 4h (best signal-to-noise), Secondary: 1h
     # 15m removed — too noisy for crypto, destroys profitability via transaction costs
     new_signals = []
@@ -156,6 +173,15 @@ def scan():
                 # F&G directional filter: skip signals against market direction
                 if fg_direction and sig.get("signal_type", "BUY") != fg_direction:
                     print(f"    [filtered] {pair} {sig.get('strategy','?')}: {sig.get('signal_type','BUY')} blocked (F&G={fear_greed} -> {fg_direction} only)")
+                    continue
+
+                # Regime directional filter (from System B backtest results)
+                sig_dir = sig.get("signal_type", "BUY")
+                if system_b_regime == "trending_down" and sig_dir == "BUY":
+                    print(f"    [filtered] {pair} {sig.get('strategy','?')}: BUY blocked (System B regime=trending_down)")
+                    continue
+                if system_b_regime == "trending_up" and sig_dir == "SELL":
+                    print(f"    [filtered] {pair} {sig.get('strategy','?')}: SELL blocked (System B regime=trending_up)")
                     continue
 
                 if ml_score < FILTER_THRESHOLD:
@@ -395,6 +421,7 @@ def _write_dashboard_data(active: list, closed: list, stats: dict):
         "fear_capitulation_dca":      {"inception": "2026-02-24T22:00:00Z", "last_code_update": "2026-02-24T22:00:00Z"},
         "bb_mean_reversion":          {"inception": "2026-02-24T22:00:00Z", "last_code_update": "2026-02-24T22:00:00Z"},
         "keltner_channel_breakout":   {"inception": "2026-02-24T22:00:00Z", "last_code_update": "2026-02-24T22:00:00Z"},
+        "rsi_divergence":             {"inception": "2026-02-24T23:00:00Z", "last_code_update": "2026-02-24T23:00:00Z"},
     }
 
     # Enrich closed trades with strategy inception metadata

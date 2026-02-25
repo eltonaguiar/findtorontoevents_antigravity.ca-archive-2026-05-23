@@ -58,9 +58,9 @@ WEIGHT_DECAY = 1e-4
 PATIENCE = 10
 NUM_FOLDS = 5
 PURGE_GAP = 50
-TP_ATR_MULT = 2.5
-SL_ATR_MULT = 2.0
-MAX_HORIZON = 48  # bars to look forward for triple-barrier
+TP_ATR_MULT = 2.0   # lowered from 2.5 (37.8% trades expired - too ambitious)
+SL_ATR_MULT = 1.5   # tightened from 2.0
+MAX_HORIZON = 72    # extended from 48 (30 bars on 4h = 120h hold time)
 
 
 def build_features_for_df(df: pd.DataFrame, fear_greed_val: float = 0.5,
