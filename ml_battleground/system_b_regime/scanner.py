@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from shared.data_fetcher import fetch_ohlcv, fetch_fear_greed, fetch_funding_rates, PAIRS
 from shared import indicators as ind
-from shared.risk_manager import can_open_trade, calculate_drawdown, position_size
+from shared.risk_manager import can_open_trade, calculate_drawdown, position_size, should_trade
 from shared.cost_model import round_trip_cost
 from shared.validator import validate_picks, save_picks, load_active, load_closed, passes_validation_gate
 from shared.performance import compute_stats
@@ -39,7 +39,7 @@ SYSTEM_NAME = "system_b_regime"
 SYSTEM_LABEL = "The Regime"
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 MIN_RR = 1.5
-MIN_CONFIDENCE = 0.40
+MIN_CONFIDENCE = 0.55  # raised from 0.40 — stop accepting garbage picks
 EST = timezone(timedelta(hours=-5))
 SCAN_FREQUENCY = "Every 30 minutes"
 
@@ -85,6 +85,16 @@ def scan():
         _write_dashboard_data(active, closed, stats, "range_bound", 0.0)
         _send_status(active, closed, stats, "range_bound", 0.0)
         print(f"[System B] Scan complete (risk limit).")
+        return
+
+    # Drawdown halt gate (8% DD = stop trading until recovery)
+    ok_to_trade, halt_reason = should_trade(equity_curve)
+    if not ok_to_trade:
+        print(f"  {halt_reason}")
+        save_picks(active, newly_closed, DATA_DIR)
+        _write_dashboard_data(active, closed, stats, "range_bound", 0.0)
+        _send_status(active, closed, stats, "range_bound", 0.0)
+        print(f"[System B] Scan complete (drawdown halt).")
         return
 
     # -------------------------------------------------------------------------
@@ -236,8 +246,8 @@ def scan():
 
                 # Adaptive threshold: cost-aware breakeven (Kissell 2020)
                 min_conf = adaptive_threshold(tp_dist_pct, sl_dist_pct, cost, regime=regime)
-                # Hard confidence floor: never open below 0.55
-                effective_min = max(min_conf, 0.55)
+                # Hard confidence floor: never open below MIN_CONFIDENCE
+                effective_min = max(min_conf, MIN_CONFIDENCE)
                 if conf < effective_min:
                     print(f"    [filtered] {pair}: confidence {conf:.3f} < threshold {effective_min:.3f}")
                     continue

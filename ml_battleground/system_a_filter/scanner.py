@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from shared.data_fetcher import fetch_ohlcv, fetch_fear_greed, fetch_funding_rates, PAIRS
 from shared.indicators import atr, rsi
 from shared.sr_engine import detect_sr_levels, sr_based_tp_sl
-from shared.risk_manager import can_open_trade, calculate_drawdown, position_size
+from shared.risk_manager import can_open_trade, calculate_drawdown, position_size, should_trade
 from shared.cost_model import round_trip_cost
 from shared.validator import validate_picks, save_picks, load_active, load_closed
 from shared.performance import compute_stats
@@ -28,7 +28,7 @@ from system_a_filter.ml_filter import compute_filter_features, predict
 
 SYSTEM_NAME = "system_a_filter"
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
-FILTER_THRESHOLD = 0.55  # minimum ML score to take a signal (raised from 0.40)
+FILTER_THRESHOLD = 0.65  # minimum ML score to take a signal (raised from 0.55)
 VERSION = "1.0.0"
 EST = timezone(timedelta(hours=-5))
 SCAN_FREQUENCY = "Every 30 minutes"
@@ -57,6 +57,14 @@ def scan():
 
     if not can_trade:
         print(f"  Cannot open new trades: {reason}")
+        save_picks(active, newly_closed, DATA_DIR)
+        _write_dashboard_data(active, closed, stats)
+        return
+
+    # Drawdown halt gate (8% DD = stop trading until recovery)
+    ok_to_trade, halt_reason = should_trade(equity_curve)
+    if not ok_to_trade:
+        print(f"  {halt_reason}")
         save_picks(active, newly_closed, DATA_DIR)
         _write_dashboard_data(active, closed, stats)
         return
@@ -250,8 +258,8 @@ def scan():
                 # Adaptive threshold: cost-aware breakeven (Kissell 2020)
                 min_conf = adaptive_threshold(tp_dist, sl_dist_pct, cost)
                 # Use ML score as confidence (not compounded — that creates sub-0.50 scores)
-                if ml_score < max(min_conf, 0.55):
-                    print(f"    [filtered] {pair}: ML score {ml_score:.3f} < threshold {max(min_conf, 0.55):.3f}")
+                if ml_score < max(min_conf, FILTER_THRESHOLD):
+                    print(f"    [filtered] {pair}: ML score {ml_score:.3f} < threshold {max(min_conf, FILTER_THRESHOLD):.3f}")
                     continue
 
                 sig.update({

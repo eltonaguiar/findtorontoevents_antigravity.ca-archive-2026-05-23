@@ -51,14 +51,14 @@ REGIME_STRATEGIES = {
     },
     "range_bound": {
         "strategies": ["ornstein_uhlenbeck", "connors_rsi2", "bollinger_keltner_squeeze", "rsi_macd_confluence", "swing_failure_pattern"],
-        "tp_atr_mult": 2.0,
-        "sl_atr_mult": 1.5,  # was 1.0 — too tight, instant stops in volatile ranges
+        "tp_atr_mult": 3.0,   # raised from 2.0 — enforce minimum 2:1 TP:SL ratio
+        "sl_atr_mult": 1.5,   # was 1.0 — too tight, instant stops in volatile ranges
         "position_scale": 1.0,
         "description": "Mean-reversion + confluence strategies",
     },
     "high_volatility": {
         "strategies": ["bollinger_keltner_squeeze", "swing_failure_pattern", "volume_climax_reversal"],
-        "tp_atr_mult": 2.5,
+        "tp_atr_mult": 4.0,   # raised from 2.5 — enforce minimum 2:1 TP:SL ratio
         "sl_atr_mult": 2.0,
         "position_scale": 0.5,  # half size in volatile markets
         "description": "Squeeze + reversal with wide stops, reduced size",

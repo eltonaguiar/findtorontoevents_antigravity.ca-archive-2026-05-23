@@ -4,10 +4,12 @@ Adapted from alpha_engine/transaction_costs.py.
 """
 
 # Round-trip costs (entry + exit) as decimal
+# Raised: 0.20% fees + 0.15% slippage buffer minimum = 0.35%
+# Low-liquidity (tier3) uses 0.50% to account for wider spreads
 COST_BY_TIER = {
-    "tier1": 0.0025,   # BTC, ETH, BNB, SOL, XRP — tight spreads
-    "tier2": 0.004,    # alt L1 — moderate spreads
-    "tier3": 0.007,    # mid-cap — wider spreads
+    "tier1": 0.0035,   # BTC, ETH, BNB, SOL, XRP — 0.20% fees + 0.15% slippage
+    "tier2": 0.0050,   # alt L1 — moderate spreads, worse fills
+    "tier3": 0.0080,   # mid-cap — wider spreads, significant slippage
 }
 
 PAIR_TIER = {

@@ -221,14 +221,15 @@ def predict(features: np.ndarray) -> tuple[float, str]:
 
 def _heuristic_score(features: np.ndarray) -> float:
     """Rule-based scoring when no ML model available.
-    Generous during forward-testing phase to collect outcome data for ML training."""
-    score = 0.55  # start above threshold to ensure most signals pass
+    Raised baseline and harder penalties to stop garbage picks."""
+    score = 0.60  # raised from 0.55 — must earn passage through bonuses
 
     dist_sup = features[0]
     dist_res = features[1]
     sup_strength = features[2]
     rsi_val = features[6]
     vol_ratio = features[5]
+    atr_pctile = features[7]
 
     # Close to strong support = good for BUY
     if dist_sup < 0.03 and sup_strength >= 2:
@@ -245,6 +246,12 @@ def _heuristic_score(features: np.ndarray) -> float:
     # Volume confirmation
     if vol_ratio > 1.2:
         score += 0.05
+    # Volume below median — harder penalty (was 0.05, now 0.10)
+    if vol_ratio < 1.0:
+        score -= 0.10
+    # ATR below 20th percentile (low volatility) — no movement to profit from
+    if atr_pctile < 0.20:
+        score -= 0.08
     # S/R levels exist (any strength)
     if sup_strength > 0 or features[3] > 0:
         score += 0.03

@@ -46,19 +46,20 @@ FEAR_GREED_URL = "https://api.alternative.me/fng/"
 COINGECKO_BASE = "https://api.coingecko.com/api/v3"
 
 # ─── Transaction Cost Model ─────────────────────────────────────────────────
-# Binance default fees (VIP 0). Research: costs kill most paper edges.
+# Raised: 0.20% fees + 0.15% slippage buffer = 0.35% minimum round trip.
+# Low-liquidity pairs use 0.50%+ to account for real-world slippage.
 MAKER_FEE = 0.001       # 0.10%
 TAKER_FEE = 0.001       # 0.10%
-ROUND_TRIP_FEE = 0.002  # Entry + exit
+ROUND_TRIP_FEE = 0.0035  # Entry + exit (raised from 0.002)
 
-# Per-pair slippage estimates (from existing system, calibrated)
+# Per-pair slippage estimates — raised across the board
 SLIPPAGE_MAP = {
-    "BTCUSDT": 0.0005, "ETHUSDT": 0.0005, "BNBUSDT": 0.0005,
-    "SOLUSDT": 0.0007, "XRPUSDT": 0.0007,
-    "DOGEUSDT": 0.001,  "ADAUSDT": 0.0008, "AVAXUSDT": 0.0008,
-    "LINKUSDT": 0.0008, "DOTUSDT": 0.0008,
-    "SUIUSDT": 0.001,   "NEARUSDT": 0.001, "APTUSDT": 0.001,
-    "ARBUSDT": 0.001,   "INJUSDT": 0.001,
+    "BTCUSDT": 0.00075, "ETHUSDT": 0.00075, "BNBUSDT": 0.00075,
+    "SOLUSDT": 0.001,   "XRPUSDT": 0.001,
+    "DOGEUSDT": 0.0015, "ADAUSDT": 0.0012, "AVAXUSDT": 0.0012,
+    "LINKUSDT": 0.0012, "DOTUSDT": 0.0012,
+    "SUIUSDT": 0.0015,  "NEARUSDT": 0.0015, "APTUSDT": 0.0015,
+    "ARBUSDT": 0.0015,  "INJUSDT": 0.0015,
 }
 
 def get_total_cost(pair: str) -> float:

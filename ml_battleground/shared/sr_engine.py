@@ -242,18 +242,20 @@ def sr_based_tp_sl(
     levels: list[SRLevel],
     atr_value: float,
     signal_type: str = "BUY",
-    min_rr: float = 1.5,
-    tp_atr_fallback: float = 2.5,
+    min_rr: float = 2.0,
+    tp_atr_fallback: float = 3.0,
     sl_atr_fallback: float = 1.5,
 ) -> tuple[float, float, str]:
     """
     Set TP/SL using S/R levels with ATR fallback.
+    Enforces minimum 2:1 reward-to-risk and 1.5% minimum SL distance.
 
     Returns:
         (take_profit, stop_loss, method) where method is "sr" or "atr"
     """
     # Minimum SL distance: 1.5x ATR to avoid noise-triggered stops
-    min_sl_dist = 1.5 * atr_value
+    # Also enforce 1.5% minimum distance from entry (crypto moves 1-2% easily)
+    min_sl_dist = max(1.5 * atr_value, entry_price * 0.015)
 
     if signal_type == "BUY":
         resistance = nearest_resistance(levels, entry_price)

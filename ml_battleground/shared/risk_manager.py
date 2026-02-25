@@ -4,6 +4,8 @@ Conservative risk management for ML Battleground.
 - 10% max portfolio drawdown circuit breaker
 - Max 5 concurrent positions
 - Fractional Kelly (0.25x) sizing
+- Win-rate circuit breakers: cap/halt sizing on cold streaks
+- should_trade() gate: blocks new trades during deep drawdown
 """
 import numpy as np
 
@@ -13,6 +15,7 @@ MAX_DRAWDOWN = 0.10
 MAX_CONCURRENT = 5
 KELLY_FRACTION = 0.25
 MIN_POSITION_SIZE = 0.005  # 0.5% minimum
+DRAWDOWN_HALT_PCT = 0.08   # 8% drawdown -> should_trade() returns False
 
 
 def position_size(
@@ -21,8 +24,34 @@ def position_size(
     avg_loss: float,
     confidence: float = 1.0,
     capital: float = 10000.0,
+    recent_trades: list[dict] = None,
 ) -> float:
-    """Fractional Kelly position sizing. Returns fraction of capital."""
+    """Fractional Kelly position sizing with win-rate circuit breakers.
+
+    Circuit breakers:
+    - win_rate < 0.30 over recent trades: cap at 0.25% (quarter size)
+    - 0 wins in last 5 trades: return 0 (no new trades until a win)
+
+    Returns fraction of capital (0.0 = do not trade).
+    """
+    # --- Win-rate circuit breakers ---
+    if recent_trades is not None and len(recent_trades) >= 5:
+        last_5 = recent_trades[-5:]
+        last_5_wins = sum(1 for t in last_5 if t.get("net_pnl_pct", 0) > 0)
+
+        # Zero wins in last 5 trades: full halt
+        if last_5_wins == 0:
+            return 0.0
+
+    if recent_trades is not None and len(recent_trades) >= 10:
+        last_10 = recent_trades[-10:]
+        recent_wr = sum(1 for t in last_10 if t.get("net_pnl_pct", 0) > 0) / len(last_10)
+
+        # Win rate below 30%: cap at quarter size (0.25%)
+        if recent_wr < 0.30:
+            return 0.0025  # 0.25% of capital — quarter size
+
+    # --- Standard Kelly sizing ---
     if avg_loss <= 0 or avg_win <= 0 or win_rate <= 0 or win_rate >= 1:
         return MIN_POSITION_SIZE
 
@@ -33,6 +62,19 @@ def position_size(
 
     sized = kelly_full * KELLY_FRACTION * confidence
     return max(MIN_POSITION_SIZE, min(sized, MAX_RISK_PER_TRADE))
+
+
+def should_trade(equity_curve: list[float]) -> tuple[bool, str]:
+    """Check if system should be trading at all based on drawdown.
+
+    Returns False when drawdown exceeds 8% — prevents compounding losses.
+    Different from can_open_trade() which checks position count + 10% hard stop.
+    This is a softer gate that halts new entries earlier.
+    """
+    dd = calculate_drawdown(equity_curve)
+    if dd >= DRAWDOWN_HALT_PCT:
+        return False, f"drawdown halt: {dd:.1%} >= {DRAWDOWN_HALT_PCT:.0%} — no new trades until recovery"
+    return True, "ok"
 
 
 def can_open_trade(

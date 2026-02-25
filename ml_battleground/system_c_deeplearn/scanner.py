@@ -36,7 +36,7 @@ from shared.data_fetcher import (
     fetch_btc_price, PAIRS,
 )
 from shared.indicators import atr, rsi, ema
-from shared.risk_manager import can_open_trade, calculate_drawdown, position_size
+from shared.risk_manager import can_open_trade, calculate_drawdown, position_size, should_trade
 from shared.cost_model import round_trip_cost
 from shared.validator import validate_picks, save_picks, load_active, load_closed
 from shared.performance import compute_stats
@@ -342,6 +342,45 @@ def scan():
         _send_status(active, closed + newly_closed, stats)
         return
 
+    # Drawdown halt gate (8% DD = stop trading until recovery)
+    ok_to_trade, halt_reason = should_trade(equity_curve)
+    if not ok_to_trade:
+        print(f"  {halt_reason}")
+        save_picks(active, newly_closed, DATA_DIR)
+        _write_dashboard_data(active, closed + newly_closed, stats)
+        _send_status(active, closed + newly_closed, stats)
+        return
+
+    # --- Circuit Breaker: pause/reduce if win rate is terrible ---
+    all_closed_so_far = closed + [p for p in newly_closed]
+    circuit_breaker_pause = False
+    circuit_breaker_reduce = False
+
+    if len(all_closed_so_far) >= 5:
+        # Check last 5 trades for 0% win rate -> PAUSE
+        last_5 = all_closed_so_far[-5:]
+        wins_last_5 = sum(1 for t in last_5 if t.get("net_pnl_pct", 0) > 0)
+        wr_last_5 = wins_last_5 / len(last_5)
+        if wr_last_5 == 0:
+            circuit_breaker_pause = True
+            print(f"  *** CIRCUIT BREAKER: 0% win rate over last 5 trades — PAUSING new signals ***")
+
+    if not circuit_breaker_pause and len(all_closed_so_far) >= 10:
+        # Check last 10 trades for < 25% win rate -> reduce position size
+        last_10 = all_closed_so_far[-10:]
+        wins_last_10 = sum(1 for t in last_10 if t.get("net_pnl_pct", 0) > 0)
+        wr_last_10 = wins_last_10 / len(last_10)
+        if wr_last_10 < 0.25:
+            circuit_breaker_reduce = True
+            print(f"  *** CIRCUIT BREAKER: {wr_last_10:.0%} win rate over last 10 trades — reducing position size to 0.25% ***")
+
+    if circuit_breaker_pause:
+        print(f"  Skipping signal generation due to circuit breaker (0/5 wins).")
+        save_picks(active, newly_closed, DATA_DIR)
+        _write_dashboard_data(active, all_closed_so_far, stats)
+        _send_status(active, all_closed_so_far, stats)
+        return
+
     # Fetch market context
     print("\n  Fetching market context...")
     fear_greed = fetch_fear_greed()
@@ -459,19 +498,39 @@ def scan():
             "sl_dist_atr": sl_dist_atr,
         })
 
-        # Entry gate
-        if entry_prob < ENTRY_THRESHOLD:
+        # Entry gate — raise threshold during bootstrap (< 30 closed trades)
+        # Untrained model should not be trusted at 0.65; require 0.75
+        n_closed_total = len(closed) + len(newly_closed)
+        effective_threshold = 0.75 if n_closed_total < 30 else ENTRY_THRESHOLD
+        if entry_prob < effective_threshold:
             continue
 
-        # Determine signal direction using RSI + trend
+        # Determine signal direction using RSI + trend (mean-reversion logic)
+        # RSI < 30 + price below EMA200 = OVERSOLD = BUY (bounce play)
+        # RSI > 70 + price above EMA200 = OVERBOUGHT = SELL (fade play)
+        # Otherwise: trust the model's own directional prediction
         ema_200 = ema(df_1h["Close"], 200)
         ema_200_val = float(ema_200.iloc[-1]) if len(ema_200) >= 200 else current_price
         price_below_ema200 = current_price < ema_200_val * 0.99
+        price_above_ema200 = current_price > ema_200_val * 1.01
 
-        if rsi_val < 40 and price_below_ema200:
+        if rsi_val < 30 and price_below_ema200:
+            # Oversold bounce — mean reversion BUY
+            signal_direction = "BUY"
+        elif rsi_val > 70 and price_above_ema200:
+            # Overbought fade — mean reversion SELL
             signal_direction = "SELL"
         else:
-            signal_direction = "BUY"
+            # Model confidence not extreme: use model's own prediction
+            # entry_prob > 0.5 from the GRU = bullish prediction (BUY)
+            # entry_prob < 0.5 = bearish prediction (SELL)
+            # Since we already gated on entry_prob >= ENTRY_THRESHOLD (0.65),
+            # the model is confident in a move — default to BUY for long bias
+            # unless RSI is elevated (> 60) suggesting overbought lean
+            if rsi_val > 60:
+                signal_direction = "SELL"
+            else:
+                signal_direction = "BUY"
 
         # Reversal confirmation: price action must confirm signal direction (Elder 1993)
         close_col = "close" if "close" in df_1h.columns else "Close"
@@ -489,8 +548,11 @@ def scan():
         if fg_direction and signal_direction != fg_direction:
             continue
 
-        # Clamp model SL to minimum 1.5x ATR (prevent noise-triggered stops)
-        sl_dist_atr = max(sl_dist_atr, 1.5)
+        # Clamp model SL to minimum 2.0x ATR (crypto needs room for volatility)
+        sl_dist_atr = max(sl_dist_atr, 2.0)
+
+        # Ensure TP is at least 2x the SL distance (minimum 2:1 R:R)
+        tp_dist_atr = max(tp_dist_atr, sl_dist_atr * 2.0)
 
         # Convert TP/SL from ATR units to price
         if signal_direction == "BUY":
@@ -557,8 +619,8 @@ def scan():
 
         # Adaptive threshold: cost-aware breakeven (Kissell 2020)
         min_conf = adaptive_threshold(tp_dist_pct, sl_dist_pct, cost)
-        # Hard confidence floor: never open below 0.55
-        effective_min = max(min_conf, 0.55)
+        # Hard confidence floor: never open below effective entry threshold
+        effective_min = max(min_conf, effective_threshold)
         if entry_prob < effective_min:
             continue
 
@@ -566,7 +628,12 @@ def scan():
         wr = stats.get("win_rate", 0.5) if stats.get("trades", 0) > 10 else 0.5
         avg_win = stats.get("avg_win_pct", 2.0)
         avg_loss = abs(stats.get("avg_loss_pct", -1.5))
-        pos_size = position_size(wr, avg_win, avg_loss, confidence=entry_prob)
+        pos_size = position_size(wr, avg_win, avg_loss, confidence=entry_prob,
+                                recent_trades=all_closed_so_far)
+
+        # Circuit breaker: cap position size to minimum 0.25% if recent WR < 25%
+        if circuit_breaker_reduce:
+            pos_size = min(pos_size, 0.0025)
 
         signal = {
             "symbol": pair,
