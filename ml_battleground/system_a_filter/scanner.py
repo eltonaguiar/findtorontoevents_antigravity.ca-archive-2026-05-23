@@ -23,6 +23,8 @@ from shared.discord_notify import send_system_status, send_pick_alert, send_pick
 from shared.validator import passes_validation_gate
 from shared.market_health import check_market_health, apply_health_gate, MarketHealth, dynamic_sl_multiplier
 from shared.trade_filters import adaptive_threshold, atr_percentile_filter, volume_confirmation, reversal_confirmation
+from shared.strategy_health import filter_signals_by_health
+from shared.symbol_lock import filter_signals_by_lock
 from system_a_filter.strategies import run_all_strategies
 from system_a_filter.ml_filter import compute_filter_features, predict
 
@@ -341,6 +343,12 @@ def scan():
     if len(deduped) < len(new_signals):
         print(f"  Dedup: {len(new_signals)} -> {len(deduped)} signals (removed duplicate symbols)")
     new_signals = deduped
+
+    # --- Strategy Health Gate: disable consistently losing strategies ---
+    new_signals = filter_signals_by_health(new_signals, closed)
+
+    # --- Cross-System Symbol Lock: prevent conflicting positions ---
+    new_signals = filter_signals_by_lock(new_signals, SYSTEM_NAME)
 
     added = 0
     for sig in new_signals:

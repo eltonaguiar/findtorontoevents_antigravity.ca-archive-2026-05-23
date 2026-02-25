@@ -31,6 +31,8 @@ from shared.discord_notify import send_system_status, send_pick_alert, send_pick
 from shared.market_health import check_market_health, apply_health_gate, MarketHealth, dynamic_sl_multiplier
 from shared.trade_filters import adaptive_threshold, atr_percentile_filter, volume_confirmation, reversal_confirmation
 from shared.cost_model import round_trip_cost
+from shared.strategy_health import filter_signals_by_health
+from shared.symbol_lock import filter_signals_by_lock
 
 from system_b_regime.regime_classifier import classify
 from system_b_regime.strategy_router import route, get_regime_config
@@ -289,6 +291,12 @@ def scan():
     new_signals = apply_health_gate(health, new_signals)
     if raw_count > 0 and len(new_signals) < raw_count:
         print(f"  Health gate ({health.value}): {raw_count} -> {len(new_signals)} signals")
+
+    # --- Strategy Health Gate: disable consistently losing strategies ---
+    new_signals = filter_signals_by_health(new_signals, closed)
+
+    # --- Cross-System Symbol Lock: prevent conflicting positions ---
+    new_signals = filter_signals_by_lock(new_signals, SYSTEM_NAME)
 
     # Sort by combined score: confidence * regime_confidence * R:R
     new_signals.sort(

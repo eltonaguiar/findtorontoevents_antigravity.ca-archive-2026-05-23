@@ -43,6 +43,8 @@ from shared.performance import compute_stats
 from shared.discord_notify import send_system_status, send_pick_alert, send_pick_exit
 from shared.market_health import check_market_health, apply_health_gate, MarketHealth, dynamic_sl_multiplier
 from shared.trade_filters import adaptive_threshold, atr_percentile_filter, volume_confirmation, reversal_confirmation
+from shared.strategy_health import filter_signals_by_health
+from shared.symbol_lock import filter_signals_by_lock
 
 VERSION = "1.0.0"
 SYSTEM_NAME = "system_c_deeplearn"
@@ -686,6 +688,13 @@ def scan():
     new_signals = apply_health_gate(health, new_signals)
     if raw_count > 0 and len(new_signals) < raw_count:
         print(f"  Health gate ({health.value}): {raw_count} -> {len(new_signals)} signals")
+
+    # --- Strategy Health Gate: disable consistently losing strategies ---
+    all_closed = closed + newly_closed
+    new_signals = filter_signals_by_health(new_signals, all_closed)
+
+    # --- Cross-System Symbol Lock: prevent conflicting positions ---
+    new_signals = filter_signals_by_lock(new_signals, SYSTEM_NAME)
 
     # Sort by entry probability, take top N that fit risk budget
     new_signals.sort(key=lambda s: s["confidence"], reverse=True)
