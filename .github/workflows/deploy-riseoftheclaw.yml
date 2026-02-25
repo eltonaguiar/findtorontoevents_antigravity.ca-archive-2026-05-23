@@ -197,6 +197,10 @@ jobs:
           mkdir -p _site/monitor
           cp cross_aggregation/index.html _site/monitor/index.html
 
+          # Trading Systems Hub (master dashboard)
+          mkdir -p _site/hub
+          cp hub/index.html _site/hub/index.html
+
           # === Events site content (merged from deploy-pages.yml) ===
           cp index4.html _site/index4.html 2>/dev/null || true
           cp -r next _site/next 2>/dev/null || true
@@ -252,11 +256,11 @@ jobs:
           <html>
           <head>
             <meta charset="utf-8">
-            <meta http-equiv="refresh" content="0; url=./riseoftheclaw.html">
-            <title>Redirecting to Rise of the Claw</title>
+            <meta http-equiv="refresh" content="0; url=./hub/">
+            <title>Redirecting to Trading Systems Hub</title>
           </head>
           <body>
-            <p>Redirecting to <a href="./riseoftheclaw.html">Rise of the Claw Dashboard</a>...</p>
+            <p>Redirecting to <a href="./hub/">Trading Systems Hub</a>...</p>
           </body>
           </html>
           EOF

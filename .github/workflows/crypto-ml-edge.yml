@@ -93,7 +93,7 @@ jobs:
       - name: Send Discord Notification
         if: always()
         env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          # DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           PYTHONPATH: .
         continue-on-error: true
         run: |

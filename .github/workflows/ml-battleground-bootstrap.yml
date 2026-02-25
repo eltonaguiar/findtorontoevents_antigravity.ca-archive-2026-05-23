@@ -86,7 +86,7 @@ jobs:
           cd ml_battleground
           python -m system_a_filter.scanner
         env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          # DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 
       - name: Commit scan results
         run: |
@@ -121,7 +121,7 @@ jobs:
           cd ml_battleground
           python -m system_b_regime.scanner
         env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          # DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 
       - name: Commit scan results
         run: |
@@ -156,7 +156,7 @@ jobs:
           cd ml_battleground
           python -m system_c_deeplearn.scanner
         env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          # DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 
       - name: Commit scan results
         run: |

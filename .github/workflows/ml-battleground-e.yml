@@ -28,7 +28,7 @@ jobs:
 
       - name: Run System E Scanner
         env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          # DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
           echo "=== System E: The Momentum v1.0.0 ==="
           python -m ml_battleground.system_e_momentum.scanner
