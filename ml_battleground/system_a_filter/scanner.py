@@ -420,15 +420,18 @@ def scan():
         print(f"  Health gate ({health.value}): {raw_count} -> {len(new_signals)} signals")
 
     # Deduplicate: keep best signal per symbol (prevents BUY+SELL on same pair)
+    # Only check against EXISTING active picks, not newly generated signals
     new_signals.sort(key=lambda s: s.get("confidence", 0), reverse=True)
-    seen_syms = set(active_symbols)
+    existing_syms = {p["symbol"] for p in active}  # Only pre-existing active picks
+    seen_new = set()
     deduped = []
     for sig in new_signals:
-        if sig["symbol"] not in seen_syms:
+        sym = sig["symbol"]
+        if sym not in existing_syms and sym not in seen_new:
             deduped.append(sig)
-            seen_syms.add(sig["symbol"])
+            seen_new.add(sym)
     if len(deduped) < len(new_signals):
-        print(f"  Dedup: {len(new_signals)} -> {len(deduped)} signals (removed duplicate symbols)")
+        print(f"  Dedup: {len(new_signals)} -> {len(deduped)} signals (removed {len(new_signals) - len(deduped)} duplicate/active symbols)")
     new_signals = deduped
 
     # --- Strategy Health Gate: disable consistently losing strategies ---
