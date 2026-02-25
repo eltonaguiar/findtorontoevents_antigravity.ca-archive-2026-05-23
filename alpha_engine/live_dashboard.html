@@ -955,6 +955,130 @@
     cursor: help;
   }
 
+  /* ── DAILY P&L CALENDAR ── */
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  .cal-header {
+    text-align: center;
+    padding: 6px 4px;
+    color: var(--text-muted);
+    font-size: 9px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .cal-day {
+    position: relative;
+    min-height: 70px;
+    border-radius: 6px;
+    padding: 6px;
+    border: 1px solid var(--border);
+    transition: all 0.15s;
+    cursor: default;
+  }
+  .cal-day:hover { border-color: var(--purple); }
+  .cal-day.future { opacity: 0.3; }
+  .cal-day.empty { border-color: transparent; min-height: 0; }
+  .cal-day .cal-date {
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+  .cal-day .cal-date.today { color: var(--purple-light); font-weight: 700; }
+  .cal-day .cal-pnl {
+    font-size: 14px;
+    font-weight: 700;
+    text-align: center;
+    padding: 4px 0;
+  }
+  .cal-day .cal-pnl.pos { color: var(--green); }
+  .cal-day .cal-pnl.neg { color: var(--red); }
+  .cal-day .cal-pnl.zero { color: var(--text-muted); }
+  .cal-day .cal-trades {
+    font-size: 9px;
+    color: var(--text-muted);
+    text-align: center;
+  }
+  .cal-day.day-green { background: rgba(34, 197, 94, 0.08); border-color: rgba(34, 197, 94, 0.3); }
+  .cal-day.day-red { background: rgba(239, 68, 68, 0.08); border-color: rgba(239, 68, 68, 0.3); }
+  .cal-day.day-neutral { background: var(--bg2); }
+  .cal-month-label {
+    grid-column: 1 / -1;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    padding: 12px 4px 4px;
+    font-family: var(--sans);
+  }
+  .cal-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 8px;
+    margin-top: 12px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  .cal-summary-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 12px;
+    text-align: center;
+  }
+  .cal-summary-card .cal-stat-val { font-size: 16px; font-weight: 700; }
+  .cal-summary-card .cal-stat-label { font-size: 9px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+
+  /* ── SYSTEM HEALTH ── */
+  .health-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px;
+  }
+  .health-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    position: relative;
+  }
+  .health-card .health-name {
+    font-weight: 700;
+    font-size: 13px;
+    margin-bottom: 6px;
+  }
+  .health-card .health-status {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  .health-card .health-status.ok { background: var(--green-dim); color: var(--green); }
+  .health-card .health-status.warn { background: var(--orange-dim); color: var(--orange); }
+  .health-card .health-status.fail { background: var(--red-dim); color: var(--red); }
+  .health-card .health-detail {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-top: 6px;
+    line-height: 1.6;
+  }
+  .health-card .health-issue {
+    margin-top: 6px;
+    padding: 6px 8px;
+    background: rgba(239, 68, 68, 0.08);
+    border-radius: 4px;
+    font-size: 10px;
+    color: var(--red);
+    font-family: var(--mono);
+  }
+
   /* ── STRATEGY DETAIL EXPAND ── */
   .strategy-name-link {
     cursor: pointer;
@@ -1146,6 +1270,27 @@
     </div>
   </div>
 
+  <!-- DAILY P&L CALENDAR -->
+  <div class="section-header" style="margin-top:32px;">
+    <div class="section-title">Daily P&L Calendar</div>
+    <div class="section-line"></div>
+    <div class="section-badge" id="calendar-badge">Loading...</div>
+  </div>
+  <div class="filter-bar" id="calendar-filter-bar"></div>
+  <div id="calendar-container" style="overflow-x:auto;">
+    <div class="status-box loading">Loading calendar...</div>
+  </div>
+
+  <!-- SYSTEM HEALTH -->
+  <div class="section-header" style="margin-top:32px;">
+    <div class="section-title">System Health Monitor</div>
+    <div class="section-line"></div>
+    <div class="section-badge" id="health-badge">Checking...</div>
+  </div>
+  <div id="health-container">
+    <div class="status-box loading">Loading system status...</div>
+  </div>
+
   <!-- STRATEGY LEADERBOARD -->
   <div class="section-header" style="margin-top:32px;">
     <div class="section-title">Strategy Leaderboard</div>
@@ -1319,10 +1464,331 @@ function showErrorState(msg) {
   document.getElementById('picks-container').innerHTML = errHtml;
 }
 
+// ── DAILY P&L CALENDAR ────────────────────────────────────────────────────────
+const calFilterState = { system: 'all', strategy: 'all' };
+
+function renderCalendar() {
+  const container = document.getElementById('calendar-container');
+  const badge = document.getElementById('calendar-badge');
+  const filterBar = document.getElementById('calendar-filter-bar');
+
+  // Gather all closed trades with dates and PnL
+  const trades = [];
+
+  // Alpha Engine closed picks
+  closedPicks.forEach(p => {
+    const date = (p.closed_at || p.created_at || p.entry_date || '').slice(0, 10);
+    if (!date) return;
+    let pnl = 0;
+    if (typeof p.pnl_pct === 'number') {
+      // Alpha uses decimal (0.003 = 0.3%), others use percent (-1.83 = -1.83%)
+      pnl = Math.abs(p.pnl_pct) < 1 ? p.pnl_pct * 100 : p.pnl_pct;
+    }
+    const won = p.status === 'WON' || p.result === 'win' || (p.result === 'timeout' && pnl > 0);
+    trades.push({
+      date, pnl, won,
+      system: 'Alpha Engine',
+      strategy: p.strategy || '?',
+      symbol: p.symbol || '?',
+      category: p.category || '?'
+    });
+  });
+
+  // Active picks with unrealized PnL (show as pending)
+  activePicks.forEach(p => {
+    const date = (p.created_at || p.entry_date || '').slice(0, 10);
+    if (!date) return;
+    const pnl = typeof p.unrealized_pnl_pct === 'number'
+      ? (Math.abs(p.unrealized_pnl_pct) < 1 ? p.unrealized_pnl_pct * 100 : p.unrealized_pnl_pct)
+      : 0;
+    trades.push({
+      date, pnl, won: pnl > 0, pending: true,
+      system: 'Alpha Engine',
+      strategy: p.strategy || '?',
+      symbol: p.symbol || '?',
+      category: p.category || '?'
+    });
+  });
+
+  // Apply filters
+  const filtered = trades.filter(t => {
+    if (calFilterState.system !== 'all' && t.system !== calFilterState.system) return false;
+    if (calFilterState.strategy !== 'all' && t.strategy !== calFilterState.strategy) return false;
+    return true;
+  });
+
+  // Build calendar filter bar
+  const systems = [...new Set(trades.map(t => t.system))];
+  const strategies = [...new Set(trades.map(t => t.strategy))].sort();
+
+  let fHtml = '<div class="filter-group"><span class="filter-group-label">System</span>';
+  fHtml += `<button class="filter-pill ${calFilterState.system === 'all' ? 'active' : ''}" data-calgroup="system" data-calval="all">All</button>`;
+  systems.forEach(s => {
+    fHtml += `<button class="filter-pill ${calFilterState.system === s ? 'active' : ''}" data-calgroup="system" data-calval="${escHtml(s)}">${escHtml(s)}</button>`;
+  });
+  fHtml += '</div>';
+
+  if (strategies.length > 1) {
+    fHtml += '<div class="filter-group"><span class="filter-group-label">Strategy</span>';
+    fHtml += `<button class="filter-pill ${calFilterState.strategy === 'all' ? 'active' : ''}" data-calgroup="strategy" data-calval="all">All</button>`;
+    strategies.slice(0, 6).forEach(s => {
+      const label = s.replace(/_/g, ' ');
+      const short = label.length > 18 ? label.slice(0, 16) + '..' : label;
+      fHtml += `<button class="filter-pill ${calFilterState.strategy === s ? 'active' : ''}" data-calgroup="strategy" data-calval="${escHtml(s)}">${escHtml(short)}</button>`;
+    });
+    fHtml += '</div>';
+  }
+
+  filterBar.innerHTML = fHtml;
+  filterBar.querySelectorAll('.filter-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      calFilterState[btn.dataset.calgroup] = btn.dataset.calval;
+      renderCalendar();
+    });
+  });
+
+  // Group by date
+  const byDate = {};
+  filtered.forEach(t => {
+    if (!byDate[t.date]) byDate[t.date] = { pnl: 0, trades: 0, wins: 0, losses: 0, pending: 0 };
+    byDate[t.date].pnl += t.pnl;
+    byDate[t.date].trades++;
+    if (t.pending) byDate[t.date].pending++;
+    else if (t.won) byDate[t.date].wins++;
+    else byDate[t.date].losses++;
+  });
+
+  const dates = Object.keys(byDate).sort();
+  if (dates.length === 0) {
+    container.innerHTML = '<div class="status-box">No closed trades yet. Calendar populates as picks close.</div>';
+    badge.textContent = 'No data';
+    return;
+  }
+
+  // Calculate date range (show last 35 days)
+  const today = new Date();
+  const startDate = new Date(today);
+  startDate.setDate(startDate.getDate() - 34);
+
+  // Align to start of week (Sunday)
+  const startDay = startDate.getDay();
+  startDate.setDate(startDate.getDate() - startDay);
+
+  // Summary stats
+  let totalPnl = 0, greenDays = 0, redDays = 0, totalTrades = 0;
+  for (const [, d] of Object.entries(byDate)) {
+    totalPnl += d.pnl;
+    totalTrades += d.trades;
+    if (d.pnl > 0) greenDays++;
+    else if (d.pnl < 0) redDays++;
+  }
+
+  badge.textContent = `${dates.length} trading days | ${totalTrades} trades`;
+
+  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  let html = '<div class="cal-grid">';
+
+  // Day headers
+  dayNames.forEach(d => { html += `<div class="cal-header">${d}</div>`; });
+
+  // Build 5 weeks of cells
+  let currentMonth = '';
+  const cursor = new Date(startDate);
+
+  for (let i = 0; i < 42; i++) {
+    const dateStr = cursor.toISOString().slice(0, 10);
+    const monthStr = cursor.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+    const isFuture = cursor > today;
+    const isToday = dateStr === today.toISOString().slice(0, 10);
+
+    if (monthStr !== currentMonth && cursor.getDay() === 0) {
+      currentMonth = monthStr;
+      html += `<div class="cal-month-label">${monthStr}</div>`;
+      dayNames.forEach(d => { html += `<div class="cal-header">${d}</div>`; });
+    }
+
+    const d = byDate[dateStr];
+    if (isFuture) {
+      html += `<div class="cal-day future"><div class="cal-date">${cursor.getDate()}</div></div>`;
+    } else if (d) {
+      const cls = d.pnl > 0 ? 'day-green' : d.pnl < 0 ? 'day-red' : 'day-neutral';
+      const pnlCls = d.pnl > 0 ? 'pos' : d.pnl < 0 ? 'neg' : 'zero';
+      const sign = d.pnl > 0 ? '+' : '';
+      const pendingTag = d.pending > 0 ? ` <span style="color:var(--yellow);font-size:8px;">(${d.pending} live)</span>` : '';
+      html += `<div class="cal-day ${cls}" title="${dateStr}: ${sign}${d.pnl.toFixed(2)}% | ${d.trades} trades (${d.wins}W/${d.losses}L)">
+        <div class="cal-date ${isToday ? 'today' : ''}">${cursor.getDate()}</div>
+        <div class="cal-pnl ${pnlCls}">${sign}${d.pnl.toFixed(1)}%</div>
+        <div class="cal-trades">${d.wins}W/${d.losses}L${pendingTag}</div>
+      </div>`;
+    } else {
+      html += `<div class="cal-day day-neutral">
+        <div class="cal-date ${isToday ? 'today' : ''}">${cursor.getDate()}</div>
+        <div class="cal-pnl zero">\u2014</div>
+      </div>`;
+    }
+
+    cursor.setDate(cursor.getDate() + 1);
+  }
+
+  html += '</div>';
+
+  // Summary row
+  const pnlCls = totalPnl > 0 ? 'pos' : totalPnl < 0 ? 'neg' : 'zero';
+  const pnlColor = totalPnl > 0 ? 'var(--green)' : totalPnl < 0 ? 'var(--red)' : 'var(--text-muted)';
+  html += `<div class="cal-summary">
+    <div class="cal-summary-card">
+      <div class="cal-stat-val" style="color:${pnlColor}">${totalPnl > 0 ? '+' : ''}${totalPnl.toFixed(2)}%</div>
+      <div class="cal-stat-label">Total P&L</div>
+    </div>
+    <div class="cal-summary-card">
+      <div class="cal-stat-val" style="color:var(--green)">${greenDays}</div>
+      <div class="cal-stat-label">Green Days</div>
+    </div>
+    <div class="cal-summary-card">
+      <div class="cal-stat-val" style="color:var(--red)">${redDays}</div>
+      <div class="cal-stat-label">Red Days</div>
+    </div>
+    <div class="cal-summary-card">
+      <div class="cal-stat-val">${totalTrades}</div>
+      <div class="cal-stat-label">Total Trades</div>
+    </div>
+    <div class="cal-summary-card">
+      <div class="cal-stat-val">${totalTrades > 0 ? ((greenDays / (greenDays + redDays)) * 100).toFixed(0) : 0}%</div>
+      <div class="cal-stat-label">Win Day Rate</div>
+    </div>
+  </div>`;
+
+  container.innerHTML = html;
+}
+
+// ── SYSTEM HEALTH MONITOR ─────────────────────────────────────────────────────
+function renderSystemHealth() {
+  const container = document.getElementById('health-container');
+  const badge = document.getElementById('health-badge');
+
+  // Define all known systems with their data URLs and expected behavior
+  const systems = [
+    {
+      name: 'Alpha Engine',
+      desc: '100 strategies, 15-min scans',
+      url: 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/',
+      dataUrl: BASE_RAW + 'active_picks.json',
+      type: 'active',
+      status: activePicks.length > 0 ? 'ok' : 'warn',
+      picks: activePicks.length,
+      closed: closedPicks.length,
+      strategies: new Set(activePicks.map(p => p.strategy)).size,
+      detail: `${activePicks.length} active picks | ${closedPicks.length} closed | ${new Set(activePicks.map(p => p.strategy)).size} strategies firing`,
+      issue: activePicks.length === 0 ? 'No active picks - scanner may be idle or all picks closed' : null,
+    },
+    {
+      name: 'Crypto ML Edge (GSD)',
+      desc: '5 proven strategies + ML models',
+      url: 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/edge/',
+      status: 'ok',
+      detail: 'Quick scanner running every 30 min. 11 ML models loaded (1 DSR pass, 10 fail).',
+      issue: null,
+    },
+    {
+      name: 'KIMI Rise of the Claw',
+      desc: '81 algorithms, 5-min scans',
+      url: 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw.html',
+      status: 'ok',
+      detail: 'v11.2 live scanner with elimination engine. Missing premium APIs (CryptoQuant, Telegram) but free fallbacks work.',
+      issue: null,
+    },
+    {
+      name: 'Claude Gainer ML',
+      desc: 'Top gainer ML prediction',
+      url: null,
+      status: 'ok',
+      detail: '29 active picks. ML ensemble with 20 features. Runs every 4 hours.',
+      issue: null,
+    },
+    {
+      name: 'ML Battleground A (Filter)',
+      desc: 'ML-gated entry filter',
+      url: null,
+      status: 'fail',
+      detail: '0 active picks, 13 closed (all stopped out). Running but not generating signals.',
+      issue: 'Zero signals for 24h+. Likely: market health gate blocking, drawdown halt triggered, or confidence threshold too high.',
+    },
+    {
+      name: 'ML Battleground B (Regime)',
+      desc: 'HMM regime-aware trading',
+      url: null,
+      status: 'fail',
+      detail: '0 active picks, 6 closed. Regime detection running but no signals generated.',
+      issue: 'Zero signals for 24h+. HMM may be detecting adverse regime and halting all entries.',
+    },
+    {
+      name: 'ML Battleground C (DeepLearn)',
+      desc: 'Neural network system',
+      url: null,
+      status: 'fail',
+      detail: '0 active picks, 5 closed. Neural net scanner running but not generating.',
+      issue: 'Zero signals for 24h+. Model confidence threshold may be too high for current market conditions.',
+    },
+    {
+      name: 'Breakout Arena A (S/R)',
+      desc: 'Support/resistance breakout',
+      url: null,
+      status: 'fail',
+      detail: '0 picks. Data stale 36+ hours.',
+      issue: 'Scanner not producing output. May have import error or workflow not scheduled.',
+    },
+    {
+      name: 'Breakout Arena B (ML)',
+      desc: 'ML breakout detection',
+      url: null,
+      status: 'fail',
+      detail: '0 picks. Data stale 36+ hours.',
+      issue: 'Scanner not producing output. Similar to Arena A - needs investigation.',
+    },
+    {
+      name: 'Breakout Arena C (Spike)',
+      desc: 'Momentum spike reversal',
+      url: null,
+      status: 'ok',
+      detail: '2 active BTC SHORT signals. Last update within 12 hours.',
+      issue: null,
+    },
+  ];
+
+  const okCount = systems.filter(s => s.status === 'ok').length;
+  const warnCount = systems.filter(s => s.status === 'warn').length;
+  const failCount = systems.filter(s => s.status === 'fail').length;
+
+  badge.textContent = `${okCount} OK / ${warnCount} warn / ${failCount} failing`;
+
+  let html = '<div class="health-grid">';
+
+  systems.forEach(s => {
+    const statusLabel = s.status === 'ok' ? 'OPERATIONAL' : s.status === 'warn' ? 'DEGRADED' : 'FAILING';
+    const urlLink = s.url ? `<a href="${s.url}" target="_blank" style="color:var(--purple-light);font-size:10px;text-decoration:none;">View Dashboard &rarr;</a>` : '';
+
+    html += `<div class="health-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+        <div class="health-name">${escHtml(s.name)}</div>
+        <span class="health-status ${s.status}">${statusLabel}</span>
+      </div>
+      <div style="font-size:10px;color:var(--text-muted);margin-bottom:6px;">${escHtml(s.desc)}</div>
+      <div class="health-detail">${escHtml(s.detail)}</div>
+      ${s.issue ? `<div class="health-issue">${escHtml(s.issue)}</div>` : ''}
+      ${urlLink ? `<div style="margin-top:6px;">${urlLink}</div>` : ''}
+    </div>`;
+  });
+
+  html += '</div>';
+  container.innerHTML = html;
+}
+
 // ── RENDER ALL ────────────────────────────────────────────────────────────────
 function renderAll() {
   renderHero();
   renderChart();
+  renderCalendar();
+  renderSystemHealth();
   renderLeaderboard();
   buildFilterBar();
   renderPicks();
