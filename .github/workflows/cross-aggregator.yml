@@ -84,10 +84,10 @@ jobs:
               print(f'All {len(picks)} consensus picks already sent, skipping')
               exit(0)
 
-          # Build aggregate stats from all system data files
+          # Build FORWARD-ONLY aggregate stats from all system data files
           stats = {'total': 0, 'active': len(picks), 'wins': 0, 'losses': 0,
                    'win_rate': 0, 'realized_pnl_pct': 0, 'unrealized_pnl_pct': 0,
-                   'recent_closed': []}
+                   'tracking_since': '', 'recent_closed': []}
           # Gather closed picks from available systems for combined stats
           all_closed = []
           for cp_path in ['mercury2/data/closed_picks.json',
@@ -111,6 +111,7 @@ jobs:
           stats['win_rate'] = stats['wins'] / stats['total'] * 100 if stats['total'] else 0
           stats['realized_pnl_pct'] = sum(c['pnl_pct'] * 100 for c in all_closed)
           stats['recent_closed'] = all_closed[-5:] if all_closed else []
+          stats['tracking_since'] = 'Feb 17'  # earliest forward data across systems
 
           dashboard = 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/'
           sent = 0

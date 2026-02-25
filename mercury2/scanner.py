@@ -381,10 +381,10 @@ def run_scan():
     if new_picks:
         try:
             from cross_aggregation.freshpicks_notify import send_fresh_picks_batch
-            # Build stats from closed/active picks
+            # Build FORWARD-ONLY stats from closed/active picks (live TP/SL tracking)
             m2_stats = {"total": 0, "active": len(active_picks), "wins": 0, "losses": 0,
                         "win_rate": 0, "realized_pnl_pct": 0, "unrealized_pnl_pct": 0,
-                        "recent_closed": []}
+                        "tracking_since": "", "recent_closed": []}
             try:
                 import pathlib as _pl
                 _cp = json.loads((_pl.Path(__file__).parent / "data" / "closed_picks.json").read_text())
@@ -393,6 +393,10 @@ def run_scan():
                 m2_stats["losses"] = sum(1 for c in _cp if c.get("status") == "LOSS")
                 m2_stats["win_rate"] = m2_stats["wins"] / len(_cp) * 100 if _cp else 0
                 m2_stats["realized_pnl_pct"] = sum(c.get("realized_pnl_pct", 0) for c in _cp)
+                # Tracking start date from earliest closed pick
+                dates = [c.get("entry_time", "")[:10] for c in _cp if c.get("entry_time")]
+                if dates:
+                    m2_stats["tracking_since"] = min(dates)
                 for c in _cp[-5:]:
                     m2_stats["recent_closed"].append({
                         "symbol": c.get("symbol", "?"),

@@ -163,10 +163,14 @@ jobs:
                   conf_str = f'{conf*100:.0f}%' if conf <= 1 else f'{conf:.0f}%'
                   dir_emoji = '\U0001f7e2' if direction == 'LONG' else '\U0001f534'
                   fp_color = 0x22C55E if direction == 'LONG' else 0xEF4444
-                  # Performance stats
-                  trust = '\u2705 Strong' if wr >= 70 else ('\U0001f7e1 Moderate' if wr >= 50 else ('\U0001f534 Weak' if total >= 5 else '\u26a0\ufe0f Early'))
+                  # FORWARD-ONLY performance stats (conservative trust thresholds)
+                  if total < 5: trust = '\u26a0\ufe0f Too Early'
+                  elif total < 20: trust = '\u26a0\ufe0f Small Sample'
+                  elif wr >= 60: trust = '\u2705 Solid'
+                  elif wr >= 50: trust = '\U0001f7e1 Moderate'
+                  else: trust = '\U0001f534 Weak'
                   unrealized_avg = sum(a.get('unrealized_pnl_pct', 0) for a in active) / max(len(active), 1)
-                  stats_text = f'**{trust}** | WR: **{wr:.1f}%** ({wins}W/{total-wins}L) | {total} total picks\nRealized P/L: **{pnl:+.2f}%** | Unrealized: **{unrealized_avg:+.2f}%** | {len(active)} active'
+                  stats_text = f'**{trust}** | WR: **{wr:.1f}%** ({wins}W/{total-wins}L) | {total} closed picks\nRealized P/L: **{pnl:+.2f}%** | Unrealized: **{unrealized_avg:+.2f}%** | {len(active)} active\n*Forward performance only (live TP/SL tracking)*'
                   # Last 5 closed
                   recent_lines = []
                   for rc in closed[-5:]:
@@ -181,10 +185,10 @@ jobs:
                           {'name': 'Confidence', 'value': conf_str, 'inline': True},
                           {'name': 'Strategy', 'value': strategy, 'inline': True},
                           {'name': 'System', 'value': 'Claws of Doom v3', 'inline': True},
-                          {'name': '\U0001f4ca System Performance', 'value': stats_text, 'inline': False},
+                          {'name': '\U0001f4ca Forward Performance (Live Tracked)', 'value': stats_text, 'inline': False},
                   ]
                   if recent_lines:
-                      fp_fields.append({'name': '\U0001f4cb Last 5 Closed Picks', 'value': '\n'.join(recent_lines), 'inline': False})
+                      fp_fields.append({'name': '\U0001f4cb Last 5 Closed (Forward)', 'value': '\n'.join(recent_lines), 'inline': False})
 
                   fp_embed = {
                       'title': f'{dir_emoji} {direction}: {sym}',

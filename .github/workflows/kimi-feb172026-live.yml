@@ -189,17 +189,18 @@ jobs:
               print(f'All {len(picks)} KIMI picks already sent')
               exit(0)
 
-          # Build performance stats from available data
+          # Build FORWARD-ONLY performance stats (live TP/SL tracking)
           stats = {'total': 0, 'active': len(picks), 'wins': 0, 'losses': 0,
                    'win_rate': 0, 'realized_pnl_pct': 0, 'unrealized_pnl_pct': 0,
-                   'recent_closed': []}
+                   'tracking_since': 'Feb 17', 'recent_closed': []}
           try:
               tracking = json.load(open('KIMI_FEB172026/data/signal_tracking.json'))
               summary = tracking.get('summary', {})
-              stats['total'] = summary.get('total_signals', 0)
+              # Only count resolved signals (TP/SL hit), not open ones
               stats['wins'] = summary.get('wins', 0)
               stats['losses'] = summary.get('losses', 0)
               total_resolved = stats['wins'] + stats['losses']
+              stats['total'] = total_resolved
               stats['win_rate'] = stats['wins'] / total_resolved * 100 if total_resolved else 0
               # Closed signals
               for s in tracking.get('signals', [])[-5:]:

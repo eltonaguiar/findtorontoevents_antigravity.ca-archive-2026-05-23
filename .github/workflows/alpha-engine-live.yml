@@ -141,10 +141,10 @@ jobs:
               print('No active picks')
               exit(0)
 
-          # Build performance stats
+          # Build FORWARD-ONLY performance stats (live TP/SL tracking)
           stats = {'total': 0, 'active': len(picks), 'wins': 0, 'losses': 0,
                    'win_rate': 0, 'realized_pnl_pct': 0, 'unrealized_pnl_pct': 0,
-                   'recent_closed': []}
+                   'tracking_since': '', 'recent_closed': []}
           try:
               closed = json.load(open(closed_path))
               wins = [c for c in closed if c.get('status') == 'WON']
@@ -154,6 +154,11 @@ jobs:
               stats['losses'] = len(losses)
               stats['win_rate'] = len(wins) / len(closed) * 100 if closed else 0
               stats['realized_pnl_pct'] = sum(c.get('pnl_pct', 0) * 100 for c in closed)
+              # Tracking start date from earliest closed pick
+              dates = [c.get('created_at', c.get('closed_at', ''))[:10] for c in closed if c.get('created_at') or c.get('closed_at')]
+              if dates:
+                  earliest = min(d for d in dates if d)
+                  stats['tracking_since'] = earliest
               # Last 5 closed
               for c in closed[-5:]:
                   stats['recent_closed'].append({

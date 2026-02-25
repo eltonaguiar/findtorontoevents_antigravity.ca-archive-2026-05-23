@@ -1,10 +1,14 @@
 # -*- coding: utf-8 -*-
 """
-FreshPicks Discord Notifications — New Picks with System Performance
-=====================================================================
+FreshPicks Discord Notifications — Forward Performance Only
+=============================================================
 Sends new buy/sell signals to the dedicated #fresh-picks channel.
-Each pick includes entry/TP/SL, confidence, strategy, AND system
-performance stats so users can evaluate trustworthiness.
+Each pick includes entry/TP/SL, confidence, strategy, AND forward
+performance stats (live TP/SL tracking — NEVER backtested numbers).
+
+IMPORTANT: All stats passed to send_fresh_pick() MUST come from
+forward-tracked closed picks validated against live exchange prices.
+Never pass backtested, simulated, or estimated performance data.
 
 Uses DISCORD_WEBHOOK_FRESHPICKS from environment.
 
@@ -14,7 +18,8 @@ Usage:
         system="Mercury 2",
         pick={...},
         dashboard_url="https://...",
-        stats={"total": 16, "active": 2, "wins": 15, "losses": 1, ...},
+        stats={"total": 16, "active": 2, "wins": 15, "losses": 1,
+               "tracking_since": "Feb 23", ...},
     )
 """
 
@@ -59,7 +64,11 @@ def _post(payload: dict) -> bool:
 
 
 def _format_stats_block(stats: Dict) -> str:
-    """Format system performance stats as a compact text block."""
+    """Format forward-only performance stats as a compact text block.
+
+    IMPORTANT: Stats MUST come from forward-tracked picks (real TP/SL hits
+    validated against live exchange prices). Never pass backtested numbers.
+    """
     if not stats:
         return ""
 
@@ -70,20 +79,26 @@ def _format_stats_block(stats: Dict) -> str:
     wr = stats.get("win_rate", 0)
     realized = stats.get("realized_pnl_pct", 0)
     unrealized = stats.get("unrealized_pnl_pct", 0)
+    tracking_since = stats.get("tracking_since", "")
 
-    # Trust indicator based on win rate and sample size
+    # Trust indicator — conservative thresholds requiring meaningful sample
     if total < 5:
-        trust = "\u26a0\ufe0f Early"
-    elif wr >= 70:
-        trust = "\u2705 Strong"
+        trust = "\u26a0\ufe0f Too Early"
+    elif total < 20:
+        trust = "\u26a0\ufe0f Small Sample"
+    elif wr >= 60:
+        trust = "\u2705 Solid"
     elif wr >= 50:
         trust = "\U0001f7e1 Moderate"
     else:
         trust = "\U0001f534 Weak"
 
+    # Build lines — always label as FORWARD (live-tracked)
+    since_str = f" | Since {tracking_since}" if tracking_since else ""
     lines = [
-        f"**{trust}** | WR: **{wr:.1f}%** ({wins}W/{losses}L) | {total} total picks",
+        f"**{trust}** | WR: **{wr:.1f}%** ({wins}W/{losses}L) | {total} closed picks{since_str}",
         f"Realized P/L: **{realized:+.2f}%** | Unrealized: **{unrealized:+.2f}%** | {active} active",
+        "*Forward performance only (live TP/SL tracking)*",
     ]
     return "\n".join(lines)
 
@@ -136,14 +151,16 @@ def send_fresh_pick(
               sl_price/stop_loss, confidence, strategy/strategy_name, reason
         dashboard_url: Link to the system's dashboard
         extra_fields: Optional additional embed fields
-        stats: Optional dict with system performance:
-            total: total closed picks
+        stats: Optional dict with FORWARD-ONLY performance (live TP/SL tracking).
+            NEVER pass backtested or simulated numbers here.
+            total: total closed picks (forward-tracked only)
             active: active picks count
-            wins: win count
-            losses: loss count
+            wins: win count (TP hits validated against live prices)
+            losses: loss count (SL hits validated against live prices)
             win_rate: win rate percentage (0-100)
             realized_pnl_pct: total realized P/L %
             unrealized_pnl_pct: unrealized P/L on active picks %
+            tracking_since: date string when forward tracking started (e.g. "Feb 23")
             recent_closed: list of last 5 closed picks [{symbol, pnl_pct, status, strategy}]
     """
     symbol = pick.get("symbol", "???")
@@ -176,17 +193,17 @@ def send_fresh_pick(
         {"name": "System", "value": system, "inline": True},
     ]
 
-    # Add performance stats
+    # Add forward performance stats (NEVER backtested)
     if stats:
         stats_block = _format_stats_block(stats)
         if stats_block:
-            fields.append({"name": "\U0001f4ca System Performance", "value": stats_block, "inline": False})
+            fields.append({"name": "\U0001f4ca Forward Performance (Live Tracked)", "value": stats_block, "inline": False})
 
         recent = stats.get("recent_closed", [])
         if recent:
             recent_block = _format_recent_closed(recent)
             if recent_block:
-                fields.append({"name": "\U0001f4cb Last 5 Closed Picks", "value": recent_block, "inline": False})
+                fields.append({"name": "\U0001f4cb Last 5 Closed (Forward)", "value": recent_block, "inline": False})
 
     if extra_fields:
         fields.extend(extra_fields)

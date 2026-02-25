@@ -209,10 +209,10 @@ jobs:
               print(f'All {len(active)} picks already sent to FreshPicks')
               exit(0)
 
-          # Build performance stats
+          # Build FORWARD-ONLY performance stats (live TP/SL tracking)
           stats = {'total': 0, 'active': len(active), 'wins': 0, 'losses': 0,
                    'win_rate': 0, 'realized_pnl_pct': 0, 'unrealized_pnl_pct': 0,
-                   'recent_closed': []}
+                   'tracking_since': '', 'recent_closed': []}
           try:
               perf = json.load(open('claude_gainer_ml/tracker/claude_performance.json'))
               stats['total'] = perf.get('total_picks', 0)
@@ -223,6 +223,10 @@ jobs:
           except: pass
           try:
               history = json.load(open('claude_gainer_ml/tracker/claude_pick_history.json'))
+              # Tracking start date from earliest closed pick
+              dates = [h.get('entry_time', '')[:10] for h in history if h.get('entry_time')]
+              if dates:
+                  stats['tracking_since'] = min(dates)
               for h in history[-5:]:
                   is_win = 'TAKE_PROFIT' in h.get('exit_reason', '')
                   stats['recent_closed'].append({
