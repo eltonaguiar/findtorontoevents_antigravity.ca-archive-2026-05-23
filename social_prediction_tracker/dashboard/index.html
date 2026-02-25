@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Social Media Prediction Competition | FindTorontoEvents</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0a0a12;color:#e0e0e0;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;min-height:100vh}
+.container{max-width:1200px;margin:0 auto;padding:20px}
+header{text-align:center;padding:30px 0 20px;border-bottom:1px solid #1a1a2e}
+header h1{font-size:1.8rem;background:linear-gradient(135deg,#6366f1,#a78bfa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:6px}
+header p{color:#888;font-size:0.9rem}
+.stats-bar{display:flex;gap:16px;justify-content:center;margin:20px 0;flex-wrap:wrap}
+.stat-card{background:#12121e;border:1px solid #1a1a2e;border-radius:10px;padding:14px 24px;text-align:center;min-width:140px}
+.stat-card .val{font-size:1.6rem;font-weight:700;color:#a78bfa}
+.stat-card .lbl{font-size:0.75rem;color:#666;text-transform:uppercase;letter-spacing:1px;margin-top:2px}
+.section{margin-top:30px}
+.section h2{font-size:1.2rem;color:#c4b5fd;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+table{width:100%;border-collapse:collapse;background:#12121e;border-radius:10px;overflow:hidden}
+th{background:#1a1a2e;color:#888;font-size:0.75rem;text-transform:uppercase;letter-spacing:1px;padding:12px 14px;text-align:left;cursor:pointer;user-select:none;white-space:nowrap}
+th:hover{color:#a78bfa}
+th.sorted-asc::after{content:' \25B2';font-size:0.6rem}
+th.sorted-desc::after{content:' \25BC';font-size:0.6rem}
+td{padding:10px 14px;border-top:1px solid #1a1a2e;font-size:0.9rem}
+tr:hover{background:#16162a}
+.rank{font-weight:700;color:#a78bfa;width:40px}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:0.7rem;font-weight:600;text-transform:uppercase;letter-spacing:0.5px}
+.badge-tv{background:#2962ff22;color:#2962ff;border:1px solid #2962ff44}
+.badge-reddit{background:#ff450022;color:#ff6b35;border:1px solid #ff450044}
+.badge-twitter{background:#1da1f222;color:#1da1f2;border:1px solid #1da1f244}
+.badge-blog{background:#22c55e22;color:#22c55e;border:1px solid #22c55e44}
+.badge-youtube{background:#ff000022;color:#ff4444;border:1px solid #ff000044}
+.tier-elite{background:linear-gradient(135deg,#fbbf2433,#f59e0b33);color:#fbbf24;border:1px solid #fbbf2466;padding:2px 8px;border-radius:4px;font-size:0.7rem;font-weight:700}
+.tier-proven{background:#22c55e22;color:#22c55e;border:1px solid #22c55e44;padding:2px 8px;border-radius:4px;font-size:0.7rem;font-weight:600}
+.tier-mixed{background:#eab30822;color:#eab308;border:1px solid #eab30844;padding:2px 8px;border-radius:4px;font-size:0.7rem;font-weight:600}
+.tier-losing{background:#ef444422;color:#ef4444;border:1px solid #ef444444;padding:2px 8px;border-radius:4px;font-size:0.7rem;font-weight:600}
+.tier-unranked{background:#66666622;color:#888;border:1px solid #66666644;padding:2px 8px;border-radius:4px;font-size:0.7rem;font-weight:600}
+.pnl-pos{color:#22c55e;font-weight:600}
+.pnl-neg{color:#ef4444;font-weight:600}
+.active-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.active-card{background:#12121e;border:1px solid #1a1a2e;border-radius:8px;padding:14px}
+.active-card .sym{font-size:1.1rem;font-weight:700;color:#e0e0e0}
+.active-card .dir-long{color:#22c55e;font-weight:600;font-size:0.85rem}
+.active-card .dir-short{color:#ef4444;font-weight:600;font-size:0.85rem}
+.active-card .meta{color:#666;font-size:0.8rem;margin-top:6px}
+.active-card .levels{display:flex;gap:14px;margin-top:8px;font-size:0.8rem}
+.active-card .levels span{color:#888}
+.active-card .levels .tp{color:#22c55e}
+.active-card .levels .sl{color:#ef4444}
+.empty-state{text-align:center;padding:40px;color:#555;font-style:italic}
+.refresh-note{text-align:center;color:#444;font-size:0.75rem;margin-top:30px;padding-bottom:20px}
+@media(max-width:768px){
+  .container{padding:12px}
+  header h1{font-size:1.3rem}
+  .stats-bar{gap:8px}
+  .stat-card{padding:10px 16px;min-width:100px}
+  .stat-card .val{font-size:1.2rem}
+  table{font-size:0.8rem}
+  th,td{padding:8px 6px}
+  .active-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Social Media Prediction Competition</h1>
+    <p>Tracking crypto predictions from TradingView, Reddit, Twitter, and more</p>
+  </header>
+
+  <div class="stats-bar">
+    <div class="stat-card"><div class="val" id="s-predictors">--</div><div class="lbl">Predictors</div></div>
+    <div class="stat-card"><div class="val" id="s-predictions">--</div><div class="lbl">Total Picks</div></div>
+    <div class="stat-card"><div class="val" id="s-active">--</div><div class="lbl">Active</div></div>
+    <div class="stat-card"><div class="val" id="s-updated">--</div><div class="lbl">Last Update</div></div>
+  </div>
+
+  <div class="section">
+    <h2>Leaderboard</h2>
+    <div style="overflow-x:auto">
+      <table id="leaderboard">
+        <thead>
+          <tr>
+            <th data-col="rank">#</th>
+            <th data-col="display_name">Predictor</th>
+            <th data-col="platform">Platform</th>
+            <th data-col="win_rate">WR%</th>
+            <th data-col="avg_pnl_pct">Avg P&amp;L</th>
+            <th data-col="total_predictions">Picks</th>
+            <th data-col="tier">Tier</th>
+          </tr>
+        </thead>
+        <tbody id="lb-body"></tbody>
+      </table>
+    </div>
+    <div class="empty-state" id="lb-empty" style="display:none">No ranked predictors yet. Predictions need time to resolve.</div>
+  </div>
+
+  <div class="section">
+    <h2>Active Predictions</h2>
+    <div class="active-grid" id="active-grid"></div>
+    <div class="empty-state" id="active-empty" style="display:none">No active predictions right now.</div>
+  </div>
+
+  <div class="refresh-note">Auto-refreshes every 60s | Data from social_prediction_tracker</div>
+</div>
+
+<script>
+const LOCAL_URL = '../data/leaderboard.json';
+const REMOTE_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/social_prediction_tracker/data/leaderboard.json';
+let currentData = null;
+let sortCol = 'win_rate';
+let sortDir = -1; // descending
+
+const platformBadge = p => {
+  const m = {tradingview:'tv',reddit:'reddit',twitter:'twitter',blog:'blog',youtube:'youtube'};
+  const k = (p||'').toLowerCase();
+  const cls = m[k] || 'tv';
+  return `<span class="badge badge-${cls}">${p||'Unknown'}</span>`;
+};
+
+const tierBadge = t => {
+  const k = (t||'UNRANKED').toLowerCase();
+  return `<span class="tier-${k}">${t||'UNRANKED'}</span>`;
+};
+
+const pnlFmt = v => {
+  if (v == null) return '<span style="color:#555">--</span>';
+  const cls = v >= 0 ? 'pnl-pos' : 'pnl-neg';
+  const sign = v >= 0 ? '+' : '';
+  return `<span class="${cls}">${sign}${v.toFixed(2)}%</span>`;
+};
+
+function renderLeaderboard(data) {
+  const lb = data.leaderboard || [];
+  const body = document.getElementById('lb-body');
+  const empty = document.getElementById('lb-empty');
+
+  if (!lb.length) { body.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+
+  const sorted = [...lb].sort((a, b) => {
+    let va = a[sortCol], vb = b[sortCol];
+    if (typeof va === 'string') return sortDir * va.localeCompare(vb);
+    return sortDir * ((va||0) - (vb||0));
+  });
+
+  body.innerHTML = sorted.map((r, i) => `<tr>
+    <td class="rank">${i+1}</td>
+    <td>${r.display_name || r.predictor_id}</td>
+    <td>${platformBadge(r.platform)}</td>
+    <td>${r.win_rate != null ? (r.win_rate * 100).toFixed(1) + '%' : '--'}</td>
+    <td>${pnlFmt(r.avg_pnl_pct)}</td>
+    <td>${r.total_predictions || 0}</td>
+    <td>${tierBadge(r.tier)}</td>
+  </tr>`).join('');
+
+  // Update sort indicators
+  document.querySelectorAll('#leaderboard th').forEach(th => {
+    th.classList.remove('sorted-asc', 'sorted-desc');
+    if (th.dataset.col === sortCol) {
+      th.classList.add(sortDir > 0 ? 'sorted-asc' : 'sorted-desc');
+    }
+  });
+}
+
+function renderActive(data) {
+  const preds = data.active_predictions || [];
+  const grid = document.getElementById('active-grid');
+  const empty = document.getElementById('active-empty');
+
+  if (!preds.length) { grid.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+
+  grid.innerHTML = preds.slice(0, 20).map(p => {
+    const dirCls = p.direction === 'LONG' ? 'dir-long' : 'dir-short';
+    const age = p.scraped_at ? timeSince(p.scraped_at) : '';
+    return `<div class="active-card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span class="sym">${p.symbol}</span>
+        <span class="${dirCls}">${p.direction}</span>
+      </div>
+      <div class="meta">${p.predictor_id} ${platformBadge(p.platform)} ${age ? '| ' + age + ' ago' : ''}</div>
+      <div class="levels">
+        ${p.entry_price ? '<span>Entry: $' + Number(p.entry_price).toLocaleString() + '</span>' : ''}
+        ${p.take_profit ? '<span class="tp">TP: $' + Number(p.take_profit).toLocaleString() + '</span>' : ''}
+        ${p.stop_loss ? '<span class="sl">SL: $' + Number(p.stop_loss).toLocaleString() + '</span>' : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function timeSince(iso) {
+  try {
+    const ms = Date.now() - new Date(iso).getTime();
+    const h = Math.floor(ms / 3600000);
+    if (h < 1) return Math.floor(ms / 60000) + 'm';
+    if (h < 24) return h + 'h';
+    return Math.floor(h / 24) + 'd';
+  } catch { return ''; }
+}
+
+function updateStats(data) {
+  document.getElementById('s-predictors').textContent = data.total_predictors || 0;
+  document.getElementById('s-predictions').textContent = data.total_predictions || 0;
+  document.getElementById('s-active').textContent = (data.active_predictions || []).length;
+  if (data.updated_at) {
+    try {
+      const d = new Date(data.updated_at);
+      document.getElementById('s-updated').textContent = d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+    } catch { document.getElementById('s-updated').textContent = '--'; }
+  }
+}
+
+async function fetchData() {
+  let data = null;
+  try {
+    const r = await fetch(LOCAL_URL + '?t=' + Date.now());
+    if (r.ok) data = await r.json();
+  } catch {}
+  if (!data) {
+    try {
+      const r = await fetch(REMOTE_URL + '?t=' + Date.now());
+      if (r.ok) data = await r.json();
+    } catch {}
+  }
+  if (!data) {
+    data = {leaderboard:[], active_predictions:[], total_predictions:0, total_predictors:0, updated_at:null};
+  }
+  currentData = data;
+  updateStats(data);
+  renderLeaderboard(data);
+  renderActive(data);
+}
+
+// Sortable headers
+document.querySelectorAll('#leaderboard th').forEach(th => {
+  th.addEventListener('click', () => {
+    const col = th.dataset.col;
+    if (!col) return;
+    if (sortCol === col) { sortDir *= -1; }
+    else { sortCol = col; sortDir = -1; }
+    if (currentData) renderLeaderboard(currentData);
+  });
+});
+
+fetchData();
+setInterval(fetchData, 60000);
+</script>
+</body>
+</html>
