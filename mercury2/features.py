@@ -47,6 +47,11 @@ def add_features(df: pd.DataFrame, fng: int | None = None,
     Returns:
         df with feature columns added, NaN rows dropped.
     """
+    # Ensure OHLCV columns are float (some API endpoints return strings)
+    for col in ["open", "high", "low", "close", "volume"]:
+        if col in df.columns:
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+
     # Momentum returns
     df["ret_1h"] = df["close"].pct_change(1)
     df["ret_4h"] = df["close"].pct_change(4)

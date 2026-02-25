@@ -181,7 +181,9 @@ def run_scan():
         row = df.iloc[-1]
         # Prepare features for ensemble
         X = row[FEATURE_COLS].to_frame().T
-        # Fill any NaN
+        # Ensure all features are numeric (Binance API can return strings)
+        for col in X.columns:
+            X[col] = pd.to_numeric(X[col], errors="coerce")
         X = X.fillna(0)
 
         prob = float(ensemble_predict(models, X)[0])

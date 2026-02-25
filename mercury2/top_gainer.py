@@ -76,7 +76,9 @@ def predict_top_gainers(model, df: pd.DataFrame, features: list[str]) -> pd.Data
             df[f] = 0.0
 
     X = df[features].copy()
-    # Fill NaN with 0 for prediction
+    # Ensure all features are numeric (API can return strings)
+    for col in X.columns:
+        X[col] = pd.to_numeric(X[col], errors="coerce")
     X = X.fillna(0)
     df = df.copy()
     raw_pred = model.predict(X)
