@@ -254,11 +254,15 @@ def scan():
                         continue
 
                 # Volume confirmation gate (microstructure)
+                # Exception: SELL during panic — low volume is normal post-selloff
                 vol_col = "volume" if "volume" in df.columns else "Volume"
                 vol_ok, vol_ratio = volume_confirmation(df[vol_col].values)
                 if not vol_ok:
-                    print(f"    [filtered] {pair}: volume ratio {vol_ratio:.2f} < 0.7")
-                    continue
+                    if sig_dir == "SELL" and health == MarketHealth.PANIC:
+                        pass  # Allow SELL through low volume during panic
+                    else:
+                        print(f"    [filtered] {pair}: volume ratio {vol_ratio:.2f} < 0.7")
+                        continue
 
                 # Reversal confirmation: require price action to confirm direction (Elder 1993)
                 close_col = "close" if "close" in df.columns else "Close"
@@ -345,14 +349,19 @@ def scan():
                 # --- Expected return pre-filter (Kimi/Lopez de Prado) ---
                 # E[R] = prob × TP_dist - (1-prob) × SL_dist - costs
                 # Only trade when E[R] > cost × 2 (minimum edge requirement)
+                # For SELL signals in PANIC: use strategy confidence instead of
+                # untrained ML score (ML model doesn't know SHORT patterns yet)
                 cost = round_trip_cost(pair)
                 tp_dist = abs(tp - entry) / entry
                 sl_dist_pct = abs(entry - sl) / entry
-                expected_return = ml_score * tp_dist - (1 - ml_score) * sl_dist_pct - cost
+                er_prob = ml_score
+                if sig_dir == "SELL" and health == MarketHealth.PANIC:
+                    er_prob = max(ml_score, sig.get("confidence", 0.5))
+                expected_return = er_prob * tp_dist - (1 - er_prob) * sl_dist_pct - cost
                 # 3x cost rule: E[R] must exceed 3 * round_trip_cost (min 30 bps)
                 min_expected = max(cost * 3, 0.003)
                 if expected_return < min_expected:
-                    print(f"    [filtered] {pair}: E[R]={expected_return:.4f} < min {min_expected:.4f} (3x cost rule, prob={ml_score:.3f}, TP%={tp_dist:.4f}, SL%={sl_dist_pct:.4f}, cost={cost:.4f})")
+                    print(f"    [filtered] {pair}: E[R]={expected_return:.4f} < min {min_expected:.4f} (3x cost rule, prob={er_prob:.3f}, TP%={tp_dist:.4f}, SL%={sl_dist_pct:.4f}, cost={cost:.4f})")
                     continue
 
                 # Adaptive threshold: cost-aware breakeven (Kissell 2020)

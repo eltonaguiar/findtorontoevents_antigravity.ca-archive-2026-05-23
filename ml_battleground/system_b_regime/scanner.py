@@ -193,11 +193,15 @@ def scan():
                     continue
 
             # Volume confirmation gate
+            # Exception: during panic, low volume is normal (sell-off already happened)
             vol_col = "volume" if "volume" in df.columns else "Volume"
             vol_ok, vol_ratio = volume_confirmation(df[vol_col].values)
             if not vol_ok:
-                print(f"    [filtered] {pair}: volume ratio {vol_ratio:.2f} < 0.7")
-                continue
+                if fg_direction == "SELL" and fear_greed < 25:
+                    print(f"    [exempt] {pair}: volume filter bypassed for SELL in PANIC (ratio={vol_ratio:.2f})")
+                else:
+                    print(f"    [filtered] {pair}: volume ratio {vol_ratio:.2f} < 0.7")
+                    continue
 
             # Reversal confirmation: require price action to confirm direction (Elder 1993)
             # For System B, check both BUY and SELL directions — filter applied per-signal below
