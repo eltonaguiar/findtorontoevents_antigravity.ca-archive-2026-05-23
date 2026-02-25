@@ -241,10 +241,15 @@ def scan():
                     continue
 
                 # Reversal confirmation: price action must confirm signal direction
-                rev_ok, rev_reason = reversal_confirmation(
-                    _rev_closes, _rev_highs, _rev_lows,
-                    signal_type=sig.get("signal_type", "BUY"),
-                )
+                # Bypass for SELL in PANIC: trend is strongly down, green candles = dead cat bounce
+                sig_dir = sig.get("signal_type", "BUY")
+                if sig_dir == "SELL" and fear_greed < 25:
+                    rev_ok, rev_reason = True, "bypassed_sell_panic"
+                else:
+                    rev_ok, rev_reason = reversal_confirmation(
+                        _rev_closes, _rev_highs, _rev_lows,
+                        signal_type=sig_dir,
+                    )
                 if not rev_ok:
                     print(f"    [filtered] {pair}: reversal not confirmed ({rev_reason})")
                     continue
@@ -254,8 +259,9 @@ def scan():
                     continue
 
                 # Dynamic SL widening based on market health
+                # Skip for SELL in PANIC: shorts benefit from volatility expanding downward
                 health_sl_mult = dynamic_sl_multiplier(health, base_mult=1.0)
-                if health_sl_mult > 1.0 and "stop_loss" in sig and "entry_price" in sig:
+                if health_sl_mult > 1.0 and "stop_loss" in sig and "entry_price" in sig and not (sig_dir == "SELL" and fear_greed < 25):
                     entry = sig["entry_price"]
                     sl = sig["stop_loss"]
                     tp = sig["take_profit"]
@@ -292,9 +298,17 @@ def scan():
                 tp_dist_pct = abs(sig["take_profit"] - entry) / entry if entry > 0 else 0
                 sl_dist_pct = abs(sig["stop_loss"] - entry) / entry if entry > 0 else 0
                 conf = sig.get("confidence", 0.5)
+                # For SELL in PANIC: use max of ML and strategy confidence
+                if sig_dir == "SELL" and fear_greed < 25:
+                    ml_sc = sig.get("ml_score", 0)
+                    conf = max(conf, ml_sc, 0.55)  # Floor at 0.55 for untrained ML
                 expected_return = conf * tp_dist_pct - (1 - conf) * sl_dist_pct - cost
                 # 3x cost rule: E[R] must exceed 3 * round_trip_cost (min 30 bps)
-                min_er = max(cost * 3, 0.003)  # at least 30 bps
+                # Relaxed for SELL in PANIC: 1.5x cost (shorts profit from momentum)
+                if sig_dir == "SELL" and fear_greed < 25:
+                    min_er = max(cost * 1.5, 0.001)  # 10 bps minimum for panic shorts
+                else:
+                    min_er = max(cost * 3, 0.003)  # at least 30 bps
                 if expected_return < min_er:
                     print(f"    [filtered] {pair}: E[R]={expected_return:.4f} < min {min_er:.4f} (3x cost rule)")
                     continue

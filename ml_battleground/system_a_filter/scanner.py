@@ -265,13 +265,18 @@ def scan():
                         continue
 
                 # Reversal confirmation: require price action to confirm direction (Elder 1993)
+                # Bypass for SELL in PANIC: trend is strongly down, green candles = dead cat bounce
+                sig_dir = sig.get("signal_type", "BUY")
                 close_col = "close" if "close" in df.columns else "Close"
                 high_col = "high" if "high" in df.columns else "High"
                 low_col = "low" if "low" in df.columns else "Low"
-                rev_ok, rev_reason = reversal_confirmation(
-                    df[close_col].values, df[high_col].values, df[low_col].values,
-                    signal_type=sig.get("signal_type", "BUY"),
-                )
+                if sig_dir == "SELL" and health == MarketHealth.PANIC:
+                    rev_ok, rev_reason = True, "bypassed_sell_panic"
+                else:
+                    rev_ok, rev_reason = reversal_confirmation(
+                        df[close_col].values, df[high_col].values, df[low_col].values,
+                        signal_type=sig_dir,
+                    )
                 if not rev_ok:
                     print(f"    [filtered] {pair}: reversal not confirmed ({rev_reason})")
                     continue

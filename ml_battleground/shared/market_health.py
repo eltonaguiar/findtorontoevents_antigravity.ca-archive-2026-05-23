@@ -152,13 +152,16 @@ def apply_health_gate(
     SAFE: Pass through all signals
     """
     if health == MarketHealth.PANIC:
-        # In PANIC: allow SELL signals with very high confidence (profit from crash)
-        # This is the key insight: our 2 winning trades were both SELLs during fear
+        # In PANIC: allow SELL signals with moderate+ confidence (profit from crash)
+        # ML model hasn't learned SHORT patterns yet, so use strategy confidence as fallback
+        # Once ML trains on SHORT data, can raise threshold back
         panic_sells = []
         for sig in signals:
-            conf = sig.get("confidence", sig.get("ml_score", 0))
-            if sig.get("signal_type") == "SELL" and conf >= 0.75:
-                sig["position_size_pct"] = sig.get("position_size_pct", 2.0) * 0.15  # 15% size
+            ml_score = sig.get("ml_score", 0)
+            strat_conf = sig.get("confidence", 0)
+            conf = max(ml_score, strat_conf)  # Use whichever is higher
+            if sig.get("signal_type") == "SELL" and conf >= 0.50:
+                sig["position_size_pct"] = sig.get("position_size_pct", 2.0) * 0.25  # 25% size
                 sig["health_adjusted"] = True
                 sig["panic_sell"] = True
                 panic_sells.append(sig)
