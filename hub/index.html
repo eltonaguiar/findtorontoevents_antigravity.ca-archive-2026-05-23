@@ -98,7 +98,17 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 .fresh-pick .fp-sym{font-weight:700;font-size:.9rem;color:#fff}
 .fresh-pick .fp-meta{font-size:.7rem;color:#888;line-height:1.4}
 .fresh-pick .fp-pnl{text-align:right;font-weight:700;font-size:.85rem}
-@media(max-width:600px){.systems-grid{grid-template-columns:1fr}.top-bar{flex-direction:column}.sys-stats{grid-template-columns:repeat(3,1fr)}.pick-row{grid-template-columns:60px 44px 38px 1fr auto}.filter-bar{flex-direction:column;align-items:flex-start}.fresh-banner .fresh-grid{grid-template-columns:1fr}}
+.tooltip-wrap{position:relative;cursor:help}
+.tooltip-wrap .tip{display:none;position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);background:#1a1a2e;border:1px solid #3b82f6;border-radius:8px;padding:10px 14px;min-width:220px;z-index:999;font-size:.72rem;color:#ccc;line-height:1.5;white-space:normal;box-shadow:0 4px 20px rgba(0,0,0,.5);pointer-events:none}
+.tooltip-wrap .tip::after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);border:6px solid transparent;border-top-color:#3b82f6}
+.tooltip-wrap:hover .tip{display:block}
+.tip .tip-title{color:#fff;font-weight:700;font-size:.75rem;margin-bottom:4px;border-bottom:1px solid #333;padding-bottom:3px}
+.tip .tip-row{display:flex;justify-content:space-between;gap:12px;padding:1px 0}
+.tip .tip-label{color:#888}
+.tip .tip-val{font-weight:600}
+.tip .tip-val.green{color:#22c55e}.tip .tip-val.red{color:#ef4444}
+.tip .tip-formula{color:#666;font-style:italic;font-size:.65rem;margin-top:4px;border-top:1px solid #1e1e3a;padding-top:3px}
+@media(max-width:600px){.systems-grid{grid-template-columns:1fr}.top-bar{flex-direction:column}.sys-stats{grid-template-columns:repeat(3,1fr)}.pick-row{grid-template-columns:60px 44px 38px 1fr auto}.filter-bar{flex-direction:column;align-items:flex-start}.fresh-banner .fresh-grid{grid-template-columns:1fr}.tooltip-wrap .tip{left:0;transform:none;min-width:180px}}
 </style>
 </head>
 <body>
@@ -114,13 +124,13 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 </div>
 
 <div class="top-bar" id="topMetrics">
-  <div class="metric-card"><div class="label">Fear & Greed</div><div class="value" id="fng">--</div></div>
-  <div class="metric-card"><div class="label">BTC Price</div><div class="value" id="btcPrice">--</div></div>
-  <div class="metric-card"><div class="label">Active Systems</div><div class="value blue" id="totalSys">--</div></div>
-  <div class="metric-card"><div class="label">Active Picks</div><div class="value green" id="totalActive">--</div></div>
-  <div class="metric-card"><div class="label">Closed Trades</div><div class="value" id="totalClosed">--</div></div>
-  <div class="metric-card"><div class="label">Best System WR</div><div class="value green" id="bestWR">--</div></div>
-  <div class="metric-card"><div class="label">Portfolio Realized P/L</div><div class="value" id="portfolioPnl">--</div></div>
+  <div class="metric-card tooltip-wrap"><div class="label">Fear & Greed</div><div class="value" id="fng">--</div><div class="tip"><div class="tip-title">Fear & Greed Index</div>0-25 = Extreme Fear, 25-45 = Fear<br>45-55 = Neutral, 55-75 = Greed<br>75-100 = Extreme Greed<div class="tip-formula">Source: alternative.me — aggregates volatility, volume, social media, dominance, and trends.</div></div></div>
+  <div class="metric-card tooltip-wrap"><div class="label">BTC Price</div><div class="value" id="btcPrice">--</div><div class="tip"><div class="tip-title">Bitcoin Spot Price</div><div class="tip-formula">Live price from Binance BTCUSDT spot market. Updates on each page refresh.</div></div></div>
+  <div class="metric-card tooltip-wrap"><div class="label">Active Systems</div><div class="value blue" id="totalSys">--</div><div class="tip"><div class="tip-title">Active Systems</div><div class="tip-formula">Number of trading systems that have at least 1 active or closed pick. Dormant systems with no data are excluded.</div></div></div>
+  <div class="metric-card tooltip-wrap"><div class="label">Active Picks</div><div class="value green" id="totalActive">--</div><div class="tip"><div class="tip-title">Active Picks (All Systems)</div><div class="tip-formula">Total open positions across all systems. These are currently live with TP/SL targets — tradeable now.</div></div></div>
+  <div class="metric-card tooltip-wrap"><div class="label">Closed Trades</div><div class="value" id="totalClosed">--</div><div class="tip"><div class="tip-title">Closed Trades (All Systems)</div><div class="tip-formula">Total trades that have been closed by hitting TP, SL, or time-exit across all systems.</div></div></div>
+  <div class="metric-card tooltip-wrap"><div class="label">Best System WR</div><div class="value green" id="bestWR">--</div><div class="tip"><div class="tip-title">Best System Win Rate</div><div class="tip-formula">Highest win rate among all systems with at least 1 closed trade. Win Rate = Wins ÷ (Wins + Losses) × 100.</div></div></div>
+  <div class="metric-card tooltip-wrap" id="portfolioPnlCard"><div class="label">Portfolio Realized P/L</div><div class="value" id="portfolioPnl">--</div></div>
 </div>
 
 <div class="legend">
@@ -412,15 +422,17 @@ function renderSystemCard(sys, activeData, closedData){
   const totalClosed = wins + losses;
   const wr = totalClosed > 0 ? (wins/totalClosed*100) : null;
 
-  const realizedPnl = allClosed.reduce((s,p) => {
-    const v = p.realized_pnl_pct || p.unrealized_pnl_pct || p.pnl_pct;
-    return v !== undefined ? s + v : s;
-  }, 0);
+  const closedPnls = allClosed.map(p => p.realized_pnl_pct ?? p.unrealized_pnl_pct ?? p.pnl_pct).filter(v => v !== undefined);
+  const realizedPnl = closedPnls.reduce((s,v) => s+v, 0);
+  const avgPnl = closedPnls.length > 0 ? realizedPnl / closedPnls.length : 0;
+  const minPnl = closedPnls.length > 0 ? Math.min(...closedPnls) : 0;
+  const maxPnl = closedPnls.length > 0 ? Math.max(...closedPnls) : 0;
+  const sortedPnls = [...closedPnls].sort((a,b)=>a-b);
+  const medianPnl = sortedPnls.length > 0 ? (sortedPnls.length%2===1 ? sortedPnls[Math.floor(sortedPnls.length/2)] : (sortedPnls[sortedPnls.length/2-1]+sortedPnls[sortedPnls.length/2])/2) : 0;
 
-  const unrealizedPnl = trueActive.reduce((s,p) => {
-    const info = getPnlInfo(p);
-    return info.value !== null ? s + info.value : s;
-  }, 0);
+  const activePnls = trueActive.map(p => getPnlInfo(p).value).filter(v => v !== null);
+  const unrealizedPnl = activePnls.reduce((s,v) => s+v, 0);
+  const avgUnrealPnl = activePnls.length > 0 ? unrealizedPnl / activePnls.length : 0;
 
   const badgeMap = {
     best: ['badge-best','TOP PERFORMER'],
@@ -442,17 +454,29 @@ function renderSystemCard(sys, activeData, closedData){
   // Next scan estimate
   const nextScan = sys.scanInterval ? `Scans every ${sys.scanInterval} min` : '';
 
+  function tipVal(v,d=2){const s=v>0?'+':'';return `<span class="tip-val ${v>0?'green':v<0?'red':''}">${s}${v.toFixed(d)}%</span>`}
+
+  const wrTip = wr!==null ? `<div class="tip"><div class="tip-title">Win Rate Breakdown</div><div class="tip-row"><span class="tip-label">Wins</span><span class="tip-val green">${wins}</span></div><div class="tip-row"><span class="tip-label">Losses</span><span class="tip-val red">${losses}</span></div><div class="tip-row"><span class="tip-label">Total Closed</span><span class="tip-val">${totalClosed}</span></div><div class="tip-formula">Win Rate = Wins ÷ Total Closed × 100</div></div>` : '';
+
+  const realTip = totalClosed>0 ? `<div class="tip"><div class="tip-title">Realized P/L Breakdown</div><div class="tip-row"><span class="tip-label">Sum of all closed</span>${tipVal(realizedPnl)}</div><div class="tip-row"><span class="tip-label">Average per trade</span>${tipVal(avgPnl)}</div><div class="tip-row"><span class="tip-label">Median</span>${tipVal(medianPnl)}</div><div class="tip-row"><span class="tip-label">Best trade</span>${tipVal(maxPnl)}</div><div class="tip-row"><span class="tip-label">Worst trade</span>${tipVal(minPnl)}</div><div class="tip-row"><span class="tip-label"># trades</span><span class="tip-val">${closedPnls.length}</span></div><div class="tip-formula">Realized P/L = sum of each closed trade's P/L%</div></div>` : '';
+
+  const unrealTip = trueActive.length>0 ? `<div class="tip"><div class="tip-title">Unrealized P/L Breakdown</div><div class="tip-row"><span class="tip-label">Sum of open picks</span>${tipVal(unrealizedPnl)}</div><div class="tip-row"><span class="tip-label">Average per pick</span>${tipVal(avgUnrealPnl)}</div><div class="tip-row"><span class="tip-label"># active picks</span><span class="tip-val">${activePnls.length}</span></div><div class="tip-formula">Unrealized = current price vs entry price on open positions</div></div>` : '';
+
+  const activeTip = `<div class="tip"><div class="tip-title">Active Picks</div><div class="tip-row"><span class="tip-label">Open positions</span><span class="tip-val">${trueActive.length}</span></div><div class="tip-formula">Positions currently open with TP/SL targets. These are tradeable now.</div></div>`;
+
+  const closedTip = totalClosed>0 ? `<div class="tip"><div class="tip-title">Closed Trades</div><div class="tip-row"><span class="tip-label">Wins</span><span class="tip-val green">${wins}</span></div><div class="tip-row"><span class="tip-label">Losses</span><span class="tip-val red">${losses}</span></div><div class="tip-formula">Trades that hit TP (win), SL (loss), or were time-exited.</div></div>` : '';
+
   let html = `<div class="sys-card" id="card-${sys.id}">
     <div class="sys-header">
       <div class="sys-name">${sys.name} <span class="sys-badge ${badgeClass}">${badgeText}</span></div>
       <span class="sys-next-scan">${nextScan}</span>
     </div>
     <div class="sys-stats">
-      <div class="sys-stat"><div class="sl">Win Rate</div><div class="sv ${wr!==null?(wr>=60?'green':wr>=40?'yellow':'red'):''}">${wr!==null?wr.toFixed(0)+'%':'--'}</div></div>
-      <div class="sys-stat"><div class="sl">Active Picks</div><div class="sv green">${trueActive.length}</div></div>
-      <div class="sys-stat"><div class="sl">Closed Trades</div><div class="sv">${totalClosed||'--'}</div></div>
-      <div class="sys-stat"><div class="sl">Realized P/L</div><div class="sv ${realizedPnl>0?'green':realizedPnl<0?'red':''}">${totalClosed>0?(realizedPnl>0?'+':'')+realizedPnl.toFixed(1)+'%':'--'}</div></div>
-      <div class="sys-stat"><div class="sl">Unrealized P/L</div><div class="sv ${unrealizedPnl>0?'green':unrealizedPnl<0?'red':''}">${trueActive.length>0?(unrealizedPnl>0?'+':'')+unrealizedPnl.toFixed(1)+'%':'--'}</div></div>
+      <div class="sys-stat tooltip-wrap"><div class="sl">Win Rate</div><div class="sv ${wr!==null?(wr>=60?'green':wr>=40?'yellow':'red'):''}">${wr!==null?wr.toFixed(0)+'%':'--'}</div>${wrTip}</div>
+      <div class="sys-stat tooltip-wrap"><div class="sl">Active Picks</div><div class="sv green">${trueActive.length}</div>${activeTip}</div>
+      <div class="sys-stat tooltip-wrap"><div class="sl">Closed Trades</div><div class="sv">${totalClosed||'--'}</div>${closedTip}</div>
+      <div class="sys-stat tooltip-wrap"><div class="sl">Realized P/L</div><div class="sv ${realizedPnl>0?'green':realizedPnl<0?'red':''}">${totalClosed>0?(realizedPnl>0?'+':'')+realizedPnl.toFixed(1)+'%':'--'}</div>${realTip}</div>
+      <div class="sys-stat tooltip-wrap"><div class="sl">Unrealized P/L</div><div class="sv ${unrealizedPnl>0?'green':unrealizedPnl<0?'red':''}">${trueActive.length>0?(unrealizedPnl>0?'+':'')+unrealizedPnl.toFixed(1)+'%':'--'}</div>${unrealTip}</div>
     </div>
     <div class="sys-note">${sys.methodology}</div>`;
 
@@ -503,7 +527,7 @@ function renderSystemCard(sys, activeData, closedData){
   if(sys.extra) sys.extra.forEach(e => { html += `<a href="${e.url}" target="_blank">${e.label}</a>`; });
   html += `</div></div>`;
 
-  return {html, activeCount:trueActive.length, closedCount:totalClosed||allClosed.length, wr, realizedPnl, unrealizedPnl, wins, trueActive, sysName: sys.name, sysId: sys.id};
+  return {html, activeCount:trueActive.length, closedCount:totalClosed||allClosed.length, wr, realizedPnl, unrealizedPnl, wins, losses, avgPnl, minPnl, maxPnl, medianPnl, trueActive, sysName: sys.name, sysId: sys.id};
 }
 
 let currentFilter = 'all';
@@ -584,6 +608,7 @@ function renderFreshBanner(rendered){
 function renderAll(){
   let activeGrid='', dormantGrid='';
   let totalActive=0, totalClosed=0, bestWR=0, bestWRName='', activeSysCount=0, portfolioRealizedPnl=0;
+  let portfolioBreakdown = [];
 
   const rendered = allResults.map(({sys, active, closed}) => {
     const r = renderSystemCard(sys, active, closed);
@@ -601,6 +626,7 @@ function renderAll(){
     totalActive += r.activeCount;
     totalClosed += r.closedCount;
     portfolioRealizedPnl += r.realizedPnl || 0;
+    if(r.closedCount > 0) portfolioBreakdown.push({name:sys.name, pnl:r.realizedPnl||0, wr:r.wr, wins:r.wins, closed:r.closedCount});
     if(r.wr !== null && r.wr > bestWR){ bestWR = r.wr; bestWRName = sys.name; }
 
     if(sys.badge === 'dormant' || (r.activeCount === 0 && r.closedCount === 0)){
@@ -617,9 +643,18 @@ function renderAll(){
   document.getElementById('totalActive').textContent = totalActive;
   document.getElementById('totalClosed').textContent = totalClosed;
   document.getElementById('bestWR').textContent = bestWR > 0 ? bestWR.toFixed(0)+'% ('+bestWRName+')' : '--';
-  const pEl = document.getElementById('portfolioPnl');
-  pEl.textContent = (portfolioRealizedPnl>0?'+':'')+portfolioRealizedPnl.toFixed(1)+'%';
-  pEl.className = 'value '+(portfolioRealizedPnl>0?'green':portfolioRealizedPnl<0?'red':'');
+
+  // Portfolio Realized P/L with tooltip
+  const pCard = document.getElementById('portfolioPnlCard');
+  let pTipHtml = `<div class="tip" style="min-width:260px"><div class="tip-title">Portfolio Realized P/L — By System</div>`;
+  portfolioBreakdown.sort((a,b)=>b.pnl-a.pnl).forEach(s => {
+    const sign = s.pnl>0?'+':'';
+    const clr = s.pnl>0?'green':s.pnl<0?'red':'';
+    pTipHtml += `<div class="tip-row"><span class="tip-label">${s.name}</span><span class="tip-val ${clr}">${sign}${s.pnl.toFixed(1)}% (${s.closed} trades)</span></div>`;
+  });
+  pTipHtml += `<div class="tip-formula">Portfolio P/L = sum of realized P/L from each system.<br>Each system's realized P/L = sum of individual trade P/L%.</div></div>`;
+  pCard.innerHTML = `<div class="label">Portfolio Realized P/L</div><div class="value ${portfolioRealizedPnl>0?'green':portfolioRealizedPnl<0?'red':''}">${(portfolioRealizedPnl>0?'+':'')+portfolioRealizedPnl.toFixed(1)}%</div>${pTipHtml}`;
+
   document.getElementById('lastUpdate').textContent = 'Last refreshed: '+new Date().toLocaleString('en-US',{timeZone:'America/New_York'})+' EST';
   lastLoadTime = Date.now();
 
