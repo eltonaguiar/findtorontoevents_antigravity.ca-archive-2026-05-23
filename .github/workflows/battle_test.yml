@@ -84,7 +84,11 @@ jobs:
             print("| Symbol | Strategy | Signal | Entry | TP | SL | Confidence |")
             print("|--------|----------|--------|-------|-------|-------|------------|")
             for sig in data['signals'][:10]:
-                print(f"| {sig['symbol']} | {sig['strategy']} | {sig['signal']} | ${sig['entry_price']:.4f} | ${sig['take_profit']:.4f} | ${sig['stop_loss']:.4f} | {sig['confidence']:.0%} |")
+                ep = sig.get('entry_price', 0)
+                tp = sig.get('take_profit', 0)
+                sl = sig.get('stop_loss', 0)
+                conf = sig.get('confidence', 0)
+                print(f"| {sig.get('symbol','?')} | {sig.get('strategy','?')} | {sig.get('signal','?')} | ${ep:.4f} | ${tp:.4f} | ${sl:.4f} | {conf:.0%} |")
         
         print("")
         print("### ✅ Survivors (Battle-Tested)")
