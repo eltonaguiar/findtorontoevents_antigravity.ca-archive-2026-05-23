@@ -128,10 +128,14 @@ def route(
     # CRITICAL FIX: Disable mean-reversion strategies during extreme fear
     # Ornstein-Uhlenbeck assumes prices revert to mean, but during panic
     # (F&G < 20) prices are in momentum mode — O-U loses 100% of the time
-    if fear_greed < 20:
-        strategy_names = [s for s in strategy_names if s != "ornstein_uhlenbeck"]
-        if "ornstein_uhlenbeck" in config["strategies"]:
-            print(f"  [Router] DISABLED ornstein_uhlenbeck for {pair} (F&G={fear_greed} < 20, panic mode)")
+    if fear_greed < 25:
+        # During extreme fear, ALL mean-reversion strategies lose money
+        # because prices are in momentum/cascade mode, not reverting to mean
+        mean_rev_strats = {"ornstein_uhlenbeck", "connors_rsi2", "bollinger_keltner_squeeze"}
+        blocked = [s for s in strategy_names if s in mean_rev_strats]
+        strategy_names = [s for s in strategy_names if s not in mean_rev_strats]
+        if blocked:
+            print(f"  [Router] DISABLED mean-reversion for {pair} (F&G={fear_greed} < 25): {blocked}")
 
     signals = []
 

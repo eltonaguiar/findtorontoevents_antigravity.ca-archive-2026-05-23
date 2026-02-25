@@ -127,13 +127,13 @@ def scan():
     # Extreme fear = SELL only (market crashing), extreme greed = BUY only
     fg_direction = None
     fg_confidence_boost = 0.0
-    if fear_greed < 15:
+    if fear_greed < 25:
         fg_direction = "SELL"
-        print(f"  F&G HARD BLOCK: SELL only (F&G={fear_greed} < 15, market crashing — no BUYs)")
+        print(f"  F&G HARD BLOCK: SELL only (F&G={fear_greed} < 25, extreme fear — no BUYs)")
     elif fear_greed > 85:
         fg_direction = "BUY"
         print(f"  F&G HARD BLOCK: BUY only (F&G={fear_greed} > 85, parabolic greed — no SHORTs)")
-    elif fg_persist["persistent"] and fg_persist["direction"] == "SELL" and fear_greed <= 25:
+    elif fg_persist["persistent"] and fg_persist["direction"] == "SELL" and fear_greed <= 35:
         fg_direction = "SELL"
         fg_confidence_boost = 0.10
         print(f"  F&G PERSISTENT FEAR: SELL only ({fg_persist['fear_days']}d consecutive fear, F&G={fear_greed})")
@@ -220,6 +220,18 @@ def scan():
                 if sig.get("confidence", 0) < MIN_CONFIDENCE:
                     continue
 
+                # --- Regime Directional Filter (CRITICAL FIX) ---
+                # Don't BUY in confirmed downtrends or SELL in confirmed uptrends.
+                # The regime classifier correctly identifies direction but route()
+                # still returns counter-trend signals. Block them here.
+                sig_dir = sig.get("signal_type", "BUY")
+                if regime == "trending_down" and regime_confidence >= 0.70 and sig_dir == "BUY":
+                    print(f"    [filtered] {pair}: BUY blocked (regime=trending_down, conf={regime_confidence:.0%})")
+                    continue
+                if regime == "trending_up" and regime_confidence >= 0.70 and sig_dir == "SELL":
+                    print(f"    [filtered] {pair}: SELL blocked (regime=trending_up, conf={regime_confidence:.0%})")
+                    continue
+
                 # Reversal confirmation: price action must confirm signal direction
                 rev_ok, rev_reason = reversal_confirmation(
                     _rev_closes, _rev_highs, _rev_lows,
@@ -251,8 +263,23 @@ def scan():
                     sig["risk_reward"] = round(reward / risk, 2) if risk > 0 else 0
                     print(f"  [health={health.value}] Widening SL for {pair}: {health_sl_mult:.1f}x")
 
-                # --- Expected return pre-filter (Kimi/Lopez de Prado) ---
+                # --- Minimum SL floor: never closer than 1.5% ---
                 entry = sig["entry_price"]
+                sl = sig["stop_loss"]
+                tp = sig["take_profit"]
+                sl_dist_abs = abs(entry - sl)
+                if entry > 0 and sl_dist_abs / entry < 0.015:
+                    if sig.get("signal_type", "BUY") == "BUY":
+                        sl = entry * (1 - 0.015)
+                    else:
+                        sl = entry * (1 + 0.015)
+                    sig["stop_loss"] = round(sl, 8)
+                    risk = abs(entry - sl)
+                    reward = abs(tp - entry)
+                    sig["risk_reward"] = round(reward / risk, 2) if risk > 0 else 0
+                    print(f"  [SL floor] {pair}: SL widened to 1.5% minimum")
+
+                # --- Expected return pre-filter (Kimi/Lopez de Prado) ---
                 cost = round_trip_cost(pair)
                 tp_dist_pct = abs(sig["take_profit"] - entry) / entry if entry > 0 else 0
                 sl_dist_pct = abs(sig["stop_loss"] - entry) / entry if entry > 0 else 0

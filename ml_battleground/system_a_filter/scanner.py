@@ -123,13 +123,13 @@ def scan():
     # not for intraday/4h swing trades with tight stops.
     fg_direction = None
     fg_confidence_boost = 0.0
-    if fear_greed < 15:
+    if fear_greed < 25:
         fg_direction = "SELL"
-        print(f"  F&G HARD BLOCK: SELL only (F&G={fear_greed} < 15, market crashing — no BUYs)")
+        print(f"  F&G HARD BLOCK: SELL only (F&G={fear_greed} < 25, extreme fear — no BUYs)")
     elif fear_greed > 85:
         fg_direction = "BUY"
         print(f"  F&G HARD BLOCK: BUY only (F&G={fear_greed} > 85, parabolic greed — no SHORTs)")
-    elif fg_persist["persistent"] and fg_persist["direction"] == "SELL" and fear_greed <= 25:
+    elif fg_persist["persistent"] and fg_persist["direction"] == "SELL" and fear_greed <= 35:
         fg_direction = "SELL"
         fg_confidence_boost = 0.10
         print(f"  F&G PERSISTENT FEAR: SELL only ({fg_persist['fear_days']}d consecutive fear, F&G={fear_greed})")
@@ -195,7 +195,19 @@ def scan():
                     funding_rate=funding_rates.get(pair, 0.0),
                 )
                 ml_score, method = predict(features)
-                print(f"    ML filter: {pair} {sig.get('strategy','?')} -> score={ml_score:.3f} ({method}), threshold={FILTER_THRESHOLD}")
+
+                # --- Dynamic ML Threshold (CRITICAL FIX) ---
+                # During PANIC/WARNING, raise filter to block low-quality signals.
+                # Static 0.65 passed everything at F&G=5-8 → 10% WR.
+                # PANIC: only highest-conviction signals (0.85+)
+                # WARNING: elevated bar (0.75+)
+                # CAUTION/SAFE: normal threshold (0.65)
+                dynamic_filter = FILTER_THRESHOLD
+                if health == MarketHealth.PANIC:
+                    dynamic_filter = 0.85
+                elif health == MarketHealth.WARNING:
+                    dynamic_filter = 0.75
+                print(f"    ML filter: {pair} {sig.get('strategy','?')} -> score={ml_score:.3f} ({method}), threshold={dynamic_filter} (health={health.value})")
 
                 # F&G directional filter: skip signals against market direction
                 if fg_direction and sig.get("signal_type", "BUY") != fg_direction:
@@ -211,8 +223,8 @@ def scan():
                     print(f"    [filtered] {pair} {sig.get('strategy','?')}: SELL blocked (System B regime=trending_up)")
                     continue
 
-                if ml_score < FILTER_THRESHOLD:
-                    print(f"    [filtered] {pair} {sig.get('strategy','?')}: ML score {ml_score:.3f} < {FILTER_THRESHOLD}")
+                if ml_score < dynamic_filter:
+                    print(f"    [filtered] {pair} {sig.get('strategy','?')}: ML score {ml_score:.3f} < {dynamic_filter}")
                     continue
 
                 # --- Research-backed pre-trade filters ---
@@ -295,6 +307,21 @@ def scan():
                     rr = round(tp_dist_new / new_sl_dist, 2) if new_sl_dist > 0 else 0
                     print(f"  [health={health.value}] Widening SL for {pair}: {old_sl:.4g} -> {sl:.4g} ({health_sl_mult:.1f}x)")
 
+                # --- Minimum SL floor: never closer than 1.5% ---
+                # Crypto noise on 4h is ~0.5-1.0%, so SL < 1.5% gets hit by random walks
+                min_sl_pct = 0.015  # 1.5% minimum distance
+                sl_dist_abs = abs(entry - sl)
+                if sl_dist_abs / entry < min_sl_pct:
+                    if sig.get("signal_type", "BUY") == "BUY":
+                        sl = entry * (1 - min_sl_pct)
+                    else:
+                        sl = entry * (1 + min_sl_pct)
+                    # Recalculate R:R with floor SL
+                    tp_dist_new = abs(tp - entry)
+                    new_sl_dist = abs(entry - sl)
+                    rr = round(tp_dist_new / new_sl_dist, 2) if new_sl_dist > 0 else 0
+                    print(f"  [SL floor] {pair}: SL widened to {min_sl_pct*100:.1f}% minimum")
+
                 # --- Expected return pre-filter (Kimi/Lopez de Prado) ---
                 # E[R] = prob × TP_dist - (1-prob) × SL_dist - costs
                 # Only trade when E[R] > cost × 2 (minimum edge requirement)
@@ -310,9 +337,10 @@ def scan():
 
                 # Adaptive threshold: cost-aware breakeven (Kissell 2020)
                 min_conf = adaptive_threshold(tp_dist, sl_dist_pct, cost)
-                # Use ML score as confidence (not compounded — that creates sub-0.50 scores)
-                if ml_score < max(min_conf, FILTER_THRESHOLD):
-                    print(f"    [filtered] {pair}: ML score {ml_score:.3f} < threshold {max(min_conf, FILTER_THRESHOLD):.3f}")
+                # Use ML score as confidence — use dynamic_filter (health-aware) not static FILTER_THRESHOLD
+                effective_threshold = max(min_conf, dynamic_filter)
+                if ml_score < effective_threshold:
+                    print(f"    [filtered] {pair}: ML score {ml_score:.3f} < threshold {effective_threshold:.3f}")
                     continue
 
                 sig.update({

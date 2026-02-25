@@ -672,9 +672,11 @@ def train():
     os.makedirs(MODEL_DIR, exist_ok=True)
     torch.save(final_model.state_dict(), MODEL_PATH)
 
-    # Save both scalers together (keys kept as "15m" for backward compat with scanner)
+    # Save both scalers together — include BOTH key names for compatibility
     scaler_data = {
-        "scaler_15m_mean": scaler_4h.mean,
+        "scaler_4h_mean": scaler_4h.mean,  # correct key name
+        "scaler_4h_std": scaler_4h.std,
+        "scaler_15m_mean": scaler_4h.mean,  # backward compat with bootstrap scanner
         "scaler_15m_std": scaler_4h.std,
         "scaler_1h_mean": scaler_1h.mean,
         "scaler_1h_std": scaler_1h.std,
@@ -691,6 +693,21 @@ def train():
     print(f"  CV mean val loss: {np.mean([r['best_val_loss'] for r in fold_results]):.4f}")
     print(f"  CV mean accuracy: {np.mean([r['val_accuracy'] for r in fold_results]):.3f}")
     print(f"{'=' * 60}")
+
+    # Save arch_config.json so scanner can load with correct dimensions
+    arch_config = {
+        "input_size": NUM_FEATURES,
+        "hidden_size": 64,
+        "num_layers": 1,
+        "n_heads": 2,
+        "dropout": 0.2,
+        "seq_len": SEQ_LEN,
+        "trained_at": datetime.now(timezone.utc).isoformat(),
+    }
+    arch_config_path = os.path.join(MODEL_DIR, "arch_config.json")
+    with open(arch_config_path, "w") as f:
+        json.dump(arch_config, f, indent=2)
+    print(f"  Arch config saved: {arch_config_path}")
 
     # Save training summary
     summary = {

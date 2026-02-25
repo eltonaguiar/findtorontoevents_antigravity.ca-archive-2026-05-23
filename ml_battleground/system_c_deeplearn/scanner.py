@@ -103,11 +103,20 @@ def load_model():
 
         class SimpleScaler:
             def __init__(self, mean, std):
-                self.mean = mean
-                self.std = std
+                self.mean = np.asarray(mean, dtype=np.float32)
+                self.std = np.asarray(std, dtype=np.float32)
+                self.n_features = len(self.mean)
 
             def transform(self, X):
-                return ((X - self.mean) / self.std).astype(np.float32)
+                # Handle feature count mismatch: truncate or pad
+                n_cols = X.shape[1] if X.ndim > 1 else len(X)
+                if n_cols > self.n_features:
+                    X = X[:, :self.n_features]
+                elif n_cols < self.n_features:
+                    # Pad with zeros (shouldn't happen but be safe)
+                    pad = np.zeros((X.shape[0], self.n_features - n_cols), dtype=np.float32)
+                    X = np.hstack([X, pad])
+                return ((X - self.mean) / (self.std + 1e-10)).astype(np.float32)
 
         # CRITICAL FIX: Use scaler_4h if available, fall back to scaler_15m for compat
         # Old bug: scaler_15m (trained on 15m data) was applied to 4h data,
@@ -120,10 +129,12 @@ def load_model():
             print("[System C] WARNING: scaler_4h not found, using scaler_15m (model needs retraining!)")
         scaler_1h = SimpleScaler(scaler_data["scaler_1h_mean"], scaler_data["scaler_1h_std"])
 
-        # Load model (use arch_config.json if present for bootstrap-trained models)
+        # Load model — use arch_config input_size (the TRAINED feature count),
+        # NOT NUM_FEATURES (which may have been updated for future retraining).
+        trained_input_size = _ARCH_CFG.get("input_size", NUM_FEATURES)
         device = "cuda" if torch.cuda.is_available() else "cpu"
         model = GRUAttentionModel(
-            input_size=NUM_FEATURES,
+            input_size=trained_input_size,
             hidden_size=_ARCH_CFG.get("hidden_size", 128),
             num_layers=_ARCH_CFG.get("num_layers", 2),
             n_heads=_ARCH_CFG.get("n_heads", 4),
@@ -133,11 +144,13 @@ def load_model():
         model.to(device)
         model.eval()
 
-        print(f"[System C] Model loaded from {MODEL_PATH} (device={device})")
+        print(f"[System C] Model loaded from {MODEL_PATH} (device={device}, input_size={trained_input_size})")
         return model, scaler_primary, scaler_1h
 
     except Exception as e:
+        import traceback
         print(f"[System C] Error loading model: {e}")
+        traceback.print_exc()
         return None, None, None
 
 
@@ -259,9 +272,16 @@ def run_inference(model, scaler_primary, scaler_1h, df_primary, df_1h,
         return None
 
     try:
-        # Build features
+        # Build features (always builds full 24-feature matrix)
         feat_primary = build_features_for_inference(df_primary, fear_greed_val, funding_rate, btc_ret_primary)
         feat_1h = build_features_for_inference(df_1h, fear_greed_val, funding_rate, btc_ret_1h)
+
+        # Truncate features to match trained model's input_size
+        # (model may have been trained on 16 features, scanner builds 24)
+        trained_input_size = _ARCH_CFG.get("input_size", NUM_FEATURES)
+        if feat_primary.shape[1] > trained_input_size:
+            feat_primary = feat_primary[:, :trained_input_size]
+            feat_1h = feat_1h[:, :trained_input_size]
 
         # Take last SEQ_LEN bars
         if len(feat_primary) < SEQ_LEN or len(feat_1h) < SEQ_LEN:
@@ -445,13 +465,13 @@ def scan():
     # --- F&G Directional Filter (HARD BLOCK — same logic as System A/B) ---
     fg_direction = None
     fg_confidence_boost = 0.0
-    if fear_greed < 15:
+    if fear_greed < 25:
         fg_direction = "SELL"
-        print(f"  F&G HARD BLOCK: SELL only (F&G={fear_greed} < 15, market crashing — no BUYs)")
+        print(f"  F&G HARD BLOCK: SELL only (F&G={fear_greed} < 25, extreme fear — no BUYs)")
     elif fear_greed > 85:
         fg_direction = "BUY"
         print(f"  F&G HARD BLOCK: BUY only (F&G={fear_greed} > 85, parabolic greed — no SHORTs)")
-    elif fg_persist["persistent"] and fg_persist["direction"] == "SELL" and fear_greed <= 25:
+    elif fg_persist["persistent"] and fg_persist["direction"] == "SELL" and fear_greed <= 35:
         fg_direction = "SELL"
         fg_confidence_boost = 0.10
         print(f"  F&G PERSISTENT FEAR: SELL only ({fg_persist['fear_days']}d consecutive fear, F&G={fear_greed})")
@@ -627,6 +647,15 @@ def scan():
             else:
                 sl_price = current_price + sl_dist * health_sl_mult
             print(f"  [health={health.value}] Widening SL for {pair}: {old_sl:.4g} -> {sl_price:.4g} ({health_sl_mult:.1f}x)")
+
+        # --- Minimum SL floor: never closer than 1.5% ---
+        sl_dist_abs = abs(current_price - sl_price)
+        if current_price > 0 and sl_dist_abs / current_price < 0.015:
+            if signal_direction == "BUY":
+                sl_price = current_price * (1 - 0.015)
+            else:
+                sl_price = current_price * (1 + 0.015)
+            print(f"  [SL floor] {pair}: SL widened to 1.5% minimum")
 
         # R:R gate
         if signal_direction == "BUY":
