@@ -1032,6 +1032,21 @@
   .cal-summary-card .cal-stat-val { font-size: 16px; font-weight: 700; }
   .cal-summary-card .cal-stat-label { font-size: 9px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
 
+  /* Calendar strategy filter — scrollable with many strategies */
+  #calendar-filter-bar .filter-group {
+    max-height: 120px;
+    overflow-y: auto;
+    flex-wrap: wrap;
+    align-content: flex-start;
+  }
+  #calendar-filter-bar .filter-pill {
+    margin-bottom: 3px;
+  }
+  /* Multi-select visual: active pills get a stronger border */
+  #calendar-filter-bar .filter-pill.active {
+    box-shadow: 0 0 0 1px var(--purple-light);
+  }
+
   /* ── SYSTEM HEALTH ── */
   .health-grid {
     display: grid;
@@ -1111,18 +1126,18 @@
   }
   .detail-pick-row {
     display: grid;
-    grid-template-columns: 150px 100px 70px 60px 80px 1fr;
-    gap: 8px;
+    grid-template-columns: 150px 150px 85px 50px 55px 80px minmax(0, 1fr);
+    gap: 4px 8px;
     padding: 6px 0;
     border-bottom: 1px solid rgba(42, 42, 74, 0.3);
     font-family: var(--mono);
     font-size: 11px;
     color: var(--text-dim);
-    align-items: center;
+    align-items: start;
   }
   .detail-pick-row:last-child { border-bottom: none; }
-  .detail-pick-row .detail-date { color: var(--purple-light); }
-  .detail-pick-row .detail-symbol { color: var(--text); font-weight: 600; }
+  .detail-pick-row .detail-date { color: var(--purple-light); white-space: nowrap; }
+  .detail-pick-row .detail-symbol { color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .detail-pick-row .detail-dir { font-weight: 600; }
   .detail-pick-row .detail-dir.long { color: var(--green); }
   .detail-pick-row .detail-dir.short { color: var(--red); }
@@ -1134,18 +1149,27 @@
     color: var(--text-dim);
     font-family: var(--sans);
     font-size: 10px;
-    line-height: 1.3;
-    white-space: normal;
+    line-height: 1.4;
+    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
+    min-width: 0;
+    cursor: help;
+  }
+  .detail-pick-row .detail-reason:hover {
+    white-space: normal;
+    overflow: visible;
+    background: var(--card-bg);
+    position: relative;
+    z-index: 5;
+    padding: 4px 6px;
+    border-radius: 4px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4);
   }
   .detail-header-row {
     display: grid;
-    grid-template-columns: 150px 100px 70px 60px 80px 1fr;
-    gap: 8px;
+    grid-template-columns: 150px 150px 85px 50px 55px 80px minmax(0, 1fr);
+    gap: 4px 8px;
     padding: 4px 0 6px;
     font-family: var(--mono);
     font-size: 9px;
@@ -1156,9 +1180,15 @@
     margin-bottom: 4px;
   }
 
+  @media (max-width: 900px) {
+    .detail-pick-row, .detail-header-row {
+      grid-template-columns: 120px 120px 75px 45px 50px 70px minmax(0, 1fr);
+      font-size: 10px;
+    }
+  }
   @media (max-width: 640px) {
     .detail-pick-row, .detail-header-row {
-      grid-template-columns: 120px 80px 55px 50px 1fr;
+      grid-template-columns: 100px 80px 55px 45px 50px 1fr;
     }
     .detail-pick-row .detail-reason { display: none; }
   }
@@ -1468,7 +1498,7 @@ function showErrorState(msg) {
 }
 
 // ── DAILY P&L CALENDAR ────────────────────────────────────────────────────────
-const calFilterState = { system: 'all', strategy: 'all' };
+const calFilterState = { system: 'all', strategies: new Set() /* empty = all */ };
 
 function renderCalendar() {
   const container = document.getElementById('calendar-container');
@@ -1514,15 +1544,20 @@ function renderCalendar() {
   });
 
   // Apply filters
+  const hasStratFilter = calFilterState.strategies.size > 0;
   const filtered = trades.filter(t => {
     if (calFilterState.system !== 'all' && t.system !== calFilterState.system) return false;
-    if (calFilterState.strategy !== 'all' && t.strategy !== calFilterState.strategy) return false;
+    if (hasStratFilter && !calFilterState.strategies.has(t.strategy)) return false;
     return true;
   });
 
   // Build calendar filter bar
   const systems = [...new Set(trades.map(t => t.system))];
-  const strategies = [...new Set(trades.map(t => t.strategy))].sort();
+  const allStrategies = [...new Set(trades.map(t => t.strategy))].sort();
+
+  // Count trades per strategy for badges
+  const stratTradeCounts = {};
+  trades.forEach(t => { stratTradeCounts[t.strategy] = (stratTradeCounts[t.strategy] || 0) + 1; });
 
   let fHtml = '<div class="filter-group"><span class="filter-group-label">System</span>';
   fHtml += `<button class="filter-pill ${calFilterState.system === 'all' ? 'active' : ''}" data-calgroup="system" data-calval="all">All</button>`;
@@ -1531,13 +1566,17 @@ function renderCalendar() {
   });
   fHtml += '</div>';
 
-  if (strategies.length > 1) {
-    fHtml += '<div class="filter-group"><span class="filter-group-label">Strategy</span>';
-    fHtml += `<button class="filter-pill ${calFilterState.strategy === 'all' ? 'active' : ''}" data-calgroup="strategy" data-calval="all">All</button>`;
-    strategies.slice(0, 6).forEach(s => {
+  if (allStrategies.length > 1) {
+    fHtml += '<div class="filter-group" style="flex-wrap:wrap;"><span class="filter-group-label">Strategy <span style="font-weight:400;font-size:9px;color:var(--text-muted);">(multi-select)</span></span>';
+    fHtml += `<button class="filter-pill ${!hasStratFilter ? 'active' : ''}" data-calgroup="strategy" data-calval="all">All (${allStrategies.length})</button>`;
+    // Sort by trade count descending so top strategies show first
+    const sorted = allStrategies.slice().sort((a, b) => (stratTradeCounts[b] || 0) - (stratTradeCounts[a] || 0));
+    sorted.forEach(s => {
       const label = s.replace(/_/g, ' ');
-      const short = label.length > 18 ? label.slice(0, 16) + '..' : label;
-      fHtml += `<button class="filter-pill ${calFilterState.strategy === s ? 'active' : ''}" data-calgroup="strategy" data-calval="${escHtml(s)}">${escHtml(short)}</button>`;
+      const short = label.length > 22 ? label.slice(0, 20) + '..' : label;
+      const count = stratTradeCounts[s] || 0;
+      const isActive = calFilterState.strategies.has(s);
+      fHtml += `<button class="filter-pill ${isActive ? 'active' : ''}" data-calgroup="strategy" data-calval="${escHtml(s)}" title="${escHtml(label)} (${count} trades)">${escHtml(short)} <span style="font-size:9px;opacity:0.7;">${count}</span></button>`;
     });
     fHtml += '</div>';
   }
@@ -1545,20 +1584,46 @@ function renderCalendar() {
   filterBar.innerHTML = fHtml;
   filterBar.querySelectorAll('.filter-pill').forEach(btn => {
     btn.addEventListener('click', () => {
-      calFilterState[btn.dataset.calgroup] = btn.dataset.calval;
+      const group = btn.dataset.calgroup;
+      const val = btn.dataset.calval;
+      if (group === 'system') {
+        calFilterState.system = val;
+      } else if (group === 'strategy') {
+        if (val === 'all') {
+          calFilterState.strategies.clear();
+        } else {
+          // Multi-select toggle
+          if (calFilterState.strategies.has(val)) {
+            calFilterState.strategies.delete(val);
+          } else {
+            calFilterState.strategies.add(val);
+          }
+        }
+      }
       renderCalendar();
     });
   });
 
-  // Group by date
+  // Group by date — with per-strategy breakdown for tooltips
   const byDate = {};
   filtered.forEach(t => {
-    if (!byDate[t.date]) byDate[t.date] = { pnl: 0, trades: 0, wins: 0, losses: 0, pending: 0 };
+    if (!byDate[t.date]) byDate[t.date] = { pnl: 0, trades: 0, wins: 0, losses: 0, pending: 0, breakdown: {} };
     byDate[t.date].pnl += t.pnl;
     byDate[t.date].trades++;
     if (t.pending) byDate[t.date].pending++;
     else if (t.won) byDate[t.date].wins++;
     else byDate[t.date].losses++;
+    // Per-strategy breakdown
+    if (!byDate[t.date].breakdown[t.strategy]) {
+      byDate[t.date].breakdown[t.strategy] = { pnl: 0, trades: 0, wins: 0, losses: 0, pending: 0, symbols: [] };
+    }
+    const sb = byDate[t.date].breakdown[t.strategy];
+    sb.pnl += t.pnl;
+    sb.trades++;
+    if (t.pending) sb.pending++;
+    else if (t.won) sb.wins++;
+    else sb.losses++;
+    sb.symbols.push({ symbol: t.symbol, pnl: t.pnl, won: t.won, pending: t.pending || false });
   });
 
   const dates = Object.keys(byDate).sort();
@@ -1618,7 +1683,12 @@ function renderCalendar() {
       const pnlCls = d.pnl > 0 ? 'pos' : d.pnl < 0 ? 'neg' : 'zero';
       const sign = d.pnl > 0 ? '+' : '';
       const pendingTag = d.pending > 0 ? ` <span style="color:var(--yellow);font-size:8px;">(${d.pending} live)</span>` : '';
-      html += `<div class="cal-day ${cls}" title="${dateStr}: ${sign}${d.pnl.toFixed(2)}% | ${d.trades} trades (${d.wins}W/${d.losses}L)">
+      // Build per-strategy breakdown for data attribute
+      const bk = d.breakdown || {};
+      const bkEntries = Object.entries(bk).sort((a, b) => Math.abs(b[1].pnl) - Math.abs(a[1].pnl));
+      let bkJson = '';
+      try { bkJson = JSON.stringify(bkEntries.map(([s, v]) => [s, v.pnl, v.wins, v.losses, v.pending, v.symbols])); } catch(e) {}
+      html += `<div class="cal-day ${cls} cal-day-hover" data-date="${dateStr}" data-breakdown="${escHtml(bkJson)}">
         <div class="cal-date ${isToday ? 'today' : ''}">${cursor.getDate()}</div>
         <div class="cal-pnl ${pnlCls}">${sign}${d.pnl.toFixed(1)}%</div>
         <div class="cal-trades">${d.wins}W/${d.losses}L${pendingTag}</div>
@@ -1661,7 +1731,88 @@ function renderCalendar() {
     </div>
   </div>`;
 
+  // ── Per-strategy breakdown table (shown when multi-select or all) ──
+  const selectedStrats = hasStratFilter ? [...calFilterState.strategies] : allStrategies;
+  if (selectedStrats.length >= 1 && filtered.length > 0) {
+    // Aggregate per-strategy stats from filtered trades
+    const stratAgg = {};
+    filtered.forEach(t => {
+      if (!stratAgg[t.strategy]) stratAgg[t.strategy] = { pnl: 0, wins: 0, losses: 0, pending: 0, trades: 0, symbols: new Set() };
+      const a = stratAgg[t.strategy];
+      a.pnl += t.pnl;
+      a.trades++;
+      a.symbols.add(t.symbol);
+      if (t.pending) a.pending++;
+      else if (t.won) a.wins++;
+      else a.losses++;
+    });
+
+    const stratEntries = Object.entries(stratAgg).sort((a, b) => b[1].pnl - a[1].pnl);
+    if (stratEntries.length > 1) {
+      html += `<div style="margin-top:12px;border:1px solid var(--border);border-radius:8px;overflow:hidden;">
+        <div style="padding:8px 12px;background:var(--bg2);font-family:var(--mono);font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;">Strategy Breakdown ${hasStratFilter ? '(' + calFilterState.strategies.size + ' selected)' : '(all)'}</div>
+        <table style="width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11px;">
+        <tr style="background:var(--bg2);"><th style="text-align:left;padding:6px 10px;color:var(--text-muted);font-size:9px;text-transform:uppercase;">Strategy</th><th style="text-align:center;padding:6px 8px;color:var(--text-muted);font-size:9px;">Trades</th><th style="text-align:center;padding:6px 8px;color:var(--text-muted);font-size:9px;">W</th><th style="text-align:center;padding:6px 8px;color:var(--text-muted);font-size:9px;">L</th><th style="text-align:center;padding:6px 8px;color:var(--text-muted);font-size:9px;">WR</th><th style="text-align:right;padding:6px 10px;color:var(--text-muted);font-size:9px;">P&L</th><th style="text-align:left;padding:6px 10px;color:var(--text-muted);font-size:9px;">Symbols</th></tr>`;
+      stratEntries.forEach(([strat, a]) => {
+        const wr = (a.wins + a.losses) > 0 ? ((a.wins / (a.wins + a.losses)) * 100).toFixed(0) : '-';
+        const wrColor = Number(wr) > 55 ? 'var(--green)' : Number(wr) < 45 ? 'var(--red)' : 'var(--text-dim)';
+        const pColor = a.pnl > 0 ? 'var(--green)' : a.pnl < 0 ? 'var(--red)' : 'var(--text-muted)';
+        const syms = [...a.symbols].slice(0, 4).join(', ') + (a.symbols.size > 4 ? ` +${a.symbols.size - 4}` : '');
+        html += `<tr style="border-top:1px solid rgba(42,42,74,0.3);">
+          <td style="padding:5px 10px;color:var(--purple-light);">${escHtml(strat.replace(/_/g, ' '))}</td>
+          <td style="text-align:center;padding:5px 8px;">${a.trades}</td>
+          <td style="text-align:center;padding:5px 8px;color:var(--green);">${a.wins}</td>
+          <td style="text-align:center;padding:5px 8px;color:var(--red);">${a.losses}</td>
+          <td style="text-align:center;padding:5px 8px;color:${wrColor};font-weight:600;">${wr}%</td>
+          <td style="text-align:right;padding:5px 10px;color:${pColor};font-weight:600;">${a.pnl > 0 ? '+' : ''}${a.pnl.toFixed(2)}%</td>
+          <td style="padding:5px 10px;font-size:10px;color:var(--text-dim);">${escHtml(syms)}</td>
+        </tr>`;
+      });
+      html += '</table></div>';
+    }
+  }
+
   container.innerHTML = html;
+
+  // ── Calendar day hover tooltips with per-strategy breakdown ──
+  container.querySelectorAll('.cal-day-hover').forEach(cell => {
+    cell.addEventListener('mouseenter', (e) => {
+      const date = cell.dataset.date;
+      let bk = [];
+      try { bk = JSON.parse(cell.dataset.breakdown || '[]'); } catch(ex) {}
+      if (!bk.length) return;
+
+      // Build rich tooltip: [stratName, pnl, wins, losses, pending, symbols[]]
+      let tip = `<div style="font-weight:700;margin-bottom:6px;font-size:12px;color:var(--text-bright);">${date}</div>`;
+      tip += '<table style="width:100%;border-collapse:collapse;font-size:11px;">';
+      tip += '<tr style="color:var(--text-muted);border-bottom:1px solid rgba(255,255,255,0.1);"><th style="text-align:left;padding:2px 4px;">Strategy</th><th style="text-align:right;padding:2px 4px;">P&L</th><th style="text-align:center;padding:2px 4px;">W/L</th><th style="text-align:left;padding:2px 4px;">Symbols</th></tr>';
+      bk.forEach(([strat, pnl, wins, losses, pending, symbols]) => {
+        const pnlColor = pnl > 0 ? 'var(--green)' : pnl < 0 ? 'var(--red)' : 'var(--text-muted)';
+        const stratLabel = strat.replace(/_/g, ' ');
+        const shortStrat = stratLabel.length > 20 ? stratLabel.slice(0, 18) + '..' : stratLabel;
+        const symList = (symbols || []).map(s => {
+          const sc = s.pnl > 0 ? 'color:var(--green)' : s.pnl < 0 ? 'color:var(--red)' : '';
+          const tag = s.pending ? ' \u{23F3}' : s.won ? ' \u{2705}' : ' \u{274C}';
+          return `<span style="${sc}">${s.symbol}${tag}</span>`;
+        }).join(', ');
+        const pendingTag = pending > 0 ? ` <span style="color:var(--yellow);">(${pending} live)</span>` : '';
+        tip += `<tr style="border-bottom:1px solid rgba(255,255,255,0.05);"><td style="padding:3px 4px;" title="${escHtml(stratLabel)}">${escHtml(shortStrat)}</td><td style="text-align:right;padding:3px 4px;color:${pnlColor};font-weight:600;">${pnl > 0 ? '+' : ''}${pnl.toFixed(2)}%</td><td style="text-align:center;padding:3px 4px;">${wins}W/${losses}L${pendingTag}</td><td style="padding:3px 4px;font-size:10px;">${symList}</td></tr>`;
+      });
+      tip += '</table>';
+
+      // Show using existing tooltip system
+      tooltipEl.innerHTML = tip;
+      tooltipEl.style.display = 'block';
+      tooltipEl.style.maxWidth = '450px';
+      tooltipEl.style.width = 'auto';
+      const rect = cell.getBoundingClientRect();
+      tooltipEl.style.left = Math.min(rect.left, window.innerWidth - 460) + 'px';
+      tooltipEl.style.top = (rect.bottom + 8) + 'px';
+    });
+    cell.addEventListener('mouseleave', () => {
+      tooltipEl.style.display = 'none';
+    });
+  });
 }
 
 // ── SYSTEM HEALTH MONITOR ─────────────────────────────────────────────────────
@@ -2046,43 +2197,55 @@ function toggleStrategyDetail(stratName, detailId, row) {
     return;
   }
 
-  let html = `<div class="detail-heading">Pick History — ${escHtml(stratName)} (${stratPicks.length} picks)</div>`;
-  html += '<div class="detail-header-row"><span>Date/Time EST</span><span>Symbol</span><span>Direction</span><span>Result</span><span>PnL</span><span>Reason</span></div>';
+  let html = `<div class="detail-heading">Pick History \u2014 ${escHtml(stratName)} (${stratPicks.length} picks)</div>`;
+  html += '<div class="detail-header-row"><span>Opened EST</span><span>Closed EST</span><span>Symbol</span><span>Dir</span><span>Result</span><span>PnL</span><span>Reason</span></div>';
 
   stratPicks.forEach(p => {
-    const ts = formatDateEST(p.created_at || p.closed_at || p.entry_date);
+    const openTs = formatDateEST(p.created_at || p.entry_date);
+    const isOpen = p.status === 'OPEN' || p.status === 'active';
+    const closeTs = isOpen ? '\u2014' : formatDateEST(p.closed_at || p.exit_time || '');
     const sym = p.symbol || '?';
     const dir = p.signal_type || '?';
     const dirCls = dir === 'BUY' ? 'long' : 'short';
     const dirLabel = dir === 'BUY' ? 'LONG' : 'SHORT';
 
     let result, resultCls;
-    if (p.status === 'OPEN' || p.status === 'active') {
+    if (isOpen) {
       result = 'OPEN';
       resultCls = 'open';
+    } else if (p.status === 'WON') {
+      result = 'WON';
+      resultCls = 'win';
+    } else if (p.status === 'LOST') {
+      result = 'LOST';
+      resultCls = 'loss';
     } else {
-      result = (p.result || 'closed').toUpperCase();
-      resultCls = result === 'WIN' ? 'win' : result === 'LOSS' ? 'loss' : '';
+      result = (p.result || p.status || 'closed').toUpperCase();
+      resultCls = result === 'WIN' || result === 'WON' ? 'win' : result === 'LOSS' || result === 'LOST' ? 'loss' : '';
     }
 
     let pnl = '';
     if (typeof p.pnl_pct === 'number') {
-      const pct = (p.pnl_pct * 100).toFixed(2);
-      pnl = (p.pnl_pct >= 0 ? '+' : '') + pct + '%';
+      const raw = p.pnl_pct;
+      const pct = Math.abs(raw) < 1 ? (raw * 100).toFixed(2) : Number(raw).toFixed(2);
+      pnl = (raw >= 0 ? '+' : '') + pct + '%';
     } else if (typeof p.unrealized_pnl_pct === 'number') {
-      const pct = (p.unrealized_pnl_pct * 100).toFixed(2);
-      pnl = (p.unrealized_pnl_pct >= 0 ? '+' : '') + pct + '% (live)';
+      const raw = p.unrealized_pnl_pct;
+      const pct = Math.abs(raw) < 1 ? (raw * 100).toFixed(2) : Number(raw).toFixed(2);
+      pnl = (raw >= 0 ? '+' : '') + pct + '% (live)';
     }
 
+    const pnlPositive = (p.pnl_pct || 0) >= 0 && (p.unrealized_pnl_pct || 0) >= 0;
     const reason = p.reason || p.exit_reason || '';
 
     html += `<div class="detail-pick-row">
-      <span class="detail-date">${escHtml(ts)}</span>
+      <span class="detail-date">${escHtml(openTs)}</span>
+      <span class="detail-date" style="color:${isOpen ? 'var(--yellow)' : 'var(--text-muted)'}">${escHtml(closeTs)}</span>
       <span class="detail-symbol">${escHtml(sym)}</span>
       <span class="detail-dir ${dirCls}">${dirLabel}</span>
       <span class="detail-result ${resultCls}">${result}</span>
-      <span style="font-weight:600;color:${p.pnl_pct >= 0 || p.unrealized_pnl_pct >= 0 ? 'var(--green)' : 'var(--red)'}">${pnl || '\u2014'}</span>
-      <span class="detail-reason">${escHtml(reason)}</span>
+      <span style="font-weight:600;color:${pnlPositive ? 'var(--green)' : 'var(--red)'}">${pnl || '\u2014'}</span>
+      <span class="detail-reason" title="${escHtml(reason)}">${escHtml(reason)}</span>
     </div>`;
   });
 

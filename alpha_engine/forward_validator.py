@@ -660,6 +660,19 @@ def run_generation():
         s = p.get("strategy", "")
         active_symbols_by_strategy.setdefault(s, set()).add(p["symbol"])
 
+    # BUGFIX: Also track recently closed picks from TODAY to prevent
+    # re-opening the same trade within hours when TP hits quickly.
+    # Without this, a pick that closes at 09:30 gets re-opened at 10:00.
+    today_str = _now_date()
+    closed = load_closed_picks()
+    closed_today_by_strategy: dict[str, set] = {}
+    for p in closed:
+        close_date = (p.get("closed_at") or p.get("created_at") or "")[:10]
+        entry_date = (p.get("entry_date") or "")[:10]
+        if close_date == today_str or entry_date == today_str:
+            s = p.get("strategy", "")
+            closed_today_by_strategy.setdefault(s, set()).add(p["symbol"])
+
     # Fetch data
     all_syms = list(ALL_SYMBOLS.keys())
     data = fetch_market_data(all_syms)
@@ -689,6 +702,9 @@ def run_generation():
         if len(existing) >= MAX_PICKS_PER_STRATEGY:
             continue
         if signal["symbol"] in existing:
+            continue
+        # BUGFIX: Don't re-open a pick that already closed today
+        if signal["symbol"] in closed_today_by_strategy.get(strategy, set()):
             continue
 
         pick = {
