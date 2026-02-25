@@ -253,7 +253,7 @@ const SYSTEMS = [
   {
     id: 'alpha_engine', name: 'ML: Alpha Engine', badge: 'retrain', scanInterval: 30,
     methodology: '100 strategies (75 crypto + 11 forex + 14 equity). Connors RSI-2, VIX Spike, MVRV, M2 liquidity, on-chain analytics.',
-    statusNote: {type:'warning', text:'28.6% WR on 70 closed trades. Currently in retraining phase — strategy weights being recalibrated based on forward-test results. Backtested strategies (RSI-2 75% WR, VIX 72% WR) haven\'t translated to live yet. Kept active to continue collecting forward data for model improvement.'},
+    statusNote: {type:'warning', text:'<b>NET -$4,192</b> across 129 closed picks (36.4% WR). However <b>15 strategies ARE profitable</b> (+$5,627 combined, 75.5% WR).<br><br><b style="color:#22c55e">✓ TOP 5 WINNERS:</b> autocorrelation_exploiter (83% WR, +$1,459) · hurst_regime_adaptive (83% WR, +$963) · volume_profile_value_area (80% WR, +$887) · multi_sigma_reversal (100% WR, +$656) · adaptive_vr_confluence (67% WR, +$436)<br><br><b style="color:#ef4444">✗ RECOMMEND DISABLE:</b> double_top_bottom_detector (-$1,134) · fourier_cycle_detector (-$935) · m2_liquidity_lag (-$879) · price_touch_recurrence (-$874) · smart_money_fvg (-$744)<br><br><a href="'+PAGES+'alpha/" style="color:#60a5fa">→ Full strategy P&L breakdown with filters</a>'},
     activePath: BASE+'alpha_engine/data/active_picks.json', closedPath: BASE+'alpha_engine/data/closed_picks.json',
     dashboard: PAGES+'alpha/',
     extra: [{label:'Premium',url:PAGES+'alpha/premium.html'}]

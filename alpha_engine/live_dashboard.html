@@ -1126,8 +1126,8 @@
   }
   .detail-pick-row {
     display: grid;
-    grid-template-columns: 150px 150px 85px 50px 55px 80px minmax(0, 1fr);
-    gap: 4px 8px;
+    grid-template-columns: 140px 140px 75px 45px 50px 75px 75px 80px 80px minmax(0, 1fr);
+    gap: 4px 6px;
     padding: 6px 0;
     border-bottom: 1px solid rgba(42, 42, 74, 0.3);
     font-family: var(--mono);
@@ -1145,6 +1145,7 @@
   .detail-pick-row .detail-result.win { color: var(--green); }
   .detail-pick-row .detail-result.loss { color: var(--red); }
   .detail-pick-row .detail-result.open { color: var(--yellow); }
+  .detail-pick-row .detail-price { color: var(--text-muted); white-space: nowrap; }
   .detail-pick-row .detail-reason {
     color: var(--text-dim);
     font-family: var(--sans);
@@ -1168,8 +1169,8 @@
   }
   .detail-header-row {
     display: grid;
-    grid-template-columns: 150px 150px 85px 50px 55px 80px minmax(0, 1fr);
-    gap: 4px 8px;
+    grid-template-columns: 140px 140px 75px 45px 50px 75px 75px 80px 80px minmax(0, 1fr);
+    gap: 4px 6px;
     padding: 4px 0 6px;
     font-family: var(--mono);
     font-size: 9px;
@@ -1180,16 +1181,25 @@
     margin-bottom: 4px;
   }
 
-  @media (max-width: 900px) {
+  @media (max-width: 1100px) {
     .detail-pick-row, .detail-header-row {
-      grid-template-columns: 120px 120px 75px 45px 50px 70px minmax(0, 1fr);
+      grid-template-columns: 120px 120px 65px 42px 48px 70px 70px 70px 70px minmax(0, 1fr);
       font-size: 10px;
     }
   }
+  @media (max-width: 900px) {
+    .detail-pick-row, .detail-header-row {
+      grid-template-columns: 110px 110px 60px 42px 48px 65px 65px 1fr;
+      font-size: 10px;
+    }
+    .detail-pick-row .detail-price { display: none; }
+    .detail-pick-row .detail-reason { display: none; }
+  }
   @media (max-width: 640px) {
     .detail-pick-row, .detail-header-row {
-      grid-template-columns: 100px 80px 55px 45px 50px 1fr;
+      grid-template-columns: 95px 75px 55px 42px 48px 1fr;
     }
+    .detail-pick-row .detail-price { display: none; }
     .detail-pick-row .detail-reason { display: none; }
   }
 
@@ -1296,6 +1306,16 @@
   <div class="chart-card fade-in">
     <div class="chart-title">P&amp;L per Strategy (Forward-Tracked) · $2,000 per pick allocation</div>
     <div id="chart-net-summary" style="font-family:var(--mono);font-size:12px;padding:6px 12px;margin-bottom:8px;border-radius:6px;background:rgba(148,163,184,0.08);display:none"></div>
+    <div id="chart-filter-bar" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 0 10px;font-size:11px;">
+      <span style="color:var(--text-muted);font-size:10px;text-transform:uppercase;letter-spacing:1px;margin-right:4px;">Show:</span>
+      <button class="filter-pill active" data-chart-filter="all">All</button>
+      <button class="filter-pill" data-chart-filter="top5">Top 5</button>
+      <button class="filter-pill" data-chart-filter="top10">Top 10</button>
+      <button class="filter-pill" data-chart-filter="positive">Positive P&amp;L</button>
+      <button class="filter-pill" data-chart-filter="negative">Negative P&amp;L</button>
+      <span style="color:var(--text-muted);font-size:10px;margin-left:8px;">|</span>
+      <input type="text" id="chart-strategy-search" placeholder="Search strategy..." style="background:var(--card-bg);border:1px solid var(--border);border-radius:12px;padding:4px 10px;color:var(--text);font-size:11px;font-family:var(--mono);width:160px;outline:none;" />
+    </div>
     <div class="chart-wrap" id="chart-container">
       <div class="status-box loading">Loading chart data...</div>
     </div>
@@ -2084,34 +2104,57 @@ function renderHero() {
 function pad(n) { return String(n).padStart(2, '0'); }
 
 // ── CHART (P&L per strategy bar chart) ───────────────────────────────────────
+// Chart filter state
+let chartFilterMode = 'all';
+let chartSearchTerm = '';
+
 function renderChart() {
   const container = document.getElementById('chart-container');
   const badge = document.getElementById('chart-checks-badge');
   const netSummary = document.getElementById('chart-net-summary');
 
-  const entries = filterStrategyPerf(
+  // Get ALL entries first (for net summary)
+  const allEntries = filterStrategyPerf(
     Object.entries(strategyPerf)
       .filter(([name]) => !KILLED_STRATEGIES.has(name))
       .filter(([, s]) => (s.closed_picks || 0) > 0)
   ).sort((a, b) => (b[1].total_pnl_dollar || 0) - (a[1].total_pnl_dollar || 0));
 
+  // Apply chart-specific filters
+  let entries = allEntries;
+  if (chartSearchTerm) {
+    const q = chartSearchTerm.toLowerCase();
+    entries = entries.filter(([name]) => name.toLowerCase().includes(q));
+  }
+  if (chartFilterMode === 'top5') entries = entries.slice(0, 5);
+  else if (chartFilterMode === 'top10') entries = entries.slice(0, 10);
+  else if (chartFilterMode === 'positive') entries = entries.filter(([,s]) => (s.total_pnl_dollar || 0) > 0);
+  else if (chartFilterMode === 'negative') entries = entries.filter(([,s]) => (s.total_pnl_dollar || 0) < 0);
+
   badge.textContent = entries.length + ' strategies';
 
-  if (entries.length === 0) {
+  if (allEntries.length === 0) {
     container.innerHTML = '<div class="status-box">No closed trade data yet</div>';
     if (netSummary) netSummary.style.display = 'none';
     return;
   }
 
-  // Net summary — show the REAL picture
-  const totalPnl = entries.reduce((sum, [,s]) => sum + (s.total_pnl_dollar || 0), 0);
-  const totalWins = entries.reduce((sum, [,s]) => sum + (s.wins || 0), 0);
-  const totalLosses = entries.reduce((sum, [,s]) => sum + (s.losses || 0), 0);
-  const totalClosed = entries.reduce((sum, [,s]) => sum + (s.closed_picks || 0), 0);
-  const profitableStrats = entries.filter(([,s]) => (s.total_pnl_dollar || 0) > 0).length;
-  const losingStrats = entries.filter(([,s]) => (s.total_pnl_dollar || 0) < 0).length;
+  // Net summary — ALWAYS from the FILTERED view so user sees impact of filter
+  const showEntries = entries.length > 0 ? entries : allEntries;
+  const totalPnl = showEntries.reduce((sum, [,s]) => sum + (s.total_pnl_dollar || 0), 0);
+  const totalWins = showEntries.reduce((sum, [,s]) => sum + (s.wins || 0), 0);
+  const totalLosses = showEntries.reduce((sum, [,s]) => sum + (s.losses || 0), 0);
+  const totalClosed = showEntries.reduce((sum, [,s]) => sum + (s.closed_picks || 0), 0);
+  const profitableStrats = showEntries.filter(([,s]) => (s.total_pnl_dollar || 0) > 0).length;
+  const losingStrats = showEntries.filter(([,s]) => (s.total_pnl_dollar || 0) < 0).length;
   const overallWR = totalClosed > 0 ? (totalWins / totalClosed * 100).toFixed(1) : '0';
   const netColor = totalPnl >= 0 ? 'var(--green)' : 'var(--red)';
+
+  // Also compute full-system totals for context when filtered
+  const fullPnl = allEntries.reduce((sum, [,s]) => sum + (s.total_pnl_dollar || 0), 0);
+  const filterNote = (chartFilterMode !== 'all' || chartSearchTerm)
+    ? ` &nbsp;<span style="color:var(--text-dim);font-size:10px">(all strategies: ${formatPnl(fullPnl)})</span>`
+    : '';
 
   if (netSummary) {
     netSummary.style.display = 'block';
@@ -2119,10 +2162,16 @@ function renderChart() {
       + `${totalWins}W / ${totalLosses}L (${overallWR}% WR) &nbsp;|&nbsp; `
       + `${totalClosed} closed picks &nbsp;|&nbsp; `
       + `<span style="color:var(--green)">${profitableStrats} profitable</span> / `
-      + `<span style="color:var(--red)">${losingStrats} losing</span> strategies`;
+      + `<span style="color:var(--red)">${losingStrats} losing</span> strategies`
+      + filterNote;
   }
 
-  // Horizontal bar chart — now with W/L and avg/min/max P&L
+  if (entries.length === 0) {
+    container.innerHTML = '<div class="status-box" style="color:var(--text-muted)">No strategies match this filter</div>';
+    return;
+  }
+
+  // Horizontal bar chart with W/L and avg P&L
   const maxPnl = Math.max(...entries.map(([,s]) => Math.abs(s.total_pnl_dollar || 0)), 1);
   const W = 900, barH = 28, gap = 4;
   const H = (barH + gap) * entries.length + 20;
@@ -2142,39 +2191,44 @@ function renderChart() {
     const avgPnl = s.avg_pnl_pct !== undefined ? (s.avg_pnl_pct * 100).toFixed(1) + '%' : '?';
     const label = name.replace(/_/g, ' ');
 
-    // Compute min/max P&L from by_symbol data
+    // Min/max from by_symbol
     let minPnl = 0, maxPnlPct = 0;
     if (s.by_symbol) {
       const symPnls = Object.values(s.by_symbol).map(v => v.total_pnl || 0);
-      if (symPnls.length) {
-        minPnl = Math.min(...symPnls);
-        maxPnlPct = Math.max(...symPnls);
-      }
+      if (symPnls.length) { minPnl = Math.min(...symPnls); maxPnlPct = Math.max(...symPnls); }
     }
 
-    // Strategy name on left
     bars += `<text x="${padL - 8}" y="${y + barH/2 + 4}" class="chart-axis-label" text-anchor="end" style="font-size:10px">${escHtml(label)}</text>`;
-
-    // Bar with tooltip
     const tooltip = `${name}: ${formatPnl(pnl)} | ${wins}W/${losses}L (${wr}) | Avg: ${avgPnl} | Min: ${(minPnl*100).toFixed(1)}% | Max: ${(maxPnlPct*100).toFixed(1)}%`;
     bars += `<rect x="${x}" y="${y}" width="${bW}" height="${barH - 2}" rx="3" fill="${color}" opacity="0.7"><title>${tooltip}</title></rect>`;
-
-    // P&L value right of bar
     const pnlX = pnl >= 0 ? padL + bW + 6 : padL - bW - 6;
-    const pnlAnchor = pnl >= 0 ? 'start' : 'end';
-    bars += `<text x="${pnlX}" y="${y + barH/2 + 4}" class="chart-axis-label" text-anchor="${pnlAnchor}" style="font-size:10px;fill:${color}">${formatPnl(pnl)}</text>`;
-
-    // Stats annotation on far right: W/L | Avg P&L
-    const statsX = W - 8;
-    const dimColor = 'rgba(148,163,184,0.7)';
-    bars += `<text x="${statsX}" y="${y + barH/2 + 4}" class="chart-axis-label" text-anchor="end" style="font-size:9px;fill:${dimColor}">${wins}W/${losses}L (${wr}) avg:${avgPnl}</text>`;
+    bars += `<text x="${pnlX}" y="${y + barH/2 + 4}" class="chart-axis-label" text-anchor="${pnl >= 0 ? 'start' : 'end'}" style="font-size:10px;fill:${color}">${formatPnl(pnl)}</text>`;
+    bars += `<text x="${W - 8}" y="${y + barH/2 + 4}" class="chart-axis-label" text-anchor="end" style="font-size:9px;fill:rgba(148,163,184,0.7)">${wins}W/${losses}L (${wr}) avg:${avgPnl}</text>`;
   });
 
-  // Zero line
   bars += `<line x1="${padL}" x2="${padL}" y1="0" y2="${H}" stroke="rgba(148,163,184,0.3)" stroke-width="1" stroke-dasharray="4 4"/>`;
-
   container.innerHTML = `<svg class="pnl-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${bars}</svg>`;
 }
+
+// Chart filter event listeners
+document.addEventListener('click', e => {
+  const btn = e.target.closest('[data-chart-filter]');
+  if (!btn) return;
+  chartFilterMode = btn.dataset.chartFilter;
+  document.querySelectorAll('[data-chart-filter]').forEach(b => b.classList.remove('active', 'active-green', 'active-red'));
+  btn.classList.add(chartFilterMode === 'positive' ? 'active-green' : chartFilterMode === 'negative' ? 'active-red' : 'active');
+  renderChart();
+});
+document.addEventListener('DOMContentLoaded', () => {
+  const searchInput = document.getElementById('chart-strategy-search');
+  if (searchInput) {
+    let debounce;
+    searchInput.addEventListener('input', () => {
+      clearTimeout(debounce);
+      debounce = setTimeout(() => { chartSearchTerm = searchInput.value.trim(); renderChart(); }, 200);
+    });
+  }
+});
 
 // ── LEADERBOARD (from strategy_performance.json) ─────────────────────────────
 function renderLeaderboard() {
@@ -2284,8 +2338,32 @@ function toggleStrategyDetail(stratName, detailId, row) {
     return;
   }
 
+  // Strategy summary stats
+  const closedStratPicks = stratPicks.filter(p => p.status !== 'OPEN' && p.status !== 'active');
+  const openStratPicks = stratPicks.filter(p => p.status === 'OPEN' || p.status === 'active');
+  const stratWins = closedStratPicks.filter(p => p.status === 'WON' || p.status === 'WIN').length;
+  const stratLosses = closedStratPicks.filter(p => p.status === 'LOST' || p.status === 'LOSS').length;
+  const stratWR = closedStratPicks.length > 0 ? (stratWins / closedStratPicks.length * 100).toFixed(1) : 'N/A';
+  const pnlVals = closedStratPicks.map(p => {
+    const raw = p.pnl_pct || 0;
+    return Math.abs(raw) < 1 ? raw * 100 : raw;
+  }).filter(v => v !== 0);
+  const avgPnl = pnlVals.length > 0 ? (pnlVals.reduce((a,b) => a+b, 0) / pnlVals.length).toFixed(2) : 'N/A';
+  const minPnl = pnlVals.length > 0 ? Math.min(...pnlVals).toFixed(2) : 'N/A';
+  const maxPnl = pnlVals.length > 0 ? Math.max(...pnlVals).toFixed(2) : 'N/A';
+  const totalRealPnl = pnlVals.reduce((a,b) => a+b, 0).toFixed(2);
+
   let html = `<div class="detail-heading">Pick History \u2014 ${escHtml(stratName)} (${stratPicks.length} picks)</div>`;
-  html += '<div class="detail-header-row"><span>Opened EST</span><span>Closed EST</span><span>Symbol</span><span>Dir</span><span>Result</span><span>PnL</span><span>Reason</span></div>';
+  html += `<div style="font-family:var(--mono);font-size:11px;padding:4px 0 10px;color:var(--text-dim);display:flex;flex-wrap:wrap;gap:6px 16px;">`;
+  html += `<span>${stratWins}W / ${stratLosses}L <span style="color:var(--text)">(${stratWR}% WR)</span></span>`;
+  html += `<span>Avg: <span style="color:${parseFloat(avgPnl) >= 0 ? 'var(--green)' : 'var(--red)'}">${avgPnl}%</span></span>`;
+  html += `<span>Min: <span style="color:var(--red)">${minPnl}%</span></span>`;
+  html += `<span>Max: <span style="color:var(--green)">${maxPnl}%</span></span>`;
+  html += `<span>Total realized: <span style="color:${parseFloat(totalRealPnl) >= 0 ? 'var(--green)' : 'var(--red)'}">${totalRealPnl}%</span></span>`;
+  html += `<span>${openStratPicks.length} active</span>`;
+  html += `</div>`;
+
+  html += '<div class="detail-header-row"><span>Opened EST</span><span>Closed EST</span><span>Symbol</span><span>Dir</span><span>Result</span><span>Entry $</span><span>Close $</span><span>Realized</span><span>Unrealized</span><span>Reason</span></div>';
 
   stratPicks.forEach(p => {
     const openTs = formatDateEST(p.created_at || p.entry_date);
@@ -2297,32 +2375,42 @@ function toggleStrategyDetail(stratName, detailId, row) {
     const dirLabel = dir === 'BUY' ? 'LONG' : 'SHORT';
 
     let result, resultCls;
-    if (isOpen) {
-      result = 'OPEN';
-      resultCls = 'open';
-    } else if (p.status === 'WON') {
-      result = 'WON';
-      resultCls = 'win';
-    } else if (p.status === 'LOST') {
-      result = 'LOST';
-      resultCls = 'loss';
-    } else {
-      result = (p.result || p.status || 'closed').toUpperCase();
-      resultCls = result === 'WIN' || result === 'WON' ? 'win' : result === 'LOSS' || result === 'LOST' ? 'loss' : '';
-    }
+    if (isOpen) { result = 'OPEN'; resultCls = 'open'; }
+    else if (p.status === 'WON') { result = 'WON'; resultCls = 'win'; }
+    else if (p.status === 'LOST') { result = 'LOST'; resultCls = 'loss'; }
+    else { result = (p.result || p.status || 'closed').toUpperCase(); resultCls = result === 'WIN' || result === 'WON' ? 'win' : result === 'LOSS' || result === 'LOST' ? 'loss' : ''; }
 
-    let pnl = '';
-    if (typeof p.pnl_pct === 'number') {
+    // Entry and close prices
+    const entryPrice = p.entry_price || p.price || 0;
+    const closePrice = p.close_price || p.exit_price || 0;
+    const fmtPrice = (v) => {
+      if (!v) return '\u2014';
+      if (v >= 1000) return '$' + v.toFixed(0);
+      if (v >= 1) return '$' + v.toFixed(2);
+      if (v >= 0.01) return '$' + v.toFixed(4);
+      return '$' + v.toFixed(6);
+    };
+
+    // Realized P&L (closed picks)
+    let realizedPnl = '\u2014';
+    let realizedColor = 'var(--text-dim)';
+    if (!isOpen && typeof p.pnl_pct === 'number') {
       const raw = p.pnl_pct;
       const pct = Math.abs(raw) < 1 ? (raw * 100).toFixed(2) : Number(raw).toFixed(2);
-      pnl = (raw >= 0 ? '+' : '') + pct + '%';
-    } else if (typeof p.unrealized_pnl_pct === 'number') {
-      const raw = p.unrealized_pnl_pct;
-      const pct = Math.abs(raw) < 1 ? (raw * 100).toFixed(2) : Number(raw).toFixed(2);
-      pnl = (raw >= 0 ? '+' : '') + pct + '% (live)';
+      realizedPnl = (parseFloat(pct) >= 0 ? '+' : '') + pct + '%';
+      realizedColor = parseFloat(pct) >= 0 ? 'var(--green)' : 'var(--red)';
     }
 
-    const pnlPositive = (p.pnl_pct || 0) >= 0 && (p.unrealized_pnl_pct || 0) >= 0;
+    // Unrealized P&L (active picks)
+    let unrealizedPnl = '\u2014';
+    let unrealizedColor = 'var(--text-dim)';
+    if (isOpen && typeof p.unrealized_pnl_pct === 'number') {
+      const raw = p.unrealized_pnl_pct;
+      const pct = Math.abs(raw) < 1 ? (raw * 100).toFixed(2) : Number(raw).toFixed(2);
+      unrealizedPnl = (parseFloat(pct) >= 0 ? '+' : '') + pct + '%';
+      unrealizedColor = parseFloat(pct) >= 0 ? 'var(--green)' : 'var(--red)';
+    }
+
     const reason = p.reason || p.exit_reason || '';
 
     html += `<div class="detail-pick-row">
@@ -2331,7 +2419,10 @@ function toggleStrategyDetail(stratName, detailId, row) {
       <span class="detail-symbol">${escHtml(sym)}</span>
       <span class="detail-dir ${dirCls}">${dirLabel}</span>
       <span class="detail-result ${resultCls}">${result}</span>
-      <span style="font-weight:600;color:${pnlPositive ? 'var(--green)' : 'var(--red)'}">${pnl || '\u2014'}</span>
+      <span class="detail-price">${fmtPrice(entryPrice)}</span>
+      <span class="detail-price">${isOpen ? '\u2014' : fmtPrice(closePrice)}</span>
+      <span style="font-weight:600;color:${realizedColor}">${realizedPnl}</span>
+      <span style="font-weight:600;color:${unrealizedColor}">${unrealizedPnl}</span>
       <span class="detail-reason" title="${escHtml(reason)}">${escHtml(reason)}</span>
     </div>`;
   });
