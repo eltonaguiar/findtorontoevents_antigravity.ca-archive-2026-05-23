@@ -377,14 +377,40 @@ def run_scan():
         for p in newly_closed:
             send_pick_exit(p)
 
-    # ── 11. FreshPicks channel (new picks only) ──
+    # ── 11. FreshPicks channel (new picks only, with performance stats) ──
     if new_picks:
         try:
             from cross_aggregation.freshpicks_notify import send_fresh_picks_batch
+            # Build stats from closed/active picks
+            m2_stats = {"total": 0, "active": len(active_picks), "wins": 0, "losses": 0,
+                        "win_rate": 0, "realized_pnl_pct": 0, "unrealized_pnl_pct": 0,
+                        "recent_closed": []}
+            try:
+                import pathlib as _pl
+                _cp = json.loads((_pl.Path(__file__).parent / "data" / "closed_picks.json").read_text())
+                m2_stats["total"] = len(_cp)
+                m2_stats["wins"] = sum(1 for c in _cp if c.get("status") == "WIN")
+                m2_stats["losses"] = sum(1 for c in _cp if c.get("status") == "LOSS")
+                m2_stats["win_rate"] = m2_stats["wins"] / len(_cp) * 100 if _cp else 0
+                m2_stats["realized_pnl_pct"] = sum(c.get("realized_pnl_pct", 0) for c in _cp)
+                for c in _cp[-5:]:
+                    m2_stats["recent_closed"].append({
+                        "symbol": c.get("symbol", "?"),
+                        "pnl_pct": c.get("realized_pnl_pct", 0) / 100,
+                        "status": "WON" if c.get("status") == "WIN" else "LOST",
+                        "strategy": c.get("strategy", ""),
+                    })
+            except Exception:
+                pass
+            if active_picks:
+                m2_stats["unrealized_pnl_pct"] = sum(
+                    p.get("unrealized_pnl_pct", 0) for p in active_picks
+                ) / len(active_picks)
             send_fresh_picks_batch(
                 system=f"Mercury 2 v{VERSION}",
                 picks=new_picks,
                 dashboard_url="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/mercury2/",
+                stats=m2_stats,
             )
         except Exception as e:
             log.warning(f"FreshPicks notify failed: {e}")

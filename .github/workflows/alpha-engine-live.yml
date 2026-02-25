@@ -129,6 +129,7 @@ jobs:
           from cross_aggregation.freshpicks_notify import send_fresh_pick
 
           picks_path = 'alpha_engine/data/active_picks.json'
+          closed_path = 'alpha_engine/data/closed_picks.json'
           sent_path = 'alpha_engine/data/freshpicks_sent.json'
 
           if not os.path.exists(picks_path):
@@ -139,6 +140,31 @@ jobs:
           if not picks:
               print('No active picks')
               exit(0)
+
+          # Build performance stats
+          stats = {'total': 0, 'active': len(picks), 'wins': 0, 'losses': 0,
+                   'win_rate': 0, 'realized_pnl_pct': 0, 'unrealized_pnl_pct': 0,
+                   'recent_closed': []}
+          try:
+              closed = json.load(open(closed_path))
+              wins = [c for c in closed if c.get('status') == 'WON']
+              losses = [c for c in closed if c.get('status') == 'LOST']
+              stats['total'] = len(closed)
+              stats['wins'] = len(wins)
+              stats['losses'] = len(losses)
+              stats['win_rate'] = len(wins) / len(closed) * 100 if closed else 0
+              stats['realized_pnl_pct'] = sum(c.get('pnl_pct', 0) * 100 for c in closed)
+              # Last 5 closed
+              for c in closed[-5:]:
+                  stats['recent_closed'].append({
+                      'symbol': c.get('symbol', '?'),
+                      'pnl_pct': c.get('pnl_pct', 0),
+                      'status': c.get('status', '?'),
+                      'strategy': c.get('strategy', ''),
+                  })
+          except: pass
+          # Unrealized from active
+          stats['unrealized_pnl_pct'] = sum(p.get('unrealized_pnl_pct', 0) * 100 for p in picks) / max(len(picks), 1)
 
           # Load previously sent to avoid duplicates (track by pick id)
           sent_ids = set()
@@ -165,7 +191,7 @@ jobs:
                   'strategy': p.get('strategy', 'unknown'),
                   'reason': p.get('reason', '')[:200],
               }
-              if send_fresh_pick('Alpha Engine', fp, dashboard):
+              if send_fresh_pick('Alpha Engine', fp, dashboard, stats=stats):
                   sent += 1
 
           # Save sent pick IDs (keep last 500 to prevent unbounded growth)

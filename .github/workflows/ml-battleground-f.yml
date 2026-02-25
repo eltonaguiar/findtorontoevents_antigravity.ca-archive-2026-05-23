@@ -163,17 +163,33 @@ jobs:
                   conf_str = f'{conf*100:.0f}%' if conf <= 1 else f'{conf:.0f}%'
                   dir_emoji = '\U0001f7e2' if direction == 'LONG' else '\U0001f534'
                   fp_color = 0x22C55E if direction == 'LONG' else 0xEF4444
-                  fp_embed = {
-                      'title': f'{dir_emoji} {direction}: {sym}',
-                      'color': fp_color,
-                      'fields': [
+                  # Performance stats
+                  trust = '\u2705 Strong' if wr >= 70 else ('\U0001f7e1 Moderate' if wr >= 50 else ('\U0001f534 Weak' if total >= 5 else '\u26a0\ufe0f Early'))
+                  unrealized_avg = sum(a.get('unrealized_pnl_pct', 0) for a in active) / max(len(active), 1)
+                  stats_text = f'**{trust}** | WR: **{wr:.1f}%** ({wins}W/{total-wins}L) | {total} total picks\nRealized P/L: **{pnl:+.2f}%** | Unrealized: **{unrealized_avg:+.2f}%** | {len(active)} active'
+                  # Last 5 closed
+                  recent_lines = []
+                  for rc in closed[-5:]:
+                      rc_pnl = rc.get('realized_pnl_pct', 0)
+                      rc_icon = '\u2705' if rc.get('exit_reason') == 'TP_HIT' else '\u274c'
+                      recent_lines.append(f'{rc_icon} `{rc.get("symbol","?"):12s}` {rc_pnl:+.2f}% [{rc.get("strategy_name", rc.get("strategy",""))}]')
+
+                  fp_fields = [
                           {'name': 'Entry', 'value': f'${entry:,.2f}', 'inline': True},
                           {'name': f'Target (+{tp_pct:.1f}%)', 'value': f'${tp:,.2f}', 'inline': True},
                           {'name': f'Stop (-{sl_pct:.1f}%)', 'value': f'${sl:,.2f}', 'inline': True},
                           {'name': 'Confidence', 'value': conf_str, 'inline': True},
                           {'name': 'Strategy', 'value': strategy, 'inline': True},
                           {'name': 'System', 'value': 'Claws of Doom v3', 'inline': True},
-                      ],
+                          {'name': '\U0001f4ca System Performance', 'value': stats_text, 'inline': False},
+                  ]
+                  if recent_lines:
+                      fp_fields.append({'name': '\U0001f4cb Last 5 Closed Picks', 'value': '\n'.join(recent_lines), 'inline': False})
+
+                  fp_embed = {
+                      'title': f'{dir_emoji} {direction}: {sym}',
+                      'color': fp_color,
+                      'fields': fp_fields,
                       'description': f'{reason[:200]}\n[View Dashboard](https://eltonaguiar.github.io/CLAWSOFDOOM/)',
                       'footer': {'text': f'Claws of Doom (System F) | {now_est}'},
                       'timestamp': datetime.now(timezone.utc).isoformat(),

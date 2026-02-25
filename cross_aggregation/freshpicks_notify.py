@@ -1,24 +1,21 @@
 # -*- coding: utf-8 -*-
 """
-FreshPicks Discord Notifications — New Picks Only
-==================================================
-Sends ONLY new buy/sell signals to the dedicated #fresh-picks channel.
-No status updates, no system health — just actionable picks.
+FreshPicks Discord Notifications — New Picks with System Performance
+=====================================================================
+Sends new buy/sell signals to the dedicated #fresh-picks channel.
+Each pick includes entry/TP/SL, confidence, strategy, AND system
+performance stats so users can evaluate trustworthiness.
 
-Each pick includes:
-  - Symbol, direction (LONG/SHORT), strategy name
-  - Entry price, TP, SL, confidence
-  - Date/time in EST timezone
-  - Dashboard link for the originating system
-
-Uses DISCORD_FRESHPICKS_WEBHOOK from environment.
+Uses DISCORD_WEBHOOK_FRESHPICKS from environment.
 
 Usage:
     from cross_aggregation.freshpicks_notify import send_fresh_pick, send_fresh_picks_batch
-    send_fresh_pick(system="Mercury 2", pick={...}, dashboard_url="https://...")
-
-    # Or standalone:
-    python -m cross_aggregation.freshpicks_notify
+    send_fresh_pick(
+        system="Mercury 2",
+        pick={...},
+        dashboard_url="https://...",
+        stats={"total": 16, "active": 2, "wins": 15, "losses": 1, ...},
+    )
 """
 
 import json
@@ -61,14 +58,77 @@ def _post(payload: dict) -> bool:
         return False
 
 
+def _format_stats_block(stats: Dict) -> str:
+    """Format system performance stats as a compact text block."""
+    if not stats:
+        return ""
+
+    total = stats.get("total", 0)
+    active = stats.get("active", 0)
+    wins = stats.get("wins", 0)
+    losses = stats.get("losses", 0)
+    wr = stats.get("win_rate", 0)
+    realized = stats.get("realized_pnl_pct", 0)
+    unrealized = stats.get("unrealized_pnl_pct", 0)
+
+    # Trust indicator based on win rate and sample size
+    if total < 5:
+        trust = "\u26a0\ufe0f Early"
+    elif wr >= 70:
+        trust = "\u2705 Strong"
+    elif wr >= 50:
+        trust = "\U0001f7e1 Moderate"
+    else:
+        trust = "\U0001f534 Weak"
+
+    lines = [
+        f"**{trust}** | WR: **{wr:.1f}%** ({wins}W/{losses}L) | {total} total picks",
+        f"Realized P/L: **{realized:+.2f}%** | Unrealized: **{unrealized:+.2f}%** | {active} active",
+    ]
+    return "\n".join(lines)
+
+
+def _format_recent_closed(recent: List[Dict]) -> str:
+    """Format last N closed picks as a compact list."""
+    if not recent:
+        return ""
+
+    lines = []
+    for p in recent[:5]:
+        sym = p.get("symbol", "?")
+        pnl = p.get("pnl_pct", 0)
+        status = p.get("status", "?")
+        strategy = p.get("strategy", "")
+
+        # Normalize status display
+        if status in ("WON", "WIN", "CLOSED_TP"):
+            icon = "\u2705"
+        elif status in ("LOST", "LOSS", "CLOSED_SL"):
+            icon = "\u274c"
+        else:
+            icon = "\u2796"
+
+        # Format PnL
+        if isinstance(pnl, (int, float)):
+            pnl_str = f"{pnl * 100:+.2f}%" if abs(pnl) < 1 else f"{pnl:+.2f}%"
+        else:
+            pnl_str = str(pnl)
+
+        strat_str = f" [{strategy}]" if strategy else ""
+        lines.append(f"{icon} `{sym:12s}` {pnl_str}{strat_str}")
+
+    return "\n".join(lines)
+
+
 def send_fresh_pick(
     system: str,
     pick: Dict,
     dashboard_url: str = "",
     extra_fields: Optional[List[Dict]] = None,
+    stats: Optional[Dict] = None,
 ) -> bool:
     """
-    Send a single new pick to the #fresh-picks channel.
+    Send a single new pick to the #fresh-picks channel with system performance.
 
     Args:
         system: System name (e.g., "Mercury 2", "Claws of Doom", "KIMI")
@@ -76,6 +136,15 @@ def send_fresh_pick(
               sl_price/stop_loss, confidence, strategy/strategy_name, reason
         dashboard_url: Link to the system's dashboard
         extra_fields: Optional additional embed fields
+        stats: Optional dict with system performance:
+            total: total closed picks
+            active: active picks count
+            wins: win count
+            losses: loss count
+            win_rate: win rate percentage (0-100)
+            realized_pnl_pct: total realized P/L %
+            unrealized_pnl_pct: unrealized P/L on active picks %
+            recent_closed: list of last 5 closed picks [{symbol, pnl_pct, status, strategy}]
     """
     symbol = pick.get("symbol", "???")
     direction = pick.get("direction", pick.get("signal", "LONG")).upper()
@@ -96,7 +165,7 @@ def send_fresh_pick(
     sl_pct = ((1 - sl / entry) * 100) if entry and sl else 0
 
     color = COLORS.get(direction, 0x888888)
-    dir_emoji = "🟢" if direction in ("LONG", "BUY") else "🔴" if direction in ("SHORT", "SELL") else "🟡"
+    dir_emoji = "\U0001f7e2" if direction in ("LONG", "BUY") else "\U0001f534" if direction in ("SHORT", "SELL") else "\U0001f7e1"
 
     fields = [
         {"name": "Entry", "value": f"${entry:,.2f}" if entry >= 1 else f"${entry:.6f}", "inline": True},
@@ -106,6 +175,18 @@ def send_fresh_pick(
         {"name": "Strategy", "value": strategy, "inline": True},
         {"name": "System", "value": system, "inline": True},
     ]
+
+    # Add performance stats
+    if stats:
+        stats_block = _format_stats_block(stats)
+        if stats_block:
+            fields.append({"name": "\U0001f4ca System Performance", "value": stats_block, "inline": False})
+
+        recent = stats.get("recent_closed", [])
+        if recent:
+            recent_block = _format_recent_closed(recent)
+            if recent_block:
+                fields.append({"name": "\U0001f4cb Last 5 Closed Picks", "value": recent_block, "inline": False})
 
     if extra_fields:
         fields.extend(extra_fields)
@@ -130,6 +211,7 @@ def send_fresh_picks_batch(
     system: str,
     picks: List[Dict],
     dashboard_url: str = "",
+    stats: Optional[Dict] = None,
 ) -> int:
     """
     Send multiple picks. Returns count of successfully sent.
@@ -139,7 +221,7 @@ def send_fresh_picks_batch(
         return 0
     sent = 0
     for pick in picks:
-        if send_fresh_pick(system, pick, dashboard_url):
+        if send_fresh_pick(system, pick, dashboard_url, stats=stats):
             sent += 1
     return sent
 

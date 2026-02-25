@@ -137,6 +137,28 @@ jobs:
               print(f'All {len(picks)} KIMI picks already sent')
               exit(0)
 
+          # Build performance stats
+          stats = {'total': 0, 'active': len(picks), 'wins': 0, 'losses': 0,
+                   'win_rate': 0, 'realized_pnl_pct': 0, 'unrealized_pnl_pct': 0,
+                   'recent_closed': []}
+          try:
+              tracking = json.load(open('KIMI_RISEOFTHECLAW/data/signal_tracking.json'))
+              summary = tracking.get('summary', {})
+              stats['total'] = summary.get('total_signals', 0)
+              stats['wins'] = summary.get('wins', 0)
+              stats['losses'] = summary.get('losses', 0)
+              total_resolved = stats['wins'] + stats['losses']
+              stats['win_rate'] = stats['wins'] / total_resolved * 100 if total_resolved else 0
+          except: pass
+          try:
+              for p2 in picks:
+                  entry2 = float(p2.get('entryPrice', p2.get('entry_price', 0)))
+                  current2 = float(p2.get('currentPrice', entry2))
+                  if entry2 > 0:
+                      stats['unrealized_pnl_pct'] += (current2 / entry2 - 1) * 100
+              stats['unrealized_pnl_pct'] /= max(len(picks), 1)
+          except: pass
+
           dashboard = 'https://findtorontoevents.ca/riseoftheclaw.html'
           sent = 0
           for key, p in new_picks:
@@ -150,7 +172,7 @@ jobs:
                   'strategy': p.get('algorithmName', p.get('algorithm', 'unknown')),
                   'reason': p.get('reason', '')[:200],
               }
-              if send_fresh_pick('KIMI Rise of the Claw', fp, dashboard):
+              if send_fresh_pick('KIMI Rise of the Claw', fp, dashboard, stats=stats):
                   sent += 1
 
           all_sent = list(sent_keys | {k for k, _ in new_picks})

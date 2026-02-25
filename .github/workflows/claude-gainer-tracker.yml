@@ -209,6 +209,30 @@ jobs:
               print(f'All {len(active)} picks already sent to FreshPicks')
               exit(0)
 
+          # Build performance stats
+          stats = {'total': 0, 'active': len(active), 'wins': 0, 'losses': 0,
+                   'win_rate': 0, 'realized_pnl_pct': 0, 'unrealized_pnl_pct': 0,
+                   'recent_closed': []}
+          try:
+              perf = json.load(open('claude_gainer_ml/tracker/claude_performance.json'))
+              stats['total'] = perf.get('total_picks', 0)
+              stats['wins'] = perf.get('total_wins', 0)
+              stats['losses'] = perf.get('total_losses', 0)
+              stats['win_rate'] = perf.get('win_rate', 0)
+              stats['realized_pnl_pct'] = perf.get('total_pnl_pct', 0)
+          except: pass
+          try:
+              history = json.load(open('claude_gainer_ml/tracker/claude_pick_history.json'))
+              for h in history[-5:]:
+                  is_win = 'TAKE_PROFIT' in h.get('exit_reason', '')
+                  stats['recent_closed'].append({
+                      'symbol': h.get('symbol', '?'),
+                      'pnl_pct': h.get('pnl_pct', 0) / 100 if abs(h.get('pnl_pct', 0)) > 1 else h.get('pnl_pct', 0),
+                      'status': 'WON' if is_win else 'LOST',
+                      'strategy': 'Gainer ML',
+                  })
+          except: pass
+
           dashboard = 'https://findtorontoevents.ca/updates/antigravity-ml-gainer.html'
           sent = 0
           for p in new_picks:
@@ -223,7 +247,7 @@ jobs:
                   'strategy': f\"Gainer ML ({p.get('confidence','?')})\",
                   'reason': f'Signals: {sigs}',
               }
-              if send_fresh_pick('Claude Gainer ML', fp, dashboard):
+              if send_fresh_pick('Claude Gainer ML', fp, dashboard, stats=stats):
                   sent += 1
 
           # Save sent keys (keep last 500)
