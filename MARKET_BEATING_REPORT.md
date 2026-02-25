@@ -1,13 +1,13 @@
 # 🎯 Market Beating Trading System Report
 
-**Generated:** 2026-02-25T10:55:32.824498
+**Generated:** 2026-02-25T17:12:46.845244
 **Status:** ✅ BEATING MARKET
 
 ---
 
 ## 📊 Overall Performance
-- **Total Signals Tracked:** 33
-- **Signals Validated:** 26
+- **Total Signals Tracked:** 40
+- **Signals Validated:** 29
 - **Overall Accuracy:** 60.0%
 - **Target Accuracy:** 60%
 - **Status:** ✅ ABOVE TARGET
@@ -19,7 +19,7 @@
 | ETH-USD | 100.0% | 2 | ✅ |
 | SOL-USD | 0.0% | 2 | ❌ |
 | ADA-USD | 0.0% | 2 | ❌ |
-| DOT-USD | 0.0% | 5 | ❌ |
+| DOT-USD | 0.0% | 6 | ❌ |
 
 ## 💱 Forex Performance
 | Pair | Accuracy | Signals | Status |
@@ -28,7 +28,7 @@
 | USD-JPY | 100.0% | 2 | ✅ |
 
 ## 🎯 Road to Beating the Market
-- **Signals:** 33/50 (66%)
+- **Signals:** 40/50 (80%)
 - **Accuracy:** 60.0%/60.0%
 
 ### ⏳ Continuing Optimization

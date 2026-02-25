@@ -1,9 +1,9 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-02-25T10:55:32.773177
+**Generated:** 2026-02-25T17:12:46.842635
 
 ## 📊 Overall Accuracy
-- **Total Signals:** 26
+- **Total Signals:** 29
 - **Accuracy:** 60.0%
 - **Target:** 65.0%
 
@@ -14,7 +14,7 @@
 - ✅ **ETH-USD**: 100.0% (2 signals)
 - ❌ **SOL-USD**: 0.0% (2 signals)
 - ❌ **ADA-USD**: 0.0% (2 signals)
-- ❌ **DOT-USD**: 0.0% (5 signals)
+- ❌ **DOT-USD**: 0.0% (6 signals)
 
 ### Forex
 - ❌ **EUR-USD**: 50.0% (2 signals)
@@ -22,9 +22,12 @@
 
 ## 🔧 Recent Tweaks
 
-**2026-02-25T10:55:31**
+**2026-02-25T17:12:45**
 - SYMBOL_DISABLE: DOT-USD
   - Reason: Accuracy 0.0% below minimum 55.0%
+  - Change: enabled → disabled
+- SYMBOL_DISABLE: AVAX-USD
+  - Reason: Accuracy 50.0% below minimum 55.0%
   - Change: enabled → disabled
 
 ---
