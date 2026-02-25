@@ -123,23 +123,24 @@ def scan():
     if fg_persist["persistent"]:
         print(f"  F&G PERSISTENT: {fg_persist['direction']} ({fg_persist['fear_days']}d fear, {fg_persist['greed_days']}d greed)")
 
-    # --- F&G Contrarian Bias (research-backed, enhanced with 3-day persistence) ---
+    # --- F&G Directional Filter (HARD BLOCK — same logic as System A) ---
+    # Extreme fear = SELL only (market crashing), extreme greed = BUY only
     fg_direction = None
     fg_confidence_boost = 0.0
-    if fg_persist["persistent"] and fg_persist["direction"] == "BUY":
+    if fear_greed < 15:
+        fg_direction = "SELL"
+        print(f"  F&G HARD BLOCK: SELL only (F&G={fear_greed} < 15, market crashing — no BUYs)")
+    elif fear_greed > 85:
         fg_direction = "BUY"
-        fg_confidence_boost = 0.10
-        print(f"  F&G PERSISTENT CONTRARIAN bias: BUY only ({fg_persist['fear_days']}d consecutive fear, F&G={fear_greed})")
-    elif fg_persist["persistent"] and fg_persist["direction"] == "SELL":
+        print(f"  F&G HARD BLOCK: BUY only (F&G={fear_greed} > 85, parabolic greed — no SHORTs)")
+    elif fg_persist["persistent"] and fg_persist["direction"] == "SELL" and fear_greed <= 25:
         fg_direction = "SELL"
         fg_confidence_boost = 0.10
-        print(f"  F&G PERSISTENT CONTRARIAN bias: SELL only ({fg_persist['greed_days']}d consecutive greed, F&G={fear_greed})")
-    elif fear_greed <= 15:
+        print(f"  F&G PERSISTENT FEAR: SELL only ({fg_persist['fear_days']}d consecutive fear, F&G={fear_greed})")
+    elif fg_persist["persistent"] and fg_persist["direction"] == "BUY" and fear_greed >= 75:
         fg_direction = "BUY"
-        print(f"  F&G CONTRARIAN bias: BUY only (F&G={fear_greed} <= 15, extreme fear = buy opportunity)")
-    elif fear_greed > 80:
-        fg_direction = "SELL"
-        print(f"  F&G CONTRARIAN bias: SELL only (F&G={fear_greed} > 80, extreme greed = sell opportunity)")
+        fg_confidence_boost = 0.10
+        print(f"  F&G PERSISTENT GREED: BUY only ({fg_persist['greed_days']}d consecutive greed, F&G={fear_greed})")
     else:
         print(f"  F&G: {fear_greed} (no directional filter)")
 
@@ -211,6 +212,7 @@ def scan():
                 pair=pair,
                 interval=interval,
                 min_rr=MIN_RR,
+                fear_greed=fear_greed,
             )
 
             for sig in signals:

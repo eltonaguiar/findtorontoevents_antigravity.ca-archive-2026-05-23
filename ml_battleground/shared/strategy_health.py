@@ -40,14 +40,14 @@ def _save_health_state(state: dict):
         json.dump(state, f, indent=2)
 
 
-def get_disabled_strategies(closed_picks: list, min_trades: int = 5) -> set:
+def get_disabled_strategies(closed_picks: list, min_trades: int = 3) -> set:
     """
     Return set of strategy names that should be disabled.
 
     A strategy is disabled if:
     - It has >= min_trades closed trades AND
     - Win rate < 30% over last 10 trades OR
-    - All last 5 trades are losses OR
+    - All last 3 trades are losses (was 5 — too slow to react) OR
     - Expectancy < -0.5% over last 10 trades
 
     A strategy is re-enabled (probation) if:
@@ -80,7 +80,7 @@ def get_disabled_strategies(closed_picks: list, min_trades: int = 5) -> set:
         wins_10 = sum(1 for p in last_10 if p > 0)
         wr_10 = wins_10 / len(last_10)
         expectancy_10 = sum(last_10) / len(last_10)
-        all_last_5_losses = all(p <= 0 for p in last_5)
+        all_last_3_losses = all(p <= 0 for p in last_3)  # react faster: 3 consecutive losses
 
         should_disable = False
         disable_reason = ""
@@ -88,9 +88,9 @@ def get_disabled_strategies(closed_picks: list, min_trades: int = 5) -> set:
         if wr_10 < 0.30:
             should_disable = True
             disable_reason = f"Win rate {wr_10:.0%} < 30% over last {len(last_10)} trades"
-        elif all_last_5_losses:
+        elif all_last_3_losses:
             should_disable = True
-            disable_reason = f"All last 5 trades are losses"
+            disable_reason = f"All last 3 trades are losses (fast disable)"
         elif expectancy_10 < -0.5:
             should_disable = True
             disable_reason = f"Expectancy {expectancy_10:.2f}% < -0.5% over last {len(last_10)} trades"

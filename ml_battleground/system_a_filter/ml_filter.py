@@ -255,11 +255,19 @@ def _heuristic_score(features: np.ndarray) -> float:
     # S/R levels exist (any strength)
     if sup_strength > 0 or features[3] > 0:
         score += 0.03
-    # F&G directional penalty
+    # F&G awareness (context-dependent, NOT a blanket penalty)
+    # Old bug: penalized BUY -0.15 in extreme fear, contradicting the scanner's
+    # contrarian BUY bias (+0.10). Net effect was random. Now: the scanner handles
+    # directionality (F&G < 15 = BUY only, F&G > 80 = SELL only). The heuristic
+    # should NOT second-guess the scanner's directional filter — just reward
+    # strong conviction and penalize lukewarm signals.
     fg = features[8]  # fear_greed / 100.0
-    if fg < 0.25:
-        score -= 0.15  # Strong penalty for BUY in extreme fear
-    elif fg > 0.85:
-        score -= 0.05  # Mild penalty for extreme greed
+    if fg < 0.15 or fg > 0.85:
+        # Extreme conditions: only high-quality signals should pass (scanner already
+        # filtered direction). Reward strong technical setup, penalize weak ones.
+        if vol_ratio > 1.5 and (rsi_val < 30 or rsi_val > 70):
+            score += 0.08  # Strong reversal setup in extreme conditions
+        elif vol_ratio < 0.8:
+            score -= 0.10  # Weak volume in extreme conditions = noise
 
     return max(0.0, min(1.0, score))

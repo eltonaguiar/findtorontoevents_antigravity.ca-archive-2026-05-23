@@ -87,6 +87,7 @@ def route(
     pair: str,
     interval: str = "1h",
     min_rr: float = 1.2,
+    fear_greed: int = 50,
 ) -> list[dict]:
     """
     Route to appropriate strategies based on detected regime.
@@ -99,6 +100,7 @@ def route(
         pair: trading pair (e.g. "BTCUSDT")
         interval: timeframe string
         min_rr: minimum risk:reward ratio to accept a signal
+        fear_greed: Fear & Greed index (0-100)
 
     Returns:
         list of signal dicts with TP/SL/regime metadata attached
@@ -120,6 +122,14 @@ def route(
     atr_now = float(atr_val.iloc[-1])
     if atr_now <= 0:
         return []
+
+    # CRITICAL FIX: Disable mean-reversion strategies during extreme fear
+    # Ornstein-Uhlenbeck assumes prices revert to mean, but during panic
+    # (F&G < 20) prices are in momentum mode — O-U loses 100% of the time
+    if fear_greed < 20:
+        strategy_names = [s for s in strategy_names if s != "ornstein_uhlenbeck"]
+        if "ornstein_uhlenbeck" in config["strategies"]:
+            print(f"  [Router] DISABLED ornstein_uhlenbeck for {pair} (F&G={fear_greed} < 20, panic mode)")
 
     signals = []
 

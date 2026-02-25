@@ -107,27 +107,36 @@ def scan():
     if fg_persist["persistent"]:
         print(f"  F&G PERSISTENT: {fg_persist['direction']} ({fg_persist['fear_days']}d fear, {fg_persist['greed_days']}d greed)")
 
-    # --- Fear & Greed Contrarian Bias (research-backed) ---
-    # Extreme fear (F&G < 15) = contrarian BUY opportunity (Buffett, Nasdaq backtest 14.6% annual)
-    # Moderate fear (15-25) = allow both directions
-    # Extreme greed (F&G > 80) = contrarian SELL opportunity
-    # Enhanced: 3-day persistence widens thresholds + boosts confidence (R008: Wong)
+    # --- Fear & Greed Directional Filter (HARD BLOCK) ---
+    # CRITICAL FIX: Old contrarian logic said "extreme fear = BUY opportunity" but
+    # that lost money on 8/8 BUY trades during F&G=8. In practice, extreme fear means
+    # the market is crashing and BUYs get stopped out immediately.
+    #
+    # New logic:
+    #   F&G < 15:  SELL ONLY (market is crashing, don't catch falling knives)
+    #   F&G 15-25: Allow both but with caution
+    #   F&G 25-75: No filter (normal conditions)
+    #   F&G 75-85: Allow both but with caution
+    #   F&G > 85:  BUY ONLY (extreme greed = momentum, don't short parabolic moves)
+    #
+    # The contrarian "buy fear, sell greed" thesis is valid for MULTI-WEEK DCA,
+    # not for intraday/4h swing trades with tight stops.
     fg_direction = None
     fg_confidence_boost = 0.0
-    if fg_persist["persistent"] and fg_persist["direction"] == "BUY":
+    if fear_greed < 15:
+        fg_direction = "SELL"
+        print(f"  F&G HARD BLOCK: SELL only (F&G={fear_greed} < 15, market crashing — no BUYs)")
+    elif fear_greed > 85:
         fg_direction = "BUY"
-        fg_confidence_boost = 0.10
-        print(f"  F&G PERSISTENT CONTRARIAN bias: BUY only ({fg_persist['fear_days']}d consecutive fear, F&G={fear_greed})")
-    elif fg_persist["persistent"] and fg_persist["direction"] == "SELL":
+        print(f"  F&G HARD BLOCK: BUY only (F&G={fear_greed} > 85, parabolic greed — no SHORTs)")
+    elif fg_persist["persistent"] and fg_persist["direction"] == "SELL" and fear_greed <= 25:
         fg_direction = "SELL"
         fg_confidence_boost = 0.10
-        print(f"  F&G PERSISTENT CONTRARIAN bias: SELL only ({fg_persist['greed_days']}d consecutive greed, F&G={fear_greed})")
-    elif fear_greed <= 15:
+        print(f"  F&G PERSISTENT FEAR: SELL only ({fg_persist['fear_days']}d consecutive fear, F&G={fear_greed})")
+    elif fg_persist["persistent"] and fg_persist["direction"] == "BUY" and fear_greed >= 75:
         fg_direction = "BUY"
-        print(f"  F&G CONTRARIAN bias: BUY only (F&G={fear_greed} <= 15, extreme fear = buy opportunity)")
-    elif fear_greed > 80:
-        fg_direction = "SELL"
-        print(f"  F&G CONTRARIAN bias: SELL only (F&G={fear_greed} > 80, extreme greed = sell opportunity)")
+        fg_confidence_boost = 0.10
+        print(f"  F&G PERSISTENT GREED: BUY only ({fg_persist['greed_days']}d consecutive greed, F&G={fear_greed})")
     else:
         print(f"  F&G: {fear_greed} (no directional filter)")
 

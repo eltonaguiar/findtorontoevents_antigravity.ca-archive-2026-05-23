@@ -470,6 +470,17 @@ def classify(
         - regime_duration is how many consecutive bars in this regime
     Falls back to rule-based classification when no trained model exists.
     """
+    # HARD OVERRIDE: Extreme F&G = forced regime classification
+    # When F&G < 15, the market IS trending down regardless of what indicators say.
+    # The old classifier returned "range_bound" at 80-99% confidence during F&G=8,
+    # which caused all BUY signals to pass, and they all lost money.
+    if fear_greed < 15:
+        print(f"  [Regime] F&G={fear_greed} < 15: FORCED trending_down (override)")
+        return "trending_down", 0.90, 0
+    if fear_greed > 85:
+        print(f"  [Regime] F&G={fear_greed} > 85: FORCED trending_up (override)")
+        return "trending_up", 0.90, 0
+
     # Try ML model first
     if os.path.exists(MODEL_PATH) and os.path.exists(SCALER_PATH):
         try:

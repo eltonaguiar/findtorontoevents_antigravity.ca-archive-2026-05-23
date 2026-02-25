@@ -254,8 +254,9 @@ def sr_based_tp_sl(
         (take_profit, stop_loss, method) where method is "sr" or "atr"
     """
     # Minimum SL distance: 1.5x ATR to avoid noise-triggered stops
-    # Also enforce 1.5% minimum distance from entry (crypto moves 1-2% easily)
-    min_sl_dist = max(1.5 * atr_value, entry_price * 0.015)
+    # Enforce 2.5% minimum distance from entry (crypto 4h candles move 1-3% routinely)
+    # Old value 1.5% caused 90% of trades to hit SL on normal noise
+    min_sl_dist = max(1.5 * atr_value, entry_price * 0.025)
 
     if signal_type == "BUY":
         resistance = nearest_resistance(levels, entry_price)

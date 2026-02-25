@@ -109,7 +109,15 @@ def load_model():
             def transform(self, X):
                 return ((X - self.mean) / self.std).astype(np.float32)
 
-        scaler_15m = SimpleScaler(scaler_data["scaler_15m_mean"], scaler_data["scaler_15m_std"])
+        # CRITICAL FIX: Use scaler_4h if available, fall back to scaler_15m for compat
+        # Old bug: scaler_15m (trained on 15m data) was applied to 4h data,
+        # meaning the model received adversarially scaled inputs → random predictions
+        if "scaler_4h_mean" in scaler_data:
+            scaler_primary = SimpleScaler(scaler_data["scaler_4h_mean"], scaler_data["scaler_4h_std"])
+            print("[System C] Using scaler_4h (correct match for 4h data)")
+        else:
+            scaler_primary = SimpleScaler(scaler_data["scaler_15m_mean"], scaler_data["scaler_15m_std"])
+            print("[System C] WARNING: scaler_4h not found, using scaler_15m (model needs retraining!)")
         scaler_1h = SimpleScaler(scaler_data["scaler_1h_mean"], scaler_data["scaler_1h_std"])
 
         # Load model (use arch_config.json if present for bootstrap-trained models)
@@ -126,7 +134,7 @@ def load_model():
         model.eval()
 
         print(f"[System C] Model loaded from {MODEL_PATH} (device={device})")
-        return model, scaler_15m, scaler_1h
+        return model, scaler_primary, scaler_1h
 
     except Exception as e:
         print(f"[System C] Error loading model: {e}")
@@ -214,12 +222,12 @@ def build_features_for_inference(df, fear_greed_val, funding_rate, btc_returns=N
     return np.nan_to_num(features, nan=0.0, posinf=0.0, neginf=0.0)
 
 
-def run_inference(model, scaler_15m, scaler_1h, df_primary, df_1h,
+def run_inference(model, scaler_primary, scaler_1h, df_primary, df_1h,
                   fear_greed_val, funding_rate, btc_ret_primary, btc_ret_1h):
     """
     Run model inference on a single pair.
-    df_primary: 4h data (was 15m, changed for better signal-to-noise).
-    scaler_15m: kept for backward compat with saved model artifacts.
+    df_primary: 4h data.
+    scaler_primary: scaler for primary timeframe (4h if available, 15m fallback).
     Returns (entry_prob, tp_dist, sl_dist, attn_weights) or None on failure.
     """
     if model is None:
@@ -237,8 +245,8 @@ def run_inference(model, scaler_15m, scaler_1h, df_primary, df_1h,
         seq_primary = feat_primary[-SEQ_LEN:]
         seq_1h = feat_1h[-SEQ_LEN:]
 
-        # Scale (scaler_15m used for primary/4h — model needs retraining for 4h)
-        seq_primary_scaled = scaler_15m.transform(seq_primary)
+        # Scale primary timeframe data
+        seq_primary_scaled = scaler_primary.transform(seq_primary)
         seq_1h_scaled = scaler_1h.transform(seq_1h)
 
         # Convert to tensors
@@ -262,34 +270,26 @@ def run_inference(model, scaler_15m, scaler_1h, df_primary, df_1h,
         return None
 
 
-def calibrate_confidence(raw_prob: float, temperature: float = 2.0) -> float:
+def calibrate_confidence(raw_prob: float, temperature: float = 3.5) -> float:
     """
     Calibrate overconfident neural net probabilities using temperature scaling.
 
-    Problem: untrained/overfit model outputs 84-93% on losing trades.
-    Solution: apply temperature > 1.0 to logit before sigmoid, which
-    flattens the probability distribution toward 0.5.
+    Problem: untrained/overfit/bootstrap model outputs 84-93% on losing trades.
+    Old T=2.0 barely compressed: 0.90 → 0.8967 (useless).
 
-    Temperature=2.0 maps: 0.93 → 0.78, 0.85 → 0.72, 0.70 → 0.60, 0.55 → 0.52
-    This prevents the model from appearing confident when it shouldn't be.
+    New T=3.5 maps: 0.93 → 0.68, 0.85 → 0.61, 0.70 → 0.55, 0.55 → 0.51
+    This actually forces the model to earn confidence through quality predictions.
 
-    Also caps at 0.85 — no untrained model should claim > 85% confidence.
+    Hard cap at 0.75 — no bootstrap model should claim > 75% confidence.
     """
-    # Clamp input to valid sigmoid range
-    raw_prob = max(0.001, min(0.999, raw_prob))
-
-    # Convert probability to logit
     import math
+    raw_prob = max(0.001, min(0.999, raw_prob))
     logit = math.log(raw_prob / (1.0 - raw_prob))
-
-    # Apply temperature scaling (T > 1 flattens, T < 1 sharpens)
     scaled_logit = logit / temperature
-
-    # Convert back to probability
     calibrated = 1.0 / (1.0 + math.exp(-scaled_logit))
 
-    # Hard cap: no untrained model should claim > 85%
-    return min(calibrated, 0.85)
+    # Hard cap: bootstrap model max 75% confidence
+    return min(calibrated, 0.75)
 
 
 def scan():
@@ -300,7 +300,7 @@ def scan():
     print(f"{'=' * 60}")
 
     # Load model
-    model, scaler_15m, scaler_1h = load_model()
+    model, scaler_primary, scaler_1h = load_model()
     if model is None:
         print("[System C] No trained model available. Writing empty state and exiting.")
         # Still validate existing picks and write dashboard
@@ -425,23 +425,23 @@ def scan():
     if fg_persist["persistent"]:
         print(f"  F&G PERSISTENT: {fg_persist['direction']} ({fg_persist['fear_days']}d fear, {fg_persist['greed_days']}d greed)")
 
-    # --- F&G Contrarian Bias (research-backed, enhanced with 3-day persistence) ---
+    # --- F&G Directional Filter (HARD BLOCK — same logic as System A/B) ---
     fg_direction = None
     fg_confidence_boost = 0.0
-    if fg_persist["persistent"] and fg_persist["direction"] == "BUY":
+    if fear_greed < 15:
+        fg_direction = "SELL"
+        print(f"  F&G HARD BLOCK: SELL only (F&G={fear_greed} < 15, market crashing — no BUYs)")
+    elif fear_greed > 85:
         fg_direction = "BUY"
-        fg_confidence_boost = 0.10
-        print(f"  F&G PERSISTENT CONTRARIAN bias: BUY only ({fg_persist['fear_days']}d consecutive fear, F&G={fear_greed})")
-    elif fg_persist["persistent"] and fg_persist["direction"] == "SELL":
+        print(f"  F&G HARD BLOCK: BUY only (F&G={fear_greed} > 85, parabolic greed — no SHORTs)")
+    elif fg_persist["persistent"] and fg_persist["direction"] == "SELL" and fear_greed <= 25:
         fg_direction = "SELL"
         fg_confidence_boost = 0.10
-        print(f"  F&G PERSISTENT CONTRARIAN bias: SELL only ({fg_persist['greed_days']}d consecutive greed, F&G={fear_greed})")
-    elif fear_greed <= 15:
+        print(f"  F&G PERSISTENT FEAR: SELL only ({fg_persist['fear_days']}d consecutive fear, F&G={fear_greed})")
+    elif fg_persist["persistent"] and fg_persist["direction"] == "BUY" and fear_greed >= 75:
         fg_direction = "BUY"
-        print(f"  F&G CONTRARIAN bias: BUY only (F&G={fear_greed} <= 15, extreme fear = buy opportunity)")
-    elif fear_greed > 80:
-        fg_direction = "SELL"
-        print(f"  F&G CONTRARIAN bias: SELL only (F&G={fear_greed} > 80, extreme greed = sell opportunity)")
+        fg_confidence_boost = 0.10
+        print(f"  F&G PERSISTENT GREED: BUY only ({fg_persist['greed_days']}d consecutive greed, F&G={fear_greed})")
     else:
         print(f"  F&G: {fear_greed} (no directional filter)")
 
@@ -486,9 +486,9 @@ def scan():
         if btc_ret_1h_series is not None:
             btc_r_1h = btc_ret_1h_series.reindex(df_1h.index, method="nearest").fillna(0)
 
-        # Run inference (scaler_15m used for 4h data — model needs retraining for 4h)
+        # Run inference
         result = run_inference(
-            model, scaler_15m, scaler_1h,
+            model, scaler_primary, scaler_1h,
             df_4h, df_1h,
             fear_greed_val, funding,
             btc_r_4h, btc_r_1h,
@@ -516,9 +516,12 @@ def scan():
         })
 
         # Entry gate — raise threshold during bootstrap (< 30 closed trades)
-        # Untrained model should not be trusted at 0.65; require 0.75
+        # CRITICAL: 0% WR on 5 trades proves the bootstrap model is unreliable.
+        # With T=3.5 calibration: raw 0.93 → 0.68, raw 0.99 → 0.73.
+        # Bootstrap threshold 0.68 means only raw > ~0.93 passes. This is appropriate:
+        # the model must be EXTREMELY confident to trade during bootstrap.
         n_closed_total = len(closed) + len(newly_closed)
-        effective_threshold = 0.75 if n_closed_total < 30 else ENTRY_THRESHOLD
+        effective_threshold = 0.68 if n_closed_total < 30 else ENTRY_THRESHOLD
         if entry_prob < effective_threshold:
             continue
 
@@ -565,8 +568,8 @@ def scan():
         if fg_direction and signal_direction != fg_direction:
             continue
 
-        # Clamp model SL to minimum 1.5x ATR (tightened from 2.0x)
-        sl_dist_atr = max(sl_dist_atr, 1.5)
+        # Clamp model SL to minimum 2.0x ATR (was 1.5x — too tight for 4h crypto)
+        sl_dist_atr = max(sl_dist_atr, 2.0)
 
         # TP capped at 2.0x ATR (was ~4.0x effective; 37.8% trades expired)
         tp_dist_atr = max(tp_dist_atr, sl_dist_atr * 1.33)

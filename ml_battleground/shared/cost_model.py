@@ -24,9 +24,13 @@ PAIR_TIER = {
 }
 
 
-def round_trip_cost(pair: str) -> float:
+def round_trip_cost(pair: str, panic: bool = False) -> float:
+    """Round-trip cost. Add 50% slippage surcharge during panic conditions."""
     tier = PAIR_TIER.get(pair, "tier3")
-    return COST_BY_TIER[tier]
+    base = COST_BY_TIER[tier]
+    if panic:
+        base *= 1.5  # Liquidity evaporates in panic → 50% more slippage
+    return base
 
 
 def net_pnl(entry: float, exit_price: float, pair: str, signal_type: str = "BUY") -> float:

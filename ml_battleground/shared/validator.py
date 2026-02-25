@@ -14,8 +14,8 @@ from . import cost_model
 
 
 EST = timezone(timedelta(hours=-5))
-TRAIL_ACTIVATE_PCT = 0.015  # activate trailing after +1.5%
-TRAIL_STOP_PCT = 0.02       # trail 2% from high-water mark
+TRAIL_ACTIVATE_PCT = 0.03   # activate trailing after +3% (was 1.5% — too aggressive, killed winners)
+TRAIL_STOP_PCT = 0.03       # trail 3% from high-water mark (was 2% — crypto needs breathing room)
 MAX_HOLD_HOURS = {
     "15m": 48,    # 2 days for scalp
     "1h": 168,    # 7 days for swing
@@ -100,14 +100,16 @@ def validate_picks(
                     pick["stop_loss"] = sl  # update the pick's SL
                     pick["trailing_active"] = True
 
-        # Check SL using CURRENT price with 0.3% buffer
+        # Check SL using BOTH current price AND intra-candle high/low
+        # Old bug: only checked current price, missing SL hits between validator runs
         SL_BUFFER = 0.003  # 0.3% tolerance
         if signal == "BUY":
-            sl_hit = current <= sl * (1 + SL_BUFFER)
+            sl_hit = current <= sl * (1 + SL_BUFFER) or day_low <= sl
         else:
-            sl_hit = current >= sl * (1 - SL_BUFFER)
+            sl_hit = current >= sl * (1 - SL_BUFFER) or day_high >= sl
         if sl_hit:
-            pick["exit_price"] = current
+            # Use SL price as exit (not current which may have bounced back)
+            pick["exit_price"] = sl if (current > sl if signal == "BUY" else current < sl) else current
             exit_reason = "trailing_stop" if pick.get("trailing_active") else "stop_loss"
             pick["exit_reason"] = exit_reason
             pick["closed_at"] = now.isoformat()
@@ -116,13 +118,14 @@ def validate_picks(
             newly_closed.append(pick)
             continue
 
-        # Check TP using CURRENT price with buffer
+        # Check TP using BOTH current price AND intra-candle high/low
         if signal == "BUY":
-            tp_hit = current >= tp * (1 - SL_BUFFER)
+            tp_hit = current >= tp * (1 - SL_BUFFER) or day_high >= tp
         else:
-            tp_hit = current <= tp * (1 + SL_BUFFER)
+            tp_hit = current <= tp * (1 + SL_BUFFER) or day_low <= tp
         if tp_hit:
-            pick["exit_price"] = current
+            # Use TP price as exit (not current which may have moved past)
+            pick["exit_price"] = tp if (current < tp if signal == "BUY" else current > tp) else current
             pick["exit_reason"] = "take_profit"
             pick["closed_at"] = now.isoformat()
             pick["closed_at_est"] = now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST")
