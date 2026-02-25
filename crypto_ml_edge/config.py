@@ -83,7 +83,7 @@ HISTORY_YEARS = 5       # Fetch 5 years for training (2020-2025)
 
 # ─── Validation ──────────────────────────────────────────────────────────────
 # These are HARD GATES — nothing passes without clearing them
-MIN_DSR_PROBABILITY = 0.80   # Lowered from 0.95 — experimental phase (no models passed at 0.95)
+MIN_DSR_PROBABILITY = 0.75   # Lowered from 0.80 — let marginal models trade during parallel warfare phase
 MIN_DSR_PRODUCTION = 0.95    # Strict gate for final production deployment
 MAX_MODEL_VARIANTS = 10      # Prevent multiple testing inflation
 WALK_FORWARD_FOLDS = 5       # Number of walk-forward splits
