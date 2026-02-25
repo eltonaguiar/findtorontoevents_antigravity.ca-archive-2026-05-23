@@ -1,0 +1,42 @@
+name: Claude Gainer ML — Live Scanner
+
+on:
+  schedule:
+    - cron: '15 */4 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'scan or validate-only'
+        required: false
+        default: 'scan'
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r claude_gainer_ml/requirements.txt
+
+      - name: Run live scanner
+        run: |
+          cd claude_gainer_ml
+          python live_scanner.py --top 200 --max-picks 10 --no-discord
+        env:
+          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add claude_gainer_ml/tracker/ claude_gainer_ml/data/ || true
+          git diff --staged --quiet || git commit -m "Claude Gainer ML scan $(date -u '+%Y-%m-%d %H:%M UTC')"
+          git pull --rebase origin main || true
+          git push || true
