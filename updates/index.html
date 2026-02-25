@@ -583,6 +583,39 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 25, 2026 — P0/P1 Trading System Overhaul + 8 New Event Scrapers -->
+        <div class="update-entry" style="--dot-color: #ef4444;"
+          data-tags="trading,ml,events,mental-health" data-category="trading" data-types="fix,feature,improvement">
+          <div class="update-date">Feb 25, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Critical</span>
+            P0/P1 Trading System Overhaul + 8 New Event Scrapers + Mental Health Resources
+          </div>
+          <div class="update-body">
+            <h4>Trading System Fixes (3-AI Reviewer Consensus: Mercury, Grok, Perplexity)</h4>
+            <table>
+              <tr><th>Fix</th><th>System</th><th>Impact</th></tr>
+              <tr><td>Kill PANIC_SELL bias</td><td>ML Battleground A/B/C</td><td>Removes -1.95% systematic loss from shorting at bottoms</td></tr>
+              <tr><td>Bounce detector</td><td>market_health.py</td><td>F&G&le;15 + 7d DD&gt;10% = skip shorts, allow contrarian BUYs</td></tr>
+              <tr><td>Relax falling-knife</td><td>crypto_ml_edge</td><td>20%&rarr;35% threshold when F&G&lt;20, captures capitulation bounces</td></tr>
+              <tr><td>Disable ICT/SMC in panic</td><td>Alpha Engine</td><td>SFP + BOS skip when F&G&lt;20 (41% WR during panic)</td></tr>
+              <tr><td>Fix stale prices</td><td>Breakout Arena C</td><td>OKX + OHLCV fallback, error logging (was silent fail)</td></tr>
+            </table>
+            <h4>Cross-System Signal Aggregator (NEW)</h4>
+            <p>New <code>cross_aggregation/aggregator.py</code> reads active_picks from all 11 trading systems.
+            Consensus rule: &ge;3 systems must agree on direction to emit a pick.
+            +0.08 confidence boost for consensus. Runs every 5 min via GitHub Actions.
+            Eliminates internal conflicts (Mercury LONG vs Battleground SHORT).</p>
+            <h4>8 New Event Venue Scrapers (Scrapling-powered)</h4>
+            <p>Scotiabank Arena, Massey Hall, Roy Thomson Hall, Casa Loma, TO Live/Meridian Hall,
+            U of T Events, Toronto Botanical Garden, BMO Field, Rogers Centre.
+            All integrated into daily auto-scraping pipeline. 51+ events from sample extraction.</p>
+            <h4>Mental Health Resources Restored</h4>
+            <p>18 HTML tools restored. WEconnect Health featured (free anonymous group support).
+            Motivation &amp; Discipline section added (2-Minute Rule, Habit Stacking, etc.).</p>
+          </div>
+        </div>
+
     <!-- Feb 25, 2026 — Crypto Signal Engine v1.0→v1.1: 7 Critical Fixes -->
         <div class="update-entry" style="--dot-color: #8b5cf6;"
           data-tags="trading,crypto,ml,signal-engine,xgboost,dsr,risk,ensemble"
