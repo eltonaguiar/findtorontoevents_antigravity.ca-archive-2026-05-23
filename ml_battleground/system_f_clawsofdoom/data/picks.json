@@ -1,0 +1,377 @@
+{
+  "generated_at_est": "2026-02-25T11:20:40 EST",
+  "generated_at_utc": "2026-02-25T16:20:40.605878+00:00",
+  "system": "CLAWS OF DOOM - Bulletproof Failover",
+  "version": "3.1.0",
+  "capital_base": 10000,
+  "market_snapshot": {
+    "fear_greed": 11,
+    "fear_greed_label": "Extreme Fear",
+    "fear_greed_source": "alternative.me",
+    "price_source": "coingecko",
+    "prices": {
+      "BTC": {
+        "price": 67804,
+        "change_24h_pct": 5.761432710530042
+      },
+      "ETH": {
+        "price": 2029.69,
+        "change_24h_pct": 9.295552839932459
+      },
+      "SOL": {
+        "price": 86.42,
+        "change_24h_pct": 10.88685226021893
+      }
+    }
+  },
+  "strategy_descriptions": {
+    "extreme_fear": {
+      "name": "Extreme Fear Contrarian",
+      "description": "Buys when the Crypto Fear & Greed Index drops to 25 or below (Extreme Fear). Historically, extreme fear marks local bottoms because retail panic-sells while smart money accumulates. Backtest data (2018-2024) shows buying at F&G <= 20 yields a median 30-day return of +12% for BTC.",
+      "edge": "Mean reversion from retail panic selling"
+    }
+  },
+  "confidence_formula": "confidence = base(0.55) + fear_bonus(0-0.15) + momentum_bonus(0-0.10). Max 0.80. Base is just above coin flip to be honest about uncertainty. Fear bonus scales with how extreme the Fear & Greed is. Momentum bonus scales with the size of the 24h price move.",
+  "picks": [
+    {
+      "id": "fear_SOL_20260225_1120",
+      "symbol": "SOL",
+      "strategy": "extreme_fear",
+      "strategy_name": "Extreme Fear Contrarian",
+      "strategy_description": "Buys when the Crypto Fear & Greed Index drops to 25 or below (Extreme Fear). Historically, extreme fear marks local bottoms because retail panic-sells while smart money accumulates. Backtest data (2018-2024) shows buying at F&G <= 20 yields a median 30-day return of +12% for BTC.",
+      "strategy_edge": "Mean reversion from retail panic selling",
+      "direction": "LONG",
+      "confidence": 0.69,
+      "confidence_explanation": "base=0.55 + fear=0.08(F&G=11) + momentum=0.05(24h=+10.9%) = 0.69",
+      "entry_price": 86.42,
+      "tp_price": 91.61,
+      "sl_price": 82.1,
+      "risk_reward_ratio": 1.2,
+      "position_pct": 0.035,
+      "reason": "Fear & Greed = 11 (Extreme Fear), SOL +10.9% 24h",
+      "timestamp_est": "2026-02-25T11:20:39 EST",
+      "data_source": "coingecko",
+      "fg_value": 11,
+      "fg_source": "alternative.me",
+      "change_24h_pct": 10.89
+    },
+    {
+      "id": "fear_ETH_20260225_1120",
+      "symbol": "ETH",
+      "strategy": "extreme_fear",
+      "strategy_name": "Extreme Fear Contrarian",
+      "strategy_description": "Buys when the Crypto Fear & Greed Index drops to 25 or below (Extreme Fear). Historically, extreme fear marks local bottoms because retail panic-sells while smart money accumulates. Backtest data (2018-2024) shows buying at F&G <= 20 yields a median 30-day return of +12% for BTC.",
+      "strategy_edge": "Mean reversion from retail panic selling",
+      "direction": "LONG",
+      "confidence": 0.68,
+      "confidence_explanation": "base=0.55 + fear=0.08(F&G=11) + momentum=0.05(24h=+9.3%) = 0.68",
+      "entry_price": 2029.69,
+      "tp_price": 2151.47,
+      "sl_price": 1928.21,
+      "risk_reward_ratio": 1.2,
+      "position_pct": 0.035,
+      "reason": "Fear & Greed = 11 (Extreme Fear), ETH +9.3% 24h",
+      "timestamp_est": "2026-02-25T11:20:39 EST",
+      "data_source": "coingecko",
+      "fg_value": 11,
+      "fg_source": "alternative.me",
+      "change_24h_pct": 9.3
+    },
+    {
+      "id": "fear_BTC_20260225_1120",
+      "symbol": "BTC",
+      "strategy": "extreme_fear",
+      "strategy_name": "Extreme Fear Contrarian",
+      "strategy_description": "Buys when the Crypto Fear & Greed Index drops to 25 or below (Extreme Fear). Historically, extreme fear marks local bottoms because retail panic-sells while smart money accumulates. Backtest data (2018-2024) shows buying at F&G <= 20 yields a median 30-day return of +12% for BTC.",
+      "strategy_edge": "Mean reversion from retail panic selling",
+      "direction": "LONG",
+      "confidence": 0.66,
+      "confidence_explanation": "base=0.55 + fear=0.08(F&G=11) + momentum=0.03(24h=+5.8%) = 0.66",
+      "entry_price": 67804,
+      "tp_price": 71872.24,
+      "sl_price": 64413.8,
+      "risk_reward_ratio": 1.2,
+      "position_pct": 0.035,
+      "reason": "Fear & Greed = 11 (Extreme Fear), BTC +5.8% 24h",
+      "timestamp_est": "2026-02-25T11:20:39 EST",
+      "data_source": "coingecko",
+      "fg_value": 11,
+      "fg_source": "alternative.me",
+      "change_24h_pct": 5.76
+    }
+  ],
+  "active_picks": [
+    {
+      "id": "fear_SOL_20260224_2318",
+      "symbol": "SOL",
+      "strategy": "extreme_fear",
+      "strategy_name": "Extreme Fear Contrarian",
+      "strategy_description": "Buys when the Crypto Fear & Greed Index drops to 25 or below (Extreme Fear). Historically, extreme fear marks local bottoms because retail panic-sells while smart money accumulates. Backtest data (2018-2024) shows buying at F&G <= 20 yields a median 30-day return of +12% for BTC.",
+      "strategy_edge": "Mean reversion from retail panic selling",
+      "direction": "LONG",
+      "confidence": 0.67,
+      "confidence_explanation": "base=0.55 + fear_bonus=0.08 (F&G=11) + momentum=0.04 (24h=+7.4%) = 0.67",
+      "entry_price": 81.8,
+      "tp_price": 86.71,
+      "sl_price": 77.71,
+      "risk_reward_ratio": 1.2,
+      "position_pct": 0.035,
+      "reason": "Fear & Greed = 11 (Extreme Fear), SOL +7.4% 24h",
+      "timestamp_est": "2026-02-24T23:18:54 EST",
+      "data_source": "binance",
+      "fg_value": 11,
+      "fg_source": "alternative.me",
+      "change_24h_pct": 7.38,
+      "status": "ACTIVE",
+      "current_price": 86.42,
+      "unrealized_pnl_pct": 5.65,
+      "unrealized_pnl_dollar": 19.78,
+      "last_checked_est": "2026-02-25T11:20:39 EST"
+    },
+    {
+      "id": "fear_BTC_20260224_2318",
+      "symbol": "BTC",
+      "strategy": "extreme_fear",
+      "strategy_name": "Extreme Fear Contrarian",
+      "strategy_description": "Buys when the Crypto Fear & Greed Index drops to 25 or below (Extreme Fear). Historically, extreme fear marks local bottoms because retail panic-sells while smart money accumulates. Backtest data (2018-2024) shows buying at F&G <= 20 yields a median 30-day return of +12% for BTC.",
+      "strategy_edge": "Mean reversion from retail panic selling",
+      "direction": "LONG",
+      "confidence": 0.65,
+      "confidence_explanation": "base=0.55 + fear_bonus=0.08 (F&G=11) + momentum=0.02 (24h=+3.9%) = 0.65",
+      "entry_price": 65383.43,
+      "tp_price": 69306.44,
+      "sl_price": 62114.26,
+      "risk_reward_ratio": 1.2,
+      "position_pct": 0.035,
+      "reason": "Fear & Greed = 11 (Extreme Fear), BTC +3.9% 24h",
+      "timestamp_est": "2026-02-24T23:18:54 EST",
+      "data_source": "binance",
+      "fg_value": 11,
+      "fg_source": "alternative.me",
+      "change_24h_pct": 3.92,
+      "status": "ACTIVE",
+      "current_price": 67804,
+      "unrealized_pnl_pct": 3.7,
+      "unrealized_pnl_dollar": 12.95,
+      "last_checked_est": "2026-02-25T11:20:39 EST"
+    },
+    {
+      "id": "fear_ETH_20260225_1041",
+      "symbol": "ETH",
+      "strategy": "extreme_fear",
+      "strategy_name": "Extreme Fear Contrarian",
+      "strategy_description": "Buys when the Crypto Fear & Greed Index drops to 25 or below (Extreme Fear). Historically, extreme fear marks local bottoms because retail panic-sells while smart money accumulates. Backtest data (2018-2024) shows buying at F&G <= 20 yields a median 30-day return of +12% for BTC.",
+      "strategy_edge": "Mean reversion from retail panic selling",
+      "direction": "LONG",
+      "confidence": 0.68,
+      "confidence_explanation": "base=0.55 + fear=0.08(F&G=11) + momentum=0.05(24h=+9.5%) = 0.68",
+      "entry_price": 2018.69,
+      "tp_price": 2139.81,
+      "sl_price": 1917.76,
+      "risk_reward_ratio": 1.2,
+      "position_pct": 0.035,
+      "reason": "Fear & Greed = 11 (Extreme Fear), ETH +9.5% 24h",
+      "timestamp_est": "2026-02-25T10:41:58 EST",
+      "data_source": "coingecko",
+      "fg_value": 11,
+      "fg_source": "alternative.me",
+      "change_24h_pct": 9.52,
+      "status": "ACTIVE",
+      "current_price": 2029.69,
+      "unrealized_pnl_pct": 0.54,
+      "unrealized_pnl_dollar": 1.89,
+      "last_checked_est": "2026-02-25T11:20:39 EST"
+    }
+  ],
+  "closed_picks_recent": [
+    {
+      "id": "fear_ETH_20260224_2318",
+      "symbol": "ETH",
+      "strategy": "extreme_fear",
+      "strategy_name": "Extreme Fear Contrarian",
+      "strategy_description": "Buys when the Crypto Fear & Greed Index drops to 25 or below (Extreme Fear). Historically, extreme fear marks local bottoms because retail panic-sells while smart money accumulates. Backtest data (2018-2024) shows buying at F&G <= 20 yields a median 30-day return of +12% for BTC.",
+      "strategy_edge": "Mean reversion from retail panic selling",
+      "direction": "LONG",
+      "confidence": 0.66,
+      "confidence_explanation": "base=0.55 + fear_bonus=0.08 (F&G=11) + momentum=0.02 (24h=+4.8%) = 0.66",
+      "entry_price": 1904.34,
+      "tp_price": 2018.6,
+      "sl_price": 1809.12,
+      "risk_reward_ratio": 1.2,
+      "position_pct": 0.035,
+      "reason": "Fear & Greed = 11 (Extreme Fear), ETH +4.8% 24h",
+      "timestamp_est": "2026-02-24T23:18:54 EST",
+      "data_source": "binance",
+      "fg_value": 11,
+      "fg_source": "alternative.me",
+      "change_24h_pct": 4.84,
+      "status": "CLOSED_TP",
+      "current_price": 2018.69,
+      "unrealized_pnl_pct": 6.0,
+      "unrealized_pnl_dollar": 21.0,
+      "last_checked_est": "2026-02-25T10:41:58 EST",
+      "exit_price": 2018.69,
+      "exit_reason": "TP_HIT",
+      "exit_time_est": "2026-02-25T10:41:58 EST",
+      "realized_pnl_pct": 6.0,
+      "realized_pnl_dollar": 21.0
+    }
+  ],
+  "performance": {
+    "total_closed": 1,
+    "wins": 1,
+    "losses": 0,
+    "win_rate_pct": 100.0,
+    "total_realized_pnl_dollar": 21.0,
+    "total_unrealized_pnl_dollar": 34.62,
+    "active_picks_count": 3
+  },
+  "metadata": {
+    "pick_count": 3,
+    "strategies_evaluated": [
+      "extreme_fear",
+      "crash_reversal",
+      "momentum_breakout",
+      "funding_rate_carry",
+      "rsi_overbought_short",
+      "ema_bearish_cross"
+    ],
+    "strategies_triggered": [
+      "extreme_fear"
+    ],
+    "fallback_activated": false,
+    "apis_attempted": 5
+  },
+  "audit_trail": [
+    {
+      "timestamp_est": "2026-02-25T11:20:38 EST",
+      "event": "RUN_START",
+      "detail": "CLAWS OF DOOM v3.1.0"
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:38 EST",
+      "event": "FEAR_GREED",
+      "detail": "11 (Extreme Fear)",
+      "source": "alternative.me"
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:38 EST",
+      "event": "PHASE",
+      "detail": "Fetching prices from 5 API sources..."
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:39 EST",
+      "event": "API_CALL",
+      "detail": "Binance BTCUSDT: HTTP 451",
+      "status": "FAIL"
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:39 EST",
+      "event": "API_CALL",
+      "detail": "Binance ETHUSDT: HTTP 451",
+      "status": "FAIL"
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:39 EST",
+      "event": "API_CALL",
+      "detail": "Binance SOLUSDT: HTTP 451",
+      "status": "FAIL"
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:39 EST",
+      "event": "API_CALL",
+      "detail": "CoinGecko: OK",
+      "status": "OK"
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:39 EST",
+      "event": "PRICES_RESOLVED",
+      "detail": "Source: coingecko, coins: ['BTC', 'ETH', 'SOL']"
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:39 EST",
+      "event": "PHASE",
+      "detail": "Tracking active picks performance..."
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:39 EST",
+      "event": "PICK_TRACKED",
+      "detail": "SOL LONG @ $86.42 \u2014 unrealized: +5.65%"
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:39 EST",
+      "event": "PICK_TRACKED",
+      "detail": "BTC LONG @ $67,804.00 \u2014 unrealized: +3.70%"
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:39 EST",
+      "event": "PICK_TRACKED",
+      "detail": "ETH LONG @ $2,029.69 \u2014 unrealized: +0.54%"
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:39 EST",
+      "event": "PHASE",
+      "detail": "Running 6 strategies (3 long, 2 short, 1 carry)..."
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:39 EST",
+      "event": "STRATEGY_TRIGGERED",
+      "detail": "extreme_fear: F&G=11 <= 25"
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:39 EST",
+      "event": "PICK_GENERATED",
+      "detail": "extreme_fear BTC LONG @ $67,804.00, TP=$71,872.24 SL=$64,413.80, conf=0.66 (base=0.55 + fear=0.08(F&G=11) + momentum=0.03(24h=+5.8%) = 0.66)"
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:39 EST",
+      "event": "PICK_GENERATED",
+      "detail": "extreme_fear ETH LONG @ $2,029.69, TP=$2,151.47 SL=$1,928.21, conf=0.68 (base=0.55 + fear=0.08(F&G=11) + momentum=0.05(24h=+9.3%) = 0.68)"
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:39 EST",
+      "event": "PICK_GENERATED",
+      "detail": "extreme_fear SOL LONG @ $86.42, TP=$91.61 SL=$82.10, conf=0.69 (base=0.55 + fear=0.08(F&G=11) + momentum=0.05(24h=+10.9%) = 0.69)"
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:39 EST",
+      "event": "STRATEGY_SKIP",
+      "detail": "crash_reversal: no coin dropped >10% in 24h"
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:39 EST",
+      "event": "STRATEGY_SKIP",
+      "detail": "momentum_breakout: F&G=11 < 50, not triggered"
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:40 EST",
+      "event": "STRATEGY_SKIP",
+      "detail": "funding_rate_carry: no funding rate data"
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:40 EST",
+      "event": "STRATEGY_SKIP",
+      "detail": "ema_bearish_cross: no bearish EMA crosses detected"
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:40 EST",
+      "event": "PICKS_FINAL",
+      "detail": "3 picks generated"
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:40 EST",
+      "event": "HISTORY_SAVED",
+      "detail": "57 total entries in history"
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:40 EST",
+      "event": "PERFORMANCE",
+      "detail": "Active: 3, Closed: 1 (W:1/L:0), WR: 100.0%"
+    },
+    {
+      "timestamp_est": "2026-02-25T11:20:40 EST",
+      "event": "RUN_COMPLETE",
+      "detail": "3 picks saved to docs/picks.json"
+    }
+  ]
+}
