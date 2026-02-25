@@ -583,6 +583,38 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 25, 2026 — Cross-System Forward Test Monitor -->
+        <div class="update-entry" style="--dot-color: #8b5cf6;"
+          data-tags="trading,ml,aggregation,dashboard,monitoring" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Feb 25, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Cross-System Forward Test Monitor — Live Dashboard
+          </div>
+          <div class="update-body">
+            <h4>Cross-System Signal Aggregator v1.1</h4>
+            <p>Unified consensus engine reads <code>active_picks.json</code> from all 11 trading systems, groups by symbol, and requires >=3 systems to agree before emitting a pick. Eliminates internal conflicts (e.g., Mercury 2 LONG vs ML Battleground SHORT on same asset).</p>
+            <table>
+              <tr><th>Fix</th><th>Details</th></tr>
+              <tr><td>Symbol Normalization</td><td><code>BTC-USD</code>, <code>BTCUSD</code>, <code>BTCUSDT</code> all map to <code>BTCUSDT</code>. Previously treated as separate assets.</td></tr>
+              <tr><td>KIMI Field Mapping</td><td>Handles <code>activePicks</code> (camelCase), <code>entryPrice</code>, <code>targetPrice</code>, <code>stopPrice</code>, <code>signal</code> field names</td></tr>
+              <tr><td>Confidence Normalization</td><td>KIMI's 0-100 <code>signalProbability</code> auto-converted to 0-1 scale</td></tr>
+            </table>
+            <h4>Live Forward Test Dashboard</h4>
+            <p>Real-time monitoring dashboard showing all active picks across the fleet with live Binance prices, Fear & Greed index, market health gate status, TP/SL proximity, and P0 fix validation. Auto-refreshes every 60 seconds.</p>
+            <h4>Forward Test Results (Feb 25, F&G=11)</h4>
+            <table>
+              <tr><th>Metric</th><th>Result</th></tr>
+              <tr><td>Consensus Picks</td><td>4 (BTC LONG +5.3%, SOL LONG +4.0%, IWM LONG, QQQ LONG)</td></tr>
+              <tr><td>TP Hits</td><td>1 (Mercury 2 SOL +5.22%)</td></tr>
+              <tr><td>SL Hits</td><td>4 (all shorts — all would be blocked by P0)</td></tr>
+              <tr><td>P0 Validation</td><td>9/9 active shorts underwater (-2.3% to -9.2%). All blocked by capitulation guard.</td></tr>
+              <tr><td>LONGs</td><td>All profitable (+2.2% to +5.3%)</td></tr>
+            </table>
+            <p><strong>Dashboard:</strong> <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/" target="_blank">Live Monitor (GitHub Pages)</a></p>
+          </div>
+        </div>
+
     <!-- Feb 25, 2026 — 5-AI Review System Overhaul + Social Prediction Competition -->
         <div class="update-entry" style="--dot-color: #f59e0b;"
           data-tags="trading,ml,social,prediction,scraping" data-category="trading" data-types="feature,improvement,fix">

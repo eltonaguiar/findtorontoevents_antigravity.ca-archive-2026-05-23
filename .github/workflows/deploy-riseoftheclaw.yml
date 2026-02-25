@@ -36,6 +36,7 @@ on:
       - 'index4.html'
       - 'crypto_ml_edge/**'
       - 'breakout_arena/**'
+      - 'cross_aggregation/**'
       - '.github/workflows/deploy-riseoftheclaw.yml'
 
 # Required permissions for GitHub Pages deployment
@@ -186,6 +187,10 @@ jobs:
           cp crypto_signal_engine/data/active_picks.json _site/signal-engine/ 2>/dev/null || true
           cp crypto_signal_engine/data/validation.json _site/signal-engine/ 2>/dev/null || true
           cp crypto_signal_engine/data/history.json _site/signal-engine/ 2>/dev/null || true
+
+          # Cross-System Forward Test Monitor
+          mkdir -p _site/monitor
+          cp cross_aggregation/index.html _site/monitor/index.html
 
           # === Events site content (merged from deploy-pages.yml) ===
           cp index4.html _site/index4.html 2>/dev/null || true
