@@ -168,8 +168,9 @@ jobs:
               if send_fresh_pick('Alpha Engine', fp, dashboard):
                   sent += 1
 
-          # Save sent pick IDs
+          # Save sent pick IDs (keep last 500 to prevent unbounded growth)
           all_sent = list(sent_ids | {p.get('id','') for p in new_picks})
+          if len(all_sent) > 500: all_sent = all_sent[-500:]
           json.dump(all_sent, open(sent_path, 'w'))
           print(f'Sent {sent}/{len(new_picks)} new Alpha picks to #fresh-picks')
           " || echo "FreshPicks notification failed (non-fatal)"

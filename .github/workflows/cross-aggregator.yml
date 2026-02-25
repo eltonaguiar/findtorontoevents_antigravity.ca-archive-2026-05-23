@@ -67,14 +67,19 @@ jobs:
               print('No consensus picks to send')
               exit(0)
 
-          # Load previously sent picks to avoid duplicates
-          sent_syms = set()
+          # Load previously sent picks to avoid exact duplicates
+          # Key = symbol__direction__entry_price (allows same symbol with different entries)
+          sent_keys = set()
           if os.path.exists(prev_path):
               try:
-                  sent_syms = set(json.load(open(prev_path)))
+                  sent_keys = set(json.load(open(prev_path)))
               except: pass
 
-          new_picks = [p for p in picks if p.get('symbol','') not in sent_syms]
+          def pick_key(p):
+              entry = p.get('entry', 0)
+              return f\"{p.get('symbol','')}__{p.get('direction','')}__{round(float(entry), 4)}\"
+
+          new_picks = [p for p in picks if pick_key(p) not in sent_keys]
           if not new_picks:
               print(f'All {len(picks)} consensus picks already sent, skipping')
               exit(0)
@@ -82,7 +87,6 @@ jobs:
           dashboard = 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/'
           sent = 0
           for p in new_picks:
-              # Map aggregator fields to freshpicks format
               fp = {
                   'symbol': p.get('symbol', ''),
                   'direction': p.get('direction', 'LONG'),
@@ -96,8 +100,9 @@ jobs:
               if send_fresh_pick('Cross-System Consensus', fp, dashboard):
                   sent += 1
 
-          # Save sent symbols
-          all_sent = list(sent_syms | {p.get('symbol','') for p in new_picks})
+          # Save sent keys (keep last 500 to prevent unbounded growth)
+          all_sent = list(sent_keys | {pick_key(p) for p in new_picks})
+          if len(all_sent) > 500: all_sent = all_sent[-500:]
           json.dump(all_sent, open(prev_path, 'w'))
           print(f'Sent {sent}/{len(new_picks)} new consensus picks to #fresh-picks')
           " || echo "FreshPicks notification failed (non-fatal)"

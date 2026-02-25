@@ -128,7 +128,8 @@ jobs:
 
           new_picks = []
           for p in picks:
-              key = f\"{p.get('symbol','')}__{p.get('algorithm', p.get('algorithmName',''))}\"
+              entry = p.get('entryPrice', p.get('entry_price', 0))
+              key = f\"{p.get('symbol','')}__{p.get('algorithm', p.get('algorithmName',''))}__{round(float(entry), 4)}\"
               if key not in sent_keys:
                   new_picks.append((key, p))
 
@@ -153,6 +154,7 @@ jobs:
                   sent += 1
 
           all_sent = list(sent_keys | {k for k, _ in new_picks})
+          if len(all_sent) > 500: all_sent = all_sent[-500:]
           json.dump(all_sent, open(sent_path, 'w'))
           print(f'Sent {sent}/{len(new_picks)} KIMI picks to #fresh-picks')
           " || echo "FreshPicks notification failed (non-fatal)"

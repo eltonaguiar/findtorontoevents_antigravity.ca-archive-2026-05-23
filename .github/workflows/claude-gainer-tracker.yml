@@ -193,15 +193,18 @@ jobs:
               print('No active picks for FreshPicks')
               exit(0)
 
-          # Track previously sent to avoid duplicates
+          # Track previously sent — key by symbol+entry to allow same symbol at different entries
           sent_path = 'claude_gainer_ml/tracker/freshpicks_sent.json'
-          sent_syms = set()
+          sent_keys = set()
           if os.path.exists(sent_path):
               try:
-                  sent_syms = set(json.load(open(sent_path)))
+                  sent_keys = set(json.load(open(sent_path)))
               except: pass
 
-          new_picks = [p for p in active if p.get('symbol','') not in sent_syms]
+          def pick_key(p):
+              return f\"{p.get('symbol','')}__{round(float(p.get('entry_price',0)), 6)}\"
+
+          new_picks = [p for p in active if pick_key(p) not in sent_keys]
           if not new_picks:
               print(f'All {len(active)} picks already sent to FreshPicks')
               exit(0)
@@ -223,8 +226,9 @@ jobs:
               if send_fresh_pick('Claude Gainer ML', fp, dashboard):
                   sent += 1
 
-          # Save sent symbols
-          all_sent = list(sent_syms | {p.get('symbol','') for p in new_picks})
+          # Save sent keys (keep last 500)
+          all_sent = list(sent_keys | {pick_key(p) for p in new_picks})
+          if len(all_sent) > 500: all_sent = all_sent[-500:]
           json.dump(all_sent, open(sent_path, 'w'))
           print(f'Sent {sent}/{len(new_picks)} new gainer picks to #fresh-picks')
           " || echo "FreshPicks notification failed (non-fatal)"
