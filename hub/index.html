@@ -14,7 +14,7 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 .metric-card .label{color:#888;font-size:.7rem;text-transform:uppercase;letter-spacing:.5px}
 .metric-card .value{font-size:1.4rem;font-weight:700;margin-top:2px}
 .green{color:#22c55e}.red{color:#ef4444}.yellow{color:#eab308}.blue{color:#3b82f6}.purple{color:#8b5cf6}.gray{color:#888}
-.systems-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(480px,1fr));gap:16px;margin-bottom:24px}
+.systems-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(520px,1fr));gap:16px;margin-bottom:24px}
 .sys-card{background:#12121e;border:1px solid #1e1e3a;border-radius:10px;overflow:hidden;transition:border-color .2s}
 .sys-card:hover{border-color:#3b82f6}
 .sys-header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #1e1e3a}
@@ -27,6 +27,7 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 .badge-dormant{background:#66666622;color:#999;border:1px solid #66666644}
 .badge-solid{background:#8b5cf622;color:#8b5cf6;border:1px solid #8b5cf644}
 .badge-retrain{background:#f9731622;color:#f97316;border:1px solid #f9731644}
+.sys-next-scan{font-size:.65rem;color:#888;padding:2px 8px}
 .sys-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:#1e1e3a}
 .sys-stat{background:#12121e;padding:8px 10px;text-align:center}
 .sys-stat .sl{font-size:.6rem;color:#888;text-transform:uppercase;letter-spacing:.3px}
@@ -37,17 +38,27 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 .sys-picks{padding:8px 12px}
 .sys-picks::-webkit-scrollbar{width:4px}
 .sys-picks::-webkit-scrollbar-thumb{background:#333;border-radius:2px}
-.pick-section-label{font-size:.65rem;color:#888;text-transform:uppercase;letter-spacing:.5px;padding:6px 0 3px;border-bottom:1px solid #1e1e3a;margin-bottom:2px}
-.pick-row{display:grid;grid-template-columns:80px 48px 1fr 140px 90px;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #0e0e1a;font-size:.78rem}
+.pick-section-label{font-size:.65rem;color:#888;text-transform:uppercase;letter-spacing:.5px;padding:6px 0 3px;border-bottom:1px solid #1e1e3a;margin-bottom:2px;display:flex;align-items:center;gap:6px}
+.pick-section-label .dot-ind{width:6px;height:6px;border-radius:50%;display:inline-block}
+.pick-section-label.active-section{color:#22c55e}
+.pick-section-label.closed-section{color:#888}
+.pick-row{display:grid;grid-template-columns:70px 52px 44px 1fr 130px 90px;align-items:center;gap:4px;padding:5px 0;border-bottom:1px solid #0e0e1a;font-size:.78rem}
 .pick-row:last-child{border:none}
+.pick-row.active-pick{background:#22c55e06;border-left:2px solid #22c55e44;padding-left:6px}
+.pick-row.closed-pick{opacity:.7}
 .pick-sym{font-weight:600}
+.pick-status{font-size:.55rem;padding:1px 5px;border-radius:3px;font-weight:600;text-transform:uppercase;text-align:center;white-space:nowrap}
+.pick-status.active{background:#22c55e22;color:#22c55e;border:1px solid #22c55e44}
+.pick-status.closed-win{background:#3b82f622;color:#3b82f6;border:1px solid #3b82f644}
+.pick-status.closed-loss{background:#ef444422;color:#ef4444;border:1px solid #ef444444}
+.pick-status.closed-neutral{background:#66666622;color:#999;border:1px solid #66666644}
 .pick-dir{font-size:.6rem;padding:1px 6px;border-radius:4px;font-weight:600;text-align:center}
 .pick-dir.long{background:#22c55e22;color:#22c55e}
 .pick-dir.short{background:#ef444422;color:#ef4444}
 .pick-meta{color:#888;font-size:.7rem;line-height:1.3}
 .pick-meta .algo{color:#aaa}
 .pick-meta .prices{color:#666}
-.pick-date{color:#555;font-size:.65rem;white-space:nowrap}
+.pick-date{color:#555;font-size:.65rem;white-space:nowrap;line-height:1.3}
 .pick-pnl{font-weight:700;min-width:80px;text-align:right;font-size:.8rem}
 .pick-pnl .pnl-type{font-size:.55rem;font-weight:400;color:#888;display:block}
 .sys-footer{display:flex;gap:8px;padding:8px 12px;border-top:1px solid #1e1e3a;flex-wrap:wrap}
@@ -56,7 +67,7 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 .section-title{font-size:1.1rem;font-weight:700;margin:20px 0 10px;color:#fff;display:flex;align-items:center;gap:8px}
 .section-title .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
 .no-picks{color:#666;font-size:.8rem;padding:8px 0;font-style:italic}
-.refresh-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.refresh-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px}
 .refresh-bar .ts{color:#666;font-size:.75rem}
 .refresh-bar button{background:#1e1e3a;color:#888;border:1px solid #333;padding:4px 12px;border-radius:6px;cursor:pointer;font-size:.75rem}
 .refresh-bar button:hover{color:#fff;border-color:#3b82f6}
@@ -71,13 +82,23 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 .filter-pill{background:#1e1e3a;color:#888;border:1px solid #333;padding:4px 14px;border-radius:16px;cursor:pointer;font-size:.72rem;transition:all .2s}
 .filter-pill:hover{color:#fff;border-color:#3b82f6}
 .filter-pill.active{background:#3b82f622;color:#3b82f6;border-color:#3b82f6}
+.filter-pill.fresh{border-color:#22c55e44}
+.filter-pill.fresh.active{background:#22c55e22;color:#22c55e;border-color:#22c55e}
 .sort-pill{background:#1e1e3a;color:#888;border:1px solid #333;padding:4px 14px;border-radius:16px;cursor:pointer;font-size:.72rem;transition:all .2s}
 .sort-pill:hover{color:#fff;border-color:#8b5cf6}
 .sort-pill.active{background:#8b5cf622;color:#8b5cf6;border-color:#8b5cf6}
 .auto-refresh-badge{font-size:.65rem;color:#22c55e;display:flex;align-items:center;gap:4px}
 .auto-refresh-badge .pulse{width:6px;height:6px;border-radius:50%;background:#22c55e;animation:pulse 2s infinite}
+.countdown{font-size:.65rem;color:#888;margin-left:auto}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
-@media(max-width:600px){.systems-grid{grid-template-columns:1fr}.top-bar{flex-direction:column}.sys-stats{grid-template-columns:repeat(3,1fr)}.pick-row{grid-template-columns:65px 40px 1fr auto}.filter-bar{flex-direction:column;align-items:flex-start}}
+.fresh-banner{background:#22c55e11;border:1px solid #22c55e33;border-radius:8px;padding:12px 16px;margin-bottom:16px;display:none}
+.fresh-banner h2{font-size:1rem;color:#22c55e;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.fresh-banner .fresh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.fresh-pick{background:#12121e;border:1px solid #22c55e33;border-radius:6px;padding:8px 12px;display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}
+.fresh-pick .fp-sym{font-weight:700;font-size:.9rem;color:#fff}
+.fresh-pick .fp-meta{font-size:.7rem;color:#888;line-height:1.4}
+.fresh-pick .fp-pnl{text-align:right;font-weight:700;font-size:.85rem}
+@media(max-width:600px){.systems-grid{grid-template-columns:1fr}.top-bar{flex-direction:column}.sys-stats{grid-template-columns:repeat(3,1fr)}.pick-row{grid-template-columns:60px 44px 38px 1fr auto}.filter-bar{flex-direction:column;align-items:flex-start}.fresh-banner .fresh-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -88,6 +109,7 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 <div class="refresh-bar">
   <span class="ts" id="lastUpdate">Loading...</span>
   <span class="auto-refresh-badge"><span class="pulse"></span> Auto-refreshes every 5 min</span>
+  <span class="countdown" id="nextRefresh"></span>
   <button onclick="location.reload()">Refresh Now</button>
 </div>
 
@@ -95,29 +117,35 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
   <div class="metric-card"><div class="label">Fear & Greed</div><div class="value" id="fng">--</div></div>
   <div class="metric-card"><div class="label">BTC Price</div><div class="value" id="btcPrice">--</div></div>
   <div class="metric-card"><div class="label">Active Systems</div><div class="value blue" id="totalSys">--</div></div>
-  <div class="metric-card"><div class="label">Active Picks (Unrealized)</div><div class="value purple" id="totalActive">--</div></div>
-  <div class="metric-card"><div class="label">Closed Trades (Realized)</div><div class="value" id="totalClosed">--</div></div>
+  <div class="metric-card"><div class="label">Active Picks</div><div class="value green" id="totalActive">--</div></div>
+  <div class="metric-card"><div class="label">Closed Trades</div><div class="value" id="totalClosed">--</div></div>
   <div class="metric-card"><div class="label">Best System WR</div><div class="value green" id="bestWR">--</div></div>
   <div class="metric-card"><div class="label">Portfolio Realized P/L</div><div class="value" id="portfolioPnl">--</div></div>
 </div>
 
 <div class="legend">
-  <span><span class="dot-sm" style="background:#22c55e"></span> Unrealized P/L = open position, not yet closed</span>
-  <span><span class="dot-sm" style="background:#3b82f6"></span> Realized P/L = closed trade, final result</span>
-  <span>* = closed trade</span>
+  <span><span class="pick-status active" style="display:inline;font-size:.6rem">ACTIVE</span> = open position, tradeable now</span>
+  <span><span class="pick-status closed-win" style="display:inline;font-size:.6rem">WIN</span> / <span class="pick-status closed-loss" style="display:inline;font-size:.6rem">LOSS</span> = closed trade, final result</span>
+  <span>Unrealized P/L = current profit on open position</span>
+  <span>Realized P/L = final profit on closed trade</span>
 </div>
 
 <div class="filter-bar">
-  <span class="label">Show picks:</span>
-  <span class="filter-pill active" data-filter="all" onclick="setFilter('all')">All Time</span>
-  <span class="filter-pill" data-filter="120" onclick="setFilter('120')">Last 2 Hours</span>
-  <span class="filter-pill" data-filter="60" onclick="setFilter('60')">Last 1 Hour</span>
-  <span class="filter-pill" data-filter="30" onclick="setFilter('30')">Last 30 Min</span>
+  <span class="label">View:</span>
+  <span class="filter-pill active" data-filter="all" onclick="setFilter('all')">All Picks</span>
+  <span class="filter-pill fresh" data-filter="fresh" onclick="setFilter('fresh')">Fresh Picks Only (Actionable Now)</span>
+  <span class="filter-pill" data-filter="closed" onclick="setFilter('closed')">Closed Only (History)</span>
   <span style="margin-left:auto"></span>
   <span class="label">Sort by:</span>
   <span class="sort-pill active" data-sort="wr" onclick="setSort('wr')">Win Rate</span>
   <span class="sort-pill" data-sort="pnl" onclick="setSort('pnl')">Realized P/L</span>
   <span class="sort-pill" data-sort="active" onclick="setSort('active')">Active Picks</span>
+</div>
+
+<!-- Fresh picks banner — shows all actionable picks from all systems in one place -->
+<div class="fresh-banner" id="freshBanner">
+  <h2><span class="pulse" style="width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block"></span> Fresh Picks — Act Now</h2>
+  <div class="fresh-grid" id="freshGrid"></div>
 </div>
 
 <div class="section-title"><span class="dot" style="background:#22c55e"></span> Active Systems</div>
@@ -135,21 +163,21 @@ const COD_BASE = 'https://raw.githubusercontent.com/eltonaguiar/CLAWSOFDOOM/main
 
 const SYSTEMS = [
   {
-    id: 'mercury2', name: 'ML: Mercury 2', badge: 'best',
+    id: 'mercury2', name: 'ML: Mercury 2', badge: 'best', scanInterval: 15,
     methodology: 'Ensemble of 3 XGBoost models (conservative/aggressive/balanced) with F&G + ATR + funding rate guards.',
     activePath: BASE+'mercury2/data/active_picks.json', closedPath: BASE+'mercury2/data/closed_picks.json',
     dashboard: PAGES+'mercury2/',
     extra: [{label:'Blueprint',url:'https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/BLUEPRINT_ANALYSIS_v2.md'}]
   },
   {
-    id: 'claws_of_doom', name: 'ML: Claws of Doom (F)', badge: 'new',
+    id: 'claws_of_doom', name: 'ML: Claws of Doom (F)', badge: 'new', scanInterval: 15,
     methodology: '6 strategies: Extreme Fear Contrarian, Crash Reversal, Momentum Breakout, RSI+SMA, EMA+RSI, Funding Carry.',
     activePath: COD_BASE+'active_picks.json', closedPath: COD_BASE+'closed_picks.json',
     dashboard: 'https://eltonaguiar.github.io/CLAWSOFDOOM/',
     extra: [{label:'Source Repo',url:'https://github.com/eltonaguiar/CLAWSOFDOOM'}]
   },
   {
-    id: 'alpha_engine', name: 'ML: Alpha Engine', badge: 'retrain',
+    id: 'alpha_engine', name: 'ML: Alpha Engine', badge: 'retrain', scanInterval: 30,
     methodology: '100 strategies (75 crypto + 11 forex + 14 equity). Connors RSI-2, VIX Spike, MVRV, M2 liquidity, on-chain analytics.',
     statusNote: {type:'warning', text:'28.6% WR on 70 closed trades. Currently in retraining phase — strategy weights being recalibrated based on forward-test results. Backtested strategies (RSI-2 75% WR, VIX 72% WR) haven\'t translated to live yet. Kept active to continue collecting forward data for model improvement.'},
     activePath: BASE+'alpha_engine/data/active_picks.json', closedPath: BASE+'alpha_engine/data/closed_picks.json',
@@ -157,28 +185,28 @@ const SYSTEMS = [
     extra: [{label:'Premium',url:PAGES+'alpha/premium.html'}]
   },
   {
-    id: 'kimi', name: 'KIMI Rise of the Claw', badge: 'solid',
+    id: 'kimi', name: 'KIMI Rise of the Claw', badge: 'solid', scanInterval: 15,
     methodology: '81 algorithms across crypto, stocks, forex: pairs trading, CCI reversal, calendar effects, Betting Against Beta, momentum factors, carry trade. Elimination engine auto-removes underperformers.',
     activePath: BASE+'KIMI_RISEOFTHECLAW/data/active_picks.json', closedPath: null,
     dashboard: PAGES+'riseoftheclaw.html',
     extra: [{label:'Scanner Log',url:PAGES+'riseoftheclaw/scanner-log.html'}]
   },
   {
-    id: 'crypto_ml_edge', name: 'ML: Crypto ML Edge', badge: 'new',
+    id: 'crypto_ml_edge', name: 'ML: Crypto ML Edge', badge: 'new', scanInterval: 60,
     methodology: 'LightGBM binary classifier. 10 models (5 pairs x 2 TF). DSR-gated validation. Isotonic calibration.',
     activePath: BASE+'crypto_ml_edge/data/active_picks.json', closedPath: null,
     dashboard: PAGES+'edge/',
     extra: []
   },
   {
-    id: 'claude_gainer', name: 'ML: Claude Gainer Tracker', badge: 'solid',
+    id: 'claude_gainer', name: 'ML: Claude Gainer Tracker', badge: 'solid', scanInterval: 240,
     methodology: 'XGBoost + LightGBM + RF ensemble. Reverse-engineers daily top gainer patterns from 5yr data. TP1=+5%, TP2=+10%, SL=-5%.',
     activePath: BASE+'claude_gainer_ml/tracker/claude_live_picks.json', closedPath: null,
     dashboard: 'https://findtorontoevents.ca/updates/antigravity-ml-gainer.html',
     extra: [{label:'Winners',url:'https://findtorontoevents.ca/findcryptopairs/winners.html'}]
   },
   {
-    id: 'ml_bg_a', name: 'ML: Battleground A', badge: 'fail',
+    id: 'ml_bg_a', name: 'ML: Battleground A', badge: 'fail', scanInterval: 30,
     methodology: 'EMA stack + Connors RSI-2 + Volume climax. Bootstrap confidence scoring.',
     statusNote: {type:'warning', text:'0% WR across 15 closed trades. PANIC_SELL logic triggers exits too early in fear regimes. Short bias in extreme fear (F&G=11) causes repeated losses as market bounces. Needs fundamental redesign of exit logic before reactivation.'},
     activePath: BASE+'ml_battleground/system_a_filter/data/active_picks.json', closedPath: BASE+'ml_battleground/system_a_filter/data/closed_picks.json',
@@ -186,14 +214,14 @@ const SYSTEMS = [
     extra: [{label:'Arena',url:PAGES+'battleground/'}]
   },
   {
-    id: 'ml_bg_b', name: 'ML: Battleground B', badge: 'fix',
+    id: 'ml_bg_b', name: 'ML: Battleground B', badge: 'fix', scanInterval: 30,
     methodology: 'Regime-aware adaptive. HMM regime detection + ATR stops. Sell-the-rally pattern.',
     activePath: BASE+'ml_battleground/system_b_regime/data/active_picks.json', closedPath: BASE+'ml_battleground/system_b_regime/data/closed_picks.json',
     dashboard: PAGES+'battleground/b/',
     extra: []
   },
   {
-    id: 'ml_bg_c', name: 'ML: Battleground C', badge: 'fail',
+    id: 'ml_bg_c', name: 'ML: Battleground C', badge: 'fail', scanInterval: 30,
     methodology: 'GRU-Attention neural net. High ML confidence (0.84-0.93) but 0% forward WR. Overfitting confirmed.',
     statusNote: {type:'warning', text:'0% WR. Highest ML confidence scores in fleet yet worst performance — classic overfitting. Model memorized training data patterns that don\'t generalize. Disabled from Discord notifications.'},
     activePath: BASE+'ml_battleground/system_c_deeplearn/data/active_picks.json', closedPath: BASE+'ml_battleground/system_c_deeplearn/data/closed_picks.json',
@@ -201,25 +229,25 @@ const SYSTEMS = [
     extra: []
   },
   {
-    id: 'signal_engine', name: 'Signal Engine', badge: 'dormant',
+    id: 'signal_engine', name: 'Signal Engine', badge: 'dormant', scanInterval: 60,
     methodology: 'Crypto signal generator with validation pipeline.',
     activePath: BASE+'crypto_signal_engine/data/active_picks.json', closedPath: null,
     dashboard: PAGES+'signal-engine/', extra: []
   },
   {
-    id: 'breakout_a', name: 'ML: Breakout Arena A', badge: 'dormant',
+    id: 'breakout_a', name: 'ML: Breakout Arena A', badge: 'dormant', scanInterval: 60,
     methodology: 'Support/Resistance breakout detection.',
     activePath: BASE+'breakout_arena/approach_a_sr_breakout/data/active_picks.json', closedPath: BASE+'breakout_arena/approach_a_sr_breakout/data/closed_picks.json',
     dashboard: PAGES+'arena/', extra: []
   },
   {
-    id: 'breakout_b', name: 'ML: Breakout Arena B', badge: 'dormant',
+    id: 'breakout_b', name: 'ML: Breakout Arena B', badge: 'dormant', scanInterval: 60,
     methodology: 'ML-based breakout detection.',
     activePath: BASE+'breakout_arena/approach_b_ml_breakout/data/active_picks.json', closedPath: BASE+'breakout_arena/approach_b_ml_breakout/data/closed_picks.json',
     dashboard: PAGES+'arena/', extra: []
   },
   {
-    id: 'breakout_c', name: 'ML: Breakout Arena C', badge: 'dormant',
+    id: 'breakout_c', name: 'ML: Breakout Arena C', badge: 'dormant', scanInterval: 60,
     methodology: 'Spike reversal detection. Momentum continuation archetype scoring.',
     activePath: BASE+'breakout_arena/approach_c_spike_reverse/data/active_picks.json', closedPath: BASE+'breakout_arena/approach_c_spike_reverse/data/closed_picks.json',
     dashboard: PAGES+'arena/', extra: []
@@ -248,9 +276,9 @@ function fmtDateEST(raw){
   if(!raw) return null;
   try {
     const d = new Date(raw);
-    if(isNaN(d.getTime())) return raw;
+    if(isNaN(d.getTime())) return String(raw);
     return d.toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true})+' EST';
-  } catch(e) { return raw; }
+  } catch(e) { return String(raw); }
 }
 
 function getEntryDate(p){
@@ -263,8 +291,11 @@ function getCloseDate(p){
   return fmtDateEST(raw);
 }
 
+function getEntryDateRaw(p){
+  return p.entryDate || p.timestamp_est || p.timestamp || p.entry_time || p.created_at || null;
+}
+
 function getPnlInfo(p){
-  // Returns {value, type: 'realized'|'unrealized'|'calculated'}
   if(p.realized_pnl_pct !== undefined && isClosed(p)){
     return {value: p.realized_pnl_pct, type: 'realized'};
   }
@@ -274,7 +305,6 @@ function getPnlInfo(p){
   if(p.pnl_pct !== undefined){
     return {value: p.pnl_pct, type: isClosed(p) ? 'realized' : 'unrealized'};
   }
-  // Calculate from prices
   const entry = p.entry_price || p.entryPrice || 0;
   const cur = p.current_price || p.currentPrice || 0;
   if(entry && cur){
@@ -321,6 +351,16 @@ function fmtPrice(v){
   return v.toPrecision(4);
 }
 
+function getPickStatusTag(p){
+  if(!isClosed(p)){
+    return '<span class="pick-status active">ACTIVE</span>';
+  }
+  const w = isWin(p);
+  if(w === true) return '<span class="pick-status closed-win">WIN</span>';
+  if(w === false) return '<span class="pick-status closed-loss">LOSS</span>';
+  return '<span class="pick-status closed-neutral">CLOSED</span>';
+}
+
 function renderPick(p, showAlgo){
   const sym = normSym(p.symbol);
   const dir = getDir(p);
@@ -332,17 +372,23 @@ function renderPick(p, showAlgo){
   const entryDate = getEntryDate(p);
   const closeDate = closed ? getCloseDate(p) : null;
   const algo = showAlgo ? getAlgoName(p) : '';
+  const statusTag = getPickStatusTag(p);
 
   const pnlVal = pnlInfo.value;
   const pnlLabel = pnlInfo.type === 'realized' ? 'Realized' : pnlInfo.type === 'unrealized' ? 'Unrealized' : '';
   const pnlColor = pnlVal > 0 ? 'green' : pnlVal < 0 ? 'red' : '';
 
-  const dateStr = closed
-    ? (entryDate ? entryDate : '--') + (closeDate ? '<br><span style="color:#888">Closed: '+closeDate+'</span>' : '')
-    : (entryDate || '--');
+  let dateStr = '';
+  if(entryDate) dateStr += 'Opened: '+entryDate;
+  else dateStr += 'Opened: no timestamp';
+  if(closed && closeDate) dateStr += '<br>Closed: '+closeDate;
+  else if(closed) dateStr += '<br>Closed: no timestamp';
 
-  return `<div class="pick-row">
-    <span class="pick-sym">${sym}${closed?' *':''}</span>
+  const rowClass = closed ? 'pick-row closed-pick' : 'pick-row active-pick';
+
+  return `<div class="${rowClass}">
+    <span class="pick-sym">${sym}</span>
+    ${statusTag}
     <span class="pick-dir ${dir.toLowerCase()}">${dir}</span>
     <span class="pick-meta">
       ${algo ? '<span class="algo">'+algo+'</span><br>' : ''}
@@ -357,8 +403,7 @@ function renderSystemCard(sys, activeData, closedData){
   const activePicks = extractPicks(activeData);
   const closedPicks = closedData ? extractPicks(closedData) : [];
 
-  // Separate active vs closed from active_picks file (some systems mix them)
-  const trueActive = activePicks.filter(p=>!isClosed(p)).filter(p=>isWithinMinutes(p, currentFilter));
+  const trueActive = activePicks.filter(p=>!isClosed(p));
   const closedInActive = activePicks.filter(p=>isClosed(p));
   const allClosed = [...closedPicks, ...closedInActive];
 
@@ -367,7 +412,6 @@ function renderSystemCard(sys, activeData, closedData){
   const totalClosed = wins + losses;
   const wr = totalClosed > 0 ? (wins/totalClosed*100) : null;
 
-  // Separate realized and unrealized P/L
   const realizedPnl = allClosed.reduce((s,p) => {
     const v = p.realized_pnl_pct || p.unrealized_pnl_pct || p.pnl_pct;
     return v !== undefined ? s + v : s;
@@ -388,27 +432,30 @@ function renderSystemCard(sys, activeData, closedData){
     retrain: ['badge-retrain','RETRAINING']
   };
   const [badgeClass, badgeText] = badgeMap[sys.badge] || ['',''];
-
-  // Determine if we should show algo name (KIMI has many algorithms)
   const showAlgo = sys.id === 'kimi' || sys.id === 'claws_of_doom' || sys.id === 'alpha_engine';
-
-  // Show first 5 picks, then expandable
   const INITIAL_SHOW = 5;
+
+  // Should we hide sections based on filter?
+  const showActive = currentFilter !== 'closed';
+  const showClosed = currentFilter !== 'fresh';
+
+  // Next scan estimate
+  const nextScan = sys.scanInterval ? `Scans every ${sys.scanInterval} min` : '';
 
   let html = `<div class="sys-card" id="card-${sys.id}">
     <div class="sys-header">
       <div class="sys-name">${sys.name} <span class="sys-badge ${badgeClass}">${badgeText}</span></div>
+      <span class="sys-next-scan">${nextScan}</span>
     </div>
     <div class="sys-stats">
       <div class="sys-stat"><div class="sl">Win Rate</div><div class="sv ${wr!==null?(wr>=60?'green':wr>=40?'yellow':'red'):''}">${wr!==null?wr.toFixed(0)+'%':'--'}</div></div>
-      <div class="sys-stat"><div class="sl">Active Picks</div><div class="sv blue">${trueActive.length}</div></div>
+      <div class="sys-stat"><div class="sl">Active Picks</div><div class="sv green">${trueActive.length}</div></div>
       <div class="sys-stat"><div class="sl">Closed Trades</div><div class="sv">${totalClosed||'--'}</div></div>
       <div class="sys-stat"><div class="sl">Realized P/L</div><div class="sv ${realizedPnl>0?'green':realizedPnl<0?'red':''}">${totalClosed>0?(realizedPnl>0?'+':'')+realizedPnl.toFixed(1)+'%':'--'}</div></div>
       <div class="sys-stat"><div class="sl">Unrealized P/L</div><div class="sv ${unrealizedPnl>0?'green':unrealizedPnl<0?'red':''}">${trueActive.length>0?(unrealizedPnl>0?'+':'')+unrealizedPnl.toFixed(1)+'%':'--'}</div></div>
     </div>
     <div class="sys-note">${sys.methodology}</div>`;
 
-  // Status note (explanations for underperformers)
   if(sys.statusNote){
     html += `<div class="sys-note ${sys.statusNote.type}">${sys.statusNote.text}</div>`;
   }
@@ -416,8 +463,8 @@ function renderSystemCard(sys, activeData, closedData){
   html += `<div class="sys-picks">`;
 
   // Active picks section
-  if(trueActive.length > 0){
-    html += `<div class="pick-section-label">Active Picks (Unrealized P/L)</div>`;
+  if(showActive && trueActive.length > 0){
+    html += `<div class="pick-section-label active-section"><span class="dot-ind" style="background:#22c55e"></span> ${trueActive.length} Active Pick${trueActive.length>1?'s':''} — Unrealized P/L: ${unrealizedPnl>0?'+':''}${unrealizedPnl.toFixed(1)}%</div>`;
     const visibleActive = trueActive.slice(0, INITIAL_SHOW);
     const hiddenActive = trueActive.slice(INITIAL_SHOW);
     visibleActive.forEach(p => { html += renderPick(p, showAlgo); });
@@ -428,11 +475,13 @@ function renderSystemCard(sys, activeData, closedData){
       html += `</div>`;
       html += `<button class="expand-btn" onclick="toggleExpand('${expandId}',this)">Show ${hiddenActive.length} more active picks</button>`;
     }
+  } else if(showActive && currentFilter === 'fresh'){
+    html += `<div class="no-picks">No active picks right now</div>`;
   }
 
-  // Closed picks section (show last few)
-  if(allClosed.length > 0){
-    html += `<div class="pick-section-label" style="margin-top:8px">Recent Closed Trades (Realized P/L) — ${wins}W / ${losses}L</div>`;
+  // Closed picks section
+  if(showClosed && allClosed.length > 0){
+    html += `<div class="pick-section-label closed-section" style="margin-top:8px"><span class="dot-ind" style="background:#888"></span> ${allClosed.length} Closed Trade${allClosed.length>1?'s':''} — ${wins}W / ${losses}L — Realized P/L: ${realizedPnl>0?'+':''}${realizedPnl.toFixed(1)}%</div>`;
     const recentClosed = allClosed.slice(-INITIAL_SHOW).reverse();
     const olderClosed = allClosed.slice(0, Math.max(0, allClosed.length - INITIAL_SHOW)).reverse();
     recentClosed.forEach(p => { html += renderPick(p, showAlgo); });
@@ -454,12 +503,13 @@ function renderSystemCard(sys, activeData, closedData){
   if(sys.extra) sys.extra.forEach(e => { html += `<a href="${e.url}" target="_blank">${e.label}</a>`; });
   html += `</div></div>`;
 
-  return {html, activeCount:trueActive.length, closedCount:totalClosed||allClosed.length, wr, realizedPnl, unrealizedPnl, wins};
+  return {html, activeCount:trueActive.length, closedCount:totalClosed||allClosed.length, wr, realizedPnl, unrealizedPnl, wins, trueActive, sysName: sys.name, sysId: sys.id};
 }
 
 let currentFilter = 'all';
 let currentSort = 'wr';
 let allResults = [];
+let lastLoadTime = null;
 
 function setFilter(f){
   currentFilter = f;
@@ -473,17 +523,6 @@ function setSort(s){
   renderAll();
 }
 
-function isWithinMinutes(p, mins){
-  if(mins === 'all') return true;
-  const raw = p.entryDate || p.timestamp_est || p.timestamp || p.entry_time || p.created_at || null;
-  if(!raw) return true; // show picks without dates
-  try {
-    const d = new Date(raw);
-    if(isNaN(d.getTime())) return true;
-    return (Date.now() - d.getTime()) <= mins * 60 * 1000;
-  } catch(e){ return true; }
-}
-
 function toggleExpand(id, btn){
   const el = document.getElementById(id);
   if(el.style.display === 'none'){
@@ -495,17 +534,62 @@ function toggleExpand(id, btn){
   }
 }
 
+function renderFreshBanner(rendered){
+  const banner = document.getElementById('freshBanner');
+  const grid = document.getElementById('freshGrid');
+
+  // Collect all active picks across all systems
+  let freshPicks = [];
+  rendered.forEach(({sys, r}) => {
+    if(r.trueActive){
+      r.trueActive.forEach(p => {
+        freshPicks.push({pick:p, sysName:sys.name, sysId:sys.id});
+      });
+    }
+  });
+
+  if(currentFilter === 'fresh' && freshPicks.length > 0){
+    banner.style.display = 'block';
+    let html = '';
+    freshPicks.forEach(({pick:p, sysName}) => {
+      const sym = normSym(p.symbol);
+      const dir = getDir(p);
+      const pnlInfo = getPnlInfo(p);
+      const entry = p.entry_price || p.entryPrice || 0;
+      const tp = p.take_profit || p.tp_price || p.targetPrice || 0;
+      const sl = p.stop_loss || p.sl_price || p.stopPrice || 0;
+      const entryDate = getEntryDate(p);
+      const algo = getAlgoName(p);
+      const pnlVal = pnlInfo.value;
+      const pnlColor = pnlVal > 0 ? 'green' : pnlVal < 0 ? 'red' : '';
+      html += `<div class="fresh-pick">
+        <div>
+          <div class="fp-sym">${sym} <span class="pick-dir ${dir.toLowerCase()}" style="font-size:.55rem">${dir}</span></div>
+          <div style="font-size:.6rem;color:#22c55e">${sysName}</div>
+        </div>
+        <div class="fp-meta">
+          ${algo ? algo+'<br>' : ''}
+          E:${fmtPrice(entry)} TP:${fmtPrice(tp)} SL:${fmtPrice(sl)}<br>
+          ${entryDate ? entryDate : 'No timestamp'}
+        </div>
+        <div class="fp-pnl ${pnlColor}">${pnlVal!==null?(pnlVal>0?'+':'')+pnlVal.toFixed(2)+'%':'--'}<div style="font-size:.55rem;color:#888;font-weight:400">Unrealized</div></div>
+      </div>`;
+    });
+    grid.innerHTML = html;
+  } else {
+    banner.style.display = 'none';
+  }
+}
+
 function renderAll(){
   let activeGrid='', dormantGrid='';
   let totalActive=0, totalClosed=0, bestWR=0, bestWRName='', activeSysCount=0, portfolioRealizedPnl=0;
 
-  // First pass: render all cards and collect stats
   const rendered = allResults.map(({sys, active, closed}) => {
     const r = renderSystemCard(sys, active, closed);
     return {sys, r};
   });
 
-  // Sort by selected metric
   rendered.sort((a,b) => {
     if(currentSort === 'wr') return (b.r.wr||0) - (a.r.wr||0);
     if(currentSort === 'pnl') return (b.r.realizedPnl||0) - (a.r.realizedPnl||0);
@@ -536,11 +620,24 @@ function renderAll(){
   const pEl = document.getElementById('portfolioPnl');
   pEl.textContent = (portfolioRealizedPnl>0?'+':'')+portfolioRealizedPnl.toFixed(1)+'%';
   pEl.className = 'value '+(portfolioRealizedPnl>0?'green':portfolioRealizedPnl<0?'red':'');
-  document.getElementById('lastUpdate').textContent = 'Last refreshed: '+new Date().toLocaleString()+' | Data updates every 5-30 min via GitHub Actions';
+  document.getElementById('lastUpdate').textContent = 'Last refreshed: '+new Date().toLocaleString('en-US',{timeZone:'America/New_York'})+' EST';
+  lastLoadTime = Date.now();
+
+  // Render fresh picks banner
+  renderFreshBanner(rendered);
+}
+
+function updateCountdown(){
+  if(!lastLoadTime) return;
+  const elapsed = Math.floor((Date.now() - lastLoadTime) / 1000);
+  const remaining = Math.max(0, 300 - elapsed);
+  const m = Math.floor(remaining / 60);
+  const s = remaining % 60;
+  document.getElementById('nextRefresh').textContent = `Next refresh in ${m}:${String(s).padStart(2,'0')}`;
+  if(remaining <= 0) document.getElementById('nextRefresh').textContent = 'Refreshing...';
 }
 
 async function loadAll(){
-  // Fetch F&G and BTC price
   const [fngData, btcData] = await Promise.all([
     fetchJSON('https://api.alternative.me/fng/?limit=1'),
     fetchJSON('https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT'),
@@ -553,7 +650,6 @@ async function loadAll(){
   }
   if(btcData) document.getElementById('btcPrice').textContent = '$'+parseFloat(btcData.price).toLocaleString(undefined,{maximumFractionDigits:0});
 
-  // Fetch all system data in parallel
   const promises = SYSTEMS.map(async sys => {
     const [active, closed] = await Promise.all([
       fetchJSON(sys.activePath),
@@ -568,6 +664,8 @@ async function loadAll(){
 
 // Auto-refresh every 5 minutes
 setInterval(loadAll, 5 * 60 * 1000);
+// Update countdown every second
+setInterval(updateCountdown, 1000);
 
 loadAll();
 </script>
