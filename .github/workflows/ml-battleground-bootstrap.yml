@@ -34,7 +34,7 @@ jobs:
 
       - name: Run SUPERPOWERS Quick Bootstrap
         run: |
-          cd ml_battleground
+          cd ml_battleground || exit 1
           python -m bootstrap.run_bootstrap
         env:
           PYTHONUNBUFFERED: "1"
@@ -83,10 +83,9 @@ jobs:
 
       - name: System A first ML scan
         run: |
-          cd ml_battleground
+          cd ml_battleground || exit 1
           python -m system_a_filter.scanner
-        env:
-          # DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        # env DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 
       - name: Commit scan results
         run: |
@@ -118,10 +117,9 @@ jobs:
 
       - name: System B first ML scan
         run: |
-          cd ml_battleground
+          cd ml_battleground || exit 1
           python -m system_b_regime.scanner
-        env:
-          # DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        # env DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 
       - name: Commit scan results
         run: |
@@ -153,10 +151,9 @@ jobs:
 
       - name: System C first ML scan
         run: |
-          cd ml_battleground
+          cd ml_battleground || exit 1
           python -m system_c_deeplearn.scanner
-        env:
-          # DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        # env DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 
       - name: Commit scan results
         run: |

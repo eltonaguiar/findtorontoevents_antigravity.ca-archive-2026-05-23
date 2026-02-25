@@ -377,6 +377,18 @@ def run_scan():
         for p in newly_closed:
             send_pick_exit(p)
 
+    # ── 11. FreshPicks channel (new picks only) ──
+    if new_picks:
+        try:
+            from cross_aggregation.freshpicks_notify import send_fresh_picks_batch
+            send_fresh_picks_batch(
+                system=f"Mercury 2 v{VERSION}",
+                picks=new_picks,
+                dashboard_url="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/mercury2/",
+            )
+        except Exception as e:
+            log.warning(f"FreshPicks notify failed: {e}")
+
     log.info("=== Scan complete ===")
 
 

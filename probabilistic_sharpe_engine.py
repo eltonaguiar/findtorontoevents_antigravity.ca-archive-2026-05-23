@@ -21,8 +21,12 @@ from typing import Dict, List, Optional, Tuple, Any
 from dataclasses import dataclass
 import numpy as np
 import pandas as pd
-from scipy import stats
-from scipy.optimize import minimize_scalar
+try:
+    from scipy import stats
+    from scipy.optimize import minimize_scalar
+except ImportError:
+    stats = None
+    minimize_scalar = None
 import warnings
 
 warnings.filterwarnings('ignore')
@@ -58,7 +62,7 @@ class ProbabilisticSharpeConfig:
 class ProbabilisticSharpeAnalyzer:
     """Advanced Sharpe ratio analysis with statistical rigor"""
 
-    def __init__(self, config: ProbabilisticSharpeConfig = None):
+    def __init__(self, config: Optional[ProbabilisticSharpeConfig] = None):
         self.config = config or ProbabilisticSharpeConfig()
 
     def calculate_probabilistic_sharpe(self, returns: np.ndarray,
@@ -87,7 +91,7 @@ class ProbabilisticSharpeAnalyzer:
         if volatility == 0:
             return {'error': 'Zero volatility - cannot calculate Sharpe ratio'}
 
-        sharpe_ratio = self._annualize_sharpe(mean_return, volatility)
+        sharpe_ratio = self._annualize_sharpe(float(mean_return), float(volatility))
 
         # Probabilistic Sharpe ratio (expected value under null hypothesis)
         prob_sharpe = self._calculate_probabilistic_sharpe(returns)
@@ -129,7 +133,7 @@ class ProbabilisticSharpeAnalyzer:
         # Sharpe ratio
         mean_ret = np.mean(returns)
         std_ret = np.std(returns, ddof=1)
-        sr = self._annualize_sharpe(mean_ret, std_ret)
+        sr = self._annualize_sharpe(float(mean_ret), float(std_ret))
 
         # Probabilistic Sharpe ratio formula
         # PSR = (SR / sqrt(2/n)) * sqrt(2 * max(SR^2, 0) + 1) - SR
@@ -154,8 +158,8 @@ class ProbabilisticSharpeAnalyzer:
             std_ret = np.std(boot_returns, ddof=1)
 
             if std_ret > 0:
-                sr = self._annualize_sharpe(mean_ret, std_ret)
-                sharpe_ratios.append(sr)
+                sr = self._annualize_sharpe(float(mean_ret), float(std_ret))
+                sharpe_ratios.append(float(sr))
 
         if not sharpe_ratios:
             return 0.0, 0.0
@@ -187,7 +191,7 @@ class ProbabilisticSharpeAnalyzer:
             return 1.0
 
         # t-statistic for Sharpe ratio
-        sr = self._annualize_sharpe(mean_ret, std_ret)
+        sr = self._annualize_sharpe(float(mean_ret), float(std_ret))
         se_sr = np.sqrt((1 + sr**2/2) / (n - 1))  # Standard error of Sharpe ratio
 
         t_stat = sr / se_sr
@@ -202,7 +206,7 @@ class ProbabilisticSharpeAnalyzer:
 class MonteCarloStrategyValidator:
     """Monte Carlo validation of trading strategies"""
 
-    def __init__(self, config: ProbabilisticSharpeConfig = None):
+    def __init__(self, config: Optional[ProbabilisticSharpeConfig] = None):
         self.config = config or ProbabilisticSharpeConfig()
 
     def validate_strategy(self, strategy_returns: np.ndarray,
@@ -316,7 +320,7 @@ class MonteCarloStrategyValidator:
         if std_ret == 0:
             return 0.0
 
-        return self._annualize_sharpe(mean_ret, std_ret)
+        return float(self._annualize_sharpe(float(mean_ret), float(std_ret)))
 
     def _annualize_sharpe(self, mean_return: float, volatility: float) -> float:
         """Annualize Sharpe ratio"""
@@ -324,7 +328,7 @@ class MonteCarloStrategyValidator:
         ann_vol = volatility * np.sqrt(self.config.ANNUALIZATION_FACTOR)
         return (ann_return - self.config.RISK_FREE_RATE) / ann_vol
 
-    def _calculate_strategy_metrics(self, returns: np.ndarray) -> Dict[str, float]:
+    def _calculate_strategy_metrics(self, returns: np.ndarray) -> Dict[str, Any]:
         """Calculate comprehensive strategy metrics"""
         cumulative = np.cumprod(1 + returns)
         max_dd = self._calculate_max_drawdown(cumulative)
@@ -377,7 +381,7 @@ class MonteCarloStrategyValidator:
             'outperformance_95th_percentile': np.percentile(outperformance, 95)
         }
 
-    def _calculate_risk_metrics(self, mc_results: Dict) -> Dict[str, float]:
+    def _calculate_risk_metrics(self, mc_results: Dict) -> Dict[str, Any]:
         """Calculate risk metrics from Monte Carlo results"""
         max_drawdowns = np.array(mc_results['max_drawdowns'])
         sharpe_ratios = np.array(mc_results['sharpe_ratios'])
@@ -416,7 +420,7 @@ class MonteCarloStrategyValidator:
 class StrategyValidationEngine:
     """Complete strategy validation with probabilistic methods"""
 
-    def __init__(self, config: ProbabilisticSharpeConfig = None):
+    def __init__(self, config: Optional[ProbabilisticSharpeConfig] = None):
         self.config = config or ProbabilisticSharpeConfig()
         self.sharpe_analyzer = ProbabilisticSharpeAnalyzer(config)
         self.mc_validator = MonteCarloStrategyValidator(config)

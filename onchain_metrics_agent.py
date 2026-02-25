@@ -20,7 +20,7 @@ import asyncio
 import logging
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple, Any
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, field
 import aiohttp
 import numpy as np
 import pandas as pd
@@ -47,14 +47,19 @@ class OnChainConfig:
     BLOCKCHAIN_COM_API_KEY: str = ''
 
     # Assets to track
-    SYMBOLS: List[str] = None
+    SYMBOLS: List[str] = field(default_factory=lambda: ['BTC', 'ETH', 'SOL', 'ADA'])
 
     # Update frequencies
     METRICS_INTERVAL: int = 300  # 5 minutes
     WHALE_INTERVAL: int = 60     # 1 minute
 
     # Whale transaction thresholds (in USD)
-    WHALE_THRESHOLDS: Dict[str, float] = None
+    WHALE_THRESHOLDS: Dict[str, float] = field(default_factory=lambda: {
+        'BTC': 1000000,
+        'ETH': 500000,
+        'SOL': 100000,
+        'ADA': 50000
+    })
 
     # Metrics to calculate
     ENABLE_WHALE_TRACKING: bool = True
@@ -62,17 +67,7 @@ class OnChainConfig:
     ENABLE_NETWORK_METRICS: bool = True
     ENABLE_MINING_METRICS: bool = True
 
-    def __post_init__(self):
-        if self.SYMBOLS is None:
-            self.SYMBOLS = ['BTC', 'ETH', 'SOL', 'ADA']
 
-        if self.WHALE_THRESHOLDS is None:
-            self.WHALE_THRESHOLDS = {
-                'BTC': 1000000,  # $1M
-                'ETH': 500000,   # $500K
-                'SOL': 100000,   # $100K
-                'ADA': 50000     # $50K
-            }
 
 # ============================================================================
 # DATA STRUCTURES
@@ -165,7 +160,7 @@ class GlassnodeClient:
         self.api_key = api_key
         self.base_url = "https://api.glassnode.com/v1/metrics"
 
-    async def get_metric(self, asset: str, metric: str, since: datetime = None) -> Optional[List[Dict]]:
+    async def get_metric(self, asset: str, metric: str, since: Optional[datetime] = None) -> Optional[List[Dict]]:
         """Fetch metric data from Glassnode"""
         try:
             url = f"{self.base_url}/{asset}/{metric}"
@@ -175,8 +170,8 @@ class GlassnodeClient:
                 'c': 'USD'
             }
 
-            if since:
-                params['s'] = int(since.timestamp())
+            if since is not None:
+                params['s'] = str(int(since.timestamp()))
 
             async with aiohttp.ClientSession() as session:
                 async with session.get(url, params=params) as response:

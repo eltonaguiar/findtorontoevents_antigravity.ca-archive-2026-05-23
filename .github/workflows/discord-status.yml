@@ -20,6 +20,7 @@ jobs:
         run: pip install requests
       
       - name: Generate and send Discord status
-        env:
-          DISCORD_STATUS_WEBHOOK: ${{ secrets.DISCORD_STATUS_WEBHOOK }}
-        run: python discord_status.py
+        # DISABLED: hourly status spam — use Hub page instead
+        # env:
+        #   DISCORD_STATUS_WEBHOOK: ${{ secrets.DISCORD_STATUS_WEBHOOK }}
+        run: echo "Discord status disabled — see Hub at https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/"

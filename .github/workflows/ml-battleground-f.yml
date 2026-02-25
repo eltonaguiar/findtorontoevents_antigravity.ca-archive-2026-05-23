@@ -77,6 +77,7 @@ jobs:
       - name: Send Discord Notifications
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_WEBHOOK_FRESHPICKS: ${{ secrets.DISCORD_WEBHOOK_FRESHPICKS }}
         run: |
           pip install -q requests
           python3 << 'PYEOF'
@@ -138,9 +139,50 @@ jobs:
 
           try:
               r = requests.post(webhook, json={'embeds': [embed]}, timeout=10)
-              print(f'  Discord: sent ({r.status_code})')
+              print(f'  Discord status: sent ({r.status_code})')
           except Exception as e:
-              print(f'  Discord: failed ({e})')
+              print(f'  Discord status: failed ({e})')
+
+          # FreshPicks channel — new picks only
+          fp_webhook = os.environ.get('DISCORD_WEBHOOK_FRESHPICKS', '')
+          if fp_webhook and new_picks:
+              from datetime import timedelta
+              EST = timezone(timedelta(hours=-5))
+              now_est = datetime.now(EST).strftime('%Y-%m-%d %I:%M %p EST')
+              for p in new_picks:
+                  sym = p.get('symbol', '???')
+                  direction = p.get('direction', 'LONG')
+                  entry = p.get('entry_price', 0)
+                  tp = p.get('tp_price', 0)
+                  sl = p.get('sl_price', 0)
+                  conf = p.get('confidence', 0)
+                  strategy = p.get('strategy_name', p.get('strategy', 'unknown'))
+                  reason = p.get('reason', '')
+                  tp_pct = ((tp / entry - 1) * 100) if entry and tp else 0
+                  sl_pct = ((1 - sl / entry) * 100) if entry and sl else 0
+                  conf_str = f'{conf*100:.0f}%' if conf <= 1 else f'{conf:.0f}%'
+                  dir_emoji = '\U0001f7e2' if direction == 'LONG' else '\U0001f534'
+                  fp_color = 0x22C55E if direction == 'LONG' else 0xEF4444
+                  fp_embed = {
+                      'title': f'{dir_emoji} {direction}: {sym}',
+                      'color': fp_color,
+                      'fields': [
+                          {'name': 'Entry', 'value': f'${entry:,.2f}', 'inline': True},
+                          {'name': f'Target (+{tp_pct:.1f}%)', 'value': f'${tp:,.2f}', 'inline': True},
+                          {'name': f'Stop (-{sl_pct:.1f}%)', 'value': f'${sl:,.2f}', 'inline': True},
+                          {'name': 'Confidence', 'value': conf_str, 'inline': True},
+                          {'name': 'Strategy', 'value': strategy, 'inline': True},
+                          {'name': 'System', 'value': 'Claws of Doom v3', 'inline': True},
+                      ],
+                      'description': f'{reason[:200]}\n[View Dashboard](https://eltonaguiar.github.io/CLAWSOFDOOM/)',
+                      'footer': {'text': f'Claws of Doom (System F) | {now_est}'},
+                      'timestamp': datetime.now(timezone.utc).isoformat(),
+                  }
+                  try:
+                      r2 = requests.post(fp_webhook, json={'embeds': [fp_embed]}, timeout=10)
+                      print(f'  FreshPicks: {sym} {direction} sent ({r2.status_code})')
+                  except Exception as e2:
+                      print(f'  FreshPicks: {sym} failed ({e2})')
           PYEOF
 
       - name: Commit synced data

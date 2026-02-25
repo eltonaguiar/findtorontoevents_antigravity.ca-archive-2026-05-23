@@ -27,8 +27,7 @@ jobs:
           pip install -r ml_battleground/requirements.txt
 
       - name: Run System E Scanner
-        env:
-          # DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        # env DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
           echo "=== System E: The Momentum v1.0.0 ==="
           python -m ml_battleground.system_e_momentum.scanner

@@ -21,8 +21,14 @@ import logging
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple, Any
 from dataclasses import dataclass, asdict, field
-import websockets
-import aiohttp
+try:
+    import websockets
+except ImportError:
+    websockets = None
+try:
+    import aiohttp
+except ImportError:
+    aiohttp = None
 import numpy as np
 import pandas as pd
 
@@ -166,6 +172,9 @@ class BinanceL2Fetcher:
         """Subscribe to real-time order book updates"""
         stream_name = f"{symbol.lower()}@depth{self.config.MAX_DEPTH}@100ms"
 
+        if websockets is None:
+            logger.error("websockets library not installed")
+            return
         try:
             async with websockets.connect(f"{self.ws_url}/{stream_name}") as websocket:
                 logger.info(f"Connected to Binance WebSocket for {symbol}")

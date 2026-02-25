@@ -27,8 +27,7 @@ jobs:
           pip install -r ml_battleground/requirements.txt
 
       - name: Run System D Scanner
-        env:
-          # DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        # env DISABLED: system underperforming — DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
           echo "=== System D: The Carry Trade v1.0.0 ==="
           python -m ml_battleground.system_d_carry.scanner
