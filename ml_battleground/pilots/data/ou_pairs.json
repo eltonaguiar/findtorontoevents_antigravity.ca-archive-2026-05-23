@@ -1,6 +1,6 @@
 {
   "pilot": "ou_pairs_trading",
-  "timestamp": "2026-02-25T16:55:49.272292+00:00",
+  "timestamp": "2026-02-25T17:47:42.127395+00:00",
   "parameters": {
     "entry_zscore": 2.0,
     "exit_zscore": 0.0,
@@ -8,35 +8,61 @@
     "lookback_hours": 500
   },
   "pairs_analyzed": 5,
-  "cointegrated_count": 1,
+  "cointegrated_count": 2,
   "active_signals": 0,
   "model_type": "OLS_cointegration_OU",
   "reference": "Huang (2016): OU optimal pairs Sharpe 0.8-2.4",
   "pairs": [
     {
-      "pair": "SOLUSDT/AVAXUSDT",
-      "sym_a": "SOLUSDT",
-      "sym_b": "AVAXUSDT",
-      "price_a": 87.5215,
-      "price_b": 9.7441,
+      "pair": "XRPUSDT/ADAUSDT",
+      "sym_a": "XRPUSDT",
+      "sym_b": "ADAUSDT",
+      "price_a": 1.4679,
+      "price_b": 0.2961,
       "cointegrated": true,
-      "adf_stat": -3.328,
-      "cointegration_pvalue": 0.0137,
-      "hedge_ratio": 0.8546,
-      "half_life_hours": 11.9,
-      "half_life_days": 0.5,
-      "z_score": -1.4743,
-      "z_score_rolling": -1.1185,
+      "adf_stat": -3.0522,
+      "cointegration_pvalue": 0.0303,
+      "hedge_ratio": 0.7485,
+      "half_life_hours": 7.2,
+      "half_life_days": 0.3,
+      "z_score": -1.6909,
+      "z_score_rolling": -1.4062,
       "signal": "NO_SIGNAL",
       "direction_a": "",
       "direction_b": "",
-      "reason": "Spread z=-1.47 within normal range (-2.0 to 2.0)",
+      "reason": "Spread z=-1.69 within normal range (-2.0 to 2.0)",
       "spread_stats": {
         "mean": 0.0,
-        "std": 0.012503,
-        "current": -0.018432,
-        "min_30d": -0.032301,
-        "max_30d": 0.02869
+        "std": 0.008325,
+        "current": -0.014077,
+        "min_30d": -0.025647,
+        "max_30d": 0.022426
+      }
+    },
+    {
+      "pair": "SOLUSDT/AVAXUSDT",
+      "sym_a": "SOLUSDT",
+      "sym_b": "AVAXUSDT",
+      "price_a": 88.5553,
+      "price_b": 9.6511,
+      "cointegrated": true,
+      "adf_stat": -3.273,
+      "cointegration_pvalue": 0.0161,
+      "hedge_ratio": 0.8615,
+      "half_life_hours": 8.9,
+      "half_life_days": 0.37,
+      "z_score": 0.0566,
+      "z_score_rolling": -0.0058,
+      "signal": "EXIT",
+      "direction_a": "",
+      "direction_b": "",
+      "reason": "Spread z=0.06 near mean: close positions",
+      "spread_stats": {
+        "mean": 0.0,
+        "std": 0.012413,
+        "current": 0.000703,
+        "min_30d": -0.03293,
+        "max_30d": 0.028731
       }
     },
     {
@@ -44,44 +70,33 @@
       "sym_a": "BTCUSDT",
       "sym_b": "ETHUSDT",
       "cointegrated": false,
-      "adf_stat": -0.4961,
-      "cointegration_pvalue": 0.8928,
-      "hedge_ratio": 0.8425,
+      "adf_stat": -0.021,
+      "cointegration_pvalue": 0.9568,
+      "hedge_ratio": 0.8265,
       "signal": "NO_SIGNAL",
-      "reason": "Not cointegrated (p=0.893)"
+      "reason": "Not cointegrated (p=0.957)"
     },
     {
       "pair": "ETHUSDT/BNBUSDT",
       "sym_a": "ETHUSDT",
       "sym_b": "BNBUSDT",
       "cointegrated": false,
-      "adf_stat": -0.9866,
-      "cointegration_pvalue": 0.7581,
-      "hedge_ratio": 1.0655,
+      "adf_stat": -0.4737,
+      "cointegration_pvalue": 0.8971,
+      "hedge_ratio": 1.0865,
       "signal": "NO_SIGNAL",
-      "reason": "Not cointegrated (p=0.758)"
+      "reason": "Not cointegrated (p=0.897)"
     },
     {
       "pair": "LINKUSDT/DOTUSDT",
       "sym_a": "LINKUSDT",
       "sym_b": "DOTUSDT",
       "cointegrated": false,
-      "adf_stat": -2.7411,
-      "cointegration_pvalue": 0.0672,
-      "hedge_ratio": 0.7348,
+      "adf_stat": -2.7716,
+      "cointegration_pvalue": 0.0624,
+      "hedge_ratio": 0.7189,
       "signal": "NO_SIGNAL",
-      "reason": "Not cointegrated (p=0.067)"
-    },
-    {
-      "pair": "XRPUSDT/ADAUSDT",
-      "sym_a": "XRPUSDT",
-      "sym_b": "ADAUSDT",
-      "cointegrated": false,
-      "adf_stat": -2.3825,
-      "cointegration_pvalue": 0.1467,
-      "hedge_ratio": 0.7608,
-      "signal": "NO_SIGNAL",
-      "reason": "Not cointegrated (p=0.147)"
+      "reason": "Not cointegrated (p=0.062)"
     }
   ]
 }
