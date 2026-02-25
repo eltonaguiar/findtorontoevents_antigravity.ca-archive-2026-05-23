@@ -98,6 +98,12 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 .fresh-pick .fp-sym{font-weight:700;font-size:.9rem;color:#fff}
 .fresh-pick .fp-meta{font-size:.7rem;color:#888;line-height:1.4}
 .fresh-pick .fp-pnl{text-align:right;font-weight:700;font-size:.85rem}
+.fp-gauge{margin-top:4px;height:6px;background:#1e1e3a;border-radius:3px;position:relative;overflow:visible}
+.fp-gauge-fill{height:100%;border-radius:3px;transition:width .3s}
+.fp-gauge-marker{position:absolute;top:-3px;width:2px;height:12px;background:#fff;border-radius:1px;transform:translateX(-50%)}
+.fp-gauge-labels{display:flex;justify-content:space-between;font-size:8px;color:#666;margin-top:2px}
+.fp-cur-price{font-size:.7rem;color:#aaa;margin-top:3px;text-align:center}
+.fp-cur-price .price-val{color:#fff;font-weight:600}
 .tooltip-wrap{position:relative;cursor:help}
 .tooltip-wrap .tip{display:none;position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);background:#1a1a2e;border:1px solid #3b82f6;border-radius:8px;padding:10px 14px;min-width:220px;z-index:999;font-size:.72rem;color:#ccc;line-height:1.5;white-space:normal;box-shadow:0 4px 20px rgba(0,0,0,.5);pointer-events:none}
 .tooltip-wrap .tip::after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);border:6px solid transparent;border-top-color:#3b82f6}
@@ -108,7 +114,52 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 .tip .tip-val{font-weight:600}
 .tip .tip-val.green{color:#22c55e}.tip .tip-val.red{color:#ef4444}
 .tip .tip-formula{color:#666;font-style:italic;font-size:.65rem;margin-top:4px;border-top:1px solid #1e1e3a;padding-top:3px}
-@media(max-width:600px){.systems-grid{grid-template-columns:1fr}.top-bar{flex-direction:column}.sys-stats{grid-template-columns:repeat(3,1fr)}.pick-row{grid-template-columns:60px 44px 38px 1fr auto}.filter-bar{flex-direction:column;align-items:flex-start}.fresh-banner .fresh-grid{grid-template-columns:1fr}.tooltip-wrap .tip{left:0;transform:none;min-width:180px}}
+@media(max-width:600px){.systems-grid{grid-template-columns:1fr}.top-bar{flex-direction:column}.sys-stats{grid-template-columns:repeat(3,1fr)}.pick-row{grid-template-columns:60px 44px 38px 1fr auto}.filter-bar{flex-direction:column;align-items:flex-start}.fresh-banner .fresh-grid{grid-template-columns:1fr}.tooltip-wrap .tip{left:0;transform:none;min-width:180px}.cal-grid{grid-template-columns:repeat(7,1fr)!important}.cal-day{min-height:56px!important}.cal-pnl{font-size:11px!important}.cal-filter-bar{flex-direction:column;align-items:flex-start}.cal-filter-group{flex-wrap:wrap}}
+/* ── TAB BAR ── */
+.tab-bar{display:flex;gap:0;margin-bottom:20px;border-bottom:2px solid #1e1e3a}
+.tab-btn{background:none;border:none;color:#888;font-size:.9rem;font-weight:600;padding:10px 24px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .2s;font-family:inherit}
+.tab-btn:hover{color:#ccc}
+.tab-btn.active{color:#3b82f6;border-bottom-color:#3b82f6}
+.tab-btn .tab-badge{font-size:.6rem;background:#3b82f622;color:#3b82f6;padding:1px 6px;border-radius:8px;margin-left:6px;font-weight:400}
+/* ── P&L CALENDAR ── */
+.calendar-view{display:none}
+.calendar-view.active{display:block}
+.systems-view{display:none}
+.systems-view.active{display:block}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-family:'SF Mono','Fira Code','Cascadia Code',monospace;font-size:11px}
+.cal-header{text-align:center;padding:6px 4px;color:#888;font-size:9px;letter-spacing:1px;text-transform:uppercase}
+.cal-day{position:relative;min-height:72px;border-radius:6px;padding:6px;border:1px solid #1e1e3a;transition:all .15s;cursor:default}
+.cal-day:hover{border-color:#8b5cf6}
+.cal-day.future{opacity:.3}
+.cal-day.empty{border-color:transparent;min-height:0}
+.cal-day .cal-date{font-size:10px;color:#888;margin-bottom:4px}
+.cal-day .cal-date.today{color:#8b5cf6;font-weight:700}
+.cal-day .cal-pnl{font-size:14px;font-weight:700;text-align:center;padding:4px 0}
+.cal-day .cal-pnl.pos{color:#22c55e}
+.cal-day .cal-pnl.neg{color:#ef4444}
+.cal-day .cal-pnl.zero{color:#888}
+.cal-day .cal-trades{font-size:9px;color:#888;text-align:center}
+.cal-day.day-green{background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.3)}
+.cal-day.day-red{background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.3)}
+.cal-day.day-neutral{background:#12121e}
+.cal-month-label{grid-column:1/-1;font-size:13px;font-weight:700;color:#fff;padding:12px 4px 4px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+.cal-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:12px;font-family:'SF Mono','Fira Code',monospace;font-size:11px}
+.cal-summary-card{background:#12121e;border:1px solid #1e1e3a;border-radius:6px;padding:8px 12px;text-align:center}
+.cal-stat-val{font-size:1.2rem;font-weight:700}
+.cal-stat-label{font-size:.65rem;color:#888;text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
+.cal-filter-bar{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;align-items:flex-start}
+.cal-filter-group{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.cal-filter-group .cal-fg-label{color:#888;font-size:.7rem;text-transform:uppercase;letter-spacing:.5px;margin-right:4px}
+.cal-fpill{background:#1e1e3a;color:#888;border:1px solid #333;padding:3px 12px;border-radius:14px;cursor:pointer;font-size:.7rem;transition:all .2s;white-space:nowrap}
+.cal-fpill:hover{color:#fff;border-color:#8b5cf6}
+.cal-fpill.active{background:#8b5cf622;color:#8b5cf6;border-color:#8b5cf6}
+.cal-fpill .pill-count{font-size:9px;opacity:.6;margin-left:3px}
+.cal-tooltip{position:fixed;display:none;background:#1a1a2e;border:1px solid #3b82f6;border-radius:8px;padding:10px 14px;min-width:280px;max-width:450px;z-index:9999;font-size:.72rem;color:#ccc;line-height:1.5;box-shadow:0 4px 20px rgba(0,0,0,.6);pointer-events:none}
+.cal-breakdown-table{width:100%;border-collapse:collapse;font-size:11px;margin-top:8px}
+.cal-breakdown-table th{text-align:left;padding:6px 10px;color:#888;font-size:9px;text-transform:uppercase;background:#12121e}
+.cal-breakdown-table td{padding:5px 10px;border-top:1px solid rgba(42,42,74,.3)}
+.version-marker{position:absolute;top:0;right:4px;width:8px;height:8px;border-radius:50%;background:#8b5cf6;border:1px solid #a78bfa;cursor:help;z-index:2}
+.version-marker:hover{transform:scale(1.3)}
 </style>
 </head>
 <body>
@@ -123,6 +174,12 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
   <button onclick="location.reload()">Refresh Now</button>
 </div>
 
+<div class="tab-bar">
+  <button class="tab-btn active" data-tab="systems" onclick="switchTab('systems')">Systems</button>
+  <button class="tab-btn" data-tab="calendar" onclick="switchTab('calendar')">P&L Calendar</button>
+</div>
+
+<div class="systems-view active">
 <div class="top-bar" id="topMetrics">
   <div class="metric-card tooltip-wrap"><div class="label">Fear & Greed</div><div class="value" id="fng">--</div><div class="tip"><div class="tip-title">Fear & Greed Index</div>0-25 = Extreme Fear, 25-45 = Fear<br>45-55 = Neutral, 55-75 = Greed<br>75-100 = Extreme Greed<div class="tip-formula">Source: alternative.me — aggregates volatility, volume, social media, dominance, and trends.</div></div></div>
   <div class="metric-card tooltip-wrap"><div class="label">BTC Price</div><div class="value" id="btcPrice">--</div><div class="tip"><div class="tip-title">Bitcoin Spot Price</div><div class="tip-formula">Live price from Binance BTCUSDT spot market. Updates on each page refresh.</div></div></div>
@@ -165,6 +222,13 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 
 <div class="section-title"><span class="dot" style="background:#666"></span> Dormant / Paused Systems</div>
 <div class="systems-grid" id="dormantGrid"></div>
+</div><!-- end systems-view -->
+
+<div class="calendar-view" id="calendarView">
+  <div class="cal-filter-bar" id="calFilterBar"></div>
+  <div id="calContainer"><div class="loading">Loading calendar data...</div></div>
+  <div class="cal-tooltip" id="calTooltip"></div>
+</div>
 
 <script>
 const BASE = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/';
@@ -582,10 +646,44 @@ function renderFreshBanner(rendered){
       const entry = p.entry_price || p.entryPrice || 0;
       const tp = p.take_profit || p.tp_price || p.targetPrice || 0;
       const sl = p.stop_loss || p.sl_price || p.stopPrice || 0;
+      const cur = p.current_price || p.currentPrice || 0;
       const entryDate = getEntryDate(p);
       const algo = getAlgoName(p);
       const pnlVal = pnlInfo.value;
       const pnlColor = pnlVal > 0 ? 'green' : pnlVal < 0 ? 'red' : '';
+
+      // Build gauge: SL ←——[entry]——[current]——→ TP
+      let gaugeHtml = '';
+      if (entry && tp && sl && cur) {
+        const range = Math.abs(tp - sl);
+        if (range > 0) {
+          const isLong = dir === 'LONG';
+          // Position current price as % between SL and TP
+          const low = isLong ? sl : tp;
+          const high = isLong ? tp : sl;
+          const entryPct = Math.max(0, Math.min(100, ((entry - low) / (high - low)) * 100));
+          const curPct = Math.max(0, Math.min(100, ((cur - low) / (high - low)) * 100));
+          const fillColor = curPct > entryPct ? '#22c55e' : '#ef4444';
+          const tpPct = isLong ? 100 : 0;
+          const slPct = isLong ? 0 : 100;
+          // Distance to TP and SL as %
+          const distToTP = ((Math.abs(tp - cur) / cur) * 100).toFixed(1);
+          const distToSL = ((Math.abs(cur - sl) / cur) * 100).toFixed(1);
+          gaugeHtml = `<div class="fp-cur-price">Now: <span class="price-val">$${fmtPrice(cur)}</span></div>
+            <div class="fp-gauge">
+              <div class="fp-gauge-fill" style="width:${curPct}%;background:${fillColor}"></div>
+              <div class="fp-gauge-marker" style="left:${entryPct}%;background:#eab308" title="Entry: $${fmtPrice(entry)}"></div>
+              <div class="fp-gauge-marker" style="left:${curPct}%;background:#fff" title="Current: $${fmtPrice(cur)}"></div>
+            </div>
+            <div class="fp-gauge-labels">
+              <span style="color:#ef4444">SL ${distToSL}% away</span>
+              <span style="color:#22c55e">TP ${distToTP}% away</span>
+            </div>`;
+        }
+      } else if (cur) {
+        gaugeHtml = `<div class="fp-cur-price">Now: <span class="price-val">$${fmtPrice(cur)}</span></div>`;
+      }
+
       html += `<div class="fresh-pick">
         <div>
           <div class="fp-sym">${sym} <span class="pick-dir ${dir.toLowerCase()}" style="font-size:.55rem">${dir}</span></div>
@@ -595,6 +693,7 @@ function renderFreshBanner(rendered){
           ${algo ? algo+'<br>' : ''}
           E:${fmtPrice(entry)} TP:${fmtPrice(tp)} SL:${fmtPrice(sl)}<br>
           ${entryDate ? entryDate : 'No timestamp'}
+          ${gaugeHtml}
         </div>
         <div class="fp-pnl ${pnlColor}">${pnlVal!==null?(pnlVal>0?'+':'')+pnlVal.toFixed(2)+'%':'--'}<div style="font-size:.55rem;color:#888;font-weight:400">Unrealized</div></div>
       </div>`;
@@ -703,6 +802,433 @@ setInterval(loadAll, 5 * 60 * 1000);
 setInterval(updateCountdown, 1000);
 
 loadAll();
+
+// ── TAB SWITCHING ──
+let currentTab = 'systems';
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelector('.systems-view').classList.toggle('active', tab === 'systems');
+  document.querySelector('.calendar-view').classList.toggle('active', tab === 'calendar');
+  if (tab === 'calendar') renderCalendar();
+}
+
+// ── P&L CALENDAR ──
+const calFilterState = { system: 'all', strategies: new Set(), range: '60' };
+let versionEpochs = {}; // { systemId: [{date, message, sha}] }
+
+// Scanner files to track for version changes
+const SCANNER_PATHS = {
+  mercury2: 'mercury2/scanner.py',
+  alpha_engine: 'alpha_engine/scanner.py',
+  kimi: 'KIMI_RISEOFTHECLAW/live_scanner.py',
+  claws_of_doom: null, // external repo
+  crypto_ml_edge: 'crypto_ml_edge/pipeline_train.py',
+  claude_gainer: 'claude_gainer_ml/train_model.py',
+  ml_bg_a: 'ml_battleground/system_a_filter/pilot_a.py',
+  ml_bg_b: 'ml_battleground/system_b_regime/pilot_b.py',
+  ml_bg_c: 'ml_battleground/system_c_deeplearn/pilot_c.py',
+};
+
+async function fetchVersionEpochs() {
+  const REPO_API = 'https://api.github.com/repos/eltonaguiar/findtorontoevents_antigravity.ca/commits';
+  const promises = Object.entries(SCANNER_PATHS).map(async ([sysId, path]) => {
+    if (!path) return;
+    try {
+      const r = await fetch(`${REPO_API}?path=${path}&per_page=30`, {cache:'no-store'});
+      if (!r.ok) return;
+      const commits = await r.json();
+      versionEpochs[sysId] = commits.map(c => ({
+        date: c.commit.author.date.slice(0, 10),
+        message: c.commit.message.split('\n')[0].slice(0, 80),
+        sha: c.sha.slice(0, 7)
+      }));
+    } catch(e) {}
+  });
+  await Promise.all(promises);
+}
+
+function escH(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function getCloseDateISO(p) {
+  const raw = p.close_time || p.exit_time || p.closed_at || p.closeDate || p.exit_date || null;
+  if (!raw) return null;
+  try { const d = new Date(raw); return isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10); } catch { return null; }
+}
+
+function getEntryDateISO(p) {
+  const raw = p.entryDate || p.timestamp_est || p.timestamp || p.entry_time || p.created_at || p.entry_date || null;
+  if (!raw) return null;
+  try { const d = new Date(raw); return isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10); } catch { return null; }
+}
+
+function collectAllClosedTrades() {
+  const trades = [];
+  allResults.forEach(({sys, active, closed}) => {
+    const activePicks = extractPicks(active);
+    const closedPicks = closed ? extractPicks(closed) : [];
+    const closedInActive = activePicks.filter(p => isClosed(p));
+    const allClosed = [...closedPicks, ...closedInActive];
+
+    allClosed.forEach(p => {
+      const date = getCloseDateISO(p) || getEntryDateISO(p);
+      if (!date) return;
+      const pnlInfo = getPnlInfo(p);
+      const pnl = pnlInfo.value;
+      if (pnl === null) return;
+      const won = isWin(p);
+      const strategy = getAlgoName(p) || 'default';
+      const version = p.version || null;
+      trades.push({
+        date,
+        symbol: normSym(p.symbol),
+        pnl,
+        won: won === true,
+        lost: won === false,
+        strategy,
+        system: sys.id,
+        systemName: sys.name,
+        version
+      });
+    });
+  });
+  return trades;
+}
+
+function getVersionForDate(sysId, dateStr) {
+  const epochs = versionEpochs[sysId];
+  if (!epochs || !epochs.length) return null;
+  // Find the most recent commit before or on this date
+  for (const e of epochs) {
+    if (e.date <= dateStr) return e;
+  }
+  return epochs[epochs.length - 1];
+}
+
+function renderCalendar() {
+  const container = document.getElementById('calContainer');
+  const filterBar = document.getElementById('calFilterBar');
+  const tooltip = document.getElementById('calTooltip');
+
+  const allTrades = collectAllClosedTrades();
+  if (allTrades.length === 0) {
+    container.innerHTML = '<div class="loading">No closed trades yet. Calendar populates as picks close.</div>';
+    filterBar.innerHTML = '';
+    return;
+  }
+
+  // Collect unique systems and strategies
+  const systemSet = new Set(allTrades.map(t => t.system));
+  const allSystems = [...systemSet];
+  const sysNameMap = {};
+  allTrades.forEach(t => { sysNameMap[t.system] = t.systemName; });
+
+  // Filter trades based on current filter state
+  let filtered = allTrades;
+  if (calFilterState.system !== 'all') {
+    filtered = filtered.filter(t => t.system === calFilterState.system);
+  }
+
+  // Get strategies from filtered (by system) trades
+  const stratCounts = {};
+  filtered.forEach(t => { stratCounts[t.strategy] = (stratCounts[t.strategy] || 0) + 1; });
+  const allStrategies = Object.keys(stratCounts).sort((a, b) => (stratCounts[b] || 0) - (stratCounts[a] || 0));
+  const hasStratFilter = calFilterState.strategies.size > 0;
+
+  if (hasStratFilter) {
+    filtered = filtered.filter(t => calFilterState.strategies.has(t.strategy));
+  }
+
+  // Time range filter
+  const now = new Date();
+  const rangeDays = calFilterState.range === 'all' ? 9999 : parseInt(calFilterState.range);
+  const rangeStart = new Date(now);
+  rangeStart.setDate(rangeStart.getDate() - rangeDays);
+  const rangeStartStr = rangeStart.toISOString().slice(0, 10);
+  filtered = filtered.filter(t => t.date >= rangeStartStr);
+
+  // ── Build filter bar ──
+  let fHtml = '';
+
+  // System filter
+  fHtml += '<div class="cal-filter-group"><span class="cal-fg-label">System</span>';
+  fHtml += `<button class="cal-fpill ${calFilterState.system === 'all' ? 'active' : ''}" data-calg="system" data-calv="all">All<span class="pill-count">${allTrades.length}</span></button>`;
+  allSystems.forEach(s => {
+    const count = allTrades.filter(t => t.system === s).length;
+    if (count === 0) return;
+    const label = (sysNameMap[s] || s).replace('ML: ', '');
+    fHtml += `<button class="cal-fpill ${calFilterState.system === s ? 'active' : ''}" data-calg="system" data-calv="${escH(s)}">${escH(label)}<span class="pill-count">${count}</span></button>`;
+  });
+  fHtml += '</div>';
+
+  // Strategy filter (multi-select)
+  if (allStrategies.length > 1) {
+    fHtml += '<div class="cal-filter-group"><span class="cal-fg-label">Strategy</span>';
+    fHtml += `<button class="cal-fpill ${!hasStratFilter ? 'active' : ''}" data-calg="strategy" data-calv="all">All<span class="pill-count">${allStrategies.length}</span></button>`;
+    allStrategies.slice(0, 30).forEach(s => {
+      const label = s.replace(/_/g, ' ');
+      const short = label.length > 22 ? label.slice(0, 20) + '..' : label;
+      const isActive = calFilterState.strategies.has(s);
+      fHtml += `<button class="cal-fpill ${isActive ? 'active' : ''}" data-calg="strategy" data-calv="${escH(s)}" title="${escH(label)} (${stratCounts[s]} trades)">${escH(short)}<span class="pill-count">${stratCounts[s]||0}</span></button>`;
+    });
+    fHtml += '</div>';
+  }
+
+  // Time range
+  fHtml += '<div class="cal-filter-group"><span class="cal-fg-label">Range</span>';
+  ['35','60','90','all'].forEach(r => {
+    const label = r === 'all' ? 'All Time' : r + ' days';
+    fHtml += `<button class="cal-fpill ${calFilterState.range === r ? 'active' : ''}" data-calg="range" data-calv="${r}">${label}</button>`;
+  });
+  fHtml += '</div>';
+
+  filterBar.innerHTML = fHtml;
+
+  // Attach filter click handlers
+  filterBar.querySelectorAll('.cal-fpill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const group = btn.dataset.calg;
+      const val = btn.dataset.calv;
+      if (group === 'system') {
+        calFilterState.system = val;
+        calFilterState.strategies.clear(); // reset strategy filter when system changes
+      } else if (group === 'strategy') {
+        if (val === 'all') { calFilterState.strategies.clear(); }
+        else {
+          if (calFilterState.strategies.has(val)) calFilterState.strategies.delete(val);
+          else calFilterState.strategies.add(val);
+        }
+      } else if (group === 'range') {
+        calFilterState.range = val;
+      }
+      renderCalendar();
+    });
+  });
+
+  // ── Group by date ──
+  const byDate = {};
+  filtered.forEach(t => {
+    if (!byDate[t.date]) byDate[t.date] = { pnl: 0, trades: 0, wins: 0, losses: 0, breakdown: {} };
+    byDate[t.date].pnl += t.pnl;
+    byDate[t.date].trades++;
+    if (t.won) byDate[t.date].wins++;
+    else if (t.lost) byDate[t.date].losses++;
+    // Per-system+strategy breakdown
+    const bKey = t.systemName + ' / ' + t.strategy;
+    if (!byDate[t.date].breakdown[bKey]) byDate[t.date].breakdown[bKey] = { pnl: 0, trades: 0, wins: 0, losses: 0, symbols: [] };
+    const bk = byDate[t.date].breakdown[bKey];
+    bk.pnl += t.pnl;
+    bk.trades++;
+    if (t.won) bk.wins++;
+    else if (t.lost) bk.losses++;
+    bk.symbols.push({ symbol: t.symbol, pnl: t.pnl, won: t.won });
+  });
+
+  const dates = Object.keys(byDate).sort();
+  if (dates.length === 0) {
+    container.innerHTML = '<div class="loading">No trades match current filters.</div>';
+    return;
+  }
+
+  // Calculate date range
+  const today = new Date();
+  const displayDays = Math.min(rangeDays, 90);
+  const startDate = new Date(today);
+  startDate.setDate(startDate.getDate() - (displayDays === 9999 ? 90 : displayDays - 1));
+  // Align to start of week (Sunday)
+  startDate.setDate(startDate.getDate() - startDate.getDay());
+
+  // Collect version change dates for current system filter
+  const versionDates = new Set();
+  if (calFilterState.system !== 'all') {
+    const epochs = versionEpochs[calFilterState.system] || [];
+    epochs.forEach(e => versionDates.add(e.date));
+  }
+
+  // Summary stats
+  let totalPnl = 0, greenDays = 0, redDays = 0, totalTrades = 0;
+  for (const [, d] of Object.entries(byDate)) {
+    totalPnl += d.pnl;
+    totalTrades += d.trades;
+    if (d.pnl > 0) greenDays++;
+    else if (d.pnl < 0) redDays++;
+  }
+
+  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  let html = '<div class="cal-grid">';
+  dayNames.forEach(d => { html += `<div class="cal-header">${d}</div>`; });
+
+  // Build calendar cells
+  let currentMonth = '';
+  const cursor = new Date(startDate);
+  const totalCells = Math.max(42, Math.ceil((today - startDate) / 86400000 / 7) * 7 + 7);
+
+  for (let i = 0; i < totalCells; i++) {
+    const dateStr = cursor.toISOString().slice(0, 10);
+    const monthStr = cursor.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+    const isFuture = cursor > today;
+    const isToday = dateStr === today.toISOString().slice(0, 10);
+
+    if (monthStr !== currentMonth && cursor.getDay() === 0) {
+      currentMonth = monthStr;
+      html += `<div class="cal-month-label">${monthStr}</div>`;
+      dayNames.forEach(d => { html += `<div class="cal-header">${d}</div>`; });
+    }
+
+    const d = byDate[dateStr];
+    const hasVersion = versionDates.has(dateStr);
+    const versionHtml = hasVersion ? `<div class="version-marker" title="Strategy version changed"></div>` : '';
+
+    if (isFuture) {
+      html += `<div class="cal-day future"><div class="cal-date">${cursor.getDate()}</div><div class="cal-pnl zero">\u2014</div></div>`;
+    } else if (d) {
+      const cls = d.pnl > 0 ? 'day-green' : d.pnl < 0 ? 'day-red' : 'day-neutral';
+      const pnlCls = d.pnl > 0 ? 'pos' : d.pnl < 0 ? 'neg' : 'zero';
+      const sign = d.pnl > 0 ? '+' : '';
+      const bkEntries = Object.entries(d.breakdown).sort((a, b) => Math.abs(b[1].pnl) - Math.abs(a[1].pnl));
+      let bkJson = '';
+      try { bkJson = JSON.stringify(bkEntries.map(([s, v]) => [s, v.pnl, v.wins, v.losses, v.symbols])); } catch(e) {}
+      html += `<div class="cal-day ${cls} cal-hover" data-date="${dateStr}" data-bk="${escH(bkJson)}">
+        ${versionHtml}
+        <div class="cal-date ${isToday ? 'today' : ''}">${cursor.getDate()}</div>
+        <div class="cal-pnl ${pnlCls}">${sign}${d.pnl.toFixed(1)}%</div>
+        <div class="cal-trades">${d.wins}W/${d.losses}L</div>
+      </div>`;
+    } else {
+      html += `<div class="cal-day day-neutral">
+        ${versionHtml}
+        <div class="cal-date ${isToday ? 'today' : ''}">${cursor.getDate()}</div>
+        <div class="cal-pnl zero">\u2014</div>
+      </div>`;
+    }
+    cursor.setDate(cursor.getDate() + 1);
+    if (isFuture && cursor.getDay() === 0) break; // stop after completing the week that contains today
+  }
+  html += '</div>';
+
+  // Summary row
+  const pnlColor = totalPnl > 0 ? '#22c55e' : totalPnl < 0 ? '#ef4444' : '#888';
+  const winDayRate = (greenDays + redDays) > 0 ? ((greenDays / (greenDays + redDays)) * 100).toFixed(0) : '0';
+  html += `<div class="cal-summary">
+    <div class="cal-summary-card"><div class="cal-stat-val" style="color:${pnlColor}">${totalPnl > 0 ? '+' : ''}${totalPnl.toFixed(2)}%</div><div class="cal-stat-label">Total P&L</div></div>
+    <div class="cal-summary-card"><div class="cal-stat-val" style="color:#22c55e">${greenDays}</div><div class="cal-stat-label">Green Days</div></div>
+    <div class="cal-summary-card"><div class="cal-stat-val" style="color:#ef4444">${redDays}</div><div class="cal-stat-label">Red Days</div></div>
+    <div class="cal-summary-card"><div class="cal-stat-val">${totalTrades}</div><div class="cal-stat-label">Total Trades</div></div>
+    <div class="cal-summary-card"><div class="cal-stat-val">${winDayRate}%</div><div class="cal-stat-label">Win Day Rate</div></div>
+  </div>`;
+
+  // ── Strategy Breakdown Table ──
+  const stratAgg = {};
+  filtered.forEach(t => {
+    const key = t.systemName + ' / ' + t.strategy;
+    if (!stratAgg[key]) stratAgg[key] = { pnl: 0, wins: 0, losses: 0, trades: 0, symbols: new Set(), system: t.systemName, strategy: t.strategy, versions: new Set() };
+    const a = stratAgg[key];
+    a.pnl += t.pnl;
+    a.trades++;
+    a.symbols.add(t.symbol);
+    if (t.won) a.wins++;
+    else if (t.lost) a.losses++;
+    if (t.version) a.versions.add(t.version);
+  });
+
+  const stratEntries = Object.entries(stratAgg).sort((a, b) => b[1].pnl - a[1].pnl);
+  if (stratEntries.length > 0) {
+    html += `<div style="margin-top:16px;border:1px solid #1e1e3a;border-radius:8px;overflow:hidden;">
+      <div style="padding:8px 12px;background:#12121e;font-size:10px;color:#888;text-transform:uppercase;letter-spacing:1px;">Strategy Breakdown</div>
+      <table class="cal-breakdown-table">
+      <tr><th style="text-align:left">System / Strategy</th><th style="text-align:center">Trades</th><th style="text-align:center">W</th><th style="text-align:center">L</th><th style="text-align:center">WR</th><th style="text-align:right">P&L</th><th style="text-align:left">Version</th><th style="text-align:left">Symbols</th></tr>`;
+    stratEntries.forEach(([key, a]) => {
+      const wr = (a.wins + a.losses) > 0 ? ((a.wins / (a.wins + a.losses)) * 100).toFixed(0) : '-';
+      const wrColor = Number(wr) > 55 ? '#22c55e' : Number(wr) < 45 ? '#ef4444' : '#888';
+      const pColor = a.pnl > 0 ? '#22c55e' : a.pnl < 0 ? '#ef4444' : '#888';
+      const syms = [...a.symbols].slice(0, 4).join(', ') + (a.symbols.size > 4 ? ` +${a.symbols.size - 4}` : '');
+      const ver = a.versions.size > 0 ? [...a.versions].join(', ') : '-';
+      html += `<tr>
+        <td style="color:#a78bfa;">${escH(key.replace(/_/g, ' '))}</td>
+        <td style="text-align:center">${a.trades}</td>
+        <td style="text-align:center;color:#22c55e">${a.wins}</td>
+        <td style="text-align:center;color:#ef4444">${a.losses}</td>
+        <td style="text-align:center;color:${wrColor};font-weight:600">${wr}%</td>
+        <td style="text-align:right;color:${pColor};font-weight:600">${a.pnl > 0 ? '+' : ''}${a.pnl.toFixed(2)}%</td>
+        <td style="color:#8b5cf6;font-size:10px">${escH(ver)}</td>
+        <td style="font-size:10px;color:#666">${escH(syms)}</td>
+      </tr>`;
+    });
+    html += '</table></div>';
+  }
+
+  // ── Version Timeline (if filtering by single system) ──
+  if (calFilterState.system !== 'all') {
+    const epochs = versionEpochs[calFilterState.system] || [];
+    if (epochs.length > 0) {
+      html += `<div style="margin-top:16px;border:1px solid #1e1e3a;border-radius:8px;overflow:hidden;">
+        <div style="padding:8px 12px;background:#12121e;font-size:10px;color:#888;text-transform:uppercase;letter-spacing:1px;">Version History (from git commits on scanner file)</div>
+        <div style="padding:8px 12px;">`;
+      epochs.slice(0, 10).forEach((e, i) => {
+        // Calculate stats for this version epoch
+        const nextDate = i > 0 ? epochs[i - 1].date : '9999-99-99';
+        const epochTrades = filtered.filter(t => t.date >= e.date && t.date < nextDate);
+        const eWins = epochTrades.filter(t => t.won).length;
+        const eLosses = epochTrades.filter(t => t.lost).length;
+        const ePnl = epochTrades.reduce((s, t) => s + t.pnl, 0);
+        const eWr = (eWins + eLosses) > 0 ? ((eWins / (eWins + eLosses)) * 100).toFixed(0) + '%' : '-';
+        const pColor = ePnl > 0 ? '#22c55e' : ePnl < 0 ? '#ef4444' : '#888';
+        html += `<div style="display:flex;gap:12px;align-items:center;padding:4px 0;border-bottom:1px solid #1e1e3a66;font-size:.75rem;">
+          <span style="color:#8b5cf6;min-width:60px">${e.date}</span>
+          <span style="color:#666;min-width:50px;font-family:monospace">${e.sha}</span>
+          <span style="flex:1;color:#ccc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escH(e.message)}</span>
+          <span style="min-width:80px;text-align:right;color:${pColor};font-weight:600">${epochTrades.length > 0 ? (ePnl > 0 ? '+' : '') + ePnl.toFixed(1) + '%' : '-'}</span>
+          <span style="min-width:50px;text-align:right;color:#888">${eWr} WR</span>
+          <span style="min-width:40px;text-align:right;color:#888">${epochTrades.length}t</span>
+        </div>`;
+      });
+      html += '</div></div>';
+    }
+  }
+
+  container.innerHTML = html;
+
+  // ── Hover tooltips on calendar days ──
+  container.querySelectorAll('.cal-hover').forEach(cell => {
+    cell.addEventListener('mouseenter', (e) => {
+      const date = cell.dataset.date;
+      let bk = [];
+      try { bk = JSON.parse(cell.dataset.bk || '[]'); } catch(ex) {}
+      if (!bk.length) return;
+
+      let tip = `<div style="font-weight:700;margin-bottom:6px;font-size:12px;color:#fff;">${date}</div>`;
+      tip += '<table style="width:100%;border-collapse:collapse;font-size:11px;">';
+      tip += '<tr style="color:#888;border-bottom:1px solid rgba(255,255,255,.1)"><th style="text-align:left;padding:2px 4px;">System / Strategy</th><th style="text-align:right;padding:2px 4px;">P&L</th><th style="text-align:center;padding:2px 4px;">W/L</th><th style="text-align:left;padding:2px 4px;">Symbols</th></tr>';
+      bk.forEach(([label, pnl, wins, losses, symbols]) => {
+        const pnlColor = pnl > 0 ? '#22c55e' : pnl < 0 ? '#ef4444' : '#888';
+        const symList = (symbols || []).map(s => {
+          const sc = s.pnl > 0 ? 'color:#22c55e' : s.pnl < 0 ? 'color:#ef4444' : '';
+          const tag = s.won ? ' \u2705' : ' \u274C';
+          return `<span style="${sc}">${s.symbol}${tag}</span>`;
+        }).join(', ');
+        tip += `<tr style="border-bottom:1px solid rgba(255,255,255,.05)">
+          <td style="padding:3px 4px;">${escH(label.replace(/_/g, ' '))}</td>
+          <td style="text-align:right;padding:3px 4px;color:${pnlColor};font-weight:600">${pnl > 0 ? '+' : ''}${pnl.toFixed(2)}%</td>
+          <td style="text-align:center;padding:3px 4px;">${wins}W/${losses}L</td>
+          <td style="padding:3px 4px;font-size:10px">${symList}</td>
+        </tr>`;
+      });
+      tip += '</table>';
+
+      tooltip.innerHTML = tip;
+      tooltip.style.display = 'block';
+      const rect = cell.getBoundingClientRect();
+      tooltip.style.left = Math.min(rect.left, window.innerWidth - 460) + 'px';
+      tooltip.style.top = (rect.bottom + 8) + 'px';
+    });
+    cell.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
+  });
+}
+
+// Fetch version epochs in background (non-blocking)
+fetchVersionEpochs().then(() => {
+  if (currentTab === 'calendar') renderCalendar();
+});
 </script>
 </body>
 </html>
