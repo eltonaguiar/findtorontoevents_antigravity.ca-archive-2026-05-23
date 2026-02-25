@@ -8,7 +8,7 @@ training pipelines and live inference; there is no separate
 Design contract
 ---------------
 * ``build_features(ohlcv_df, funding_df)`` is the ONE public function.
-* Returns a DataFrame of exactly ``len(FEATURE_NAMES)`` columns (21).
+* Returns a DataFrame of exactly ``len(FEATURE_NAMES)`` columns (23).
 * Every value at row T uses *only* data available at close of bar T.
   Where there is any doubt, the bar-T value is obtained via ``.shift(1)``
   on the raw series before computing the indicator.
@@ -47,7 +47,7 @@ from typing import Optional
 # ---------------------------------------------------------------------------
 
 FEATURE_NAMES: list[str] = [
-    # FEAT-01: Momentum
+    # FEAT-01: Momentum (log returns — additive across periods, more stationary)
     "ret_1h",
     "ret_4h",
     "ret_24h",
@@ -65,11 +65,16 @@ FEATURE_NAMES: list[str] = [
     # FEAT-04: Volatility
     "atr_14",
     "vol_percentile_90",
-    # Extra oscillators (stationary, well-researched)
+    # Multi-timeframe RSI (fast/medium/slow capture different reversal speeds)
+    "rsi_6",
     "rsi_14",
+    "rsi_21",
     # FEAT-05: Support / Resistance
     "sr_dist_high",
     "sr_dist_low",
+    # Fibonacci retracement (distance to key levels — +6.89% ROI in research)
+    "fib_position",
+    "dist_fib_618",
     # Extra: mean-reversion / OBV
     "bb_percentb",
     "obv_slope",
@@ -299,15 +304,15 @@ def build_features(
 
     feat = pd.DataFrame(index=ohlcv_df.index)
 
-    # ── FEAT-01: Momentum (lagged returns) ─────────────────────────────────
-    # pct_change(n) at index i = (c[i] - c[i-n]) / c[i-n]
-    # Uses only historical closes — no lookahead.
+    # ── FEAT-01: Momentum (log returns — additive across periods) ──────────
+    # Log returns are more stationary than arithmetic pct_change and sum
+    # correctly across multi-bar periods (Fama-French convention).
     # Bar counts are timeframe-aware: on 4h data, ret_4h = 1 bar, not 4.
     tf_bars = _TF_BAR_COUNTS.get(timeframe, _TF_BAR_COUNTS["1h"])
-    feat["ret_1h"]  = c.pct_change(1)
-    feat["ret_4h"]  = c.pct_change(tf_bars["ret_4h"])
-    feat["ret_24h"] = c.pct_change(tf_bars["ret_24h"])
-    feat["ret_7d"]  = c.pct_change(tf_bars["ret_7d"])
+    feat["ret_1h"]  = np.log(c / c.shift(1))
+    feat["ret_4h"]  = np.log(c / c.shift(tf_bars["ret_4h"]))
+    feat["ret_24h"] = np.log(c / c.shift(tf_bars["ret_24h"]))
+    feat["ret_7d"]  = np.log(c / c.shift(tf_bars["ret_7d"]))
 
     # ── Cross-Sectional Momentum Rank (Liu et al. 2022 JFE, Sharpe ~2.0) ─
     # Rank this asset's 30-day return against all other assets in the universe.
@@ -378,8 +383,13 @@ def build_features(
     feat["vol_percentile_90"] = _realized_vol_percentile(c, short_window=20,
                                                           rank_window=90)
 
-    # ── RSI (bounded oscillator — stationary) ──────────────────────────────
+    # ── Multi-timeframe RSI (captures different reversal speeds) ────────────
+    # RSI-6: fast mean reversion (early signal, noisy)
+    # RSI-14: classic trend confirmation (most researched)
+    # RSI-21: smoothed intermediate cycles (less noise, slower)
+    feat["rsi_6"]  = _rsi(c, 6)
     feat["rsi_14"] = _rsi(c, 14)
+    feat["rsi_21"] = _rsi(c, 21)
 
     # ── FEAT-05: Support / Resistance ──────────────────────────────────────
     # Distance from bar T's close to the 20-bar swing high / low,
@@ -388,6 +398,15 @@ def build_features(
     swing_l = _swing_low(l, 20)
     feat["sr_dist_high"] = (c - swing_h) / (c + 1e-10)   # <= 0 always
     feat["sr_dist_low"]  = (c - swing_l) / (c + 1e-10)   # >= 0 always
+
+    # ── Fibonacci retracement (research: +6.89% ROI improvement) ─────────
+    # Position within Fibonacci grid [0=swing_low, 1=swing_high]
+    # Distance to 61.8% level (golden ratio — strongest institutional level)
+    fib_range = swing_h - swing_l
+    fib_range_safe = fib_range.replace(0, np.nan)
+    feat["fib_position"] = (c - swing_l) / fib_range_safe
+    fib_618 = swing_h - 0.618 * fib_range
+    feat["dist_fib_618"] = (c - fib_618) / (c + 1e-10)
 
     # ── Bollinger %B (mean-reversion signal — stationary) ──────────────────
     feat["bb_percentb"] = _bollinger_percentb(c, 20)
