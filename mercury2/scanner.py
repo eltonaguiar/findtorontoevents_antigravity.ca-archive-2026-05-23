@@ -24,6 +24,7 @@ from .features import add_features
 from .ensemble import load_ensemble, ensemble_predict
 from .top_gainer import load_top_gainer, predict_top_gainers, TOP_GAINER_FEATURES
 from .risk_engine import evaluate_signal
+from .discord_notify import send_status, send_pick_alert, send_pick_exit
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
 log = logging.getLogger("mercury2.scanner")
@@ -357,34 +358,24 @@ def run_scan():
     log.info(f"  Stats: WR={wr:.1f}% P&L={total_pnl:.2f}%")
 
     # ── 10. Discord notification ──
-    if DISCORD_WEBHOOK and (new_picks or newly_closed):
-        try:
-            import requests
-            embed = {
-                "title": f"Mercury 2 — {len(new_picks)} new, {len(newly_closed)} resolved",
-                "color": 0x00ff88 if new_picks else 0xff4444,
-                "fields": [
-                    {"name": "Active", "value": str(len(all_active)), "inline": True},
-                    {"name": "Win Rate", "value": f"{wr:.1f}%", "inline": True},
-                    {"name": "F&G", "value": str(fng), "inline": True},
-                ],
-            }
-            if new_picks:
-                picks_text = "\n".join(
-                    f"**{p['symbol']}** {p['direction']} conf={p['confidence']:.3f}"
-                    for p in new_picks[:5]
-                )
-                embed["fields"].append({"name": "New Picks", "value": picks_text})
-            if top_gainers:
-                tg_text = "\n".join(
-                    f"**{g['symbol']}** {g['predicted_return_pct']:+.1f}%"
-                    for g in top_gainers[:5]
-                )
-                embed["fields"].append({"name": "Top Gainers (24h)", "value": tg_text})
-
-            requests.post(DISCORD_WEBHOOK, json={"embeds": [embed]}, timeout=5)
-        except Exception as e:
-            log.warning(f"  Discord notification failed: {e}")
+    if DISCORD_WEBHOOK:
+        # Always send status (top performing system — every scan cycle)
+        send_status(
+            active_picks=all_active,
+            closed_count=total_closed,
+            win_rate=wr,
+            total_pnl=total_pnl,
+            fng=fng,
+            btc_dom=btc_dom,
+            new_picks=new_picks,
+            newly_closed=newly_closed,
+            top_gainers=top_gainers,
+        )
+        # Individual pick alerts
+        for p in new_picks:
+            send_pick_alert(p, fng)
+        for p in newly_closed:
+            send_pick_exit(p)
 
     log.info("=== Scan complete ===")
 

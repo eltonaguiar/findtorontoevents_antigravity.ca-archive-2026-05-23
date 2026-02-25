@@ -33,6 +33,7 @@ from shared.trade_filters import adaptive_threshold, atr_percentile_filter, volu
 from shared.cost_model import round_trip_cost
 from shared.strategy_health import filter_signals_by_health
 from shared.symbol_lock import filter_signals_by_lock
+from shared.revision_marker import check_revision
 
 from system_b_regime.regime_classifier import classify
 from system_b_regime.strategy_router import route, get_regime_config
@@ -52,6 +53,10 @@ def scan():
     now = datetime.now(timezone.utc)
     print(f"[System B - The Regime] Scan started at {now.isoformat()}")
     print(f"  Version: {VERSION}")
+
+    # Check for revision reset (archives pre-revision data, resets tracking)
+    from pathlib import Path
+    check_revision(SYSTEM_NAME, Path(DATA_DIR))
 
     # -------------------------------------------------------------------------
     # 1. Load existing state and validate active picks

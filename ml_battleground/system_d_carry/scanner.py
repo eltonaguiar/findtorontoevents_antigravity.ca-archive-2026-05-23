@@ -36,6 +36,7 @@ from shared.market_health import check_market_health, apply_health_gate, MarketH
 from shared.trade_filters import adaptive_threshold, atr_percentile_filter, volume_confirmation
 from shared.strategy_health import filter_signals_by_health
 from shared.symbol_lock import filter_signals_by_lock
+from shared.revision_marker import check_revision
 
 VERSION = "1.0.0"
 SYSTEM_NAME = "system_d_carry"
@@ -187,6 +188,10 @@ def scan():
     now = datetime.now(timezone.utc)
     print(f"[System D - The Carry Trade] Scan started at {now.isoformat()}")
     print(f"  Version: {VERSION}")
+
+    # Check for revision reset (archives pre-revision data, resets tracking)
+    from pathlib import Path
+    check_revision(SYSTEM_NAME, Path(DATA_DIR))
 
     # -------------------------------------------------------------------------
     # 1. Load existing state and validate active picks

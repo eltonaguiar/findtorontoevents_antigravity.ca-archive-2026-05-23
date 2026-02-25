@@ -1,0 +1,176 @@
+# -*- coding: utf-8 -*-
+"""Mercury 2 — Discord notification module.
+
+Sends rich embeds for system status, new picks, and trade exits.
+"""
+
+import logging
+import requests as _req
+from typing import List, Dict, Optional
+
+from .config import DISCORD_WEBHOOK, VERSION, SYSTEM_NAME
+
+log = logging.getLogger("mercury2.discord")
+
+DASHBOARD_URL = "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/mercury2/"
+COLORS = {
+    "status_green": 0x00ff88,
+    "status_red": 0xff4444,
+    "status_neutral": 0x6366f1,
+    "new_pick": 0x22c55e,
+    "exit_win": 0xfbbf24,
+    "exit_loss": 0xef4444,
+}
+
+
+def _post(payload: dict) -> None:
+    if not DISCORD_WEBHOOK:
+        return
+    try:
+        _req.post(DISCORD_WEBHOOK, json=payload, timeout=8)
+    except Exception as e:
+        log.warning(f"Discord send failed: {e}")
+
+
+def _fng_label(fng: int) -> str:
+    if fng <= 15:
+        return f"{fng} (EXTREME FEAR)"
+    if fng <= 25:
+        return f"{fng} (Fear)"
+    if fng <= 45:
+        return f"{fng} (Caution)"
+    if fng <= 55:
+        return f"{fng} (Neutral)"
+    if fng <= 75:
+        return f"{fng} (Greed)"
+    return f"{fng} (EXTREME GREED)"
+
+
+def send_status(
+    active_picks: List[Dict],
+    closed_count: int,
+    win_rate: float,
+    total_pnl: float,
+    fng: int,
+    btc_dom: float,
+    new_picks: List[Dict],
+    newly_closed: List[Dict],
+    top_gainers: Optional[List[Dict]] = None,
+) -> None:
+    """Send system status embed every scan cycle."""
+    wins = round(closed_count * win_rate / 100) if closed_count else 0
+
+    # Determine embed color
+    if win_rate >= 65:
+        color = COLORS["status_green"]
+    elif win_rate >= 45:
+        color = COLORS["status_neutral"]
+    else:
+        color = COLORS["status_red"]
+
+    # Header line
+    title = f"Mercury 2 v{VERSION}"
+    if new_picks or newly_closed:
+        parts = []
+        if new_picks:
+            parts.append(f"{len(new_picks)} new")
+        if newly_closed:
+            parts.append(f"{len(newly_closed)} closed")
+        title += f" — {', '.join(parts)}"
+
+    fields = [
+        {"name": "Active Picks", "value": str(len(active_picks)), "inline": True},
+        {"name": "Closed", "value": f"{wins}W / {closed_count - wins}L ({closed_count} total)", "inline": True},
+        {"name": "Win Rate", "value": f"**{win_rate:.1f}%**", "inline": True},
+        {"name": "Total PnL", "value": f"**{total_pnl:+.2f}%**", "inline": True},
+        {"name": "F&G", "value": _fng_label(fng), "inline": True},
+        {"name": "BTC Dom", "value": f"{btc_dom:.1f}%", "inline": True},
+    ]
+
+    # Active picks detail
+    if active_picks:
+        lines = []
+        for p in active_picks[:8]:
+            pnl = p.get("unrealized_pnl_pct", 0)
+            icon = "+" if pnl >= 0 else ""
+            trail = " (trailing)" if p.get("trailing_active") else ""
+            lines.append(
+                f"`{p['symbol']:12s}` {p['direction']} "
+                f"{icon}{pnl:.2f}%{trail}"
+            )
+        fields.append({"name": "Positions", "value": "\n".join(lines)})
+
+    # Newly closed detail
+    if newly_closed:
+        lines = []
+        for p in newly_closed[:5]:
+            pnl = p.get("realized_pnl_pct", 0)
+            status = p.get("status", "CLOSED")
+            icon = "+" if pnl >= 0 else ""
+            lines.append(f"`{p['symbol']:12s}` {status} {icon}{pnl:.2f}%")
+        fields.append({"name": "Just Resolved", "value": "\n".join(lines)})
+
+    # Top gainers
+    if top_gainers:
+        tg_lines = [
+            f"`{g['symbol']:12s}` {g['predicted_return_pct']:+.1f}%"
+            for g in top_gainers[:5]
+        ]
+        fields.append({"name": "Top Gainers (24h pred)", "value": "\n".join(tg_lines)})
+
+    embed = {
+        "title": title,
+        "color": color,
+        "fields": fields,
+        "footer": {"text": f"{SYSTEM_NAME} v{VERSION} | Top Performing System"},
+    }
+
+    _post({"embeds": [embed]})
+
+
+def send_pick_alert(pick: Dict, fng: int) -> None:
+    """Send alert when a new high-confidence pick is opened."""
+    sym = pick["symbol"]
+    direction = pick.get("direction", "LONG")
+    entry = pick.get("entry_price", 0)
+    tp = pick.get("take_profit", 0)
+    sl = pick.get("stop_loss", 0)
+    conf = pick.get("confidence", 0)
+    rr = pick.get("risk_reward", 0)
+
+    embed = {
+        "title": f"Mercury 2 — New {direction}: {sym}",
+        "color": COLORS["new_pick"],
+        "fields": [
+            {"name": "Entry", "value": f"${entry:.8g}", "inline": True},
+            {"name": "Take Profit", "value": f"${tp:.8g}", "inline": True},
+            {"name": "Stop Loss", "value": f"${sl:.8g}", "inline": True},
+            {"name": "Confidence", "value": f"{conf:.3f}", "inline": True},
+            {"name": "R:R", "value": f"{rr:.2f}", "inline": True},
+            {"name": "F&G", "value": _fng_label(fng), "inline": True},
+        ],
+        "footer": {"text": f"{SYSTEM_NAME} v{VERSION}"},
+    }
+    _post({"embeds": [embed]})
+
+
+def send_pick_exit(pick: Dict) -> None:
+    """Send alert when a pick is resolved (WIN/LOSS/TIME_EXIT)."""
+    sym = pick["symbol"]
+    status = pick.get("status", "CLOSED")
+    pnl = pick.get("realized_pnl_pct", 0)
+    is_win = status == "WIN" or pnl > 0
+
+    embed = {
+        "title": f"Mercury 2 — {'WIN' if is_win else 'LOSS'}: {sym} ({pnl:+.2f}%)",
+        "color": COLORS["exit_win"] if is_win else COLORS["exit_loss"],
+        "fields": [
+            {"name": "Entry", "value": f"${pick.get('entry_price', 0):.8g}", "inline": True},
+            {"name": "Exit", "value": f"${pick.get('exit_price', pick.get('current_price', 0)):.8g}", "inline": True},
+            {"name": "PnL", "value": f"**{pnl:+.2f}%**", "inline": True},
+            {"name": "Hold Time", "value": pick.get("hold_time", "N/A"), "inline": True},
+            {"name": "Status", "value": status, "inline": True},
+        ],
+        "footer": {"text": f"{SYSTEM_NAME} v{VERSION}"},
+    }
+    _post({"embeds": [embed]})

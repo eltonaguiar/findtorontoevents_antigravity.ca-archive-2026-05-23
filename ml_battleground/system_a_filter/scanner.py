@@ -25,6 +25,7 @@ from shared.market_health import check_market_health, apply_health_gate, MarketH
 from shared.trade_filters import adaptive_threshold, atr_percentile_filter, volume_confirmation, reversal_confirmation
 from shared.strategy_health import filter_signals_by_health
 from shared.symbol_lock import filter_signals_by_lock
+from shared.revision_marker import check_revision
 from system_a_filter.strategies import run_all_strategies
 from system_a_filter.ml_filter import compute_filter_features, predict
 
@@ -40,6 +41,10 @@ def scan():
     """Main scan cycle."""
     now = datetime.now(timezone.utc)
     print(f"[System A] Scan started at {now.isoformat()}")
+
+    # Check for revision reset (archives pre-revision data, resets tracking)
+    from pathlib import Path
+    check_revision(SYSTEM_NAME, Path(DATA_DIR))
 
     # Load existing state
     active = load_active(DATA_DIR)
