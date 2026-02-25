@@ -5,27 +5,73 @@ import time, requests, logging, numpy as np, pandas as pd
 
 log = logging.getLogger("mercury2.data")
 
-BINANCE_BASE = "https://api.binance.com"
+BINANCE_BASES = [
+    "https://api.binance.com",       # Primary (blocked from US)
+    "https://api.binance.us",        # US fallback (fewer pairs but accessible)
+    "https://data-api.binance.vision",  # Public data API (no geo-block)
+]
 BINANCE_FAPI = "https://fapi.binance.com"
+
+# Map symbols that don't exist on Binance.US
+_BINANCE_US_MISSING = {"INJUSDT", "TIAUSDT", "FETUSDT", "ARBUSDT", "OPUSDT",
+                       "AAVEUSDT", "SEIUSDT"}
 
 
 def fetch_ohlcv(symbol: str, interval: str = "1h", limit: int = 300,
                 start_ms: int | None = None) -> pd.DataFrame:
-    """Fetch OHLCV candles from Binance spot."""
-    url = f"{BINANCE_BASE}/api/v3/klines"
+    """Fetch OHLCV candles from Binance spot with geo-block fallback."""
     params = {"symbol": symbol, "interval": interval, "limit": limit}
     if start_ms:
         params["startTime"] = start_ms
 
     all_rows = []
-    while True:
+    base_url = None
+
+    # Try each base URL until one works
+    for base in BINANCE_BASES:
+        if "binance.us" in base and symbol in _BINANCE_US_MISSING:
+            continue  # Skip US exchange for unsupported pairs
         try:
+            url = f"{base}/api/v3/klines"
             resp = requests.get(url, params=params, timeout=15)
+            if resp.status_code == 451:
+                log.debug(f"  [fetch] {symbol}: 451 from {base}, trying fallback")
+                continue
+            resp.raise_for_status()
+            data = resp.json()
+            if data:
+                base_url = base
+                all_rows.extend(data)
+                break
+        except Exception as e:
+            log.debug(f"  [fetch] {symbol}: {base} failed: {e}")
+            continue
+
+    if not all_rows:
+        log.warning(f"  [fetch] {symbol}: all endpoints failed")
+        return pd.DataFrame()
+
+    # Continue pagination from the working base URL
+    while True:
+        if start_ms is None:
+            break
+        if len(all_rows) > 0 and len(data) < limit:
+            break
+        params["startTime"] = all_rows[-1][0] + 1
+        time.sleep(0.1)
+        try:
+            url = f"{base_url}/api/v3/klines"
+            resp = requests.get(url, params=params, timeout=15)
+            if resp.status_code == 451:
+                break
             resp.raise_for_status()
             data = resp.json()
         except Exception as e:
-            log.warning(f"  [fetch] {symbol} failed: {e}")
+            log.warning(f"  [fetch] {symbol} pagination failed: {e}")
             break
+        if not data:
+            break
+        all_rows.extend(data)
 
         if not data:
             break
@@ -63,13 +109,22 @@ def fetch_ohlcv(symbol: str, interval: str = "1h", limit: int = 300,
 
 def fetch_funding_rate(symbol: str, limit: int = 100) -> pd.Series:
     """Fetch recent funding rates from Binance Futures."""
-    url = f"{BINANCE_FAPI}/fapi/v1/fundingRate"
-    try:
-        resp = requests.get(url, params={"symbol": symbol, "limit": limit}, timeout=10)
-        resp.raise_for_status()
-        data = resp.json()
-    except Exception as e:
-        log.warning(f"  [funding] {symbol} failed: {e}")
+    fapi_urls = [BINANCE_FAPI, "https://fapi.binance.com"]
+    data = None
+    for base in fapi_urls:
+        url = f"{base}/fapi/v1/fundingRate"
+        try:
+            resp = requests.get(url, params={"symbol": symbol, "limit": limit}, timeout=10)
+            if resp.status_code == 451:
+                continue
+            resp.raise_for_status()
+            data = resp.json()
+            break
+        except Exception as e:
+            log.debug(f"  [funding] {symbol} from {base}: {e}")
+            continue
+    if data is None:
+        log.warning(f"  [funding] {symbol}: all endpoints failed")
         return pd.Series(dtype=float)
 
     if not data:
