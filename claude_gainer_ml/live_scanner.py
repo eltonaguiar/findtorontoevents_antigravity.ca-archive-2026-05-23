@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-CLAUDE CODE — Live Crypto Top Gainer Scanner v2.0
+CLAUDE CODE — Live Crypto Top Gainer Scanner v3.0
 ==================================================
-Real-time scanner that fetches current market data from CoinGecko,
-computes 20 ML features, runs ensemble prediction, ranks coins by
-pump probability, and generates picks with TP/SL levels.
+Real-time scanner that fetches current market data from Binance (with
+multi-exchange failover), computes 30 ML features, runs ensemble prediction,
+ranks coins by pump probability, and generates picks with TP/SL levels.
 
-v2.0: Percentile-based confidence, regime-aware sizing, 5% TP target.
+v3.0: Binance primary, 30 features, 3% TP target, yesterday-gainer edge.
 
 Usage:
     python live_scanner.py [--top N] [--threshold 0.6] [--no-discord]
@@ -40,8 +40,16 @@ LIVE_PICKS_FILE = TRACKER_DIR / "claude_live_picks.json"
 SCAN_LOG_FILE = TRACKER_DIR / "claude_scan_log.json"
 LOCK_FILE = TRACKER_DIR / "refresh_lock.json"
 
-# ── CoinGecko ────────────────────────────────────────────────────────────
-# Try to load API key from env or KIMI .env file
+# ── Data fetcher (multi-source) ─────────────────────────────────────────
+try:
+    from data_fetcher import (fetch_all, fetch_yesterday_top_gainers,
+                              get_sector, get_sector_performance)
+    HAS_DATA_FETCHER = True
+except ImportError:
+    HAS_DATA_FETCHER = False
+    print("[WARN] data_fetcher.py not found — using legacy CoinGecko mode")
+
+# ── CoinGecko (legacy fallback) ─────────────────────────────────────────
 CG_API_KEY = os.environ.get("COINGECKO_API_KEY", "")
 if not CG_API_KEY:
     _kimi_env = Path(__file__).resolve().parent.parent / "KIMI_RISEOFTHECLAW" / ".env"
@@ -51,26 +59,15 @@ if not CG_API_KEY:
                 CG_API_KEY = _line.split("=", 1)[1].strip()
                 break
 
-# Use demo API base if key available (higher rate limits)
-if CG_API_KEY:
-    _CG_BASE = "https://api.coingecko.com/api/v3"
-    CG_HEADERS = {"x-cg-demo-api-key": CG_API_KEY}
-else:
-    _CG_BASE = "https://api.coingecko.com/api/v3"
-    CG_HEADERS = {}
-
+_CG_BASE = "https://api.coingecko.com/api/v3"
+CG_HEADERS = {"x-cg-demo-api-key": CG_API_KEY} if CG_API_KEY else {}
 CG_MARKETS = f"{_CG_BASE}/coins/markets"
 CG_OHLC = _CG_BASE + "/coins/{coin_id}/ohlc"
 CG_MARKET_CHART = _CG_BASE + "/coins/{coin_id}/market_chart"
-RATE_LIMIT_DELAY = 2.5  # safer delay between requests
-MAX_RETRIES = 4  # retry up to 4 times on rate limit
+RATE_LIMIT_DELAY = 2.5
+MAX_RETRIES = 4
 
-# ── AsterDex API (Binance-compatible fallback) ────────────────────────────
-ASTERDEX_API_KEY = os.environ.get("ASTERDEX_API_KEY", "")
-ASTERDEX_API_SECRET = os.environ.get("ASTERDEX_API_SECRET", "")
-ASTERDEX_BASE = "https://fapi.asterdex.com"
-
-# ── Binance free API (secondary fallback) ─────────────────────────────────
+# ── Binance (secondary fallback if data_fetcher fails) ──────────────────
 BINANCE_BASE = "https://api.binance.com/api/v3"
 
 # ── Discord ──────────────────────────────────────────────────────────────
@@ -80,10 +77,10 @@ DISCORD_HEADER = "**CLAUDE CODE - REVERSE ENGINEERED DAILY TOP GAINERS STRAT -->
 DASHBOARD_URL = "https://findtorontoevents.ca/updates/antigravity-ml-gainer.html"
 
 # ── Adaptive Threshold ────────────────────────────────────────────────────
-DEFAULT_THRESHOLD = 0.30  # v2: lowered from 0.35 to allow more picks through
+DEFAULT_THRESHOLD = 0.30
 ADAPTIVE_THRESHOLD_FILE = TRACKER_DIR / "adaptive_threshold.json"
 
-# ── Feature definitions (must match train_model.py) ──────────────────────
+# ── Feature definitions (must match train_model.py v3.0) ─────────────────
 FEATURE_COLS = [
     "vol_mcap_ratio", "vol_change_24h", "vol_change_12h",
     "price_momentum_7d", "price_momentum_3d", "price_momentum_1d",
@@ -92,6 +89,12 @@ FEATURE_COLS = [
     "obv_divergence", "distance_from_ath_pct", "distance_from_atl_pct",
     "mcap_tier", "price_compression", "relative_volume_spike",
     "fear_greed_proxy",
+    # v3.0 new features
+    "is_yesterday_gainer", "yesterday_gain_pct",
+    "sector_momentum", "sector_relative_strength",
+    "hourly_volatility", "volume_acceleration",
+    "high_low_range_24h", "green_bar_ratio_24h",
+    "max_hourly_gain_24h", "multi_day_gainer",
 ]
 
 # ── Regime-Aware Position Sizing ─────────────────────────────────────────
@@ -105,7 +108,6 @@ REGIME_SIZING = {
 
 
 def get_regime_from_fg(fear_greed_value):
-    """Determine market regime from Fear & Greed index value."""
     if fear_greed_value < 20:
         return "extreme_fear"
     elif fear_greed_value < 40:
@@ -123,7 +125,6 @@ def get_regime_from_fg(fear_greed_value):
 # ═══════════════════════════════════════════════════════════════════════════
 
 def load_models():
-    """Load trained models and scaler."""
     rf_path = MODEL_DIR / "claude_rf.joblib"
     xgb_path = MODEL_DIR / "claude_xgb.joblib"
     scaler_path = MODEL_DIR / "claude_scaler.joblib"
@@ -135,10 +136,7 @@ def load_models():
 
     rf = joblib.load(rf_path)
     scaler = joblib.load(scaler_path)
-
-    xgb_model = None
-    if xgb_path.exists():
-        xgb_model = joblib.load(xgb_path)
+    xgb_model = joblib.load(xgb_path) if xgb_path.exists() else None
 
     meta = {}
     if meta_path.exists():
@@ -146,225 +144,43 @@ def load_models():
             meta = json.load(f)
 
     print(f"[MODEL] Loaded RF + {'XGB' if xgb_model else 'RF-only'} ensemble")
-    print(f"[MODEL] Version: {meta.get('model_version', 'unknown')}")
+    print(f"[MODEL] Version: {meta.get('model_version', 'unknown')} | Features: {meta.get('num_features', '?')}")
     print(f"[MODEL] Trained: {meta.get('trained_at', 'unknown')}")
-    print(f"[MODEL] Gain threshold: >{meta.get('gain_threshold', 0.10):.0%}")
     if meta.get("metrics"):
         m = meta["metrics"]
-        print(f"[MODEL] Test metrics — P:{m.get('precision',0):.3f} R:{m.get('recall',0):.3f} F1:{m.get('f1',0):.3f} AUC:{m.get('roc_auc',0):.3f}")
+        print(f"[MODEL] Test metrics — P:{m.get('precision',0):.3f} R:{m.get('recall',0):.3f} AUC:{m.get('roc_auc',0):.3f}")
 
     weights = meta.get("ensemble_weights", {"rf": 0.45, "xgb": 0.55})
-    return rf, xgb_model, scaler, weights
+    return rf, xgb_model, scaler, weights, meta
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-#  DATA FETCHING
-# ═══════════════════════════════════════════════════════════════════════════
-
-def _cg_get(url, params, label=""):
-    """CoinGecko GET with exponential backoff retry."""
-    for attempt in range(MAX_RETRIES):
-        try:
-            r = requests.get(url, params=params, headers=CG_HEADERS, timeout=30)
-            if r.status_code == 429:
-                wait = min(30 * (2 ** attempt), 120)
-                print(f"  [CG] Rate limited (attempt {attempt+1}/{MAX_RETRIES}) — waiting {wait}s...")
-                time.sleep(wait)
-                continue
-            r.raise_for_status()
-            return r.json()
-        except requests.exceptions.HTTPError as e:
-            if "429" in str(e):
-                wait = min(30 * (2 ** attempt), 120)
-                print(f"  [CG] Rate limited (attempt {attempt+1}/{MAX_RETRIES}) — waiting {wait}s...")
-                time.sleep(wait)
-                continue
-            print(f"  [CG] HTTP error {label}: {e}")
-            return None
-        except Exception as e:
-            print(f"  [CG] Error {label}: {e}")
-            return None
-    print(f"  [CG] Exhausted retries for {label}")
-    return None
-
-
-def _binance_get_prices(symbols):
-    """Fallback: fetch prices from Binance free API."""
-    try:
-        r = requests.get(f"{BINANCE_BASE}/ticker/24hr", timeout=15)
-        r.raise_for_status()
-        data = r.json()
-        prices = {}
-        for t in data:
-            s = t.get("symbol", "")
-            if s.endswith("USDT"):
-                coin = s.replace("USDT", "")
-                prices[coin] = {
-                    "price": float(t.get("lastPrice", 0)),
-                    "volume": float(t.get("quoteVolume", 0)),
-                    "change_24h": float(t.get("priceChangePercent", 0)),
-                    "high_24h": float(t.get("highPrice", 0)),
-                    "low_24h": float(t.get("lowPrice", 0)),
-                }
-        return prices
-    except Exception as e:
-        print(f"  [BINANCE] Fallback error: {e}")
-        return {}
-
-
-def _asterdex_get_prices():
-    """Fallback: fetch prices from AsterDex API (Binance-compatible)."""
-    if not ASTERDEX_API_KEY:
-        return {}
-    try:
-        headers = {"X-MBX-APIKEY": ASTERDEX_API_KEY}
-        r = requests.get(f"{ASTERDEX_BASE}/fapi/v1/ticker/24hr", headers=headers, timeout=15)
-        r.raise_for_status()
-        data = r.json()
-        prices = {}
-        for t in data:
-            s = t.get("symbol", "")
-            if s.endswith("USDT"):
-                coin = s.replace("USDT", "")
-                prices[coin] = {
-                    "price": float(t.get("lastPrice", 0)),
-                    "volume": float(t.get("quoteVolume", 0)),
-                    "change_24h": float(t.get("priceChangePercent", 0)),
-                }
-        return prices
-    except Exception as e:
-        print(f"  [ASTERDEX] Fallback error: {e}")
-        return {}
-
-
-def get_adaptive_threshold():
-    """Load adaptive threshold or return default."""
-    if ADAPTIVE_THRESHOLD_FILE.exists():
-        try:
-            with open(ADAPTIVE_THRESHOLD_FILE) as f:
-                data = json.load(f)
-            t = data.get("threshold", DEFAULT_THRESHOLD)
-            print(f"[THRESHOLD] Adaptive: {t:.2f} (adjusted {data.get('reason', 'N/A')})")
-            return t
-        except Exception:
-            pass
-    return DEFAULT_THRESHOLD
-
-
-def update_adaptive_threshold(resolved_picks):
-    """Auto-adjust threshold based on pick performance."""
-    if len(resolved_picks) < 5:
-        return  # Need at least 5 resolved picks
-
-    recent = resolved_picks[-20:]  # Last 20
-    wins = sum(1 for p in recent if (p.get("pnl_pct") or 0) > 0)
-    wr = wins / len(recent) if recent else 0
-
-    current = get_adaptive_threshold()
-    reason = ""
-
-    if wr < 0.20 and current < 0.50:
-        # Too many losses — raise threshold
-        new_t = min(current + 0.05, 0.60)
-        reason = f"WR {wr:.0%} too low, raising"
-    elif wr > 0.50 and current > 0.20:
-        # Good performance — can lower threshold for more picks
-        new_t = max(current - 0.03, 0.20)
-        reason = f"WR {wr:.0%} strong, lowering"
-    else:
-        new_t = current
-        reason = f"WR {wr:.0%}, no change"
-
-    if new_t != current:
-        data = {
-            "threshold": round(new_t, 3),
-            "previous": round(current, 3),
-            "win_rate": round(wr, 3),
-            "sample_size": len(recent),
-            "reason": reason,
-            "updated_at": datetime.now(timezone.utc).isoformat(),
-        }
-        with open(ADAPTIVE_THRESHOLD_FILE, "w") as f:
-            json.dump(data, f, indent=2)
-        print(f"[THRESHOLD] Adjusted: {current:.2f} -> {new_t:.2f} ({reason})")
-
-
-def fetch_market_data(num_coins=200):
-    """Fetch current market data from CoinGecko."""
-    all_coins = []
-    pages = max(1, num_coins // 100)
-
-    if CG_API_KEY:
-        print(f"  [CG] Using Demo API key (higher rate limits)")
-
-    for page in range(1, pages + 1):
-        print(f"  [CG] Fetching markets page {page}/{pages}...")
-        params = {
-            "vs_currency": "usd",
-            "order": "market_cap_desc",
-            "per_page": 100,
-            "page": page,
-            "sparkline": "true",
-            "price_change_percentage": "1h,24h,7d,14d,30d",
-        }
-        data = _cg_get(CG_MARKETS, params, label=f"markets p{page}")
-        if isinstance(data, list):
-            all_coins.extend(data)
-        time.sleep(RATE_LIMIT_DELAY)
-
-    return all_coins
-
-
-def fetch_coin_history(coin_id, days=30):
-    """Fetch OHLC + volume history for a single coin."""
-    ohlc_url = CG_OHLC.format(coin_id=coin_id)
-    chart_url = CG_MARKET_CHART.format(coin_id=coin_id)
-
-    ohlc_data = _cg_get(ohlc_url, {"vs_currency": "usd", "days": days}, label=f"OHLC {coin_id}")
-    time.sleep(RATE_LIMIT_DELAY)
-    chart_data = _cg_get(chart_url, {"vs_currency": "usd", "days": days}, label=f"chart {coin_id}")
-    time.sleep(RATE_LIMIT_DELAY)
-
-    return ohlc_data if isinstance(ohlc_data, list) else [], chart_data if isinstance(chart_data, dict) else {}
-
-
-# ═══════════════════════════════════════════════════════════════════════════
-#  FEATURE COMPUTATION (mirrors train_model.py)
+#  FEATURE COMPUTATION (v3.0 — 30 features)
 # ═══════════════════════════════════════════════════════════════════════════
 
 def compute_rsi(closes, period=14):
-    """Compute RSI for a series of closes."""
     if len(closes) < period + 1:
         return [50.0] * len(closes)
-
     rsi_vals = [50.0] * period
     deltas = [closes[i] - closes[i-1] for i in range(1, len(closes))]
-
     gains = [max(d, 0) for d in deltas[:period]]
     losses = [abs(min(d, 0)) for d in deltas[:period]]
     avg_gain = sum(gains) / period
     avg_loss = sum(losses) / period
-
     for i in range(period, len(deltas)):
         delta = deltas[i]
-        gain = max(delta, 0)
-        loss = abs(min(delta, 0))
-        avg_gain = (avg_gain * (period - 1) + gain) / period
-        avg_loss = (avg_loss * (period - 1) + loss) / period
-
+        avg_gain = (avg_gain * (period - 1) + max(delta, 0)) / period
+        avg_loss = (avg_loss * (period - 1) + abs(min(delta, 0))) / period
         if avg_loss == 0:
             rsi_vals.append(100.0)
         else:
-            rs = avg_gain / avg_loss
-            rsi_vals.append(100.0 - (100.0 / (1.0 + rs)))
-
+            rsi_vals.append(100.0 - (100.0 / (1.0 + avg_gain / avg_loss)))
     while len(rsi_vals) < len(closes):
         rsi_vals.insert(0, 50.0)
     return rsi_vals
 
 
 def compute_bollinger(closes, period=20, num_std=2):
-    """Compute Bollinger Band width and %B."""
     widths, pctbs = [], []
     for i in range(len(closes)):
         if i < period - 1:
@@ -376,15 +192,12 @@ def compute_bollinger(closes, period=20, num_std=2):
         std = (sum((x - sma) ** 2 for x in window) / period) ** 0.5
         upper = sma + num_std * std
         lower = sma - num_std * std
-        width = (upper - lower) / sma if sma > 0 else 0
-        pctb = (closes[i] - lower) / (upper - lower) if (upper - lower) > 0 else 0.5
-        widths.append(width)
-        pctbs.append(max(0, min(1, pctb)))
+        widths.append((upper - lower) / sma if sma > 0 else 0)
+        pctbs.append(max(0, min(1, (closes[i] - lower) / (upper - lower) if (upper - lower) > 0 else 0.5)))
     return widths, pctbs
 
 
 def compute_obv(closes, volumes):
-    """On-Balance Volume."""
     obv = [0.0]
     for i in range(1, len(closes)):
         if closes[i] > closes[i-1]:
@@ -396,68 +209,95 @@ def compute_obv(closes, volumes):
     return obv
 
 
-def compute_features_live(coin_market, ohlc, chart):
-    """Compute 20 features for a coin from live data.
+def compute_features_live(coin_data, yesterday_gainers=None, sector_perf=None):
+    """Compute 30 features for a coin from live data.
 
+    v3.0: Works with Binance 1h klines. Falls back to CoinGecko format.
     Returns a dict of feature values or None if insufficient data.
     """
-    volumes_raw = chart.get("total_volumes", [])
-    if len(ohlc) < 15 or len(volumes_raw) < 15:
-        return None
+    yesterday_gainers = yesterday_gainers or {}
+    sector_perf = sector_perf or {}
 
-    ohlc_sorted = sorted(ohlc, key=lambda x: x[0])
-    vol_sorted = sorted(volumes_raw, key=lambda x: x[0])
+    # Determine data source
+    ohlcv_1h = coin_data.get("ohlcv_1h", [])
+    has_1h = len(ohlcv_1h) >= 24
 
-    opens = [bar[1] for bar in ohlc_sorted]
-    highs = [bar[2] for bar in ohlc_sorted]
-    lows = [bar[3] for bar in ohlc_sorted]
-    closes = [bar[4] for bar in ohlc_sorted]
+    if has_1h:
+        bars = sorted(ohlcv_1h, key=lambda x: x[0])
+        opens = [b[1] for b in bars]
+        highs = [b[2] for b in bars]
+        lows = [b[3] for b in bars]
+        closes = [b[4] for b in bars]
+        volumes = [b[5] for b in bars]
+    else:
+        # Legacy CoinGecko format
+        ohlc = coin_data.get("ohlc", [])
+        chart = coin_data.get("chart", {})
+        volumes_raw = chart.get("total_volumes", [])
+        if len(ohlc) < 15 or len(volumes_raw) < 15:
+            return None
 
-    vol_dict = {}
-    for vt, vv in vol_sorted:
-        day_key = vt // 86400_000
-        vol_dict[day_key] = vv
+        ohlc_sorted = sorted(ohlc, key=lambda x: x[0])
+        vol_sorted = sorted(volumes_raw, key=lambda x: x[0])
+        opens = [bar[1] for bar in ohlc_sorted]
+        highs = [bar[2] for bar in ohlc_sorted]
+        lows = [bar[3] for bar in ohlc_sorted]
+        closes = [bar[4] for bar in ohlc_sorted]
 
-    volumes = []
-    for bar in ohlc_sorted:
-        day_key = bar[0] // 86400_000
-        vol = vol_dict.get(day_key, 0)
-        if vol == 0:
-            for offset in [-1, 1, -2, 2]:
-                vol = vol_dict.get(day_key + offset, 0)
-                if vol > 0:
-                    break
-        volumes.append(max(vol, 1.0))
+        vol_dict = {vt // 86400_000: vv for vt, vv in vol_sorted}
+        volumes = []
+        for bar in ohlc_sorted:
+            dk = bar[0] // 86400_000
+            vol = vol_dict.get(dk, 0)
+            if vol == 0:
+                for offset in [-1, 1, -2, 2]:
+                    vol = vol_dict.get(dk + offset, 0)
+                    if vol > 0:
+                        break
+            volumes.append(max(vol, 1.0))
 
     n = len(closes)
-    i = n - 1  # latest bar
+    i = n - 1
     c = closes[i]
-    if c <= 0:
+    if c <= 0 or n < 15:
         return None
 
-    mcap = coin_market.get("market_cap", 1e6) or 1e6
-    ath = coin_market.get("ath", c * 2) or c * 2
-    atl = coin_market.get("atl", c * 0.01) or c * 0.01
+    mcap = coin_data.get("market_cap", 1e6) or 1e6
+    ath = coin_data.get("ath", c * 2) or c * 2
+    atl = coin_data.get("atl", c * 0.01) or c * 0.01
+    pair = coin_data.get("pair", "")
+    symbol = coin_data.get("symbol", pair.replace("USDT", ""))
 
     rsi_vals = compute_rsi(closes, 14)
     bb_widths, bb_pctbs = compute_bollinger(closes, min(20, n), 2)
     obv_vals = compute_obv(closes, volumes)
 
+    # Use hourly lookback if 1h data, daily otherwise
+    lb_24 = 24 if has_1h else 1
+    lb_72 = 72 if has_1h else 3
+    lb_168 = 168 if has_1h else 7
+
     # 1. vol_mcap_ratio
-    vol_mcap_ratio = volumes[i] / mcap if mcap > 0 else 0
+    vol_period = sum(volumes[max(0, i-lb_24+1):i+1])
+    vol_mcap_ratio = vol_period / mcap if mcap > 0 else 0
 
     # 2. vol_change_24h
-    avg_vol_7d = sum(volumes[max(0, i-7):i]) / min(7, i) if i > 0 else volumes[i]
-    vol_change_24h = volumes[i] / avg_vol_7d if avg_vol_7d > 0 else 1.0
+    avg_vol_base = sum(volumes[max(0, i-lb_168):max(0, i-lb_24)]) / max(lb_168 - lb_24, 1) * lb_24
+    vol_change_24h = vol_period / avg_vol_base if avg_vol_base > 0 else 1.0
 
     # 3. vol_change_12h
-    avg_vol_3d = sum(volumes[max(0, i-3):i]) / min(3, i) if i > 0 else volumes[i]
-    vol_change_12h = volumes[i] / avg_vol_3d if avg_vol_3d > 0 else 1.0
+    lb_12 = 12 if has_1h else 1
+    v12a = sum(volumes[max(0, i-lb_12+1):i+1])
+    v12b = sum(volumes[max(0, i-lb_24+1):max(0, i-lb_12+1)])
+    vol_change_12h = v12a / v12b if v12b > 0 else 1.0
 
     # 4-6. Momentum
-    pm7 = (c - closes[max(0, i-7)]) / closes[max(0, i-7)] * 100 if closes[max(0, i-7)] > 0 else 0
-    pm3 = (c - closes[max(0, i-3)]) / closes[max(0, i-3)] * 100 if closes[max(0, i-3)] > 0 else 0
-    pm1 = (c - closes[max(0, i-1)]) / closes[max(0, i-1)] * 100 if closes[max(0, i-1)] > 0 else 0
+    c_7d = closes[max(0, i-lb_168)]
+    c_3d = closes[max(0, i-lb_72)]
+    c_1d = closes[max(0, i-lb_24)]
+    pm7d = (c - c_7d) / c_7d * 100 if c_7d > 0 else 0
+    pm3d = (c - c_3d) / c_3d * 100 if c_3d > 0 else 0
+    pm1d = (c - c_1d) / c_1d * 100 if c_1d > 0 else 0
 
     # 7-8. RSI
     rsi_14 = rsi_vals[i]
@@ -468,12 +308,12 @@ def compute_features_live(coin_market, ohlc, chart):
     bb_percentb = bb_pctbs[i]
 
     # 11. Consolidation range
-    ranges = [(highs[j] - lows[j]) / closes[j] for j in range(max(0, i-4), i+1) if closes[j] > 0]
+    ranges = [(highs[j] - lows[j]) / closes[j] for j in range(max(0, i-lb_24+1), i+1) if closes[j] > 0]
     consolidation_range = sum(ranges) / len(ranges) if ranges else 0
 
     # 12. Consecutive green
     consec_green = 0
-    for j in range(i, max(i-10, -1), -1):
+    for j in range(i, max(i-48, -1), -1):
         if closes[j] > opens[j]:
             consec_green += 1
         else:
@@ -482,22 +322,17 @@ def compute_features_live(coin_market, ohlc, chart):
     # 13. Momentum ignition
     momentum_ignition = 0
     if consec_green >= 3:
-        vol_rising = all(
-            volumes[i-k] > volumes[i-k-1]
-            for k in range(min(3, i))
-            if i-k-1 >= 0
-        )
-        if vol_rising:
+        if all(volumes[i-k] > volumes[i-k-1] for k in range(min(3, i)) if i-k-1 >= 0):
             momentum_ignition = 1
 
     # 14. OBV divergence
-    obv_trend = obv_vals[i] - obv_vals[max(0, i-7)]
-    price_trend = closes[i] - closes[max(0, i-7)]
+    obv_trend = obv_vals[i] - obv_vals[max(0, i-lb_24)]
+    price_trend = closes[i] - closes[max(0, i-lb_24)]
     obv_divergence = 1 if (obv_trend > 0 and price_trend < 0) or (obv_trend < 0 and price_trend > 0) else 0
 
-    # 15-16. ATH/ATL distance
-    distance_from_ath_pct = (ath - c) / ath * 100 if ath > 0 else 0
-    distance_from_atl_pct = (c - atl) / atl * 100 if atl > 0 else 0
+    # 15-16. ATH/ATL
+    dist_ath = (ath - c) / ath * 100 if ath > 0 else 0
+    dist_atl = (c - atl) / atl * 100 if atl > 0 else 0
 
     # 17. Market cap tier
     mcap_tier = math.log10(max(mcap, 1)) / 12.0
@@ -505,8 +340,8 @@ def compute_features_live(coin_market, ohlc, chart):
     # 18. Price compression
     price_compression = 0
     if i >= 3:
-        daily_ranges = [(highs[j] - lows[j]) / closes[j] for j in range(i-2, i+1) if closes[j] > 0]
-        if len(daily_ranges) >= 3 and all(daily_ranges[k] < daily_ranges[k-1] for k in range(1, len(daily_ranges))):
+        dr = [(highs[j] - lows[j]) / closes[j] for j in range(i-2, i+1) if closes[j] > 0]
+        if len(dr) >= 3 and all(dr[k] < dr[k-1] for k in range(1, len(dr))):
             price_compression = 1
 
     # 19. Relative volume spike
@@ -516,13 +351,64 @@ def compute_features_live(coin_market, ohlc, chart):
     vol_dir = 1 if vol_change_24h > 1.2 else (-1 if vol_change_24h < 0.8 else 0)
     fear_greed_proxy = (rsi_14 / 100.0) * 0.6 + (vol_dir + 1) / 2 * 0.4
 
+    # === New v3.0 features ===
+
+    # 21-22. Yesterday gainer
+    is_yg = 1 if pair in yesterday_gainers else 0
+    yg_pct = yesterday_gainers.get(pair, {}).get("change_24h_pct", 0)
+
+    # 23-24. Sector
+    sector = get_sector(symbol) if HAS_DATA_FETCHER else "other"
+    sector_mom = sector_perf.get(sector, 0)
+    sector_rel = pm1d - sector_mom
+
+    # 25. Hourly volatility
+    hourly_vol = 0
+    if has_1h and i >= 24:
+        h_returns = [(closes[j] - closes[j-1]) / closes[j-1] for j in range(max(1, i-23), i+1) if closes[j-1] > 0]
+        hourly_vol = np.std(h_returns) if len(h_returns) > 2 else 0
+    else:
+        hourly_vol = consolidation_range * 0.1
+
+    # 26. Volume acceleration
+    lb_6 = 6 if has_1h else 1
+    v6r = sum(volumes[max(0, i-lb_6+1):i+1]) / lb_6
+    v6p = sum(volumes[max(0, i-2*lb_6+1):max(0, i-lb_6+1)]) / lb_6 if i >= 2*lb_6 else v6r
+    vol_accel = v6r / v6p if v6p > 0 else 1.0
+
+    # 27. High-low range
+    h24 = max(highs[max(0, i-lb_24+1):i+1])
+    l24 = min(lows[max(0, i-lb_24+1):i+1])
+    hl_range = (h24 - l24) / c if c > 0 else 0
+
+    # 28. Green bar ratio
+    green_count = sum(1 for j in range(max(0, i-lb_24+1), i+1) if closes[j] > opens[j])
+    green_ratio = green_count / min(lb_24, i+1)
+
+    # 29. Max hourly gain
+    max_hgain = 0
+    for j in range(max(1, i-lb_24+1), i+1):
+        if closes[j-1] > 0:
+            g = (closes[j] - closes[j-1]) / closes[j-1]
+            if g > max_hgain:
+                max_hgain = g
+
+    # 30. Multi-day gainer
+    multi_day = 0
+    if i >= 3 * lb_24:
+        d1 = (closes[i] - closes[i-lb_24]) / closes[i-lb_24] if closes[i-lb_24] > 0 else 0
+        d2 = (closes[i-lb_24] - closes[i-2*lb_24]) / closes[i-2*lb_24] if closes[i-2*lb_24] > 0 else 0
+        d3 = (closes[i-2*lb_24] - closes[i-3*lb_24]) / closes[i-3*lb_24] if closes[i-3*lb_24] > 0 else 0
+        if d1 > 0.01 and d2 > 0.01 and d3 > 0.01:
+            multi_day = 1
+
     return {
         "vol_mcap_ratio": round(vol_mcap_ratio, 6),
         "vol_change_24h": round(vol_change_24h, 4),
         "vol_change_12h": round(vol_change_12h, 4),
-        "price_momentum_7d": round(pm7, 4),
-        "price_momentum_3d": round(pm3, 4),
-        "price_momentum_1d": round(pm1, 4),
+        "price_momentum_7d": round(pm7d, 4),
+        "price_momentum_3d": round(pm3d, 4),
+        "price_momentum_1d": round(pm1d, 4),
         "rsi_14": round(rsi_14, 2),
         "rsi_slope": round(rsi_slope, 2),
         "bb_width": round(bb_width, 6),
@@ -531,12 +417,22 @@ def compute_features_live(coin_market, ohlc, chart):
         "consecutive_green": consec_green,
         "momentum_ignition": momentum_ignition,
         "obv_divergence": obv_divergence,
-        "distance_from_ath_pct": round(distance_from_ath_pct, 2),
-        "distance_from_atl_pct": round(min(distance_from_atl_pct, 100000), 2),
+        "distance_from_ath_pct": round(dist_ath, 2),
+        "distance_from_atl_pct": round(min(dist_atl, 100000), 2),
         "mcap_tier": round(mcap_tier, 4),
         "price_compression": price_compression,
         "relative_volume_spike": relative_volume_spike,
         "fear_greed_proxy": round(fear_greed_proxy, 4),
+        "is_yesterday_gainer": is_yg,
+        "yesterday_gain_pct": round(yg_pct, 2),
+        "sector_momentum": round(sector_mom, 4),
+        "sector_relative_strength": round(sector_rel, 4),
+        "hourly_volatility": round(hourly_vol, 6),
+        "volume_acceleration": round(vol_accel, 4),
+        "high_low_range_24h": round(hl_range, 6),
+        "green_bar_ratio_24h": round(green_ratio, 4),
+        "max_hourly_gain_24h": round(max_hgain * 100, 4),
+        "multi_day_gainer": multi_day,
     }
 
 
@@ -544,13 +440,16 @@ def compute_features_live(coin_market, ohlc, chart):
 #  PREDICTION & PICK GENERATION
 # ═══════════════════════════════════════════════════════════════════════════
 
-def predict_coins(coins_with_features, rf, xgb_model, scaler, weights):
-    """Run ensemble prediction on all coins."""
+def predict_coins(coins_with_features, rf, xgb_model, scaler, weights, model_meta):
+    """Run ensemble prediction on all coins.
+    Handles both 20-feature (v2) and 30-feature (v3) models gracefully."""
     results = []
+    model_features = model_meta.get("feature_names", FEATURE_COLS)
 
     for item in coins_with_features:
         features = item["features"]
-        feature_vec = np.array([[features[col] for col in FEATURE_COLS]])
+        # Use feature list from the model, not the scanner — handles version mismatch
+        feature_vec = np.array([[features.get(col, 0) for col in model_features]])
         feature_vec = np.nan_to_num(feature_vec, nan=0.0, posinf=1e6, neginf=-1e6)
         feature_scaled = scaler.transform(feature_vec)
 
@@ -560,48 +459,39 @@ def predict_coins(coins_with_features, rf, xgb_model, scaler, weights):
             xgb_proba = xgb_model.predict_proba(feature_scaled)[0][1]
             ensemble_proba = weights.get("rf", 0.45) * rf_proba + weights.get("xgb", 0.55) * xgb_proba
         else:
+            xgb_proba = None
             ensemble_proba = rf_proba
 
         results.append({
-            "coin_id": item["coin_id"],
+            "coin_id": item.get("coin_id", item.get("pair", "")),
+            "pair": item.get("pair", ""),
             "symbol": item["symbol"],
-            "name": item["name"],
+            "name": item.get("name", item["symbol"]),
             "current_price": item["current_price"],
-            "market_cap": item["market_cap"],
+            "market_cap": item.get("market_cap", 0),
             "pump_probability": round(float(ensemble_proba), 4),
             "rf_probability": round(float(rf_proba), 4),
-            "xgb_probability": round(float(xgb_proba), 4) if xgb_model else None,
+            "xgb_probability": round(float(xgb_proba), 4) if xgb_proba is not None else None,
             "features": features,
+            "source": item.get("source", "unknown"),
         })
 
-    # Sort by pump probability descending
     results.sort(key=lambda x: x["pump_probability"], reverse=True)
     return results
 
 
 def generate_picks(ranked_coins, threshold=0.5, max_picks=10, regime_info=None):
-    """Generate TP/SL picks from top-ranked coins.
-
-    v2.0 changes:
-    - Percentile-based confidence (relative to current scan, not absolute)
-    - TP1=+5%, TP2=+10%, SL=-5% (realistic for 5% gain model)
-    - Regime-aware max_picks cap
-    """
+    """Generate TP/SL picks from top-ranked coins."""
     picks = []
     now = datetime.now(timezone.utc)
 
-    # Cap max_picks by regime if available
     if regime_info:
-        regime_max = regime_info.get("max_picks", max_picks)
-        max_picks = min(max_picks, regime_max)
+        max_picks = min(max_picks, regime_info.get("max_picks", max_picks))
 
-    # Collect coins above threshold
     candidates = [c for c in ranked_coins if c["pump_probability"] >= threshold]
     if not candidates:
         return []
 
-    # Percentile-based confidence tiers (relative to THIS scan's distribution)
-    # This ensures we always have a mix of confidence levels
     all_probs = [c["pump_probability"] for c in ranked_coins]
     p95 = np.percentile(all_probs, 95) if len(all_probs) > 10 else 0.6
     p80 = np.percentile(all_probs, 80) if len(all_probs) > 10 else 0.5
@@ -612,12 +502,10 @@ def generate_picks(ranked_coins, threshold=0.5, max_picks=10, regime_info=None):
         if price <= 0:
             continue
 
-        # v2: Realistic TP/SL matching 5% gain model
-        tp1_price = round(price * 1.05, 8)
-        tp2_price = round(price * 1.10, 8)
-        sl_price = round(price * 0.95, 8)
+        tp1_price = round(price * 1.03, 8)  # v3: 3% TP1
+        tp2_price = round(price * 1.08, 8)  # 8% TP2
+        sl_price = round(price * 0.95, 8)   # 5% SL
 
-        # Percentile-based confidence
         prob = coin["pump_probability"]
         if prob >= p95:
             confidence = "VERY HIGH"
@@ -628,11 +516,10 @@ def generate_picks(ranked_coins, threshold=0.5, max_picks=10, regime_info=None):
         else:
             confidence = "LOW"
 
-        # Key feature signals
         signals = []
         f = coin["features"]
         if f.get("momentum_ignition", 0) == 1:
-            signals.append("MOMENTUM_IGNITION (7.9x lift)")
+            signals.append("MOMENTUM_IGNITION")
         if f.get("vol_change_24h", 0) > 2.0:
             signals.append(f"VOL_SPIKE ({f['vol_change_24h']:.1f}x)")
         if f.get("price_compression", 0) == 1:
@@ -641,44 +528,41 @@ def generate_picks(ranked_coins, threshold=0.5, max_picks=10, regime_info=None):
             signals.append("OBV_DIVERGENCE")
         if f.get("consecutive_green", 0) >= 3:
             signals.append(f"GREEN_STREAK ({f['consecutive_green']})")
+        if f.get("is_yesterday_gainer", 0) == 1:
+            signals.append(f"YESTERDAY_GAINER (+{f.get('yesterday_gain_pct', 0):.1f}%)")
+        if f.get("multi_day_gainer", 0) == 1:
+            signals.append("MULTI_DAY_MOMENTUM")
         if f.get("rsi_14", 50) < 30:
             signals.append("OVERSOLD")
         if f.get("relative_volume_spike", 0) == 1:
             signals.append("EXTREME_VOLUME")
 
-        # Store full feature vector for ML feedback loop retraining
         feature_snapshot = {col: float(coin["features"].get(col, 0)) for col in FEATURE_COLS}
 
         pick = {
             "pick_id": f"claude_{coin['symbol'].lower()}_{now.strftime('%Y%m%d_%H%M')}",
-            "coin_id": coin["coin_id"],
+            "coin_id": coin.get("coin_id", ""),
+            "pair": coin.get("pair", f"{coin['symbol']}USDT"),
             "symbol": coin["symbol"],
             "name": coin["name"],
             "entry_price": price,
-            "tp1_price": tp1_price,
-            "tp1_pct": 5.0,
-            "tp2_price": tp2_price,
-            "tp2_pct": 10.0,
-            "sl_price": sl_price,
-            "sl_pct": -5.0,
-            "time_exit_bars": 48,
-            "bar_size": "4H",
+            "tp1_price": tp1_price, "tp1_pct": 3.0,
+            "tp2_price": tp2_price, "tp2_pct": 8.0,
+            "sl_price": sl_price, "sl_pct": -5.0,
+            "time_exit_bars": 48, "bar_size": "1H",
             "pump_probability": prob,
             "confidence": confidence,
             "signals": signals,
-            "features": feature_snapshot,  # Full features for ML feedback
-            "market_cap": coin["market_cap"],
+            "features": feature_snapshot,
+            "market_cap": coin.get("market_cap", 0),
             "entry_time": now.isoformat(),
-            "expiry_time": (now + timedelta(hours=48 * 4)).isoformat(),
+            "expiry_time": (now + timedelta(hours=48)).isoformat(),
             "status": "ACTIVE",
-            "tp1_hit": False,
-            "tp2_hit": False,
-            "sl_hit": False,
-            "exit_price": None,
-            "exit_time": None,
-            "exit_reason": None,
+            "tp1_hit": False, "tp2_hit": False, "sl_hit": False,
+            "exit_price": None, "exit_time": None, "exit_reason": None,
             "pnl_pct": None,
             "metric_type": "FORWARD",
+            "source": coin.get("source", "unknown"),
             "regime": regime_info.get("regime", "unknown") if regime_info else "unknown",
             "fear_greed": regime_info.get("fear_greed", 50) if regime_info else 50,
             "kelly_mult": regime_info.get("kelly_mult", 1.0) if regime_info else 1.0,
@@ -693,7 +577,6 @@ def generate_picks(ranked_coins, threshold=0.5, max_picks=10, regime_info=None):
 # ═══════════════════════════════════════════════════════════════════════════
 
 def send_discord_alert(picks, scan_summary):
-    """Send enhanced Discord webhook with picks + dashboard link."""
     if not DISCORD_WEBHOOK_URL:
         print("[DISCORD] No webhook URL configured — skipping alert")
         return
@@ -701,14 +584,14 @@ def send_discord_alert(picks, scan_summary):
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
     embed_fields = []
-    for pick in picks[:8]:  # Top 8 picks max
+    for pick in picks[:8]:
         signals_str = " | ".join(pick["signals"][:3]) if pick["signals"] else "ML Signal"
         embed_fields.append({
             "name": f"{pick['symbol']} — {pick['confidence']} ({pick['pump_probability']:.0%})",
             "value": (
                 f"Entry: ${pick['entry_price']:.6f}\n"
-                f"TP1: ${pick['tp1_price']:.6f} (+5%)\n"
-                f"TP2: ${pick['tp2_price']:.6f} (+10%)\n"
+                f"TP1: ${pick['tp1_price']:.6f} (+3%)\n"
+                f"TP2: ${pick['tp2_price']:.6f} (+8%)\n"
                 f"SL: ${pick['sl_price']:.6f} (-5%)\n"
                 f"Signals: {signals_str}"
             ),
@@ -722,88 +605,128 @@ def send_discord_alert(picks, scan_summary):
     payload = {
         "content": f"Captain Hook: {DISCORD_HEADER}",
         "embeds": [{
-            "title": f"Top Gainer Predictions — {now}",
+            "title": f"Top Gainer Predictions v3.0 — {now}",
             "description": (
                 f"Scanned {scan_summary['coins_scanned']} coins | "
                 f"{scan_summary['coins_with_features']} analyzed | "
-                f"{len(picks)} picks{regime_str}\n\n"
-                f"🔗 [**View Full Dashboard**]({DASHBOARD_URL})\n"
-                f"💬 `!refresh` for on-demand scan | `!dashboard` for link | `/fc-crypto` for picks"
+                f"{len(picks)} picks{regime_str}\n"
+                f"Data: {scan_summary.get('data_source', 'multi-exchange')}\n\n"
+                f"[**View Full Dashboard**]({DASHBOARD_URL})"
             ),
             "color": 0x00ff88,
             "fields": embed_fields,
-            "footer": {"text": "CLAUDE CODE ML v2.0 | TP1=+5% TP2=+10% SL=-5% | Not financial advice"},
+            "footer": {"text": "CLAUDE CODE ML v3.0 | 30 features | Binance+failover | Not financial advice"},
         }],
     }
 
-    # Also update dashboard status file
     status_file = TRACKER_DIR / "dashboard_status.json"
     try:
-        import json as _json
         status_data = {
             "status": "idle",
             "message": f"Last scan: {len(picks)} new picks at {now}",
             "eta_seconds": 0,
             "timestamp": datetime.now(timezone.utc).isoformat(),
-            "triggered_by": "live_scanner",
+            "triggered_by": "live_scanner_v3",
             "active_picks": len(picks),
         }
         with open(status_file, "w") as sf:
-            _json.dump(status_data, sf, indent=2)
+            json.dump(status_data, sf, indent=2)
     except Exception:
         pass
 
     try:
         r = requests.post(DISCORD_WEBHOOK_URL, json=payload, timeout=10)
         if r.status_code in (200, 204):
-            print(f"[DISCORD] Alert sent successfully ({len(picks)} picks)")
+            print(f"[DISCORD] Alert sent ({len(picks)} picks)")
         else:
-            print(f"[DISCORD] Alert failed: {r.status_code} {r.text[:200]}")
+            print(f"[DISCORD] Alert failed: {r.status_code}")
     except Exception as e:
         print(f"[DISCORD] Error: {e}")
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+#  THRESHOLD
+# ═══════════════════════════════════════════════════════════════════════════
+
+def get_adaptive_threshold():
+    if ADAPTIVE_THRESHOLD_FILE.exists():
+        try:
+            with open(ADAPTIVE_THRESHOLD_FILE) as f:
+                data = json.load(f)
+            t = data.get("threshold", DEFAULT_THRESHOLD)
+            print(f"[THRESHOLD] Adaptive: {t:.2f}")
+            return t
+        except Exception:
+            pass
+    return DEFAULT_THRESHOLD
+
+
+def update_adaptive_threshold(resolved_picks):
+    if len(resolved_picks) < 5:
+        return
+    recent = resolved_picks[-20:]
+    wins = sum(1 for p in recent if (p.get("pnl_pct") or 0) > 0)
+    wr = wins / len(recent) if recent else 0
+    current = get_adaptive_threshold()
+
+    if wr < 0.20 and current < 0.50:
+        new_t = min(current + 0.05, 0.60)
+        reason = f"WR {wr:.0%} too low"
+    elif wr > 0.50 and current > 0.20:
+        new_t = max(current - 0.03, 0.20)
+        reason = f"WR {wr:.0%} strong"
+    else:
+        return
+
+    data = {
+        "threshold": round(new_t, 3), "previous": round(current, 3),
+        "win_rate": round(wr, 3), "sample_size": len(recent),
+        "reason": reason, "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    with open(ADAPTIVE_THRESHOLD_FILE, "w") as f:
+        json.dump(data, f, indent=2)
+    print(f"[THRESHOLD] {current:.2f} -> {new_t:.2f} ({reason})")
 
 
 # ═══════════════════════════════════════════════════════════════════════════
 #  MAIN SCAN LOOP
 # ═══════════════════════════════════════════════════════════════════════════
 
-def run_scan(top_n=200, threshold=None, max_picks=10, send_alerts=True, history_days=30):
+def run_scan(top_n=200, threshold=None, max_picks=10, send_alerts=True, kline_bars=168):
     """Execute one full scan cycle."""
-    # Check refresh lock
     if LOCK_FILE.exists():
         try:
             with open(LOCK_FILE, 'r') as f:
                 lock_data = json.load(f)
-            if time.time() - lock_data.get('timestamp', 0) < 300:  # 5 minutes
-                print(f"[LOCK] Refresh in progress (started {datetime.fromtimestamp(lock_data['timestamp']).strftime('%H:%M UTC')}), skipping scan")
+            if time.time() - lock_data.get('timestamp', 0) < 300:
+                print(f"[LOCK] Refresh in progress, skipping scan")
                 return []
-        except Exception as e:
-            print(f"[LOCK] Invalid lock file, ignoring: {e}")
+        except Exception:
+            pass
 
-    # Create lock
-    lock_data = {'timestamp': time.time(), 'triggered_by': 'auto_scan'}
     try:
         with open(LOCK_FILE, 'w') as f:
-            json.dump(lock_data, f)
-    except Exception as e:
-        print(f"[LOCK] Failed to create lock: {e}")
+            json.dump({'timestamp': time.time(), 'triggered_by': 'auto_scan'}, f)
+    except Exception:
+        pass
 
-    # Use adaptive threshold if not explicitly set
     if threshold is None:
         threshold = get_adaptive_threshold()
 
     print("\n" + "=" * 70)
-    print("  CLAUDE CODE — Live Crypto Gainer Scanner v2.0")
+    print("  CLAUDE CODE — Live Crypto Gainer Scanner v3.0")
+    print("  Binance primary + 30 features + 3% target")
     print("=" * 70)
     print(f"  Time: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}")
     print(f"  Coins: top {top_n} | Threshold: {threshold:.2f} | Max picks: {max_picks}")
+    print(f"  Data fetcher: {'multi-source' if HAS_DATA_FETCHER else 'CoinGecko legacy'}")
 
     t0 = time.time()
 
     # Load models
-    rf, xgb_model, scaler, weights = load_models()
+    rf, xgb_model, scaler, weights, model_meta = load_models()
 
-    # Fetch Fear & Greed for regime-aware sizing
+    # Regime detection
     regime_info = None
     try:
         fg_resp = requests.get("https://api.alternative.me/fng/?limit=1", timeout=10)
@@ -812,138 +735,120 @@ def run_scan(top_n=200, threshold=None, max_picks=10, send_alerts=True, history_
             regime_key = get_regime_from_fg(fg_val)
             regime_data = REGIME_SIZING[regime_key]
             regime_info = {
-                "regime": regime_key,
-                "fear_greed": fg_val,
+                "regime": regime_key, "fear_greed": fg_val,
                 "kelly_mult": regime_data["kelly_mult"],
                 "max_picks": regime_data["max_picks"],
                 "label": regime_data["label"],
             }
-            print(f"[REGIME] F&G={fg_val} -> {regime_data['label']} (kelly={regime_data['kelly_mult']}x, max={regime_data['max_picks']} picks)")
+            print(f"[REGIME] F&G={fg_val} -> {regime_data['label']}")
     except Exception as e:
-        print(f"[REGIME] F&G fetch failed ({e}), using defaults")
+        print(f"[REGIME] F&G fetch failed ({e})")
 
-    # Fetch market data
-    print("\n[SCAN] Fetching market data...")
-    market_data = fetch_market_data(num_coins=top_n)
-    if not market_data:
-        print("[ERROR] No market data fetched")
-        return []
+    # Fetch data (v3: multi-source)
+    data_source = "unknown"
+    coins_data = {}
+    yesterday_gainers = {}
+    sector_perf = {}
 
-    if not market_data:
-        # Fallback: try Binance free API for top coins
-        print("[SCAN] CoinGecko failed — trying Binance fallback...")
-        binance_prices = _binance_get_prices([])
-        if binance_prices:
-            # Convert Binance data to CoinGecko format
-            for sym, data in list(binance_prices.items())[:top_n]:
-                market_data.append({
-                    "id": sym.lower(),
-                    "symbol": sym.lower(),
-                    "name": sym,
-                    "current_price": data["price"],
-                    "market_cap": 0,
-                    "total_volume": data["volume"],
-                    "price_change_percentage_24h_in_currency": data["change_24h"],
-                    "high_24h": data.get("high_24h", 0),
-                    "low_24h": data.get("low_24h", 0),
-                })
-            print(f"[SCAN] Got {len(market_data)} coins from Binance fallback")
+    if HAS_DATA_FETCHER:
+        print("\n[SCAN] Fetching data (Binance primary + failover)...")
+        coins_data = fetch_all(num_coins=top_n, kline_bars=kline_bars, enrich_mcap=True)
+        yesterday_gainers = fetch_yesterday_top_gainers(top_n=30)
+        sector_perf = get_sector_performance()
+        if coins_data:
+            sample = next(iter(coins_data.values()))
+            data_source = sample.get("source", "multi-source")
 
-    print(f"[SCAN] Got {len(market_data)} coins")
+    if not coins_data or len(coins_data) < 10:
+        # Legacy fallback
+        print("[SCAN] Falling back to CoinGecko...")
+        data_source = "coingecko_legacy"
+        coins_data = _fetch_coingecko_legacy(top_n)
 
-    # Compute features for each coin
-    print(f"\n[SCAN] Computing features for {len(market_data)} coins...")
-    print(f"  (Fetching {history_days}d history for each — est. {len(market_data) * RATE_LIMIT_DELAY * 2 / 60:.0f} min)")
+    print(f"[SCAN] Got {len(coins_data)} coins from {data_source}")
 
+    # Compute features
+    print(f"\n[SCAN] Computing 30 features for {len(coins_data)} coins...")
     coins_with_features = []
-    for idx, coin in enumerate(market_data):
-        coin_id = coin.get("id", "")
-        symbol = coin.get("symbol", "").upper()
 
-        print(f"  [{idx+1}/{len(market_data)}] {symbol}...", end=" ", flush=True)
+    for idx, (pair, coin) in enumerate(coins_data.items()):
+        symbol = coin.get("symbol", pair.replace("USDT", ""))
 
-        ohlc, chart = fetch_coin_history(coin_id, days=history_days)
-        features = compute_features_live(coin, ohlc, chart)
-
+        features = compute_features_live(coin, yesterday_gainers, sector_perf)
         if features:
             coins_with_features.append({
-                "coin_id": coin_id,
+                "pair": pair,
+                "coin_id": coin.get("coin_id", pair),
                 "symbol": symbol,
-                "name": coin.get("name", ""),
+                "name": coin.get("name", symbol),
                 "current_price": coin.get("current_price", 0),
                 "market_cap": coin.get("market_cap", 0),
                 "features": features,
+                "source": coin.get("source", data_source),
             })
-            print("OK")
-        else:
-            print("SKIP")
+
+        if (idx + 1) % 50 == 0:
+            print(f"  [{idx+1}/{len(coins_data)}] {len(coins_with_features)} with valid features")
 
     print(f"\n[SCAN] Features computed for {len(coins_with_features)} coins")
 
     if not coins_with_features:
         print("[ERROR] No coins with valid features")
+        _release_lock()
         return []
 
-    # Run predictions
+    # Predict
     print("\n[PREDICT] Running ensemble predictions...")
-    ranked = predict_coins(coins_with_features, rf, xgb_model, scaler, weights)
+    ranked = predict_coins(coins_with_features, rf, xgb_model, scaler, weights, model_meta)
 
     # Print top 20
-    print("\n  " + "-" * 65)
-    print(f"  {'#':>3} {'Symbol':<8} {'Name':<20} {'Price':>12} {'P(pump)':>8} {'Signals'}")
-    print("  " + "-" * 65)
+    print("\n  " + "-" * 75)
+    print(f"  {'#':>3} {'Symbol':<8} {'Name':<18} {'Price':>12} {'P(gain)':>8} {'Src':>6} {'Signals'}")
+    print("  " + "-" * 75)
     for idx, coin in enumerate(ranked[:20]):
         sig_count = sum([
             coin["features"].get("momentum_ignition", 0),
             1 if coin["features"].get("vol_change_24h", 0) > 2.0 else 0,
             coin["features"].get("price_compression", 0),
-            coin["features"].get("obv_divergence", 0),
-            coin["features"].get("relative_volume_spike", 0),
+            coin["features"].get("is_yesterday_gainer", 0),
+            coin["features"].get("multi_day_gainer", 0),
         ])
         marker = " ***" if coin["pump_probability"] >= threshold else ""
-        print(f"  {idx+1:>3} {coin['symbol']:<8} {coin['name'][:20]:<20} ${coin['current_price']:>10.6f} {coin['pump_probability']:>7.1%} {sig_count} sigs{marker}")
+        src = coin.get("source", "?")[:6]
+        print(f"  {idx+1:>3} {coin['symbol']:<8} {coin['name'][:18]:<18} ${coin['current_price']:>10.6f} {coin['pump_probability']:>7.1%} {src:>6} {sig_count}sig{marker}")
 
-    # Generate picks (regime-aware)
+    # Generate picks
     picks = generate_picks(ranked, threshold=threshold, max_picks=max_picks, regime_info=regime_info)
 
-    # Load existing active picks and merge
+    # Merge with existing
     existing_picks = []
     if LIVE_PICKS_FILE.exists():
         with open(LIVE_PICKS_FILE) as f:
             existing_data = json.load(f)
             existing_picks = existing_data.get("picks", [])
 
-    # Don't duplicate: skip coins already in active picks
     active_symbols = {p["symbol"] for p in existing_picks if p.get("status") == "ACTIVE"}
     new_picks = [p for p in picks if p["symbol"] not in active_symbols]
-
     all_picks = existing_picks + new_picks
 
-    # Save picks
     picks_data = {
         "updated_at": datetime.now(timezone.utc).isoformat(),
+        "scanner_version": "3.0.0",
         "total_active": sum(1 for p in all_picks if p.get("status") == "ACTIVE"),
         "total_resolved": sum(1 for p in all_picks if p.get("status") != "ACTIVE"),
         "picks": all_picks,
     }
     with open(LIVE_PICKS_FILE, "w") as f:
         json.dump(picks_data, f, indent=2)
-    print(f"\n[PICKS] Saved {len(new_picks)} new picks ({len(all_picks)} total) to {LIVE_PICKS_FILE}")
+    print(f"\n[PICKS] {len(new_picks)} new picks ({len(all_picks)} total)")
 
-    # Release lock
-    try:
-        if LOCK_FILE.exists():
-            LOCK_FILE.unlink()
-            print("[LOCK] Released")
-    except:
-        pass
+    _release_lock()
 
-    # Scan summary
     elapsed = time.time() - t0
     scan_summary = {
         "scan_time": datetime.now(timezone.utc).isoformat(),
         "elapsed_seconds": round(elapsed, 1),
-        "coins_scanned": len(market_data),
+        "coins_scanned": len(coins_data),
         "coins_with_features": len(coins_with_features),
         "picks_generated": len(new_picks),
         "threshold": threshold,
@@ -951,25 +856,23 @@ def run_scan(top_n=200, threshold=None, max_picks=10, send_alerts=True, history_
         "top_probability": ranked[0]["pump_probability"] if ranked else 0,
         "regime": regime_info.get("regime", "unknown") if regime_info else "unknown",
         "fear_greed": regime_info.get("fear_greed", 50) if regime_info else 50,
+        "data_source": data_source,
+        "scanner_version": "3.0.0",
     }
 
-    # Append to scan log
     scan_log = []
     if SCAN_LOG_FILE.exists():
         with open(SCAN_LOG_FILE) as f:
             scan_log = json.load(f)
     scan_log.append(scan_summary)
-    # Keep last 200 entries
     scan_log = scan_log[-200:]
     with open(SCAN_LOG_FILE, "w") as f:
         json.dump(scan_log, f, indent=2)
 
-    # Discord alert
     if send_alerts and new_picks:
         send_discord_alert(new_picks, scan_summary)
 
     print(f"\n[DONE] Scan complete in {elapsed:.1f}s")
-    print(f"  New picks: {len(new_picks)}")
     for p in new_picks:
         print(f"    {p['symbol']:>8} | {p['confidence']:>10} | P={p['pump_probability']:.1%} | "
               f"Entry=${p['entry_price']:.6f} | TP1=${p['tp1_price']:.6f} | SL=${p['sl_price']:.6f}")
@@ -977,13 +880,61 @@ def run_scan(top_n=200, threshold=None, max_picks=10, send_alerts=True, history_
     return new_picks
 
 
+def _release_lock():
+    try:
+        if LOCK_FILE.exists():
+            LOCK_FILE.unlink()
+    except Exception:
+        pass
+
+
+def _fetch_coingecko_legacy(num_coins=200):
+    """Legacy CoinGecko fallback for when data_fetcher is unavailable."""
+    all_coins = []
+    pages = max(1, num_coins // 100)
+    for page in range(1, pages + 1):
+        params = {
+            "vs_currency": "usd", "order": "market_cap_desc",
+            "per_page": 100, "page": page, "sparkline": "true",
+            "price_change_percentage": "1h,24h,7d",
+        }
+        try:
+            r = requests.get(CG_MARKETS, params=params, headers=CG_HEADERS, timeout=30)
+            if r.ok:
+                all_coins.extend(r.json())
+            time.sleep(RATE_LIMIT_DELAY)
+        except Exception:
+            time.sleep(RATE_LIMIT_DELAY)
+
+    results = {}
+    for coin in all_coins:
+        sym = coin.get("symbol", "").upper()
+        pair = f"{sym}USDT"
+        results[pair] = {
+            "pair": pair, "symbol": sym,
+            "coin_id": coin.get("id", ""),
+            "name": coin.get("name", ""),
+            "current_price": coin.get("current_price", 0) or 0,
+            "market_cap": coin.get("market_cap", 0) or 0,
+            "volume_24h": coin.get("total_volume", 0) or 0,
+            "change_24h_pct": coin.get("price_change_percentage_24h", 0) or 0,
+            "high_24h": coin.get("high_24h", 0) or 0,
+            "low_24h": coin.get("low_24h", 0) or 0,
+            "ath": coin.get("ath", 0) or 0,
+            "atl": coin.get("atl", 0) or 0,
+            "ohlcv_1h": [],
+            "source": "coingecko_legacy",
+        }
+    return results
+
+
 def main():
-    parser = argparse.ArgumentParser(description="CLAUDE CODE — Live Crypto Gainer Scanner v2.0")
+    parser = argparse.ArgumentParser(description="CLAUDE CODE — Live Crypto Gainer Scanner v3.0")
     parser.add_argument("--top", type=int, default=200, help="Number of coins to scan")
-    parser.add_argument("--threshold", type=float, default=None, help="Minimum probability threshold (default: adaptive or 0.30)")
+    parser.add_argument("--threshold", type=float, default=None, help="Min probability threshold")
     parser.add_argument("--max-picks", type=int, default=10, help="Max picks per scan")
     parser.add_argument("--no-discord", action="store_true", help="Disable Discord alerts")
-    parser.add_argument("--history-days", type=int, default=30, help="Days of history to fetch per coin")
+    parser.add_argument("--kline-bars", type=int, default=168, help="1h kline bars to fetch (168=7d)")
     parser.add_argument("--loop", action="store_true", help="Run continuously (every 30 min)")
     args = parser.parse_args()
 
@@ -992,23 +943,22 @@ def main():
         while True:
             try:
                 run_scan(
-                    top_n=args.top,
-                    threshold=args.threshold,
+                    top_n=args.top, threshold=args.threshold,
                     max_picks=args.max_picks,
                     send_alerts=not args.no_discord,
-                    history_days=args.history_days,
+                    kline_bars=args.kline_bars,
                 )
             except Exception as e:
                 print(f"[ERROR] Scan failed: {e}")
+                _release_lock()
             print("\n[LOOP] Sleeping 30 minutes...")
             time.sleep(1800)
     else:
         run_scan(
-            top_n=args.top,
-            threshold=args.threshold,
+            top_n=args.top, threshold=args.threshold,
             max_picks=args.max_picks,
             send_alerts=not args.no_discord,
-            history_days=args.history_days,
+            kline_bars=args.kline_bars,
         )
 
 
