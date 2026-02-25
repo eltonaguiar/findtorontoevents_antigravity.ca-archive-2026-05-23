@@ -25,10 +25,24 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Install dependencies
+        run: pip install requests
+
       - name: Run cross-system aggregator
         run: |
           echo "Running cross-system signal aggregator..."
           python cross_aggregation/aggregator.py
+
+      - name: Send Discord consensus alert
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if [ -n "$DISCORD_WEBHOOK_URL" ]; then
+            echo "Sending Discord consensus alert..."
+            python -m cross_aggregation.discord_notify || echo "Discord notification failed (non-fatal)"
+          else
+            echo "No DISCORD_WEBHOOK_URL set, skipping Discord notification"
+          fi
 
       - name: Commit and push if changed
         env:
