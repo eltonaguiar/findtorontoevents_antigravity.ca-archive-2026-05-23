@@ -26,11 +26,22 @@ ATR_PERIOD = 14
 
 # ── Risk parameters ──
 CAPITAL = 10_000
-RISK_PER_TRADE = 0.01        # 1% per trade
+RISK_PER_TRADE = 0.02        # 2% per trade (was 1% — doubled for capital efficiency)
 MIN_CONFIDENCE = 0.55        # ensemble prob floor
 MIN_EDGE_MULT = 2.0          # prob must exceed 2× total cost
 MAX_CONCURRENT_PICKS = 10
 TOP_K = 5                    # top-gainer bucket size
+
+# ── TP/SL multipliers (ATR-based) ──
+TP_ATR_MULT = 2.0            # Take Profit = entry ± 2×ATR (was 3×ATR — tighter for faster hits)
+SL_ATR_MULT = 1.5            # Stop Loss = entry ∓ 1.5×ATR (was 2×ATR — tighter R:R=1.33)
+
+# ── Trailing stop ──
+TRAILING_TRIGGER_ATR = 1.0   # After +1×ATR move, lock breakeven
+TRAILING_BUFFER_ATR = 0.1    # Buffer above breakeven (10% of ATR)
+
+# ── Time-based exit ──
+MAX_HOLD_HOURS = 24          # Close at market after 24h if no TP/SL hit
 
 # ── Cost model (round-trip) ──
 ROUND_TRIP_FEE = 0.002       # 0.20% maker-only
@@ -85,5 +96,5 @@ FEATURE_COLS = [
 DISCORD_WEBHOOK = os.environ.get("DISCORD_WEBHOOK_URL", "")
 
 # ── Version ──
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 SYSTEM_NAME = "Mercury2"

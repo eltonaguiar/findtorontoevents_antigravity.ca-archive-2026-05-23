@@ -15,6 +15,7 @@ from .config import (
     SYMBOLS, TIMEFRAME, SCAN_BARS, FEATURE_COLS,
     MAX_CONCURRENT_PICKS, TOP_K, DATA_DIR, VERSION, SYSTEM_NAME,
     DISCORD_WEBHOOK, round_trip_cost,
+    TRAILING_TRIGGER_ATR, TRAILING_BUFFER_ATR, MAX_HOLD_HOURS,
 )
 from .data_fetcher import (
     fetch_ohlcv, fetch_funding_rate, fetch_fear_greed, fetch_btc_dominance,
@@ -52,7 +53,12 @@ def save_json(data, filename: str):
 
 def resolve_picks(active: list[dict], latest_prices: dict[str, float],
                   now: datetime) -> tuple[list[dict], list[dict], list[str]]:
-    """Check active picks against TP/SL and resolve them.
+    """Check active picks against TP/SL, trailing stop, and time exit.
+
+    Features:
+        1. TP/SL hit detection
+        2. Trailing stop: after price moves +1×ATR, lock SL at breakeven + buffer
+        3. Time-based exit: close at market after MAX_HOLD_HOURS (24h)
 
     Returns:
         (still_active, newly_closed, resolution_messages)
@@ -71,14 +77,38 @@ def resolve_picks(active: list[dict], latest_prices: dict[str, float],
         entry = pick["entry_price"]
         tp = pick["take_profit"]
         sl = pick["stop_loss"]
+        atr = pick.get("atr", 0)
         direction = pick.get("direction", "LONG")
 
-        # Update unrealized P&L
+        # ── Trailing stop: tighten SL after favorable move ──
+        if atr > 0:
+            trigger_dist = TRAILING_TRIGGER_ATR * atr
+            buffer_dist = TRAILING_BUFFER_ATR * atr
+            if direction == "LONG":
+                if price >= entry + trigger_dist:
+                    new_sl = entry + buffer_dist
+                    if new_sl > sl:
+                        old_sl = sl
+                        sl = new_sl
+                        pick["stop_loss"] = sl
+                        pick["trailing_active"] = True
+                        messages.append(f"  TRAIL: {sym} SL tightened {old_sl:.8g} -> {sl:.8g} (locked breakeven)")
+            else:  # SHORT
+                if price <= entry - trigger_dist:
+                    new_sl = entry - buffer_dist
+                    if new_sl < sl:
+                        old_sl = sl
+                        sl = new_sl
+                        pick["stop_loss"] = sl
+                        pick["trailing_active"] = True
+                        messages.append(f"  TRAIL: {sym} SL tightened {old_sl:.8g} -> {sl:.8g} (locked breakeven)")
+
+        # ── Compute P&L ──
         if direction == "LONG":
             pnl_pct = (price - entry) / entry * 100
             hit_tp = price >= tp
             hit_sl = price <= sl
-        else:  # SHORT
+        else:
             pnl_pct = (entry - price) / entry * 100
             hit_tp = price <= tp
             hit_sl = price >= sl
@@ -86,22 +116,48 @@ def resolve_picks(active: list[dict], latest_prices: dict[str, float],
         pick["current_price"] = price
         pick["unrealized_pnl_pct"] = round(pnl_pct, 4)
 
+        # ── Time-based exit check ──
+        hours_held = 0
+        pick_ts = pick.get("timestamp")
+        if pick_ts:
+            try:
+                pick_dt = datetime.fromisoformat(pick_ts)
+                hours_held = (now - pick_dt).total_seconds() / 3600
+            except (ValueError, TypeError):
+                pass
+
+        # ── Resolution ──
         if hit_tp:
             pick["status"] = "WIN"
             pick["exit_price"] = tp
             pick["exit_time"] = now.isoformat()
             pick["realized_pnl_pct"] = round(abs(tp - entry) / entry * 100, 4)
             pick["exit_reason"] = "Take Profit (TP) hit: price reached target"
+            pick["hours_held"] = round(hours_held, 1)
             newly_closed.append(pick)
-            messages.append(f"  WIN: {sym} {direction} TP hit at {tp:.4f} (+{pick['realized_pnl_pct']:.2f}%)")
+            messages.append(f"  WIN: {sym} {direction} TP hit at {tp:.8g} (+{pick['realized_pnl_pct']:.2f}%) after {hours_held:.1f}h")
         elif hit_sl:
-            pick["status"] = "LOSS"
+            trailing = " (trailing)" if pick.get("trailing_active") else ""
+            pick["status"] = "LOSS" if pnl_pct < 0 else "WIN"
             pick["exit_price"] = sl
             pick["exit_time"] = now.isoformat()
-            pick["realized_pnl_pct"] = round(-abs(sl - entry) / entry * 100, 4)
-            pick["exit_reason"] = "Stop Loss (SL) hit: price breached protective level"
+            pick["realized_pnl_pct"] = round(pnl_pct, 4)
+            pick["exit_reason"] = f"Stop Loss (SL){trailing} hit at {sl:.8g}"
+            pick["hours_held"] = round(hours_held, 1)
             newly_closed.append(pick)
-            messages.append(f"  LOSS: {sym} {direction} SL hit at {sl:.4f} ({pick['realized_pnl_pct']:.2f}%)")
+            result_tag = "WIN" if pnl_pct >= 0 else "LOSS"
+            messages.append(f"  {result_tag}: {sym} {direction} SL{trailing} at {sl:.8g} ({pnl_pct:+.2f}%) after {hours_held:.1f}h")
+        elif hours_held >= MAX_HOLD_HOURS:
+            # Time-based exit: close at market price
+            pick["status"] = "WIN" if pnl_pct > 0 else "LOSS"
+            pick["exit_price"] = price
+            pick["exit_time"] = now.isoformat()
+            pick["realized_pnl_pct"] = round(pnl_pct, 4)
+            pick["exit_reason"] = f"Time exit: held {hours_held:.1f}h > {MAX_HOLD_HOURS}h max"
+            pick["hours_held"] = round(hours_held, 1)
+            newly_closed.append(pick)
+            result_tag = "WIN" if pnl_pct > 0 else "LOSS"
+            messages.append(f"  {result_tag}: {sym} {direction} TIME EXIT at {price:.8g} ({pnl_pct:+.2f}%) after {hours_held:.1f}h")
         else:
             still_active.append(pick)
 
@@ -219,7 +275,7 @@ def run_scan():
                 f"  NEW: {sym} {trade['direction']} | "
                 f"conf={trade['confidence']:.3f} | "
                 f"R:R={trade['risk_reward']} | "
-                f"TP={trade['take_profit']:.4f} SL={trade['stop_loss']:.4f}"
+                f"TP={trade['take_profit']:.8g} SL={trade['stop_loss']:.8g}"
             )
 
     # ── 7. Top-gainer predictions ──

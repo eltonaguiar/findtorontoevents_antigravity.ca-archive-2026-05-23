@@ -4,7 +4,7 @@
 import logging
 from .config import (
     CAPITAL, RISK_PER_TRADE, MIN_CONFIDENCE, MIN_EDGE_MULT,
-    round_trip_cost,
+    TP_ATR_MULT, SL_ATR_MULT, round_trip_cost,
 )
 
 log = logging.getLogger("mercury2.risk")
@@ -17,33 +17,31 @@ def evaluate_signal(symbol: str, price: float, atr_val: float,
     """Apply all 5 risk guards and return a trade dict or None.
 
     Guards:
-        1. Confidence ≥ MIN_CONFIDENCE (0.55)
-        2. Probability ≥ 2× total cost
+        1. Confidence >= MIN_CONFIDENCE (0.55, or 0.52 in extreme fear)
+        2. Probability >= 2x total cost
         3. Trend: price > 200 SMA OR F&G < 20
-        4. Funding z-score within ±2
-        5. ATR-edge > 2× cost
+        4. Funding z-score within +/-2
+        5. ATR-edge > 2x cost
 
-    Returns:
-        Trade dict with symbol, direction, entry, tp, sl, size, confidence,
-        pick_reason (fully documented), or None if filtered.
+    Direction logic:
+        - SHORT if RSI > 70 + price < 200 SMA (overbought reversal)
+        - SHORT if F&G < 15 + price < 95% of 200 SMA (extreme fear continuation)
+        - LONG otherwise (default / contrarian dip-buy)
     """
     total_cost = round_trip_cost(symbol)
     reasons_passed = []
-    reasons_failed = []
 
     # ── Guard 1: Confidence ──
-    # In extreme fear (F&G < 20), lower threshold: model hasn't seen enough
-    # bear market data, so we rely more on the short overlay + ATR edge
     effective_min_conf = 0.52 if fng < 20 else MIN_CONFIDENCE
     if prob < effective_min_conf:
         return None
-    reasons_passed.append(f"conf={prob:.3f}≥{effective_min_conf}(F&G={fng})")
+    reasons_passed.append(f"conf={prob:.3f}>={effective_min_conf}(F&G={fng})")
 
     # ── Guard 2: Cost-adjusted edge ──
     cost_threshold = total_cost * MIN_EDGE_MULT
     if prob < cost_threshold:
         return None
-    reasons_passed.append(f"edge={prob:.3f}≥{cost_threshold:.4f}(2×cost)")
+    reasons_passed.append(f"edge={prob:.3f}>={cost_threshold:.4f}(2xcost)")
 
     # ── Guard 3: Trend / Fear-Greed ──
     trend_ok = above_200 == 1
@@ -58,24 +56,33 @@ def evaluate_signal(symbol: str, price: float, atr_val: float,
     # ── Guard 4: Funding z-score ──
     if abs(funding_z) > 2.0:
         return None
-    reasons_passed.append(f"funding_z={funding_z:+.2f}(within±2)")
+    reasons_passed.append(f"funding_z={funding_z:+.2f}(within+/-2)")
 
     # ── Guard 5: ATR-edge ──
     atr_pct = atr_val / price if price > 0 else 0
-    if 3 * atr_pct < total_cost * 2:
+    tp_atr_edge = TP_ATR_MULT * atr_pct
+    if tp_atr_edge < total_cost * 2:
         return None
-    reasons_passed.append(f"ATR_edge={3*atr_pct:.4f}≥{total_cost*2:.4f}")
+    reasons_passed.append(f"ATR_edge={tp_atr_edge:.4f}>={total_cost*2:.4f}")
 
-    # ── Direction: Short overlay ──
+    # ── Direction logic ──
+    # Priority 1: Overbought reversal (RSI > 70 + below trend)
     if rsi > 70 and price < sma_200:
         direction = "SHORT"
-        tp = round(price - 3 * atr_val, 8)
-        sl = round(price + 2 * atr_val, 8)
-        dir_reason = "RSI>70+price<200SMA→SHORT"
+        tp = round(price - TP_ATR_MULT * atr_val, 8)
+        sl = round(price + SL_ATR_MULT * atr_val, 8)
+        dir_reason = "RSI>70+price<200SMA->SHORT"
+    # Priority 2: Extreme fear continuation (F&G < 15 + well below trend)
+    elif fng < 15 and sma_200 > 0 and price < sma_200 * 0.95 and prob < 0.52:
+        direction = "SHORT"
+        tp = round(price - TP_ATR_MULT * atr_val, 8)
+        sl = round(price + (SL_ATR_MULT + 0.5) * atr_val, 8)  # wider SL for contrarian short
+        dir_reason = f"F&G={fng}<15+price<95%SMA200->SHORT"
+    # Default: LONG (contrarian dip-buy or trend-following)
     else:
         direction = "LONG"
-        tp = round(price + 3 * atr_val, 8)
-        sl = round(price - 2 * atr_val, 8)
+        tp = round(price + TP_ATR_MULT * atr_val, 8)
+        sl = round(price - SL_ATR_MULT * atr_val, 8)
         dir_reason = "default_LONG"
 
     # ── Position sizing ──
@@ -88,19 +95,11 @@ def evaluate_signal(symbol: str, price: float, atr_val: float,
     rr = round(tp_dist / sl_dist, 2) if sl_dist > 0 else 0
 
     # ── Build fully documented pick reason ──
-    # Abbreviation legend:
-    # conf = ensemble confidence (avg probability from 3 XGBoost classifiers)
-    # F&G = Fear & Greed Index (0-100, <20 = extreme fear)
-    # ATR = Average True Range (14-period, measures volatility)
-    # SMA = Simple Moving Average (200-period trend indicator)
-    # RSI = Relative Strength Index (14-period momentum oscillator)
-    # R:R = Risk-to-Reward ratio (TP distance / SL distance)
-    # funding_z = Funding rate z-score (standard deviations from 48h mean)
     pick_reason = (
         f"{strategy} {direction} signal | "
         f"Confidence (conf): {prob:.3f} (avg of 3 XGBoost: conservative/aggressive/balanced) | "
-        f"Risk:Reward (R:R): {rr} (TP={tp:.4f}, SL={sl:.4f}) | "
-        f"ATR (Average True Range, 14-period volatility): {atr_val:.6f} | "
+        f"Risk:Reward (R:R): {rr} (TP={tp:.8g}, SL={sl:.8g}) | "
+        f"ATR (Average True Range, 14-period volatility): {atr_val:.8g} | "
         f"RSI (Relative Strength Index, 14-period): {rsi:.1f} | "
         f"F&G (Fear & Greed Index, 0=extreme fear, 100=extreme greed): {fng} | "
         f"Funding z-score (std devs from 48h mean): {funding_z:+.2f} | "
