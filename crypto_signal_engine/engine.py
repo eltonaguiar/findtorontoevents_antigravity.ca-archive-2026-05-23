@@ -231,6 +231,18 @@ class SignalEngine:
                 logger.error(f"Prediction failed for {symbol}: {e}")
                 continue
 
+            # Model agreement filter: at least 2/3 models must agree on direction
+            bullish_votes = sum(1 for v in probs.values() if v > 0.5)
+            bearish_votes = len(probs) - bullish_votes
+            if bullish_votes < 2 and bearish_votes < 2:
+                logger.info(f"  {symbol}: no consensus (votes: {bullish_votes}B/{bearish_votes}S)")
+                continue
+
+            # If majority says bearish but ensemble avg > 0.5, trust the majority
+            if bearish_votes >= 2 and prob > 0.5:
+                logger.info(f"  {symbol}: majority bearish ({bearish_votes}/3) overrides avg {prob:.2%}")
+                prob = 1 - prob
+
             # Risk engine evaluation
             pick = evaluate_pick(latest, prob)
             if pick:
@@ -262,8 +274,8 @@ class SignalEngine:
         lines.append(f"")
         lines.append(f"RISK MANAGEMENT:")
         lines.append(f"  Entry: ${pick['entry']:.2f}")
-        lines.append(f"  TP (Take Profit): ${pick['tp']:.2f} = entry {'- ' if pick['direction'] == 'SHORT' else '+ '}3x ATR")
-        lines.append(f"  SL (Stop Loss): ${pick['sl']:.2f} = entry {'+ ' if pick['direction'] == 'SHORT' else '- '}2x ATR")
+        lines.append(f"  TP (Take Profit): ${pick['tp']:.2f} = entry {'- ' if pick['direction'] == 'SHORT' else '+ '}{config.TP_ATR_MULT}x ATR")
+        lines.append(f"  SL (Stop Loss): ${pick['sl']:.2f} = entry {'+ ' if pick['direction'] == 'SHORT' else '- '}{config.SL_ATR_MULT}x ATR")
         lines.append(f"  ATR (Average True Range): ${pick['atr']:.2f} (14-period volatility)")
         lines.append(f"  Position size: {pick['size']:.4f} units (1% equity risk)")
         lines.append(f"")

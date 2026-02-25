@@ -88,13 +88,20 @@ def train_xgb_ensemble(df, features=None):
             **params,
             use_label_encoder=False,
             eval_metric="logloss",
+            early_stopping_rounds=config.EARLY_STOPPING_ROUNDS,
             verbosity=0,
         )
-        model.fit(X_train, y_train)
+        model.fit(
+            X_train, y_train,
+            eval_set=[(X_test, y_test)],
+            verbose=False,
+        )
         models[name] = model
         train_acc = model.score(X_train, y_train)
         test_acc = model.score(X_test, y_test)
-        logger.info(f"  {name}: train_acc={train_acc:.3f}, test_acc={test_acc:.3f}")
+        overfit = train_acc - test_acc
+        logger.info(f"  {name}: train={train_acc:.3f}, test={test_acc:.3f}, "
+                     f"overfit_gap={overfit:.3f}, best_iter={model.best_iteration}")
 
     # Ensemble probability on test set
     probs = np.mean(

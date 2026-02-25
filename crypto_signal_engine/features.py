@@ -1,18 +1,21 @@
 """Feature engineering and binary labeling.
 
-12 causal features — all use past data only (no look-ahead bias):
-  ret_1h   — 1-hour percentage return
-  ret_4h   — 4-hour percentage return
-  ret_24h  — 24-hour percentage return
-  rsi_14   — Relative Strength Index (14-period)
-  macd     — Moving Average Convergence Divergence (EMA12 - EMA26)
-  atr      — Average True Range (14-period volatility measure)
-  bb_width — Bollinger Band width (measures squeeze/expansion)
-  vol_ratio— Volume vs 24h average (detects unusual activity)
-  above_200— Binary: 1 if price > 200-period SMA (trend regime)
-  fng      — Fear & Greed Index (0=extreme fear, 100=extreme greed)
-  btc_dom  — BTC market cap dominance percentage
-  funding_z— Funding rate z-score (leverage sentiment)
+15 causal features — all use past data only (no look-ahead bias):
+  ret_1h       — 1-hour percentage return
+  ret_4h       — 4-hour percentage return
+  ret_24h      — 24-hour percentage return
+  rsi_14       — Relative Strength Index (14-period)
+  macd         — Moving Average Convergence Divergence (EMA12 - EMA26)
+  atr          — Average True Range (14-period volatility measure)
+  bb_width     — Bollinger Band width (measures squeeze/expansion)
+  vol_ratio    — Volume vs 24h average (detects unusual activity)
+  above_200    — Binary: 1 if price > 200-period SMA (trend regime)
+  rsi_slope    — RSI rate of change over 4 bars (momentum acceleration)
+  close_ema9   — (close - EMA9) / EMA9 (short-term mean reversion)
+  atr_ratio    — ATR / 50-period ATR average (volatility regime: expanding/contracting)
+  candle_body  — |close - open| / (high - low) (candle conviction strength)
+  high_low_pos — (close - low) / (high - low) (where price closed within range)
+  ret_vol_corr — Rolling 12-bar correlation of returns and volume (smart money detection)
 """
 import numpy as np
 import pandas as pd
@@ -58,13 +61,13 @@ def bb_width(prices, period=20):
 
 
 def add_features(df, fng_value=50, btc_dom_value=0.0, funding_rate=0.0):
-    """Add all 12 causal features to a DataFrame of OHLCV data.
+    """Add all 15 causal features to a DataFrame of OHLCV data.
 
     Args:
         df: DataFrame with columns [open, high, low, close, vol]
-        fng_value: Fear & Greed Index (0-100)
-        btc_dom_value: BTC dominance percentage
-        funding_rate: Funding rate (percentage, e.g. 0.01 = 0.01%)
+        fng_value: Fear & Greed Index (0-100) — stored for context, not a model feature
+        btc_dom_value: BTC dominance percentage — stored for context, not a model feature
+        funding_rate: Funding rate — stored for context, not a model feature
     """
     df = df.copy()
 
@@ -89,7 +92,38 @@ def add_features(df, fng_value=50, btc_dom_value=0.0, funding_rate=0.0):
     df["sma_200"] = df["close"].rolling(200).mean()
     df["above_200"] = (df["close"] > df["sma_200"]).astype(int)
 
-    # Sentiment / macro (scalar → broadcast)
+    # RSI momentum acceleration (replaces scalar fng)
+    df["rsi_slope"] = df["rsi_14"].diff(4)
+
+    # Mean reversion: distance from 9-period EMA (replaces scalar btc_dom)
+    ema9 = df["close"].ewm(span=9, adjust=False).mean()
+    df["close_ema9"] = (df["close"] - ema9) / ema9
+
+    # Volatility regime: current ATR vs longer average (replaces scalar funding_z)
+    atr_ma50 = df["atr"].rolling(50).mean()
+    df["atr_ratio"] = np.where(atr_ma50 > 0, df["atr"] / atr_ma50, 1.0)
+
+    # Candle body strength: how much of the bar is body vs wick
+    bar_range = df["high"] - df["low"]
+    df["candle_body"] = np.where(
+        bar_range > 0,
+        (df["close"] - df["open"]).abs() / bar_range,
+        0.0,
+    )
+
+    # Close position within bar range (0=closed at low, 1=closed at high)
+    df["high_low_pos"] = np.where(
+        bar_range > 0,
+        (df["close"] - df["low"]) / bar_range,
+        0.5,
+    )
+
+    # Return-volume correlation (smart money indicator)
+    df["ret_vol_corr"] = df["ret_1h"].rolling(12).corr(
+        df["vol"].pct_change(1)
+    )
+
+    # Store sentiment values for context (not model features — they're scalars)
     df["fng"] = float(fng_value)
     df["btc_dom"] = float(btc_dom_value)
     df["funding_z"] = float(funding_rate)
