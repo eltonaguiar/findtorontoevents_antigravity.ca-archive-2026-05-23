@@ -33,7 +33,7 @@ td{padding:12px 14px;border-bottom:1px solid #1e1e3a22;white-space:nowrap}
 tr:hover{background:#ffffff06}
 .col-leader{font-weight:800;color:#eab308}
 .system-name{font-weight:700;font-size:15px}
-.system-a{color:#22c55e}.system-b{color:#3b82f6}.system-c{color:#a855f7}
+.system-a{color:#22c55e}.system-b{color:#3b82f6}.system-c{color:#a855f7}.system-d{color:#f59e0b}.system-e{color:#ec4899}
 .status-proven{background:#22c55e22;color:#22c55e;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:700}
 .status-pending{background:#eab30822;color:#eab308;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:700}
 
@@ -94,12 +94,14 @@ canvas{width:100%!important;height:300px!important;display:block}
   .modal-table tr:hover{background:#0a0a12}
 
 /* System Cards */
-.system-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:24px 0 12px}
+.system-cards{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin:24px 0 12px}
 .system-card{background:#12121f;border:1px solid #1e1e3a;border-radius:12px;padding:20px;text-align:center;transition:border-color .2s,transform .2s;cursor:pointer}
 .system-card:hover{transform:translateY(-2px)}
 .system-card-a:hover{border-color:#22c55e55}
 .system-card-b:hover{border-color:#3b82f655}
 .system-card-c:hover{border-color:#a855f755}
+.system-card-d:hover{border-color:#f59e0b55}
+.system-card-e:hover{border-color:#ec489955}
 .system-card-icon{font-size:36px;margin-bottom:8px}
 .system-card-name{font-size:18px;font-weight:800;margin-bottom:4px}
 .system-card-desc{font-size:12px;color:#64748b;margin-bottom:12px}
@@ -108,6 +110,9 @@ canvas{width:100%!important;height:300px!important;display:block}
 .system-card-dates{font-size:10px;color:#475569;margin-top:8px;line-height:1.4}
 
 /* Responsive */
+@media(max-width:1200px){
+  .system-cards{grid-template-columns:repeat(3,1fr)}
+}
 @media(max-width:768px){
   .system-cards{grid-template-columns:1fr}
   .header-title{font-size:24px}
@@ -128,7 +133,7 @@ canvas{width:100%!important;height:300px!important;display:block}
   <!-- Header -->
   <div class="header">
     <div class="header-title">SUPERPOWERS ARENA -- The Horse Race</div>
-    <div class="header-sub">3 ML systems compete. Honest metrics. May the best algorithm win.</div>
+    <div class="header-sub">5 ML systems compete. Honest metrics. May the best algorithm win.</div>
     <div class="header-meta">
       <span><span class="pulse-dot"></span> Live</span>
       <span id="lastUpdated">Loading...</span>
@@ -181,11 +186,25 @@ canvas{width:100%!important;height:300px!important;display:block}
           <td style="padding:6px 8px;text-align:right;color:#ef4444;">-1.11</td>
           <td style="padding:6px 8px;text-align:right;"><span style="background:#eab30822;color:#eab308;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;">TP LOWERED</span></td>
         </tr>
+        <tr style="border-bottom:1px solid #1e1e3a11;">
+          <td style="padding:6px 8px;color:#f59e0b;font-weight:700;">Carry Trade (D)</td>
+          <td style="padding:6px 8px;text-align:right;color:#94a3b8;">--</td>
+          <td style="padding:6px 8px;text-align:right;color:#94a3b8;">60% (exp)</td>
+          <td style="padding:6px 8px;text-align:right;color:#94a3b8;">--</td>
+          <td style="padding:6px 8px;text-align:right;"><span style="background:#22c55e22;color:#22c55e;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;">NEW</span></td>
+        </tr>
+        <tr>
+          <td style="padding:6px 8px;color:#ec4899;font-weight:700;">Momentum (E)</td>
+          <td style="padding:6px 8px;text-align:right;color:#94a3b8;">--</td>
+          <td style="padding:6px 8px;text-align:right;color:#94a3b8;">55-60% (exp)</td>
+          <td style="padding:6px 8px;text-align:right;color:#94a3b8;">--</td>
+          <td style="padding:6px 8px;text-align:right;"><span style="background:#22c55e22;color:#22c55e;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;">NEW</span></td>
+        </tr>
       </table>
     </div>
 
     <!-- Per-System Breakdown -->
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px;">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:20px;">
       <!-- The Filter -->
       <div style="background:#0a0a12;border:1px solid #22c55e33;border-radius:8px;padding:14px;">
         <div style="font-weight:700;color:#22c55e;margin-bottom:8px;">&#9889; The Filter <span style="color:#eab308;font-size:12px;">(REDESIGNED)</span></div>
@@ -217,6 +236,28 @@ canvas{width:100%!important;height:300px!important;display:block}
           <div><span style="color:#22c55e;">&#10003;</span> Hold time extended: 20&rarr;30 bars</div>
           <div><span style="color:#22c55e;">&#10003;</span> SL widened to 2x ATR minimum</div>
           <div><span style="color:#22c55e;">&#10003;</span> Circuit breaker pauses at 0% WR</div>
+        </div>
+      </div>
+      <!-- The Carry Trade -->
+      <div style="background:#0a0a12;border:2px solid #f59e0b33;border-radius:8px;padding:14px;">
+        <div style="font-weight:700;color:#f59e0b;margin-bottom:8px;">&#128176; The Carry Trade <span style="color:#22c55e;font-size:12px;">(NEW)</span></div>
+        <div style="font-size:12px;color:#94a3b8;line-height:1.6;">
+          <div><span style="color:#22c55e;">&#10003;</span> Funding rate contrarian carry</div>
+          <div><span style="color:#22c55e;">&#10003;</span> Exploits overleveraged longs/shorts</div>
+          <div><span style="color:#22c55e;">&#10003;</span> Binance perpetual funding rates</div>
+          <div><span style="color:#22c55e;">&#10003;</span> Expected WR: 60% (19-115% annual)</div>
+          <div><span style="color:#22c55e;">&#10003;</span> Research: R001, R005, R026</div>
+        </div>
+      </div>
+      <!-- The Momentum -->
+      <div style="background:#0a0a12;border:2px solid #ec489933;border-radius:8px;padding:14px;">
+        <div style="font-weight:700;color:#ec4899;margin-bottom:8px;">&#128640; The Momentum <span style="color:#22c55e;font-size:12px;">(NEW)</span></div>
+        <div style="font-size:12px;color:#94a3b8;line-height:1.6;">
+          <div><span style="color:#22c55e;">&#10003;</span> Cross-sectional momentum ranking</div>
+          <div><span style="color:#22c55e;">&#10003;</span> Top 3 / bottom 3 by 7d momentum</div>
+          <div><span style="color:#22c55e;">&#10003;</span> Liu et al. 2022 JFE (Sharpe ~2.1)</div>
+          <div><span style="color:#22c55e;">&#10003;</span> Expected WR: 55-60%</div>
+          <div><span style="color:#22c55e;">&#10003;</span> Research: R001, Liu et al. 2022</div>
         </div>
       </div>
     </div>
@@ -293,6 +334,8 @@ canvas{width:100%!important;height:300px!important;display:block}
       <div class="legend-item"><div class="legend-line" style="background:#22c55e"></div>System A: The Filter</div>
       <div class="legend-item"><div class="legend-line" style="background:#3b82f6"></div>System B: The Regime</div>
       <div class="legend-item"><div class="legend-line" style="background:#a855f7"></div>System C: The Neural Net</div>
+      <div class="legend-item"><div class="legend-line" style="background:#f59e0b"></div>System D: The Carry Trade</div>
+      <div class="legend-item"><div class="legend-line" style="background:#ec4899"></div>System E: The Momentum</div>
     </div>
   </div>
 
@@ -335,6 +378,26 @@ canvas{width:100%!important;height:300px!important;display:block}
         <div class="system-card-dates" id="cardDatesC"></div>
       </div>
     </a>
+    <a href="system_d_carry/index.html" style="text-decoration:none;color:inherit">
+      <div class="system-card system-card-d">
+        <div class="system-card-icon">&#128176;</div>
+        <div class="system-card-name system-d">The Carry Trade</div>
+        <div class="system-card-desc">Funding Rate Contrarian Carry</div>
+        <div class="system-card-stat system-d" id="cardStatD">--</div>
+        <div class="system-card-statlabel">Win Rate</div>
+        <div class="system-card-dates" id="cardDatesD"></div>
+      </div>
+    </a>
+    <a href="system_e_momentum/index.html" style="text-decoration:none;color:inherit">
+      <div class="system-card system-card-e">
+        <div class="system-card-icon">&#128640;</div>
+        <div class="system-card-name system-e">The Momentum</div>
+        <div class="system-card-desc">Cross-Sectional Momentum Ranking</div>
+        <div class="system-card-stat system-e" id="cardStatE">--</div>
+        <div class="system-card-statlabel">Win Rate</div>
+        <div class="system-card-dates" id="cardDatesE"></div>
+      </div>
+    </a>
   </div>
 </div>
 
@@ -370,11 +433,14 @@ const BASE = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_an
 const URLS = {
   a: BASE + '/system_a_filter/data/dashboard.json',
   b: BASE + '/system_b_regime/data/dashboard.json',
-  c: BASE + '/system_c_deeplearn/data/dashboard.json'
+  c: BASE + '/system_c_deeplearn/data/dashboard.json',
+  d: BASE + '/system_d_carry/data/dashboard.json',
+  e: BASE + '/system_e_momentum/data/dashboard.json'
 };
-const NAMES = { a: 'The Filter', b: 'The Regime', c: 'The Neural Net' };
-const COLORS = { a: '#22c55e', b: '#3b82f6', c: '#a855f7' };
-const CLASSES = { a: 'system-a', b: 'system-b', c: 'system-c' };
+const NAMES = { a: 'The Filter', b: 'The Regime', c: 'The Neural Net', d: 'The Carry Trade', e: 'The Momentum' };
+const COLORS = { a: '#22c55e', b: '#3b82f6', c: '#a855f7', d: '#f59e0b', e: '#ec4899' };
+const CLASSES = { a: 'system-a', b: 'system-b', c: 'system-c', d: 'system-d', e: 'system-e' };
+const ALL_KEYS = ['a','b','c','d','e'];
 
 function fmtPct(v) { return v != null ? v.toFixed(2) + '%' : '--'; }
 function fmtNum(v, d) { return v != null ? v.toFixed(d || 2) : '--'; }
@@ -436,7 +502,7 @@ function render(systems) {
   document.getElementById('lastUpdated').textContent = 'Updated: ' + now;
 
   const metrics = {};
-  ['a','b','c'].forEach(k => {
+  ALL_KEYS.forEach(k => {
     const raw = systems[k]?.metrics || systems[k]?.stats || {};
     metrics[k] = {
       win_rate: (raw.win_rate ?? 0) * ((raw.win_rate ?? 0) <= 1 ? 100 : 1),
@@ -454,7 +520,7 @@ function render(systems) {
   const leaders = {};
   cols.forEach(col => {
     let best = null, bestVal = col === 'max_drawdown' ? Infinity : -Infinity;
-    ['a','b','c'].forEach(k => {
+    ALL_KEYS.forEach(k => {
       const v = metrics[k][col] ?? (col === 'max_drawdown' ? Infinity : -Infinity);
       if (col === 'max_drawdown' ? v < bestVal : v > bestVal) { bestVal = v; best = k; }
     });
@@ -463,7 +529,7 @@ function render(systems) {
 
   // Comparison table with inception + last_updated columns
   const tbody = document.getElementById('compareBody');
-  tbody.innerHTML = ['a','b','c'].map(k => {
+  tbody.innerHTML = ALL_KEYS.map(k => {
     const m = metrics[k];
     const proven = isProven(m);
     const ld = (col) => leaders[col] === k ? ' col-leader' : '';
@@ -486,7 +552,7 @@ function render(systems) {
 
   // Winner badge
   const wb = document.getElementById('winnerBadge');
-  const provenSystems = ['a','b','c'].filter(k => isProven(metrics[k]));
+  const provenSystems = ALL_KEYS.filter(k => isProven(metrics[k]));
   if (provenSystems.length) {
     let best = provenSystems[0];
     provenSystems.forEach(k => {
@@ -500,7 +566,7 @@ function render(systems) {
   }
 
   // Card stats with inception dates
-  ['a','b','c'].forEach(k => {
+  ALL_KEYS.forEach(k => {
     document.getElementById('cardStat' + k.toUpperCase()).textContent = fmtPct(metrics[k].win_rate);
     const datesEl = document.getElementById('cardDates' + k.toUpperCase());
     const inc = systems[k]?.inception_date;
@@ -513,11 +579,9 @@ function render(systems) {
   buildStratGrid(systems);
 
   // Equity curves overlay
-  drawOverlay({
-    a: systems.a?.equity_curve || [],
-    b: systems.b?.equity_curve || [],
-    c: systems.c?.equity_curve || []
-  });
+  const curvesObj = {};
+  ALL_KEYS.forEach(k => { curvesObj[k] = systems[k]?.equity_curve || []; });
+  drawOverlay(curvesObj);
 
   // Consensus signals
   buildConsensus(systems);
@@ -530,7 +594,7 @@ function buildStratGrid(systems) {
   // Store full systems data for modal lookup
   _allSystemsData = systems;
 
-  ['a','b','c'].forEach(k => {
+  ALL_KEYS.forEach(k => {
     const breakdown = systems[k]?.strategy_breakdown || systems[k]?.strategy_stats || {};
     Object.entries(breakdown).forEach(([name, data]) => {
       allStrats.push({
@@ -662,7 +726,7 @@ function drawOverlay(curves) {
 
   const allSeries = {};
   let anyData = false;
-  ['a','b','c'].forEach(k => {
+  ALL_KEYS.forEach(k => {
     const raw = curves[k] || [];
     allSeries[k] = raw.map(p => typeof p === 'number' ? p : p.value || p.equity || 0);
     if (allSeries[k].length >= 2) anyData = true;
@@ -675,7 +739,7 @@ function drawOverlay(curves) {
   }
 
   let gMin = Infinity, gMax = -Infinity;
-  ['a','b','c'].forEach(k => {
+  ALL_KEYS.forEach(k => {
     allSeries[k].forEach(v => { if (v < gMin) gMin = v; if (v > gMax) gMax = v; });
   });
   const range = gMax - gMin || 1;
@@ -690,7 +754,7 @@ function drawOverlay(curves) {
     ctx.fillText((gMax - range*i/4).toFixed(2), pad.l-8, y+4);
   }
 
-  ['a','b','c'].forEach(k => {
+  ALL_KEYS.forEach(k => {
     const vals = allSeries[k];
     if (vals.length < 2) return;
     ctx.beginPath();
@@ -709,7 +773,7 @@ function buildConsensus(systems) {
   const container = document.getElementById('consensusBody');
   const picksBySymbol = {};
 
-  ['a','b','c'].forEach(k => {
+  ALL_KEYS.forEach(k => {
     const picks = systems[k]?.active_picks || [];
     picks.forEach(p => {
       const sig = p.signal_type || p.signal;

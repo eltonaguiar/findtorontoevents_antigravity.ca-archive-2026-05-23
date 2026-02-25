@@ -1,7 +1,7 @@
 """
 ML Battleground Pick Monitor
 =============================
-Validates active picks across all 3 systems + ensemble between scan cycles.
+Validates active picks across all 5 systems + ensemble between scan cycles.
 Catches TP/SL hits, expiries, and trailing stops that would otherwise wait
 until the next scanner run.
 
@@ -15,12 +15,15 @@ import json
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from shared.validator import validate_picks, save_picks, load_active
+from shared.validator import validate_picks, save_picks, load_active, load_closed
+from shared.calibration import build_calibration_map, save_calibration_map
 
 SYSTEMS = [
     ("system_a", "System A (The Filter)", "system_a_filter/data"),
     ("system_b", "System B (The Regime)", "system_b_regime/data"),
     ("system_c", "System C (The Neural Net)", "system_c_deeplearn/data"),
+    ("system_d", "System D (The Carry Trade)", "system_d_carry/data"),
+    ("system_e", "System E (The Momentum)", "system_e_momentum/data"),
     ("ensemble", "The Ensemble", "ensemble_data"),
 ]
 
@@ -81,6 +84,23 @@ def monitor():
         print(f"    {label}: {len(still_active)} active, {len(newly_closed)} closed this cycle")
         total_active += len(still_active)
         total_closed += len(newly_closed)
+
+    # --- Rebuild calibration map from all closed trades ---
+    all_closed = []
+    for system_name in ["system_a_filter", "system_b_regime", "system_c_deeplearn",
+                         "system_d_carry", "system_e_momentum"]:
+        data_dir = os.path.join(BASE_DIR, system_name, "data")
+        try:
+            closed = load_closed(data_dir)
+            all_closed.extend(closed)
+        except Exception:
+            pass
+
+    if len(all_closed) >= 30:
+        cal_map = build_calibration_map(all_closed)
+        save_calibration_map(cal_map)
+        print(f"\n  Calibration map rebuilt: {cal_map.get('method', '?')} "
+              f"({cal_map.get('n_samples', 0)} samples)")
 
     print(f"\n{'=' * 60}")
     print(f"[Monitor] Total: {total_active} active, {total_closed} closed this cycle")

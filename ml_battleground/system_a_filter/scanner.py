@@ -12,7 +12,7 @@ from datetime import datetime, timezone, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from shared.data_fetcher import fetch_ohlcv, fetch_fear_greed, fetch_funding_rates, PAIRS
+from shared.data_fetcher import fetch_ohlcv, fetch_fear_greed, fetch_funding_rates, fetch_fear_greed_history, fear_greed_persistence, PAIRS
 from shared.indicators import atr, rsi
 from shared.sr_engine import detect_sr_levels, sr_based_tp_sl
 from shared.risk_manager import can_open_trade, calculate_drawdown, position_size, should_trade
@@ -101,19 +101,35 @@ def scan():
     if health == MarketHealth.PANIC:
         print(f"  *** PANIC MODE: scanning for SELL-only opportunities ***")
 
+    # --- F&G 3-Day Persistence (R008: Wong, Sharpe 1.3) ---
+    fg_history = fetch_fear_greed_history(7)
+    fg_persist = fear_greed_persistence(fg_history)
+    if fg_persist["persistent"]:
+        print(f"  F&G PERSISTENT: {fg_persist['direction']} ({fg_persist['fear_days']}d fear, {fg_persist['greed_days']}d greed)")
+
     # --- Fear & Greed Contrarian Bias (research-backed) ---
     # Extreme fear (F&G < 15) = contrarian BUY opportunity (Buffett, Nasdaq backtest 14.6% annual)
     # Moderate fear (15-25) = allow both directions
     # Extreme greed (F&G > 80) = contrarian SELL opportunity
-    fg_direction = None  # None = no directional filter
-    if fear_greed <= 15:
+    # Enhanced: 3-day persistence widens thresholds + boosts confidence (R008: Wong)
+    fg_direction = None
+    fg_confidence_boost = 0.0
+    if fg_persist["persistent"] and fg_persist["direction"] == "BUY":
         fg_direction = "BUY"
-        print(f"  Fear & Greed CONTRARIAN bias: BUY only (F&G={fear_greed} <= 15, extreme fear = buy opportunity)")
+        fg_confidence_boost = 0.10
+        print(f"  F&G PERSISTENT CONTRARIAN bias: BUY only ({fg_persist['fear_days']}d consecutive fear, F&G={fear_greed})")
+    elif fg_persist["persistent"] and fg_persist["direction"] == "SELL":
+        fg_direction = "SELL"
+        fg_confidence_boost = 0.10
+        print(f"  F&G PERSISTENT CONTRARIAN bias: SELL only ({fg_persist['greed_days']}d consecutive greed, F&G={fear_greed})")
+    elif fear_greed <= 15:
+        fg_direction = "BUY"
+        print(f"  F&G CONTRARIAN bias: BUY only (F&G={fear_greed} <= 15, extreme fear = buy opportunity)")
     elif fear_greed > 80:
         fg_direction = "SELL"
-        print(f"  Fear & Greed CONTRARIAN bias: SELL only (F&G={fear_greed} > 80, extreme greed = sell opportunity)")
+        print(f"  F&G CONTRARIAN bias: SELL only (F&G={fear_greed} > 80, extreme greed = sell opportunity)")
     else:
-        print(f"  Fear & Greed: {fear_greed} (no directional filter)")
+        print(f"  F&G: {fear_greed} (no directional filter)")
 
     # --- Regime Filter from System B (backtest-proven: 56.6% WR, Sharpe 9.91) ---
     # Only take BUY signals when regime != trending_down

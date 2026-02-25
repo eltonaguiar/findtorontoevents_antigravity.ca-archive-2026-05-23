@@ -21,7 +21,7 @@ from datetime import datetime, timezone, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from shared.data_fetcher import fetch_ohlcv, fetch_fear_greed, fetch_funding_rates, PAIRS
+from shared.data_fetcher import fetch_ohlcv, fetch_fear_greed, fetch_funding_rates, fetch_fear_greed_history, fear_greed_persistence, PAIRS
 from shared import indicators as ind
 from shared.risk_manager import can_open_trade, calculate_drawdown, position_size, should_trade
 from shared.cost_model import round_trip_cost
@@ -117,9 +117,24 @@ def scan():
     if health == MarketHealth.PANIC:
         print(f"  *** PANIC MODE: scanning for SELL-only opportunities ***")
 
-    # --- F&G Contrarian Bias (research-backed) ---
+    # --- F&G 3-Day Persistence (R008: Wong, Sharpe 1.3) ---
+    fg_history = fetch_fear_greed_history(7)
+    fg_persist = fear_greed_persistence(fg_history)
+    if fg_persist["persistent"]:
+        print(f"  F&G PERSISTENT: {fg_persist['direction']} ({fg_persist['fear_days']}d fear, {fg_persist['greed_days']}d greed)")
+
+    # --- F&G Contrarian Bias (research-backed, enhanced with 3-day persistence) ---
     fg_direction = None
-    if fear_greed <= 15:
+    fg_confidence_boost = 0.0
+    if fg_persist["persistent"] and fg_persist["direction"] == "BUY":
+        fg_direction = "BUY"
+        fg_confidence_boost = 0.10
+        print(f"  F&G PERSISTENT CONTRARIAN bias: BUY only ({fg_persist['fear_days']}d consecutive fear, F&G={fear_greed})")
+    elif fg_persist["persistent"] and fg_persist["direction"] == "SELL":
+        fg_direction = "SELL"
+        fg_confidence_boost = 0.10
+        print(f"  F&G PERSISTENT CONTRARIAN bias: SELL only ({fg_persist['greed_days']}d consecutive greed, F&G={fear_greed})")
+    elif fear_greed <= 15:
         fg_direction = "BUY"
         print(f"  F&G CONTRARIAN bias: BUY only (F&G={fear_greed} <= 15, extreme fear = buy opportunity)")
     elif fear_greed > 80:

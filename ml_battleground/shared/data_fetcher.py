@@ -138,6 +138,66 @@ def fetch_fear_greed() -> int:
         return 50
 
 
+def fetch_fear_greed_history(days: int = 7) -> list[int]:
+    """Fetch last N days of Fear & Greed Index values.
+    Returns list of integers [oldest, ..., newest]."""
+    try:
+        resp = requests.get(f"https://api.alternative.me/fng/?limit={days}", timeout=5)
+        data = resp.json().get("data", [])
+        # API returns newest first, reverse to oldest first
+        return [int(d["value"]) for d in reversed(data)]
+    except Exception:
+        return []
+
+
+def fear_greed_persistence(history: list[int], threshold_low: int = 25, threshold_high: int = 75, min_days: int = 3) -> dict:
+    """Check if F&G has been persistently extreme for min_days.
+
+    Returns dict with:
+        - extreme_fear: True if F&G <= threshold_low for min_days consecutive days
+        - extreme_greed: True if F&G >= threshold_high for min_days consecutive days
+        - fear_days: number of consecutive days at or below threshold_low (from most recent)
+        - greed_days: number of consecutive days at or above threshold_high (from most recent)
+        - persistent: True if either extreme is persistent
+        - direction: "BUY" if persistent fear, "SELL" if persistent greed, None otherwise
+    """
+    if len(history) < min_days:
+        return {"extreme_fear": False, "extreme_greed": False, "fear_days": 0, "greed_days": 0, "persistent": False, "direction": None}
+
+    # Count consecutive extreme days from most recent backward
+    fear_days = 0
+    for val in reversed(history):
+        if val <= threshold_low:
+            fear_days += 1
+        else:
+            break
+
+    greed_days = 0
+    for val in reversed(history):
+        if val >= threshold_high:
+            greed_days += 1
+        else:
+            break
+
+    extreme_fear = fear_days >= min_days
+    extreme_greed = greed_days >= min_days
+
+    direction = None
+    if extreme_fear:
+        direction = "BUY"
+    elif extreme_greed:
+        direction = "SELL"
+
+    return {
+        "extreme_fear": extreme_fear,
+        "extreme_greed": extreme_greed,
+        "fear_days": fear_days,
+        "greed_days": greed_days,
+        "persistent": extreme_fear or extreme_greed,
+        "direction": direction,
+    }
+
+
 def fetch_funding_rates(pairs: Optional[list[str]] = None) -> dict[str, float]:
     """Fetch Binance futures funding rates."""
     pairs = pairs or PAIRS

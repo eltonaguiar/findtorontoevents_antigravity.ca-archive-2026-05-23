@@ -1,17 +1,21 @@
 """
 Ensemble Coordinator: Regime-Conditioned Agreement Alpha
 =========================================================
-Wires the three ML Battleground systems together:
+Wires all five ML Battleground systems together:
 
-  System B ("The Regime")  -> PRIMARY (56.6% WR, Sharpe 9.91 backtested)
-  System A ("The Filter")  -> PREDICTOR (ML-filtered strategy signals)
+  System B ("The Regime")     -> PRIMARY (56.6% WR, Sharpe 9.91 backtested)
+  System A ("The Filter")     -> PREDICTOR (ML-filtered strategy signals)
   System C ("The Neural Net") -> PREDICTOR (GRU-Attention neural net)
+  System D ("The Carry Trade") -> INDEPENDENT (funding rate contrarian carry)
+  System E ("The Momentum")   -> INDEPENDENT (cross-sectional momentum)
 
 Ensemble Rules:
   1. System B signals weighted 2x vs A and C (backtest-proven primary)
   2. A+C agreement picks still generated (Agreement Alpha)
   3. System B standalone picks allowed at 50% position size even without
      A+C agreement (B is the only profitable system in backtests)
+  4. Systems D and E operate independently — their signals are included
+     at 50% position size when they pass the E[R] gate (uncorrelated alpha)
 
 Position sizing uses:
   - Agreement strength (geometric mean of confidences)
@@ -42,7 +46,7 @@ from shared.performance import compute_stats
 from shared.discord_notify import send_system_status, send_pick_alert, send_pick_exit
 from shared.market_health import check_market_health, apply_health_gate, MarketHealth
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 SYSTEM_NAME = "ensemble"
 SYSTEM_LABEL = "The Ensemble"
 DATA_DIR = os.path.join(os.path.dirname(__file__), "ensemble_data")
@@ -316,12 +320,16 @@ def scan():
     signals_a = _load_system_signals(os.path.join(base, "system_a_filter", "data"))
     signals_b = _load_system_signals(os.path.join(base, "system_b_regime", "data"))
     signals_c = _load_system_signals(os.path.join(base, "system_c_deeplearn", "data"))
+    signals_d = _load_system_signals(os.path.join(base, "system_d_carry", "data"))
+    signals_e = _load_system_signals(os.path.join(base, "system_e_momentum", "data"))
 
     print(f"  System A active signals: {len(signals_a)}")
     print(f"  System B active signals: {len(signals_b)} (PRIMARY - {SYSTEM_B_WEIGHT}x weight)")
     print(f"  System C active signals: {len(signals_c)}")
+    print(f"  System D active signals: {len(signals_d)} (Carry Trade)")
+    print(f"  System E active signals: {len(signals_e)} (Momentum)")
 
-    if not signals_a and not signals_b and not signals_c:
+    if not signals_a and not signals_b and not signals_c and not signals_d and not signals_e:
         print("  No signals from any system. Nothing to ensemble.")
         save_picks(active, newly_closed, DATA_DIR)
         _write_dashboard_data(active, all_closed, stats, regime, regime_confidence, [])
@@ -576,6 +584,98 @@ def scan():
         print(f"\n  System B standalone picks: {b_standalone_count} (50% position size)")
 
     # -------------------------------------------------------------------------
+    # 5c. System D & E Independent Picks (uncorrelated alpha sources)
+    # -------------------------------------------------------------------------
+    de_standalone_count = 0
+    for label, sig_list, sys_name in [("D (Carry)", signals_d, "system_d_carry"),
+                                       ("E (Momentum)", signals_e, "system_e_momentum")]:
+        for sig in sig_list:
+            symbol = sig.get("symbol")
+            if not symbol or symbol in active_symbols:
+                continue
+
+            conf = sig.get("confidence", sig.get("ml_score", 0.0))
+            if conf < MIN_COMBINED_CONFIDENCE:
+                continue
+
+            direction = sig.get("signal_type", "BUY")
+            entry = sig.get("entry_price", 0)
+            tp = sig.get("take_profit", 0)
+            sl = sig.get("stop_loss", 0)
+
+            if entry <= 0 or tp <= 0 or sl <= 0:
+                continue
+
+            if direction == "BUY":
+                tp_dist = tp - entry
+                sl_dist = entry - sl
+            else:
+                tp_dist = entry - tp
+                sl_dist = sl - entry
+
+            if tp_dist <= 0 or sl_dist <= 0:
+                continue
+
+            tp_dist_pct = tp_dist / entry
+            sl_dist_pct = sl_dist / entry
+            rr = tp_dist / sl_dist
+
+            cost = round_trip_cost(symbol)
+            expected_return = conf * tp_dist_pct - (1 - conf) * sl_dist_pct - cost
+            min_er = max(cost * MIN_EXPECTED_RETURN_MULT, MIN_COST_BPS)
+
+            if expected_return < min_er:
+                continue
+
+            # 50% position size for independent systems (same as B standalone)
+            pos_size = _kelly_position_size(conf, tp_dist_pct, sl_dist_pct, regime) * 0.50
+
+            pick = {
+                "symbol": symbol,
+                "signal_type": direction,
+                "entry_price": round(entry, 8),
+                "take_profit": round(tp, 8),
+                "stop_loss": round(sl, 8),
+                "risk_reward": round(rr, 2),
+                "confidence": round(conf, 4),
+                "combined_confidence": round(conf, 4),
+                "regime": regime,
+                "regime_confidence": round(regime_confidence, 4),
+                "regime_duration": regime_duration,
+                "regime_aligned": True,
+                "position_size_pct": round(pos_size * 100, 2),
+                "expected_return": round(expected_return, 6),
+                "transaction_cost_pct": round(cost * 100, 3),
+                "strategy": f"{sys_name}_standalone",
+                "tp_sl_method": sig.get("tp_sl_method", "atr"),
+                "timeframe": sig.get("timeframe", "4h"),
+                "timestamp": now.isoformat(),
+                "system": SYSTEM_NAME,
+                "version": VERSION,
+                "fear_greed": fear_greed,
+                "funding_rate": sig.get("funding_rate", 0.0),
+                "market_health": sig.get("market_health", "normal"),
+                "category": "crypto",
+                "timestamp_est": now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST"),
+                "pick_reason": (
+                    f"System {label} Standalone: {sig.get('strategy', '?')} "
+                    f"signals {direction} | conf={conf:.2f} "
+                    f"| E[R]={expected_return:.4f} vs cost={cost:.4f} "
+                    f"| R:R={rr:.1f} | 50% position (independent)"
+                ),
+            }
+
+            pick["current_price"] = entry
+            pick["unrealized_pnl_pct"] = 0.0
+
+            new_picks.append(pick)
+            active_symbols.add(symbol)
+            de_standalone_count += 1
+
+    if de_standalone_count > 0:
+        print(f"\n  System D+E standalone picks: {de_standalone_count} (50% position size)")
+
+    # -------------------------------------------------------------------------
     # 6. Apply health gate and add to active
     # -------------------------------------------------------------------------
     raw_count = len(new_picks)
@@ -629,7 +729,10 @@ def scan():
         "system_a_signals": len(signals_a),
         "system_b_signals": len(signals_b),
         "system_c_signals": len(signals_c),
+        "system_d_signals": len(signals_d),
+        "system_e_signals": len(signals_e),
         "system_b_standalone_picks": b_standalone_count,
+        "system_de_standalone_picks": de_standalone_count,
         "agreement_pairs": len(agreements),
         "new_picks": added,
         "active_count": len(active),
@@ -643,8 +746,8 @@ def scan():
 
     print(f"\n  Summary:")
     print(f"    Regime: {regime} ({regime_confidence:.0%})")
-    print(f"    System A signals: {len(signals_a)} | System B signals: {len(signals_b)} (PRIMARY) | System C signals: {len(signals_c)}")
-    print(f"    Agreement pairs: {len(agreements)} | B standalone: {b_standalone_count} | New picks: {added}")
+    print(f"    System A: {len(signals_a)} | B: {len(signals_b)} (PRIMARY) | C: {len(signals_c)} | D: {len(signals_d)} (Carry) | E: {len(signals_e)} (Momentum)")
+    print(f"    Agreement pairs: {len(agreements)} | B standalone: {b_standalone_count} | D+E standalone: {de_standalone_count} | New picks: {added}")
     print(f"    Active: {len(active)} | Closed: {len(all_closed)}")
     print(f"    Stats: WR={stats.get('win_rate', 0):.1%} "
           f"Sharpe={stats.get('sharpe', 0):.2f} DD={dd:.1%}")
