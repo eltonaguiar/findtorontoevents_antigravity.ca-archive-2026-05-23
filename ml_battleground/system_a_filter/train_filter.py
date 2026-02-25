@@ -10,6 +10,7 @@ import pandas as pd
 import joblib
 from datetime import datetime, timezone
 from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import roc_auc_score, precision_score, recall_score
 from xgboost import XGBClassifier
 from sklearn.model_selection import TimeSeriesSplit
 
@@ -134,11 +135,22 @@ def train():
             random_state=42,
         )
         model.fit(X_train, y_train, eval_set=[(X_val, y_val)], verbose=False)
-        score = model.score(X_val, y_val)
-        scores.append(score)
-        print(f"  Fold {fold + 1}: accuracy {score:.3f}")
 
-    print(f"Mean CV accuracy: {np.mean(scores):.3f}")
+        # Use ROC-AUC (proper metric for imbalanced trading signals)
+        y_proba = model.predict_proba(X_val)[:, 1]
+        y_pred = model.predict(X_val)
+        try:
+            auc = roc_auc_score(y_val, y_proba)
+        except ValueError:
+            auc = 0.5  # single-class fold
+        prec = precision_score(y_val, y_pred, zero_division=0)
+        rec = recall_score(y_val, y_pred, zero_division=0)
+        acc = model.score(X_val, y_val)
+
+        scores.append(auc)
+        print(f"  Fold {fold + 1}: ROC-AUC={auc:.3f}  Precision={prec:.3f}  Recall={rec:.3f}  Accuracy={acc:.3f}")
+
+    print(f"Mean CV ROC-AUC: {np.mean(scores):.3f}")
 
     # Train final model on all data
     final_model = XGBClassifier(

@@ -47,8 +47,8 @@ jobs:
           lftp -c "
           set ftp:ssl-allow no;
           open -u $FTP_USER,$FTP_PASS $FTP_HOST;
-          cd public_html/movieshows2 || mkdir -p public_html/movieshows2;
-          mirror -R --verbose --only-newer movieshows2/ public_html/movieshows2/;
+          cd findtorontoevents.ca/MOVIESHOWS2 || mkdir -p findtorontoevents.ca/MOVIESHOWS2;
+          mirror -R --verbose --only-newer movieshows2/ findtorontoevents.ca/MOVIESHOWS2/;
           bye
           "
 

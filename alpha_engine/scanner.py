@@ -1205,14 +1205,48 @@ def main():
     if "funding_rates" in context:
         print(f"  Funding rates: {len(context['funding_rates'])} symbols")
 
+    # Step 2.5: Market Health Gate (circuit breaker)
+    market_health_status = None
+    market_health_details = {}
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ml_battleground"))
+        from shared.market_health import check_market_health, apply_health_gate, MarketHealth
+
+        fg_value = 50
+        try:
+            fg_data = context.get("fear_greed", {}).get("data", [{}])
+            fg_value = int(fg_data[0].get("value", 50)) if fg_data else 50
+        except (ValueError, TypeError, IndexError):
+            pass
+
+        # Get BTC OHLCV for trend analysis
+        btc_df = data.get("BTC-USD")
+
+        # Get funding rates
+        funding = context.get("funding_rates", {})
+
+        market_health_status, market_health_details = check_market_health(
+            fear_greed=fg_value, btc_df=btc_df, funding_rates=funding
+        )
+        health_label = market_health_status.value.upper()
+        print(f"  Market Health: {health_label} (F&G={fg_value}, "
+              f"panic_signals={market_health_details.get('panic_signals', 0)}, "
+              f"warning_signals={market_health_details.get('warning_signals', 0)})")
+
+        if market_health_status == MarketHealth.PANIC:
+            print("  *** CIRCUIT BREAKER ACTIVE *** Skipping signal generation (PANIC mode)")
+            print("  Only high-confidence SELL signals would be allowed")
+    except Exception as e:
+        print(f"  Market health gate not available: {e}")
+
     # Step 3: Check existing open picks (TP/SL/trailing)
-    print("[3/5] Checking open picks...")
+    print("[3/6] Checking open picks...")
     closed = check_open_picks(db, data)
     if closed:
         print(f"  Closed {len(closed)} pick(s)")
 
     # Step 4: Run strategies (with regime annotation - Action 3.1)
-    print(f"[4/5] Running {strategy_filter} strategies (regime-aware)...")
+    print(f"[4/6] Running {strategy_filter} strategies (regime-aware)...")
     signals = run_strategies(data, context, strategy_filter)
     print(f"  Total raw signals: {len(signals)}")
 
@@ -1223,9 +1257,24 @@ def main():
         print(f"  Regime-compatible: {compat} | Regime-mismatched: {incompat}")
 
     # Step 5: Rank with ML, apply forward gate + regime penalty, and open picks
-    print("[5/5] Ranking signals with ML (regime-penalized)...")
+    print("[5/6] Ranking signals with ML (regime-penalized)...")
     ranked = rank_and_filter_signals(signals, ranker, db)
     print(f"  Signals after ML filter: {len(ranked)}")
+
+    # Step 5.5: Apply market health gate to filter/resize signals
+    if market_health_status is not None and ranked:
+        try:
+            pre_gate = len(ranked)
+            ranked = apply_health_gate(market_health_status, ranked)
+            post_gate = len(ranked)
+            if pre_gate != post_gate:
+                print(f"  Health gate: {pre_gate} -> {post_gate} signals "
+                      f"({pre_gate - post_gate} filtered by {market_health_status.value})")
+            # Tag signals with health context
+            for sig in ranked:
+                sig["market_health"] = market_health_status.value
+        except Exception as e:
+            print(f"  Health gate filtering error: {e}")
 
     # Forward gate summary
     n_validated = sum(1 for s in ranked if s.get("forward_validated"))

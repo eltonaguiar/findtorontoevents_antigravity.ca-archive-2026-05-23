@@ -336,34 +336,39 @@ def validate_picks(active: list[dict], prices: dict[str, dict]) -> tuple[list[di
         pick["hold_days"] = days_held
 
         # Check exit conditions
+        # Uses BOTH current price AND daily extremes (hybrid approach)
+        # - Current price catches real-time moves
+        # - Daily high/low catches intrabar spikes between validator runs
+        # - 0.3% buffer prevents false triggers from spread/slippage noise
         exit_reason = None
         exit_price = current_price
+        SL_BUFFER = 0.003  # 0.3% tolerance for spread/slippage
 
         if signal_type == "BUY":
-            # TP hit (check if day high exceeded TP)
-            if tp and day_high >= tp:
+            # TP hit: current price near TP OR day high exceeded TP
+            if tp and (current_price >= tp * (1 - SL_BUFFER) or day_high >= tp):
                 exit_reason = "TP_HIT"
                 exit_price = tp
-            # SL hit (check if day low breached SL)
-            elif sl and day_low <= sl:
+            # SL hit: current price near SL OR day low breached SL
+            elif sl and (current_price <= sl * (1 + SL_BUFFER) or day_low <= sl):
                 exit_reason = "SL_HIT"
-                exit_price = sl
+                exit_price = sl if current_price > sl else current_price
             # Trailing stop
             elif TRAILING_STOP.get(category):
                 profit_pct = (hwm - entry_price) / entry_price
                 if profit_pct > TRAIL_ACTIVATE_PCT:
                     trail_level = hwm * (1 - TRAILING_STOP[category])
-                    if day_low <= trail_level:
+                    if current_price <= trail_level * (1 + SL_BUFFER) or day_low <= trail_level:
                         exit_reason = "TRAILING_STOP"
                         exit_price = trail_level
 
         elif signal_type == "SELL":
-            if tp and day_low <= tp:
+            if tp and (current_price <= tp * (1 + SL_BUFFER) or day_low <= tp):
                 exit_reason = "TP_HIT"
                 exit_price = tp
-            elif sl and day_high >= sl:
+            elif sl and (current_price >= sl * (1 - SL_BUFFER) or day_high >= sl):
                 exit_reason = "SL_HIT"
-                exit_price = sl
+                exit_price = sl if current_price < sl else current_price
 
         # Max hold time
         _, _, max_hold = CATEGORY_RISK.get(category, (-0.08, 0.15, 10))

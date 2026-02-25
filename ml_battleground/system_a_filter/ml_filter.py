@@ -95,8 +95,29 @@ def compute_filter_features(
     hour_sin = np.sin(2 * np.pi * hour / 24)
     hour_cos = np.cos(2 * np.pi * hour / 24)
 
-    # BTC correlation (placeholder — computed in scanner with BTC data)
-    btc_corr = 0.5
+    # BTC correlation — compute from actual price data when available
+    btc_corr = 0.5  # default fallback
+    if len(close) >= 20:
+        try:
+            import yfinance as yf
+            btc = yf.download("BTC-USD", period="60d", interval="1h",
+                              progress=False, auto_adjust=True)
+            if btc is not None and len(btc) >= 20:
+                # Align lengths and compute rolling correlation
+                n = min(len(close), len(btc["Close"]))
+                if n >= 20:
+                    btc_returns = btc["Close"].pct_change().dropna().tail(n - 1)
+                    asset_returns = close.pct_change().dropna().tail(n - 1)
+                    min_len = min(len(btc_returns), len(asset_returns))
+                    if min_len >= 20:
+                        corr = float(np.corrcoef(
+                            btc_returns.values[-min_len:],
+                            asset_returns.values[-min_len:]
+                        )[0, 1])
+                        if not np.isnan(corr):
+                            btc_corr = corr
+        except Exception:
+            pass  # keep fallback 0.5
 
     # Consecutive green candles
     greens = 0

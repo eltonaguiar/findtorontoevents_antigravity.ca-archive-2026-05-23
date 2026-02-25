@@ -37,15 +37,18 @@ KELLY_CAP = 0.05  # Max 5% of capital per trade (Kelly capped)
 # ---------------------------------------------------------------------------
 # Per-category risk parameters  (stop_loss_pct, take_profit_pct, max_hold_days)
 # These are DEFAULTS — strategies can override with ATR-based TP/SL
-# Tightened max_hold_days for faster forward-test validation cycle:
-#   crypto 7->5d, meme 5->3d, penny 7->5d, forex 10->7d, stock 10->7d
+# Tuned from forward-test MFE analysis (Feb 2026):
+#   - Forex: max_hold 7->14d (mean-reversion needs 10-14d to play out)
+#            TP 5%->3% (avg MFE ~1.4%, 80th pctile ~2.5%)
+#   - Crypto: max_hold 5->7d (too many TIME_EXPIRY at 5d)
+#   - Stock: max_hold 7->10d (swing trades need room)
 # ---------------------------------------------------------------------------
 CATEGORY_RISK: dict[str, tuple[float, float, int]] = {
-    "crypto":  (-0.08, 0.20, 5),
+    "crypto":  (-0.08, 0.15, 7),
     "meme":    (-0.15, 0.35, 3),
     "penny":   (-0.12, 0.25, 5),
-    "forex":   (-0.025, 0.05, 7),
-    "stock":   (-0.06, 0.12, 7),
+    "forex":   (-0.025, 0.03, 14),
+    "stock":   (-0.06, 0.12, 10),
 }
 
 # Trailing stop (activates after TRAIL_ACTIVATE_PCT profit)

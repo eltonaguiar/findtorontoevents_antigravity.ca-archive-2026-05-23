@@ -1868,8 +1868,8 @@ function renderSystemHealth() {
       desc: 'ML-gated entry filter \u2192 ensemble contributor',
       url: null,
       status: 'warn',
-      detail: '0 solo picks. 13 closed (all stopped out). Now contributing signals to confluence engine.',
-      issue: 'Solo trading paused. Regime data feeds into Alpha Engine ensemble scoring via confluence_engine.py.',
+      detail: '10/30 closed picks toward ML training. Now using ROC-AUC metric (was accuracy). BTC correlation computed from real data (was 0.5 placeholder).',
+      issue: 'Bootstrap mode (10/30 picks). Heuristic scoring active. ML model will auto-train at 30 closed picks. Fixes: ROC-AUC metric, real BTC correlation.',
     },
     {
       name: 'ML Battleground B (Regime)',
@@ -1919,7 +1919,30 @@ function renderSystemHealth() {
 
   badge.textContent = `${okCount} OK / ${warnCount} warn / ${failCount} failing`;
 
-  let html = '<div class="health-grid">';
+  // ── Market Health Gate (circuit breaker status) ──
+  // Check if any active pick has market_health metadata
+  const healthStates = activePicks.map(p => p.market_health).filter(Boolean);
+  const currentHealth = healthStates.length > 0 ? healthStates[0] : null;
+  let healthBannerHtml = '';
+  if (currentHealth) {
+    const healthColors = { safe: 'var(--green)', caution: 'var(--yellow)', warning: '#f97316', panic: 'var(--red)' };
+    const healthIcons = { safe: '\u2705', caution: '\u26A0\uFE0F', warning: '\u{1F6A8}', panic: '\u{1F6D1}' };
+    const healthDescs = {
+      safe: 'Normal conditions. All strategies trading freely.',
+      caution: 'Elevated risk detected. Position sizes reduced 50%, minimum confidence 0.55.',
+      warning: 'High risk. Only high-confidence signals (>0.70), 25% position size.',
+      panic: 'CIRCUIT BREAKER ACTIVE. Only high-conviction SELL signals allowed.'
+    };
+    healthBannerHtml = `<div style="margin-bottom:16px;padding:12px 16px;background:rgba(${currentHealth==='safe'?'34,197,94':'currentHealth'==='panic'?'239,68,68':'245,158,11'},0.1);border:1px solid ${healthColors[currentHealth] || 'var(--border)'};border-radius:8px;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="font-size:18px;">${healthIcons[currentHealth] || ''}</span>
+        <span style="font-weight:700;color:${healthColors[currentHealth] || 'var(--text)'};font-size:14px;">Market Health: ${currentHealth.toUpperCase()}</span>
+      </div>
+      <div style="font-size:11px;color:var(--text-dim);margin-top:4px;">${healthDescs[currentHealth] || ''}</div>
+    </div>`;
+  }
+
+  let html = healthBannerHtml + '<div class="health-grid">';
 
   systems.forEach(s => {
     const statusLabel = s.status === 'ok' ? 'OPERATIONAL' : s.status === 'warn' ? 'DEGRADED' : 'FAILING';
@@ -2552,6 +2575,9 @@ const JARGON = {
   'Confluence': 'When multiple independent strategies agree on the same trade. Like getting a second opinion \u2014 if 3 different methods all say "buy", the signal is more trustworthy than any single one alone.',
   'ensemble': 'A method that combines predictions from multiple models/strategies. The idea: each strategy has blind spots, but together they cover more ground. Our confluence engine detects synergy pairs (strategies that win together) and anti-synergy (strategies that lose together).',
   'synergy': 'When two specific strategies have a proven track record of winning together. Example: variance_ratio + fear_greed = 72% win rate when they both fire on the same asset.',
+  'circuit breaker': 'An automatic safety system that halts or reduces trading during dangerous market conditions. Checks Fear & Greed, BTC trend, and funding rate extremes. PANIC = no new trades, WARNING = only high-confidence signals at 25% size.',
+  'market health': 'A 4-level assessment of current market conditions: SAFE (trade freely), CAUTION (50% size), WARNING (25% size, >0.70 confidence only), PANIC (circuit breaker active, no new BUY trades).',
+  'hybrid SL': 'Stop-loss validation that checks BOTH the current live price AND the daily candle extremes (high/low), with a 0.3% tolerance buffer. Prevents false stop-outs from spread noise while still catching real intrabar SL breaches.',
 };
 
 // Tooltip singleton
