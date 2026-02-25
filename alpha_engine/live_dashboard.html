@@ -889,6 +889,72 @@
     padding: 4px 10px;
   }
 
+  /* ── TOOLTIPS ── */
+  .tip-trigger {
+    cursor: help;
+    border-bottom: 1px dotted var(--text-muted);
+    position: relative;
+  }
+  .tip-trigger:hover { border-bottom-color: var(--purple-light); }
+
+  .tooltip-popup {
+    display: none;
+    position: fixed;
+    z-index: 9999;
+    background: var(--card);
+    border: 1px solid var(--purple);
+    border-radius: 10px;
+    padding: 14px 16px;
+    max-width: 380px;
+    min-width: 260px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+    font-family: var(--sans);
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text);
+    pointer-events: auto;
+  }
+  .tooltip-popup.visible { display: block; }
+  .tooltip-popup .tip-title {
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--purple-light);
+    margin-bottom: 6px;
+  }
+  .tooltip-popup .tip-body { color: var(--text-dim); }
+  .tooltip-popup .tip-body strong { color: var(--text); }
+  .tooltip-popup .tip-source {
+    margin-top: 8px;
+    font-size: 10px;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    border-top: 1px solid var(--border);
+    padding-top: 6px;
+  }
+  .strategy-name-tip {
+    cursor: help;
+    color: var(--purple-light);
+    border-bottom: 1px dotted rgba(168, 85, 247, 0.5);
+  }
+  .strategy-name-tip:hover { color: #c084fc; }
+  .reason-expanded {
+    font-size: 11px;
+    color: var(--text-dim);
+    padding: 6px 0;
+    line-height: 1.5;
+    border-top: 1px solid var(--border);
+    margin-top: 2px;
+    padding-top: 6px;
+  }
+  .reason-expanded .jargon {
+    color: var(--yellow);
+    cursor: help;
+    border-bottom: 1px dotted var(--yellow);
+  }
+  .pnl-tooltip {
+    cursor: help;
+  }
+
   /* ── STRATEGY DETAIL EXPAND ── */
   .strategy-name-link {
     cursor: pointer;
@@ -1663,6 +1729,209 @@ function getFilteredPicks() {
   });
 }
 
+// ── GLOSSARY & TOOLTIPS ───────────────────────────────────────────────────────
+
+// Strategy explanations in plain English
+const STRATEGY_GLOSSARY = {
+  fear_greed_extreme_dca: {
+    name: 'Fear & Greed Extreme DCA',
+    explain: 'Uses the Crypto Fear & Greed Index (a 0-100 score combining volatility, social media, surveys, BTC dominance, and Google trends) to detect when the market is in "Extreme Fear" (below 10). Historically, buying during extreme fear and selling when greed returns has beaten buy-and-hold. DCA means Dollar-Cost Averaging \u2014 buying a fixed dollar amount at regular intervals to reduce timing risk.',
+    source: 'Alternative.me Fear & Greed Index; Nasdaq backtest 2018-2024 showed 14.6% annual return using F&G DCA.'
+  },
+  connors_rsi2: {
+    name: 'Connors RSI-2 Mean Reversion',
+    explain: 'When RSI-2 (a 2-day momentum score from 0-100) drops below 5, the asset is extremely oversold \u2014 meaning it dropped fast. This strategy buys the dip, betting the price will snap back to normal (called "mean reversion"). It only buys when the long-term trend is still up (price above 200-day average).',
+    source: 'Larry Connors & Cesar Alvarez (2008) "Short Term Trading Strategies That Work" \u2014 73% historical win rate on S&P 500.'
+  },
+  vix_crypto_fear_capitulation: {
+    name: 'VIX / Fear Capitulation Reversal',
+    explain: 'When the VIX (stock market fear gauge) spikes above 30 OR the Crypto Fear & Greed drops below 15, it means panic selling. This strategy buys during panic because historically, extreme fear precedes a recovery \u2014 the "crowd" sells at the worst time. "Capitulation" means investors give up and dump everything.',
+    source: 'Alternative.me F&G documented by crypto researchers; VIX mean-reversion documented by CBOE.'
+  },
+  variance_ratio_momentum: {
+    name: 'Variance Ratio Momentum',
+    explain: 'Compares short-term price swings to long-term price swings. If the ratio deviates from 1.0, the price is trending (not random). When it detects a strong trend, it rides the momentum. Think of it as a "is this move for real?" detector.',
+    source: 'Lo & MacKinlay (1988) "Stock Market Prices Do Not Follow Random Walks" \u2014 foundational quant finance paper.'
+  },
+  session_momentum_continuation: {
+    name: 'Session Momentum Continuation',
+    explain: 'If a trading session (London, NY, Tokyo) starts with a strong move in one direction, this strategy bets it continues. Like a train \u2014 once it builds speed, it tends to keep going within the same session. Uses MACD (Moving Average Convergence/Divergence) to measure momentum strength.',
+    source: 'Well-documented intraday pattern across forex markets.'
+  },
+  community_london_breakout_v2_forex: {
+    name: 'London Breakout (Forex)',
+    explain: 'During the quiet Asian session, currency prices consolidate in a narrow range. When London opens at 8am GMT, heavy volume breaks the range. This strategy buys/sells the breakout direction. Works because London is the world\'s largest forex center \u2014 its opening creates genuine price discovery.',
+    source: 'Documented 62% win rate across GBP, EUR, and JPY pairs.'
+  },
+  fib_trend_pullback: {
+    name: 'Fibonacci Trend Pullback + RSI Divergence',
+    explain: 'In an uptrend, prices often pull back to Fibonacci levels (38.2%, 50%, 61.8% of the prior swing) before resuming. These levels come from the Fibonacci sequence and act as natural support. The strategy buys at these pullback levels, especially if RSI (Relative Strength Index \u2014 a 0-100 momentum score) shows the pullback is losing steam.',
+    source: 'Brock et al. (1992) J. Finance; Osler (2000) FRBNY; Wilder (1978) for RSI.'
+  },
+  halving_cycle_position: {
+    name: 'Bitcoin Halving Cycle Position',
+    explain: 'Every ~4 years, Bitcoin\'s block reward is cut in half ("halving"), reducing new supply. Historically, BTC price surges 12-18 months after each halving. This strategy positions for the cycle based on where we are relative to the last halving date.',
+    source: 'Plan B "Stock-to-Flow" model; observed pattern across 2012, 2016, 2020, and 2024 halvings.'
+  },
+  stablecoin_buying_power: {
+    name: 'Stablecoin Buying Power (SSR)',
+    explain: 'Tracks the ratio of stablecoins (USDT, USDC \u2014 dollar-pegged coins) sitting on exchanges vs. Bitcoin\'s market cap. When lots of stablecoins are waiting on the sidelines, there\'s "dry powder" ready to buy. High buying power = bullish signal.',
+    source: 'CryptoQuant SSR (Stablecoin Supply Ratio) indicator, 2020.'
+  },
+  autocorrelation_exploiter: {
+    name: 'Autocorrelation Exploiter',
+    explain: 'Measures whether recent price moves predict the next move. If today\'s gain predicts tomorrow\'s gain (positive autocorrelation = momentum) or loss (negative = mean-reversion), the strategy trades accordingly. It\'s like checking if a coin flip is truly random or has a pattern.',
+    source: 'Academic time-series analysis; adaptive approach based on rolling statistical tests.'
+  },
+  break_of_structure: {
+    name: 'Break of Structure (ICT/SMC)',
+    explain: 'From "Smart Money Concepts" \u2014 tracks when price breaks above a recent high (bullish break) or below a recent low (bearish break). A "Change of Character" (CHOCH) signals the trend is reversing. Used by institutional traders to identify where big money is entering or exiting.',
+    source: 'Inner Circle Trader (ICT) methodology; Smart Money Concepts framework.'
+  },
+  hurst_regime_adaptive: {
+    name: 'Hurst Exponent Regime Adaptive',
+    explain: 'The Hurst exponent (0 to 1) tells you if a market is trending (>0.5), random walking (=0.5), or mean-reverting (<0.5). This strategy adapts: in trending regimes it follows momentum, in mean-reverting regimes it fades moves. Think of it as a "what kind of market are we in?" detector.',
+    source: 'H.E. Hurst (1951); applied to financial markets by Mandelbrot and Peters.'
+  },
+  volume_profile_poc_reversion: {
+    name: 'Volume Profile POC Reversion',
+    explain: 'Identifies the "Point of Control" (POC) \u2014 the price level where the most trading volume occurred. Price tends to get pulled back to the POC like a magnet. When price drifts far from the POC, this strategy bets on a reversion back. Think of it as finding where the "fair value" is based on where most trading happened.',
+    source: 'Market Profile theory by J. Peter Steidlmayer, CBOT.'
+  },
+  volume_profile_value_area: {
+    name: 'Volume Profile Value Area',
+    explain: 'The "Value Area" is the price range where 70% of all trading volume occurred. When price breaks above the Value Area High, it signals strong buying interest. When it drops below the Value Area Low, it signals selling. This strategy trades these breakouts/breakdowns.',
+    source: 'Market Profile theory; Value Area concept (70% rule) from CBOT.'
+  },
+  rsi_hidden_divergence: {
+    name: 'RSI Hidden Divergence',
+    explain: 'RSI (Relative Strength Index, 0-100) measures momentum. "Hidden divergence" occurs when price makes a higher low but RSI makes a lower low \u2014 suggesting the uptrend still has hidden strength. It\'s a subtle signal that the trend will continue, even though momentum appears to be weakening.',
+    source: 'Andrew Cardwell\'s RSI divergence framework; Wilder (1978).'
+  },
+  mvrv_sma_proxy: {
+    name: 'MVRV SMA Proxy (On-Chain)',
+    explain: 'MVRV (Market Value to Realized Value) compares Bitcoin\'s current price to what holders actually paid. When MVRV is low (price below average cost basis), BTC is "undervalued." We approximate this using the 200-day Simple Moving Average as a proxy for realized value. Below the 200d SMA = historically great buying opportunity.',
+    source: 'Mahmudov & Puell (2018); Glassnode on-chain analytics.'
+  },
+  price_level_magnetism: {
+    name: 'Price Level Magnetism',
+    explain: 'Round numbers ($50,000, $100, etc.) and previous highs/lows act like magnets for price. When price approaches these "magnetic" levels with momentum, it tends to get pulled through them because that\'s where the most buy/sell orders cluster. This strategy rides the pull.',
+    source: 'Behavioral finance (round number bias); order flow clustering research.'
+  },
+  fractal_sr_bounce: {
+    name: 'Fractal Support/Resistance Bounce',
+    explain: 'Identifies support (price floor) and resistance (price ceiling) levels using Williams Fractals \u2014 patterns where a candle has two lower highs on each side (resistance) or two higher lows (support). When price bounces off these levels, the strategy enters.',
+    source: 'Bill Williams "Trading Chaos" (1995); fractal geometry applied to markets.'
+  },
+  multi_sigma_reversal: {
+    name: 'Multi-Sigma Reversal',
+    explain: 'When price moves more than 2 standard deviations from its mean (a "multi-sigma" event), it\'s statistically extreme and likely to revert. Think of it like a rubber band stretched too far \u2014 the further it stretches, the harder it snaps back. "Sigma" (\u03C3) is a statistical measure of how unusual a move is.',
+    source: 'Bollinger Bands theory; statistical mean reversion in financial time series.'
+  },
+  spike_volume_explosion: {
+    name: 'Spike Volume Explosion',
+    explain: 'Detects sudden volume spikes (5x+ normal volume) combined with price breakout and momentum. Massive volume = real interest from big players, not just noise. If the volume spike aligns with bullish indicators, it signals the start of a big move.',
+    source: 'Volume analysis; volume precedes price (Granville 1963).'
+  },
+  m2_liquidity_lag: {
+    name: 'M2 Liquidity Lag',
+    explain: 'Global M2 money supply (total cash + checking + savings in the economy) historically leads Bitcoin and stocks by 3-6 months. When central banks print money, some of it flows into risk assets. This strategy tracks M2 growth from the Fed to position ahead of the liquidity wave.',
+    source: 'Arthur Hayes "Dust on Crust" thesis; FRED M2 data from Federal Reserve.'
+  },
+  monthly_seasonality: {
+    name: 'Monthly Seasonality',
+    explain: 'Certain months historically have better returns (November-April tends to outperform May-October). "Sell in May and go away" is the old Wall Street saying. This strategy uses historical monthly return patterns to time entries.',
+    source: 'Bouman & Jacobsen (2002) American Economic Review; Halloween Effect.'
+  },
+  carry_trade_momentum: {
+    name: 'Carry Trade Momentum (Forex)',
+    explain: 'Borrows in low-interest-rate currencies (JPY, CHF) and buys high-interest-rate currencies (AUD, NZD). You earn the interest rate difference daily ("carry"). Momentum filter ensures you\'re only in carry trades when the trend supports it, avoiding sudden reversals.',
+    source: 'Burnside et al. (2011); forward rate bias in FX markets.'
+  },
+  altcoin_season_rotation: {
+    name: 'Altcoin Season Rotation',
+    explain: 'When Bitcoin dominance drops, money rotates into altcoins ("altseason"). This strategy tracks BTC dominance and positions in altcoins when the rotation begins. Combined with halving cycle analysis \u2014 historically, altseason peaks 8-14 months after the halving.',
+    source: 'CoinMarketCap BTC Dominance; observed cycle pattern across 2017, 2021.'
+  }
+};
+
+// Jargon dictionary for inline explanations
+const JARGON = {
+  'F&G': 'Fear & Greed Index \u2014 a 0-100 score measuring market sentiment. 0 = Extreme Fear (panic selling), 100 = Extreme Greed (FOMO buying). Combines volatility, social media, surveys, BTC dominance, and Google trends.',
+  'DCA': 'Dollar-Cost Averaging \u2014 investing a fixed dollar amount at regular intervals (e.g., $100/week), regardless of price. Reduces the impact of bad timing.',
+  'RSI': 'Relative Strength Index \u2014 a momentum score from 0 to 100. Below 30 = oversold (may bounce up). Above 70 = overbought (may pull back). RSI-2 uses only 2 periods for faster signals.',
+  'MACD': 'Moving Average Convergence/Divergence \u2014 shows the relationship between two moving averages. When MACD crosses above its signal line, momentum is turning bullish.',
+  'SMA': 'Simple Moving Average \u2014 the average price over N days. The 200-day SMA is the most-watched long-term trend indicator. Price above 200 SMA = uptrend.',
+  'EMA': 'Exponential Moving Average \u2014 like SMA but gives more weight to recent prices, so it reacts faster to changes.',
+  'TP': 'Take Profit \u2014 the target price where the position automatically closes for a profit.',
+  'SL': 'Stop Loss \u2014 the price where the position automatically closes to limit losses.',
+  'R:R': 'Risk-to-Reward ratio \u2014 how much you can gain vs. how much you risk. R:R 2.0 means potential profit is 2x the potential loss.',
+  'ATR': 'Average True Range \u2014 measures how much a price moves per day on average. Used to set stop-losses at a rational distance.',
+  'MVRV': 'Market Value to Realized Value \u2014 compares current price to what holders actually paid. Below 1.0 = historically undervalued.',
+  'POC': 'Point of Control \u2014 the price level where the most trading volume occurred. Acts like a price magnet.',
+  'SSR': 'Stablecoin Supply Ratio \u2014 the ratio of stablecoins (USDT/USDC) on exchanges vs. BTC market cap. High = lots of buying power on the sidelines.',
+  'VIX': 'CBOE Volatility Index \u2014 the stock market\'s "fear gauge." Above 30 = high fear. Above 40 = panic. It measures expected volatility in the S&P 500.',
+  'Conf': 'Confidence score \u2014 how strongly the strategy\'s conditions are met, from 0% (barely triggered) to 100% (perfect setup). Higher = stronger conviction.',
+  'WR': 'Win Rate \u2014 percentage of closed trades that were profitable. 60% WR means 6 out of 10 trades made money.',
+  'Sharpe': 'Sharpe Ratio \u2014 risk-adjusted return. Above 1.0 = good, above 2.0 = excellent. Measures return per unit of risk taken.',
+  'EXTREME FEAR': 'Fear & Greed Index below 15. Historically, buying during extreme fear produces above-average returns because the crowd oversells in panic.',
+  'mean reversion': 'The tendency of prices to return to their historical average after extreme moves. Like a rubber band \u2014 the further it stretches, the harder it snaps back.',
+  'capitulation': 'When investors give up and sell everything in panic, usually at the worst possible time. Often marks market bottoms.',
+  'Fibonacci': 'Fibonacci retracement levels (23.6%, 38.2%, 50%, 61.8%) are horizontal lines where price often pauses or reverses during a pullback. Based on the Fibonacci number sequence.',
+  'divergence': 'When price moves one direction but an indicator moves the opposite way. Signals the current trend may be weakening or about to reverse.',
+};
+
+// Tooltip singleton
+let activeTooltip = null;
+const tooltipEl = document.createElement('div');
+tooltipEl.className = 'tooltip-popup';
+document.body.appendChild(tooltipEl);
+
+function showTooltip(el, title, body, source) {
+  const rect = el.getBoundingClientRect();
+  let html = `<div class="tip-title">${escHtml(title)}</div><div class="tip-body">${body}</div>`;
+  if (source) html += `<div class="tip-source">${escHtml(source)}</div>`;
+  tooltipEl.innerHTML = html;
+  tooltipEl.classList.add('visible');
+
+  // Position: prefer below and to the right
+  let top = rect.bottom + 8;
+  let left = rect.left;
+  // Clamp to viewport
+  if (top + 300 > window.innerHeight) top = rect.top - tooltipEl.offsetHeight - 8;
+  if (left + 380 > window.innerWidth) left = window.innerWidth - 390;
+  if (left < 10) left = 10;
+  tooltipEl.style.top = top + 'px';
+  tooltipEl.style.left = left + 'px';
+  activeTooltip = el;
+}
+
+function hideTooltip() {
+  tooltipEl.classList.remove('visible');
+  activeTooltip = null;
+}
+
+// Close tooltip when clicking outside
+document.addEventListener('click', (e) => {
+  if (activeTooltip && !tooltipEl.contains(e.target) && !e.target.closest('.tip-trigger,.strategy-name-tip,.jargon,.pnl-tooltip')) {
+    hideTooltip();
+  }
+});
+
+// Expand jargon in a reason string to add tooltip triggers
+function expandJargon(text) {
+  if (!text) return '';
+  let html = escHtml(text);
+  // Replace known jargon terms with clickable spans
+  const terms = Object.keys(JARGON).sort((a, b) => b.length - a.length); // longest first
+  for (const term of terms) {
+    // Case-insensitive match, word-boundary-ish
+    const re = new RegExp(`(\\b${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b)`, 'gi');
+    html = html.replace(re, `<span class="jargon" data-jargon="${escHtml(term)}">$1</span>`);
+  }
+  return html;
+}
+
 // ── PICKS ─────────────────────────────────────────────────────────────────────
 function formatDateEST(ts) {
   if (!ts) return 'N/A';
@@ -1729,7 +1998,10 @@ function renderPicks() {
       const pct = (p.unrealized_pnl_pct * 100).toFixed(3);
       const cls = p.unrealized_pnl_pct >= 0 ? 'pos' : 'neg';
       const sign = p.unrealized_pnl_pct >= 0 ? '+' : '';
-      pnlBadge = `<span class="pick-pnl ${cls}">${sign}${pct}%</span>`;
+      const currentP = p.current_price ? formatPrice(p.current_price) : '?';
+      const entryP = formatPrice(p.entry_price || p.verified_entry_price);
+      const pnlExplain = `Unrealized P&amp;L: Entry ${entryP} → Current ${currentP} = ${sign}${pct}%. This is a LIVE position \u2014 the gain/loss is not locked in until the trade closes at TP (Take Profit) or SL (Stop Loss).`;
+      pnlBadge = `<span class="pick-pnl pnl-tooltip ${cls}" data-pnl-explain="${pnlExplain}">${sign}${pct}%</span>`;
     }
 
     // Safety badge
@@ -1800,7 +2072,7 @@ function renderPicks() {
         <div>
           <div class="pick-symbol">${trendTags}${escHtml(p.symbol)}</div>
           ${mtfHtml}
-          <div class="pick-strategy">${escHtml(p.strategy)}</div>
+          <div class="pick-strategy"><span class="strategy-name-tip" data-strategy="${escHtml(p.strategy)}">${escHtml(p.strategy)}</span></div>
           ${stratPerfHtml}
         </div>
         <div class="pick-badges">
@@ -1812,8 +2084,8 @@ function renderPicks() {
       <div style="font-size:11px;color:var(--text-dim);padding:4px 0;font-family:var(--mono);">
         <span style="color:var(--purple-light)">\u{1F4C5}</span> ${escHtml(pickTime)}
       </div>
-      ${reason ? `<div style="font-size:11px;color:var(--text-dim);padding:2px 0 6px;line-height:1.4;border-top:1px solid var(--border);margin-top:2px;padding-top:6px;">
-        <span style="color:var(--yellow)">\u{1F4A1} Why:</span> ${escHtml(reason)}
+      ${reason ? `<div class="reason-expanded">
+        <span style="color:var(--yellow)">\u{1F4A1} Why:</span> ${expandJargon(reason)}
       </div>` : ''}
       ${perfHtml}
       <div class="pick-prices">
@@ -1834,8 +2106,8 @@ function renderPicks() {
         <div class="confidence-bar">
           <div class="confidence-fill" style="width:${conf}%"></div>
         </div>
-        <span class="confidence-val" title="Confidence">Conf ${conf}%</span>
-        ${rr ? `<span class="rr-badge" title="Risk/Reward">R:R ${rr}</span>` : ''}
+        <span class="confidence-val tip-trigger" data-jargon="Conf">Conf ${conf}%</span>
+        ${rr ? `<span class="rr-badge tip-trigger" data-jargon="R:R">R:R ${rr}</span>` : ''}
         ${pnlBadge}
       </div>
     </div>`;
@@ -1849,6 +2121,42 @@ function renderPicks() {
   </div>`;
 
   container.innerHTML = cards;
+
+  // Wire up tooltip click handlers via event delegation
+  container.addEventListener('click', (e) => {
+    // Strategy name tooltip
+    const stratEl = e.target.closest('.strategy-name-tip');
+    if (stratEl) {
+      e.stopPropagation();
+      const stratId = stratEl.dataset.strategy;
+      const g = STRATEGY_GLOSSARY[stratId];
+      if (g) {
+        showTooltip(stratEl, g.name, g.explain, g.source);
+      } else {
+        showTooltip(stratEl, stratId.replace(/_/g, ' '), 'Strategy details not yet documented. Click the strategy row in the leaderboard below for pick history.', '');
+      }
+      return;
+    }
+    // Jargon tooltip
+    const jargonEl = e.target.closest('.jargon,.tip-trigger');
+    if (jargonEl) {
+      e.stopPropagation();
+      const term = jargonEl.dataset.jargon;
+      const def = JARGON[term];
+      if (def) {
+        showTooltip(jargonEl, term, def, '');
+      }
+      return;
+    }
+    // PnL tooltip
+    const pnlEl = e.target.closest('.pnl-tooltip');
+    if (pnlEl) {
+      e.stopPropagation();
+      const explain = pnlEl.dataset.pnlExplain || '';
+      showTooltip(pnlEl, 'Unrealized P&L', explain, '');
+      return;
+    }
+  });
 }
 
 // ── AUDIT LOG ─────────────────────────────────────────────────────────────────
