@@ -53,7 +53,7 @@ STARTING_EQUITY = 10_000.0
 MIN_RR = 2.0                # higher bar -- we wait for big moves
 TRAIL_ACTIVATE_PCT = 3.0    # activate trailing at +3%
 TRAIL_FROM_HWM_PCT = 4.0    # trail 4% from HWM (wide for spike continuation)
-MAX_HOLD_HOURS = 96         # 4 days max hold
+MAX_HOLD_HOURS = 48         # 2 days max hold (was 96 -- tighter to prevent stale picks)
 
 # ---------------------------------------------------------------------------
 # Spike detection thresholds

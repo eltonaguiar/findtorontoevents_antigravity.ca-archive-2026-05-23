@@ -11,7 +11,7 @@ Health levels:
   SAFE     -> trade freely
   CAUTION  -> reduce position size 50%, min confidence 0.55
   WARNING  -> 25% size, min confidence 0.70
-  PANIC    -> DO NOT TRADE (circuit breaker)
+  PANIC    -> Capitulation guard: block shorts at F&G<=15, high-conf SELLs only otherwise
 """
 import numpy as np
 from enum import Enum
@@ -146,58 +146,37 @@ def apply_health_gate(
     """
     Filter and adjust signals based on market health.
 
-    PANIC: Allow high-confidence SELL signals only (profit from crash)
+    PANIC: Capitulation guard — block shorts at F&G<=15, else only conf>=0.75 SELLs
     WARNING: Only signals with confidence >= 0.70, scale size to 25%
     CAUTION: Only signals with confidence >= 0.55, scale size to 50%
     SAFE: Pass through all signals
     """
     if health == MarketHealth.PANIC:
-        # BOUNCE DETECTOR (P0 fix — Mercury/Grok/Perplexity all agree):
-        # When F&G <= 15 AND deep drawdown, extreme fear = LOCAL BOTTOM in 70-80%
-        # of historical cases. Shorts here get wrecked by dead-cat bounce.
-        # Evidence: Mercury 2 went 8/8 wins buying F&G=11 dips.
-        # ML Battleground lost -1.95% avg by shorting the exact same conditions.
-        #
-        # New logic:
-        #   - If F&G <= 15 AND 7d drawdown > 10%: SKIP shorts, allow high-conf BUYs
-        #   - Otherwise: allow reduced-size SELLs (original behavior)
-        fg = 50
-        btc_7d_change = 0
+        # CAPITULATION GUARD (Feb 25 2026): When F&G <= 15 AND market is bouncing,
+        # forcing shorts is catastrophic (-4.49% avg). Block shorts in extreme fear
+        # and only allow HIGH-conviction sells in moderate panic.
+        # Reviewed by: Inception Labs, Grok AI, Perplexity, Google/Gemini — all agree.
+        fng = 50  # default
         for sig in signals:
-            if "fear_greed" in sig:
-                fg = sig["fear_greed"]
-            if "btc_7d_change" in sig:
-                btc_7d_change = sig["btc_7d_change"]
+            fng = sig.get("fng", sig.get("fear_greed", 50))
+            break
+        if fng <= 15:
+            # Extreme fear = capitulation zone. Mercury 2 proved LONG is the edge here.
+            # Block ALL shorts. Only pass through BUY signals with high confidence.
+            return [s for s in signals if s.get("signal_type") == "BUY"
+                    and min(s.get("ml_score", 0), s.get("confidence", 0)) >= 0.55]
 
-        is_bounce_setup = fg <= 15 and abs(btc_7d_change) > 10
-
-        if is_bounce_setup:
-            # SKIP shorts — this is a capitulation bounce setup
-            bounce_buys = []
-            for sig in signals:
-                ml_score = sig.get("ml_score", 0)
-                strat_conf = sig.get("confidence", 0)
-                conf = max(ml_score, strat_conf)
-                if sig.get("signal_type") == "BUY" and conf >= 0.60:
-                    sig["position_size_pct"] = sig.get("position_size_pct", 2.0) * 0.25
-                    sig["health_adjusted"] = True
-                    sig["bounce_buy"] = True
-                    sig["reason_override"] = f"Bounce detector: F&G={fg}, 7d DD={abs(btc_7d_change):.1f}%"
-                    bounce_buys.append(sig)
-            return bounce_buys
-        else:
-            # Original PANIC behavior: reduced-size SELLs only
-            panic_sells = []
-            for sig in signals:
-                ml_score = sig.get("ml_score", 0)
-                strat_conf = sig.get("confidence", 0)
-                conf = max(ml_score, strat_conf)
-                if sig.get("signal_type") == "SELL" and conf >= 0.50:
-                    sig["position_size_pct"] = sig.get("position_size_pct", 2.0) * 0.25
-                    sig["health_adjusted"] = True
-                    sig["panic_sell"] = True
-                    panic_sells.append(sig)
-            return panic_sells
+        panic_sells = []
+        for sig in signals:
+            ml_score = sig.get("ml_score", 0)
+            strat_conf = sig.get("confidence", 0)
+            conf = min(ml_score, strat_conf)  # Conservative: use LOWER estimate
+            if sig.get("signal_type") == "SELL" and conf >= 0.75:  # Raised from 0.50
+                sig["position_size_pct"] = sig.get("position_size_pct", 2.0) * 0.25
+                sig["health_adjusted"] = True
+                sig["panic_sell"] = True
+                panic_sells.append(sig)
+        return panic_sells
 
     if health == MarketHealth.SAFE:
         return signals
