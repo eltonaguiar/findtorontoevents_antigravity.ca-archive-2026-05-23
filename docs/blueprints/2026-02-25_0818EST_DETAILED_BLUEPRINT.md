@@ -486,7 +486,14 @@ if market_health == "PANIC":
 ## FreshPicks Channel — Performance-Enriched Alerts (Added Feb 25 2026)
 
 ### Purpose
-Every new pick from any system is posted to a dedicated `#fresh-picks` Discord channel with full system performance context, enabling users (and third-party reviewers) to evaluate the signal source's trustworthiness before acting.
+Every new pick from any system is posted to a dedicated `#fresh-picks` Discord channel with full **forward performance** context, enabling users (and third-party reviewers) to evaluate the signal source's trustworthiness before acting.
+
+### CRITICAL RULE: Forward-Only Performance
+**All stats shown in FreshPicks are forward-tracked only** — real TP/SL hits validated against live exchange prices (Binance, CoinGecko). **Never backtested, simulated, or estimated.** Each notification includes:
+- Header: "Forward Performance (Live Tracked)"
+- Italic disclaimer: "*Forward performance only (live TP/SL tracking)*"
+- Tracking start date (so users know the sample window)
+- Conservative trust thresholds that require 20+ closed picks before showing confidence
 
 ### What Each Notification Contains
 
@@ -513,13 +520,16 @@ Every new pick from any system is posted to a dedicated `#fresh-picks` Discord c
 └──────────────────────────────────────────────────────┘
 ```
 
-### Trust Indicator Logic
+### Trust Indicator Logic (Conservative — avoids false confidence)
 | Condition | Display | Meaning |
 |-----------|---------|---------|
-| < 5 closed picks | ⚠️ Early | Insufficient data to judge |
-| WR ≥ 70% | ✅ Strong | Statistically significant edge |
-| WR ≥ 50% | 🟡 Moderate | Above coin-flip, but not proven |
+| < 5 closed picks | ⚠️ Too Early | Insufficient data to judge |
+| < 20 closed picks | ⚠️ Small Sample | Not statistically significant yet |
+| WR ≥ 60% (20+ picks) | ✅ Solid | Meaningful forward edge |
+| WR ≥ 50% | 🟡 Moderate | Above coin-flip, needs more data |
 | WR < 50% | 🔴 Weak | Below breakeven, use with caution |
+
+**Why conservative?** Previous thresholds (70% = "Strong") were misleading on small samples. A system with 2W/0L (100% WR) isn't "Strong" — it's "Too Early". The new thresholds require 20+ closed picks before showing anything above "Small Sample".
 
 ### Systems Wired to #fresh-picks (7 sources)
 
@@ -539,15 +549,16 @@ Every new pick from any system is posted to a dedicated `#fresh-picks` Discord c
 send_fresh_pick(system, pick, dashboard_url, stats={...})  # single pick
 send_fresh_picks_batch(system, picks, dashboard_url, stats={...})  # batch
 
-# Stats dict format
+# Stats dict format — FORWARD-ONLY (never backtested)
 stats = {
-    "total": 109,              # total closed picks
-    "active": 16,              # active picks count
-    "wins": 41, "losses": 65,  # win/loss counts
-    "win_rate": 37.6,          # percentage 0-100
-    "realized_pnl_pct": -5.2,  # cumulative realized P/L %
-    "unrealized_pnl_pct": 2.1, # avg unrealized on active %
-    "recent_closed": [         # last 5 closed picks
+    "total": 115,              # total closed picks (forward-tracked only)
+    "active": 14,              # active picks count
+    "wins": 43, "losses": 72,  # wins/losses from live TP/SL hits
+    "win_rate": 37.4,          # percentage 0-100 (honest forward WR)
+    "realized_pnl_pct": -34.1, # cumulative realized P/L %
+    "unrealized_pnl_pct": 1.9, # avg unrealized on active %
+    "tracking_since": "2026-02-17",  # when forward tracking started
+    "recent_closed": [         # last 5 closed picks (forward)
         {"symbol": "BTC-USD", "pnl_pct": 0.032, "status": "WON", "strategy": "rsi"},
     ]
 }

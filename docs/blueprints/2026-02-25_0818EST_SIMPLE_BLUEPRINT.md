@@ -138,17 +138,26 @@ We run **13 autonomous ML/algo trading systems** scanning crypto, stocks, forex,
 
 ## DISCORD NOTIFICATIONS (CLEANED UP Feb 25 2026)
 
-### #fresh-picks Channel — Performance-Enriched Notifications
-Every FreshPicks notification now includes **system performance context** so users can evaluate trustworthiness at a glance:
+### #fresh-picks Channel — FORWARD-ONLY Performance Notifications
+Every FreshPicks notification includes **forward performance only** (live TP/SL tracking against real exchange prices — never backtested). Each embed is labeled "Forward Performance (Live Tracked)" with an italic disclaimer.
 
 | Field | Example | Purpose |
 |-------|---------|---------|
-| Trust Indicator | ✅ Strong / 🟡 Moderate / 🔴 Weak / ⚠️ Early | WR + sample size based |
-| Win Rate | **72.3%** (79W/30L) — 109 total picks | Track record |
-| Realized P/L | **+18.42%** | Cumulative closed performance |
-| Unrealized P/L | **+2.15%** | Current open positions |
+| Trust Indicator | ⚠️ Too Early / ⚠️ Small Sample / ✅ Solid / 🟡 Moderate / 🔴 Weak | Conservative thresholds |
+| Win Rate | **37.4%** (43W/72L) — 115 closed picks | Forward-tracked record |
+| Tracking Since | Since 2026-02-17 | Sample window start date |
+| Realized P/L | **-34.14%** | Cumulative closed performance (honest) |
+| Unrealized P/L | **+1.85%** | Current open positions |
 | Active Count | 14 active | Position exposure |
-| Last 5 Closed | ✅ BTCUSDT +3.20% [RSI-2], ❌ ETHUSDT -2.10% [MACD] ... | Recent momentum |
+| Last 5 Closed | ✅ BTC-USD +3.20%, ❌ ETH-USD -2.10% ... | Recent forward results |
+| Disclaimer | *Forward performance only (live TP/SL tracking)* | Transparency |
+
+**Trust indicator thresholds (conservative):**
+- `< 5 closed picks` → ⚠️ Too Early (insufficient data)
+- `< 20 closed picks` → ⚠️ Small Sample (not statistically significant)
+- `WR ≥ 60%` with 20+ picks → ✅ Solid
+- `WR ≥ 50%` → 🟡 Moderate
+- `WR < 50%` → 🔴 Weak
 
 **Systems sending to #fresh-picks (7 sources):**
 
