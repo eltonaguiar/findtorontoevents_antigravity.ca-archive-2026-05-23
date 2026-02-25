@@ -15,7 +15,6 @@ on:
 
 permissions:
   contents: write
-  pages: write
 
 jobs:
   signal-engine:
@@ -70,10 +69,4 @@ jobs:
             done
           fi
 
-      - name: Deploy dashboard
-        if: always()
-        uses: peaceiris/actions-gh-pages@v3
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: crypto_signal_engine/docs
-          destination_dir: signal-engine
+      # Dashboard deployed via deploy-riseoftheclaw.yml (unified GitHub Pages)

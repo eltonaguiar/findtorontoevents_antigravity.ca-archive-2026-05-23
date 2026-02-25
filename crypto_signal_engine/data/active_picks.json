@@ -1,37 +1,40 @@
 [
   {
-    "symbol": "ETHUSDT",
+    "symbol": "BNBUSDT",
     "direction": "LONG",
-    "entry": 1939.67,
-    "tp": 2020.252857,
-    "sl": 1909.451429,
-    "size": 3.309223,
-    "confidence": 0.5669,
-    "atr": 20.145714,
-    "rsi": 70.5,
+    "entry": 590.46,
+    "tp": 606.225,
+    "sl": 579.95,
+    "size": 9.514748,
+    "confidence": 0.5947,
+    "atr": 5.255,
+    "rsi": 48.9,
     "fng": 11,
     "funding_z": 0.0,
-    "above_200_sma": true,
-    "direction_reason": "Bullish: price above 200 SMA, RSI=70.5",
-    "strategy_description": "Bullish signal: XGBoost ensemble (3 models: conservative, aggressive, balanced) predicts upward price movement in next 4 hours. Entry confirmed by: 1) model agreement (2/3 majority), 2) trend guard (above 200 SMA or F&G < 20), 3) volume filter (above average activity). TP = entry + 4.0x ATR. SL = entry - 1.5x ATR. Risk:Reward = 1:2.7. Position sized at 1% equity risk.",
+    "above_200_sma": false,
+    "direction_reason": "Bullish: extreme fear (F&G=11), RSI=48.9",
+    "strategy_description": "Bullish signal: XGBoost ensemble (3 models: conservative, aggressive, balanced) predicts upward price movement in next 4 hours. Entry confirmed by trend guard (price above 200-period SMA or extreme fear F&G < 20). TP (Take Profit) = entry + 3x ATR (Average True Range). SL (Stop Loss) = entry - 2x ATR. Position sized at 1% equity risk.",
     "guards_passed": [
-      "confidence=56.69% >= 55%",
-      "edge=1.6803% >= 0.5200% (2x cost=0.2600%)",
-      "trend: price > 200 SMA",
+      "confidence=59.47% >= 55%",
+      "edge=0.5947 >= 0.0060 (2x cost)",
+      "trend: F&G=11 (extreme fear)",
       "funding_z=0.00 (within \u00b12\u03c3)",
-      "atr_edge: 4.0\u00d7ATR=80.582857 > 0.005200",
-      "volume=1.3x avg (>= 1.2x)"
+      "atr_edge: 3\u00d7ATR=15.765000 > 0.006000"
     ],
-    "guards_count": 6,
+    "guards_count": 5,
     "model_votes": {
-      "conservative": 0.5573,
-      "aggressive": 0.5877,
-      "balanced": 0.5556
+      "conservative": 0.4565,
+      "aggressive": 0.8565,
+      "balanced": 0.4711
     },
-    "btc_dom": 56.04,
-    "pick_reason": "Signal: LONG ETHUSDT\n\nWHY THIS PICK:\n  Direction: Bullish: price above 200 SMA, RSI=70.5\n\nMODEL VOTES (3 XGBoost classifiers):\n  conservative: 55.7% probability of price increase\n  aggressive: 58.8% probability of price increase\n  balanced: 55.6% probability of price increase\n  Ensemble average: 56.7%\n\nRISK MANAGEMENT:\n  Entry: $1939.67\n  TP (Take Profit): $2020.25 = entry + 4.0x ATR\n  SL (Stop Loss): $1909.45 = entry - 1.5x ATR\n  ATR (Average True Range): $20.15 (14-period volatility)\n  Position size: 3.3092 units (1% equity risk)\n\nMARKET CONTEXT:\n  RSI (Relative Strength Index): 70.5\n  F&G (Fear & Greed Index): 11 (Extreme Fear)\n  Funding Z-score: 0.000 (leverage sentiment)\n  Above 200 SMA: Yes (bullish trend)\n\nGUARDS PASSED (6/5):\n  \u2713 confidence=56.69% >= 55%\n  \u2713 edge=1.6803% >= 0.5200% (2x cost=0.2600%)\n  \u2713 trend: price > 200 SMA\n  \u2713 funding_z=0.00 (within \u00b12\u03c3)\n  \u2713 atr_edge: 4.0\u00d7ATR=80.582857 > 0.005200\n  \u2713 volume=1.3x avg (>= 1.2x)",
-    "opened_at": "2026-02-25 07:46:53 EST",
-    "opened_utc": "2026-02-25 12:46:53 UTC",
-    "status": "ACTIVE"
+    "btc_dom": 56.15,
+    "pick_reason": "Signal: LONG BNBUSDT\n\nWHY THIS PICK:\n  Direction: Bullish: extreme fear (F&G=11), RSI=48.9\n\nMODEL VOTES (3 XGBoost classifiers):\n  conservative: 45.6% probability of price increase\n  aggressive: 85.6% probability of price increase\n  balanced: 47.1% probability of price increase\n  Ensemble average: 59.5%\n\nRISK MANAGEMENT:\n  Entry: $590.46\n  TP (Take Profit): $606.23 = entry + 3x ATR\n  SL (Stop Loss): $579.95 = entry - 2x ATR\n  ATR (Average True Range): $5.25 (14-period volatility)\n  Position size: 9.5147 units (1% equity risk)\n\nMARKET CONTEXT:\n  RSI (Relative Strength Index): 48.9\n  F&G (Fear & Greed Index): 11 (Extreme Fear)\n  Funding Z-score: 0.000 (leverage sentiment)\n  Above 200 SMA: No (below trend)\n\nGUARDS PASSED (5/5):\n  \u2713 confidence=59.47% >= 55%\n  \u2713 edge=0.5947 >= 0.0060 (2x cost)\n  \u2713 trend: F&G=11 (extreme fear)\n  \u2713 funding_z=0.00 (within \u00b12\u03c3)\n  \u2713 atr_edge: 3\u00d7ATR=15.765000 > 0.006000",
+    "opened_at": "2026-02-25 00:43:09 EST",
+    "opened_utc": "2026-02-25 05:43:09 UTC",
+    "status": "ACTIVE",
+    "current_price": 593.91,
+    "pnl_pct": 0.58,
+    "pnl_usd": 32.83,
+    "last_checked": "2026-02-25 02:04:09 EST"
   }
 ]

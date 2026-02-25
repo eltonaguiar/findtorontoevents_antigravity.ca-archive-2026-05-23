@@ -7,11 +7,8 @@ DATA_DIR = BASE_DIR / "data"
 MODEL_DIR = DATA_DIR / "models"
 DOCS_DIR = BASE_DIR / "docs"
 
-# Assets — day-trade (top 10 most liquid, global model trained on all)
-DAYTRADE_SYMBOLS = [
-    "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT",
-    "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "DOTUSDT",
-]
+# Assets — day-trade (core 3, most liquid)
+DAYTRADE_SYMBOLS = ["BTCUSDT", "ETHUSDT", "BNBUSDT"]
 
 # Assets — top-gainer prediction (all Binance-listed)
 TOP_GAINER_SYMBOLS = [
@@ -43,8 +40,8 @@ PSR_GATE = 0.75
 TARGET_SR = 2.0
 
 # Risk engine
-MIN_CONF = 0.55          # minimum for any signal
-MIN_CONF_PREMIUM = 0.70  # premium / Discord quality
+MIN_CONF = 0.60          # minimum for any signal (raised from 0.55)
+MIN_CONF_PREMIUM = 0.75  # premium / Discord quality (raised from 0.70)
 MIN_EDGE_MULT = 2.0      # expected edge must exceed 2x total cost
 MIN_VOL_RATIO = 1.2      # volume must be 1.2x 24h average (avoid dead markets)
 CAPITAL = 10_000
@@ -68,10 +65,10 @@ XGB_CONFIGS = {
         "min_child_weight": 5,
     },
     "aggressive": {
-        "max_depth": 3, "learning_rate": 0.04, "n_estimators": 300,
-        "reg_alpha": 1.5, "reg_lambda": 1.5,
-        "subsample": 0.75, "colsample_bytree": 0.75,
-        "min_child_weight": 5,
+        "max_depth": 4, "learning_rate": 0.05, "n_estimators": 300,
+        "reg_alpha": 1.0, "reg_lambda": 1.0,
+        "subsample": 0.8, "colsample_bytree": 0.8,
+        "min_child_weight": 3,
     },
     "balanced": {
         "max_depth": 3, "learning_rate": 0.04, "n_estimators": 300,

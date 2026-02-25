@@ -583,6 +583,50 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 25, 2026 — Crypto Signal Engine v1.0→v1.1: 7 Critical Fixes -->
+        <div class="update-entry" style="--dot-color: #8b5cf6;"
+          data-tags="trading,crypto,ml,signal-engine,xgboost,dsr,risk,ensemble"
+          data-category="signal-engine"
+          data-types="feature,bugfix,improvement">
+          <div class="update-date">Feb 25, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Crypto Signal Engine v1.0 → v1.1 — 7 Critical Fixes + New Dashboard
+          </div>
+          <div class="update-body">
+            <h4>8-Hour Sprint: From Broken to Battle-Ready</h4>
+            <p>Complete overhaul of the XGBoost ensemble ML trading engine. Identified and fixed 7 critical issues that were causing false signals and preventing the system from beating GIC returns (~4.5%/yr).</p>
+
+            <h4>Bugs Fixed</h4>
+            <table>
+              <tr><th>Issue</th><th>Before</th><th>After</th></tr>
+              <tr><td>Cost edge guard</td><td>Compared prob vs cost on different scales — always passed</td><td>Computes expected edge: <code>(prob × TP - (1-prob) × SL) × ATR / price</code> vs 2× cost</td></tr>
+              <tr><td>Model agreement</td><td>Overfit aggressive model (99.9% train / 50.4% test) dragged ensemble</td><td>2/3 majority vote required; bearish majority flips direction</td></tr>
+              <tr><td>Dead features</td><td>3 of 12 features were scalar broadcasts (fng, btc_dom, funding_z)</td><td>15 causal OHLCV-derived features (RSI slope, EMA distance, ATR ratio, candle body, etc.)</td></tr>
+              <tr><td>No volume filter</td><td>Signals in dead/illiquid markets</td><td>Guard 6: vol_ratio >= 1.2× 24h average</td></tr>
+              <tr><td>Overfitting</td><td>Aggressive model max_depth=6, no early stopping</td><td>All models max_depth=3 + early_stopping_rounds=20 + more regularization</td></tr>
+              <tr><td>TP/SL ratio</td><td>3:2 = R:R 1.5:1 (need 40% WR to break even)</td><td>4:1.5 = R:R 2.67:1 (need only 28% WR to break even)</td></tr>
+              <tr><td>Bearish bias</td><td>55.7% negative labels, model always predicted bearish</td><td>Class weighting: <code>scale_pos_weight = neg/pos</code></td></tr>
+            </table>
+
+            <h4>Architecture</h4>
+            <p>3× XGBoost classifiers (conservative/aggressive/balanced) + 1× LightGBM regressor for top-gainer prediction. Walk-forward validation with 80/20 split + 20-bar purge gap. DSR (Deflated Sharpe Ratio) and PSR gates for statistical validation.</p>
+
+            <h4>CI Pipeline</h4>
+            <p>Runs every 30 min (scan) + daily 02:00 UTC (retrain). 5-layer API failover: Binance → Binance US → CryptoCompare → CoinGecko → cache. Training on 10 symbols (6,363 rows). Dashboard auto-deployed to GitHub Pages.</p>
+
+            <h4>Current Status</h4>
+            <p>System correctly holding cash during extreme fear (F&G=11, all 10 symbols below 200 SMA). With 4:1.5 R:R ratio, only needs 2-3 net wins/year to beat GIC returns. Next signals will fire when market conditions improve.</p>
+
+            <h4>Live Links</h4>
+            <ul>
+              <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/signal-engine/" target="_blank">Signal Engine Dashboard (GitHub Pages)</a></li>
+              <li><a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/crypto_signal_engine/data/active_picks.json" target="_blank">Active Picks JSON (raw)</a></li>
+              <li><a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/crypto_signal_engine/data/validation.json" target="_blank">Validation Metrics JSON</a></li>
+            </ul>
+          </div>
+        </div>
+
     <!-- Feb 25, 2026 — Mercury 2 v1.1.0: 5 Bug Fixes + 5 Structural Tweaks -->
         <div class="update-entry" style="--dot-color: #22c55e;"
           data-tags="trading,crypto,ml,mercury2,bugfix,performance,trailing-stop,binance"

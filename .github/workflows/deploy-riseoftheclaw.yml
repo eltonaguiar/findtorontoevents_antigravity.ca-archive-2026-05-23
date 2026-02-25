@@ -176,6 +176,13 @@ jobs:
           cp crypto_ml_edge/dashboard/index.html _site/edge/index.html
           cp crypto_ml_edge/data/active_picks.json _site/edge/ 2>/dev/null || true
 
+          # Crypto Signal Engine dashboard
+          mkdir -p _site/signal-engine
+          cp crypto_signal_engine/docs/index.html _site/signal-engine/index.html
+          cp crypto_signal_engine/data/active_picks.json _site/signal-engine/ 2>/dev/null || true
+          cp crypto_signal_engine/data/validation.json _site/signal-engine/ 2>/dev/null || true
+          cp crypto_signal_engine/data/history.json _site/signal-engine/ 2>/dev/null || true
+
           # === Events site content (merged from deploy-pages.yml) ===
           cp index4.html _site/index4.html 2>/dev/null || true
           cp -r next _site/next 2>/dev/null || true
