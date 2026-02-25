@@ -583,6 +583,41 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 25, 2026 — Mercury 2 Signal Engine Launch -->
+        <div class="update-entry" style="--dot-color: #8b5cf6;"
+          data-tags="trading,crypto,ml,xgboost,lightgbm,mercury2,signal-engine"
+          data-category="mercury2"
+          data-types="feature">
+          <div class="update-date">Feb 25, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Mercury 2 Signal Engine v1.0.0 — 3× XGBoost Ensemble + LightGBM Top-Gainer
+          </div>
+          <div class="update-body">
+            <h4>New Standalone System</h4>
+            <p>Mercury 2 is a unified multi-exchange signal engine with two modes:</p>
+            <ul>
+              <li><strong>Day-trade ensemble:</strong> 3 XGBoost classifiers (conservative/aggressive/balanced) trained on 2 years of 1h candles across 20 Binance pairs</li>
+              <li><strong>Top-gainer regressor:</strong> LightGBM predicting next-24h returns, ranks top-5 expected movers daily</li>
+            </ul>
+
+            <h4>Architecture</h4>
+            <table>
+              <tr><th>Component</th><th>Details</th></tr>
+              <tr><td>Features</td><td>12 causal: ret_1h/4h/24h, RSI-14, MACD, ATR-14, BB width, vol ratio, 200-SMA trend, F&amp;G, BTC dominance, pair_id</td></tr>
+              <tr><td>Risk Engine</td><td>5 guards: confidence ≥ 0.52-0.55, 2× cost edge, trend/F&amp;G, funding z-score ±2, ATR-edge</td></tr>
+              <tr><td>TP/SL</td><td>TP = +3×ATR, SL = -2×ATR (R:R = 1.5)</td></tr>
+              <tr><td>Short Overlay</td><td>RSI &gt; 70 + price &lt; 200 SMA → SHORT signal</td></tr>
+              <tr><td>Validation</td><td>DSR (Deflated Sharpe Ratio) ≥ 0.60, PSR (Probabilistic Sharpe Ratio) ≥ 0.60</td></tr>
+            </table>
+
+            <h4>Initial Picks (F&amp;G=11 Extreme Fear)</h4>
+            <p><strong>Day-trade:</strong> SOLUSDT, BNBUSDT, LINKUSDT, SUIUSDT (all LONG, conf 0.54-0.56)</p>
+            <p><strong>Top-5 gainers:</strong> SHIBUSDT, DOTUSDT, FETUSDT, OPUSDT, SOLUSDT</p>
+            <p>Scans every 30 min. Weekly retrain Sundays. Fully documented pick reasons with all abbreviations explained.</p>
+          </div>
+        </div>
+
     <!-- Feb 25, 2026 — Critical Pipeline Fixes: SHORT Signals Now Generating -->
         <div class="update-entry" style="--dot-color: #ef4444;"
           data-tags="trading,crypto,ml,bugfix,system-a,system-b,panic,short-selling"
