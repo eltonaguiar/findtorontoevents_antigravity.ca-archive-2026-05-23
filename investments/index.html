@@ -21,6 +21,7 @@
             --accent-ml: #8b5cf6;
             --green: #22c55e;
             --red: #ef4444;
+            --accent-graveyard: #ef4444;
             --radius: 16px;
         }
 
@@ -99,6 +100,10 @@
         .tool-card.old::before { background: linear-gradient(90deg, #666, #888); }
         .tool-card.old { opacity: 0.6; }
         .tool-card.old:hover { opacity: 0.85; border-color: rgba(136, 136, 170, 0.4); }
+        .tool-card.graveyard::before { background: linear-gradient(90deg, #ef4444, #666); }
+        .tool-card.graveyard { opacity: 0.5; }
+        .tool-card.graveyard:hover { opacity: 0.75; border-color: rgba(239, 68, 68, 0.3); }
+        .graveyard .card-icon { background: rgba(239, 68, 68, 0.08); }
 
         .card-icon {
             width: 56px; height: 56px; border-radius: 14px;
@@ -293,6 +298,23 @@
                 </div>
             </div>
 
+            <!-- Multi-Asset ML Trading -->
+            <div class="tool-card ml">
+                <div class="card-icon">&#x1F916;</div>
+                <h3>Multi-Asset ML Trading</h3>
+                <p class="desc">13 autonomous ML trading systems scanning crypto, stocks, forex every 5-30 min. Live forward-testing with transparent win rates, realized P/L, and TP/SL tracking.</p>
+                <div class="tag-row">
+                    <span class="tag purple">13 Systems</span>
+                    <span class="tag green">Live Picks</span>
+                    <span class="tag orange">Forward Testing</span>
+                    <span class="tag blue">Auto-Refresh</span>
+                </div>
+                <div class="card-links">
+                    <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" class="card-link primary">Open Hub</a>
+                    <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/" class="card-link secondary">Monitor</a>
+                </div>
+            </div>
+
         </div>
 
         <!-- ═══ MULTI-ASSET ML TRADING SYSTEMS ═══ -->
@@ -324,10 +346,10 @@
             <!-- Mercury 2 -->
             <div class="tool-card ml">
                 <div class="card-icon">&#x1FA90;</div>
-                <h3>ML: Mercury 2 <span style="font-size:0.7rem;color:#22c55e;font-weight:600">100% WR</span></h3>
-                <p class="desc">Ensemble of 3 XGBoost models with Fear &amp; Greed regime guards, ATR trailing stops, and funding rate filters. Top performing system: 100% WR, +38.81% total P/L on 12 closed trades.</p>
+                <h3>ML: Mercury 2 <span style="font-size:0.7rem;color:#22c55e;font-weight:600">94% WR</span></h3>
+                <p class="desc">Ensemble of 3 XGBoost models with Fear &amp; Greed regime guards, ATR trailing stops, and funding rate filters. Top performing system: 94% WR (15W/1L), +44.32% total P/L on 16 closed trades.</p>
                 <div class="tag-row">
-                    <span class="tag green">100% Win Rate</span>
+                    <span class="tag green">94% Win Rate</span>
                     <span class="tag purple">XGBoost x3</span>
                     <span class="tag orange">ATR Trailing</span>
                     <span class="tag blue">F&G Guard</span>
@@ -416,21 +438,6 @@
                 </div>
             </div>
 
-            <!-- ML Battleground Arena -->
-            <div class="tool-card ml">
-                <div class="card-icon">&#x2694;&#xFE0F;</div>
-                <h3>ML: Battleground Arena</h3>
-                <p class="desc">3 competing ML systems: A (EMA+RSI filter), B (HMM regime), C (GRU-Attention neural net). Currently underperforming — Systems A and C at 0% WR. Fundamental redesign in progress.</p>
-                <div class="tag-row">
-                    <span class="tag red">Needs Fix</span>
-                    <span class="tag purple">3 Competing Systems</span>
-                    <span class="tag blue">XGBoost/HMM/GRU</span>
-                </div>
-                <div class="card-links">
-                    <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" class="card-link primary">Arena</a>
-                </div>
-            </div>
-
         </div>
 
         <!-- ═══ GOLDMINES SECTION ═══ -->
@@ -460,15 +467,27 @@
             </div>
         </div>
 
-        <!-- ═══ OLD / LEGACY DASHBOARDS ═══ -->
+        <!-- ═══ GRAVEYARD — INACTIVE / RETIRED ═══ -->
         <div class="section-heading">
-            <h2 style="background:linear-gradient(135deg,#666,#888,#aaa)">Old / Legacy</h2>
-            <span class="badge" style="background:rgba(136,136,170,0.12);color:#888">Archived</span>
+            <h2 style="background:linear-gradient(135deg,#ef4444,#666,#888)">Graveyard</h2>
+            <span class="badge" style="background:rgba(239,68,68,0.12);color:#f87171">Inactive / Retired</span>
         </div>
-        <p class="section-desc">Previous dashboard versions and experimental pages. Kept for reference but no longer actively maintained.</p>
+        <p class="section-desc">Systems and dashboards that are inactive, retired, or underperforming. Kept for reference but no longer actively maintained or recommended.</p>
 
         <div class="tools-grid">
-            <div class="tool-card old">
+            <div class="tool-card graveyard">
+                <div class="card-icon">&#x2694;&#xFE0F;</div>
+                <h3>ML: Battleground Arena</h3>
+                <p class="desc">3 competing ML systems: A (EMA+RSI filter), B (HMM regime), C (GRU-Attention neural net). Systems A and C at 0% WR. Fundamental redesign in progress.</p>
+                <div class="tag-row">
+                    <span class="tag red">0-17% WR</span>
+                    <span class="tag gray">Redesigning</span>
+                </div>
+                <div class="card-links">
+                    <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" class="card-link secondary">Arena (Legacy)</a>
+                </div>
+            </div>
+            <div class="tool-card graveyard">
                 <div class="card-icon">&#x1F4CB;</div>
                 <h3>Master Dashboard (v1)</h3>
                 <p class="desc">Original unified performance tracker. Superseded by the Trading Systems Hub which has live data feeds and more comprehensive coverage.</p>
@@ -477,7 +496,7 @@
                     <a href="/investments/master_dashboard.html" class="card-link secondary">View (Legacy)</a>
                 </div>
             </div>
-            <div class="tool-card old">
+            <div class="tool-card graveyard">
                 <div class="card-icon">&#x1F4CA;</div>
                 <h3>ML Picks Dashboard</h3>
                 <p class="desc">Early ML crypto predictor v4.1 picks dashboard. Models are backtest-only with no forward track record yet.</p>
@@ -486,7 +505,7 @@
                     <a href="/updates/ml-picks-dashboard.html" class="card-link secondary">View (Legacy)</a>
                 </div>
             </div>
-            <div class="tool-card old">
+            <div class="tool-card graveyard">
                 <div class="card-icon">&#x1F4C8;</div>
                 <h3>Unified Forward Test Dashboard</h3>
                 <p class="desc">Early unified dashboard for 7 trading systems. Superseded by the Trading Systems Hub with better data integration.</p>
