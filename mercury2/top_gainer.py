@@ -82,7 +82,7 @@ def predict_top_gainers(model, df: pd.DataFrame, features: list[str]) -> pd.Data
     X = X.fillna(0)
     df = df.copy()
     raw_pred = model.predict(X)
-    # Sanity cap: predictions outside [-50%, +50%] are noise
-    df["pred_next_ret"] = np.clip(raw_pred, -0.50, 0.50)
+    # Sanity cap: match training label clip range of [-20%, +20%]
+    df["pred_next_ret"] = np.clip(raw_pred, -0.20, 0.20)
     top = df.nlargest(TOP_K, "pred_next_ret")
     return top

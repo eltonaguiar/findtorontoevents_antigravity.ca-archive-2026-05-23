@@ -145,7 +145,11 @@ def run_training():
     X_test_r = reg_data[TOP_GAINER_FEATURES].iloc[split_r:]
     y_test_r = reg_data["next_ret"].iloc[split_r:]
 
+    # Clip extreme outlier labels to ±20% to prevent model from learning noise
+    y_train_r = y_train_r.clip(-0.20, 0.20)
+    y_test_r = y_test_r.clip(-0.20, 0.20)
     log.info(f"  Train: {len(X_train_r)}, Test: {len(X_test_r)}")
+    log.info(f"  Label range after clip: [{y_train_r.min():.4f}, {y_train_r.max():.4f}]")
     reg_model = train_top_gainer(X_train_r, y_train_r, X_test_r, y_test_r)
     save_top_gainer(reg_model)
 
