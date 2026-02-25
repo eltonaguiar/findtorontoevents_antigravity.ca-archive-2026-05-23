@@ -583,6 +583,56 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 25, 2026 — 5-AI Review System Overhaul + Social Prediction Competition -->
+        <div class="update-entry" style="--dot-color: #f59e0b;"
+          data-tags="trading,ml,social,prediction,scraping" data-category="trading" data-types="feature,improvement,fix">
+          <div class="update-date">Feb 25, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            5-AI Review System Overhaul + Social Media Prediction Competition Launch
+          </div>
+          <div class="update-body">
+            <h4>Phase 1: Critical System Fixes (7 Parallel Agents)</h4>
+            <table>
+              <tr><th>Fix</th><th>System</th><th>What Changed</th></tr>
+              <tr><td>Kill PANIC_SELL v2</td><td>ML Battleground</td><td>F&G ≤15: block ALL shorts, allow BUYs only if both ml_score AND confidence ≥0.55. F&G 16-25: threshold raised 0.50→0.75, uses <code>min()</code> not <code>max()</code></td></tr>
+              <tr><td>Regime-Adaptive Falling Knife</td><td>Crypto ML Edge</td><td>Dynamic thresholds: normal 20%, fear 35%, extreme fear 50% (was static 20% rejecting everything)</td></tr>
+              <tr><td>ICT/SMC Regime Gate + TJR Fixes</td><td>Alpha Engine</td><td>Returns empty when F&G < 20. FVG quality: min 5 bars, min 0.5% gap. R:R changed to 1:3. Volume threshold 1.2x→2.0x</td></tr>
+              <tr><td>Claude Gainer ML Workflow</td><td>Claude Gainer</td><td>New GitHub Actions: runs every 4h, scans top 200 coins, max 10 picks, auto-commits</td></tr>
+              <tr><td>Breakout Arena C Unfreeze</td><td>Breakout Arena</td><td>MAX_HOLD_HOURS 96→48 (validation was already present, not missing as suspected)</td></tr>
+            </table>
+
+            <h4>Phase 2: Social Media Prediction Competition (NEW SYSTEM)</h4>
+            <p>Brand new system: <code>social_prediction_tracker/</code> — scrapes predictions from social media, tracks predictor accuracy, builds leaderboard.</p>
+            <table>
+              <tr><th>Component</th><th>Description</th></tr>
+              <tr><td>SQLite Database</td><td>3 tables: predictions, predictors, scrape_log. WAL mode, deduplication by source_url</td></tr>
+              <tr><td>Reddit Scraper</td><td>PRAW-based, 5 subreddits (CryptoCurrency, Bitcoin, ethtrader, SatoshiStreetBets, CryptoMarkets), 12 symbols, regex extraction for entry/TP/SL</td></tr>
+              <tr><td>TradingView Scraper</td><td>Crawl4AI-based with JS rendering, 11 crypto symbols, structured idea extraction</td></tr>
+              <tr><td>Price Validator</td><td>Live Binance prices, TP/SL hit detection, 7-day max hold, auto tier assignment</td></tr>
+              <tr><td>Tier System</td><td>ELITE (65%+ WR, 20+ picks, Sharpe>1.5), PROVEN (55%+, 10+), MIXED (45%+), LOSING (&lt;45%), UNRANKED (&lt;5 picks)</td></tr>
+              <tr><td>Dashboard</td><td>Dark-themed leaderboard with sortable columns, platform badges, tier colors</td></tr>
+              <tr><td>Workflow</td><td>Runs every 2 hours: scrape → validate → export leaderboard JSON</td></tr>
+            </table>
+
+            <h4>5-AI Reviewer Consensus (Inception Labs + Grok + Perplexity + Gemini + ChatGPT)</h4>
+            <table>
+              <tr><th>Reviewer</th><th>Unique Contribution</th></tr>
+              <tr><td>Inception Labs</td><td>Dynamic confidence thresholds by regime; correlation cap</td></tr>
+              <tr><td>Grok AI</td><td>"Extreme-Fear AI" brand; P0-P3 priority framework</td></tr>
+              <tr><td>Perplexity</td><td>Unified backtest schema; expectancy > WR focus</td></tr>
+              <tr><td>Google/Gemini</td><td>BABB, Meta-Labeling, GEX, MLOFI, Brier Score, Behavioral Group Arbitration</td></tr>
+              <tr><td>ChatGPT Deep Research</td><td>DSR/PSR on returns not probs (fundamental bug); triple-barrier labeling; meta-policy arbiter</td></tr>
+            </table>
+
+            <h4>Mercury 2 Performance Update</h4>
+            <p><strong>8/8 wins closed</strong>, 100% WR, +28.66% total realized PnL. 2 active: SOL +3.81% (trailing locked), AVAX new entry. Edge = regime filters + risk management in extreme fear (F&G=11).</p>
+
+            <h4>Design Documents</h4>
+            <p>Full 5-phase design doc and 12-task implementation plan saved. Phase 3-5 (advanced techniques) queued for future implementation.</p>
+          </div>
+        </div>
+
     <!-- Feb 25, 2026 — P0/P1 Trading System Overhaul + 8 New Event Scrapers -->
         <div class="update-entry" style="--dot-color: #ef4444;"
           data-tags="trading,ml,events,mental-health" data-category="trading" data-types="fix,feature,improvement">
