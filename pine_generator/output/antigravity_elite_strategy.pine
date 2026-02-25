@@ -211,12 +211,12 @@ float tpShort = close - atr * i_tpMult
 float slShort = close + atr * i_slMult
 
 if goLong
-    strategy.entry("Long", strategy.long, qty=i_posSize)
+    strategy.entry("Long", strategy.long)
     if i_useTP
         strategy.exit("Long TP/SL", "Long", limit=tpLong, stop=slLong)
 
 if goShort
-    strategy.entry("Short", strategy.short, qty=i_posSize)
+    strategy.entry("Short", strategy.short)
     if i_useTP
         strategy.exit("Short TP/SL", "Short", limit=tpShort, stop=slShort)
 
