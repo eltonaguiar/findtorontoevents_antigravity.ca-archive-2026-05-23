@@ -1,5 +1,5 @@
 # SUPER DETAILED BLUEPRINT — All Trading Systems
-## Generated: Feb 25, 2026 at 08:18 AM EST (13:18 UTC)
+## Generated: Feb 25, 2026 at 08:18 AM EST (13:18 UTC) | Updated: 09:30 PM EST
 ## Repository: github.com/eltonaguiar/findtorontoevents_antigravity.ca
 
 ---
@@ -18,7 +18,8 @@
 11. [Simpleton — Pine Script Backtester](#11-simpleton)
 12. [Performance Comparison: Who Beats the Market?](#12-performance-comparison)
 13. [Failing Systems & Root Cause Analysis](#13-failing-systems)
-14. [Recommendations for an External Reviewer](#14-recommendations)
+14. [Discord Notification Infrastructure](#14-discord-notification-infrastructure)
+15. [Recommendations for an External Reviewer](#15-recommendations)
 
 ---
 
@@ -480,7 +481,97 @@ if market_health == "PANIC":
 
 ---
 
-# 14. RECOMMENDATIONS FOR AN EXTERNAL REVIEWER
+# 14. DISCORD NOTIFICATION INFRASTRUCTURE
+
+## FreshPicks Channel — Performance-Enriched Alerts (Added Feb 25 2026)
+
+### Purpose
+Every new pick from any system is posted to a dedicated `#fresh-picks` Discord channel with full system performance context, enabling users (and third-party reviewers) to evaluate the signal source's trustworthiness before acting.
+
+### What Each Notification Contains
+
+```
+┌──────────────────────────────────────────────────────┐
+│  🟢 LONG: BTCUSDT                                    │
+│  RSI-2 oversold bounce on 4H timeframe               │
+│  View Dashboard                                       │
+├──────────────────────────────────────────────────────┤
+│  Entry: $97,450    Target (+3.2%): $100,568           │
+│  Stop (-2.0%): $95,501    Confidence: 78%             │
+│  Strategy: RSI-2 Mean Reversion    System: Alpha      │
+├──────────────────────────────────────────────────────┤
+│  📊 System Performance                                │
+│  ✅ Strong | WR: 72.3% (79W/30L) | 109 total picks   │
+│  Realized P/L: +18.42% | Unrealized: +2.15% | 14 act │
+├──────────────────────────────────────────────────────┤
+│  📋 Last 5 Closed Picks                               │
+│  ✅ BTCUSDT      +3.20% [RSI-2]                       │
+│  ❌ ETHUSDT      -2.10% [MACD Momentum]               │
+│  ✅ SOLUSDT      +5.15% [BOS]                         │
+│  ✅ ADAUSDT      +2.88% [Supertrend]                  │
+│  ❌ DOGEUSDT     -1.95% [Funding Carry]               │
+└──────────────────────────────────────────────────────┘
+```
+
+### Trust Indicator Logic
+| Condition | Display | Meaning |
+|-----------|---------|---------|
+| < 5 closed picks | ⚠️ Early | Insufficient data to judge |
+| WR ≥ 70% | ✅ Strong | Statistically significant edge |
+| WR ≥ 50% | 🟡 Moderate | Above coin-flip, but not proven |
+| WR < 50% | 🔴 Weak | Below breakeven, use with caution |
+
+### Systems Wired to #fresh-picks (7 sources)
+
+| System | Workflow | Stats Source File | Dedup Key Format |
+|--------|----------|-------------------|------------------|
+| Mercury 2 | mercury2-scan.yml | `mercury2/data/closed_picks.json` | symbol\_\_strategy\_\_entry_price |
+| Alpha Engine | alpha-engine-live.yml | `alpha_engine/data/closed_picks.json` | strategy::symbol::date |
+| KIMI v11.2 | deploy-riseoftheclaw.yml | `KIMI_RISEOFTHECLAW/data/signal_tracking.json` | symbol\_\_algorithm\_\_entry_price |
+| KIMI FEB172026 | kimi-feb172026-live.yml | `KIMI_FEB172026/data/signal_tracking.json` | symbol\_\_algorithm\_\_entry_price |
+| Claws of Doom (F) | ml-battleground-f.yml | Inline (closed/active arrays from CLAWSOFDOOM repo) | symbol\_\_strategy\_\_entry_price |
+| Claude Gainer | claude-gainer-tracker.yml | `claude_gainer_ml/tracker/claude_performance.json` | symbol\_\_entry_price |
+| Cross-Aggregator | cross-aggregator.yml | Aggregated from Mercury 2 + Alpha + System F | symbol\_\_direction\_\_entry_price |
+
+### Shared Module: `cross_aggregation/freshpicks_notify.py`
+```python
+# API
+send_fresh_pick(system, pick, dashboard_url, stats={...})  # single pick
+send_fresh_picks_batch(system, picks, dashboard_url, stats={...})  # batch
+
+# Stats dict format
+stats = {
+    "total": 109,              # total closed picks
+    "active": 16,              # active picks count
+    "wins": 41, "losses": 65,  # win/loss counts
+    "win_rate": 37.6,          # percentage 0-100
+    "realized_pnl_pct": -5.2,  # cumulative realized P/L %
+    "unrealized_pnl_pct": 2.1, # avg unrealized on active %
+    "recent_closed": [         # last 5 closed picks
+        {"symbol": "BTC-USD", "pnl_pct": 0.032, "status": "WON", "strategy": "rsi"},
+    ]
+}
+```
+
+### Deduplication
+Each system tracks sent picks in a JSON file (e.g., `freshpicks_sent.json`) using **composite keys** that include the entry price. This means:
+- Same symbol at a **different entry price** → gets notified (new trade opportunity)
+- Same symbol at the **same entry price** → deduped (avoids spam)
+- Sent keys are capped at 500 entries to prevent unbounded growth
+
+### Cross-System Aggregator
+The `cross-aggregator.yml` workflow (every 5 min) reads picks from all systems and identifies **consensus signals** — when 3+ systems agree on a symbol and direction. Consensus picks are posted to #fresh-picks with aggregated stats from Mercury 2 + Alpha Engine + System F combined closed data.
+
+### For the Reviewer
+**Key question:** Does the trust indicator (WR-based) give users enough context to evaluate signal quality? Should we add:
+- Time-weighted WR (recent vs all-time)?
+- Drawdown metrics?
+- Strategy-level WR (not just system-level)?
+- Confidence calibration score (predicted conf vs actual WR)?
+
+---
+
+# 15. RECOMMENDATIONS FOR AN EXTERNAL REVIEWER
 
 ## Quick Wins (Implement Now)
 1. **Kill PANIC_SELL logic in System A/B** when F&G ≤ 15 AND 7d drawdown > 10% → flip to contrarian LONG
@@ -489,7 +580,7 @@ if market_health == "PANIC":
 4. **Disable ICT/SMC strategies** in Alpha Engine when F&G < 20
 
 ## Medium-Term Improvements
-1. **Cross-system signal aggregation** — if 3+ systems agree on direction, boost confidence
+1. ~~**Cross-system signal aggregation**~~ ✅ **DONE** — `cross-aggregator.yml` runs every 5 min, consensus picks (3+ systems agree) posted to #fresh-picks with aggregated performance stats
 2. **Adaptive confidence thresholds** — tighten when market is trending, loosen in extremes
 3. **Portfolio-level risk management** — currently each system operates independently with no correlation management
 4. **Walk-forward validation** — current train/test split is time-based but not true walk-forward
@@ -512,11 +603,11 @@ if market_health == "PANIC":
 
 | System | Workflow File | Frequency | Last Modified |
 |--------|-------------|-----------|---------------|
-| Alpha Engine | alpha-engine-live.yml | Every 15 min | Feb 22 |
+| Alpha Engine | alpha-engine-live.yml | Every 15 min | Feb 25 (+FreshPicks+Stats) |
 | Alpha Daily | alpha-engine-daily-picks.yml | Weekdays 22:00 UTC | Feb 21 |
-| KIMI Live | kimi-feb172026-live.yml | 5min/4h/daily | Feb 19 |
-| KIMI Dashboard | deploy-riseoftheclaw.yml | Every 15 min | Feb 25 |
-| Mercury 2 Scan | mercury2-scan.yml | Every 30 min | Feb 25 |
+| KIMI Live | kimi-feb172026-live.yml | 5min/4h/daily | Feb 25 (+FreshPicks+Stats) |
+| KIMI Dashboard | deploy-riseoftheclaw.yml | Every 15 min | Feb 25 (+FreshPicks+Stats) |
+| Mercury 2 Scan | mercury2-scan.yml | Every 30 min | Feb 25 (+FreshPicks) |
 | Mercury 2 Retrain | mercury2-retrain.yml | Sunday 2 AM UTC | Feb 25 |
 | Signal Engine | signal-engine.yml | 30 min + daily retrain | Feb 25 |
 | ML Battleground A | ml-battleground-a.yml | Every 15 min | Feb 23 |
@@ -525,9 +616,11 @@ if market_health == "PANIC":
 | ML Battleground D | ml-battleground-d.yml | Every 15 min | Feb 24 |
 | ML Battleground E | ml-battleground-e.yml | Every 15 min | Feb 24 |
 | Ensemble | ml-battleground-ensemble.yml | Every 15 min | Feb 25 |
+| **Cross-Aggregator** | cross-aggregator.yml | Every 5 min | Feb 25 (+FreshPicks+Stats) |
+| **System F (Claws)** | ml-battleground-f.yml | Every 30 min | Feb 25 (+FreshPicks+Stats) |
 | Breakout Arena | breakout-arena.yml | Every 30 min | Feb 23 |
 | Crypto ML Edge | crypto-ml-edge.yml | Every 30 min | Feb 23 |
-| Claude Gainer | claude-gainer-tracker.yml | 4h + weekly | Feb 22 |
+| Claude Gainer | claude-gainer-tracker.yml | 4h + weekly | Feb 25 (+FreshPicks+Stats) |
 | Regime Terminal | regime-terminal.yml | Every 30 min | Feb 22 |
 | Train Models | train_crypto_models.yml | Daily midnight | Feb 22 |
 | Enhanced ML | enhanced-ml-crypto.yml | 2 AM + 4h | Feb 22 |
@@ -537,5 +630,5 @@ if market_health == "PANIC":
 
 ---
 
-*End of SUPER DETAILED Blueprint — Feb 25, 2026 08:18 EST*
+*End of SUPER DETAILED Blueprint — Feb 25, 2026 09:30 PM EST (updated from 08:18 AM)*
 *Repository: github.com/eltonaguiar/findtorontoevents_antigravity.ca*

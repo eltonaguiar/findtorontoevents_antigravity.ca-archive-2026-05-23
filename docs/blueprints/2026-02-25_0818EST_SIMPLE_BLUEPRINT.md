@@ -1,5 +1,5 @@
 # SIMPLE BLUEPRINT — Executive Summary
-## Updated: Feb 25, 2026 at 02:30 PM EST (was 08:18 AM)
+## Updated: Feb 25, 2026 at 09:30 PM EST (was 02:30 PM)
 ## For: AI/Analyst Review of Trading System Performance
 
 ---
@@ -16,7 +16,7 @@ We run **13 autonomous ML/algo trading systems** scanning crypto, stocks, forex,
 
 ---
 
-## SCORECARD — Feb 25, 2026 14:30 EST
+## SCORECARD — Feb 25, 2026 21:30 EST
 
 | System | Type | Active | Closed | WR | Total Realized P/L | Verdict |
 |--------|------|--------|--------|-----|-------------------|---------|
@@ -96,7 +96,7 @@ We run **13 autonomous ML/algo trading systems** scanning crypto, stocks, forex,
 | Disable ICT/SMC strategies when F&G<20 | Improve Alpha WR from 29% | Low | P1 |
 | Relax crypto falling knife filter in extreme fear | Capture bounces | Low | P1 |
 | Fix Breakout Arena C price updater | Stop stale picks | Medium | P2 |
-| Cross-system signal aggregation | Reduce conflicts | High | P3 |
+| Cross-system signal aggregation | Reduce conflicts | High | ✅ DONE |
 
 ---
 
@@ -138,10 +138,39 @@ We run **13 autonomous ML/algo trading systems** scanning crypto, stocks, forex,
 
 ## DISCORD NOTIFICATIONS (CLEANED UP Feb 25 2026)
 
+### #fresh-picks Channel — Performance-Enriched Notifications
+Every FreshPicks notification now includes **system performance context** so users can evaluate trustworthiness at a glance:
+
+| Field | Example | Purpose |
+|-------|---------|---------|
+| Trust Indicator | ✅ Strong / 🟡 Moderate / 🔴 Weak / ⚠️ Early | WR + sample size based |
+| Win Rate | **72.3%** (79W/30L) — 109 total picks | Track record |
+| Realized P/L | **+18.42%** | Cumulative closed performance |
+| Unrealized P/L | **+2.15%** | Current open positions |
+| Active Count | 14 active | Position exposure |
+| Last 5 Closed | ✅ BTCUSDT +3.20% [RSI-2], ❌ ETHUSDT -2.10% [MACD] ... | Recent momentum |
+
+**Systems sending to #fresh-picks (7 sources):**
+
+| System | Workflow | Stats Source | Dedup Key |
+|--------|----------|-------------|-----------|
+| Mercury 2 | mercury2-scan.yml | closed_picks.json | symbol\_\_strategy\_\_entry |
+| Alpha Engine | alpha-engine-live.yml | closed_picks.json + active_picks.json | pick_id (strategy::symbol::date) |
+| KIMI v11.2 | deploy-riseoftheclaw.yml | signal_tracking.json | symbol\_\_algorithm\_\_entry |
+| KIMI FEB172026 | kimi-feb172026-live.yml | signal_tracking.json | symbol\_\_algorithm\_\_entry |
+| Claws of Doom (F) | ml-battleground-f.yml | inline from closed/active arrays | symbol\_\_strategy\_\_entry |
+| Claude Gainer | claude-gainer-tracker.yml | claude_performance.json | symbol\_\_entry |
+| Cross-Aggregator | cross-aggregator.yml | aggregated from Mercury 2 + Alpha + System F | symbol\_\_direction\_\_entry |
+
+**Shared module:** `cross_aggregation/freshpicks_notify.py` — `send_fresh_pick(system, pick, dashboard_url, stats={})`
+
+**Dedup logic:** Composite keys (symbol + strategy/algorithm + entry_price) — same symbol with different entries still gets notified.
+
+### Main Discord Channel — System Status Embeds
 **Active (proven systems only):**
-- mercury2-scan.yml — 100% WR, sends new picks to #freshpicks
+- mercury2-scan.yml — 100% WR, full status embed
 - cross-aggregator.yml — consensus picks from multiple systems
-- ml-battleground-f.yml — Claws of Doom picks + FreshPicks
+- ml-battleground-f.yml — Claws of Doom status
 - claude-gainer-tracker.yml — active TP/SL tracking
 
 **Disabled (noisy / low WR):**
@@ -167,4 +196,4 @@ We run **13 autonomous ML/algo trading systems** scanning crypto, stocks, forex,
 
 ---
 
-*End of Simple Blueprint — Feb 25, 2026 14:30 EST*
+*End of Simple Blueprint — Feb 25, 2026 21:30 EST*
