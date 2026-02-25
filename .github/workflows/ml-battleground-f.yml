@@ -82,6 +82,7 @@ jobs:
           pip install -q requests
           python3 << 'PYEOF'
           import json, os, requests
+          from datetime import datetime, timezone, timedelta
 
           webhook = os.environ.get('DISCORD_WEBHOOK_URL', '')
           if not webhook:
@@ -146,7 +147,6 @@ jobs:
           # FreshPicks channel — new picks only
           fp_webhook = os.environ.get('DISCORD_WEBHOOK_FRESHPICKS', '')
           if fp_webhook and new_picks:
-              from datetime import timedelta
               EST = timezone(timedelta(hours=-5))
               now_est = datetime.now(EST).strftime('%Y-%m-%d %I:%M %p EST')
               for p in new_picks:
