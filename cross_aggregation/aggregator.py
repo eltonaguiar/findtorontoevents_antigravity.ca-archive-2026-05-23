@@ -53,13 +53,24 @@ def _load_json(path: pathlib.Path) -> List[Dict]:
                 return data
             # Some systems wrap picks in {"active_picks": [...]}
             if isinstance(data, dict):
-                for key in ("active_picks", "picks", "signals"):
+                for key in ("active_picks", "activePicks", "picks", "signals"):
                     if key in data and isinstance(data[key], list):
                         return data[key]
             return []
     except Exception as exc:
         print(f"  [WARN] Could not load {path}: {exc}")
         return []
+
+
+def _normalize_symbol(raw: str) -> str:
+    """Normalize symbol names so BTC-USD, BTCUSD, BTCUSDT all map to BTCUSDT."""
+    s = raw.strip().upper()
+    # Strip dashes: BTC-USD -> BTCUSD, SOL-USD -> SOLUSD
+    s = s.replace("-", "")
+    # Map common suffixes to USDT (the Binance standard)
+    if s.endswith("USD") and not s.endswith("USDT"):
+        s = s + "T"
+    return s
 
 
 def _normalize_direction(raw: str) -> Optional[str]:
@@ -84,13 +95,14 @@ def aggregate() -> List[Dict]:
 
         for pick in picks:
             direction = _normalize_direction(
-                pick.get("direction", pick.get("signal_type", ""))
+                pick.get("direction", pick.get("signal_type", pick.get("signal", "")))
             )
             if not direction:
                 continue
-            symbol = str(pick.get("symbol", pick.get("pair", ""))).strip().upper()
-            if not symbol:
+            raw_symbol = str(pick.get("symbol", pick.get("pair", ""))).strip().upper()
+            if not raw_symbol:
                 continue
+            symbol = _normalize_symbol(raw_symbol)
             picks_by_symbol[symbol].append((sys_name, {**pick, "direction": direction}))
 
     # Apply consensus rule
