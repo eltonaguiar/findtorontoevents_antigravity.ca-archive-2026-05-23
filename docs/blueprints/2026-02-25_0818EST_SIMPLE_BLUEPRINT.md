@@ -1,5 +1,5 @@
 # SIMPLE BLUEPRINT — Executive Summary
-## Updated: Feb 25, 2026 at 09:35 PM EST (was 09:30 PM)
+## Updated: Feb 25, 2026 at 11:30 PM EST (was 09:35 PM)
 ## For: AI/Analyst Review of Trading System Performance
 
 ---
@@ -61,12 +61,16 @@ We run **13 autonomous ML/algo trading systems** scanning crypto, stocks, forex,
 | Event-driven | 8 | Token unlocks, liquidation cascades — noisy data |
 | **Backtested winners that work forward** | RSI-2 on SPY/QQQ | Only equity picks holding up |
 
-### ML Battleground — Why It's Failing (0-17% WR)
-| System | Root Cause | Fix Needed |
+### ML Battleground — Why It Was Failing (0-17% WR) — PARTIALLY FIXED Feb 25 2026
+| System | Root Cause | Fix Applied |
 |---|---|---|
-| A (Filter) | PANIC_SELL shorts in extreme fear — sells bottoms | Kill PANIC_SELL when F&G <= 15 |
-| B (Regime) | Sell-the-rally pattern — shorts during recovery | Disable SHORT bias in extreme fear |
-| C (Neural Net) | GRU-Attention overfitting — 0.93 confidence = 0% WR | Fundamental model architecture change |
+| A (Filter) | PANIC_SELL shorts in extreme fear — sells bottoms | ✅ Capitulation guard (blocks new shorts when F&G ≤ 15) + **Bounce detector** (force-closes bleeding shorts losing >1% during extreme fear) |
+| B (Regime) | Sell-the-rally pattern — shorts during recovery | ✅ Same bounce detector in shared validator — closes existing shorts automatically |
+| C (Neural Net) | GRU-Attention overfitting — 0.93 confidence = 0% WR | ❌ Not fixed — needs fundamental model architecture change |
+
+**What is a "bleeding short"?** A SHORT position that's losing money because price went UP. The capitulation guard blocked *new* shorts but existing ones kept hemorrhaging. The bounce detector now auto-closes any SHORT losing >1% when F&G ≤ 15.
+
+**Where this is visible:** Closed picks JSON files show `exit_reason: "bounce_close"` + `bounce_detector: true`. Monitor dashboard P0 box shows blocked/closed count.
 
 ---
 
@@ -90,14 +94,18 @@ We run **13 autonomous ML/algo trading systems** scanning crypto, stocks, forex,
 
 ## PRIORITY FIXES
 
-| Fix | Impact | Effort | Priority |
-|-----|--------|--------|----------|
-| Kill PANIC_SELL when F&G≤15 + 7d drawdown >10% | Stop losing -1.95% on shorts | Low | P0 |
-| Disable ICT/SMC strategies when F&G<20 | Improve Alpha WR from 29% | Low | P1 |
-| Relax crypto falling knife filter in extreme fear | Capture bounces | Low | P1 |
-| Fix Breakout Arena C price updater | Stop stale picks | Medium | P2 |
-| Cross-system signal aggregation | Reduce conflicts | High | ✅ DONE |
-| Fix System D/E data dir creation | Allow revision marker to write | Low | ✅ DONE |
+| Fix | Impact | Effort | Priority | Status |
+|-----|--------|--------|----------|--------|
+| Kill PANIC_SELL when F&G≤15 + 7d drawdown >10% | Stop losing -1.95% on shorts | Low | P0 | ✅ DONE — capitulation guard + bounce detector |
+| Force-close bleeding shorts in extreme fear | Recover from existing losing positions | Low | P0 | ✅ DONE — `exit_reason: "bounce_close"` in shared validator |
+| Fix Breakout Arena C price updater | Stop stale picks | Medium | P0 | ✅ DONE — exponential backoff retry (3 attempts × 3 exchanges) |
+| Add rolling WR to FreshPicks Discord | Show system trend, not just all-time WR | Low | P1 | ✅ DONE — last-20 WR with ↗️/↘️ trend arrows |
+| Add max drawdown to FreshPicks Discord | Show risk, not just reward | Low | P1 | ✅ DONE — peak-to-trough equity curve |
+| WR-weighted cross-aggregator consensus | Better system has more say in consensus | Medium | P1 | ✅ DONE — `score = confidence × (0.5 + 0.5 × rolling_wr)` |
+| Disable ICT/SMC strategies when F&G<20 | Improve Alpha WR from 29% | Low | P1 | ❌ Not yet — preserving Alpha Engine tracking |
+| Relax crypto falling knife filter in extreme fear | Capture bounces | Low | P1 | ❌ Not yet — preserving Crypto ML Edge tracking |
+| Cross-system signal aggregation | Reduce conflicts | High | P2 | ✅ DONE (earlier) |
+| Fix System D/E data dir creation | Allow revision marker to write | Low | P2 | ✅ DONE (earlier) |
 
 ---
 
@@ -164,12 +172,16 @@ Every FreshPicks notification includes **forward performance only** (live TP/SL 
 |-------|---------|---------|
 | Trust Indicator | ⚠️ Too Early / ⚠️ Small Sample / ✅ Solid / 🟡 Moderate / 🔴 Weak | Conservative thresholds |
 | Win Rate | **37.4%** (43W/72L) — 115 closed picks | Forward-tracked record |
+| **Rolling WR (last 20)** | **Recent WR (last 20): 45.0% ↘️** | Shows if system is improving or degrading vs all-time |
+| **Max Drawdown** | **Max DD: -8.5%** | Peak-to-trough equity decline — shows risk |
 | Tracking Since | Since 2026-02-17 | Sample window start date |
 | Realized P/L | **-34.14%** | Cumulative closed performance (honest) |
 | Unrealized P/L | **+1.85%** | Current open positions |
 | Active Count | 14 active | Position exposure |
 | Last 5 Closed | ✅ BTC-USD +3.20%, ❌ ETH-USD -2.10% ... | Recent forward results |
 | Disclaimer | *Forward performance only (live TP/SL tracking)* | Transparency |
+
+**Rolling WR (added Feb 25 2026 — Mercury feedback):** Shows last-20-pick win rate alongside all-time. Trend arrow ↗️ means improving, ↘️ means degrading. Only shown when 20+ closed picks exist. Computed in each workflow's stats block.
 
 **Trust indicator thresholds (conservative):**
 - `< 5 closed picks` → ⚠️ Too Early (insufficient data)
@@ -224,4 +236,45 @@ Every FreshPicks notification includes **forward performance only** (live TP/SL 
 
 ---
 
-*End of Simple Blueprint — Feb 25, 2026 21:35 EST*
+## MERCURY FEEDBACK IMPLEMENTATION (Feb 25 2026 ~11 PM EST)
+
+External review from **Inception Labs Mercury** evaluated our blueprint and suggested ~30 improvements. We triaged by system health:
+
+**Rule applied:** DO NOT TOUCH winning systems (Mercury 2 at 94% WR, Claws of Doom at 100% WR). Only modify failing systems whose performance warrants changes.
+
+### What was implemented (6 changes)
+
+| # | Change | Where | Visible To User |
+|---|--------|-------|-----------------|
+| 1 | **Bounce detector** — force-close bleeding SHORTs when F&G ≤ 15 and losing >1% | `ml_battleground/shared/validator.py` (all BG systems A/B/C/D/E/F/ensemble) | Monitor dashboard P0 box + closed_picks.json (`exit_reason: "bounce_close"`) |
+| 2 | **F&G passed to validator** — moved fetch before validation so bounce detector has data | System A/B scanners + ensemble coordinator | Backend only (enables #1) |
+| 3 | **Rolling WR (last 20 picks)** in FreshPicks Discord | `cross_aggregation/freshpicks_notify.py` + 5 workflow YAMLs | Discord #fresh-picks embeds (↗️/↘️ trend arrows) |
+| 4 | **Max drawdown** in FreshPicks Discord | Same files | Discord #fresh-picks embeds |
+| 5 | **WR-weighted consensus** — systems with better track records get more influence | `cross_aggregation/aggregator.py` | `data/aggregated_picks.json` (not yet on any dashboard UI) |
+| 6 | **Exponential backoff retry** for price fetching | `breakout_arena/approach_c_spike_reverse/scanner.py` | GitHub Actions logs only (prevents stale picks silently) |
+
+### What was NOT implemented (and why)
+
+| Mercury Suggestion | Why Skipped |
+|---|---|
+| Add order book imbalance features | Mercury 2 is at 94% WR — don't touch winning system |
+| Add whale transaction tracking | Same — would require new data pipeline for winning system |
+| Dynamic TP/SL based on volatility regime | Mercury 2 ATR-based stops already work; Claws of Doom at 100% |
+| Retrain daily instead of weekly | Risk destabilizing Mercury 2's model |
+| Add correlation management | Good idea but needs a new system, not retrofit |
+| Walk-forward validation | Structural change — future project |
+| ICT/SMC regime gating in Alpha Engine | Preserving Alpha tracking to see natural forward performance |
+| Relax falling knife filter in Crypto ML Edge | Preserving tracking to see natural forward performance |
+
+### Cross-Aggregator WR Weighting (new logic)
+
+Old: consensus picks chosen by highest raw confidence
+New: `score = confidence × (0.5 + 0.5 × rolling_wr)`
+
+This means a system with 94% rolling WR and 0.55 confidence scores higher than a system with 20% WR and 0.85 confidence. The WR is computed from the last 20 closed picks of each system.
+
+Systems tracked for rolling WR: Mercury 2, Alpha Engine, Claws of Doom, ML Battleground A, ML Battleground B. Others default to 50% weight (unknown WR).
+
+---
+
+*End of Simple Blueprint — Feb 25, 2026 23:30 EST*
