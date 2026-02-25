@@ -32,6 +32,7 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Optional
 
 import numpy as np
 
@@ -705,12 +706,10 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     if strategy_filter in ("all", "equity"):
         strategies.update(EQUITY_STRATEGIES)
 
-    # Load disabled strategies from auto-tuner
-    # NOTE: "disabled" strategies are NOT fully killed anymore — they run in
-    # "ensemble-only" mode via confluence_engine.  Their signals are collected
-    # but heavily suppressed unless another strategy agrees on the same symbol.
+    # Load disabled/killed strategies
     disabled = set()
     ensemble_only = set()
+    hard_kill = set()
     try:
         from auto_tuner import get_disabled_strategies
         disabled = get_disabled_strategies()
@@ -719,8 +718,11 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     except Exception:
         pass
     try:
-        from confluence_engine import ENSEMBLE_ONLY_STRATEGIES
+        from confluence_engine import ENSEMBLE_ONLY_STRATEGIES, HARD_KILL_STRATEGIES
         ensemble_only = ENSEMBLE_ONLY_STRATEGIES
+        hard_kill = HARD_KILL_STRATEGIES
+        if hard_kill:
+            print(f"  Hard-killed: {len(hard_kill)} strategies permanently disabled")
     except Exception:
         pass
 
@@ -733,9 +735,11 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     print(f"  Regime detection: {regime_counts}")
 
     for name, func in strategies.items():
+        if name in hard_kill:
+            # Hard-killed strategies: NEVER run, no exceptions, no ensemble
+            continue
         if name in disabled and name not in ensemble_only:
-            # Fully disabled strategies that aren't even ensemble candidates
-            # Still run ensemble-only strategies — confluence_engine will gate them
+            # Soft-disabled strategies that aren't ensemble candidates
             continue
 
         try:
@@ -841,25 +845,68 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     return filtered
 
 
+def _quarter_kelly_fraction(win_rate: float, avg_win: float, avg_loss: float) -> float:
+    """
+    Quarter Kelly position sizing fraction.
+
+    Full Kelly: f* = (b*p - q) / b  where b = avg_win/avg_loss, p = WR, q = 1-p
+    Quarter Kelly: f* / 4 (research-optimal: 50% growth, 12-18% max DD)
+
+    Returns fraction of capital to risk (0.005 to KELLY_CAP).
+    """
+    if avg_loss <= 0 or win_rate <= 0:
+        return MAX_RISK_PER_TRADE  # fallback to fixed 2%
+
+    b = avg_win / avg_loss  # payoff ratio
+    p = win_rate
+    q = 1.0 - p
+    full_kelly = (b * p - q) / b
+
+    if full_kelly <= 0:
+        return 0.005  # minimum 0.5% risk for losing strategies still in rotation
+
+    quarter_kelly = full_kelly / 4.0
+    return max(0.005, min(quarter_kelly, KELLY_CAP))
+
+
 def compute_position_size(
     entry_price: float,
     stop_loss: float,
     category: str,
     capital: float = STARTING_CAPITAL,
     current_exposure: float = 0.0,
+    strategy_stats: Optional[dict] = None,
 ) -> float:
     """
-    Risk-based position sizing: risk MAX_RISK_PER_TRADE per trade.
+    Risk-based position sizing with Quarter Kelly enhancement.
 
-    Position size = risk_amount / distance_to_stop
-    Capped at MAX_ALLOCATION_PER_PICK and respects MAX_TOTAL_EXPOSURE.
+    When strategy has 10+ closed trades, uses Quarter Kelly formula
+    to scale position size by strategy edge. Proven strategies get
+    larger allocations; marginal ones get smaller.
 
-    Returns dollar allocation for this pick.
+    Fallback: MAX_RISK_PER_TRADE (2%) when insufficient history.
     """
     if entry_price <= 0 or stop_loss <= 0:
         return min(capital * MAX_ALLOCATION_PER_PICK, capital * (MAX_TOTAL_EXPOSURE - current_exposure / capital))
 
-    risk_amount = capital * MAX_RISK_PER_TRADE  # e.g. 2% of $10K = $200
+    # Determine risk fraction: Quarter Kelly if data available, else fixed 2%
+    risk_fraction = MAX_RISK_PER_TRADE
+    if strategy_stats and strategy_stats.get("closed_picks", 0) >= 10:
+        wr = strategy_stats.get("win_rate", 0)
+        avg_pnl = strategy_stats.get("avg_pnl_pct", 0)
+        # Estimate avg_win and avg_loss from available data
+        wins = strategy_stats.get("wins", 0)
+        losses = strategy_stats.get("losses", 0)
+        total_pnl = strategy_stats.get("total_pnl_pct", 0)
+        if wins > 0 and losses > 0 and wr > 0:
+            # Approximate avg_win from total positive PnL
+            avg_win = max(total_pnl / wins, 0.01) if total_pnl > 0 else 0.02
+            avg_loss = abs(total_pnl - avg_win * wins) / losses if losses > 0 else 0.02
+            if avg_loss <= 0:
+                avg_loss = 0.02
+            risk_fraction = _quarter_kelly_fraction(wr, avg_win, avg_loss)
+
+    risk_amount = capital * risk_fraction
 
     # Distance to stop as fraction of entry
     stop_distance = abs(entry_price - stop_loss) / entry_price
@@ -924,12 +971,21 @@ def open_new_picks(signals: list[dict], db: SQLiteStore) -> list[str]:
         # Record signal
         db.record_signal(signal)
 
-        # Compute risk-based position size
+        # Compute risk-based position size (Quarter Kelly when history available)
         entry_price = signal["entry_price"]
         stop_loss = signal.get("stop_loss", 0)
+        strat_perf = None
+        try:
+            perf_path = Path(__file__).parent / "data" / "strategy_performance.json"
+            if perf_path.exists():
+                all_perf = json.loads(perf_path.read_text())
+                strat_perf = all_perf.get(strategy)
+        except Exception:
+            pass
         allocation = compute_position_size(
             entry_price, stop_loss, category,
             STARTING_CAPITAL, current_exposure,
+            strategy_stats=strat_perf,
         )
 
         # Adjust TP for transaction costs (widen target)

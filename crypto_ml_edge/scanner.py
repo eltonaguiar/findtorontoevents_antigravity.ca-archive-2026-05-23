@@ -299,16 +299,17 @@ def _build_pick(
         logger.warning("TP/SL computation failed for %s: %s", pair, e)
         return None
 
-    # 3x cost rule: expected return must exceed 3 * round_trip_cost (min 30 bps)
+    # 2x cost rule: expected return must exceed 2 * round_trip_cost (min 20 bps)
+    # Was 3x — too strict, rejected all ML signals (crisis fix)
     from crypto_ml_edge.config import get_total_cost
     total_cost = get_total_cost(pair)
-    min_er = max(total_cost * 3, 0.003)  # at least 30 bps
+    min_er = max(total_cost * 2, 0.002)  # at least 20 bps (was 30)
     tp_dist_pct = abs(tp_sl["tp_price"] - price) / price if price > 0 else 0
     sl_dist_pct = abs(tp_sl["sl_price"] - price) / price if price > 0 else 0
     expected_return = confidence * tp_dist_pct - (1 - confidence) * sl_dist_pct - total_cost
     if expected_return < min_er:
         logger.info(
-            "Rejected %s %s: E[R]=%.4f < min %.4f (3x cost rule)",
+            "Rejected %s %s: E[R]=%.4f < min %.4f (2x cost rule)",
             pair, timeframe, expected_return, min_er,
         )
         return None

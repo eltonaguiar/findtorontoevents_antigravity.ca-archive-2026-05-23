@@ -86,8 +86,9 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
                  "binance": "NEARUSDT"},
     "TRX-USD":  {"name": "TRON",      "tier": "major", "cat": "crypto",
                  "binance": "TRXUSDT"},
-    "TON-USD":  {"name": "Toncoin",   "tier": "major", "cat": "crypto",
-                 "binance": "TONUSDT"},
+    "TON11419-USD": {"name": "Toncoin", "tier": "major", "cat": "crypto",
+                     "binance": "TONUSDT"},
+    # NOTE: "TON-USD" on yfinance is WRONG token ($0.004). Toncoin = TON11419-USD.
     "LTC-USD":  {"name": "Litecoin",  "tier": "major", "cat": "crypto",
                  "binance": "LTCUSDT"},
     "ETC-USD":  {"name": "Ethereum Classic", "tier": "major", "cat": "crypto",

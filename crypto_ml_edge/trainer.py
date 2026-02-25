@@ -144,7 +144,10 @@ _LGBM_FIXED_PARAMS = {
     "verbose": -1,
     "n_jobs": -1,
     "random_state": 42,
-    "is_unbalance": True,        # counteract label imbalance (LABL-03 note)
+    # CRISIS FIX: is_unbalance=True is not enough for 90/10 imbalance.
+    # We now compute exact scale_pos_weight dynamically in _train_fold()
+    # based on actual label distribution: (n_neg / n_pos).
+    "is_unbalance": False,       # disabled — using scale_pos_weight instead
 }
 
 
@@ -300,8 +303,24 @@ class EdgeTrainer:
             y_test_int  = y_test.dropna().astype(int)
             X_test_clean = X_test.loc[y_test.dropna().index]
 
+            # ── Dynamic class weighting (CRISIS FIX) ────────────────
+            n_pos = int(y_train_int.sum())
+            n_neg = len(y_train_int) - n_pos
+            if n_pos > 0:
+                spw = n_neg / n_pos
+            else:
+                spw = 1.0
+            logger.info(
+                "Fold %d label dist: %d neg / %d pos (%.1f%%) → scale_pos_weight=%.2f",
+                fold.fold_id, n_neg, n_pos,
+                100 * n_pos / len(y_train_int) if len(y_train_int) > 0 else 0,
+                spw,
+            )
+
             # ── 4a: Optuna tuning (inside train fold only) ────────────
             params, n_trials = self._tune_hyperparameters(X_train, y_train_int)
+            params["scale_pos_weight"] = spw  # inject dynamic class weight
+            self._current_spw = spw  # share with Optuna inner loop
             n_trials_used = max(n_trials_used, n_trials)
             if best_params is None:
                 best_params = params
@@ -513,6 +532,9 @@ class EdgeTrainer:
             "colsample_bytree": trial.suggest_float("colsample_bytree", 0.6, 1.0),
             "reg_lambda": trial.suggest_float("reg_lambda", 0.01, 10.0, log=True),
         }
+        # Carry dynamic class weight into inner CV
+        if hasattr(self, "_current_spw"):
+            params["scale_pos_weight"] = self._current_spw
         pipeline = self._create_pipeline(params)
 
         y_remapped = _remap_labels(y_train)
@@ -566,7 +588,10 @@ class EdgeTrainer:
         best_score = float("inf")
 
         for candidate in _FALLBACK_PARAM_GRID:
-            pipeline = self._create_pipeline(candidate)
+            c = {**candidate}
+            if hasattr(self, "_current_spw"):
+                c["scale_pos_weight"] = self._current_spw
+            pipeline = self._create_pipeline(c)
             scores = cross_val_score(
                 pipeline, X_train, y_remapped,
                 cv=tscv,
@@ -640,7 +665,10 @@ class EdgeTrainer:
             return pd.Series(mean_abs_shap, index=feature_names, name=f"fold_{fold_id}")
 
         except Exception as exc:
-            logger.warning("SHAP computation failed for fold %d: %s", fold_id, exc)
+            logger.warning(
+                "SHAP computation failed for fold %d: %s", fold_id, exc,
+                exc_info=True,
+            )
             return None
 
     # ── Feature pruning ───────────────────────────────────────────────────

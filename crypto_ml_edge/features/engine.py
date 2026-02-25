@@ -8,7 +8,7 @@ training pipelines and live inference; there is no separate
 Design contract
 ---------------
 * ``build_features(ohlcv_df, funding_df)`` is the ONE public function.
-* Returns a DataFrame of exactly ``len(FEATURE_NAMES)`` columns (23).
+* Returns a DataFrame of exactly ``len(FEATURE_NAMES)`` columns (24).
 * Every value at row T uses *only* data available at close of bar T.
   Where there is any doubt, the bar-T value is obtained via ``.shift(1)``
   on the raw series before computing the indicator.
@@ -18,7 +18,7 @@ Design contract
   fully-valid (NaN-free) feature row.  Callers should slice ``df[WARMUP_BARS:]``
   if they need a clean matrix without ``dropna()``.
 
-Feature budget: 10-25 per FEAT-06.  Current count: 21.
+Feature budget: 10-25 per FEAT-06.  Current count: 24.
 
 References
 ----------
@@ -28,6 +28,7 @@ FEAT-03  Volume   : vol_ratio_20, vol_momentum
 FEAT-04  Volatility: atr_14, vol_percentile_90
 FEAT-05  S/R      : sr_dist_high, sr_dist_low
          Extra    : rsi_14, bb_percentb, obv_slope
+FEAT-07  Interact : rsi_funding_interact, ret_atr_ratio, vol_sr_interact
 
 Changelog
 ---------
@@ -78,6 +79,10 @@ FEATURE_NAMES: list[str] = [
     # Extra: mean-reversion / OBV
     "bb_percentb",
     "obv_slope",
+    # Interaction features (non-linear signal combos for tree models)
+    "rsi_funding_interact",     # RSI-14 × funding_zscore: overbought + crowded funding
+    "ret_atr_ratio",            # ret_24h / atr_14: momentum normalised by volatility
+    "vol_sr_interact",          # vol_ratio_20 × sr_dist_low: volume surge near support
 ]
 
 # Longest lookback across all features.
@@ -276,7 +281,7 @@ def build_features(
     Returns
     -------
     pd.DataFrame
-        Shape ``(len(ohlcv_df), 21)``.  Columns match ``FEATURE_NAMES``
+        Shape ``(len(ohlcv_df), 24)``.  Columns match ``FEATURE_NAMES``
         exactly.  Rows within the warm-up window contain ``NaN``;
         callers should slice ``result.iloc[WARMUP_BARS:]`` or call
         ``.dropna()`` before passing to a model.
@@ -413,6 +418,14 @@ def build_features(
 
     # ── OBV slope (normalised — stationary) ────────────────────────────────
     feat["obv_slope"] = _obv_slope(c, v, slope_period=10, norm_period=20)
+
+    # ── Interaction features (non-linear combos for tree models) ─────────
+    # 1. RSI × funding z-score: detects overbought + crowded funding
+    feat["rsi_funding_interact"] = (feat["rsi_14"] / 100.0) * feat["funding_zscore"]
+    # 2. Momentum normalised by volatility: how many ATRs did price move?
+    feat["ret_atr_ratio"] = feat["ret_24h"] / (feat["atr_14"] + 1e-10)
+    # 3. Volume surge near support: high vol + close to swing low = accumulation
+    feat["vol_sr_interact"] = feat["vol_ratio_20"] * feat["sr_dist_low"]
 
     # ── Column order: follow FEATURE_NAMES exactly ─────────────────────────
     feat = feat[FEATURE_NAMES]

@@ -1828,7 +1828,7 @@ function renderSystemHealth() {
   const systems = [
     {
       name: 'Alpha Engine',
-      desc: '100 strategies, 15-min scans',
+      desc: '104 strategies (4 experimental), Quarter Kelly sizing',
       url: 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/',
       dataUrl: BASE_RAW + 'active_picks.json',
       type: 'active',
@@ -2578,6 +2578,10 @@ const JARGON = {
   'circuit breaker': 'An automatic safety system that halts or reduces trading during dangerous market conditions. Checks Fear & Greed, BTC trend, and funding rate extremes. PANIC = no new trades, WARNING = only high-confidence signals at 25% size.',
   'market health': 'A 4-level assessment of current market conditions: SAFE (trade freely), CAUTION (50% size), WARNING (25% size, >0.70 confidence only), PANIC (circuit breaker active, no new BUY trades).',
   'hybrid SL': 'Stop-loss validation that checks BOTH the current live price AND the daily candle extremes (high/low), with a 0.3% tolerance buffer. Prevents false stop-outs from spread noise while still catching real intrabar SL breaches.',
+  'Quarter Kelly': 'Position sizing based on the Kelly Criterion divided by 4. Full Kelly maximizes growth but risks 50-70% drawdowns. Quarter Kelly achieves ~50% of full Kelly growth with only 12-18% max drawdown \u2014 the research-optimal balance between returns and survival.',
+  'variance ratio': 'Lo-MacKinlay (1988) test that compares return variance across time periods. VR > 1 = momentum (trend continuation), VR < 1 = mean reversion (reversal expected). Our #1 strategy at 83% win rate.',
+  'hard kill': 'A strategy that has been permanently disabled due to catastrophic losses. Unlike "ensemble-only" (which still runs for confluence), hard-killed strategies never execute at all. Reviewed quarterly.',
+  'triple screen': 'Elder\'s (1993) method requiring signals to pass THREE filters: trend direction (slow), momentum (medium), and timing (fast). Our macd_rsi_multi_tf strategy uses RSI at 3 timeframes (6/14/21 period) plus MACD histogram turns.',
 };
 
 // Tooltip singleton

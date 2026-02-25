@@ -78,6 +78,11 @@ STRATEGY_TYPE = {
     "swing_failure_pattern": "pattern",
     "double_top_bottom_detector": "pattern",
     "spike_macd_divergence": "pattern",
+    # Wave 11 experimental strategies
+    "adaptive_vr_confluence": "momentum",
+    "macd_rsi_multi_tf": "pattern",
+    "session_range_breakout": "breakout",
+    "sentiment_fear_z_reversal": "mean_reversion",
 }
 
 
@@ -135,9 +140,16 @@ SYMBOL_STRATEGY_GOLDEN = {
 
 # Strategies that are too unreliable solo but might contribute to ensemble
 ENSEMBLE_ONLY_STRATEGIES = {
-    "double_top_bottom_detector",  # 4.8% WR solo, but useful as confluence warning
-    "smart_money_fvg",             # 0% WR solo, but FVG zones can confirm breakout entries
-    "spike_volume_explosion",      # 0% WR on TON solo, but volume spike = useful confirmation
+    # See HARD_KILL_STRATEGIES below — the worst offenders are fully killed now
+}
+
+# Strategies that are COMPLETELY DISABLED — never run, never ensemble, never anything.
+# These have proven track records of catastrophic losses that no ensemble can save.
+# Review quarterly: a strategy can be un-killed if retrained/fixed and backtested.
+HARD_KILL_STRATEGIES = {
+    "double_top_bottom_detector",  # 4.8% WR, -$17,404 across 21 trades. Kill on sight.
+    "spike_volume_explosion",      # 0% WR, -$668 across 8 trades (all TON losses)
+    "smart_money_fvg",             # 0% WR, -$369 across 5 trades
 }
 
 # Strategies that historically lose — ONLY fire if 2+ other strategies agree

@@ -3433,3 +3433,12 @@ try:
     CRYPTO_STRATEGIES.update(CYCLICAL_STRATEGIES)
 except ImportError:
     pass
+
+# Merge experimental strategies — Wave 11 (Adaptive VR Confluence, MACD-RSI Multi-TF,
+# Session Range Breakout, Sentiment Fear Z-Reversal)
+# These are parallel-test strategies designed to beat existing winners.
+try:
+    from experimental_strategies import EXPERIMENTAL_STRATEGIES
+    CRYPTO_STRATEGIES.update(EXPERIMENTAL_STRATEGIES)
+except ImportError:
+    pass
