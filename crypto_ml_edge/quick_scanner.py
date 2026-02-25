@@ -20,8 +20,6 @@ import json
 import logging
 import sys
 import time
-
-import requests
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Optional
@@ -39,31 +37,16 @@ EST = timezone(timedelta(hours=-5))
 # ─── Config ─────────────────────────────────────────────────────────────────
 CAPITAL_BASE = 10_000
 MAX_CONCURRENT_PICKS = 10
-CONFIDENCE_THRESHOLD = 0.70  # Synced with config.py ENTRY_THRESHOLD for consistency
+# Import from central config to stay in sync with ML scanner
+try:
+    from crypto_ml_edge.config import CONFIDENCE_THRESHOLD
+except ImportError:
+    CONFIDENCE_THRESHOLD = 0.70  # fallback if config not importable
 MAX_POSITION_PCT = 0.05
 MAX_HOLD_BARS = 10  # Mean reversion = 2-5 day hold, 10 bar max forces fast resolution
 
-# Falling knife protection: regime-adaptive threshold
-# Normal: 20% (original). Fear: 35%. Extreme fear: 50% (nearly disabled).
-# Mercury 2 proved extreme fear bounces = #1 edge (8/8 wins, +28.66%).
-_FALLING_KNIFE_NORMAL = 0.20
-_FALLING_KNIFE_FEAR = 0.35
-_FALLING_KNIFE_EXTREME = 0.50
-MAX_BELOW_SMA_PCT = _FALLING_KNIFE_NORMAL  # Static fallback
-
-
-def _get_dynamic_falling_knife_threshold() -> float:
-    """Dynamic threshold based on Fear & Greed regime."""
-    try:
-        resp = requests.get("https://api.alternative.me/fng/", timeout=5)
-        fng = int(resp.json()["data"][0]["value"])
-    except Exception:
-        return _FALLING_KNIFE_NORMAL
-    if fng <= 15:
-        return _FALLING_KNIFE_EXTREME
-    elif fng <= 30:
-        return _FALLING_KNIFE_FEAR
-    return _FALLING_KNIFE_NORMAL
+# Falling knife protection: reject signals where price is >20% below 200 SMA
+MAX_BELOW_SMA_PCT = 0.20
 
 # ─── Strategy imports (deferred to avoid import errors in CI) ────────────────
 
@@ -82,11 +65,6 @@ def _import_vix_spike():
     from alpha_engine.vix_spike_reversal import generate_signals
     return generate_signals
 
-def _import_fib_trend_pullback():
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from alpha_engine.fib_trend_pullback import generate_signals
-    return generate_signals
-
 
 # ─── Symbol mapping ────────────────────────────────────────────────────────
 
@@ -97,7 +75,6 @@ SYMBOL_TO_BINANCE = {
     "DOGEUSDT": "DOGEUSDT", "XRPUSDT": "XRPUSDT", "ADAUSDT": "ADAUSDT",
     "MATICUSDT": "MATICUSDT",
     "SPY": None, "QQQ": None, "IWM": None, "GLD": None, "TLT": None,
-    "SLV": None, "VDE": None, "COPX": None,
 }
 
 ASSET_CLASS = {
@@ -108,7 +85,6 @@ ASSET_CLASS = {
     "MATICUSDT": "Crypto",
     "SPY": "ETF", "QQQ": "ETF", "IWM": "ETF",
     "GLD": "ETF", "TLT": "ETF",
-    "SLV": "ETF", "VDE": "ETF", "COPX": "ETF",
 }
 
 ASSET_DESCRIPTIONS = {
@@ -117,9 +93,6 @@ ASSET_DESCRIPTIONS = {
     "QQQ": "Nasdaq 100 ETF",
     "GLD": "Gold ETF",
     "TLT": "20+ Year Treasury Bond ETF",
-    "SLV": "Silver ETF",
-    "VDE": "Vanguard Energy ETF",
-    "COPX": "Copper Miners ETF",
 }
 
 BINANCE_TRACKABLE = {v for v in SYMBOL_TO_BINANCE.values() if v is not None}
@@ -154,105 +127,6 @@ def _compute_position_size(confidence: float, capital: float) -> dict:
     return {"position_size_usd": usd, "position_size_pct": round(pct, 6)}
 
 
-# ─── Retroactive falling knife sweep ────────────────────────────────────────
-
-# Reverse map: Binance pair → yfinance ticker for price lookups
-_BINANCE_TO_YF = {
-    "BTCUSDT": "BTC-USD", "ETHUSDT": "ETH-USD", "SOLUSDT": "SOL-USD",
-    "BNBUSDT": "BNB-USD", "AVAXUSDT": "AVAX-USD", "LINKUSDT": "LINK-USD",
-    "DOGEUSDT": "DOGE-USD", "XRPUSDT": "XRP-USD", "ADAUSDT": "ADA-USD",
-    "MATICUSDT": "MATIC-USD",
-}
-
-
-def _retroactive_falling_knife_sweep(data: dict) -> int:
-    """Check active crypto picks against 200 SMA; close any in structural decline.
-
-    Returns number of picks closed.
-    """
-    try:
-        import yfinance as yf
-        import pandas as pd
-    except ImportError:
-        logger.warning("yfinance not available — skipping retroactive sweep")
-        return 0
-
-    active = data.get("picks", [])
-    if not active:
-        return 0
-
-    # Collect crypto picks that need checking
-    crypto_picks = []
-    for pick in active:
-        if pick.get("status") != "active":
-            continue
-        asset_cls = pick.get("asset_class", "")
-        if asset_cls != "Crypto":
-            continue
-        pair = pick.get("pair", "")
-        yf_sym = _BINANCE_TO_YF.get(pair) or pick.get("symbol_display", "")
-        if not yf_sym:
-            continue
-        crypto_picks.append((pick, yf_sym))
-
-    if not crypto_picks:
-        return 0
-
-    # Fetch 200 SMA for each unique symbol
-    unique_syms = list({sym for _, sym in crypto_picks})
-    sma200_map = {}
-    for sym in unique_syms:
-        try:
-            tk = yf.Ticker(sym)
-            hist = tk.history(period="1y")
-            if len(hist) >= 200:
-                sma200_map[sym] = float(hist["Close"].rolling(200).mean().iloc[-1])
-            else:
-                logger.info("Retroactive sweep: %s has only %d bars, need 200", sym, len(hist))
-        except Exception as e:
-            logger.warning("Retroactive sweep: failed to fetch %s: %s", sym, e)
-
-    # Sweep: close any pick where entry exceeds dynamic falling knife threshold
-    _dynamic_fk = _get_dynamic_falling_knife_threshold()
-    closed_count = 0
-    still_active = []
-    closed = data.get("closed_picks", [])
-
-    for pick in active:
-        pair = pick.get("pair", "")
-        yf_sym = _BINANCE_TO_YF.get(pair) or pick.get("symbol_display", "")
-        sma = sma200_map.get(yf_sym)
-
-        if sma and pick.get("asset_class") == "Crypto" and pick.get("status") == "active":
-            entry = pick.get("entry_price", 0)
-            if entry > 0:
-                pct_below = (sma - entry) / sma
-                if pct_below > _dynamic_fk:
-                    sym_display = pick.get("symbol_display", pair)
-                    logger.info(
-                        "CLOSING %s (retroactive): %.1f%% below 200 SMA ($%.0f, threshold=%.0f%%) — structural decline",
-                        sym_display, pct_below * 100, sma, _dynamic_fk * 100,
-                    )
-                    pick["status"] = "closed"
-                    pick["result"] = "rejected"
-                    pick["exit_reason"] = (
-                        f"Falling knife protection (retroactive): {sym_display} "
-                        f"{pct_below*100:.0f}% below 200 SMA (${sma:,.0f}). "
-                        f"Not a capitulation dip — structural bear market."
-                    )
-                    pick["exit_price"] = entry  # No actual trade executed
-                    pick["pnl_pct"] = 0.0  # No loss since we're rejecting before trade
-                    pick["closed_at"] = _now_utc_iso()
-                    closed.append(pick)
-                    closed_count += 1
-                    continue
-        still_active.append(pick)
-
-    data["picks"] = still_active
-    data["closed_picks"] = closed
-    return closed_count
-
-
 # ─── Normalizers ────────────────────────────────────────────────────────────
 
 def normalize_connors_signal(sig: dict) -> Optional[dict]:
@@ -263,15 +137,15 @@ def normalize_connors_signal(sig: dict) -> Optional[dict]:
     if not entry or confidence < CONFIDENCE_THRESHOLD:
         return None
 
-    # --- Falling knife protection (regime-adaptive via live F&G API) ---
-    _dynamic_fk = _get_dynamic_falling_knife_threshold()
+    # --- Falling knife protection ---
+    # Reject if price is >20% below 200 SMA (not a mean reversion dip, it's a collapse)
     sma200 = sig.get("sma200", 0)
     if sma200 and entry > 0 and sig.get("above_200sma") is False:
         pct_below = (sma200 - entry) / sma200
-        if pct_below > _dynamic_fk:
+        if pct_below > MAX_BELOW_SMA_PCT:
             logger.info(
-                "REJECTED %s: %.1f%% below 200 SMA (threshold=%.0f%%) — falling knife protection",
-                symbol, pct_below * 100, _dynamic_fk * 100,
+                "REJECTED %s: %.1f%% below 200 SMA (max %.0f%%) — falling knife protection",
+                symbol, pct_below * 100, MAX_BELOW_SMA_PCT * 100,
             )
             return None
 
@@ -442,15 +316,17 @@ def normalize_vix_signal(sig: dict) -> Optional[dict]:
     if not entry or confidence < CONFIDENCE_THRESHOLD:
         return None
 
-    # --- Falling knife protection (crypto fear signals, regime-adaptive via live F&G API) ---
-    _dynamic_fk = _get_dynamic_falling_knife_threshold()
+    # --- Falling knife protection (same as Connors RSI-2) ---
+    # Research: "F&G < 15 preceded recovery" applies to dips in bull markets,
+    # NOT structural bear markets.  If price is >20% below 200 SMA, this is
+    # a crypto winter, not a capitulation dip.  (SUPERPOWERS_STOPLOSS_ANALYSIS.md)
     sma200 = sig.get("sma200", 0)
     if sma200 and entry > 0:
         pct_below = (sma200 - entry) / sma200
-        if pct_below > _dynamic_fk:
+        if pct_below > MAX_BELOW_SMA_PCT:
             logger.info(
-                "REJECTED %s (F&G): %.1f%% below 200 SMA (threshold=%.0f%%) — structural decline",
-                symbol, pct_below * 100, _dynamic_fk * 100,
+                "REJECTED %s (F&G): %.1f%% below 200 SMA — falling knife, not capitulation dip",
+                symbol, pct_below * 100,
             )
             return None
 
@@ -514,93 +390,6 @@ def normalize_vix_signal(sig: dict) -> Optional[dict]:
             "market_regime": "extreme_fear" if sig.get("fear_greed_index", 100) < 25 else "normal",
             "strategy_indicators": indicators,
             "confidence_factors": [f"Base confidence: {confidence:.2f}", f"Signal subtype: {subtype}"],
-        },
-    }
-
-
-def normalize_fib_pullback_signal(sig: dict) -> Optional[dict]:
-    symbol = sig.get("symbol", "")
-    binance_pair = SYMBOL_TO_BINANCE.get(symbol)
-    entry = sig.get("entry_price")
-    confidence = sig.get("confidence", 0)
-    if not entry or confidence < CONFIDENCE_THRESHOLD:
-        return None
-
-    # Falling knife protection (regime-adaptive via live F&G API)
-    _dynamic_fk = _get_dynamic_falling_knife_threshold()
-    sma200 = sig.get("sma200", 0)
-    if sma200 and entry > 0:
-        pct_below = (sma200 - entry) / sma200
-        if pct_below > _dynamic_fk:
-            logger.info("REJECTED %s (Fib): %.1f%% below 200 SMA (threshold=%.0f%%)", symbol, pct_below * 100, _dynamic_fk * 100)
-            return None
-
-    tp = sig.get("take_profit", 0)
-    sl = sig.get("stop_loss", 0)
-    rr = sig.get("risk_reward", 0)
-
-    sizing = _compute_position_size(confidence, CAPITAL_BASE)
-    if sizing["position_size_usd"] <= 0:
-        return None
-
-    fib_level = sig.get("fib_level", 0)
-    divergence = sig.get("divergence", {})
-    reasons = [sig.get("reason", f"Fib {fib_level*100:.1f}% pullback signal")]
-    reasons.append(f"Trend: 50 SMA (${sig.get('sma50', 0):.2f}) > 200 SMA (${sma200:.2f})")
-    reasons.append(
-        f"RSI divergence: {divergence.get('rsi_low_1', 0):.0f}→"
-        f"{divergence.get('rsi_low_2', 0):.0f} (strength: "
-        f"+{divergence.get('divergence_strength', 0):.1f})"
-    )
-
-    indicators = {
-        "sma50": sig.get("sma50"),
-        "sma200": sma200,
-        "rsi": sig.get("rsi"),
-        "fib_level": fib_level,
-        "fib_price": sig.get("fib_price"),
-        "swing_low": sig.get("swing_low"),
-        "swing_high": sig.get("swing_high"),
-        "divergence_strength": divergence.get("divergence_strength"),
-    }
-
-    asset_cls = ASSET_CLASS.get(symbol, "Crypto")
-    asset_desc = ASSET_DESCRIPTIONS.get(symbol)
-
-    return {
-        "id": _make_pick_id("fib_trend_pullback", symbol),
-        "pair": binance_pair or symbol,
-        "symbol_display": symbol,
-        "asset_class": asset_cls,
-        "asset_description": asset_desc,
-        "timeframe": "1d",
-        "direction": "long",
-        "confidence": round(confidence, 4),
-        "tier": _assign_tier(confidence, rr),
-        "entry_price": round(entry, 8),
-        "tp_price": round(tp, 8) if tp else None,
-        "sl_price": round(sl, 8) if sl else None,
-        "position_size_usd": sizing["position_size_usd"],
-        "position_size_pct": sizing["position_size_pct"],
-        "risk_reward_ratio": rr,
-        "max_hold_bars": MAX_HOLD_BARS,
-        "signal_time": _now_utc_iso(),
-        "signal_time_est": _now_est(),
-        "source": "quick_engine",
-        "status": "active",
-        "bars_held": 0,
-        "audit": {
-            "strategy_id": "fib_trend_pullback",
-            "strategy_name": "Fibonacci Trend Pullback + RSI Divergence",
-            "reasons": reasons,
-            "academic_source": sig.get("academic_source", "Brock 1992; Osler 2000; Wilder 1978"),
-            "market_regime": "bull",
-            "strategy_indicators": indicators,
-            "confidence_factors": [
-                f"Base confidence: {confidence:.2f}",
-                f"Fib level: {fib_level*100:.1f}%",
-                f"RSI divergence strength: +{divergence.get('divergence_strength', 0):.1f}",
-            ],
         },
     }
 
@@ -688,15 +477,6 @@ def quick_scan(dry_run: bool = False) -> dict:
     logger.info("=== QUICK SCAN START === %s", scan_time_est)
 
     data = _load_picks_json()
-
-    # --- Retroactive falling knife sweep ---
-    # Close any existing active crypto picks that are in structural decline
-    # (>20% below 200 SMA). This catches picks that were opened before the
-    # falling knife filter was added to the normalizers.
-    swept = _retroactive_falling_knife_sweep(data)
-    if swept:
-        logger.info("Retroactive sweep: closed %d picks in structural decline", swept)
-
     existing_picks = data.get("picks", []) + data.get("closed_picks", [])
     new_picks = []
     strategy_counts = {}
@@ -744,20 +524,6 @@ def quick_scan(dry_run: bool = False) -> dict:
         logger.error("VIX/Fear failed: %s", e)
         errors.append(f"vix_fear: {e}")
 
-    # Strategy 4: Fibonacci Trend Pullback + RSI Divergence
-    try:
-        generate_fib = _import_fib_trend_pullback()
-        signals = generate_fib(verbose=False)
-        logger.info("Fib Trend Pullback: %d raw signals", len(signals))
-        for sig in signals:
-            pick = normalize_fib_pullback_signal(sig)
-            if pick and not _is_duplicate(pick, existing_picks + new_picks):
-                new_picks.append(pick)
-                strategy_counts["fib_trend_pullback"] = strategy_counts.get("fib_trend_pullback", 0) + 1
-    except Exception as e:
-        logger.error("Fib Trend Pullback failed: %s", e)
-        errors.append(f"fib_trend_pullback: {e}")
-
     # Sort by confidence, limit by slots
     new_picks.sort(key=lambda p: p.get("confidence", 0), reverse=True)
     current_active = len(data.get("picks", []))
@@ -769,26 +535,29 @@ def quick_scan(dry_run: bool = False) -> dict:
     # Merge
     data["picks"] = data.get("picks", []) + new_picks
     data["quick_engine"] = {
-        "strategies_active": 4 - len(errors),
+        "strategies_active": 3 - len(errors),
         "last_scan_est": scan_time_est,
         "last_scan_utc": _now_utc_iso(),
         "strategy_counts": strategy_counts,
         "errors": errors if errors else None,
     }
-    # Update model_health from trained models on disk
+    # Update model_health from trained models
     model_health = data.setdefault("model_health", {})
     model_health["last_scan"] = _now_utc_iso()
     try:
         models_dir = BASE_DIR / "models"
         if models_dir.exists():
             meta_files = list(models_dir.glob("*_meta.json"))
-            pass_count = fail_count = 0
+            pass_count = 0
+            fail_count = 0
             last_train = None
             for mf in meta_files:
                 try:
+                    import json as _json
                     with open(mf) as _mfh:
-                        meta = json.load(_mfh)
-                    if meta.get("validation", {}).get("verdict") == "PASS":
+                        meta = _json.load(_mfh)
+                    v = meta.get("validation", {})
+                    if v.get("verdict") == "PASS":
                         pass_count += 1
                     else:
                         fail_count += 1

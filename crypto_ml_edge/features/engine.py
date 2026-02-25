@@ -8,7 +8,7 @@ training pipelines and live inference; there is no separate
 Design contract
 ---------------
 * ``build_features(ohlcv_df, funding_df)`` is the ONE public function.
-* Returns a DataFrame of exactly ``len(FEATURE_NAMES)`` columns (24).
+* Returns a DataFrame of exactly ``len(FEATURE_NAMES)`` columns (16).
 * Every value at row T uses *only* data available at close of bar T.
   Where there is any doubt, the bar-T value is obtained via ``.shift(1)``
   on the raw series before computing the indicator.
@@ -18,23 +18,16 @@ Design contract
   fully-valid (NaN-free) feature row.  Callers should slice ``df[WARMUP_BARS:]``
   if they need a clean matrix without ``dropna()``.
 
-Feature budget: 10-25 per FEAT-06.  Current count: 24.
+Feature budget: 10-20 per FEAT-06.  Current count: 16.
 
 References
 ----------
-FEAT-01  Momentum : ret_1h, ret_4h, ret_24h, ret_7d, momentum_rank_30d
-FEAT-02  Funding  : funding_level, funding_zscore, funding_sign, funding_change, funding_extreme
+FEAT-01  Momentum : ret_1h, ret_4h, ret_24h, ret_7d
+FEAT-02  Funding  : funding_rate, funding_zscore, funding_momentum
 FEAT-03  Volume   : vol_ratio_20, vol_momentum
 FEAT-04  Volatility: atr_14, vol_percentile_90
 FEAT-05  S/R      : sr_dist_high, sr_dist_low
          Extra    : rsi_14, bb_percentb, obv_slope
-FEAT-07  Interact : rsi_funding_interact, ret_atr_ratio, vol_sr_interact
-
-Changelog
----------
-v2: Added momentum_rank_30d (Liu et al. 2022 JFE, live Sharpe ~2.0).
-    Expanded funding from 3 to 5 features (level, zscore, sign, change, extreme).
-    Renamed funding_rate -> funding_level, funding_momentum -> funding_change for clarity.
 """
 
 from __future__ import annotations
@@ -48,41 +41,29 @@ from typing import Optional
 # ---------------------------------------------------------------------------
 
 FEATURE_NAMES: list[str] = [
-    # FEAT-01: Momentum (log returns — additive across periods, more stationary)
+    # FEAT-01: Momentum
     "ret_1h",
     "ret_4h",
     "ret_24h",
     "ret_7d",
-    "momentum_rank_30d",
-    # FEAT-02: Funding rate (5-feature decomposition)
-    "funding_level",
+    # FEAT-02: Funding rate
+    "funding_rate",
     "funding_zscore",
-    "funding_sign",
-    "funding_change",
-    "funding_extreme",
+    "funding_momentum",
     # FEAT-03: Volume
     "vol_ratio_20",
     "vol_momentum",
     # FEAT-04: Volatility
     "atr_14",
     "vol_percentile_90",
-    # Multi-timeframe RSI (fast/medium/slow capture different reversal speeds)
-    "rsi_6",
+    # Extra oscillators (stationary, well-researched)
     "rsi_14",
-    "rsi_21",
     # FEAT-05: Support / Resistance
     "sr_dist_high",
     "sr_dist_low",
-    # Fibonacci retracement (distance to key levels — +6.89% ROI in research)
-    "fib_position",
-    "dist_fib_618",
     # Extra: mean-reversion / OBV
     "bb_percentb",
     "obv_slope",
-    # Interaction features (non-linear signal combos for tree models)
-    "rsi_funding_interact",     # RSI-14 × funding_zscore: overbought + crowded funding
-    "ret_atr_ratio",            # ret_24h / atr_14: momentum normalised by volatility
-    "vol_sr_interact",          # vol_ratio_20 × sr_dist_low: volume surge near support
 ]
 
 # Longest lookback across all features.
@@ -90,13 +71,16 @@ FEATURE_NAMES: list[str] = [
 # Callers may safely slice ``output.iloc[WARMUP_BARS:]`` for a clean matrix.
 WARMUP_BARS: int = 200
 
-# Timeframe-aware bar counts for return features.
-# On 1h data: ret_4h = 4 bars, ret_24h = 24 bars, ret_7d = 168 bars.
-# On 4h data: ret_4h = 1 bar,  ret_24h = 6 bars,  ret_7d = 42 bars.
-_TF_BAR_COUNTS = {
-    "1h": {"ret_4h": 4,  "ret_24h": 24,  "ret_7d": 168},
-    "4h": {"ret_4h": 1,  "ret_24h": 6,   "ret_7d": 42},
+# ---------------------------------------------------------------------------
+# Timeframe-aware lookback multipliers for momentum features.
+# Maps timeframe → bar counts for ret_4h, ret_24h, ret_7d.
+# ---------------------------------------------------------------------------
+_TF_MULTIPLIERS: dict[str, dict[str, int]] = {
+    "1h":  {"ret_4h": 4,  "ret_24h": 24,  "ret_7d": 168},
+    "4h":  {"ret_4h": 1,  "ret_24h": 6,   "ret_7d": 42},
+    "15m": {"ret_4h": 16, "ret_24h": 96,  "ret_7d": 672},
 }
+_TF_DEFAULT = "1h"
 
 # ---------------------------------------------------------------------------
 # Private indicator helpers
@@ -249,7 +233,6 @@ def build_features(
     ohlcv_df: pd.DataFrame,
     funding_df: Optional[pd.DataFrame] = None,
     timeframe: str = "1h",
-    universe_returns_30d: Optional[pd.DataFrame] = None,
 ) -> pd.DataFrame:
     """
     Build the canonical feature matrix for the Crypto ML Edge Engine.
@@ -268,20 +251,10 @@ def build_features(
         this function forward-fills to match the OHLCV frequency.
         If ``None``, funding features default to 0.0.
 
-    universe_returns_30d : pd.DataFrame, optional
-        Cross-sectional 30-day returns for the full asset universe.
-        Columns = asset symbols (e.g., "BTCUSDT", "ETHUSDT", ...),
-        Index = DatetimeIndex matching (or superset of) ohlcv_df.index.
-        Each cell = 30-day percentage return for that asset at that time.
-        Used to compute ``momentum_rank_30d`` (Liu et al. 2022 JFE).
-        If ``None``, momentum_rank_30d defaults to 0.5 (neutral rank).
-        The ``current_symbol`` is inferred as ``ohlcv_df.attrs.get("symbol")``
-        or defaults to the first column matching a USDT pair.
-
     Returns
     -------
     pd.DataFrame
-        Shape ``(len(ohlcv_df), 24)``.  Columns match ``FEATURE_NAMES``
+        Shape ``(len(ohlcv_df), 16)``.  Columns match ``FEATURE_NAMES``
         exactly.  Rows within the warm-up window contain ``NaN``;
         callers should slice ``result.iloc[WARMUP_BARS:]`` or call
         ``.dropna()`` before passing to a model.
@@ -309,68 +282,31 @@ def build_features(
 
     feat = pd.DataFrame(index=ohlcv_df.index)
 
-    # ── FEAT-01: Momentum (log returns — additive across periods) ──────────
-    # Log returns are more stationary than arithmetic pct_change and sum
-    # correctly across multi-bar periods (Fama-French convention).
-    # Bar counts are timeframe-aware: on 4h data, ret_4h = 1 bar, not 4.
-    tf_bars = _TF_BAR_COUNTS.get(timeframe, _TF_BAR_COUNTS["1h"])
-    feat["ret_1h"]  = np.log(c / c.shift(1))
-    feat["ret_4h"]  = np.log(c / c.shift(tf_bars["ret_4h"]))
-    feat["ret_24h"] = np.log(c / c.shift(tf_bars["ret_24h"]))
-    feat["ret_7d"]  = np.log(c / c.shift(tf_bars["ret_7d"]))
+    # ── FEAT-01: Momentum (lagged returns) ─────────────────────────────────
+    # pct_change(n) at index i = (c[i] - c[i-n]) / c[i-n]
+    # Uses only historical closes — no lookahead.
+    # Lookback periods are timeframe-aware (1h vs 4h vs 15m).
+    _mult = _TF_MULTIPLIERS.get(timeframe, _TF_MULTIPLIERS[_TF_DEFAULT])
+    feat["ret_1h"]  = c.pct_change(1)
+    feat["ret_4h"]  = c.pct_change(_mult["ret_4h"])
+    feat["ret_24h"] = c.pct_change(_mult["ret_24h"])
+    feat["ret_7d"]  = c.pct_change(_mult["ret_7d"])
 
-    # ── Cross-Sectional Momentum Rank (Liu et al. 2022 JFE, Sharpe ~2.0) ─
-    # Rank this asset's 30-day return against all other assets in the universe.
-    # Output: percentile rank [0, 1]. Top ranked = strongest momentum.
-    # When universe data is unavailable, defaults to 0.5 (neutral).
-    if universe_returns_30d is not None and not universe_returns_30d.empty:
-        # Determine which column in universe_returns_30d corresponds to this asset
-        symbol = ohlcv_df.attrs.get("symbol", None)
-        if symbol is None:
-            # Fallback: try to find a matching column
-            usdt_cols = [c_ for c_ in universe_returns_30d.columns if "USDT" in c_]
-            symbol = usdt_cols[0] if usdt_cols else universe_returns_30d.columns[0]
-
-        if symbol in universe_returns_30d.columns:
-            # Align universe data to OHLCV index
-            univ_aligned = universe_returns_30d.reindex(ohlcv_df.index, method="ffill")
-            # Cross-sectional percentile rank at each bar: rank this asset vs all others
-            # rank(pct=True, axis=1) ranks across columns (assets) at each row (time)
-            ranks = univ_aligned.rank(pct=True, axis=1)
-            feat["momentum_rank_30d"] = ranks[symbol]
-        else:
-            feat["momentum_rank_30d"] = 0.5
-    else:
-        feat["momentum_rank_30d"] = 0.5
-
-    # ── FEAT-02: Funding rate (5-feature decomposition) ────────────────────
-    # Instead of a single signal, decompose funding rate into 5 orthogonal
-    # features that capture level, regime, direction, and extremes.
+    # ── FEAT-02: Funding rate ───────────────────────────────────────────────
     if funding_df is not None:
         fr_series = _merge_funding(ohlcv_df.index, funding_df)
     else:
         fr_series = pd.Series(0.0, index=ohlcv_df.index)
 
-    # 1. funding_level — raw funding rate value (replaces old funding_rate)
-    feat["funding_level"] = fr_series
+    feat["funding_rate"] = fr_series
 
-    # 2. funding_zscore — z-score over 30-day rolling window
-    #    Widened from 20 to 30 periods for more stable regime detection.
-    fr_mean = fr_series.rolling(30, min_periods=20).mean()
-    fr_std  = fr_series.rolling(30, min_periods=20).std()
+    # Z-score over a 20-period rolling window (mean/std of past 20 rates)
+    fr_mean = fr_series.rolling(20, min_periods=20).mean()
+    fr_std  = fr_series.rolling(20, min_periods=20).std()
     feat["funding_zscore"] = (fr_series - fr_mean) / (fr_std + 1e-10)
 
-    # 3. funding_sign — binary: 1 if positive (longs pay shorts), 0 if negative
-    #    Captures the regime direction without magnitude noise.
-    feat["funding_sign"] = (fr_series > 0).astype(float)
-
-    # 4. funding_change — rate of change of funding rate (replaces old funding_momentum)
-    #    Diff over 3 observations captures directional momentum.
-    feat["funding_change"] = fr_series.diff(3)
-
-    # 5. funding_extreme — binary flag: 1 if |z-score| > 2
-    #    Marks statistically unusual funding conditions (crowded trades).
-    feat["funding_extreme"] = (feat["funding_zscore"].abs() > 2.0).astype(float)
+    # Momentum: change over the past 3 observations
+    feat["funding_momentum"] = fr_series.diff(3)
 
     # ── FEAT-03: Volume ─────────────────────────────────────────────────────
     vol_sma20 = _sma(v, 20)
@@ -388,13 +324,8 @@ def build_features(
     feat["vol_percentile_90"] = _realized_vol_percentile(c, short_window=20,
                                                           rank_window=90)
 
-    # ── Multi-timeframe RSI (captures different reversal speeds) ────────────
-    # RSI-6: fast mean reversion (early signal, noisy)
-    # RSI-14: classic trend confirmation (most researched)
-    # RSI-21: smoothed intermediate cycles (less noise, slower)
-    feat["rsi_6"]  = _rsi(c, 6)
+    # ── RSI (bounded oscillator — stationary) ──────────────────────────────
     feat["rsi_14"] = _rsi(c, 14)
-    feat["rsi_21"] = _rsi(c, 21)
 
     # ── FEAT-05: Support / Resistance ──────────────────────────────────────
     # Distance from bar T's close to the 20-bar swing high / low,
@@ -404,28 +335,11 @@ def build_features(
     feat["sr_dist_high"] = (c - swing_h) / (c + 1e-10)   # <= 0 always
     feat["sr_dist_low"]  = (c - swing_l) / (c + 1e-10)   # >= 0 always
 
-    # ── Fibonacci retracement (research: +6.89% ROI improvement) ─────────
-    # Position within Fibonacci grid [0=swing_low, 1=swing_high]
-    # Distance to 61.8% level (golden ratio — strongest institutional level)
-    fib_range = swing_h - swing_l
-    fib_range_safe = fib_range.replace(0, np.nan)
-    feat["fib_position"] = (c - swing_l) / fib_range_safe
-    fib_618 = swing_h - 0.618 * fib_range
-    feat["dist_fib_618"] = (c - fib_618) / (c + 1e-10)
-
     # ── Bollinger %B (mean-reversion signal — stationary) ──────────────────
     feat["bb_percentb"] = _bollinger_percentb(c, 20)
 
     # ── OBV slope (normalised — stationary) ────────────────────────────────
     feat["obv_slope"] = _obv_slope(c, v, slope_period=10, norm_period=20)
-
-    # ── Interaction features (non-linear combos for tree models) ─────────
-    # 1. RSI × funding z-score: detects overbought + crowded funding
-    feat["rsi_funding_interact"] = (feat["rsi_14"] / 100.0) * feat["funding_zscore"]
-    # 2. Momentum normalised by volatility: how many ATRs did price move?
-    feat["ret_atr_ratio"] = feat["ret_24h"] / (feat["atr_14"] + 1e-10)
-    # 3. Volume surge near support: high vol + close to swing low = accumulation
-    feat["vol_sr_interact"] = feat["vol_ratio_20"] * feat["sr_dist_low"]
 
     # ── Column order: follow FEATURE_NAMES exactly ─────────────────────────
     feat = feat[FEATURE_NAMES]

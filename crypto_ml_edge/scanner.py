@@ -28,15 +28,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-# Market health gate — circuit breaker for extreme conditions
-try:
-    from ml_battleground.shared.market_health import (
-        check_market_health, MarketHealth,
-    )
-    _HAS_HEALTH_GATE = True
-except ImportError:
-    _HAS_HEALTH_GATE = False
-
 import numpy as np
 import pandas as pd
 
@@ -65,6 +56,18 @@ from crypto_ml_edge.data_fetcher import (
 )
 from crypto_ml_edge.features.engine import build_features, WARMUP_BARS
 from crypto_ml_edge.risk import compute_position_size, compute_tp_sl
+
+# Market health gate — imported from ml_battleground if available
+try:
+    from ml_battleground.shared.market_health import (
+        check_market_health,
+        apply_health_gate,
+        MarketHealth,
+    )
+    _MARKET_HEALTH_AVAILABLE = True
+except ImportError:
+    _MARKET_HEALTH_AVAILABLE = False
+    MarketHealth = None
 
 logger = logging.getLogger(__name__)
 
@@ -233,8 +236,7 @@ def _run_inference(
     Run model inference on a single feature row.
 
     Returns dict with keys: direction, confidence, class_probabilities.
-    Class mapping (from trainer.py):
-        0 = short (-1), 1 = hold (0), 2 = long (+1)
+    Binary model: class 0 = no-trade, class 1 = long.
     """
     X = features_row.values.reshape(1, -1)
 
@@ -244,23 +246,23 @@ def _run_inference(
         logger.warning("Inference failed: %s", e)
         return {"direction": "hold", "confidence": 0.0, "class_probabilities": []}
 
-    # Binary long-only: proba[0] = P(no-trade), proba[1] = P(long)
-    no_trade_prob = float(proba[0])
-    long_prob = float(proba[1]) if len(proba) > 1 else 0.0
+    # Binary model: class 0 = no-trade, class 1 = long
+    hold_prob = float(proba[0])
+    long_prob = float(proba[1])
 
-    # Go long when long_prob exceeds no-trade probability
-    if long_prob > no_trade_prob:
+    if long_prob > hold_prob:
         direction = "long"
         confidence = long_prob
     else:
         direction = "hold"
-        confidence = no_trade_prob
+        confidence = hold_prob
 
     return {
         "direction": direction,
         "confidence": round(confidence, 4),
         "class_probabilities": {
-            "no_trade": round(no_trade_prob, 4),
+            "short": 0.0,
+            "hold": round(hold_prob, 4),
             "long": round(long_prob, 4),
         },
     }
@@ -297,21 +299,6 @@ def _build_pick(
         )
     except Exception as e:
         logger.warning("TP/SL computation failed for %s: %s", pair, e)
-        return None
-
-    # 2x cost rule: expected return must exceed 2 * round_trip_cost (min 20 bps)
-    # Was 3x — too strict, rejected all ML signals (crisis fix)
-    from crypto_ml_edge.config import get_total_cost
-    total_cost = get_total_cost(pair)
-    min_er = max(total_cost * 2, 0.002)  # at least 20 bps (was 30)
-    tp_dist_pct = abs(tp_sl["tp_price"] - price) / price if price > 0 else 0
-    sl_dist_pct = abs(tp_sl["sl_price"] - price) / price if price > 0 else 0
-    expected_return = confidence * tp_dist_pct - (1 - confidence) * sl_dist_pct - total_cost
-    if expected_return < min_er:
-        logger.info(
-            "Rejected %s %s: E[R]=%.4f < min %.4f (2x cost rule)",
-            pair, timeframe, expected_return, min_er,
-        )
         return None
 
     # Compute position size
@@ -429,31 +416,14 @@ def _update_performance(data: dict) -> None:
         }
         return
 
-    # Count wins/losses accurately: timeout with positive PnL = win, negative = loss
-    wins = 0
-    losses = 0
-    timeouts = 0
-    for p in closed:
-        result = p.get("result", "")
-        pnl = p.get("pnl_pct", 0.0) or 0.0
-        if result == "win" or (result == "timeout" and pnl > 0):
-            wins += 1
-        elif result == "loss" or (result == "timeout" and pnl < 0):
-            losses += 1
-        elif result == "rejected":
-            # Rejected picks (falling knife, etc.) — don't count as trades
-            pass
-        else:
-            timeouts += 1
+    wins = sum(1 for p in closed if p.get("result") == "win")
+    losses = sum(1 for p in closed if p.get("result") == "loss")
+    timeouts = sum(1 for p in closed if p.get("result") == "timeout")
     total = len(closed)
-    # Actual trades = wins + losses + timeouts (exclude rejected picks)
-    traded = wins + losses + timeouts
 
-    # Calculate returns (only for picks that actually traded)
+    # Calculate returns
     returns = []
     for p in closed:
-        if p.get("result") == "rejected" and p.get("pnl_pct", 0) == 0:
-            continue  # Skip rejected picks that never traded
         entry = p.get("entry_price", 0)
         exit_price = p.get("exit_price", 0)
         if entry > 0 and exit_price > 0:
@@ -477,14 +447,12 @@ def _update_performance(data: dict) -> None:
     else:
         sharpe = 0.0
 
-    rejected = sum(1 for p in closed if p.get("result") == "rejected")
     data["performance"] = {
-        "total_picks": traded,  # Only count actual trades, not rejected
+        "total_picks": total,
         "wins": wins,
         "losses": losses,
         "timeouts": timeouts,
-        "rejected": rejected,
-        "win_rate": round(wins / traded, 4) if traded > 0 else 0.0,
+        "win_rate": round(wins / total, 4) if total > 0 else 0.0,
         "total_return_pct": round(total_return * 100, 2),
         "sharpe_estimate": round(sharpe, 2),
     }
@@ -677,6 +645,54 @@ def track_picks(data: Optional[dict] = None) -> dict:
     return data
 
 
+# ─── Market health gate ────────────────────────────────────────────────────
+
+def _get_market_health(pairs: list[str]) -> tuple:
+    """
+    Assess market health using the ml_battleground circuit breaker.
+
+    Returns (MarketHealth enum, signals_dict) or (None, {}) if unavailable.
+    """
+    if not _MARKET_HEALTH_AVAILABLE:
+        return None, {}
+
+    import requests
+    from crypto_ml_edge.config import FEAR_GREED_URL
+
+    # 1. Fetch Fear & Greed index
+    fear_greed = 50  # neutral fallback
+    try:
+        resp = requests.get(FEAR_GREED_URL, timeout=10)
+        resp.raise_for_status()
+        fg_data = resp.json()
+        fear_greed = int(fg_data["data"][0]["value"])
+    except Exception as e:
+        logger.warning("Fear & Greed fetch failed: %s (using neutral=50)", e)
+
+    # 2. Fetch BTC 1h OHLCV for trend checks
+    btc_df = None
+    try:
+        btc_df = fetch_klines("BTCUSDT", "1h", limit=250)
+    except Exception as e:
+        logger.warning("BTC health data fetch failed: %s", e)
+
+    # 3. Fetch funding rates for top pairs
+    funding_rates = {}
+    try:
+        rates = fetch_current_funding_rates(pairs[:5])
+        if rates:
+            funding_rates = rates
+    except Exception as e:
+        logger.warning("Funding rate health check failed: %s", e)
+
+    health, signals = check_market_health(
+        fear_greed=fear_greed,
+        btc_df=btc_df,
+        funding_rates=funding_rates,
+    )
+    return health, signals
+
+
 # ─── Main scan function ────────────────────────────────────────────────────
 
 def scan(
@@ -725,32 +741,27 @@ def scan(
     data = track_picks(data)
     n_currently_active = len(data.get("picks", []))
 
-    # Step 2.5: Market health gate — skip new picks during PANIC conditions
-    market_health_status = None
-    if _HAS_HEALTH_GATE:
-        try:
-            from crypto_ml_edge.data_fetcher import fetch_fear_greed, fetch_ohlcv
-            fg_df = fetch_fear_greed(days=1)
-            fg = int(fg_df["fg_value"].iloc[-1]) if not fg_df.empty else 50
-            btc_ohlcv = fetch_ohlcv("BTCUSDT", "1h", limit=250)
-            health, health_details = check_market_health(
-                fear_greed=fg, btc_df=btc_ohlcv
+    # Step 2.5: Market health gate — circuit breaker before new inference
+    health, health_signals = _get_market_health(pairs)
+    if health is not None:
+        logger.info(
+            "Market health: %s (F&G=%s, panic=%d, warning=%d)",
+            health_signals.get("health", "unknown"),
+            health_signals.get("fear_greed", "?"),
+            health_signals.get("panic_signals", 0),
+            health_signals.get("warning_signals", 0),
+        )
+        if health == MarketHealth.PANIC:
+            logger.warning(
+                "PANIC MODE — circuit breaker active. Skipping all new inference."
             )
-            market_health_status = health.value
-            data["market_health"] = health_details
-            logger.info("Market health: %s (F&G=%d)", health.value, fg)
-
-            if health == MarketHealth.PANIC:
-                logger.warning(
-                    "MARKET HEALTH: PANIC — circuit breaker active, skipping new picks"
-                )
-                if not dry_run:
-                    _save_picks_json(data)
-                elapsed = round(time.time() - t0, 1)
-                logger.info("=== SCAN CYCLE END === %.1fs | PANIC mode", elapsed)
-                return data
-        except Exception as e:
-            logger.warning("Market health check failed (proceeding): %s", e)
+            if not dry_run:
+                _save_picks_json(data)
+            elapsed = round(time.time() - t0, 1)
+            logger.info("=== SCAN CYCLE END === %.1fs | 0 new picks (PANIC)", elapsed)
+            return data
+    else:
+        logger.debug("Market health check unavailable — proceeding without gate")
 
     # Step 3: Discover available models
     available_models = _get_available_models(pairs, timeframes)
@@ -827,6 +838,15 @@ def scan(
 
     # Step 6: Sort candidates by confidence (highest first)
     candidates.sort(key=lambda x: x["confidence"], reverse=True)
+
+    # Step 6.5: Apply health gate filter to candidates
+    if health is not None and _MARKET_HEALTH_AVAILABLE and health != MarketHealth.SAFE:
+        pre_filter = len(candidates)
+        candidates = apply_health_gate(health, candidates)
+        logger.info(
+            "Health gate (%s): %d → %d candidates after filter",
+            health.value, pre_filter, len(candidates),
+        )
 
     # Step 7: Build picks for top candidates (respecting slot limit)
     new_picks = []

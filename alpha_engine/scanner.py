@@ -32,7 +32,6 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
 
 import numpy as np
 
@@ -60,7 +59,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import (
     ALL_SYMBOLS, CRYPTO_SYMBOLS, FOREX_SYMBOLS, EQUITY_SYMBOLS,
     DATA_DIR, CATEGORY_RISK, TRAILING_STOP, TRAIL_ACTIVATE_PCT,
-    MAX_OPEN_PICKS, MAX_PICKS_PER_STRATEGY,
+    MAX_OPEN_PICKS, MAX_PICKS_PER_STRATEGY, MAX_PICKS_PER_SYMBOL,
     MAX_RISK_PER_TRADE, MAX_ALLOCATION_PER_PICK, MAX_TOTAL_EXPOSURE,
     MAX_CORRELATED_EXPOSURE, STARTING_CAPITAL,
     YF_PERIOD_DAILY, YF_INTERVAL_DAILY,
@@ -260,7 +259,7 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "crypto_fear_greed_contrarian":  ["trending", "ranging", "transitional"],
     "funding_rate_extreme":          ["trending", "ranging", "transitional"],
     "wyckoff_accumulation":          ["ranging", "transitional"],
-    "smart_money_fvg":             ["trending", "ranging", "transitional"],  # ENSEMBLE-ONLY: 0% WR solo, but FVG zones confirm breakouts
+    "smart_money_fvg":               ["trending", "ranging", "transitional"],
     "coingecko_trending_volume":     ["trending", "ranging", "transitional"],
     "ape_wisdom_social_momentum":    ["trending", "ranging", "transitional"],
     "btc_dominance_reversal":        ["trending", "ranging", "transitional"],
@@ -287,7 +286,7 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "spike_momentum_ignition":  ["trending"],
     "spike_squeeze_breakout":   ["transitional", "trending"],
     "spike_rsi_extreme":        ["ranging"],
-    "spike_volume_explosion":   ["trending"],  # ENSEMBLE-ONLY: 0% WR solo, but volume spike confirms other signals
+    "spike_volume_explosion":   ["trending"],
     "spike_macd_divergence":    ["ranging", "transitional"],
     "spike_zscore_extreme":     ["ranging"],
 
@@ -706,23 +705,13 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     if strategy_filter in ("all", "equity"):
         strategies.update(EQUITY_STRATEGIES)
 
-    # Load disabled/killed strategies
+    # Load disabled strategies from auto-tuner
     disabled = set()
-    ensemble_only = set()
-    hard_kill = set()
     try:
         from auto_tuner import get_disabled_strategies
         disabled = get_disabled_strategies()
         if disabled:
-            print(f"  Auto-tuner: {len(disabled)} strategies -> ensemble-only mode")
-    except Exception:
-        pass
-    try:
-        from confluence_engine import ENSEMBLE_ONLY_STRATEGIES, HARD_KILL_STRATEGIES
-        ensemble_only = ENSEMBLE_ONLY_STRATEGIES
-        hard_kill = HARD_KILL_STRATEGIES
-        if hard_kill:
-            print(f"  Hard-killed: {len(hard_kill)} strategies permanently disabled")
+            print(f"  Auto-tuner: {len(disabled)} strategies disabled")
     except Exception:
         pass
 
@@ -734,31 +723,9 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
         regime_counts[r] = regime_counts.get(r, 0) + 1
     print(f"  Regime detection: {regime_counts}")
 
-    # P1 FIX: ICT/SMC strategies generate false signals during panic (41% WR).
-    # Disable them when F&G < 20 (extreme fear = structural breakdown, not clean S/R).
-    ICT_SMC_PANIC_GUARD = {"swing_failure_pattern", "break_of_structure"}
-    fg_value = 50
-    try:
-        fg_data = context.get("fear_greed", {})
-        if isinstance(fg_data, dict) and "data" in fg_data:
-            fg_value = int(fg_data["data"][0].get("value", 50))
-        elif isinstance(fg_data, (int, float)):
-            fg_value = int(fg_data)
-    except (ValueError, IndexError, TypeError, KeyError):
-        pass
-
     for name, func in strategies.items():
-        if name in hard_kill:
-            # Hard-killed strategies: NEVER run, no exceptions, no ensemble
-            continue
-        if name in disabled and name not in ensemble_only:
-            # Soft-disabled strategies that aren't ensemble candidates
-            continue
-
-        # P1: Skip ICT/SMC strategies during extreme fear (F&G < 20)
-        if name in ICT_SMC_PANIC_GUARD and fg_value < 20:
-            print(f"  [{name}] SKIPPED (F&G={fg_value} < 20 — ICT/SMC disabled during panic)")
-            continue
+        if name in disabled:
+            continue  # Skip disabled strategy
 
         try:
             # Some strategies accept context (fear_greed, funding rates, etc.)
@@ -783,10 +750,58 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
 
 
 def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
-                            db: SQLiteStore) -> list[dict]:
-    """Rank signals with ML, apply confluence engine, and filter."""
+                            db: SQLiteStore,
+                            market_data: dict[str, pd.DataFrame] | None = None,
+                            ) -> list[dict]:
+    """Rank signals with ML and apply filters.
+
+    Includes falling-knife protection: blocks crypto/meme LONG signals when
+    price is >25% below the 200-day SMA (structural bear market, not a dip).
+    """
     if not signals:
         return []
+
+    # ── Falling knife filter (universal) ─────────────────────────────────
+    # Prevents opening longs in structural bear markets.
+    # Evidence: BTC/ETH/SOL longs went 1W/14L during F&G=8, BTC -34% from 200 SMA.
+    FALLING_KNIFE_THRESHOLD = 0.25  # 25% below 200-day SMA
+    FALLING_KNIFE_CATEGORIES = {"crypto", "meme"}
+    _sma_cache: dict[str, float | None] = {}
+
+    def _get_200d_sma(symbol: str) -> float | None:
+        """Get 200-day SMA from market_data if available."""
+        if symbol in _sma_cache:
+            return _sma_cache[symbol]
+        sma = None
+        if market_data and symbol in market_data:
+            df = market_data[symbol]
+            if len(df) >= 200:
+                sma = float(df["Close"].iloc[-200:].mean())
+        _sma_cache[symbol] = sma
+        return sma
+
+    pre_knife = len(signals)
+    kept = []
+    for s in signals:
+        cat = s.get("category", "stock")
+        sig_type = s.get("signal_type", "BUY")
+        if cat in FALLING_KNIFE_CATEGORIES and sig_type == "BUY":
+            sma = _get_200d_sma(s["symbol"])
+            if sma and sma > 0:
+                price = s.get("entry_price", 0)
+                pct_below = (sma - price) / sma
+                if pct_below > FALLING_KNIFE_THRESHOLD:
+                    s["_rejected"] = True
+                    s["_reject_reason"] = (
+                        f"Falling knife: {s['symbol']} {pct_below:.0%} below "
+                        f"200-day SMA (${sma:,.0f}). Structural bear, not a dip."
+                    )
+                    print(f"  [FALLING KNIFE] {s['_reject_reason']}")
+                    continue
+        kept.append(s)
+    signals = kept
+    if pre_knife > len(signals):
+        print(f"  Falling knife filter removed {pre_knife - len(signals)} signal(s)")
 
     # Count convergence: how many strategies fired on the same symbol
     symbol_counts: dict[str, int] = {}
@@ -794,32 +809,7 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
         sym = s["symbol"]
         symbol_counts[sym] = symbol_counts.get(sym, 0) + 1
 
-    # ── Step 1: Confluence scoring (BEFORE ML scoring) ──
-    # This detects synergy pairs, anti-synergy, golden zones, type diversity
-    try:
-        from confluence_engine import (
-            compute_confluence_scores, apply_confluence_to_ml_scores,
-            filter_ensemble_only_signals, get_ensemble_summary,
-        )
-        # Load strategy performance for dynamic weighting
-        strategy_perf = {}
-        try:
-            perf_path = Path(__file__).parent / "data" / "strategy_performance.json"
-            if perf_path.exists():
-                strategy_perf = json.loads(perf_path.read_text())
-        except Exception:
-            pass
-        compute_confluence_scores(signals, strategy_perf)
-        n_confluent = sum(1 for s in signals if s.get("confluence_score", 1.0) > 1.0)
-        n_suppressed = sum(1 for s in signals if s.get("confluence_score", 1.0) < 1.0)
-        if n_confluent or n_suppressed:
-            print(f"  Confluence: {n_confluent} boosted, {n_suppressed} suppressed")
-        has_confluence = True
-    except Exception as e:
-        print(f"  Confluence engine not available: {e}")
-        has_confluence = False
-
-    # ── Step 2: ML scoring ──
+    # Score each signal
     for signal in signals:
         strategy_stats = db.compute_strategy_stats(signal["strategy"])
         convergence = symbol_counts.get(signal["symbol"], 1) - 1
@@ -841,50 +831,14 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
             signal["ml_score_pre_regime"] = signal["ml_score"]
             signal["ml_score"] = round(signal["ml_score"] * 0.90, 3)
 
-    # ── Step 3: Apply confluence multipliers to ML scores ──
-    if has_confluence:
-        apply_confluence_to_ml_scores(signals)
-
     # Sort by ML score (highest first)
     signals.sort(key=lambda x: x.get("ml_score", 0), reverse=True)
 
     # Filter: minimum ML score threshold
-    MIN_ML_SCORE = 0.40
+    MIN_ML_SCORE = 0.50
     filtered = [s for s in signals if s.get("ml_score", 0) >= MIN_ML_SCORE]
 
-    # ── Step 4: Remove ensemble-only strategies that didn't make the cut ──
-    if has_confluence:
-        before = len(filtered)
-        filtered = filter_ensemble_only_signals(filtered, MIN_ML_SCORE)
-        removed = before - len(filtered)
-        if removed:
-            print(f"  Ensemble filter: removed {removed} solo ensemble-only signals")
-
     return filtered
-
-
-def _quarter_kelly_fraction(win_rate: float, avg_win: float, avg_loss: float) -> float:
-    """
-    Quarter Kelly position sizing fraction.
-
-    Full Kelly: f* = (b*p - q) / b  where b = avg_win/avg_loss, p = WR, q = 1-p
-    Quarter Kelly: f* / 4 (research-optimal: 50% growth, 12-18% max DD)
-
-    Returns fraction of capital to risk (0.005 to KELLY_CAP).
-    """
-    if avg_loss <= 0 or win_rate <= 0:
-        return MAX_RISK_PER_TRADE  # fallback to fixed 2%
-
-    b = avg_win / avg_loss  # payoff ratio
-    p = win_rate
-    q = 1.0 - p
-    full_kelly = (b * p - q) / b
-
-    if full_kelly <= 0:
-        return 0.005  # minimum 0.5% risk for losing strategies still in rotation
-
-    quarter_kelly = full_kelly / 4.0
-    return max(0.005, min(quarter_kelly, KELLY_CAP))
 
 
 def compute_position_size(
@@ -893,38 +847,19 @@ def compute_position_size(
     category: str,
     capital: float = STARTING_CAPITAL,
     current_exposure: float = 0.0,
-    strategy_stats: Optional[dict] = None,
 ) -> float:
     """
-    Risk-based position sizing with Quarter Kelly enhancement.
+    Risk-based position sizing: risk MAX_RISK_PER_TRADE per trade.
 
-    When strategy has 10+ closed trades, uses Quarter Kelly formula
-    to scale position size by strategy edge. Proven strategies get
-    larger allocations; marginal ones get smaller.
+    Position size = risk_amount / distance_to_stop
+    Capped at MAX_ALLOCATION_PER_PICK and respects MAX_TOTAL_EXPOSURE.
 
-    Fallback: MAX_RISK_PER_TRADE (2%) when insufficient history.
+    Returns dollar allocation for this pick.
     """
     if entry_price <= 0 or stop_loss <= 0:
         return min(capital * MAX_ALLOCATION_PER_PICK, capital * (MAX_TOTAL_EXPOSURE - current_exposure / capital))
 
-    # Determine risk fraction: Quarter Kelly if data available, else fixed 2%
-    risk_fraction = MAX_RISK_PER_TRADE
-    if strategy_stats and strategy_stats.get("closed_picks", 0) >= 10:
-        wr = strategy_stats.get("win_rate", 0)
-        avg_pnl = strategy_stats.get("avg_pnl_pct", 0)
-        # Estimate avg_win and avg_loss from available data
-        wins = strategy_stats.get("wins", 0)
-        losses = strategy_stats.get("losses", 0)
-        total_pnl = strategy_stats.get("total_pnl_pct", 0)
-        if wins > 0 and losses > 0 and wr > 0:
-            # Approximate avg_win from total positive PnL
-            avg_win = max(total_pnl / wins, 0.01) if total_pnl > 0 else 0.02
-            avg_loss = abs(total_pnl - avg_win * wins) / losses if losses > 0 else 0.02
-            if avg_loss <= 0:
-                avg_loss = 0.02
-            risk_fraction = _quarter_kelly_fraction(wr, avg_win, avg_loss)
-
-    risk_amount = capital * risk_fraction
+    risk_amount = capital * MAX_RISK_PER_TRADE  # e.g. 2% of $10K = $200
 
     # Distance to stop as fraction of entry
     stop_distance = abs(entry_price - stop_loss) / entry_price
@@ -980,6 +915,11 @@ def open_new_picks(signals: list[dict], db: SQLiteStore) -> list[str]:
         if signal["symbol"] in existing_symbols:
             continue
 
+        # Per-symbol limit: max N concurrent positions on same symbol (any strategy)
+        symbol_open = sum(1 for p in open_picks_all if p["symbol"] == signal["symbol"])
+        if symbol_open >= MAX_PICKS_PER_SYMBOL:
+            continue
+
         # Check correlated exposure limit
         category = signal.get("category", "stock")
         cat_exposure = sector_exposure.get(category, 0)
@@ -989,21 +929,12 @@ def open_new_picks(signals: list[dict], db: SQLiteStore) -> list[str]:
         # Record signal
         db.record_signal(signal)
 
-        # Compute risk-based position size (Quarter Kelly when history available)
+        # Compute risk-based position size
         entry_price = signal["entry_price"]
         stop_loss = signal.get("stop_loss", 0)
-        strat_perf = None
-        try:
-            perf_path = Path(__file__).parent / "data" / "strategy_performance.json"
-            if perf_path.exists():
-                all_perf = json.loads(perf_path.read_text())
-                strat_perf = all_perf.get(strategy)
-        except Exception:
-            pass
         allocation = compute_position_size(
             entry_price, stop_loss, category,
             STARTING_CAPITAL, current_exposure,
-            strategy_stats=strat_perf,
         )
 
         # Adjust TP for transaction costs (widen target)
@@ -1279,48 +1210,14 @@ def main():
     if "funding_rates" in context:
         print(f"  Funding rates: {len(context['funding_rates'])} symbols")
 
-    # Step 2.5: Market Health Gate (circuit breaker)
-    market_health_status = None
-    market_health_details = {}
-    try:
-        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ml_battleground"))
-        from shared.market_health import check_market_health, apply_health_gate, MarketHealth
-
-        fg_value = 50
-        try:
-            fg_data = context.get("fear_greed", {}).get("data", [{}])
-            fg_value = int(fg_data[0].get("value", 50)) if fg_data else 50
-        except (ValueError, TypeError, IndexError):
-            pass
-
-        # Get BTC OHLCV for trend analysis
-        btc_df = data.get("BTC-USD")
-
-        # Get funding rates
-        funding = context.get("funding_rates", {})
-
-        market_health_status, market_health_details = check_market_health(
-            fear_greed=fg_value, btc_df=btc_df, funding_rates=funding
-        )
-        health_label = market_health_status.value.upper()
-        print(f"  Market Health: {health_label} (F&G={fg_value}, "
-              f"panic_signals={market_health_details.get('panic_signals', 0)}, "
-              f"warning_signals={market_health_details.get('warning_signals', 0)})")
-
-        if market_health_status == MarketHealth.PANIC:
-            print("  *** CIRCUIT BREAKER ACTIVE *** Skipping signal generation (PANIC mode)")
-            print("  Only high-confidence SELL signals would be allowed")
-    except Exception as e:
-        print(f"  Market health gate not available: {e}")
-
     # Step 3: Check existing open picks (TP/SL/trailing)
-    print("[3/6] Checking open picks...")
+    print("[3/5] Checking open picks...")
     closed = check_open_picks(db, data)
     if closed:
         print(f"  Closed {len(closed)} pick(s)")
 
     # Step 4: Run strategies (with regime annotation - Action 3.1)
-    print(f"[4/6] Running {strategy_filter} strategies (regime-aware)...")
+    print(f"[4/5] Running {strategy_filter} strategies (regime-aware)...")
     signals = run_strategies(data, context, strategy_filter)
     print(f"  Total raw signals: {len(signals)}")
 
@@ -1331,24 +1228,9 @@ def main():
         print(f"  Regime-compatible: {compat} | Regime-mismatched: {incompat}")
 
     # Step 5: Rank with ML, apply forward gate + regime penalty, and open picks
-    print("[5/6] Ranking signals with ML (regime-penalized)...")
-    ranked = rank_and_filter_signals(signals, ranker, db)
+    print("[5/5] Ranking signals with ML (regime-penalized)...")
+    ranked = rank_and_filter_signals(signals, ranker, db, market_data=data)
     print(f"  Signals after ML filter: {len(ranked)}")
-
-    # Step 5.5: Apply market health gate to filter/resize signals
-    if market_health_status is not None and ranked:
-        try:
-            pre_gate = len(ranked)
-            ranked = apply_health_gate(market_health_status, ranked)
-            post_gate = len(ranked)
-            if pre_gate != post_gate:
-                print(f"  Health gate: {pre_gate} -> {post_gate} signals "
-                      f"({pre_gate - post_gate} filtered by {market_health_status.value})")
-            # Tag signals with health context
-            for sig in ranked:
-                sig["market_health"] = market_health_status.value
-        except Exception as e:
-            print(f"  Health gate filtering error: {e}")
 
     # Forward gate summary
     n_validated = sum(1 for s in ranked if s.get("forward_validated"))

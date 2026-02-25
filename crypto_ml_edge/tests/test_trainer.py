@@ -506,7 +506,7 @@ class TestEdgeTrainerPipeline:
             rng.normal(50.0, 1.0, (100, n_features)),
             columns=[f"f{i}" for i in range(n_features)],
         )
-        y_train = np.random.choice([0, 1, 2], size=300)
+        y_train = np.random.choice([0, 1], size=300)  # binary long-only
 
         pipeline = trainer._create_pipeline({"n_estimators": 20, "max_depth": 3})
         pipeline.fit(X_train, y_train)
@@ -571,7 +571,7 @@ class TestEdgeTrainerFallbackGrid:
             rng.normal(0, 1, (n, n_feat)),
             columns=[f"f{i}" for i in range(n_feat)],
         )
-        y_train = pd.Series(np.random.choice([-1, 0, 1], size=n))
+        y_train = pd.Series(np.random.choice([0, 1], size=n))  # binary long-only
 
         t = EdgeTrainer(pair="BTCUSDT", timeframe="1h")
 
@@ -688,7 +688,7 @@ class TestEdgeTrainerShapImportance:
             rng.normal(0, 1, (n, n_feat)),
             columns=[f"f{i}" for i in range(n_feat)],
         )
-        y = np.random.choice([0, 1, 2], size=n)
+        y = np.random.choice([0, 1], size=n)
 
         params = {"n_estimators": 30, "max_depth": 3, "learning_rate": 0.1,
                   "num_leaves": 7, "min_child_samples": 5}
@@ -715,7 +715,7 @@ class TestEdgeTrainerShapImportance:
         feature_cols = ["alpha", "beta", "gamma", "delta"]
         n = 200
         X = pd.DataFrame(rng.normal(0, 1, (n, len(feature_cols))), columns=feature_cols)
-        y = np.random.choice([0, 1, 2], size=n)
+        y = np.random.choice([0, 1], size=n)
 
         params = {"n_estimators": 30, "max_depth": 3, "learning_rate": 0.1,
                   "num_leaves": 7, "min_child_samples": 5}

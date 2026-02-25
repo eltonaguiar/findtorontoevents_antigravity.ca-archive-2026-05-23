@@ -22,11 +22,11 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 try:
-    from scipy import stats
-    from scipy.optimize import minimize_scalar
+    from scipy import stats  # type: ignore[import-unresolved]
+    from scipy.optimize import minimize_scalar  # type: ignore[import-unresolved]
 except ImportError:
-    stats = None
-    minimize_scalar = None
+    stats = None  # type: ignore[assignment]
+    minimize_scalar = None  # type: ignore[assignment]
 import warnings
 
 warnings.filterwarnings('ignore')
@@ -85,13 +85,13 @@ class ProbabilisticSharpeAnalyzer:
             return {'error': f'Need at least {self.config.MIN_OBSERVATIONS} observations'}
 
         # Annualize returns and volatility
-        mean_return = np.mean(returns)
-        volatility = np.std(returns, ddof=1)
+        mean_return = float(np.mean(returns))
+        volatility = float(np.std(returns, ddof=1))
 
         if volatility == 0:
             return {'error': 'Zero volatility - cannot calculate Sharpe ratio'}
 
-        sharpe_ratio = self._annualize_sharpe(float(mean_return), float(volatility))
+        sharpe_ratio = self._annualize_sharpe(mean_return, volatility)
 
         # Probabilistic Sharpe ratio (expected value under null hypothesis)
         prob_sharpe = self._calculate_probabilistic_sharpe(returns)
@@ -109,9 +109,9 @@ class ProbabilisticSharpeAnalyzer:
         return {
             'sharpe_ratio': sharpe_ratio,
             'probabilistic_sharpe': prob_sharpe,
-            'sharpe_ci_lower': sharpe_ci_lower,
-            'sharpe_ci_upper': sharpe_ci_upper,
-            'expected_max_sharpe': expected_max_sharpe,
+            'sharpe_ci_lower': float(sharpe_ci_lower),
+            'sharpe_ci_upper': float(sharpe_ci_upper),
+            'expected_max_sharpe': float(expected_max_sharpe),
             'sharpe_p_value': sharpe_p_value,
             'is_significant': is_significant,
             'deflated_sharpe': sharpe_ratio - expected_max_sharpe,
@@ -131,9 +131,9 @@ class ProbabilisticSharpeAnalyzer:
             return 0.0
 
         # Sharpe ratio
-        mean_ret = np.mean(returns)
-        std_ret = np.std(returns, ddof=1)
-        sr = self._annualize_sharpe(float(mean_ret), float(std_ret))
+        mean_ret = float(np.mean(returns))
+        std_ret = float(np.std(returns, ddof=1))
+        sr = self._annualize_sharpe(mean_ret, std_ret)
 
         # Probabilistic Sharpe ratio formula
         # PSR = (SR / sqrt(2/n)) * sqrt(2 * max(SR^2, 0) + 1) - SR
@@ -154,12 +154,12 @@ class ProbabilisticSharpeAnalyzer:
         for _ in range(n_boot):
             # Bootstrap sample
             boot_returns = np.random.choice(returns, size=n, replace=True)
-            mean_ret = np.mean(boot_returns)
-            std_ret = np.std(boot_returns, ddof=1)
+            mean_ret = float(np.mean(boot_returns))
+            std_ret = float(np.std(boot_returns, ddof=1))
 
             if std_ret > 0:
-                sr = self._annualize_sharpe(float(mean_ret), float(std_ret))
-                sharpe_ratios.append(float(sr))
+                sr = self._annualize_sharpe(mean_ret, std_ret)
+                sharpe_ratios.append(sr)
 
         if not sharpe_ratios:
             return 0.0, 0.0
@@ -184,14 +184,14 @@ class ProbabilisticSharpeAnalyzer:
         if n <= 1:
             return 1.0
 
-        mean_ret = np.mean(returns)
-        std_ret = np.std(returns, ddof=1)
+        mean_ret = float(np.mean(returns))
+        std_ret = float(np.std(returns, ddof=1))
 
         if std_ret == 0:
             return 1.0
 
         # t-statistic for Sharpe ratio
-        sr = self._annualize_sharpe(float(mean_ret), float(std_ret))
+        sr = self._annualize_sharpe(mean_ret, std_ret)
         se_sr = np.sqrt((1 + sr**2/2) / (n - 1))  # Standard error of Sharpe ratio
 
         t_stat = sr / se_sr
@@ -314,13 +314,13 @@ class MonteCarloStrategyValidator:
         if len(returns) <= 1:
             return 0.0
 
-        mean_ret = np.mean(returns)
-        std_ret = np.std(returns, ddof=1)
+        mean_ret = float(np.mean(returns))
+        std_ret = float(np.std(returns, ddof=1))
 
         if std_ret == 0:
             return 0.0
 
-        return float(self._annualize_sharpe(float(mean_ret), float(std_ret)))
+        return self._annualize_sharpe(mean_ret, std_ret)
 
     def _annualize_sharpe(self, mean_return: float, volatility: float) -> float:
         """Annualize Sharpe ratio"""
@@ -381,19 +381,19 @@ class MonteCarloStrategyValidator:
             'outperformance_95th_percentile': np.percentile(outperformance, 95)
         }
 
-    def _calculate_risk_metrics(self, mc_results: Dict) -> Dict[str, Any]:
+    def _calculate_risk_metrics(self, mc_results: Dict) -> Dict[str, float]:
         """Calculate risk metrics from Monte Carlo results"""
         max_drawdowns = np.array(mc_results['max_drawdowns'])
         sharpe_ratios = np.array(mc_results['sharpe_ratios'])
 
         return {
-            'expected_max_drawdown': np.mean(max_drawdowns),
-            'max_drawdown_var_95': np.percentile(max_drawdowns, 5),  # 5th percentile = 95% VaR
-            'max_drawdown_cvar_95': np.mean(max_drawdowns[max_drawdowns <= np.percentile(max_drawdowns, 5)]),
-            'sharpe_ratio_var_95': np.percentile(sharpe_ratios, 5),
-            'sharpe_ratio_cvar_95': np.mean(sharpe_ratios[sharpe_ratios <= np.percentile(sharpe_ratios, 5)]),
-            'probability_positive_sharpe': np.mean(sharpe_ratios > 0),
-            'probability_high_sharpe': np.mean(sharpe_ratios > 1.0)  # Sharpe > 1.0
+            'expected_max_drawdown': float(np.mean(max_drawdowns)),
+            'max_drawdown_var_95': float(np.percentile(max_drawdowns, 5)),  # 5th percentile = 95% VaR
+            'max_drawdown_cvar_95': float(np.mean(max_drawdowns[max_drawdowns <= np.percentile(max_drawdowns, 5)])),
+            'sharpe_ratio_var_95': float(np.percentile(sharpe_ratios, 5)),
+            'sharpe_ratio_cvar_95': float(np.mean(sharpe_ratios[sharpe_ratios <= np.percentile(sharpe_ratios, 5)])),
+            'probability_positive_sharpe': float(np.mean(sharpe_ratios > 0)),
+            'probability_high_sharpe': float(np.mean(sharpe_ratios > 1.0))  # Sharpe > 1.0
         }
 
     def _calculate_validation_confidence(self, mc_results: Dict) -> float:
@@ -411,7 +411,7 @@ class MonteCarloStrategyValidator:
                      0.4 * drawdown_confidence +
                      0.2 * stability_confidence)
 
-        return min(confidence, 1.0)  # Cap at 100%
+        return float(min(confidence, 1.0))  # Cap at 100%
 
 # ============================================================================
 # STRATEGY VALIDATION ENGINE

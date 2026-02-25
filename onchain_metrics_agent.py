@@ -55,10 +55,10 @@ class OnChainConfig:
 
     # Whale transaction thresholds (in USD)
     WHALE_THRESHOLDS: Dict[str, float] = field(default_factory=lambda: {
-        'BTC': 1000000,
-        'ETH': 500000,
-        'SOL': 100000,
-        'ADA': 50000
+        'BTC': 1000000,  # $1M
+        'ETH': 500000,   # $500K
+        'SOL': 100000,   # $100K
+        'ADA': 50000     # $50K
     })
 
     # Metrics to calculate
@@ -66,8 +66,6 @@ class OnChainConfig:
     ENABLE_EXCHANGE_FLOWS: bool = True
     ENABLE_NETWORK_METRICS: bool = True
     ENABLE_MINING_METRICS: bool = True
-
-
 
 # ============================================================================
 # DATA STRUCTURES
@@ -170,7 +168,7 @@ class GlassnodeClient:
                 'c': 'USD'
             }
 
-            if since is not None:
+            if since:
                 params['s'] = str(int(since.timestamp()))
 
             async with aiohttp.ClientSession() as session:

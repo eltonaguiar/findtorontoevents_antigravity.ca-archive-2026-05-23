@@ -155,7 +155,7 @@ def build_labels(
                 labels[i] = 1
             # else: TP touched but doesn't clear costs — 0 (timeout-equivalent)
 
-        # SL hit before TP (or only SL hit) — binary long-only: 0 = no trade
+        # SL hit before TP (or only SL hit) — no-trade for binary long-only
         elif sl_bar is not None and (tp_bar is None or sl_bar < tp_bar):
             labels[i] = 0
 

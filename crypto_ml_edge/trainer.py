@@ -30,7 +30,6 @@ import json
 import logging
 import time
 import warnings
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -59,12 +58,6 @@ except ImportError:
     _OPTUNA_AVAILABLE = False
 
 try:
-    from sklearn.calibration import CalibratedClassifierCV
-    _CALIBRATION_AVAILABLE = True
-except ImportError:
-    _CALIBRATION_AVAILABLE = False
-
-try:
     import joblib as _joblib
     _JOBLIB_AVAILABLE = True
 except ImportError:
@@ -73,6 +66,12 @@ except ImportError:
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.model_selection import cross_val_score
+
+try:
+    from sklearn.isotonic import IsotonicRegression
+    _CALIBRATION_AVAILABLE = True
+except ImportError:
+    _CALIBRATION_AVAILABLE = False
 
 from crypto_ml_edge.config import (
     MODELS_DIR,
@@ -92,6 +91,12 @@ logger = logging.getLogger(__name__)
 # the mean importance across all features. e.g. 0.1 = drop anything below
 # 10% of the average importance.
 SHAP_DROP_THRESHOLD = 0.10
+
+# Minimum class probability to take a trade.  A 3-class model often assigns
+# With binary labels (29% class 1, 71% class 0), the model assigns
+# >0.5 to class 0 on most bars.  Break-even precision for 3:2 TP/SL
+# ratio is 40%, requiring high confidence before entering.
+ENTRY_THRESHOLD = 0.70
 
 # Optuna budget (MODL-04): keep total tuning fast for CI runners.
 OPTUNA_N_TRIALS = 20
@@ -139,29 +144,48 @@ _FALLBACK_PARAM_GRID = [
 
 # Default LightGBM parameters that are always fixed (not tuned).
 _LGBM_FIXED_PARAMS = {
-    "objective": "binary",       # Binary long-only: {0=no-trade, 1=long}
+    "objective": "binary",          # binary long-only: {0=no-trade, 1=long}
     "metric": "binary_logloss",
     "verbose": -1,
     "n_jobs": -1,
     "random_state": 42,
-    # CRISIS FIX: is_unbalance=True is not enough for 90/10 imbalance.
-    # We now compute exact scale_pos_weight dynamically in _train_fold()
-    # based on actual label distribution: (n_neg / n_pos).
-    "is_unbalance": False,       # disabled — using scale_pos_weight instead
+    "is_unbalance": True,           # counteract label imbalance (LABL-03 note)
 }
 
 
 # ─── Label remapping helpers ──────────────────────────────────────────────────
-# Binary long-only: labels are already {0, 1}. Remap is identity.
+# Binary long-only: labeler produces {0, 1}. No remapping needed.
 
 def _remap_labels(y: pd.Series) -> np.ndarray:
-    """Binary long-only: labels are already {0, 1}. Identity remap."""
+    """Binary labels {0, 1} — identity (no remapping needed)."""
     return y.astype(int).values
 
 
 def _unmap_labels(y_pred: np.ndarray) -> np.ndarray:
-    """Binary long-only: predictions are already {0, 1}. Identity unmap."""
+    """Binary predictions {0, 1} — identity."""
     return y_pred.astype(int)
+
+
+# ─── Calibration wrapper ─────────────────────────────────────────────────────
+
+class _CalibratedWrapper:
+    """Wraps a fitted classifier with an isotonic calibration mapping."""
+
+    def __init__(self, base_clf, isotonic_reg):
+        self.base_clf = base_clf
+        self.isotonic_reg = isotonic_reg
+        # Forward sklearn-required attributes
+        self.classes_ = base_clf.classes_
+
+    def predict_proba(self, X):
+        raw = self.base_clf.predict_proba(X)
+        cal_pos = self.isotonic_reg.transform(raw[:, 1])
+        cal_neg = 1.0 - cal_pos
+        return np.column_stack([cal_neg, cal_pos])
+
+    def predict(self, X):
+        proba = self.predict_proba(X)
+        return self.classes_[np.argmax(proba, axis=1)]
 
 
 # ─── Main trainer class ───────────────────────────────────────────────────────
@@ -303,24 +327,8 @@ class EdgeTrainer:
             y_test_int  = y_test.dropna().astype(int)
             X_test_clean = X_test.loc[y_test.dropna().index]
 
-            # ── Dynamic class weighting (CRISIS FIX) ────────────────
-            n_pos = int(y_train_int.sum())
-            n_neg = len(y_train_int) - n_pos
-            if n_pos > 0:
-                spw = n_neg / n_pos
-            else:
-                spw = 1.0
-            logger.info(
-                "Fold %d label dist: %d neg / %d pos (%.1f%%) → scale_pos_weight=%.2f",
-                fold.fold_id, n_neg, n_pos,
-                100 * n_pos / len(y_train_int) if len(y_train_int) > 0 else 0,
-                spw,
-            )
-
             # ── 4a: Optuna tuning (inside train fold only) ────────────
             params, n_trials = self._tune_hyperparameters(X_train, y_train_int)
-            params["scale_pos_weight"] = spw  # inject dynamic class weight
-            self._current_spw = spw  # share with Optuna inner loop
             n_trials_used = max(n_trials_used, n_trials)
             if best_params is None:
                 best_params = params
@@ -333,14 +341,14 @@ class EdgeTrainer:
             proba = pipeline.predict_proba(X_test_clean)
             # Binary: class 0 = no-trade, class 1 = long
             long_prob  = proba[:, 1]
-            short_prob = np.zeros_like(long_prob)  # no shorts in binary mode
+            short_prob = np.zeros_like(long_prob)  # no shorts in binary model
 
-            # Go long when long_prob > threshold, else hold.
-            fold_returns = self._compute_fold_returns(
+            # Take positions only when confidence exceeds ENTRY_THRESHOLD.
+            fold_returns, fold_trades = self._compute_fold_returns(
                 X_test_clean, y_test_int, long_prob, short_prob
             )
             oos_returns.extend(fold_returns)
-            trades_count += int((np.abs(fold_returns) > 0).sum())
+            trades_count += fold_trades
 
             # ── 4d: SHAP importance ───────────────────────────────────
             shap_imp = self._compute_shap_importance(
@@ -389,6 +397,16 @@ class EdgeTrainer:
                 _remap_labels(y_full.iloc[cutoff:].dropna().astype(int)),
             )
 
+            # Calibrate probabilities using held-out early data
+            cal_size = max(50, int(0.1 * cutoff))
+            if cutoff >= 30:
+                X_cal = X_pruned.iloc[:cal_size]
+                y_cal = y_full.iloc[:cal_size].dropna().astype(int)
+                if len(y_cal) >= 30:
+                    final_pipeline = self._calibrate_model(
+                        final_pipeline, X_cal, y_cal
+                    )
+
             # Recompute SHAP on the pruned final model
             imp = self._compute_shap_importance(
                 final_pipeline,
@@ -408,33 +426,15 @@ class EdgeTrainer:
                 _remap_labels(y_full.iloc[cutoff:].dropna().astype(int)),
             )
 
-        # ── Step 5.5: Probability calibration (isotonic) ───────────────
-        # LightGBM raw probabilities cluster near 0.3-0.5. Isotonic
-        # calibration spreads them for better threshold filtering.
-        if _CALIBRATION_AVAILABLE:
-            try:
-                X_final = X_pruned if (selected_features and selected_features != list(X_full.columns)) else X_full
-                # Hold out first 10% as calibration set (already excluded from training)
-                cal_size = max(50, int(0.1 * len(X_final)))
-                X_cal = X_final.iloc[:cal_size]
-                y_cal = _remap_labels(y_full.iloc[:cal_size].dropna().astype(int))
-                if len(X_cal) >= 30 and len(np.unique(y_cal)) > 1:
-                    # sklearn >=1.8 removed cv="prefit"; use 2-fold on cal set
-                    try:
-                        calibrated = CalibratedClassifierCV(
-                            final_pipeline, method="isotonic", cv="prefit"
-                        )
-                        calibrated.fit(X_cal, y_cal)
-                    except (TypeError, ValueError):
-                        # Fallback for sklearn >=1.8
-                        calibrated = CalibratedClassifierCV(
-                            final_pipeline, method="isotonic", cv=2
-                        )
-                        calibrated.fit(X_cal, y_cal)
-                    final_pipeline = calibrated
-                    logger.info("Isotonic probability calibration applied")
-            except Exception as e:
-                logger.warning("Calibration failed (using uncalibrated): %s", e)
+            # Calibrate probabilities using held-out early data
+            cal_size = max(50, int(0.1 * cutoff))
+            if cutoff >= 30:
+                X_cal = X_full.iloc[:cal_size]
+                y_cal = y_full.iloc[:cal_size].dropna().astype(int)
+                if len(y_cal) >= 30:
+                    final_pipeline = self._calibrate_model(
+                        final_pipeline, X_cal, y_cal
+                    )
 
         # ── Step 6: DSR gate ────────────────────────────────────────────
         oos_array = np.asarray(oos_returns, dtype=float)
@@ -513,6 +513,48 @@ class EdgeTrainer:
             ("clf", clf),
         ])
 
+    # ── Probability calibration ─────────────────────────────────────────
+
+    @staticmethod
+    def _calibrate_model(pipeline: Pipeline, X_cal: pd.DataFrame, y_cal: pd.Series) -> Pipeline:
+        """
+        Apply isotonic probability calibration to the fitted pipeline.
+
+        Gets raw probabilities from the fitted model, fits an IsotonicRegression
+        mapping, and wraps the classifier so predict_proba() returns calibrated
+        probabilities.
+        """
+        if not _CALIBRATION_AVAILABLE:
+            logger.debug("Calibration unavailable (sklearn import failed)")
+            return pipeline
+
+        try:
+            clf = pipeline.named_steps["clf"]
+            scaler = pipeline.named_steps["scaler"]
+
+            # Get raw probabilities on calibration set
+            X_cal_scaled = scaler.transform(X_cal)
+            raw_proba = clf.predict_proba(X_cal_scaled)[:, 1]
+
+            # Fit isotonic regression: raw_prob → calibrated_prob
+            ir = IsotonicRegression(out_of_bounds="clip")
+            ir.fit(raw_proba, y_cal.values.astype(float))
+
+            # Wrap the classifier to apply calibration at inference
+            calibrated_clf = _CalibratedWrapper(clf, ir)
+
+            # Rebuild pipeline with calibrated classifier
+            cal_pipeline = Pipeline([
+                ("scaler", scaler),
+                ("clf", calibrated_clf),
+            ])
+            logger.info("Probability calibration applied (isotonic)")
+            return cal_pipeline
+
+        except Exception as exc:
+            logger.warning("Calibration failed: %s — using uncalibrated model", exc)
+            return pipeline
+
     # ── Hyperparameter tuning (MODL-01) ──────────────────────────────────
 
     def _optuna_objective(
@@ -540,9 +582,6 @@ class EdgeTrainer:
             "colsample_bytree": trial.suggest_float("colsample_bytree", 0.6, 1.0),
             "reg_lambda": trial.suggest_float("reg_lambda", 0.01, 10.0, log=True),
         }
-        # Carry dynamic class weight into inner CV
-        if hasattr(self, "_current_spw"):
-            params["scale_pos_weight"] = self._current_spw
         pipeline = self._create_pipeline(params)
 
         y_remapped = _remap_labels(y_train)
@@ -596,10 +635,7 @@ class EdgeTrainer:
         best_score = float("inf")
 
         for candidate in _FALLBACK_PARAM_GRID:
-            c = {**candidate}
-            if hasattr(self, "_current_spw"):
-                c["scale_pos_weight"] = self._current_spw
-            pipeline = self._create_pipeline(c)
+            pipeline = self._create_pipeline(candidate)
             scores = cross_val_score(
                 pipeline, X_train, y_remapped,
                 cv=tscv,
@@ -657,26 +693,30 @@ class EdgeTrainer:
                 X_scaled_sample = X_scaled
 
             explainer = shap.TreeExplainer(clf)
-            # For multiclass, shap_values is a list of arrays (one per class).
             shap_values = explainer.shap_values(X_scaled_sample)
 
+            # Handle both SHAP API formats:
+            #   Old (<0.50): list of 2D arrays, one per class
+            #   New (>=0.50): single 3D ndarray (samples, features, classes)
             if isinstance(shap_values, list):
-                # Average |SHAP| across all classes.
+                # Old format: list of (n_samples, n_features) arrays
                 mean_abs_shap = np.mean(
                     [np.abs(sv).mean(axis=0) for sv in shap_values],
                     axis=0,
                 )
+            elif shap_values.ndim == 3:
+                # New format: (n_samples, n_features, n_classes) ndarray
+                # Average absolute SHAP across samples, then across classes
+                mean_abs_shap = np.abs(shap_values).mean(axis=0).mean(axis=1)
             else:
+                # 2D format (binary or single-output)
                 mean_abs_shap = np.abs(shap_values).mean(axis=0)
 
             feature_names = X.columns.tolist()
             return pd.Series(mean_abs_shap, index=feature_names, name=f"fold_{fold_id}")
 
         except Exception as exc:
-            logger.warning(
-                "SHAP computation failed for fold %d: %s", fold_id, exc,
-                exc_info=True,
-            )
+            logger.warning("SHAP computation failed for fold %d: %s", fold_id, exc)
             return None
 
     # ── Feature pruning ───────────────────────────────────────────────────
@@ -724,8 +764,8 @@ class EdgeTrainer:
         y_test: pd.Series,
         long_prob: np.ndarray,
         short_prob: np.ndarray,
-        entry_threshold: float = 0.5,
-    ) -> np.ndarray:
+        entry_threshold: float = ENTRY_THRESHOLD,
+    ) -> tuple[np.ndarray, int]:
         """
         Compute simplified per-bar OOS returns for DSR calculation.
 
@@ -738,6 +778,10 @@ class EdgeTrainer:
         This is a simplified proxy — the labeler's triple-barrier labels
         already encode whether the trade would have been profitable (+1/-1/0).
 
+        Trade counting: only counts NEW entries (signal changes from 0 → ±1
+        or from +1 → -1), not every bar spent in a position.  This gives a
+        realistic trades_per_year estimate for the cost model.
+
         Parameters
         ----------
         X_test:          Test-fold features (not used directly; needed for length).
@@ -748,18 +792,32 @@ class EdgeTrainer:
 
         Returns
         -------
-        Array of per-bar returns (decimal; 0 for no-trade bars).
+        (returns_array, n_new_trades)
+            returns_array: per-bar returns (decimal; 0 for no-trade bars)
+            n_new_trades:  count of new trade entries (position changes)
         """
+        # Binary long-only: only take long positions when confidence exceeds threshold
         signals = np.zeros(len(long_prob))
-        signals[long_prob  > entry_threshold] =  1.0
-        # Binary long-only: no short signals
+        signals[long_prob > entry_threshold] = 1.0
+
+        # Count NEW entries only: when signal changes from 0→1.
+        signal_diff = np.diff(signals, prepend=0.0)
+        n_new_trades = int(np.sum(signal_diff > 0))  # only 0→1 transitions
+        n_new_trades = max(n_new_trades, 0)
 
         y_arr = y_test.values.astype(float)
-        # Return = signal * label. Label +1 means price hit TP (profitable long).
-        # Label -1 means price hit SL (loss if long, gain if short).
-        # Scale: treat each correct/wrong trade as ±1% return (normalised proxy).
-        returns = signals * y_arr * 0.01
-        return returns
+        # Return proxy using actual TP/SL ratio from config.
+        # TP hit (label=1): gain tp_mult * ATR → proxy +tp_mult * 0.01
+        # SL/timeout (label=0): lose sl_mult * ATR → proxy -sl_mult * 0.01
+        # This correctly reflects the asymmetric payoff (e.g. 3:2 for 1h).
+        tp_mult = TPSL_CONFIG[self.timeframe]["tp_atr_mult"]
+        sl_mult = TPSL_CONFIG[self.timeframe]["sl_atr_mult"]
+        returns = np.where(
+            signals > 0,
+            np.where(y_arr == 1, tp_mult * 0.01, -sl_mult * 0.01),
+            0.0,
+        )
+        return returns, n_new_trades
 
     # ── Alignment helper ───────────────────────────────────────────────────
 
@@ -838,7 +896,6 @@ class EdgeTrainer:
         sidecar = {
             "pair": self.pair,
             "timeframe": self.timeframe,
-            "trained_at": datetime.now(timezone.utc).isoformat(),
             "feature_names": self.feature_names_,
             "n_features": len(self.feature_names_),
             "n_trials_used": n_trials_used,

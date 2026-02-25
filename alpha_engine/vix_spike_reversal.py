@@ -314,6 +314,9 @@ def generate_signals(verbose: bool = True) -> list[dict]:
                         # 200-day SMA for falling knife protection
                         crypto_sma200 = float(sma(cdf["Close"], 200).iloc[-1]) if len(cdf) >= 200 else 0
 
+                        # 200-day SMA for falling knife protection
+                        crypto_sma200 = float(sma(cdf["Close"], 200).iloc[-1]) if len(cdf) >= 200 else 0
+
                         crypto_sig = {
                             "symbol": sym,
                             "name": name,

@@ -135,7 +135,7 @@ jobs:
           except: pass
 
           active = [p for p in picks_data.get('picks', []) if p.get('status') == 'ACTIVE']
-          
+
           if not active:
               print('No active picks to notify')
               exit(0)
@@ -148,11 +148,11 @@ jobs:
                   'value': f\"Entry: \${p.get('entry_price',0):.6f}\nTP1: \${p.get('tp1_price',0):.6f} (+5%)\nSL: \${p.get('sl_price',0):.6f} (-5%)\nSignals: {sig}\",
                   'inline': False
               })
-          
+
           from datetime import datetime, timezone
           now = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
           source = '${{ github.event.inputs.refresh_source || 'scheduled' }}'
-          
+
           payload = {
               'content': 'Captain Hook: **CLAUDE CODE - REVERSE ENGINEERED DAILY TOP GAINERS STRAT -->**',
               'embeds': [{
@@ -163,10 +163,74 @@ jobs:
                   'footer': {'text': 'CLAUDE CODE ML v2.0 | !refresh for on-demand | Dashboard ↑ | Not financial advice'},
               }]
           }
-          
+
           r = requests.post(webhook, json=payload, timeout=10)
           print(f'Discord: {r.status_code}')
           "
+
+      - name: "Step 8: Send FreshPicks for new active picks"
+        if: ${{ github.event.inputs.mode != 'dashboard-only' }}
+        env:
+          DISCORD_WEBHOOK_FRESHPICKS: ${{ secrets.DISCORD_WEBHOOK_FRESHPICKS }}
+        run: |
+          if [ -n "$DISCORD_WEBHOOK_FRESHPICKS" ]; then
+            python3 -c "
+          import json, os, sys
+          sys.path.insert(0, '.')
+          from cross_aggregation.freshpicks_notify import send_fresh_pick
+
+          # Load active picks
+          picks_data = {}
+          try:
+              with open('claude_gainer_ml/tracker/claude_live_picks.json') as f:
+                  picks_data = json.load(f)
+          except:
+              print('No picks file found')
+              exit(0)
+
+          active = [p for p in picks_data.get('picks', []) if p.get('status') == 'ACTIVE']
+          if not active:
+              print('No active picks for FreshPicks')
+              exit(0)
+
+          # Track previously sent to avoid duplicates
+          sent_path = 'claude_gainer_ml/tracker/freshpicks_sent.json'
+          sent_syms = set()
+          if os.path.exists(sent_path):
+              try:
+                  sent_syms = set(json.load(open(sent_path)))
+              except: pass
+
+          new_picks = [p for p in active if p.get('symbol','') not in sent_syms]
+          if not new_picks:
+              print(f'All {len(active)} picks already sent to FreshPicks')
+              exit(0)
+
+          dashboard = 'https://findtorontoevents.ca/updates/antigravity-ml-gainer.html'
+          sent = 0
+          for p in new_picks:
+              sigs = ', '.join(p.get('signals', ['ML'])[:3])
+              fp = {
+                  'symbol': p.get('symbol', ''),
+                  'direction': 'LONG',
+                  'entry_price': p.get('entry_price', 0),
+                  'tp_price': p.get('tp1_price', 0),
+                  'sl_price': p.get('sl_price', 0),
+                  'confidence': p.get('pump_probability', 0),
+                  'strategy': f\"Gainer ML ({p.get('confidence','?')})\",
+                  'reason': f'Signals: {sigs}',
+              }
+              if send_fresh_pick('Claude Gainer ML', fp, dashboard):
+                  sent += 1
+
+          # Save sent symbols
+          all_sent = list(sent_syms | {p.get('symbol','') for p in new_picks})
+          json.dump(all_sent, open(sent_path, 'w'))
+          print(f'Sent {sent}/{len(new_picks)} new gainer picks to #fresh-picks')
+          " || echo "FreshPicks notification failed (non-fatal)"
+          else
+            echo "No DISCORD_WEBHOOK_FRESHPICKS set, skipping"
+          fi
 
   # Weekly retrain job
   weekly-retrain:
