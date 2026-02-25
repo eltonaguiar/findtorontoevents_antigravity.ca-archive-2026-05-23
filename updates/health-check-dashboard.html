@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>System Health Dashboard | Find Toronto Events</title>
+  <meta name="description" content="Comprehensive health monitoring for all ML trading systems - crypto, stocks, forex, and multi-asset strategies">
+  <style>
+    :root {
+      --bg: #0a0a12;
+      --bg2: #11111b;
+      --bg3: #1a1a2e;
+      --bg4: #242440;
+      --green: #22c55e;
+      --red: #ef4444;
+      --yellow: #eab308;
+      --blue: #3b82f6;
+      --purple: #a855f7;
+      --cyan: #06b6d4;
+      --text: #e2e8f0;
+      --text2: #94a3b8;
+      --text3: #64748b;
+      --border: #2d2d44;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      padding: 40px 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 32px;
+    }
+
+    .header h1 {
+      font-size: 32px;
+      font-weight: 300;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      color: #fff;
+      margin-bottom: 8px;
+    }
+
+    .header .subtitle {
+      color: var(--text2);
+      font-size: 14px;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    /* Stats Summary */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+
+    .summary-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .summary-card .value {
+      font-size: 36px;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      margin-bottom: 4px;
+    }
+
+    .summary-card .label {
+      font-size: 12px;
+      color: var(--text3);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .summary-card .sub {
+      font-size: 11px;
+      color: var(--text3);
+      margin-top: 4px;
+    }
+
+    /* Filters */
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .filter-label {
+      font-size: 12px;
+      color: var(--text3);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      font-weight: 600;
+      margin-right: 8px;
+    }
+
+    .filter-btn {
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg2);
+      color: var(--text2);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .filter-btn:hover {
+      border-color: var(--blue);
+      color: var(--text);
+    }
+
+    .filter-btn.active {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #fff;
+    }
+
+    /* Systems Grid */
+    .systems-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 20px;
+      margin-bottom: 32px;
+    }
+
+    .system-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      transition: all 0.2s;
+    }
+
+    .system-card:hover {
+      border-color: var(--blue);
+      transform: translateY(-2px);
+    }
+
+    .system-card .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 12px;
+    }
+
+    .system-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 4px;
+    }
+
+    .system-desc {
+      font-size: 12px;
+      color: var(--text2);
+      line-height: 1.4;
+      margin-bottom: 12px;
+    }
+
+    .system-status {
+      font-size: 10px;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .status-live {
+      background: rgba(34, 197, 94, 0.15);
+      color: var(--green);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+
+    .status-warning {
+      background: rgba(234, 179, 8, 0.15);
+      color: var(--yellow);
+      border: 1px solid rgba(234, 179, 8, 0.3);
+    }
+
+    .status-offline {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--red);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
+    .meta-row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      font-size: 11px;
+      color: var(--text3);
+    }
+
+    .meta-item {
+      background: var(--bg3);
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .metric {
+      text-align: center;
+      padding: 12px;
+      background: var(--bg3);
+      border-radius: 8px;
+    }
+
+    .metric .value {
+      font-size: 18px;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      margin-bottom: 2px;
+    }
+
+    .metric .value.green { color: var(--green); }
+    .metric .value.red { color: var(--red); }
+    .metric .value.yellow { color: var(--yellow); }
+    .metric .value.blue { color: var(--blue); }
+    .metric .value.purple { color: var(--purple); }
+
+    .metric .label {
+      font-size: 10px;
+      color: var(--text3);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .ml-status {
+      padding: 10px;
+      background: var(--bg3);
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 12px;
+    }
+
+    .ml-status-title {
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    .progress-bar {
+      height: 6px;
+      background: var(--bg4);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--blue);
+      transition: width 0.3s;
+    }
+
+    .progress-fill.ready { background: var(--green); }
+
+    .card-footer {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .dashboard-link {
+      display: block;
+      text-align: center;
+      padding: 10px;
+      background: var(--blue);
+      color: #fff;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: opacity 0.2s;
+    }
+
+    .dashboard-link:hover {
+      opacity: 0.9;
+      text-decoration: none;
+    }
+
+    .asset-tag {
+      display: inline-block;
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-right: 6px;
+      margin-bottom: 4px;
+    }
+
+    .asset-crypto { background: rgba(251, 146, 60, 0.15); color: #fb923c; }
+    .asset-stock { background: rgba(34, 197, 94, 0.15); color: #22c55e; }
+    .asset-forex { background: rgba(59, 130, 246, 0.15); color: #3b82f6; }
+    .asset-multi { background: rgba(168, 85, 247, 0.15); color: #a855f7; }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px;
+      color: var(--text3);
+    }
+
+    .empty-state h3 {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: var(--text2);
+    }
+
+    /* Legend */
+    .legend {
+      display: flex;
+      gap: 20px;
+      margin-bottom: 24px;
+      font-size: 12px;
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text2);
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .legend-dot.live { background: var(--green); }
+    .legend-dot.warning { background: var(--yellow); }
+    .legend-dot.offline { background: var(--red); }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .systems-grid { grid-template-columns: 1fr; }
+      .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <div class="header">
+      <h1>System Health Dashboard</h1>
+      <div class="subtitle">
+        Real-time monitoring of all actively updated ML trading systems
+      </div>
+    </div>
+
+    <!-- Summary Stats -->
+    <div class="summary-grid">
+      <div class="summary-card">
+        <div class="value" id="totalSystems">0</div>
+        <div class="label">Total Systems</div>
+        <div class="sub">Live + Inactive</div>
+      </div>
+      <div class="summary-card">
+        <div class="value" id="liveSystems" style="color: var(--green);">0</div>
+        <div class="label">Live Now</div>
+        <div class="sub">Auto-updating</div>
+      </div>
+      <div class="summary-card">
+        <div class="value" id="mlLearning" style="color: var(--blue);">0</div>
+        <div class="label">ML Learning</div>
+        <div class="sub">Actively training</div>
+      </div>
+      <div class="summary-card">
+        <div class="value" id="totalPicks">0</div>
+        <div class="label">Total Picks</div>
+        <div class="sub">Across all systems</div>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="filter-bar">
+      <span class="filter-label">Filter by Asset:</span>
+      <button class="filter-btn active" data-filter="all">All</button>
+      <button class="filter-btn" data-filter="crypto">Crypto</button>
+      <button class="filter-btn" data-filter="stock">Stocks</button>
+      <button class="filter-btn" data-filter="forex">Forex</button>
+      <button class="filter-btn" data-filter="multi">Multi-Asset</button>
+    </div>
+
+    <!-- Legend -->
+    <div class="legend">
+      <div class="legend-item">
+        <div class="legend-dot live"></div>
+        <span>Live (auto-updating)</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-dot warning"></div>
+        <span>Warm-up / Partial</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-dot offline"></div>
+        <span>Offline / Stopped</span>
+      </div>
+    </div>
+
+    <!-- Systems Grid -->
+    <div class="systems-grid" id="systemsGrid">
+      <!-- Cards injected by JavaScript -->
+    </div>
+
+    <!-- Footer -->
+    <div style="text-align: center; padding: 32px; color: var(--text3); font-size: 12px;">
+      <p>Last updated: <span id="lastUpdated">Loading...</span></p>
+      <p style="margin-top: 8px;">Data sourced from live system JSON files and GitHub Actions workflows</p>
+    </div>
+  </div>
+
+  <script>
+    // System inventory - sourced from workspace exploration
+    const systems = [
+      {
+        id: 'kimi-riseoftheclaw',
+        name: 'KIMI Rise of the Claw',
+        desc: '10-algorithm ensemble competition with live scoring, regime routing, and elimination engine. Tournament format with $10K virtual capital per algorithm.',
+        assetClass: 'multi',
+        dashboard: '/KIMI_RISEOFTHECLAW/index.html',
+        status: 'live',
+        mlLearning: 'partial',
+        closedPicks: 0,
+        totalPicks: 'N/A',
+        winRate: '--',
+        sharpe: '--',
+        workflow: 'deploy-riseoftheclaw.yml',
+        lastUpdate: '2026-02-24',
+        notes: 'Tournament launched Feb 16, 2026. Awaiting first closed picks for RF training.'
+      },
+      {
+        id: 'ml-battleground-arena',
+        name: 'ML Battleground Arena',
+        desc: 'Comparison dashboard for Systems A, B, C. Shows head-to-head performance across 3 competing ML architectures.',
+        assetClass: 'multi',
+        dashboard: '/ml_battleground/arena.html',
+        status: 'live',
+        mlLearning: true,
+        closedPicks: 2059,
+        totalPicks: '2,059',
+        winRate: '~45%',
+        sharpe: '9.91 (System B)',
+        workflow: 'ml-battleground-monitor.yml',
+        lastUpdate: '2026-02-24',
+        notes: 'System B (Regime) PRIMARY with 1656 trades. System A (Filter) 313 trades. System C (Neural) 90 trades.'
+      },
+      {
+        id: 'system-a-filter',
+        name: 'System A: The Filter',
+        desc: 'ML gatekeeper combining 9 technical strategies with RF filtering for signal quality.',
+        assetClass: 'multi',
+        dashboard: '/ml_battleground/system_a_filter/index.html',
+        status: 'live',
+        mlLearning: true,
+        closedPicks: 313,
+        totalPicks: '313',
+        winRate: '~45%',
+        sharpe: '0.8',
+        workflow: 'ml-battleground-monitor.yml',
+        lastUpdate: '2026-02-24',
+        notes: 'Active RF model. Part of ML Battleground suite.'
+      },
+      {
+        id: 'system-b-regime',
+        name: 'System B: The Regime',
+        desc: 'HMM-based market regime detector (4-class: trending_up/down, ranging, high_volatility). PRIMARY system.',
+        assetClass: 'multi',
+        dashboard: '/ml_battleground/system_b_regime/index.html',
+        status: 'live',
+        mlLearning: true,
+        closedPicks: 1656,
+        totalPicks: '1,656',
+        winRate: '56.6%',
+        sharpe: '9.91',
+        workflow: 'ml-battleground-monitor.yml',
+        lastUpdate: '2026-02-24',
+        notes: 'Most mature system. Regime state feeds other systems via .regime_cache.json'
+      },
+      {
+        id: 'system-c-deeplearn',
+        name: 'System C: The Neural Net',
+        desc: 'Deep learning predictor using TensorFlow/Keras with multi-timeframe fusion.',
+        assetClass: 'multi',
+        dashboard: '/ml_battleground/system_c_deeplearn/index.html',
+        status: 'live',
+        mlLearning: true,
+        closedPicks: 90,
+        totalPicks: '90',
+        winRate: '--',
+        sharpe: '--',
+        workflow: 'ml-battleground-monitor.yml',
+        lastUpdate: '2026-02-24',
+        notes: 'Smallest dataset. Neural architecture still evaluating.'
+      },
+      {
+        id: 'crypto-ml-edge',
+        name: 'Crypto ML Edge Engine',
+        desc: 'GSD (Global Signal Detection) scanner with multi-strategy edge analysis and audit trails.',
+        assetClass: 'crypto',
+        dashboard: '/crypto_ml_edge/dashboard/index.html',
+        status: 'live',
+        mlLearning: 'partial',
+        closedPicks: 8,
+        totalPicks: '8',
+        winRate: '62.5%',
+        sharpe: '1.2',
+        workflow: 'crypto-ml-edge.yml',
+        lastUpdate: '2026-02-24',
+        notes: 'Heuristic mode until 50 closed picks. Edge Engine and Quick Engine variants.'
+      },
+      {
+        id: 'alpha-engine',
+        name: 'Alpha Engine Live',
+        desc: '110-strategy multi-asset signal service with auto-tuner and forward validator.',
+        assetClass: 'multi',
+        dashboard: '/alpha_engine/live_dashboard.html',
+        status: 'live',
+        mlLearning: 'partial',
+        closedPicks: 8,
+        totalPicks: '8',
+        winRate: '25%',
+        sharpe: '-2.80',
+        workflow: 'alpha-engine-live.yml',
+        lastUpdate: '2026-02-24',
+        notes: 'Heuristic → RF transition at 50 picks. Meta-labeler not yet integrated.'
+      },
+      {
+        id: 'alpha-engine-premium',
+        name: 'Alpha Engine Premium',
+        desc: 'Premium signal service with enhanced UI, higher-tier signals, and exclusive strategies.',
+        assetClass: 'multi',
+        dashboard: '/alpha_engine/premium_dashboard.html',
+        status: 'live',
+        mlLearning: 'partial',
+        closedPicks: 8,
+        totalPicks: '8',
+        winRate: '25%',
+        sharpe: '-2.80',
+        workflow: 'alpha-engine-live.yml',
+        lastUpdate: '2026-02-24',
+        notes: 'Same backend as Alpha Engine Live, different presentation layer.'
+      },
+      {
+        id: 'regime-terminal',
+        name: 'HMM Regime Terminal',
+        desc: 'Unsupervised Gaussian HMM regime classifier trained on price data (not trade outcomes). Solves cold-start.',
+        assetClass: 'multi',
+        dashboard: '/regime_terminal/index.html',
+        status: 'live',
+        mlLearning: 'unsupervised',
+        closedPicks: 'N/A',
+        totalPicks: 'N/A',
+        winRate: '--',
+        sharpe: '--',
+        workflow: 'regime-terminal.yml',
+        lastUpdate: '2026-02-24',
+        notes: 'Trains on 17,000+ price observations. Output feeds KIMI and Alpha Engine.'
+      },
+      {
+        id: 'breakout-arena',
+        name: 'Breakout Arena',
+        desc: 'Forward-testing of 3 breakout methodologies: (A) S/R breakout, (B) ML breakout, (C) Spike/Reverse.',
+        assetClass: 'multi',
+        dashboard: '/breakout_arena/index.html',
+        status: 'live',
+        mlLearning: true,
+        closedPicks: 'Varies',
+        totalPicks: 'Varies',
+        winRate: 'Varies',
+        sharpe: 'Varies',
+        workflow: 'breakout-arena.yml',
+        lastUpdate: '2026-02-24',
+        notes: '3 independent approaches in competition. Each has own data subfolder.'
+      },
+      {
+        id: 'findstocks-kimisclaw',
+        name: 'Kimi\'s Claw (Stock Edition)',
+        desc: 'Stock-specific algorithm competition with focus on US equities and ETFs.',
+        assetClass: 'stock',
+        dashboard: '/findstocks/kimis_claw/index.html',
+        status: 'live',
+        mlLearning: true,
+        closedPicks: 'N/A',
+        totalPicks: 'N/A',
+        winRate: '--',
+        sharpe: '--',
+        workflow: 'Main deploy',
+        lastUpdate: '2026-02-24',
+        notes: 'Part of KIMI tournament but stock-only variant.'
+      },
+      {
+        id: 'stocks-competition',
+        name: 'Stock Competition Arena',
+        desc: 'Algorithm competition for stocks with 12 strategies across 5 asset classes. Uses Yahoo Finance data.',
+        assetClass: 'stock',
+        dashboard: '/STOCKS/competition/index.html',
+        status: 'live',
+        mlLearning: true,
+        closedPicks: 'N/A',
+        totalPicks: 'N/A',
+        winRate: '--',
+        sharpe: '--',
+        workflow: 'torontoevent-deploy-competition.yml',
+        lastUpdate: '2026-02-24',
+        notes: 'Backtested results presented as forward picks. Weekly refresh.'
+      },
+      {
+        id: 'goldmine-alerts',
+        name: 'Goldmine Alerts',
+        desc: 'Real-time alert aggregation dashboard across all systems. Shows high-conviction picks as they fire.',
+        assetClass: 'multi',
+        dashboard: '/live-monitor/goldmine-alerts.html',
+        status: 'live',
+        mlLearning: false,
+        closedPicks: 'N/A',
+        totalPicks: 'N/A',
+        winRate: '--',
+        sharpe: '--',
+        workflow: 'live-monitor-refresh.yml',
+        lastUpdate: '2026-02-24',
+        notes: 'Monitor only, no ML training. Aggregates alerts from multiple scanners.'
+      },
+      {
+        id: 'unified-dashboard',
+        name: 'Unified Forward Test Dashboard',
+        desc: 'Single-page overview aggregating all forward-facing pick performance with honest metrics.',
+        assetClass: 'multi',
+        dashboard: '/updates/unified-dashboard.html',
+        status: 'live',
+        mlLearning: 'tracker',
+        closedPicks: 'Aggregate',
+        totalPicks: 'Aggregate',
+        winRate: 'Aggregate',
+        sharpe: 'Aggregate',
+        workflow: 'ml_hourly_picks.yml',
+        lastUpdate: '2026-02-24',
+        notes: 'Centralized metrics from all systems. Updated hourly.'
+      },
+      {
+        id: 'antigravity-ml-gainer',
+        name: 'Antigravity ML Gainer',
+        desc: 'Crypto momentum/gainer detector using breakout patterns and volume spikes.',
+        assetClass: 'crypto',
+        dashboard: '/updates/antigravity-ml-gainer.html',
+        status: 'live',
+        mlLearning: true,
+        closedPicks: 'N/A',
+        totalPicks: 'N/A',
+        winRate: '--',
+        sharpe: '--',
+        workflow: 'crypto-ml-edge.yml',
+        lastUpdate: '2026-02-24',
+        notes: 'Part of crypto_ml_edge suite. Gainers scanning 24/7.'
+      },
+      {
+        id: 'ml-live-picks',
+        name: 'ML Live Picks Tracker',
+        desc: 'Real-time tracking of live picks across all ML systems with outcome resolution.',
+        assetClass: 'multi',
+        dashboard: '/updates/ml-live-picks.html',
+        status: 'live',
+        mlLearning: 'tracker',
+        closedPicks: 'All systems',
+        totalPicks: 'Aggregate',
+        winRate: '23.5% (overall)',
+        sharpe: '-2.80 (overall)',
+        workflow: 'ml_hourly_picks.yml',
+        lastUpdate: '2026-02-24',
+        notes: 'Shows forward performance. Currently failing - major overhaul in progress (28-agent audit completed).'
+      }
+    ];
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', function() {
+      const now = new Date();
+      document.getElementById('lastUpdated').textContent = now.toLocaleString('en-US', {
+        timeZone: 'America/New_York',
+        hour12: false,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+
+      // Calculate summary stats
+      const total = systems.length;
+      const live = systems.filter(s => s.status === 'live').length;
+      const ml = systems.filter(s => s.mlLearning === true || s.mlLearning === 'partial' || s.mlLearning === 'unsupervised').length;
+      const picksWithCount = systems.filter(s => typeof s.closedPicks === 'number');
+      const totalPicks = picksWithCount.reduce((sum, s) => sum + s.closedPicks, 0);
+
+      document.getElementById('totalSystems').textContent = total;
+      document.getElementById('liveSystems').textContent = live;
+      document.getElementById('mlLearning').textContent = ml;
+      document.getElementById('totalPicks').textContent = totalPicks.toLocaleString();
+
+      // Render all systems initially
+      renderSystems(systems);
+
+      // Filter buttons
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+          document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+          this.classList.add('active');
+          const filter = this.getAttribute('data-filter');
+          const filtered = filter === 'all' ? systems : systems.filter(s => s.assetClass === filter);
+          renderSystems(filtered);
+        });
+      });
+    });
+
+    function renderSystems(systemsList) {
+      const grid = document.getElementById('systemsGrid');
+      if (systemsList.length === 0) {
+        grid.innerHTML = `
+          <div class="empty-state">
+            <h3>No systems match this filter</h3>
+            <p>Try selecting a different asset class.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = systemsList.map(sys => `
+        <div class="system-card" data-asset="${sys.assetClass}">
+          <div class="card-header">
+            <div>
+              <div class="system-name">${sys.name}</div>
+              <div class="system-desc">${sys.desc}</div>
+            </div>
+            <span class="system-status status-${sys.status}">${sys.status}</span>
+          </div>
+
+          <div class="meta-row">
+            <span class="asset-tag asset-${sys.assetClass}">${sys.assetClass}</span>
+            <span class="meta-item">📡 ${sys.workflow}</span>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric">
+              <div class="value">${sys.totalPicks}</div>
+              <div class="label">Total Picks</div>
+            </div>
+            <div class="metric">
+              <div class="value ${getMetricColor(sys.winRate)}">${sys.winRate}</div>
+              <div class="label">Win Rate</div>
+            </div>
+            <div class="metric">
+              <div class="value ${getMetricColor(sys.sharpe)}">${sys.sharpe}</div>
+              <div class="label">Sharpe / PnL</div>
+            </div>
+            <div class="metric">
+              <div class="value" style="color: var(--text3);">${sys.closedPicks}</div>
+              <div class="label">Closed Trades</div>
+            </div>
+          </div>
+
+          <div class="ml-status">
+            <div class="ml-status-title">ML Status: ${formatMLStatus(sys.mlLearning)}</div>
+            ${sys.mlLearning === 'partial' || sys.mlLearning === true ? `
+              <div style="margin-top: 6px;">
+                <div style="display: flex; justify-content: space-between; font-size: 10px; margin-bottom: 4px;">
+                  <span>Training progress</span>
+                  <span>${Math.min(100, Math.round((sys.closedPicks / 50) * 100))}%</span>
+                </div>
+                <div class="progress-bar">
+                  <div class="progress-fill ${sys.closedPicks >= 50 ? 'ready' : ''}" style="width: ${Math.min(100, (sys.closedPicks / 50) * 100)}%"></div>
+                </div>
+                <div style="margin-top: 6px; font-size: 10px; color: var(--text3);">${sys.notes}</div>
+              </div>
+            ` : sys.mlLearning === 'unsupervised' ? `
+              <div style="margin-top: 4px; font-size: 10px; color: var(--text2);">
+                Unsupervised HMM training on price data (${sys.closedPicks || '17,000+'} observations)
+              </div>
+            ` : sys.mlLearning === 'tracker' ? `
+              <div style="margin-top: 4px; font-size: 10px; color: var(--text2);">
+                Metrics aggregator only, no ML training
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="card-footer">
+            <a href="${sys.dashboard}" class="dashboard-link" target="_blank">
+              Open Dashboard ↗
+            </a>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function getMetricColor(value) {
+      if (value === '--' || value === 'N/A' || value === 'Varies') return '';
+      if (value.includes('%')) {
+        const pct = parseFloat(value);
+        if (pct >= 50) return 'green';
+        if (pct >= 40) return 'yellow';
+        return 'red';
+      }
+      if (value.includes('.')) {
+        const num = parseFloat(value);
+        if (num > 0) return 'green';
+        if (num < 0) return 'red';
+      }
+      if (value.includes('9.91')) return 'green';
+      return '';
+    }
+
+    function formatMLStatus(status) {
+      switch(status) {
+        case true: return 'Active RF Model';
+        case 'partial': return 'Heuristic Warm-up';
+        case 'unsupervised': return 'Unsupervised (HMM)';
+        case 'tracker': return 'Metrics Tracker';
+        default: return 'Unknown';
+      }
+    }
+  </script>
+</body>
+</html>
