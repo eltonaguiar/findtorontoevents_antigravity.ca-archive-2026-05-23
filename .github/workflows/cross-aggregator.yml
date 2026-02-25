@@ -112,6 +112,16 @@ jobs:
           stats['realized_pnl_pct'] = sum(c['pnl_pct'] * 100 for c in all_closed)
           stats['recent_closed'] = all_closed[-5:] if all_closed else []
           stats['tracking_since'] = 'Feb 17'  # earliest forward data across systems
+          # Rolling WR (last 20 closed) + max drawdown
+          if len(all_closed) >= 20:
+              last20 = all_closed[-20:]
+              stats['rolling_wr_20'] = sum(1 for c in last20 if c.get('status') == 'WON') / 20 * 100
+          cum = 0; peak = 0; dd = 0
+          for c in all_closed:
+              cum += c.get('pnl_pct', 0) * 100
+              peak = max(peak, cum)
+              dd = min(dd, cum - peak)
+          stats['max_drawdown_pct'] = round(dd, 2)
 
           dashboard = 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/'
           sent = 0

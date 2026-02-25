@@ -44,6 +44,34 @@ OUTPUT_PATH = pathlib.Path("data/aggregated_picks.json")
 # Root of the repository (for resolving relative paths)
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
+# System closed_picks paths for rolling WR computation
+SYSTEM_CLOSED_PATHS: Dict[str, str] = {
+    "mercury2":       "mercury2/data/closed_picks.json",
+    "alpha_engine":   "alpha_engine/data/closed_picks.json",
+    "claws_of_doom":  "ml_battleground/system_f_clawsofdoom/data/closed_picks.json",
+    "ml_bg_a":        "ml_battleground/system_a_filter/data/closed_picks.json",
+    "ml_bg_b":        "ml_battleground/system_b_regime/data/closed_picks.json",
+}
+
+
+def _compute_rolling_wr(sys_name: str, n: int = 20) -> Optional[float]:
+    """Compute rolling win rate over last N closed picks for a system. Returns 0-1 or None."""
+    rel_path = SYSTEM_CLOSED_PATHS.get(sys_name)
+    if not rel_path:
+        return None
+    try:
+        with open(REPO_ROOT / rel_path) as f:
+            closed = json.load(f)
+        if len(closed) < 5:  # need minimum sample
+            return None
+        recent = closed[-n:]
+        wins = sum(1 for c in recent
+                   if c.get("status", "").upper() in ("WON", "WIN", "CLOSED_TP")
+                   or c.get("pnl_pct", c.get("net_pnl_pct", 0)) > 0)
+        return wins / len(recent)
+    except Exception:
+        return None
+
 
 def _load_json(path: pathlib.Path) -> List[Dict]:
     """Safely load a JSON file; return empty list on any error."""
@@ -130,9 +158,22 @@ def aggregate() -> List[Dict]:
                 })
             continue
 
-        # Pick the most confident entry among the agreeing systems
-        agreeing = [e[1] for e in entries if e[1]["direction"] == chosen_dir]
-        best = max(agreeing, key=lambda p: float(p.get("confidence", p.get("ml_score", 0))))
+        # Pick the best entry, weighted by system rolling WR (last 20 picks)
+        agreeing = [(e[0], e[1]) for e in entries if e[1]["direction"] == chosen_dir]
+
+        # Score each agreeing system: confidence × rolling WR weight
+        scored = []
+        system_wrs = {}
+        for sys_name, pick in agreeing:
+            rwr = _compute_rolling_wr(sys_name)
+            system_wrs[sys_name] = round(rwr * 100, 1) if rwr is not None else None
+            wr_weight = rwr if rwr is not None else 0.5  # default 50% if unknown
+            raw_conf = float(pick.get("confidence", pick.get("ml_score", 0.50)))
+            score = raw_conf * (0.5 + 0.5 * wr_weight)  # blend conf with WR
+            scored.append((score, sys_name, pick))
+
+        scored.sort(key=lambda x: x[0], reverse=True)
+        best = scored[0][2]
 
         # Boost confidence (capped at 0.99)
         raw_conf = float(best.get("confidence", best.get("ml_score", 0.50)))
@@ -146,6 +187,7 @@ def aggregate() -> List[Dict]:
             "tp": best.get("tp", best.get("take_profit", 0)),
             "sl": best.get("sl", best.get("stop_loss", 0)),
             "source_systems": [e[0] for e in entries if e[1]["direction"] == chosen_dir],
+            "system_rolling_wrs": system_wrs,
             "agreement_count": long_cnt if chosen_dir == "LONG" else short_cnt,
             "total_systems": len(entries),
             "generated_at": now_iso,

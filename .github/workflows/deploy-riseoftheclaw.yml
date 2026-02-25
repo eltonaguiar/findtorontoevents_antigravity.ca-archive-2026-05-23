@@ -150,6 +150,18 @@ jobs:
               total_resolved = stats['wins'] + stats['losses']
               stats['total'] = total_resolved
               stats['win_rate'] = stats['wins'] / total_resolved * 100 if total_resolved else 0
+              # Rolling WR + drawdown from closed signals
+              signals = tracking.get('signals', [])
+              resolved = [s for s in signals if s.get('status') == 'CLOSED']
+              if len(resolved) >= 20:
+                  last20 = resolved[-20:]
+                  stats['rolling_wr_20'] = sum(1 for s in last20 if s.get('pnl_pct', 0) > 0) / 20 * 100
+              cum = 0; peak = 0; mdd = 0
+              for s in resolved:
+                  cum += s.get('pnl_pct', 0)
+                  peak = max(peak, cum)
+                  mdd = min(mdd, cum - peak)
+              stats['max_drawdown_pct'] = round(mdd, 2)
           except: pass
           try:
               for p2 in picks:

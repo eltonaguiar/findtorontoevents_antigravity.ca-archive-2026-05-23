@@ -167,6 +167,17 @@ jobs:
                       'status': c.get('status', '?'),
                       'strategy': c.get('strategy', ''),
                   })
+              # Rolling WR (last 20 closed) + max drawdown
+              if len(closed) >= 20:
+                  last20 = closed[-20:]
+                  stats['rolling_wr_20'] = sum(1 for c in last20 if c.get('status') == 'WON') / 20 * 100
+              # Max drawdown from cumulative PnL
+              cum = 0; peak = 0; dd = 0
+              for c in closed:
+                  cum += c.get('pnl_pct', 0) * 100
+                  peak = max(peak, cum)
+                  dd = min(dd, cum - peak)
+              stats['max_drawdown_pct'] = round(dd, 2)
           except: pass
           # Unrealized from active
           stats['unrealized_pnl_pct'] = sum(p.get('unrealized_pnl_pct', 0) * 100 for p in picks) / max(len(picks), 1)

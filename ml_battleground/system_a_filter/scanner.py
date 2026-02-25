@@ -46,12 +46,17 @@ def scan():
     from pathlib import Path
     check_revision(SYSTEM_NAME, Path(DATA_DIR))
 
+    # Fetch market context early — needed for bounce detector in validator
+    fear_greed = fetch_fear_greed()
+    funding_rates = fetch_funding_rates()
+
     # Load existing state
     active = load_active(DATA_DIR)
     closed = load_closed(DATA_DIR)
 
-    # Validate existing picks first
-    active, newly_closed = validate_picks(active, SYSTEM_NAME, DATA_DIR)
+    # Validate existing picks (with F&G for bounce-close of bleeding shorts)
+    active, newly_closed = validate_picks(active, SYSTEM_NAME, DATA_DIR,
+                                          fear_greed=fear_greed)
     closed.extend(newly_closed)
     if newly_closed:
         print(f"  Closed {len(newly_closed)} picks: {[p['symbol'] for p in newly_closed]}")
@@ -75,10 +80,6 @@ def scan():
         save_picks(active, newly_closed, DATA_DIR)
         _write_dashboard_data(active, closed, stats)
         return
-
-    # Fetch market context
-    fear_greed = fetch_fear_greed()
-    funding_rates = fetch_funding_rates()
 
     # --- Market Health Gate ---
     btc_health_data = fetch_ohlcv(["BTCUSDT"], "1h", 300)

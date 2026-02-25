@@ -59,14 +59,22 @@ def scan():
     check_revision(SYSTEM_NAME, Path(DATA_DIR))
 
     # -------------------------------------------------------------------------
-    # 1. Load existing state and validate active picks
+    # 1. Fetch market context early — needed for bounce detector in validator
+    # -------------------------------------------------------------------------
+    fear_greed = fetch_fear_greed()
+    funding_rates = fetch_funding_rates()
+    print(f"  Fear & Greed: {fear_greed}")
+
+    # -------------------------------------------------------------------------
+    # 2. Load existing state and validate active picks
     # -------------------------------------------------------------------------
     active = load_active(DATA_DIR)
     closed = load_closed(DATA_DIR)
 
     print(f"  Loaded: {len(active)} active, {len(closed)} closed")
 
-    active, newly_closed = validate_picks(active, SYSTEM_NAME, DATA_DIR)
+    active, newly_closed = validate_picks(active, SYSTEM_NAME, DATA_DIR,
+                                          fear_greed=fear_greed)
 
     if newly_closed:
         closed_symbols = [p["symbol"] for p in newly_closed]
@@ -80,7 +88,7 @@ def scan():
                 pass
 
     # -------------------------------------------------------------------------
-    # 2. Compute stats and check risk budget
+    # 3. Compute stats and check risk budget
     # -------------------------------------------------------------------------
     stats = compute_stats(closed)
     equity_curve = stats.get("equity_curve", [10000.0])
@@ -104,13 +112,6 @@ def scan():
         _send_status(active, closed, stats, "range_bound", 0.0)
         print(f"[System B] Scan complete (drawdown halt).")
         return
-
-    # -------------------------------------------------------------------------
-    # 3. Fetch market context
-    # -------------------------------------------------------------------------
-    fear_greed = fetch_fear_greed()
-    funding_rates = fetch_funding_rates()
-    print(f"  Fear & Greed: {fear_greed}")
 
     # --- Market Health Gate ---
     btc_health_data = fetch_ohlcv(["BTCUSDT"], "1h", 300)

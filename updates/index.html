@@ -583,6 +583,38 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 25, 2026 — Mercury Feedback + Master Hub + Bounce Detector -->
+        <div class="update-entry" style="--dot-color: #3b82f6;"
+          data-tags="trading,ml,analysis,mercury,bounce-detector,freshpicks,hub" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Feb 25, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Mercury Feedback: Bounce Detector, Rolling WR, Master Hub
+          </div>
+          <div class="update-body">
+            <h4>Master Hub — All Systems Dashboard</h4>
+            <p>Centralized dashboard showing all 13+ trading systems with live picks, performance stats, and cross-system consensus. <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" target="_blank">View Master Hub</a></p>
+
+            <h4>Bounce Detector (Battleground A/B/Ensemble)</h4>
+            <p>Implemented bounce-close logic based on Inception Labs Mercury feedback. When F&amp;G &le; 15 (extreme fear), SHORT positions losing &gt; 1% are force-closed. Mercury 2's 94% WR proves LONG is the edge during capitulation — holding shorts fights the proven edge.</p>
+            <table>
+              <tr><th>System</th><th>Before</th><th>Fix</th></tr>
+              <tr><td>Battleground A</td><td>0% WR, 15 losses</td><td>Bounce-close bleeding shorts in extreme fear</td></tr>
+              <tr><td>Battleground B</td><td>~17% WR</td><td>Same bounce-close + F&amp;G passed to validator</td></tr>
+              <tr><td>Ensemble (A+B)</td><td>-1.42% avg</td><td>Inherits bounce-close from shared validator</td></tr>
+            </table>
+
+            <h4>FreshPicks — Rolling WR + Max Drawdown</h4>
+            <p>Discord #fresh-picks notifications now include <strong>rolling win rate</strong> (last 20 picks) with trend arrow, and <strong>max drawdown</strong>. Shows whether system is improving or degrading vs all-time stats.</p>
+
+            <h4>Cross-Aggregator — Rolling WR Weighting</h4>
+            <p>Consensus picks now weighted by each system's rolling WR (last 20 closed picks). Higher-performing systems get priority when selecting the best entry among agreeing systems.</p>
+
+            <h4>Breakout Arena C — Retry Logic</h4>
+            <p>Added exponential backoff retry (3 attempts &times; 3 exchanges = 9 total) to prevent stale prices from all-exchange failures.</p>
+          </div>
+        </div>
+
     <!-- Feb 25, 2026 — Blueprint v2 + Claws of Doom Integration -->
         <div class="update-entry" style="--dot-color: #22c55e;"
           data-tags="trading,ml,analysis,blueprint,claws-of-doom,system-f" data-category="trading" data-types="feature,analysis">

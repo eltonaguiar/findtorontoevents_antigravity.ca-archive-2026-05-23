@@ -235,6 +235,16 @@ jobs:
                       'status': 'WON' if is_win else 'LOST',
                       'strategy': 'Gainer ML',
                   })
+              # Rolling WR (last 20 closed) + max drawdown
+              if len(history) >= 20:
+                  last20 = history[-20:]
+                  stats['rolling_wr_20'] = sum(1 for h in last20 if 'TAKE_PROFIT' in h.get('exit_reason', '')) / 20 * 100
+              cum = 0; peak = 0; dd = 0
+              for h in history:
+                  cum += h.get('pnl_pct', 0)
+                  peak = max(peak, cum)
+                  dd = min(dd, cum - peak)
+              stats['max_drawdown_pct'] = round(dd, 2)
           except: pass
 
           dashboard = 'https://findtorontoevents.ca/updates/antigravity-ml-gainer.html'

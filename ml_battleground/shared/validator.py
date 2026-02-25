@@ -27,10 +27,17 @@ def validate_picks(
     active: list[dict],
     system_name: str,
     data_dir: str,
+    fear_greed: Optional[int] = None,
 ) -> tuple[list[dict], list[dict]]:
     """
     Validate active picks against live prices.
     Returns (still_active, newly_closed).
+
+    Args:
+        fear_greed: Current Fear & Greed index. When provided and ≤ 15,
+            SHORT positions losing > 1% are force-closed (bounce detector).
+            Mercury 2 proves LONG is the edge in extreme fear — holding
+            shorts is fighting the proven edge.
     """
     if not active:
         return [], []
@@ -60,6 +67,26 @@ def validate_picks(
         signal = pick.get("signal_type", "BUY")
         timeframe = pick.get("timeframe", "1h")
         opened_at = datetime.fromisoformat(pick["timestamp"])
+
+        # --- BOUNCE DETECTOR (Mercury feedback, Feb 25 2026) ---
+        # When F&G ≤ 15 (extreme fear), SHORT positions are fighting the
+        # proven contrarian-long edge. Force-close shorts losing > 1% to
+        # stop the bleeding. Mercury 2 (94% WR) proves longs win here.
+        if (fear_greed is not None and fear_greed <= 15
+                and signal == "SELL"):
+            unrealized_pct = (entry - current) / entry * 100 if entry > 0 else 0
+            if unrealized_pct < -1.0:  # losing more than 1%
+                pick["exit_price"] = current
+                pick["exit_reason"] = "bounce_close"
+                pick["closed_at"] = now.isoformat()
+                pick["closed_at_est"] = now.astimezone(EST).strftime("%Y-%m-%d %I:%M %p EST")
+                pick["bounce_detector"] = True
+                pick["fear_greed_at_close"] = fear_greed
+                _record_pnl(pick)
+                newly_closed.append(pick)
+                print(f"  [BOUNCE CLOSE] {symbol} SHORT: F&G={fear_greed}, "
+                      f"unrealized={unrealized_pct:+.2f}% — force-closed")
+                continue
 
         # Track high-water mark using CURRENT price (not 24h extremes)
         # Old bug: day_high/day_low includes wicks from before the trade opened

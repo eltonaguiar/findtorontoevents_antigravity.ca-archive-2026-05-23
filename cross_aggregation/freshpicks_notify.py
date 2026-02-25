@@ -80,6 +80,8 @@ def _format_stats_block(stats: Dict) -> str:
     realized = stats.get("realized_pnl_pct", 0)
     unrealized = stats.get("unrealized_pnl_pct", 0)
     tracking_since = stats.get("tracking_since", "")
+    max_dd = stats.get("max_drawdown_pct", 0)
+    rolling_wr = stats.get("rolling_wr_20", 0)
 
     # Trust indicator — conservative thresholds requiring meaningful sample
     if total < 5:
@@ -98,8 +100,16 @@ def _format_stats_block(stats: Dict) -> str:
     lines = [
         f"**{trust}** | WR: **{wr:.1f}%** ({wins}W/{losses}L) | {total} closed picks{since_str}",
         f"Realized P/L: **{realized:+.2f}%** | Unrealized: **{unrealized:+.2f}%** | {active} active",
-        "*Forward performance only (live TP/SL tracking)*",
     ]
+
+    # Rolling WR (last 20 picks) — shows recent momentum vs all-time
+    if rolling_wr and total >= 20:
+        trend = "\u2197\ufe0f" if rolling_wr > wr else "\u2198\ufe0f"
+        lines.append(f"Recent WR (last 20): **{rolling_wr:.1f}%** {trend} | Max DD: **{max_dd:.1f}%**")
+    elif max_dd:
+        lines.append(f"Max Drawdown: **{max_dd:.1f}%**")
+
+    lines.append("*Forward performance only (live TP/SL tracking)*")
     return "\n".join(lines)
 
 
@@ -161,6 +171,8 @@ def send_fresh_pick(
             realized_pnl_pct: total realized P/L %
             unrealized_pnl_pct: unrealized P/L on active picks %
             tracking_since: date string when forward tracking started (e.g. "Feb 23")
+            max_drawdown_pct: max drawdown % from equity peak (negative number)
+            rolling_wr_20: win rate over last 20 closed picks (0-100)
             recent_closed: list of last 5 closed picks [{symbol, pnl_pct, status, strategy}]
     """
     symbol = pick.get("symbol", "???")

@@ -278,11 +278,13 @@ def scan():
     # -------------------------------------------------------------------------
     # 1. Load existing ensemble state
     # -------------------------------------------------------------------------
+    fear_greed = fetch_fear_greed()
     active = load_active(DATA_DIR)
     closed = load_closed(DATA_DIR)
 
-    # Validate existing picks
-    active, newly_closed = validate_picks(active, SYSTEM_NAME, DATA_DIR)
+    # Validate existing picks (with F&G for bounce-close of bleeding shorts)
+    active, newly_closed = validate_picks(active, SYSTEM_NAME, DATA_DIR,
+                                          fear_greed=fear_greed)
     if newly_closed:
         print(f"  Closed {len(newly_closed)} ensemble picks:")
         for p in newly_closed:

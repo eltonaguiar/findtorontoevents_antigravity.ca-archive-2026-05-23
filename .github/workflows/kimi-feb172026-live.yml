@@ -212,6 +212,18 @@ jobs:
                           'status': 'WON' if pnl > 0 else 'LOST',
                           'strategy': s.get('asset_class', ''),
                       })
+              # Rolling WR + drawdown from closed signals
+              signals = tracking.get('signals', [])
+              resolved = [s for s in signals if s.get('status') == 'CLOSED']
+              if len(resolved) >= 20:
+                  last20 = resolved[-20:]
+                  stats['rolling_wr_20'] = sum(1 for s in last20 if s.get('pnl_pct', 0) > 0) / 20 * 100
+              cum = 0; peak = 0; mdd = 0
+              for s in resolved:
+                  cum += s.get('pnl_pct', 0)
+                  peak = max(peak, cum)
+                  mdd = min(mdd, cum - peak)
+              stats['max_drawdown_pct'] = round(mdd, 2)
           except: pass
           # Unrealized from active picks
           try:

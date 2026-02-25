@@ -154,56 +154,64 @@ def _fetch_funding_rate(symbol: str = "BTCUSDT") -> float:
         return 0.0
 
 
-def _fetch_live_price(symbol: str = "BTCUSDT") -> Optional[dict]:
-    """Live price + 24h high/low. Multi-exchange fallback to prevent stale picks."""
-    # Attempt 1: Binance ticker
-    try:
-        resp = requests.get(
-            f"{BINANCE_BASE}/api/v3/ticker/24hr",
-            params={"symbol": symbol},
-            timeout=10,
-        )
-        resp.raise_for_status()
-        d = resp.json()
-        return {
-            "price": float(d["lastPrice"]),
-            "high": float(d["highPrice"]),
-            "low": float(d["lowPrice"]),
-        }
-    except Exception as e:
-        print(f"  [WARN] Binance ticker failed for {symbol}: {e}")
+def _fetch_live_price(symbol: str = "BTCUSDT", retries: int = 3) -> Optional[dict]:
+    """Live price + 24h high/low. Multi-exchange fallback with retry to prevent stale picks."""
+    import time as _time
 
-    # Attempt 2: OKX ticker
-    try:
-        inst_id = symbol.replace("USDT", "-USDT")
-        resp = requests.get(
-            "https://www.okx.com/api/v5/market/ticker",
-            params={"instId": inst_id},
-            timeout=10,
-        )
-        resp.raise_for_status()
-        d = resp.json().get("data", [{}])[0]
-        return {
-            "price": float(d["last"]),
-            "high": float(d["high24h"]),
-            "low": float(d["low24h"]),
-        }
-    except Exception as e:
-        print(f"  [WARN] OKX ticker failed for {symbol}: {e}")
+    for attempt in range(retries):
+        if attempt > 0:
+            wait = 2 ** attempt  # exponential backoff: 2s, 4s
+            print(f"  [RETRY] Attempt {attempt + 1}/{retries} for {symbol} (waiting {wait}s)")
+            _time.sleep(wait)
 
-    # Attempt 3: Extract from OHLCV (most reliable fallback)
-    try:
-        df = _fetch_klines(symbol, "1h", limit=5)
-        if df is not None and len(df) > 0:
+        # Attempt 1: Binance ticker
+        try:
+            resp = requests.get(
+                f"{BINANCE_BASE}/api/v3/ticker/24hr",
+                params={"symbol": symbol},
+                timeout=15,
+            )
+            resp.raise_for_status()
+            d = resp.json()
             return {
-                "price": float(df["Close"].iloc[-1]),
-                "high": float(df["High"].iloc[-1]),
-                "low": float(df["Low"].iloc[-1]),
+                "price": float(d["lastPrice"]),
+                "high": float(d["highPrice"]),
+                "low": float(d["lowPrice"]),
             }
-    except Exception as e:
-        print(f"  [WARN] OHLCV fallback failed for {symbol}: {e}")
+        except Exception as e:
+            print(f"  [WARN] Binance ticker failed for {symbol}: {e}")
 
-    print(f"  [ERROR] ALL price sources failed for {symbol} — picks will be stale")
+        # Attempt 2: OKX ticker
+        try:
+            inst_id = symbol.replace("USDT", "-USDT")
+            resp = requests.get(
+                "https://www.okx.com/api/v5/market/ticker",
+                params={"instId": inst_id},
+                timeout=15,
+            )
+            resp.raise_for_status()
+            d = resp.json().get("data", [{}])[0]
+            return {
+                "price": float(d["last"]),
+                "high": float(d["high24h"]),
+                "low": float(d["low24h"]),
+            }
+        except Exception as e:
+            print(f"  [WARN] OKX ticker failed for {symbol}: {e}")
+
+        # Attempt 3: Extract from OHLCV (most reliable fallback)
+        try:
+            df = _fetch_klines(symbol, "1h", limit=5)
+            if df is not None and len(df) > 0:
+                return {
+                    "price": float(df["Close"].iloc[-1]),
+                    "high": float(df["High"].iloc[-1]),
+                    "low": float(df["Low"].iloc[-1]),
+                }
+        except Exception as e:
+            print(f"  [WARN] OHLCV fallback failed for {symbol}: {e}")
+
+    print(f"  [ERROR] ALL price sources failed for {symbol} after {retries} attempts — picks will be stale")
     return None
 
 
