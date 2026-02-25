@@ -105,12 +105,16 @@ bool vsrShort = atrPctRank > i_atrSpikePct and close < open and close[1] > open[
 // S4: EMA Stack Momentum (65-72% WR)
 bool emaStackBull = e9 > e21 and e21 > e50 and e50 > e200
 bool emaStackBear = e9 < e21 and e21 < e50 and e50 < e200
-bool emaLong = emaStackBull and ta.crossover(e9, e21) and barOK
-bool emaShort = emaStackBear and ta.crossunder(e9, e21) and barOK
+bool emaCrossUp = ta.crossover(e9, e21)
+bool emaCrossDown = ta.crossunder(e9, e21)
+bool emaLong = emaStackBull and emaCrossUp and barOK
+bool emaShort = emaStackBear and emaCrossDown and barOK
 
 // S5: Supertrend (Sharpe 4.15 on DOT)
-bool stLong = ta.crossover(close, stVal) and stDir == -1 and barOK
-bool stShort = ta.crossunder(close, stVal) and stDir == 1 and barOK
+bool stCrossUp = ta.crossover(close, stVal)
+bool stCrossDown = ta.crossunder(close, stVal)
+bool stLong = stCrossUp and stDir == -1 and barOK
+bool stShort = stCrossDown and stDir == 1 and barOK
 
 // S6: Multi-Sigma Reversal (+6% avg)
 bool sigmaLong = close[1] < bbLowSigma and close > bbLowSigma and volSpike and barOK
@@ -239,8 +243,8 @@ bgcolor(goLong ? color.new(i_longColor, 92) : goShort ? color.new(i_shortColor, 
 // ═══════════════════════════════════════════════════════════════
 // DASHBOARD
 // ═══════════════════════════════════════════════════════════════
+var table dash = table.new(position.top_right, 3, 8, bgcolor=#12121e, border_color=#1e1e3a, border_width=1, frame_color=#1e1e3a, frame_width=1)
 if barstate.islast and i_showDash
-    var table dash = table.new(position.top_right, 3, 8, bgcolor=#12121e, border_color=#1e1e3a, border_width=1, frame_color=#1e1e3a, frame_width=1)
     table.cell(dash, 0, 0, "AG Elite v1.0 Strategy", text_color=#fff, text_size=size.small, text_halign=text.align_left, bgcolor=#1a1a2e)
     table.cell(dash, 1, 0, activeStrat, text_color=#3b82f6, text_size=size.small, text_halign=text.align_center, bgcolor=#1a1a2e)
     table.cell(dash, 2, 0, sym, text_color=#888, text_size=size.small, text_halign=text.align_right, bgcolor=#1a1a2e)

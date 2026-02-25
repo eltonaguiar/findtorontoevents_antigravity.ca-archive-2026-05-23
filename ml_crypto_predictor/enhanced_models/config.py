@@ -275,12 +275,12 @@ AB_TEST_CONFIDENCE = 0.95
 
 # V3 model-specific config
 V3_CONFIG = {
-    "smote_target_ratio": 0.0,       # SMOTE disabled (v1.5)
+    "smote_target_ratio": 0.0,       # SMOTE disabled (v1.5) — synthetic data degrades time series
     "use_smote": False,              # v1.5: explicitly disabled
     "adaptive_target_min": 0.15,     # Min positive rate for adaptive thresholds
     "adaptive_target_max": 0.30,     # Max positive rate for adaptive thresholds
     "purge_gap": 20,                 # Bars gap between train/test in purged CV
-    "cv_folds": 5,                   # v1.5: 4->5 folds
+    "cv_folds": 5,                   # Number of walk-forward CV folds (v1.5: 4->5)
     "bootstrap_samples": 1000,       # Bootstrap iterations for significance tests
 }
 
