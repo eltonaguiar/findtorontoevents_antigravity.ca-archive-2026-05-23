@@ -1429,7 +1429,8 @@ const BASE_RAW = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevent
 const URLS = {
   active:     BASE_RAW + 'active_picks.json',
   closed:     BASE_RAW + 'closed_picks.json',
-  strategy:   BASE_RAW + 'strategy_performance.json'
+  strategy:   BASE_RAW + 'strategy_performance.json',
+  premium:    BASE_RAW + 'premium_signals.json'
 };
 const ALLOC_PER_PICK = 2000;
 const REFRESH_INTERVAL = 60; // seconds
@@ -1446,6 +1447,7 @@ const KILLED_STRATEGIES = new Set([
 let activePicks   = [];
 let closedPicks   = [];
 let strategyPerf  = {};
+let premiumData   = {};  // premium_signals.json — has generated_at scan timestamp
 let refreshTimer  = REFRESH_INTERVAL;
 
 // ── FETCH HELPERS ────────────────────────────────────────────────────────────
@@ -1460,15 +1462,17 @@ async function fetchJSON(url) {
 async function loadAllData() {
   setLastUpdated('Refreshing...');
   try {
-    const [ac, cl, sp] = await Promise.allSettled([
+    const [ac, cl, sp, pm] = await Promise.allSettled([
       fetchJSON(URLS.active),
       fetchJSON(URLS.closed),
-      fetchJSON(URLS.strategy)
+      fetchJSON(URLS.strategy),
+      fetchJSON(URLS.premium)
     ]);
 
     activePicks = (ac.status === 'fulfilled' && Array.isArray(ac.value)) ? ac.value : [];
     closedPicks = (cl.status === 'fulfilled' && Array.isArray(cl.value)) ? cl.value : [];
     strategyPerf = (sp.status === 'fulfilled' && sp.value && typeof sp.value === 'object') ? sp.value : {};
+    premiumData = (pm.status === 'fulfilled' && pm.value && typeof pm.value === 'object') ? pm.value : {};
 
     const now = new Date().toLocaleTimeString('en-US', { hour12: false });
     setLastUpdated(now);
@@ -1989,11 +1993,14 @@ function computeRealStats() {
 function renderHero() {
   const stats = computeRealStats();
 
-  // Last scan time — find most recent last_updated from any strategy
-  let latestScan = null;
-  for (const s of Object.values(strategyPerf)) {
-    if (s.last_updated && (!latestScan || s.last_updated > latestScan)) {
-      latestScan = s.last_updated;
+  // Last scan time — use premium_signals.json generated_at (updated every scan cycle)
+  // Fallback to strategy_performance last_updated (only updates when picks close)
+  let latestScan = premiumData.generated_at || null;
+  if (!latestScan) {
+    for (const s of Object.values(strategyPerf)) {
+      if (s.last_updated && (!latestScan || s.last_updated > latestScan)) {
+        latestScan = s.last_updated;
+      }
     }
   }
   const el = document.getElementById('challenge-countdown');
@@ -2004,7 +2011,16 @@ function renderHero() {
     const ago = Math.round((Date.now() - d.getTime()) / 60000);
     el.textContent = est + ' EST';
     el.className = 'challenge-timer';
-    sub.textContent = ago < 60 ? `${ago}m ago` : `${Math.round(ago/60)}h ago`;
+    if (ago < 5) {
+      sub.textContent = 'Just now';
+      sub.style.color = 'var(--green)';
+    } else if (ago < 60) {
+      sub.textContent = `${ago}m ago`;
+      sub.style.color = ago > 45 ? 'var(--yellow)' : '';
+    } else {
+      sub.textContent = `${Math.floor(ago/60)}h ${ago%60}m ago`;
+      sub.style.color = 'var(--red)';
+    }
   } else {
     el.textContent = '--';
     sub.textContent = 'No data yet';

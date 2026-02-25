@@ -181,9 +181,20 @@ def load_closed_picks() -> list[dict]:
 
 def save_closed_picks(picks: list[dict]):
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+    # Deduplicate by pick ID — prevents phantom duplicates from re-opening
+    seen_ids = set()
+    deduped = []
+    for p in picks:
+        pid = p.get("id", "")
+        if pid in seen_ids:
+            continue
+        seen_ids.add(pid)
+        deduped.append(p)
+    if len(deduped) < len(picks):
+        print(f"  [DEDUP] Removed {len(picks) - len(deduped)} duplicate closed picks")
     # Keep last 500 closed picks to avoid file bloat
     with open(CLOSED_PICKS_PATH, "w") as f:
-        json.dump(_sanitize_for_json(picks[-500:]), f, indent=2)
+        json.dump(_sanitize_for_json(deduped[-500:]), f, indent=2)
 
 
 def load_strategy_performance() -> dict:
