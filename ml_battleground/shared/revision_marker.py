@@ -82,6 +82,9 @@ def check_revision(system_id: str, data_dir: Path) -> bool:
         closed_file.write_text("[]")
         log.info(f"  Reset closed_picks.json for fresh tracking (revision {rev['date']})")
 
+    # Ensure data directory exists
+    data_dir.mkdir(parents=True, exist_ok=True)
+
     # Write marker
     marker = {
         "system_id": system_id,
