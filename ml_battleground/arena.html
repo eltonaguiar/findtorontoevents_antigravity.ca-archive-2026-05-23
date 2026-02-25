@@ -69,15 +69,29 @@ canvas{width:100%!important;height:300px!important;display:block}
 .consensus-sell{background:#ef444422;color:#ef4444}
 .consensus-systems{font-size:12px;color:#94a3b8;margin-left:auto}
 
-/* Strategy breakdown */
-.strat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:12px}
-.strat-card{background:#0a0a12;border:1px solid #1e1e3a;border-radius:8px;padding:14px;position:relative;transition:opacity .2s}
-.strat-card.hidden{display:none}
-.strat-card-name{font-size:13px;color:#94a3b8;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.strat-card-wr{font-size:22px;font-weight:800}
-.strat-card-meta{font-size:11px;color:#64748b;margin-top:4px}
-.strat-card-system{position:absolute;top:8px;right:8px;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px}
-.pnl-pos{color:#22c55e;font-weight:700}.pnl-neg{color:#ef4444;font-weight:700}
+  /* Strategy breakdown */
+  .strat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:12px}
+  .strat-card{background:#0a0a12;border:1px solid #1e1e3a;border-radius:8px;padding:14px;position:relative;transition:opacity .2s,cursor:pointer}
+  .strat-card.hidden{display:none}
+  .strat-card:hover{transform:translateY(-2px);border-color:#3b82f688}
+  .strat-card-name{font-size:13px;color:#94a3b8;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .strat-card-wr{font-size:22px;font-weight:800}
+  .strat-card-meta{font-size:11px;color:#64748b;margin-top:4px}
+  .strat-card-system{position:absolute;top:8px;right:8px;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px}
+  .pnl-pos{color:#22c55e;font-weight:700}.pnl-neg{color:#ef4444;font-weight:700}
+
+  /* Modal */
+  .modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center;z-index:1000;opacity:0;pointer-events:none;transition:opacity .2s}
+  .modal-overlay.active{opacity:1;pointer-events:auto}
+  .modal{background:#12121f;border:1px solid #1e1e3a;border-radius:12px;padding:24px;max-width:900px;width:90%;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,0.5)}
+  .modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+  .modal-title{font-size:20px;font-weight:800}
+  .modal-close{background:none;border:none;color:#94a3b8;font-size:24px;cursor:pointer;padding:4px 8px;border-radius:4px}
+  .modal-close:hover{background:#1e1e3a;color:#e2e8f0}
+  .modal-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:16px}
+  .modal-table th{text-align:left;padding:10px 12px;border-bottom:2px solid #1e1e3a;color:#64748b;text-transform:uppercase;font-size:11px;letter-spacing:.5px;white-space:nowrap;position:sticky;top:0;background:#12121f}
+  .modal-table td{padding:10px 12px;border-bottom:1px solid #1e1e3a11;white-space:nowrap}
+  .modal-table tr:hover{background:#0a0a12}
 
 /* System Cards */
 .system-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:24px 0 12px}
@@ -286,6 +300,33 @@ canvas{width:100%!important;height:300px!important;display:block}
   </div>
 </div>
 
+<!-- Strategy Trades Modal -->
+<div class="modal-overlay" id="tradeModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle">Strategy Trades</div>
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+    </div>
+    <div id="modalContent">
+      <table class="modal-table">
+        <thead>
+          <tr>
+            <th>System</th>
+            <th>Symbol</th>
+            <th>Signal</th>
+            <th>Entry</th>
+            <th>Exit</th>
+            <th>PnL %</th>
+            <th>Reason</th>
+            <th>Duration</th>
+          </tr>
+        </thead>
+        <tbody id="modalTradesBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
 <script>
 const BASE = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/ml_battleground';
 const URLS = {
@@ -335,6 +376,7 @@ function isProven(m) {
 }
 
 let _allStratCards = [];
+let _allSystemsData = null;
 
 async function loadAll() {
   const results = {};
@@ -447,6 +489,9 @@ function buildStratGrid(systems) {
   const grid = document.getElementById('stratGrid');
   const allStrats = [];
 
+  // Store full systems data for modal lookup
+  _allSystemsData = systems;
+
   ['a','b','c'].forEach(k => {
     const breakdown = systems[k]?.strategy_breakdown || systems[k]?.strategy_stats || {};
     Object.entries(breakdown).forEach(([name, data]) => {
@@ -475,8 +520,8 @@ function buildStratGrid(systems) {
     const wr = s.win_rate;
     const pnlClass = s.total_pnl >= 0 ? 'pnl-pos' : 'pnl-neg';
     const age = ageClass(s.last_code_update || s.inception);
-    const tipText = 'Inception: ' + fmtDate(s.inception) + '\\nCode updated: ' + fmtDate(s.last_code_update) + '\\nSystem: ' + s.systemLabel + '\\nTrades: ' + s.trades + '\\nPnL: ' + (s.total_pnl >= 0 ? '+' : '') + s.total_pnl.toFixed(2) + '%';
-    return `<div class="strat-card" data-age="${age}" data-idx="${i}">
+    const tipText = 'Inception: ' + fmtDate(s.inception) + '\\nCode updated: ' + fmtDate(s.last_code_update) + '\\nSystem: ' + s.systemLabel + '\\nTrades: ' + s.trades + '\\nPnL: ' + (s.total_pnl >= 0 ? '+' : '') + s.total_pnl.toFixed(2) + '%' + '\\n\\nClick to view trade details';
+    return `<div class="strat-card" data-age="${age}" data-idx="${i}" data-strategy="${s.name}" data-system="${s.system}" onclick="openStrategyModal('${s.name}', '${s.system}')">
       <span class="strat-card-system" style="background:${COLORS[s.system]}22;color:${COLORS[s.system]}">${s.systemLabel.split(' ').pop()}</span>
       <div class="strat-card-name tip" data-tip="${tipText}">${s.name.replace(/_/g, ' ')} ${ageBadge(s.last_code_update || s.inception)}</div>
       <div class="strat-card-wr" style="color:${wrColor(wr)}">${wr.toFixed(0)}%</div>
@@ -485,6 +530,72 @@ function buildStratGrid(systems) {
     </div>`;
   }).join('');
 }
+
+function openStrategyModal(strategyName, systemKey) {
+  const modal = document.getElementById('tradeModal');
+  const title = document.getElementById('modalTitle');
+  const tbody = document.getElementById('modalTradesBody');
+
+  title.textContent = `${NAMES[systemKey]} - ${strategyName.replace(/_/g, ' ')} Trades`;
+
+  if (!_allSystemsData) {
+    tbody.innerHTML = '<tr><td colspan="8">No data available</td></tr>';
+    modal.classList.add('active');
+    return;
+  }
+
+  const systemData = _allSystemsData[systemKey];
+  const allClosed = systemData?.recent_closed || systemData?.closed_trades || [];
+  const strategyTrades = allClosed.filter(t => t.strategy === strategyName);
+
+  if (strategyTrades.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="8">No closed trades for this strategy yet</td></tr>';
+  } else {
+    tbody.innerHTML = strategyTrades.map(t => {
+      const pnl = t.net_pnl_pct ?? t.net_pnl ?? 0;
+      const pnlClass = pnl >= 0 ? 'pnl-pos' : 'pnl-neg';
+      const sig = t.signal_type || t.signal || 'BUY';
+      const sigClass = sig.toLowerCase() === 'buy' ? 'badge-buy' : 'badge-sell';
+      const duration = t.duration || calculateDuration(t.timestamp, t.closed_at);
+      return `<tr>
+        <td><span style="color:${COLORS[systemKey]};font-weight:700">${NAMES[systemKey].split(' ').pop()}</span></td>
+        <td><strong>${t.symbol||'--'}</strong></td>
+        <td><span class="badge ${sigClass}">${sig}</span></td>
+        <td>${fmtNum(t.entry_price ?? t.entry,4)}</td>
+        <td>${fmtNum(t.exit_price ?? t.exit,4)}</td>
+        <td class="${pnlClass}">${fmtPct(pnl)}</td>
+        <td style="font-size:11px;color:#94a3b8;max-width:200px">${t.exit_reason||'--'}</td>
+        <td style="font-size:11px;color:#64748b">${duration}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  modal.classList.add('active');
+}
+
+function closeModal() {
+  document.getElementById('tradeModal').classList.remove('active');
+}
+
+function calculateDuration(start, end) {
+  if (!start || !end) return '--';
+  const startMs = new Date(start).getTime();
+  const endMs = new Date(end).getTime();
+  const diffHrs = (endMs - startMs) / 3600000;
+  if (diffHrs < 1) return Math.round(diffHrs * 60) + 'm';
+  if (diffHrs < 24) return Math.round(diffHrs) + 'h';
+  return Math.round(diffHrs / 24) + 'd';
+}
+
+// Close modal on overlay click
+document.getElementById('tradeModal').addEventListener('click', (e) => {
+  if (e.target.id === 'tradeModal') closeModal();
+});
+
+// Close modal on Escape key
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeModal();
+});
 
 function filterStrats(filter) {
   document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
