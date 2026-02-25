@@ -889,6 +889,90 @@
     padding: 4px 10px;
   }
 
+  /* ── STRATEGY DETAIL EXPAND ── */
+  .strategy-name-link {
+    cursor: pointer;
+    color: var(--purple-light);
+    text-decoration: none;
+    border-bottom: 1px dashed rgba(168, 85, 247, 0.4);
+    transition: all 0.15s;
+  }
+  .strategy-name-link:hover {
+    color: #c084fc;
+    border-bottom-color: #c084fc;
+  }
+  .strategy-detail-row td {
+    padding: 0 !important;
+    background: var(--bg) !important;
+    border-bottom: 1px solid var(--border) !important;
+  }
+  .strategy-detail-panel {
+    padding: 12px 16px;
+    max-height: 400px;
+    overflow-y: auto;
+  }
+  .strategy-detail-panel .detail-heading {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+  .detail-pick-row {
+    display: grid;
+    grid-template-columns: 150px 100px 70px 60px 80px 1fr;
+    gap: 8px;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(42, 42, 74, 0.3);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    align-items: center;
+  }
+  .detail-pick-row:last-child { border-bottom: none; }
+  .detail-pick-row .detail-date { color: var(--purple-light); }
+  .detail-pick-row .detail-symbol { color: var(--text); font-weight: 600; }
+  .detail-pick-row .detail-dir { font-weight: 600; }
+  .detail-pick-row .detail-dir.long { color: var(--green); }
+  .detail-pick-row .detail-dir.short { color: var(--red); }
+  .detail-pick-row .detail-result { font-weight: 600; }
+  .detail-pick-row .detail-result.win { color: var(--green); }
+  .detail-pick-row .detail-result.loss { color: var(--red); }
+  .detail-pick-row .detail-result.open { color: var(--yellow); }
+  .detail-pick-row .detail-reason {
+    color: var(--text-dim);
+    font-family: var(--sans);
+    font-size: 10px;
+    line-height: 1.3;
+    white-space: normal;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .detail-header-row {
+    display: grid;
+    grid-template-columns: 150px 100px 70px 60px 80px 1fr;
+    gap: 8px;
+    padding: 4px 0 6px;
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 4px;
+  }
+
+  @media (max-width: 640px) {
+    .detail-pick-row, .detail-header-row {
+      grid-template-columns: 120px 80px 55px 50px 1fr;
+    }
+    .detail-pick-row .detail-reason { display: none; }
+  }
+
   /* ── RESPONSIVE ── */
   @media (max-width: 640px) {
     .hero-stats { grid-template-columns: 1fr 1fr; }
@@ -1344,15 +1428,19 @@ function renderLeaderboard() {
     const tpHits = exits.TP_HIT || exits.TRAILING_STOP || 0;
     const slHits = exits.SL_HIT || 0;
 
-    rows += `<tr class="${rowClass}">
+    const detailId = `detail-${name.replace(/[^a-zA-Z0-9]/g, '_')}`;
+    rows += `<tr class="${rowClass}" style="cursor:pointer" onclick="toggleStrategyDetail('${escHtml(name)}', '${detailId}', this)">
       <td>${rankCell}</td>
-      <td><span class="strategy-name">${escHtml(name)}</span></td>
+      <td><span class="strategy-name-link" title="Click to see picks">${escHtml(name)}</span></td>
       <td class="right mono">${s.closed_picks || 0}</td>
       <td class="right mono" style="color:var(--green)">${s.wins || 0}</td>
       <td class="right mono" style="color:var(--red)">${s.losses || 0}</td>
       <td class="right mono">${wr}</td>
       <td class="right mono">${avgPnl}</td>
       <td class="right ${pnlClass}">${pnlText}<span class="mini-bar ${barClass}" style="width:${barW}px"></span></td>
+    </tr>
+    <tr class="strategy-detail-row" id="${detailId}" style="display:none">
+      <td colspan="8"><div class="strategy-detail-panel" id="${detailId}-content"></div></td>
     </tr>`;
   });
 
@@ -1373,6 +1461,75 @@ function renderLeaderboard() {
       <tbody>${rows}</tbody>
     </table>
   </div>`;
+}
+
+// ── STRATEGY DETAIL EXPAND ────────────────────────────────────────────────────
+function toggleStrategyDetail(stratName, detailId, row) {
+  const detailRow = document.getElementById(detailId);
+  if (!detailRow) return;
+
+  const isVisible = detailRow.style.display !== 'none';
+  document.querySelectorAll('.strategy-detail-row').forEach(r => r.style.display = 'none');
+  if (isVisible) return;
+
+  detailRow.style.display = 'table-row';
+  const panel = document.getElementById(detailId + '-content');
+  if (!panel) return;
+
+  const stratPicks = [...activePicks, ...closedPicks]
+    .filter(p => p.strategy === stratName)
+    .sort((a, b) => {
+      const tA = new Date(a.created_at || a.closed_at || 0).getTime();
+      const tB = new Date(b.created_at || b.closed_at || 0).getTime();
+      return tB - tA;
+    });
+
+  if (stratPicks.length === 0) {
+    panel.innerHTML = '<div style="color:var(--text-muted);font-size:11px;padding:8px;">No pick history found for this strategy.</div>';
+    return;
+  }
+
+  let html = `<div class="detail-heading">Pick History — ${escHtml(stratName)} (${stratPicks.length} picks)</div>`;
+  html += '<div class="detail-header-row"><span>Date/Time EST</span><span>Symbol</span><span>Direction</span><span>Result</span><span>PnL</span><span>Reason</span></div>';
+
+  stratPicks.forEach(p => {
+    const ts = formatDateEST(p.created_at || p.closed_at || p.entry_date);
+    const sym = p.symbol || '?';
+    const dir = p.signal_type || '?';
+    const dirCls = dir === 'BUY' ? 'long' : 'short';
+    const dirLabel = dir === 'BUY' ? 'LONG' : 'SHORT';
+
+    let result, resultCls;
+    if (p.status === 'OPEN' || p.status === 'active') {
+      result = 'OPEN';
+      resultCls = 'open';
+    } else {
+      result = (p.result || 'closed').toUpperCase();
+      resultCls = result === 'WIN' ? 'win' : result === 'LOSS' ? 'loss' : '';
+    }
+
+    let pnl = '';
+    if (typeof p.pnl_pct === 'number') {
+      const pct = (p.pnl_pct * 100).toFixed(2);
+      pnl = (p.pnl_pct >= 0 ? '+' : '') + pct + '%';
+    } else if (typeof p.unrealized_pnl_pct === 'number') {
+      const pct = (p.unrealized_pnl_pct * 100).toFixed(2);
+      pnl = (p.unrealized_pnl_pct >= 0 ? '+' : '') + pct + '% (live)';
+    }
+
+    const reason = p.reason || p.exit_reason || '';
+
+    html += `<div class="detail-pick-row">
+      <span class="detail-date">${escHtml(ts)}</span>
+      <span class="detail-symbol">${escHtml(sym)}</span>
+      <span class="detail-dir ${dirCls}">${dirLabel}</span>
+      <span class="detail-result ${resultCls}">${result}</span>
+      <span style="font-weight:600;color:${p.pnl_pct >= 0 || p.unrealized_pnl_pct >= 0 ? 'var(--green)' : 'var(--red)'}">${pnl || '\u2014'}</span>
+      <span class="detail-reason">${escHtml(reason)}</span>
+    </div>`;
+  });
+
+  panel.innerHTML = html;
 }
 
 // ── FILTER STATE ──────────────────────────────────────────────────────────────
