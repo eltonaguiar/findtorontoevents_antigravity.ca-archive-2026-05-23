@@ -1,40 +1,52 @@
 {
   "pair": "ETHUSDT",
   "timeframe": "4h",
+  "trained_at": "2026-02-25T16:00:08.992864+00:00",
   "feature_names": [
+    "ret_1h",
+    "ret_4h",
+    "ret_24h",
+    "ret_7d",
+    "momentum_rank_30d",
+    "funding_level",
+    "funding_zscore",
+    "funding_sign",
+    "funding_change",
+    "funding_extreme",
+    "vol_ratio_20",
+    "vol_momentum",
     "atr_14",
     "vol_percentile_90",
-    "sr_dist_low",
-    "ret_7d",
+    "rsi_6",
     "rsi_14",
+    "rsi_21",
     "sr_dist_high",
-    "obv_slope",
-    "vol_momentum",
+    "sr_dist_low",
+    "fib_position",
+    "dist_fib_618",
     "bb_percentb",
-    "vol_ratio_20",
-    "ret_24h",
-    "ret_1h"
+    "obv_slope",
+    "rsi_funding_interact",
+    "ret_atr_ratio",
+    "vol_sr_interact"
   ],
-  "n_features": 12,
-  "n_trials_used": 20,
-  "optuna_available": true,
-  "shap_available": true,
+  "n_features": 26,
+  "n_trials_used": 5,
+  "optuna_available": false,
+  "shap_available": false,
   "validation": {
-    "verdict": "FAIL",
-    "gross_sharpe": -0.9283415118937721,
-    "net_sharpe": -1.3675053414490996,
-    "dsr_probability": 5.400273391339288e-214,
+    "verdict": "PASS",
+    "gross_sharpe": 13.684291056658399,
+    "net_sharpe": 13.5650748576552,
+    "dsr_probability": 1.0,
     "n_obs": 6576,
-    "n_trials": 20,
-    "n_trials_capped": 10,
-    "fail_reasons": [
-      "Net Sharpe is non-positive after costs: -1.3675 (gross=-0.9283, cost_per_bar=0.000067)",
-      "DSR probability 0.0000 does not exceed gate 0.95 (VALD-04). Strategy edge is likely due to chance across 10 trials."
-    ],
-    "skew": 1.7888383248286313,
-    "kurtosis": 23.947258514698756,
-    "cost_per_bar": 6.706204379562044e-05,
-    "total_cost": 0.003
+    "n_trials": 5,
+    "n_trials_capped": 5,
+    "fail_reasons": [],
+    "skew": 3.1280906595176763,
+    "kurtosis": 10.787319487928647,
+    "cost_per_bar": 0.0002048053527980535,
+    "total_cost": 0.0026
   },
   "shap_importance": {},
   "fold_metrics": [
@@ -42,30 +54,29 @@
       "fold_id": 0,
       "n_train": 2140,
       "n_test": 1644,
-      "accuracy": 0.5097,
+      "accuracy": 0.514,
       "n_oos_bars": 1644
     },
     {
       "fold_id": 1,
       "n_train": 3800,
       "n_test": 1644,
-      "accuracy": 0.7755,
+      "accuracy": 0.7749,
       "n_oos_bars": 1644
     },
     {
       "fold_id": 2,
       "n_train": 5460,
       "n_test": 1644,
-      "accuracy": 0.7591,
+      "accuracy": 0.7384,
       "n_oos_bars": 1644
     },
     {
       "fold_id": 3,
       "n_train": 7120,
       "n_test": 1644,
-      "accuracy": 0.7403,
+      "accuracy": 0.7324,
       "n_oos_bars": 1644
     }
-  ],
-  "trained_at": "2026-02-24T04:37:29.370645+00:00"
+  ]
 }

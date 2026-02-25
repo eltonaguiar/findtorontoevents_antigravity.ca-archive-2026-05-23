@@ -1,36 +1,52 @@
 {
   "pair": "BTCUSDT",
   "timeframe": "4h",
+  "trained_at": "2026-02-25T15:59:36.134334+00:00",
   "feature_names": [
-    "atr_14",
+    "ret_1h",
+    "ret_4h",
+    "ret_24h",
     "ret_7d",
+    "momentum_rank_30d",
+    "funding_level",
+    "funding_zscore",
+    "funding_sign",
+    "funding_change",
+    "funding_extreme",
+    "vol_ratio_20",
+    "vol_momentum",
+    "atr_14",
     "vol_percentile_90",
+    "rsi_6",
+    "rsi_14",
+    "rsi_21",
     "sr_dist_high",
     "sr_dist_low",
+    "fib_position",
+    "dist_fib_618",
     "bb_percentb",
     "obv_slope",
-    "rsi_14",
-    "ret_24h",
-    "vol_ratio_20",
-    "vol_momentum"
+    "rsi_funding_interact",
+    "ret_atr_ratio",
+    "vol_sr_interact"
   ],
-  "n_features": 11,
-  "n_trials_used": 20,
-  "optuna_available": true,
-  "shap_available": true,
+  "n_features": 26,
+  "n_trials_used": 5,
+  "optuna_available": false,
+  "shap_available": false,
   "validation": {
     "verdict": "PASS",
-    "gross_sharpe": 1.8207806543874732,
-    "net_sharpe": 1.579524644858151,
+    "gross_sharpe": 15.970792526418393,
+    "net_sharpe": 15.829169827917887,
     "dsr_probability": 1.0,
     "n_obs": 6576,
-    "n_trials": 20,
-    "n_trials_capped": 10,
+    "n_trials": 5,
+    "n_trials_capped": 5,
     "fail_reasons": [],
-    "skew": 4.302479187760404,
-    "kurtosis": 50.50657967815057,
-    "cost_per_bar": 2.782846715328467e-05,
-    "total_cost": 0.003
+    "skew": 2.5895044623122114,
+    "kurtosis": 7.706964826533683,
+    "cost_per_bar": 0.0002712287104622871,
+    "total_cost": 0.0026
   },
   "shap_importance": {},
   "fold_metrics": [
@@ -38,30 +54,29 @@
       "fold_id": 0,
       "n_train": 2140,
       "n_test": 1644,
-      "accuracy": 0.5918,
+      "accuracy": 0.5803,
       "n_oos_bars": 1644
     },
     {
       "fold_id": 1,
       "n_train": 3800,
       "n_test": 1644,
-      "accuracy": 0.7506,
+      "accuracy": 0.6813,
       "n_oos_bars": 1644
     },
     {
       "fold_id": 2,
       "n_train": 5460,
       "n_test": 1644,
-      "accuracy": 0.705,
+      "accuracy": 0.6247,
       "n_oos_bars": 1644
     },
     {
       "fold_id": 3,
       "n_train": 7120,
       "n_test": 1644,
-      "accuracy": 0.5827,
+      "accuracy": 0.6235,
       "n_oos_bars": 1644
     }
-  ],
-  "trained_at": "2026-02-24T04:37:05.744136+00:00"
+  ]
 }

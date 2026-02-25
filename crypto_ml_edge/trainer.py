@@ -413,16 +413,24 @@ class EdgeTrainer:
         # calibration spreads them for better threshold filtering.
         if _CALIBRATION_AVAILABLE:
             try:
-                X_final = X_pruned if selected_features else X_full
+                X_final = X_pruned if (selected_features and selected_features != list(X_full.columns)) else X_full
                 # Hold out first 10% as calibration set (already excluded from training)
                 cal_size = max(50, int(0.1 * len(X_final)))
                 X_cal = X_final.iloc[:cal_size]
                 y_cal = _remap_labels(y_full.iloc[:cal_size].dropna().astype(int))
                 if len(X_cal) >= 30 and len(np.unique(y_cal)) > 1:
-                    calibrated = CalibratedClassifierCV(
-                        final_pipeline, method="isotonic", cv="prefit"
-                    )
-                    calibrated.fit(X_cal, y_cal)
+                    # sklearn >=1.8 removed cv="prefit"; use 2-fold on cal set
+                    try:
+                        calibrated = CalibratedClassifierCV(
+                            final_pipeline, method="isotonic", cv="prefit"
+                        )
+                        calibrated.fit(X_cal, y_cal)
+                    except (TypeError, ValueError):
+                        # Fallback for sklearn >=1.8
+                        calibrated = CalibratedClassifierCV(
+                            final_pipeline, method="isotonic", cv=2
+                        )
+                        calibrated.fit(X_cal, y_cal)
                     final_pipeline = calibrated
                     logger.info("Isotonic probability calibration applied")
             except Exception as e:

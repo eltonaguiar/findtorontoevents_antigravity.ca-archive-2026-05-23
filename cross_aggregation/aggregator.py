@@ -34,6 +34,7 @@ SYSTEMS: Dict[str, str] = {
     "breakout_a":       "breakout_arena/approach_a_sr_breakout/data/active_picks.json",
     "breakout_b":       "breakout_arena/approach_b_ml_breakout/data/active_picks.json",
     "breakout_c":       "breakout_arena/approach_c_spike_reverse/data/active_picks.json",
+    "claws_of_doom":    "ml_battleground/system_f_clawsofdoom/data/active_picks.json",
 }
 
 CONSENSUS_THRESHOLD: int = 3       # Minimum agreeing systems to emit a pick
