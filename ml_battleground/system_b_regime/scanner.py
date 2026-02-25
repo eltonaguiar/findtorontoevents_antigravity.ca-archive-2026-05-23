@@ -183,10 +183,14 @@ def scan():
 
             # --- Research-backed pre-trade filters ---
             # ATR percentile filter (Wilder 1978)
+            # Exception: SELL signals during panic — high vol is where shorts thrive
             atr_vals = ind.atr(df["High"], df["Low"], df["Close"], 14)
             if len(atr_vals) >= 50 and not atr_percentile_filter(atr_vals.values):
-                print(f"    [filtered] {pair}: ATR outside 40-95th percentile")
-                continue
+                if fg_direction == "SELL" and fear_greed < 25:
+                    print(f"    [exempt] {pair}: ATR filter bypassed for SELL in PANIC (F&G={fear_greed})")
+                else:
+                    print(f"    [filtered] {pair}: ATR outside 40-95th percentile")
+                    continue
 
             # Volume confirmation gate
             vol_col = "volume" if "volume" in df.columns else "Volume"

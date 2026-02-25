@@ -196,17 +196,19 @@ def scan():
                 )
                 ml_score, method = predict(features)
 
-                # --- Dynamic ML Threshold (CRITICAL FIX) ---
-                # During PANIC/WARNING, raise filter to block low-quality signals.
-                # Static 0.65 passed everything at F&G=5-8 → 10% WR.
-                # PANIC: only highest-conviction signals (0.85+)
-                # WARNING: elevated bar (0.75+)
-                # CAUTION/SAFE: normal threshold (0.65)
+                # --- Dynamic ML Threshold ---
+                # During PANIC/WARNING, raise filter to block low-quality BUY signals.
+                # But SELL signals use lower threshold — the ML model hasn't been
+                # trained on SHORT patterns yet, so we rely more on strategy logic.
+                # PANIC BUY: 0.85 (only highest-conviction), SELL: 0.55 (trust strategy)
+                # WARNING: BUY 0.75, SELL 0.60
+                # CAUTION/SAFE: normal 0.65
+                sig_type_for_filter = sig.get("signal_type", "BUY")
                 dynamic_filter = FILTER_THRESHOLD
                 if health == MarketHealth.PANIC:
-                    dynamic_filter = 0.85
+                    dynamic_filter = 0.55 if sig_type_for_filter == "SELL" else 0.85
                 elif health == MarketHealth.WARNING:
-                    dynamic_filter = 0.75
+                    dynamic_filter = 0.60 if sig_type_for_filter == "SELL" else 0.75
                 print(f"    ML filter: {pair} {sig.get('strategy','?')} -> score={ml_score:.3f} ({method}), threshold={dynamic_filter} (health={health.value})")
 
                 # F&G directional filter: skip signals against market direction
@@ -241,9 +243,15 @@ def scan():
                 atr_now = float(atr_val.iloc[-1]) if len(atr_val) > 0 else sig["entry_price"] * 0.02
 
                 # ATR percentile filter: only trade in goldilocks vol zone (Wilder 1978)
+                # Exception: SELL signals during panic benefit from HIGH volatility
+                # — shorts thrive in volatile downtrends, skip upper bound for SELL
+                sig_dir = sig.get("signal_type", "BUY")
                 if not atr_percentile_filter(atr_val.values):
-                    print(f"    [filtered] {pair}: ATR outside 40-95th percentile")
-                    continue
+                    if sig_dir == "SELL" and health == MarketHealth.PANIC:
+                        print(f"    [exempt] {pair} {strat_name}: ATR filter bypassed for SELL in PANIC")
+                    else:
+                        print(f"    [filtered] {pair}: ATR outside 40-95th percentile")
+                        continue
 
                 # Volume confirmation gate (microstructure)
                 vol_col = "volume" if "volume" in df.columns else "Volume"
