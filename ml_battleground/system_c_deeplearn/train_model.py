@@ -2,10 +2,12 @@
 Training pipeline for System C: "The Neural Net".
 GRU-Attention model with multi-task loss: BCE(entry) + 0.5*MSE(tp) + 0.5*MSE(sl).
 
-Features per bar (16):
+Features per bar (24):
   OHLCV normalized by 200-bar rolling mean, RSI(14), MACD histogram,
   Bollinger %B, volume ratio vs 20-bar MA, ATR normalized, hour sin/cos,
-  BTC return, Fear & Greed (0-1), funding rate, price vs EMA200.
+  BTC return, Fear & Greed (0-1), funding rate, price vs EMA200,
+  log return, lagged returns (3/5/10/20), Fibonacci position + dist_618,
+  volume z-score.
 
 Labels: Triple-barrier with regression targets for TP/SL distances in ATR units.
 
@@ -49,7 +51,7 @@ MODEL_PATH = os.path.join(MODEL_DIR, "gru_attention.pt")
 SCALER_PATH = os.path.join(MODEL_DIR, "feature_scaler.joblib")
 
 # Training hyperparameters
-NUM_FEATURES = 16
+NUM_FEATURES = 24  # was 16 — added Fib, lagged returns, log returns, vol z-score
 SEQ_LEN = 200
 BATCH_SIZE = 32
 NUM_EPOCHS = 100
@@ -67,9 +69,9 @@ def build_features_for_df(df: pd.DataFrame, fear_greed_val: float = 0.5,
                           funding_rate: float = 0.0,
                           btc_returns: Optional[pd.Series] = None) -> np.ndarray:
     """
-    Build feature matrix (n_bars, 16) from a single-pair DataFrame.
+    Build feature matrix (n_bars, 24) from a single-pair DataFrame.
 
-    Features:
+    Features (original 16):
       0: Open / 200-bar rolling mean of Close
       1: High / 200-bar rolling mean of Close
       2: Low / 200-bar rolling mean of Close
@@ -86,6 +88,16 @@ def build_features_for_df(df: pd.DataFrame, fear_greed_val: float = 0.5,
      13: Fear & Greed (0-1)
      14: Funding rate
      15: Close / EMA(200)
+
+    New features (8 — research-backed):
+     16: Log return (1-bar) — stationarity (López de Prado)
+     17: Lagged return (3-bar) — autoregressive momentum
+     18: Lagged return (5-bar) — short-term momentum
+     19: Lagged return (10-bar) — medium-term momentum
+     20: Lagged return (20-bar) — longer-term momentum
+     21: Fibonacci position (0=swing_low, 1=swing_high) — Osler 2000, +6.89% ROI
+     22: Distance to 61.8% Fib level — institutional cluster level
+     23: Volume z-score (20-bar) — standardized volume signal
     """
     close = df["Close"]
     high = df["High"]
@@ -152,24 +164,56 @@ def build_features_for_df(df: pd.DataFrame, fear_greed_val: float = 0.5,
     ema200 = ema(close, 200)
     f_price_ema = (close / ema200.replace(0, np.nan)).fillna(1.0).values
 
-    # Stack into (n, 16)
+    # === NEW RESEARCH-BACKED FEATURES (16-23) ===
+
+    # 16: Log return (1-bar) — stationary representation (López de Prado)
+    f_log_ret = np.log(close / close.shift(1)).fillna(0).values
+
+    # 17-20: Lagged returns at multiple windows (autoregressive effects)
+    f_lag_3 = (close / close.shift(3) - 1).fillna(0).values
+    f_lag_5 = (close / close.shift(5) - 1).fillna(0).values
+    f_lag_10 = (close / close.shift(10) - 1).fillna(0).values
+    f_lag_20 = (close / close.shift(20) - 1).fillna(0).values
+
+    # 21-22: Fibonacci retracement features (Osler 2000, +6.89% ROI)
+    swing_h = high.rolling(60, min_periods=20).max()
+    swing_l = low.rolling(60, min_periods=20).min()
+    fib_range = (swing_h - swing_l).replace(0, np.nan)
+    f_fib_position = ((close - swing_l) / fib_range).fillna(0.5).values
+    fib_618 = swing_h - 0.618 * (swing_h - swing_l)
+    f_dist_fib_618 = ((close - fib_618) / close.replace(0, np.nan)).fillna(0).values
+
+    # 23: Volume z-score (20-bar) — standardized volume signal
+    vol_mean_20 = volume.rolling(20, min_periods=5).mean()
+    vol_std_20 = volume.rolling(20, min_periods=5).std().replace(0, np.nan)
+    f_vol_zscore = ((volume - vol_mean_20) / vol_std_20).fillna(0).clip(-3, 3).values
+
+    # Stack into (n, 24)
     features = np.column_stack([
-        f_open,       # 0
-        f_high,       # 1
-        f_low,        # 2
-        f_close,      # 3
-        f_volume,     # 4
-        rsi_vals,     # 5
-        f_macd,       # 6
-        f_bb,         # 7
-        f_vol_ratio,  # 8
-        f_atr,        # 9
-        f_hour_sin,   # 10
-        f_hour_cos,   # 11
-        f_btc_ret,    # 12
-        f_fg,         # 13
-        f_funding,    # 14
-        f_price_ema,  # 15
+        f_open,         # 0
+        f_high,         # 1
+        f_low,          # 2
+        f_close,        # 3
+        f_volume,       # 4
+        rsi_vals,       # 5
+        f_macd,         # 6
+        f_bb,           # 7
+        f_vol_ratio,    # 8
+        f_atr,          # 9
+        f_hour_sin,     # 10
+        f_hour_cos,     # 11
+        f_btc_ret,      # 12
+        f_fg,           # 13
+        f_funding,      # 14
+        f_price_ema,    # 15
+        f_log_ret,      # 16: log return (stationary)
+        f_lag_3,        # 17: 3-bar momentum
+        f_lag_5,        # 18: 5-bar momentum
+        f_lag_10,       # 19: 10-bar momentum
+        f_lag_20,       # 20: 20-bar momentum
+        f_fib_position, # 21: Fibonacci position [0-1]
+        f_dist_fib_618, # 22: distance to 61.8% Fib level
+        f_vol_zscore,   # 23: volume z-score
     ])
 
     # Replace NaN/inf with 0

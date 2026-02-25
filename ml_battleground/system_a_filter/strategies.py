@@ -1,5 +1,5 @@
 """
-System A: 16 proven strategies for "The Filter".
+System A: 17 proven strategies for "The Filter".
 Each returns list[dict] of raw signals (TP/SL set by S/R engine in scanner).
 
 Strategies:
@@ -19,6 +19,7 @@ Strategies:
 14. bb_mean_reversion — Bollinger Band mean reversion for range-bound markets
 15. keltner_channel_breakout — Volatility expansion breakout (55-62% WR)
 16. rsi_divergence — RSI divergence (replaces raw RSI oversold, 55-65% WR)
+17. fibonacci_retracement — Fib 38.2/50/61.8% pullback + RSI (Osler 2000, +6.89% ROI)
 """
 import numpy as np
 import pandas as pd
@@ -54,6 +55,7 @@ def run_all_strategies(df: pd.DataFrame, pair: str, interval: str = "1h", **kwar
         bb_mean_reversion,
         keltner_channel_breakout,
         rsi_divergence,
+        fibonacci_retracement,
     ]:
         try:
             sigs = strategy_fn(df, pair)
@@ -1019,5 +1021,140 @@ def rsi_divergence(df: pd.DataFrame, pair: str) -> list[dict]:
                      f"vol={vol_ratio:.1f}x"),
                     atr_value=atr_now, volume_ratio=vol_ratio, rsi_value=curr_rsi,
                 ))
+
+    return signals
+
+
+# --- Strategy 17: Fibonacci Retracement Bounce ---
+
+def fibonacci_retracement(df: pd.DataFrame, pair: str) -> list[dict]:
+    """
+    Fibonacci retracement pullback + RSI confirmation.
+    Research: +6.89% ROI improvement (Springer 2024), Osler (2000) FRBNY.
+
+    BUY: Price at 38.2%, 50%, or 61.8% Fib level in uptrend + RSI < 50.
+    SELL: Price at Fib level in downtrend + RSI > 50.
+    """
+    close = df["Close"].values
+    high = df["High"].values
+    low = df["Low"].values
+
+    if len(close) < 80:
+        return []
+
+    c = float(close[-1])
+    atr_val = ind.atr(df["High"], df["Low"], df["Close"], 14)
+    atr_now = float(atr_val.iloc[-1]) if len(atr_val) > 0 else c * 0.02
+
+    # Determine trend using 50/200 SMA
+    sma50 = float(ind.sma(df["Close"], 50).iloc[-1])
+    if len(df) >= 200:
+        sma200 = float(ind.sma(df["Close"], 200).iloc[-1])
+    else:
+        sma200 = float(ind.sma(df["Close"], min(len(df) - 1, 100)).iloc[-1])
+
+    uptrend = sma50 > sma200
+
+    # Find swing high and swing low in last 60 bars
+    lookback = min(60, len(close) - 5)
+    window_high = high[-(lookback + 5):-5]
+    window_low = low[-(lookback + 5):-5]
+
+    if len(window_high) < 20:
+        return []
+
+    swing_high = float(np.max(window_high))
+    swing_low = float(np.min(window_low))
+    swing_range = swing_high - swing_low
+
+    # Minimum swing range: 5% of price (filter tiny swings)
+    if swing_range / c < 0.05:
+        return []
+
+    # Fibonacci levels (retracement from high to low)
+    fib_levels = {
+        0.382: swing_high - 0.382 * swing_range,
+        0.500: swing_high - 0.500 * swing_range,
+        0.618: swing_high - 0.618 * swing_range,
+    }
+
+    # Check if price is near any Fib level (within 1.5% tolerance)
+    tolerance = 0.015
+    hit_level = None
+    hit_price = None
+    best_dist = float("inf")
+
+    for level, fib_price in fib_levels.items():
+        distance = abs(c - fib_price) / fib_price
+        if distance <= tolerance and distance < best_dist:
+            hit_level = level
+            hit_price = fib_price
+            best_dist = distance
+
+    if hit_level is None:
+        return []
+
+    rsi_val = float(ind.rsi(df["Close"], 14).iloc[-1])
+    vol = df["Volume"].values if "Volume" in df.columns else df["volume"].values
+    vol_ratio = float(vol[-1] / np.mean(vol[-20:])) if np.mean(vol[-20:]) > 0 else 1.0
+
+    signals = []
+
+    # Bullish: uptrend + price at Fib pullback + RSI < 50
+    if uptrend and rsi_val < 50:
+        confidence = 0.62
+        if hit_level == 0.382:
+            confidence += 0.06  # shallow = strong trend
+        elif hit_level == 0.500:
+            confidence += 0.04
+        elif hit_level == 0.618:
+            confidence += 0.03  # deeper = riskier but better R:R
+        if rsi_val < 35:
+            confidence += 0.03  # deeply oversold bonus
+        if vol_ratio > 1.5:
+            confidence += 0.03  # volume confirmation
+        confidence = min(0.82, confidence)
+
+        signals.append(_base_signal(
+            "fibonacci_retracement", pair, "BUY", c, confidence,
+            (f"Fib {hit_level*100:.1f}% pullback in uptrend (50>200 SMA). "
+             f"RSI={rsi_val:.0f}, swing {swing_low:.4g}->{swing_high:.4g}. "
+             f"Osler (2000): institutional clusters at Fib levels"),
+            atr_value=atr_now,
+            rsi_value=rsi_val,
+            volume_ratio=vol_ratio,
+            fib_level=hit_level,
+            fib_price=round(hit_price, 8),
+            swing_high=round(swing_high, 8),
+            swing_low=round(swing_low, 8),
+        ))
+
+    # Bearish: downtrend + price at Fib rebound + RSI > 50
+    elif not uptrend and rsi_val > 50:
+        confidence = 0.60
+        if hit_level == 0.382:
+            confidence += 0.05
+        elif hit_level == 0.500:
+            confidence += 0.04
+        elif hit_level == 0.618:
+            confidence += 0.03
+        if rsi_val > 65:
+            confidence += 0.03
+        if vol_ratio > 1.5:
+            confidence += 0.03
+        confidence = min(0.82, confidence)
+
+        signals.append(_base_signal(
+            "fibonacci_retracement", pair, "SELL", c, confidence,
+            (f"Fib {hit_level*100:.1f}% rebound in downtrend (50<200 SMA). "
+             f"RSI={rsi_val:.0f}, swing {swing_low:.4g}->{swing_high:.4g}"),
+            atr_value=atr_now,
+            rsi_value=rsi_val,
+            volume_ratio=vol_ratio,
+            fib_level=hit_level,
+            fib_price=round(hit_price, 8),
+            swing_high=round(swing_high, 8),
+            swing_low=round(swing_low, 8),
+        ))
 
     return signals

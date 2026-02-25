@@ -28,13 +28,14 @@ from system_a_filter.strategies import (
     ornstein_uhlenbeck,
     rsi_bb_macd_confluence,
     supertrend_volume_confirmed,
+    fibonacci_retracement,
 )
 
 
 # --- Regime-to-Strategy mapping ---
 REGIME_STRATEGIES = {
     "trending_up": {
-        "strategies": ["supertrend_follow", "ema_stack", "rsi_macd_confluence"],
+        "strategies": ["supertrend_follow", "ema_stack", "rsi_macd_confluence", "fibonacci_retracement"],
         "tp_atr_mult": 3.5,
         "sl_atr_mult": 1.5,
         "position_scale": 1.0,
@@ -50,7 +51,7 @@ REGIME_STRATEGIES = {
         "description": "Counter-trend reversals and short setups",
     },
     "range_bound": {
-        "strategies": ["ornstein_uhlenbeck", "connors_rsi2", "bollinger_keltner_squeeze", "rsi_macd_confluence", "swing_failure_pattern"],
+        "strategies": ["ornstein_uhlenbeck", "connors_rsi2", "bollinger_keltner_squeeze", "rsi_macd_confluence", "swing_failure_pattern", "fibonacci_retracement"],
         "tp_atr_mult": 3.0,   # raised from 2.0 — enforce minimum 2:1 TP:SL ratio
         "sl_atr_mult": 1.5,   # was 1.0 — too tight, instant stops in volatile ranges
         "position_scale": 1.0,
@@ -77,6 +78,7 @@ STRATEGY_FUNCTIONS = {
     "ornstein_uhlenbeck": ornstein_uhlenbeck,
     "rsi_bb_macd_confluence": rsi_bb_macd_confluence,
     "supertrend_volume_confirmed": supertrend_volume_confirmed,
+    "fibonacci_retracement": fibonacci_retracement,
 }
 
 

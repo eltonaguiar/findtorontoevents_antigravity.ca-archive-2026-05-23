@@ -70,7 +70,7 @@ _ARCH_CFG = _load_arch_config()
 ENTRY_THRESHOLD = 0.65      # minimum entry probability
 MIN_RR = 1.5                # minimum risk-reward ratio
 SEQ_LEN = _ARCH_CFG.get("seq_len", 200)  # sequence length for model input
-NUM_FEATURES = 16
+NUM_FEATURES = 24  # was 16 — added Fib, lagged returns, log returns, vol z-score
 
 
 def load_model():
@@ -143,9 +143,8 @@ def load_model():
 
 def build_features_for_inference(df, fear_greed_val, funding_rate, btc_returns=None):
     """
-    Build feature matrix for a single pair DataFrame.
-    Same features as train_model.build_features_for_df but imported inline
-    to avoid circular dependency.
+    Build feature matrix (n, 24) for a single pair DataFrame.
+    Must match train_model.build_features_for_df exactly (same 24 features).
     """
     from shared.indicators import rsi as calc_rsi, macd as calc_macd
     from shared.indicators import bollinger_bands as calc_bb, atr as calc_atr, ema as calc_ema
@@ -213,10 +212,36 @@ def build_features_for_inference(df, fear_greed_val, funding_rate, btc_returns=N
     ema200 = calc_ema(close, 200)
     f_price_ema = (close / ema200.replace(0, np.nan)).fillna(1.0).values
 
+    # === NEW RESEARCH-BACKED FEATURES (16-23) — must match train_model ===
+
+    # 16: Log return (1-bar) — stationary representation
+    f_log_ret = np.log(close / close.shift(1)).fillna(0).values
+
+    # 17-20: Lagged returns at multiple windows
+    f_lag_3 = (close / close.shift(3) - 1).fillna(0).values
+    f_lag_5 = (close / close.shift(5) - 1).fillna(0).values
+    f_lag_10 = (close / close.shift(10) - 1).fillna(0).values
+    f_lag_20 = (close / close.shift(20) - 1).fillna(0).values
+
+    # 21-22: Fibonacci retracement features (Osler 2000, +6.89% ROI)
+    swing_h = high.rolling(60, min_periods=20).max()
+    swing_l = low.rolling(60, min_periods=20).min()
+    fib_range = (swing_h - swing_l).replace(0, np.nan)
+    f_fib_position = ((close - swing_l) / fib_range).fillna(0.5).values
+    fib_618 = swing_h - 0.618 * (swing_h - swing_l)
+    f_dist_fib_618 = ((close - fib_618) / close.replace(0, np.nan)).fillna(0).values
+
+    # 23: Volume z-score (20-bar)
+    vol_mean_20 = volume.rolling(20, min_periods=5).mean()
+    vol_std_20 = volume.rolling(20, min_periods=5).std().replace(0, np.nan)
+    f_vol_zscore = ((volume - vol_mean_20) / vol_std_20).fillna(0).clip(-3, 3).values
+
     features = np.column_stack([
-        f_open, f_high, f_low, f_close, f_volume,
-        rsi_vals, f_macd, f_bb, f_vol_ratio, f_atr,
-        f_hour_sin, f_hour_cos, f_btc_ret, f_fg, f_funding, f_price_ema,
+        f_open, f_high, f_low, f_close, f_volume,          # 0-4
+        rsi_vals, f_macd, f_bb, f_vol_ratio, f_atr,        # 5-9
+        f_hour_sin, f_hour_cos, f_btc_ret, f_fg, f_funding, f_price_ema,  # 10-15
+        f_log_ret, f_lag_3, f_lag_5, f_lag_10, f_lag_20,   # 16-20
+        f_fib_position, f_dist_fib_618, f_vol_zscore,      # 21-23
     ])
 
     return np.nan_to_num(features, nan=0.0, posinf=0.0, neginf=0.0)
