@@ -382,7 +382,7 @@ def run_scan():
         try:
             from cross_aggregation.freshpicks_notify import send_fresh_picks_batch
             # Build FORWARD-ONLY stats from closed/active picks (live TP/SL tracking)
-            m2_stats = {"total": 0, "active": len(active_picks), "wins": 0, "losses": 0,
+            m2_stats = {"total": 0, "active": len(all_active), "wins": 0, "losses": 0,
                         "win_rate": 0, "realized_pnl_pct": 0, "unrealized_pnl_pct": 0,
                         "tracking_since": "", "recent_closed": []}
             try:
@@ -406,10 +406,10 @@ def run_scan():
                     })
             except Exception:
                 pass
-            if active_picks:
+            if all_active:
                 m2_stats["unrealized_pnl_pct"] = sum(
-                    p.get("unrealized_pnl_pct", 0) for p in active_picks
-                ) / len(active_picks)
+                    p.get("unrealized_pnl_pct", 0) for p in all_active
+                ) / len(all_active)
             send_fresh_picks_batch(
                 system=f"Mercury 2 v{VERSION}",
                 picks=new_picks,
