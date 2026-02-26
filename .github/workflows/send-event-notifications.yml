@@ -1,11 +1,11 @@
-name: Send Event Notifications
+name: Send Event Notifications (DISABLED)
 
+# DISABLED Feb 26 2026 — email notifications not needed, 401 auth issue with 50webs .env
+# To re-enable: uncomment the schedule triggers below
 on:
-  schedule:
-    # Daily notifications at 8:00 AM ET (13:00 UTC)
-    - cron: '0 13 * * *'
-    # Weekly notifications at 8:00 AM ET on Mondays (13:00 UTC)
-    - cron: '0 13 * * 1'
+  # schedule:
+  #   - cron: '0 13 * * *'
+  #   - cron: '0 13 * * 1'
   workflow_dispatch:
     inputs:
       notification_type:
