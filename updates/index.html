@@ -583,6 +583,51 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 26, 2026 — Major Trading Performance Overhaul -->
+        <div class="update-entry" style="--dot-color: #ef4444;"
+          data-tags="alpha-engine,battleground,auto-tuner,stop-loss,regime,direction-filter,ml-patience" data-category="trading" data-types="fix,improvement">
+          <div class="update-date">Feb 26, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-fix">Critical Fix</span>
+            Major Trading Performance Overhaul — Kill Dead Strategies, Widen Stops, Direction-Aware Tuning
+          </div>
+          <div class="update-body">
+            <p>Root cause investigation revealed Alpha Engine at <strong>34.8% WR with -$5,751 total PnL</strong> across 141 closed picks. 79 of 89 losses were SL_HIT (stop-hunted). Battleground Systems B-E producing <strong>zero picks</strong> due to regime filter deadlock at F&amp;G=11.</p>
+
+            <h4>Immediate Fixes (Stop the Bleeding)</h4>
+            <table>
+              <tr><th>Fix</th><th>Detail</th><th>Impact</th></tr>
+              <tr><td>11 Dead Strategies Disabled</td><td><code>smart_money_fvg</code> (0/8), <code>fourier_cycle_detector</code> (0/6), <code>halloween_effect</code> (0/5), <code>price_touch_recurrence</code> (0/5), <code>cross_sectional_momentum</code> (0/3), <code>exchange_netflow_reversal</code> (0/3), <code>momentum_mean_rev_blend</code> (0/3), + 4 more</td><td>Stops hemorrhaging on 0% WR strategies</td></tr>
+              <tr><td>SL Widened 1.5x &rarr; 2.25x ATR</td><td>79/89 losses were stop-hunted by crypto wicks. Wider stops maintain 1.33:1 R:R ratio</td><td>Reduces false stop-outs</td></tr>
+              <tr><td>System B Extreme Fear Mode</td><td>F&amp;G&lt;15 regime confidence dropped 90%&rarr;55%. Directional filter (requires 70%) no longer blocks BUYs</td><td>Unblocks Battleground picks in extreme fear</td></tr>
+              <tr><td>System E PANIC/BUY Fix</td><td>Resolved contradiction: PANIC blocked BUYs but F&amp;G contrarian said BUY. Now respects F&amp;G direction</td><td>System E can generate picks again</td></tr>
+              <tr><td>System D Funding API Fix</td><td>3 retries + 1h cache + stale fallback. No more NULL funding rates</td><td>System D carry trade restored</td></tr>
+            </table>
+
+            <h4>Short-Term Fixes (Improve Signal Quality)</h4>
+            <table>
+              <tr><th>Fix</th><th>Detail</th><th>Impact</th></tr>
+              <tr><td>Direction Restrictions</td><td>6 strategies restricted to winning direction: <code>autocorrelation_exploiter</code> SELL-only (100% WR), <code>multi_sigma_reversal</code> SELL-only (100%), <code>fear_greed_extreme_dca</code> BUY-only (100%)</td><td>Eliminates losing direction trades</td></tr>
+              <tr><td>4x Boost for Proven Strategies</td><td><code>autocorrelation_exploiter</code> (83% WR, +12.2%), <code>hurst_regime_adaptive</code> (83%, +8.0%), <code>multi_sigma_reversal</code> (100%, +10.9%)</td><td>Winners get priority allocation</td></tr>
+              <tr><td>Direction-Aware Auto-Tuner</td><td>Won't kill strategies strong in one direction. RESTRICT action instead of DISABLE. Database now tracks BUY/SELL stats separately</td><td>Preserves directional edge</td></tr>
+              <tr><td>ML Strategy Patience</td><td>ML strategies get 12 picks (vs 8) before eval, 25% WR kill threshold (vs 35%). Probation instead of instant kill</td><td>Allows ML to improve with data</td></tr>
+            </table>
+
+            <h4>Key Data-Driven Decisions</h4>
+            <table>
+              <tr><th>Strategy</th><th>BUY Record</th><th>SELL Record</th><th>Action Taken</th></tr>
+              <tr><td><code>autocorrelation_exploiter</code></td><td>1/2 (50%)</td><td>4/4 (100%, +16.7%)</td><td>SELL-only + 4x boost</td></tr>
+              <tr><td><code>hurst_regime_adaptive</code></td><td>3/4 (75%, +3.7%)</td><td>2/2 (100%, +16.7%)</td><td>BUY-only + 4x boost</td></tr>
+              <tr><td><code>multi_sigma_reversal</code></td><td>—</td><td>3/3 (100%, +10.9%)</td><td>SELL-only + 3x boost</td></tr>
+              <tr><td><code>smart_money_fvg</code></td><td>0/8 (-4.7%)</td><td>—</td><td>HARD DISABLED</td></tr>
+              <tr><td><code>fourier_cycle_detector</code></td><td>0/6 (-7.8%)</td><td>—</td><td>HARD DISABLED (ML, re-eval after retrain)</td></tr>
+            </table>
+
+            <h4>Files Changed</h4>
+            <p><code>alpha_engine/auto_tuner.py</code> &middot; <code>alpha_engine/scanner.py</code> &middot; <code>alpha_engine/crypto_strategies.py</code> &middot; <code>alpha_engine/database.py</code> &middot; <code>ml_battleground/system_b_regime/regime_classifier.py</code></p>
+          </div>
+        </div>
+
     <!-- Feb 26, 2026 — Mercury 2 v1.3.0: KIMI MTF + Tiered TP -->
         <div class="update-entry" style="--dot-color: #10b981;"
           data-tags="mercury2,kimi-research,multi-timeframe,tiered-tp,trailing-stop,session-aware,volume-filter" data-category="trading" data-types="feature,improvement">
