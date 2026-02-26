@@ -9027,10 +9027,9 @@ def run_scanner() -> int:
                         state["danger_zone"] = [e for e in state.get("danger_zone", []) if e.get("id") != pid]
                     elim_engine._save_state(state)
             elim_state = elim_engine.get_state()
-            print(f"  [ELIM] Danger zone: {len(elim_state['danger_zone'])} | "
-                  f"Probation: {len(elim_state['probation'])} | "
-                  f"Eliminated: {len(elim_state['eliminated'])} | "
-                  f"Challenger pool: {elim_state['challenger_pool_remaining']}")
+            print(f"  [ELIM] Eliminated: {len(elim_state.get('eliminated', []))} | "
+                  f"Probation: {len(elim_state.get('on_probation', []))} | "
+                  f"Challengers: {len(elim_state.get('challengers', []))}")
             if eliminated_ids:
                 n_inject = elim_engine.should_inject(len(eliminated_ids))
                 if n_inject > 0:
@@ -9064,6 +9063,7 @@ def run_scanner() -> int:
                 p["forward_wr"]       = round(wr, 3)
 
     # ── v11.0 ANTIGRAVITY: SQLite Persistence ─────────────────────────
+    ts_now = now.strftime("%Y-%m-%dT%H:%M:%SZ")
     if _HAS_SQLITE:
         try:
             db = SQLiteStore()

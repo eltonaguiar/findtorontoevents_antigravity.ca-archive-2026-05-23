@@ -189,6 +189,9 @@ def scan():
     print(f"[System D - The Carry Trade] Scan started at {now.isoformat()}")
     print(f"  Version: {VERSION}")
 
+    # Ensure data directory exists before any file operations
+    os.makedirs(DATA_DIR, exist_ok=True)
+
     # Check for revision reset (archives pre-revision data, resets tracking)
     from pathlib import Path
     check_revision(SYSTEM_NAME, Path(DATA_DIR))

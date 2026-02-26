@@ -83,6 +83,7 @@ jobs:
           python3 << 'PYEOF'
           import json, os, requests
           from datetime import datetime, timezone, timedelta
+          EST = timezone(timedelta(hours=-5))
 
           webhook = os.environ.get('DISCORD_WEBHOOK_URL', '')
           if not webhook:
@@ -91,9 +92,15 @@ jobs:
 
           try:
               active = json.load(open('ml_battleground/system_f_clawsofdoom/data/active_picks.json'))
+              if not isinstance(active, list):
+                  active = []
               closed = json.load(open('ml_battleground/system_f_clawsofdoom/data/closed_picks.json'))
+              if not isinstance(closed, list):
+                  closed = []
               picks_data = json.load(open('ml_battleground/system_f_clawsofdoom/data/picks.json'))
-          except:
+              if not isinstance(picks_data, dict):
+                  picks_data = {}
+          except Exception:
               active, closed, picks_data = [], [], {}
 
           wins = sum(1 for c in closed if c.get('exit_reason') == 'TP_HIT')
@@ -147,7 +154,6 @@ jobs:
           # FreshPicks channel — new picks only
           fp_webhook = os.environ.get('DISCORD_WEBHOOK_FRESHPICKS', '')
           if fp_webhook and new_picks:
-              EST = timezone(timedelta(hours=-5))
               now_est = datetime.now(EST).strftime('%Y-%m-%d %I:%M %p EST')
               for p in new_picks:
                   sym = p.get('symbol', '???')

@@ -60,10 +60,11 @@ def run_live_scan(timeframe: str = "1h", threshold: float = 0.55):
     
     # Save picks
     out_path = RESULTS_DIR / f"live_picks_{timeframe}.json"
+    result = {"active_picks": picks, "picks": picks, "count": len(picks)}
     with open(out_path, "w") as f:
-        json.dump({"picks": picks}, f, indent=2)
-    
-    return picks
+        json.dump(result, f, indent=2)
+
+    return result
 
 if __name__ == "__main__":
     picks = run_live_scan()
