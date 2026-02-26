@@ -255,7 +255,7 @@ def aggregate() -> List[Dict]:
                 sharpe_wt = get_system_weight(sys_name)
                 system_sharpe_wts[sys_name] = round(sharpe_wt, 3)
             else:
-                sharpe_wt = 1.0 / max(len(agreeing), 1)  # equal weight fallback
+                sharpe_wt = 0.15  # fixed neutral fallback (no portfolio data yet)
 
             # Blend: confidence × (WR component) × (Sharpe component)
             score = raw_conf * (0.5 + 0.5 * wr_weight) * (0.5 + 2.0 * sharpe_wt)

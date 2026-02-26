@@ -1338,7 +1338,14 @@ def main():
         print(f"No aggregated picks at {agg_path}")
         return
 
-    picks = json.loads(agg_path.read_text())
+    raw = json.loads(agg_path.read_text())
+    # Handle both formats: plain list or dict with regime wrapper
+    if isinstance(raw, dict):
+        picks = raw.get("consensus_picks", [])
+    elif isinstance(raw, list):
+        picks = raw
+    else:
+        picks = []
     fng = _fetch_fng()
 
     # -- Dedup: only send picks we haven't sent recently --

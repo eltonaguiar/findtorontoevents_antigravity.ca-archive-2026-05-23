@@ -337,24 +337,38 @@ def compute_portfolio_risk(
 
 # ─── Private helpers ──────────────────────────────────────────────────────────
 
+# Module-level cache for F&G (avoids HTTP call on every position sizing)
+_fng_cache: dict = {"value": None, "fetched_at": 0.0}
+_FNG_CACHE_TTL = 600  # 10 minutes
+
+
 def _regime_multiplier() -> float:
-    """Fetch F&G and return a regime-based position multiplier.
+    """Return regime-based position multiplier from cached F&G index.
 
     Extreme fear (F&G < 15): 1.3x — our proven edge zone.
     Fear (F&G 15-25): 1.1x — moderate boost.
     Neutral (F&G 25-60): 1.0x — standard.
     Greed (F&G > 60): 0.6x — no edge, reduce exposure.
 
+    Caches F&G for 10 minutes to avoid HTTP call on every sizing.
     Falls back to 1.0 if fetch fails (safe default).
     """
-    try:
-        import requests
-        resp = requests.get(
-            "https://api.alternative.me/fng/?limit=1", timeout=5
-        )
-        fng = int(resp.json()["data"][0]["value"])
-    except Exception:
-        return 1.0
+    import time
+    now = time.time()
+
+    if _fng_cache["value"] is not None and (now - _fng_cache["fetched_at"]) < _FNG_CACHE_TTL:
+        fng = _fng_cache["value"]
+    else:
+        try:
+            import requests
+            resp = requests.get(
+                "https://api.alternative.me/fng/?limit=1", timeout=5
+            )
+            fng = int(resp.json()["data"][0]["value"])
+            _fng_cache["value"] = fng
+            _fng_cache["fetched_at"] = now
+        except Exception:
+            return 1.0
 
     if fng < 15:
         return 1.3
