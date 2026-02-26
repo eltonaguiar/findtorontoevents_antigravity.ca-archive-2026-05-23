@@ -533,6 +533,7 @@ _PERP_SYMBOLS = {
     "XRP-USD": "XRPUSDT",
     "ADA-USD": "ADAUSDT",
     "AVAX-USD": "AVAXUSDT",
+    "DOGE-USD": "DOGEUSDT",
 }
 
 

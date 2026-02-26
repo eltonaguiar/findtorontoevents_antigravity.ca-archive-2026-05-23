@@ -228,6 +228,7 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
   <span class="label">View:</span>
   <span class="filter-pill active" data-filter="all" onclick="setFilter('all')">All Picks</span>
   <span class="filter-pill fresh" data-filter="fresh" onclick="setFilter('fresh')">Fresh Picks Only (Actionable Now)</span>
+  <span class="filter-pill" data-filter="today" onclick="setFilter('today')">Today's Picks</span>
   <span class="filter-pill" data-filter="closed" onclick="setFilter('closed')">Closed Only (History)</span>
   <span style="margin-left:auto"></span>
   <span class="label">Sort by:</span>
@@ -394,6 +395,28 @@ function getCloseDate(p){
 
 function getEntryDateRaw(p){
   return p.entryDate || p.timestamp_est || p.timestamp || p.entry_time || p.created_at || null;
+}
+
+function isPickFromToday(p){
+  const raw = getEntryDateRaw(p);
+  if(!raw) return false;
+  try {
+    const d = new Date(raw);
+    if(isNaN(d.getTime())) return false;
+    const nowEST = new Date(new Date().toLocaleString('en-US',{timeZone:'America/New_York'}));
+    return d.getFullYear() === nowEST.getFullYear() && d.getMonth() === nowEST.getMonth() && d.getDate() === nowEST.getDate();
+  } catch(e){ return false; }
+}
+
+function isClosedToday(p){
+  const raw = p.close_time || p.exit_time || p.exit_time_est || p.closed_at || p.closeDate || null;
+  if(!raw) return false;
+  try {
+    const d = new Date(raw);
+    if(isNaN(d.getTime())) return false;
+    const nowEST = new Date(new Date().toLocaleString('en-US',{timeZone:'America/New_York'}));
+    return d.getFullYear() === nowEST.getFullYear() && d.getMonth() === nowEST.getMonth() && d.getDate() === nowEST.getDate();
+  } catch(e){ return false; }
 }
 
 function getPnlInfo(p){
@@ -656,6 +679,7 @@ function renderSystemCard(sys, activeData, closedData){
   // Should we hide sections based on filter?
   const showActive = currentFilter !== 'closed';
   const showClosed = currentFilter !== 'fresh';
+  const todayOnly = currentFilter === 'today';
 
   // Next scan estimate
   const nextScan = sys.scanInterval ? `Scans every ${sys.scanInterval} min` : '';
@@ -698,10 +722,12 @@ function renderSystemCard(sys, activeData, closedData){
   html += `<div class="sys-picks">`;
 
   // Active picks section
-  if(showActive && trueActive.length > 0){
-    html += `<div class="pick-section-label active-section"><span class="dot-ind" style="background:#22c55e"></span> ${trueActive.length} Active Pick${trueActive.length>1?'s':''} — Unrealized P/L: ${unrealizedPnl>0?'+':''}${unrealizedPnl.toFixed(1)}%</div>`;
-    const visibleActive = trueActive.slice(0, INITIAL_SHOW);
-    const hiddenActive = trueActive.slice(INITIAL_SHOW);
+  const filteredActive = todayOnly ? trueActive.filter(p => isPickFromToday(p)) : trueActive;
+  if(showActive && filteredActive.length > 0){
+    const label = todayOnly ? `${filteredActive.length} Active Pick${filteredActive.length>1?'s':''} — Opened Today` : `${filteredActive.length} Active Pick${filteredActive.length>1?'s':''} — Unrealized P/L: ${unrealizedPnl>0?'+':''}${unrealizedPnl.toFixed(1)}%`;
+    html += `<div class="pick-section-label active-section"><span class="dot-ind" style="background:#22c55e"></span> ${label}</div>`;
+    const visibleActive = filteredActive.slice(0, INITIAL_SHOW);
+    const hiddenActive = filteredActive.slice(INITIAL_SHOW);
     visibleActive.forEach(p => { html += renderPick(p, showAlgo); });
     if(hiddenActive.length > 0){
       const expandId = 'expand-active-'+sys.id;
@@ -710,15 +736,18 @@ function renderSystemCard(sys, activeData, closedData){
       html += `</div>`;
       html += `<button class="expand-btn" onclick="toggleExpand('${expandId}',this)">Show ${hiddenActive.length} more active picks</button>`;
     }
-  } else if(showActive && currentFilter === 'fresh'){
-    html += `<div class="no-picks">No active picks right now</div>`;
+  } else if(showActive && (currentFilter === 'fresh' || todayOnly)){
+    html += `<div class="no-picks">${todayOnly ? 'No picks opened today' : 'No active picks right now'}</div>`;
   }
 
   // Closed picks section
-  if(showClosed && allClosed.length > 0){
-    html += `<div class="pick-section-label closed-section" style="margin-top:8px"><span class="dot-ind" style="background:#888"></span> ${allClosed.length} Closed Trade${allClosed.length>1?'s':''} — ${wins}W / ${losses}L — Realized P/L: ${realizedPnl>0?'+':''}${realizedPnl.toFixed(1)}%</div>`;
-    const recentClosed = allClosed.slice(-INITIAL_SHOW).reverse();
-    const olderClosed = allClosed.slice(0, Math.max(0, allClosed.length - INITIAL_SHOW)).reverse();
+  const filteredClosed = todayOnly ? allClosed.filter(p => isClosedToday(p)) : allClosed;
+  const closedToShow = todayOnly ? filteredClosed : allClosed;
+  if(showClosed && closedToShow.length > 0){
+    const closedLabel = todayOnly ? `${closedToShow.length} Closed Today` : `${allClosed.length} Closed Trade${allClosed.length>1?'s':''} — ${wins}W / ${losses}L — Realized P/L: ${realizedPnl>0?'+':''}${realizedPnl.toFixed(1)}%`;
+    html += `<div class="pick-section-label closed-section" style="margin-top:8px"><span class="dot-ind" style="background:#888"></span> ${closedLabel}</div>`;
+    const recentClosed = closedToShow.slice(-INITIAL_SHOW).reverse();
+    const olderClosed = closedToShow.slice(0, Math.max(0, closedToShow.length - INITIAL_SHOW)).reverse();
     recentClosed.forEach(p => { html += renderPick(p, showAlgo); });
     if(olderClosed.length > 0){
       const expandId = 'expand-closed-'+sys.id;
@@ -729,8 +758,8 @@ function renderSystemCard(sys, activeData, closedData){
     }
   }
 
-  if(trueActive.length === 0 && allClosed.length === 0){
-    html += `<div class="no-picks">No picks available</div>`;
+  if(filteredActive.length === 0 && closedToShow.length === 0){
+    html += `<div class="no-picks">${todayOnly ? 'No picks opened or closed today' : 'No picks available'}</div>`;
   }
 
   html += `</div><div class="sys-footer">
