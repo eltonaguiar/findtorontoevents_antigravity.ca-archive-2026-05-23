@@ -25,7 +25,7 @@ MIN_SYSTEM_WR = 0.50        # Only systems with >50% forward WR
 MAX_ENTRY_ROOM_USED = 0.60  # Skip picks where price already >60% to TP
 MIN_CLOSED_TRADES = 3       # Need at least 3 closed trades to trust WR
 MIN_SCORE_THRESHOLD = 0.20  # Cost-aware: picks below this score are noise
-MAX_CRYPTO_SAME_DIR = 3     # Correlation cap: max N crypto picks in same direction
+MAX_CRYPTO_SAME_DIR = 2     # Correlation cap: max N crypto picks in same direction (tightened from 3)
 ROLLING_WR_SUSPEND = 0.45   # Suppress system picks when rolling WR < 45%
 ROLLING_WR_WINDOW = 20      # Rolling WR computed over last N closed picks
 
@@ -192,6 +192,70 @@ def _is_crypto_symbol(sym: str) -> bool:
     return sym.endswith("USDT") or sym.endswith("BTC") or sym.endswith("ETH")
 
 
+def _fetch_btc_momentum() -> dict:
+    """Fetch BTC 24h price change to detect market regime.
+
+    Returns dict with 'pct_24h' and 'regime' ('down', 'neutral', 'up').
+    This is the SINGLE MOST IMPORTANT gate per KIMI research:
+    - When BTC is trending down, suppress crypto LONG picks
+    - When BTC is trending up, suppress crypto SHORT picks
+    """
+    try:
+        url = "https://api.bybit.com/v5/market/tickers?category=spot&symbol=BTCUSDT"
+        req = urllib.request.Request(url, headers={"User-Agent": "FC-PRO/1.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode())
+        if data.get("retCode") == 0:
+            ticker = data["result"]["list"][0]
+            pct = float(ticker.get("price24hPcnt", 0)) * 100  # e.g. -0.02 = -2%
+            if pct < -2.0:
+                regime = "down"
+            elif pct > 2.0:
+                regime = "up"
+            else:
+                regime = "neutral"
+            return {"pct_24h": round(pct, 2), "regime": regime}
+    except Exception:
+        pass
+    return {"pct_24h": 0, "regime": "neutral"}
+
+
+def _regime_direction_gate(direction: str, fear_greed: int | None,
+                           btc_momentum: dict) -> bool:
+    """Returns True if direction is allowed in current regime.
+
+    Core insight from KIMI Research Compilation (Feb 26 2026):
+    'The one change that would most improve win rate: implement a
+    strict regime-strategy router.'
+
+    Rules:
+    - BTC down >2% + F&G < 30 → suppress LONG (panic selling, don't catch knives)
+    - BTC up >2% + F&G > 60 → suppress SHORT (don't short into momentum)
+    - F&G < 15 (extreme panic) → ONLY allow LONG (contrarian entry, highest edge)
+    - F&G > 85 (extreme greed) → ONLY allow SHORT (distribution phase)
+    """
+    fng = fear_greed or 50
+    regime = btc_momentum.get("regime", "neutral")
+
+    # Extreme panic: ONLY longs allowed (this is our highest-edge signal)
+    if fng <= 15:
+        return direction == "LONG"
+
+    # Extreme greed: ONLY shorts allowed
+    if fng >= 85:
+        return direction == "SHORT"
+
+    # BTC trending down + fear: suppress longs
+    if regime == "down" and fng < 30:
+        return direction != "LONG"
+
+    # BTC trending up + greed: suppress shorts
+    if regime == "up" and fng > 60:
+        return direction != "SHORT"
+
+    return True  # Neutral regime: both directions allowed
+
+
 def _fetch_current_prices(symbols: list[str]) -> dict[str, float]:
     """Fetch current prices from Bybit (Binance is geo-blocked in CI)."""
     prices = {}
@@ -280,7 +344,8 @@ def compute_system_wrs() -> dict[str, dict]:
 
 
 def collect_actionable_picks(system_wrs: dict, current_prices: dict,
-                             fear_greed: int | None = None) -> list[dict]:
+                             fear_greed: int | None = None,
+                             btc_momentum: dict | None = None) -> list[dict]:
     """Collect and score all actionable picks from qualified systems.
 
     Applies multiple quality gates (Cerebrus + Mercury + KIMI Emergency feedback):
@@ -340,6 +405,11 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict,
             # ── ICT/SMC regime gating: disable in extreme fear ──
             if strategy.lower() in ICT_SMC_STRATEGIES and fear_greed is not None and fear_greed < 20:
                 continue
+
+            # ── Regime-direction gate: suppress direction misaligned with market ──
+            if _is_crypto_symbol(sym) and btc_momentum:
+                if not _regime_direction_gate(direction, fear_greed, btc_momentum):
+                    continue
 
             # Per-pick forward WR override (Alpha Engine, KIMI provide this)
             pick_fwd_wr = p.get("forward_wr")
@@ -675,12 +745,17 @@ def main():
     else:
         print(f"  Fear & Greed Index: unavailable")
 
+    # 3c. Fetch BTC momentum for regime-direction gate (KIMI Research critical fix)
+    btc_mom = _fetch_btc_momentum()
+    print(f"  BTC 24h: {btc_mom['pct_24h']:+.2f}% (regime: {btc_mom['regime']})")
+
     # 4. Score and filter (with all quality gates)
     print("\n[4/4] Scoring and filtering picks...")
     print(f"  Guards active: tier gating | strategy kill-list ({len(STRATEGY_KILL_LIST)} blocked)")
     print(f"  Guards active: rolling WR > {ROLLING_WR_SUSPEND*100:.0f}% | score > {MIN_SCORE_THRESHOLD}")
     print(f"  Guards active: crypto cap {MAX_CRYPTO_SAME_DIR} per direction | ICT/SMC off when F&G<20")
-    picks = collect_actionable_picks(system_wrs, current_prices, fear_greed=fng)
+    print(f"  Guards active: regime-direction gate (BTC {btc_mom['regime']}, F&G {fng or '?'})")
+    picks = collect_actionable_picks(system_wrs, current_prices, fear_greed=fng, btc_momentum=btc_mom)
     print(f"  {len(picks)} picks qualify after all gates")
 
     if picks:
