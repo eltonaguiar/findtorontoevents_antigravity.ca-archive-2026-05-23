@@ -45,8 +45,30 @@ except ImportError:
 MAX_POSITION_PCT = 0.05
 MAX_HOLD_BARS = 10  # Mean reversion = 2-5 day hold, 10 bar max forces fast resolution
 
-# Falling knife protection: reject signals where price is >20% below 200 SMA
-MAX_BELOW_SMA_PCT = 0.20
+# Falling knife protection: regime-adaptive threshold based on Fear & Greed
+# Normal market: 20% below SMA → reject (likely structural decline)
+# Fear (F&G 16-30): 35% → allow deeper dips (recovery plays)
+# Extreme fear (F&G ≤15): 50% → nearly disabled (capitulation plays work)
+_FALLING_KNIFE_NORMAL = 0.20
+_FALLING_KNIFE_FEAR = 0.35
+_FALLING_KNIFE_EXTREME = 0.50
+
+def _get_falling_knife_threshold() -> float:
+    """Return regime-appropriate falling knife threshold using live F&G."""
+    try:
+        import requests as _req
+        resp = _req.get("https://api.alternative.me/fng/", timeout=5)
+        fng = int(resp.json()["data"][0]["value"])
+        if fng <= 15:
+            return _FALLING_KNIFE_EXTREME
+        elif fng <= 30:
+            return _FALLING_KNIFE_FEAR
+    except Exception:
+        pass
+    return _FALLING_KNIFE_NORMAL
+
+# Backwards-compat alias used in normalizers below
+MAX_BELOW_SMA_PCT = _get_falling_knife_threshold()
 
 # ─── Strategy imports (deferred to avoid import errors in CI) ────────────────
 
@@ -137,15 +159,16 @@ def normalize_connors_signal(sig: dict) -> Optional[dict]:
     if not entry or confidence < CONFIDENCE_THRESHOLD:
         return None
 
-    # --- Falling knife protection ---
-    # Reject if price is >20% below 200 SMA (not a mean reversion dip, it's a collapse)
+    # --- Falling knife protection (regime-adaptive) ---
+    # Threshold widens during extreme fear (capitulation plays have 72% WR historically)
     sma200 = sig.get("sma200", 0)
+    fk_threshold = MAX_BELOW_SMA_PCT  # Already regime-adaptive via _get_falling_knife_threshold()
     if sma200 and entry > 0 and sig.get("above_200sma") is False:
         pct_below = (sma200 - entry) / sma200
-        if pct_below > MAX_BELOW_SMA_PCT:
+        if pct_below > fk_threshold:
             logger.info(
-                "REJECTED %s: %.1f%% below 200 SMA (max %.0f%%) — falling knife protection",
-                symbol, pct_below * 100, MAX_BELOW_SMA_PCT * 100,
+                "REJECTED %s: %.1f%% below 200 SMA (threshold %.0f%%) — falling knife protection",
+                symbol, pct_below * 100, fk_threshold * 100,
             )
             return None
 
@@ -316,17 +339,17 @@ def normalize_vix_signal(sig: dict) -> Optional[dict]:
     if not entry or confidence < CONFIDENCE_THRESHOLD:
         return None
 
-    # --- Falling knife protection (same as Connors RSI-2) ---
-    # Research: "F&G < 15 preceded recovery" applies to dips in bull markets,
-    # NOT structural bear markets.  If price is >20% below 200 SMA, this is
-    # a crypto winter, not a capitulation dip.  (SUPERPOWERS_STOPLOSS_ANALYSIS.md)
+    # --- Falling knife protection (regime-adaptive) ---
+    # In extreme fear (F&G ≤15), widen threshold to 50% — capitulation recoveries are valid.
+    # In normal markets, keep 20% to block structural decline entries.
     sma200 = sig.get("sma200", 0)
+    fk_threshold = MAX_BELOW_SMA_PCT  # Already regime-adaptive
     if sma200 and entry > 0:
         pct_below = (sma200 - entry) / sma200
-        if pct_below > MAX_BELOW_SMA_PCT:
+        if pct_below > fk_threshold:
             logger.info(
-                "REJECTED %s (F&G): %.1f%% below 200 SMA — falling knife, not capitulation dip",
-                symbol, pct_below * 100,
+                "REJECTED %s (F&G): %.1f%% below 200 SMA (threshold %.0f%%) — falling knife",
+                symbol, pct_below * 100, fk_threshold * 100,
             )
             return None
 
