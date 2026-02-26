@@ -2,6 +2,7 @@
 // Antigravity Elite v1.4.1 — Screener-Compatible Indicator
 // Top-performing strategies from 13 autonomous ML trading systems
 // Built by Claude Opus 4.6 | Feb 25, 2026
+// v1.4.2: BB squeeze filter for VSR/Sigma, ATR + Funding dashboard rows
 // v1.4.1: +consensus 2-vote gate, maxBars 16 cap, SL floor 0.2%
 //        RSI 15/85, ATR spike x0.8, cooldown 1, maxBars 16, consensus x0.67
 //        Re-enables shorts on low TF (crypto intraday benefits from both sides)
@@ -81,6 +82,8 @@ float rsi14 = ta.rsi(close, 14)
 [bbMid, bbUp, bbLow] = ta.bb(close, 20, 2.0)
 float bbUpSigma = bbMid + i_bbSigma * ta.stdev(close, 20)
 float bbLowSigma = bbMid - i_bbSigma * ta.stdev(close, 20)
+float bbWidth = bbUp - bbLow
+bool bbSqueeze = bbWidth < ta.sma(bbWidth, 20) * 0.85
 [stVal, stDir] = ta.supertrend(i_stFactor, i_stLen)
 
 // ── ADX for regime detection (Pine v6: use ta.dmi) ──
@@ -138,8 +141,8 @@ bool mercShort = rsi14 > 70 and close > e200 and atrSpike and close < high[1] an
 bool cr2Long = rsi2 < eff_rsiOS and close > e200 and barOK
 bool cr2Short = rsi2 > eff_rsiOB and close < e200 and barOK
 
-bool vsrLong = atrSpike and close > open and close[1] < open[1] and rsi14 < 40 and rangeBound and barOK
-bool vsrShort = atrSpike and close < open and close[1] > open[1] and rsi14 > 60 and rangeBound and barOK
+bool vsrLong = atrSpike and close > open and close[1] < open[1] and rsi14 < 40 and (rangeBound or bbSqueeze) and barOK
+bool vsrShort = atrSpike and close < open and close[1] > open[1] and rsi14 > 60 and (rangeBound or bbSqueeze) and barOK
 
 // S4: EMA Stack — v1.3.1: EMA 9/21 cross + EMA50 trend filter
 bool emaCrossUp = ta.crossover(e9, e21)
@@ -152,8 +155,8 @@ bool stCrossDown = ta.crossunder(close, stVal)
 bool stLong = stCrossUp and stDir == -1 and strongTrend and barOK
 bool stShort = stCrossDown and stDir == 1 and strongTrend and barOK
 
-bool sigmaLong = close[1] < bbLowSigma and close > bbLowSigma and volSpike and rangeBound and barOK
-bool sigmaShort = close[1] > bbUpSigma and close < bbUpSigma and volSpike and rangeBound and barOK
+bool sigmaLong = close[1] < bbLowSigma and close > bbLowSigma and volSpike and (rangeBound or bbSqueeze) and barOK
+bool sigmaShort = close[1] > bbUpSigma and close < bbUpSigma and volSpike and (rangeBound or bbSqueeze) and barOK
 
 bool fundLong = fundingProxy < -2.0 and rsi14 < 40 and barOK
 bool fundShort = fundingProxy > 2.0 and rsi14 > 60 and barOK
@@ -355,7 +358,7 @@ alertcondition(cr2Long, "Connors RSI-2 Buy", "Connors RSI-2 BUY on {{ticker}} �
 // ═══════════════════════════════════════════════════════════════
 // DASHBOARD TABLE
 // ═══════════════════════════════════════════════════════════════
-var table dash = table.new(position.top_right, 3, 10, bgcolor=#12121e, border_color=#1e1e3a, border_width=1, frame_color=#1e1e3a, frame_width=1)
+var table dash = table.new(position.top_right, 3, 12, bgcolor=#12121e, border_color=#1e1e3a, border_width=1, frame_color=#1e1e3a, frame_width=1)
 if barstate.islast and i_showDash
     string modeStr = longOnlyMode ? "LONG ONLY" : "Long+Short"
     string tfStr = isLowTF ? "LowTF" : "HiTF"
@@ -404,3 +407,13 @@ if barstate.islast and i_showDash
     string strengthStr = str.tostring(sigStrength, "#.0") + "%"
     table.cell(dash, 1, 9, strengthStr, text_color=sigColor, text_size=size.small, text_halign=text.align_center, bgcolor=#0a0a12)
     table.cell(dash, 2, 9, sigName, text_color=sigColor, text_size=size.small, text_halign=text.align_right, bgcolor=#0a0a12)
+    // Row 10: ATR
+    string atrStr = str.tostring(atr, "#.3")
+    table.cell(dash, 0, 10, "ATR", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
+    table.cell(dash, 1, 10, atrStr, text_color=atrSpike ? #f59e0b : #22c55e, text_size=size.tiny, text_halign=text.align_center)
+    table.cell(dash, 2, 10, atrSpike ? "SPIKE" : "Normal", text_color=atrSpike ? #f59e0b : #666666, text_size=size.tiny, text_halign=text.align_right)
+    // Row 11: Funding Proxy
+    string fundStr = str.tostring(fundingProxy, "#.2")
+    table.cell(dash, 0, 11, "Funding", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
+    table.cell(dash, 1, 11, fundStr, text_color=fundingProxy < -2.0 ? #22c55e : fundingProxy > 2.0 ? #ef4444 : #888888, text_size=size.tiny, text_halign=text.align_center)
+    table.cell(dash, 2, 11, fundingProxy < -2.0 ? "BEARISH" : fundingProxy > 2.0 ? "BULLISH" : "Neutral", text_color=fundingProxy < -2.0 ? #22c55e : fundingProxy > 2.0 ? #ef4444 : #666666, text_size=size.tiny, text_halign=text.align_right)
