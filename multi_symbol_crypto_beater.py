@@ -59,29 +59,36 @@ class MultiSymbolCryptoBeater:
         return df
     
     def prepare_data(self, df):
+        # Fixed: Return unscaled X to prevent data leakage (Lopez de Prado)
+        # Scaling now happens per-fold in train()
         df['symbol_encoded'] = self.symbol_encoder.fit_transform(df['symbol'])
         X = df[self.feature_columns + ['symbol_encoded']].values
         y = (df['return_1h'].shift(-1) > 0).astype(int).dropna().values
         X = X[:-1]
-        X_scaled = self.scaler.fit_transform(X)
-        return X_scaled, y
-    
+        return X, y
+
     def train(self):
         df = self.fetch_all_data()
         df = self.add_features(df)
         X, y = self.prepare_data(df)
-        
+
+        # Fixed: Scaler fit on train fold only to prevent data leakage (Lopez de Prado)
         tscv = TimeSeriesSplit(n_splits=5)
         scores = []
         for train_idx, val_idx in tscv.split(X):
-            X_train, X_val = X[train_idx], X[val_idx]
+            fold_scaler = StandardScaler()
+            X_train = fold_scaler.fit_transform(X[train_idx])
+            X_val = fold_scaler.transform(X[val_idx])
             y_train, y_val = y[train_idx], y[val_idx]
             self.ensemble.fit(X_train, y_train)
             y_pred = self.ensemble.predict(X_val)
             acc = accuracy_score(y_val, y_pred)
             scores.append(acc)
             print(f'Validation Accuracy: {acc:.4f}')
-        
+
+        # Fit final scaler on all data for production use
+        self.scaler.fit(X)
+
         print(f'Average Validation Accuracy: {np.mean(scores):.4f}')
     
     def portfolio_backtest(self, initial_capital=10000):

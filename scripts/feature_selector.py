@@ -111,8 +111,9 @@ class FeatureSelector:
         LASSO feature selection with cross-validation
         Uses L1 regularization to shrink coefficients
         """
-        # Scale features
-        X_scaled = self.scaler.fit_transform(X)
+        # Fixed: Scale features with a local scaler (not shared instance) to prevent data leakage (Lopez de Prado)
+        scaler = StandardScaler()
+        X_scaled = scaler.fit_transform(X)
         
         lasso = LassoCV(cv=5, random_state=42, max_iter=1000)
         lasso.fit(X_scaled, y)

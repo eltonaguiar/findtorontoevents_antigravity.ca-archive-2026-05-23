@@ -904,23 +904,29 @@ def ml_validate(results: list[StrategyResult]) -> dict:
         # Handle NaN/inf
         X = np.nan_to_num(X, nan=0.0, posinf=0.0, neginf=0.0)
 
-        scaler = StandardScaler()
-        X_scaled = scaler.fit_transform(X)
-
-        # Logistic regression with cross-validation
-        model = LogisticRegression(max_iter=1000, random_state=42)
+        # Fixed: Use Pipeline to prevent scaler data leakage in cross-validation (Lopez de Prado)
+        from sklearn.pipeline import Pipeline
+        pipe = Pipeline([
+            ('scaler', StandardScaler()),
+            ('model', LogisticRegression(max_iter=1000, random_state=42)),
+        ])
 
         n_splits = min(5, max(2, len(y) // 5))
         if n_splits >= 2 and len(np.unique(y)) > 1:
             try:
-                cv_scores = cross_val_score(model, X_scaled, y, cv=n_splits, scoring="accuracy")
+                cv_scores = cross_val_score(pipe, X, y, cv=n_splits, scoring="accuracy")
                 ml_wr = float(np.mean(cv_scores))
             except Exception:
                 ml_wr = result.win_rate
         else:
             ml_wr = result.win_rate
 
+        # Scale for feature importance analysis below
+        scaler = StandardScaler()
+        X_scaled = scaler.fit_transform(X)
+
         # Fit full model for feature importance
+        model = LogisticRegression(max_iter=1000, random_state=42)
         try:
             model.fit(X_scaled, y)
             importances = np.abs(model.coef_[0])

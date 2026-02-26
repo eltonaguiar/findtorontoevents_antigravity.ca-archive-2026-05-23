@@ -106,12 +106,13 @@ class CryptoFusionPredictor:
         return df
     
     def prepare_data(self, df):
+        # Fixed: Return unscaled X to prevent data leakage (Lopez de Prado)
+        # Scaling now happens per-fold in train() and on full data for final model
         X = df[self.feature_columns].values
         y = df['return_1h'].shift(-1).dropna().values
         X = X[:-1]
-        X_scaled = self.scaler.fit_transform(X)
-        return X_scaled, y
-    
+        return X, y
+
     def train(self):
         df = self.fetch_data(self.symbol)
         if df is None:
@@ -120,18 +121,24 @@ class CryptoFusionPredictor:
         df = self.add_features(df)
         df = self.detect_regimes(df)
         X, y = self.prepare_data(df)
-        
+
+        # Fixed: Scaler fit on train fold only to prevent data leakage (Lopez de Prado)
         tscv = TimeSeriesSplit(n_splits=5)
         scores = []
         for train_idx, val_idx in tscv.split(X):
-            X_train, X_val = X[train_idx], X[val_idx]
+            fold_scaler = StandardScaler()
+            X_train = fold_scaler.fit_transform(X[train_idx])
+            X_val = fold_scaler.transform(X[val_idx])
             y_train, y_val = y[train_idx], y[val_idx]
             self.ensemble.fit(X_train, y_train)
             y_pred = self.ensemble.predict(X_val)
             mse = mean_squared_error(y_val, y_pred)
             scores.append(mse)
             print(f'Validation MSE: {mse:.6f}')
-        
+
+        # Fit final scaler on all data for production use
+        self.scaler.fit(X)
+
         print(f'Average Validation MSE: {np.mean(scores):.6f}')
         print('Training complete.')
         return True
@@ -154,7 +161,8 @@ class CryptoFusionPredictor:
         df = self.detect_regimes(df)
         
         X = df[self.feature_columns].values
-        X_scaled = self.scaler.fit_transform(X)
+        # Fixed: Use already-fitted scaler to prevent lookahead bias in backtest (Lopez de Prado)
+        X_scaled = self.scaler.transform(X)
         df['predicted_return'] = self.ensemble.predict(X_scaled)
         
         capital = initial_capital
