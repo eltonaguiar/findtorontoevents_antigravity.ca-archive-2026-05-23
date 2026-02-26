@@ -583,6 +583,68 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 26, 2026 — Sharpe Optimization + Discord + Symbol Lookup -->
+        <div class="update-entry" style="--dot-color: #f59e0b;"
+          data-tags="sharpe,risk-engine,discord,symbol-lookup,mercury2,alpha-engine,ml-battleground,cross-aggregation" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Feb 26, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Sharpe Ratio Overhaul + World-Class Discord + Cross-System Symbol Lookup
+          </div>
+          <div class="update-body">
+            <p>Deep research synthesis from Grok, KIMI, LFM, Palmyra, and Comet/Perplexity drove a comprehensive risk engine upgrade across all trading systems. <strong>13 files modified, ~3,500 lines changed, 3 critical bugs caught &amp; fixed in QA.</strong></p>
+
+            <h4>Volatility-Targeted Position Sizing (All Systems)</h4>
+            <table>
+              <tr><th>System</th><th>Change</th><th>Expected Impact</th></tr>
+              <tr><td>Mercury 2</td><td>Replaced fixed 2% risk with <code>vol_targeted_risk()</code>: ATR-scaled × Kelly × F&amp;G regime × confidence</td><td>+0.5-0.8 Sharpe</td></tr>
+              <tr><td>ML Battleground</td><td>Added <code>vol_targeted_risk()</code> + regime multiplier (extreme fear 1.2×, greed 0.6×)</td><td>+0.3-0.5 Sharpe</td></tr>
+              <tr><td>Crypto ML Edge</td><td>F&amp;G regime multiplier with 10-min cache (was making HTTP call per position!)</td><td>+0.2-0.4 Sharpe</td></tr>
+              <tr><td>Alpha Engine</td><td>Hard-disabled 5 net-negative strategies, tightened Sharpe/WR thresholds</td><td>+0.3-0.5 Sharpe</td></tr>
+            </table>
+
+            <h4>Cross-Aggregation Upgrades</h4>
+            <table>
+              <tr><th>Feature</th><th>Detail</th></tr>
+              <tr><td>Correlation Gate</td><td>Max 4 crypto LONGs, 2 SHORTs, 3 high-beta concurrent — prevents correlated blowups</td></tr>
+              <tr><td>Sharpe-Weighted Scoring</td><td>Systems with higher Sharpe get more weight in consensus: <code>score = conf × wr_weight × sharpe_wt</code></td></tr>
+              <tr><td>Portfolio Drawdown Breaker</td><td>DD &gt;25% halts all new picks, DD &gt;15% warns</td></tr>
+            </table>
+
+            <h4>World-Class Discord Notifications</h4>
+            <p>Complete rewrite of <code>cross_aggregation/discord_notify.py</code>:</p>
+            <ul style="margin-left: 20px; margin-bottom: 12px;">
+              <li><strong>Signal tiers:</strong> STRONG BUY / BUY / NEUTRAL / SELL / STRONG SELL with color-coded embeds</li>
+              <li><strong>Rich data:</strong> Entry, TP, SL, R:R ratio, confidence %, agreement bars, regime context</li>
+              <li><strong>New alerts:</strong> Stop-loss hit, position updates, portfolio summary</li>
+              <li><strong>Rate limiting:</strong> 30-min cooldown per symbol (STRONG signals bypass)</li>
+              <li><strong>All timestamps in EST</strong></li>
+            </ul>
+
+            <h4>Cross-System Symbol Lookup Tool</h4>
+            <p>New CLI tool: <code>py tools/symbol_lookup.py BTC</code> — scans 16 systems for consensus on any symbol.</p>
+            <ul style="margin-left: 20px; margin-bottom: 12px;">
+              <li>Normalizes symbols across systems (BTC/BTCUSD/BTCUSDT → BTCUSDT)</li>
+              <li>Shows active &amp; closed picks, live Binance price, Fear &amp; Greed index</li>
+              <li>Outputs consensus tier: STRONG BUY / BUY / NEUTRAL / SELL / STRONG SELL</li>
+              <li>JSON export to <code>portfolio_tracker/data/</code></li>
+            </ul>
+
+            <h4>QA: 3 Critical Bugs Found &amp; Fixed</h4>
+            <table>
+              <tr><th>Bug</th><th>Impact</th><th>Fix</th></tr>
+              <tr><td>Discord crash on dict output</td><td>Notifications failed when regime_router active</td><td>Handle both dict and list formats</td></tr>
+              <tr><td>Sharpe weight inversion</td><td>Single-system picks scored 2.14× higher than 3-system consensus</td><td>Fixed to neutral 0.15 fallback</td></tr>
+              <tr><td>F&amp;G HTTP spam</td><td>20 HTTP calls per scan cycle (no caching)</td><td>Added 10-min TTL cache</td></tr>
+            </table>
+
+            <h4>New Files</h4>
+            <p><code>portfolio_tracker/equity_curve.py</code> — Central portfolio Sharpe &amp; drawdown tracker<br>
+            <code>portfolio_tracker/sharpe_allocator.py</code> — Softmax Sharpe² capital allocation<br>
+            <code>tools/symbol_lookup.py</code> — Cross-system consensus lookup</p>
+          </div>
+        </div>
+
     <!-- Feb 26, 2026 — FC-PRO SL Breach Fix -->
         <div class="update-entry" style="--dot-color: #ef4444;"
           data-tags="fc-pro,bug-fix,stop-loss,quality-gate" data-category="trading" data-types="fix">
