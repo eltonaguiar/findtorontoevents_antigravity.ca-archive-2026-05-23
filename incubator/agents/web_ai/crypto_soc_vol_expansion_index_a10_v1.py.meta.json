@@ -1,0 +1,75 @@
+{
+  "strategy_name": "crypto_soc_vol_expansion_index_a10_v1",
+  "agent_id": "web_ai",
+  "agent_type": "local_ai",
+  "created_at": "2026-02-26T21:30:00Z",
+  "status": "sandbox",
+  "strategy_type": "social_inspired_vol_expansion_index",
+  "unique_value": "Social-theme composite (vol_expansion_index) with regime/VEI/orderflow/session confluence.",
+  "asset_class": "crypto",
+  "timeframe": "4h",
+  "expected_regime": "adaptive",
+  "backtest_metrics": {
+    "sharpe": null,
+    "win_rate": null,
+    "max_drawdown": null,
+    "total_trades": null
+  },
+  "indicators": [
+    "EMA(18/52)",
+    "ZScore(18)",
+    "Breakout(27)",
+    "ATRshort/ATRlong (10/46)",
+    "DeltaProxyFlow",
+    "SessionConfluence"
+  ],
+  "entry_conditions": [
+    "Composite exceeds directional threshold",
+    "VEI regime gate passes",
+    "Micro-noise filter passes"
+  ],
+  "exit_conditions": [
+    "Take profit: 1.90x ATR",
+    "Stop loss: 1.50x ATR"
+  ],
+  "parameters": {
+    "fast_ema": 18,
+    "slow_ema": 52,
+    "z_window": 18,
+    "breakout_window": 27,
+    "vol_window": 18,
+    "atr_short": 10,
+    "atr_long": 46,
+    "atr_gate": 1.16,
+    "vol_ratio_gate": 1.0,
+    "trend_w": 0.2944,
+    "meanrev_w": 0.0792,
+    "breakout_w": 0.1651,
+    "volstate_w": 0.3026,
+    "flow_w": 0.1052,
+    "session_w": 0.0536,
+    "long_threshold": 0.5,
+    "short_threshold": 0.5,
+    "tp_atr": 1.9,
+    "sl_atr": 1.5,
+    "cooldown": 2
+  },
+  "validation_history": [],
+  "paper_trading": {
+    "started_at": null,
+    "completed_at": null,
+    "days_remaining": null
+  },
+  "forward_metrics": {
+    "win_rate": null,
+    "sharpe": null,
+    "max_drawdown": null,
+    "total_trades": null
+  },
+  "deployment_status": "not_deployed",
+  "credits": {
+    "concept_by": "user",
+    "implemented_by": "web_ai",
+    "verified_by": null
+  }
+}
