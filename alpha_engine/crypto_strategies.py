@@ -1,7 +1,7 @@
 """
 ALPHA_ENGINE — Crypto Strategies
 ==================================
-93 signature-specific strategies for crypto assets.
+99 signature-specific strategies for crypto assets.
 Each strategy returns a list of signal dicts with BUY/SELL, TP, SL.
 
 Strategies are tuned per-asset where possible (BTC gets different Ichimoku
@@ -48,6 +48,10 @@ Strategies 84-93: Wave 9 — Cyclical & Seasonal (from cyclical_strategies.py)
                   BTC Dominance Rotation, Turn of Month, Halloween Effect,
                   Fourier Cycle Detector, Price Touch Recurrence, Markov Zone
                   Transition, M2 Liquidity Lag)
+Strategies 94-99: Wave 14 — Cerebrus AI Research (from cerebrus_strategies.py)
+                  (RS-CMR Pairs, Funding Carry Pro, MVRV Contrarian Dip,
+                  Volume Spike Breakout, Liquidity Imbalance Reversal,
+                  Stablecoin Dry Powder)
 
 References cited inline per strategy.
 """
@@ -3470,5 +3474,14 @@ except Exception as _e:
 try:
     from nextgen_strategies import NEXTGEN_STRATEGIES
     CRYPTO_STRATEGIES.update(NEXTGEN_STRATEGIES)
+except ImportError:
+    pass
+
+# Merge Cerebrus strategies — Wave 14 (RS-CMR Pairs, Funding Carry Pro,
+# MVRV Contrarian Dip, Volume Spike Breakout, Liquidity Imbalance Reversal,
+# Stablecoin Dry Powder). Cerebrus AI research distillation (Feb 26 2026).
+try:
+    from cerebrus_strategies import CEREBRUS_STRATEGIES
+    CRYPTO_STRATEGIES.update(CEREBRUS_STRATEGIES)
 except ImportError:
     pass
