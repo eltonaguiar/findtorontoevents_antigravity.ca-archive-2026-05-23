@@ -583,6 +583,28 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 26, 2026 — FC-PRO SL Breach Fix -->
+        <div class="update-entry" style="--dot-color: #ef4444;"
+          data-tags="fc-pro,bug-fix,stop-loss,quality-gate" data-category="trading" data-types="fix">
+          <div class="update-date">Feb 26, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-fix">Fix</span>
+            FC-PRO — Stop Loss Breach Validation
+          </div>
+          <div class="update-body">
+            <p><strong>Bug found:</strong> <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/">FC-PRO</a> was displaying picks where the current price had already breached the stop loss — meaning the trade was already stopped out but still shown as an active pick.</p>
+            <p><strong>Example:</strong> BTCUSDT LONG with entry $68,152, SL $67,028, but current price $66,968. Price was $60 below the SL, meaning this pick should have been exited already.</p>
+            <h4>Fix Applied</h4>
+            <table>
+              <tr><th>Check</th><th>Rule</th></tr>
+              <tr><td>LONG picks</td><td>Skip if <code>current_price &lt; stop_loss</code> (already stopped out)</td></tr>
+              <tr><td>SHORT picks</td><td>Skip if <code>current_price &gt; stop_loss</code> (already stopped out)</td></tr>
+            </table>
+            <p><strong>Impact:</strong> <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/">FC-PRO</a> and Discord notifications will no longer display dead picks. Users only see actionable positions where the stop loss has not yet been hit.</p>
+            <p><strong>File:</strong> <code>cross_aggregation/fc_crypto_pro.py</code></p>
+          </div>
+        </div>
+
     <!-- Feb 26, 2026 — KIMI Research Implementation: 10 Brilliant Ideas Deployed -->
         <div class="update-entry" style="--dot-color: #8b5cf6;"
           data-tags="kimi-research,meta-labeler,regime-router,dsr-gate,fracdiff,universe-swap,microstructure,analyst-tracker" data-category="trading" data-types="feature,improvement">

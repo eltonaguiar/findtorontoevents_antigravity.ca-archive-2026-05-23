@@ -522,11 +522,17 @@ Source document: `KIMI_RESEARCH_COMPILATION_OPENROUTER_20260226_0319.MD` — dis
 | **Status** | Requires manual monitoring for now until we see quality picks worth integrating into trading systems |
 | **Dashboard URL** | Deploying to GitHub Pages — will be at `https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/social_prediction_tracker/analysts/` |
 
+#### FC-PRO Bug Fix — SL Breach Validation
+
+| # | Fix | Impact | File |
+|---|-----|--------|------|
+| 11 | **SL Breach Filter** | FC-PRO was displaying picks where the current price had already breached the stop loss (e.g., BTCUSDT LONG with SL $67,028 but current price $66,968 — already stopped out). Now skips LONG picks where `current_price < stop_loss` and SHORT picks where `current_price > stop_loss`. | `cross_aggregation/fc_crypto_pro.py` |
+
 ### Expected System Impact Summary
 
 | System | Before | After (Expected) | Why |
 |--------|--------|-------------------|-----|
-| **FC-PRO Picks** | Any system's picks published | Only statistically-proven systems pass DSR gate + regime filter | DSR + regime router |
+| **FC-PRO Picks** | Any system's picks published; displayed stopped-out picks | Only statistically-proven systems pass DSR gate + regime filter; stopped-out picks auto-removed | DSR + regime router + SL breach filter |
 | **Battleground A** | 0% WR, 15 consecutive losses | Should stop generating doomed trades | Meta-labeler + regime gate |
 | **Battleground B/C** | ~17% WR | Honest accuracy from scaler fix + better features from fracdiff | Scaler fix + fracdiff |
 | **Alpha Engine** | 35% WR, scanning stale symbols | 4 new microstructure signals + trending symbols | OBI + options + basis + universe swap |
@@ -535,4 +541,4 @@ Source document: `KIMI_RESEARCH_COMPILATION_OPENROUTER_20260226_0319.MD` — dis
 
 ---
 
-*End of Simple Blueprint — Feb 26, 2026 ~5:00 PM EST*
+*End of Simple Blueprint — Feb 26, 2026 ~5:30 PM EST*
