@@ -36,7 +36,7 @@ float i_bbSigma = input.float(2.6, "Multi-Sigma BB Width", minval=2.0, maxval=4.
 float i_stFactor = input.float(3.0, "Supertrend Factor", minval=1.0, maxval=6.0, step=0.5, group=GP_PARAMS)
 int i_stLen = input.int(10, "Supertrend ATR Len", minval=5, maxval=30, group=GP_PARAMS)
 int i_adxLen = input.int(14, "ADX Length", minval=7, maxval=30, group=GP_PARAMS)
-int i_adxTrend = input.int(25, "ADX Trend Threshold", minval=15, maxval=40, group=GP_PARAMS, tooltip="ADX above this = strong trend (for EMA Stack, Supertrend)")
+int i_adxTrend = input.int(20, "ADX Trend Threshold", minval=15, maxval=40, group=GP_PARAMS, tooltip="ADX above this = strong trend (for EMA Stack)")
 int i_adxRange = input.int(20, "ADX Range Threshold", minval=10, maxval=30, group=GP_PARAMS, tooltip="ADX below this = range-bound (for Vol Spike, Multi-Sigma)")
 
 string GP_CONSENSUS = "─── Elite Consensus ───"
@@ -131,11 +131,11 @@ bool emaCrossDown = ta.crossunder(e9, e21)
 bool emaLong = emaStackBull and emaCrossUp and strongTrend and barOK
 bool emaShort = emaStackBear and emaCrossDown and strongTrend and barOK
 
-// S5: Supertrend (Sharpe 4.15) — trend, gated by ADX > trend threshold
+// S5: Supertrend (Sharpe 4.15) — self-gating trend follower (no ADX needed)
 bool stCrossUp = ta.crossover(close, stVal)
 bool stCrossDown = ta.crossunder(close, stVal)
-bool stLong = stCrossUp and stDir == -1 and strongTrend and barOK
-bool stShort = stCrossDown and stDir == 1 and strongTrend and barOK
+bool stLong = stCrossUp and stDir == -1 and barOK
+bool stShort = stCrossDown and stDir == 1 and barOK
 
 // S6: Multi-Sigma Reversal — reversal, gated by ADX < range threshold
 bool sigmaLong = close[1] < bbLowSigma and close > bbLowSigma and volSpike and rangeBound and barOK
