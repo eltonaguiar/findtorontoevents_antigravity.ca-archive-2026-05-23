@@ -327,6 +327,36 @@ def build_features(df: pd.DataFrame, btc_df: Optional[pd.DataFrame] = None,
     features["day_sin"] = np.sin(2 * np.pi * dow / 7)
     features["day_cos"] = np.cos(2 * np.pi * dow / 7)
     
+    # ═══ 7. FRACTIONAL DIFFERENTIATION — Lopez de Prado AFML Ch.5 ════════════
+    # Fractional differentiation d=0.4: makes price series stationary while
+    # preserving memory (~60% correlation with original). Standard returns (d=1)
+    # destroy all memory; raw prices are non-stationary. d=0.4 is the sweet spot.
+    try:
+        from crypto_ml_edge.features.fracdiff import frac_diff_ffd
+        features["close_ffd"] = frac_diff_ffd(c, d=0.4)
+        features["high_ffd"] = frac_diff_ffd(h, d=0.4)
+        features["low_ffd"] = frac_diff_ffd(l, d=0.4)
+        features["volume_ffd"] = frac_diff_ffd(v, d=0.4)
+    except ImportError:
+        # Inline fallback: FFD weights (pure numpy, no external dependency)
+        _weights = [1.0]
+        _k = 1
+        while True:
+            _w = -_weights[-1] * (0.4 - _k + 1) / _k
+            if abs(_w) < 1e-5:
+                break
+            _weights.append(_w)
+            _k += 1
+        _w_arr = np.array(_weights[::-1])
+        _width = len(_w_arr)
+        for col_name, series in [("close_ffd", c), ("high_ffd", h),
+                                  ("low_ffd", l), ("volume_ffd", v)]:
+            ffd = pd.Series(index=series.index, dtype=float)
+            vals = series.values.astype(float)
+            for _i in range(_width - 1, len(vals)):
+                ffd.iloc[_i] = np.dot(_w_arr, vals[_i - _width + 1: _i + 1])
+            features[col_name] = ffd
+
     # ─── Clean up NaN from lookback periods ──────────────────────────────────
     # Don't drop NaN rows here — let the caller decide the warmup period
     return features

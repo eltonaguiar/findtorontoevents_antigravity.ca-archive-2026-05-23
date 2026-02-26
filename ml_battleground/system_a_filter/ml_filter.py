@@ -177,13 +177,20 @@ def compute_filter_features(
     # FFD with d=0.4: preserves memory while achieving stationarity
     close_ffd_val = 0.0
     try:
-        from cross_aggregation.frac_diff import frac_diff_ffd
+        from crypto_ml_edge.features.fracdiff import frac_diff_ffd
         ffd_series = frac_diff_ffd(close, d=0.4)
         last_val = ffd_series.iloc[-1]
         if not np.isnan(last_val):
             close_ffd_val = float(last_val)
     except Exception:
-        pass  # graceful fallback — feature stays 0.0
+        try:
+            from cross_aggregation.frac_diff import frac_diff_ffd as _frac_diff_ffd
+            ffd_series = _frac_diff_ffd(close, d=0.4)
+            last_val = ffd_series.iloc[-1]
+            if not np.isnan(last_val):
+                close_ffd_val = float(last_val)
+        except Exception:
+            pass  # graceful fallback — feature stays 0.0
 
     # Strategy one-hot
     strat = signal.get("strategy", "")

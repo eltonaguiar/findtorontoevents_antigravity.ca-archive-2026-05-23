@@ -164,6 +164,30 @@ def compute_features(df: pd.DataFrame) -> pd.DataFrame:
     obv = (np.sign(c.diff()) * v).fillna(0).cumsum()
     feat["obv_slope"] = obv.diff(10) / (obv.rolling(10).mean().abs() + 1e-10)
 
+    # ── Fractional differentiation d=0.4 — Lopez de Prado AFML Ch.5 ──
+    # Makes price series stationary while preserving memory (unlike returns
+    # which destroy all memory). d=0.4 retains ~60% correlation with original.
+    try:
+        from crypto_ml_edge.features.fracdiff import frac_diff_ffd
+        feat["close_ffd"] = frac_diff_ffd(c, d=0.4)
+    except ImportError:
+        # Fallback: inline FFD implementation (pure numpy)
+        weights = [1.0]
+        k = 1
+        while True:
+            w = -weights[-1] * (0.4 - k + 1) / k
+            if abs(w) < 1e-5:
+                break
+            weights.append(w)
+            k += 1
+        w_arr = np.array(weights[::-1])
+        width = len(w_arr)
+        ffd = pd.Series(index=c.index, dtype=float)
+        vals = c.values
+        for i in range(width - 1, len(vals)):
+            ffd.iloc[i] = np.dot(w_arr, vals[i - width + 1: i + 1])
+        feat["close_ffd"] = ffd
+
     return feat
 
 

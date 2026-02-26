@@ -51,7 +51,7 @@ MODEL_PATH = os.path.join(MODEL_DIR, "gru_attention.pt")
 SCALER_PATH = os.path.join(MODEL_DIR, "feature_scaler.joblib")
 
 # Training hyperparameters
-NUM_FEATURES = 24  # was 16 — added Fib, lagged returns, log returns, vol z-score
+NUM_FEATURES = 25  # was 24 — added fractional differentiation (Lopez de Prado AFML Ch.5)
 SEQ_LEN = 200
 BATCH_SIZE = 32
 NUM_EPOCHS = 100
@@ -69,7 +69,7 @@ def build_features_for_df(df: pd.DataFrame, fear_greed_val: float = 0.5,
                           funding_rate: float = 0.0,
                           btc_returns: Optional[pd.Series] = None) -> np.ndarray:
     """
-    Build feature matrix (n_bars, 24) from a single-pair DataFrame.
+    Build feature matrix (n_bars, 25) from a single-pair DataFrame.
 
     Features (original 16):
       0: Open / 200-bar rolling mean of Close
@@ -89,7 +89,7 @@ def build_features_for_df(df: pd.DataFrame, fear_greed_val: float = 0.5,
      14: Funding rate
      15: Close / EMA(200)
 
-    New features (8 — research-backed):
+    New features (9 — research-backed):
      16: Log return (1-bar) — stationarity (López de Prado)
      17: Lagged return (3-bar) — autoregressive momentum
      18: Lagged return (5-bar) — short-term momentum
@@ -98,6 +98,7 @@ def build_features_for_df(df: pd.DataFrame, fear_greed_val: float = 0.5,
      21: Fibonacci position (0=swing_low, 1=swing_high) — Osler 2000, +6.89% ROI
      22: Distance to 61.8% Fib level — institutional cluster level
      23: Volume z-score (20-bar) — standardized volume signal
+     24: Fractional differentiation (d=0.4) — Lopez de Prado AFML Ch.5
     """
     close = df["Close"]
     high = df["High"]
@@ -188,7 +189,30 @@ def build_features_for_df(df: pd.DataFrame, fear_greed_val: float = 0.5,
     vol_std_20 = volume.rolling(20, min_periods=5).std().replace(0, np.nan)
     f_vol_zscore = ((volume - vol_mean_20) / vol_std_20).fillna(0).clip(-3, 3).values
 
-    # Stack into (n, 24)
+    # 24: Fractional differentiation d=0.4 — Lopez de Prado AFML Ch.5
+    # Makes price series stationary while preserving memory (~60% correlation
+    # with original). Unlike returns (d=1) which destroy all memory.
+    try:
+        from crypto_ml_edge.features.fracdiff import frac_diff_ffd
+        f_close_ffd = frac_diff_ffd(close, d=0.4).reindex(close.index).fillna(0).values
+    except ImportError:
+        # Fallback: inline FFD weights (pure numpy)
+        _w = [1.0]
+        _k = 1
+        while True:
+            _wn = -_w[-1] * (0.4 - _k + 1) / _k
+            if abs(_wn) < 1e-5:
+                break
+            _w.append(_wn)
+            _k += 1
+        _w_arr = np.array(_w[::-1])
+        _width = len(_w_arr)
+        _vals = close.values.astype(float)
+        f_close_ffd = np.full(n, 0.0)
+        for _i in range(_width - 1, n):
+            f_close_ffd[_i] = np.dot(_w_arr, _vals[_i - _width + 1: _i + 1])
+
+    # Stack into (n, 25)
     features = np.column_stack([
         f_open,         # 0
         f_high,         # 1
@@ -214,6 +238,7 @@ def build_features_for_df(df: pd.DataFrame, fear_greed_val: float = 0.5,
         f_fib_position, # 21: Fibonacci position [0-1]
         f_dist_fib_618, # 22: distance to 61.8% Fib level
         f_vol_zscore,   # 23: volume z-score
+        f_close_ffd,    # 24: fractional differentiation (d=0.4, AFML Ch.5)
     ])
 
     # Replace NaN/inf with 0

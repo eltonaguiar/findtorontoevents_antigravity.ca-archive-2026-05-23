@@ -72,7 +72,7 @@ _ARCH_CFG = _load_arch_config()
 ENTRY_THRESHOLD = 0.65      # minimum entry probability
 MIN_RR = 1.5                # minimum risk-reward ratio
 SEQ_LEN = _ARCH_CFG.get("seq_len", 200)  # sequence length for model input
-NUM_FEATURES = 24  # was 16 — added Fib, lagged returns, log returns, vol z-score
+NUM_FEATURES = 25  # was 24 — added fractional differentiation (Lopez de Prado AFML Ch.5)
 
 
 def load_model():
@@ -158,8 +158,8 @@ def load_model():
 
 def build_features_for_inference(df, fear_greed_val, funding_rate, btc_returns=None):
     """
-    Build feature matrix (n, 24) for a single pair DataFrame.
-    Must match train_model.build_features_for_df exactly (same 24 features).
+    Build feature matrix (n, 25) for a single pair DataFrame.
+    Must match train_model.build_features_for_df exactly (same 25 features).
     """
     from shared.indicators import rsi as calc_rsi, macd as calc_macd
     from shared.indicators import bollinger_bands as calc_bb, atr as calc_atr, ema as calc_ema
@@ -251,12 +251,35 @@ def build_features_for_inference(df, fear_greed_val, funding_rate, btc_returns=N
     vol_std_20 = volume.rolling(20, min_periods=5).std().replace(0, np.nan)
     f_vol_zscore = ((volume - vol_mean_20) / vol_std_20).fillna(0).clip(-3, 3).values
 
+    # 24: Fractional differentiation d=0.4 — Lopez de Prado AFML Ch.5
+    # Makes price series stationary while preserving memory (~60% correlation
+    # with original). Unlike returns (d=1) which destroy all memory.
+    try:
+        from crypto_ml_edge.features.fracdiff import frac_diff_ffd
+        f_close_ffd = frac_diff_ffd(close, d=0.4).reindex(close.index).fillna(0).values
+    except ImportError:
+        _w = [1.0]
+        _k = 1
+        while True:
+            _wn = -_w[-1] * (0.4 - _k + 1) / _k
+            if abs(_wn) < 1e-5:
+                break
+            _w.append(_wn)
+            _k += 1
+        _w_arr = np.array(_w[::-1])
+        _width = len(_w_arr)
+        _vals = close.values.astype(float)
+        f_close_ffd = np.full(n, 0.0)
+        for _i in range(_width - 1, n):
+            f_close_ffd[_i] = np.dot(_w_arr, _vals[_i - _width + 1: _i + 1])
+
     features = np.column_stack([
         f_open, f_high, f_low, f_close, f_volume,          # 0-4
         rsi_vals, f_macd, f_bb, f_vol_ratio, f_atr,        # 5-9
         f_hour_sin, f_hour_cos, f_btc_ret, f_fg, f_funding, f_price_ema,  # 10-15
         f_log_ret, f_lag_3, f_lag_5, f_lag_10, f_lag_20,   # 16-20
         f_fib_position, f_dist_fib_618, f_vol_zscore,      # 21-23
+        f_close_ffd,                                         # 24: fracdiff (AFML Ch.5)
     ])
 
     return np.nan_to_num(features, nan=0.0, posinf=0.0, neginf=0.0)
@@ -274,7 +297,7 @@ def run_inference(model, scaler_primary, scaler_1h, df_primary, df_1h,
         return None
 
     try:
-        # Build features (always builds full 24-feature matrix)
+        # Build features (always builds full 25-feature matrix)
         feat_primary = build_features_for_inference(df_primary, fear_greed_val, funding_rate, btc_ret_primary)
         feat_1h = build_features_for_inference(df_1h, fear_greed_val, funding_rate, btc_ret_1h)
 
