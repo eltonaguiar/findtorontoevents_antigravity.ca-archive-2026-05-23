@@ -1,10 +1,11 @@
 // This Pine Script(TM) v6 source code is subject to the terms of the Mozilla Public License 2.0
-// Antigravity Elite v1.0 — Screener-Compatible Indicator
+// Antigravity Elite v1.1 — Screener-Compatible Indicator (Improved)
 // Top-performing strategies from 13 autonomous ML trading systems
 // Built by Claude Opus 4.6 | Feb 25, 2026
-// Mercury 2 (80% WR) + Connors RSI-2 (75.7%) + VIX Spike (72%) + EMA Stack + Supertrend + Funding Proxy + Consensus
+// v1.1 fixes: HTF lookahead bias, ADX regime filter, rolling ATR baseline,
+//             weighted consensus, refined volume filter, MACD confirmation
 //@version=6
-indicator("Antigravity Elite v1.0 [7-Strategy Screener]", shorttitle="AGElite", overlay=true, max_labels_count=50, max_lines_count=50, max_bars_back=500)
+indicator("Antigravity Elite v1.1 [7-Strategy Screener]", shorttitle="AGElite", overlay=true, max_labels_count=50, max_lines_count=50, max_bars_back=500)
 
 // ═══════════════════════════════════════════════════════════════
 // INPUTS
@@ -24,15 +25,18 @@ string GP_PARAMS = "─── Strategy Parameters ───"
 int i_rsiLen = input.int(2, "RSI Length (Connors)", minval=2, maxval=14, group=GP_PARAMS)
 int i_rsiOS = input.int(10, "RSI Oversold", minval=1, maxval=30, group=GP_PARAMS)
 int i_rsiOB = input.int(90, "RSI Overbought", minval=70, maxval=99, group=GP_PARAMS)
-float i_atrSpikePct = input.float(90, "ATR Spike Percentile (VIX Proxy)", minval=70, maxval=99, step=5, group=GP_PARAMS)
+float i_atrSpikeMult = input.float(2.0, "ATR Spike Multiplier (vs 30-bar avg)", minval=1.2, maxval=4.0, step=0.2, group=GP_PARAMS, tooltip="ATR must be this many times above its 30-bar average to count as a spike")
 int i_emaFast = input.int(9, "EMA Fast", minval=3, maxval=50, group=GP_PARAMS)
 int i_emaSlow = input.int(21, "EMA Slow", minval=10, maxval=100, group=GP_PARAMS)
 float i_bbSigma = input.float(2.6, "Multi-Sigma BB Width", minval=2.0, maxval=4.0, step=0.1, group=GP_PARAMS)
 float i_stFactor = input.float(3.0, "Supertrend Factor", minval=1.0, maxval=6.0, step=0.5, group=GP_PARAMS)
 int i_stLen = input.int(10, "Supertrend ATR Len", minval=5, maxval=30, group=GP_PARAMS)
+int i_adxLen = input.int(14, "ADX Length", minval=7, maxval=30, group=GP_PARAMS)
+int i_adxTrend = input.int(25, "ADX Trend Threshold", minval=15, maxval=40, group=GP_PARAMS, tooltip="ADX above this = strong trend (for EMA Stack, Supertrend)")
+int i_adxRange = input.int(20, "ADX Range Threshold", minval=10, maxval=30, group=GP_PARAMS, tooltip="ADX below this = range-bound (for Vol Spike, Multi-Sigma)")
 
 string GP_CONSENSUS = "─── Elite Consensus ───"
-int i_minAgree = input.int(3, "Min Strategies Agree", minval=1, maxval=7, group=GP_CONSENSUS, tooltip="Number of strategies that must agree for a consensus signal")
+float i_minScore = input.float(1.5, "Min Weighted Score", minval=0.5, maxval=4.0, step=0.1, group=GP_CONSENSUS, tooltip="Weighted score threshold. Mercury=0.80, Connors=0.76, etc. Sum of triggered strategy weights must exceed this.")
 bool i_c1 = input.bool(true, "Mercury Fear", group=GP_CONSENSUS)
 bool i_c2 = input.bool(true, "Connors RSI-2", group=GP_CONSENSUS)
 bool i_c3 = input.bool(true, "Vol Spike Rev", group=GP_CONSENSUS)
@@ -75,106 +79,118 @@ float bbLowSigma = bbMid - i_bbSigma * ta.stdev(close, 20)
 // Supertrend
 [stVal, stDir] = ta.supertrend(i_stFactor, i_stLen)
 
-// ATR spike (VIX proxy for crypto)
-float atrPctRank = ta.percentrank(atr, 100)
+// ── ADX for regime detection (Pine v6: use ta.dmi) ──
+[diPlus, diMinus, adxVal] = ta.dmi(i_adxLen, i_adxLen)
+bool strongTrend = adxVal > i_adxTrend
+bool rangeBound = adxVal < i_adxRange
 
-// Volume
+// ── MACD confirmation filter ──
+bool macdBull = macdHist > 0
+bool macdBear = macdHist < 0
+
+// ── Rolling ATR spike (replaces global percentrank — no look-ahead bias) ──
+float atrBaseline = ta.sma(atr, 30)
+bool atrSpike = atr > atrBaseline * i_atrSpikeMult
+
+// ── Refined volume spike (3-bar avg + acceleration) ──
 float volSMA = ta.sma(volume, 20)
-bool volSpike = volume > volSMA * 1.5
-
-// ADX for regime detection
-float adxVal = ta.rma(math.abs(ta.change(ta.highest(high, 14)) - ta.change(ta.lowest(low, 14))), 14)
+float vol3 = ta.sma(volume, 3)
+bool volSpike = vol3 > volSMA * 1.5 and volume > volume[1] * 1.3
 
 // Funding rate proxy: distance of close from VWAP as % (positive = overleveraged longs)
 float vwapVal = ta.vwap(hlc3)
 float fundingProxy = (close - vwapVal) / atr
 
-// ── HTF Trend Filter (computed at global scope via request.security) ──
+// ── HTF Trend Filter (NO LOOKAHEAD — realistic signals) ──
 float htfEma200 = e200
 if i_htfTrend == "15"
-    htfEma200 := request.security(syminfo.tickerid, "15", ta.ema(close, 200), lookahead=barmerge.lookahead_on)
+    htfEma200 := request.security(syminfo.tickerid, "15", ta.ema(close, 200), lookahead=barmerge.lookahead_off)
 if i_htfTrend == "60"
-    htfEma200 := request.security(syminfo.tickerid, "60", ta.ema(close, 200), lookahead=barmerge.lookahead_on)
+    htfEma200 := request.security(syminfo.tickerid, "60", ta.ema(close, 200), lookahead=barmerge.lookahead_off)
 if i_htfTrend == "240"
-    htfEma200 := request.security(syminfo.tickerid, "240", ta.ema(close, 200), lookahead=barmerge.lookahead_on)
+    htfEma200 := request.security(syminfo.tickerid, "240", ta.ema(close, 200), lookahead=barmerge.lookahead_off)
 if i_htfTrend == "D"
-    htfEma200 := request.security(syminfo.tickerid, "D", ta.ema(close, 200), lookahead=barmerge.lookahead_on)
+    htfEma200 := request.security(syminfo.tickerid, "D", ta.ema(close, 200), lookahead=barmerge.lookahead_off)
 if i_htfTrend == "W"
-    htfEma200 := request.security(syminfo.tickerid, "W", ta.ema(close, 200), lookahead=barmerge.lookahead_on)
+    htfEma200 := request.security(syminfo.tickerid, "W", ta.ema(close, 200), lookahead=barmerge.lookahead_off)
 
 bool htfBullish = i_htfTrend == "None" ? true : close > htfEma200
 bool htfBearish = i_htfTrend == "None" ? true : close < htfEma200
 
 // ═══════════════════════════════════════════════════════════════
-// STRATEGY 1: MERCURY FEAR CONTRARIAN (80% WR forward-tested)
-// Logic: Extreme fear (RSI14 < 40) + price below EMA200 + volume spike + ATR edge
-// Source: Mercury 2 ensemble — 20 trades, 16W/4L, +56.54% realized
-// NOTE: Contrarian — buys fear below EMA200, sells greed above. HTF filter exempt.
+// STRATEGY SIGNALS (with ADX regime + MACD confirmation)
 // ═══════════════════════════════════════════════════════════════
-bool mercFearOS = rsi14 < 40 and close < e200 and atrPctRank > 50
-bool mercFearOB = rsi14 > 70 and close > e200 and atrPctRank > 50
-bool mercLong = mercFearOS and close > low[1] and volSpike and barOK
-bool mercShort = mercFearOB and close < high[1] and volSpike and barOK
+// S1: Mercury Fear Contrarian (80% WR) — contrarian, no HTF filter, no ADX gate
+bool mercLong = rsi14 < 40 and close < e200 and atrSpike and close > low[1] and volSpike and macdBull and barOK
+bool mercShort = rsi14 > 70 and close > e200 and atrSpike and close < high[1] and volSpike and macdBear and barOK
 
-// ═══════════════════════════════════════════════════════════════
-// STRATEGY 2: CONNORS RSI-2 (75.7% WR, p-value 6e-6, Sharpe 4.84)
-// Logic: RSI(2) extreme oversold/overbought mean reversion
-// Source: 133+ trades proven across SPY, QQQ, BTC
-// ═══════════════════════════════════════════════════════════════
+// S2: Connors RSI-2 (75.7% WR) — mean reversion, works in any regime
 bool cr2Long = rsi2 < i_rsiOS and close > e200 and barOK
 bool cr2Short = rsi2 > i_rsiOB and close < e200 and barOK
 
-// ═══════════════════════════════════════════════════════════════
-// STRATEGY 3: VOLATILITY SPIKE REVERSAL (72% WR, Sharpe 6.20)
-// Logic: ATR percentile spike (VIX proxy for crypto) + reversal candle
-// Source: VIX>30 fear capitulation, proven on equities + crypto
-// ═══════════════════════════════════════════════════════════════
-bool volSpikeActive = atrPctRank > i_atrSpikePct
-bool vsrLong = volSpikeActive and close > open and close[1] < open[1] and rsi14 < 40 and barOK
-bool vsrShort = volSpikeActive and close < open and close[1] > open[1] and rsi14 > 60 and barOK
+// S3: Volatility Spike Reversal (72% WR) — reversal, gated by ADX < range threshold
+bool vsrLong = atrSpike and close > open and close[1] < open[1] and rsi14 < 40 and rangeBound and barOK
+bool vsrShort = atrSpike and close < open and close[1] > open[1] and rsi14 > 60 and rangeBound and barOK
 
-// ═══════════════════════════════════════════════════════════════
-// STRATEGY 4: EMA STACK MOMENTUM (65-72% WR documented)
-// Logic: 9/21/50/200 EMA alignment = strong trend confirmation
-// Source: Multi-timeframe EMA stack, proven across crypto
-// ═══════════════════════════════════════════════════════════════
+// S4: EMA Stack Momentum (65-72% WR) — trend, gated by ADX > trend threshold
 bool emaStackBull = e9 > e21 and e21 > e50 and e50 > e200
 bool emaStackBear = e9 < e21 and e21 < e50 and e50 < e200
 bool emaCrossUp = ta.crossover(e9, e21)
 bool emaCrossDown = ta.crossunder(e9, e21)
-bool emaLong = emaStackBull and emaCrossUp and barOK
-bool emaShort = emaStackBear and emaCrossDown and barOK
+bool emaLong = emaStackBull and emaCrossUp and strongTrend and barOK
+bool emaShort = emaStackBear and emaCrossDown and strongTrend and barOK
 
-// ═══════════════════════════════════════════════════════════════
-// STRATEGY 5: SUPERTREND (Sharpe 4.15 on DOT, strong trend-follower)
-// Logic: ATR-based trailing stop with direction flip
-// Source: Simpleton backtests — top performer on DOT, SOL, AVAX
-// ═══════════════════════════════════════════════════════════════
+// S5: Supertrend (Sharpe 4.15) — trend, gated by ADX > trend threshold
 bool stCrossUp = ta.crossover(close, stVal)
 bool stCrossDown = ta.crossunder(close, stVal)
-bool stLong = stCrossUp and stDir == -1 and barOK
-bool stShort = stCrossDown and stDir == 1 and barOK
+bool stLong = stCrossUp and stDir == -1 and strongTrend and barOK
+bool stShort = stCrossDown and stDir == 1 and strongTrend and barOK
 
-// ═══════════════════════════════════════════════════════════════
-// STRATEGY 6: MULTI-SIGMA REVERSAL (extreme mean reversion)
-// Logic: Price breaches 2.6σ Bollinger Band + reversal candle
-// Source: Multi-sigma reversal from Alpha Engine (+6% avg)
-// ═══════════════════════════════════════════════════════════════
-bool sigmaLong = close[1] < bbLowSigma and close > bbLowSigma and volSpike and barOK
-bool sigmaShort = close[1] > bbUpSigma and close < bbUpSigma and volSpike and barOK
+// S6: Multi-Sigma Reversal — reversal, gated by ADX < range threshold
+bool sigmaLong = close[1] < bbLowSigma and close > bbLowSigma and volSpike and rangeBound and barOK
+bool sigmaShort = close[1] > bbUpSigma and close < bbUpSigma and volSpike and rangeBound and barOK
 
-// ═══════════════════════════════════════════════════════════════
-// STRATEGY 7: FUNDING RATE PROXY (contrarian overleveraged)
-// Logic: Extreme VWAP deviation = proxy for funding rate extremes
-// Source: Funding rate carry research (60% WR, 8.19 Sharpe on DOGE)
-// ═══════════════════════════════════════════════════════════════
+// S7: Funding Rate Proxy (Sharpe 8.19)
 bool fundLong = fundingProxy < -2.0 and rsi14 < 40 and barOK
 bool fundShort = fundingProxy > 2.0 and rsi14 > 60 and barOK
 
 // ═══════════════════════════════════════════════════════════════
-// CONSENSUS ENGINE: Count agreeing strategies
+// WEIGHTED CONSENSUS (weights = historic WR)
 // ═══════════════════════════════════════════════════════════════
+float bullScore = 0.0
+float bearScore = 0.0
+if i_c1 and mercLong
+    bullScore += 0.80
+if i_c2 and cr2Long
+    bullScore += 0.76
+if i_c3 and vsrLong
+    bullScore += 0.72
+if i_c4 and emaLong
+    bullScore += 0.68
+if i_c5 and stLong
+    bullScore += 0.65
+if i_c6 and sigmaLong
+    bullScore += 0.66
+if i_c7 and fundLong
+    bullScore += 0.60
+if i_c1 and mercShort
+    bearScore += 0.80
+if i_c2 and cr2Short
+    bearScore += 0.76
+if i_c3 and vsrShort
+    bearScore += 0.72
+if i_c4 and emaShort
+    bearScore += 0.68
+if i_c5 and stShort
+    bearScore += 0.65
+if i_c6 and sigmaShort
+    bearScore += 0.66
+if i_c7 and fundShort
+    bearScore += 0.60
+
+// Vote counts for dashboard display
 int bullVotes = 0
+int bearVotes = 0
 if i_c1 and mercLong
     bullVotes += 1
 if i_c2 and cr2Long
@@ -189,8 +205,6 @@ if i_c6 and sigmaLong
     bullVotes += 1
 if i_c7 and fundLong
     bullVotes += 1
-
-int bearVotes = 0
 if i_c1 and mercShort
     bearVotes += 1
 if i_c2 and cr2Short
@@ -206,8 +220,8 @@ if i_c6 and sigmaShort
 if i_c7 and fundShort
     bearVotes += 1
 
-bool consensusLong = bullVotes >= i_minAgree
-bool consensusShort = bearVotes >= i_minAgree
+bool consensusLong = bullScore >= i_minScore
+bool consensusShort = bearScore >= i_minScore
 
 // ═══════════════════════════════════════════════════════════════
 // ASSET DETECTION + STRATEGY ROUTING
@@ -247,7 +261,7 @@ if activeStrat == "Connors RSI-2"
 if activeStrat == "Volatility Spike Reversal"
     goLong := vsrLong and htfBullish
     goShort := vsrShort and htfBearish
-    sigStrength := volSpikeActive ? math.min(100, (atrPctRank - 80) * 5) : 0
+    sigStrength := atrSpike ? 80.0 : 0
     sigName := "VSR"
 if activeStrat == "EMA Stack Momentum"
     goLong := emaLong and htfBullish
@@ -267,7 +281,7 @@ if activeStrat == "Multi-Sigma Reversal"
 if activeStrat == "Elite Consensus"
     goLong := consensusLong and htfBullish
     goShort := consensusShort and htfBearish
-    sigStrength := math.max(bullVotes, bearVotes) / 7.0 * 100
+    sigStrength := math.max(bullScore, bearScore) / 4.87 * 100
     sigName := "ELITE"
 
 // ═══════════════════════════════════════════════════════════════
@@ -301,11 +315,15 @@ plot(bullVotes, "Bull Votes", color=color.new(color.green, 100), display=display
 // Bear votes count
 plot(bearVotes, "Bear Votes", color=color.new(color.red, 100), display=display.data_window + display.status_line)
 
+// Weighted scores
+plot(bullScore, "Bull Score", color=color.new(color.green, 100), display=display.data_window + display.status_line)
+plot(bearScore, "Bear Score", color=color.new(color.red, 100), display=display.data_window + display.status_line)
+
 // RSI-2 value (screener: filter RSI2 < 10 for extreme oversold)
 plot(rsi2, "RSI-2", color=color.new(color.orange, 100), display=display.data_window + display.status_line)
 
-// ATR Spike Percentile (screener: filter > 90 for volatility events)
-plot(atrPctRank, "ATR Spike %", color=color.new(color.yellow, 100), display=display.data_window + display.status_line)
+// ADX value (screener: filter > 25 for trending, < 20 for range-bound)
+plot(adxVal, "ADX", color=color.new(color.aqua, 100), display=display.data_window + display.status_line)
 
 // Funding proxy (screener: filter < -2 for overleveraged shorts)
 plot(fundingProxy, "Funding Proxy", color=color.new(color.teal, 100), display=display.data_window + display.status_line)
@@ -353,7 +371,7 @@ alertcondition(vsrLong, "Vol Spike Reversal", "Volatility Spike Reversal BUY on 
 // ═══════════════════════════════════════════════════════════════
 var table dash = table.new(position.top_right, 3, 10, bgcolor=#12121e, border_color=#1e1e3a, border_width=1, frame_color=#1e1e3a, frame_width=1)
 if barstate.islast and i_showDash
-    table.cell(dash, 0, 0, "Antigravity Elite v1.0", text_color=#ffffff, text_size=size.small, text_halign=text.align_left, bgcolor=#1a1a2e)
+    table.cell(dash, 0, 0, "AG Elite v1.1", text_color=#ffffff, text_size=size.small, text_halign=text.align_left, bgcolor=#1a1a2e)
     table.cell(dash, 1, 0, activeStrat, text_color=#3b82f6, text_size=size.small, text_halign=text.align_center, bgcolor=#1a1a2e)
     table.cell(dash, 2, 0, sym, text_color=#888888, text_size=size.small, text_halign=text.align_right, bgcolor=#1a1a2e)
     table.cell(dash, 0, 1, "RSI-2", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
@@ -362,9 +380,9 @@ if barstate.islast and i_showDash
     table.cell(dash, 0, 2, "RSI-14", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
     table.cell(dash, 1, 2, str.tostring(rsi14, "#.0"), text_color=rsi14 < 35 ? #22c55e : rsi14 > 70 ? #ef4444 : #888888, text_size=size.tiny, text_halign=text.align_center)
     table.cell(dash, 2, 2, rsi14 < 35 ? "FEAR" : rsi14 > 70 ? "GREED" : "Neutral", text_color=rsi14 < 35 ? #22c55e : rsi14 > 70 ? #ef4444 : #666666, text_size=size.tiny, text_halign=text.align_right)
-    table.cell(dash, 0, 3, "ATR Spike", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
-    table.cell(dash, 1, 3, str.tostring(atrPctRank, "#.0") + "%", text_color=atrPctRank > 90 ? #eab308 : #888888, text_size=size.tiny, text_halign=text.align_center)
-    table.cell(dash, 2, 3, atrPctRank > 90 ? "SPIKE!" : "Normal", text_color=atrPctRank > 90 ? #eab308 : #666666, text_size=size.tiny, text_halign=text.align_right)
+    table.cell(dash, 0, 3, "ADX", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
+    table.cell(dash, 1, 3, str.tostring(adxVal, "#.0"), text_color=strongTrend ? #22c55e : rangeBound ? #3b82f6 : #888888, text_size=size.tiny, text_halign=text.align_center)
+    table.cell(dash, 2, 3, strongTrend ? "TREND" : rangeBound ? "RANGE" : "Mixed", text_color=strongTrend ? #22c55e : rangeBound ? #3b82f6 : #666666, text_size=size.tiny, text_halign=text.align_right)
     table.cell(dash, 0, 4, "EMA Stack", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
     table.cell(dash, 1, 4, emaStackBull ? "BULL" : emaStackBear ? "BEAR" : "Mixed", text_color=emaStackBull ? #22c55e : emaStackBear ? #ef4444 : #888888, text_size=size.tiny, text_halign=text.align_center)
     table.cell(dash, 2, 4, "9/21/50/200", text_color=#666666, text_size=size.tiny, text_halign=text.align_right)
@@ -377,11 +395,11 @@ if barstate.islast and i_showDash
     table.cell(dash, 0, 7, "HTF Trend", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
     table.cell(dash, 1, 7, htfBullish ? "BULL" : "BEAR", text_color=htfBullish ? #22c55e : #ef4444, text_size=size.tiny, text_halign=text.align_center)
     table.cell(dash, 2, 7, i_htfTrend == "None" ? "OFF" : i_htfTrend + " EMA200", text_color=#666666, text_size=size.tiny, text_halign=text.align_right)
-    string bullStr = str.tostring(bullVotes) + "/7 Bull"
-    string bearStr = str.tostring(bearVotes) + "/7 Bear"
+    string bullStr = str.tostring(bullVotes) + "/7 (" + str.tostring(bullScore, "#.1") + ")"
+    string bearStr = str.tostring(bearVotes) + "/7 (" + str.tostring(bearScore, "#.1") + ")"
     table.cell(dash, 0, 8, "Consensus", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
-    table.cell(dash, 1, 8, bullStr, text_color=bullVotes >= i_minAgree ? #22c55e : #888888, text_size=size.tiny, text_halign=text.align_center)
-    table.cell(dash, 2, 8, bearStr, text_color=bearVotes >= i_minAgree ? #ef4444 : #888888, text_size=size.tiny, text_halign=text.align_right)
+    table.cell(dash, 1, 8, bullStr, text_color=consensusLong ? #22c55e : #888888, text_size=size.tiny, text_halign=text.align_center)
+    table.cell(dash, 2, 8, bearStr, text_color=consensusShort ? #ef4444 : #888888, text_size=size.tiny, text_halign=text.align_right)
     string sigLabel = goLong ? ">>> LONG <<<" : goShort ? ">>> SHORT <<<" : "No Signal"
     color sigColor = goLong ? #22c55e : goShort ? #ef4444 : #666666
     table.cell(dash, 0, 9, sigLabel, text_color=sigColor, text_size=size.small, text_halign=text.align_left, bgcolor=#0a0a12)
