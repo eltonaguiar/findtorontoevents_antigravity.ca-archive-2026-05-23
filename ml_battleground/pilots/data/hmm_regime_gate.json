@@ -1,38 +1,39 @@
 {
   "pilot": "hmm_regime_gate",
   "method": "hmm_3state",
-  "timestamp": "2026-02-26T00:06:41.274611+00:00",
-  "current_regime": "bull",
-  "btc_price": 67822.25392052734,
-  "annualized_vol": 69.1,
+  "timestamp": "2026-02-26T03:16:09.923996+00:00",
+  "current_regime": "range",
+  "btc_price": 68116.90818845126,
+  "annualized_vol": 45.0,
   "allowed_signals": [
-    "BUY"
+    "BUY",
+    "SELL"
   ],
-  "gate_reason": "Bull regime: only BUY signals allowed",
+  "gate_reason": "Range regime: both BUY and SELL allowed (mean reversion)",
   "recent_30d": {
-    "bull": 20,
-    "range": 9,
-    "bear": 1
+    "bull": 11,
+    "bear": 10,
+    "range": 9
   },
   "regime_stats": {
     "bull": {
-      "days": 53,
-      "pct_of_history": 15.3,
-      "avg_daily_return": 0.9,
-      "avg_vol": 73.8
+      "days": 31,
+      "pct_of_history": 9.0,
+      "avg_daily_return": 0.798,
+      "avg_vol": 71.4
     },
     "bear": {
-      "days": 7,
-      "pct_of_history": 2.0,
-      "avg_daily_return": -5.212,
-      "avg_vol": 53.3
+      "days": 28,
+      "pct_of_history": 8.1,
+      "avg_daily_return": -0.293,
+      "avg_vol": 71.2
     },
     "range": {
-      "days": 286,
-      "pct_of_history": 82.7,
-      "avg_daily_return": -0.076,
+      "days": 287,
+      "pct_of_history": 82.9,
+      "avg_daily_return": -0.099,
       "avg_vol": 34.7
     }
   },
-  "recommendation": "Only trade BUY signals in bull regime"
+  "recommendation": "Only trade BUY/SELL signals in range regime"
 }
