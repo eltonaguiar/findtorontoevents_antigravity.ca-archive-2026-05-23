@@ -356,7 +356,7 @@ def send_discord_embed(picks: list[dict], system_wrs: dict):
     except ImportError:
         _req = None
 
-    webhook_keys = ["DISCORD_WEBHOOK_PROPICKS", "DISCORD_WEBHOOK_FRESHPICKS", "DISCORD_WEBHOOK_URL"]
+    webhook_keys = ["DISCORD_WEBHOOK_FRESHPICKS", "DISCORD_WEBHOOK_URL"]
     webhooks = [(k, os.environ.get(k)) for k in webhook_keys if os.environ.get(k)]
 
     if not webhooks:
