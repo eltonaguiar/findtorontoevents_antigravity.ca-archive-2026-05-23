@@ -265,8 +265,9 @@ const COD_BASE = 'https://raw.githubusercontent.com/eltonaguiar/CLAWSOFDOOM/main
 
 const SYSTEMS = [
   {
-    id: 'mercury2', name: 'ML: Mercury 2', badge: 'best', scanInterval: 15,
-    methodology: 'Ensemble of 3 XGBoost models (conservative/aggressive/balanced) with F&G + ATR + funding rate guards.',
+    id: 'mercury2', name: 'ML: Mercury 2', badge: 'retrain', scanInterval: 15,
+    methodology: 'Ensemble of 3 XGBoost models (conservative/aggressive/balanced) with F&G + ATR + funding rate guards. v1.3.0: MTF trend filter + tiered TP exits.',
+    statusNote: {type:'warning', text:'<b>0/10 closed picks (0% WR)</b>. v1.0 was 77.8% WR → v1.1 dropped to 20% → v1.2 at 27% → v1.3 at 0%. Over-engineering killed it: each version added more guards that filtered out good signals. Ensemble confidence flat (0.52-0.61). <b>Needs model retrain or revert to v1.0 guard levels.</b>'},
     activePath: BASE+'mercury2/data/active_picks.json', closedPath: BASE+'mercury2/data/closed_picks.json',
     dashboard: PAGES+'mercury2/',
     extra: [{label:'Blueprint',url:'https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/BLUEPRINT_ANALYSIS_v2.md'}]
@@ -279,9 +280,9 @@ const SYSTEMS = [
     extra: [{label:'Source Repo',url:'https://github.com/eltonaguiar/CLAWSOFDOOM'}]
   },
   {
-    id: 'alpha_engine', name: 'ML: Alpha Engine', badge: 'retrain', scanInterval: 30,
-    methodology: '100 strategies (75 crypto + 11 forex + 14 equity). Connors RSI-2, VIX Spike, MVRV, M2 liquidity, on-chain analytics.',
-    statusNote: {type:'warning', text:'<b>NET -$4,192</b> across 129 closed picks (36.4% WR). However <b>15 strategies ARE profitable</b> (+$5,627 combined, 75.5% WR).<br><br><b style="color:#22c55e">✓ TOP 5 WINNERS:</b> autocorrelation_exploiter (83% WR, +$1,459) · hurst_regime_adaptive (83% WR, +$963) · volume_profile_value_area (80% WR, +$887) · multi_sigma_reversal (100% WR, +$656) · adaptive_vr_confluence (67% WR, +$436)<br><br><b style="color:#ef4444">✗ RECOMMEND DISABLE:</b> double_top_bottom_detector (-$1,134) · fourier_cycle_detector (-$935) · m2_liquidity_lag (-$879) · price_touch_recurrence (-$874) · smart_money_fvg (-$744)<br><br><a href="'+PAGES+'alpha/" style="color:#60a5fa">→ Full strategy P&L breakdown with filters</a>'},
+    id: 'alpha_engine', name: 'ML: Alpha Engine', badge: 'fix', scanInterval: 30,
+    methodology: '100 strategies (75 crypto + 11 forex + 14 equity). Connors RSI-2, VIX Spike, MVRV, on-chain analytics. Direction-restricted + boosted proven strategies.',
+    statusNote: {type:'info', text:'<b>MAJOR OVERHAUL (Feb 26)</b>: 141 closed picks, 34.8% WR, -$5,751. Sharpe: -3.85<br><br><b style="color:#22c55e">✓ TOP 5 (boosted 3-4x):</b> community_london_breakout (100% WR, Sharpe 114.86) · multi_sigma_reversal (100%, Sharpe 40.32, SELL-only) · spike_macd_divergence (100%, Sharpe 25.36) · autocorrelation_exploiter (83%, Sharpe 26.23, SELL-only) · hurst_regime_adaptive (83%, Sharpe high, BUY-only)<br><br><b style="color:#ef4444">✗ 11 STRATEGIES KILLED:</b> smart_money_fvg (0/8) · fourier_cycle_detector (0/6) · halloween_effect (0/5) · cross_sectional_momentum (0/3) · exchange_netflow_reversal (0/3) · momentum_mean_rev_blend (0/3) + 5 more<br><br><b style="color:#3b82f6">FIXES:</b> SL widened 1.5→2.25x ATR (79/89 losses were stop-hunted) · Direction restrictions (SELL-only/BUY-only per strategy) · 4x boost for winners · ML strategies get patience (12+ picks before eval)<br><br>30 open picks: 15 green / 15 red. <a href="'+PAGES+'alpha/" style="color:#60a5fa">→ Full dashboard</a>'},
     activePath: BASE+'alpha_engine/data/active_picks.json', closedPath: BASE+'alpha_engine/data/closed_picks.json',
     dashboard: PAGES+'alpha/',
     extra: [{label:'Premium',url:PAGES+'alpha/premium.html'}]
@@ -318,6 +319,7 @@ const SYSTEMS = [
   {
     id: 'ml_bg_b', name: 'ML: Battleground B', badge: 'fix', scanInterval: 30,
     methodology: 'Regime-aware adaptive. HMM regime detection + ATR stops. Sell-the-rally pattern.',
+    statusNote: {type:'info', text:'<b>Extreme Fear Mode fix (Feb 26)</b>: Regime classifier was forcing trending_down at 90% confidence when F&G<15, blocking ALL BUYs. Now returns 55% confidence — below the 70% directional filter threshold — so BUYs can pass through to the health gate. F&G=11 currently. Zero picks so far — waiting for next scan cycle to verify fix.'},
     activePath: BASE+'ml_battleground/system_b_regime/data/active_picks.json', closedPath: BASE+'ml_battleground/system_b_regime/data/closed_picks.json',
     dashboard: PAGES+'battleground/b/',
     extra: []
@@ -328,6 +330,22 @@ const SYSTEMS = [
     statusNote: {type:'warning', text:'0% WR. Highest ML confidence scores in fleet yet worst performance — classic overfitting. Model memorized training data patterns that don\'t generalize. Disabled from Discord notifications.'},
     activePath: BASE+'ml_battleground/system_c_deeplearn/data/active_picks.json', closedPath: BASE+'ml_battleground/system_c_deeplearn/data/closed_picks.json',
     dashboard: PAGES+'battleground/c/',
+    extra: []
+  },
+  {
+    id: 'ml_bg_d', name: 'ML: Battleground D (Carry)', badge: 'fix', scanInterval: 30,
+    methodology: 'Funding rate carry trade. Short overleveraged longs when funding > 0.03%. Binance Futures API with 3-retry cache.',
+    statusNote: {type:'info', text:'<b>Fixed (Feb 26)</b>: Funding rate API was returning NULL for all pairs (single attempt, 10s timeout). Now has 3 retries + 1h TTL cache + stale fallback. F&G=11 triggers contrarian BUY mode. Zero picks so far — monitoring.'},
+    activePath: BASE+'ml_battleground/system_d_carry/data/active_picks.json', closedPath: BASE+'ml_battleground/system_d_carry/data/closed_picks.json',
+    dashboard: PAGES+'battleground/',
+    extra: []
+  },
+  {
+    id: 'ml_bg_e', name: 'ML: Battleground E (Momentum)', badge: 'fix', scanInterval: 30,
+    methodology: 'Cross-sectional momentum ranking. Top/bottom 3 pairs by 7d return. F&G contrarian bias + PANIC mode fix.',
+    statusNote: {type:'info', text:'<b>Fixed (Feb 26)</b>: Had contradictory logic — PANIC gate blocked BUYs but F&G contrarian said BUY in extreme fear. Resolved: BUYs now allowed in PANIC when F&G<15. 30d filter relaxed, RSI bands widened for bear market.'},
+    activePath: BASE+'ml_battleground/system_e_momentum/data/active_picks.json', closedPath: BASE+'ml_battleground/system_e_momentum/data/closed_picks.json',
+    dashboard: PAGES+'battleground/',
     extra: []
   },
   {
