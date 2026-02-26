@@ -13,7 +13,7 @@ strategy("Antigravity Elite v1.1 [7-Strategy Engine]", shorttitle="AGElite", ove
 string GP_MAIN = "─── Strategy Selection ───"
 string i_strategy = input.string("Auto-Detect", "Active Strategy", options=["Auto-Detect","Mercury Fear Contrarian","Connors RSI-2","Volatility Spike Reversal","EMA Stack Momentum","Supertrend Trend","Multi-Sigma Reversal","Elite Consensus"], group=GP_MAIN, tooltip="Auto-Detect picks best strategy for current asset. Elite Consensus requires N strategies to agree.")
 bool i_nonRepaint = input.bool(true, "Non-Repainting Mode", group=GP_MAIN, tooltip="Only signals on confirmed (closed) bars")
-string i_htfTrend = input.string("240", "HTF Trend Filter", options=["None","15","60","240","D","W"], group=GP_MAIN, tooltip="Higher timeframe EMA200 trend gate.")
+string i_htfTrend = input.string("None", "HTF Trend Filter", options=["None","15","60","240","D","W"], group=GP_MAIN, tooltip="Higher timeframe EMA200 trend gate. Default None for all-timeframe compatibility.")
 
 string GP_RISK = "─── Risk Management ───"
 bool i_useTP = input.bool(true, "Enable TP/SL", group=GP_RISK)
@@ -29,7 +29,7 @@ string GP_PARAMS = "─── Strategy Parameters ───"
 int i_rsiLen = input.int(2, "RSI Length (Connors)", minval=2, maxval=14, group=GP_PARAMS)
 int i_rsiOS = input.int(10, "RSI Oversold", minval=1, maxval=30, group=GP_PARAMS)
 int i_rsiOB = input.int(90, "RSI Overbought", minval=70, maxval=99, group=GP_PARAMS)
-float i_atrSpikeMult = input.float(2.0, "ATR Spike Multiplier (vs 30-bar avg)", minval=1.2, maxval=4.0, step=0.2, group=GP_PARAMS, tooltip="ATR must be this many times above its 30-bar average to count as a spike")
+float i_atrSpikeMult = input.float(1.5, "ATR Spike Multiplier (vs 30-bar avg)", minval=1.2, maxval=4.0, step=0.1, group=GP_PARAMS, tooltip="ATR must be this many times above its 30-bar average to count as a spike")
 int i_emaFast = input.int(9, "EMA Fast", minval=3, maxval=50, group=GP_PARAMS)
 int i_emaSlow = input.int(21, "EMA Slow", minval=10, maxval=100, group=GP_PARAMS)
 float i_bbSigma = input.float(2.6, "Multi-Sigma BB Width", minval=2.0, maxval=4.0, step=0.1, group=GP_PARAMS)
@@ -90,7 +90,7 @@ bool atrSpike = atr > atrBaseline * i_atrSpikeMult
 // ── Refined volume spike (3-bar avg + acceleration) ──
 float volSMA = ta.sma(volume, 20)
 float vol3 = ta.sma(volume, 3)
-bool volSpike = vol3 > volSMA * 1.5 and volume > volume[1] * 1.3
+bool volSpike = vol3 > volSMA * 1.2 and volume > volume[1] * 1.1
 
 // ── HTF Trend (NO LOOKAHEAD — realistic backtest) ──
 float htfEma200 = e200
