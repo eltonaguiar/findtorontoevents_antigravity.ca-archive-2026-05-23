@@ -328,3 +328,33 @@ Guards 1-9 (existing) + Guard 10 (vol-of-vol) + Guard 11 (seasonality) + Guard 1
 F&G index + EMA20/50 crossover + ADX(14) + **RSI-14** (new)
 
 *Full details: [BLUEPRINT_ANALYSIS_v3.md](../BLUEPRINT_ANALYSIS_v3.md) | [SIMPLE_BLUEPRINT](2026-02-25_0818EST_SIMPLE_BLUEPRINT.md)*
+
+---
+
+## ROUND 10 — Silent Workflow Failures Fixed + Social Tracker Revived (Feb 27, 2026)
+
+### Critical Discovery: 9 Workflows Silently Losing All Data
+
+Every workflow that commits data back to the repo was hitting **403 Permission Denied** on `git push`, but because all used `git push || true`, the error was silently swallowed and runs reported "success".
+
+| Workflow | Schedule | Data Lost |
+|---|---|---|
+| `social-prediction-tracker.yml` | Every 2h | Reddit + TradingView predictions |
+| `analyst-tracker.yml` (2 jobs) | Every 4h / 15min | 20 analyst picks + price validation |
+| `antigravity-claudeopus.yml` | Hourly | Live picks + Discord data |
+| `claude-gainer-ml-live.yml` | Every 30min | ML scanner results |
+| `live_trading.yml` | Every 4h | Trading bot results |
+| `live_trading_canada.yml` | Every 4h | Canada edition results |
+| `live_trading_canada_free.yml` | Every 4h | Free data edition results |
+| `obi-snapshot.yml` | Hourly | Order book imbalance snapshots |
+| `penny-stock-picks.yml` | Weekdays 12:00 UTC | Penny stock picks + tracking |
+
+### Root Cause & Fix
+- **Cause:** Missing `permissions: contents: write` + default `GITHUB_TOKEN` lacks push rights
+- **Fix:** Added `permissions: contents: write` + `token: ${{ secrets.GH_PAT || github.token }}` to all 9 workflows
+
+### Social Prediction Tracker — Fully Revived
+- **crawl4ai → scrapling:** Replaced heavy Playwright-based crawler with lightweight TLS-fingerprinted HTTP (scrapling Fetcher + requests fallback)
+- **Files rewritten:** `tradingview_scraper.py`, `analyst_scraper.py` (async → sync)
+- **requirements.txt:** Removed `crawl4ai>=0.4.0`, `tradingview-scraper>=0.4.20`, added `scrapling>=0.2.0`
+- **Deploy:** Social tracker dashboards added to GitHub Pages (`predictions/dashboard/`, `predictions/analysts/`)

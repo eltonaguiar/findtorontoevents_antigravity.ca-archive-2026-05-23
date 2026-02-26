@@ -3,20 +3,24 @@ Analyst Scraper — tracks 20 top crypto analysts from KIMI research.
 
 Scrapes TradingView Ideas pages for analysts who cross-post there,
 and marks all predictions with is_known_analyst=1 + analyst_category.
+
+Uses scrapling (TLS-fingerprinted HTTP) with requests fallback.
 """
-import asyncio
 import re
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 try:
-    from crawl4ai import AsyncWebCrawler, CrawlerRunConfig
-    HAS_CRAWL4AI = True
+    from scrapling import Fetcher
+    HAS_SCRAPLING = True
 except ImportError:
-    HAS_CRAWL4AI = False
+    HAS_SCRAPLING = False
+
+import requests
 
 from db import get_db, insert_prediction
 
@@ -193,6 +197,39 @@ TP_RE = re.compile(r'(?:tp\d?|take.?profit|target\d?)\s*[:@=]?\s*\$?([\d,]+\.?\d
 SL_RE = re.compile(r'(?:sl|stop.?loss|stop|invalidation)\s*[:@=]?\s*\$?([\d,]+\.?\d*)', re.I)
 DIRECTION_RE = re.compile(r'\b(long|short|buy|sell|bullish|bearish)\b', re.I)
 
+# Rate limit between requests
+DELAY = 1.5
+
+
+def _fetch_page(url: str) -> str | None:
+    """Fetch a page using scrapling (TLS fingerprinting) or fallback to requests."""
+    if HAS_SCRAPLING:
+        try:
+            fetcher = Fetcher(auto_match=False)
+            resp = fetcher.get(url, timeout=20)
+            if resp.status == 200:
+                return resp.text
+            print(f"  Scrapling status {resp.status} for {url}")
+        except Exception as e:
+            print(f"  Scrapling error: {e}, falling back to requests")
+
+    # Fallback to requests
+    try:
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                          "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "en-US,en;q=0.5",
+        }
+        resp = requests.get(url, headers=headers, timeout=20)
+        if resp.status_code == 200:
+            return resp.text
+        print(f"  requests status {resp.status_code} for {url}")
+    except Exception as e:
+        print(f"  requests error: {e}")
+
+    return None
+
 
 def get_tv_analysts() -> list[tuple[str, dict]]:
     """Return analysts who have TradingView handles."""
@@ -210,18 +247,28 @@ def get_manual_tracking_analysts() -> list[tuple[str, dict]]:
     ]
 
 
-def _parse_analyst_ideas(markdown: str, tv_handle: str, analyst_handle: str,
+def _parse_analyst_ideas(html: str, tv_handle: str, analyst_handle: str,
                           analyst_info: dict) -> list[dict]:
-    """Parse TradingView ideas page markdown for a specific analyst's content."""
+    """Parse HTML content for a specific analyst's trading ideas."""
     ideas = []
-    sections = re.split(r'(?=#{1,3}\s)', markdown)
+    # Split by idea containers
+    sections = re.split(r'(?=<(?:div|article|section)[^>]*class="[^"]*idea)', html, flags=re.I)
+    if len(sections) < 2:
+        sections = re.split(r'(?=<h[1-4])', html)
 
     for section in sections:
-        if len(section) < 50:
+        if len(section) < 100:
+            continue
+
+        # Strip HTML tags for text analysis
+        text = re.sub(r'<[^>]+>', ' ', section)
+        text = re.sub(r'\s+', ' ', text).strip()
+
+        if len(text) < 50:
             continue
 
         # Look for the analyst's handle in the section
-        author_match = re.search(r'by\s+(\w+)', section, re.I)
+        author_match = re.search(r'by\s+(\w+)', text, re.I)
         if not author_match:
             continue
         found_author = author_match.group(1).lower()
@@ -230,16 +277,16 @@ def _parse_analyst_ideas(markdown: str, tv_handle: str, analyst_handle: str,
         if found_author != tv_handle.lower():
             continue
 
-        dir_match = DIRECTION_RE.search(section)
+        dir_match = DIRECTION_RE.search(text)
         if not dir_match:
             continue
         dir_word = dir_match.group(1).lower()
         direction = "LONG" if dir_word in ("long", "buy", "bullish") else "SHORT"
 
         # Extract price levels
-        entry_m = ENTRY_RE.search(section)
-        tp_m = TP_RE.search(section)
-        sl_m = SL_RE.search(section)
+        entry_m = ENTRY_RE.search(text)
+        tp_m = TP_RE.search(text)
+        sl_m = SL_RE.search(text)
         entry = float(entry_m.group(1).replace(",", "")) if entry_m else None
         tp = float(tp_m.group(1).replace(",", "")) if tp_m else None
         sl = float(sl_m.group(1).replace(",", "")) if sl_m else None
@@ -248,7 +295,7 @@ def _parse_analyst_ideas(markdown: str, tv_handle: str, analyst_handle: str,
         detected_symbol = None
         for tv_sym in TV_SYMBOLS:
             base = tv_sym.replace("USD", "")
-            if re.search(rf'\b{base}\b', section, re.I):
+            if re.search(rf'\b{base}\b', text, re.I):
                 detected_symbol = TV_TO_BINANCE[tv_sym]
                 break
 
@@ -268,7 +315,7 @@ def _parse_analyst_ideas(markdown: str, tv_handle: str, analyst_handle: str,
             "take_profit": tp,
             "stop_loss": sl,
             "source_url": f"https://www.tradingview.com/u/{tv_handle}/",
-            "source_text": section[:500],
+            "source_text": text[:500],
             "scraped_at": datetime.now(timezone.utc).isoformat(),
             "is_known_analyst": 1,
             "analyst_category": analyst_info["category"],
@@ -277,12 +324,8 @@ def _parse_analyst_ideas(markdown: str, tv_handle: str, analyst_handle: str,
     return ideas
 
 
-async def scrape_analyst_tradingview_profiles() -> int:
+def scrape_analyst_tradingview_profiles() -> int:
     """Scrape TradingView profiles for analysts who have TV handles."""
-    if not HAS_CRAWL4AI:
-        print("[analyst_scraper] crawl4ai not installed. Run: pip install crawl4ai")
-        return 0
-
     tv_analysts = get_tv_analysts()
     if not tv_analysts:
         print("[analyst_scraper] No analysts with TradingView handles.")
@@ -292,38 +335,34 @@ async def scrape_analyst_tradingview_profiles() -> int:
     total = 0
     errors = []
 
-    async with AsyncWebCrawler() as crawler:
-        for handle, info in tv_analysts:
-            tv_handle = info["tradingview_handle"]
-            url = f"https://www.tradingview.com/u/{tv_handle}/#published-charts"
-            print(f"  Scraping TradingView profile: {info['display_name']} (@{tv_handle})")
+    for handle, info in tv_analysts:
+        tv_handle = info["tradingview_handle"]
+        url = f"https://www.tradingview.com/u/{tv_handle}/#published-charts"
+        print(f"  Scraping TradingView profile: {info['display_name']} (@{tv_handle})")
 
-            try:
-                config = CrawlerRunConfig(
-                    js_code="window.scrollTo(0, document.body.scrollHeight);",
-                    page_timeout=30000,
-                )
-                result = await crawler.arun(url=url, config=config)
-                if not result.success:
-                    errors.append(f"{tv_handle}: crawl failed")
-                    print(f"    FAILED: crawl unsuccessful")
-                    continue
+        try:
+            html = _fetch_page(url)
+            if not html:
+                errors.append(f"{tv_handle}: fetch failed")
+                print(f"    FAILED: fetch unsuccessful")
+                continue
 
-                content = result.markdown or ""
-                ideas = _parse_analyst_ideas(content, tv_handle, handle, info)
+            ideas = _parse_analyst_ideas(html, tv_handle, handle, info)
 
-                for idea in ideas:
-                    _insert_analyst_prediction(conn, idea)
-                    total += 1
+            for idea in ideas:
+                _insert_analyst_prediction(conn, idea)
+                total += 1
 
-                print(f"    Found {len(ideas)} predictions")
+            print(f"    Found {len(ideas)} predictions")
 
-            except Exception as e:
-                errors.append(f"{tv_handle}: {e}")
-                print(f"    ERROR: {e}")
+        except Exception as e:
+            errors.append(f"{tv_handle}: {e}")
+            print(f"    ERROR: {e}")
 
-    # Also scrape TradingView ideas pages for symbols, looking for known analyst names
-    total += await _scrape_ideas_for_analysts(conn, errors)
+        time.sleep(DELAY)
+
+    # Also scan TradingView ideas pages for symbols, looking for known analyst names
+    total += _scrape_ideas_for_analysts(conn, errors)
 
     # Log the scrape
     conn.execute("""
@@ -340,11 +379,8 @@ async def scrape_analyst_tradingview_profiles() -> int:
     return total
 
 
-async def _scrape_ideas_for_analysts(conn, errors: list) -> int:
+def _scrape_ideas_for_analysts(conn, errors: list) -> int:
     """Scan TradingView symbol ideas pages looking for posts by known analysts."""
-    if not HAS_CRAWL4AI:
-        return 0
-
     # Build a set of all TV handles to look for (case-insensitive)
     tv_handles = {}
     for handle, info in ANALYSTS.items():
@@ -353,76 +389,73 @@ async def _scrape_ideas_for_analysts(conn, errors: list) -> int:
             tv_handles[tv_h.lower()] = (handle, info)
 
     total = 0
-    async with AsyncWebCrawler() as crawler:
-        for tv_sym in TV_SYMBOLS[:6]:  # Top 6 symbols to limit runtime
-            url = f"https://www.tradingview.com/symbols/{tv_sym}/ideas/"
-            binance_sym = TV_TO_BINANCE[tv_sym]
-            print(f"  Scanning {tv_sym} ideas for known analysts...")
+    for tv_sym in TV_SYMBOLS[:6]:  # Top 6 symbols to limit runtime
+        url = f"https://www.tradingview.com/symbols/{tv_sym}/ideas/"
+        binance_sym = TV_TO_BINANCE[tv_sym]
+        print(f"  Scanning {tv_sym} ideas for known analysts...")
 
-            try:
-                config = CrawlerRunConfig(
-                    js_code="window.scrollTo(0, document.body.scrollHeight);",
-                    wait_for="css:.tv-widget-idea",
-                    page_timeout=30000,
-                )
-                result = await crawler.arun(url=url, config=config)
-                if not result.success:
+        try:
+            html = _fetch_page(url)
+            if not html:
+                continue
+
+            # Strip HTML for text analysis
+            text_content = re.sub(r'<[^>]+>', ' ', html)
+            sections = re.split(r'(?=\bby\s+\w+)', text_content)
+
+            for section in sections:
+                if len(section) < 50:
                     continue
 
-                content = result.markdown or ""
-                sections = re.split(r'(?=#{1,3}\s)', content)
+                author_match = re.search(r'by\s+(\w+)', section, re.I)
+                if not author_match:
+                    continue
 
-                for section in sections:
-                    if len(section) < 50:
-                        continue
+                found_author = author_match.group(1).lower()
+                if found_author not in tv_handles:
+                    continue
 
-                    author_match = re.search(r'by\s+(\w+)', section, re.I)
-                    if not author_match:
-                        continue
+                analyst_handle, analyst_info = tv_handles[found_author]
 
-                    found_author = author_match.group(1).lower()
-                    if found_author not in tv_handles:
-                        continue
+                dir_match = DIRECTION_RE.search(section)
+                if not dir_match:
+                    continue
+                dir_word = dir_match.group(1).lower()
+                direction = "LONG" if dir_word in ("long", "buy", "bullish") else "SHORT"
 
-                    analyst_handle, analyst_info = tv_handles[found_author]
+                entry_m = ENTRY_RE.search(section)
+                tp_m = TP_RE.search(section)
+                sl_m = SL_RE.search(section)
+                entry = float(entry_m.group(1).replace(",", "")) if entry_m else None
+                tp = float(tp_m.group(1).replace(",", "")) if tp_m else None
+                sl = float(sl_m.group(1).replace(",", "")) if sl_m else None
 
-                    dir_match = DIRECTION_RE.search(section)
-                    if not dir_match:
-                        continue
-                    dir_word = dir_match.group(1).lower()
-                    direction = "LONG" if dir_word in ("long", "buy", "bullish") else "SHORT"
+                if not (entry or tp or sl):
+                    continue
 
-                    entry_m = ENTRY_RE.search(section)
-                    tp_m = TP_RE.search(section)
-                    sl_m = SL_RE.search(section)
-                    entry = float(entry_m.group(1).replace(",", "")) if entry_m else None
-                    tp = float(tp_m.group(1).replace(",", "")) if tp_m else None
-                    sl = float(sl_m.group(1).replace(",", "")) if sl_m else None
+                idea = {
+                    "predictor_id": f"analyst:{analyst_handle}",
+                    "platform": analyst_info["platform"],
+                    "display_name": analyst_info["display_name"],
+                    "symbol": binance_sym,
+                    "direction": direction,
+                    "entry_price": entry,
+                    "take_profit": tp,
+                    "stop_loss": sl,
+                    "source_url": f"https://www.tradingview.com/symbols/{tv_sym}/ideas/",
+                    "source_text": section[:500],
+                    "scraped_at": datetime.now(timezone.utc).isoformat(),
+                    "is_known_analyst": 1,
+                    "analyst_category": analyst_info["category"],
+                }
+                _insert_analyst_prediction(conn, idea)
+                total += 1
+                print(f"    FOUND: {analyst_info['display_name']} on {binance_sym} ({direction})")
 
-                    if not (entry or tp or sl):
-                        continue
+        except Exception as e:
+            errors.append(f"{tv_sym} ideas scan: {e}")
 
-                    idea = {
-                        "predictor_id": f"analyst:{analyst_handle}",
-                        "platform": analyst_info["platform"],
-                        "display_name": analyst_info["display_name"],
-                        "symbol": binance_sym,
-                        "direction": direction,
-                        "entry_price": entry,
-                        "take_profit": tp,
-                        "stop_loss": sl,
-                        "source_url": f"https://www.tradingview.com/symbols/{tv_sym}/ideas/",
-                        "source_text": section[:500],
-                        "scraped_at": datetime.now(timezone.utc).isoformat(),
-                        "is_known_analyst": 1,
-                        "analyst_category": analyst_info["category"],
-                    }
-                    _insert_analyst_prediction(conn, idea)
-                    total += 1
-                    print(f"    FOUND: {analyst_info['display_name']} on {binance_sym} ({direction})")
-
-            except Exception as e:
-                errors.append(f"{tv_sym} ideas scan: {e}")
+        time.sleep(DELAY)
 
     return total
 
@@ -513,7 +546,7 @@ def get_analyst_registry() -> dict:
     return ANALYSTS.copy()
 
 
-async def run() -> int:
+def run() -> int:
     """Main entry point for the analyst scraper."""
     print("=" * 60)
     print("Analyst Scraper — Tracking 20 Top Crypto Analysts")
@@ -534,7 +567,7 @@ async def run() -> int:
         print(f"  - {info['display_name']} (@{h}) [{info['platform']}]")
 
     # Scrape TradingView
-    total = await scrape_analyst_tradingview_profiles()
+    total = scrape_analyst_tradingview_profiles()
 
     print(f"\n{'=' * 60}")
     print(f"Scrape complete: {total} predictions extracted")
@@ -543,4 +576,4 @@ async def run() -> int:
 
 
 if __name__ == "__main__":
-    asyncio.run(run())
+    run()

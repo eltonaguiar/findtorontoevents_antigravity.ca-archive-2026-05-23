@@ -385,6 +385,14 @@ jobs:
             cp -r predictions/* _site/predictions/
           fi
 
+          # Social Prediction Tracker dashboards
+          if [ -f social_prediction_tracker/dashboard/index.html ]; then
+            mkdir -p _site/predictions/dashboard _site/predictions/analysts
+            cp social_prediction_tracker/dashboard/index.html _site/predictions/dashboard/index.html
+            cp social_prediction_tracker/analysts/index.html _site/predictions/analysts/index.html 2>/dev/null || true
+            cp social_prediction_tracker/data/*.json _site/predictions/data/ 2>/dev/null || true
+          fi
+
           # Rewrite /next asset paths for GitHub Pages project site base path
           PAGES_BASE=/findtorontoevents_antigravity.ca
           for f in $(find _site -name '*.html'); do

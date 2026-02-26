@@ -583,6 +583,36 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 27, 2026 — Round 10: Silent Workflow Failures Fixed + Social Tracker Revived -->
+        <div class="update-entry" style="--dot-color: #ef4444;"
+          data-tags="workflows,social-tracker,scrapling,permissions,ci-cd" data-category="infrastructure" data-types="fix,improvement">
+          <div class="update-date">Feb 27, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-fix">Critical Fix</span>
+            Round 10 — 9 Workflows Silently Failing + Social Tracker Revived
+          </div>
+          <div class="update-body">
+            <h4>Critical Discovery: 403 Push Permission Denied</h4>
+            <p>Found <strong>9 workflows</strong> silently losing ALL committed data every run. Every <code>git push || true</code> was swallowing a 403 error — runs showed "success" but no data ever reached the repo.</p>
+            <table>
+              <tr><th>Workflow</th><th>Schedule</th><th>Data Lost</th></tr>
+              <tr><td><code>social-prediction-tracker</code></td><td>Every 2h</td><td>Reddit + TradingView predictions</td></tr>
+              <tr><td><code>analyst-tracker</code> (2 jobs)</td><td>Every 4h + 15min</td><td>20 analyst picks + validation</td></tr>
+              <tr><td><code>antigravity-claudeopus</code></td><td>Hourly</td><td>Live picks + Discord</td></tr>
+              <tr><td><code>claude-gainer-ml-live</code></td><td>Every 30min</td><td>ML scanner results</td></tr>
+              <tr><td><code>live_trading</code></td><td>Every 4h</td><td>Trading bot results</td></tr>
+              <tr><td><code>live_trading_canada</code></td><td>Every 4h</td><td>Canada edition results</td></tr>
+              <tr><td><code>live_trading_canada_free</code></td><td>Every 4h</td><td>Free data results</td></tr>
+              <tr><td><code>obi-snapshot</code></td><td>Hourly</td><td>OBI snapshots</td></tr>
+              <tr><td><code>penny-stock-picks</code></td><td>Weekdays</td><td>Penny stock picks</td></tr>
+            </table>
+            <h4>Fix Applied to All 9 Workflows</h4>
+            <p>Added <code>permissions: contents: write</code> + <code>token: secrets.GH_PAT</code> to every workflow that pushes data.</p>
+            <h4>Social Prediction Tracker — Fully Revived</h4>
+            <p>Replaced heavy <code>crawl4ai</code> (Playwright-based, failing in CI) with lightweight <code>scrapling</code> (TLS-fingerprinted HTTP) + <code>requests</code> fallback. Both <code>tradingview_scraper.py</code> and <code>analyst_scraper.py</code> rewritten from async to sync. Dashboards added to GitHub Pages deploy.</p>
+          </div>
+        </div>
+
     <!-- Feb 27, 2026 — Round 9: Sharpe Booster Implementation -->
         <div class="update-entry" style="--dot-color: #22c55e;"
           data-tags="mercury,aggregator,regime-router,sharpe,risk-engine" data-category="trading" data-types="feature,improvement">
