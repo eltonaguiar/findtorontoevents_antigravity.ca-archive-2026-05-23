@@ -73,17 +73,8 @@ def fetch_ohlcv(symbol: str, interval: str = "1h", limit: int = 300,
             break
         all_rows.extend(data)
 
-        if not data:
-            break
-
-        all_rows.extend(data)
-
         # If we got less than limit, we've reached the end
         if len(data) < limit:
-            break
-
-        # If no start_ms was provided, we only wanted `limit` bars
-        if start_ms is None:
             break
 
         # Move forward for next batch

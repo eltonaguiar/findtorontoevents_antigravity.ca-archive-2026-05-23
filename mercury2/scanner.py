@@ -245,6 +245,19 @@ def run_scan():
     symbol_data = {}
     daily_data = {}
 
+    # Fetch current prices for legacy picks (symbols rotated out of SYMBOLS)
+    legacy_syms = {p["symbol"] for p in active} - set(SYMBOLS)
+    if legacy_syms:
+        log.info(f"  Fetching prices for {len(legacy_syms)} legacy symbols: {legacy_syms}")
+        for sym in legacy_syms:
+            try:
+                ldf = fetch_ohlcv(sym, TIMEFRAME, limit=2)
+                if not ldf.empty:
+                    latest_prices[sym] = float(ldf["close"].iloc[-1])
+            except Exception as e:
+                log.debug(f"  {sym}: legacy price fetch failed: {e}")
+            time.sleep(0.03)
+
     # Fetch daily candles first (for multi-timeframe trend filter)
     log.info("  Fetching daily candles for MTF trend filter...")
     for sym in SYMBOLS:

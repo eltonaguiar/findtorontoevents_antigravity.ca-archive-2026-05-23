@@ -111,7 +111,7 @@ def add_features(df: pd.DataFrame, fng: int | None = None,
     else:
         df["daily_ma50"] = 0.0
         df["daily_macd_hist"] = 0.0
-        df["daily_trend_up"] = 0
+        df["daily_trend_up"] = -1  # -1 = no daily data (skips MTF filter in risk engine)
 
     return df
 

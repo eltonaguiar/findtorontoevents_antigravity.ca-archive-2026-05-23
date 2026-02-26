@@ -61,7 +61,10 @@
   <strong>SMA</strong> = Simple Moving Average |
   <strong>funding_z</strong> = Funding rate z-score (std deviations from 48h mean) |
   <strong>P&amp;L</strong> = Profit and Loss |
-  <strong>WR</strong> = Win Rate
+  <strong>WR</strong> = Win Rate |
+  <strong>TP1</strong> = Take Profit 1 (1.5R, close 50%) |
+  <strong>TP2</strong> = Take Profit 2 (3R, close 25%, rest = runner) |
+  <strong>Pos%</strong> = Remaining position size (100% → 50% after TP1 → 25% after TP2)
 </div>
 
 <div class="grid" id="stats">
@@ -77,10 +80,10 @@
   <div class="section-title">Active Picks</div>
   <table id="active-table">
     <thead><tr>
-      <th>Symbol</th><th>Direction</th><th>Entry</th><th>TP</th><th>SL</th>
-      <th>R:R</th><th>Conf</th><th>P&L</th><th>Time</th><th>Reason</th>
+      <th>Symbol</th><th>Direction</th><th>Entry</th><th>TP1</th><th>TP2</th><th>SL</th>
+      <th>R:R</th><th>Conf</th><th>Pos%</th><th>P&L</th><th>Time</th><th>Reason</th>
     </tr></thead>
-    <tbody id="active-body"><tr><td colspan="10" class="loading">Loading...</td></tr></tbody>
+    <tbody id="active-body"><tr><td colspan="12" class="loading">Loading...</td></tr></tbody>
   </table>
 </div>
 
@@ -105,9 +108,10 @@
 </div>
 
 <div class="footer">
-  Mercury 2 v1.1.0 — Scans every 30 min via GitHub Actions<br>
-  Day-trade: 3× XGBoost ensemble on 1h candles | TP=2×ATR, SL=1.5×ATR (R:R=1.33)<br>
-  Trailing stop (breakeven lock) | 24h time exit | SHORT overlay in extreme fear<br>
+  Mercury 2 v1.3.0 — Scans every 30 min via GitHub Actions<br>
+  Day-trade: 3× XGBoost ensemble on 1h candles | Tiered TP: 1.5R (50%) + 3R (25%) + runner (25%)<br>
+  MTF trend filter (daily 50-MA + MACD) | Vol-targeted sizing | Session-aware execution<br>
+  Trailing stop (breakeven lock → runner trail 1.5×ATR from peak) | 24h time exit<br>
   Top gainers: LightGBM regressor predicting next-24h % returns
 </div>
 
@@ -158,20 +162,27 @@ async function load() {
   // Active picks
   const abody = document.getElementById("active-body");
   if (active && active.length > 0) {
-    abody.innerHTML = active.map(p => `<tr>
+    abody.innerHTML = active.map(p => {
+      const remaining = p.remaining_size_pct != null ? Math.round(p.remaining_size_pct * 100) + '%' : '100%';
+      const tp2 = p.take_profit_2 ? fmt(p.take_profit_2) : '—';
+      const posClass = (p.remaining_size_pct != null && p.remaining_size_pct < 1.0) ? ' style="color:var(--orange)"' : '';
+      return `<tr>
       <td><strong>${p.symbol}</strong></td>
       <td><span class="tag-${(p.direction||'LONG').toLowerCase()}">${p.direction||'LONG'}</span></td>
       <td>${fmt(p.entry_price)}</td>
       <td>${fmt(p.take_profit)}</td>
+      <td>${tp2}</td>
       <td>${fmt(p.stop_loss)}</td>
       <td>${p.risk_reward ?? '—'}</td>
       <td>${fmt(p.confidence, 3)}</td>
+      <td${posClass}>${remaining}</td>
       <td>${fmtPct(p.unrealized_pnl_pct)}</td>
       <td style="font-size:11px">${fmtTime(p.timestamp)}</td>
       <td class="reason">${p.pick_reason || '—'}</td>
-    </tr>`).join("");
+    </tr>`;
+    }).join("");
   } else {
-    abody.innerHTML = '<tr><td colspan="10" class="loading">No active picks</td></tr>';
+    abody.innerHTML = '<tr><td colspan="12" class="loading">No active picks</td></tr>';
   }
 
   // Top gainers
