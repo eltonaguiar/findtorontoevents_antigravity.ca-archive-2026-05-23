@@ -38,8 +38,11 @@ th.sorted-desc::after{content:' \25BC';font-size:0.6rem}
 td{padding:10px 14px;border-top:1px solid #1a1a2e;font-size:0.9rem}
 tr:hover{background:#16162a}
 tr.hidden{display:none}
+tr.clickable{cursor:pointer}
 .rank{font-weight:700;color:#a78bfa;width:40px}
-.predictor-name{font-weight:600}
+.predictor-name{font-weight:600;color:#e0e0e0}
+.predictor-name a{color:#a78bfa;text-decoration:none}
+.predictor-name a:hover{text-decoration:underline}
 .predictor-handle{color:#666;font-size:0.8rem;margin-left:4px}
 
 /* Source badges */
@@ -50,18 +53,19 @@ tr.hidden{display:none}
 .badge-youtube{background:#ff000022;color:#ff4444;border:1px solid #ff000044}
 .badge-analyst{background:#f59e0b22;color:#f59e0b;border:1px solid #f59e0b44}
 
-/* Tier badges */
+/* Tier badges - STRicter requirements */
 .tier-elite{background:linear-gradient(135deg,#fbbf2433,#f59e0b33);color:#fbbf24;border:1px solid #fbbf2466;padding:2px 8px;border-radius:4px;font-size:0.7rem;font-weight:700}
 .tier-proven{background:#22c55e22;color:#22c55e;border:1px solid #22c55e44;padding:2px 8px;border-radius:4px;font-size:0.7rem;font-weight:600}
 .tier-mixed{background:#eab30822;color:#eab308;border:1px solid #eab30844;padding:2px 8px;border-radius:4px;font-size:0.7rem;font-weight:600}
 .tier-losing{background:#ef444422;color:#ef4444;border:1px solid #ef444444;padding:2px 8px;border-radius:4px;font-size:0.7rem;font-weight:600}
 .tier-unranked{background:#66666622;color:#888;border:1px solid #66666644;padding:2px 8px;border-radius:4px;font-size:0.7rem;font-weight:600}
+.tier-qualifying{background:#3b82f622;color:#3b82f6;border:1px solid #3b82f644;padding:2px 8px;border-radius:4px;font-size:0.7rem;font-weight:600}
 
 .pnl-pos{color:#22c55e;font-weight:600}
 .pnl-neg{color:#ef4444;font-weight:600}
 
 /* Active predictions grid */
-.active-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.active-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px}
 .active-card{background:#12121e;border:1px solid #1a1a2e;border-radius:8px;padding:14px;transition:border-color 0.2s}
 .active-card:hover{border-color:#333}
 .active-card.hidden{display:none}
@@ -73,9 +77,32 @@ tr.hidden{display:none}
 .active-card .levels span{color:#888}
 .active-card .levels .tp{color:#22c55e}
 .active-card .levels .sl{color:#ef4444}
+.active-card .source-link{margin-top:10px;padding-top:10px;border-top:1px solid #1a1a2e}
+.active-card .source-link a{color:#a78bfa;text-decoration:none;font-size:0.8rem}
+.active-card .source-link a:hover{text-decoration:underline}
 
 .empty-state{text-align:center;padding:40px;color:#555;font-style:italic}
 .refresh-note{text-align:center;color:#444;font-size:0.75rem;margin-top:30px;padding-bottom:20px}
+
+/* Modal for predictor detail */
+.modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.8);display:none;justify-content:center;align-items:center;z-index:1000;padding:20px}
+.modal-overlay.active{display:flex}
+.modal-content{background:#12121e;border:1px solid #1a1a2e;border-radius:12px;max-width:900px;width:100%;max-height:90vh;overflow-y:auto;padding:24px}
+.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding-bottom:15px;border-bottom:1px solid #1a1a2e}
+.modal-header h2{margin:0;font-size:1.4rem;color:#c4b5fd}
+.modal-close{background:none;border:none;color:#888;font-size:1.5rem;cursor:pointer;padding:0;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:6px}
+.modal-close:hover{background:#1a1a2e;color:#fff}
+.modal-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.modal-stat{background:#0a0a12;padding:12px;border-radius:8px;text-align:center}
+.modal-stat .val{font-size:1.4rem;font-weight:700;color:#a78bfa}
+.modal-stat .lbl{font-size:0.7rem;color:#666;text-transform:uppercase;letter-spacing:1px}
+.picks-table{width:100%;font-size:0.85rem}
+.picks-table th{padding:10px;background:#1a1a2e}
+.picks-table td{padding:10px;border-top:1px solid #1a1a2e}
+.picks-table tr:hover{background:#16162a}
+.picks-table .resolved-win{color:#22c55e}
+.picks-table .resolved-loss{color:#ef4444}
+.picks-table .active{color:#a78bfa}
 
 @media(max-width:768px){
   .container{padding:12px}
@@ -88,6 +115,8 @@ tr.hidden{display:none}
   .active-grid{grid-template-columns:1fr}
   .filter-bar{gap:6px}
   .filter-btn{padding:6px 12px;font-size:0.8rem}
+  .modal-stats{grid-template-columns:repeat(2,1fr)}
+  .picks-table{font-size:0.75rem}
 }
 </style>
 </head>
@@ -95,7 +124,7 @@ tr.hidden{display:none}
 <div class="container">
   <header>
     <h1>Crypto Prediction Tracker</h1>
-    <p>Tracking crypto predictions from Twitter, Reddit, TradingView, and Top Analysts</p>
+    <p>Tracking crypto predictions from Twitter, Reddit, TradingView, and Top Analysts — All picks are auditable</p>
   </header>
 
   <div class="stats-bar">
@@ -117,7 +146,7 @@ tr.hidden{display:none}
 
   <!-- Leaderboard -->
   <div class="section">
-    <h2>Leaderboard</h2>
+    <h2>Leaderboard (Click row for audit trail)</h2>
     <div style="overflow-x:auto">
       <table id="leaderboard">
         <thead>
@@ -134,17 +163,46 @@ tr.hidden{display:none}
         <tbody id="lb-body"></tbody>
       </table>
     </div>
-    <div class="empty-state" id="lb-empty" style="display:none">No ranked predictors yet. Predictions need time to resolve.</div>
+    <div class="empty-state" id="lb-empty" style="display:none">No ranked predictors yet.</div>
   </div>
 
   <!-- Active Predictions -->
   <div class="section">
-    <h2>Active Predictions</h2>
+    <h2>Active Predictions (All with source links)</h2>
     <div class="active-grid" id="active-grid"></div>
     <div class="empty-state" id="active-empty" style="display:none">No active predictions right now.</div>
   </div>
 
-  <div class="refresh-note">Auto-refreshes every 60s | Data from Twitter, Reddit, TradingView & Analysts</div>
+  <div class="refresh-note">Auto-refreshes every 60s | Tier: QUALIFYING(5+), PROVEN(25+ & WR>55%), ELITE(50+ & WR>65%)</div>
+</div>
+
+<!-- Modal for predictor detail -->
+<div class="modal-overlay" id="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2 id="modal-title">Predictor Detail</h2>
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+    </div>
+    <div class="modal-stats" id="modal-stats"></div>
+    <h3 style="color:#c4b5fd;margin-bottom:12px;font-size:1rem">All Predictions (Click source to verify)</h3>
+    <div style="overflow-x:auto">
+      <table class="picks-table">
+        <thead>
+          <tr>
+            <th>Date (EST)</th>
+            <th>Symbol</th>
+            <th>Dir</th>
+            <th>Entry</th>
+            <th>TP</th>
+            <th>SL</th>
+            <th>Status</th>
+            <th>Source</th>
+          </tr>
+        </thead>
+        <tbody id="modal-picks"></tbody>
+      </table>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -163,9 +221,22 @@ const platformBadge = p => {
   return `<span class="badge badge-${cls}">${p||'Unknown'}</span>`;
 };
 
-const tierBadge = t => {
-  const k = (t||'UNRANKED').toLowerCase();
-  return `<span class="tier-${k}">${t||'UNRANKED'}</span>`;
+// STRICT tier calculation
+const calculateTier = (predictor) => {
+  const picks = predictor.total_predictions || 0;
+  const wr = predictor.win_rate || 0;
+  
+  if (picks < 5) return 'UNRANKED';
+  if (picks < 25) return 'QUALIFYING';
+  if (picks >= 50 && wr >= 0.65) return 'ELITE';
+  if (picks >= 25 && wr >= 0.55) return 'PROVEN';
+  if (picks >= 25 && wr >= 0.45) return 'MIXED';
+  if (picks >= 25) return 'LOSING';
+  return 'QUALIFYING';
+};
+
+const tierBadge = (tier) => {
+  return `<span class="tier-${tier.toLowerCase()}">${tier}</span>`;
 };
 
 const pnlFmt = v => {
@@ -176,7 +247,7 @@ const pnlFmt = v => {
 };
 
 const wrFmt = (wr, picks) => {
-  if (picks < 3) return '<span style="color:#555">' + (wr != null ? (wr * 100).toFixed(1) + '%' : '--') + '</span>';
+  if (picks < 5) return '<span style="color:#555">--</span>';
   if (wr == null) return '--';
   const pct = (wr * 100).toFixed(1);
   let color = '#888';
@@ -197,6 +268,56 @@ function getSourceType(platform, predictor_id) {
   return (platform || 'unknown').toLowerCase();
 }
 
+function toEST(isoString) {
+  if (!isoString) return 'N/A';
+  try {
+    const d = new Date(isoString);
+    return d.toLocaleString('en-US', {timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'});
+  } catch { return isoString; }
+}
+
+function showPredictorDetail(predictorId) {
+  const predictor = (currentData?.leaderboard || []).find(p => p.predictor_id === predictorId);
+  if (!predictor) return;
+  
+  // Get all picks for this predictor
+  const allPicks = (currentData?.active_predictions || []).filter(p => p.predictor_id === predictorId);
+  
+  document.getElementById('modal-title').innerHTML = `${predictor.display_name || predictorId} <span style="font-size:0.7rem;color:#888">${extractHandle(predictorId)}</span>`;
+  
+  const tier = calculateTier(predictor);
+  document.getElementById('modal-stats').innerHTML = `
+    <div class="modal-stat"><div class="val">${predictor.total_predictions || 0}</div><div class="lbl">Total Picks</div></div>
+    <div class="modal-stat"><div class="val">${wrFmt(predictor.win_rate, predictor.total_predictions || 0)}</div><div class="lbl">Win Rate</div></div>
+    <div class="modal-stat"><div class="val">${pnlFmt(predictor.avg_pnl_pct)}</div><div class="lbl">Avg P&L</div></div>
+    <div class="modal-stat"><div class="val">${tierBadge(tier)}</div><div class="lbl">Tier</div></div>
+  `;
+  
+  document.getElementById('modal-picks').innerHTML = allPicks.map(p => {
+    const status = p.status === 'ACTIVE' ? '<span class="active">ACTIVE</span>' : 
+                   (p.outcome_pnl_pct > 0 ? `<span class="resolved-win">WIN +${p.outcome_pnl_pct.toFixed(1)}%</span>` : 
+                    `<span class="resolved-loss">LOSS ${p.outcome_pnl_pct?.toFixed(1)}%</span>`);
+    const sourceLink = p.source_url ? `<a href="${p.source_url}" target="_blank" style="color:#a78bfa">View Original →</a>` : 'N/A';
+    
+    return `<tr>
+      <td>${toEST(p.scraped_at)}</td>
+      <td><strong>${p.symbol}</strong></td>
+      <td>${p.direction}</td>
+      <td>$${p.entry_price?.toLocaleString() || '--'}</td>
+      <td style="color:#22c55e">$${p.take_profit?.toLocaleString() || '--'}</td>
+      <td style="color:#ef4444">$${p.stop_loss?.toLocaleString() || '--'}</td>
+      <td>${status}</td>
+      <td>${sourceLink}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="8" style="text-align:center;color:#555;padding:20px">No picks found</td></tr>';
+  
+  document.getElementById('modal').classList.add('active');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('active');
+}
+
 function renderLeaderboard() {
   const lb = (currentData && currentData.leaderboard) || [];
   const body = document.getElementById('lb-body');
@@ -215,7 +336,9 @@ function renderLeaderboard() {
     const source = getSourceType(r.platform, r.predictor_id);
     const hidden = (activeFilter !== 'all' && source !== activeFilter) ? ' hidden' : '';
     const handle = extractHandle(r.predictor_id);
-    return `<tr class="${hidden}" data-source="${source}">
+    const tier = calculateTier(r);
+    
+    return `<tr class="${hidden} clickable" data-source="${source}" onclick="showPredictorDetail('${r.predictor_id}')">
       <td class="rank">${i + 1}</td>
       <td>
         <span class="predictor-name">${r.display_name || r.predictor_id}</span>
@@ -225,7 +348,7 @@ function renderLeaderboard() {
       <td>${wrFmt(r.win_rate, r.total_predictions || 0)}</td>
       <td>${pnlFmt(r.avg_pnl_pct)}</td>
       <td>${r.total_predictions || 0}</td>
-      <td>${tierBadge(r.tier)}</td>
+      <td>${tierBadge(tier)}</td>
     </tr>`;
   }).join('');
 
@@ -251,6 +374,7 @@ function renderActive() {
     const source = getSourceType(p.platform, p.predictor_id);
     const hidden = (activeFilter !== 'all' && source !== activeFilter) ? ' hidden' : '';
     const name = p.display_name || (p.predictor_id ? p.predictor_id.split(':').pop() : 'Unknown');
+    const sourceLink = p.source_url ? `<a href="${p.source_url}" target="_blank">View Original Post →</a>` : 'Source: N/A';
     
     return `<div class="active-card${hidden}" data-source="${source}">
       <div style="display:flex;justify-content:space-between;align-items:center">
@@ -267,6 +391,7 @@ function renderActive() {
         ${p.take_profit ? '<span class="tp">TP: $' + Number(p.take_profit).toLocaleString() + '</span>' : ''}
         ${p.stop_loss ? '<span class="sl">SL: $' + Number(p.stop_loss).toLocaleString() + '</span>' : ''}
       </div>
+      <div class="source-link">${sourceLink}</div>
     </div>`;
   }).join('');
 }
@@ -289,8 +414,7 @@ function updateStats() {
   document.getElementById('s-predictions').textContent = currentData ? currentData.total_predictions || 0 : '--';
   document.getElementById('s-active').textContent = active.length;
 
-  // Find top WR among those with 3+ picks
-  const qualified = lb.filter(r => (r.total_predictions || 0) >= 3 && r.win_rate != null);
+  const qualified = lb.filter(r => (r.total_predictions || 0) >= 5 && r.win_rate != null);
   if (qualified.length > 0) {
     const best = qualified.reduce((a, b) => (a.win_rate || 0) > (b.win_rate || 0) ? a : b);
     document.getElementById('s-top-wr').textContent = ((best.win_rate || 0) * 100).toFixed(1) + '%';
@@ -311,7 +435,6 @@ function applyFilter(source) {
   document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
   document.querySelector(`.filter-btn[data-source="${source}"]`).classList.add('active');
 
-  // Filter table rows
   document.querySelectorAll('#lb-body tr').forEach(tr => {
     if (source === 'all' || tr.dataset.source === source) {
       tr.classList.remove('hidden');
@@ -320,7 +443,6 @@ function applyFilter(source) {
     }
   });
 
-  // Filter active cards
   document.querySelectorAll('.active-card').forEach(card => {
     if (source === 'all' || card.dataset.source === source) {
       card.classList.remove('hidden');
@@ -365,6 +487,11 @@ document.querySelectorAll('#leaderboard th').forEach(th => {
 // Filter buttons
 document.querySelectorAll('.filter-btn').forEach(btn => {
   btn.addEventListener('click', () => applyFilter(btn.dataset.source));
+});
+
+// Close modal on outside click
+document.getElementById('modal').addEventListener('click', (e) => {
+  if (e.target.id === 'modal') closeModal();
 });
 
 fetchData();
