@@ -305,17 +305,11 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict) -> list[dic
 
 # ── Discord Embed ───────────────────────────────────────────────
 
-def send_discord_embed(picks: list[dict], system_wrs: dict):
-    webhook_url = os.environ.get("DISCORD_WEBHOOK_PROPICKS") or os.environ.get("DISCORD_WEBHOOK_FRESHPICKS") or os.environ.get("DISCORD_WEBHOOK_URL")
-    if not webhook_url:
-        print("[ERROR] No Discord webhook URL configured", file=sys.stderr)
-        return False
-
+def _build_discord_payload(picks: list[dict], system_wrs: dict) -> dict:
     now = datetime.now(timezone.utc).strftime("%b %d, %Y %H:%M UTC")
-    total_scanned = sum(1 for _ in _all_active_count())
 
     if not picks:
-        payload = {
+        return {
             "embeds": [{
                 "title": "FC-CRYPTO PRO — No Qualifying Picks Right Now",
                 "description": f"Scanned all systems. No picks pass the quality filter (WR>{MIN_SYSTEM_WR*100:.0f}% + Entry Room>{(1-MAX_ENTRY_ROOM_USED)*100:.0f}%).\n\nCheck back after the next scan cycle.",
@@ -323,54 +317,62 @@ def send_discord_embed(picks: list[dict], system_wrs: dict):
                 "footer": {"text": f"FC-PRO v1.0 | {now}"},
             }]
         }
-    else:
-        # Build pick lines
-        lines = []
-        for i, p in enumerate(picks[:15]):  # Cap at 15 for Discord limits
-            emoji = "📈" if p["direction"] == "LONG" else "📉"
-            room_bar = "█" * int(p["entry_room_pct"] / 10) + "░" * (10 - int(p["entry_room_pct"] / 10))
-            lines.append(
-                f"**{emoji} {p['symbol']}** {p['direction']} — {p['system']} ({p['system_wr']}% WR)\n"
-                f"  Entry: `${p['entry_price']:,.4g}` → TP: `${p['tp_price']:,.4g}` (+{p['tp_pct']}%)\n"
-                f"  Current: `${p['current_price']:,.4g}` | Room: {room_bar} {p['entry_room_pct']}%\n"
-                f"  SL: `${p['sl_price']:,.4g}` (-{p['sl_pct']}%) | R:R {p['risk_reward']} | Strategy: `{p['strategy'][:25]}`"
-            )
 
-        qualified_systems = [f"{v['name']} ({v['wr']*100:.0f}%)" for k, v in system_wrs.items() if v["qualified"]]
+    lines = []
+    for i, p in enumerate(picks[:15]):
+        emoji = "📈" if p["direction"] == "LONG" else "📉"
+        room_bar = "█" * int(p["entry_room_pct"] / 10) + "░" * (10 - int(p["entry_room_pct"] / 10))
+        lines.append(
+            f"**{emoji} {p['symbol']}** {p['direction']} — {p['system']} ({p['system_wr']}% WR)\n"
+            f"  Entry: `${p['entry_price']:,.4g}` → TP: `${p['tp_price']:,.4g}` (+{p['tp_pct']}%)\n"
+            f"  Current: `${p['current_price']:,.4g}` | Room: {room_bar} {p['entry_room_pct']}%\n"
+            f"  SL: `${p['sl_price']:,.4g}` (-{p['sl_pct']}%) | R:R {p['risk_reward']} | Strategy: `{p['strategy'][:25]}`"
+        )
 
-        description = "\n\n".join(lines)
-        if len(picks) > 15:
-            description += f"\n\n*... and {len(picks) - 15} more qualifying picks*"
+    qualified_systems = [f"{v['name']} ({v['wr']*100:.0f}%)" for k, v in system_wrs.items() if v["qualified"]]
 
-        description += f"\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-        description += f"**Filters:** WR>{MIN_SYSTEM_WR*100:.0f}% | Entry Room>{(1-MAX_ENTRY_ROOM_USED)*100:.0f}% | Min {MIN_CLOSED_TRADES} trades\n"
-        description += f"**Qualified Systems:** {', '.join(qualified_systems) or 'None'}\n"
-        description += f"**{len(picks)}** picks qualified out of all active positions"
+    description = "\n\n".join(lines)
+    if len(picks) > 15:
+        description += f"\n\n*... and {len(picks) - 15} more qualifying picks*"
 
-        payload = {
-            "embeds": [{
-                "title": f"🏆 FC-CRYPTO PRO — {len(picks)} Top Actionable Picks",
-                "description": description[:4090],  # Discord 4096 char limit
-                "color": 0x22c55e if picks[0]["direction"] == "LONG" else 0xef4444,
-                "footer": {"text": f"FC-PRO v1.0 | Sorted by Score (WR × Room) | {now}"},
-            }]
-        }
+    description += f"\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+    description += f"**Filters:** WR>{MIN_SYSTEM_WR*100:.0f}% | Entry Room>{(1-MAX_ENTRY_ROOM_USED)*100:.0f}% | Min {MIN_CLOSED_TRADES} trades\n"
+    description += f"**Qualified Systems:** {', '.join(qualified_systems) or 'None'}\n"
+    description += f"**{len(picks)}** picks qualified out of all active positions"
 
+    return {
+        "embeds": [{
+            "title": f"🏆 FC-CRYPTO PRO — {len(picks)} Top Actionable Picks",
+            "description": description[:4090],
+            "color": 0x22c55e if picks[0]["direction"] == "LONG" else 0xef4444,
+            "footer": {"text": f"FC-PRO v1.0 | Sorted by Score (WR × Room) | {now}"},
+        }]
+    }
+
+
+def send_discord_embed(picks: list[dict], system_wrs: dict):
+    # Try each webhook in priority order until one succeeds
+    webhook_keys = ["DISCORD_WEBHOOK_PROPICKS", "DISCORD_WEBHOOK_FRESHPICKS", "DISCORD_WEBHOOK_URL"]
+    webhooks = [(k, os.environ.get(k)) for k in webhook_keys if os.environ.get(k)]
+
+    if not webhooks:
+        print("[ERROR] No Discord webhook URL configured", file=sys.stderr)
+        return False
+
+    payload = _build_discord_payload(picks, system_wrs)
     data = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(webhook_url, data=data, headers={"Content-Type": "application/json"})
 
-    for attempt in range(3):
+    for wh_name, wh_url in webhooks:
+        req = urllib.request.Request(wh_url, data=data, headers={"Content-Type": "application/json"})
         try:
             with urllib.request.urlopen(req, timeout=15) as resp:
                 if resp.status in (200, 204):
-                    print(f"  [OK] Discord embed sent ({len(picks)} picks)")
+                    print(f"  [OK] Discord embed sent via {wh_name} ({len(picks)} picks)")
                     return True
         except Exception as e:
-            print(f"  [WARN] Discord attempt {attempt+1}/3 failed: {e}", file=sys.stderr)
-            if attempt < 2:
-                time.sleep(2 ** attempt)
+            print(f"  [WARN] {wh_name} failed: {e}", file=sys.stderr)
 
-    print("[ERROR] All Discord attempts failed", file=sys.stderr)
+    print("[ERROR] All Discord webhooks failed", file=sys.stderr)
     return False
 
 
