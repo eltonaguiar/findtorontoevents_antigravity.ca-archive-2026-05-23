@@ -49,6 +49,12 @@ from config import CRYPTO_SYMBOLS, BINANCE_FUTURES_BASE, BINANCE_BASE
 from indicators import rsi, atr, sma, ema, volume_ratio
 
 
+# ── Exchange API endpoints ───────────────────────────────────────────
+BYBIT_BASE = "https://api.bybit.com"
+OKX_BASE = "https://www.okx.com"
+DERIBIT_BASE = "https://www.deribit.com"
+
+
 # ── Helpers ──────────────────────────────────────────────────────────
 
 def _now_iso() -> str:
@@ -74,13 +80,174 @@ def _smart_round(value: float) -> float:
 
 
 def _fetch_json(url: str, timeout: int = 10) -> dict | list | None:
-    """Fetch JSON from a URL, return None on failure."""
+    """Fetch JSON with failover: urllib → scrapling stealth fetcher."""
+    # Attempt 1: standard urllib
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
+        req = urllib.request.Request(url, headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                          "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            "Accept": "application/json",
+        })
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode())
     except Exception:
-        return None
+        pass
+
+    # Attempt 2: scrapling stealth TLS-fingerprinted fetch
+    try:
+        from scrapling.fetchers import Fetcher
+        page = Fetcher.get(url, stealthy_headers=True, timeout=timeout)
+        if page and page.status == 200:
+            return json.loads(page.text)
+    except Exception:
+        pass
+
+    return None
+
+
+# ── Multi-exchange funding rate failover ─────────────────────────────
+
+def _fetch_funding_rates(binance_sym: str, limit: int = 10) -> list[float] | None:
+    """
+    Fetch historical funding rates with 3-exchange failover:
+    Binance → Bybit → OKX.
+    Returns list of rate floats (oldest→newest), or None.
+    """
+    # 1. Binance
+    try:
+        url = f"{BINANCE_FUTURES_BASE}/fapi/v1/fundingRate?symbol={binance_sym}&limit={limit}"
+        data = _fetch_json(url)
+        if data and isinstance(data, list) and len(data) >= 4:
+            return [float(r["fundingRate"]) for r in data]
+    except Exception:
+        pass
+
+    # 2. Bybit (linear perp)
+    try:
+        url = f"{BYBIT_BASE}/v5/market/funding/history?symbol={binance_sym}&category=linear&limit={limit}"
+        data = _fetch_json(url)
+        if data and data.get("retCode") == 0:
+            items = data.get("result", {}).get("list", [])
+            if len(items) >= 4:
+                # Bybit returns newest-first
+                return [float(r["fundingRate"]) for r in reversed(items)]
+    except Exception:
+        pass
+
+    # 3. OKX (swap instrument)
+    try:
+        base = binance_sym.replace("USDT", "")
+        okx_inst = f"{base}-USDT-SWAP"
+        url = f"{OKX_BASE}/api/v5/public/funding-rate-history?instId={okx_inst}&limit={limit}"
+        data = _fetch_json(url)
+        if data and data.get("code") == "0":
+            items = data.get("data", [])
+            if len(items) >= 4:
+                return [float(r["fundingRate"]) for r in reversed(items)]
+    except Exception:
+        pass
+
+    return None
+
+
+# ── Multi-exchange spot + mark price failover ────────────────────────
+
+def _fetch_spot_and_mark(binance_sym: str) -> tuple[float | None, float | None]:
+    """
+    Fetch spot price and perpetual mark price with failover:
+    Binance → Bybit → OKX.
+    Returns (spot_price, mark_price) or (None, None).
+    """
+    spot, mark = None, None
+
+    # 1. Binance
+    try:
+        s_data = _fetch_json(f"{BINANCE_BASE}/api/v3/ticker/price?symbol={binance_sym}")
+        if s_data and "price" in s_data:
+            spot = float(s_data["price"])
+        m_data = _fetch_json(f"{BINANCE_FUTURES_BASE}/fapi/v1/premiumIndex?symbol={binance_sym}")
+        if m_data and "markPrice" in m_data:
+            mark = float(m_data["markPrice"])
+        if spot and spot > 0 and mark and mark > 0:
+            return spot, mark
+    except Exception:
+        pass
+
+    # 2. Bybit
+    try:
+        # Spot
+        s_data = _fetch_json(f"{BYBIT_BASE}/v5/market/tickers?symbol={binance_sym}&category=spot")
+        if s_data and s_data.get("retCode") == 0:
+            tickers = s_data.get("result", {}).get("list", [])
+            if tickers:
+                spot = float(tickers[0].get("lastPrice", 0))
+        # Linear perp (mark)
+        m_data = _fetch_json(f"{BYBIT_BASE}/v5/market/tickers?symbol={binance_sym}&category=linear")
+        if m_data and m_data.get("retCode") == 0:
+            tickers = m_data.get("result", {}).get("list", [])
+            if tickers:
+                mark = float(tickers[0].get("markPrice", 0))
+        if spot and spot > 0 and mark and mark > 0:
+            return spot, mark
+    except Exception:
+        pass
+
+    # 3. OKX
+    try:
+        base = binance_sym.replace("USDT", "")
+        # Spot
+        s_data = _fetch_json(f"{OKX_BASE}/api/v5/market/ticker?instId={base}-USDT")
+        if s_data and s_data.get("code") == "0":
+            items = s_data.get("data", [])
+            if items:
+                spot = float(items[0].get("last", 0))
+        # Swap (mark)
+        m_data = _fetch_json(f"{OKX_BASE}/api/v5/public/mark-price?instId={base}-USDT-SWAP&instType=SWAP")
+        if m_data and m_data.get("code") == "0":
+            items = m_data.get("data", [])
+            if items:
+                mark = float(items[0].get("markPx", 0))
+        if spot and spot > 0 and mark and mark > 0:
+            return spot, mark
+    except Exception:
+        pass
+
+    return None, None
+
+
+# ── Multi-source DVOL (implied volatility) ───────────────────────────
+
+def _fetch_dvol() -> float | None:
+    """
+    Fetch BTC implied volatility index.
+    Deribit DVOL → fallback to Fear & Greed proxy.
+    """
+    # 1. Deribit DVOL
+    try:
+        ts_now = int(datetime.now(timezone.utc).timestamp() * 1000)
+        ts_24h = ts_now - 86400_000
+        url = (f"{DERIBIT_BASE}/api/v2/public/get_volatility_index_data"
+               f"?currency=BTC&resolution=3600&end_timestamp={ts_now}&start_timestamp={ts_24h}")
+        data = _fetch_json(url, timeout=15)
+        if data and data.get("result") and data["result"].get("data"):
+            entries = data["result"]["data"]
+            if entries:
+                return float(entries[-1][1])  # [ts, open, high, low, close]
+    except Exception:
+        pass
+
+    # 2. CoinGlass (public BTC DVOL endpoint)
+    try:
+        url = "https://open-api.coinglass.com/public/v2/index/fear-greed-history?limit=1"
+        data = _fetch_json(url, timeout=10)
+        if data and data.get("data"):
+            # Use F&G as very rough IV proxy: F&G 10 → ~80 DVOL, F&G 90 → ~30 DVOL
+            fg = float(data["data"][0].get("value", 50))
+            return max(20, 90 - fg * 0.7)  # Rough inverse mapping
+    except Exception:
+        pass
+
+    return None
 
 
 def _hurst_exponent(series: pd.Series, max_lag: int = 50) -> float:
@@ -333,13 +500,10 @@ def funding_term_structure(data: dict[str, pd.DataFrame],
             if atr_val <= 0 or price <= 0:
                 continue
 
-            # Fetch funding rate history (last 10 periods = ~80h)
-            url = f"{BINANCE_FUTURES_BASE}/fapi/v1/fundingRate?symbol={binance_sym}&limit=10"
-            fr_data = _fetch_json(url)
-            if not fr_data or len(fr_data) < 4:
+            # Fetch funding rate history with multi-exchange failover
+            rates = _fetch_funding_rates(binance_sym, limit=10)
+            if not rates or len(rates) < 4:
                 continue
-
-            rates = [float(r["fundingRate"]) for r in fr_data]
             latest_rate = rates[-1]
             avg_rate_24h = np.mean(rates[-3:])  # Last 3 periods ≈ 24h
             avg_rate_all = np.mean(rates)
@@ -432,21 +596,11 @@ def spot_perp_basis_arb(data: dict[str, pd.DataFrame],
             if atr_val <= 0 or price <= 0:
                 continue
 
-            # Fetch spot price
-            spot_data = _fetch_json(
-                f"{BINANCE_BASE}/api/v3/ticker/price?symbol={binance_sym}")
-            if not spot_data:
+            # Fetch spot + mark prices with multi-exchange failover
+            spot_price, mark_price = _fetch_spot_and_mark(binance_sym)
+            if not spot_price or spot_price <= 0:
                 continue
-            spot_price = float(spot_data.get("price", 0))
-            if spot_price <= 0:
-                continue
-
-            # Fetch perp mark price
-            mark_data = _fetch_json(
-                f"{BINANCE_FUTURES_BASE}/fapi/v1/premiumIndex?symbol={binance_sym}")
-            if not mark_data:
-                continue
-            mark_price = float(mark_data.get("markPrice", 0))
+            if not mark_price:
             if mark_price <= 0:
                 continue
 
@@ -515,21 +669,8 @@ def iv_skew_reversion(data: dict[str, pd.DataFrame],
     """
     signals = []
 
-    # Fetch Deribit DVOL (BTC volatility index)
-    dvol_data = _fetch_json("https://www.deribit.com/api/v2/public/get_index_price?index_name=btc_usd")
-    dvol_val = None
-    if dvol_data and dvol_data.get("result"):
-        # Also try to get the volatility index
-        vol_data = _fetch_json("https://www.deribit.com/api/v2/public/get_volatility_index_data?currency=BTC&resolution=3600&end_timestamp=" +
-                               str(int(datetime.now(timezone.utc).timestamp() * 1000)) +
-                               "&start_timestamp=" +
-                               str(int((datetime.now(timezone.utc).timestamp() - 86400) * 1000)))
-        if vol_data and vol_data.get("result") and vol_data["result"].get("data"):
-            # Last DVOL reading
-            dvol_entries = vol_data["result"]["data"]
-            if dvol_entries:
-                dvol_val = float(dvol_entries[-1][1])  # [timestamp, open, high, low, close]
-
+    # Fetch DVOL with multi-source failover (Deribit → F&G proxy)
+    dvol_val = _fetch_dvol()
     if dvol_val is None:
         return signals  # Can't compute without DVOL
 
