@@ -277,11 +277,20 @@ function render(d) {
   document.getElementById('scanFreq').textContent = d.scan_frequency ? '\u23F1 ' + d.scan_frequency : '';
 
   // Model Status
-  const modelLoaded = d.model_loaded === true || d.model_status === 'trained';
+  const hasModel = d.model_loaded === true || d.model_status === 'trained';
+  const hasTrained = !!d.last_trained;
   const badge = document.getElementById('modelBadge');
-  badge.textContent = modelLoaded ? 'MODEL TRAINED' : 'NOT TRAINED';
-  badge.className = 'model-status-badge ' + (modelLoaded ? 'model-trained' : 'model-untrained');
-  document.getElementById('lastTrained').textContent = d.last_trained ? new Date(d.last_trained).toLocaleString() : 'Never';
+  if (hasModel && hasTrained) {
+    badge.textContent = 'MODEL TRAINED';
+    badge.className = 'model-status-badge model-trained';
+  } else if (hasModel) {
+    badge.textContent = 'HEURISTIC MODE';
+    badge.className = 'model-status-badge model-trained';
+  } else {
+    badge.textContent = 'NOT TRAINED';
+    badge.className = 'model-status-badge model-untrained';
+  }
+  document.getElementById('lastTrained').textContent = d.last_trained ? new Date(d.last_trained).toLocaleString() : (hasModel ? 'Using heuristic scoring' : 'Never');
   document.getElementById('trainingLoss').textContent = d.training_loss != null ? d.training_loss.toFixed(6) : '--';
   if (d.architecture) document.getElementById('modelArch').textContent = d.architecture;
 
