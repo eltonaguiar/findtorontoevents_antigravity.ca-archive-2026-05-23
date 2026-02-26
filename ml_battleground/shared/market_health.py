@@ -11,7 +11,7 @@ Health levels:
   SAFE     -> trade freely
   CAUTION  -> reduce position size 50%, min confidence 0.55
   WARNING  -> 25% size, min confidence 0.70
-  PANIC    -> Capitulation guard: block shorts at F&G<=15, high-conf SELLs only otherwise
+  PANIC    -> Extreme fear: BUY conf>=0.55 at 50% size, SELL conf>=0.65 at 35% size
 """
 import numpy as np
 from enum import Enum
@@ -146,7 +146,7 @@ def apply_health_gate(
     """
     Filter and adjust signals based on market health.
 
-    PANIC: Capitulation guard — block shorts at F&G<=15, else only conf>=0.75 SELLs
+    PANIC: Extreme fear — BUY conf>=0.55 at 50% size, SELL conf>=0.65 at 35% size
     WARNING: Only signals with confidence >= 0.70, scale size to 25%
     CAUTION: Only signals with confidence >= 0.55, scale size to 50%
     SAFE: Pass through all signals
@@ -161,10 +161,24 @@ def apply_health_gate(
             fng = sig.get("fng", sig.get("fear_greed", 50))
             break
         if fng <= 15:
-            # Extreme fear = capitulation zone. Mercury 2 proved LONG is the edge here.
-            # Block ALL shorts. Only pass through BUY signals with high confidence.
-            return [s for s in signals if s.get("signal_type") == "BUY"
-                    and min(s.get("ml_score", 0), s.get("confidence", 0)) >= 0.55]
+            # Extreme fear — allow BOTH directions with elevated confidence.
+            # Shorts work well here (user's manual shorts +3.5% NEAR, +1.2% SOL).
+            # Longs also valid (capitulation bounces). Require high confidence for both.
+            filtered = []
+            for s in signals:
+                conf = min(s.get("ml_score", 0.5), s.get("confidence", 0.5))
+                sig_type = s.get("signal_type", "BUY")
+                if sig_type == "BUY" and conf >= 0.55:
+                    s["position_size_pct"] = s.get("position_size_pct", 2.0) * 0.50
+                    s["health_adjusted"] = True
+                    filtered.append(s)
+                elif sig_type == "SELL" and conf >= 0.65:
+                    # Higher bar for shorts in capitulation — must be high conviction
+                    s["position_size_pct"] = s.get("position_size_pct", 2.0) * 0.35
+                    s["health_adjusted"] = True
+                    s["panic_sell"] = True
+                    filtered.append(s)
+            return filtered
 
         panic_sells = []
         for sig in signals:

@@ -287,6 +287,12 @@ def sr_based_tp_sl(
         if sl - entry_price < min_sl_dist:
             sl = entry_price + min_sl_dist
 
+        # Cap maximum SL at 4% from entry — S/R can place resistance 10%+ away
+        # which is insane for crypto shorts. 4% is generous for 4h timeframe.
+        max_sl_dist = entry_price * 0.04
+        if sl - entry_price > max_sl_dist:
+            sl = entry_price + max_sl_dist
+
         risk = sl - entry_price
         reward = entry_price - tp
         if risk > 0 and reward / risk < min_rr:

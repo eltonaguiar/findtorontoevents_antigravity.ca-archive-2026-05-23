@@ -61,19 +61,40 @@ RSI_LONG_MAX = 45                  # RSI confluence for LONG
 # Funding Rate History (Binance Futures API)
 # ---------------------------------------------------------------------------
 
+_funding_cache: dict[str, tuple[float, list[float]]] = {}  # pair -> (timestamp, rates)
+_FUNDING_CACHE_TTL = 3600  # 1 hour cache
+
 def fetch_funding_history(pair: str, limit: int = 90) -> list[float]:
     """Fetch last ~30 days of funding rates (3 per day x 30 = 90).
 
     Returns list of float funding rates, newest last.
-    Gracefully returns [] on any API failure.
+    Uses cache + retry to handle Binance API timeouts during high load.
     """
-    try:
-        url = "https://fapi.binance.com/fapi/v1/fundingRate"
-        resp = requests.get(url, params={"symbol": pair, "limit": limit}, timeout=10)
-        resp.raise_for_status()
-        return [float(r["fundingRate"]) for r in resp.json()]
-    except Exception:
-        return []
+    import time as _time
+
+    # Check cache first
+    if pair in _funding_cache:
+        cached_ts, cached_rates = _funding_cache[pair]
+        if _time.time() - cached_ts < _FUNDING_CACHE_TTL:
+            return cached_rates
+
+    url = "https://fapi.binance.com/fapi/v1/fundingRate"
+    for attempt in range(3):
+        try:
+            resp = requests.get(url, params={"symbol": pair, "limit": limit},
+                                timeout=15 + attempt * 5)
+            resp.raise_for_status()
+            rates = [float(r["fundingRate"]) for r in resp.json()]
+            if rates:
+                _funding_cache[pair] = (_time.time(), rates)
+            return rates
+        except Exception:
+            if attempt < 2:
+                _time.sleep(1 + attempt)
+    # Return stale cache if available, else empty
+    if pair in _funding_cache:
+        return _funding_cache[pair][1]
+    return []
 
 
 def percentile_rank(value: float, history: list[float]) -> float:

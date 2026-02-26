@@ -97,10 +97,13 @@ def _generate_signals(rankings: list[dict], data: dict, active_symbols: set,
     now = datetime.now(timezone.utc)
     signals = []
 
-    # Top N for BUY
-    buy_candidates = [r for r in rankings if r["ret_7d"] > 3 and r["ret_30d"] > 0][:TOP_N * 3]
-    # Bottom N for SELL (reverse order — worst momentum first)
-    sell_candidates = [r for r in reversed(rankings) if r["ret_7d"] < -3 and r["ret_30d"] < 0][:BOTTOM_N * 3]
+    # Top N for BUY — in bear markets (F&G<25), relax 30d filter to allow recovery plays
+    if fear_greed < 25:
+        buy_candidates = [r for r in rankings if r["ret_7d"] > 5][:TOP_N * 3]
+        sell_candidates = [r for r in reversed(rankings) if r["ret_7d"] < -5][:BOTTOM_N * 3]
+    else:
+        buy_candidates = [r for r in rankings if r["ret_7d"] > 3 and r["ret_30d"] > 0][:TOP_N * 3]
+        sell_candidates = [r for r in reversed(rankings) if r["ret_7d"] < -3 and r["ret_30d"] < 0][:BOTTOM_N * 3]
 
     candidates = [(c, "BUY") for c in buy_candidates] + [(c, "SELL") for c in sell_candidates]
 
@@ -128,14 +131,21 @@ def _generate_signals(rankings: list[dict], data: dict, active_symbols: set,
         close = df["Close"]
         entry_price = float(close.iloc[-1])
 
-        # RSI filter: BUY 40-75 (not overbought), SELL 25-60 (not oversold)
+        # RSI filter: widen bands in extreme fear to allow more signals through
         rsi_vals = rsi(close)
         rsi_now = float(rsi_vals.iloc[-1]) if len(rsi_vals) > 0 and not np.isnan(rsi_vals.iloc[-1]) else 50.0
-        if signal_type == "BUY" and not (40 <= rsi_now <= 75):
-            print(f"    [filtered] {pair}: RSI {rsi_now:.1f} outside BUY range 40-75")
+        if fear_greed < 25:
+            # Bear market: wider RSI bands (oversold readings are normal, not disqualifying)
+            buy_rsi_range = (25, 75)
+            sell_rsi_range = (15, 65)
+        else:
+            buy_rsi_range = (40, 75)
+            sell_rsi_range = (25, 60)
+        if signal_type == "BUY" and not (buy_rsi_range[0] <= rsi_now <= buy_rsi_range[1]):
+            print(f"    [filtered] {pair}: RSI {rsi_now:.1f} outside BUY range {buy_rsi_range}")
             continue
-        if signal_type == "SELL" and not (25 <= rsi_now <= 60):
-            print(f"    [filtered] {pair}: RSI {rsi_now:.1f} outside SELL range 25-60")
+        if signal_type == "SELL" and not (sell_rsi_range[0] <= rsi_now <= sell_rsi_range[1]):
+            print(f"    [filtered] {pair}: RSI {rsi_now:.1f} outside SELL range {sell_rsi_range}")
             continue
 
         # Volume filter: > 0.8x average
@@ -165,10 +175,16 @@ def _generate_signals(rankings: list[dict], data: dict, active_symbols: set,
             print(f"    [filtered] {pair}: {signal_type} blocked (F&G={fear_greed} -> {fg_direction} only)")
             continue
 
-        # PANIC mode: only SELL signals
+        # PANIC mode: respect F&G contrarian direction (Feb 26 2026 fix)
+        # OLD CODE blocked ALL BUYs in PANIC — contradicted F&G contrarian logic
+        # that says "BUY in extreme fear". Now: if F&G says BUY, allow it in PANIC.
+        # Only block BUYs in PANIC when F&G is NOT in extreme fear zone.
         if health == MarketHealth.PANIC and signal_type == "BUY":
-            print(f"    [filtered] {pair}: BUY blocked in PANIC mode")
-            continue
+            if fg_direction != "BUY":
+                print(f"    [filtered] {pair}: BUY blocked in PANIC mode (F&G not extreme fear)")
+                continue
+            else:
+                print(f"    [pass] {pair}: BUY allowed in PANIC (extreme fear contrarian)")
 
         # ATR-based TP/SL: TP = 3x ATR, SL = 1.5x ATR (momentum needs wider TP)
         atr_vals = atr(df["High"], df["Low"], df["Close"])
