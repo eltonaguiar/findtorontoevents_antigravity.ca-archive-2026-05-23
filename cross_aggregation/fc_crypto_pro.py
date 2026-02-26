@@ -351,7 +351,11 @@ def _build_discord_payload(picks: list[dict], system_wrs: dict) -> dict:
 
 
 def send_discord_embed(picks: list[dict], system_wrs: dict):
-    # Try each webhook in priority order until one succeeds
+    try:
+        import requests as _req
+    except ImportError:
+        _req = None
+
     webhook_keys = ["DISCORD_WEBHOOK_PROPICKS", "DISCORD_WEBHOOK_FRESHPICKS", "DISCORD_WEBHOOK_URL"]
     webhooks = [(k, os.environ.get(k)) for k in webhook_keys if os.environ.get(k)]
 
@@ -360,15 +364,22 @@ def send_discord_embed(picks: list[dict], system_wrs: dict):
         return False
 
     payload = _build_discord_payload(picks, system_wrs)
-    data = json.dumps(payload).encode("utf-8")
 
     for wh_name, wh_url in webhooks:
-        req = urllib.request.Request(wh_url, data=data, headers={"Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                if resp.status in (200, 204):
+            if _req:
+                resp = _req.post(wh_url, json=payload, timeout=15)
+                if resp.status_code in (200, 204):
                     print(f"  [OK] Discord embed sent via {wh_name} ({len(picks)} picks)")
                     return True
+                print(f"  [WARN] {wh_name} returned {resp.status_code}", file=sys.stderr)
+            else:
+                data = json.dumps(payload).encode("utf-8")
+                req = urllib.request.Request(wh_url, data=data, headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=15) as resp:
+                    if resp.status in (200, 204):
+                        print(f"  [OK] Discord embed sent via {wh_name} ({len(picks)} picks)")
+                        return True
         except Exception as e:
             print(f"  [WARN] {wh_name} failed: {e}", file=sys.stderr)
 
