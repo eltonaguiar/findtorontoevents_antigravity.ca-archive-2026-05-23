@@ -583,6 +583,36 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 26, 2026 — Mercury 2 v1.3.0: KIMI MTF + Tiered TP -->
+        <div class="update-entry" style="--dot-color: #10b981;"
+          data-tags="mercury2,kimi-research,multi-timeframe,tiered-tp,trailing-stop,session-aware,volume-filter" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Feb 26, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Mercury 2 v1.3.0 — KIMI Deep Research: MTF Trend Filter + Tiered TP Exits
+          </div>
+          <div class="update-body">
+            <p>Implemented 6 enhancements from KIMI/Grok deep research synthesis. The multi-timeframe trend filter alone is documented to improve Sharpe from 0.33 to 0.80 (+142%).</p>
+
+            <h4>6 Enhancements Deployed</h4>
+            <table>
+              <tr><th>#</th><th>Enhancement</th><th>Detail</th><th>Expected Impact</th></tr>
+              <tr><td>1</td><td>Multi-Timeframe Trend Filter</td><td>Daily 50-MA + MACD histogram must align with hourly signal direction (extreme fear overrides)</td><td>+142% Sharpe (research-backed)</td></tr>
+              <tr><td>2</td><td>Tiered TP Exits</td><td>TP1 at 1.5R closes 50%, TP2 at 3.0R closes 25%, remaining 25% = runner</td><td>Better profit capture</td></tr>
+              <tr><td>3</td><td>Runner Trailing Stop</td><td>After TP1+TP2, runner trails at 1.5×ATR from peak price</td><td>Capture extended trends</td></tr>
+              <tr><td>4</td><td>Session-Aware Execution</td><td>Low-liquidity hours (22:00-06:00 UTC) require +3% higher confidence</td><td>Reduce slippage losses</td></tr>
+              <tr><td>5</td><td>RSI 80/20 Crypto Tuning</td><td>Overbought block raised 70→80, oversold SHORT block at 20 (was no block)</td><td>Fewer false signals</td></tr>
+              <tr><td>6</td><td>Volume Confirmation</td><td>Require <code>vol_ratio >= 1.0</code> (at/above 24-bar average)</td><td>Filter low-participation</td></tr>
+            </table>
+
+            <h4>Files Modified</h4>
+            <p><code>mercury2/config.py</code> — New params (v1.3.0)<br>
+            <code>mercury2/features.py</code> — Daily trend features via MTF<br>
+            <code>mercury2/risk_engine.py</code> — 3 new guards + tiered TP structure<br>
+            <code>mercury2/scanner.py</code> — Daily candle fetch + tiered resolve_picks</p>
+          </div>
+        </div>
+
     <!-- Feb 26, 2026 — Sharpe Optimization + Discord + Symbol Lookup -->
         <div class="update-entry" style="--dot-color: #f59e0b;"
           data-tags="sharpe,risk-engine,discord,symbol-lookup,mercury2,alpha-engine,ml-battleground,cross-aggregation" data-category="trading" data-types="feature,improvement">
