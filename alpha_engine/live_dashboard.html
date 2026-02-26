@@ -2884,6 +2884,12 @@ const STRATEGY_GLOSSARY = {
     source: 'Inner Circle Trader (ICT) methodology; Smart Money Concepts framework.',
     category: 'crypto', style: 'breakout'
   },
+  btc_dominance_rotation: {
+    name: 'BTC Dominance Rotation',
+    explain: 'Tracks Bitcoin\'s share of the total crypto market cap. When BTC dominance is rising, money flows from altcoins into Bitcoin (risk-off). When BTC dominance is falling, money rotates into altcoins (risk-on / "alt season"). This strategy buys altcoins when dominance drops below key thresholds and rotates back to BTC when dominance climbs.',
+    source: 'Altcoin season theory; BTC.D chart analysis widely used by crypto traders.',
+    category: 'crypto', style: 'momentum'
+  },
   hurst_regime_adaptive: {
     name: 'Hurst Exponent Regime Adaptive',
     explain: 'The Hurst exponent (0 to 1) tells you if a market is trending (>0.5), random walking (=0.5), or mean-reverting (<0.5). This strategy adapts: in trending regimes it follows momentum, in mean-reverting regimes it fades moves. Think of it as a "what kind of market are we in?" detector.',
@@ -3062,6 +3068,12 @@ const STRATEGY_GLOSSARY = {
     name: 'Smart Money Fair Value Gap',
     explain: 'From institutional trading theory: when a strong move creates a gap in the price structure (candle 1 high doesn\'t overlap candle 3 low), "smart money" left unfilled orders there. This strategy enters when price retraces to fill these gaps, betting institutions will defend their positions.',
     source: 'Inner Circle Trader (ICT) Smart Money Concepts; order block theory.',
+    category: 'crypto', style: 'reversal'
+  },
+  spike_macd_divergence: {
+    name: 'Spike MACD Divergence',
+    explain: 'Looks for divergence between price and the MACD histogram during a volume spike. If price makes a new low but MACD makes a higher low (bullish divergence) while volume surges, it signals the selling pressure is exhausting and a reversal is likely. The volume spike confirms real participation behind the divergence signal.',
+    source: 'Gerald Appel MACD divergence; combined with volume confirmation filter.',
     category: 'crypto', style: 'reversal'
   },
   spike_squeeze_breakout: {
