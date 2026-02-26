@@ -600,8 +600,7 @@ def spot_perp_basis_arb(data: dict[str, pd.DataFrame],
             spot_price, mark_price = _fetch_spot_and_mark(binance_sym)
             if not spot_price or spot_price <= 0:
                 continue
-            if not mark_price:
-            if mark_price <= 0:
+            if not mark_price or mark_price <= 0:
                 continue
 
             # Compute basis
