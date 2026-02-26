@@ -1,5 +1,5 @@
 # SUPER DETAILED BLUEPRINT — All Trading Systems
-## Generated: Feb 25, 2026 at 08:18 AM EST (13:18 UTC) | Updated: Feb 26 00:30 AM EST
+## Generated: Feb 25, 2026 at 08:18 AM EST (13:18 UTC) | Updated: Feb 26 01:15 AM EST
 ## Repository: github.com/eltonaguiar/findtorontoevents_antigravity.ca
 
 ---
@@ -757,7 +757,7 @@ External review from **Inception Labs Mercury** suggested ~30 improvements. Tria
 
 | Component | Before | After |
 |-----------|--------|-------|
-| Strategy count | 8 static cards | **42 dynamic cards** from `STRATEGY_GLOSSARY` |
+| Strategy count | 8 static cards | **ALL strategies** from 3 merged sources (glossary + strategyPerf + activePicks) |
 | Sorting | None | By win rate (descending), profitable first |
 | Filtering | None | Category (Crypto/Forex/Equity) + Style (Reversal/Momentum/Breakout/Carry/Seasonal) + text search |
 | Pagination | All visible | Top 8 shown, "Show all N strategies" expander |
@@ -765,7 +765,7 @@ External review from **Inception Labs Mercury** suggested ~30 improvements. Tria
 | Detail | Plain text | **Click-to-expand** → plain-English explanation + academic source + jargon tooltips |
 | Color coding | Green/yellow | Green = profitable, Red = losing, Yellow = no data, Red+DISABLED badge = killed |
 
-**Glossary coverage:** 44 strategies documented (was 24). Each entry has: `name`, `explain` (plain English, 2-3 sentences), `source` (academic citation), `category`, `style`.
+**Glossary coverage:** 45 entries covering 42/42 active strategies — zero gaps (was 24 entries covering 8). Each entry has: `name`, `explain` (plain English, 2-3 sentences), `source` (academic citation), `category`, `style`. Strategies without glossary entries auto-generate cards from data with title-cased names.
 
 **Jargon dictionary:** 55+ terms with inline tooltips. New statistical terms added:
 - `p-value`, `p<0.05`, `p<0.01` — statistical significance
@@ -815,21 +815,76 @@ External review from **Inception Labs Mercury** suggested ~30 improvements. Tria
 3. Auto-classifies: >24h stale = DEGRADED, no data = FAILING, fresh + picks = OPERATIONAL
 4. Added Claws of Doom to monitor (was missing)
 
-**Systems fetched:**
+**Systems fetched (corrected paths as of Feb 26 01:00 EST):**
 ```
-crypto_ml_edge/data/{active,closed}_picks.json
-claude_gainer_ml/data/{active,closed}_picks.json
+crypto_ml_edge/data/active_picks.json              (no closed_picks — doesn't exist)
+claude_gainer_ml/tracker/claude_live_picks.json     (active — uses tracker/ not data/)
+claude_gainer_ml/tracker/claude_performance.json    (closed)
 ml_battleground/system_{a,b,c}*/data/{active,closed}_picks.json
 breakout_arena/approach_{a,b,c}*/data/{active,closed}_picks.json
-CLAWSOFDOOM/docs/{active,closed}_picks.json
+https://raw.githubusercontent.com/eltonaguiar/CLAWSOFDOOM/main/docs/{active,closed}_picks.json  (separate repo!)
 ```
+
+**404 fix (Feb 26 01:00 EST):** Original paths caused 5 console 404 errors. Root causes: Claude Gainer stores picks in `tracker/` not `data/`, crypto_ml_edge never writes a `closed_picks.json`, and CLAWSOFDOOM is a separate GitHub repo (not in this repo's tree). Fixed with `fetchAbs()` helper for cross-repo fetches and `Promise.resolve(null)` for missing files.
 
 ### 12.4 Hub Dashboard Updates
 
 - **Alpha Engine statusNote:** Updated from generic "28.6% WR" to structured breakdown with top 5 winners (green, with WR + P&L) and 5 worst (red, recommended for disable). Links to Alpha dashboard for full breakdown.
 - **COD timestamp fix:** `getCloseDate()` now checks `exit_time_est` field (Claws of Doom writes `exit_time_est`, Hub expected `exit_time`).
 
+### 12.5 Full Glossary Coverage (Feb 26, 2026 01:15 EST)
+
+**Problem:** Strategy guide only displayed strategies that had entries in `STRATEGY_GLOSSARY`. Strategies like `btc_dominance_rotation` and `spike_macd_divergence` appeared in active picks / strategy_performance.json but had no glossary entries, so they were invisible in the guide.
+
+**Fix (two parts):**
+1. `renderStrategyGuide()` now merges 3 data sources: STRATEGY_GLOSSARY + strategyPerf + activePicks. Any strategy appearing in ANY source gets a card — even without a glossary entry (auto-generates title-cased name).
+2. Added the 2 missing glossary entries:
+   - `btc_dominance_rotation` — BTC market cap share tracking for altcoin rotation timing
+   - `spike_macd_divergence` — MACD histogram divergence during volume spikes for reversal detection
+
+**Final count:** 45 glossary entries, 42/42 active strategies documented, 0 gaps.
+
+### 12.6 Antigravity Elite v1.1 — TradingView Pine Script Strategy
+
+**File:** `pine_generator/output/antigravity_elite_strategy.pine` (357 lines, Pine Script v6)
+
+A backtestable TradingView strategy combining the top-performing signals from all 13 autonomous ML trading systems into a single 7-strategy engine.
+
+**Strategies included:**
+
+| # | Strategy | WR Source | Weight | ADX Gate |
+|---|----------|-----------|--------|----------|
+| S1 | Mercury Fear Contrarian | 80% | 0.80 | None (contrarian) |
+| S2 | Connors RSI-2 | 75.7% | 0.76 | None (any regime) |
+| S3 | Volatility Spike Reversal | 72% | 0.72 | ADX < range threshold |
+| S4 | EMA Stack Momentum | 65-72% | 0.68 | ADX > trend threshold |
+| S5 | Supertrend Trend | Sharpe 4.15 | 0.65 | Self-gating |
+| S6 | Multi-Sigma Reversal | — | 0.66 | ADX < range threshold |
+| S7 | Funding Rate Proxy | Sharpe 8.19 | 0.60 | None |
+
+**Key features:**
+- **Auto-Detect mode:** Routes to best strategy per asset class (crypto → Supertrend, forex → EMA Stack, SPY/QQQ → Connors RSI-2, everything else → Elite Consensus)
+- **Weighted consensus:** Each strategy votes with weight = historic WR. Bull/bear scores summed; signal fires when score exceeds threshold (default 1.5)
+- **ADX regime filter:** Trend strategies (EMA Stack) gated by ADX > 20; reversal strategies (Vol Spike, Multi-Sigma) gated by ADX < 20
+- **MACD confirmation:** Mercury Fear requires MACD histogram alignment
+- **HTF trend gate:** Optional higher-timeframe EMA200 filter (15m/1h/4h/D/W), default None
+- **Non-repainting mode:** Signals only on `barstate.isconfirmed` (closed bars)
+- **Vol-adjusted sizing:** Risk% of equity / ATR stop distance = dynamic position size
+- **ATR trailing stop:** Trail offset = ATR × multiplier, locks in profits on momentum moves
+- **Cooldown:** Min bars between trades prevents rapid whipsaw re-entry
+- **Time exit:** Force-closes after N bars to prevent stale positions
+- **Dashboard overlay:** 3×9 table showing RSI-2, RSI-14, ADX regime, EMA stack direction, Supertrend, HTF trend, consensus score, and current signal
+
+**v1.1 improvements over v1.0:**
+- Fixed HTF lookahead bias (`barmerge.lookahead_off`)
+- Added ADX regime filter (was missing — trend strategies fired in ranging markets)
+- Weighted consensus (was simple vote count)
+- Refined volume filter (3-bar avg + acceleration, was simple SMA cross)
+- MACD confirmation on Mercury Fear (reduces false signals)
+- Trailing stop option (was TP/SL only)
+- Cooldown between trades
+
 ---
 
-*End of SUPER DETAILED Blueprint — Feb 26, 2026 00:30 AM EST*
+*End of SUPER DETAILED Blueprint — Feb 26, 2026 01:15 AM EST*
 *Repository: github.com/eltonaguiar/findtorontoevents_antigravity.ca*

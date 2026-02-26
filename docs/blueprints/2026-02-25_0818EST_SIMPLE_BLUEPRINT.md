@@ -1,5 +1,5 @@
 # SIMPLE BLUEPRINT — Executive Summary
-## Updated: Feb 26, 2026 at 12:30 AM EST (was 11:30 PM)
+## Updated: Feb 26, 2026 at 01:15 AM EST
 ## For: AI/Analyst Review of Trading System Performance
 
 ---
@@ -277,15 +277,17 @@ Systems tracked for rolling WR: Mercury 2, Alpha Engine, Claws of Doom, ML Battl
 
 ---
 
-## LATEST ENHANCEMENTS (Feb 26, 2026 00:30 EST)
+## LATEST ENHANCEMENTS (Feb 26, 2026 01:15 EST)
 
 ### Alpha Engine Strategy Guide Redesign
 - **Was:** Static 8 hardcoded strategy cards, no explanations for 80% of strategies
-- **Now:** Dynamic guide with **all 42 strategies**, sorted by win rate
+- **Now:** Dynamic guide with **ALL strategies** (merges 3 sources: glossary + strategy_performance.json + active picks), sorted by win rate
+- **45 glossary entries** covering 42/42 active strategies — zero gaps (was 24 entries covering 8)
 - **Filters:** Category (Crypto/Forex/Equity) + Style (Reversal/Momentum/Breakout/Carry/Seasonal) + Search
 - **Click-to-expand:** Each card reveals plain-English explanation + academic source
 - **Live stats:** WR%, W/L, P&L pulled from `strategy_performance.json` in real-time
 - **Jargon tooltips:** 55+ terms auto-highlighted in pick reason text (p-value, autocorrelation, Hurst, sigma, lag, etc.)
+- **Auto-generates cards** for any new strategy appearing in data even without a glossary entry
 
 ### Alpha Engine P&L Honesty Fix
 - **Problem:** P&L chart showed only green bars (sorted winners to top), hiding NET -$4,192 in losses
@@ -296,11 +298,21 @@ Systems tracked for rolling WR: Mercury 2, Alpha Engine, Claws of Doom, ML Battl
 - **Was:** Hardcoded static status text (5 of 8 systems had wrong data)
 - **Now:** Fetches real JSON data from each system's GitHub files (18 parallel requests)
 - **Auto-detects:** Pick counts, win rates, data freshness (stale >24h = DEGRADED, no data = FAILING)
-- **Added:** Claws of Doom to health monitor
+- **Added:** Claws of Doom to health monitor (fetches from separate repo: `github.com/eltonaguiar/CLAWSOFDOOM`)
+- **404 fixes (Feb 26 01:00 EST):** Corrected paths — Claude Gainer uses `tracker/` not `data/`, crypto_ml_edge has no closed_picks, CLAWSOFDOOM fetched from its own repo
 
 ### Hub Dashboard Updates
 - **Alpha Engine status note:** Now shows top 5 winning strategies with WR/P&L + 5 worst strategies recommended for disabling
 - **COD timestamp fix:** Closed trades now show proper timestamps (was "Closed: no timestamp")
+
+### Antigravity Elite v1.1 — Pine Script Strategy
+- **File:** `pine_generator/output/antigravity_elite_strategy.pine` (357 lines, Pine Script v6)
+- **7-strategy engine:** Mercury Fear Contrarian, Connors RSI-2, Volatility Spike Reversal, EMA Stack Momentum, Supertrend Trend, Multi-Sigma Reversal, Elite Consensus
+- **Auto-Detect mode:** Routes to best strategy per asset class (crypto → Supertrend, forex → EMA Stack, equities → Connors RSI-2)
+- **Weighted consensus:** Strategies vote with weights proportional to historic WR (Mercury=0.80, Connors=0.76, etc.)
+- **Risk management:** Vol-adjusted position sizing, ATR trailing stops, time-based exits, cooldown between trades
+- **ADX regime filter:** Trend strategies gated by ADX > threshold, reversal strategies by ADX < threshold
+- **Non-repainting mode:** Signals only on confirmed (closed) bars
 
 ### Systems Requiring Investigation
 | System | Issue | Priority |
@@ -311,4 +323,4 @@ Systems tracked for rolling WR: Mercury 2, Alpha Engine, Claws of Doom, ML Battl
 
 ---
 
-*End of Simple Blueprint — Feb 26, 2026 00:30 EST*
+*End of Simple Blueprint — Feb 26, 2026 01:15 EST*
