@@ -1,11 +1,12 @@
 # NextGen Strategies Design — Alpha Engine
-## Date: Feb 26, 2026
+## Date: Feb 26, 2026 (Updated)
 
 ## Overview
-Add 12 new strategies to Alpha Engine via `alpha_engine/nextgen_strategies.py`.
-Distilled from 60+ proposals across 3 batches of Inception Labs Mercury suggestions.
+Add 14 new strategies to Alpha Engine via `alpha_engine/nextgen_strategies.py`.
+Distilled from 60+ proposals across 3 batches of Inception Labs Mercury suggestions,
+plus KIMI Research Compilation (20 strategies + 10 quant community strategies).
 
-## Strategies (11 signals + 1 risk guard)
+## Strategies (14 signals)
 
 | # | Name | Function | Asset | Key Signal |
 |---|---|---|---|---|
@@ -20,14 +21,23 @@ Distilled from 60+ proposals across 3 batches of Inception Labs Mercury suggesti
 | 9 | Spread of Candles Gap Fill | `spread_of_candles_gap` | Crypto | Two-candle gap + gap fill target |
 | 10 | VIX Correlation Divergence | `vix_correlation_divergence` | Stocks | VIX > 25 + correlation breakdown |
 | 11 | Profit-Taking Re-Entry | `profit_taking_reentry` | All | Re-enter after pullback on winners |
-| 12 | Correlation Position Limit | *(risk guard)* | All | Max concurrent per asset class |
+| 12 | BB+RSI Mean Reversion | `bb_rsi_mean_reversion` | Crypto | Bollinger band touch + RSI extreme |
+| 13 | Pi Cycle Regime Gate | `pi_cycle_regime_gate` | BTC | 111DMA vs 350DMA×2 (Philip Swift 2019) |
+| 14 | Puell Multiple Extreme | `puell_multiple_extreme` | BTC | Mining revenue ratio extremes |
 
 ## Integration
 - New file: `alpha_engine/nextgen_strategies.py`
-- Exports `NEXTGEN_STRATEGIES` dict
-- Imported at bottom of `crypto_strategies.py`
+- Exports `NEXTGEN_STRATEGIES` dict (14 strategies)
+- Imported at bottom of `crypto_strategies.py` as Wave 13
+- Scanner regime map entries added to `scanner.py`
+- Confluence engine type classification + synergy pairs in `confluence_engine.py`
+- Forward tracking: automatic via `passes_forward_gate()` (starts at 0 trades)
 - All strategies follow existing `func(data, context=None) -> list[dict]` pattern
-- No changes to scanner.py, risk engine, or Discord notifier needed
+
+## FC-Crypto Pro Fixes (Same Session)
+- Added regime-direction gate: suppresses LONG when BTC down + F&G < 30
+- Extreme fear (F&G ≤ 15): ONLY longs allowed
+- Tightened MAX_CRYPTO_SAME_DIR from 3 to 2
 
 ## Function Signature
 ```python

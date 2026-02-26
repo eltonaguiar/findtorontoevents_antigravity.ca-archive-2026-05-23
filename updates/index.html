@@ -583,6 +583,89 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 26, 2026 — Alpha Engine Wave 13 + FC-PRO Regime Gate -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="alpha-engine,trading,strategies,nextgen,fc-pro,regime-gate" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Feb 26, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Alpha Engine Wave 13 — 14 NextGen Strategies + FC-PRO Regime Fix
+          </div>
+          <div class="update-body">
+            <h4>14 NextGen Strategies (114 Total)</h4>
+            <p>Distilled from 60+ proposals across 3 batches of Inception Labs Mercury research + KIMI Research Compilation.</p>
+            <table>
+              <tr><th>Strategy</th><th>Type</th><th>Edge</th></tr>
+              <tr><td><code>cointegration_pair_trade</code></td><td>Stat-Arb</td><td>Z-score &gt; 2&sigma; on log-price spread</td></tr>
+              <tr><td><code>adx_volatility_breakout</code></td><td>Breakout</td><td>ADX &gt; 25 + ATR spike + 20-bar break</td></tr>
+              <tr><td><code>seasonal_factor_rotation</code></td><td>Momentum</td><td>Calendar seasonality + momentum</td></tr>
+              <tr><td><code>multi_factor_equity_rotation</code></td><td>Factor</td><td>Monthly L/S by momentum+quality+vol</td></tr>
+              <tr><td><code>dead_cat_bounce_momentum</code></td><td>Reversal</td><td>F&amp;G &le; 12 + engulfing + volume</td></tr>
+              <tr><td><code>market_structure_break</code></td><td>Breakout</td><td>Round-number level + 2x volume</td></tr>
+              <tr><td><code>volume_acceleration_reversion</code></td><td>Reversal</td><td>3x vol spike + no price move</td></tr>
+              <tr><td><code>night_liquidity_drift</code></td><td>Breakout</td><td>Off-peak (00-04 UTC) thin market break</td></tr>
+              <tr><td><code>spread_of_candles_gap</code></td><td>Gap Fill</td><td>Two-candle gap, 70% fill rate</td></tr>
+              <tr><td><code>vix_correlation_divergence</code></td><td>Volatility</td><td>VIX &gt; 25 + SPY decoupling</td></tr>
+              <tr><td><code>profit_taking_reentry</code></td><td>Meta</td><td>Re-enter winners after pullback</td></tr>
+              <tr><td><code>bb_rsi_mean_reversion</code></td><td>Mean-Rev</td><td>BB touch + RSI &lt; 30/&gt; 70</td></tr>
+              <tr><td><code>pi_cycle_regime_gate</code></td><td>Macro</td><td>111DMA vs 350DMA&times;2 (Philip Swift)</td></tr>
+              <tr><td><code>puell_multiple_extreme</code></td><td>On-Chain</td><td>Mining revenue ratio extremes</td></tr>
+            </table>
+
+            <h4>FC-Crypto Pro — Regime-Direction Gate (Critical Fix)</h4>
+            <p>Root cause of losses: 7 correlated crypto longs in a down market. Fixed by:</p>
+            <ul>
+              <li>BTC 24h momentum check via Bybit API</li>
+              <li>Regime gate: suppress LONG when BTC down + F&amp;G &lt; 30</li>
+              <li>Extreme fear (F&amp;G &le; 15): ONLY longs (highest-edge signal)</li>
+              <li>Extreme greed (F&amp;G &ge; 85): ONLY shorts</li>
+              <li>Correlation cap tightened from 3 to 2 per direction</li>
+            </ul>
+
+            <h4>KIMI Research Compilation Processed</h4>
+            <p>710-line document (20 strategies + 20 analysts + 10 quant strategies). Cross-referenced against 112 existing — found 18/20 already covered. Pi Cycle Top and Puell Multiple were the only genuinely new additions.</p>
+          </div>
+        </div>
+
+    <!-- Feb 26, 2026 — Antigravity Elite Pine Script v2.0.8 (Experimental) -->
+        <div class="update-entry" style="--dot-color: #a855f7;"
+          data-tags="trading,pine-script,tradingview,experimental,strategy" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Feb 26, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Experimental</span>
+            Antigravity Elite Pine Script v2.0.8 — TradingView Strategy
+          </div>
+          <div class="update-body">
+            <h4>🧪 Experimental TradingView Add-In (Not Production)</h4>
+            <p>Built a comprehensive Pine Script v6 strategy for manual chart analysis on TradingView. This is an <strong>experiment only</strong> — not connected to any automated trading systems and not yet forward-tested.</p>
+
+            <h4>8 Integrated Sources</h4>
+            <table>
+              <tr><th>Source</th><th>Key Concepts Borrowed</th></tr>
+              <tr><td>Mercury 2</td><td>Fear contrarian entry, ATR trailing stops</td></tr>
+              <tr><td>Kimi Claw</td><td>Multi-algorithm signals</td></tr>
+              <tr><td>Lux Algo</td><td>MFI flow, reversal zones, candle patterns</td></tr>
+              <tr><td>UltiTrader Pro</td><td>Volume flow, QQE signals, odds scoring</td></tr>
+              <tr><td>Crypto Wolf Traders</td><td>Range filter + HMA, wave trend + divergence</td></tr>
+              <tr><td>Simpleton KIMI</td><td>Min signal strength filter, alert conditions</td></tr>
+              <tr><td>DOGE High WR v2.3</td><td>Parabolic guard, smart exits (momentum reversal, profit protection, RSI exit)</td></tr>
+              <tr><td>Elton's Predictions v6</td><td>Regime hysteresis, vol-adaptive thresholds, composite volume score, circuit breaker, regime fitness</td></tr>
+            </table>
+
+            <h4>Key Features</h4>
+            <p><code>~1,161 lines</code> · <code>7 core strategies</code> · <code>24-row dashboard</code> · <code>signal strength /17</code></p>
+            <ul>
+              <li><strong>Regime Hysteresis</strong> — sticky classification (TRENDING/RANGING/VOLATILE/QUIET) prevents whipsaw</li>
+              <li><strong>Composite Volume Score</strong> — 5-factor weighted quality metric (0-100)</li>
+              <li><strong>Drawdown Circuit Breaker</strong> — reduces signal strength after consecutive losses (0.6x at 3, 0.3x at 5)</li>
+              <li><strong>Smart Exits</strong> — momentum reversal, profit protection, RSI overbought</li>
+              <li><strong>Parabolic Guard</strong> — blocks longs after excessive pump runs</li>
+            </ul>
+
+            <p><em>Status: Backtest-only experiment. No forward-test results yet. File: <code>pine_generator/output/antigravity_elite_strategy.pine</code></em></p>
+          </div>
+        </div>
+
     <!-- Feb 25, 2026 — Mercury Feedback + Master Hub + Bounce Detector -->
         <div class="update-entry" style="--dot-color: #3b82f6;"
           data-tags="trading,ml,analysis,mercury,bounce-detector,freshpicks,hub" data-category="trading" data-types="feature,improvement">

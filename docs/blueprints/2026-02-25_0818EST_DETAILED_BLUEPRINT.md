@@ -7,7 +7,7 @@
 # TABLE OF CONTENTS
 1. [System Inventory & Health Matrix](#1-system-inventory--health-matrix)
 2. [Mercury 2 — XGBoost Ensemble (BEST PERFORMER)](#2-mercury-2--xgboost-ensemble)
-3. [Alpha Engine — 100 Strategies (MOST DIVERSE)](#3-alpha-engine--100-strategies)
+3. [Alpha Engine — 114 Strategies (MOST DIVERSE)](#3-alpha-engine--114-strategies)
 4. [KIMI Rise of the Claw — v11.2 (MOST ALGORITHMS)](#4-kimi-rise-of-the-claw--v112)
 5. [Crypto Signal Engine — Focused 3-Pair Scanner](#5-crypto-signal-engine)
 6. [ML Battleground — Systems A/B/C/Ensemble](#6-ml-battleground)
@@ -196,9 +196,9 @@ Test Size:        69,984 rows
 
 ---
 
-# 3. ALPHA ENGINE — 100 Strategies
+# 3. ALPHA ENGINE — 114 Strategies
 
-## Status: MOST DIVERSE | 41.2% WR (21W/30L/3C) | Stocks winning, crypto losing
+## Status: MOST DIVERSE | Stocks winning, crypto losing | Wave 13 deployed Feb 26
 
 ### Strategy Count by Module
 | Module | Strategies | Asset Class |
@@ -208,9 +208,22 @@ Test Size:        69,984 rows
 | quant_strategies.py | 9 | Quantitative |
 | event_strategies.py | 13 | Event-driven |
 | advanced_strategies.py | 13 | Advanced/composite |
+| nextgen_strategies.py | 14 | **NEW — Wave 13 NextGen** |
 | forex_strategies.py | 10 | Forex |
 | equity_strategies.py | 14 | Stocks/ETFs |
-| **TOTAL** | **117** | Multi-asset |
+| **TOTAL** | **131** | Multi-asset |
+
+### Wave 13 NextGen Additions (Feb 26, 2026)
+| Strategy | Type | Signal |
+|----------|------|--------|
+| cointegration_pair_trade | Stat-Arb | Z-score spread mean-reversion |
+| adx_volatility_breakout | Breakout | ADX > 25 + ATR spike |
+| seasonal_factor_rotation | Momentum | Calendar + momentum |
+| dead_cat_bounce_momentum | Reversal | F&G extreme + engulfing |
+| pi_cycle_regime_gate | Macro | 111DMA vs 350DMA×2 (Philip Swift) |
+| puell_multiple_extreme | On-Chain | Mining revenue ratio |
+| bb_rsi_mean_reversion | Mean-Rev | BB touch + RSI extreme |
+| + 7 more | Various | See nextgen_strategies.py |
 
 ### Statistically Proven Strategies (Backtested)
 | Strategy | File | Win Rate | p-value | Sharpe | Asset |

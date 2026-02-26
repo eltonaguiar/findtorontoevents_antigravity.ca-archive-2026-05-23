@@ -1,5 +1,5 @@
 # SIMPLE BLUEPRINT — Executive Summary
-## Updated: Feb 26, 2026 at 01:15 AM EST
+## Updated: Feb 26, 2026 at 09:30 AM EST
 ## For: AI/Analyst Review of Trading System Performance
 
 ---
@@ -23,7 +23,7 @@ We run **13 autonomous ML/algo trading systems** scanning crypto, stocks, forex,
 | ML: Mercury 2 | XGBoost ensemble | 6 | 15W/1L | **94%** | **+44.32%** | WINNER |
 | ML: Claws of Doom (F) | 6 strategies | 3 | 2W/0L | **100%** | **+12.80%** | WINNER |
 | ML: Claude Gainer | XGB+LGB+RF | 23 | 2W/7L | 22% | -13.34% | LOSING |
-| ML: Alpha Engine | 100 strategies | 10 | 20W/50L | **29%** | N/A | LOSING |
+| ML: Alpha Engine | 114 strategies | 10 | 20W/50L | **29%** | N/A | IMPROVING |
 | KIMI v11.2 | 81 algorithms | 16 | 0 | N/A | N/A | TOO EARLY |
 | ML: Crypto ML Edge | LightGBM | 6 | 0 | N/A | N/A | TOO EARLY |
 | ML: Battleground A | EMA+RSI filter | 2 | 0W/15L | **0%** | Negative | FAILED |
@@ -305,14 +305,23 @@ Systems tracked for rolling WR: Mercury 2, Alpha Engine, Claws of Doom, ML Battl
 - **Alpha Engine status note:** Now shows top 5 winning strategies with WR/P&L + 5 worst strategies recommended for disabling
 - **COD timestamp fix:** Closed trades now show proper timestamps (was "Closed: no timestamp")
 
-### Antigravity Elite v1.1 — Pine Script Strategy
-- **File:** `pine_generator/output/antigravity_elite_strategy.pine` (357 lines, Pine Script v6)
-- **7-strategy engine:** Mercury Fear Contrarian, Connors RSI-2, Volatility Spike Reversal, EMA Stack Momentum, Supertrend Trend, Multi-Sigma Reversal, Elite Consensus
-- **Auto-Detect mode:** Routes to best strategy per asset class (crypto → Supertrend, forex → EMA Stack, equities → Connors RSI-2)
-- **Weighted consensus:** Strategies vote with weights proportional to historic WR (Mercury=0.80, Connors=0.76, etc.)
-- **Risk management:** Vol-adjusted position sizing, ATR trailing stops, time-based exits, cooldown between trades
-- **ADX regime filter:** Trend strategies gated by ADX > threshold, reversal strategies by ADX < threshold
-- **Non-repainting mode:** Signals only on confirmed (closed) bars
+### Antigravity Elite v2.0.8 — Pine Script Strategy (EXPERIMENTAL)
+- **Status:** 🧪 Experimental — NOT production. Manual TradingView add-in for visual analysis only. Not connected to any automated trading.
+- **File:** `pine_generator/output/antigravity_elite_strategy.pine` (~1,161 lines, Pine Script v6)
+- **7 core strategies:** Mercury Fear Contrarian, Connors RSI-2, Volatility Spike Reversal, EMA Stack Momentum, Supertrend Trend, Multi-Sigma Reversal, Elite Consensus
+- **8 integrated sources:** Mercury 2, Kimi Claw, Lux Algo, UltiTrader Pro, Crypto Wolf Traders, Simpleton Signals KIMI, DOGE High WR v2.3, Elton's Predictions v6.0.0
+- **24-row dashboard** with regime hysteresis, composite volume score, circuit breaker status, smart exit indicators
+- **Key features from integrations:**
+  - Regime Hysteresis (sticky TRENDING/RANGING/VOLATILE/QUIET classification, prevents whipsaw)
+  - Volatility-Adaptive Thresholds (RSI fear levels adapt to ATR percentile)
+  - Composite Volume Score (5-factor weighted: Z-score, trend strength, price-vol divergence, rising bars, excess)
+  - Drawdown Circuit Breaker (0.6x penalty at 3 consecutive losses, 0.3x at 5)
+  - Strategy-Regime Fitness (penalizes signals that don't fit current regime)
+  - Parabolic/Chasing Guard (blocks longs after excessive runs, TF-adaptive thresholds)
+  - Smart Exits (momentum reversal, profit protection, RSI overbought)
+  - Min Signal Strength filter + 5 alert conditions
+- **Signal strength:** Max ~17 points, scaled by `regimeFitness × cbPenalty`
+- **Not yet validated:** No forward-test results. Backtest-only at this stage.
 
 ### Systems Requiring Investigation
 | System | Issue | Priority |
@@ -323,4 +332,4 @@ Systems tracked for rolling WR: Mercury 2, Alpha Engine, Claws of Doom, ML Battl
 
 ---
 
-*End of Simple Blueprint — Feb 26, 2026 01:15 EST*
+*End of Simple Blueprint — Feb 26, 2026 03:00 EST*
