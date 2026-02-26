@@ -56,6 +56,9 @@ Strategies 100-107: Wave 15 — Untapped Alpha (from untapped_strategies.py)
                   (Hurst Exponent Pairs, Max Pain Gravitational, PCR Contrarian,
                   Google Trends Contrarian, Copper-Gold BTC Cycle, Options Expiry
                   Anomaly, Turn-of-Month Enhanced, VIX Term Structure)
+Strategies 108-111: Wave 16 — Market Microstructure (from market_microstructure_strategies.py)
+                  (Options 25-Delta Skew, Coinbase Premium Index, Order Book
+                  Imbalance, Perpetual Basis)
 
 References cited inline per strategy.
 """
@@ -3496,5 +3499,21 @@ except ImportError:
 try:
     from untapped_strategies import UNTAPPED_STRATEGIES
     CRYPTO_STRATEGIES.update(UNTAPPED_STRATEGIES)
+except ImportError:
+    pass
+
+# Merge Market Microstructure strategies — Wave 16 (Options 25-Delta Skew,
+# Coinbase Premium Index). Cross-exchange microstructure & options signals (Feb 26 2026).
+try:
+    from market_microstructure_strategies import MICROSTRUCTURE_STRATEGIES
+    CRYPTO_STRATEGIES.update(MICROSTRUCTURE_STRATEGIES)
+except ImportError:
+    pass
+
+# Merge Perpetual Basis strategy — Wave 17 (Futures premium/discount contrarian).
+# Annualized basis + funding rate extremes -> mean reversion (Kraken Research 2023, 71% WR).
+try:
+    from basis_strategies import BASIS_STRATEGIES
+    CRYPTO_STRATEGIES.update(BASIS_STRATEGIES)
 except ImportError:
     pass
