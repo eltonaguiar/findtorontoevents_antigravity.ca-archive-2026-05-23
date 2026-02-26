@@ -38,6 +38,7 @@ h1{font-size:1.8rem;color:#fff;margin-bottom:4px;text-align:center;background:li
 .metric-value{font-weight:700;font-family:'SF Mono',monospace}
 .metric-value.positive{color:#22c55e}
 .metric-value.negative{color:#ef4444}
+.metric-value.gray,.metric value.gray{color:#666;font-size:.75rem}
 
 /* Baby Strat Cards */
 .baby-strat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
@@ -353,15 +354,15 @@ ${strat.status === 'paper_trading' ? `<span>${strat.paperTrading?.daysRemaining 
 <div class="backtest-preview">
 <div class="metric">
 <label>Backtest WR</label>
-<value class="${(strat.backtest?.winRate || 0) >= 45 ? 'positive' : 'negative'}">${strat.backtest?.winRate || 0}%</value>
+<value class="${strat.backtest?.winRate === null ? 'gray' : (strat.backtest?.winRate || 0) >= 45 ? 'positive' : 'negative'}">${strat.backtest?.winRate === null ? 'pending' : (strat.backtest?.winRate || 0) + '%'}</value>
 </div>
 <div class="metric">
 <label>Sharpe</label>
-<value class="${(strat.backtest?.sharpe || 0) >= 1 ? 'positive' : 'negative'}">${strat.backtest?.sharpe?.toFixed(2) || 0}</value>
+<value class="${strat.backtest?.sharpe === null ? 'gray' : (strat.backtest?.sharpe || 0) >= 1 ? 'positive' : 'negative'}">${strat.backtest?.sharpe === null ? 'pending' : strat.backtest?.sharpe?.toFixed(2) || 0}</value>
 </div>
 <div class="metric">
 <label>Max DD</label>
-<value class="${(strat.backtest?.maxDrawdown || 0) <= 20 ? 'positive' : 'negative'}">-${strat.backtest?.maxDrawdown || 0}%</value>
+<value class="${strat.backtest?.maxDrawdown === null ? 'gray' : (strat.backtest?.maxDrawdown || 0) <= 20 ? 'positive' : 'negative'}">${strat.backtest?.maxDrawdown === null ? 'pending' : '-' + (strat.backtest?.maxDrawdown || 0) + '%'}</value>
 </div>
 </div>
 ${strat.status === 'paper_trading' ? `

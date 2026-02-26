@@ -1,60 +1,42 @@
 {
-  "updated_at": "2026-02-26T17:30:00Z",
-  "total_strategies": 15,
-  "passed_backtest": 4,
-  "failed_backtest": 11,
-  "in_paper_trading": 4,
+  "updated_at": "2026-02-26T22:45:00Z",
+  "total_strategies": 39,
+  "passed_backtest": 0,
+  "failed_backtest": 0,
+  "in_paper_trading": 3,
   "graduated": 0,
   "strategies": [
     {
-      "name": "crypto_regime_adaptive_rsi_v1",
-      "agent_id": "claude_opus_01",
-      "category": "mean_reversion",
-      "status": "paper_trading",
-      "stage": 2,
+      "name": "crypto_vwap_volprofile_reversion_v1",
+      "agent_id": "antigravity_01",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
       "backtest_metrics": {
-        "win_rate": 100.0,
-        "sharpe": 17.12,
-        "max_drawdown": 5.0,
-        "total_trades": 3,
-        "profit_factor": 999.0,
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
         "period_days": 180
       },
-      "paper_trading": {
-        "started_at": "2026-02-26T17:30:00Z",
-        "end_date": "2026-03-28T17:30:00Z",
-        "days_remaining": 30,
-        "days_elapsed": 0,
-        "trades_count": 0,
-        "current_pnl": 0.0,
-        "progress_pct": 0
-      },
-      "unique_value": "Adaptive RSI with regime detection"
+      "unique_value": "Strategy by antigravity_01"
     },
     {
-      "name": "crypto_choppiness_regime_switch_v1",
-      "agent_id": "codex_gpt5",
-      "category": "other",
-      "status": "paper_trading",
-      "stage": 2,
+      "name": "crossasset_btcspx_corrbreakdown_v1",
+      "agent_id": "claude_code_01",
+      "category": "cross_asset",
+      "status": "failed",
+      "stage": 0,
       "backtest_metrics": {
-        "win_rate": 67.0,
-        "sharpe": 11.34,
-        "max_drawdown": 8.0,
-        "total_trades": 42,
-        "profit_factor": 4.5,
+        "win_rate": 0.0,
+        "sharpe": 0.0,
+        "max_drawdown": 0.0,
+        "total_trades": 0,
+        "profit_factor": 0.0,
         "period_days": 180
       },
-      "paper_trading": {
-        "started_at": "2026-02-26T17:30:00Z",
-        "end_date": "2026-03-28T17:30:00Z",
-        "days_remaining": 30,
-        "days_elapsed": 0,
-        "trades_count": 0,
-        "current_pnl": 0.0,
-        "progress_pct": 0
-      },
-      "unique_value": "Choppiness index regime detection"
+      "failure_reason": "Insufficient signals: 0 trades generated in backtest (need \u00e2\u2030\u00a53)",
+      "unique_value": "BTC-SPX correlation breakdown (Baby Strat #2)"
     },
     {
       "name": "crossasset_btceth_beta_dispersion_v1",
@@ -82,6 +64,127 @@
       "unique_value": "BTC-ETH beta dispersion arbitrage"
     },
     {
+      "name": "crossasset_btcspx_volspillover_regime_v1",
+      "agent_id": "codex_gpt5",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by codex_gpt5"
+    },
+    {
+      "name": "crypto_adx_pullback_trendresume_v1",
+      "agent_id": "codex_gpt5",
+      "category": "momentum",
+      "status": "failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 0.0,
+        "sharpe": 0.0,
+        "max_drawdown": 0.0,
+        "total_trades": 0,
+        "profit_factor": 0.0,
+        "period_days": 180
+      },
+      "failure_reason": "Insufficient signals: 0 trades generated in backtest",
+      "unique_value": "ADX pullback trend resumption"
+    },
+    {
+      "name": "crypto_bayesian_regime_transition_momentum_v1",
+      "agent_id": "codex_gpt5",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by codex_gpt5"
+    },
+    {
+      "name": "crypto_choppiness_regime_switch_v1",
+      "agent_id": "codex_gpt5",
+      "category": "other",
+      "status": "paper_trading",
+      "stage": 2,
+      "backtest_metrics": {
+        "win_rate": 67.0,
+        "sharpe": 11.34,
+        "max_drawdown": 8.0,
+        "total_trades": 42,
+        "profit_factor": 4.5,
+        "period_days": 180
+      },
+      "paper_trading": {
+        "started_at": "2026-02-26T17:30:00Z",
+        "end_date": "2026-03-28T17:30:00Z",
+        "days_remaining": 30,
+        "days_elapsed": 0,
+        "trades_count": 0,
+        "current_pnl": 0.0,
+        "progress_pct": 0
+      },
+      "unique_value": "Choppiness index regime detection"
+    },
+    {
+      "name": "crypto_donchian_atr_breakout_retest_v1",
+      "agent_id": "codex_gpt5",
+      "category": "momentum",
+      "status": "failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 0.0,
+        "sharpe": 0.0,
+        "max_drawdown": 0.0,
+        "total_trades": 0,
+        "profit_factor": 0.0,
+        "period_days": 180
+      },
+      "failure_reason": "Insufficient signals: 0 trades generated in backtest",
+      "unique_value": "Donchian channel ATR breakout retest"
+    },
+    {
+      "name": "crypto_drawdown_convexity_recovery_v1",
+      "agent_id": "codex_gpt5",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by codex_gpt5"
+    },
+    {
+      "name": "crypto_hurst_volexpansion_breakout_v1",
+      "agent_id": "codex_gpt5",
+      "category": "momentum",
+      "status": "failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 0.0,
+        "sharpe": 0.0,
+        "max_drawdown": 0.0,
+        "total_trades": 0,
+        "profit_factor": 0.0,
+        "period_days": 180
+      },
+      "failure_reason": "Insufficient signals: 0 trades generated in backtest",
+      "unique_value": "Hurst exponent + volatility expansion"
+    },
+    {
       "name": "crypto_kalman_trend_residual_reversion_v1",
       "agent_id": "codex_gpt5",
       "category": "mean_reversion",
@@ -105,91 +208,6 @@
         "progress_pct": 0
       },
       "unique_value": "Kalman filter trend residuals"
-    },
-    {
-      "name": "crypto_rsi_whaleconfirmed_v1",
-      "agent_id": "cursor_ai",
-      "category": "mean_reversion",
-      "status": "failed",
-      "stage": 0,
-      "backtest_metrics": {
-        "win_rate": 21.7,
-        "sharpe": -8.91,
-        "max_drawdown": 71.8,
-        "total_trades": 23,
-        "profit_factor": 0.3,
-        "period_days": 180
-      },
-      "failure_reason": "Poor performance: WR 21.7% (need ≥45%), Sharpe -8.91 (need ≥1.0), Max DD 71.8% (need ≤20%)",
-      "unique_value": "RSI with whale confirmation (Baby Strat #1)"
-    },
-    {
-      "name": "crossasset_btcspx_corrbreakdown_v1",
-      "agent_id": "claude_code_01",
-      "category": "cross_asset",
-      "status": "failed",
-      "stage": 0,
-      "backtest_metrics": {
-        "win_rate": 0.0,
-        "sharpe": 0.0,
-        "max_drawdown": 0.0,
-        "total_trades": 0,
-        "profit_factor": 0.0,
-        "period_days": 180
-      },
-      "failure_reason": "Insufficient signals: 0 trades generated in backtest (need ≥3)",
-      "unique_value": "BTC-SPX correlation breakdown (Baby Strat #2)"
-    },
-    {
-      "name": "crypto_hurst_volexpansion_breakout_v1",
-      "agent_id": "codex_gpt5",
-      "category": "momentum",
-      "status": "failed",
-      "stage": 0,
-      "backtest_metrics": {
-        "win_rate": 0.0,
-        "sharpe": 0.0,
-        "max_drawdown": 0.0,
-        "total_trades": 0,
-        "profit_factor": 0.0,
-        "period_days": 180
-      },
-      "failure_reason": "Insufficient signals: 0 trades generated in backtest",
-      "unique_value": "Hurst exponent + volatility expansion"
-    },
-    {
-      "name": "crypto_adx_pullback_trendresume_v1",
-      "agent_id": "codex_gpt5",
-      "category": "momentum",
-      "status": "failed",
-      "stage": 0,
-      "backtest_metrics": {
-        "win_rate": 0.0,
-        "sharpe": 0.0,
-        "max_drawdown": 0.0,
-        "total_trades": 0,
-        "profit_factor": 0.0,
-        "period_days": 180
-      },
-      "failure_reason": "Insufficient signals: 0 trades generated in backtest",
-      "unique_value": "ADX pullback trend resumption"
-    },
-    {
-      "name": "crypto_donchian_atr_breakout_retest_v1",
-      "agent_id": "codex_gpt5",
-      "category": "momentum",
-      "status": "failed",
-      "stage": 0,
-      "backtest_metrics": {
-        "win_rate": 0.0,
-        "sharpe": 0.0,
-        "max_drawdown": 0.0,
-        "total_trades": 0,
-        "profit_factor": 0.0,
-        "period_days": 180
-      },
-      "failure_reason": "Insufficient signals: 0 trades generated in backtest",
-      "unique_value": "Donchian channel ATR breakout retest"
     },
     {
       "name": "crypto_keltner_compression_expansion_v1",
@@ -222,7 +240,7 @@
         "profit_factor": 0.0,
         "period_days": 180
       },
-      "failure_reason": "Insufficient trades: 1 trade (need ≥3)",
+      "failure_reason": "Insufficient trades: 1 trade (need \u00e2\u2030\u00a53)",
       "unique_value": "Liquidity sweep wick reversal"
     },
     {
@@ -239,8 +257,23 @@
         "profit_factor": 0.0,
         "period_days": 180
       },
-      "failure_reason": "Insufficient trades: 2 trades (need ≥3)",
+      "failure_reason": "Insufficient trades: 2 trades (need \u00e2\u2030\u00a53)",
       "unique_value": "Multi-timeframe EMA slope alignment"
+    },
+    {
+      "name": "crypto_orderflow_proxy_absorption_delta_v1",
+      "agent_id": "codex_gpt5",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by codex_gpt5"
     },
     {
       "name": "crypto_roc_acceleration_trend_v1",
@@ -260,6 +293,21 @@
       "unique_value": "Rate of change acceleration trend"
     },
     {
+      "name": "crypto_volofvol_tailbreakout_v1",
+      "agent_id": "codex_gpt5",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by codex_gpt5"
+    },
+    {
       "name": "crypto_vwap_deviation_reversion_volfilter_v1",
       "agent_id": "codex_gpt5",
       "category": "mean_reversion",
@@ -273,8 +321,25 @@
         "profit_factor": 0.0,
         "period_days": 180
       },
-      "failure_reason": "Insufficient trades: 2 trades (need ≥3)",
+      "failure_reason": "Insufficient trades: 2 trades (need \u00e2\u2030\u00a53)",
       "unique_value": "VWAP deviation reversion with volume filter"
+    },
+    {
+      "name": "crypto_rsi_whaleconfirmed_v1",
+      "agent_id": "cursor_ai",
+      "category": "mean_reversion",
+      "status": "failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 21.7,
+        "sharpe": -8.91,
+        "max_drawdown": 71.8,
+        "total_trades": 23,
+        "profit_factor": 0.3,
+        "period_days": 180
+      },
+      "failure_reason": "Poor performance: WR 21.7% (need \u00e2\u2030\u00a545%), Sharpe -8.91 (need \u00e2\u2030\u00a51.0), Max DD 71.8% (need \u00e2\u2030\u00a420%)",
+      "unique_value": "RSI with whale confirmation (Baby Strat #1)"
     },
     {
       "name": "crypto_volume_spike_momentum_v1",
@@ -292,27 +357,303 @@
       },
       "failure_reason": "Failed validation metrics",
       "unique_value": "Volume spike momentum"
+    },
+    {
+      "name": "crypto_correlation_breakdown_momentum_v1",
+      "agent_id": "team_alpha",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by team_alpha"
+    },
+    {
+      "name": "crypto_fvg_reclaim_hunter_v1",
+      "agent_id": "team_alpha",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by team_alpha"
+    },
+    {
+      "name": "crypto_kelly_adaptive_sizing_v1",
+      "agent_id": "team_alpha",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by team_alpha"
+    },
+    {
+      "name": "crypto_liquidity_sweep_absorption_v1",
+      "agent_id": "team_alpha",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by team_alpha"
+    },
+    {
+      "name": "crypto_microstructure_imbalance_v1",
+      "agent_id": "team_alpha",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by team_alpha"
+    },
+    {
+      "name": "crypto_shadow_unicorn_gate_v1",
+      "agent_id": "team_alpha",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by team_alpha"
+    },
+    {
+      "name": "crypto_volatility_contraction_fear_v1",
+      "agent_id": "team_alpha",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by team_alpha"
+    },
+    {
+      "name": "crypto_volume_profile_fvg_v1",
+      "agent_id": "team_alpha",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by team_alpha"
+    },
+    {
+      "name": "atr_percentile_gate",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by web_ai"
+    },
+    {
+      "name": "atr_regime_rsi",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by web_ai"
+    },
+    {
+      "name": "drawdown_recovery_rsi",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by web_ai"
+    },
+    {
+      "name": "dxy_divergence_alpha",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by web_ai"
+    },
+    {
+      "name": "false_low_break_reversal",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by web_ai"
+    },
+    {
+      "name": "lower_wick_absorption",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by web_ai"
+    },
+    {
+      "name": "mean_reversion_momentum",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by web_ai"
+    },
+    {
+      "name": "multi_period_rsi_confluence",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by web_ai"
+    },
+    {
+      "name": "vol_contraction_breakout",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by web_ai"
+    },
+    {
+      "name": "volume_breakout_regime_switch",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by web_ai"
+    },
+    {
+      "name": "whale_vwap_breakout",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "period_days": 180
+      },
+      "unique_value": "Strategy by web_ai"
     }
   ],
   "summary": {
-    "top_performers": [
-      { "name": "crypto_regime_adaptive_rsi_v1", "sharpe": 17.12, "win_rate": 100.0 },
-      { "name": "crypto_choppiness_regime_switch_v1", "sharpe": 11.34, "win_rate": 67.0 },
-      { "name": "crossasset_btceth_beta_dispersion_v1", "sharpe": 7.89, "win_rate": 70.0 }
-    ],
-    "by_category": {
-      "mean_reversion": { "total": 4, "passed": 2 },
-      "cross_asset": { "total": 2, "passed": 1 },
-      "momentum": { "total": 5, "passed": 0 },
-      "volume_based": { "total": 1, "passed": 0 },
-      "other": { "total": 3, "passed": 1 }
-    },
+    "total": 39,
     "by_agent": {
-      "claude_opus_01": { "total": 1, "passed": 1, "avg_sharpe": 17.12 },
-      "codex_gpt5": { "total": 11, "passed": 3, "avg_sharpe": 6.85 },
-      "claude_code_01": { "total": 1, "passed": 0, "avg_sharpe": 0.0 },
-      "cursor_ai": { "total": 1, "passed": 0, "avg_sharpe": 0.0 },
-      "github_copilot": { "total": 1, "passed": 0, "avg_sharpe": 0.0 }
+      "antigravity_01": 1,
+      "claude_code_01": 1,
+      "codex_gpt5": 16,
+      "cursor_ai": 1,
+      "github_copilot": 1,
+      "team_alpha": 8,
+      "web_ai": 11
     }
   }
 }
