@@ -429,9 +429,54 @@ Layer 5 - ON-CHAIN:    Funding extreme OR exchange netflow OR F&G < 25
 **Biggest structural insight:** The system's primary problem is NOT missing a magic ML algorithm. It is: (a) trading with negative expectancy due to tight stops and high costs, (b) stuck in "range_bound everywhere" due to biased regime labels, (c) not using existing decay detection to gate capital allocation.
 
 ### Workflow Status
-- **Send Event Notifications**: Failing consistently (3 consecutive days). Pre-existing issue, not related to trading systems.
+- **Send Event Notifications**: Failing consistently (3 consecutive days). Root cause: 50webs `.env` file is overwritten during deploys, losing `EVENT_NOTIFY_API_KEY`. Fix: add key to `FC_API_ENV_EXTRAS` GitHub secret.
 - All trading workflows: Running successfully.
 
 ---
 
-*End of Simple Blueprint — Feb 26, 2026 ~2:30 PM EST*
+## DATA QUALITY OVERHAUL — Feb 26, 2026 ~3:30 PM EST
+
+### 17 files fixed across 5 systems — deployed via parallel agent team
+
+#### Alpha Engine (8 files)
+| Fix | Detail | Files |
+|-----|--------|-------|
+| Add `direction` field | Derived from `signal_type` (BUY→LONG, SELL→SHORT) | forward_validator.py, production_scanner.py |
+| Add `timestamp` field | ISO UTC timestamp at pick creation | forward_validator.py, production_scanner.py |
+| Fix PEPE24478/SUI20947 tickers | CoinGecko internal IDs were leaking into symbols | config.py + 5 strategy files |
+| Runtime symbol sanitizer | Regex catches any future CoinGecko ID leaks | production_scanner.py |
+| Deduplication | Keep only highest-confidence pick per symbol | production_scanner.py |
+
+#### KIMI Rise of the Claw (2 files)
+| Fix | Detail |
+|-----|--------|
+| Dedup active_picks.json | Was 2x every symbol. Now keeps highest-scored per symbol |
+| Add entryPrice alias | `live_signals_now.json` had `price` but aggregator expected `entryPrice` |
+| Add targetPrice/stopPrice aliases | Belt-and-suspenders for aggregator field mapping |
+| Aggregator fallback | Added `price` as final fallback in entry field lookup chain |
+
+#### Mercury2 (2 files)
+| Fix | Detail |
+|-----|--------|
+| TP/SL sanity guard | LONG: SL clamped min 1% below entry. SHORT: SL clamped min 1% above |
+| Prevents invalid stops | XRP had SL above entry due to near-zero ATR value |
+
+#### Discord Notifications (7 files)
+| Fix | Detail |
+|-----|--------|
+| freshpicks_notify.py | Added `_fmt_price()`, replaced `${:,.2f}` formatting |
+| discord_notify.py (cross_agg) | Fixed reversal warning SL/breakeven formatting |
+| discord_notify.py (mercury2) | Fixed pick exit `:.8g` scientific notation |
+| discord_notify.py (ml_bg) | Fixed `:.6g` in pick alerts and exits |
+| live_scanner.py (claude_gainer) | Added `_fmt_price()`, fixed `:.6f` overkill on BTC |
+| tp_sl_tracker.py (claude_gainer) | Added `_fmt_price()`, fixed exit alert formatting |
+| production_scanner.py (alpha) | Added `_fmt_price()`, replaced raw `${}` formatting |
+
+#### Event Notifications Workflow (investigation only — no code fix possible)
+- **Root cause**: 50webs `.env` overwritten during deploys, losing `EVENT_NOTIFY_API_KEY`
+- **Fix needed**: Add `EVENT_NOTIFY_API_KEY=<value>` to `FC_API_ENV_EXTRAS` GitHub secret
+- **Why it was intermittent**: manual FTP uploads temporarily restored the key, then next deploy wiped it
+
+---
+
+*End of Simple Blueprint — Feb 26, 2026 ~3:30 PM EST*

@@ -583,6 +583,40 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 26, 2026 — Data Quality Overhaul: 17 files across 5 systems -->
+        <div class="update-entry" style="--dot-color: #ef4444;"
+          data-tags="alpha-engine,kimi,mercury2,discord,data-quality,fix" data-category="infrastructure" data-types="fix,improvement">
+          <div class="update-date">Feb 26, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-fix">Critical</span>
+            Data Quality Overhaul — 17 Files Fixed Across 5 Systems
+          </div>
+          <div class="update-body">
+            <h4>Alpha Engine (8 files)</h4>
+            <ul>
+              <li><strong>Added <code>direction</code> + <code>timestamp</code> fields</strong> — picks were invisible to FC-PRO aggregator</li>
+              <li><strong>Fixed PEPE24478/SUI20947 tickers</strong> — CoinGecko internal IDs leaking into symbols</li>
+              <li><strong>Runtime symbol sanitizer + deduplication</strong> — BTC-USD appeared 4x, now keeps highest-confidence only</li>
+            </ul>
+            <h4>KIMI Rise of the Claw (2 files)</h4>
+            <ul>
+              <li><strong>Deduplicated picks</strong> — every symbol was appearing 2x</li>
+              <li><strong>Added entryPrice/targetPrice/stopPrice aliases</strong> — aggregator field mapping fixed</li>
+            </ul>
+            <h4>Mercury2 Risk Engine</h4>
+            <ul>
+              <li><strong>TP/SL sanity guard</strong> — XRPUSDT had SL above entry due to near-zero ATR. Now clamped min 1% below entry for LONGs</li>
+            </ul>
+            <h4>Discord Notifications (7 files)</h4>
+            <ul>
+              <li><strong><code>_fmt_price()</code> added to 4 new files</strong> — all price displays now use tiered formatting</li>
+              <li>BTC: <code>$68,150.00</code> not <code>$6.815e+04</code>. PEPE: <code>$0.0000039450</code> not <code>$0.00</code></li>
+            </ul>
+            <h4>Event Notifications (diagnosed)</h4>
+            <p>401 since Feb 22 — <code>.env</code> overwritten during deploys. Fix: add key to <code>FC_API_ENV_EXTRAS</code> secret.</p>
+          </div>
+        </div>
+
     <!-- Feb 26, 2026 — Cerebrus Strategies + Discord Overhaul + Multi-Signal Consensus Research -->
         <div class="update-entry" style="--dot-color: #22c55e;"
           data-tags="alpha-engine,discord,research,strategies,consensus" data-category="trading" data-types="feature,improvement">
