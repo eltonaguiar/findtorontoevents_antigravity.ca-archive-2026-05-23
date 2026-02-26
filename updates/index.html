@@ -583,6 +583,53 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 26, 2026 — KIMI Research Implementation: 10 Brilliant Ideas Deployed -->
+        <div class="update-entry" style="--dot-color: #8b5cf6;"
+          data-tags="kimi-research,meta-labeler,regime-router,dsr-gate,fracdiff,universe-swap,microstructure,analyst-tracker" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Feb 26, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            KIMI Research Implementation — All 10 Brilliant Ideas Deployed
+          </div>
+          <div class="update-body">
+            <p>Two parallel agent teams implemented every actionable idea from the <code>KIMI_RESEARCH_COMPILATION_OPENROUTER_20260226_0319.MD</code> document. 40+ files modified across all systems.</p>
+
+            <h4>4 New Alpha Signals (Market Microstructure)</h4>
+            <table>
+              <tr><th>Signal</th><th>Research</th><th>Impact</th></tr>
+              <tr><td>Order Book Imbalance</td><td>Cao et al. 2009 JFE, 82.68% acc</td><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/">Alpha Engine</a> picks now use real-time bid/ask pressure from Binance L2 order book</td></tr>
+              <tr><td>Options 25-Delta Skew</td><td>Bollen &amp; Whaley 2004, 72% WR</td><td>Contrarian signal from Deribit options IV — fear = LONG, greed = SHORT</td></tr>
+              <tr><td>Coinbase Premium</td><td>Kaiko Research 2023, 66% WR</td><td>Detects institutional flow via Coinbase vs Binance price spread</td></tr>
+              <tr><td>Perpetual Basis</td><td>Kraken Research 2023, 71% WR</td><td>Standalone futures premium/discount contrarian signal</td></tr>
+            </table>
+
+            <h4>3 Quality Gates — System-Wide Filters</h4>
+            <table>
+              <tr><th>Gate</th><th>Impact on Systems</th></tr>
+              <tr><td><strong>Meta-Labeler</strong> (Lopez de Prado M2)</td><td>Filters 70-90% of bad trades. Wired into ALL 6 ML scanners (Battleground A/B/C/D/E + Live Predictor). Battleground A (0% WR) should stop generating doomed trades.</td></tr>
+              <tr><td><strong>Regime-Strategy Router</strong></td><td>Blocks shorts during panic (F&amp;G &lt; 20), longs during euphoria (&gt; 80). Wired into <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/">FC-PRO</a> + cross-aggregator. Mercury 2's #1 edge now applied system-wide.</td></tr>
+              <tr><td><strong>DSR Hard Gate</strong> (Bailey &amp; Lopez de Prado 2012)</td><td>Blocks systems with no statistical edge (p-value &gt; 0.05). Systems like Battleground A (0% WR) automatically excluded from FC-PRO picks.</td></tr>
+            </table>
+
+            <h4>3 ML Training Fixes</h4>
+            <table>
+              <tr><th>Fix</th><th>Impact on Systems</th></tr>
+              <tr><td><strong>StandardScaler Leakage</strong></td><td>4 Battleground training files fixed. Models now report honest accuracy instead of inflated metrics.</td></tr>
+              <tr><td><strong>Fractional Differentiation</strong> (d=0.4)</td><td>All ML systems (Mercury 2, Battleground A/C, ML Edge, Crypto Predictor) now use stationary price features instead of raw non-stationary prices. Better model generalization.</td></tr>
+              <tr><td><strong>Universe Swap</strong></td><td>Replaced stale symbols (LTC, BCH, DOT) with trending ones (NEAR, RENDER, TAO) across <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/">Alpha Engine</a>, Mercury 2, Battleground, and ML Edge — 16 config files.</td></tr>
+            </table>
+
+            <h4>Bonus: 20 Top Crypto Analyst Tracker</h4>
+            <p>New dashboard tracking picks from Willy Woo, Plan B, Arthur Hayes, Pentoshi, and 16 more top analysts. Scrapes TradingView every 4h, validates TP/SL every 15m. <strong>Manual monitoring phase</strong> — watching for quality picks before integrating into trading systems.</p>
+            <p><strong>Impacted pages:</strong>
+              <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/">Alpha Engine</a> ·
+              <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/">Cross-System Monitor</a> ·
+              <a href="https://findtorontoevents.ca/riseoftheclaw.html">KIMI Dashboard</a> ·
+              All ML Battleground scanners · Mercury 2 · Crypto ML Edge
+            </p>
+          </div>
+        </div>
+
     <!-- Feb 26, 2026 — Deep Dashboard Audit Round 2 + ML Gainer v1.4 + Strategy Research -->
         <div class="update-entry" style="--dot-color: #f59e0b;"
           data-tags="ml-gainer,regime-terminal,riseoftheclaw,dashboards,strategies,research" data-category="trading" data-types="fix,improvement,research">

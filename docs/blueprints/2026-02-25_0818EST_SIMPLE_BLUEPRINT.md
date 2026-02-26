@@ -479,4 +479,60 @@ Layer 5 - ON-CHAIN:    Funding extreme OR exchange netflow OR F&G < 25
 
 ---
 
-*End of Simple Blueprint — Feb 26, 2026 ~3:30 PM EST*
+## KIMI RESEARCH IMPLEMENTATION — Feb 26, 2026 ~5:00 PM EST
+
+### All 10 "Brilliant Ideas" from KIMI Research Compilation — IMPLEMENTED
+
+Source document: `KIMI_RESEARCH_COMPILATION_OPENROUTER_20260226_0319.MD` — distilled 20 proven strategies, 20 top analysts, and critical system gaps into actionable implementation targets.
+
+#### New Alpha Signals (4 strategies added to Alpha Engine)
+
+| # | Signal | Research Basis | Expected Impact | File |
+|---|--------|---------------|-----------------|------|
+| 1 | **Order Book Imbalance** | Cao et al. 2009 JFE, 82.68% accuracy | Alpha Engine picks better entry timing using real-time bid/ask pressure from Binance L2 book | `alpha_engine/market_microstructure_strategies.py` |
+| 2 | **Options 25-Delta Skew** | Bollen & Whaley 2004 JFE, 72% WR | Contrarian signal from Deribit options IV — fear = LONG, greed = SHORT | `alpha_engine/market_microstructure_strategies.py` |
+| 3 | **Coinbase Premium Index** | Kaiko Research 2023, 66% WR | Detects institutional flow (Coinbase vs Binance price spread) | `alpha_engine/market_microstructure_strategies.py` |
+| 4 | **Perpetual Basis** | Kraken Research 2023, 71% WR | Standalone futures premium/discount contrarian | `alpha_engine/basis_strategies.py` |
+
+**Alpha Engine total: 103+ strategies** (99 + 4 microstructure)
+
+#### Quality Gates (3 system-wide filters)
+
+| # | Gate | Impact | File |
+|---|------|--------|------|
+| 5 | **Meta-Labeler** (Lopez de Prado M2) | Filters 70-90% of bad trades. Heuristic mode (<50 trades), RandomForest ML mode (≥50 trades). **All 6 ML scanners now gated.** Battleground A should stop losing on every trade. | `ml_battleground/shared/meta_labeler.py` → wired into `system_a/b/c/d/e/scanner.py` + `live_predictor.py` |
+| 6 | **Regime-Strategy Router** | Blocks shorts during panic (F&G < 20) and longs during euphoria (F&G > 80). Uses EMA(20)/EMA(50) + ADX(14). **Mercury 2's #1 edge now applied system-wide.** FC-PRO and cross-aggregator will stop publishing doomed counter-trend picks. | `cross_aggregation/regime_router.py` → wired into `fc_crypto_pro.py` + `aggregator.py` |
+| 7 | **DSR Hard Gate** (Bailey & Lopez de Prado 2012) | Blocks systems with no statistical evidence of edge (Probabilistic Sharpe p-value > 0.05). Systems like Battleground A (0% WR) will be automatically excluded from FC-PRO picks. | `cross_aggregation/dsr_gate.py` → wired into `fc_crypto_pro.py` + all trainers |
+
+#### ML Training Fixes (3 data integrity improvements)
+
+| # | Fix | Impact | Files |
+|---|-----|--------|-------|
+| 8 | **StandardScaler Leakage** | 4 Battleground training files were fitting scaler on full data before split. Now per-fold only. Models will report honest (lower but real) accuracy instead of inflated metrics. | `system_a/train_filter.py`, `system_b/train_regime.py`, `system_c/train_model.py`, `bootstrap/run_bootstrap.py` |
+| 9 | **Fractional Differentiation** (d=0.4) | Lopez de Prado AFML Ch.5 — makes price series stationary while preserving 60% memory. All ML systems now have `close_ffd` feature. Models can learn from price dynamics instead of raw non-stationary prices. | `crypto_ml_edge/features/fracdiff.py` → wired into `engine.py`, `ml_filter.py`, `ta_ensemble.py`, `train_model.py`, `scanner.py`, `feature_engine.py` |
+| 10 | **Universe Swap** | Replaced stale low-volume symbols (LTC, BCH, DOT) with trending high-volume ones (NEAR, RENDER, TAO). Scanners now spend cycles on symbols with actual trading activity. | `alpha_engine/universe_manager.py` → 16 config files across 5 systems |
+
+#### Bonus: 20 Top Crypto Analyst Tracker
+
+| Component | Detail |
+|-----------|--------|
+| **Dashboard** | `social_prediction_tracker/analysts/index.html` — dark theme, category filters, leaderboard + active calls |
+| **Scraper** | `social_prediction_tracker/scrapers/analyst_scraper.py` — 20 analysts from KIMI research (Willy Woo, Plan B, Arthur Hayes, Pentoshi, etc.) |
+| **Workflow** | `.github/workflows/analyst-tracker.yml` — scrapes every 4h, validates every 15m |
+| **Status** | Requires manual monitoring for now until we see quality picks worth integrating into trading systems |
+| **Dashboard URL** | Deploying to GitHub Pages — will be at `https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/social_prediction_tracker/analysts/` |
+
+### Expected System Impact Summary
+
+| System | Before | After (Expected) | Why |
+|--------|--------|-------------------|-----|
+| **FC-PRO Picks** | Any system's picks published | Only statistically-proven systems pass DSR gate + regime filter | DSR + regime router |
+| **Battleground A** | 0% WR, 15 consecutive losses | Should stop generating doomed trades | Meta-labeler + regime gate |
+| **Battleground B/C** | ~17% WR | Honest accuracy from scaler fix + better features from fracdiff | Scaler fix + fracdiff |
+| **Alpha Engine** | 35% WR, scanning stale symbols | 4 new microstructure signals + trending symbols | OBI + options + basis + universe swap |
+| **All ML models** | Non-stationary inputs, inflated metrics | Stationary features, honest backtests | Fracdiff + scaler fix |
+| **Cross-Aggregator** | Published counter-trend picks during panic | Blocks shorts in panic, blocks longs in euphoria | Regime router |
+
+---
+
+*End of Simple Blueprint — Feb 26, 2026 ~5:00 PM EST*
