@@ -30,8 +30,8 @@ MAX_ALLOCATION_PER_PICK = 0.15   # Max 15% of capital in any single pick ($1,500
 MAX_TOTAL_EXPOSURE = 0.80        # Max 80% of capital deployed at once
 MAX_CORRELATED_EXPOSURE = 0.30   # Max 30% in same asset class (e.g. all crypto)
 
-MAX_OPEN_PICKS = 20
-MAX_PICKS_PER_STRATEGY = 3
+MAX_OPEN_PICKS = 30
+MAX_PICKS_PER_STRATEGY = 4
 MAX_PICKS_PER_SYMBOL = 2  # Prevent correlated bet amplification (e.g. 7x BTC longs)
 KELLY_CAP = 0.05  # Max 5% of capital per trade (Kelly capped)
 

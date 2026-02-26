@@ -85,7 +85,7 @@ def _now_date() -> str:
 # "unvalidated" mode so they can eventually graduate.
 # ---------------------------------------------------------------------------
 
-FORWARD_GATE_MIN_TRADES = 30
+FORWARD_GATE_MIN_TRADES = 15
 FORWARD_GATE_MIN_WR = 0.50
 
 

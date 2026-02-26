@@ -899,5 +899,58 @@ A backtestable TradingView strategy combining the top-performing signals from al
 
 ---
 
-*End of SUPER DETAILED Blueprint — Feb 26, 2026 01:15 AM EST*
+# APPENDIX C: SYSTEM-WIDE AUDIT & FIXES (Feb 26 2026 ~10:00 AM EST)
+
+## Full System Audit — Findings
+
+### Workflow Health: All Green, But Logic Issues
+All GitHub Actions workflows are running successfully. Zero failed runs for core systems (Mercury 2, Alpha Engine, KIMI, Cross-Aggregator). However, **6 logic/config issues** were causing systems to appear stale or underperform.
+
+### Critical Issues Found & Fixed
+
+| # | Issue | Root Cause | Fix | Files Changed |
+|---|-------|-----------|-----|---------------|
+| 1 | **Enhanced ML Crypto 100% failing** | `feature_engine.py` produces 65 features, models trained on 62. `live_predictor.py` passed `pair` (string) as `btc_df` (DataFrame). | Added `_align_features()` to trim/pad to model's expected count. Fixed `btc_df` parameter passing. | `ml_crypto_predictor/enhanced_models/live_predictor.py` |
+| 2 | **Alpha Engine at 20/20 max picks** — winning strategies (autocorrelation 83% WR) couldn't open new picks | `MAX_OPEN_PICKS = 20` full. `smart_money_fvg` (0% WR, 8 picks) hogging 3 slots. Auto-tuner needed 10 picks to disable. | Raised `MAX_OPEN_PICKS` 20→30. Raised `MAX_PICKS_PER_STRATEGY` 3→4. Lowered auto-tuner disable threshold 10→8 picks. | `alpha_engine/config.py`, `alpha_engine/auto_tuner.py` |
+| 3 | **Forward validator gate mismatch** | `scanner.py` uses 15 trades, `forward_validator.py` uses 30. Strategies marked "unvalidated" even after passing scanner. | Unified both to 15 trades. | `alpha_engine/forward_validator.py` |
+| 4 | **Cross-system consensus spamming Discord** | `discord_notify.py` had ZERO dedup — posted same GLD/IWM picks every 5 min (12× per hour). | Added 6-hour dedup with `discord_consensus_sent.json` state file. Auto-prunes entries >24h. | `cross_aggregation/discord_notify.py` |
+| 5 | **KIMI signal_tracker.py not in CI** | `signal_tracking.json` and `paper_portfolio.json` frozen since Feb 17 — tracker never invoked. | Added `signal_tracker.py` step to `deploy-riseoftheclaw.yml` after live scanner. | `.github/workflows/deploy-riseoftheclaw.yml` |
+| 6 | **Alpha dashboard missing status filter** | No way to filter active vs closed picks. | Added Status filter (Active/Closed/All) to picks filter bar with closed pick PnL display. | `alpha_engine/live_dashboard.html` |
+
+### Dashboard Staleness Audit Results
+
+**14 dashboard HTML files audited.** Key findings:
+
+| Dashboard | Data Freshness | Issues |
+|-----------|---------------|--------|
+| Mercury 2 (`mercury2/index.html`) | Fresh (30 min) | None |
+| Alpha Engine (`live_dashboard.html`) | Fresh (20 min) | None (filter added) |
+| KIMI (`riseoftheclaw.html`) | Stale data files | `riseoftheclaw/data/` last updated Feb 17 |
+| Antigravity ML Gainer | Stale fallback | Hardcoded Feb 22 data in JS fallback |
+| Unified Dashboard | Stale timestamps | Hardcoded `2026-02-18` display timestamps |
+| Regime Terminal | Stale (4 days) | `regime_state.json` not updated since Feb 22 |
+| Cross Aggregator Monitor | Fresh (1 min) | None |
+
+### Discord Audit (Feb 26, 3:29–9:19 AM EST)
+
+| System | Performance | Concerns |
+|--------|------------|----------|
+| **Mercury 2** | 71.4% WR (10W/4L), +23.13% | 3 consecutive losses (AAVE -3.10%, AVAX -2.53%, SHIB -2.73%). Extreme fear bounce fading. |
+| **Claws of Doom** | 100% WR (2W/0L), +12.80% | Only 2 closed — too small to judge |
+| **Claude Code Tracker** | 10 TP2 hits in a row | Best session across all systems (+10–24% each) |
+| **Crypto Gainer ML** | 0 active, 25% WR, -13.34% | Enhanced pipeline broken (65-feature crash) — no new picks |
+| **Cross Consensus** | Same 2 picks for 6+ hours | GLD/IWM spam fixed by dedup patch above |
+
+### Systems NOT Producing Picks (Investigation)
+
+| System | Why | Action Needed |
+|--------|-----|---------------|
+| Breakout Arena A | No signals detected | Monitor — may need parameter tuning |
+| ML Battleground A/B | Capitulation guard blocking + bounce detector closing shorts | Working as designed (F&G=11) |
+| Regime Terminal | Data not committing despite workflow success | Investigate git add/commit step |
+| Crypto Gainer ML (enhanced) | Feature count crash (65 vs 62) | Fixed above |
+
+---
+
+*End of SUPER DETAILED Blueprint — Feb 26, 2026 10:00 AM EST*
 *Repository: github.com/eltonaguiar/findtorontoevents_antigravity.ca*

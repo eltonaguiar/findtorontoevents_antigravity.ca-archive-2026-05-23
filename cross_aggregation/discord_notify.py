@@ -295,6 +295,42 @@ def _post(embeds: list):
         print(f"[Discord] Error: {e}")
 
 
+def _load_sent_keys() -> dict:
+    """Load dedup state: {pick_key: timestamp_iso}."""
+    sent_path = REPO_ROOT / "data" / "discord_consensus_sent.json"
+    if sent_path.exists():
+        try:
+            return json.loads(sent_path.read_text())
+        except (json.JSONDecodeError, ValueError):
+            return {}
+    return {}
+
+
+def _save_sent_keys(sent: dict):
+    """Save dedup state, pruning entries older than 24 hours."""
+    sent_path = REPO_ROOT / "data" / "discord_consensus_sent.json"
+    now = datetime.now(timezone.utc)
+    # Prune entries older than 24h to prevent unbounded growth
+    pruned = {}
+    for k, ts in sent.items():
+        try:
+            dt = datetime.fromisoformat(ts)
+            if (now - dt).total_seconds() < 86400:
+                pruned[k] = ts
+        except (ValueError, TypeError):
+            pass
+    sent_path.parent.mkdir(parents=True, exist_ok=True)
+    sent_path.write_text(json.dumps(pruned, indent=2))
+
+
+def _consensus_pick_key(pick: dict) -> str:
+    """Stable dedup key for a consensus pick."""
+    sym = pick.get("symbol", "")
+    direction = pick.get("direction", "")
+    entry = round(float(pick.get("entry", 0)), 4)
+    return f"{sym}__{direction}__{entry}"
+
+
 def main():
     """Run standalone: load aggregated picks and send to Discord."""
     agg_path = REPO_ROOT / "data" / "aggregated_picks.json"
@@ -304,6 +340,29 @@ def main():
 
     picks = json.loads(agg_path.read_text())
     fng = _fetch_fng()
+
+    # ── Dedup: only send picks we haven't sent in the last 6 hours ──
+    sent_keys = _load_sent_keys()
+    now = datetime.now(timezone.utc)
+    new_picks = []
+    for p in picks:
+        key = _consensus_pick_key(p)
+        if key in sent_keys:
+            try:
+                last_sent = datetime.fromisoformat(sent_keys[key])
+                hours_ago = (now - last_sent).total_seconds() / 3600
+                if hours_ago < 6:
+                    print(f"  [DEDUP] Skipping {key} — sent {hours_ago:.1f}h ago")
+                    continue
+            except (ValueError, TypeError):
+                pass
+        new_picks.append(p)
+        sent_keys[key] = now.isoformat()
+
+    if not new_picks:
+        print(f"[Discord] All {len(picks)} picks already sent within 6h — skipping")
+        _save_sent_keys(sent_keys)
+        return
 
     # Check for previous picks to detect reversals
     prev_path = REPO_ROOT / "data" / "aggregated_picks_prev.json"
@@ -323,9 +382,10 @@ def main():
     # Save current as previous for next run
     prev_path.write_text(json.dumps(picks, indent=2))
 
-    # Send consensus alert
-    send_consensus_alert(picks, fng, previous)
-    print(f"[Discord] Sent consensus alert: {len(picks)} picks, F&G={fng}")
+    # Send consensus alert (only new/refreshed picks)
+    send_consensus_alert(new_picks, fng, previous)
+    _save_sent_keys(sent_keys)
+    print(f"[Discord] Sent consensus alert: {len(new_picks)} new picks (skipped {len(picks) - len(new_picks)} dupes), F&G={fng}")
 
 
 if __name__ == "__main__":

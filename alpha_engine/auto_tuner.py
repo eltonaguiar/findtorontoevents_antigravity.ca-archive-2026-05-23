@@ -35,7 +35,9 @@ TUNING_CONFIG = {
     "min_picks_for_eval": 5,
     # Strategy gets flagged if win rate below this after min_picks
     "warn_win_rate": 0.40,
-    # Strategy gets disabled if win rate below this after 10+ picks
+    # Strategy gets disabled if win rate below this after 8+ picks
+    # Lowered from 10 to 8: smart_money_fvg (0% WR, 8 picks) was hogging
+    # 3/20 slots and blocking winning strategies from opening (Feb 26 2026)
     "disable_win_rate": 0.30,
     # Strategy gets disabled if Sharpe below this
     "disable_sharpe": -0.5,
@@ -133,10 +135,10 @@ def evaluate_strategies(db: SQLiteStore, state: dict) -> dict:
         max_dd = stats.get("max_drawdown", 0)
 
         # Check for DISABLE conditions
-        if closed >= 10 and win_rate < cfg["disable_win_rate"]:
+        if closed >= 8 and win_rate < cfg["disable_win_rate"]:
             actions[strategy_name] = {
                 "action": "DISABLE",
-                "reason": f"Win rate {win_rate*100:.1f}% < {cfg['disable_win_rate']*100}% threshold (10+ picks)",
+                "reason": f"Win rate {win_rate*100:.1f}% < {cfg['disable_win_rate']*100}% threshold (8+ picks)",
                 "stats": stats,
             }
         elif sharpe < cfg["disable_sharpe"]:

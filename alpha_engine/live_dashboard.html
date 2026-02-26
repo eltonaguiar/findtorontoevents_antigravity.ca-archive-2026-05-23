@@ -2684,7 +2684,7 @@ function toggleStrategyDetail(stratName, detailId, row) {
 }
 
 // ── FILTER STATE ──────────────────────────────────────────────────────────────
-const filterState = { category: 'all', direction: 'all', strategy: 'all' };
+const filterState = { category: 'all', direction: 'all', strategy: 'all', status: 'active' };
 
 // Map each strategy to which categories/directions it has picks in
 function getStrategyFilterMaps() {
@@ -2785,7 +2785,15 @@ function buildFilterBar() {
     ? `Showing all ${activePicks.length} picks`
     : `Showing ${filtered.length} of ${activePicks.length} picks`;
 
+  // Status pills (Active / Closed / All)
+  const statusItems = [
+    { val: 'active', label: 'Active', count: activePicks.length },
+    { val: 'closed', label: 'Closed', count: closedPicks.length },
+    { val: 'all', label: 'All', count: activePicks.length + closedPicks.length },
+  ];
+
   bar.innerHTML =
+    renderGroup('Status', 'status', statusItems) +
     renderGroup('Asset', 'category', catItems) +
     renderGroup('Direction', 'direction', dirItems) +
     renderGroup('Strategy', 'strategy', stratItems) +
@@ -2806,7 +2814,13 @@ function buildFilterBar() {
 }
 
 function getFilteredPicks() {
-  return activePicks.filter(p => {
+  // Choose base set based on status filter
+  let base;
+  if (filterState.status === 'active') base = activePicks;
+  else if (filterState.status === 'closed') base = closedPicks.map(p => ({...p, _closed: true}));
+  else base = [...activePicks, ...closedPicks.map(p => ({...p, _closed: true}))];
+
+  return base.filter(p => {
     if (filterState.category !== 'all' && p.category !== filterState.category) return false;
     if (filterState.direction !== 'all' && p.signal_type !== filterState.direction) return false;
     if (filterState.strategy !== 'all' && p.strategy !== filterState.strategy) return false;
@@ -3302,9 +3316,18 @@ function renderPicks() {
     // Reason
     const reason = p.reason || p.signal_reason || p.rationale || '';
 
-    // Unrealized PnL from active_picks
+    // PnL badge — unrealized for active, realized for closed
     let pnlBadge = '';
-    if (typeof p.unrealized_pnl_pct === 'number') {
+    if (p._closed) {
+      // Closed pick — show realized PnL and exit reason
+      const pnl = p.pnl_pct || p.realized_pnl_pct || 0;
+      const pct = (pnl * 100).toFixed(2);
+      const cls = pnl >= 0 ? 'pos' : 'neg';
+      const sign = pnl >= 0 ? '+' : '';
+      const exitR = p.exit_reason || p.close_reason || 'closed';
+      const exitBadge = exitR.includes('TP') || exitR.includes('WIN') ? '✅' : exitR.includes('SL') || exitR.includes('LOSS') ? '❌' : '⏹';
+      pnlBadge = `<span class="pick-pnl ${cls}">${exitBadge} ${sign}${pct}% <small style="opacity:.7">(${exitR})</small></span>`;
+    } else if (typeof p.unrealized_pnl_pct === 'number') {
       const pct = (p.unrealized_pnl_pct * 100).toFixed(3);
       const cls = p.unrealized_pnl_pct >= 0 ? 'pos' : 'neg';
       const sign = p.unrealized_pnl_pct >= 0 ? '+' : '';

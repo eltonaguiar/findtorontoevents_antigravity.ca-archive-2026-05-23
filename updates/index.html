@@ -583,6 +583,44 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 26, 2026 — System-Wide Audit & Silent Failure Fixes -->
+        <div class="update-entry" style="--dot-color: #ef4444;"
+          data-tags="audit,fix,alpha-engine,kimi,discord,ml,dashboard" data-category="infrastructure" data-types="fix,improvement">
+          <div class="update-date">Feb 26, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-fix">Critical Fix</span>
+            System-Wide Audit — 6 Silent Failures Fixed + 14 Dashboards Audited
+          </div>
+          <div class="update-body">
+            <h4>Problem: All Workflows Green, But Systems Stale</h4>
+            <p>Full audit revealed 6 logic/config issues hiding behind passing CI. No workflow failures — but filters, dedup bugs, and feature mismatches were silently blocking picks.</p>
+
+            <h4>Fixes Applied (6 changes, 8 files)</h4>
+            <table>
+              <tr><th>Fix</th><th>Impact</th></tr>
+              <tr><td><code>Enhanced ML Crypto</code> — feature alignment (65→62)</td><td>Scanner was 100% crashing since Feb 22. Fixed <code>live_predictor.py</code> to auto-align features to model expectations.</td></tr>
+              <tr><td><code>Alpha Engine</code> — slot starvation (20→30 max picks)</td><td>Winning strategies like <code>autocorrelation_exploiter</code> (83% WR) couldn't open picks — system was full. Also lowered auto-tuner disable threshold 10→8 so <code>smart_money_fvg</code> (0% WR) gets killed sooner.</td></tr>
+              <tr><td><code>Forward validator gate</code> unified (30→15)</td><td>Mismatch between scanner (15) and validator (30) caused strategies to show "unvalidated" even after passing scanner gate.</td></tr>
+              <tr><td><code>Discord consensus</code> — dedup added</td><td>Same GLD/IWM picks were spamming Discord every 5 min (12×/hour). Added 6-hour dedup with state file.</td></tr>
+              <tr><td><code>KIMI signal_tracker.py</code> added to CI</td><td>TP/SL validation was frozen since Feb 17 — tracker was never invoked in CI pipeline.</td></tr>
+              <tr><td><code>Alpha dashboard</code> — Status filter</td><td>Added Active/Closed/All filter toggle to picks section. Closed picks show realized PnL + exit reason.</td></tr>
+            </table>
+
+            <h4>Dashboard Audit (14 Files)</h4>
+            <p>Audited all dashboard HTML files for stale data, hardcoded fallbacks, and broken fetch URLs.</p>
+            <table>
+              <tr><th>Dashboard</th><th>Status</th></tr>
+              <tr><td>Mercury 2, Alpha Engine, Monitor</td><td style="color:#22c55e">Fresh (< 1 hour)</td></tr>
+              <tr><td>KIMI, Regime Terminal</td><td style="color:#f59e0b">Stale data files (4-9 days)</td></tr>
+              <tr><td>Antigravity ML Gainer</td><td style="color:#ef4444">Hardcoded Feb 22 fallback</td></tr>
+              <tr><td>Unified Dashboard</td><td style="color:#f59e0b">Hardcoded Feb 18 timestamps</td></tr>
+            </table>
+
+            <h4>Discord Pick Quality Audit (3:29-9:19 AM EST)</h4>
+            <p>Mercury 2 declined from 83.3% → 71.4% WR with 3 consecutive SL hits. Claude Code Tracker had best session (10 TP2 hits, +10-24% each). Crypto Gainer ML producing 0 picks (now fixed).</p>
+          </div>
+        </div>
+
     <!-- Feb 26, 2026 — Alpha Engine Wave 13 + FC-PRO Regime Gate -->
         <div class="update-entry" style="--dot-color: #22c55e;"
           data-tags="alpha-engine,trading,strategies,nextgen,fc-pro,regime-gate" data-category="trading" data-types="feature,improvement">
