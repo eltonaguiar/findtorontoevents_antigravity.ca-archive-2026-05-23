@@ -395,16 +395,27 @@ async def update_dashboard(ctx):
 async def fc_pro(ctx):
     """Show FC-CRYPTO PRO top actionable picks from all trading systems."""
     FC_PRO_FILE = BASE_DIR.parent / "data" / "fc_crypto_pro_picks.json"
+    FC_PRO_RAW_URL = "https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/data/fc_crypto_pro_picks.json"
 
-    if not FC_PRO_FILE.exists():
-        await ctx.reply("❌ No FC-PRO data yet. Waiting for first scan cycle.")
-        return
-
+    data = None
+    # Try fetching latest from GitHub first (always up to date)
     try:
-        with open(FC_PRO_FILE) as f:
-            data = json.load(f)
-    except Exception as e:
-        await ctx.reply(f"❌ Error reading FC-PRO data: {e}")
+        resp = requests.get(FC_PRO_RAW_URL, timeout=10)
+        if resp.status_code == 200:
+            data = resp.json()
+    except Exception:
+        pass
+
+    # Fallback to local file
+    if data is None and FC_PRO_FILE.exists():
+        try:
+            with open(FC_PRO_FILE) as f:
+                data = json.load(f)
+        except Exception:
+            pass
+
+    if data is None:
+        await ctx.reply("❌ No FC-PRO data yet. Waiting for first scan cycle.")
         return
 
     picks = data.get("picks", [])
