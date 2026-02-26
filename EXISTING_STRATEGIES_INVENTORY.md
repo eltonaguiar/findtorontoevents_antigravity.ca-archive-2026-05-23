@@ -128,9 +128,9 @@ These 5 coordinated systems work together. Don't recreate them.
 
 ---
 
-## 🚀 CRYPTO STRATEGIES (12 Total - Check Before Creating)
+## 🚀 CRYPTO STRATEGIES (13 Total - Check Before Creating)
 
-Located in: `alpha_engine/crypto_strategies.py`
+Located in: `alpha_engine/crypto_strategies.py` + `incubator/agents/web_ai/`
 
 | # | Strategy | Type | Logic | Duplicate Risk |
 |---|----------|------|-------|----------------|
@@ -146,6 +146,7 @@ Located in: `alpha_engine/crypto_strategies.py`
 | 10 | Hurst Mean Reversion | Statistical | Hurst <0.4 + lower BB | MEDIUM |
 | 11 | Entropy-Adaptive RSI | Adaptive | Shannon entropy thresholds | MEDIUM |
 | 12 | CoinGecko Trending + Volume | Momentum | Trending coins + volume | MEDIUM |
+| 13 | **ATRRegimeRSI** | Vol-Regime + Mean Rev | ATR regime gatekeeper + RSI <35 in low-vol only | MEDIUM |
 
 ---
 
