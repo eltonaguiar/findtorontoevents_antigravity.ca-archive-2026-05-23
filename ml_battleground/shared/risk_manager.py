@@ -1,11 +1,12 @@
 """
 Conservative risk management for ML Battleground.
-- 2% risk per trade
+- Vol-targeted risk per trade (was fixed 2%)
 - 10% max portfolio drawdown circuit breaker
 - Max 5 concurrent positions
 - Fractional Kelly (0.25x) sizing
 - Win-rate circuit breakers: cap/halt sizing on cold streaks
 - should_trade() gate: blocks new trades during deep drawdown
+- Regime-aware sizing: reduce in neutral, boost in extreme fear
 """
 import numpy as np
 
@@ -14,8 +15,32 @@ MAX_RISK_PER_TRADE = 0.02
 MAX_DRAWDOWN = 0.15        # widened from 10% to 15% — allow systems to learn through drawdowns
 MAX_CONCURRENT = 8         # raised from 5 to 8 — more concurrent picks = faster data collection
 KELLY_FRACTION = 0.25
-MIN_POSITION_SIZE = 0.005  # 0.5% minimum
+MIN_POSITION_SIZE = 0.003  # 0.3% minimum (was 0.5% — tighter floor for Sharpe)
 DRAWDOWN_HALT_PCT = 0.12   # raised from 8% to 12% — don't halt too early during learning phase
+TARGET_DAILY_VOL = 0.008   # 0.8% daily portfolio vol target
+
+
+def vol_targeted_risk(atr_pct: float, fng: int = 50) -> float:
+    """Volatility-targeted risk fraction. Returns 0.003 to 0.02.
+
+    Shrinks position when vol spikes, boosts in extreme fear (proven edge).
+    """
+    if atr_pct <= 0:
+        return MIN_POSITION_SIZE
+
+    vol_scalar = TARGET_DAILY_VOL / max(atr_pct, 0.001)
+    vol_scalar = max(0.5, min(vol_scalar, 2.0))
+
+    # Regime multiplier
+    if fng < 15:
+        regime_mult = 1.2   # extreme fear = dip-buy edge
+    elif fng > 60:
+        regime_mult = 0.6   # greed = reduce
+    else:
+        regime_mult = 1.0
+
+    risk = MAX_RISK_PER_TRADE * vol_scalar * regime_mult
+    return max(MIN_POSITION_SIZE, min(risk, MAX_RISK_PER_TRADE))
 
 
 def position_size(

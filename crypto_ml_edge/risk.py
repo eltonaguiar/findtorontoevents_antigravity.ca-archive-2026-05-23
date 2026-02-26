@@ -142,6 +142,12 @@ def compute_position_size(
     raw_fraction = kelly_edge * KELLY_FRACTION
     vol_adjusted_fraction = raw_fraction / (atr_pct + 1e-10)
 
+    # ── Step 3b: Regime multiplier (Sharpe upgrade Feb 26 2026) ─────────────
+    # Scale position by Fear & Greed regime. Our edge is strongest in
+    # extreme fear (F&G < 15). No proven edge in greed.
+    regime_mult = _regime_multiplier()
+    vol_adjusted_fraction *= regime_mult
+
     # ── Step 4: Hard cap at MAX_POSITION_PCT ────────────────────────────────
     capped = vol_adjusted_fraction > MAX_POSITION_PCT
     effective_fraction = min(vol_adjusted_fraction, MAX_POSITION_PCT)
@@ -330,6 +336,34 @@ def compute_portfolio_risk(
 
 
 # ─── Private helpers ──────────────────────────────────────────────────────────
+
+def _regime_multiplier() -> float:
+    """Fetch F&G and return a regime-based position multiplier.
+
+    Extreme fear (F&G < 15): 1.3x — our proven edge zone.
+    Fear (F&G 15-25): 1.1x — moderate boost.
+    Neutral (F&G 25-60): 1.0x — standard.
+    Greed (F&G > 60): 0.6x — no edge, reduce exposure.
+
+    Falls back to 1.0 if fetch fails (safe default).
+    """
+    try:
+        import requests
+        resp = requests.get(
+            "https://api.alternative.me/fng/?limit=1", timeout=5
+        )
+        fng = int(resp.json()["data"][0]["value"])
+    except Exception:
+        return 1.0
+
+    if fng < 15:
+        return 1.3
+    elif fng < 25:
+        return 1.1
+    elif fng > 60:
+        return 0.6
+    return 1.0
+
 
 def _zero_position() -> dict:
     """Return a zero-size position dict (used when confidence <= 0.5 or ATR=0)."""

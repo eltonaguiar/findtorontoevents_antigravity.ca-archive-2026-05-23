@@ -34,22 +34,35 @@ TUNING_CONFIG = {
     # Minimum closed picks before a strategy is evaluated
     "min_picks_for_eval": 5,
     # Strategy gets flagged if win rate below this after min_picks
-    "warn_win_rate": 0.40,
+    "warn_win_rate": 0.42,
     # Strategy gets disabled if win rate below this after 8+ picks
     # Lowered from 10 to 8: smart_money_fvg (0% WR, 8 picks) was hogging
     # 3/20 slots and blocking winning strategies from opening (Feb 26 2026)
-    "disable_win_rate": 0.30,
-    # Strategy gets disabled if Sharpe below this
-    "disable_sharpe": -0.5,
+    "disable_win_rate": 0.35,
+    # Strategy gets disabled if Sharpe below this (tightened: was -0.5)
+    # Per deep research: any negative Sharpe strategy is a portfolio drag
+    "disable_sharpe": 0.0,
+    # Strategy gets disabled if rolling 20-trade Sharpe below this
+    "disable_rolling_sharpe": 0.8,
     # Strategy gets disabled if max drawdown exceeds this
-    "disable_max_dd": -0.50,
+    "disable_max_dd": -0.30,
     # Strategy gets BOOSTED if win rate above this + Sharpe > 1
-    "boost_win_rate": 0.60,
+    "boost_win_rate": 0.55,
     "boost_sharpe": 1.0,
     # ML auto-train threshold
     "ml_train_threshold": 50,
     # ML re-train interval (re-train if last train was N+ picks ago)
     "ml_retrain_interval": 25,
+}
+
+# Strategies to HARD DISABLE immediately (confirmed net-negative by audit)
+# These drain capital and dilute edge — per Grok/KIMI/Comet deep research
+HARD_DISABLED_STRATEGIES = {
+    "double_top_bottom_detector",
+    "fourier_cycle_detector",
+    "m2_liquidity_lag",
+    "price_touch_recurrence",
+    "smart_money_fvg",
 }
 
 # Persistent state file
@@ -119,6 +132,15 @@ def evaluate_strategies(db: SQLiteStore, state: dict) -> dict:
     all_strategies.update(EQUITY_STRATEGIES.keys())
 
     for strategy_name in all_strategies:
+        # Hard-disabled strategies: immediate kill, no evaluation needed
+        if strategy_name in HARD_DISABLED_STRATEGIES:
+            actions[strategy_name] = {
+                "action": "DISABLE",
+                "reason": f"HARD DISABLED (confirmed net-negative by audit)",
+                "stats": {},
+            }
+            continue
+
         stats = db.compute_strategy_stats(strategy_name)
         closed = stats.get("closed_picks", 0)
 
@@ -334,7 +356,10 @@ def generate_report(actions: dict, state: dict, db: SQLiteStore) -> str:
 def get_disabled_strategies() -> set[str]:
     """Get set of currently disabled strategy names (for scanner to skip)."""
     state = load_tuner_state()
-    return set(state.get("disabled_strategies", {}).keys())
+    disabled = set(state.get("disabled_strategies", {}).keys())
+    # Always include hard-disabled strategies
+    disabled.update(HARD_DISABLED_STRATEGIES)
+    return disabled
 
 
 def get_boost_factors() -> dict[str, float]:
