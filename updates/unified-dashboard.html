@@ -616,7 +616,7 @@
     <header class="header">
         <h1>Unified Forward Test Dashboard</h1>
         <div class="subtitle">Real-Time Performance Across All Systems</div>
-        <div class="timestamp">Last Updated: <span id="timestamp">2026-02-18 02:31 UTC</span></div>
+        <div class="timestamp">Last Updated: <span id="timestamp">Loading...</span></div>
     </header>
 
     <div class="status-banner">
@@ -2077,7 +2077,7 @@
     <footer class="footer">
         <p>Unified Forward Test Dashboard | 16 Systems | Updated Feb 2026</p>
         <p style="margin-top: 10px; font-size: 11px;">
-            Auto-refreshes every 5 minutes | Last scan: <span id="footer-timestamp">2026-02-18 02:31 UTC</span>
+            Auto-refreshes every 5 minutes | Last scan: <span id="footer-timestamp">Loading...</span>
         </p>
         <p style="margin-top: 5px; font-size: 11px; color: #334;">
             Competing with Renaissance & Citadel by trading the crumbs they ignore
@@ -2386,6 +2386,13 @@
 
                 console.log('Loaded:', allPicks.length, 'Alpha picks +', fwdPicks.length, 'stock picks +', mlTotalPicks, 'ML gainer picks');
                 console.log('  ML Systems: Claude=' + mlClaude.total + ' Cursor=' + mlCursor.total + ' Antigravity=' + mlAntigrav.total);
+
+                // Update timestamps dynamically
+                var now = new Date().toISOString().replace('T', ' ').substring(0, 19) + ' UTC';
+                var tsEl = document.getElementById('timestamp');
+                if (tsEl) tsEl.textContent = now;
+                var ftEl = document.getElementById('footer-timestamp');
+                if (ftEl) ftEl.textContent = now;
             } catch (e) {
                 console.error('Dashboard load error:', e);
             }

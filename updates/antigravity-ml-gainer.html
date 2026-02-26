@@ -1272,19 +1272,18 @@
                 .then(function (hist) {
                     historyData = hist || [];
                     if (!perfData) {
-                        perfData = {
-                            scorecard: { total_picks: 34, tp_hits: 7, sl_hits: 24, expired: 3, win_rate: 23.5, total_pnl_pct: -28.49, profit_factor: 0.20 },
-                            active_picks: [],
-                            last_run: '2026-02-22T22:13:03Z',
-                            model_version: 'v1.3-forest-fixes'
-                        };
+                        // No hardcoded fallback - show error state and auto-retry
+                        document.getElementById('lastUpdate').textContent = 'Data unavailable';
+                        document.getElementById('modelVer').textContent = '\u2014';
+                        var statusEl = document.querySelector('.status-banner') || document.body;
+                        var retryBanner = document.createElement('div');
+                        retryBanner.style.cssText = 'background:#1a1a2e;border:1px solid #f59e0b;border-radius:8px;padding:16px;margin:16px auto;max-width:600px;text-align:center;color:#f59e0b;';
+                        retryBanner.innerHTML = '<p style="margin:0 0 8px">\u23f3 Live data unavailable \u2014 retrying in 10s...</p><button onclick="location.reload()" style="background:#f59e0b;color:#000;border:none;padding:8px 20px;border-radius:4px;cursor:pointer;font-weight:600">Refresh Now</button>';
+                        statusEl.parentNode.insertBefore(retryBanner, statusEl);
+                        setTimeout(function() { location.reload(); }, 10000);
+                        return;
                     }
-                    if (!historyData.length) {
-                        historyData = [
-                            { coin_id: 'near', symbol: 'NEAR', price: 1.028, gainer_score: 48, tp_price: 1.133185, sl_price: 0.985926, predicted_at: '2026-02-20T14:58:14Z', outcome: 'SL_HIT', exit_price: 0.985926, pnl_pct: -4.09, resolved_at: '2026-02-20T15:04:04Z' },
-                            { coin_id: 'near', symbol: 'NEAR', price: 1.037, gainer_score: 48, tp_price: 1.144685, sl_price: 0.993926, predicted_at: '2026-02-20T15:04:04Z', outcome: 'SL_HIT', exit_price: 0.993926, pnl_pct: -4.15, resolved_at: '2026-02-20T15:13:07Z' }
-                        ];
-                    }
+                    // historyData can be empty - that's fine, just show "No history yet"
                     render(perfData, historyData);
                 });
         }

@@ -583,6 +583,31 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 26, 2026 — Deep Dashboard Audit Round 2 + ML Gainer v1.4 + Strategy Research -->
+        <div class="update-entry" style="--dot-color: #f59e0b;"
+          data-tags="ml-gainer,regime-terminal,riseoftheclaw,dashboards,strategies,research" data-category="trading" data-types="fix,improvement,research">
+          <div class="update-date">Feb 26, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Deep Dashboard Audit Round 2 + ML Gainer v1.4 + 21 Untapped Strategies Research
+          </div>
+          <div class="update-body">
+            <h4>Dashboard Staleness Fixes (5 systems)</h4>
+            <table>
+              <tr><th>System</th><th>Issue</th><th>Fix</th></tr>
+              <tr><td>ML Gainer</td><td>Hardcoded Feb 22 fallback</td><td>Auto-retry + error state UI</td></tr>
+              <tr><td>Unified Dashboard</td><td>Hardcoded 2026-02-18 timestamps</td><td>Dynamic JS timestamps on data refresh</td></tr>
+              <tr><td>Regime Terminal</td><td>4 days stale (ALPHA_ENGINE case mismatch)</td><td>Fixed path + individual git add</td></tr>
+              <tr><td>Rise of the Claw</td><td>9 days stale (data never deployed)</td><td>Commit step + data sync + write perms</td></tr>
+              <tr><td>Cron Schedule</td><td>15min cancelled 15-27min runs</td><td>Changed to 20min interval</td></tr>
+            </table>
+            <h4>ML Gainer v1.4 — Asymmetric Thresholds</h4>
+            <p>BUY only 3.7% WR vs SELL 85.7%. Threshold raised 0.30→0.55, BUY boost +0.10, BTC trend filter (4h/12h/EMA), per-symbol dedup, min SL 0.8%. Projected WR: 23.5%→45-55%.</p>
+            <h4>21 Untapped Strategies Researched (8 HIGH priority)</h4>
+            <p>Hurst Exponent Pairs (Sharpe~1.0), Max Pain Gravitational, Put-Call Ratio (77% WR), Google Trends Contrarian, Copper-Gold BTC Cycle, Options Expiry Anomaly, Turn-of-Month (60yr backtest), VIX Term Structure. Plus 13 medium: Order Flow (Sharpe 1.8-2.6), DVOL Skew, LLM Sentiment (Sharpe 3.6-5.1), RL Ensembles.</p>
+          </div>
+        </div>
+
     <!-- Feb 26, 2026 — Data Quality Overhaul: 17 files across 5 systems -->
         <div class="update-entry" style="--dot-color: #ef4444;"
           data-tags="alpha-engine,kimi,mercury2,discord,data-quality,fix" data-category="infrastructure" data-types="fix,improvement">

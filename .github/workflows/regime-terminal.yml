@@ -55,8 +55,11 @@ jobs:
         run: |
           git config user.name "Regime Terminal Bot"
           git config user.email "regime-bot@findtorontoevents.ca"
-          git add regime_terminal/data/regime_state.json regime_terminal/data/active_signals.json STOCKS/competition/.regime_cache.json alpha_engine/data/hmm_regime.json || true
-          if git diff --cached --quiet; then
+          git add regime_terminal/data/regime_state.json || echo "No regime_state.json changes"
+          git add regime_terminal/data/active_signals.json || echo "No active_signals.json changes"
+          git add STOCKS/competition/.regime_cache.json || echo "No regime_cache.json changes"
+          git add alpha_engine/data/hmm_regime.json || echo "No hmm_regime.json changes"
+          if git diff --staged --quiet; then
             echo "No changes to commit"
           else
             git commit -m "Regime Terminal scan: $(date -u '+%Y-%m-%d %H:%M UTC')"
@@ -67,7 +70,10 @@ jobs:
               git fetch origin main
               git reset --soft origin/main
               git checkout HEAD -- regime_terminal/data/ || true
-              git add regime_terminal/data/regime_state.json regime_terminal/data/active_signals.json STOCKS/competition/.regime_cache.json alpha_engine/data/hmm_regime.json || true
-              git diff --cached --quiet || git commit -m "Regime Terminal scan: $(date -u '+%Y-%m-%d %H:%M UTC')"
+              git add regime_terminal/data/regime_state.json || echo "No regime_state.json changes"
+              git add regime_terminal/data/active_signals.json || echo "No active_signals.json changes"
+              git add STOCKS/competition/.regime_cache.json || echo "No regime_cache.json changes"
+              git add alpha_engine/data/hmm_regime.json || echo "No hmm_regime.json changes"
+              git diff --staged --quiet || git commit -m "Regime Terminal scan: $(date -u '+%Y-%m-%d %H:%M UTC')"
             done
           fi

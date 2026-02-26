@@ -19,7 +19,7 @@ from pathlib import Path
 # Paths
 REGIME_STATE = Path(__file__).parent / "data" / "regime_state.json"
 KIMI_CACHE = Path(__file__).parent.parent / "STOCKS" / "competition" / ".regime_cache.json"
-ALPHA_REGIME = Path(__file__).parent.parent / "ALPHA_ENGINE" / "data" / "hmm_regime.json"
+ALPHA_REGIME = Path(__file__).parent.parent / "alpha_engine" / "data" / "hmm_regime.json"
 
 # 7-state → 3-state mapping for KIMI
 REGIME_TO_KIMI = {
