@@ -63,6 +63,15 @@
   .p0-box h3 { color: var(--red); font-size: 12px; margin-bottom: 6px; }
   .p0-stat { display: flex; justify-content: space-between; padding: 3px 0; font-size: 12px; }
   .auto-refresh { font-size: 10px; color: var(--muted); margin-left: 12px; }
+  .filter-bar { display: flex; gap: 8px; padding: 0 24px 12px; flex-wrap: wrap; align-items: center; }
+  .filter-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 600; margin-right: 4px; }
+  .filter-btn { padding: 5px 14px; border-radius: 6px; font-size: 12px; font-weight: 600; border: 1px solid var(--border); background: var(--card); color: var(--muted); cursor: pointer; transition: all .2s; font-family: inherit; }
+  .filter-btn:hover { border-color: var(--accent); color: var(--text); }
+  .filter-btn.active { background: rgba(139,92,246,0.15); border-color: var(--accent); color: var(--accent); }
+  .dir-stats-bar { display: flex; gap: 16px; padding: 0 24px 16px; flex-wrap: wrap; }
+  .dir-stat-pill { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; font-size: 12px; }
+  .dir-stat-pill .pill-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; font-weight: 700; margin-bottom: 2px; }
+  .dir-stat-pill .pill-vals { display: flex; gap: 10px; font-weight: 700; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -90,8 +99,16 @@
   <div class="metric"><div class="label">Avg P&L</div><div class="value" id="avg-pnl">--</div><div class="detail" id="pnl-detail"></div></div>
 </div>
 
+<div class="filter-bar">
+  <span class="filter-label">Direction:</span>
+  <button class="filter-btn active" onclick="setDirFilter('ALL')">All</button>
+  <button class="filter-btn" onclick="setDirFilter('LONG')">LONG</button>
+  <button class="filter-btn" onclick="setDirFilter('SHORT')">SHORT</button>
+</div>
+<div class="dir-stats-bar" id="dir-stats-bar"></div>
+
 <div class="section">
-  <div class="section-title">Consensus Picks (>=3 Systems Agree)</div>
+  <div class="section-title">Consensus Picks (>=3 Systems Agree) <span id="consensus-filter-count" style="font-size:12px;color:var(--muted);font-weight:normal"></span></div>
   <table>
     <thead><tr><th>Symbol</th><th>Direction</th><th>Confidence</th><th>Entry</th><th>Live</th><th>P&L</th><th>TP</th><th>SL</th><th>Status</th><th>Systems</th></tr></thead>
     <tbody id="consensus-body"><tr><td colspan="10" class="loading">Loading consensus picks...</td></tr></tbody>
@@ -99,7 +116,7 @@
 </div>
 
 <div class="section">
-  <div class="section-title">All Active Picks by System</div>
+  <div class="section-title">All Active Picks by System <span id="all-filter-count" style="font-size:12px;color:var(--muted);font-weight:normal"></span></div>
   <table>
     <thead><tr><th>System</th><th>Symbol</th><th>Dir</th><th>Conf</th><th>Entry</th><th>Live</th><th>P&L</th><th>TP</th><th>SL</th><th>Status</th></tr></thead>
     <tbody id="all-picks-body"><tr><td colspan="10" class="loading">Loading all system picks...</td></tr></tbody>
@@ -162,6 +179,43 @@ const SYSTEMS = {
 let prices = {};
 let fng = null;
 let countdown = 60;
+let _dirFilter = 'ALL';
+let _lastConsensus = [];
+let _lastAllPicks = [];
+let _lastSystemStats = {};
+
+function setDirFilter(dir) {
+  _dirFilter = dir;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  renderConsensus(_lastConsensus);
+  renderAllPicks(_lastAllPicks);
+  renderDirStatsBar(_lastAllPicks);
+}
+
+function renderDirStatsBar(allPicks) {
+  const bar = document.getElementById('dir-stats-bar');
+  const dirs = ['LONG', 'SHORT'];
+  bar.innerHTML = dirs.map(d => {
+    const picks = allPicks.filter(p => p.dir === d);
+    if (!picks.length) return '';
+    const withPnl = picks.filter(p => p.pnl !== null);
+    const avgPnl = withPnl.length ? (withPnl.reduce((s, p) => s + p.pnl, 0) / withPnl.length) : 0;
+    const tpHits = picks.filter(p => p.status === 'HIT TP').length;
+    const slHits = picks.filter(p => p.status === 'HIT SL').length;
+    const dirColor = d === 'LONG' ? 'var(--green)' : 'var(--red)';
+    const pnlColor = avgPnl >= 0 ? 'var(--green)' : 'var(--red)';
+    return `<div class="dir-stat-pill">
+      <div class="pill-label" style="color:${dirColor}">${d}</div>
+      <div class="pill-vals">
+        <span>${picks.length} picks</span>
+        <span style="color:${pnlColor}">${avgPnl >= 0 ? '+' : ''}${avgPnl.toFixed(2)}% avg</span>
+        <span style="color:var(--green)">${tpHits} TP</span>
+        <span style="color:var(--red)">${slHits} SL</span>
+      </div>
+    </div>`;
+  }).filter(Boolean).join('');
+}
 
 function normSym(s) {
   s = s.trim().toUpperCase().replace(/-/g, '');
@@ -293,11 +347,14 @@ async function loadConsensus() {
 }
 
 function renderConsensus(consensus) {
+  _lastConsensus = consensus;
   const tbody = document.getElementById('consensus-body');
-  if (!consensus.length) { tbody.innerHTML = '<tr><td colspan="10" class="loading">No consensus picks</td></tr>'; return; }
+  const filtered = _dirFilter === 'ALL' ? consensus : consensus.filter(p => (p.direction || '').toUpperCase() === _dirFilter);
+  document.getElementById('consensus-filter-count').textContent = _dirFilter !== 'ALL' ? `(${filtered.length}/${consensus.length} ${_dirFilter})` : '';
+  if (!filtered.length) { tbody.innerHTML = `<tr><td colspan="10" class="loading">No ${_dirFilter !== 'ALL' ? _dirFilter + ' ' : ''}consensus picks</td></tr>`; return; }
 
   let tpHits = 0, slHits = 0;
-  tbody.innerHTML = consensus.map(p => {
+  tbody.innerHTML = filtered.map(p => {
     const sym = normSym(p.symbol);
     const live = prices[sym] || 0;
     const pnl = live && p.entry ? computePnl(p.entry, live, p.direction) : null;
@@ -332,13 +389,16 @@ function renderConsensus(consensus) {
 }
 
 function renderAllPicks(allPicks) {
+  _lastAllPicks = allPicks;
   const tbody = document.getElementById('all-picks-body');
   allPicks.sort((a, b) => a.system.localeCompare(b.system) || (b.pnl || 0) - (a.pnl || 0));
+  const filtered = _dirFilter === 'ALL' ? allPicks : allPicks.filter(p => p.dir === _dirFilter);
+  document.getElementById('all-filter-count').textContent = _dirFilter !== 'ALL' ? `(${filtered.length}/${allPicks.length} ${_dirFilter})` : '';
 
   let tpTotal = 0, slTotal = 0, pnlSum = 0, pnlCount = 0;
   let shortsBlocked = 0, shortsLoss = 0;
 
-  tbody.innerHTML = allPicks.map(p => {
+  tbody.innerHTML = filtered.map(p => {
     if (p.status === 'HIT TP') tpTotal++;
     if (p.status === 'HIT SL') slTotal++;
     if (p.pnl !== null) { pnlSum += p.pnl; pnlCount++; }
@@ -410,9 +470,11 @@ async function refreshAll() {
 
   const [consensus, { allPicks, systemStats }] = await Promise.all([loadConsensus(), loadAllPicks()]);
 
+  _lastSystemStats = systemStats;
   renderConsensus(consensus);
   renderAllPicks(allPicks);
   renderSystemStatus(systemStats);
+  renderDirStatsBar(allPicks);
 }
 
 // Auto-refresh countdown

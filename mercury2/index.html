@@ -43,6 +43,16 @@
   .loading { color: var(--muted); text-align: center; padding: 40px; }
   .legend { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 20px; font-size: 11px; color: var(--muted); }
   .legend strong { color: var(--text); }
+  .filter-bar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+  .filter-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 600; margin-right: 4px; }
+  .filter-btn { padding: 5px 14px; border-radius: 6px; font-size: 12px; font-weight: 600; border: 1px solid var(--border); background: var(--card); color: var(--muted); cursor: pointer; transition: all .2s; font-family: inherit; }
+  .filter-btn:hover { border-color: var(--accent); color: var(--text); }
+  .filter-btn.active { background: rgba(0,255,136,0.1); border-color: var(--accent); color: var(--accent); }
+  .dir-stats { display: flex; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+  .dir-stat-box { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 16px; font-size: 12px; min-width: 180px; }
+  .dir-stat-box .dir-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; font-weight: 700; }
+  .dir-stat-box .dir-values { display: flex; gap: 12px; }
+  .dir-stat-box .dir-val { font-size: 14px; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -76,8 +86,19 @@
   <div class="stat"><div class="stat-label">Last Scan</div><div class="stat-value" id="s-scan" style="font-size:12px">—</div></div>
 </div>
 
+<!-- Direction Performance Breakdown -->
+<div class="dir-stats" id="dir-stats"></div>
+
+<!-- Direction Filter -->
+<div class="filter-bar">
+  <span class="filter-label">Direction:</span>
+  <button class="filter-btn active" onclick="setDirFilter('ALL')">All</button>
+  <button class="filter-btn" onclick="setDirFilter('LONG')">LONG</button>
+  <button class="filter-btn" onclick="setDirFilter('SHORT')">SHORT</button>
+</div>
+
 <div class="section">
-  <div class="section-title">Active Picks</div>
+  <div class="section-title">Active Picks <span id="active-count" style="font-size:12px;color:var(--muted);font-weight:normal"></span></div>
   <table id="active-table">
     <thead><tr>
       <th>Symbol</th><th>Direction</th><th>Entry</th><th>TP1</th><th>TP2</th><th>SL</th>
@@ -97,7 +118,7 @@
 </div>
 
 <div class="section">
-  <div class="section-title">Closed Picks (Recent)</div>
+  <div class="section-title">Closed Picks (Recent) <span id="closed-count" style="font-size:12px;color:var(--muted);font-weight:normal"></span></div>
   <table id="closed-table">
     <thead><tr>
       <th>Symbol</th><th>Direction</th><th>Entry</th><th>Exit</th>
@@ -117,6 +138,8 @@
 
 <script>
 const BASE = "https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/mercury2/data";
+
+let _active = [], _closed = [], _dirFilter = 'ALL';
 
 async function fetchJSON(file) {
   try {
@@ -138,31 +161,55 @@ function fmtTime(ts) {
   return d.toLocaleString("en-US", {month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:true,timeZone:"America/New_York"}) + " EST";
 }
 
-async function load() {
-  const [summary, active, closed, gainers] = await Promise.all([
-    fetchJSON("scan_summary.json"),
-    fetchJSON("active_picks.json"),
-    fetchJSON("closed_picks.json"),
-    fetchJSON("top_gainers.json"),
-  ]);
+function getDir(p) { return (p.direction || 'LONG').toUpperCase(); }
 
-  // Stats
-  if (summary) {
-    document.getElementById("s-active").textContent = summary.active_picks ?? 0;
-    document.getElementById("s-wr").textContent = (summary.win_rate ?? 0) + "%";
-    const pnl = summary.total_pnl_pct ?? 0;
-    const pnlEl = document.getElementById("s-pnl");
-    pnlEl.textContent = (pnl >= 0 ? "+" : "") + pnl.toFixed(2) + "%";
-    pnlEl.className = "stat-value " + (pnl >= 0 ? "green" : "red");
-    document.getElementById("s-closed").textContent = summary.closed_picks ?? 0;
-    document.getElementById("s-fng").textContent = summary.fear_greed ?? "—";
-    document.getElementById("s-scan").textContent = fmtTime(summary.timestamp);
-  }
+function setDirFilter(dir) {
+  _dirFilter = dir;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  renderActive();
+  renderClosed();
+  renderDirStats();
+}
 
-  // Active picks
+function renderDirStats() {
+  const box = document.getElementById('dir-stats');
+  if (!_closed.length) { box.innerHTML = ''; return; }
+
+  const dirs = ['LONG', 'SHORT'];
+  const html = dirs.map(d => {
+    const picks = _closed.filter(p => getDir(p) === d);
+    if (!picks.length) return '';
+    const wins = picks.filter(p => p.status === 'WIN').length;
+    const wr = (wins / picks.length * 100).toFixed(1);
+    const pnl = picks.reduce((s, p) => s + (p.realized_pnl_pct || 0), 0).toFixed(2);
+    const avgWin = picks.filter(p => p.status === 'WIN').reduce((s, p) => s + (p.realized_pnl_pct || 0), 0);
+    const avgLoss = picks.filter(p => p.status !== 'WIN').reduce((s, p) => s + (p.realized_pnl_pct || 0), 0);
+    const wrColor = parseFloat(wr) >= 50 ? 'var(--green)' : 'var(--red)';
+    const pnlColor = parseFloat(pnl) >= 0 ? 'var(--green)' : 'var(--red)';
+    const dirColor = d === 'LONG' ? 'var(--green)' : 'var(--red)';
+
+    return `<div class="dir-stat-box">
+      <div class="dir-label" style="color:${dirColor}">${d} Performance</div>
+      <div class="dir-values">
+        <div><div style="color:var(--muted);font-size:10px">Trades</div><div class="dir-val">${picks.length}</div></div>
+        <div><div style="color:var(--muted);font-size:10px">Win Rate</div><div class="dir-val" style="color:${wrColor}">${wr}%</div></div>
+        <div><div style="color:var(--muted);font-size:10px">Total P&L</div><div class="dir-val" style="color:${pnlColor}">${pnl >= 0 ? '+' : ''}${pnl}%</div></div>
+        <div><div style="color:var(--muted);font-size:10px">W/L Sum</div><div class="dir-val"><span class="pnl-pos">+${avgWin.toFixed(1)}</span> / <span class="pnl-neg">${avgLoss.toFixed(1)}</span></div></div>
+      </div>
+    </div>`;
+  }).filter(Boolean).join('');
+
+  box.innerHTML = html || '<div style="color:var(--muted);font-size:12px">No closed trades yet</div>';
+}
+
+function renderActive() {
   const abody = document.getElementById("active-body");
-  if (active && active.length > 0) {
-    abody.innerHTML = active.map(p => {
+  const filtered = _dirFilter === 'ALL' ? _active : _active.filter(p => getDir(p) === _dirFilter);
+  document.getElementById('active-count').textContent = _dirFilter !== 'ALL' ? `(${filtered.length}/${_active.length} shown)` : '';
+
+  if (filtered.length > 0) {
+    abody.innerHTML = filtered.map(p => {
       const remaining = p.remaining_size_pct != null ? Math.round(p.remaining_size_pct * 100) + '%' : '100%';
       const tp2 = p.take_profit_2 ? fmt(p.take_profit_2) : '—';
       const posClass = (p.remaining_size_pct != null && p.remaining_size_pct < 1.0) ? ' style="color:var(--orange)"' : '';
@@ -182,13 +229,66 @@ async function load() {
     </tr>`;
     }).join("");
   } else {
-    abody.innerHTML = '<tr><td colspan="12" class="loading">No active picks</td></tr>';
+    abody.innerHTML = `<tr><td colspan="12" class="loading">No ${_dirFilter !== 'ALL' ? _dirFilter + ' ' : ''}active picks</td></tr>`;
   }
+}
+
+function renderClosed() {
+  const cbody = document.getElementById("closed-body");
+  const allClosed = _closed.slice(-30).reverse();
+  const filtered = _dirFilter === 'ALL' ? allClosed : allClosed.filter(p => getDir(p) === _dirFilter);
+  document.getElementById('closed-count').textContent = _dirFilter !== 'ALL' ? `(${filtered.length} ${_dirFilter} shown)` : '';
+
+  if (filtered.length > 0) {
+    cbody.innerHTML = filtered.map(p => `<tr>
+      <td><strong>${p.symbol}</strong></td>
+      <td><span class="tag-${(p.direction||'LONG').toLowerCase()}">${p.direction||'LONG'}</span></td>
+      <td>${fmt(p.entry_price)}</td>
+      <td>${fmt(p.exit_price)}</td>
+      <td><span class="tag-${(p.status||'').toLowerCase()}">${p.status||'—'}</span></td>
+      <td>${fmtPct(p.realized_pnl_pct)}</td>
+      <td style="font-size:11px">${fmtTime(p.timestamp || p.entry_time)}</td>
+      <td style="font-size:11px">${fmtTime(p.exit_time)}</td>
+      <td class="reason">${p.exit_reason || '—'}</td>
+    </tr>`).join("");
+  } else {
+    cbody.innerHTML = `<tr><td colspan="9" class="loading">No ${_dirFilter !== 'ALL' ? _dirFilter + ' ' : ''}closed picks</td></tr>`;
+  }
+}
+
+async function load() {
+  const [summary, active, closed, gainers] = await Promise.all([
+    fetchJSON("scan_summary.json"),
+    fetchJSON("active_picks.json"),
+    fetchJSON("closed_picks.json"),
+    fetchJSON("top_gainers.json"),
+  ]);
+
+  _active = active || [];
+  _closed = closed || [];
+
+  // Stats
+  if (summary) {
+    document.getElementById("s-active").textContent = summary.active_picks ?? 0;
+    document.getElementById("s-wr").textContent = (summary.win_rate ?? 0) + "%";
+    const pnl = summary.total_pnl_pct ?? 0;
+    const pnlEl = document.getElementById("s-pnl");
+    pnlEl.textContent = (pnl >= 0 ? "+" : "") + pnl.toFixed(2) + "%";
+    pnlEl.className = "stat-value " + (pnl >= 0 ? "green" : "red");
+    document.getElementById("s-closed").textContent = summary.closed_picks ?? 0;
+    document.getElementById("s-fng").textContent = summary.fear_greed ?? "—";
+    document.getElementById("s-scan").textContent = fmtTime(summary.timestamp);
+  }
+
+  // Render direction stats
+  renderDirStats();
+
+  // Active picks
+  renderActive();
 
   // Top gainers
   const gc = document.getElementById("gainers-container");
   if (gainers && gainers.length > 0) {
-    // Show when predictions were generated
     const gTs = document.getElementById("gainers-timestamp");
     if (summary && summary.timestamp) {
       gTs.textContent = "Predictions generated: " + fmtTime(summary.timestamp) + " — valid for ~24h from that time";
@@ -210,24 +310,8 @@ async function load() {
     gc.innerHTML = '<div class="loading">No predictions yet</div>';
   }
 
-  // Closed picks (last 20)
-  const cbody = document.getElementById("closed-body");
-  if (closed && closed.length > 0) {
-    const recent = closed.slice(-20).reverse();
-    cbody.innerHTML = recent.map(p => `<tr>
-      <td><strong>${p.symbol}</strong></td>
-      <td><span class="tag-${(p.direction||'LONG').toLowerCase()}">${p.direction||'LONG'}</span></td>
-      <td>${fmt(p.entry_price)}</td>
-      <td>${fmt(p.exit_price)}</td>
-      <td><span class="tag-${(p.status||'').toLowerCase()}">${p.status||'—'}</span></td>
-      <td>${fmtPct(p.realized_pnl_pct)}</td>
-      <td style="font-size:11px">${fmtTime(p.timestamp || p.entry_time)}</td>
-      <td style="font-size:11px">${fmtTime(p.exit_time)}</td>
-      <td class="reason">${p.exit_reason || '—'}</td>
-    </tr>`).join("");
-  } else {
-    cbody.innerHTML = '<tr><td colspan="9" class="loading">No closed picks yet</td></tr>';
-  }
+  // Closed picks
+  renderClosed();
 }
 
 load();

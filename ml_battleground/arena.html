@@ -79,6 +79,8 @@ canvas{width:100%!important;height:300px!important;display:block}
   .strat-card-meta{font-size:11px;color:#64748b;margin-top:4px}
   .strat-card-system{position:absolute;top:8px;right:8px;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px}
   .pnl-pos{color:#22c55e;font-weight:700}.pnl-neg{color:#ef4444;font-weight:700}
+  .badge-buy{background:#22c55e22;color:#22c55e;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700}
+  .badge-sell{background:#ef444422;color:#ef4444;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700}
 
   /* Modal */
   .modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center;z-index:1000;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -321,11 +323,16 @@ canvas{width:100%!important;height:300px!important;display:block}
   <div class="compare-section">
     <div class="section-title">Strategy Breakdown (All Systems)</div>
     <div class="filter-bar">
-      <span class="filter-label">Filter by age:</span>
-      <button class="filter-btn active" onclick="filterStrats('all')">All</button>
-      <button class="filter-btn" onclick="filterStrats('new')">New (&lt;12h)</button>
-      <button class="filter-btn" onclick="filterStrats('recent')">Recent (12-48h)</button>
-      <button class="filter-btn" onclick="filterStrats('old')">Old (&gt;48h)</button>
+      <span class="filter-label">Age:</span>
+      <button class="filter-btn active" data-filter-group="age" onclick="filterStrats('all')">All</button>
+      <button class="filter-btn" data-filter-group="age" onclick="filterStrats('new')">New (&lt;12h)</button>
+      <button class="filter-btn" data-filter-group="age" onclick="filterStrats('recent')">Recent (12-48h)</button>
+      <button class="filter-btn" data-filter-group="age" onclick="filterStrats('old')">Old (&gt;48h)</button>
+      <span style="color:var(--border);margin:0 6px">|</span>
+      <span class="filter-label">Direction:</span>
+      <button class="filter-btn active" data-filter-group="dir" onclick="filterDir('all')">All</button>
+      <button class="filter-btn" data-filter-group="dir" onclick="filterDir('long')">LONG</button>
+      <button class="filter-btn" data-filter-group="dir" onclick="filterDir('short')">SHORT</button>
     </div>
     <div class="strat-grid" id="stratGrid"><div class="loading">Loading strategies...</div></div>
   </div>
@@ -703,16 +710,60 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeModal();
 });
 
-function filterStrats(filter) {
-  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-  event.target.classList.add('active');
+let _ageFilter = 'all';
+let _dirFilterArena = 'all';
 
+function filterStrats(filter) {
+  _ageFilter = filter;
+  document.querySelectorAll('[data-filter-group="age"]').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  applyStratFilters();
+}
+
+function filterDir(dir) {
+  _dirFilterArena = dir;
+  document.querySelectorAll('[data-filter-group="dir"]').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  applyStratFilters();
+  filterConsensusSignals();
+}
+
+function applyStratFilters() {
   document.querySelectorAll('.strat-card').forEach(card => {
     const age = card.dataset.age;
-    if (filter === 'all') {
-      card.classList.remove('hidden');
+    const idx = parseInt(card.dataset.idx);
+    const strat = _allStratCards[idx];
+
+    let ageOk = _ageFilter === 'all' || age === _ageFilter;
+    let dirOk = _dirFilterArena === 'all';
+
+    // Check direction from closed trades if available
+    if (!dirOk && strat && _allSystemsData) {
+      const sysData = _allSystemsData[strat.system];
+      const closed = sysData?.recent_closed || sysData?.closed_trades || [];
+      const active = sysData?.active_picks || [];
+      const allTrades = [...closed, ...active].filter(t => t.strategy === strat.name);
+      const dirMatch = _dirFilterArena === 'long' ? 'BUY' : 'SELL';
+      dirOk = allTrades.some(t => {
+        const sig = (t.signal_type || t.signal || t.direction || '').toUpperCase();
+        return sig === dirMatch || sig === _dirFilterArena.toUpperCase();
+      });
+      // If no trades, show by default
+      if (!allTrades.length) dirOk = true;
+    }
+
+    card.classList.toggle('hidden', !(ageOk && dirOk));
+  });
+}
+
+function filterConsensusSignals() {
+  document.querySelectorAll('.consensus-signal').forEach(sig => {
+    if (_dirFilterArena === 'all') {
+      sig.style.display = '';
     } else {
-      card.classList.toggle('hidden', age !== filter);
+      const isBuy = !sig.classList.contains('sell');
+      const match = (_dirFilterArena === 'long' && isBuy) || (_dirFilterArena === 'short' && !isBuy);
+      sig.style.display = match ? '' : 'none';
     }
   });
 }
