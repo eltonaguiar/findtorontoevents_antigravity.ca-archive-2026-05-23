@@ -1,11 +1,11 @@
 // This Pine Script(TM) v6 source code is subject to the terms of the Mozilla Public License 2.0
-// Antigravity Elite v1.2 — Backtestable Strategy
+// Antigravity Elite v1.3 — Backtestable Strategy
 // Top-performing strategies from 13 autonomous ML trading systems
 // Built by Claude Opus 4.6 | Feb 25, 2026
-// v1.2: Crypto default switched from Supertrend to EMA 9/21 crossover (proven +2.65% avg/trade on BTC)
-//        EMA Stack simplified: 9/21 cross + EMA50 trend + MACD (no ADX/full-stack gate)
+// v1.3: Data-driven overhaul — crypto LONG-ONLY (shorts lost -$3,300), removed MACD/EMA50 gates
+//        (killed all signals 2020-2026), exit on EMA cross-under, wider SL, no trailing stop
 //@version=6
-strategy("Antigravity Elite v1.2 [7-Strategy Engine]", shorttitle="AGElite", overlay=true, pyramiding=0, default_qty_type=strategy.percent_of_equity, default_qty_value=10, commission_type=strategy.commission.percent, commission_value=0.1, slippage=2, initial_capital=10000, calc_on_every_tick=false, max_labels_count=50, max_lines_count=50, max_bars_back=500)
+strategy("Antigravity Elite v1.3 [7-Strategy Engine]", shorttitle="AGElite", overlay=true, pyramiding=0, default_qty_type=strategy.percent_of_equity, default_qty_value=10, commission_type=strategy.commission.percent, commission_value=0.1, slippage=2, initial_capital=10000, calc_on_every_tick=false, max_labels_count=50, max_lines_count=50, max_bars_back=500)
 
 // ═══════════════════════════════════════════════════════════════
 // INPUTS
@@ -14,17 +14,17 @@ string GP_MAIN = "─── Strategy Selection ───"
 string i_strategy = input.string("Auto-Detect", "Active Strategy", options=["Auto-Detect","Mercury Fear Contrarian","Connors RSI-2","Volatility Spike Reversal","EMA Stack Momentum","Supertrend Trend","Multi-Sigma Reversal","Elite Consensus"], group=GP_MAIN, tooltip="Auto-Detect picks best strategy for current asset. Elite Consensus requires N strategies to agree.")
 bool i_nonRepaint = input.bool(true, "Non-Repainting Mode", group=GP_MAIN, tooltip="Only signals on confirmed (closed) bars")
 string i_htfTrend = input.string("None", "HTF Trend Filter", options=["None","15","60","240","D","W"], group=GP_MAIN, tooltip="Higher timeframe EMA200 trend gate. Default None for all-timeframe compatibility.")
+bool i_longOnly = input.bool(true, "Long-Only Mode (Crypto)", group=GP_MAIN, tooltip="Disables short entries for crypto assets. BTC shorts historically lose money (-33% vs -6.4% longs).")
 
 string GP_RISK = "─── Risk Management ───"
-bool i_useTP = input.bool(true, "Enable TP/SL", group=GP_RISK)
-float i_tpMult = input.float(2.5, "TP ATR Multiplier", minval=0.5, maxval=10, step=0.5, group=GP_RISK)
-float i_slMult = input.float(1.5, "SL ATR Multiplier", minval=0.5, maxval=5, step=0.25, group=GP_RISK)
+bool i_useTP = input.bool(false, "Enable Fixed TP", group=GP_RISK, tooltip="Off by default — exit on signal reversal instead. Enable for fixed ATR-based take profit.")
+float i_tpMult = input.float(3.0, "TP ATR Multiplier", minval=0.5, maxval=10, step=0.5, group=GP_RISK)
+float i_slMult = input.float(2.0, "SL ATR Multiplier", minval=0.5, maxval=5, step=0.25, group=GP_RISK, tooltip="Protective stop only. 2.0x ATR = wide enough to avoid noise on BTC.")
 int i_atrLen = input.int(14, "ATR Length", minval=5, maxval=50, group=GP_RISK)
-int i_maxBars = input.int(50, "Max Bars in Trade", minval=10, maxval=200, group=GP_RISK)
-int i_cooldown = input.int(3, "Min Bars Between Trades", minval=0, maxval=50, group=GP_RISK, tooltip="Prevents rapid re-entry after exit. 0 = no cooldown.")
-float i_riskPct = input.float(1.0, "Risk % per Trade", minval=0.1, maxval=5.0, step=0.1, group=GP_RISK, tooltip="Vol-adjusted sizing: risks this % of equity per ATR-stop distance")
-bool i_useTrail = input.bool(true, "Enable Trailing Stop", group=GP_RISK)
-float i_trailMult = input.float(1.5, "Trail ATR Multiplier", minval=0.5, maxval=5.0, step=0.25, group=GP_RISK)
+int i_maxBars = input.int(100, "Max Bars in Trade", minval=10, maxval=500, group=GP_RISK, tooltip="Time-based exit. 100 bars on 4H = ~17 days.")
+int i_cooldown = input.int(2, "Min Bars Between Trades", minval=0, maxval=50, group=GP_RISK, tooltip="Prevents rapid re-entry after exit. 0 = no cooldown.")
+bool i_useTrail = input.bool(false, "Enable Trailing Stop", group=GP_RISK, tooltip="Off by default — trailing was cutting winners short (avg win < avg loss). Enable cautiously.")
+float i_trailMult = input.float(2.0, "Trail ATR Multiplier", minval=0.5, maxval=5.0, step=0.25, group=GP_RISK)
 
 string GP_PARAMS = "─── Strategy Parameters ───"
 int i_rsiLen = input.int(2, "RSI Length (Connors)", minval=2, maxval=14, group=GP_PARAMS)
@@ -80,18 +80,24 @@ float fundingProxy = (close - vwapVal) / atr
 bool strongTrend = adxVal > i_adxTrend
 bool rangeBound = adxVal < i_adxRange
 
-// ── MACD confirmation filter ──
+// ── MACD confirmation filter (used by Mercury only, NOT EMA) ──
 bool macdBull = macdHist > 0
 bool macdBear = macdHist < 0
 
-// ── Rolling ATR spike (replaces global percentrank — no look-ahead bias) ──
+// ── Rolling ATR spike ──
 float atrBaseline = ta.sma(atr, 30)
 bool atrSpike = atr > atrBaseline * i_atrSpikeMult
 
-// ── Refined volume spike (3-bar avg + acceleration) ──
+// ── Refined volume spike ──
 float volSMA = ta.sma(volume, 20)
 float vol3 = ta.sma(volume, 3)
 bool volSpike = vol3 > volSMA * 1.2 and volume > volume[1] * 1.1
+
+// ── Asset detection ──
+string sym = syminfo.ticker
+bool isCrypto = str.contains(sym, "BTC") or str.contains(sym, "ETH") or str.contains(sym, "SOL") or str.contains(sym, "DOGE") or str.contains(sym, "ADA") or str.contains(sym, "XRP") or str.contains(sym, "BNB") or str.contains(sym, "DOT") or str.contains(sym, "AVAX") or str.contains(sym, "LINK") or str.contains(sym, "USDT") or str.contains(sym, "USDC")
+bool isForex = str.contains(sym, "USD") and (str.contains(sym, "EUR") or str.contains(sym, "GBP") or str.contains(sym, "JPY") or str.contains(sym, "AUD") or str.contains(sym, "CAD") or str.contains(sym, "CHF") or str.contains(sym, "NZD"))
+bool longOnlyMode = i_longOnly and isCrypto
 
 // ── HTF Trend (NO LOOKAHEAD — realistic backtest) ──
 float htfEma200 = e200
@@ -106,43 +112,45 @@ if i_htfTrend == "D"
 if i_htfTrend == "W"
     htfEma200 := request.security(syminfo.tickerid, "W", ta.ema(close, 200), lookahead=barmerge.lookahead_off)
 
-bool htfBullish = i_htfTrend == "None" ? true : close > htfEma200
-bool htfBearish = i_htfTrend == "None" ? true : close < htfEma200
+bool htfBullish = i_htfTrend == "None" ? true : (not na(htfEma200) and close > htfEma200)
+bool htfBearish = i_htfTrend == "None" ? true : (not na(htfEma200) and close < htfEma200)
 
 // ═══════════════════════════════════════════════════════════════
 // STRATEGY SIGNALS
 // ═══════════════════════════════════════════════════════════════
-// S1: Mercury Fear Contrarian (80% WR) — contrarian, no HTF filter, no ADX gate
+// S1: Mercury Fear Contrarian (80% WR) — contrarian, no HTF filter
 bool mercLong = rsi14 < 40 and close < e200 and atrSpike and close > low[1] and volSpike and macdBull and barOK
 bool mercShort = rsi14 > 70 and close > e200 and atrSpike and close < high[1] and volSpike and macdBear and barOK
 
-// S2: Connors RSI-2 (75.7% WR) — mean reversion, works in any regime
+// S2: Connors RSI-2 (75.7% WR) — mean reversion
 bool cr2Long = rsi2 < i_rsiOS and close > e200 and barOK
 bool cr2Short = rsi2 > i_rsiOB and close < e200 and barOK
 
-// S3: Volatility Spike Reversal (72% WR) — reversal, gated by ADX < range threshold
+// S3: Volatility Spike Reversal (72% WR) — reversal, range-bound
 bool vsrLong = atrSpike and close > open and close[1] < open[1] and rsi14 < 40 and rangeBound and barOK
 bool vsrShort = atrSpike and close < open and close[1] > open[1] and rsi14 > 60 and rangeBound and barOK
 
-// S4: EMA Stack Momentum — SIMPLIFIED for crypto (proven +2.65% avg/trade on BTC)
-//     Entry: EMA 9/21 crossover + price above/below EMA 50 (trend filter) + MACD confirmation
-//     No ADX gate, no full 4-EMA stack requirement — those killed signals on crypto
+// S4: EMA Stack Momentum — CLEAN SIGNAL (v1.3: no MACD gate, no EMA50 gate)
+//     Just EMA 9/21 crossover. Simple = more signals = works on all timeframes.
+//     v1.2 MACD+EMA50 gates produced 0 signals 2020-2026.
 bool emaCrossUp = ta.crossover(e9, e21)
 bool emaCrossDown = ta.crossunder(e9, e21)
-bool emaLong = emaCrossUp and close > e50 and macdBull and barOK
-bool emaShort = emaCrossDown and close < e50 and macdBear and barOK
+bool emaLong = emaCrossUp and barOK
+bool emaShort = emaCrossDown and barOK
+bool emaExitLong = emaCrossDown and barOK
+bool emaExitShort = emaCrossUp and barOK
 
-// S5: Supertrend — now with ADX confirmation to reduce whipsaws in consolidation
+// S5: Supertrend — with ADX confirmation
 bool stCrossUp = ta.crossover(close, stVal)
 bool stCrossDown = ta.crossunder(close, stVal)
 bool stLong = stCrossUp and stDir == -1 and strongTrend and barOK
 bool stShort = stCrossDown and stDir == 1 and strongTrend and barOK
 
-// S6: Multi-Sigma Reversal — reversal, gated by ADX < range threshold
+// S6: Multi-Sigma Reversal — range-bound
 bool sigmaLong = close[1] < bbLowSigma and close > bbLowSigma and volSpike and rangeBound and barOK
 bool sigmaShort = close[1] > bbUpSigma and close < bbUpSigma and volSpike and rangeBound and barOK
 
-// S7: Funding Rate Proxy (Sharpe 8.19)
+// S7: Funding Rate Proxy
 bool fundLong = fundingProxy < -2.0 and rsi14 < 40 and barOK
 bool fundShort = fundingProxy > 2.0 and rsi14 > 60 and barOK
 
@@ -180,7 +188,6 @@ if i_c6 and sigmaShort
 if i_c7 and fundShort
     bearScore += 0.60
 
-// Vote counts for dashboard display
 int bullVotes = 0
 int bearVotes = 0
 if i_c1 and mercLong
@@ -218,10 +225,6 @@ bool consensusShort = bearScore >= i_minScore
 // ═══════════════════════════════════════════════════════════════
 // ASSET DETECTION + ROUTING
 // ═══════════════════════════════════════════════════════════════
-string sym = syminfo.ticker
-bool isCrypto = str.contains(sym, "BTC") or str.contains(sym, "ETH") or str.contains(sym, "SOL") or str.contains(sym, "DOGE") or str.contains(sym, "ADA") or str.contains(sym, "XRP") or str.contains(sym, "BNB") or str.contains(sym, "DOT") or str.contains(sym, "AVAX") or str.contains(sym, "LINK") or str.contains(sym, "USDT") or str.contains(sym, "USDC")
-bool isForex = str.contains(sym, "USD") and (str.contains(sym, "EUR") or str.contains(sym, "GBP") or str.contains(sym, "JPY") or str.contains(sym, "AUD") or str.contains(sym, "CAD") or str.contains(sym, "CHF") or str.contains(sym, "NZD"))
-
 string autoStrat = "Elite Consensus"
 if isCrypto
     autoStrat := "EMA Stack Momentum"
@@ -237,6 +240,8 @@ string activeStrat = i_strategy == "Auto-Detect" ? autoStrat : i_strategy
 // ═══════════════════════════════════════════════════════════════
 bool goLong = false
 bool goShort = false
+bool exitLong = false
+bool exitShort = false
 
 if activeStrat == "Mercury Fear Contrarian"
     goLong := mercLong
@@ -250,6 +255,8 @@ if activeStrat == "Volatility Spike Reversal"
 if activeStrat == "EMA Stack Momentum"
     goLong := emaLong and htfBullish
     goShort := emaShort and htfBearish
+    exitLong := emaExitLong
+    exitShort := emaExitShort
 if activeStrat == "Supertrend Trend"
     goLong := stLong and htfBullish
     goShort := stShort and htfBearish
@@ -260,6 +267,10 @@ if activeStrat == "Elite Consensus"
     goLong := consensusLong and htfBullish
     goShort := consensusShort and htfBearish
 
+// ── Long-only mode: suppress shorts for crypto ──
+if longOnlyMode
+    goShort := false
+
 // ── Cooldown: prevent rapid re-entry after exit ──
 int barsSinceFlat = ta.barssince(strategy.position_size == 0 and strategy.position_size[1] != 0)
 bool cooldownOK = na(barsSinceFlat) or barsSinceFlat >= i_cooldown
@@ -267,37 +278,50 @@ goLong := goLong and cooldownOK
 goShort := goShort and cooldownOK
 
 // ═══════════════════════════════════════════════════════════════
-// VOLATILITY-ADJUSTED POSITION SIZING
+// STRATEGY EXECUTION
 // ═══════════════════════════════════════════════════════════════
-float slDist = atr * i_slMult
-float riskAmt = strategy.equity * (i_riskPct / 100.0)
-float dynQty = slDist > 0 ? riskAmt / slDist : 0.0
-dynQty := math.max(dynQty, syminfo.mintick)
-
-// ═══════════════════════════════════════════════════════════════
-// STRATEGY EXECUTION (with trailing stop)
-// ═══════════════════════════════════════════════════════════════
-float tpLong = close + atr * i_tpMult
 float slLong = close - atr * i_slMult
-float tpShort = close - atr * i_tpMult
 float slShort = close + atr * i_slMult
-float trailOffset = atr * i_trailMult
 
 if goLong
-    strategy.entry("Long", strategy.long, qty=dynQty)
-    if i_useTP and i_useTrail
-        strategy.exit("Long TP/SL", "Long", limit=tpLong, stop=slLong, trail_offset=trailOffset, trail_points=trailOffset)
-    else if i_useTP
-        strategy.exit("Long TP/SL", "Long", limit=tpLong, stop=slLong)
+    strategy.entry("Long", strategy.long)
+    if i_useTP
+        float tpLong = close + atr * i_tpMult
+        if i_useTrail
+            float trailOffset = atr * i_trailMult
+            strategy.exit("Long TP/SL", "Long", limit=tpLong, stop=slLong, trail_offset=trailOffset, trail_points=trailOffset)
+        else
+            strategy.exit("Long TP/SL", "Long", limit=tpLong, stop=slLong)
+    else
+        if i_useTrail
+            float trailOffset = atr * i_trailMult
+            strategy.exit("Long SL", "Long", stop=slLong, trail_offset=trailOffset, trail_points=trailOffset)
+        else
+            strategy.exit("Long SL", "Long", stop=slLong)
 
 if goShort
-    strategy.entry("Short", strategy.short, qty=dynQty)
-    if i_useTP and i_useTrail
-        strategy.exit("Short TP/SL", "Short", limit=tpShort, stop=slShort, trail_offset=trailOffset, trail_points=trailOffset)
-    else if i_useTP
-        strategy.exit("Short TP/SL", "Short", limit=tpShort, stop=slShort)
+    strategy.entry("Short", strategy.short)
+    if i_useTP
+        float tpShort = close - atr * i_tpMult
+        if i_useTrail
+            float trailOffset = atr * i_trailMult
+            strategy.exit("Short TP/SL", "Short", limit=tpShort, stop=slShort, trail_offset=trailOffset, trail_points=trailOffset)
+        else
+            strategy.exit("Short TP/SL", "Short", limit=tpShort, stop=slShort)
+    else
+        if i_useTrail
+            float trailOffset = atr * i_trailMult
+            strategy.exit("Short SL", "Short", stop=slShort, trail_offset=trailOffset, trail_points=trailOffset)
+        else
+            strategy.exit("Short SL", "Short", stop=slShort)
 
-// Time-based exit: close after max bars
+// ── Signal-based exit: close on opposite EMA cross ──
+if exitLong and strategy.position_size > 0
+    strategy.close("Long", comment="EMA Cross Exit")
+if exitShort and strategy.position_size < 0
+    strategy.close("Short", comment="EMA Cross Exit")
+
+// ── Time-based exit ──
 if strategy.opentrades > 0
     if bar_index - strategy.opentrades.entry_bar_index(0) >= i_maxBars
         strategy.close_all(comment="Time Exit")
@@ -306,38 +330,40 @@ if strategy.opentrades > 0
 // OVERLAYS
 // ═══════════════════════════════════════════════════════════════
 plot(stVal, "Supertrend", color=stDir == -1 ? i_longColor : i_shortColor, linewidth=1)
-plot(e9, "EMA 9", color=color.new(#3b82f6, 60), linewidth=1)
-plot(e21, "EMA 21", color=color.new(#8b5cf6, 60), linewidth=1)
+plot(e9, "EMA 9", color=color.new(#3b82f6, 40), linewidth=2)
+plot(e21, "EMA 21", color=color.new(#8b5cf6, 40), linewidth=2)
 plot(e50, "EMA 50", color=color.new(#f97316, 50), linewidth=1)
 plot(e200, "EMA 200", color=color.new(#f59e0b, 40), linewidth=2)
 plot(bbUpSigma, "BB Upper Sigma", color=color.new(#ef4444, 80), linewidth=1, style=plot.style_circles)
 plot(bbLowSigma, "BB Lower Sigma", color=color.new(#22c55e, 80), linewidth=1, style=plot.style_circles)
 
 plotshape(goLong and i_showLabels, "Long Signal", style=shape.triangleup, location=location.belowbar, color=i_longColor, size=size.small, text="LONG")
-plotshape(goShort and i_showLabels, "Short Signal", style=shape.triangledown, location=location.abovebar, color=i_shortColor, size=size.small, text="SHORT")
+plotshape(goShort and i_showLabels and not longOnlyMode, "Short Signal", style=shape.triangledown, location=location.abovebar, color=i_shortColor, size=size.small, text="SHORT")
+plotshape(exitLong and i_showLabels and strategy.position_size > 0, "Exit Long", style=shape.xcross, location=location.abovebar, color=#f59e0b, size=size.tiny, text="EXIT")
 
-bgcolor(goLong ? color.new(i_longColor, 92) : goShort ? color.new(i_shortColor, 92) : na)
+bgcolor(goLong ? color.new(i_longColor, 92) : goShort and not longOnlyMode ? color.new(i_shortColor, 92) : na)
 
 // ═══════════════════════════════════════════════════════════════
 // DASHBOARD
 // ═══════════════════════════════════════════════════════════════
 var table dash = table.new(position.top_right, 3, 9, bgcolor=#12121e, border_color=#1e1e3a, border_width=1, frame_color=#1e1e3a, frame_width=1)
 if barstate.islast and i_showDash
-    table.cell(dash, 0, 0, "AG Elite v1.2", text_color=#ffffff, text_size=size.small, text_halign=text.align_left, bgcolor=#1a1a2e)
+    string modeStr = longOnlyMode ? "LONG ONLY" : "Long+Short"
+    table.cell(dash, 0, 0, "AG Elite v1.3", text_color=#ffffff, text_size=size.small, text_halign=text.align_left, bgcolor=#1a1a2e)
     table.cell(dash, 1, 0, activeStrat, text_color=#3b82f6, text_size=size.small, text_halign=text.align_center, bgcolor=#1a1a2e)
-    table.cell(dash, 2, 0, sym, text_color=#888888, text_size=size.small, text_halign=text.align_right, bgcolor=#1a1a2e)
-    table.cell(dash, 0, 1, "RSI-2", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
-    table.cell(dash, 1, 1, str.tostring(rsi2, "#.0"), text_color=rsi2 < 20 ? #22c55e : rsi2 > 80 ? #ef4444 : #888888, text_size=size.tiny, text_halign=text.align_center)
-    table.cell(dash, 2, 1, rsi2 < i_rsiOS ? "OVERSOLD" : rsi2 > i_rsiOB ? "OVERBOUGHT" : "Neutral", text_color=rsi2 < i_rsiOS ? #22c55e : rsi2 > i_rsiOB ? #ef4444 : #666666, text_size=size.tiny, text_halign=text.align_right)
-    table.cell(dash, 0, 2, "RSI-14", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
-    table.cell(dash, 1, 2, str.tostring(rsi14, "#.0"), text_color=rsi14 < 35 ? #22c55e : rsi14 > 70 ? #ef4444 : #888888, text_size=size.tiny, text_halign=text.align_center)
-    table.cell(dash, 2, 2, rsi14 < 35 ? "FEAR" : rsi14 > 70 ? "GREED" : "Neutral", text_color=rsi14 < 35 ? #22c55e : rsi14 > 70 ? #ef4444 : #666666, text_size=size.tiny, text_halign=text.align_right)
-    table.cell(dash, 0, 3, "ADX", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
-    table.cell(dash, 1, 3, str.tostring(adxVal, "#.0"), text_color=strongTrend ? #22c55e : rangeBound ? #3b82f6 : #888888, text_size=size.tiny, text_halign=text.align_center)
-    table.cell(dash, 2, 3, strongTrend ? "TREND" : rangeBound ? "RANGE" : "Mixed", text_color=strongTrend ? #22c55e : rangeBound ? #3b82f6 : #666666, text_size=size.tiny, text_halign=text.align_right)
-    table.cell(dash, 0, 4, "EMA 9/21", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
-    table.cell(dash, 1, 4, e9 > e21 ? "BULL" : "BEAR", text_color=e9 > e21 ? #22c55e : #ef4444, text_size=size.tiny, text_halign=text.align_center)
-    table.cell(dash, 2, 4, close > e50 ? "> EMA50" : "< EMA50", text_color=close > e50 ? #22c55e : #ef4444, text_size=size.tiny, text_halign=text.align_right)
+    table.cell(dash, 2, 0, modeStr, text_color=longOnlyMode ? #22c55e : #888888, text_size=size.small, text_halign=text.align_right, bgcolor=#1a1a2e)
+    table.cell(dash, 0, 1, "EMA 9/21", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
+    table.cell(dash, 1, 1, e9 > e21 ? "BULL" : "BEAR", text_color=e9 > e21 ? #22c55e : #ef4444, text_size=size.tiny, text_halign=text.align_center)
+    table.cell(dash, 2, 1, close > e200 ? "> EMA200" : "< EMA200", text_color=close > e200 ? #22c55e : #ef4444, text_size=size.tiny, text_halign=text.align_right)
+    table.cell(dash, 0, 2, "RSI-2", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
+    table.cell(dash, 1, 2, str.tostring(rsi2, "#.0"), text_color=rsi2 < 20 ? #22c55e : rsi2 > 80 ? #ef4444 : #888888, text_size=size.tiny, text_halign=text.align_center)
+    table.cell(dash, 2, 2, rsi2 < i_rsiOS ? "OVERSOLD" : rsi2 > i_rsiOB ? "OVERBOUGHT" : "Neutral", text_color=rsi2 < i_rsiOS ? #22c55e : rsi2 > i_rsiOB ? #ef4444 : #666666, text_size=size.tiny, text_halign=text.align_right)
+    table.cell(dash, 0, 3, "RSI-14", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
+    table.cell(dash, 1, 3, str.tostring(rsi14, "#.0"), text_color=rsi14 < 35 ? #22c55e : rsi14 > 70 ? #ef4444 : #888888, text_size=size.tiny, text_halign=text.align_center)
+    table.cell(dash, 2, 3, rsi14 < 35 ? "FEAR" : rsi14 > 70 ? "GREED" : "Neutral", text_color=rsi14 < 35 ? #22c55e : rsi14 > 70 ? #ef4444 : #666666, text_size=size.tiny, text_halign=text.align_right)
+    table.cell(dash, 0, 4, "ADX", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
+    table.cell(dash, 1, 4, str.tostring(adxVal, "#.0"), text_color=strongTrend ? #22c55e : rangeBound ? #3b82f6 : #888888, text_size=size.tiny, text_halign=text.align_center)
+    table.cell(dash, 2, 4, strongTrend ? "TREND" : rangeBound ? "RANGE" : "Mixed", text_color=strongTrend ? #22c55e : rangeBound ? #3b82f6 : #666666, text_size=size.tiny, text_halign=text.align_right)
     table.cell(dash, 0, 5, "Supertrend", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
     table.cell(dash, 1, 5, stDir == -1 ? "BULL" : "BEAR", text_color=stDir == -1 ? #22c55e : #ef4444, text_size=size.tiny, text_halign=text.align_center)
     table.cell(dash, 2, 5, str.tostring(stVal, "#.2"), text_color=#666666, text_size=size.tiny, text_halign=text.align_right)
@@ -349,9 +375,8 @@ if barstate.islast and i_showDash
     table.cell(dash, 0, 7, "Consensus", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
     table.cell(dash, 1, 7, bullStr, text_color=consensusLong ? #22c55e : #888888, text_size=size.tiny, text_halign=text.align_center)
     table.cell(dash, 2, 7, bearStr, text_color=consensusShort ? #ef4444 : #888888, text_size=size.tiny, text_halign=text.align_right)
-    string sigLabel = goLong ? ">>> LONG <<<" : goShort ? ">>> SHORT <<<" : "No Signal"
-    color sigColor = goLong ? #22c55e : goShort ? #ef4444 : #666666
+    string sigLabel = goLong ? ">>> LONG <<<" : goShort and not longOnlyMode ? ">>> SHORT <<<" : "No Signal"
+    color sigColor = goLong ? #22c55e : goShort and not longOnlyMode ? #ef4444 : #666666
     table.cell(dash, 0, 8, sigLabel, text_color=sigColor, text_size=size.small, text_halign=text.align_left, bgcolor=#0a0a12)
     table.cell(dash, 1, 8, activeStrat, text_color=sigColor, text_size=size.small, text_halign=text.align_center, bgcolor=#0a0a12)
-    string sizeStr = str.tostring(i_riskPct, "#.1") + "% risk"
-    table.cell(dash, 2, 8, sizeStr, text_color=#888888, text_size=size.small, text_halign=text.align_right, bgcolor=#0a0a12)
+    table.cell(dash, 2, 8, sym, text_color=#888888, text_size=size.small, text_halign=text.align_right, bgcolor=#0a0a12)

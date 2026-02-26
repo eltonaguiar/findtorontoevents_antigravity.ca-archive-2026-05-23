@@ -1,11 +1,11 @@
 // This Pine Script(TM) v6 source code is subject to the terms of the Mozilla Public License 2.0
-// Antigravity Elite v1.2 — Screener-Compatible Indicator
+// Antigravity Elite v1.3 — Screener-Compatible Indicator
 // Top-performing strategies from 13 autonomous ML trading systems
 // Built by Claude Opus 4.6 | Feb 25, 2026
-// v1.2: Crypto default switched from Supertrend to EMA 9/21 crossover (proven +2.65% avg/trade on BTC)
-//        EMA Stack simplified: 9/21 cross + EMA50 trend + MACD (no ADX/full-stack gate)
+// v1.3: Data-driven overhaul — crypto LONG-ONLY, removed MACD/EMA50 gates from EMA signal,
+//        exit on EMA cross-under, wider SL, no trailing stop default
 //@version=6
-indicator("Antigravity Elite v1.2 [7-Strategy Screener]", shorttitle="AGElite", overlay=true, max_labels_count=50, max_lines_count=50, max_bars_back=500)
+indicator("Antigravity Elite v1.3 [7-Strategy Screener]", shorttitle="AGElite", overlay=true, max_labels_count=50, max_lines_count=50, max_bars_back=500)
 
 // ═══════════════════════════════════════════════════════════════
 // INPUTS
@@ -14,11 +14,12 @@ string GP_MAIN = "─── Strategy Selection ───"
 string i_strategy = input.string("Auto-Detect", "Active Strategy", options=["Auto-Detect","Mercury Fear Contrarian","Connors RSI-2","Volatility Spike Reversal","EMA Stack Momentum","Supertrend Trend","Multi-Sigma Reversal","Elite Consensus"], group=GP_MAIN, tooltip="Auto-Detect picks best strategy for current asset. Elite Consensus requires N strategies to agree.")
 bool i_nonRepaint = input.bool(true, "Non-Repainting Mode", group=GP_MAIN, tooltip="Only signals on confirmed (closed) bars")
 string i_htfTrend = input.string("None", "HTF Trend Filter", options=["None","15","60","240","D","W"], group=GP_MAIN, tooltip="Higher timeframe EMA200 trend gate. Default None for all-timeframe compatibility.")
+bool i_longOnly = input.bool(true, "Long-Only Mode (Crypto)", group=GP_MAIN, tooltip="Disables short signals for crypto assets. BTC shorts historically lose money.")
 
 string GP_RISK = "─── Risk Management ───"
-bool i_useTP = input.bool(true, "Enable TP/SL Zones", group=GP_RISK)
-float i_tpMult = input.float(2.5, "TP ATR Multiplier", minval=0.5, maxval=10, step=0.5, group=GP_RISK)
-float i_slMult = input.float(1.5, "SL ATR Multiplier", minval=0.5, maxval=5, step=0.25, group=GP_RISK)
+bool i_useTP = input.bool(false, "Enable TP/SL Zones", group=GP_RISK, tooltip="Off by default — exit on signal reversal instead.")
+float i_tpMult = input.float(3.0, "TP ATR Multiplier", minval=0.5, maxval=10, step=0.5, group=GP_RISK)
+float i_slMult = input.float(2.0, "SL ATR Multiplier", minval=0.5, maxval=5, step=0.25, group=GP_RISK)
 int i_atrLen = input.int(14, "ATR Length", minval=5, maxval=50, group=GP_RISK)
 
 string GP_PARAMS = "─── Strategy Parameters ───"
@@ -36,7 +37,7 @@ int i_adxTrend = input.int(25, "ADX Trend Threshold", minval=15, maxval=40, grou
 int i_adxRange = input.int(20, "ADX Range Threshold", minval=10, maxval=30, group=GP_PARAMS, tooltip="ADX below this = range-bound (for Vol Spike, Multi-Sigma)")
 
 string GP_CONSENSUS = "─── Elite Consensus ───"
-float i_minScore = input.float(1.5, "Min Weighted Score", minval=0.5, maxval=4.0, step=0.1, group=GP_CONSENSUS, tooltip="Weighted score threshold. Mercury=0.80, Connors=0.76, etc. Sum of triggered strategy weights must exceed this.")
+float i_minScore = input.float(1.5, "Min Weighted Score", minval=0.5, maxval=4.0, step=0.1, group=GP_CONSENSUS, tooltip="Weighted score threshold.")
 bool i_c1 = input.bool(true, "Mercury Fear", group=GP_CONSENSUS)
 bool i_c2 = input.bool(true, "Connors RSI-2", group=GP_CONSENSUS)
 bool i_c3 = input.bool(true, "Vol Spike Rev", group=GP_CONSENSUS)
@@ -48,35 +49,24 @@ bool i_c7 = input.bool(false, "Funding Proxy", group=GP_CONSENSUS)
 string GP_VIS = "─── Visual Settings ───"
 bool i_showLabels = input.bool(true, "Show Signal Labels", group=GP_VIS)
 bool i_showDash = input.bool(true, "Show Dashboard", group=GP_VIS)
-bool i_showTPSL = input.bool(true, "Show TP/SL Lines", group=GP_VIS)
 color i_longColor = input.color(#22c55e, "Long Color", group=GP_VIS)
 color i_shortColor = input.color(#ef4444, "Short Color", group=GP_VIS)
 
 // ═══════════════════════════════════════════════════════════════
-// CORE CALCULATIONS (all at global scope — no conditionals)
+// CORE CALCULATIONS
 // ═══════════════════════════════════════════════════════════════
 bool barOK = i_nonRepaint ? barstate.isconfirmed : true
 float atr = ta.atr(i_atrLen)
-
-// EMAs
 float e9 = ta.ema(close, i_emaFast)
 float e21 = ta.ema(close, i_emaSlow)
 float e50 = ta.ema(close, 50)
 float e200 = ta.ema(close, 200)
-
-// RSI
 float rsi2 = ta.rsi(close, i_rsiLen)
 float rsi14 = ta.rsi(close, 14)
-
-// MACD
 [macdLine, macdSig, macdHist] = ta.macd(close, 12, 26, 9)
-
-// Bollinger Bands (standard + multi-sigma)
 [bbMid, bbUp, bbLow] = ta.bb(close, 20, 2.0)
 float bbUpSigma = bbMid + i_bbSigma * ta.stdev(close, 20)
 float bbLowSigma = bbMid - i_bbSigma * ta.stdev(close, 20)
-
-// Supertrend
 [stVal, stDir] = ta.supertrend(i_stFactor, i_stLen)
 
 // ── ADX for regime detection (Pine v6: use ta.dmi) ──
@@ -84,24 +74,30 @@ float bbLowSigma = bbMid - i_bbSigma * ta.stdev(close, 20)
 bool strongTrend = adxVal > i_adxTrend
 bool rangeBound = adxVal < i_adxRange
 
-// ── MACD confirmation filter ──
+// ── MACD confirmation filter (used by Mercury only) ──
 bool macdBull = macdHist > 0
 bool macdBear = macdHist < 0
 
-// ── Rolling ATR spike (replaces global percentrank — no look-ahead bias) ──
+// ── Rolling ATR spike ──
 float atrBaseline = ta.sma(atr, 30)
 bool atrSpike = atr > atrBaseline * i_atrSpikeMult
 
-// ── Refined volume spike (3-bar avg + acceleration) ──
+// ── Volume spike ──
 float volSMA = ta.sma(volume, 20)
 float vol3 = ta.sma(volume, 3)
 bool volSpike = vol3 > volSMA * 1.2 and volume > volume[1] * 1.1
 
-// Funding rate proxy: distance of close from VWAP as % (positive = overleveraged longs)
+// Funding rate proxy
 float vwapVal = ta.vwap(hlc3)
 float fundingProxy = (close - vwapVal) / atr
 
-// ── HTF Trend Filter (NO LOOKAHEAD — realistic signals) ──
+// ── Asset detection ──
+string sym = syminfo.ticker
+bool isCrypto = str.contains(sym, "BTC") or str.contains(sym, "ETH") or str.contains(sym, "SOL") or str.contains(sym, "DOGE") or str.contains(sym, "ADA") or str.contains(sym, "XRP") or str.contains(sym, "BNB") or str.contains(sym, "DOT") or str.contains(sym, "AVAX") or str.contains(sym, "LINK") or str.contains(sym, "USDT") or str.contains(sym, "USDC")
+bool isForex = str.contains(sym, "USD") and (str.contains(sym, "EUR") or str.contains(sym, "GBP") or str.contains(sym, "JPY") or str.contains(sym, "AUD") or str.contains(sym, "CAD") or str.contains(sym, "CHF") or str.contains(sym, "NZD"))
+bool longOnlyMode = i_longOnly and isCrypto
+
+// ── HTF Trend Filter (NO LOOKAHEAD) ──
 float htfEma200 = e200
 if i_htfTrend == "15"
     htfEma200 := request.security(syminfo.tickerid, "15", ta.ema(close, 200), lookahead=barmerge.lookahead_off)
@@ -114,48 +110,40 @@ if i_htfTrend == "D"
 if i_htfTrend == "W"
     htfEma200 := request.security(syminfo.tickerid, "W", ta.ema(close, 200), lookahead=barmerge.lookahead_off)
 
-bool htfBullish = i_htfTrend == "None" ? true : close > htfEma200
-bool htfBearish = i_htfTrend == "None" ? true : close < htfEma200
+bool htfBullish = i_htfTrend == "None" ? true : (not na(htfEma200) and close > htfEma200)
+bool htfBearish = i_htfTrend == "None" ? true : (not na(htfEma200) and close < htfEma200)
 
 // ═══════════════════════════════════════════════════════════════
 // STRATEGY SIGNALS
 // ═══════════════════════════════════════════════════════════════
-// S1: Mercury Fear Contrarian (80% WR) — contrarian, no HTF filter, no ADX gate
 bool mercLong = rsi14 < 40 and close < e200 and atrSpike and close > low[1] and volSpike and macdBull and barOK
 bool mercShort = rsi14 > 70 and close > e200 and atrSpike and close < high[1] and volSpike and macdBear and barOK
 
-// S2: Connors RSI-2 (75.7% WR) — mean reversion, works in any regime
 bool cr2Long = rsi2 < i_rsiOS and close > e200 and barOK
 bool cr2Short = rsi2 > i_rsiOB and close < e200 and barOK
 
-// S3: Volatility Spike Reversal (72% WR) — reversal, gated by ADX < range threshold
 bool vsrLong = atrSpike and close > open and close[1] < open[1] and rsi14 < 40 and rangeBound and barOK
 bool vsrShort = atrSpike and close < open and close[1] > open[1] and rsi14 > 60 and rangeBound and barOK
 
-// S4: EMA Stack Momentum — SIMPLIFIED for crypto (proven +2.65% avg/trade on BTC)
-//     Entry: EMA 9/21 crossover + price above/below EMA 50 (trend filter) + MACD confirmation
-//     No ADX gate, no full 4-EMA stack requirement — those killed signals on crypto
+// S4: EMA Stack — CLEAN SIGNAL (no MACD gate, no EMA50 gate)
 bool emaCrossUp = ta.crossover(e9, e21)
 bool emaCrossDown = ta.crossunder(e9, e21)
-bool emaLong = emaCrossUp and close > e50 and macdBull and barOK
-bool emaShort = emaCrossDown and close < e50 and macdBear and barOK
+bool emaLong = emaCrossUp and barOK
+bool emaShort = emaCrossDown and barOK
 
-// S5: Supertrend — now with ADX confirmation to reduce whipsaws in consolidation
 bool stCrossUp = ta.crossover(close, stVal)
 bool stCrossDown = ta.crossunder(close, stVal)
 bool stLong = stCrossUp and stDir == -1 and strongTrend and barOK
 bool stShort = stCrossDown and stDir == 1 and strongTrend and barOK
 
-// S6: Multi-Sigma Reversal — reversal, gated by ADX < range threshold
 bool sigmaLong = close[1] < bbLowSigma and close > bbLowSigma and volSpike and rangeBound and barOK
 bool sigmaShort = close[1] > bbUpSigma and close < bbUpSigma and volSpike and rangeBound and barOK
 
-// S7: Funding Rate Proxy (Sharpe 8.19)
 bool fundLong = fundingProxy < -2.0 and rsi14 < 40 and barOK
 bool fundShort = fundingProxy > 2.0 and rsi14 > 60 and barOK
 
 // ═══════════════════════════════════════════════════════════════
-// WEIGHTED CONSENSUS (weights = historic WR)
+// WEIGHTED CONSENSUS
 // ═══════════════════════════════════════════════════════════════
 float bullScore = 0.0
 float bearScore = 0.0
@@ -188,7 +176,6 @@ if i_c6 and sigmaShort
 if i_c7 and fundShort
     bearScore += 0.60
 
-// Vote counts for dashboard display
 int bullVotes = 0
 int bearVotes = 0
 if i_c1 and mercLong
@@ -224,12 +211,8 @@ bool consensusLong = bullScore >= i_minScore
 bool consensusShort = bearScore >= i_minScore
 
 // ═══════════════════════════════════════════════════════════════
-// ASSET DETECTION + STRATEGY ROUTING
+// ASSET DETECTION + ROUTING
 // ═══════════════════════════════════════════════════════════════
-string sym = syminfo.ticker
-bool isCrypto = str.contains(sym, "BTC") or str.contains(sym, "ETH") or str.contains(sym, "SOL") or str.contains(sym, "DOGE") or str.contains(sym, "ADA") or str.contains(sym, "XRP") or str.contains(sym, "BNB") or str.contains(sym, "DOT") or str.contains(sym, "AVAX") or str.contains(sym, "LINK") or str.contains(sym, "USDT") or str.contains(sym, "USDC")
-bool isForex = str.contains(sym, "USD") and (str.contains(sym, "EUR") or str.contains(sym, "GBP") or str.contains(sym, "JPY") or str.contains(sym, "AUD") or str.contains(sym, "CAD") or str.contains(sym, "CHF") or str.contains(sym, "NZD"))
-
 string autoStrat = "Elite Consensus"
 if isCrypto
     autoStrat := "EMA Stack Momentum"
@@ -284,6 +267,10 @@ if activeStrat == "Elite Consensus"
     sigStrength := math.max(bullScore, bearScore) / 4.87 * 100
     sigName := "ELITE"
 
+// ── Long-only mode: suppress shorts for crypto ──
+if longOnlyMode
+    goShort := false
+
 // ═══════════════════════════════════════════════════════════════
 // TP/SL CALCULATION
 // ═══════════════════════════════════════════════════════════════
@@ -295,115 +282,92 @@ float slShort = na
 if goLong and i_useTP
     tpLong := close + atr * i_tpMult
     slLong := close - atr * i_slMult
-if goShort and i_useTP
+if goShort and i_useTP and not longOnlyMode
     tpShort := close - atr * i_tpMult
     slShort := close + atr * i_slMult
 
 // ═══════════════════════════════════════════════════════════════
-// SCREENER-COMPATIBLE PLOTS (numeric outputs for TradingView screener)
+// SCREENER-COMPATIBLE PLOTS
 // ═══════════════════════════════════════════════════════════════
-// Signal: +1 = Long, -1 = Short, 0 = Neutral
-float signalVal = goLong ? 1 : goShort ? -1 : 0
+float signalVal = goLong ? 1 : goShort and not longOnlyMode ? -1 : 0
 plot(signalVal, "Signal", color=color.new(color.blue, 100), display=display.data_window + display.status_line)
-
-// Signal strength: 0-100 (screener can filter "> 50" for strong signals)
 plot(sigStrength, "Strength", color=color.new(color.purple, 100), display=display.data_window + display.status_line)
-
-// Bull votes count (for consensus filtering)
 plot(bullVotes, "Bull Votes", color=color.new(color.green, 100), display=display.data_window + display.status_line)
-
-// Bear votes count
 plot(bearVotes, "Bear Votes", color=color.new(color.red, 100), display=display.data_window + display.status_line)
-
-// Weighted scores
 plot(bullScore, "Bull Score", color=color.new(color.green, 100), display=display.data_window + display.status_line)
 plot(bearScore, "Bear Score", color=color.new(color.red, 100), display=display.data_window + display.status_line)
-
-// RSI-2 value (screener: filter RSI2 < 10 for extreme oversold)
 plot(rsi2, "RSI-2", color=color.new(color.orange, 100), display=display.data_window + display.status_line)
-
-// ADX value (screener: filter > 25 for trending, < 20 for range-bound)
 plot(adxVal, "ADX", color=color.new(color.aqua, 100), display=display.data_window + display.status_line)
-
-// Funding proxy (screener: filter < -2 for overleveraged shorts)
 plot(fundingProxy, "Funding Proxy", color=color.new(color.teal, 100), display=display.data_window + display.status_line)
 
-// TP/SL levels for reference
 plot(tpLong, "TP Long", color=color.new(i_longColor, 80), style=plot.style_circles, linewidth=1, display=display.data_window)
 plot(slLong, "SL Long", color=color.new(i_shortColor, 80), style=plot.style_circles, linewidth=1, display=display.data_window)
 plot(tpShort, "TP Short", color=color.new(i_shortColor, 80), style=plot.style_circles, linewidth=1, display=display.data_window)
 plot(slShort, "SL Short", color=color.new(i_longColor, 80), style=plot.style_circles, linewidth=1, display=display.data_window)
 
-// Supertrend line
+// Overlays
 plot(stVal, "Supertrend", color=stDir == -1 ? i_longColor : i_shortColor, linewidth=1)
-
-// EMAs
-plot(e9, "EMA 9", color=color.new(#3b82f6, 60), linewidth=1)
-plot(e21, "EMA 21", color=color.new(#8b5cf6, 60), linewidth=1)
+plot(e9, "EMA 9", color=color.new(#3b82f6, 40), linewidth=2)
+plot(e21, "EMA 21", color=color.new(#8b5cf6, 40), linewidth=2)
 plot(e50, "EMA 50", color=color.new(#f97316, 50), linewidth=1)
 plot(e200, "EMA 200", color=color.new(#f59e0b, 40), linewidth=2)
-
-// Multi-sigma bands
 plot(bbUpSigma, "BB Upper Sigma", color=color.new(#ef4444, 80), linewidth=1, style=plot.style_circles)
 plot(bbLowSigma, "BB Lower Sigma", color=color.new(#22c55e, 80), linewidth=1, style=plot.style_circles)
 
 // ═══════════════════════════════════════════════════════════════
 // VISUAL SIGNALS
 // ═══════════════════════════════════════════════════════════════
+bool exitSignal = emaCrossDown and barOK
 plotshape(goLong and i_showLabels, "Long Signal", style=shape.triangleup, location=location.belowbar, color=i_longColor, size=size.small, text="LONG")
-plotshape(goShort and i_showLabels, "Short Signal", style=shape.triangledown, location=location.abovebar, color=i_shortColor, size=size.small, text="SHORT")
+plotshape(goShort and i_showLabels and not longOnlyMode, "Short Signal", style=shape.triangledown, location=location.abovebar, color=i_shortColor, size=size.small, text="SHORT")
+plotshape(exitSignal and i_showLabels and longOnlyMode, "Exit Signal", style=shape.xcross, location=location.abovebar, color=#f59e0b, size=size.tiny, text="EXIT")
 
-// Background tint on signal bars
-bgcolor(goLong ? color.new(i_longColor, 92) : goShort ? color.new(i_shortColor, 92) : na)
+bgcolor(goLong ? color.new(i_longColor, 92) : goShort and not longOnlyMode ? color.new(i_shortColor, 92) : na)
 
 // ═══════════════════════════════════════════════════════════════
-// ALERT CONDITIONS (for automation)
+// ALERT CONDITIONS
 // ═══════════════════════════════════════════════════════════════
 alertcondition(goLong, "AGElite Long", "Antigravity Elite LONG signal on {{ticker}} at {{close}}")
-alertcondition(goShort, "AGElite Short", "Antigravity Elite SHORT signal on {{ticker}} at {{close}}")
+alertcondition(goShort and not longOnlyMode, "AGElite Short", "Antigravity Elite SHORT signal on {{ticker}} at {{close}}")
+alertcondition(exitSignal, "EMA Exit", "EMA cross-under exit signal on {{ticker}} at {{close}}")
 alertcondition(consensusLong, "Consensus Long", "Elite Consensus LONG: multiple strategies agree on {{ticker}}")
-alertcondition(consensusShort, "Consensus Short", "Elite Consensus SHORT: multiple strategies agree on {{ticker}}")
-alertcondition(mercLong, "Mercury Fear Buy", "Mercury Fear Contrarian BUY on {{ticker}} — RSI14 extreme oversold")
 alertcondition(cr2Long, "Connors RSI-2 Buy", "Connors RSI-2 BUY on {{ticker}} — RSI2 extreme oversold")
-alertcondition(vsrLong, "Vol Spike Reversal", "Volatility Spike Reversal BUY on {{ticker}} — ATR spike + reversal candle")
 
 // ═══════════════════════════════════════════════════════════════
 // DASHBOARD TABLE
 // ═══════════════════════════════════════════════════════════════
-var table dash = table.new(position.top_right, 3, 10, bgcolor=#12121e, border_color=#1e1e3a, border_width=1, frame_color=#1e1e3a, frame_width=1)
+var table dash = table.new(position.top_right, 3, 9, bgcolor=#12121e, border_color=#1e1e3a, border_width=1, frame_color=#1e1e3a, frame_width=1)
 if barstate.islast and i_showDash
-    table.cell(dash, 0, 0, "AG Elite v1.2", text_color=#ffffff, text_size=size.small, text_halign=text.align_left, bgcolor=#1a1a2e)
+    string modeStr = longOnlyMode ? "LONG ONLY" : "Long+Short"
+    table.cell(dash, 0, 0, "AG Elite v1.3", text_color=#ffffff, text_size=size.small, text_halign=text.align_left, bgcolor=#1a1a2e)
     table.cell(dash, 1, 0, activeStrat, text_color=#3b82f6, text_size=size.small, text_halign=text.align_center, bgcolor=#1a1a2e)
-    table.cell(dash, 2, 0, sym, text_color=#888888, text_size=size.small, text_halign=text.align_right, bgcolor=#1a1a2e)
-    table.cell(dash, 0, 1, "RSI-2", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
-    table.cell(dash, 1, 1, str.tostring(rsi2, "#.0"), text_color=rsi2 < 20 ? #22c55e : rsi2 > 80 ? #ef4444 : #888888, text_size=size.tiny, text_halign=text.align_center)
-    table.cell(dash, 2, 1, rsi2 < i_rsiOS ? "OVERSOLD" : rsi2 > i_rsiOB ? "OVERBOUGHT" : "Neutral", text_color=rsi2 < i_rsiOS ? #22c55e : rsi2 > i_rsiOB ? #ef4444 : #666666, text_size=size.tiny, text_halign=text.align_right)
-    table.cell(dash, 0, 2, "RSI-14", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
-    table.cell(dash, 1, 2, str.tostring(rsi14, "#.0"), text_color=rsi14 < 35 ? #22c55e : rsi14 > 70 ? #ef4444 : #888888, text_size=size.tiny, text_halign=text.align_center)
-    table.cell(dash, 2, 2, rsi14 < 35 ? "FEAR" : rsi14 > 70 ? "GREED" : "Neutral", text_color=rsi14 < 35 ? #22c55e : rsi14 > 70 ? #ef4444 : #666666, text_size=size.tiny, text_halign=text.align_right)
-    table.cell(dash, 0, 3, "ADX", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
-    table.cell(dash, 1, 3, str.tostring(adxVal, "#.0"), text_color=strongTrend ? #22c55e : rangeBound ? #3b82f6 : #888888, text_size=size.tiny, text_halign=text.align_center)
-    table.cell(dash, 2, 3, strongTrend ? "TREND" : rangeBound ? "RANGE" : "Mixed", text_color=strongTrend ? #22c55e : rangeBound ? #3b82f6 : #666666, text_size=size.tiny, text_halign=text.align_right)
-    table.cell(dash, 0, 4, "EMA 9/21", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
-    table.cell(dash, 1, 4, e9 > e21 ? "BULL" : "BEAR", text_color=e9 > e21 ? #22c55e : #ef4444, text_size=size.tiny, text_halign=text.align_center)
-    table.cell(dash, 2, 4, close > e50 ? "> EMA50" : "< EMA50", text_color=close > e50 ? #22c55e : #ef4444, text_size=size.tiny, text_halign=text.align_right)
+    table.cell(dash, 2, 0, modeStr, text_color=longOnlyMode ? #22c55e : #888888, text_size=size.small, text_halign=text.align_right, bgcolor=#1a1a2e)
+    table.cell(dash, 0, 1, "EMA 9/21", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
+    table.cell(dash, 1, 1, e9 > e21 ? "BULL" : "BEAR", text_color=e9 > e21 ? #22c55e : #ef4444, text_size=size.tiny, text_halign=text.align_center)
+    table.cell(dash, 2, 1, close > e200 ? "> EMA200" : "< EMA200", text_color=close > e200 ? #22c55e : #ef4444, text_size=size.tiny, text_halign=text.align_right)
+    table.cell(dash, 0, 2, "RSI-2", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
+    table.cell(dash, 1, 2, str.tostring(rsi2, "#.0"), text_color=rsi2 < 20 ? #22c55e : rsi2 > 80 ? #ef4444 : #888888, text_size=size.tiny, text_halign=text.align_center)
+    table.cell(dash, 2, 2, rsi2 < i_rsiOS ? "OVERSOLD" : rsi2 > i_rsiOB ? "OVERBOUGHT" : "Neutral", text_color=rsi2 < i_rsiOS ? #22c55e : rsi2 > i_rsiOB ? #ef4444 : #666666, text_size=size.tiny, text_halign=text.align_right)
+    table.cell(dash, 0, 3, "RSI-14", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
+    table.cell(dash, 1, 3, str.tostring(rsi14, "#.0"), text_color=rsi14 < 35 ? #22c55e : rsi14 > 70 ? #ef4444 : #888888, text_size=size.tiny, text_halign=text.align_center)
+    table.cell(dash, 2, 3, rsi14 < 35 ? "FEAR" : rsi14 > 70 ? "GREED" : "Neutral", text_color=rsi14 < 35 ? #22c55e : rsi14 > 70 ? #ef4444 : #666666, text_size=size.tiny, text_halign=text.align_right)
+    table.cell(dash, 0, 4, "ADX", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
+    table.cell(dash, 1, 4, str.tostring(adxVal, "#.0"), text_color=strongTrend ? #22c55e : rangeBound ? #3b82f6 : #888888, text_size=size.tiny, text_halign=text.align_center)
+    table.cell(dash, 2, 4, strongTrend ? "TREND" : rangeBound ? "RANGE" : "Mixed", text_color=strongTrend ? #22c55e : rangeBound ? #3b82f6 : #666666, text_size=size.tiny, text_halign=text.align_right)
     table.cell(dash, 0, 5, "Supertrend", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
     table.cell(dash, 1, 5, stDir == -1 ? "BULL" : "BEAR", text_color=stDir == -1 ? #22c55e : #ef4444, text_size=size.tiny, text_halign=text.align_center)
     table.cell(dash, 2, 5, str.tostring(stVal, "#.2"), text_color=#666666, text_size=size.tiny, text_halign=text.align_right)
-    table.cell(dash, 0, 6, "Funding Px", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
-    table.cell(dash, 1, 6, str.tostring(fundingProxy, "#.1"), text_color=fundingProxy < -2 ? #22c55e : fundingProxy > 2 ? #ef4444 : #888888, text_size=size.tiny, text_halign=text.align_center)
-    table.cell(dash, 2, 6, fundingProxy < -2 ? "OVR SHORT" : fundingProxy > 2 ? "OVR LONG" : "Normal", text_color=fundingProxy < -2 ? #22c55e : fundingProxy > 2 ? #ef4444 : #666666, text_size=size.tiny, text_halign=text.align_right)
-    table.cell(dash, 0, 7, "HTF Trend", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
-    table.cell(dash, 1, 7, htfBullish ? "BULL" : "BEAR", text_color=htfBullish ? #22c55e : #ef4444, text_size=size.tiny, text_halign=text.align_center)
-    table.cell(dash, 2, 7, i_htfTrend == "None" ? "OFF" : i_htfTrend + " EMA200", text_color=#666666, text_size=size.tiny, text_halign=text.align_right)
+    table.cell(dash, 0, 6, "HTF Trend", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
+    table.cell(dash, 1, 6, htfBullish ? "BULL" : "BEAR", text_color=htfBullish ? #22c55e : #ef4444, text_size=size.tiny, text_halign=text.align_center)
+    table.cell(dash, 2, 6, i_htfTrend == "None" ? "OFF" : i_htfTrend + " EMA200", text_color=#666666, text_size=size.tiny, text_halign=text.align_right)
     string bullStr = str.tostring(bullVotes) + "/7 (" + str.tostring(bullScore, "#.1") + ")"
     string bearStr = str.tostring(bearVotes) + "/7 (" + str.tostring(bearScore, "#.1") + ")"
-    table.cell(dash, 0, 8, "Consensus", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
-    table.cell(dash, 1, 8, bullStr, text_color=consensusLong ? #22c55e : #888888, text_size=size.tiny, text_halign=text.align_center)
-    table.cell(dash, 2, 8, bearStr, text_color=consensusShort ? #ef4444 : #888888, text_size=size.tiny, text_halign=text.align_right)
-    string sigLabel = goLong ? ">>> LONG <<<" : goShort ? ">>> SHORT <<<" : "No Signal"
-    color sigColor = goLong ? #22c55e : goShort ? #ef4444 : #666666
-    table.cell(dash, 0, 9, sigLabel, text_color=sigColor, text_size=size.small, text_halign=text.align_left, bgcolor=#0a0a12)
+    table.cell(dash, 0, 7, "Consensus", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
+    table.cell(dash, 1, 7, bullStr, text_color=consensusLong ? #22c55e : #888888, text_size=size.tiny, text_halign=text.align_center)
+    table.cell(dash, 2, 7, bearStr, text_color=consensusShort ? #ef4444 : #888888, text_size=size.tiny, text_halign=text.align_right)
+    string sigLabel = goLong ? ">>> LONG <<<" : goShort and not longOnlyMode ? ">>> SHORT <<<" : "No Signal"
+    color sigColor = goLong ? #22c55e : goShort and not longOnlyMode ? #ef4444 : #666666
+    table.cell(dash, 0, 8, sigLabel, text_color=sigColor, text_size=size.small, text_halign=text.align_left, bgcolor=#0a0a12)
     string strengthStr = str.tostring(sigStrength, "#.0") + "%"
-    table.cell(dash, 1, 9, strengthStr, text_color=sigColor, text_size=size.small, text_halign=text.align_center, bgcolor=#0a0a12)
-    table.cell(dash, 2, 9, sigName, text_color=sigColor, text_size=size.small, text_halign=text.align_right, bgcolor=#0a0a12)
+    table.cell(dash, 1, 8, strengthStr, text_color=sigColor, text_size=size.small, text_halign=text.align_center, bgcolor=#0a0a12)
+    table.cell(dash, 2, 8, sigName, text_color=sigColor, text_size=size.small, text_halign=text.align_right, bgcolor=#0a0a12)
