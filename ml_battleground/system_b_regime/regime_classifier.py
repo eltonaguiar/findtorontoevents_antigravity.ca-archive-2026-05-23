@@ -470,13 +470,17 @@ def classify(
         - regime_duration is how many consecutive bars in this regime
     Falls back to rule-based classification when no trained model exists.
     """
-    # HARD OVERRIDE: Extreme F&G = forced regime classification
-    # When F&G < 15, the market IS trending down regardless of what indicators say.
-    # The old classifier returned "range_bound" at 80-99% confidence during F&G=8,
-    # which caused all BUY signals to pass, and they all lost money.
+    # EXTREME FEAR MODE (Feb 26 2026 fix):
+    # OLD: F&G<15 forced trending_down at 90% conf, which blocked ALL BUYs via
+    # regime directional filter. Combined with health gate blocking all SELLs,
+    # this produced ZERO picks — a total deadlock.
+    # NEW: F&G<15 still classifies as trending_down but with LOWER confidence (55%)
+    # so the directional filter (which requires >=70% conf) won't block BUYs.
+    # This lets the health gate decide (it allows BUYs >=0.55 conf at 50% size).
+    # Historically, extreme fear IS the best time to buy (contrarian edge).
     if fear_greed < 15:
-        print(f"  [Regime] F&G={fear_greed} < 15: FORCED trending_down (override)")
-        return "trending_down", 0.90, 0
+        print(f"  [Regime] F&G={fear_greed} < 15: trending_down (RELAXED conf=55%, extreme fear mode)")
+        return "trending_down", 0.55, 0
     if fear_greed > 85:
         print(f"  [Regime] F&G={fear_greed} > 85: FORCED trending_up (override)")
         return "trending_up", 0.90, 0

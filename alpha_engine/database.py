@@ -352,6 +352,21 @@ class SQLiteStore:
         hold_days = [r["hold_days"] for r in rows if r["hold_days"] is not None]
         avg_hold = sum(hold_days) / len(hold_days) if hold_days else 0
 
+        # Direction-aware stats (Feb 26 2026) — used by auto-tuner to avoid
+        # killing strategies that are strong in one direction
+        direction_stats = {}
+        for direction in ("BUY", "SELL"):
+            d_rows = [r for r in rows if r.get("signal_type") == direction]
+            d_pnls = [r["pnl_pct"] for r in d_rows if r["pnl_pct"] is not None]
+            if d_pnls:
+                d_wins = sum(1 for p in d_pnls if p > 0)
+                direction_stats[direction] = {
+                    "closed": len(d_pnls),
+                    "wins": d_wins,
+                    "win_rate": round(d_wins / len(d_pnls), 4),
+                    "avg_pnl": round(sum(d_pnls) / len(d_pnls), 6),
+                }
+
         stats = {
             "strategy": strategy,
             "closed_picks": len(pnls),
@@ -366,6 +381,7 @@ class SQLiteStore:
             "profit_factor": round(float(profit_factor), 3),
             "kelly_fraction": round(float(kelly), 4),
             "avg_hold_days": round(avg_hold, 1),
+            "direction_stats": direction_stats,
         }
 
         # Persist snapshot

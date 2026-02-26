@@ -57,12 +57,43 @@ TUNING_CONFIG = {
 
 # Strategies to HARD DISABLE immediately (confirmed net-negative by audit)
 # These drain capital and dilute edge — per Grok/KIMI/Comet deep research
+# Updated Feb 26 2026: added 6 more 0%-WR strategies (0% on ALL directions, non-ML)
 HARD_DISABLED_STRATEGIES = {
     "double_top_bottom_detector",
-    "fourier_cycle_detector",
+    "fourier_cycle_detector",        # ML but 0/6 — on probation, re-eval after retrain
     "m2_liquidity_lag",
-    "price_touch_recurrence",
-    "smart_money_fvg",
+    "price_touch_recurrence",        # 0/4 BUY + 0/1 SELL = 0/5
+    "smart_money_fvg",               # 0/8 BUY, -4.7% avg
+    "halloween_effect",              # 0/5 BUY, -9.4% avg (seasonal, irrelevant in fear)
+    "cross_sectional_momentum",      # 0/3 BUY, -10.2% avg
+    "exchange_netflow_reversal",     # 0/3 BUY, -7.8% avg
+    "momentum_mean_rev_blend",       # 0/3 BUY, -8.7% avg (contradictory logic)
+    "community_ict_fvg_selective",   # 1/8 BUY, -1.9% avg (ICT concepts unvalidated)
+    "monthly_seasonality",           # 1/8 BUY, -5.9% avg (calendar effects useless in crash)
+}
+
+# Strategies restricted to specific directions (great one way, terrible the other)
+# Based on closed-pick long/short analysis (Feb 26 2026)
+DIRECTION_RESTRICTED_STRATEGIES = {
+    # SELL-only: amazing SHORT record, mediocre/bad LONG
+    "autocorrelation_exploiter": "SELL",   # SELL 4/4=100% +16.7% vs BUY 1/2=50%
+    "multi_sigma_reversal": "SELL",        # SELL 3/3=100% +10.9% (no BUY data)
+    "volume_profile_value_area": "SELL",   # SELL 3/3=100% +12.8% vs BUY 1/2=50%
+    # BUY-only: strong LONG record
+    "fear_greed_extreme_dca": "BUY",       # BUY 3/3=100% +6.0% (contrarian by nature)
+    "spike_macd_divergence": "BUY",        # BUY 2/2=100% +1.4% (divergence = reversal)
+    "hurst_regime_adaptive": "BUY",        # BUY 3/4=75% +3.7% (also good SHORT but keep focus)
+}
+
+# Proven strategies that get 4x weight boost (Feb 26 2026 deep research)
+PROVEN_STRATEGY_BOOST = {
+    "autocorrelation_exploiter": 4.0,   # 83% WR, +12.2% avg, Sharpe high
+    "hurst_regime_adaptive": 4.0,       # 83% WR, +8.0% avg
+    "multi_sigma_reversal": 3.0,        # 100% WR, +10.9% avg (small sample)
+    "fear_greed_extreme_dca": 3.0,      # 100% WR, +6.0% avg (small sample)
+    "volume_profile_value_area": 3.0,   # 80% WR, +8.9% avg
+    "spike_macd_divergence": 2.0,       # 100% WR, +1.0% avg (good WR, small edge)
+    "price_level_magnetism": 2.0,       # 80% WR (PnL slightly negative but wins a lot)
 }
 
 # Persistent state file
@@ -157,19 +188,65 @@ def evaluate_strategies(db: SQLiteStore, state: dict) -> dict:
         rolling_sharpe = stats.get("rolling_sharpe", sharpe)
         max_dd = stats.get("max_drawdown", 0)
 
+        # ML strategies get more patience — they can improve with data (Feb 26 2026)
+        ml_keywords = ["ml_", "neural", "deep", "adaptive", "hurst", "fourier",
+                        "autocorrelation", "variance_ratio", "regime", "classifier"]
+        is_ml = any(kw in strategy_name.lower() for kw in ml_keywords)
+        # ML strategies need 12+ picks (vs 8) and lower disable threshold (25% vs 35%)
+        disable_picks_threshold = 12 if is_ml else 8
+        disable_wr_threshold = 0.25 if is_ml else cfg["disable_win_rate"]
+
+        # Direction-aware evaluation: check if strategy has a strong direction
+        # Don't kill a strategy that's 0% on BUY but 100% on SELL
+        direction_stats = stats.get("direction_stats", {})
+        has_strong_direction = False
+        strong_direction = None
+        for direction in ("BUY", "SELL"):
+            d_stats = direction_stats.get(direction, {})
+            d_closed = d_stats.get("closed", 0)
+            d_wr = d_stats.get("win_rate", 0)
+            if d_closed >= 2 and d_wr >= 0.60:
+                has_strong_direction = True
+                strong_direction = direction
+                break
+
         # Check for DISABLE conditions
-        if closed >= 8 and win_rate < cfg["disable_win_rate"]:
-            actions[strategy_name] = {
-                "action": "DISABLE",
-                "reason": f"Win rate {win_rate*100:.1f}% < {cfg['disable_win_rate']*100}% threshold (8+ picks)",
-                "stats": stats,
-            }
+        if closed >= disable_picks_threshold and win_rate < disable_wr_threshold:
+            if has_strong_direction:
+                # Don't disable — restrict to strong direction instead
+                actions[strategy_name] = {
+                    "action": "RESTRICT",
+                    "reason": f"Overall WR {win_rate*100:.1f}% bad, but {strong_direction} is strong. Restricting to {strong_direction} only.",
+                    "stats": stats,
+                    "restrict_direction": strong_direction,
+                }
+            elif is_ml:
+                # ML gets probation instead of immediate disable
+                actions[strategy_name] = {
+                    "action": "PROBATION",
+                    "reason": f"ML strategy: WR {win_rate*100:.1f}% < {disable_wr_threshold*100}% (patience, may improve with data)",
+                    "stats": stats,
+                }
+            else:
+                actions[strategy_name] = {
+                    "action": "DISABLE",
+                    "reason": f"Win rate {win_rate*100:.1f}% < {disable_wr_threshold*100}% threshold ({disable_picks_threshold}+ picks)",
+                    "stats": stats,
+                }
         elif sharpe < cfg["disable_sharpe"]:
-            actions[strategy_name] = {
-                "action": "DISABLE",
-                "reason": f"Sharpe {sharpe:.2f} < {cfg['disable_sharpe']} threshold",
-                "stats": stats,
-            }
+            if has_strong_direction:
+                actions[strategy_name] = {
+                    "action": "RESTRICT",
+                    "reason": f"Sharpe {sharpe:.2f} < 0 overall, but {strong_direction} is profitable. Restricting.",
+                    "stats": stats,
+                    "restrict_direction": strong_direction,
+                }
+            else:
+                actions[strategy_name] = {
+                    "action": "DISABLE",
+                    "reason": f"Sharpe {sharpe:.2f} < {cfg['disable_sharpe']} threshold",
+                    "stats": stats,
+                }
         elif closed >= 20 and rolling_sharpe < cfg["disable_rolling_sharpe"]:
             actions[strategy_name] = {
                 "action": "DISABLE",
@@ -245,11 +322,28 @@ def apply_actions(state: dict, actions: dict):
             # Remove from probation if present
             state["probation_strategies"].pop(strategy, None)
 
+        elif action == "RESTRICT":
+            # Strategy has a strong direction — restrict rather than kill
+            restrict_dir = info.get("restrict_direction", "BUY")
+            if "direction_restrictions" not in state:
+                state["direction_restrictions"] = {}
+            state["direction_restrictions"][strategy] = {
+                "allowed_direction": restrict_dir,
+                "since": datetime.now(timezone.utc).isoformat(),
+                "reason": info["reason"],
+            }
+            log_event(state, "RESTRICTED", strategy, info["reason"])
+            # Remove from disabled if it was there (we're restricting, not killing)
+            state["disabled_strategies"].pop(strategy, None)
+
         elif action == "ACTIVE":
             # Remove from probation if it recovered
             if strategy in state["probation_strategies"]:
                 log_event(state, "RECOVERED", strategy, f"Recovered from probation: {info['reason']}")
                 state["probation_strategies"].pop(strategy)
+            # Remove restriction if it recovered
+            if "direction_restrictions" in state:
+                state.get("direction_restrictions", {}).pop(strategy, None)
 
     # Re-enable disabled strategies if they've been disabled > 7 days
     # (give them another chance with fresh market conditions)
@@ -369,11 +463,34 @@ def get_disabled_strategies() -> set[str]:
     return disabled
 
 
-def get_boost_factors() -> dict[str, float]:
-    """Get boost factors for strategies (>1.0 means boosted)."""
+def get_direction_restrictions() -> dict[str, str]:
+    """Get direction restrictions for strategies.
+
+    Returns dict: {strategy_name: allowed_direction} where direction is "BUY" or "SELL".
+    Strategies not in this dict have no restriction (both directions allowed).
+    Merges static (data-backed) restrictions with dynamic (auto-tuner) restrictions.
+    """
+    restrictions = dict(DIRECTION_RESTRICTED_STRATEGIES)
+    # Merge dynamic restrictions from tuner state
     state = load_tuner_state()
-    return {s: info.get("boost_factor", 1.0)
-            for s, info in state.get("boosted_strategies", {}).items()}
+    for strat, info in state.get("direction_restrictions", {}).items():
+        if strat not in restrictions:  # Static takes precedence
+            restrictions[strat] = info.get("allowed_direction", "BUY")
+    return restrictions
+
+
+def get_boost_factors() -> dict[str, float]:
+    """Get boost factors for strategies (>1.0 means boosted).
+
+    Merges auto-tuner dynamic boosts with proven strategy static boosts.
+    Static boosts from PROVEN_STRATEGY_BOOST take precedence (data-backed).
+    """
+    state = load_tuner_state()
+    boosts = {s: info.get("boost_factor", 1.0)
+              for s, info in state.get("boosted_strategies", {}).items()}
+    # Apply proven strategy boosts (override dynamic if both exist)
+    boosts.update(PROVEN_STRATEGY_BOOST)
+    return boosts
 
 
 # ---------------------------------------------------------------------------

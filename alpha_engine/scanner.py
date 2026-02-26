@@ -732,13 +732,23 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     if strategy_filter in ("all", "equity"):
         strategies.update(EQUITY_STRATEGIES)
 
-    # Load disabled strategies from auto-tuner
+    # Load disabled strategies and direction restrictions from auto-tuner
     disabled = set()
+    direction_restrictions = {}
+    boost_factors = {}
     try:
-        from auto_tuner import get_disabled_strategies
+        from auto_tuner import get_disabled_strategies, get_direction_restrictions, get_boost_factors
         disabled = get_disabled_strategies()
+        direction_restrictions = get_direction_restrictions()
+        boost_factors = get_boost_factors()
         if disabled:
             print(f"  Auto-tuner: {len(disabled)} strategies disabled")
+        if direction_restrictions:
+            print(f"  Auto-tuner: {len(direction_restrictions)} strategies direction-restricted")
+        if boost_factors:
+            boosted = {k: v for k, v in boost_factors.items() if v > 1.0}
+            if boosted:
+                print(f"  Auto-tuner: {len(boosted)} strategies boosted")
     except Exception:
         pass
 
@@ -764,6 +774,23 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
                 signals = func(data)
 
             if signals:
+                # Apply direction restrictions (Feb 26 2026)
+                allowed_dir = direction_restrictions.get(name)
+                if allowed_dir:
+                    before = len(signals)
+                    signals = [s for s in signals if s.get("signal_type") == allowed_dir]
+                    if before != len(signals):
+                        print(f"  [{name}] direction filter: {before} -> {len(signals)} ({allowed_dir} only)")
+
+                # Apply boost factors to ML score / confidence
+                boost = boost_factors.get(name, 1.0)
+                if boost > 1.0:
+                    for s in signals:
+                        s["boost_factor"] = boost
+                        # Boost confidence by sqrt(factor) to avoid overriding caps
+                        old_conf = s.get("confidence", 0.5)
+                        s["confidence"] = round(min(0.95, old_conf * (boost ** 0.5)), 3)
+
                 # Annotate each signal with regime info (Action 3.1)
                 for i, s in enumerate(signals):
                     signals[i] = annotate_signal_with_regime(s, regime_cache)

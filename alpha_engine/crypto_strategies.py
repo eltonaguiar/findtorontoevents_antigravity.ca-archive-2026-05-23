@@ -119,9 +119,15 @@ def _smart_round(value: float) -> float:
 
 
 def _atr_tp_sl(close: pd.Series, high: pd.Series, low: pd.Series,
-               tp_mult: float = 3.0, sl_mult: float = 1.5,
+               tp_mult: float = 3.0, sl_mult: float = 2.25,
                atr_period: int = 14) -> tuple[float, float, float]:
-    """ATR-based TP/SL — adapts to current volatility."""
+    """ATR-based TP/SL — adapts to current volatility.
+
+    SL widened from 1.5x to 2.25x ATR (Feb 26 2026):
+    79/89 losses were SL_HIT — stops were inside normal volatility bands,
+    getting stop-hunted by crypto wicks. 2.25x gives room to breathe while
+    maintaining 1.33:1 R:R ratio (3.0 TP / 2.25 SL).
+    """
     atr_val = atr(high, low, close, atr_period)
     current_atr = float(atr_val.iloc[-1])
     price = float(close.iloc[-1])
