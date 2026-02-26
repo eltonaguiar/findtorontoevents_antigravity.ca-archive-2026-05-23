@@ -3458,5 +3458,6 @@ except ImportError:
 try:
     from mercury_ai_strategies import MERCURY_AI_STRATEGIES
     CRYPTO_STRATEGIES.update(MERCURY_AI_STRATEGIES)
-except ImportError:
-    pass
+except Exception as _e:
+    import sys
+    print(f"  [WARN] mercury_ai_strategies import failed: {type(_e).__name__}: {_e}", file=sys.stderr)
