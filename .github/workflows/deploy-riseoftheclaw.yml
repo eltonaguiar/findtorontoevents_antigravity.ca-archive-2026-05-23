@@ -203,29 +203,11 @@ jobs:
             echo "No DISCORD_WEBHOOK_FRESHPICKS set, skipping"
           fi
 
-      - name: Commit scanner data to repo
+      - name: Commit all scanner data (single atomic push)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          # Stage scanner output data files
-          git add KIMI_RISEOFTHECLAW/data/live_signals_now.json KIMI_RISEOFTHECLAW/data/live_competition.json KIMI_RISEOFTHECLAW/data/signal_tracking.json KIMI_RISEOFTHECLAW/data/paper_portfolio.json KIMI_RISEOFTHECLAW/data/algorithms.json KIMI_RISEOFTHECLAW/data/active_picks.json KIMI_RISEOFTHECLAW/data/freshpicks_sent.json 2>/dev/null || true
-          git add KIMI_RISEOFTHECLAW/data/ 2>/dev/null || true
-
-          if git diff --cached --quiet; then
-            echo "No scanner data changes to commit"
-          else
-            TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
-            git commit -m "KIMI_RISEOFTHECLAW scanner data [$TIMESTAMP]"
-            for i in 1 2 3; do
-              git pull --rebase origin main 2>/dev/null && git push origin main && echo "Scanner data committed and pushed" && break
-              echo "Push attempt $i failed, retrying..."
-              sleep 5
-            done
-          fi
-
-      - name: Sync scanner data to deployed dashboard directory
-        run: |
           # Copy key JSON data files to riseoftheclaw/data/ so GitHub Pages always has fresh data
           mkdir -p riseoftheclaw/data
           cp -f KIMI_RISEOFTHECLAW/data/live_competition.json riseoftheclaw/data/ 2>/dev/null || true
@@ -235,18 +217,19 @@ jobs:
           cp -f KIMI_RISEOFTHECLAW/data/paper_portfolio.json riseoftheclaw/data/ 2>/dev/null || true
           cp -f KIMI_RISEOFTHECLAW/data/active_picks.json riseoftheclaw/data/ 2>/dev/null || true
 
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add riseoftheclaw/data/ 2>/dev/null || true
+          # Stage both source and deployed-dashboard data in one shot
+          git add KIMI_RISEOFTHECLAW/data/ riseoftheclaw/data/ 2>/dev/null || true
 
           if git diff --cached --quiet; then
-            echo "No dashboard data changes to commit"
+            echo "No scanner data changes to commit"
           else
-            git commit -m "Sync KIMI scanner data to dashboard directory"
+            TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
+            git commit -m "Scanner data update [$TIMESTAMP]"
+            # Retry loop: rebase against any concurrent push before retrying
             for i in 1 2 3; do
-              git pull --rebase origin main 2>/dev/null && git push origin main && echo "Dashboard data synced and pushed" && break
-              echo "Push attempt $i failed, retrying..."
-              sleep 5
+              git pull --rebase origin main && git push origin main && echo "Data committed and pushed (attempt $i)" && break
+              echo "Push attempt $i failed, retrying in 10s..."
+              sleep 10
             done
           fi
 
