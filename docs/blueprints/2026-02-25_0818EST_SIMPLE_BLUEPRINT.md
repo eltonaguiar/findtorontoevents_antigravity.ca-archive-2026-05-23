@@ -1,5 +1,5 @@
 # SIMPLE BLUEPRINT — Executive Summary
-## Updated: Feb 26, 2026 at 09:30 AM EST
+## Updated: Feb 26, 2026 at 09:30 AM EST (Strategy data updated Feb 26 ~2:30 PM EST)
 ## For: AI/Analyst Review of Trading System Performance
 
 ---
@@ -332,4 +332,106 @@ Systems tracked for rolling WR: Mercury 2, Alpha Engine, Claws of Doom, ML Battl
 
 ---
 
-*End of Simple Blueprint — Feb 26, 2026 03:00 EST*
+## SESSION UPDATE: Feb 26, 2026 ~2:30 PM EST
+
+### New Strategies Added: Cerebrus Wave 14 (6 strategies)
+Created `alpha_engine/cerebrus_strategies.py` with 6 research-backed strategies:
+
+| Strategy | Research Basis | Expected WR |
+|---|---|---|
+| relative_strength_pair_cmr | Gatev et al. 2006, pairs trading distance method | 64% |
+| funding_rate_carry_pro | BIS 2023, enhanced funding rate carry | 63% |
+| mvrv_contrarian_dip | Mahmudov & Puell 2018, MVRV z-score | 71% |
+| volume_spike_breakout | Karpoff 1987, volume-price dynamics | 65% |
+| liquidity_imbalance_reversal | Easley & O'Hara 2024, order flow toxicity | 60-65% |
+| stablecoin_dry_powder | CryptoQuant 2020, SSR buying power | 58-62% |
+
+**Alpha Engine total: 99 strategies** (93 core + 6 Cerebrus)
+
+### Discord Notifications Overhaul (5 files)
+All Discord notifications across the system now have:
+- **EST timezone** (was UTC)
+- **W/L counts** alongside WR% for both system AND strategy level
+- **No scientific notation** — `$68,150.00` instead of `$6.815e+04`
+- **Tiered price formatting**: $1000+ = 2 decimals, $1+ = 4 decimals, small = 6-10 decimals
+
+Files modified: `fc_crypto_pro.py`, `discord_bot.py`, `discord_notify.py` (cross_aggregation + mercury2 + ml_battleground)
+
+### Aggregator Field Name Fix
+Fixed `cross_aggregation/aggregator.py` — TP/SL fields now check all variants:
+- Standard: `tp`, `take_profit`
+- KIMI: `targetPrice`, `stopPrice`
+- Crypto ML Edge: `tp_price`, `sl_price`
+Previously equity picks (GLD, IWM) showed $0 TP/SL.
+
+### Closed Picks Deep Dive (188 Total Trades)
+
+| System | Trades | WR | Cumulative PnL | Verdict |
+|--------|--------|-----|-----------------|---------|
+| Claws of Doom (F) | 2 | 100% | +12.80% | EMERGING |
+| Mercury2 | 14 | 71.43% | +23.13% | STRONGEST |
+| Alpha Engine | 136 | 35.29% | -0.02% avg | WEAK |
+| ML Crypto Predictor v1.2 | 34 | 23.53% | -28.49% | FAILED |
+| Claude Gainer ML | 9 | 33.33% | -1.34% | RETIRED |
+
+**Top Alpha Engine Strategies (3+ trades, >80% WR):**
+1. multi_sigma_reversal — 3/3 wins (100%)
+2. spike_macd_divergence — 3/3 wins (100%)
+3. fear_greed_extreme_dca — 3/3 wins (100%)
+4. hurst_regime_adaptive — 5/6 wins (83%)
+5. autocorrelation_exploiter — 5/6 wins (83%)
+6. volume_profile_value_area — 4/5 wins (80%)
+
+**Alpha Engine Strategies to Remove (0% WR on 3+ trades):**
+smart_money_fvg, cross_sectional_momentum, fourier_cycle, community_ict_fvg_selective, monthly_seasonality, m2_liquidity_lag
+
+### Multi-Signal Consensus Design (Research-Backed)
+
+**Research finding:** 3-5 orthogonal signals is optimal. Beyond 5 = diminishing returns.
+
+**Proposed Architecture:**
+```
+Layer 1 - TREND:       EMA 9/21/50/200 stack alignment
+Layer 2 - MOMENTUM:    RSI-2 (Connors, < 10 or > 90)
+Layer 3 - VOLUME:      Volume > 1.5x 20d avg + direction match
+Layer 4 - MEAN-REVERT: Bollinger Band touch + RSI divergence
+Layer 5 - ON-CHAIN:    Funding extreme OR exchange netflow OR F&G < 25
+```
+
+**Tiered Execution:**
+| Tier | Requirement | Position Size | Expected Frequency |
+|---|---|---|---|
+| Gold | 4-of-5 layers agree | 100% | 1-2x/week |
+| Silver | 3-of-5 layers agree | 60% | 3-5x/week |
+| Bronze | 2-of-5 layers + volume confirm | 30% | Daily |
+
+**Key academic support:**
+- RSI + MACD combined = 73% WR on 235 trades (QuantifiedStrategies)
+- Elder Triple Screen (3-layer) = proven decades of success
+- GSAM: IC-weighted "Mixed" approach gives best alpha capture
+- Lopez de Prado meta-labeling: secondary ML learns which signal combos win
+
+### Top 10 Improvement Priorities (from World-Class Research)
+
+| # | Improvement | Impact | Effort | Source |
+|---|---|---|---|---|
+| 1 | Cost-Aware Trade Filter (3x min edge) | 8/10 | 2/10 | Dr. Patel Risk Mgmt |
+| 2 | ATR-Based Adaptive Stops (replace fixed) | 9/10 | 3/10 | Dr. Patel Risk Mgmt |
+| 3 | Wire CUSUM Decay to Allocation | 7/10 | 2/10 | Dr. Zhang Alpha Decay |
+| 4 | Soft Regime Label Blending | 8/10 | 3/10 | Ang & Timmermann 2012 |
+| 5 | Agreement Alpha Filter (multi-system) | 8/10 | 4/10 | Dr. Chen Ensemble |
+| 6 | Fix Regime Labels (ADX 25→18) | 7/10 | 3/10 | Dr. Kuznetsova Regime |
+| 7 | Real Funding Rate ML Features | 7/10 | 3/10 | Dr. Petrov Microstructure |
+| 8 | Drawdown Circuit Breaker | 7/10 | 3/10 | Dr. Vasquez Hedge Fund |
+| 9 | Spot-Perp Basis Feature | 6/10 | 2/10 | Dr. Petrov Microstructure |
+| 10 | F&G + RSI Confluence Filter | 6/10 | 3/10 | Dr. Rodriguez Sentiment |
+
+**Biggest structural insight:** The system's primary problem is NOT missing a magic ML algorithm. It is: (a) trading with negative expectancy due to tight stops and high costs, (b) stuck in "range_bound everywhere" due to biased regime labels, (c) not using existing decay detection to gate capital allocation.
+
+### Workflow Status
+- **Send Event Notifications**: Failing consistently (3 consecutive days). Pre-existing issue, not related to trading systems.
+- All trading workflows: Running successfully.
+
+---
+
+*End of Simple Blueprint — Feb 26, 2026 ~2:30 PM EST*

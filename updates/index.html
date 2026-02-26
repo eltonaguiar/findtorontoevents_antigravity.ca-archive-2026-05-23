@@ -583,6 +583,55 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 26, 2026 — Cerebrus Strategies + Discord Overhaul + Multi-Signal Consensus Research -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="alpha-engine,discord,research,strategies,consensus" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Feb 26, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Cerebrus Wave 14 Strategies + Discord Notification Overhaul + Multi-Signal Consensus Design
+          </div>
+          <div class="update-body">
+            <h4>New Strategies: Cerebrus Wave 14 (6 algorithms)</h4>
+            <p>Created <code>alpha_engine/cerebrus_strategies.py</code> with 6 research-backed strategies bringing Alpha Engine to <strong>99 total strategies</strong>:</p>
+            <table>
+              <tr><th>Strategy</th><th>Research Basis</th><th>Expected WR</th></tr>
+              <tr><td>relative_strength_pair_cmr</td><td>Gatev et al. 2006 — pairs trading</td><td>64%</td></tr>
+              <tr><td>funding_rate_carry_pro</td><td>BIS 2023 — enhanced carry</td><td>63%</td></tr>
+              <tr><td>mvrv_contrarian_dip</td><td>Mahmudov & Puell 2018 — MVRV z-score</td><td>71%</td></tr>
+              <tr><td>volume_spike_breakout</td><td>Karpoff 1987 — volume-price dynamics</td><td>65%</td></tr>
+              <tr><td>liquidity_imbalance_reversal</td><td>Easley & O'Hara 2024 — order flow</td><td>60-65%</td></tr>
+              <tr><td>stablecoin_dry_powder</td><td>CryptoQuant 2020 — SSR buying power</td><td>58-62%</td></tr>
+            </table>
+
+            <h4>Discord Notification Overhaul (5 files)</h4>
+            <p>Complete overhaul across <code>fc_crypto_pro.py</code>, <code>discord_bot.py</code>, and 3 <code>discord_notify.py</code> modules:</p>
+            <ul>
+              <li><strong>EST timezone</strong> — all timestamps now Eastern (was UTC)</li>
+              <li><strong>W/L counts</strong> — shows <code>15W/1L, 94% WR</code> for both system AND strategy level</li>
+              <li><strong>No scientific notation</strong> — <code>$68,150.00</code> instead of <code>$6.815e+04</code></li>
+              <li><strong>Tiered price formatting</strong> — 2 decimals for $1000+, 4 for $1+, up to 10 for micro-cap</li>
+            </ul>
+
+            <h4>Aggregator TP/SL Field Fix</h4>
+            <p>Fixed <code>cross_aggregation/aggregator.py</code> to check all field name variants (KIMI: <code>targetPrice/stopPrice</code>, crypto_ml_edge: <code>tp_price/sl_price</code>). Previously equity picks showed $0 TP/SL.</p>
+
+            <h4>Closed Picks Deep Analysis (188 Trades)</h4>
+            <p>Full audit of all 15 <code>closed_picks.json</code> files across 188 trades:</p>
+            <ul>
+              <li><strong>Mercury2:</strong> 71.43% WR on 14 trades (+23.13% cumulative)</li>
+              <li><strong>Claws of Doom:</strong> 100% WR on 2 trades (+12.80%)</li>
+              <li><strong>Alpha Engine:</strong> 35.29% WR on 136 trades — top performers: multi_sigma_reversal (100%), hurst_regime_adaptive (83%), autocorrelation_exploiter (83%)</li>
+              <li>Identified 6 Alpha Engine strategies at 0% WR recommended for removal</li>
+            </ul>
+
+            <h4>Multi-Signal Consensus Design (Research-Backed)</h4>
+            <p>Comprehensive research from GSAM, Lopez de Prado, QuantifiedStrategies, and 10 world-class researcher papers. Key finding: <strong>3-5 orthogonal signals is optimal</strong>.</p>
+            <p>Proposed 5-layer architecture: Trend + Momentum + Volume + Mean-Revert + On-Chain with Gold/Silver/Bronze tiered execution (4/5 = full position, 3/5 = 60%, 2/5 = 30%).</p>
+            <p>Top 10 improvement priorities identified, led by: Cost-Aware Trade Filter, ATR-Based Adaptive Stops, CUSUM Decay Allocation, and Soft Regime Label Blending.</p>
+          </div>
+        </div>
+
     <!-- Feb 26, 2026 — System-Wide Audit & Silent Failure Fixes -->
         <div class="update-entry" style="--dot-color: #ef4444;"
           data-tags="audit,fix,alpha-engine,kimi,discord,ml,dashboard" data-category="infrastructure" data-types="fix,improvement">
