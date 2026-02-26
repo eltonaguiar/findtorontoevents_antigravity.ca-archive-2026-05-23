@@ -30,6 +30,10 @@ jobs:
       - name: Install dependencies
         run: pip install -r predictions/requirements.txt
 
+      - name: Run Twitter scraper
+        run: cd predictions && python scrapers/twitter_scraper.py
+        continue-on-error: true
+
       - name: Run Reddit scraper
         run: cd predictions && python scrapers/reddit_scraper.py
         env:
@@ -39,6 +43,10 @@ jobs:
 
       - name: Run TradingView scraper
         run: cd predictions && python scrapers/tradingview_scraper.py
+        continue-on-error: true
+
+      - name: Run Analyst scraper
+        run: cd predictions && python -c "from scrapers.analyst_scraper import run; run()"
         continue-on-error: true
 
       - name: Run price validator
