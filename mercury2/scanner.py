@@ -305,9 +305,28 @@ def run_scan():
         log.info(msg)
     closed.extend(newly_closed)
 
+    # ── 5b. Losing streak cooldown (Feb 26 2026 — external review feedback) ──
+    # If last 3 consecutive closed picks are all LOSS, pause new entries for this scan.
+    # Mercury 2 regression (94%→40%) partly caused by not pausing after consecutive losses.
+    # This avoids compounding losses during regime shifts.
+    STREAK_COOLDOWN = 3
+    streak_pause = False
+    if len(closed) >= STREAK_COOLDOWN:
+        recent = closed[-STREAK_COOLDOWN:]
+        if all(p.get("status") == "LOSS" for p in recent):
+            streak_pause = True
+            log.warning(
+                f"  LOSING STREAK COOLDOWN: Last {STREAK_COOLDOWN} closed picks are ALL losses. "
+                f"Pausing new entries this scan. Active picks ({len(still_active)}) still managed."
+            )
+
     # ── 6. Generate new signals ──
     new_picks = []
+    if streak_pause:
+        log.info("  Skipping new signal generation (losing streak cooldown active)")
     for sym, df in symbol_data.items():
+        if streak_pause:
+            break  # Skip all new signals during cooldown
         if sym in active_symbols:
             continue  # Already have an active pick
         if len(still_active) + len(new_picks) >= MAX_CONCURRENT_PICKS:

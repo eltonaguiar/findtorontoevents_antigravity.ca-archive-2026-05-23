@@ -583,6 +583,90 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 26, 2026 — Round 3: External Review Feedback Implementation -->
+        <div class="update-entry" style="--dot-color: #8b5cf6;"
+          data-tags="mercury,risk-management,external-review,stop-loss" data-category="trading" data-types="improvement,fix">
+          <div class="update-date">Feb 26, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Round 3</span>
+            External Review Feedback: Mercury 2 Stop-Hunting Fix + Losing Streak Cooldown
+          </div>
+          <div class="update-body">
+            <h4>Mercury 2 — SL/TP Widened (Same R:R)</h4>
+            <p>External review identified stop-hunting as #1 cause of Mercury 2's regression (94%→40% WR). Same root cause as Alpha Engine: crypto wicks hitting tight 1.5x ATR stops. Widened SL <strong>and</strong> TPs proportionally to preserve R:R ratio.</p>
+            <table>
+              <tr><th>Parameter</th><th>Before</th><th>After</th></tr>
+              <tr><td>SL (ATR mult)</td><td>1.5x</td><td><strong>2.0x</strong></td></tr>
+              <tr><td>TP1 (ATR mult)</td><td>1.5x</td><td><strong>2.0x</strong></td></tr>
+              <tr><td>TP2 (ATR mult)</td><td>3.0x</td><td><strong>4.0x</strong></td></tr>
+              <tr><td>R:R (TP1)</td><td>1:1</td><td>1:1 (preserved)</td></tr>
+              <tr><td>R:R (TP2)</td><td>2:1</td><td>2:1 (preserved)</td></tr>
+            </table>
+
+            <h4>Mercury 2 — Losing Streak Cooldown</h4>
+            <p>Mercury had 3 consecutive losses (AAVE -3.10%, AVAX -2.53%, SHIB -2.73%) during regime shift. Added automatic <strong>pause after 3 consecutive losses</strong> — skips new entries for one scan cycle while still managing existing positions. Prevents compounding losses during market regime transitions.</p>
+
+            <h4>MINI Blueprint Created</h4>
+            <p>Created <code>docs/blueprints/MINI_BLUEPRINT.md</code> — condensed 8000-char system overview with scorecard, what works/fails, all fixes, and dashboard links. For quick AI/analyst review.</p>
+
+            <h4>Risk Controls Audit (Already Implemented)</h4>
+            <p>External review flagged correlation/drawdown risks. Confirmed all already active:</p>
+            <table>
+              <tr><th>Control</th><th>Status</th><th>Threshold</th></tr>
+              <tr><td>Max crypto LONGs</td><td>Active</td><td>4 positions</td></tr>
+              <tr><td>Max crypto SHORTs</td><td>Active</td><td>2 positions</td></tr>
+              <tr><td>High-beta crypto cap</td><td>Active</td><td>3 LONGs max</td></tr>
+              <tr><td>Portfolio drawdown halt</td><td>Active</td><td>25% = full halt</td></tr>
+              <tr><td>Portfolio drawdown warning</td><td>Active</td><td>15% = half size</td></tr>
+              <tr><td>Meta-labeler gate</td><td>Active</td><td>All 6 ML scanners</td></tr>
+              <tr><td>DSR hard gate</td><td>Active</td><td>p-value > 0.05 blocked</td></tr>
+              <tr><td>Regime router</td><td>Active</td><td>No shorts in panic</td></tr>
+            </table>
+          </div>
+        </div>
+
+    <!-- Feb 26, 2026 — Round 2: System Fixes, Claws Expansion, Health Gate -->
+        <div class="update-entry" style="--dot-color: #f59e0b;"
+          data-tags="claws-of-doom,battleground,health-gate,kimi,mercury,crypto-ml-edge,system-fixes" data-category="trading" data-types="fix,improvement,feature">
+          <div class="update-date">Feb 26, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-fix">Round 2</span>
+            System Fixes: Health Gate Unblock, Claws 10 Symbols, KIMI Table, Smart Rounding
+          </div>
+          <div class="update-body">
+            <h4>Battleground Health Gate — Unblocked</h4>
+            <p>Root cause: <code>min(ml_score, confidence)</code> killed signals when ml_score defaults to 0.5 (no model trained). Changed to <code>max()</code> — use the BETTER score. Position sizing (50%/35%) is the real safety net. Also stopped WARNING level from blocking ALL BUYs at F&amp;G&lt;25 — now reduces size instead.</p>
+            <table>
+              <tr><th>Gate</th><th>Before</th><th>After</th></tr>
+              <tr><td>Confidence calc</td><td><code>min(ml, conf)</code> → 0.50</td><td><code>max(ml, conf)</code> → 0.65+</td></tr>
+              <tr><td>BUY threshold (F&amp;G≤15)</td><td>0.55</td><td>0.50</td></tr>
+              <tr><td>SELL threshold (F&amp;G≤15)</td><td>0.65</td><td>0.58</td></tr>
+              <tr><td>WARNING + F&amp;G&lt;25</td><td>Block all BUYs</td><td>Reduce BUY size 50%</td></tr>
+            </table>
+
+            <h4>Claws of Doom — Expanded to 10 Symbols (v3.2.1)</h4>
+            <p>Was: BTC, ETH, SOL only (3 symbols). Now: +BNB, XRP, DOGE, ADA, AVAX, LINK, DOT. All 5 price APIs + funding rates updated via centralized <code>SYMBOLS</code> config.</p>
+            <p><strong>Smart rounding fix:</strong> <code>round(price, 2)</code> killed precision for sub-$1 coins. DOGE at $0.098: entry=$0.10, TP=$0.10 (0% upside!). New <code>smart_round()</code>: $100+→2dp, $1-100→4dp, $0.01-1→6dp.</p>
+
+            <h4>KIMI Table Alignment Fixed</h4>
+            <p>Table had 18 header columns but only 11 data columns — 7 phantom headers (Safety, 1W, 1M, 3M, YTD, 1Y, Grade) caused data to appear under wrong headers. Removed unused columns.</p>
+
+            <h4>System C — "HEURISTIC MODE" Label</h4>
+            <p>Dashboard showed "MODEL TRAINED" + "Last Trained: Never" — contradictory. Now correctly shows "HEURISTIC MODE" when no neural net is actually trained.</p>
+
+            <h4>Mercury 2 — SHORT Explanation</h4>
+            <p>Added note explaining why Mercury 2 has zero SHORT picks: risk engine requires RSI&gt;70 + below SMA200, but in extreme fear market most coins are oversold (RSI 20-35), triggering the oversold guard. System is a contrarian dip-buyer by design.</p>
+
+            <h4>Updates Page — Corrected System Stats</h4>
+            <table>
+              <tr><th>System</th><th>Was Showing</th><th>Actual</th></tr>
+              <tr><td>Claws of Doom</td><td>0 picks, "Scanning"</td><td>3 active (BTC +3.3%, ETH +0.5%, SOL -1.4%), 100% WR</td></tr>
+              <tr><td>Crypto ML Edge</td><td>0 picks, "No picks yet"</td><td>2 active (IWM +0.7%, GLD +0.3%), 6 closed</td></tr>
+              <tr><td>Mercury 2</td><td>0 open, 10 closed, 0% WR</td><td>10 active, 25 closed, 40% WR</td></tr>
+            </table>
+          </div>
+        </div>
+
     <!-- Feb 26, 2026 — Full System Status: All Dashboards & Performance -->
         <div class="update-entry" style="--dot-color: #3b82f6;"
           data-tags="hub,dashboard,performance,sharpe,direction,long-short,all-systems" data-category="trading" data-types="feature,improvement">

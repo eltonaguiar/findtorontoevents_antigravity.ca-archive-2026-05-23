@@ -44,11 +44,14 @@ VOL_RISK_CAP = 0.04             # maximum risk per trade (4%)
 KELLY_FRACTION = 0.5            # half-Kelly for safety
 
 # ── TP/SL multipliers (ATR-based, tiered exit) ──
-TP1_ATR_MULT = 1.5           # TP1 = entry ± 1.5×ATR → close 50% (was single 2×ATR)
-TP2_ATR_MULT = 3.0           # TP2 = entry ± 3.0×ATR → close 25%, rest = runner
+# Feb 26 2026: Widened SL 1.5x→2.0x ATR and TPs proportionally to reduce
+# stop-hunting by crypto wicks. Same root cause as Alpha Engine regression
+# (89% of losses were SL_HIT). R:R preserved: TP1/SL still 1:1, TP2/SL still 2:1.
+TP1_ATR_MULT = 2.0           # TP1 = entry ± 2.0×ATR → close 50% (was 1.5×ATR)
+TP2_ATR_MULT = 4.0           # TP2 = entry ± 4.0×ATR → close 25%, rest = runner (was 3.0×ATR)
 TP1_CLOSE_PCT = 0.50         # Close 50% at TP1
 TP2_CLOSE_PCT = 0.25         # Close 25% at TP2 (remaining 25% = runner)
-SL_ATR_MULT = 1.5            # Stop Loss = entry ∓ 1.5×ATR
+SL_ATR_MULT = 2.0            # Stop Loss = entry ∓ 2.0×ATR (was 1.5×ATR)
 # Legacy alias for backward compat (used in ATR-edge guard)
 TP_ATR_MULT = TP1_ATR_MULT
 
