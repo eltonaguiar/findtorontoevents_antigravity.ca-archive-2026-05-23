@@ -52,6 +52,10 @@ Strategies 94-99: Wave 14 — Cerebrus AI Research (from cerebrus_strategies.py)
                   (RS-CMR Pairs, Funding Carry Pro, MVRV Contrarian Dip,
                   Volume Spike Breakout, Liquidity Imbalance Reversal,
                   Stablecoin Dry Powder)
+Strategies 100-107: Wave 15 — Untapped Alpha (from untapped_strategies.py)
+                  (Hurst Exponent Pairs, Max Pain Gravitational, PCR Contrarian,
+                  Google Trends Contrarian, Copper-Gold BTC Cycle, Options Expiry
+                  Anomaly, Turn-of-Month Enhanced, VIX Term Structure)
 
 References cited inline per strategy.
 """
@@ -3483,5 +3487,14 @@ except ImportError:
 try:
     from cerebrus_strategies import CEREBRUS_STRATEGIES
     CRYPTO_STRATEGIES.update(CEREBRUS_STRATEGIES)
+except ImportError:
+    pass
+
+# Merge Untapped strategies — Wave 15 (Hurst Exponent Pairs, Max Pain Gravitational,
+# PCR Contrarian, Google Trends Contrarian, Copper-Gold BTC Cycle, Options Expiry,
+# Turn-of-Month Enhanced, VIX Term Structure). Academic research (Feb 26 2026).
+try:
+    from untapped_strategies import UNTAPPED_STRATEGIES
+    CRYPTO_STRATEGIES.update(UNTAPPED_STRATEGIES)
 except ImportError:
     pass
