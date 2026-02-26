@@ -317,76 +317,65 @@ def _format_pick_line(p: dict) -> str:
     )
 
 
-def _build_discord_payload(picks: list[dict], system_wrs: dict) -> dict:
-    """Build Discord payload with multiple embeds to show ALL picks.
+def _build_discord_payloads(picks: list[dict], system_wrs: dict) -> list[dict]:
+    """Build multiple Discord payloads to show ALL picks.
 
-    Discord limits: 4096 chars per embed description, 10 embeds per message.
-    We pack as many picks per embed as fit, then continue in the next embed.
+    Discord webhook limit: 6000 chars total per message. With 32 picks at ~250 chars
+    each, we need multiple messages. Each payload gets one embed under the limit.
     """
     now = datetime.now(timezone.utc).strftime("%b %d, %Y %H:%M UTC")
 
     if not picks:
-        return {
-            "embeds": [{
-                "title": "FC-CRYPTO PRO — No Qualifying Picks Right Now",
-                "description": f"Scanned all systems. No picks pass the quality filter (WR>{MIN_SYSTEM_WR*100:.0f}% + Entry Room>{(1-MAX_ENTRY_ROOM_USED)*100:.0f}%).\n\nCheck back after the next scan cycle.",
-                "color": 0x888888,
-                "footer": {"text": f"FC-PRO v1.0 | {now}"},
-            }]
-        }
+        return [{"embeds": [{
+            "title": "FC-CRYPTO PRO — No Qualifying Picks Right Now",
+            "description": f"Scanned all systems. No picks pass the quality filter (WR>{MIN_SYSTEM_WR*100:.0f}% + Entry Room>{(1-MAX_ENTRY_ROOM_USED)*100:.0f}%).\n\nCheck back after the next scan cycle.",
+            "color": 0x888888,
+            "footer": {"text": f"FC-PRO v1.0 | {now}"},
+        }]}]
 
     qualified_systems = [f"{v['name']} ({v['wr']*100:.0f}%)" for k, v in system_wrs.items() if v["qualified"]]
-
-    # Build all pick lines
     all_lines = [_format_pick_line(p) for p in picks]
 
-    # Pack picks into embeds (max ~3800 chars per embed to leave room for header/footer)
+    # Pack picks into pages (max ~3800 chars per page)
     MAX_DESC = 3800
-    embeds = []
+    pages = []
     current_lines = []
     current_len = 0
 
     for line in all_lines:
-        line_len = len(line) + 2  # +2 for "\n\n" separator
+        line_len = len(line) + 2
         if current_len + line_len > MAX_DESC and current_lines:
-            embeds.append(current_lines)
+            pages.append(current_lines)
             current_lines = []
             current_len = 0
         current_lines.append(line)
         current_len += line_len
-
     if current_lines:
-        embeds.append(current_lines)
+        pages.append(current_lines)
 
-    # Build Discord embeds (max 10 per message)
-    discord_embeds = []
-    for idx, embed_lines in enumerate(embeds[:9]):  # Reserve last slot for summary
-        desc = "\n\n".join(embed_lines)
-        embed = {
-            "description": desc[:4090],
-            "color": 0x22c55e if picks[0]["direction"] == "LONG" else 0xef4444,
-        }
+    # Build one payload per page (each sent as separate webhook request)
+    payloads = []
+    for idx, page_lines in enumerate(pages):
+        desc = "\n\n".join(page_lines)
+        embed = {"description": desc[:4090], "color": 0x22c55e}
         if idx == 0:
             embed["title"] = f"🏆 FC-CRYPTO PRO — {len(picks)} Top Actionable Picks"
         else:
-            embed["title"] = f"📋 Picks (continued {idx + 1}/{min(len(embeds), 9) + 1})"
-        discord_embeds.append(embed)
+            embed["title"] = f"📋 FC-PRO — Page {idx + 1}/{len(pages) + 1}"
+        payloads.append({"embeds": [embed]})
 
-    # Summary embed (always last)
+    # Summary payload (last message)
     summary = f"━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
     summary += f"**Filters:** WR>{MIN_SYSTEM_WR*100:.0f}% | Entry Room>{(1-MAX_ENTRY_ROOM_USED)*100:.0f}% | Min {MIN_CLOSED_TRADES} trades\n"
     summary += f"**Qualified Systems:** {', '.join(qualified_systems) or 'None'}\n"
-    summary += f"**{len(picks)}** picks qualified out of all active positions"
-    if len(embeds) > 9:
-        overflow = sum(len(e) for e in embeds[9:])
-        summary += f"\n\n⚠️ {overflow} more picks couldn't fit — check `data/fc_crypto_pro_picks.json`"
-    discord_embeds.append({
+    summary += f"**{len(picks)}** picks shown — all qualifying active positions"
+    payloads.append({"embeds": [{
         "description": summary,
         "color": 0x3b82f6,
         "footer": {"text": f"FC-PRO v1.0 | Sorted by Score (WR × Room) | {now}"},
-    })
+    }]})
 
-    return {"embeds": discord_embeds[:10]}
+    return payloads
 
 
 def send_discord_embed(picks: list[dict], system_wrs: dict):
@@ -402,23 +391,44 @@ def send_discord_embed(picks: list[dict], system_wrs: dict):
         print("[ERROR] No Discord webhook URL configured", file=sys.stderr)
         return False
 
-    payload = _build_discord_payload(picks, system_wrs)
+    payloads = _build_discord_payloads(picks, system_wrs)
 
+    # Try each webhook until one works, then send all pages through it
     for wh_name, wh_url in webhooks:
         try:
+            # Test with first payload
             if _req:
-                resp = _req.post(wh_url, json=payload, timeout=15)
-                if resp.status_code in (200, 204):
-                    print(f"  [OK] Discord embed sent via {wh_name} ({len(picks)} picks)")
-                    return True
-                print(f"  [WARN] {wh_name} returned {resp.status_code}", file=sys.stderr)
+                resp = _req.post(wh_url, json=payloads[0], timeout=15)
+                if resp.status_code not in (200, 204):
+                    print(f"  [WARN] {wh_name} returned {resp.status_code}", file=sys.stderr)
+                    continue
             else:
-                data = json.dumps(payload).encode("utf-8")
+                data = json.dumps(payloads[0]).encode("utf-8")
                 req = urllib.request.Request(wh_url, data=data, headers={"Content-Type": "application/json"})
                 with urllib.request.urlopen(req, timeout=15) as resp:
-                    if resp.status in (200, 204):
-                        print(f"  [OK] Discord embed sent via {wh_name} ({len(picks)} picks)")
-                        return True
+                    if resp.status not in (200, 204):
+                        continue
+
+            # First message sent — now send remaining pages with small delay
+            sent = 1
+            for payload in payloads[1:]:
+                time.sleep(0.5)  # Rate limit: Discord allows ~5 req/sec per webhook
+                try:
+                    if _req:
+                        r = _req.post(wh_url, json=payload, timeout=15)
+                        if r.status_code in (200, 204):
+                            sent += 1
+                    else:
+                        d = json.dumps(payload).encode("utf-8")
+                        rq = urllib.request.Request(wh_url, data=d, headers={"Content-Type": "application/json"})
+                        with urllib.request.urlopen(rq, timeout=15):
+                            sent += 1
+                except Exception as e:
+                    print(f"  [WARN] Page send failed: {e}", file=sys.stderr)
+
+            print(f"  [OK] Discord: {sent}/{len(payloads)} messages sent via {wh_name} ({len(picks)} picks)")
+            return True
+
         except Exception as e:
             print(f"  [WARN] {wh_name} failed: {e}", file=sys.stderr)
 
