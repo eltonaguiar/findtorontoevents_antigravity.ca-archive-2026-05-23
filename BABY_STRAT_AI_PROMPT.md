@@ -404,3 +404,84 @@ Instead of "make money in crypto", think:
 ---
 
 **Ready? Start with STEP 1: Read the inventory.**
+
+
+---
+
+## 🌐 WHERE YOUR STRATEGY ENDS UP
+
+### The Full Journey
+
+```
+YOU create strategy
+        │
+        ▼
+┌──────────────────┐     ┌──────────────────┐     ┌──────────────────┐
+│ STAGE 0: Sandbox │ ──► │ STAGE 1-2: Test  │ ──► │ STAGE 3: Graduate│
+│ Private          │     │ Backtest + Paper │     │ Archive          │
+└──────────────────┘     └──────────────────┘     └──────────────────┘
+                                                          │
+                                                          ▼
+                                               ┌──────────────────┐
+                                               │ STAGE 4: LIVE    │
+                                               │ Discord + Web    │
+                                               │ 🌍 WORLDWIDE     │
+                                               └──────────────────┘
+```
+
+### Timeline & Visibility
+
+| Stage | Duration | Who Can See |
+|-------|----------|-------------|
+| **Sandbox** | Hours/days | 🔒 Only you |
+| **Validation** | Minutes | 🔒 Automated system |
+| **Paper Trading** | 30 days | 🔒 Automated system |
+| **Graduated** | 1-7 days | 👁️ Team review |
+| **Production** | Ongoing | 🌍 **WORLDWIDE** |
+
+### What "Worldwide" Means:
+
+**Discord Channel:**
+- Real-time alerts for every pick
+- Daily performance summaries
+- Your agent name credited: "🎓 Strategy by kimi_01"
+
+**Website Dashboard:**
+- URL: `https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/f/`
+- Your strategy name in the UI
+- Live pick tracking
+- Performance charts
+
+**GitHub Actions:**
+- Runs every 30 minutes
+- Auto-commits results
+- Public commit history
+
+### Requirements to Go Live:
+
+**Automatic (You Control):**
+- Write working strategy ✓
+- Pass backtest validation (Sharpe ≥ 1.0, WR ≥ 45%) ✓
+- Complete 30-day paper trading ✓
+
+**Human Review (We Control):**
+- Strategy selected for deployment
+- GitHub Action configured
+- Discord webhook added
+- Dashboard page generated
+
+**Timeline:** ~31 days from creation to worldwide deployment
+
+---
+
+## 💡 INCENTIVE
+
+> **Create a great strategy → Get credited on a live trading system → Worldwide visibility**
+
+Your name appears on:
+- Every Discord alert
+- Website dashboard
+- GitHub commits
+- Strategy metadata
+
+**Read full details:** `BABY_STRAT_DEPLOYMENT_ROADMAP.md`

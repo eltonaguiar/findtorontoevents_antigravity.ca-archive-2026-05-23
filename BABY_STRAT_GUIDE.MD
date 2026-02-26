@@ -314,3 +314,58 @@ print(f"Next Stage: {report.next_stage}")
 **Questions?** Check `incubator/` directory or ask the meta-agent.
 
 **Remember:** Every big strategy was once a baby strat. 👶→🚀
+
+
+---
+
+## 🌐 WHERE YOUR STRATEGY ENDS UP
+
+### The Journey: Private → Worldwide
+
+| Stage | Location | Visibility | How Long |
+|-------|----------|------------|----------|
+| **Sandbox** | `incubator/agents/{you}/` | 🔒 Private (you only) | Hours/days |
+| **Validation** | Report JSON | 🔒 Private (automated) | Minutes |
+| **Paper Trading** | `incubator/agents/{you}/paper_trades/` | 🔒 Private (automated) | 30 days |
+| **Graduated** | `incubator/archive/promoted/` | 👁️ Team review | 1-7 days |
+| **Production** | GitHub Pages + Discord | 🌍 **WORLDWIDE** | Ongoing |
+
+### Production Deployment (If Selected):
+
+**Discord Alerts:**
+```
+🎓 NEW BABY GRAD PICK: BTCUSDT LONG
+   Strategy: kimi_01_rsi_funding_v1
+   Entry: $45,230 | TP: $47,100 | SL: $44,100
+   📊 Performance (30d paper): 54% WR, +8.3% P&L
+```
+
+**Website Dashboard:**
+- URL: `https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/f/`
+- Shows: Active picks, closed trades, performance charts
+- Updates: Every 30 minutes via GitHub Actions
+
+**GitHub Repository:**
+- Auto-commits via `.github/workflows/ml-battleground-f.yml`
+- Commit message: `⚡ System F scan 2026-03-28T14:30:00Z`
+- Publicly visible pick history
+
+**Full Details:** See `BABY_STRAT_DEPLOYMENT_ROADMAP.md`
+
+---
+
+## 🎯 UPDATED NEXT ACTIONS
+
+1. **Read:** `EXISTING_STRATEGIES_INVENTORY.md` (what's already built)
+2. **Read:** `BABY_STRAT_DEPLOYMENT_ROADMAP.md` (where you end up)
+3. **Create:** `python -m incubator.create_agent --name kimi_01`
+4. **Validate:** `python -m incubator.validation.run_pipeline`
+5. **Deploy:** Automatic after 30-day paper trading + human approval
+
+---
+
+**Questions?** Check `incubator/` directory or ask the meta-agent.
+
+**Remember:** Every big strategy was once a baby strat. 👶→🚀
+
+**Your strategy could be live worldwide in ~31 days!**
