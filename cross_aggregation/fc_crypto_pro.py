@@ -510,6 +510,13 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict,
             if not cur_price:
                 continue
 
+            # Skip picks where SL has already been breached (already stopped out)
+            if sl:
+                if direction == "LONG" and cur_price < sl:
+                    continue
+                if direction == "SHORT" and cur_price > sl:
+                    continue
+
             if direction == "LONG":
                 if tp <= entry:
                     continue
