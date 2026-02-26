@@ -161,19 +161,23 @@ def apply_health_gate(
             fng = sig.get("fng", sig.get("fear_greed", 50))
             break
         if fng <= 15:
-            # Extreme fear — allow BOTH directions with elevated confidence.
-            # Shorts work well here (user's manual shorts +3.5% NEAR, +1.2% SOL).
-            # Longs also valid (capitulation bounces). Require high confidence for both.
+            # Extreme fear — allow BOTH directions with reduced sizing.
+            # Use max(ml_score, confidence) — min() was killing signals when
+            # ml_score defaults to 0.5 (no model trained yet). The position
+            # sizing reduction (50%/35%) is the real safety net, not the gate.
             filtered = []
             for s in signals:
-                conf = min(s.get("ml_score", 0.5), s.get("confidence", 0.5))
+                ml = s.get("ml_score", 0)
+                sc = s.get("confidence", 0)
+                # Use whichever score is available; if both exist, use max
+                conf = max(ml, sc) if (ml > 0 and sc > 0) else (ml or sc or 0)
                 sig_type = s.get("signal_type", "BUY")
-                if sig_type == "BUY" and conf >= 0.55:
+                if sig_type == "BUY" and conf >= 0.50:
                     s["position_size_pct"] = s.get("position_size_pct", 2.0) * 0.50
                     s["health_adjusted"] = True
                     filtered.append(s)
-                elif sig_type == "SELL" and conf >= 0.65:
-                    # Higher bar for shorts in capitulation — must be high conviction
+                elif sig_type == "SELL" and conf >= 0.58:
+                    # Moderate bar for shorts — sizing is already 35%
                     s["position_size_pct"] = s.get("position_size_pct", 2.0) * 0.35
                     s["health_adjusted"] = True
                     s["panic_sell"] = True
@@ -184,8 +188,8 @@ def apply_health_gate(
         for sig in signals:
             ml_score = sig.get("ml_score", 0)
             strat_conf = sig.get("confidence", 0)
-            conf = min(ml_score, strat_conf)  # Conservative: use LOWER estimate
-            if sig.get("signal_type") == "SELL" and conf >= 0.75:  # Raised from 0.50
+            conf = max(ml_score, strat_conf) if (ml_score > 0 and strat_conf > 0) else (ml_score or strat_conf or 0)
+            if sig.get("signal_type") == "SELL" and conf >= 0.65:
                 sig["position_size_pct"] = sig.get("position_size_pct", 2.0) * 0.25
                 sig["health_adjusted"] = True
                 sig["panic_sell"] = True
@@ -212,11 +216,11 @@ def apply_health_gate(
     for sig in signals:
         conf = sig.get("confidence", sig.get("ml_score", 0))
         if conf >= min_conf:
-            # In WARNING, block BUY signals if Fear & Greed < 25
+            # In WARNING, reduce BUY size further if F&G < 25 (but don't block)
             if health == MarketHealth.WARNING:
                 fg = sig.get("fear_greed", 50)
                 if fg < 25 and sig.get("signal_type", "BUY") == "BUY":
-                    continue  # Skip BUY in extreme fear WARNING
+                    sig["position_size_pct"] = sig.get("position_size_pct", 2.0) * 0.50
             sig["position_size_pct"] = sig.get("position_size_pct", 2.0) * size_mult
             sig["health_adjusted"] = True
             filtered.append(sig)
