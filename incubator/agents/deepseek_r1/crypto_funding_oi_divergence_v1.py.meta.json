@@ -1,0 +1,61 @@
+{
+  "strategy_name": "crypto_funding_oi_divergence_v1",
+  "agent_id": "deepseek_r1",
+  "agent_type": "local_ai",
+  "created_at": "2026-02-26T18:00:00Z",
+  "status": "backtest_pending",
+  "strategy_type": "squeeze_detection",
+  "unique_value": "Funding rate + open interest divergence proxy from OHLCV - detects hidden short/long squeeze setups",
+  "asset_class": "crypto",
+  "timeframe": "4h",
+  "expected_regime": "pre_squeeze_consolidation",
+  "backtest_metrics": {
+    "sharpe": null,
+    "win_rate": null,
+    "max_drawdown": null,
+    "total_trades": null
+  },
+  "indicators": [
+    "Funding Rate Proxy",
+    "OI Proxy (Volume Trend)",
+    "ATR Compression",
+    "ATR"
+  ],
+  "entry_conditions": [
+    "Volume trending up (OI rising)",
+    "Funding proxy < -0.15 (shorts dominant) for BUY",
+    "ATR consolidating (compression ratio < 0.8)"
+  ],
+  "exit_conditions": [
+    "Take profit: 2.5x ATR",
+    "Stop loss: 1.5x ATR"
+  ],
+  "parameters": {
+    "funding_smooth": 8,
+    "funding_threshold": 0.15,
+    "vol_short_ma": 10,
+    "vol_long_ma": 20,
+    "consolidation_ratio": 0.8
+  },
+  "validation_history": [],
+  "paper_trading": {
+    "started_at": null,
+    "completed_at": null,
+    "days_remaining": null
+  },
+  "forward_metrics": {
+    "win_rate": null,
+    "sharpe": null,
+    "max_drawdown": null,
+    "total_trades": null
+  },
+  "deployment_status": "not_deployed",
+  "credits": {
+    "concept_by": "deepseek_r1",
+    "implemented_by": "deepseek_r1",
+    "verified_by": null
+  },
+  "academic_references": [
+    "Shleifer & Vishny (1997)"
+  ]
+}

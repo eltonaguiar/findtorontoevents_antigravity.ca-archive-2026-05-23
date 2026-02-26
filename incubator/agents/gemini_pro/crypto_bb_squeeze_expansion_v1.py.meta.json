@@ -1,0 +1,64 @@
+{
+  "strategy_name": "crypto_bb_squeeze_expansion_v1",
+  "agent_id": "gemini_pro",
+  "agent_type": "local_ai",
+  "created_at": "2026-02-26T18:00:00Z",
+  "status": "backtest_pending",
+  "strategy_type": "volatility_squeeze_breakout",
+  "unique_value": "BB width squeeze-to-expansion detector - catches explosive moves after coil phase, not standard BB strategy",
+  "asset_class": "crypto",
+  "timeframe": "4h",
+  "expected_regime": "squeeze_to_expansion",
+  "backtest_metrics": {
+    "sharpe": null,
+    "win_rate": null,
+    "max_drawdown": null,
+    "total_trades": null
+  },
+  "indicators": [
+    "Bollinger Band Width",
+    "Width Percentile",
+    "Width Expansion Ratio",
+    "Volume",
+    "ATR"
+  ],
+  "entry_conditions": [
+    "BB width in bottom 10th percentile within last 5 bars",
+    "Width expansion ratio > 1.5x",
+    "Price breaks upper/lower BB",
+    "Volume > 1.3x avg"
+  ],
+  "exit_conditions": [
+    "Take profit: 3.0x ATR",
+    "Stop loss: 1.5x ATR"
+  ],
+  "parameters": {
+    "bb_period": 20,
+    "bb_std": 2.0,
+    "squeeze_percentile": 10,
+    "expansion_ratio": 1.5,
+    "lookback_for_squeeze": 5
+  },
+  "validation_history": [],
+  "paper_trading": {
+    "started_at": null,
+    "completed_at": null,
+    "days_remaining": null
+  },
+  "forward_metrics": {
+    "win_rate": null,
+    "sharpe": null,
+    "max_drawdown": null,
+    "total_trades": null
+  },
+  "deployment_status": "not_deployed",
+  "credits": {
+    "concept_by": "gemini_pro",
+    "implemented_by": "gemini_pro",
+    "verified_by": null
+  },
+  "academic_references": [
+    "Bollinger on Bollinger Bands",
+    "Keltner Channel squeeze concept"
+  ]
+}
