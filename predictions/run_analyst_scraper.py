@@ -55,7 +55,7 @@ async def main() -> None:
         return
 
     # Run the scraper
-    total = await run_scraper()
+    total = run_scraper()
 
     # Export data
     export_data()
