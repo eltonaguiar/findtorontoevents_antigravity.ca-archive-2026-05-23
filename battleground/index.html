@@ -257,19 +257,21 @@ console.log('Failed to load from:', url, e.message);
 if (data && data.strategies) {
 BABY_STRATS = data.strategies.map(s => ({
 name: s.name || s.strategy_name,
-agent: s.agent_id,
+agent: s.agent_id || 'unknown',
 status: s.status,
 backtest: {
-winRate: s.backtest_metrics?.win_rate || 0,
-sharpe: s.backtest_metrics?.sharpe || 0,
-maxDrawdown: s.backtest_metrics?.max_drawdown || 0,
+winRate: s.backtest_metrics?.win_rate,
+sharpe: s.backtest_metrics?.sharpe,
+maxDrawdown: s.backtest_metrics?.max_drawdown,
 trades: s.backtest_metrics?.total_trades || 0
 },
 paperTrading: s.paper_trading,
 category: s.category || s.strategy_type
 }));
+console.log('Loaded', BABY_STRATS.length, 'strategies');
 } else {
 // Fallback: minimal data
+console.log('Using fallback data');
 BABY_STRATS = generateFallbackData();
 }
 
