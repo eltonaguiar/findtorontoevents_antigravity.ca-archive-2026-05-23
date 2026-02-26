@@ -605,9 +605,9 @@ def day_of_week_effect(data: dict[str, pd.DataFrame],
 
 # Alts to rotate into during alt season
 _ALT_ROTATION_SYMBOLS = [
-    "ETH-USD", "SOL-USD", "AVAX-USD", "NEAR-USD", "SUI20947-USD",
+    "ETH-USD", "SOL-USD", "AVAX-USD", "NEAR-USD", "SUI-USD",
     "INJ-USD", "TIA-USD", "LINK-USD", "DOT-USD", "ADA-USD",
-    "DOGE-USD", "SHIB-USD", "PEPE24478-USD",
+    "DOGE-USD", "SHIB-USD", "PEPE-USD",
 ]
 
 

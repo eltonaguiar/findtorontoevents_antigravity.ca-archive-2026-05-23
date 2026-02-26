@@ -1116,9 +1116,9 @@ def ape_wisdom_social_momentum(data: dict[str, pd.DataFrame]) -> list[dict]:
         "BTC": "BTC-USD", "ETH": "ETH-USD", "SOL": "SOL-USD",
         "BNB": "BNB-USD", "XRP": "XRP-USD", "ADA": "ADA-USD",
         "AVAX": "AVAX-USD", "LINK": "LINK-USD", "DOT": "DOT-USD",
-        "DOGE": "DOGE-USD", "SHIB": "SHIB-USD", "PEPE": "PEPE24478-USD",
+        "DOGE": "DOGE-USD", "SHIB": "SHIB-USD", "PEPE": "PEPE-USD",
         "ATOM": "ATOM-USD", "INJ": "INJ-USD", "NEAR": "NEAR-USD",
-        "SUI": "SUI20947-USD", "WIF": "WIF-USD", "BONK": "BONK-USD",
+        "SUI": "SUI-USD", "WIF": "WIF-USD", "BONK": "BONK-USD",
     }
 
     for item in raw["results"][:20]:  # Top 20 by rank

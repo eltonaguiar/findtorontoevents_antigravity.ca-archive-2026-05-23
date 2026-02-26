@@ -9141,8 +9141,8 @@ def run_scanner() -> int:
     live["todaysPicks"] = new_picks_flat
     save_json(live_path, live)
 
-    # active_picks.json (flat)
-    all_picks: list[dict] = []
+    # active_picks.json (flat) — deduplicated: keep highest-scored pick per symbol
+    _all_picks_raw: list[dict] = []
     for algo in live["algorithms"]:
         for p in algo.get("activePicks", []):
             entry = {**p, "algorithm": algo["id"], "algorithmName": algo.get("name", "")}
@@ -9151,7 +9151,25 @@ def run_scanner() -> int:
             if sym in double_ignite_symbols:
                 entry["double_ignite"] = True
                 entry["ignite_streak"] = 2
-            all_picks.append(entry)
+            _all_picks_raw.append(entry)
+
+    # Deduplicate: keep only the highest-scored pick per symbol
+    def _pick_score(p: dict) -> float:
+        """Score a pick for dedup ranking: confluence_score > mlWinProb > confidence."""
+        for key in ("confluence_score", "mlWinProb", "confidence"):
+            v = p.get(key)
+            if v is not None and float(v) > 0:
+                return float(v)
+        return 0.0
+
+    _best_by_symbol: dict[str, dict] = {}
+    for _p in _all_picks_raw:
+        _sym = _p.get("symbol", "")
+        if _sym not in _best_by_symbol or _pick_score(_p) > _pick_score(_best_by_symbol[_sym]):
+            _best_by_symbol[_sym] = _p
+    all_picks = list(_best_by_symbol.values())
+    if len(_all_picks_raw) != len(all_picks):
+        print(f"  [DEDUP] {len(_all_picks_raw)} raw picks → {len(all_picks)} unique symbols")
 
     # Safety check + performance breakdown (shared modules)
     try:
@@ -9315,10 +9333,13 @@ def run_scanner() -> int:
                     "confidence": int(pick.get("mlWinProb", 0.5) * 100),
                     "tp_probability": pick.get("tpProbability", 0.50),   # v11.4 Brownian P(TP)
                     "price": ep,
+                    "entryPrice": ep,                       # alias for aggregator compatibility
                     "take_profit": tp,                      # cost-adjusted (net) TP
                     "gross_tp": _sig_gross_tp,              # v11.6: pre-cost TP
                     "net_tp": tp,                           # v11.6: same as take_profit
                     "stop_loss": sl,
+                    "targetPrice": tp,                      # alias for aggregator compatibility
+                    "stopPrice": sl,                        # alias for aggregator compatibility
                     "transaction_cost_estimate": _sig_cost_pct,  # v11.6: round-trip cost %
                     "risk_reward": round(abs(tp - ep) / abs(ep - sl), 2) if abs(ep - sl) > 0 else 0,
                     "algorithm": algo_id,

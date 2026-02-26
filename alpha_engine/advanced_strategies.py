@@ -542,11 +542,11 @@ def altcoin_dip_amplifier(data: dict[str, pd.DataFrame],
     # Expected amplification factors
     AMPLIFIERS = {
         "ETH-USD": 1.3, "SOL-USD": 2.0, "AVAX-USD": 1.8,
-        "NEAR-USD": 2.0, "SUI20947-USD": 2.2, "INJ-USD": 1.9,
+        "NEAR-USD": 2.0, "SUI-USD": 2.2, "INJ-USD": 1.9,
         "TIA-USD": 2.0, "LINK-USD": 1.5, "DOT-USD": 1.7,
         "ADA-USD": 1.6,
         # Memes amplify even more
-        "DOGE-USD": 2.0, "SHIB-USD": 2.5, "PEPE24478-USD": 3.0,
+        "DOGE-USD": 2.0, "SHIB-USD": 2.5, "PEPE-USD": 3.0,
         "WIF-USD": 3.0, "BONK-USD": 3.0, "FLOKI-USD": 2.5,
     }
 
@@ -1038,10 +1038,10 @@ def sector_momentum_7d(data: dict[str, pd.DataFrame],
 
     # Map categories to our symbols
     SECTOR_SYMBOLS = {
-        "layer-1": ["SOL-USD", "AVAX-USD", "NEAR-USD", "SUI20947-USD"],
+        "layer-1": ["SOL-USD", "AVAX-USD", "NEAR-USD", "SUI-USD"],
         "smart-contract-platform": ["ETH-USD", "SOL-USD", "ADA-USD", "BNB-USD"],
         "defi": ["LINK-USD", "INJ-USD"],
-        "meme-token": ["DOGE-USD", "SHIB-USD", "PEPE24478-USD", "WIF-USD", "BONK-USD"],
+        "meme-token": ["DOGE-USD", "SHIB-USD", "PEPE-USD", "WIF-USD", "BONK-USD"],
         "infrastructure": ["DOT-USD", "LINK-USD", "FIL-USD"],
         "real-world-assets": ["LINK-USD"],  # LINK is heavily RWA-adjacent
         "artificial-intelligence": ["NEAR-USD", "FIL-USD"],

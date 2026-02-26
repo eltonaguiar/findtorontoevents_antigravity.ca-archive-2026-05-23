@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import sys
 import time
 from datetime import datetime, timezone
@@ -67,6 +68,56 @@ TIER_MED_RR = 1.5
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+# ---------------------------------------------------------------------------
+# 0. Data quality fixes: symbol sanitizer, direction/timestamp backfill, dedup
+# ---------------------------------------------------------------------------
+
+_COINGECKO_ID_RE = re.compile(r'^([A-Z]+)\d{4,}-(.+)$')
+
+
+def sanitize_symbols(picks: list[dict]) -> list[dict]:
+    """Strip CoinGecko numeric IDs from symbols (e.g. PEPE24478-USD -> PEPE-USD)."""
+    for pick in picks:
+        sym = pick.get("symbol", "")
+        m = _COINGECKO_ID_RE.match(sym)
+        if m:
+            clean = f"{m.group(1)}-{m.group(2)}"
+            print(f"  [SANITIZE] {sym} -> {clean}")
+            pick["symbol"] = clean
+            # Also fix the pick ID which embeds the symbol
+            pick["id"] = pick.get("id", "").replace(sym, clean)
+    return picks
+
+
+def backfill_direction_and_timestamp(picks: list[dict]) -> list[dict]:
+    """Ensure every pick has 'direction' and 'timestamp' fields."""
+    now = _now_iso()
+    for pick in picks:
+        # Backfill direction from signal_type
+        if not pick.get("direction"):
+            sig = pick.get("signal_type", "BUY").upper()
+            pick["direction"] = "SHORT" if sig in ("SELL", "SHORT") else "LONG"
+        # Backfill timestamp from created_at or current time
+        if not pick.get("timestamp"):
+            pick["timestamp"] = pick.get("created_at") or now
+    return picks
+
+
+def deduplicate_picks(picks: list[dict]) -> list[dict]:
+    """Keep only the highest-confidence pick per symbol."""
+    best: dict[str, dict] = {}
+    for pick in picks:
+        sym = pick.get("symbol", "")
+        conf = pick.get("confidence") or 0
+        if sym not in best or conf > (best[sym].get("confidence") or 0):
+            best[sym] = pick
+    deduped = list(best.values())
+    removed = len(picks) - len(deduped)
+    if removed:
+        print(f"  [DEDUP] Removed {removed} duplicate picks, kept {len(deduped)} unique symbols")
+    return deduped
 
 
 # ---------------------------------------------------------------------------
@@ -503,6 +554,21 @@ def _save_last_discord_alerts(ids: set[str]):
         json.dump(list(ids), f)
 
 
+def _fmt_price(val) -> str:
+    """Format price without scientific notation."""
+    if val is None or val == 0:
+        return "$0"
+    val = float(val)
+    if val >= 1000:
+        return f"${val:,.2f}"
+    elif val >= 1:
+        return f"${val:.4f}"
+    elif val >= 0.001:
+        return f"${val:.6f}"
+    else:
+        return f"${val:.10f}"
+
+
 def send_discord_alerts(signals: list[dict]):
     """Send up to 5 new Tier-1 signals to Discord via webhook."""
     webhook_url = os.environ.get("DISCORD_WEBHOOK_URL")
@@ -527,9 +593,9 @@ def send_discord_alerts(signals: list[dict]):
             "title": f"{direction} {sig.get('symbol', '?')}",
             "color": color,
             "fields": [
-                {"name": "Entry", "value": f"${sig.get('entry_price', '?')}", "inline": True},
-                {"name": "TP", "value": f"${sig.get('take_profit', '?')}", "inline": True},
-                {"name": "SL", "value": f"${sig.get('stop_loss', '?')}", "inline": True},
+                {"name": "Entry", "value": _fmt_price(sig.get('entry_price', 0)), "inline": True},
+                {"name": "TP", "value": _fmt_price(sig.get('take_profit', 0)), "inline": True},
+                {"name": "SL", "value": _fmt_price(sig.get('stop_loss', 0)), "inline": True},
                 {"name": "Confidence", "value": f"{(sig.get('confidence') or 0)*100:.0f}%", "inline": True},
                 {"name": "R:R", "value": f"{sig.get('risk_reward', '?'):.1f}", "inline": True},
                 {"name": "Reason", "value": str(sig.get("reason", ""))[:200], "inline": False},
@@ -631,6 +697,11 @@ def main():
     closed = load_closed_picks()
     if not perf:
         perf = load_strategy_performance()
+
+    # 3b. Data quality fixes
+    active = sanitize_symbols(active)
+    active = backfill_direction_and_timestamp(active)
+    active = deduplicate_picks(active)
 
     # 4. Enrich with live Binance prices
     active = enrich_picks(active)

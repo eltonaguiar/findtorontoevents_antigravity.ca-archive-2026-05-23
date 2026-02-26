@@ -96,7 +96,7 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
                  "binance": "ETCUSDT"},
     
     # Alts / L1
-    "SUI20947-USD": {"name": "Sui",      "tier": "alt", "cat": "crypto",
+    "SUI-USD":      {"name": "Sui",      "tier": "alt", "cat": "crypto",
                      "binance": "SUIUSDT"},
     "TIA-USD":      {"name": "Celestia", "tier": "alt", "cat": "crypto",
                      "binance": "TIAUSDT"},
@@ -128,8 +128,8 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
                      "binance": "AAVEUSDT"},
     "MAV-USD":      {"name": "Maverick","tier": "defi", "cat": "crypto",
                      "binance": "MAVUSDT"},
-    "PEPE24478-USD": {"name": "Pepe",    "tier": "meme", "cat": "meme",
-                      "binance": "PEPEUSDT"},
+    "PEPE-USD":     {"name": "Pepe",    "tier": "meme", "cat": "meme",
+                     "binance": "PEPEUSDT"},
     "WIF-USD":      {"name": "dogwifhat","tier": "meme", "cat": "meme",
                      "binance": "WIFUSDT"},
     "BONK-USD":     {"name": "Bonk",     "tier": "meme", "cat": "meme",

@@ -80,7 +80,7 @@ _MAJOR_CRYPTO = {
 # Symbols known to be altcoins (use crypto_altcoin model)
 _ALT_CRYPTO = {
     "ADA-USD", "AVAX-USD", "LINK-USD", "DOT-USD", "NEAR-USD",
-    "SUI20947-USD", "TIA-USD", "INJ-USD", "ATOM-USD", "FIL-USD",
+    "SUI-USD", "TIA-USD", "INJ-USD", "ATOM-USD", "FIL-USD",
 }
 
 
@@ -335,7 +335,7 @@ if __name__ == "__main__":
     print()
 
     # Example: meme coin trade
-    result2 = apply_costs(0.0001, 0.000115, "PEPE24478-USD", "meme", "BUY")
+    result2 = apply_costs(0.0001, 0.000115, "PEPE-USD", "meme", "BUY")
     print(f"PEPE BUY $0.0001 -> $0.000115:")
     print(f"  Gross P&L: {result2['gross_pnl_pct']*100:+.2f}%")
     print(f"  Net P&L:   {result2['net_pnl_pct']*100:+.2f}%")

@@ -577,9 +577,9 @@ def narrative_rotation(data: dict[str, pd.DataFrame],
     # For each hot category, find our symbols that belong to it
     # Use simple keyword matching against known narratives
     NARRATIVE_MAP = {
-        "layer-1": ["SOL-USD", "AVAX-USD", "NEAR-USD", "SUI20947-USD", "ATOM-USD"],
+        "layer-1": ["SOL-USD", "AVAX-USD", "NEAR-USD", "SUI-USD", "ATOM-USD"],
         "defi": ["LINK-USD", "INJ-USD"],
-        "meme": ["DOGE-USD", "SHIB-USD", "PEPE24478-USD", "WIF-USD", "BONK-USD", "FLOKI-USD"],
+        "meme": ["DOGE-USD", "SHIB-USD", "PEPE-USD", "WIF-USD", "BONK-USD", "FLOKI-USD"],
         "smart-contract-platform": ["ETH-USD", "SOL-USD", "ADA-USD", "AVAX-USD", "BNB-USD"],
         "artificial-intelligence": ["NEAR-USD", "FIL-USD"],
         "infrastructure": ["DOT-USD", "LINK-USD", "FIL-USD"],

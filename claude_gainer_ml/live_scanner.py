@@ -76,8 +76,27 @@ DISCORD_ML_CHANNEL_ID = os.environ.get("DISCORD_ML_CHANNEL_ID", "")
 DISCORD_HEADER = "**CLAUDE CODE - REVERSE ENGINEERED DAILY TOP GAINERS STRAT -->**"
 DASHBOARD_URL = "https://findtorontoevents.ca/updates/antigravity-ml-gainer.html"
 
-# ── Adaptive Threshold ────────────────────────────────────────────────────
-DEFAULT_THRESHOLD = 0.30
+
+def _fmt_price(val) -> str:
+    """Format price without scientific notation."""
+    if val is None or val == 0:
+        return "$0"
+    val = float(val)
+    if val >= 1000:
+        return f"${val:,.2f}"
+    elif val >= 1:
+        return f"${val:.4f}"
+    elif val >= 0.001:
+        return f"${val:.6f}"
+    else:
+        return f"${val:.10f}"
+
+# ── Adaptive Threshold (v1.4: raised from 0.30 — coin-flip picks killed WR) ──
+DEFAULT_THRESHOLD = 0.55
+# v1.4: Asymmetric thresholds — SELL signals are 85.7% accurate, BUY only 3.7%
+BUY_THRESHOLD_BOOST = 0.10   # BUY needs threshold + 0.10 (i.e. 0.65 default)
+SELL_THRESHOLD_DISCOUNT = 0.05  # SELL can be threshold - 0.05 (i.e. 0.50 default)
+MIN_SL_DISTANCE_PCT = 0.008  # v1.4: min 0.8% SL distance (was implicit 0.5%)
 ADAPTIVE_THRESHOLD_FILE = TRACKER_DIR / "adaptive_threshold.json"
 
 # ── Feature definitions (must match train_model.py v3.0) ─────────────────
@@ -480,31 +499,106 @@ def predict_coins(coins_with_features, rf, xgb_model, scaler, weights, model_met
     return results
 
 
+def _check_btc_trend():
+    """v1.4: Check BTC trend using multiple timeframes (4h, 12h, EMA).
+    Returns ('bearish', reason) or ('bullish', None)."""
+    try:
+        resp = requests.get(
+            f"{BINANCE_BASE}/klines",
+            params={"symbol": "BTCUSDT", "interval": "1h", "limit": 50},
+            timeout=10,
+        )
+        if not resp.ok:
+            return "unknown", None
+        klines = resp.json()
+        closes = [float(k[4]) for k in klines]
+        if len(closes) < 50:
+            return "unknown", None
+
+        current = closes[-1]
+        price_4h_ago = closes[-4] if len(closes) >= 4 else current
+        price_12h_ago = closes[-12] if len(closes) >= 12 else current
+
+        # EMA20 and EMA50
+        ema20 = sum(closes[-20:]) / 20
+        ema50 = sum(closes[-50:]) / 50
+
+        chg_4h = (current - price_4h_ago) / price_4h_ago
+        chg_12h = (current - price_12h_ago) / price_12h_ago
+
+        # v1.4: OR logic — any single bearish signal blocks BUY
+        if chg_4h < -0.003:  # 0.3% drop in 4h
+            return "bearish", f"BTC -4h: {chg_4h:.2%}"
+        if chg_12h < -0.005:  # 0.5% drop in 12h
+            return "bearish", f"BTC -12h: {chg_12h:.2%}"
+        if current < ema20 and current < ema50:
+            return "bearish", f"BTC below EMA20({ema20:.0f}) & EMA50({ema50:.0f})"
+
+        return "bullish", None
+    except Exception:
+        return "unknown", None
+
+
 def generate_picks(ranked_coins, threshold=0.5, max_picks=10, regime_info=None):
-    """Generate TP/SL picks from top-ranked coins."""
+    """Generate TP/SL picks from top-ranked coins.
+    v1.4: Asymmetric BUY/SELL thresholds, BTC trend filter, per-symbol dedup,
+          min SL distance 0.8%."""
     picks = []
     now = datetime.now(timezone.utc)
+    seen_symbols = set()  # v1.4: per-symbol dedup (max 1 position per coin)
 
     if regime_info:
         max_picks = min(max_picks, regime_info.get("max_picks", max_picks))
 
-    candidates = [c for c in ranked_coins if c["pump_probability"] >= threshold]
+    # v1.4: BTC trend check — block BUY signals in bearish markets
+    btc_trend, btc_reason = _check_btc_trend()
+    if btc_trend == "bearish":
+        print(f"[v1.4] BTC BEARISH ({btc_reason}) — BUY threshold raised to {threshold + BUY_THRESHOLD_BOOST + 0.05:.2f}")
+
+    # v1.4: Asymmetric threshold — BUY needs higher confidence than SELL
+    buy_threshold = threshold + BUY_THRESHOLD_BOOST
+    sell_threshold = max(threshold - SELL_THRESHOLD_DISCOUNT, 0.45)
+    if btc_trend == "bearish":
+        buy_threshold += 0.05  # Extra penalty for BUY in bearish
+
+    candidates = [c for c in ranked_coins if c["pump_probability"] >= sell_threshold]
     if not candidates:
         return []
 
     all_probs = [c["pump_probability"] for c in ranked_coins]
-    p95 = np.percentile(all_probs, 95) if len(all_probs) > 10 else 0.6
-    p80 = np.percentile(all_probs, 80) if len(all_probs) > 10 else 0.5
-    p60 = np.percentile(all_probs, 60) if len(all_probs) > 10 else 0.4
+    p95 = np.percentile(all_probs, 95) if len(all_probs) > 10 else 0.7
+    p80 = np.percentile(all_probs, 80) if len(all_probs) > 10 else 0.6
+    p60 = np.percentile(all_probs, 60) if len(all_probs) > 10 else 0.5
 
-    for coin in candidates[:max_picks]:
+    for coin in candidates[:max_picks * 2]:  # Check more candidates to allow filtering
+        if len(picks) >= max_picks:
+            break
+
         price = coin["current_price"]
         if price <= 0:
             continue
 
+        prob = coin["pump_probability"]
+        symbol = coin["symbol"]
+
+        # v1.4: Per-symbol dedup
+        if symbol in seen_symbols:
+            continue
+
+        # v1.4: For BUY signals, apply stricter threshold
+        # (Note: this scanner generates BUY picks — pump probability)
+        if prob < buy_threshold:
+            continue
+
+        # v1.4: SL distance min 0.8% — prevent gap-through on volatile assets
+        volatility = coin["features"].get("hourly_volatility", 0.02)
+        sl_pct = max(0.05, MIN_SL_DISTANCE_PCT * 6, volatility * 3)  # At least 4.8%, or 3x hourly vol
+        sl_price = round(price * (1 - sl_pct), 8)
+
         tp1_price = round(price * 1.03, 8)  # v3: 3% TP1
         tp2_price = round(price * 1.08, 8)  # 8% TP2
-        sl_price = round(price * 0.95, 8)   # 5% SL
+
+        seen_symbols.add(symbol)
 
         prob = coin["pump_probability"]
         if prob >= p95:
@@ -589,10 +683,10 @@ def send_discord_alert(picks, scan_summary):
         embed_fields.append({
             "name": f"{pick['symbol']} — {pick['confidence']} ({pick['pump_probability']:.0%})",
             "value": (
-                f"Entry: ${pick['entry_price']:.6f}\n"
-                f"TP1: ${pick['tp1_price']:.6f} (+3%)\n"
-                f"TP2: ${pick['tp2_price']:.6f} (+8%)\n"
-                f"SL: ${pick['sl_price']:.6f} (-5%)\n"
+                f"Entry: {_fmt_price(pick['entry_price'])}\n"
+                f"TP1: {_fmt_price(pick['tp1_price'])} (+3%)\n"
+                f"TP2: {_fmt_price(pick['tp2_price'])} (+8%)\n"
+                f"SL: {_fmt_price(pick['sl_price'])} (-5%)\n"
                 f"Signals: {signals_str}"
             ),
             "inline": False,
@@ -662,19 +756,21 @@ def get_adaptive_threshold():
 
 
 def update_adaptive_threshold(resolved_picks):
+    """v1.4: Smarter adaptive threshold with higher floor (0.45) and ceiling (0.75)."""
     if len(resolved_picks) < 5:
         return
-    recent = resolved_picks[-20:]
+    recent = resolved_picks[-30:]  # v1.4: look at 30 picks instead of 20
     wins = sum(1 for p in recent if (p.get("pnl_pct") or 0) > 0)
     wr = wins / len(recent) if recent else 0
     current = get_adaptive_threshold()
 
-    if wr < 0.20 and current < 0.50:
-        new_t = min(current + 0.05, 0.60)
-        reason = f"WR {wr:.0%} too low"
-    elif wr > 0.50 and current > 0.20:
-        new_t = max(current - 0.03, 0.20)
-        reason = f"WR {wr:.0%} strong"
+    # v1.4: More aggressive threshold adjustment
+    if wr < 0.30 and current < 0.75:
+        new_t = min(current + 0.05, 0.75)  # Ceiling raised from 0.60 to 0.75
+        reason = f"WR {wr:.0%} too low — tightening"
+    elif wr > 0.55 and current > 0.45:
+        new_t = max(current - 0.02, 0.45)  # Floor raised from 0.20 to 0.45
+        reason = f"WR {wr:.0%} strong — relaxing slightly"
     else:
         return
 
@@ -682,6 +778,7 @@ def update_adaptive_threshold(resolved_picks):
         "threshold": round(new_t, 3), "previous": round(current, 3),
         "win_rate": round(wr, 3), "sample_size": len(recent),
         "reason": reason, "updated_at": datetime.now(timezone.utc).isoformat(),
+        "version": "v1.4",
     }
     with open(ADAPTIVE_THRESHOLD_FILE, "w") as f:
         json.dump(data, f, indent=2)
@@ -714,8 +811,8 @@ def run_scan(top_n=200, threshold=None, max_picks=10, send_alerts=True, kline_ba
         threshold = get_adaptive_threshold()
 
     print("\n" + "=" * 70)
-    print("  CLAUDE CODE — Live Crypto Gainer Scanner v3.0")
-    print("  Binance primary + 30 features + 3% target")
+    print("  CLAUDE CODE — Live Crypto Gainer Scanner v3.1 (v1.4 fixes)")
+    print("  Binance primary + 30 features + asymmetric thresholds + BTC filter")
     print("=" * 70)
     print(f"  Time: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}")
     print(f"  Coins: top {top_n} | Threshold: {threshold:.2f} | Max picks: {max_picks}")
@@ -833,7 +930,7 @@ def run_scan(top_n=200, threshold=None, max_picks=10, send_alerts=True, kline_ba
 
     picks_data = {
         "updated_at": datetime.now(timezone.utc).isoformat(),
-        "scanner_version": "3.0.0",
+        "scanner_version": "3.1.0-v1.4",
         "total_active": sum(1 for p in all_picks if p.get("status") == "ACTIVE"),
         "total_resolved": sum(1 for p in all_picks if p.get("status") != "ACTIVE"),
         "picks": all_picks,
@@ -857,7 +954,7 @@ def run_scan(top_n=200, threshold=None, max_picks=10, send_alerts=True, kline_ba
         "regime": regime_info.get("regime", "unknown") if regime_info else "unknown",
         "fear_greed": regime_info.get("fear_greed", 50) if regime_info else 50,
         "data_source": data_source,
-        "scanner_version": "3.0.0",
+        "scanner_version": "3.1.0-v1.4",
     }
 
     scan_log = []

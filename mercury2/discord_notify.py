@@ -181,8 +181,8 @@ def send_pick_exit(pick: Dict) -> None:
         "title": f"Mercury 2 — {'WIN' if is_win else 'LOSS'}: {sym} ({pnl:+.2f}%)",
         "color": COLORS["exit_win"] if is_win else COLORS["exit_loss"],
         "fields": [
-            {"name": "Entry", "value": f"${pick.get('entry_price', 0):.8g}", "inline": True},
-            {"name": "Exit", "value": f"${pick.get('exit_price', pick.get('current_price', 0)):.8g}", "inline": True},
+            {"name": "Entry", "value": _fmt_price(pick.get('entry_price', 0)), "inline": True},
+            {"name": "Exit", "value": _fmt_price(pick.get('exit_price', pick.get('current_price', 0))), "inline": True},
             {"name": "PnL", "value": f"**{pnl:+.2f}%**", "inline": True},
             {"name": "Hold Time", "value": pick.get("hold_time", "N/A"), "inline": True},
             {"name": "Status", "value": status, "inline": True},

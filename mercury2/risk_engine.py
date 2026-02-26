@@ -96,6 +96,24 @@ def evaluate_signal(symbol: str, price: float, atr_val: float,
         sl = round(price - SL_ATR_MULT * atr_val, 8)
         dir_reason = "default_LONG"
 
+    # ── TP/SL sanity guard ──
+    # Ensure SL is always on the correct side of entry.
+    # Can be violated if ATR is stale/zero or rounding pushes SL past entry.
+    if direction == "LONG":
+        if sl >= price:
+            sl = round(price * 0.99, 8)  # clamp at least 1% below entry
+            log.warning(f"  [{symbol}] SL sanity: LONG SL was >= entry, clamped to {sl}")
+        if tp <= price:
+            tp = round(price * 1.02, 8)  # clamp at least 2% above entry
+            log.warning(f"  [{symbol}] TP sanity: LONG TP was <= entry, clamped to {tp}")
+    else:  # SHORT
+        if sl <= price:
+            sl = round(price * 1.01, 8)  # clamp at least 1% above entry
+            log.warning(f"  [{symbol}] SL sanity: SHORT SL was <= entry, clamped to {sl}")
+        if tp >= price:
+            tp = round(price * 0.98, 8)  # clamp at least 2% below entry
+            log.warning(f"  [{symbol}] TP sanity: SHORT TP was <= entry, clamped to {tp}")
+
     # ── Position sizing ──
     risk_amount = CAPITAL * RISK_PER_TRADE
     sl_dist = abs(price - sl)

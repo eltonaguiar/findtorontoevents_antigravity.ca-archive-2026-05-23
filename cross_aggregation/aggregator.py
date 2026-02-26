@@ -200,7 +200,7 @@ def aggregate() -> List[Dict]:
             "symbol": symbol,
             "direction": chosen_dir,
             "confidence": round(boosted_conf, 3),
-            "entry": best.get("entry", best.get("entry_price", best.get("entryPrice", 0))),
+            "entry": best.get("entry", best.get("entry_price", best.get("entryPrice", best.get("price", 0)))),
             "tp": best.get("tp", best.get("take_profit", best.get("tp_price", best.get("targetPrice", best.get("target_price", 0))))),
             "sl": best.get("sl", best.get("stop_loss", best.get("sl_price", best.get("stopPrice", best.get("stop_price", 0))))),
             "source_systems": [e[0] for e in entries if e[1]["direction"] == chosen_dir],

@@ -723,14 +723,20 @@ def run_generation():
         if signal["symbol"] in closed_today_by_strategy.get(strategy, set()):
             continue
 
+        # Derive direction from signal_type
+        _sig_type = signal.get("signal_type", "BUY").upper()
+        _direction = "SHORT" if _sig_type in ("SELL", "SHORT") else "LONG"
+
         pick = {
             "id": f"{signal['strategy']}::{signal['symbol']}::{_now_date()}",
             "strategy": signal["strategy"],
             "symbol": signal["symbol"],
             "category": signal.get("category", ""),
             "signal_type": signal.get("signal_type", "BUY"),
+            "direction": _direction,
             "entry_price": signal["entry_price"],
             "entry_date": _now_date(),
+            "timestamp": _now_iso(),
             "take_profit": signal.get("take_profit"),
             "stop_loss": signal.get("stop_loss"),
             "confidence": signal.get("confidence"),

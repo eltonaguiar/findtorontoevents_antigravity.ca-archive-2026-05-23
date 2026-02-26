@@ -44,6 +44,21 @@ COLORS = {
 }
 
 
+def _fmt_price(val) -> str:
+    """Format price without scientific notation."""
+    if val is None or val == 0:
+        return "$0"
+    val = float(val)
+    if val >= 1000:
+        return f"${val:,.2f}"
+    elif val >= 1:
+        return f"${val:.4f}"
+    elif val >= 0.001:
+        return f"${val:.6f}"
+    else:
+        return f"${val:.10f}"
+
+
 def _now_est() -> str:
     """Current time in EST as formatted string."""
     return datetime.now(EST).strftime("%Y-%m-%d %I:%M %p EST")
@@ -197,9 +212,9 @@ def send_fresh_pick(
     dir_emoji = "\U0001f7e2" if direction in ("LONG", "BUY") else "\U0001f534" if direction in ("SHORT", "SELL") else "\U0001f7e1"
 
     fields = [
-        {"name": "Entry", "value": f"${entry:,.2f}" if entry >= 1 else f"${entry:.6f}", "inline": True},
-        {"name": f"Target (+{tp_pct:.1f}%)", "value": f"${tp:,.2f}" if tp >= 1 else f"${tp:.6f}", "inline": True},
-        {"name": f"Stop (-{sl_pct:.1f}%)", "value": f"${sl:,.2f}" if sl >= 1 else f"${sl:.6f}", "inline": True},
+        {"name": "Entry", "value": _fmt_price(entry), "inline": True},
+        {"name": f"Target (+{tp_pct:.1f}%)", "value": _fmt_price(tp), "inline": True},
+        {"name": f"Stop (-{sl_pct:.1f}%)", "value": _fmt_price(sl), "inline": True},
         {"name": "Confidence", "value": conf_display, "inline": True},
         {"name": "Strategy", "value": strategy, "inline": True},
         {"name": "System", "value": system, "inline": True},

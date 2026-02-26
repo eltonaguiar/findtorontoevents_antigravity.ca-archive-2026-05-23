@@ -82,15 +82,15 @@ def _reversal_warnings(pick: dict, fng: int) -> list:
     entry = pick.get("entry", 0)
 
     if direction == "LONG":
-        warnings.append(f"\U0001f534 **Exit if** {symbol} closes below SL `{sl:.2f}`")
+        warnings.append(f"\U0001f534 **Exit if** {symbol} closes below SL `{_fmt_price(sl)}`")
         if fng <= 15:
             warnings.append(f"\u26a0\ufe0f **Watch:** F&G={fng} (Extreme Fear) \u2014 bounce may fail if F&G drops to single digits")
         warnings.append(f"\U0001f504 **Reversal signal:** 3+ systems flip to SHORT on {symbol}")
         if entry:
             breakeven = entry * 0.995  # 0.5% buffer for fees
-            warnings.append(f"\U0001f6e1\ufe0f **Trail stop** to breakeven `{breakeven:.2f}` once +3% in profit")
+            warnings.append(f"\U0001f6e1\ufe0f **Trail stop** to breakeven `{_fmt_price(breakeven)}` once +3% in profit")
     else:
-        warnings.append(f"\U0001f534 **Exit if** {symbol} closes above SL `{sl:.2f}`")
+        warnings.append(f"\U0001f534 **Exit if** {symbol} closes above SL `{_fmt_price(sl)}`")
         warnings.append(f"\U0001f504 **Reversal signal:** F&G rises above 25 (fear subsiding)")
         warnings.append(f"\U0001f504 **Reversal signal:** 3+ systems flip to LONG on {symbol}")
 

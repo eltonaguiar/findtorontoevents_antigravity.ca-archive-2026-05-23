@@ -312,9 +312,9 @@ def send_pick_alert(
             "color": color,
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "fields": [
-                {"name": "Entry", "value": f"`{entry:.6g}`", "inline": True},
-                {"name": "Take Profit", "value": f"`{tp:.6g}`", "inline": True},
-                {"name": "Stop Loss", "value": f"`{sl:.6g}`", "inline": True},
+                {"name": "Entry", "value": f"`{_fmt_price(entry)}`", "inline": True},
+                {"name": "Take Profit", "value": f"`{_fmt_price(tp)}`", "inline": True},
+                {"name": "Stop Loss", "value": f"`{_fmt_price(sl)}`", "inline": True},
                 {"name": "R:R", "value": f"`{rr:.1f}`", "inline": True},
                 {"name": "ML Score", "value": f"`{ml_score:.2f}`", "inline": True},
                 {"name": "Timeframe", "value": f"`{timeframe}`" if timeframe else "`--`", "inline": True},
@@ -358,8 +358,8 @@ def send_pick_exit(
             "color": color,
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "fields": [
-                {"name": "Entry", "value": f"`{entry:.6g}`", "inline": True},
-                {"name": "Exit", "value": f"`{exit_p:.6g}`", "inline": True},
+                {"name": "Entry", "value": f"`{_fmt_price(entry)}`", "inline": True},
+                {"name": "Exit", "value": f"`{_fmt_price(exit_p)}`", "inline": True},
                 {"name": "Net PnL", "value": f"`{net_pnl:+.2f}%`", "inline": True},
                 {"name": "Exit Reason", "value": reason, "inline": True},
                 {"name": "Strategy", "value": strat, "inline": True},

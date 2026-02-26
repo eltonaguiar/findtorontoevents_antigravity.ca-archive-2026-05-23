@@ -36,6 +36,21 @@ RATE_LIMIT_DELAY = 1.6
 DISCORD_WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "")
 
 
+def _fmt_price(val) -> str:
+    """Format price without scientific notation."""
+    if val is None or val == 0:
+        return "$0"
+    val = float(val)
+    if val >= 1000:
+        return f"${val:,.2f}"
+    elif val >= 1:
+        return f"${val:.4f}"
+    elif val >= 0.001:
+        return f"${val:.6f}"
+    else:
+        return f"${val:.10f}"
+
+
 # ═══════════════════════════════════════════════════════════════════════════
 #  PRICE FETCHING
 # ═══════════════════════════════════════════════════════════════════════════
@@ -329,8 +344,8 @@ def send_exit_alerts(resolved_picks):
         fields.append({
             "name": f"{pick['symbol']} — {pick['exit_reason']}",
             "value": (
-                f"Entry: ${pick.get('entry_price', 0):.6f}\n"
-                f"Exit: ${pick.get('exit_price', 0):.6f}\n"
+                f"Entry: {_fmt_price(pick.get('entry_price', 0))}\n"
+                f"Exit: {_fmt_price(pick.get('exit_price', 0))}\n"
                 f"PnL: {pnl:+.2f}% ({emoji})\n"
                 f"Duration: {pick.get('entry_time', 'N/A')} -> {pick.get('exit_time', 'N/A')}"
             ),
