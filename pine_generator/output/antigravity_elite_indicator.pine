@@ -1,12 +1,12 @@
 // This Pine Script(TM) v6 source code is subject to the terms of the Mozilla Public License 2.0
-// Antigravity Elite v1.4 — Screener-Compatible Indicator
+// Antigravity Elite v1.4.1 — Screener-Compatible Indicator
 // Top-performing strategies from 13 autonomous ML trading systems
 // Built by Claude Opus 4.6 | Feb 25, 2026
-// v1.4: TF-adaptive mode — auto-relaxes thresholds on 1H and below
-//        RSI 15/85, ATR spike x0.8, cooldown 1, maxBars 40, consensus x0.67
+// v1.4.1: +consensus 2-vote gate, maxBars 16 cap, SL floor 0.2%
+//        RSI 15/85, ATR spike x0.8, cooldown 1, maxBars 16, consensus x0.67
 //        Re-enables shorts on low TF (crypto intraday benefits from both sides)
 //@version=6
-indicator("Antigravity Elite v1.4 [7-Strategy Screener]", shorttitle="AGElite", overlay=true, max_labels_count=50, max_lines_count=50, max_bars_back=500)
+indicator("Antigravity Elite v1.4.1 [7-Strategy Screener]", shorttitle="AGElite", overlay=true, max_labels_count=50, max_lines_count=50, max_bars_back=500)
 
 // ═══════════════════════════════════════════════════════════════
 // INPUTS
@@ -99,8 +99,8 @@ bool atrSpike = atr > atrBaseline * eff_atrSpikeMult
 // ── Volume spike (relaxed on low TF) ──
 float volSMA = ta.sma(volume, 20)
 float vol3 = ta.sma(volume, 3)
-float volMult1 = isLowTF ? 1.05 : 1.2
-float volMult2 = isLowTF ? 1.0 : 1.1
+float volMult1 = isLowTF ? 1.15 : 1.2
+float volMult2 = isLowTF ? 1.05 : 1.1
 bool volSpike = vol3 > volSMA * volMult1 and volume > volume[1] * volMult2
 
 // Funding rate proxy
@@ -223,8 +223,9 @@ if i_c6 and sigmaShort
 if i_c7 and fundShort
     bearVotes += 1
 
-bool consensusLong = bullScore >= eff_minScore
-bool consensusShort = bearScore >= eff_minScore
+// Requires 2+ strategies to agree + effective min score
+bool consensusLong = bullVotes >= 2 and bullScore >= eff_minScore
+bool consensusShort = bearVotes >= 2 and bearScore >= eff_minScore
 
 // ═══════════════════════════════════════════════════════════════
 // ASSET DETECTION + ROUTING
@@ -295,12 +296,14 @@ float slLong = na
 float tpShort = na
 float slShort = na
 
+// SL floor: minimum 0.2% distance prevents sub-penny stops on low-ATR bars
+float slDist = math.max(atr * i_slMult, close * 0.002)
 if goLong and i_useTP
     tpLong := close + atr * i_tpMult
-    slLong := close - atr * i_slMult
+    slLong := close - slDist
 if goShort and i_useTP and not longOnlyMode
     tpShort := close - atr * i_tpMult
-    slShort := close + atr * i_slMult
+    slShort := close + slDist
 
 // ═══════════════════════════════════════════════════════════════
 // SCREENER-COMPATIBLE PLOTS
@@ -356,7 +359,7 @@ var table dash = table.new(position.top_right, 3, 10, bgcolor=#12121e, border_co
 if barstate.islast and i_showDash
     string modeStr = longOnlyMode ? "LONG ONLY" : "Long+Short"
     string tfStr = isLowTF ? "LowTF" : "HiTF"
-    table.cell(dash, 0, 0, "AG Elite v1.4", text_color=#ffffff, text_size=size.small, text_halign=text.align_left, bgcolor=#1a1a2e)
+    table.cell(dash, 0, 0, "AG Elite v1.4.1", text_color=#ffffff, text_size=size.small, text_halign=text.align_left, bgcolor=#1a1a2e)
     table.cell(dash, 1, 0, activeStrat, text_color=#3b82f6, text_size=size.small, text_halign=text.align_center, bgcolor=#1a1a2e)
     table.cell(dash, 2, 0, modeStr, text_color=longOnlyMode ? #22c55e : #888888, text_size=size.small, text_halign=text.align_right, bgcolor=#1a1a2e)
     // Row 1: TF Adaptive status

@@ -2,9 +2,9 @@
 // Antigravity Elite v1.4 — Backtestable Strategy
 // Top-performing strategies from 13 autonomous ML trading systems
 // Built by Claude Opus 4.6 | Feb 25, 2026
-// v1.4: TF-adaptive mode — auto-relaxes thresholds on 1H and below
-//        RSI 15/85, ATR spike ×0.8, cooldown 1, maxBars 40, consensus ×0.67
-//        Re-enables shorts on low TF (crypto intraday benefits from both sides)
+// v1.4.1: TF-adaptive + 4 quality fixes
+//        Vol spike tightened (1.15/1.05), consensus requires 2+ votes,
+//        maxBars 16 on low TF, SL floor 0.2% minimum distance
 //@version=6
 strategy("Antigravity Elite v1.4 [7-Strategy Engine]", shorttitle="AGElite", overlay=true, pyramiding=0, default_qty_type=strategy.percent_of_equity, default_qty_value=10, commission_type=strategy.commission.percent, commission_value=0.1, slippage=2, initial_capital=10000, calc_on_every_tick=false, max_labels_count=50, max_lines_count=50, max_bars_back=500)
 
@@ -23,7 +23,7 @@ bool i_useTP = input.bool(false, "Enable Fixed TP", group=GP_RISK, tooltip="Off 
 float i_tpMult = input.float(3.0, "TP ATR Multiplier", minval=0.5, maxval=10, step=0.5, group=GP_RISK)
 float i_slMult = input.float(2.0, "SL ATR Multiplier", minval=0.5, maxval=5, step=0.25, group=GP_RISK, tooltip="Protective stop only. 2.0x ATR = wide enough to avoid noise on BTC.")
 int i_atrLen = input.int(14, "ATR Length", minval=5, maxval=50, group=GP_RISK)
-int i_maxBars = input.int(100, "Max Bars in Trade", minval=10, maxval=500, group=GP_RISK, tooltip="Time-based exit. 100 bars on 4H = ~17 days. Auto-reduced to 40 on low TF.")
+int i_maxBars = input.int(100, "Max Bars in Trade", minval=10, maxval=500, group=GP_RISK, tooltip="Time-based exit. 100 bars on 4H = ~17 days. Auto-reduced to 16 on low TF (~16h).")
 int i_cooldown = input.int(2, "Min Bars Between Trades", minval=0, maxval=50, group=GP_RISK, tooltip="Prevents rapid re-entry after exit. Auto-reduced to 1 on low TF.")
 bool i_useTrail = input.bool(false, "Enable Trailing Stop", group=GP_RISK, tooltip="Off by default — trailing was cutting winners short.")
 float i_trailMult = input.float(2.0, "Trail ATR Multiplier", minval=0.5, maxval=5.0, step=0.25, group=GP_RISK)
@@ -70,7 +70,7 @@ int eff_rsiOS = isLowTF ? math.max(i_rsiOS, 15) : i_rsiOS
 int eff_rsiOB = isLowTF ? math.min(i_rsiOB, 85) : i_rsiOB
 float eff_atrSpikeMult = isLowTF ? i_atrSpikeMult * 0.8 : i_atrSpikeMult
 int eff_cooldown = isLowTF ? math.min(i_cooldown, 1) : i_cooldown
-int eff_maxBars = isLowTF ? math.min(i_maxBars, 40) : i_maxBars
+int eff_maxBars = isLowTF ? math.min(i_maxBars, 16) : i_maxBars
 float eff_minScore = isLowTF ? i_minScore * 0.67 : i_minScore
 // On low TF, re-enable shorts even for crypto (intraday reversals are tradeable)
 bool eff_longOnly = isLowTF ? false : i_longOnly
@@ -110,8 +110,8 @@ bool atrSpike = atr > atrBaseline * eff_atrSpikeMult
 // ── Refined volume spike (relaxed on low TF) ──
 float volSMA = ta.sma(volume, 20)
 float vol3 = ta.sma(volume, 3)
-float volMult1 = isLowTF ? 1.05 : 1.2
-float volMult2 = isLowTF ? 1.0 : 1.1
+float volMult1 = isLowTF ? 1.15 : 1.2
+float volMult2 = isLowTF ? 1.05 : 1.1
 bool volSpike = vol3 > volSMA * volMult1 and volume > volume[1] * volMult2
 
 // ── Asset detection ──
@@ -239,9 +239,9 @@ if i_c6 and sigmaShort
 if i_c7 and fundShort
     bearVotes += 1
 
-// Uses effective min score (lowered on low TF)
-bool consensusLong = bullScore >= eff_minScore
-bool consensusShort = bearScore >= eff_minScore
+// Uses effective min score (lowered on low TF) + requires 2+ strategies to agree
+bool consensusLong = bullVotes >= 2 and bullScore >= eff_minScore
+bool consensusShort = bearVotes >= 2 and bearScore >= eff_minScore
 
 // ═══════════════════════════════════════════════════════════════
 // ASSET DETECTION + ROUTING
@@ -299,21 +299,32 @@ goLong := goLong and cooldownOK
 goShort := goShort and cooldownOK
 
 // ═══════════════════════════════════════════════════════════════
-// STRATEGY EXECUTION
+// STRATEGY EXECUTION + TP/SL TRACKING
 // ═══════════════════════════════════════════════════════════════
-float slLong = close - atr * i_slMult
-float slShort = close + atr * i_slMult
+// SL floor: minimum 0.2% distance prevents sub-penny stops on low-ATR bars
+float slDist = math.max(atr * i_slMult, close * 0.002)
+float slLong = close - slDist
+float slShort = close + slDist
+
+// Persistent TP/SL levels for plotting (set on entry, cleared on flat)
+var float plotTP = na
+var float plotSL = na
+var float plotEntry = na
 
 if goLong
     strategy.entry("Long", strategy.long)
+    plotEntry := close
+    plotSL := slLong
     if i_useTP
         float tpLong = close + atr * i_tpMult
+        plotTP := tpLong
         if i_useTrail
             float trailOffset = atr * i_trailMult
             strategy.exit("Long TP/SL", "Long", limit=tpLong, stop=slLong, trail_offset=trailOffset, trail_points=trailOffset)
         else
             strategy.exit("Long TP/SL", "Long", limit=tpLong, stop=slLong)
     else
+        plotTP := na
         if i_useTrail
             float trailOffset = atr * i_trailMult
             strategy.exit("Long SL", "Long", stop=slLong, trail_offset=trailOffset, trail_points=trailOffset)
@@ -322,19 +333,29 @@ if goLong
 
 if goShort
     strategy.entry("Short", strategy.short)
+    plotEntry := close
+    plotSL := slShort
     if i_useTP
         float tpShort = close - atr * i_tpMult
+        plotTP := tpShort
         if i_useTrail
             float trailOffset = atr * i_trailMult
             strategy.exit("Short TP/SL", "Short", limit=tpShort, stop=slShort, trail_offset=trailOffset, trail_points=trailOffset)
         else
             strategy.exit("Short TP/SL", "Short", limit=tpShort, stop=slShort)
     else
+        plotTP := na
         if i_useTrail
             float trailOffset = atr * i_trailMult
             strategy.exit("Short SL", "Short", stop=slShort, trail_offset=trailOffset, trail_points=trailOffset)
         else
             strategy.exit("Short SL", "Short", stop=slShort)
+
+// Clear levels when flat
+if strategy.position_size == 0
+    plotTP := na
+    plotSL := na
+    plotEntry := na
 
 // ── Signal-based exit: close on opposite EMA cross ──
 if exitLong and strategy.position_size > 0
@@ -357,6 +378,11 @@ plot(e50, "EMA 50", color=color.new(#f97316, 50), linewidth=1)
 plot(e200, "EMA 200", color=color.new(#f59e0b, 40), linewidth=2)
 plot(bbUpSigma, "BB Upper Sigma", color=color.new(#ef4444, 80), linewidth=1, style=plot.style_circles)
 plot(bbLowSigma, "BB Lower Sigma", color=color.new(#22c55e, 80), linewidth=1, style=plot.style_circles)
+
+// ── TP / SL / Entry level lines (visible while in a trade) ──
+plot(plotEntry, "Entry", color=color.new(#3b82f6, 30), linewidth=1, style=plot.style_linebr)
+plot(plotTP, "TP Level", color=color.new(#22c55e, 30), linewidth=2, style=plot.style_linebr)
+plot(plotSL, "SL Level", color=color.new(#ef4444, 30), linewidth=2, style=plot.style_linebr)
 
 plotshape(goLong and i_showLabels, "Long Signal", style=shape.triangleup, location=location.belowbar, color=i_longColor, size=size.small, text="LONG")
 plotshape(goShort and i_showLabels and not longOnlyMode, "Short Signal", style=shape.triangledown, location=location.abovebar, color=i_shortColor, size=size.small, text="SHORT")
