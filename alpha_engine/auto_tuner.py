@@ -154,6 +154,7 @@ def evaluate_strategies(db: SQLiteStore, state: dict) -> dict:
 
         win_rate = stats.get("win_rate", 0)
         sharpe = stats.get("sharpe", 0)
+        rolling_sharpe = stats.get("rolling_sharpe", sharpe)
         max_dd = stats.get("max_drawdown", 0)
 
         # Check for DISABLE conditions
@@ -167,6 +168,12 @@ def evaluate_strategies(db: SQLiteStore, state: dict) -> dict:
             actions[strategy_name] = {
                 "action": "DISABLE",
                 "reason": f"Sharpe {sharpe:.2f} < {cfg['disable_sharpe']} threshold",
+                "stats": stats,
+            }
+        elif closed >= 20 and rolling_sharpe < cfg["disable_rolling_sharpe"]:
+            actions[strategy_name] = {
+                "action": "DISABLE",
+                "reason": f"Rolling 20-trade Sharpe {rolling_sharpe:.2f} < {cfg['disable_rolling_sharpe']} (degrading)",
                 "stats": stats,
             }
         elif max_dd < cfg["disable_max_dd"]:

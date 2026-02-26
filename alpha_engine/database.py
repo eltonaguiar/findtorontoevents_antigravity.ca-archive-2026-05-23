@@ -339,6 +339,16 @@ class SQLiteStore:
         else:
             kelly = 0.0
 
+        # Rolling Sharpe (last 20 trades) — used by auto-tuner to catch
+        # strategies that were once good but are now degrading
+        rolling_window = 20
+        if len(pnl_arr) >= rolling_window:
+            recent = pnl_arr[-rolling_window:]
+            rolling_sharpe = (recent.mean() / recent.std() * np.sqrt(252)
+                              if recent.std() > 0 else 0.0)
+        else:
+            rolling_sharpe = sharpe  # not enough data, use overall
+
         hold_days = [r["hold_days"] for r in rows if r["hold_days"] is not None]
         avg_hold = sum(hold_days) / len(hold_days) if hold_days else 0
 
@@ -351,6 +361,7 @@ class SQLiteStore:
             "total_pnl_pct": round(total_pnl, 6),
             "sharpe": round(float(sharpe), 3),
             "sortino": round(float(sortino), 3),
+            "rolling_sharpe": round(float(rolling_sharpe), 3),
             "max_drawdown": round(float(max_dd), 6),
             "profit_factor": round(float(profit_factor), 3),
             "kelly_fraction": round(float(kelly), 4),

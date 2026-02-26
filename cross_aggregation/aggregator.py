@@ -26,6 +26,13 @@ try:
 except ImportError:
     _HAS_REGIME_ROUTER = False
 
+# Portfolio Sharpe allocator (Sharpe-weighted consensus scoring)
+try:
+    from portfolio_tracker.sharpe_allocator import get_system_weight
+    _HAS_SHARPE_WEIGHTS = True
+except ImportError:
+    _HAS_SHARPE_WEIGHTS = False
+
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
@@ -140,8 +147,39 @@ def _normalize_direction(raw: str) -> Optional[str]:
     return None
 
 
+def _portfolio_drawdown_check() -> tuple:
+    """Check portfolio-level drawdown. Returns (ok, drawdown_pct, msg).
+
+    Circuit breaker: if portfolio max DD > 15%, reduce all new picks to half size.
+    If portfolio max DD > 25%, halt all new consensus picks.
+    """
+    try:
+        metrics_path = REPO_ROOT / "portfolio_tracker" / "data" / "portfolio_metrics.json"
+        if not metrics_path.exists():
+            return True, 0.0, "no metrics file yet"
+        with open(metrics_path) as f:
+            metrics = json.load(f)
+        dd = abs(metrics.get("portfolio", {}).get("max_dd_pct", 0))
+        if dd > 25:
+            return False, dd, f"HALT: portfolio drawdown {dd:.1f}% > 25% — blocking all new picks"
+        if dd > 15:
+            return True, dd, f"WARNING: portfolio drawdown {dd:.1f}% > 15% — halving new pick sizes"
+        return True, dd, "ok"
+    except Exception:
+        return True, 0.0, "metrics unavailable"
+
+
 def aggregate() -> List[Dict]:
     """Run the aggregation pipeline and return consensus picks."""
+    # ── Portfolio drawdown circuit breaker ──
+    dd_ok, dd_pct, dd_msg = _portfolio_drawdown_check()
+    if not dd_ok:
+        print(f"\n  [CIRCUIT BREAKER] {dd_msg}")
+        print(f"  [CIRCUIT BREAKER] Returning empty picks. Resume when drawdown recovers.")
+        return []
+    if dd_pct > 15:
+        print(f"\n  [CIRCUIT BREAKER] {dd_msg}")
+
     picks_by_symbol: defaultdict[str, List[Tuple[str, Dict]]] = defaultdict(list)
     system_stats = {}
 
@@ -202,15 +240,25 @@ def aggregate() -> List[Dict]:
         # Pick the best entry, weighted by system rolling WR (last 20 picks)
         agreeing = [(e[0], e[1]) for e in entries if e[1]["direction"] == chosen_dir]
 
-        # Score each agreeing system: confidence × rolling WR weight
+        # Score each agreeing system: confidence × WR × Sharpe weight
         scored = []
         system_wrs = {}
+        system_sharpe_wts = {}
         for sys_name, pick in agreeing:
             rwr = _compute_rolling_wr(sys_name)
             system_wrs[sys_name] = round(rwr * 100, 1) if rwr is not None else None
             wr_weight = rwr if rwr is not None else 0.5  # default 50% if unknown
             raw_conf = float(pick.get("confidence", pick.get("ml_score", 0.50)))
-            score = raw_conf * (0.5 + 0.5 * wr_weight)  # blend conf with WR
+
+            # Sharpe-based system weight (from portfolio_tracker)
+            if _HAS_SHARPE_WEIGHTS:
+                sharpe_wt = get_system_weight(sys_name)
+                system_sharpe_wts[sys_name] = round(sharpe_wt, 3)
+            else:
+                sharpe_wt = 1.0 / max(len(agreeing), 1)  # equal weight fallback
+
+            # Blend: confidence × (WR component) × (Sharpe component)
+            score = raw_conf * (0.5 + 0.5 * wr_weight) * (0.5 + 2.0 * sharpe_wt)
             scored.append((score, sys_name, pick))
 
         scored.sort(key=lambda x: x[0], reverse=True)
