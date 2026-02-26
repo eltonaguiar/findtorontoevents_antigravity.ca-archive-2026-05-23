@@ -392,6 +392,8 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "vix_correlation_divergence":    ["ranging", "transitional"],  # VIX fear decoupling
     "profit_taking_reentry":         ["trending"],  # momentum continuation
     "bb_rsi_mean_reversion":         ["ranging"],  # BB touch + RSI extreme
+    "pi_cycle_regime_gate":          ["trending", "ranging", "transitional"],  # macro gate
+    "puell_multiple_extreme":        ["trending", "ranging", "transitional"],  # macro on-chain
 }
 
 # Default for strategies not explicitly mapped: universal (all regimes)

@@ -96,6 +96,8 @@ STRATEGY_TYPE = {
     "vix_correlation_divergence": "volatility",
     "profit_taking_reentry": "momentum",
     "bb_rsi_mean_reversion": "mean_reversion",
+    "pi_cycle_regime_gate": "onchain",
+    "puell_multiple_extreme": "onchain",
 }
 
 
