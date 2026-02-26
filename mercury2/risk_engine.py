@@ -4,7 +4,7 @@
 import logging
 from .config import (
     CAPITAL, RISK_PER_TRADE, MIN_CONFIDENCE, MIN_EDGE_MULT,
-    TP_ATR_MULT, SL_ATR_MULT, round_trip_cost,
+    TP_ATR_MULT, SL_ATR_MULT, RSI_OB_LONG_BLOCK, round_trip_cost,
 )
 
 log = logging.getLogger("mercury2.risk")
@@ -21,7 +21,8 @@ def evaluate_signal(symbol: str, price: float, atr_val: float,
         2. Probability >= 2x total cost
         3. Trend: price > 200 SMA OR F&G < 20
         4. Funding z-score within +/-2
-        5. ATR-edge > 2x cost
+        5. RSI overbought block: no new LONGs when RSI >= 70
+        6. ATR-edge > 2x cost
 
     Direction logic:
         - SHORT if RSI > 70 + price < 200 SMA (overbought reversal)
@@ -58,7 +59,17 @@ def evaluate_signal(symbol: str, price: float, atr_val: float,
         return None
     reasons_passed.append(f"funding_z={funding_z:+.2f}(within+/-2)")
 
-    # ── Guard 5: ATR-edge ──
+    # ── Guard 5: RSI overbought block ──
+    # Block new LONGs when RSI >= 70 — price has already bounced.
+    # Added Feb 26 2026 after 8 consecutive losses entering LONGs at RSI 74-92.
+    # The F&G index is daily (stale) so it kept saying "extreme fear" even after
+    # a full-day bounce. This guard catches intraday overbought conditions.
+    if rsi >= RSI_OB_LONG_BLOCK:
+        log.info(f"  [{symbol}] RSI overbought guard: RSI={rsi:.1f} >= {RSI_OB_LONG_BLOCK} — blocking new LONG")
+        return None
+    reasons_passed.append(f"RSI={rsi:.1f}<{RSI_OB_LONG_BLOCK}(not_overbought)")
+
+    # ── Guard 6: ATR-edge ──
     atr_pct = atr_val / price if price > 0 else 0
     tp_atr_edge = TP_ATR_MULT * atr_pct
     if tp_atr_edge < total_cost * 2:

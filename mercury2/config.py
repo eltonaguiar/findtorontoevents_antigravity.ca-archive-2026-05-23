@@ -29,6 +29,7 @@ CAPITAL = 10_000
 RISK_PER_TRADE = 0.02        # 2% per trade (was 1% — doubled for capital efficiency)
 MIN_CONFIDENCE = 0.55        # ensemble prob floor
 MIN_EDGE_MULT = 2.0          # prob must exceed 2× total cost
+RSI_OB_LONG_BLOCK = 70       # Block new LONGs when RSI-14 >= this (overbought)
 MAX_CONCURRENT_PICKS = 10
 TOP_K = 5                    # top-gainer bucket size
 
@@ -96,5 +97,5 @@ FEATURE_COLS = [
 DISCORD_WEBHOOK = os.environ.get("DISCORD_WEBHOOK_URL", "")
 
 # ── Version ──
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 SYSTEM_NAME = "Mercury2"
