@@ -759,20 +759,23 @@ def train_production_model(pair, df, save=True):
     except Exception:
         pass
 
-    scaler = StandardScaler()
+    # FIXED: Scaler fit on train only to prevent data leakage (Lopez de Prado 2018)
     X_filled = X.fillna(0)
-    X_s = scaler.fit_transform(X_filled)
 
     # v3.1: Split for calibration (use 80/20 to calibrate on held-out data)
     try:
-        X_train_s, X_cal_s, y_train, y_cal = train_test_split(
-            X_s, y, test_size=0.2, random_state=42, stratify=y if y.nunique() > 1 else None
+        X_train, X_cal, y_train, y_cal = train_test_split(
+            X_filled, y, test_size=0.2, random_state=42, stratify=y if y.nunique() > 1 else None
         )
     except ValueError:
         # Fallback without stratification if class distribution doesn't support it
-        X_train_s, X_cal_s, y_train, y_cal = train_test_split(
-            X_s, y, test_size=0.2, random_state=42
+        X_train, X_cal, y_train, y_cal = train_test_split(
+            X_filled, y, test_size=0.2, random_state=42
         )
+
+    scaler = StandardScaler()
+    X_train_s = scaler.fit_transform(X_train)
+    X_cal_s = scaler.transform(X_cal)
 
     pos_rate = y_train.mean()
     scale_pos = max((1 - pos_rate) / (pos_rate + 1e-10), 1)
