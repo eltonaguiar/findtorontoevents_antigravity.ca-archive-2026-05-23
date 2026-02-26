@@ -473,7 +473,23 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict,
             if not sym or not direction:
                 continue
 
+            # ── Crypto-only filter: FC-PRO is restricted to crypto picks ──
+            if not _is_crypto_symbol(sym):
+                continue
+
             strategy = p.get("strategy") or p.get("algorithm") or p.get("strategy_name") or "default"
+
+            # ── Signal staleness guard (Round 9): discard picks older than 45 min ──
+            pick_ts = p.get("timestamp") or p.get("generated_at") or p.get("time") or ""
+            if pick_ts:
+                try:
+                    from datetime import timezone as _tz
+                    pick_dt = datetime.fromisoformat(str(pick_ts).replace("Z", "+00:00"))
+                    age_min = (datetime.now(_tz.utc) - pick_dt).total_seconds() / 60
+                    if age_min > 45:
+                        continue  # Stale signal — price has already moved
+                except (ValueError, TypeError):
+                    pass
 
             # ── Strategy kill-list: suppress proven losers ──
             if strategy.lower() in STRATEGY_KILL_LIST:
@@ -485,9 +501,9 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict,
 
             # ── Regime-direction gate: suppress direction misaligned with market ──
             if _is_crypto_symbol(sym):
-                # Prefer EMA-based regime router; fall back to 24h momentum gate
+                # Prefer EMA-based regime router (v2.0: includes RSI-14); fall back to 24h momentum gate
                 if _HAS_REGIME_ROUTER and regime:
-                    if not _regime_check(direction, regime.get("fng"), regime.get("regime", "UNKNOWN"), regime.get("btc_dom_trend", "NEUTRAL")):
+                    if not _regime_check(direction, regime.get("fng"), regime.get("regime", "UNKNOWN"), regime.get("btc_dom_trend", "NEUTRAL"), regime.get("rsi_14")):
                         continue
                 elif btc_momentum:
                     if not _regime_direction_gate(direction, fear_greed, btc_momentum):
@@ -890,7 +906,7 @@ def main():
         regime_data = get_current_regime()
         fng = regime_data.get("fng")
         print(f"  Fear & Greed:   {fng} ({regime_data.get('fng_classification', '?')})")
-        print(f"  BTC Regime:     {regime_data.get('regime', '?')} (ADX: {regime_data.get('adx', '?')})")
+        print(f"  BTC Regime:     {regime_data.get('regime', '?')} (ADX: {regime_data.get('adx', '?')}, RSI: {regime_data.get('rsi_14', '?')})")
         print(f"  BTC Dominance:  {regime_data.get('btc_dom_trend', '?')}")
         print(f"  Longs Allowed:  {'YES' if regime_data.get('longs_allowed') else 'NO'}")
         print(f"  Shorts Allowed: {'YES' if regime_data.get('shorts_allowed') else 'NO'}")
