@@ -160,12 +160,38 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 .cal-breakdown-table td{padding:5px 10px;border-top:1px solid rgba(42,42,74,.3)}
 .version-marker{position:absolute;top:0;right:4px;width:8px;height:8px;border-radius:50%;background:#8b5cf6;border:1px solid #a78bfa;cursor:help;z-index:2}
 .version-marker:hover{transform:scale(1.3)}
+/* ── CODE RED / API HEALTH ── */
+.code-red-banner{display:none;background:linear-gradient(135deg,#1a0808 0%,#2a0a0a 100%);border:2px solid #ef4444;border-radius:10px;padding:14px 20px;margin-bottom:16px;animation:code-red-pulse 3s ease-in-out infinite}
+@keyframes code-red-pulse{0%,100%{border-color:#ef4444;box-shadow:0 0 10px rgba(239,68,68,.2)}50%{border-color:#ff6b6b;box-shadow:0 0 20px rgba(239,68,68,.4)}}
+.code-red-banner.active{display:block}
+.code-red-banner h2{color:#ef4444;font-size:1rem;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.code-red-banner h2 .cr-icon{font-size:1.2rem;animation:cr-blink 1s step-end infinite}
+@keyframes cr-blink{0%,100%{opacity:1}50%{opacity:.3}}
+.code-red-banner .cr-issues{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}
+.cr-issue{background:#12121e;border:1px solid #ef444444;border-radius:6px;padding:8px 12px;font-size:.75rem}
+.cr-issue .cr-api{color:#ef4444;font-weight:700}
+.cr-issue .cr-detail{color:#999;margin-top:2px}
+.cr-issue .cr-impact{color:#eab308;font-size:.7rem;margin-top:3px}
+.health-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px}
+.health-dot.ok{background:#22c55e}
+.health-dot.degraded{background:#eab308}
+.health-dot.down{background:#ef4444;animation:cr-blink 1.5s step-end infinite}
+.health-badge{font-size:.6rem;padding:2px 8px;border-radius:10px;font-weight:600;text-transform:uppercase;margin-left:6px}
+.health-badge.api-ok{background:#22c55e22;color:#22c55e;border:1px solid #22c55e44}
+.health-badge.api-degraded{background:#eab30822;color:#eab308;border:1px solid #eab30844}
+.health-badge.api-down{background:#ef444422;color:#ef4444;border:1px solid #ef444444;animation:code-red-pulse 3s ease-in-out infinite}
 </style>
 </head>
 <body>
 
 <h1>Trading Systems Command Center</h1>
 <p class="subtitle">All dashboards, latest picks, TP/SL, and historical performance in one place</p>
+
+<!-- CODE RED: API Health Banner -->
+<div class="code-red-banner" id="codeRedBanner">
+  <h2><span class="cr-icon">&#9888;</span> CODE RED — API Health Issues Detected</h2>
+  <div class="cr-issues" id="codeRedIssues"></div>
+</div>
 
 <div class="refresh-bar">
   <span class="ts" id="lastUpdate">Loading...</span>
@@ -188,6 +214,7 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
   <div class="metric-card tooltip-wrap"><div class="label">Closed Trades</div><div class="value" id="totalClosed">--</div><div class="tip"><div class="tip-title">Closed Trades (All Systems)</div><div class="tip-formula">Total trades that have been closed by hitting TP, SL, or time-exit across all systems.</div></div></div>
   <div class="metric-card tooltip-wrap"><div class="label">Best System WR</div><div class="value green" id="bestWR">--</div><div class="tip"><div class="tip-title">Best System Win Rate</div><div class="tip-formula">Highest win rate among all systems with at least 1 closed trade. Win Rate = Wins ÷ (Wins + Losses) × 100.</div></div></div>
   <div class="metric-card tooltip-wrap" id="portfolioPnlCard"><div class="label">Portfolio Realized P/L</div><div class="value" id="portfolioPnl">--</div></div>
+  <div class="metric-card tooltip-wrap" id="apiHealthCard"><div class="label">API Health</div><div class="value" id="apiHealthValue"><span class="gray">checking...</span></div><div class="tip" id="apiHealthTip"><div class="tip-title">API Health Probes</div><div id="apiHealthDetail">Running health checks...</div></div></div>
 </div>
 
 <div class="legend">
@@ -418,6 +445,121 @@ async function fetchJSON(url){
   }catch{return null}
 }
 
+// ── CODE RED: API Health Monitoring ──
+const API_HEALTH_PROBES = [
+  {id:'binance_spot', name:'Binance Spot', url:'https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT', affects:['alpha_engine','mercury2','ml_bg_a','ml_bg_b','ml_bg_c']},
+  {id:'binance_futures', name:'Binance Futures', url:'https://fapi.binance.com/fapi/v1/fundingRate?symbol=BTCUSDT&limit=1', affects:['alpha_engine','mercury2','ml_bg_a','ml_bg_b']},
+  {id:'fear_greed', name:'Fear & Greed Index', url:'https://api.alternative.me/fng/?limit=1', affects:['alpha_engine','kimi','mercury2','claws_of_doom']},
+  {id:'bybit', name:'Bybit (Fallback)', url:'https://api.bybit.com/v5/market/tickers?category=spot&symbol=BTCUSDT', affects:['alpha_engine']},
+  {id:'coingecko', name:'CoinGecko', url:'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd', affects:['kimi','alpha_engine']},
+  {id:'deribit', name:'Deribit Options', url:'https://www.deribit.com/api/v2/public/get_index_price?index_name=btc_usd', affects:['alpha_engine']},
+  {id:'github_raw', name:'GitHub Raw (Data)', url:'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/mercury2/data/active_picks.json', affects:['all']},
+];
+
+let apiHealthResults = {};
+
+async function probeAPI(probe) {
+  const start = Date.now();
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    const r = await fetch(probe.url, {cache:'no-store', signal:controller.signal, mode:'cors'});
+    clearTimeout(timeoutId);
+    const latency = Date.now() - start;
+    const status = r.status;
+    if (status === 451) return {id:probe.id, name:probe.name, status:'blocked', code:451, latency, affects:probe.affects, detail:'Geo-blocked (HTTP 451)'};
+    if (status === 429) return {id:probe.id, name:probe.name, status:'rate_limited', code:429, latency, affects:probe.affects, detail:'Rate limited (HTTP 429)'};
+    if (!r.ok) return {id:probe.id, name:probe.name, status:'error', code:status, latency, affects:probe.affects, detail:`HTTP ${status}`};
+    return {id:probe.id, name:probe.name, status:'ok', code:200, latency, affects:probe.affects, detail:`${latency}ms`};
+  } catch(e) {
+    const latency = Date.now() - start;
+    if (e.name === 'AbortError') return {id:probe.id, name:probe.name, status:'timeout', code:0, latency:8000, affects:probe.affects, detail:'Timeout (>8s)'};
+    // CORS errors on browser-side probes are expected for some APIs — treat as "unknown" not "down"
+    if (e.message && e.message.includes('CORS')) return {id:probe.id, name:probe.name, status:'cors_blocked', code:0, latency, affects:probe.affects, detail:'CORS (server-side OK)'};
+    return {id:probe.id, name:probe.name, status:'down', code:0, latency, affects:probe.affects, detail:e.message||'Connection failed'};
+  }
+}
+
+async function runHealthProbes() {
+  const results = await Promise.all(API_HEALTH_PROBES.map(probeAPI));
+  apiHealthResults = {};
+  results.forEach(r => { apiHealthResults[r.id] = r; });
+  renderCodeRedBanner(results);
+  return results;
+}
+
+function renderCodeRedBanner(results) {
+  const issues = results.filter(r => r.status !== 'ok' && r.status !== 'cors_blocked');
+  const banner = document.getElementById('codeRedBanner');
+  const issueGrid = document.getElementById('codeRedIssues');
+
+  // Update top-bar API Health card
+  const healthVal = document.getElementById('apiHealthValue');
+  const healthDetail = document.getElementById('apiHealthDetail');
+  const okCount = results.filter(r => r.status === 'ok' || r.status === 'cors_blocked').length;
+  const total = results.length;
+  if (issues.length === 0) {
+    healthVal.innerHTML = `<span class="green">${okCount}/${total} OK</span>`;
+  } else {
+    const critical = issues.filter(r => ['down','blocked','timeout','error'].includes(r.status)).length;
+    if (critical > 0) healthVal.innerHTML = `<span class="red">${critical} DOWN</span>`;
+    else healthVal.innerHTML = `<span class="yellow">${issues.length} WARN</span>`;
+  }
+  healthDetail.innerHTML = results.map(r => {
+    const icon = r.status === 'ok' || r.status === 'cors_blocked' ? '<span class="health-dot ok"></span>'
+      : ['down','blocked','timeout','error'].includes(r.status) ? '<span class="health-dot down"></span>'
+      : '<span class="health-dot degraded"></span>';
+    return `<div class="tip-row">${icon}<span class="tip-label">${r.name}</span><span class="tip-val ${r.status==='ok'||r.status==='cors_blocked'?'green':'red'}">${r.detail}</span></div>`;
+  }).join('');
+
+  if (issues.length === 0) {
+    banner.classList.remove('active');
+    return;
+  }
+
+  // Separate critical (actual failures) from warnings (degraded)
+  const critical = issues.filter(r => ['down','blocked','timeout','error'].includes(r.status));
+  const warnings = issues.filter(r => r.status === 'rate_limited');
+
+  if (critical.length === 0 && warnings.length === 0) {
+    banner.classList.remove('active');
+    return;
+  }
+
+  banner.classList.add('active');
+  const bannerTitle = document.querySelector('#codeRedBanner h2');
+  if (critical.length > 0) {
+    bannerTitle.innerHTML = '<span class="cr-icon">&#9888;</span> CODE RED — ' + critical.length + ' API' + (critical.length>1?'s':'') + ' Down';
+  } else {
+    bannerTitle.innerHTML = '<span class="cr-icon">&#9888;</span> WARNING — ' + warnings.length + ' API' + (warnings.length>1?'s':'') + ' Degraded';
+    banner.style.borderColor = '#eab308';
+  }
+
+  issueGrid.innerHTML = issues.map(r => {
+    const affectedNames = r.affects.map(id => {
+      const sys = SYSTEMS.find(s => s.id === id);
+      return sys ? sys.name.replace('ML: ','') : id;
+    }).join(', ');
+    const statusLabel = {down:'DOWN',blocked:'GEO-BLOCKED',timeout:'TIMEOUT',error:'HTTP ERROR',rate_limited:'RATE LIMITED'}[r.status]||r.status.toUpperCase();
+    return `<div class="cr-issue">
+      <span class="cr-api"><span class="health-dot down"></span> ${r.name} — ${statusLabel}</span>
+      <div class="cr-detail">${r.detail}</div>
+      <div class="cr-impact">Affects: ${affectedNames}</div>
+    </div>`;
+  }).join('');
+}
+
+function getSystemHealth(sysId) {
+  // Check all probes that affect this system
+  const affecting = Object.values(apiHealthResults).filter(r => r.affects.includes(sysId) || r.affects.includes('all'));
+  if (affecting.length === 0) return 'unknown';
+  const hasDown = affecting.some(r => ['down','blocked','timeout','error'].includes(r.status));
+  const hasDegraded = affecting.some(r => r.status === 'rate_limited');
+  if (hasDown) return 'down';
+  if (hasDegraded) return 'degraded';
+  return 'ok';
+}
+
 function fmtPrice(v){
   if(!v) return '--';
   if(v>=1000) return v.toLocaleString(undefined,{maximumFractionDigits:2});
@@ -530,9 +672,14 @@ function renderSystemCard(sys, activeData, closedData){
 
   const closedTip = totalClosed>0 ? `<div class="tip"><div class="tip-title">Closed Trades</div><div class="tip-row"><span class="tip-label">Wins</span><span class="tip-val green">${wins}</span></div><div class="tip-row"><span class="tip-label">Losses</span><span class="tip-val red">${losses}</span></div><div class="tip-formula">Trades that hit TP (win), SL (loss), or were time-exited.</div></div>` : '';
 
-  let html = `<div class="sys-card" id="card-${sys.id}">
+  const health = getSystemHealth(sys.id);
+  const healthBadgeHtml = health === 'down' ? '<span class="health-badge api-down">API DOWN</span>'
+    : health === 'degraded' ? '<span class="health-badge api-degraded">API SLOW</span>'
+    : health === 'ok' ? '<span class="health-badge api-ok">API OK</span>' : '';
+
+  let html = `<div class="sys-card" id="card-${sys.id}" ${health==='down'?'style="border-color:#ef4444"':''}>
     <div class="sys-header">
-      <div class="sys-name">${sys.name} <span class="sys-badge ${badgeClass}">${badgeText}</span></div>
+      <div class="sys-name">${sys.name} <span class="sys-badge ${badgeClass}">${badgeText}</span>${healthBadgeHtml}</div>
       <span class="sys-next-scan">${nextScan}</span>
     </div>
     <div class="sys-stats">
@@ -772,10 +919,13 @@ function updateCountdown(){
 }
 
 async function loadAll(){
+  // Run health probes in parallel with data fetches
+  const healthPromise = runHealthProbes();
   const [fngData, btcData] = await Promise.all([
     fetchJSON('https://api.alternative.me/fng/?limit=1'),
     fetchJSON('https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT'),
   ]);
+  await healthPromise; // Ensure health results are ready before rendering cards
   if(fngData){
     const v = fngData.data[0].value;
     const el = document.getElementById('fng');
