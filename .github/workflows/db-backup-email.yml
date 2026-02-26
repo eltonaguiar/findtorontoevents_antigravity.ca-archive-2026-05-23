@@ -54,15 +54,23 @@ jobs:
           with open('scripts/db_export_runner.php', 'r') as f:
               content = f.read()
 
-          # Inject per-DB credentials map and token
-          safe_json = db_creds_json.replace("'", "\\'")
-          content = content.replace(
-              "'DB_CREDENTIALS_JSON_PLACEHOLDER'",
-              f"'{safe_json}'"
-          ).replace(
-              "getenv('DB_SCRIPT_TOKEN') ?: (defined('DB_SCRIPT_TOKEN') ? DB_SCRIPT_TOKEN : '')",
-              f"'{token}'"
-          )
+          # Inject token and per-DB credentials map
+          # Token: replace 'EXPORT_TOKEN_PLACEHOLDER' with actual secret
+          content = content.replace('EXPORT_TOKEN_PLACEHOLDER', token)
+
+          # Credentials: build PHP array from JSON, replace placeholder
+          try:
+              creds = json.loads(db_creds_json) if db_creds_json != '{}' else {}
+              if creds:
+                  parts = []
+                  for db, info in creds.items():
+                      u = info.get('user', 'ejaguiar1').replace("'", "\\'")
+                      p = info.get('pass', '').replace("'", "\\'")
+                      parts.append(f"'{db}' => array('{u}', '{p}')")
+                  cred_map_php = 'array(' + ', '.join(parts) + ')'
+                  content = content.replace('array(); // EXPORT_DB_CRED_MAP', cred_map_php + '; // EXPORT_DB_CRED_MAP')
+          except Exception as e:
+              print(f"  Warning: Could not parse DB credentials: {e}")
 
           with open('/tmp/backup_runner_injected.php', 'w') as f:
               f.write(content)
