@@ -49,9 +49,14 @@ if not DISCORD_BOT_TOKEN:
     print("[ERROR] DISCORD_BOT_TOKEN env var required")
     sys.exit(1)
 
+# Try with message_content intent first; fall back to mention-only if not enabled
 intents = discord.Intents.default()
 intents.message_content = True
-bot = commands.Bot(command_prefix='!', intents=intents)
+
+def _make_bot(prefix='!'):
+    return commands.Bot(command_prefix=prefix, intents=intents)
+
+bot = _make_bot('!')
 
 
 def get_lock_info():
@@ -511,4 +516,23 @@ async def fc_pro(ctx):
 
 
 if __name__ == "__main__":
-    bot.run(DISCORD_BOT_TOKEN)
+    try:
+        bot.run(DISCORD_BOT_TOKEN)
+    except discord.errors.PrivilegedIntentsRequired:
+        print("[WARN] Message Content Intent not enabled — falling back to mention prefix (@bot command)")
+        print("[WARN] Enable Message Content Intent at https://discord.com/developers/applications/ for ! prefix commands")
+        intents.message_content = False
+        # Recreate bot without privileged intent — users must @mention the bot
+        bot2 = commands.Bot(command_prefix=commands.when_mentioned, intents=intents)
+
+        # Re-register all commands on the fallback bot
+        import copy
+        for cmd in list(bot.commands):
+            bot2.add_command(copy.copy(cmd))
+
+        @bot2.event
+        async def on_ready():
+            print(f'{bot2.user} logged in (MENTION-ONLY MODE) | ML Channel: {ML_CHANNEL_ID}')
+            print(f'Commands: @{bot2.user.name} fc-pro, @{bot2.user.name} refresh, etc.')
+
+        bot2.run(DISCORD_BOT_TOKEN)
