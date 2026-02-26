@@ -3461,3 +3461,14 @@ try:
 except Exception as _e:
     import sys
     print(f"  [WARN] mercury_ai_strategies import failed: {type(_e).__name__}: {_e}", file=sys.stderr)
+
+# Merge NextGen strategies — Wave 13 (Cointegration Pair Trade, ADX Vol Breakout,
+# Seasonal Factor, Multi-Factor Equity Rotation, Dead Cat Bounce Momentum,
+# Market Structure Break, Volume Acceleration Reversion, Night Liquidity Drift,
+# Spread of Candles Gap Fill, VIX Correlation Divergence, Profit-Taking Re-Entry)
+# Distilled from 60+ Inception Labs Mercury proposals (Feb 26 2026).
+try:
+    from nextgen_strategies import NEXTGEN_STRATEGIES
+    CRYPTO_STRATEGIES.update(NEXTGEN_STRATEGIES)
+except ImportError:
+    pass

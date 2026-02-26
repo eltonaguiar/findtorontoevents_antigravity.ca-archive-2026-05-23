@@ -376,6 +376,22 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "funding_term_structure":   ["trending", "ranging", "transitional"],
     "spot_perp_basis_arb":      ["trending", "ranging", "transitional"],
     "iv_skew_reversion":        ["ranging", "transitional"],
+
+    # =====================================================================
+    # NEXTGEN STRATEGIES — Wave 13 (12)
+    # =====================================================================
+    "cointegration_pair_trade":      ["ranging"],  # mean-reversion on spread
+    "adx_volatility_breakout":       ["trending"],  # ADX-confirmed breakout
+    "seasonal_factor_rotation":      ["trending", "ranging", "transitional"],  # calendar effect
+    "multi_factor_equity_rotation":  ["trending", "ranging", "transitional"],  # monthly rebalance
+    "dead_cat_bounce_momentum":      ["ranging", "transitional"],  # extreme fear reversal
+    "market_structure_break":        ["trending"],  # round-number level break
+    "volume_acceleration_reversion": ["ranging", "transitional"],  # absorption reversal
+    "night_liquidity_drift":         ["trending", "ranging", "transitional"],  # off-peak breakout
+    "spread_of_candles_gap":         ["ranging", "transitional"],  # gap fill trade
+    "vix_correlation_divergence":    ["ranging", "transitional"],  # VIX fear decoupling
+    "profit_taking_reentry":         ["trending"],  # momentum continuation
+    "bb_rsi_mean_reversion":         ["ranging"],  # BB touch + RSI extreme
 }
 
 # Default for strategies not explicitly mapped: universal (all regimes)

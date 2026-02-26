@@ -83,6 +83,19 @@ STRATEGY_TYPE = {
     "macd_rsi_multi_tf": "pattern",
     "session_range_breakout": "breakout",
     "sentiment_fear_z_reversal": "mean_reversion",
+    # Wave 13 NextGen strategies
+    "cointegration_pair_trade": "mean_reversion",
+    "adx_volatility_breakout": "breakout",
+    "seasonal_factor_rotation": "momentum",
+    "multi_factor_equity_rotation": "momentum",
+    "dead_cat_bounce_momentum": "mean_reversion",
+    "market_structure_break": "breakout",
+    "volume_acceleration_reversion": "mean_reversion",
+    "night_liquidity_drift": "breakout",
+    "spread_of_candles_gap": "mean_reversion",
+    "vix_correlation_divergence": "volatility",
+    "profit_taking_reentry": "momentum",
+    "bb_rsi_mean_reversion": "mean_reversion",
 }
 
 
@@ -132,6 +145,18 @@ ANTI_SYNERGY_PAIRS = {
 
 # Forex convergence golden pairs (100% WR in data)
 SYNERGY_PAIRS[frozenset({"session_momentum_continuation", "community_london_breakout_v2_forex"})] = 1.50
+
+# NextGen synergy pairs — Wave 13
+# Cointegration + BB mean-reversion: both mean-reversion but different signals
+SYNERGY_PAIRS[frozenset({"cointegration_pair_trade", "bb_rsi_mean_reversion"})] = 1.25
+# Dead cat bounce + fear/greed DCA: extreme fear convergence
+SYNERGY_PAIRS[frozenset({"dead_cat_bounce_momentum", "fear_greed_extreme_dca"})] = 1.30
+# ADX breakout + market structure break: trend confirmation from two angles
+SYNERGY_PAIRS[frozenset({"adx_volatility_breakout", "market_structure_break"})] = 1.25
+# VIX divergence + VIX spike reversal: dual VIX fear-based signals
+SYNERGY_PAIRS[frozenset({"vix_correlation_divergence", "vix_spike_reversal"})] = 1.30
+# Volume absorption + BB reversion: both signal reversal in ranging
+SYNERGY_PAIRS[frozenset({"volume_acceleration_reversion", "bb_rsi_mean_reversion"})] = 1.20
 
 # Symbol-specific golden zones (from actual trade data)
 SYMBOL_STRATEGY_GOLDEN = {
