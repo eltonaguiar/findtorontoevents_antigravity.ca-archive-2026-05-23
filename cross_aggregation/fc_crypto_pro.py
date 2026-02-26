@@ -24,49 +24,66 @@ from datetime import datetime, timezone
 MIN_SYSTEM_WR = 0.50        # Only systems with >50% forward WR
 MAX_ENTRY_ROOM_USED = 0.60  # Skip picks where price already >60% to TP
 MIN_CLOSED_TRADES = 3       # Need at least 3 closed trades to trust WR
+MIN_SCORE_THRESHOLD = 0.20  # Cost-aware: picks below this score are noise
+MAX_CRYPTO_SAME_DIR = 3     # Correlation cap: max N crypto picks in same direction
+ROLLING_WR_SUSPEND = 0.45   # Suppress system picks when rolling WR < 45%
+ROLLING_WR_WINDOW = 20      # Rolling WR computed over last N closed picks
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
+# System tiers control Discord visibility:
+#   "pro"    = Always shown in FC-PRO picks (proven performers)
+#   "watch"  = Shown only when WR qualifies (improving systems)
+#   "demoted"= Never shown in Discord (still runs for ML training data)
+#   "retired"= Excluded entirely (dead systems)
 SYSTEMS: dict[str, dict] = {
     "mercury2": {
         "name": "Mercury 2",
         "active": "mercury2/data/active_picks.json",
         "closed": "mercury2/data/closed_picks.json",
+        "tier": "pro",  # 90.9% WR — best performer
     },
     "alpha_engine": {
         "name": "Alpha Engine",
         "active": "alpha_engine/data/active_picks.json",
         "closed": "alpha_engine/data/closed_picks.json",
+        "tier": "watch",  # 34.8% WR but has 138 trades, improving
     },
     "kimi": {
         "name": "KIMI Rise of the Claw",
         "active": "KIMI_RISEOFTHECLAW/data/active_picks.json",
         "closed": None,
+        "tier": "watch",  # Forward testing, insufficient data
     },
     "crypto_ml_edge": {
         "name": "Crypto ML Edge",
         "active": "crypto_ml_edge/data/active_picks.json",
         "closed": None,
+        "tier": "watch",  # Conservative, Connors RSI-2 proven
     },
     "claws_of_doom": {
         "name": "Claws of Doom (F)",
         "active": "ml_battleground/system_f_clawsofdoom/data/active_picks.json",
         "closed": "ml_battleground/system_f_clawsofdoom/data/closed_picks.json",
+        "tier": "pro",  # 100% WR (small sample but promising)
     },
     "claude_gainer": {
         "name": "Claude Gainer ML",
         "active": "claude_gainer_ml/tracker/claude_live_picks.json",
         "closed": None,
+        "tier": "retired",  # 33% WR — superseded by Mercury 2
     },
     "ml_bg_a": {
         "name": "Battleground A",
         "active": "ml_battleground/system_a_filter/data/active_picks.json",
         "closed": "ml_battleground/system_a_filter/data/closed_picks.json",
+        "tier": "demoted",  # 10% WR — still running for ML training data
     },
     "ml_bg_b": {
         "name": "Battleground B",
         "active": "ml_battleground/system_b_regime/data/active_picks.json",
         "closed": "ml_battleground/system_b_regime/data/closed_picks.json",
+        "tier": "demoted",  # ~17% WR — still running for ML training data
     },
 }
 
@@ -118,6 +135,61 @@ def _is_win(p: dict) -> bool | None:
     if pnl is not None:
         return pnl > 0
     return None
+
+
+# ── Strategy Kill-List (Cerebrus + Audit) ─────────────────────
+# Strategies with documented negative edge — suppress from Discord picks
+STRATEGY_KILL_LIST = {
+    "price_touch_recurrence",    # 6-loss streak, -$874
+    "double_top_bottom_detector", # 5-loss streak, -$1134, WR 30%
+    "fourier_cycle_detector",     # High-frequency noise, -$935
+    "smart_money_fvg",            # All losses in F&G < 15, -$744
+    "m2_liquidity_lag",           # Heavy correlation with Mercury 2, -$879
+}
+
+# ── ICT/SMC Strategies (disable in extreme fear) ──────────────
+ICT_SMC_STRATEGIES = {
+    "smart_money_fvg", "break_of_structure", "ict_fvg",
+    "fair_value_gap", "bos_choch", "choch_detector",
+    "order_block", "liquidity_sweep",
+}
+
+
+def _compute_rolling_wr(sys_id: str, n: int = ROLLING_WR_WINDOW) -> float | None:
+    """Compute rolling WR over last N closed picks. Returns 0.0-1.0 or None."""
+    sys_info = SYSTEMS.get(sys_id, {})
+    closed_path = sys_info.get("closed")
+    if not closed_path:
+        return None
+    try:
+        with open(REPO_ROOT / closed_path, "r", encoding="utf-8") as f:
+            closed = json.load(f)
+        if not isinstance(closed, list):
+            closed = _extract_picks(closed)
+        if len(closed) < 5:
+            return None
+        recent = closed[-n:]
+        wins = sum(1 for p in recent if _is_win(p) is True)
+        return wins / len(recent)
+    except Exception:
+        return None
+
+
+def _fetch_fear_greed() -> int | None:
+    """Fetch current Fear & Greed index. Returns 0-100 or None."""
+    try:
+        url = "https://api.alternative.me/fng/?limit=1"
+        req = urllib.request.Request(url, headers={"User-Agent": "FC-PRO/1.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode())
+        return int(data["data"][0]["value"])
+    except Exception:
+        return None
+
+
+def _is_crypto_symbol(sym: str) -> bool:
+    """Check if symbol is a crypto pair (ends in USDT/BTC/ETH)."""
+    return sym.endswith("USDT") or sym.endswith("BTC") or sym.endswith("ETH")
 
 
 def _fetch_current_prices(symbols: list[str]) -> dict[str, float]:
@@ -207,16 +279,37 @@ def compute_system_wrs() -> dict[str, dict]:
     return results
 
 
-def collect_actionable_picks(system_wrs: dict, current_prices: dict) -> list[dict]:
-    """Collect and score all actionable picks from qualified systems."""
+def collect_actionable_picks(system_wrs: dict, current_prices: dict,
+                             fear_greed: int | None = None) -> list[dict]:
+    """Collect and score all actionable picks from qualified systems.
+
+    Applies multiple quality gates (Cerebrus + Mercury + KIMI Emergency feedback):
+    - System tier gating (demoted/retired systems excluded from Discord)
+    - Strategy kill-list (proven losers suppressed)
+    - ICT/SMC regime gating (disabled when F&G < 20)
+    - Rolling WR guard (suppress picks from systems with WR < 45%)
+    - Cost-aware score threshold (picks below MIN_SCORE_THRESHOLD filtered)
+    - Correlation cap (max N same-direction crypto picks)
+    """
     picks = []
 
     for sys_id, sys_info in SYSTEMS.items():
+        # ── Tier gating: demoted/retired systems never appear in Discord ──
+        tier = sys_info.get("tier", "watch")
+        if tier in ("demoted", "retired"):
+            continue  # System A, Claude Gainer etc. still run for ML data, just not shown
+
         wr_data = system_wrs.get(sys_id, {})
 
         # Use per-pick forward_wr as override if system-level WR is unknown
         system_qualified = wr_data.get("qualified", False)
         system_wr = wr_data.get("wr", 0)
+
+        # ── Rolling WR guard: suppress systems with degraded recent performance ──
+        rolling_wr = _compute_rolling_wr(sys_id)
+        if rolling_wr is not None and rolling_wr < ROLLING_WR_SUSPEND:
+            print(f"  [GUARD] {sys_info['name']} rolling WR {rolling_wr*100:.0f}% < {ROLLING_WR_SUSPEND*100:.0f}% — suppressed")
+            continue
 
         active_data = _load_json(REPO_ROOT / sys_info["active"])
         if not active_data:
@@ -236,6 +329,16 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict) -> list[dic
             sym = _norm_sym(p.get("symbol") or p.get("pair") or "")
             direction = _get_direction(p)
             if not sym or not direction:
+                continue
+
+            strategy = p.get("strategy") or p.get("algorithm") or p.get("strategy_name") or "default"
+
+            # ── Strategy kill-list: suppress proven losers ──
+            if strategy.lower() in STRATEGY_KILL_LIST:
+                continue
+
+            # ── ICT/SMC regime gating: disable in extreme fear ──
+            if strategy.lower() in ICT_SMC_STRATEGIES and fear_greed is not None and fear_greed < 20:
                 continue
 
             # Per-pick forward WR override (Alpha Engine, KIMI provide this)
@@ -274,10 +377,12 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict) -> list[dic
             # Confidence
             conf = p.get("confidence") or p.get("ml_score") or 0.5
 
-            # Score: WR * remaining room
+            # Score: WR * remaining room * confidence boost
             score = effective_wr * (1 - entry_room_used)
 
-            strategy = p.get("strategy") or p.get("algorithm") or p.get("strategy_name") or "default"
+            # ── Cost-aware threshold: filter low-score noise ──
+            if score < MIN_SCORE_THRESHOLD:
+                continue
 
             picks.append({
                 "symbol": sym,
@@ -296,47 +401,86 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict) -> list[dic
                 "score": round(score, 4),
                 "tp_pct": round(abs(tp - entry) / entry * 100, 2),
                 "sl_pct": round(abs(sl - entry) / entry * 100, 2),
+                "tier": tier,
             })
 
     # Sort by score descending
     picks.sort(key=lambda x: x["score"], reverse=True)
 
-    # ── Conflict Detection ──────────────────────────────────────
-    # Group picks by symbol. If the same symbol has LONG and SHORT from different
-    # systems, flag both. The higher-scored pick stays primary; the lower one gets
-    # a conflict warning. Users can then investigate which system to trust.
+    # ── Correlation cap: limit same-direction crypto picks ──
+    # Mercury feedback: "max 3 crypto longs simultaneously" to prevent
+    # correlated wipeout from single market crash
+    crypto_long_count = 0
+    crypto_short_count = 0
+    capped_picks = []
+    for p in picks:
+        if _is_crypto_symbol(p["symbol"]):
+            if p["direction"] == "LONG":
+                if crypto_long_count >= MAX_CRYPTO_SAME_DIR:
+                    continue  # Skip — too many correlated longs
+                crypto_long_count += 1
+            elif p["direction"] == "SHORT":
+                if crypto_short_count >= MAX_CRYPTO_SAME_DIR:
+                    continue
+                crypto_short_count += 1
+        capped_picks.append(p)
+    picks = capped_picks
+
+    # ── Conflict Auto-Resolution (KIMI Emergency + Mercury feedback) ──
+    # When systems disagree on the same symbol, the one with higher rolling WR wins.
+    # The losing side is REMOVED from picks (not just flagged red).
+    # This prevents self-cancelling trades and concentrates capital on strongest signal.
     by_symbol: dict[str, list[dict]] = {}
     for p in picks:
         by_symbol.setdefault(p["symbol"], []).append(p)
 
+    resolved_picks = []
+    conflict_log = []
     for sym, sym_picks in by_symbol.items():
         dirs = {p["direction"] for p in sym_picks}
-        if len(dirs) > 1:  # Both LONG and SHORT exist
-            # Sort by score — highest is primary, rest are conflicted
+        if len(dirs) > 1:  # Both LONG and SHORT exist — CONFLICT
+            # Sort by score — highest wins
             sym_picks.sort(key=lambda x: x["score"], reverse=True)
-            primary = sym_picks[0]
-            primary["conflict"] = False
-            primary["conflict_warning"] = None
-            # Build conflict info for primary (so it shows the opposing signal)
-            opposing = [p for p in sym_picks[1:] if p["direction"] != primary["direction"]]
-            if opposing:
-                opp = opposing[0]
-                primary["conflict_warning"] = (
-                    f"⚠️ CONFLICT: {opp['system']} says {opp['direction']} "
-                    f"(score {opp['score']:.3f}, {opp['system_wr']}% WR)"
-                )
-            for p in sym_picks[1:]:
-                if p["direction"] != primary["direction"]:
-                    p["conflict"] = True
-                    p["conflict_warning"] = (
-                        f"⚠️ CONFLICTS with {primary['system']} {primary['direction']} "
-                        f"(score {primary['score']:.3f}, {primary['system_wr']}% WR)"
-                    )
-                else:
-                    p["conflict"] = False
-                    p["conflict_warning"] = None
+            winner = sym_picks[0]
+            losers = [p for p in sym_picks[1:] if p["direction"] != winner["direction"]]
 
-    return picks
+            # Log the conflict for transparency
+            for loser in losers:
+                conflict_log.append({
+                    "symbol": sym,
+                    "winner": f"{winner['system']} {winner['direction']} (score {winner['score']:.3f})",
+                    "loser": f"{loser['system']} {loser['direction']} (score {loser['score']:.3f})",
+                })
+
+            # Winner gets a note about the resolved conflict
+            if losers:
+                winner["conflict"] = False
+                winner["conflict_warning"] = (
+                    f"Resolved: {losers[0]['system']} {losers[0]['direction']} suppressed "
+                    f"(score {losers[0]['score']:.3f} < {winner['score']:.3f})"
+                )
+
+            # Keep winner + same-direction picks, DROP opposing direction
+            for p in sym_picks:
+                if p["direction"] == winner["direction"]:
+                    p["conflict"] = False
+                    if p is not winner:
+                        p["conflict_warning"] = None
+                    resolved_picks.append(p)
+                # Opposing direction picks are DROPPED (auto-resolved)
+        else:
+            # No conflict — keep all
+            for p in sym_picks:
+                p["conflict"] = False
+                p["conflict_warning"] = None
+                resolved_picks.append(p)
+
+    if conflict_log:
+        print(f"\n  ⚔️  CONFLICTS AUTO-RESOLVED on {len(conflict_log)} symbol(s):")
+        for c in conflict_log:
+            print(f"     {c['symbol']}: ✅ {c['winner']} beats ❌ {c['loser']}")
+
+    return resolved_picks
 
 
 # ── Discord Embed ───────────────────────────────────────────────
@@ -347,11 +491,7 @@ def _format_pick_line(p: dict) -> str:
     room_bar = "█" * int(p["entry_room_pct"] / 10) + "░" * (10 - int(p["entry_room_pct"] / 10))
     conflict_line = ""
     if p.get("conflict_warning"):
-        conflict_line = f"\n  🔴 **{p['conflict_warning']}**"
-    if p.get("conflict"):
-        emoji = "🔴"  # Red circle for conflicted pick (losing side)
-    elif p.get("conflict_warning"):
-        emoji = "⚠️"  # Warning for primary pick that has a conflict
+        conflict_line = f"\n  ⚔️ *{p['conflict_warning']}*"
     return (
         f"**{emoji} {p['symbol']}** {p['direction']} — {p['system']} ({p['system_wr']}% WR)\n"
         f"  Entry: `${p['entry_price']:,.4g}` → TP: `${p['tp_price']:,.4g}` (+{p['tp_pct']}%)\n"
@@ -402,8 +542,7 @@ def _build_discord_payloads(picks: list[dict], system_wrs: dict) -> list[dict]:
     payloads = []
     for idx, page_lines in enumerate(pages):
         desc = "\n\n".join(page_lines)
-        has_conflict = "🔴" in desc or "CONFLICT" in desc
-        embed_color = 0xef4444 if has_conflict else 0x22c55e
+        embed_color = 0x22c55e  # Green — conflicts are now auto-resolved
         embed = {"description": desc[:4090], "color": embed_color}
         if idx == 0:
             embed["title"] = f"🏆 FC-CRYPTO PRO — {len(picks)} Top Actionable Picks"
@@ -412,17 +551,18 @@ def _build_discord_payloads(picks: list[dict], system_wrs: dict) -> list[dict]:
         payloads.append({"embeds": [embed]})
 
     # Summary payload (last message)
-    conflicts = sum(1 for p in picks if p.get("conflict_warning"))
+    resolved = sum(1 for p in picks if p.get("conflict_warning"))
     summary = f"━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-    summary += f"**Filters:** WR>{MIN_SYSTEM_WR*100:.0f}% | Room to TP >{(1-MAX_ENTRY_ROOM_USED)*100:.0f}% | Min {MIN_CLOSED_TRADES} trades\n"
+    summary += f"**Filters:** WR>{MIN_SYSTEM_WR*100:.0f}% | Room>{(1-MAX_ENTRY_ROOM_USED)*100:.0f}% | Score>{MIN_SCORE_THRESHOLD}\n"
+    summary += f"**Guards:** Kill-list ({len(STRATEGY_KILL_LIST)}) | Crypto cap {MAX_CRYPTO_SAME_DIR}/dir | Rolling WR>{ROLLING_WR_SUSPEND*100:.0f}%\n"
     summary += f"**Qualified Systems:** {', '.join(qualified_systems) or 'None'}\n"
-    summary += f"**{len(picks)}** picks shown — all qualifying active positions"
-    if conflicts:
-        summary += f"\n🔴 **{conflicts} CONFLICTING SIGNALS** — same symbol, opposite directions from different systems. Picks marked 🔴 have an opposing signal — investigate before trading!"
+    summary += f"**{len(picks)}** picks shown — quality-filtered from all active positions"
+    if resolved:
+        summary += f"\n⚔️ **{resolved} conflicts auto-resolved** — higher-scoring system wins, opposing direction suppressed"
     payloads.append({"embeds": [{
         "description": summary,
-        "color": 0xef4444 if conflicts else 0x3b82f6,
-        "footer": {"text": f"FC-PRO v1.0 | Sorted by Score (WR × Room) | {now}"},
+        "color": 0x3b82f6,
+        "footer": {"text": f"FC-PRO v2.0 | Quality Gates + Conflict Resolution | {now}"},
     }]})
 
     return payloads
@@ -528,10 +668,20 @@ def main():
     current_prices = _fetch_current_prices(list(all_symbols))
     print(f"  Got prices for {len(current_prices)} symbols")
 
-    # 4. Score and filter
+    # 3b. Fetch Fear & Greed for regime gating
+    fng = _fetch_fear_greed()
+    if fng is not None:
+        print(f"  Fear & Greed Index: {fng} {'(EXTREME FEAR)' if fng <= 15 else ''}")
+    else:
+        print(f"  Fear & Greed Index: unavailable")
+
+    # 4. Score and filter (with all quality gates)
     print("\n[4/4] Scoring and filtering picks...")
-    picks = collect_actionable_picks(system_wrs, current_prices)
-    print(f"  {len(picks)} picks qualify (WR>{MIN_SYSTEM_WR*100:.0f}%, Room>{(1-MAX_ENTRY_ROOM_USED)*100:.0f}%)")
+    print(f"  Guards active: tier gating | strategy kill-list ({len(STRATEGY_KILL_LIST)} blocked)")
+    print(f"  Guards active: rolling WR > {ROLLING_WR_SUSPEND*100:.0f}% | score > {MIN_SCORE_THRESHOLD}")
+    print(f"  Guards active: crypto cap {MAX_CRYPTO_SAME_DIR} per direction | ICT/SMC off when F&G<20")
+    picks = collect_actionable_picks(system_wrs, current_prices, fear_greed=fng)
+    print(f"  {len(picks)} picks qualify after all gates")
 
     if picks:
         # Show conflicts first

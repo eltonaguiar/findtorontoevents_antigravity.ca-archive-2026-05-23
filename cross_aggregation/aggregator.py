@@ -40,6 +40,10 @@ SYSTEMS: Dict[str, str] = {
 CONSENSUS_THRESHOLD: int = 3       # Minimum agreeing systems to emit a pick
 CONFIDENCE_BOOST: float = 0.08     # Boost applied to consensus picks (capped at 0.99)
 OUTPUT_PATH = pathlib.Path("data/aggregated_picks.json")
+ROLLING_WR_SUSPEND: float = 0.45   # Suppress system when rolling WR < 45%
+
+# Systems that are demoted (still run but excluded from consensus)
+DEMOTED_SYSTEMS = {"ml_bg_a", "ml_bg_b", "ml_bg_c"}  # System A (10% WR), B (~17%), C (empty)
 
 # Root of the repository (for resolving relative paths)
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -121,6 +125,19 @@ def aggregate() -> List[Dict]:
         full_path = REPO_ROOT / rel_path
         picks = _load_json(full_path)
         system_stats[sys_name] = len(picks)
+
+        # Skip demoted systems from consensus (they still get loaded for stats)
+        if sys_name in DEMOTED_SYSTEMS:
+            print(f"  [DEMOTED] {sys_name} excluded from consensus (still running for ML data)")
+            system_stats[sys_name] = 0  # Don't count their picks
+            continue
+
+        # Rolling WR guard: suppress systems with degraded recent performance
+        rwr = _compute_rolling_wr(sys_name)
+        if rwr is not None and rwr < ROLLING_WR_SUSPEND:
+            print(f"  [GUARD] {sys_name} rolling WR {rwr*100:.0f}% < {ROLLING_WR_SUSPEND*100:.0f}% — suppressed from consensus")
+            system_stats[sys_name] = 0
+            continue
 
         for pick in picks:
             direction = _normalize_direction(

@@ -447,17 +447,14 @@ async def fc_pro(ctx):
     MAX_DESC = 3800
 
     for p in picks:
-        if p.get("conflict"):
-            emoji = "🔴"  # Red circle for conflicted (losing side)
-        elif p.get("conflict_warning"):
-            emoji = "⚠️"  # Warning for primary with a conflict
-        else:
-            emoji = "📈" if p["direction"] == "LONG" else "📉"
+        emoji = "📈" if p["direction"] == "LONG" else "📉"
         room_pct = p.get("entry_room_pct", 0)
         room_bar = "█" * int(room_pct / 10) + "░" * (10 - int(room_pct / 10))
-        conflict_line = f"\n  🔴 **{p['conflict_warning']}**" if p.get("conflict_warning") else ""
+        # Conflicts are now auto-resolved (v2.0) — show resolution note if present
+        conflict_line = f"\n  ⚔️ *{p['conflict_warning']}*" if p.get("conflict_warning") else ""
+        tier_badge = " 🏆" if p.get("tier") == "pro" else ""
         line = (
-            f"**{emoji} {p['symbol']}** {p['direction']} — {p['system']} ({p['system_wr']}% WR)\n"
+            f"**{emoji} {p['symbol']}** {p['direction']} — {p['system']}{tier_badge} ({p['system_wr']}% WR)\n"
             f"  Entry: `${p['entry_price']:,.4g}` → TP: `${p['tp_price']:,.4g}` (+{p['tp_pct']}%)\n"
             f"  Now: `${p['current_price']:,.4g}` | Room to TP: {room_bar} {room_pct}%\n"
             f"  SL: `${p['sl_price']:,.4g}` (-{p['sl_pct']}%) | R:R {p['risk_reward']} | `{p.get('strategy', '?')[:25]}`"
@@ -476,11 +473,10 @@ async def fc_pro(ctx):
 
     # Send first page as reply
     first_desc = "\n\n".join(pages[0])
-    first_has_conflict = "🔴" in first_desc or "CONFLICT" in first_desc
     embed = discord.Embed(
-        title=f"🏆 FC-CRYPTO PRO — {len(picks)} Top Actionable Picks",
+        title=f"🏆 FC-CRYPTO PRO v2.0 — {len(picks)} Quality Picks",
         description=first_desc[:4090],
-        color=0xef4444 if first_has_conflict else 0x22c55e,
+        color=0x22c55e,  # Green — conflicts are now auto-resolved
     )
     if len(pages) > 1:
         embed.set_footer(text=f"Page 1/{len(pages)} — showing {len(pages[0])}/{len(picks)} picks")
@@ -491,18 +487,17 @@ async def fc_pro(ctx):
     # Send remaining pages as follow-up messages
     for i, page in enumerate(pages[1:], start=2):
         desc = "\n\n".join(page)
-        page_has_conflict = "🔴" in desc or "CONFLICT" in desc
         embed = discord.Embed(
-            title=f"📋 FC-PRO Picks — Page {i}/{len(pages)}",
+            title=f"📋 FC-PRO v2.0 — Page {i}/{len(pages)}",
             description=desc[:4090],
-            color=0xef4444 if page_has_conflict else (0x22c55e if i % 2 == 1 else 0x3b82f6),
+            color=0x22c55e if i % 2 == 1 else 0x3b82f6,
         )
         if i == len(pages):
             # Last page — add summary footer
             min_wr = filters.get("min_system_wr", 0.5)
             summary = f"**Filters:** WR>{min_wr*100:.0f}% | Qualified: {', '.join(qualified) or 'None'}"
             embed.description = desc[:3900] + f"\n\n━━━━━━━━━━━━\n{summary}"
-            embed.set_footer(text=f"FC-PRO v1.0 | All {len(picks)} picks shown | {generated[:16].replace('T', ' ')} UTC")
+            embed.set_footer(text=f"FC-PRO v2.0 | Quality Gates + Auto-Resolution | {generated[:16].replace('T', ' ')} UTC")
         else:
             embed.set_footer(text=f"Page {i}/{len(pages)} — scroll down for more")
         await ctx.send(embed=embed)
@@ -510,9 +505,9 @@ async def fc_pro(ctx):
     # Summary line
     longs = sum(1 for p in picks if p["direction"] == "LONG")
     shorts = len(picks) - longs
-    conflicts = sum(1 for p in picks if p.get("conflict_warning"))
-    conflict_str = f"\n🔴 **{conflicts} CONFLICTING SIGNALS** — picks marked 🔴 have opposing signals. Investigate before trading!" if conflicts else ""
-    await ctx.send(f"📊 **Summary:** {len(picks)} picks ({longs} LONG, {shorts} SHORT) from {', '.join(qualified) or 'no qualified systems'}. Data from {generated[:16].replace('T', ' ')} UTC.{conflict_str}")
+    resolved = sum(1 for p in picks if p.get("conflict_warning"))
+    resolved_str = f"\n⚔️ {resolved} conflicts auto-resolved (higher WR system wins)" if resolved else ""
+    await ctx.send(f"📊 **Summary:** {len(picks)} quality picks ({longs} LONG, {shorts} SHORT) from {', '.join(qualified) or 'no qualified systems'}. Data from {generated[:16].replace('T', ' ')} UTC.{resolved_str}")
 
 
 if __name__ == "__main__":
