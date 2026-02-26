@@ -1844,15 +1844,18 @@ async function renderSystemHealth() {
     } catch { return null; }
   };
 
+  const COD_RAW = 'https://raw.githubusercontent.com/eltonaguiar/CLAWSOFDOOM/main/';
+  const fetchAbs = async (url) => { try { const r = await fetch(url + '?t=' + Date.now()); if (!r.ok) return null; return await r.json(); } catch { return null; } };
+
   const [edgeActive, edgeClosed, gainerActive, gainerClosed,
          bgAActive, bgAClosed, bgBActive, bgBClosed, bgCActive, bgCClosed,
          arenaAActive, arenaBActive, arenaCActive,
          arenaAClosed, arenaBClosed, arenaCClosed,
          codActive, codClosed] = await Promise.all([
     fetchJSON('crypto_ml_edge/data/active_picks.json'),
-    fetchJSON('crypto_ml_edge/data/closed_picks.json'),
-    fetchJSON('claude_gainer_ml/data/active_picks.json'),
-    fetchJSON('claude_gainer_ml/data/closed_picks.json'),
+    Promise.resolve(null), // crypto_ml_edge has no closed_picks.json
+    fetchJSON('claude_gainer_ml/tracker/claude_live_picks.json'),
+    fetchJSON('claude_gainer_ml/tracker/claude_performance.json'),
     fetchJSON('ml_battleground/system_a_filter/data/active_picks.json'),
     fetchJSON('ml_battleground/system_a_filter/data/closed_picks.json'),
     fetchJSON('ml_battleground/system_b_regime/data/active_picks.json'),
@@ -1865,8 +1868,8 @@ async function renderSystemHealth() {
     fetchJSON('breakout_arena/approach_a_sr_breakout/data/closed_picks.json'),
     fetchJSON('breakout_arena/approach_b_ml_breakout/data/closed_picks.json'),
     fetchJSON('breakout_arena/approach_c_spike_reverse/data/closed_picks.json'),
-    fetchJSON('CLAWSOFDOOM/docs/active_picks.json'),
-    fetchJSON('CLAWSOFDOOM/docs/closed_picks.json'),
+    fetchAbs(COD_RAW + 'docs/active_picks.json'),
+    fetchAbs(COD_RAW + 'docs/closed_picks.json'),
   ]);
 
   // Helper: extract picks array from various formats
@@ -2103,8 +2106,12 @@ function renderStrategyGuide() {
   const showMoreBtn = document.getElementById('guide-show-more');
   if (!container) return;
 
-  // Build array of strategies with perf data merged
-  const entries = Object.entries(STRATEGY_GLOSSARY).map(([key, g]) => {
+  // Build array merging GLOSSARY + strategyPerf + activePicks (so ALL strategies show)
+  const seen = new Set();
+  const entries = [];
+
+  // Helper to build entry from a key
+  function buildEntry(key, g) {
     const perf = strategyPerf[key] || {};
     const closed = perf.closed_picks || 0;
     const wins = perf.wins || 0;
@@ -2114,8 +2121,22 @@ function renderStrategyGuide() {
     const avgPnl = perf.avg_pnl_pct || 0;
     const active = activePicks.filter(p => p.strategy === key).length;
     const isKilled = KILLED_STRATEGIES.has(key);
-    return { key, ...g, closed, wins, losses, wr, pnl, avgPnl, active, isKilled };
-  });
+    return { key, name: g.name || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()), explain: g.explain || null, source: g.source || null, category: g.category || 'crypto', style: g.style || '', closed, wins, losses, wr, pnl, avgPnl, active, isKilled };
+  }
+
+  // 1. All glossary entries
+  for (const [key, g] of Object.entries(STRATEGY_GLOSSARY)) {
+    seen.add(key);
+    entries.push(buildEntry(key, g));
+  }
+  // 2. Strategies in strategyPerf but not in glossary
+  for (const key of Object.keys(strategyPerf)) {
+    if (!seen.has(key)) { seen.add(key); entries.push(buildEntry(key, {})); }
+  }
+  // 3. Strategies in active picks but not yet seen
+  for (const p of activePicks) {
+    if (p.strategy && !seen.has(p.strategy)) { seen.add(p.strategy); entries.push(buildEntry(p.strategy, {})); }
+  }
 
   // Filter
   let filtered = entries.filter(e => {
