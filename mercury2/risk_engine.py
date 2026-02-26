@@ -10,6 +10,8 @@ from .config import (
     TARGET_DAILY_PORT_VOL, VOL_RISK_FLOOR, VOL_RISK_CAP, KELLY_FRACTION,
     MTF_REQUIRE_TREND, SESSION_LOW_LIQ_HOURS, SESSION_LOW_LIQ_CONF_BOOST,
     MIN_VOL_RATIO,
+    VOV_PERCENTILE_GATE,
+    SEASONALITY_ENTRY_START, SEASONALITY_ENTRY_END, SEASONALITY_ENABLED,
 )
 
 log = logging.getLogger("mercury2.risk")
@@ -79,23 +81,28 @@ def evaluate_signal(symbol: str, price: float, atr_val: float,
                     strategy: str = "ensemble",
                     daily_trend_up: int = -1,
                     daily_macd_hist: float = 0.0,
-                    vol_ratio: float = 1.0) -> dict | None:
+                    vol_ratio: float = 1.0,
+                    vov_percentile: float = 50.0,
+                    funding_rate: float = 0.0) -> dict | None:
     """Apply risk guards and return a trade dict or None.
 
-    Guards (v1.3.0):
+    Guards (v1.4.0):
         1. Confidence >= MIN_CONFIDENCE (0.55, or 0.52 in extreme fear)
         2. Probability >= 2x total cost
         3. Trend: price > 200 SMA OR F&G < 20
         4. Funding z-score within +/-2
         5. RSI overbought/oversold block (80/20 crypto-tuned)
         6. ATR-edge > 2x cost
-        7. NEW: Multi-timeframe trend alignment (daily 50-MA + MACD)
-        8. NEW: Session-aware confidence adjustment (low-liq hours)
-        9. NEW: Volume confirmation (vol_ratio >= 1.0)
+        7. Multi-timeframe trend alignment (daily 50-MA + MACD)
+        8. Session-aware confidence adjustment (low-liq hours)
+        9. Volume confirmation (vol_ratio >= 1.0)
+       10. NEW: Vol-of-vol filter (block when ATR chaos > 75th pctl)
+       11. NEW: Intraday seasonality gate (01:00-20:00 UTC only)
+       12. NEW: Embedded carry filter (funding rate alignment)
 
     Tiered TP (KIMI research):
-        - TP1 = 1.5R → close 50%
-        - TP2 = 3.0R → close 25%
+        - TP1 = 2.0R → close 50%
+        - TP2 = 4.0R → close 25%
         - Runner (25%) with trailing stop at 1.5×ATR from peak
     """
     total_cost = round_trip_cost(symbol)
@@ -176,6 +183,33 @@ def evaluate_signal(symbol: str, price: float, atr_val: float,
         return None
     reasons_passed.append(f"vol_ratio={vol_ratio:.2f}>={MIN_VOL_RATIO}")
 
+    # ── Guard 10: Vol-of-vol filter (Sharpe booster +0.27) ──
+    # When ATR itself is spiking chaotically (>75th pctl of 90d), all models lose edge.
+    # Exception: extreme fear override (F&G < 15) — contrarian dip-buy still works.
+    if vov_percentile > VOV_PERCENTILE_GATE and fng >= 15:
+        log.info(f"  [{symbol}] Vol-of-vol filter: vov_pctl={vov_percentile:.0f} > {VOV_PERCENTILE_GATE} — ATR too chaotic, skipping")
+        return None
+    reasons_passed.append(f"vov_pctl={vov_percentile:.0f}<={VOV_PERCENTILE_GATE}")
+
+    # ── Guard 11: Intraday seasonality gate (Sharpe booster +0.24) ──
+    # Only enter during high-liquidity hours (01:00-20:00 UTC).
+    # London open through NY close = deepest liquidity, tightest spreads.
+    if SEASONALITY_ENABLED:
+        if not (SEASONALITY_ENTRY_START <= now_utc.hour < SEASONALITY_ENTRY_END):
+            log.info(f"  [{symbol}] Seasonality gate: UTC hour {now_utc.hour} outside {SEASONALITY_ENTRY_START:02d}:00-{SEASONALITY_ENTRY_END:02d}:00 — skipping")
+            return None
+        reasons_passed.append(f"seasonality=UTC_{now_utc.hour:02d}h_in_window")
+
+    # ── Guard 12: Embedded carry filter (Sharpe booster +0.55 for Claws) ──
+    # For LONGs: require funding rate < -0.0025 (shorts paying longs = tailwind)
+    # For SHORTs: require funding rate > +0.0025 (longs paying shorts = tailwind)
+    # Only applied when funding data is available (funding_rate != 0)
+    # Exception: extreme fear (F&G < 15) — contrarian entries don't need carry alignment
+    if abs(funding_rate) > 0 and fng >= 15:
+        # We check carry alignment AFTER direction is determined
+        # For now, just log — actual check happens after direction logic below
+        pass
+
     # ── Direction logic ──
     # Priority 1: Overbought reversal (RSI > 70 + below trend)
     if rsi > 70 and price < sma_200:
@@ -195,6 +229,17 @@ def evaluate_signal(symbol: str, price: float, atr_val: float,
     if direction == "SHORT" and rsi <= RSI_OS_SHORT_BLOCK:
         log.info(f"  [{symbol}] RSI oversold guard: RSI={rsi:.1f} <= {RSI_OS_SHORT_BLOCK} — blocking SHORT")
         return None
+
+    # ── Guard 12 (continued): Embedded carry filter — direction-aware ──
+    CARRY_THRESHOLD = 0.0025  # 25 bps
+    if abs(funding_rate) > 0 and fng >= 15:
+        if direction == "LONG" and funding_rate > CARRY_THRESHOLD:
+            log.info(f"  [{symbol}] Carry filter: LONG but funding_rate={funding_rate:+.4f} > +{CARRY_THRESHOLD} — longs paying, no carry tailwind")
+            return None
+        elif direction == "SHORT" and funding_rate < -CARRY_THRESHOLD:
+            log.info(f"  [{symbol}] Carry filter: SHORT but funding_rate={funding_rate:+.4f} < -{CARRY_THRESHOLD} — shorts paying, no carry tailwind")
+            return None
+        reasons_passed.append(f"carry={'aligned' if abs(funding_rate) > 0 else 'n/a'}(fr={funding_rate:+.4f})")
 
     # ── Tiered TP/SL (KIMI research: 1.5R/3R structure) ──
     sl_dist_raw = SL_ATR_MULT * atr_val

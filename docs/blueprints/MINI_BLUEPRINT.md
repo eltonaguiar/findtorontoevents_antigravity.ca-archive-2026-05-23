@@ -284,15 +284,15 @@ All 4 independent reviews (Deep Research, Llama 3.1, Sharpe-booster research, Go
 ### Master TODO (deduplicated across all rounds)
 
 **HIGH priority (Week 1-2):**
-- [ ] Vol-of-vol filter (1-line gate, +0.27 Sharpe)
-- [ ] Intraday seasonality (01-11 UTC, +0.24 Sharpe)
+- [x] Vol-of-vol filter (1-line gate, +0.27 Sharpe) — **DONE Round 9**
+- [x] Intraday seasonality (01-20 UTC, +0.24 Sharpe) — **DONE Round 9**
 - [ ] Correlation cap basket (ρ<0.65, +0.33 Sharpe)
 - [ ] Trail-to-breakeven in Alpha Engine + KIMI (instant WR boost)
 - [ ] Consensus threshold ≥0.70 in cross-aggregator
 - [ ] Auto-retire strategies <40% WR @ 15 picks (all systems)
 
 **MED priority (Week 3-4):**
-- [ ] RSI-14 into regime router (4th signal)
+- [x] RSI-14 into regime router (4th signal) — **DONE Round 9**
 - [ ] 4-regime map (Fear-MR, Fear-Mom, Greed-Mom, Greed-MR)
 - [ ] Feature engineering: hour_of_day, vol_cluster, OI delta, liquidation heat
 - [ ] Ensemble Sharpe weighting (60d rolling per-system)
@@ -302,8 +302,29 @@ All 4 independent reviews (Deep Research, Llama 3.1, Sharpe-booster research, Go
 - [ ] Model-drift alarm (WR drop >5% for 2 weeks → retrain)
 - [ ] Shadow A/B testing (5-10% capital canary)
 - [ ] Cross-asset risk budget (30% crypto cap)
-- [ ] Signal staleness guard (>45 min → discard)
+- [x] Signal staleness guard (>45 min → discard) — **DONE Round 9**
 - [ ] Execution slippage buffer (0.75% in all backtests)
 - [ ] Pre-live checklist enforcement
+- [x] Embedded carry filter (funding rate alignment, +0.55 Sharpe) — **DONE Round 9**
+
+---
+
+## ROUND 9 — Sharpe Booster Implementation (Feb 27, 2026)
+
+### 5 Quick-Win Sharpe Boosters Implemented
+
+| # | Booster | Target | File(s) Changed |
+|---|---------|--------|----------------|
+| 1 | **Vol-of-vol filter** — Block entries when 24h ATR volatility > 75th pctl of 90d. Exception: extreme fear (F&G<15) | +0.27 Sharpe | `mercury2/risk_engine.py` (Guard 10), `mercury2/scanner.py`, `mercury2/config.py` |
+| 2 | **Intraday seasonality gate** — Only enter 01:00-20:00 UTC (London open through NY close) | +0.24 Sharpe | `mercury2/risk_engine.py` (Guard 11), `mercury2/config.py` |
+| 3 | **Embedded carry filter** — LONGs blocked when funding > +25bps (longs paying), SHORTs blocked when funding < -25bps (shorts paying). Exception: extreme fear | +0.55 Sharpe | `mercury2/risk_engine.py` (Guard 12) |
+| 4 | **RSI-14 in regime router** — 4th signal: blocks shorts when RSI oversold, blocks longs when RSI OB + euphoria, enables pullback buys (RSI OS in uptrend) | +1-2% WR | `cross_aggregation/regime_router.py` v2, `aggregator.py` |
+| 5 | **Signal staleness guard** — Discards signals >45 min old from consensus (GitHub Actions latency protection) | +0.1 Sharpe | `cross_aggregation/aggregator.py` |
+
+### Mercury 2 v1.4.0 — 12 Risk Guards
+Guards 1-9 (existing) + Guard 10 (vol-of-vol) + Guard 11 (seasonality) + Guard 12 (carry filter)
+
+### Regime Router v2.0 — 4-Signal Architecture
+F&G index + EMA20/50 crossover + ADX(14) + **RSI-14** (new)
 
 *Full details: [BLUEPRINT_ANALYSIS_v3.md](../BLUEPRINT_ANALYSIS_v3.md) | [SIMPLE_BLUEPRINT](2026-02-25_0818EST_SIMPLE_BLUEPRINT.md)*

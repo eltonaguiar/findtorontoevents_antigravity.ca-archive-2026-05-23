@@ -57,6 +57,12 @@ CONFIDENCE_BOOST: float = 0.08     # Boost applied to consensus picks (capped at
 OUTPUT_PATH = pathlib.Path("data/aggregated_picks.json")
 ROLLING_WR_SUSPEND: float = 0.45   # Suppress system when rolling WR < 45%
 
+# ── Signal staleness guard (Round 7, Feb 26 2026) ──
+# Discard signals older than MAX_SIGNAL_AGE_MIN minutes.
+# GitHub Actions can have 5-15 min latency between scan and aggregation.
+# Stale signals = entering at a price that has already moved.
+MAX_SIGNAL_AGE_MIN: int = 45       # Discard picks older than 45 minutes
+
 # Systems that are demoted (still run but excluded from consensus)
 DEMOTED_SYSTEMS = {"ml_bg_a", "ml_bg_b", "ml_bg_c"}  # System A (10% WR), B (~17%), C (empty)
 
@@ -210,6 +216,20 @@ def aggregate() -> List[Dict]:
             raw_symbol = str(pick.get("symbol", pick.get("pair", ""))).strip().upper()
             if not raw_symbol:
                 continue
+
+            # ── Signal staleness guard ──
+            # Discard picks older than MAX_SIGNAL_AGE_MIN to prevent stale entries
+            pick_ts = pick.get("timestamp", pick.get("generated_at", pick.get("time", "")))
+            if pick_ts:
+                try:
+                    pick_dt = dt.datetime.fromisoformat(str(pick_ts).replace("Z", "+00:00"))
+                    age_min = (dt.datetime.now(dt.timezone.utc) - pick_dt).total_seconds() / 60
+                    if age_min > MAX_SIGNAL_AGE_MIN:
+                        print(f"  [STALE] {raw_symbol} {direction} from {sys_name} — {age_min:.0f}min old > {MAX_SIGNAL_AGE_MIN}min limit, discarded")
+                        continue
+                except (ValueError, TypeError):
+                    pass  # Can't parse timestamp — allow through
+
             symbol = _normalize_symbol(raw_symbol)
             picks_by_symbol[symbol].append((sys_name, {**pick, "direction": direction}))
 
@@ -354,6 +374,7 @@ def aggregate() -> List[Dict]:
             fng = regime_data.get("fng")
             reg = regime_data.get("regime", "UNKNOWN")
             btc_dom = regime_data.get("btc_dom_trend", "NEUTRAL")
+            rsi = regime_data.get("rsi_14")
 
             surviving = []
             for pick in aggregated:
@@ -361,7 +382,7 @@ def aggregate() -> List[Dict]:
                 direction = pick.get("direction", "")
                 is_crypto = sym.endswith("USDT") or sym.endswith("BTC") or sym.endswith("ETH")
 
-                if is_crypto and not should_generate_signal(direction, fng, reg, btc_dom):
+                if is_crypto and not should_generate_signal(direction, fng, reg, btc_dom, rsi):
                     regime_filtered.append(pick)
                 else:
                     pick["regime_aligned"] = True
@@ -400,7 +421,7 @@ def aggregate() -> List[Dict]:
     print(f"Consensus picks: {pre_regime_count} (threshold >= {CONSENSUS_THRESHOLD} systems)")
     if regime_data:
         print(f"\n  [REGIME ROUTER] F&G: {regime_data.get('fng')} ({regime_data.get('fng_classification')})")
-        print(f"  [REGIME ROUTER] BTC: {regime_data.get('regime')} (ADX: {regime_data.get('adx')})")
+        print(f"  [REGIME ROUTER] BTC: {regime_data.get('regime')} (ADX: {regime_data.get('adx')}, RSI: {regime_data.get('rsi_14')})")
         print(f"  [REGIME ROUTER] Longs: {'YES' if regime_data.get('longs_allowed') else 'NO'} | Shorts: {'YES' if regime_data.get('shorts_allowed') else 'NO'}")
         if regime_filtered:
             print(f"  [REGIME ROUTER] Filtered {len(regime_filtered)} picks (regime mismatch):")

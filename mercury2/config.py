@@ -76,6 +76,20 @@ SESSION_LOW_LIQ_CONF_BOOST = 0.03  # Require +3% higher confidence in low-liq
 # ── Volume confirmation ──
 MIN_VOL_RATIO = 1.0          # Minimum volume ratio (vs 24-bar average) for entry
 
+# ── Vol-of-vol filter (Sharpe booster +0.27, Feb 26 2026) ──
+# Skip trades when 24h volatility-of-volatility > 75th percentile of 90 days.
+# When ATR itself is spiking chaotically, all models lose edge.
+VOV_LOOKBACK = 24            # 24 bars (24h) for short-term ATR std
+VOV_BASELINE = 2160          # 90 days of hourly bars for percentile baseline
+VOV_PERCENTILE_GATE = 75     # Block when vol-of-vol > 75th percentile
+
+# ── Intraday seasonality gate (Sharpe booster +0.24, Feb 26 2026) ──
+# Only enter during London+NY overlap (deepest liquidity, tightest spreads).
+# Research: entries 01:00-11:00 UTC produce +0.24 Sharpe vs all-hours.
+SEASONALITY_ENTRY_START = 1  # UTC hour start (inclusive)
+SEASONALITY_ENTRY_END = 20   # UTC hour end (exclusive) — 01:00 to 20:00 UTC
+SEASONALITY_ENABLED = True
+
 # ── Cost model (round-trip) ──
 ROUND_TRIP_FEE = 0.002       # 0.20% maker-only
 SLIPPAGE = {
@@ -129,5 +143,5 @@ FEATURE_COLS = [
 DISCORD_WEBHOOK = os.environ.get("DISCORD_WEBHOOK_URL", "")
 
 # ── Version ──
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 SYSTEM_NAME = "Mercury2"

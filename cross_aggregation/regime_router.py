@@ -179,13 +179,35 @@ def _fetch_btc_dominance_trend() -> str:
         return "NEUTRAL"
 
 
-def _derive_regime(candles: list[dict]) -> tuple[str, float | None]:
+def _compute_rsi(closes: list[float], period: int = 14) -> float | None:
+    """Compute latest RSI-14 from close prices. Returns 0-100 or None."""
+    if len(closes) < period + 1:
+        return None
+    gains, losses = [], []
+    for i in range(1, len(closes)):
+        delta = closes[i] - closes[i - 1]
+        gains.append(max(delta, 0))
+        losses.append(max(-delta, 0))
+    # Wilder smoothing
+    avg_gain = sum(gains[:period]) / period
+    avg_loss = sum(losses[:period]) / period
+    for i in range(period, len(gains)):
+        avg_gain = (avg_gain * (period - 1) + gains[i]) / period
+        avg_loss = (avg_loss * (period - 1) + losses[i]) / period
+    if avg_loss == 0:
+        return 100.0
+    rs = avg_gain / avg_loss
+    return round(100 - 100 / (1 + rs), 1)
+
+
+def _derive_regime(candles: list[dict]) -> tuple[str, float | None, float | None]:
     """Derive market regime from 4h candle data.
 
-    Returns (regime_str, adx_value):
+    Returns (regime_str, adx_value, rsi_value):
       - 'TRENDING_UP'   if EMA20 > EMA50
       - 'TRENDING_DOWN' if EMA20 < EMA50
       - 'RANGE_BOUND'   if ADX < 20 (overrides EMA signal)
+      - RSI-14 added as 4th signal for momentum exhaustion detection
     """
     closes = [c["close"] for c in candles]
     highs = [c["high"] for c in candles]
@@ -194,21 +216,22 @@ def _derive_regime(candles: list[dict]) -> tuple[str, float | None]:
     ema20 = _compute_ema(closes, 20)
     ema50 = _compute_ema(closes, 50)
     adx = _compute_adx(highs, lows, closes, 14)
+    rsi = _compute_rsi(closes, 14)
 
     if not ema20 or not ema50:
-        return "UNKNOWN", None
+        return "UNKNOWN", None, rsi
 
     latest_ema20 = ema20[-1]
     latest_ema50 = ema50[-1]
 
     # ADX < 20 means no trend — range-bound regardless of EMA
     if adx is not None and adx < 20:
-        return "RANGE_BOUND", round(adx, 1)
+        return "RANGE_BOUND", round(adx, 1), rsi
 
     if latest_ema20 > latest_ema50:
-        return "TRENDING_UP", round(adx, 1) if adx else None
+        return "TRENDING_UP", round(adx, 1) if adx else None, rsi
     else:
-        return "TRENDING_DOWN", round(adx, 1) if adx else None
+        return "TRENDING_DOWN", round(adx, 1) if adx else None, rsi
 
 
 # ── Public API ──────────────────────────────────────────────────
@@ -233,14 +256,15 @@ def get_current_regime() -> dict:
 
     regime = "UNKNOWN"
     adx = None
+    rsi = None
     if candles and len(candles) >= 50:
-        regime, adx = _derive_regime(candles)
+        regime, adx, rsi = _derive_regime(candles)
 
     btc_dom = _fetch_btc_dominance_trend()
 
     # Pre-compute allowed directions for logging/dashboard
-    shorts_allowed = should_generate_signal("SHORT", fng, regime, btc_dom)
-    longs_allowed = should_generate_signal("LONG", fng, regime, btc_dom)
+    shorts_allowed = should_generate_signal("SHORT", fng, regime, btc_dom, rsi)
+    longs_allowed = should_generate_signal("LONG", fng, regime, btc_dom, rsi)
 
     # F&G classification
     if fng is None:
@@ -261,6 +285,7 @@ def get_current_regime() -> dict:
         "fng_classification": fng_class,
         "regime": regime,
         "adx": adx,
+        "rsi_14": rsi,
         "btc_dom_trend": btc_dom,
         "shorts_allowed": shorts_allowed,
         "longs_allowed": longs_allowed,
@@ -270,16 +295,19 @@ def get_current_regime() -> dict:
 
 def should_generate_signal(direction: str, fng: int | None = None,
                            regime: str = "UNKNOWN",
-                           btc_dom_trend: str = "NEUTRAL") -> bool:
+                           btc_dom_trend: str = "NEUTRAL",
+                           rsi: float | None = None) -> bool:
     """Returns True only if strategy direction is aligned with the current regime.
 
     This is the core gate that prevents strategy-regime mismatches.
+    v2.0: Added RSI-14 as 4th signal for momentum exhaustion detection.
 
     Args:
         direction: 'LONG' or 'SHORT'
         fng: Fear & Greed index 0-100 (None = unknown, treated as 50)
         regime: 'TRENDING_UP', 'TRENDING_DOWN', 'RANGE_BOUND', or 'UNKNOWN'
         btc_dom_trend: 'UP', 'DOWN', or 'NEUTRAL'
+        rsi: RSI-14 value (0-100, None = unknown)
 
     Returns:
         True if the direction is allowed in the current regime.
@@ -296,13 +324,27 @@ def should_generate_signal(direction: str, fng: int | None = None,
     PANIC = fng_val < 20
     EUPHORIA = fng_val > 80
 
+    # RSI context (4th signal — momentum exhaustion detection)
+    rsi_val = rsi if rsi is not None else 50.0
+    RSI_OVERBOUGHT = rsi_val > 70
+    RSI_OVERSOLD = rsi_val < 30
+
     if direction == "SHORT":
         # RULE 1: Never short during panic — this kills all current losses
         if PANIC:
             return False
 
+        # RULE 1b (NEW): Never short when RSI is oversold — momentum exhaustion
+        if RSI_OVERSOLD:
+            return False
+
         # RULE 2: Short allowed in euphoria + trending up (distribution top)
         if EUPHORIA and regime == "TRENDING_UP":
+            return True
+
+        # RULE 2b (NEW): Short allowed when RSI overbought + downtrend starting
+        # RSI > 70 in a downtrend = bearish divergence, strong short signal
+        if RSI_OVERBOUGHT and regime == "TRENDING_DOWN":
             return True
 
         # RULE 3: Short allowed in downtrend when NOT panicking
@@ -321,12 +363,25 @@ def should_generate_signal(direction: str, fng: int | None = None,
         if PANIC:
             return True
 
+        # RULE 1b (NEW): Block longs when RSI overbought + euphoria (double top risk)
+        if RSI_OVERBOUGHT and EUPHORIA:
+            return False
+
         # RULE 2: Trending up + not euphoric — bread and butter
         if regime == "TRENDING_UP" and not EUPHORIA:
             return True
 
+        # RULE 2b (NEW): Boost longs when RSI oversold in uptrend (pullback buy)
+        # This is a high-edge signal: trend is up but RSI shows temporary weakness
+        if RSI_OVERSOLD and regime == "TRENDING_UP":
+            return True
+
         # RULE 3: Range-bound — allow longs when F&G < 50 (slight fear = value)
         if regime == "RANGE_BOUND" and fng_val < 50:
+            return True
+
+        # RULE 3b (NEW): Range-bound + RSI oversold = value entry
+        if regime == "RANGE_BOUND" and RSI_OVERSOLD:
             return True
 
         # RULE 4: Extreme greed — block longs (distribution phase)
@@ -359,6 +414,7 @@ def filter_picks(picks: list[dict], regime: dict | None = None) -> tuple[list[di
     fng = regime.get("fng")
     reg = regime.get("regime", "UNKNOWN")
     btc_dom = regime.get("btc_dom_trend", "NEUTRAL")
+    rsi = regime.get("rsi_14")
 
     passed = []
     filtered = []
@@ -373,7 +429,7 @@ def filter_picks(picks: list[dict], regime: dict | None = None) -> tuple[list[di
         sym = (pick.get("symbol") or pick.get("pair") or "").upper()
         is_crypto = sym.endswith("USDT") or sym.endswith("BTC") or sym.endswith("ETH")
 
-        if is_crypto and not should_generate_signal(direction, fng, reg, btc_dom):
+        if is_crypto and not should_generate_signal(direction, fng, reg, btc_dom, rsi):
             pick_copy = {**pick, "regime_filtered": True, "regime_reason": _rejection_reason(direction, fng, reg)}
             filtered.append(pick_copy)
         else:
@@ -409,6 +465,7 @@ def main():
 
     print(f"\n  Fear & Greed:    {regime['fng']} ({regime['fng_classification']})")
     print(f"  BTC Regime:      {regime['regime']} (ADX: {regime['adx']})")
+    print(f"  BTC RSI-14:      {regime['rsi_14']}")
     print(f"  BTC Dominance:   {regime['btc_dom_trend']}")
     print(f"  Longs Allowed:   {'YES' if regime['longs_allowed'] else 'NO'}")
     print(f"  Shorts Allowed:  {'YES' if regime['shorts_allowed'] else 'NO'}")

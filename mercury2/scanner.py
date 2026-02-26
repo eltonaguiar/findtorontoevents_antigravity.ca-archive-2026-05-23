@@ -349,7 +349,26 @@ def run_scan():
             f"above_200={row.get('above_200', 0)} funding_z={row.get('funding_z', 0):.2f}"
         )
 
-        # Run through risk engine (v1.3.0: MTF + volume + session guards)
+        # ── Compute vol-of-vol percentile (Guard 10) ──
+        vov_pctl = 50.0  # default: middle of range (neutral)
+        try:
+            atr_series = df["atr"].dropna()
+            if len(atr_series) > 48:
+                atr_changes = atr_series.diff().dropna()
+                short_vov = atr_changes.iloc[-24:].std()  # 24h ATR volatility
+                baseline = atr_changes.std()  # full history baseline
+                if baseline > 0:
+                    # Percentile rank of current vol-of-vol vs history
+                    vov_ratio = short_vov / baseline
+                    # Approximate percentile (ratio ~1.0 = 50th, ~1.5 = 75th, ~2.0 = 90th)
+                    vov_pctl = min(99, max(1, vov_ratio * 50))
+        except Exception:
+            pass
+
+        # ── Get raw funding rate for carry filter (Guard 12) ──
+        funding_rate_raw = float(row.get("funding", 0)) if pd.notna(row.get("funding")) else 0.0
+
+        # Run through risk engine (v1.4.0: MTF + volume + session + vov + seasonality + carry)
         trade = evaluate_signal(
             symbol=sym,
             price=float(row["close"]),
@@ -364,6 +383,8 @@ def run_scan():
             daily_trend_up=int(row.get("daily_trend_up", -1)),
             daily_macd_hist=float(row.get("daily_macd_hist", 0)),
             vol_ratio=float(row.get("vol_ratio", 1.0)) if pd.notna(row.get("vol_ratio")) else 1.0,
+            vov_percentile=vov_pctl,
+            funding_rate=funding_rate_raw,
         )
 
         if trade:

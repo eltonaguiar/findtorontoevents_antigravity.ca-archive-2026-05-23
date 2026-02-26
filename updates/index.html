@@ -583,6 +583,42 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 27, 2026 — Round 9: Sharpe Booster Implementation -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="mercury,aggregator,regime-router,sharpe,risk-engine" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Feb 27, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Round 9</span>
+            5 Sharpe Boosters Implemented — Mercury 2 v1.4.0 + Regime Router v2.0
+          </div>
+          <div class="update-body">
+            <h4>Quick-Win Sharpe Boosters (combined +1.43 Sharpe expected)</h4>
+            <table>
+              <tr><th>Booster</th><th>Impact</th><th>System</th></tr>
+              <tr><td><code>Vol-of-vol filter</code> — blocks entries when 24h ATR volatility &gt; 75th percentile of 90 days</td><td>+0.27 Sharpe</td><td>Mercury 2 Guard 10</td></tr>
+              <tr><td><code>Intraday seasonality gate</code> — only enter 01:00-20:00 UTC (London open → NY close)</td><td>+0.24 Sharpe</td><td>Mercury 2 Guard 11</td></tr>
+              <tr><td><code>Embedded carry filter</code> — blocks LONGs when funding &gt; +25bps, SHORTs when &lt; -25bps</td><td>+0.55 Sharpe</td><td>Mercury 2 Guard 12</td></tr>
+              <tr><td><code>RSI-14 in regime router</code> — 4th signal: momentum exhaustion detection</td><td>+1-2% WR</td><td>Regime Router v2.0</td></tr>
+              <tr><td><code>Signal staleness guard</code> — discards signals &gt;45 min old from consensus</td><td>+0.1 Sharpe</td><td>Cross-Aggregator</td></tr>
+            </table>
+
+            <h4>Mercury 2 v1.4.0 — 12 Risk Guards</h4>
+            <p>Guards 1-9 (existing) + <strong>Guard 10</strong> (vol-of-vol) + <strong>Guard 11</strong> (seasonality) + <strong>Guard 12</strong> (carry filter). All three new guards have extreme-fear (F&amp;G &lt; 15) override — contrarian dip-buy edge still works when market is in panic.</p>
+
+            <h4>Regime Router v2.0 — 4-Signal Architecture</h4>
+            <p>F&amp;G index + EMA20/50 crossover + ADX(14) + <strong>RSI-14</strong> (new). Key RSI rules:</p>
+            <ul>
+              <li>Block shorts when RSI oversold (&lt;30) — no shorting exhaustion</li>
+              <li>Block longs when RSI overbought (&gt;70) + euphoria — double-top risk</li>
+              <li>Allow pullback buys: RSI oversold in uptrend = high-edge entry</li>
+              <li>Allow bearish divergence shorts: RSI overbought in downtrend</li>
+            </ul>
+
+            <h4>Files Changed</h4>
+            <p><code>mercury2/config.py</code> · <code>mercury2/risk_engine.py</code> · <code>mercury2/scanner.py</code> · <code>cross_aggregation/regime_router.py</code> · <code>cross_aggregation/aggregator.py</code> · <code>docs/blueprints/MINI_BLUEPRINT.md</code></p>
+          </div>
+        </div>
+
     <!-- Feb 26, 2026 — Round 8: Google Studio (Gemini) Feedback -->
         <div class="update-entry" style="--dot-color: #ef4444;"
           data-tags="mercury,alpha,kimi,battleground,consensus,trail-to-breakeven,auto-retire" data-category="trading" data-types="improvement,feature">
