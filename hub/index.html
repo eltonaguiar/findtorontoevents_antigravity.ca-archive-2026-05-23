@@ -309,9 +309,9 @@ const SYSTEMS = [
     extra: [{label:'Winners',url:'https://findtorontoevents.ca/findcryptopairs/winners.html'}]
   },
   {
-    id: 'ml_bg_a', name: 'ML: Battleground A', badge: 'fail', scanInterval: 30,
+    id: 'ml_bg_a', name: 'ML: Battleground A', badge: 'fail', scanInterval: 30, dormant: true,
     methodology: 'EMA stack + Connors RSI-2 + Volume climax. Bootstrap confidence scoring.',
-    statusNote: {type:'warning', text:'0% WR across 15 closed trades. PANIC_SELL logic triggers exits too early in fear regimes. Short bias in extreme fear (F&G=11) causes repeated losses as market bounces. Needs fundamental redesign of exit logic before reactivation.'},
+    statusNote: {type:'warning', text:'<b>PAUSED</b> — 0% WR across 15 closed trades. PANIC_SELL logic triggers exits too early in fear regimes. Short bias in extreme fear (F&G=11) causes repeated losses as market bounces. Needs fundamental redesign of exit logic before reactivation.'},
     activePath: BASE+'ml_battleground/system_a_filter/data/active_picks.json', closedPath: BASE+'ml_battleground/system_a_filter/data/closed_picks.json',
     dashboard: PAGES+'battleground/a/',
     extra: [{label:'Arena',url:PAGES+'battleground/'}]
@@ -325,9 +325,9 @@ const SYSTEMS = [
     extra: []
   },
   {
-    id: 'ml_bg_c', name: 'ML: Battleground C', badge: 'fail', scanInterval: 30,
+    id: 'ml_bg_c', name: 'ML: Battleground C', badge: 'fail', scanInterval: 30, dormant: true,
     methodology: 'GRU-Attention neural net. High ML confidence (0.84-0.93) but 0% forward WR. Overfitting confirmed.',
-    statusNote: {type:'warning', text:'0% WR. Highest ML confidence scores in fleet yet worst performance — classic overfitting. Model memorized training data patterns that don\'t generalize. Disabled from Discord notifications.'},
+    statusNote: {type:'warning', text:'<b>PAUSED</b> — 0% WR. Highest ML confidence scores in fleet yet worst performance — classic overfitting. Model memorized training data patterns that don\'t generalize. Disabled from Discord notifications.'},
     activePath: BASE+'ml_battleground/system_c_deeplearn/data/active_picks.json', closedPath: BASE+'ml_battleground/system_c_deeplearn/data/closed_picks.json',
     dashboard: PAGES+'battleground/c/',
     extra: []
@@ -402,17 +402,17 @@ function fmtDateEST(raw){
 }
 
 function getEntryDate(p){
-  const raw = p.entryDate || p.timestamp_est || p.timestamp || p.entry_time || p.created_at || null;
+  const raw = p.entryDate || p.timestamp_est || p.timestamp || p.entry_time || p.created_at || p.entry_date || p.last_checked_est || p.last_checked || null;
   return fmtDateEST(raw);
 }
 
 function getCloseDate(p){
-  const raw = p.close_time || p.exit_time || p.exit_time_est || p.closed_at || p.closeDate || null;
+  const raw = p.close_time || p.exit_time_est || p.exit_time || p.closed_at || p.closeDate || p.last_checked_est || null;
   return fmtDateEST(raw);
 }
 
 function getEntryDateRaw(p){
-  return p.entryDate || p.timestamp_est || p.timestamp || p.entry_time || p.created_at || null;
+  return p.entryDate || p.timestamp_est || p.timestamp || p.entry_time || p.created_at || p.entry_date || p.last_checked_est || p.last_checked || null;
 }
 
 function isPickFromToday(p){
@@ -619,7 +619,7 @@ function getPickStatusTag(p){
 }
 
 function renderPick(p, showAlgo){
-  const sym = normSym(p.symbol);
+  const sym = normSym(p.symbol || p.pair || p.name || '?');
   const dir = getDir(p);
   const pnlInfo = getPnlInfo(p);
   const entry = p.entry_price || p.entryPrice || 0;
@@ -834,7 +834,7 @@ function renderFreshBanner(rendered){
     banner.style.display = 'block';
     let html = '';
     freshPicks.forEach(({pick:p, sysName}) => {
-      const sym = normSym(p.symbol);
+      const sym = normSym(p.symbol || p.pair || p.name || '?');
       const dir = getDir(p);
       const pnlInfo = getPnlInfo(p);
       const entry = p.entry_price || p.entryPrice || 0;
@@ -922,7 +922,7 @@ function renderAll(){
     if(r.closedCount > 0) portfolioBreakdown.push({name:sys.name, pnl:r.realizedPnl||0, wr:r.wr, wins:r.wins, closed:r.closedCount});
     if(r.wr !== null && r.wr > bestWR){ bestWR = r.wr; bestWRName = sys.name; }
 
-    if(sys.badge === 'dormant' || (r.activeCount === 0 && r.closedCount === 0)){
+    if(sys.badge === 'dormant' || sys.dormant || (r.activeCount === 0 && r.closedCount === 0)){
       dormantGrid += r.html;
     } else {
       activeGrid += r.html;
@@ -1078,7 +1078,7 @@ function collectAllClosedTrades() {
       const version = p.version || null;
       trades.push({
         date,
-        symbol: normSym(p.symbol),
+        symbol: normSym(p.symbol || p.pair || p.name || '?'),
         pnl,
         won: won === true,
         lost: won === false,
