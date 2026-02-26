@@ -110,16 +110,16 @@ def train():
 
     print(f"Training on {len(X)} samples. Positive rate: {y.mean():.1%}")
 
-    # Scale
-    scaler = StandardScaler()
-    X_scaled = scaler.fit_transform(X)
-
     # Walk-forward CV
+    # Fit scaler on train only to prevent data leakage
     tscv = TimeSeriesSplit(n_splits=5)
     scores = []
 
-    for fold, (train_idx, val_idx) in enumerate(tscv.split(X_scaled)):
-        X_train, X_val = X_scaled[train_idx], X_scaled[val_idx]
+    for fold, (train_idx, val_idx) in enumerate(tscv.split(X)):
+        # Fit scaler on train only to prevent data leakage
+        fold_scaler = StandardScaler()
+        X_train = fold_scaler.fit_transform(X[train_idx])
+        X_val = fold_scaler.transform(X[val_idx])
         y_train, y_val = y[train_idx], y[val_idx]
 
         model = XGBClassifier(
@@ -153,6 +153,10 @@ def train():
     print(f"Mean CV ROC-AUC: {np.mean(scores):.3f}")
 
     # Train final model on all data
+    # Fit scaler on train only — for final model, use all data as "train"
+    scaler = StandardScaler()
+    X_scaled = scaler.fit_transform(X)
+
     final_model = XGBClassifier(
         n_estimators=200, max_depth=4, learning_rate=0.03,
         subsample=0.8, colsample_bytree=0.8,

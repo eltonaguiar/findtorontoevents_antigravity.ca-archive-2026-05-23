@@ -472,35 +472,40 @@ def train():
     print(f"  Positive rate: {y_entry.mean():.1%}")
     print(f"  Shapes: X_4h={X_4h.shape}, X_1h={X_1h.shape}")
 
-    # Scale features (scaler keys kept as "15m" for backward compat with saved models)
-    print("\n[2/4] Scaling features...")
-    scaler_4h = FeatureScaler()
-    scaler_1h = FeatureScaler()
-    X_4h_scaled = scaler_4h.fit_transform(X_4h)
-    X_1h_scaled = scaler_1h.fit_transform(X_1h)
-
     # Determine device
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"  Device: {device}")
 
     # Walk-forward cross-validation
-    print(f"\n[3/4] Walk-forward validation ({NUM_FOLDS} folds, {PURGE_GAP}-bar purge)...")
+    # Fit scaler on train only to prevent data leakage
+    print(f"\n[2/4] Walk-forward validation ({NUM_FOLDS} folds, {PURGE_GAP}-bar purge)...")
     fold_results = []
 
     for fold_idx, (train_idx, val_idx) in enumerate(
-        purged_walk_forward_split(len(X_4h_scaled), NUM_FOLDS, 0.8, PURGE_GAP)
+        purged_walk_forward_split(len(X_4h), NUM_FOLDS, 0.8, PURGE_GAP)
     ):
         print(f"\n  --- Fold {fold_idx + 1} (train={len(train_idx)}, val={len(val_idx)}) ---")
 
+        # Fit scaler on train only to prevent data leakage
+        fold_scaler_4h = FeatureScaler()
+        fold_scaler_1h = FeatureScaler()
+        fold_scaler_4h.fit(X_4h[train_idx])
+        fold_scaler_1h.fit(X_1h[train_idx])
+
+        X_4h_train_sc = fold_scaler_4h.transform(X_4h[train_idx])
+        X_4h_val_sc = fold_scaler_4h.transform(X_4h[val_idx])
+        X_1h_train_sc = fold_scaler_1h.transform(X_1h[train_idx])
+        X_1h_val_sc = fold_scaler_1h.transform(X_1h[val_idx])
+
         # Create datasets (X15 variable names kept for model arch compatibility)
-        X15_tr = torch.tensor(X_4h_scaled[train_idx], dtype=torch.float32)
-        X1h_tr = torch.tensor(X_1h_scaled[train_idx], dtype=torch.float32)
+        X15_tr = torch.tensor(X_4h_train_sc, dtype=torch.float32)
+        X1h_tr = torch.tensor(X_1h_train_sc, dtype=torch.float32)
         ye_tr = torch.tensor(y_entry[train_idx], dtype=torch.float32)
         ytp_tr = torch.tensor(y_tp[train_idx], dtype=torch.float32)
         ysl_tr = torch.tensor(y_sl[train_idx], dtype=torch.float32)
 
-        X15_val = torch.tensor(X_4h_scaled[val_idx], dtype=torch.float32)
-        X1h_val = torch.tensor(X_1h_scaled[val_idx], dtype=torch.float32)
+        X15_val = torch.tensor(X_4h_val_sc, dtype=torch.float32)
+        X1h_val = torch.tensor(X_1h_val_sc, dtype=torch.float32)
         ye_val = torch.tensor(y_entry[val_idx], dtype=torch.float32)
         ytp_val = torch.tensor(y_tp[val_idx], dtype=torch.float32)
         ysl_val = torch.tensor(y_sl[val_idx], dtype=torch.float32)
@@ -615,6 +620,13 @@ def train():
     print(f"\n  CV Summary: mean val loss = {avg_loss:.4f}, mean accuracy = {avg_acc:.3f}")
 
     # Train final model on all data
+    # Fit scaler on train only — for final model, use all data as "train"
+    print("\n[3/4] Scaling features for final model...")
+    scaler_4h = FeatureScaler()
+    scaler_1h = FeatureScaler()
+    X_4h_scaled = scaler_4h.fit_transform(X_4h)
+    X_1h_scaled = scaler_1h.fit_transform(X_1h)
+
     print("\n[4/4] Training final model on all data...")
     X15_all = torch.tensor(X_4h_scaled, dtype=torch.float32)
     X1h_all = torch.tensor(X_1h_scaled, dtype=torch.float32)

@@ -121,11 +121,8 @@ def train():
 
     print(f"\nTraining on {len(X)} samples across {len(REGIMES)} classes")
 
-    # Scale features
-    scaler = StandardScaler()
-    X_scaled = scaler.fit_transform(X)
-
     # Walk-forward cross-validation
+    # Fit scaler on train only to prevent data leakage
     tscv = TimeSeriesSplit(n_splits=5)
     fold_scores = []
 
@@ -136,8 +133,11 @@ def train():
         return
 
     print("\nWalk-forward cross-validation:")
-    for fold, (train_idx, val_idx) in enumerate(tscv.split(X_scaled)):
-        X_train, X_val = X_scaled[train_idx], X_scaled[val_idx]
+    for fold, (train_idx, val_idx) in enumerate(tscv.split(X)):
+        # Fit scaler on train only to prevent data leakage
+        fold_scaler = StandardScaler()
+        X_train = fold_scaler.fit_transform(X[train_idx])
+        X_val = fold_scaler.transform(X[val_idx])
         y_train, y_val = y[train_idx], y[val_idx]
 
         model = XGBClassifier(
@@ -169,7 +169,11 @@ def train():
     print(f"\nMean CV accuracy: {mean_acc:.3f} (+/- {np.std(fold_scores):.3f})")
 
     # Train final model on all data
+    # Fit scaler on train only — for final model, use all data as "train"
     print("\nTraining final model on all data...")
+    scaler = StandardScaler()
+    X_scaled = scaler.fit_transform(X)
+
     final_model = XGBClassifier(
         n_estimators=250,
         max_depth=5,

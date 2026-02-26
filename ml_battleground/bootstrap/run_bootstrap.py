@@ -278,12 +278,14 @@ def train_system_a(data_1h):
 
     print(f"  [A] Total: {len(X)} samples, pos_rate={y.mean():.1%}")
 
-    scaler = StandardScaler()
-    X_scaled = scaler.fit_transform(X)
-
     # Walk-forward with 3 folds
+    # Fit scaler on train only to prevent data leakage
     tscv = TimeSeriesSplit(n_splits=3)
-    for fold, (tr, va) in enumerate(tscv.split(X_scaled)):
+    for fold, (tr, va) in enumerate(tscv.split(X)):
+        # Fit scaler on train only to prevent data leakage
+        fold_scaler = StandardScaler()
+        X_tr_scaled = fold_scaler.fit_transform(X[tr])
+        X_va_scaled = fold_scaler.transform(X[va])
         model = XGBClassifier(
             n_estimators=A_N_ESTIMATORS, max_depth=4,
             learning_rate=0.05, subsample=0.8,
@@ -291,11 +293,14 @@ def train_system_a(data_1h):
             scale_pos_weight=max(1.0, (y[tr] == 0).sum() / max(1, (y[tr] == 1).sum())),
             eval_metric="logloss", random_state=42, verbosity=0,
         )
-        model.fit(X_scaled[tr], y[tr], eval_set=[(X_scaled[va], y[va])], verbose=False)
-        acc = model.score(X_scaled[va], y[va])
+        model.fit(X_tr_scaled, y[tr], eval_set=[(X_va_scaled, y[va])], verbose=False)
+        acc = model.score(X_va_scaled, y[va])
         print(f"  [A] Fold {fold+1}: acc={acc:.3f}")
 
     # Final model on all data
+    # Fit scaler on train only — for final model, use all data as "train"
+    scaler = StandardScaler()
+    X_scaled = scaler.fit_transform(X)
     final = XGBClassifier(
         n_estimators=A_N_ESTIMATORS, max_depth=4,
         learning_rate=0.05, subsample=0.8, colsample_bytree=0.8,
@@ -416,12 +421,14 @@ def train_system_b(data_1h):
         count = (y == idx).sum()
         print(f"  [B] Class '{regime}': {count} ({count/len(y):.1%})")
 
-    scaler = StandardScaler()
-    X_scaled = scaler.fit_transform(X)
-
     # Walk-forward with 3 folds
+    # Fit scaler on train only to prevent data leakage
     tscv = TimeSeriesSplit(n_splits=3)
-    for fold, (tr, va) in enumerate(tscv.split(X_scaled)):
+    for fold, (tr, va) in enumerate(tscv.split(X)):
+        # Fit scaler on train only to prevent data leakage
+        fold_scaler = StandardScaler()
+        X_tr_scaled = fold_scaler.fit_transform(X[tr])
+        X_va_scaled = fold_scaler.transform(X[va])
         model = XGBClassifier(
             n_estimators=B_N_ESTIMATORS, max_depth=5,
             learning_rate=0.05, subsample=0.8, colsample_bytree=0.8,
@@ -429,11 +436,14 @@ def train_system_b(data_1h):
             objective="multi:softprob", num_class=len(REGIMES),
             eval_metric="mlogloss", random_state=42, verbosity=0,
         )
-        model.fit(X_scaled[tr], y[tr], eval_set=[(X_scaled[va], y[va])], verbose=False)
-        acc = accuracy_score(y[va], model.predict(X_scaled[va]))
+        model.fit(X_tr_scaled, y[tr], eval_set=[(X_va_scaled, y[va])], verbose=False)
+        acc = accuracy_score(y[va], model.predict(X_va_scaled))
         print(f"  [B] Fold {fold+1}: acc={acc:.3f}")
 
     # Final model on all data
+    # Fit scaler on train only — for final model, use all data as "train"
+    scaler = StandardScaler()
+    X_scaled = scaler.fit_transform(X)
     final = XGBClassifier(
         n_estimators=B_N_ESTIMATORS, max_depth=5,
         learning_rate=0.05, subsample=0.8, colsample_bytree=0.8,
@@ -560,14 +570,6 @@ def train_system_c(data_1h, data_15m):
     actual_input_size = X_15m.shape[-1]
     print(f"  [C] Total: {len(X_15m)} samples, pos_rate={y_entry.mean():.1%}, features={actual_input_size}")
 
-    # Scale features
-    scaler_15m = FeatureScaler()
-    scaler_1h = FeatureScaler()
-    scaler_15m.fit(X_15m)
-    scaler_1h.fit(X_1h)
-    X_15m_sc = scaler_15m.transform(X_15m)
-    X_1h_sc = scaler_1h.transform(X_1h)
-
     device = "cpu"
     bce_loss = nn.BCELoss()
     mse_loss = nn.MSELoss()
@@ -576,18 +578,24 @@ def train_system_c(data_1h, data_15m):
     best_state = None
 
     for fold_idx, (train_idx, val_idx) in enumerate(
-        purged_walk_forward_split(len(X_15m_sc), C_NUM_FOLDS, 0.8, C_PURGE_GAP)
+        purged_walk_forward_split(len(X_15m), C_NUM_FOLDS, 0.8, C_PURGE_GAP)
     ):
         print(f"  [C] Fold {fold_idx+1} (train={len(train_idx)}, val={len(val_idx)})...")
 
-        X15_tr = torch.tensor(X_15m_sc[train_idx], dtype=torch.float32)
-        X1h_tr = torch.tensor(X_1h_sc[train_idx], dtype=torch.float32)
+        # Fit scaler on train only to prevent data leakage
+        fold_scaler_15m = FeatureScaler()
+        fold_scaler_1h = FeatureScaler()
+        fold_scaler_15m.fit(X_15m[train_idx])
+        fold_scaler_1h.fit(X_1h[train_idx])
+
+        X15_tr = torch.tensor(fold_scaler_15m.transform(X_15m[train_idx]), dtype=torch.float32)
+        X1h_tr = torch.tensor(fold_scaler_1h.transform(X_1h[train_idx]), dtype=torch.float32)
         ye_tr = torch.tensor(y_entry[train_idx], dtype=torch.float32)
         ytp_tr = torch.tensor(y_tp[train_idx], dtype=torch.float32)
         ysl_tr = torch.tensor(y_sl[train_idx], dtype=torch.float32)
 
-        X15_va = torch.tensor(X_15m_sc[val_idx], dtype=torch.float32)
-        X1h_va = torch.tensor(X_1h_sc[val_idx], dtype=torch.float32)
+        X15_va = torch.tensor(fold_scaler_15m.transform(X_15m[val_idx]), dtype=torch.float32)
+        X1h_va = torch.tensor(fold_scaler_1h.transform(X_1h[val_idx]), dtype=torch.float32)
         ye_va = torch.tensor(y_entry[val_idx], dtype=torch.float32)
         ytp_va = torch.tensor(y_tp[val_idx], dtype=torch.float32)
         ysl_va = torch.tensor(y_sl[val_idx], dtype=torch.float32)
@@ -654,6 +662,13 @@ def train_system_c(data_1h, data_15m):
         fold_results.append({"fold": fold_idx + 1, "val_loss": best_val_loss, "val_acc": val_acc})
 
     # Final model on all data
+    # Fit scaler on train only — for final model, use all data as "train"
+    print("  [C] Scaling features for final model...")
+    scaler_15m = FeatureScaler()
+    scaler_1h = FeatureScaler()
+    X_15m_sc = scaler_15m.fit_transform(X_15m)
+    X_1h_sc = scaler_1h.fit_transform(X_1h)
+
     print("  [C] Training final model on all data...")
     final_model = GRUAttentionModel(
         input_size=actual_input_size, hidden_size=C_HIDDEN_SIZE,
