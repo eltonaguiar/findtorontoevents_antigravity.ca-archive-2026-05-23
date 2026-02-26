@@ -144,7 +144,8 @@ def _fetch_current_prices(symbols: list[str]) -> dict[str, float]:
                 "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
                 "DOGEUSDT": "dogecoin", "ADAUSDT": "cardano", "XRPUSDT": "ripple",
                 "DOTUSDT": "polkadot", "AVAXUSDT": "avalanche-2", "LINKUSDT": "chainlink",
-                "BNBUSDT": "binancecoin", "PEPEUSDT": "pepe",
+                "BNBUSDT": "binancecoin", "PEPEUSDT": "pepe", "SHIBUSDT": "shiba-inu",
+                "MATICUSDT": "matic-network", "NEARUSDT": "near", "APTUSDT": "aptos",
             }
             ids = [cg_map[s] for s in missing if s in cg_map]
             if ids:
@@ -305,7 +306,7 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict) -> list[dic
 # ── Discord Embed ───────────────────────────────────────────────
 
 def send_discord_embed(picks: list[dict], system_wrs: dict):
-    webhook_url = os.environ.get("DISCORD_WEBHOOK_PROPICKS") or os.environ.get("DISCORD_WEBHOOK_FRESHPICKS")
+    webhook_url = os.environ.get("DISCORD_WEBHOOK_PROPICKS") or os.environ.get("DISCORD_WEBHOOK_FRESHPICKS") or os.environ.get("DISCORD_WEBHOOK_URL")
     if not webhook_url:
         print("[ERROR] No Discord webhook URL configured", file=sys.stderr)
         return False
