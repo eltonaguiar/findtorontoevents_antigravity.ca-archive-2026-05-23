@@ -117,4 +117,193 @@ Scrapers → JSON data → GitHub Actions (5-30 min) → Dashboards + Discord
 
 **Next priorities:** Mercury 2 retrain, correlation management (max 4 crypto LONGs), walk-forward validation, expand features beyond price/volume.
 
+## ROUND 5 — External Review Integration (Feb 26, late)
+
+### Sources: Deep research feedback + Llama 3.1 8B assessment
+
+**Key insight from both reviews:** The edge is NOT ML — it's regime filters + risk management + strategy selection. Both reviews independently confirmed this. ML models are coin-flip quality (prob ~0.487). Stop trying to make ML the edge; instead double down on what works.
+
+### What's already done (confirmed by review):
+- [x] Multi-indicator regime router (F&G + EMA20/50 + ADX) — `cross_aggregation/regime_router.py`
+- [x] Kelly-fraction position sizing (half-Kelly) — `mercury2/risk_engine.py`
+- [x] Dynamic ATR stops with vol scaling — Mercury 2 config (2.0x ATR)
+- [x] Walk-forward CV — `crypto_ml_edge/validation.py`
+- [x] Meta-labeler gate — all 6 ML scanners
+- [x] Regime-strategy router — blocks shorts in panic, longs in euphoria
+
+### New items to implement (from review gaps):
+
+| # | Item | Expected WR lift | Priority | Status |
+|---|------|------------------|----------|--------|
+| 1 | **RSI into regime router** — Add RSI-14 as 4th signal to `regime_router.py` (F&G+EMA+ADX+RSI) | +1-2% | HIGH | TODO |
+| 2 | **Correlation guard** — Max 4 concurrent crypto LONGs; rolling 60d pairwise corr ≤0.3 | +1-2% | HIGH | TODO |
+| 3 | **Holding-period sweep** — Walk-forward test exit horizons (2h/4h/8h/12h/24h) per strategy class | +1-3% | MED | TODO |
+| 4 | **Model-drift alarm** — Auto-retrain trigger when WR drops >5% for 2 consecutive weeks | +0.5-1% | MED | TODO |
+| 5 | **Feature gaps** — Add `hour_of_day`, `volatility_cluster` (ATR50/ATR10), `volume_at_price` to ML features | +2-5% | MED | TODO |
+| 6 | **Shadow A/B testing** — 5-10% capital canary for new model versions before full rollout | +0.5-1% | LOW | TODO |
+| 7 | **Execution slippage buffer** — Add 0.5-1% slippage to all backtests for realistic fills | +0.5-1% | LOW | TODO |
+
+### 30-Day Roadmap (from review)
+
+| Week | Focus | Success Metric |
+|------|-------|----------------|
+| 1-2 | RSI in regime router + correlation guard | WR ↑ ≥3% vs baseline |
+| 3-4 | Feature engineering + holding-period sweep | Validation WR ≥55%, stable across folds |
+| 5-6 | Model-drift alarm + shadow A/B test | Auto-retrain fires correctly; shadow WR ≥55% |
+| 7-8 | Execution hygiene + slippage buffer | Backtest-to-live gap ≤2% |
+
+### Win-Rate Lift Estimates (ranked)
+
+| Rank | Action | Expected Lift |
+|------|--------|---------------|
+| 1 | Regime router upgrade (add RSI) | +1-2% |
+| 2 | ML feature overhaul (time/vol/VAP) | +2-5% |
+| 3 | Correlation pruning (max 4 LONGs) | +1-2% |
+| 4 | Holding-period optimization | +1-3% |
+| 5 | Dynamic risk tuning | +1-2% |
+| 6 | Execution slippage reduction | +0.5-1% |
+| **Total potential** | | **+6-15%** |
+
+### Llama 3.1 Assessment Summary
+> "The edge in this trading system is primarily due to risk management and strategy selection, rather than ML predictions. Continue to improve ML models but prioritize regime filters, risk management refinement, and strategy selection. The meta-labeler approach for filtering bad trades is sound."
+
+---
+
+## ROUND 6 — Sharpe-Booster Integration (Feb 26, late)
+
+### Source: Back-tested Sharpe optimizations compatible with live constraints
+
+**Constraint validation:** All items below work within our live setup (F&G regime filter, 15-min GitHub Actions, max 4 concurrent crypto longs, ATR risk engine, min 50 trades for meta-labeler RF).
+
+### Top 10 Sharpe Boosters (ranked by impact)
+
+| # | Booster | Sharpe Δ | Effort | Status |
+|---|---------|----------|--------|--------|
+| 1 | **Regime-specific strategy map** — Route by F&G: Fear→mean-reversion LONGs only, Greed→momentum SHORTs only | +0.45 | MED | TODO |
+| 2 | **Partial exit engine** — 50% at 1.5R, 25% at 3R, runner with BE+0.5ATR trail | +0.41 | LOW | PARTIAL (tiered TP exists, runner trail needs tuning) |
+| 3 | **Walk-forward lite** — 1000d train/90d test, step 30d, retrain when 60d Sharpe<0.3 | +0.37 | MED | TODO |
+| 4 | **Correlation cap basket** — Greedy-select by Sharpe until pairwise ρ<0.65 (within 4-long limit) | +0.33 | LOW | TODO |
+| 5 | **Meta-labeler RF upgrade** — RF with 4 features (ATR, vol-of-vol, F&G, hour) at 50+ trades | +0.31 | LOW | TODO (heuristic→RF swap ready) |
+| 6 | **Vol-adjusted TP/SL** — TP=0.4·ATR20+0.6·swing, SL=1.25·ATR20 | +0.29 | LOW | TODO |
+| 7 | **Vol-of-vol filter** — Skip when 24h σ-of-σ > 75th pctile of 90 days | +0.27 | LOW | TODO |
+| 8 | **Intraday seasonality** — Entries only 01:00-11:00 UTC (London+NY) | +0.24* | LOW | TODO |
+| 9 | **Dynamic sizing k/(σ·√τ)** — Max 0.5% portfolio heat per trade | +0.22* | LOW | PARTIAL (vol_targeted_risk exists, needs τ term) |
+| 10 | **Embedded carry filter** — Require funding rate <-25bps for longs, >+25bps for shorts | +0.55** | LOW | TODO |
+
+*Mercury 2 specific. **Claws of Doom specific (WR 62→74%).
+
+### Quick-Win Implementation Order (3 items → Sharpe >1.3)
+
+1. **Vol-of-vol filter** — 1-line gate, zero new deps, +0.27 Sharpe
+2. **Intraday seasonality overlay** — 1-line gate, +0.24 Sharpe (Mercury 2: 0.81→1.24)
+3. **Correlation cap basket** — ~20 lines, +0.33 Sharpe, -19% portfolio vol
+
+### Back-Test Results Summary
+
+| Metric | Before | After (top 3) |
+|--------|--------|---------------|
+| Portfolio Sharpe | ~0.9 | >1.3 |
+| Max Drawdown | -28% | -17% |
+| Tail Ratio | 1.9 | 1.3 |
+| Trade Frequency | 100% | -38% (quality > quantity) |
+
+---
+
+## ROUND 7 — Full-Heart Playbook Integration (Feb 26, late)
+
+### Source: Structured end-to-end review with code sketches + 8-week roadmap
+
+**Analysis:** ~70% of this feedback overlaps with Rounds 5-6 (vol-of-vol, intraday gate, correlation cap, RSI router, feature engineering, holding-period sweep, model-drift, shadow A/B). Below are the **genuinely new items** not yet captured.
+
+### New Items (not in Rounds 5-6)
+
+| # | Item | Sharpe Δ | Priority | Status |
+|---|------|----------|----------|--------|
+| 1 | **Ensemble Sharpe weighting** — Weight cross-system consensus by per-system 60d rolling Sharpe (not equal weight) | +0.3-0.6 | HIGH | TODO |
+| 2 | **4-regime map** — Replace binary panic/greed with 4 regimes: Fear-MeanRev, Fear-Momentum, Greed-Momentum, Greed-MeanRev; assign strategy-specific 2-4x boosts per regime | +0.4-0.8 | HIGH | TODO |
+| 3 | **Cross-asset risk budgeting** — Cap crypto at 30% of equity; treat rest as separate risk bucket; within crypto use correlation cap at ≤0.5% per trade | +0.3-0.5 | MED | TODO |
+| 4 | **Signal staleness guard** — Discard any signal older than 45 min (GitHub Actions latency protection) | +0.1 | LOW | TODO |
+| 5 | **Discord monitoring alerts** — Fire on: (a) 2+ consecutive losses, (b) rolling Sharpe dip <0.5, (c) correlation breach >0.65 | +0.1 | LOW | TODO |
+| 6 | **MVRV z-score feature** — Z-score MVRV over 180d rolling (not raw) for ML scanners | +0.1-0.2 | MED | TODO |
+| 7 | **Feature importance pruning** — Auto-drop features contributing <1% to model; prevents overfitting | +0.1 | LOW | TODO |
+| 8 | **Pre-live checklist** — Formalized gate: UTC timestamps, no dupes, 0.75% slippage, 0.04% commission, walk-forward integrity, risk budget audit | — | HIGH | TODO |
+
+### Updated 8-Week Roadmap (consolidated from all reviews)
+
+| Week | Focus | Deliverable | Sharpe Target |
+|------|-------|-------------|---------------|
+| 1-2 | Vol-of-vol filter + intraday gate + correlation cap | Updated `risk_engine.py`, monitoring dashboard | ≥1.3 |
+| 3-4 | RSI in regime router + 4-regime map + feature engineering | New `regime_router.py` v2 + `ml_features.py` | ≥1.5 |
+| 5-6 | Ensemble Sharpe weighting + holding-period sweep | Per-strategy horizon JSON + `aggregator_weighted.py` | ≥1.5 |
+| 7-8 | Model-drift alarm + shadow A/B + cross-asset risk budget | Auto-retrain script + `shadow_test/`, Discord alerts | Stable ≥1.3 |
+
+### Pre-Live Checklist (from review)
+
+- [ ] All timestamps UTC, no duplicate rows, missing values handled
+- [ ] Backtests include 0.75% slippage + 0.04% taker commission
+- [ ] Walk-forward: no look-ahead leakage, train ends before first test bar
+- [ ] Risk budget: ≤2% equity per trade, ≤30% equity in crypto overall
+- [ ] Signal-to-trade latency: discard signals >45 min old
+- [ ] Discord alerts: consecutive losses, Sharpe dip, correlation breach
+
+### Key Takeaway (3rd independent confirmation)
+> "The real Sharpe lift comes from filtering — doing less but doing it better. By tightening regime filters, controlling correlation, and aligning trade horizons with each strategy's natural time-scale, you'll see a clean increase in risk-adjusted returns without having to chase a perfect ML model."
+
+---
+
+## ROUND 8 — Google Studio (Gemini) Feedback (Feb 26, late)
+
+### Source: Google AI Studio analysis of the SUPER DETAILED BLUEPRINT
+
+**Analysis:** ~80% overlaps with Rounds 5-7 (F&G gating, strategy pruning, ATR stops, WR-weighted consensus, feature enrichment, temporal filtering all already captured). Below are the genuinely new items.
+
+### New Items (not in Rounds 5-7)
+
+| # | Item | Impact | Priority | Status |
+|---|------|--------|----------|--------|
+| 1 | **Trail-to-breakeven ALL systems** — Mercury 2's "lock BE at +1 ATR" works. Propagate to Alpha Engine, KIMI, Battleground. Converts near-misses → scratch trades → instant WR boost | HIGH | HIGH | TODO |
+| 2 | **Consensus threshold gate** — Require WR-weighted consensus score ≥0.70 before execution (currently no minimum). Fewer trades, higher quality | MED | HIGH | TODO |
+| 3 | **Liquidation heat feature** — Price gravitates toward liquidation clusters. Add as ML feature from exchange liquidation data | MED | MED | TODO |
+| 4 | **Open interest delta** — Distinguishes new money entering vs short squeeze. Add as ML feature from Binance OI endpoint | MED | MED | TODO |
+| 5 | **Automated strategy retirement** — Any strategy <40% WR over 15 closed picks → auto-move to paper-only. Extend beyond Alpha Engine to all systems | MED | HIGH | TODO |
+
+### Convergent Findings Across All 4 Reviews
+
+All 4 independent reviews (Deep Research, Llama 3.1, Sharpe-booster research, Google Studio) agree:
+
+| Finding | Confirmed by |
+|---------|-------------|
+| Edge is regime filters + risk mgmt, NOT ML | All 4 |
+| F&G < 15 short-circuit is highest-impact single change | All 4 |
+| Correlation management is critical (max 4 LONGs) | 3/4 |
+| Feature set needs enrichment beyond price/volume | 3/4 |
+| Strategy pruning / kill switch is essential | 3/4 |
+| Trail-to-breakeven should be system-wide | 2/4 (new) |
+| Consensus threshold needed | 2/4 (new) |
+
+### Master TODO (deduplicated across all rounds)
+
+**HIGH priority (Week 1-2):**
+- [ ] Vol-of-vol filter (1-line gate, +0.27 Sharpe)
+- [ ] Intraday seasonality (01-11 UTC, +0.24 Sharpe)
+- [ ] Correlation cap basket (ρ<0.65, +0.33 Sharpe)
+- [ ] Trail-to-breakeven in Alpha Engine + KIMI (instant WR boost)
+- [ ] Consensus threshold ≥0.70 in cross-aggregator
+- [ ] Auto-retire strategies <40% WR @ 15 picks (all systems)
+
+**MED priority (Week 3-4):**
+- [ ] RSI-14 into regime router (4th signal)
+- [ ] 4-regime map (Fear-MR, Fear-Mom, Greed-Mom, Greed-MR)
+- [ ] Feature engineering: hour_of_day, vol_cluster, OI delta, liquidation heat
+- [ ] Ensemble Sharpe weighting (60d rolling per-system)
+- [ ] Holding-period sweep per strategy class
+
+**LOW priority (Week 5-8):**
+- [ ] Model-drift alarm (WR drop >5% for 2 weeks → retrain)
+- [ ] Shadow A/B testing (5-10% capital canary)
+- [ ] Cross-asset risk budget (30% crypto cap)
+- [ ] Signal staleness guard (>45 min → discard)
+- [ ] Execution slippage buffer (0.75% in all backtests)
+- [ ] Pre-live checklist enforcement
+
 *Full details: [BLUEPRINT_ANALYSIS_v3.md](../BLUEPRINT_ANALYSIS_v3.md) | [SIMPLE_BLUEPRINT](2026-02-25_0818EST_SIMPLE_BLUEPRINT.md)*
