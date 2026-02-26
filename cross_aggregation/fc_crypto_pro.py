@@ -305,7 +305,24 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict) -> list[dic
 
 # ── Discord Embed ───────────────────────────────────────────────
 
+def _format_pick_line(p: dict) -> str:
+    """Format a single pick as a Discord embed line."""
+    emoji = "📈" if p["direction"] == "LONG" else "📉"
+    room_bar = "█" * int(p["entry_room_pct"] / 10) + "░" * (10 - int(p["entry_room_pct"] / 10))
+    return (
+        f"**{emoji} {p['symbol']}** {p['direction']} — {p['system']} ({p['system_wr']}% WR)\n"
+        f"  Entry: `${p['entry_price']:,.4g}` → TP: `${p['tp_price']:,.4g}` (+{p['tp_pct']}%)\n"
+        f"  Current: `${p['current_price']:,.4g}` | Room: {room_bar} {p['entry_room_pct']}%\n"
+        f"  SL: `${p['sl_price']:,.4g}` (-{p['sl_pct']}%) | R:R {p['risk_reward']} | Strategy: `{p['strategy'][:25]}`"
+    )
+
+
 def _build_discord_payload(picks: list[dict], system_wrs: dict) -> dict:
+    """Build Discord payload with multiple embeds to show ALL picks.
+
+    Discord limits: 4096 chars per embed description, 10 embeds per message.
+    We pack as many picks per embed as fit, then continue in the next embed.
+    """
     now = datetime.now(timezone.utc).strftime("%b %d, %Y %H:%M UTC")
 
     if not picks:
@@ -318,36 +335,58 @@ def _build_discord_payload(picks: list[dict], system_wrs: dict) -> dict:
             }]
         }
 
-    lines = []
-    for i, p in enumerate(picks[:15]):
-        emoji = "📈" if p["direction"] == "LONG" else "📉"
-        room_bar = "█" * int(p["entry_room_pct"] / 10) + "░" * (10 - int(p["entry_room_pct"] / 10))
-        lines.append(
-            f"**{emoji} {p['symbol']}** {p['direction']} — {p['system']} ({p['system_wr']}% WR)\n"
-            f"  Entry: `${p['entry_price']:,.4g}` → TP: `${p['tp_price']:,.4g}` (+{p['tp_pct']}%)\n"
-            f"  Current: `${p['current_price']:,.4g}` | Room: {room_bar} {p['entry_room_pct']}%\n"
-            f"  SL: `${p['sl_price']:,.4g}` (-{p['sl_pct']}%) | R:R {p['risk_reward']} | Strategy: `{p['strategy'][:25]}`"
-        )
-
     qualified_systems = [f"{v['name']} ({v['wr']*100:.0f}%)" for k, v in system_wrs.items() if v["qualified"]]
 
-    description = "\n\n".join(lines)
-    if len(picks) > 15:
-        description += f"\n\n*... and {len(picks) - 15} more qualifying picks*"
+    # Build all pick lines
+    all_lines = [_format_pick_line(p) for p in picks]
 
-    description += f"\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-    description += f"**Filters:** WR>{MIN_SYSTEM_WR*100:.0f}% | Entry Room>{(1-MAX_ENTRY_ROOM_USED)*100:.0f}% | Min {MIN_CLOSED_TRADES} trades\n"
-    description += f"**Qualified Systems:** {', '.join(qualified_systems) or 'None'}\n"
-    description += f"**{len(picks)}** picks qualified out of all active positions"
+    # Pack picks into embeds (max ~3800 chars per embed to leave room for header/footer)
+    MAX_DESC = 3800
+    embeds = []
+    current_lines = []
+    current_len = 0
 
-    return {
-        "embeds": [{
-            "title": f"🏆 FC-CRYPTO PRO — {len(picks)} Top Actionable Picks",
-            "description": description[:4090],
+    for line in all_lines:
+        line_len = len(line) + 2  # +2 for "\n\n" separator
+        if current_len + line_len > MAX_DESC and current_lines:
+            embeds.append(current_lines)
+            current_lines = []
+            current_len = 0
+        current_lines.append(line)
+        current_len += line_len
+
+    if current_lines:
+        embeds.append(current_lines)
+
+    # Build Discord embeds (max 10 per message)
+    discord_embeds = []
+    for idx, embed_lines in enumerate(embeds[:9]):  # Reserve last slot for summary
+        desc = "\n\n".join(embed_lines)
+        embed = {
+            "description": desc[:4090],
             "color": 0x22c55e if picks[0]["direction"] == "LONG" else 0xef4444,
-            "footer": {"text": f"FC-PRO v1.0 | Sorted by Score (WR × Room) | {now}"},
-        }]
-    }
+        }
+        if idx == 0:
+            embed["title"] = f"🏆 FC-CRYPTO PRO — {len(picks)} Top Actionable Picks"
+        else:
+            embed["title"] = f"📋 Picks (continued {idx + 1}/{min(len(embeds), 9) + 1})"
+        discord_embeds.append(embed)
+
+    # Summary embed (always last)
+    summary = f"━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+    summary += f"**Filters:** WR>{MIN_SYSTEM_WR*100:.0f}% | Entry Room>{(1-MAX_ENTRY_ROOM_USED)*100:.0f}% | Min {MIN_CLOSED_TRADES} trades\n"
+    summary += f"**Qualified Systems:** {', '.join(qualified_systems) or 'None'}\n"
+    summary += f"**{len(picks)}** picks qualified out of all active positions"
+    if len(embeds) > 9:
+        overflow = sum(len(e) for e in embeds[9:])
+        summary += f"\n\n⚠️ {overflow} more picks couldn't fit — check `data/fc_crypto_pro_picks.json`"
+    discord_embeds.append({
+        "description": summary,
+        "color": 0x3b82f6,
+        "footer": {"text": f"FC-PRO v1.0 | Sorted by Score (WR × Room) | {now}"},
+    })
+
+    return {"embeds": discord_embeds[:10]}
 
 
 def send_discord_embed(picks: list[dict], system_wrs: dict):

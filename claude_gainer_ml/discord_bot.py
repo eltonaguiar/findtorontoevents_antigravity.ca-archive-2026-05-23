@@ -7,6 +7,7 @@ Commands:
   !dashboard — Link to the live web dashboard
   !status    — Show current picks summary + next scheduled run
   !update    — Trigger dashboard update via GitHub Actions dispatch
+  !fc-pro    — Show FC-CRYPTO PRO top actionable picks (all pages, no truncation)
 
 Run with: python discord_bot.py
 Requires: DISCORD_BOT_TOKEN, DISCORD_ML_CHANNEL_ID env vars
@@ -152,7 +153,7 @@ def update_status(status, message="", eta_seconds=0):
 @bot.event
 async def on_ready():
     print(f'{bot.user} logged in | ML Channel: {ML_CHANNEL_ID}')
-    print(f'Commands: !refresh, !dashboard, !status, !update')
+    print(f'Commands: !refresh, !dashboard, !status, !update, !fc-pro')
 
 
 @bot.command(name='refresh')
@@ -388,6 +389,103 @@ async def update_dashboard(ctx):
             await ctx.reply(f"❌ GitHub dispatch failed: {r.status_code}\n```\n{r.text[:300]}\n```")
     except Exception as e:
         await ctx.reply(f"❌ Error triggering workflow: {e}")
+
+
+@bot.command(name='fc-pro', aliases=['fcpro', 'pro'])
+async def fc_pro(ctx):
+    """Show FC-CRYPTO PRO top actionable picks from all trading systems."""
+    FC_PRO_FILE = BASE_DIR.parent / "data" / "fc_crypto_pro_picks.json"
+
+    if not FC_PRO_FILE.exists():
+        await ctx.reply("❌ No FC-PRO data yet. Waiting for first scan cycle.")
+        return
+
+    try:
+        with open(FC_PRO_FILE) as f:
+            data = json.load(f)
+    except Exception as e:
+        await ctx.reply(f"❌ Error reading FC-PRO data: {e}")
+        return
+
+    picks = data.get("picks", [])
+    generated = data.get("generated_at", "")
+    system_wrs = data.get("system_wrs", {})
+    filters = data.get("filters", {})
+
+    if not picks:
+        embed = discord.Embed(
+            title="FC-CRYPTO PRO — No Qualifying Picks",
+            description="All systems scanned. No picks pass the quality filter right now.",
+            color=0x888888,
+        )
+        embed.set_footer(text=f"Last scan: {generated[:19].replace('T', ' ')} UTC")
+        await ctx.send(embed=embed)
+        return
+
+    qualified = [f"{v['name']} ({v['wr']*100:.0f}%)" for v in system_wrs.values() if v.get("qualified")]
+
+    # Build embeds — pack picks into pages, each under 4096 char limit
+    pages = []
+    current_lines = []
+    current_len = 0
+    MAX_DESC = 3800
+
+    for p in picks:
+        emoji = "📈" if p["direction"] == "LONG" else "📉"
+        room_pct = p.get("entry_room_pct", 0)
+        room_bar = "█" * int(room_pct / 10) + "░" * (10 - int(room_pct / 10))
+        line = (
+            f"**{emoji} {p['symbol']}** {p['direction']} — {p['system']} ({p['system_wr']}% WR)\n"
+            f"  Entry: `${p['entry_price']:,.4g}` → TP: `${p['tp_price']:,.4g}` (+{p['tp_pct']}%)\n"
+            f"  Now: `${p['current_price']:,.4g}` | Room: {room_bar} {room_pct}%\n"
+            f"  SL: `${p['sl_price']:,.4g}` (-{p['sl_pct']}%) | R:R {p['risk_reward']} | `{p.get('strategy', '?')[:25]}`"
+        )
+        line_len = len(line) + 2
+        if current_len + line_len > MAX_DESC and current_lines:
+            pages.append(current_lines)
+            current_lines = []
+            current_len = 0
+        current_lines.append(line)
+        current_len += line_len
+
+    if current_lines:
+        pages.append(current_lines)
+
+    # Send first page as reply
+    first_desc = "\n\n".join(pages[0])
+    embed = discord.Embed(
+        title=f"🏆 FC-CRYPTO PRO — {len(picks)} Top Actionable Picks",
+        description=first_desc[:4090],
+        color=0x22c55e,
+    )
+    if len(pages) > 1:
+        embed.set_footer(text=f"Page 1/{len(pages)} — showing {len(pages[0])}/{len(picks)} picks")
+    else:
+        embed.set_footer(text=f"Showing all {len(picks)} picks | {generated[:16].replace('T', ' ')} UTC")
+    msg = await ctx.reply(embed=embed)
+
+    # Send remaining pages as follow-up messages
+    for i, page in enumerate(pages[1:], start=2):
+        desc = "\n\n".join(page)
+        embed = discord.Embed(
+            title=f"📋 FC-PRO Picks — Page {i}/{len(pages)}",
+            description=desc[:4090],
+            color=0x22c55e if i % 2 == 1 else 0x3b82f6,
+        )
+        if i == len(pages):
+            # Last page — add summary footer
+            min_wr = filters.get("min_system_wr", 0.5)
+            summary = f"**Filters:** WR>{min_wr*100:.0f}% | Qualified: {', '.join(qualified) or 'None'}"
+            embed.description = desc[:3900] + f"\n\n━━━━━━━━━━━━\n{summary}"
+            embed.set_footer(text=f"FC-PRO v1.0 | All {len(picks)} picks shown | {generated[:16].replace('T', ' ')} UTC")
+        else:
+            embed.set_footer(text=f"Page {i}/{len(pages)} — scroll down for more")
+        await ctx.send(embed=embed)
+
+    # Summary line
+    longs = sum(1 for p in picks if p["direction"] == "LONG")
+    shorts = len(picks) - longs
+    await ctx.send(f"📊 **Summary:** {len(picks)} picks ({longs} LONG, {shorts} SHORT) from {', '.join(qualified) or 'no qualified systems'}. Data from {generated[:16].replace('T', ' ')} UTC.")
 
 
 if __name__ == "__main__":
