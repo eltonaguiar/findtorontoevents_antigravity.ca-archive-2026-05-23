@@ -56,11 +56,12 @@ Strategies 100-107: Wave 15 — Untapped Alpha (from untapped_strategies.py)
                   (Hurst Exponent Pairs, Max Pain Gravitational, PCR Contrarian,
                   Google Trends Contrarian, Copper-Gold BTC Cycle, Options Expiry
                   Anomaly, Turn-of-Month Enhanced, VIX Term Structure)
-Strategies 108-109: Wave 16 — Market Microstructure (from market_microstructure_strategies.py)
-                  (Options 25-Delta Skew, Coinbase Premium Index)
-Strategy 110:     Wave 17 — Perpetual Basis (from basis_strategies.py)
+Strategies 108-111: Wave 16 — Market Microstructure (from market_microstructure_strategies.py)
+                  (Options 25-Delta Skew, Coinbase Premium Index, OBI Microstructure,
+                  Perpetual Basis MS — unique keys to avoid conflict with Wave 17/18)
+Strategy 112:     Wave 17 — Perpetual Basis (from basis_strategies.py)
                   Futures premium/discount contrarian (Kraken Research 2023, 71% WR)
-Strategy 111:     Wave 18 — Order Book Imbalance (from orderbook_strategies.py)
+Strategy 113:     Wave 18 — Order Book Imbalance (from orderbook_strategies.py)
                   Binance L2 OBI + SMA20 trend filter (Siami-Namini & Namin 2019, 82.68% acc)
 
 References cited inline per strategy.
@@ -3506,7 +3507,8 @@ except ImportError:
     pass
 
 # Merge Market Microstructure strategies — Wave 16 (Options 25-Delta Skew,
-# Coinbase Premium Index). Cross-exchange microstructure & options signals (Feb 26 2026).
+# Coinbase Premium Index, OBI Microstructure, Perpetual Basis MS).
+# Keys renamed to avoid conflict with Wave 17/18 (Feb 26 2026).
 try:
     from market_microstructure_strategies import MICROSTRUCTURE_STRATEGIES
     CRYPTO_STRATEGIES.update(MICROSTRUCTURE_STRATEGIES)

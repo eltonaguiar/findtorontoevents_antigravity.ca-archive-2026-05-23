@@ -959,6 +959,6 @@ def order_book_imbalance(data: dict[str, pd.DataFrame],
 MICROSTRUCTURE_STRATEGIES: dict[str, callable] = {
     "options_25delta_skew": options_25delta_skew,
     "coinbase_premium_index": coinbase_premium_index,
-    "order_book_imbalance": order_book_imbalance,
-    "perpetual_basis": perpetual_basis_strategy,
+    "obi_microstructure": order_book_imbalance,
+    "perpetual_basis_ms": perpetual_basis_strategy,
 }
