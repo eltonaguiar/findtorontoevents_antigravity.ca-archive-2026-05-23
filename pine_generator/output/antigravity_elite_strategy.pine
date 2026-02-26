@@ -16,7 +16,7 @@ string i_htfTrend = input.string("240", "HTF Trend Filter", options=["None","15"
 
 string GP_RISK = "─── Risk Management ───"
 bool i_useTP = input.bool(true, "Enable TP/SL", group=GP_RISK)
-float i_tpMult = input.float(2.0, "TP ATR Multiplier", minval=0.5, maxval=10, step=0.5, group=GP_RISK)
+float i_tpMult = input.float(2.5, "TP ATR Multiplier", minval=0.5, maxval=10, step=0.5, group=GP_RISK)
 float i_slMult = input.float(1.0, "SL ATR Multiplier", minval=0.5, maxval=5, step=0.25, group=GP_RISK)
 int i_atrLen = input.int(14, "ATR Length", minval=5, maxval=50, group=GP_RISK)
 int i_maxBars = input.int(50, "Max Bars in Trade", minval=10, maxval=200, group=GP_RISK)
@@ -91,8 +91,10 @@ bool htfBearish = i_htfTrend == "None" ? true : close < htfEma200
 // STRATEGY SIGNALS
 // ═══════════════════════════════════════════════════════════════
 // S1: Mercury Fear Contrarian (80% WR, +2.83% avg from 20 forward-tested trades)
-bool mercLong = rsi14 < 35 and close < e200 and atrPctRank > 50 and close > low[1] and barOK
-bool mercShort = rsi14 > 75 and close > e200 and atrPctRank > 50 and close < high[1] and barOK
+// NOTE: This is contrarian — buys when price is BELOW EMA200 in fear, sells above.
+// HTF filter is NOT applied to Mercury (it would contradict the contrarian logic).
+bool mercLong = rsi14 < 40 and close < e200 and atrPctRank > 50 and close > low[1] and volSpike and barOK
+bool mercShort = rsi14 > 70 and close > e200 and atrPctRank > 50 and close < high[1] and volSpike and barOK
 
 // S2: Connors RSI-2 (75.7% WR, p-value 6e-6, Sharpe 4.84)
 bool cr2Long = rsi2 < i_rsiOS and close > e200 and barOK
@@ -166,7 +168,7 @@ bool isForex = str.contains(sym, "USD") and (str.contains(sym, "EUR") or str.con
 
 string autoStrat = "Elite Consensus"
 if isCrypto
-    autoStrat := "Mercury Fear Contrarian"
+    autoStrat := "Supertrend Trend"
 if isForex
     autoStrat := "EMA Stack Momentum"
 if str.contains(sym, "SPY") or str.contains(sym, "QQQ") or str.contains(sym, "AAPL")
@@ -181,8 +183,8 @@ bool goLong = false
 bool goShort = false
 
 if activeStrat == "Mercury Fear Contrarian"
-    goLong := mercLong and htfBullish
-    goShort := mercShort and htfBearish
+    goLong := mercLong
+    goShort := mercShort
 if activeStrat == "Connors RSI-2"
     goLong := cr2Long and htfBullish
     goShort := cr2Short and htfBearish

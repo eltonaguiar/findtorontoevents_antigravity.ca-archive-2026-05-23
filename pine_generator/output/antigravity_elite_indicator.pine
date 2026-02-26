@@ -16,7 +16,7 @@ string i_htfTrend = input.string("240", "HTF Trend Filter", options=["None","15"
 
 string GP_RISK = "─── Risk Management ───"
 bool i_useTP = input.bool(true, "Enable TP/SL Zones", group=GP_RISK)
-float i_tpMult = input.float(2.0, "TP ATR Multiplier", minval=0.5, maxval=10, step=0.5, group=GP_RISK)
+float i_tpMult = input.float(2.5, "TP ATR Multiplier", minval=0.5, maxval=10, step=0.5, group=GP_RISK)
 float i_slMult = input.float(1.0, "SL ATR Multiplier", minval=0.5, maxval=5, step=0.25, group=GP_RISK)
 int i_atrLen = input.int(14, "ATR Length", minval=5, maxval=50, group=GP_RISK)
 
@@ -107,13 +107,14 @@ bool htfBearish = i_htfTrend == "None" ? true : close < htfEma200
 
 // ═══════════════════════════════════════════════════════════════
 // STRATEGY 1: MERCURY FEAR CONTRARIAN (80% WR forward-tested)
-// Logic: Extreme fear (RSI14 < 35) + price below EMA200 + ATR edge
+// Logic: Extreme fear (RSI14 < 40) + price below EMA200 + volume spike + ATR edge
 // Source: Mercury 2 ensemble — 20 trades, 16W/4L, +56.54% realized
+// NOTE: Contrarian — buys fear below EMA200, sells greed above. HTF filter exempt.
 // ═══════════════════════════════════════════════════════════════
-bool mercFearOS = rsi14 < 35 and close < e200 and atrPctRank > 50
-bool mercFearOB = rsi14 > 75 and close > e200 and atrPctRank > 50
-bool mercLong = mercFearOS and close > low[1] and barOK
-bool mercShort = mercFearOB and close < high[1] and barOK
+bool mercFearOS = rsi14 < 40 and close < e200 and atrPctRank > 50
+bool mercFearOB = rsi14 > 70 and close > e200 and atrPctRank > 50
+bool mercLong = mercFearOS and close > low[1] and volSpike and barOK
+bool mercShort = mercFearOB and close < high[1] and volSpike and barOK
 
 // ═══════════════════════════════════════════════════════════════
 // STRATEGY 2: CONNORS RSI-2 (75.7% WR, p-value 6e-6, Sharpe 4.84)
@@ -217,7 +218,7 @@ bool isForex = str.contains(sym, "USD") and (str.contains(sym, "EUR") or str.con
 
 string autoStrat = "Elite Consensus"
 if isCrypto
-    autoStrat := "Mercury Fear Contrarian"
+    autoStrat := "Supertrend Trend"
 if isForex
     autoStrat := "EMA Stack Momentum"
 if str.contains(sym, "SPY") or str.contains(sym, "QQQ") or str.contains(sym, "AAPL")
@@ -234,9 +235,9 @@ float sigStrength = 0.0
 string sigName = ""
 
 if activeStrat == "Mercury Fear Contrarian"
-    goLong := mercLong and htfBullish
-    goShort := mercShort and htfBearish
-    sigStrength := mercLong ? math.min(100, (35 - rsi14) * 3) : mercShort ? math.min(100, (rsi14 - 75) * 3) : 0
+    goLong := mercLong
+    goShort := mercShort
+    sigStrength := mercLong ? math.min(100, (40 - rsi14) * 3) : mercShort ? math.min(100, (rsi14 - 70) * 3) : 0
     sigName := "Mercury"
 if activeStrat == "Connors RSI-2"
     goLong := cr2Long and htfBullish
