@@ -18,7 +18,7 @@ import pathlib
 import sys
 import time
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 # ── Config ──────────────────────────────────────────────────────
 MIN_SYSTEM_WR = 0.50        # Only systems with >50% forward WR
@@ -153,6 +153,44 @@ ICT_SMC_STRATEGIES = {
     "fair_value_gap", "bos_choch", "choch_detector",
     "order_block", "liquidity_sweep",
 }
+
+
+def _compute_strategy_stats() -> dict[str, dict]:
+    """Compute per-strategy win/loss counts across ALL closed picks from ALL systems.
+
+    Returns dict like: {"ensemble": {"wins": 10, "losses": 1, "total": 11, "wr": 0.909}, ...}
+    """
+    stats: dict[str, dict] = {}
+
+    for sys_id, sys_info in SYSTEMS.items():
+        closed_path = sys_info.get("closed")
+        if not closed_path:
+            continue
+        try:
+            with open(REPO_ROOT / closed_path, "r", encoding="utf-8") as f:
+                closed = json.load(f)
+            if not isinstance(closed, list):
+                closed = _extract_picks(closed)
+            for p in closed:
+                strat = (p.get("strategy") or p.get("algorithm")
+                         or p.get("strategy_name") or "unknown").lower()
+                if strat not in stats:
+                    stats[strat] = {"wins": 0, "losses": 0, "total": 0, "wr": 0.0}
+                w = _is_win(p)
+                if w is True:
+                    stats[strat]["wins"] += 1
+                    stats[strat]["total"] += 1
+                elif w is False:
+                    stats[strat]["losses"] += 1
+                    stats[strat]["total"] += 1
+        except Exception:
+            continue
+
+    # Compute WR for each strategy
+    for strat, s in stats.items():
+        s["wr"] = s["wins"] / s["total"] if s["total"] > 0 else 0.0
+
+    return stats
 
 
 def _compute_rolling_wr(sys_id: str, n: int = ROLLING_WR_WINDOW) -> float | None:
@@ -345,7 +383,8 @@ def compute_system_wrs() -> dict[str, dict]:
 
 def collect_actionable_picks(system_wrs: dict, current_prices: dict,
                              fear_greed: int | None = None,
-                             btc_momentum: dict | None = None) -> list[dict]:
+                             btc_momentum: dict | None = None,
+                             strategy_stats: dict | None = None) -> list[dict]:
     """Collect and score all actionable picks from qualified systems.
 
     Applies multiple quality gates (Cerebrus + Mercury + KIMI Emergency feedback):
@@ -454,6 +493,14 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict,
             if score < MIN_SCORE_THRESHOLD:
                 continue
 
+            # Strategy-level W/L from closed picks
+            strat_key = strategy.lower()
+            strat_s = (strategy_stats or {}).get(strat_key, {})
+            strat_wins = strat_s.get("wins", 0)
+            strat_losses = strat_s.get("losses", 0)
+            strat_total = strat_s.get("total", 0)
+            strat_wr = strat_s.get("wr", 0.0)
+
             picks.append({
                 "symbol": sym,
                 "direction": direction,
@@ -466,6 +513,10 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict,
                 "system_id": sys_id,
                 "system_wr": round(effective_wr * 100, 1),
                 "strategy": strategy,
+                "strat_wins": strat_wins,
+                "strat_losses": strat_losses,
+                "strat_total": strat_total,
+                "strat_wr": round(strat_wr * 100, 1),
                 "confidence": round(conf, 3),
                 "risk_reward": round(rr, 2),
                 "score": round(score, 4),
@@ -555,18 +606,62 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict,
 
 # ── Discord Embed ───────────────────────────────────────────────
 
+# EST timezone (UTC-5)
+_EST = timezone(timedelta(hours=-5))
+
+# Module-level cache for system WRs (populated in main/build_discord)
+system_wrs_cache: dict[str, dict] = {}
+
+
+def _fmt_price(val) -> str:
+    """Format price without scientific notation."""
+    if val is None or val == 0:
+        return "$0"
+    val = float(val)
+    if val >= 1000:
+        return f"${val:,.2f}"
+    elif val >= 1:
+        return f"${val:.4f}"
+    elif val >= 0.001:
+        return f"${val:.6f}"
+    else:
+        return f"${val:.10f}"
+
+
+def _now_est() -> str:
+    """Current time in EST."""
+    return datetime.now(_EST).strftime("%b %d, %Y %I:%M %p EST")
+
+
 def _format_pick_line(p: dict) -> str:
     """Format a single pick as a Discord embed line."""
-    emoji = "📈" if p["direction"] == "LONG" else "📉"
-    room_bar = "█" * int(p["entry_room_pct"] / 10) + "░" * (10 - int(p["entry_room_pct"] / 10))
+    emoji = "\U0001f4c8" if p["direction"] == "LONG" else "\U0001f4c9"
+    room_bar = "\u2588" * int(p["entry_room_pct"] / 10) + "\u2591" * (10 - int(p["entry_room_pct"] / 10))
     conflict_line = ""
     if p.get("conflict_warning"):
-        conflict_line = f"\n  ⚔️ *{p['conflict_warning']}*"
+        conflict_line = f"\n  \u2694\ufe0f *{p['conflict_warning']}*"
+
+    # System WR with W/L counts (e.g. "10W/1L, 90.9% WR")
+    sys_wr_data = system_wrs_cache.get(p.get("system_id", ""), {})
+    sys_w = sys_wr_data.get("wins", 0)
+    sys_l = sys_wr_data.get("losses", 0)
+    sys_wr_str = f"{sys_w}W/{sys_l}L, {p['system_wr']}% WR"
+
+    # Strategy W/L (e.g. "ensemble 90.9% (10W/1L)" or "ensemble (new)" if no data)
+    strat_w = p.get("strat_wins", 0)
+    strat_l = p.get("strat_losses", 0)
+    strat_total = p.get("strat_total", 0)
+    if strat_total > 0:
+        strat_wr_pct = p.get("strat_wr", 0)
+        strat_str = f"`{p['strategy'][:25]}` {strat_wr_pct}% ({strat_w}W/{strat_l}L)"
+    else:
+        strat_str = f"`{p['strategy'][:25]}` *(new)*"
+
     return (
-        f"**{emoji} {p['symbol']}** {p['direction']} — {p['system']} ({p['system_wr']}% WR)\n"
-        f"  Entry: `${p['entry_price']:,.4g}` → TP: `${p['tp_price']:,.4g}` (+{p['tp_pct']}%)\n"
-        f"  Current: `${p['current_price']:,.4g}` | Room to TP: {room_bar} {p['entry_room_pct']}%\n"
-        f"  SL: `${p['sl_price']:,.4g}` (-{p['sl_pct']}%) | R:R {p['risk_reward']} | Strategy: `{p['strategy'][:25]}`"
+        f"**{emoji} {p['symbol']}** {p['direction']} \u2014 {p['system']} ({sys_wr_str})\n"
+        f"  Entry: {_fmt_price(p['entry_price'])} \u2192 TP: {_fmt_price(p['tp_price'])} (+{p['tp_pct']}%)\n"
+        f"  Current: {_fmt_price(p['current_price'])} | Room to TP: {room_bar} {p['entry_room_pct']}%\n"
+        f"  SL: {_fmt_price(p['sl_price'])} (-{p['sl_pct']}%) | R:R {p['risk_reward']} | {strat_str}"
         f"{conflict_line}"
     )
 
@@ -577,17 +672,17 @@ def _build_discord_payloads(picks: list[dict], system_wrs: dict) -> list[dict]:
     Discord webhook limit: 6000 chars total per message. With 32 picks at ~250 chars
     each, we need multiple messages. Each payload gets one embed under the limit.
     """
-    now = datetime.now(timezone.utc).strftime("%b %d, %Y %H:%M UTC")
+    now = _now_est()
 
     if not picks:
         return [{"embeds": [{
-            "title": "FC-CRYPTO PRO — No Qualifying Picks Right Now",
+            "title": "FC-CRYPTO PRO \u2014 No Qualifying Picks Right Now",
             "description": f"Scanned all systems. No picks pass the quality filter (WR>{MIN_SYSTEM_WR*100:.0f}% + Entry Room>{(1-MAX_ENTRY_ROOM_USED)*100:.0f}%).\n\nCheck back after the next scan cycle.",
             "color": 0x888888,
-            "footer": {"text": f"FC-PRO v1.0 | {now}"},
+            "footer": {"text": f"FC-PRO v2.0 | {now}"},
         }]}]
 
-    qualified_systems = [f"{v['name']} ({v['wr']*100:.0f}%)" for k, v in system_wrs.items() if v["qualified"]]
+    qualified_systems = [f"{v['name']} ({v['wins']}W/{v['losses']}L, {v['wr']*100:.0f}%)" for k, v in system_wrs.items() if v["qualified"]]
     all_lines = [_format_pick_line(p) for p in picks]
 
     # Pack picks into pages (max ~3800 chars per page)
@@ -749,13 +844,17 @@ def main():
     btc_mom = _fetch_btc_momentum()
     print(f"  BTC 24h: {btc_mom['pct_24h']:+.2f}% (regime: {btc_mom['regime']})")
 
+    # 3d. Compute per-strategy win/loss stats
+    strat_stats = _compute_strategy_stats()
+    print(f"  Strategy stats: {len(strat_stats)} strategies tracked across all systems")
+
     # 4. Score and filter (with all quality gates)
     print("\n[4/4] Scoring and filtering picks...")
     print(f"  Guards active: tier gating | strategy kill-list ({len(STRATEGY_KILL_LIST)} blocked)")
     print(f"  Guards active: rolling WR > {ROLLING_WR_SUSPEND*100:.0f}% | score > {MIN_SCORE_THRESHOLD}")
     print(f"  Guards active: crypto cap {MAX_CRYPTO_SAME_DIR} per direction | ICT/SMC off when F&G<20")
     print(f"  Guards active: regime-direction gate (BTC {btc_mom['regime']}, F&G {fng or '?'})")
-    picks = collect_actionable_picks(system_wrs, current_prices, fear_greed=fng, btc_momentum=btc_mom)
+    picks = collect_actionable_picks(system_wrs, current_prices, fear_greed=fng, btc_momentum=btc_mom, strategy_stats=strat_stats)
     print(f"  {len(picks)} picks qualify after all gates")
 
     if picks:
@@ -778,6 +877,7 @@ def main():
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump({
             "generated_at": datetime.now(timezone.utc).isoformat(),
+            "generated_at_est": _now_est(),
             "filters": {
                 "min_system_wr": MIN_SYSTEM_WR,
                 "max_entry_room_used": MAX_ENTRY_ROOM_USED,
@@ -791,6 +891,9 @@ def main():
 
     # 6. Send to Discord
     print("\n[5/5] Sending to Discord...")
+    # Populate system WR cache for _format_pick_line
+    global system_wrs_cache
+    system_wrs_cache = {sys_id: data for sys_id, data in system_wrs.items()}
     send_discord_embed(picks, system_wrs)
 
     print(f"\n{'=' * 60}")

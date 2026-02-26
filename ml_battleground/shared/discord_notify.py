@@ -11,7 +11,22 @@ from typing import Optional
 
 
 WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "")
-USERNAME = "SUPERPOWERS — ML Battleground"
+USERNAME = "SUPERPOWERS \u2014 ML Battleground"
+
+
+def _fmt_price(val) -> str:
+    """Format price without scientific notation."""
+    if val is None or val == 0:
+        return "$0"
+    val = float(val)
+    if val >= 1000:
+        return f"${val:,.2f}"
+    elif val >= 1:
+        return f"${val:.4f}"
+    elif val >= 0.001:
+        return f"${val:.6f}"
+    else:
+        return f"${val:.10f}"
 AVATAR_URL = ""  # Discord default
 
 # Embed colors
@@ -123,8 +138,8 @@ def send_system_status(
             pnl_emoji = "\U0001f7e2" if unrealized > 0 else ("\U0001f534" if unrealized < 0 else "\u26aa")
             pnl_label = f"P&L: {unrealized:+.2f}%" if unrealized != 0 else "P&L: new"
             picks_lines.append(
-                f"{pnl_emoji} **{sym}** {sig} @ `{entry:.4g}`\n"
-                f"   TP: `{tp:.4g}` | SL: `{sl:.4g}` | R:R: `{rr:.1f}` | ML: `{ml_score:.2f}`\n"
+                f"{pnl_emoji} **{sym}** {sig} @ `{_fmt_price(entry)}`\n"
+                f"   TP: `{_fmt_price(tp)}` | SL: `{_fmt_price(sl)}` | R:R: `{rr:.1f}` | ML: `{ml_score:.2f}`\n"
                 f"   {pnl_label} | {strat} | {issued}"
             )
         picks_text = "\n".join(picks_lines)

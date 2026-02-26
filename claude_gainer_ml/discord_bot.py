@@ -438,7 +438,33 @@ async def fc_pro(ctx):
         await ctx.send(embed=embed)
         return
 
-    qualified = [f"{v['name']} ({v['wr']*100:.0f}%)" for v in system_wrs.values() if v.get("qualified")]
+    qualified = [f"{v['name']} ({v['wins']}W/{v['losses']}L, {v['wr']*100:.0f}%)" for v in system_wrs.values() if v.get("qualified")]
+
+    def _fmt_price(val):
+        """Format price without scientific notation."""
+        if val is None or val == 0:
+            return "$0"
+        val = float(val)
+        if val >= 1000:
+            return f"${val:,.2f}"
+        elif val >= 1:
+            return f"${val:.4f}"
+        elif val >= 0.001:
+            return f"${val:.6f}"
+        else:
+            return f"${val:.10f}"
+
+    def _fmt_time(iso_str):
+        """Convert UTC ISO string to EST display."""
+        try:
+            from datetime import datetime, timezone, timedelta
+            EST = timezone(timedelta(hours=-5))
+            dt = datetime.fromisoformat(iso_str.replace("Z", "+00:00"))
+            return dt.astimezone(EST).strftime("%b %d, %Y %I:%M %p EST")
+        except Exception:
+            return iso_str[:16].replace("T", " ") + " UTC"
+
+    gen_display = _fmt_time(generated)
 
     # Build embeds — pack picks into pages, each under 4096 char limit
     pages = []
@@ -447,17 +473,34 @@ async def fc_pro(ctx):
     MAX_DESC = 3800
 
     for p in picks:
-        emoji = "📈" if p["direction"] == "LONG" else "📉"
+        emoji = "\U0001f4c8" if p["direction"] == "LONG" else "\U0001f4c9"
         room_pct = p.get("entry_room_pct", 0)
-        room_bar = "█" * int(room_pct / 10) + "░" * (10 - int(room_pct / 10))
-        # Conflicts are now auto-resolved (v2.0) — show resolution note if present
-        conflict_line = f"\n  ⚔️ *{p['conflict_warning']}*" if p.get("conflict_warning") else ""
-        tier_badge = " 🏆" if p.get("tier") == "pro" else ""
+        room_bar = "\u2588" * int(room_pct / 10) + "\u2591" * (10 - int(room_pct / 10))
+        conflict_line = f"\n  \u2694\ufe0f *{p['conflict_warning']}*" if p.get("conflict_warning") else ""
+        tier_badge = " \U0001f3c6" if p.get("tier") == "pro" else ""
+
+        # System W/L
+        sys_data = system_wrs.get(p.get("system_id", ""), {})
+        sys_w = sys_data.get("wins", 0)
+        sys_l = sys_data.get("losses", 0)
+        sys_wr_str = f"{sys_w}W/{sys_l}L, {p['system_wr']}% WR"
+
+        # Strategy W/L
+        strat_w = p.get("strat_wins", 0)
+        strat_l = p.get("strat_losses", 0)
+        strat_total = p.get("strat_total", 0)
+        strat_name = p.get("strategy", "?")[:25]
+        if strat_total > 0:
+            strat_wr = p.get("strat_wr", 0)
+            strat_str = f"`{strat_name}` {strat_wr}% ({strat_w}W/{strat_l}L)"
+        else:
+            strat_str = f"`{strat_name}` *(new)*"
+
         line = (
-            f"**{emoji} {p['symbol']}** {p['direction']} — {p['system']}{tier_badge} ({p['system_wr']}% WR)\n"
-            f"  Entry: `${p['entry_price']:,.4g}` → TP: `${p['tp_price']:,.4g}` (+{p['tp_pct']}%)\n"
-            f"  Now: `${p['current_price']:,.4g}` | Room to TP: {room_bar} {room_pct}%\n"
-            f"  SL: `${p['sl_price']:,.4g}` (-{p['sl_pct']}%) | R:R {p['risk_reward']} | `{p.get('strategy', '?')[:25]}`"
+            f"**{emoji} {p['symbol']}** {p['direction']} \u2014 {p['system']}{tier_badge} ({sys_wr_str})\n"
+            f"  Entry: {_fmt_price(p['entry_price'])} \u2192 TP: {_fmt_price(p['tp_price'])} (+{p['tp_pct']}%)\n"
+            f"  Now: {_fmt_price(p['current_price'])} | Room to TP: {room_bar} {room_pct}%\n"
+            f"  SL: {_fmt_price(p['sl_price'])} (-{p['sl_pct']}%) | R:R {p['risk_reward']} | {strat_str}"
             f"{conflict_line}"
         )
         line_len = len(line) + 2
@@ -479,9 +522,9 @@ async def fc_pro(ctx):
         color=0x22c55e,  # Green — conflicts are now auto-resolved
     )
     if len(pages) > 1:
-        embed.set_footer(text=f"Page 1/{len(pages)} — showing {len(pages[0])}/{len(picks)} picks")
+        embed.set_footer(text=f"Page 1/{len(pages)} \u2014 showing {len(pages[0])}/{len(picks)} picks")
     else:
-        embed.set_footer(text=f"Showing all {len(picks)} picks | {generated[:16].replace('T', ' ')} UTC")
+        embed.set_footer(text=f"Showing all {len(picks)} picks | {gen_display}")
     msg = await ctx.reply(embed=embed)
 
     # Send remaining pages as follow-up messages
@@ -497,17 +540,17 @@ async def fc_pro(ctx):
             min_wr = filters.get("min_system_wr", 0.5)
             summary = f"**Filters:** WR>{min_wr*100:.0f}% | Qualified: {', '.join(qualified) or 'None'}"
             embed.description = desc[:3900] + f"\n\n━━━━━━━━━━━━\n{summary}"
-            embed.set_footer(text=f"FC-PRO v2.0 | Quality Gates + Auto-Resolution | {generated[:16].replace('T', ' ')} UTC")
+            embed.set_footer(text=f"FC-PRO v2.0 | Quality Gates + Auto-Resolution | {gen_display}")
         else:
-            embed.set_footer(text=f"Page {i}/{len(pages)} — scroll down for more")
+            embed.set_footer(text=f"Page {i}/{len(pages)} \u2014 scroll down for more")
         await ctx.send(embed=embed)
 
     # Summary line
     longs = sum(1 for p in picks if p["direction"] == "LONG")
     shorts = len(picks) - longs
     resolved = sum(1 for p in picks if p.get("conflict_warning"))
-    resolved_str = f"\n⚔️ {resolved} conflicts auto-resolved (higher WR system wins)" if resolved else ""
-    await ctx.send(f"📊 **Summary:** {len(picks)} quality picks ({longs} LONG, {shorts} SHORT) from {', '.join(qualified) or 'no qualified systems'}. Data from {generated[:16].replace('T', ' ')} UTC.{resolved_str}")
+    resolved_str = f"\n\u2694\ufe0f {resolved} conflicts auto-resolved (higher WR system wins)" if resolved else ""
+    await ctx.send(f"\U0001f4ca **Summary:** {len(picks)} quality picks ({longs} LONG, {shorts} SHORT) from {', '.join(qualified) or 'no qualified systems'}. Data from {gen_display}.{resolved_str}")
 
 
 if __name__ == "__main__":

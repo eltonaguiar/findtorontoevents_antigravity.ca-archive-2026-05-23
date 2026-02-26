@@ -13,6 +13,21 @@ from .config import DISCORD_WEBHOOK, VERSION, SYSTEM_NAME
 log = logging.getLogger("mercury2.discord")
 
 DASHBOARD_URL = "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/mercury2/"
+
+
+def _fmt_price(val) -> str:
+    """Format price without scientific notation."""
+    if val is None or val == 0:
+        return "$0"
+    val = float(val)
+    if val >= 1000:
+        return f"${val:,.2f}"
+    elif val >= 1:
+        return f"${val:.4f}"
+    elif val >= 0.001:
+        return f"${val:.6f}"
+    else:
+        return f"${val:.10f}"
 COLORS = {
     "status_green": 0x00ff88,
     "status_red": 0xff4444,
@@ -143,10 +158,10 @@ def send_pick_alert(pick: Dict, fng: int) -> None:
         "title": f"Mercury 2 — New {direction}: {sym}",
         "color": COLORS["new_pick"],
         "fields": [
-            {"name": "Entry", "value": f"${entry:.8g}", "inline": True},
-            {"name": "Take Profit", "value": f"${tp:.8g}", "inline": True},
-            {"name": "Stop Loss", "value": f"${sl:.8g}", "inline": True},
-            {"name": "Confidence", "value": f"{conf:.3f}", "inline": True},
+            {"name": "Entry", "value": _fmt_price(entry), "inline": True},
+            {"name": "Take Profit", "value": _fmt_price(tp), "inline": True},
+            {"name": "Stop Loss", "value": _fmt_price(sl), "inline": True},
+            {"name": "Confidence", "value": f"{conf*100:.1f}%" if conf <= 1 else f"{conf:.1f}%", "inline": True},
             {"name": "R:R", "value": f"{rr:.2f}", "inline": True},
             {"name": "F&G", "value": _fng_label(fng), "inline": True},
         ],

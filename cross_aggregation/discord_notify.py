@@ -24,6 +24,21 @@ from typing import Optional
 
 WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "")
 USERNAME = "Cross-System Consensus"
+
+
+def _fmt_price(val) -> str:
+    """Format price without scientific notation."""
+    if val is None or val == 0:
+        return "$0"
+    val = float(val)
+    if val >= 1000:
+        return f"${val:,.2f}"
+    elif val >= 1:
+        return f"${val:.4f}"
+    elif val >= 0.001:
+        return f"${val:.6f}"
+    else:
+        return f"${val:.10f}"
 MONITOR_URL = "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/"
 UPDATES_URL = "https://findtorontoevents.ca/updates/"
 
@@ -176,9 +191,9 @@ def send_consensus_alert(
         warnings_text = "\n".join(warnings) if warnings else "_No specific warnings_"
 
         fields = [
-            {"name": "Entry", "value": f"`{entry:.4g}`", "inline": True},
-            {"name": "Take Profit", "value": f"`{tp:.4g}`" if tp else "`--`", "inline": True},
-            {"name": "Stop Loss", "value": f"`{sl:.4g}`" if sl else "`--`", "inline": True},
+            {"name": "Entry", "value": f"`{_fmt_price(entry)}`", "inline": True},
+            {"name": "Take Profit", "value": f"`{_fmt_price(tp)}`" if tp else "`--`", "inline": True},
+            {"name": "Stop Loss", "value": f"`{_fmt_price(sl)}`" if sl else "`--`", "inline": True},
             {"name": "Confidence", "value": f"`{confidence:.0%}`", "inline": True},
             {"name": "R:R", "value": f"`{rr:.1f}`" if rr else "`--`", "inline": True},
             {"name": "Agreement", "value": f"`{agreement}/{total_sys}` systems", "inline": True},
@@ -221,7 +236,7 @@ def send_tp_hit_alert(pick: dict, live_price: float, fng: int = 50):
         "title": f"\U0001f3c6 CONSENSUS TP HIT \u2014 {symbol} +{pnl:.2f}%",
         "description": (
             f"**{symbol} {direction}** hit take profit!\n\n"
-            f"Entry: `{entry:.4g}` \u2192 TP: `{tp:.4g}` \u2192 Live: `{live_price:.4g}`\n"
+            f"Entry: `{_fmt_price(entry)}` \u2192 TP: `{_fmt_price(tp)}` \u2192 Live: `{_fmt_price(live_price)}`\n"
             f"PnL: **+{pnl:.2f}%**\n"
             f"Agreement: {agreement}/{total_sys} systems\n"
             f"F&G at entry: {fng}\n\n"
