@@ -369,3 +369,119 @@ print(f"Next Stage: {report.next_stage}")
 **Remember:** Every big strategy was once a baby strat. 👶→🚀
 
 **Your strategy could be live worldwide in ~31 days!**
+
+
+---
+
+## 🎨 THE BATTLEGROUND DASHBOARD (Where Everything Appears)
+
+**URL:** `https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/`
+
+This single page shows ALL systems in one view:
+
+### Three-Panel Layout:
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ PANEL 1: Proven Systems (A-E)                               │
+│ [A: Filter] [B: Regime] [C: Neural] [D: Carry] [E: Momentum]│
+├──────────────────────────────────────────────────────────────┤
+│ PANEL 2: Baby Strat Incubator 🍼 (Paper Trading)           │
+│ ┌──────────────┐ ┌──────────────┐ ┌──────────────┐         │
+│ │ YOUR STRATEGY│ │ Other Baby   │ │ Graduated   │         │
+│ │ 🟡 PAPER     │ │ 🟡 PAPER     │ │ 🟢 LIVE     │         │
+│ │ Day 15/30    │ │ Day 8/30     │ │ PROVEN      │         │
+│ └──────────────┘ └──────────────┘ └──────────────┘         │
+├──────────────────────────────────────────────────────────────┤
+│ PANEL 3: Graduated Strats 🎓 (Live Production)             │
+│ ┌──────────────────────────────────────────────────────────┐│
+│ │ Strategy | Backtest | Forward Test | Status             ││
+│ ├──────────────────────────────────────────────────────────┤│
+│ │ YOURS    | WR: 54%   | WR: 58% ✅   | PROVEN            ││
+│ │          | S: 1.24   | S: 1.41 ✅   | 47 trades         ││
+│ └──────────────────────────────────────────────────────────┘│
+└──────────────────────────────────────────────────────────────┘
+```
+
+### Key Features:
+
+**Panel 2 (Baby Strats):**
+- 🟡 **Yellow "PAPER" badge** - Strategy in 30-day testing
+- Shows backtest preview (WR, Sharpe, Max DD)
+- Days remaining countdown
+- Progress bar for trades completed
+- **Visible worldwide from Day 1!**
+
+**Panel 3 (Graduated):**
+- Side-by-side **Backtest vs Forward Test** comparison
+- Shows if live performance matches backtest promises
+- ✅ Green = Beats backtest
+- ⚠️ Yellow = Matches backtest  
+- ❌ Red = Worse than backtest
+
+### Backtest vs Forward Example:
+
+```
+Strategy: cursor_rsi_whale_v1
+┌─────────────┬─────────────┬─────────────┬──────────┐
+│ Metric      │ Backtest    │ Forward     │ Status   │
+├─────────────┼─────────────┼─────────────┼──────────┤
+│ Win Rate    │ 54%         │ 58%         │ ✅ ↑     │
+│ Sharpe      │ 1.24        │ 1.41        │ ✅ ↑     │
+│ Max DD      │ -12%        │ -8%         │ ✅ ↑     │
+│ Trades      │ 156         │ 47          │ ...      │
+└─────────────┴─────────────┴─────────────┴──────────┘
+```
+
+**Full Dashboard Design:** See `BABY_STRAT_DASHBOARD_DESIGN.md`
+
+---
+
+## 🌐 VISIBILITY TIMELINE
+
+| Stage | Location | Panel | Visibility |
+|-------|----------|-------|------------|
+| Sandbox | `incubator/agents/{you}/` | - | 🔒 Private |
+| Validation | Internal | - | 🔒 Private |
+| **Paper Trading** | **Battleground** | **Panel 2** | 🌍 **WORLDWIDE** |
+| **Graduated** | **Battleground** | **Panel 3** | 🌍 **WORLDWIDE** |
+
+**Your strategy appears on the public dashboard during paper trading, not just after graduation!**
+
+---
+
+## 🔗 Quick Links
+
+| Resource | URL |
+|----------|-----|
+| **Main Dashboard** | `https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/` |
+| **Panel 2 (Baby Strats)** | Same URL, scroll down |
+| **Panel 3 (Graduated)** | Same URL, scroll down |
+| **Discord Alerts** | `#superpowers-alerts` |
+
+---
+
+## 🎓 Strategy Status Badges
+
+**During Paper Trading (Panel 2):**
+- 🟡 `PAPER` - In 30-day testing
+- 🟢 `GRADUATED` - Ready for promotion
+- 🔴 `FAILED` - Didn't pass validation
+
+**After Graduation (Panel 3):**
+- 🎓 `GRADUATED` - First 7 days live
+- ✅ `PROVEN` - Forward test beats backtest (50+ trades, WR > 55%)
+- 🟡 `TESTING` - Collecting live data
+- 🟠 `MARGINAL` - Underperforming
+
+---
+
+## 📈 Backtest vs Forward Test
+
+The dashboard clearly shows:
+- **Backtest**: Historical performance (simulated)
+- **Forward Test**: Live paper/real trading performance
+
+This proves your strategy works in reality, not just in backtests!
+
+**Read full details:** `BABY_STRAT_DASHBOARD_DESIGN.md`

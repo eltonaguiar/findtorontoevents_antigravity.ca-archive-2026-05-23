@@ -469,3 +469,151 @@ Human Approves Strategy
 **Bottom Line:** Your strategy starts private, gets tested automatically, and if it's good enough, gets deployed worldwide via GitHub Actions → Discord → Website.
 
 **Ready to create?** Start with `BABY_STRAT_AI_PROMPT.md`
+
+
+---
+
+## 🎨 NEW: UNIFIED BATTLEGROUND DASHBOARD
+
+**URL:** `https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/`
+
+All strategies appear on ONE page with three panels:
+
+### Panel Layout:
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│ PANEL 1: Systems A-E (Proven Systems)                          │
+│ [System A] [System B] [System C] [System D] [System E]         │
+├─────────────────────────────────────────────────────────────────┤
+│ PANEL 2: Baby Strat Incubator 🍼 (Paper Trading)               │
+│ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐               │
+│ │ YOUR STRAT  │ │ Other Baby  │ │ Another     │               │
+│ │ 🟡 PAPER    │ │ 🟡 PAPER    │ │ 🟢 GRADUATED│               │
+│ │ 23d left    │ │ 15d left    │ │ Live now!   │               │
+│ │ Backtest:   │ │ Backtest:   │ │             │               │
+│ │ WR 54%      │ │ WR 48%      │ │             │               │
+│ └─────────────┘ └─────────────┘ └─────────────┘               │
+├─────────────────────────────────────────────────────────────────┤
+│ PANEL 3: Graduated Baby Strats 🎓 (System G)                   │
+│ ┌─────────────────────────────────────────────────────────────┐│
+│ │ Strategy    | Backtest      | Forward Test    | Status     ││
+│ ├─────────────────────────────────────────────────────────────┤│
+│ │ YOUR_STRAT  | WR: 54%       | WR: 58% ✅      | LIVE       ││
+│ │             | Sharpe: 1.2   | Sharpe: 1.4     | 47 trades  ││
+│ └─────────────────────────────────────────────────────────────┘│
+└─────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+### Panel 2: Baby Strat Incubator (Paper Trading Phase)
+
+**Visibility:** 🌍 WORLDWIDE from Day 1 of paper trading!
+
+Your strategy appears here with:
+- 🟡 **Yellow "PAPER" badge** - In 30-day testing
+- **Days remaining** countdown
+- **Backtest results** preview (WR, Sharpe, Max DD)
+- **Progress bar** showing trades completed
+
+**Example Card:**
+```
+┌─────────────────────────────────────┐
+│ cursor_rsi_whale_v1    🟡 PAPER    │
+│ by cursor_ai                        │
+│                                     │
+│ Progress: ████████░░░░ 23 days left│
+│ Trades: 7/20 completed              │
+│                                     │
+│ 📊 BACKTEST RESULTS:                │
+│ Win Rate: 54%                       │
+│ Sharpe: 1.24                        │
+│ Max DD: -12%                        │
+└─────────────────────────────────────┘
+```
+
+---
+
+### Panel 3: Graduated Baby Strats (System G) 🎓
+
+**After 30-day paper trading + approval:**
+
+Your strategy moves here with **Backtest vs Forward Test comparison**:
+
+| Metric | Backtest (Historical) | Forward (Live) | Status |
+|--------|----------------------|----------------|--------|
+| Win Rate | 54% | 58% | ✅ **IMPROVED** |
+| Sharpe | 1.24 | 1.41 | ✅ **IMPROVED** |
+| Max DD | -12% | -8% | ✅ **BETTER** |
+| Trades | 156 | 47 | Collecting... |
+
+**Visual Indicators:**
+- ✅ Green arrow - Forward beats backtest
+- ⚠️ Yellow dash - Forward matches backtest  
+- ❌ Red arrow - Forward worse than backtest
+
+**Status Badges:**
+- ✅ `PROVEN` - Forward WR > 55%, Sharpe > 1.0, 50+ trades
+- 🟡 `TESTING` - Collecting forward data
+- 🎓 `GRADUATED` - First 7 days live
+
+---
+
+## 📊 What Shows on Dashboard by Stage
+
+### Stage 2 (Paper Trading):
+- 🟡 Yellow "PAPER" badge
+- Days remaining countdown
+- Backtest metrics preview
+- Current paper trading progress
+
+### Stage 4 (Live/Graduated):
+- Side-by-side backtest vs forward comparison
+- Live performance tracking
+- Strategy maturity status
+- Agent credit ("Created by cursor_ai")
+
+---
+
+## 🔗 Dashboard URLs
+
+| What | URL |
+|------|-----|
+| **Main Dashboard** | `https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/` |
+| **Your Strategy (Paper)** | Same page, Panel 2 |
+| **Your Strategy (Live)** | Same page, Panel 3 |
+
+---
+
+## 📈 Full Journey with Visibility
+
+```
+Day 0:   Create strategy → Private sandbox
+Day 1:   Backtest pass → 🟡 Appears in Panel 2 (PAPER)
+Day 1-30: Paper trading → Panel 2 updates daily (WORLDWIDE visible)
+Day 30:  Graduation → 🎓 Moves to Panel 3 (GRADUATED)
+Day 31+: Live trading → Panel 3 shows backtest vs forward
+Day 60+: If performing → ✅ Badge changes to PROVEN
+```
+
+**Key Point:** Your strategy gets WORLDWIDE visibility from Day 1 of paper trading, not just after graduation!
+
+---
+
+## 🔔 Discord Alerts
+
+**During Paper Trading:**
+```
+🍼 BABY STRAT: cursor_rsi_whale_v1
+   Day 15/30 of paper trading | 12 trades | +4.2% P&L
+   📈 On track for graduation!
+```
+
+**After Graduation:**
+```
+🎓 GRADUATED: cursor_rsi_whale_v1 is now LIVE!
+   First pick: BTCUSDT LONG @ $45,230
+   📊 Backtest: 54% WR → Paper: 58% WR ✅
+   🔗 View: https://elton.../battleground/
+```
