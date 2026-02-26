@@ -680,6 +680,35 @@ def train():
         if (epoch + 1) % 10 == 0:
             print(f"    Epoch {epoch+1:3d}: loss={avg_loss:.4f}")
 
+    # DSR gate validation (soft gate)
+    # TODO: make hard gate after validation period
+    try:
+        from cross_aggregation.dsr_gate import validate_model_for_deployment
+        # Run inference on all data to get entry probabilities as pseudo-returns
+        final_model.eval()
+        with torch.no_grad():
+            all_preds = []
+            for i in range(0, len(X_4h_scaled), BATCH_SIZE):
+                x15_b = torch.tensor(X_4h_scaled[i:i+BATCH_SIZE], dtype=torch.float32).to(device)
+                x1h_b = torch.tensor(X_1h_scaled[i:i+BATCH_SIZE], dtype=torch.float32).to(device)
+                pred_e, _, _, _ = final_model(x15_b, x1h_b)
+                all_preds.append(pred_e.cpu().numpy())
+            all_preds = np.concatenate(all_preds)
+        pseudo_returns = all_preds.flatten() - 0.5  # center around zero
+        dsr_result = validate_model_for_deployment(pseudo_returns, n_trials=10)
+        if dsr_result["passed"]:
+            print(f"\nDSR Gate: PASSED (DSR={dsr_result['dsr_pvalue']:.3f}, PSR={dsr_result['psr_pvalue']:.3f})")
+        else:
+            print(f"\nDSR Gate: FAILED -- {dsr_result['reason']}")
+        # Save validation report
+        report_path = os.path.join(MODEL_DIR, "validation_report.json")
+        dsr_result["model"] = "system_c_deeplearn"
+        with open(report_path, "w") as f:
+            json.dump(dsr_result, f, indent=2)
+        print(f"Validation report saved to {report_path}")
+    except Exception as e:
+        print(f"DSR gate unavailable: {e}")
+
     # Save model and scaler
     os.makedirs(MODEL_DIR, exist_ok=True)
     torch.save(final_model.state_dict(), MODEL_PATH)

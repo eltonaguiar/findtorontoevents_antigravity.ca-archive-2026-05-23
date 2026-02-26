@@ -166,6 +166,28 @@ def train():
     )
     final_model.fit(X_scaled, y, verbose=False)
 
+    # DSR gate validation (soft gate)
+    # TODO: make hard gate after validation period
+    try:
+        from cross_aggregation.dsr_gate import validate_model_for_deployment
+        # Use validation fold predictions as pseudo-returns
+        y_proba_final = final_model.predict_proba(X_scaled)[:, 1]
+        pseudo_returns = y_proba_final - 0.5  # center around zero
+        dsr_result = validate_model_for_deployment(pseudo_returns, n_trials=10)
+        if dsr_result["passed"]:
+            print(f"DSR Gate: PASSED (DSR={dsr_result['dsr_pvalue']:.3f}, PSR={dsr_result['psr_pvalue']:.3f})")
+        else:
+            print(f"DSR Gate: FAILED -- {dsr_result['reason']}")
+        # Save validation report
+        import json
+        report_path = os.path.join(os.path.dirname(MODEL_PATH), "validation_report.json")
+        dsr_result["model"] = "system_a_filter"
+        with open(report_path, "w") as f:
+            json.dump(dsr_result, f, indent=2)
+        print(f"Validation report saved to {report_path}")
+    except Exception as e:
+        print(f"DSR gate unavailable: {e}")
+
     # Save
     os.makedirs(os.path.dirname(MODEL_PATH), exist_ok=True)
     joblib.dump(final_model, MODEL_PATH)

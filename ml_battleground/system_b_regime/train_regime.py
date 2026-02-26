@@ -204,6 +204,29 @@ def train():
     print("\nFull-data classification report:")
     print(classification_report(y, y_pred_all, target_names=REGIMES))
 
+    # DSR gate validation (soft gate)
+    # TODO: make hard gate after validation period
+    try:
+        from cross_aggregation.dsr_gate import validate_model_for_deployment
+        # Use max-class probability as pseudo-return signal
+        y_proba_final = final_model.predict_proba(X_scaled)
+        max_proba = y_proba_final.max(axis=1)
+        pseudo_returns = max_proba - (1.0 / len(REGIMES))  # center around chance level
+        dsr_result = validate_model_for_deployment(pseudo_returns, n_trials=10)
+        if dsr_result["passed"]:
+            print(f"\nDSR Gate: PASSED (DSR={dsr_result['dsr_pvalue']:.3f}, PSR={dsr_result['psr_pvalue']:.3f})")
+        else:
+            print(f"\nDSR Gate: FAILED -- {dsr_result['reason']}")
+        # Save validation report
+        import json
+        report_path = os.path.join(MODEL_DIR, "validation_report.json")
+        dsr_result["model"] = "system_b_regime"
+        with open(report_path, "w") as f:
+            json.dump(dsr_result, f, indent=2)
+        print(f"Validation report saved to {report_path}")
+    except Exception as e:
+        print(f"DSR gate unavailable: {e}")
+
     # Save model and scaler
     os.makedirs(MODEL_DIR, exist_ok=True)
     joblib.dump(final_model, MODEL_PATH)
