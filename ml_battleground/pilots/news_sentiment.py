@@ -32,7 +32,8 @@ CRYPTO_TICKERS = {
     "cardano": "ADAUSDT", "ada": "ADAUSDT",
     "dogecoin": "DOGEUSDT", "doge": "DOGEUSDT",
     "avalanche": "AVAXUSDT", "avax": "AVAXUSDT",
-    "polkadot": "DOTUSDT", "dot": "DOTUSDT",
+    "bittensor": "TAOUSDT", "tao": "TAOUSDT",
+    "render": "RENDERUSDT", "rndr": "RENDERUSDT",
     "chainlink": "LINKUSDT", "link": "LINKUSDT",
 }
 

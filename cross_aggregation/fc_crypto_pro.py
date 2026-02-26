@@ -20,6 +20,13 @@ import time
 import urllib.request
 from datetime import datetime, timezone, timedelta
 
+# Regime-strategy router (EMA-based regime detection + F&G gating)
+try:
+    from cross_aggregation.regime_router import get_current_regime, should_generate_signal as _regime_check
+    _HAS_REGIME_ROUTER = True
+except ImportError:
+    _HAS_REGIME_ROUTER = False
+
 # ── Config ──────────────────────────────────────────────────────
 MIN_SYSTEM_WR = 0.50        # Only systems with >50% forward WR
 MAX_ENTRY_ROOM_USED = 0.60  # Skip picks where price already >60% to TP
@@ -317,7 +324,8 @@ def _fetch_current_prices(symbols: list[str]) -> dict[str, float]:
             cg_map = {
                 "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
                 "DOGEUSDT": "dogecoin", "ADAUSDT": "cardano", "XRPUSDT": "ripple",
-                "DOTUSDT": "polkadot", "AVAXUSDT": "avalanche-2", "LINKUSDT": "chainlink",
+                "TAOUSDT": "bittensor", "AVAXUSDT": "avalanche-2", "LINKUSDT": "chainlink",
+                "RENDERUSDT": "render-token",
                 "BNBUSDT": "binancecoin", "PEPEUSDT": "pepe", "SHIBUSDT": "shiba-inu",
                 "MATICUSDT": "matic-network", "NEARUSDT": "near", "APTUSDT": "aptos",
             }
@@ -384,7 +392,8 @@ def compute_system_wrs() -> dict[str, dict]:
 def collect_actionable_picks(system_wrs: dict, current_prices: dict,
                              fear_greed: int | None = None,
                              btc_momentum: dict | None = None,
-                             strategy_stats: dict | None = None) -> list[dict]:
+                             strategy_stats: dict | None = None,
+                             regime: dict | None = None) -> list[dict]:
     """Collect and score all actionable picks from qualified systems.
 
     Applies multiple quality gates (Cerebrus + Mercury + KIMI Emergency feedback):
@@ -446,9 +455,14 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict,
                 continue
 
             # ── Regime-direction gate: suppress direction misaligned with market ──
-            if _is_crypto_symbol(sym) and btc_momentum:
-                if not _regime_direction_gate(direction, fear_greed, btc_momentum):
-                    continue
+            if _is_crypto_symbol(sym):
+                # Prefer EMA-based regime router; fall back to 24h momentum gate
+                if _HAS_REGIME_ROUTER and regime:
+                    if not _regime_check(direction, regime.get("fng"), regime.get("regime", "UNKNOWN"), regime.get("btc_dom_trend", "NEUTRAL")):
+                        continue
+                elif btc_momentum:
+                    if not _regime_direction_gate(direction, fear_greed, btc_momentum):
+                        continue
 
             # Per-pick forward WR override (Alpha Engine, KIMI provide this)
             pick_fwd_wr = p.get("forward_wr")
@@ -833,16 +847,27 @@ def main():
     current_prices = _fetch_current_prices(list(all_symbols))
     print(f"  Got prices for {len(current_prices)} symbols")
 
-    # 3b. Fetch Fear & Greed for regime gating
-    fng = _fetch_fear_greed()
-    if fng is not None:
-        print(f"  Fear & Greed Index: {fng} {'(EXTREME FEAR)' if fng <= 15 else ''}")
+    # 3b. Fetch regime data (EMA-based regime router + F&G)
+    regime_data = None
+    if _HAS_REGIME_ROUTER:
+        print("\n  [REGIME ROUTER] Fetching EMA-based regime...")
+        regime_data = get_current_regime()
+        fng = regime_data.get("fng")
+        print(f"  Fear & Greed:   {fng} ({regime_data.get('fng_classification', '?')})")
+        print(f"  BTC Regime:     {regime_data.get('regime', '?')} (ADX: {regime_data.get('adx', '?')})")
+        print(f"  BTC Dominance:  {regime_data.get('btc_dom_trend', '?')}")
+        print(f"  Longs Allowed:  {'YES' if regime_data.get('longs_allowed') else 'NO'}")
+        print(f"  Shorts Allowed: {'YES' if regime_data.get('shorts_allowed') else 'NO'}")
     else:
-        print(f"  Fear & Greed Index: unavailable")
+        fng = _fetch_fear_greed()
+        if fng is not None:
+            print(f"  Fear & Greed Index: {fng} {'(EXTREME FEAR)' if fng <= 15 else ''}")
+        else:
+            print(f"  Fear & Greed Index: unavailable")
 
-    # 3c. Fetch BTC momentum for regime-direction gate (KIMI Research critical fix)
+    # 3c. Fetch BTC momentum as fallback for regime-direction gate
     btc_mom = _fetch_btc_momentum()
-    print(f"  BTC 24h: {btc_mom['pct_24h']:+.2f}% (regime: {btc_mom['regime']})")
+    print(f"  BTC 24h: {btc_mom['pct_24h']:+.2f}% (momentum: {btc_mom['regime']})")
 
     # 3d. Compute per-strategy win/loss stats
     strat_stats = _compute_strategy_stats()
@@ -853,8 +878,11 @@ def main():
     print(f"  Guards active: tier gating | strategy kill-list ({len(STRATEGY_KILL_LIST)} blocked)")
     print(f"  Guards active: rolling WR > {ROLLING_WR_SUSPEND*100:.0f}% | score > {MIN_SCORE_THRESHOLD}")
     print(f"  Guards active: crypto cap {MAX_CRYPTO_SAME_DIR} per direction | ICT/SMC off when F&G<20")
-    print(f"  Guards active: regime-direction gate (BTC {btc_mom['regime']}, F&G {fng or '?'})")
-    picks = collect_actionable_picks(system_wrs, current_prices, fear_greed=fng, btc_momentum=btc_mom, strategy_stats=strat_stats)
+    if _HAS_REGIME_ROUTER and regime_data:
+        print(f"  Guards active: REGIME ROUTER (EMA-based: {regime_data.get('regime')}, F&G {fng or '?'})")
+    else:
+        print(f"  Guards active: regime-direction gate (BTC {btc_mom['regime']}, F&G {fng or '?'})")
+    picks = collect_actionable_picks(system_wrs, current_prices, fear_greed=fng, btc_momentum=btc_mom, strategy_stats=strat_stats, regime=regime_data)
     print(f"  {len(picks)} picks qualify after all gates")
 
     if picks:
@@ -875,7 +903,7 @@ def main():
     out_path = REPO_ROOT / "data" / "fc_crypto_pro_picks.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as f:
-        json.dump({
+        output = {
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "generated_at_est": _now_est(),
             "filters": {
@@ -886,7 +914,10 @@ def main():
             "system_wrs": {k: {**v, "wr": round(v["wr"], 4)} for k, v in system_wrs.items()},
             "picks": picks,
             "total_qualifying": len(picks),
-        }, f, indent=2)
+        }
+        if regime_data:
+            output["regime"] = regime_data
+        json.dump(output, f, indent=2)
     print(f"\n  Saved to {out_path}")
 
     # 6. Send to Discord

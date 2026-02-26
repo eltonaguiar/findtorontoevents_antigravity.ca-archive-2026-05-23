@@ -281,12 +281,12 @@ def _fetch_live_prices(symbols: list[str]) -> dict:
         _CG_IDS = {
             "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
             "BNBUSDT": "binancecoin", "XRPUSDT": "ripple", "ADAUSDT": "cardano",
-            "DOGEUSDT": "dogecoin", "DOTUSDT": "polkadot", "AVAXUSDT": "avalanche-2",
+            "DOGEUSDT": "dogecoin", "TAOUSDT": "bittensor", "AVAXUSDT": "avalanche-2",
             "LINKUSDT": "chainlink", "NEARUSDT": "near", "SUIUSDT": "sui",
             "APTUSDT": "aptos", "ARBUSDT": "arbitrum", "OPUSDT": "optimism",
             "INJUSDT": "injective-protocol", "FETUSDT": "fetch-ai",
             "TIAUSDT": "celestia", "SEIUSDT": "sei-network", "FILUSDT": "filecoin",
-            "LTCUSDT": "litecoin", "BCHUSDT": "bitcoin-cash", "ETCUSDT": "ethereum-classic",
+            "RENDERUSDT": "render-token", "ETCUSDT": "ethereum-classic",
             "ATOMUSDT": "cosmos", "HBARUSDT": "hedera-hashgraph", "TRXUSDT": "tron",
             "SHIBUSDT": "shiba-inu",
         }

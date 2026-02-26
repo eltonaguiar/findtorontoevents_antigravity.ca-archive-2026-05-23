@@ -20,11 +20,12 @@ for d in [DATA_DIR, MODELS_DIR, RESULTS_DIR, PICKS_DIR]:
 # ─── Universe: Top-10 Liquid Pairs ───────────────────────────────────────────
 # Research: alpha concentrates in liquid pairs where costs are modelable.
 # Dynamic selection happens at runtime; these are the candidates.
+# Rotated Feb 26 2026: DOT → TAO (AI narrative momentum)
 CANDIDATE_PAIRS = [
     # Tier 1: Deepest books, tightest spreads
     "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT",
     # Tier 2: Large-cap alts with good liquidity
-    "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "DOTUSDT",
+    "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "TAOUSDT",
     # Tier 3: Alt L1 with decent volume
     "SUIUSDT", "NEARUSDT", "APTUSDT", "ARBUSDT", "INJUSDT",
 ]
@@ -58,7 +59,7 @@ SLIPPAGE_MAP = {
     "BTCUSDT": 0.0003, "ETHUSDT": 0.0003, "BNBUSDT": 0.0005,   # Tier 1: deepest books
     "SOLUSDT": 0.0007, "XRPUSDT": 0.0007,                       # Tier 1b
     "DOGEUSDT": 0.001,  "ADAUSDT": 0.001,  "AVAXUSDT": 0.001,   # Tier 2: still liquid
-    "LINKUSDT": 0.001,  "DOTUSDT": 0.001,
+    "LINKUSDT": 0.001,  "TAOUSDT": 0.001,
     "SUIUSDT": 0.0012, "NEARUSDT": 0.0012, "APTUSDT": 0.0012,   # Tier 3: wider spreads
     "ARBUSDT": 0.0012, "INJUSDT": 0.0012,
 }

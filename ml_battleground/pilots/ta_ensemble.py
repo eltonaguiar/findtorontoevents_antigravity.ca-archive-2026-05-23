@@ -29,9 +29,10 @@ import requests
 
 # ── Constants ────────────────────────────────────────────────────────────────
 
+# Rotated Feb 26 2026: DOT → TAO (AI narrative momentum)
 PAIRS = [
     "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT",
-    "ADAUSDT", "AVAXUSDT", "LINKUSDT", "DOGEUSDT", "DOTUSDT",
+    "ADAUSDT", "AVAXUSDT", "LINKUSDT", "DOGEUSDT", "TAOUSDT",
 ]
 INTERVAL = "1h"
 TRAIN_BARS = 2000

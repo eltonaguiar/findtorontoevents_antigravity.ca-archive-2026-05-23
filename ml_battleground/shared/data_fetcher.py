@@ -13,8 +13,9 @@ from typing import Optional
 PAIRS = [
     # Tier 1 (liquid)
     "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT",
-    # Tier 2 (alt L1)
-    "ADAUSDT", "DOTUSDT", "AVAXUSDT", "LINKUSDT", "NEARUSDT",
+    # Tier 2 (alt L1 + AI narrative)
+    # Rotated Feb 26 2026: DOT → TAO (AI narrative momentum)
+    "ADAUSDT", "TAOUSDT", "AVAXUSDT", "LINKUSDT", "NEARUSDT",
     "SUIUSDT", "APTUSDT",
     # Tier 3 (mid-cap)
     "DOGEUSDT", "ARBUSDT", "OPUSDT", "INJUSDT", "FETUSDT",

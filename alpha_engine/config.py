@@ -81,8 +81,9 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
                  "binance": "AVAXUSDT"},
     "LINK-USD": {"name": "Chainlink", "tier": "major", "cat": "crypto",
                  "binance": "LINKUSDT"},
-    "DOT-USD":  {"name": "Polkadot",  "tier": "major", "cat": "crypto",
-                 "binance": "DOTUSDT"},
+    # Rotated Feb 26 2026: DOT → TAO (AI narrative momentum)
+    "TAO-USD":  {"name": "Bittensor", "tier": "major", "cat": "crypto",
+                 "binance": "TAOUSDT"},
     "NEAR-USD": {"name": "NEAR",      "tier": "major", "cat": "crypto",
                  "binance": "NEARUSDT"},
     "TRX-USD":  {"name": "TRON",      "tier": "major", "cat": "crypto",
@@ -90,8 +91,9 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
     "TON11419-USD": {"name": "Toncoin", "tier": "major", "cat": "crypto",
                      "binance": "TONUSDT"},
     # NOTE: "TON-USD" on yfinance is WRONG token ($0.004). Toncoin = TON11419-USD.
-    "LTC-USD":  {"name": "Litecoin",  "tier": "major", "cat": "crypto",
-                 "binance": "LTCUSDT"},
+    # Rotated Feb 26 2026: LTC → RENDER (AI/GPU narrative momentum)
+    "RNDR-USD": {"name": "Render",    "tier": "major", "cat": "crypto",
+                 "binance": "RENDERUSDT"},
     "ETC-USD":  {"name": "Ethereum Classic", "tier": "major", "cat": "crypto",
                  "binance": "ETCUSDT"},
     

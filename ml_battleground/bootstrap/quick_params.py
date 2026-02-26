@@ -12,9 +12,10 @@ Timing budget (GitHub Actions 2-core runner):
 """
 
 # -- Data fetch ---------------------------------------------------------------
+# Rotated Feb 26 2026: DOT → TAO (AI narrative momentum)
 DATA_PAIRS = [
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT",    # Tier 1
-    "ADAUSDT", "LINKUSDT", "DOTUSDT", "AVAXUSDT",   # Tier 2
+    "ADAUSDT", "LINKUSDT", "TAOUSDT", "AVAXUSDT",   # Tier 2
     "DOGEUSDT", "FILUSDT", "ARBUSDT", "FETUSDT",    # Tier 3
 ]
 

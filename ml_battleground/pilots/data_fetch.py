@@ -22,7 +22,9 @@ def fetch_crypto_daily(symbol="BTCUSDT", days=365):
         "ADAUSDT": ("cardano", "ADA-USD"),
         "AVAXUSDT": ("avalanche-2", "AVAX-USD"),
         "LINKUSDT": ("chainlink", "LINK-USD"),
-        "DOTUSDT": ("polkadot", "DOT-USD"),
+        "TAOUSDT": ("bittensor", "TAO-USD"),
+        "NEARUSDT": ("near", "NEAR-USD"),
+        "RENDERUSDT": ("render-token", "RNDR-USD"),
     }
 
     # Try 1: Binance
@@ -54,7 +56,7 @@ def fetch_crypto_hourly(symbol="BTCUSDT", hours=500):
         "BTCUSDT": "BTC-USD", "ETHUSDT": "ETH-USD", "SOLUSDT": "SOL-USD",
         "BNBUSDT": "BNB-USD", "XRPUSDT": "XRP-USD", "DOGEUSDT": "DOGE-USD",
         "ADAUSDT": "ADA-USD", "AVAXUSDT": "AVAX-USD", "LINKUSDT": "LINK-USD",
-        "DOTUSDT": "DOT-USD",
+        "TAOUSDT": "TAO-USD", "NEARUSDT": "NEAR-USD", "RENDERUSDT": "RNDR-USD",
     }
 
     # Try 1: Binance

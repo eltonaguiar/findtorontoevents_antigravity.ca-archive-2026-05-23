@@ -18,9 +18,10 @@ PILOT_NAME = "funding_rate_carry"
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 os.makedirs(DATA_DIR, exist_ok=True)
 
+# Rotated Feb 26 2026: DOT → TAO (AI narrative momentum)
 SYMBOLS = [
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
-    "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "DOTUSDT",
+    "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "TAOUSDT",
 ]
 
 # Threshold: funding rate > 0.01% per 8h = profitable carry

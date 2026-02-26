@@ -23,7 +23,7 @@ PAIR_CANDIDATES = [
     ("BTCUSDT", "ETHUSDT"),
     ("ETHUSDT", "BNBUSDT"),
     ("SOLUSDT", "AVAXUSDT"),
-    ("LINKUSDT", "DOTUSDT"),
+    ("LINKUSDT", "TAOUSDT"),  # Rotated Feb 26 2026: DOT → TAO
     ("XRPUSDT", "ADAUSDT"),
 ]
 

@@ -27,9 +27,10 @@ from datetime import datetime, timezone
 # CONFIG
 # ============================================================================
 
+# Rotated Feb 26 2026: DOT → TAO (AI narrative momentum)
 SYMBOLS = [
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "ADAUSDT",
-    "DOTUSDT", "LINKUSDT", "AVAXUSDT", "MATICUSDT", "APTUSDT",
+    "TAOUSDT", "LINKUSDT", "AVAXUSDT", "MATICUSDT", "APTUSDT",
 ]
 
 ROUND_TRIP_COST = 0.0035  # 0.35% total (maker+taker+slippage)

@@ -27,12 +27,13 @@ CRYPTO_PAIRS = [
     "XRPUSDT",    # XRP
     "TRXUSDT",    # Tron
     # === Tier 2: Large-Cap Alts (10) ===
+    # Rotated Feb 26 2026: DOT/LTC/BCH → TAO/NEAR/RENDER (AI narrative momentum)
     "ADAUSDT",    # Cardano
     "AVAXUSDT",   # Avalanche
-    "DOTUSDT",    # Polkadot
+    "TAOUSDT",    # Bittensor (AI)
     "LINKUSDT",   # Chainlink
-    "LTCUSDT",    # Litecoin
-    "BCHUSDT",    # Bitcoin Cash
+    "NEARUSDT",   # NEAR Protocol (AI)
+    "RENDERUSDT", # Render (AI/GPU)
     "ETCUSDT",    # Ethereum Classic
     "DOGEUSDT",   # Dogecoin
     "SHIBUSDT",   # Shiba Inu
@@ -336,8 +337,8 @@ SLIPPAGE_MAP = {
     "BTCUSDT": 0.0005, "ETHUSDT": 0.0005, "BNBUSDT": 0.0005,
     "SOLUSDT": 0.0007, "XRPUSDT": 0.0007, "TRXUSDT": 0.0008,
     # Tier 2 Large-cap alts
-    "ADAUSDT": 0.0008, "AVAXUSDT": 0.0008, "DOTUSDT": 0.0008,
-    "LINKUSDT": 0.0008, "LTCUSDT": 0.0007, "BCHUSDT": 0.0007,
+    "ADAUSDT": 0.0008, "AVAXUSDT": 0.0008, "TAOUSDT": 0.001,
+    "LINKUSDT": 0.0008, "NEARUSDT": 0.001, "RENDERUSDT": 0.001,
     "ETCUSDT": 0.0008, "DOGEUSDT": 0.001, "SHIBUSDT": 0.0015,
     "HBARUSDT": 0.001,
     # Tier 3 Alt L1/L2
