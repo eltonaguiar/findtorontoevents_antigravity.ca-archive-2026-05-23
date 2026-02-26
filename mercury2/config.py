@@ -27,12 +27,18 @@ ATR_PERIOD = 14
 
 # ── Risk parameters ──
 CAPITAL = 10_000
-RISK_PER_TRADE = 0.02        # 2% per trade (was 1% — doubled for capital efficiency)
+RISK_PER_TRADE = 0.02        # 2% base per trade (dynamically adjusted by vol_targeted_risk())
 MIN_CONFIDENCE = 0.55        # ensemble prob floor
 MIN_EDGE_MULT = 2.0          # prob must exceed 2× total cost
 RSI_OB_LONG_BLOCK = 70       # Block new LONGs when RSI-14 >= this (overbought)
 MAX_CONCURRENT_PICKS = 10
 TOP_K = 5                    # top-gainer bucket size
+
+# ── Volatility-targeted sizing (Sharpe upgrade Feb 26 2026) ──
+TARGET_DAILY_PORT_VOL = 0.008   # 0.8% daily portfolio vol target (conservative)
+VOL_RISK_FLOOR = 0.005          # minimum risk per trade (0.5%)
+VOL_RISK_CAP = 0.04             # maximum risk per trade (4%)
+KELLY_FRACTION = 0.5            # half-Kelly for safety
 
 # ── TP/SL multipliers (ATR-based) ──
 TP_ATR_MULT = 2.0            # Take Profit = entry ± 2×ATR (was 3×ATR — tighter for faster hits)

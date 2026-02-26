@@ -1,13 +1,72 @@
 # -*- coding: utf-8 -*-
-"""Mercury 2 — Risk engine: ATR-based TP/SL, cost filter, position sizing."""
+"""Mercury 2 — Risk engine: ATR-based TP/SL, cost filter, vol-targeted sizing."""
 
 import logging
 from .config import (
     CAPITAL, RISK_PER_TRADE, MIN_CONFIDENCE, MIN_EDGE_MULT,
     TP_ATR_MULT, SL_ATR_MULT, RSI_OB_LONG_BLOCK, round_trip_cost,
+    TARGET_DAILY_PORT_VOL, VOL_RISK_FLOOR, VOL_RISK_CAP, KELLY_FRACTION,
 )
 
 log = logging.getLogger("mercury2.risk")
+
+
+def vol_targeted_risk(
+    atr_val: float, price: float, prob: float, fng: int,
+    recent_wr: float = 0.60, avg_win_loss_ratio: float = 1.33,
+) -> float:
+    """Volatility-targeted, regime-aware position sizing.
+
+    Replaces fixed 2% with dynamic risk that:
+    1. Scales inversely with volatility (smaller in high-vol)
+    2. Scales with edge (Kelly fraction of recent performance)
+    3. Boosts in extreme fear (where our edge is strongest)
+    4. Reduces in neutral/greedy markets (no proven edge)
+
+    Returns risk fraction (0.005 to 0.04).
+    """
+    # ATR as fraction of price (daily vol proxy)
+    atr_pct = atr_val / price if price > 0 else 0.03
+
+    # --- Vol targeting: shrink size when vol spikes ---
+    # Target 0.8% daily port vol -> scale inversely with current vol
+    vol_scalar = TARGET_DAILY_PORT_VOL / max(atr_pct, 0.001)
+    vol_scalar = max(0.5, min(vol_scalar, 2.0))  # bound 0.5x to 2.0x
+
+    # --- Kelly fraction from recent performance ---
+    if recent_wr > 0.50 and avg_win_loss_ratio > 0:
+        kelly_raw = (recent_wr - (1 - recent_wr) / avg_win_loss_ratio)
+        kelly = max(0.1, min(kelly_raw, 1.0)) * KELLY_FRACTION
+    else:
+        kelly = 0.25  # conservative default when no edge
+
+    # --- Regime multiplier (F&G-driven) ---
+    if fng < 15:
+        regime_mult = 1.3   # extreme fear = our proven edge, size up
+    elif fng < 25:
+        regime_mult = 1.1   # fear zone, slight boost
+    elif fng > 60:
+        regime_mult = 0.6   # greed = no edge, reduce exposure
+    else:
+        regime_mult = 1.0   # neutral
+
+    # --- Confidence scaling ---
+    # Higher ensemble probability = more edge = slightly more size
+    conf_mult = 1.0 + (prob - 0.55) * 2.0  # 0.55 -> 1.0x, 0.65 -> 1.2x
+    conf_mult = max(0.8, min(conf_mult, 1.4))
+
+    # --- Combine ---
+    risk = RISK_PER_TRADE * vol_scalar * kelly * regime_mult * conf_mult
+
+    # Clamp to floor/cap
+    risk = max(VOL_RISK_FLOOR, min(risk, VOL_RISK_CAP))
+
+    log.info(
+        f"  vol_targeted_risk: atr_pct={atr_pct:.4f} vol_scalar={vol_scalar:.2f} "
+        f"kelly={kelly:.2f} regime_mult={regime_mult:.1f} conf_mult={conf_mult:.2f} "
+        f"-> risk={risk:.4f} (F&G={fng})"
+    )
+    return risk
 
 
 def evaluate_signal(symbol: str, price: float, atr_val: float,
@@ -114,8 +173,9 @@ def evaluate_signal(symbol: str, price: float, atr_val: float,
             tp = round(price * 0.98, 8)  # clamp at least 2% below entry
             log.warning(f"  [{symbol}] TP sanity: SHORT TP was <= entry, clamped to {tp}")
 
-    # ── Position sizing ──
-    risk_amount = CAPITAL * RISK_PER_TRADE
+    # ── Position sizing (vol-targeted, replaces fixed 2%) ──
+    dynamic_risk = vol_targeted_risk(atr_val, price, prob, fng)
+    risk_amount = CAPITAL * dynamic_risk
     sl_dist = abs(price - sl)
     size = risk_amount / sl_dist if sl_dist > 0 else 0
 

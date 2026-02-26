@@ -53,6 +53,22 @@ ROLLING_WR_SUSPEND: float = 0.45   # Suppress system when rolling WR < 45%
 # Systems that are demoted (still run but excluded from consensus)
 DEMOTED_SYSTEMS = {"ml_bg_a", "ml_bg_b", "ml_bg_c"}  # System A (10% WR), B (~17%), C (empty)
 
+# ── Correlation / Concentration Gate (Sharpe upgrade Feb 26 2026) ──
+# Prevents correlated drawdowns by capping same-sector concurrent positions
+MAX_CRYPTO_LONGS: int = 4          # Max concurrent crypto LONG consensus picks
+MAX_CRYPTO_SHORTS: int = 2         # Max concurrent crypto SHORT consensus picks
+MAX_FOREX_PICKS: int = 3           # Max concurrent forex picks
+MAX_PER_SYMBOL: int = 1            # Max 1 consensus pick per symbol (dedup)
+
+# Crypto symbols that are highly BTC-correlated (move together in crashes)
+HIGH_BETA_CRYPTO = {
+    "ETHUSDT", "SOLUSDT", "AVAXUSDT", "LINKUSDT", "ADAUSDT",
+    "DOTUSDT", "NEARUSDT", "ARBUSDT", "OPUSDT", "INJUSDT",
+    "SUIUSDT", "RENDERUSDT", "TAOUSDT", "FETUSDT", "AAVEUSDT",
+}
+# Max high-beta-crypto longs (subset of MAX_CRYPTO_LONGS)
+MAX_HIGH_BETA_LONGS: int = 3
+
 # Root of the repository (for resolving relative paths)
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -218,6 +234,66 @@ def aggregate() -> List[Dict]:
             "generated_at": now_iso,
         }
         aggregated.append(unified)
+
+    # ── Correlation / Concentration Gate (Sharpe upgrade Feb 26 2026) ──
+    # Sort by agreement_count desc so best consensus picks get through first
+    aggregated.sort(key=lambda p: (p.get("agreement_count", 0), p.get("confidence", 0)), reverse=True)
+
+    corr_filtered = []
+    crypto_longs = 0
+    crypto_shorts = 0
+    high_beta_longs = 0
+    forex_count = 0
+    seen_symbols = set()
+
+    surviving_corr = []
+    for pick in aggregated:
+        sym = pick.get("symbol", "")
+        direction = pick.get("direction", "")
+        is_crypto = sym.endswith("USDT") or sym.endswith("BTC") or sym.endswith("ETH")
+        is_forex = any(sym.startswith(fx) for fx in ("EUR", "GBP", "USD", "JPY", "AUD", "CAD", "CHF", "NZD"))
+
+        # Per-symbol dedup
+        if sym in seen_symbols:
+            corr_filtered.append({"symbol": sym, "direction": direction, "reason": "duplicate symbol"})
+            continue
+        seen_symbols.add(sym)
+
+        # Crypto concentration limits
+        if is_crypto:
+            if direction == "LONG":
+                if crypto_longs >= MAX_CRYPTO_LONGS:
+                    corr_filtered.append({"symbol": sym, "direction": direction, "reason": f"crypto LONG cap ({MAX_CRYPTO_LONGS})"})
+                    continue
+                if sym in HIGH_BETA_CRYPTO and high_beta_longs >= MAX_HIGH_BETA_LONGS:
+                    corr_filtered.append({"symbol": sym, "direction": direction, "reason": f"high-beta LONG cap ({MAX_HIGH_BETA_LONGS})"})
+                    continue
+                crypto_longs += 1
+                if sym in HIGH_BETA_CRYPTO:
+                    high_beta_longs += 1
+            elif direction == "SHORT":
+                if crypto_shorts >= MAX_CRYPTO_SHORTS:
+                    corr_filtered.append({"symbol": sym, "direction": direction, "reason": f"crypto SHORT cap ({MAX_CRYPTO_SHORTS})"})
+                    continue
+                crypto_shorts += 1
+
+        # Forex concentration limits
+        if is_forex:
+            if forex_count >= MAX_FOREX_PICKS:
+                corr_filtered.append({"symbol": sym, "direction": direction, "reason": f"forex cap ({MAX_FOREX_PICKS})"})
+                continue
+            forex_count += 1
+
+        surviving_corr.append(pick)
+
+    if corr_filtered:
+        print(f"\n  [CORRELATION GATE] Filtered {len(corr_filtered)} picks (concentration limits):")
+        for cf in corr_filtered:
+            print(f"    - {cf['symbol']} {cf['direction']}: {cf['reason']}")
+        print(f"  [CORRELATION GATE] Surviving: {len(surviving_corr)} picks "
+              f"(crypto: {crypto_longs}L/{crypto_shorts}S, forex: {forex_count})")
+
+    aggregated = surviving_corr
 
     # ── Regime-strategy filter: suppress consensus picks that conflict with regime ──
     regime_data = None
