@@ -129,6 +129,31 @@ def run_training():
 
     ensemble_valid = dsr >= DSR_GATE and psr >= PSR_GATE
 
+    # ── 4b. DSR hard gate (cross_aggregation shared module) ──
+    # TODO: make hard gate after validation period
+    dsr_gate_result = None
+    try:
+        from cross_aggregation.dsr_gate import validate_model_for_deployment
+        # Construct pseudo-returns from probability predictions:
+        # return = (prob - 0.5) per observation, simulating directional bets
+        pseudo_returns = (probs - 0.5).flatten()
+        dsr_gate_result = validate_model_for_deployment(
+            pseudo_returns, n_trials=len(SYMBOLS), min_dsr=DSR_GATE, min_psr=PSR_GATE
+        )
+        if dsr_gate_result["passed"]:
+            log.info(f"    DSR Gate: PASSED (DSR={dsr_gate_result['dsr_pvalue']:.3f}, PSR={dsr_gate_result['psr_pvalue']:.3f})")
+        else:
+            log.warning(f"    DSR Gate: FAILED -- {dsr_gate_result['reason']}")
+        # Save validation report
+        dsr_gate_result["timestamp"] = now.isoformat()
+        dsr_gate_result["model"] = "mercury2_ensemble"
+        dsr_gate_result["version"] = VERSION
+        with open(DATA_DIR / "validation_report.json", "w") as f:
+            json.dump(dsr_gate_result, f, indent=2)
+        log.info(f"    Validation report saved to data/validation_report.json")
+    except Exception as e:
+        log.warning(f"    DSR gate unavailable: {e}")
+
     # ── 5. Train top-gainer regressor ──
     log.info("=== Training top-gainer regressor ===")
     reg_data = add_labels_regression(data.copy(), horizon=24)
