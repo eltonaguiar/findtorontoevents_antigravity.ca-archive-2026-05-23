@@ -1,5 +1,5 @@
 // This Pine Script(TM) v6 source code is subject to the terms of the Mozilla Public License 2.0
-// Antigravity Elite v1.3 — Screener-Compatible Indicator
+// Antigravity Elite v1.3.1 — Screener-Compatible Indicator
 // Top-performing strategies from 13 autonomous ML trading systems
 // Built by Claude Opus 4.6 | Feb 25, 2026
 // v1.3: Data-driven overhaul — crypto LONG-ONLY, removed MACD/EMA50 gates from EMA signal,
@@ -125,11 +125,11 @@ bool cr2Short = rsi2 > i_rsiOB and close < e200 and barOK
 bool vsrLong = atrSpike and close > open and close[1] < open[1] and rsi14 < 40 and rangeBound and barOK
 bool vsrShort = atrSpike and close < open and close[1] > open[1] and rsi14 > 60 and rangeBound and barOK
 
-// S4: EMA Stack — CLEAN SIGNAL (no MACD gate, no EMA50 gate)
+// S4: EMA Stack — v1.3.1: EMA 9/21 cross + EMA50 trend filter
 bool emaCrossUp = ta.crossover(e9, e21)
 bool emaCrossDown = ta.crossunder(e9, e21)
-bool emaLong = emaCrossUp and barOK
-bool emaShort = emaCrossDown and barOK
+bool emaLong = emaCrossUp and close > e50 and barOK
+bool emaShort = emaCrossDown and close < e50 and barOK
 
 bool stCrossUp = ta.crossover(close, stVal)
 bool stCrossDown = ta.crossunder(close, stVal)
@@ -339,7 +339,7 @@ alertcondition(cr2Long, "Connors RSI-2 Buy", "Connors RSI-2 BUY on {{ticker}} �
 var table dash = table.new(position.top_right, 3, 9, bgcolor=#12121e, border_color=#1e1e3a, border_width=1, frame_color=#1e1e3a, frame_width=1)
 if barstate.islast and i_showDash
     string modeStr = longOnlyMode ? "LONG ONLY" : "Long+Short"
-    table.cell(dash, 0, 0, "AG Elite v1.3", text_color=#ffffff, text_size=size.small, text_halign=text.align_left, bgcolor=#1a1a2e)
+    table.cell(dash, 0, 0, "AG Elite v1.3.1", text_color=#ffffff, text_size=size.small, text_halign=text.align_left, bgcolor=#1a1a2e)
     table.cell(dash, 1, 0, activeStrat, text_color=#3b82f6, text_size=size.small, text_halign=text.align_center, bgcolor=#1a1a2e)
     table.cell(dash, 2, 0, modeStr, text_color=longOnlyMode ? #22c55e : #888888, text_size=size.small, text_halign=text.align_right, bgcolor=#1a1a2e)
     table.cell(dash, 0, 1, "EMA 9/21", text_color=#888888, text_size=size.tiny, text_halign=text.align_left)
