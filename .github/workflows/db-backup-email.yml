@@ -92,58 +92,75 @@ jobs:
 
           # Use curl (matches working db-sync-to-mirror pattern)
           RESP_FILE=$(mktemp)
-          URL="https://findtorontoevents.ca/${BACKUP_SCRIPT_PATH}?token=${DB_SCRIPT_TOKEN}&db=ALL"
+          BASE_URL="https://findtorontoevents.ca/${BACKUP_SCRIPT_PATH}"
 
-          for ATTEMPT in 1 2 3; do
-            HTTP_CODE=$(curl -s -o "$RESP_FILE" -w "%{http_code}" \
-              -H "User-Agent: Mozilla/5.0 (compatible; FindTorontoEvents-Backup/1.0)" \
-              --max-time 300 "$URL")
-            echo "  Attempt $ATTEMPT: HTTP $HTTP_CODE"
-            if [ "$HTTP_CODE" = "200" ]; then
-              break
-            fi
-            if [ "$ATTEMPT" -lt 3 ]; then
-              echo "  Response body (first 500 chars):"
-              head -c 500 "$RESP_FILE" || true
-              echo ""
-              sleep 10
-            fi
-          done
-
-          if [ "$HTTP_CODE" != "200" ]; then
-            echo "❌ Export failed after 3 attempts (HTTP $HTTP_CODE)"
-            echo "Response body:"
-            cat "$RESP_FILE" || true
-            rm -f "$RESP_FILE"
+          # Step 1: Ping check — verify script is accessible and authorized
+          echo "  Pinging export script..."
+          PING_CODE=$(curl -s -o "$RESP_FILE" -w "%{http_code}" \
+            -H "User-Agent: Mozilla/5.0 (compatible; FindTorontoEvents-Backup/1.0)" \
+            --max-time 30 "${BASE_URL}?token=${DB_SCRIPT_TOKEN}&db=__ping__")
+          echo "  Ping: HTTP $PING_CODE"
+          head -c 200 "$RESP_FILE" || true
+          echo ""
+          if [ "$PING_CODE" != "200" ]; then
+            echo "❌ Ping failed (HTTP $PING_CODE) — script not reachable or auth failed"
             exit 1
           fi
 
-          # Parse JSON response and write dumps to disk
-          python3 - "$RESP_FILE" <<'PYEOF'
-          import json, base64, sys
+          # Step 2: Export all databases one-by-one (avoids timeout on ALL at once)
+          python3 - <<'PYEOF'
+          import urllib.request, json, base64, os, time
 
-          with open(sys.argv[1]) as f:
-              data = json.load(f)
+          token = os.environ.get('DB_SCRIPT_TOKEN', '')
+          dbs_str = os.environ.get('DATABASES', '')
+          base = os.environ.get('BACKUP_SCRIPT_PATH', '')
+          UA = "Mozilla/5.0 (compatible; FindTorontoEvents-Backup/1.0)"
 
-          print(f"Status: {data.get('status')}")
-          print(f"Exported: {data.get('exported', [])}")
-          if data.get('errors'):
-              print(f"Errors: {data['errors']}")
-              if not data.get('dumps'):
-                  raise RuntimeError(f"Export failed: {data['errors']}")
+          databases = dbs_str.split()
+          total = 0
 
-          # Write each dump to disk
-          dumps = data.get('dumps', {})
-          if not isinstance(dumps, dict) or not dumps:
-              raise RuntimeError(f"No dumps returned (status={data.get('status')})")
-          for dbname, b64_gz in dumps.items():
-              out_path = f"/tmp/db_backups/{dbname}.sql.gz"
-              raw = base64.b64decode(b64_gz)
-              with open(out_path, 'wb') as f:
-                  f.write(raw)
-              size_kb = len(raw) / 1024
-              print(f"  ✅ {dbname}.sql.gz ({size_kb:.1f} KB)")
+          for dbname in databases:
+              url = f"https://findtorontoevents.ca/{base}?token={token}&db={dbname}"
+              print(f"  Exporting {dbname}...")
+              for attempt in range(3):
+                  try:
+                      req = urllib.request.Request(url)
+                      req.add_header('User-Agent', UA)
+                      with urllib.request.urlopen(req, timeout=300) as resp:
+                          raw = resp.read()
+                      if not raw:
+                          print(f"    Empty response, retrying...")
+                          time.sleep(5)
+                          continue
+                      data = json.loads(raw)
+                      break
+                  except Exception as e:
+                      print(f"    Attempt {attempt+1} failed: {e}")
+                      if attempt == 2:
+                          print(f"  ❌ Skipping {dbname} after 3 failures")
+                          data = None
+                      time.sleep(5)
 
+              if not data:
+                  continue
+
+              if data.get('errors'):
+                  print(f"    Errors: {data['errors']}")
+
+              dumps = data.get('dumps', {})
+              if isinstance(dumps, dict):
+                  for db, b64_gz in dumps.items():
+                      out_path = f"/tmp/db_backups/{db}.sql.gz"
+                      raw_bytes = base64.b64decode(b64_gz)
+                      with open(out_path, 'wb') as f:
+                          f.write(raw_bytes)
+                      size_kb = len(raw_bytes) / 1024
+                      print(f"    ✅ {db}.sql.gz ({size_kb:.1f} KB)")
+                      total += 1
+
+          if total == 0:
+              raise RuntimeError("No databases exported successfully")
+          print(f"\n📦 {total} databases exported")
           PYEOF
 
           echo "📦 Backup files:"
