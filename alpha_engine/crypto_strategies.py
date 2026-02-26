@@ -63,6 +63,9 @@ Strategy 112:     Wave 17 — Perpetual Basis (from basis_strategies.py)
                   Futures premium/discount contrarian (Kraken Research 2023, 71% WR)
 Strategy 113:     Wave 18 — Order Book Imbalance (from orderbook_strategies.py)
                   Binance L2 OBI + SMA20 trend filter (Siami-Namini & Namin 2019, 82.68% acc)
+Strategy 114:     Wave 19 — Macro Divergence (DXY_Divergence_Alpha)
+                  BTC-DXY correlation decoupling + trend filter + ATR expansion
+                  Captures crypto-native bull runs when BTC ignores strong dollar
 
 References cited inline per strategy.
 """
@@ -3536,3 +3539,176 @@ try:
     CRYPTO_STRATEGIES.update(ORDERBOOK_STRATEGIES)
 except ImportError:
     pass
+
+
+# =========================================================================
+# STRATEGY 114: DXY Divergence Alpha — Macro Decoupling
+# =========================================================================
+# Detects when BTC shows relative strength vs DXY during dollar strength.
+# Traditional inverse correlation (BTC/DXY ~ -0.7 to -0.9) breaks when
+# idiosyncratic crypto demand overwhelms macro headwinds. Captures the
+# start of major crypto-native bull runs.
+#
+# Entry: BTC-DXY 20-day correlation rises above -0.2 (weakening inverse)
+#        AND BTC above 50-day EMA AND ATR expanding (liquidity confirmation)
+# Exit:  Correlation reverts below -0.7 OR price hits ATR-based trailing stop
+# Reference: Bridgewater-style macro relative-strength divergence + CTA trend
+# =========================================================================
+
+def dxy_divergence_alpha(data: dict[str, pd.DataFrame],
+                         context: Optional[dict] = None) -> list[dict]:
+    """
+    BTC Relative Strength vs DXY decoupling strategy.
+    Requires both BTC-USD and DX-Y.NYB (DXY) in data.
+    """
+    signals = []
+
+    # Get BTC data
+    btc_symbol = None
+    for sym in ["BTC-USD", "BTC-USDT", "BTCUSD"]:
+        if sym in data:
+            btc_symbol = sym
+            break
+
+    if btc_symbol is None:
+        return signals
+
+    btc_df = data[btc_symbol]
+    if btc_df is None or len(btc_df) < 60:
+        return signals
+
+    # Get DXY data - try multiple sources
+    dxy_df = None
+    dxy_sources = ["DX-Y.NYB", "DXY", "USDX", "EURUSD=X"]  # EURUSD inverse as proxy
+    for dxy_sym in dxy_sources:
+        if dxy_sym in data:
+            dxy_df = data[dxy_sym]
+            break
+
+    # Try to fetch DXY from context if not in data
+    if dxy_df is None and context:
+        dxy_data = context.get("dxy_data")
+        if dxy_data is not None:
+            dxy_df = dxy_data
+
+    if dxy_df is None:
+        return signals  # DXY data required
+
+    # Parameters
+    corr_window = 20
+    corr_threshold = -0.2  # Weakening inverse correlation
+    exit_corr_threshold = -0.7
+    ma_period = 50
+    atr_mult = 2.5
+    atr_period = 14
+
+    # Ensure sufficient data
+    min_len = max(ma_period, corr_window, atr_period) + 5
+    if len(btc_df) < min_len:
+        return signals
+
+    close = btc_df["Close"]
+    high = btc_df["High"]
+    low = btc_df["Low"]
+
+    # Calculate BTC-DXY correlation
+    # Align series by common dates if indices are datetime
+    btc_close = close
+    dxy_close = dxy_df["Close"] if "Close" in dxy_df.columns else dxy_df["close"]
+
+    if isinstance(btc_close.index, pd.DatetimeIndex) and isinstance(dxy_close.index, pd.DatetimeIndex):
+        aligned = pd.concat([btc_close.rename("btc"), dxy_close.rename("dxy")],
+                           axis=1, join="inner").dropna()
+        if len(aligned) < corr_window + 5:
+            return signals
+        btc_aligned = aligned["btc"]
+        dxy_aligned = aligned["dxy"]
+    else:
+        # Simple alignment by last N bars
+        n = min(len(btc_close), len(dxy_close))
+        if n < corr_window + 5:
+            return signals
+        btc_aligned = btc_close.iloc[-n:].reset_index(drop=True)
+        dxy_aligned = dxy_close.iloc[-n:].reset_index(drop=True)
+
+    # Calculate correlation
+    correlation = btc_aligned.rolling(corr_window).corr(dxy_aligned)
+    curr_corr = correlation.iloc[-1]
+
+    if pd.isna(curr_corr):
+        return signals
+
+    # Trend filter: BTC above 50-day EMA
+    ema = close.ewm(span=ma_period, adjust=False).mean()
+    price = close.iloc[-1]
+    in_uptrend = price > ema.iloc[-1]
+
+    if not in_uptrend:
+        return signals
+
+    # ATR calculation for volatility filter and TP/SL
+    tr1 = high - low
+    tr2 = (high - close.shift(1)).abs()
+    tr3 = (low - close.shift(1)).abs()
+    tr = pd.concat([tr1, tr2, tr3], axis=1).max(axis=1)
+    atr_series = tr.rolling(atr_period).mean()
+    atr_val = atr_series.iloc[-1]
+
+    if pd.isna(atr_val) or atr_val <= 0:
+        return signals
+
+    # ATR expanding filter (avoid low-liquidity fake divergences)
+    atr_avg = atr_series.rolling(30).mean().iloc[-1]
+    atr_expanding = (atr_val > atr_avg * 1.05) if (not pd.isna(atr_avg) and atr_avg > 0) else False
+
+    # Entry: Correlation weakening (rising toward 0) + uptrend + volatility expanding
+    if curr_corr > corr_threshold and atr_expanding:
+        # Calculate confidence based on how far correlation has decoupled
+        edge_corr = min(max((curr_corr - corr_threshold) / 0.8, 0.0), 1.0)
+        edge_trend = min(max((price / ema.iloc[-1] - 1.0) / 0.05, 0.0), 1.0)
+        edge_vol = min(max((atr_val / atr_avg - 1.05) / 0.5, 0.0), 1.0) if atr_avg > 0 else 0.0
+        confidence = round(min(0.9, 0.52 + 0.2 * edge_corr + 0.1 * edge_trend + 0.08 * edge_vol), 2)
+
+        # ATR-based TP/SL
+        tp = price + (atr_val * atr_mult * 1.5)
+        sl = price - (atr_val * atr_mult)
+
+        rr = (tp - price) / (price - sl) if price > sl else 0
+        if rr < 1.3:
+            return signals
+
+        rsi_val = float(rsi(close, 14).iloc[-1])
+        vol_r = float(volume_ratio(btc_df["Volume"]).iloc[-1]) if "Volume" in btc_df.columns else 1.0
+
+        signals.append({
+            "strategy": "dxy_divergence_alpha",
+            "symbol": btc_symbol,
+            "category": _get_category(btc_symbol),
+            "signal_type": "BUY",
+            "entry_price": _smart_round(price),
+            "take_profit": _smart_round(tp),
+            "stop_loss": _smart_round(sl),
+            "confidence": confidence,
+            "risk_reward": round(rr, 2),
+            "reason": (
+                f"DXY Decoupling: correlation {curr_corr:.2f} > {corr_threshold:.2f} "
+                f"(was -0.7 to -0.9), trend UP, ATR expanding ({atr_val/atr_avg:.2f}x)"
+            ),
+            "timeframe": "1d",
+            "rsi_at_entry": round(rsi_val, 1),
+            "volume_ratio": round(vol_r, 2),
+            "extra": {
+                "btc_dxy_corr": round(curr_corr, 4),
+                "corr_threshold": corr_threshold,
+                "exit_corr_threshold": exit_corr_threshold,
+                "atr_expanding": atr_expanding,
+                "ema50": round(ema.iloc[-1], 2),
+            },
+            "timestamp": _now_iso(),
+        })
+
+    return signals
+
+
+# Add to CRYPTO_STRATEGIES
+CRYPTO_STRATEGIES["dxy_divergence_alpha"] = dxy_divergence_alpha

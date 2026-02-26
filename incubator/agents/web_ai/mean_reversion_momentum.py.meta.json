@@ -1,68 +1,72 @@
 {
-    "strategy_name":  "mean_reversion_momentum",
-    "agent_id":  "web_ai",
-    "agent_type":  "local_ai",
-    "created_at":  "2026-02-26T20:05:00Z",
-    "status":  "awaiting_backtest",
-    "strategy_type":  "hybrid_mean_reversion_momentum",
-    "unique_value":  "Pairs Bollinger mean-reversion triggers with RSI momentum gating to reduce false BB-only whipsaws.",
-    "asset_class":  "crypto",
-    "timeframe":  "4h",
-    "expected_regime":  "ranging_sideways",
-    "backtest_metrics":  {
-                             "sharpe":  null,
-                             "win_rate":  null,
-                             "max_drawdown":  null,
-                             "total_trades":  null
-                         },
-    "indicators":  [
-                       "Bollinger Bands(20,2)",
-                       "RSI(14)",
-                       "ATR(14)"
-                   ],
-    "entry_conditions":  [
-                             "BUY: Close \u003c lower Bollinger Band and RSI \u003e 30",
-                             "SELL: Close \u003e upper Bollinger Band and RSI \u003c 70"
-                         ],
-    "exit_conditions":  [
-                            "Take profit: 2.0x ATR",
-                            "Stop loss: 1.5x ATR"
-                        ],
-    "parameters":  {
-                       "lookback":  20,
-                       "bb_window":  20,
-                       "rsi_period":  14,
-                       "atr_period":  14,
-                       "tp_atr":  2.0,
-                       "sl_atr":  1.5
-                   },
-    "validation_history":  [
-                               {
-                                   "stage":  "sandbox",
-                                   "status":  "created",
-                                   "metrics":  {
-                                                   "signals_generated":  null,
-                                                   "test_bars":  null,
-                                                   "timestamp":  "2026-02-26T20:05:00Z"
-                                               },
-                                   "timestamp":  "2026-02-26T20:05:00Z"
-                               }
-                           ],
-    "paper_trading":  {
-                          "started_at":  null,
-                          "completed_at":  null,
-                          "days_remaining":  null
-                      },
-    "forward_metrics":  {
-                            "win_rate":  null,
-                            "sharpe":  null,
-                            "max_drawdown":  null,
-                            "total_trades":  null
-                        },
-    "deployment_status":  "not_deployed",
-    "credits":  {
-                    "concept_by":  "user",
-                    "implemented_by":  "web_ai",
-                    "verified_by":  null
-                }
+  "strategy_name": "mean_reversion_momentum",
+  "agent_id": "web_ai",
+  "agent_type": "local_ai",
+  "created_at": "2026-02-26T20:05:00Z",
+  "status": "backtest_passed",
+  "strategy_type": "hybrid_mean_reversion_momentum",
+  "unique_value": "Pairs Bollinger mean-reversion triggers with RSI momentum gating to reduce false BB-only whipsaws.",
+  "asset_class": "crypto",
+  "timeframe": "4h",
+  "expected_regime": "ranging_sideways",
+  "backtest_metrics": {
+    "sharpe": 1.11,
+    "win_rate": 0.48,
+    "max_drawdown": 0.0646,
+    "total_trades": 91,
+    "profit_factor": 1.23,
+    "total_return": 0.0442,
+    "timestamp": "2026-02-26T23:00:00Z",
+    "data_source": "real_crypto_db"
+  },
+  "indicators": [
+    "Bollinger Bands(20,2)",
+    "RSI(14)",
+    "ATR(14)"
+  ],
+  "entry_conditions": [
+    "BUY: Close < lower Bollinger Band and RSI > 30",
+    "SELL: Close > upper Bollinger Band and RSI < 70"
+  ],
+  "exit_conditions": [
+    "Take profit: 2.0x ATR",
+    "Stop loss: 1.5x ATR"
+  ],
+  "parameters": {
+    "lookback": 20,
+    "bb_window": 20,
+    "rsi_period": 14,
+    "atr_period": 14,
+    "tp_atr": 2.0,
+    "sl_atr": 1.5
+  },
+  "validation_history": [
+    {
+      "stage": "sandbox",
+      "status": "created",
+      "metrics": {
+        "signals_generated": null,
+        "test_bars": null,
+        "timestamp": "2026-02-26T20:05:00Z"
+      },
+      "timestamp": "2026-02-26T20:05:00Z"
+    }
+  ],
+  "paper_trading": {
+    "started_at": null,
+    "completed_at": null,
+    "days_remaining": null
+  },
+  "forward_metrics": {
+    "win_rate": null,
+    "sharpe": null,
+    "max_drawdown": null,
+    "total_trades": null
+  },
+  "deployment_status": "not_deployed",
+  "credits": {
+    "concept_by": "user",
+    "implemented_by": "web_ai",
+    "verified_by": null
+  }
 }

@@ -1,38 +1,48 @@
 {
-    "strategy_name":  "multi_period_rsi_confluence",
-    "agent_id":  "web_ai",
-    "agent_type":  "local_ai",
-    "created_at":  "2026-02-26T22:40:00Z",
-    "status":  "awaiting_backtest",
-    "strategy_type":  "multi_tf_mean_reversion",
-    "unique_value":  "Dual RSI gate (short 14 + long 50) as multi-timeframe proxy.",
-    "asset_class":  "crypto",
-    "timeframe":  "4h",
-    "expected_regime":  "deep_ranging_bottoming",
-    "indicators":  [
-                       "RSI(14)",
-                       "RSI(50)",
-                       "ATR(14)"
-                   ],
-    "entry_conditions":  [
-                             "RSI14 \u003c 35",
-                             "RSI50 \u003c 40"
-                         ],
-    "exit_conditions":  [
-                            "TP: 2.0x ATR",
-                            "SL: 1.5x ATR"
-                        ],
-    "parameters":  {
-                       "rsi_short":  14,
-                       "rsi_long":  50,
-                       "rsi_short_th":  35,
-                       "rsi_long_th":  40,
-                       "tp_atr":  2.0,
-                       "sl_atr":  1.5
-                   },
-    "deployment_status":  "not_deployed",
-    "credits":  {
-                    "concept_by":  "user",
-                    "implemented_by":  "web_ai"
-                }
+  "strategy_name": "multi_period_rsi_confluence",
+  "agent_id": "web_ai",
+  "agent_type": "local_ai",
+  "created_at": "2026-02-26T22:40:00Z",
+  "status": "backtest_failed",
+  "strategy_type": "multi_tf_mean_reversion",
+  "unique_value": "Dual RSI gate (short 14 + long 50) as multi-timeframe proxy.",
+  "asset_class": "crypto",
+  "timeframe": "4h",
+  "expected_regime": "deep_ranging_bottoming",
+  "indicators": [
+    "RSI(14)",
+    "RSI(50)",
+    "ATR(14)"
+  ],
+  "entry_conditions": [
+    "RSI14 < 35",
+    "RSI50 < 40"
+  ],
+  "exit_conditions": [
+    "TP: 2.0x ATR",
+    "SL: 1.5x ATR"
+  ],
+  "parameters": {
+    "rsi_short": 14,
+    "rsi_long": 50,
+    "rsi_short_th": 35,
+    "rsi_long_th": 40,
+    "tp_atr": 2.0,
+    "sl_atr": 1.5
+  },
+  "deployment_status": "not_deployed",
+  "credits": {
+    "concept_by": "user",
+    "implemented_by": "web_ai"
+  },
+  "backtest_metrics": {
+    "sharpe": 0.06,
+    "win_rate": 0.46,
+    "max_drawdown": 0.484,
+    "total_trades": 139,
+    "profit_factor": 0.98,
+    "total_return": -0.0143,
+    "timestamp": "2026-02-26T23:00:00Z",
+    "data_source": "real_crypto_db"
+  }
 }

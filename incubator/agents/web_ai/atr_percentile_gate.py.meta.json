@@ -1,38 +1,48 @@
 {
-    "strategy_name":  "atr_percentile_gate",
-    "agent_id":  "web_ai",
-    "agent_type":  "local_ai",
-    "created_at":  "2026-02-26T22:43:00Z",
-    "status":  "awaiting_backtest",
-    "strategy_type":  "percentile_risk_adjusted",
-    "unique_value":  "True rolling ATR percentile gate (lowest 25%) + EMA trend. Ultra risk-adjusted.",
-    "asset_class":  "crypto",
-    "timeframe":  "4h",
-    "expected_regime":  "calm_low_vol_trending",
-    "indicators":  [
-                       "ATR(14)",
-                       "ATR_Percentile_Rank(60)",
-                       "EMA(20)"
-                   ],
-    "entry_conditions":  [
-                             "ATR percentile rank \u003e 60% below threshold",
-                             "Price \u003e EMA(20)"
-                         ],
-    "exit_conditions":  [
-                            "TP: 2.0x ATR",
-                            "SL: 1.5x ATR"
-                        ],
-    "parameters":  {
-                       "atr_period":  14,
-                       "pct_lookback":  60,
-                       "pct_threshold":  0.25,
-                       "ema_period":  20,
-                       "tp_atr":  2.0,
-                       "sl_atr":  1.5
-                   },
-    "deployment_status":  "not_deployed",
-    "credits":  {
-                    "concept_by":  "user",
-                    "implemented_by":  "web_ai"
-                }
+  "strategy_name": "atr_percentile_gate",
+  "agent_id": "web_ai",
+  "agent_type": "local_ai",
+  "created_at": "2026-02-26T22:43:00Z",
+  "status": "backtest_passed",
+  "strategy_type": "percentile_risk_adjusted",
+  "unique_value": "True rolling ATR percentile gate (lowest 25%) + EMA trend. Ultra risk-adjusted.",
+  "asset_class": "crypto",
+  "timeframe": "4h",
+  "expected_regime": "calm_low_vol_trending",
+  "indicators": [
+    "ATR(14)",
+    "ATR_Percentile_Rank(60)",
+    "EMA(20)"
+  ],
+  "entry_conditions": [
+    "ATR percentile rank > 60% below threshold",
+    "Price > EMA(20)"
+  ],
+  "exit_conditions": [
+    "TP: 2.0x ATR",
+    "SL: 1.5x ATR"
+  ],
+  "parameters": {
+    "atr_period": 14,
+    "pct_lookback": 60,
+    "pct_threshold": 0.25,
+    "ema_period": 20,
+    "tp_atr": 2.0,
+    "sl_atr": 1.5
+  },
+  "deployment_status": "not_deployed",
+  "credits": {
+    "concept_by": "user",
+    "implemented_by": "web_ai"
+  },
+  "backtest_metrics": {
+    "sharpe": 3.47,
+    "win_rate": 0.55,
+    "max_drawdown": 0.0146,
+    "total_trades": 53,
+    "profit_factor": 1.58,
+    "total_return": 0.0126,
+    "timestamp": "2026-02-26T23:00:00Z",
+    "data_source": "real_crypto_db"
+  }
 }

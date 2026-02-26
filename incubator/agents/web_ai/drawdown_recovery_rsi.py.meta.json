@@ -1,38 +1,48 @@
 {
-    "strategy_name":  "drawdown_recovery_rsi",
-    "agent_id":  "web_ai",
-    "agent_type":  "local_ai",
-    "created_at":  "2026-02-26T22:40:00Z",
-    "status":  "awaiting_backtest",
-    "strategy_type":  "drawdown_gated_mean_reversion",
-    "unique_value":  "Only trades RSI oversold AFTER real pain/drawdown from recent high.",
-    "asset_class":  "crypto",
-    "timeframe":  "4h",
-    "expected_regime":  "post_crash_recovery",
-    "indicators":  [
-                       "RSI(14)",
-                       "Rolling_High(50)",
-                       "ATR(14)"
-                   ],
-    "entry_conditions":  [
-                             "Drawdown \u003e 6%",
-                             "RSI \u003c 35"
-                         ],
-    "exit_conditions":  [
-                            "TP: 2.0x ATR",
-                            "SL: 1.5x ATR"
-                        ],
-    "parameters":  {
-                       "rsi_period":  14,
-                       "rsi_threshold":  35,
-                       "dd_lookback":  50,
-                       "dd_threshold":  6.0,
-                       "tp_atr":  2.0,
-                       "sl_atr":  1.5
-                   },
-    "deployment_status":  "not_deployed",
-    "credits":  {
-                    "concept_by":  "user",
-                    "implemented_by":  "web_ai"
-                }
+  "strategy_name": "drawdown_recovery_rsi",
+  "agent_id": "web_ai",
+  "agent_type": "local_ai",
+  "created_at": "2026-02-26T22:40:00Z",
+  "status": "backtest_failed",
+  "strategy_type": "drawdown_gated_mean_reversion",
+  "unique_value": "Only trades RSI oversold AFTER real pain/drawdown from recent high.",
+  "asset_class": "crypto",
+  "timeframe": "4h",
+  "expected_regime": "post_crash_recovery",
+  "indicators": [
+    "RSI(14)",
+    "Rolling_High(50)",
+    "ATR(14)"
+  ],
+  "entry_conditions": [
+    "Drawdown > 6%",
+    "RSI < 35"
+  ],
+  "exit_conditions": [
+    "TP: 2.0x ATR",
+    "SL: 1.5x ATR"
+  ],
+  "parameters": {
+    "rsi_period": 14,
+    "rsi_threshold": 35,
+    "dd_lookback": 50,
+    "dd_threshold": 6.0,
+    "tp_atr": 2.0,
+    "sl_atr": 1.5
+  },
+  "deployment_status": "not_deployed",
+  "credits": {
+    "concept_by": "user",
+    "implemented_by": "web_ai"
+  },
+  "backtest_metrics": {
+    "sharpe": 0.15,
+    "win_rate": 0.43,
+    "max_drawdown": 0.5187,
+    "total_trades": 108,
+    "profit_factor": 0.99,
+    "total_return": -0.0052,
+    "timestamp": "2026-02-26T23:00:00Z",
+    "data_source": "real_crypto_db"
+  }
 }
