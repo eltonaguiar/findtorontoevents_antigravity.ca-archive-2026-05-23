@@ -17,11 +17,12 @@ permissions:
   contents: write
 
 jobs:
-  # ── Scrape job: runs every 4 hours ──────────────────────
+  # ── Scrape job: runs every 4 hours or on manual 'scrape'/'both'/'seed' mode ──────────────────────
   scrape-analysts:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      github.event.schedule == '15 */4 * * *'
+      github.event.schedule == '15 */4 * * *' ||
+      (github.event_name == 'workflow_dispatch' && 
+       (github.event.inputs.mode == 'scrape' || github.event.inputs.mode == 'both' || github.event.inputs.mode == 'seed'))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -59,10 +60,12 @@ jobs:
           git pull --rebase origin main || true
           git push || true
 
-  # ── Validate job: runs every 15 minutes ─────────────────
+  # ── Validate job: runs every 15 minutes or on manual 'validate'/'both' mode ─────────────────
   validate-prices:
     if: >-
-      github.event.schedule == '*/15 * * * *'
+      github.event.schedule == '*/15 * * * *' ||
+      (github.event_name == 'workflow_dispatch' && 
+       (github.event.inputs.mode == 'validate' || github.event.inputs.mode == 'both'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
