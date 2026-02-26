@@ -94,15 +94,26 @@ jobs:
 
           token     = os.environ.get('DB_SCRIPT_TOKEN', '')
           base_url  = f"https://findtorontoevents.ca/_backup_runner_tmp.php?token={token}&db=ALL"
+          # Browser-like UA to avoid ModSecurity WAF blocks on 50webs
+          UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
           # Retry up to 3 times (server may need a moment after deploy)
           for attempt in range(3):
               try:
                   req = urllib.request.Request(base_url)
-                  req.add_header('User-Agent', 'GitHub-Actions-DB-Backup/1.0')
+                  req.add_header('User-Agent', UA)
+                  req.add_header('Accept', 'application/json, text/html, */*')
                   with urllib.request.urlopen(req, timeout=120) as resp:
                       data = json.loads(resp.read())
                   break
+              except urllib.error.HTTPError as e:
+                  if e.code == 403 and attempt == 0:
+                      print(f"  Attempt {attempt+1}: HTTP 403 — ModSecurity may be blocking, retrying...")
+                  else:
+                      print(f"  Attempt {attempt+1} failed: {e}")
+                  if attempt == 2:
+                      raise
+                  time.sleep(10)
               except Exception as e:
                   print(f"  Attempt {attempt+1} failed: {e}")
                   if attempt == 2:
