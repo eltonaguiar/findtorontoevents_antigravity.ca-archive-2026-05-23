@@ -2,7 +2,7 @@ name: Claude Gainer ML — Live Scanner
 
 on:
   schedule:
-    - cron: '15 */4 * * *'
+    - cron: '15,45 * * * *'  # Every 30 min (was 4h — bottleneck for FC-PRO)
   workflow_dispatch:
     inputs:
       mode:
