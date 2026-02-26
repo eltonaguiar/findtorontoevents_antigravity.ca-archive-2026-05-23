@@ -431,10 +431,15 @@ async def fc_pro(ctx):
     MAX_DESC = 3800
 
     for p in picks:
-        emoji = "⚠️" if p.get("conflict") else ("📈" if p["direction"] == "LONG" else "📉")
+        if p.get("conflict"):
+            emoji = "🔴"  # Red circle for conflicted (losing side)
+        elif p.get("conflict_warning"):
+            emoji = "⚠️"  # Warning for primary with a conflict
+        else:
+            emoji = "📈" if p["direction"] == "LONG" else "📉"
         room_pct = p.get("entry_room_pct", 0)
         room_bar = "█" * int(room_pct / 10) + "░" * (10 - int(room_pct / 10))
-        conflict_line = f"\n  {p['conflict_warning']}" if p.get("conflict_warning") else ""
+        conflict_line = f"\n  🔴 **{p['conflict_warning']}**" if p.get("conflict_warning") else ""
         line = (
             f"**{emoji} {p['symbol']}** {p['direction']} — {p['system']} ({p['system_wr']}% WR)\n"
             f"  Entry: `${p['entry_price']:,.4g}` → TP: `${p['tp_price']:,.4g}` (+{p['tp_pct']}%)\n"
@@ -455,10 +460,11 @@ async def fc_pro(ctx):
 
     # Send first page as reply
     first_desc = "\n\n".join(pages[0])
+    first_has_conflict = "🔴" in first_desc or "CONFLICT" in first_desc
     embed = discord.Embed(
         title=f"🏆 FC-CRYPTO PRO — {len(picks)} Top Actionable Picks",
         description=first_desc[:4090],
-        color=0x22c55e,
+        color=0xef4444 if first_has_conflict else 0x22c55e,
     )
     if len(pages) > 1:
         embed.set_footer(text=f"Page 1/{len(pages)} — showing {len(pages[0])}/{len(picks)} picks")
@@ -469,10 +475,11 @@ async def fc_pro(ctx):
     # Send remaining pages as follow-up messages
     for i, page in enumerate(pages[1:], start=2):
         desc = "\n\n".join(page)
+        page_has_conflict = "🔴" in desc or "CONFLICT" in desc
         embed = discord.Embed(
             title=f"📋 FC-PRO Picks — Page {i}/{len(pages)}",
             description=desc[:4090],
-            color=0x22c55e if i % 2 == 1 else 0x3b82f6,
+            color=0xef4444 if page_has_conflict else (0x22c55e if i % 2 == 1 else 0x3b82f6),
         )
         if i == len(pages):
             # Last page — add summary footer
@@ -488,8 +495,8 @@ async def fc_pro(ctx):
     longs = sum(1 for p in picks if p["direction"] == "LONG")
     shorts = len(picks) - longs
     conflicts = sum(1 for p in picks if p.get("conflict_warning"))
-    conflict_str = f" | ⚠️ {conflicts} conflicting signals" if conflicts else ""
-    await ctx.send(f"📊 **Summary:** {len(picks)} picks ({longs} LONG, {shorts} SHORT){conflict_str} from {', '.join(qualified) or 'no qualified systems'}. Data from {generated[:16].replace('T', ' ')} UTC.")
+    conflict_str = f"\n🔴 **{conflicts} CONFLICTING SIGNALS** — picks marked 🔴 have opposing signals. Investigate before trading!" if conflicts else ""
+    await ctx.send(f"📊 **Summary:** {len(picks)} picks ({longs} LONG, {shorts} SHORT) from {', '.join(qualified) or 'no qualified systems'}. Data from {generated[:16].replace('T', ' ')} UTC.{conflict_str}")
 
 
 if __name__ == "__main__":

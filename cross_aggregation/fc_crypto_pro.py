@@ -347,9 +347,11 @@ def _format_pick_line(p: dict) -> str:
     room_bar = "█" * int(p["entry_room_pct"] / 10) + "░" * (10 - int(p["entry_room_pct"] / 10))
     conflict_line = ""
     if p.get("conflict_warning"):
-        conflict_line = f"\n  {p['conflict_warning']}"
+        conflict_line = f"\n  🔴 **{p['conflict_warning']}**"
     if p.get("conflict"):
-        emoji = "⚠️"  # Override emoji for the losing side of the conflict
+        emoji = "🔴"  # Red circle for conflicted pick (losing side)
+    elif p.get("conflict_warning"):
+        emoji = "⚠️"  # Warning for primary pick that has a conflict
     return (
         f"**{emoji} {p['symbol']}** {p['direction']} — {p['system']} ({p['system_wr']}% WR)\n"
         f"  Entry: `${p['entry_price']:,.4g}` → TP: `${p['tp_price']:,.4g}` (+{p['tp_pct']}%)\n"
@@ -396,10 +398,13 @@ def _build_discord_payloads(picks: list[dict], system_wrs: dict) -> list[dict]:
         pages.append(current_lines)
 
     # Build one payload per page (each sent as separate webhook request)
+    # Red sidebar (0xef4444) for pages containing conflicted picks
     payloads = []
     for idx, page_lines in enumerate(pages):
         desc = "\n\n".join(page_lines)
-        embed = {"description": desc[:4090], "color": 0x22c55e}
+        has_conflict = "🔴" in desc or "CONFLICT" in desc
+        embed_color = 0xef4444 if has_conflict else 0x22c55e
+        embed = {"description": desc[:4090], "color": embed_color}
         if idx == 0:
             embed["title"] = f"🏆 FC-CRYPTO PRO — {len(picks)} Top Actionable Picks"
         else:
@@ -413,10 +418,10 @@ def _build_discord_payloads(picks: list[dict], system_wrs: dict) -> list[dict]:
     summary += f"**Qualified Systems:** {', '.join(qualified_systems) or 'None'}\n"
     summary += f"**{len(picks)}** picks shown — all qualifying active positions"
     if conflicts:
-        summary += f"\n⚠️ **{conflicts} conflicting signals** — same symbol, opposite directions from different systems"
+        summary += f"\n🔴 **{conflicts} CONFLICTING SIGNALS** — same symbol, opposite directions from different systems. Picks marked 🔴 have an opposing signal — investigate before trading!"
     payloads.append({"embeds": [{
         "description": summary,
-        "color": 0x3b82f6,
+        "color": 0xef4444 if conflicts else 0x3b82f6,
         "footer": {"text": f"FC-PRO v1.0 | Sorted by Score (WR × Room) | {now}"},
     }]})
 
