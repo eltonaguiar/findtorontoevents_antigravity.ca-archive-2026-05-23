@@ -300,6 +300,42 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict) -> list[dic
 
     # Sort by score descending
     picks.sort(key=lambda x: x["score"], reverse=True)
+
+    # ── Conflict Detection ──────────────────────────────────────
+    # Group picks by symbol. If the same symbol has LONG and SHORT from different
+    # systems, flag both. The higher-scored pick stays primary; the lower one gets
+    # a conflict warning. Users can then investigate which system to trust.
+    by_symbol: dict[str, list[dict]] = {}
+    for p in picks:
+        by_symbol.setdefault(p["symbol"], []).append(p)
+
+    for sym, sym_picks in by_symbol.items():
+        dirs = {p["direction"] for p in sym_picks}
+        if len(dirs) > 1:  # Both LONG and SHORT exist
+            # Sort by score — highest is primary, rest are conflicted
+            sym_picks.sort(key=lambda x: x["score"], reverse=True)
+            primary = sym_picks[0]
+            primary["conflict"] = False
+            primary["conflict_warning"] = None
+            # Build conflict info for primary (so it shows the opposing signal)
+            opposing = [p for p in sym_picks[1:] if p["direction"] != primary["direction"]]
+            if opposing:
+                opp = opposing[0]
+                primary["conflict_warning"] = (
+                    f"⚠️ CONFLICT: {opp['system']} says {opp['direction']} "
+                    f"(score {opp['score']:.3f}, {opp['system_wr']}% WR)"
+                )
+            for p in sym_picks[1:]:
+                if p["direction"] != primary["direction"]:
+                    p["conflict"] = True
+                    p["conflict_warning"] = (
+                        f"⚠️ CONFLICTS with {primary['system']} {primary['direction']} "
+                        f"(score {primary['score']:.3f}, {primary['system_wr']}% WR)"
+                    )
+                else:
+                    p["conflict"] = False
+                    p["conflict_warning"] = None
+
     return picks
 
 
@@ -309,11 +345,17 @@ def _format_pick_line(p: dict) -> str:
     """Format a single pick as a Discord embed line."""
     emoji = "📈" if p["direction"] == "LONG" else "📉"
     room_bar = "█" * int(p["entry_room_pct"] / 10) + "░" * (10 - int(p["entry_room_pct"] / 10))
+    conflict_line = ""
+    if p.get("conflict_warning"):
+        conflict_line = f"\n  {p['conflict_warning']}"
+    if p.get("conflict"):
+        emoji = "⚠️"  # Override emoji for the losing side of the conflict
     return (
         f"**{emoji} {p['symbol']}** {p['direction']} — {p['system']} ({p['system_wr']}% WR)\n"
         f"  Entry: `${p['entry_price']:,.4g}` → TP: `${p['tp_price']:,.4g}` (+{p['tp_pct']}%)\n"
-        f"  Current: `${p['current_price']:,.4g}` | Room: {room_bar} {p['entry_room_pct']}%\n"
+        f"  Current: `${p['current_price']:,.4g}` | Room to TP: {room_bar} {p['entry_room_pct']}%\n"
         f"  SL: `${p['sl_price']:,.4g}` (-{p['sl_pct']}%) | R:R {p['risk_reward']} | Strategy: `{p['strategy'][:25]}`"
+        f"{conflict_line}"
     )
 
 
@@ -365,10 +407,13 @@ def _build_discord_payloads(picks: list[dict], system_wrs: dict) -> list[dict]:
         payloads.append({"embeds": [embed]})
 
     # Summary payload (last message)
+    conflicts = sum(1 for p in picks if p.get("conflict_warning"))
     summary = f"━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-    summary += f"**Filters:** WR>{MIN_SYSTEM_WR*100:.0f}% | Entry Room>{(1-MAX_ENTRY_ROOM_USED)*100:.0f}% | Min {MIN_CLOSED_TRADES} trades\n"
+    summary += f"**Filters:** WR>{MIN_SYSTEM_WR*100:.0f}% | Room to TP >{(1-MAX_ENTRY_ROOM_USED)*100:.0f}% | Min {MIN_CLOSED_TRADES} trades\n"
     summary += f"**Qualified Systems:** {', '.join(qualified_systems) or 'None'}\n"
     summary += f"**{len(picks)}** picks shown — all qualifying active positions"
+    if conflicts:
+        summary += f"\n⚠️ **{conflicts} conflicting signals** — same symbol, opposite directions from different systems"
     payloads.append({"embeds": [{
         "description": summary,
         "color": 0x3b82f6,
@@ -484,9 +529,18 @@ def main():
     print(f"  {len(picks)} picks qualify (WR>{MIN_SYSTEM_WR*100:.0f}%, Room>{(1-MAX_ENTRY_ROOM_USED)*100:.0f}%)")
 
     if picks:
+        # Show conflicts first
+        conflicted = [p for p in picks if p.get("conflict_warning")]
+        if conflicted:
+            syms = {p["symbol"] for p in conflicted}
+            print(f"\n  ⚠️  CONFLICTS DETECTED on {len(syms)} symbol(s): {', '.join(sorted(syms))}")
+            for p in conflicted:
+                print(f"     {p['symbol']} {p['direction']} ({p['system']}) — {p.get('conflict_warning', '')}")
+
         print("\n  TOP PICKS:")
         for i, p in enumerate(picks[:10]):
-            print(f"  #{i+1} {p['symbol']:12s} {p['direction']:5s} | {p['system']:20s} | WR:{p['system_wr']:5.1f}% | Room:{p['entry_room_pct']:5.1f}% | Score:{p['score']:.3f}")
+            flag = " ⚠️" if p.get("conflict_warning") else ""
+            print(f"  #{i+1} {p['symbol']:12s} {p['direction']:5s} | {p['system']:20s} | WR:{p['system_wr']:5.1f}% | Room to TP:{p['entry_room_pct']:5.1f}% | Score:{p['score']:.3f}{flag}")
 
     # 5. Save results
     out_path = REPO_ROOT / "data" / "fc_crypto_pro_picks.json"
