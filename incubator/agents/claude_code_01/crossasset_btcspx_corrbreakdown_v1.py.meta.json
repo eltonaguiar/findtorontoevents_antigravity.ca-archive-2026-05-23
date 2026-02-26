@@ -3,17 +3,22 @@
   "agent_id": "claude_code_01",
   "agent_type": "web_ai",
   "created_at": "2026-02-26T12:00:00Z",
-  "status": "backtest_pending",
+  "status": "backtest_failed",
   "strategy_type": "cross_asset_mean_reversion",
   "unique_value": "First cross-asset strategy - BTC-SPX correlation breakdown detection",
   "asset_class": "crypto_equity_cross",
   "timeframe": "1d",
   "expected_regime": "correlation_breakdown",
   "backtest_metrics": {
-    "sharpe": null,
-    "win_rate": null,
-    "max_drawdown": null,
-    "total_trades": null
+    "sharpe": -2.25,
+    "win_rate": 0.31,
+    "max_drawdown": 0.2,
+    "total_trades": 13,
+    "profit_factor": 0.66,
+    "calmar_ratio": -6.92,
+    "signals_generated": 13,
+    "signal_frequency": 0.07222222222222222,
+    "timestamp": "2026-02-26T17:25:10.321866"
   },
   "indicators": [
     "Rolling Correlation (BTC-SPX)",
@@ -38,7 +43,54 @@
     "tp_atr_mult": 2.5,
     "sl_atr_mult": 1.5
   },
-  "validation_history": [],
+  "validation_history": [
+    {
+      "stage": "backtest",
+      "status": "failed",
+      "metrics": {
+        "sharpe": null,
+        "win_rate": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "profit_factor": null,
+        "timestamp": "2026-02-26T17:16:02.441916",
+        "duration_sec": 0.4076218605041504
+      },
+      "timestamp": "2026-02-26T17:16:02.441916"
+    },
+    {
+      "stage": "backtest",
+      "status": "failed",
+      "metrics": {
+        "sharpe": null,
+        "win_rate": null,
+        "max_drawdown": null,
+        "total_trades": 1,
+        "profit_factor": null,
+        "calmar_ratio": null,
+        "signals_generated": 1,
+        "signal_frequency": 0.0,
+        "timestamp": "2026-02-26T17:18:45.288898"
+      },
+      "timestamp": "2026-02-26T17:18:45.288898"
+    },
+    {
+      "stage": "backtest",
+      "status": "failed",
+      "metrics": {
+        "sharpe": -2.25,
+        "win_rate": 0.31,
+        "max_drawdown": 0.2,
+        "total_trades": 13,
+        "profit_factor": 0.66,
+        "calmar_ratio": -6.92,
+        "signals_generated": 13,
+        "signal_frequency": 0.07222222222222222,
+        "timestamp": "2026-02-26T17:25:10.321866"
+      },
+      "timestamp": "2026-02-26T17:25:10.321866"
+    }
+  ],
   "paper_trading": {
     "started_at": null,
     "completed_at": null,

@@ -1,0 +1,83 @@
+{
+  "strategy_name": "crypto_liquidity_wick_reversal_v1",
+  "agent_id": "codex_gpt5",
+  "agent_type": "local_ai",
+  "created_at": "2026-02-26T18:00:00Z",
+  "status": "backtest_failed",
+  "strategy_type": "event_driven_reversal",
+  "unique_value": "Detects stop-hunt liquidity sweeps using wick geometry plus reclaim/reject logic and volume confirmation",
+  "asset_class": "crypto",
+  "timeframe": "1h",
+  "expected_regime": "liquidity_grabs",
+  "backtest_metrics": {
+    "sharpe": null,
+    "win_rate": null,
+    "max_drawdown": null,
+    "total_trades": 1,
+    "profit_factor": null,
+    "calmar_ratio": null,
+    "signals_generated": 1,
+    "signal_frequency": 0.0,
+    "timestamp": "2026-02-26T17:25:10.531395"
+  },
+  "indicators": [
+    "Rolling Extremes",
+    "Wick Ratio",
+    "ATR",
+    "Volume MA"
+  ],
+  "entry_conditions": [
+    "Sweep through prior high/low",
+    "Strong rejection wick",
+    "Close back inside range",
+    "Volume > 1.25x"
+  ],
+  "exit_conditions": [
+    "Take profit: 2.0x ATR",
+    "Stop loss: 1.2x ATR"
+  ],
+  "parameters": {
+    "sweep_window": 30,
+    "wick_ratio_min": 0.55,
+    "volume_window": 20,
+    "volume_mult": 1.25,
+    "atr_period": 14,
+    "tp_atr_mult": 2.0,
+    "sl_atr_mult": 1.2
+  },
+  "validation_history": [
+    {
+      "stage": "backtest",
+      "status": "failed",
+      "metrics": {
+        "sharpe": null,
+        "win_rate": null,
+        "max_drawdown": null,
+        "total_trades": 1,
+        "profit_factor": null,
+        "calmar_ratio": null,
+        "signals_generated": 1,
+        "signal_frequency": 0.0,
+        "timestamp": "2026-02-26T17:25:10.531395"
+      },
+      "timestamp": "2026-02-26T17:25:10.531395"
+    }
+  ],
+  "paper_trading": {
+    "started_at": null,
+    "completed_at": null,
+    "days_remaining": null
+  },
+  "forward_metrics": {
+    "win_rate": null,
+    "sharpe": null,
+    "max_drawdown": null,
+    "total_trades": null
+  },
+  "deployment_status": "not_deployed",
+  "credits": {
+    "concept_by": "codex_gpt5",
+    "implemented_by": "codex_gpt5",
+    "verified_by": null
+  }
+}

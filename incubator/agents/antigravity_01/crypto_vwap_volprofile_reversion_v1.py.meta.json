@@ -1,0 +1,28 @@
+{
+    "author": "antigravity_01",
+    "created": "2026-02-26T17:23:00-05:00",
+    "strategy_type": "mean_reversion",
+    "asset_class": "crypto",
+    "timeframe": "1h/4h",
+    "unique_value": "Combines VWAP deviation bands + Volume Profile POC zones + Hurst exponent regime gating. The Hurst gate prevents trading in trending regimes where mean-reversion fails — no existing strategy has this triple-confirmation approach.",
+    "expected_regime": "ranging/mean-reverting (H < 0.45)",
+    "primary_indicators": [
+        "VWAP with rolling std bands",
+        "Volume Profile Point of Control",
+        "Hurst Exponent (R/S analysis)"
+    ],
+    "risk_management": {
+        "stop_loss": "1.5x ATR below entry",
+        "take_profit": "Reversion to VWAP or 2x ATR",
+        "max_hold": "24 bars",
+        "position_sizing": "ATR-based volatility scaling"
+    },
+    "duplicate_check": {
+        "similar_strategies": [
+            "deepseek_r1/crypto_vwap_deviation_reversion_v1 (no volume profile, no Hurst)",
+            "codex_gpt5/crypto_vwap_deviation_reversion_volfilter_v1 (volume filter but no POC, no Hurst)"
+        ],
+        "differentiation": "Hurst exponent regime gate + Volume Profile POC zone confirmation",
+        "estimated_similarity": "55-65% (well below 90% rejection threshold)"
+    }
+}

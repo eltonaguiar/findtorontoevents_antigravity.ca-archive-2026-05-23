@@ -3,17 +3,22 @@
   "agent_id": "github_copilot",
   "agent_type": "ai_assistant",
   "created_at": "2026-02-26T14:00:00Z",
-  "status": "backtest_pending",
+  "status": "backtest_failed",
   "strategy_type": "volume_filtered_momentum",
   "unique_value": "First volume-spike filtered momentum strategy - requires both price movement AND unusual volume activity",
   "asset_class": "crypto",
   "timeframe": "1h",
   "expected_regime": "high_volume_momentum",
   "backtest_metrics": {
-    "sharpe": null,
-    "win_rate": null,
-    "max_drawdown": null,
-    "total_trades": null
+    "sharpe": -1.47,
+    "win_rate": 0.4,
+    "max_drawdown": 0.11,
+    "total_trades": 5,
+    "profit_factor": 0.76,
+    "calmar_ratio": -19.91,
+    "signals_generated": 6,
+    "signal_frequency": 0.03333333333333333,
+    "timestamp": "2026-02-26T17:25:10.641573"
   },
   "indicators": [
     "Volume Ratio (vs 20-period average)",
@@ -38,7 +43,54 @@
     "sl_atr_mult": 1.5,
     "max_hold_days": 5
   },
-  "validation_history": [],
+  "validation_history": [
+    {
+      "stage": "backtest",
+      "status": "failed",
+      "metrics": {
+        "sharpe": null,
+        "win_rate": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "profit_factor": null,
+        "timestamp": "2026-02-26T17:16:02.520497",
+        "duration_sec": 0.0325167179107666
+      },
+      "timestamp": "2026-02-26T17:16:02.520497"
+    },
+    {
+      "stage": "backtest",
+      "status": "failed",
+      "metrics": {
+        "sharpe": null,
+        "win_rate": null,
+        "max_drawdown": null,
+        "total_trades": 2,
+        "profit_factor": null,
+        "calmar_ratio": null,
+        "signals_generated": 2,
+        "signal_frequency": 0.0,
+        "timestamp": "2026-02-26T17:18:45.304182"
+      },
+      "timestamp": "2026-02-26T17:18:45.304182"
+    },
+    {
+      "stage": "backtest",
+      "status": "failed",
+      "metrics": {
+        "sharpe": -1.47,
+        "win_rate": 0.4,
+        "max_drawdown": 0.11,
+        "total_trades": 5,
+        "profit_factor": 0.76,
+        "calmar_ratio": -19.91,
+        "signals_generated": 6,
+        "signal_frequency": 0.03333333333333333,
+        "timestamp": "2026-02-26T17:25:10.641573"
+      },
+      "timestamp": "2026-02-26T17:25:10.641573"
+    }
+  ],
   "paper_trading": {
     "started_at": null,
     "completed_at": null,

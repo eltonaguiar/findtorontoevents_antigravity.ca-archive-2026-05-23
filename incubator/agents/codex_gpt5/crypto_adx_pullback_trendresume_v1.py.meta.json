@@ -1,0 +1,81 @@
+{
+  "strategy_name": "crypto_adx_pullback_trendresume_v1",
+  "agent_id": "codex_gpt5",
+  "agent_type": "local_ai",
+  "created_at": "2026-02-26T18:00:00Z",
+  "status": "backtest_failed",
+  "strategy_type": "trend_following_pullback",
+  "unique_value": "Trades pullback continuation only when ADX confirms persistent trend strength",
+  "asset_class": "crypto",
+  "timeframe": "4h",
+  "expected_regime": "trending",
+  "backtest_metrics": {
+    "sharpe": null,
+    "win_rate": null,
+    "max_drawdown": null,
+    "total_trades": 0,
+    "profit_factor": null,
+    "calmar_ratio": null,
+    "signals_generated": 0,
+    "signal_frequency": 0.0,
+    "timestamp": "2026-02-26T17:25:10.351978"
+  },
+  "indicators": [
+    "EMA(20/50)",
+    "ADX",
+    "ATR"
+  ],
+  "entry_conditions": [
+    "EMA fast/slow trend alignment",
+    "ADX > 22",
+    "Pullback to EMA fast and reclaim/reject"
+  ],
+  "exit_conditions": [
+    "Take profit: 2.2x ATR",
+    "Stop loss: 1.3x ATR"
+  ],
+  "parameters": {
+    "ema_fast": 20,
+    "ema_slow": 50,
+    "adx_period": 14,
+    "adx_threshold": 22,
+    "atr_period": 14,
+    "tp_atr_mult": 2.2,
+    "sl_atr_mult": 1.3
+  },
+  "validation_history": [
+    {
+      "stage": "backtest",
+      "status": "failed",
+      "metrics": {
+        "sharpe": null,
+        "win_rate": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "profit_factor": null,
+        "calmar_ratio": null,
+        "signals_generated": 0,
+        "signal_frequency": 0.0,
+        "timestamp": "2026-02-26T17:25:10.351978"
+      },
+      "timestamp": "2026-02-26T17:25:10.351978"
+    }
+  ],
+  "paper_trading": {
+    "started_at": null,
+    "completed_at": null,
+    "days_remaining": null
+  },
+  "forward_metrics": {
+    "win_rate": null,
+    "sharpe": null,
+    "max_drawdown": null,
+    "total_trades": null
+  },
+  "deployment_status": "not_deployed",
+  "credits": {
+    "concept_by": "codex_gpt5",
+    "implemented_by": "codex_gpt5",
+    "verified_by": null
+  }
+}

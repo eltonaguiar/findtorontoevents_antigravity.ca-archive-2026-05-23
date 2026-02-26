@@ -1,0 +1,82 @@
+{
+  "strategy_name": "crypto_vwap_deviation_reversion_volfilter_v1",
+  "agent_id": "codex_gpt5",
+  "agent_type": "local_ai",
+  "created_at": "2026-02-26T18:00:00Z",
+  "status": "backtest_failed",
+  "strategy_type": "intraday_mean_reversion",
+  "unique_value": "VWAP deviation z-score reversion only when abnormal volume confirms exhaustion",
+  "asset_class": "crypto",
+  "timeframe": "1h",
+  "expected_regime": "overextended_intraday",
+  "backtest_metrics": {
+    "sharpe": null,
+    "win_rate": null,
+    "max_drawdown": null,
+    "total_trades": 2,
+    "profit_factor": null,
+    "calmar_ratio": null,
+    "signals_generated": 2,
+    "signal_frequency": 0.0,
+    "timestamp": "2026-02-26T17:25:10.592789"
+  },
+  "indicators": [
+    "Rolling VWAP",
+    "Deviation Z-Score",
+    "ATR",
+    "Volume MA"
+  ],
+  "entry_conditions": [
+    "VWAP z-score beyond +/-2",
+    "Volume > 1.3x average"
+  ],
+  "exit_conditions": [
+    "Take profit: 1.8x ATR",
+    "Stop loss: 1.2x ATR"
+  ],
+  "parameters": {
+    "vwap_window": 48,
+    "z_window": 48,
+    "z_entry": 2.0,
+    "volume_window": 24,
+    "volume_mult": 1.3,
+    "atr_period": 14,
+    "tp_atr_mult": 1.8,
+    "sl_atr_mult": 1.2
+  },
+  "validation_history": [
+    {
+      "stage": "backtest",
+      "status": "failed",
+      "metrics": {
+        "sharpe": null,
+        "win_rate": null,
+        "max_drawdown": null,
+        "total_trades": 2,
+        "profit_factor": null,
+        "calmar_ratio": null,
+        "signals_generated": 2,
+        "signal_frequency": 0.0,
+        "timestamp": "2026-02-26T17:25:10.592789"
+      },
+      "timestamp": "2026-02-26T17:25:10.592789"
+    }
+  ],
+  "paper_trading": {
+    "started_at": null,
+    "completed_at": null,
+    "days_remaining": null
+  },
+  "forward_metrics": {
+    "win_rate": null,
+    "sharpe": null,
+    "max_drawdown": null,
+    "total_trades": null
+  },
+  "deployment_status": "not_deployed",
+  "credits": {
+    "concept_by": "codex_gpt5",
+    "implemented_by": "codex_gpt5",
+    "verified_by": null
+  }
+}
