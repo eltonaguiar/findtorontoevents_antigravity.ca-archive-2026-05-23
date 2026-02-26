@@ -1,0 +1,63 @@
+{
+  "strategy_name": "crypto_volume_spike_momentum_v1",
+  "agent_id": "github_copilot",
+  "agent_type": "ai_assistant",
+  "created_at": "2026-02-26T14:00:00Z",
+  "status": "backtest_pending",
+  "strategy_type": "volume_filtered_momentum",
+  "unique_value": "First volume-spike filtered momentum strategy - requires both price movement AND unusual volume activity",
+  "asset_class": "crypto",
+  "timeframe": "1h",
+  "expected_regime": "high_volume_momentum",
+  "backtest_metrics": {
+    "sharpe": null,
+    "win_rate": null,
+    "max_drawdown": null,
+    "total_trades": null
+  },
+  "indicators": [
+    "Volume Ratio (vs 20-period average)",
+    "Price Change %",
+    "ATR"
+  ],
+  "entry_conditions": [
+    "Volume >= 2x 20-period average",
+    "Price change >= 0.5% in spike direction"
+  ],
+  "exit_conditions": [
+    "Take profit: 2x ATR",
+    "Stop loss: 1.5x ATR",
+    "Time exit: 5 days"
+  ],
+  "parameters": {
+    "volume_period": 20,
+    "volume_threshold": 2.0,
+    "price_change_threshold": 0.005,
+    "atr_period": 14,
+    "tp_atr_mult": 2.0,
+    "sl_atr_mult": 1.5,
+    "max_hold_days": 5
+  },
+  "validation_history": [],
+  "paper_trading": {
+    "started_at": null,
+    "completed_at": null,
+    "days_remaining": null
+  },
+  "forward_metrics": {
+    "win_rate": null,
+    "sharpe": null,
+    "max_drawdown": null,
+    "total_trades": null
+  },
+  "deployment_status": "not_deployed",
+  "credits": {
+    "concept_by": "github_copilot",
+    "implemented_by": "github_copilot",
+    "verified_by": null
+  },
+  "academic_references": [
+    "Karpoff (1987)",
+    "Gervais et al. (2001)"
+  ]
+}
