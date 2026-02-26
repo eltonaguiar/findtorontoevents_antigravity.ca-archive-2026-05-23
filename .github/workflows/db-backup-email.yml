@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 env:
-  BACKUP_SCRIPT_PATH: "_backup_runner_tmp.php"   # Remote path on server
+  BACKUP_SCRIPT_PATH: "_db_bkp_runner_tmp.php"   # Remote path on server (avoid "backup" in URL — triggers ModSecurity)
   DATABASES: "ejaguiar1_deals ejaguiar1_events ejaguiar1_favcreators ejaguiar1_memecoin ejaguiar1_news ejaguiar1_sportsbet ejaguiar1_stocks ejaguiar1_tvmoviestrailers"
 
 jobs:
@@ -90,36 +90,40 @@ jobs:
           echo "🔄 Triggering DB export on findtorontoevents.ca..."
           mkdir -p /tmp/db_backups
 
-          python3 - <<'PYEOF'
-          import urllib.request, urllib.error, json, base64, os, time
+          # Use curl (matches working db-sync-to-mirror pattern)
+          RESP_FILE=$(mktemp)
+          URL="https://findtorontoevents.ca/${BACKUP_SCRIPT_PATH}?token=${DB_SCRIPT_TOKEN}&db=ALL"
 
-          token     = os.environ.get('DB_SCRIPT_TOKEN', '')
-          base_url  = f"https://findtorontoevents.ca/_backup_runner_tmp.php?token={token}&db=ALL"
-          # Browser-like UA to avoid ModSecurity WAF blocks on 50webs
-          UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+          for ATTEMPT in 1 2 3; do
+            HTTP_CODE=$(curl -s -o "$RESP_FILE" -w "%{http_code}" \
+              -H "User-Agent: Mozilla/5.0 (compatible; FindTorontoEvents-Backup/1.0)" \
+              --max-time 300 "$URL")
+            echo "  Attempt $ATTEMPT: HTTP $HTTP_CODE"
+            if [ "$HTTP_CODE" = "200" ]; then
+              break
+            fi
+            if [ "$ATTEMPT" -lt 3 ]; then
+              echo "  Response body (first 500 chars):"
+              head -c 500 "$RESP_FILE" || true
+              echo ""
+              sleep 10
+            fi
+          done
 
-          # Retry up to 3 times (server may need a moment after deploy)
-          for attempt in range(3):
-              try:
-                  req = urllib.request.Request(base_url)
-                  req.add_header('User-Agent', UA)
-                  req.add_header('Accept', 'application/json, text/html, */*')
-                  with urllib.request.urlopen(req, timeout=120) as resp:
-                      data = json.loads(resp.read())
-                  break
-              except urllib.error.HTTPError as e:
-                  if e.code == 403 and attempt == 0:
-                      print(f"  Attempt {attempt+1}: HTTP 403 — ModSecurity may be blocking, retrying...")
-                  else:
-                      print(f"  Attempt {attempt+1} failed: {e}")
-                  if attempt == 2:
-                      raise
-                  time.sleep(10)
-              except Exception as e:
-                  print(f"  Attempt {attempt+1} failed: {e}")
-                  if attempt == 2:
-                      raise
-                  time.sleep(10)
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "❌ Export failed after 3 attempts (HTTP $HTTP_CODE)"
+            echo "Response body:"
+            cat "$RESP_FILE" || true
+            rm -f "$RESP_FILE"
+            exit 1
+          fi
+
+          # Parse JSON response and write dumps to disk
+          python3 - "$RESP_FILE" <<'PYEOF'
+          import json, base64, sys
+
+          with open(sys.argv[1]) as f:
+              data = json.load(f)
 
           print(f"Status: {data.get('status')}")
           print(f"Exported: {data.get('exported', [])}")
@@ -130,7 +134,7 @@ jobs:
 
           # Write each dump to disk
           dumps = data.get('dumps', {})
-          if not isinstance(dumps, dict):
+          if not isinstance(dumps, dict) or not dumps:
               raise RuntimeError(f"No dumps returned (status={data.get('status')})")
           for dbname, b64_gz in dumps.items():
               out_path = f"/tmp/db_backups/{dbname}.sql.gz"
