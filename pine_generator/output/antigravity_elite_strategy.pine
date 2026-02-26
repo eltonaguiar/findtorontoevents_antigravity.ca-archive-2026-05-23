@@ -2,6 +2,9 @@
 // Antigravity Elite v1.4 — Backtestable Strategy
 // Top-performing strategies from 13 autonomous ML trading systems
 // Built by Claude Opus 4.6 | Feb 25, 2026
+// v1.5.0: Auto-Detect crypto → Elite Consensus (was EMA Stack = whipsaw),
+//        removed low-TF short override (shorts lose in all backtests),
+//        minScore relaxation 0.67→0.85 (tighter consensus gate)
 // v1.4.2: BB squeeze filter for VSR/Sigma, ATR + Funding dashboard rows
 // v1.4.1: TF-adaptive + 4 quality fixes
 //        Vol spike tightened (1.15/1.05), consensus requires 2+ votes,
@@ -72,9 +75,9 @@ int eff_rsiOB = isLowTF ? math.min(i_rsiOB, 85) : i_rsiOB
 float eff_atrSpikeMult = isLowTF ? i_atrSpikeMult * 0.8 : i_atrSpikeMult
 int eff_cooldown = isLowTF ? math.min(i_cooldown, 1) : i_cooldown
 int eff_maxBars = isLowTF ? math.min(i_maxBars, 16) : i_maxBars
-float eff_minScore = isLowTF ? i_minScore * 0.67 : i_minScore
-// On low TF, re-enable shorts even for crypto (intraday reversals are tradeable)
-bool eff_longOnly = isLowTF ? false : i_longOnly
+float eff_minScore = isLowTF ? i_minScore * 0.85 : i_minScore
+// Keep long-only on crypto regardless of TF (shorts consistently underperform in backtests)
+bool eff_longOnly = i_longOnly
 
 // ═══════════════════════════════════════════════════════════════
 // CORE CALCULATIONS
@@ -249,9 +252,9 @@ bool consensusShort = bearVotes >= 2 and bearScore >= eff_minScore
 // ═══════════════════════════════════════════════════════════════
 // ASSET DETECTION + ROUTING
 // ═══════════════════════════════════════════════════════════════
+// Auto-Detect: crypto → Elite Consensus (requires 2+ strategies to agree)
+// EMA Stack alone generates too many whipsaw trades on crypto
 string autoStrat = "Elite Consensus"
-if isCrypto
-    autoStrat := "EMA Stack Momentum"
 if isForex
     autoStrat := "EMA Stack Momentum"
 if str.contains(sym, "SPY") or str.contains(sym, "QQQ") or str.contains(sym, "AAPL")

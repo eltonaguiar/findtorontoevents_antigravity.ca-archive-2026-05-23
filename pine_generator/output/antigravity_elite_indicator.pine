@@ -2,6 +2,8 @@
 // Antigravity Elite v1.4.1 — Screener-Compatible Indicator
 // Top-performing strategies from 13 autonomous ML trading systems
 // Built by Claude Opus 4.6 | Feb 25, 2026
+// v1.5.0: Auto-Detect crypto → Elite Consensus, removed low-TF short override,
+//        minScore relaxation 0.67→0.85
 // v1.4.2: BB squeeze filter for VSR/Sigma, ATR + Funding dashboard rows
 // v1.4.1: +consensus 2-vote gate, maxBars 16 cap, SL floor 0.2%
 //        RSI 15/85, ATR spike x0.8, cooldown 1, maxBars 16, consensus x0.67
@@ -64,8 +66,9 @@ bool isLowTF = i_tfAdaptive and tfSeconds <= 3600
 int eff_rsiOS = isLowTF ? math.max(i_rsiOS, 15) : i_rsiOS
 int eff_rsiOB = isLowTF ? math.min(i_rsiOB, 85) : i_rsiOB
 float eff_atrSpikeMult = isLowTF ? i_atrSpikeMult * 0.8 : i_atrSpikeMult
-float eff_minScore = isLowTF ? i_minScore * 0.67 : i_minScore
-bool eff_longOnly = isLowTF ? false : i_longOnly
+float eff_minScore = isLowTF ? i_minScore * 0.85 : i_minScore
+// Keep long-only on crypto regardless of TF (shorts consistently underperform)
+bool eff_longOnly = i_longOnly
 
 // ═══════════════════════════════════════════════════════════════
 // CORE CALCULATIONS
@@ -233,9 +236,8 @@ bool consensusShort = bearVotes >= 2 and bearScore >= eff_minScore
 // ═══════════════════════════════════════════════════════════════
 // ASSET DETECTION + ROUTING
 // ═══════════════════════════════════════════════════════════════
+// Auto-Detect: crypto → Elite Consensus (requires 2+ strategies to agree)
 string autoStrat = "Elite Consensus"
-if isCrypto
-    autoStrat := "EMA Stack Momentum"
 if isForex
     autoStrat := "EMA Stack Momentum"
 if str.contains(sym, "SPY") or str.contains(sym, "QQQ") or str.contains(sym, "AAPL")
