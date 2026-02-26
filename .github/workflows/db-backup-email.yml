@@ -45,32 +45,25 @@ jobs:
           db_creds_json = os.environ.get('DB_CREDENTIALS_JSON', '{}')
           token         = os.environ.get('DB_SCRIPT_TOKEN', '')
 
-          # Validate JSON
+          # Parse credentials JSON — format: {"dbname": ["user", "pass"], ...}
           try:
-              json.loads(db_creds_json)
+              creds = json.loads(db_creds_json)
           except Exception:
-              db_creds_json = '{}'
+              creds = {}
+
+          # Build PHP 5.2 array literal for per-DB credential map
+          cred_map_parts = []
+          for dbname, dbcreds in creds.items():
+              u = dbcreds[0].replace("'", "\\'")
+              p = dbcreds[1].replace("'", "\\'")
+              cred_map_parts.append(f"'{dbname}' => array('{u}', '{p}')")
+          cred_map_php = 'array(' + ', '.join(cred_map_parts) + ')' if cred_map_parts else 'array()'
 
           with open('scripts/db_export_runner.php', 'r') as f:
               content = f.read()
 
-          # Inject token and per-DB credentials map
-          # Token: replace 'EXPORT_TOKEN_PLACEHOLDER' with actual secret
           content = content.replace('EXPORT_TOKEN_PLACEHOLDER', token)
-
-          # Credentials: build PHP array from JSON, replace placeholder
-          try:
-              creds = json.loads(db_creds_json) if db_creds_json != '{}' else {}
-              if creds:
-                  parts = []
-                  for db, info in creds.items():
-                      u = info.get('user', 'ejaguiar1').replace("'", "\\'")
-                      p = info.get('pass', '').replace("'", "\\'")
-                      parts.append(f"'{db}' => array('{u}', '{p}')")
-                  cred_map_php = 'array(' + ', '.join(parts) + ')'
-                  content = content.replace('array(); // EXPORT_DB_CRED_MAP', cred_map_php + '; // EXPORT_DB_CRED_MAP')
-          except Exception as e:
-              print(f"  Warning: Could not parse DB credentials: {e}")
+          content = content.replace('array(); // EXPORT_DB_CRED_MAP', cred_map_php + '; // EXPORT_DB_CRED_MAP')
 
           with open('/tmp/backup_runner_injected.php', 'w') as f:
               f.write(content)
@@ -132,9 +125,13 @@ jobs:
           print(f"Exported: {data.get('exported', [])}")
           if data.get('errors'):
               print(f"Errors: {data['errors']}")
+              if not data.get('dumps'):
+                  raise RuntimeError(f"Export failed: {data['errors']}")
 
           # Write each dump to disk
           dumps = data.get('dumps', {})
+          if not isinstance(dumps, dict):
+              raise RuntimeError(f"No dumps returned (status={data.get('status')})")
           for dbname, b64_gz in dumps.items():
               out_path = f"/tmp/db_backups/{dbname}.sql.gz"
               raw = base64.b64decode(b64_gz)
