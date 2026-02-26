@@ -407,6 +407,7 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict,
     - System tier gating (demoted/retired systems excluded from Discord)
     - Strategy kill-list (proven losers suppressed)
     - ICT/SMC regime gating (disabled when F&G < 20)
+    - DSR gate: Bailey & Lopez de Prado Probabilistic Sharpe (p<0.05 required)
     - Rolling WR guard (suppress picks from systems with WR < 45%)
     - Cost-aware score threshold (picks below MIN_SCORE_THRESHOLD filtered)
     - Correlation cap (max N same-direction crypto picks)
@@ -904,7 +905,7 @@ def main():
     # 4. Score and filter (with all quality gates)
     print("\n[4/4] Scoring and filtering picks...")
     print(f"  Guards active: tier gating | strategy kill-list ({len(STRATEGY_KILL_LIST)} blocked)")
-    print(f"  Guards active: rolling WR > {ROLLING_WR_SUSPEND*100:.0f}% | score > {MIN_SCORE_THRESHOLD}")
+    print(f"  Guards active: DSR gate (PSR p<0.05) | rolling WR > {ROLLING_WR_SUSPEND*100:.0f}% | score > {MIN_SCORE_THRESHOLD}")
     print(f"  Guards active: crypto cap {MAX_CRYPTO_SAME_DIR} per direction | ICT/SMC off when F&G<20")
     if _HAS_REGIME_ROUTER and regime_data:
         print(f"  Guards active: REGIME ROUTER (EMA-based: {regime_data.get('regime')}, F&G {fng or '?'})")

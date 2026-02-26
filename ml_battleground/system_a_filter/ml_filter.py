@@ -55,6 +55,8 @@ FEATURE_NAMES = [
     "strategy_rsi_bb_macd",
     "strategy_supertrend_vol",
     "strategy_funding_extreme",
+    # Fractional differentiation — Lopez de Prado, AFML Ch.5
+    "close_ffd",
 ]
 
 
@@ -171,6 +173,18 @@ def compute_filter_features(
     # Hurst exponent
     hurst_val = ind.hurst_exponent(close)
 
+    # Fractional differentiation — Lopez de Prado, AFML Ch.5
+    # FFD with d=0.4: preserves memory while achieving stationarity
+    close_ffd_val = 0.0
+    try:
+        from cross_aggregation.frac_diff import frac_diff_ffd
+        ffd_series = frac_diff_ffd(close, d=0.4)
+        last_val = ffd_series.iloc[-1]
+        if not np.isnan(last_val):
+            close_ffd_val = float(last_val)
+    except Exception:
+        pass  # graceful fallback — feature stays 0.0
+
     # Strategy one-hot
     strat = signal.get("strategy", "")
     strat_features = [
@@ -193,7 +207,7 @@ def compute_filter_features(
         hour_sin, hour_cos, btc_corr, btc_return_1h, float(greens), pctb_val,
         macd_hist_val, obv_slope, vol_climax, rv_val, roc_val,
         price_vs_ema200, cmf_val, mfi_val, lr_slope_val, hurst_val,
-    ] + strat_features
+    ] + strat_features + [close_ffd_val]
 
     return np.array(features, dtype=np.float64)
 

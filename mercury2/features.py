@@ -83,6 +83,14 @@ def add_features(df: pd.DataFrame, fng: int | None = None,
         btc_dom = fetch_btc_dominance()
     df["btc_dom"] = btc_dom
 
+    # Fractional differentiation — Lopez de Prado, AFML Ch.5
+    # Preserves memory while achieving stationarity (d=0.4)
+    try:
+        from cross_aggregation.frac_diff import frac_diff_ffd
+        df["close_ffd"] = frac_diff_ffd(df["close"], d=0.4)
+    except Exception:
+        pass  # graceful fallback — feature simply absent
+
     return df
 
 

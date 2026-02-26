@@ -52,6 +52,13 @@ from forward_validator import (
     load_active_picks, load_closed_picks, load_strategy_performance,
 )
 
+# Universe manager — dynamic symbol rotation (KIMI research: swap stale low-vol symbols)
+try:
+    from universe_manager import get_dynamic_universe
+    _HAS_UNIVERSE_MGR = True
+except ImportError:
+    _HAS_UNIVERSE_MGR = False
+
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
@@ -685,6 +692,21 @@ def print_summary(market_ctx: dict, signals: list[dict], track: dict):
 def main():
     start = time.time()
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+    # 0. Dynamic universe rotation (swap stale low-vol symbols for trending)
+    if _HAS_UNIVERSE_MGR:
+        try:
+            print("\n[UNIVERSE] Running dynamic symbol rotation...")
+            updated_symbols, removed, added = get_dynamic_universe(CRYPTO_SYMBOLS, n_swap=3)
+            if removed or added:
+                print(f"  Universe swap: removed {', '.join(removed)} -- added {', '.join(added)}")
+                # Patch the module-level CRYPTO_SYMBOLS for this run
+                import config as _cfg
+                _cfg.CRYPTO_SYMBOLS = updated_symbols
+            else:
+                print("  Universe unchanged (all symbols have healthy volume)")
+        except Exception as e:
+            print(f"  [UNIVERSE] Skipped: {e}")
 
     # 1. Market context
     market_ctx = fetch_market_context()

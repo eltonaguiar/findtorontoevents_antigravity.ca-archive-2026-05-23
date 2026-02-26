@@ -8,7 +8,7 @@ training pipelines and live inference; there is no separate
 Design contract
 ---------------
 * ``build_features(ohlcv_df, funding_df)`` is the ONE public function.
-* Returns a DataFrame of exactly ``len(FEATURE_NAMES)`` columns (16).
+* Returns a DataFrame of exactly ``len(FEATURE_NAMES)`` columns (17).
 * Every value at row T uses *only* data available at close of bar T.
   Where there is any doubt, the bar-T value is obtained via ``.shift(1)``
   on the raw series before computing the indicator.
@@ -18,7 +18,7 @@ Design contract
   fully-valid (NaN-free) feature row.  Callers should slice ``df[WARMUP_BARS:]``
   if they need a clean matrix without ``dropna()``.
 
-Feature budget: 10-20 per FEAT-06.  Current count: 16.
+Feature budget: 10-20 per FEAT-06.  Current count: 17.
 
 References
 ----------
@@ -27,6 +27,7 @@ FEAT-02  Funding  : funding_rate, funding_zscore, funding_momentum
 FEAT-03  Volume   : vol_ratio_20, vol_momentum
 FEAT-04  Volatility: atr_14, vol_percentile_90
 FEAT-05  S/R      : sr_dist_high, sr_dist_low
+FEAT-06  FracDiff : close_ffd (Lopez de Prado AFML Ch.5, d=0.4)
          Extra    : rsi_14, bb_percentb, obv_slope
 """
 
@@ -35,6 +36,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 from typing import Optional
+
+from crypto_ml_edge.features.fracdiff import frac_diff_ffd
 
 # ---------------------------------------------------------------------------
 # Public constants
@@ -64,16 +67,18 @@ FEATURE_NAMES: list[str] = [
     # Extra: mean-reversion / OBV
     "bb_percentb",
     "obv_slope",
+    # Fractional differentiation — Lopez de Prado, AFML Ch.5
+    "close_ffd",
 ]
 
 # Longest lookback across all features.
-# 168 bars (ret_7d on 1h data) + a few extra for indicators.
+# 282 bars (close_ffd with d=0.4, threshold=1e-4) dominates ret_7d (168 bars).
 # Callers may safely slice ``output.iloc[WARMUP_BARS:]`` for a clean matrix.
-WARMUP_BARS: int = 200
+WARMUP_BARS: int = 300
 
 # ---------------------------------------------------------------------------
 # Timeframe-aware lookback multipliers for momentum features.
-# Maps timeframe → bar counts for ret_4h, ret_24h, ret_7d.
+# Maps timeframe -> bar counts for ret_4h, ret_24h, ret_7d.
 # ---------------------------------------------------------------------------
 _TF_MULTIPLIERS: dict[str, dict[str, int]] = {
     "1h":  {"ret_4h": 4,  "ret_24h": 24,  "ret_7d": 168},
@@ -177,8 +182,8 @@ def _realized_vol_percentile(close: pd.Series,
     Realised-volatility percentile (FEAT-04).
 
     At bar T:
-      1. Compute 20-bar rolling std of log-returns  → rv[T]  (uses T..T-19)
-      2. Rank rv[T] within its trailing 90-bar window  → percentile [0, 1]
+      1. Compute 20-bar rolling std of log-returns  -> rv[T]  (uses T..T-19)
+      2. Rank rv[T] within its trailing 90-bar window  -> percentile [0, 1]
 
     Both steps are purely backward-looking.
     """
@@ -254,7 +259,7 @@ def build_features(
     Returns
     -------
     pd.DataFrame
-        Shape ``(len(ohlcv_df), 16)``.  Columns match ``FEATURE_NAMES``
+        Shape ``(len(ohlcv_df), 17)``.  Columns match ``FEATURE_NAMES``
         exactly.  Rows within the warm-up window contain ``NaN``;
         callers should slice ``result.iloc[WARMUP_BARS:]`` or call
         ``.dropna()`` before passing to a model.
@@ -282,7 +287,7 @@ def build_features(
 
     feat = pd.DataFrame(index=ohlcv_df.index)
 
-    # ── FEAT-01: Momentum (lagged returns) ─────────────────────────────────
+    # -- FEAT-01: Momentum (lagged returns) ------------------------------------
     # pct_change(n) at index i = (c[i] - c[i-n]) / c[i-n]
     # Uses only historical closes — no lookahead.
     # Lookback periods are timeframe-aware (1h vs 4h vs 15m).
@@ -292,7 +297,7 @@ def build_features(
     feat["ret_24h"] = c.pct_change(_mult["ret_24h"])
     feat["ret_7d"]  = c.pct_change(_mult["ret_7d"])
 
-    # ── FEAT-02: Funding rate ───────────────────────────────────────────────
+    # -- FEAT-02: Funding rate -------------------------------------------------
     if funding_df is not None:
         fr_series = _merge_funding(ohlcv_df.index, funding_df)
     else:
@@ -308,7 +313,7 @@ def build_features(
     # Momentum: change over the past 3 observations
     feat["funding_momentum"] = fr_series.diff(3)
 
-    # ── FEAT-03: Volume ─────────────────────────────────────────────────────
+    # -- FEAT-03: Volume -------------------------------------------------------
     vol_sma20 = _sma(v, 20)
     feat["vol_ratio_20"] = v / (vol_sma20 + 1e-10)
 
@@ -319,15 +324,15 @@ def build_features(
     # conservative choice to make the guarantee airtight.
     feat["vol_momentum"] = v.shift(1).pct_change(5)
 
-    # ── FEAT-04: Volatility ─────────────────────────────────────────────────
+    # -- FEAT-04: Volatility ---------------------------------------------------
     feat["atr_14"]          = _atr(h, l, c, 14)
     feat["vol_percentile_90"] = _realized_vol_percentile(c, short_window=20,
                                                           rank_window=90)
 
-    # ── RSI (bounded oscillator — stationary) ──────────────────────────────
+    # -- RSI (bounded oscillator — stationary) ---------------------------------
     feat["rsi_14"] = _rsi(c, 14)
 
-    # ── FEAT-05: Support / Resistance ──────────────────────────────────────
+    # -- FEAT-05: Support / Resistance -----------------------------------------
     # Distance from bar T's close to the 20-bar swing high / low,
     # expressed as a fraction of close.  Negative = below swing high.
     swing_h = _swing_high(h, 20)
@@ -335,13 +340,20 @@ def build_features(
     feat["sr_dist_high"] = (c - swing_h) / (c + 1e-10)   # <= 0 always
     feat["sr_dist_low"]  = (c - swing_l) / (c + 1e-10)   # >= 0 always
 
-    # ── Bollinger %B (mean-reversion signal — stationary) ──────────────────
+    # -- Bollinger %B (mean-reversion signal — stationary) ---------------------
     feat["bb_percentb"] = _bollinger_percentb(c, 20)
 
-    # ── OBV slope (normalised — stationary) ────────────────────────────────
+    # -- OBV slope (normalised — stationary) -----------------------------------
     feat["obv_slope"] = _obv_slope(c, v, slope_period=10, norm_period=20)
 
-    # ── Column order: follow FEATURE_NAMES exactly ─────────────────────────
+    # -- FEAT-06: Fractional differentiation — Lopez de Prado, AFML Ch.5 ------
+    # FFD with d=0.4: removes unit root while preserving ~60% of memory.
+    # Standard returns (d=1) destroy memory; raw prices are non-stationary.
+    # d=0.4 is the sweet spot that passes ADF while retaining predictive power.
+    # Window width ~282 bars at threshold=1e-4 (about 12 days of 1h data).
+    feat["close_ffd"] = frac_diff_ffd(c, d=0.4)
+
+    # -- Column order: follow FEATURE_NAMES exactly ----------------------------
     feat = feat[FEATURE_NAMES]
 
     return feat
