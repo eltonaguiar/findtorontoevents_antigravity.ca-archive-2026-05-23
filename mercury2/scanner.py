@@ -337,6 +337,17 @@ def run_scan():
     wr = wins / total_closed * 100 if total_closed > 0 else 0
     total_pnl = sum(p.get("realized_pnl_pct", 0) for p in closed)
 
+    # Check DSR validation status from last training run
+    dsr_validated = False
+    try:
+        vr_path = DATA_DIR / "validation_report.json"
+        if vr_path.exists():
+            with open(vr_path) as _vf:
+                _vr = json.load(_vf)
+                dsr_validated = bool(_vr.get("passed", False))
+    except Exception:
+        pass
+
     summary = {
         "timestamp": now.isoformat(),
         "version": VERSION,
@@ -351,6 +362,7 @@ def run_scan():
         "win_rate": round(wr, 1),
         "total_pnl_pct": round(total_pnl, 2),
         "symbols_scanned": len(symbol_data),
+        "dsr_validated": dsr_validated,
     }
     save_json(summary, "scan_summary.json")
 

@@ -14,9 +14,17 @@ Run: python cross_aggregation/aggregator.py
 
 import json
 import pathlib
+import sys
 import datetime as dt
 from collections import defaultdict, Counter
 from typing import List, Dict, Tuple, Optional
+
+# Regime-strategy router (prevents direction-regime mismatches)
+try:
+    from cross_aggregation.regime_router import get_current_regime, should_generate_signal
+    _HAS_REGIME_ROUTER = True
+except ImportError:
+    _HAS_REGIME_ROUTER = False
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -211,11 +219,50 @@ def aggregate() -> List[Dict]:
         }
         aggregated.append(unified)
 
+    # ── Regime-strategy filter: suppress consensus picks that conflict with regime ──
+    regime_data = None
+    regime_filtered = []
+    pre_regime_count = len(aggregated)
+
+    if _HAS_REGIME_ROUTER:
+        try:
+            regime_data = get_current_regime()
+            fng = regime_data.get("fng")
+            reg = regime_data.get("regime", "UNKNOWN")
+            btc_dom = regime_data.get("btc_dom_trend", "NEUTRAL")
+
+            surviving = []
+            for pick in aggregated:
+                sym = pick.get("symbol", "")
+                direction = pick.get("direction", "")
+                is_crypto = sym.endswith("USDT") or sym.endswith("BTC") or sym.endswith("ETH")
+
+                if is_crypto and not should_generate_signal(direction, fng, reg, btc_dom):
+                    regime_filtered.append(pick)
+                else:
+                    pick["regime_aligned"] = True
+                    surviving.append(pick)
+
+            aggregated = surviving
+        except Exception as e:
+            print(f"  [WARN] Regime router failed, skipping filter: {e}", file=sys.stderr)
+
     # Write output
     output_path = REPO_ROOT / OUTPUT_PATH
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_obj = aggregated
+    if regime_data:
+        output_obj = {
+            "regime": regime_data,
+            "consensus_picks": aggregated,
+            "regime_filtered_picks": [
+                {"symbol": p["symbol"], "direction": p["direction"],
+                 "reason": f"{p['direction']} blocked by regime={regime_data.get('regime')}, F&G={regime_data.get('fng')}"}
+                for p in regime_filtered
+            ],
+        }
     with open(output_path, "w", encoding="utf-8") as f:
-        json.dump(aggregated, f, indent=2, sort_keys=False)
+        json.dump(output_obj, f, indent=2, sort_keys=False)
 
     # Summary
     print(f"\n{'='*60}")
@@ -226,7 +273,16 @@ def aggregate() -> List[Dict]:
         status = f"{count} picks" if count > 0 else "offline/empty"
         print(f"  {sys_name:20s} {status}")
     print(f"\nSymbols analyzed: {len(picks_by_symbol)}")
-    print(f"Consensus picks: {len(aggregated)} (threshold >= {CONSENSUS_THRESHOLD} systems)")
+    print(f"Consensus picks: {pre_regime_count} (threshold >= {CONSENSUS_THRESHOLD} systems)")
+    if regime_data:
+        print(f"\n  [REGIME ROUTER] F&G: {regime_data.get('fng')} ({regime_data.get('fng_classification')})")
+        print(f"  [REGIME ROUTER] BTC: {regime_data.get('regime')} (ADX: {regime_data.get('adx')})")
+        print(f"  [REGIME ROUTER] Longs: {'YES' if regime_data.get('longs_allowed') else 'NO'} | Shorts: {'YES' if regime_data.get('shorts_allowed') else 'NO'}")
+        if regime_filtered:
+            print(f"  [REGIME ROUTER] Filtered {len(regime_filtered)} picks (regime mismatch):")
+            for p in regime_filtered:
+                print(f"    - {p['symbol']} {p['direction']} (from {', '.join(p.get('source_systems', []))})")
+        print(f"  [REGIME ROUTER] {len(aggregated)} picks survive after regime filter")
     if conflicts:
         print(f"Conflicts blocked: {len(conflicts)}")
         for c in conflicts[:5]:

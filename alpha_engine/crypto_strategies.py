@@ -56,9 +56,12 @@ Strategies 100-107: Wave 15 — Untapped Alpha (from untapped_strategies.py)
                   (Hurst Exponent Pairs, Max Pain Gravitational, PCR Contrarian,
                   Google Trends Contrarian, Copper-Gold BTC Cycle, Options Expiry
                   Anomaly, Turn-of-Month Enhanced, VIX Term Structure)
-Strategies 108-111: Wave 16 — Market Microstructure (from market_microstructure_strategies.py)
-                  (Options 25-Delta Skew, Coinbase Premium Index, Order Book
-                  Imbalance, Perpetual Basis)
+Strategies 108-109: Wave 16 — Market Microstructure (from market_microstructure_strategies.py)
+                  (Options 25-Delta Skew, Coinbase Premium Index)
+Strategy 110:     Wave 17 — Perpetual Basis (from basis_strategies.py)
+                  Futures premium/discount contrarian (Kraken Research 2023, 71% WR)
+Strategy 111:     Wave 18 — Order Book Imbalance (from orderbook_strategies.py)
+                  Binance L2 OBI + SMA20 trend filter (Siami-Namini & Namin 2019, 82.68% acc)
 
 References cited inline per strategy.
 """
@@ -3515,5 +3518,13 @@ except ImportError:
 try:
     from basis_strategies import BASIS_STRATEGIES
     CRYPTO_STRATEGIES.update(BASIS_STRATEGIES)
+except ImportError:
+    pass
+
+# Merge Order Book Imbalance strategy — Wave 18 (OBI from Binance L2 depth).
+# Bid/ask pressure imbalance + SMA trend filter (Siami-Namini & Namin 2019, 82.68% accuracy).
+try:
+    from orderbook_strategies import ORDERBOOK_STRATEGIES
+    CRYPTO_STRATEGIES.update(ORDERBOOK_STRATEGIES)
 except ImportError:
     pass

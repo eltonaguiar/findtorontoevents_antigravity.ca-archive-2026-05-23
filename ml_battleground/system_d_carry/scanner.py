@@ -37,6 +37,7 @@ from shared.trade_filters import adaptive_threshold, atr_percentile_filter, volu
 from shared.strategy_health import filter_signals_by_health
 from shared.symbol_lock import filter_signals_by_lock
 from shared.revision_marker import check_revision
+from shared.meta_labeler import filter_signals_batch as meta_label_filter
 
 VERSION = "1.0.0"
 SYSTEM_NAME = "system_d_carry"
@@ -471,8 +472,11 @@ def scan():
         time.sleep(0.15)
 
     # -------------------------------------------------------------------------
-    # 5. Apply market health gate, then rank and select
+    # 5. Meta-Labeler Quality Gate, then health gate, rank and select
     # -------------------------------------------------------------------------
+    if new_signals:
+        new_signals = meta_label_filter(new_signals, closed, SYSTEM_NAME)
+
     raw_count = len(new_signals)
     new_signals = apply_health_gate(health, new_signals)
     if raw_count > 0 and len(new_signals) < raw_count:
@@ -528,6 +532,10 @@ def scan():
     save_picks(active, newly_closed, DATA_DIR)
     _write_dashboard_data(active, closed, stats, funding_heatmap)
 
+    # System D is rule-based (no ML model), so DSR validation is N/A
+    # Mark as False until forward-test returns accumulate enough data
+    _dsr_validated = False
+
     # Write scan summary for debugging
     scan_summary = {
         "timestamp": now.isoformat(),
@@ -541,6 +549,7 @@ def scan():
         "sharpe": stats.get("sharpe", 0),
         "drawdown": round(dd, 4),
         "funding_heatmap": funding_heatmap,
+        "dsr_validated": _dsr_validated,
     }
     with open(os.path.join(DATA_DIR, "scan_summary.json"), "w") as f:
         json.dump(scan_summary, f, indent=2)

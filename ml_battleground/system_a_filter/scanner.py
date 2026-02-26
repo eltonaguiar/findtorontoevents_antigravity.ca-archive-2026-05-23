@@ -26,6 +26,7 @@ from shared.trade_filters import adaptive_threshold, atr_percentile_filter, volu
 from shared.strategy_health import filter_signals_by_health
 from shared.symbol_lock import filter_signals_by_lock
 from shared.revision_marker import check_revision
+from shared.meta_labeler import filter_signals_batch as meta_label_filter
 from system_a_filter.strategies import run_all_strategies
 from system_a_filter.ml_filter import compute_filter_features, predict
 
@@ -424,6 +425,12 @@ def scan():
                 active_symbols.add(pair)
                 break  # one signal per symbol per scan
 
+    # --- Meta-Labeler Quality Gate (Lopez de Prado M2) ---
+    # Filters low-quality signals using heuristic rules (<50 trades) or
+    # trained RandomForest (>=50 trades) based on closed pick outcomes.
+    if new_signals:
+        new_signals = meta_label_filter(new_signals, closed, SYSTEM_NAME)
+
     # Apply market health gate to filter/adjust signals
     raw_count = len(new_signals)
     new_signals = apply_health_gate(health, new_signals)
@@ -468,6 +475,16 @@ def scan():
     save_picks(active, newly_closed, DATA_DIR)
     _write_dashboard_data(active, closed, stats)
 
+    # Check DSR validation status
+    _dsr_validated = False
+    try:
+        _vr_path = os.path.join(os.path.dirname(__file__), "models", "validation_report.json")
+        if os.path.exists(_vr_path):
+            with open(_vr_path) as _vf:
+                _dsr_validated = bool(json.load(_vf).get("passed", False))
+    except Exception:
+        pass
+
     # Write scan summary for debugging
     scan_summary = {
         "timestamp": now.isoformat(),
@@ -480,6 +497,7 @@ def scan():
         "win_rate": stats.get("win_rate", 0),
         "sharpe": stats.get("sharpe", 0),
         "drawdown": round(dd, 4),
+        "dsr_validated": _dsr_validated,
     }
     with open(os.path.join(DATA_DIR, "scan_summary.json"), "w") as f:
         json.dump(scan_summary, f, indent=2)

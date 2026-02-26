@@ -34,6 +34,7 @@ from shared.cost_model import round_trip_cost
 from shared.strategy_health import filter_signals_by_health
 from shared.symbol_lock import filter_signals_by_lock
 from shared.revision_marker import check_revision
+from shared.meta_labeler import filter_signals_batch as meta_label_filter
 
 from system_b_regime.regime_classifier import classify
 from system_b_regime.strategy_router import route, get_regime_config
@@ -361,8 +362,13 @@ def scan():
                 new_signals.append(sig)
 
     # -------------------------------------------------------------------------
-    # 5. Apply market health gate, then rank and select
+    # 5. Meta-Labeler Quality Gate, then health gate, rank and select
     # -------------------------------------------------------------------------
+    # Meta-Labeler (Lopez de Prado M2): filters low-quality signals using
+    # heuristic rules (<50 trades) or trained RF (>=50 trades).
+    if new_signals:
+        new_signals = meta_label_filter(new_signals, closed, SYSTEM_NAME)
+
     raw_count = len(new_signals)
     new_signals = apply_health_gate(health, new_signals)
     if raw_count > 0 and len(new_signals) < raw_count:
@@ -433,6 +439,16 @@ def scan():
     save_picks(active, newly_closed, DATA_DIR)
     _write_dashboard_data(active, closed, stats, dominant_regime, dominant_conf, regime_summary)
 
+    # Check DSR validation status
+    _dsr_validated = False
+    try:
+        _vr_path = os.path.join(os.path.dirname(__file__), "models", "validation_report.json")
+        if os.path.exists(_vr_path):
+            with open(_vr_path) as _vf:
+                _dsr_validated = bool(json.load(_vf).get("passed", False))
+    except Exception:
+        pass
+
     # Write scan summary for debugging
     scan_summary = {
         "timestamp": now.isoformat(),
@@ -446,6 +462,7 @@ def scan():
         "win_rate": stats.get("win_rate", 0),
         "sharpe": stats.get("sharpe", 0),
         "drawdown": round(dd, 4),
+        "dsr_validated": _dsr_validated,
     }
     with open(os.path.join(DATA_DIR, "scan_summary.json"), "w") as f:
         json.dump(scan_summary, f, indent=2)

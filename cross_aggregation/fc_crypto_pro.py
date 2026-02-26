@@ -27,6 +27,13 @@ try:
 except ImportError:
     _HAS_REGIME_ROUTER = False
 
+# DSR gate — Bailey & Lopez de Prado (2012) Probabilistic Sharpe Ratio
+try:
+    from cross_aggregation.dsr_gate import passes_dsr_gate, compute_system_avg_gains
+    _HAS_DSR_GATE = True
+except ImportError:
+    _HAS_DSR_GATE = False
+
 # ── Config ──────────────────────────────────────────────────────
 MIN_SYSTEM_WR = 0.50        # Only systems with >50% forward WR
 MAX_ENTRY_ROOM_USED = 0.60  # Skip picks where price already >60% to TP
@@ -423,6 +430,27 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict,
         if rolling_wr is not None and rolling_wr < ROLLING_WR_SUSPEND:
             print(f"  [GUARD] {sys_info['name']} rolling WR {rolling_wr*100:.0f}% < {ROLLING_WR_SUSPEND*100:.0f}% — suppressed")
             continue
+
+        # ── DSR gate: require statistical evidence of positive edge ──
+        if _HAS_DSR_GATE and wr_data.get("total", 0) >= 20:
+            closed_path = sys_info.get("closed")
+            if closed_path:
+                closed_data = _load_json(REPO_ROOT / closed_path)
+                if closed_data:
+                    closed_list = _extract_picks(closed_data) if isinstance(closed_data, dict) else closed_data
+                    avg_gain, avg_loss = compute_system_avg_gains(closed_list)
+                    dsr_pass, dsr_reason = passes_dsr_gate(
+                        sys_id,
+                        wr_data.get("wins", 0),
+                        wr_data.get("losses", 0),
+                        avg_gain,
+                        avg_loss,
+                    )
+                    if not dsr_pass:
+                        print(f"  [DSR] {sys_info['name']} BLOCKED: {dsr_reason}")
+                        continue
+                    else:
+                        print(f"  [DSR] {sys_info['name']}: {dsr_reason}")
 
         active_data = _load_json(REPO_ROOT / sys_info["active"])
         if not active_data:

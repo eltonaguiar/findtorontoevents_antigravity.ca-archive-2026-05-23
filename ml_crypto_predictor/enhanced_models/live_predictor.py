@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from .config import CRYPTO_PAIRS, TIMEFRAMES, MODELS_DIR, RESULTS_DIR
 from .data_fetcher import fetch_klines
 from .feature_engine import build_features
+from .meta_labeler import apply_meta_filter
 
 # Cache the expected feature names from the first successful model load
 _MODEL_FEATURE_CACHE: dict[str, list[str]] = {}
@@ -109,11 +110,27 @@ def run_live_scan(timeframe: str = "1h", threshold: float = 0.55):
                 continue
 
             if proba >= threshold:
+                # Meta-labeler quality gate (M2 filter)
+                try:
+                    aligned = _align_features(latest_features, model, scaler)
+                    scaled_features = scaler.transform(aligned.values)
+                    feature_names = list(latest_features.columns) if hasattr(latest_features, 'columns') else []
+                    should_trade, meta_conf = apply_meta_filter(
+                        pair, timeframe, scaled_features[0], proba,
+                        feature_names, threshold=0.55,
+                    )
+                    if not should_trade:
+                        print(f"  [META-FILTER] {pair}/{variant} blocked (meta_conf={meta_conf:.3f})")
+                        continue
+                except Exception:
+                    meta_conf = float(proba)  # Passthrough if meta model unavailable
+
                 picks.append({
                     "pair": pair,
                     "timeframe": timeframe,
                     "variant": variant,
                     "confidence": float(proba),
+                    "meta_confidence": float(meta_conf),
                     "timestamp": datetime.now(timezone.utc).isoformat()
                 })
 

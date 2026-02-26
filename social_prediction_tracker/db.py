@@ -65,6 +65,16 @@ def _create_tables(conn: sqlite3.Connection) -> None:
         CREATE INDEX IF NOT EXISTS idx_pred_status ON predictions(status);
         CREATE INDEX IF NOT EXISTS idx_pred_predictor ON predictions(predictor_id);
     """)
+    # Add analyst tracking columns (safe to re-run — ALTER TABLE ignores if col exists)
+    for col, typedef in [
+        ("is_known_analyst", "INTEGER DEFAULT 0"),
+        ("analyst_category", "TEXT"),
+    ]:
+        for table in ["predictions", "predictors"]:
+            try:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typedef}")
+            except sqlite3.OperationalError:
+                pass  # column already exists
     conn.commit()
 
 
@@ -131,6 +141,46 @@ def get_leaderboard(conn: sqlite3.Connection, min_picks: int = 3) -> list[dict]:
         ORDER BY win_rate DESC, total_predictions DESC
     """, (min_picks,)).fetchall()
     return [dict(r) for r in rows]
+
+
+def get_analyst_leaderboard(conn: sqlite3.Connection, min_picks: int = 1) -> list[dict]:
+    """Return leaderboard filtered to known analysts only."""
+    rows = conn.execute("""
+        SELECT * FROM predictors WHERE is_known_analyst = 1 AND total_predictions >= ?
+        ORDER BY win_rate DESC, total_predictions DESC
+    """, (min_picks,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_analyst_active_predictions(conn: sqlite3.Connection) -> list[dict]:
+    """Return active predictions from known analysts only."""
+    rows = conn.execute("""
+        SELECT * FROM predictions WHERE status = 'ACTIVE' AND is_known_analyst = 1
+        ORDER BY scraped_at DESC
+    """).fetchall()
+    return [dict(r) for r in rows]
+
+
+def export_analyst_json(conn: sqlite3.Connection, leaderboard_path: Path, active_path: Path) -> None:
+    """Export analyst-specific leaderboard and active calls JSON files."""
+    leaders = get_analyst_leaderboard(conn)
+    active = get_analyst_active_predictions(conn)
+    lb_data = {
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "leaderboard": leaders,
+        "total_analysts": len(leaders),
+        "total_predictions": sum(r.get("total_predictions", 0) for r in leaders),
+    }
+    leaderboard_path.parent.mkdir(parents=True, exist_ok=True)
+    leaderboard_path.write_text(json.dumps(lb_data, indent=2, default=str))
+
+    active_data = {
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "active_calls": active[:100],
+        "total_active": len(active),
+    }
+    active_path.parent.mkdir(parents=True, exist_ok=True)
+    active_path.write_text(json.dumps(active_data, indent=2, default=str))
 
 
 def export_leaderboard_json(conn: sqlite3.Connection, path: Path) -> None:

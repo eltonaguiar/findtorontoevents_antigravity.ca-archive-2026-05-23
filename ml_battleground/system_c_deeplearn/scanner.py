@@ -46,6 +46,7 @@ from shared.trade_filters import adaptive_threshold, atr_percentile_filter, volu
 from shared.strategy_health import filter_signals_by_health
 from shared.symbol_lock import filter_signals_by_lock
 from shared.revision_marker import check_revision
+from shared.meta_labeler import filter_signals_batch as meta_label_filter
 
 VERSION = "1.0.0"
 SYSTEM_NAME = "system_c_deeplearn"
@@ -757,6 +758,11 @@ def scan():
         active_symbols.add(pair)
         time.sleep(0.1)  # rate limit
 
+    # --- Meta-Labeler Quality Gate (Lopez de Prado M2) ---
+    all_closed = closed + newly_closed
+    if new_signals:
+        new_signals = meta_label_filter(new_signals, all_closed, SYSTEM_NAME)
+
     # Apply market health gate to filter/adjust signals
     raw_count = len(new_signals)
     new_signals = apply_health_gate(health, new_signals)
@@ -764,7 +770,6 @@ def scan():
         print(f"  Health gate ({health.value}): {raw_count} -> {len(new_signals)} signals")
 
     # --- Strategy Health Gate: disable consistently losing strategies ---
-    all_closed = closed + newly_closed
     new_signals = filter_signals_by_health(new_signals, all_closed)
 
     # --- Cross-System Symbol Lock: prevent conflicting positions ---
@@ -806,6 +811,16 @@ def scan():
     _write_dashboard_data(active, all_closed, stats, scan_results=scan_results)
     _send_status(active, all_closed, stats)
 
+    # Check DSR validation status
+    _dsr_validated = False
+    try:
+        _vr_path = os.path.join(os.path.dirname(__file__), "models", "validation_report.json")
+        if os.path.exists(_vr_path):
+            with open(_vr_path) as _vf:
+                _dsr_validated = bool(json.load(_vf).get("passed", False))
+    except Exception:
+        pass
+
     # Write scan summary for debugging
     scan_summary = {
         "timestamp": now.isoformat(),
@@ -818,6 +833,7 @@ def scan():
         "win_rate": stats.get("win_rate", 0),
         "sharpe": stats.get("sharpe", 0),
         "drawdown": round(dd, 4),
+        "dsr_validated": _dsr_validated,
     }
     with open(os.path.join(DATA_DIR, "scan_summary.json"), "w") as f:
         json.dump(scan_summary, f, indent=2)

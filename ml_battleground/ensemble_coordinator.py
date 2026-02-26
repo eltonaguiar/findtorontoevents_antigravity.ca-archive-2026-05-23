@@ -722,6 +722,20 @@ def scan():
     save_picks(active, newly_closed, DATA_DIR)
     _write_dashboard_data(active, all_closed, stats, regime, regime_confidence, agreements)
 
+    # Check DSR validation status across sub-systems
+    _dsr_validated_any = False
+    try:
+        base = os.path.dirname(os.path.abspath(__file__))
+        for _sys in ["system_a_filter", "system_b_regime", "system_c_deeplearn"]:
+            _vr_path = os.path.join(base, _sys, "models", "validation_report.json")
+            if os.path.exists(_vr_path):
+                with open(_vr_path) as _vf:
+                    if json.load(_vf).get("passed", False):
+                        _dsr_validated_any = True
+                        break
+    except Exception:
+        pass
+
     # Write scan summary
     scan_summary = {
         "timestamp": now.isoformat(),
@@ -742,6 +756,7 @@ def scan():
         "win_rate": stats.get("win_rate", 0),
         "sharpe": stats.get("sharpe", 0),
         "drawdown": round(dd, 4),
+        "dsr_validated": _dsr_validated_any,
     }
     with open(os.path.join(DATA_DIR, "scan_summary.json"), "w") as f:
         json.dump(scan_summary, f, indent=2)

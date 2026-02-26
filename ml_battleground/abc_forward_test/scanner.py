@@ -759,11 +759,26 @@ def write_consolidated(a: dict, b: dict, c: dict):
 
 def write_scan_summary(a_new: int, b_new: int, c_new: int, duration_s: float):
     """Write scan metadata."""
+    # Check DSR validation across sub-systems
+    _dsr_validated = False
+    try:
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for _sys in ["system_a_filter", "system_b_regime", "system_c_deeplearn"]:
+            _vr_path = os.path.join(base, _sys, "models", "validation_report.json")
+            if os.path.exists(_vr_path):
+                with open(_vr_path) as _vf:
+                    if json.load(_vf).get("passed", False):
+                        _dsr_validated = True
+                        break
+    except Exception:
+        pass
+
     summary = {
         "last_scan": datetime.now(timezone.utc).isoformat(),
         "duration_seconds": round(duration_s, 1),
         "new_picks": {"A": a_new, "B": b_new, "C": c_new},
         "version": "1.0.0",
+        "dsr_validated": _dsr_validated,
     }
     with open(os.path.join(DATA_DIR, "scan_summary.json"), "w") as f:
         json.dump(summary, f, indent=2, default=str)

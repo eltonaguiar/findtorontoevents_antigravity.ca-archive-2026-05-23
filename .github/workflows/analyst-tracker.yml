@@ -1,0 +1,96 @@
+name: Analyst Tracker — Top 20 Crypto Analysts
+
+on:
+  schedule:
+    # Scrape every 4 hours
+    - cron: '15 */4 * * *'
+    # Validate prices every 15 minutes
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'scrape, validate, seed, or both'
+        required: false
+        default: 'both'
+
+jobs:
+  # ── Scrape job: runs every 4 hours ──────────────────────
+  scrape-analysts:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.schedule == '15 */4 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r social_prediction_tracker/requirements.txt
+
+      - name: Install Crawl4AI browser
+        run: |
+          python -m crawl4ai.install || true
+        continue-on-error: true
+
+      - name: Seed analysts
+        if: github.event.inputs.mode == 'seed'
+        run: cd social_prediction_tracker && python run_analyst_scraper.py --seed-only
+
+      - name: Run analyst scraper + validation
+        if: github.event.inputs.mode != 'seed'
+        run: cd social_prediction_tracker && python run_analyst_scraper.py --validate
+
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add social_prediction_tracker/data/ || true
+          git diff --staged --quiet || git commit -m "Analyst tracker update $(date -u '+%Y-%m-%d %H:%M UTC')"
+          git pull --rebase origin main || true
+          git push || true
+
+  # ── Validate job: runs every 15 minutes ─────────────────
+  validate-prices:
+    if: >-
+      github.event.schedule == '*/15 * * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r social_prediction_tracker/requirements.txt
+
+      - name: Run price validation
+        run: cd social_prediction_tracker && python validation/price_validator.py
+
+      - name: Export analyst JSON
+        run: |
+          cd social_prediction_tracker && python -c "
+          from db import get_db, export_analyst_json, export_leaderboard_json
+          from pathlib import Path
+          conn = get_db()
+          export_analyst_json(conn, Path('data/analyst_leaderboard.json'), Path('data/analyst_active_calls.json'))
+          export_leaderboard_json(conn, Path('data/leaderboard.json'))
+          conn.close()
+          print('JSON exports updated')
+          "
+
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add social_prediction_tracker/data/ || true
+          git diff --staged --quiet || git commit -m "Analyst validation $(date -u '+%Y-%m-%d %H:%M UTC')"
+          git pull --rebase origin main || true
+          git push || true
