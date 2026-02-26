@@ -21,8 +21,10 @@ SYMBOLS = [
 
 # ── Timeframe & history ──
 TIMEFRAME = "1h"
+DAILY_TIMEFRAME = "1d"       # Multi-timeframe: daily for trend filter
 HIST_DAYS = 365 * 2          # 2 years for training
 SCAN_BARS = 300              # Bars to fetch for live scanning (≈12.5 days)
+DAILY_SCAN_BARS = 60         # Daily bars for trend filter (≈2 months)
 ATR_PERIOD = 14
 
 # ── Risk parameters ──
@@ -30,7 +32,8 @@ CAPITAL = 10_000
 RISK_PER_TRADE = 0.02        # 2% base per trade (dynamically adjusted by vol_targeted_risk())
 MIN_CONFIDENCE = 0.55        # ensemble prob floor
 MIN_EDGE_MULT = 2.0          # prob must exceed 2× total cost
-RSI_OB_LONG_BLOCK = 70       # Block new LONGs when RSI-14 >= this (overbought)
+RSI_OB_LONG_BLOCK = 80       # Block new LONGs when RSI-14 >= this (crypto-tuned: 80 not 70)
+RSI_OS_SHORT_BLOCK = 20      # Block new SHORTs when RSI-14 <= this (oversold)
 MAX_CONCURRENT_PICKS = 10
 TOP_K = 5                    # top-gainer bucket size
 
@@ -40,16 +43,35 @@ VOL_RISK_FLOOR = 0.005          # minimum risk per trade (0.5%)
 VOL_RISK_CAP = 0.04             # maximum risk per trade (4%)
 KELLY_FRACTION = 0.5            # half-Kelly for safety
 
-# ── TP/SL multipliers (ATR-based) ──
-TP_ATR_MULT = 2.0            # Take Profit = entry ± 2×ATR (was 3×ATR — tighter for faster hits)
-SL_ATR_MULT = 1.5            # Stop Loss = entry ∓ 1.5×ATR (was 2×ATR — tighter R:R=1.33)
+# ── TP/SL multipliers (ATR-based, tiered exit) ──
+TP1_ATR_MULT = 1.5           # TP1 = entry ± 1.5×ATR → close 50% (was single 2×ATR)
+TP2_ATR_MULT = 3.0           # TP2 = entry ± 3.0×ATR → close 25%, rest = runner
+TP1_CLOSE_PCT = 0.50         # Close 50% at TP1
+TP2_CLOSE_PCT = 0.25         # Close 25% at TP2 (remaining 25% = runner)
+SL_ATR_MULT = 1.5            # Stop Loss = entry ∓ 1.5×ATR
+# Legacy alias for backward compat (used in ATR-edge guard)
+TP_ATR_MULT = TP1_ATR_MULT
 
 # ── Trailing stop ──
 TRAILING_TRIGGER_ATR = 1.0   # After +1×ATR move, lock breakeven
 TRAILING_BUFFER_ATR = 0.1    # Buffer above breakeven (10% of ATR)
+RUNNER_TRAIL_ATR = 1.5       # Runner trailing stop: 1.5×ATR from peak price
 
 # ── Time-based exit ──
 MAX_HOLD_HOURS = 24          # Close at market after 24h if no TP/SL hit
+
+# ── Multi-timeframe trend filter (KIMI research: +142% Sharpe) ──
+DAILY_MA_PERIOD = 50         # Daily 50-period moving average for trend direction
+MTF_REQUIRE_TREND = True     # Require daily trend alignment for new entries
+
+# ── Session-aware execution ──
+# US+EU overlap: 14:00-20:00 UTC = deepest liquidity, tightest spreads
+# Asian low-liq: 22:00-06:00 UTC = require extra confirmation
+SESSION_LOW_LIQ_HOURS = list(range(22, 24)) + list(range(0, 6))  # UTC hours
+SESSION_LOW_LIQ_CONF_BOOST = 0.03  # Require +3% higher confidence in low-liq
+
+# ── Volume confirmation ──
+MIN_VOL_RATIO = 1.0          # Minimum volume ratio (vs 24-bar average) for entry
 
 # ── Cost model (round-trip) ──
 ROUND_TRIP_FEE = 0.002       # 0.20% maker-only
@@ -104,5 +126,5 @@ FEATURE_COLS = [
 DISCORD_WEBHOOK = os.environ.get("DISCORD_WEBHOOK_URL", "")
 
 # ── Version ──
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 SYSTEM_NAME = "Mercury2"

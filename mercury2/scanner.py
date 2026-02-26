@@ -12,10 +12,12 @@ import logging, json, sys, time, numpy as np, pandas as pd
 from datetime import datetime, timezone
 
 from .config import (
-    SYMBOLS, TIMEFRAME, SCAN_BARS, FEATURE_COLS,
-    MAX_CONCURRENT_PICKS, TOP_K, DATA_DIR, VERSION, SYSTEM_NAME,
+    SYMBOLS, TIMEFRAME, DAILY_TIMEFRAME, SCAN_BARS, DAILY_SCAN_BARS,
+    FEATURE_COLS, MAX_CONCURRENT_PICKS, TOP_K, DATA_DIR, VERSION, SYSTEM_NAME,
     DISCORD_WEBHOOK, round_trip_cost,
     TRAILING_TRIGGER_ATR, TRAILING_BUFFER_ATR, MAX_HOLD_HOURS,
+    TP1_ATR_MULT, TP2_ATR_MULT, TP1_CLOSE_PCT, TP2_CLOSE_PCT,
+    RUNNER_TRAIL_ATR,
 )
 from .data_fetcher import (
     fetch_ohlcv, fetch_funding_rate, fetch_fear_greed, fetch_btc_dominance,
@@ -54,12 +56,14 @@ def save_json(data, filename: str):
 
 def resolve_picks(active: list[dict], latest_prices: dict[str, float],
                   now: datetime) -> tuple[list[dict], list[dict], list[str]]:
-    """Check active picks against TP/SL, trailing stop, and time exit.
+    """Check active picks against tiered TP/SL, trailing stop, and time exit.
 
-    Features:
-        1. TP/SL hit detection
-        2. Trailing stop: after price moves +1×ATR, lock SL at breakeven + buffer
-        3. Time-based exit: close at market after MAX_HOLD_HOURS (24h)
+    Tiered exit structure (KIMI research):
+        - TP1 (1.5R): Close 50% of position
+        - TP2 (3.0R): Close 25% of position
+        - Runner (25%): Trail at 1.5×ATR from peak price
+        - SL: Close remaining position
+        - Time exit: Close after MAX_HOLD_HOURS (24h)
 
     Returns:
         (still_active, newly_closed, resolution_messages)
@@ -76,13 +80,27 @@ def resolve_picks(active: list[dict], latest_prices: dict[str, float],
             continue
 
         entry = pick["entry_price"]
-        tp = pick["take_profit"]
+        tp1 = pick["take_profit"]         # TP1 (1.5R)
+        tp2 = pick.get("take_profit_2")   # TP2 (3R) — may be None for legacy picks
         sl = pick["stop_loss"]
         atr = pick.get("atr", 0)
         direction = pick.get("direction", "LONG")
+        remaining = pick.get("remaining_size_pct", 1.0)
 
-        # ── Trailing stop: tighten SL after favorable move ──
-        if atr > 0:
+        # ── Track peak price for runner trailing stop ──
+        peak = pick.get("peak_price", entry)
+        if direction == "LONG":
+            if price > peak:
+                pick["peak_price"] = price
+                peak = price
+        else:
+            if price < peak:
+                pick["peak_price"] = price
+                peak = price
+
+        # ── Trailing stop logic ──
+        # Phase 1: Before TP1 — tighten SL to breakeven after +1×ATR move
+        if atr > 0 and remaining >= 0.99:
             trigger_dist = TRAILING_TRIGGER_ATR * atr
             buffer_dist = TRAILING_BUFFER_ATR * atr
             if direction == "LONG":
@@ -94,7 +112,7 @@ def resolve_picks(active: list[dict], latest_prices: dict[str, float],
                         pick["stop_loss"] = sl
                         pick["trailing_active"] = True
                         messages.append(f"  TRAIL: {sym} SL tightened {old_sl:.8g} -> {sl:.8g} (locked breakeven)")
-            else:  # SHORT
+            else:
                 if price <= entry - trigger_dist:
                     new_sl = entry - buffer_dist
                     if new_sl < sl:
@@ -104,14 +122,36 @@ def resolve_picks(active: list[dict], latest_prices: dict[str, float],
                         pick["trailing_active"] = True
                         messages.append(f"  TRAIL: {sym} SL tightened {old_sl:.8g} -> {sl:.8g} (locked breakeven)")
 
+        # Phase 2: Runner (after TP1+TP2) — trail at 1.5×ATR from peak
+        if atr > 0 and remaining < 0.50:
+            trail_dist = RUNNER_TRAIL_ATR * atr
+            if direction == "LONG":
+                runner_sl = peak - trail_dist
+                if runner_sl > sl:
+                    old_sl = sl
+                    sl = runner_sl
+                    pick["stop_loss"] = sl
+                    pick["runner_trailing"] = True
+                    messages.append(f"  RUNNER TRAIL: {sym} SL {old_sl:.8g} -> {sl:.8g} (1.5×ATR from peak {peak:.8g})")
+            else:
+                runner_sl = peak + trail_dist
+                if runner_sl < sl:
+                    old_sl = sl
+                    sl = runner_sl
+                    pick["stop_loss"] = sl
+                    pick["runner_trailing"] = True
+                    messages.append(f"  RUNNER TRAIL: {sym} SL {old_sl:.8g} -> {sl:.8g} (1.5×ATR from peak {peak:.8g})")
+
         # ── Compute P&L ──
         if direction == "LONG":
             pnl_pct = (price - entry) / entry * 100
-            hit_tp = price >= tp
+            hit_tp1 = price >= tp1
+            hit_tp2 = tp2 is not None and price >= tp2
             hit_sl = price <= sl
         else:
             pnl_pct = (entry - price) / entry * 100
-            hit_tp = price <= tp
+            hit_tp1 = price <= tp1
+            hit_tp2 = tp2 is not None and price <= tp2
             hit_sl = price >= sl
 
         pick["current_price"] = price
@@ -127,39 +167,50 @@ def resolve_picks(active: list[dict], latest_prices: dict[str, float],
             except (ValueError, TypeError):
                 pass
 
-        # ── Resolution ──
-        if hit_tp:
-            pick["status"] = "WIN"
-            pick["exit_price"] = tp
-            pick["exit_time"] = now.isoformat()
-            pick["realized_pnl_pct"] = round(abs(tp - entry) / entry * 100, 4)
-            pick["exit_reason"] = "Take Profit (TP) hit: price reached target"
-            pick["hours_held"] = round(hours_held, 1)
-            newly_closed.append(pick)
-            messages.append(f"  WIN: {sym} {direction} TP hit at {tp:.8g} (+{pick['realized_pnl_pct']:.2f}%) after {hours_held:.1f}h")
-        elif hit_sl:
-            trailing = " (trailing)" if pick.get("trailing_active") else ""
+        # ── Resolution (tiered exits) ──
+        closed_this_pick = False
+
+        # TP2 hit (3R) — close 25% more, leave 25% runner
+        if hit_tp2 and remaining > 0.30 and not pick.get("tp2_hit"):
+            pick["tp2_hit"] = True
+            pick["remaining_size_pct"] = remaining - TP2_CLOSE_PCT
+            tp2_pnl = abs(tp2 - entry) / entry * 100
+            messages.append(f"  TP2: {sym} {direction} hit 3R at {tp2:.8g} (+{tp2_pnl:.2f}%) — closed {TP2_CLOSE_PCT:.0%}, {pick['remaining_size_pct']:.0%} runner remains")
+
+        # TP1 hit (1.5R) — close 50%
+        if hit_tp1 and remaining > 0.60 and not pick.get("tp1_hit"):
+            pick["tp1_hit"] = True
+            pick["remaining_size_pct"] = remaining - TP1_CLOSE_PCT
+            tp1_pnl = abs(tp1 - entry) / entry * 100
+            messages.append(f"  TP1: {sym} {direction} hit 1.5R at {tp1:.8g} (+{tp1_pnl:.2f}%) — closed {TP1_CLOSE_PCT:.0%}, {pick['remaining_size_pct']:.0%} remains")
+
+        # SL hit — close everything remaining
+        if hit_sl:
+            trailing = " (trailing)" if pick.get("trailing_active") or pick.get("runner_trailing") else ""
             pick["status"] = "LOSS" if pnl_pct < 0 else "WIN"
             pick["exit_price"] = sl
             pick["exit_time"] = now.isoformat()
             pick["realized_pnl_pct"] = round(pnl_pct, 4)
-            pick["exit_reason"] = f"Stop Loss (SL){trailing} hit at {sl:.8g}"
+            pick["exit_reason"] = f"Stop Loss{trailing} at {sl:.8g} (remaining {remaining:.0%})"
             pick["hours_held"] = round(hours_held, 1)
             newly_closed.append(pick)
             result_tag = "WIN" if pnl_pct >= 0 else "LOSS"
             messages.append(f"  {result_tag}: {sym} {direction} SL{trailing} at {sl:.8g} ({pnl_pct:+.2f}%) after {hours_held:.1f}h")
+            closed_this_pick = True
+        # Time exit — close everything remaining
         elif hours_held >= MAX_HOLD_HOURS:
-            # Time-based exit: close at market price
             pick["status"] = "WIN" if pnl_pct > 0 else "LOSS"
             pick["exit_price"] = price
             pick["exit_time"] = now.isoformat()
             pick["realized_pnl_pct"] = round(pnl_pct, 4)
-            pick["exit_reason"] = f"Time exit: held {hours_held:.1f}h > {MAX_HOLD_HOURS}h max"
+            pick["exit_reason"] = f"Time exit: held {hours_held:.1f}h > {MAX_HOLD_HOURS}h max (remaining {remaining:.0%})"
             pick["hours_held"] = round(hours_held, 1)
             newly_closed.append(pick)
             result_tag = "WIN" if pnl_pct > 0 else "LOSS"
             messages.append(f"  {result_tag}: {sym} {direction} TIME EXIT at {price:.8g} ({pnl_pct:+.2f}%) after {hours_held:.1f}h")
-        else:
+            closed_this_pick = True
+
+        if not closed_this_pick:
             still_active.append(pick)
 
     return still_active, newly_closed, messages
@@ -189,9 +240,24 @@ def run_scan():
     btc_dom = fetch_btc_dominance()
     log.info(f"  F&G={fng}, BTC dominance={btc_dom:.1f}%")
 
-    # ── 4. Fetch data for all symbols ──
+    # ── 4. Fetch data for all symbols (hourly + daily for MTF) ──
     latest_prices = {}
     symbol_data = {}
+    daily_data = {}
+
+    # Fetch daily candles first (for multi-timeframe trend filter)
+    log.info("  Fetching daily candles for MTF trend filter...")
+    for sym in SYMBOLS:
+        try:
+            ddf = fetch_ohlcv(sym, DAILY_TIMEFRAME, limit=DAILY_SCAN_BARS)
+            if not ddf.empty and len(ddf) >= 50:
+                daily_data[sym] = ddf
+        except Exception as e:
+            log.debug(f"  {sym}: daily fetch failed: {e}")
+        time.sleep(0.03)
+    log.info(f"  Daily data for {len(daily_data)}/{len(SYMBOLS)} symbols")
+
+    # Fetch hourly candles + features
     for sym in SYMBOLS:
         df = fetch_ohlcv(sym, TIMEFRAME, limit=SCAN_BARS)
         if df.empty or len(df) < 200:
@@ -210,7 +276,7 @@ def run_scan():
         df.loc[mask, "funding_z"] = (df.loc[mask, "funding"] - roll_mean[mask]) / roll_std[mask]
         df["funding_std_30d"] = df["funding"].rolling(min(720, len(df))).std().fillna(0)
 
-        df = add_features(df, fng=fng, btc_dom=btc_dom)
+        df = add_features(df, fng=fng, btc_dom=btc_dom, daily_df=daily_data.get(sym))
         df["symbol"] = sym
         df["pair_id"] = SYMBOLS.index(sym)
 
@@ -251,7 +317,7 @@ def run_scan():
             f"above_200={row.get('above_200', 0)} funding_z={row.get('funding_z', 0):.2f}"
         )
 
-        # Run through risk engine
+        # Run through risk engine (v1.3.0: MTF + volume + session guards)
         trade = evaluate_signal(
             symbol=sym,
             price=float(row["close"]),
@@ -263,6 +329,9 @@ def run_scan():
             fng=fng,
             funding_z=float(row.get("funding_z", 0)),
             strategy="ensemble",
+            daily_trend_up=int(row.get("daily_trend_up", -1)),
+            daily_macd_hist=float(row.get("daily_macd_hist", 0)),
+            vol_ratio=float(row.get("vol_ratio", 1.0)) if pd.notna(row.get("vol_ratio")) else 1.0,
         )
 
         if trade:

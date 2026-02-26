@@ -36,13 +36,15 @@ def compute_bb_width(prices: pd.Series, period: int = 20) -> pd.Series:
 
 
 def add_features(df: pd.DataFrame, fng: int | None = None,
-                 btc_dom: float | None = None) -> pd.DataFrame:
-    """Add all 12 causal features to a single-symbol DataFrame.
+                 btc_dom: float | None = None,
+                 daily_df: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Add all causal features to a single-symbol DataFrame.
 
     Args:
         df: OHLCV DataFrame (must have open/high/low/close/volume columns)
         fng: Fear & Greed value (fetched once, reused for all symbols)
         btc_dom: BTC dominance (fetched once, reused)
+        daily_df: Optional daily OHLCV for multi-timeframe trend filter
 
     Returns:
         df with feature columns added, NaN rows dropped.
@@ -90,6 +92,26 @@ def add_features(df: pd.DataFrame, fng: int | None = None,
         df["close_ffd"] = frac_diff_ffd(df["close"], d=0.4)
     except Exception:
         pass  # graceful fallback — feature simply absent
+
+    # ── Multi-timeframe features (daily trend filter) ──
+    # KIMI research: adding daily 50-MA trend filter improves Sharpe 0.33→0.80 (+142%)
+    if daily_df is not None and len(daily_df) >= 50:
+        from .config import DAILY_MA_PERIOD
+        d_close = daily_df["close"].astype(float)
+        d_ma50 = d_close.rolling(DAILY_MA_PERIOD).mean()
+        d_macd = compute_macd(d_close)
+        d_macd_signal = d_macd.ewm(span=9, adjust=False).mean()
+        d_macd_hist = d_macd - d_macd_signal
+
+        # Latest daily values — broadcast to all hourly rows
+        df["daily_ma50"] = float(d_ma50.iloc[-1]) if pd.notna(d_ma50.iloc[-1]) else 0.0
+        df["daily_macd_hist"] = float(d_macd_hist.iloc[-1]) if pd.notna(d_macd_hist.iloc[-1]) else 0.0
+        latest_daily_close = float(d_close.iloc[-1])
+        df["daily_trend_up"] = int(latest_daily_close > df["daily_ma50"].iloc[-1]) if df["daily_ma50"].iloc[-1] > 0 else 0
+    else:
+        df["daily_ma50"] = 0.0
+        df["daily_macd_hist"] = 0.0
+        df["daily_trend_up"] = 0
 
     return df
 
