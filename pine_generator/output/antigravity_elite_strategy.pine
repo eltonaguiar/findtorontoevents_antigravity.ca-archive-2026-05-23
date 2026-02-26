@@ -17,10 +17,11 @@ string i_htfTrend = input.string("None", "HTF Trend Filter", options=["None","15
 
 string GP_RISK = "─── Risk Management ───"
 bool i_useTP = input.bool(true, "Enable TP/SL", group=GP_RISK)
-float i_tpMult = input.float(2.5, "TP ATR Multiplier", minval=0.5, maxval=10, step=0.5, group=GP_RISK)
-float i_slMult = input.float(1.0, "SL ATR Multiplier", minval=0.5, maxval=5, step=0.25, group=GP_RISK)
+float i_tpMult = input.float(3.0, "TP ATR Multiplier", minval=0.5, maxval=10, step=0.5, group=GP_RISK)
+float i_slMult = input.float(1.5, "SL ATR Multiplier", minval=0.5, maxval=5, step=0.25, group=GP_RISK)
 int i_atrLen = input.int(14, "ATR Length", minval=5, maxval=50, group=GP_RISK)
 int i_maxBars = input.int(50, "Max Bars in Trade", minval=10, maxval=200, group=GP_RISK)
+int i_cooldown = input.int(5, "Min Bars Between Trades", minval=0, maxval=50, group=GP_RISK, tooltip="Prevents rapid re-entry after exit. 0 = no cooldown.")
 float i_riskPct = input.float(1.0, "Risk % per Trade", minval=0.1, maxval=5.0, step=0.1, group=GP_RISK, tooltip="Vol-adjusted sizing: risks this % of equity per ATR-stop distance")
 bool i_useTrail = input.bool(true, "Enable Trailing Stop", group=GP_RISK)
 float i_trailMult = input.float(1.5, "Trail ATR Multiplier", minval=0.5, maxval=5.0, step=0.25, group=GP_RISK)
@@ -33,7 +34,7 @@ float i_atrSpikeMult = input.float(1.5, "ATR Spike Multiplier (vs 30-bar avg)", 
 int i_emaFast = input.int(9, "EMA Fast", minval=3, maxval=50, group=GP_PARAMS)
 int i_emaSlow = input.int(21, "EMA Slow", minval=10, maxval=100, group=GP_PARAMS)
 float i_bbSigma = input.float(2.6, "Multi-Sigma BB Width", minval=2.0, maxval=4.0, step=0.1, group=GP_PARAMS)
-float i_stFactor = input.float(3.0, "Supertrend Factor", minval=1.0, maxval=6.0, step=0.5, group=GP_PARAMS)
+float i_stFactor = input.float(2.0, "Supertrend Factor", minval=1.0, maxval=6.0, step=0.5, group=GP_PARAMS)
 int i_stLen = input.int(10, "Supertrend ATR Len", minval=5, maxval=30, group=GP_PARAMS)
 int i_adxLen = input.int(14, "ADX Length", minval=7, maxval=30, group=GP_PARAMS)
 int i_adxTrend = input.int(20, "ADX Trend Threshold", minval=15, maxval=40, group=GP_PARAMS, tooltip="ADX above this = strong trend (for EMA Stack)")
@@ -258,6 +259,12 @@ if activeStrat == "Multi-Sigma Reversal"
 if activeStrat == "Elite Consensus"
     goLong := consensusLong and htfBullish
     goShort := consensusShort and htfBearish
+
+// ── Cooldown: prevent rapid re-entry after exit ──
+int barsSinceFlat = ta.barssince(strategy.position_size == 0 and strategy.position_size[1] != 0)
+bool cooldownOK = na(barsSinceFlat) or barsSinceFlat >= i_cooldown
+goLong := goLong and cooldownOK
+goShort := goShort and cooldownOK
 
 // ═══════════════════════════════════════════════════════════════
 // VOLATILITY-ADJUSTED POSITION SIZING

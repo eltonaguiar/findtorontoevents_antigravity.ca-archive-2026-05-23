@@ -17,8 +17,8 @@ string i_htfTrend = input.string("None", "HTF Trend Filter", options=["None","15
 
 string GP_RISK = "─── Risk Management ───"
 bool i_useTP = input.bool(true, "Enable TP/SL Zones", group=GP_RISK)
-float i_tpMult = input.float(2.5, "TP ATR Multiplier", minval=0.5, maxval=10, step=0.5, group=GP_RISK)
-float i_slMult = input.float(1.0, "SL ATR Multiplier", minval=0.5, maxval=5, step=0.25, group=GP_RISK)
+float i_tpMult = input.float(3.0, "TP ATR Multiplier", minval=0.5, maxval=10, step=0.5, group=GP_RISK)
+float i_slMult = input.float(1.5, "SL ATR Multiplier", minval=0.5, maxval=5, step=0.25, group=GP_RISK)
 int i_atrLen = input.int(14, "ATR Length", minval=5, maxval=50, group=GP_RISK)
 
 string GP_PARAMS = "─── Strategy Parameters ───"
@@ -29,7 +29,7 @@ float i_atrSpikeMult = input.float(1.5, "ATR Spike Multiplier (vs 30-bar avg)", 
 int i_emaFast = input.int(9, "EMA Fast", minval=3, maxval=50, group=GP_PARAMS)
 int i_emaSlow = input.int(21, "EMA Slow", minval=10, maxval=100, group=GP_PARAMS)
 float i_bbSigma = input.float(2.6, "Multi-Sigma BB Width", minval=2.0, maxval=4.0, step=0.1, group=GP_PARAMS)
-float i_stFactor = input.float(3.0, "Supertrend Factor", minval=1.0, maxval=6.0, step=0.5, group=GP_PARAMS)
+float i_stFactor = input.float(2.0, "Supertrend Factor", minval=1.0, maxval=6.0, step=0.5, group=GP_PARAMS)
 int i_stLen = input.int(10, "Supertrend ATR Len", minval=5, maxval=30, group=GP_PARAMS)
 int i_adxLen = input.int(14, "ADX Length", minval=7, maxval=30, group=GP_PARAMS)
 int i_adxTrend = input.int(20, "ADX Trend Threshold", minval=15, maxval=40, group=GP_PARAMS, tooltip="ADX above this = strong trend (for EMA Stack)")
