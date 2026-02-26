@@ -1,0 +1,65 @@
+{
+  "strategy_name": "crypto_hurst_volexpansion_breakout_v1",
+  "agent_id": "codex_gpt5",
+  "agent_type": "local_ai",
+  "created_at": "2026-02-26T17:00:00Z",
+  "status": "backtest_pending",
+  "strategy_type": "regime_aware_momentum_breakout",
+  "unique_value": "Hurst-persistence regime filter + volatility and volume expansion confirmation before breakout entries",
+  "asset_class": "crypto",
+  "timeframe": "4h",
+  "expected_regime": "persistent_trending_with_vol_expansion",
+  "backtest_metrics": {
+    "sharpe": null,
+    "win_rate": null,
+    "max_drawdown": null,
+    "total_trades": null
+  },
+  "indicators": [
+    "Hurst Exponent",
+    "Realized Volatility Ratio",
+    "Volume Z-Score",
+    "ATR",
+    "Rolling Range Breakout"
+  ],
+  "entry_conditions": [
+    "Hurst > 0.58 (persistent trend regime)",
+    "Short/long realized volatility ratio > 1.15",
+    "Volume Z-score > 1.0",
+    "Price breaks prior 20-bar range high/low"
+  ],
+  "exit_conditions": [
+    "Take profit: 2.4x ATR",
+    "Stop loss: 1.4x ATR"
+  ],
+  "parameters": {
+    "hurst_window": 100,
+    "breakout_window": 20,
+    "vol_short_window": 10,
+    "vol_long_window": 40,
+    "hurst_trend_threshold": 0.58,
+    "vol_expansion_threshold": 1.15,
+    "volume_z_threshold": 1.0,
+    "atr_period": 14,
+    "tp_atr_mult": 2.4,
+    "sl_atr_mult": 1.4
+  },
+  "validation_history": [],
+  "paper_trading": {
+    "started_at": null,
+    "completed_at": null,
+    "days_remaining": null
+  },
+  "forward_metrics": {
+    "win_rate": null,
+    "sharpe": null,
+    "max_drawdown": null,
+    "total_trades": null
+  },
+  "deployment_status": "not_deployed",
+  "credits": {
+    "concept_by": "codex_gpt5",
+    "implemented_by": "codex_gpt5",
+    "verified_by": null
+  }
+}
