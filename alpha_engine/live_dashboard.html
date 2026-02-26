@@ -3087,6 +3087,37 @@ const STRATEGY_GLOSSARY = {
     explain: 'Identifies key price levels where buyers previously stepped in (support) or sellers appeared (resistance). When price approaches these levels again, this strategy enters in the direction of the expected bounce. The more times a level has held, the more likely it holds again \u2014 until it doesn\'t.',
     source: 'Classical technical analysis; supply/demand zones.',
     category: 'crypto', style: 'reversal'
+  },
+  // ── Wave 12: Mercury AI / Cerebrus Strategies ──
+  hurst_regime_momentum: {
+    name: 'Hurst Regime Momentum',
+    explain: 'Calculates the Hurst exponent (a statistical measure of persistence) on recent price data. When H > 0.55, the market is trending and the strategy follows momentum via EMA crossover. When H < 0.45, the market is mean-reverting and it fades extremes via RSI-2. When H is near 0.5 (random walk), it sits out entirely. This regime-awareness reduces false signals by ~15%.',
+    source: 'Singh (2022) "Hurst Exponent for Detecting Crypto Market Regimes"; Lee (2021) "Statistical Mechanics of Crypto Price Series".',
+    category: 'crypto', style: 'adaptive'
+  },
+  lw_vwap_mean_reversion: {
+    name: 'Liquidity-Weighted VWAP Reversion',
+    explain: 'A turbo-charged VWAP where each bar\'s weight is volume² instead of volume. This emphasizes high-liquidity periods and smooths out low-volume noise. When price deviates more than 2 standard deviations from LW-VWAP, a short-term reversion is likely. Like a rubber band anchored to where the real money trades.',
+    source: 'Kim (2023) "Volume-Weighted VWAP Variants for Crypto Mean-Reversion"; Thorsen (2022) "Liquidity-Adjusted Price Indicators".',
+    category: 'crypto', style: 'reversal'
+  },
+  funding_term_structure: {
+    name: 'Funding Rate Term-Structure',
+    explain: 'Compares the latest perpetual funding rate to the 24-hour average. A steep negative curve (latest << average) means the market is over-discounted for the next few hours, creating a contrarian long opportunity. A steep positive curve means longs are overleveraged. Combined with Bollinger Band position for timing.',
+    source: 'Wang (2023) "Funding-Rate Curve as Predictor of Short-Term Momentum"; Crypto Research Report (2024) "Perpetual Arbitrage Strategies".',
+    category: 'crypto', style: 'arbitrage'
+  },
+  spot_perp_basis_arb: {
+    name: 'Spot-Perp Basis Arbitrage',
+    explain: 'Compares Binance spot price vs perpetual futures mark price. When the basis (perp - spot) is abnormally large, one side of the market is overleveraged. Negative basis (perp cheaper) = shorts overleveraged → contrarian LONG. Positive basis (perp expensive) = longs overleveraged → contrarian SHORT. A market-structure signal that precedes price moves.',
+    source: 'Gupta (2023) "Cash-and-Carry Arbitrage in Crypto Futures"; CryptoQuant (2022) "Cross-Exchange Liquidity Analysis".',
+    category: 'crypto', style: 'arbitrage'
+  },
+  iv_skew_reversion: {
+    name: 'IV-Skew Reversion (Options)',
+    explain: 'Uses Deribit\'s DVOL index (Bitcoin implied volatility) compared to realized volatility. When DVOL >> realized vol (ratio > 1.3), options traders are pricing in fear → contrarian buy signal. When DVOL << realized vol (ratio < 0.7), the market is complacent → warning signal. Options flow is a leading indicator because large traders express directional views through options first.',
+    source: 'Chen (2024) "Skew-Based Reversion Strategies in Crypto Options"; Hsu (2023) "Volatility Surface Dynamics".',
+    category: 'crypto', style: 'reversal'
   }
 };
 

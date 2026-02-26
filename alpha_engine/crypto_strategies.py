@@ -3451,3 +3451,12 @@ try:
     CRYPTO_STRATEGIES.update(EXPERIMENTAL_STRATEGIES)
 except ImportError:
     pass
+
+# Merge Mercury AI strategies — Wave 12 (Hurst Regime Momentum, LW-VWAP Mean Reversion,
+# Funding Term-Structure, Spot-Perp Basis Arb, IV-Skew Reversion)
+# Sourced from Mercury AI + Cerebrus AI research feedback (Feb 26 2026).
+try:
+    from mercury_ai_strategies import MERCURY_AI_STRATEGIES
+    CRYPTO_STRATEGIES.update(MERCURY_AI_STRATEGIES)
+except ImportError:
+    pass

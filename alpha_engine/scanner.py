@@ -367,6 +367,15 @@ STRATEGY_REGIME_MAP: dict[str, list[str]] = {
     "gap_reversal_tech_stocks":      ["ranging", "transitional"],
     "community_orb_equity":          ["trending"],
     "community_penny_volume_surge":  ["trending"],
+
+    # =====================================================================
+    # MERCURY AI STRATEGIES — Wave 12 (5)
+    # =====================================================================
+    "hurst_regime_momentum":    ["trending", "ranging"],  # self-selecting by regime
+    "lw_vwap_mean_reversion":   ["ranging", "transitional"],
+    "funding_term_structure":   ["trending", "ranging", "transitional"],
+    "spot_perp_basis_arb":      ["trending", "ranging", "transitional"],
+    "iv_skew_reversion":        ["ranging", "transitional"],
 }
 
 # Default for strategies not explicitly mapped: universal (all regimes)
