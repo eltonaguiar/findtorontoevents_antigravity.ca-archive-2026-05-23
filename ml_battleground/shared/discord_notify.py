@@ -121,6 +121,26 @@ def send_system_status(
             f"{gate_line}"
         )
 
+    # Direction breakdown from closed picks
+    long_closed = [p for p in closed_picks if p.get("signal_type") == "BUY"]
+    short_closed = [p for p in closed_picks if p.get("signal_type") == "SELL"]
+    long_wins = sum(1 for p in long_closed if p.get("exit_reason") in ("tp", "trailing_tp") or p.get("net_pnl_pct", 0) > 0)
+    short_wins = sum(1 for p in short_closed if p.get("exit_reason") in ("tp", "trailing_tp") or p.get("net_pnl_pct", 0) > 0)
+    if long_closed or short_closed:
+        dir_lines = []
+        if long_closed:
+            l_wr = long_wins / len(long_closed) * 100
+            l_pnl = sum(p.get("net_pnl_pct", 0) for p in long_closed)
+            dir_lines.append(f"LONG:  {l_wr:.0f}% WR ({long_wins}/{len(long_closed)})  {l_pnl:+.1f}%")
+        if short_closed:
+            s_wr = short_wins / len(short_closed) * 100
+            s_pnl = sum(p.get("net_pnl_pct", 0) for p in short_closed)
+            dir_lines.append(f"SHORT: {s_wr:.0f}% WR ({short_wins}/{len(short_closed)})  {s_pnl:+.1f}%")
+        long_active = sum(1 for p in active_picks if p.get("signal_type") == "BUY")
+        short_active = sum(1 for p in active_picks if p.get("signal_type") == "SELL")
+        dir_lines.append(f"Active: {long_active} LONG / {short_active} SHORT")
+        perf_text += f"\n**Direction Breakdown:**\n```\n" + "\n".join(dir_lines) + "\n```"
+
     # Build active picks text
     if active_picks:
         picks_lines = []
@@ -223,19 +243,21 @@ def send_arena_comparison(
 
     # Build comparison table
     lines = ["```"]
-    lines.append(f"{'System':<16} {'Trades':>6} {'WR':>7} {'Sharpe':>7} {'DD':>7} {'PnL':>8} {'Status':>8}")
+    lines.append(f"{'System':<16} {'Trades':>6} {'WR':>7} {'Sharpe':>7} {'DD':>7} {'PnL':>8} {'L/S':>5}")
     lines.append("-" * 62)
 
     winner = None
     best_sharpe = -999
 
     for sys in systems:
-        status = "\u2705 WIN" if sys.get("proven") else "..."
+        long_c = sys.get("long_closed", 0)
+        short_c = sys.get("short_closed", 0)
+        ls_str = f"{long_c}L/{short_c}S" if (long_c or short_c) else "..."
         lines.append(
             f"{sys['label']:<16} {sys['trades']:>6} "
             f"{sys['wr']:>6.1%} {sys['sharpe']:>7.2f} "
             f"{sys['max_dd']:>6.1%} {sys['total_pnl']:>+7.2f}% "
-            f"{status:>8}"
+            f"{ls_str:>5}"
         )
         if sys.get("proven") and sys["sharpe"] > best_sharpe:
             best_sharpe = sys["sharpe"]

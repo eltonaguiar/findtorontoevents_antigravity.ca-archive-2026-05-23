@@ -607,11 +607,32 @@ def send_consensus_alert(
     if "STRONG" in strongest_tier:
         header_color = COLOR_GOLD
 
+    # Direction performance from source system picks if available
+    dir_stats = ""
+    try:
+        agg_path = REPO_ROOT / "data" / "aggregated_picks.json"
+        if agg_path.exists():
+            agg_raw = json.loads(agg_path.read_text())
+            all_picks_list = agg_raw.get("all_picks", []) if isinstance(agg_raw, dict) else []
+            closed_l = [p for p in all_picks_list if p.get("direction") == "LONG" and p.get("status") in ("tp_hit", "sl_hit", "closed")]
+            closed_s = [p for p in all_picks_list if p.get("direction") == "SHORT" and p.get("status") in ("tp_hit", "sl_hit", "closed")]
+            if closed_l or closed_s:
+                parts = []
+                if closed_l:
+                    lw = sum(1 for p in closed_l if p.get("status") == "tp_hit" or p.get("pnl_pct", 0) > 0)
+                    parts.append(f"LONG {lw}/{len(closed_l)} ({lw/len(closed_l)*100:.0f}%)")
+                if closed_s:
+                    sw = sum(1 for p in closed_s if p.get("status") == "tp_hit" or p.get("pnl_pct", 0) > 0)
+                    parts.append(f"SHORT {sw}/{len(closed_s)} ({sw/len(closed_s)*100:.0f}%)")
+                dir_stats = f"\n\U0001f4ca Direction WR: {' | '.join(parts)}"
+    except Exception:
+        pass
+
     header_desc = (
         f"**{timestamp_est}**\n"
         f"{health_emoji} {_regime_context(fng)}\n"
         f"\U0001f4ca **{len(picks)} consensus picks:** "
-        f"{total_long} LONG, {total_short} SHORT\n"
+        f"{total_long} LONG, {total_short} SHORT{dir_stats}\n"
         f"\U0001f517 [Live Monitor]({MONITOR_URL}) | [Updates]({UPDATES_URL})"
     )
 

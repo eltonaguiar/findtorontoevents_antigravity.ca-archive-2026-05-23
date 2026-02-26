@@ -464,6 +464,7 @@ def run_scan():
             new_picks=new_picks,
             newly_closed=newly_closed,
             top_gainers=top_gainers,
+            closed_picks=closed,
         )
         # Individual pick alerts
         for p in new_picks:

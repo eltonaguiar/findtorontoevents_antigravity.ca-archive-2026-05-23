@@ -71,6 +71,7 @@ def send_status(
     new_picks: List[Dict],
     newly_closed: List[Dict],
     top_gainers: Optional[List[Dict]] = None,
+    closed_picks: Optional[List[Dict]] = None,
 ) -> None:
     """Send system status embed every scan cycle."""
     wins = round(closed_count * win_rate / 100) if closed_count else 0
@@ -93,14 +94,35 @@ def send_status(
             parts.append(f"{len(newly_closed)} closed")
         title += f" — {', '.join(parts)}"
 
+    # Direction breakdown from closed picks
+    long_closed = [p for p in (closed_picks or []) if p.get("direction") == "LONG"]
+    short_closed = [p for p in (closed_picks or []) if p.get("direction") == "SHORT"]
+    long_wins = sum(1 for p in long_closed if p.get("status") == "WIN" or p.get("realized_pnl_pct", 0) > 0)
+    short_wins = sum(1 for p in short_closed if p.get("status") == "WIN" or p.get("realized_pnl_pct", 0) > 0)
+    long_wr = (long_wins / len(long_closed) * 100) if long_closed else 0
+    short_wr = (short_wins / len(short_closed) * 100) if short_closed else 0
+    long_pnl = sum(p.get("realized_pnl_pct", 0) for p in long_closed)
+    short_pnl = sum(p.get("realized_pnl_pct", 0) for p in short_closed)
+    long_active = sum(1 for p in active_picks if p.get("direction") == "LONG")
+    short_active = sum(1 for p in active_picks if p.get("direction") == "SHORT")
+
     fields = [
-        {"name": "Active Picks", "value": str(len(active_picks)), "inline": True},
+        {"name": "Active Picks", "value": f"{len(active_picks)} ({long_active}L / {short_active}S)", "inline": True},
         {"name": "Closed", "value": f"{wins}W / {closed_count - wins}L ({closed_count} total)", "inline": True},
         {"name": "Win Rate", "value": f"**{win_rate:.1f}%**", "inline": True},
         {"name": "Total PnL", "value": f"**{total_pnl:+.2f}%**", "inline": True},
         {"name": "F&G", "value": _fng_label(fng), "inline": True},
         {"name": "BTC Dom", "value": f"{btc_dom:.1f}%", "inline": True},
     ]
+
+    # Direction stats (only if we have closed trades in both directions)
+    dir_parts = []
+    if long_closed:
+        dir_parts.append(f"LONG: {long_wr:.0f}% WR ({long_wins}/{len(long_closed)}) {long_pnl:+.1f}%")
+    if short_closed:
+        dir_parts.append(f"SHORT: {short_wr:.0f}% WR ({short_wins}/{len(short_closed)}) {short_pnl:+.1f}%")
+    if dir_parts:
+        fields.append({"name": "Direction Stats", "value": "\n".join(dir_parts), "inline": False})
 
     # Active picks detail
     if active_picks:
