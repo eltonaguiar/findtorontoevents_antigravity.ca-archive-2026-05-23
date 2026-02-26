@@ -76,6 +76,11 @@ jobs:
             mkdir -p site/battleground
             cp battleground/index.html site/battleground/
           fi
+          # Baby Strat data
+          if [ -f incubator/config/baby_strats_dashboard.json ]; then
+            mkdir -p site/incubator/config
+            cp incubator/config/baby_strats_dashboard.json site/incubator/config/
+          fi
 
       - name: Rewrite asset base path for GitHub Pages
         run: |
