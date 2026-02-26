@@ -212,11 +212,11 @@ ${sys.name}
 }
 
 async function loadBabyStrats() {
-// Try to load from JSON (relative path for GitHub Pages)
+// Try to load from JSON - try multiple paths
 const urls = [
-'./incubator/config/baby_strats_dashboard.json',
+'./data/baby_strats_dashboard.json',
 '../incubator/config/baby_strats_dashboard.json',
-'./baby_strats_data.json'
+'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/incubator/config/baby_strats_dashboard.json'
 ];
 
 let data = null;
