@@ -101,6 +101,8 @@ h1{font-size:1.8rem;color:#fff;margin-bottom:4px;text-align:center;background:li
 <span>Live</span>
 <span>•</span>
 <span id="last-updated">Updated: --</span>
+<span>•</span>
+<span id="next-update">Next update: --</span>
 </div>
 
 <!-- Alert Banner -->
@@ -191,8 +193,26 @@ let BABY_STRATS = [];
 document.addEventListener('DOMContentLoaded', () => {
 renderSystemsAE();
 loadBabyStrats();
-document.getElementById('last-updated').textContent = 'Updated: ' + new Date().toLocaleString();
+updateTimestamps();
 });
+
+function updateTimestamps() {
+const now = new Date();
+document.getElementById('last-updated').textContent = 'Updated: ' + now.toLocaleString('en-US', {timeZone: 'America/New_York'});
+
+// Next update is at the top of the next hour
+const nextUpdate = new Date(now);
+nextUpdate.setHours(nextUpdate.getHours() + 1, 0, 0, 0);
+
+const estTime = nextUpdate.toLocaleTimeString('en-US', {
+timeZone: 'America/New_York',
+hour: '2-digit',
+minute: '2-digit',
+hour12: true
+});
+
+document.getElementById('next-update').textContent = 'Next update: ' + estTime + ' EST';
+}
 
 function renderSystemsAE() {
 const tbody = document.getElementById('systems-tbody');
