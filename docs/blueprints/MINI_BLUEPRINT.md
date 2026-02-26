@@ -327,6 +327,15 @@ Guards 1-9 (existing) + Guard 10 (vol-of-vol) + Guard 11 (seasonality) + Guard 1
 ### Regime Router v2.0 — 4-Signal Architecture
 F&G index + EMA20/50 crossover + ADX(14) + **RSI-14** (new)
 
+### Round 9b — FC-PRO Integration Audit (Feb 27, 2026)
+Verified `!fc-pro` command picks up Round 9 features. Found and fixed 3 gaps:
+
+| Gap | Fix |
+|-----|-----|
+| RSI-14 not passed to `should_generate_signal()` — defaulted to `None`/50.0, missing momentum exhaustion detection | Now passes `regime.get("rsi_14")` |
+| No signal staleness guard — FC-PRO loads picks from JSON directly, bypassing aggregator | Added >45 min age discard in `collect_actionable_picks()` |
+| Non-crypto picks could leak through (forex/equity from Alpha Engine) | Added crypto-only filter (`_is_crypto_symbol()` gate) |
+
 *Full details: [BLUEPRINT_ANALYSIS_v3.md](../BLUEPRINT_ANALYSIS_v3.md) | [SIMPLE_BLUEPRINT](2026-02-25_0818EST_SIMPLE_BLUEPRINT.md)*
 
 ---

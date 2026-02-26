@@ -649,6 +649,29 @@
           </div>
         </div>
 
+    <!-- Feb 27, 2026 — Round 9b: FC-PRO Integration Audit -->
+        <div class="update-entry" style="--dot-color: #f59e0b;"
+          data-tags="fc-pro,discord,regime-router,staleness,crypto" data-category="trading" data-types="fix,improvement">
+          <div class="update-date">Feb 27, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-fix">Round 9b</span>
+            FC-PRO Integration Audit — 3 Gaps Fixed
+          </div>
+          <div class="update-body">
+            <h4>FC-PRO (<code>!fc-pro</code> Discord command) was missing Round 9 features</h4>
+            <p>FC-PRO loads picks directly from JSON files, bypassing the aggregator where new guards were added. Audit found 3 gaps:</p>
+            <table>
+              <tr><th>Gap</th><th>Fix</th></tr>
+              <tr><td><code>RSI-14 not passed</code> to regime router — defaulted to None (treated as 50)</td><td>Now passes <code>regime.get("rsi_14")</code> to <code>should_generate_signal()</code></td></tr>
+              <tr><td><code>No staleness guard</code> — stale signals could reach Discord</td><td>Added &gt;45 min age check in <code>collect_actionable_picks()</code></td></tr>
+              <tr><td><code>Non-crypto picks leaked</code> — forex/equity picks appeared in crypto channel</td><td>Added <code>_is_crypto_symbol()</code> filter (USDT/BTC/ETH suffixes only)</td></tr>
+            </table>
+
+            <h4>Files Changed</h4>
+            <p><code>cross_aggregation/fc_crypto_pro.py</code> · <code>docs/blueprints/MINI_BLUEPRINT.md</code></p>
+          </div>
+        </div>
+
     <!-- Feb 26, 2026 — Round 8: Google Studio (Gemini) Feedback -->
         <div class="update-entry" style="--dot-color: #ef4444;"
           data-tags="mercury,alpha,kimi,battleground,consensus,trail-to-breakeven,auto-retire" data-category="trading" data-types="improvement,feature">
