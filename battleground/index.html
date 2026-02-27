@@ -195,6 +195,31 @@ h1{font-size:1.8rem;color:#fff;margin-bottom:4px;text-align:center;background:li
 .directional-table,.graduated-table{font-size:.75rem}
 .directional-table th,.directional-table td,.graduated-table th,.graduated-table td{padding:8px}
 }
+
+/* Audit bar on cards */
+.audit-bar{display:flex;align-items:center;gap:10px;margin-top:8px;padding-top:8px;border-top:1px solid #1e1e3a;font-size:.72rem}
+.realized-label,.unrealized-label{color:#888}
+.audit-btn{margin-left:auto;padding:3px 10px;border-radius:6px;border:1px solid #3b82f644;background:#3b82f611;color:#3b82f6;font-size:.68rem;font-weight:600;cursor:pointer;text-transform:uppercase;letter-spacing:.5px}
+.audit-btn:hover{background:#3b82f633;border-color:#3b82f6}
+
+/* Trade Audit Modal */
+#trade-audit-modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;z-index:9999}
+.audit-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:20px}
+.audit-content{background:#12121e;border:1px solid #2a2a4a;border-radius:12px;max-width:900px;width:100%;max-height:85vh;overflow-y:auto;padding:24px}
+.audit-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.audit-header h3{font-size:1.1rem;color:#fff}
+.audit-close{background:none;border:none;color:#888;font-size:1.5rem;cursor:pointer;padding:4px 8px}
+.audit-close:hover{color:#fff}
+.audit-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.audit-stat{background:#1e1e3a;padding:12px;border-radius:8px;text-align:center}
+.audit-stat label{display:block;font-size:.7rem;color:#888;margin-bottom:4px;text-transform:uppercase}
+.audit-stat span{font-size:1.1rem;font-weight:700}
+.audit-section-title{font-size:.85rem;color:#bfc8ff;margin:16px 0 8px;padding-bottom:6px;border-bottom:1px solid #1e1e3a}
+.audit-table{width:100%;border-collapse:collapse;font-size:.78rem}
+.audit-table th{background:#1e1e3a;padding:8px 10px;text-align:left;color:#888;font-weight:600;font-size:.68rem;text-transform:uppercase;letter-spacing:.3px}
+.audit-table td{padding:8px 10px;border-bottom:1px solid #1e1e3a22}
+.audit-table tr:hover{background:#1e1e3a44}
+@media(max-width:768px){.audit-summary{grid-template-columns:repeat(2,1fr)}.audit-table{font-size:.7rem}.audit-table th,.audit-table td{padding:6px}}
 </style>
 </head>
 <body>
@@ -392,6 +417,7 @@ h1{font-size:1.8rem;color:#fff;margin-bottom:4px;text-align:center;background:li
 
 <script src="./app.js"></script>
 
+<div id="trade-audit-modal"></div>
 </body>
 </html>
 

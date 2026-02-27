@@ -91,6 +91,11 @@ function normalizeDaily(raw) {
 
 function mapStrategy(s) {
   const verification = s?.verification || {};
+  const dailyForward = normalizeDaily(s?.forward_daily_pnl);
+  const forwardPnlFromDaily = dailyForward.length
+    ? dailyForward.reduce((acc, d) => acc + (Number(d?.pnlPct || 0)), 0)
+    : null;
+  const forwardPnlFromPaper = toNum(s?.paper_trading?.current_pnl);
   return {
     name: s?.name || s?.strategy_name || "unknown",
     agent: s?.agent_id || "unknown",
@@ -103,10 +108,13 @@ function mapStrategy(s) {
       short: normalizeDirectional(s?.directional_metrics?.short || {})
     },
     dailyBacktest: normalizeDaily(s?.daily_pnl),
-    dailyForward: normalizeDaily(s?.forward_daily_pnl),
+    dailyForward,
+    forwardPnlPct: forwardPnlFromDaily ?? forwardPnlFromPaper,
     failureReason: s?.failure_reason || null,
     realDataVerified: verification?.real_data_verified === true,
-    verificationLevel: String(verification?.verification_level || "unknown")
+    verificationLevel: String(verification?.verification_level || "unknown"),
+    forwardTrades: Array.isArray(s?.forward_trades) ? s.forward_trades : [],
+    forwardLivePicks: Array.isArray(s?.forward_live_picks) ? s.forward_live_picks : [],
   };
 }
 
@@ -281,6 +289,7 @@ function renderBabyStrats() {
     const wr = forwardMissing ? null : m.winRate;
     const sh = forwardMissing ? null : m.sharpe;
     const dd = forwardMissing ? null : m.maxDrawdown;
+    const pnl = (METRIC_MODE === "forward" && !forwardMissing) ? s.forwardPnlPct : null;
     const trades = forwardMissing ? 0 : (m.trades || 0);
     const dataClass = s.realDataVerified ? "real" : (s.verificationLevel.includes("mixed") ? "mixed" : "unknown");
     const dataText = s.realDataVerified ? "REAL" : (s.verificationLevel.includes("mixed") ? "MIXED" : "UNKNOWN");
@@ -298,11 +307,12 @@ function renderBabyStrats() {
 <div class="backtest-preview">
 <div class="metric"><label>${METRIC_MODE === "forward" ? "FW WR" : "BT WR"}</label><span class="metric-value ${metricClass((wr ?? 0) - 50)}">${wr === null ? "n/a" : wr.toFixed(1) + "%"}</span></div>
 <div class="metric"><label>${METRIC_MODE === "forward" ? "FW Sharpe" : "BT Sharpe"}</label><span class="metric-value ${metricClass(sh)}">${sh === null ? "n/a" : sh.toFixed(2)}</span></div>
-<div class="metric"><label>${METRIC_MODE === "forward" ? "FW Max DD" : "BT Max DD"}</label><span class="metric-value ${metricClass(dd, false)}">${dd === null ? "n/a" : dd.toFixed(1) + "%"}</span></div>
+<div class="metric"><label>${METRIC_MODE === "forward" ? "FW P/L %" : "BT Max DD"}</label><span class="metric-value ${METRIC_MODE === "forward" ? metricClass(pnl) : metricClass(dd, false)}">${METRIC_MODE === "forward" ? (pnl === null ? "n/a" : fmtPct(pnl, 2, true)) : (dd === null ? "n/a" : dd.toFixed(1) + "%")}</span></div>
 <div class="metric" title="${tradeTooltip}"><label>${tradeLabel}</label><span class="metric-value ${trades > 0 ? "positive" : "gray"}">${trades}</span></div>
 </div>
 ${forwardMissing ? '<div class="trades-count" style="text-align:left;color:#9aa0d1;margin-top:8px"><strong>No forward data yet.</strong> This strategy is in backtest stage. Switch to Backtest mode to see historical results.</div>' : ""}
 ${s.failureReason ? `<div class="trades-count" style="text-align:left;margin-top:8px;color:#999">${s.failureReason}</div>` : ""}
+${(s.forwardTrades.length > 0 || s.forwardLivePicks.length > 0) ? `<div class="audit-bar"><span class="realized-label">Realized: <strong class="metric-value ${s.forwardTrades.reduce((a, t) => a + (Number(t.pnl_pct) || 0), 0) >= 0 ? "positive" : "negative"}">${fmtPct(s.forwardTrades.reduce((a, t) => a + (Number(t.pnl_pct) || 0), 0), 2, true)}</strong></span>${s.forwardLivePicks.length > 0 ? `<span class="unrealized-label">Open: <strong>${s.forwardLivePicks.length}</strong></span>` : ""}<button class="audit-btn" onclick="event.stopPropagation();showTradeAudit('${s.name}')">Audit Trades</button></div>` : ""}
 </div>`;
   }).join("");
 }
@@ -627,6 +637,112 @@ function renderGraduationCriteria() {
   html.push(`</div>`);
   
   document.getElementById("graduation-criteria").innerHTML = html.join("");
+}
+
+function toEST(isoStr) {
+  if (!isoStr) return "n/a";
+  try {
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return isoStr;
+    return d.toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: true }) + " EST";
+  } catch { return isoStr; }
+}
+
+function fmtPrice(v) {
+  if (v === null || v === undefined) return "n/a";
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "n/a";
+  return n >= 1000 ? n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : n.toFixed(4);
+}
+
+function showTradeAudit(stratName) {
+  const s = BABY_STRATS.find(x => x.name === stratName);
+  if (!s) return;
+
+  const modal = document.getElementById("trade-audit-modal");
+  const trades = s.forwardTrades || [];
+  const livePicks = s.forwardLivePicks || [];
+
+  // Compute realized P/L (from closed trades)
+  const realizedPnl = trades.reduce((sum, t) => sum + (Number(t.pnl_pct) || 0), 0);
+  const wins = trades.filter(t => (Number(t.pnl_pct) || 0) > 0).length;
+  const losses = trades.length - wins;
+
+  let html = `<div class="audit-overlay" onclick="closeTradeAudit(event)">
+<div class="audit-content" onclick="event.stopPropagation()">
+<div class="audit-header">
+  <h3>${stratName.replace(/_/g, " ")}</h3>
+  <button class="audit-close" onclick="closeTradeAudit()">&times;</button>
+</div>
+
+<div class="audit-summary">
+  <div class="audit-stat"><label>Realized P/L</label><span class="metric-value ${realizedPnl >= 0 ? 'positive' : 'negative'}">${fmtPct(realizedPnl, 2, true)}</span></div>
+  <div class="audit-stat"><label>Closed Trades</label><span>${trades.length}</span></div>
+  <div class="audit-stat"><label>W / L</label><span class="metric-value ${wins >= losses ? 'positive' : 'negative'}">${wins} / ${losses}</span></div>
+  <div class="audit-stat"><label>Open Positions</label><span class="metric-value">${livePicks.length}</span></div>
+</div>`;
+
+  // Live picks (unrealized)
+  if (livePicks.length) {
+    html += `<h4 class="audit-section-title">Open Positions (Unrealized)</h4>
+<table class="audit-table">
+<thead><tr><th>Side</th><th>Symbol</th><th>Entry</th><th>TP</th><th>SL</th><th>Opened</th></tr></thead>
+<tbody>`;
+    for (const p of livePicks) {
+      const side = String(p.side || "").toUpperCase();
+      const sideClass = side === "BUY" ? "positive" : "negative";
+      html += `<tr>
+<td class="metric-value ${sideClass}">${side}</td>
+<td>${p.symbol || "BTCUSDT"}</td>
+<td>${fmtPrice(p.entry_price)}</td>
+<td>${fmtPrice(p.take_profit)}</td>
+<td>${fmtPrice(p.stop_loss)}</td>
+<td>${toEST(p.generated_at)}</td>
+</tr>`;
+    }
+    html += `</tbody></table>`;
+  }
+
+  // Closed trades (realized)
+  if (trades.length) {
+    html += `<h4 class="audit-section-title">Closed Trades (Realized)</h4>
+<table class="audit-table">
+<thead><tr><th>Dir</th><th>Entry $</th><th>Exit $</th><th>P/L %</th><th>Reason</th><th>Entry Time</th><th>Exit Time</th><th>Bars</th></tr></thead>
+<tbody>`;
+    const sorted = [...trades].sort((a, b) => String(b.exit_time || "").localeCompare(String(a.exit_time || "")));
+    for (const t of sorted) {
+      const pnl = Number(t.pnl_pct) || 0;
+      const dir = String(t.direction || "").toUpperCase();
+      const dirClass = dir.includes("LONG") || dir.includes("BUY") ? "positive" : "negative";
+      const reasonBadge = t.exit_reason === "TP" ? "badge-passed" : t.exit_reason === "SL" ? "badge-failed" : "badge-validating";
+      html += `<tr>
+<td class="metric-value ${dirClass}">${dir.includes("LONG") || dir.includes("BUY") ? "LONG" : "SHORT"}</td>
+<td>${fmtPrice(t.entry_price)}</td>
+<td>${fmtPrice(t.exit_price)}</td>
+<td class="metric-value ${pnl >= 0 ? 'positive' : 'negative'}">${fmtPct(pnl, 2, true)}</td>
+<td><span class="badge ${reasonBadge}" style="font-size:.65rem">${t.exit_reason || "?"}</span></td>
+<td>${toEST(t.entry_time)}</td>
+<td>${toEST(t.exit_time)}</td>
+<td>${t.bars_held ?? "?"}</td>
+</tr>`;
+    }
+    html += `</tbody></table>`;
+  }
+
+  if (!trades.length && !livePicks.length) {
+    html += `<div style="color:#666;text-align:center;padding:30px">No trade data available yet. Waiting for forward evaluation to generate trades.</div>`;
+  }
+
+  html += `</div></div>`;
+  modal.innerHTML = html;
+  modal.style.display = "block";
+}
+
+function closeTradeAudit(ev) {
+  if (ev && ev.target !== ev.currentTarget) return;
+  const modal = document.getElementById("trade-audit-modal");
+  modal.style.display = "none";
+  modal.innerHTML = "";
 }
 
 function renderAll() {
