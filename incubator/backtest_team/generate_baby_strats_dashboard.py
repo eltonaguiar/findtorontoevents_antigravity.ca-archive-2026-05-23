@@ -172,6 +172,10 @@ def _normalize_daily_pnl_list(raw: Any) -> List[Dict[str, Any]]:
     return out
 
 
+def _daily_trade_count(rows: List[Dict[str, Any]]) -> int:
+    return sum(int(x.get("trades") or 0) for x in rows if isinstance(x, dict))
+
+
 def _verification_payload(py_file: Path, meta: Dict[str, Any]) -> Dict[str, Any]:
     name = py_file.stem.lower()
     stype = str(meta.get("strategy_type", "")).lower()
@@ -272,31 +276,59 @@ def _build_strategy_entry(
         entry["failure_reason"] = failure_reason
 
     paper = meta.get("paper_trading")
+    paper_daily: List[Dict[str, Any]] = []
+    paper_trades_count = 0
     if isinstance(paper, dict):
         # Normalize names for dashboard consumption.
+        paper_trades_count = int(paper.get("trades_count") or paper.get("total_trades") or 0)
         entry["paper_trading"] = {
             "started_at": paper.get("started_at"),
             "end_date": paper.get("end_date"),
             "days_remaining": paper.get("days_remaining"),
             "days_elapsed": paper.get("days_elapsed"),
-            "trades_count": paper.get("trades_count") or paper.get("total_trades") or 0,
+            "trades_count": paper_trades_count,
             "current_pnl": paper.get("current_pnl"),
             "progress_pct": paper.get("progress_pct"),
         }
         paper_daily = _normalize_daily_pnl_list(paper.get("daily_pnl") or paper.get("daily"))
-        if paper_daily:
-            entry["forward_daily_pnl"] = paper_daily
 
     fwd = meta.get("forward_metrics", {}) if isinstance(meta.get("forward_metrics"), dict) else {}
-    entry["forward_metrics"] = {
-        "win_rate": _norm_pct(fwd.get("win_rate")),
-        "sharpe": _safe_float(fwd.get("sharpe")),
-        "max_drawdown": _norm_pct(fwd.get("max_drawdown")),
-        "total_trades": int(fwd.get("total_trades") or 0),
-    }
     explicit_forward_daily = _normalize_daily_pnl_list(meta.get("forward_daily_pnl"))
-    if explicit_forward_daily:
-        entry["forward_daily_pnl"] = explicit_forward_daily
+    forward_daily = explicit_forward_daily if explicit_forward_daily else paper_daily
+
+    raw_forward_trades = int(fwd.get("total_trades") or 0)
+    daily_forward_trades = _daily_trade_count(forward_daily)
+    matched_forward_trades = max(raw_forward_trades, paper_trades_count, daily_forward_trades)
+    has_forward_matches = matched_forward_trades > 0
+
+    if has_forward_matches:
+        forward_win_rate = _norm_pct(fwd.get("win_rate"))
+        forward_sharpe = _safe_float(fwd.get("sharpe"))
+        forward_max_dd = _norm_pct(fwd.get("max_drawdown"))
+        if forward_win_rate is None:
+            wins = sum(int(x.get("wins") or 0) for x in forward_daily)
+            losses = sum(int(x.get("losses") or 0) for x in forward_daily)
+            if (wins + losses) > 0:
+                forward_win_rate = round((100.0 * wins) / (wins + losses), 2)
+        entry["forward_metrics"] = {
+            "win_rate": forward_win_rate,
+            "sharpe": forward_sharpe,
+            "max_drawdown": forward_max_dd,
+            "total_trades": matched_forward_trades,
+        }
+        if forward_daily:
+            entry["forward_daily_pnl"] = forward_daily
+    else:
+        entry["forward_metrics"] = {
+            "win_rate": None,
+            "sharpe": None,
+            "max_drawdown": None,
+            "total_trades": 0,
+        }
+
+    entry["forward_has_matches"] = has_forward_matches
+    entry["forward_match_count"] = matched_forward_trades
+    entry["forward_data_state"] = "has_matches" if has_forward_matches else "no_matches"
 
     if directional:
         entry["directional_metrics"] = {
@@ -407,7 +439,8 @@ def generate_dashboard() -> Dict[str, Any]:
         "total_strategies": len(strategies),
         "passed_backtest": sum(1 for s in strategies if s["status"] in {"backtest_passed", "paper_trading", "graduated", "live"}),
         "failed_backtest": sum(1 for s in strategies if s["status"] in {"backtest_failed", "insufficient_data", "backtest_error"}),
-        "in_paper_trading": sum(1 for s in strategies if s["status"] == "paper_trading"),
+        "in_paper_trading": sum(1 for s in strategies if s["status"] == "paper_trading" and s.get("forward_has_matches")),
+        "paper_pending_no_matches": sum(1 for s in strategies if s["status"] == "paper_trading" and not s.get("forward_has_matches")),
         "graduated": sum(1 for s in strategies if s["status"] in {"graduated", "live"}),
         "verification_summary": {
             "real_data_verified": real_verified,

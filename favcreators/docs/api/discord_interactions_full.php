@@ -40,6 +40,12 @@ function handle_interaction($interaction) {
         case 'fc-realtime':
             handle_realtime_command($options);
             break;
+        case 'fc-baby-winning':
+            handle_baby_winning_command($options);
+            break;
+        case 'top-graduation-candidates':
+            handle_top_graduation_candidates_command($options);
+            break;
         default:
             send_discord_response("Unknown command: `/$command_name`", 0xFF0000, true);
             break;
@@ -442,6 +448,188 @@ function handle_realtime_command($options) {
                         "The ML scanner runs every 4 hours with adaptive thresholds.",
         'color' => 0x06b6d4,
         'footer' => array('text' => 'Not financial advice')
+    );
+    send_discord_embed_response($embed, false);
+}
+
+function load_baby_dashboard_json() {
+    $paths = array(
+        dirname(__FILE__) . '/../../../battleground/data/baby_strats_dashboard.json',
+        dirname(__FILE__) . '/../../../../battleground/data/baby_strats_dashboard.json',
+    );
+    foreach ($paths as $p) {
+        if (file_exists($p)) {
+            $raw = @file_get_contents($p);
+            if ($raw) {
+                $data = json_decode($raw, true);
+                if ($data && isset($data['strategies']) && is_array($data['strategies'])) {
+                    return $data;
+                }
+            }
+        }
+    }
+    $url = 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/data/baby_strats_dashboard.json';
+    $ctx = stream_context_create(array('http' => array('timeout' => 6)));
+    $raw = @file_get_contents($url, false, $ctx);
+    if ($raw) {
+        $data = json_decode($raw, true);
+        if ($data && isset($data['strategies']) && is_array($data['strategies'])) {
+            return $data;
+        }
+    }
+    return null;
+}
+
+function strategy_is_real_verified($s) {
+    return isset($s['verification']) && isset($s['verification']['real_data_verified']) && $s['verification']['real_data_verified'] === true;
+}
+
+function fwd_metric($s, $k) {
+    if (!isset($s['forward_metrics']) || !is_array($s['forward_metrics'])) return null;
+    return isset($s['forward_metrics'][$k]) ? $s['forward_metrics'][$k] : null;
+}
+
+function to_pct_val($v) {
+    if ($v === null || $v === '' || !is_numeric($v)) return null;
+    $f = floatval($v);
+    return (abs($f) <= 1.5) ? ($f * 100.0) : $f;
+}
+
+function cmp_winner($a, $b) {
+    $awr = to_pct_val(fwd_metric($a, 'win_rate'));
+    $bwr = to_pct_val(fwd_metric($b, 'win_rate'));
+    $awr = ($awr === null) ? -9999 : $awr;
+    $bwr = ($bwr === null) ? -9999 : $bwr;
+    if ($awr < $bwr) return 1;
+    if ($awr > $bwr) return -1;
+    $ash = is_numeric(fwd_metric($a, 'sharpe')) ? floatval(fwd_metric($a, 'sharpe')) : -9999;
+    $bsh = is_numeric(fwd_metric($b, 'sharpe')) ? floatval(fwd_metric($b, 'sharpe')) : -9999;
+    if ($ash < $bsh) return 1;
+    if ($ash > $bsh) return -1;
+    $at = intval(fwd_metric($a, 'total_trades'));
+    $bt = intval(fwd_metric($b, 'total_trades'));
+    if ($at < $bt) return 1;
+    if ($at > $bt) return -1;
+    return 0;
+}
+
+function handle_baby_winning_command($options) {
+    $data = load_baby_dashboard_json();
+    if (!$data) {
+        send_discord_response("Could not load baby strategy data right now.", 0xFF0000, true);
+        return;
+    }
+    $eligible = array();
+    foreach ($data['strategies'] as $s) {
+        if (!strategy_is_real_verified($s)) continue;
+        $tr = fwd_metric($s, 'total_trades');
+        $wr = fwd_metric($s, 'win_rate');
+        if (!is_numeric($tr) || intval($tr) <= 0) continue;
+        if (!is_numeric($wr)) continue;
+        $eligible[] = $s;
+    }
+    if (empty($eligible)) {
+        $embed = array(
+            'title' => '🍼 Baby Winning Strategy',
+            'description' => "No real forward winners yet.\nForward stats appear only after matched forward trades close.",
+            'color' => 0xf59e0b,
+            'footer' => array('text' => 'Forward-only, real-data policy enforced')
+        );
+        send_discord_embed_response($embed, false);
+        return;
+    }
+    usort($eligible, 'cmp_winner');
+    $top = $eligible[0];
+    $wr = to_pct_val(fwd_metric($top, 'win_rate'));
+    $sh = fwd_metric($top, 'sharpe');
+    $dd = to_pct_val(fwd_metric($top, 'max_drawdown'));
+    $tr = intval(fwd_metric($top, 'total_trades'));
+    $name = isset($top['name']) ? $top['name'] : 'unknown';
+    $status = isset($top['status']) ? strtoupper($top['status']) : 'UNKNOWN';
+    $embed = array(
+        'title' => '🍼 Baby Winning Strategy',
+        'description' => "**Top Forward Winner (Real Data)**\n\n" .
+            "**{$name}** ({$status})\n" .
+            "FW Win Rate: " . ($wr === null ? 'n/a' : number_format($wr, 1) . '%') . "\n" .
+            "FW Sharpe: " . (is_numeric($sh) ? number_format(floatval($sh), 2) : 'n/a') . "\n" .
+            "FW Max DD: " . ($dd === null ? 'n/a' : number_format($dd, 1) . '%') . "\n" .
+            "FW Trades: {$tr}\n\n" .
+            "🔗 https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/",
+        'color' => 0x22c55e,
+        'footer' => array('text' => 'Forward-only winner from real matched trades')
+    );
+    send_discord_embed_response($embed, false);
+}
+
+function grad_score($s) {
+    $wr = to_pct_val(fwd_metric($s, 'win_rate'));
+    $sh = fwd_metric($s, 'sharpe');
+    $dd = to_pct_val(fwd_metric($s, 'max_drawdown'));
+    $tr = intval(fwd_metric($s, 'total_trades'));
+    $paper = isset($s['paper_trading']) && is_array($s['paper_trading']) ? $s['paper_trading'] : array();
+    $days = isset($paper['days_elapsed']) ? intval($paper['days_elapsed']) : 0;
+    $wrC = ($wr === null) ? 0.0 : min(1.0, max(0.0, $wr / 60.0));
+    $shC = is_numeric($sh) ? min(1.0, max(0.0, floatval($sh) / 1.5)) : 0.0;
+    $ddC = ($dd === null) ? 0.0 : min(1.0, max(0.0, (20.0 - abs($dd)) / 20.0));
+    $trC = min(1.0, max(0.0, $tr / 20.0));
+    $dyC = min(1.0, max(0.0, $days / 30.0));
+    return (0.30 * $wrC) + (0.25 * $shC) + (0.20 * $ddC) + (0.15 * $trC) + (0.10 * $dyC);
+}
+
+function cmp_grad($a, $b) {
+    if ($a['_score'] < $b['_score']) return 1;
+    if ($a['_score'] > $b['_score']) return -1;
+    return cmp_winner($a, $b);
+}
+
+function handle_top_graduation_candidates_command($options) {
+    $data = load_baby_dashboard_json();
+    if (!$data) {
+        send_discord_response("Could not load baby strategy data right now.", 0xFF0000, true);
+        return;
+    }
+    $cands = array();
+    foreach ($data['strategies'] as $s) {
+        if (!strategy_is_real_verified($s)) continue;
+        if (!isset($s['status']) || strtolower($s['status']) !== 'paper_trading') continue;
+        $s['_score'] = grad_score($s);
+        $cands[] = $s;
+    }
+    if (empty($cands)) {
+        $embed = array(
+            'title' => '🎓 Top Graduation Candidates',
+            'description' => 'No paper-trading strategies found in real-only feed.',
+            'color' => 0xf59e0b
+        );
+        send_discord_embed_response($embed, false);
+        return;
+    }
+    usort($cands, 'cmp_grad');
+    $top = array_slice($cands, 0, 5);
+    $fields = array();
+    foreach ($top as $s) {
+        $name = isset($s['name']) ? $s['name'] : 'unknown';
+        $wr = to_pct_val(fwd_metric($s, 'win_rate'));
+        $sh = fwd_metric($s, 'sharpe');
+        $dd = to_pct_val(fwd_metric($s, 'max_drawdown'));
+        $tr = intval(fwd_metric($s, 'total_trades'));
+        $paper = isset($s['paper_trading']) && is_array($s['paper_trading']) ? $s['paper_trading'] : array();
+        $days = isset($paper['days_elapsed']) ? intval($paper['days_elapsed']) : 0;
+        $fields[] = array(
+            'name' => $name . ' (score ' . number_format(floatval($s['_score']), 2) . ')',
+            'value' => 'FW WR: ' . ($wr === null ? 'n/a' : number_format($wr, 1) . '%') .
+                ' | FW Sharpe: ' . (is_numeric($sh) ? number_format(floatval($sh), 2) : 'n/a') .
+                ' | FW DD: ' . ($dd === null ? 'n/a' : number_format($dd, 1) . '%') . "\n" .
+                'FW Trades: ' . $tr . ' | Days elapsed: ' . $days . '/30',
+            'inline' => false
+        );
+    }
+    $embed = array(
+        'title' => '🎓 Top Graduation Candidates',
+        'description' => 'Real-data paper strategies ranked by graduation readiness (forward performance + maturity).',
+        'color' => 0x3b82f6,
+        'fields' => $fields,
+        'footer' => array('text' => 'Forward-paper readiness only; not financial advice')
     );
     send_discord_embed_response($embed, false);
 }
