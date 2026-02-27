@@ -1,5 +1,21 @@
 ## Latest Updates
 
+### 2026-02-26: Google Antigravity + Predictions Dashboard + 220 Strategies
+- **Google Antigravity:** 20 institutional-grade quantitative strategies added
+  - Advanced techniques: GARCH, wavelets, fractals, spectral analysis, tail risk
+  - All support LONG + SHORT with dynamic regime detection
+  - See: [`incubator/STRATEGY_INVENTORY.md`](incubator/STRATEGY_INVENTORY.md) (201-220)
+- **Predictions Dashboard:** [LIVE NOW](https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/predictions/dashboard/)
+  - Tracks crypto analyst predictions with strict tier system
+  - Sources: TradingView (active), Twitter (pending), Reddit (configured), Analysts (20 seeded)
+  - Features: Entry/TP/SL levels, audit trails, source verification
+  - Tier System: UNRANKED→QUALIFYING→PROVEN→MIXED→LOSING→ELITE
+- **Strategy Incubator:** 220 strategies integrated
+  - **Active (OHLCV-ready):** 174 strategies for immediate backtesting
+  - **Parked (specialized data):** 46 strategies requiring external APIs
+  - Categories: Traditional indicators, risk metrics, ML, stat arb, chart patterns
+  - See: [`incubator/STRATEGY_INVENTORY.md`](incubator/STRATEGY_INVENTORY.md)
+
 ### 2026-02-27: SUPERPOWERS ARENA - Baby Strat Incubator Live
 - **System:** Multi-AI strategy incubator with 3-panel battleground dashboard
 - **Components:** 
@@ -41,3 +57,13 @@
 *This research is ongoing. All strategies are being forward-tested with real market data. Past performance does not guarantee future results.*
 
 **KIMI Rise of the Claw** - Finding winning trading techniques through rigorous verification.
+
+---
+
+## Quick Links
+
+| Dashboard | URL | Status |
+|-----------|-----|--------|
+| Predictions Tracker | https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/predictions/dashboard/ | ✅ LIVE |
+| SUPERPOWERS ARENA | https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/ | ✅ LIVE |
+| KIMI Claw Research | https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/KIMI_CLAW_RESEARCH_FEB162026/ | ✅ LIVE |

@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Crypto Prediction Tracker | FindTorontoEvents</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{background:#0a0a12;color:#e0e0e0;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;min-height:100vh}
@@ -456,7 +457,7 @@ function updateStats() {
   const active = (currentData && currentData.active_predictions) || [];
 
   document.getElementById('s-predictors').textContent = lb.length || 0;
-  document.getElementById('s-predictions').textContent = currentData ? (currentData.total_predictions_filtered ?? currentData.total_predictions || 0) : '--';
+  document.getElementById('s-predictions').textContent = currentData ? (currentData.total_predictions_filtered || currentData.total_predictions || 0) : '--';
   document.getElementById('s-active').textContent = active.length;
 
   const qualified = lb.filter(r => (r.total_predictions || 0) >= 5 && r.win_rate != null);
