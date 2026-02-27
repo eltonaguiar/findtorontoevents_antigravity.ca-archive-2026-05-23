@@ -1,28 +1,22 @@
-# web_ai Strategy Generation Progress
-## Target: 100 strategies | Started: 2026-02-26
+# Web AI Baby Strategy Generation Progress
 
-### Already Done (11/100)
-1. atr_regime_rsi ✅
-2. vol_contraction_breakout ✅
-3. drawdown_recovery_rsi ✅
-4. multi_period_rsi_confluence ✅
-5. lower_wick_absorption ✅
-6. false_low_break_reversal ✅
-7. atr_percentile_gate ✅
-8. dxy_divergence_alpha ✅
-9. mean_reversion_momentum ✅
-10. volume_breakout_regime_switch ✅
-11. whale_vwap_breakout ✅
+## Status: ✅ COMPLETE — 100 strategies generated
 
-### Batch 2 (12-100) — In Progress
-12. roc_acceleration_trend
-13. ema_slope_divergence
-14. keltner_squeeze_breakout
-15. range_contraction_revert
-16. momentum_percentile_rank
-17. zscore_mean_reversion
-18. inside_bar_breakout
-19. body_ratio_reversal
-20. gap_fill_reversion
-21. hh_hl_trend_follow
-22. fear_greed_reversion
+| Batch | Strategies | Status | Commit |
+|-------|-----------|--------|--------|
+| #1-11 | Pre-existing (ATR regime, vol contraction, drawdown, etc.) | ✅ Done | Prior commits |
+| #12-21 | ROC accel, EMA slope, Keltner, range contraction, momentum pct, z-score, inside bar, body ratio, gap fill, HH/HL | ✅ Done | 580e85a0 |
+| #22-31 | Donchian, variance ratio, EMA ribbon, consecutive down, volume spike, price channel, dual ATR, supertrend, Sortino, Calmar | ✅ Done | 29f2cbc5 |
+| #32-41 | Hurst, BB width pct, triple EMA, volume dry-up, momentum stall, rolling Sharpe, vol mean reversion, pivot, CLV, mean distance | ✅ Done | 430bf72e |
+| #42-51 | Stoch divergence, VWAP snap, exhaustion, skewness, kurtosis, dual TF mom, engulfing, autocorrelation, range expansion, cum delta | ✅ Done | 38875977 |
+| #52-61 | TII, choppiness, OBV div, ADX rising, entropy, RSI velocity, vol profile POC, ATR expansion, price accel, relative volume | ✅ Done | 04e1dc44 |
+| #62-71 | SFP, NR7, EMA cross, hammer, Williams R, retest, VWRSI, parabolic, double bottom, momentum div | ✅ Done | 2db1d764 |
+| #72-81 | Tick imbalance, RS/MA, chandelier, up vol ratio, vol breakout, RSI mean cross, HL midpoint, neg corr, TR percentile, smoothed mom | ✅ Done | 98d9859a |
+| #82-100 | Median reversion, ORB, weighted close, accel bands, IMI, disparity, quad EMA, ADM, Elder Ray, mass index, Aroon, DPO, TRIX, vortex, Connors RSI, fractal, Ulcer, Coppock, Ultimate Oscillator | ✅ Done | c1fdd9e2 |
+
+**Total files in web_ai/:** 212 (.py files)
+- 100 SOC batch strategies (10 families × 10 variants)
+- 100 baby strategies (this batch)
+- 12 pre-existing advanced strategies
+
+All strategies smoke-tested and pushed to GitHub.
