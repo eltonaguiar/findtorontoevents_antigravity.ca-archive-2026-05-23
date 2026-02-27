@@ -118,6 +118,8 @@ function mapStrategy(s) {
     verificationLevel: String(verification?.verification_level || "unknown"),
     forwardTrades: Array.isArray(s?.forward_trades) ? s.forward_trades : [],
     forwardLivePicks: Array.isArray(s?.forward_live_picks) ? s.forward_live_picks : [],
+    multiPairVerified: s?.multi_pair_verified === true,
+    multiPairMetrics: s?.multi_pair_metrics || {}
   };
 }
 
@@ -328,10 +330,17 @@ function renderBabyStrats() {
       ? "Forward trades: Live paper trading since promotion" 
       : "Backtest trades: Historical simulation over 180 days";
     
+    // Multi-pair verification badge
+    const multiPairClass = s.multiPairVerified ? "multi-pair" : "no-multi-pair";
+    const multiPairText = s.multiPairVerified ? "MULTI" : "SINGLE";
+    const multiPairTitle = s.multiPairVerified 
+      ? "Verified on multiple pairs (BTC, ETH, SOL)" 
+      : "Single pair only - not multi-pair verified";
+    
     return `
 <div class="baby-strat-card">
 <div class="strat-header"><span class="strat-name">${s.name.replace(/_/g, "_<wbr>")}</span><span class="badge ${badge.cls}">${badge.text}</span></div>
-<div class="strat-meta"><span>by ${s.agent}</span><span class="data-badge ${dataClass}" title="${s.realDataVerified ? 'Uses real market data (Binance OHLCV)' : 'Uses mixed/proxy data'}">${dataText}</span></div>
+<div class="strat-meta"><span>by ${s.agent}</span><span class="data-badge ${dataClass}" title="${s.realDataVerified ? 'Uses real market data (Binance OHLCV)' : 'Uses mixed/proxy data'}">${dataText}</span><span class="data-badge ${multiPairClass}" title="${multiPairTitle}">${multiPairText}</span></div>
 <div class="backtest-preview">
 <div class="metric"><label>${METRIC_MODE === "forward" ? "FW WR" : "BT WR"}</label><span class="metric-value ${metricClass((wr ?? 0) - 50)}">${wr === null ? "n/a" : wr.toFixed(1) + "%"}</span></div>
 <div class="metric"><label>${METRIC_MODE === "forward" ? "FW Sharpe" : "BT Sharpe"}</label><span class="metric-value ${metricClass(sh)}">${sh === null ? "n/a" : sh.toFixed(2)}</span></div>
