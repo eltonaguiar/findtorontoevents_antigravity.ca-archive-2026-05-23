@@ -2,11 +2,11 @@
 """
 Discord Command: !fc-bundle
 
-Shows Bundle Babies - the TOP tier of battleground
-With forward test results and audit trail
+Shows TOP PERFORMING Bundle Babies with recent picks
+This is THE RECOMMENDED command for tracking strategy performance
 
 Usage:
-    !fc-bundle          - Show top bundle babies
+    !fc-bundle          - Show top bundles with recent picks
     !fc-bundle audit    - Full audit trail
 """
 
@@ -23,7 +23,7 @@ BATTLEGROUND = Path("battleground/data/baby_strats_dashboard.json")
 
 
 def get_bundle_babies() -> List[Dict]:
-    """Get bundle babies from database"""
+    """Get bundle babies from database, sorted by forward performance"""
     if not BUNDLE_DB.exists():
         return []
     
@@ -32,7 +32,12 @@ def get_bundle_babies() -> List[Dict]:
     
     cursor.execute('''
         SELECT * FROM bundle_babies
-        ORDER BY forward_sharpe DESC, backtest_sharpe DESC
+        ORDER BY 
+            CASE 
+                WHEN forward_trades >= 100 THEN forward_sharpe 
+                ELSE backtest_sharpe * 0.5 
+            END DESC,
+            forward_trades DESC
     ''')
     
     columns = [desc[0] for desc in cursor.description]
@@ -48,7 +53,7 @@ def get_bundle_babies() -> List[Dict]:
     return bundles
 
 
-def get_bundle_trades(bundle_id: str, limit: int = 10) -> List[Dict]:
+def get_bundle_trades(bundle_id: str, limit: int = 5) -> List[Dict]:
     """Get recent trades for bundle"""
     if not BUNDLE_DB.exists():
         return []
@@ -81,41 +86,77 @@ def format_timestamp(ts: str) -> str:
         return ts[:16]
 
 
+def calculate_progress_to_tp(trade: Dict) -> float:
+    """Calculate progress % toward take profit"""
+    try:
+        entry = trade['entry_price']
+        tp = trade['take_profit']
+        current = trade.get('current_price', entry)
+        side = trade['side']
+        
+        if side == 'LONG':
+            total_move = tp - entry
+            current_move = current - entry
+        else:
+            total_move = entry - tp
+            current_move = entry - current
+        
+        if total_move == 0:
+            return 0
+        return min(100, max(0, (current_move / total_move) * 100))
+    except:
+        return 0
+
+
 def generate_discord_message() -> str:
-    """Generate Discord message for bundle babies"""
+    """Generate Discord message for bundle babies - THE RECOMMENDED VIEW"""
     now = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
     bundles = get_bundle_babies()
     
     if not bundles:
-        return f"""[BUNDLE BABIES - TOP TIER]
+        return f"""[BUNDLE BABIES - TOP TIER STRATEGIES]
 *{now}* | Command: `!fc-bundle`
 
-No active bundles found.
+[ALERT] No active bundles found.
 Run: `python bundle_baby_system.py --create`
 """
     
     msg = f"""[BUNDLE BABIES - TOP TIER STRATEGIES]
 *{now}* | Command: `!fc-bundle`
 
-THESE ARE THE MAIN THING - Forward-tested bundles only
+[RECOMMENDED] THIS IS THE TOP COMMAND FOR STRATEGY TRACKING
+Shows forward-tested bundles with live picks
+
 ================================================================================
 
 """
     
-    for i, bundle in enumerate(bundles[:5], 1):
-        # Status emoji
-        if bundle['forward_status'] == 'graduated':
-            status_emoji = '[GRADUATED]'
-        elif bundle['forward_status'] == 'paper':
-            status_emoji = '[PAPER]'
-        else:
-            status_emoji = '[FAILED]'
+    for i, bundle in enumerate(bundles[:3], 1):
+        fw_trades = bundle.get('forward_trades', 0)
+        is_early_stage = fw_trades < 100
         
-        msg += f"""**{i}. {status_emoji} {bundle['name']}**
+        # Status indicators
+        if is_early_stage:
+            warning = "[WARNING] EARLY STAGE - Less than 100 forward trades"
+            stage_emoji = "[NEW]"
+        elif bundle['forward_status'] == 'graduated':
+            warning = "[PROVEN] GRADUATED - Proven forward performance"
+            stage_emoji = "[PROVEN]"
+        else:
+            warning = "[TRACKING] Building forward history"
+            stage_emoji = "[TRACKING]"
+        
+        # Calculate win rate decay
+        bt_wr = bundle['backtest_win_rate']
+        fw_wr = bundle.get('forward_win_rate', 0)
+        decay = fw_wr - bt_wr if fw_trades > 0 else None
+        
+        msg += f"""**{i}. {stage_emoji} {bundle['name']}**
 ```
 Bundle ID: {bundle['bundle_id']}
 Classification: {bundle['symbol_scope']} | {bundle['timeframe_scope']} | {bundle['direction_bias']}
 Strategies: {', '.join(bundle['strategy_names'][:2])}
+{warning}
 
 BACKTEST (Historical):
   Sharpe: {bundle['backtest_sharpe']:.2f}
@@ -125,48 +166,64 @@ BACKTEST (Historical):
 
 FORWARD (Live Paper Trading - THE MAIN THING):
   Status: {bundle['forward_status'].upper()}
+  Total Trades: {fw_trades} {"(Need 100+ for reliability)" if is_early_stage else ""}
   Sharpe: {bundle.get('forward_sharpe', 0):.2f}
-  Win Rate: {bundle.get('forward_win_rate', 0):.1f}%
+  Win Rate: {fw_wr:.1f}%{f" (Decay: {decay:+.1f}% vs backtest)" if decay is not None else ""}
   Realized P&L: {bundle.get('forward_realized_pnl', 0):+.2f}%
   Unrealized P&L: {bundle.get('forward_unrealized_pnl', 0):+.2f}%
-  Total Trades: {bundle.get('forward_trades', 0)}
 ```
 """
         
-        # Get recent trades
+        # Get recent picks
         trades = get_bundle_trades(bundle['bundle_id'], 5)
         if trades:
-            msg += "**Recent Trades:**\n```\n"
-            msg += f"{'Status':<8} {'Side':<6} {'Entry':<14} {'Exit':<14} {'P&L':<10}\n"
+            msg += "**Recent Picks:**\n```\n"
+            msg += f"{'Status':<8} {'Side':<6} {'Entry (EST)':<14} {'Progress':<12} {'P&L':<10}\n"
             msg += "-" * 54 + "\n"
             
             for t in trades:
                 status = t['status']
                 side = t['side'][:5]
                 entry = format_timestamp(t['entry_time_est'])
-                exit_t = format_timestamp(t['exit_time_est']) if t['exit_time_est'] else 'OPEN'
                 
                 if status == 'CLOSED':
                     pnl = f"{t['realized_pnl_pct']:+.2f}%"
+                    progress = t.get('exit_reason', 'N/A')
                 else:
-                    pnl = f"{t['unrealized_pnl_pct']:+.2f}% (U)"
+                    pnl = f"{t['unrealized_pnl_pct']:+.2f}%"
+                    progress_pct = calculate_progress_to_tp(t)
+                    progress = f"{progress_pct:.0f}% to TP"
                 
-                msg += f"{status:<8} {side:<6} {entry:<14} {exit_t:<14} {pnl:<10}\n"
+                msg += f"{status:<8} {side:<6} {entry:<14} {progress:<12} {pnl:<10}\n"
             
             msg += "```\n"
+        else:
+            msg += "**Recent Picks:** No trades yet. Waiting for signals...\n\n"
         
         msg += "\n"
     
     msg += """================================================================================
-[NOTES]
-- Bundle Babies = Strategies grouped by classification
-- Forward tested = Real paper trading results
-- Goal: Find bundles with Forward WR > 55% and Sharpe > 1.0
-- Audit trail: Full trade history in bundle_babies.db
+[IMPORTANT NOTES]
 
-[LINKS]
+[WARNING] EARLY STAGE:
+Bundles with <100 forward trades are still proving themselves.
+Backtest results often decay 20-50% in forward testing.
+Wait for 100+ trades before trusting performance metrics.
+
+[STRATEGY] RECOMMENDED APPROACH:
+1. Focus on bundles with 100+ forward trades
+2. Look for forward WR > 55% and Sharpe > 1.0
+3. Check win rate decay vs backtest (lower is better)
+4. Use TP/SL progress to manage open positions
+
+================================================================================
+[LINKS & COMMANDS]
+- Full Audit: `!fc-bundle audit <bundle_id>`
+- Legacy View: `!fc-baby` (shows individual strategies)
 - Database: battleground/data/bundle_babies.db
 - Tracker: python bundle_baby_live_tracker.py --watch
+
+*[WARNING] Not financial advice - DYOR!*
 """
     
     return msg

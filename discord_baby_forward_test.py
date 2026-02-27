@@ -218,27 +218,27 @@ def generate_message(top_n: int = 3) -> str:
         strategies = get_top_strategies_from_tiered(top_n)
     
     if not strategies:
-        return f"""🍼 **Baby Strat Forward Test Report**
+        return f"""[BABY STRAT] Forward Test Report
 *{now}*
 
-⏳ No Tier 2 passing strategies found yet.
+[WAITING] No Tier 2 passing strategies found yet.
 Run: `python run_parallel_tiered_tests.py --workers 4`
 
 **Current Status:**
-• Strategies in pipeline: Check battleground dashboard
-• Forward testing: Active on passing strategies
+- Strategies in pipeline: Check battleground dashboard
+- Forward testing: Active on passing strategies
 """
     
     # Count by tier
     fully_robust = sum(1 for s in strategies if s.get('tier') == 'tier2_fully_robust')
     partial = sum(1 for s in strategies if s.get('tier') == 'tier2_partial')
     
-    msg = f"""🍼 **Baby Strat Forward Test — Top {len(strategies)} Performers**
+    msg = f"""[BABY STRAT] Forward Test - Top {len(strategies)} Performers
 *{now}* | `!fc-baby {top_n}`
 
-🟢=Tier 2 Fully Robust 🟡=Tier 2 Partial ⚪=No forward data yet
-📊 {fully_robust} Fully Robust | {partial} Partial | Showing top {len(strategies)}
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[GRADUATED]=Tier 2 Fully Robust [PARTIAL]=Tier 2 Partial [NEW]=No forward data
+{fully_robust} Fully Robust | {partial} Partial | Showing top {len(strategies)}
+--------------------------------------------------------------------------------
 
 """
     
@@ -250,13 +250,13 @@ Run: `python run_parallel_tiered_tests.py --workers 4`
         
         # Determine status emoji
         if fw.get('status') == 'graduated':
-            emoji = '🟢'
+            emoji = '[GRAD]'
         elif s.get('tier') == 'tier2_fully_robust':
-            emoji = '🟢'
+            emoji = '[GRAD]'
         elif s.get('tier') == 'tier2_partial':
-            emoji = '🟡'
+            emoji = '[PARTIAL]'
         else:
-            emoji = '⚪'
+            emoji = '[NEW]'
         
         # Calculate sharpe decay if forward data exists
         sharpe_decay = 0
@@ -267,16 +267,16 @@ Run: `python run_parallel_tiered_tests.py --workers 4`
         if fw.get('trades', 0) > 0:
             msg += f"""**{i}. {emoji} {s['name'][:32]}**
 ```yaml
-📈 FORWARD TEST (Live Paper Trading):
+FORWARD TEST (Live Paper Trading):
    Sharpe: {fw['sharpe']:.2f} (BT: {s['backtest_sharpe']:.2f}, Decay: {sharpe_decay:+.0f}%)
    Win Rate: {fw['win_rate']:.0%} (BT: {s['backtest_win_rate']:.0f}%)
    Max DD: {fw['max_dd']:.1f}% | P&L: {fw['pnl']:+.2f}%
    Trades: {fw['trades']} | Days: {fw['days']}
 
-📊 Picks: {stats['total']} total ({stats['closed']} closed, {stats['open']} open)
+Picks: {stats['total']} total ({stats['closed']} closed, {stats['open']} open)
 Realized P/L: {stats['realized']:+.2f}% | Unrealized: {stats['unrealized']:+.2f}%
 
-📋 BACKTEST META:
+BACKTEST META:
    Tier: {s.get('tier', 'N/A').replace('_', ' ').upper()}
    Best Pair: {s['best_pair']}
    Agent: {s['agent_id']}
@@ -286,13 +286,13 @@ Realized P/L: {stats['realized']:+.2f}% | Unrealized: {stats['unrealized']:+.2f}
             # Backtest only
             msg += f"""**{i}. {emoji} {s['name'][:32]}**
 ```yaml
-📈 BACKTEST (Ready for Forward Test):
+BACKTEST (Ready for Forward Test):
    Sharpe: {s['backtest_sharpe']:.2f}
    Win Rate: {s['backtest_win_rate']:.0f}%
    Max DD: {s.get('backtest_max_dd', 0):.1f}%
    Best Pair: {s['best_pair']}
 
-⏳ Forward Test: Pending (Not started yet)
+Forward Test: Pending (Not started yet)
    Status: {s.get('status', 'paper_trading')}
    Agent: {s['agent_id']}
    Tier: {s.get('tier', 'N/A').replace('_', ' ').upper()}
@@ -318,24 +318,39 @@ Realized P/L: {stats['realized']:+.2f}% | Unrealized: {stats['unrealized']:+.2f}
         
         msg += "\n"
     
-    msg += """━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-**📊 Key Insights:**
-• Only Tier 2 passing strategies shown (passed multi-timeframe validation)
-• Forward testing reveals if backtest results hold in live markets
-• Graduation requires: 30+ days, 20+ trades, Sharpe ≥ 0.8, Positive P&L
-• Historical data shows only ~22% pass forward validation
+    msg += """--------------------------------------------------------------------------------
 
-**⚠️ Reality Check:**
-• Backtest performance typically decays 20-50% in forward tests
-• Strategies with >50% backtest WR often see 40-45% in forward tests
-• Focus on Sharpe > 1.0 and consistent performance across timeframes
+[RECOMMENDATION] Use `!fc-bundle` instead!
 
-**🔗 Links:**
-• Battleground: `battleground/data/baby_strats_dashboard.json`
-• Results: `battleground/data/tiered_results_*.json`
-• Code: <https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/discord_baby_forward_test.py>
+The `!fc-bundle` command shows forward-tested BUNDLES of strategies,
+which is more reliable than individual strategies shown here.
+Bundles are grouped by:
+- Symbol scope (single vs multi-symbol)
+- Timeframe scope (single vs multi-timeframe)
+- Direction bias (long vs short)
 
-*⚠️ Not financial advice — DYOR!*
+This provides better diversification and reduces overfitting risk.
+
+--------------------------------------------------------------------------------
+
+**Key Insights:**
+- Only Tier 2 passing strategies shown (passed multi-timeframe validation)
+- Forward testing reveals if backtest results hold in live markets
+- Graduation requires: 30+ days, 20+ trades, Sharpe >= 0.8, Positive P&L
+- Historical data shows only ~22% pass forward validation
+
+**Reality Check:**
+- Backtest performance typically decays 20-50% in forward tests
+- Strategies with >50% backtest WR often see 40-45% in forward tests
+- Focus on Sharpe > 1.0 and consistent performance across timeframes
+
+**Links:**
+- Battleground: `battleground/data/baby_strats_dashboard.json`
+- Results: `battleground/data/tiered_results_*.json`
+- Better View: Use `!fc-bundle` for bundled strategy tracking
+- Code: <https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/discord_baby_forward_test.py>
+
+*[WARNING] Not financial advice - DYOR!*
 """
     
     return msg
@@ -349,7 +364,7 @@ def send_discord(webhook_url: str = None, msg: str = None) -> bool:
         msg = generate_message()
     
     if not webhook_url:
-        print("❌ No webhook URL. Set DISCORD_BABY_WEBHOOK")
+        print("[ERROR] No webhook URL. Set DISCORD_BABY_WEBHOOK")
         print("\n" + msg)
         return False
     
@@ -388,7 +403,7 @@ async def fc_baby_command(ctx, n: str = "3"):
         !fc-baby 5    - Top 5 strategies
         !fc-baby all  - All strategies
     """
-    loading = await ctx.send("🍼 Loading Baby Strat data...")
+    loading = await ctx.send("[BABY STRAT] Loading data...")
     
     try:
         count = 20 if n.lower() == "all" else min(int(n), 10)
@@ -426,7 +441,7 @@ if __name__ == "__main__":
     if "--send" in args:
         print("Sending to Discord...")
         if send_discord():
-            print("✅ Sent!")
+            print("[SUCCESS] Sent!")
     elif "--help" in args:
         print(__doc__)
     elif args and args[0].isdigit():
