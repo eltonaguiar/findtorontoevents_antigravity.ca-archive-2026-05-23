@@ -673,3 +673,17 @@ Aggregated Metrics:
 ---
 
 *Last Updated: 2026-02-27*
+
+
+---
+
+## 🔗 Quick Links
+
+- [Bundle Registry](BUNDLE_REGISTRY.md) - All active bundles
+- [Ideas & Feedback](BABY_IDEAS.md) - Community contributions
+- [Baby Bundle Guide](BABY_BUNDLE_GUIDE.md) - System documentation
+- [Strategy Inventory](incubator/EXISTING_STRATEGIES_INVENTORY.md) - Avoid duplicates
+
+---
+
+*Last Updated: 2026-02-27*

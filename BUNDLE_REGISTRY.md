@@ -22,6 +22,7 @@
 > **Web Access URLs:**
 > - This Registry: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/BUNDLE_REGISTRY.md
 > - Guide: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/BABY_BUNDLE_GUIDE.md
+> - Ideas & Feedback: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/BABY_IDEAS.md
 > - Baby Strategies: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/baby_strategies
 > - Cursor AI Strategies: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/incubator/agents/cursor_ai
 > - Database: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/battleground/data/bundle_babies.db
@@ -111,6 +112,120 @@ Strategies (2):
      - Tier 1: PASS
      - Tier 2: 1/3 PASS (1h pass; 4h/1d fail)
      - Backtest snapshot: Sharpe 5.67, WR 76.92%, DD 1.66%, Trades 13
+
+Forward Performance:
+  Status: PAPER (Early Stage)
+  Total Trades: 0
+  Realized PnL: 0.0%
+  Warning: <100 trades - metrics unreliable
+```
+
+### Bundle #4: Multi_Symbol Multi_Timeframe Both (CROWN JEWEL)
+```yaml
+Bundle ID: bundle_multi_symbol_multi_timeframe_both_20260227
+Status: ACTIVE
+Classification:
+  Symbol Scope: multi_symbol
+  Timeframe Scope: multi_timeframe
+  Direction Bias: both
+Created: 2026-02-27
+Source: Claude Opus Tiered Test (Real Binance Data)
+
+Strategies (1):
+  1. VolumeWeightedCandleSequenceStrategy (claude_opus_batch)
+     - ONLY strategy to pass ALL 3 timeframes (FULLY ROBUST)
+     - Passed Pairs: BTCUSDT, SOLUSDT
+     - Tier 1: PASS (multi-pair)
+     - Tier 2: 3/3 PASS (1h, 4h, 1d)
+     - All-Timeframe Score: 221.3 (passed 15/23 sym×tf combos!)
+     - Backtest snapshot (Real Binance):
+       1h: Sharpe 1.67, WR 48.9%, DD 2.4%, Trades 94002
+       4h: Sharpe 1.60, WR 50.1%, DD 2.9%, Trades 113784
+       1d: Sharpe 2.21, WR 46.3%, DD 3.4%, Trades 99052
+     - File: incubator/agents/claude_opus_batch/volume_weighted_candle_sequence.py
+
+Forward Performance:
+  Status: PAPER (Early Stage)
+  Total Trades: 0
+  Realized PnL: 0.0%
+  Warning: <100 trades - metrics unreliable
+```
+
+### Bundle #5: Multi_Symbol Partial_Timeframe Both
+```yaml
+Bundle ID: bundle_multi_symbol_partial_timeframe_both_20260227
+Status: ACTIVE
+Classification:
+  Symbol Scope: multi_symbol
+  Timeframe Scope: partial_timeframe
+  Direction Bias: both
+Created: 2026-02-27
+Source: Claude Opus Tiered Test (Real Binance Data)
+
+Strategies (3):
+  1. AsianSessionRangeBreakoutStrategy (claude_opus_batch)
+     - Passed ALL 3 pairs (BTC, ETH, SOL) — broadest coverage
+     - Tier 2: 2/3 PASS (1h, 4h pass; 1d fail)
+     - All-Timeframe Score: 215.1 (passed 13/17 sym×tf combos!)
+     - Backtest: Sharpe 4.76, multi-pair winner
+     - File: incubator/agents/claude_opus_batch/asian_session_range_breakout.py
+
+  2. ConsecutiveBodyRatioShiftStrategy (claude_opus_batch)
+     - Passed: BTCUSDT, ETHUSDT
+     - Tier 2: 2/3 PASS (1h, 4h pass; 1d fail)
+     - All-Timeframe Score: 163.6
+     - Backtest: Sharpe 3.14
+     - File: incubator/agents/claude_opus_batch/consecutive_body_ratio_shift.py
+
+  3. IchimokuCloudBreakoutStrategy (baby_strategies)
+     - Passed: BTCUSDT, ETHUSDT — highest Sharpe in Tier 1 (16.75!)
+     - Tier 2: 2/3 PASS (1h, 1d pass; 4h fail)
+     - All-Timeframe Score: 214.1
+     - Backtest: Sharpe 16.75
+     - File: baby_strategies/ichimoku_cloud_breakout.py
+
+Forward Performance:
+  Status: PAPER (Early Stage)
+  Total Trades: 0
+  Realized PnL: 0.0%
+  Warning: <100 trades - metrics unreliable
+```
+
+### Bundle #6: Single_Symbol Partial_Timeframe Both (High Sharpe)
+```yaml
+Bundle ID: bundle_single_symbol_partial_timeframe_both_20260227
+Status: ACTIVE
+Classification:
+  Symbol Scope: single_symbol
+  Timeframe Scope: partial_timeframe
+  Direction Bias: both
+Created: 2026-02-27
+Source: Claude Opus Tiered Test (Real Binance Data)
+
+Strategies (4):
+  1. ThreeBarInsidePatternStrategy (claude_opus_batch)
+     - Best: ETHUSDT
+     - Tier 2: 2/3 PASS (1h, 4h pass; 1d fail)
+     - Backtest: Sharpe 16.23, WR 86.5%
+     - File: incubator/agents/claude_opus_batch/three_bar_inside_pattern.py
+
+  2. MACDTrendMomentumStrategy (baby_strategies)
+     - Best: ETHUSDT
+     - Tier 2: 2/3 PASS (1h, 4h pass; 1d fail)
+     - Backtest: Sharpe 5.90
+     - File: baby_strategies/macd_trend_momentum.py
+
+  3. MarketStructureVolumeStrategy (baby_strategies)
+     - Best: SOLUSDT — ALL-TIMEFRAME CHAMPION (Score: 266.6!)
+     - Tier 2: 2/3 PASS (1h, 4h pass; 1d fail)
+     - Backtest: Sharpe 6.22
+     - File: baby_strategies/market_structure_volume.py
+
+  4. SessionVwapAnchorResetStrategy (claude_opus_batch)
+     - Best: BTCUSDT
+     - Tier 2: 2/3 PASS (1h, 4h pass; 1d fail)
+     - Backtest: Sharpe 1.58
+     - File: incubator/agents/claude_opus_batch/session_vwap_anchor_reset.py
 
 Forward Performance:
   Status: PAPER (Early Stage)
@@ -235,6 +350,9 @@ CREATE TABLE bundle_babies (
 | 2026-02-27 | Created | bundle_single_symbol_single_timeframe_long_only_20260227 |
 | 2026-02-27 | Created | bundle_single_symbol_multi_timeframe_long_only_20260227 |
 | 2026-02-27 | Created | bundle_single_symbol_partial_timeframe_long_only_20260227 |
+| 2026-02-27 | Created | bundle_multi_symbol_multi_timeframe_both_20260227 |
+| 2026-02-27 | Created | bundle_multi_symbol_partial_timeframe_both_20260227 |
+| 2026-02-27 | Created | bundle_single_symbol_partial_timeframe_both_20260227 |
 
 ---
 

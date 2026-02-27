@@ -70,12 +70,16 @@ Unlike individual strategies, bundles provide:
 
 ### Summary (as of 2026-02-27)
 
-| Bundle | Classification | Strategies | Backtest Sharpe | Status |
-|--------|---------------|------------|-----------------|--------|
+| Bundle | Classification | Strategies | Best Sharpe | Status |
+|--------|---------------|------------|------------|--------|
 | #1 | single_symbol / single_timeframe / long_only | 3 | 5.41 | PAPER |
 | #2 | single_symbol / multi_timeframe / long_only | 1 | 1.17 | PAPER |
 | #3 | single_symbol / partial_timeframe / long_only | 2 | 5.67 | PAPER |
+| **#4** | **multi_symbol / multi_timeframe / both** | **1** | **2.21** | **PAPER** |
+| **#5** | **multi_symbol / partial_timeframe / both** | **3** | **16.75** | **PAPER** |
+| **#6** | **single_symbol / partial_timeframe / both** | **4** | **16.23** | **PAPER** |
 
+Bundles #4-6 tested against **REAL Binance OHLCV data** (not proxy/synthetic).
 All bundles are in **[NEW]** status (<100 forward trades).
 
 **⚠️ WARNING:** These bundles are in EARLY STAGE and need 100+ forward trades before metrics can be trusted.
@@ -316,6 +320,7 @@ What to do with early-stage bundles:
 ## Links & Resources
 
 - **Bundle Registry**: [BUNDLE_REGISTRY.md](./BUNDLE_REGISTRY.md) - Canonical list of all bundles
+- **Ideas & Feedback**: [BABY_IDEAS.md](./BABY_IDEAS.md) - Community contributions
 - **Database**: `battleground/data/bundle_babies.db`
 - **Discord Commands**: `!fc-bundle` (recommended), `!fc-baby` (legacy)
 - **Live Tracker**: `python bundle_baby_live_tracker.py --watch`
@@ -323,6 +328,7 @@ What to do with early-stage bundles:
 - **Web AI Access**: 
   - Guide: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/BABY_BUNDLE_GUIDE.md
   - Registry: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/BUNDLE_REGISTRY.md
+  - Ideas: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/BABY_IDEAS.md
   - Baby Strategies: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/baby_strategies
   - Cursor AI Strategies: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/incubator/agents/cursor_ai
 
