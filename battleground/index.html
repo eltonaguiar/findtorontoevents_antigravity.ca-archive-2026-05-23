@@ -142,6 +142,24 @@ h1{font-size:1.8rem;color:#fff;margin-bottom:4px;text-align:center;background:li
 .legend span{display:flex;align-items:center;gap:4px}
 .legend .dot{width:8px;height:8px;border-radius:50%}
 
+/* Glossary Section */
+.glossary-section{margin-bottom:24px;padding:16px;background:#0a0a12;border:1px solid #1e1e3a;border-radius:8px}
+.glossary-section h4{color:#3b82f6;font-size:.9rem;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid #1e1e3a}
+.status-item{display:flex;gap:12px;margin-bottom:10px;align-items:flex-start}
+.status-item .key{min-width:120px;flex-shrink:0}
+.status-item .desc{color:#aaa;font-size:.8rem;line-height:1.5}
+
+/* Tooltips */
+[data-tooltip]{position:relative;cursor:help}
+[data-tooltip]::after{content:attr(data-tooltip);position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);background:#1a1a2e;border:1px solid #3b82f6;border-radius:8px;padding:10px 14px;min-width:220px;max-width:320px;z-index:999;font-size:.72rem;color:#ccc;line-height:1.5;box-shadow:0 4px 20px rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .2s;white-space:normal}
+[data-tooltip]:hover::after{opacity:1}
+[data-tooltip]::before{content:'';position:absolute;bottom:calc(100% + 2px);left:50%;transform:translateX(-50%);border:6px solid transparent;border-top-color:#3b82f6;opacity:0;transition:opacity .2s}
+[data-tooltip]:hover::before{opacity:1}
+
+/* Status chip tooltips */
+.status-chip{position:relative}
+.status-chip:hover::after{content:attr(data-desc);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#1a1a2e;border:1px solid #3b82f6;border-radius:6px;padding:8px 12px;min-width:180px;z-index:100;font-size:.7rem;color:#ccc;line-height:1.4;box-shadow:0 4px 12px rgba(0,0,0,.5);white-space:normal}
+
 /* Responsive */
 @media(max-width:768px){
 .baby-strat-grid{grid-template-columns:1fr}
@@ -173,6 +191,24 @@ h1{font-size:1.8rem;color:#fff;margin-bottom:4px;text-align:center;background:li
 <a class="quick-link" href="#panel-directional">Long/Short Breakdown</a>
 <a class="quick-link" href="#panel-calendar">P&amp;L Calendar</a>
 <a class="quick-link" href="#panel-status">Status Definitions</a>
+</div>
+
+<!-- Info Banner -->
+<div class="info-banner" style="background:linear-gradient(135deg,#3b82f622,#22c55e22);border:1px solid #3b82f644;border-radius:8px;padding:16px 20px;margin-bottom:24px">
+<h3 style="color:#3b82f6;font-size:1rem;margin-bottom:8px;display:flex;align-items:center;gap:8px">📚 How to Read This Dashboard</h3>
+<p style="color:#aaa;font-size:.85rem;line-height:1.6;margin:0">
+<strong style="color:#fff">Status:</strong> 
+<span style="background:#22c55e22;color:#22c55e;padding:2px 6px;border-radius:4px;font-size:.75rem">PASSED</span> = Backtest passed → Ready for paper trading. 
+<span style="background:#eab30822;color:#eab308;padding:2px 6px;border-radius:4px;font-size:.75rem">PAPER</span> = In 30-day forward test. 
+<span style="background:#3b82f622;color:#3b82f6;padding:2px 6px;border-radius:4px;font-size:.75rem">GRADUATED</span> = Paper test complete → Ready for live.<br>
+<strong style="color:#fff">Data:</strong> 
+<span style="background:#22c55e22;color:#22c55e;padding:2px 6px;border-radius:4px;font-size:.75rem">REAL</span> = 100% real market data. 
+<span style="background:#eab30822;color:#eab308;padding:2px 6px;border-radius:4px;font-size:.75rem">MIXED</span> = Real + BTC-proxy for cross-assets.<br>
+<strong style="color:#fff">Metrics:</strong> 
+<span style="background:#a855f722;color:#a855f7;padding:2px 6px;border-radius:4px;font-size:.75rem">FORWARD</span> = Live paper trading performance (out-of-sample). 
+<span style="background:#3b82f622;color:#3b82f6;padding:2px 6px;border-radius:4px;font-size:.75rem">BACKTEST</span> = Historical backtest (in-sample).<br>
+<span style="color:#888">💡 Hover over status badges and filter buttons for detailed explanations. Scroll down for full glossary.</span>
+</p>
 </div>
 
 <!-- Alert Banner -->

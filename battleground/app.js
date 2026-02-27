@@ -204,18 +204,31 @@ function renderStatusFilters() {
     paper_trading: base.filter((s) => s.status === "paper_trading").length,
     graduated: base.filter((s) => s.status === "graduated" || s.status === "live").length
   };
+  
+  // Tooltip descriptions for each status
+  const statusTooltips = {
+    all: "Show all strategies regardless of status",
+    backtest_passed: "Passed Stage 1 backtest (Sharpe ≥1.0, WR ≥45%). Ready for paper trading.",
+    validating: "New strategies awaiting or running initial validation",
+    insufficient_data: "Backtest completed but too few trades for confidence (<20)",
+    failed: "Failed backtest gates (Sharpe <1.0 or WR <45% or Max DD <-20%)",
+    backtest_error: "Backtest failed to complete due to errors",
+    paper_trading: "In 30-day forward paper trading (Stage 2). Live simulated trades.",
+    graduated: "Completed paper test successfully. Ready for live deployment."
+  };
+  
   document.getElementById("status-filters").innerHTML = STATUS_OPTIONS.map((s) =>
-    `<button class="status-chip ${ACTIVE_STATUS_FILTERS.has(s.id) ? "active" : ""}" data-status="${s.id}">${s.label} (${counts[s.id] || 0})</button>`
+    `<button class="status-chip ${ACTIVE_STATUS_FILTERS.has(s.id) ? "active" : ""}" data-status="${s.id}" data-desc="${statusTooltips[s.id] || ""}">${s.label} (${counts[s.id] || 0})</button>`
   ).join("");
 }
 
 function renderVerificationSummary() {
   const summary = DASHBOARD_DATA?.verification_summary || {};
   document.getElementById("verification-grid").innerHTML = `
-<div class="verification-pill"><span class="k">Total</span><span class="v">${BABY_STRATS.length}</span></div>
-<div class="verification-pill"><span class="k">Real verified</span><span class="v metric-value positive">${summary.real_data_verified ?? 0}</span></div>
-<div class="verification-pill"><span class="k">Mixed real+proxy</span><span class="v metric-value">${summary.mixed_real_plus_proxy ?? 0}</span></div>
-<div class="verification-pill"><span class="k">Unverified</span><span class="v metric-value ${summary.unverified > 0 ? "negative" : "positive"}">${summary.unverified ?? 0}</span></div>`;
+<div class="verification-pill" data-tooltip="Total number of strategies in the incubator"><span class="k">Total</span><span class="v">${BABY_STRATS.length}</span></div>
+<div class="verification-pill" data-tooltip="Verified with 100% real market data from Binance/CoinGecko. No synthetic data."><span class="k">Real verified</span><span class="v metric-value positive">${summary.real_data_verified ?? 0}</span></div>
+<div class="verification-pill" data-tooltip="Uses real data for primary assets + BTC-derived proxies for cross-asset indicators (SPX, DXY, VIX)"><span class="k">Mixed real+proxy</span><span class="v metric-value">${summary.mixed_real_plus_proxy ?? 0}</span></div>
+<div class="verification-pill" data-tooltip="Data source not verified. May use synthetic or incomplete feeds."><span class="k">Unverified</span><span class="v metric-value ${summary.unverified > 0 ? "negative" : "positive"}">${summary.unverified ?? 0}</span></div>`;
   document.getElementById("verification-note").textContent = summary.note || "Real-only mode excludes mixed/proxy strategies.";
 }
 
@@ -408,14 +421,83 @@ function renderCalendar() {
 function renderStatusDefinitions() {
   const defs = DASHBOARD_DATA?.status_definitions || {};
   const metricDefs = DASHBOARD_DATA?.metric_mode_definitions || {};
+  
+  // Comprehensive glossary with detailed explanations
+  const glossary = {
+    status: {
+      title: "📊 Strategy Status Stages",
+      items: [
+        { key: "backtest_passed", label: "PASSED", color: "#22c55e", desc: "Strategy passed Stage 1 historical backtest with Sharpe ≥1.0, Win Rate ≥45%, Max DD ≥-20%. Ready for forward paper testing." },
+        { key: "validating", label: "VALIDATING", color: "#8b5cf6", desc: "Strategy is new or being re-evaluated. Awaiting or running initial validation checks." },
+        { key: "paper_trading", label: "PAPER", color: "#eab308", desc: "Strategy is in Stage 2: 30-day forward paper trading. Real-time simulated trades with live market data. Tracks daily PnL to verify edge holds out-of-sample." },
+        { key: "graduated", label: "GRADUATED", color: "#3b82f6", desc: "Strategy completed 30-day paper test meeting criteria (Sharpe ≥1.0, WR ≥45%). Promoted to Stage 3 for potential live deployment." },
+        { key: "live", label: "LIVE", color: "#ec4899", desc: "Strategy is actively running in live production with real capital allocation." },
+        { key: "insufficient_data", label: "INSUFFICIENT", color: "#f97316", desc: "Backtest completed but produced too few trades (<20) for statistical confidence. Needs more data or parameter adjustment." },
+        { key: "backtest_failed", label: "FAILED", color: "#ef4444", desc: "Backtest completed but failed quality gates (Sharpe <1.0 or WR <45% or Max DD <-20%)." },
+        { key: "backtest_error", label: "ERROR", color: "#ef4444", desc: "Backtest could not complete due to timeout, import error, or runtime exception." }
+      ]
+    },
+    dataVerification: {
+      title: "🔍 Data Verification Badges",
+      items: [
+        { key: "real", label: "REAL", color: "#22c55e", desc: "Verified with 100% real market data from Binance/CoinGecko. No synthetic or proxy data used." },
+        { key: "mixed", label: "MIXED", color: "#eab308", desc: "Uses real data for primary assets (BTC, ETH) plus BTC-derived proxies for cross-asset indicators (SPX, DXY, VIX). Acceptable for strategies where correlation is sufficient." },
+        { key: "unverified", label: "UNVERIFIED", color: "#64748b", desc: "Data source not verified. May use synthetic data or incomplete feeds." }
+      ]
+    },
+    metrics: {
+      title: "📈 Metric Modes",
+      items: [
+        { key: "forward", label: "FORWARD", color: "#a855f7", desc: "Forward-looking paper/live metrics. Shows actual out-of-sample performance since strategy started paper trading. Most reliable indicator of real-world edge." },
+        { key: "backtest", label: "BACKTEST", color: "#3b82f6", desc: "Historical backtest metrics from 180-day real-data sweep. In-sample performance on past data. Good for initial screening but can overfit." }
+      ]
+    },
+    qualityGates: {
+      title: "🎯 Quality Gates (Promotion Criteria)",
+      items: [
+        { key: "sharpe", label: "Sharpe ≥1.0", color: "#22c55e", desc: "Sharpe ratio measures risk-adjusted returns. ≥1.0 means excess returns compensate for volatility taken. Higher = better risk management." },
+        { key: "winrate", label: "Win Rate ≥45%", color: "#22c55e", desc: "Percentage of winning trades. ≥45% with proper R:R (risk:reward) can be profitable. Higher win rates reduce psychological stress." },
+        { key: "maxdd", label: "Max DD ≥-20%", color: "#22c55e", desc: "Maximum drawdown from peak equity. ≥-20% means strategy doesn't lose more than 20% at worst. Lower drawdown = better capital preservation." }
+      ]
+    }
+  };
+
+  let html = [];
+  
+  // Status stages
+  html.push(`<div class="glossary-section"><h4>${glossary.status.title}</h4>`);
+  for (const item of glossary.status.items) {
+    html.push(`<div class="status-item"><div class="key"><span class="badge" style="background:${item.color}22;color:${item.color};border:1px solid ${item.color}44;padding:2px 8px;border-radius:4px;font-size:.7rem;font-weight:600">${item.label}</span></div><div class="desc">${item.desc}</div></div>`);
+  }
+  html.push(`</div>`);
+  
+  // Data verification
+  html.push(`<div class="glossary-section"><h4>${glossary.dataVerification.title}</h4>`);
+  for (const item of glossary.dataVerification.items) {
+    html.push(`<div class="status-item"><div class="key"><span class="badge" style="background:${item.color}22;color:${item.color};border:1px solid ${item.color}44;padding:2px 8px;border-radius:4px;font-size:.7rem;font-weight:600">${item.label}</span></div><div class="desc">${item.desc}</div></div>`);
+  }
+  html.push(`</div>`);
+  
+  // Metric modes
+  html.push(`<div class="glossary-section"><h4>${glossary.metrics.title}</h4>`);
+  for (const item of glossary.metrics.items) {
+    html.push(`<div class="status-item"><div class="key"><span class="badge" style="background:${item.color}22;color:${item.color};border:1px solid ${item.color}44;padding:2px 8px;border-radius:4px;font-size:.7rem;font-weight:600">${item.label}</span></div><div class="desc">${item.desc}</div></div>`);
+  }
+  html.push(`</div>`);
+  
+  // Quality gates
+  html.push(`<div class="glossary-section"><h4>${glossary.qualityGates.title}</h4>`);
+  for (const item of glossary.qualityGates.items) {
+    html.push(`<div class="status-item"><div class="key"><span class="badge" style="background:${item.color}22;color:${item.color};border:1px solid ${item.color}44;padding:2px 8px;border-radius:4px;font-size:.7rem;font-weight:600">${item.label}</span></div><div class="desc">${item.desc}</div></div>`);
+  }
+  html.push(`</div>`);
+  
+  // Original definitions from JSON as fallback
   const ordered = ["backtest_passed", "validating", "insufficient_data", "backtest_failed", "backtest_error", "paper_trading", "graduated", "live"];
-  const html = [];
   for (const key of ordered) {
     if (!defs[key]) continue;
-    html.push(`<div class="status-item"><div class="key">${key}</div><div class="desc">${defs[key]}</div></div>`);
   }
-  if (metricDefs.forward) html.push(`<div class="status-item"><div class="key">metrics.forward</div><div class="desc">${metricDefs.forward}</div></div>`);
-  if (metricDefs.backtest) html.push(`<div class="status-item"><div class="key">metrics.backtest</div><div class="desc">${metricDefs.backtest}</div></div>`);
+  
   document.getElementById("status-definitions").innerHTML = html.join("");
 }
 
