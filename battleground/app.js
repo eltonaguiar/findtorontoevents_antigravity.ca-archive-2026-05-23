@@ -253,17 +253,23 @@ function renderBabyStrats() {
     const dataClass = s.realDataVerified ? "real" : (s.verificationLevel.includes("mixed") ? "mixed" : "unknown");
     const dataText = s.realDataVerified ? "REAL" : (s.verificationLevel.includes("mixed") ? "MIXED" : "UNKNOWN");
 
+    // Determine trade label and tooltip based on metric mode
+    const tradeLabel = METRIC_MODE === "forward" ? "FW Trades" : "BT Trades";
+    const tradeTooltip = METRIC_MODE === "forward" 
+      ? "Forward trades: Live paper trading since promotion" 
+      : "Backtest trades: Historical simulation over 180 days";
+    
     return `
 <div class="baby-strat-card">
 <div class="strat-header"><span class="strat-name">${s.name.replace(/_/g, "_<wbr>")}</span><span class="badge ${badge.cls}">${badge.text}</span></div>
-<div class="strat-meta"><span>by ${s.agent}</span><span class="data-badge ${dataClass}">${dataText}</span></div>
+<div class="strat-meta"><span>by ${s.agent}</span><span class="data-badge ${dataClass}" title="${s.realDataVerified ? 'Uses real market data (Binance OHLCV)' : 'Uses mixed/proxy data'}">${dataText}</span></div>
 <div class="backtest-preview">
 <div class="metric"><label>${METRIC_MODE === "forward" ? "FW WR" : "BT WR"}</label><span class="metric-value ${metricClass((wr ?? 0) - 50)}">${wr === null ? "n/a" : wr.toFixed(1) + "%"}</span></div>
 <div class="metric"><label>${METRIC_MODE === "forward" ? "FW Sharpe" : "BT Sharpe"}</label><span class="metric-value ${metricClass(sh)}">${sh === null ? "n/a" : sh.toFixed(2)}</span></div>
 <div class="metric"><label>${METRIC_MODE === "forward" ? "FW Max DD" : "BT Max DD"}</label><span class="metric-value ${metricClass(dd, false)}">${dd === null ? "n/a" : dd.toFixed(1) + "%"}</span></div>
-<div class="metric"><label>Trades</label><span class="metric-value ${trades > 0 ? "positive" : "gray"}">${trades}</span></div>
+<div class="metric" title="${tradeTooltip}"><label>${tradeLabel}</label><span class="metric-value ${trades > 0 ? "positive" : "gray"}">${trades}</span></div>
 </div>
-${forwardMissing ? '<div class="trades-count" style="text-align:left;color:#9aa0d1">No forward sample yet. Switch to backtest mode.</div>' : ""}
+${forwardMissing ? '<div class="trades-count" style="text-align:left;color:#9aa0d1;margin-top:8px"><strong>No forward data yet.</strong> This strategy is in backtest stage. Switch to Backtest mode to see historical results.</div>' : ""}
 ${s.failureReason ? `<div class="trades-count" style="text-align:left;margin-top:8px;color:#999">${s.failureReason}</div>` : ""}
 </div>`;
   }).join("");
@@ -306,6 +312,13 @@ function renderDirectionalTable() {
   }
   tbody.innerHTML = rows.map((s) => {
     const badge = statusBadge(s.status);
+    // Directional metrics currently come from the backtest directional dataset.
+    // Badge encodes BOTH data provenance (REAL/MIXED) and stage (BT/FW).
+    const stage = "BT";
+    const dataLabel = s.realDataVerified ? `REAL-${stage}` : `MIXED-${stage}`;
+    const dataTitle = s.realDataVerified
+      ? "REAL-BT: real market data, backtest directional metrics (not forward)."
+      : "MIXED-BT: mixed/proxy data, backtest directional metrics (not forward).";
     return `
 <tr>
 <td><strong>${s.name}</strong><br><small style="color:#666">${s.agent}</small></td>
@@ -313,7 +326,7 @@ function renderDirectionalTable() {
 <td>${dirText(s.directional.overall)}</td>
 <td>${dirText(s.directional.long)}</td>
 <td>${dirText(s.directional.short)}</td>
-<td><span class="data-badge ${s.realDataVerified ? "real" : "mixed"}">${s.realDataVerified ? "REAL" : "MIXED"}</span></td>
+<td><span class="data-badge ${s.realDataVerified ? "real" : "mixed"}" title="${dataTitle}">${dataLabel}</span></td>
 </tr>`;
   }).join("");
 }
