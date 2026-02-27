@@ -1,144 +1,5 @@
 [
   {
-    "timestamp": "2026-02-23T14:52:32Z",
-    "status": "COMPLETE",
-    "runtime_sec": 354.9,
-    "symbols_scanned": 142,
-    "signals_found": 16,
-    "new_picks": 2,
-    "total_active_picks": 42,
-    "signal_details": [
-      {
-        "algorithm": "pairs-trading",
-        "algorithmName": "Pairs Trading (Cointegration)",
-        "tier": "TIER_1",
-        "symbol": "MSFT",
-        "reason": "Spread z-score -2.09 vs GOOGL (cointegration reversion)",
-        "new": false
-      },
-      {
-        "algorithm": "betting-against-beta",
-        "algorithmName": "Betting Against Beta",
-        "tier": "TIER_1",
-        "symbol": "XLV",
-        "reason": "Low beta 0.40 + above 200d SMA (BAB premium)",
-        "new": false
-      },
-      {
-        "algorithm": "betting-against-beta",
-        "algorithmName": "Betting Against Beta",
-        "tier": "TIER_1",
-        "symbol": "XOM",
-        "reason": "Low beta 0.13 + above 200d SMA (BAB premium)",
-        "new": false
-      },
-      {
-        "algorithm": "quality-minus-junk",
-        "algorithmName": "Quality Minus Junk",
-        "tier": "TIER_1",
-        "symbol": "XOM",
-        "reason": "Quality z-score 0.58 + above 200d SMA (QMJ premium)",
-        "new": true
-      },
-      {
-        "algorithm": "ema-ribbon",
-        "algorithmName": "EMA Ribbon (8/13/21/34/55)",
-        "tier": "TIER_1",
-        "symbol": "XBI",
-        "reason": "EMA Ribbon bullish (drought fallback): spread=2.3%",
-        "new": false
-      },
-      {
-        "algorithm": "options-flow-scout",
-        "algorithmName": "Options Flow Fear Contrarian",
-        "tier": "SCOUT",
-        "symbol": "META",
-        "reason": "Options fear spike: market PCR=1.40 (>0.9) + RSI=26.9 oversold",
-        "new": false
-      },
-      {
-        "algorithm": "macd-hidden-div-scout",
-        "algorithmName": "MACD Histogram Hidden Divergence",
-        "tier": "SCOUT",
-        "symbol": "BAC",
-        "reason": "MACDHiddenDiv: price HL +0.5% \u00b7 hist\u2193 0.0489\u2192-0.1581 \u00b7 MACD=-0.2892 \u00b7 SMA50=-3.1%",
-        "new": false
-      },
-      {
-        "algorithm": "rsi-divergence-scout",
-        "algorithmName": "RSI Bullish Divergence Reversal",
-        "tier": "SCOUT",
-        "symbol": "TSLA",
-        "reason": "RSI bullish divergence: price 410.63 < 417.07 (lower low), RSI 41.0 > 37.0 (higher low +4.0), RSI oversold at 41.0 \u2014 momentum reversal signal",
-        "new": false
-      },
-      {
-        "algorithm": "quality-momentum-scout",
-        "algorithmName": "Quality + Momentum (Multi-Factor)",
-        "tier": "TIER_1",
-        "symbol": "XOM",
-        "reason": "Quality+Momentum: beta=0.52, 20d=+12.1% (+12.4% vs SPY), RV=31%, above SMA200",
-        "new": true
-      },
-      {
-        "algorithm": "btc-4h-rsi-macd-scout",
-        "algorithmName": "BTC 4H RSI+MACD Confluence",
-        "tier": "TIER_1",
-        "symbol": "BNB-USD",
-        "reason": "BTC-RSI-MACD: RSI 44.0 oversold, MACD bullish cross, vol 0.9x, below 200MA",
-        "new": false
-      },
-      {
-        "algorithm": "crypto-fear-reversal-scout",
-        "algorithmName": "Extreme Fear Contrarian Buy",
-        "tier": "TIER_1",
-        "symbol": "BNB-USD",
-        "reason": "Extreme Fear Buy: F&G=5, RSI=44",
-        "new": false
-      },
-      {
-        "algorithm": "crypto-fear-reversal-scout",
-        "algorithmName": "Extreme Fear Contrarian Buy",
-        "tier": "TIER_1",
-        "symbol": "XRP-USD",
-        "reason": "Extreme Fear Buy: F&G=5, RSI=44",
-        "new": false
-      },
-      {
-        "algorithm": "crypto-fear-reversal-scout",
-        "algorithmName": "Extreme Fear Contrarian Buy",
-        "tier": "TIER_1",
-        "symbol": "ADA-USD",
-        "reason": "Extreme Fear Buy: F&G=5, RSI=52",
-        "new": false
-      },
-      {
-        "algorithm": "crypto-fear-reversal-scout",
-        "algorithmName": "Extreme Fear Contrarian Buy",
-        "tier": "TIER_1",
-        "symbol": "DOGE-USD",
-        "reason": "Extreme Fear Buy: F&G=5, RSI=51, price recovering",
-        "new": false
-      },
-      {
-        "algorithm": "london-breakout-scout",
-        "algorithmName": "London Session Breakout (Forex)",
-        "tier": "TIER_1",
-        "symbol": "GBPJPY=X",
-        "reason": "London Breakout: range 0.35339 < ATR 1.09517 (tight), broke 208.65172, strength 0.55x ATR",
-        "new": false
-      },
-      {
-        "algorithm": "london-breakout-scout",
-        "algorithmName": "London Session Breakout (Forex)",
-        "tier": "TIER_1",
-        "symbol": "EURJPY=X",
-        "reason": "London Breakout: range 0.13281 < ATR 0.62480 (tight), broke 182.08641, strength 0.87x ATR",
-        "new": false
-      }
-    ]
-  },
-  {
     "timestamp": "2026-02-23T15:52:36Z",
     "status": "COMPLETE",
     "runtime_sec": 353.0,
@@ -12519,6 +12380,185 @@
         "tier": "TIER_1",
         "symbol": "XRP-USD",
         "reason": "BB Squeeze Breakout: bbw=0.1397 (compressed), price broke upper BB $1.5165, vol 0.1x",
+        "new": false
+      },
+      {
+        "algorithm": "forex-rsi-ema-scout",
+        "algorithmName": "Forex RSI + EMA200 Confluence",
+        "tier": "TIER_1",
+        "symbol": "GBPUSD=X",
+        "reason": "RSI-EMA Confluence: RSI 47\u219233 (oversold cross), above EMA200 (+0.78%), 5d momentum -0.08%, golden cross",
+        "new": false
+      }
+    ]
+  },
+  {
+    "timestamp": "2026-02-27T17:38:37Z",
+    "status": "COMPLETE",
+    "runtime_sec": 389.0,
+    "symbols_scanned": 142,
+    "signals_found": 20,
+    "new_picks": 0,
+    "total_active_picks": 49,
+    "signal_details": [
+      {
+        "algorithm": "crypto-momentum-scout",
+        "algorithmName": "Crypto RSI Scout",
+        "tier": "SCOUT",
+        "symbol": "ZEC-USD",
+        "reason": "[Scout] RSI oversold (22.2)",
+        "new": false
+      },
+      {
+        "algorithm": "momentum-factor",
+        "algorithmName": "12-1 Momentum Factor",
+        "tier": "TIER_1",
+        "symbol": "NVDA",
+        "reason": "STOP_LOSS -3.6% (ATR stop=179.7593)",
+        "new": false
+      },
+      {
+        "algorithm": "cci-crypto-reversal",
+        "algorithmName": "CCI Reversal Scout",
+        "tier": "SCOUT",
+        "symbol": "ENJ-USD",
+        "reason": "CCI reversal: -74\u2192-69 (threshold=-70)",
+        "new": false
+      },
+      {
+        "algorithm": "carry-trade-momentum",
+        "algorithmName": "Carry Trade Momentum",
+        "tier": "TIER_1",
+        "symbol": "AUDJPY=X",
+        "reason": "Carry momentum: above SMA50, 10d=2.02%, RSI 54",
+        "new": false
+      },
+      {
+        "algorithm": "carry-trade-momentum",
+        "algorithmName": "Carry Trade Momentum",
+        "tier": "TIER_1",
+        "symbol": "NZDJPY=X",
+        "reason": "Carry momentum: above SMA50, 10d=0.73%, RSI 39",
+        "new": false
+      },
+      {
+        "algorithm": "carry-trade-momentum",
+        "algorithmName": "Carry Trade Momentum",
+        "tier": "TIER_1",
+        "symbol": "CADJPY=X",
+        "reason": "Carry momentum: above SMA50, 10d=1.39%, RSI 44",
+        "new": false
+      },
+      {
+        "algorithm": "carry-trade-momentum",
+        "algorithmName": "Carry Trade Momentum",
+        "tier": "TIER_1",
+        "symbol": "EURJPY=X",
+        "reason": "Carry momentum: above SMA50, 10d=1.29%, RSI 42",
+        "new": false
+      },
+      {
+        "algorithm": "carry-trade-momentum",
+        "algorithmName": "Carry Trade Momentum",
+        "tier": "TIER_1",
+        "symbol": "AUDUSD=X",
+        "reason": "Carry momentum: above SMA50, 10d=0.29%, RSI 56",
+        "new": false
+      },
+      {
+        "algorithm": "carry-trade-momentum",
+        "algorithmName": "Carry Trade Momentum",
+        "tier": "TIER_1",
+        "symbol": "NZDUSD=X",
+        "reason": "Carry momentum: above SMA50, 10d=-0.97%, RSI 38",
+        "new": false
+      },
+      {
+        "algorithm": "meme-velocity",
+        "algorithmName": "Meme Velocity Pump Detector",
+        "tier": "TIER_1",
+        "symbol": "NVAX",
+        "reason": "Meme velocity: 5d=9% 3d=7%, vol 1.2x, RSI=68, ST=100%bull",
+        "new": false
+      },
+      {
+        "algorithm": "hh-hl-scout",
+        "algorithmName": "Higher-High Higher-Low Structure",
+        "tier": "SCOUT",
+        "symbol": "NVDA",
+        "reason": "HH+HL structure: HH +3.8% \u00b7 HL +4.8% \u00b7 price -9.0% from swing high \u00b7 RSI=43.5",
+        "new": false
+      },
+      {
+        "algorithm": "hh-hl-scout",
+        "algorithmName": "Higher-High Higher-Low Structure",
+        "tier": "SCOUT",
+        "symbol": "QQQ",
+        "reason": "HH+HL structure: HH +1.1% \u00b7 HL +1.0% \u00b7 price -1.7% from swing high \u00b7 RSI=47.4",
+        "new": false
+      },
+      {
+        "algorithm": "call-surge-scout",
+        "algorithmName": "Options Call Volume Surge",
+        "tier": "SCOUT",
+        "symbol": "UBER",
+        "reason": "Call surge: vol/OI=19.7% \u00b7 PCR=0.42 \u00b7 RSI=52.0 \u00b7 above SMA20",
+        "new": false
+      },
+      {
+        "algorithm": "rsi-divergence-scout",
+        "algorithmName": "RSI Bullish Divergence Reversal",
+        "tier": "SCOUT",
+        "symbol": "MSFT",
+        "reason": "RSI bullish divergence: price 384.47 < 395.96 (lower low), RSI 28.7 > 18.2 (higher low +10.5), RSI oversold at 28.7 \u2014 momentum reversal signal",
+        "new": false
+      },
+      {
+        "algorithm": "rsi-divergence-scout",
+        "algorithmName": "RSI Bullish Divergence Reversal",
+        "tier": "SCOUT",
+        "symbol": "GOOGL",
+        "reason": "RSI bullish divergence: price 307.38 < 310.90 (lower low), RSI 29.3 > 24.0 (higher low +5.3), RSI oversold at 29.3 \u2014 momentum reversal signal",
+        "new": false
+      },
+      {
+        "algorithm": "rsi-divergence-scout",
+        "algorithmName": "RSI Bullish Divergence Reversal",
+        "tier": "SCOUT",
+        "symbol": "MSTR",
+        "reason": "RSI bullish divergence: price 123.71 < 125.20 (lower low), RSI 41.9 > 37.3 (higher low +4.6), RSI oversold at 41.9 \u2014 momentum reversal signal",
+        "new": false
+      },
+      {
+        "algorithm": "rs-breakout-scout",
+        "algorithmName": "Relative Strength Breakout",
+        "tier": "TIER_1",
+        "symbol": "SLV",
+        "reason": "RS breakout: 20d RS high=0.1239, RS 5d chg=+11.47% vs SPY, above SMA50",
+        "new": false
+      },
+      {
+        "algorithm": "crypto-fear-reversal-scout",
+        "algorithmName": "Extreme Fear Contrarian Buy",
+        "tier": "TIER_1",
+        "symbol": "BTC-USD",
+        "reason": "Extreme Fear Buy: F&G=13, RSI=37",
+        "new": false
+      },
+      {
+        "algorithm": "crypto-fear-reversal-scout",
+        "algorithmName": "Extreme Fear Contrarian Buy",
+        "tier": "TIER_1",
+        "symbol": "AVAX-USD",
+        "reason": "Extreme Fear Buy: F&G=13, RSI=44",
+        "new": false
+      },
+      {
+        "algorithm": "crypto-fear-reversal-scout",
+        "algorithmName": "Extreme Fear Contrarian Buy",
+        "tier": "TIER_1",
+        "symbol": "XRP-USD",
+        "reason": "Extreme Fear Buy: F&G=13, RSI=39",
         "new": false
       },
       {
