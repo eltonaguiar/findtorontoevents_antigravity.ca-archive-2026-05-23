@@ -85,7 +85,18 @@ incubator/agents/{agent}/paper_trades/*_config.json
     <span class="agent">by cursor_ai</span>
     <span class="days-left">23 days left</span>
   </div>
+  
+  <!-- TIERED TESTING BADGES -->
+  <div class="tier-badges">
+    <span class="tier-badge tier1-pass" title="Tier 1: Passed Multi-Pair">T1 ✅</span>
+    <span class="tier-badge tier2-pass" title="Tier 2: Passed 3/3 Timeframes">T2 ✅</span>
+  </div>
+  
   <div class="backtest-preview">
+    <div class="metric">
+      <label>Best Pair</label>
+      <value>SOL/USDT</value>
+    </div>
     <div class="metric">
       <label>Backtest WR</label>
       <value class="positive">54%</value>
@@ -163,11 +174,42 @@ Legend: ✅ Beats backtest | ⚠️ Close to backtest | ❌ Worse than backtest
 - 🟠 `MARGINAL` - Forward test underperforming backtest
 - ❌ `DEGRADED` - Forward test significantly worse (circuit breaker)
 
-**Multi-Pair Verification Badges:**
+**TIERED TESTING BADGES (NEW)**
+
+**Tier 1: Multi-Pair Validation**
+- 🔵 `T1-PASS` - Passed Tier 1 (verified on BTC/ETH/SOL)
+- 🔴 `T1-FAIL` - Failed Tier 1 (eliminated)
+
+**Tier 2: Multi-Timeframe Validation**
+- 🟢 `T2-FULL` - Fully Robust (passed 1h/4h/1d)
+- 🟡 `T2-PART` - Partially Robust (passed 1-2 timeframes)
+- 🔴 `T2-FAIL` - Failed Tier 2
+
+**Tier 1 Criteria (must pass on ≥1 pair):**
+| Metric | Threshold | Required |
+|--------|-----------|----------|
+| Sharpe Ratio | ≥ 1.0 | ✅ Yes |
+| Win Rate | ≥ 45% | ✅ Yes |
+| Max Drawdown | ≤ 25% | ✅ Yes |
+| Min Trades | ≥ 12 | ✅ Yes |
+
+**Tier 2 Criteria (tested on best pair from Tier 1):**
+| Timeframe | Tested | Pass Criteria |
+|-----------|--------|---------------|
+| 1h | ✅ | Same as Tier 1 |
+| 4h | ✅ | Same as Tier 1 |
+| 1d | ✅ | Same as Tier 1 |
+
+*Strategy must pass Tier 1 to advance to Tier 2*
+*Strategy must pass ALL timeframes in Tier 2 to be "Fully Robust"*
+
+---
+
+**Legacy Multi-Pair Verification Badges:**
 - 🔵 `MULTI` - Strategy verified on BTC, ETH, or SOL (multi-pair tested)
 - ⚪ `SINGLE` - Single pair only (not multi-pair verified)
 
-**Multi-Pair Criteria:**
+**Legacy Multi-Pair Criteria:**
 | Pair | Directions | Min Sharpe | Min WR | Max DD |
 |------|------------|------------|--------|--------|
 | BTC | LONG/SHORT/BOTH | 1.0 | 45% | 25% |

@@ -88,7 +88,38 @@ sandbox.write_strategy("rsi_bounce_v1.py", code)
 
 ### Stage 2: Backtest Validation (First Steps)
 
-**Gate Requirements:**
+**TIERED TESTING SYSTEM (NEW)**
+
+All strategies MUST pass through a 2-tier validation system before advancing:
+
+#### TIER 1: Multi-Pair Validation (Gate 1)
+**Tested on:** BTC/USDT, ETH/USDT, SOL/USDT (1h timeframe)
+
+**Pass Criteria (must meet ALL on at least 1 pair):**
+| Metric | Minimum | Why |
+|--------|---------|-----|
+| Sharpe Ratio | ≥ 1.0 | Risk-adjusted returns |
+| Win Rate | ≥ 45% | Not guessing |
+| Max Drawdown | ≤ 25% | Survivability |
+| Trades | ≥ 12 | Statistical significance |
+
+**Outcome:**
+- **PASS:** Strategy advances to Tier 2
+- **FAIL:** Strategy stops here (eliminated)
+
+#### TIER 2: Multi-Timeframe Validation (Gate 2)
+**Only for strategies that passed Tier 1**
+**Tested on:** 1h, 4h, 1d timeframes (on best pair from Tier 1)
+
+**Pass Criteria (must meet ALL on each timeframe):**
+Same criteria as Tier 1
+
+**Outcomes:**
+- **Fully Robust:** Passes all 3 timeframes → Ready for paper trading
+- **Partially Robust:** Passes 1-2 timeframes → May re-test with adjustments
+- **Failed:** Passes 0 timeframes → Returns to Tier 1 or eliminated
+
+**Legacy Gate Requirements (Deprecated - Use Tiered System Above):**
 | Metric | Minimum | Why |
 |--------|---------|-----|
 | Sharpe Ratio | ≥ 1.0 | Risk-adjusted returns |
@@ -96,6 +127,19 @@ sandbox.write_strategy("rsi_bounce_v1.py", code)
 | Max Drawdown | ≤ 20% | Survivability |
 | DSR Probability | ≥ 75% | Not overfit |
 | Uniqueness | < 90% similar | Diversity check |
+
+All strategies must pass multi-pair validation on **BTC, ETH, and SOL**:
+
+| Pair | Test | Criteria | Status |
+|------|------|----------|--------|
+| BTC | LONG/SHORT/BOTH | Sharpe≥1.0, WR≥45%, DD≤25% | Required |
+| ETH | LONG/SHORT/BOTH | Sharpe≥1.0, WR≥45%, DD≤25% | Required |
+| SOL | LONG/SHORT/BOTH | Sharpe≥1.0, WR≥45%, DD≤25% | Required |
+
+**Multi-Pair Verification:**
+- Strategy must pass on **at least 1 pair** to continue
+- Best performing pair/direction is tracked
+- Strategies failing all pairs are **eliminated**
 
 **Pass:** → Stage 3 (Paper Trading)  
 **Fail:** → Archive to `incubator/archive/rejected/`

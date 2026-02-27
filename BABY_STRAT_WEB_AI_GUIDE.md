@@ -70,6 +70,23 @@ WEB AI (You)
 
 ### EXPECTED REGIME
 {trending/ranging/volatile}
+
+### TESTING REQUIREMENTS (CRITICAL - READ THIS)
+**Your strategy MUST pass the Tiered Testing System:**
+
+**Tier 1: Multi-Pair Validation**
+- Tested on: BTC/USDT, ETH/USDT, SOL/USDT (1h timeframe)
+- Must pass on at least 1 pair:
+  - Sharpe ≥ 1.0
+  - Win Rate ≥ 45%
+  - Max Drawdown ≤ 25%
+  - Min 12 trades
+
+**Tier 2: Multi-Timeframe Validation** (only if Tier 1 passed)
+- Tested on: 1h, 4h, 1d (best pair from Tier 1)
+- Must pass criteria on all 3 timeframes to be "Fully Robust"
+
+**Design for ROBUSTNESS across multiple assets and timeframes!**
 ```
 
 ---

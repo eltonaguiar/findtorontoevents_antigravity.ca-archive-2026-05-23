@@ -99,7 +99,68 @@ incubator/agents/kimi_01/
 
 **Trigger:** You submit strategy to validation pipeline
 
-### Automated Checks:
+### TIERED TESTING SYSTEM (New - Required for ALL strategies)
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                    TIER 1: MULTI-PAIR VALIDATION                │
+│                    Test: BTC, ETH, SOL (1h timeframe)           │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+                    ┌─────────┴─────────┐
+                    ▼                   ▼
+              [PASS on 1+]          [FAIL all]
+                    │                   │
+                    ▼                   ▼
+         ┌──────────────────┐    [ELIMINATED]
+         │  Advance to      │
+         │  Tier 2          │
+         └──────────────────┘
+                    │
+                    ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                TIER 2: MULTI-TIMEFRAME VALIDATION               │
+│                Test: 1h, 4h, 1d (best pair from Tier 1)         │
+└─────────────────────────────────────────────────────────────────┘
+                    │
+        ┌───────────┼───────────┐
+        ▼           ▼           ▼
+   [3/3 pass]  [1-2 pass]   [0 pass]
+        │           │           │
+        ▼           ▼           ▼
+   [FULLY       [PARTIALLY   [Return to
+    ROBUST]      ROBUST]      Tier 1]
+```
+
+### Tier 1: Multi-Pair Validation
+**Tested on:** BTC/USDT, ETH/USDT, SOL/USDT (1h timeframe)
+
+**Pass Criteria (must meet ALL on at least 1 pair):**
+| Metric | Threshold | Result if Failed |
+|--------|-----------|------------------|
+| Sharpe Ratio | ≥ 1.0 | Reject (try other pairs) |
+| Win Rate | ≥ 45% | Reject |
+| Max Drawdown | ≤ 25% | Reject |
+| Trades | ≥ 12 | Reject (insufficient data) |
+
+**Outcome:**
+- **PASS:** Strategy advances to Tier 2
+- **FAIL:** Strategy is eliminated
+
+### Tier 2: Multi-Timeframe Validation
+**Only for strategies that passed Tier 1**
+**Tested on:** 1h, 4h, 1d timeframes (on best-performing pair from Tier 1)
+
+**Pass Criteria:** Same as Tier 1, applied to each timeframe
+
+**Outcomes:**
+| Timeframes Passed | Status | Next Step |
+|-------------------|--------|-----------|
+| 3/3 | Fully Robust | Advance to Paper Trading |
+| 1-2/3 | Partially Robust | Review for optimization |
+| 0/3 | Failed | Return to Tier 1 or eliminate |
+
+### Legacy Automated Checks (Deprecated):
 | Check | Threshold | Result if Failed |
 |-------|-----------|------------------|
 | Sharpe Ratio | ≥ 1.0 | Reject |
