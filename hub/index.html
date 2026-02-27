@@ -158,6 +158,20 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 .cal-breakdown-table{width:100%;border-collapse:collapse;font-size:11px;margin-top:8px}
 .cal-breakdown-table th{text-align:left;padding:6px 10px;color:#888;font-size:9px;text-transform:uppercase;background:#12121e}
 .cal-breakdown-table td{padding:5px 10px;border-top:1px solid rgba(42,42,74,.3)}
+.cal-strategy-panel{margin-top:16px;border:1px solid #1e1e3a;border-radius:8px;overflow:hidden}
+.cal-sp-head{padding:8px 12px;background:#12121e;font-size:10px;color:#888;text-transform:uppercase;letter-spacing:1px}
+.cal-sp-wrap{padding:10px 12px}
+.cal-sp-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:10px}
+.cal-sp-card{background:#12121e;border:1px solid #1e1e3a;border-radius:6px;padding:8px 10px;text-align:center}
+.cal-sp-val{font-size:1.1rem;font-weight:700}
+.cal-sp-lab{font-size:.62rem;color:#888;text-transform:uppercase;letter-spacing:.6px;margin-top:2px}
+.cal-sp-table{width:100%;border-collapse:collapse;font-size:11px}
+.cal-sp-table th{text-align:left;padding:6px 8px;color:#888;font-size:9px;text-transform:uppercase;background:#12121e}
+.cal-sp-table td{padding:5px 8px;border-top:1px solid rgba(42,42,74,.3)}
+.cal-sp-table td.right{text-align:right;font-family:'SF Mono','Fira Code',monospace}
+.cal-sp-tag{display:inline-block;padding:1px 6px;border-radius:10px;font-size:9px;border:1px solid #333}
+.cal-sp-tag.active{color:#22c55e;border-color:#22c55e44;background:#22c55e11}
+.cal-sp-tag.closed{color:#888;border-color:#6666;background:#6661}
 .version-marker{position:absolute;top:0;right:4px;width:8px;height:8px;border-radius:50%;background:#8b5cf6;border:1px solid #a78bfa;cursor:help;z-index:2}
 .version-marker:hover{transform:scale(1.3)}
 /* ── CODE RED / API HEALTH ── */
@@ -384,6 +398,79 @@ const SYSTEMS = [
 
 function normSym(s){return(s||'').trim().toUpperCase().replace(/-/g,'').replace(/USD$/,'USDT')}
 
+const ENTRY_DATE_KEYS = [
+  'entryDate', 'timestamp_est', 'timestamp', 'entry_time', 'created_at',
+  'entry_date', 'signal_time', 'opened_at', 'open_time', 'date_opened',
+  'last_checked_est', 'last_checked'
+];
+
+const CLOSE_DATE_KEYS = [
+  'close_time', 'closed_time', 'exit_time_est', 'exit_time', 'closed_at',
+  'closeDate', 'exit_date', 'date_closed', 'closed_date', 'last_checked_est'
+];
+
+function pickFirstDateField(obj, keys) {
+  if (!obj || typeof obj !== 'object') return null;
+  for (const key of keys) {
+    if (!Object.prototype.hasOwnProperty.call(obj, key)) continue;
+    const val = obj[key];
+    if (val === null || val === undefined) continue;
+    const txt = String(val).trim();
+    if (!txt) continue;
+    return val;
+  }
+  return null;
+}
+
+function parseDateLoose(raw) {
+  if (raw === null || raw === undefined) return null;
+  if (raw instanceof Date) return isNaN(raw.getTime()) ? null : raw;
+
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    const ms = raw < 1e12 ? raw * 1000 : raw;
+    const d = new Date(ms);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  const s = String(raw).trim();
+  if (!s) return null;
+
+  if (/^\d{10}$/.test(s)) {
+    const d = new Date(Number(s) * 1000);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  if (/^\d{13}$/.test(s)) {
+    const d = new Date(Number(s));
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    const [y, m, d] = s.split('-').map(Number);
+    // Noon UTC preserves the intended calendar day when rendered in EST.
+    return new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  }
+
+  const parsed = new Date(s);
+  if (!isNaN(parsed.getTime())) return parsed;
+  return null;
+}
+
+function toESTDateISO(raw) {
+  const d = parseDateLoose(raw);
+  if (!d) return null;
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(d);
+  const year = parts.find(p => p.type === 'year')?.value;
+  const month = parts.find(p => p.type === 'month')?.value;
+  const day = parts.find(p => p.type === 'day')?.value;
+  if (!year || !month || !day) return null;
+  return `${year}-${month}-${day}`;
+}
+
 function extractPicks(data){
   if(Array.isArray(data)) return data;
   if(data && typeof data==='object'){
@@ -401,48 +488,46 @@ function getDir(p){
 }
 
 function fmtDateEST(raw){
-  if(!raw) return null;
-  try {
-    const d = new Date(raw);
-    if(isNaN(d.getTime())) return String(raw);
-    return d.toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true})+' EST';
-  } catch(e) { return String(raw); }
+  const d = parseDateLoose(raw);
+  if (!d) return null;
+  return d.toLocaleString('en-US',{
+    timeZone:'America/New_York',
+    month:'short',
+    day:'numeric',
+    hour:'numeric',
+    minute:'2-digit',
+    hour12:true
+  })+' EST';
 }
 
 function getEntryDate(p){
-  const raw = p.entryDate || p.timestamp_est || p.timestamp || p.entry_time || p.created_at || p.entry_date || p.last_checked_est || p.last_checked || null;
-  return fmtDateEST(raw);
+  return fmtDateEST(getEntryDateRaw(p));
 }
 
 function getCloseDate(p){
-  const raw = p.close_time || p.exit_time_est || p.exit_time || p.closed_at || p.closeDate || p.last_checked_est || null;
-  return fmtDateEST(raw);
+  return fmtDateEST(getCloseDateRaw(p));
 }
 
 function getEntryDateRaw(p){
-  return p.entryDate || p.timestamp_est || p.timestamp || p.entry_time || p.created_at || p.entry_date || p.last_checked_est || p.last_checked || null;
+  return pickFirstDateField(p, ENTRY_DATE_KEYS);
+}
+
+function getCloseDateRaw(p){
+  return pickFirstDateField(p, CLOSE_DATE_KEYS);
 }
 
 function isPickFromToday(p){
-  const raw = getEntryDateRaw(p);
-  if(!raw) return false;
-  try {
-    const d = new Date(raw);
-    if(isNaN(d.getTime())) return false;
-    const nowEST = new Date(new Date().toLocaleString('en-US',{timeZone:'America/New_York'}));
-    return d.getFullYear() === nowEST.getFullYear() && d.getMonth() === nowEST.getMonth() && d.getDate() === nowEST.getDate();
-  } catch(e){ return false; }
+  const dISO = toESTDateISO(getEntryDateRaw(p));
+  if (!dISO) return false;
+  const todayISO = toESTDateISO(new Date());
+  return dISO === todayISO;
 }
 
 function isClosedToday(p){
-  const raw = p.close_time || p.exit_time || p.exit_time_est || p.closed_at || p.closeDate || null;
-  if(!raw) return false;
-  try {
-    const d = new Date(raw);
-    if(isNaN(d.getTime())) return false;
-    const nowEST = new Date(new Date().toLocaleString('en-US',{timeZone:'America/New_York'}));
-    return d.getFullYear() === nowEST.getFullYear() && d.getMonth() === nowEST.getMonth() && d.getDate() === nowEST.getDate();
-  } catch(e){ return false; }
+  const dISO = toESTDateISO(getCloseDateRaw(p));
+  if (!dISO) return false;
+  const todayISO = toESTDateISO(new Date());
+  return dISO === todayISO;
 }
 
 function getPnlInfo(p){
@@ -483,7 +568,7 @@ function isWin(p){
 
 function isClosed(p){
   const s=(p.status||'').toUpperCase();
-  return s.includes('WIN')||s.includes('LOSS')||s.includes('CLOSED')||s.includes('STOPPED')||p.exit_price!==undefined||p.exit_reason!==undefined;
+  return s.includes('WIN')||s.includes('LOSS')||s.includes('CLOSED')||s.includes('STOPPED')||p.exit_price!==undefined||p.exit_reason!==undefined||getCloseDateRaw(p)!==null;
 }
 
 async function fetchJSON(url){
@@ -1056,15 +1141,11 @@ async function fetchVersionEpochs() {
 function escH(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
 function getCloseDateISO(p) {
-  const raw = p.close_time || p.exit_time || p.closed_at || p.closeDate || p.exit_date || null;
-  if (!raw) return null;
-  try { const d = new Date(raw); return isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10); } catch { return null; }
+  return toESTDateISO(getCloseDateRaw(p));
 }
 
 function getEntryDateISO(p) {
-  const raw = p.entryDate || p.timestamp_est || p.timestamp || p.entry_time || p.created_at || p.entry_date || null;
-  if (!raw) return null;
-  try { const d = new Date(raw); return isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10); } catch { return null; }
+  return toESTDateISO(getEntryDateRaw(p));
 }
 
 function collectAllClosedTrades() {
@@ -1093,11 +1174,258 @@ function collectAllClosedTrades() {
         strategy,
         system: sys.id,
         systemName: sys.name,
-        version
+        version,
+        entryDate: getEntryDate(p),
+        closeDate: getCloseDate(p)
       });
     });
   });
   return trades;
+}
+
+function collectAllPickRows() {
+  const rows = [];
+  const dedupe = new Map();
+
+  allResults.forEach(({sys, active, closed}) => {
+    const activePicks = extractPicks(active);
+    const closedPicks = closed ? extractPicks(closed) : [];
+    const merged = [...activePicks, ...closedPicks];
+
+    merged.forEach(p => {
+      const entryRaw = getEntryDateRaw(p);
+      const closeRaw = getCloseDateRaw(p);
+      const symbol = normSym(p.symbol || p.pair || p.name || '?');
+      const strategy = getAlgoName(p) || 'default';
+      const dir = getDir(p) || '?';
+      const closedFlag = isClosed(p);
+      const pnlInfo = getPnlInfo(p);
+
+      const key = [
+        sys.id,
+        p.id || '',
+        strategy,
+        symbol,
+        dir,
+        entryRaw || '',
+        closeRaw || '',
+        p.status || ''
+      ].join('|');
+
+      const row = {
+        key,
+        system: sys.id,
+        systemName: sys.name,
+        strategy,
+        symbol,
+        direction: dir,
+        status: closedFlag ? 'closed' : 'active',
+        won: isWin(p) === true,
+        lost: isWin(p) === false,
+        entryPrice: p.entry_price ?? p.entryPrice ?? null,
+        takeProfit: p.take_profit ?? p.tp_price ?? p.targetPrice ?? null,
+        stopLoss: p.stop_loss ?? p.sl_price ?? p.stopPrice ?? null,
+        pnl: pnlInfo.value,
+        pnlType: closedFlag ? 'realized' : (pnlInfo.type === 'unrealized' ? 'unrealized' : 'unknown'),
+        openRaw: entryRaw,
+        closeRaw: closeRaw,
+        openDateISO: toESTDateISO(entryRaw),
+        closeDateISO: toESTDateISO(closeRaw),
+        openLabel: fmtDateEST(entryRaw) || 'no timestamp',
+        closeLabel: fmtDateEST(closeRaw) || (closedFlag ? 'no timestamp' : '\u2014'),
+        openTs: (() => {
+          const d = parseDateLoose(entryRaw);
+          return d ? d.getTime() : 0;
+        })(),
+        closeTs: (() => {
+          const d = parseDateLoose(closeRaw);
+          return d ? d.getTime() : 0;
+        })()
+      };
+
+      const prev = dedupe.get(key);
+      if (!prev || (row.status === 'closed' && prev.status !== 'closed')) {
+        dedupe.set(key, row);
+      }
+    });
+  });
+
+  dedupe.forEach(v => rows.push(v));
+  return rows;
+}
+
+function fmtSignedPct(v, digits = 2) {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return '--';
+  const n = Number(v);
+  return `${n > 0 ? '+' : ''}${n.toFixed(digits)}%`;
+}
+
+function computePicksPerDay(dayCounter, totalPicks) {
+  const activeDays = Object.keys(dayCounter).length;
+  if (activeDays === 0) return 0;
+  return totalPicks / activeDays;
+}
+
+function buildStrategyInsightsPanel(rows) {
+  if (!rows || rows.length === 0) {
+    return `<div class="cal-strategy-panel">
+      <div class="cal-sp-head">Strategy Activity (Filtered)</div>
+      <div class="cal-sp-wrap"><div class="loading">No picks for current filters.</div></div>
+    </div>`;
+  }
+
+  const agg = {};
+  const globalOpenDays = {};
+  let totalRealized = 0;
+  let totalUnrealized = 0;
+  let totalActive = 0;
+  let totalClosed = 0;
+
+  rows.forEach(r => {
+    const k = `${r.systemName} / ${r.strategy}`;
+    if (!agg[k]) {
+      agg[k] = {
+        key: k,
+        systemName: r.systemName,
+        strategy: r.strategy,
+        picks: 0,
+        active: 0,
+        closed: 0,
+        realized: 0,
+        unrealized: 0,
+        openDays: {},
+        latestOpenTs: 0,
+        latestCloseTs: 0,
+        latestOpenLabel: '--',
+        latestCloseLabel: '--'
+      };
+    }
+    const a = agg[k];
+    a.picks += 1;
+
+    if (r.openDateISO) {
+      a.openDays[r.openDateISO] = (a.openDays[r.openDateISO] || 0) + 1;
+      globalOpenDays[r.openDateISO] = (globalOpenDays[r.openDateISO] || 0) + 1;
+    }
+    if (r.openTs && r.openTs >= a.latestOpenTs) {
+      a.latestOpenTs = r.openTs;
+      a.latestOpenLabel = r.openLabel;
+    }
+    if (r.closeTs && r.closeTs >= a.latestCloseTs) {
+      a.latestCloseTs = r.closeTs;
+      a.latestCloseLabel = r.closeLabel;
+    }
+
+    if (r.status === 'closed') {
+      a.closed += 1;
+      totalClosed += 1;
+      if (r.pnl !== null) {
+        a.realized += Number(r.pnl);
+        totalRealized += Number(r.pnl);
+      }
+    } else {
+      a.active += 1;
+      totalActive += 1;
+      if (r.pnl !== null) {
+        a.unrealized += Number(r.pnl);
+        totalUnrealized += Number(r.pnl);
+      }
+    }
+  });
+
+  const entries = Object.values(agg).sort((a, b) => {
+    if (b.picks !== a.picks) return b.picks - a.picks;
+    return b.latestOpenTs - a.latestOpenTs;
+  });
+
+  const latestOpenRow = [...rows].sort((a, b) => b.openTs - a.openTs)[0];
+  const overallPPD = computePicksPerDay(globalOpenDays, rows.length);
+  const realizedColor = totalRealized > 0 ? '#22c55e' : totalRealized < 0 ? '#ef4444' : '#888';
+  const unrealColor = totalUnrealized > 0 ? '#22c55e' : totalUnrealized < 0 ? '#ef4444' : '#888';
+
+  let html = `<div class="cal-strategy-panel">
+    <div class="cal-sp-head">Strategy Activity (Filtered)</div>
+    <div class="cal-sp-wrap">
+      <div class="cal-sp-summary">
+        <div class="cal-sp-card"><div class="cal-sp-val">${entries.length}</div><div class="cal-sp-lab">Strategies</div></div>
+        <div class="cal-sp-card"><div class="cal-sp-val">${overallPPD.toFixed(2)}</div><div class="cal-sp-lab">Picks / Day</div></div>
+        <div class="cal-sp-card"><div class="cal-sp-val">${totalActive} / ${totalClosed}</div><div class="cal-sp-lab">Active / Closed</div></div>
+        <div class="cal-sp-card"><div class="cal-sp-val" style="color:${realizedColor}">${fmtSignedPct(totalRealized)}</div><div class="cal-sp-lab">Realized P/L</div></div>
+        <div class="cal-sp-card"><div class="cal-sp-val" style="color:${unrealColor}">${fmtSignedPct(totalUnrealized)}</div><div class="cal-sp-lab">Unrealized P/L</div></div>
+        <div class="cal-sp-card"><div class="cal-sp-val" style="font-size:.75rem;line-height:1.2">${escH((latestOpenRow && latestOpenRow.openLabel) || '--')}</div><div class="cal-sp-lab">Latest Pick (EST)</div></div>
+      </div>
+
+      <table class="cal-sp-table">
+        <tr>
+          <th>Strategy</th>
+          <th class="right">Picks/Day</th>
+          <th class="right">Picks</th>
+          <th class="right">Active</th>
+          <th class="right">Closed</th>
+          <th>Latest Opened (EST)</th>
+          <th>Latest Closed (EST)</th>
+          <th class="right">Realized</th>
+          <th class="right">Unrealized</th>
+        </tr>`;
+
+  entries.slice(0, 60).forEach(a => {
+    const ppd = computePicksPerDay(a.openDays, a.picks);
+    const rColor = a.realized > 0 ? '#22c55e' : a.realized < 0 ? '#ef4444' : '#888';
+    const uColor = a.unrealized > 0 ? '#22c55e' : a.unrealized < 0 ? '#ef4444' : '#888';
+    html += `<tr>
+      <td>${escH(`${a.systemName} / ${a.strategy}`.replace(/_/g, ' '))}</td>
+      <td class="right">${ppd.toFixed(2)}</td>
+      <td class="right">${a.picks}</td>
+      <td class="right"><span class="cal-sp-tag active">${a.active}</span></td>
+      <td class="right"><span class="cal-sp-tag closed">${a.closed}</span></td>
+      <td>${escH(a.latestOpenLabel)}</td>
+      <td>${escH(a.latestCloseLabel)}</td>
+      <td class="right" style="color:${rColor};font-weight:600">${fmtSignedPct(a.realized)}</td>
+      <td class="right" style="color:${uColor};font-weight:600">${fmtSignedPct(a.unrealized)}</td>
+    </tr>`;
+  });
+
+  html += `</table>`;
+
+  const recent = [...rows].sort((a, b) => {
+    const ta = Math.max(a.openTs || 0, a.closeTs || 0);
+    const tb = Math.max(b.openTs || 0, b.closeTs || 0);
+    return tb - ta;
+  }).slice(0, 80);
+
+  html += `<div style="height:10px"></div>
+    <table class="cal-sp-table">
+      <tr>
+        <th>Status</th>
+        <th>System / Strategy</th>
+        <th>Symbol</th>
+        <th>Dir</th>
+        <th class="right">Entry</th>
+        <th class="right">TP</th>
+        <th class="right">SL</th>
+        <th>Opened (EST)</th>
+        <th>Closed (EST)</th>
+        <th class="right">P/L</th>
+      </tr>`;
+
+  recent.forEach(r => {
+    const pnlColor = r.pnl > 0 ? '#22c55e' : r.pnl < 0 ? '#ef4444' : '#888';
+    html += `<tr>
+      <td>${r.status === 'closed' ? '<span class="cal-sp-tag closed">Closed</span>' : '<span class="cal-sp-tag active">Active</span>'}</td>
+      <td>${escH(`${r.systemName} / ${r.strategy}`.replace(/_/g, ' '))}</td>
+      <td>${escH(r.symbol)}</td>
+      <td>${escH(r.direction)}</td>
+      <td class="right">${escH(fmtPrice(Number(r.entryPrice)))}</td>
+      <td class="right">${escH(fmtPrice(Number(r.takeProfit)))}</td>
+      <td class="right">${escH(fmtPrice(Number(r.stopLoss)))}</td>
+      <td>${escH(r.openLabel)}</td>
+      <td>${escH(r.closeLabel)}</td>
+      <td class="right" style="color:${pnlColor};font-weight:600">${fmtSignedPct(r.pnl)}</td>
+    </tr>`;
+  });
+
+  html += `</table></div></div>`;
+  return html;
 }
 
 function getVersionForDate(sysId, dateStr) {
@@ -1116,8 +1444,9 @@ function renderCalendar() {
   const tooltip = document.getElementById('calTooltip');
 
   const allTrades = collectAllClosedTrades();
+  const allPickRows = collectAllPickRows();
   if (allTrades.length === 0) {
-    container.innerHTML = '<div class="loading">No closed trades yet. Calendar populates as picks close.</div>';
+    container.innerHTML = '<div class="loading">No closed trades yet. Calendar populates as picks close.</div>' + buildStrategyInsightsPanel(allPickRows);
     filterBar.innerHTML = '';
     return;
   }
@@ -1149,8 +1478,21 @@ function renderCalendar() {
   const rangeDays = calFilterState.range === 'all' ? 9999 : parseInt(calFilterState.range);
   const rangeStart = new Date(now);
   rangeStart.setDate(rangeStart.getDate() - rangeDays);
-  const rangeStartStr = rangeStart.toISOString().slice(0, 10);
+  const rangeStartStr = toESTDateISO(rangeStart) || rangeStart.toISOString().slice(0, 10);
   filtered = filtered.filter(t => t.date >= rangeStartStr);
+
+  // Filtered strategy activity rows (open + closed) for drilldown panel.
+  let statsRows = allPickRows;
+  if (calFilterState.system !== 'all') {
+    statsRows = statsRows.filter(r => r.system === calFilterState.system);
+  }
+  if (hasStratFilter) {
+    statsRows = statsRows.filter(r => calFilterState.strategies.has(r.strategy));
+  }
+  statsRows = statsRows.filter(r => {
+    const refDate = r.closeDateISO || r.openDateISO;
+    return refDate && refDate >= rangeStartStr;
+  });
 
   // ── Build filter bar ──
   let fHtml = '';
@@ -1231,7 +1573,7 @@ function renderCalendar() {
 
   const dates = Object.keys(byDate).sort();
   if (dates.length === 0) {
-    container.innerHTML = '<div class="loading">No trades match current filters.</div>';
+    container.innerHTML = '<div class="loading">No trades match current filters.</div>' + buildStrategyInsightsPanel(statsRows);
     return;
   }
 
@@ -1361,6 +1703,8 @@ function renderCalendar() {
     });
     html += '</table></div>';
   }
+
+  html += buildStrategyInsightsPanel(statsRows);
 
   // ── Version Timeline (if filtering by single system) ──
   if (calFilterState.system !== 'all') {
