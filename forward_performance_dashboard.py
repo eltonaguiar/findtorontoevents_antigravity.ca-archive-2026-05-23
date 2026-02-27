@@ -262,7 +262,7 @@ class ForwardPerformanceDashboard:
         print("="*80)
         
         s = dashboard['summary']
-        print(f"\n📊 SUMMARY")
+        print(f"\n[SUMMARY]")
         print(f"  Tier 1 Strategies: {s['tier1_strategies']}")
         print(f"  With Forward Data: {s['with_forward_data']}")
         print(f"  Making Money: {s['making_money']} | Losing Money: {s['losing_money']}")
@@ -270,19 +270,19 @@ class ForwardPerformanceDashboard:
         print(f"  Total Unrealized P&L: {s['total_unrealized_pnl']:+.2f}%")
         print(f"  Avg Win Rate Decay: {s['avg_win_rate_decay']:+.1f}%")
         
-        print(f"\n📈 TOP PERFORMERS (Forward P&L)")
+        print(f"\n[TOP PERFORMERS]")
         for i, p in enumerate(dashboard['top_performers'], 1):
-            status = "✓" if p['forward_pnl'] > 0 else "✗"
+            status = "+" if p['forward_pnl'] > 0 else "-"
             print(f"  {status} {i}. {p['name'][:35]:<35} | "
                   f"P&L: {p['forward_pnl']:>+6.2f}% | "
                   f"WR: {p['forward_wr']:>5.1f}% | "
                   f"Decay: {p['win_rate_decay']:>+5.1f}%")
         
-        print(f"\n📋 VERDICT BREAKDOWN")
+        print(f"\n[VERDICT BREAKDOWN]")
         for verdict, count in sorted(dashboard['verdict_counts'].items()):
             print(f"  {verdict}: {count}")
         
-        print(f"\n📉 STRATEGY DETAILS")
+        print(f"\n[STRATEGY DETAILS]")
         print("-"*80)
         print(f"{'Strategy':<35} {'BT WR':>8} {'FW WR':>8} {'Decay':>8} {'P&L':>8} {'Verdict':<20}")
         print("-"*80)
@@ -304,8 +304,8 @@ class ForwardPerformanceDashboard:
         print("\n" + "="*80)
         print("BACKTEST vs FORWARD: Are we making money?")
         print("="*80)
-        print("\n✓ = Strategy is profitable in forward testing")
-        print("✗ = Strategy is losing money in forward testing")
+        print("\n+ = Strategy is profitable in forward testing")
+        print("- = Strategy is losing money in forward testing")
         print("-- = Not enough forward trades yet")
         print("\nVerdict Legend:")
         print("  PERFORMING_AS_EXPECTED = Backtest results holding up")
