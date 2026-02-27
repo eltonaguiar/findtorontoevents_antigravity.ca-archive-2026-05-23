@@ -33,6 +33,8 @@ h1{font-size:1.8rem;color:#fff;margin-bottom:4px;text-align:center;background:li
 .badge-new{background:#3b82f622;color:#3b82f6;border:1px solid #3b82f644}
 .badge-paper{background:#eab30822;color:#eab308;border:1px solid #eab30844}
 .badge-graduated{background:#22c55e22;color:#22c55e;border:1px solid #22c55e44}
+.badge-passed{background:#22c55e22;color:#22c55e;border:1px solid #22c55e44}
+.badge-insufficient{background:#f9731622;color:#f97316;border:1px solid #f9731644}
 .badge-failed{background:#ef444422;color:#ef4444;border:1px solid #ef444444}
 .badge-validating{background:#8b5cf622;color:#8b5cf6;border:1px solid #8b5cf644}
 .metric-value{font-weight:700;font-family:'SF Mono',monospace}
@@ -46,6 +48,8 @@ h1{font-size:1.8rem;color:#fff;margin-bottom:4px;text-align:center;background:li
 .baby-strat-card:hover{border-color:#3b82f6;transform:translateY(-2px)}
 .baby-strat-card.status-paper{border-color:#eab30844}
 .baby-strat-card.status-graduated{border-color:#22c55e44}
+.baby-strat-card.status-passed{border-color:#22c55e44}
+.baby-strat-card.status-insufficient{border-color:#f9731644}
 .baby-strat-card.status-failed{border-color:#ef444444}
 .baby-strat-card.status-validating{border-color:#8b5cf644}
 .strat-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
@@ -189,6 +193,38 @@ const SYSTEMS_AE = [
 // Baby Strat data - will be fetched from JSON
 let BABY_STRATS = [];
 
+function toNum(v) {
+  if (v === null || v === undefined) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+function toPct(v) {
+  const n = toNum(v);
+  if (n === null) return null;
+  return Math.abs(n) <= 1.5 ? n * 100 : n;
+}
+
+function normalizeStatus(status) {
+  const s = String(status || '').toLowerCase();
+  if (s === 'backtest_failed' || s === 'failed') return 'failed';
+  if (s === 'backtest_error') return 'backtest_error';
+  if (s === 'backtest_passed') return 'backtest_passed';
+  if (s === 'insufficient_data' || s === 'failed_insufficient_trades') return 'insufficient_data';
+  if (s === 'awaiting_backtest' || s === 'backtest_pending' || s === 'backtest_pending') return 'validating';
+  if (s === 'paper_trading' || s === 'graduated' || s === 'live' || s === 'validating') return s;
+  return 'validating';
+}
+
+function normalizePaperTrading(p) {
+  if (!p) return null;
+  return {
+    daysRemaining: p.daysRemaining ?? p.days_remaining ?? 30,
+    tradesCount: p.tradesCount ?? p.trades_count ?? p.total_trades ?? 0,
+    progressPct: p.progressPct ?? p.progress_pct ?? 0
+  };
+}
+
 // Initialize
 document.addEventListener('DOMContentLoaded', () => {
 renderSystemsAE();
@@ -258,14 +294,22 @@ if (data && data.strategies) {
 BABY_STRATS = data.strategies.map(s => ({
 name: s.name || s.strategy_name,
 agent: s.agent_id || 'unknown',
-status: s.status,
+status: normalizeStatus(s.status),
+rawStatus: s.status || null,
 backtest: {
-winRate: s.backtest_metrics?.win_rate,
-sharpe: s.backtest_metrics?.sharpe,
-maxDrawdown: s.backtest_metrics?.max_drawdown,
+winRate: toPct(s.backtest_metrics?.win_rate),
+sharpe: toNum(s.backtest_metrics?.sharpe),
+maxDrawdown: toPct(s.backtest_metrics?.max_drawdown),
 trades: s.backtest_metrics?.total_trades || 0
 },
-paperTrading: s.paper_trading,
+paperTrading: normalizePaperTrading(s.paper_trading),
+forward: s.forward_metrics ? {
+  winRate: toPct(s.forward_metrics?.win_rate),
+  sharpe: toNum(s.forward_metrics?.sharpe),
+  maxDrawdown: toPct(s.forward_metrics?.max_drawdown),
+  trades: s.forward_metrics?.total_trades || 0
+} : null,
+failureReason: s.failure_reason || null,
 category: s.category || s.strategy_type
 }));
 console.log('Loaded', BABY_STRATS.length, 'strategies');
@@ -280,55 +324,8 @@ renderGraduatedStrats();
 }
 
 function generateFallbackData() {
-// Fallback data based on our backtest results
-return [
-{
-name: 'crypto_regime_adaptive_rsi_v1',
-agent: 'claude_opus_01',
-status: 'paper_trading',
-backtest: { winRate: 100, sharpe: 17.12, maxDrawdown: 5, trades: 3 },
-paperTrading: { daysRemaining: 30, tradesCount: 0 },
-category: 'mean_reversion'
-},
-{
-name: 'crypto_choppiness_regime_switch_v1',
-agent: 'codex_gpt5',
-status: 'paper_trading',
-backtest: { winRate: 67, sharpe: 11.34, maxDrawdown: 8, trades: 42 },
-paperTrading: { daysRemaining: 30, tradesCount: 0 },
-category: 'other'
-},
-{
-name: 'crossasset_btceth_beta_dispersion_v1',
-agent: 'codex_gpt5',
-status: 'paper_trading',
-backtest: { winRate: 70, sharpe: 7.89, maxDrawdown: 6, trades: 10 },
-paperTrading: { daysRemaining: 30, tradesCount: 0 },
-category: 'cross_asset'
-},
-{
-name: 'crypto_kalman_trend_residual_reversion_v1',
-agent: 'codex_gpt5',
-status: 'paper_trading',
-backtest: { winRate: 50, sharpe: 1.32, maxDrawdown: 12, trades: 14 },
-paperTrading: { daysRemaining: 30, tradesCount: 0 },
-category: 'mean_reversion'
-},
-{
-name: 'crypto_rsi_whaleconfirmed_v1',
-agent: 'cursor_ai',
-status: 'failed',
-backtest: { winRate: 21.7, sharpe: -8.91, maxDrawdown: 71.8, trades: 23 },
-category: 'mean_reversion'
-},
-{
-name: 'crossasset_btcspx_corrbreakdown_v1',
-agent: 'claude_code_01',
-status: 'failed',
-backtest: { winRate: 0, sharpe: 0, maxDrawdown: 0, trades: 0 },
-category: 'cross_asset'
-}
-];
+// Safety fallback: do not render synthetic strategy metrics.
+return [];
 }
 
 function renderBabyStrats() {
@@ -346,7 +343,7 @@ return;
 }
 
 // Show all strategies, sorted by status (paper first, then validating, graduated, failed)
-const statusOrder = { 'paper_trading': 0, 'validating': 1, 'graduated': 2, 'failed': 3, 'backtest_passed': 0 };
+const statusOrder = { 'paper_trading': 0, 'backtest_passed': 1, 'validating': 2, 'insufficient_data': 3, 'failed': 4, 'backtest_error': 5, 'graduated': 6, 'live': 6 };
 const sortedStrats = [...BABY_STRATS].sort((a, b) => statusOrder[a.status] - statusOrder[b.status]);
 
 grid.innerHTML = sortedStrats.map(strat => {
@@ -354,20 +351,40 @@ const progress = strat.status === 'paper_trading'
 ? Math.round((30 - (strat.paperTrading?.daysRemaining || 30)) / 30 * 100)
 : 100;
 
-const statusClass = strat.status === 'paper_trading' ? 'status-paper' 
-: strat.status === 'graduated' ? 'status-graduated'
-: strat.status === 'failed' ? 'status-failed'
+const statusClass = strat.status === 'paper_trading' ? 'status-paper'
+: (strat.status === 'graduated' || strat.status === 'live') ? 'status-graduated'
+: strat.status === 'backtest_passed' ? 'status-passed'
+: strat.status === 'insufficient_data' ? 'status-insufficient'
+: (strat.status === 'failed' || strat.status === 'backtest_error') ? 'status-failed'
 : 'status-validating';
 
 const badgeClass = strat.status === 'paper_trading' ? 'badge-paper'
-: strat.status === 'graduated' ? 'badge-graduated'
-: strat.status === 'failed' ? 'badge-failed'
+: (strat.status === 'graduated' || strat.status === 'live') ? 'badge-graduated'
+: strat.status === 'backtest_passed' ? 'badge-passed'
+: strat.status === 'insufficient_data' ? 'badge-insufficient'
+: (strat.status === 'failed' || strat.status === 'backtest_error') ? 'badge-failed'
 : 'badge-validating';
 
 const badgeText = strat.status === 'paper_trading' ? '🟡 PAPER'
-: strat.status === 'graduated' ? '🟢 GRADUATED'
+: (strat.status === 'graduated' || strat.status === 'live') ? '🟢 GRADUATED'
+: strat.status === 'backtest_passed' ? '✅ PASSED'
+: strat.status === 'insufficient_data' ? '🟠 INSUFFICIENT'
+: strat.status === 'backtest_error' ? '⚠️ ERROR'
 : strat.status === 'failed' ? '🔴 FAILED'
 : '⚪ VALIDATING';
+
+const wr = strat.backtest?.winRate;
+const sh = strat.backtest?.sharpe;
+const dd = strat.backtest?.maxDrawdown;
+const insufficient = strat.status === 'insufficient_data';
+
+const wrText = wr === null ? 'pending' : insufficient ? 'n/a' : `${wr.toFixed(1)}%`;
+const shText = sh === null ? 'pending' : insufficient ? 'n/a' : sh.toFixed(2);
+const ddText = dd === null ? 'pending' : insufficient ? 'n/a' : `-${dd.toFixed(1)}%`;
+
+const wrClass = (wr === null || insufficient) ? 'gray' : (wr >= 45 ? 'positive' : 'negative');
+const shClass = (sh === null || insufficient) ? 'gray' : (sh >= 1 ? 'positive' : 'negative');
+const ddClass = (dd === null || insufficient) ? 'gray' : (dd <= 20 ? 'positive' : 'negative');
 
 return `
 <div class="baby-strat-card ${statusClass}">
@@ -382,15 +399,15 @@ ${strat.status === 'paper_trading' ? `<span>${strat.paperTrading?.daysRemaining 
 <div class="backtest-preview">
 <div class="metric">
 <label>Backtest WR</label>
-<value class="${strat.backtest?.winRate === null ? 'gray' : (strat.backtest?.winRate || 0) >= 45 ? 'positive' : 'negative'}">${strat.backtest?.winRate === null ? 'pending' : (strat.backtest?.winRate || 0) + '%'}</value>
+<value class="${wrClass}">${wrText}</value>
 </div>
 <div class="metric">
 <label>Sharpe</label>
-<value class="${strat.backtest?.sharpe === null ? 'gray' : (strat.backtest?.sharpe || 0) >= 1 ? 'positive' : 'negative'}">${strat.backtest?.sharpe === null ? 'pending' : strat.backtest?.sharpe?.toFixed(2) || 0}</value>
+<value class="${shClass}">${shText}</value>
 </div>
 <div class="metric">
 <label>Max DD</label>
-<value class="${strat.backtest?.maxDrawdown === null ? 'gray' : (strat.backtest?.maxDrawdown || 0) <= 20 ? 'positive' : 'negative'}">${strat.backtest?.maxDrawdown === null ? 'pending' : '-' + (strat.backtest?.maxDrawdown || 0) + '%'}</value>
+<value class="${ddClass}">${ddText}</value>
 </div>
 </div>
 ${strat.status === 'paper_trading' ? `
@@ -401,6 +418,7 @@ ${strat.status === 'paper_trading' ? `
 <div class="trades-count">${strat.paperTrading?.tradesCount || 0} trades taken</div>
 </div>
 ` : ''}
+${strat.failureReason ? `<div class="trades-count" style="text-align:left;margin-top:8px;color:#999">${strat.failureReason}</div>` : ''}
 </div>
 `;
 }).join('');
@@ -420,19 +438,19 @@ tbody.innerHTML = graduated.map(strat => `
 <td><strong>${strat.name}</strong><br><small style="color:#666">${strat.agent}</small></td>
 <td><span class="badge badge-graduated">✅ PROVEN</span></td>
 <td class="comparison-cell">
-<span class="backtest-val">${strat.backtest?.winRate}%</span>
+<span class="backtest-val">${strat.backtest?.winRate != null ? strat.backtest.winRate.toFixed(1) + '%' : 'n/a'}</span>
 <span class="arrow">→</span>
-<span class="forward-val">${strat.forward?.winRate}%</span>
+<span class="forward-val">${strat.forward?.winRate != null ? strat.forward.winRate.toFixed(1) + '%' : 'n/a'}</span>
 </td>
 <td class="comparison-cell">
-<span class="backtest-val">${strat.backtest?.sharpe}</span>
+<span class="backtest-val">${strat.backtest?.sharpe != null ? strat.backtest.sharpe.toFixed(2) : 'n/a'}</span>
 <span class="arrow">→</span>
-<span class="forward-val">${strat.forward?.sharpe}</span>
+<span class="forward-val">${strat.forward?.sharpe != null ? strat.forward.sharpe.toFixed(2) : 'n/a'}</span>
 </td>
 <td class="comparison-cell">
-<span class="backtest-val">-${strat.backtest?.maxDrawdown}%</span>
+<span class="backtest-val">${strat.backtest?.maxDrawdown != null ? '-' + strat.backtest.maxDrawdown.toFixed(1) + '%' : 'n/a'}</span>
 <span class="arrow">→</span>
-<span class="forward-val">-${strat.forward?.maxDrawdown}%</span>
+<span class="forward-val">${strat.forward?.maxDrawdown != null ? '-' + strat.forward.maxDrawdown.toFixed(1) + '%' : 'n/a'}</span>
 </td>
 <td>${strat.forward?.trades || 0}</td>
 </tr>

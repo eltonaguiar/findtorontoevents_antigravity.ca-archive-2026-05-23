@@ -161,10 +161,30 @@ def get_analyst_active_predictions(conn: sqlite3.Connection) -> list[dict]:
     return [dict(r) for r in rows]
 
 
+def get_sample_predictor_ids(conn: sqlite3.Connection) -> set[str]:
+    """Predictors that only/primarily came from seeded sample URLs."""
+    rows = conn.execute("""
+        SELECT DISTINCT predictor_id
+        FROM predictions
+        WHERE source_url IS NOT NULL
+          AND LOWER(source_url) LIKE '%sample%'
+    """).fetchall()
+    return {str(r["predictor_id"]) for r in rows}
+
+
+def _is_sample_prediction(pred: dict) -> bool:
+    url = str(pred.get("source_url") or "").lower()
+    return "/sample" in url or "status/sample" in url
+
+
 def export_analyst_json(conn: sqlite3.Connection, leaderboard_path: Path, active_path: Path) -> None:
     """Export analyst-specific leaderboard and active calls JSON files."""
-    leaders = get_analyst_leaderboard(conn)
-    active = get_analyst_active_predictions(conn)
+    sample_predictors = get_sample_predictor_ids(conn)
+    leaders = [r for r in get_analyst_leaderboard(conn) if r.get("predictor_id") not in sample_predictors]
+    active = [
+        p for p in get_analyst_active_predictions(conn)
+        if p.get("predictor_id") not in sample_predictors and not _is_sample_prediction(p)
+    ]
     lb_data = {
         "updated_at": datetime.now(timezone.utc).isoformat(),
         "leaderboard": leaders,
@@ -184,14 +204,18 @@ def export_analyst_json(conn: sqlite3.Connection, leaderboard_path: Path, active
 
 
 def export_leaderboard_json(conn: sqlite3.Connection, path: Path) -> None:
-    leaders = get_leaderboard(conn)
-    active = get_active_predictions(conn)
+    sample_predictors = get_sample_predictor_ids(conn)
+    leaders = [r for r in get_leaderboard(conn) if r.get("predictor_id") not in sample_predictors]
+    active = [
+        p for p in get_active_predictions(conn)
+        if p.get("predictor_id") not in sample_predictors and not _is_sample_prediction(p)
+    ]
     data = {
         "updated_at": datetime.now(timezone.utc).isoformat(),
         "leaderboard": leaders,
         "active_predictions": active[:50],
-        "total_predictions": conn.execute("SELECT COUNT(*) FROM predictions").fetchone()[0],
-        "total_predictors": conn.execute("SELECT COUNT(*) FROM predictors").fetchone()[0],
+        "total_predictions": sum(int(r.get("total_predictions") or 0) for r in leaders),
+        "total_predictors": len(leaders),
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2, default=str))

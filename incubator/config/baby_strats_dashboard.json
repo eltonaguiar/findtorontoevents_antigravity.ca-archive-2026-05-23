@@ -1,301 +1,525 @@
 {
-  "updated_at": "2026-02-26T22:45:00Z",
-  "total_strategies": 39,
-  "passed_backtest": 0,
-  "failed_backtest": 0,
-  "in_paper_trading": 3,
+  "updated_at": "2026-02-27T00:21:31.960397+00:00",
+  "source": {
+    "strategy_files": 191,
+    "latest_sweep_file": "incubator\\backtest_results\\real_data_sweep_20260226_191055.json"
+  },
+  "total_strategies": 191,
+  "passed_backtest": 60,
+  "failed_backtest": 120,
+  "in_paper_trading": 0,
   "graduated": 0,
   "strategies": [
     {
       "name": "crypto_vwap_volprofile_reversion_v1",
       "agent_id": "antigravity_01",
-      "category": "unknown",
-      "status": "validating",
+      "category": "mean_reversion",
+      "status": "backtest_passed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
-        "total_trades": 0,
-        "period_days": 180
+        "win_rate": 55.56,
+        "sharpe": 5.6211,
+        "max_drawdown": 0.5,
+        "total_trades": 18,
+        "profit_factor": 4.4413,
+        "total_return": 3.76,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "unique_value": "Strategy by antigravity_01"
+      "unique_value": "Combines VWAP deviation bands + Volume Profile HVN (High Volume Node) detection + Hurst exponent regime gating. The Hurst gate prevents trading in trending regimes where mean-reversion fails. The HVN check ensures price sits on an institutional volume shelf before entry."
     },
     {
       "name": "crossasset_btcspx_corrbreakdown_v1",
       "agent_id": "claude_code_01",
-      "category": "cross_asset",
-      "status": "failed",
+      "category": "cross_asset_mean_reversion",
+      "status": "backtest_passed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": 0.0,
-        "sharpe": 0.0,
-        "max_drawdown": 0.0,
-        "total_trades": 0,
-        "profit_factor": 0.0,
-        "period_days": 180
+        "win_rate": 50.6,
+        "sharpe": 1.1691,
+        "max_drawdown": 7.02,
+        "total_trades": 83,
+        "profit_factor": 1.2119,
+        "total_return": 4.24,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "failure_reason": "Insufficient signals: 0 trades generated in backtest (need \u00e2\u2030\u00a53)",
-      "unique_value": "BTC-SPX correlation breakdown (Baby Strat #2)"
+      "unique_value": "First cross-asset strategy - BTC-SPX correlation breakdown detection",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
     },
     {
       "name": "crossasset_btceth_beta_dispersion_v1",
       "agent_id": "codex_gpt5",
-      "category": "cross_asset",
-      "status": "paper_trading",
-      "stage": 2,
+      "category": "hybrid_quant",
+      "status": "backtest_failed",
+      "stage": 0,
       "backtest_metrics": {
-        "win_rate": 70.0,
-        "sharpe": 7.89,
-        "max_drawdown": 6.0,
-        "total_trades": 10,
-        "profit_factor": 3.2,
-        "period_days": 180
+        "win_rate": 38.98,
+        "sharpe": -1.5185,
+        "max_drawdown": 9.14,
+        "total_trades": 59,
+        "profit_factor": 0.7395,
+        "total_return": -4.66,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
+      "unique_value": "Cross-Asset BTC-ETH Beta Dispersion - Baby Strat",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
       "paper_trading": {
-        "started_at": "2026-02-26T17:30:00Z",
-        "end_date": "2026-03-28T17:30:00Z",
-        "days_remaining": 30,
-        "days_elapsed": 0,
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
         "trades_count": 0,
-        "current_pnl": 0.0,
-        "progress_pct": 0
-      },
-      "unique_value": "BTC-ETH beta dispersion arbitrage"
+        "current_pnl": null,
+        "progress_pct": null
+      }
     },
     {
       "name": "crossasset_btcspx_volspillover_regime_v1",
       "agent_id": "codex_gpt5",
-      "category": "unknown",
-      "status": "validating",
+      "category": "cross_asset_regime_volatility",
+      "status": "insufficient_data",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
+        "win_rate": 0.0,
+        "sharpe": 0.0,
+        "max_drawdown": 100.0,
         "total_trades": 0,
-        "period_days": 180
+        "profit_factor": 0.0,
+        "total_return": 0.0,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "unique_value": "Strategy by codex_gpt5"
+      "unique_value": "Cross-asset BTC-SPX volatility spillover state dislocation capture",
+      "failure_reason": "Insufficient trades: 0 (need >= 3).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
     },
     {
       "name": "crypto_adx_pullback_trendresume_v1",
       "agent_id": "codex_gpt5",
-      "category": "momentum",
-      "status": "failed",
+      "category": "hybrid_quant",
+      "status": "backtest_passed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": 0.0,
-        "sharpe": 0.0,
-        "max_drawdown": 0.0,
-        "total_trades": 0,
-        "profit_factor": 0.0,
-        "period_days": 180
+        "win_rate": 66.67,
+        "sharpe": 8.0606,
+        "max_drawdown": 0.53,
+        "total_trades": 27,
+        "profit_factor": 6.7822,
+        "total_return": 9.57,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "failure_reason": "Insufficient signals: 0 trades generated in backtest",
-      "unique_value": "ADX pullback trend resumption"
+      "unique_value": "Crypto ADX Pullback Trend Resume - Baby Strat",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
     },
     {
       "name": "crypto_bayesian_regime_transition_momentum_v1",
       "agent_id": "codex_gpt5",
-      "category": "unknown",
-      "status": "validating",
+      "category": "bayesian_regime_momentum",
+      "status": "backtest_failed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
-        "total_trades": 0,
-        "period_days": 180
+        "win_rate": 44.96,
+        "sharpe": 1.8905,
+        "max_drawdown": 5.66,
+        "total_trades": 129,
+        "profit_factor": 1.5033,
+        "total_return": 10.64,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "unique_value": "Strategy by codex_gpt5"
+      "unique_value": "Bayesian transition probabilities + momentum alignment",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
     },
     {
       "name": "crypto_choppiness_regime_switch_v1",
       "agent_id": "codex_gpt5",
-      "category": "other",
-      "status": "paper_trading",
-      "stage": 2,
+      "category": "hybrid_quant",
+      "status": "backtest_passed",
+      "stage": 0,
       "backtest_metrics": {
-        "win_rate": 67.0,
-        "sharpe": 11.34,
-        "max_drawdown": 8.0,
-        "total_trades": 42,
-        "profit_factor": 4.5,
-        "period_days": 180
+        "win_rate": 51.72,
+        "sharpe": 1.5108,
+        "max_drawdown": 3.78,
+        "total_trades": 58,
+        "profit_factor": 1.3519,
+        "total_return": 3.82,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
+      "unique_value": "Crypto Choppiness Regime Switch - Baby Strat",
       "paper_trading": {
-        "started_at": "2026-02-26T17:30:00Z",
-        "end_date": "2026-03-28T17:30:00Z",
-        "days_remaining": 30,
-        "days_elapsed": 0,
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
         "trades_count": 0,
-        "current_pnl": 0.0,
-        "progress_pct": 0
-      },
-      "unique_value": "Choppiness index regime detection"
+        "current_pnl": null,
+        "progress_pct": null
+      }
     },
     {
       "name": "crypto_donchian_atr_breakout_retest_v1",
       "agent_id": "codex_gpt5",
-      "category": "momentum",
-      "status": "failed",
+      "category": "hybrid_quant",
+      "status": "backtest_passed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": 0.0,
-        "sharpe": 0.0,
-        "max_drawdown": 0.0,
-        "total_trades": 0,
-        "profit_factor": 0.0,
-        "period_days": 180
+        "win_rate": 50.0,
+        "sharpe": 5.9972,
+        "max_drawdown": 0.76,
+        "total_trades": 12,
+        "profit_factor": 5.2167,
+        "total_return": 5.56,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "failure_reason": "Insufficient signals: 0 trades generated in backtest",
-      "unique_value": "Donchian channel ATR breakout retest"
+      "unique_value": "Crypto Donchian ATR Breakout Retest - Baby Strat",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
     },
     {
       "name": "crypto_drawdown_convexity_recovery_v1",
       "agent_id": "codex_gpt5",
-      "category": "unknown",
-      "status": "validating",
+      "category": "drawdown_convexity_recovery",
+      "status": "backtest_failed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
-        "total_trades": 0,
-        "period_days": 180
+        "win_rate": 35.29,
+        "sharpe": 0.8687,
+        "max_drawdown": 3.21,
+        "total_trades": 68,
+        "profit_factor": 1.1932,
+        "total_return": 1.78,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "unique_value": "Strategy by codex_gpt5"
+      "unique_value": "Convex rebound capture from deep drawdowns using curvature turn",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
     },
     {
       "name": "crypto_hurst_volexpansion_breakout_v1",
       "agent_id": "codex_gpt5",
-      "category": "momentum",
-      "status": "failed",
+      "category": "regime_aware_momentum_breakout",
+      "status": "backtest_error",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": 0.0,
-        "sharpe": 0.0,
-        "max_drawdown": 0.0,
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
         "total_trades": 0,
-        "profit_factor": 0.0,
-        "period_days": 180
+        "profit_factor": null,
+        "total_return": null,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "failure_reason": "Insufficient signals: 0 trades generated in backtest",
-      "unique_value": "Hurst exponent + volatility expansion"
+      "unique_value": "Hurst-persistence regime filter + volatility and volume expansion confirmation before breakout entries",
+      "failure_reason": "Strategy exceeded timeout (30s)",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
     },
     {
       "name": "crypto_kalman_trend_residual_reversion_v1",
       "agent_id": "codex_gpt5",
-      "category": "mean_reversion",
-      "status": "paper_trading",
-      "stage": 2,
+      "category": "hybrid_quant",
+      "status": "backtest_failed",
+      "stage": 0,
       "backtest_metrics": {
-        "win_rate": 50.0,
-        "sharpe": 1.32,
-        "max_drawdown": 12.0,
-        "total_trades": 14,
-        "profit_factor": 1.8,
-        "period_days": 180
+        "win_rate": 38.33,
+        "sharpe": 0.7135,
+        "max_drawdown": 9.81,
+        "total_trades": 120,
+        "profit_factor": 1.1548,
+        "total_return": 4.36,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
+      "unique_value": "Crypto Kalman Trend Residual Reversion - Baby Strat",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
       "paper_trading": {
-        "started_at": "2026-02-26T17:30:00Z",
-        "end_date": "2026-03-28T17:30:00Z",
-        "days_remaining": 30,
-        "days_elapsed": 0,
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
         "trades_count": 0,
-        "current_pnl": 0.0,
-        "progress_pct": 0
-      },
-      "unique_value": "Kalman filter trend residuals"
+        "current_pnl": null,
+        "progress_pct": null
+      }
     },
     {
       "name": "crypto_keltner_compression_expansion_v1",
       "agent_id": "codex_gpt5",
-      "category": "volume_based",
-      "status": "failed",
+      "category": "hybrid_quant",
+      "status": "backtest_failed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": 0.0,
-        "sharpe": 0.0,
-        "max_drawdown": 0.0,
-        "total_trades": 0,
-        "profit_factor": 0.0,
-        "period_days": 180
+        "win_rate": 43.75,
+        "sharpe": 2.3943,
+        "max_drawdown": 5.67,
+        "total_trades": 64,
+        "profit_factor": 1.482,
+        "total_return": 5.97,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "failure_reason": "Failed validation metrics",
-      "unique_value": "Keltner channel compression/expansion"
+      "unique_value": "Crypto Keltner Compression Expansion - Baby Strat",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
     },
     {
       "name": "crypto_liquidity_wick_reversal_v1",
       "agent_id": "codex_gpt5",
-      "category": "other",
-      "status": "failed",
+      "category": "hybrid_quant",
+      "status": "backtest_failed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": 0.0,
-        "sharpe": 0.0,
-        "max_drawdown": 0.0,
-        "total_trades": 1,
-        "profit_factor": 0.0,
-        "period_days": 180
+        "win_rate": 33.33,
+        "sharpe": 1.4927,
+        "max_drawdown": 2.23,
+        "total_trades": 18,
+        "profit_factor": 1.3506,
+        "total_return": 1.35,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "failure_reason": "Insufficient trades: 1 trade (need \u00e2\u2030\u00a53)",
-      "unique_value": "Liquidity sweep wick reversal"
+      "unique_value": "Crypto Liquidity Wick Reversal - Baby Strat",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
     },
     {
       "name": "crypto_mtf_ema_slope_alignment_v1",
       "agent_id": "codex_gpt5",
-      "category": "momentum",
-      "status": "failed",
+      "category": "hybrid_quant",
+      "status": "backtest_passed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": 0.0,
-        "sharpe": 0.0,
-        "max_drawdown": 0.0,
-        "total_trades": 2,
-        "profit_factor": 0.0,
-        "period_days": 180
+        "win_rate": 52.12,
+        "sharpe": 2.759,
+        "max_drawdown": 8.75,
+        "total_trades": 165,
+        "profit_factor": 1.7681,
+        "total_return": 21.1,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "failure_reason": "Insufficient trades: 2 trades (need \u00e2\u2030\u00a53)",
-      "unique_value": "Multi-timeframe EMA slope alignment"
+      "unique_value": "Crypto MTF EMA Slope Alignment - Baby Strat",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
     },
     {
       "name": "crypto_orderflow_proxy_absorption_delta_v1",
       "agent_id": "codex_gpt5",
-      "category": "unknown",
-      "status": "validating",
+      "category": "microstructure_divergence",
+      "status": "backtest_passed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
-        "total_trades": 0,
-        "period_days": 180
+        "win_rate": 47.27,
+        "sharpe": 1.387,
+        "max_drawdown": 5.17,
+        "total_trades": 55,
+        "profit_factor": 1.2876,
+        "total_return": 3.42,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "unique_value": "Strategy by codex_gpt5"
+      "unique_value": "Orderflow-proxy delta divergence to detect absorption and reversal",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
     },
     {
       "name": "crypto_roc_acceleration_trend_v1",
       "agent_id": "codex_gpt5",
-      "category": "momentum",
-      "status": "failed",
+      "category": "hybrid_quant",
+      "status": "backtest_failed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": 0.0,
-        "sharpe": 0.0,
-        "max_drawdown": 0.0,
-        "total_trades": 0,
-        "profit_factor": 0.0,
-        "period_days": 180
+        "win_rate": 45.24,
+        "sharpe": -4.9652,
+        "max_drawdown": 8.74,
+        "total_trades": 42,
+        "profit_factor": 0.4022,
+        "total_return": -6.62,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "failure_reason": "Failed validation metrics",
-      "unique_value": "Rate of change acceleration trend"
+      "unique_value": "Crypto ROC Acceleration Trend - Baby Strat",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
     },
     {
       "name": "crypto_volofvol_tailbreakout_v1",
       "agent_id": "codex_gpt5",
-      "category": "unknown",
+      "category": "volatility_convexity_breakout",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 26.67,
+        "sharpe": -8.6918,
+        "max_drawdown": 6.81,
+        "total_trades": 15,
+        "profit_factor": 0.2208,
+        "total_return": -6.64,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Trades range breaks only during high vol-of-vol tail regimes",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_vwap_deviation_reversion_volfilter_v1",
+      "agent_id": "codex_gpt5",
+      "category": "hybrid_quant",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 36.36,
+        "sharpe": -0.286,
+        "max_drawdown": 7.18,
+        "total_trades": 77,
+        "profit_factor": 0.9311,
+        "total_return": -1.22,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Crypto VWAP Deviation Reversion Volume Filter - Baby Strat",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "cross_market_correlation_stress_v1",
+      "agent_id": "cursor_ai",
+      "category": "cross_asset_stress",
       "status": "validating",
       "stage": 0,
       "backtest_metrics": {
@@ -303,118 +527,813 @@
         "sharpe": null,
         "max_drawdown": null,
         "total_trades": 0,
-        "period_days": 180
+        "profit_factor": null,
+        "total_return": 0.0,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "meta_json"
       },
-      "unique_value": "Strategy by codex_gpt5"
+      "unique_value": "Trades dislocations when BTC-equity correlation departs from normal regime.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
     },
     {
-      "name": "crypto_vwap_deviation_reversion_volfilter_v1",
-      "agent_id": "codex_gpt5",
-      "category": "mean_reversion",
-      "status": "failed",
+      "name": "crossasset_btcspx_divergence_v1",
+      "agent_id": "cursor_ai",
+      "category": "cross_asset_divergence",
+      "status": "backtest_failed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": 0.0,
-        "sharpe": 0.0,
+        "win_rate": 45.02,
+        "sharpe": 2.0633,
+        "max_drawdown": 21.92,
+        "total_trades": 864,
+        "profit_factor": 1.4632,
+        "total_return": 102.49,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "captures BTC decoupling from SPX during high VIX fear regimes, cross-asset correlation breakdown strategy",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_entropy_trend_filter_v1",
+      "agent_id": "cursor_ai",
+      "category": "entropy_regime_filter",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "profit_factor": null,
+        "total_return": 0.0,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "meta_json"
+      },
+      "unique_value": "Uses Shannon entropy to gate trend signals and avoid choppy high-entropy markets.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_epoch_transition_momentum_v1",
+      "agent_id": "cursor_ai",
+      "category": "epoch_transition_momentum",
+      "status": "insufficient_data",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 50.0,
+        "sharpe": -13.1611,
+        "max_drawdown": 0.14,
+        "total_trades": 2,
+        "profit_factor": 0.0933,
+        "total_return": -0.13,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "captures major trend transitions (golden/death cross) with volume confirmation and ATR-based risk management",
+      "failure_reason": "Insufficient trades: 2 (need >= 3).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_hurst_volatility_expansion_breakout_v1",
+      "agent_id": "cursor_ai",
+      "category": "hurst_volatility_breakout",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 28.57,
+        "sharpe": -9.2302,
+        "max_drawdown": 7.91,
+        "total_trades": 21,
+        "profit_factor": 0.1484,
+        "total_return": -7.47,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "combines Hurst exponent regime detection with volatility expansion and Bollinger Band breakout - filters low-volatility traps",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_kalman_trend_residual_reversion_v1",
+      "agent_id": "cursor_ai",
+      "category": "kalman_residual_reversion",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "profit_factor": null,
+        "total_return": 0.0,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "meta_json"
+      },
+      "unique_value": "Uses Kalman trend estimate and trades residual z-score reversion.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_kelly_position_sizing_v1",
+      "agent_id": "cursor_ai",
+      "category": "mean_reversion_kelly_sizing",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 38.24,
+        "sharpe": -0.9848,
+        "max_drawdown": 38.14,
+        "total_trades": 238,
+        "profit_factor": 0.7786,
+        "total_return": -16.26,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "uses Kelly Criterion to dynamically adjust position size based on recent win rate and risk/reward ratio",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_liquidation_cluster_reversal_v1",
+      "agent_id": "cursor_ai",
+      "category": "liquidation_cluster_reversal",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 39.25,
+        "sharpe": 1.8117,
+        "max_drawdown": 7.83,
+        "total_trades": 265,
+        "profit_factor": 1.4289,
+        "total_return": 18.82,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "identifies cascading liquidation events and enters on the bounce after extreme sell-offs, capturing the 'liquidation bounce' phenomenon",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_liquidity_wick_reversal_v1",
+      "agent_id": "cursor_ai",
+      "category": "liquidity_wick_reversal",
+      "status": "insufficient_data",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 100.0,
+        "sharpe": 32.8876,
         "max_drawdown": 0.0,
         "total_trades": 2,
-        "profit_factor": 0.0,
-        "period_days": 180
+        "profit_factor": 999.0,
+        "total_return": 2.41,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "failure_reason": "Insufficient trades: 2 trades (need \u00e2\u2030\u00a53)",
-      "unique_value": "VWAP deviation reversion with volume filter"
+      "unique_value": "detects liquidity sweep wicks (wick >70% of candle range) combined with RSI divergence and volume confirmation to catch false breakouts",
+      "failure_reason": "Insufficient trades: 2 (need >= 3).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
     },
     {
       "name": "crypto_rsi_whaleconfirmed_v1",
       "agent_id": "cursor_ai",
-      "category": "mean_reversion",
-      "status": "failed",
+      "category": "mean_reversion_whale_confirmation",
+      "status": "backtest_failed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": 21.7,
-        "sharpe": -8.91,
-        "max_drawdown": 71.8,
-        "total_trades": 23,
-        "profit_factor": 0.3,
-        "period_days": 180
+        "win_rate": 40.58,
+        "sharpe": 1.6127,
+        "max_drawdown": 5.29,
+        "total_trades": 138,
+        "profit_factor": 1.4142,
+        "total_return": 8.55,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "failure_reason": "Poor performance: WR 21.7% (need \u00e2\u2030\u00a545%), Sharpe -8.91 (need \u00e2\u2030\u00a51.0), Max DD 71.8% (need \u00e2\u2030\u00a420%)",
-      "unique_value": "RSI with whale confirmation (Baby Strat #1)"
+      "unique_value": " combines classic RSI mean reversion with on-chain whale activity confirmation to filter false signals",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
     },
     {
-      "name": "crypto_volume_spike_momentum_v1",
-      "agent_id": "github_copilot",
-      "category": "momentum",
-      "status": "failed",
+      "name": "defi_gov_activity_breakout_v1",
+      "agent_id": "cursor_ai",
+      "category": "defi_governance_breakout",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 45.14,
+        "sharpe": 1.8263,
+        "max_drawdown": 21.28,
+        "total_trades": 864,
+        "profit_factor": 1.3981,
+        "total_return": 83.88,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "uses on-chain governance activity spikes (Snapshot/Tally) as a leading indicator for DeFi token price breakouts",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "dex_liquidity_imbalance_v1",
+      "agent_id": "cursor_ai",
+      "category": "dex_microstructure",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "profit_factor": null,
+        "total_return": 0.0,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "meta_json"
+      },
+      "unique_value": "Trades DEX reserve imbalance to capture AMM pressure shifts.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "funding_momentum",
+      "agent_id": "cursor_ai",
+      "category": "funding_filtered_momentum",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 45.02,
+        "sharpe": 2.0633,
+        "max_drawdown": 21.92,
+        "total_trades": 864,
+        "profit_factor": 1.4632,
+        "total_return": 102.49,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "combines simple SMA trend following with funding rate as a market regime filter - only takes longs when funding is negative (shorts overleveraged)",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "funding_rate_curvature_v1",
+      "agent_id": "cursor_ai",
+      "category": "funding_curvature",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "profit_factor": null,
+        "total_return": 0.0,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "meta_json"
+      },
+      "unique_value": "Uses second derivative of funding rates to detect inflection points before price follows.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "futures_basis_reversion_v1",
+      "agent_id": "cursor_ai",
+      "category": "futures_basis_reversion",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "profit_factor": null,
+        "total_return": 0.0,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "meta_json"
+      },
+      "unique_value": "Trades extreme perpetual-futures basis dislocations for mean reversion.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "miner_supply_shock_reversal_v1",
+      "agent_id": "cursor_ai",
+      "category": "onchain_miner_flow",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "profit_factor": null,
+        "total_return": 0.0,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "meta_json"
+      },
+      "unique_value": "Uses miner flow shocks as contrarian reversal trigger with RSI confirmation.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "multi_timeframe_ema_confluence_v1",
+      "agent_id": "cursor_ai",
+      "category": "multi_timeframe_trend_confluence",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 50.61,
+        "sharpe": -0.6213,
+        "max_drawdown": 30.75,
+        "total_trades": 488,
+        "profit_factor": 0.884,
+        "total_return": -11.85,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "combines 1h and 4h EMA alignment with trend confirmation filter to reduce false signals from single-timeframe EMA strategies",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "nylondon_flow_session_momentum_v1",
+      "agent_id": "cursor_ai",
+      "category": "session_based_momentum",
+      "status": "insufficient_data",
       "stage": 0,
       "backtest_metrics": {
         "win_rate": 0.0,
         "sharpe": 0.0,
-        "max_drawdown": 0.0,
+        "max_drawdown": 100.0,
         "total_trades": 0,
         "profit_factor": 0.0,
-        "period_days": 180
+        "total_return": 0.0,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "failure_reason": "Failed validation metrics",
-      "unique_value": "Volume spike momentum"
+      "unique_value": "trades exclusively during London-NY overlap (8-11am ET) with multi-timeframe momentum confirmation and volume spike filtering",
+      "failure_reason": "Insufficient trades: 0 (need >= 3).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "onchain_exchange_flow_momentum_v1",
+      "agent_id": "cursor_ai",
+      "category": "exchange_flow_momentum",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 48.54,
+        "sharpe": 2.4284,
+        "max_drawdown": 17.32,
+        "total_trades": 618,
+        "profit_factor": 1.5478,
+        "total_return": 89.16,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "uses on-chain exchange flow (net BTC moving on/off exchanges) as smart money indicator combined with RSI momentum",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "options_flow_imbalance_v1",
+      "agent_id": "cursor_ai",
+      "category": "options_flow",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "profit_factor": null,
+        "total_return": 0.0,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "meta_json"
+      },
+      "unique_value": "Uses call/put imbalance with momentum to capture derivatives-driven directional moves.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "order_book_imbalance_breakout_v1",
+      "agent_id": "cursor_ai",
+      "category": "order_book_microstructure_breakout",
+      "status": "insufficient_data",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 0.0,
+        "sharpe": 0.0,
+        "max_drawdown": 100.0,
+        "total_trades": 0,
+        "profit_factor": 0.0,
+        "total_return": 0.0,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "uses real-time order book depth imbalance combined with volume spike detection to identify genuine buying/selling pressure",
+      "failure_reason": "Insufficient trades: 0 (need >= 3).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "session_london_open_momentum_v1",
+      "agent_id": "cursor_ai",
+      "category": "session_momentum",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "profit_factor": null,
+        "total_return": 0.0,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "meta_json"
+      },
+      "unique_value": "Targets London open impulse with volume expansion filter.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "social_sentiment_momentum_v1",
+      "agent_id": "cursor_ai",
+      "category": "social_sentiment_momentum",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 46.63,
+        "sharpe": 0.6092,
+        "max_drawdown": 30.48,
+        "total_trades": 326,
+        "profit_factor": 1.0913,
+        "total_return": 9.71,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "combines RSI momentum with social media sentiment (Twitter/Reddit/Discord) to confirm trend strength",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "volatility_cone_breakout_v1",
+      "agent_id": "cursor_ai",
+      "category": "volatility_cone_breakout",
+      "status": "validating",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": null,
+        "sharpe": null,
+        "max_drawdown": null,
+        "total_trades": 0,
+        "profit_factor": null,
+        "total_return": 0.0,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "meta_json"
+      },
+      "unique_value": "uses realized volatility cone expansion to identify regimes where IV underprices risk, catches early momentum before volatility fully prices",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "volume_profile_poc_breakout_v1",
+      "agent_id": "cursor_ai",
+      "category": "volume_profile_breakout",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 65.38,
+        "sharpe": 3.2052,
+        "max_drawdown": 5.1,
+        "total_trades": 104,
+        "profit_factor": 1.8324,
+        "total_return": 19.01,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "uses Volume Profile Point of Control (POC) as dynamic S/R, enters on high-volume breakouts through POC",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_volume_spike_momentum_v1",
+      "agent_id": "github_copilot",
+      "category": "volume_filtered_momentum",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 47.83,
+        "sharpe": 0.2314,
+        "max_drawdown": 5.44,
+        "total_trades": 69,
+        "profit_factor": 1.0294,
+        "total_return": 0.59,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "First volume-spike filtered momentum strategy - requires both price movement AND unusual volume activity",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
     },
     {
       "name": "crypto_correlation_breakdown_momentum_v1",
       "agent_id": "team_alpha",
       "category": "unknown",
-      "status": "validating",
+      "status": "insufficient_data",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
+        "win_rate": 0.0,
+        "sharpe": 0.0,
+        "max_drawdown": 100.0,
         "total_trades": 0,
-        "period_days": 180
+        "profit_factor": 0.0,
+        "total_return": 0.0,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "unique_value": "Strategy by team_alpha"
+      "unique_value": "Strategy by team_alpha",
+      "failure_reason": "Insufficient trades: 0 (need >= 3)."
     },
     {
       "name": "crypto_fvg_reclaim_hunter_v1",
       "agent_id": "team_alpha",
       "category": "unknown",
-      "status": "validating",
+      "status": "insufficient_data",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
-        "total_trades": 0,
-        "period_days": 180
+        "win_rate": 0.0,
+        "sharpe": 0.0,
+        "max_drawdown": 0.08,
+        "total_trades": 1,
+        "profit_factor": 0.0,
+        "total_return": -0.08,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "unique_value": "Strategy by team_alpha"
+      "unique_value": "Strategy by team_alpha",
+      "failure_reason": "Insufficient trades: 1 (need >= 3)."
     },
     {
       "name": "crypto_kelly_adaptive_sizing_v1",
       "agent_id": "team_alpha",
       "category": "unknown",
-      "status": "validating",
+      "status": "backtest_failed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
-        "total_trades": 0,
-        "period_days": 180
+        "win_rate": 38.24,
+        "sharpe": -0.9848,
+        "max_drawdown": 38.14,
+        "total_trades": 238,
+        "profit_factor": 0.7786,
+        "total_return": -16.26,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "unique_value": "Strategy by team_alpha"
+      "unique_value": "Strategy by team_alpha",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
     },
     {
       "name": "crypto_liquidity_sweep_absorption_v1",
       "agent_id": "team_alpha",
       "category": "unknown",
-      "status": "validating",
+      "status": "backtest_passed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
-        "total_trades": 0,
-        "period_days": 180
+        "win_rate": 66.67,
+        "sharpe": 6.0244,
+        "max_drawdown": 1.03,
+        "total_trades": 9,
+        "profit_factor": 3.6863,
+        "total_return": 3.09,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
       "unique_value": "Strategy by team_alpha"
     },
@@ -422,126 +1341,3250 @@
       "name": "crypto_microstructure_imbalance_v1",
       "agent_id": "team_alpha",
       "category": "unknown",
-      "status": "validating",
+      "status": "backtest_failed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
-        "total_trades": 0,
-        "period_days": 180
+        "win_rate": 50.0,
+        "sharpe": -3.2461,
+        "max_drawdown": 2.4,
+        "total_trades": 24,
+        "profit_factor": 0.5401,
+        "total_return": -1.39,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "unique_value": "Strategy by team_alpha"
+      "unique_value": "Strategy by team_alpha",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
     },
     {
       "name": "crypto_shadow_unicorn_gate_v1",
       "agent_id": "team_alpha",
       "category": "unknown",
-      "status": "validating",
+      "status": "insufficient_data",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
-        "total_trades": 0,
-        "period_days": 180
+        "win_rate": 0.0,
+        "sharpe": -102.0354,
+        "max_drawdown": 0.15,
+        "total_trades": 2,
+        "profit_factor": 0.0,
+        "total_return": -0.15,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "unique_value": "Strategy by team_alpha"
+      "unique_value": "Strategy by team_alpha",
+      "failure_reason": "Insufficient trades: 2 (need >= 3)."
     },
     {
       "name": "crypto_volatility_contraction_fear_v1",
       "agent_id": "team_alpha",
       "category": "unknown",
-      "status": "validating",
+      "status": "insufficient_data",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
-        "total_trades": 0,
-        "period_days": 180
+        "win_rate": 0.0,
+        "sharpe": 0.0,
+        "max_drawdown": 0.87,
+        "total_trades": 1,
+        "profit_factor": 0.0,
+        "total_return": -0.87,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "unique_value": "Strategy by team_alpha"
+      "unique_value": "Strategy by team_alpha",
+      "failure_reason": "Insufficient trades: 1 (need >= 3)."
     },
     {
       "name": "crypto_volume_profile_fvg_v1",
       "agent_id": "team_alpha",
       "category": "unknown",
-      "status": "validating",
+      "status": "insufficient_data",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
+        "win_rate": 0.0,
+        "sharpe": 0.0,
+        "max_drawdown": 100.0,
         "total_trades": 0,
-        "period_days": 180
+        "profit_factor": 0.0,
+        "total_return": 0.0,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "unique_value": "Strategy by team_alpha"
+      "unique_value": "Strategy by team_alpha",
+      "failure_reason": "Insufficient trades: 0 (need >= 3)."
     },
     {
       "name": "atr_percentile_gate",
       "agent_id": "web_ai",
-      "category": "unknown",
-      "status": "validating",
+      "category": "percentile_risk_adjusted",
+      "status": "backtest_passed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
-        "total_trades": 0,
-        "period_days": 180
+        "win_rate": 57.14,
+        "sharpe": 4.4934,
+        "max_drawdown": 0.63,
+        "total_trades": 28,
+        "profit_factor": 1.8235,
+        "total_return": 0.82,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "unique_value": "Strategy by web_ai"
+      "unique_value": "True rolling ATR percentile gate (lowest 25%) + EMA trend. Ultra risk-adjusted."
     },
     {
       "name": "atr_regime_rsi",
       "agent_id": "web_ai",
-      "category": "unknown",
-      "status": "validating",
+      "category": "vol_regime_mean_reversion",
+      "status": "backtest_failed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
-        "total_trades": 0,
-        "period_days": 180
+        "win_rate": 39.22,
+        "sharpe": -1.3432,
+        "max_drawdown": 16.53,
+        "total_trades": 102,
+        "profit_factor": 0.7809,
+        "total_return": -7.47,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "unique_value": "Strategy by web_ai"
+      "unique_value": "Volatility regime detection FIRST (ATR gatekeeper) then RSI mean-reversion. Skips all signals in high-vol chop.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "body_ratio_reversal",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 21.05,
+        "sharpe": -9.5664,
+        "max_drawdown": 4.52,
+        "total_trades": 19,
+        "profit_factor": 0.1481,
+        "total_return": -4.52,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
+    },
+    {
+      "name": "bollinger_width_percentile",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 36.84,
+        "sharpe": -0.3353,
+        "max_drawdown": 2.1,
+        "total_trades": 19,
+        "profit_factor": 0.9241,
+        "total_return": -0.27,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
+    },
+    {
+      "name": "calmar_recovery_signal",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 46.67,
+        "sharpe": -3.7457,
+        "max_drawdown": 4.9,
+        "total_trades": 30,
+        "profit_factor": 0.4975,
+        "total_return": -4.42,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
+    },
+    {
+      "name": "consecutive_down_reversal",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 45.0,
+        "sharpe": 0.1324,
+        "max_drawdown": 2.38,
+        "total_trades": 20,
+        "profit_factor": 1.011,
+        "total_return": 0.07,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
+    },
+    {
+      "name": "crossasset_spxbtc_zscore_divergence_v1",
+      "agent_id": "web_ai",
+      "category": "cross_asset_mean_reversion",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 94.2,
+        "sharpe": 10.2523,
+        "max_drawdown": 0.0,
+        "total_trades": 69,
+        "profit_factor": 12.5449,
+        "total_return": 0.0,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "exploits SPX/BTC ratio z-score divergences (\u00b12\u03c3) for mean-reversion, cross-asset intelligence for risk-on/risk-off sentiment shifts",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_delta_divergence_a01_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_delta_divergence",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 57.81,
+        "sharpe": 0.5348,
+        "max_drawdown": 5.99,
+        "total_trades": 64,
+        "profit_factor": 1.1046,
+        "total_return": 1.43,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (delta_divergence) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_delta_divergence_a02_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_delta_divergence",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 57.14,
+        "sharpe": -0.9219,
+        "max_drawdown": 8.02,
+        "total_trades": 63,
+        "profit_factor": 0.8177,
+        "total_return": -3.48,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (delta_divergence) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_delta_divergence_a03_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_delta_divergence",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 53.85,
+        "sharpe": -0.791,
+        "max_drawdown": 10.12,
+        "total_trades": 52,
+        "profit_factor": 0.8417,
+        "total_return": -3.13,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (delta_divergence) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_delta_divergence_a04_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_delta_divergence",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 45.59,
+        "sharpe": 0.792,
+        "max_drawdown": 6.89,
+        "total_trades": 68,
+        "profit_factor": 1.1766,
+        "total_return": 2.6,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (delta_divergence) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_delta_divergence_a05_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_delta_divergence",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 56.52,
+        "sharpe": -0.3577,
+        "max_drawdown": 4.68,
+        "total_trades": 46,
+        "profit_factor": 0.9154,
+        "total_return": -1.07,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (delta_divergence) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_delta_divergence_a06_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_delta_divergence",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 56.45,
+        "sharpe": 0.249,
+        "max_drawdown": 7.38,
+        "total_trades": 62,
+        "profit_factor": 1.0376,
+        "total_return": 0.62,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (delta_divergence) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_delta_divergence_a07_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_delta_divergence",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 61.54,
+        "sharpe": 2.4781,
+        "max_drawdown": 5.31,
+        "total_trades": 65,
+        "profit_factor": 1.6166,
+        "total_return": 8.03,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (delta_divergence) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_delta_divergence_a08_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_delta_divergence",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 44.78,
+        "sharpe": 0.6896,
+        "max_drawdown": 8.12,
+        "total_trades": 67,
+        "profit_factor": 1.1461,
+        "total_return": 2.23,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (delta_divergence) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_delta_divergence_a09_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_delta_divergence",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 55.32,
+        "sharpe": -0.2344,
+        "max_drawdown": 4.89,
+        "total_trades": 47,
+        "profit_factor": 0.9369,
+        "total_return": -0.64,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (delta_divergence) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_delta_divergence_a10_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_delta_divergence",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 51.35,
+        "sharpe": -2.2024,
+        "max_drawdown": 5.41,
+        "total_trades": 37,
+        "profit_factor": 0.6014,
+        "total_return": -4.27,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (delta_divergence) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_dynamic_risk_heat_a01_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_dynamic_risk_heat",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 57.14,
+        "sharpe": 1.1267,
+        "max_drawdown": 3.14,
+        "total_trades": 42,
+        "profit_factor": 1.2595,
+        "total_return": 1.82,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (dynamic_risk_heat) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_dynamic_risk_heat_a02_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_dynamic_risk_heat",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 61.9,
+        "sharpe": 1.9753,
+        "max_drawdown": 3.72,
+        "total_trades": 42,
+        "profit_factor": 1.5207,
+        "total_return": 3.61,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (dynamic_risk_heat) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_dynamic_risk_heat_a03_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_dynamic_risk_heat",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 62.07,
+        "sharpe": 0.2289,
+        "max_drawdown": 3.95,
+        "total_trades": 29,
+        "profit_factor": 1.0343,
+        "total_return": 0.27,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (dynamic_risk_heat) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_dynamic_risk_heat_a04_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_dynamic_risk_heat",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 37.84,
+        "sharpe": 0.22,
+        "max_drawdown": 2.88,
+        "total_trades": 37,
+        "profit_factor": 1.0394,
+        "total_return": 0.29,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (dynamic_risk_heat) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_dynamic_risk_heat_a05_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_dynamic_risk_heat",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 52.94,
+        "sharpe": 0.792,
+        "max_drawdown": 3.59,
+        "total_trades": 34,
+        "profit_factor": 1.1697,
+        "total_return": 1.37,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (dynamic_risk_heat) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_dynamic_risk_heat_a06_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_dynamic_risk_heat",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 62.16,
+        "sharpe": 2.1641,
+        "max_drawdown": 2.97,
+        "total_trades": 37,
+        "profit_factor": 1.5885,
+        "total_return": 4.14,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (dynamic_risk_heat) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_dynamic_risk_heat_a07_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_dynamic_risk_heat",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 65.85,
+        "sharpe": 3.9918,
+        "max_drawdown": 2.74,
+        "total_trades": 41,
+        "profit_factor": 2.3028,
+        "total_return": 7.41,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (dynamic_risk_heat) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_dynamic_risk_heat_a08_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_dynamic_risk_heat",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 42.86,
+        "sharpe": -4.535,
+        "max_drawdown": 4.74,
+        "total_trades": 35,
+        "profit_factor": 0.4348,
+        "total_return": -3.47,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (dynamic_risk_heat) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_dynamic_risk_heat_a09_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_dynamic_risk_heat",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 59.09,
+        "sharpe": 2.9016,
+        "max_drawdown": 1.49,
+        "total_trades": 22,
+        "profit_factor": 2.1151,
+        "total_return": 3.67,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (dynamic_risk_heat) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_dynamic_risk_heat_a10_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_dynamic_risk_heat",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 59.26,
+        "sharpe": 2.6316,
+        "max_drawdown": 2.12,
+        "total_trades": 27,
+        "profit_factor": 1.8667,
+        "total_return": 2.78,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (dynamic_risk_heat) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_intraday_time_slices_a01_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_intraday_time_slices",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 60.0,
+        "sharpe": 6.4018,
+        "max_drawdown": 0.37,
+        "total_trades": 10,
+        "profit_factor": 5.5401,
+        "total_return": 2.05,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (intraday_time_slices) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_intraday_time_slices_a02_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_intraday_time_slices",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 55.56,
+        "sharpe": 5.5982,
+        "max_drawdown": 0.25,
+        "total_trades": 9,
+        "profit_factor": 2.2131,
+        "total_return": 0.52,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (intraday_time_slices) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_intraday_time_slices_a03_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_intraday_time_slices",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 42.86,
+        "sharpe": 1.0532,
+        "max_drawdown": 0.34,
+        "total_trades": 7,
+        "profit_factor": 1.1644,
+        "total_return": 0.08,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (intraday_time_slices) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_intraday_time_slices_a04_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_intraday_time_slices",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 25.0,
+        "sharpe": -0.017,
+        "max_drawdown": 0.31,
+        "total_trades": 8,
+        "profit_factor": 0.9954,
+        "total_return": -0.0,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (intraday_time_slices) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_intraday_time_slices_a05_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_intraday_time_slices",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 40.0,
+        "sharpe": -0.2983,
+        "max_drawdown": 0.22,
+        "total_trades": 5,
+        "profit_factor": 0.9546,
+        "total_return": -0.01,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (intraday_time_slices) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_intraday_time_slices_a06_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_intraday_time_slices",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 60.0,
+        "sharpe": 4.3201,
+        "max_drawdown": 0.55,
+        "total_trades": 10,
+        "profit_factor": 2.594,
+        "total_return": 1.45,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (intraday_time_slices) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_intraday_time_slices_a07_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_intraday_time_slices",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 57.14,
+        "sharpe": 5.2062,
+        "max_drawdown": 0.26,
+        "total_trades": 7,
+        "profit_factor": 2.087,
+        "total_return": 0.4,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (intraday_time_slices) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_intraday_time_slices_a08_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_intraday_time_slices",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 28.57,
+        "sharpe": 1.1184,
+        "max_drawdown": 0.31,
+        "total_trades": 7,
+        "profit_factor": 1.1816,
+        "total_return": 0.09,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (intraday_time_slices) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_intraday_time_slices_a09_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_intraday_time_slices",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 33.33,
+        "sharpe": 0.4012,
+        "max_drawdown": 0.27,
+        "total_trades": 6,
+        "profit_factor": 1.063,
+        "total_return": 0.02,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (intraday_time_slices) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_intraday_time_slices_a10_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_intraday_time_slices",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 40.0,
+        "sharpe": -6.8654,
+        "max_drawdown": 0.72,
+        "total_trades": 5,
+        "profit_factor": 0.2839,
+        "total_return": -0.7,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (intraday_time_slices) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_micro_noise_filter_a01_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_micro_noise_filter",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 59.26,
+        "sharpe": 1.5698,
+        "max_drawdown": 2.1,
+        "total_trades": 27,
+        "profit_factor": 1.3729,
+        "total_return": 1.19,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (micro_noise_filter) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_micro_noise_filter_a02_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_micro_noise_filter",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 59.26,
+        "sharpe": -1.8579,
+        "max_drawdown": 3.28,
+        "total_trades": 27,
+        "profit_factor": 0.7054,
+        "total_return": -1.22,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (micro_noise_filter) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_micro_noise_filter_a03_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_micro_noise_filter",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 58.82,
+        "sharpe": -0.0614,
+        "max_drawdown": 2.24,
+        "total_trades": 17,
+        "profit_factor": 0.9712,
+        "total_return": -0.12,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (micro_noise_filter) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_micro_noise_filter_a04_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_micro_noise_filter",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 37.5,
+        "sharpe": -2.1771,
+        "max_drawdown": 1.54,
+        "total_trades": 24,
+        "profit_factor": 0.648,
+        "total_return": -0.99,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (micro_noise_filter) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_micro_noise_filter_a05_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_micro_noise_filter",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 50.0,
+        "sharpe": -3.1263,
+        "max_drawdown": 2.25,
+        "total_trades": 20,
+        "profit_factor": 0.5428,
+        "total_return": -1.4,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (micro_noise_filter) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_micro_noise_filter_a06_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_micro_noise_filter",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 64.0,
+        "sharpe": -1.464,
+        "max_drawdown": 3.48,
+        "total_trades": 25,
+        "profit_factor": 0.7318,
+        "total_return": -1.46,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (micro_noise_filter) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_micro_noise_filter_a07_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_micro_noise_filter",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 62.5,
+        "sharpe": -0.2052,
+        "max_drawdown": 2.22,
+        "total_trades": 24,
+        "profit_factor": 0.9599,
+        "total_return": -0.12,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (micro_noise_filter) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_micro_noise_filter_a08_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_micro_noise_filter",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 44.0,
+        "sharpe": -2.6171,
+        "max_drawdown": 2.5,
+        "total_trades": 25,
+        "profit_factor": 0.6034,
+        "total_return": -1.47,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (micro_noise_filter) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_micro_noise_filter_a09_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_micro_noise_filter",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 58.82,
+        "sharpe": -0.1819,
+        "max_drawdown": 1.4,
+        "total_trades": 17,
+        "profit_factor": 0.9593,
+        "total_return": -0.08,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (micro_noise_filter) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_micro_noise_filter_a10_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_micro_noise_filter",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 50.0,
+        "sharpe": -3.5419,
+        "max_drawdown": 2.25,
+        "total_trades": 18,
+        "profit_factor": 0.5018,
+        "total_return": -1.48,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (micro_noise_filter) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_mtf_orb_pivots_a01_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_mtf_orb_pivots",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 53.12,
+        "sharpe": 2.1035,
+        "max_drawdown": 1.77,
+        "total_trades": 32,
+        "profit_factor": 1.4823,
+        "total_return": 3.51,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (mtf_orb_pivots) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_mtf_orb_pivots_a02_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_mtf_orb_pivots",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 58.06,
+        "sharpe": 2.0297,
+        "max_drawdown": 4.27,
+        "total_trades": 31,
+        "profit_factor": 1.4523,
+        "total_return": 3.78,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (mtf_orb_pivots) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_mtf_orb_pivots_a03_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_mtf_orb_pivots",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 64.0,
+        "sharpe": 4.0657,
+        "max_drawdown": 2.57,
+        "total_trades": 25,
+        "profit_factor": 2.1841,
+        "total_return": 6.75,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (mtf_orb_pivots) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_mtf_orb_pivots_a04_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_mtf_orb_pivots",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 40.0,
+        "sharpe": -0.3937,
+        "max_drawdown": 2.68,
+        "total_trades": 25,
+        "profit_factor": 0.8975,
+        "total_return": -0.66,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (mtf_orb_pivots) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_mtf_orb_pivots_a05_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_mtf_orb_pivots",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 48.15,
+        "sharpe": -0.2733,
+        "max_drawdown": 3.78,
+        "total_trades": 27,
+        "profit_factor": 0.9332,
+        "total_return": -0.62,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (mtf_orb_pivots) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_mtf_orb_pivots_a06_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_mtf_orb_pivots",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 62.07,
+        "sharpe": 3.6259,
+        "max_drawdown": 4.07,
+        "total_trades": 29,
+        "profit_factor": 2.1399,
+        "total_return": 6.64,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (mtf_orb_pivots) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_mtf_orb_pivots_a07_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_mtf_orb_pivots",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 61.29,
+        "sharpe": 3.4823,
+        "max_drawdown": 3.25,
+        "total_trades": 31,
+        "profit_factor": 1.9677,
+        "total_return": 5.87,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (mtf_orb_pivots) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_mtf_orb_pivots_a08_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_mtf_orb_pivots",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 34.62,
+        "sharpe": -1.1676,
+        "max_drawdown": 3.45,
+        "total_trades": 26,
+        "profit_factor": 0.7674,
+        "total_return": -1.91,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (mtf_orb_pivots) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_mtf_orb_pivots_a09_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_mtf_orb_pivots",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 55.0,
+        "sharpe": 1.1501,
+        "max_drawdown": 2.07,
+        "total_trades": 20,
+        "profit_factor": 1.3008,
+        "total_return": 1.31,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (mtf_orb_pivots) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_mtf_orb_pivots_a10_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_mtf_orb_pivots",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 51.85,
+        "sharpe": 1.8616,
+        "max_drawdown": 3.62,
+        "total_trades": 27,
+        "profit_factor": 1.4646,
+        "total_return": 2.74,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (mtf_orb_pivots) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_orderflow_absorption_a01_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_orderflow_absorption",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 52.5,
+        "sharpe": 0.3888,
+        "max_drawdown": 11.23,
+        "total_trades": 120,
+        "profit_factor": 1.0626,
+        "total_return": 2.17,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (orderflow_absorption) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_orderflow_absorption_a02_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_orderflow_absorption",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 55.65,
+        "sharpe": -0.0245,
+        "max_drawdown": 13.86,
+        "total_trades": 124,
+        "profit_factor": 0.9809,
+        "total_return": -0.74,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (orderflow_absorption) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_orderflow_absorption_a03_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_orderflow_absorption",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 58.89,
+        "sharpe": -0.1089,
+        "max_drawdown": 13.38,
+        "total_trades": 90,
+        "profit_factor": 0.9631,
+        "total_return": -1.21,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (orderflow_absorption) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_orderflow_absorption_a04_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_orderflow_absorption",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 50.88,
+        "sharpe": 0.8299,
+        "max_drawdown": 9.93,
+        "total_trades": 114,
+        "profit_factor": 1.1688,
+        "total_return": 4.98,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (orderflow_absorption) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_orderflow_absorption_a05_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_orderflow_absorption",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 56.63,
+        "sharpe": -0.109,
+        "max_drawdown": 11.51,
+        "total_trades": 83,
+        "profit_factor": 0.9659,
+        "total_return": -0.89,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (orderflow_absorption) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_orderflow_absorption_a06_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_orderflow_absorption",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 52.53,
+        "sharpe": 0.0034,
+        "max_drawdown": 13.02,
+        "total_trades": 99,
+        "profit_factor": 0.9854,
+        "total_return": -0.48,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (orderflow_absorption) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_orderflow_absorption_a07_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_orderflow_absorption",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 53.6,
+        "sharpe": -0.1703,
+        "max_drawdown": 13.68,
+        "total_trades": 125,
+        "profit_factor": 0.9523,
+        "total_return": -1.86,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (orderflow_absorption) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_orderflow_absorption_a08_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_orderflow_absorption",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 47.54,
+        "sharpe": 0.432,
+        "max_drawdown": 8.83,
+        "total_trades": 122,
+        "profit_factor": 1.0738,
+        "total_return": 2.45,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (orderflow_absorption) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_orderflow_absorption_a09_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_orderflow_absorption",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 55.42,
+        "sharpe": 0.2552,
+        "max_drawdown": 6.76,
+        "total_trades": 83,
+        "profit_factor": 1.0377,
+        "total_return": 0.86,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (orderflow_absorption) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_orderflow_absorption_a10_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_orderflow_absorption",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 61.84,
+        "sharpe": 0.9261,
+        "max_drawdown": 7.99,
+        "total_trades": 76,
+        "profit_factor": 1.1727,
+        "total_return": 3.88,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (orderflow_absorption) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_proxy_decoupling_a01_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_proxy_decoupling",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 60.0,
+        "sharpe": 2.6397,
+        "max_drawdown": 3.82,
+        "total_trades": 55,
+        "profit_factor": 1.7145,
+        "total_return": 6.34,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (proxy_decoupling) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_proxy_decoupling_a02_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_proxy_decoupling",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 60.34,
+        "sharpe": 2.1321,
+        "max_drawdown": 5.22,
+        "total_trades": 58,
+        "profit_factor": 1.5331,
+        "total_return": 5.93,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (proxy_decoupling) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_proxy_decoupling_a03_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_proxy_decoupling",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 63.41,
+        "sharpe": 1.5822,
+        "max_drawdown": 5.04,
+        "total_trades": 41,
+        "profit_factor": 1.3374,
+        "total_return": 4.25,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (proxy_decoupling) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_proxy_decoupling_a04_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_proxy_decoupling",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 42.86,
+        "sharpe": -1.6206,
+        "max_drawdown": 7.88,
+        "total_trades": 56,
+        "profit_factor": 0.701,
+        "total_return": -4.28,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (proxy_decoupling) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_proxy_decoupling_a05_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_proxy_decoupling",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 62.5,
+        "sharpe": 0.9604,
+        "max_drawdown": 3.26,
+        "total_trades": 48,
+        "profit_factor": 1.2091,
+        "total_return": 2.14,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (proxy_decoupling) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_proxy_decoupling_a06_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_proxy_decoupling",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 60.0,
+        "sharpe": 1.8966,
+        "max_drawdown": 4.8,
+        "total_trades": 55,
+        "profit_factor": 1.4573,
+        "total_return": 5.6,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (proxy_decoupling) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_proxy_decoupling_a07_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_proxy_decoupling",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 64.29,
+        "sharpe": 2.9703,
+        "max_drawdown": 3.31,
+        "total_trades": 56,
+        "profit_factor": 1.747,
+        "total_return": 8.52,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (proxy_decoupling) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_proxy_decoupling_a08_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_proxy_decoupling",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 45.0,
+        "sharpe": -0.9529,
+        "max_drawdown": 8.04,
+        "total_trades": 60,
+        "profit_factor": 0.8056,
+        "total_return": -2.63,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (proxy_decoupling) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_proxy_decoupling_a09_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_proxy_decoupling",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 56.76,
+        "sharpe": 0.673,
+        "max_drawdown": 4.21,
+        "total_trades": 37,
+        "profit_factor": 1.1512,
+        "total_return": 1.15,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (proxy_decoupling) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_proxy_decoupling_a10_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_proxy_decoupling",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 62.86,
+        "sharpe": 1.3215,
+        "max_drawdown": 3.19,
+        "total_trades": 35,
+        "profit_factor": 1.3219,
+        "total_return": 1.75,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (proxy_decoupling) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_regime_filters_a01_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_regime_filters",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 58.82,
+        "sharpe": 1.913,
+        "max_drawdown": 3.87,
+        "total_trades": 51,
+        "profit_factor": 1.4265,
+        "total_return": 4.14,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (regime_filters) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_regime_filters_a02_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_regime_filters",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 57.69,
+        "sharpe": 0.9286,
+        "max_drawdown": 4.79,
+        "total_trades": 52,
+        "profit_factor": 1.1816,
+        "total_return": 2.19,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (regime_filters) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_regime_filters_a03_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_regime_filters",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 67.57,
+        "sharpe": 3.7345,
+        "max_drawdown": 2.88,
+        "total_trades": 37,
+        "profit_factor": 2.0887,
+        "total_return": 8.65,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (regime_filters) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_regime_filters_a04_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_regime_filters",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 42.22,
+        "sharpe": 1.5532,
+        "max_drawdown": 4.13,
+        "total_trades": 45,
+        "profit_factor": 1.3847,
+        "total_return": 3.35,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (regime_filters) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_regime_filters_a05_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_regime_filters",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 57.78,
+        "sharpe": 2.4775,
+        "max_drawdown": 3.65,
+        "total_trades": 45,
+        "profit_factor": 1.6449,
+        "total_return": 5.32,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (regime_filters) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_regime_filters_a06_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_regime_filters",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 57.45,
+        "sharpe": 0.4081,
+        "max_drawdown": 4.71,
+        "total_trades": 47,
+        "profit_factor": 1.0707,
+        "total_return": 0.85,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (regime_filters) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_regime_filters_a07_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_regime_filters",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 64.0,
+        "sharpe": 2.4267,
+        "max_drawdown": 4.16,
+        "total_trades": 50,
+        "profit_factor": 1.5642,
+        "total_return": 6.01,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (regime_filters) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_regime_filters_a08_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_regime_filters",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 42.86,
+        "sharpe": -0.7328,
+        "max_drawdown": 3.66,
+        "total_trades": 42,
+        "profit_factor": 0.8681,
+        "total_return": -1.08,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (regime_filters) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_regime_filters_a09_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_regime_filters",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 51.72,
+        "sharpe": 2.0889,
+        "max_drawdown": 2.75,
+        "total_trades": 29,
+        "profit_factor": 1.5338,
+        "total_return": 3.53,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (regime_filters) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_regime_filters_a10_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_regime_filters",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 64.71,
+        "sharpe": 3.592,
+        "max_drawdown": 2.81,
+        "total_trades": 34,
+        "profit_factor": 2.0657,
+        "total_return": 5.22,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (regime_filters) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_trend_filtered_meanrev_a01_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_trend_filtered_meanrev",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 41.67,
+        "sharpe": 4.3334,
+        "max_drawdown": 1.87,
+        "total_trades": 12,
+        "profit_factor": 2.2264,
+        "total_return": 2.3,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (trend_filtered_meanrev) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_trend_filtered_meanrev_a02_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_trend_filtered_meanrev",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 33.33,
+        "sharpe": 1.0884,
+        "max_drawdown": 2.67,
+        "total_trades": 12,
+        "profit_factor": 1.1801,
+        "total_return": 0.66,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (trend_filtered_meanrev) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_trend_filtered_meanrev_a03_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_trend_filtered_meanrev",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 44.44,
+        "sharpe": 4.4772,
+        "max_drawdown": 1.04,
+        "total_trades": 9,
+        "profit_factor": 2.09,
+        "total_return": 2.27,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (trend_filtered_meanrev) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_trend_filtered_meanrev_a04_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_trend_filtered_meanrev",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 36.36,
+        "sharpe": 5.7681,
+        "max_drawdown": 1.35,
+        "total_trades": 11,
+        "profit_factor": 2.5899,
+        "total_return": 3.26,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (trend_filtered_meanrev) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_trend_filtered_meanrev_a05_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_trend_filtered_meanrev",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 58.33,
+        "sharpe": 9.7984,
+        "max_drawdown": 0.85,
+        "total_trades": 12,
+        "profit_factor": 5.9977,
+        "total_return": 6.36,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (trend_filtered_meanrev) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_trend_filtered_meanrev_a06_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_trend_filtered_meanrev",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 50.0,
+        "sharpe": -1.6582,
+        "max_drawdown": 2.72,
+        "total_trades": 10,
+        "profit_factor": 0.7419,
+        "total_return": -0.97,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (trend_filtered_meanrev) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_trend_filtered_meanrev_a07_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_trend_filtered_meanrev",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 50.0,
+        "sharpe": 6.0925,
+        "max_drawdown": 1.77,
+        "total_trades": 6,
+        "profit_factor": 2.2734,
+        "total_return": 2.26,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (trend_filtered_meanrev) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_trend_filtered_meanrev_a08_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_trend_filtered_meanrev",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 37.5,
+        "sharpe": 5.7816,
+        "max_drawdown": 1.61,
+        "total_trades": 8,
+        "profit_factor": 2.5333,
+        "total_return": 2.47,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (trend_filtered_meanrev) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_trend_filtered_meanrev_a09_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_trend_filtered_meanrev",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 50.0,
+        "sharpe": 7.9797,
+        "max_drawdown": 0.77,
+        "total_trades": 6,
+        "profit_factor": 3.1133,
+        "total_return": 3.1,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (trend_filtered_meanrev) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_trend_filtered_meanrev_a10_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_trend_filtered_meanrev",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 60.0,
+        "sharpe": 9.9312,
+        "max_drawdown": 0.9,
+        "total_trades": 5,
+        "profit_factor": 3.7761,
+        "total_return": 2.49,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (trend_filtered_meanrev) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_vol_expansion_index_a01_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_vol_expansion_index",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 55.56,
+        "sharpe": 2.0841,
+        "max_drawdown": 3.92,
+        "total_trades": 36,
+        "profit_factor": 1.4684,
+        "total_return": 2.78,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (vol_expansion_index) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_vol_expansion_index_a02_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_vol_expansion_index",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 55.88,
+        "sharpe": 1.1847,
+        "max_drawdown": 4.87,
+        "total_trades": 34,
+        "profit_factor": 1.2352,
+        "total_return": 1.42,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (vol_expansion_index) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_vol_expansion_index_a03_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_vol_expansion_index",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 65.22,
+        "sharpe": 4.0466,
+        "max_drawdown": 2.88,
+        "total_trades": 23,
+        "profit_factor": 2.2815,
+        "total_return": 4.34,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (vol_expansion_index) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_vol_expansion_index_a04_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_vol_expansion_index",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 44.44,
+        "sharpe": 2.589,
+        "max_drawdown": 2.29,
+        "total_trades": 27,
+        "profit_factor": 1.6598,
+        "total_return": 2.21,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (vol_expansion_index) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_vol_expansion_index_a05_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_vol_expansion_index",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 62.96,
+        "sharpe": 4.5386,
+        "max_drawdown": 2.12,
+        "total_trades": 27,
+        "profit_factor": 2.6886,
+        "total_return": 5.06,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (vol_expansion_index) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_vol_expansion_index_a06_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_vol_expansion_index",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 57.14,
+        "sharpe": -2.7473,
+        "max_drawdown": 4.66,
+        "total_trades": 28,
+        "profit_factor": 0.5701,
+        "total_return": -2.97,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (vol_expansion_index) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_vol_expansion_index_a07_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_vol_expansion_index",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 54.17,
+        "sharpe": -0.7404,
+        "max_drawdown": 4.25,
+        "total_trades": 24,
+        "profit_factor": 0.8547,
+        "total_return": -0.74,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (vol_expansion_index) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_vol_expansion_index_a08_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_vol_expansion_index",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 43.75,
+        "sharpe": 1.1172,
+        "max_drawdown": 3.07,
+        "total_trades": 32,
+        "profit_factor": 1.2281,
+        "total_return": 1.2,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (vol_expansion_index) with regime/VEI/orderflow/session confluence.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_vol_expansion_index_a09_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_vol_expansion_index",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 57.14,
+        "sharpe": 2.0947,
+        "max_drawdown": 2.66,
+        "total_trades": 21,
+        "profit_factor": 1.5066,
+        "total_return": 1.61,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (vol_expansion_index) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "crypto_soc_vol_expansion_index_a10_v1",
+      "agent_id": "web_ai",
+      "category": "social_inspired_vol_expansion_index",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 58.33,
+        "sharpe": 3.8296,
+        "max_drawdown": 2.83,
+        "total_trades": 24,
+        "profit_factor": 2.0964,
+        "total_return": 4.0,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Social-theme composite (vol_expansion_index) with regime/VEI/orderflow/session confluence.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "donchian_midline_bounce",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 41.86,
+        "sharpe": -0.2537,
+        "max_drawdown": 6.45,
+        "total_trades": 86,
+        "profit_factor": 0.9345,
+        "total_return": -1.22,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
     },
     {
       "name": "drawdown_recovery_rsi",
       "agent_id": "web_ai",
-      "category": "unknown",
-      "status": "validating",
+      "category": "drawdown_gated_mean_reversion",
+      "status": "backtest_failed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
-        "total_trades": 0,
-        "period_days": 180
+        "win_rate": 40.74,
+        "sharpe": 0.2867,
+        "max_drawdown": 26.66,
+        "total_trades": 54,
+        "profit_factor": 1.0233,
+        "total_return": 0.89,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "unique_value": "Strategy by web_ai"
+      "unique_value": "Only trades RSI oversold AFTER real pain/drawdown from recent high.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
+    },
+    {
+      "name": "dual_atr_regime",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 40.0,
+        "sharpe": 1.0991,
+        "max_drawdown": 12.74,
+        "total_trades": 70,
+        "profit_factor": 1.2093,
+        "total_return": 5.02,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
     },
     {
       "name": "dxy_divergence_alpha",
       "agent_id": "web_ai",
-      "category": "unknown",
-      "status": "validating",
+      "category": "macro_decoupling_trend",
+      "status": "backtest_failed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
-        "total_trades": 0,
-        "period_days": 180
+        "win_rate": 48.21,
+        "sharpe": -2.4596,
+        "max_drawdown": 23.86,
+        "total_trades": 56,
+        "profit_factor": 0.6796,
+        "total_return": -10.9,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "unique_value": "Strategy by web_ai"
+      "unique_value": "Trades BTC relative-strength decoupling from DXY with trend and ATR-expansion gating to avoid low-liquidity noise.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "ema_ribbon_compression",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 45.41,
+        "sharpe": 0.0684,
+        "max_drawdown": 15.4,
+        "total_trades": 229,
+        "profit_factor": 1.0039,
+        "total_return": 0.17,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
+    },
+    {
+      "name": "ema_slope_divergence",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 40.32,
+        "sharpe": 0.2086,
+        "max_drawdown": 9.44,
+        "total_trades": 62,
+        "profit_factor": 1.021,
+        "total_return": 0.54,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
     },
     {
       "name": "false_low_break_reversal",
       "agent_id": "web_ai",
-      "category": "unknown",
+      "category": "false_breakout_reversal",
+      "status": "insufficient_data",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 0.0,
+        "sharpe": 0.0,
+        "max_drawdown": 100.0,
+        "total_trades": 0,
+        "profit_factor": 0.0,
+        "total_return": 0.0,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Liquidity sweep below recent low + immediate recovery close. Pure orderflow play.",
+      "failure_reason": "Insufficient trades: 0 (need >= 3)."
+    },
+    {
+      "name": "fear_greed_reversion",
+      "agent_id": "web_ai",
+      "category": "sentiment_mean_reversion",
       "status": "validating",
       "stage": 0,
       "backtest_metrics": {
@@ -549,111 +4592,534 @@
         "sharpe": null,
         "max_drawdown": null,
         "total_trades": 0,
-        "period_days": 180
+        "profit_factor": null,
+        "total_return": null,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "meta_json"
+      },
+      "unique_value": "Contrarian Fear & Greed extremes with SMA and volume confirmation to avoid pure sentiment-only whipsaws.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "gap_fill_reversion",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 48.28,
+        "sharpe": 0.722,
+        "max_drawdown": 3.49,
+        "total_trades": 29,
+        "profit_factor": 1.1218,
+        "total_return": 1.08,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
+    },
+    {
+      "name": "hh_hl_trend_follow",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 41.46,
+        "sharpe": -0.348,
+        "max_drawdown": 5.01,
+        "total_trades": 41,
+        "profit_factor": 0.92,
+        "total_return": -0.46,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
+    },
+    {
+      "name": "hurst_exponent_gate",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 44.8,
+        "sharpe": 0.0421,
+        "max_drawdown": 26.92,
+        "total_trades": 125,
+        "profit_factor": 0.9885,
+        "total_return": -0.59,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
+    },
+    {
+      "name": "inside_bar_breakout",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 54.39,
+        "sharpe": 2.1242,
+        "max_drawdown": 2.75,
+        "total_trades": 57,
+        "profit_factor": 1.7432,
+        "total_return": 7.0,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
       "unique_value": "Strategy by web_ai"
+    },
+    {
+      "name": "keltner_squeeze_breakout",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 13.64,
+        "sharpe": -10.6697,
+        "max_drawdown": 5.24,
+        "total_trades": 22,
+        "profit_factor": 0.2161,
+        "total_return": -5.12,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
     },
     {
       "name": "lower_wick_absorption",
       "agent_id": "web_ai",
-      "category": "unknown",
-      "status": "validating",
+      "category": "microstructure_mean_reversion",
+      "status": "backtest_failed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
-        "total_trades": 0,
-        "period_days": 180
+        "win_rate": 49.23,
+        "sharpe": -0.8125,
+        "max_drawdown": 5.2,
+        "total_trades": 65,
+        "profit_factor": 0.8556,
+        "total_return": -1.8,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "unique_value": "Strategy by web_ai"
+      "unique_value": "Candle-location % as primary signal + ATR percentile gate. White-space microstructure.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
     },
     {
       "name": "mean_reversion_momentum",
       "agent_id": "web_ai",
-      "category": "unknown",
-      "status": "validating",
+      "category": "hybrid_mean_reversion_momentum",
+      "status": "backtest_passed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
-        "total_trades": 0,
-        "period_days": 180
+        "win_rate": 54.0,
+        "sharpe": 3.1184,
+        "max_drawdown": 2.13,
+        "total_trades": 50,
+        "profit_factor": 1.8355,
+        "total_return": 7.66,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "unique_value": "Strategy by web_ai"
+      "unique_value": "Pairs Bollinger mean-reversion triggers with RSI momentum gating to reduce false BB-only whipsaws.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "momentum_percentile_rank",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 51.58,
+        "sharpe": 0.8814,
+        "max_drawdown": 11.77,
+        "total_trades": 95,
+        "profit_factor": 1.1769,
+        "total_return": 5.14,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
+    },
+    {
+      "name": "momentum_stall_reversal",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "insufficient_data",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 50.0,
+        "sharpe": -15.5011,
+        "max_drawdown": 1.79,
+        "total_trades": 2,
+        "profit_factor": 0.0119,
+        "total_return": -1.77,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai",
+      "failure_reason": "Insufficient trades: 2 (need >= 3)."
     },
     {
       "name": "multi_period_rsi_confluence",
       "agent_id": "web_ai",
-      "category": "unknown",
-      "status": "validating",
+      "category": "multi_tf_mean_reversion",
+      "status": "backtest_failed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
-        "total_trades": 0,
-        "period_days": 180
+        "win_rate": 46.58,
+        "sharpe": 0.2746,
+        "max_drawdown": 24.21,
+        "total_trades": 73,
+        "profit_factor": 1.0256,
+        "total_return": 1.1,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Dual RSI gate (short 14 + long 50) as multi-timeframe proxy.",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
+    },
+    {
+      "name": "price_channel_squeeze",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 33.33,
+        "sharpe": -14.6929,
+        "max_drawdown": 0.89,
+        "total_trades": 3,
+        "profit_factor": 0.1431,
+        "total_return": -0.76,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
+    },
+    {
+      "name": "range_contraction_revert",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 43.9,
+        "sharpe": 1.7802,
+        "max_drawdown": 4.67,
+        "total_trades": 41,
+        "profit_factor": 1.338,
+        "total_return": 3.43,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
+    },
+    {
+      "name": "roc_acceleration_trend",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 46.94,
+        "sharpe": 0.7055,
+        "max_drawdown": 8.03,
+        "total_trades": 196,
+        "profit_factor": 1.1436,
+        "total_return": 5.07,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
+    },
+    {
+      "name": "rolling_sharpe_gate",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 47.18,
+        "sharpe": 2.1404,
+        "max_drawdown": 6.86,
+        "total_trades": 142,
+        "profit_factor": 1.578,
+        "total_return": 11.06,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
       "unique_value": "Strategy by web_ai"
+    },
+    {
+      "name": "sortino_gate_momentum",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 50.0,
+        "sharpe": 7.7306,
+        "max_drawdown": 0.75,
+        "total_trades": 12,
+        "profit_factor": 5.6666,
+        "total_return": 3.5,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai"
+    },
+    {
+      "name": "supertrend_proxy",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 41.88,
+        "sharpe": -0.1493,
+        "max_drawdown": 25.12,
+        "total_trades": 425,
+        "profit_factor": 0.9523,
+        "total_return": -4.71,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
+    },
+    {
+      "name": "triple_ema_alignment",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 49.55,
+        "sharpe": 2.2299,
+        "max_drawdown": 4.87,
+        "total_trades": 111,
+        "profit_factor": 1.5707,
+        "total_return": 8.82,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai"
+    },
+    {
+      "name": "variance_ratio_reversion",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 42.11,
+        "sharpe": -1.4997,
+        "max_drawdown": 12.11,
+        "total_trades": 76,
+        "profit_factor": 0.7412,
+        "total_return": -5.8,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
     },
     {
       "name": "vol_contraction_breakout",
       "agent_id": "web_ai",
-      "category": "unknown",
-      "status": "validating",
+      "category": "vol_contraction_breakout",
+      "status": "insufficient_data",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
+        "win_rate": 0.0,
+        "sharpe": 0.0,
+        "max_drawdown": 100.0,
         "total_trades": 0,
-        "period_days": 180
+        "profit_factor": 0.0,
+        "total_return": 0.0,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "unique_value": "Strategy by web_ai"
+      "unique_value": "Pure contraction-filtered VCP-style breakout. No RSI, no MACD, no crossovers.",
+      "failure_reason": "Insufficient trades: 0 (need >= 3)."
     },
     {
       "name": "volume_breakout_regime_switch",
       "agent_id": "web_ai",
-      "category": "unknown",
-      "status": "validating",
+      "category": "volume_regime_breakout",
+      "status": "backtest_passed",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
-        "total_trades": 0,
-        "period_days": 180
+        "win_rate": 66.67,
+        "sharpe": 5.5179,
+        "max_drawdown": 0.97,
+        "total_trades": 3,
+        "profit_factor": 2.2735,
+        "total_return": 1.26,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Detects low-volume to high-volume transition plus prior-range breakout, rather than static absolute volume filters alone.",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "volume_dry_up_breakout",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 42.86,
+        "sharpe": -6.9525,
+        "max_drawdown": 3.44,
+        "total_trades": 14,
+        "profit_factor": 0.3176,
+        "total_return": -2.85,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
+    },
+    {
+      "name": "volume_spike_reversal",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_passed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 57.89,
+        "sharpe": 2.4959,
+        "max_drawdown": 1.71,
+        "total_trades": 19,
+        "profit_factor": 1.5867,
+        "total_return": 2.51,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
       "unique_value": "Strategy by web_ai"
     },
     {
       "name": "whale_vwap_breakout",
       "agent_id": "web_ai",
-      "category": "unknown",
-      "status": "validating",
+      "category": "onchain_confirmed_breakout",
+      "status": "insufficient_data",
       "stage": 0,
       "backtest_metrics": {
-        "win_rate": null,
-        "sharpe": null,
-        "max_drawdown": null,
+        "win_rate": 0.0,
+        "sharpe": 0.0,
+        "max_drawdown": 100.0,
         "total_trades": 0,
-        "period_days": 180
+        "profit_factor": 0.0,
+        "total_return": 0.0,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
       },
-      "unique_value": "Strategy by web_ai"
+      "unique_value": "VWAP breakout is validated by hourly whale inflow acceleration and negative funding bias, filtering weak retail-only breakouts.",
+      "failure_reason": "Insufficient trades: 0 (need >= 3).",
+      "paper_trading": {
+        "started_at": null,
+        "end_date": null,
+        "days_remaining": null,
+        "days_elapsed": null,
+        "trades_count": 0,
+        "current_pnl": null,
+        "progress_pct": null
+      }
+    },
+    {
+      "name": "zscore_mean_reversion",
+      "agent_id": "web_ai",
+      "category": "unknown",
+      "status": "backtest_failed",
+      "stage": 0,
+      "backtest_metrics": {
+        "win_rate": 41.82,
+        "sharpe": -1.109,
+        "max_drawdown": 17.25,
+        "total_trades": 55,
+        "profit_factor": 0.808,
+        "total_return": -5.06,
+        "period_days": 180,
+        "data_source": "real_crypto_db",
+        "updated_from": "real_data_sweep"
+      },
+      "unique_value": "Strategy by web_ai",
+      "failure_reason": "Failed validation metrics (Sharpe / WR / Max DD gate)."
     }
   ],
   "summary": {
-    "total": 39,
+    "total": 191,
     "by_agent": {
       "antigravity_01": 1,
       "claude_code_01": 1,
       "codex_gpt5": 16,
-      "cursor_ai": 1,
+      "cursor_ai": 25,
       "github_copilot": 1,
       "team_alpha": 8,
-      "web_ai": 11
+      "web_ai": 139
     }
   }
 }

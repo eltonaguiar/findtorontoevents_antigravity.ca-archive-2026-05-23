@@ -15,6 +15,8 @@ header p{color:#888;font-size:0.9rem}
 .stat-card{background:#12121e;border:1px solid #1a1a2e;border-radius:10px;padding:14px 24px;text-align:center;min-width:140px}
 .stat-card .val{font-size:1.6rem;font-weight:700;color:#a78bfa}
 .stat-card .lbl{font-size:0.75rem;color:#666;text-transform:uppercase;letter-spacing:1px;margin-top:2px}
+.data-warning{background:#f59e0b22;border:1px solid #f59e0b44;color:#fbbf24;padding:10px 14px;border-radius:8px;text-align:center;font-size:0.82rem;margin:10px auto;max-width:980px}
+.data-warning.hidden{display:none}
 
 /* Source filters */
 .filter-bar{display:flex;gap:10px;justify-content:center;margin:20px 0;flex-wrap:wrap}
@@ -126,6 +128,7 @@ tr.clickable{cursor:pointer}
     <h1>Crypto Prediction Tracker</h1>
     <p>Tracking crypto predictions from Twitter, Reddit, TradingView, and Top Analysts — All picks are auditable</p>
   </header>
+  <div id="data-warning" class="data-warning hidden"></div>
 
   <div class="stats-bar">
     <div class="stat-card"><div class="val" id="s-predictors">--</div><div class="lbl">Predictors</div></div>
@@ -213,6 +216,48 @@ let currentData = null;
 let sortCol = 'win_rate';
 let sortDir = -1;
 let activeFilter = 'all';
+
+const isSampleUrl = (url) => {
+  const u = String(url || '').toLowerCase();
+  return u.includes('/sample') || u.includes('status/sample');
+};
+
+function sanitizeData(data) {
+  const leaderboard = Array.isArray(data?.leaderboard) ? data.leaderboard : [];
+  const active = Array.isArray(data?.active_predictions) ? data.active_predictions : [];
+
+  const sampleActive = active.filter(p => isSampleUrl(p.source_url));
+  const samplePredictors = new Set(sampleActive.map(p => p.predictor_id));
+
+  const cleanActive = active.filter(p => !isSampleUrl(p.source_url) && !samplePredictors.has(p.predictor_id));
+  const cleanLeaderboard = leaderboard.filter(r => !samplePredictors.has(r.predictor_id));
+
+  const filteredTotalPredictions = cleanLeaderboard.reduce((acc, r) => acc + (r.total_predictions || 0), 0);
+
+  return {
+    ...data,
+    leaderboard: cleanLeaderboard,
+    active_predictions: cleanActive,
+    total_predictions_filtered: filteredTotalPredictions,
+    _quality: {
+      sample_active_excluded: sampleActive.length,
+      sample_predictors_excluded: samplePredictors.size
+    }
+  };
+}
+
+function renderDataWarning() {
+  const el = document.getElementById('data-warning');
+  if (!el) return;
+  const q = currentData?._quality;
+  if (!q || (!q.sample_active_excluded && !q.sample_predictors_excluded)) {
+    el.classList.add('hidden');
+    el.textContent = '';
+    return;
+  }
+  el.classList.remove('hidden');
+  el.textContent = `Data quality note: excluded ${q.sample_active_excluded} sample active picks from ${q.sample_predictors_excluded} seeded predictor accounts.`;
+}
 
 const platformBadge = p => {
   const m = {tradingview:'tradingview',reddit:'reddit',twitter:'twitter',blog:'blog',youtube:'youtube',analyst:'analyst'};
@@ -411,7 +456,7 @@ function updateStats() {
   const active = (currentData && currentData.active_predictions) || [];
 
   document.getElementById('s-predictors').textContent = lb.length || 0;
-  document.getElementById('s-predictions').textContent = currentData ? currentData.total_predictions || 0 : '--';
+  document.getElementById('s-predictions').textContent = currentData ? (currentData.total_predictions_filtered ?? currentData.total_predictions || 0) : '--';
   document.getElementById('s-active').textContent = active.length;
 
   const qualified = lb.filter(r => (r.total_predictions || 0) >= 5 && r.win_rate != null);
@@ -467,7 +512,8 @@ async function fetchData() {
   if (!data) {
     data = {leaderboard: [], active_predictions: [], total_predictions: 0, total_predictors: 0, updated_at: null};
   }
-  currentData = data;
+  currentData = sanitizeData(data);
+  renderDataWarning();
   updateStats();
   renderLeaderboard();
   renderActive();
