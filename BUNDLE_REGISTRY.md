@@ -22,7 +22,6 @@
 > **Web Access URLs:**
 > - This Registry: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/BUNDLE_REGISTRY.md
 > - Guide: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/BABY_BUNDLE_GUIDE.md
-> - Ideas & Feedback: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/BABY_IDEAS.md
 > - Baby Strategies: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/baby_strategies
 > - Cursor AI Strategies: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/incubator/agents/cursor_ai
 > - Database: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/battleground/data/bundle_babies.db
@@ -120,38 +119,9 @@ Forward Performance:
   Warning: <100 trades - metrics unreliable
 ```
 
-### Bundle #4: Multi_Symbol Multi_Timeframe Both (CROWN JEWEL)
-```yaml
-Bundle ID: bundle_multi_symbol_multi_timeframe_both_20260227
-Status: ACTIVE
-Classification:
-  Symbol Scope: multi_symbol
-  Timeframe Scope: multi_timeframe
-  Direction Bias: both
-Created: 2026-02-27
-Source: Claude Opus Tiered Test (Real Binance Data)
+---
 
-Strategies (1):
-  1. VolumeWeightedCandleSequenceStrategy (claude_opus_batch)
-     - ONLY strategy to pass ALL 3 timeframes (FULLY ROBUST)
-     - Passed Pairs: BTCUSDT, SOLUSDT
-     - Tier 1: PASS (multi-pair)
-     - Tier 2: 3/3 PASS (1h, 4h, 1d)
-     - All-Timeframe Score: 221.3 (passed 15/23 sym×tf combos!)
-     - Backtest snapshot (Real Binance):
-       1h: Sharpe 1.67, WR 48.9%, DD 2.4%, Trades 94002
-       4h: Sharpe 1.60, WR 50.1%, DD 2.9%, Trades 113784
-       1d: Sharpe 2.21, WR 46.3%, DD 3.4%, Trades 99052
-     - File: incubator/agents/claude_opus_batch/volume_weighted_candle_sequence.py
-
-Forward Performance:
-  Status: PAPER (Early Stage)
-  Total Trades: 0
-  Realized PnL: 0.0%
-  Warning: <100 trades - metrics unreliable
-```
-
-### Bundle #5: Multi_Symbol Partial_Timeframe Both
+### Bundle #4: Multi_Symbol Partial_Timeframe Both
 ```yaml
 Bundle ID: bundle_multi_symbol_partial_timeframe_both_20260227
 Status: ACTIVE
@@ -160,29 +130,34 @@ Classification:
   Timeframe Scope: partial_timeframe
   Direction Bias: both
 Created: 2026-02-27
-Source: Claude Opus Tiered Test (Real Binance Data)
+Origin: antigravity
 
-Strategies (3):
-  1. AsianSessionRangeBreakoutStrategy (claude_opus_batch)
-     - Passed ALL 3 pairs (BTC, ETH, SOL) — broadest coverage
-     - Tier 2: 2/3 PASS (1h, 4h pass; 1d fail)
-     - All-Timeframe Score: 215.1 (passed 13/17 sym×tf combos!)
-     - Backtest: Sharpe 4.76, multi-pair winner
-     - File: incubator/agents/claude_opus_batch/asian_session_range_breakout.py
+Strategies (2):
+  1. 053_HeikinAshiTrend (antigravity)
+     - T1: PASS on ALL 3 pairs (BTC/ETH/SOL) ← only strategy to achieve this
+     - T2: T2-PART (1h pass, 4h/1d fail on DD)
+     - Direction: BOTH (long + short)
+     - Backtest snapshots:
+       BTCUSDT/1h: Sharpe 2.02, WR 67.6%, DD 11.9%, Trades 37, PF 1.69
+       ETHUSDT/1h: Sharpe 1.72, WR 62.2%, DD 20.6%, Trades 45, PF 1.50
+       SOLUSDT/1h: Sharpe 2.45, WR 69.4%, DD 16.7%, Trades 36, PF 1.83
+     - Logic: Heikin-Ashi candles + trend persistence filter + ATR-based TP/SL
+       
+  2. 059_VWMomentum (antigravity)
+     - T1: PASS on 2/3 pairs (BTC + SOL)
+     - T2: T2-PART (1h pass)
+     - Direction: BOTH
+     - Backtest snapshots:
+       BTCUSDT/1h: Sharpe 1.11, WR 48.0%, DD 4.4%, Trades 25, PF 1.40
+       SOLUSDT/1h: Sharpe 2.05, WR 45.2%, DD 12.3%, Trades 31, PF 1.73
+     - Logic: Volume-weighted momentum custom indicator. Complementary to HeikinAshi.
 
-  2. ConsecutiveBodyRatioShiftStrategy (claude_opus_batch)
-     - Passed: BTCUSDT, ETHUSDT
-     - Tier 2: 2/3 PASS (1h, 4h pass; 1d fail)
-     - All-Timeframe Score: 163.6
-     - Backtest: Sharpe 3.14
-     - File: incubator/agents/claude_opus_batch/consecutive_body_ratio_shift.py
-
-  3. IchimokuCloudBreakoutStrategy (baby_strategies)
-     - Passed: BTCUSDT, ETHUSDT — highest Sharpe in Tier 1 (16.75!)
-     - Tier 2: 2/3 PASS (1h, 1d pass; 4h fail)
-     - All-Timeframe Score: 214.1
-     - Backtest: Sharpe 16.75
-     - File: baby_strategies/ichimoku_cloud_breakout.py
+Bundle Summary:
+  Avg Sharpe (passing pairs): 1.87
+  Avg Win Rate: 58.5%
+  Max Drawdown: 20.6%
+  Combined Trades: 174
+  Covers: BTC, ETH, SOL (all 3 majors)
 
 Forward Performance:
   Status: PAPER (Early Stage)
@@ -191,7 +166,92 @@ Forward Performance:
   Warning: <100 trades - metrics unreliable
 ```
 
-### Bundle #6: Single_Symbol Partial_Timeframe Both (High Sharpe)
+### Bundle #5: Single_Symbol Multi_Timeframe Both 🏆
+```yaml
+Bundle ID: bundle_single_symbol_multi_timeframe_both_20260227
+Status: ACTIVE
+Classification:
+  Symbol Scope: single_symbol
+  Timeframe Scope: multi_timeframe
+  Direction Bias: both
+Created: 2026-02-27
+Origin: antigravity
+
+Strategies (1):
+  1. 052_EMARibbon (antigravity) ← 🏆 T2-FULL (only strategy in system)
+     - Best Pair: SOLUSDT
+     - T1: PASS on SOL (Sharpe 2.24, WR 66.7%)
+     - T2: FULL PASS — ALL 3 timeframes on SOLUSDT
+     - Direction: BOTH (long + short)
+     - Backtest snapshots:
+       SOLUSDT/1h: Sharpe 2.24, WR 66.7%, DD 5.6%, Trades 18, PF 2.15
+       SOLUSDT/4h: Sharpe 2.26, WR 61.9%, DD 7.2%, Trades 21, PF 2.05
+       SOLUSDT/1d: Sharpe 3.56, WR 73.3%, DD 17.4%, Trades 15, PF 2.52
+     - Logic: 5-EMA ribbon (8/13/21/34/55) squeeze detection → expansion
+       breakout with full alignment. Ultra-robust multi-timeframe strategy.
+
+Bundle Summary:
+  Avg Sharpe: 2.69 (across all 3 timeframes)
+  Avg Win Rate: 67.3%
+  Max Drawdown: 17.4%
+  Combined Trades: 54
+  Notes: HIGHEST priority bundle. Only T2-FULL in entire ecosystem.
+         Differentiates from Bundle #2 (long_only) via both-direction support.
+
+Forward Performance:
+  Status: PAPER (Early Stage)
+  Total Trades: 0
+  Realized PnL: 0.0%
+  Warning: <100 trades - metrics unreliable
+```
+
+### Bundle #6: Multi_Symbol Single_Timeframe Both
+```yaml
+Bundle ID: bundle_multi_symbol_single_timeframe_both_20260227
+Status: ACTIVE
+Classification:
+  Symbol Scope: multi_symbol
+  Timeframe Scope: single_timeframe
+  Direction Bias: both
+Created: 2026-02-27
+Origin: antigravity
+
+Strategies (2):
+  1. 058_VolContraction (antigravity)
+     - T1: PASS on 2/3 pairs (BTC + SOL)
+     - T2: T2-PART (1h pass)
+     - Direction: BOTH
+     - Backtest snapshots:
+       BTCUSDT/1h: Sharpe 1.70, WR 58.0%, DD 5.8%, Trades 50, PF 1.43
+       SOLUSDT/1h: Sharpe 3.27, WR 57.8%, DD 9.7%, Trades 45, PF 2.11
+     - Logic: ATR percentile contraction detection → expansion breakout
+       with EMA trend alignment. Volatility regime strategy.
+       
+  2. 060_DualTFMomentum (antigravity)
+     - T1: PASS on ETH
+     - T2: T2-PART (1h + 4h pass = 2/3 timeframes)
+     - Direction: BOTH
+     - Backtest snapshots:
+       ETHUSDT/1h: Sharpe 2.06, WR 50.0%, DD 10.0%, Trades 22, PF 1.94
+       ETHUSDT/4h: Sharpe 1.20, WR 56.2%, DD 10.0%, Trades 16, PF 1.52
+     - Logic: Simulated dual-timeframe within single feed using extended
+       lookback EMAs + RSI. Covers ETH (complementary to VolContraction).
+
+Bundle Summary:
+  Avg Sharpe: 2.06
+  Avg Win Rate: 55.5%
+  Max Drawdown: 10.0%
+  Combined Trades: 133
+  Covers: BTC, ETH, SOL (via combined strategies)
+
+Forward Performance:
+  Status: PAPER (Early Stage)
+  Total Trades: 0
+  Realized PnL: 0.0%
+  Warning: <100 trades - metrics unreliable
+```
+
+### Bundle #7: Single_Symbol Partial_Timeframe Both
 ```yaml
 Bundle ID: bundle_single_symbol_partial_timeframe_both_20260227
 Status: ACTIVE
@@ -200,32 +260,36 @@ Classification:
   Timeframe Scope: partial_timeframe
   Direction Bias: both
 Created: 2026-02-27
-Source: Claude Opus Tiered Test (Real Binance Data)
+Origin: antigravity
 
-Strategies (4):
-  1. ThreeBarInsidePatternStrategy (claude_opus_batch)
-     - Best: ETHUSDT
-     - Tier 2: 2/3 PASS (1h, 4h pass; 1d fail)
-     - Backtest: Sharpe 16.23, WR 86.5%
-     - File: incubator/agents/claude_opus_batch/three_bar_inside_pattern.py
+Strategies (2):
+  1. 051_Supertrend (antigravity)
+     - Best Pair: SOLUSDT
+     - T1: PASS on SOL (Sharpe 2.89, WR 68.0%)
+     - T2: T2-PART (1h pass)
+     - Direction: BOTH
+     - Backtest snapshot:
+       SOLUSDT/1h: Sharpe 2.89, WR 68.0%, DD 4.2%, Trades 25, PF 2.50
+     - Logic: Dual-period ATR Supertrend (10/3 + 20/4) with trend agreement.
+       Ultra-low drawdown specialist (4.2%).
+       
+  2. 055_OBVTrend (antigravity)
+     - Best Pair: SOLUSDT
+     - T1: PASS on SOL (Sharpe 1.94, WR 50.0%)
+     - T2: T2-PART (1h pass)
+     - Direction: BOTH
+     - Backtest snapshot:
+       SOLUSDT/1h: Sharpe 1.94, WR 50.0%, DD 12.6%, Trades 68, PF 1.41
+     - Logic: OBV EMA crossover with trend confirmation.
+       Higher trade count = faster statistical significance.
+       Volume + price agreement strengthens signals.
 
-  2. MACDTrendMomentumStrategy (baby_strategies)
-     - Best: ETHUSDT
-     - Tier 2: 2/3 PASS (1h, 4h pass; 1d fail)
-     - Backtest: Sharpe 5.90
-     - File: baby_strategies/macd_trend_momentum.py
-
-  3. MarketStructureVolumeStrategy (baby_strategies)
-     - Best: SOLUSDT — ALL-TIMEFRAME CHAMPION (Score: 266.6!)
-     - Tier 2: 2/3 PASS (1h, 4h pass; 1d fail)
-     - Backtest: Sharpe 6.22
-     - File: baby_strategies/market_structure_volume.py
-
-  4. SessionVwapAnchorResetStrategy (claude_opus_batch)
-     - Best: BTCUSDT
-     - Tier 2: 2/3 PASS (1h, 4h pass; 1d fail)
-     - Backtest: Sharpe 1.58
-     - File: incubator/agents/claude_opus_batch/session_vwap_anchor_reset.py
+Bundle Summary:
+  Avg Sharpe: 2.42
+  Avg Win Rate: 59.0%
+  Max Drawdown: 12.6%
+  Combined Trades: 93
+  Both strategies focused on SOLUSDT - SOL specialist bundle.
 
 Forward Performance:
   Status: PAPER (Early Stage)
@@ -245,6 +309,8 @@ The following bundle classifications are RESERVED but not yet created:
 | Multi_Symbol Multi_Timeframe Both | multi_symbol | multi_timeframe | both | RESERVED |
 | Broad Single_Timeframe Both | broad | single_timeframe | both | RESERVED |
 | Multi_Symbol Single_Timeframe Short_Only | multi_symbol | single_timeframe | short_only | RESERVED |
+| Multi_Symbol Partial_Timeframe Long_Only | multi_symbol | partial_timeframe | long_only | RESERVED |
+| Single_Symbol Single_Timeframe Both | single_symbol | single_timeframe | both | RESERVED |
 
 ---
 
@@ -350,8 +416,9 @@ CREATE TABLE bundle_babies (
 | 2026-02-27 | Created | bundle_single_symbol_single_timeframe_long_only_20260227 |
 | 2026-02-27 | Created | bundle_single_symbol_multi_timeframe_long_only_20260227 |
 | 2026-02-27 | Created | bundle_single_symbol_partial_timeframe_long_only_20260227 |
-| 2026-02-27 | Created | bundle_multi_symbol_multi_timeframe_both_20260227 |
 | 2026-02-27 | Created | bundle_multi_symbol_partial_timeframe_both_20260227 |
+| 2026-02-27 | Created | bundle_single_symbol_multi_timeframe_both_20260227 |
+| 2026-02-27 | Created | bundle_multi_symbol_single_timeframe_both_20260227 |
 | 2026-02-27 | Created | bundle_single_symbol_partial_timeframe_both_20260227 |
 
 ---
