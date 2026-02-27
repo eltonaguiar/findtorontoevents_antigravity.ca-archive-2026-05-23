@@ -71,11 +71,12 @@ jobs:
             cp crypto_ml_edge/dashboard/index.html site/edge/
             cp crypto_ml_edge/data/active_picks.json site/edge/ 2>/dev/null || true
           fi
-          # Battleground / SUPERPOWERS ARENA
+          # Battleground / Baby Strat Incubator
           if [ -d battleground ]; then
-            mkdir -p site/battleground
+            mkdir -p site/battleground/data
             cp battleground/index.html site/battleground/
             cp battleground/app.js site/battleground/ 2>/dev/null || true
+            cp battleground/data/*.json site/battleground/data/ 2>/dev/null || true
           fi
           # KIMI Claw Research
           if [ -d KIMI_CLAW_RESEARCH_FEB162026 ]; then
