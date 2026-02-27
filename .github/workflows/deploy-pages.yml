@@ -91,6 +91,12 @@ jobs:
             mkdir -p site/hub
             cp hub/index.html site/hub/index.html
           fi
+          # Mercury2 Dashboard
+          if [ -d mercury2 ] && [ -f mercury2/index.html ]; then
+            mkdir -p site/mercury2
+            cp mercury2/index.html site/mercury2/
+            cp -r mercury2/data site/mercury2/ 2>/dev/null || true
+          fi
           # Baby Strat data - copy to battleground for easy access
           if [ -f incubator/config/baby_strats_dashboard.json ]; then
             mkdir -p site/battleground/data
