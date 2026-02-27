@@ -159,7 +159,7 @@ function metricClass(v, positiveIsGood = true) {
 
 function updateTimestamps() {
   const now = new Date();
-  document.getElementById("last-updated").textContent = "Updated: " + now.toLocaleString("en-US", { timeZone: "America/New_York" }) + " EST";
+  document.getElementById("last-updated").textContent = "Updated: " + now.toLocaleString("en-US", { timeZone: "America/New_York" });
   const next = new Date(now);
   next.setHours(next.getHours() + 1, 0, 0, 0);
   document.getElementById("next-update").textContent = "Next update: " + next.toLocaleTimeString("en-US", {
@@ -168,16 +168,6 @@ function updateTimestamps() {
     minute: "2-digit",
     hour12: true
   }) + " EST";
-
-  const mirrorEl = document.getElementById("mirror-link");
-  if (mirrorEl) {
-    const isGhPages = location.hostname.includes("github.io");
-    const mirrorUrl = isGhPages
-      ? "https://findtorontoevents.ca/battleground/"
-      : "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/";
-    const mirrorLabel = isGhPages ? "Mirror: findtorontoevents.ca" : "Mirror: GitHub Pages";
-    mirrorEl.innerHTML = '<a href="' + mirrorUrl + '" style="color:#3b82f6;text-decoration:none;font-size:.72rem" title="Alternative mirror if this page is down">' + mirrorLabel + '</a>';
-  }
 }
 
 function renderSystemsAE() {
@@ -821,7 +811,6 @@ async function loadBabyStrats() {
   const urls = [
     "./data/baby_strats_dashboard.json?t=" + Date.now(),
     "../incubator/config/baby_strats_dashboard.json?t=" + Date.now(),
-    "https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/battleground/data/baby_strats_dashboard.json",
     "https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/incubator/config/baby_strats_dashboard.json"
   ];
 
@@ -839,14 +828,6 @@ async function loadBabyStrats() {
 
   DASHBOARD_DATA = data || { strategies: [] };
   BABY_STRATS = Array.isArray(DASHBOARD_DATA.strategies) ? DASHBOARD_DATA.strategies.map(mapStrategy) : [];
-
-  // Show data-level updated_at if available
-  if (DASHBOARD_DATA.updated_at) {
-    const dataDate = new Date(DASHBOARD_DATA.updated_at + (DASHBOARD_DATA.updated_at.endsWith("Z") ? "" : "Z"));
-    const dataStr = dataDate.toLocaleString("en-US", { timeZone: "America/New_York" }) + " EST";
-    document.getElementById("last-updated").textContent = "Data: " + dataStr;
-  }
-
   renderAll();
 }
 
