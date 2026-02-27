@@ -25,3 +25,4 @@
 19. body_ratio_reversal
 20. gap_fill_reversion
 21. hh_hl_trend_follow
+22. fear_greed_reversion

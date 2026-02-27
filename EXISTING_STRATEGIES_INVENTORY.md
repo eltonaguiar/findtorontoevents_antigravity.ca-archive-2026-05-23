@@ -128,7 +128,7 @@ These 5 coordinated systems work together. Don't recreate them.
 
 ---
 
-## 🚀 CRYPTO STRATEGIES (13 Total - Check Before Creating)
+## 🚀 CRYPTO STRATEGIES (14 Total - Check Before Creating)
 
 Located in: `alpha_engine/crypto_strategies.py` + `incubator/agents/web_ai/`
 
@@ -147,6 +147,7 @@ Located in: `alpha_engine/crypto_strategies.py` + `incubator/agents/web_ai/`
 | 11 | Entropy-Adaptive RSI | Adaptive | Shannon entropy thresholds | MEDIUM |
 | 12 | CoinGecko Trending + Volume | Momentum | Trending coins + volume | MEDIUM |
 | 13 | **ATRRegimeRSI** | Vol-Regime + Mean Rev | ATR regime gatekeeper + RSI <35 in low-vol only | MEDIUM |
+| 14 | **FearGreed_Reversion** | Sentiment + Mean Rev | Fear<25 / Greed>75 with SMA(20)+volume confirmation and 5% risk cap | HIGH |
 
 ---
 
