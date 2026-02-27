@@ -2,7 +2,7 @@ name: Social Media Prediction Tracker
 
 on:
   schedule:
-    - cron: '30 */2 * * *'
+    - cron: '30 */2 * * *'  # Every 2 hours
   workflow_dispatch:
     inputs:
       mode:
@@ -30,10 +30,23 @@ jobs:
       - name: Install dependencies
         run: pip install -r predictions/requirements.txt
 
+      # REQUIRED SECRETS for Twitter via RSS:
+      # Set these in GitHub Settings > Secrets and variables > Actions
+      # RSS_CRYPTOMICHNL, RSS_CRYPTODONALT, RSS_CREDIBLECRYPTO, etc.
+      # Get RSS feeds from rss.app or similar service
       - name: Run Twitter scraper
         run: cd predictions && python scrapers/twitter_scraper.py
+        env:
+          RSS_CRYPTOMICHNL: ${{ secrets.RSS_CRYPTOMICHNL }}
+          RSS_CRYPTODONALT: ${{ secrets.RSS_CRYPTODONALT }}
+          RSS_CREDIBLECRYPTO: ${{ secrets.RSS_CREDIBLECRYPTO }}
+          RSS_DAVTHEWAVE: ${{ secrets.RSS_DAVTHEWAVE }}
+          RSS_SCOTTMELKER: ${{ secrets.RSS_SCOTTMELKER }}
         continue-on-error: true
 
+      # REQUIRED SECRETS for Reddit:
+      # REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET
+      # Get these from https://www.reddit.com/prefs/apps
       - name: Run Reddit scraper
         run: cd predictions && python scrapers/reddit_scraper.py
         env:
@@ -51,6 +64,17 @@ jobs:
 
       - name: Run price validator
         run: cd predictions && python validation/price_validator.py
+
+      - name: Export leaderboard JSON
+        run: |
+          cd predictions && python -c "
+          from db import get_db, export_leaderboard_json
+          from pathlib import Path
+          conn = get_db()
+          export_leaderboard_json(conn, Path('data/leaderboard.json'))
+          conn.close()
+          print('Leaderboard exported')
+          "
 
       - name: Commit results
         run: |

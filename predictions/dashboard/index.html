@@ -218,8 +218,11 @@ let sortCol = 'win_rate';
 let sortDir = -1;
 let activeFilter = 'all';
 
-const isSampleUrl = (url) => {
+const isSampleUrl = (url, predictorId) => {
   const u = String(url || '').toLowerCase();
+  // Only filter as "sample" if URL contains /sample AND predictor is not a known analyst
+  const isKnownAnalyst = predictorId && predictorId.startsWith('analyst:');
+  if (isKnownAnalyst) return false;
   return u.includes('/sample') || u.includes('status/sample');
 };
 
@@ -227,10 +230,10 @@ function sanitizeData(data) {
   const leaderboard = Array.isArray(data?.leaderboard) ? data.leaderboard : [];
   const active = Array.isArray(data?.active_predictions) ? data.active_predictions : [];
 
-  const sampleActive = active.filter(p => isSampleUrl(p.source_url));
+  const sampleActive = active.filter(p => isSampleUrl(p.source_url, p.predictor_id));
   const samplePredictors = new Set(sampleActive.map(p => p.predictor_id));
 
-  const cleanActive = active.filter(p => !isSampleUrl(p.source_url) && !samplePredictors.has(p.predictor_id));
+  const cleanActive = active.filter(p => !isSampleUrl(p.source_url, p.predictor_id) && !samplePredictors.has(p.predictor_id));
   const cleanLeaderboard = leaderboard.filter(r => !samplePredictors.has(r.predictor_id));
 
   const filteredTotalPredictions = cleanLeaderboard.reduce((acc, r) => acc + (r.total_predictions || 0), 0);
