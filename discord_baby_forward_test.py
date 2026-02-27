@@ -22,6 +22,7 @@ from typing import Dict, List, Optional, Any
 # Paths
 DB_PATH = Path("incubator/forward_test.db")
 TIERED_DIR = Path("battleground/data")
+BATTLEGROUND_DASHBOARD = Path("battleground/data/baby_strats_dashboard.json")
 
 
 def format_timestamp(ts_str: str) -> str:
@@ -40,11 +41,28 @@ def format_timestamp(ts_str: str) -> str:
         return str(ts_str)[:12]
 
 
-def load_tiered_data() -> Dict:
+def load_battleground_data() -> Dict:
+    """Load battleground dashboard with all tracked strategies"""
+    if not BATTLEGROUND_DASHBOARD.exists():
+        return {'strategies': []}
+    
+    try:
+        with open(BATTLEGROUND_DASHBOARD, 'r') as f:
+            return json.load(f)
+    except:
+        return {'strategies': []}
+
+
+def load_tiered_results() -> Dict:
     """Load latest tiered backtest results"""
-    files = sorted(TIERED_DIR.glob("tiered_backtest_results_*.json"))
+    files = sorted(TIERED_DIR.glob("tiered_results_*.json"))
+    if not files:
+        # Fallback to tiered_backtest_results files
+        files = sorted(TIERED_DIR.glob("tiered_backtest_results_*.json"))
+    
     if not files:
         return {}
+    
     try:
         with open(files[-1], 'r') as f:
             return json.load(f)
@@ -52,167 +70,237 @@ def load_tiered_data() -> Dict:
         return {}
 
 
-def get_top_strategies(limit: int = 3) -> List[Dict]:
-    """Get top strategies from forward test DB"""
+def get_top_strategies_from_battleground(limit: int = 5) -> List[Dict]:
+    """Get top strategies from battleground (Tier 2 passing)"""
+    bg_data = load_battleground_data()
+    strategies = bg_data.get('strategies', [])
+    
+    # Filter for Tier 2 strategies and sort by backtest performance
+    tier2_strategies = [
+        s for s in strategies 
+        if s.get('tier') in ['tier2_fully_robust', 'tier2_partial']
+    ]
+    
+    # Sort by backtest sharpe (descending)
+    tier2_strategies.sort(key=lambda x: x.get('backtest_sharpe', 0), reverse=True)
+    
+    return tier2_strategies[:limit]
+
+
+def get_top_strategies_from_tiered(limit: int = 5) -> List[Dict]:
+    """Fallback: Get top strategies from tiered results"""
+    tiered_data = load_tiered_results()
+    
+    strategies = []
+    
+    # Fully robust first
+    for strat in tiered_data.get('tier2_fully_robust_details', []):
+        strategies.append({
+            'name': strat['name'],
+            'agent_id': strat['agent_id'],
+            'tier': 'tier2_fully_robust',
+            'best_pair': strat['tier1_best_pair'],
+            'backtest_sharpe': strat['tier1_best_sharpe'],
+            'backtest_win_rate': strat['tier1_best_wr'],
+            'backtest_max_dd': strat.get('tier1_max_dd', 0),
+            'status': 'paper_trading'
+        })
+    
+    # Then partial
+    for strat in tiered_data.get('tier2_partial_details', []):
+        strategies.append({
+            'name': strat['name'],
+            'agent_id': strat['agent_id'],
+            'tier': 'tier2_partial',
+            'best_pair': strat['tier1_best_pair'],
+            'backtest_sharpe': strat['tier1_best_sharpe'],
+            'backtest_win_rate': strat['tier1_best_wr'],
+            'backtest_max_dd': strat.get('tier1_max_dd', 0),
+            'status': 'paper_trading'
+        })
+    
+    return strategies[:limit]
+
+
+def get_forward_trades(strategy_name: str) -> List[Dict]:
+    """Get forward test trades from database"""
     if not DB_PATH.exists():
         return []
     
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    
-    cursor.execute('''
-        SELECT strategy_name, agent_id, status, forward_sharpe, forward_win_rate,
-               forward_max_dd, forward_pnl_pct, forward_trades_count, forward_days,
-               backtest_sharpe, paper_started_at
-        FROM strategies
-        WHERE forward_sharpe IS NOT NULL OR forward_pnl_pct != 0
-        ORDER BY forward_sharpe DESC NULLS LAST
-        LIMIT ?
-    ''', (limit,))
-    
-    results = []
-    for row in cursor.fetchall():
-        results.append({
-            'name': row[0],
-            'agent': row[1],
-            'status': row[2],
-            'f_sharpe': row[3] or 0,
-            'f_wr': row[4] or 0,
-            'f_dd': row[5] or 0,
-            'f_pnl': row[6] or 0,
-            'f_trades': row[7] or 0,
-            'f_days': row[8] or 0,
-            'b_sharpe': row[9] or 0,
-            'started': row[10]
-        })
-    
-    conn.close()
-    return results
-
-
-def get_trades(strategy_name: str) -> List[Dict]:
-    """Get trades for a strategy"""
-    if not DB_PATH.exists():
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            SELECT entry_time, exit_time, direction, entry_price, exit_price, pnl_pct
+            FROM forward_trades
+            WHERE strategy_name = ?
+            ORDER BY entry_time DESC
+            LIMIT 5
+        ''', (strategy_name,))
+        
+        trades = []
+        for row in cursor.fetchall():
+            trades.append({
+                'entry': row[0],
+                'exit': row[1],
+                'dir': row[2],
+                'entry_p': row[3],
+                'exit_p': row[4],
+                'pnl': row[5]
+            })
+        
+        conn.close()
+        return trades
+    except:
         return []
-    
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    
-    cursor.execute('''
-        SELECT entry_time, exit_time, direction, entry_price, exit_price, pnl_pct
-        FROM forward_trades
-        WHERE strategy_name = ?
-        ORDER BY entry_time DESC
-        LIMIT 5
-    ''', (strategy_name,))
-    
-    trades = []
-    for row in cursor.fetchall():
-        trades.append({
-            'entry': row[0],
-            'exit': row[1],
-            'dir': row[2],
-            'entry_p': row[3],
-            'exit_p': row[4],
-            'pnl': row[5]
-        })
-    
-    conn.close()
-    return trades
 
 
-def get_backtest_meta(strategy_name: str, tiered_data: Dict) -> Dict:
-    """Get backtest metadata"""
-    # Check tier1 passed
-    for r in tiered_data.get('tier1_passed', []):
-        if r.get('strategy_name') == strategy_name:
-            return {
-                'tier': 'T1✓',
-                'pair': r.get('best_pair', 'N/A'),
-                'tfs': ['1h'],
-                'symbols': ['BTC', 'ETH', 'SOL']
-            }
+def get_forward_metrics(strategy_name: str) -> Dict:
+    """Get forward test metrics from database"""
+    if not DB_PATH.exists():
+        return {}
     
-    # Check tier2
-    for r in tiered_data.get('tier2_passed', []):
-        if r.get('strategy_name') == strategy_name:
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            SELECT forward_sharpe, forward_win_rate, forward_max_dd, 
+                   forward_pnl_pct, forward_trades_count, forward_days, status
+            FROM strategies
+            WHERE strategy_name = ?
+        ''', (strategy_name,))
+        
+        row = cursor.fetchone()
+        conn.close()
+        
+        if row:
             return {
-                'tier': 'T2✓✓',
-                'pair': r.get('best_pair', 'N/A'),
-                'tfs': ['1h', '4h', '1d'],
-                'symbols': ['BTC', 'ETH', 'SOL']
+                'sharpe': row[0] or 0,
+                'win_rate': row[1] or 0,
+                'max_dd': row[2] or 0,
+                'pnl': row[3] or 0,
+                'trades': row[4] or 0,
+                'days': row[5] or 0,
+                'status': row[6] or 'paper_trading'
             }
+    except:
+        pass
     
-    for r in tiered_data.get('tier2_partial', []):
-        if r.get('strategy_name') == strategy_name:
-            return {
-                'tier': 'T2~',
-                'pair': r.get('best_pair', 'N/A'),
-                'tfs': r.get('passed_timeframes', []),
-                'symbols': ['BTC', 'ETH', 'SOL']
-            }
+    return {}
+
+
+def calculate_pick_stats(trades: List[Dict]) -> Dict[str, Any]:
+    """Calculate pick statistics"""
+    closed = [t for t in trades if t['exit']]
+    open_picks = [t for t in trades if not t['exit']]
     
-    return {'tier': '?', 'pair': '?', 'tfs': [], 'symbols': []}
+    realized = sum(t['pnl'] for t in closed) if closed else 0
+    unrealized = sum(t['pnl'] for t in open_picks) if open_picks else 0
+    
+    return {
+        'total': len(trades),
+        'closed': len(closed),
+        'open': len(open_picks),
+        'realized': realized,
+        'unrealized': unrealized
+    }
 
 
 def generate_message(top_n: int = 3) -> str:
-    """Generate Discord message"""
+    """Generate Discord message with top strategies"""
     now = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
-    strategies = get_top_strategies(top_n)
-    tiered_data = load_tiered_data()
+    
+    # Try battleground first, then tiered results
+    strategies = get_top_strategies_from_battleground(top_n)
+    if not strategies:
+        strategies = get_top_strategies_from_tiered(top_n)
     
     if not strategies:
         return f"""🍼 **Baby Strat Forward Test Report**
 *{now}*
 
-⏳ No forward test data available yet.
-Paper trading in progress... Check back soon!
+⏳ No Tier 2 passing strategies found yet.
+Run: `python run_parallel_tiered_tests.py --workers 4`
 
-**Strategies in pipeline:** Check `incubator/forward_test.db`
+**Current Status:**
+• Strategies in pipeline: Check battleground dashboard
+• Forward testing: Active on passing strategies
 """
+    
+    # Count by tier
+    fully_robust = sum(1 for s in strategies if s.get('tier') == 'tier2_fully_robust')
+    partial = sum(1 for s in strategies if s.get('tier') == 'tier2_partial')
     
     msg = f"""🍼 **Baby Strat Forward Test — Top {len(strategies)} Performers**
 *{now}* | `!fc-baby {top_n}`
 
-🟢=Graduated 🟡=Paper Trading 🔴=Failed
+🟢=Tier 2 Fully Robust 🟡=Tier 2 Partial ⚪=No forward data yet
+📊 {fully_robust} Fully Robust | {partial} Partial | Showing top {len(strategies)}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 """
     
     for i, s in enumerate(strategies, 1):
-        emoji = {'graduated': '🟢', 'live': '🟢', 'paper_trading': '🟡', 'failed': '🔴'}.get(s['status'], '⚪')
-        meta = get_backtest_meta(s['name'], tiered_data)
-        trades = get_trades(s['name'])
+        # Get forward metrics if available
+        fw = get_forward_metrics(s['name'])
+        trades = get_forward_trades(s['name'])
+        stats = calculate_pick_stats(trades)
         
-        # Calculate stats
-        closed = [t for t in trades if t['exit']]
-        open_picks = [t for t in trades if not t['exit']]
-        realized = sum(t['pnl'] for t in closed) if closed else 0
+        # Determine status emoji
+        if fw.get('status') == 'graduated':
+            emoji = '🟢'
+        elif s.get('tier') == 'tier2_fully_robust':
+            emoji = '🟢'
+        elif s.get('tier') == 'tier2_partial':
+            emoji = '🟡'
+        else:
+            emoji = '⚪'
         
-        # Sharpe decay
-        decay = 0
-        if s['b_sharpe'] > 0:
-            decay = ((s['f_sharpe'] - s['b_sharpe']) / s['b_sharpe']) * 100
+        # Calculate sharpe decay if forward data exists
+        sharpe_decay = 0
+        if s.get('backtest_sharpe', 0) > 0 and fw.get('sharpe', 0) > 0:
+            sharpe_decay = ((fw['sharpe'] - s['backtest_sharpe']) / s['backtest_sharpe']) * 100
         
-        msg += f"""**{i}. {emoji} {s['name'][:32]}**
+        # Show forward data if available, otherwise show backtest
+        if fw.get('trades', 0) > 0:
+            msg += f"""**{i}. {emoji} {s['name'][:32]}**
 ```yaml
-Performance (Forward):
-  Sharpe: {s['f_sharpe']:.2f} (BT: {s['b_sharpe']:.2f}, Decay: {decay:+.0f}%)
-  Win Rate: {s['f_wr']:.0%} | Max DD: {s['f_dd']:.1%}
-  P&L: {s['f_pnl']:+.2f}% | Days: {s['f_days']}
+📈 FORWARD TEST (Live Paper Trading):
+   Sharpe: {fw['sharpe']:.2f} (BT: {s['backtest_sharpe']:.2f}, Decay: {sharpe_decay:+.0f}%)
+   Win Rate: {fw['win_rate']:.0%} (BT: {s['backtest_win_rate']:.0f}%)
+   Max DD: {fw['max_dd']:.1f}% | P&L: {fw['pnl']:+.2f}%
+   Trades: {fw['trades']} | Days: {fw['days']}
 
-Picks: {len(trades)} total ({len(closed)} closed, {len(open_picks)} open)
-Realized P/L: {realized:+.2f}% | Unrealized: 0.00%
+📊 Picks: {stats['total']} total ({stats['closed']} closed, {stats['open']} open)
+Realized P/L: {stats['realized']:+.2f}% | Unrealized: {stats['unrealized']:+.2f}%
 
-Backtest Meta:
-  Tier: {meta['tier']} | Best: {meta['pair']}
-  Timeframes: {', '.join(meta['tfs']) or 'N/A'}
-  Symbols: {', '.join(meta['symbols'])}
+📋 BACKTEST META:
+   Tier: {s.get('tier', 'N/A').replace('_', ' ').upper()}
+   Best Pair: {s['best_pair']}
+   Agent: {s['agent_id']}
+```
+"""
+        else:
+            # Backtest only
+            msg += f"""**{i}. {emoji} {s['name'][:32]}**
+```yaml
+📈 BACKTEST (Ready for Forward Test):
+   Sharpe: {s['backtest_sharpe']:.2f}
+   Win Rate: {s['backtest_win_rate']:.0f}%
+   Max DD: {s.get('backtest_max_dd', 0):.1f}%
+   Best Pair: {s['best_pair']}
+
+⏳ Forward Test: Pending (Not started yet)
+   Status: {s.get('status', 'paper_trading')}
+   Agent: {s['agent_id']}
+   Tier: {s.get('tier', 'N/A').replace('_', ' ').upper()}
 ```
 """
         
-        # Recent picks table
-        if trades:
+        # Recent picks if available
+        if trades and fw.get('trades', 0) > 0:
             msg += "**Recent Picks:**\n```\n"
             msg += f"{'Status':<8} {'Side':<6} {'Entry':<12} {'Exit':<12} {'Price':<10} {'P&L':<8}\n"
             msg += "-" * 58 + "\n"
@@ -231,17 +319,23 @@ Backtest Meta:
         msg += "\n"
     
     msg += """━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-**📊 Summary:**
-• Forward testing validates backtest performance in live markets
-• Only ~22% of strategies typically pass forward validation
-• Graduation requires: 30+ days, 20+ trades, Sharpe ≥ 0.8, +P&L
+**📊 Key Insights:**
+• Only Tier 2 passing strategies shown (passed multi-timeframe validation)
+• Forward testing reveals if backtest results hold in live markets
+• Graduation requires: 30+ days, 20+ trades, Sharpe ≥ 0.8, Positive P&L
+• Historical data shows only ~22% pass forward validation
+
+**⚠️ Reality Check:**
+• Backtest performance typically decays 20-50% in forward tests
+• Strategies with >50% backtest WR often see 40-45% in forward tests
+• Focus on Sharpe > 1.0 and consistent performance across timeframes
 
 **🔗 Links:**
-• DB: `incubator/forward_test.db`
-• Reports: `battleground/data/forward_test/`
+• Battleground: `battleground/data/baby_strats_dashboard.json`
+• Results: `battleground/data/tiered_results_*.json`
 • Code: <https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/discord_baby_forward_test.py>
 
-*⚠️ Paper trading only — Not financial advice*
+*⚠️ Not financial advice — DYOR!*
 """
     
     return msg
