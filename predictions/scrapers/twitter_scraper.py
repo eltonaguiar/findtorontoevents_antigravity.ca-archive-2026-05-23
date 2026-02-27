@@ -150,13 +150,13 @@ def _fetch_rss_feed(rss_url: str) -> list[dict]:
 
 
 def _fetch_nitter_html(handle: str) -> str | None:
-    """Fetch tweets from nitter as fallback."""
+    """Fetch tweets from working nitter forks as fallback."""
     nitter_instances = [
+        "https://xcancel.com",
+        "https://nitter.poast.org",
         "https://nitter.privacydev.net",
-        "https://nitter.net",
-        "https://nitter.it",
     ]
-    
+
     for instance in nitter_instances:
         try:
             url = f"{instance}/{handle}"
@@ -168,6 +168,47 @@ def _fetch_nitter_html(handle: str) -> str | None:
         except Exception:
             continue
     return None
+
+
+def _fetch_cryptopanic_predictions() -> list[dict]:
+    """Fetch crypto predictions from CryptoPanic public RSS feed."""
+    entries = []
+    try:
+        # CryptoPanic public RSS - no auth needed
+        rss_url = "https://cryptopanic.com/news/rss/"
+        resp = requests.get(rss_url, timeout=20, headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+        })
+        if resp.status_code != 200:
+            print(f"  CryptoPanic RSS: HTTP {resp.status_code}")
+            return entries
+
+        import xml.etree.ElementTree as ET
+        root = ET.fromstring(resp.content)
+        channel = root.find("channel")
+        if channel is None:
+            return entries
+
+        for item in channel.findall("item"):
+            title = (item.findtext("title") or "").strip()
+            link = (item.findtext("link") or "").strip()
+            pub_date = (item.findtext("pubDate") or "").strip()
+            desc = (item.findtext("description") or "").strip()
+
+            full_text = f"{title} {desc}".strip()
+            if len(full_text) < 20:
+                continue
+
+            entries.append({
+                "text": full_text,
+                "url": link,
+                "timestamp": pub_date,
+            })
+
+    except Exception as e:
+        print(f"  CryptoPanic RSS error: {e}")
+
+    return entries
 
 
 def _parse_nitter_html(html: str, handle: str) -> list[dict]:
@@ -288,6 +329,48 @@ def scrape_twitter() -> int:
         import time
         time.sleep(2)
     
+    # CryptoPanic as supplementary source for analyst predictions
+    print(f"\nFetching CryptoPanic news feed...")
+    cp_entries = _fetch_cryptopanic_predictions()
+    if cp_entries:
+        print(f"  Got {len(cp_entries)} CryptoPanic items")
+        cp_extracted = 0
+        for entry in cp_entries[:30]:
+            preds = _extract_predictions_from_text(
+                entry["text"], "CryptoPanic", entry["url"], entry["timestamp"]
+            )
+            for pred in preds:
+                pred["predictor_id"] = "news:cryptopanic"
+                pred["platform"] = "news"
+                pred["display_name"] = "CryptoPanic News"
+                pred["analyst_category"] = "news_aggregator"
+                try:
+                    existing = conn.execute(
+                        "SELECT id FROM predictions WHERE source_url = ?",
+                        (pred["source_url"],)
+                    ).fetchone()
+                    if not existing:
+                        conn.execute("""
+                            INSERT INTO predictions
+                            (predictor_id, platform, symbol, direction, entry_price, take_profit, stop_loss,
+                             source_url, source_text, scraped_at, status, is_known_analyst, analyst_category)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?)
+                        """, (
+                            pred["predictor_id"], pred["platform"], pred["symbol"],
+                            pred["direction"], pred["entry_price"], pred["take_profit"], pred["stop_loss"],
+                            pred["source_url"], pred["source_text"], pred["scraped_at"],
+                            0, pred["analyst_category"]
+                        ))
+                        conn.commit()
+                        total += 1
+                        cp_extracted += 1
+                        print(f"    + {pred['symbol']} {pred['direction']}")
+                except Exception as e:
+                    print(f"    Insert error: {e}")
+        print(f"  CryptoPanic extracted: {cp_extracted}")
+    else:
+        print(f"  CryptoPanic: no items")
+
     conn.execute("""
         INSERT INTO scrape_log (platform, scraped_at, posts_found, predictions_extracted, errors)
         VALUES ('twitter', ?, ?, ?, ?)
@@ -295,9 +378,9 @@ def scrape_twitter() -> int:
           "; ".join(errors) if errors else None))
     conn.commit()
     conn.close()
-    
+
     print(f"\n{'=' * 60}")
-    print(f"Twitter total: {total} predictions")
+    print(f"Twitter + News total: {total} predictions")
     print(f"{'=' * 60}")
     return total
 

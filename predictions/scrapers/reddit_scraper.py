@@ -49,38 +49,75 @@ PUSHSHIFT_URLS = [
 ]
 
 REDDIT_JSON_URL = "https://www.reddit.com/r/{subreddit}/new/.json?limit=50"
+REDDIT_SEARCH_URL = "https://www.reddit.com/r/{subreddit}/search/.json?q={query}&restrict_sr=on&sort=new&t=day&limit=25"
+
+TRADING_SEARCH_QUERIES = [
+    "long OR short OR bullish OR bearish",
+    "entry target stop loss",
+    "buy dip OR accumulate OR moon",
+]
+
+
+# Price pattern: any $ amount near a crypto symbol (e.g., "$95,000", "95k", "100K")
+PRICE_RE = re.compile(r'\$\s*([\d,]+\.?\d*)\s*[kK]?|\b([\d,]+\.?\d*)\s*[kK]\b', re.I)
+# Sentiment keywords that imply direction without explicit "long/short"
+BULLISH_SENTIMENT_RE = re.compile(r'\b(moon|pump|rally|breakout|accumulate|dip\s*buy|undervalued|bottom|support\s*hold|ath|all.time.high|send\s*it|to\s*the\s*moon)\b', re.I)
+BEARISH_SENTIMENT_RE = re.compile(r'\b(dump|crash|overvalued|top|resistance\s*reject|bear|collapse|bubble|rug|dead\s*cat)\b', re.I)
 
 
 def _extract_predictions(text: str, author: str, url: str, subreddit: str) -> list[dict]:
     """Extract trading predictions from Reddit post/comment text."""
     preds = []
-    
+
     # Find mentioned symbols
     mentioned = [(t, p) for t, p in SYMBOLS.items() if re.search(rf'\b{t}\b', text, re.I)]
     if not mentioned:
         return []
-    
-    # Find direction
+
+    # Find direction: explicit first, then sentiment
     dir_match = DIRECTION_RE.search(text)
-    if not dir_match:
+    direction = None
+    if dir_match:
+        dir_word = dir_match.group(1).lower()
+        direction = "LONG" if dir_word in ("long", "buy", "bullish") else "SHORT"
+    else:
+        bull = BULLISH_SENTIMENT_RE.search(text)
+        bear = BEARISH_SENTIMENT_RE.search(text)
+        if bull and not bear:
+            direction = "LONG"
+        elif bear and not bull:
+            direction = "SHORT"
+
+    if not direction:
         return []
-    
-    dir_word = dir_match.group(1).lower()
-    direction = "LONG" if dir_word in ("long", "buy", "bullish") else "SHORT"
-    
-    # Extract price levels
+
+    # Extract price levels (structured format)
     entry_m = ENTRY_RE.search(text)
     tp_m = TP_RE.search(text)
     sl_m = SL_RE.search(text)
-    
+
     entry = float(entry_m.group(1).replace(",", "")) if entry_m else None
     tp = float(tp_m.group(1).replace(",", "")) if tp_m else None
     sl = float(sl_m.group(1).replace(",", "")) if sl_m else None
-    
-    # Skip if no actionable levels
+
+    # If no structured prices, try to extract any $ amounts as price targets
     if not (entry or tp or sl):
-        return []
-    
+        prices = []
+        for m in PRICE_RE.finditer(text):
+            raw = (m.group(1) or m.group(2) or "").replace(",", "")
+            if not raw:
+                continue
+            val = float(raw)
+            # Handle "k" suffix (e.g., "95k" = 95000)
+            if m.group(0).lower().endswith("k"):
+                val *= 1000
+            if val > 0:
+                prices.append(val)
+        if prices:
+            # Use the first price as target/entry
+            tp = prices[0]
+
+    # Accept predictions with symbol + direction (prices optional for sentiment-based)
     for ticker, pair in mentioned:
         preds.append({
             "predictor_id": f"reddit:u/{author}",
@@ -95,7 +132,7 @@ def _extract_predictions(text: str, author: str, url: str, subreddit: str) -> li
             "source_text": text[:500],
             "scraped_at": datetime.now(timezone.utc).isoformat(),
         })
-    
+
     return preds
 
 
@@ -139,6 +176,47 @@ def _fetch_reddit_json(subreddit: str) -> list[dict]:
     except Exception as e:
         print(f"  Reddit JSON API error for r/{subreddit}: {e}")
     
+    return posts
+
+
+def _fetch_reddit_search(subreddit: str) -> list[dict]:
+    """Fetch posts using Reddit search for trading-related content."""
+    posts = []
+    seen_urls = set()
+    headers = {
+        "User-Agent": "Mozilla/5.0 (compatible; PredictionTracker/1.0)"
+    }
+    for query in TRADING_SEARCH_QUERIES:
+        try:
+            url = REDDIT_SEARCH_URL.format(subreddit=subreddit, query=quote(query))
+            resp = requests.get(url, headers=headers, timeout=15)
+            if resp.status_code != 200:
+                continue
+            data = resp.json()
+            for child in data.get("data", {}).get("children", []):
+                post = child.get("data", {})
+                if post.get("stickied") or post.get("removed_by_category"):
+                    continue
+                permalink = f"https://reddit.com{post.get('permalink', '')}"
+                if permalink in seen_urls:
+                    continue
+                seen_urls.add(permalink)
+                title = post.get("title", "")
+                selftext = post.get("selftext", "")
+                full_text = f"{title} {selftext}".strip()
+                if len(full_text) < 30:
+                    continue
+                author = post.get("author", "deleted")
+                created_utc = post.get("created_utc", 0)
+                posts.append({
+                    "text": full_text,
+                    "author": author,
+                    "url": permalink,
+                    "created": datetime.fromtimestamp(created_utc, tz=timezone.utc).isoformat(),
+                })
+            time.sleep(1)
+        except Exception as e:
+            print(f"  Reddit search error for r/{subreddit} q='{query[:30]}': {e}")
     return posts
 
 
@@ -271,7 +349,17 @@ def scrape_reddit() -> int:
         except Exception as e:
             print(f"  Reddit JSON failed: {e}")
         
-        # Method 2: Pushshift API
+        # Method 2: Reddit Search API (targeted trading keywords)
+        if not posts:
+            try:
+                posts = _fetch_reddit_search(subreddit)
+                if posts:
+                    method_used = "Reddit Search"
+                    print(f"  ✓ Got {len(posts)} posts via Reddit Search")
+            except Exception as e:
+                print(f"  Reddit Search failed: {e}")
+
+        # Method 3: Pushshift API
         if not posts:
             try:
                 posts = _fetch_pushshift(subreddit)
@@ -281,7 +369,7 @@ def scrape_reddit() -> int:
             except Exception as e:
                 print(f"  Pushshift failed: {e}")
         
-        # Method 3: Direct Scrapling
+        # Method 4: Direct Scrapling
         if not posts:
             try:
                 posts = _fetch_scrapling(subreddit)

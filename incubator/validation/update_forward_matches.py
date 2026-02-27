@@ -313,6 +313,21 @@ def _update_meta_forward(
     meta["forward_last_updated"] = now_utc.isoformat()
     meta["forward_data_source"] = "real_market_data_crypto_db"
 
+    # Individual trade records for audit trail
+    meta["forward_trades"] = [
+        {
+            "entry_time": str(t.entry_time),
+            "exit_time": str(t.exit_time),
+            "direction": str(t.direction),
+            "entry_price": round(float(t.entry_price), 2),
+            "exit_price": round(float(t.exit_price), 2),
+            "pnl_pct": round(float(t.pnl_pct) * 100.0, 4),
+            "exit_reason": str(t.exit_reason),
+            "bars_held": int(t.bars_held),
+        }
+        for t in trades
+    ]
+
     _save_json(meta_path, meta)
 
 

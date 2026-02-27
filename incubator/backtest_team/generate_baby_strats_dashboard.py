@@ -301,6 +301,11 @@ def _build_strategy_entry(
     if explicit_forward_daily:
         entry["forward_daily_pnl"] = explicit_forward_daily
 
+    # Individual trade records for audit trail
+    raw_trades = meta.get("forward_trades")
+    if isinstance(raw_trades, list) and raw_trades:
+        entry["forward_trades"] = raw_trades
+
     if directional:
         entry["directional_metrics"] = {
             "overall": _norm_directional_metrics(directional.get("overall", {})),
