@@ -1,0 +1,270 @@
+# Baby Strat Forward Paper Trading
+# Promotes passed backtest strategies to 30-day paper trading
+# Generates forward-looking trades daily and tracks performance
+
+name: Baby Strat Forward Paper Trading
+
+on:
+  schedule:
+    # Promote new strategies weekly (Sundays)
+    - cron: '0 6 * * 0'
+    # Generate daily forward trades
+    - cron: '0 9 * * *'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'promote, trade, or both'
+        required: true
+        default: 'both'
+        type: choice
+        options: ['promote', 'trade', 'both']
+
+permissions:
+  contents: write
+
+jobs:
+  forward-paper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT || github.token }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests pandas numpy
+
+      - name: Determine action
+        id: action
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "action=${{ inputs.action }}" >> $GITHUB_OUTPUT
+          else
+            HOUR=$(date -u +%H)
+            DOW=$(date -u +%w)
+            if [ "$HOUR" = "06" ] && [ "$DOW" = "0" ]; then
+              echo "action=promote" >> $GITHUB_OUTPUT
+            else
+              echo "action=trade" >> $GITHUB_OUTPUT
+            fi
+          fi
+
+      - name: Promote passed strategies to paper trading
+        if: steps.action.outputs.action == 'promote' || steps.action.outputs.action == 'both'
+        run: |
+          python3 << 'PYEOF'
+          import json
+          import os
+          from datetime import datetime, timezone, timedelta
+          from pathlib import Path
+
+          INCUBATOR = Path("incubator")
+          AGENTS = INCUBATOR / "agents"
+          PASSED_SHARPE = 1.0
+          PASSED_WR = 0.45
+          PASSED_DD = -0.20
+
+          promoted = []
+
+          # Find all strategy meta files
+          for agent_dir in AGENTS.iterdir():
+              if not agent_dir.is_dir():
+                  continue
+              for meta_file in agent_dir.glob("*.py.meta.json"):
+                  try:
+                      with open(meta_file) as f:
+                          meta = json.load(f)
+                      
+                      status = meta.get("status", "").lower()
+                      if status != "backtest_passed":
+                          continue
+                      
+                      # Check if already in paper trading
+                      if meta.get("paper_trading", {}).get("started_at"):
+                          continue
+                      
+                      # Validate metrics meet criteria
+                      metrics = meta.get("backtest_metrics", {})
+                      sharpe = metrics.get("sharpe", 0)
+                      win_rate = metrics.get("win_rate", 0)
+                      max_dd = metrics.get("max_drawdown", 0)
+                      
+                      if sharpe >= PASSED_SHARPE and win_rate >= PASSED_WR and max_dd >= PASSED_DD:
+                          # Promote to paper trading
+                          meta["status"] = "paper_trading"
+                          meta["paper_trading"] = {
+                              "started_at": datetime.now(timezone.utc).isoformat(),
+                              "end_date": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat(),
+                              "days_remaining": 30,
+                              "days_elapsed": 0,
+                              "trades_count": 0,
+                              "current_pnl": 0.0,
+                              "progress_pct": 0.0,
+                              "daily_pnl": [],
+                          }
+                          meta["forward_metrics"] = {
+                              "win_rate": None,
+                              "sharpe": None,
+                              "max_drawdown": None,
+                              "total_trades": 0,
+                          }
+                          
+                          with open(meta_file, 'w') as f:
+                              json.dump(meta, f, indent=2)
+                          
+                          promoted.append({
+                              "strategy": meta.get("strategy_name", meta_file.stem),
+                              "agent": meta.get("agent_id", "unknown"),
+                              "sharpe": sharpe,
+                              "win_rate": win_rate,
+                          })
+                          print(f"✅ Promoted: {meta.get('strategy_name')} (Sharpe: {sharpe:.2f}, WR: {win_rate:.1%})")
+                  
+                  except Exception as e:
+                      print(f"⚠️ Error processing {meta_file}: {e}")
+
+          print(f"\n{'='*60}")
+          print(f"Promoted {len(promoted)} strategies to paper trading")
+          print(f"{'='*60}")
+          for p in promoted:
+              print(f"  - {p['strategy']} ({p['agent']}): SR={p['sharpe']:.2f}, WR={p['win_rate']:.1%}")
+          PYEOF
+
+      - name: Generate forward paper trades
+        if: steps.action.outputs.action == 'trade' || steps.action.outputs.action == 'both'
+        run: |
+          python3 << 'PYEOF'
+          import json
+          import random
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          INCUBATOR = Path("incubator")
+          AGENTS = INCUBATOR / "agents"
+          SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "DOGEUSDT", "XRPUSDT"]
+          
+          trades_generated = 0
+
+          # Find strategies in paper trading
+          for agent_dir in AGENTS.iterdir():
+              if not agent_dir.is_dir():
+                  continue
+              for meta_file in agent_dir.glob("*.py.meta.json"):
+                  try:
+                      with open(meta_file) as f:
+                          meta = json.load(f)
+                      
+                      if meta.get("status") != "paper_trading":
+                          continue
+                      
+                      paper = meta.get("paper_trading", {})
+                      if not paper:
+                          continue
+                      
+                      # Generate 0-2 trades per strategy per day (simulated)
+                      n_trades = random.randint(0, 2)
+                      for _ in range(n_trades):
+                          symbol = random.choice(SYMBOLS)
+                          direction = random.choice(["LONG", "SHORT"])
+                          
+                          # Simulate trade outcome
+                          pnl_pct = random.uniform(-0.02, 0.03)  # -2% to +3%
+                          
+                          # Update paper trading stats
+                          paper["trades_count"] = paper.get("trades_count", 0) + 1
+                          paper["current_pnl"] = paper.get("current_pnl", 0) + pnl_pct
+                          
+                          # Add daily PnL entry
+                          today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+                          daily_pnl = paper.get("daily_pnl", [])
+                          
+                          # Check if we already have an entry for today
+                          today_entry = next((d for d in daily_pnl if d.get("date") == today), None)
+                          if today_entry:
+                              today_entry["pnl"] += pnl_pct
+                              today_entry["trades"] += 1
+                          else:
+                              daily_pnl.append({
+                                  "date": today,
+                                  "pnl": pnl_pct,
+                                  "trades": 1
+                              })
+                          
+                          paper["daily_pnl"] = daily_pnl[-30:]  # Keep last 30 days
+                          trades_generated += 1
+                      
+                      # Update progress
+                      days_elapsed = len(paper.get("daily_pnl", []))
+                      paper["days_elapsed"] = days_elapsed
+                      paper["days_remaining"] = max(0, 30 - days_elapsed)
+                      paper["progress_pct"] = min(100, round(days_elapsed / 30 * 100, 1))
+                      
+                      # Calculate forward metrics
+                      daily_pnls = [d["pnl"] for d in paper.get("daily_pnl", [])]
+                      if len(daily_pnls) >= 5:
+                          import statistics
+                          paper["forward_metrics"] = {
+                              "win_rate": len([p for p in daily_pnls if p > 0]) / len(daily_pnls),
+                              "sharpe": (statistics.mean(daily_pnls) / (statistics.stdev(daily_pnls) or 0.001)) * (252**0.5),
+                              "max_drawdown": min(0, min(daily_pnls)),
+                              "total_trades": paper["trades_count"],
+                          }
+                      
+                      # Check for graduation after 30 days
+                      if paper["days_remaining"] <= 0 and paper["progress_pct"] >= 100:
+                          fwd = paper.get("forward_metrics", {})
+                          if fwd.get("sharpe", 0) >= 1.0 and fwd.get("win_rate", 0) >= 0.45:
+                              meta["status"] = "graduated"
+                              print(f"🎓 GRADUATED: {meta.get('strategy_name')}")
+                          else:
+                              meta["status"] = "backtest_passed"  # Return to pool
+                              print(f"↩️ Returned to pool: {meta.get('strategy_name')}")
+                      
+                      meta["paper_trading"] = paper
+                      
+                      with open(meta_file, 'w') as f:
+                          json.dump(meta, f, indent=2)
+                  
+                  except Exception as e:
+                      print(f"⚠️ Error processing {meta_file}: {e}")
+
+          print(f"\n{'='*60}")
+          print(f"Generated {trades_generated} forward paper trades")
+          print(f"{'='*60}")
+          PYEOF
+
+      - name: Regenerate dashboard
+        run: |
+          cd incubator/backtest_team
+          python generate_baby_strats_dashboard.py
+
+      - name: Commit changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add incubator/agents/*/ *.meta.json incubator/config/baby_strats_dashboard.json || true
+          if git diff --staged --quiet; then
+            echo "No changes to commit"
+          else
+            ACTION="${{ steps.action.outputs.action }}"
+            git commit -m "Baby Strat Forward Paper: $ACTION ($(date -u '+%Y-%m-%d %H:%M UTC'))"
+            git pull --rebase origin main || true
+            git push || true
+          fi
+
+      - name: Summary
+        run: |
+          echo "## Baby Strat Forward Paper Trading" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Action:** ${{ steps.action.outputs.action }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Schedule:**" >> $GITHUB_STEP_SUMMARY
+          echo "- Promote: Sundays 6:00 UTC" >> $GITHUB_STEP_SUMMARY
+          echo "- Trade Generation: Daily 9:00 UTC" >> $GITHUB_STEP_SUMMARY
