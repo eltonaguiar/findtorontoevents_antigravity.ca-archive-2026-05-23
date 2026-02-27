@@ -51,6 +51,11 @@ def _latest_sweep_file() -> Optional[Path]:
     return files[-1] if files else None
 
 
+def _latest_directional_file() -> Optional[Path]:
+    files = sorted(SWEEP_ROOT.glob("real_data_directional_*.json"), key=lambda p: p.stat().st_mtime)
+    return files[-1] if files else None
+
+
 def _load_latest_sweep() -> Dict[Tuple[str, str], Dict[str, Any]]:
     f = _latest_sweep_file()
     if not f:
@@ -63,6 +68,24 @@ def _load_latest_sweep() -> Dict[Tuple[str, str], Dict[str, Any]]:
         if not all(key):
             continue
         out[key] = r
+    return out
+
+
+def _load_latest_directional() -> Dict[Tuple[str, str], Dict[str, Any]]:
+    f = _latest_directional_file()
+    if not f:
+        return {}
+    try:
+        data = json.loads(f.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+    out: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    for p in data.get("profiles", []):
+        key = (str(p.get("agent_id", "")).strip(), str(p.get("strategy_name", "")).strip())
+        if not all(key):
+            continue
+        out[key] = p
     return out
 
 
@@ -105,15 +128,92 @@ def _read_meta(meta_path: Path) -> Dict[str, Any]:
         return {}
 
 
+def _norm_directional_metrics(raw: Dict[str, Any]) -> Dict[str, Any]:
+    if not isinstance(raw, dict):
+        return {
+            "trades": 0,
+            "win_rate": None,
+            "sharpe": None,
+            "max_drawdown": None,
+            "profit_factor": None,
+            "total_return": None,
+        }
+    return {
+        "trades": int(raw.get("trades") or 0),
+        "win_rate": _norm_pct(raw.get("win_rate")),
+        "sharpe": _safe_float(raw.get("sharpe")),
+        "max_drawdown": _norm_pct(raw.get("max_drawdown")),
+        "profit_factor": _safe_float(raw.get("profit_factor")),
+        "total_return": _norm_pct(raw.get("total_return")),
+    }
+
+
+def _normalize_daily_pnl_list(raw: Any) -> List[Dict[str, Any]]:
+    if not isinstance(raw, list):
+        return []
+
+    out: List[Dict[str, Any]] = []
+    for x in raw:
+        if not isinstance(x, dict):
+            continue
+        day = str(x.get("date") or "").strip()
+        if not day:
+            continue
+        out.append(
+            {
+                "date": day,
+                "pnl": round(float(x.get("pnl") or 0.0), 6),
+                "pnl_pct": round(float(x.get("pnl_pct") or 0.0), 4),
+                "trades": int(x.get("trades") or 0),
+                "wins": int(x.get("wins") or 0),
+                "losses": int(x.get("losses") or 0),
+            }
+        )
+    return out
+
+
+def _verification_payload(py_file: Path, meta: Dict[str, Any]) -> Dict[str, Any]:
+    name = py_file.stem.lower()
+    stype = str(meta.get("strategy_type", "")).lower()
+
+    # Cross-asset helper feeds in real_data_sweep_runner are deterministic proxies from BTC.
+    is_proxy_mixed = ("crossasset" in name) or ("cross_asset" in stype)
+
+    if not is_proxy_mixed:
+        try:
+            src = py_file.read_text(encoding="utf-8", errors="ignore").lower()
+        except Exception:
+            src = ""
+        is_proxy_mixed = any(tok in src for tok in ("spx_data", "dxy_data", "vix_data"))
+
+    if is_proxy_mixed:
+        return {
+            "real_data_verified": False,
+            "verification_level": "mixed_real_plus_proxy",
+            "market_data_basis": "real_btc_ohlcv",
+            "auxiliary_data_basis": "proxy_series_derived_from_btc",
+            "note": "Cross-asset helpers (SPX/DXY/VIX) are proxy-derived in sweep runner.",
+        }
+    return {
+        "real_data_verified": True,
+        "verification_level": "real_market_data",
+        "market_data_basis": "real_btc_ohlcv",
+        "auxiliary_data_basis": "not_used",
+        "note": "Backtest uses real BTC OHLCV from crypto_data.db.",
+    }
+
+
 def _build_strategy_entry(
     py_file: Path,
     sweep_map: Dict[Tuple[str, str], Dict[str, Any]],
+    directional_map: Dict[Tuple[str, str], Dict[str, Any]],
 ) -> Dict[str, Any]:
     agent_id = py_file.parent.name
     name = py_file.stem
     meta_path = Path(str(py_file) + ".meta.json")
     meta = _read_meta(meta_path)
     sweep = sweep_map.get((agent_id, name))
+    directional = directional_map.get((agent_id, name))
 
     meta_metrics = meta.get("backtest_metrics", {}) if isinstance(meta.get("backtest_metrics"), dict) else {}
 
@@ -165,6 +265,7 @@ def _build_strategy_entry(
             "updated_from": "real_data_sweep" if sweep else "meta_json",
         },
         "unique_value": meta.get("unique_value", f"Strategy by {agent_id}"),
+        "verification": _verification_payload(py_file, meta),
     }
 
     if failure_reason and status in {"backtest_failed", "insufficient_data", "backtest_error"}:
@@ -182,15 +283,28 @@ def _build_strategy_entry(
             "current_pnl": paper.get("current_pnl"),
             "progress_pct": paper.get("progress_pct"),
         }
+        paper_daily = _normalize_daily_pnl_list(paper.get("daily_pnl") or paper.get("daily"))
+        if paper_daily:
+            entry["forward_daily_pnl"] = paper_daily
 
-    if status in {"graduated", "live"}:
-        fwd = meta.get("forward_metrics", {}) if isinstance(meta.get("forward_metrics"), dict) else {}
-        entry["forward_metrics"] = {
-            "win_rate": _norm_pct(fwd.get("win_rate")),
-            "sharpe": _safe_float(fwd.get("sharpe")),
-            "max_drawdown": _norm_pct(fwd.get("max_drawdown")),
-            "total_trades": int(fwd.get("total_trades") or 0),
+    fwd = meta.get("forward_metrics", {}) if isinstance(meta.get("forward_metrics"), dict) else {}
+    entry["forward_metrics"] = {
+        "win_rate": _norm_pct(fwd.get("win_rate")),
+        "sharpe": _safe_float(fwd.get("sharpe")),
+        "max_drawdown": _norm_pct(fwd.get("max_drawdown")),
+        "total_trades": int(fwd.get("total_trades") or 0),
+    }
+    explicit_forward_daily = _normalize_daily_pnl_list(meta.get("forward_daily_pnl"))
+    if explicit_forward_daily:
+        entry["forward_daily_pnl"] = explicit_forward_daily
+
+    if directional:
+        entry["directional_metrics"] = {
+            "overall": _norm_directional_metrics(directional.get("overall", {})),
+            "long": _norm_directional_metrics(directional.get("long", {})),
+            "short": _norm_directional_metrics(directional.get("short", {})),
         }
+        entry["daily_pnl"] = _normalize_daily_pnl_list(directional.get("daily_pnl"))
 
     return entry
 
@@ -211,26 +325,111 @@ def _discover_strategy_files(sweep_keys: set[Tuple[str, str]]) -> List[Path]:
     return out
 
 
+def _build_calendar_mode_summary(strategies: List[Dict[str, Any]], key: str, mode: str) -> Dict[str, Any]:
+    by_day: Dict[str, Dict[str, Any]] = {}
+    for s in strategies:
+        for d in s.get(key, []) or []:
+            day = str(d.get("date") or "").strip()
+            if not day:
+                continue
+            bucket = by_day.setdefault(
+                day,
+                {
+                    "date": day,
+                    "pnl": 0.0,
+                    "pnl_pct": 0.0,
+                    "trades": 0,
+                    "wins": 0,
+                    "losses": 0,
+                    "strategies": 0,
+                },
+            )
+            bucket["pnl"] += float(d.get("pnl") or 0.0)
+            bucket["pnl_pct"] += float(d.get("pnl_pct") or 0.0)
+            bucket["trades"] += int(d.get("trades") or 0)
+            bucket["wins"] += int(d.get("wins") or 0)
+            bucket["losses"] += int(d.get("losses") or 0)
+            bucket["strategies"] += 1
+
+    days = [by_day[k] for k in sorted(by_day.keys())]
+    if not days:
+        return {
+            "available": False,
+            "mode": mode,
+            "days": [],
+            "summary": {"trades": 0, "wins": 0, "losses": 0, "pnl_pct": 0.0},
+        }
+
+    for d in days:
+        d["pnl"] = round(float(d["pnl"]), 6)
+        d["pnl_pct"] = round(float(d["pnl_pct"]), 4)
+
+    return {
+        "available": True,
+        "mode": mode,
+        "days": days,
+        "summary": {
+            "trades": sum(int(x["trades"]) for x in days),
+            "wins": sum(int(x["wins"]) for x in days),
+            "losses": sum(int(x["losses"]) for x in days),
+            "pnl_pct": round(sum(float(x["pnl_pct"]) for x in days), 4),
+        },
+    }
+
+
+def _build_calendar_summary(strategies: List[Dict[str, Any]]) -> Dict[str, Any]:
+    return {
+        "backtest": _build_calendar_mode_summary(strategies, "daily_pnl", "backtest_real_data"),
+        "forward": _build_calendar_mode_summary(strategies, "forward_daily_pnl", "forward_paper_or_live"),
+    }
+
+
 def generate_dashboard() -> Dict[str, Any]:
     sweep_map = _load_latest_sweep()
+    directional_map = _load_latest_directional()
     files = _discover_strategy_files(set(sweep_map.keys()))
-    strategies = [_build_strategy_entry(f, sweep_map) for f in files]
+    strategies = [_build_strategy_entry(f, sweep_map, directional_map) for f in files]
 
     by_agent: Dict[str, int] = {}
     for s in strategies:
         by_agent[s["agent_id"]] = by_agent.get(s["agent_id"], 0) + 1
+
+    real_verified = sum(1 for s in strategies if s.get("verification", {}).get("real_data_verified") is True)
+    mixed_proxy = sum(1 for s in strategies if s.get("verification", {}).get("verification_level") == "mixed_real_plus_proxy")
 
     dashboard = {
         "updated_at": datetime.now(timezone.utc).isoformat(),
         "source": {
             "strategy_files": len(files),
             "latest_sweep_file": str(_latest_sweep_file().relative_to(ROOT)) if _latest_sweep_file() else None,
+            "latest_directional_file": str(_latest_directional_file().relative_to(ROOT)) if _latest_directional_file() else None,
         },
         "total_strategies": len(strategies),
         "passed_backtest": sum(1 for s in strategies if s["status"] in {"backtest_passed", "paper_trading", "graduated", "live"}),
         "failed_backtest": sum(1 for s in strategies if s["status"] in {"backtest_failed", "insufficient_data", "backtest_error"}),
         "in_paper_trading": sum(1 for s in strategies if s["status"] == "paper_trading"),
         "graduated": sum(1 for s in strategies if s["status"] in {"graduated", "live"}),
+        "verification_summary": {
+            "real_data_verified": real_verified,
+            "mixed_real_plus_proxy": mixed_proxy,
+            "unverified": max(0, len(strategies) - real_verified - mixed_proxy),
+            "note": "Cross-asset helpers in sweep runner use BTC-derived proxies for SPX/DXY/VIX.",
+        },
+        "status_definitions": {
+            "backtest_passed": "Passed Stage 1 historical backtest gates on real market data.",
+            "validating": "Not yet fully evaluated; awaiting or running validation.",
+            "insufficient_data": "Backtest completed but produced too few trades for confidence.",
+            "backtest_failed": "Backtest completed on historical data but failed Sharpe/WR/DD gates.",
+            "backtest_error": "Backtest could not complete due to timeout, import, or runtime error.",
+            "paper_trading": "Passed backtest and is now in Stage 2 forward paper testing.",
+            "graduated": "Passed forward stage and promoted to Stage 3 graduated.",
+            "live": "Graduated strategy currently active in live monitoring.",
+        },
+        "metric_mode_definitions": {
+            "forward": "Forward-looking paper/live metrics (when available).",
+            "backtest": "Historical backtest metrics from real-data sweep.",
+        },
+        "calendar": _build_calendar_summary(strategies),
         "strategies": strategies,
         "summary": {
             "total": len(strategies),

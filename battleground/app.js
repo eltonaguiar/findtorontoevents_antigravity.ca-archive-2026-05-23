@@ -1,0 +1,497 @@
+
+const SYSTEMS_AE = [
+  { name: "The Regime (B)", letter: "B", color: "#22c55e", trades: 1656, winRate: 56.6, sharpe: 9.91, status: "PRIMARY", badge: "badge-primary" },
+  { name: "The Filter (A)", letter: "A", color: "#3b82f6", trades: 313, winRate: 39.3, sharpe: -3.13, status: "REDESIGNED", badge: "badge-redesigned" },
+  { name: "Neural Net (C)", letter: "C", color: "#a855f7", trades: 90, winRate: 44.4, sharpe: -1.11, status: "REDESIGNED", badge: "badge-redesigned" },
+  { name: "Carry Trade (D)", letter: "D", color: "#f97316", trades: "--", winRate: "60% (exp)", sharpe: "--", status: "NEW", badge: "badge-new" },
+  { name: "Momentum (E)", letter: "E", color: "#ef4444", trades: "--", winRate: "55-60% (exp)", sharpe: "--", status: "NEW", badge: "badge-new" }
+];
+
+const STATUS_OPTIONS = [
+  { id: "all", label: "All" },
+  { id: "backtest_passed", label: "Passed" },
+  { id: "validating", label: "Validating" },
+  { id: "insufficient_data", label: "Insufficient" },
+  { id: "failed", label: "Failed" },
+  { id: "backtest_error", label: "Error" },
+  { id: "paper_trading", label: "Paper" },
+  { id: "graduated", label: "Graduated/Live" }
+];
+
+const STATUS_ORDER = {
+  paper_trading: 0,
+  backtest_passed: 1,
+  validating: 2,
+  insufficient_data: 3,
+  failed: 4,
+  backtest_error: 5,
+  graduated: 6,
+  live: 6
+};
+
+let DASHBOARD_DATA = null;
+let BABY_STRATS = [];
+let METRIC_MODE = "forward";
+let CALENDAR_MODE = "forward";
+let DATA_BASIS = "real_only";
+let ACTIVE_STATUS_FILTERS = new Set(["all"]);
+let CALENDAR_STRATEGY = "all";
+
+function toNum(v) {
+  if (v === null || v === undefined) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+function toPct(v) {
+  const n = toNum(v);
+  if (n === null) return null;
+  return Math.abs(n) <= 1.5 ? n * 100 : n;
+}
+
+function normalizeStatus(status) {
+  const s = String(status || "").toLowerCase();
+  if (s === "backtest_failed" || s === "failed") return "failed";
+  if (s === "backtest_error") return "backtest_error";
+  if (s === "backtest_passed") return "backtest_passed";
+  if (s === "insufficient_data" || s === "failed_insufficient_trades") return "insufficient_data";
+  if (s === "paper_trading" || s === "graduated" || s === "live" || s === "validating") return s;
+  return "validating";
+}
+
+function normalizeMetrics(raw) {
+  return {
+    winRate: toPct(raw?.win_rate),
+    sharpe: toNum(raw?.sharpe),
+    maxDrawdown: toPct(raw?.max_drawdown),
+    trades: Number(raw?.total_trades || 0)
+  };
+}
+
+function normalizeDirectional(raw) {
+  return {
+    trades: Number(raw?.trades || 0),
+    winRate: toPct(raw?.win_rate),
+    sharpe: toNum(raw?.sharpe)
+  };
+}
+
+function normalizeDaily(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((d) => ({
+      date: String(d?.date || ""),
+      pnlPct: toNum(d?.pnl_pct) ?? 0,
+      trades: Number(d?.trades || 0),
+      wins: Number(d?.wins || 0),
+      losses: Number(d?.losses || 0)
+    }))
+    .filter((d) => d.date.length === 10);
+}
+
+function mapStrategy(s) {
+  const verification = s?.verification || {};
+  return {
+    name: s?.name || s?.strategy_name || "unknown",
+    agent: s?.agent_id || "unknown",
+    status: normalizeStatus(s?.status),
+    backtest: normalizeMetrics(s?.backtest_metrics || {}),
+    forward: normalizeMetrics(s?.forward_metrics || {}),
+    directional: {
+      overall: normalizeDirectional(s?.directional_metrics?.overall || {}),
+      long: normalizeDirectional(s?.directional_metrics?.long || {}),
+      short: normalizeDirectional(s?.directional_metrics?.short || {})
+    },
+    dailyBacktest: normalizeDaily(s?.daily_pnl),
+    dailyForward: normalizeDaily(s?.forward_daily_pnl),
+    failureReason: s?.failure_reason || null,
+    realDataVerified: verification?.real_data_verified === true,
+    verificationLevel: String(verification?.verification_level || "unknown")
+  };
+}
+
+function statusBadge(status) {
+  if (status === "paper_trading") return { text: "PAPER", cls: "badge-paper" };
+  if (status === "graduated" || status === "live") return { text: "GRADUATED", cls: "badge-graduated" };
+  if (status === "backtest_passed") return { text: "PASSED", cls: "badge-passed" };
+  if (status === "insufficient_data") return { text: "INSUFFICIENT", cls: "badge-insufficient" };
+  if (status === "backtest_error") return { text: "ERROR", cls: "badge-failed" };
+  if (status === "failed") return { text: "FAILED", cls: "badge-failed" };
+  return { text: "VALIDATING", cls: "badge-validating" };
+}
+
+function fmtPct(v, digits = 1, signed = false) {
+  if (v === null || v === undefined) return "n/a";
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "n/a";
+  const t = n.toFixed(digits) + "%";
+  if (!signed) return t;
+  return n > 0 ? "+" + t : t;
+}
+
+function fmtNum(v, digits = 2) {
+  if (v === null || v === undefined) return "n/a";
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "n/a";
+  return n.toFixed(digits);
+}
+
+function metricClass(v, positiveIsGood = true) {
+  if (v === null || v === undefined || Number.isNaN(v)) return "gray";
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "gray";
+  if (positiveIsGood) return n >= 0 ? "positive" : "negative";
+  return n <= 0 ? "positive" : "negative";
+}
+
+function updateTimestamps() {
+  const now = new Date();
+  document.getElementById("last-updated").textContent = "Updated: " + now.toLocaleString("en-US", { timeZone: "America/New_York" });
+  const next = new Date(now);
+  next.setHours(next.getHours() + 1, 0, 0, 0);
+  document.getElementById("next-update").textContent = "Next update: " + next.toLocaleTimeString("en-US", {
+    timeZone: "America/New_York",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true
+  }) + " EST";
+}
+
+function renderSystemsAE() {
+  const tbody = document.getElementById("systems-tbody");
+  tbody.innerHTML = SYSTEMS_AE.map((sys) => `
+<tr>
+<td><div class="system-name"><span class="letter" style="background:${sys.color}">${sys.letter}</span>${sys.name}</div></td>
+<td>${sys.trades}</td>
+<td class="metric-value ${typeof sys.winRate === "number" && sys.winRate >= 50 ? "positive" : typeof sys.winRate === "number" ? "negative" : ""}">${typeof sys.winRate === "number" ? sys.winRate + "%" : sys.winRate}</td>
+<td class="metric-value ${typeof sys.sharpe === "number" && sys.sharpe > 0 ? "positive" : typeof sys.sharpe === "number" ? "negative" : ""}">${sys.sharpe}</td>
+<td><span class="badge ${sys.badge}">${sys.status}</span></td>
+</tr>`).join("");
+}
+
+function isDataBasisMatch(s) {
+  if (DATA_BASIS === "all") return true;
+  return s.realDataVerified === true;
+}
+
+function isStatusMatch(s) {
+  if (ACTIVE_STATUS_FILTERS.has("all")) return true;
+  if (ACTIVE_STATUS_FILTERS.has("graduated") && (s.status === "graduated" || s.status === "live")) return true;
+  return ACTIVE_STATUS_FILTERS.has(s.status);
+}
+
+function filteredStrategies() {
+  return BABY_STRATS.filter((s) => isDataBasisMatch(s) && isStatusMatch(s));
+}
+function setModeButtons() {
+  document.getElementById("mode-forward").classList.toggle("active", METRIC_MODE === "forward");
+  document.getElementById("mode-backtest").classList.toggle("active", METRIC_MODE === "backtest");
+  document.getElementById("cal-mode-forward").classList.toggle("active", CALENDAR_MODE === "forward");
+  document.getElementById("cal-mode-backtest").classList.toggle("active", CALENDAR_MODE === "backtest");
+  document.getElementById("basis-real").classList.toggle("active", DATA_BASIS === "real_only");
+  document.getElementById("basis-all").classList.toggle("active", DATA_BASIS === "all");
+}
+
+function renderStatusFilters() {
+  const base = BABY_STRATS.filter((s) => isDataBasisMatch(s));
+  const counts = {
+    all: base.length,
+    backtest_passed: base.filter((s) => s.status === "backtest_passed").length,
+    validating: base.filter((s) => s.status === "validating").length,
+    insufficient_data: base.filter((s) => s.status === "insufficient_data").length,
+    failed: base.filter((s) => s.status === "failed").length,
+    backtest_error: base.filter((s) => s.status === "backtest_error").length,
+    paper_trading: base.filter((s) => s.status === "paper_trading").length,
+    graduated: base.filter((s) => s.status === "graduated" || s.status === "live").length
+  };
+  document.getElementById("status-filters").innerHTML = STATUS_OPTIONS.map((s) =>
+    `<button class="status-chip ${ACTIVE_STATUS_FILTERS.has(s.id) ? "active" : ""}" data-status="${s.id}">${s.label} (${counts[s.id] || 0})</button>`
+  ).join("");
+}
+
+function renderVerificationSummary() {
+  const summary = DASHBOARD_DATA?.verification_summary || {};
+  document.getElementById("verification-grid").innerHTML = `
+<div class="verification-pill"><span class="k">Total</span><span class="v">${BABY_STRATS.length}</span></div>
+<div class="verification-pill"><span class="k">Real verified</span><span class="v metric-value positive">${summary.real_data_verified ?? 0}</span></div>
+<div class="verification-pill"><span class="k">Mixed real+proxy</span><span class="v metric-value">${summary.mixed_real_plus_proxy ?? 0}</span></div>
+<div class="verification-pill"><span class="k">Unverified</span><span class="v metric-value ${summary.unverified > 0 ? "negative" : "positive"}">${summary.unverified ?? 0}</span></div>`;
+  document.getElementById("verification-note").textContent = summary.note || "Real-only mode excludes mixed/proxy strategies.";
+}
+
+function renderBabyStrats() {
+  const grid = document.getElementById("baby-strat-grid");
+  const list = filteredStrategies().sort((a, b) => (STATUS_ORDER[a.status] ?? 99) - (STATUS_ORDER[b.status] ?? 99));
+  document.getElementById("strat-count").textContent = `${list.length} shown / ${BABY_STRATS.length} total`;
+
+  if (!list.length) {
+    grid.innerHTML = '<div class="no-strats">No strategies match current filters.</div>';
+    return;
+  }
+
+  grid.innerHTML = list.map((s) => {
+    const badge = statusBadge(s.status);
+    const m = METRIC_MODE === "forward" ? s.forward : s.backtest;
+    const forwardMissing = METRIC_MODE === "forward" && (m.trades <= 0 && m.winRate === null && m.sharpe === null);
+    const wr = forwardMissing ? null : m.winRate;
+    const sh = forwardMissing ? null : m.sharpe;
+    const dd = forwardMissing ? null : m.maxDrawdown;
+    const trades = forwardMissing ? 0 : (m.trades || 0);
+    const dataClass = s.realDataVerified ? "real" : (s.verificationLevel.includes("mixed") ? "mixed" : "unknown");
+    const dataText = s.realDataVerified ? "REAL" : (s.verificationLevel.includes("mixed") ? "MIXED" : "UNKNOWN");
+
+    return `
+<div class="baby-strat-card">
+<div class="strat-header"><span class="strat-name">${s.name.replace(/_/g, "_<wbr>")}</span><span class="badge ${badge.cls}">${badge.text}</span></div>
+<div class="strat-meta"><span>by ${s.agent}</span><span class="data-badge ${dataClass}">${dataText}</span></div>
+<div class="backtest-preview">
+<div class="metric"><label>${METRIC_MODE === "forward" ? "FW WR" : "BT WR"}</label><span class="metric-value ${metricClass((wr ?? 0) - 50)}">${wr === null ? "n/a" : wr.toFixed(1) + "%"}</span></div>
+<div class="metric"><label>${METRIC_MODE === "forward" ? "FW Sharpe" : "BT Sharpe"}</label><span class="metric-value ${metricClass(sh)}">${sh === null ? "n/a" : sh.toFixed(2)}</span></div>
+<div class="metric"><label>${METRIC_MODE === "forward" ? "FW Max DD" : "BT Max DD"}</label><span class="metric-value ${metricClass(dd, false)}">${dd === null ? "n/a" : dd.toFixed(1) + "%"}</span></div>
+<div class="metric"><label>Trades</label><span class="metric-value ${trades > 0 ? "positive" : "gray"}">${trades}</span></div>
+</div>
+${forwardMissing ? '<div class="trades-count" style="text-align:left;color:#9aa0d1">No forward sample yet. Switch to backtest mode.</div>' : ""}
+${s.failureReason ? `<div class="trades-count" style="text-align:left;margin-top:8px;color:#999">${s.failureReason}</div>` : ""}
+</div>`;
+  }).join("");
+}
+
+function renderGraduatedStrats() {
+  const tbody = document.getElementById("graduated-tbody");
+  const graduated = BABY_STRATS
+    .filter((s) => isDataBasisMatch(s))
+    .filter((s) => s.status === "graduated" || s.status === "live");
+
+  if (!graduated.length) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#666;padding:30px">No graduated strategies in current filter.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = graduated.map((s) => `
+<tr>
+<td><strong>${s.name}</strong><br><small style="color:#666">${s.agent}</small></td>
+<td><span class="badge badge-graduated">${s.status === "live" ? "LIVE" : "PROVEN"}</span></td>
+<td>${fmtPct(s.backtest.winRate)} → ${fmtPct(s.forward.winRate)}</td>
+<td>${fmtNum(s.backtest.sharpe)} → ${fmtNum(s.forward.sharpe)}</td>
+<td>${fmtPct(s.backtest.maxDrawdown)} → ${fmtPct(s.forward.maxDrawdown)}</td>
+<td>${s.forward.trades || 0}</td>
+<td><span class="data-badge ${s.realDataVerified ? "real" : "mixed"}">${s.realDataVerified ? "REAL" : "MIXED"}</span></td>
+</tr>`).join("");
+}
+
+function dirText(m) {
+  if (!m || !m.trades) return "0 / n-a / n-a";
+  return `${m.trades} / ${fmtPct(m.winRate)} / ${fmtNum(m.sharpe)}`;
+}
+
+function renderDirectionalTable() {
+  const tbody = document.getElementById("directional-tbody");
+  const rows = filteredStrategies().filter((s) => s.directional.overall.trades > 0);
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#666;padding:24px">No directional metrics for current filter.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map((s) => {
+    const badge = statusBadge(s.status);
+    return `
+<tr>
+<td><strong>${s.name}</strong><br><small style="color:#666">${s.agent}</small></td>
+<td><span class="badge ${badge.cls}">${badge.text}</span></td>
+<td>${dirText(s.directional.overall)}</td>
+<td>${dirText(s.directional.long)}</td>
+<td>${dirText(s.directional.short)}</td>
+<td><span class="data-badge ${s.realDataVerified ? "real" : "mixed"}">${s.realDataVerified ? "REAL" : "MIXED"}</span></td>
+</tr>`;
+  }).join("");
+}
+function parseDateParts(dateText) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateText);
+  if (!m) return null;
+  return { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) };
+}
+
+function monthLabel(y, m) {
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+function renderCalendarStrategyOptions() {
+  const select = document.getElementById("calendar-strategy-filter");
+  const opts = ['<option value="all">All strategies</option>'];
+  for (const s of filteredStrategies()) {
+    opts.push(`<option value="${s.name}" ${CALENDAR_STRATEGY === s.name ? "selected" : ""}>${s.name}</option>`);
+  }
+  select.innerHTML = opts.join("");
+}
+
+function aggregateCalendarDays() {
+  const source = filteredStrategies().filter((s) => CALENDAR_STRATEGY === "all" ? true : s.name === CALENDAR_STRATEGY);
+  const byDay = {};
+  for (const s of source) {
+    const rows = CALENDAR_MODE === "forward" ? s.dailyForward : s.dailyBacktest;
+    for (const d of rows) {
+      if (!byDay[d.date]) byDay[d.date] = { date: d.date, pnlPct: 0, trades: 0, wins: 0, losses: 0 };
+      byDay[d.date].pnlPct += Number(d.pnlPct || 0);
+      byDay[d.date].trades += Number(d.trades || 0);
+      byDay[d.date].wins += Number(d.wins || 0);
+      byDay[d.date].losses += Number(d.losses || 0);
+    }
+  }
+  return Object.values(byDay).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function renderCalendar() {
+  renderCalendarStrategyOptions();
+  const days = aggregateCalendarDays();
+  const summaryEl = document.getElementById("calendar-summary");
+  const wrap = document.getElementById("calendar-wrap");
+
+  if (!days.length) {
+    summaryEl.textContent = CALENDAR_MODE === "forward"
+      ? "No forward daily P&L records yet for current filters."
+      : "No backtest daily P&L records for current filters.";
+    wrap.innerHTML = '<div class="no-strats">Calendar data unavailable for current filter.</div>';
+    return;
+  }
+
+  const totalPnl = days.reduce((a, b) => a + Number(b.pnlPct || 0), 0);
+  const totalTrades = days.reduce((a, b) => a + Number(b.trades || 0), 0);
+  const totalWins = days.reduce((a, b) => a + Number(b.wins || 0), 0);
+  const totalLosses = days.reduce((a, b) => a + Number(b.losses || 0), 0);
+  const wr = (totalWins + totalLosses) > 0 ? (100 * totalWins / (totalWins + totalLosses)) : null;
+
+  summaryEl.innerHTML = `Mode: <strong>${CALENDAR_MODE === "forward" ? "Forward" : "Backtest"}</strong> | Days: <strong>${days.length}</strong> | Trades: <strong>${totalTrades}</strong> | Win rate: <strong>${wr === null ? "n/a" : wr.toFixed(1) + "%"}</strong> | P&amp;L: <strong class="metric-value ${totalPnl >= 0 ? "positive" : "negative"}">${fmtPct(totalPnl, 2, true)}</strong>`;
+
+  let minY = 9999, minM = 12, maxY = 0, maxM = 1;
+  const dayMap = {};
+  for (const d of days) {
+    dayMap[d.date] = d;
+    const p = parseDateParts(d.date);
+    if (!p) continue;
+    if (p.y < minY || (p.y === minY && p.m < minM)) { minY = p.y; minM = p.m; }
+    if (p.y > maxY || (p.y === maxY && p.m > maxM)) { maxY = p.y; maxM = p.m; }
+  }
+
+  const weekday = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+  const monthHtml = [];
+  let y = minY;
+  let m = minM;
+  while (y < maxY || (y === maxY && m <= maxM)) {
+    const first = new Date(Date.UTC(y, m - 1, 1));
+    const firstW = first.getUTCDay();
+    const dim = new Date(Date.UTC(y, m, 0)).getUTCDate();
+
+    const cells = [];
+    for (let i = 0; i < firstW; i += 1) cells.push('<div class="day-cell blank"></div>');
+
+    for (let d = 1; d <= dim; d += 1) {
+      const key = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      const row = dayMap[key];
+      if (!row) {
+        cells.push(`<div class="day-cell"><div class="day-num">${d}</div><div class="day-pnl">--</div></div>`);
+        continue;
+      }
+
+      const pnl = Number(row.pnlPct || 0);
+      const cls = pnl > 0.001 ? "positive" : (pnl < -0.001 ? "negative" : "flat");
+      cells.push(`<div class="day-cell ${cls}"><div class="day-num">${d}</div><div class="day-pnl">${fmtPct(pnl, 2, true)}</div><div class="day-trades">${row.trades || 0} t</div></div>`);
+    }
+
+    monthHtml.push(`<div class="month-card"><div class="month-title">${monthLabel(y, m)}</div><div class="weekday-row">${weekday.map((w) => `<div class="weekday">${w}</div>`).join("")}</div><div class="day-grid">${cells.join("")}</div></div>`);
+
+    m += 1;
+    if (m > 12) { m = 1; y += 1; }
+  }
+
+  wrap.innerHTML = monthHtml.join("");
+}
+
+function renderStatusDefinitions() {
+  const defs = DASHBOARD_DATA?.status_definitions || {};
+  const metricDefs = DASHBOARD_DATA?.metric_mode_definitions || {};
+  const ordered = ["backtest_passed", "validating", "insufficient_data", "backtest_failed", "backtest_error", "paper_trading", "graduated", "live"];
+  const html = [];
+  for (const key of ordered) {
+    if (!defs[key]) continue;
+    html.push(`<div class="status-item"><div class="key">${key}</div><div class="desc">${defs[key]}</div></div>`);
+  }
+  if (metricDefs.forward) html.push(`<div class="status-item"><div class="key">metrics.forward</div><div class="desc">${metricDefs.forward}</div></div>`);
+  if (metricDefs.backtest) html.push(`<div class="status-item"><div class="key">metrics.backtest</div><div class="desc">${metricDefs.backtest}</div></div>`);
+  document.getElementById("status-definitions").innerHTML = html.join("");
+}
+
+function renderAll() {
+  setModeButtons();
+  renderStatusFilters();
+  renderVerificationSummary();
+  renderBabyStrats();
+  renderGraduatedStrats();
+  renderDirectionalTable();
+  renderCalendar();
+  renderStatusDefinitions();
+}
+
+async function loadBabyStrats() {
+  const urls = [
+    "./data/baby_strats_dashboard.json?t=" + Date.now(),
+    "../incubator/config/baby_strats_dashboard.json?t=" + Date.now(),
+    "https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/incubator/config/baby_strats_dashboard.json"
+  ];
+
+  let data = null;
+  for (const url of urls) {
+    try {
+      const response = await fetch(url, { cache: "no-store" });
+      if (!response.ok) continue;
+      data = await response.json();
+      if (Array.isArray(data?.strategies)) break;
+    } catch (err) {
+      console.log("Failed to load", url, err?.message || err);
+    }
+  }
+
+  DASHBOARD_DATA = data || { strategies: [] };
+  BABY_STRATS = Array.isArray(DASHBOARD_DATA.strategies) ? DASHBOARD_DATA.strategies.map(mapStrategy) : [];
+  renderAll();
+}
+
+function bindEvents() {
+  document.getElementById("mode-forward").addEventListener("click", () => { METRIC_MODE = "forward"; renderAll(); });
+  document.getElementById("mode-backtest").addEventListener("click", () => { METRIC_MODE = "backtest"; renderAll(); });
+  document.getElementById("basis-real").addEventListener("click", () => { DATA_BASIS = "real_only"; CALENDAR_STRATEGY = "all"; renderAll(); });
+  document.getElementById("basis-all").addEventListener("click", () => { DATA_BASIS = "all"; CALENDAR_STRATEGY = "all"; renderAll(); });
+  document.getElementById("cal-mode-forward").addEventListener("click", () => { CALENDAR_MODE = "forward"; renderAll(); });
+  document.getElementById("cal-mode-backtest").addEventListener("click", () => { CALENDAR_MODE = "backtest"; renderAll(); });
+
+  document.getElementById("status-filters").addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-status]");
+    if (!btn) return;
+    const status = btn.getAttribute("data-status");
+    if (!status) return;
+    if (status === "all") {
+      ACTIVE_STATUS_FILTERS = new Set(["all"]);
+    } else {
+      ACTIVE_STATUS_FILTERS.delete("all");
+      if (ACTIVE_STATUS_FILTERS.has(status)) ACTIVE_STATUS_FILTERS.delete(status);
+      else ACTIVE_STATUS_FILTERS.add(status);
+      if (!ACTIVE_STATUS_FILTERS.size) ACTIVE_STATUS_FILTERS = new Set(["all"]);
+    }
+    CALENDAR_STRATEGY = "all";
+    renderAll();
+  });
+
+  document.getElementById("calendar-strategy-filter").addEventListener("change", (ev) => {
+    CALENDAR_STRATEGY = ev.target.value || "all";
+    renderCalendar();
+  });
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  renderSystemsAE();
+  bindEvents();
+  updateTimestamps();
+  await loadBabyStrats();
+  setInterval(async () => {
+    updateTimestamps();
+    await loadBabyStrats();
+  }, 90000);
+});
