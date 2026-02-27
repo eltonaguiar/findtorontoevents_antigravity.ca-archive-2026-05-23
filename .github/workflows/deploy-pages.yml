@@ -75,6 +75,16 @@ jobs:
           if [ -d battleground ]; then
             mkdir -p site/battleground
             cp battleground/index.html site/battleground/
+            cp battleground/app.js site/battleground/ 2>/dev/null || true
+          fi
+          # KIMI Claw Research
+          if [ -d KIMI_CLAW_RESEARCH_FEB162026 ]; then
+            mkdir -p site/KIMI_CLAW_RESEARCH_FEB162026
+            cp KIMI_CLAW_RESEARCH_FEB162026/index.html site/KIMI_CLAW_RESEARCH_FEB162026/
+          fi
+          # Updates page (root level)
+          if [ -f updates_torontoevent.html ]; then
+            cp updates_torontoevent.html site/
           fi
           # Trading Systems Hub
           if [ -f hub/index.html ]; then
