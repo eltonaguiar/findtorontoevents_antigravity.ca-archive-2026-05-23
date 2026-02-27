@@ -277,5 +277,10 @@ def run() -> int:
     return asyncio.run(scrape_twitter())
 
 
+def scrape_all_analysts() -> int:
+    """Entry point for analyst scraper integration."""
+    return run()
+
+
 if __name__ == "__main__":
     run()

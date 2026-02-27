@@ -116,5 +116,10 @@ def scrape_reddit() -> int:
     return total
 
 
+def scrape_reddit_crypto() -> int:
+    """Entry point for analyst scraper integration."""
+    return scrape_reddit()
+
+
 if __name__ == "__main__":
     scrape_reddit()

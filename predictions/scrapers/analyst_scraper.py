@@ -566,11 +566,58 @@ def run() -> int:
     for h, info in manual_analysts:
         print(f"  - {info['display_name']} (@{h}) [{info['platform']}]")
 
+    total = 0
+    twitter_count = 0
+    reddit_count = 0
+    
     # Scrape TradingView
-    total = scrape_analyst_tradingview_profiles()
+    print("\n[1/3] Scraping TradingView...")
+    tv_count = scrape_analyst_tradingview_profiles()
+    total += tv_count
+    print(f"  -> TradingView: {tv_count} predictions")
+    
+    # Scrape Twitter/X for analysts (run in separate process to avoid async issues)
+    print("\n[2/3] Scraping Twitter/X...")
+    try:
+        import subprocess
+        result = subprocess.run(
+            ["python", "-c", "from scrapers.twitter_scraper import run; run()"],
+            cwd=str(Path(__file__).parent.parent),
+            capture_output=True,
+            text=True,
+            timeout=120
+        )
+        print(result.stdout)
+        if result.stderr:
+            print(f"  stderr: {result.stderr[:200]}")
+        # Count is embedded in output, parse it
+        for line in result.stdout.split('\n'):
+            if 'Twitter total:' in line:
+                try:
+                    twitter_count = int(line.split(':')[1].strip().split()[0])
+                    total += twitter_count
+                except:
+                    pass
+        if twitter_count == 0:
+            print("  -> Twitter/X: 0 predictions (check output above)")
+        else:
+            print(f"  -> Twitter/X: {twitter_count} predictions")
+    except Exception as e:
+        print(f"  -> Twitter/X: ERROR - {e}")
+    
+    # Scrape Reddit
+    print("\n[3/3] Scraping Reddit...")
+    try:
+        from scrapers.reddit_scraper import scrape_reddit_crypto
+        reddit_count = scrape_reddit_crypto()
+        total += reddit_count
+        print(f"  -> Reddit: {reddit_count} predictions")
+    except Exception as e:
+        print(f"  -> Reddit: ERROR - {e}")
 
     print(f"\n{'=' * 60}")
-    print(f"Scrape complete: {total} predictions extracted")
+    print(f"Scrape complete: {total} total predictions extracted")
+    print(f"  - TradingView: {tv_count}")
     print(f"{'=' * 60}")
     return total
 
