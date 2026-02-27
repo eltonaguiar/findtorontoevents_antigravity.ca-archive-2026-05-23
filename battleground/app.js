@@ -36,6 +36,8 @@ let CALENDAR_MODE = "forward";
 let DATA_BASIS = "real_only";
 let ACTIVE_STATUS_FILTERS = new Set(["all"]);
 let CALENDAR_STRATEGY = "all";
+let FW_SORT_COL = "trades";
+let FW_SORT_ASC = false;
 
 function toNum(v) {
   if (v === null || v === undefined) return null;
@@ -240,28 +242,44 @@ function renderVerificationSummary() {
   document.getElementById("verification-note").textContent = summary.note || "Real-only mode excludes mixed/proxy strategies.";
 }
 
+function sortForwardLeaders(col) {
+  if (FW_SORT_COL === col) { FW_SORT_ASC = !FW_SORT_ASC; }
+  else { FW_SORT_COL = col; FW_SORT_ASC = false; }
+  renderForwardLeaders();
+}
+
 function renderForwardLeaders() {
   const box = document.getElementById("forward-leaders");
   const list = filteredStrategies()
-    .filter((s) => (s.forward.trades || 0) > 0)
-    .sort((a, b) =>
-      (b.forward.trades - a.forward.trades) ||
-      ((b.forward.winRate || -1) - (a.forward.winRate || -1)) ||
-      ((b.forward.sharpe || -999) - (a.forward.sharpe || -999))
-    )
-    .slice(0, 10);
+    .filter((s) => (s.forward.trades || 0) > 0);
 
-  if (!list.length) {
+  // Sort by selected column
+  const getter = { name: s => s.name.toLowerCase(), trades: s => s.forward.trades || 0, wr: s => s.forward.winRate ?? -999, sharpe: s => s.forward.sharpe ?? -999 };
+  const fn = getter[FW_SORT_COL] || getter.trades;
+  list.sort((a, b) => {
+    const va = fn(a), vb = fn(b);
+    const cmp = typeof va === "string" ? va.localeCompare(vb) : va - vb;
+    return FW_SORT_ASC ? cmp : -cmp;
+  });
+  const top = list.slice(0, 10);
+
+  if (!top.length) {
     box.innerHTML = '<h4>Top Real Forward Picks</h4><div style="color:#8d92bf;font-size:.72rem">No strategies with closed forward trades yet.</div>';
     return;
   }
 
+  const arrow = (col) => FW_SORT_COL === col ? (FW_SORT_ASC ? " ▲" : " ▼") : "";
   box.innerHTML = `
-<h4>Top Real Forward Picks (by FW trades)</h4>
+<h4>Top Real Forward Picks</h4>
 <table>
-<thead><tr><th>Strategy</th><th>FW Trades</th><th>FW WR</th><th>FW Sharpe</th></tr></thead>
+<thead><tr>
+  <th class="sortable-th" onclick="sortForwardLeaders('name')">Strategy${arrow("name")}</th>
+  <th class="sortable-th" onclick="sortForwardLeaders('trades')">FW Trades${arrow("trades")}</th>
+  <th class="sortable-th" onclick="sortForwardLeaders('wr')">FW WR${arrow("wr")}</th>
+  <th class="sortable-th" onclick="sortForwardLeaders('sharpe')">FW Sharpe${arrow("sharpe")}</th>
+</tr></thead>
 <tbody>
-${list.map((s) => `
+${top.map((s) => `
 <tr>
   <td>${s.name}</td>
   <td class="metric-value positive">${s.forward.trades}</td>
