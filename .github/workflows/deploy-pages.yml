@@ -73,10 +73,12 @@ jobs:
           fi
           # Battleground / Baby Strat Incubator
           if [ -d battleground ]; then
+            echo "Copying battleground..."
             mkdir -p site/battleground/data
             cp battleground/index.html site/battleground/
             cp battleground/app.js site/battleground/ 2>/dev/null || true
             cp battleground/data/*.json site/battleground/data/ 2>/dev/null || true
+            ls -la site/battleground/
           fi
           # KIMI Claw Research
           if [ -d KIMI_CLAW_RESEARCH_FEB162026 ]; then
