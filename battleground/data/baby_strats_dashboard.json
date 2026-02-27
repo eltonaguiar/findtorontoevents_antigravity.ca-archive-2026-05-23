@@ -43842,7 +43842,7 @@
     {
       "section": "BUNDLE_BABIES_TOP",
       "description": "Forward-tested strategy bundles - THE MAIN THING",
-      "updated_at": "2026-02-27T23:43:21.482917+00:00",
+      "updated_at": "2026-02-27T23:49:00.737484+00:00",
       "bundles": [
         {
           "bundle_id": "bundle_single_symbol_multi_timeframe_long_only_20260227",
@@ -43873,8 +43873,8 @@
             "sharpe": 0.0,
             "win_rate": 100.0,
             "max_dd": 0.0,
-            "trades": 7,
-            "realized_pnl": 349.00107751164006,
+            "trades": 9,
+            "realized_pnl": 465.33477001552006,
             "unrealized_pnl": 0.0
           },
           "quality_score": 0.0,
@@ -44000,9 +44000,8 @@
             "direction_bias": "both_directions"
           },
           "strategies": [
-            "AsianSessionRangeBreakoutStrategy",
-            "ConsecutiveBodyRatioShiftStrategy",
-            "IchimokuCloudBreakoutStrategy"
+            "strategy_053_heikin_ashi_trend",
+            "strategy_059_vwmomentum"
           ],
           "best_config": {
             "symbol": "BTCUSDT",
@@ -44038,10 +44037,8 @@
             "direction_bias": "both_directions"
           },
           "strategies": [
-            "ThreeBarInsidePatternStrategy",
-            "MACDTrendMomentumStrategy",
-            "MarketStructureVolumeStrategy",
-            "SessionVwapAnchorResetStrategy"
+            "strategy_051_supertrend",
+            "strategy_055_obv_trend"
           ],
           "best_config": {
             "symbol": "ETHUSDT",
@@ -44103,11 +44100,49 @@
           },
           "quality_score": 0.0,
           "rank": 7
+        },
+        {
+          "bundle_id": "bundle_liquidation_hunters_multi_symbol_single_tf_both_20260228",
+          "name": "Liquidation Hunters (Multi Symbol / Single TF / Both)",
+          "classification": {
+            "symbol_scope": "multi_symbol",
+            "timeframe_scope": "single_timeframe",
+            "direction_bias": "both_directions"
+          },
+          "strategies": [
+            "strategy_061_liquidation_wick",
+            "strategy_062_liquidation_cascade",
+            "strategy_063_liquidation_sentiment"
+          ],
+          "best_config": {
+            "symbol": "BTC/ETH/SOL",
+            "timeframe": "1h",
+            "direction": "BOTH"
+          },
+          "backtest": {
+            "sharpe": 2.0,
+            "win_rate": 55.0,
+            "max_dd": 15.0,
+            "trades": 0,
+            "total_return": 0.0
+          },
+          "forward": {
+            "status": "paper",
+            "start_date": null,
+            "sharpe": 0.0,
+            "win_rate": 0.0,
+            "max_dd": 0.0,
+            "trades": 0,
+            "realized_pnl": 0.0,
+            "unrealized_pnl": 0.0
+          },
+          "quality_score": 0.0,
+          "rank": 8
         }
       ],
       "audit_trail_note": "Full trade history in bundle_babies.db table: bundle_trades"
     }
   ],
-  "total_bundles": 7,
-  "last_updated": "2026-02-27T23:43:21.488940+00:00"
+  "total_bundles": 8,
+  "last_updated": "2026-02-27T23:49:00.743675+00:00"
 }
