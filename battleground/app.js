@@ -232,6 +232,38 @@ function renderVerificationSummary() {
   document.getElementById("verification-note").textContent = summary.note || "Real-only mode excludes mixed/proxy strategies.";
 }
 
+function renderForwardLeaders() {
+  const box = document.getElementById("forward-leaders");
+  const list = filteredStrategies()
+    .filter((s) => (s.forward.trades || 0) > 0)
+    .sort((a, b) =>
+      (b.forward.trades - a.forward.trades) ||
+      ((b.forward.winRate || -1) - (a.forward.winRate || -1)) ||
+      ((b.forward.sharpe || -999) - (a.forward.sharpe || -999))
+    )
+    .slice(0, 10);
+
+  if (!list.length) {
+    box.innerHTML = '<h4>Top Real Forward Picks</h4><div style="color:#8d92bf;font-size:.72rem">No strategies with closed forward trades yet.</div>';
+    return;
+  }
+
+  box.innerHTML = `
+<h4>Top Real Forward Picks (by FW trades)</h4>
+<table>
+<thead><tr><th>Strategy</th><th>FW Trades</th><th>FW WR</th><th>FW Sharpe</th></tr></thead>
+<tbody>
+${list.map((s) => `
+<tr>
+  <td>${s.name}</td>
+  <td class="metric-value positive">${s.forward.trades}</td>
+  <td>${fmtPct(s.forward.winRate)}</td>
+  <td>${fmtNum(s.forward.sharpe)}</td>
+</tr>`).join("")}
+</tbody>
+</table>`;
+}
+
 function renderBabyStrats() {
   const grid = document.getElementById("baby-strat-grid");
   const list = filteredStrategies().sort((a, b) => (STATUS_ORDER[a.status] ?? 99) - (STATUS_ORDER[b.status] ?? 99));
@@ -601,6 +633,7 @@ function renderAll() {
   setModeButtons();
   renderStatusFilters();
   renderVerificationSummary();
+  renderForwardLeaders();
   renderBabyStrats();
   renderGraduatedStrats();
   renderDirectionalTable();
