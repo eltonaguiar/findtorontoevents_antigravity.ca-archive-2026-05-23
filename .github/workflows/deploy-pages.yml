@@ -76,6 +76,11 @@ jobs:
             mkdir -p site/battleground
             cp battleground/index.html site/battleground/
           fi
+          # Trading Systems Hub
+          if [ -f hub/index.html ]; then
+            mkdir -p site/hub
+            cp hub/index.html site/hub/index.html
+          fi
           # Baby Strat data - copy to battleground for easy access
           if [ -f incubator/config/baby_strats_dashboard.json ]; then
             mkdir -p site/battleground/data
