@@ -7,6 +7,22 @@
 
 ---
 
+## ⚠️ AI NOTE: Proper Documentation Process
+
+> **For AIs reviewing this system:**
+> 
+> This file (`BABY_BUNDLE_GUIDE.md`) is the **GUIDE** - it explains how the system works.
+> 
+> The **CANONICAL BUNDLE REGISTRY** is in `BUNDLE_REGISTRY.md` - that's where all active bundles are documented.
+> 
+> **Process when adding bundles:**
+> 1. Add detailed bundle documentation to `BUNDLE_REGISTRY.md`
+> 2. Update the "Current Active Bundles" section in this file with a SUMMARY and link to registry
+> 3. NEVER duplicate full bundle details in both files
+> 4. Web AI can view registry at: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/BUNDLE_REGISTRY.md
+
+---
+
 ## What is a Baby Bundle?
 
 A **Baby Bundle** is a curated group of strategies that share similar characteristics:
@@ -50,33 +66,19 @@ Unlike individual strategies, bundles provide:
 
 ## Current Active Bundles
 
-### Bundle 1: Single_Symbol Single_Timeframe Long_Only
+**See full details in [BUNDLE_REGISTRY.md](./BUNDLE_REGISTRY.md)**
 
-```
-Bundle ID: bundle_single_symbol_single_timeframe_long_only_20260227
-Classification: single_symbol | single_timeframe | long_only
-Status: [NEW] - EARLY STAGE (<100 forward trades)
+### Summary (as of 2026-02-27)
 
-Strategies:
-  1. crypto_multiframe_breakout_pulse_v1 (Sharpe 5.41)
-  2. nylondon_flow_session_momentum_v1 (Sharpe 4.47)
-  3. crypto_multiframe_regime_router_v1 (Sharpe 4.41)
+| Bundle | Classification | Strategies | Backtest Sharpe | Status |
+|--------|---------------|------------|-----------------|--------|
+| #1 | single_symbol / single_timeframe / long_only | 3 | 5.41 | PAPER |
+| #2 | single_symbol / multi_timeframe / long_only | 1 | 1.17 | PAPER |
+| #3 | single_symbol / partial_timeframe / long_only | 2 | 5.67 | PAPER |
 
-BACKTEST METRICS:
-  Best Sharpe: 5.41
-  Win Rate: 83.3%
-  Max Drawdown: 4.5%
-  Total Trades: 12
+All bundles are in **[NEW]** status (<100 forward trades).
 
-FORWARD METRICS (THE MAIN THING):
-  Status: PAPER
-  Forward Trades: 0
-  Forward Sharpe: 0.00
-  Forward Win Rate: 0.0%
-  
-⚠️ WARNING: This bundle is in EARLY STAGE.
-It needs 100+ forward trades before performance metrics can be trusted.
-```
+**⚠️ WARNING:** These bundles are in EARLY STAGE and need 100+ forward trades before metrics can be trusted.
 
 ---
 
@@ -150,7 +152,8 @@ bundle_baby_system.py              # Main bundle management
 bundle_baby_live_tracker.py        # Live pick tracking
 discord_bundle_baby.py             # Discord !fc-bundle command
 discord_baby_forward_test.py       # Discord !fc-baby command
-BABY_BUNDLE_GUIDE.md               # This guide
+BABY_BUNDLE_GUIDE.md               # This guide (you are here)
+BUNDLE_REGISTRY.md                 # Canonical bundle registry
 ```
 
 ---
@@ -200,6 +203,8 @@ python bundle_baby_system.py --list
 python bundle_baby_system.py --audit <bundle_id>
 ```
 
+**⚠️ CRITICAL: Before creating a bundle, check [BUNDLE_REGISTRY.md](./BUNDLE_REGISTRY.md) to avoid duplicates!**
+
 ---
 
 ## Live Tracking
@@ -222,7 +227,9 @@ python bundle_baby_live_tracker.py --update
 ### Phase 1: Bundle Creation
 1. Run tiered backtests to find passing strategies
 2. Group by classification (symbol/tf/direction)
-3. Create bundles using `bundle_baby_system.py`
+3. Check BUNDLE_REGISTRY.md to avoid duplicates
+4. Create bundles using `bundle_baby_system.py`
+5. Add bundle to BUNDLE_REGISTRY.md (NOT here)
 
 ### Phase 2: Forward Testing
 1. Start live tracking with `bundle_baby_live_tracker.py --watch`
@@ -308,10 +315,16 @@ What to do with early-stage bundles:
 
 ## Links & Resources
 
+- **Bundle Registry**: [BUNDLE_REGISTRY.md](./BUNDLE_REGISTRY.md) - Canonical list of all bundles
 - **Database**: `battleground/data/bundle_babies.db`
 - **Discord Commands**: `!fc-bundle` (recommended), `!fc-baby` (legacy)
 - **Live Tracker**: `python bundle_baby_live_tracker.py --watch`
 - **GitHub**: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca
+- **Web AI Access**: 
+  - Guide: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/BABY_BUNDLE_GUIDE.md
+  - Registry: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/BUNDLE_REGISTRY.md
+  - Baby Strategies: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/baby_strategies
+  - Cursor AI Strategies: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/incubator/agents/cursor_ai
 
 ---
 
