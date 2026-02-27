@@ -34,6 +34,10 @@ jobs:
             
             # Pretty print the full JSON response
             cat /tmp/refresh_result.json | python3 -m json.tool
+          elif grep -q "Database connection failed: Access denied" /tmp/refresh_result.json; then
+            echo "⚠️ Creator refresh skipped: remote DB credentials missing on server"
+            cat /tmp/refresh_result.json | python3 -m json.tool || cat /tmp/refresh_result.json
+            exit 0
           else
             echo "❌ Creator content refresh failed"
             cat /tmp/refresh_result.json
