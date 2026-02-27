@@ -501,6 +501,89 @@ function renderStatusDefinitions() {
   document.getElementById("status-definitions").innerHTML = html.join("");
 }
 
+function renderGraduationCriteria() {
+  const criteria = {
+    stage1: {
+      title: "Stage 1: Backtest Validation",
+      stage: "Entry Gate",
+      description: "Strategy must pass historical backtest on real market data before advancing to paper trading.",
+      items: [
+        { label: "Sharpe Ratio ≥ 1.0", required: true, tooltip: "Risk-adjusted returns. Higher is better." },
+        { label: "Win Rate ≥ 45%", required: true, tooltip: "Percentage of winning trades." },
+        { label: "Max Drawdown ≥ -20%", required: true, tooltip: "Maximum peak-to-trough decline. Less negative is better." },
+        { label: "Minimum 20 trades", required: true, tooltip: "Statistical significance threshold." },
+        { label: "180-day test period", required: true, tooltip: "Full historical sweep duration." }
+      ]
+    },
+    stage2: {
+      title: "Stage 2: Forward Paper Trading",
+      stage: "Validation Phase",
+      description: "30-day out-of-sample testing with live market data but simulated execution.",
+      items: [
+        { label: "30 calendar days minimum", required: true, tooltip: "Must complete full 30-day period." },
+        { label: "Sharpe Ratio ≥ 1.0", required: true, tooltip: "Forward performance must match backtest quality." },
+        { label: "Win Rate ≥ 45%", required: true, tooltip: "Real-time edge must persist." },
+        { label: "Max Drawdown ≥ -20%", required: true, tooltip: "Risk control maintained in live conditions." },
+        { label: "At least 5 trades", required: false, tooltip: "Minimum activity level (flexible based on market)." }
+      ]
+    },
+    stage3: {
+      title: "Stage 3: Graduation to Live",
+      stage: "Graduation",
+      description: "Strategy receives 'Graduated' status and becomes eligible for live capital allocation.",
+      items: [
+        { label: "All Stage 2 gates passed", required: true, tooltip: "Must meet all forward test criteria." },
+        { label: "Consistent performance", required: true, tooltip: "No severe degradation vs backtest." },
+        { label: "Stable equity curve", required: true, tooltip: "Reasonable drawdown recovery pattern." },
+        { label: "Ready for live allocation", required: true, tooltip: "Approved for real capital deployment." },
+        { label: "Continuous monitoring", required: false, tooltip: "Ongoing surveillance in live mode." }
+      ]
+    }
+  };
+
+  let html = [];
+  
+  // Gate explanation banner
+  html.push(`<div class="gate-explanation"><h5>🎯 Three-Stage Promotion System</h5><p>Strategies progress through rigorous validation: <strong>Backtest → Paper Trading → Live</strong>. Each stage has specific quality gates that must be met before promotion. This ensures only robust, edge-proven strategies reach live capital.</p></div>`);
+  
+  // Stage cards
+  html.push(`<div class="graduation-criteria">`);
+  
+  for (const [key, stage] of Object.entries(criteria)) {
+    const stageNum = key.replace('stage', '');
+    const isActive = stageNum === '2' ? 'active' : '';
+    
+    html.push(`<div class="criteria-card ${key}">`);
+    html.push(`<h4><span class="stage-label ${isActive}">${stage.stage}</span> ${stage.title}</h4>`);
+    html.push(`<p style="color:#888;font-size:.8rem;margin-bottom:12px">${stage.description}</p>`);
+    html.push(`<ul class="criteria-list">`);
+    
+    for (const item of stage.items) {
+      const badgeClass = item.required ? 'required' : 'optional';
+      const badgeText = item.required ? '✓' : '○';
+      html.push(`<li><span class="check ${badgeClass}" title="${item.tooltip}">${badgeText}</span> <span title="${item.tooltip}">${item.label}</span></li>`);
+    }
+    
+    html.push(`</ul>`);
+    html.push(`</div>`);
+  }
+  
+  html.push(`</div>`);
+  
+  // Current stats
+  const passedCount = BABY_STRATS.filter(s => s.status === "backtest_passed").length;
+  const paperCount = BABY_STRATS.filter(s => s.status === "paper_trading").length;
+  const graduatedCount = BABY_STRATS.filter(s => s.status === "graduated" || s.status === "live").length;
+  
+  html.push(`<div class="criteria-note" style="margin-top:20px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:center">`);
+  html.push(`<div style="padding:12px;background:#3b82f622;border:1px solid #3b82f644;border-radius:6px"><div style="font-size:1.5rem;font-weight:700;color:#3b82f6">${passedCount}</div><div style="font-size:.75rem;color:#888">Passed Backtest<br><span style="color:#3b82f6">Ready for Paper</span></div></div>`);
+  html.push(`<div style="padding:12px;background:#eab30822;border:1px solid #eab30844;border-radius:6px"><div style="font-size:1.5rem;font-weight:700;color:#eab308">${paperCount}</div><div style="font-size:.75rem;color:#888">In Paper Trading<br><span style="color:#eab308">30-Day Test</span></div></div>`);
+  html.push(`<div style="padding:12px;background:#22c55e22;border:1px solid #22c55e44;border-radius:6px"><div style="font-size:1.5rem;font-weight:700;color:#22c55e">${graduatedCount}</div><div style="font-size:.75rem;color:#888">Graduated/Live<br><span style="color:#22c55e">Production Ready</span></div></div>`);
+  html.push(`</div>`);
+  
+  document.getElementById("graduation-criteria").innerHTML = html.join("");
+}
+
 function renderAll() {
   setModeButtons();
   renderStatusFilters();
@@ -509,6 +592,7 @@ function renderAll() {
   renderGraduatedStrats();
   renderDirectionalTable();
   renderCalendar();
+  renderGraduationCriteria();
   renderStatusDefinitions();
 }
 

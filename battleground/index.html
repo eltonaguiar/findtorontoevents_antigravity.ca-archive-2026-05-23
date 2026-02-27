@@ -149,6 +149,27 @@ h1{font-size:1.8rem;color:#fff;margin-bottom:4px;text-align:center;background:li
 .status-item .key{min-width:120px;flex-shrink:0}
 .status-item .desc{color:#aaa;font-size:.8rem;line-height:1.5}
 
+/* Graduation Criteria */
+.graduation-criteria{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.criteria-card{background:linear-gradient(135deg,#1a1a2e,#0f0f1a);border:1px solid #2a2a4a;border-radius:10px;padding:16px;position:relative;overflow:hidden}
+.criteria-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#22c55e,#3b82f6,#a855f7)}
+.criteria-card.stage-1::before{background:#3b82f6}
+.criteria-card.stage-2::before{background:#eab308}
+.criteria-card.stage-3::before{background:#22c55e}
+.criteria-card h4{color:#fff;font-size:.9rem;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.criteria-card .stage-label{font-size:.65rem;text-transform:uppercase;letter-spacing:1px;padding:2px 8px;border-radius:4px;background:#1e1e3a;color:#888}
+.criteria-card .stage-label.active{background:#22c55e22;color:#22c55e;border:1px solid #22c55e44}
+.criteria-list{margin:0;padding:0;list-style:none}
+.criteria-list li{color:#aaa;font-size:.8rem;padding:8px 0;border-bottom:1px solid #1e1e3a;display:flex;align-items:center;gap:8px}
+.criteria-list li:last-child{border-bottom:none}
+.criteria-list li .check{width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700}
+.criteria-list li .check.required{background:#22c55e22;color:#22c55e;border:1px solid #22c55e44}
+.criteria-list li .check.optional{background:#3b82f622;color:#3b82f6;border:1px solid #3b82f644}
+.criteria-note{margin-top:12px;padding:10px;background:#0a0a12;border-radius:6px;font-size:.75rem;color:#666;line-height:1.4}
+.gate-explanation{background:linear-gradient(135deg,#22c55e11,#3b82f611);border:1px solid #22c55e33;border-radius:8px;padding:14px;margin-bottom:16px}
+.gate-explanation h5{color:#22c55e;font-size:.85rem;margin-bottom:8px}
+.gate-explanation p{color:#aaa;font-size:.8rem;line-height:1.5;margin:0}
+
 /* Tooltips */
 [data-tooltip]{position:relative;cursor:help}
 [data-tooltip]::after{content:attr(data-tooltip);position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);background:#1a1a2e;border:1px solid #3b82f6;border-radius:8px;padding:10px 14px;min-width:220px;max-width:320px;z-index:999;font-size:.72rem;color:#ccc;line-height:1.5;box-shadow:0 4px 20px rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .2s;white-space:normal}
@@ -190,6 +211,7 @@ h1{font-size:1.8rem;color:#fff;margin-bottom:4px;text-align:center;background:li
 <a class="quick-link" href="#panel-graduated">Graduated Baby Strats</a>
 <a class="quick-link" href="#panel-directional">Long/Short Breakdown</a>
 <a class="quick-link" href="#panel-calendar">P&amp;L Calendar</a>
+<a class="quick-link" href="#panel-graduation">🎓 Graduation Criteria</a>
 <a class="quick-link" href="#panel-status">Status Definitions</a>
 </div>
 
@@ -341,7 +363,17 @@ h1{font-size:1.8rem;color:#fff;margin-bottom:4px;text-align:center;background:li
 </div>
 </div>
 
-<!-- PANEL 6: Status Definitions -->
+<!-- PANEL 6: Graduation Criteria -->
+<div class="panel" id="panel-graduation">
+<div class="panel-header">
+<div class="panel-title"><span class="icon">🎓</span> Graduation Criteria</div>
+</div>
+<div class="panel-content">
+<div class="graduation-criteria" id="graduation-criteria"></div>
+</div>
+</div>
+
+<!-- PANEL 7: Status Definitions -->
 <div class="panel" id="panel-status">
 <div class="panel-header">
 <div class="panel-title"><span class="icon">ℹ</span> Status Definitions</div>
