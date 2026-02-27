@@ -462,3 +462,214 @@ Best in: Ranging markets with smart money accumulation (not trending).
 **Human's job:** Copy, verify with IDE agent, submit to incubator.
 
 **Result:** Worldwide deployment if it works! 🚀
+---
+
+## 🌐 WEB AI PROMPT - Copy This to Get Strategies
+
+**Use this prompt with ChatGPT, Claude, or any web AI to generate baby strategies:**
+
+---
+
+### 📋 COPY-PASTE PROMPT (Start Here)
+
+```markdown
+You are an expert quantitative trading strategist. Create baby trading strategies for cryptocurrency markets (BTC, ETH, SOL).
+
+## CONTEXT
+
+We are building a portfolio of "baby strategies" - small, focused algorithms that:
+- Target Sharpe Ratio >= 1.0
+- Win Rate >= 45%
+- Max Drawdown <= 25%
+- Trade on 1h, 4h, or 1d timeframes
+- Use only price/volume data (no external APIs)
+
+## REFERENCE FILES (View these for context)
+
+Current Bundle Registry (what we track):
+https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/BUNDLE_REGISTRY.md
+
+Current Baby Strategies (existing code to avoid duplication):
+https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/baby_strategies
+
+Cursor AI Strategies (advanced examples):
+https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/incubator/agents/cursor_ai
+
+Strategy Inventory (avoid duplicates):
+https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/incubator/EXISTING_STRATEGIES_INVENTORY.md
+
+## WHAT WE WANT
+
+Create 1-3 NEW baby strategies that are:
+
+1. **UNIQUE** - Not basic RSI/MACD/Bollinger (we have those)
+2. **FOCUSED** - One clear edge, not 10 conditions
+3. **BACKTESTABLE** - Uses only OHLCV data
+4. **SIMPLE** - Under 200 lines of Python
+
+## SIGNAL TYPES WE NEED
+
+**Priority 1: Multi-Timeframe Confluence**
+- Strategies that align 2+ timeframes (e.g., 4h trend + 1h entry)
+- Higher timeframe filter + lower timeframe trigger
+
+**Priority 2: Volume-Confirmed Patterns**
+- Breakouts with volume surge confirmation
+- Reversals with volume divergence
+
+**Priority 3: Microstructure Edge**
+- Bid-ask imbalance proxies
+- Liquidation wick patterns
+- Funding rate regime filters
+
+**Priority 4: Cross-Asset Signals**
+- BTC leading ETH/SOL
+- DXY inverse correlation
+- SPX correlation breakdowns
+
+## STRATEGY REQUIREMENTS
+
+```python
+# Required structure:
+from dataclasses import dataclass
+from typing import List
+import pandas as pd
+import numpy as np
+
+@dataclass
+class Signal:
+    symbol: str
+    direction: str  # "BUY" or "SELL"
+    confidence: float  # 0.0-1.0
+    entry_price: float
+    take_profit: float
+    stop_loss: float
+    reason: str
+
+class YourStrategyName:
+    def __init__(self, params=None):
+        self.p = params or {}
+        # MAX 6 parameters
+    
+    def generate_signals(self, data: pd.DataFrame, symbol: str) -> List[Signal]:
+        # Returns list of Signal objects
+        pass
+```
+
+## OUTPUT FORMAT
+
+For each strategy, provide:
+
+### STRATEGY: {Name}
+
+**Concept:** 1-2 sentence description
+
+**Why Unique:** How is this different from standard indicators?
+
+**Logic:**
+- Entry condition:
+- Exit condition (TP/SL):
+- Filter (what to avoid):
+
+**Parameters:** (max 6)
+- param1: default_value (purpose)
+
+**Code:**
+```python
+[Your code here - under 200 lines]
+```
+
+**Expected Regime:** trending/ranging/volatile
+
+---
+
+## AVOID THESE (Already Exist)
+
+- Basic RSI overbought/oversold
+- MACD crossovers
+- Simple MA crossovers
+- Bollinger Band bounces without confirmation
+
+## EXAMPLES OF GOOD UNIQUE CONCEPTS
+
+✓ "ADX trend strength + volume confirmation for breakout entries"
+✓ "Multi-timeframe RSI alignment (4h oversold + 1h turning up)"
+✓ "Volatility expansion after contraction (squeeze breakout)"
+✓ "Session-based momentum (London/NY open continuation)"
+✓ "Liquidation wick + volume spike exhaustion pattern"
+
+Create your strategies now. Focus on SIGNAL QUALITY over complexity.
+```
+
+---
+
+### 📎 DIRECT FILE LINKS FOR REFERENCE
+
+| File | Purpose | GitHub Link |
+|------|---------|-------------|
+| **Bundle Registry** | See all active bundles | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/BUNDLE_REGISTRY.md |
+| **Baby Strategies** | Existing baby strategies | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/baby_strategies |
+| **Cursor AI Agents** | Advanced strategy examples | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/incubator/agents/cursor_ai |
+| **Strategy Inventory** | List of all strategies (avoid duplicates) | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/incubator/EXISTING_STRATEGIES_INVENTORY.md |
+| **Baby Bundle Guide** | Full documentation | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/BABY_BUNDLE_GUIDE.md |
+| **Bundle Database** | Live SQLite DB with trades | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/battleground/data/bundle_babies.db |
+
+---
+
+### 🎯 BUNDLE CREATION PROMPT (Advanced)
+
+```markdown
+## BUNDLE CREATION PROMPT
+
+Create a baby bundle from 2-4 strategies that share:
+- Same SYMBOL SCOPE (single vs multi vs broad)
+- Same TIMEFRAME SCOPE (single vs partial vs multi)
+- Same DIRECTION BIAS (long vs short vs both)
+
+Check BUNDLE_REGISTRY.md first to avoid duplicate classifications.
+
+**Bundle Requirements:**
+1. Each strategy must pass Tier 1 on at least 1 pair (BTC/ETH/SOL)
+2. Combined Sharpe should be >= 2.0
+3. Max drawdown per strategy <= 25%
+4. At least 12+ trades per strategy
+
+**Output Format:**
+```yaml
+Bundle Name: {Symbol}_{Timeframe}_{Direction}
+Classification:
+  Symbol Scope: {single/multi/broad}
+  Timeframe Scope: {single/partial/multi}
+  Direction Bias: {long/short/both}
+
+Strategies:
+  1. {strategy_name}
+     - Best Pair: {pair}
+     - Best Timeframe: {tf}
+     - Sharpe: {X.XX}
+     - Win Rate: {XX}%
+     - Max DD: {X}%
+
+Aggregated Metrics:
+  Avg Sharpe: {X.XX}
+  Avg Win Rate: {XX}%
+  Max Drawdown: {X}%
+```
+```
+
+---
+
+## ✅ AFTER WEB AI GENERATES STRATEGY
+
+**Human workflow:**
+
+1. **Copy the code** from web AI
+2. **Create file:** `incubator/agents/web_ai/{strategy_name}.py`
+3. **Paste and save**
+4. **Run IDE agent:** "Check this strategy for duplicates, syntax, logic"
+5. **Run backtest:** `python run_multi_pair_testing.py --strategy {name}`
+6. **Add to bundle:** If it passes, add to BUNDLE_REGISTRY.md
+
+---
+
+*Last Updated: 2026-02-27*
