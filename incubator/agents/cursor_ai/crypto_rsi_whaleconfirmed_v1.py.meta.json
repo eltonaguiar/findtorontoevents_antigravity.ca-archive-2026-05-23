@@ -1,45 +1,23 @@
 {
   "strategy_name": "crypto_rsi_whaleconfirmed_v1",
   "agent_id": "cursor_ai",
-  "agent_type": "web_ai",
+  "agent_type": "local_ai",
   "created_at": "2026-02-27T10:30:00Z",
   "status": "backtest_failed",
-  "strategy_type": "mean_reversion",
-  "unique_value": "RSI mean reversion with on-chain whale activity confirmation",
+  "strategy_type": "mean_reversion_whale_confirmation",
+  "unique_value": " combines classic RSI mean reversion with on-chain whale activity confirmation to filter false signals",
   "asset_class": "crypto",
   "timeframe": "1h",
   "expected_regime": "ranging",
   "backtest_metrics": {
-    "sharpe": null,
-    "win_rate": null,
-    "max_drawdown": null,
-    "total_trades": 0,
-    "profit_factor": null,
-    "total_return": 0.0,
-    "timestamp": "2026-02-26T23:00:00Z",
+    "sharpe": -0.46,
+    "win_rate": 0.4,
+    "max_drawdown": 0.668,
+    "total_trades": 482,
+    "profit_factor": 0.84,
+    "total_return": -0.2333,
+    "timestamp": "2026-02-27T00:00:00Z",
     "data_source": "real_crypto_db"
-  },
-  "indicators": [
-    "RSI",
-    "ATR",
-    "Whale Activity (on-chain)"
-  ],
-  "entry_conditions": [
-    "RSI < 30 (oversold)",
-    "Whale accumulation confirmed"
-  ],
-  "exit_conditions": [
-    "Take profit: 2x ATR",
-    "Stop loss: 1.5x ATR"
-  ],
-  "parameters": {
-    "rsi_period": 14,
-    "oversold": 30,
-    "overbought": 70,
-    "atr_period": 14,
-    "tp_atr_mult": 2.0,
-    "sl_atr_mult": 1.5,
-    "whale_threshold": 0.5
   },
   "validation_history": [],
   "paper_trading": {
