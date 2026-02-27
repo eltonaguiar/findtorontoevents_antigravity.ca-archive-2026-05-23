@@ -78,7 +78,7 @@ def is_strategy_claimed(strategy_name: str) -> bool:
         return False
 
 
-def claim_strategy(strategy_name: str, worker_id: str, timeout: int = DEFAULT_CLAIM_TIMEOUT) -> bool:
+def claim_strategy_with_id(strategy_name: str, worker_id: str, timeout: int = DEFAULT_CLAIM_TIMEOUT) -> bool:
     """
     Attempt to claim a strategy for exclusive testing.
     
@@ -135,7 +135,7 @@ def claim_strategy(strategy_name: str, worker_id: str, timeout: int = DEFAULT_CL
         return False
 
 
-def release_claim(strategy_name: str, worker_id: str) -> bool:
+def release_claim_with_id(strategy_name: str, worker_id: str) -> bool:
     """
     Release a claim on a strategy.
     
@@ -297,3 +297,33 @@ def wait_for_claim(strategy_name: str, worker_id: str, max_wait: int = 60) -> bo
         time.sleep(1)
     
     return False  # Timeout
+
+
+# Wrapper functions for the expected API
+def claim_strategy(strategy_name: str, timeout: int = 30) -> bool:
+    """
+    Attempt to claim a strategy for exclusive testing.
+    
+    Args:
+        strategy_name: Name of the strategy to claim
+        timeout: Seconds before claim is considered stale
+        
+    Returns:
+        True if claim successful, False if already claimed by another worker
+    """
+    worker_id = get_worker_id()
+    return claim_strategy_with_id(strategy_name, worker_id, timeout)
+
+
+def release_claim(strategy_name: str) -> bool:
+    """
+    Release a claim on a strategy.
+    
+    Args:
+        strategy_name: Name of the strategy
+        
+    Returns:
+        True if released successfully, False otherwise
+    """
+    worker_id = get_worker_id()
+    return release_claim_with_id(strategy_name, worker_id)

@@ -225,7 +225,149 @@ def run_single_backtest(
         }
 
 
+def get_all_pairs() -> List[str]:
+    """Get all available trading pairs."""
+    return ALL_PAIRS.copy()
+
+
+def get_tier1_pairs() -> List[str]:
+    """Get pairs used for Tier 1 validation."""
+    return TIER_1_PAIRS.copy()
+
+
 def check_pass_criteria(result: Dict) -> Tuple[bool, List[str]]:
+    """
+    Check if backtest result meets pass criteria.
+    
+    Args:
+        result: Backtest result dict
+        
+    Returns:
+        (passed: bool, reasons: list of failure reasons)
+    """
+    reasons = []
+    
+    if result.get('trades', 0) < PASS_CRITERIA['min_trades']:
+        reasons.append(f"Trades: {result.get('trades', 0)}/{PASS_CRITERIA['min_trades']}")
+    
+    if result.get('sharpe_ratio', 0) < PASS_CRITERIA['min_sharpe']:
+        reasons.append(f"Sharpe: {result.get('sharpe_ratio', 0):.2f}/{PASS_CRITERIA['min_sharpe']}")
+    
+    if result.get('win_rate', 0) < PASS_CRITERIA['min_win_rate']:
+        reasons.append(f"WR: {result.get('win_rate', 0):.0f}%/{PASS_CRITERIA['min_win_rate']}%")
+    
+    if result.get('max_drawdown', 0) > PASS_CRITERIA['max_drawdown']:
+        reasons.append(f"DD: {result.get('max_drawdown', 0):.1f}%/{PASS_CRITERIA['max_drawdown']}%")
+    
+    return len(reasons) == 0, reasons
+
+
+def run_tier1_backtest(
+    strategy_class,
+    pair: str,
+    direction: str = 'BOTH',
+    worker_id: str = 'worker_1'
+) -> Dict:
+    """
+    Run Tier 1 backtest for a strategy on a specific pair.
+    
+    Args:
+        strategy_class: Strategy class with generate_signals method
+        pair: Trading pair (e.g., 'BTC/USDT')
+        direction: 'LONG', 'SHORT', or 'BOTH'
+        worker_id: Worker identifier
+        
+    Returns:
+        Dict with backtest results
+    """
+    print(f"[{worker_id}] Tier 1 testing {strategy_class.__name__} on {pair}...")
+    
+    data = load_data(pair, '1h')
+    if data is None:
+        return {
+            'trades': 0, 'wins': 0, 'losses': 0, 'win_rate': 0,
+            'total_return': 0, 'sharpe_ratio': 0, 'max_drawdown': 0,
+            'direction': direction, 'error': f'No data for {pair}'
+        }
+    
+    result = run_single_backtest(strategy_class, data, pair, direction)
+    passed, reasons = check_pass_criteria(result)
+    result['passed'] = passed
+    result['fail_reasons'] = reasons
+    result['worker_id'] = worker_id
+    
+    return result
+
+
+def run_full_backtest(
+    strategy_class,
+    pairs: List[str] = None,
+    worker_id: str = 'worker_1'
+) -> Dict:
+    """
+    Run full backtest on all pairs to classify strategy type.
+    
+    Args:
+        strategy_class: Strategy class
+        pairs: List of pairs to test (default: all pairs)
+        worker_id: Worker identifier
+        
+    Returns:
+        Dict with results and classification
+    """
+    if pairs is None:
+        pairs = ALL_PAIRS
+    
+    print(f"[{worker_id}] Full backtest: Testing {strategy_class.__name__} on {len(pairs)} pairs...")
+    
+    pair_results = {}
+    passed_pairs = []
+    best_result = None
+    
+    for pair in pairs:
+        data = load_data(pair, '1h')
+        if data is None:
+            pair_results[pair] = {'error': 'No data'}
+            continue
+        
+        # Test all directions and pick best
+        best_dir = None
+        for direction in ['LONG', 'SHORT', 'BOTH']:
+            result = run_single_backtest(strategy_class, data, pair, direction)
+            if result['trades'] > 0:
+                passed, reasons = check_pass_criteria(result)
+                result['passed'] = passed
+                result['fail_reasons'] = reasons
+                
+                if best_dir is None or result['sharpe_ratio'] > best_dir['sharpe_ratio']:
+                    best_dir = result
+        
+        if best_dir and best_dir['trades'] > 0:
+            pair_results[pair] = best_dir
+            if best_dir.get('passed'):
+                passed_pairs.append(pair)
+                if best_result is None or best_dir['sharpe_ratio'] > best_result['sharpe_ratio']:
+                    best_result = best_dir
+                    best_result['pair'] = pair
+    
+    # Classify strategy
+    if not passed_pairs:
+        classification = 'FAILED'
+    elif any(p in passed_pairs for p in TIER_1_PAIRS):
+        classification = 'BROAD'
+    else:
+        classification = 'ASSET_SPECIFIC'
+    
+    return {
+        'pair_results': pair_results,
+        'best_result': best_result,
+        'passed': len(passed_pairs) > 0,
+        'passed_pairs': passed_pairs,
+        'pairs_passed': len(passed_pairs),
+        'total_pairs_tested': len(ALL_PAIRS),
+        'classification': classification,
+        'worker_id': worker_id
+    }
     """
     Check if backtest result meets pass criteria.
     
