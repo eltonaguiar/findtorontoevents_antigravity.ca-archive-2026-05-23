@@ -396,7 +396,7 @@ Set bundle minimum backtest WR to 65% for production candidacy.
 
 ## 🔗 Quick Links
 
-- [Bundle Registry](BUNDLE_REGISTRY.md) - All active bundles
+- [Bundle Registry](BABY_BUNDLE_REGISTRY.md) - All active bundles
 - [Baby Bundle Guide](BABY_BUNDLE_GUIDE.md) - System documentation
 - [Web AI Guide](BABY_STRAT_WEB_AI_GUIDE.md) - For web-only AIs
 - [Strategy Inventory](incubator/EXISTING_STRATEGIES_INVENTORY.md) - Avoid duplicates

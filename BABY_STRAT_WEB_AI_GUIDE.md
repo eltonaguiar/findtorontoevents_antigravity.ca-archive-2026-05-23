@@ -487,7 +487,7 @@ We are building a portfolio of "baby strategies" - small, focused algorithms tha
 ## REFERENCE FILES (View these for context)
 
 Current Bundle Registry (what we track):
-https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/BUNDLE_REGISTRY.md
+https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/BABY_BUNDLE_REGISTRY.md
 
 Current Baby Strategies (existing code to avoid duplication):
 https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/baby_strategies
@@ -607,7 +607,7 @@ Create your strategies now. Focus on SIGNAL QUALITY over complexity.
 
 | File | Purpose | GitHub Link |
 |------|---------|-------------|
-| **Bundle Registry** | See all active bundles | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/BUNDLE_REGISTRY.md |
+| **Bundle Registry** | See all active bundles | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/BABY_BUNDLE_REGISTRY.md |
 | **Baby Strategies** | Existing baby strategies | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/baby_strategies |
 | **Cursor AI Agents** | Advanced strategy examples | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/incubator/agents/cursor_ai |
 | **Strategy Inventory** | List of all strategies (avoid duplicates) | https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/incubator/EXISTING_STRATEGIES_INVENTORY.md |
@@ -626,7 +626,7 @@ Create a baby bundle from 2-4 strategies that share:
 - Same TIMEFRAME SCOPE (single vs partial vs multi)
 - Same DIRECTION BIAS (long vs short vs both)
 
-Check BUNDLE_REGISTRY.md first to avoid duplicate classifications.
+Check BABY_BUNDLE_REGISTRY.md first to avoid duplicate classifications.
 
 **Bundle Requirements:**
 1. Each strategy must pass Tier 1 on at least 1 pair (BTC/ETH/SOL)
@@ -668,7 +668,7 @@ Aggregated Metrics:
 3. **Paste and save**
 4. **Run IDE agent:** "Check this strategy for duplicates, syntax, logic"
 5. **Run backtest:** `python run_multi_pair_testing.py --strategy {name}`
-6. **Add to bundle:** If it passes, add to BUNDLE_REGISTRY.md
+6. **Add to bundle:** If it passes, add to BABY_BUNDLE_REGISTRY.md
 
 ---
 
@@ -679,7 +679,7 @@ Aggregated Metrics:
 
 ## 🔗 Quick Links
 
-- [Bundle Registry](BUNDLE_REGISTRY.md) - All active bundles
+- [Bundle Registry](BABY_BUNDLE_REGISTRY.md) - All active bundles
 - [Ideas & Feedback](BABY_IDEAS.md) - Community contributions
 - [Baby Bundle Guide](BABY_BUNDLE_GUIDE.md) - System documentation
 - [Strategy Inventory](incubator/EXISTING_STRATEGIES_INVENTORY.md) - Avoid duplicates

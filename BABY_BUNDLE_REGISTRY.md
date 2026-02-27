@@ -10,7 +10,7 @@
 
 > **For AIs reviewing this system:**
 > 
-> This file (`BUNDLE_REGISTRY.md`) is the **CANONICAL BUNDLE REGISTRY** - the single source of truth for all active bundles.
+> This file (`BABY_BUNDLE_REGISTRY.md`) is the **CANONICAL BUNDLE REGISTRY** - the single source of truth for all active bundles.
 > 
 > The **GUIDE** is in `BABY_BUNDLE_GUIDE.md` - that's where system documentation lives.
 > 
@@ -20,7 +20,7 @@
 > 3. NEVER duplicate full bundle details in both files
 > 
 > **Web Access URLs:**
-> - This Registry: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/BUNDLE_REGISTRY.md
+> - This Registry: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/BABY_BUNDLE_REGISTRY.md
 > - Guide: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/BABY_BUNDLE_GUIDE.md
 > - Baby Strategies: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/baby_strategies
 > - Cursor AI Strategies: https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/incubator/agents/cursor_ai
