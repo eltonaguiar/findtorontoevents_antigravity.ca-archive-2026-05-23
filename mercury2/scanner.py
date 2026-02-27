@@ -181,8 +181,8 @@ def run_scan():
         row = df.iloc[-1]
         # Prepare features for ensemble
         X = row[FEATURE_COLS].to_frame().T
-        # Fill any NaN
-        X = X.fillna(0)
+        # row comes from a mixed-type Series, so coerce feature frame to numeric.
+        X = X.apply(pd.to_numeric, errors="coerce").fillna(0.0)
 
         prob = float(ensemble_predict(models, X)[0])
 

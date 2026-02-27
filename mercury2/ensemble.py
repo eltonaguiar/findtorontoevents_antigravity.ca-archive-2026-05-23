@@ -49,6 +49,13 @@ def load_ensemble(prefix: str = "ensemble") -> dict | None:
 
 def ensemble_predict(models: dict, X: pd.DataFrame) -> np.ndarray:
     """Average probability from all 3 learners. Returns array of probabilities."""
+    # Runtime scanner input can come from a mixed-type Series row (dtype=object).
+    # Coerce all features to numeric so XGBoost never receives object dtypes.
+    X = X.copy()
+    for col in X.columns:
+        X[col] = pd.to_numeric(X[col], errors="coerce")
+    X = X.fillna(0.0)
+
     probs = []
     for name, model in models.items():
         p = model.predict_proba(X)[:, 1]
