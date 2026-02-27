@@ -294,6 +294,9 @@ def _build_strategy_entry(
         "max_drawdown": _norm_pct(fwd.get("max_drawdown")),
         "total_trades": int(fwd.get("total_trades") or 0),
     }
+    entry["forward_live_pick_count"] = int(meta.get("forward_live_pick_count") or 0)
+    if isinstance(meta.get("forward_live_picks"), list):
+        entry["forward_live_picks"] = meta.get("forward_live_picks")
     explicit_forward_daily = _normalize_daily_pnl_list(meta.get("forward_daily_pnl"))
     if explicit_forward_daily:
         entry["forward_daily_pnl"] = explicit_forward_daily
@@ -408,6 +411,8 @@ def generate_dashboard() -> Dict[str, Any]:
         "passed_backtest": sum(1 for s in strategies if s["status"] in {"backtest_passed", "paper_trading", "graduated", "live"}),
         "failed_backtest": sum(1 for s in strategies if s["status"] in {"backtest_failed", "insufficient_data", "backtest_error"}),
         "in_paper_trading": sum(1 for s in strategies if s["status"] == "paper_trading"),
+        "forward_live_pick_strategies": sum(1 for s in strategies if int(s.get("forward_live_pick_count") or 0) > 0),
+        "forward_live_picks_total": sum(int(s.get("forward_live_pick_count") or 0) for s in strategies),
         "graduated": sum(1 for s in strategies if s["status"] in {"graduated", "live"}),
         "verification_summary": {
             "real_data_verified": real_verified,
