@@ -246,26 +246,6 @@ if __name__ == "__main__":
 - [ ] Position sizing is reasonable
 - [ ] Won't blow up account on bad streak
 
-## ✅ Testing Requirements (CRITICAL)
-
-Your strategy MUST pass the **TIERED TESTING SYSTEM**:
-
-### Tier 1: Multi-Pair Validation
-- Tested on: BTC/USDT, ETH/USDT, SOL/USDT
-- Timeframe: 1h
-- Must pass on at least 1 pair with:
-  - Sharpe Ratio ≥ 1.0
-  - Win Rate ≥ 45%
-  - Max Drawdown ≤ 25%
-  - Minimum 12 trades
-
-### Tier 2: Multi-Timeframe Validation
-- Only if Tier 1 passed
-- Tested on: 1h, 4h, 1d
-- Must pass criteria on ALL timeframes to be "fully robust"
-
-**Design your strategy to work across MULTIPLE assets and timeframes!**
-
 ## ✅ Backtestable
 - [ ] Uses only OHLCV data
 - [ ] No future peeking
