@@ -38,6 +38,7 @@ let ACTIVE_STATUS_FILTERS = new Set(["all"]);
 let CALENDAR_STRATEGY = "all";
 let FW_SORT_COL = "trades";
 let FW_SORT_ASC = false;
+let FW_FILTER = "all"; // "all" or "active" (has FW WR > 0)
 
 function toNum(v) {
   if (v === null || v === undefined) return null;
@@ -191,7 +192,14 @@ function isStatusMatch(s) {
 }
 
 function filteredStrategies() {
-  return BABY_STRATS.filter((s) => isDataBasisMatch(s) && isStatusMatch(s));
+  return BABY_STRATS.filter((s) => {
+    if (!isDataBasisMatch(s) || !isStatusMatch(s)) return false;
+    if (FW_FILTER === "active" && METRIC_MODE === "forward") {
+      const wr = s.forward.winRate;
+      if (wr === null || wr === undefined || wr <= 0) return false;
+    }
+    return true;
+  });
 }
 function setModeButtons() {
   document.getElementById("mode-forward").classList.toggle("active", METRIC_MODE === "forward");
@@ -200,6 +208,8 @@ function setModeButtons() {
   document.getElementById("cal-mode-backtest").classList.toggle("active", CALENDAR_MODE === "backtest");
   document.getElementById("basis-real").classList.toggle("active", DATA_BASIS === "real_only");
   document.getElementById("basis-all").classList.toggle("active", DATA_BASIS === "all");
+  document.getElementById("fw-filter-all").classList.toggle("active", FW_FILTER === "all");
+  document.getElementById("fw-filter-active").classList.toggle("active", FW_FILTER === "active");
 }
 
 function renderStatusFilters() {
@@ -330,7 +340,7 @@ function renderBabyStrats() {
 </div>
 ${forwardMissing ? '<div class="trades-count" style="text-align:left;color:#9aa0d1;margin-top:8px"><strong>No forward data yet.</strong> This strategy is in backtest stage. Switch to Backtest mode to see historical results.</div>' : ""}
 ${s.failureReason ? `<div class="trades-count" style="text-align:left;margin-top:8px;color:#999">${s.failureReason}</div>` : ""}
-${(s.forwardTrades.length > 0 || s.forwardLivePicks.length > 0) ? `<div class="audit-bar"><span class="realized-label">Realized: <strong class="metric-value ${s.forwardTrades.reduce((a, t) => a + (Number(t.pnl_pct) || 0), 0) >= 0 ? "positive" : "negative"}">${fmtPct(s.forwardTrades.reduce((a, t) => a + (Number(t.pnl_pct) || 0), 0), 2, true)}</strong></span>${s.forwardLivePicks.length > 0 ? `<span class="unrealized-label">Open: <strong>${s.forwardLivePicks.length}</strong></span>` : ""}<button class="audit-btn" onclick="event.stopPropagation();showTradeAudit('${s.name}')">Audit Trades</button></div>` : ""}
+${(s.forwardTrades.length > 0 || s.forwardLivePicks.length > 0 || (s.forward.trades > 0 && !forwardMissing)) ? `<div class="audit-bar"><span class="realized-label">Realized: <strong class="metric-value ${s.forwardTrades.reduce((a, t) => a + (Number(t.pnl_pct) || 0), 0) >= 0 ? "positive" : "negative"}">${s.forwardTrades.length > 0 ? fmtPct(s.forwardTrades.reduce((a, t) => a + (Number(t.pnl_pct) || 0), 0), 2, true) : (s.forwardPnlPct !== null ? fmtPct(s.forwardPnlPct, 2, true) : "pending")}</strong></span>${s.forwardLivePicks.length > 0 ? `<span class="unrealized-label">Open: <strong>${s.forwardLivePicks.length}</strong></span>` : ""}<button class="audit-btn" onclick="event.stopPropagation();showTradeAudit('${s.name}')">Audit Trades</button></div>` : ""}
 </div>`;
   }).join("");
 }
@@ -747,8 +757,20 @@ function showTradeAudit(stratName) {
     html += `</tbody></table>`;
   }
 
-  if (!trades.length && !livePicks.length) {
-    html += `<div style="color:#666;text-align:center;padding:30px">No trade data available yet. Waiting for forward evaluation to generate trades.</div>`;
+  if (!trades.length && !livePicks.length && s.forward.trades > 0) {
+    html += `<h4 class="audit-section-title">Forward Summary (individual trade records pending)</h4>
+<table class="audit-table">
+<thead><tr><th>Metric</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Total Trades</td><td>${s.forward.trades}</td></tr>
+<tr><td>Win Rate</td><td>${fmtPct(s.forward.winRate)}</td></tr>
+<tr><td>Sharpe</td><td>${fmtNum(s.forward.sharpe)}</td></tr>
+<tr><td>Max Drawdown</td><td>${fmtPct(s.forward.maxDrawdown)}</td></tr>
+<tr><td>P/L %</td><td class="metric-value ${(s.forwardPnlPct || 0) >= 0 ? 'positive' : 'negative'}">${s.forwardPnlPct !== null ? fmtPct(s.forwardPnlPct, 2, true) : 'n/a'}</td></tr>
+</tbody></table>
+<div style="color:#666;text-align:center;padding:10px;font-size:.7rem">Individual trade records (entry/exit times, TP/SL) will populate on next forward evaluation run.</div>`;
+  } else if (!trades.length && !livePicks.length) {
+    html += `<div style="color:#666;text-align:center;padding:30px">No trade data available yet.</div>`;
   }
 
   html += `</div></div>`;
@@ -807,6 +829,8 @@ function bindEvents() {
   document.getElementById("basis-all").addEventListener("click", () => { DATA_BASIS = "all"; CALENDAR_STRATEGY = "all"; renderAll(); });
   document.getElementById("cal-mode-forward").addEventListener("click", () => { CALENDAR_MODE = "forward"; renderAll(); });
   document.getElementById("cal-mode-backtest").addEventListener("click", () => { CALENDAR_MODE = "backtest"; renderAll(); });
+  document.getElementById("fw-filter-all").addEventListener("click", () => { FW_FILTER = "all"; renderAll(); });
+  document.getElementById("fw-filter-active").addEventListener("click", () => { FW_FILTER = "active"; renderAll(); });
 
   document.getElementById("status-filters").addEventListener("click", (ev) => {
     const btn = ev.target.closest("[data-status]");
