@@ -794,10 +794,56 @@ function closeTradeAudit(ev) {
   modal.innerHTML = "";
 }
 
+function renderBundles() {
+  const container = document.getElementById("bundles-grid");
+  if (!container) return;
+  
+  const sections = DASHBOARD_DATA?.sections || [];
+  const bundleSection = sections.find(s => s.section === "BUNDLE_BABIES_TOP");
+  
+  if (!bundleSection || !bundleSection.bundles || bundleSection.bundles.length === 0) {
+    container.innerHTML = '<div class="no-strats">No bundles available yet.</div>';
+    return;
+  }
+  
+  const bundles = bundleSection.bundles;
+  
+  container.innerHTML = bundles.map(b => {
+    const classification = b.classification || {};
+    const backtest = b.backtest || {};
+    const forward = b.forward || {};
+    const strategies = b.strategies || [];
+    
+    return `
+    <div class="baby-strat-card status-${forward.status || 'paper'}">
+      <div class="strat-header">
+        <div class="strat-name">${b.name || 'Unnamed Bundle'}</div>
+        <span class="badge badge-${forward.status === 'graduated' ? 'graduated' : 'paper'}">${forward.status || 'paper'}</span>
+      </div>
+      <div class="strat-meta">
+        <span>${classification.symbol_scope || 'N/A'} | ${classification.timeframe_scope || 'N/A'} | ${classification.direction_bias || 'N/A'}</span>
+        <span>${strategies.length} strategies</span>
+      </div>
+      <div class="backtest-preview">
+        <div class="metric"><label>Sharpe</label><value>${(backtest.sharpe || 0).toFixed(2)}</value></div>
+        <div class="metric"><label>Win Rate</label><value>${(backtest.win_rate || 0).toFixed(1)}%</value></div>
+        <div class="metric"><label>Max DD</label><value>${(backtest.max_dd || 0).toFixed(1)}%</value></div>
+        <div class="metric"><label>Trades</label><value>${forward.trades || 0}</value></div>
+      </div>
+      <div class="audit-bar">
+        <span class="realized-label">Realized PnL:</span>
+        <span class="metric-value ${(forward.realized_pnl || 0) >= 0 ? 'positive' : 'negative'}">${(forward.realized_pnl || 0).toFixed(2)}%</span>
+      </div>
+    </div>
+    `;
+  }).join('');
+}
+
 function renderAll() {
   setModeButtons();
   renderStatusFilters();
   renderVerificationSummary();
+  renderBundles();
   renderForwardLeaders();
   renderBabyStrats();
   renderGraduatedStrats();
