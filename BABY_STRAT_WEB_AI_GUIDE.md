@@ -271,7 +271,23 @@ IDE agent will:
 - Verify against inventory
 - Create proper test
 
-### Step 5: Submit to Validation
+### Step 5: Multi-Pair Testing (NEW)
+
+All strategies are tested on **BTC, ETH, and SOL**:
+
+```bash
+# Multi-pair validation
+python run_multi_pair_testing.py \
+  --strategy your_strategy \
+  --pairs BTC,ETH,SOL
+```
+
+**Requirements:**
+- Must pass on at least 1 pair (Sharpe≥1.0, WR≥45%, DD≤25%)
+- Best pair/direction is tracked
+- Strategies failing all pairs are eliminated
+
+### Step 6: Submit to Validation
 ```bash
 python -m incubator.validation.run_pipeline \
   --agent web_ai \

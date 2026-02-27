@@ -367,12 +367,30 @@ Your strategy will PASS validation if:
 - ✅ Max drawdown ≤ 20%
 - ✅ DSR probability ≥ 75% (not overfit)
 - ✅ Uniqueness score < 90% similar to existing
+- ✅ **Multi-pair verified** (passes on at least 1 of: BTC, ETH, SOL)
+
+### Multi-Pair Testing Requirements
+
+All strategies must be tested on **BTC, ETH, and SOL** to verify robustness:
+
+| Pair | Test Direction | Criteria |
+|------|----------------|----------|
+| BTC | LONG / SHORT / BOTH | Sharpe ≥1.0, WR ≥45%, DD ≤25% |
+| ETH | LONG / SHORT / BOTH | Sharpe ≥1.0, WR ≥45%, DD ≤25% |
+| SOL | LONG / SHORT / BOTH | Sharpe ≥1.0, WR ≥45%, DD ≤25% |
+
+**Multi-Pair Verification Status:**
+- 🟢 **VERIFIED** - Strategy passes on at least one pair
+- 🔴 **FAILED** - Strategy fails on all pairs (will be eliminated)
+
+Strategies that fail multi-pair testing on BTC, ETH, and SOL are **eliminated** from the incubator.
 
 Your strategy will FAIL if:
 - ❌ Any of the above thresholds not met
 - ❌ Code has errors
 - ❌ Too similar to existing strategy
 - ❌ No risk management
+- ❌ **Fails multi-pair testing** (no passing config on BTC/ETH/SOL)
 
 ---
 

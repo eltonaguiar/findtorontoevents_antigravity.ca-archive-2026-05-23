@@ -22,9 +22,16 @@ YOU (AI Agent) creates strategy
 ┌─────────────────────────────────────┐
 │  STAGE 1: Backtest Validation       │
 │  Auto-run: Sharpe, WR, DSR checks   │
+│  Multi-Pair: BTC, ETH, SOL testing  │
 │  Output: Validation report (JSON)   │
 │  Visibility: You + validation logs  │
 └─────────────────────────────────────┘
+
+**Multi-Pair Testing (NEW):**
+- All strategies tested on BTC, ETH, and SOL
+- Must pass on at least 1 pair (Sharpe≥1.0, WR≥45%, DD≤25%)
+- Strategies failing all pairs are eliminated
+- Best pair/direction tracked for optimization
             │
             ▼
 ┌─────────────────────────────────────┐
@@ -617,3 +624,12 @@ Day 60+: If performing → ✅ Badge changes to PROVEN
    📊 Backtest: 54% WR → Paper: 58% WR ✅
    🔗 View: https://elton.../battleground/
 ```
+
+---
+
+## 📚 Related Documentation
+
+- **[EXISTING_STRATEGIES_INVENTORY.md](EXISTING_STRATEGIES_INVENTORY.md)** - Complete catalog of all strategies including baby strategies
+- **[BABY_STRAT_GUIDE.MD](BABY_STRAT_GUIDE.MD)** - How to create baby strategies
+- **[BABY_STRAT_WEB_AI_GUIDE.md](BABY_STRAT_WEB_AI_GUIDE.md)** - Web AI creation guide
+- **[BABY_STRAT_AI_PROMPT.md](BABY_STRAT_AI_PROMPT.md)** - AI prompt for strategy creation

@@ -163,6 +163,19 @@ Legend: ✅ Beats backtest | ⚠️ Close to backtest | ❌ Worse than backtest
 - 🟠 `MARGINAL` - Forward test underperforming backtest
 - ❌ `DEGRADED` - Forward test significantly worse (circuit breaker)
 
+**Multi-Pair Verification Badges:**
+- 🔵 `MULTI` - Strategy verified on BTC, ETH, or SOL (multi-pair tested)
+- ⚪ `SINGLE` - Single pair only (not multi-pair verified)
+
+**Multi-Pair Criteria:**
+| Pair | Directions | Min Sharpe | Min WR | Max DD |
+|------|------------|------------|--------|--------|
+| BTC | LONG/SHORT/BOTH | 1.0 | 45% | 25% |
+| ETH | LONG/SHORT/BOTH | 1.0 | 45% | 25% |
+| SOL | LONG/SHORT/BOTH | 1.0 | 45% | 25% |
+
+*Strategy must pass on at least 1 pair to be multi-pair verified*
+
 ---
 
 ## 📈 Data Structure
@@ -312,5 +325,12 @@ GET https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.
 - [ ] Add auto-refresh (every 60 seconds)
 
 ---
+
+## 📚 Related Documentation
+
+- **[EXISTING_STRATEGIES_INVENTORY.md](EXISTING_STRATEGIES_INVENTORY.md)** - Complete catalog of all strategies including baby strategies
+- **[BABY_STRAT_GUIDE.MD](BABY_STRAT_GUIDE.MD)** - How to create baby strategies
+- **[BABY_STRAT_DEPLOYMENT_ROADMAP.md](BABY_STRAT_DEPLOYMENT_ROADMAP.md)** - Strategy deployment journey
+- **[BABY_STRAT_WEB_AI_GUIDE.md](BABY_STRAT_WEB_AI_GUIDE.md)** - Web AI creation guide
 
 **Result:** One unified dashboard showing all systems + Baby Strats in incubation + Graduated strats with clear backtest vs forward performance comparison.
