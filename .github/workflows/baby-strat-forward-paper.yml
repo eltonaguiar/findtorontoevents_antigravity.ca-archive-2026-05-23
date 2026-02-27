@@ -96,15 +96,22 @@ jobs:
         run: cat .github/workflows/.baby_forward_metrics.env >> $GITHUB_ENV
 
       - name: Auto-commit changed forward artifacts
-        uses: stefanzweifel/git-auto-commit-action@v5
-        with:
-          commit_message: "chore: refresh real forward baby picks"
-          file_pattern: |
-            battleground/data/baby_strats_dashboard.json
-            incubator/config/baby_strats_dashboard.json
-            incubator/agents/**/*.py.meta.json
-            incubator/backtest_results/forward_matches_*.json
-          skip_dirty_check: false
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add \
+            battleground/data/baby_strats_dashboard.json \
+            incubator/config/baby_strats_dashboard.json \
+            incubator/agents/**/*.py.meta.json \
+            incubator/backtest_results/forward_matches_*.json || true
+          git diff --cached --quiet && echo "No changes to commit" && exit 0
+          git commit -m "chore: refresh real forward baby picks"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin main && break
+            echo "Push attempt $i failed, retrying in ${i}0s..."
+            sleep ${i}0
+            git rebase --abort 2>/dev/null || true
+          done
 
       - name: Workflow summary
         run: |
