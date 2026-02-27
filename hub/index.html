@@ -108,6 +108,9 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 .tooltip-wrap .tip{display:none;position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);background:#1a1a2e;border:1px solid #3b82f6;border-radius:8px;padding:10px 14px;min-width:220px;z-index:999;font-size:.72rem;color:#ccc;line-height:1.5;white-space:normal;box-shadow:0 4px 20px rgba(0,0,0,.5);pointer-events:none}
 .tooltip-wrap .tip::after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);border:6px solid transparent;border-top-color:#3b82f6}
 .tooltip-wrap:hover .tip{display:block}
+/* Prevent right-edge clipping on top-bar metric cards with long tooltips */
+#portfolioPnlCard .tip,#apiHealthCard .tip{left:auto;right:0;transform:none}
+#portfolioPnlCard .tip::after,#apiHealthCard .tip::after{left:auto;right:18px;transform:none}
 .tip .tip-title{color:#fff;font-weight:700;font-size:.75rem;margin-bottom:4px;border-bottom:1px solid #333;padding-bottom:3px}
 .tip .tip-row{display:flex;justify-content:space-between;gap:12px;padding:1px 0}
 .tip .tip-label{color:#888}
@@ -576,7 +579,8 @@ function isWin(p){
 
 function isClosed(p){
   const s=(p.status||'').toUpperCase();
-  return s.includes('WIN')||s.includes('LOSS')||s.includes('CLOSED')||s.includes('STOPPED')||p.exit_price!==undefined||p.exit_reason!==undefined||getCloseDateRaw(p)!==null;
+  return s.includes('WIN')||s.includes('LOSS')||s.includes('CLOSED')||s.includes('STOPPED')||
+    (p.exit_price!=null)||(p.exit_reason!=null)||getCloseDateRaw(p)!==null;
 }
 
 async function fetchJSON(url){
