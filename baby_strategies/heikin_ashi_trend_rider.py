@@ -95,14 +95,16 @@ class HeikinAshiTrendRiderStrategy:
         return signals
 
     def _heikin_ashi(self, data: pd.DataFrame) -> pd.DataFrame:
-        ha = pd.DataFrame(index=data.index)
-        ha['close'] = (data['open'] + data['high'] + data['low'] + data['close']) / 4
-        ha['open'] = 0.0
-        ha['open'].iloc[0] = (data['open'].iloc[0] + data['close'].iloc[0]) / 2
-        for i in range(1, len(data)):
-            ha['open'].iloc[i] = (ha['open'].iloc[i-1] + ha['close'].iloc[i-1]) / 2
-        ha['high'] = pd.concat([data['high'], ha['open'], ha['close']], axis=1).max(axis=1)
-        ha['low'] = pd.concat([data['low'], ha['open'], ha['close']], axis=1).min(axis=1)
+        ha_close = (data['open'].values + data['high'].values + data['low'].values + data['close'].values) / 4
+        ha_open = np.empty_like(ha_close)
+        ha_open[0] = (data['open'].values[0] + data['close'].values[0]) / 2
+        for i in range(1, len(ha_close)):
+            ha_open[i] = (ha_open[i-1] + ha_close[i-1]) / 2
+        ha = pd.DataFrame({
+            'open': ha_open, 'close': ha_close,
+            'high': np.maximum(np.maximum(data['high'].values, ha_open), ha_close),
+            'low': np.minimum(np.minimum(data['low'].values, ha_open), ha_close),
+        }, index=data.index)
         return ha
 
     def _adx(self, data: pd.DataFrame, period: int) -> pd.Series:

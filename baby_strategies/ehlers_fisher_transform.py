@@ -108,25 +108,25 @@ class EhlersFisherTransformStrategy:
         highest = hl2.rolling(period).max()
         lowest = hl2.rolling(period).min()
 
-        # Normalize to -1..1
-        value = pd.Series(0.0, index=high.index)
         raw = 2 * ((hl2 - lowest) / (highest - lowest + 1e-10)) - 1
-        raw = raw.clip(-0.999, 0.999)
+        raw_vals = np.clip(raw.values, -0.999, 0.999)
+        raw_vals = np.nan_to_num(raw_vals, nan=0.0)
 
-        # Smooth
+        # Smooth with EMA-like recursion (vectorized via loop on numpy)
+        value = np.zeros(len(raw_vals))
         for i in range(1, len(value)):
-            if not np.isnan(raw.iloc[i]):
-                value.iloc[i] = 0.5 * raw.iloc[i] + 0.5 * value.iloc[i-1]
+            value[i] = 0.5 * raw_vals[i] + 0.5 * value[i-1]
 
-        # Fisher transform: 0.5 * ln((1+x)/(1-x))
-        fisher = pd.Series(0.0, index=high.index)
+        # Fisher transform
+        value = np.clip(value, -0.999, 0.999)
+        fisher_raw = 0.5 * np.log((1 + value) / (1 - value))
+        fisher = np.zeros(len(fisher_raw))
         for i in range(1, len(fisher)):
-            v = value.iloc[i]
-            v = max(min(v, 0.999), -0.999)
-            fisher.iloc[i] = 0.5 * np.log((1 + v) / (1 - v)) + 0.5 * fisher.iloc[i-1]
+            fisher[i] = fisher_raw[i] + 0.5 * fisher[i-1]
 
-        fisher_signal = fisher.shift(1)
-        return fisher, fisher_signal
+        fisher_s = pd.Series(fisher, index=high.index)
+        fisher_signal = fisher_s.shift(1)
+        return fisher_s, fisher_signal
 
     def _rsi(self, prices: pd.Series, period: int) -> pd.Series:
         delta = prices.diff()
