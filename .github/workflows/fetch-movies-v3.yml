@@ -53,11 +53,16 @@ jobs:
 
       - name: Trigger TMDB fetch via MOVIESHOWS3
         env:
-          SYNC_KEY: ${{ secrets.MS2_SYNC_KEY }}
+          SYNC_KEY: ${{ secrets.MS2_SYNC_KEY || secrets.EJAGUIAR1_TVMOVIESTRAILERS }}
         run: |
           TYPE="${{ github.event.inputs.type || 'both' }}"
           PAGES="${{ github.event.inputs.pages || '3' }}"
           MODE="${{ github.event.inputs.mode || 'trending' }}"
+
+          if [ -z "${SYNC_KEY}" ]; then
+            echo "::warning::SYNC key not configured (MS2_SYNC_KEY / EJAGUIAR1_TVMOVIESTRAILERS). Skipping remote fetch trigger."
+            exit 0
+          fi
 
           echo "Fetching: type=$TYPE pages=$PAGES mode=$MODE"
 
