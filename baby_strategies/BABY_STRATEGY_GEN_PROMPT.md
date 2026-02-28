@@ -185,7 +185,7 @@ TASK:
 CONSTRAINTS:
 - NO strategies that only work in bull markets (must handle bear + sideways)
 - NO strategies requiring external APIs at signal time (OHLCV only)
-- NO parameter overfitting (max 3 tunable parameters per strategy)
+- NO parameter overfitting (max 3 tunable parameters per strategy — NOT 7, NOT 5, exactly 3 or fewer)
 - Prefer strategies with 100+ backtested trades over 5 years
 - MUST include max hold period (10-20 day exit if no TP/SL hit)
 - TP/SL must be ATR-based, not fixed percentages
@@ -193,11 +193,32 @@ CONSTRAINTS:
 - Code must be COMPLETE and RUNNABLE — not pseudocode or skeleton
 - Use only standard libraries + pandas + numpy (no ta-lib, no backtrader, no custom packages)
 
+ABSOLUTELY FORBIDDEN — INSTANT REJECTION:
+- DO NOT hardcode fake backtest results. No "simulated_results = {win_rate: 0.62, sharpe: 0.89}".
+  If you haven't run a real backtest, say "NEEDS BACKTEST" — do NOT invent numbers.
+- DO NOT re-skin existing strategies. We already have Connors RSI-2, VWAP Mean Reversion,
+  MACD Divergence, Bollinger Mean Reversion, and RSI Extreme Reversal. Your strategy must use
+  a DIFFERENT primary signal — not RSI, not Bollinger, not MACD, not VWAP z-score.
+- DO NOT copy our existing survivors and rename them. We need NEW edges, not duplicates.
+- DO NOT use deprecated pandas methods (e.g., df.append() was removed in pandas 2.0).
+- DO NOT submit code with typos or bugs. Test your code mentally — if self.max_hold_hold_days
+  has a double "hold", you failed. We WILL run your code and it MUST not crash.
+- DO NOT use more than 3 tunable parameters. If your __init__ has 7 arguments, you failed.
+  ATR period (14) and max_hold_days (15) are FIXED — they don't count as tunable but must
+  not be changed. Your 3 parameters are for your strategy's unique logic only.
+
+WHY THIS MATTERS:
+We just purged 32 strategies and $1,500+ in losses from fake/unvalidated signals.
+Mercury 2 showed +7.12% unrealized while hiding -30.49% realized losses.
+Hardcoded fake results are HOW systems lie to themselves. We will ONLY trust
+numbers that come from survivor_backtest.py running on real yfinance data.
+
 OUTPUT FORMAT:
 1. Strategy research summary (200 words max)
 2. Complete Python file (ready to save as baby_strategies/your_strategy_name.py)
 3. Bundle proposal with correlation analysis
-4. Quick backtest validation snippet
+4. Quick backtest validation snippet — this MUST actually run and print REAL signal counts,
+   not hardcoded numbers. The snippet downloads real data and runs your generate_signals().
 ```
 
 ---
