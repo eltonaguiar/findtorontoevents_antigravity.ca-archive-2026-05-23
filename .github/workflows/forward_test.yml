@@ -1,0 +1,92 @@
+name: Forward Test - Strategy Validation
+
+on:
+  schedule:
+    # Run every 4 hours during market hours
+    - cron: '0 0,4,8,12,16,20 * * *'
+  workflow_dispatch:
+    inputs:
+      strategy:
+        description: 'Strategy to test (or "all")'
+        required: true
+        default: 'all'
+      symbols:
+        description: 'Number of symbols to test'
+        required: true
+        default: '24'
+
+jobs:
+  forward-test:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+      
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+        
+    - name: Install dependencies
+      run: |
+        pip install -r requirements.txt
+        pip install yfinance pandas numpy scipy
+        
+    - name: Run forward tests
+      env:
+        STRATEGY: ${{ github.event.inputs.strategy || 'all' }}
+        SYMBOLS: ${{ github.event.inputs.symbols || '24' }}
+      run: |
+        python -m alpha_engine.survivor_backtest \
+          --strategy $STRATEGY \
+          --symbols $SYMBOLS \
+          --mode forward \
+          --output results/forward_test_$(date +%Y%m%d_%H%M%S).json
+          
+    - name: Upload results
+      uses: actions/upload-artifact@v4
+      with:
+        name: forward-test-results
+        path: results/forward_test_*.json
+        
+    - name: Check circuit breakers
+      run: |
+        python -c "
+        import json
+        import sys
+        
+        with open('results/forward_test_*.json') as f:
+            results = json.load(f)
+        
+        # Check fail conditions
+        failed = []
+        for strategy, data in results.items():
+            if data.get('win_rate', 0) < 0.45:
+                failed.append(f'{strategy}: WR {data[\"win_rate\"]:.1%} < 45%')
+            if data.get('profit_factor', 999) < 1.0:
+                failed.append(f'{strategy}: PF {data[\"profit_factor\"]:.2f} < 1.0')
+            if data.get('drawdown', 0) > 0.20:
+                failed.append(f'{strategy}: DD {data[\"drawdown\"]:.1%} > 20%')
+        
+        if failed:
+            print('CIRCUIT BREAKERS TRIGGERED:')
+            for f in failed:
+                print(f'  - {f}')
+            sys.exit(1)
+        else:
+            print('All circuit breakers passed')
+        "
+        
+    - name: Update live dashboard
+      run: |
+        python scripts/update_live_dashboard.py
+        
+    - name: Commit results
+      run: |
+        git config --local user.email "action@github.com"
+        git config --local user.name "GitHub Action"
+        git add results/
+        git add dashboard/
+        git commit -m "Forward test results: $(date)" || exit 0
+        git push
