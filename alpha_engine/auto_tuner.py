@@ -35,17 +35,20 @@ TUNING_CONFIG = {
     "min_picks_for_eval": 5,
     # Strategy gets flagged if win rate below this after min_picks
     "warn_win_rate": 0.42,
-    # Strategy gets disabled if win rate below this after 8+ picks
-    # Lowered from 10 to 8: smart_money_fvg (0% WR, 8 picks) was hogging
-    # 3/20 slots and blocking winning strategies from opening (Feb 26 2026)
-    "disable_win_rate": 0.35,
+    # Strategy gets disabled if win rate below this after min_picks_for_wr_check
+    # Tightened Feb 28 2026: was 0.35 after 8 picks — now 0.40 after 5 picks
+    "disable_win_rate": 0.40,
+    # Minimum picks before win-rate based disable kicks in (was 8)
+    "min_picks_for_wr_check": 5,
     # Strategy gets disabled if Sharpe below this (tightened: was -0.5)
     # Per deep research: any negative Sharpe strategy is a portfolio drag
     "disable_sharpe": 0.0,
     # Strategy gets disabled if rolling 20-trade Sharpe below this
     "disable_rolling_sharpe": 0.8,
-    # Strategy gets disabled if max drawdown exceeds this
-    "disable_max_dd": -0.30,
+    # Strategy gets disabled if max drawdown exceeds this (was -0.30)
+    "disable_max_dd": -0.25,
+    # Maximum dollar loss per strategy before auto-kill ($500 cap)
+    "max_strategy_loss_dollar": -500,
     # Strategy gets BOOSTED if win rate above this + Sharpe > 1
     "boost_win_rate": 0.55,
     "boost_sharpe": 1.0,
@@ -198,12 +201,22 @@ def evaluate_strategies(db: SQLiteStore, state: dict) -> dict:
         rolling_sharpe = stats.get("rolling_sharpe", sharpe)
         max_dd = stats.get("max_drawdown", 0)
 
+        # $500 loss cap: kill any strategy that has lost > $500 (Feb 28 2026)
+        total_pnl_dollar = stats.get("total_pnl_dollar", 0)
+        if total_pnl_dollar < cfg["max_strategy_loss_dollar"] and closed >= 3:
+            actions[strategy_name] = {
+                "action": "DISABLE",
+                "reason": f"Loss cap exceeded: ${total_pnl_dollar:.2f} < ${cfg['max_strategy_loss_dollar']} after {closed} trades",
+                "stats": stats,
+            }
+            continue
+
         # ML strategies get more patience — they can improve with data (Feb 26 2026)
         ml_keywords = ["ml_", "neural", "deep", "adaptive", "hurst", "fourier",
                         "autocorrelation", "variance_ratio", "regime", "classifier"]
         is_ml = any(kw in strategy_name.lower() for kw in ml_keywords)
-        # ML strategies need 12+ picks (vs 8) and lower disable threshold (25% vs 35%)
-        disable_picks_threshold = 12 if is_ml else 8
+        # ML strategies need 12+ picks (vs min_picks_for_wr_check) and lower disable threshold
+        disable_picks_threshold = 12 if is_ml else cfg.get("min_picks_for_wr_check", 5)
         disable_wr_threshold = 0.25 if is_ml else cfg["disable_win_rate"]
 
         # Direction-aware evaluation: check if strategy has a strong direction
@@ -529,6 +542,86 @@ def get_boost_factors() -> dict[str, float]:
     except Exception:
         boosts.update(PROVEN_STRATEGY_BOOST)
     return boosts
+
+
+# ---------------------------------------------------------------------------
+# Circuit Breakers — system-wide emergency stops (Feb 28 2026)
+# ---------------------------------------------------------------------------
+
+CIRCUIT_BREAKERS = {
+    "consecutive_losing_weeks": 3,       # 3 losing weeks in a row → pause all
+    "max_system_drawdown_pct": -25.0,    # System-wide DD > 25% → pause all
+    "min_system_win_rate": 0.40,         # Overall WR < 40% over last 50 trades → pause all
+    "max_single_strategy_loss": -500,    # Any strategy loses > $500 → disable that strategy
+}
+
+
+def check_circuit_breakers(performance_data: dict, closed_picks: list) -> dict:
+    """Check system-wide circuit breakers. Returns action dict.
+
+    Args:
+        performance_data: Dict from strategy_performance.json
+        closed_picks: List of closed pick dicts
+
+    Returns:
+        {"halt_system": bool, "reasons": [...], "disable_strategies": [...]}
+    """
+    result = {"halt_system": False, "reasons": [], "disable_strategies": []}
+
+    # Check overall WR on last 50 trades
+    recent = closed_picks[-50:] if len(closed_picks) >= 50 else closed_picks
+    if len(recent) >= 20:
+        recent_wins = sum(1 for p in recent if p.get("pnl_pct", 0) > 0)
+        recent_wr = recent_wins / len(recent)
+        if recent_wr < CIRCUIT_BREAKERS["min_system_win_rate"]:
+            result["halt_system"] = True
+            result["reasons"].append(
+                f"System WR {recent_wr:.1%} < {CIRCUIT_BREAKERS['min_system_win_rate']:.0%} "
+                f"over last {len(recent)} trades"
+            )
+
+    # Check system-wide drawdown from closed picks
+    if closed_picks:
+        pnls = [p.get("pnl_pct", 0) for p in closed_picks]
+        equity = 0.0
+        peak = 0.0
+        max_dd = 0.0
+        for pnl in pnls:
+            equity += pnl
+            if equity > peak:
+                peak = equity
+            dd = equity - peak
+            if dd < max_dd:
+                max_dd = dd
+        dd_pct = max_dd * 100
+        if dd_pct < CIRCUIT_BREAKERS["max_system_drawdown_pct"]:
+            result["halt_system"] = True
+            result["reasons"].append(
+                f"System drawdown {dd_pct:.1f}% exceeds "
+                f"{CIRCUIT_BREAKERS['max_system_drawdown_pct']}% limit"
+            )
+
+    # Check per-strategy loss cap
+    for strat_name, stats in performance_data.items():
+        pnl = stats.get("total_pnl_dollar", 0)
+        if pnl < CIRCUIT_BREAKERS["max_single_strategy_loss"] and stats.get("closed_picks", 0) >= 3:
+            result["disable_strategies"].append(strat_name)
+            result["reasons"].append(
+                f"{strat_name}: ${pnl:.2f} < ${CIRCUIT_BREAKERS['max_single_strategy_loss']}"
+            )
+
+    # Check consecutive losing weeks from tuner state
+    state = load_tuner_state()
+    weekly_pnl = state.get("weekly_pnl_history", [])
+    if len(weekly_pnl) >= CIRCUIT_BREAKERS["consecutive_losing_weeks"]:
+        recent_weeks = weekly_pnl[-CIRCUIT_BREAKERS["consecutive_losing_weeks"]:]
+        if all(w.get("pnl", 0) < 0 for w in recent_weeks):
+            result["halt_system"] = True
+            result["reasons"].append(
+                f"{CIRCUIT_BREAKERS['consecutive_losing_weeks']} consecutive losing weeks"
+            )
+
+    return result
 
 
 # ---------------------------------------------------------------------------
