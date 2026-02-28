@@ -388,6 +388,71 @@ TIER1_STRATEGIES = {
         "tier1_sharpe": 0.0,
         "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
     },
+    # ─── Mistral AI (Feb 28 2026) ───
+    "KamaMeanReversionStrategy": {
+        "file": "baby_strategies/kama_mean_reversion.py",
+        "agent": "mistral_ai",
+        "best_pair": "BTCUSDT",
+        "best_params": {"z_threshold": 1.5, "kama_fast": 2, "kama_slow": 30, "tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+        "tier1_sharpe": 0.0,  # pending backtest
+        "passed_pairs": [],
+        "survivor_validated": False,
+    },
+    # ─── Batch 2 Survivors (Claude Code, Feb 28 2026) ───
+    "ConsecutiveDownRsiStrategy": {
+        "file": "baby_strategies/consecutive_down_rsi.py",
+        "agent": "claude_code_batch2",
+        "best_pair": "BTCUSDT",
+        "best_params": {"min_down_days": 4, "rsi_threshold": 35, "tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+        "tier1_sharpe": 1.76,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": True,
+        "validation_stats": {
+            "trades": 202,
+            "wr": 74.3,
+            "sharpe": 1.76,
+            "p_value": 0.0,
+            "profit_factor": 1.6,
+            "symbols_profitable": "21/24",
+            "oos_wr": 70.1,
+        },
+    },
+    "Rsi2BbSqueezeStrategy": {
+        "file": "baby_strategies/rsi2_bb_squeeze.py",
+        "agent": "claude_code_batch2",
+        "best_pair": "BTCUSDT",
+        "best_params": {"rsi_entry": 10, "bb_std": 2.0, "tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+        "tier1_sharpe": 1.11,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": True,
+        "validation_stats": {
+            "trades": 429,
+            "wr": 67.1,
+            "sharpe": 1.11,
+            "p_value": 0.0,
+            "profit_factor": 1.5,
+            "symbols_profitable": "20/24",
+            "oos_wr": 65.2,
+        },
+    },
+    "PercentileRankMrStrategy": {
+        "file": "baby_strategies/percentile_rank_mr.py",
+        "agent": "claude_code_batch2",
+        "best_pair": "BTCUSDT",
+        "best_params": {"lookback": 100, "entry_pctl": 5, "tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+        "tier1_sharpe": 0.30,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": True,
+        "validation_stats": {
+            "trades": 225,
+            "wr": 50.2,
+            "sharpe": 0.30,
+            "p_value": 0.5,
+            "profit_factor": 1.21,
+            "symbols_profitable": "16/24",
+            "oos_wr": 52.8,
+        },
+    },
 }
 
 # Binance symbols to scan

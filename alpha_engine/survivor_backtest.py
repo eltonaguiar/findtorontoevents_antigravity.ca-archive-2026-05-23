@@ -1576,6 +1576,71 @@ def triple_ma_trend(df: pd.DataFrame, fast=10, mid=30, slow=90) -> list[dict]:
     return signals
 
 
+def kama_mean_reversion(df: pd.DataFrame, z_thresh=1.5, kama_fast=2, kama_slow=30) -> list[dict]:
+    """KAMA mean reversion: buy when price deviates below adaptive MA by z-score threshold.
+    Perry Kaufman, Trading Systems and Methods (2013). Mistral AI."""
+    if len(df) < 220:
+        return []
+    close = df["Close"].values.astype(float)
+    high = df["High"].values.astype(float)
+    low = df["Low"].values.astype(float)
+    n = len(close)
+
+    sma200 = pd.Series(close).rolling(200).mean().values
+
+    # ATR
+    tr = np.maximum(high[1:] - low[1:], np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1])))
+    tr = np.insert(tr, 0, high[0] - low[0])
+    atr = pd.Series(tr).rolling(14, min_periods=1).mean().values
+
+    # KAMA
+    er_period = 10
+    change = np.abs(np.diff(close, prepend=close[0]))
+    volatility = pd.Series(change).rolling(er_period).sum().values
+    er = np.where(volatility > 0, change / volatility, 0)
+    fast_sc = 2 / (kama_fast + 1)
+    slow_sc = 2 / (kama_slow + 1)
+    sc = (er * (fast_sc - slow_sc) + slow_sc) ** 2
+
+    kama = np.full(n, np.nan)
+    kama[er_period] = close[er_period]
+    for i in range(er_period + 1, n):
+        if np.isnan(sc[i]):
+            kama[i] = kama[i - 1]
+        else:
+            kama[i] = kama[i - 1] + sc[i] * (close[i] - kama[i - 1])
+
+    # Z-score of deviation from KAMA
+    kama_std = pd.Series(kama).rolling(20).std().values
+    kama_z = np.where(kama_std > 0, (close - kama) / kama_std, 0)
+
+    signals = []
+    in_trade = False
+    entry_price = entry_idx = 0
+
+    for i in range(200, n):
+        if np.isnan(kama[i]) or np.isnan(sma200[i]) or atr[i] <= 0:
+            continue
+
+        if not in_trade:
+            # LONG: price below KAMA by z_thresh std devs + above 200 SMA
+            if kama_z[i] < -z_thresh and close[i] > sma200[i]:
+                in_trade = True
+                entry_price = close[i]
+                entry_idx = i
+        else:
+            days = i - entry_idx
+            # Exit: price returns above KAMA (mean reversion complete) or max hold
+            if close[i] >= kama[i] or days >= 15:
+                signals.append({
+                    "entry_idx": entry_idx, "exit_idx": i, "entry_price": entry_price,
+                    "exit_price": close[i], "pnl": (close[i] - entry_price) / entry_price,
+                    "days": days, "exit_reason": "kama_exit" if close[i] >= kama[i] else "time_exit",
+                })
+                in_trade = False
+    return signals
+
+
 STRATEGIES = {
     "connors_rsi2": {
         "func": connors_rsi2,
@@ -1741,7 +1806,23 @@ STRATEGIES = {
         "type": "trend_following",
         "academic": True,
     },
+    # ── Mistral AI (Feb 28 2026) ──
+    "kama_mean_reversion": {
+        "func": kama_mean_reversion,
+        "desc": "KAMA z-score mean reversion: buy oversold vs adaptive MA (Kaufman 2013). Mistral AI.",
+        "type": "mean_reversion",
+        "academic": True,
+    },
 }
+
+# ── Batch 2 strategies (import + merge) ──────────────────────────────────
+try:
+    from batch2_strategies import BATCH2_STRATEGIES as _B2
+    for _name, _info in _B2.items():
+        if _name not in STRATEGIES:
+            STRATEGIES[_name] = {"func": _info["func"], "desc": _info["desc"], "type": "mean_reversion", "academic": True}
+except ImportError:
+    pass  # batch2_strategies.py not available
 
 
 # ── Data fetching ────────────────────────────────────────────────────────
