@@ -239,8 +239,8 @@ function mapStrategy(s) {
   };
 }
 
-function statusBadge(status) {
-  if (status === "paper_trading") return { text: "PAPER", cls: "badge-paper" };
+function statusBadge(status, hasForwardTrades) {
+  if (status === "paper_trading") return { text: hasForwardTrades ? "FORWARD" : "PAPER", cls: "badge-paper" };
   if (status === "graduated" || status === "live")
     return { text: "GRADUATED", cls: "badge-graduated" };
   if (status === "backtest_passed")
@@ -294,19 +294,94 @@ function updateTimestamps() {
     " EST";
 }
 
+let SYSTEMS_MODE = "backtest"; // "backtest" or "forward"
+
+// Map survivor display names to baby strat names for forward lookups
+const SURVIVOR_STRAT_MAP = {
+  "Keltner Mean Rev": "keltner_mean_reversion",
+  "Connors R3": "connors_r3",
+  "Connors RSI-2": "connors_rsi2",
+  "Supertrend ATR": "supertrend",
+  "Bollinger Mean Rev": "bollinger_mean_reversion",
+  "RSI Extreme Rev": "rsi_extreme_reversal",
+  "MACD Divergence": "macd_divergence",
+  "VWAP Mean Rev": "vwap_mean_reversion",
+  "Williams %R": "williams_r_oversold",
+  "Vol-Scaled Momentum": "volatility_scaled",
+};
+
+function findSurvivorBabyStrat(sysName) {
+  const mapped = SURVIVOR_STRAT_MAP[sysName];
+  if (!mapped) return null;
+  // Try exact match first, then partial match
+  return BABY_STRATS.find((s) => s.name === mapped) || BABY_STRATS.find((s) => s.name.includes(mapped)) || null;
+}
+
+function toggleSystemsMode() {
+  SYSTEMS_MODE = SYSTEMS_MODE === "backtest" ? "forward" : "backtest";
+  renderSystemsAE();
+}
+
 function renderSystemsAE() {
   const tbody = document.getElementById("systems-tbody");
-  tbody.innerHTML = SYSTEMS_AE.map(
-    (sys) => `
-<tr>
+
+  // Add toggle button above the table if not already there
+  const panel = tbody.closest(".panel");
+  let toggleRow = panel?.querySelector(".systems-mode-toggle");
+  if (panel && !toggleRow) {
+    toggleRow = document.createElement("div");
+    toggleRow.className = "systems-mode-toggle";
+    toggleRow.style.cssText = "display:flex;gap:6px;margin-bottom:8px;justify-content:flex-end";
+    const h3 = panel.querySelector("h3");
+    if (h3) h3.after(toggleRow);
+  }
+  if (toggleRow) {
+    toggleRow.innerHTML = `
+<button class="mode-btn ${SYSTEMS_MODE === "backtest" ? "active" : ""}" onclick="SYSTEMS_MODE='backtest';renderSystemsAE()" style="font-size:.65rem;padding:3px 10px">Backtest</button>
+<button class="mode-btn ${SYSTEMS_MODE === "forward" ? "active" : ""}" onclick="SYSTEMS_MODE='forward';renderSystemsAE()" style="font-size:.65rem;padding:3px 10px">Forward</button>`;
+  }
+
+  // Update table headers based on mode
+  const thead = document.getElementById("systems-thead");
+  if (thead) {
+    thead.innerHTML = SYSTEMS_MODE === "forward"
+      ? `<tr><th>Strategy</th><th>Trades (Closed/Open)</th><th>FW Win Rate</th><th>FW Sharpe</th><th>Realized P/L</th><th>Status</th></tr>`
+      : `<tr><th>Strategy</th><th>Trades</th><th>Win Rate</th><th>Sharpe</th><th>Source</th><th>Status</th></tr>`;
+  }
+
+  tbody.innerHTML = SYSTEMS_AE.map((sys) => {
+    const baby = findSurvivorBabyStrat(sys.name);
+
+    if (SYSTEMS_MODE === "forward" && baby) {
+      const fw = baby.forward;
+      const closedTrades = baby.forwardTrades.length;
+      const openTrades = baby.forwardLivePicks.length;
+      const pnl = baby.forwardTrades.reduce((a, t) => a + (Number(t.pnl_pct) || 0), 0);
+      const hasData = closedTrades > 0 || openTrades > 0;
+      const clickAttr = hasData ? `style="cursor:pointer" onclick="showTradeAudit('${baby.name}')" title="Click to view trades"` : "";
+      return `
+<tr ${clickAttr}>
+<td><div class="system-name"><span class="letter" style="background:${sys.color}">${sys.letter}</span>${sys.name}</div></td>
+<td>${closedTrades > 0 ? closedTrades : "--"}${openTrades > 0 ? ` <span style="font-size:.6rem;color:#60a5fa">(${openTrades} open)</span>` : ""}</td>
+<td class="metric-value ${fw.winRate !== null && fw.winRate > 50 ? "positive" : fw.winRate !== null ? "negative" : ""}">${fw.winRate !== null ? fw.winRate.toFixed(1) + "%" : "--"}</td>
+<td class="metric-value ${fw.sharpe !== null && fw.sharpe > 0 ? "positive" : fw.sharpe !== null ? "negative" : ""}">${fw.sharpe !== null ? fw.sharpe.toFixed(2) : "--"}</td>
+<td style="font-size:.75rem"><span class="metric-value ${pnl >= 0 ? "positive" : "negative"}">${closedTrades > 0 ? fmtPct(pnl, 2, true) : "--"}</span></td>
+<td>${hasData ? '<span class="badge badge-paper">FORWARD</span>' : '<span class="badge badge-validating">PENDING</span>'}</td>
+</tr>`;
+    }
+
+    // Backtest mode (default) — clickable if baby strat exists
+    const clickAttr = baby ? `style="cursor:pointer" onclick="showTradeAudit('${baby.name}')" title="Click to view forward trades"` : "";
+    return `
+<tr ${clickAttr}>
 <td><div class="system-name"><span class="letter" style="background:${sys.color}">${sys.letter}</span>${sys.name}</div></td>
 <td>${sys.trades}</td>
 <td class="metric-value positive">${sys.winRate}</td>
 <td class="metric-value ${sys.sharpe >= 1.0 ? "positive" : ""}">${sys.sharpe.toFixed(2)}</td>
 <td style="font-size:.75rem;color:#888">${sys.source || ""}</td>
 <td><span class="badge ${sys.badge}">${sys.status}</span></td>
-</tr>`,
-  ).join("");
+</tr>`;
+  }).join("");
 }
 
 function isDataBasisMatch(s) {
@@ -501,7 +576,8 @@ function renderBabyStrats() {
 
   grid.innerHTML = list
     .map((s) => {
-      const badge = statusBadge(s.status);
+      const hasForwardTrades = s.forwardTrades.length > 0 || s.forwardLivePicks.length > 0;
+      const badge = statusBadge(s.status, hasForwardTrades);
       const m = METRIC_MODE === "forward" ? s.forward : s.backtest;
       const forwardMissing =
         METRIC_MODE === "forward" &&
@@ -542,7 +618,7 @@ function renderBabyStrats() {
         : "Single pair only - not multi-pair verified";
 
       return `
-<div class="baby-strat-card">
+<div class="baby-strat-card" id="strat-${s.name}">
 <div class="strat-header"><span class="strat-name">${s.name.replace(/_/g, "_<wbr>")}</span><span class="badge ${badge.cls}">${badge.text}</span></div>
 <div class="strat-meta"><span>by ${s.agent}</span><span class="data-badge ${dataClass}" title="${s.realDataVerified ? "Uses real market data (Binance OHLCV)" : "Uses mixed/proxy data"}">${dataText}</span><span class="data-badge ${multiPairClass}" title="${multiPairTitle}">${multiPairText}</span></div>
 <div class="backtest-preview">
@@ -620,7 +696,7 @@ function renderDirectionalTable() {
   }
   tbody.innerHTML = rows
     .map((s) => {
-      const badge = statusBadge(s.status);
+      const badge = statusBadge(s.status, s.forwardTrades.length > 0);
       // Directional metrics currently come from the backtest directional dataset.
       // Badge encodes BOTH data provenance (REAL/MIXED) and stage (BT/FW).
       const stage = "BT";
@@ -1189,9 +1265,9 @@ function showTradeAudit(stratName) {
 
 <div class="audit-summary">
   <div class="audit-stat"><label>Realized P/L</label><span class="metric-value ${realizedPnl >= 0 ? "positive" : "negative"}">${fmtPct(realizedPnl, 2, true)}</span></div>
-  <div class="audit-stat"><label>Closed Trades</label><span>${trades.length}</span></div>
-  <div class="audit-stat"><label>W / L</label><span class="metric-value ${wins >= losses ? "positive" : "negative"}">${wins} / ${losses}</span></div>
-  <div class="audit-stat"><label>Open Positions</label><span class="metric-value">${livePicks.length}</span></div>
+  <div class="audit-stat"><label>Closed <span class="badge badge-passed" style="font-size:.55rem;vertical-align:middle">${trades.length}</span></label><span>${wins}W / ${losses}L</span></div>
+  <div class="audit-stat"><label>Open <span class="badge badge-paper" style="font-size:.55rem;vertical-align:middle">${livePicks.length}</span></label><span class="metric-value">${livePicks.length > 0 ? "Active" : "None"}</span></div>
+  <div class="audit-stat"><label>Total Trades</label><span class="metric-value">${trades.length + livePicks.length}</span></div>
 </div>`;
 
   // Live picks (unrealized)
@@ -1277,6 +1353,146 @@ function closeTradeAudit(ev) {
   modal.innerHTML = "";
 }
 
+let EXPANDED_BUNDLES = new Set();
+
+function scrollToStrategy(stratName) {
+  const el = document.getElementById("strat-" + stratName);
+  if (el) {
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.style.outline = "2px solid #60a5fa";
+    el.style.outlineOffset = "2px";
+    setTimeout(() => { el.style.outline = ""; el.style.outlineOffset = ""; }, 3000);
+  }
+}
+
+function toggleBundleExpand(bundleId) {
+  if (EXPANDED_BUNDLES.has(bundleId)) {
+    EXPANDED_BUNDLES.delete(bundleId);
+  } else {
+    EXPANDED_BUNDLES.add(bundleId);
+  }
+  renderBundles();
+}
+
+function showBundleAudit(bundleId) {
+  const sections = DASHBOARD_DATA?.sections || [];
+  const bundleSection = sections.find((s) => s.section === "BUNDLE_BABIES_TOP");
+  if (!bundleSection) return;
+  const bundle = bundleSection.bundles.find((b) => b.bundle_id === bundleId);
+  if (!bundle) return;
+
+  const modal = document.getElementById("trade-audit-modal");
+  const stratNames = bundle.strategies || [];
+  const forward = bundle.forward || {};
+
+  // Gather trades from all strategies in this bundle
+  let allTrades = [];
+  let allPicks = [];
+  const perStrat = [];
+  for (const sn of stratNames) {
+    const s = BABY_STRATS.find((x) => x.name === sn);
+    if (!s) { perStrat.push({ name: sn, trades: 0, picks: 0, wr: null, pnl: 0 }); continue; }
+    const trades = s.forwardTrades || [];
+    const picks = s.forwardLivePicks || [];
+    const wins = trades.filter((t) => (Number(t.pnl_pct) || 0) > 0).length;
+    const pnl = trades.reduce((a, t) => a + (Number(t.pnl_pct) || 0), 0);
+    perStrat.push({ name: sn, trades: trades.length, picks: picks.length, wr: trades.length > 0 ? ((wins / trades.length) * 100) : null, pnl });
+    allTrades = allTrades.concat(trades.map((t) => ({ ...t, _strategy: sn })));
+    allPicks = allPicks.concat(picks.map((p) => ({ ...p, _strategy: sn })));
+  }
+
+  const totalPnl = allTrades.reduce((a, t) => a + (Number(t.pnl_pct) || 0), 0);
+  const totalWins = allTrades.filter((t) => (Number(t.pnl_pct) || 0) > 0).length;
+  const totalLosses = allTrades.length - totalWins;
+
+  let html = `<div class="audit-overlay" onclick="closeTradeAudit(event)">
+<div class="audit-content" onclick="event.stopPropagation()" style="max-width:900px">
+<div class="audit-header">
+  <h3>${(bundle.name || "Bundle").replace(/_/g, " ")}</h3>
+  <button class="audit-close" onclick="closeTradeAudit()">&times;</button>
+</div>
+
+<div class="audit-summary">
+  <div class="audit-stat"><label>Realized P/L</label><span class="metric-value ${totalPnl >= 0 ? "positive" : "negative"}">${fmtPct(totalPnl, 2, true)}</span></div>
+  <div class="audit-stat"><label>Closed</label><span class="metric-value">${allTrades.length}</span></div>
+  <div class="audit-stat"><label>W / L</label><span class="metric-value ${totalWins >= totalLosses ? "positive" : "negative"}">${totalWins} / ${totalLosses}</span></div>
+  <div class="audit-stat"><label>Open</label><span class="metric-value">${allPicks.length}</span></div>
+</div>
+
+<h4 class="audit-section-title">Strategies in Bundle (${stratNames.length})</h4>
+<table class="audit-table">
+<thead><tr><th>Strategy</th><th>Closed</th><th>Open</th><th>WR</th><th>Realized P/L</th><th></th></tr></thead>
+<tbody>`;
+  for (const ps of perStrat) {
+    html += `<tr>
+<td style="cursor:pointer;color:#60a5fa" onclick="closeTradeAudit();setTimeout(()=>showTradeAudit('${ps.name}'),100)">${ps.name.replace(/_/g, " ")}</td>
+<td>${ps.trades}</td>
+<td>${ps.picks}</td>
+<td>${ps.wr !== null ? ps.wr.toFixed(1) + "%" : "n/a"}</td>
+<td class="metric-value ${ps.pnl >= 0 ? "positive" : "negative"}">${fmtPct(ps.pnl, 2, true)}</td>
+<td><button class="audit-btn" style="font-size:.6rem;padding:2px 6px" onclick="closeTradeAudit();setTimeout(()=>showTradeAudit('${ps.name}'),100)">View</button></td>
+</tr>`;
+  }
+  html += `</tbody></table>`;
+
+  // Combined open positions
+  if (allPicks.length) {
+    html += `<h4 class="audit-section-title">Open Positions (${allPicks.length})</h4>
+<table class="audit-table">
+<thead><tr><th>Strategy</th><th>Side</th><th>Symbol</th><th>Entry</th><th>TP</th><th>SL</th><th>Opened</th></tr></thead>
+<tbody>`;
+    for (const p of allPicks) {
+      const side = String(p.side || "").toUpperCase();
+      const sideClass = side === "BUY" ? "positive" : "negative";
+      html += `<tr>
+<td style="font-size:.65rem">${(p._strategy || "").replace(/_/g, " ")}</td>
+<td class="metric-value ${sideClass}">${side}</td>
+<td>${p.symbol || "BTCUSDT"}</td>
+<td>${fmtPrice(p.entry_price)}</td>
+<td>${fmtPrice(p.take_profit)}</td>
+<td>${fmtPrice(p.stop_loss)}</td>
+<td>${toEST(p.generated_at)}</td>
+</tr>`;
+    }
+    html += `</tbody></table>`;
+  }
+
+  // Combined closed trades
+  if (allTrades.length) {
+    html += `<h4 class="audit-section-title">Closed Trades (${allTrades.length})</h4>
+<table class="audit-table">
+<thead><tr><th>Strategy</th><th>Dir</th><th>Entry $</th><th>Exit $</th><th>P/L %</th><th>Reason</th><th>Entry Time</th><th>Exit Time</th><th>Bars</th></tr></thead>
+<tbody>`;
+    const sorted = [...allTrades].sort((a, b) => String(b.exit_time || "").localeCompare(String(a.exit_time || "")));
+    for (const t of sorted) {
+      const pnl = Number(t.pnl_pct) || 0;
+      const dir = String(t.direction || "").toUpperCase();
+      const dirClass = dir.includes("LONG") || dir.includes("BUY") ? "positive" : "negative";
+      const reasonBadge = t.exit_reason === "TP" ? "badge-passed" : t.exit_reason === "SL" ? "badge-failed" : "badge-validating";
+      html += `<tr>
+<td style="font-size:.65rem">${(t._strategy || "").replace(/_/g, " ")}</td>
+<td class="metric-value ${dirClass}">${dir.includes("LONG") || dir.includes("BUY") ? "LONG" : "SHORT"}</td>
+<td>${fmtPrice(t.entry_price)}</td>
+<td>${fmtPrice(t.exit_price)}</td>
+<td class="metric-value ${pnl >= 0 ? "positive" : "negative"}">${fmtPct(pnl, 2, true)}</td>
+<td><span class="badge ${reasonBadge}" style="font-size:.6rem">${t.exit_reason || "?"}</span></td>
+<td>${toEST(t.entry_time)}</td>
+<td>${toEST(t.exit_time)}</td>
+<td>${t.bars_held ?? "?"}</td>
+</tr>`;
+    }
+    html += `</tbody></table>`;
+  }
+
+  if (!allTrades.length && !allPicks.length) {
+    html += `<div style="color:#666;text-align:center;padding:30px">No trade data available yet for strategies in this bundle.</div>`;
+  }
+
+  html += `</div></div>`;
+  modal.innerHTML = html;
+  modal.style.display = "block";
+}
+
 function renderBundles() {
   const container = document.getElementById("bundles-grid");
   if (!container) return;
@@ -1302,12 +1518,35 @@ function renderBundles() {
       const backtest = b.backtest || {};
       const forward = b.forward || {};
       const strategies = b.strategies || [];
+      const isExpanded = EXPANDED_BUNDLES.has(b.bundle_id);
+      const fwStatus = forward.status || "paper";
+      const fwLabel = forward.trades > 0 ? "FORWARD TESTING" : fwStatus.toUpperCase();
+
+      // Gather per-strategy stats for expanded view
+      let stratListHtml = "";
+      if (isExpanded && strategies.length > 0) {
+        stratListHtml = `<div class="bundle-strat-list" style="margin-top:8px;border-top:1px solid #333;padding-top:8px">
+<div style="font-size:.7rem;color:#9aa0d1;margin-bottom:4px;font-weight:600">Strategies (${strategies.length}):</div>`;
+        for (const sn of strategies) {
+          const s = BABY_STRATS.find((x) => x.name === sn);
+          const closedCount = s ? s.forwardTrades.length : 0;
+          const openCount = s ? s.forwardLivePicks.length : 0;
+          const pnl = s ? s.forwardTrades.reduce((a, t) => a + (Number(t.pnl_pct) || 0), 0) : 0;
+          stratListHtml += `<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;font-size:.68rem;border-bottom:1px solid #1a1a2e">
+<span style="color:#60a5fa;cursor:pointer;flex:1" onclick="event.stopPropagation();showTradeAudit('${sn}')">${sn.replace(/_/g, " ")}</span>
+<span style="color:#888;margin:0 6px">${closedCount} closed${openCount > 0 ? `, ${openCount} open` : ""}</span>
+<span class="metric-value ${pnl >= 0 ? "positive" : "negative"}" style="font-size:.65rem">${closedCount > 0 ? fmtPct(pnl, 2, true) : "n/a"}</span>
+<button class="audit-btn" style="font-size:.55rem;padding:1px 5px;margin-left:4px" onclick="event.stopPropagation();scrollToStrategy('${sn}')" title="Jump to strategy card">Jump</button>
+</div>`;
+        }
+        stratListHtml += `</div>`;
+      }
 
       return `
-    <div class="baby-strat-card status-${forward.status || "paper"}">
+    <div class="baby-strat-card status-${fwStatus}" style="cursor:pointer" onclick="toggleBundleExpand('${b.bundle_id}')">
       <div class="strat-header">
         <div class="strat-name">${b.name || "Unnamed Bundle"}</div>
-        <span class="badge badge-${forward.status === "graduated" ? "graduated" : "paper"}">${forward.status || "paper"}</span>
+        <span class="badge badge-${fwStatus === "graduated" ? "graduated" : "paper"}">${fwLabel}</span>
       </div>
       <div class="strat-meta">
         <span>${classification.symbol_scope || "N/A"} | ${classification.timeframe_scope || "N/A"} | ${classification.direction_bias || "N/A"}</span>
@@ -1322,7 +1561,11 @@ function renderBundles() {
       <div class="audit-bar">
         <span class="realized-label">Realized PnL:</span>
         <span class="metric-value ${(forward.realized_pnl || 0) >= 0 ? "positive" : "negative"}">${(forward.realized_pnl || 0).toFixed(2)}%</span>
+        ${(forward.unrealized_pnl || 0) !== 0 ? `<span class="unrealized-label" style="margin-left:8px">Unrealized: <strong class="metric-value">${(forward.unrealized_pnl || 0).toFixed(2)}%</strong></span>` : ""}
+        <button class="audit-btn" onclick="event.stopPropagation();showBundleAudit('${b.bundle_id}')" style="margin-left:auto">Audit Bundle</button>
       </div>
+      ${stratListHtml}
+      <div style="text-align:center;font-size:.6rem;color:#666;margin-top:4px">${isExpanded ? "▲ Click to collapse" : "▼ Click to expand strategies"}</div>
     </div>
     `;
     })
