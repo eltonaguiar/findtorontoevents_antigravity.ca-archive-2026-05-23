@@ -83,8 +83,13 @@ jobs:
         "
         
     - name: Update live dashboard
+      continue-on-error: true
       run: |
-        python scripts/update_live_dashboard.py
+        if [ -f scripts/update_live_dashboard.py ]; then
+          python scripts/update_live_dashboard.py
+        else
+          echo "scripts/update_live_dashboard.py not found — skipping"
+        fi
         
     - name: Commit results
       run: |
