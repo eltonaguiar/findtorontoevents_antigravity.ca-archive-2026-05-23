@@ -5,7 +5,7 @@
     "startDate": "2026-02-16",
     "startingCapital": 10000,
     "status": "ACTIVE",
-    "lastUpdated": "2026-02-28T06:29:02Z",
+    "lastUpdated": "2026-02-28T06:45:54Z",
     "updateFrequency": "Every 15 minutes",
     "version": "2.0"
   },
@@ -17,14 +17,51 @@
       "tier": "TIER_1",
       "strategyClass": "FundingRateArbitrage",
       "startingValue": 10000,
-      "currentValue": 8000.0,
-      "cash": 8000.0,
-      "totalReturn": -20.0,
-      "activePicks": [],
+      "currentValue": 8629.0,
+      "cash": 7842.75,
+      "totalReturn": -13.71,
+      "activePicks": [
+        {
+          "symbol": "BCH-USD",
+          "entryPrice": 448.975281,
+          "currentPrice": 448.975281,
+          "peakPrice": 448.975281,
+          "entryDate": "2026-02-28T06:45:54Z",
+          "signal": "BUY",
+          "reason": "VWMA basis z-score -2.18 (deeply below fair value)",
+          "shares": 1.75121,
+          "allocation": 786.25,
+          "realizedVol": 72.3,
+          "kellyFraction": 0.0,
+          "symbolCategory": "crypto",
+          "stopPrice": 418.19670933,
+          "targetPrice": 495.1431379,
+          "grossTargetPrice": 495.1431379,
+          "transactionCostPct": 0.7,
+          "stopLossPct": 6.86,
+          "takeProfitPct": 10.28,
+          "riskReward": 1.5,
+          "maxHoldDays": 5,
+          "tpProbability": 0.4,
+          "signalProbability": 40.0,
+          "atrValue": 30.77857143,
+          "tpSlMethod": "atr",
+          "confluence_count": 2,
+          "confluence_algos": [
+            "Funding Rate Arbitrage",
+            "Crypto RSI Scout"
+          ],
+          "confluence_score": 65,
+          "forward_validated": false,
+          "forward_status": "insufficient_data (0/15 trades)",
+          "forward_trades": 0,
+          "forward_wr": 0.0
+        }
+      ],
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using FundingRateArbitrage",
-      "droughtScans": 169
+      "droughtScans": 0
     },
     {
       "id": "pairs-trading",
@@ -33,83 +70,10 @@
       "tier": "TIER_1",
       "strategyClass": "PairsTrading",
       "startingValue": 10000,
-      "currentValue": 56900.38,
-      "cash": 54989.25,
-      "totalReturn": 469.0,
-      "activePicks": [
-        {
-          "symbol": "BCH-USD",
-          "entryPrice": 480.309082,
-          "currentPrice": 451.81546,
-          "peakPrice": 517.054871,
-          "entryDate": "2026-02-24T14:53:02Z",
-          "signal": "BUY",
-          "reason": "Spread z-score -2.11 vs ETC-USD (cointegration reversion)",
-          "shares": 2.00652,
-          "allocation": 963.75,
-          "realizedVol": 66.1,
-          "kellyFraction": 0.0,
-          "symbolCategory": "crypto",
-          "stopPrice": 450.2805106,
-          "targetPrice": 525.35193917,
-          "grossTargetPrice": 525.35193917,
-          "transactionCostPct": 0.7,
-          "stopLossPct": 6.25,
-          "takeProfitPct": 9.38,
-          "riskReward": 1.5,
-          "maxHoldDays": 5,
-          "tpProbability": 0.4,
-          "signalProbability": 40.0,
-          "atrValue": 30.02857143,
-          "tpSlMethod": "atr",
-          "confluence_count": 2,
-          "confluence_algos": [
-            "Pairs Trading (Cointegration)",
-            "Calendar Effect Crypto"
-          ],
-          "confluence_score": 65,
-          "forward_validated": false,
-          "forward_status": "insufficient_data (3/15 trades)",
-          "forward_trades": 3,
-          "forward_wr": 0.333
-        },
-        {
-          "symbol": "LINK-USD",
-          "entryPrice": 8.889414,
-          "currentPrice": 8.47443,
-          "peakPrice": 9.242073,
-          "entryDate": "2026-02-26T17:57:23Z",
-          "signal": "BUY",
-          "reason": "Spread z-score -3.42 vs DOT-USD (cointegration reversion)",
-          "shares": 118.539872,
-          "allocation": 1053.75,
-          "realizedVol": 63.5,
-          "kellyFraction": 0.0,
-          "symbolCategory": "crypto",
-          "stopPrice": 8.43041383,
-          "targetPrice": 9.57791383,
-          "grossTargetPrice": 9.57791383,
-          "transactionCostPct": 0.7,
-          "stopLossPct": 5.16,
-          "takeProfitPct": 7.75,
-          "riskReward": 1.5,
-          "maxHoldDays": 5,
-          "tpProbability": 0.4,
-          "signalProbability": 40.0,
-          "atrValue": 0.459,
-          "tpSlMethod": "atr",
-          "confluence_count": 2,
-          "confluence_algos": [
-            "Pairs Trading (Cointegration)",
-            "Bollinger Squeeze Breakout"
-          ],
-          "confluence_score": 65,
-          "forward_validated": false,
-          "forward_status": "insufficient_data (3/15 trades)",
-          "forward_trades": 3,
-          "forward_wr": 0.333
-        }
-      ],
+      "currentValue": 56870.39,
+      "cash": 56870.39,
+      "totalReturn": 468.7,
+      "activePicks": [],
       "closedPicks": [
         {
           "symbol": "MSFT",
@@ -236,11 +200,95 @@
           "pnl": -101.24,
           "grossReturnPct": -7.75,
           "returnPct": -8.45
+        },
+        {
+          "symbol": "BCH-USD",
+          "entryPrice": 480.309082,
+          "currentPrice": 448.975281,
+          "peakPrice": 517.054871,
+          "entryDate": "2026-02-24T14:53:02Z",
+          "signal": "BUY",
+          "reason": "Spread z-score -2.11 vs ETC-USD (cointegration reversion)",
+          "shares": 2.00652,
+          "allocation": 963.75,
+          "realizedVol": 66.1,
+          "kellyFraction": 0.0,
+          "symbolCategory": "crypto",
+          "stopPrice": 450.2805106,
+          "targetPrice": 525.35193917,
+          "grossTargetPrice": 525.35193917,
+          "transactionCostPct": 0.7,
+          "stopLossPct": 6.25,
+          "takeProfitPct": 9.38,
+          "riskReward": 1.5,
+          "maxHoldDays": 5,
+          "tpProbability": 0.4,
+          "signalProbability": 40.0,
+          "atrValue": 30.02857143,
+          "tpSlMethod": "atr",
+          "confluence_count": 2,
+          "confluence_algos": [
+            "Pairs Trading (Cointegration)",
+            "Calendar Effect Crypto"
+          ],
+          "confluence_score": 65,
+          "forward_validated": false,
+          "forward_status": "insufficient_data (3/15 trades)",
+          "forward_trades": 3,
+          "forward_wr": 0.333,
+          "exitDate": "2026-02-28T06:45:54Z",
+          "exitReason": "STOP_LOSS -6.5% (ATR stop=450.2805)",
+          "grossPnl": -62.87,
+          "pnl": -69.62,
+          "grossReturnPct": -6.52,
+          "returnPct": -7.22
+        },
+        {
+          "symbol": "LINK-USD",
+          "entryPrice": 8.889414,
+          "currentPrice": 8.388577,
+          "peakPrice": 9.242073,
+          "entryDate": "2026-02-26T17:57:23Z",
+          "signal": "BUY",
+          "reason": "Spread z-score -3.42 vs DOT-USD (cointegration reversion)",
+          "shares": 118.539872,
+          "allocation": 1053.75,
+          "realizedVol": 63.5,
+          "kellyFraction": 0.0,
+          "symbolCategory": "crypto",
+          "stopPrice": 8.43041383,
+          "targetPrice": 9.57791383,
+          "grossTargetPrice": 9.57791383,
+          "transactionCostPct": 0.7,
+          "stopLossPct": 5.16,
+          "takeProfitPct": 7.75,
+          "riskReward": 1.5,
+          "maxHoldDays": 5,
+          "tpProbability": 0.4,
+          "signalProbability": 40.0,
+          "atrValue": 0.459,
+          "tpSlMethod": "atr",
+          "confluence_count": 2,
+          "confluence_algos": [
+            "Pairs Trading (Cointegration)",
+            "Bollinger Squeeze Breakout"
+          ],
+          "confluence_score": 65,
+          "forward_validated": false,
+          "forward_status": "insufficient_data (3/15 trades)",
+          "forward_trades": 3,
+          "forward_wr": 0.333,
+          "exitDate": "2026-02-28T06:45:54Z",
+          "exitReason": "STOP_LOSS -5.6% (ATR stop=8.4304)",
+          "grossPnl": -59.37,
+          "pnl": -66.75,
+          "grossReturnPct": -5.63,
+          "returnPct": -6.33
         }
       ],
       "status": "READY",
       "nextAction": "Scan using PairsTrading",
-      "droughtScans": 70
+      "droughtScans": 71
     },
     {
       "id": "betting-against-beta",
@@ -490,7 +538,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using BettingAgainstBeta",
-      "droughtScans": 33
+      "droughtScans": 34
     },
     {
       "id": "flash-crash-reversal",
@@ -549,7 +597,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using FlashCrashReversal",
-      "droughtScans": 79
+      "droughtScans": 80
     },
     {
       "id": "quality-minus-junk",
@@ -798,7 +846,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using QualityMinusJunk",
-      "droughtScans": 34
+      "droughtScans": 35
     },
     {
       "id": "meme-bollinger-mean-rev",
@@ -814,7 +862,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using BollingerMeanReversion",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "meme-scanner-live",
@@ -830,7 +878,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using MomentumVolumeSpike",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "penny-tracker-live",
@@ -846,7 +894,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using VolumeBreakout",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "forex-scanner-live",
@@ -862,7 +910,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using MACrossover",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "crypto-momentum-scout",
@@ -871,14 +919,51 @@
       "tier": "SCOUT",
       "strategyClass": "RSIOversold",
       "startingValue": 10000,
-      "currentValue": 30622.0,
-      "cash": 30622.0,
-      "totalReturn": 206.22,
-      "activePicks": [],
+      "currentValue": 32729.0,
+      "cash": 31942.75,
+      "totalReturn": 227.29,
+      "activePicks": [
+        {
+          "symbol": "BCH-USD",
+          "entryPrice": 448.975281,
+          "currentPrice": 448.975281,
+          "peakPrice": 448.975281,
+          "entryDate": "2026-02-28T06:45:54Z",
+          "signal": "BUY",
+          "reason": "[Scout] RSI oversold (27.1)",
+          "shares": 1.75121,
+          "allocation": 786.25,
+          "realizedVol": 72.3,
+          "kellyFraction": 0.0,
+          "symbolCategory": "crypto",
+          "stopPrice": 418.19670933,
+          "targetPrice": 495.1431379,
+          "grossTargetPrice": 495.1431379,
+          "transactionCostPct": 0.7,
+          "stopLossPct": 6.86,
+          "takeProfitPct": 10.28,
+          "riskReward": 1.5,
+          "maxHoldDays": 5,
+          "tpProbability": 0.4,
+          "signalProbability": 40.0,
+          "atrValue": 30.77857143,
+          "tpSlMethod": "atr",
+          "confluence_count": 2,
+          "confluence_algos": [
+            "Funding Rate Arbitrage",
+            "Crypto RSI Scout"
+          ],
+          "confluence_score": 65,
+          "forward_validated": false,
+          "forward_status": "insufficient_data (0/15 trades)",
+          "forward_trades": 0,
+          "forward_wr": 0.0
+        }
+      ],
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using RSIOversold",
-      "droughtScans": 169
+      "droughtScans": 0
     },
     {
       "id": "volume-spike-scout",
@@ -887,14 +972,14 @@
       "tier": "SCOUT",
       "strategyClass": "VolumeSpike",
       "startingValue": 10000,
-      "currentValue": 18698.66,
+      "currentValue": 18686.27,
       "cash": 18130.43,
-      "totalReturn": 86.99,
+      "totalReturn": 86.86,
       "activePicks": [
         {
           "symbol": "DOT-USD",
           "entryPrice": 1.571356,
-          "currentPrice": 1.529573,
+          "currentPrice": 1.496239,
           "peakPrice": 1.640316,
           "entryDate": "2026-02-27T11:42:44Z",
           "signal": "BUY",
@@ -974,7 +1059,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using VolumeSpike",
-      "droughtScans": 38
+      "droughtScans": 39
     },
     {
       "id": "macd-momentum",
@@ -990,7 +1075,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using MACDCrossover",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "golden-cross-stocks",
@@ -1085,7 +1170,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using GoldenCross",
-      "droughtScans": 72
+      "droughtScans": 73
     },
     {
       "id": "momentum-factor",
@@ -1305,7 +1390,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using MomentumFactor",
-      "droughtScans": 73
+      "droughtScans": 74
     },
     {
       "id": "stoch-rsi-crypto",
@@ -1321,7 +1406,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using StochRSI",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "cci-crypto-reversal",
@@ -1330,14 +1415,14 @@
       "tier": "SCOUT",
       "strategyClass": "CCIReversal",
       "startingValue": 10000,
-      "currentValue": 51081.98,
+      "currentValue": 51070.94,
       "cash": 49884.3,
-      "totalReturn": 410.82,
+      "totalReturn": 410.71,
       "activePicks": [
         {
           "symbol": "BNB-USD",
           "entryPrice": 614.216492,
-          "currentPrice": 603.595947,
+          "currentPrice": 598.032288,
           "peakPrice": 635.7995,
           "entryDate": "2026-02-25T14:24:35Z",
           "signal": "BUY",
@@ -1627,7 +1712,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using CCIReversal",
-      "droughtScans": 86
+      "droughtScans": 87
     },
     {
       "id": "williams-r-scout",
@@ -1807,7 +1892,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using WilliamsR",
-      "droughtScans": 92
+      "droughtScans": 93
     },
     {
       "id": "donchian-stock-breakout",
@@ -1860,7 +1945,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using DonchianBreakout",
-      "droughtScans": 33
+      "droughtScans": 34
     },
     {
       "id": "supertrend-crypto",
@@ -1919,7 +2004,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using Supertrend",
-      "droughtScans": 89
+      "droughtScans": 90
     },
     {
       "id": "keltner-bounce",
@@ -2059,7 +2144,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using KeltnerBounce",
-      "droughtScans": 165
+      "droughtScans": 166
     },
     {
       "id": "short-squeeze",
@@ -2075,7 +2160,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using ShortSqueeze",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "sector-rotation",
@@ -2289,7 +2374,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using SectorRotation",
-      "droughtScans": 33
+      "droughtScans": 34
     },
     {
       "id": "carry-trade-momentum",
@@ -2347,7 +2432,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using CarryMomentum",
-      "droughtScans": 165
+      "droughtScans": 166
     },
     {
       "id": "gap-and-go-stocks",
@@ -2363,7 +2448,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using GapAndGo",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "ema-ribbon",
@@ -2547,7 +2632,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using EmaRibbon",
-      "droughtScans": 63
+      "droughtScans": 64
     },
     {
       "id": "bollinger-squeeze",
@@ -2556,14 +2641,14 @@
       "tier": "TIER_1",
       "strategyClass": "BollingerSqueeze",
       "startingValue": 10000,
-      "currentValue": 22963.18,
+      "currentValue": 22950.79,
       "cash": 22394.95,
-      "totalReturn": 129.63,
+      "totalReturn": 129.51,
       "activePicks": [
         {
           "symbol": "DOT-USD",
           "entryPrice": 1.571356,
-          "currentPrice": 1.529573,
+          "currentPrice": 1.496239,
           "peakPrice": 1.640316,
           "entryDate": "2026-02-27T11:42:44Z",
           "signal": "BUY",
@@ -2853,7 +2938,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using BollingerSqueeze",
-      "droughtScans": 38
+      "droughtScans": 39
     },
     {
       "id": "meme-velocity",
@@ -2906,7 +2991,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using MemeVelocity",
-      "droughtScans": 17
+      "droughtScans": 18
     },
     {
       "id": "options-flow-scout",
@@ -3155,7 +3240,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using OptionsFlowContrarian",
-      "droughtScans": 25
+      "droughtScans": 26
     },
     {
       "id": "stoch-rsi-scout",
@@ -3255,7 +3340,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using StochasticRSI",
-      "droughtScans": 76
+      "droughtScans": 77
     },
     {
       "id": "par-sar-scout",
@@ -3271,7 +3356,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using ParabolicSAR",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "aroon-trend-scout",
@@ -3330,7 +3415,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using AroonOscillator",
-      "droughtScans": 150
+      "droughtScans": 151
     },
     {
       "id": "vix-mean-rev-scout",
@@ -3346,7 +3431,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using VIXMeanReversion",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "short-squeeze-scout",
@@ -3362,7 +3447,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using ShortSqueezeProxy",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "altcoin-season-scout",
@@ -3378,7 +3463,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using AltcoinSeasonRotation",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "cmf-accumulation-scout",
@@ -3394,7 +3479,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using ChaikinMoneyFlow",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "whale-accum-scout",
@@ -3410,7 +3495,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using WhaleAccumulation",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "stocktwits-bull-scout",
@@ -3584,7 +3669,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using SentimentSurge",
-      "droughtScans": 17
+      "droughtScans": 18
     },
     {
       "id": "cal-effect-crypto-scout",
@@ -3593,14 +3678,15 @@
       "tier": "SCOUT",
       "strategyClass": "CalendarEffect",
       "startingValue": 10000,
-      "currentValue": 11336.98,
-      "cash": 10528.0,
-      "totalReturn": 13.37,
-      "activePicks": [
+      "currentValue": 11325.88,
+      "cash": 11325.88,
+      "totalReturn": 13.26,
+      "activePicks": [],
+      "closedPicks": [
         {
           "symbol": "BCH-USD",
           "entryPrice": 480.309082,
-          "currentPrice": 451.81546,
+          "currentPrice": 448.975281,
           "peakPrice": 517.054871,
           "entryDate": "2026-02-24T14:53:02Z",
           "signal": "BUY",
@@ -3631,13 +3717,18 @@
           "forward_validated": false,
           "forward_status": "insufficient_data (0/15 trades)",
           "forward_trades": 0,
-          "forward_wr": 0.0
+          "forward_wr": 0.0,
+          "exitDate": "2026-02-28T06:45:54Z",
+          "exitReason": "STOP_LOSS -6.5% (ATR stop=450.2805)",
+          "grossPnl": -56.1,
+          "pnl": -62.12,
+          "grossReturnPct": -6.52,
+          "returnPct": -7.22
         }
       ],
-      "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using CalendarEffect",
-      "droughtScans": 116
+      "droughtScans": 117
     },
     {
       "id": "apewisdom-momentum-scout",
@@ -3653,7 +3744,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using MentionMomentum",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "deribit-crypto-contrarian",
@@ -3669,7 +3760,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using DeribitOptionsContrarian",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "opex-momentum-scout",
@@ -3685,7 +3776,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using OPEXMomentum",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "macd-hidden-div-scout",
@@ -3780,7 +3871,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using MACDHiddenDivergence",
-      "droughtScans": 25
+      "droughtScans": 26
     },
     {
       "id": "vol-contraction-scout",
@@ -3876,7 +3967,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using VolatilityContraction",
-      "droughtScans": 34
+      "droughtScans": 35
     },
     {
       "id": "52w-high-breakout-scout",
@@ -3892,7 +3983,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using 52WeekHighBreakout",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "fibonacci-bounce-scout",
@@ -3951,7 +4042,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using FibonacciBounce",
-      "droughtScans": 150
+      "droughtScans": 151
     },
     {
       "id": "vrsi-scout",
@@ -3967,7 +4058,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using VolumeWeightedRSI",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "breadth-thrust-scout",
@@ -3983,7 +4074,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using BreadthThrust",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "dual-momentum-scout",
@@ -3999,7 +4090,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using DualMomentum",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "hh-hl-scout",
@@ -4135,7 +4226,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using HHHL",
-      "droughtScans": 23
+      "droughtScans": 24
     },
     {
       "id": "mtf-align-scout",
@@ -4194,7 +4285,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using MultiTimeframeAlign",
-      "droughtScans": 63
+      "droughtScans": 64
     },
     {
       "id": "vwap-reclaim-scout",
@@ -4210,7 +4301,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using VWAPReclaim",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "zscore-mean-rev-scout",
@@ -4226,7 +4317,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using ZScoreMeanRev",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "gap-and-go-scout",
@@ -4285,7 +4376,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using GapAndGo",
-      "droughtScans": 113
+      "droughtScans": 114
     },
     {
       "id": "call-surge-scout",
@@ -4584,7 +4675,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using OptionsCallSurge",
-      "droughtScans": 23
+      "droughtScans": 24
     },
     {
       "id": "adx-trend-scout",
@@ -4600,7 +4691,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using ADXTrend",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "price-accel-scout",
@@ -4696,7 +4787,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using PriceAcceleration",
-      "droughtScans": 73
+      "droughtScans": 74
     },
     {
       "id": "crypto-funding-contrarian",
@@ -4712,7 +4803,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using CryptoFundingContrarian",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "rsi-divergence-scout",
@@ -4808,7 +4899,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using RSIDivergence",
-      "droughtScans": 34
+      "droughtScans": 35
     },
     {
       "id": "post-earnings-rev-scout",
@@ -4867,7 +4958,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using PostEarningsMeanRev",
-      "droughtScans": 116
+      "droughtScans": 117
     },
     {
       "id": "earnings-drift-scout",
@@ -4883,7 +4974,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using EarningsDrift",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "volume-anomaly-scout",
@@ -4899,7 +4990,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using VolumeAnomalyDetector",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "vwap-reversion-scout",
@@ -4915,7 +5006,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using VWAPReversion",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "intermarket-flow-scout",
@@ -4931,7 +5022,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using IntermarketFlow",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "rs-breakout-scout",
@@ -5145,7 +5236,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using RSBreakout",
-      "droughtScans": 33
+      "droughtScans": 34
     },
     {
       "id": "quality-momentum-scout",
@@ -5324,7 +5415,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using QualityMomentum",
-      "droughtScans": 76
+      "droughtScans": 77
     },
     {
       "id": "crypto-funding-confluence",
@@ -5425,7 +5516,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using CryptoFundingConfluence",
-      "droughtScans": 116
+      "droughtScans": 117
     },
     {
       "id": "pump-detector",
@@ -5441,7 +5532,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using PumpDetector",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "orderbook-imbalance",
@@ -5457,7 +5548,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using OrderBookImbalance",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "liquidation-cascade",
@@ -5473,7 +5564,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using LiquidationCascade",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "cross-exchange-momentum",
@@ -5489,7 +5580,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using CrossExchangeMomentum",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "funding-rate-reversal",
@@ -5505,7 +5596,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using FundingRateReversal",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "btc-4h-rsi-macd-scout",
@@ -5521,7 +5612,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using BTC4HRSIMACD",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "altseason-rotation-scout",
@@ -5530,14 +5621,14 @@
       "tier": "TIER_1",
       "strategyClass": "AltseasonRotation",
       "startingValue": 10000,
-      "currentValue": 49668.32,
+      "currentValue": 49658.52,
       "cash": 48833.12,
-      "totalReturn": 396.68,
+      "totalReturn": 396.59,
       "activePicks": [
         {
           "symbol": "SOL-USD",
           "entryPrice": 81.564362,
-          "currentPrice": 79.559608,
+          "currentPrice": 78.625633,
           "peakPrice": 82.143066,
           "entryDate": "2026-02-27T17:08:58Z",
           "signal": "BUY",
@@ -5785,7 +5876,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using AltseasonRotation",
-      "droughtScans": 27
+      "droughtScans": 28
     },
     {
       "id": "crypto-fear-reversal-scout",
@@ -5794,14 +5885,14 @@
       "tier": "TIER_1",
       "strategyClass": "FearGreedReversal",
       "startingValue": 10000,
-      "currentValue": 27908.47,
-      "cash": 25485.77,
-      "totalReturn": 179.08,
+      "currentValue": 28722.75,
+      "cash": 26321.77,
+      "totalReturn": 187.23,
       "activePicks": [
         {
           "symbol": "BNB-USD",
           "entryPrice": 614.358582,
-          "currentPrice": 603.595947,
+          "currentPrice": 598.032288,
           "peakPrice": 635.7995,
           "entryDate": "2026-02-25T14:24:35Z",
           "signal": "BUY",
@@ -5837,7 +5928,7 @@
         {
           "symbol": "BTC-USD",
           "entryPrice": 64095.886719,
-          "currentPrice": 64526.8,
+          "currentPrice": 63878.660156,
           "peakPrice": 64095.886719,
           "entryDate": "2026-02-28T06:29:02Z",
           "signal": "BUY",
@@ -6250,7 +6341,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using FearGreedReversal",
-      "droughtScans": 0
+      "droughtScans": 1
     },
     {
       "id": "crypto-bb-squeeze-scout",
@@ -6259,50 +6350,14 @@
       "tier": "TIER_1",
       "strategyClass": "BBSqueeze",
       "startingValue": 10000,
-      "currentValue": 37896.09,
-      "cash": 36440.46,
-      "totalReturn": 278.96,
+      "currentValue": 37878.4,
+      "cash": 36859.63,
+      "totalReturn": 278.78,
       "activePicks": [
-        {
-          "symbol": "LINK-USD",
-          "entryPrice": 8.889159,
-          "currentPrice": 8.47443,
-          "peakPrice": 9.242073,
-          "entryDate": "2026-02-26T17:57:23Z",
-          "signal": "BUY",
-          "reason": "BB Squeeze Breakout: bbw=0.1300 (compressed), price broke upper BB $9.2949, vol 0.2x",
-          "shares": 50.34222,
-          "allocation": 447.5,
-          "realizedVol": 63.5,
-          "kellyFraction": 0.048,
-          "symbolCategory": "crypto",
-          "stopPrice": 8.4301592,
-          "targetPrice": 9.5776592,
-          "grossTargetPrice": 9.5776592,
-          "transactionCostPct": 0.7,
-          "stopLossPct": 5.16,
-          "takeProfitPct": 7.75,
-          "riskReward": 1.5,
-          "maxHoldDays": 5,
-          "tpProbability": 0.4,
-          "signalProbability": 40.0,
-          "atrValue": 0.459,
-          "tpSlMethod": "atr",
-          "confluence_count": 2,
-          "confluence_algos": [
-            "Pairs Trading (Cointegration)",
-            "Bollinger Squeeze Breakout"
-          ],
-          "confluence_score": 65,
-          "forward_validated": false,
-          "forward_status": "insufficient_data (8/15 trades)",
-          "forward_trades": 8,
-          "forward_wr": 0.375
-        },
         {
           "symbol": "SOL-USD",
           "entryPrice": 81.566864,
-          "currentPrice": 79.559608,
+          "currentPrice": 78.625633,
           "peakPrice": 82.143066,
           "entryDate": "2026-02-27T17:08:58Z",
           "signal": "BUY",
@@ -6331,14 +6386,14 @@
           ],
           "confluence_score": 65,
           "forward_validated": false,
-          "forward_status": "insufficient_data (8/15 trades)",
-          "forward_trades": 8,
-          "forward_wr": 0.375
+          "forward_status": "insufficient_data (9/15 trades)",
+          "forward_trades": 9,
+          "forward_wr": 0.333
         },
         {
           "symbol": "BTC-USD",
           "entryPrice": 64095.886719,
-          "currentPrice": 64526.8,
+          "currentPrice": 63878.660156,
           "peakPrice": 64095.886719,
           "entryDate": "2026-02-28T06:29:02Z",
           "signal": "BUY",
@@ -6367,9 +6422,9 @@
           ],
           "confluence_score": 65,
           "forward_validated": false,
-          "forward_status": "insufficient_data (8/15 trades)",
-          "forward_trades": 8,
-          "forward_wr": 0.375
+          "forward_status": "insufficient_data (9/15 trades)",
+          "forward_trades": 9,
+          "forward_wr": 0.333
         }
       ],
       "closedPicks": [
@@ -6708,11 +6763,53 @@
           "pnl": -22.61,
           "grossReturnPct": -5.71,
           "returnPct": -6.41
+        },
+        {
+          "symbol": "LINK-USD",
+          "entryPrice": 8.889159,
+          "currentPrice": 8.388577,
+          "peakPrice": 9.242073,
+          "entryDate": "2026-02-26T17:57:23Z",
+          "signal": "BUY",
+          "reason": "BB Squeeze Breakout: bbw=0.1300 (compressed), price broke upper BB $9.2949, vol 0.2x",
+          "shares": 50.34222,
+          "allocation": 447.5,
+          "realizedVol": 63.5,
+          "kellyFraction": 0.048,
+          "symbolCategory": "crypto",
+          "stopPrice": 8.4301592,
+          "targetPrice": 9.5776592,
+          "grossTargetPrice": 9.5776592,
+          "transactionCostPct": 0.7,
+          "stopLossPct": 5.16,
+          "takeProfitPct": 7.75,
+          "riskReward": 1.5,
+          "maxHoldDays": 5,
+          "tpProbability": 0.4,
+          "signalProbability": 40.0,
+          "atrValue": 0.459,
+          "tpSlMethod": "atr",
+          "confluence_count": 2,
+          "confluence_algos": [
+            "Pairs Trading (Cointegration)",
+            "Bollinger Squeeze Breakout"
+          ],
+          "confluence_score": 65,
+          "forward_validated": false,
+          "forward_status": "insufficient_data (8/15 trades)",
+          "forward_trades": 8,
+          "forward_wr": 0.375,
+          "exitDate": "2026-02-28T06:45:54Z",
+          "exitReason": "STOP_LOSS -5.6% (ATR stop=8.4302)",
+          "grossPnl": -25.2,
+          "pnl": -28.33,
+          "grossReturnPct": -5.63,
+          "returnPct": -6.33
         }
       ],
       "status": "READY",
       "nextAction": "Scan using BBSqueeze",
-      "droughtScans": 0
+      "droughtScans": 1
     },
     {
       "id": "crypto-rsi-divergence-scout",
@@ -6855,7 +6952,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using RSIDivergence",
-      "droughtScans": 127
+      "droughtScans": 128
     },
     {
       "id": "btc-dominance-reversal-scout",
@@ -7040,7 +7137,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using BTCDomReversal",
-      "droughtScans": 89
+      "droughtScans": 90
     },
     {
       "id": "london-breakout-scout",
@@ -7093,7 +7190,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using LondonBreakout",
-      "droughtScans": 115
+      "droughtScans": 116
     },
     {
       "id": "dxy-reversal-scout",
@@ -7233,7 +7330,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using DXYReversal",
-      "droughtScans": 165
+      "droughtScans": 166
     },
     {
       "id": "forex-rsi-ema-scout",
@@ -7369,7 +7466,7 @@
       ],
       "status": "READY",
       "nextAction": "Scan using ForexRSIEMA",
-      "droughtScans": 115
+      "droughtScans": 116
     },
     {
       "id": "vwap-deviation-scalp-scout",
@@ -7385,7 +7482,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using VWAPDeviationScalp",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "ema-ribbon-momentum-scout",
@@ -7401,7 +7498,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using EMARibbonMomentum",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "bb-squeeze-breakout-scout",
@@ -7417,7 +7514,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using BBSqueezeBreakout",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "funding-rate-reversal-scout",
@@ -7433,7 +7530,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using FundingRateReversal",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "rsi-divergence-scalp-scout",
@@ -7449,7 +7546,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using RSIDivergenceScalp",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "connors-r3-scout",
@@ -7465,7 +7562,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using ConnorsR3",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "williams-r-reversion-scout",
@@ -7481,7 +7578,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using WilliamsRMeanReversion",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "triple-rsi-scout",
@@ -7497,7 +7594,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using TripleRSI",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "macd-rsi-4h-scout",
@@ -7513,7 +7610,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using MACD_RSI_4H",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "fear-greed-contrarian-scout",
@@ -7529,7 +7626,7 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using FearGreedContrarian",
-      "droughtScans": 169
+      "droughtScans": 170
     },
     {
       "id": "crypto-cross-momentum-scout",
@@ -7545,97 +7642,95 @@
       "closedPicks": [],
       "status": "READY",
       "nextAction": "Scan using CryptoCrossMomentum",
-      "droughtScans": 169
+      "droughtScans": 170
     }
   ],
   "todaysPicks": [
     {
-      "symbol": "BTC-USD",
-      "entryPrice": 64095.886719,
-      "currentPrice": 64095.886719,
-      "peakPrice": 64095.886719,
-      "entryDate": "2026-02-28T06:29:02Z",
+      "symbol": "BCH-USD",
+      "entryPrice": 448.975281,
+      "currentPrice": 448.975281,
+      "peakPrice": 448.975281,
+      "entryDate": "2026-02-28T06:45:54Z",
       "signal": "BUY",
-      "reason": "Extreme Fear Buy: F&G=11, RSI=35",
-      "shares": 0.019014,
-      "allocation": 609.38,
-      "realizedVol": 35.8,
+      "reason": "VWMA basis z-score -2.18 (deeply below fair value)",
+      "shares": 1.75121,
+      "allocation": 786.25,
+      "realizedVol": 72.3,
       "kellyFraction": 0.0,
       "symbolCategory": "crypto",
-      "stopPrice": 61588.30100446,
-      "targetPrice": 67857.26529018,
-      "grossTargetPrice": 67857.26529018,
+      "stopPrice": 418.19670933,
+      "targetPrice": 495.1431379,
+      "grossTargetPrice": 495.1431379,
       "transactionCostPct": 0.7,
-      "stopLossPct": 3.91,
-      "takeProfitPct": 5.87,
+      "stopLossPct": 6.86,
+      "takeProfitPct": 10.28,
       "riskReward": 1.5,
       "maxHoldDays": 5,
       "tpProbability": 0.4,
       "signalProbability": 40.0,
-      "atrValue": 2507.58571429,
+      "atrValue": 30.77857143,
       "tpSlMethod": "atr",
-      "algorithm": "crypto-fear-reversal-scout",
-      "algorithmName": "Extreme Fear Contrarian Buy",
+      "algorithm": "funding-rate-arb",
+      "algorithmName": "Funding Rate Arbitrage",
       "confluence_count": 2,
       "confluence_algos": [
-        "Extreme Fear Contrarian Buy",
-        "Bollinger Squeeze Breakout"
+        "Funding Rate Arbitrage",
+        "Crypto RSI Scout"
       ],
       "confluence_score": 65,
       "convergenceBoost": 2,
       "double_ignite": false,
-      "corrDedupMax": 0.959,
       "forward_validated": false,
-      "forward_status": "insufficient_data (9/15 trades)",
-      "forward_trades": 9,
-      "forward_wr": 0.333
+      "forward_status": "insufficient_data (0/15 trades)",
+      "forward_trades": 0,
+      "forward_wr": 0.0
     },
     {
-      "symbol": "BTC-USD",
-      "entryPrice": 64095.886719,
-      "currentPrice": 64095.886719,
-      "peakPrice": 64095.886719,
-      "entryDate": "2026-02-28T06:29:02Z",
+      "symbol": "BCH-USD",
+      "entryPrice": 448.975281,
+      "currentPrice": 448.975281,
+      "peakPrice": 448.975281,
+      "entryDate": "2026-02-28T06:45:54Z",
       "signal": "BUY",
-      "reason": "BB Squeeze Breakout: bbw=0.0931 (compressed), price broke upper BB $70542.6637, vol 0.4x",
-      "shares": 0.009497,
-      "allocation": 304.38,
-      "realizedVol": 35.8,
-      "kellyFraction": 0.019,
+      "reason": "[Scout] RSI oversold (27.1)",
+      "shares": 1.75121,
+      "allocation": 786.25,
+      "realizedVol": 72.3,
+      "kellyFraction": 0.0,
       "symbolCategory": "crypto",
-      "stopPrice": 61588.30100446,
-      "targetPrice": 67857.26529018,
-      "grossTargetPrice": 67857.26529018,
+      "stopPrice": 418.19670933,
+      "targetPrice": 495.1431379,
+      "grossTargetPrice": 495.1431379,
       "transactionCostPct": 0.7,
-      "stopLossPct": 3.91,
-      "takeProfitPct": 5.87,
+      "stopLossPct": 6.86,
+      "takeProfitPct": 10.28,
       "riskReward": 1.5,
       "maxHoldDays": 5,
       "tpProbability": 0.4,
       "signalProbability": 40.0,
-      "atrValue": 2507.58571429,
+      "atrValue": 30.77857143,
       "tpSlMethod": "atr",
-      "algorithm": "crypto-bb-squeeze-scout",
-      "algorithmName": "Bollinger Squeeze Breakout",
+      "algorithm": "crypto-momentum-scout",
+      "algorithmName": "Crypto RSI Scout",
       "confluence_count": 2,
       "confluence_algos": [
-        "Extreme Fear Contrarian Buy",
-        "Bollinger Squeeze Breakout"
+        "Funding Rate Arbitrage",
+        "Crypto RSI Scout"
       ],
       "confluence_score": 65,
       "convergenceBoost": 2,
       "double_ignite": false,
-      "corrDedupMax": 0.959,
       "forward_validated": false,
-      "forward_status": "insufficient_data (8/15 trades)",
-      "forward_trades": 8,
-      "forward_wr": 0.375
+      "forward_status": "insufficient_data (0/15 trades)",
+      "forward_trades": 0,
+      "forward_wr": 0.0
     }
   ],
   "marketStatus": {
     "usMarkets": "CLOSED",
     "cryptoMarkets": "24/7",
     "forexMarkets": "OPEN",
-    "lastMarketCheck": "2026-02-28T06:29:02Z"
+    "lastMarketCheck": "2026-02-28T06:45:54Z"
   }
 }
