@@ -1361,12 +1361,19 @@ function showTradeAudit(stratName) {
   const livePicks = s.forwardLivePicks || [];
 
   // Compute realized P/L (from closed trades)
-  const realizedPnl = trades.reduce(
-    (sum, t) => sum + (Number(t.pnl_pct) || 0),
-    0,
-  );
-  const wins = trades.filter((t) => (Number(t.pnl_pct) || 0) > 0).length;
+  const tPnls = trades.map(t => Number(t.pnl_pct) || 0);
+  const realizedPnl = tPnls.reduce((a, v) => a + v, 0);
+  const wins = tPnls.filter(p => p > 0).length;
   const losses = trades.length - wins;
+  const tAvg = tPnls.length > 0 ? realizedPnl / tPnls.length : 0;
+  const tMin = tPnls.length > 0 ? Math.min(...tPnls) : 0;
+  const tMax = tPnls.length > 0 ? Math.max(...tPnls) : 0;
+  const tWinPnls = tPnls.filter(p => p > 0);
+  const tLossPnls = tPnls.filter(p => p <= 0);
+  const tAvgWin = tWinPnls.length > 0 ? tWinPnls.reduce((a,v)=>a+v,0) / tWinPnls.length : 0;
+  const tAvgLoss = tLossPnls.length > 0 ? tLossPnls.reduce((a,v)=>a+v,0) / tLossPnls.length : 0;
+  const tExitReasons = {};
+  for (const t of trades) { const r = t.exit_reason || "?"; tExitReasons[r] = (tExitReasons[r] || 0) + 1; }
 
   let html = `<div class="audit-overlay" onclick="closeTradeAudit(event)">
 <div class="audit-content" onclick="event.stopPropagation()">
@@ -1380,7 +1387,18 @@ function showTradeAudit(stratName) {
   <div class="audit-stat"><label>Closed <span class="badge badge-passed" style="font-size:.55rem;vertical-align:middle">${trades.length}</span></label><span>${wins}W / ${losses}L</span></div>
   <div class="audit-stat"><label>Open <span class="badge badge-paper" style="font-size:.55rem;vertical-align:middle">${livePicks.length}</span></label><span class="metric-value">${livePicks.length > 0 ? "Active" : "None"}</span></div>
   <div class="audit-stat"><label>Total Trades</label><span class="metric-value">${trades.length + livePicks.length}</span></div>
-</div>`;
+</div>
+${trades.length > 0 ? `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0;padding:8px;background:#0f0f1a;border-radius:6px;font-size:.7rem">
+  <div><label style="color:#888;display:block">Avg P/L</label><span class="metric-value ${tAvg >= 0 ? "positive" : "negative"}">${fmtPct(tAvg, 3, true)}</span></div>
+  <div><label style="color:#888;display:block">Min P/L</label><span class="metric-value negative">${fmtPct(tMin, 3, true)}</span></div>
+  <div><label style="color:#888;display:block">Max P/L</label><span class="metric-value positive">${fmtPct(tMax, 3, true)}</span></div>
+  <div><label style="color:#888;display:block">WR</label><span class="metric-value ${wins > losses ? "positive" : "negative"}">${(100 * wins / trades.length).toFixed(1)}%</span></div>
+  <div><label style="color:#888;display:block">Avg Win</label><span class="metric-value positive">${fmtPct(tAvgWin, 3, true)}</span></div>
+  <div><label style="color:#888;display:block">Avg Loss</label><span class="metric-value negative">${fmtPct(tAvgLoss, 3, true)}</span></div>
+  <div><label style="color:#888;display:block">Profit Factor</label><span class="metric-value">${tLossPnls.length > 0 && tAvgLoss !== 0 ? Math.abs(tWinPnls.reduce((a,v)=>a+v,0) / tLossPnls.reduce((a,v)=>a+v,0)).toFixed(2) : "n/a"}</span></div>
+  <div><label style="color:#888;display:block">Exit Reasons</label><span style="color:#ccc;font-size:.6rem">${Object.entries(tExitReasons).map(([k,v]) => k + ":" + v).join(" ")}</span></div>
+</div>` : ""}`;
+
 
   // Live picks (unrealized)
   if (livePicks.length) {
@@ -1574,9 +1592,20 @@ function showBundleAudit(bundleId) {
     allPicks = allPicks.concat(picks.map((p) => ({ ...p, _strategy: sn })));
   }
 
-  const totalPnl = allTrades.reduce((a, t) => a + (Number(t.pnl_pct) || 0), 0);
-  const totalWins = allTrades.filter((t) => (Number(t.pnl_pct) || 0) > 0).length;
+  const tradePnls = allTrades.map(t => Number(t.pnl_pct) || 0);
+  const totalPnl = tradePnls.reduce((a, v) => a + v, 0);
+  const totalWins = tradePnls.filter(p => p > 0).length;
   const totalLosses = allTrades.length - totalWins;
+  const avgPnl = tradePnls.length > 0 ? totalPnl / tradePnls.length : 0;
+  const minPnl = tradePnls.length > 0 ? Math.min(...tradePnls) : 0;
+  const maxPnl = tradePnls.length > 0 ? Math.max(...tradePnls) : 0;
+  const winPnls = tradePnls.filter(p => p > 0);
+  const lossPnls = tradePnls.filter(p => p <= 0);
+  const avgWin = winPnls.length > 0 ? winPnls.reduce((a, v) => a + v, 0) / winPnls.length : 0;
+  const avgLoss = lossPnls.length > 0 ? lossPnls.reduce((a, v) => a + v, 0) / lossPnls.length : 0;
+  // Exit reason counts
+  const exitReasons = {};
+  for (const t of allTrades) { const r = t.exit_reason || "?"; exitReasons[r] = (exitReasons[r] || 0) + 1; }
 
   let html = `<div class="audit-overlay" onclick="closeTradeAudit(event)">
 <div class="audit-content" onclick="event.stopPropagation()" style="max-width:900px">
@@ -1590,6 +1619,16 @@ function showBundleAudit(bundleId) {
   <div class="audit-stat"><label>Closed</label><span class="metric-value">${allTrades.length}</span></div>
   <div class="audit-stat"><label>W / L</label><span class="metric-value ${totalWins >= totalLosses ? "positive" : "negative"}">${totalWins} / ${totalLosses}</span></div>
   <div class="audit-stat"><label>Open</label><span class="metric-value">${allPicks.length}</span></div>
+</div>
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0;padding:8px;background:#0f0f1a;border-radius:6px;font-size:.7rem">
+  <div><label style="color:#888;display:block">Avg P/L</label><span class="metric-value ${avgPnl >= 0 ? "positive" : "negative"}">${fmtPct(avgPnl, 3, true)}</span></div>
+  <div><label style="color:#888;display:block">Min P/L</label><span class="metric-value negative">${fmtPct(minPnl, 3, true)}</span></div>
+  <div><label style="color:#888;display:block">Max P/L</label><span class="metric-value positive">${fmtPct(maxPnl, 3, true)}</span></div>
+  <div><label style="color:#888;display:block">WR</label><span class="metric-value ${totalWins > totalLosses ? "positive" : "negative"}">${allTrades.length > 0 ? (100 * totalWins / allTrades.length).toFixed(1) + "%" : "n/a"}</span></div>
+  <div><label style="color:#888;display:block">Avg Win</label><span class="metric-value positive">${fmtPct(avgWin, 3, true)}</span></div>
+  <div><label style="color:#888;display:block">Avg Loss</label><span class="metric-value negative">${fmtPct(avgLoss, 3, true)}</span></div>
+  <div><label style="color:#888;display:block">Profit Factor</label><span class="metric-value">${lossPnls.length > 0 && avgLoss !== 0 ? Math.abs(winPnls.reduce((a,v)=>a+v,0) / lossPnls.reduce((a,v)=>a+v,0)).toFixed(2) : "n/a"}</span></div>
+  <div><label style="color:#888;display:block">Exit Reasons</label><span style="color:#ccc">${Object.entries(exitReasons).map(([k,v]) => k + ":" + v).join(" ")}</span></div>
 </div>
 
 <h4 class="audit-section-title">Strategies in Bundle (${stratNames.length})</h4>
