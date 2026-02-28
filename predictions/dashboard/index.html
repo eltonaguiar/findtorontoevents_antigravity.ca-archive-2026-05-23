@@ -202,6 +202,25 @@ tr.clickable{cursor:pointer}
     <div class="empty-state" id="lb-empty" style="display:none">No ranked predictors yet.</div>
   </div>
 
+  <!-- New Predictors (fewer than 3 picks) -->
+  <div class="section">
+    <h2>📈 New Predictors (Building Track Record)</h2>
+    <div style="overflow-x:auto">
+      <table id="new-predictors">
+        <thead>
+          <tr>
+            <th>Predictor</th>
+            <th>Source</th>
+            <th>Picks</th>
+            <th>Platform</th>
+          </tr>
+        </thead>
+        <tbody id="new-pred-body"></tbody>
+      </table>
+    </div>
+    <div class="empty-state" id="new-pred-empty" style="display:none">No new predictors.</div>
+  </div>
+
   <!-- Active Predictions -->
   <div class="section">
     <h2>Active Predictions (All with source links)</h2>
@@ -405,6 +424,47 @@ function closeModal() {
   document.getElementById('modal').classList.remove('active');
 }
 
+function renderNewPredictors() {
+  // Get all unique predictors from active predictions who aren't in leaderboard
+  const allActive = (currentData && currentData.active_predictions) || [];
+  const lbIds = new Set(((currentData && currentData.leaderboard) || []).map(r => r.predictor_id));
+  
+  // Group by predictor
+  const predictorMap = new Map();
+  for (const p of allActive) {
+    const pid = p.predictor_id;
+    if (!pid || lbIds.has(pid)) continue;
+    if (!predictorMap.has(pid)) {
+      predictorMap.set(pid, {
+        predictor_id: pid,
+        display_name: p.display_name || pid.split(':').pop(),
+        platform: p.platform,
+        count: 0
+      });
+    }
+    predictorMap.get(pid).count++;
+  }
+  
+  const newPredictors = Array.from(predictorMap.values()).sort((a, b) => b.count - a.count);
+  const body = document.getElementById('new-pred-body');
+  const empty = document.getElementById('new-pred-empty');
+  
+  console.log('Rendering new predictors:', newPredictors.length, 'entries');
+  
+  if (!newPredictors.length) { body.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  
+  body.innerHTML = newPredictors.map(r => {
+    const handle = extractHandle(r.predictor_id);
+    return `<tr>
+      <td><span class="predictor-name">${r.display_name}</span>${handle ? `<span class="predictor-handle">${handle}</span>` : ''}</td>
+      <td>${platformBadge(r.platform)}</td>
+      <td>${r.count}</td>
+      <td>${r.platform}</td>
+    </tr>`;
+  }).join('');
+}
+
 function renderLeaderboard() {
   const lb = (currentData && currentData.leaderboard) || [];
   const body = document.getElementById('lb-body');
@@ -585,6 +645,7 @@ async function fetchData() {
   renderDataWarning();
   updateStats();
   renderLeaderboard();
+  renderNewPredictors();
   renderActive();
 }
 

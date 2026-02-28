@@ -207,7 +207,8 @@ def export_analyst_json(conn: sqlite3.Connection, leaderboard_path: Path, active
 
 def export_leaderboard_json(conn: sqlite3.Connection, path: Path) -> None:
     sample_predictors = get_sample_predictor_ids(conn)
-    leaders = [r for r in get_leaderboard(conn) if r.get("predictor_id") not in sample_predictors]
+    # Get all predictors with at least 1 pick (not just 3+)
+    leaders = [r for r in get_leaderboard(conn, min_picks=1) if r.get("predictor_id") not in sample_predictors]
     active = [
         p for p in get_active_predictions(conn)
         if p.get("predictor_id") not in sample_predictors and not _is_sample_prediction(p)
