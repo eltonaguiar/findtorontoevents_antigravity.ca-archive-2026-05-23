@@ -69,6 +69,8 @@ def _create_tables(conn: sqlite3.Connection) -> None:
     for col, typedef in [
         ("is_known_analyst", "INTEGER DEFAULT 0"),
         ("analyst_category", "TEXT"),
+        ("event_id", "TEXT"),  # For prediction market tracking
+        ("resolution_date", "TEXT"),  # When prediction resolves
     ]:
         for table in ["predictions", "predictors"]:
             try:
@@ -213,7 +215,7 @@ def export_leaderboard_json(conn: sqlite3.Connection, path: Path) -> None:
     data = {
         "updated_at": datetime.now(timezone.utc).isoformat(),
         "leaderboard": leaders,
-        "active_predictions": active[:50],
+        "active_predictions": active,  # No limit - show all
         "total_predictions": sum(int(r.get("total_predictions") or 0) for r in leaders),
         "total_predictors": len(leaders),
     }
