@@ -453,31 +453,6 @@ TIER1_STRATEGIES = {
             "oos_wr": 52.8,
         },
     },
-    # ─── New strategies (Feb 28 2026 session) ───
-    "KAMAPullbackContinuationStrategy": {
-        "file": "baby_strategies/kama_pullback_continuation.py",
-        "agent": "chatgpt5_claude",
-        "best_pair": "BTCUSDT",
-        "best_params": {"pullback_atr": 0.5, "tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
-        "tier1_sharpe": 0.78,
-        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
-        "survivor_validated": False,  # PROMISING 6/8
-        "validation_stats": {
-            "trades": 415,
-            "wr": 33.5,
-            "p_value": 1.0,
-            "symbols_profitable": "19/24",
-        },
-    },
-    "ElderForceIndexReversionStrategy": {
-        "file": "baby_strategies/elder_force_index_reversion.py",
-        "agent": "claude_opus",
-        "best_pair": "BTCUSDT",
-        "best_params": {"fi_period": 13, "tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
-        "tier1_sharpe": 0.0,  # pending backtest
-        "passed_pairs": [],
-        "survivor_validated": False,
-    },
 }
 
 # Binance symbols to scan
