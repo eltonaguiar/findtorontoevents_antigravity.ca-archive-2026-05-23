@@ -52579,535 +52579,432 @@
   "sections": [
     {
       "section": "BUNDLE_BABIES_TOP",
-      "description": "Forward-tested strategy bundles - THE MAIN THING",
-      "updated_at": "2026-02-28T10:55:33.229055+00:00",
       "bundles": [
         {
-          "bundle_id": "bundle_single_symbol_single_timeframe_long_only_20260227",
-          "name": "Single_Symbol Single_Timeframe Long_Only",
-          "classification": {
-            "symbol_scope": "single_symbol",
-            "timeframe_scope": "single_timeframe",
-            "direction_bias": "long_only"
-          },
+          "bundle_id": "bundle_001",
+          "name": "Orderflow Absorption Ensemble",
           "strategies": [
-            "crypto_multiframe_breakout_pulse_v1",
-            "nylondon_flow_session_momentum_v1",
-            "crypto_multiframe_regime_router_v1"
+            "crypto_soc_orderflow_absorption_a01_v1",
+            "crypto_soc_orderflow_absorption_a02_v1",
+            "crypto_soc_orderflow_absorption_a03_v1",
+            "crypto_soc_orderflow_absorption_a04_v1",
+            "crypto_soc_orderflow_absorption_a05_v1",
+            "crypto_soc_orderflow_absorption_a06_v1",
+            "crypto_soc_orderflow_absorption_a07_v1",
+            "crypto_soc_orderflow_absorption_a08_v1",
+            "crypto_soc_orderflow_absorption_a09_v1",
+            "crypto_soc_orderflow_absorption_a10_v1"
           ],
-          "best_config": {
-            "symbol": "SOL/USDT",
-            "timeframe": "1h",
-            "direction": "LONG"
+          "classification": {
+            "symbol_scope": "Single",
+            "timeframe_scope": "1H",
+            "direction_bias": "Both"
           },
           "backtest": {
-            "sharpe": 5.41,
-            "win_rate": 83.33,
-            "max_dd": 4.52,
-            "trades": 12,
-            "total_return": 27.8
+            "sharpe": 0.79,
+            "win_rate": 54.3,
+            "max_dd": -15.0,
+            "trades": 2082
           },
           "forward": {
             "status": "paper",
-            "start_date": null,
-            "sharpe": 0,
-            "win_rate": 0,
-            "max_dd": 0,
-            "trades": 0,
+            "trades": 177,
             "realized_pnl": 0,
             "unrealized_pnl": 0
           },
-          "quality_score": 0,
-          "rank": 0
+          "description": "Order flow absorption detection across 10 parameter variants."
         },
         {
-          "bundle_id": "bundle_single_symbol_multi_timeframe_long_only_20260227",
-          "name": "Single_Symbol Multi_Timeframe Long_Only",
-          "classification": {
-            "symbol_scope": "single_symbol",
-            "timeframe_scope": "multi_timeframe",
-            "direction_bias": "long_only"
-          },
+          "bundle_id": "bundle_002",
+          "name": "Delta Divergence Ensemble",
           "strategies": [
-            "crypto_long_only_drift_capture_v1"
+            "crypto_soc_delta_divergence_a01_v1",
+            "crypto_soc_delta_divergence_a02_v1",
+            "crypto_soc_delta_divergence_a03_v1",
+            "crypto_soc_delta_divergence_a04_v1",
+            "crypto_soc_delta_divergence_a05_v1",
+            "crypto_soc_delta_divergence_a06_v1",
+            "crypto_soc_delta_divergence_a07_v1",
+            "crypto_soc_delta_divergence_a08_v1",
+            "crypto_soc_delta_divergence_a09_v1",
+            "crypto_soc_delta_divergence_a10_v1"
           ],
-          "best_config": {
-            "symbol": "ETH/USDT",
-            "timeframe": "1h/4h/1d",
-            "direction": "LONG"
+          "classification": {
+            "symbol_scope": "Single",
+            "timeframe_scope": "1H",
+            "direction_bias": "Both"
           },
           "backtest": {
-            "sharpe": 1.17,
-            "win_rate": 61.7,
-            "max_dd": 10.76,
-            "trades": 71,
-            "total_return": 0
+            "sharpe": 0.96,
+            "win_rate": 55.7,
+            "max_dd": -15.0,
+            "trades": 1121
           },
           "forward": {
             "status": "paper",
-            "start_date": null,
-            "sharpe": 0,
-            "win_rate": 100.0,
-            "max_dd": 0,
-            "trades": 6,
-            "realized_pnl": 1.0770632865093568,
-            "unrealized_pnl": 18.764480154716072
-          },
-          "quality_score": 0,
-          "rank": 0
-        },
-        {
-          "bundle_id": "bundle_single_symbol_partial_timeframe_long_only_20260227",
-          "name": "Single_Symbol Partial_Timeframe Long_Only",
-          "classification": {
-            "symbol_scope": "single_symbol",
-            "timeframe_scope": "partial_timeframe",
-            "direction_bias": "long_only"
-          },
-          "strategies": [
-            "crypto_multiframe_breakout_pulse_v1",
-            "crypto_multiframe_regime_router_v1"
-          ],
-          "best_config": {
-            "symbol": "ETH/USDT",
-            "timeframe": "1h",
-            "direction": "LONG"
-          },
-          "backtest": {
-            "sharpe": 5.67,
-            "win_rate": 76.92,
-            "max_dd": 1.66,
-            "trades": 13,
-            "total_return": 0
-          },
-          "forward": {
-            "status": "paper",
-            "start_date": null,
-            "sharpe": 0,
-            "win_rate": 0,
-            "max_dd": 0,
-            "trades": 0,
+            "trades": 111,
             "realized_pnl": 0,
             "unrealized_pnl": 0
           },
-          "quality_score": 0,
-          "rank": 0
+          "description": "Volume delta divergence detection. 10 variants with different thresholds."
         },
         {
-          "bundle_id": "bundle_liquidation_hunters_multi_symbol_single_tf_both_20260228",
-          "name": "Liquidation Hunters (Multi Symbol / Single TF / Both)",
-          "classification": {
-            "symbol_scope": "multi_symbol",
-            "timeframe_scope": "single_timeframe",
-            "direction_bias": "both_directions"
-          },
+          "bundle_id": "bundle_003",
+          "name": "Proxy Decoupling Ensemble",
           "strategies": [
-            "strategy_061_liquidation_wick",
-            "strategy_062_liquidation_cascade",
-            "strategy_063_liquidation_sentiment"
+            "crypto_soc_proxy_decoupling_a01_v1",
+            "crypto_soc_proxy_decoupling_a02_v1",
+            "crypto_soc_proxy_decoupling_a03_v1",
+            "crypto_soc_proxy_decoupling_a04_v1",
+            "crypto_soc_proxy_decoupling_a05_v1",
+            "crypto_soc_proxy_decoupling_a06_v1",
+            "crypto_soc_proxy_decoupling_a07_v1",
+            "crypto_soc_proxy_decoupling_a08_v1",
+            "crypto_soc_proxy_decoupling_a09_v1",
+            "crypto_soc_proxy_decoupling_a10_v1"
           ],
-          "best_config": {
-            "symbol": "BTC/ETH/SOL",
-            "timeframe": "1h",
-            "direction": "BOTH"
+          "classification": {
+            "symbol_scope": "Single",
+            "timeframe_scope": "1H",
+            "direction_bias": "Both"
           },
           "backtest": {
-            "sharpe": 2.0,
-            "win_rate": 55.0,
-            "max_dd": 15.0,
-            "trades": 0,
-            "total_return": 0
+            "sharpe": 1.7,
+            "win_rate": 58.6,
+            "max_dd": -15.0,
+            "trades": 969
           },
           "forward": {
             "status": "paper",
-            "start_date": null,
-            "sharpe": 0,
-            "win_rate": 0,
-            "max_dd": 0,
-            "trades": 0,
+            "trades": 80,
             "realized_pnl": 0,
             "unrealized_pnl": 0
           },
-          "quality_score": 0,
-          "rank": 0
+          "description": "Proxy asset decoupling detection. Finds when correlated assets diverge."
         },
         {
-          "bundle_id": "bundle_single_symbol_multi_timeframe_both_20260227",
-          "name": "Single_Symbol Multi_Timeframe Both (T2-FULL)",
-          "classification": {
-            "symbol_scope": "single_symbol",
-            "timeframe_scope": "multi_timeframe",
-            "direction_bias": "both_directions"
-          },
+          "bundle_id": "bundle_004",
+          "name": "Dynamic Risk Heat Ensemble",
           "strategies": [
-            "strategy_052_ema_ribbon"
+            "crypto_soc_dynamic_risk_heat_a01_v1",
+            "crypto_soc_dynamic_risk_heat_a02_v1",
+            "crypto_soc_dynamic_risk_heat_a03_v1",
+            "crypto_soc_dynamic_risk_heat_a04_v1",
+            "crypto_soc_dynamic_risk_heat_a05_v1",
+            "crypto_soc_dynamic_risk_heat_a06_v1",
+            "crypto_soc_dynamic_risk_heat_a07_v1",
+            "crypto_soc_dynamic_risk_heat_a08_v1",
+            "crypto_soc_dynamic_risk_heat_a09_v1",
+            "crypto_soc_dynamic_risk_heat_a10_v1"
           ],
-          "best_config": {
-            "symbol": "SOL/USDT",
-            "timeframe": "1h/4h/1d",
-            "direction": "BOTH"
+          "classification": {
+            "symbol_scope": "Single",
+            "timeframe_scope": "1H",
+            "direction_bias": "Both"
           },
           "backtest": {
-            "sharpe": 2.69,
-            "win_rate": 67.3,
-            "max_dd": 17.4,
-            "trades": 54,
-            "total_return": 0
+            "sharpe": 1.62,
+            "win_rate": 56.8,
+            "max_dd": -15.0,
+            "trades": 657
           },
           "forward": {
             "status": "paper",
-            "start_date": null,
-            "sharpe": 0,
-            "win_rate": 0,
-            "max_dd": 0,
-            "trades": 0,
+            "trades": 59,
             "realized_pnl": 0,
             "unrealized_pnl": 0
           },
-          "quality_score": 0,
-          "rank": 0
+          "description": "Dynamic risk heatmap-based trading. Adjusts exposure based on risk levels."
         },
         {
-          "bundle_id": "bundle_worldclass_ensemble_20260227",
-          "name": "World-Class Ensemble (Kimi + Elton Fusion)",
-          "classification": {
-            "symbol_scope": "multi_symbol",
-            "timeframe_scope": "multi_timeframe",
-            "direction_bias": "both_directions"
-          },
+          "bundle_id": "bundle_005",
+          "name": "MTF Opening Range Breakout",
           "strategies": [
-            "strategy_999_worldclass_ensemble"
+            "crypto_soc_mtf_orb_pivots_a01_v1",
+            "crypto_soc_mtf_orb_pivots_a02_v1",
+            "crypto_soc_mtf_orb_pivots_a03_v1",
+            "crypto_soc_mtf_orb_pivots_a04_v1",
+            "crypto_soc_mtf_orb_pivots_a05_v1",
+            "crypto_soc_mtf_orb_pivots_a06_v1",
+            "crypto_soc_mtf_orb_pivots_a07_v1",
+            "crypto_soc_mtf_orb_pivots_a08_v1",
+            "crypto_soc_mtf_orb_pivots_a09_v1",
+            "crypto_soc_mtf_orb_pivots_a10_v1"
           ],
-          "best_config": {
-            "symbol": "BTCUSDT",
-            "timeframe": "1h",
-            "direction": "both"
+          "classification": {
+            "symbol_scope": "Single",
+            "timeframe_scope": "Multi",
+            "direction_bias": "Both"
           },
           "backtest": {
-            "sharpe": 4.84,
-            "win_rate": 75.7,
-            "max_dd": 12.5,
-            "trades": 74,
-            "total_return": 245.0
+            "sharpe": 1.76,
+            "win_rate": 53.2,
+            "max_dd": -15.0,
+            "trades": 516
           },
           "forward": {
             "status": "paper",
-            "start_date": "2026-02-28T01:06:02.392791+00:00",
-            "sharpe": 0,
-            "win_rate": 0,
-            "max_dd": 0,
-            "trades": 0,
+            "trades": 50,
             "realized_pnl": 0,
             "unrealized_pnl": 0
           },
-          "quality_score": 95.0,
-          "rank": 0
+          "description": "Multi-timeframe opening range breakout with pivot levels."
         },
         {
-          "bundle_id": "bundle_multi_symbol_multi_timeframe_both_breakout_pulse_20260227",
-          "name": "Breakout Pulse Multi-Timeframe",
-          "classification": {
-            "symbol_scope": "multi_symbol",
-            "timeframe_scope": "multi_timeframe",
-            "direction_bias": "both_directions"
-          },
+          "bundle_id": "bundle_006",
+          "name": "Regime Filter Ensemble",
           "strategies": [
-            "crypto_multiframe_breakout_pulse_v1"
+            "crypto_soc_regime_filters_a01_v1",
+            "crypto_soc_regime_filters_a02_v1",
+            "crypto_soc_regime_filters_a03_v1",
+            "crypto_soc_regime_filters_a04_v1",
+            "crypto_soc_regime_filters_a05_v1",
+            "crypto_soc_regime_filters_a06_v1",
+            "crypto_soc_regime_filters_a07_v1",
+            "crypto_soc_regime_filters_a08_v1",
+            "crypto_soc_regime_filters_a09_v1",
+            "crypto_soc_regime_filters_a10_v1"
           ],
-          "best_config": {
-            "symbol": "BTC/USDT",
-            "timeframe": "5m/15m/1h",
-            "direction": "BOTH"
+          "classification": {
+            "symbol_scope": "Single",
+            "timeframe_scope": "1H",
+            "direction_bias": "Both"
           },
           "backtest": {
-            "sharpe": 16.22,
-            "win_rate": 0.93,
-            "max_dd": 0.0013,
-            "trades": 188,
-            "total_return": 0.2131
+            "sharpe": 1.83,
+            "win_rate": 56.7,
+            "max_dd": -15.0,
+            "trades": 843
           },
           "forward": {
             "status": "paper",
-            "start_date": null,
-            "sharpe": 0,
-            "win_rate": 0,
-            "max_dd": 0,
-            "trades": 0,
+            "trades": 63,
             "realized_pnl": 0,
             "unrealized_pnl": 0
           },
-          "quality_score": 0,
-          "rank": 0
+          "description": "Regime-aware filtering. Only trades when market regime matches."
         },
         {
-          "bundle_id": "bundle_multi_symbol_multi_timeframe_both_regime_router_20260227",
-          "name": "Regime Router Multi-Timeframe",
-          "classification": {
-            "symbol_scope": "multi_symbol",
-            "timeframe_scope": "multi_timeframe",
-            "direction_bias": "both_directions"
-          },
+          "bundle_id": "bundle_007",
+          "name": "Volatility Expansion Index",
           "strategies": [
-            "crypto_multiframe_regime_router_v1"
+            "crypto_soc_vol_expansion_index_a01_v1",
+            "crypto_soc_vol_expansion_index_a02_v1",
+            "crypto_soc_vol_expansion_index_a03_v1",
+            "crypto_soc_vol_expansion_index_a04_v1",
+            "crypto_soc_vol_expansion_index_a05_v1",
+            "crypto_soc_vol_expansion_index_a06_v1",
+            "crypto_soc_vol_expansion_index_a07_v1",
+            "crypto_soc_vol_expansion_index_a08_v1",
+            "crypto_soc_vol_expansion_index_a09_v1",
+            "crypto_soc_vol_expansion_index_a10_v1"
           ],
-          "best_config": {
-            "symbol": "BTC/USDT",
-            "timeframe": "5m/15m/1h",
-            "direction": "BOTH"
+          "classification": {
+            "symbol_scope": "Single",
+            "timeframe_scope": "1H",
+            "direction_bias": "Both"
           },
           "backtest": {
-            "sharpe": 5.3,
-            "win_rate": 0.6,
-            "max_dd": 0.01,
-            "trades": 304,
-            "total_return": 0.0976
+            "sharpe": 1.58,
+            "win_rate": 54.0,
+            "max_dd": -15.0,
+            "trades": 527
           },
           "forward": {
             "status": "paper",
-            "start_date": null,
-            "sharpe": 0,
-            "win_rate": 0,
-            "max_dd": 0,
-            "trades": 0,
+            "trades": 19,
             "realized_pnl": 0,
             "unrealized_pnl": 0
           },
-          "quality_score": 0,
-          "rank": 0
+          "description": "Volatility expansion breakout. Enters on vol breakout from compression."
         },
         {
-          "bundle_id": "bundle_multi_symbol_single_timeframe_both_liquidation_flow_20260227",
-          "name": "Liquidation Flow Single-Timeframe",
-          "classification": {
-            "symbol_scope": "multi_symbol",
-            "timeframe_scope": "single_timeframe",
-            "direction_bias": "both_directions"
-          },
+          "bundle_id": "bundle_008",
+          "name": "Micro Noise Filter Ensemble",
           "strategies": [
-            "crypto_liquidation_flow_exhaustion_v1"
+            "crypto_soc_micro_noise_filter_a01_v1",
+            "crypto_soc_micro_noise_filter_a02_v1",
+            "crypto_soc_micro_noise_filter_a03_v1",
+            "crypto_soc_micro_noise_filter_a04_v1",
+            "crypto_soc_micro_noise_filter_a05_v1",
+            "crypto_soc_micro_noise_filter_a06_v1",
+            "crypto_soc_micro_noise_filter_a07_v1",
+            "crypto_soc_micro_noise_filter_a08_v1",
+            "crypto_soc_micro_noise_filter_a09_v1",
+            "crypto_soc_micro_noise_filter_a10_v1"
           ],
-          "best_config": {
-            "symbol": "SOL/USDT",
-            "timeframe": "1h",
-            "direction": "BOTH"
+          "classification": {
+            "symbol_scope": "Single",
+            "timeframe_scope": "1H",
+            "direction_bias": "Both"
           },
           "backtest": {
-            "sharpe": 6.51,
-            "win_rate": 0.52,
-            "max_dd": 0,
-            "trades": 21,
-            "total_return": 0.0443
+            "sharpe": -0.7,
+            "win_rate": 52.0,
+            "max_dd": -15.0,
+            "trades": 419
           },
           "forward": {
             "status": "paper",
-            "start_date": null,
-            "sharpe": 0,
-            "win_rate": 0,
-            "max_dd": 0,
-            "trades": 0,
+            "trades": 19,
             "realized_pnl": 0,
             "unrealized_pnl": 0
           },
-          "quality_score": 0,
-          "rank": 0
+          "description": "Micro noise filtering. Removes false signals using noise detection."
         },
         {
-          "bundle_id": "bundle_multi_symbol_single_timeframe_long_momentum_20260227",
-          "name": "High-Frequency Momentum",
-          "classification": {
-            "symbol_scope": "multi_symbol",
-            "timeframe_scope": "single_timeframe",
-            "direction_bias": "long_only"
-          },
+          "bundle_id": "bundle_009",
+          "name": "Trend-Filtered Mean Reversion",
           "strategies": [
-            "crypto_multiframe_breakout_pulse_v1",
-            "crypto_multiframe_regime_router_v1"
+            "crypto_soc_trend_filtered_meanrev_a01_v1",
+            "crypto_soc_trend_filtered_meanrev_a02_v1",
+            "crypto_soc_trend_filtered_meanrev_a03_v1",
+            "crypto_soc_trend_filtered_meanrev_a04_v1",
+            "crypto_soc_trend_filtered_meanrev_a05_v1",
+            "crypto_soc_trend_filtered_meanrev_a06_v1",
+            "crypto_soc_trend_filtered_meanrev_a07_v1",
+            "crypto_soc_trend_filtered_meanrev_a08_v1",
+            "crypto_soc_trend_filtered_meanrev_a09_v1",
+            "crypto_soc_trend_filtered_meanrev_a10_v1"
           ],
-          "best_config": {
-            "symbol": "ETH/USDT",
-            "timeframe": "5m",
-            "direction": "LONG"
+          "classification": {
+            "symbol_scope": "Single",
+            "timeframe_scope": "1H",
+            "direction_bias": "Both"
           },
           "backtest": {
-            "sharpe": 14.38,
-            "win_rate": 0.93,
-            "max_dd": 0.0001,
-            "trades": 290,
-            "total_return": 0.01
+            "sharpe": 1.2,
+            "win_rate": 37.4,
+            "max_dd": -15.0,
+            "trades": 200
           },
           "forward": {
             "status": "paper",
-            "start_date": null,
-            "sharpe": 0,
-            "win_rate": 0,
-            "max_dd": 0,
-            "trades": 0,
+            "trades": 10,
             "realized_pnl": 0,
             "unrealized_pnl": 0
           },
-          "quality_score": 0,
-          "rank": 0
+          "description": "Mean reversion only in trending markets. Filters choppy conditions."
         },
         {
-          "bundle_id": "bundle_multi_symbol_multi_timeframe_both_20260227",
-          "name": "Multi_Symbol Multi_Timeframe Both (Crown Jewel)",
-          "classification": {
-            "symbol_scope": "multi_symbol",
-            "timeframe_scope": "multi_timeframe",
-            "direction_bias": "both_directions"
-          },
+          "bundle_id": "bundle_010",
+          "name": "Top Performers (Curated)",
           "strategies": [
-            "VolumeWeightedCandleSequenceStrategy"
+            "funding_momentum",
+            "crypto_rsi_whaleconfirmed_v1",
+            "multi_period_rsi_confluence",
+            "drawdown_recovery_rsi",
+            "atr_regime_rsi",
+            "crypto_keltner_compression_expansion_v1",
+            "crypto_vwap_deviation_reversion_volfilter_v1"
           ],
-          "best_config": {
-            "symbol": "BTCUSDT",
-            "timeframe": "1d",
-            "direction": "BOTH"
+          "classification": {
+            "symbol_scope": "Multi",
+            "timeframe_scope": "Multi",
+            "direction_bias": "Both"
           },
           "backtest": {
-            "sharpe": 2.21,
-            "win_rate": 0.489,
-            "max_dd": 0.034,
-            "trades": 99052,
-            "total_return": 0
+            "sharpe": 0.61,
+            "win_rate": 43.0,
+            "max_dd": -15.0,
+            "trades": 2972
           },
           "forward": {
             "status": "paper",
-            "start_date": "2026-02-27T23:31:35.944081+00:00",
-            "sharpe": 0,
-            "win_rate": 0,
-            "max_dd": 0,
-            "trades": 0,
+            "trades": 218,
             "realized_pnl": 0,
             "unrealized_pnl": 0
           },
-          "quality_score": 95.0,
-          "rank": 0
+          "description": "Hand-picked strategies with best forward performance."
         },
         {
-          "bundle_id": "bundle_multi_symbol_partial_timeframe_both_20260227",
-          "name": "Multi_Symbol Partial_Timeframe Both",
-          "classification": {
-            "symbol_scope": "multi_symbol",
-            "timeframe_scope": "partial_timeframe",
-            "direction_bias": "both_directions"
-          },
+          "bundle_id": "bundle_011",
+          "name": "Codex GPT5 Agent Portfolio",
           "strategies": [
-            "AsianSessionRangeBreakoutStrategy",
-            "ConsecutiveBodyRatioShiftStrategy",
-            "IchimokuCloudBreakoutStrategy"
+            "crypto_mtf_ema_slope_alignment_v1",
+            "crypto_keltner_compression_expansion_v1",
+            "crypto_vwap_deviation_reversion_volfilter_v1",
+            "crypto_choppiness_regime_switch_v1",
+            "crypto_adx_pullback_trendresume_v1",
+            "crypto_donchian_atr_breakout_retest_v1",
+            "crypto_drawdown_convexity_recovery_v1",
+            "crypto_roc_acceleration_trend_v1",
+            "crypto_kalman_trend_residual_reversion_v1",
+            "crypto_liquidity_wick_reversal_v1"
           ],
-          "best_config": {
-            "symbol": "BTCUSDT",
-            "timeframe": "1h",
-            "direction": "BOTH"
+          "classification": {
+            "symbol_scope": "Multi",
+            "timeframe_scope": "Multi",
+            "direction_bias": "Both"
           },
           "backtest": {
-            "sharpe": 16.75,
-            "win_rate": 0.68,
-            "max_dd": 0.003,
-            "trades": 31889,
-            "total_return": 0
+            "sharpe": 1.85,
+            "win_rate": 48.9,
+            "max_dd": -15.0,
+            "trades": 998
           },
           "forward": {
             "status": "paper",
-            "start_date": "2026-02-27T23:31:35.944081+00:00",
-            "sharpe": 0,
-            "win_rate": 0,
-            "max_dd": 0,
-            "trades": 0,
+            "trades": 57,
             "realized_pnl": 0,
             "unrealized_pnl": 0
           },
-          "quality_score": 90.0,
-          "rank": 0
+          "description": "All active strategies from the Codex GPT5 AI agent."
         },
         {
-          "bundle_id": "bundle_single_symbol_partial_timeframe_both_20260227",
-          "name": "Single_Symbol Partial_Timeframe Both (High Sharpe)",
-          "classification": {
-            "symbol_scope": "single_symbol",
-            "timeframe_scope": "partial_timeframe",
-            "direction_bias": "both_directions"
-          },
+          "bundle_id": "bundle_012",
+          "name": "Cursor AI Agent Portfolio",
           "strategies": [
-            "ThreeBarInsidePatternStrategy",
-            "MACDTrendMomentumStrategy",
-            "MarketStructureVolumeStrategy",
-            "SessionVwapAnchorResetStrategy"
+            "funding_momentum",
+            "crypto_rsi_whaleconfirmed_v1"
           ],
-          "best_config": {
-            "symbol": "ETHUSDT",
-            "timeframe": "1h",
-            "direction": "BOTH"
+          "classification": {
+            "symbol_scope": "Multi",
+            "timeframe_scope": "Multi",
+            "direction_bias": "Both"
           },
           "backtest": {
-            "sharpe": 16.23,
-            "win_rate": 0.865,
-            "max_dd": 0.093,
-            "trades": 74,
-            "total_return": 0
+            "sharpe": 0.71,
+            "win_rate": 42.5,
+            "max_dd": -15.0,
+            "trades": 2239
           },
           "forward": {
             "status": "paper",
-            "start_date": "2026-02-27T23:31:35.944081+00:00",
-            "sharpe": 0,
-            "win_rate": 0,
-            "max_dd": 0,
-            "trades": 0,
+            "trades": 138,
             "realized_pnl": 0,
             "unrealized_pnl": 0
           },
-          "quality_score": 85.0,
-          "rank": 0
+          "description": "All active strategies from the Cursor AI agent."
         },
         {
-          "bundle_id": "bundle_survivor_validated_multi_symbol_multi_strategy_20260228",
-          "name": "Survivor Validated (Statistically Proven)",
-          "classification": {
-            "symbol_scope": "multi_symbol",
-            "timeframe_scope": "multi_timeframe",
-            "direction_bias": "long_only"
-          },
+          "bundle_id": "bundle_013",
+          "name": "Survivor Validated (Incubator)",
           "strategies": [
-            "connors_rsi2",
-            "vwap_mean_reversion",
-            "bollinger_mean_reversion",
-            "rsi_extreme_reversal",
-            "macd_divergence",
-            "supertrend",
-            "keltner_mean_reversion",
-            "connors_r3",
-            "williams_r_oversold",
-            "volatility_scaled"
+            "crypto_keltner_compression_expansion_v1",
+            "crypto_vwap_deviation_reversion_volfilter_v1",
+            "crypto_macd_price_forecast_v1"
           ],
-          "best_config": {
-            "symbol": "BTCUSDT",
-            "timeframe": "1d",
-            "direction": "LONG"
+          "classification": {
+            "symbol_scope": "Multi",
+            "timeframe_scope": "Multi",
+            "direction_bias": "Both"
           },
           "backtest": {
-            "sharpe": 2.06,
-            "win_rate": 67.6,
-            "max_dd": 5.0,
-            "trades": 5262,
-            "total_return": 31.3
+            "sharpe": 1.77,
+            "win_rate": 42.0,
+            "max_dd": -15.0,
+            "trades": 276
           },
           "forward": {
             "status": "paper",
-            "start_date": "2026-02-28T09:33:29.614837+00:00",
-            "sharpe": 0,
-            "win_rate": 0,
-            "max_dd": 0,
-            "trades": 0,
+            "trades": 22,
             "realized_pnl": 0,
             "unrealized_pnl": 0
           },
-          "quality_score": 97.0,
-          "rank": 1
+          "description": "Strategies matching the 10 survivor-validated algos from 5yr backtesting."
         }
-      ],
-      "audit_trail_note": "Full trade history in bundle_babies.db table: bundle_trades"
+      ]
     }
   ],
   "total_bundles": 13,
