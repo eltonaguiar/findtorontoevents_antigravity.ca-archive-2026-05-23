@@ -127,11 +127,42 @@ class CrawlerEngine:
         return None
     
     def _fetch_scrapling(self, url: str) -> str | None:
-        """Fetch using Scrapling with TLS fingerprint evasion."""
-        fetcher = Fetcher(auto_match=False, timeout=self.timeout)
-        resp = fetcher.get(url, headers=DEFAULT_HEADERS)
-        if resp.status == 200:
-            return resp.text
+        """Fetch using Scrapling with TLS fingerprint evasion and stealth."""
+        try:
+            from scrapling import Fetcher
+            
+            # Configure Fetcher with stealth mode enabled
+            # auto_match=True enables automatic browser fingerprint matching
+            Fetcher.configure(auto_match=True)
+            
+            fetcher = Fetcher(timeout=self.timeout)
+            
+            # Add stealth headers and rotate User-Agent
+            import random
+            user_agents = [
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:121.0) Gecko/20100101 Firefox/121.0",
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Safari/605.1.15",
+            ]
+            
+            headers = {
+                **DEFAULT_HEADERS,
+                "User-Agent": random.choice(user_agents),
+                "Accept-Language": random.choice(["en-US,en;q=0.9", "en-GB,en;q=0.8", "en-CA,en;q=0.9"]),
+            }
+            
+            resp = fetcher.get(url, headers=headers)
+            
+            if resp.status == 200:
+                print(f"  ✓ Scrapling stealth fetch successful")
+                return resp.text
+            else:
+                print(f"  Scrapling returned status {resp.status}")
+                
+        except Exception as e:
+            print(f"  Scrapling error: {e}")
+        
         return None
     
     async def _fetch_playwright(self, url: str) -> str | None:
