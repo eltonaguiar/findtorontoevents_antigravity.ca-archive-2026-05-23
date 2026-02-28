@@ -26,6 +26,9 @@ jobs:
       - name: Run forward signal scanner
         run: python incubator/backtest_team/forward_signal_scanner.py --full
 
+      - name: Sync forward signals to bundle trades
+        run: python sync_forward_to_bundles.py
+
       - name: Send freshpicks to Discord
         if: always()
         env:
@@ -37,7 +40,7 @@ jobs:
         run: |
           git config user.name "Forward Signal Scanner"
           git config user.email "scanner@bot"
-          git add incubator/forward_test.db incubator/backtest_results/forward_signals.json
+          git add incubator/forward_test.db incubator/backtest_results/forward_signals.json battleground/data/bundle_babies.db
           git diff --cached --quiet || git commit -m "Forward scan $(date -u '+%Y-%m-%d %H:%M UTC')"
           git pull --rebase origin main
           git push

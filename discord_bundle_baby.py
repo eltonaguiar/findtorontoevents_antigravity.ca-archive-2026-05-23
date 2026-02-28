@@ -22,6 +22,23 @@ REPO_ROOT = Path(__file__).resolve().parent
 BUNDLE_DB = REPO_ROOT / "battleground" / "data" / "bundle_babies.db"
 BATTLEGROUND = REPO_ROOT / "battleground" / "data" / "baby_strats_dashboard.json"
 
+BINANCE_PRICE_URL = "https://api.binance.com/api/v3/ticker/price"
+
+
+def fetch_live_prices(symbols: List[str]) -> Dict[str, float]:
+    """Fetch current prices from Binance."""
+    prices = {}
+    for sym in set(symbols):
+        if not sym:
+            continue
+        try:
+            resp = requests.get(f"{BINANCE_PRICE_URL}?symbol={sym}", timeout=8)
+            if resp.status_code == 200:
+                prices[sym] = float(resp.json()["price"])
+        except Exception:
+            pass
+    return prices
+
 
 def get_bundle_babies() -> List[Dict]:
     """Get bundle babies from database, sorted by forward performance"""
@@ -112,8 +129,8 @@ def calculate_progress_to_tp(trade: Dict) -> float:
 def generate_discord_message() -> str:
     """Generate Discord message for bundle babies - THE RECOMMENDED VIEW"""
     now = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
-    bundles = get_bundle_babies()
-    
+    bundles = [b for b in get_bundle_babies() if b.get('forward_trades', 0) > 0]
+
     if not bundles:
         return f"""[BUNDLE BABIES - TOP TIER STRATEGIES]
 *{now}* | Command: `!fc-bundle`
@@ -175,26 +192,36 @@ FORWARD (Live Paper Trading - THE MAIN THING):
 ```
 """
         
-        # Get recent picks
+        # Get recent picks and enrich with live prices
         trades = get_bundle_trades(bundle['bundle_id'], 5)
         if trades:
+            open_symbols = [t['symbol'] for t in trades if t['status'] == 'OPEN' and t.get('symbol')]
+            live_prices = fetch_live_prices(open_symbols) if open_symbols else {}
+
             msg += "**Recent Picks:**\n```\n"
             msg += f"{'Status':<8} {'Side':<6} {'Entry (EST)':<14} {'Progress':<12} {'P&L':<10}\n"
             msg += "-" * 54 + "\n"
-            
+
             for t in trades:
                 status = t['status']
                 side = t['side'][:5]
                 entry = format_timestamp(t['entry_time_est'])
-                
+
                 if status == 'CLOSED':
                     pnl = f"{t['realized_pnl_pct']:+.2f}%"
                     progress = t.get('exit_reason', 'N/A')
                 else:
-                    pnl = f"{t['unrealized_pnl_pct']:+.2f}%"
+                    current = live_prices.get(t.get('symbol'), t['entry_price'])
+                    t['current_price'] = current
                     progress_pct = calculate_progress_to_tp(t)
                     progress = f"{progress_pct:.0f}% to TP"
-                
+                    ep = t['entry_price']
+                    if t['side'] == 'LONG':
+                        live_pnl = ((current - ep) / ep) * 100
+                    else:
+                        live_pnl = ((ep - current) / ep) * 100
+                    pnl = f"{live_pnl:+.2f}%"
+
                 msg += f"{status:<8} {side:<6} {entry:<14} {progress:<12} {pnl:<10}\n"
             
             msg += "```\n"
