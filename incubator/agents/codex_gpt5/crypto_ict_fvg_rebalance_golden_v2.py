@@ -31,6 +31,7 @@ class CryptoICTFVGRebalanceGoldenStrategy:
         self.vol_period = self.params.get("vol_period", 24)
         self.structure_window = self.params.get("structure_window", 8)
         self.vol_multiplier = self.params.get("vol_multiplier", 1.0)
+        self.vol_spike_mult = self.params.get("vol_spike_mult", self.vol_multiplier)
         self.fvg_lookback = self.params.get("fvg_lookback", 28)
         self.fvg_max_age = self.params.get("fvg_max_age", 18)
         self.displacement_atr_mult = self.params.get("displacement_atr_mult", 0.8)
