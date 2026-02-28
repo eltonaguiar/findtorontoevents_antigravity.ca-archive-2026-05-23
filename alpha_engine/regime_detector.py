@@ -47,6 +47,9 @@ def detect_regime(btc_prices: list, fear_greed: int = 50) -> dict:
     neg_moves = [abs(min(returns[i], 0)) for i in range(-14, 0)]
     adx_proxy = abs(sum(pos_moves) - sum(neg_moves)) / (sum(pos_moves) + sum(neg_moves) + 1e-10) * 100
 
+    # Hurst exponent for trend persistence / mean-reversion detection
+    hurst = _hurst_exponent(prices)
+
     metrics = {
         "roc_7d": round(roc_7d, 4),
         "roc_20d": round(roc_20d, 4),
@@ -55,6 +58,7 @@ def detect_regime(btc_prices: list, fear_greed: int = 50) -> dict:
         "vol_ratio": round(vol_ratio, 2),
         "adx_proxy": round(adx_proxy, 1),
         "fear_greed": fear_greed,
+        "hurst": round(hurst, 3),
     }
 
     sub_regimes = []
@@ -74,10 +78,25 @@ def detect_regime(btc_prices: list, fear_greed: int = 50) -> dict:
     elif adx_proxy < 20:
         sub_regimes.append("MEAN_REVERTING")
 
+    # Hurst-based regime refinement: catch trends/MR the ADX proxy misses
+    has_trending = any("TRENDING" in s for s in sub_regimes)
+    has_mr = "MEAN_REVERTING" in sub_regimes
+
+    if hurst > 0.65 and not has_trending:
+        sub_regimes.append("TRENDING_UP" if roc_20d > 0 else "TRENDING_DOWN")
+    if hurst < 0.35 and not has_mr:
+        sub_regimes.append("MEAN_REVERTING")
+
     regime = sub_regimes[0] if sub_regimes else "NEUTRAL"
     confidence = min(adx_proxy / 50, 1.0) if "TRENDING" in regime else 0.5
     if regime == "CRISIS":
         confidence = min(abs(drawdown_7d) * 5, 1.0)
+
+    # Hurst confirmation boost: if Hurst agrees with detected regime, increase confidence
+    if "TRENDING" in regime and hurst > 0.6:
+        confidence = min(confidence + 0.15, 1.0)
+    elif regime == "MEAN_REVERTING" and hurst < 0.4:
+        confidence = min(confidence + 0.15, 1.0)
 
     return {
         "regime": regime,
@@ -88,6 +107,10 @@ def detect_regime(btc_prices: list, fear_greed: int = 50) -> dict:
     }
 
 
+# Hurst exponent guidance:
+#   H > 0.6 favors trend-following strategies (momentum, breakout, trend_following)
+#   H < 0.4 favors mean-reversion strategies (mean_reversion, multi_sigma_reversal, autocorrelation_exploiter)
+#   0.4 <= H <= 0.6 is random walk territory — regime-agnostic strategies preferred
 STRATEGY_REGIME_COMPATIBILITY = {
     "mean_reversion": ["MEAN_REVERTING", "HIGH_VOLATILITY", "CRISIS"],
     "multi_sigma_reversal": ["MEAN_REVERTING", "HIGH_VOLATILITY", "CRISIS"],
@@ -126,3 +149,61 @@ def _std(values):
     mean = sum(values) / len(values)
     variance = sum((x - mean) ** 2 for x in values) / (len(values) - 1)
     return variance ** 0.5
+
+
+def _hurst_exponent(prices: list, min_chunk: int = 8) -> float:
+    """Estimate Hurst exponent via Rescaled Range (R/S) analysis.
+
+    H < 0.4  -> mean-reverting
+    0.4 <= H <= 0.6 -> random walk
+    H > 0.6  -> trending/persistent
+
+    Uses log-log regression of R/S vs chunk size.
+    Returns 0.5 (random walk) on insufficient data.
+    """
+    import math
+
+    if len(prices) < min_chunk * 2:
+        return 0.5
+
+    returns = [(prices[i] - prices[i - 1]) / prices[i - 1] for i in range(1, len(prices))]
+    n = len(returns)
+
+    # Test multiple chunk sizes (powers of 2 that fit)
+    chunk_sizes = []
+    rs_values = []
+    size = min_chunk
+    while size <= n // 2:
+        chunk_sizes.append(size)
+        rs_list = []
+        for start in range(0, n - size + 1, size):
+            chunk = returns[start:start + size]
+            mean_c = sum(chunk) / len(chunk)
+            deviations = [sum(chunk[:k + 1]) - (k + 1) * mean_c for k in range(len(chunk))]
+            R = max(deviations) - min(deviations)
+            S = _std(chunk)
+            if S > 0:
+                rs_list.append(R / S)
+        if rs_list:
+            rs_values.append(sum(rs_list) / len(rs_list))
+        size *= 2
+
+    if len(chunk_sizes) < 2:
+        return 0.5
+
+    # Log-log regression: log(R/S) = H * log(n) + c
+    log_sizes = [math.log(s) for s in chunk_sizes]
+    log_rs = [math.log(max(r, 1e-10)) for r in rs_values]
+
+    # Simple OLS: H = cov(x,y) / var(x)
+    n_pts = len(log_sizes)
+    mean_x = sum(log_sizes) / n_pts
+    mean_y = sum(log_rs) / n_pts
+    cov_xy = sum((log_sizes[i] - mean_x) * (log_rs[i] - mean_y) for i in range(n_pts))
+    var_x = sum((x - mean_x) ** 2 for x in log_sizes)
+
+    if var_x == 0:
+        return 0.5
+
+    H = cov_xy / var_x
+    return max(0.0, min(1.0, H))  # Clamp to [0, 1]

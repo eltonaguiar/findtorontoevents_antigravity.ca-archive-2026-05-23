@@ -1,11 +1,12 @@
 """
 ALPHA_ENGINE — ML Signal Ranker
 ================================
-Random Forest ensemble that learns from closed picks to predict
-win probability for new signals. Self-improving over time.
+LightGBM ensemble (with RandomForest fallback) that learns from closed
+picks to predict win probability for new signals. Self-improving over time.
 
-Features: 18 engineered features per signal.
-Model: RandomForestClassifier with balanced class weights.
+Features: 25 engineered features per signal.
+Model: LGBMClassifier primary, RandomForestClassifier fallback.
+Meta-labeling: probability gate at 0.65 suppresses low-confidence signals.
 Fallback: Heuristic scoring when < 50 closed picks (cold start).
 
 Training is automatic: triggers when enough data accumulates.
@@ -22,6 +23,19 @@ import numpy as np
 import pandas as pd
 
 from config import DATA_DIR, ML_MODEL_PATH, ML_WEIGHTS_PATH
+
+# ---------------------------------------------------------------------------
+# LightGBM availability check (fall back to sklearn RF if not installed)
+# ---------------------------------------------------------------------------
+try:
+    import lightgbm as lgb
+    _HAS_LIGHTGBM = True
+except ImportError:
+    _HAS_LIGHTGBM = False
+
+# Meta-labeling: signals with predicted win probability below this gate
+# are suppressed (scored below the scanner's MIN_ML_SCORE = 0.50 threshold).
+META_LABEL_PROBABILITY_GATE = 0.65
 
 
 # ---------------------------------------------------------------------------
@@ -77,6 +91,13 @@ class MLSignalRanker:
         "signal_convergence",   # how many strategies agree on this symbol
         "category_momentum",    # recent performance of this asset category
         "bb_pct_b",             # Bollinger %B at entry
+        "spread_pct",           # (ask-bid)/mid estimate
+        "wick_ratio",           # upper+lower wick / total candle range
+        "consecutive_losses",   # strategy's recent consecutive loss count
+        "strategy_pnl_last10",  # normalized P/L of last 10 trades
+        "market_fear_greed",    # Fear & Greed index normalized 0-1
+        "funding_rate",         # Binance perp funding rate
+        "entry_distance_vwap",  # distance from VWAP normalized
     ]
 
     CATEGORY_MAP = {"crypto": 0, "forex": 1, "stock": 2, "penny": 3, "meme": 4}
@@ -122,8 +143,7 @@ class MLSignalRanker:
         if len(X) < self.MIN_SAMPLES_TO_TRAIN:
             return {"status": "insufficient_features", "samples": len(X)}
 
-        # Train Random Forest
-        from sklearn.ensemble import RandomForestClassifier
+        # Train model — LightGBM primary, RandomForest fallback
         from sklearn.model_selection import cross_val_score, train_test_split
         from sklearn.pipeline import Pipeline
         from sklearn.preprocessing import StandardScaler
@@ -133,20 +153,40 @@ class MLSignalRanker:
             X, y, test_size=0.2, random_state=42, stratify=y if len(np.unique(y)) > 1 else None
         )
 
-        rf = RandomForestClassifier(
-            n_estimators=200,
-            max_depth=8,
-            min_samples_split=5,
-            min_samples_leaf=2,
-            class_weight="balanced",
-            random_state=42,
-            n_jobs=-1,
-        )
+        if _HAS_LIGHTGBM:
+            estimator = lgb.LGBMClassifier(
+                n_estimators=300,
+                max_depth=6,
+                learning_rate=0.05,
+                num_leaves=31,
+                min_child_samples=5,
+                subsample=0.8,
+                colsample_bytree=0.8,
+                class_weight="balanced",
+                random_state=42,
+                n_jobs=-1,
+                verbose=-1,
+            )
+            model_type = "lightgbm"
+            step_name = "lgbm"
+        else:
+            from sklearn.ensemble import RandomForestClassifier
+            estimator = RandomForestClassifier(
+                n_estimators=200,
+                max_depth=8,
+                min_samples_split=5,
+                min_samples_leaf=2,
+                class_weight="balanced",
+                random_state=42,
+                n_jobs=-1,
+            )
+            model_type = "random_forest"
+            step_name = "rf"
 
         # Wrap in Pipeline with StandardScaler so features are on the same scale
         self.model = Pipeline([
             ("scaler", StandardScaler()),
-            ("rf", rf),
+            (step_name, estimator),
         ])
 
         # Cross-validation on training split using ROC-AUC (correct for imbalanced data)
@@ -170,12 +210,14 @@ class MLSignalRanker:
             "samples": len(X),
         }, str(ML_MODEL_PATH))
 
-        # Feature importance (access through Pipeline step "rf")
+        # Feature importance (access through Pipeline step)
+        trained_estimator = self.model.named_steps[step_name]
         importances = dict(zip(self.FEATURES[:X.shape[1]],
-                               self.model.named_steps["rf"].feature_importances_.tolist()))
+                               trained_estimator.feature_importances_.tolist()))
 
         metrics = {
             "status": "trained",
+            "model_type": model_type,
             "samples": len(X),
             "cv_roc_auc": round(float(cv_scores.mean()), 4),
             "cv_std": round(float(cv_scores.std()), 4),
@@ -204,7 +246,19 @@ class MLSignalRanker:
             feat = self._signal_to_features(row.to_dict(), stats)
             if feat is not None:
                 features_list.append(feat)
-                labels.append(1 if row["status"] == "WON" else 0)
+                # Triple-barrier labeling:
+                #   WON (TP hit) -> 1, LOST (SL hit) -> 0,
+                #   TIME_EXPIRY -> 1 if pnl_pct > 0 else 0
+                status = row.get("status", "")
+                if status == "WON":
+                    label = 1
+                elif status == "LOST":
+                    label = 0
+                else:
+                    # TIME_EXPIRY or other — use realized PnL
+                    pnl = float(row.get("pnl_pct", 0) or 0)
+                    label = 1 if pnl > 0 else 0
+                labels.append(label)
 
         if not features_list:
             return np.array([]), np.array([])
@@ -237,6 +291,14 @@ class MLSignalRanker:
                 0.0,  # signal_convergence placeholder
                 0.0,  # category_momentum placeholder
                 0.5,  # bb_pct_b placeholder
+                # --- 7 new features (v2) ---
+                max(0, min(signal.get("spread_pct", 0.001) or 0.001, 0.05)),
+                max(0, min(signal.get("wick_ratio", 0.5) or 0.5, 1.0)),
+                min(signal.get("consecutive_losses", 0) or 0, 20) / 20.0,
+                max(-1, min(signal.get("strategy_pnl_last10", 0) or 0, 1)),
+                max(0, min(signal.get("market_fear_greed", 0.5) or 0.5, 1.0)),
+                max(-0.01, min(signal.get("funding_rate", 0) or 0, 0.01)) / 0.01,
+                max(-1, min(signal.get("entry_distance_vwap", 0) or 0, 1)),
             ]
             return np.array(feat, dtype=np.float64)
         except Exception:
@@ -254,8 +316,11 @@ class MLSignalRanker:
             if feat is not None:
                 try:
                     proba = self.model.predict_proba(feat.reshape(1, -1))[0]
-                    # proba[1] = probability of class 1 (WIN)
-                    return float(proba[1]) if len(proba) > 1 else float(proba[0])
+                    win_prob = float(proba[1]) if len(proba) > 1 else float(proba[0])
+                    # Meta-labeling gate: if model says < 65% win probability, suppress signal
+                    if win_prob < META_LABEL_PROBABILITY_GATE:
+                        return win_prob * 0.5  # Reduce score below MIN_ML_SCORE threshold
+                    return win_prob
                 except Exception:
                     pass
 
@@ -363,6 +428,9 @@ class MLSignalRanker:
 # Module self-test
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
+    print(f"LightGBM available: {_HAS_LIGHTGBM}")
+    print(f"Probability gate: {META_LABEL_PROBABILITY_GATE}")
+    print(f"Feature count: {len(MLSignalRanker.FEATURES)}")
     ranker = MLSignalRanker()
     test_signal = {
         "strategy": "btc_ichimoku_cloud",
@@ -371,6 +439,8 @@ if __name__ == "__main__":
         "rsi_at_entry": 45,
         "volume_ratio": 2.3,
         "risk_reward": 2.1,
+        "funding_rate": 0.0003,
+        "market_fear_greed": 0.35,
     }
     score = ranker.score_signal(test_signal)
     print(f"ML Ranker initialized (trained={ranker.is_trained})")
