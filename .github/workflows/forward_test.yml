@@ -15,6 +15,9 @@ on:
         required: true
         default: '24'
 
+permissions:
+  contents: write
+
 jobs:
   forward-test:
     runs-on: ubuntu-latest
@@ -106,4 +109,9 @@ jobs:
         git add alpha_engine/data/survivor_backtest_results.json 2>/dev/null || true
         git diff --staged --quiet && echo "No changes to commit" && exit 0
         git commit -m "Forward test results: $(date)" || exit 0
-        git push
+        for i in 1 2 3; do
+          git pull --rebase origin main || true
+          git push origin main && break
+          echo "Push attempt $i failed, retrying in 5s..."
+          sleep 5
+        done
