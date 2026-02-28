@@ -493,6 +493,8 @@ function openStrategyModal(strategyName) {
   const title = document.getElementById('modalTitle');
   const tbody = document.getElementById('modalTradesBody');
 
+  if (!modal || !title || !tbody) return;
+
   title.textContent = 'The Neural Net - ' + strategyName.replace(/_/g, ' ') + ' Trades';
 
   if (!_systemData) {
@@ -530,7 +532,8 @@ function openStrategyModal(strategyName) {
 }
 
 function closeModal() {
-  document.getElementById('tradeModal').classList.remove('active');
+  const modal = document.getElementById('tradeModal');
+  if (modal) modal.classList.remove('active');
 }
 
 function calculateDuration(start, end) {
@@ -544,7 +547,8 @@ function calculateDuration(start, end) {
 }
 
 // Close modal on overlay click
-document.getElementById('tradeModal').addEventListener('click', (e) => {
+const _tradeModal = document.getElementById('tradeModal');
+if (_tradeModal) _tradeModal.addEventListener('click', (e) => {
   if (e.target.id === 'tradeModal') closeModal();
 });
 
