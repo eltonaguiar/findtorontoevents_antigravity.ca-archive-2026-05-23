@@ -2,8 +2,8 @@
 Crypto ICT Fair Value Gap Rebalance Golden - Baby Strat
 
 Design reference:
-- ICT displacement + fair value gap re-entry
-- Linda Raschke style trend filter to avoid chop
+- ICT displacement + fair value gap (FVG) rebalance
+- Toby Crabel narrow-range expansion for timing quality
 """
 import numpy as np
 import pandas as pd
@@ -25,21 +25,19 @@ class Signal:
 class CryptoICTFVGRebalanceGoldenStrategy:
     def __init__(self, params: Optional[Dict] = None):
         self.params = params or {}
-        self.fast_ema = self.params.get("fast_ema", 20)
-        self.slow_ema = self.params.get("slow_ema", 50)
-        self.atr_period = self.params.get("atr_period", 14)
-        self.vol_period = self.params.get("vol_period", 24)
-        self.structure_window = self.params.get("structure_window", 8)
-        self.vol_multiplier = self.params.get("vol_multiplier", 1.0)
-        self.vol_spike_mult = self.params.get("vol_spike_mult", self.vol_multiplier)
-        self.fvg_lookback = self.params.get("fvg_lookback", 28)
-        self.fvg_max_age = self.params.get("fvg_max_age", 18)
-        self.trend_threshold = self.params.get("trend_threshold", 0.2)
-        self.displacement_atr_mult = self.params.get("displacement_atr_mult", 0.8)
-        self.retest_buffer_atr = self.params.get("retest_buffer_atr", 0.45)
+        self.nr_window = self.params.get("nr_window", 6)
+        self.fast_ema = self.params.get("fast_ema", 10)
+        self.slow_ema = self.params.get("slow_ema", 24)
+        self.atr_period = self.params.get("atr_period", 16)
+        self.vol_period = self.params.get("vol_period", 25)
+        self.vol_multiplier = self.params.get("vol_multiplier", 1.35)
+        self.fvg_lookback = self.params.get("fvg_lookback", 40)
+        self.fvg_max_age = self.params.get("fvg_max_age", 30)
+        self.displacement_atr_mult = self.params.get("displacement_atr_mult", 0.65)
+        self.fvg_retest_buffer_atr = self.params.get("fvg_retest_buffer_atr", 0.55)
         self.tp_atr_mult = self.params.get("tp_atr_mult", 2.2)
-        self.sl_atr_mult = self.params.get("sl_atr_mult", 1.1)
-        self.min_bars = 150
+        self.sl_atr_mult = self.params.get("sl_atr_mult", 1.0)
+        self.min_bars = 120
 
     def generate_signals(self, data: pd.DataFrame, symbol: str = "BTCUSDT") -> List[Signal]:
         if len(data) < self.min_bars:
@@ -52,101 +50,58 @@ class CryptoICTFVGRebalanceGoldenStrategy:
         volume = data["volume"]
 
         atr = self._atr(data, self.atr_period)
-        ema_fast = close.ewm(span=self.fast_ema, adjust=False).mean()
-        ema_slow = close.ewm(span=self.slow_ema, adjust=False).mean()
-        vol_ma = volume.rolling(self.vol_period, min_periods=1).mean()
-        prev_high = high.rolling(self.structure_window, min_periods=1).max().shift(1)
-        prev_low = low.rolling(self.structure_window, min_periods=1).min().shift(1)
-
         atr_now = float(atr.iloc[-1])
-        px = float(close.iloc[-1])
         if atr_now <= 0:
             return []
 
-        trend_up = float(ema_fast.iloc[-1]) > float(ema_slow.iloc[-1]) and px > float(ema_fast.iloc[-1])
-        trend_down = float(ema_fast.iloc[-1]) < float(ema_slow.iloc[-1]) and px < float(ema_fast.iloc[-1])
-        vol_ok = float(volume.iloc[-1]) > float(vol_ma.iloc[-1]) * self.vol_multiplier
-        if not vol_ok:
+        ema_fast = close.ewm(span=self.fast_ema, adjust=False).mean()
+        ema_slow = close.ewm(span=self.slow_ema, adjust=False).mean()
+        vol_ma = volume.rolling(self.vol_period, min_periods=1).mean()
+
+        if len(data) < self.nr_window + 4:
             return []
 
-        bull_gap = self._latest_fvg(
-            open_=open_,
-            high=high,
-            low=low,
-            close=close,
-            volume=volume,
-            atr=atr,
-            vol_ma=vol_ma,
-            direction="bull",
-        )
-        bear_gap = self._latest_fvg(
-            open_=open_,
-            high=high,
-            low=low,
-            close=close,
-            volume=volume,
-            atr=atr,
-            vol_ma=vol_ma,
-            direction="bear",
-        )
+        rng = high - low
+        nr_prev = float(rng.iloc[-2]) <= float(rng.iloc[-self.nr_window - 2 : -1].min())
+        mother_high = float(high.iloc[-3])
+        mother_low = float(low.iloc[-3])
+        inside_prev = float(high.iloc[-2]) <= mother_high and float(low.iloc[-2]) >= mother_low
+        vol_ratio = float(volume.iloc[-1]) / (float(vol_ma.iloc[-1]) + 1e-12)
+        if not nr_prev or not inside_prev or vol_ratio < self.vol_multiplier:
+            return []
 
+        price = float(close.iloc[-1])
+        trend_up = float(ema_fast.iloc[-1]) > float(ema_slow.iloc[-1])
+        trend_down = float(ema_fast.iloc[-1]) < float(ema_slow.iloc[-1])
+
+        bull_gap = self._latest_fvg(open_, high, low, close, volume, atr, vol_ma, "bull")
+        bear_gap = self._latest_fvg(open_, high, low, close, volume, atr, vol_ma, "bear")
+
+        signals: List[Signal] = []
         if trend_up and bull_gap is not None:
-            gap_low, gap_high, age, disp_score = bull_gap
-            if age > self.fvg_max_age:
-                return []
-            retested = float(low.iloc[-1]) <= gap_high + self.retest_buffer_atr * atr_now
-            structure_break = px > float(prev_high.iloc[-1])
-            momentum_ok = px > float(open_.iloc[-1]) and px > float(close.iloc[-2])
-            reclaimed = px > gap_low
-            trend_strength = (float(ema_fast.iloc[-1]) - float(ema_slow.iloc[-1])) / (atr_now + 1e-12)
-            strong_trend = trend_strength > self.trend_threshold
-            if retested and reclaimed and structure_break and momentum_ok and strong_trend:
-                sl = min(gap_low - 0.1 * atr_now, px - self.sl_atr_mult * atr_now)
-                risk = px - sl
-                if risk > 0 and sl > 0:
-                    tp = px + max(self.tp_atr_mult * atr_now, 2.0 * risk)
-                    conf = self._confidence(disp_score, atr_now, px, volume, vol_ma)
-                    return [
-                        Signal(
-                            symbol=symbol,
-                            direction="BUY",
-                            confidence=conf,
-                            entry_price=round(px, 2),
-                            take_profit=round(tp, 2),
-                            stop_loss=round(sl, 2),
-                            reason="ICT bullish FVG rebalance with displacement confirmation",
-                        )
-                    ]
+            gap_low, gap_high, age, disp = bull_gap
+            fvg_retest_ok = float(low.iloc[-1]) <= gap_high + self.fvg_retest_buffer_atr * atr_now
+            if (
+                age <= self.fvg_max_age
+                and fvg_retest_ok
+                and price > mother_high
+                and float(close.iloc[-1]) > float(open_.iloc[-1])
+            ):
+                conf = self._confidence(vol_ratio, disp)
+                signals.append(self._mk(symbol, "BUY", price, atr_now, conf, "ICT bullish FVG rebalance + NR expansion"))
 
         if trend_down and bear_gap is not None:
-            gap_low, gap_high, age, disp_score = bear_gap
-            if age > self.fvg_max_age:
-                return []
-            retested = float(high.iloc[-1]) >= gap_low - self.retest_buffer_atr * atr_now
-            structure_break = px < float(prev_low.iloc[-1])
-            momentum_ok = px < float(open_.iloc[-1]) and px < float(close.iloc[-2])
-            reclaimed = px < gap_high
-            trend_strength = (float(ema_slow.iloc[-1]) - float(ema_fast.iloc[-1])) / (atr_now + 1e-12)
-            strong_trend = trend_strength > self.trend_threshold
-            if retested and reclaimed and structure_break and momentum_ok and strong_trend:
-                sl = max(gap_high + 0.1 * atr_now, px + self.sl_atr_mult * atr_now)
-                risk = sl - px
-                if risk > 0:
-                    tp = px - max(self.tp_atr_mult * atr_now, 2.0 * risk)
-                    conf = self._confidence(disp_score, atr_now, px, volume, vol_ma)
-                    return [
-                        Signal(
-                            symbol=symbol,
-                            direction="SELL",
-                            confidence=conf,
-                            entry_price=round(px, 2),
-                            take_profit=round(tp, 2),
-                            stop_loss=round(sl, 2),
-                            reason="ICT bearish FVG rebalance with displacement confirmation",
-                        )
-                    ]
-
-        return []
+            gap_low, gap_high, age, disp = bear_gap
+            fvg_retest_ok = float(high.iloc[-1]) >= gap_low - self.fvg_retest_buffer_atr * atr_now
+            if (
+                age <= self.fvg_max_age
+                and fvg_retest_ok
+                and price < mother_low
+                and float(close.iloc[-1]) < float(open_.iloc[-1])
+            ):
+                conf = self._confidence(vol_ratio, disp)
+                signals.append(self._mk(symbol, "SELL", price, atr_now, conf, "ICT bearish FVG rebalance + NR expansion"))
+        return signals
 
     def _latest_fvg(
         self,
@@ -167,39 +122,34 @@ class CryptoICTFVGRebalanceGoldenStrategy:
 
             displacement = abs(float(close.iloc[mid] - open_.iloc[mid]))
             atr_mid = float(atr.iloc[mid]) if float(atr.iloc[mid]) > 0 else 1e-9
-            vol_ratio = float(volume.iloc[mid]) / (float(vol_ma.iloc[mid]) + 1e-12)
-
-            has_displacement = displacement >= self.displacement_atr_mult * atr_mid
-            has_volume = vol_ratio >= self.vol_spike_mult
-            if not has_displacement or not has_volume:
+            vol_ratio_mid = float(volume.iloc[mid]) / (float(vol_ma.iloc[mid]) + 1e-12)
+            if displacement < self.displacement_atr_mult * atr_mid or vol_ratio_mid < 1.0:
                 continue
 
-            if direction == "bull":
-                # Three-candle bullish FVG: candle 3 low above candle 1 high.
-                if float(low.iloc[i]) > float(high.iloc[i - 2]):
-                    gap_low = float(high.iloc[i - 2])
-                    gap_high = float(low.iloc[i])
-                    disp_score = displacement / (atr_mid + 1e-12)
-                    age = len(close) - 1 - i
-                    return gap_low, gap_high, age, disp_score
-            else:
-                # Three-candle bearish FVG: candle 3 high below candle 1 low.
-                if float(high.iloc[i]) < float(low.iloc[i - 2]):
-                    gap_low = float(high.iloc[i])
-                    gap_high = float(low.iloc[i - 2])
-                    disp_score = displacement / (atr_mid + 1e-12)
-                    age = len(close) - 1 - i
-                    return gap_low, gap_high, age, disp_score
+            if direction == "bull" and float(low.iloc[i]) > float(high.iloc[i - 2]):
+                gap_low = float(high.iloc[i - 2])
+                gap_high = float(low.iloc[i])
+                return gap_low, gap_high, len(close) - 1 - i, displacement / (atr_mid + 1e-12)
+            if direction == "bear" and float(high.iloc[i]) < float(low.iloc[i - 2]):
+                gap_low = float(high.iloc[i])
+                gap_high = float(low.iloc[i - 2])
+                return gap_low, gap_high, len(close) - 1 - i, displacement / (atr_mid + 1e-12)
         return None
 
     @staticmethod
-    def _confidence(disp_score: float, atr_now: float, px: float, volume: pd.Series, vol_ma: pd.Series) -> float:
-        vol_ratio_now = float(volume.iloc[-1]) / (float(vol_ma.iloc[-1]) + 1e-12)
-        volatility_term = min(0.07, max(0.0, atr_now / (px + 1e-12) * 20))
-        displacement_term = min(0.2, max(0.0, (disp_score - 0.8) * 0.12))
-        volume_term = min(0.1, max(0.0, (vol_ratio_now - 1.0) * 0.08))
-        conf = 0.56 + displacement_term + volume_term + volatility_term
-        return round(min(0.95, conf), 3)
+    def _confidence(vol_ratio: float, displacement_score: float) -> float:
+        vol_term = min(0.22, max(0.0, (vol_ratio - 1.0) / 2.0))
+        disp_term = min(0.16, max(0.0, (displacement_score - 0.6) / 3.0))
+        return round(min(0.95, 0.56 + vol_term + disp_term), 3)
+
+    def _mk(self, symbol: str, side: str, px: float, atr: float, conf: float, reason: str) -> Signal:
+        if side == "BUY":
+            tp = px + self.tp_atr_mult * atr
+            sl = px - self.sl_atr_mult * atr
+        else:
+            tp = px - self.tp_atr_mult * atr
+            sl = px + self.sl_atr_mult * atr
+        return Signal(symbol, side, conf, round(px, 2), round(tp, 2), round(sl, 2), reason)
 
     @staticmethod
     def _atr(data: pd.DataFrame, period: int) -> pd.Series:
@@ -212,9 +162,9 @@ class CryptoICTFVGRebalanceGoldenStrategy:
 
 if __name__ == "__main__":
     np.random.seed(34)
-    n = 420
-    ret = np.random.normal(0.0003, 0.021, n)
-    px = 18000 * np.exp(np.cumsum(ret))
+    n = 380
+    ret = np.random.normal(0.00035, 0.02, n)
+    px = 15000 * np.exp(np.cumsum(ret))
     df = pd.DataFrame(
         {
             "open": px * (1 + np.random.normal(0, 0.001, n)),
