@@ -85,6 +85,20 @@ HARD_DISABLED_STRATEGIES = {
     "altcoin_season_rotation",           # 0/4=0% WR, -$654, -8.2% avg, 100% SL_HIT
     "btc_dominance_reversal",            # 0/2=0% WR, -$389, -9.7% avg, 100% SL_HIT
     "price_level_magnetism",             # 89% WR but NEGATIVE PnL (-$66), fake wins (tiny TP, huge SL)
+    # --- Phase 1 cull: no statistical proof (p>0.05 or insufficient trades) ---
+    "bb_squeeze_expansion",              # No statistical proof (p>0.05 or insufficient trades)
+    "btc_dominance_rotation",            # No statistical proof
+    "dynamic_momentum_scaling",          # No statistical proof
+    "ema_rsi_momentum",                  # No statistical proof
+    "halving_cycle_position",            # No statistical proof
+    "rsi_divergence",                    # No statistical proof
+    "triple_ema_trend",                  # No statistical proof
+    "zscore_reversion",                  # No statistical proof
+    # --- User linter additions (Feb 28 2026) ---
+    "coingecko_trending_volume",         # 0/1=0% WR, -$258
+    "multi_touch_level_strength",        # 0/1=0% WR, -$118
+    "support_resistance_bounce",         # 0/1=0% WR, -$48
+    "spike_macd_divergence",             # 100% WR on 3 trades but only +$61 — insufficient edge
 }
 
 # Strategies restricted to specific directions (great one way, terrible the other)
@@ -96,20 +110,41 @@ DIRECTION_RESTRICTED_STRATEGIES = {
     "volume_profile_value_area": "SELL",   # SELL 3/3=100% +12.8% vs BUY 1/2=50%
     # BUY-only: strong LONG record
     "fear_greed_extreme_dca": "BUY",       # BUY 3/3=100% +6.0% (contrarian by nature)
-    "spike_macd_divergence": "BUY",        # BUY 2/2=100% +1.4% (divergence = reversal)
+    # spike_macd_divergence: moved to HARD_DISABLED (insufficient edge, +$61 on 3 trades)
     "hurst_regime_adaptive": "BUY",        # BUY 3/4=75% +3.7% (also good SHORT but keep focus)
 }
 
-# Proven strategies that get 4x weight boost (Feb 26 2026 deep research)
-PROVEN_STRATEGY_BOOST = {
-    "autocorrelation_exploiter": 4.0,   # 83% WR, +12.2% avg, Sharpe high
-    "hurst_regime_adaptive": 4.0,       # 83% WR, +8.0% avg
-    "multi_sigma_reversal": 3.0,        # 100% WR, +10.9% avg (small sample)
-    "fear_greed_extreme_dca": 3.0,      # 100% WR, +6.0% avg (small sample)
-    "volume_profile_value_area": 3.0,   # 80% WR, +8.9% avg
-    "spike_macd_divergence": 2.0,       # 100% WR, +1.0% avg (good WR, small edge)
-    # price_level_magnetism REMOVED Feb 28: 89% WR but NEGATIVE PnL = fake wins
+# ---------------------------------------------------------------------------
+# TIER 1: Rigorously Proven (survivor_backtest.py — 24 symbols, 5yr, 8 checks)
+# Passed p<0.05 binomial, multi-asset, regime-robust, OOS profitable
+# Updated Feb 28 2026 after full rigorous backtest
+# ---------------------------------------------------------------------------
+TIER1_PROVEN = {
+    # Connors RSI-2: 895 trades, 68.4% WR, Sharpe 1.17, PF 1.53, p=0.000000, 21/24
+    "connors_rsi2_crypto": 5.0,
+    # VWAP Mean Reversion: 732 trades, 64.3% WR, Sharpe 0.53, PF 1.37, p=0.000000, 20/24
+    "vwap_sd_mean_reversion": 5.0,
+    # MACD Divergence: 515 trades, 67.8% WR, Sharpe 0.57, PF 1.42, p=0.000000, 16/24
+    "rsi_macd_confluence": 4.0,
+    # Bollinger Mean Reversion: 361 trades, 60.7% WR, Sharpe 0.72, PF 1.53, p=0.00003, 17/24
+    # NOTE: No standalone scanner strategy yet — boost applies via confluence_engine
+    "bollinger_mean_reversion": 4.0,
+    # RSI Extreme Reversal: 118 trades, 58.5% WR, Sharpe 0.70, PF 1.68, p=0.040, 15/22
+    # Production name: community_rsi_extreme_reversal_crypto (community_strategies.py)
+    "community_rsi_extreme_reversal_crypto": 3.0,
 }
+
+# TIER 2: Forward-test winners (small sample but profitable in live)
+TIER2_FORWARD = {
+    "autocorrelation_exploiter": 4.0,   # 83% WR, +$1,459, 6 trades (p=0.051)
+    "hurst_regime_adaptive": 4.0,       # 71% WR, +$854, 7 trades
+    "volume_profile_value_area": 3.0,   # 80% WR, +$887, 5 trades
+    "multi_sigma_reversal": 3.0,        # 100% WR, +$656, 3 trades
+    "fear_greed_extreme_dca": 3.0,      # 100% WR, +$360, 3 trades
+}
+
+# Combined: TIER1 overwrites TIER2 where overlapping (higher priority)
+PROVEN_STRATEGY_BOOST = {**TIER2_FORWARD, **TIER1_PROVEN}
 
 # Persistent state file
 TUNER_STATE_PATH = DATA_DIR / "tuner_state.json"
@@ -489,11 +524,26 @@ def generate_report(actions: dict, state: dict, db: SQLiteStore) -> str:
 # ---------------------------------------------------------------------------
 
 def get_disabled_strategies() -> set[str]:
-    """Get set of currently disabled strategy names (for scanner to skip)."""
+    """Get set of currently disabled strategy names (for scanner to skip).
+
+    Merges three sources:
+      1. HARD_DISABLED_STRATEGIES (hardcoded above)
+      2. tuner_state.json (auto-tuner runtime disables)
+      3. stabilization/disabled_strategies.json (manual cull list)
+    """
     state = load_tuner_state()
     disabled = set(state.get("disabled_strategies", {}).keys())
     # Always include hard-disabled strategies
     disabled.update(HARD_DISABLED_STRATEGIES)
+    # Also merge stabilization/disabled_strategies.json (strategy_guard list)
+    stab_path = Path(__file__).resolve().parent.parent / "stabilization" / "disabled_strategies.json"
+    if stab_path.exists():
+        try:
+            with open(stab_path) as f:
+                stab = json.load(f)
+            disabled.update(stab.get("disabled", []))
+        except Exception:
+            pass
     return disabled
 
 
