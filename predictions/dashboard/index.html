@@ -409,6 +409,8 @@ function renderLeaderboard() {
   const lb = (currentData && currentData.leaderboard) || [];
   const body = document.getElementById('lb-body');
   const empty = document.getElementById('lb-empty');
+  
+  console.log('Rendering leaderboard:', lb.length, 'entries');
 
   if (!lb.length) { body.innerHTML = ''; empty.style.display = 'block'; return; }
   empty.style.display = 'none';
@@ -451,6 +453,8 @@ function renderActive() {
   const preds = (currentData && currentData.active_predictions) || [];
   const grid = document.getElementById('active-grid');
   const empty = document.getElementById('active-empty');
+  
+  console.log('Rendering active predictions:', preds.length, 'predictions');
 
   if (!preds.length) { grid.innerHTML = ''; empty.style.display = 'block'; return; }
   empty.style.display = 'none';
