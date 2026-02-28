@@ -107,7 +107,7 @@ class WorldClassEnsembleStrategy:
         minus_di = 100 * pd.Series(minus_dm).ewm(alpha=1/period, min_periods=period).mean() / atr
         
         # ADX
-        dx = 100 * abs(plus_di - minus_di) / (plus_di + minus_dm)
+        dx = 100 * abs(plus_di - minus_di) / (plus_di + minus_di)
         adx = dx.ewm(alpha=1/period, min_periods=period).mean()
         
         return adx.iloc[-1], plus_di.iloc[-1], minus_di.iloc[-1]
