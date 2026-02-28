@@ -420,6 +420,48 @@ function showPredictorDetail(predictorId) {
   document.getElementById('modal').classList.add('active');
 }
 
+function showPredictorPicks(predictorId) {
+  // Show picks for any predictor (including new ones not in leaderboard)
+  const allPicks = (currentData?.active_predictions || []).filter(p => p.predictor_id === predictorId);
+  
+  if (!allPicks.length) {
+    alert('No picks found for this predictor');
+    return;
+  }
+  
+  const firstPick = allPicks[0];
+  const displayName = firstPick.display_name || predictorId;
+  
+  document.getElementById('modal-title').innerHTML = `${displayName} <span style="font-size:0.7rem;color:#888">${extractHandle(predictorId)}</span>`;
+  
+  document.getElementById('modal-stats').innerHTML = `
+    <div class="modal-stat"><div class="val">${allPicks.length}</div><div class="lbl">Active Picks</div></div>
+    <div class="modal-stat"><div class="val">${firstPick.platform || 'Unknown'}</div><div class="lbl">Platform</div></div>
+    <div class="modal-stat"><div class="val">NEW</div><div class="lbl">Status</div></div>
+    <div class="modal-stat"><div class="val">${allPicks.filter(p => p.direction === 'LONG').length}</div><div class="lbl">Long / Short</div></div>
+  `;
+  
+  document.getElementById('modal-picks').innerHTML = allPicks.map(p => {
+    const status = p.status === 'ACTIVE' ? '<span class="active">ACTIVE</span>' : 
+                   (p.outcome_pnl_pct > 0 ? `<span class="resolved-win">WIN +${p.outcome_pnl_pct.toFixed(1)}%</span>` : 
+                    `<span class="resolved-loss">LOSS ${p.outcome_pnl_pct?.toFixed(1)}%</span>`);
+    const sourceLink = p.source_url ? `<a href="${p.source_url}" target="_blank" style="color:#a78bfa;text-decoration:none">📎 View Source →</a>` : 'N/A';
+    
+    return `<tr>
+      <td>${toEST(p.scraped_at)}</td>
+      <td><strong>${p.symbol}</strong></td>
+      <td><span class="badge badge-${p.direction === 'LONG' ? 'long' : 'short'}">${p.direction}</span></td>
+      <td>${p.entry_price ? '$' + Number(p.entry_price).toLocaleString() : '--'}</td>
+      <td style="color:#22c55e">${p.take_profit ? '$' + Number(p.take_profit).toLocaleString() : '--'}</td>
+      <td style="color:#ef4444">${p.stop_loss ? '$' + Number(p.stop_loss).toLocaleString() : '--'}</td>
+      <td>${status}</td>
+      <td>${sourceLink}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="8" style="text-align:center;color:#555;padding:20px">No picks found</td></tr>';
+  
+  document.getElementById('modal').classList.add('active');
+}
+
 function closeModal() {
   document.getElementById('modal').classList.remove('active');
 }
@@ -456,10 +498,10 @@ function renderNewPredictors() {
   
   body.innerHTML = newPredictors.map(r => {
     const handle = extractHandle(r.predictor_id);
-    return `<tr>
+    return `<tr class="clickable" onclick="showPredictorPicks('${r.predictor_id}')">
       <td><span class="predictor-name">${r.display_name}</span>${handle ? `<span class="predictor-handle">${handle}</span>` : ''}</td>
       <td>${platformBadge(r.platform)}</td>
-      <td>${r.count}</td>
+      <td style="color:#a78bfa;font-weight:600">${r.count}</td>
       <td>${r.platform}</td>
     </tr>`;
   }).join('');
@@ -485,16 +527,16 @@ function renderLeaderboard() {
     const handle = extractHandle(r.predictor_id);
     const tier = calculateTier(r);
     
-    return `<tr class="${hidden} clickable" data-source="${source}" onclick="showPredictorDetail('${r.predictor_id}')">
+    return `<tr class="${hidden}" data-source="${source}">
       <td class="rank">${i + 1}</td>
-      <td>
+      <td class="clickable" onclick="showPredictorDetail('${r.predictor_id}')">
         <span class="predictor-name">${r.display_name || r.predictor_id}</span>
         ${handle ? `<span class="predictor-handle">${handle}</span>` : ''}
       </td>
       <td>${platformBadge(r.platform)}</td>
       <td>${wrFmt(r.win_rate, r.total_predictions || 0)}</td>
       <td>${pnlFmt(r.avg_pnl_pct)}</td>
-      <td>${r.total_predictions || 0}</td>
+      <td class="clickable" onclick="showPredictorDetail('${r.predictor_id}')" style="cursor:pointer;color:#a78bfa;font-weight:600">${r.total_predictions || 0}</td>
       <td>${tierBadge(tier)}</td>
     </tr>`;
   }).join('');
