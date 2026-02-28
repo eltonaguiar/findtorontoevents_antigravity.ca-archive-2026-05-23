@@ -187,6 +187,25 @@ TIER1_STRATEGIES = {
         "tier1_sharpe": 0.0,
         "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
     },
+    # ─── LuxAlgo-Inspired Strategies ───
+    "EchoForecastStrategy": {
+        "file": "incubator/agents/claude_code_01/crypto_echo_forecast_v1.py",
+        "agent": "claude_code_01",
+        "best_pair": "BTCUSDT",
+        "best_params": {"window_size": 50, "forecast_horizon": 12, "min_correlation": 0.80,
+                         "signal_threshold_atr": 0.5, "tp_atr_mult": 2.5, "sl_atr_mult": 1.5, "top_k": 3},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+    },
+    "MACDPriceForecastStrategy": {
+        "file": "incubator/agents/claude_code_01/crypto_macd_price_forecast_v1.py",
+        "agent": "claude_code_01",
+        "best_pair": "BTCUSDT",
+        "best_params": {"fast_period": 12, "slow_period": 26, "signal_period": 9,
+                         "min_phases": 8, "tp_percentile": 50, "max_phase_age": 5},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+    },
 }
 
 # Binance symbols to scan
