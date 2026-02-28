@@ -38,7 +38,7 @@ class CryptoBundleProfitMaxMultiTimeframeConsensusStrategy:
         self.vol_baseline = self.params.get("vol_baseline", 1.0)
         self.tp_atr_base = self.params.get("tp_atr_base", 1.8)
         self.sl_atr_base = self.params.get("sl_atr_base", 0.8)
-        self.min_bars = max(90, self.ema_slow + self.breakout_lookback + 10, self.rsi_period + 20)
+        self.min_bars = max(120, self.ema_slow + self.breakout_lookback + 10, self.rsi_period + 20)
 
     def generate_signals(self, data: pd.DataFrame, symbol: str = "BTCUSDT") -> List[Signal]:
         if len(data) < self.min_bars:
