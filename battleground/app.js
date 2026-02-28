@@ -1731,7 +1731,8 @@ function renderBundles() {
   const bundles = bundleSection.bundles;
   const isLive = BUNDLE_MODE === "forward";
 
-  // Ranking: tier by WR (>=50% above, <50% below), then by WR×confidence+PnL within tier
+  // Composite ranking: WR × confidence(trades) × PnL bonus
+  // A bundle with 63% WR on 22 trades + positive PnL ranks above 67% WR on 3 trades + negative PnL
   const bundlesRanked = bundles.map((b) => {
     const strategies = b.strategies || [];
     let wins = 0, losses = 0, totalPnl = 0;
@@ -1745,17 +1746,16 @@ function renderBundles() {
       }
     }
     const total = wins + losses;
-    const wrPct = total > 0 ? (100 * wins / total) : 0;
+    const wr = total > 0 ? (wins / total) : 0;
     // Confidence: log scale so 20 trades >> 3 trades, but 200 vs 100 is modest
     const confidence = total > 0 ? Math.min(Math.log2(total + 1) / Math.log2(50), 1) : 0;
+    // PnL factor: positive PnL gets a boost, negative gets penalized
     const pnlFactor = total > 0 ? Math.sign(totalPnl) * Math.min(Math.abs(totalPnl) / 20, 0.3) : 0;
-    // Tier: >=50% WR = tier 1 (top), <50% = tier 2, no data = tier 3
-    const tier = total === 0 ? 3 : wrPct >= 50 ? 1 : 2;
-    // Sub-score within tier
-    const subScore = total > 0 ? ((wrPct / 100) * confidence) + pnlFactor : 0;
-    return { bundle: b, _tier: tier, _subScore: subScore, _wr: wrPct, _trades: total, _pnl: totalPnl };
+    // Score: WR (0-1) × confidence (0-1) + PnL bonus (-0.3 to +0.3)
+    const score = total > 0 ? (wr * confidence) + pnlFactor : -999;
+    return { bundle: b, _score: score, _wr: wr * 100, _trades: total, _pnl: totalPnl };
   });
-  bundlesRanked.sort((a, b) => a._tier !== b._tier ? a._tier - b._tier : b._subScore - a._subScore);
+  bundlesRanked.sort((a, b) => b._score - a._score);
 
   container.innerHTML = bundlesRanked
     .map(({ bundle: b }) => {
