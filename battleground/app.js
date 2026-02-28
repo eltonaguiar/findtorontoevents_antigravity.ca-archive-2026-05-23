@@ -1384,7 +1384,7 @@ function showTradeAudit(stratName) {
 
 <div class="audit-summary">
   <div class="audit-stat"><label>Realized P/L</label><span class="metric-value ${realizedPnl >= 0 ? "positive" : "negative"}">${fmtPct(realizedPnl, 2, true)}</span></div>
-  <div class="audit-stat"><label>Closed <span class="badge badge-passed" style="font-size:.55rem;vertical-align:middle">${trades.length}</span></label><span>${wins}W / ${losses}L</span></div>
+  <div class="audit-stat"><label>Closed <span class="badge badge-passed" style="font-size:.55rem;vertical-align:middle">${trades.length}</span></label><span><span style="color:#22c55e">${wins} Wins</span> / <span style="color:#ef4444">${losses} Losses</span></span></div>
   <div class="audit-stat"><label>Open <span class="badge badge-paper" style="font-size:.55rem;vertical-align:middle">${livePicks.length}</span></label><span class="metric-value">${livePicks.length > 0 ? "Active" : "None"}</span></div>
   <div class="audit-stat"><label>Total Trades</label><span class="metric-value">${trades.length + livePicks.length}</span></div>
 </div>
@@ -1532,7 +1532,7 @@ function showCalendarDayBreakdown(dateStr) {
     html += `<tr ${clickAttr}>
 <td style="font-size:.7rem">${r.name.replace(/_/g, " ")}</td>
 <td>${r.trades}</td>
-<td>${r.wins}W/${r.losses}L</td>
+<td><span style="color:#22c55e">${r.wins}W</span>/<span style="color:#ef4444">${r.losses}L</span></td>
 <td>${sWr}</td>
 <td class="metric-value ${r.pnl >= 0 ? "positive" : "negative"}">${fmtPct(r.pnl, 2, true)}</td>
 </tr>`;
@@ -1617,7 +1617,7 @@ function showBundleAudit(bundleId) {
 <div class="audit-summary">
   <div class="audit-stat"><label>Realized P/L</label><span class="metric-value ${totalPnl >= 0 ? "positive" : "negative"}">${fmtPct(totalPnl, 2, true)}</span></div>
   <div class="audit-stat"><label>Closed</label><span class="metric-value">${allTrades.length}</span></div>
-  <div class="audit-stat"><label>W / L</label><span class="metric-value ${totalWins >= totalLosses ? "positive" : "negative"}">${totalWins} / ${totalLosses}</span></div>
+  <div class="audit-stat"><label>Wins / Losses</label><span><span style="color:#22c55e">${totalWins} Wins</span> / <span style="color:#ef4444">${totalLosses} Losses</span></span></div>
   <div class="audit-stat"><label>Open</label><span class="metric-value">${allPicks.length}</span></div>
 </div>
 <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0;padding:8px;background:#0f0f1a;border-radius:6px;font-size:.7rem">
@@ -1761,7 +1761,7 @@ function renderBundles() {
 
       const fwStatus = forward.status || "paper";
       const hasLiveData = totalClosed > 0 || totalOpen > 0;
-      const fwLabel = hasLiveData ? "LIVE" : fwStatus.toUpperCase();
+      const fwLabel = hasLiveData ? "LIVE FORWARD" : fwStatus === "paper" ? "PAPER (Forward)" : fwStatus.toUpperCase();
 
       // Gather per-strategy stats for expanded view
       let stratListHtml = "";
@@ -1821,7 +1821,7 @@ function renderBundles() {
         <div class="metric"><label>Trades</label><value>${totalClosed}${totalOpen > 0 ? ` <span style="font-size:.55rem;color:#60a5fa">(${totalOpen} open)</span>` : ""}</value></div>
         <div class="metric"><label>Win Rate</label><value class="metric-value ${fwWR !== null && fwWR > 50 ? "positive" : fwWR !== null ? "negative" : ""}">${fwWR !== null ? fwWR.toFixed(1) + "%" : "--"}</value></div>
         <div class="metric"><label>Realized PnL</label><value class="metric-value ${totalPnl >= 0 ? "positive" : "negative"}">${totalClosed > 0 ? fmtPct(totalPnl, 2, true) : "--"}</value></div>
-        <div class="metric"><label>W / L</label><value>${totalWins} / ${totalLosses}</value></div>`;
+        <div class="metric"><label>Wins / Losses</label><value><span style="color:#22c55e">${totalWins}W</span> / <span style="color:#ef4444">${totalLosses}L</span></value></div>`;
       } else {
         metricsHtml = `
         <div class="metric"><label>Sharpe</label><value>${(backtest.sharpe || 0).toFixed(2)}</value></div>
