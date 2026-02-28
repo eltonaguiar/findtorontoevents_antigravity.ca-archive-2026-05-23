@@ -295,8 +295,10 @@ jobs:
           [ -f asterdex_paper/data/dashboard.json ] && cp asterdex_paper/data/dashboard.json _site/asterdex/data/dashboard.json
 
           # ML Battleground SUPERPOWERS dashboards
-          mkdir -p _site/battleground/a/data _site/battleground/b/data _site/battleground/c/data _site/superpowers
+          mkdir -p _site/battleground/a/data _site/battleground/b/data _site/battleground/c/data _site/superpowers _site/battleground/data
           cp battleground/index.html _site/battleground/index.html
+          cp battleground/app.js _site/battleground/app.js 2>/dev/null || true
+          cp battleground/data/*.json _site/battleground/data/ 2>/dev/null || true
           cp ml_battleground/system_a_filter/index.html _site/battleground/a/index.html
           cp ml_battleground/system_b_regime/index.html _site/battleground/b/index.html
           cp ml_battleground/system_c_deeplearn/index.html _site/battleground/c/index.html
