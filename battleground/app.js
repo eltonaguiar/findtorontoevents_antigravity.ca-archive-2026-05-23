@@ -213,12 +213,23 @@ function mapStrategy(s) {
     ? dailyForward.reduce((acc, d) => acc + Number(d?.pnlPct || 0), 0)
     : null;
   const forwardPnlFromPaper = toNum(s?.paper_trading?.current_pnl);
+
+  // Compute forward metrics from raw trades when pre-computed fields are null
+  let fwd = normalizeMetrics(s?.forward_metrics || {});
+  const fwTrades = Array.isArray(s?.forward_trades) ? s.forward_trades : [];
+  if (fwTrades.length > 0 && (fwd.winRate === null || fwd.sharpe === null)) {
+    const fm = computeForwardMetrics(fwTrades);
+    if (fwd.winRate === null && fm.wr !== null) fwd.winRate = fm.wr;
+    if (fwd.sharpe === null && fm.sharpe !== null) fwd.sharpe = fm.sharpe;
+    if (fwd.trades <= 0) fwd.trades = fwTrades.length;
+  }
+
   return {
     name: s?.name || s?.strategy_name || "unknown",
     agent: s?.agent_id || "unknown",
     status: normalizeStatus(s?.status),
     backtest: normalizeMetrics(s?.backtest_metrics || {}),
-    forward: normalizeMetrics(s?.forward_metrics || {}),
+    forward: fwd,
     directional: {
       overall: normalizeDirectional(s?.directional_metrics?.overall || {}),
       long: normalizeDirectional(s?.directional_metrics?.long || {}),
@@ -269,6 +280,29 @@ function fmtNum(v, digits = 2) {
   return n.toFixed(digits);
 }
 
+// Compute forward metrics from raw trade data (since JSON pre-computed fields are often null)
+function computeForwardMetrics(trades) {
+  if (!trades || !trades.length) return { wr: null, sharpe: null, pnl: 0, wins: 0, losses: 0 };
+  let wins = 0, losses = 0, totalPnl = 0;
+  const returns = [];
+  for (const t of trades) {
+    const p = Number(t.pnl_pct) || 0;
+    totalPnl += p;
+    returns.push(p);
+    if (p > 0) wins++; else losses++;
+  }
+  const wr = trades.length > 0 ? (100 * wins / trades.length) : null;
+  // Sharpe: mean / stdev (annualized assuming ~3 trades/day)
+  let sharpe = null;
+  if (returns.length >= 2) {
+    const mean = totalPnl / returns.length;
+    const variance = returns.reduce((s, r) => s + (r - mean) ** 2, 0) / (returns.length - 1);
+    const stdev = Math.sqrt(variance);
+    if (stdev > 0.0001) sharpe = (mean / stdev) * Math.sqrt(returns.length);
+  }
+  return { wr, sharpe, pnl: totalPnl, wins, losses };
+}
+
 function metricClass(v, positiveIsGood = true) {
   if (v === null || v === undefined || Number.isNaN(v)) return "gray";
   const n = Number(v);
@@ -313,24 +347,33 @@ function sortDirectional(col) {
 }
 
 // Map survivor display names to baby strat names for forward lookups
+// Map survivor display names to baby strat names.
+// Some survivors have close baby-strat equivalents; others don't have one yet.
 const SURVIVOR_STRAT_MAP = {
-  "Keltner Mean Rev": "keltner_mean_reversion",
-  "Connors R3": "connors_r3",
-  "Connors RSI-2": "connors_rsi2",
+  "Keltner Mean Rev": "keltner",
+  "Connors R3": "connors",
+  "Connors RSI-2": "connors_rsi",
   "Supertrend ATR": "supertrend",
-  "Bollinger Mean Rev": "bollinger_mean_reversion",
-  "RSI Extreme Rev": "rsi_extreme_reversal",
-  "MACD Divergence": "macd_divergence",
-  "VWAP Mean Rev": "vwap_mean_reversion",
-  "Williams %R": "williams_r_oversold",
+  "Bollinger Mean Rev": "bollinger",
+  "RSI Extreme Rev": "rsi_extreme",
+  "MACD Divergence": "macd",
+  "VWAP Mean Rev": "vwap",
+  "Williams %R": "williams",
   "Vol-Scaled Momentum": "volatility_scaled",
 };
 
 function findSurvivorBabyStrat(sysName) {
   const mapped = SURVIVOR_STRAT_MAP[sysName];
   if (!mapped) return null;
-  // Try exact match first, then partial match
-  return BABY_STRATS.find((s) => s.name === mapped) || BABY_STRATS.find((s) => s.name.includes(mapped)) || null;
+  // Try exact match, then partial match. Prefer strats with forward trades.
+  const exact = BABY_STRATS.find((s) => s.name === mapped);
+  if (exact) return exact;
+  const partials = BABY_STRATS.filter((s) => s.name.includes(mapped));
+  if (!partials.length) return null;
+  // Prefer one with the most forward trades
+  const withTrades = partials.filter(s => s.forwardTrades.length > 0);
+  if (withTrades.length) return withTrades.sort((a, b) => b.forwardTrades.length - a.forwardTrades.length)[0];
+  return partials[0];
 }
 
 function renderSystemsAE() {
@@ -352,15 +395,13 @@ function renderSystemsAE() {
       : `<tr><th ${thStyle} onclick="sortSystems('name')">Strategy${arrow("name")}</th><th ${thStyle} onclick="sortSystems('trades')">Trades${arrow("trades")}</th><th ${thStyle} onclick="sortSystems('wr')">Win Rate${arrow("wr")}</th><th ${thStyle} onclick="sortSystems('sharpe')">Sharpe${arrow("sharpe")}</th><th>Source</th><th>Status</th></tr>`;
   }
 
-  // Build sortable row data
+  // Build sortable row data — compute metrics from raw trades (pre-computed fields are often null)
   const rowData = SYSTEMS_AE.map((sys) => {
     const baby = findSurvivorBabyStrat(sys.name);
     const closedTrades = baby ? baby.forwardTrades.length : 0;
     const openTrades = baby ? baby.forwardLivePicks.length : 0;
-    const fwPnl = baby ? baby.forwardTrades.reduce((a, t) => a + (Number(t.pnl_pct) || 0), 0) : 0;
-    const fwWR = baby ? baby.forward.winRate : null;
-    const fwSharpe = baby ? baby.forward.sharpe : null;
-    return { sys, baby, closedTrades, openTrades, fwPnl, fwWR, fwSharpe };
+    const fm = baby ? computeForwardMetrics(baby.forwardTrades) : { wr: null, sharpe: null, pnl: 0, wins: 0, losses: 0 };
+    return { sys, baby, closedTrades, openTrades, fwPnl: fm.pnl, fwWR: fm.wr, fwSharpe: fm.sharpe, fwWins: fm.wins, fwLosses: fm.losses };
   });
 
   // Sort
@@ -385,18 +426,20 @@ function renderSystemsAE() {
     return SYSTEMS_SORT_ASC ? va - vb : vb - va;
   });
 
-  tbody.innerHTML = rowData.map(({ sys, baby, closedTrades, openTrades, fwPnl, fwWR, fwSharpe }) => {
+  tbody.innerHTML = rowData.map(({ sys, baby, closedTrades, openTrades, fwPnl, fwWR, fwSharpe, fwWins, fwLosses }) => {
     if (SYSTEMS_MODE === "forward") {
       const hasData = closedTrades > 0 || openTrades > 0;
       const clickAttr = hasData && baby ? `style="cursor:pointer" onclick="showTradeAudit('${baby.name}')" title="Click to view trades"` : "";
+      const nameExtra = baby ? `<br><small style="color:#666;font-size:.55rem">via ${baby.name}</small>` : "";
+      const noDataMsg = !baby ? '<span style="font-size:.55rem;color:#f59e0b">not in incubator</span>' : '';
       return `
 <tr ${clickAttr}>
-<td><div class="system-name"><span class="letter" style="background:${sys.color}">${sys.letter}</span>${sys.name}</div></td>
-<td>${closedTrades > 0 ? closedTrades : "--"}${openTrades > 0 ? ` <span style="font-size:.6rem;color:#60a5fa">(${openTrades} open)</span>` : ""}</td>
+<td><div class="system-name"><span class="letter" style="background:${sys.color}">${sys.letter}</span>${sys.name}${nameExtra}</div></td>
+<td>${closedTrades > 0 ? closedTrades : (noDataMsg || "--")}${openTrades > 0 ? ` <span style="font-size:.6rem;color:#60a5fa">(${openTrades} open)</span>` : ""}</td>
 <td class="metric-value ${fwWR !== null && fwWR > 50 ? "positive" : fwWR !== null ? "negative" : ""}">${fwWR !== null ? fwWR.toFixed(1) + "%" : "--"}</td>
 <td class="metric-value ${fwSharpe !== null && fwSharpe > 0 ? "positive" : fwSharpe !== null ? "negative" : ""}">${fwSharpe !== null ? fwSharpe.toFixed(2) : "--"}</td>
 <td style="font-size:.75rem"><span class="metric-value ${fwPnl >= 0 ? "positive" : "negative"}">${closedTrades > 0 ? fmtPct(fwPnl, 2, true) : "--"}</span></td>
-<td>${hasData ? '<span class="badge badge-paper">FORWARD</span>' : '<span class="badge badge-validating">PENDING</span>'}</td>
+<td>${hasData ? '<span class="badge badge-paper">FORWARD</span>' : (baby ? '<span class="badge badge-validating">PENDING</span>' : '<span class="badge badge-validating">N/A</span>')}</td>
 </tr>`;
     }
 
@@ -1581,9 +1624,13 @@ function renderBundles() {
 
       // Compute aggregate forward stats from individual strategies
       let totalClosed = 0, totalOpen = 0, totalWins = 0, totalLosses = 0, totalPnl = 0;
+      let matchedStrats = 0;
       for (const sn of strategies) {
-        const s = BABY_STRATS.find((x) => x.name === sn);
+        // Try exact match first, then partial match
+        let s = BABY_STRATS.find((x) => x.name === sn);
+        if (!s) s = BABY_STRATS.find((x) => x.name.includes(sn) || sn.includes(x.name));
         if (!s) continue;
+        matchedStrats++;
         const closed = s.forwardTrades.length;
         totalClosed += closed;
         totalOpen += s.forwardLivePicks.length;
@@ -1605,15 +1652,18 @@ function renderBundles() {
         stratListHtml = `<div class="bundle-strat-list" style="margin-top:8px;border-top:1px solid #333;padding-top:8px">
 <div style="font-size:.7rem;color:#9aa0d1;margin-bottom:4px;font-weight:600">Strategies (${strategies.length}):</div>`;
         for (const sn of strategies) {
-          const s = BABY_STRATS.find((x) => x.name === sn);
+          let s = BABY_STRATS.find((x) => x.name === sn);
+          if (!s) s = BABY_STRATS.find((x) => x.name.includes(sn) || sn.includes(x.name));
+          const realName = s ? s.name : sn;
           const closedCount = s ? s.forwardTrades.length : 0;
           const openCount = s ? s.forwardLivePicks.length : 0;
           const pnl = s ? s.forwardTrades.reduce((a, t) => a + (Number(t.pnl_pct) || 0), 0) : 0;
+          const notFound = !s ? ' <span style="color:#f59e0b;font-size:.55rem">(not in pipeline)</span>' : '';
           stratListHtml += `<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;font-size:.68rem;border-bottom:1px solid #1a1a2e">
-<span style="color:#60a5fa;cursor:pointer;flex:1" onclick="event.stopPropagation();showTradeAudit('${sn}')">${sn.replace(/_/g, " ")}</span>
+<span style="color:#60a5fa;cursor:pointer;flex:1" onclick="event.stopPropagation();showTradeAudit('${realName}')">${sn.replace(/_/g, " ")}${notFound}</span>
 <span style="color:#888;margin:0 6px">${closedCount} closed${openCount > 0 ? `, ${openCount} open` : ""}</span>
 <span class="metric-value ${pnl >= 0 ? "positive" : "negative"}" style="font-size:.65rem">${closedCount > 0 ? fmtPct(pnl, 2, true) : "n/a"}</span>
-<button class="audit-btn" style="font-size:.55rem;padding:1px 5px;margin-left:4px" onclick="event.stopPropagation();scrollToStrategy('${sn}')" title="Jump to strategy card">Jump</button>
+<button class="audit-btn" style="font-size:.55rem;padding:1px 5px;margin-left:4px" onclick="event.stopPropagation();scrollToStrategy('${realName}')" title="Jump to strategy card">Jump</button>
 </div>`;
         }
         stratListHtml += `</div>`;
@@ -1622,7 +1672,10 @@ function renderBundles() {
       // Metrics row changes based on mode
       let metricsHtml;
       if (isLive) {
-        metricsHtml = `
+        const noMatch = matchedStrats === 0;
+        metricsHtml = noMatch
+          ? `<div style="font-size:.65rem;color:#f59e0b;padding:4px 0">Strategies not yet enrolled in forward testing pipeline (${strategies.length} strategies). Backtest data available.</div>`
+          : `
         <div class="metric"><label>Trades</label><value>${totalClosed}${totalOpen > 0 ? ` <span style="font-size:.55rem;color:#60a5fa">(${totalOpen} open)</span>` : ""}</value></div>
         <div class="metric"><label>Win Rate</label><value class="metric-value ${fwWR !== null && fwWR > 50 ? "positive" : fwWR !== null ? "negative" : ""}">${fwWR !== null ? fwWR.toFixed(1) + "%" : "--"}</value></div>
         <div class="metric"><label>Realized PnL</label><value class="metric-value ${totalPnl >= 0 ? "positive" : "negative"}">${totalClosed > 0 ? fmtPct(totalPnl, 2, true) : "--"}</value></div>
