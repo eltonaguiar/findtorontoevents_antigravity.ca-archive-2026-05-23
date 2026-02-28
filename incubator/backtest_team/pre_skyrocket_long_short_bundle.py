@@ -133,7 +133,8 @@ def run() -> Dict:
     hold_bars = 6
     top_rank = 3
     top_k = 3
-    commission = 0.001
+    # Maker-biased execution assumption for liquid USDT pairs.
+    commission = 0.0003
 
     data_by_pair = _load_universe(DB_PATH)
     cs = _build_feature_frame(data_by_pair, hold_bars=hold_bars)
