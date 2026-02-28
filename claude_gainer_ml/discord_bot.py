@@ -9,8 +9,8 @@ Commands:
   !update     — Trigger dashboard update via GitHub Actions dispatch
   !fc-pro     — Show FC-CRYPTO PRO top actionable picks (all pages, no truncation)
   !fc-bundle  — Show top performing Bundle Babies with forward test data
-  !fc-baby    — Show top forward-testing baby strategies (usage: !fc-baby 5)
-  !fc-fresh   — Show active baby-bundle picks with live prices + Room to TP
+  !fc-baby    — Show forward-testing baby strategies (usage: !fc-baby 2 for page 2, !fc-baby all)
+  !fc-fresh   — Show active picks with live prices + Room to TP (usage: !fc-fresh 2, !fc-fresh all)
 
 Run with: python discord_bot.py
 Requires: DISCORD_BOT_TOKEN, DISCORD_ML_CHANNEL_ID env vars
@@ -589,68 +589,78 @@ async def fc_bundle(ctx):
 
 
 # ─── !fc-baby command ───
+# Usage: !fc-baby        → page 1 (picks 1-10)
+#        !fc-baby 2      → page 2 (picks 11-20)
+#        !fc-baby all    → all picks across multiple messages
 
 @bot.command(name='fc-baby', aliases=['fcbaby', 'baby'])
-async def fc_baby(ctx, n: str = "3"):
-    """Show top forward-testing baby strategies."""
-    loading = await ctx.send("Loading baby strat data...")
-
-    try:
-        count = 20 if n.lower() == "all" else min(int(n), 10)
-    except ValueError:
-        count = 3
+async def fc_baby(ctx, page: str = "1"):
+    """Show forward-testing baby strategies. Use !fc-baby 2 for page 2, !fc-baby all for everything."""
+    loading = await ctx.send(":mag: Loading baby strat data...")
 
     try:
         sys.path.insert(0, str(BASE_DIR.parent))
-        from discord_baby_forward_test import generate_message as gen_baby_msg
-        msg = gen_baby_msg(count)
+        from discord_baby_forward_test import generate_messages
+        all_msgs = generate_messages()
     except Exception as e:
         await loading.edit(content=f"Error loading baby strats: {e}")
         return
 
     await loading.delete()
 
-    while msg:
-        if len(msg) <= 2000:
+    if page.lower() == "all":
+        for msg in all_msgs:
             await ctx.send(msg)
-            break
-        split = msg.rfind('\n\n', 0, 2000)
-        if split == -1:
-            split = msg.rfind('\n', 0, 2000)
-        if split == -1:
-            split = 2000
-        await ctx.send(msg[:split])
-        msg = msg[split:]
+    else:
+        try:
+            pg = max(1, int(page))
+        except ValueError:
+            pg = 1
+        # Each message is roughly one "page" — show requested page
+        total_pages = len(all_msgs)
+        if pg > total_pages:
+            await ctx.send(f"Page {pg} doesn't exist. There are {total_pages} page(s). Use `!fc-baby all` for everything.")
+            return
+        await ctx.send(all_msgs[pg - 1])
+        if total_pages > 1:
+            await ctx.send(f"*Page {pg}/{total_pages} — use `!fc-baby {pg+1 if pg < total_pages else 'all'}` for more*")
 
 
 # ─── !fc-fresh command ───
+# Usage: !fc-fresh       → page 1
+#        !fc-fresh 2     → page 2
+#        !fc-fresh all   → all picks
 
 @bot.command(name='fc-fresh', aliases=['fcfresh', 'fresh', 'freshpicks'])
-async def fc_fresh(ctx):
-    """Show active baby-bundle picks with live prices + Room to TP progress bars."""
+async def fc_fresh(ctx, page: str = "1"):
+    """Show active baby-bundle picks with live prices + Room to TP. Use !fc-fresh 2 for page 2."""
     loading = await ctx.send(":mag: Loading freshpicks...")
 
     try:
         sys.path.insert(0, str(BASE_DIR.parent))
-        from discord_freshpicks_baby import generate_plain_message, fc_fresh_command
-        msg = generate_plain_message()
+        from discord_freshpicks_baby import generate_plain_messages
+        all_msgs = generate_plain_messages()
     except Exception as e:
         await loading.edit(content=f"Error loading freshpicks: {e}")
         return
 
     await loading.delete()
 
-    while msg:
-        if len(msg) <= 2000:
+    if page.lower() == "all":
+        for msg in all_msgs:
             await ctx.send(msg)
-            break
-        split = msg.rfind('\n\n', 0, 1990)
-        if split == -1:
-            split = msg.rfind('\n', 0, 1990)
-        if split == -1:
-            split = 1990
-        await ctx.send(msg[:split])
-        msg = msg[split:].lstrip('\n')
+    else:
+        try:
+            pg = max(1, int(page))
+        except ValueError:
+            pg = 1
+        total_pages = len(all_msgs)
+        if pg > total_pages:
+            await ctx.send(f"Page {pg} doesn't exist. There are {total_pages} page(s). Use `!fc-fresh all` for everything.")
+            return
+        await ctx.send(all_msgs[pg - 1])
+        if total_pages > 1:
+            await ctx.send(f"*Page {pg}/{total_pages} — use `!fc-fresh {pg+1 if pg < total_pages else 'all'}` for more*")
 
 
 if __name__ == "__main__":
