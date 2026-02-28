@@ -409,6 +409,38 @@ CREATE TABLE bundle_babies (
 
 ---
 
+## Unassigned Strategies (Pending Backtest)
+
+### multitf_trendvol_confluence (web_ai)
+```yaml
+File: baby_strategies/multitf_trendvol_confluence.py
+Origin: web_ai
+Status: PENDING_BACKTEST
+Direction: BOTH (long + short)
+Created: 2026-02-27
+
+Concept: 4h ADX trend filter + 1h breakout with volume surge confirmation.
+  - Simulates 4h via 4x lookback on base feed
+  - ADX > 25 (strong trend) required
+  - Volume > 1.5x 20-period SMA required
+  - Price must break recent 80-bar high/low
+  - ATR filter: skip if ATR < 0.5% of price
+  - TP = 2×ATR, SL = 1.5×ATR
+
+Expected Bundle: Bundle #5 (single_symbol, multi_timeframe, both)
+  - If T2-FULL: add to Bundle #5 alongside 052_EMARibbon
+  - If T2-PART: create/join partial_timeframe bundle
+  - If T1 only: single_timeframe bundle
+
+Parameters:
+  htf_mult: 4, adx_period: 14, adx_thresh: 25
+  atr_period: 14, vol_sma_len: 20, vol_mult: 1.5
+  tp_mul: 2.0, sl_mul: 1.5, breakout_lookback: 80
+  min_atr_pct: 0.005
+```
+
+---
+
 ## Change Log
 
 | Date | Action | Bundle ID |
@@ -420,6 +452,7 @@ CREATE TABLE bundle_babies (
 | 2026-02-27 | Created | bundle_single_symbol_multi_timeframe_both_20260227 |
 | 2026-02-27 | Created | bundle_multi_symbol_single_timeframe_both_20260227 |
 | 2026-02-27 | Created | bundle_single_symbol_partial_timeframe_both_20260227 |
+| 2026-02-27 | Added unassigned | multitf_trendvol_confluence (pending backtest) |
 
 ---
 
