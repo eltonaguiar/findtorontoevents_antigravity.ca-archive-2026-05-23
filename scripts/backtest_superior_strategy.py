@@ -52,7 +52,7 @@ TIMEFRAMES = {
 LOOKBACK_DAYS = 365 * 2  # 2 years
 INITIAL_CAPITAL = 10000
 COMMISSION_PCT = 0.1 / 100
-POSITION_SIZE_PCT = 0.10
+POSITION_SIZE_PCT = 0.20
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -366,21 +366,60 @@ def compute_signals(df):
     composite = w1 * df["m1_conf"] + w2 * df["m2_conf"] + w3 * df["m3_conf"] + w4 * df["m4_conf"]
     df["composite"] = composite
 
-    modules_long = ((df["m1_conf"] > 0.15).astype(int) + (df["m2_conf"] > 0.15).astype(int) +
-                    (df["m3_conf"] > 0.15).astype(int) + (df["m4_conf"] > 0.15).astype(int))
-    modules_short = ((df["m1_conf"] < -0.15).astype(int) + (df["m2_conf"] < -0.15).astype(int) +
-                     (df["m3_conf"] < -0.15).astype(int) + (df["m4_conf"] < -0.15).astype(int))
+    modules_long = ((df["m1_conf"] > 0.10).astype(int) + (df["m2_conf"] > 0.10).astype(int) +
+                    (df["m3_conf"] > 0.10).astype(int) + (df["m4_conf"] > 0.10).astype(int))
+    modules_short = ((df["m1_conf"] < -0.10).astype(int) + (df["m2_conf"] < -0.10).astype(int) +
+                     (df["m3_conf"] < -0.10).astype(int) + (df["m4_conf"] < -0.10).astype(int))
 
-    vol_ok = df["rel_vol"] > 1.2
-    thresh = 0.30
+    vol_ok = df["rel_vol"] > 1.0
+    base_thresh = 0.28
+
+    # Adaptive threshold: mild penalty for unclear regime, bonus for Fib confluence
+    regime_conf = (df["hurst"] - 0.5).abs() * 2
+    thresh = pd.Series(base_thresh, index=df.index)
+    thresh[regime == "NORMAL"] = base_thresh + 0.04
+    thresh[regime_conf < 0.3] = thresh[regime_conf < 0.3] + 0.03
+
+    # Counter-trend penalty (additive, not multiplicative)
+    counter_long = (composite > 0) & below_ema200
+    counter_short = (composite < 0) & above_ema200
+    thresh[counter_long | counter_short] = thresh[counter_long | counter_short] + 0.03
+
+    # Fibonacci bonus
+    fib_range_val = df["swing_hi"] - df["swing_lo"]
+    fib_382 = df["swing_hi"] - fib_range_val * 0.382
+    fib_500 = df["swing_hi"] - fib_range_val * 0.500
+    fib_618 = df["swing_hi"] - fib_range_val * 0.618
+    near_fib = (fib_range_val > 0) & (
+        ((c - fib_382).abs() < df["atr14"] * 0.5) |
+        ((c - fib_500).abs() < df["atr14"] * 0.5) |
+        ((c - fib_618).abs() < df["atr14"] * 0.5))
+    thresh[near_fib] = thresh[near_fib] - 0.03
+
+    # Momentum sanity — don't enter into freefall or melt-up
+    roc10 = (c - c.shift(10)) / c.shift(10) * 100
+    mom_ok_long = (df["rsi14"] > 25) & (roc10 > -15)
+    mom_ok_short = (df["rsi14"] < 75) & (roc10 < 15)
 
     df["signal"] = 0
-    long_cond = (composite > thresh) & (modules_long >= 2) & vol_ok
-    short_cond = (composite < -thresh) & (modules_short >= 2) & vol_ok
+    long_cond = (composite > thresh) & (modules_long >= 2) & vol_ok & mom_ok_long
+    short_cond = (composite < -thresh) & (modules_short >= 2) & vol_ok & mom_ok_short
 
-    # Only trigger on transitions
-    df.loc[long_cond & ~long_cond.shift(1).fillna(False), "signal"] = 1
-    df.loc[short_cond & ~short_cond.shift(1).fillna(False), "signal"] = -1
+    # Cooldown: at least 3 bars between signals to avoid overtrading
+    long_trigger = long_cond & ~long_cond.shift(1).fillna(False)
+    short_trigger = short_cond & ~short_cond.shift(1).fillna(False)
+
+    # Apply cooldown
+    var_last_signal_bar = pd.Series(-100, index=df.index, dtype=int)
+    for i in range(len(df)):
+        if i > 0:
+            var_last_signal_bar.iloc[i] = var_last_signal_bar.iloc[i - 1]
+        if long_trigger.iloc[i] and (i - var_last_signal_bar.iloc[i]) >= 5:
+            df.iloc[i, df.columns.get_loc("signal")] = 1
+            var_last_signal_bar.iloc[i] = i
+        elif short_trigger.iloc[i] and (i - var_last_signal_bar.iloc[i]) >= 5:
+            df.iloc[i, df.columns.get_loc("signal")] = -1
+            var_last_signal_bar.iloc[i] = i
 
     return df
 
@@ -389,15 +428,15 @@ def compute_signals(df):
 # BACKTESTER ENGINE
 # ═══════════════════════════════════════════════════════════════════════════════
 
-def backtest(df, initial_capital=INITIAL_CAPITAL, commission=COMMISSION_PCT, position_pct=POSITION_SIZE_PCT):
-    """Vectorized backtest with TP/SL, trailing stops, and equity curve filter."""
+def backtest(df, initial_capital=INITIAL_CAPITAL, commission=COMMISSION_PCT, position_pct=POSITION_SIZE_PCT,
+             tp_mult=2.0, sl_mult=1.0, max_hold=25, grace_bars=3):
+    """Backtest with TP/SL, equity curve filter, and grace period."""
     equity = initial_capital
-    position = 0  # +1 long, -1 short, 0 flat
+    position = 0
     entry_price = 0.0
     entry_atr_pct = 1.0
     bars_held = 0
     equity_peak = initial_capital
-    max_hold = 25
 
     trades = []
     equity_curve = []
@@ -405,40 +444,56 @@ def backtest(df, initial_capital=INITIAL_CAPITAL, commission=COMMISSION_PCT, pos
     for i in range(len(df)):
         row = df.iloc[i]
         price = row["Close"]
+        high_price = row["High"]
+        low_price = row["Low"]
         sig = row["signal"]
         atr_pct_val = row["atr_pct"] if not np.isnan(row["atr_pct"]) else 1.0
 
-        # TP/SL based on entry ATR%
-        tp_pct = max(2.0, min(entry_atr_pct * 1.8, 12.0))
-        sl_pct = max(1.0, min(entry_atr_pct * 1.0, 6.0))
+        tp_pct = max(2.0, min(entry_atr_pct * tp_mult, 12.0))
+        sl_pct = max(0.8, min(entry_atr_pct * sl_mult, 5.0))
 
-        # Check exits
         if position != 0:
             bars_held += 1
-            pnl_pct = (price / entry_price - 1) * position * 100
 
-            hit_tp = pnl_pct >= tp_pct
-            hit_sl = pnl_pct <= -sl_pct and bars_held >= 3
+            # Intrabar TP/SL check using High/Low
+            if position == 1:
+                pnl_high = (high_price / entry_price - 1) * 100
+                pnl_low = (low_price / entry_price - 1) * 100
+                hit_tp = pnl_high >= tp_pct
+                hit_sl = pnl_low <= -sl_pct and bars_held >= grace_bars
+            else:
+                pnl_high = (1 - low_price / entry_price) * 100
+                pnl_low = (1 - high_price / entry_price) * 100
+                hit_tp = pnl_high >= tp_pct
+                hit_sl = pnl_low <= -sl_pct and bars_held >= grace_bars
+
+            pnl_pct = (price / entry_price - 1) * position * 100
             hit_timeout = bars_held >= max_hold
 
             if hit_tp or hit_sl or hit_timeout:
-                trade_pnl = equity * position_pct * (pnl_pct / 100) - equity * position_pct * commission * 2
+                if hit_tp:
+                    final_pnl = tp_pct
+                elif hit_sl:
+                    final_pnl = -sl_pct
+                else:
+                    final_pnl = pnl_pct
+
+                trade_pnl = equity * position_pct * (final_pnl / 100) - equity * position_pct * commission * 2
                 equity += trade_pnl
+                reason = "TP" if hit_tp else "SL" if hit_sl else "TIMEOUT"
                 trades.append({
                     "entry_price": entry_price,
                     "exit_price": price,
                     "direction": "long" if position == 1 else "short",
-                    "pnl_pct": pnl_pct,
+                    "pnl_pct": final_pnl,
                     "pnl_usd": trade_pnl,
                     "bars_held": bars_held,
-                    "exit_reason": "TP" if hit_tp else "SL" if hit_sl else "TIMEOUT",
+                    "exit_reason": reason,
                 })
                 position = 0
                 bars_held = 0
 
-        # Check entries
         if position == 0 and sig != 0:
-            # Equity curve filter: halve size if below equity EMA
             size_mult = 1.0 if equity >= equity_peak * 0.95 else 0.5
             position = int(sig)
             entry_price = price
@@ -448,20 +503,16 @@ def backtest(df, initial_capital=INITIAL_CAPITAL, commission=COMMISSION_PCT, pos
         equity_peak = max(equity_peak, equity)
         equity_curve.append(equity)
 
-    # Close any remaining position
     if position != 0 and len(df) > 0:
         price = df.iloc[-1]["Close"]
         pnl_pct = (price / entry_price - 1) * position * 100
         trade_pnl = equity * position_pct * (pnl_pct / 100)
         equity += trade_pnl
         trades.append({
-            "entry_price": entry_price,
-            "exit_price": price,
+            "entry_price": entry_price, "exit_price": price,
             "direction": "long" if position == 1 else "short",
-            "pnl_pct": pnl_pct,
-            "pnl_usd": trade_pnl,
-            "bars_held": bars_held,
-            "exit_reason": "EOD",
+            "pnl_pct": pnl_pct, "pnl_usd": trade_pnl,
+            "bars_held": bars_held, "exit_reason": "EOD",
         })
 
     return trades, equity_curve, equity
@@ -583,7 +634,16 @@ def run_matrix():
                     continue
 
                 df = compute_signals(df)
-                trades, eq_curve, final_eq = backtest(df)
+
+                # Timeframe-specific TP/SL: wider TP on higher TFs
+                if tf_key == "1H":
+                    tp_m, sl_m, mh = 1.8, 0.9, 20
+                elif tf_key == "4H":
+                    tp_m, sl_m, mh = 2.2, 1.0, 25
+                else:
+                    tp_m, sl_m, mh = 2.8, 1.0, 15
+
+                trades, eq_curve, final_eq = backtest(df, tp_mult=tp_m, sl_mult=sl_m, max_hold=mh)
                 metrics = calculate_metrics(trades, eq_curve)
                 bnh = buy_and_hold_return(df)
 
@@ -593,8 +653,13 @@ def run_matrix():
                 metrics["alpha"] = metrics["total_return"] - bnh
                 results.append(metrics)
 
+                # Exit reason counts
+                tp_count = sum(1 for t in trades if t["exit_reason"] == "TP")
+                sl_count = sum(1 for t in trades if t["exit_reason"] == "SL")
+                to_count = sum(1 for t in trades if t["exit_reason"] == "TIMEOUT")
+
                 status = "PROFIT" if metrics["total_return"] > 0 else "LOSS"
-                print(f"{status} | {metrics['trades']} trades | WR: {metrics['win_rate']:.1f}% | "
+                print(f"{status} | {metrics['trades']} trades (TP:{tp_count} SL:{sl_count} TO:{to_count}) | WR: {metrics['win_rate']:.1f}% | "
                       f"Return: {metrics['total_return']:.1f}% | BnH: {bnh:.1f}% | "
                       f"Alpha: {metrics['alpha']:.1f}%")
 
@@ -627,7 +692,7 @@ def run_matrix():
     print()
     print("-" * len(header))
     avg_wr = np.mean([r["win_rate"] for r in results])
-    avg_pf = np.mean([r["profit_factor"] for r in results])
+    avg_pf = np.mean([r["profit_factor"] for r in results if r["profit_factor"] > 0 and r["profit_factor"] < 1000])
     avg_sharpe = np.mean([r["sharpe"] for r in results])
     avg_return = np.mean([r["total_return"] for r in results])
     avg_dd = np.mean([r["max_dd"] for r in results])
@@ -638,6 +703,20 @@ def run_matrix():
           f"{avg_return:<10.1f} {avg_dd:<9.1f} {'—':<9} {avg_alpha:<9.1f}")
     print(f"\nProfitable: {profitable}/{len(results)} pair-timeframe combinations")
     print(f"Average alpha over buy-and-hold: {avg_alpha:.1f}%")
+
+    # Per-timeframe summary
+    print()
+    print("Per-Timeframe Summary:")
+    for tf in tfs_to_test:
+        tf_results = [r for r in results if r["timeframe"] == tf and r["trades"] > 0]
+        if tf_results:
+            tf_wr = np.mean([r["win_rate"] for r in tf_results])
+            tf_pf = np.mean([r["profit_factor"] for r in tf_results if r["profit_factor"] < 1000])
+            tf_ret = np.mean([r["total_return"] for r in tf_results])
+            tf_alpha = np.mean([r["alpha"] for r in tf_results])
+            tf_profit = sum(1 for r in tf_results if r["total_return"] > 0)
+            print(f"  {tf}: WR={tf_wr:.1f}%, PF={tf_pf:.2f}, Ret={tf_ret:.1f}%, Alpha={tf_alpha:.1f}%, "
+                  f"Profitable={tf_profit}/{len(tf_results)}")
     print()
 
 

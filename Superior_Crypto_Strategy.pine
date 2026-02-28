@@ -26,7 +26,7 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 
 strategy("Superior Crypto Strategy v1.0 [Nexus Alpha]", shorttitle="NEXUS", overlay=true,
-     initial_capital=10000, default_qty_type=strategy.percent_of_equity, default_qty_value=10,
+     initial_capital=10000, default_qty_type=strategy.percent_of_equity, default_qty_value=20,
      commission_type=strategy.commission.percent, commission_value=0.1,
      pyramiding=0, calc_on_every_tick=false, process_orders_on_close=false)
 
@@ -53,7 +53,7 @@ htf_period  = input.string("240", "Higher TF", options=["60", "120", "240", "D",
 group_risk = "RISK MANAGEMENT"
 useTPSL        = input.bool(true, "Use TP/SL", group=group_risk)
 tpslMode       = input.string("Smart", "TP/SL Mode", options=["Smart", "ATR", "Fixed"], group=group_risk)
-smartTPMult    = input.float(1.8, "Smart TP (x ATR%)", minval=0.5, maxval=5.0, step=0.1, group=group_risk)
+smartTPMult    = input.float(2.5, "Smart TP (x ATR%)", minval=0.5, maxval=5.0, step=0.1, group=group_risk)
 smartSLMult    = input.float(1.0, "Smart SL (x ATR%)", minval=0.3, maxval=3.0, step=0.1, group=group_risk)
 fixedTP        = input.float(4.0, "Fixed TP %", minval=0.5, maxval=20.0, step=0.5, group=group_risk)
 fixedSL        = input.float(2.0, "Fixed SL %", minval=0.5, maxval=10.0, step=0.5, group=group_risk)
@@ -67,9 +67,9 @@ equitySmaLen   = input.int(20, "Equity SMA Length", minval=5, maxval=50, group=g
 
 group_filters = "SIGNAL FILTERS"
 minModules     = input.int(2, "Min Modules Agreeing", minval=1, maxval=4, group=group_filters)
-signalThresh   = input.float(0.30, "Signal Threshold", minval=0.10, maxval=0.80, step=0.05, group=group_filters, tooltip="Composite score must exceed this. Lower = more signals, higher = stricter.")
+signalThresh   = input.float(0.28, "Signal Threshold", minval=0.10, maxval=0.80, step=0.02, group=group_filters, tooltip="Composite score must exceed this. Lower = more signals, higher = stricter.")
 useVolFilter   = input.bool(true, "Volume Filter", group=group_filters)
-volThreshold   = input.float(1.2, "Volume Threshold (x avg)", minval=0.8, maxval=3.0, step=0.1, group=group_filters)
+volThreshold   = input.float(1.0, "Volume Threshold (x avg)", minval=0.5, maxval=3.0, step=0.1, group=group_filters)
 useBtcFilter   = input.bool(true, "BTC Cross-Asset Filter", tooltip="For altcoins: require BTC not crashing", group=group_filters)
 
 group_nonrepaint = "NON-REPAINTING"
@@ -452,29 +452,40 @@ else if stratMode == MODE_AGGRESSIVE
 composite = w1 * m1_conf + w2 * m2_conf + w3 * m3_conf + w4 * m4_conf
 
 // Module agreement count
-int modulesLong  = (m1_conf > 0.15 ? 1 : 0) + (m2_conf > 0.15 ? 1 : 0) + (m3_conf > 0.15 ? 1 : 0) + (m4_conf > 0.15 ? 1 : 0)
-int modulesShort = (m1_conf < -0.15 ? 1 : 0) + (m2_conf < -0.15 ? 1 : 0) + (m3_conf < -0.15 ? 1 : 0) + (m4_conf < -0.15 ? 1 : 0)
+int modulesLong  = (m1_conf > 0.10 ? 1 : 0) + (m2_conf > 0.10 ? 1 : 0) + (m3_conf > 0.10 ? 1 : 0) + (m4_conf > 0.10 ? 1 : 0)
+int modulesShort = (m1_conf < -0.10 ? 1 : 0) + (m2_conf < -0.10 ? 1 : 0) + (m3_conf < -0.10 ? 1 : 0) + (m4_conf < -0.10 ? 1 : 0)
 
-// Adaptive threshold: tighter when regime is unclear
+// Adaptive threshold: additive adjustments for regime, TF, counter-trend
 float dynThresh = signalThresh
+if tf_secs <= 900
+    dynThresh := dynThresh + 0.04
 if isNormal
-    dynThresh := signalThresh * 1.2
+    dynThresh := dynThresh + 0.04
 if regimeConfidence < 0.3
-    dynThresh := signalThresh * 1.3
+    dynThresh := dynThresh + 0.03
 
 // Volume gate
 bool volOK = not useVolFilter or relVol > volThreshold
 
-// Fibonacci bonus: if near a fib level, lower threshold slightly (confluence)
+// Fibonacci bonus: if near a fib level, lower threshold (confluence)
 if nearFib
-    dynThresh := dynThresh * 0.90
+    dynThresh := dynThresh - 0.03
+
+// Counter-trend trades need stronger conviction
+bool counterTrend = (composite > 0 and belowEma200) or (composite < 0 and aboveEma200)
+if counterTrend
+    dynThresh := dynThresh + 0.03
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // SIGNAL GENERATION
 // ═══════════════════════════════════════════════════════════════════════════════
 
-bool rawLong  = composite > dynThresh and modulesLong >= minModules and volOK and btcNotCrashing and (not mtf_enabled or htf_bullish)
-bool rawShort = composite < -dynThresh and modulesShort >= minModules and volOK and btcNotCrashing and (not mtf_enabled or htf_bearish)
+// Momentum sanity: don't go long in a freefall or short in a melt-up
+bool momSanityLong  = rsi14 > 25 and roc10 > -15
+bool momSanityShort = rsi14 < 75 and roc10 < 15
+
+bool rawLong  = composite > dynThresh and modulesLong >= minModules and volOK and btcNotCrashing and momSanityLong and (not mtf_enabled or htf_bullish)
+bool rawShort = composite < -dynThresh and modulesShort >= minModules and volOK and btcNotCrashing and momSanityShort and (not mtf_enabled or htf_bearish)
 
 bool confirmed = confirmedOnly ? barstate.isconfirmed : true
 bool finalLong  = rawLong and not rawLong[1] and confirmed
@@ -524,8 +535,8 @@ if posFlipped
 
 float rawSmTP = entryAtrPct * smartTPMult
 float rawSmSL = entryAtrPct * smartSLMult
-float smTP    = math.max(2.0, math.min(rawSmTP, 12.0))
-float smSL    = math.max(1.0, math.min(rawSmSL, 6.0))
+float smTP    = math.max(2.0, math.min(rawSmTP, 15.0))
+float smSL    = math.max(0.8, math.min(rawSmSL, 5.0))
 
 float entryPrice = strategy.position_avg_price
 bool slActive    = barsInTrade >= graceBars
