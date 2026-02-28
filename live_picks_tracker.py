@@ -322,19 +322,28 @@ def sync_all_systems():
                 if not isinstance(pick_data, dict):
                     continue
                     
+                # Helper to safely convert to float
+                def safe_float(val, default=0.0):
+                    if val is None:
+                        return default
+                    try:
+                        return float(val)
+                    except (TypeError, ValueError):
+                        return default
+                
                 pick = LivePick(
                     id=pick_data.get('id', f"{pick_data.get('symbol')}_{pick_data.get('timestamp', '')}"),
                     symbol=pick_data.get('symbol', pick_data.get('pair', 'UNKNOWN')),
                     strategy=pick_data.get('strategy', 'unknown'),
                     system=system,
                     side=pick_data.get('side', pick_data.get('direction', 'LONG')),
-                    entry_price=float(pick_data.get('entry_price', 0)),
-                    take_profit=float(pick_data.get('take_profit', 0)),
-                    stop_loss=float(pick_data.get('stop_loss', 0)),
-                    current_price=float(pick_data.get('current_price', pick_data.get('entry_price', 0))),
-                    unrealized_pnl_pct=float(pick_data.get('unrealized_pnl_pct', 0) or 0),
+                    entry_price=safe_float(pick_data.get('entry_price'), 0),
+                    take_profit=safe_float(pick_data.get('take_profit'), 0),
+                    stop_loss=safe_float(pick_data.get('stop_loss'), 0),
+                    current_price=safe_float(pick_data.get('current_price'), safe_float(pick_data.get('entry_price'), 0)),
+                    unrealized_pnl_pct=safe_float(pick_data.get('unrealized_pnl_pct'), 0),
                     entry_time=pick_data.get('timestamp', pick_data.get('entry_time', datetime.now().isoformat())),
-                    bars_held=int(pick_data.get('bars_held', 0)),
+                    bars_held=int(pick_data.get('bars_held', 0) or 0),
                     status=pick_data.get('status', 'ACTIVE'),
                     metadata=pick_data
                 )
