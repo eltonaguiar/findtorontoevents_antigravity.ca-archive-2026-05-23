@@ -220,6 +220,10 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "System F Claws of Doom: sync $(date -u '+%Y-%m-%d %H:%M UTC')"
-            git pull --rebase origin main || true
-            git push origin main
+            for i in 1 2 3; do
+              git pull --rebase origin main || true
+              git push origin main && break
+              echo "Push attempt $i failed, retrying in 5s..."
+              sleep 5
+            done
           fi
