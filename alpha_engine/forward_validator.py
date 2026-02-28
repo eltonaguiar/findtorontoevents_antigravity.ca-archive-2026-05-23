@@ -800,7 +800,7 @@ def run_generation():
         existing.add(signal["symbol"])
         active_symbols_by_strategy[strategy] = existing
 
-        print(f"  NEW: {signal['signal_type']} {signal['symbol']} @ {signal['entry_price']} "
+        print(f"  NEW: {signal.get('signal_type', signal.get('side', 'BUY'))} {signal['symbol']} @ {signal['entry_price']} "
               f"[{signal['strategy']}] ML={signal.get('ml_score', '?')}")
 
     # Annotate new picks with forward-test gate metadata
