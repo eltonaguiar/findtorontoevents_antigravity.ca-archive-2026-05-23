@@ -615,6 +615,73 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 28, 2026 — Production Readiness + Advanced Strategy Upgrades -->
+        <div class="update-entry" style="--dot-color: #f59e0b;"
+          data-tags="alpha-engine,ml,regime,production,meta-labeling,hurst,lightgbm,circuit-breaker" data-category="alpha-engine" data-types="feature,improvement">
+          <div class="update-date">Feb 28, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Production Readiness Overhaul + LightGBM Meta-Labeling + Hurst Regime Detection
+          </div>
+          <div class="update-body">
+            <h4>Cross-Examination Response: System Rated 2.5/10 — Now Addressed</h4>
+            <p>Independent cross-examination panel rated our trading system <strong>2.5/10</strong> (NOT READY). Forward test reality: <strong>36% WR on 147 trades, -$5,979 P/L</strong>. We accepted the verdict and executed an 8-task remediation plan.</p>
+
+            <h4>Phase 1: Immediate Triage (8 Tasks Completed)</h4>
+            <table>
+              <tr><th>Task</th><th>Change</th><th>Impact</th></tr>
+              <tr><td><strong>Task 1: Disable Losers</strong></td><td>18 strategies hard-disabled (was 11)</td><td>Stops ~$900/month in losses</td></tr>
+              <tr><td><strong>Task 2: P-Value Gate</strong></td><td>Binomial p-value test added to <code>forward_validator.py</code></td><td>Strategies with p &gt; 0.10 after 20 trades enter PROBATION</td></tr>
+              <tr><td><strong>Task 3: Regime Detector</strong></td><td>New <code>regime_detector.py</code> — 6 regimes (TRENDING_UP/DOWN, MEAN_REVERTING, HIGH/LOW_VOL, CRISIS)</td><td>Strategy-regime compatibility matrix</td></tr>
+              <tr><td><strong>Task 4: Tighten Auto-Tuner</strong></td><td>WR threshold 35%→40%, DD limit -30%→-25%, $500 loss cap per strategy</td><td>Faster elimination of losers</td></tr>
+              <tr><td><strong>Task 5: Graduation Criteria</strong></td><td>50 trades (was 20), 45 days (was 30), 50% WR (was 45%), Sharpe 1.0 (was 0.8)</td><td>Higher bar for promotion</td></tr>
+              <tr><td><strong>Task 6: Track Record</strong></td><td>New <code>track_record.py</code> — honest PROVEN/PROMISING/LOSING labels with p-values</td><td>Transparency for all strategies</td></tr>
+              <tr><td><strong>Task 7: Circuit Breakers</strong></td><td>System halts at: WR &lt; 40% (50 trades), DD &gt; 25%, 3 consecutive losing weeks</td><td>Emergency stop protection</td></tr>
+              <tr><td><strong>Weekly P/L</strong></td><td><code>update_weekly_pnl_history()</code> aggregates closed picks by ISO week</td><td>Feeds circuit breaker consecutive-week check</td></tr>
+            </table>
+
+            <h4>Advanced Strategy Upgrades (Quant Feedback Integration)</h4>
+            <p>Received feedback proposing 5 advanced strategies + 6 individual strategies + 5 bundles from quant researchers. Audited for overlap against 749+ existing strategy files. Implemented the two highest-impact upgrades:</p>
+
+            <h4>LightGBM Meta-Labeling (Strategy #2 — Biggest Bang-for-Buck)</h4>
+            <p>Upgraded <code>ml_ranker.py</code> from RandomForest to <strong>LightGBM</strong> as primary model (RF fallback for environments without LightGBM). This is the Lopez-de-Prado triple-barrier meta-labeling approach.</p>
+            <table>
+              <tr><th>Feature</th><th>Before</th><th>After</th></tr>
+              <tr><td>Model</td><td>RandomForest (18 features)</td><td>LightGBM (25 features) + RF fallback</td></tr>
+              <tr><td>Probability Gate</td><td>None (all signals pass)</td><td><strong>P(win) &lt; 0.65 suppressed</strong></td></tr>
+              <tr><td>New Features</td><td>—</td><td>spread_pct, wick_ratio, consecutive_losses, strategy_pnl_last10, fear_greed, funding_rate, vwap_distance</td></tr>
+              <tr><td>Triple-Barrier Labels</td><td>Implicit</td><td>Explicit: WON=1, LOST=0, TIME_EXPIRY=PnL sign</td></tr>
+            </table>
+            <p>Expected impact: Filters out the garbage signals that are tanking our 36% WR. Only signals with &gt;65% predicted probability get published.</p>
+
+            <h4>Hurst Exponent Regime Detection (Strategy #1 — Chameleon)</h4>
+            <p>Added <strong>Hurst exponent</strong> via Rescaled Range (R/S) analysis to <code>regime_detector.py</code>. Pure Python, zero external dependencies.</p>
+            <table>
+              <tr><th>Hurst Value</th><th>Market Behavior</th><th>Strategy Favor</th></tr>
+              <tr><td>H &lt; 0.35</td><td>Mean-reverting</td><td>Multi-sigma, volume profile, autocorrelation</td></tr>
+              <tr><td>0.4 &le; H &le; 0.6</td><td>Random walk</td><td>No directional edge — reduce exposure</td></tr>
+              <tr><td>H &gt; 0.65</td><td>Trending/persistent</td><td>Momentum, breakout, trend-following</td></tr>
+            </table>
+            <p>Confidence boost of +0.15 when Hurst confirms the regime classification. This prevents static strategies from getting wrecked by regime changes.</p>
+
+            <h4>Overlap Analysis: What Was Already Built</h4>
+            <table>
+              <tr><th>Proposed Strategy</th><th>Overlap</th><th>Action Taken</th></tr>
+              <tr><td>Regime-Switching Ensemble</td><td>75%</td><td>Added Hurst exponent to complete it</td></tr>
+              <tr><td>Triple-Barrier Meta-Labeling</td><td>70%</td><td>Upgraded RF→LightGBM + probability gate</td></tr>
+              <tr><td>Kalman Stat Arb</td><td>65%</td><td>2 baby strategies exist — pending promotion</td></tr>
+              <tr><td>Hierarchical Multi-TF + Macro</td><td>60%</td><td>VIX overlay (72% WR) + DD controller already live</td></tr>
+              <tr><td>PPO RL Agent</td><td>15%</td><td>Deferred — needs PyTorch, months of training data</td></tr>
+            </table>
+
+            <h4>Go/No-Go Gates</h4>
+            <p><strong>Gate 1 (Month 3):</strong> 500+ trades, all strategies 30+ trades, WR &gt; 48%<br>
+            <strong>Gate 2 (Month 6):</strong> 1000+ trades, WR &gt; 52%, Sharpe &gt; 1.0, PF &gt; 1.3<br>
+            <strong>Gate 3 (Month 9):</strong> Live profitable 3 months, WR &gt; 55%, DD &lt; 20%<br>
+            <strong>Gate 4 (Month 12):</strong> 6+ months live profitability → launch signal service</p>
+          </div>
+        </div>
+
     <!-- Feb 27, 2026 — Round 10: Silent Workflow Failures Fixed + Social Tracker Revived -->
         <div class="update-entry" style="--dot-color: #ef4444;"
           data-tags="workflows,social-tracker,scrapling,permissions,ci-cd" data-category="infrastructure" data-types="fix,improvement">
