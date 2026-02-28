@@ -366,6 +366,20 @@ jobs:
           fi
           touch _site/.nojekyll
 
+          # KIMI Claw Research (from deploy-pages.yml)
+          if [ -d KIMI_CLAW_RESEARCH_FEB162026 ]; then
+            mkdir -p _site/KIMI_CLAW_RESEARCH_FEB162026
+            cp KIMI_CLAW_RESEARCH_FEB162026/index.html _site/KIMI_CLAW_RESEARCH_FEB162026/
+          fi
+
+          # Updates torontoevent (from deploy-pages.yml)
+          [ -f updates_torontoevent.html ] && cp updates_torontoevent.html _site/
+
+          # Baby Strat dashboard data (from deploy-pages.yml)
+          if [ -f incubator/config/baby_strats_dashboard.json ]; then
+            cp incubator/config/baby_strats_dashboard.json _site/battleground/data/ 2>/dev/null || true
+          fi
+
           # FavCreators
           if [ -d favcreators/docs ]; then
             mkdir -p _site/fc

@@ -615,6 +615,46 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 28, 2026 — System Audit Response: Honesty & Validation Overhaul -->
+        <div class="update-entry" style="--dot-color: #ef4444;"
+          data-tags="audit,validation,mercury,goldmine,strategies,bundles,deployment" data-category="system" data-types="feature,improvement">
+          <div class="update-date">Feb 28, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Critical</span>
+            System Audit Response: Honesty &amp; Validation Overhaul
+          </div>
+          <div class="update-body">
+            <h4>Full System Audit Findings</h4>
+            <p>Conducted a comprehensive audit of ALL trading systems. Findings: Alpha Engine at <strong>34.6% WR</strong> (-$7.5K), Mercury collapsed from 100% (v1.0) to 27% (v1.3), Battleground 0/171 profitable, most other systems have zero closed trades.</p>
+
+            <h4>5-Point Remediation Executed</h4>
+            <table>
+              <tr><th>#</th><th>Action</th><th>Result</th></tr>
+              <tr><td>1</td><td><strong>Fix misleading website stats</strong></td><td>Mercury WR corrected from &quot;94%&quot; to &quot;27%&quot;, Claws of Doom &quot;100%&quot; to &quot;Insufficient Data (2 trades)&quot;</td></tr>
+              <tr><td>2</td><td><strong>Strategy registry with tested flag</strong></td><td>New <code>strategy_registry.json</code>: 583 strategies tracked, 162 tested, 56 bundle-eligible, 421 untested</td></tr>
+              <tr><td>3</td><td><strong>Mass-disable losing strategies</strong></td><td>52 strategies now disabled (32 existing + 20 new auto-disabled via negative Sharpe/0% WR)</td></tr>
+              <tr><td>4</td><td><strong>Goldmine closed-trade tracking</strong></td><td>New <code>track_closed_trades.py</code> — snapshot diffing, TP/SL detection, performance aggregation. Runs 3x daily via CI.</td></tr>
+              <tr><td>5</td><td><strong>Deployment validation gate</strong></td><td>New <code>validate_before_deploy.py</code> — blocks deploys with untested bundle strategies. CI-integrated.</td></tr>
+            </table>
+
+            <h4>New Strategy Testing Pipeline</h4>
+            <p><code>scan_and_test_strategies.py</code> discovers new strategies across all directories, cross-references backtest results, and auto-promotes bundle-eligible strategies. Criteria: Sharpe ≥1.0, WR ≥50%, 30+ trades, PF &gt;1.2, p &lt;0.05.</p>
+
+            <h4>Top Newly Discovered Bundle-Eligible Strategies</h4>
+            <table>
+              <tr><th>Strategy</th><th>WR</th><th>Sharpe</th><th>Trades</th></tr>
+              <tr><td><code>crypto_soc_vol_expansion_index_a05</code></td><td>68%</td><td>5.80</td><td>47</td></tr>
+              <tr><td><code>crypto_soc_vol_expansion_index_a03</code></td><td>62%</td><td>4.26</td><td>45</td></tr>
+              <tr><td><code>crypto_soc_regime_filters_a03</code></td><td>66%</td><td>4.08</td><td>73</td></tr>
+              <tr><td><code>crypto_soc_regime_filters_a05</code></td><td>64%</td><td>3.91</td><td>80</td></tr>
+              <tr><td><code>crypto_soc_dynamic_risk_heat_a09</code></td><td>59%</td><td>3.80</td><td>46</td></tr>
+            </table>
+
+            <h4>Bundle Updated</h4>
+            <p>Crypto Hybrid Ensemble bundle cleaned: removed untested <code>williams_pr_trend_mr</code> and <code>orb_breakout</code>, replaced with TIER_1_PROVEN strategies (Connors RSI-2, Connors R3, Keltner, Bollinger). All 4 pass 8/8 anti-overfit checks.</p>
+          </div>
+        </div>
+
     <!-- Feb 28, 2026 — Production Readiness + Advanced Strategy Upgrades -->
         <div class="update-entry" style="--dot-color: #f59e0b;"
           data-tags="alpha-engine,ml,regime,production,meta-labeling,hurst,lightgbm,circuit-breaker" data-category="alpha-engine" data-types="feature,improvement">
