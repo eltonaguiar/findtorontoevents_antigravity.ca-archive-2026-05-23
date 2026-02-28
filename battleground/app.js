@@ -1731,23 +1731,33 @@ function renderBundles() {
   const bundles = bundleSection.bundles;
   const isLive = BUNDLE_MODE === "forward";
 
-  // Pre-compute win rate for sorting
-  const bundlesWithWR = bundles.map((b) => {
+  // Composite ranking: WR × confidence(trades) × PnL bonus
+  // A bundle with 63% WR on 22 trades + positive PnL ranks above 67% WR on 3 trades + negative PnL
+  const bundlesRanked = bundles.map((b) => {
     const strategies = b.strategies || [];
-    let wins = 0, losses = 0;
+    let wins = 0, losses = 0, totalPnl = 0;
     for (const sn of strategies) {
       const s = BABY_STRATS.find((x) => x.name === sn) || BABY_STRATS.find((x) => x.name.includes(sn) || sn.includes(x.name));
       if (!s) continue;
       for (const t of (s.forwardTrades || [])) {
-        if ((Number(t.pnl_pct) || 0) > 0) wins++; else losses++;
+        const p = Number(t.pnl_pct) || 0;
+        totalPnl += p;
+        if (p > 0) wins++; else losses++;
       }
     }
-    const fwWR = (wins + losses) > 0 ? (100 * wins / (wins + losses)) : -1;
-    return { bundle: b, _sortWR: fwWR };
+    const total = wins + losses;
+    const wr = total > 0 ? (wins / total) : 0;
+    // Confidence: log scale so 20 trades >> 3 trades, but 200 vs 100 is modest
+    const confidence = total > 0 ? Math.min(Math.log2(total + 1) / Math.log2(50), 1) : 0;
+    // PnL factor: positive PnL gets a boost, negative gets penalized
+    const pnlFactor = total > 0 ? Math.sign(totalPnl) * Math.min(Math.abs(totalPnl) / 20, 0.3) : 0;
+    // Score: WR (0-1) × confidence (0-1) + PnL bonus (-0.3 to +0.3)
+    const score = total > 0 ? (wr * confidence) + pnlFactor : -999;
+    return { bundle: b, _score: score, _wr: wr * 100, _trades: total, _pnl: totalPnl };
   });
-  bundlesWithWR.sort((a, b) => b._sortWR - a._sortWR);
+  bundlesRanked.sort((a, b) => b._score - a._score);
 
-  container.innerHTML = bundlesWithWR
+  container.innerHTML = bundlesRanked
     .map(({ bundle: b }) => {
       const classification = b.classification || {};
       const backtest = b.backtest || {};
