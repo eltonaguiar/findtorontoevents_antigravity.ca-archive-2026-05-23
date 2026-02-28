@@ -1,10 +1,10 @@
 # 🎛️ Optimization Report
 
-**Generated:** 2026-02-28T18:23:49.151317
+**Generated:** 2026-02-28T08:21:10.385945
 
 ## 📊 Overall Accuracy
 - **Total Signals:** 42
-- **Accuracy:** 73.7%
+- **Accuracy:** 68.4%
 - **Target:** 65.0%
 
 ## 📈 Accuracy by Asset Class
@@ -17,13 +17,13 @@
 - ❌ **DOT-USD**: 0.0% (6 signals)
 
 ### Forex
-- ✅ **EUR-USD**: 66.7% (3 signals)
+- ❌ **EUR-USD**: 33.3% (3 signals)
 - ❌ **GBP-USD**: 0.0% (1 signals)
 - ✅ **USD-JPY**: 100.0% (3 signals)
 
 ## 🔧 Recent Tweaks
 
-**2026-02-28T18:23:47**
+**2026-02-28T08:21:07**
 - SYMBOL_DISABLE: DOT-USD
   - Reason: Accuracy 0.0% below minimum 55.0%
   - Change: enabled → disabled

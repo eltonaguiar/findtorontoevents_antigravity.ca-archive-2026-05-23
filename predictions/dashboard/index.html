@@ -29,6 +29,13 @@ header p{color:#888;font-size:0.9rem}
 .filter-btn.source-twitter.active{background:#1da1f222;border-color:#1da1f2;color:#1da1f2}
 .filter-btn.source-tradingview.active{background:#2962ff22;border-color:#2962ff;color:#2962ff}
 .filter-btn.source-news.active{background:#22c55e22;border-color:#22c55e;color:#22c55e}
+.filter-btn.source-polymarket.active{background:#6f42c122;border-color:#6f42c1;color:#a855f7}
+.filter-btn.source-4chan.active{background:#78992222;border-color:#789922;color:#7c9473}
+.filter-btn.source-stocktwits.active{background:#405de622;border-color:#405de6;color:#5b7cff}
+.filter-btn.source-coincodex.active{background:#00d4aa22;border-color:#00d4aa;color:#00d4aa}
+.filter-btn.source-coinmarketcap.active{background:#ff6b3522;border-color:#ff6b35;color:#ff6b35}
+.filter-btn.source-communities.active{background:#8b5cf622;border-color:#8b5cf6;color:#8b5cf6}
+.filter-btn.source-youtube.active{background:#ff000022;border-color:#ff0000;color:#ff4444}
 
 .section{margin-top:30px}
 .section h2{font-size:1.2rem;color:#c4b5fd;margin-bottom:14px;display:flex;align-items:center;gap:8px}
@@ -56,6 +63,14 @@ tr.clickable{cursor:pointer}
 .badge-tradingview{background:#2962ff22;color:#2962ff;border:1px solid #2962ff44}
 .badge-youtube{background:#ff000022;color:#ff4444;border:1px solid #ff000044}
 .badge-analyst{background:#f59e0b22;color:#f59e0b;border:1px solid #f59e0b44}
+.badge-polymarket{background:#6f42c122;color:#a855f7;border:1px solid #6f42c144}
+.badge-4chan{background:#78992222;color:#7c9473;border:1px solid #78992244}
+.badge-stocktwits{background:#405de622;color:#5b7cff;border:1px solid #405de644}
+.badge-coincodex{background:#00d4aa22;color:#00d4aa;border:1px solid #00d4aa44}
+.badge-coinmarketcap{background:#ff6b3522;color:#ff6b35;border:1px solid #ff6b3544}
+.badge-communities{background:#8b5cf622;color:#8b5cf6;border:1px solid #8b5cf644}
+.badge-youtube{background:#ff000022;color:#ff4444;border:1px solid #ff000044}
+.badge-news{background:#22c55e22;color:#22c55e;border:1px solid #22c55e44}
 
 /* Tier badges - STRicter requirements */
 .tier-elite{background:linear-gradient(135deg,#fbbf2433,#f59e0b33);color:#fbbf24;border:1px solid #fbbf2466;padding:2px 8px;border-radius:4px;font-size:0.7rem;font-weight:700}
@@ -128,7 +143,7 @@ tr.clickable{cursor:pointer}
 <div class="container">
   <header>
     <h1>Crypto Prediction Tracker</h1>
-    <p>Tracking crypto predictions from Twitter, Reddit, TradingView, and Top Analysts — All picks are auditable</p>
+    <p>Farming predictions from Reddit, Twitter, TradingView, Polymarket, 4chan, StockTwits, CoinCodex + 20 top analysts — All picks verified against real prices</p>
   </header>
   <div id="data-warning" class="data-warning hidden"></div>
 
@@ -141,18 +156,27 @@ tr.clickable{cursor:pointer}
   </div>
 
   <!-- Source Filters -->
-  <div class="filter-bar">
-    <button class="filter-btn active" data-source="all">All Sources</button>
+  <div class="filter-bar" style="flex-wrap:wrap;gap:8px">
+    <button class="filter-btn active" data-source="all">All</button>
     <button class="filter-btn source-analysts" data-source="analyst">Analysts</button>
     <button class="filter-btn source-twitter" data-source="twitter">Twitter</button>
     <button class="filter-btn source-reddit" data-source="reddit">Reddit</button>
     <button class="filter-btn source-tradingview" data-source="tradingview">TradingView</button>
+    <button class="filter-btn source-polymarket" data-source="polymarket">Polymarket</button>
+    <button class="filter-btn source-4chan" data-source="4chan">4chan</button>
+    <button class="filter-btn source-stocktwits" data-source="stocktwits">StockTwits</button>
+    <button class="filter-btn source-coincodex" data-source="coincodex">CoinCodex</button>
+    <button class="filter-btn source-coinmarketcap" data-source="coinmarketcap">CMC</button>
+    <button class="filter-btn source-communities" data-source="communities">Communities</button>
+    <button class="filter-btn source-youtube" data-source="youtube">YouTube</button>
     <button class="filter-btn source-news" data-source="news">News</button>
   </div>
 
-  <!-- RSS Setup Notice -->
-  <div style="background:#1a1a2e;border:1px solid #3b82f644;border-radius:8px;padding:12px 16px;margin:16px 0;font-size:.8rem;color:#aaa">
-    <strong style="color:#3b82f6">Next Step:</strong> For live Twitter analyst picks, set up RSS feeds from <a href="https://rss.app" target="_blank" style="color:#60a5fa">rss.app</a> and add them as GitHub Secrets (RSS_CRYPTOMICHNL, RSS_CRYPTODONALT, etc.). Currently showing curated analyst data.
+  <!-- Data Sources Info -->
+  <div style="background:#0f1419;border:1px solid #1e3a5f;border-radius:8px;padding:12px 16px;margin:16px 0;font-size:.75rem;color:#6b7280">
+    <strong style="color:#3b82f6">Data Sources:</strong> 
+    Reddit (25+) • Twitter/X • YouTube • 4chan/biz/ • StockTwits • TradingView • CoinCodex • CoinMarketCap • Polymarket • BitcoinTalk • CryptoCompare
+    <br><small>Powered by Crawl4AI + Scrapling • All predictions link to original source • Auto-validated</small>
   </div>
 
   <!-- Leaderboard -->
@@ -271,7 +295,13 @@ function renderDataWarning() {
 }
 
 const platformBadge = p => {
-  const m = {tradingview:'tradingview',reddit:'reddit',twitter:'twitter',blog:'blog',youtube:'youtube',analyst:'analyst'};
+  const m = {
+    tradingview:'tradingview',reddit:'reddit',twitter:'twitter',
+    blog:'news',youtube:'youtube',analyst:'analyst',
+    polymarket:'polymarket','4chan':'4chan',stocktwits:'stocktwits',
+    coincodex:'coincodex',coinmarketcap:'coinmarketcap',
+    communities:'communities',news:'news'
+  };
   const k = (p||'').toLowerCase();
   const cls = m[k] || 'analyst';
   return `<span class="badge badge-${cls}">${p||'Unknown'}</span>`;
