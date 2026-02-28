@@ -25,17 +25,17 @@ class Signal:
 class CryptoICTFVGRebalanceGoldenStrategy:
     def __init__(self, params: Optional[Dict] = None):
         self.params = params or {}
-        self.nr_window = self.params.get("nr_window", 7)
         self.fast_ema = self.params.get("fast_ema", 20)
-        self.slow_ema = self.params.get("slow_ema", 34)
+        self.slow_ema = self.params.get("slow_ema", 50)
         self.atr_period = self.params.get("atr_period", 14)
         self.vol_period = self.params.get("vol_period", 24)
-        self.vol_multiplier = self.params.get("vol_multiplier", 1.25)
+        self.structure_window = self.params.get("structure_window", 8)
+        self.vol_multiplier = self.params.get("vol_multiplier", 1.0)
         self.fvg_lookback = self.params.get("fvg_lookback", 28)
-        self.fvg_max_age = self.params.get("fvg_max_age", 12)
-        self.displacement_atr_mult = self.params.get("displacement_atr_mult", 1.0)
-        self.retest_buffer_atr = self.params.get("retest_buffer_atr", 0.35)
-        self.tp_atr_mult = self.params.get("tp_atr_mult", 2.4)
+        self.fvg_max_age = self.params.get("fvg_max_age", 18)
+        self.displacement_atr_mult = self.params.get("displacement_atr_mult", 0.8)
+        self.retest_buffer_atr = self.params.get("retest_buffer_atr", 0.45)
+        self.tp_atr_mult = self.params.get("tp_atr_mult", 2.2)
         self.sl_atr_mult = self.params.get("sl_atr_mult", 1.1)
         self.min_bars = 150
 
@@ -53,26 +53,19 @@ class CryptoICTFVGRebalanceGoldenStrategy:
         ema_fast = close.ewm(span=self.fast_ema, adjust=False).mean()
         ema_slow = close.ewm(span=self.slow_ema, adjust=False).mean()
         vol_ma = volume.rolling(self.vol_period, min_periods=1).mean()
-        rng = high - low
+        prev_high = high.rolling(self.structure_window, min_periods=1).max().shift(1)
+        prev_low = low.rolling(self.structure_window, min_periods=1).min().shift(1)
 
         atr_now = float(atr.iloc[-1])
         px = float(close.iloc[-1])
         if atr_now <= 0:
             return []
 
-        if len(data) < self.nr_window + 4:
-            return []
-
-        nr_prev = float(rng.iloc[-2]) <= float(rng.iloc[-self.nr_window - 2 : -1].min())
-        mother_high = float(high.iloc[-3])
-        mother_low = float(low.iloc[-3])
-        inside_prev = float(high.iloc[-2]) <= mother_high and float(low.iloc[-2]) >= mother_low
-        vol_ok = float(volume.iloc[-1]) > float(vol_ma.iloc[-1]) * self.vol_multiplier
-        if not nr_prev or not inside_prev or not vol_ok:
-            return []
-
         trend_up = float(ema_fast.iloc[-1]) > float(ema_slow.iloc[-1]) and px > float(ema_fast.iloc[-1])
         trend_down = float(ema_fast.iloc[-1]) < float(ema_slow.iloc[-1]) and px < float(ema_fast.iloc[-1])
+        vol_ok = float(volume.iloc[-1]) > float(vol_ma.iloc[-1]) * self.vol_multiplier
+        if not vol_ok:
+            return []
 
         bull_gap = self._latest_fvg(
             open_=open_,
@@ -100,8 +93,12 @@ class CryptoICTFVGRebalanceGoldenStrategy:
             if age > self.fvg_max_age:
                 return []
             retested = float(low.iloc[-1]) <= gap_high + self.retest_buffer_atr * atr_now
-            reclaimed = px > mother_high and px > gap_low and px > float(open_.iloc[-1])
-            if retested and reclaimed:
+            structure_break = px > float(prev_high.iloc[-1])
+            momentum_ok = px > float(open_.iloc[-1]) and px > float(close.iloc[-2])
+            reclaimed = px > gap_low
+            trend_strength = (float(ema_fast.iloc[-1]) - float(ema_slow.iloc[-1])) / (atr_now + 1e-12)
+            strong_trend = trend_strength > 0.2
+            if retested and reclaimed and structure_break and momentum_ok and strong_trend:
                 sl = min(gap_low - 0.1 * atr_now, px - self.sl_atr_mult * atr_now)
                 risk = px - sl
                 if risk > 0 and sl > 0:
@@ -124,8 +121,12 @@ class CryptoICTFVGRebalanceGoldenStrategy:
             if age > self.fvg_max_age:
                 return []
             retested = float(high.iloc[-1]) >= gap_low - self.retest_buffer_atr * atr_now
-            reclaimed = px < mother_low and px < gap_high and px < float(open_.iloc[-1])
-            if retested and reclaimed:
+            structure_break = px < float(prev_low.iloc[-1])
+            momentum_ok = px < float(open_.iloc[-1]) and px < float(close.iloc[-2])
+            reclaimed = px < gap_high
+            trend_strength = (float(ema_slow.iloc[-1]) - float(ema_fast.iloc[-1])) / (atr_now + 1e-12)
+            strong_trend = trend_strength > 0.2
+            if retested and reclaimed and structure_break and momentum_ok and strong_trend:
                 sl = max(gap_high + 0.1 * atr_now, px + self.sl_atr_mult * atr_now)
                 risk = sl - px
                 if risk > 0:
