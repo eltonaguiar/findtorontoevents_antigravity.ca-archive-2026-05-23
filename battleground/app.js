@@ -295,6 +295,22 @@ function updateTimestamps() {
 }
 
 let SYSTEMS_MODE = "backtest"; // "backtest" or "forward"
+let SYSTEMS_SORT_COL = "sharpe";
+let SYSTEMS_SORT_ASC = false;
+
+let BUNDLE_MODE = "forward"; // "backtest" or "forward" — forward is default
+let DIRECTIONAL_SORT_COL = "name";
+let DIRECTIONAL_SORT_ASC = true;
+
+function sortSystems(col) {
+  if (SYSTEMS_SORT_COL === col) { SYSTEMS_SORT_ASC = !SYSTEMS_SORT_ASC; } else { SYSTEMS_SORT_COL = col; SYSTEMS_SORT_ASC = false; }
+  renderSystemsAE();
+}
+
+function sortDirectional(col) {
+  if (DIRECTIONAL_SORT_COL === col) { DIRECTIONAL_SORT_ASC = !DIRECTIONAL_SORT_ASC; } else { DIRECTIONAL_SORT_COL = col; DIRECTIONAL_SORT_ASC = true; }
+  renderDirectionalTable();
+}
 
 // Map survivor display names to baby strat names for forward lookups
 const SURVIVOR_STRAT_MAP = {
@@ -317,60 +333,74 @@ function findSurvivorBabyStrat(sysName) {
   return BABY_STRATS.find((s) => s.name === mapped) || BABY_STRATS.find((s) => s.name.includes(mapped)) || null;
 }
 
-function toggleSystemsMode() {
-  SYSTEMS_MODE = SYSTEMS_MODE === "backtest" ? "forward" : "backtest";
-  renderSystemsAE();
-}
-
 function renderSystemsAE() {
   const tbody = document.getElementById("systems-tbody");
 
-  // Add toggle button above the table if not already there
-  const panel = tbody.closest(".panel");
-  let toggleRow = panel?.querySelector(".systems-mode-toggle");
-  if (panel && !toggleRow) {
-    toggleRow = document.createElement("div");
-    toggleRow.className = "systems-mode-toggle";
-    toggleRow.style.cssText = "display:flex;gap:6px;margin-bottom:8px;justify-content:flex-end";
-    const h3 = panel.querySelector("h3");
-    if (h3) h3.after(toggleRow);
-  }
-  if (toggleRow) {
-    toggleRow.innerHTML = `
-<button class="mode-btn ${SYSTEMS_MODE === "backtest" ? "active" : ""}" onclick="SYSTEMS_MODE='backtest';renderSystemsAE()" style="font-size:.65rem;padding:3px 10px">Backtest</button>
-<button class="mode-btn ${SYSTEMS_MODE === "forward" ? "active" : ""}" onclick="SYSTEMS_MODE='forward';renderSystemsAE()" style="font-size:.65rem;padding:3px 10px">Forward</button>`;
-  }
+  // Update toggle button active states
+  const btnBT = document.getElementById("sys-mode-backtest");
+  const btnFW = document.getElementById("sys-mode-forward");
+  if (btnBT) btnBT.classList.toggle("active", SYSTEMS_MODE === "backtest");
+  if (btnFW) btnFW.classList.toggle("active", SYSTEMS_MODE === "forward");
 
-  // Update table headers based on mode
+  // Sortable headers
   const thead = document.getElementById("systems-thead");
+  const arrow = (col) => SYSTEMS_SORT_COL === col ? (SYSTEMS_SORT_ASC ? " ▲" : " ▼") : "";
+  const thStyle = 'style="cursor:pointer;user-select:none"';
   if (thead) {
     thead.innerHTML = SYSTEMS_MODE === "forward"
-      ? `<tr><th>Strategy</th><th>Trades (Closed/Open)</th><th>FW Win Rate</th><th>FW Sharpe</th><th>Realized P/L</th><th>Status</th></tr>`
-      : `<tr><th>Strategy</th><th>Trades</th><th>Win Rate</th><th>Sharpe</th><th>Source</th><th>Status</th></tr>`;
+      ? `<tr><th ${thStyle} onclick="sortSystems('name')">Strategy${arrow("name")}</th><th ${thStyle} onclick="sortSystems('trades')">Trades${arrow("trades")}</th><th ${thStyle} onclick="sortSystems('wr')">FW Win Rate${arrow("wr")}</th><th ${thStyle} onclick="sortSystems('sharpe')">FW Sharpe${arrow("sharpe")}</th><th ${thStyle} onclick="sortSystems('pnl')">Realized P/L${arrow("pnl")}</th><th>Status</th></tr>`
+      : `<tr><th ${thStyle} onclick="sortSystems('name')">Strategy${arrow("name")}</th><th ${thStyle} onclick="sortSystems('trades')">Trades${arrow("trades")}</th><th ${thStyle} onclick="sortSystems('wr')">Win Rate${arrow("wr")}</th><th ${thStyle} onclick="sortSystems('sharpe')">Sharpe${arrow("sharpe")}</th><th>Source</th><th>Status</th></tr>`;
   }
 
-  tbody.innerHTML = SYSTEMS_AE.map((sys) => {
+  // Build sortable row data
+  const rowData = SYSTEMS_AE.map((sys) => {
     const baby = findSurvivorBabyStrat(sys.name);
+    const closedTrades = baby ? baby.forwardTrades.length : 0;
+    const openTrades = baby ? baby.forwardLivePicks.length : 0;
+    const fwPnl = baby ? baby.forwardTrades.reduce((a, t) => a + (Number(t.pnl_pct) || 0), 0) : 0;
+    const fwWR = baby ? baby.forward.winRate : null;
+    const fwSharpe = baby ? baby.forward.sharpe : null;
+    return { sys, baby, closedTrades, openTrades, fwPnl, fwWR, fwSharpe };
+  });
 
-    if (SYSTEMS_MODE === "forward" && baby) {
-      const fw = baby.forward;
-      const closedTrades = baby.forwardTrades.length;
-      const openTrades = baby.forwardLivePicks.length;
-      const pnl = baby.forwardTrades.reduce((a, t) => a + (Number(t.pnl_pct) || 0), 0);
+  // Sort
+  rowData.sort((a, b) => {
+    let va, vb;
+    const col = SYSTEMS_SORT_COL;
+    if (SYSTEMS_MODE === "forward") {
+      if (col === "name") { va = a.sys.name; vb = b.sys.name; }
+      else if (col === "trades") { va = a.closedTrades + a.openTrades; vb = b.closedTrades + b.openTrades; }
+      else if (col === "wr") { va = a.fwWR ?? -999; vb = b.fwWR ?? -999; }
+      else if (col === "sharpe") { va = a.fwSharpe ?? -999; vb = b.fwSharpe ?? -999; }
+      else if (col === "pnl") { va = a.fwPnl; vb = b.fwPnl; }
+      else { va = 0; vb = 0; }
+    } else {
+      if (col === "name") { va = a.sys.name; vb = b.sys.name; }
+      else if (col === "trades") { va = a.sys.trades; vb = b.sys.trades; }
+      else if (col === "wr") { va = parseFloat(a.sys.winRate) || 0; vb = parseFloat(b.sys.winRate) || 0; }
+      else if (col === "sharpe") { va = a.sys.sharpe; vb = b.sys.sharpe; }
+      else { va = 0; vb = 0; }
+    }
+    if (typeof va === "string") return SYSTEMS_SORT_ASC ? va.localeCompare(vb) : vb.localeCompare(va);
+    return SYSTEMS_SORT_ASC ? va - vb : vb - va;
+  });
+
+  tbody.innerHTML = rowData.map(({ sys, baby, closedTrades, openTrades, fwPnl, fwWR, fwSharpe }) => {
+    if (SYSTEMS_MODE === "forward") {
       const hasData = closedTrades > 0 || openTrades > 0;
-      const clickAttr = hasData ? `style="cursor:pointer" onclick="showTradeAudit('${baby.name}')" title="Click to view trades"` : "";
+      const clickAttr = hasData && baby ? `style="cursor:pointer" onclick="showTradeAudit('${baby.name}')" title="Click to view trades"` : "";
       return `
 <tr ${clickAttr}>
 <td><div class="system-name"><span class="letter" style="background:${sys.color}">${sys.letter}</span>${sys.name}</div></td>
 <td>${closedTrades > 0 ? closedTrades : "--"}${openTrades > 0 ? ` <span style="font-size:.6rem;color:#60a5fa">(${openTrades} open)</span>` : ""}</td>
-<td class="metric-value ${fw.winRate !== null && fw.winRate > 50 ? "positive" : fw.winRate !== null ? "negative" : ""}">${fw.winRate !== null ? fw.winRate.toFixed(1) + "%" : "--"}</td>
-<td class="metric-value ${fw.sharpe !== null && fw.sharpe > 0 ? "positive" : fw.sharpe !== null ? "negative" : ""}">${fw.sharpe !== null ? fw.sharpe.toFixed(2) : "--"}</td>
-<td style="font-size:.75rem"><span class="metric-value ${pnl >= 0 ? "positive" : "negative"}">${closedTrades > 0 ? fmtPct(pnl, 2, true) : "--"}</span></td>
+<td class="metric-value ${fwWR !== null && fwWR > 50 ? "positive" : fwWR !== null ? "negative" : ""}">${fwWR !== null ? fwWR.toFixed(1) + "%" : "--"}</td>
+<td class="metric-value ${fwSharpe !== null && fwSharpe > 0 ? "positive" : fwSharpe !== null ? "negative" : ""}">${fwSharpe !== null ? fwSharpe.toFixed(2) : "--"}</td>
+<td style="font-size:.75rem"><span class="metric-value ${fwPnl >= 0 ? "positive" : "negative"}">${closedTrades > 0 ? fmtPct(fwPnl, 2, true) : "--"}</span></td>
 <td>${hasData ? '<span class="badge badge-paper">FORWARD</span>' : '<span class="badge badge-validating">PENDING</span>'}</td>
 </tr>`;
     }
 
-    // Backtest mode (default) — clickable if baby strat exists
+    // Backtest mode
     const clickAttr = baby ? `style="cursor:pointer" onclick="showTradeAudit('${baby.name}')" title="Click to view forward trades"` : "";
     return `
 <tr ${clickAttr}>
@@ -694,11 +724,33 @@ function renderDirectionalTable() {
       '<tr><td colspan="6" style="text-align:center;color:#666;padding:24px">No directional metrics for current filter.</td></tr>';
     return;
   }
-  tbody.innerHTML = rows
+
+  // Sortable headers
+  const thead = document.getElementById("directional-thead");
+  if (thead) {
+    const arrow = (col) => DIRECTIONAL_SORT_COL === col ? (DIRECTIONAL_SORT_ASC ? " ▲" : " ▼") : "";
+    const thS = 'style="cursor:pointer;user-select:none"';
+    thead.innerHTML = `<tr><th ${thS} onclick="sortDirectional('name')">Strategy${arrow("name")}</th><th ${thS} onclick="sortDirectional('status')">Status${arrow("status")}</th><th ${thS} onclick="sortDirectional('overall')">Overall (T/WR/S)${arrow("overall")}</th><th ${thS} onclick="sortDirectional('long')">Long (T/WR/S)${arrow("long")}</th><th ${thS} onclick="sortDirectional('short')">Short (T/WR/S)${arrow("short")}</th><th>Data/Stage</th></tr>`;
+  }
+
+  // Sort rows
+  const sorted = [...rows];
+  sorted.sort((a, b) => {
+    let va, vb;
+    const col = DIRECTIONAL_SORT_COL;
+    if (col === "name") { va = a.name; vb = b.name; }
+    else if (col === "status") { va = a.status; vb = b.status; }
+    else if (col === "overall") { va = a.directional.overall.winRate || 0; vb = b.directional.overall.winRate || 0; }
+    else if (col === "long") { va = a.directional.long?.winRate || 0; vb = b.directional.long?.winRate || 0; }
+    else if (col === "short") { va = a.directional.short?.winRate || 0; vb = b.directional.short?.winRate || 0; }
+    else { va = 0; vb = 0; }
+    if (typeof va === "string") return DIRECTIONAL_SORT_ASC ? va.localeCompare(vb) : vb.localeCompare(va);
+    return DIRECTIONAL_SORT_ASC ? va - vb : vb - va;
+  });
+
+  tbody.innerHTML = sorted
     .map((s) => {
       const badge = statusBadge(s.status, s.forwardTrades.length > 0);
-      // Directional metrics currently come from the backtest directional dataset.
-      // Badge encodes BOTH data provenance (REAL/MIXED) and stage (BT/FW).
       const stage = "BT";
       const dataLabel = s.realDataVerified ? `REAL-${stage}` : `MIXED-${stage}`;
       const dataTitle = s.realDataVerified
@@ -838,7 +890,7 @@ function renderCalendar() {
       const pnl = Number(row.pnlPct || 0);
       const cls = pnl > 0.001 ? "positive" : pnl < -0.001 ? "negative" : "flat";
       cells.push(
-        `<div class="day-cell ${cls}"><div class="day-num">${d}</div><div class="day-pnl">${fmtPct(pnl, 2, true)}</div><div class="day-trades">${row.trades || 0} t</div></div>`,
+        `<div class="day-cell ${cls}"><div class="day-num">${d}</div><div class="day-pnl">${fmtPct(pnl, 2, true)}</div><div class="day-trades">${row.trades || 0} trades</div></div>`,
       );
     }
 
@@ -1497,6 +1549,12 @@ function renderBundles() {
   const container = document.getElementById("bundles-grid");
   if (!container) return;
 
+  // Update toggle button active states
+  const btnBT = document.getElementById("bundle-mode-backtest");
+  const btnFW = document.getElementById("bundle-mode-forward");
+  if (btnBT) btnBT.classList.toggle("active", BUNDLE_MODE === "backtest");
+  if (btnFW) btnFW.classList.toggle("active", BUNDLE_MODE === "forward");
+
   const sections = DASHBOARD_DATA?.sections || [];
   const bundleSection = sections.find((s) => s.section === "BUNDLE_BABIES_TOP");
 
@@ -1511,6 +1569,7 @@ function renderBundles() {
   }
 
   const bundles = bundleSection.bundles;
+  const isLive = BUNDLE_MODE === "forward";
 
   container.innerHTML = bundles
     .map((b) => {
@@ -1519,8 +1578,26 @@ function renderBundles() {
       const forward = b.forward || {};
       const strategies = b.strategies || [];
       const isExpanded = EXPANDED_BUNDLES.has(b.bundle_id);
+
+      // Compute aggregate forward stats from individual strategies
+      let totalClosed = 0, totalOpen = 0, totalWins = 0, totalLosses = 0, totalPnl = 0;
+      for (const sn of strategies) {
+        const s = BABY_STRATS.find((x) => x.name === sn);
+        if (!s) continue;
+        const closed = s.forwardTrades.length;
+        totalClosed += closed;
+        totalOpen += s.forwardLivePicks.length;
+        for (const t of s.forwardTrades) {
+          const p = Number(t.pnl_pct) || 0;
+          totalPnl += p;
+          if (p > 0) totalWins++; else totalLosses++;
+        }
+      }
+      const fwWR = (totalWins + totalLosses) > 0 ? (100 * totalWins / (totalWins + totalLosses)) : null;
+
       const fwStatus = forward.status || "paper";
-      const fwLabel = forward.trades > 0 ? "FORWARD TESTING" : fwStatus.toUpperCase();
+      const hasLiveData = totalClosed > 0 || totalOpen > 0;
+      const fwLabel = hasLiveData ? "LIVE" : fwStatus.toUpperCase();
 
       // Gather per-strategy stats for expanded view
       let stratListHtml = "";
@@ -1542,26 +1619,37 @@ function renderBundles() {
         stratListHtml += `</div>`;
       }
 
+      // Metrics row changes based on mode
+      let metricsHtml;
+      if (isLive) {
+        metricsHtml = `
+        <div class="metric"><label>Trades</label><value>${totalClosed}${totalOpen > 0 ? ` <span style="font-size:.55rem;color:#60a5fa">(${totalOpen} open)</span>` : ""}</value></div>
+        <div class="metric"><label>Win Rate</label><value class="metric-value ${fwWR !== null && fwWR > 50 ? "positive" : fwWR !== null ? "negative" : ""}">${fwWR !== null ? fwWR.toFixed(1) + "%" : "--"}</value></div>
+        <div class="metric"><label>Realized PnL</label><value class="metric-value ${totalPnl >= 0 ? "positive" : "negative"}">${totalClosed > 0 ? fmtPct(totalPnl, 2, true) : "--"}</value></div>
+        <div class="metric"><label>W / L</label><value>${totalWins} / ${totalLosses}</value></div>`;
+      } else {
+        metricsHtml = `
+        <div class="metric"><label>Sharpe</label><value>${(backtest.sharpe || 0).toFixed(2)}</value></div>
+        <div class="metric"><label>Win Rate</label><value>${(backtest.win_rate || 0).toFixed(1)}%</value></div>
+        <div class="metric"><label>Max DD</label><value>${(backtest.max_dd || 0).toFixed(1)}%</value></div>
+        <div class="metric"><label>Trades</label><value>${backtest.trades || forward.trades || 0}</value></div>`;
+      }
+
       return `
     <div class="baby-strat-card status-${fwStatus}" style="cursor:pointer" onclick="toggleBundleExpand('${b.bundle_id}')">
       <div class="strat-header">
         <div class="strat-name">${b.name || "Unnamed Bundle"}</div>
-        <span class="badge badge-${fwStatus === "graduated" ? "graduated" : "paper"}">${fwLabel}</span>
+        <span class="badge badge-${hasLiveData ? "paper" : fwStatus === "graduated" ? "graduated" : "paper"}">${fwLabel}</span>
       </div>
       <div class="strat-meta">
         <span>${classification.symbol_scope || "N/A"} | ${classification.timeframe_scope || "N/A"} | ${classification.direction_bias || "N/A"}</span>
         <span>${strategies.length} strategies</span>
       </div>
-      <div class="backtest-preview">
-        <div class="metric"><label>Sharpe</label><value>${(backtest.sharpe || 0).toFixed(2)}</value></div>
-        <div class="metric"><label>Win Rate</label><value>${(backtest.win_rate || 0).toFixed(1)}%</value></div>
-        <div class="metric"><label>Max DD</label><value>${(backtest.max_dd || 0).toFixed(1)}%</value></div>
-        <div class="metric"><label>Trades</label><value>${forward.trades || 0}</value></div>
-      </div>
+      <div class="backtest-preview">${metricsHtml}</div>
       <div class="audit-bar">
-        <span class="realized-label">Realized PnL:</span>
-        <span class="metric-value ${(forward.realized_pnl || 0) >= 0 ? "positive" : "negative"}">${(forward.realized_pnl || 0).toFixed(2)}%</span>
-        ${(forward.unrealized_pnl || 0) !== 0 ? `<span class="unrealized-label" style="margin-left:8px">Unrealized: <strong class="metric-value">${(forward.unrealized_pnl || 0).toFixed(2)}%</strong></span>` : ""}
+        <span class="realized-label">${isLive ? "Mode: LIVE" : "Mode: Backtest"}</span>
+        ${isLive && totalClosed > 0 ? `<span class="metric-value ${totalPnl >= 0 ? "positive" : "negative"}" style="margin-left:8px">${fmtPct(totalPnl, 2, true)} realized</span>` : ""}
+        ${isLive && (forward.unrealized_pnl || 0) !== 0 ? `<span class="unrealized-label" style="margin-left:8px">Unrealized: <strong class="metric-value">${(forward.unrealized_pnl || 0).toFixed(2)}%</strong></span>` : ""}
         <button class="audit-btn" onclick="event.stopPropagation();showBundleAudit('${b.bundle_id}')" style="margin-left:auto">Audit Bundle</button>
       </div>
       ${stratListHtml}
@@ -1676,6 +1764,18 @@ function bindEvents() {
       CALENDAR_STRATEGY = ev.target.value || "all";
       renderCalendar();
     });
+
+  // Survivor strategies mode toggle
+  const sysBT = document.getElementById("sys-mode-backtest");
+  const sysFW = document.getElementById("sys-mode-forward");
+  if (sysBT) sysBT.addEventListener("click", () => { SYSTEMS_MODE = "backtest"; renderSystemsAE(); });
+  if (sysFW) sysFW.addEventListener("click", () => { SYSTEMS_MODE = "forward"; renderSystemsAE(); });
+
+  // Bundle mode toggle
+  const bundleBT = document.getElementById("bundle-mode-backtest");
+  const bundleFW = document.getElementById("bundle-mode-forward");
+  if (bundleBT) bundleBT.addEventListener("click", () => { BUNDLE_MODE = "backtest"; renderBundles(); });
+  if (bundleFW) bundleFW.addEventListener("click", () => { BUNDLE_MODE = "forward"; renderBundles(); });
 }
 
 document.addEventListener("DOMContentLoaded", async () => {

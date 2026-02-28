@@ -1285,10 +1285,14 @@
 
         <!-- PANEL 1: Systems A-E -->
         <div class="panel" id="panel-systems">
-            <div class="panel-header">
+            <div class="panel-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap">
                 <div class="panel-title">
                     <span class="icon">🎯</span> Survivor-Validated Strategies
                     (10 proven, 24 symbols, 5yr data)
+                </div>
+                <div id="systems-mode-toggle" style="display:flex;gap:6px">
+                    <button class="mode-btn active" id="sys-mode-backtest" style="font-size:.7rem;padding:4px 12px">Backtest</button>
+                    <button class="mode-btn" id="sys-mode-forward" style="font-size:.7rem;padding:4px 12px">Forward</button>
                 </div>
             </div>
             <div class="panel-content">
@@ -1312,7 +1316,7 @@
 
         <!-- PANEL 1.5: Baby Bundles -->
         <div class="panel" id="panel-bundles">
-            <div class="panel-header">
+            <div class="panel-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap">
                 <div class="panel-title">
                     <span class="icon">📦</span> Baby Bundles
                     <span
@@ -1323,6 +1327,10 @@
                         "
                         >(Forward-tested strategy groups - THE MAIN THING)</span
                     >
+                </div>
+                <div id="bundle-mode-toggle" style="display:flex;gap:6px">
+                    <button class="mode-btn" id="bundle-mode-backtest" style="font-size:.7rem;padding:4px 12px">Backtest</button>
+                    <button class="mode-btn active" id="bundle-mode-forward" style="font-size:.7rem;padding:4px 12px">Live / Forward</button>
                 </div>
             </div>
             <div class="panel-content">
@@ -1474,7 +1482,7 @@
             </div>
             <div class="panel-content">
                 <table class="directional-table">
-                    <thead>
+                    <thead id="directional-thead">
                         <tr>
                             <th>Strategy</th>
                             <th>Status</th>
