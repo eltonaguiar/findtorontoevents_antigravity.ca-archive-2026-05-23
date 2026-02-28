@@ -1,10 +1,10 @@
-# DISABLED — depends on live_picks_tracker.py and dashboard/generate_dashboard.py
-# which were never committed. Keeps failing every 15 min.
-# Live picks are already tracked by deploy-riseoftheclaw.yml + alpha-engine-live.yml.
-name: Live Picks Tracker (DISABLED)
+name: Live Picks Tracker
 
 on:
   workflow_dispatch:
+  # Schedule will be re-enabled after successful manual test
+  # schedule:
+  #   - cron: '*/15 * * * *'  # Every 15 minutes
 
 jobs:
   update-dashboard:

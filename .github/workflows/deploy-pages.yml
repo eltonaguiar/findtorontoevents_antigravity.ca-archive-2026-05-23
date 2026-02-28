@@ -39,6 +39,8 @@ jobs:
           if [ -d stats ]; then cp -r stats site/; fi
           if [ -f favicon.ico ]; then cp favicon.ico site/; elif [ -f favcreators/docs/favicon.ico ]; then cp favcreators/docs/favicon.ico site/favicon.ico; elif [ -f favcreators/favicon.ico ]; then cp favcreators/favicon.ico site/favicon.ico; fi
           touch site/.nojekyll
+          # Custom 404 page for deploy gaps
+          if [ -f 404.html ]; then cp 404.html site/; fi
           if [ -d favcreators/docs ]; then
             mkdir -p site/fc
             cp -r favcreators/docs/* site/fc/
