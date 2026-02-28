@@ -43,8 +43,14 @@ jobs:
         git remote set-url origin https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git
         git add dashboard/
         git add data/live_picks.db
-        git commit -m "Live picks update: $(date -u '+%Y-%m-%d %H:%M UTC')" || exit 0
-        git push
+        git diff --staged --quiet && echo "No changes to commit" && exit 0
+        git commit -m "Live picks update: $(date -u '+%Y-%m-%d %H:%M UTC')"
+        for i in 1 2 3; do
+          git pull --rebase origin main || true
+          git push origin main && break
+          echo "Push attempt $i failed, retrying in 5s..."
+          sleep 5
+        done
         
     - name: Deploy to GitHub Pages
       uses: peaceiris/actions-gh-pages@v3
