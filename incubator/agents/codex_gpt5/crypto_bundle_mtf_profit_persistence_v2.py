@@ -50,7 +50,8 @@ class CryptoBundleMTFProfitPersistenceStrategy:
         self.tp_atr_mult = self.params.get("tp_atr_mult", 1.6)
         self.sl_atr_mult = self.params.get("sl_atr_mult", 1.0)
 
-        self.min_bars = 140
+        # Kept moderate so 1d robustness checks still have enough samples.
+        self.min_bars = 60
 
     def generate_signals(
         self,
@@ -61,7 +62,16 @@ class CryptoBundleMTFProfitPersistenceStrategy:
     ) -> List[Signal]:
         if data is None or len(data) < self.min_bars:
             return []
-        if data_4h is None or len(data_4h) < 80:
+
+        direction_mode = str(self.params.get("direction", "BOTH")).upper()
+
+        # Backtest utilities sometimes provide only a single timeframe input.
+        # Build internal MTF fallbacks from the provided data when needed.
+        if data_4h is None or len(data_4h) < 40:
+            data_4h = self._fallback_htf(data)
+        if data_15m is None or len(data_15m) < 40:
+            data_15m = self._fallback_ltf(data)
+        if data_4h is None or len(data_4h) < 20:
             return []
 
         close = data["close"]
@@ -103,11 +113,11 @@ class CryptoBundleMTFProfitPersistenceStrategy:
         long_bias = trend_up_4h and slope_4h > 0 and trend_up_1h and trend_up_15m
         short_bias = trend_dn_4h and slope_4h < 0 and trend_dn_1h and trend_dn_15m
 
-        if long_bias and rsi_now >= self.rsi_long_min and pullback_dist <= self.pullback_max:
+        if direction_mode != "SHORT" and long_bias and rsi_now >= self.rsi_long_min and pullback_dist <= self.pullback_max:
             conf = min(0.95, 0.53 + min(0.2, (rsi_now - self.rsi_long_min) / 100.0))
             return [self._mk(symbol, "BUY", px, atr_now, conf, "MTF persistent uptrend pullback")]
 
-        if short_bias and rsi_now <= self.rsi_short_max and pullback_dist <= self.pullback_max:
+        if direction_mode != "LONG" and short_bias and rsi_now <= self.rsi_short_max and pullback_dist <= self.pullback_max:
             conf = min(0.95, 0.53 + min(0.2, (self.rsi_short_max - rsi_now) / 100.0))
             return [self._mk(symbol, "SELL", px, atr_now, conf, "MTF persistent downtrend pullback")]
 
@@ -139,6 +149,39 @@ class CryptoBundleMTFProfitPersistenceStrategy:
         avg_dn = dn.rolling(period, min_periods=1).mean()
         rs = avg_up / (avg_dn + 1e-12)
         return 100 - 100 / (1 + rs)
+
+    def _fallback_htf(self, data: pd.DataFrame) -> Optional[pd.DataFrame]:
+        x = self._to_time_indexed(data)
+        if x is None or len(x) < 20:
+            return data
+        # Use 4h aggregation when possible; fallback to original frame otherwise.
+        y = x.resample("4h").agg(
+            {
+                "open": "first",
+                "high": "max",
+                "low": "min",
+                "close": "last",
+                "volume": "sum",
+            }
+        ).dropna()
+        if len(y) >= 20:
+            return y.reset_index()
+        return data
+
+    def _fallback_ltf(self, data: pd.DataFrame) -> Optional[pd.DataFrame]:
+        # Without true intraday ticks, best fallback is same-frame momentum proxy.
+        return data
+
+    @staticmethod
+    def _to_time_indexed(data: pd.DataFrame) -> Optional[pd.DataFrame]:
+        if "timestamp" in data.columns:
+            x = data.copy()
+            x["timestamp"] = pd.to_datetime(x["timestamp"], errors="coerce", utc=True)
+            x = x.dropna(subset=["timestamp"]).set_index("timestamp")
+            return x
+        if isinstance(data.index, pd.DatetimeIndex):
+            return data.copy()
+        return None
 
 
 if __name__ == "__main__":
