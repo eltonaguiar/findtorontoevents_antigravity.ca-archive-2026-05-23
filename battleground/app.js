@@ -343,6 +343,7 @@ let SYSTEMS_SORT_COL = "sharpe";
 let SYSTEMS_SORT_ASC = false;
 
 let BUNDLE_MODE = "forward"; // "backtest" or "forward" — forward is default
+let HIDE_LOW_WR_BUNDLES = true; // Hide bundles with <50% WR by default
 let DIRECTIONAL_SORT_COL = "name";
 let DIRECTIONAL_SORT_ASC = true;
 
@@ -1731,8 +1732,7 @@ function renderBundles() {
   const bundles = bundleSection.bundles;
   const isLive = BUNDLE_MODE === "forward";
 
-  // Composite ranking: WR × confidence(trades) × PnL bonus
-  // A bundle with 63% WR on 22 trades + positive PnL ranks above 67% WR on 3 trades + negative PnL
+  // Tiered ranking: WR >= 50% always above WR < 50%, then composite within tier
   const bundlesRanked = bundles.map((b) => {
     const strategies = b.strategies || [];
     let wins = 0, losses = 0, totalPnl = 0;
@@ -1747,17 +1747,37 @@ function renderBundles() {
     }
     const total = wins + losses;
     const wr = total > 0 ? (wins / total) : 0;
+    const wrPct = wr * 100;
     // Confidence: log scale so 20 trades >> 3 trades, but 200 vs 100 is modest
     const confidence = total > 0 ? Math.min(Math.log2(total + 1) / Math.log2(50), 1) : 0;
     // PnL factor: positive PnL gets a boost, negative gets penalized
     const pnlFactor = total > 0 ? Math.sign(totalPnl) * Math.min(Math.abs(totalPnl) / 20, 0.3) : 0;
-    // Score: WR (0-1) × confidence (0-1) + PnL bonus (-0.3 to +0.3)
-    const score = total > 0 ? (wr * confidence) + pnlFactor : -999;
-    return { bundle: b, _score: score, _wr: wr * 100, _trades: total, _pnl: totalPnl };
+    // Composite within tier
+    const composite = total > 0 ? (wr * confidence) + pnlFactor : -999;
+    // Tier: 2 = winning (WR>=50%), 1 = losing (WR<50% but has trades), 0 = no trades
+    const tier = total === 0 ? 0 : (wrPct >= 50 ? 2 : 1);
+    return { bundle: b, _score: composite, _tier: tier, _wr: wrPct, _trades: total, _pnl: totalPnl };
   });
-  bundlesRanked.sort((a, b) => b._score - a._score);
+  // Sort: tier descending first, then composite descending within tier
+  bundlesRanked.sort((a, b) => a._tier !== b._tier ? b._tier - a._tier : b._score - a._score);
 
-  container.innerHTML = bundlesRanked
+  // Filter out low WR bundles if toggle is on
+  const showLowWR = !HIDE_LOW_WR_BUNDLES;
+  const bundlesToShow = bundlesRanked.filter(({ _tier }) => showLowWR || _tier !== 1);
+  const hiddenCount = bundlesRanked.length - bundlesToShow.length;
+
+  // Toggle button + hidden count banner
+  const toggleBtnHtml = hiddenCount > 0
+    ? `<div style="text-align:center;margin-bottom:12px;padding:8px;background:#1a1a2e;border-radius:8px;border:1px solid #333">
+<span style="color:#888;font-size:.75rem">${hiddenCount} bundle${hiddenCount > 1 ? 's' : ''} with &lt;50% win rate hidden</span>
+<button onclick="HIDE_LOW_WR_BUNDLES=false;renderBundles()" style="margin-left:12px;padding:4px 14px;font-size:.7rem;background:#2a2a4a;color:#60a5fa;border:1px solid #444;border-radius:4px;cursor:pointer">Show All</button>
+</div>`
+    : (!showLowWR ? '' : `<div style="text-align:center;margin-bottom:12px;padding:8px;background:#1a1a2e;border-radius:8px;border:1px solid #333">
+<span style="color:#888;font-size:.75rem">Showing all bundles</span>
+<button onclick="HIDE_LOW_WR_BUNDLES=true;renderBundles()" style="margin-left:12px;padding:4px 14px;font-size:.7rem;background:#2a2a4a;color:#f59e0b;border:1px solid #444;border-radius:4px;cursor:pointer">Hide &lt;50% WR</button>
+</div>`);
+
+  container.innerHTML = toggleBtnHtml + bundlesToShow
     .map(({ bundle: b }) => {
       const classification = b.classification || {};
       const backtest = b.backtest || {};

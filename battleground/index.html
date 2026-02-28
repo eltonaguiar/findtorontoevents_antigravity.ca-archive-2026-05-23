@@ -1328,9 +1328,11 @@
                         >(Forward-tested strategy groups - THE MAIN THING)</span
                     >
                 </div>
-                <div id="bundle-mode-toggle" style="display:flex;gap:6px">
+                <div id="bundle-mode-toggle" style="display:flex;gap:6px;align-items:center">
                     <button class="mode-btn" id="bundle-mode-backtest" style="font-size:.7rem;padding:4px 12px">Backtest</button>
                     <button class="mode-btn active" id="bundle-mode-forward" style="font-size:.7rem;padding:4px 12px">Live / Forward</button>
+                    <span style="width:1px;height:20px;background:#333;margin:0 4px"></span>
+                    <button class="mode-btn active" id="bundle-hide-low-wr" style="font-size:.65rem;padding:4px 10px;color:#f59e0b" onclick="HIDE_LOW_WR_BUNDLES=!HIDE_LOW_WR_BUNDLES;this.classList.toggle('active',HIDE_LOW_WR_BUNDLES);renderBundles()">Hide &lt;50% WR</button>
                 </div>
             </div>
             <div class="panel-content">
