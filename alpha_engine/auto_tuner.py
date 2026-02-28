@@ -58,18 +58,28 @@ TUNING_CONFIG = {
 # Strategies to HARD DISABLE immediately (confirmed net-negative by audit)
 # These drain capital and dilute edge — per Grok/KIMI/Comet deep research
 # Updated Feb 26 2026: added 6 more 0%-WR strategies (0% on ALL directions, non-ML)
+# Updated Feb 28 2026: added 7 more 0%-WR strategies from production readiness audit
 HARD_DISABLED_STRATEGIES = {
-    "double_top_bottom_detector",
-    "fourier_cycle_detector",        # ML but 0/6 — on probation, re-eval after retrain
-    "m2_liquidity_lag",
-    "price_touch_recurrence",        # 0/4 BUY + 0/1 SELL = 0/5
-    "smart_money_fvg",               # 0/8 BUY, -4.7% avg
-    "halloween_effect",              # 0/5 BUY, -9.4% avg (seasonal, irrelevant in fear)
-    "cross_sectional_momentum",      # 0/3 BUY, -10.2% avg
-    "exchange_netflow_reversal",     # 0/3 BUY, -7.8% avg
-    "momentum_mean_rev_blend",       # 0/3 BUY, -8.7% avg (contradictory logic)
-    "community_ict_fvg_selective",   # 1/8 BUY, -1.9% avg (ICT concepts unvalidated)
-    "monthly_seasonality",           # 1/8 BUY, -5.9% avg (calendar effects useless in crash)
+    # --- Original disabled (Feb 26 2026) ---
+    "double_top_bottom_detector",        # 1/4=25% WR, -$1134 (massive losses on SOL/ETH)
+    "fourier_cycle_detector",            # 0/6=0% WR, -$935, ML but total failure
+    "m2_liquidity_lag",                  # 2/9=22% WR, -$879, -4.9% avg
+    "price_touch_recurrence",            # 0/5=0% WR, -$874, 100% SL_HIT
+    "smart_money_fvg",                   # 0/9=0% WR, -$928, -5.2% avg
+    "halloween_effect",                  # 0/5=0% WR, -$943, -9.4% avg (seasonal, irrelevant)
+    "cross_sectional_momentum",          # 0/3=0% WR, -$612, -10.2% avg
+    "exchange_netflow_reversal",         # 0/3=0% WR, -$466, -7.8% avg
+    "momentum_mean_rev_blend",           # 0/3=0% WR, -$522, -8.7% avg (contradictory logic)
+    "community_ict_fvg_selective",       # 1/8=12.5% WR, -$304, -1.9% avg (ICT unvalidated)
+    "monthly_seasonality",               # 1/8=12.5% WR, -$942, -5.9% avg (calendar useless)
+    # --- Added Feb 28 2026: 0% WR strategies, 100% SL_HIT, clearly broken ---
+    "spike_volume_explosion",            # 0/2=0% WR, -$342, -8.5% avg, 100% SL_HIT
+    "community_bb_squeeze_breakout_crypto",  # 0/2=0% WR, -$472, -11.8% avg, 100% SL_HIT
+    "community_momentum_breakout_volume_crypto",  # 0/2=0% WR, -$272, -6.8% avg, 100% SL_HIT
+    "spike_squeeze_breakout",            # 0/2=0% WR, -$268, -6.7% avg, 100% SL_HIT
+    "sector_momentum_7d",                # 0/2=0% WR, -$329, -8.2% avg, 100% SL_HIT
+    "break_of_structure",                # 0/2=0% WR, -$273, -6.8% avg, 100% SL_HIT
+    "altcoin_season_rotation",           # 0/2=0% WR, -$265, -6.6% avg, 100% SL_HIT
 }
 
 # Strategies restricted to specific directions (great one way, terrible the other)
@@ -259,6 +269,15 @@ def evaluate_strategies(db: SQLiteStore, state: dict) -> dict:
                 "reason": f"Max drawdown {max_dd*100:.1f}% exceeds {cfg['disable_max_dd']*100}% limit",
                 "stats": stats,
             }
+        # P-value gate: strategies with enough data but no statistical edge
+        elif closed >= 20 and stats.get("p_value", 1.0) > 0.10:
+            p_val = stats.get("p_value", 1.0)
+            actions[strategy_name] = {
+                "action": "PROBATION",
+                "reason": f"No statistical edge: p={p_val:.3f} > 0.10 after {closed} trades",
+                "stats": stats,
+            }
+            continue
         # Check for PROBATION conditions (warning zone)
         elif win_rate < cfg["warn_win_rate"]:
             actions[strategy_name] = {
@@ -488,8 +507,27 @@ def get_boost_factors() -> dict[str, float]:
     state = load_tuner_state()
     boosts = {s: info.get("boost_factor", 1.0)
               for s, info in state.get("boosted_strategies", {}).items()}
-    # Apply proven strategy boosts (override dynamic if both exist)
-    boosts.update(PROVEN_STRATEGY_BOOST)
+    # Apply proven strategy boosts ONLY if statistically significant
+    # Load strategy performance to check p-values
+    try:
+        import json as _json
+        perf_path = DATA_DIR / "strategy_performance.json"
+        if perf_path.exists():
+            with open(perf_path) as _f:
+                _perf = _json.load(_f)
+            for strat, boost_factor in PROVEN_STRATEGY_BOOST.items():
+                strat_data = _perf.get(strat, {})
+                p_val = strat_data.get("p_value", 1.0)
+                if p_val < 0.05:
+                    boosts[strat] = boost_factor
+                else:
+                    # No boost without statistical significance
+                    boosts.setdefault(strat, 1.0)
+        else:
+            # No performance data yet — apply boosts as-is (cold start)
+            boosts.update(PROVEN_STRATEGY_BOOST)
+    except Exception:
+        boosts.update(PROVEN_STRATEGY_BOOST)
     return boosts
 
 

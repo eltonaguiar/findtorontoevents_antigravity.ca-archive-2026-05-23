@@ -41,12 +41,13 @@ class ForwardTestRecord:
 @dataclass
 class StrategyGraduationCriteria:
     """Criteria for graduating a strategy from paper to live"""
-    min_forward_days: int = 30
-    min_trades: int = 20
-    min_win_rate: float = 0.45
-    min_sharpe: float = 0.8
-    max_drawdown: float = 0.25
+    min_forward_days: int = 45
+    min_trades: int = 50
+    min_win_rate: float = 0.50
+    min_sharpe: float = 1.0
+    max_drawdown: float = 0.20
     min_pnl_positive: bool = True
+    min_pnl_pct: float = 5.0
     
     def check(self, metrics: Dict[str, Any]) -> Tuple[bool, List[str]]:
         """Check if metrics meet graduation criteria. Returns (passed, reasons)"""
@@ -76,7 +77,11 @@ class StrategyGraduationCriteria:
         if self.min_pnl_positive and metrics.get('pnl_pct', 0) <= 0:
             passed = False
             reasons.append(f"P&L not positive: {metrics.get('pnl_pct', 0):.4f}%")
-            
+
+        if metrics.get('pnl_pct', 0) < self.min_pnl_pct:
+            passed = False
+            reasons.append(f"P&L too low: {metrics.get('pnl_pct', 0):.2f}%/{self.min_pnl_pct:.1f}%")
+
         return passed, reasons
 
 
@@ -85,7 +90,7 @@ class ForwardTestTracker:
     Central tracker for all forward-testing strategies.
     
     Tracks:
-    - Paper trading performance (30-day minimum)
+    - Paper trading performance (45-day minimum)
     - Forward test metrics vs backtest expectations
     - Graduation decisions
     - Live deployment tracking
@@ -329,13 +334,13 @@ class ForwardTestTracker:
         """Calculate a 0-100 graduation score based on forward performance"""
         score = 0.0
         
-        # Days in test (max 20 points at 30 days)
+        # Days in test (max 20 points at 45 days)
         days = metrics.get('days_in_test', 0)
-        score += min(20, days / 30 * 20)
-        
-        # Trade count (max 15 points at 30 trades)
+        score += min(20, days / 45 * 20)
+
+        # Trade count (max 15 points at 50 trades)
         trades = metrics.get('trades_count', 0)
-        score += min(15, trades / 30 * 15)
+        score += min(15, trades / 50 * 15)
         
         # Win rate (max 20 points at 60%)
         wr = metrics.get('win_rate', 0)
