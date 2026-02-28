@@ -220,6 +220,42 @@ def load_tiered_sharpe() -> Dict[str, float]:
     return sharpes
 
 
+def load_direction_stats() -> Dict[str, Dict[str, Dict]]:
+    """Load per-strategy, per-direction (LONG/SHORT) win/loss stats from forward_signals."""
+    stats = {}
+    if not FORWARD_DB.exists():
+        return stats
+    try:
+        conn = sqlite3.connect(str(FORWARD_DB))
+        cursor = conn.cursor()
+        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='forward_signals'")
+        if not cursor.fetchone():
+            conn.close()
+            return stats
+        cursor.execute("""
+            SELECT strategy_name, direction,
+                   SUM(CASE WHEN status='CLOSED' AND pnl_pct > 0 THEN 1 ELSE 0 END) as wins,
+                   SUM(CASE WHEN status='CLOSED' AND pnl_pct <= 0 THEN 1 ELSE 0 END) as losses,
+                   SUM(CASE WHEN status='CLOSED' THEN pnl_pct ELSE 0 END) as total_pnl,
+                   COUNT(CASE WHEN status='OPEN' THEN 1 END) as open_count
+            FROM forward_signals
+            GROUP BY strategy_name, direction
+        """)
+        for row in cursor.fetchall():
+            name, direction, wins, losses, pnl, open_ct = row
+            dir_label = "LONG" if direction in ("BUY", "LONG") else "SHORT"
+            if name not in stats:
+                stats[name] = {}
+            stats[name][dir_label] = {
+                "wins": wins or 0, "losses": losses or 0,
+                "pnl": pnl or 0, "open": open_ct or 0
+            }
+        conn.close()
+    except Exception:
+        pass
+    return stats
+
+
 def short_strategy_name(name: str) -> str:
     """Shorten strategy names for display."""
     # Remove common suffixes
@@ -381,6 +417,7 @@ def generate_plain_message() -> str:
     summaries = load_strategy_summaries()
     closed_trades = load_closed_trades()
     tiered_sharpes = load_tiered_sharpe()
+    dir_stats = load_direction_stats()
 
     symbols = list(set(t["symbol"] for t in open_trades))
     live_prices = fetch_live_prices(symbols) if symbols else {}
@@ -447,6 +484,19 @@ def generate_plain_message() -> str:
         conf_display = f"{confidence * 100:.0f}%" if confidence <= 1 else f"{confidence:.0f}%"
         record = f"({wins}W/{losses}L, {strat_wr:.0f}% WR)" if (wins + losses) > 0 else "(F)"
 
+        # Per-direction historical performance
+        strat_dirs = dir_stats.get(strat_name, {})
+        dir_parts = []
+        for dl in ("LONG", "SHORT"):
+            ds = strat_dirs.get(dl)
+            if ds and (ds["wins"] + ds["losses"] > 0):
+                dw, dloss = ds["wins"], ds["losses"]
+                dwr = dw / (dw + dloss) * 100
+                dir_parts.append(f"{dl}: {dw}W/{dloss}L {dwr:.0f}%")
+            elif ds and ds["open"] > 0:
+                dir_parts.append(f"{dl}: {ds['open']} open")
+        hist_line = " | ".join(dir_parts) if dir_parts else "No closed trades yet"
+
         display_name = short_strategy_name(strat_name)
         dir_icon = "\U0001f4c8" if dir_label == "LONG" else "\U0001f4c9"
 
@@ -456,6 +506,7 @@ def generate_plain_message() -> str:
         price_label = "Now" if has_live else "Last"
         lines.append(f"{price_label}: {fmt_price(current, symbol)} | Room to TP: {progress_bar(room)}")
         lines.append(f"SL: {fmt_price(sl, symbol)} (-{sl_pct:.1f}%) | R:R {rr:.1f} | P/L: {pnl:+.2f}%")
+        lines.append(f"  Hist: {hist_line}")
         lines.append(f"  {reason[:50]} | Conf: {conf_display} | BT Sharpe: {bt_sharpe:.1f}")
         lines.append("")
 

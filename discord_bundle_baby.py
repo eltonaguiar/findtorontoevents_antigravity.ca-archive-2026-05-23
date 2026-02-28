@@ -18,8 +18,9 @@ from typing import Dict, List, Any
 import os
 import requests
 
-BUNDLE_DB = Path("battleground/data/bundle_babies.db")
-BATTLEGROUND = Path("battleground/data/baby_strats_dashboard.json")
+REPO_ROOT = Path(__file__).resolve().parent
+BUNDLE_DB = REPO_ROOT / "battleground" / "data" / "bundle_babies.db"
+BATTLEGROUND = REPO_ROOT / "battleground" / "data" / "baby_strats_dashboard.json"
 
 
 def get_bundle_babies() -> List[Dict]:

@@ -19,11 +19,12 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Dict, List, Optional, Any
 
-# Paths
-DB_PATH = Path("incubator/forward_test.db")
-TIERED_DIR = Path("battleground/data")
-TIERED_RESULTS = Path("incubator/backtest_results/tiered_test_results.json")
-BATTLEGROUND_DASHBOARD = Path("battleground/data/baby_strats_dashboard.json")
+# Paths — use absolute paths so bot can import from any CWD
+REPO_ROOT = Path(__file__).resolve().parent
+DB_PATH = REPO_ROOT / "incubator" / "forward_test.db"
+TIERED_DIR = REPO_ROOT / "battleground" / "data"
+TIERED_RESULTS = REPO_ROOT / "incubator" / "backtest_results" / "tiered_test_results.json"
+BATTLEGROUND_DASHBOARD = REPO_ROOT / "battleground" / "data" / "baby_strats_dashboard.json"
 
 
 def format_timestamp(ts_str: str) -> str:
