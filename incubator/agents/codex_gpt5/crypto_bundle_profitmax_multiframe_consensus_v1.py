@@ -103,7 +103,7 @@ class CryptoBundleProfitMaxMultiTimeframeConsensusStrategy:
         else:
             tp = px - tp_mult * atr
             sl = px + sl_mult * atr
-        return Signal(symbol, side, round(conf, 3), round(px, 6), round(tp, 6), round(sl, 6), reason)
+        return Signal(symbol, side, round(conf, 3), float(px), float(tp), float(sl), reason)
 
     @staticmethod
     def _atr(data: pd.DataFrame, period: int) -> pd.Series:
