@@ -34,6 +34,7 @@ class CryptoICTFVGRebalanceGoldenStrategy:
         self.vol_spike_mult = self.params.get("vol_spike_mult", self.vol_multiplier)
         self.fvg_lookback = self.params.get("fvg_lookback", 28)
         self.fvg_max_age = self.params.get("fvg_max_age", 18)
+        self.trend_threshold = self.params.get("trend_threshold", 0.2)
         self.displacement_atr_mult = self.params.get("displacement_atr_mult", 0.8)
         self.retest_buffer_atr = self.params.get("retest_buffer_atr", 0.45)
         self.tp_atr_mult = self.params.get("tp_atr_mult", 2.2)
@@ -98,7 +99,7 @@ class CryptoICTFVGRebalanceGoldenStrategy:
             momentum_ok = px > float(open_.iloc[-1]) and px > float(close.iloc[-2])
             reclaimed = px > gap_low
             trend_strength = (float(ema_fast.iloc[-1]) - float(ema_slow.iloc[-1])) / (atr_now + 1e-12)
-            strong_trend = trend_strength > 0.2
+            strong_trend = trend_strength > self.trend_threshold
             if retested and reclaimed and structure_break and momentum_ok and strong_trend:
                 sl = min(gap_low - 0.1 * atr_now, px - self.sl_atr_mult * atr_now)
                 risk = px - sl
@@ -126,7 +127,7 @@ class CryptoICTFVGRebalanceGoldenStrategy:
             momentum_ok = px < float(open_.iloc[-1]) and px < float(close.iloc[-2])
             reclaimed = px < gap_high
             trend_strength = (float(ema_slow.iloc[-1]) - float(ema_fast.iloc[-1])) / (atr_now + 1e-12)
-            strong_trend = trend_strength > 0.2
+            strong_trend = trend_strength > self.trend_threshold
             if retested and reclaimed and structure_break and momentum_ok and strong_trend:
                 sl = max(gap_high + 0.1 * atr_now, px + self.sl_atr_mult * atr_now)
                 risk = sl - px
