@@ -107,10 +107,12 @@ jobs:
           git diff --cached --quiet && echo "No changes to commit" && exit 0
           git commit -m "chore: refresh real forward baby picks"
           for i in 1 2 3; do
-            git pull --rebase origin main && git push origin main && break
+            git stash --include-untracked 2>/dev/null || true
+            git pull --rebase origin main && git push origin main && { git stash pop 2>/dev/null || true; break; }
             echo "Push attempt $i failed, retrying in ${i}0s..."
-            sleep ${i}0
             git rebase --abort 2>/dev/null || true
+            git stash pop 2>/dev/null || true
+            sleep ${i}0
           done
 
       - name: Workflow summary
