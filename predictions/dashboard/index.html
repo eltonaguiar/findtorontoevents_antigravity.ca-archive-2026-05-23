@@ -146,6 +146,7 @@ tr.clickable{cursor:pointer}
     <p>Farming predictions from Reddit, Twitter, TradingView, Polymarket, 4chan, StockTwits, CoinCodex + 20 top analysts — All picks verified against real prices</p>
   </header>
   <div id="data-warning" class="data-warning hidden"></div>
+<div id="data-error" style="background:#ef444422;border:1px solid #ef444444;color:#ef4444;padding:10px 14px;border-radius:8px;text-align:center;font-size:0.82rem;margin:10px auto;max-width:980px;display:none"></div>
 
   <div class="stats-bar">
     <div class="stat-card"><div class="val" id="s-predictors">--</div><div class="lbl">Predictors</div></div>
@@ -540,19 +541,46 @@ function applyFilter(source) {
 
 async function fetchData() {
   let data = null;
+  let localErr = null, remoteErr = null;
+  
+  // Try local first
   try {
+    console.log('Fetching local:', LOCAL_URL);
     const r = await fetch(LOCAL_URL + '?t=' + Date.now());
-    if (r.ok) data = await r.json();
-  } catch {}
+    console.log('Local response:', r.status);
+    if (r.ok) {
+      data = await r.json();
+      console.log('Local data loaded:', data.leaderboard?.length, 'predictors,', data.active_predictions?.length, 'active');
+    }
+  } catch(e) { localErr = e; console.log('Local fetch failed:', e.message); }
+  
+  // Fallback to remote
   if (!data) {
     try {
-      const r = await fetch(REMOTE_URL + '?t=' + Date.now());
-      if (r.ok) data = await r.json();
-    } catch {}
+      console.log('Fetching remote:', REMOTE_URL);
+      const r = await fetch(REMOTE_URL + '?t=' + Date.now(), {mode: 'cors'});
+      console.log('Remote response:', r.status);
+      if (r.ok) {
+        data = await r.json();
+        console.log('Remote data loaded:', data.leaderboard?.length, 'predictors,', data.active_predictions?.length, 'active');
+      }
+    } catch(e) { remoteErr = e; console.log('Remote fetch failed:', e.message); }
   }
+  
+  // Empty fallback
   if (!data) {
+    console.error('All data sources failed. Local:', localErr?.message, 'Remote:', remoteErr?.message);
+    const errEl = document.getElementById('data-error');
+    if (errEl) {
+      errEl.style.display = 'block';
+      errEl.innerHTML = `<strong>Data load error:</strong> Could not fetch predictions. <a href="${REMOTE_URL}" target="_blank" style="color:#fbbf24">Try direct link</a>`;
+    }
     data = {leaderboard: [], active_predictions: [], total_predictions: 0, total_predictors: 0, updated_at: null};
+  } else {
+    const errEl = document.getElementById('data-error');
+    if (errEl) errEl.style.display = 'none';
   }
+  
   currentData = sanitizeData(data);
   renderDataWarning();
   updateStats();
