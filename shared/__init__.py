@@ -1,3 +1,0 @@
-# shared/ — Reusable modules for all trading engines
-# SafetyChecker: Rugpull/honeypot detection via GoPlus API
-# PerformanceBreakdown: Multi-timeframe performance (1W/1M/3M/YTD/1Y)
