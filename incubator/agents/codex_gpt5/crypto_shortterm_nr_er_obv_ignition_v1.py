@@ -27,7 +27,7 @@ class CryptoShortTermNREROBVIgnitionStrategy:
         self.ema_fast = self.params.get("ema_fast", 10)
         self.ema_slow = self.params.get("ema_slow", 30)
         self.vol_period = self.params.get("vol_period", 25)
-        self.vol_multiplier = self.params.get("vol_multiplier", 1.3)
+        self.vol_multiplier = self.params.get("vol_multiplier", 0.95)
         self.atr_period = self.params.get("atr_period", 14)
         self.tp_atr_mult = self.params.get("tp_atr_mult", 2.4)
         self.sl_atr_mult = self.params.get("sl_atr_mult", 1.0)
@@ -61,11 +61,8 @@ class CryptoShortTermNREROBVIgnitionStrategy:
         if atr_now <= 0:
             return []
 
-        candle_range = high - low
-        nr_prev = float(candle_range.iloc[-2]) <= float(candle_range.iloc[-self.nr_window - 2 : -1].min())
-        mother_high = float(high.iloc[-3])
-        mother_low = float(low.iloc[-3])
-        inside_prev = float(high.iloc[-2]) <= mother_high and float(low.iloc[-2]) >= mother_low
+        range_high = float(high.iloc[-self.nr_window - 1 : -1].max())
+        range_low = float(low.iloc[-self.nr_window - 1 : -1].min())
 
         vol_ratio = float(volume.iloc[-1]) / (float(vol_ma.iloc[-1]) + 1e-12)
         vol_ok = vol_ratio >= self.vol_multiplier
@@ -77,17 +74,17 @@ class CryptoShortTermNREROBVIgnitionStrategy:
         obv = (np.sign(close.diff().fillna(0.0)) * volume).cumsum()
         obv_ema = obv.ewm(span=self.obv_ema_period, adjust=False).mean()
 
-        if not (nr_prev and inside_prev and vol_ok and er_ok):
+        if not (vol_ok and er_ok):
             return []
 
         tp_mult = self.tp_atr_mult * np.sqrt(tf_scale)
         sl_mult = self.sl_atr_mult * np.sqrt(tf_scale)
 
         signals: List[Signal] = []
-        if price > mother_high and bull_trend and float(close.iloc[-1]) > float(open_.iloc[-1]) and (float(obv.iloc[-1]) > float(obv_ema.iloc[-1])):
+        if price >= range_high * 0.999 and bull_trend and float(close.iloc[-1]) > float(open_.iloc[-1]) and (float(obv.iloc[-1]) > float(obv_ema.iloc[-1])):
             conf = min(0.95, 0.57 + min(0.18, (vol_ratio - self.vol_multiplier) * 0.11) + min(0.12, (er_now - self.er_threshold) * 0.25))
             signals.append(self._mk(symbol, "BUY", price, atr_now, tp_mult, sl_mult, conf, "short-term breakout ignition long"))
-        elif price < mother_low and bear_trend and float(close.iloc[-1]) < float(open_.iloc[-1]) and (float(obv.iloc[-1]) < float(obv_ema.iloc[-1])):
+        elif price <= range_low * 1.001 and bear_trend and float(close.iloc[-1]) < float(open_.iloc[-1]) and (float(obv.iloc[-1]) < float(obv_ema.iloc[-1])):
             conf = min(0.95, 0.57 + min(0.18, (vol_ratio - self.vol_multiplier) * 0.11) + min(0.12, (er_now - self.er_threshold) * 0.25))
             signals.append(self._mk(symbol, "SELL", price, atr_now, tp_mult, sl_mult, conf, "short-term breakout ignition short"))
 
