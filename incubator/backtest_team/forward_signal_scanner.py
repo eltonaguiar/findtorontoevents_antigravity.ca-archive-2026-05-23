@@ -157,6 +157,24 @@ TIER1_STRATEGIES = {
             "symbols_profitable": "16/24",
         },
     },
+    "VolumePriceConfirmationReversalStrategy": {
+        "file": "baby_strategies/volume_price_confirmation_reversal.py",
+        "agent": "survivor_validated",
+        "best_pair": "BNBUSDT",
+        "best_params": {"bb_std": 2.0, "volume_ma_period": 20, "min_volume_ratio": 1.2},
+        "tier1_sharpe": 3.93,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "AVAXUSDT", "LINKUSDT"],
+        "survivor_validated": True,
+        "validation_stats": {
+            "trades": 354,
+            "wr": 54.8,
+            "p_value": 0.0396,
+            "symbols_profitable": "16/21",
+            "oos_wr": 59.4,
+            "profit_factor": 1.86,
+            "sharpe": 3.93,
+        },
+    },
     # ─── baby_strategies/ (proven backtested) ───
     # NOTE: 8 former claude_opus_batch entries removed — files never existed (phantom refs)
     "AdaptiveMomentumStrategy": {
