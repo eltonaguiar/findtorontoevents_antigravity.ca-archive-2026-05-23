@@ -44,19 +44,45 @@ GRAD_MIN_DAYS = 30
 GRAD_MIN_SHARPE = 0.8
 
 
+COINGECKO_IDS = {
+    "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "SOLUSDT": "solana",
+    "DOGEUSDT": "dogecoin", "ADAUSDT": "cardano", "DOTUSDT": "polkadot",
+}
+
+
 def fetch_live_prices(symbols: List[str]) -> Dict[str, float]:
-    """Fetch current prices from Binance public API."""
-    if not requests:
+    """Fetch current prices from Binance, fallback to CoinGecko."""
+    if not requests or not symbols:
         return {}
     prices = {}
-    try:
-        resp = requests.get(BINANCE_PRICE_URL, timeout=10)
-        if resp.status_code == 200:
-            for item in resp.json():
-                if item["symbol"] in symbols:
-                    prices[item["symbol"]] = float(item["price"])
-    except Exception:
-        pass
+
+    # 1) Binance — individual symbol endpoint (more reliable than bulk)
+    for sym in symbols:
+        try:
+            resp = requests.get(f"{BINANCE_PRICE_URL}?symbol={sym}", timeout=8)
+            if resp.status_code == 200:
+                prices[sym] = float(resp.json()["price"])
+        except Exception:
+            pass
+
+    # 2) Fallback: CoinGecko for any still missing
+    missing = [s for s in symbols if s not in prices and s in COINGECKO_IDS]
+    if missing:
+        try:
+            ids = ",".join(COINGECKO_IDS[s] for s in missing)
+            resp = requests.get(
+                f"https://api.coingecko.com/api/v3/simple/price?ids={ids}&vs_currencies=usd",
+                timeout=8
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                for sym in missing:
+                    cg_id = COINGECKO_IDS[sym]
+                    if cg_id in data and "usd" in data[cg_id]:
+                        prices[sym] = float(data[cg_id]["usd"])
+        except Exception:
+            pass
+
     return prices
 
 
@@ -358,7 +384,8 @@ Tracking {len(summaries)} strategies across BTC/ETH/SOL.
             conf_str = f"{confidence * 100:.0f}%" if confidence <= 1 else f"{confidence:.0f}%"
             price_label = "Now" if has_live else "Last"
 
-            lines.append(f"  {'>' if dir_label=='LONG' else '<'} {sym_short} {dir_label} | Entry: {fmt_price(entry)} -> TP: {fmt_price(tp)} (+{tp_pct:.1f}%)")
+            dir_arrow = "\u25b2" if dir_label == "LONG" else "\u25bc"  # ▲ or ▼
+            lines.append(f"  {dir_arrow} {sym_short} {dir_label} | Entry: {fmt_price(entry)} -> TP: {fmt_price(tp)} (+{tp_pct:.1f}%)")
             lines.append(f"    {price_label}: {fmt_price(current)} | Room to TP: {progress_bar(room)}")
             lines.append(f"    SL: {fmt_price(sl)} (-{sl_pct:.1f}%) | R:R {rr:.1f} | P/L: {pnl:+.2f}% | Conf: {conf_str}")
 
