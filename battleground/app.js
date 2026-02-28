@@ -1,10 +1,12 @@
 
+// REAL DATA from ml_battleground/system_*/data/dashboard.json — last verified 2026-02-28
+// DO NOT hardcode fantasy numbers here. These must match the live dashboard JSONs.
 const SYSTEMS_AE = [
-  { name: "The Regime (B)", letter: "B", color: "#22c55e", trades: 1656, winRate: 56.6, sharpe: 9.91, status: "PRIMARY", badge: "badge-primary" },
-  { name: "The Filter (A)", letter: "A", color: "#3b82f6", trades: 313, winRate: 39.3, sharpe: -3.13, status: "REDESIGNED", badge: "badge-redesigned" },
-  { name: "Neural Net (C)", letter: "C", color: "#a855f7", trades: 90, winRate: 44.4, sharpe: -1.11, status: "REDESIGNED", badge: "badge-redesigned" },
-  { name: "Carry Trade (D)", letter: "D", color: "#f97316", trades: "--", winRate: "60% (exp)", sharpe: "--", status: "NEW", badge: "badge-new" },
-  { name: "Momentum (E)", letter: "E", color: "#ef4444", trades: "--", winRate: "55-60% (exp)", sharpe: "--", status: "NEW", badge: "badge-new" }
+  { name: "The Filter (A)", letter: "A", color: "#3b82f6", trades: 3, winRate: 0, sharpe: -116.07, status: "LIVE", badge: "badge-primary" },
+  { name: "The Regime (B)", letter: "B", color: "#22c55e", trades: 0, winRate: 0, sharpe: 0, status: "DORMANT", badge: "badge-new" },
+  { name: "Neural Net (C)", letter: "C", color: "#a855f7", trades: 0, winRate: 0, sharpe: 0, status: "DORMANT", badge: "badge-new" },
+  { name: "Carry Trade (D)", letter: "D", color: "#f97316", trades: 0, winRate: 0, sharpe: 0, status: "DORMANT", badge: "badge-new" },
+  { name: "Momentum (E)", letter: "E", color: "#ef4444", trades: 0, winRate: 0, sharpe: 0, status: "DORMANT", badge: "badge-new" }
 ];
 
 const STATUS_OPTIONS = [

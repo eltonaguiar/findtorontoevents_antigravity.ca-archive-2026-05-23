@@ -82,7 +82,9 @@ HARD_DISABLED_STRATEGIES = {
     "spike_squeeze_breakout",            # 0/2=0% WR, -$268, -6.7% avg, 100% SL_HIT
     "sector_momentum_7d",                # 0/2=0% WR, -$329, -8.2% avg, 100% SL_HIT
     "break_of_structure",                # 0/2=0% WR, -$273, -6.8% avg, 100% SL_HIT
-    "altcoin_season_rotation",           # 0/2=0% WR, -$265, -6.6% avg, 100% SL_HIT
+    "altcoin_season_rotation",           # 0/4=0% WR, -$654, -8.2% avg, 100% SL_HIT
+    "btc_dominance_reversal",            # 0/2=0% WR, -$389, -9.7% avg, 100% SL_HIT
+    "price_level_magnetism",             # 89% WR but NEGATIVE PnL (-$66), fake wins (tiny TP, huge SL)
 }
 
 # Strategies restricted to specific directions (great one way, terrible the other)
@@ -106,7 +108,7 @@ PROVEN_STRATEGY_BOOST = {
     "fear_greed_extreme_dca": 3.0,      # 100% WR, +6.0% avg (small sample)
     "volume_profile_value_area": 3.0,   # 80% WR, +8.9% avg
     "spike_macd_divergence": 2.0,       # 100% WR, +1.0% avg (good WR, small edge)
-    "price_level_magnetism": 2.0,       # 80% WR (PnL slightly negative but wins a lot)
+    # price_level_magnetism REMOVED Feb 28: 89% WR but NEGATIVE PnL = fake wins
 }
 
 # Persistent state file
