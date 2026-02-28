@@ -1641,6 +1641,88 @@ def kama_mean_reversion(df: pd.DataFrame, z_thresh=1.5, kama_fast=2, kama_slow=3
     return signals
 
 
+def autocorr_reversion(df: pd.DataFrame, acf_window=60, acf_thresh=-0.10, ma_dev_mult=0.5) -> list[dict]:
+    """Autocorrelation-driven mean reversion: negative lag-1 ACF of RETURNS + price deviation from MA20.
+    Academic: Box, Jenkins, Reinsel (2015) Time Series Analysis. GPT-5 Nano."""
+    if len(df) < 200:
+        return []
+
+    close = df["Close"].values.astype(float).flatten()
+    high = df["High"].values.astype(float).flatten()
+    low = df["Low"].values.astype(float).flatten()
+
+    # Daily returns (for autocorrelation — NOT prices)
+    returns = np.diff(close, prepend=close[0]) / np.where(close > 0, close, 1.0)
+
+    # MA20
+    ma20 = pd.Series(close).rolling(20).mean().values
+
+    # ATR14
+    prev_close = np.roll(close, 1)
+    prev_close[0] = close[0]
+    tr = np.maximum(high - low, np.maximum(np.abs(high - prev_close), np.abs(low - prev_close)))
+    atr14 = pd.Series(tr).rolling(14).mean().values
+
+    # Rolling lag-1 autocorrelation of RETURNS (not prices)
+    acf1 = np.full(len(close), np.nan)
+    for i in range(acf_window + 1, len(close)):
+        w = returns[i - acf_window:i]
+        if np.std(w) < 1e-10:
+            continue
+        try:
+            acf1[i] = np.corrcoef(w[:-1], w[1:])[0, 1]
+        except Exception:
+            acf1[i] = np.nan
+
+    signals = []
+    in_trade = False
+    entry_price = 0
+    entry_idx = 0
+    trade_side = "LONG"
+
+    for i in range(200, len(close)):
+        if np.isnan(acf1[i]) or np.isnan(ma20[i]) or np.isnan(atr14[i]) or atr14[i] <= 0:
+            continue
+
+        deviation = ma_dev_mult * atr14[i]
+
+        if not in_trade:
+            if acf1[i] < acf_thresh and close[i] < ma20[i] - deviation:
+                in_trade = True
+                entry_price = close[i]
+                entry_idx = i
+                trade_side = "LONG"
+            elif acf1[i] < acf_thresh and close[i] > ma20[i] + deviation:
+                in_trade = True
+                entry_price = close[i]
+                entry_idx = i
+                trade_side = "SHORT"
+        else:
+            days = i - entry_idx
+            if trade_side == "LONG":
+                pnl = (close[i] - entry_price) / entry_price
+                # Exit: price returns to MA20 or max hold
+                if close[i] >= ma20[i] or days >= 15:
+                    signals.append({
+                        "entry_idx": entry_idx, "exit_idx": i, "entry_price": entry_price,
+                        "exit_price": close[i], "pnl": pnl,
+                        "days": days, "exit_reason": "ma_revert" if close[i] >= ma20[i] else "time_exit",
+                    })
+                    in_trade = False
+            else:
+                pnl = (entry_price - close[i]) / entry_price
+                # Exit: price returns to MA20 or max hold
+                if close[i] <= ma20[i] or days >= 15:
+                    signals.append({
+                        "entry_idx": entry_idx, "exit_idx": i, "entry_price": entry_price,
+                        "exit_price": close[i], "pnl": pnl,
+                        "days": days, "exit_reason": "ma_revert" if close[i] <= ma20[i] else "time_exit",
+                    })
+                    in_trade = False
+
+    return signals
+
+
 STRATEGIES = {
     "connors_rsi2": {
         "func": connors_rsi2,
@@ -1810,6 +1892,13 @@ STRATEGIES = {
     "kama_mean_reversion": {
         "func": kama_mean_reversion,
         "desc": "KAMA z-score mean reversion: buy oversold vs adaptive MA (Kaufman 2013). Mistral AI.",
+        "type": "mean_reversion",
+        "academic": True,
+    },
+    # ── GPT-5 Nano (Feb 28 2026) ──
+    "autocorr_reversion": {
+        "func": autocorr_reversion,
+        "desc": "Lag-1 autocorrelation mean reversion: negative ACF + MA20 deviation (Box-Jenkins 2015). GPT-5 Nano.",
         "type": "mean_reversion",
         "academic": True,
     },
