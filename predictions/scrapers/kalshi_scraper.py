@@ -8,7 +8,8 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
-from crawler_engine import fetch_page
+from crawler_engine import CrawlerEngine
+import asyncio
 
 # Kalshi API endpoints
 KALSHI_API_BASE = "https://trading-api.kalshi.com/trade-api/v2"
@@ -25,10 +26,11 @@ CRYPTO_SERIES = [
 def fetch_kalshi_markets() -> list[dict]:
     """Fetch active crypto markets from Kalshi"""
     markets = []
+    engine = CrawlerEngine(delay=1.0, timeout=30)
     
     for series in CRYPTO_SERIES:
         url = f"{KALSHI_MARKETS_URL}?series_ticker={series}&status=open"
-        html = fetch_page(url, render_js=False)
+        html, method = asyncio.run(engine.fetch(url, use_js=False))
         
         if not html:
             print(f"[Kalshi] Failed to fetch {series}")

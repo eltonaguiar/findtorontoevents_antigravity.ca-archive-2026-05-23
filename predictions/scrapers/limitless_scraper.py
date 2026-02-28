@@ -8,14 +8,16 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
-from crawler_engine import fetch_page
+from crawler_engine import CrawlerEngine
+import asyncio
 
 LIMITLESS_API = "https://api.limitless.exchange/markets"
 
 
 def fetch_limitless_markets() -> list[dict]:
     """Fetch active markets from Limitless"""
-    html = fetch_page(LIMITLESS_API, render_js=False)
+    engine = CrawlerEngine(delay=1.0, timeout=30)
+    html, method = asyncio.run(engine.fetch(LIMITLESS_API, use_js=False))
     
     if not html:
         print("[Limitless] Failed to fetch markets")
