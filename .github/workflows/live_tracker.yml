@@ -43,7 +43,7 @@ jobs:
         git remote set-url origin https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git
         git add dashboard/
         git add data/live_picks.db
-        git commit -m "Live picks update: $(date)" || exit 0
+        git commit -m "Live picks update: $(date -u '+%Y-%m-%d %H:%M UTC')" || exit 0
         git push
         
     - name: Deploy to GitHub Pages
