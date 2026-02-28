@@ -64,6 +64,8 @@ class CryptoBundleMTFProfitPersistenceStrategy:
             return []
 
         direction_mode = str(self.params.get("direction", "BOTH")).upper()
+        bar_hours = self._bar_interval_hours(data)
+        coarse_mode = bar_hours >= 3.5
 
         # Backtest utilities sometimes provide only a single timeframe input.
         # Build internal MTF fallbacks from the provided data when needed.
@@ -113,23 +115,68 @@ class CryptoBundleMTFProfitPersistenceStrategy:
         long_bias = trend_up_4h and slope_4h > 0 and trend_up_1h and trend_up_15m
         short_bias = trend_dn_4h and slope_4h < 0 and trend_dn_1h and trend_dn_15m
 
-        if direction_mode != "SHORT" and long_bias and rsi_now >= self.rsi_long_min and pullback_dist <= self.pullback_max:
-            conf = min(0.95, 0.53 + min(0.2, (rsi_now - self.rsi_long_min) / 100.0))
-            return [self._mk(symbol, "BUY", px, atr_now, conf, "MTF persistent uptrend pullback")]
+        if coarse_mode:
+            # Coarse timeframe mode (4h/1d): favor continuation over pullback precision.
+            if direction_mode != "SHORT" and long_bias and rsi_now >= 50 and px >= float(ema_fast.iloc[-1]):
+                conf = min(0.95, 0.52 + min(0.2, (rsi_now - 50.0) / 100.0))
+                return [
+                    self._mk(
+                        symbol,
+                        "BUY",
+                        px,
+                        atr_now,
+                        conf,
+                        "MTF coarse continuation long",
+                        tp_mult=self.tp_atr_mult * 1.1,
+                        sl_mult=self.sl_atr_mult * 1.0,
+                    )
+                ]
 
-        if direction_mode != "LONG" and short_bias and rsi_now <= self.rsi_short_max and pullback_dist <= self.pullback_max:
-            conf = min(0.95, 0.53 + min(0.2, (self.rsi_short_max - rsi_now) / 100.0))
-            return [self._mk(symbol, "SELL", px, atr_now, conf, "MTF persistent downtrend pullback")]
+            if direction_mode != "LONG" and short_bias and rsi_now <= 50 and px <= float(ema_fast.iloc[-1]):
+                conf = min(0.95, 0.52 + min(0.2, (50.0 - rsi_now) / 100.0))
+                return [
+                    self._mk(
+                        symbol,
+                        "SELL",
+                        px,
+                        atr_now,
+                        conf,
+                        "MTF coarse continuation short",
+                        tp_mult=self.tp_atr_mult * 1.1,
+                        sl_mult=self.sl_atr_mult * 1.0,
+                    )
+                ]
+        else:
+            # Intraday mode (1h): high-frequency pullback entries for deep sample size.
+            if direction_mode != "SHORT" and long_bias and rsi_now >= self.rsi_long_min and pullback_dist <= self.pullback_max:
+                conf = min(0.95, 0.53 + min(0.2, (rsi_now - self.rsi_long_min) / 100.0))
+                return [self._mk(symbol, "BUY", px, atr_now, conf, "MTF persistent uptrend pullback")]
+
+            if direction_mode != "LONG" and short_bias and rsi_now <= self.rsi_short_max and pullback_dist <= self.pullback_max:
+                conf = min(0.95, 0.53 + min(0.2, (self.rsi_short_max - rsi_now) / 100.0))
+                return [self._mk(symbol, "SELL", px, atr_now, conf, "MTF persistent downtrend pullback")]
 
         return []
 
-    def _mk(self, symbol: str, side: str, px: float, atr: float, conf: float, reason: str) -> Signal:
+    def _mk(
+        self,
+        symbol: str,
+        side: str,
+        px: float,
+        atr: float,
+        conf: float,
+        reason: str,
+        tp_mult: Optional[float] = None,
+        sl_mult: Optional[float] = None,
+    ) -> Signal:
+        tp_scale = self.tp_atr_mult if tp_mult is None else tp_mult
+        sl_scale = self.sl_atr_mult if sl_mult is None else sl_mult
         if side == "BUY":
-            tp = px + self.tp_atr_mult * atr
-            sl = px - self.sl_atr_mult * atr
+            tp = px + tp_scale * atr
+            sl = px - sl_scale * atr
         else:
-            tp = px - self.tp_atr_mult * atr
-            sl = px + self.sl_atr_mult * atr
+            tp = px - tp_scale * atr
+            sl = px + sl_scale * atr
         return Signal(symbol, side, round(conf, 3), round(px, 2), round(tp, 2), round(sl, 2), reason)
 
     @staticmethod
@@ -182,6 +229,21 @@ class CryptoBundleMTFProfitPersistenceStrategy:
         if isinstance(data.index, pd.DatetimeIndex):
             return data.copy()
         return None
+
+    @staticmethod
+    def _bar_interval_hours(data: pd.DataFrame) -> float:
+        if "timestamp" in data.columns:
+            ts = pd.to_datetime(data["timestamp"], errors="coerce", utc=True).dropna()
+        elif isinstance(data.index, pd.DatetimeIndex):
+            ts = pd.to_datetime(pd.Series(data.index), errors="coerce", utc=True).dropna()
+        else:
+            return 1.0
+        if len(ts) < 2:
+            return 1.0
+        dt = ts.diff().dropna().dt.total_seconds() / 3600.0
+        if len(dt) == 0:
+            return 1.0
+        return float(dt.median())
 
 
 if __name__ == "__main__":
