@@ -624,59 +624,6 @@ def check_circuit_breakers(performance_data: dict, closed_picks: list) -> dict:
     return result
 
 
-def update_weekly_pnl_history(state: dict, closed_picks_path: Path = None):
-    """Aggregate closed picks into weekly P/L history for circuit breaker tracking.
-
-    Reads closed_picks.json, groups by ISO week, and stores the last 12 weeks
-    in tuner_state["weekly_pnl_history"].
-    """
-    if closed_picks_path is None:
-        closed_picks_path = DATA_DIR / "closed_picks.json"
-    if not closed_picks_path.exists():
-        return
-
-    with open(closed_picks_path) as f:
-        closed = json.load(f)
-
-    if not closed:
-        return
-
-    # Group P/L by ISO week
-    weekly: dict[str, float] = {}
-    for pick in closed:
-        # Use exit_date or closed_at for week grouping
-        date_str = pick.get("exit_date") or pick.get("closed_at", "")[:10]
-        if not date_str or len(date_str) < 10:
-            continue
-        try:
-            dt = datetime.strptime(date_str[:10], "%Y-%m-%d")
-            iso_year, iso_week, _ = dt.isocalendar()
-            week_key = f"{iso_year}-W{iso_week:02d}"
-        except (ValueError, TypeError):
-            continue
-        weekly[week_key] = weekly.get(week_key, 0) + pick.get("pnl_pct", 0)
-
-    # Convert to sorted list of dicts, keep last 12 weeks
-    history = [
-        {"week": k, "pnl": round(v, 6)}
-        for k, v in sorted(weekly.items())
-    ][-12:]
-
-    state["weekly_pnl_history"] = history
-
-    if history:
-        latest = history[-1]
-        print(f"  [WEEKLY] Latest: {latest['week']} PnL={latest['pnl']*100:+.2f}%")
-        losing_streak = 0
-        for w in reversed(history):
-            if w["pnl"] < 0:
-                losing_streak += 1
-            else:
-                break
-        if losing_streak > 0:
-            print(f"  [WEEKLY] Current losing streak: {losing_streak} week(s)")
-
-
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -697,12 +644,8 @@ def main():
     print("\n[2/3] Applying tuning actions...")
     apply_actions(state, actions)
 
-    # Step 3: Update weekly P/L history (feeds circuit breakers)
-    print("\n[3/4] Updating weekly P/L history...")
-    update_weekly_pnl_history(state)
-
-    # Step 4: ML model training
-    print("\n[4/4] Checking ML model...")
+    # Step 3: ML model training
+    print("\n[3/3] Checking ML model...")
     maybe_train_ml(db, state, ranker)
 
     # Generate and print report
