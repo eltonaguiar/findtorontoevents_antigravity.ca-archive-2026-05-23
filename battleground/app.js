@@ -145,6 +145,7 @@ let CALENDAR_STRATEGY = "all";
 let FW_SORT_COL = "trades";
 let FW_SORT_ASC = false;
 let FW_FILTER = "all"; // "all" or "active" (has FW WR > 0)
+let SURVIVORS_ONLY = true; // Default ON — only show strategies with WR>50% AND Sharpe>0 in forward
 
 function toNum(v) {
   if (v === null || v === undefined) return null;
@@ -330,6 +331,17 @@ function filteredStrategies() {
       const wr = s.forward.winRate;
       if (wr === null || wr === undefined || wr <= 0) return false;
     }
+    // Survivors Only filter: WR>50% AND Sharpe>0 in the active metric mode
+    if (SURVIVORS_ONLY) {
+      const m = METRIC_MODE === "forward" ? s.forward : s.backtest;
+      const wr = m.winRate;
+      const sh = m.sharpe;
+      const trades = m.trades || 0;
+      // Must have data + WR>50% + Sharpe>0 + at least some trades
+      if (trades < 1) return false;
+      if (wr === null || wr === undefined || wr <= 50) return false;
+      if (sh === null || sh === undefined || sh <= 0) return false;
+    }
     return true;
   });
 }
@@ -358,6 +370,8 @@ function setModeButtons() {
   document
     .getElementById("fw-filter-active")
     .classList.toggle("active", FW_FILTER === "active");
+  const survBtn = document.getElementById("survivors-toggle");
+  if (survBtn) survBtn.classList.toggle("active", SURVIVORS_ONLY);
 }
 
 function renderStatusFilters() {
@@ -477,7 +491,7 @@ function renderBabyStrats() {
     (a, b) => (STATUS_ORDER[a.status] ?? 99) - (STATUS_ORDER[b.status] ?? 99),
   );
   document.getElementById("strat-count").textContent =
-    `${list.length} shown / ${BABY_STRATS.length} total`;
+    `${list.length} shown / ${BABY_STRATS.length} total` + (SURVIVORS_ONLY ? " (survivors only)" : "");
 
   if (!list.length) {
     grid.innerHTML =
@@ -1388,6 +1402,10 @@ function bindEvents() {
   });
   document.getElementById("fw-filter-active").addEventListener("click", () => {
     FW_FILTER = "active";
+    renderAll();
+  });
+  document.getElementById("survivors-toggle").addEventListener("click", () => {
+    SURVIVORS_ONLY = !SURVIVORS_ONLY;
     renderAll();
   });
 
