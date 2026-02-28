@@ -133,10 +133,67 @@ if b: bundles.append(b)
 
 
 # ============================================================
+# CHERRY-PICKED BUNDLES (profitable SOC variants + positive edge)
+# ============================================================
+
+# 5. MTF ORB Best Variants — only the profitable ORB variants
+orb_best_names = [
+    "crypto_soc_mtf_orb_pivots_a01_v1",  # 42.9% WR, +0.65% PnL
+    "crypto_soc_mtf_orb_pivots_a02_v1",  # 42.9% WR, +0.79% PnL
+    "crypto_soc_mtf_orb_pivots_a06_v1",  # 60.0% WR, +1.02% PnL (already in winning bundles)
+    "crypto_soc_mtf_orb_pivots_a07_v1",  # 42.9% WR, +0.56% PnL
+    "crypto_soc_mtf_orb_pivots_a08_v1",  # 50.0% WR, +1.49% PnL
+]
+b = make_bundle("MTF ORB Best Variants", orb_best_names, "Single", "Multi", "Both",
+                "Cherry-picked profitable ORB variants only (5 of 10). "
+                "All net-positive PnL — winners bigger than losers.")
+if b: bundles.append(b)
+
+# 6. Profitable SOC Picks — all SOC variants with positive realized PnL
+soc_profitable_names = [
+    "crypto_soc_mtf_orb_pivots_a01_v1",
+    "crypto_soc_mtf_orb_pivots_a02_v1",
+    "crypto_soc_mtf_orb_pivots_a06_v1",
+    "crypto_soc_mtf_orb_pivots_a07_v1",
+    "crypto_soc_mtf_orb_pivots_a08_v1",
+    "crypto_soc_proxy_decoupling_a01_v1",      # 45.5% WR, +0.89% PnL
+    "crypto_soc_orderflow_absorption_a01_v1",   # 40.0% WR, +0.46% PnL
+]
+b = make_bundle("Profitable SOC Picks", soc_profitable_names, "Multi", "Multi", "Both",
+                "Every SOC variant that is net-profitable in forward testing. "
+                "Cherry-picked 7 out of 60+ SOC variants with positive realized PnL.")
+if b: bundles.append(b)
+
+# 7. Positive Edge Portfolio — ALL unbundled profitable strategies
+# Auto-generated: every strategy with PnL > 0 and 3+ trades
+positive_edge = sorted(
+    [name for name, sm in strat_map.items()
+     if sm["trades"] >= 3 and sm["fw_pnl"] > 0
+     and name not in set(mr_names + vb_names + cab_names)],  # exclude already-bundled winners
+    key=lambda n: (-strat_map[n]["fw_pnl"]),
+)
+b = make_bundle("Positive Edge Portfolio", positive_edge, "Multi", "Multi", "Both",
+                "Auto-generated: every unbundled strategy with positive realized PnL "
+                "and 3+ closed trades. Positive edge = avg win > avg loss.")
+if b: bundles.append(b)
+
+# 8. High Risk:Reward — strats with WR 40-50% but positive PnL (asymmetric edge)
+risk_reward = sorted(
+    [name for name, sm in strat_map.items()
+     if sm["trades"] >= 5 and 40 <= sm["fw_wr"] < 50 and sm["fw_pnl"] > 0],
+    key=lambda n: (-strat_map[n]["fw_pnl"]),
+)
+b = make_bundle("High Risk:Reward", risk_reward, "Multi", "Multi", "Both",
+                "Strategies with WR 40-50% but positive PnL — wins are larger than losses. "
+                "Asymmetric risk/reward: fewer winners but each winner is bigger.")
+if b: bundles.append(b)
+
+
+# ============================================================
 # EXISTING BUNDLES (SOC ensembles, agent portfolios, etc.)
 # ============================================================
 
-# 5. Orderflow Absorption
+# 9. Orderflow Absorption
 of_names = [f"crypto_soc_orderflow_absorption_a{i:02d}_v1" for i in range(1, 11)]
 b = make_bundle("Orderflow Absorption Ensemble", of_names, "Single", "1H", "Both",
                 "Order flow absorption detection across 10 parameter variants.")

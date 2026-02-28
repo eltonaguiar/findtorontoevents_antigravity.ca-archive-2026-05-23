@@ -47489,7 +47489,7 @@
           },
           "forward": {
             "status": "paper",
-            "trades": 51,
+            "trades": 52,
             "realized_pnl": 0,
             "unrealized_pnl": 0
           },
@@ -47556,6 +47556,7 @@
             "multi_period_rsi_confluence",
             "crypto_keltner_compression_expansion_v1",
             "crypto_vwap_volprofile_reversion_v1",
+            "crypto_vwap_deviation_reversion_volfilter_v1",
             "crypto_soc_mtf_orb_pivots_a06_v1"
           ],
           "classification": {
@@ -47564,14 +47565,14 @@
             "direction_bias": "Both"
           },
           "backtest": {
-            "sharpe": 1.32,
-            "win_rate": 48.5,
+            "sharpe": 1.17,
+            "win_rate": 46.2,
             "max_dd": -15.0,
-            "trades": 438
+            "trades": 589
           },
           "forward": {
             "status": "paper",
-            "trades": 58,
+            "trades": 69,
             "realized_pnl": 0,
             "unrealized_pnl": 0
           },
@@ -47579,6 +47580,127 @@
         },
         {
           "bundle_id": "bundle_005",
+          "name": "MTF ORB Best Variants",
+          "strategies": [
+            "crypto_soc_mtf_orb_pivots_a01_v1",
+            "crypto_soc_mtf_orb_pivots_a02_v1",
+            "crypto_soc_mtf_orb_pivots_a06_v1",
+            "crypto_soc_mtf_orb_pivots_a07_v1",
+            "crypto_soc_mtf_orb_pivots_a08_v1"
+          ],
+          "classification": {
+            "symbol_scope": "Single",
+            "timeframe_scope": "Multi",
+            "direction_bias": "Both"
+          },
+          "backtest": {
+            "sharpe": 2.49,
+            "win_rate": 54.8,
+            "max_dd": -15.0,
+            "trades": 295
+          },
+          "forward": {
+            "status": "paper",
+            "trades": 32,
+            "realized_pnl": 0,
+            "unrealized_pnl": 0
+          },
+          "description": "Cherry-picked profitable ORB variants only (5 of 10). All net-positive PnL \u2014 winners bigger than losers."
+        },
+        {
+          "bundle_id": "bundle_006",
+          "name": "Profitable SOC Picks",
+          "strategies": [
+            "crypto_soc_mtf_orb_pivots_a01_v1",
+            "crypto_soc_mtf_orb_pivots_a02_v1",
+            "crypto_soc_mtf_orb_pivots_a06_v1",
+            "crypto_soc_mtf_orb_pivots_a07_v1",
+            "crypto_soc_mtf_orb_pivots_a08_v1",
+            "crypto_soc_proxy_decoupling_a01_v1",
+            "crypto_soc_orderflow_absorption_a01_v1"
+          ],
+          "classification": {
+            "symbol_scope": "Multi",
+            "timeframe_scope": "Multi",
+            "direction_bias": "Both"
+          },
+          "backtest": {
+            "sharpe": 2.08,
+            "win_rate": 54.7,
+            "max_dd": -15.0,
+            "trades": 655
+          },
+          "forward": {
+            "status": "paper",
+            "trades": 63,
+            "realized_pnl": 0,
+            "unrealized_pnl": 0
+          },
+          "description": "Every SOC variant that is net-profitable in forward testing. Cherry-picked 7 out of 60+ SOC variants with positive realized PnL."
+        },
+        {
+          "bundle_id": "bundle_007",
+          "name": "Positive Edge Portfolio",
+          "strategies": [
+            "crypto_soc_mtf_orb_pivots_a08_v1",
+            "crypto_soc_proxy_decoupling_a01_v1",
+            "crypto_soc_mtf_orb_pivots_a02_v1",
+            "crypto_soc_mtf_orb_pivots_a01_v1",
+            "mean_reversion_momentum",
+            "crypto_soc_mtf_orb_pivots_a07_v1",
+            "crypto_soc_orderflow_absorption_a01_v1"
+          ],
+          "classification": {
+            "symbol_scope": "Multi",
+            "timeframe_scope": "Multi",
+            "direction_bias": "Both"
+          },
+          "backtest": {
+            "sharpe": 1.94,
+            "win_rate": 53.3,
+            "max_dd": -15.0,
+            "trades": 680
+          },
+          "forward": {
+            "status": "paper",
+            "trades": 63,
+            "realized_pnl": 0,
+            "unrealized_pnl": 0
+          },
+          "description": "Auto-generated: every unbundled strategy with positive realized PnL and 3+ closed trades. Positive edge = avg win > avg loss."
+        },
+        {
+          "bundle_id": "bundle_008",
+          "name": "High Risk:Reward",
+          "strategies": [
+            "crypto_soc_proxy_decoupling_a01_v1",
+            "crypto_soc_mtf_orb_pivots_a02_v1",
+            "crypto_soc_mtf_orb_pivots_a01_v1",
+            "mean_reversion_momentum",
+            "crypto_soc_mtf_orb_pivots_a07_v1",
+            "crypto_soc_orderflow_absorption_a01_v1"
+          ],
+          "classification": {
+            "symbol_scope": "Multi",
+            "timeframe_scope": "Multi",
+            "direction_bias": "Both"
+          },
+          "backtest": {
+            "sharpe": 1.87,
+            "win_rate": 54.3,
+            "max_dd": -15.0,
+            "trades": 633
+          },
+          "forward": {
+            "status": "paper",
+            "trades": 57,
+            "realized_pnl": 0,
+            "unrealized_pnl": 0
+          },
+          "description": "Strategies with WR 40-50% but positive PnL \u2014 wins are larger than losses. Asymmetric risk/reward: fewer winners but each winner is bigger."
+        },
+        {
+          "bundle_id": "bundle_009",
           "name": "Orderflow Absorption Ensemble",
           "strategies": [
             "crypto_soc_orderflow_absorption_a01_v1",
@@ -47612,7 +47734,7 @@
           "description": "Order flow absorption detection across 10 parameter variants."
         },
         {
-          "bundle_id": "bundle_006",
+          "bundle_id": "bundle_010",
           "name": "Delta Divergence Ensemble",
           "strategies": [
             "crypto_soc_delta_divergence_a01_v1",
@@ -47646,7 +47768,7 @@
           "description": "Volume delta divergence detection. 10 variants with different thresholds."
         },
         {
-          "bundle_id": "bundle_007",
+          "bundle_id": "bundle_011",
           "name": "Proxy Decoupling Ensemble",
           "strategies": [
             "crypto_soc_proxy_decoupling_a01_v1",
@@ -47680,7 +47802,7 @@
           "description": "Proxy asset decoupling detection. Finds when correlated assets diverge."
         },
         {
-          "bundle_id": "bundle_008",
+          "bundle_id": "bundle_012",
           "name": "Dynamic Risk Heat Ensemble",
           "strategies": [
             "crypto_soc_dynamic_risk_heat_a01_v1",
@@ -47714,7 +47836,7 @@
           "description": "Dynamic risk heatmap-based trading. Adjusts exposure based on risk levels."
         },
         {
-          "bundle_id": "bundle_009",
+          "bundle_id": "bundle_013",
           "name": "MTF Opening Range Breakout",
           "strategies": [
             "crypto_soc_mtf_orb_pivots_a01_v1",
@@ -47747,7 +47869,7 @@
           "description": "Multi-timeframe opening range breakout with pivot levels."
         },
         {
-          "bundle_id": "bundle_010",
+          "bundle_id": "bundle_014",
           "name": "Regime Filter Ensemble",
           "strategies": [
             "crypto_soc_regime_filters_a01_v1",
@@ -47780,7 +47902,7 @@
           "description": "Regime-aware filtering. Only trades when market regime matches."
         },
         {
-          "bundle_id": "bundle_011",
+          "bundle_id": "bundle_015",
           "name": "Volatility Expansion Index",
           "strategies": [
             "crypto_soc_vol_expansion_index_a01_v1",
@@ -47812,7 +47934,7 @@
           "description": "Volatility expansion breakout. Enters on vol breakout from compression."
         },
         {
-          "bundle_id": "bundle_012",
+          "bundle_id": "bundle_016",
           "name": "Micro Noise Filter Ensemble",
           "strategies": [
             "crypto_soc_micro_noise_filter_a03_v1",
@@ -47840,7 +47962,7 @@
           "description": "Micro noise filtering. Removes false signals using noise detection."
         },
         {
-          "bundle_id": "bundle_013",
+          "bundle_id": "bundle_017",
           "name": "Trend-Filtered Mean Reversion",
           "strategies": [
             "crypto_soc_trend_filtered_meanrev_a01_v1",
@@ -47871,7 +47993,7 @@
           "description": "Mean reversion only in trending markets. Filters choppy conditions."
         },
         {
-          "bundle_id": "bundle_014",
+          "bundle_id": "bundle_018",
           "name": "Codex GPT5 Agent Portfolio",
           "strategies": [
             "crypto_mtf_ema_slope_alignment_v1",
@@ -47897,14 +48019,14 @@
           },
           "forward": {
             "status": "paper",
-            "trades": 60,
+            "trades": 62,
             "realized_pnl": 0,
             "unrealized_pnl": 0
           },
           "description": "All active strategies from the Codex GPT5 AI agent."
         },
         {
-          "bundle_id": "bundle_015",
+          "bundle_id": "bundle_019",
           "name": "Cursor AI Agent Portfolio",
           "strategies": [
             "funding_momentum"
@@ -47922,14 +48044,14 @@
           },
           "forward": {
             "status": "paper",
-            "trades": 110,
+            "trades": 111,
             "realized_pnl": 0,
             "unrealized_pnl": 0
           },
           "description": "All active strategies from the Cursor AI agent."
         },
         {
-          "bundle_id": "bundle_016",
+          "bundle_id": "bundle_020",
           "name": "Survivor Validated (Incubator)",
           "strategies": [
             "crypto_keltner_compression_expansion_v1",
@@ -47949,7 +48071,7 @@
           },
           "forward": {
             "status": "paper",
-            "trades": 22,
+            "trades": 23,
             "realized_pnl": 0,
             "unrealized_pnl": 0
           },
@@ -47958,7 +48080,7 @@
       ]
     }
   ],
-  "total_bundles": 16,
+  "total_bundles": 20,
   "last_updated": "2026-02-28T05:52:21.706372+00:00",
   "tiered_backtest": {
     "last_run": "2026-02-27T21:29:13.501153",
