@@ -11,8 +11,8 @@ on:
       - "ml_crypto_predictor/fetch_and_populate_db.py"
       - ".github/workflows/baby-strat-forward-paper.yml"
   schedule:
-    # Continuous refresh every 2 hours
-    - cron: "15 */2 * * *"
+    # Continuous refresh every hour
+    - cron: "15 * * * *"
   workflow_dispatch:
     inputs:
       boost_pool:
