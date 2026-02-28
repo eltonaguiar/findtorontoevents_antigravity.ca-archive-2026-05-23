@@ -434,8 +434,77 @@ def generate_message() -> str:
     return "\n".join(lines)
 
 
-def generate_plain_message() -> str:
-    """Generate plain-text version (no ANSI) for environments that don't support it."""
+def _render_pick(trade: Dict, live_prices: Dict, summaries: Dict,
+                  tiered_sharpes: Dict, dir_stats: Dict) -> str:
+    """Render a single pick as a plain-text block (no ``` wrapping)."""
+    symbol = trade["symbol"]
+    direction = trade["direction"]
+    strat_name = trade["strategy_name"]
+    entry = trade["entry_price"]
+    tp = trade["take_profit"]
+    sl = trade["stop_loss"]
+    confidence = trade.get("confidence", 0)
+    reason = trade.get("reason", "")
+
+    current = live_prices.get(symbol, entry)
+    has_live = symbol in live_prices
+
+    summary = summaries.get(strat_name, {})
+    wins = summary.get("wins", 0)
+    losses = summary.get("losses", 0)
+    strat_wr = (wins / (wins + losses) * 100) if (wins + losses) > 0 else 0
+    bt_sharpe = tiered_sharpes.get(strat_name, summary.get("tier1_sharpe", 0))
+
+    sym_short = symbol.replace("USDT", "")
+    dir_label = "LONG" if direction in ("BUY", "LONG") else "SHORT"
+
+    if direction in ("BUY", "LONG"):
+        tp_pct = ((tp / entry) - 1) * 100
+        sl_pct = (1 - (sl / entry)) * 100
+    else:
+        tp_pct = (1 - (tp / entry)) * 100
+        sl_pct = ((sl / entry) - 1) * 100
+
+    reward = abs(tp - entry)
+    risk = abs(entry - sl)
+    rr = reward / risk if risk > 0 else 0
+
+    room = room_to_tp_pct(entry, tp, current, direction)
+    pnl = current_pnl_pct(entry, current, direction)
+
+    conf_display = f"{confidence * 100:.0f}%" if confidence <= 1 else f"{confidence:.0f}%"
+    record = f"({wins}W/{losses}L, {strat_wr:.0f}% WR)" if (wins + losses) > 0 else "(F)"
+
+    # Per-direction historical performance
+    strat_dirs = dir_stats.get(strat_name, {})
+    dir_parts = []
+    for dl in ("LONG", "SHORT"):
+        ds = strat_dirs.get(dl)
+        if ds and (ds["wins"] + ds["losses"] > 0):
+            dw, dloss = ds["wins"], ds["losses"]
+            dwr = dw / (dw + dloss) * 100
+            dir_parts.append(f"{dl}: {dw}W/{dloss}L {dwr:.0f}%")
+        elif ds and ds["open"] > 0:
+            dir_parts.append(f"{dl}: {ds['open']} open")
+    hist_line = " | ".join(dir_parts) if dir_parts else "No closed trades yet"
+
+    display_name = short_strategy_name(strat_name)
+    dir_icon = "\U0001f4c8" if dir_label == "LONG" else "\U0001f4c9"
+
+    lines = []
+    lines.append(f"{dir_icon} {sym_short} {dir_label} -- {display_name} {record}")
+    lines.append(f"Entry: {fmt_price(entry, symbol)} -> TP: {fmt_price(tp, symbol)} (+{tp_pct:.1f}%)")
+
+    price_label = "Now" if has_live else "Last"
+    lines.append(f"{price_label}: {fmt_price(current, symbol)} | Room to TP: {progress_bar(room)}")
+    lines.append(f"SL: {fmt_price(sl, symbol)} (-{sl_pct:.1f}%) | R:R {rr:.1f} | P/L: {pnl:+.2f}%")
+    lines.append(f"  Hist: {hist_line}")
+    lines.append(f"  {reason[:50]} | Conf: {conf_display} | BT Sharpe: {bt_sharpe:.1f}")
+    return "\n".join(lines)
+
+
+def generate_plain_messages() -> List[str]:
+    """Generate a list of Discord messages (each <=2000 chars) showing ALL picks."""
     now_est = datetime.now(EST)
     timestamp = now_est.strftime("%b %d, %Y %I:%M %p EST")
 
@@ -455,103 +524,96 @@ def generate_plain_message() -> str:
     total_pnl = sum(s.get("total_pnl_pct", 0) for s in summaries.values())
     active_strategies = sum(1 for s in summaries.values() if s.get("open_trades", 0) > 0)
 
-    lines = []
-    lines.append("```")
-    lines.append("== BABY BUNDLE -- #freshpicks ==")
-    lines.append(f"Forward-Tested Baby Strategies | Live Picks")
-    lines.append(f"{active_strategies} active strategies | {len(open_trades)} open picks")
-    if total_closed > 0:
-        lines.append(f"Overall: {total_wins}W/{total_losses}L ({overall_wr:.1f}% WR) | P/L: {total_pnl:+.2f}%")
-    lines.append("-" * 60)
-
+    # ── No picks case ────────────────────────────────────────────────
     if not open_trades:
-        lines.append("No active picks right now. Strategies scanning...")
-        lines.append("```")
-        lines.append(f"*{timestamp}*")
-        lines.append(_disclaimer())
-        return "\n".join(lines)
+        msg = "```\n== BABY BUNDLE -- #freshpicks ==\n"
+        msg += f"Forward-Tested Baby Strategies | Live Picks\n"
+        msg += f"{active_strategies} active strategies | 0 open picks\n"
+        if total_closed > 0:
+            msg += f"Overall: {total_wins}W/{total_losses}L ({overall_wr:.1f}% WR) | P/L: {total_pnl:+.2f}%\n"
+        msg += "No active picks right now. Strategies scanning...\n```\n"
+        msg += f"*{timestamp}*\n"
+        msg += _disclaimer()
+        return [msg]
 
+    # ── Render each pick ─────────────────────────────────────────────
+    pick_blocks = []
     for trade in open_trades:
-        symbol = trade["symbol"]
-        direction = trade["direction"]
-        strat_name = trade["strategy_name"]
-        entry = trade["entry_price"]
-        tp = trade["take_profit"]
-        sl = trade["stop_loss"]
-        confidence = trade.get("confidence", 0)
-        reason = trade.get("reason", "")
+        pick_blocks.append(_render_pick(trade, live_prices, summaries,
+                                        tiered_sharpes, dir_stats))
 
-        current = live_prices.get(symbol, entry)
-        has_live = symbol in live_prices
-
-        summary = summaries.get(strat_name, {})
-        wins = summary.get("wins", 0)
-        losses = summary.get("losses", 0)
-        strat_wr = (wins / (wins + losses) * 100) if (wins + losses) > 0 else 0
-        bt_sharpe = tiered_sharpes.get(strat_name, summary.get("tier1_sharpe", 0))
-
-        sym_short = symbol.replace("USDT", "")
-        dir_label = "LONG" if direction in ("BUY", "LONG") else "SHORT"
-
-        if direction in ("BUY", "LONG"):
-            tp_pct = ((tp / entry) - 1) * 100
-            sl_pct = (1 - (sl / entry)) * 100
-        else:
-            tp_pct = (1 - (tp / entry)) * 100
-            sl_pct = ((sl / entry) - 1) * 100
-
-        reward = abs(tp - entry)
-        risk = abs(entry - sl)
-        rr = reward / risk if risk > 0 else 0
-
-        room = room_to_tp_pct(entry, tp, current, direction)
-        pnl = current_pnl_pct(entry, current, direction)
-
-        conf_display = f"{confidence * 100:.0f}%" if confidence <= 1 else f"{confidence:.0f}%"
-        record = f"({wins}W/{losses}L, {strat_wr:.0f}% WR)" if (wins + losses) > 0 else "(F)"
-
-        # Per-direction historical performance
-        strat_dirs = dir_stats.get(strat_name, {})
-        dir_parts = []
-        for dl in ("LONG", "SHORT"):
-            ds = strat_dirs.get(dl)
-            if ds and (ds["wins"] + ds["losses"] > 0):
-                dw, dloss = ds["wins"], ds["losses"]
-                dwr = dw / (dw + dloss) * 100
-                dir_parts.append(f"{dl}: {dw}W/{dloss}L {dwr:.0f}%")
-            elif ds and ds["open"] > 0:
-                dir_parts.append(f"{dl}: {ds['open']} open")
-        hist_line = " | ".join(dir_parts) if dir_parts else "No closed trades yet"
-
-        display_name = short_strategy_name(strat_name)
-        dir_icon = "\U0001f4c8" if dir_label == "LONG" else "\U0001f4c9"
-
-        lines.append(f"{dir_icon} {sym_short} {dir_label} -- {display_name} {record}")
-        lines.append(f"Entry: {fmt_price(entry, symbol)} -> TP: {fmt_price(tp, symbol)} (+{tp_pct:.1f}%)")
-
-        price_label = "Now" if has_live else "Last"
-        lines.append(f"{price_label}: {fmt_price(current, symbol)} | Room to TP: {progress_bar(room)}")
-        lines.append(f"SL: {fmt_price(sl, symbol)} (-{sl_pct:.1f}%) | R:R {rr:.1f} | P/L: {pnl:+.2f}%")
-        lines.append(f"  Hist: {hist_line}")
-        lines.append(f"  {reason[:50]} | Conf: {conf_display} | BT Sharpe: {bt_sharpe:.1f}")
-        lines.append("")
-
+    # ── Render closed trades block ───────────────────────────────────
+    closed_block = ""
     if closed_trades:
-        lines.append("-- Recently Closed --")
+        cl_lines = ["-- Recently Closed --"]
         for ct in closed_trades[:5]:
             sym = ct["symbol"].replace("USDT", "")
             pnl_val = ct.get("pnl_pct", 0)
             reason_label = ct.get("exit_reason", "")
             icon = "+" if pnl_val > 0 else "x"
-            lines.append(f"  [{icon}] {sym} {ct['direction'][:4]} {pnl_val:+.2f}% ({reason_label}) -- {short_strategy_name(ct['strategy_name'])}")
-        lines.append("")
+            cl_lines.append(f"  [{icon}] {sym} {ct['direction'][:4]} {pnl_val:+.2f}% ({reason_label}) -- {short_strategy_name(ct['strategy_name'])}")
+        closed_block = "\n".join(cl_lines)
 
-    lines.append(f"Showing all {len(open_trades)} picks | {timestamp}")
-    lines.append("Room to TP = % of profit target still available (accounts for delay)")
-    lines.append("```")
-    lines.append(_disclaimer())
+    # ── Build messages that fit within Discord's 2000 char limit ─────
+    LIMIT = 1900  # leave room for ``` wrapping and padding
+    messages = []
+    total_picks = len(pick_blocks)
 
-    return "\n".join(lines)
+    # Header for the first message
+    header_lines = [
+        "== BABY BUNDLE -- #freshpicks ==",
+        f"Forward-Tested Baby Strategies | Live Picks",
+        f"{active_strategies} active strategies | {total_picks} open picks",
+    ]
+    if total_closed > 0:
+        header_lines.append(f"Overall: {total_wins}W/{total_losses}L ({overall_wr:.1f}% WR) | P/L: {total_pnl:+.2f}%")
+    header_lines.append("-" * 50)
+    header = "\n".join(header_lines)
+
+    current_body = header
+    picks_in_msg = 0
+    msg_num = 1
+
+    for i, pick in enumerate(pick_blocks):
+        candidate = current_body + "\n\n" + pick if current_body else pick
+
+        if len("```\n" + candidate + "\n```") > LIMIT and picks_in_msg > 0:
+            # Flush current message
+            messages.append(f"```\n{current_body}\n```")
+            # Start new message with continuation header
+            msg_num += 1
+            cont_header = f"== #freshpicks (cont. {msg_num}) =="
+            current_body = cont_header + "\n\n" + pick
+            picks_in_msg = 1
+        else:
+            current_body = candidate
+            picks_in_msg += 1
+
+    # ── Append closed trades + footer to last message (or new msg) ──
+    footer_lines = []
+    if closed_block:
+        footer_lines.append(closed_block)
+    footer_lines.append(f"Showing all {total_picks} picks | {timestamp}")
+    footer_lines.append("Room to TP = % of profit target still available")
+    footer = "\n\n" + "\n".join(footer_lines)
+
+    if len("```\n" + current_body + footer + "\n```") <= LIMIT:
+        current_body += footer
+        messages.append(f"```\n{current_body}\n```")
+    else:
+        # Flush picks, put footer in new message
+        messages.append(f"```\n{current_body}\n```")
+        messages.append(f"```\n{chr(10).join(footer_lines)}\n```")
+
+    # ── Disclaimer always on the last message ────────────────────────
+    messages[-1] += "\n" + _disclaimer()
+
+    return messages
+
+
+def generate_plain_message() -> str:
+    """Legacy single-string output (joins all messages with separator)."""
+    return "\n\n".join(generate_plain_messages())
 
 
 def _disclaimer() -> str:
@@ -568,7 +630,7 @@ def _disclaimer() -> str:
 
 
 def send_discord(webhook_url: str = None, msg: str = None) -> bool:
-    """Send to Discord webhook, chunking if needed."""
+    """Send to Discord webhook. Uses pre-chunked messages that respect formatting."""
     if not requests:
         print("[ERROR] requests module not installed")
         return False
@@ -578,21 +640,11 @@ def send_discord(webhook_url: str = None, msg: str = None) -> bool:
         print("[ERROR] No webhook URL. Set DISCORD_WEBHOOK_FRESHPICKS or DISCORD_WEBHOOK_URL")
         return False
 
-    if not msg:
-        msg = generate_plain_message()
-
-    # Discord 2000 char limit — chunk on double newlines
-    chunks = []
-    while len(msg) > 1990:
-        split = msg.rfind("\n\n", 0, 1990)
-        if split == -1:
-            split = msg.rfind("\n", 0, 1990)
-        if split == -1:
-            split = 1990
-        chunks.append(msg[:split])
-        msg = msg[split:].lstrip("\n")
-    if msg.strip():
-        chunks.append(msg)
+    # Use properly-chunked messages (each already <=2000 chars with valid ``` blocks)
+    if msg:
+        chunks = [msg]  # legacy single-message path
+    else:
+        chunks = generate_plain_messages()
 
     success = True
     for i, chunk in enumerate(chunks):
@@ -607,6 +659,7 @@ def send_discord(webhook_url: str = None, msg: str = None) -> bool:
             print(f"  [FreshPicks] Send error: {e}")
             success = False
 
+    print(f"  [FreshPicks] Sent {len(chunks)} message(s)")
     return success
 
 
@@ -615,28 +668,11 @@ async def fc_fresh_command(ctx):
     """Discord command handler for !fc-fresh."""
     loading = await ctx.send(":mag: Loading freshpicks...")
 
-    msg = generate_plain_message()
+    messages = generate_plain_messages()
     await loading.delete()
 
-    # Send in chunks
-    if len(msg) <= 2000:
+    for msg in messages:
         await ctx.send(msg)
-    else:
-        parts = []
-        remaining = msg
-        while len(remaining) > 1990:
-            split = remaining.rfind("\n\n", 0, 1990)
-            if split == -1:
-                split = remaining.rfind("\n", 0, 1990)
-            if split == -1:
-                split = 1990
-            parts.append(remaining[:split])
-            remaining = remaining[split:].lstrip("\n")
-        if remaining.strip():
-            parts.append(remaining)
-
-        for part in parts:
-            await ctx.send(part)
 
 
 if __name__ == "__main__":
