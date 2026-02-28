@@ -116,8 +116,13 @@ class CryptoBundleMTFProfitPersistenceStrategy:
         short_bias = trend_dn_4h and slope_4h < 0 and trend_dn_1h and trend_dn_15m
 
         if coarse_mode:
-            # Coarse timeframe mode (4h/1d): favor continuation over pullback precision.
-            if direction_mode != "SHORT" and long_bias and rsi_now >= 50 and px >= float(ema_fast.iloc[-1]):
+            # Coarse timeframe mode (4h/1d): use slower reclaim triggers to avoid overtrading.
+            long_regime = trend_up_4h and trend_up_1h
+            short_regime = trend_dn_4h and trend_dn_1h
+            reclaim_up = len(close) >= 2 and float(close.iloc[-2]) <= float(ema_fast.iloc[-2]) and px > float(ema_fast.iloc[-1])
+            reclaim_dn = len(close) >= 2 and float(close.iloc[-2]) >= float(ema_fast.iloc[-2]) and px < float(ema_fast.iloc[-1])
+
+            if direction_mode != "SHORT" and long_regime and reclaim_up and rsi_now >= 45:
                 conf = min(0.95, 0.52 + min(0.2, (rsi_now - 50.0) / 100.0))
                 return [
                     self._mk(
@@ -132,7 +137,7 @@ class CryptoBundleMTFProfitPersistenceStrategy:
                     )
                 ]
 
-            if direction_mode != "LONG" and short_bias and rsi_now <= 50 and px <= float(ema_fast.iloc[-1]):
+            if direction_mode != "LONG" and short_regime and reclaim_dn and rsi_now <= 55:
                 conf = min(0.95, 0.52 + min(0.2, (50.0 - rsi_now) / 100.0))
                 return [
                     self._mk(
