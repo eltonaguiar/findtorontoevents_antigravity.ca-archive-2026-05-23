@@ -56,7 +56,7 @@ jobs:
         run: python ml_crypto_predictor/fetch_and_populate_db.py
 
       - name: Update real forward matches
-        run: python incubator/validation/update_forward_matches.py --bar-step 1 --max-hold-bars 2
+        run: python incubator/validation/update_forward_matches.py --bar-step 1 --max-hold-bars 12
 
       - name: Regenerate baby dashboard
         run: python incubator/backtest_team/generate_baby_strats_dashboard.py
