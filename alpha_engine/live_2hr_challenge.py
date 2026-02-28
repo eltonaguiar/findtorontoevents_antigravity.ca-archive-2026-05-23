@@ -77,12 +77,17 @@ def generate_picks(duration_hours=2):
     from crypto_strategies import CRYPTO_STRATEGIES
     from forex_strategies import FOREX_STRATEGIES
     from equity_strategies import EQUITY_STRATEGIES
+    from strategy_guard import filter_strategies, log_filtered_strategies
 
     all_strategies = {
         **CRYPTO_STRATEGIES,
         **FOREX_STRATEGIES,
         **EQUITY_STRATEGIES,
     }
+
+    # Filter out disabled strategies (emergency triage)
+    all_strategies, removed = filter_strategies(all_strategies)
+    log_filtered_strategies(removed)
 
     # De-duplicate (spike strategies are in crypto already)
     print(f"  Total strategies loaded: {len(all_strategies)}")

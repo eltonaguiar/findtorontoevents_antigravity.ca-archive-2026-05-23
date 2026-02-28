@@ -28,6 +28,7 @@ SYMBOLS = {
 }
 
 SUBREDDITS = [
+    # Major crypto trading subreddits
     "BitcoinMarkets",
     "CryptoMarkets", 
     "CryptoCurrency",
@@ -35,6 +36,33 @@ SUBREDDITS = [
     "binance",
     "CryptoTrading",
     "altcoin",
+    "SatoshiStreetBets",
+    "CryptoMoonShots",
+    "defi",
+    "NFTs",
+    "solana",
+    "cardano",
+    "ethereum",
+    "BTC",
+    "Ripple",
+    "Chainlink",
+    "Polkadot",
+    "Avalanche",
+    "Polygon",
+    # Investment and trading
+    "wallstreetbets",
+    "stocks",
+    "Daytrading",
+    "Forex",
+    "algotrading",
+    "options",
+    "investing",
+    "SecurityAnalysis",
+    # Regional crypto
+    "CryptoIndia",
+    "CryptoUK",
+    "CryptoAus",
+    "CryptoCanada",
 ]
 
 ENTRY_RE = re.compile(r'(?:entry|buy|sell|short|long)\s*[:@=]?\s*\$?([\d,]+\.?\d*)', re.I)

@@ -372,11 +372,11 @@ class ForwardTestCoordinator:
         
     def _calculate_allocation(self, score: float) -> float:
         """Calculate recommended allocation percentage based on score"""
-        if score >= 85: return 10.0
-        elif score >= 75: return 7.5
-        elif score >= 65: return 5.0
-        elif score >= 55: return 2.5
-        else: return 1.0
+        if score >= 90: return 5.0
+        elif score >= 80: return 3.0
+        elif score >= 70: return 2.0
+        elif score >= 60: return 1.0
+        else: return 0.5
 
 
 # CLI interface

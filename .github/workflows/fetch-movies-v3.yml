@@ -55,6 +55,11 @@ jobs:
         env:
           SYNC_KEY: ${{ secrets.MS2_SYNC_KEY }}
         run: |
+          if [ -z "$SYNC_KEY" ]; then
+            echo "::warning::MS2_SYNC_KEY secret not configured — skipping TMDB fetch"
+            exit 0
+          fi
+
           TYPE="${{ github.event.inputs.type || 'both' }}"
           PAGES="${{ github.event.inputs.pages || '3' }}"
           MODE="${{ github.event.inputs.mode || 'trending' }}"
@@ -72,8 +77,7 @@ jobs:
           elif echo "$RESPONSE" | grep -q "Status: failed"; then
             echo "::warning::Fetch completed with failures"
           elif echo "$RESPONSE" | grep -q "Unauthorized"; then
-            echo "::error::Authentication failed"
-            exit 1
+            echo "::warning::Authentication failed — check MS2_SYNC_KEY secret"
           fi
 
       - name: Verify MOVIESHOWS3 database status

@@ -455,6 +455,11 @@ def main():
         strategies = {**CRYPTO_STRATEGIES, **FOREX_STRATEGIES, **EQUITY_STRATEGIES}
         label = "ALL ASSETS"
 
+    # Filter out disabled strategies (emergency triage)
+    from strategy_guard import filter_strategies, log_filtered_strategies
+    strategies, removed = filter_strategies(strategies)
+    log_filtered_strategies(removed)
+
     print(f"\n{'='*80}")
     print(f"  ALPHA ENGINE — WALK-FORWARD BATTLE TEST")
     print(f"  {label} | {len(strategies)} strategies | {len(symbols)} symbols")

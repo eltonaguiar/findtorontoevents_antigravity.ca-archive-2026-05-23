@@ -26,6 +26,18 @@ AGENTS_ROOT = ROOT / "incubator" / "agents"
 SWEEP_ROOT = ROOT / "incubator" / "backtest_results"
 OUTPUT_MAIN = ROOT / "incubator" / "config" / "baby_strats_dashboard.json"
 OUTPUT_PUBLIC = ROOT / "battleground" / "data" / "baby_strats_dashboard.json"
+DISABLED_FILE = ROOT / "stabilization" / "disabled_strategies.json"
+
+
+def _load_disabled_strategies() -> set[str]:
+    """Load disabled strategy names from stabilization/disabled_strategies.json."""
+    if not DISABLED_FILE.exists():
+        return set()
+    try:
+        data = json.loads(DISABLED_FILE.read_text(encoding="utf-8"))
+        return set(data.get("disabled", []))
+    except Exception:
+        return set()
 
 
 def _safe_float(v: Any) -> Optional[float]:
@@ -318,18 +330,26 @@ def _build_strategy_entry(
 
 
 def _discover_strategy_files(sweep_keys: set[Tuple[str, str]]) -> List[Path]:
+    disabled = _load_disabled_strategies()
     out: List[Path] = []
+    skipped = 0
     for p in sorted(AGENTS_ROOT.rglob("*.py")):
         s = str(p).replace("\\", "/")
         if "/__pycache__/" in s:
             continue
         if p.name.startswith("test_"):
             continue
+        # Skip disabled strategies
+        if p.stem in disabled:
+            skipped += 1
+            continue
         meta_exists = Path(str(p) + ".meta.json").exists()
         in_sweep = (p.parent.name, p.stem) in sweep_keys
         if not (meta_exists or in_sweep):
             continue
         out.append(p)
+    if skipped:
+        print(f"[GUARD] Filtered {skipped} disabled strategies from dashboard")
     return out
 
 
@@ -392,6 +412,17 @@ def _build_calendar_summary(strategies: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
+def _load_existing_dashboard() -> Dict[str, Any]:
+    """Load existing dashboard to preserve bundle sections and other persistent data."""
+    for p in (OUTPUT_PUBLIC, OUTPUT_MAIN):
+        if p.exists():
+            try:
+                return json.loads(p.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+    return {}
+
+
 def generate_dashboard() -> Dict[str, Any]:
     sweep_map = _load_latest_sweep()
     directional_map = _load_latest_directional()
@@ -405,6 +436,9 @@ def generate_dashboard() -> Dict[str, Any]:
     real_verified = sum(1 for s in strategies if s.get("verification", {}).get("real_data_verified") is True)
     mixed_proxy = sum(1 for s in strategies if s.get("verification", {}).get("verification_level") == "mixed_real_plus_proxy")
 
+    # Count disabled strategies for transparency
+    disabled = _load_disabled_strategies()
+
     dashboard = {
         "updated_at": datetime.now(timezone.utc).isoformat(),
         "source": {
@@ -413,6 +447,7 @@ def generate_dashboard() -> Dict[str, Any]:
             "latest_directional_file": str(_latest_directional_file().relative_to(ROOT)) if _latest_directional_file() else None,
         },
         "total_strategies": len(strategies),
+        "disabled_count": len(disabled),
         "passed_backtest": sum(1 for s in strategies if s["status"] in {"backtest_passed", "paper_trading", "graduated", "live"}),
         "failed_backtest": sum(1 for s in strategies if s["status"] in {"backtest_failed", "insufficient_data", "backtest_error"}),
         "in_paper_trading": sum(1 for s in strategies if s["status"] == "paper_trading"),
@@ -446,6 +481,13 @@ def generate_dashboard() -> Dict[str, Any]:
             "by_agent": by_agent,
         },
     }
+
+    # Preserve bundle sections from existing dashboard (bundles are managed separately)
+    existing = _load_existing_dashboard()
+    for key in ("sections", "total_bundles", "last_updated", "tiered_backtest"):
+        if key in existing:
+            dashboard[key] = existing[key]
+
     return dashboard
 
 

@@ -35,17 +35,20 @@ TUNING_CONFIG = {
     "min_picks_for_eval": 5,
     # Strategy gets flagged if win rate below this after min_picks
     "warn_win_rate": 0.42,
-    # Strategy gets disabled if win rate below this after 8+ picks
-    # Lowered from 10 to 8: smart_money_fvg (0% WR, 8 picks) was hogging
-    # 3/20 slots and blocking winning strategies from opening (Feb 26 2026)
-    "disable_win_rate": 0.35,
+    # Strategy gets disabled if win rate below this after min_picks_for_wr_check
+    # Tightened Feb 28 2026: was 0.35 after 8 picks — now 0.40 after 5 picks
+    "disable_win_rate": 0.40,
+    # Minimum picks before win-rate based disable kicks in (was 8)
+    "min_picks_for_wr_check": 5,
     # Strategy gets disabled if Sharpe below this (tightened: was -0.5)
     # Per deep research: any negative Sharpe strategy is a portfolio drag
     "disable_sharpe": 0.0,
     # Strategy gets disabled if rolling 20-trade Sharpe below this
     "disable_rolling_sharpe": 0.8,
-    # Strategy gets disabled if max drawdown exceeds this
-    "disable_max_dd": -0.30,
+    # Strategy gets disabled if max drawdown exceeds this (was -0.30)
+    "disable_max_dd": -0.25,
+    # Maximum dollar loss per strategy before auto-kill ($500 cap)
+    "max_strategy_loss_dollar": -500,
     # Strategy gets BOOSTED if win rate above this + Sharpe > 1
     "boost_win_rate": 0.55,
     "boost_sharpe": 1.0,
@@ -58,18 +61,44 @@ TUNING_CONFIG = {
 # Strategies to HARD DISABLE immediately (confirmed net-negative by audit)
 # These drain capital and dilute edge — per Grok/KIMI/Comet deep research
 # Updated Feb 26 2026: added 6 more 0%-WR strategies (0% on ALL directions, non-ML)
+# Updated Feb 28 2026: added 7 more 0%-WR strategies from production readiness audit
 HARD_DISABLED_STRATEGIES = {
-    "double_top_bottom_detector",
-    "fourier_cycle_detector",        # ML but 0/6 — on probation, re-eval after retrain
-    "m2_liquidity_lag",
-    "price_touch_recurrence",        # 0/4 BUY + 0/1 SELL = 0/5
-    "smart_money_fvg",               # 0/8 BUY, -4.7% avg
-    "halloween_effect",              # 0/5 BUY, -9.4% avg (seasonal, irrelevant in fear)
-    "cross_sectional_momentum",      # 0/3 BUY, -10.2% avg
-    "exchange_netflow_reversal",     # 0/3 BUY, -7.8% avg
-    "momentum_mean_rev_blend",       # 0/3 BUY, -8.7% avg (contradictory logic)
-    "community_ict_fvg_selective",   # 1/8 BUY, -1.9% avg (ICT concepts unvalidated)
-    "monthly_seasonality",           # 1/8 BUY, -5.9% avg (calendar effects useless in crash)
+    # --- Original disabled (Feb 26 2026) ---
+    "double_top_bottom_detector",        # 1/4=25% WR, -$1134 (massive losses on SOL/ETH)
+    "fourier_cycle_detector",            # 0/6=0% WR, -$935, ML but total failure
+    "m2_liquidity_lag",                  # 2/9=22% WR, -$879, -4.9% avg
+    "price_touch_recurrence",            # 0/5=0% WR, -$874, 100% SL_HIT
+    "smart_money_fvg",                   # 0/9=0% WR, -$928, -5.2% avg
+    "halloween_effect",                  # 0/5=0% WR, -$943, -9.4% avg (seasonal, irrelevant)
+    "cross_sectional_momentum",          # 0/3=0% WR, -$612, -10.2% avg
+    "exchange_netflow_reversal",         # 0/3=0% WR, -$466, -7.8% avg
+    "momentum_mean_rev_blend",           # 0/3=0% WR, -$522, -8.7% avg (contradictory logic)
+    "community_ict_fvg_selective",       # 1/8=12.5% WR, -$304, -1.9% avg (ICT unvalidated)
+    "monthly_seasonality",               # 1/8=12.5% WR, -$942, -5.9% avg (calendar useless)
+    # --- Added Feb 28 2026: 0% WR strategies, 100% SL_HIT, clearly broken ---
+    "spike_volume_explosion",            # 0/2=0% WR, -$342, -8.5% avg, 100% SL_HIT
+    "community_bb_squeeze_breakout_crypto",  # 0/2=0% WR, -$472, -11.8% avg, 100% SL_HIT
+    "community_momentum_breakout_volume_crypto",  # 0/2=0% WR, -$272, -6.8% avg, 100% SL_HIT
+    "spike_squeeze_breakout",            # 0/2=0% WR, -$268, -6.7% avg, 100% SL_HIT
+    "sector_momentum_7d",                # 0/2=0% WR, -$329, -8.2% avg, 100% SL_HIT
+    "break_of_structure",                # 0/2=0% WR, -$273, -6.8% avg, 100% SL_HIT
+    "altcoin_season_rotation",           # 0/4=0% WR, -$654, -8.2% avg, 100% SL_HIT
+    "btc_dominance_reversal",            # 0/2=0% WR, -$389, -9.7% avg, 100% SL_HIT
+    "price_level_magnetism",             # 89% WR but NEGATIVE PnL (-$66), fake wins (tiny TP, huge SL)
+    # --- Phase 1 cull: no statistical proof (p>0.05 or insufficient trades) ---
+    "bb_squeeze_expansion",              # No statistical proof (p>0.05 or insufficient trades)
+    "btc_dominance_rotation",            # No statistical proof
+    "dynamic_momentum_scaling",          # No statistical proof
+    "ema_rsi_momentum",                  # No statistical proof
+    "halving_cycle_position",            # No statistical proof
+    "rsi_divergence",                    # No statistical proof
+    "triple_ema_trend",                  # No statistical proof
+    "zscore_reversion",                  # No statistical proof
+    # --- User linter additions (Feb 28 2026) ---
+    "coingecko_trending_volume",         # 0/1=0% WR, -$258
+    "multi_touch_level_strength",        # 0/1=0% WR, -$118
+    "support_resistance_bounce",         # 0/1=0% WR, -$48
+    "spike_macd_divergence",             # 100% WR on 3 trades but only +$61 — insufficient edge
 }
 
 # Strategies restricted to specific directions (great one way, terrible the other)
@@ -81,20 +110,41 @@ DIRECTION_RESTRICTED_STRATEGIES = {
     "volume_profile_value_area": "SELL",   # SELL 3/3=100% +12.8% vs BUY 1/2=50%
     # BUY-only: strong LONG record
     "fear_greed_extreme_dca": "BUY",       # BUY 3/3=100% +6.0% (contrarian by nature)
-    "spike_macd_divergence": "BUY",        # BUY 2/2=100% +1.4% (divergence = reversal)
+    # spike_macd_divergence: moved to HARD_DISABLED (insufficient edge, +$61 on 3 trades)
     "hurst_regime_adaptive": "BUY",        # BUY 3/4=75% +3.7% (also good SHORT but keep focus)
 }
 
-# Proven strategies that get 4x weight boost (Feb 26 2026 deep research)
-PROVEN_STRATEGY_BOOST = {
-    "autocorrelation_exploiter": 4.0,   # 83% WR, +12.2% avg, Sharpe high
-    "hurst_regime_adaptive": 4.0,       # 83% WR, +8.0% avg
-    "multi_sigma_reversal": 3.0,        # 100% WR, +10.9% avg (small sample)
-    "fear_greed_extreme_dca": 3.0,      # 100% WR, +6.0% avg (small sample)
-    "volume_profile_value_area": 3.0,   # 80% WR, +8.9% avg
-    "spike_macd_divergence": 2.0,       # 100% WR, +1.0% avg (good WR, small edge)
-    "price_level_magnetism": 2.0,       # 80% WR (PnL slightly negative but wins a lot)
+# ---------------------------------------------------------------------------
+# TIER 1: Rigorously Proven (survivor_backtest.py — 24 symbols, 5yr, 8 checks)
+# Passed p<0.05 binomial, multi-asset, regime-robust, OOS profitable
+# Updated Feb 28 2026 after full rigorous backtest
+# ---------------------------------------------------------------------------
+TIER1_PROVEN = {
+    # Connors RSI-2: 895 trades, 68.4% WR, Sharpe 1.17, PF 1.53, p=0.000000, 21/24
+    "connors_rsi2_crypto": 5.0,
+    # VWAP Mean Reversion: 732 trades, 64.3% WR, Sharpe 0.53, PF 1.37, p=0.000000, 20/24
+    "vwap_sd_mean_reversion": 5.0,
+    # MACD Divergence: 515 trades, 67.8% WR, Sharpe 0.57, PF 1.42, p=0.000000, 16/24
+    "rsi_macd_confluence": 4.0,
+    # Bollinger Mean Reversion: 361 trades, 60.7% WR, Sharpe 0.72, PF 1.53, p=0.00003, 17/24
+    # NOTE: No standalone scanner strategy yet — boost applies via confluence_engine
+    "bollinger_mean_reversion": 4.0,
+    # RSI Extreme Reversal: 118 trades, 58.5% WR, Sharpe 0.70, PF 1.68, p=0.040, 15/22
+    # Production name: community_rsi_extreme_reversal_crypto (community_strategies.py)
+    "community_rsi_extreme_reversal_crypto": 3.0,
 }
+
+# TIER 2: Forward-test winners (small sample but profitable in live)
+TIER2_FORWARD = {
+    "autocorrelation_exploiter": 4.0,   # 83% WR, +$1,459, 6 trades (p=0.051)
+    "hurst_regime_adaptive": 4.0,       # 71% WR, +$854, 7 trades
+    "volume_profile_value_area": 3.0,   # 80% WR, +$887, 5 trades
+    "multi_sigma_reversal": 3.0,        # 100% WR, +$656, 3 trades
+    "fear_greed_extreme_dca": 3.0,      # 100% WR, +$360, 3 trades
+}
+
+# Combined: TIER1 overwrites TIER2 where overlapping (higher priority)
+PROVEN_STRATEGY_BOOST = {**TIER2_FORWARD, **TIER1_PROVEN}
 
 # Persistent state file
 TUNER_STATE_PATH = DATA_DIR / "tuner_state.json"
@@ -188,12 +238,22 @@ def evaluate_strategies(db: SQLiteStore, state: dict) -> dict:
         rolling_sharpe = stats.get("rolling_sharpe", sharpe)
         max_dd = stats.get("max_drawdown", 0)
 
+        # $500 loss cap: kill any strategy that has lost > $500 (Feb 28 2026)
+        total_pnl_dollar = stats.get("total_pnl_dollar", 0)
+        if total_pnl_dollar < cfg["max_strategy_loss_dollar"] and closed >= 3:
+            actions[strategy_name] = {
+                "action": "DISABLE",
+                "reason": f"Loss cap exceeded: ${total_pnl_dollar:.2f} < ${cfg['max_strategy_loss_dollar']} after {closed} trades",
+                "stats": stats,
+            }
+            continue
+
         # ML strategies get more patience — they can improve with data (Feb 26 2026)
         ml_keywords = ["ml_", "neural", "deep", "adaptive", "hurst", "fourier",
                         "autocorrelation", "variance_ratio", "regime", "classifier"]
         is_ml = any(kw in strategy_name.lower() for kw in ml_keywords)
-        # ML strategies need 12+ picks (vs 8) and lower disable threshold (25% vs 35%)
-        disable_picks_threshold = 12 if is_ml else 8
+        # ML strategies need 12+ picks (vs min_picks_for_wr_check) and lower disable threshold
+        disable_picks_threshold = 12 if is_ml else cfg.get("min_picks_for_wr_check", 5)
         disable_wr_threshold = 0.25 if is_ml else cfg["disable_win_rate"]
 
         # Direction-aware evaluation: check if strategy has a strong direction
@@ -259,6 +319,15 @@ def evaluate_strategies(db: SQLiteStore, state: dict) -> dict:
                 "reason": f"Max drawdown {max_dd*100:.1f}% exceeds {cfg['disable_max_dd']*100}% limit",
                 "stats": stats,
             }
+        # P-value gate: strategies with enough data but no statistical edge
+        elif closed >= 20 and stats.get("p_value", 1.0) > 0.10:
+            p_val = stats.get("p_value", 1.0)
+            actions[strategy_name] = {
+                "action": "PROBATION",
+                "reason": f"No statistical edge: p={p_val:.3f} > 0.10 after {closed} trades",
+                "stats": stats,
+            }
+            continue
         # Check for PROBATION conditions (warning zone)
         elif win_rate < cfg["warn_win_rate"]:
             actions[strategy_name] = {
@@ -455,11 +524,26 @@ def generate_report(actions: dict, state: dict, db: SQLiteStore) -> str:
 # ---------------------------------------------------------------------------
 
 def get_disabled_strategies() -> set[str]:
-    """Get set of currently disabled strategy names (for scanner to skip)."""
+    """Get set of currently disabled strategy names (for scanner to skip).
+
+    Merges three sources:
+      1. HARD_DISABLED_STRATEGIES (hardcoded above)
+      2. tuner_state.json (auto-tuner runtime disables)
+      3. stabilization/disabled_strategies.json (manual cull list)
+    """
     state = load_tuner_state()
     disabled = set(state.get("disabled_strategies", {}).keys())
     # Always include hard-disabled strategies
     disabled.update(HARD_DISABLED_STRATEGIES)
+    # Also merge stabilization/disabled_strategies.json (strategy_guard list)
+    stab_path = Path(__file__).resolve().parent.parent / "stabilization" / "disabled_strategies.json"
+    if stab_path.exists():
+        try:
+            with open(stab_path) as f:
+                stab = json.load(f)
+            disabled.update(stab.get("disabled", []))
+        except Exception:
+            pass
     return disabled
 
 
@@ -488,9 +572,108 @@ def get_boost_factors() -> dict[str, float]:
     state = load_tuner_state()
     boosts = {s: info.get("boost_factor", 1.0)
               for s, info in state.get("boosted_strategies", {}).items()}
-    # Apply proven strategy boosts (override dynamic if both exist)
-    boosts.update(PROVEN_STRATEGY_BOOST)
+    # Apply proven strategy boosts ONLY if statistically significant
+    # Load strategy performance to check p-values
+    try:
+        import json as _json
+        perf_path = DATA_DIR / "strategy_performance.json"
+        if perf_path.exists():
+            with open(perf_path) as _f:
+                _perf = _json.load(_f)
+            for strat, boost_factor in PROVEN_STRATEGY_BOOST.items():
+                strat_data = _perf.get(strat, {})
+                p_val = strat_data.get("p_value", 1.0)
+                if p_val < 0.05:
+                    boosts[strat] = boost_factor
+                else:
+                    # No boost without statistical significance
+                    boosts.setdefault(strat, 1.0)
+        else:
+            # No performance data yet — apply boosts as-is (cold start)
+            boosts.update(PROVEN_STRATEGY_BOOST)
+    except Exception:
+        boosts.update(PROVEN_STRATEGY_BOOST)
     return boosts
+
+
+# ---------------------------------------------------------------------------
+# Circuit Breakers — system-wide emergency stops (Feb 28 2026)
+# ---------------------------------------------------------------------------
+
+CIRCUIT_BREAKERS = {
+    "consecutive_losing_weeks": 3,       # 3 losing weeks in a row → pause all
+    "max_system_drawdown_pct": -25.0,    # System-wide DD > 25% → pause all
+    "min_system_win_rate": 0.40,         # Overall WR < 40% over last 50 trades → pause all
+    "max_single_strategy_loss": -500,    # Any strategy loses > $500 → disable that strategy
+}
+
+
+def check_circuit_breakers(performance_data: dict, closed_picks: list) -> dict:
+    """Check system-wide circuit breakers. Returns action dict.
+
+    Args:
+        performance_data: Dict from strategy_performance.json
+        closed_picks: List of closed pick dicts
+
+    Returns:
+        {"halt_system": bool, "reasons": [...], "disable_strategies": [...]}
+    """
+    result = {"halt_system": False, "reasons": [], "disable_strategies": []}
+
+    # Check overall WR on last 50 trades
+    recent = closed_picks[-50:] if len(closed_picks) >= 50 else closed_picks
+    if len(recent) >= 20:
+        recent_wins = sum(1 for p in recent if p.get("pnl_pct", 0) > 0)
+        recent_wr = recent_wins / len(recent)
+        if recent_wr < CIRCUIT_BREAKERS["min_system_win_rate"]:
+            result["halt_system"] = True
+            result["reasons"].append(
+                f"System WR {recent_wr:.1%} < {CIRCUIT_BREAKERS['min_system_win_rate']:.0%} "
+                f"over last {len(recent)} trades"
+            )
+
+    # Check system-wide drawdown from closed picks
+    if closed_picks:
+        pnls = [p.get("pnl_pct", 0) for p in closed_picks]
+        equity = 0.0
+        peak = 0.0
+        max_dd = 0.0
+        for pnl in pnls:
+            equity += pnl
+            if equity > peak:
+                peak = equity
+            dd = equity - peak
+            if dd < max_dd:
+                max_dd = dd
+        dd_pct = max_dd * 100
+        if dd_pct < CIRCUIT_BREAKERS["max_system_drawdown_pct"]:
+            result["halt_system"] = True
+            result["reasons"].append(
+                f"System drawdown {dd_pct:.1f}% exceeds "
+                f"{CIRCUIT_BREAKERS['max_system_drawdown_pct']}% limit"
+            )
+
+    # Check per-strategy loss cap
+    for strat_name, stats in performance_data.items():
+        pnl = stats.get("total_pnl_dollar", 0)
+        if pnl < CIRCUIT_BREAKERS["max_single_strategy_loss"] and stats.get("closed_picks", 0) >= 3:
+            result["disable_strategies"].append(strat_name)
+            result["reasons"].append(
+                f"{strat_name}: ${pnl:.2f} < ${CIRCUIT_BREAKERS['max_single_strategy_loss']}"
+            )
+
+    # Check consecutive losing weeks from tuner state
+    state = load_tuner_state()
+    weekly_pnl = state.get("weekly_pnl_history", [])
+    if len(weekly_pnl) >= CIRCUIT_BREAKERS["consecutive_losing_weeks"]:
+        recent_weeks = weekly_pnl[-CIRCUIT_BREAKERS["consecutive_losing_weeks"]:]
+        if all(w.get("pnl", 0) < 0 for w in recent_weeks):
+            result["halt_system"] = True
+            result["reasons"].append(
+                f"{CIRCUIT_BREAKERS['consecutive_losing_weeks']} consecutive losing weeks"
+            )
+
+    return result
 
 
 # ---------------------------------------------------------------------------

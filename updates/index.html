@@ -615,6 +615,160 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 28, 2026 — Baby Bundle Investment Analysis + Battleground UX Fix -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="bundles,battleground,investment,forward-testing,ux" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Feb 28, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Analysis</span>
+            Baby Bundle Investment Impact + Battleground Sort Fix
+          </div>
+          <div class="update-body">
+            <h4>Investment Analysis: 6 Bundles with &gt;60% Win Rate</h4>
+            <p>Simulated <code>$200</code> investment in each of the 6 winning baby bundles (>60% WR). Results based on real forward-tested trades:</p>
+            <table style="width:100%;border-collapse:collapse;font-size:.85rem;margin:10px 0">
+              <thead>
+                <tr style="border-bottom:2px solid #333;color:#9aa0d1">
+                  <th style="text-align:left;padding:6px">Bundle</th>
+                  <th style="text-align:center;padding:6px">WR</th>
+                  <th style="text-align:center;padding:6px">Trades</th>
+                  <th style="text-align:right;padding:6px">$200 &rarr;</th>
+                  <th style="text-align:right;padding:6px">Return</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Forward Winners (Auto)</td><td style="text-align:center">76.8%</td><td style="text-align:center">69</td><td style="text-align:right;color:#22c55e">$380.88</td><td style="text-align:right;color:#22c55e">+90.4%</td></tr>
+                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Mean Reversion Elite</td><td style="text-align:center">78.8%</td><td style="text-align:center">52</td><td style="text-align:right;color:#22c55e">$349.24</td><td style="text-align:right;color:#22c55e">+74.6%</td></tr>
+                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Cross-Agent Best Picks</td><td style="text-align:center">90.3%</td><td style="text-align:center">31</td><td style="text-align:right;color:#22c55e">$298.38</td><td style="text-align:right;color:#22c55e">+49.2%</td></tr>
+                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Survivor Validated</td><td style="text-align:center">65.2%</td><td style="text-align:center">23</td><td style="text-align:right;color:#22c55e">$221.92</td><td style="text-align:right;color:#22c55e">+11.0%</td></tr>
+                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Volatility Breakout</td><td style="text-align:center">70.6%</td><td style="text-align:center">17</td><td style="text-align:right;color:#22c55e">$218.12</td><td style="text-align:right;color:#22c55e">+9.1%</td></tr>
+                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Micro Noise Filter</td><td style="text-align:center">66.7%</td><td style="text-align:center">3</td><td style="text-align:right;color:#ef4444">$197.63</td><td style="text-align:right;color:#ef4444">-1.2%</td></tr>
+                <tr style="border-top:2px solid #444;font-weight:bold"><td style="padding:6px" colspan="2">TOTAL (6 bundles)</td><td style="text-align:center">195</td><td style="text-align:right;color:#22c55e">$1,666.16</td><td style="text-align:right;color:#22c55e">+38.8%</td></tr>
+              </tbody>
+            </table>
+            <p><strong>$1,200 invested &rarr; $1,666.16</strong> across all forward trades. Top performer: Forward Winners (Auto) nearly doubled the investment.</p>
+
+            <h4>Battleground UX Improvements</h4>
+            <ul>
+              <li><strong>Sort Fix:</strong> Bundles with &ge;50% WR now always display above &lt;50% WR bundles. Within each tier, sorted by composite score.</li>
+              <li><strong>Hide Low WR:</strong> Bundles with &lt;50% win rate are hidden by default. Toggle button in header to show/hide.</li>
+            </ul>
+
+            <h4>Workflow Reliability: Push Retry Loops</h4>
+            <p>Fixed push race conditions across 6 workflows that were failing when multiple CI jobs pushed to <code>main</code> simultaneously. Added 3-attempt retry loops with <code>git pull --rebase</code> between attempts.</p>
+            <ul>
+              <li>Forward Test, Live Picks Tracker, Pine Script Generator, System F, KIMI Goldmine, MOVIESHOWS3</li>
+            </ul>
+          </div>
+        </div>
+
+    <!-- Feb 28, 2026 — System Audit Response: Honesty & Validation Overhaul -->
+        <div class="update-entry" style="--dot-color: #ef4444;"
+          data-tags="audit,validation,mercury,goldmine,strategies,bundles,deployment" data-category="system" data-types="feature,improvement">
+          <div class="update-date">Feb 28, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Critical</span>
+            System Audit Response: Honesty &amp; Validation Overhaul
+          </div>
+          <div class="update-body">
+            <h4>Full System Audit Findings</h4>
+            <p>Conducted a comprehensive audit of ALL trading systems. Findings: Alpha Engine at <strong>34.6% WR</strong> (-$7.5K), Mercury collapsed from 100% (v1.0) to 27% (v1.3), Battleground 0/171 profitable, most other systems have zero closed trades.</p>
+
+            <h4>5-Point Remediation Executed</h4>
+            <table>
+              <tr><th>#</th><th>Action</th><th>Result</th></tr>
+              <tr><td>1</td><td><strong>Fix misleading website stats</strong></td><td>Mercury WR corrected from &quot;94%&quot; to &quot;27%&quot;, Claws of Doom &quot;100%&quot; to &quot;Insufficient Data (2 trades)&quot;</td></tr>
+              <tr><td>2</td><td><strong>Strategy registry with tested flag</strong></td><td>New <code>strategy_registry.json</code>: 583 strategies tracked, 162 tested, 56 bundle-eligible, 421 untested</td></tr>
+              <tr><td>3</td><td><strong>Mass-disable losing strategies</strong></td><td>52 strategies now disabled (32 existing + 20 new auto-disabled via negative Sharpe/0% WR)</td></tr>
+              <tr><td>4</td><td><strong>Goldmine closed-trade tracking</strong></td><td>New <code>track_closed_trades.py</code> — snapshot diffing, TP/SL detection, performance aggregation. Runs 3x daily via CI.</td></tr>
+              <tr><td>5</td><td><strong>Deployment validation gate</strong></td><td>New <code>validate_before_deploy.py</code> — blocks deploys with untested bundle strategies. CI-integrated.</td></tr>
+            </table>
+
+            <h4>New Strategy Testing Pipeline</h4>
+            <p><code>scan_and_test_strategies.py</code> discovers new strategies across all directories, cross-references backtest results, and auto-promotes bundle-eligible strategies. Criteria: Sharpe ≥1.0, WR ≥50%, 30+ trades, PF &gt;1.2, p &lt;0.05.</p>
+
+            <h4>Top Newly Discovered Bundle-Eligible Strategies</h4>
+            <table>
+              <tr><th>Strategy</th><th>WR</th><th>Sharpe</th><th>Trades</th></tr>
+              <tr><td><code>crypto_soc_vol_expansion_index_a05</code></td><td>68%</td><td>5.80</td><td>47</td></tr>
+              <tr><td><code>crypto_soc_vol_expansion_index_a03</code></td><td>62%</td><td>4.26</td><td>45</td></tr>
+              <tr><td><code>crypto_soc_regime_filters_a03</code></td><td>66%</td><td>4.08</td><td>73</td></tr>
+              <tr><td><code>crypto_soc_regime_filters_a05</code></td><td>64%</td><td>3.91</td><td>80</td></tr>
+              <tr><td><code>crypto_soc_dynamic_risk_heat_a09</code></td><td>59%</td><td>3.80</td><td>46</td></tr>
+            </table>
+
+            <h4>Bundle Updated</h4>
+            <p>Crypto Hybrid Ensemble bundle cleaned: removed untested <code>williams_pr_trend_mr</code> and <code>orb_breakout</code>, replaced with TIER_1_PROVEN strategies (Connors RSI-2, Connors R3, Keltner, Bollinger). All 4 pass 8/8 anti-overfit checks.</p>
+          </div>
+        </div>
+
+    <!-- Feb 28, 2026 — Production Readiness + Advanced Strategy Upgrades -->
+        <div class="update-entry" style="--dot-color: #f59e0b;"
+          data-tags="alpha-engine,ml,regime,production,meta-labeling,hurst,lightgbm,circuit-breaker" data-category="alpha-engine" data-types="feature,improvement">
+          <div class="update-date">Feb 28, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Production Readiness Overhaul + LightGBM Meta-Labeling + Hurst Regime Detection
+          </div>
+          <div class="update-body">
+            <h4>Cross-Examination Response: System Rated 2.5/10 — Now Addressed</h4>
+            <p>Independent cross-examination panel rated our trading system <strong>2.5/10</strong> (NOT READY). Forward test reality: <strong>36% WR on 147 trades, -$5,979 P/L</strong>. We accepted the verdict and executed an 8-task remediation plan.</p>
+
+            <h4>Phase 1: Immediate Triage (8 Tasks Completed)</h4>
+            <table>
+              <tr><th>Task</th><th>Change</th><th>Impact</th></tr>
+              <tr><td><strong>Task 1: Disable Losers</strong></td><td>18 strategies hard-disabled (was 11)</td><td>Stops ~$900/month in losses</td></tr>
+              <tr><td><strong>Task 2: P-Value Gate</strong></td><td>Binomial p-value test added to <code>forward_validator.py</code></td><td>Strategies with p &gt; 0.10 after 20 trades enter PROBATION</td></tr>
+              <tr><td><strong>Task 3: Regime Detector</strong></td><td>New <code>regime_detector.py</code> — 6 regimes (TRENDING_UP/DOWN, MEAN_REVERTING, HIGH/LOW_VOL, CRISIS)</td><td>Strategy-regime compatibility matrix</td></tr>
+              <tr><td><strong>Task 4: Tighten Auto-Tuner</strong></td><td>WR threshold 35%→40%, DD limit -30%→-25%, $500 loss cap per strategy</td><td>Faster elimination of losers</td></tr>
+              <tr><td><strong>Task 5: Graduation Criteria</strong></td><td>50 trades (was 20), 45 days (was 30), 50% WR (was 45%), Sharpe 1.0 (was 0.8)</td><td>Higher bar for promotion</td></tr>
+              <tr><td><strong>Task 6: Track Record</strong></td><td>New <code>track_record.py</code> — honest PROVEN/PROMISING/LOSING labels with p-values</td><td>Transparency for all strategies</td></tr>
+              <tr><td><strong>Task 7: Circuit Breakers</strong></td><td>System halts at: WR &lt; 40% (50 trades), DD &gt; 25%, 3 consecutive losing weeks</td><td>Emergency stop protection</td></tr>
+              <tr><td><strong>Weekly P/L</strong></td><td><code>update_weekly_pnl_history()</code> aggregates closed picks by ISO week</td><td>Feeds circuit breaker consecutive-week check</td></tr>
+            </table>
+
+            <h4>Advanced Strategy Upgrades (Quant Feedback Integration)</h4>
+            <p>Received feedback proposing 5 advanced strategies + 6 individual strategies + 5 bundles from quant researchers. Audited for overlap against 749+ existing strategy files. Implemented the two highest-impact upgrades:</p>
+
+            <h4>LightGBM Meta-Labeling (Strategy #2 — Biggest Bang-for-Buck)</h4>
+            <p>Upgraded <code>ml_ranker.py</code> from RandomForest to <strong>LightGBM</strong> as primary model (RF fallback for environments without LightGBM). This is the Lopez-de-Prado triple-barrier meta-labeling approach.</p>
+            <table>
+              <tr><th>Feature</th><th>Before</th><th>After</th></tr>
+              <tr><td>Model</td><td>RandomForest (18 features)</td><td>LightGBM (25 features) + RF fallback</td></tr>
+              <tr><td>Probability Gate</td><td>None (all signals pass)</td><td><strong>P(win) &lt; 0.65 suppressed</strong></td></tr>
+              <tr><td>New Features</td><td>—</td><td>spread_pct, wick_ratio, consecutive_losses, strategy_pnl_last10, fear_greed, funding_rate, vwap_distance</td></tr>
+              <tr><td>Triple-Barrier Labels</td><td>Implicit</td><td>Explicit: WON=1, LOST=0, TIME_EXPIRY=PnL sign</td></tr>
+            </table>
+            <p>Expected impact: Filters out the garbage signals that are tanking our 36% WR. Only signals with &gt;65% predicted probability get published.</p>
+
+            <h4>Hurst Exponent Regime Detection (Strategy #1 — Chameleon)</h4>
+            <p>Added <strong>Hurst exponent</strong> via Rescaled Range (R/S) analysis to <code>regime_detector.py</code>. Pure Python, zero external dependencies.</p>
+            <table>
+              <tr><th>Hurst Value</th><th>Market Behavior</th><th>Strategy Favor</th></tr>
+              <tr><td>H &lt; 0.35</td><td>Mean-reverting</td><td>Multi-sigma, volume profile, autocorrelation</td></tr>
+              <tr><td>0.4 &le; H &le; 0.6</td><td>Random walk</td><td>No directional edge — reduce exposure</td></tr>
+              <tr><td>H &gt; 0.65</td><td>Trending/persistent</td><td>Momentum, breakout, trend-following</td></tr>
+            </table>
+            <p>Confidence boost of +0.15 when Hurst confirms the regime classification. This prevents static strategies from getting wrecked by regime changes.</p>
+
+            <h4>Overlap Analysis: What Was Already Built</h4>
+            <table>
+              <tr><th>Proposed Strategy</th><th>Overlap</th><th>Action Taken</th></tr>
+              <tr><td>Regime-Switching Ensemble</td><td>75%</td><td>Added Hurst exponent to complete it</td></tr>
+              <tr><td>Triple-Barrier Meta-Labeling</td><td>70%</td><td>Upgraded RF→LightGBM + probability gate</td></tr>
+              <tr><td>Kalman Stat Arb</td><td>65%</td><td>2 baby strategies exist — pending promotion</td></tr>
+              <tr><td>Hierarchical Multi-TF + Macro</td><td>60%</td><td>VIX overlay (72% WR) + DD controller already live</td></tr>
+              <tr><td>PPO RL Agent</td><td>15%</td><td>Deferred — needs PyTorch, months of training data</td></tr>
+            </table>
+
+            <h4>Go/No-Go Gates</h4>
+            <p><strong>Gate 1 (Month 3):</strong> 500+ trades, all strategies 30+ trades, WR &gt; 48%<br>
+            <strong>Gate 2 (Month 6):</strong> 1000+ trades, WR &gt; 52%, Sharpe &gt; 1.0, PF &gt; 1.3<br>
+            <strong>Gate 3 (Month 9):</strong> Live profitable 3 months, WR &gt; 55%, DD &lt; 20%<br>
+            <strong>Gate 4 (Month 12):</strong> 6+ months live profitability → launch signal service</p>
+          </div>
+        </div>
+
     <!-- Feb 27, 2026 — Round 10: Silent Workflow Failures Fixed + Social Tracker Revived -->
         <div class="update-entry" style="--dot-color: #ef4444;"
           data-tags="workflows,social-tracker,scrapling,permissions,ci-cd" data-category="infrastructure" data-types="fix,improvement">
@@ -2481,9 +2635,9 @@
         <h4>📈 Dashboard Monitoring</h4>
         <p>Track progress in real-time:</p>
         <ul>
-          <li><strong>Health-Check Dashboard:</strong> <a href="/health-check-dashboard.html">/health-check-dashboard.html</a> — Consolidated system health, status, and ML learning metrics</li>
+          <li><strong>Health-Check Dashboard:</strong> <a href="/updates/health-check-dashboard.html">/updates/health-check-dashboard.html</a> — Consolidated system health, status, and ML learning metrics</li>
           <li><strong>Unified Dashboard:</strong> <a href="/unified-dashboard.html">/unified-dashboard.html</a> — Shows forward metrics (Sharpe, WR, PF) updated hourly</li>
-          <li><strong>Live Picks Tracker:</strong> <a href="/ml-live-picks.html">/ml-live-picks.html</a> — Entry/TP/SL timestamps and current status</li>
+          <li><strong>Live Picks Tracker:</strong> <a href="/updates/ml-live-picks.html">/updates/ml-live-picks.html</a> — Entry/TP/SL timestamps and current status</li>
           <li><strong>ML Model Sanity Check:</strong> Expandable panel on dashboard with detailed health metrics</li>
           <li><strong>Discord Reports:</strong> Hourly automated messages with model health and forward performance</li>
         </ul>
@@ -2499,7 +2653,7 @@
 
         <div class="entry-links">
           <a href="/unified-dashboard.html" class="link-live">📊 Live Dashboard</a>
-          <a href="/ml-live-picks.html">🎯 Picks Tracker</a>
+          <a href="/updates/ml-live-picks.html">🎯 Picks Tracker</a>
           <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/research/subagents" class="link-commit">Research Subagents</a>
           <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/commit/main" class="link-commit">Latest Commits</a>
         </div>
@@ -2528,7 +2682,7 @@
         </ul>
 
         <h4>Next Picks</h4>
-        <p>Hourly at :10 past. <a href="/ml-live-picks.html">Live Picks Tracker</a> shows entry/TP/SL.</p>
+        <p>Hourly at :10 past. <a href="/updates/ml-live-picks.html">Live Picks Tracker</a> shows entry/TP/SL.</p>
 
         <h4>Trust Timeline</h4>
         <p>Phased: 1) Bug fix validation (2-3 weeks), 2) Consistency proof (4-6 weeks), 3) Regime survival (2-4 weeks),
@@ -2558,7 +2712,7 @@
         </ul>
 
         <h4>Next Picks</h4>
-        <p>Hourly at :10 past. <a href="/ml-live-picks.html">Live Picks Tracker</a> shows entry/TP/SL.</p>
+        <p>Hourly at :10 past. <a href="/updates/ml-live-picks.html">Live Picks Tracker</a> shows entry/TP/SL.</p>
 
         <h4>Trust Timeline</h4>
         <p>Phased: 1) Bug fix validation (2-3 weeks), 2) Consistency proof (4-6 weeks), 3) Regime survival (2-4 weeks),
@@ -2566,7 +2720,7 @@
 
         <div class="entry-links">
           <a href="/unified-dashboard.html" class="link-live">📊 Live Dashboard &rarr;</a>
-          <a href="/ml-live-picks.html">🎯 Live Picks Tracker</a>
+          <a href="/updates/ml-live-picks.html">🎯 Live Picks Tracker</a>
         </div>
       </div>
       <!-- New update entry (dashboard launch) -->
@@ -2592,7 +2746,7 @@
           </ul>
 
           <h4>Next Picks</h4>
-          <p>Hourly at :10 past. <a href="/ml-live-picks.html">Live Picks Tracker</a> shows entry/TP/SL.</p>
+          <p>Hourly at :10 past. <a href="/updates/ml-live-picks.html">Live Picks Tracker</a> shows entry/TP/SL.</p>
 
           <h4>Trust Timeline</h4>
           <p>Phased: 1) Bug fix validation (2-3 weeks), 2) Consistency proof (4-6 weeks), 3) Regime survival (2-4
@@ -2601,7 +2755,7 @@
 
           <div class="entry-links">
             <a href="/unified-dashboard.html" class="link-live">📊 Live Dashboard &rarr;</a>
-            <a href="/ml-live-picks.html">🎯 Live Picks Tracker</a>
+            <a href="/updates/ml-live-picks.html">🎯 Live Picks Tracker</a>
           </div>
         </div>
 
@@ -15682,11 +15836,11 @@
             </ol>
 
             <div class="entry-links">
-              <a href="/KIMI_FEB172026/extended_validation.py" class="link-commit" target="_blank">📄 Extended Validator
+              <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/KIMI_FEB172026/extended_validation.py" class="link-commit" target="_blank">📄 Extended Validator
                 →</a>
-              <a href="/KIMI_FEB172026/VALIDATION_STANDARD.md" class="link-audit" target="_blank">📋 Validation Standard
+              <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/KIMI_FEB172026/VALIDATION_STANDARD.md" class="link-audit" target="_blank">📋 Validation Standard
                 →</a>
-              <a href="/KIMI_FEB172026/data/extended_validation_Momentum_Rider.json" class="link-live"
+              <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/KIMI_FEB172026/data/extended_validation_Momentum_Rider.json" class="link-live"
                 target="_blank">📊
                 Sample Report →</a>
             </div>
@@ -15876,11 +16030,11 @@
             </ul>
 
             <div class="entry-links">
-              <a href="/KIMI_FEB172026/consistency_validator.py" class="link-commit" target="_blank">📄 Validator Source
+              <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/KIMI_FEB172026/consistency_validator.py" class="link-commit" target="_blank">📄 Validator Source
                 →</a>
-              <a href="/KIMI_FEB172026/VALIDATION_STANDARD.md" class="link-audit" target="_blank">📋 Validation Standard
+              <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/KIMI_FEB172026/VALIDATION_STANDARD.md" class="link-audit" target="_blank">📋 Validation Standard
                 →</a>
-              <a href="/KIMI_FEB172026/data/CONSISTENCY_VALIDATION_REPORT.json" class="link-live" target="_blank">📊
+              <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/KIMI_FEB172026/data/CONSISTENCY_VALIDATION_REPORT.json" class="link-live" target="_blank">📊
                 Latest
                 Report →</a>
             </div>
@@ -16702,11 +16856,11 @@
             </ul>
 
             <div class="entry-links">
-              <a href="/KIMI_FEB172026/data/latest_signals.json" class="link-live" target="_blank">📡 Live Signals JSON
+              <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/KIMI_FEB172026/data/latest_signals.json" class="link-live" target="_blank">📡 Live Signals JSON
                 →</a>
               <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/KIMI_FEB172026"
                 class="link-commit" target="_blank">📁 Source Code →</a>
-              <a href="/KIMI_FEB172026/data/signal_tracking.json" class="link-audit" target="_blank">📊 Signal Tracking
+              <a href="https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/KIMI_FEB172026/data/signal_tracking.json" class="link-audit" target="_blank">📊 Signal Tracking
                 →</a>
             </div>
           </div>
@@ -17849,7 +18003,7 @@
                 <td>Forward Validator</td>
                 <td>❌ 404</td>
                 <td>KIMI_FEB172026/ folder missing from server</td>
-                <td><a href="/KIMI_FEB172026/">→ System</a></td>
+                <td><a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/KIMI_FEB172026">→ System</a></td>
               </tr>
               <tr>
                 <td>Stock Competition (Simulated)</td>
@@ -19124,10 +19278,10 @@
             <p><strong>Next:</strong> Run INSTALL_AND_START.bat to begin autonomous operation.</p>
           </div>
           <div class="entry-links">
-            <a href="https://findtorontoevents.ca/KIMI_FEB172026/" class="link-live">Live System →</a>
+            <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/KIMI_FEB172026" class="link-live">Live System →</a>
             <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/tree/main/KIMI_FEB172026"
               class="link-commit">GitHub →</a>
-            <a href="https://findtorontoevents.ca/KIMI_FEB172026/FINAL_SUMMARY.md" class="link-audit">Documentation
+            <a href="https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/KIMI_FEB172026/FINAL_SUMMARY.md" class="link-audit">Documentation
               →</a>
           </div>
         </div>
@@ -25381,7 +25535,7 @@
 
             <p style="margin-top:10px;color:#94a3b8;">Pages: <a href="/deals/">Deals &amp; Freebies</a> &bull; <a
                 href="/live-monitor/live-monitor.html">Live Trading Monitor</a> &bull; <a
-                href="/live-monitor/sports-bets.html">Sports Bet Finder</a> &bull; <a
+                href="/live-monitor/sports-betting.html">Sports Bet Finder</a> &bull; <a
                 href="/live-monitor/conviction-alerts.html">Conviction Alerts</a> &bull; AI Chatbot (all pages)</p>
           </div>
         </div>
@@ -28167,18 +28321,18 @@
               var hasVisible = false;
               // Check if any month in this header group is visible
               for (var mk in visibleMonths) {
-                "e    ebruary", "Jan" matches "January", "Dec" matches "December"
-                var sh       h = mk.split(' ')[0];
-                if (headerText.indexOf(shortMonth) === 0 || h       xt.toLowerCase().indexOf(shortMonth.toLowerCase()        {
+                // "Feb" matches "February", "Jan" matches "January", "Dec" matches "December"
+                var shortMonth = mk.split(' ')[0];
+                if (headerText.indexOf(shortMonth) === 0 || headerText.toLowerCase().indexOf(shortMonth.toLowerCase()) !== -1) {
                   hasVisible = true;
                   break;
                 }
-          }
-              yearHeaders[y].style.display = hasVisible ? '       ne';
+              }
+              yearHeaders[y].style.display = hasVisible ? '' : 'none';
             }
 
             // Show/hide no results message
-            document.g    ementById('noResults').style.display = visibleCount === 0 ? 'block' : 'none';
+            document.getElementById('noResults').style.display = visibleCount === 0 ? 'block' : 'none';
             document.getElementById('updatesContainer').style.display = visibleCount === 0 ? 'none' : '';
           }
         })();
@@ -28255,7 +28409,8 @@
 
             if (!liveInfo && !commit) return;  // nothing to add
 
-            var nksD 'entry-links';
+            var linksDiv = document.createElement('div');
+            linksDiv.className = 'entry-links';
             var parts = [];
             if (liveInfo) {
               parts.push('<a href="' + liveInfo.url + '" target="_blank" rel="noopener" class="link-live">' + liveInfo.label + '</a>');

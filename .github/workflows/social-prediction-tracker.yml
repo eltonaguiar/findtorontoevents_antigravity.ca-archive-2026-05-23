@@ -62,6 +62,16 @@ jobs:
         run: cd predictions && python -c "from scrapers.analyst_scraper import run; run()"
         continue-on-error: true
 
+      # Kalshi - US prediction market for crypto
+      - name: Run Kalshi scraper
+        run: cd predictions && python scrapers/kalshi_scraper.py
+        continue-on-error: true
+
+      # Limitless - Base chain prediction market
+      - name: Run Limitless scraper
+        run: cd predictions && python scrapers/limitless_scraper.py
+        continue-on-error: true
+
       - name: Run price validator
         run: cd predictions && python validation/price_validator.py
 

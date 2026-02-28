@@ -26,6 +26,7 @@ on:
       - 'oauth_return.html'
       - 'asterdex_paper/**'
       - 'ml_battleground/**'
+      - 'battleground/**'
       - 'next/**'
       - 'data/**'
       - 'events.json'
@@ -294,7 +295,10 @@ jobs:
           [ -f asterdex_paper/data/dashboard.json ] && cp asterdex_paper/data/dashboard.json _site/asterdex/data/dashboard.json
 
           # ML Battleground SUPERPOWERS dashboards
-          mkdir -p _site/battleground/a/data _site/battleground/b/data _site/battleground/c/data _site/superpowers
+          mkdir -p _site/battleground/a/data _site/battleground/b/data _site/battleground/c/data _site/superpowers _site/battleground/data
+          cp battleground/index.html _site/battleground/index.html
+          cp battleground/app.js _site/battleground/app.js 2>/dev/null || true
+          cp battleground/data/*.json _site/battleground/data/ 2>/dev/null || true
           cp ml_battleground/system_a_filter/index.html _site/battleground/a/index.html
           cp ml_battleground/system_b_regime/index.html _site/battleground/b/index.html
           cp ml_battleground/system_c_deeplearn/index.html _site/battleground/c/index.html
@@ -326,6 +330,9 @@ jobs:
           cp crypto_signal_engine/data/active_picks.json _site/signal-engine/ 2>/dev/null || true
           cp crypto_signal_engine/data/validation.json _site/signal-engine/ 2>/dev/null || true
           cp crypto_signal_engine/data/history.json _site/signal-engine/ 2>/dev/null || true
+          cp crypto_signal_engine/data/closed_picks.json _site/signal-engine/ 2>/dev/null || true
+          cp crypto_signal_engine/data/top_gainers.json _site/signal-engine/ 2>/dev/null || true
+          cp crypto_signal_engine/data/audit.json _site/signal-engine/ 2>/dev/null || true
 
           # Mercury 2 dashboard
           mkdir -p _site/mercury2/data
@@ -360,6 +367,20 @@ jobs:
             cp favcreators/favicon.ico _site/favicon.ico
           fi
           touch _site/.nojekyll
+
+          # KIMI Claw Research (from deploy-pages.yml)
+          if [ -d KIMI_CLAW_RESEARCH_FEB162026 ]; then
+            mkdir -p _site/KIMI_CLAW_RESEARCH_FEB162026
+            cp KIMI_CLAW_RESEARCH_FEB162026/index.html _site/KIMI_CLAW_RESEARCH_FEB162026/
+          fi
+
+          # Updates torontoevent (from deploy-pages.yml)
+          [ -f updates_torontoevent.html ] && cp updates_torontoevent.html _site/
+
+          # Baby Strat dashboard data (from deploy-pages.yml)
+          if [ -f incubator/config/baby_strats_dashboard.json ]; then
+            cp incubator/config/baby_strats_dashboard.json _site/battleground/data/ 2>/dev/null || true
+          fi
 
           # FavCreators
           if [ -d favcreators/docs ]; then

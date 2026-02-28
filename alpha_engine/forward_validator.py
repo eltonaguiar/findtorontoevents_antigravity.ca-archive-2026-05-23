@@ -34,6 +34,23 @@ import math
 import numpy as np
 
 
+def binomial_p_value(wins: int, total: int, null_hypothesis: float = 0.5) -> float:
+    """One-sided binomial test: is win rate significantly better than chance?
+    Returns p-value. Lower = more confident the edge is real.
+    """
+    if total < 5:
+        return 1.0
+    observed_rate = wins / total
+    if observed_rate <= null_hypothesis:
+        return 1.0
+    se = math.sqrt(null_hypothesis * (1 - null_hypothesis) / total)
+    if se == 0:
+        return 1.0
+    z = (observed_rate - null_hypothesis) / se
+    p = 0.5 * math.erfc(z / math.sqrt(2))
+    return p
+
+
 def _sanitize_for_json(obj):
     """Recursively replace NaN/Infinity with None so json.dump never emits invalid tokens."""
     if isinstance(obj, dict):
@@ -492,6 +509,8 @@ def compute_all_strategy_stats(closed_picks: list[dict]) -> dict:
         else:
             kelly = 0
 
+        p_value = binomial_p_value(wins, n)
+
         perf[strat] = {
             "closed_picks": n,
             "wins": wins,
@@ -505,6 +524,8 @@ def compute_all_strategy_stats(closed_picks: list[dict]) -> dict:
             "max_drawdown": round(max_dd, 6),
             "profit_factor": round(min(profit_factor, 99.99), 3),
             "kelly_fraction": round(kelly, 4),
+            "p_value": round(p_value, 6),
+            "statistically_significant": p_value < 0.05 and n >= 20,
             "avg_hold_days": round(avg_hold, 1),
             "avg_mfe": round(avg_mfe, 6),
             "avg_mae": round(avg_mae, 6),
@@ -779,7 +800,7 @@ def run_generation():
         existing.add(signal["symbol"])
         active_symbols_by_strategy[strategy] = existing
 
-        print(f"  NEW: {signal['signal_type']} {signal['symbol']} @ {signal['entry_price']} "
+        print(f"  NEW: {signal.get('signal_type', signal.get('side', 'BUY'))} {signal['symbol']} @ {signal['entry_price']} "
               f"[{signal['strategy']}] ML={signal.get('ml_score', '?')}")
 
     # Annotate new picks with forward-test gate metadata

@@ -1,10 +1,10 @@
-# Deploy findtorontoevents antigravity to GitHub Pages (project site)
-# Site URL: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/
-name: Deploy to GitHub Pages
+# DISABLED — deploy-riseoftheclaw.yml is the unified GitHub Pages deploy.
+# This partial workflow was overwriting the full deploy on every push, causing 404s.
+# All content from this workflow has been merged into deploy-riseoftheclaw.yml.
+# Keep workflow_dispatch for emergency use only.
+name: Deploy to GitHub Pages (DISABLED)
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -39,6 +39,8 @@ jobs:
           if [ -d stats ]; then cp -r stats site/; fi
           if [ -f favicon.ico ]; then cp favicon.ico site/; elif [ -f favcreators/docs/favicon.ico ]; then cp favcreators/docs/favicon.ico site/favicon.ico; elif [ -f favcreators/favicon.ico ]; then cp favcreators/favicon.ico site/favicon.ico; fi
           touch site/.nojekyll
+          # Custom 404 page for deploy gaps
+          if [ -f 404.html ]; then cp 404.html site/; fi
           if [ -d favcreators/docs ]; then
             mkdir -p site/fc
             cp -r favcreators/docs/* site/fc/

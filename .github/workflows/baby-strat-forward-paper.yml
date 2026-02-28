@@ -4,14 +4,15 @@ on:
   push:
     branches: ["main"]
     paths:
+      - "baby_strategies/**/*.py"
       - "incubator/agents/**/*.py"
       - "incubator/backtest_team/**/*.py"
       - "incubator/validation/**/*.py"
       - "ml_crypto_predictor/fetch_and_populate_db.py"
       - ".github/workflows/baby-strat-forward-paper.yml"
   schedule:
-    # Continuous refresh every 2 hours
-    - cron: "15 */2 * * *"
+    # Continuous refresh every hour
+    - cron: "15 * * * *"
   workflow_dispatch:
     inputs:
       boost_pool:
@@ -56,7 +57,7 @@ jobs:
         run: python ml_crypto_predictor/fetch_and_populate_db.py
 
       - name: Update real forward matches
-        run: python incubator/validation/update_forward_matches.py --bar-step 1 --max-hold-bars 2
+        run: python incubator/validation/update_forward_matches.py --bar-step 1 --max-hold-bars 12
 
       - name: Regenerate baby dashboard
         run: python incubator/backtest_team/generate_baby_strats_dashboard.py
@@ -107,10 +108,12 @@ jobs:
           git diff --cached --quiet && echo "No changes to commit" && exit 0
           git commit -m "chore: refresh real forward baby picks"
           for i in 1 2 3; do
-            git pull --rebase origin main && git push origin main && break
+            git stash --include-untracked 2>/dev/null || true
+            git pull --rebase origin main && git push origin main && { git stash pop 2>/dev/null || true; break; }
             echo "Push attempt $i failed, retrying in ${i}0s..."
-            sleep ${i}0
             git rebase --abort 2>/dev/null || true
+            git stash pop 2>/dev/null || true
+            sleep ${i}0
           done
 
       - name: Workflow summary

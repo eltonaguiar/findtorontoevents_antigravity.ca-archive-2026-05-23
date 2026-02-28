@@ -29,6 +29,13 @@ header p{color:#888;font-size:0.9rem}
 .filter-btn.source-twitter.active{background:#1da1f222;border-color:#1da1f2;color:#1da1f2}
 .filter-btn.source-tradingview.active{background:#2962ff22;border-color:#2962ff;color:#2962ff}
 .filter-btn.source-news.active{background:#22c55e22;border-color:#22c55e;color:#22c55e}
+.filter-btn.source-polymarket.active{background:#6f42c122;border-color:#6f42c1;color:#a855f7}
+.filter-btn.source-4chan.active{background:#78992222;border-color:#789922;color:#7c9473}
+.filter-btn.source-stocktwits.active{background:#405de622;border-color:#405de6;color:#5b7cff}
+.filter-btn.source-coincodex.active{background:#00d4aa22;border-color:#00d4aa;color:#00d4aa}
+.filter-btn.source-coinmarketcap.active{background:#ff6b3522;border-color:#ff6b35;color:#ff6b35}
+.filter-btn.source-communities.active{background:#8b5cf622;border-color:#8b5cf6;color:#8b5cf6}
+.filter-btn.source-youtube.active{background:#ff000022;border-color:#ff0000;color:#ff4444}
 
 .section{margin-top:30px}
 .section h2{font-size:1.2rem;color:#c4b5fd;margin-bottom:14px;display:flex;align-items:center;gap:8px}
@@ -56,6 +63,14 @@ tr.clickable{cursor:pointer}
 .badge-tradingview{background:#2962ff22;color:#2962ff;border:1px solid #2962ff44}
 .badge-youtube{background:#ff000022;color:#ff4444;border:1px solid #ff000044}
 .badge-analyst{background:#f59e0b22;color:#f59e0b;border:1px solid #f59e0b44}
+.badge-polymarket{background:#6f42c122;color:#a855f7;border:1px solid #6f42c144}
+.badge-4chan{background:#78992222;color:#7c9473;border:1px solid #78992244}
+.badge-stocktwits{background:#405de622;color:#5b7cff;border:1px solid #405de644}
+.badge-coincodex{background:#00d4aa22;color:#00d4aa;border:1px solid #00d4aa44}
+.badge-coinmarketcap{background:#ff6b3522;color:#ff6b35;border:1px solid #ff6b3544}
+.badge-communities{background:#8b5cf622;color:#8b5cf6;border:1px solid #8b5cf644}
+.badge-youtube{background:#ff000022;color:#ff4444;border:1px solid #ff000044}
+.badge-news{background:#22c55e22;color:#22c55e;border:1px solid #22c55e44}
 
 /* Tier badges - STRicter requirements */
 .tier-elite{background:linear-gradient(135deg,#fbbf2433,#f59e0b33);color:#fbbf24;border:1px solid #fbbf2466;padding:2px 8px;border-radius:4px;font-size:0.7rem;font-weight:700}
@@ -128,9 +143,10 @@ tr.clickable{cursor:pointer}
 <div class="container">
   <header>
     <h1>Crypto Prediction Tracker</h1>
-    <p>Tracking crypto predictions from Twitter, Reddit, TradingView, and Top Analysts — All picks are auditable</p>
+    <p>Farming predictions from Reddit, Twitter, TradingView, Polymarket, 4chan, StockTwits, CoinCodex + 20 top analysts — All picks verified against real prices</p>
   </header>
   <div id="data-warning" class="data-warning hidden"></div>
+<div id="data-error" style="background:#ef444422;border:1px solid #ef444444;color:#ef4444;padding:10px 14px;border-radius:8px;text-align:center;font-size:0.82rem;margin:10px auto;max-width:980px;display:none"></div>
 
   <div class="stats-bar">
     <div class="stat-card"><div class="val" id="s-predictors">--</div><div class="lbl">Predictors</div></div>
@@ -141,18 +157,27 @@ tr.clickable{cursor:pointer}
   </div>
 
   <!-- Source Filters -->
-  <div class="filter-bar">
-    <button class="filter-btn active" data-source="all">All Sources</button>
+  <div class="filter-bar" style="flex-wrap:wrap;gap:8px">
+    <button class="filter-btn active" data-source="all">All</button>
     <button class="filter-btn source-analysts" data-source="analyst">Analysts</button>
     <button class="filter-btn source-twitter" data-source="twitter">Twitter</button>
     <button class="filter-btn source-reddit" data-source="reddit">Reddit</button>
     <button class="filter-btn source-tradingview" data-source="tradingview">TradingView</button>
+    <button class="filter-btn source-polymarket" data-source="polymarket">Polymarket</button>
+    <button class="filter-btn source-4chan" data-source="4chan">4chan</button>
+    <button class="filter-btn source-stocktwits" data-source="stocktwits">StockTwits</button>
+    <button class="filter-btn source-coincodex" data-source="coincodex">CoinCodex</button>
+    <button class="filter-btn source-coinmarketcap" data-source="coinmarketcap">CMC</button>
+    <button class="filter-btn source-communities" data-source="communities">Communities</button>
+    <button class="filter-btn source-youtube" data-source="youtube">YouTube</button>
     <button class="filter-btn source-news" data-source="news">News</button>
   </div>
 
-  <!-- RSS Setup Notice -->
-  <div style="background:#1a1a2e;border:1px solid #3b82f644;border-radius:8px;padding:12px 16px;margin:16px 0;font-size:.8rem;color:#aaa">
-    <strong style="color:#3b82f6">Next Step:</strong> For live Twitter analyst picks, set up RSS feeds from <a href="https://rss.app" target="_blank" style="color:#60a5fa">rss.app</a> and add them as GitHub Secrets (RSS_CRYPTOMICHNL, RSS_CRYPTODONALT, etc.). Currently showing curated analyst data.
+  <!-- Data Sources Info -->
+  <div style="background:#0f1419;border:1px solid #1e3a5f;border-radius:8px;padding:12px 16px;margin:16px 0;font-size:.75rem;color:#6b7280">
+    <strong style="color:#3b82f6">Data Sources:</strong> 
+    Reddit (25+) • Twitter/X • YouTube • 4chan/biz/ • StockTwits • TradingView • CoinCodex • CoinMarketCap • Polymarket • BitcoinTalk • CryptoCompare
+    <br><small>Powered by Crawl4AI + Scrapling • All predictions link to original source • Auto-validated</small>
   </div>
 
   <!-- Leaderboard -->
@@ -175,6 +200,25 @@ tr.clickable{cursor:pointer}
       </table>
     </div>
     <div class="empty-state" id="lb-empty" style="display:none">No ranked predictors yet.</div>
+  </div>
+
+  <!-- New Predictors (fewer than 3 picks) -->
+  <div class="section">
+    <h2>📈 New Predictors (Building Track Record)</h2>
+    <div style="overflow-x:auto">
+      <table id="new-predictors">
+        <thead>
+          <tr>
+            <th>Predictor</th>
+            <th>Source</th>
+            <th>Picks</th>
+            <th>Platform</th>
+          </tr>
+        </thead>
+        <tbody id="new-pred-body"></tbody>
+      </table>
+    </div>
+    <div class="empty-state" id="new-pred-empty" style="display:none">No new predictors.</div>
   </div>
 
   <!-- Active Predictions -->
@@ -218,7 +262,7 @@ tr.clickable{cursor:pointer}
 
 <script>
 const LOCAL_URL = '../data/leaderboard.json';
-const REMOTE_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/predictions/data/leaderboard.json';
+const REMOTE_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/discord-baby-forward-20260227/predictions/data/leaderboard.json';
 
 let currentData = null;
 let sortCol = 'win_rate';
@@ -271,7 +315,13 @@ function renderDataWarning() {
 }
 
 const platformBadge = p => {
-  const m = {tradingview:'tradingview',reddit:'reddit',twitter:'twitter',blog:'blog',youtube:'youtube',analyst:'analyst'};
+  const m = {
+    tradingview:'tradingview',reddit:'reddit',twitter:'twitter',
+    blog:'news',youtube:'youtube',analyst:'analyst',
+    polymarket:'polymarket','4chan':'4chan',stocktwits:'stocktwits',
+    coincodex:'coincodex',coinmarketcap:'coinmarketcap',
+    communities:'communities',news:'news'
+  };
   const k = (p||'').toLowerCase();
   const cls = m[k] || 'analyst';
   return `<span class="badge badge-${cls}">${p||'Unknown'}</span>`;
@@ -370,8 +420,91 @@ function showPredictorDetail(predictorId) {
   document.getElementById('modal').classList.add('active');
 }
 
+function showPredictorPicks(predictorId) {
+  // Show picks for any predictor (including new ones not in leaderboard)
+  const allPicks = (currentData?.active_predictions || []).filter(p => p.predictor_id === predictorId);
+  
+  if (!allPicks.length) {
+    alert('No picks found for this predictor');
+    return;
+  }
+  
+  const firstPick = allPicks[0];
+  const displayName = firstPick.display_name || predictorId;
+  
+  document.getElementById('modal-title').innerHTML = `${displayName} <span style="font-size:0.7rem;color:#888">${extractHandle(predictorId)}</span>`;
+  
+  document.getElementById('modal-stats').innerHTML = `
+    <div class="modal-stat"><div class="val">${allPicks.length}</div><div class="lbl">Active Picks</div></div>
+    <div class="modal-stat"><div class="val">${firstPick.platform || 'Unknown'}</div><div class="lbl">Platform</div></div>
+    <div class="modal-stat"><div class="val">NEW</div><div class="lbl">Status</div></div>
+    <div class="modal-stat"><div class="val">${allPicks.filter(p => p.direction === 'LONG').length}</div><div class="lbl">Long / Short</div></div>
+  `;
+  
+  document.getElementById('modal-picks').innerHTML = allPicks.map(p => {
+    const status = p.status === 'ACTIVE' ? '<span class="active">ACTIVE</span>' : 
+                   (p.outcome_pnl_pct > 0 ? `<span class="resolved-win">WIN +${p.outcome_pnl_pct.toFixed(1)}%</span>` : 
+                    `<span class="resolved-loss">LOSS ${p.outcome_pnl_pct?.toFixed(1)}%</span>`);
+    const sourceLink = p.source_url ? `<a href="${p.source_url}" target="_blank" style="color:#a78bfa;text-decoration:none">📎 View Source →</a>` : 'N/A';
+    
+    return `<tr>
+      <td>${toEST(p.scraped_at)}</td>
+      <td><strong>${p.symbol}</strong></td>
+      <td><span class="badge badge-${p.direction === 'LONG' ? 'long' : 'short'}">${p.direction}</span></td>
+      <td>${p.entry_price ? '$' + Number(p.entry_price).toLocaleString() : '--'}</td>
+      <td style="color:#22c55e">${p.take_profit ? '$' + Number(p.take_profit).toLocaleString() : '--'}</td>
+      <td style="color:#ef4444">${p.stop_loss ? '$' + Number(p.stop_loss).toLocaleString() : '--'}</td>
+      <td>${status}</td>
+      <td>${sourceLink}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="8" style="text-align:center;color:#555;padding:20px">No picks found</td></tr>';
+  
+  document.getElementById('modal').classList.add('active');
+}
+
 function closeModal() {
   document.getElementById('modal').classList.remove('active');
+}
+
+function renderNewPredictors() {
+  // Get all unique predictors from active predictions who aren't in leaderboard
+  const allActive = (currentData && currentData.active_predictions) || [];
+  const lbIds = new Set(((currentData && currentData.leaderboard) || []).map(r => r.predictor_id));
+  
+  // Group by predictor
+  const predictorMap = new Map();
+  for (const p of allActive) {
+    const pid = p.predictor_id;
+    if (!pid || lbIds.has(pid)) continue;
+    if (!predictorMap.has(pid)) {
+      predictorMap.set(pid, {
+        predictor_id: pid,
+        display_name: p.display_name || pid.split(':').pop(),
+        platform: p.platform,
+        count: 0
+      });
+    }
+    predictorMap.get(pid).count++;
+  }
+  
+  const newPredictors = Array.from(predictorMap.values()).sort((a, b) => b.count - a.count);
+  const body = document.getElementById('new-pred-body');
+  const empty = document.getElementById('new-pred-empty');
+  
+  console.log('Rendering new predictors:', newPredictors.length, 'entries');
+  
+  if (!newPredictors.length) { body.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  
+  body.innerHTML = newPredictors.map(r => {
+    const handle = extractHandle(r.predictor_id);
+    return `<tr class="clickable" onclick="showPredictorPicks('${r.predictor_id}')">
+      <td><span class="predictor-name">${r.display_name}</span>${handle ? `<span class="predictor-handle">${handle}</span>` : ''}</td>
+      <td>${platformBadge(r.platform)}</td>
+      <td style="color:#a78bfa;font-weight:600">${r.count}</td>
+      <td>${r.platform}</td>
+    </tr>`;
+  }).join('');
 }
 
 function renderLeaderboard() {
@@ -394,16 +527,16 @@ function renderLeaderboard() {
     const handle = extractHandle(r.predictor_id);
     const tier = calculateTier(r);
     
-    return `<tr class="${hidden} clickable" data-source="${source}" onclick="showPredictorDetail('${r.predictor_id}')">
+    return `<tr class="${hidden}" data-source="${source}">
       <td class="rank">${i + 1}</td>
-      <td>
+      <td class="clickable" onclick="showPredictorDetail('${r.predictor_id}')">
         <span class="predictor-name">${r.display_name || r.predictor_id}</span>
         ${handle ? `<span class="predictor-handle">${handle}</span>` : ''}
       </td>
       <td>${platformBadge(r.platform)}</td>
       <td>${wrFmt(r.win_rate, r.total_predictions || 0)}</td>
       <td>${pnlFmt(r.avg_pnl_pct)}</td>
-      <td>${r.total_predictions || 0}</td>
+      <td class="clickable" onclick="showPredictorDetail('${r.predictor_id}')" style="cursor:pointer;color:#a78bfa;font-weight:600">${r.total_predictions || 0}</td>
       <td>${tierBadge(tier)}</td>
     </tr>`;
   }).join('');
@@ -510,23 +643,51 @@ function applyFilter(source) {
 
 async function fetchData() {
   let data = null;
+  let localErr = null, remoteErr = null;
+  
+  // Try local first
   try {
+    console.log('Fetching local:', LOCAL_URL);
     const r = await fetch(LOCAL_URL + '?t=' + Date.now());
-    if (r.ok) data = await r.json();
-  } catch {}
+    console.log('Local response:', r.status);
+    if (r.ok) {
+      data = await r.json();
+      console.log('Local data loaded:', data.leaderboard?.length, 'predictors,', data.active_predictions?.length, 'active');
+    }
+  } catch(e) { localErr = e; console.log('Local fetch failed:', e.message); }
+  
+  // Fallback to remote
   if (!data) {
     try {
-      const r = await fetch(REMOTE_URL + '?t=' + Date.now());
-      if (r.ok) data = await r.json();
-    } catch {}
+      console.log('Fetching remote:', REMOTE_URL);
+      const r = await fetch(REMOTE_URL + '?t=' + Date.now(), {mode: 'cors'});
+      console.log('Remote response:', r.status);
+      if (r.ok) {
+        data = await r.json();
+        console.log('Remote data loaded:', data.leaderboard?.length, 'predictors,', data.active_predictions?.length, 'active');
+      }
+    } catch(e) { remoteErr = e; console.log('Remote fetch failed:', e.message); }
   }
+  
+  // Empty fallback
   if (!data) {
+    console.error('All data sources failed. Local:', localErr?.message, 'Remote:', remoteErr?.message);
+    const errEl = document.getElementById('data-error');
+    if (errEl) {
+      errEl.style.display = 'block';
+      errEl.innerHTML = `<strong>Data load error:</strong> Could not fetch predictions. <a href="${REMOTE_URL}" target="_blank" style="color:#fbbf24">Try direct link</a>`;
+    }
     data = {leaderboard: [], active_predictions: [], total_predictions: 0, total_predictors: 0, updated_at: null};
+  } else {
+    const errEl = document.getElementById('data-error');
+    if (errEl) errEl.style.display = 'none';
   }
+  
   currentData = sanitizeData(data);
   renderDataWarning();
   updateStats();
   renderLeaderboard();
+  renderNewPredictors();
   renderActive();
 }
 

@@ -203,12 +203,30 @@ class BundleBabyLiveTracker:
         """Check if strategy already has an open trade in this bundle"""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
-        
+
         cursor.execute('''
             SELECT COUNT(*) FROM bundle_trades
             WHERE bundle_id = ? AND strategy_name = ? AND status = 'OPEN'
         ''', (bundle_id, strategy_name))
-        
+
+        count = cursor.fetchone()[0]
+        conn.close()
+        return count > 0
+
+    def has_recent_trade(self, bundle_id: str, strategy_name: str, entry_price: float, side: str, cooldown_hours: int = 24) -> bool:
+        """Prevent duplicate trades: skip if same signal was recorded within cooldown period"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+
+        cutoff = (datetime.now(timezone.utc) - timedelta(hours=cooldown_hours)).isoformat()
+
+        cursor.execute('''
+            SELECT COUNT(*) FROM bundle_trades
+            WHERE bundle_id = ? AND strategy_name = ? AND side = ?
+              AND ABS(entry_price - ?) / entry_price < 0.005
+              AND entry_time_utc > ?
+        ''', (bundle_id, strategy_name, side, entry_price, cutoff))
+
         count = cursor.fetchone()[0]
         conn.close()
         return count > 0
@@ -216,6 +234,11 @@ class BundleBabyLiveTracker:
     def record_new_pick(self, pick: LivePick) -> bool:
         """Record a new pick to the audit trail"""
         if self.has_open_trade(pick.bundle_id, pick.strategy_name):
+            return False
+
+        # Prevent duplicate signals (same price/side within 24h cooldown)
+        if self.has_recent_trade(pick.bundle_id, pick.strategy_name, pick.entry_price, pick.side):
+            print(f"    [DEDUP] {pick.strategy_name}: Same signal already recorded within 24h")
             return False
         
         trade_id = f"{pick.bundle_id}_{pick.strategy_name}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"

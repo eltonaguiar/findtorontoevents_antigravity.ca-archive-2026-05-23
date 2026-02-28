@@ -69,6 +69,8 @@ def _create_tables(conn: sqlite3.Connection) -> None:
     for col, typedef in [
         ("is_known_analyst", "INTEGER DEFAULT 0"),
         ("analyst_category", "TEXT"),
+        ("event_id", "TEXT"),  # For prediction market tracking
+        ("resolution_date", "TEXT"),  # When prediction resolves
     ]:
         for table in ["predictions", "predictors"]:
             try:
@@ -205,7 +207,8 @@ def export_analyst_json(conn: sqlite3.Connection, leaderboard_path: Path, active
 
 def export_leaderboard_json(conn: sqlite3.Connection, path: Path) -> None:
     sample_predictors = get_sample_predictor_ids(conn)
-    leaders = [r for r in get_leaderboard(conn) if r.get("predictor_id") not in sample_predictors]
+    # Get all predictors with at least 1 pick (not just 3+)
+    leaders = [r for r in get_leaderboard(conn, min_picks=1) if r.get("predictor_id") not in sample_predictors]
     active = [
         p for p in get_active_predictions(conn)
         if p.get("predictor_id") not in sample_predictors and not _is_sample_prediction(p)
@@ -213,7 +216,7 @@ def export_leaderboard_json(conn: sqlite3.Connection, path: Path) -> None:
     data = {
         "updated_at": datetime.now(timezone.utc).isoformat(),
         "leaderboard": leaders,
-        "active_predictions": active[:50],
+        "active_predictions": active,  # No limit - show all
         "total_predictions": sum(int(r.get("total_predictions") or 0) for r in leaders),
         "total_predictors": len(leaders),
     }

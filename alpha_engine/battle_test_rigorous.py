@@ -570,6 +570,11 @@ def main():
         symbols = list(ALL_SYMBOLS.keys())
         strategies = {**CRYPTO_STRATEGIES, **FOREX_STRATEGIES, **EQUITY_STRATEGIES}
 
+    # Filter out disabled strategies (emergency triage)
+    from strategy_guard import filter_strategies, log_filtered_strategies
+    strategies, removed = filter_strategies(strategies)
+    log_filtered_strategies(removed)
+
     print(f"\n{'='*90}")
     print(f"  ALPHA ENGINE — RIGOROUS BATTLE TEST v2")
     print(f"  {args.asset.upper()} | {len(strategies)} strategies | {len(symbols)} symbols")

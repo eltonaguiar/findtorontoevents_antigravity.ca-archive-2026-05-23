@@ -1,9 +1,10 @@
-name: AsterDEX Paper Trader
+name: AsterDEX Paper Trader (DISABLED)
 
 on:
-  schedule:
-    # Run every 30 minutes — syncs with Alpha Engine cycle
-    - cron: '*/30 * * * *'
+  # DISABLED 2026-02-28: Redundant with signal_tracker + forward_test_tracker.
+  # Deployed capital math was broken ($301K on $10K), 0 trades ever closed.
+  # schedule:
+  #   - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
       mode:
