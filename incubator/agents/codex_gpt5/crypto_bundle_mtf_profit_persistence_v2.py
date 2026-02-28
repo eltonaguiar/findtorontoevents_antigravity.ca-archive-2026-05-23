@@ -50,8 +50,7 @@ class CryptoBundleMTFProfitPersistenceStrategy:
         self.tp_atr_mult = self.params.get("tp_atr_mult", 1.6)
         self.sl_atr_mult = self.params.get("sl_atr_mult", 1.0)
 
-        # Kept moderate so 1d robustness checks still have enough samples.
-        self.min_bars = 60
+        self.min_bars = 140
 
     def generate_signals(
         self,
@@ -60,11 +59,12 @@ class CryptoBundleMTFProfitPersistenceStrategy:
         data_4h: Optional[pd.DataFrame] = None,
         data_15m: Optional[pd.DataFrame] = None,
     ) -> List[Signal]:
-        if data is None or len(data) < self.min_bars:
+        bar_hours = self._bar_interval_hours(data) if data is not None else 1.0
+        required_bars = 20 if bar_hours >= 12.0 else self.min_bars
+        if data is None or len(data) < required_bars:
             return []
 
         direction_mode = str(self.params.get("direction", "BOTH")).upper()
-        bar_hours = self._bar_interval_hours(data)
         coarse_mode = bar_hours >= 3.5
 
         # Backtest utilities sometimes provide only a single timeframe input.
