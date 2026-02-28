@@ -28255,7 +28255,8 @@
 
             if (!liveInfo && !commit) return;  // nothing to add
 
-            var nksD 'entry-links';
+            var linksDiv = document.createElement('div');
+            linksDiv.className = 'entry-links';
             var parts = [];
             if (liveInfo) {
               parts.push('<a href="' + liveInfo.url + '" target="_blank" rel="noopener" class="link-live">' + liveInfo.label + '</a>');
