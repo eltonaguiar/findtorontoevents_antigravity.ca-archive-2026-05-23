@@ -1731,8 +1731,24 @@ function renderBundles() {
   const bundles = bundleSection.bundles;
   const isLive = BUNDLE_MODE === "forward";
 
-  container.innerHTML = bundles
-    .map((b) => {
+  // Pre-compute win rate for sorting
+  const bundlesWithWR = bundles.map((b) => {
+    const strategies = b.strategies || [];
+    let wins = 0, losses = 0;
+    for (const sn of strategies) {
+      const s = BABY_STRATS.find((x) => x.name === sn) || BABY_STRATS.find((x) => x.name.includes(sn) || sn.includes(x.name));
+      if (!s) continue;
+      for (const t of (s.forwardTrades || [])) {
+        if ((Number(t.pnl_pct) || 0) > 0) wins++; else losses++;
+      }
+    }
+    const fwWR = (wins + losses) > 0 ? (100 * wins / (wins + losses)) : -1;
+    return { bundle: b, _sortWR: fwWR };
+  });
+  bundlesWithWR.sort((a, b) => b._sortWR - a._sortWR);
+
+  container.innerHTML = bundlesWithWR
+    .map(({ bundle: b }) => {
       const classification = b.classification || {};
       const backtest = b.backtest || {};
       const forward = b.forward || {};
