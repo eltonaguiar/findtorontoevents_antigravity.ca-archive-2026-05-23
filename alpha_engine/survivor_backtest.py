@@ -787,6 +787,795 @@ def dual_momentum(df: pd.DataFrame, lookback=252) -> list[dict]:
     return signals
 
 
+def kama_adaptive_trend(df: pd.DataFrame, er_period=10, fast_sc_period=2, slow_sc_period=30) -> list[dict]:
+    """KAMA single crossover: price crosses above/below adaptive MA. Kaufman 1998."""
+    if len(df) < er_period + slow_sc_period + 20:
+        return []
+    close = df["Close"].values.astype(float)
+    high = df["High"].values.astype(float)
+    low = df["Low"].values.astype(float)
+    n = len(close)
+
+    # ATR for TP/SL
+    tr = np.maximum(high[1:] - low[1:], np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1])))
+    tr = np.insert(tr, 0, high[0] - low[0])
+    atr = pd.Series(tr).rolling(14, min_periods=1).mean().values
+
+    # KAMA calculation
+    fast_sc = 2.0 / (fast_sc_period + 1)
+    slow_sc = 2.0 / (slow_sc_period + 1)
+    change = np.abs(close - np.roll(close, er_period))
+    change[:er_period] = 0
+    vol = pd.Series(np.abs(np.diff(close, prepend=close[0]))).rolling(er_period).sum().values
+    vol[vol == 0] = 1e-10
+    er = change / vol
+    er = np.clip(er, 0, 1)
+    sc = (er * (fast_sc - slow_sc) + slow_sc) ** 2
+
+    kama = np.full(n, np.nan)
+    kama[er_period] = close[er_period]
+    for i in range(er_period + 1, n):
+        kama[i] = kama[i - 1] + sc[i] * (close[i] - kama[i - 1])
+
+    signals = []
+    in_trade = False
+    side = None
+    entry_price = entry_idx = 0
+
+    for i in range(er_period + 2, n):
+        if np.isnan(kama[i]) or np.isnan(kama[i - 1]) or atr[i] <= 0:
+            continue
+        kama_slope = kama[i] - kama[i - 1]
+        cross_above = close[i - 1] <= kama[i - 1] and close[i] > kama[i] and kama_slope > 0
+        cross_below = close[i - 1] >= kama[i - 1] and close[i] < kama[i] and kama_slope < 0
+
+        if not in_trade:
+            if cross_above:
+                in_trade = True
+                side = "LONG"
+                entry_price = close[i]
+                entry_idx = i
+            elif cross_below:
+                in_trade = True
+                side = "SHORT"
+                entry_price = close[i]
+                entry_idx = i
+        else:
+            days = i - entry_idx
+            tp = entry_price + 3 * atr[entry_idx] if side == "LONG" else entry_price - 3 * atr[entry_idx]
+            sl = entry_price - 2 * atr[entry_idx] if side == "LONG" else entry_price + 2 * atr[entry_idx]
+
+            hit_tp = (side == "LONG" and close[i] >= tp) or (side == "SHORT" and close[i] <= tp)
+            hit_sl = (side == "LONG" and close[i] <= sl) or (side == "SHORT" and close[i] >= sl)
+            opposite = (side == "LONG" and cross_below) or (side == "SHORT" and cross_above)
+
+            if hit_tp or hit_sl or opposite or days >= 15:
+                if side == "LONG":
+                    pnl = (close[i] - entry_price) / entry_price
+                else:
+                    pnl = (entry_price - close[i]) / entry_price
+                reason = "tp" if hit_tp else ("sl" if hit_sl else ("signal" if opposite else "time_exit"))
+                signals.append({"entry_idx": entry_idx, "exit_idx": i, "entry_price": entry_price,
+                                "exit_price": close[i], "pnl": pnl, "days": days, "exit_reason": reason})
+                in_trade = False
+    return signals
+
+
+def kama_adx_trend(df: pd.DataFrame, fast_kama=10, slow_kama=30, adx_threshold=25) -> list[dict]:
+    """KAMA fast/slow crossover + ADX >= 25 filter. Kaufman 1999 + Wilder ADX."""
+    min_bars = slow_kama + 30
+    if len(df) < min_bars:
+        return []
+    close = df["Close"].values.astype(float)
+    high = df["High"].values.astype(float)
+    low = df["Low"].values.astype(float)
+    n = len(close)
+
+    # ATR
+    tr = np.maximum(high[1:] - low[1:], np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1])))
+    tr = np.insert(tr, 0, high[0] - low[0])
+    atr = pd.Series(tr).rolling(14, min_periods=1).mean().values
+
+    # Dual KAMA
+    def calc_kama(period):
+        fast_sc = 2.0 / (2 + 1)
+        slow_sc_val = 2.0 / (30 + 1)
+        ch = np.abs(close - np.roll(close, period))
+        ch[:period] = 0
+        vol = pd.Series(np.abs(np.diff(close, prepend=close[0]))).rolling(period).sum().values
+        vol[vol == 0] = 1e-10
+        er = np.clip(ch / vol, 0, 1)
+        sc = (er * (fast_sc - slow_sc_val) + slow_sc_val) ** 2
+        k = np.full(n, np.nan)
+        k[period] = close[period]
+        for i in range(period + 1, n):
+            k[i] = k[i - 1] + sc[i] * (close[i] - k[i - 1])
+        return k
+
+    kf = calc_kama(fast_kama)
+    ks = calc_kama(slow_kama)
+
+    # ADX
+    plus_dm = np.diff(high, prepend=high[0])
+    minus_dm = -np.diff(low, prepend=low[0])
+    plus_dm = np.where((plus_dm > minus_dm) & (plus_dm > 0), plus_dm, 0.0)
+    minus_dm = np.where((minus_dm > plus_dm) & (minus_dm > 0), minus_dm, 0.0)
+    tr_s = pd.Series(tr).rolling(14).sum().values
+    tr_s[tr_s == 0] = 1e-10
+    plus_di = 100 * pd.Series(plus_dm).rolling(14).sum().values / tr_s
+    minus_di = 100 * pd.Series(minus_dm).rolling(14).sum().values / tr_s
+    di_sum = plus_di + minus_di
+    di_sum[di_sum == 0] = 1e-10
+    dx = 100 * np.abs(plus_di - minus_di) / di_sum
+    adx = pd.Series(dx).ewm(alpha=1 / 14, adjust=False).mean().values
+
+    signals = []
+    in_trade = False
+    side = None
+    entry_price = entry_idx = 0
+
+    for i in range(slow_kama + 2, n):
+        if any(np.isnan(v) for v in [kf[i], kf[i - 1], ks[i], ks[i - 1], adx[i]]) or atr[i] <= 0:
+            continue
+        cross_above = kf[i - 1] <= ks[i - 1] and kf[i] > ks[i]
+        cross_below = kf[i - 1] >= ks[i - 1] and kf[i] < ks[i]
+
+        if not in_trade:
+            if cross_above and adx[i] >= adx_threshold and close[i] > ks[i]:
+                in_trade, side, entry_price, entry_idx = True, "LONG", close[i], i
+            elif cross_below and adx[i] >= adx_threshold and close[i] < ks[i]:
+                in_trade, side, entry_price, entry_idx = True, "SHORT", close[i], i
+        else:
+            days = i - entry_idx
+            tp = entry_price + 3 * atr[entry_idx] if side == "LONG" else entry_price - 3 * atr[entry_idx]
+            sl = entry_price - 2 * atr[entry_idx] if side == "LONG" else entry_price + 2 * atr[entry_idx]
+            hit_tp = (side == "LONG" and close[i] >= tp) or (side == "SHORT" and close[i] <= tp)
+            hit_sl = (side == "LONG" and close[i] <= sl) or (side == "SHORT" and close[i] >= sl)
+            opposite = (side == "LONG" and cross_below) or (side == "SHORT" and cross_above)
+            if hit_tp or hit_sl or opposite or days >= 15:
+                pnl = ((close[i] - entry_price) / entry_price) if side == "LONG" else ((entry_price - close[i]) / entry_price)
+                reason = "tp" if hit_tp else ("sl" if hit_sl else ("signal" if opposite else "time_exit"))
+                signals.append({"entry_idx": entry_idx, "exit_idx": i, "entry_price": entry_price,
+                                "exit_price": close[i], "pnl": pnl, "days": days, "exit_reason": reason})
+                in_trade = False
+    return signals
+
+
+def volatility_anchor_fade(df: pd.DataFrame, sma_period=20, deviation_mult=2.0, vol_thresh=1.2) -> list[dict]:
+    """Mean reversion at 2x ATR extremes with volume confirmation. Engle 1982 GARCH + De Bondt & Thaler 1985."""
+    min_bars = sma_period + 14 + 5
+    if len(df) < min_bars:
+        return []
+    close = df["Close"].values.astype(float)
+    high = df["High"].values.astype(float)
+    low = df["Low"].values.astype(float)
+    volume = df["Volume"].values.astype(float)
+    n = len(close)
+
+    sma = pd.Series(close).rolling(sma_period).mean().values
+    tr = np.maximum(high[1:] - low[1:], np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1])))
+    tr = np.insert(tr, 0, high[0] - low[0])
+    atr = pd.Series(tr).rolling(14, min_periods=1).mean().values
+    vol_ma = pd.Series(volume).rolling(sma_period).mean().values
+
+    signals = []
+    in_trade = False
+    side = None
+    entry_price = entry_idx = 0
+
+    for i in range(min_bars, n):
+        if np.isnan(sma[i]) or atr[i] <= 0 or vol_ma[i] <= 0:
+            continue
+        upper_dev = sma[i] + deviation_mult * atr[i]
+        lower_dev = sma[i] - deviation_mult * atr[i]
+        vol_spike = volume[i] >= vol_thresh * vol_ma[i]
+
+        if not in_trade:
+            # LONG: price crashed below lower deviation + volume spike + recovery candle
+            if close[i] <= lower_dev and vol_spike and close[i] > close[i - 1]:
+                in_trade, side, entry_price, entry_idx = True, "LONG", close[i], i
+            # SHORT: price spiked above upper deviation + volume spike + decline candle
+            elif close[i] >= upper_dev and vol_spike and close[i] < close[i - 1]:
+                in_trade, side, entry_price, entry_idx = True, "SHORT", close[i], i
+        else:
+            days = i - entry_idx
+            tp = entry_price + 3 * atr[entry_idx] if side == "LONG" else entry_price - 3 * atr[entry_idx]
+            sl = entry_price - 2 * atr[entry_idx] if side == "LONG" else entry_price + 2 * atr[entry_idx]
+            hit_tp = (side == "LONG" and close[i] >= tp) or (side == "SHORT" and close[i] <= tp)
+            hit_sl = (side == "LONG" and close[i] <= sl) or (side == "SHORT" and close[i] >= sl)
+            # Also exit if price returns to SMA (mean reversion complete)
+            mean_revert = (side == "LONG" and close[i] >= sma[i]) or (side == "SHORT" and close[i] <= sma[i])
+            if hit_tp or hit_sl or mean_revert or days >= 15:
+                pnl = ((close[i] - entry_price) / entry_price) if side == "LONG" else ((entry_price - close[i]) / entry_price)
+                reason = "tp" if hit_tp else ("sl" if hit_sl else ("mean_revert" if mean_revert else "time_exit"))
+                signals.append({"entry_idx": entry_idx, "exit_idx": i, "entry_price": entry_price,
+                                "exit_price": close[i], "pnl": pnl, "days": days, "exit_reason": reason})
+                in_trade = False
+    return signals
+
+
+def kama_pullback_continuation(df: pd.DataFrame, pullback_atr=0.5, slope_lb=5, pb_lb=3) -> list[dict]:
+    """KAMA pullback continuation: trend + pullback below KAMA + reclaim cross. Kaufman 1995."""
+    kama_period = 10
+    fast_sc_period = 2
+    slow_sc_period = 30
+    min_bars = kama_period + slope_lb + pb_lb + 20
+    if len(df) < min_bars:
+        return []
+
+    close = df["Close"].values.astype(float)
+    high = df["High"].values.astype(float)
+    low = df["Low"].values.astype(float)
+    n = len(close)
+
+    # ATR
+    tr = np.maximum(high[1:] - low[1:], np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1])))
+    tr = np.insert(tr, 0, high[0] - low[0])
+    atr = pd.Series(tr).rolling(14, min_periods=1).mean().values
+
+    # KAMA
+    fast_sc = 2.0 / (fast_sc_period + 1)
+    slow_sc = 2.0 / (slow_sc_period + 1)
+    change = np.abs(close - np.roll(close, kama_period))
+    change[:kama_period] = 0
+    vol = pd.Series(np.abs(np.diff(close, prepend=close[0]))).rolling(kama_period).sum().values
+    vol[vol == 0] = 1e-10
+    er = np.clip(change / vol, 0, 1)
+    sc = (er * (fast_sc - slow_sc) + slow_sc) ** 2
+
+    kama = np.full(n, np.nan)
+    kama[kama_period] = close[kama_period]
+    for i in range(kama_period + 1, n):
+        kama[i] = kama[i - 1] + sc[i] * (close[i] - kama[i - 1])
+
+    signals = []
+    in_trade = False
+    side = None
+    entry_price = entry_idx = 0
+
+    start = kama_period + slope_lb + pb_lb + 1
+    for i in range(start, n):
+        if np.isnan(kama[i]) or np.isnan(kama[i - 1]) or atr[i] <= 0:
+            continue
+
+        # Slope: KAMA direction over slope_lb bars
+        if np.isnan(kama[i - slope_lb]):
+            continue
+        slope_up = kama[i] > kama[i - slope_lb]
+        slope_down = kama[i] < kama[i - slope_lb]
+
+        # Pullback threshold
+        pb_amt = pullback_atr * atr[i]
+
+        # Check pullback in prior pb_lb bars (excluding current)
+        diffs = close[i - pb_lb:i] - kama[i - pb_lb:i]
+        if np.any(np.isnan(diffs)):
+            continue
+
+        had_pb_long = np.min(diffs) <= -pb_amt
+        had_pb_short = np.max(diffs) >= pb_amt
+
+        # Cross detection
+        crossed_up = close[i] > kama[i] and close[i - 1] <= kama[i - 1]
+        crossed_down = close[i] < kama[i] and close[i - 1] >= kama[i - 1]
+
+        if not in_trade:
+            if slope_up and had_pb_long and crossed_up:
+                in_trade, side, entry_price, entry_idx = True, "LONG", close[i], i
+            elif slope_down and had_pb_short and crossed_down:
+                in_trade, side, entry_price, entry_idx = True, "SHORT", close[i], i
+        else:
+            days = i - entry_idx
+            tp = entry_price + 3 * atr[entry_idx] if side == "LONG" else entry_price - 3 * atr[entry_idx]
+            sl = entry_price - 2 * atr[entry_idx] if side == "LONG" else entry_price + 2 * atr[entry_idx]
+            hit_tp = (side == "LONG" and close[i] >= tp) or (side == "SHORT" and close[i] <= tp)
+            hit_sl = (side == "LONG" and close[i] <= sl) or (side == "SHORT" and close[i] >= sl)
+            opposite = (side == "LONG" and crossed_down) or (side == "SHORT" and crossed_up)
+            if hit_tp or hit_sl or opposite or days >= 15:
+                pnl = ((close[i] - entry_price) / entry_price) if side == "LONG" else ((entry_price - close[i]) / entry_price)
+                reason = "tp" if hit_tp else ("sl" if hit_sl else ("signal" if opposite else "time_exit"))
+                signals.append({"entry_idx": entry_idx, "exit_idx": i, "entry_price": entry_price,
+                                "exit_price": close[i], "pnl": pnl, "days": days, "exit_reason": reason})
+                in_trade = False
+    return signals
+
+
+# ── NEW: Grok + Claude AI strategies (Feb 28 2026) ──────────────────────
+
+
+def williams_pr_trend_mr(df: pd.DataFrame, wr_period=14, sma_period=50) -> list[dict]:
+    """Williams %R trend-aligned pullback (Larry Williams oscillator + SMA filter). Grok AI."""
+    if len(df) < sma_period + 10:
+        return []
+    close = df["Close"].values.astype(float)
+    high = df["High"].values.astype(float)
+    low = df["Low"].values.astype(float)
+    n = len(close)
+    hh = pd.Series(high).rolling(wr_period).max().values
+    ll = pd.Series(low).rolling(wr_period).min().values
+    denom = hh - ll
+    denom[denom == 0] = np.nan
+    wr = -100 * ((hh - close) / denom)
+    sma = pd.Series(close).rolling(sma_period).mean().values
+    tr = np.maximum(high[1:] - low[1:], np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1])))
+    tr = np.insert(tr, 0, high[0] - low[0])
+    atr = pd.Series(tr).rolling(14, min_periods=1).mean().values
+    signals = []
+    in_trade = False
+    side = None
+    entry_price = entry_idx = 0
+    for i in range(sma_period + 1, n):
+        if np.isnan(wr[i]) or np.isnan(wr[i - 1]) or np.isnan(sma[i]) or atr[i] <= 0:
+            continue
+        if not in_trade:
+            if wr[i - 1] >= -80 and wr[i] < -80 and close[i] > sma[i]:
+                in_trade, side, entry_price, entry_idx = True, "LONG", close[i], i
+            elif wr[i - 1] <= -20 and wr[i] > -20 and close[i] < sma[i]:
+                in_trade, side, entry_price, entry_idx = True, "SHORT", close[i], i
+        else:
+            days = i - entry_idx
+            tp = entry_price + 3 * atr[entry_idx] if side == "LONG" else entry_price - 3 * atr[entry_idx]
+            sl = entry_price - 2 * atr[entry_idx] if side == "LONG" else entry_price + 2 * atr[entry_idx]
+            hit_tp = (side == "LONG" and close[i] >= tp) or (side == "SHORT" and close[i] <= tp)
+            hit_sl = (side == "LONG" and close[i] <= sl) or (side == "SHORT" and close[i] >= sl)
+            if hit_tp or hit_sl or days >= 15:
+                pnl = ((close[i] - entry_price) / entry_price) if side == "LONG" else ((entry_price - close[i]) / entry_price)
+                reason = "tp" if hit_tp else ("sl" if hit_sl else "time_exit")
+                signals.append({"entry_idx": entry_idx, "exit_idx": i, "entry_price": entry_price,
+                                "exit_price": close[i], "pnl": pnl, "days": days, "exit_reason": reason})
+                in_trade = False
+    return signals
+
+
+def cci_exhaustion_reversal(df: pd.DataFrame, cci_period=20, cci_threshold=150, vol_mult=1.5) -> list[dict]:
+    """CCI exhaustion reversal + volume confirmation (Lambert 1980 + Blume et al. 1994). Claude AI."""
+    if len(df) < 210:
+        return []
+    close = df["Close"].values.astype(float)
+    high = df["High"].values.astype(float)
+    low = df["Low"].values.astype(float)
+    volume = df["Volume"].values.astype(float)
+    n = len(close)
+    tp_arr = (high + low + close) / 3
+    tp_sma = pd.Series(tp_arr).rolling(cci_period).mean().values
+    tp_md = pd.Series(tp_arr).rolling(cci_period).apply(lambda x: np.abs(x - x.mean()).mean(), raw=True).values
+    tp_md[tp_md == 0] = np.nan
+    cci = (tp_arr - tp_sma) / (0.015 * tp_md)
+    vol_avg = pd.Series(volume).rolling(20).mean().values
+    vol_avg[vol_avg == 0] = np.nan
+    vol_ratio = volume / vol_avg
+    sma200 = pd.Series(close).rolling(200).mean().values
+    tr = np.maximum(high[1:] - low[1:], np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1])))
+    tr = np.insert(tr, 0, high[0] - low[0])
+    atr = pd.Series(tr).rolling(14, min_periods=1).mean().values
+    signals = []
+    in_trade = False
+    side = None
+    entry_price = entry_idx = 0
+    for i in range(201, n):
+        if np.isnan(cci[i]) or np.isnan(cci[i - 1]) or np.isnan(vol_ratio[i]) or np.isnan(sma200[i]) or atr[i] <= 0:
+            continue
+        vol_ok = vol_ratio[i] >= vol_mult
+        if not in_trade:
+            if cci[i] < -cci_threshold and cci[i - 1] >= -cci_threshold and vol_ok and close[i] > sma200[i]:
+                in_trade, side, entry_price, entry_idx = True, "LONG", close[i], i
+            elif cci[i] > cci_threshold and cci[i - 1] <= cci_threshold and vol_ok and close[i] < sma200[i]:
+                in_trade, side, entry_price, entry_idx = True, "SHORT", close[i], i
+        else:
+            days = i - entry_idx
+            tp = entry_price + 3 * atr[entry_idx] if side == "LONG" else entry_price - 3 * atr[entry_idx]
+            sl = entry_price - 2 * atr[entry_idx] if side == "LONG" else entry_price + 2 * atr[entry_idx]
+            hit_tp = (side == "LONG" and close[i] >= tp) or (side == "SHORT" and close[i] <= tp)
+            hit_sl = (side == "LONG" and close[i] <= sl) or (side == "SHORT" and close[i] >= sl)
+            mean_revert = (side == "LONG" and cci[i] >= 0 and cci[i - 1] < 0) or (side == "SHORT" and cci[i] <= 0 and cci[i - 1] > 0)
+            if hit_tp or hit_sl or mean_revert or days >= 15:
+                pnl = ((close[i] - entry_price) / entry_price) if side == "LONG" else ((entry_price - close[i]) / entry_price)
+                reason = "tp" if hit_tp else ("sl" if hit_sl else ("mean_revert" if mean_revert else "time_exit"))
+                signals.append({"entry_idx": entry_idx, "exit_idx": i, "entry_price": entry_price,
+                                "exit_price": close[i], "pnl": pnl, "days": days, "exit_reason": reason})
+                in_trade = False
+    return signals
+
+
+def donchian_adx_breakout(df: pd.DataFrame, donchian_period=20, adx_threshold=25) -> list[dict]:
+    """Donchian Channel breakout + ADX trend filter (Turtle Traders + Wilder). Claude AI."""
+    min_bars = max(donchian_period, 30) + 10
+    if len(df) < min_bars:
+        return []
+    close = df["Close"].values.astype(float)
+    high = df["High"].values.astype(float)
+    low = df["Low"].values.astype(float)
+    n = len(close)
+    upper_dc = pd.Series(high).rolling(donchian_period).max().values
+    lower_dc = pd.Series(low).rolling(donchian_period).min().values
+    tr = np.maximum(high[1:] - low[1:], np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1])))
+    tr = np.insert(tr, 0, high[0] - low[0])
+    atr = pd.Series(tr).rolling(14, min_periods=1).mean().values
+    plus_dm = np.diff(high, prepend=high[0])
+    minus_dm = -np.diff(low, prepend=low[0])
+    plus_dm = np.where((plus_dm > minus_dm) & (plus_dm > 0), plus_dm, 0.0)
+    minus_dm = np.where((minus_dm > plus_dm) & (minus_dm > 0), minus_dm, 0.0)
+    tr_s = pd.Series(tr).rolling(14).sum().values
+    tr_s[tr_s == 0] = 1e-10
+    plus_di = 100 * pd.Series(plus_dm).rolling(14).sum().values / tr_s
+    minus_di = 100 * pd.Series(minus_dm).rolling(14).sum().values / tr_s
+    di_sum = plus_di + minus_di
+    di_sum[di_sum == 0] = 1e-10
+    dx = 100 * np.abs(plus_di - minus_di) / di_sum
+    adx = pd.Series(dx).ewm(span=14, adjust=False).mean().values
+    signals = []
+    in_trade = False
+    side = None
+    entry_price = entry_idx = 0
+    for i in range(min_bars, n):
+        if np.isnan(adx[i]) or atr[i] <= 0:
+            continue
+        adx_ok = adx[i] > adx_threshold
+        if not in_trade:
+            if adx_ok and close[i] > upper_dc[i - 1] and close[i - 1] <= upper_dc[i - 1]:
+                in_trade, side, entry_price, entry_idx = True, "LONG", close[i], i
+            elif adx_ok and close[i] < lower_dc[i - 1] and close[i - 1] >= lower_dc[i - 1]:
+                in_trade, side, entry_price, entry_idx = True, "SHORT", close[i], i
+        else:
+            days = i - entry_idx
+            tp = entry_price + 4 * atr[entry_idx] if side == "LONG" else entry_price - 4 * atr[entry_idx]
+            sl = entry_price - 1.5 * atr[entry_idx] if side == "LONG" else entry_price + 1.5 * atr[entry_idx]
+            hit_tp = (side == "LONG" and close[i] >= tp) or (side == "SHORT" and close[i] <= tp)
+            hit_sl = (side == "LONG" and close[i] <= sl) or (side == "SHORT" and close[i] >= sl)
+            if hit_tp or hit_sl or days >= 20:
+                pnl = ((close[i] - entry_price) / entry_price) if side == "LONG" else ((entry_price - close[i]) / entry_price)
+                reason = "tp" if hit_tp else ("sl" if hit_sl else "time_exit")
+                signals.append({"entry_idx": entry_idx, "exit_idx": i, "entry_price": entry_price,
+                                "exit_price": close[i], "pnl": pnl, "days": days, "exit_reason": reason})
+                in_trade = False
+    return signals
+
+
+def kama_slope_reversal(df: pd.DataFrame, er_period=10, slope_lookback=5, flat_pct=0.001) -> list[dict]:
+    """KAMA slope reversal from flat period (Kaufman 1995). Claude AI."""
+    if len(df) < er_period + slope_lookback * 2 + 30:
+        return []
+    close = df["Close"].values.astype(float)
+    high = df["High"].values.astype(float)
+    low = df["Low"].values.astype(float)
+    n = len(close)
+    tr = np.maximum(high[1:] - low[1:], np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1])))
+    tr = np.insert(tr, 0, high[0] - low[0])
+    atr = pd.Series(tr).rolling(14, min_periods=1).mean().values
+    delta = np.diff(close, prepend=close[0])
+    gain = np.where(delta > 0, delta, 0).astype(float)
+    loss = np.where(delta < 0, -delta, 0).astype(float)
+    avg_gain = pd.Series(gain).ewm(span=14, adjust=False).mean().values
+    avg_loss = pd.Series(loss).ewm(span=14, adjust=False).mean().values
+    rs = np.where(avg_loss > 0, avg_gain / avg_loss, 100.0)
+    rsi = 100 - 100 / (1 + rs)
+    fast_sc = 2.0 / (2 + 1)
+    slow_sc = 2.0 / (30 + 1)
+    change = np.abs(close - np.roll(close, er_period))
+    change[:er_period] = 0
+    vol = pd.Series(np.abs(np.diff(close, prepend=close[0]))).rolling(er_period).sum().values
+    vol[vol == 0] = 1e-10
+    er = np.clip(change / vol, 0, 1)
+    sc = (er * (fast_sc - slow_sc) + slow_sc) ** 2
+    kama = np.full(n, np.nan)
+    kama[er_period] = close[er_period]
+    for i in range(er_period + 1, n):
+        kama[i] = kama[i - 1] + sc[i] * (close[i] - kama[i - 1])
+    kama_slope = np.full(n, np.nan)
+    for i in range(slope_lookback, n):
+        if kama[i - slope_lookback] != 0 and not np.isnan(kama[i - slope_lookback]):
+            kama_slope[i] = (kama[i] - kama[i - slope_lookback]) / kama[i - slope_lookback]
+    signals = []
+    in_trade = False
+    side = None
+    entry_price = entry_idx = 0
+    start = er_period + slope_lookback * 2
+    for i in range(start, n):
+        if np.isnan(kama_slope[i]) or atr[i] <= 0:
+            continue
+        prior = kama_slope[i - slope_lookback:i]
+        if np.any(np.isnan(prior)):
+            continue
+        was_flat = np.all(np.abs(prior) < flat_pct)
+        if not in_trade and was_flat:
+            if kama_slope[i] > flat_pct and rsi[i] < 60:
+                in_trade, side, entry_price, entry_idx = True, "LONG", close[i], i
+            elif kama_slope[i] < -flat_pct and rsi[i] > 40:
+                in_trade, side, entry_price, entry_idx = True, "SHORT", close[i], i
+        elif in_trade:
+            days = i - entry_idx
+            tp = entry_price + 3 * atr[entry_idx] if side == "LONG" else entry_price - 3 * atr[entry_idx]
+            sl = entry_price - 2 * atr[entry_idx] if side == "LONG" else entry_price + 2 * atr[entry_idx]
+            hit_tp = (side == "LONG" and close[i] >= tp) or (side == "SHORT" and close[i] <= tp)
+            hit_sl = (side == "LONG" and close[i] <= sl) or (side == "SHORT" and close[i] >= sl)
+            if hit_tp or hit_sl or days >= 15:
+                pnl = ((close[i] - entry_price) / entry_price) if side == "LONG" else ((entry_price - close[i]) / entry_price)
+                reason = "tp" if hit_tp else ("sl" if hit_sl else "time_exit")
+                signals.append({"entry_idx": entry_idx, "exit_idx": i, "entry_price": entry_price,
+                                "exit_price": close[i], "pnl": pnl, "days": days, "exit_reason": reason})
+                in_trade = False
+    return signals
+
+
+def volume_dryup_fade(df: pd.DataFrame, rsi_oversold=30, rsi_overbought=70, vol_dryup=0.5, vol_spike=2.0) -> list[dict]:
+    """Volume dry-up fade: RSI extreme + volume exhaustion after spike (Elder 1993). Claude AI."""
+    if len(df) < 50:
+        return []
+    close = df["Close"].values.astype(float)
+    high = df["High"].values.astype(float)
+    low = df["Low"].values.astype(float)
+    volume = df["Volume"].values.astype(float)
+    n = len(close)
+    delta = np.diff(close, prepend=close[0])
+    gain = np.where(delta > 0, delta, 0).astype(float)
+    loss = np.where(delta < 0, -delta, 0).astype(float)
+    avg_gain = pd.Series(gain).ewm(span=14, adjust=False).mean().values
+    avg_loss = pd.Series(loss).ewm(span=14, adjust=False).mean().values
+    rs = np.where(avg_loss > 0, avg_gain / avg_loss, 100.0)
+    rsi = 100 - 100 / (1 + rs)
+    vol_avg = pd.Series(volume).rolling(20).mean().values
+    vol_avg[vol_avg == 0] = np.nan
+    vol_ratio = volume / vol_avg
+    tr = np.maximum(high[1:] - low[1:], np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1])))
+    tr = np.insert(tr, 0, high[0] - low[0])
+    atr = pd.Series(tr).rolling(14, min_periods=1).mean().values
+    signals = []
+    in_trade = False
+    side = None
+    entry_price = entry_idx = 0
+    for i in range(25, n):
+        if np.isnan(rsi[i]) or np.isnan(vol_ratio[i]) or atr[i] <= 0:
+            continue
+        is_dry = vol_ratio[i] < vol_dryup
+        had_spk = any(not np.isnan(vol_ratio[j]) and vol_ratio[j] > vol_spike for j in range(max(0, i - 3), i))
+        if not in_trade and is_dry and had_spk:
+            if rsi[i] < rsi_oversold:
+                in_trade, side, entry_price, entry_idx = True, "LONG", close[i], i
+            elif rsi[i] > rsi_overbought:
+                in_trade, side, entry_price, entry_idx = True, "SHORT", close[i], i
+        elif in_trade:
+            days = i - entry_idx
+            tp = entry_price + 2 * atr[entry_idx] if side == "LONG" else entry_price - 2 * atr[entry_idx]
+            sl = entry_price - 1.5 * atr[entry_idx] if side == "LONG" else entry_price + 1.5 * atr[entry_idx]
+            hit_tp = (side == "LONG" and close[i] >= tp) or (side == "SHORT" and close[i] <= tp)
+            hit_sl = (side == "LONG" and close[i] <= sl) or (side == "SHORT" and close[i] >= sl)
+            if hit_tp or hit_sl or days >= 12:
+                pnl = ((close[i] - entry_price) / entry_price) if side == "LONG" else ((entry_price - close[i]) / entry_price)
+                reason = "tp" if hit_tp else ("sl" if hit_sl else "time_exit")
+                signals.append({"entry_idx": entry_idx, "exit_idx": i, "entry_price": entry_price,
+                                "exit_price": close[i], "pnl": pnl, "days": days, "exit_reason": reason})
+                in_trade = False
+    return signals
+
+
+# ── Perplexity AI Strategy Bundle (Feb 28 2026) ──────────────────────────
+
+
+def short_term_return_reversal(df: pd.DataFrame, lookback=3, z_thresh=2.0) -> list[dict]:
+    """Short-term return reversal: contrarian buy/sell on extreme N-bar returns.
+    Jegadeesh & Titman (1993), NY Fed Staff Report #513."""
+    if len(df) < 100:
+        return []
+    close = df["Close"].values.astype(float)
+    high = df["High"].values.astype(float)
+    low = df["Low"].values.astype(float)
+
+    ret = np.zeros(len(close))
+    for i in range(lookback, len(close)):
+        ret[i] = close[i] / close[i - lookback] - 1
+
+    ret_mean = pd.Series(ret).rolling(50, min_periods=20).mean().values
+    ret_std = pd.Series(ret).rolling(50, min_periods=20).std().values
+
+    tr = np.maximum(
+        high[1:] - low[1:],
+        np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1])),
+    )
+    tr = np.insert(tr, 0, high[0] - low[0])
+    atr = pd.Series(tr).rolling(14).mean().values
+
+    signals = []
+    in_trade = False
+    side = entry_price = entry_idx = 0
+
+    for i in range(60, len(close)):
+        if ret_std[i] <= 0 or np.isnan(ret_std[i]) or np.isnan(atr[i]) or atr[i] <= 0:
+            continue
+        z = (ret[i] - ret_mean[i]) / ret_std[i]
+
+        if not in_trade:
+            if z <= -z_thresh:
+                in_trade, side, entry_price, entry_idx = True, "LONG", close[i], i
+            elif z >= z_thresh:
+                in_trade, side, entry_price, entry_idx = True, "SHORT", close[i], i
+        else:
+            days = i - entry_idx
+            tp_mult, sl_mult = 3.0, 2.0
+            a = atr[entry_idx]
+            if side == "LONG":
+                hit_tp = close[i] >= entry_price + tp_mult * a
+                hit_sl = close[i] <= entry_price - sl_mult * a
+                pnl = (close[i] - entry_price) / entry_price
+            else:
+                hit_tp = close[i] <= entry_price - tp_mult * a
+                hit_sl = close[i] >= entry_price + sl_mult * a
+                pnl = (entry_price - close[i]) / entry_price
+            if hit_tp or hit_sl or days >= 15:
+                reason = "tp" if hit_tp else ("sl" if hit_sl else "time_exit")
+                signals.append({"entry_idx": entry_idx, "exit_idx": i, "entry_price": entry_price,
+                                "exit_price": close[i], "pnl": pnl, "days": days, "exit_reason": reason})
+                in_trade = False
+    return signals
+
+
+def vwap_volume_mean_reversion(df: pd.DataFrame, vwap_len=20, z_thresh=2.0) -> list[dict]:
+    """VWAP volume-weighted mean reversion: z-score of price vs rolling VWAP.
+    Institutional VWAP anchoring drives price back to fair value."""
+    if len(df) < 60:
+        return []
+    close = df["Close"].values.astype(float)
+    high = df["High"].values.astype(float)
+    low = df["Low"].values.astype(float)
+    volume = df["Volume"].values.astype(float)
+
+    typical = (high + low + close) / 3
+    pv = typical * volume
+    cum_pv = pd.Series(pv).rolling(vwap_len, min_periods=5).sum().values
+    cum_vol = pd.Series(volume).rolling(vwap_len, min_periods=5).sum().values
+    vwap = np.where(cum_vol > 0, cum_pv / cum_vol, np.nan)
+
+    deviation = close - vwap
+    dev_std = pd.Series(deviation).rolling(20, min_periods=10).std().values
+    vwap_z = np.where(dev_std > 0, deviation / dev_std, 0)
+
+    tr = np.maximum(
+        high[1:] - low[1:],
+        np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1])),
+    )
+    tr = np.insert(tr, 0, high[0] - low[0])
+    atr = pd.Series(tr).rolling(14).mean().values
+
+    signals = []
+    in_trade = False
+    side = entry_price = entry_idx = 0
+
+    for i in range(40, len(close)):
+        if np.isnan(vwap_z[i]) or np.isnan(atr[i]) or atr[i] <= 0:
+            continue
+
+        if not in_trade:
+            if vwap_z[i] <= -z_thresh:
+                in_trade, side, entry_price, entry_idx = True, "LONG", close[i], i
+            elif vwap_z[i] >= z_thresh:
+                in_trade, side, entry_price, entry_idx = True, "SHORT", close[i], i
+        else:
+            days = i - entry_idx
+            tp_mult, sl_mult = 3.0, 2.0
+            a = atr[entry_idx]
+            if side == "LONG":
+                hit_tp = close[i] >= entry_price + tp_mult * a
+                hit_sl = close[i] <= entry_price - sl_mult * a
+                pnl = (close[i] - entry_price) / entry_price
+            else:
+                hit_tp = close[i] <= entry_price - tp_mult * a
+                hit_sl = close[i] >= entry_price + sl_mult * a
+                pnl = (entry_price - close[i]) / entry_price
+            if hit_tp or hit_sl or days >= 15:
+                reason = "tp" if hit_tp else ("sl" if hit_sl else "time_exit")
+                signals.append({"entry_idx": entry_idx, "exit_idx": i, "entry_price": entry_price,
+                                "exit_price": close[i], "pnl": pnl, "days": days, "exit_reason": reason})
+                in_trade = False
+    return signals
+
+
+def donchian_turtle_breakout(df: pd.DataFrame, channel_len=20) -> list[dict]:
+    """Donchian/Turtle breakout: buy N-bar high, short N-bar low.
+    Richard Dennis (1983), CME Speed of Trend-Following (2018)."""
+    if len(df) < channel_len + 20:
+        return []
+    close = df["Close"].values.astype(float)
+    high = df["High"].values.astype(float)
+    low = df["Low"].values.astype(float)
+
+    upper = pd.Series(high).shift(1).rolling(channel_len, min_periods=5).max().values
+    lower = pd.Series(low).shift(1).rolling(channel_len, min_periods=5).min().values
+
+    tr = np.maximum(
+        high[1:] - low[1:],
+        np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1])),
+    )
+    tr = np.insert(tr, 0, high[0] - low[0])
+    atr = pd.Series(tr).rolling(20).mean().values
+
+    signals = []
+    in_trade = False
+    side = entry_price = entry_idx = 0
+
+    for i in range(channel_len + 2, len(close)):
+        if np.isnan(upper[i]) or np.isnan(atr[i]) or atr[i] <= 0:
+            continue
+
+        if not in_trade:
+            # Fresh breakout: current breaks, previous didn't
+            if close[i] > upper[i] and close[i - 1] <= upper[i - 1]:
+                in_trade, side, entry_price, entry_idx = True, "LONG", close[i], i
+            elif close[i] < lower[i] and close[i - 1] >= lower[i - 1]:
+                in_trade, side, entry_price, entry_idx = True, "SHORT", close[i], i
+        else:
+            days = i - entry_idx
+            tp_mult, sl_mult = 4.0, 2.0  # wider for trend
+            a = atr[entry_idx]
+            if side == "LONG":
+                hit_tp = close[i] >= entry_price + tp_mult * a
+                hit_sl = close[i] <= entry_price - sl_mult * a
+                pnl = (close[i] - entry_price) / entry_price
+            else:
+                hit_tp = close[i] <= entry_price - tp_mult * a
+                hit_sl = close[i] >= entry_price + sl_mult * a
+                pnl = (entry_price - close[i]) / entry_price
+            if hit_tp or hit_sl or days >= 20:
+                reason = "tp" if hit_tp else ("sl" if hit_sl else "time_exit")
+                signals.append({"entry_idx": entry_idx, "exit_idx": i, "entry_price": entry_price,
+                                "exit_price": close[i], "pnl": pnl, "days": days, "exit_reason": reason})
+                in_trade = False
+    return signals
+
+
+def triple_ma_trend(df: pd.DataFrame, fast=10, mid=30, slow=90) -> list[dict]:
+    """Triple EMA trend-following: aligned EMA 10/30/90 + price breakout.
+    CME 'Speed of Trend-Following' (2018), PrimeXBT triple MA crossover."""
+    if len(df) < slow + 20:
+        return []
+    close = df["Close"].values.astype(float)
+    high = df["High"].values.astype(float)
+    low = df["Low"].values.astype(float)
+
+    ema_f = pd.Series(close).ewm(span=fast, adjust=False).mean().values
+    ema_m = pd.Series(close).ewm(span=mid, adjust=False).mean().values
+    ema_s = pd.Series(close).ewm(span=slow, adjust=False).mean().values
+
+    tr = np.maximum(
+        high[1:] - low[1:],
+        np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1])),
+    )
+    tr = np.insert(tr, 0, high[0] - low[0])
+    atr = pd.Series(tr).rolling(14).mean().values
+
+    signals = []
+    in_trade = False
+    side = entry_price = entry_idx = 0
+
+    for i in range(slow + 1, len(close)):
+        if np.isnan(atr[i]) or atr[i] <= 0:
+            continue
+
+        if not in_trade:
+            # Bull stack + price crosses above fast EMA
+            if ema_f[i] > ema_m[i] > ema_s[i] and close[i] > ema_f[i] and close[i - 1] <= ema_f[i - 1]:
+                in_trade, side, entry_price, entry_idx = True, "LONG", close[i], i
+            # Bear stack + price crosses below fast EMA
+            elif ema_f[i] < ema_m[i] < ema_s[i] and close[i] < ema_f[i] and close[i - 1] >= ema_f[i - 1]:
+                in_trade, side, entry_price, entry_idx = True, "SHORT", close[i], i
+        else:
+            days = i - entry_idx
+            tp_mult, sl_mult = 4.0, 2.0  # wider for trend
+            a = atr[entry_idx]
+            if side == "LONG":
+                hit_tp = close[i] >= entry_price + tp_mult * a
+                hit_sl = close[i] <= entry_price - sl_mult * a
+                pnl = (close[i] - entry_price) / entry_price
+            else:
+                hit_tp = close[i] <= entry_price - tp_mult * a
+                hit_sl = close[i] >= entry_price + sl_mult * a
+                pnl = (entry_price - close[i]) / entry_price
+            if hit_tp or hit_sl or days >= 20:
+                reason = "tp" if hit_tp else ("sl" if hit_sl else "time_exit")
+                signals.append({"entry_idx": entry_idx, "exit_idx": i, "entry_price": entry_price,
+                                "exit_price": close[i], "pnl": pnl, "days": days, "exit_reason": reason})
+                in_trade = False
+    return signals
+
+
 STRATEGIES = {
     "connors_rsi2": {
         "func": connors_rsi2,
@@ -869,6 +1658,86 @@ STRATEGIES = {
     "dual_momentum": {
         "func": dual_momentum,
         "desc": "Dual Momentum: absolute + relative (Antonacci 2014)",
+        "type": "trend_following",
+        "academic": True,
+    },
+    "kama_adaptive_trend": {
+        "func": kama_adaptive_trend,
+        "desc": "KAMA single crossover: price vs adaptive MA (Kaufman 1998)",
+        "type": "trend_following",
+        "academic": True,
+    },
+    "kama_adx_trend": {
+        "func": kama_adx_trend,
+        "desc": "KAMA fast/slow crossover + ADX >= 25 trend filter (Kaufman + Wilder)",
+        "type": "trend_following",
+        "academic": True,
+    },
+    "volatility_anchor_fade": {
+        "func": volatility_anchor_fade,
+        "desc": "Mean reversion at 2x ATR extremes + volume spike (Engle 1982 GARCH)",
+        "type": "mean_reversion",
+        "academic": True,
+    },
+    "kama_pullback_continuation": {
+        "func": kama_pullback_continuation,
+        "desc": "KAMA pullback continuation: trend + pullback + reclaim (Kaufman 1995)",
+        "type": "trend_following",
+        "academic": True,
+    },
+    # ── Grok + Claude AI strategies (Feb 28 2026) ──
+    "williams_pr_trend_mr": {
+        "func": williams_pr_trend_mr,
+        "desc": "Williams %R trend-aligned pullback (Larry Williams + SMA filter). Grok AI.",
+        "type": "mean_reversion",
+        "academic": True,
+    },
+    "cci_exhaustion_reversal": {
+        "func": cci_exhaustion_reversal,
+        "desc": "CCI exhaustion reversal + volume confirmation (Lambert 1980). Claude AI.",
+        "type": "mean_reversion",
+        "academic": True,
+    },
+    "donchian_adx_breakout": {
+        "func": donchian_adx_breakout,
+        "desc": "Donchian Channel breakout + ADX trend filter (Turtle Traders). Claude AI.",
+        "type": "trend_following",
+        "academic": True,
+    },
+    "kama_slope_reversal": {
+        "func": kama_slope_reversal,
+        "desc": "KAMA slope reversal from flat period (Kaufman 1995). Claude AI.",
+        "type": "trend_following",
+        "academic": True,
+    },
+    "volume_dryup_fade": {
+        "func": volume_dryup_fade,
+        "desc": "Volume dry-up fade: RSI extreme + exhaustion after spike (Elder 1993). Claude AI.",
+        "type": "mean_reversion",
+        "academic": True,
+    },
+    # ── Perplexity AI Strategy Bundle (Feb 28 2026) ──
+    "short_term_return_reversal": {
+        "func": short_term_return_reversal,
+        "desc": "Short-term return reversal: contrarian z-score (Jegadeesh & Titman 1993). Perplexity AI.",
+        "type": "mean_reversion",
+        "academic": True,
+    },
+    "vwap_volume_mean_reversion": {
+        "func": vwap_volume_mean_reversion,
+        "desc": "VWAP volume-weighted mean reversion: z-score vs rolling VWAP. Perplexity AI.",
+        "type": "mean_reversion",
+        "academic": True,
+    },
+    "donchian_turtle_breakout": {
+        "func": donchian_turtle_breakout,
+        "desc": "Donchian/Turtle breakout: N-bar high/low (Richard Dennis 1983). Perplexity AI.",
+        "type": "trend_following",
+        "academic": True,
+    },
+    "triple_ma_trend": {
+        "func": triple_ma_trend,
+        "desc": "Triple EMA trend-following: aligned 10/30/90 + breakout (CME 2018). Perplexity AI.",
         "type": "trend_following",
         "academic": True,
     },
