@@ -172,5 +172,10 @@ jobs:
           git commit -m "Update goldmine data - $(date -u '+%Y-%m-%d %H:%M UTC')"
           # Pull with rebase to handle concurrent changes
           git pull --rebase origin main || git pull origin main || true
-          git push origin main || (sleep 5 && git push origin main)
+          for i in 1 2 3; do
+          git pull --rebase origin main || true
+          git push origin main && break
+          echo "Push attempt $i failed, retrying in 5s..."
+          sleep 5
+        done
         fi
