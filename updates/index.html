@@ -28167,18 +28167,18 @@
               var hasVisible = false;
               // Check if any month in this header group is visible
               for (var mk in visibleMonths) {
-                "e    ebruary", "Jan" matches "January", "Dec" matches "December"
-                var sh       h = mk.split(' ')[0];
-                if (headerText.indexOf(shortMonth) === 0 || h       xt.toLowerCase().indexOf(shortMonth.toLowerCase()        {
+                // "Feb" matches "February", "Jan" matches "January", "Dec" matches "December"
+                var shortMonth = mk.split(' ')[0];
+                if (headerText.indexOf(shortMonth) === 0 || headerText.toLowerCase().indexOf(shortMonth.toLowerCase()) !== -1) {
                   hasVisible = true;
                   break;
                 }
-          }
-              yearHeaders[y].style.display = hasVisible ? '       ne';
+              }
+              yearHeaders[y].style.display = hasVisible ? '' : 'none';
             }
 
             // Show/hide no results message
-            document.g    ementById('noResults').style.display = visibleCount === 0 ? 'block' : 'none';
+            document.getElementById('noResults').style.display = visibleCount === 0 ? 'block' : 'none';
             document.getElementById('updatesContainer').style.display = visibleCount === 0 ? 'none' : '';
           }
         })();
