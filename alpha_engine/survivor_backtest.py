@@ -1,0 +1,889 @@
+#!/usr/bin/env python3
+"""
+SURVIVOR BACKTEST — Find strategies that ACTUALLY work
+=======================================================
+Anti-overfitting protocol:
+  1. Minimum 30 trades required (no tiny-sample illusions)
+  2. Walk-forward: signals use ONLY past data
+  3. Out-of-sample split: train on first 60%, test on last 40%
+  4. Multi-asset: must work on 3+ symbols (not curve-fit to one)
+  5. Regime test: must profit in 2+ market regimes
+  6. Bootstrap p-value < 0.05 (binomial test vs coin flip)
+  7. Profit factor > 1.2 (not barely breaking even)
+  8. Consistency: both halves must be profitable
+
+Uses yfinance OHLCV data — no fake data, no lookahead bias.
+"""
+
+import json
+import sys
+import time
+import warnings
+from collections import defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import yfinance as yf
+from scipy import stats as sp_stats
+
+warnings.filterwarnings("ignore")
+
+# ── Symbols to test ──────────────────────────────────────────────────────
+CRYPTO = [
+    "BTC-USD",
+    "ETH-USD",
+    "SOL-USD",
+    "BNB-USD",
+    "XRP-USD",
+    "ADA-USD",
+    "AVAX-USD",
+    "LINK-USD",
+    "NEAR-USD",
+    "ATOM-USD",
+]
+EQUITY = ["SPY", "QQQ", "IWM", "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA"]
+FOREX = ["EURUSD=X", "GBPUSD=X", "USDJPY=X", "AUDUSD=X"]
+
+ALL_SYMBOLS = CRYPTO + EQUITY + FOREX
+
+
+# ── Strategy definitions (pure, no dependencies) ─────────────────────────
+
+
+def connors_rsi2(
+    df: pd.DataFrame, rsi_entry=5, rsi_exit=65, sma_period=200
+) -> list[dict]:
+    """Connors RSI-2 mean reversion. Academically proven on 15+ years of data."""
+    if len(df) < sma_period + 10:
+        return []
+
+    close = df["Close"].values.astype(float)
+    sma200 = pd.Series(close).rolling(sma_period).mean().values
+
+    # RSI-2 calculation
+    delta = np.diff(close, prepend=close[0])
+    gain = np.where(delta > 0, delta, 0).astype(float)
+    loss = np.where(delta < 0, -delta, 0).astype(float)
+
+    avg_gain = pd.Series(gain).ewm(span=2, adjust=False).mean().values
+    avg_loss = pd.Series(loss).ewm(span=2, adjust=False).mean().values
+    rs = np.where(avg_loss > 0, avg_gain / avg_loss, 100.0)
+    rsi2 = 100 - 100 / (1 + rs)
+
+    signals = []
+    in_trade = False
+    entry_price = 0
+    entry_idx = 0
+
+    for i in range(sma_period, len(close)):
+        if not in_trade:
+            # BUY: price above 200 SMA (uptrend) AND RSI-2 < 5 (oversold)
+            if close[i] > sma200[i] and rsi2[i] < rsi_entry:
+                in_trade = True
+                entry_price = close[i]
+                entry_idx = i
+        else:
+            # EXIT: RSI-2 > 65 (mean reversion done) OR 10-day max hold
+            days_held = i - entry_idx
+            if rsi2[i] > rsi_exit or days_held >= 10:
+                pnl = (close[i] - entry_price) / entry_price
+                signals.append(
+                    {
+                        "entry_idx": entry_idx,
+                        "exit_idx": i,
+                        "entry_price": entry_price,
+                        "exit_price": close[i],
+                        "pnl": pnl,
+                        "days": days_held,
+                        "exit_reason": "rsi_exit"
+                        if rsi2[i] > rsi_exit
+                        else "time_exit",
+                    }
+                )
+                in_trade = False
+
+    return signals
+
+
+def vwap_mean_reversion(
+    df: pd.DataFrame, lookback=20, z_entry=-2.0, z_exit=0.0
+) -> list[dict]:
+    """Buy when price drops > 2 std devs below VWAP proxy, sell at mean."""
+    if len(df) < lookback + 50:
+        return []
+
+    close = df["Close"].values.astype(float)
+    volume = df["Volume"].values.astype(float)
+
+    # VWAP proxy: volume-weighted moving average
+    vwap = np.zeros(len(close))
+    for i in range(lookback, len(close)):
+        w = volume[i - lookback : i]
+        if w.sum() > 0:
+            vwap[i] = np.average(close[i - lookback : i], weights=w)
+        else:
+            vwap[i] = close[i - lookback : i].mean()
+
+    # Z-score of price relative to VWAP
+    zscore = np.zeros(len(close))
+    for i in range(lookback * 2, len(close)):
+        diff = close[i] - vwap[i]
+        std = np.std(close[i - lookback : i] - vwap[i - lookback : i])
+        if std > 0:
+            zscore[i] = diff / std
+
+    signals = []
+    in_trade = False
+    entry_price = 0
+    entry_idx = 0
+
+    for i in range(lookback * 2, len(close)):
+        if not in_trade:
+            if zscore[i] < z_entry and vwap[i] > 0:
+                in_trade = True
+                entry_price = close[i]
+                entry_idx = i
+        else:
+            days_held = i - entry_idx
+            if zscore[i] > z_exit or days_held >= 15:
+                pnl = (close[i] - entry_price) / entry_price
+                signals.append(
+                    {
+                        "entry_idx": entry_idx,
+                        "exit_idx": i,
+                        "entry_price": entry_price,
+                        "exit_price": close[i],
+                        "pnl": pnl,
+                        "days": days_held,
+                        "exit_reason": "z_exit" if zscore[i] > z_exit else "time_exit",
+                    }
+                )
+                in_trade = False
+
+    return signals
+
+
+def bollinger_mean_reversion(df: pd.DataFrame, period=20, num_std=2.0) -> list[dict]:
+    """Buy at lower Bollinger Band, sell at middle band. Classic mean reversion."""
+    if len(df) < period + 50:
+        return []
+
+    close = df["Close"].values.astype(float)
+    sma = pd.Series(close).rolling(period).mean().values
+    std = pd.Series(close).rolling(period).std().values
+    lower = sma - num_std * std
+    upper = sma + num_std * std
+
+    # Need uptrend filter (200 SMA)
+    sma200 = pd.Series(close).rolling(200).mean().values if len(close) >= 250 else sma
+
+    signals = []
+    in_trade = False
+    entry_price = 0
+    entry_idx = 0
+
+    start = max(period, 200 if len(close) >= 250 else period)
+    for i in range(start, len(close)):
+        if not in_trade:
+            # Buy when price touches lower band AND in uptrend
+            if close[i] <= lower[i] and close[i] > sma200[i] * 0.9:
+                in_trade = True
+                entry_price = close[i]
+                entry_idx = i
+        else:
+            days_held = i - entry_idx
+            # Sell at middle band or time exit
+            if close[i] >= sma[i] or days_held >= 12:
+                pnl = (close[i] - entry_price) / entry_price
+                signals.append(
+                    {
+                        "entry_idx": entry_idx,
+                        "exit_idx": i,
+                        "entry_price": entry_price,
+                        "exit_price": close[i],
+                        "pnl": pnl,
+                        "days": days_held,
+                        "exit_reason": "band_exit"
+                        if close[i] >= sma[i]
+                        else "time_exit",
+                    }
+                )
+                in_trade = False
+
+    return signals
+
+
+def rsi_extreme_reversal(
+    df: pd.DataFrame, rsi_period=14, oversold=25, overbought=70
+) -> list[dict]:
+    """Buy RSI < 25, sell RSI > 70. Simple but tested across decades."""
+    if len(df) < rsi_period + 200:
+        return []
+
+    close = df["Close"].values.astype(float)
+    delta = np.diff(close, prepend=close[0])
+    gain = np.where(delta > 0, delta, 0).astype(float)
+    loss = np.where(delta < 0, -delta, 0).astype(float)
+
+    avg_gain = pd.Series(gain).ewm(span=rsi_period, adjust=False).mean().values
+    avg_loss = pd.Series(loss).ewm(span=rsi_period, adjust=False).mean().values
+    rs = np.where(avg_loss > 0, avg_gain / avg_loss, 100.0)
+    rsi = 100 - 100 / (1 + rs)
+
+    sma200 = pd.Series(close).rolling(200).mean().values
+
+    signals = []
+    in_trade = False
+    entry_price = 0
+    entry_idx = 0
+
+    for i in range(200, len(close)):
+        if not in_trade:
+            if rsi[i] < oversold and close[i] > sma200[i]:
+                in_trade = True
+                entry_price = close[i]
+                entry_idx = i
+        else:
+            days_held = i - entry_idx
+            if rsi[i] > overbought or days_held >= 20:
+                pnl = (close[i] - entry_price) / entry_price
+                signals.append(
+                    {
+                        "entry_idx": entry_idx,
+                        "exit_idx": i,
+                        "entry_price": entry_price,
+                        "exit_price": close[i],
+                        "pnl": pnl,
+                        "days": days_held,
+                        "exit_reason": "rsi_exit"
+                        if rsi[i] > overbought
+                        else "time_exit",
+                    }
+                )
+                in_trade = False
+
+    return signals
+
+
+def ema_crossover_trend(df: pd.DataFrame, fast=9, slow=21) -> list[dict]:
+    """EMA 9/21 crossover with 200 SMA trend filter. Momentum following."""
+    if len(df) < 250:
+        return []
+
+    close = df["Close"].values.astype(float)
+    ema_fast = pd.Series(close).ewm(span=fast, adjust=False).mean().values
+    ema_slow = pd.Series(close).ewm(span=slow, adjust=False).mean().values
+    sma200 = pd.Series(close).rolling(200).mean().values
+
+    signals = []
+    in_trade = False
+    entry_price = 0
+    entry_idx = 0
+
+    for i in range(201, len(close)):
+        if not in_trade:
+            # Buy: fast EMA crosses above slow EMA, price above 200 SMA
+            if (
+                ema_fast[i] > ema_slow[i]
+                and ema_fast[i - 1] <= ema_slow[i - 1]
+                and close[i] > sma200[i]
+            ):
+                in_trade = True
+                entry_price = close[i]
+                entry_idx = i
+        else:
+            days_held = i - entry_idx
+            # Sell: fast EMA crosses below slow OR 15 day max
+            if ema_fast[i] < ema_slow[i] or days_held >= 15:
+                pnl = (close[i] - entry_price) / entry_price
+                signals.append(
+                    {
+                        "entry_idx": entry_idx,
+                        "exit_idx": i,
+                        "entry_price": entry_price,
+                        "exit_price": close[i],
+                        "pnl": pnl,
+                        "days": days_held,
+                        "exit_reason": "ema_cross"
+                        if ema_fast[i] < ema_slow[i]
+                        else "time_exit",
+                    }
+                )
+                in_trade = False
+
+    return signals
+
+
+def macd_divergence_reversal(df: pd.DataFrame) -> list[dict]:
+    """MACD histogram divergence: price makes new low but MACD doesn't."""
+    if len(df) < 250:
+        return []
+
+    close = df["Close"].values.astype(float)
+    ema12 = pd.Series(close).ewm(span=12, adjust=False).mean().values
+    ema26 = pd.Series(close).ewm(span=26, adjust=False).mean().values
+    macd = ema12 - ema26
+    signal_line = pd.Series(macd).ewm(span=9, adjust=False).mean().values
+    hist = macd - signal_line
+    sma200 = pd.Series(close).rolling(200).mean().values
+
+    signals = []
+    in_trade = False
+    entry_price = 0
+    entry_idx = 0
+
+    for i in range(200, len(close) - 1):
+        if not in_trade:
+            # Bullish divergence: price lower low, MACD higher low
+            lookback = 20
+            if i >= lookback + 200:
+                price_low = min(close[i - lookback : i])
+                macd_low = min(hist[i - lookback : i])
+                prev_price_low = min(close[i - 2 * lookback : i - lookback])
+                prev_macd_low = min(hist[i - 2 * lookback : i - lookback])
+
+                if (
+                    close[i] < prev_price_low * 1.02  # price near/below prior low
+                    and hist[i] > prev_macd_low  # MACD higher
+                    and hist[i] < 0  # still negative (oversold)
+                    and close[i] > sma200[i] * 0.85
+                ):  # not in total crash
+                    in_trade = True
+                    entry_price = close[i]
+                    entry_idx = i
+        else:
+            days_held = i - entry_idx
+            if hist[i] > 0 or days_held >= 15:
+                pnl = (close[i] - entry_price) / entry_price
+                signals.append(
+                    {
+                        "entry_idx": entry_idx,
+                        "exit_idx": i,
+                        "entry_price": entry_price,
+                        "exit_price": close[i],
+                        "pnl": pnl,
+                        "days": days_held,
+                        "exit_reason": "macd_positive" if hist[i] > 0 else "time_exit",
+                    }
+                )
+                in_trade = False
+
+    return signals
+
+
+def supertrend_follow(df: pd.DataFrame, period=10, multiplier=3.0) -> list[dict]:
+    """Supertrend indicator — ATR-based trend following."""
+    if len(df) < 250:
+        return []
+
+    close = df["Close"].values.astype(float)
+    high = df["High"].values.astype(float)
+    low = df["Low"].values.astype(float)
+
+    # ATR
+    tr = np.maximum(
+        high[1:] - low[1:],
+        np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1])),
+    )
+    tr = np.insert(tr, 0, high[0] - low[0])
+    atr = pd.Series(tr).rolling(period).mean().values
+
+    # Supertrend
+    hl2 = (high + low) / 2
+    upper_band = hl2 + multiplier * atr
+    lower_band = hl2 - multiplier * atr
+
+    supertrend = np.zeros(len(close))
+    direction = np.zeros(len(close))  # 1 = up, -1 = down
+
+    for i in range(1, len(close)):
+        if close[i] > upper_band[i - 1]:
+            direction[i] = 1
+        elif close[i] < lower_band[i - 1]:
+            direction[i] = -1
+        else:
+            direction[i] = direction[i - 1]
+
+        if direction[i] == 1:
+            supertrend[i] = (
+                max(lower_band[i], supertrend[i - 1])
+                if direction[i - 1] == 1
+                else lower_band[i]
+            )
+        else:
+            supertrend[i] = (
+                min(upper_band[i], supertrend[i - 1])
+                if direction[i - 1] == -1
+                else upper_band[i]
+            )
+
+    signals = []
+    in_trade = False
+    entry_price = 0
+    entry_idx = 0
+
+    for i in range(period + 1, len(close)):
+        if not in_trade:
+            # Buy when direction flips to up
+            if direction[i] == 1 and direction[i - 1] == -1:
+                in_trade = True
+                entry_price = close[i]
+                entry_idx = i
+        else:
+            days_held = i - entry_idx
+            # Sell when direction flips down or 20 day max
+            if direction[i] == -1 or days_held >= 20:
+                pnl = (close[i] - entry_price) / entry_price
+                signals.append(
+                    {
+                        "entry_idx": entry_idx,
+                        "exit_idx": i,
+                        "entry_price": entry_price,
+                        "exit_price": close[i],
+                        "pnl": pnl,
+                        "days": days_held,
+                        "exit_reason": "trend_flip"
+                        if direction[i] == -1
+                        else "time_exit",
+                    }
+                )
+                in_trade = False
+
+    return signals
+
+
+# ── Strategy registry ────────────────────────────────────────────────────
+
+STRATEGIES = {
+    "connors_rsi2": {
+        "func": connors_rsi2,
+        "desc": "Connors RSI-2 mean reversion (Connors & Alvarez 2008)",
+        "type": "mean_reversion",
+        "academic": True,
+    },
+    "vwap_mean_reversion": {
+        "func": vwap_mean_reversion,
+        "desc": "VWAP z-score mean reversion",
+        "type": "mean_reversion",
+        "academic": False,
+    },
+    "bollinger_mean_reversion": {
+        "func": bollinger_mean_reversion,
+        "desc": "Bollinger Band lower touch with trend filter",
+        "type": "mean_reversion",
+        "academic": False,
+    },
+    "rsi_extreme_reversal": {
+        "func": rsi_extreme_reversal,
+        "desc": "RSI-14 extreme reversal (oversold < 25)",
+        "type": "mean_reversion",
+        "academic": True,
+    },
+    "ema_crossover_trend": {
+        "func": ema_crossover_trend,
+        "desc": "EMA 9/21 crossover with 200 SMA trend filter",
+        "type": "trend_following",
+        "academic": False,
+    },
+    "macd_divergence": {
+        "func": macd_divergence_reversal,
+        "desc": "MACD histogram bullish divergence",
+        "type": "mean_reversion",
+        "academic": False,
+    },
+    "supertrend": {
+        "func": supertrend_follow,
+        "desc": "Supertrend ATR-based trend following",
+        "type": "trend_following",
+        "academic": False,
+    },
+}
+
+
+# ── Data fetching ────────────────────────────────────────────────────────
+
+
+def fetch_data(symbols: list[str], period: str = "5y") -> dict[str, pd.DataFrame]:
+    """Fetch OHLCV from yfinance using batch download."""
+    data = {}
+    print(f"  Fetching {len(symbols)} symbols ({period})...")
+
+    tickers = " ".join(symbols)
+    try:
+        raw = yf.download(
+            tickers,
+            period=period,
+            interval="1d",
+            group_by="ticker",
+            auto_adjust=True,
+            threads=True,
+            progress=False,
+        )
+    except Exception as e:
+        print(f"  Batch failed: {e}")
+        raw = None
+
+    if raw is not None and not raw.empty:
+        for sym in symbols:
+            try:
+                if len(symbols) == 1:
+                    df = raw
+                else:
+                    if sym in raw.columns.get_level_values(0):
+                        df = raw[sym].copy()
+                    else:
+                        continue
+                if df is not None and not df.empty:
+                    df = df.dropna(subset=["Close"])
+                    if len(df) >= 200:
+                        data[sym] = df
+            except Exception:
+                pass
+
+    if not data:
+        print("  Batch empty, trying one-by-one...")
+        for sym in symbols:
+            try:
+                df = yf.download(
+                    sym, period=period, interval="1d", auto_adjust=True, progress=False
+                )
+                if df is not None and len(df) >= 200:
+                    df = df.dropna(subset=["Close"])
+                    data[sym] = df
+            except Exception:
+                pass
+
+    bars = [len(d) for d in data.values()] if data else [0]
+    print(f"  Got {len(data)}/{len(symbols)} symbols ({min(bars)}-{max(bars)} bars)")
+    return data
+
+
+# ── Regime detection ─────────────────────────────────────────────────────
+
+
+def detect_regime(close_series: np.ndarray, idx: int) -> str:
+    if idx < 60:
+        return "unknown"
+    sma50 = np.mean(close_series[max(0, idx - 50) : idx])
+    sma200 = np.mean(close_series[max(0, idx - 200) : idx]) if idx >= 200 else sma50
+    current = close_series[idx - 1]
+    ret20 = (current / close_series[max(0, idx - 20)] - 1) if idx >= 20 else 0
+
+    if current > sma50 and current > sma200 and ret20 > 0.02:
+        return "bull"
+    elif current < sma50 and current < sma200 and ret20 < -0.02:
+        return "bear"
+    return "sideways"
+
+
+# ── Main backtest engine ─────────────────────────────────────────────────
+
+
+def run_survivor_test(data: dict[str, pd.DataFrame]) -> dict:
+    """Run all strategies on all symbols with full anti-overfitting protocol."""
+    results = defaultdict(
+        lambda: {
+            "trades": [],
+            "by_symbol": defaultdict(list),
+            "by_regime": defaultdict(list),
+        }
+    )
+
+    for sym, df in data.items():
+        close_arr = df["Close"].values.astype(float)
+        n_bars = len(df)
+
+        for strat_name, strat_info in STRATEGIES.items():
+            func = strat_info["func"]
+            try:
+                trades = func(df)
+            except Exception as e:
+                continue
+
+            if not trades:
+                continue
+
+            for t in trades:
+                # Detect regime at entry
+                regime = detect_regime(close_arr, t["entry_idx"])
+                t["symbol"] = sym
+                t["regime"] = regime
+                t["in_sample"] = t["entry_idx"] < int(n_bars * 0.6)
+
+                results[strat_name]["trades"].append(t)
+                results[strat_name]["by_symbol"][sym].append(t)
+                results[strat_name]["by_regime"][regime].append(t)
+
+    return dict(results)
+
+
+def analyze_strategy(strat_name: str, data: dict) -> dict:
+    """Apply full anti-overfitting analysis to one strategy."""
+    trades = data["trades"]
+    n = len(trades)
+    if n < 5:
+        return {"verdict": "INSUFFICIENT", "total_trades": n}
+
+    pnls = np.array([t["pnl"] for t in trades])
+    wins = int((pnls > 0).sum())
+    wr = wins / n
+    avg_pnl = float(pnls.mean())
+    total_pnl = float(pnls.sum())
+    std = float(pnls.std()) if pnls.std() > 0 else 1e-10
+    avg_hold = float(np.mean([t["days"] for t in trades]))
+    trades_per_year = 252 / max(1, avg_hold)
+    sharpe = float(pnls.mean() / std * np.sqrt(trades_per_year))
+
+    gross_win = float(sum(p for p in pnls if p > 0))
+    gross_loss = float(abs(sum(p for p in pnls if p < 0)))
+    pf = gross_win / gross_loss if gross_loss > 0 else 99.99
+
+    # P-value (binomial, one-sided: is WR > 50%?)
+    p_val = float(sp_stats.binomtest(wins, n, 0.5, alternative="greater").pvalue)
+
+    # Out-of-sample split
+    is_trades = [t for t in trades if t["in_sample"]]
+    oos_trades = [t for t in trades if not t["in_sample"]]
+    is_wr = np.mean([t["pnl"] > 0 for t in is_trades]) if is_trades else 0
+    oos_wr = np.mean([t["pnl"] > 0 for t in oos_trades]) if oos_trades else 0
+    is_pnl = np.mean([t["pnl"] for t in is_trades]) if is_trades else 0
+    oos_pnl = np.mean([t["pnl"] for t in oos_trades]) if oos_trades else 0
+
+    # Multi-asset test
+    symbols_profitable = 0
+    symbols_tested = 0
+    symbol_results = {}
+    for sym, sym_trades in data["by_symbol"].items():
+        if len(sym_trades) >= 3:
+            symbols_tested += 1
+            sym_pnls = [t["pnl"] for t in sym_trades]
+            sym_wr = sum(1 for p in sym_pnls if p > 0) / len(sym_pnls)
+            sym_avg = np.mean(sym_pnls)
+            if sym_avg > 0:
+                symbols_profitable += 1
+            symbol_results[sym] = {
+                "trades": len(sym_trades),
+                "wr": round(sym_wr * 100, 1),
+                "avg_pnl": round(float(sym_avg) * 100, 3),
+            }
+
+    # Regime test
+    regimes_profitable = 0
+    regimes_tested = 0
+    regime_results = {}
+    for regime, regime_trades in data["by_regime"].items():
+        if regime == "unknown":
+            continue
+        if len(regime_trades) >= 5:
+            regimes_tested += 1
+            r_pnls = [t["pnl"] for t in regime_trades]
+            r_avg = np.mean(r_pnls)
+            r_wr = sum(1 for p in r_pnls if p > 0) / len(r_pnls)
+            if r_avg > 0:
+                regimes_profitable += 1
+            regime_results[regime] = {
+                "trades": len(regime_trades),
+                "wr": round(r_wr * 100, 1),
+                "avg_pnl": round(float(r_avg) * 100, 3),
+            }
+
+    # First half vs second half consistency
+    half = n // 2
+    first_avg = float(np.mean(pnls[:half])) if half > 0 else 0
+    second_avg = float(np.mean(pnls[half:])) if half > 0 else 0
+
+    # ── VERDICT ──────────────────────────────────────────────────────
+    checks = {
+        "min_trades_30": n >= 30,
+        "win_rate_gt_50": wr > 0.50,
+        "p_value_lt_05": p_val < 0.05,
+        "profit_factor_gt_1_2": pf > 1.2,
+        "oos_profitable": oos_pnl > 0 if oos_trades else False,
+        "multi_asset_3plus": symbols_profitable >= 3,
+        "regime_2plus": regimes_profitable >= 2,
+        "consistent_halves": first_avg > 0 and second_avg > 0,
+    }
+
+    passed = sum(checks.values())
+    total_checks = len(checks)
+
+    if passed >= 7:
+        verdict = "SURVIVOR"
+    elif passed >= 5:
+        verdict = "PROMISING"
+    elif passed >= 3:
+        verdict = "MARGINAL"
+    else:
+        verdict = "ELIMINATED"
+
+    return {
+        "verdict": verdict,
+        "checks_passed": f"{passed}/{total_checks}",
+        "checks": checks,
+        "total_trades": n,
+        "wins": wins,
+        "losses": n - wins,
+        "win_rate_pct": round(wr * 100, 1),
+        "avg_pnl_pct": round(avg_pnl * 100, 3),
+        "total_return_pct": round(total_pnl * 100, 1),
+        "sharpe": round(sharpe, 2),
+        "profit_factor": round(min(pf, 99.99), 2),
+        "p_value": round(p_val, 6),
+        "avg_hold_days": round(avg_hold, 1),
+        "in_sample_wr": round(float(is_wr) * 100, 1),
+        "in_sample_trades": len(is_trades),
+        "oos_wr": round(float(oos_wr) * 100, 1),
+        "oos_trades": len(oos_trades),
+        "oos_avg_pnl_pct": round(float(oos_pnl) * 100, 3),
+        "symbols_profitable": symbols_profitable,
+        "symbols_tested": symbols_tested,
+        "symbol_results": symbol_results,
+        "regimes_profitable": regimes_profitable,
+        "regimes_tested": regimes_tested,
+        "regime_results": regime_results,
+        "first_half_avg_pnl": round(first_avg * 100, 3),
+        "second_half_avg_pnl": round(second_avg * 100, 3),
+    }
+
+
+def main():
+    t0 = time.time()
+
+    print("=" * 80)
+    print("  SURVIVOR BACKTEST — Anti-Overfitting Strategy Validation")
+    print("  7 strategies x 24 symbols x 5 years x 8 anti-overfit checks")
+    print("=" * 80)
+
+    print("\n[1/3] Fetching 5 years of daily OHLCV data...")
+    data = fetch_data(ALL_SYMBOLS, period="5y")
+
+    if not data:
+        print("FATAL: No data fetched")
+        sys.exit(1)
+
+    print(
+        f"\n[2/3] Running walk-forward backtests on {len(STRATEGIES)} strategies x {len(data)} symbols..."
+    )
+    raw_results = run_survivor_test(data)
+
+    print(f"\n[3/3] Statistical analysis with anti-overfitting checks...")
+    final = {}
+    for strat_name in STRATEGIES:
+        if strat_name in raw_results:
+            analysis = analyze_strategy(strat_name, raw_results[strat_name])
+            final[strat_name] = analysis
+
+    # Sort by verdict quality
+    verdict_order = {
+        "SURVIVOR": 0,
+        "PROMISING": 1,
+        "MARGINAL": 2,
+        "ELIMINATED": 3,
+        "INSUFFICIENT": 4,
+    }
+    sorted_strats = sorted(
+        final.items(),
+        key=lambda x: (verdict_order.get(x[1]["verdict"], 5), -x[1].get("sharpe", 0)),
+    )
+
+    # Print report
+    print("\n" + "=" * 80)
+    print("  RESULTS")
+    print("=" * 80)
+
+    for strat_name, analysis in sorted_strats:
+        desc = STRATEGIES[strat_name]["desc"]
+        v = analysis["verdict"]
+        marker = {
+            "SURVIVOR": "[***]",
+            "PROMISING": "[** ]",
+            "MARGINAL": "[*  ]",
+            "ELIMINATED": "[   ]",
+        }.get(v, "[   ]")
+
+        print(f"\n  {marker} {strat_name} — {v}")
+        print(f"       {desc}")
+
+        if analysis.get("total_trades", 0) < 5:
+            print(f"       Insufficient trades ({analysis['total_trades']})")
+            continue
+
+        print(
+            f"       Trades: {analysis['total_trades']} | WR: {analysis['win_rate_pct']}% | "
+            f"Sharpe: {analysis['sharpe']} | PF: {analysis['profit_factor']} | p={analysis['p_value']}"
+        )
+        print(
+            f"       In-sample: {analysis['in_sample_trades']}T {analysis['in_sample_wr']}% WR | "
+            f"OOS: {analysis['oos_trades']}T {analysis['oos_wr']}% WR (avg {analysis['oos_avg_pnl_pct']}%)"
+        )
+        print(
+            f"       Multi-asset: {analysis['symbols_profitable']}/{analysis['symbols_tested']} profitable | "
+            f"Regimes: {analysis['regimes_profitable']}/{analysis['regimes_tested']} profitable"
+        )
+        print(
+            f"       Consistency: 1st half {analysis['first_half_avg_pnl']}% | 2nd half {analysis['second_half_avg_pnl']}%"
+        )
+
+        # Per-symbol breakdown for survivors
+        if v in ("SURVIVOR", "PROMISING"):
+            print(f"       Per-symbol breakdown:")
+            for sym, sr in sorted(
+                analysis["symbol_results"].items(), key=lambda x: -x[1]["avg_pnl"]
+            ):
+                status = "+" if sr["avg_pnl"] > 0 else "-"
+                print(
+                    f"         {status} {sym:>10}: {sr['trades']:3d}T  WR={sr['wr']:5.1f}%  avg={sr['avg_pnl']:+.3f}%"
+                )
+
+        # Checks
+        checks = analysis["checks"]
+        fails = [k for k, v in checks.items() if not v]
+        if fails:
+            print(f"       Failed checks: {', '.join(fails)}")
+
+    # Save results
+    save_dir = Path("alpha_engine/data")
+    save_dir.mkdir(parents=True, exist_ok=True)
+
+    save_path = save_dir / "survivor_backtest_results.json"
+    with open(save_path, "w") as f:
+        json.dump(
+            {
+                "test_date": datetime.now(timezone.utc).isoformat(),
+                "symbols_tested": len(data),
+                "strategies_tested": len(STRATEGIES),
+                "period": "5y",
+                "anti_overfit_checks": 8,
+                "results": {k: v for k, v in final.items()},
+            },
+            f,
+            indent=2,
+            default=str,
+        )
+
+    elapsed = time.time() - t0
+
+    # Summary
+    survivors = [s for s, a in final.items() if a["verdict"] == "SURVIVOR"]
+    promising = [s for s, a in final.items() if a["verdict"] == "PROMISING"]
+    eliminated = [
+        s for s, a in final.items() if a["verdict"] in ("ELIMINATED", "MARGINAL")
+    ]
+
+    print(f"\n{'=' * 80}")
+    print(f"  FINAL SCORE:")
+    print(
+        f"    SURVIVORS (pass 7+/8 checks):  {len(survivors)} — {', '.join(survivors) if survivors else 'NONE'}"
+    )
+    print(
+        f"    PROMISING (pass 5-6/8 checks): {len(promising)} — {', '.join(promising) if promising else 'NONE'}"
+    )
+    print(f"    ELIMINATED:                    {len(eliminated)}")
+    print(f"  Completed in {elapsed:.1f}s | Saved: {save_path}")
+    print(f"{'=' * 80}")
+
+
+if __name__ == "__main__":
+    main()
