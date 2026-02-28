@@ -1,6 +1,10 @@
-"""TradingView Ideas scraper using Playwright for JS-rendered pages.
+"""TradingView Ideas scraper using CrawlerEngine for JS-rendered pages.
 
-Falls back to requests + regex if Playwright unavailable.
+Uses unified crawler with automatic fallback:
+1. Crawl4AI (JavaScript rendering)
+2. Scrapling (anti-bot)
+3. Playwright (browser automation)
+4. Requests (static fallback)
 """
 import asyncio
 import re
@@ -9,23 +13,17 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-import requests
-
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from db import get_db, insert_prediction
 
+# Import crawler engine
 try:
-    from playwright.async_api import async_playwright
-    HAS_PLAYWRIGHT = True
+    from crawler_engine import CrawlerEngine
+    HAS_CRAWLER = True
 except ImportError:
-    HAS_PLAYWRIGHT = False
-
-try:
-    from scrapling import Fetcher
-    HAS_SCRAPLING = True
-except ImportError:
-    HAS_SCRAPLING = False
+    HAS_CRAWLER = False
+    print("Warning: crawler_engine not available, using basic requests")
 
 TV_SYMBOLS = [
     ("BTCUSD", "BTCUSDT"),
@@ -50,79 +48,26 @@ DIRECTION_RE = re.compile(r'\b(long|short|buy|sell|bullish|bearish)\b', re.I)
 DELAY = 2.0  # Rate limit between requests
 
 
-async def _fetch_playwright(tv_sym: str) -> str | None:
-    """Fetch TradingView ideas page using Playwright (full JS rendering)."""
-    if not HAS_PLAYWRIGHT:
-        return None
-    
+async def fetch_tradingview_page(tv_sym: str) -> tuple[str | None, str]:
+    """Fetch TradingView ideas page using CrawlerEngine."""
     url = f"https://www.tradingview.com/symbols/{tv_sym}/ideas/"
     
-    try:
-        async with async_playwright() as p:
-            # Launch browser
-            browser = await p.chromium.launch(headless=True)
-            context = await browser.new_context(
-                user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-            )
-            page = await context.new_page()
-            
-            # Navigate and wait for content
-            await page.goto(url, wait_until="networkidle", timeout=30000)
-            
-            # Wait for idea cards to load
-            await page.wait_for_selector('[data-widget-name="idea"] article, .tv-widget-idea', timeout=15000)
-            
-            # Scroll to load more ideas
-            for _ in range(3):
-                await page.evaluate("window.scrollBy(0, 800)")
-                await asyncio.sleep(0.5)
-            
-            # Get rendered HTML
-            html = await page.content()
-            
-            await browser.close()
-            return html
-            
-    except Exception as e:
-        print(f"  Playwright error: {e}")
-        return None
-
-
-def _fetch_scrapling(tv_sym: str) -> str | None:
-    """Fetch with Scrapling (TLS fingerprint evasion)."""
-    if not HAS_SCRAPLING:
-        return None
-    
-    url = f"https://www.tradingview.com/symbols/{tv_sym}/ideas/"
-    
-    try:
-        fetcher = Fetcher(auto_match=False)
-        resp = fetcher.get(url, timeout=20)
-        if resp.status == 200 and len(resp.text) > 5000:
-            return resp.text
-    except Exception as e:
-        print(f"  Scrapling error: {e}")
-    
-    return None
-
-
-def _fetch_requests(tv_sym: str) -> str | None:
-    """Basic requests fetch as final fallback."""
-    url = f"https://www.tradingview.com/symbols/{tv_sym}/ideas/"
-    
-    try:
-        headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-            "Accept-Language": "en-US,en;q=0.5",
-        }
-        resp = requests.get(url, headers=headers, timeout=20)
-        if resp.status_code == 200:
-            return resp.text
-    except Exception as e:
-        print(f"  Requests error: {e}")
-    
-    return None
+    if HAS_CRAWLER:
+        engine = CrawlerEngine(delay=DELAY, timeout=30)
+        html, method = await engine.fetch(url, use_js=True)
+        return html, method
+    else:
+        # Fallback to basic requests
+        import requests
+        try:
+            resp = requests.get(url, headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+            }, timeout=20)
+            if resp.status_code == 200:
+                return resp.text, "requests"
+        except Exception as e:
+            print(f"  Requests error: {e}")
+        return None, "failed"
 
 
 def _parse_ideas(html: str, tv_sym: str, binance_sym: str) -> list[dict]:
@@ -225,9 +170,9 @@ def _parse_ideas(html: str, tv_sym: str, binance_sym: str) -> list[dict]:
 
 
 async def scrape_tradingview_async() -> int:
-    """Async version of TradingView scraper."""
+    """Async version of TradingView scraper using CrawlerEngine."""
     print("=" * 60)
-    print("TradingView Scraper")
+    print("TradingView Scraper (with CrawlerEngine)")
     print("=" * 60)
     
     conn = get_db()
@@ -237,46 +182,17 @@ async def scrape_tradingview_async() -> int:
     for tv_sym, binance_sym in TV_SYMBOLS:
         print(f"\nScraping {tv_sym}...")
         
-        html = None
-        method_used = ""
-        
-        # Method 1: Playwright (JS rendering)
-        if HAS_PLAYWRIGHT:
-            try:
-                html = await _fetch_playwright(tv_sym)
-                if html and len(html) > 10000:
-                    method_used = "Playwright"
-                    print(f"  ✓ Got page via Playwright")
-            except Exception as e:
-                print(f"  Playwright failed: {e}")
-        
-        # Method 2: Scrapling
-        if not html:
-            try:
-                html = _fetch_scrapling(tv_sym)
-                if html:
-                    method_used = "Scrapling"
-                    print(f"  ✓ Got page via Scrapling")
-            except Exception as e:
-                print(f"  Scrapling failed: {e}")
-        
-        # Method 3: Requests
-        if not html:
-            try:
-                html = _fetch_requests(tv_sym)
-                if html:
-                    method_used = "Requests"
-                    print(f"  ✓ Got page via Requests")
-            except Exception as e:
-                print(f"  Requests failed: {e}")
-        
-        if not html:
-            errors.append(f"{tv_sym}: all fetch methods failed")
-            print(f"  ✗ All methods failed")
-            continue
-        
-        # Parse ideas
         try:
+            html, method_used = await fetch_tradingview_page(tv_sym)
+            
+            if not html:
+                errors.append(f"{tv_sym}: all fetch methods failed")
+                print(f"  [X] All methods failed")
+                continue
+            
+            print(f"  [OK] Got page via {method_used}")
+            
+            # Parse ideas
             ideas = _parse_ideas(html, tv_sym, binance_sym)
             
             for idea in ideas:
@@ -287,11 +203,11 @@ async def scrape_tradingview_async() -> int:
                 except Exception as e:
                     print(f"    DB error: {e}")
             
-            print(f"  Method: {method_used} | Found: {len(ideas)} ideas")
+            print(f"  Found: {len(ideas)} ideas")
             
         except Exception as e:
-            errors.append(f"{tv_sym}: parse error - {e}")
-            print(f"  Parse error: {e}")
+            errors.append(f"{tv_sym}: {e}")
+            print(f"  Error: {e}")
         
         await asyncio.sleep(DELAY)
     
