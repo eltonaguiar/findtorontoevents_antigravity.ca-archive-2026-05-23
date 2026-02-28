@@ -156,6 +156,7 @@ let FW_SORT_COL = "trades";
 let FW_SORT_ASC = false;
 let FW_FILTER = "all"; // "all" or "active" (has FW WR > 0)
 let SURVIVORS_ONLY = true; // Default ON — only show strategies with WR>50% AND Sharpe>0 in forward
+let ALL_STRATEGY_FILES = [];
 
 function toNum(v) {
   if (v === null || v === undefined) return null;
@@ -1901,6 +1902,70 @@ function renderBundles() {
     .join("");
 }
 
+async function loadStrategyManifest() {
+  const urls = [
+    "./data/all_strategy_files.json?t=" + Date.now(),
+    "https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/battleground/data/all_strategy_files.json",
+  ];
+  for (const url of urls) {
+    try {
+      const r = await fetch(url, { cache: "no-store" });
+      if (!r.ok) continue;
+      const d = await r.json();
+      if (Array.isArray(d?.strategies)) { ALL_STRATEGY_FILES = d.strategies; return; }
+    } catch (e) { console.log("Manifest load failed:", url); }
+  }
+}
+
+function renderUnregisteredStrategies() {
+  const container = document.getElementById("unregistered-strategies");
+  if (!container) return;
+
+  if (!ALL_STRATEGY_FILES.length) {
+    container.innerHTML = '<p style="color:#666;text-align:center">Loading strategy manifest...</p>';
+    return;
+  }
+
+  // Get names of all tracked strategies
+  const tracked = new Set(BABY_STRATS.map(s => s.name));
+
+  // Find unregistered
+  const unregistered = ALL_STRATEGY_FILES.filter(f => !tracked.has(f.name));
+
+  if (unregistered.length === 0) {
+    container.innerHTML = '<p style="color:#22c55e;text-align:center">All strategies are registered and tracked!</p>';
+    return;
+  }
+
+  // Group by source
+  const groups = {};
+  for (const s of unregistered) {
+    const src = s.source || "unknown";
+    if (!groups[src]) groups[src] = [];
+    groups[src].push(s);
+  }
+
+  let html = `<div style="margin-bottom:12px;color:#f59e0b;font-size:.85rem">
+    <strong>${unregistered.length}</strong> strategies exist in the codebase but are NOT tracked in the battleground.
+    These need to be registered via <code>register_bundle.py</code> and added to <code>forward_signal_scanner.py</code>.
+  </div>`;
+
+  html += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px">';
+
+  for (const [source, strats] of Object.entries(groups).sort((a,b) => b[1].length - a[1].length)) {
+    html += `<div style="background:#1a1a2e;border:1px solid #333;border-radius:8px;padding:12px">
+      <div style="font-weight:600;color:#60a5fa;margin-bottom:8px">${source} <span style="color:#666">(${strats.length})</span></div>
+      <div style="font-size:.75rem;color:#999;max-height:200px;overflow-y:auto">`;
+    for (const s of strats.sort((a,b) => a.name.localeCompare(b.name))) {
+      html += `<div style="padding:2px 0;border-bottom:1px solid #222">${s.name}</div>`;
+    }
+    html += '</div></div>';
+  }
+
+  html += '</div>';
+  container.innerHTML = html;
+}
+
 function renderAll() {
   setModeButtons();
   renderStatusFilters();
@@ -1913,6 +1978,7 @@ function renderAll() {
   renderCalendar();
   renderGraduationCriteria();
   renderStatusDefinitions();
+  renderUnregisteredStrategies();
 }
 
 async function loadBabyStrats() {
@@ -2023,7 +2089,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderSystemsAE();
   bindEvents();
   updateTimestamps();
-  await loadBabyStrats();
+  await Promise.all([loadBabyStrats(), loadStrategyManifest()]);
+  renderUnregisteredStrategies();
   setInterval(async () => {
     updateTimestamps();
     await loadBabyStrats();
