@@ -1729,6 +1729,7 @@ function renderBundles() {
       if (isExpanded && strategies.length > 0) {
         stratListHtml = `<div class="bundle-strat-list" style="margin-top:8px;border-top:1px solid #333;padding-top:8px">
 <div style="font-size:.7rem;color:#9aa0d1;margin-bottom:4px;font-weight:600">Strategies (${strategies.length}):</div>`;
+        const allBundleTrades = [];
         for (const sn of strategies) {
           let s = BABY_STRATS.find((x) => x.name === sn);
           if (!s) s = BABY_STRATS.find((x) => x.name.includes(sn) || sn.includes(x.name));
@@ -1737,12 +1738,36 @@ function renderBundles() {
           const openCount = s ? s.forwardLivePicks.length : 0;
           const pnl = s ? s.forwardTrades.reduce((a, t) => a + (Number(t.pnl_pct) || 0), 0) : 0;
           const notFound = !s ? ' <span style="color:#f59e0b;font-size:.55rem">(not in pipeline)</span>' : '';
+          if (s) for (const t of s.forwardTrades) allBundleTrades.push({ ...t, _strat: sn });
           stratListHtml += `<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;font-size:.68rem;border-bottom:1px solid #1a1a2e">
 <span style="color:#60a5fa;cursor:pointer;flex:1" onclick="event.stopPropagation();showTradeAudit('${realName}')">${sn.replace(/_/g, " ")}${notFound}</span>
 <span style="color:#888;margin:0 6px">${closedCount} closed${openCount > 0 ? `, ${openCount} open` : ""}</span>
 <span class="metric-value ${pnl >= 0 ? "positive" : "negative"}" style="font-size:.65rem">${closedCount > 0 ? fmtPct(pnl, 2, true) : "n/a"}</span>
 <button class="audit-btn" style="font-size:.55rem;padding:1px 5px;margin-left:4px" onclick="event.stopPropagation();scrollToStrategy('${realName}')" title="Jump to strategy card">Jump</button>
 </div>`;
+        }
+        // Recent trades table (last 10)
+        if (allBundleTrades.length > 0) {
+          const recent = [...allBundleTrades].sort((a, b) => String(b.exit_time || "").localeCompare(String(a.exit_time || ""))).slice(0, 10);
+          stratListHtml += `<div style="margin-top:10px;border-top:1px solid #333;padding-top:8px">
+<div style="font-size:.7rem;color:#9aa0d1;margin-bottom:4px;font-weight:600">Recent Trades (${allBundleTrades.length} total — showing last ${recent.length}):</div>
+<table style="width:100%;font-size:.62rem;border-collapse:collapse">
+<thead><tr style="color:#888;text-align:left"><th style="padding:2px 4px">Strategy</th><th style="padding:2px 4px">Dir</th><th style="padding:2px 4px">P/L</th><th style="padding:2px 4px">Exit</th><th style="padding:2px 4px">Time</th></tr></thead>
+<tbody>`;
+          for (const t of recent) {
+            const p = Number(t.pnl_pct) || 0;
+            const dir = String(t.direction || "").toUpperCase();
+            const isLong = dir.includes("LONG") || dir.includes("BUY");
+            const reasonBadge = t.exit_reason === "TP" ? "#22c55e" : t.exit_reason === "SL" ? "#ef4444" : "#eab308";
+            stratListHtml += `<tr style="border-bottom:1px solid #1a1a2e" onclick="event.stopPropagation()">
+<td style="padding:2px 4px;color:#60a5fa">${(t._strat || "").replace(/crypto_soc_/g, "").replace(/_v1/g, "").replace(/_/g, " ")}</td>
+<td style="padding:2px 4px" class="metric-value ${isLong ? "positive" : "negative"}">${isLong ? "L" : "S"}</td>
+<td style="padding:2px 4px" class="metric-value ${p >= 0 ? "positive" : "negative"}">${fmtPct(p, 2, true)}</td>
+<td style="padding:2px 4px"><span style="color:${reasonBadge};font-weight:600">${t.exit_reason || "?"}</span></td>
+<td style="padding:2px 4px;color:#888">${toEST(t.exit_time)}</td>
+</tr>`;
+          }
+          stratListHtml += `</tbody></table></div>`;
         }
         stratListHtml += `</div>`;
       }
