@@ -157,8 +157,111 @@ TIER1_STRATEGIES = {
             "symbols_profitable": "16/24",
         },
     },
+    # ─── AI-generated strategies (Grok + Claude, Feb 28 2026) ───
+    # Survivor backtest results: 2 SURVIVORS, 1 PROMISING, 1 MARGINAL, 1 INSUFFICIENT
+    "WilliamsPRTrendMRStrategy": {
+        "file": "baby_strategies/williams_pr_trend_mr.py",
+        "agent": "grok_ai",
+        "best_pair": "BTCUSDT",
+        "best_params": {"tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+        "tier1_sharpe": 0.38,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": True,
+        "validation_stats": {
+            "trades": 703,
+            "wr": 52.1,
+            "p_value": 0.145,
+            "symbols_profitable": "20/24",
+        },
+    },
+    "KAMASlopeReversalStrategy": {
+        "file": "baby_strategies/kama_slope_reversal.py",
+        "agent": "claude_ai",
+        "best_pair": "BTCUSDT",
+        "best_params": {"tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+        "tier1_sharpe": 0.70,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": True,
+        "validation_stats": {
+            "trades": 44,
+            "wr": 59.1,
+            "p_value": 0.146,
+            "symbols_profitable": "6/8",
+        },
+    },
+    "CCIExhaustionReversalStrategy": {
+        "file": "baby_strategies/cci_exhaustion_reversal.py",
+        "agent": "claude_ai",
+        "best_pair": "BTCUSDT",
+        "best_params": {"tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+        "tier1_sharpe": 0.29,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": False,  # PROMISING: 5/8 checks
+        "validation_stats": {
+            "trades": 157,
+            "wr": 52.9,
+            "p_value": 0.262,
+            "symbols_profitable": "11/19",
+        },
+    },
+    # DonchianADXBreakout: MARGINAL (41.4% WR, 5 failed checks) — kept for forward test but low priority
+    "DonchianADXBreakoutStrategy": {
+        "file": "baby_strategies/donchian_adx_breakout.py",
+        "agent": "claude_ai",
+        "best_pair": "BTCUSDT",
+        "best_params": {"tp_atr_mult": 4.0, "sl_atr_mult": 1.5},
+        "tier1_sharpe": 0.24,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": False,  # MARGINAL: 3/8 checks
+    },
+    # VolumeDryUpFade: INSUFFICIENT trades on daily data (3 trades). Needs 1h/4h data.
+    "VolumeDryUpFadeStrategy": {
+        "file": "baby_strategies/volume_dryup_fade.py",
+        "agent": "claude_ai",
+        "best_pair": "BTCUSDT",
+        "best_params": {"tp_atr_mult": 2.0, "sl_atr_mult": 1.5},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": False,  # INSUFFICIENT: only 3 trades on daily
+    },
     # ─── baby_strategies/ (proven backtested) ───
     # NOTE: 8 former claude_opus_batch entries removed — files never existed (phantom refs)
+    "KAMAAdaptiveTrendStrategy": {
+        "file": "baby_strategies/kama_adaptive_trend.py",
+        "agent": "google_gemini",
+        "best_pair": "BTCUSDT",
+        "best_params": {"tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+        "tier1_sharpe": 0.0,  # pending backtest
+        "passed_pairs": [],
+        "survivor_validated": False,
+    },
+    "KamaAdxTrendStrategy": {
+        "file": "baby_strategies/kama_adx_trend.py",
+        "agent": "cerebras_ai",
+        "best_pair": "BTCUSDT",
+        "best_params": {"tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+        "tier1_sharpe": 0.0,  # pending backtest
+        "passed_pairs": [],
+        "survivor_validated": False,
+    },
+    "VolatilityAnchorFadeStrategy": {
+        "file": "baby_strategies/volatility_anchor_fade.py",
+        "agent": "qwen_huggingface",
+        "best_pair": "BTCUSDT",
+        "best_params": {"tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+        "tier1_sharpe": 0.0,  # pending backtest
+        "passed_pairs": [],
+        "survivor_validated": False,
+    },
+    "KAMAPullbackContinuationStrategy": {
+        "file": "baby_strategies/kama_pullback_continuation.py",
+        "agent": "chatgpt5_claude",
+        "best_pair": "BTCUSDT",
+        "best_params": {"pullback_atr": 0.5, "tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+        "tier1_sharpe": 0.0,  # pending backtest
+        "passed_pairs": [],
+        "survivor_validated": False,
+    },
     "AdaptiveMomentumStrategy": {
         "file": "baby_strategies/adaptive_momentum.py",
         "agent": "baby_strategies",
@@ -387,6 +490,44 @@ TIER1_STRATEGIES = {
         "best_params": {"min_score": 0.5, "tp_atr_mult": 2.5, "sl_atr_mult": 1.5},
         "tier1_sharpe": 0.0,
         "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+    },
+    # ─── Perplexity AI Strategy Bundle (Feb 28 2026) ───
+    # 3 mean-reversion + 1 trend-following (Keltner MR already registered above)
+    "ShortTermReturnReversalStrategy": {
+        "file": "baby_strategies/short_term_return_reversal.py",
+        "agent": "perplexity_ai",
+        "best_pair": "BTCUSDT",
+        "best_params": {"lookback": 3, "z_threshold": 2.0, "tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+        "tier1_sharpe": 0.0,  # pending backtest
+        "passed_pairs": [],
+        "survivor_validated": False,
+    },
+    "VwapVolumeMeanReversionStrategy": {
+        "file": "baby_strategies/vwap_volume_mean_reversion.py",
+        "agent": "perplexity_ai",
+        "best_pair": "BTCUSDT",
+        "best_params": {"vwap_length": 20, "z_threshold": 2.0, "tp_atr_mult": 3.0, "sl_atr_mult": 2.0},
+        "tier1_sharpe": 0.0,  # pending backtest
+        "passed_pairs": [],
+        "survivor_validated": False,
+    },
+    "DonchianTurtleBreakoutStrategy": {
+        "file": "baby_strategies/donchian_turtle_breakout.py",
+        "agent": "perplexity_ai",
+        "best_pair": "BTCUSDT",
+        "best_params": {"channel_length": 20, "tp_atr_mult": 4.0, "sl_atr_mult": 2.0},
+        "tier1_sharpe": 0.0,  # pending backtest
+        "passed_pairs": [],
+        "survivor_validated": False,
+    },
+    "TripleMaTrendStrategy": {
+        "file": "baby_strategies/triple_ma_trend.py",
+        "agent": "perplexity_ai",
+        "best_pair": "BTCUSDT",
+        "best_params": {"fast_period": 10, "mid_period": 30, "slow_period": 90, "tp_atr_mult": 4.0, "sl_atr_mult": 2.0},
+        "tier1_sharpe": 0.0,  # pending backtest
+        "passed_pairs": [],
+        "survivor_validated": False,
     },
 }
 
