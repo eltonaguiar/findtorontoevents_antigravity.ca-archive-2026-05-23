@@ -615,6 +615,53 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">February 2026</div>
 
+    <!-- Feb 28, 2026 — Baby Bundle Investment Analysis + Battleground UX Fix -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="bundles,battleground,investment,forward-testing,ux" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Feb 28, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Analysis</span>
+            Baby Bundle Investment Impact + Battleground Sort Fix
+          </div>
+          <div class="update-body">
+            <h4>Investment Analysis: 6 Bundles with &gt;60% Win Rate</h4>
+            <p>Simulated <code>$200</code> investment in each of the 6 winning baby bundles (>60% WR). Results based on real forward-tested trades:</p>
+            <table style="width:100%;border-collapse:collapse;font-size:.85rem;margin:10px 0">
+              <thead>
+                <tr style="border-bottom:2px solid #333;color:#9aa0d1">
+                  <th style="text-align:left;padding:6px">Bundle</th>
+                  <th style="text-align:center;padding:6px">WR</th>
+                  <th style="text-align:center;padding:6px">Trades</th>
+                  <th style="text-align:right;padding:6px">$200 &rarr;</th>
+                  <th style="text-align:right;padding:6px">Return</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Forward Winners (Auto)</td><td style="text-align:center">76.8%</td><td style="text-align:center">69</td><td style="text-align:right;color:#22c55e">$380.88</td><td style="text-align:right;color:#22c55e">+90.4%</td></tr>
+                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Mean Reversion Elite</td><td style="text-align:center">78.8%</td><td style="text-align:center">52</td><td style="text-align:right;color:#22c55e">$349.24</td><td style="text-align:right;color:#22c55e">+74.6%</td></tr>
+                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Cross-Agent Best Picks</td><td style="text-align:center">90.3%</td><td style="text-align:center">31</td><td style="text-align:right;color:#22c55e">$298.38</td><td style="text-align:right;color:#22c55e">+49.2%</td></tr>
+                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Survivor Validated</td><td style="text-align:center">65.2%</td><td style="text-align:center">23</td><td style="text-align:right;color:#22c55e">$221.92</td><td style="text-align:right;color:#22c55e">+11.0%</td></tr>
+                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Volatility Breakout</td><td style="text-align:center">70.6%</td><td style="text-align:center">17</td><td style="text-align:right;color:#22c55e">$218.12</td><td style="text-align:right;color:#22c55e">+9.1%</td></tr>
+                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Micro Noise Filter</td><td style="text-align:center">66.7%</td><td style="text-align:center">3</td><td style="text-align:right;color:#ef4444">$197.63</td><td style="text-align:right;color:#ef4444">-1.2%</td></tr>
+                <tr style="border-top:2px solid #444;font-weight:bold"><td style="padding:6px" colspan="2">TOTAL (6 bundles)</td><td style="text-align:center">195</td><td style="text-align:right;color:#22c55e">$1,666.16</td><td style="text-align:right;color:#22c55e">+38.8%</td></tr>
+              </tbody>
+            </table>
+            <p><strong>$1,200 invested &rarr; $1,666.16</strong> across all forward trades. Top performer: Forward Winners (Auto) nearly doubled the investment.</p>
+
+            <h4>Battleground UX Improvements</h4>
+            <ul>
+              <li><strong>Sort Fix:</strong> Bundles with &ge;50% WR now always display above &lt;50% WR bundles. Within each tier, sorted by composite score.</li>
+              <li><strong>Hide Low WR:</strong> Bundles with &lt;50% win rate are hidden by default. Toggle button in header to show/hide.</li>
+            </ul>
+
+            <h4>Workflow Reliability: Push Retry Loops</h4>
+            <p>Fixed push race conditions across 6 workflows that were failing when multiple CI jobs pushed to <code>main</code> simultaneously. Added 3-attempt retry loops with <code>git pull --rebase</code> between attempts.</p>
+            <ul>
+              <li>Forward Test, Live Picks Tracker, Pine Script Generator, System F, KIMI Goldmine, MOVIESHOWS3</li>
+            </ul>
+          </div>
+        </div>
+
     <!-- Feb 28, 2026 — System Audit Response: Honesty & Validation Overhaul -->
         <div class="update-entry" style="--dot-color: #ef4444;"
           data-tags="audit,validation,mercury,goldmine,strategies,bundles,deployment" data-category="system" data-types="feature,improvement">
