@@ -22,6 +22,7 @@ from typing import Dict, List, Optional, Any
 # Paths
 DB_PATH = Path("incubator/forward_test.db")
 TIERED_DIR = Path("battleground/data")
+TIERED_RESULTS = Path("incubator/backtest_results/tiered_test_results.json")
 BATTLEGROUND_DASHBOARD = Path("battleground/data/baby_strats_dashboard.json")
 
 
@@ -55,19 +56,25 @@ def load_battleground_data() -> Dict:
 
 def load_tiered_results() -> Dict:
     """Load latest tiered backtest results"""
-    files = sorted(TIERED_DIR.glob("tiered_results_*.json"))
-    if not files:
-        # Fallback to tiered_backtest_results files
-        files = sorted(TIERED_DIR.glob("tiered_backtest_results_*.json"))
-    
-    if not files:
-        return {}
-    
-    try:
-        with open(files[-1], 'r') as f:
-            return json.load(f)
-    except:
-        return {}
+    # Try canonical location first
+    if TIERED_RESULTS.exists():
+        try:
+            with open(TIERED_RESULTS, 'r') as f:
+                return json.load(f)
+        except:
+            pass
+
+    # Fallback to battleground directory
+    for pattern in ["tiered_results_*.json", "tiered_backtest_results_*.json",
+                     "tiered_test_results*.json"]:
+        files = sorted(TIERED_DIR.glob(pattern))
+        if files:
+            try:
+                with open(files[-1], 'r') as f:
+                    return json.load(f)
+            except:
+                continue
+    return {}
 
 
 def get_top_strategies_from_battleground(limit: int = 5) -> List[Dict]:
@@ -88,68 +95,118 @@ def get_top_strategies_from_battleground(limit: int = 5) -> List[Dict]:
 
 
 def get_top_strategies_from_tiered(limit: int = 5) -> List[Dict]:
-    """Fallback: Get top strategies from tiered results"""
+    """Get top strategies from tiered results"""
     tiered_data = load_tiered_results()
-    
+    if not tiered_data:
+        return []
+
+    details = tiered_data.get('details', {})
+    tier2_full = set(tiered_data.get('tier2_full', []))
+    tier2_partial = set(tiered_data.get('tier2_partial', []))
+    tier1_pass = set(tiered_data.get('tier1_pass', []))
+
     strategies = []
-    
-    # Fully robust first
-    for strat in tiered_data.get('tier2_fully_robust_details', []):
+
+    # Fully robust first, then partial, then tier1-only
+    for name in list(tier2_full) + [n for n in tier2_partial if n not in tier2_full]:
+        info = details.get(name, {})
+        t1 = info.get('tier1', {})
+        best = t1.get('best', {})
+
+        tier = 'tier2_fully_robust' if name in tier2_full else 'tier2_partial'
+
         strategies.append({
-            'name': strat['name'],
-            'agent_id': strat['agent_id'],
-            'tier': 'tier2_fully_robust',
-            'best_pair': strat['tier1_best_pair'],
-            'backtest_sharpe': strat['tier1_best_sharpe'],
-            'backtest_win_rate': strat['tier1_best_wr'],
-            'backtest_max_dd': strat.get('tier1_max_dd', 0),
+            'name': name,
+            'agent_id': 'claude_opus_batch',
+            'tier': tier,
+            'best_pair': t1.get('best_pair', 'N/A'),
+            'backtest_sharpe': t1.get('best_sharpe', best.get('sharpe', 0)),
+            'backtest_win_rate': best.get('win_rate', 0) * 100 if best.get('win_rate', 0) <= 1 else best.get('win_rate', 0),
+            'backtest_max_dd': best.get('max_dd', 0),
             'status': 'paper_trading'
         })
-    
-    # Then partial
-    for strat in tiered_data.get('tier2_partial_details', []):
-        strategies.append({
-            'name': strat['name'],
-            'agent_id': strat['agent_id'],
-            'tier': 'tier2_partial',
-            'best_pair': strat['tier1_best_pair'],
-            'backtest_sharpe': strat['tier1_best_sharpe'],
-            'backtest_win_rate': strat['tier1_best_wr'],
-            'backtest_max_dd': strat.get('tier1_max_dd', 0),
-            'status': 'paper_trading'
-        })
-    
+
+    # Also get forward scanner data if available
+    fwd_data = get_forward_scanner_summaries()
+    for s in strategies:
+        fwd = fwd_data.get(s['name'], {})
+        if fwd:
+            s['forward_signals'] = fwd.get('total_signals', 0)
+            s['forward_closed'] = fwd.get('total_closed', 0)
+            s['forward_pnl'] = fwd.get('total_pnl_pct', 0)
+            s['forward_wr'] = fwd.get('win_rate', 0)
+            s['forward_sharpe'] = fwd.get('sharpe', 0)
+
+    # Sort: fully robust first, then by backtest sharpe
+    strategies.sort(key=lambda x: (0 if x['tier'] == 'tier2_fully_robust' else 1,
+                                    -x['backtest_sharpe']))
     return strategies[:limit]
 
 
+def get_forward_scanner_summaries() -> Dict[str, Dict]:
+    """Get forward signal scanner summaries from forward_test.db"""
+    if not DB_PATH.exists():
+        return {}
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='forward_summary'")
+        if not cursor.fetchone():
+            conn.close()
+            return {}
+        cursor.execute("SELECT * FROM forward_summary")
+        rows = {r['strategy_name']: dict(r) for r in cursor.fetchall()}
+        conn.close()
+        return rows
+    except:
+        return {}
+
+
 def get_forward_trades(strategy_name: str) -> List[Dict]:
-    """Get forward test trades from database"""
+    """Get forward test trades from database (checks both tables)"""
     if not DB_PATH.exists():
         return []
-    
+
     try:
         conn = sqlite3.connect(DB_PATH)
         cursor = conn.cursor()
-        
-        cursor.execute('''
-            SELECT entry_time, exit_time, direction, entry_price, exit_price, pnl_pct
-            FROM forward_trades
-            WHERE strategy_name = ?
-            ORDER BY entry_time DESC
-            LIMIT 5
-        ''', (strategy_name,))
-        
+
         trades = []
-        for row in cursor.fetchall():
-            trades.append({
-                'entry': row[0],
-                'exit': row[1],
-                'dir': row[2],
-                'entry_p': row[3],
-                'exit_p': row[4],
-                'pnl': row[5]
-            })
-        
+
+        # Try forward_signals table first (from forward_signal_scanner.py)
+        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='forward_signals'")
+        if cursor.fetchone():
+            cursor.execute('''
+                SELECT entry_time, exit_time, direction, entry_price, exit_price, pnl_pct
+                FROM forward_signals
+                WHERE strategy_name = ?
+                ORDER BY entry_time DESC
+                LIMIT 5
+            ''', (strategy_name,))
+            for row in cursor.fetchall():
+                trades.append({
+                    'entry': row[0], 'exit': row[1], 'dir': row[2],
+                    'entry_p': row[3], 'exit_p': row[4], 'pnl': row[5]
+                })
+
+        # Also try forward_trades table (from forward_test_tracker.py)
+        if not trades:
+            cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='forward_trades'")
+            if cursor.fetchone():
+                cursor.execute('''
+                    SELECT entry_time, exit_time, direction, entry_price, exit_price, pnl_pct
+                    FROM forward_trades
+                    WHERE strategy_name = ?
+                    ORDER BY entry_time DESC
+                    LIMIT 5
+                ''', (strategy_name,))
+                for row in cursor.fetchall():
+                    trades.append({
+                        'entry': row[0], 'exit': row[1], 'dir': row[2],
+                        'entry_p': row[3], 'exit_p': row[4], 'pnl': row[5]
+                    })
+
         conn.close()
         return trades
     except:
@@ -157,37 +214,38 @@ def get_forward_trades(strategy_name: str) -> List[Dict]:
 
 
 def get_forward_metrics(strategy_name: str) -> Dict:
-    """Get forward test metrics from database"""
+    """Get forward test metrics from forward_summary table."""
     if not DB_PATH.exists():
         return {}
-    
+
     try:
         conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
         cursor = conn.cursor()
-        
-        cursor.execute('''
-            SELECT forward_sharpe, forward_win_rate, forward_max_dd, 
-                   forward_pnl_pct, forward_trades_count, forward_days, status
-            FROM strategies
-            WHERE strategy_name = ?
-        ''', (strategy_name,))
-        
-        row = cursor.fetchone()
+
+        # Try forward_summary table (from forward_signal_scanner.py)
+        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='forward_summary'")
+        if cursor.fetchone():
+            cursor.execute('SELECT * FROM forward_summary WHERE strategy_name = ?', (strategy_name,))
+            row = cursor.fetchone()
+            conn.close()
+            if row:
+                row = dict(row)
+                total = row.get('wins', 0) + row.get('losses', 0)
+                return {
+                    'sharpe': row.get('sharpe', 0) or 0,
+                    'win_rate': row.get('win_rate', 0) or 0,
+                    'max_dd': row.get('max_drawdown_pct', 0) or 0,
+                    'pnl': row.get('total_pnl_pct', 0) or 0,
+                    'trades': total,
+                    'days': 0,
+                    'status': 'paper_trading'
+                }
+
         conn.close()
-        
-        if row:
-            return {
-                'sharpe': row[0] or 0,
-                'win_rate': row[1] or 0,
-                'max_dd': row[2] or 0,
-                'pnl': row[3] or 0,
-                'trades': row[4] or 0,
-                'days': row[5] or 0,
-                'status': row[6] or 'paper_trading'
-            }
-    except:
+    except Exception:
         pass
-    
+
     return {}
 
 

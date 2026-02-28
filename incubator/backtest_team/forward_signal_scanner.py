@@ -1,0 +1,805 @@
+#!/usr/bin/env python3
+"""
+Forward Signal Scanner — Baby Strategy Live Tracker
+====================================================
+
+Runs Tier 1 passing strategies against REAL Binance data and tracks whether
+their signals would have been profitable.
+
+Process:
+1. Fetch latest candles from Binance public API
+2. Run each Tier 1 strategy's generate_signals()
+3. Record new entry signals to SQLite
+4. Check open trades for TP/SL hits using real prices
+5. Update forward metrics and output JSON for dashboard
+
+Usage:
+    python forward_signal_scanner.py --scan        # One-shot scan
+    python forward_signal_scanner.py --update      # Update open trades
+    python forward_signal_scanner.py --report      # Print summary
+    python forward_signal_scanner.py --full        # scan + update + report
+
+Database: incubator/forward_test.db
+Output:   incubator/backtest_results/forward_signals.json
+"""
+
+import json
+import sqlite3
+import importlib.util
+import sys
+import time
+import math
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+from typing import Dict, List, Optional, Any, Tuple
+from dataclasses import dataclass, asdict
+
+import requests
+import numpy as np
+import pandas as pd
+
+# ─── Paths ───
+ROOT = Path(__file__).resolve().parent.parent.parent
+DB_PATH = ROOT / "incubator" / "forward_test.db"
+RESULTS_DIR = ROOT / "incubator" / "backtest_results"
+OUTPUT_JSON = RESULTS_DIR / "forward_signals.json"
+
+sys.path.insert(0, str(ROOT))
+
+# ─── Tier 1 Passers Registry ───
+# strategy_class_name -> {file_path, agent_id, best_pair, best_params, tier1_sharpe}
+TIER1_STRATEGIES = {
+    "AsianSessionRangeBreakoutStrategy": {
+        "file": "incubator/agents/claude_opus_batch/asian_session_range_breakout.py",
+        "agent": "claude_opus_batch",
+        "best_pair": "SOLUSDT",
+        "best_params": {"tp_atr_mult": 1.5, "sl_atr_mult": 1.0},
+        "tier1_sharpe": 4.765,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+    },
+    "ConsecutiveBodyRatioShiftStrategy": {
+        "file": "incubator/agents/claude_opus_batch/consecutive_body_ratio_shift.py",
+        "agent": "claude_opus_batch",
+        "best_pair": "BTCUSDT",
+        "best_params": {"tp_atr_mult": 1.5, "sl_atr_mult": 1.0},
+        "tier1_sharpe": 3.14,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT"],
+    },
+    "HourOfDayMomentumFilterStrategy": {
+        "file": "incubator/agents/claude_opus_batch/hour_of_day_momentum_filter.py",
+        "agent": "claude_opus_batch",
+        "best_pair": "SOLUSDT",
+        "best_params": {"tp_atr_mult": 2.0, "sl_atr_mult": 1.5},
+        "tier1_sharpe": 2.05,
+        "passed_pairs": ["SOLUSDT"],
+    },
+    "RangeExpansionAfterDojiClusterStrategy": {
+        "file": "incubator/agents/claude_opus_batch/range_expansion_after_doji_cluster.py",
+        "agent": "claude_opus_batch",
+        "best_pair": "ETHUSDT",
+        "best_params": {"tp_atr_mult": 1.5, "sl_atr_mult": 1.0},
+        "tier1_sharpe": 41.26,
+        "passed_pairs": ["ETHUSDT"],
+    },
+    "SessionVwapAnchorResetStrategy": {
+        "file": "incubator/agents/claude_opus_batch/session_vwap_anchor_reset.py",
+        "agent": "claude_opus_batch",
+        "best_pair": "BTCUSDT",
+        "best_params": {"tp_atr_mult": 1.5, "sl_atr_mult": 1.0},
+        "tier1_sharpe": 1.58,
+        "passed_pairs": ["BTCUSDT"],
+    },
+    "ThreeBarInsidePatternStrategy": {
+        "file": "incubator/agents/claude_opus_batch/three_bar_inside_pattern.py",
+        "agent": "claude_opus_batch",
+        "best_pair": "ETHUSDT",
+        "best_params": {"tp_atr_mult": 1.5, "sl_atr_mult": 1.0},
+        "tier1_sharpe": 16.23,
+        "passed_pairs": ["ETHUSDT"],
+    },
+    "TwilightZoneReversalStrategy": {
+        "file": "incubator/agents/claude_opus_batch/twilight_zone_reversal.py",
+        "agent": "claude_opus_batch",
+        "best_pair": "SOLUSDT",
+        "best_params": {"tp_atr_mult": 2.0, "sl_atr_mult": 1.5},
+        "tier1_sharpe": 1.88,
+        "passed_pairs": ["SOLUSDT"],
+    },
+    "VolumeWeightedCandleSequenceStrategy": {
+        "file": "incubator/agents/claude_opus_batch/volume_weighted_candle_sequence.py",
+        "agent": "claude_opus_batch",
+        "best_pair": "BTCUSDT",
+        "best_params": {"tp_atr_mult": 1.5, "sl_atr_mult": 1.0},
+        "tier1_sharpe": 1.67,
+        "passed_pairs": ["BTCUSDT", "SOLUSDT"],
+    },
+    "AdaptiveMomentumStrategy": {
+        "file": "baby_strategies/adaptive_momentum.py",
+        "agent": "baby_strategies",
+        "best_pair": "SOLUSDT",
+        "best_params": {"tp_atr_mult": 2.0, "sl_atr_mult": 1.5},
+        "tier1_sharpe": 2.35,
+        "passed_pairs": ["SOLUSDT"],
+    },
+    "CCIDivergenceStrategy": {
+        "file": "baby_strategies/cci_divergence.py",
+        "agent": "baby_strategies",
+        "best_pair": "BTCUSDT",
+        "best_params": {"tp_atr_mult": 1.5, "sl_atr_mult": 1.0},
+        "tier1_sharpe": 1.12,
+        "passed_pairs": ["BTCUSDT"],
+    },
+    "IchimokuCloudBreakoutStrategy": {
+        "file": "baby_strategies/ichimoku_cloud_breakout.py",
+        "agent": "baby_strategies",
+        "best_pair": "ETHUSDT",
+        "best_params": {"tp_atr_mult": 2.0, "sl_atr_mult": 1.5},
+        "tier1_sharpe": 16.75,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT"],
+    },
+    "MACDTrendMomentumStrategy": {
+        "file": "baby_strategies/macd_trend_momentum.py",
+        "agent": "baby_strategies",
+        "best_pair": "ETHUSDT",
+        "best_params": {"tp_atr_mult": 1.5, "sl_atr_mult": 1.0},
+        "tier1_sharpe": 5.90,
+        "passed_pairs": ["ETHUSDT"],
+    },
+    "MarketStructureVolumeStrategy": {
+        "file": "baby_strategies/market_structure_volume.py",
+        "agent": "baby_strategies",
+        "best_pair": "SOLUSDT",
+        "best_params": {"tp_atr_mult": 2.0, "sl_atr_mult": 1.5},
+        "tier1_sharpe": 6.22,
+        "passed_pairs": ["SOLUSDT"],
+    },
+    # ─── External AI Strategies ───
+    "MultiTF_VolumeBreakoutStrategy": {
+        "file": "incubator/agents/mercury_ai/multitf_volume_breakout.py",
+        "agent": "mercury_ai",
+        "best_pair": "BTCUSDT",
+        "best_params": {"ema_fast": 20, "ema_slow": 50, "vol_mult": 2.0,
+                         "atr_mult_tp": 1.5, "atr_mult_sl": 1.0},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+    },
+    "VolumeDivergence_ReversalStrategy": {
+        "file": "incubator/agents/mercury_ai/volume_divergence_reversal.py",
+        "agent": "mercury_ai",
+        "best_pair": "BTCUSDT",
+        "best_params": {"vol_factor": 0.7, "atr_mult_tp": 1.0, "atr_mult_sl": 1.5},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+    },
+    "MultiTF_TrendVolConfluenceStrategy": {
+        "file": "incubator/agents/mercury_ai/multitf_trendvol_confluence.py",
+        "agent": "mercury_ai",
+        "best_pair": "BTCUSDT",
+        "best_params": {"adx_thresh": 25, "vol_mult": 1.5, "tp_mul": 2.0, "sl_mul": 1.5},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+    },
+    "SessionMomentum_4h1hStrategy": {
+        "file": "incubator/agents/mercury_ai/session_momentum_4h1h.py",
+        "agent": "mercury_ai",
+        "best_pair": "BTCUSDT",
+        "best_params": {"vol_factor": 1.5, "atr_mult_tp": 1.2, "atr_mult_sl": 0.8},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+    },
+}
+
+# Binance symbols to scan
+SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
+TIMEFRAME = "1h"
+LOOKBACK_BARS = 500  # enough for any indicator
+
+
+# ─── Binance Data Fetcher ───
+
+def fetch_binance_candles(symbol: str, interval: str = "1h",
+                          limit: int = 500) -> Optional[pd.DataFrame]:
+    """Fetch real OHLCV data from Binance public API"""
+    url = "https://api.binance.com/api/v3/klines"
+    params = {"symbol": symbol, "interval": interval, "limit": limit}
+
+    try:
+        resp = requests.get(url, params=params, timeout=15)
+        resp.raise_for_status()
+        data = resp.json()
+    except Exception as e:
+        print(f"  [ERROR] Binance fetch {symbol} {interval}: {e}")
+        return None
+
+    if not data:
+        return None
+
+    df = pd.DataFrame(data, columns=[
+        "open_time", "open", "high", "low", "close", "volume",
+        "close_time", "quote_volume", "trades", "taker_buy_base",
+        "taker_buy_quote", "ignore"
+    ])
+    for col in ["open", "high", "low", "close", "volume"]:
+        df[col] = df[col].astype(float)
+    df["timestamp"] = pd.to_datetime(df["open_time"], unit="ms", utc=True)
+    df = df[["timestamp", "open", "high", "low", "close", "volume"]].copy()
+    return df
+
+
+def fetch_current_price(symbol: str) -> Optional[float]:
+    """Fetch the current price of a symbol"""
+    url = "https://api.binance.com/api/v3/ticker/price"
+    try:
+        resp = requests.get(url, params={"symbol": symbol}, timeout=10)
+        resp.raise_for_status()
+        return float(resp.json()["price"])
+    except Exception as e:
+        print(f"  [ERROR] Price fetch {symbol}: {e}")
+        return None
+
+
+# ─── Strategy Loader ───
+
+def load_strategy_class(class_name: str, file_path: str):
+    """Dynamically load a strategy class from its file"""
+    full_path = ROOT / file_path
+    if not full_path.exists():
+        print(f"  [ERROR] File not found: {full_path}")
+        return None
+
+    try:
+        spec = importlib.util.spec_from_file_location(f"fwd_{class_name}", str(full_path))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        cls = getattr(module, class_name, None)
+        if cls is None:
+            # Try finding any Strategy class
+            for name in dir(module):
+                obj = getattr(module, name)
+                if isinstance(obj, type) and name.endswith("Strategy"):
+                    cls = obj
+                    break
+        return cls
+    except Exception as e:
+        print(f"  [ERROR] Loading {class_name}: {e}")
+        return None
+
+
+# ─── Database ───
+
+def init_db():
+    """Create forward signal tracking tables"""
+    conn = sqlite3.connect(str(DB_PATH))
+    c = conn.cursor()
+
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS forward_signals (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            strategy_name TEXT NOT NULL,
+            symbol TEXT NOT NULL,
+            direction TEXT NOT NULL,
+            entry_price REAL NOT NULL,
+            take_profit REAL NOT NULL,
+            stop_loss REAL NOT NULL,
+            confidence REAL DEFAULT 0.0,
+            reason TEXT DEFAULT '',
+            params TEXT DEFAULT '{}',
+            entry_time TEXT NOT NULL,
+            exit_time TEXT,
+            exit_price REAL,
+            exit_reason TEXT,
+            pnl_pct REAL DEFAULT 0.0,
+            max_favorable REAL DEFAULT 0.0,
+            max_adverse REAL DEFAULT 0.0,
+            bars_held INTEGER DEFAULT 0,
+            status TEXT DEFAULT 'OPEN',
+            created_at TEXT NOT NULL
+        )
+    """)
+
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS forward_summary (
+            strategy_name TEXT PRIMARY KEY,
+            agent_id TEXT,
+            tier1_sharpe REAL,
+            total_signals INTEGER DEFAULT 0,
+            total_closed INTEGER DEFAULT 0,
+            wins INTEGER DEFAULT 0,
+            losses INTEGER DEFAULT 0,
+            total_pnl_pct REAL DEFAULT 0.0,
+            avg_pnl_pct REAL DEFAULT 0.0,
+            win_rate REAL DEFAULT 0.0,
+            best_trade_pct REAL DEFAULT 0.0,
+            worst_trade_pct REAL DEFAULT 0.0,
+            avg_bars_held REAL DEFAULT 0.0,
+            max_drawdown_pct REAL DEFAULT 0.0,
+            sharpe REAL DEFAULT 0.0,
+            open_trades INTEGER DEFAULT 0,
+            last_signal_time TEXT,
+            last_updated TEXT
+        )
+    """)
+
+    conn.commit()
+    conn.close()
+
+
+def has_open_trade(strategy_name: str, symbol: str) -> bool:
+    """Check if strategy already has an open trade on this symbol"""
+    conn = sqlite3.connect(str(DB_PATH))
+    c = conn.cursor()
+    c.execute(
+        "SELECT COUNT(*) FROM forward_signals WHERE strategy_name=? AND symbol=? AND status='OPEN'",
+        (strategy_name, symbol)
+    )
+    count = c.fetchone()[0]
+    conn.close()
+    return count > 0
+
+
+def record_signal(strategy_name: str, symbol: str, direction: str,
+                  entry_price: float, tp: float, sl: float,
+                  confidence: float = 0.0, reason: str = "",
+                  params: dict = None):
+    """Record a new entry signal"""
+    now = datetime.now(timezone.utc).isoformat()
+    conn = sqlite3.connect(str(DB_PATH))
+    c = conn.cursor()
+    c.execute("""
+        INSERT INTO forward_signals
+        (strategy_name, symbol, direction, entry_price, take_profit, stop_loss,
+         confidence, reason, params, entry_time, status, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?)
+    """, (strategy_name, symbol, direction, entry_price, tp, sl,
+          confidence, reason, json.dumps(params or {}), now, now))
+    conn.commit()
+    conn.close()
+
+
+def get_open_trades() -> List[Dict]:
+    """Get all open trades"""
+    conn = sqlite3.connect(str(DB_PATH))
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    c.execute("SELECT * FROM forward_signals WHERE status='OPEN'")
+    rows = [dict(r) for r in c.fetchall()]
+    conn.close()
+    return rows
+
+
+def close_trade(trade_id: int, exit_price: float, exit_reason: str,
+                pnl_pct: float, max_fav: float, max_adv: float, bars: int):
+    """Close a trade"""
+    now = datetime.now(timezone.utc).isoformat()
+    conn = sqlite3.connect(str(DB_PATH))
+    c = conn.cursor()
+    c.execute("""
+        UPDATE forward_signals SET
+            status='CLOSED', exit_time=?, exit_price=?, exit_reason=?,
+            pnl_pct=?, max_favorable=?, max_adverse=?, bars_held=?
+        WHERE id=?
+    """, (now, exit_price, exit_reason, pnl_pct, max_fav, max_adv, bars, trade_id))
+    conn.commit()
+    conn.close()
+
+
+def update_trade_bars(trade_id: int, bars: int, max_fav: float, max_adv: float):
+    """Update bars held and max excursion for open trade"""
+    conn = sqlite3.connect(str(DB_PATH))
+    c = conn.cursor()
+    c.execute("""
+        UPDATE forward_signals SET bars_held=?, max_favorable=?, max_adverse=?
+        WHERE id=?
+    """, (bars, max_fav, max_adv, trade_id))
+    conn.commit()
+    conn.close()
+
+
+# ─── Summary Computation ───
+
+def compute_strategy_summary(strategy_name: str) -> Dict:
+    """Compute forward metrics for a strategy"""
+    conn = sqlite3.connect(str(DB_PATH))
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+
+    c.execute("SELECT * FROM forward_signals WHERE strategy_name=? ORDER BY entry_time",
+              (strategy_name,))
+    trades = [dict(r) for r in c.fetchall()]
+    conn.close()
+
+    closed = [t for t in trades if t["status"] == "CLOSED"]
+    open_trades = [t for t in trades if t["status"] == "OPEN"]
+
+    total = len(trades)
+    n_closed = len(closed)
+    wins = sum(1 for t in closed if t["pnl_pct"] > 0)
+    losses = n_closed - wins
+    pnls = [t["pnl_pct"] for t in closed]
+    total_pnl = sum(pnls) if pnls else 0.0
+    avg_pnl = total_pnl / n_closed if n_closed else 0.0
+    win_rate = wins / n_closed if n_closed else 0.0
+    best = max(pnls) if pnls else 0.0
+    worst = min(pnls) if pnls else 0.0
+    avg_bars = sum(t["bars_held"] for t in closed) / n_closed if n_closed else 0.0
+
+    # Sharpe (annualized from hourly returns)
+    sharpe = 0.0
+    if len(pnls) >= 5:
+        arr = np.array(pnls)
+        if arr.std() > 0:
+            sharpe = (arr.mean() / arr.std()) * math.sqrt(len(pnls))
+
+    # Max drawdown from cumulative P&L
+    max_dd = 0.0
+    if pnls:
+        cum = np.cumsum(pnls)
+        peak = np.maximum.accumulate(cum)
+        dd = peak - cum
+        max_dd = float(dd.max()) if len(dd) > 0 else 0.0
+
+    last_time = trades[-1]["entry_time"] if trades else None
+
+    return {
+        "total_signals": total,
+        "total_closed": n_closed,
+        "wins": wins,
+        "losses": losses,
+        "total_pnl_pct": round(total_pnl, 4),
+        "avg_pnl_pct": round(avg_pnl, 4),
+        "win_rate": round(win_rate, 4),
+        "best_trade_pct": round(best, 4),
+        "worst_trade_pct": round(worst, 4),
+        "avg_bars_held": round(avg_bars, 1),
+        "max_drawdown_pct": round(max_dd, 4),
+        "sharpe": round(sharpe, 3),
+        "open_trades": len(open_trades),
+        "last_signal_time": last_time,
+    }
+
+
+def update_all_summaries():
+    """Recompute and store summaries for all strategies"""
+    now = datetime.now(timezone.utc).isoformat()
+    conn = sqlite3.connect(str(DB_PATH))
+    c = conn.cursor()
+
+    for name, info in TIER1_STRATEGIES.items():
+        summary = compute_strategy_summary(name)
+        c.execute("""
+            INSERT OR REPLACE INTO forward_summary
+            (strategy_name, agent_id, tier1_sharpe,
+             total_signals, total_closed, wins, losses,
+             total_pnl_pct, avg_pnl_pct, win_rate,
+             best_trade_pct, worst_trade_pct, avg_bars_held,
+             max_drawdown_pct, sharpe, open_trades,
+             last_signal_time, last_updated)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            name, info["agent"], info["tier1_sharpe"],
+            summary["total_signals"], summary["total_closed"],
+            summary["wins"], summary["losses"],
+            summary["total_pnl_pct"], summary["avg_pnl_pct"],
+            summary["win_rate"], summary["best_trade_pct"],
+            summary["worst_trade_pct"], summary["avg_bars_held"],
+            summary["max_drawdown_pct"], summary["sharpe"],
+            summary["open_trades"], summary["last_signal_time"], now
+        ))
+
+    conn.commit()
+    conn.close()
+
+
+# ─── Core Scanner ───
+
+def scan_for_signals():
+    """Run all Tier 1 strategies against latest Binance data and record signals"""
+    print("=" * 70)
+    print(f"FORWARD SIGNAL SCANNER — {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
+    print("=" * 70)
+
+    new_signals = 0
+
+    for class_name, info in TIER1_STRATEGIES.items():
+        print(f"\n[{class_name}]")
+
+        # Load strategy
+        cls = load_strategy_class(class_name, info["file"])
+        if cls is None:
+            print("  SKIP — could not load")
+            continue
+
+        # Determine which symbols to scan (best pair + all passed pairs)
+        scan_symbols = list(set([info["best_pair"]] + info.get("passed_pairs", [])))
+
+        for symbol in scan_symbols:
+            if has_open_trade(class_name, symbol):
+                print(f"  {symbol}: already has open trade, skip")
+                continue
+
+            # Fetch latest candles
+            df = fetch_binance_candles(symbol, TIMEFRAME, LOOKBACK_BARS)
+            if df is None or len(df) < 100:
+                print(f"  {symbol}: insufficient data ({len(df) if df is not None else 0} bars)")
+                continue
+
+            # Run strategy
+            try:
+                # Some strategies accept params, some don't
+                try:
+                    strategy = cls(info.get("best_params", {}))
+                except TypeError:
+                    strategy = cls()
+                signals = strategy.generate_signals(df, symbol)
+            except Exception as e:
+                print(f"  {symbol}: signal error — {e}")
+                continue
+
+            if not signals:
+                print(f"  {symbol}: no signal")
+                continue
+
+            # Take the latest signal
+            sig = signals[-1] if isinstance(signals, list) else signals
+            direction = getattr(sig, "direction", None)
+            if direction not in ("BUY", "SELL"):
+                print(f"  {symbol}: signal direction={direction}, skip")
+                continue
+
+            entry = getattr(sig, "entry_price", df["close"].iloc[-1])
+            tp = getattr(sig, "take_profit", None)
+            sl = getattr(sig, "stop_loss", None)
+            confidence = getattr(sig, "confidence", 0.0)
+            reason = getattr(sig, "reason", "")
+
+            # Fallback TP/SL if strategy didn't provide them
+            if tp is None or sl is None or tp == 0 or sl == 0:
+                # Calculate ATR for dynamic TP/SL
+                atr_period = 14
+                if len(df) > atr_period:
+                    highs = df["high"].values
+                    lows = df["low"].values
+                    closes = df["close"].values
+                    tr = np.maximum(highs[1:] - lows[1:],
+                                    np.maximum(abs(highs[1:] - closes[:-1]),
+                                               abs(lows[1:] - closes[:-1])))
+                    atr = np.mean(tr[-atr_period:])
+                else:
+                    atr = entry * 0.02  # 2% fallback
+
+                tp_mult = info["best_params"].get("tp_atr_mult", 2.0)
+                sl_mult = info["best_params"].get("sl_atr_mult", 1.5)
+
+                if direction == "BUY":
+                    tp = entry + atr * tp_mult
+                    sl = entry - atr * sl_mult
+                else:
+                    tp = entry - atr * tp_mult
+                    sl = entry + atr * sl_mult
+
+            # Record the signal
+            record_signal(class_name, symbol, direction, entry, tp, sl,
+                          confidence, reason, info["best_params"])
+            new_signals += 1
+
+            side_str = "LONG" if direction == "BUY" else "SHORT"
+            tp_pct = abs(tp - entry) / entry * 100
+            sl_pct = abs(sl - entry) / entry * 100
+            print(f"  {symbol}: ** NEW {side_str} @ ${entry:,.2f} **")
+            print(f"           TP: ${tp:,.2f} (+{tp_pct:.2f}%)  SL: ${sl:,.2f} (-{sl_pct:.2f}%)")
+            print(f"           Confidence: {confidence:.0%}  Reason: {reason[:60]}")
+
+    print(f"\n{'=' * 70}")
+    print(f"SCAN COMPLETE — {new_signals} new signals recorded")
+    return new_signals
+
+
+def update_open_trades():
+    """Check all open trades against current Binance prices for TP/SL hits"""
+    print("\n" + "=" * 70)
+    print("UPDATING OPEN TRADES")
+    print("=" * 70)
+
+    open_trades = get_open_trades()
+    if not open_trades:
+        print("No open trades.")
+        return 0
+
+    # Fetch current prices for all needed symbols
+    needed_symbols = list(set(t["symbol"] for t in open_trades))
+    prices = {}
+    for sym in needed_symbols:
+        p = fetch_current_price(sym)
+        if p:
+            prices[sym] = p
+            print(f"  {sym}: ${p:,.2f}")
+
+    closed_count = 0
+
+    for trade in open_trades:
+        sym = trade["symbol"]
+        if sym not in prices:
+            continue
+
+        current = prices[sym]
+        entry = trade["entry_price"]
+        tp = trade["take_profit"]
+        sl = trade["stop_loss"]
+        direction = trade["direction"]
+        trade_id = trade["id"]
+
+        # Calculate unrealized P&L
+        if direction == "BUY":
+            pnl = (current - entry) / entry * 100
+            tp_hit = current >= tp
+            sl_hit = current <= sl
+        else:
+            pnl = (entry - current) / entry * 100
+            tp_hit = current <= tp
+            sl_hit = current >= sl
+
+        # Track excursions
+        max_fav = max(trade.get("max_favorable", 0), pnl)
+        max_adv = min(trade.get("max_adverse", 0), pnl)
+
+        # Calculate bars held (approximate from entry time)
+        try:
+            entry_time = datetime.fromisoformat(trade["entry_time"].replace("Z", "+00:00"))
+            hours_held = (datetime.now(timezone.utc) - entry_time).total_seconds() / 3600
+            bars = int(hours_held)  # 1h bars
+        except:
+            bars = trade.get("bars_held", 0) + 1
+
+        if tp_hit:
+            realized = abs(tp - entry) / entry * 100
+            if direction == "SELL":
+                realized = abs(entry - tp) / entry * 100
+            close_trade(trade_id, tp, "TP_HIT", realized, max_fav, max_adv, bars)
+            closed_count += 1
+            print(f"  [TP HIT] {trade['strategy_name']} {sym}: +{realized:.2f}% after {bars} bars")
+        elif sl_hit:
+            realized = -abs(sl - entry) / entry * 100
+            close_trade(trade_id, sl, "SL_HIT", realized, max_fav, max_adv, bars)
+            closed_count += 1
+            print(f"  [SL HIT] {trade['strategy_name']} {sym}: {realized:.2f}% after {bars} bars")
+        else:
+            # Still open — update tracking
+            update_trade_bars(trade_id, bars, max_fav, max_adv)
+            print(f"  [OPEN] {trade['strategy_name']} {sym}: {pnl:+.2f}% ({bars} bars)")
+
+    print(f"\nClosed {closed_count} trades, {len(open_trades) - closed_count} still open")
+    return closed_count
+
+
+def print_report():
+    """Print forward-test performance report"""
+    print("\n" + "=" * 70)
+    print("FORWARD-TEST PERFORMANCE REPORT")
+    print(f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
+    print("=" * 70)
+
+    update_all_summaries()
+
+    conn = sqlite3.connect(str(DB_PATH))
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    c.execute("SELECT * FROM forward_summary ORDER BY total_pnl_pct DESC")
+    rows = [dict(r) for r in c.fetchall()]
+    conn.close()
+
+    if not rows:
+        print("\nNo forward data yet. Run --scan first.")
+        return
+
+    # Header
+    print(f"\n{'Strategy':<45} {'Signals':>7} {'Closed':>7} {'WR':>6} {'PnL%':>8} {'Sharpe':>7} {'Open':>5}")
+    print("-" * 90)
+
+    total_pnl = 0
+    total_trades = 0
+    total_wins = 0
+
+    for r in rows:
+        name = r["strategy_name"][:44]
+        signals = r["total_signals"]
+        closed = r["total_closed"]
+        wr = r["win_rate"]
+        pnl = r["total_pnl_pct"]
+        sharpe = r["sharpe"]
+        open_t = r["open_trades"]
+
+        total_pnl += pnl
+        total_trades += closed
+        total_wins += r["wins"]
+
+        # Color indicators
+        pnl_str = f"{pnl:+.2f}%" if pnl != 0 else "0.00%"
+        wr_str = f"{wr:.0%}" if closed > 0 else "—"
+
+        print(f"{name:<45} {signals:>7} {closed:>7} {wr_str:>6} {pnl_str:>8} {sharpe:>7.2f} {open_t:>5}")
+
+    print("-" * 90)
+    total_wr = total_wins / total_trades * 100 if total_trades else 0
+    print(f"{'TOTAL':<45} {'':>7} {total_trades:>7} {total_wr:>5.1f}% {total_pnl:>+7.2f}%")
+
+    # Verdict
+    print("\n" + "=" * 70)
+    if total_trades == 0:
+        print("VERDICT: No closed trades yet — keep scanning!")
+    elif total_pnl > 0:
+        print(f"VERDICT: PROFITABLE — {total_pnl:+.2f}% across {total_trades} trades ({total_wr:.0f}% WR)")
+    else:
+        print(f"VERDICT: LOSING — {total_pnl:+.2f}% across {total_trades} trades ({total_wr:.0f}% WR)")
+    print("=" * 70)
+
+
+def export_json():
+    """Export forward-test data as JSON for dashboard consumption"""
+    conn = sqlite3.connect(str(DB_PATH))
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+
+    # Summaries
+    c.execute("SELECT * FROM forward_summary ORDER BY total_pnl_pct DESC")
+    summaries = [dict(r) for r in c.fetchall()]
+
+    # Recent signals
+    c.execute("SELECT * FROM forward_signals ORDER BY entry_time DESC LIMIT 50")
+    recent = [dict(r) for r in c.fetchall()]
+
+    # Open trades
+    c.execute("SELECT * FROM forward_signals WHERE status='OPEN' ORDER BY entry_time DESC")
+    open_trades = [dict(r) for r in c.fetchall()]
+
+    conn.close()
+
+    output = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "summaries": summaries,
+        "open_trades": open_trades,
+        "recent_signals": recent,
+        "total_strategies": len(TIER1_STRATEGIES),
+        "strategies_with_signals": sum(1 for s in summaries if s["total_signals"] > 0),
+    }
+
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    with open(OUTPUT_JSON, "w") as f:
+        json.dump(output, f, indent=2, default=str)
+
+    print(f"\nExported to {OUTPUT_JSON}")
+    return output
+
+
+# ─── Main ───
+
+def main():
+    import argparse
+    parser = argparse.ArgumentParser(description="Forward Signal Scanner for Tier 1 Baby Strategies")
+    parser.add_argument("--scan", action="store_true", help="Scan for new signals")
+    parser.add_argument("--update", action="store_true", help="Update open trades with current prices")
+    parser.add_argument("--report", action="store_true", help="Print performance report")
+    parser.add_argument("--full", action="store_true", help="Full cycle: scan + update + report + export")
+    parser.add_argument("--export", action="store_true", help="Export JSON for dashboard")
+    args = parser.parse_args()
+
+    init_db()
+
+    if args.full or (not args.scan and not args.update and not args.report and not args.export):
+        scan_for_signals()
+        update_open_trades()
+        print_report()
+        export_json()
+    else:
+        if args.scan:
+            scan_for_signals()
+        if args.update:
+            update_open_trades()
+        if args.report:
+            print_report()
+        if args.export:
+            export_json()
+
+
+if __name__ == "__main__":
+    main()

@@ -3,11 +3,14 @@
 Claude Gainer Discord Bot — Enhanced v2.0
 ==========================================
 Commands:
-  !refresh   — Request an on-demand scan (lock-safe, shows ETA)
-  !dashboard — Link to the live web dashboard
-  !status    — Show current picks summary + next scheduled run
-  !update    — Trigger dashboard update via GitHub Actions dispatch
-  !fc-pro    — Show FC-CRYPTO PRO top actionable picks (all pages, no truncation)
+  !refresh    — Request an on-demand scan (lock-safe, shows ETA)
+  !dashboard  — Link to the live web dashboard
+  !status     — Show current picks summary + next scheduled run
+  !update     — Trigger dashboard update via GitHub Actions dispatch
+  !fc-pro     — Show FC-CRYPTO PRO top actionable picks (all pages, no truncation)
+  !fc-bundle  — Show top performing Bundle Babies with forward test data
+  !fc-baby    — Show top forward-testing baby strategies (usage: !fc-baby 5)
+  !fc-fresh   — Show active baby-bundle picks with live prices + Room to TP
 
 Run with: python discord_bot.py
 Requires: DISCORD_BOT_TOKEN, DISCORD_ML_CHANNEL_ID env vars
@@ -158,7 +161,7 @@ def update_status(status, message="", eta_seconds=0):
 @bot.event
 async def on_ready():
     print(f'{bot.user} logged in | ML Channel: {ML_CHANNEL_ID}')
-    print(f'Commands: !refresh, !dashboard, !status, !update, !fc-pro')
+    print(f'Commands: !refresh, !dashboard, !status, !update, !fc-pro, !fc-bundle, !fc-baby, !fc-fresh')
 
 
 @bot.command(name='refresh')
@@ -551,6 +554,103 @@ async def fc_pro(ctx):
     resolved = sum(1 for p in picks if p.get("conflict_warning"))
     resolved_str = f"\n\u2694\ufe0f {resolved} conflicts auto-resolved (higher WR system wins)" if resolved else ""
     await ctx.send(f"\U0001f4ca **Summary:** {len(picks)} quality picks ({longs} LONG, {shorts} SHORT) from {', '.join(qualified) or 'no qualified systems'}. Data from {gen_display}.{resolved_str}")
+
+
+# ─── !fc-bundle command ───
+
+@bot.command(name='fc-bundle', aliases=['fcbundle', 'bundle'])
+async def fc_bundle(ctx):
+    """Show top performing Bundle Babies with forward test data."""
+    loading = await ctx.send("Loading bundle data...")
+
+    try:
+        # Import the bundle message generator
+        sys.path.insert(0, str(BASE_DIR.parent))
+        from discord_bundle_baby import generate_discord_message as gen_bundle_msg
+        msg = gen_bundle_msg()
+    except Exception as e:
+        await loading.edit(content=f"Error loading bundles: {e}")
+        return
+
+    await loading.delete()
+
+    # Send in chunks (Discord 2000 char limit)
+    while msg:
+        if len(msg) <= 2000:
+            await ctx.send(msg)
+            break
+        split = msg.rfind('\n\n', 0, 2000)
+        if split == -1:
+            split = msg.rfind('\n', 0, 2000)
+        if split == -1:
+            split = 2000
+        await ctx.send(msg[:split])
+        msg = msg[split:]
+
+
+# ─── !fc-baby command ───
+
+@bot.command(name='fc-baby', aliases=['fcbaby', 'baby'])
+async def fc_baby(ctx, n: str = "3"):
+    """Show top forward-testing baby strategies."""
+    loading = await ctx.send("Loading baby strat data...")
+
+    try:
+        count = 20 if n.lower() == "all" else min(int(n), 10)
+    except ValueError:
+        count = 3
+
+    try:
+        sys.path.insert(0, str(BASE_DIR.parent))
+        from discord_baby_forward_test import generate_message as gen_baby_msg
+        msg = gen_baby_msg(count)
+    except Exception as e:
+        await loading.edit(content=f"Error loading baby strats: {e}")
+        return
+
+    await loading.delete()
+
+    while msg:
+        if len(msg) <= 2000:
+            await ctx.send(msg)
+            break
+        split = msg.rfind('\n\n', 0, 2000)
+        if split == -1:
+            split = msg.rfind('\n', 0, 2000)
+        if split == -1:
+            split = 2000
+        await ctx.send(msg[:split])
+        msg = msg[split:]
+
+
+# ─── !fc-fresh command ───
+
+@bot.command(name='fc-fresh', aliases=['fcfresh', 'fresh', 'freshpicks'])
+async def fc_fresh(ctx):
+    """Show active baby-bundle picks with live prices + Room to TP progress bars."""
+    loading = await ctx.send(":mag: Loading freshpicks...")
+
+    try:
+        sys.path.insert(0, str(BASE_DIR.parent))
+        from discord_freshpicks_baby import generate_plain_message, fc_fresh_command
+        msg = generate_plain_message()
+    except Exception as e:
+        await loading.edit(content=f"Error loading freshpicks: {e}")
+        return
+
+    await loading.delete()
+
+    while msg:
+        if len(msg) <= 2000:
+            await ctx.send(msg)
+            break
+        split = msg.rfind('\n\n', 0, 1990)
+        if split == -1:
+            split = msg.rfind('\n', 0, 1990)
+        if split == -1:
+            split = 1990
+        await ctx.send(msg[:split])
+        msg = msg[split:].lstrip('\n')
 
 
 if __name__ == "__main__":
