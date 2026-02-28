@@ -25,17 +25,19 @@ class Signal:
 class CryptoICTFVGRebalanceGoldenStrategy:
     def __init__(self, params: Optional[Dict] = None):
         self.params = params or {}
+        self.nr_window = self.params.get("nr_window", 7)
         self.fast_ema = self.params.get("fast_ema", 20)
-        self.slow_ema = self.params.get("slow_ema", 50)
+        self.slow_ema = self.params.get("slow_ema", 34)
         self.atr_period = self.params.get("atr_period", 14)
         self.vol_period = self.params.get("vol_period", 24)
-        self.fvg_lookback = self.params.get("fvg_lookback", 36)
-        self.displacement_atr_mult = self.params.get("displacement_atr_mult", 0.9)
-        self.vol_spike_mult = self.params.get("vol_spike_mult", 1.1)
-        self.retest_buffer_atr = self.params.get("retest_buffer_atr", 0.25)
-        self.rr_target = self.params.get("rr_target", 2.3)
-        self.min_sl_atr = self.params.get("min_sl_atr", 0.9)
-        self.min_bars = 170
+        self.vol_multiplier = self.params.get("vol_multiplier", 1.25)
+        self.fvg_lookback = self.params.get("fvg_lookback", 28)
+        self.fvg_max_age = self.params.get("fvg_max_age", 12)
+        self.displacement_atr_mult = self.params.get("displacement_atr_mult", 1.0)
+        self.retest_buffer_atr = self.params.get("retest_buffer_atr", 0.35)
+        self.tp_atr_mult = self.params.get("tp_atr_mult", 2.4)
+        self.sl_atr_mult = self.params.get("sl_atr_mult", 1.1)
+        self.min_bars = 150
 
     def generate_signals(self, data: pd.DataFrame, symbol: str = "BTCUSDT") -> List[Signal]:
         if len(data) < self.min_bars:
@@ -51,10 +53,22 @@ class CryptoICTFVGRebalanceGoldenStrategy:
         ema_fast = close.ewm(span=self.fast_ema, adjust=False).mean()
         ema_slow = close.ewm(span=self.slow_ema, adjust=False).mean()
         vol_ma = volume.rolling(self.vol_period, min_periods=1).mean()
+        rng = high - low
 
         atr_now = float(atr.iloc[-1])
         px = float(close.iloc[-1])
         if atr_now <= 0:
+            return []
+
+        if len(data) < self.nr_window + 4:
+            return []
+
+        nr_prev = float(rng.iloc[-2]) <= float(rng.iloc[-self.nr_window - 2 : -1].min())
+        mother_high = float(high.iloc[-3])
+        mother_low = float(low.iloc[-3])
+        inside_prev = float(high.iloc[-2]) <= mother_high and float(low.iloc[-2]) >= mother_low
+        vol_ok = float(volume.iloc[-1]) > float(vol_ma.iloc[-1]) * self.vol_multiplier
+        if not nr_prev or not inside_prev or not vol_ok:
             return []
 
         trend_up = float(ema_fast.iloc[-1]) > float(ema_slow.iloc[-1]) and px > float(ema_fast.iloc[-1])
@@ -82,14 +96,16 @@ class CryptoICTFVGRebalanceGoldenStrategy:
         )
 
         if trend_up and bull_gap is not None:
-            gap_low, gap_high, disp_score = bull_gap
+            gap_low, gap_high, age, disp_score = bull_gap
+            if age > self.fvg_max_age:
+                return []
             retested = float(low.iloc[-1]) <= gap_high + self.retest_buffer_atr * atr_now
-            reclaimed = px > gap_low and px > float(open_.iloc[-1])
+            reclaimed = px > mother_high and px > gap_low and px > float(open_.iloc[-1])
             if retested and reclaimed:
-                sl = min(gap_low - 0.12 * atr_now, px - self.min_sl_atr * atr_now)
+                sl = min(gap_low - 0.1 * atr_now, px - self.sl_atr_mult * atr_now)
                 risk = px - sl
-                if risk > 0:
-                    tp = px + self.rr_target * risk
+                if risk > 0 and sl > 0:
+                    tp = px + max(self.tp_atr_mult * atr_now, 2.0 * risk)
                     conf = self._confidence(disp_score, atr_now, px, volume, vol_ma)
                     return [
                         Signal(
@@ -104,14 +120,16 @@ class CryptoICTFVGRebalanceGoldenStrategy:
                     ]
 
         if trend_down and bear_gap is not None:
-            gap_low, gap_high, disp_score = bear_gap
+            gap_low, gap_high, age, disp_score = bear_gap
+            if age > self.fvg_max_age:
+                return []
             retested = float(high.iloc[-1]) >= gap_low - self.retest_buffer_atr * atr_now
-            reclaimed = px < gap_high and px < float(open_.iloc[-1])
+            reclaimed = px < mother_low and px < gap_high and px < float(open_.iloc[-1])
             if retested and reclaimed:
-                sl = max(gap_high + 0.12 * atr_now, px + self.min_sl_atr * atr_now)
+                sl = max(gap_high + 0.1 * atr_now, px + self.sl_atr_mult * atr_now)
                 risk = sl - px
                 if risk > 0:
-                    tp = px - self.rr_target * risk
+                    tp = px - max(self.tp_atr_mult * atr_now, 2.0 * risk)
                     conf = self._confidence(disp_score, atr_now, px, volume, vol_ma)
                     return [
                         Signal(
@@ -137,7 +155,7 @@ class CryptoICTFVGRebalanceGoldenStrategy:
         atr: pd.Series,
         vol_ma: pd.Series,
         direction: str,
-    ) -> Optional[Tuple[float, float, float]]:
+    ) -> Optional[Tuple[float, float, int, float]]:
         start = max(2, len(close) - self.fvg_lookback)
         for i in range(len(close) - 1, start - 1, -1):
             mid = i - 1
@@ -159,14 +177,16 @@ class CryptoICTFVGRebalanceGoldenStrategy:
                     gap_low = float(high.iloc[i - 2])
                     gap_high = float(low.iloc[i])
                     disp_score = displacement / (atr_mid + 1e-12)
-                    return gap_low, gap_high, disp_score
+                    age = len(close) - 1 - i
+                    return gap_low, gap_high, age, disp_score
             else:
                 # Three-candle bearish FVG: candle 3 high below candle 1 low.
                 if float(high.iloc[i]) < float(low.iloc[i - 2]):
                     gap_low = float(high.iloc[i])
                     gap_high = float(low.iloc[i - 2])
                     disp_score = displacement / (atr_mid + 1e-12)
-                    return gap_low, gap_high, disp_score
+                    age = len(close) - 1 - i
+                    return gap_low, gap_high, age, disp_score
         return None
 
     @staticmethod
