@@ -1641,6 +1641,65 @@ def kama_mean_reversion(df: pd.DataFrame, z_thresh=1.5, kama_fast=2, kama_slow=3
     return signals
 
 
+def elder_force_index_reversion(df: pd.DataFrame, fi_period=13) -> list[dict]:
+    """Elder Force Index zero-cross mean reversion. Elder 1993, Trading for a Living Ch.18."""
+    if len(df) < 215:
+        return []
+    close = df["Close"].values.astype(float)
+    volume = df["Volume"].values.astype(float)
+    high = df["High"].values.astype(float)
+    low = df["Low"].values.astype(float)
+    n = len(close)
+
+    # Force Index = (close_change) * volume
+    force = np.zeros(n)
+    for i in range(1, n):
+        force[i] = (close[i] - close[i - 1]) * volume[i]
+
+    # EMA smoothing of Force Index
+    fi_ema = pd.Series(force).ewm(span=fi_period, adjust=False).mean().values
+
+    # SMA 200 trend filter
+    sma200 = pd.Series(close).rolling(200).mean().values
+
+    # ATR 14
+    tr = np.maximum(high[1:] - low[1:], np.maximum(np.abs(high[1:] - close[:-1]), np.abs(low[1:] - close[:-1])))
+    tr = np.insert(tr, 0, high[0] - low[0])
+    atr = pd.Series(tr).rolling(14, min_periods=1).mean().values
+
+    signals = []
+    in_trade = False
+    side = None
+    entry_price = entry_idx = 0
+
+    for i in range(201, n):
+        if np.isnan(sma200[i]) or atr[i] <= 0:
+            continue
+
+        fi_cross_up = fi_ema[i] >= 0 and fi_ema[i - 1] < 0
+        fi_cross_down = fi_ema[i] <= 0 and fi_ema[i - 1] > 0
+
+        if not in_trade:
+            if fi_cross_up and close[i] > sma200[i]:
+                in_trade, side, entry_price, entry_idx = True, "LONG", close[i], i
+            elif fi_cross_down and close[i] < sma200[i]:
+                in_trade, side, entry_price, entry_idx = True, "SHORT", close[i], i
+        else:
+            days = i - entry_idx
+            tp = entry_price + 3 * atr[entry_idx] if side == "LONG" else entry_price - 3 * atr[entry_idx]
+            sl = entry_price - 2 * atr[entry_idx] if side == "LONG" else entry_price + 2 * atr[entry_idx]
+            hit_tp = (side == "LONG" and close[i] >= tp) or (side == "SHORT" and close[i] <= tp)
+            hit_sl = (side == "LONG" and close[i] <= sl) or (side == "SHORT" and close[i] >= sl)
+            opposite = (side == "LONG" and fi_cross_down) or (side == "SHORT" and fi_cross_up)
+            if hit_tp or hit_sl or opposite or days >= 15:
+                pnl = ((close[i] - entry_price) / entry_price) if side == "LONG" else ((entry_price - close[i]) / entry_price)
+                reason = "tp" if hit_tp else ("sl" if hit_sl else ("signal" if opposite else "time_exit"))
+                signals.append({"entry_idx": entry_idx, "exit_idx": i, "entry_price": entry_price,
+                                "exit_price": close[i], "pnl": pnl, "days": days, "exit_reason": reason})
+                in_trade = False
+    return signals
+
+
 STRATEGIES = {
     "connors_rsi2": {
         "func": connors_rsi2,
@@ -1810,6 +1869,12 @@ STRATEGIES = {
     "kama_mean_reversion": {
         "func": kama_mean_reversion,
         "desc": "KAMA z-score mean reversion: buy oversold vs adaptive MA (Kaufman 2013). Mistral AI.",
+        "type": "mean_reversion",
+        "academic": True,
+    },
+    "elder_force_index_reversion": {
+        "func": elder_force_index_reversion,
+        "desc": "Elder Force Index zero-cross mean reversion (Elder 1993, Trading for a Living)",
         "type": "mean_reversion",
         "academic": True,
     },
