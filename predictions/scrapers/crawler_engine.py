@@ -128,8 +128,7 @@ class CrawlerEngine:
     
     def _fetch_scrapling(self, url: str) -> str | None:
         """Fetch using Scrapling with TLS fingerprint evasion."""
-        # auto_match=True enables automatic browser fingerprint evasion
-        fetcher = Fetcher(auto_match=True, timeout=self.timeout)
+        fetcher = Fetcher(auto_match=False, timeout=self.timeout)
         resp = fetcher.get(url, headers=DEFAULT_HEADERS)
         if resp.status == 200:
             return resp.text
