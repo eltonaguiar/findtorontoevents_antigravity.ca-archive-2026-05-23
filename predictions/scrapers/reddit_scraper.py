@@ -165,17 +165,31 @@ def _extract_predictions(text: str, author: str, url: str, subreddit: str) -> li
 
 
 def _fetch_reddit_json(subreddit: str) -> list[dict]:
-    """Fetch posts using Reddit's unofficial JSON API (no auth needed)."""
+    """Fetch posts using Reddit's unofficial JSON API with CrawlerEngine."""
     posts = []
     try:
         url = REDDIT_JSON_URL.format(subreddit=subreddit)
-        headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-        }
-        resp = requests.get(url, headers=headers, timeout=15)
-        resp.raise_for_status()
         
-        data = resp.json()
+        # Use CrawlerEngine with Scrapling for stealth
+        from crawler_engine import CrawlerEngine
+        import asyncio
+        
+        engine = CrawlerEngine(delay=2.0, timeout=30)
+        html, method = asyncio.run(engine.fetch(url, use_js=False))
+        
+        if not html:
+            print(f"  All fetch methods failed for r/{subreddit}")
+            return posts
+        
+        # Reddit JSON API returns JSON even with .json extension
+        # Scrapling might return it as text, so try to parse
+        try:
+            data = json.loads(html)
+        except json.JSONDecodeError:
+            print(f"  Invalid JSON from r/{subreddit} (method: {method})")
+            return posts
+        
+        print(f"  ✓ Reddit JSON via {method} for r/{subreddit}")
         for child in data.get("data", {}).get("children", []):
             post = child.get("data", {})
             
@@ -249,10 +263,13 @@ def _fetch_reddit_search(subreddit: str) -> list[dict]:
 
 
 def _fetch_pushshift(subreddit: str, hours_back: int = 24) -> list[dict]:
-    """Fetch posts using Pushshift API (archived Reddit data)."""
+    """Fetch posts using Pushshift API with CrawlerEngine."""
     posts = []
     
     since = int((datetime.now(timezone.utc) - timedelta(hours=hours_back)).timestamp())
+    
+    from crawler_engine import CrawlerEngine
+    import asyncio
     
     for base_url in PUSHSHIFT_URLS:
         try:
@@ -264,10 +281,18 @@ def _fetch_pushshift(subreddit: str, hours_back: int = 24) -> list[dict]:
                 "sort_type": "created_utc",
             }
             
-            resp = requests.get(base_url, params=params, timeout=20)
-            resp.raise_for_status()
+            # Build full URL with params
+            url = f"{base_url}?subreddit={subreddit}&since={since}&size=50&sort=desc&sort_type=created_utc"
             
-            data = resp.json()
+            # Use CrawlerEngine
+            engine = CrawlerEngine(delay=1.0, timeout=30)
+            html, method = asyncio.run(engine.fetch(url, use_js=False))
+            
+            if not html:
+                continue
+            
+            data = json.loads(html)
+            count = 0
             for post in data.get("data", []):
                 title = post.get("title", "")
                 selftext = post.get("selftext", "") or post.get("body", "")
@@ -286,6 +311,11 @@ def _fetch_pushshift(subreddit: str, hours_back: int = 24) -> list[dict]:
                     "url": permalink,
                     "created": datetime.fromtimestamp(created_utc, tz=timezone.utc).isoformat(),
                 })
+                count += 1
+            
+            if count > 0:
+                print(f"  ✓ Pushshift via {method}: {count} posts from r/{subreddit}")
+                break  # Success, no need to try other URLs
                 
         except Exception as e:
             print(f"  Pushshift error for r/{subreddit}: {e}")
