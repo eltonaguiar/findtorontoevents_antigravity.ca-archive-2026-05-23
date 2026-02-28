@@ -11,6 +11,7 @@ const SYSTEMS_AE = [
     status: "PROVEN",
     badge: "badge-passed",
     source: "Keltner 1960 / Raschke",
+    desc: "Mean-reversion strategy using Keltner Channels (EMA + ATR bands). Buys when price drops below the lower channel and sells when it returns to the mean. Based on Chester Keltner's 1960 channel breakout system refined by Linda Raschke.",
   },
   {
     name: "Connors R3",
@@ -22,6 +23,7 @@ const SYSTEMS_AE = [
     status: "PROVEN",
     badge: "badge-passed",
     source: "Connors & Alvarez 2008",
+    desc: "3-period RSI mean-reversion. Buys when RSI(3) drops below 10 (extremely oversold) and sells when it rises above 90. From Larry Connors' 'Short Term Trading Strategies That Work' (2008). High win rate with small, frequent gains.",
   },
   {
     name: "Connors RSI-2",
@@ -33,6 +35,7 @@ const SYSTEMS_AE = [
     status: "PROVEN",
     badge: "badge-passed",
     source: "Connors & Alvarez 2008",
+    desc: "Ultra-short 2-period RSI mean-reversion. Even more aggressive than R3 -- buys when RSI(2) < 5 and sells when RSI(2) > 95. Highest trade frequency of all survivors. Statistically proven with p-value < 0.001.",
   },
   {
     name: "Supertrend ATR",
@@ -44,6 +47,7 @@ const SYSTEMS_AE = [
     status: "PROVEN",
     badge: "badge-passed",
     source: "Trend following",
+    desc: "ATR-based trend-following indicator. Plots a trailing stop above/below price using Average True Range. Goes long when price crosses above the Supertrend line, short when it crosses below. Low frequency but catches big moves.",
   },
   {
     name: "Bollinger Mean Rev",
@@ -55,6 +59,7 @@ const SYSTEMS_AE = [
     status: "PROVEN",
     badge: "badge-passed",
     source: "Bollinger 1980s",
+    desc: "Bollinger Bands mean-reversion. Buys when price touches the lower band (2 std dev below 20-period SMA) and sells at the middle band. Based on John Bollinger's statistical volatility bands from the 1980s.",
   },
   {
     name: "RSI Extreme Rev",
@@ -66,6 +71,7 @@ const SYSTEMS_AE = [
     status: "PROVEN",
     badge: "badge-passed",
     source: "Wilder 1978",
+    desc: "RSI(14) extreme reversal. Buys at RSI < 20 (deep oversold) and sells at RSI > 80 (overbought). Based on J. Welles Wilder's original 1978 RSI framework. Fewer trades than Connors variants but targets bigger reversals.",
   },
   {
     name: "MACD Divergence",
@@ -77,6 +83,7 @@ const SYSTEMS_AE = [
     status: "PROVEN",
     badge: "badge-passed",
     source: "Appel 1979",
+    desc: "MACD histogram divergence. Detects when price makes new lows but MACD histogram makes higher lows (bullish divergence) or vice versa. Created by Gerald Appel in 1979. Signals trend exhaustion before reversal.",
   },
   {
     name: "VWAP Mean Rev",
@@ -88,6 +95,7 @@ const SYSTEMS_AE = [
     status: "PROVEN",
     badge: "badge-passed",
     source: "VWAP z-score",
+    desc: "Volume-Weighted Average Price mean-reversion. Calculates z-score of price vs VWAP and buys when z-score < -2 (price far below VWAP) and sells at mean. Institutional-grade benchmark used by algo traders.",
   },
   {
     name: "Williams %R",
@@ -99,6 +107,7 @@ const SYSTEMS_AE = [
     status: "PROVEN",
     badge: "badge-passed",
     source: "Larry Williams 1979",
+    desc: "Williams %R oscillator mean-reversion. Buys when %R drops below -80 (oversold) and sells above -20 (overbought). Created by Larry Williams in 1979. Measures current close relative to the high-low range over N periods.",
   },
   {
     name: "Vol-Scaled Momentum",
@@ -110,6 +119,7 @@ const SYSTEMS_AE = [
     status: "PROVEN",
     badge: "badge-passed",
     source: "Moreira & Muir 2017 JFE",
+    desc: "Volatility-managed momentum. Scales position size inversely with recent realized volatility -- bigger positions when calm, smaller when volatile. Based on Moreira & Muir (2017, Journal of Financial Economics). Improves Sharpe of raw momentum by ~50%.",
   },
 ];
 
@@ -431,10 +441,11 @@ function renderSystemsAE() {
       const hasData = closedTrades > 0 || openTrades > 0;
       const clickAttr = hasData && baby ? `style="cursor:pointer" onclick="showTradeAudit('${baby.name}')" title="Click to view trades"` : "";
       const nameExtra = baby ? `<br><small style="color:#666;font-size:.55rem">via ${baby.name}</small>` : "";
-      const noDataMsg = !baby ? '<span style="font-size:.55rem;color:#f59e0b">not in incubator</span>' : '';
+      const noDataMsg = !baby ? '<span style="font-size:.55rem;color:#f59e0b" title="Strategy exists but not yet enrolled in forward testing pipeline">awaiting enrollment</span>' : '';
+      const descTip = sys.desc ? ` title="${sys.desc.replace(/"/g, '&quot;')}"` : "";
       return `
 <tr ${clickAttr}>
-<td><div class="system-name"><span class="letter" style="background:${sys.color}">${sys.letter}</span>${sys.name}${nameExtra}</div></td>
+<td><div class="system-name"><span class="letter" style="background:${sys.color}">${sys.letter}</span><span${descTip} style="${sys.desc ? 'cursor:help;border-bottom:1px dotted #555' : ''}">${sys.name}</span>${nameExtra}</div></td>
 <td>${closedTrades > 0 ? closedTrades : (noDataMsg || "--")}${openTrades > 0 ? ` <span style="font-size:.6rem;color:#60a5fa">(${openTrades} open)</span>` : ""}</td>
 <td class="metric-value ${fwWR !== null && fwWR > 50 ? "positive" : fwWR !== null ? "negative" : ""}">${fwWR !== null ? fwWR.toFixed(1) + "%" : "--"}</td>
 <td class="metric-value ${fwSharpe !== null && fwSharpe > 0 ? "positive" : fwSharpe !== null ? "negative" : ""}">${fwSharpe !== null ? fwSharpe.toFixed(2) : "--"}</td>
@@ -445,9 +456,10 @@ function renderSystemsAE() {
 
     // Backtest mode
     const clickAttr = baby ? `style="cursor:pointer" onclick="showTradeAudit('${baby.name}')" title="Click to view forward trades"` : "";
+    const descTip = sys.desc ? ` title="${sys.desc.replace(/"/g, '&quot;')}"` : "";
     return `
 <tr ${clickAttr}>
-<td><div class="system-name"><span class="letter" style="background:${sys.color}">${sys.letter}</span>${sys.name}</div></td>
+<td><div class="system-name"><span class="letter" style="background:${sys.color}">${sys.letter}</span><span${descTip} style="${sys.desc ? 'cursor:help;border-bottom:1px dotted #555' : ''}">${sys.name}</span></div></td>
 <td>${sys.trades}</td>
 <td class="metric-value positive">${sys.winRate}</td>
 <td class="metric-value ${sys.sharpe >= 1.0 ? "positive" : ""}">${sys.sharpe.toFixed(2)}</td>
@@ -933,7 +945,7 @@ function renderCalendar() {
       const pnl = Number(row.pnlPct || 0);
       const cls = pnl > 0.001 ? "positive" : pnl < -0.001 ? "negative" : "flat";
       cells.push(
-        `<div class="day-cell ${cls}"><div class="day-num">${d}</div><div class="day-pnl">${fmtPct(pnl, 2, true)}</div><div class="day-trades">${row.trades || 0} trades</div></div>`,
+        `<div class="day-cell ${cls}" style="cursor:pointer" onclick="showCalendarDayBreakdown('${key}')" title="Click for strategy breakdown"><div class="day-num">${d}</div><div class="day-pnl">${fmtPct(pnl, 2, true)}</div><div class="day-trades">${row.trades || 0} trades</div></div>`,
       );
     }
 
@@ -1275,10 +1287,15 @@ function renderGraduationCriteria() {
 
   html.push(`</div>`);
 
-  // Current stats
-  const passedCount = BABY_STRATS.filter(
-    (s) => s.status === "backtest_passed",
-  ).length;
+  // Current stats — count strategies that meet backtest quality gates
+  // All strats were auto-promoted to paper_trading, so check actual backtest metrics
+  const passedCount = BABY_STRATS.filter((s) => {
+    if (s.status === "backtest_passed") return true;
+    const bt = s.backtest;
+    return bt && bt.sharpe !== null && bt.sharpe >= 1.0
+      && bt.winRate !== null && bt.winRate >= 45
+      && bt.trades >= 20;
+  }).length;
   const paperCount = BABY_STRATS.filter(
     (s) => s.status === "paper_trading",
   ).length;
@@ -1446,6 +1463,67 @@ function closeTradeAudit(ev) {
   const modal = document.getElementById("trade-audit-modal");
   modal.style.display = "none";
   modal.innerHTML = "";
+}
+
+function showCalendarDayBreakdown(dateStr) {
+  const source = CALENDAR_STRATEGY === "all"
+    ? filteredStrategies()
+    : filteredStrategies().filter(s => s.name === CALENDAR_STRATEGY);
+  const rows = [];
+  for (const s of source) {
+    const dayRows = CALENDAR_MODE === "forward" ? s.dailyForward : s.dailyBacktest;
+    const match = dayRows.find(d => d.date === dateStr);
+    if (match && (Number(match.trades) || 0) > 0) {
+      rows.push({
+        name: s.name,
+        pnl: Number(match.pnlPct || 0),
+        trades: Number(match.trades || 0),
+        wins: Number(match.wins || 0),
+        losses: Number(match.losses || 0),
+      });
+    }
+  }
+  if (!rows.length) return;
+  rows.sort((a, b) => b.pnl - a.pnl);
+  const totalPnl = rows.reduce((a, r) => a + r.pnl, 0);
+  const totalTrades = rows.reduce((a, r) => a + r.trades, 0);
+  const totalWins = rows.reduce((a, r) => a + r.wins, 0);
+  const totalLosses = rows.reduce((a, r) => a + r.losses, 0);
+  const wr = totalWins + totalLosses > 0 ? (100 * totalWins / (totalWins + totalLosses)).toFixed(1) + "%" : "n/a";
+
+  const modal = document.getElementById("trade-audit-modal");
+  let html = `<div class="audit-overlay" onclick="closeTradeAudit(event)">
+<div class="audit-content" onclick="event.stopPropagation()">
+<div class="audit-header">
+  <h3>Daily Breakdown: ${dateStr}</h3>
+  <button class="audit-close" onclick="closeTradeAudit()">&times;</button>
+</div>
+<div class="audit-summary">
+  <div class="audit-stat"><label>Total P/L</label><span class="metric-value ${totalPnl >= 0 ? "positive" : "negative"}">${fmtPct(totalPnl, 2, true)}</span></div>
+  <div class="audit-stat"><label>Trades</label><span>${totalTrades}</span></div>
+  <div class="audit-stat"><label>Win Rate</label><span>${wr}</span></div>
+  <div class="audit-stat"><label>Strategies</label><span>${rows.length}</span></div>
+</div>
+<h4 class="audit-section-title">Per-Strategy Breakdown</h4>
+<table class="audit-table">
+<thead><tr><th>Strategy</th><th>Trades</th><th>W/L</th><th>Win Rate</th><th>P/L</th></tr></thead>
+<tbody>`;
+  for (const r of rows) {
+    const sWr = r.wins + r.losses > 0 ? (100 * r.wins / (r.wins + r.losses)).toFixed(0) + "%" : "--";
+    const clickAttr = `style="cursor:pointer" onclick="closeTradeAudit();showTradeAudit('${r.name}')" title="View all trades for ${r.name}"`;
+    html += `<tr ${clickAttr}>
+<td style="font-size:.7rem">${r.name.replace(/_/g, " ")}</td>
+<td>${r.trades}</td>
+<td>${r.wins}W/${r.losses}L</td>
+<td>${sWr}</td>
+<td class="metric-value ${r.pnl >= 0 ? "positive" : "negative"}">${fmtPct(r.pnl, 2, true)}</td>
+</tr>`;
+  }
+  html += `</tbody></table>
+<div style="color:#555;font-size:.6rem;text-align:center;padding:8px">Click any strategy row to see full trade history</div>
+</div></div>`;
+  modal.innerHTML = html;
+  modal.style.display = "block";
 }
 
 let EXPANDED_BUNDLES = new Set();
