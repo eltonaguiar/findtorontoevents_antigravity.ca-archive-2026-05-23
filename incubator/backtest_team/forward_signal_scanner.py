@@ -670,6 +670,40 @@ TIER1_STRATEGIES = {
         "passed_pairs": ["BTCUSDT"],
         "survivor_validated": False,
     },
+    # ─── RARE STRATEGY RESEARCH (Mar 1, 2026) ───
+    # Academically-backed strategies from deep research + rigorous backtesting
+    "LevineAdaptiveLookbackMomentumStrategy": {
+        "file": "baby_strategies/levine_adaptive_lookback_momentum.py",
+        "agent": "claude_code_research",
+        "best_pair": "BTCUSDT",
+        "best_params": {"tp_pct": 2.5, "sl_pct": 1.5},
+        "tier1_sharpe": 7.57,
+        "passed_pairs": ["BTCUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "trades": 73,
+            "wr": 61.6,
+            "oos_sharpe": 6.47,
+            "profit_factor": 2.33,
+            "max_drawdown": 0.81,
+            "academic_basis": "Levine & Pedersen 2016 + Barroso & Santa-Clara 2015",
+        },
+    },
+    "CarterSqueezeBreakoutStrategy": {
+        "file": "baby_strategies/carter_squeeze_breakout.py",
+        "agent": "claude_code_research",
+        "best_pair": "BTCUSDT",
+        "best_params": {"tp_pct": 3.0, "sl_pct": 2.0},
+        "tier1_sharpe": 5.33,
+        "passed_pairs": ["BTCUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "trades": 18,
+            "wr": 66.7,
+            "profit_factor": 2.01,
+            "academic_basis": "Carter TTM Squeeze + vol clustering research",
+        },
+    },
 }
 
 # Binance symbols to scan
