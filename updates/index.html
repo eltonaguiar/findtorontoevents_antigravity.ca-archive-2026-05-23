@@ -625,28 +625,238 @@
           </div>
           <div class="update-body">
             <h4>Investment Analysis: 6 Bundles with &gt;60% Win Rate</h4>
-            <p>Simulated <code>$200</code> investment in each of the 6 winning baby bundles (>60% WR). Results based on real forward-tested trades:</p>
+            <p>Simulated <code>$1,000</code> investment per bundle across 6 winning baby bundles (&gt;60% WR). All trades are on <strong>BTCUSDT 1H</strong> candles during the forward test window (Feb 24&ndash;28, 2026).</p>
+
+            <h4>How the Simulation Works</h4>
+            <p>Each bundle contains multiple strategies that run independently. Your $1,000 is <strong>split equally</strong> among the active strategies in that bundle. Each strategy&rsquo;s allocation earns or loses based on the sum of its individual trade PnL percentages. Strategies run concurrently (multiple trades can be open at the same time), so we use additive PnL rather than compounding.</p>
+            <p style="font-size:.82rem;color:#f59e0b"><strong>Transparency note:</strong> Trades within each strategy frequently overlap in time (e.g., a new signal fires every hour while previous positions are still open). This means you would need margin/leverage to take every signal, or you&rsquo;d skip overlapping entries. The returns below assume all signals are taken.</p>
+
             <table style="width:100%;border-collapse:collapse;font-size:.85rem;margin:10px 0">
               <thead>
                 <tr style="border-bottom:2px solid #333;color:#9aa0d1">
                   <th style="text-align:left;padding:6px">Bundle</th>
                   <th style="text-align:center;padding:6px">WR</th>
                   <th style="text-align:center;padding:6px">Trades</th>
-                  <th style="text-align:right;padding:6px">$200 &rarr;</th>
+                  <th style="text-align:center;padding:6px">Strategies</th>
+                  <th style="text-align:right;padding:6px">$1,000 &rarr;</th>
                   <th style="text-align:right;padding:6px">Return</th>
                 </tr>
               </thead>
               <tbody>
-                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Forward Winners (Auto)</td><td style="text-align:center">76.8%</td><td style="text-align:center">69</td><td style="text-align:right;color:#22c55e">$380.88</td><td style="text-align:right;color:#22c55e">+90.4%</td></tr>
-                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Mean Reversion Elite</td><td style="text-align:center">78.8%</td><td style="text-align:center">52</td><td style="text-align:right;color:#22c55e">$349.24</td><td style="text-align:right;color:#22c55e">+74.6%</td></tr>
-                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Cross-Agent Best Picks</td><td style="text-align:center">90.3%</td><td style="text-align:center">31</td><td style="text-align:right;color:#22c55e">$298.38</td><td style="text-align:right;color:#22c55e">+49.2%</td></tr>
-                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Survivor Validated</td><td style="text-align:center">65.2%</td><td style="text-align:center">23</td><td style="text-align:right;color:#22c55e">$221.92</td><td style="text-align:right;color:#22c55e">+11.0%</td></tr>
-                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Volatility Breakout</td><td style="text-align:center">70.6%</td><td style="text-align:center">17</td><td style="text-align:right;color:#22c55e">$218.12</td><td style="text-align:right;color:#22c55e">+9.1%</td></tr>
-                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Micro Noise Filter</td><td style="text-align:center">66.7%</td><td style="text-align:center">3</td><td style="text-align:right;color:#ef4444">$197.63</td><td style="text-align:right;color:#ef4444">-1.2%</td></tr>
-                <tr style="border-top:2px solid #444;font-weight:bold"><td style="padding:6px" colspan="2">TOTAL (6 bundles)</td><td style="text-align:center">195</td><td style="text-align:right;color:#22c55e">$1,666.16</td><td style="text-align:right;color:#22c55e">+38.8%</td></tr>
+                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Forward Winners (Auto)</td><td style="text-align:center">76.8%</td><td style="text-align:center">69</td><td style="text-align:center">6</td><td style="text-align:right;color:#22c55e">$1,108.67</td><td style="text-align:right;color:#22c55e">+10.9%</td></tr>
+                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Mean Reversion Elite</td><td style="text-align:center">78.8%</td><td style="text-align:center">52</td><td style="text-align:center">4</td><td style="text-align:right;color:#22c55e">$1,141.02</td><td style="text-align:right;color:#22c55e">+14.1%</td></tr>
+                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Cross-Agent Best Picks</td><td style="text-align:center">90.3%</td><td style="text-align:center">31</td><td style="text-align:center">3</td><td style="text-align:right;color:#22c55e">$1,134.53</td><td style="text-align:right;color:#22c55e">+13.5%</td></tr>
+                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Survivor Validated</td><td style="text-align:center">65.2%</td><td style="text-align:center">23</td><td style="text-align:center">2</td><td style="text-align:right;color:#22c55e">$1,052.76</td><td style="text-align:right;color:#22c55e">+5.3%</td></tr>
+                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Volatility Breakout</td><td style="text-align:center">70.6%</td><td style="text-align:center">17</td><td style="text-align:center">2</td><td style="text-align:right;color:#22c55e">$1,043.98</td><td style="text-align:right;color:#22c55e">+4.4%</td></tr>
+                <tr style="border-bottom:1px solid #222"><td style="padding:4px 6px">Micro Noise Filter</td><td style="text-align:center">66.7%</td><td style="text-align:center">3</td><td style="text-align:center">3</td><td style="text-align:right;color:#ef4444">$996.07</td><td style="text-align:right;color:#ef4444">-0.4%</td></tr>
+                <tr style="border-top:2px solid #444;font-weight:bold"><td style="padding:6px" colspan="3">TOTAL (6 bundles)</td><td style="text-align:center">195</td><td style="text-align:right;color:#22c55e">$6,477.01</td><td style="text-align:right;color:#22c55e">+8.0%</td></tr>
               </tbody>
             </table>
-            <p><strong>$1,200 invested &rarr; $1,666.16</strong> across all forward trades. Top performer: Forward Winners (Auto) nearly doubled the investment.</p>
+            <p><strong>$6,000 invested &rarr; $6,477.01</strong> (+$477) across 4 days of forward testing. This is a 5-day annualized rate of ~580%, but the sample is far too small (only 4 trading days) to draw long-term conclusions.</p>
+
+            <h4>Strategy Guide: What Each Strategy Does</h4>
+            <table style="width:100%;border-collapse:collapse;font-size:.82rem;margin:10px 0">
+              <thead><tr style="border-bottom:2px solid #333;color:#9aa0d1"><th style="padding:6px;text-align:left">Strategy</th><th style="padding:6px;text-align:left">Simple Explanation</th><th style="padding:6px;text-align:left">Technical Details</th><th style="padding:6px;text-align:center">Used In</th></tr></thead>
+              <tbody>
+                <tr style="border-bottom:1px solid #222">
+                  <td style="padding:6px;font-weight:600">Drawdown Recovery RSI</td>
+                  <td style="padding:6px">Buys when the price has dropped a lot and looks &ldquo;oversold&rdquo; (like a rubber band stretched too far). Bets that it will bounce back up.</td>
+                  <td style="padding:6px;font-size:.78rem">Enters LONG when RSI(14) drops below 30 after a drawdown from recent highs. Uses take-profit at ~1.7% and 12-bar time stop. Targets mean-reversion bounces from oversold conditions.</td>
+                  <td style="padding:6px;text-align:center">3 bundles</td>
+                </tr>
+                <tr style="border-bottom:1px solid #222">
+                  <td style="padding:6px;font-weight:600">Multi-Period RSI Confluence</td>
+                  <td style="padding:6px">Like Drawdown Recovery, but checks multiple timeframes at once. Only buys when ALL timeframes agree the price is oversold.</td>
+                  <td style="padding:6px;font-size:.78rem">RSI calculated over multiple periods (7, 14, 21). Enters when all periods align below oversold threshold. Also detects short setups when RSI is overbought across all periods. Higher conviction but more false signals during trending markets.</td>
+                  <td style="padding:6px;text-align:center">2 bundles</td>
+                </tr>
+                <tr style="border-bottom:1px solid #222">
+                  <td style="padding:6px;font-weight:600">Keltner Compression Expansion</td>
+                  <td style="padding:6px">Watches for moments when the price gets &ldquo;squeezed&rdquo; into a tight range (like a coiled spring), then trades the breakout direction when it expands.</td>
+                  <td style="padding:6px;font-size:.78rem">Keltner Channel (20-period EMA &plusmn; 1.5&times;ATR) compression detected via channel width percentile. Enters on expansion breakout with ATR-based TP/SL. Works well in ranging-to-trending transitions.</td>
+                  <td style="padding:6px;text-align:center">4 bundles</td>
+                </tr>
+                <tr style="border-bottom:1px solid #222">
+                  <td style="padding:6px;font-weight:600">VWAP Volume Profile Reversion</td>
+                  <td style="padding:6px">Checks the &ldquo;fair price&rdquo; based on where most trading volume happened. Buys when price is below fair value, sells when above.</td>
+                  <td style="padding:6px;font-size:.78rem">Combines VWAP (Volume-Weighted Average Price) with volume profile POC (Point of Control). Enters when price deviates &gt;1 standard deviation from VWAP and volume profile confirms support/resistance. Time-exit after 12 bars.</td>
+                  <td style="padding:6px;text-align:center">3 bundles</td>
+                </tr>
+                <tr style="border-bottom:1px solid #222">
+                  <td style="padding:6px;font-weight:600">VWAP Deviation Reversion (Vol-Filtered)</td>
+                  <td style="padding:6px">Same idea as VWAP reversion, but only trades when market volatility is in a specific &ldquo;sweet spot&rdquo; &mdash; not too calm, not too crazy.</td>
+                  <td style="padding:6px;font-size:.78rem">VWAP deviation entry with an ATR volatility filter. Rejects signals when ATR is below 20th or above 80th percentile (too quiet = no move, too volatile = unpredictable). TP/SL based on ATR multiples.</td>
+                  <td style="padding:6px;text-align:center">3 bundles</td>
+                </tr>
+                <tr style="border-bottom:1px solid #222">
+                  <td style="padding:6px;font-weight:600">MTF ORB Pivots (a06)</td>
+                  <td style="padding:6px">Looks at the first hour of trading to set a &ldquo;range&rdquo;, then trades when price breaks above or below that range. Like watching where a ball bounces first, then betting on which wall it hits next.</td>
+                  <td style="padding:6px;font-size:.78rem">Opening Range Breakout with multi-timeframe pivot point confirmation. Uses first-hour high/low as breakout levels, confirms with daily and 4H pivot points. Variant a06 uses wider stops and longer hold period.</td>
+                  <td style="padding:6px;text-align:center">2 bundles</td>
+                </tr>
+                <tr style="border-bottom:1px solid #222">
+                  <td style="padding:6px;font-weight:600">Kalman Trend Residual Reversion</td>
+                  <td style="padding:6px">Uses a sophisticated math filter (Kalman filter) to separate the &ldquo;real trend&rdquo; from &ldquo;noise&rdquo;. Trades when the noise gets too big, betting it snaps back to the trend.</td>
+                  <td style="padding:6px;font-size:.78rem">Kalman filter estimates hidden price state. Residual (actual minus estimated) is modeled as mean-reverting. Enters when residual exceeds &plusmn;2 standard deviations. No forward signals produced yet (0 trades).</td>
+                  <td style="padding:6px;text-align:center">1 bundle</td>
+                </tr>
+                <tr style="border-bottom:1px solid #222">
+                  <td style="padding:6px;font-weight:600">Micro Noise Filters (a03/a05/a07)</td>
+                  <td style="padding:6px">Tries to ignore all the tiny random price movements (&ldquo;noise&rdquo;) and only trade when there&rsquo;s a real, meaningful move happening.</td>
+                  <td style="padding:6px;font-size:.78rem">Applies multiple noise-reduction layers (median filters, Hodrick-Prescott smoothing). Each variant (a03/a05/a07) uses different filter parameters. Very selective &mdash; only produced 3 signals in 4 days.</td>
+                  <td style="padding:6px;text-align:center">1 bundle</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <h4>Bundle 1: Forward Winners (Auto) &mdash; $1,000 &rarr; $1,108.67 (+10.9%)</h4>
+            <p>6 strategies, $167 allocated to each. This bundle auto-selects all strategies with &gt;60% forward win rate.</p>
+            <table style="width:100%;border-collapse:collapse;font-size:.82rem;margin:6px 0">
+              <thead><tr style="border-bottom:1px solid #333;color:#9aa0d1"><th style="padding:4px;text-align:left">Strategy</th><th style="padding:4px;text-align:center">Trades</th><th style="padding:4px;text-align:center">WR</th><th style="padding:4px;text-align:center">Sum PnL</th><th style="padding:4px;text-align:right">$167 &rarr;</th></tr></thead>
+              <tbody>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>drawdown_recovery_rsi</td><td style="text-align:center">16</td><td style="text-align:center">100%</td><td style="text-align:center;color:#22c55e">+28.65%</td><td style="text-align:right;color:#22c55e">$214.74</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>multi_period_rsi_confluence</td><td style="text-align:center">22</td><td style="text-align:center">72.7%</td><td style="text-align:center;color:#22c55e">+21.04%</td><td style="text-align:right;color:#22c55e">$202.07</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>keltner_compression_expansion</td><td style="text-align:center">12</td><td style="text-align:center">75%</td><td style="text-align:center;color:#22c55e">+7.77%</td><td style="text-align:right;color:#22c55e">$179.95</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>vwap_volprofile_reversion</td><td style="text-align:center">3</td><td style="text-align:center">100%</td><td style="text-align:center;color:#22c55e">+3.94%</td><td style="text-align:right;color:#22c55e">$173.56</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>vwap_deviation_reversion_volfilter</td><td style="text-align:center">11</td><td style="text-align:center">54.5%</td><td style="text-align:center;color:#22c55e">+2.78%</td><td style="text-align:right;color:#22c55e">$171.63</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>soc_mtf_orb_pivots_a06</td><td style="text-align:center">5</td><td style="text-align:center">60%</td><td style="text-align:center;color:#22c55e">+1.02%</td><td style="text-align:right;color:#22c55e">$168.70</td></tr>
+              </tbody>
+            </table>
+            <details><summary style="cursor:pointer;color:#60a5fa;font-weight:600">Show all 69 trades &darr;</summary>
+            <p style="font-size:.8rem;color:#888;margin:4px 0">Strategy: <code>drawdown_recovery_rsi</code> &mdash; 16/16 wins (100% WR) | Avg PnL +1.79%/trade</p>
+            <table style="width:100%;border-collapse:collapse;font-size:.78rem;margin:4px 0">
+              <thead><tr style="border-bottom:1px solid #333;color:#9aa0d1"><th style="padding:3px">#</th><th style="padding:3px">Dir</th><th style="padding:3px">Entry $</th><th style="padding:3px">Exit $</th><th style="padding:3px">PnL%</th><th style="padding:3px">Exit</th><th style="padding:3px">Open (UTC)</th><th style="padding:3px">Close (UTC)</th><th style="padding:3px">Bars</th></tr></thead>
+              <tbody>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>1</td><td>LONG</td><td>63,061</td><td>64,406</td><td style="color:#22c55e">+2.13%</td><td>TP</td><td>Feb 24 06:00</td><td>Feb 24 18:00</td><td>12</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>2</td><td>LONG</td><td>63,155</td><td>64,377</td><td style="color:#22c55e">+1.93%</td><td>TP</td><td>Feb 24 07:00</td><td>Feb 24 18:00</td><td>11</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>3</td><td>LONG</td><td>63,380</td><td>64,476</td><td style="color:#22c55e">+1.73%</td><td>TIME</td><td>Feb 24 08:00</td><td>Feb 24 20:00</td><td>12</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>4</td><td>LONG</td><td>63,227</td><td>64,387</td><td style="color:#22c55e">+1.83%</td><td>TP</td><td>Feb 24 09:00</td><td>Feb 24 18:00</td><td>9</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>5</td><td>LONG</td><td>63,285</td><td>64,395</td><td style="color:#22c55e">+1.75%</td><td>TP</td><td>Feb 24 10:00</td><td>Feb 24 18:00</td><td>8</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>6</td><td>LONG</td><td>63,224</td><td>64,320</td><td style="color:#22c55e">+1.73%</td><td>TP</td><td>Feb 24 11:00</td><td>Feb 24 18:00</td><td>7</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>7</td><td>LONG</td><td>62,955</td><td>64,043</td><td style="color:#22c55e">+1.73%</td><td>TP</td><td>Feb 24 12:00</td><td>Feb 24 16:00</td><td>4</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>8</td><td>LONG</td><td>62,905</td><td>64,024</td><td style="color:#22c55e">+1.78%</td><td>TP</td><td>Feb 24 13:00</td><td>Feb 24 16:00</td><td>3</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>9</td><td>LONG</td><td>63,462</td><td>64,684</td><td style="color:#22c55e">+1.93%</td><td>TP</td><td>Feb 24 14:00</td><td>Feb 25 01:00</td><td>11</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>10</td><td>LONG</td><td>63,248</td><td>64,251</td><td style="color:#22c55e">+1.59%</td><td>TP</td><td>Feb 28 06:00</td><td>Feb 28 13:00</td><td>7</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>11</td><td>LONG</td><td>63,819</td><td>64,910</td><td style="color:#22c55e">+1.71%</td><td>TP</td><td>Feb 28 07:00</td><td>Feb 28 13:00</td><td>6</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>12</td><td>LONG</td><td>63,468</td><td>64,540</td><td style="color:#22c55e">+1.69%</td><td>TP</td><td>Feb 28 08:00</td><td>Feb 28 13:00</td><td>5</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>13</td><td>LONG</td><td>63,673</td><td>64,783</td><td style="color:#22c55e">+1.74%</td><td>TP</td><td>Feb 28 09:00</td><td>Feb 28 13:00</td><td>4</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>14</td><td>LONG</td><td>64,009</td><td>65,162</td><td style="color:#22c55e">+1.80%</td><td>TP</td><td>Feb 28 10:00</td><td>Feb 28 17:00</td><td>7</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>15</td><td>LONG</td><td>63,846</td><td>65,021</td><td style="color:#22c55e">+1.84%</td><td>TP</td><td>Feb 28 11:00</td><td>Feb 28 13:00</td><td>2</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>16</td><td>LONG</td><td>64,012</td><td>65,116</td><td style="color:#22c55e">+1.73%</td><td>TP</td><td>Feb 28 12:00</td><td>Feb 28 17:00</td><td>5</td></tr>
+              </tbody>
+            </table>
+            <p style="font-size:.8rem;color:#888;margin:4px 0">Strategy: <code>multi_period_rsi_confluence</code> &mdash; 16/22 wins (72.7% WR) | Avg PnL +0.96%/trade | MaxDD -7.6%</p>
+            <table style="width:100%;border-collapse:collapse;font-size:.78rem;margin:4px 0">
+              <thead><tr style="border-bottom:1px solid #333;color:#9aa0d1"><th style="padding:3px">#</th><th style="padding:3px">Dir</th><th style="padding:3px">Entry $</th><th style="padding:3px">Exit $</th><th style="padding:3px">PnL%</th><th style="padding:3px">Exit</th><th style="padding:3px">Open (UTC)</th><th style="padding:3px">Close (UTC)</th><th style="padding:3px">Bars</th></tr></thead>
+              <tbody>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>1</td><td>LONG</td><td>63,061</td><td>64,406</td><td style="color:#22c55e">+2.13%</td><td>TP</td><td>Feb 24 06:00</td><td>Feb 24 18:00</td><td>12</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>2</td><td>LONG</td><td>63,155</td><td>64,377</td><td style="color:#22c55e">+1.93%</td><td>TP</td><td>Feb 24 07:00</td><td>Feb 24 18:00</td><td>11</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>3</td><td>LONG</td><td>63,380</td><td>64,476</td><td style="color:#22c55e">+1.73%</td><td>TIME</td><td>Feb 24 08:00</td><td>Feb 24 20:00</td><td>12</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>4</td><td>LONG</td><td>63,227</td><td>64,387</td><td style="color:#22c55e">+1.83%</td><td>TP</td><td>Feb 24 09:00</td><td>Feb 24 18:00</td><td>9</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>5</td><td>LONG</td><td>63,285</td><td>64,395</td><td style="color:#22c55e">+1.75%</td><td>TP</td><td>Feb 24 10:00</td><td>Feb 24 18:00</td><td>8</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>6</td><td>LONG</td><td>63,224</td><td>64,320</td><td style="color:#22c55e">+1.73%</td><td>TP</td><td>Feb 24 11:00</td><td>Feb 24 18:00</td><td>7</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>7</td><td>LONG</td><td>62,955</td><td>64,043</td><td style="color:#22c55e">+1.73%</td><td>TP</td><td>Feb 24 12:00</td><td>Feb 24 16:00</td><td>4</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>8</td><td>LONG</td><td>62,905</td><td>64,024</td><td style="color:#22c55e">+1.78%</td><td>TP</td><td>Feb 24 13:00</td><td>Feb 24 16:00</td><td>3</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>9</td><td>LONG</td><td>63,462</td><td>64,684</td><td style="color:#22c55e">+1.93%</td><td>TP</td><td>Feb 24 14:00</td><td>Feb 25 01:00</td><td>11</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>10</td><td>LONG</td><td>65,308</td><td>64,487</td><td style="color:#ef4444">-1.26%</td><td>SL</td><td>Feb 27 18:00</td><td>Feb 28 06:00</td><td>12</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>11</td><td>LONG</td><td>65,393</td><td>64,566</td><td style="color:#ef4444">-1.26%</td><td>SL</td><td>Feb 27 19:00</td><td>Feb 28 06:00</td><td>11</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>12</td><td>LONG</td><td>65,587</td><td>64,763</td><td style="color:#ef4444">-1.26%</td><td>SL</td><td>Feb 27 20:00</td><td>Feb 28 06:00</td><td>10</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>13</td><td>LONG</td><td>65,528</td><td>64,700</td><td style="color:#ef4444">-1.26%</td><td>SL</td><td>Feb 27 21:00</td><td>Feb 28 06:00</td><td>9</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>14</td><td>LONG</td><td>65,633</td><td>64,767</td><td style="color:#ef4444">-1.32%</td><td>SL</td><td>Feb 27 22:00</td><td>Feb 28 06:00</td><td>8</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>15</td><td>LONG</td><td>65,870</td><td>65,051</td><td style="color:#ef4444">-1.24%</td><td>SL</td><td>Feb 27 23:00</td><td>Feb 28 06:00</td><td>7</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>16</td><td>LONG</td><td>63,248</td><td>64,251</td><td style="color:#22c55e">+1.59%</td><td>TP</td><td>Feb 28 06:00</td><td>Feb 28 13:00</td><td>7</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>17</td><td>LONG</td><td>63,819</td><td>64,910</td><td style="color:#22c55e">+1.71%</td><td>TP</td><td>Feb 28 07:00</td><td>Feb 28 13:00</td><td>6</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>18</td><td>LONG</td><td>63,468</td><td>64,540</td><td style="color:#22c55e">+1.69%</td><td>TP</td><td>Feb 28 08:00</td><td>Feb 28 13:00</td><td>5</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>19</td><td>LONG</td><td>63,673</td><td>64,783</td><td style="color:#22c55e">+1.74%</td><td>TP</td><td>Feb 28 09:00</td><td>Feb 28 13:00</td><td>4</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>20</td><td>LONG</td><td>64,009</td><td>65,162</td><td style="color:#22c55e">+1.80%</td><td>TP</td><td>Feb 28 10:00</td><td>Feb 28 17:00</td><td>7</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>21</td><td>LONG</td><td>63,846</td><td>65,021</td><td style="color:#22c55e">+1.84%</td><td>TP</td><td>Feb 28 11:00</td><td>Feb 28 13:00</td><td>2</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>22</td><td>LONG</td><td>64,012</td><td>65,116</td><td style="color:#22c55e">+1.73%</td><td>TP</td><td>Feb 28 12:00</td><td>Feb 28 17:00</td><td>5</td></tr>
+              </tbody>
+            </table>
+            <p style="font-size:.8rem;color:#888;margin:4px 0">Strategy: <code>keltner_compression_expansion</code> &mdash; 9/12 wins (75% WR) | Avg PnL +0.65%/trade | MaxDD -1.09%</p>
+            <table style="width:100%;border-collapse:collapse;font-size:.78rem;margin:4px 0">
+              <thead><tr style="border-bottom:1px solid #333;color:#9aa0d1"><th style="padding:3px">#</th><th style="padding:3px">Dir</th><th style="padding:3px">Entry $</th><th style="padding:3px">Exit $</th><th style="padding:3px">PnL%</th><th style="padding:3px">Exit</th><th style="padding:3px">Open (UTC)</th><th style="padding:3px">Close (UTC)</th><th style="padding:3px">Bars</th></tr></thead>
+              <tbody>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>1</td><td>SHORT</td><td>66,125</td><td>65,870</td><td style="color:#22c55e">+0.39%</td><td>TIME</td><td>Feb 27 11:00</td><td>Feb 27 23:00</td><td>12</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>2</td><td>SHORT</td><td>65,934</td><td>65,941</td><td style="color:#ef4444">-0.01%</td><td>TIME</td><td>Feb 27 12:00</td><td>Feb 28 00:00</td><td>12</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>3</td><td>SHORT</td><td>66,287</td><td>65,788</td><td style="color:#22c55e">+0.75%</td><td>TIME</td><td>Feb 27 13:00</td><td>Feb 28 01:00</td><td>12</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>4</td><td>SHORT</td><td>65,914</td><td>65,815</td><td style="color:#22c55e">+0.15%</td><td>TIME</td><td>Feb 27 14:00</td><td>Feb 28 02:00</td><td>12</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>5</td><td>SHORT</td><td>66,125</td><td>65,786</td><td style="color:#22c55e">+0.51%</td><td>TIME</td><td>Feb 27 15:00</td><td>Feb 28 03:00</td><td>12</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>6</td><td>SHORT</td><td>65,489</td><td>65,661</td><td style="color:#ef4444">-0.26%</td><td>TIME</td><td>Feb 27 16:00</td><td>Feb 28 04:00</td><td>12</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>7</td><td>SHORT</td><td>65,711</td><td>65,562</td><td style="color:#22c55e">+0.23%</td><td>TIME</td><td>Feb 27 17:00</td><td>Feb 28 05:00</td><td>12</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>8</td><td>SHORT</td><td>65,308</td><td>64,127</td><td style="color:#22c55e">+1.81%</td><td>TP</td><td>Feb 27 18:00</td><td>Feb 28 06:00</td><td>12</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>9</td><td>SHORT</td><td>65,393</td><td>64,210</td><td style="color:#22c55e">+1.81%</td><td>TP</td><td>Feb 27 19:00</td><td>Feb 28 06:00</td><td>11</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>10</td><td>SHORT</td><td>65,587</td><td>64,434</td><td style="color:#22c55e">+1.76%</td><td>TP</td><td>Feb 27 20:00</td><td>Feb 28 06:00</td><td>10</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>11</td><td>SHORT</td><td>65,528</td><td>64,394</td><td style="color:#22c55e">+1.73%</td><td>TP</td><td>Feb 27 21:00</td><td>Feb 28 06:00</td><td>9</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>12</td><td>SHORT</td><td>63,248</td><td>63,938</td><td style="color:#ef4444">-1.09%</td><td>SL</td><td>Feb 28 06:00</td><td>Feb 28 10:00</td><td>4</td></tr>
+              </tbody>
+            </table>
+            <p style="font-size:.8rem;color:#888;margin:4px 0">Remaining 3 strategies: <code>vwap_volprofile_reversion</code> (3 trades, all wins), <code>vwap_deviation_reversion_volfilter</code> (11 trades, 6W/5L), <code>soc_mtf_orb_pivots_a06</code> (5 trades, 3W/2L) &mdash; see Bundles 4&ndash;5 tables below.</p>
+            </details>
+
+            <h4>Bundle 2: Mean Reversion Elite &mdash; $1,000 &rarr; $1,141.02 (+14.1%)</h4>
+            <p>4 active strategies (kalman has 0 forward trades), $250 each: <code>drawdown_recovery_rsi</code> (+$71.62), <code>multi_period_rsi_confluence</code> (+$52.61), <code>vwap_volprofile_reversion</code> (+$9.85), <code>vwap_deviation_reversion_volfilter</code> (+$6.95). All trades shown in Bundle 1 above.</p>
+
+            <h4>Bundle 3: Cross-Agent Best Picks &mdash; $1,000 &rarr; $1,134.53 (+13.5%)</h4>
+            <p>3 strategies, $333 each: <code>drawdown_recovery_rsi</code> (+$95.49), <code>keltner_compression_expansion</code> (+$25.91), <code>vwap_volprofile_reversion</code> (+$13.13). All trades shown in Bundle 1 above.</p>
+
+            <h4>Bundle 4: Survivor Validated &mdash; $1,000 &rarr; $1,052.76 (+5.3%)</h4>
+            <p>2 active strategies, $500 each: <code>keltner_compression_expansion</code> (12 trades, +$38.86), <code>vwap_deviation_reversion_volfilter</code> (11 trades, +$13.90). <code>macd_price_forecast</code> has 0 forward signals.</p>
+            <details><summary style="cursor:pointer;color:#60a5fa;font-weight:600">Show vwap_deviation_reversion_volfilter trades &darr;</summary>
+            <table style="width:100%;border-collapse:collapse;font-size:.78rem;margin:4px 0">
+              <thead><tr style="border-bottom:1px solid #333;color:#9aa0d1"><th style="padding:3px">#</th><th style="padding:3px">Dir</th><th style="padding:3px">Entry $</th><th style="padding:3px">Exit $</th><th style="padding:3px">PnL%</th><th style="padding:3px">Exit</th><th style="padding:3px">Open (UTC)</th><th style="padding:3px">Close (UTC)</th><th style="padding:3px">Bars</th></tr></thead>
+              <tbody>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>1</td><td>SHORT</td><td>65,919</td><td>66,236</td><td style="color:#ef4444">-0.48%</td><td>TIME</td><td>Feb 25 01:00</td><td>Feb 25 13:00</td><td>12</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>2</td><td>SHORT</td><td>66,104</td><td>64,947</td><td style="color:#22c55e">+1.75%</td><td>TP</td><td>Feb 25 02:00</td><td>Feb 25 05:00</td><td>3</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>3</td><td>SHORT</td><td>66,236</td><td>66,971</td><td style="color:#ef4444">-1.11%</td><td>SL</td><td>Feb 25 13:00</td><td>Feb 25 14:00</td><td>1</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>4</td><td>SHORT</td><td>66,976</td><td>67,744</td><td style="color:#ef4444">-1.15%</td><td>SL</td><td>Feb 25 14:00</td><td>Feb 25 16:00</td><td>2</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>5</td><td>SHORT</td><td>67,408</td><td>68,064</td><td style="color:#ef4444">-0.97%</td><td>SL</td><td>Feb 25 15:00</td><td>Feb 25 16:00</td><td>1</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>6</td><td>SHORT</td><td>68,301</td><td>69,003</td><td style="color:#ef4444">-1.03%</td><td>SL</td><td>Feb 25 16:00</td><td>Feb 25 18:00</td><td>2</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>7</td><td>SHORT</td><td>68,690</td><td>68,440</td><td style="color:#22c55e">+0.36%</td><td>TIME</td><td>Feb 25 17:00</td><td>Feb 26 05:00</td><td>12</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>8</td><td>SHORT</td><td>69,331</td><td>68,175</td><td style="color:#22c55e">+1.67%</td><td>TP</td><td>Feb 25 18:00</td><td>Feb 25 23:00</td><td>5</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>9</td><td>SHORT</td><td>69,174</td><td>67,972</td><td style="color:#22c55e">+1.74%</td><td>TP</td><td>Feb 25 20:00</td><td>Feb 26 02:00</td><td>6</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>10</td><td>LONG</td><td>63,248</td><td>64,151</td><td style="color:#22c55e">+1.43%</td><td>TP</td><td>Feb 28 06:00</td><td>Feb 28 13:00</td><td>7</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>11</td><td>SHORT</td><td>66,973</td><td>66,587</td><td style="color:#22c55e">+0.58%</td><td>TIME</td><td>Feb 28 20:00</td><td>Feb 28 21:00</td><td>1</td></tr>
+              </tbody>
+            </table>
+            </details>
+
+            <h4>Bundle 5: Volatility Breakout &mdash; $1,000 &rarr; $1,043.98 (+4.4%)</h4>
+            <p>2 strategies, $500 each: <code>keltner_compression_expansion</code> (12 trades, +$38.86), <code>soc_mtf_orb_pivots_a06</code> (5 trades, +$5.11).</p>
+            <details><summary style="cursor:pointer;color:#60a5fa;font-weight:600">Show soc_mtf_orb_pivots_a06 trades &darr;</summary>
+            <table style="width:100%;border-collapse:collapse;font-size:.78rem;margin:4px 0">
+              <thead><tr style="border-bottom:1px solid #333;color:#9aa0d1"><th style="padding:3px">#</th><th style="padding:3px">Dir</th><th style="padding:3px">Entry $</th><th style="padding:3px">Exit $</th><th style="padding:3px">PnL%</th><th style="padding:3px">Exit</th><th style="padding:3px">Open (UTC)</th><th style="padding:3px">Close (UTC)</th><th style="padding:3px">Bars</th></tr></thead>
+              <tbody>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>1</td><td>LONG</td><td>66,976</td><td>68,091</td><td style="color:#22c55e">+1.67%</td><td>TP</td><td>Feb 25 14:00</td><td>Feb 25 16:00</td><td>2</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>2</td><td>LONG</td><td>67,408</td><td>68,553</td><td style="color:#22c55e">+1.70%</td><td>TP</td><td>Feb 25 15:00</td><td>Feb 25 17:00</td><td>2</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>3</td><td>LONG</td><td>68,301</td><td>68,593</td><td style="color:#22c55e">+0.43%</td><td>TIME</td><td>Feb 25 16:00</td><td>Feb 26 04:00</td><td>12</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>4</td><td>LONG</td><td>69,331</td><td>68,278</td><td style="color:#ef4444">-1.52%</td><td>SL</td><td>Feb 25 18:00</td><td>Feb 25 23:00</td><td>5</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>5</td><td>SHORT</td><td>63,248</td><td>64,040</td><td style="color:#ef4444">-1.25%</td><td>SL</td><td>Feb 28 06:00</td><td>Feb 28 13:00</td><td>7</td></tr>
+              </tbody>
+            </table>
+            </details>
+
+            <h4>Bundle 6: Micro Noise Filter &mdash; $1,000 &rarr; $996.07 (-0.4%)</h4>
+            <p>3 active strategies (a09 had 0 signals), $333 each. Only 3 trades total &mdash; too few to draw conclusions.</p>
+            <table style="width:100%;border-collapse:collapse;font-size:.78rem;margin:4px 0">
+              <thead><tr style="border-bottom:1px solid #333;color:#9aa0d1"><th style="padding:3px">#</th><th style="padding:3px">Strategy</th><th style="padding:3px">Dir</th><th style="padding:3px">Entry $</th><th style="padding:3px">Exit $</th><th style="padding:3px">PnL%</th><th style="padding:3px">Exit</th><th style="padding:3px">Open (UTC)</th><th style="padding:3px">Close (UTC)</th></tr></thead>
+              <tbody>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>1</td><td style="font-size:.72rem">micro_noise_a03</td><td>SHORT</td><td>63,248</td><td>64,104</td><td style="color:#ef4444">-1.35%</td><td>SL</td><td>Feb 28 06:00</td><td>Feb 28 13:00</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>2</td><td style="font-size:.72rem">micro_noise_a05</td><td>LONG</td><td>67,979</td><td>68,037</td><td style="color:#22c55e">+0.09%</td><td>TIME</td><td>Feb 25 23:00</td><td>Feb 26 11:00</td></tr>
+                <tr style="border-bottom:1px solid #1a1a2e"><td>3</td><td style="font-size:.72rem">micro_noise_a07</td><td>LONG</td><td>67,979</td><td>68,037</td><td style="color:#22c55e">+0.09%</td><td>TIME</td><td>Feb 25 23:00</td><td>Feb 26 11:00</td></tr>
+              </tbody>
+            </table>
+
+            <h4>Key Observations &amp; Caveats</h4>
+            <ul>
+              <li><strong>All trades are BTCUSDT 1H</strong> &mdash; forward test window was only 4 days (Feb 24&ndash;28). This is too short to be statistically significant.</li>
+              <li><strong>Trades overlap heavily.</strong> Strategies fire new signals every hour while previous positions are still open. The 16 <code>drawdown_recovery_rsi</code> trades, for example, had up to 9 running concurrently. In practice you&rsquo;d need margin or would skip overlapping entries.</li>
+              <li><strong>Strategy overlap between bundles:</strong> <code>drawdown_recovery_rsi</code> appears in 3 bundles, <code>keltner_compression</code> in 4. Investing in all 6 bundles is NOT 6&times; diversification &mdash; you&rsquo;re largely betting on the same strategies.</li>
+              <li><strong>Best single trade:</strong> +2.13% &mdash; drawdown_recovery_rsi LONG $63,061 &rarr; $64,406 (Feb 24)</li>
+              <li><strong>Worst single trade:</strong> -1.52% &mdash; soc_mtf_orb_pivots_a06 LONG $69,331 &rarr; $68,278 SL hit (Feb 25)</li>
+              <li><strong>Exit types:</strong> TP = take profit target hit, SL = stop loss hit, TIME = 12-bar (12 hour) max hold expired</li>
+              <li><strong>Dominant pattern:</strong> LONG bias profitable Feb 24 (BTC dipped to ~$63K), SHORT bias profitable Feb 27&ndash;28 (BTC pulled back from ~$66K)</li>
+            </ul>
 
             <h4>Battleground UX Improvements</h4>
             <ul>
