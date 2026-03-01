@@ -615,6 +615,110 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 1, 2026 — Deep Research: Why 0.9% ROI Is Unacceptable & What Actually Works -->
+        <div class="update-entry" style="--dot-color: #f59e0b;"
+          data-tags="research,strategies,performance,kelly,regime,funding-arb,grid-trading" data-category="trading" data-types="analysis,research">
+          <div class="update-date">Mar 1, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Critical</span>
+            Deep Research: Why 0.9% ROI Is Unacceptable &amp; The Path to 5-8%/Month
+          </div>
+          <div class="update-body">
+            <h4>The Problem: We're Barely Beating a Savings Account</h4>
+            <p>Our curated bundles returned <b>+0.9% ROI</b> across 204 trades. A Canadian GIC pays 4-5% annually risk-free. Our active trading system, with all its complexity, is returning <b>less than a savings account</b> on a risk-adjusted basis. Deep research into 30+ sources (academic papers, hedge fund data, quant forums) reveals why, and what to do about it.</p>
+
+            <h4>Why Our Current System Fails</h4>
+            <table>
+              <tr><th>Problem</th><th>Our Data</th><th>Impact</th></tr>
+              <tr>
+                <td><b>Negative Expected Value</b></td>
+                <td>34% WR with 1.5:1 R/R</td>
+                <td>Kelly fraction = <code style="color:#ef4444">-15.5%</code> (mathematically guaranteed to lose)</td>
+              </tr>
+              <tr>
+                <td><b>Flat $100 Position Sizing</b></td>
+                <td>Same $100 for best &amp; worst strategies</td>
+                <td>Best strategy (100% WR) gets same capital as worst (15% WR)</td>
+              </tr>
+              <tr>
+                <td><b>Too Many Bad Strategies</b></td>
+                <td>~100 of 151 strategies are net losers</td>
+                <td>Losers drain capital from the 6 winners carrying the portfolio</td>
+              </tr>
+              <tr>
+                <td><b>No Regime Detection</b></td>
+                <td>Momentum strategies running in choppy market</td>
+                <td>BTC dropped -16.9% — trend strategies destroyed</td>
+              </tr>
+              <tr>
+                <td><b>Fee Drag on Hourly TF</b></td>
+                <td>0.2-0.5% fees on 1.5-3% TP targets</td>
+                <td>Fees eat 7-33% of gross profit</td>
+              </tr>
+            </table>
+
+            <h4>What Crypto Hedge Funds Actually Return (2025 Data)</h4>
+            <table>
+              <tr><th>Strategy Type</th><th>Annual Return</th><th>Sharpe</th><th>Max Drawdown</th></tr>
+              <tr><td>Quantitative (AI-enhanced)</td><td><code style="color:#22c55e">48%</code></td><td>~1.8</td><td>~25%</td></tr>
+              <tr><td>DeFi-focused</td><td><code style="color:#22c55e">28%</code></td><td>~1.4</td><td>~20%</td></tr>
+              <tr><td>Funding Rate Arbitrage</td><td><code style="color:#22c55e">19.26%</code></td><td>~2.0+</td><td><code style="color:#22c55e">0.85%</code></td></tr>
+              <tr><td>Market-Neutral</td><td>13%</td><td>~1.6</td><td><code style="color:#22c55e">~5%</code></td></tr>
+              <tr><td><b>Our Curated Bundles</b></td><td><code style="color:#ef4444">~11% (annualized from 0.9%)</code></td><td>--</td><td>--</td></tr>
+            </table>
+            <p><i>Sources: CoinLaw.io, Crypto Insights Group, 1Token, Gate.io (2025 audited data)</i></p>
+
+            <h4>Top 3 Strategies to Implement (Highest Impact)</h4>
+
+            <p><b>1. Funding Rate Arbitrage</b> — <code style="color:#22c55e">19.26% APY, 0.85% max DD</code></p>
+            <p>Buy spot + short perps. Collect funding every 8 hours. Near risk-free. We already have <code>funding_rate_scanner.py</code> (71% WR, Sharpe 8.19) — this needs to become our PRIMARY strategy.</p>
+
+            <p><b>2. Grid Trading</b> — <code style="color:#22c55e">75% ROI (180% APR) documented in flat markets</code></p>
+            <p>Place buy/sell orders at fixed intervals in a range. Profits from every oscillation. Ideal for current choppy/bear market. BingX has 160K+ active grid users.</p>
+
+            <p><b>3. Risk-Managed Momentum (28d/5d)</b> — <code style="color:#22c55e">Sharpe 1.51, 3.47% weekly returns</code></p>
+            <p>28-day lookback, 5-day hold, position sized inverse to volatility. Academic evidence (2024-2025) shows crypto momentum is more persistent and crash-resistant than equities.</p>
+
+            <h4>Position Sizing Fix: Kelly Criterion</h4>
+            <table>
+              <tr><th>Strategy</th><th>WR</th><th>Kelly %</th><th>Half-Kelly Allocation</th></tr>
+              <tr><td><code>drawdown_recovery_rsi</code></td><td>100%</td><td>100%</td><td><code style="color:#22c55e">50% of capital</code></td></tr>
+              <tr><td><code>multi_period_rsi_confluence</code></td><td>73%</td><td>59.5%</td><td><code style="color:#22c55e">29.8% of capital</code></td></tr>
+              <tr><td>Average strategy (151 pool)</td><td>34%</td><td><code style="color:#ef4444">-15.5%</code></td><td><code style="color:#ef4444">DO NOT TRADE</code></td></tr>
+            </table>
+            <p><b>Key insight:</b> Kelly Criterion says our average strategy has NEGATIVE expected growth. We should not be trading it at ALL. Only strategies with positive Kelly fraction deserve capital.</p>
+
+            <h4>Regime Detection (Simple &amp; Proven)</h4>
+            <table>
+              <tr><th>Regime</th><th>Detection</th><th>Active Strategies</th><th>Disabled</th></tr>
+              <tr><td>Trending Up</td><td>Price &gt; SMA(50), ADX &gt; 25</td><td>Momentum, Trend Following, Breakout</td><td>Mean Reversion, Grid</td></tr>
+              <tr><td>Trending Down</td><td>Price &lt; SMA(50), ADX &gt; 25</td><td>Short Momentum, Funding Arb</td><td>Long-only strategies</td></tr>
+              <tr><td><b>Ranging (CURRENT)</b></td><td>ADX &lt; 20</td><td><b>Grid Trading, Mean Reversion, Pairs, Funding Arb</b></td><td>Momentum, Breakout</td></tr>
+            </table>
+
+            <h4>Realistic Return Targets</h4>
+            <table>
+              <tr><th>Target</th><th>Monthly</th><th>Annual</th><th>How</th></tr>
+              <tr><td>Conservative</td><td>3-5%</td><td>36-60%</td><td>Funding arb (1.5%) + Grid (2%) + Regime momentum (1%)</td></tr>
+              <tr><td>Moderate</td><td>5-10%</td><td>60-120%</td><td>Above + pairs trading + vol selling</td></tr>
+              <tr><td>GIC Equivalent</td><td>0.4%</td><td>4-5%</td><td>Do nothing (what we're barely beating)</td></tr>
+            </table>
+
+            <h4>Priority Action Items</h4>
+            <table>
+              <tr><th>Priority</th><th>Action</th><th>Expected Impact</th></tr>
+              <tr><td><code style="color:#ef4444">P0</code></td><td>Kill all negative-EV strategies (Kelly &lt; 0)</td><td>Stop bleeding -0.32%/trade</td></tr>
+              <tr><td><code style="color:#ef4444">P0</code></td><td>Implement Half-Kelly position sizing</td><td>2-5x capital efficiency</td></tr>
+              <tr><td><code style="color:#ef4444">P0</code></td><td>Add SMA/ADX regime filter</td><td>Avoid wrong-regime trades</td></tr>
+              <tr><td><code style="color:#f59e0b">P1</code></td><td>Scale up funding rate arbitrage</td><td>+1.5-2%/month near risk-free</td></tr>
+              <tr><td><code style="color:#f59e0b">P1</code></td><td>Deploy grid trading on BTC/ETH</td><td>+2-3%/month in current range</td></tr>
+              <tr><td><code style="color:#3b82f6">P2</code></td><td>Risk-managed 28d/5d momentum</td><td>+2-3%/month</td></tr>
+              <tr><td><code style="color:#3b82f6">P2</code></td><td>Cointegrated pairs trading</td><td>+1-2%/month market-neutral</td></tr>
+            </table>
+            <p><i>Full 527-line research report with 30+ cited sources available in repository at <code>tmp/DEEP_STRATEGY_RESEARCH_2026.md</code></i></p>
+          </div>
+        </div>
+
     <!-- Mar 1, 2026 — Daily Performance Report: $100/Trade vs Buy & Hold -->
         <div class="update-entry" style="--dot-color: #ef4444;"
           data-tags="performance,analysis,comparison,buy-hold,bundles,strategies" data-category="trading" data-types="analysis,report">
