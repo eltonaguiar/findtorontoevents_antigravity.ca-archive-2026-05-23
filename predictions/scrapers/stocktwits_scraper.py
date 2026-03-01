@@ -1,8 +1,7 @@
 """StockTwits scraper - extracts crypto predictions and sentiment.
 
-Uses CrawlerEngine for reliable fetching with anti-bot protection.
+Uses cloudscraper to bypass Cloudflare protection.
 """
-import asyncio
 import re
 import sys
 from datetime import datetime, timezone
@@ -10,25 +9,42 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from db import get_db
-
 try:
-    from crawler_engine import CrawlerEngine
-    HAS_CRAWLER = True
+    import cloudscraper
+    HAS_CLOUDSCRAPER = True
 except ImportError:
-    HAS_CRAWLER = False
-    print("Warning: crawler_engine not available, using basic requests")
+    HAS_CLOUDSCRAPER = False
 
-import requests
+from db import get_db
 
 # StockTwits API
 STOCKTWITS_API = "https://api.stocktwits.com/api/2"
-CRYPTO_SYMBOLS = [
-    "BTC", "ETH", "SOL", "BNB", "DOGE", "LINK", "AVAX",
-    "XRP", "ADA", "DOT", "SUI", "MATIC", "ARB", "OP",
-    "SHIB", "PEPE", "UNI", "AAVE", "COMP", "MKR"
-]
 
+# StockTwits uses .X suffix for many crypto symbols
+STOCKTWITS_SYMBOLS = {
+    "BTC": "BTC.X",
+    "ETH": "ETH.X", 
+    "SOL": "SOL",
+    "BNB": "BNB.X",
+    "DOGE": "DOGE.X",
+    "LINK": "LINK",
+    "AVAX": "AVAX.X",
+    "XRP": "XRP",
+    "ADA": "ADA.X",
+    "DOT": "DOT.X",
+    "SUI": "SUI",
+    "MATIC": "MATIC.X",
+    "ARB": "ARB",
+    "OP": "OP.X",
+    "SHIB": "SHIB.X",
+    "PEPE": "PEPE.X",
+    "UNI": "UNI",
+    "AAVE": "AAVE",
+    "COMP": "COMP",
+    "MKR": "MKR",
+}
+
+# Map to our internal symbol format
 SYMBOL_MAP = {
     "BTC": "BTCUSDT", "ETH": "ETHUSDT", "SOL": "SOLUSDT",
     "BNB": "BNBUSDT", "DOGE": "DOGEUSDT", "LINK": "LINKUSDT",
@@ -39,97 +55,87 @@ SYMBOL_MAP = {
     "COMP": "COMPUSDT", "MKR": "MKRUSDT",
 }
 
-# Regex patterns
-DIRECTION_RE = re.compile(r'\b(long|short|bullish|bearish|buy|sell)\b', re.I)
-ENTRY_RE = re.compile(r'(?:entry|buy)\s*[:@=]?\s*\$?([\d,]+\.?\d*)', re.I)
-TP_RE = re.compile(r'(?:tp|target|take profit)\s*[:@=]?\s*\$?([\d,]+\.?\d*)', re.I)
-SL_RE = re.compile(r'(?:sl|stop loss)\s*[:@=]?\s*\$?([\d,]+\.?\d*)', re.I)
-PRICE_RE = re.compile(r'\$?([\d,]+\.?\d*)\s*[kK]?', re.I)
+# Regex patterns for extracting trading signals
+ENTRY_RE = re.compile(r'(?:entry|buy|long)\s*[:@=\s]+\$?([\d,]+\.?\d*)', re.I)
+TP_RE = re.compile(r'(?:tp|target|take.?profit)\s*[:@=\s]+\$?([\d,]+\.?\d*)', re.I)
+SL_RE = re.compile(r'(?:sl|stop.?loss)\s*[:@=\s]+\$?([\d,]+\.?\d*)', re.I)
+
+# Sentiment keywords
+BULLISH_WORDS = ['long', 'buy', 'bullish', 'pump', 'moon', 'accumulate', 'hodl', 'hold']
+BEARISH_WORDS = ['short', 'sell', 'bearish', 'dump', 'crash', 'panic', 'exit']
 
 
-async def fetch_stocktwits_data(symbol: str) -> tuple[list[dict], str]:
-    """Fetch StockTwits data using CrawlerEngine or fallback."""
-    url = f"{STOCKTWITS_API}/streams/symbol/{symbol}.json"
+def fetch_stocktwits_data(st_symbol: str) -> tuple[list[dict], str]:
+    """Fetch StockTwits messages using cloudscraper."""
+    if not HAS_CLOUDSCRAPER:
+        print("  Error: cloudscraper not installed. Run: pip install cloudscraper")
+        return [], "cloudscraper_not_available"
     
-    if HAS_CRAWLER:
-        engine = CrawlerEngine(delay=1.0, timeout=20)
-        html, method = await engine.fetch(url, use_js=False)  # API doesn't need JS
+    url = f"{STOCKTWITS_API}/streams/symbol/{st_symbol}.json"
+    
+    try:
+        scraper = cloudscraper.create_scraper()
+        resp = scraper.get(url, timeout=20)
         
-        if html:
-            try:
-                import json
-                data = json.loads(html)
-                return data.get("messages", []), method
-            except:
-                return [], method
-        return [], "failed"
-    else:
-        # Fallback to requests
-        try:
-            resp = requests.get(url, timeout=20, headers={
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-            })
-            if resp.status_code == 200:
-                return resp.json().get("messages", []), "requests"
-        except Exception as e:
-            print(f"  Requests error: {e}")
-        return [], "failed"
+        if resp.status_code == 200:
+            data = resp.json()
+            messages = data.get("messages", [])
+            return messages, "cloudscraper"
+        else:
+            return [], f"http_{resp.status_code}"
+            
+    except Exception as e:
+        return [], f"error: {e}"
 
 
 def extract_sentiment(message: dict, symbol: str) -> dict | None:
     """Extract prediction from a StockTwits message."""
     body = message.get("body", "")
-    if not body or len(body) < 20:
+    if not body or len(body) < 10:
         return None
     
-    text = body.lower()
+    text_lower = body.lower()
     
-    # Get direction from explicit mention or sentiment
+    # Get sentiment from entities
     direction = None
-    entities = message.get("entities", {})
-    sentiment = entities.get("sentiment", {})
+    entities = message.get("entities") or {}
+    sentiment = entities.get("sentiment") or {}
+    basic_sentiment = sentiment.get("basic")
     
-    if sentiment:
-        basic = sentiment.get("basic")
-        if basic == "Bullish":
-            direction = "LONG"
-        elif basic == "Bearish":
-            direction = "SHORT"
+    if basic_sentiment == "Bullish":
+        direction = "LONG"
+    elif basic_sentiment == "Bearish":
+        direction = "SHORT"
     
+    # Fallback to keyword analysis
     if not direction:
-        if any(w in text for w in ["long", "buy", "bullish", "pump", "moon"]):
+        has_bullish = any(word in text_lower for word in BULLISH_WORDS)
+        has_bearish = any(word in text_lower for word in BEARISH_WORDS)
+        
+        if has_bullish and not has_bearish:
             direction = "LONG"
-        elif any(w in text for w in ["short", "sell", "bearish", "dump", "crash"]):
+        elif has_bearish and not has_bullish:
             direction = "SHORT"
     
     if not direction:
         return None
     
     # Extract price levels
-    entry_m = ENTRY_RE.search(text)
-    tp_m = TP_RE.search(text)
-    sl_m = SL_RE.search(text)
+    entry_m = ENTRY_RE.search(body)
+    tp_m = TP_RE.search(body)
+    sl_m = SL_RE.search(body)
     
     entry = float(entry_m.group(1).replace(",", "")) if entry_m else None
     tp = float(tp_m.group(1).replace(",", "")) if tp_m else None
     sl = float(sl_m.group(1).replace(",", "")) if sl_m else None
     
-    # Try to extract any price mentions as target
-    if not (entry or tp or sl):
-        prices = []
-        for m in PRICE_RE.finditer(text):
-            try:
-                val = float(m.group(1).replace(",", ""))
-                if "k" in text.lower() and val < 1000:
-                    val *= 1000
-                if val > 100:
-                    prices.append(val)
-            except:
-                pass
-        if prices:
-            tp = prices[0]
+    # Calculate sentiment score
+    sentiment_score = 0.6 if direction == "LONG" else -0.6
+    if basic_sentiment:
+        sentiment_score = 0.8 if direction == "LONG" else -0.8
     
-    user = message.get("user", {})
+    # Get user info
+    user = message.get("user") or {}
     username = user.get("username", "unknown")
     message_id = message.get("id", 0)
     
@@ -142,35 +148,54 @@ def extract_sentiment(message: dict, symbol: str) -> dict | None:
         "entry_price": entry,
         "take_profit": tp,
         "stop_loss": sl,
-        "sentiment_score": 0.5 if direction == "LONG" else -0.5,
+        "sentiment_score": sentiment_score,
         "source_url": f"https://stocktwits.com/message/{message_id}",
         "source_text": body[:500],
         "scraped_at": datetime.now(timezone.utc).isoformat(),
         "is_known_analyst": 0,
-        "analyst_category": "stocktwits",
+        "analyst_category": "stocktwits_community",
     }
 
 
-async def scrape_stocktwits_async() -> int:
-    """Scrape StockTwits using CrawlerEngine."""
+def scrape_stocktwits() -> int:
+    """Scrape StockTwits for crypto predictions."""
     print("=" * 60)
-    print("StockTwits Scraper (with CrawlerEngine)")
+    print("StockTwits Scraper (cloudscraper)")
     print("=" * 60)
+    
+    if not HAS_CLOUDSCRAPER:
+        print("\nERROR: cloudscraper is not installed.")
+        print("Install it with: pip install cloudscraper")
+        return 0
     
     conn = get_db()
     total = 0
+    total_messages = 0
+    errors = []
     
-    for symbol in CRYPTO_SYMBOLS[:10]:  # Top 10 symbols
-        print(f"\nScraping ${symbol} stream...")
+    # Scrape top symbols
+    symbols_to_scrape = list(STOCKTWITS_SYMBOLS.keys())[:10]
+    
+    for symbol in symbols_to_scrape:
+        st_symbol = STOCKTWITS_SYMBOLS.get(symbol, symbol)
+        print(f"\nScraping ${symbol} (StockTwits: ${st_symbol})...")
         
-        messages, method = await fetch_stocktwits_data(symbol)
-        print(f"  [OK] Got {len(messages)} messages via {method}")
+        messages, method = fetch_stocktwits_data(st_symbol)
+        total_messages += len(messages)
+        
+        if not messages and not method.startswith("cloudscraper"):
+            errors.append(f"{symbol}: {method}")
+            print(f"  Failed: {method}")
+            continue
+            
+        print(f"  Got {len(messages)} messages via {method}")
         
         extracted = 0
-        for msg in messages[:30]:  # Process last 30
+        for msg in messages[:30]:  # Process last 30 messages
             try:
                 pred = extract_sentiment(msg, symbol)
                 if pred:
+                    # Check for duplicates
                     existing = conn.execute(
                         "SELECT id FROM predictions WHERE source_url = ?",
                         (pred["source_url"],)
@@ -199,7 +224,10 @@ async def scrape_stocktwits_async() -> int:
                 print(f"    Error: {e}")
         
         print(f"  Extracted {extracted} predictions")
-        await asyncio.sleep(1)  # Rate limit
+        
+        # Rate limiting
+        import time
+        time.sleep(1)
     
     # Log scrape
     conn.execute("""
@@ -207,22 +235,17 @@ async def scrape_stocktwits_async() -> int:
         VALUES ('stocktwits', ?, ?, ?, ?)
     """, (
         datetime.now(timezone.utc).isoformat(),
-        0,
+        total_messages,
         total,
-        None
+        "; ".join(errors) if errors else None
     ))
     conn.commit()
     conn.close()
     
     print(f"\n{'=' * 60}")
-    print(f"StockTwits total: {total} predictions")
+    print(f"StockTwits total: {total} predictions from {total_messages} messages")
     print(f"{'=' * 60}")
     return total
-
-
-def scrape_stocktwits() -> int:
-    """Synchronous wrapper."""
-    return asyncio.run(scrape_stocktwits_async())
 
 
 if __name__ == "__main__":

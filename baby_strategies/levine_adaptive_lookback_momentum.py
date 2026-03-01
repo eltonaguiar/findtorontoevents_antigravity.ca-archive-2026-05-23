@@ -93,20 +93,22 @@ class LevineAdaptiveLookbackMomentumStrategy:
 
         # Evaluate each lookback period's recent predictive accuracy
         best_lb = self.lookbacks[0]
-        best_score = -999
+        best_score = 0.0
         best_mode = 'momentum'  # or 'reversion'
 
         for lb in self.lookbacks:
-            if i - lb - self.eval_window < 0:
+            if i - lb - self.eval_window - 24 < 0:
                 continue
 
             past_moms = []
             future_rets = []
+            # Evaluate from eval_window+24 bars ago up to 24 bars ago
+            # so we can see how momentum at time T predicted returns T to T+24
             for j in range(self.eval_window):
-                idx = i - self.eval_window + j
-                if idx - lb >= 0 and idx + 24 < n:
+                idx = i - 24 - self.eval_window + j
+                if idx - lb >= 0 and idx + 24 <= i:
                     past_moms.append(close[idx] / close[idx - lb] - 1)
-                    future_rets.append(close[min(idx + 24, n - 1)] / close[idx] - 1)
+                    future_rets.append(close[idx + 24] / close[idx] - 1)
 
             if len(past_moms) > 10:
                 corr = np.corrcoef(past_moms, future_rets)[0, 1]
