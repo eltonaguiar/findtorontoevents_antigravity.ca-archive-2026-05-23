@@ -615,6 +615,50 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 2, 2026 — ML Systems Audit + Meta-Label Filter + Autopoietic Monitor -->
+        <div class="update-entry" style="--dot-color: #ef4444;"
+          data-tags="ml,machine-learning,meta-label,audit,autopoietic,self-repair,lopez-de-prado" data-category="trading" data-types="feature,improvement,infrastructure">
+          <div class="update-date">Mar 2, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            ML Systems Audit &mdash; 9 ML Systems Found, Meta-Label Filter, Autopoietic Self-Repair
+          </div>
+          <div class="update-body">
+            <h4>Complete ML Infrastructure Audit</h4>
+            <p>Deep audit of all machine learning systems across the entire codebase. Found <strong>9 distinct ML systems</strong> with 150+ trained model files (.pkl/.joblib/.pt).</p>
+            <table>
+              <tr><th>System</th><th>Model</th><th>Status</th><th>Issue</th></tr>
+              <tr><td>Mercury 2</td><td>XGBoost (3) + LightGBM</td><td style="color:#ef4444">FAILING</td><td>DSR=0.0, Sharpe=-0.027</td></tr>
+              <tr><td>Claude Gainer ML</td><td>RF + XGBoost</td><td style="color:#22c55e">ACTIVE</td><td>Running every 30 min</td></tr>
+              <tr><td>Crypto ML Edge</td><td>LightGBM + SHAP</td><td style="color:#22c55e">ACTIVE</td><td>Per-symbol models</td></tr>
+              <tr><td>KIMI ML Ranker</td><td>RandomForest</td><td style="color:#f59e0b">HEURISTIC</td><td>Need 50+ closed picks</td></tr>
+              <tr><td>Alpha Engine ML</td><td>LightGBM/RF</td><td style="color:#f59e0b">DORMANT</td><td>Heuristic fallback</td></tr>
+              <tr><td>Meta-Strategy ML</td><td>GradientBoosting</td><td style="color:#f59e0b">HEURISTIC</td><td>Need 10+ combos</td></tr>
+              <tr><td>ML Battleground A/B</td><td>XGBoost</td><td style="color:#ef4444">DISABLED</td><td>Marked underperforming</td></tr>
+              <tr><td>ML Battleground C</td><td>GRU-Attention (PyTorch)</td><td style="color:#f59e0b">IDLE</td><td>.pt file exists, not feeding</td></tr>
+              <tr><td>ML Crypto Predictor</td><td>RF+GBT+XGBoost</td><td style="color:#22c55e">150+ models</td><td>Production engine v3.1</td></tr>
+            </table>
+
+            <h4>Meta-Label Filter (Lopez de Prado)</h4>
+            <p>New <code>meta_strategy/meta_label_filter.py</code> &mdash; implements the academic meta-labeling architecture from Gemini Deep Research. A secondary ML classifier sits ON TOP of base strategy signals and learns to VETO bad trades.</p>
+            <p><strong>Architecture:</strong> Base Signal &rarr; Triple Barrier Labeling &rarr; Feature Extraction (16 features) &rarr; GradientBoosting Classifier &rarr; Execute/Veto decision. Trains on 3-fold stratified CV, only deploys if accuracy &gt; 52%.</p>
+
+            <h4>Autopoietic Self-Repair Monitor</h4>
+            <p>New <code>meta_strategy/autopoietic_monitor.py</code> &mdash; detects 5 system anomalies and auto-repairs:</p>
+            <table>
+              <tr><th>Anomaly</th><th>Detection</th><th>Auto-Repair</th></tr>
+              <tr><td>Sharpe Collapse</td><td>Rolling Sharpe drops &gt;1.0 &rarr; &lt;0.3</td><td>All combos &rarr; PROBATION</td></tr>
+              <tr><td>Herding Behavior</td><td>Cross-system correlation &gt;0.8</td><td>Disable top performer, resurrect 3 eliminated</td></tr>
+              <tr><td>Freeze-Up</td><td>Zero trades in 10 periods</td><td>Lower confidence thresholds</td></tr>
+              <tr><td>Chattering</td><td>&gt;100 trades in 10 periods</td><td>Raise thresholds, probation aggressive combos</td></tr>
+              <tr><td>Drawdown Spiral</td><td>Max DD &gt;40%</td><td>Emergency PROBATION all combos</td></tr>
+            </table>
+
+            <h4>Research Integration</h4>
+            <p>Reviewed 3 deep research documents (Gemini, ChatGPT, KIMI) covering: vectorized backtesting, CPCV, Probabilistic Sharpe Ratio, HMM regime switching, Hierarchical Risk Parity, and gamified crowd consensus. All concepts integrated into the meta-strategy pipeline.</p>
+          </div>
+        </div>
+
     <!-- Mar 2, 2026 — Strategy DNA v2.0 Generative Synthesizer -->
         <div class="update-entry" style="--dot-color: #f59e0b;"
           data-tags="meta-strategy,dna,genome,swarm,pso,stress-test,evolutionary,synthetic" data-category="trading" data-types="feature,improvement">
