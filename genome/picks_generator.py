@@ -12,6 +12,8 @@ Main orchestrator that:
 import json
 import os
 import random
+import urllib.request
+import urllib.error
 from datetime import datetime
 from typing import Dict, List, Optional, Any
 from dataclasses import dataclass, asdict
@@ -232,16 +234,35 @@ class PicksGenerator:
         return combos
     
     def _get_sample_price(self, symbol: str) -> float:
-        """Get sample entry price for symbol."""
-        prices = {
-            'BTCUSDT': 85000.0,
-            'ETHUSDT': 3200.0,
-            'SOLUSDT': 145.0,
-            'ADAUSDT': 0.85,
-            'DOTUSDT': 7.50
+        """Get live entry price for symbol from Binance API (with fallbacks)."""
+        # Try Binance first
+        for base_url in [
+            f"https://api.binance.com/api/v3/ticker/price?symbol={symbol}",
+            f"https://api.bybit.com/v5/market/tickers?category=spot&symbol={symbol}",
+        ]:
+            try:
+                req = urllib.request.Request(base_url, headers={'User-Agent': 'GenomePicks/1.0'})
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    data = json.loads(resp.read().decode())
+                    if 'price' in data:
+                        # Binance format
+                        return round(float(data['price']), 2)
+                    elif 'result' in data and 'list' in data['result'] and data['result']['list']:
+                        # Bybit format
+                        return round(float(data['result']['list'][0]['lastPrice']), 2)
+            except Exception:
+                continue
+
+        # Final fallback: static prices (better than crashing)
+        fallback_prices = {
+            'BTCUSDT': 69000.0,
+            'ETHUSDT': 2400.0,
+            'SOLUSDT': 130.0,
+            'ADAUSDT': 0.70,
+            'DOTUSDT': 5.50
         }
-        base = prices.get(symbol, 100.0)
-        return round(base * (1 + random.uniform(-0.02, 0.02)), 2)
+        print(f"  [WARN] Could not fetch live price for {symbol}, using fallback")
+        return fallback_prices.get(symbol, 100.0)
     
     def _diversify_picks(self, candidates: List[Dict]) -> List[Dict]:
         """
