@@ -63,7 +63,7 @@ jobs:
           git add claude_gainer_ml/tracker/ claude_gainer_ml/data/ updates/data/ || true
           git diff --staged --quiet || git commit -m "Claude Gainer ML scan $(date -u '+%Y-%m-%d %H:%M UTC')"
           git pull --rebase origin main || true
-          git push || true
+          for i in 1 2 3; do git push && break || sleep 5; done
 
       - name: Notify sandbox on failure
         if: failure()

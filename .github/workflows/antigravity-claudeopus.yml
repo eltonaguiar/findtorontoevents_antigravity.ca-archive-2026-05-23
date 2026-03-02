@@ -49,4 +49,5 @@ jobs:
           git config user.email "bot@antigravity.ca"
           git add ml_crypto_predictor/enhanced_models/live_picks/ crypto_roocode/live-picks.html || true
           git diff --staged --quiet || git commit -m "ANTIGRAVITY-CLAUDEOPUS: Hourly update — picks + HTML $(date -u +%Y-%m-%dT%H:%M)"
-          git push || true
+          git pull --rebase origin main || true
+          for i in 1 2 3; do git push && break || sleep 5; done

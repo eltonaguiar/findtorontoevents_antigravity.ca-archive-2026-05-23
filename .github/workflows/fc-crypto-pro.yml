@@ -44,4 +44,4 @@ jobs:
           git add data/fc_crypto_pro_picks.json || true
           git diff --cached --quiet || git commit -m "FC-PRO picks $(date -u +%Y-%m-%d\ %H:%M) UTC"
           git pull --rebase origin main || true
-          git push || true
+          for i in 1 2 3; do git push && break || sleep 5; done

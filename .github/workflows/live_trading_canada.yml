@@ -84,4 +84,4 @@ jobs:
         git add trading_results.json || true
         git commit -m "Update trading results - ${{ github.event.inputs.exchange || 'COINBASE' }} - $(date -u +%Y-%m-%d_%H:%M)" || true
         git pull --rebase origin main || true
-        git push || true
+        for i in 1 2 3; do git push && break || sleep 5; done
