@@ -59,8 +59,6 @@ jobs:
           import json
           sys.path.insert(0, '.')
           
-          from signal_aggregator.picks_router import PicksRouter
-          
           def load_consensus_signals():
               try:
                   with open('signal_aggregator/data/consensus_output.json') as f:
@@ -87,19 +85,39 @@ jobs:
                   print(f"Error: {e}")
                   return []
           
-          router = PicksRouter()
           signals = load_consensus_signals()
           
           if not signals:
               print("No signals found")
               sys.exit(0)
           
+          # Initialize router for validation and sending
+          from signal_aggregator.picks_router import PicksRouter
+          router = PicksRouter()
+          
           print(f"Total signals: {len(signals)}")
           
-          # Filter for master picks (>=80% confidence)
-          master_picks = [s for s in signals if s['confidence'] >= 0.80]
-          fresh_picks = [s for s in signals if 0.60 <= s['confidence'] < 0.80]
+          # Filter for master picks (>=80% confidence) - validation happens in router
+          from signal_aggregator.picks_router import PicksRouter
+          router = PicksRouter()
           
+          valid_signals = []
+          invalid_count = 0
+          for s in signals:
+              if router._is_valid_signal(s):
+                  valid_signals.append(s)
+              else:
+                  invalid_count += 1
+                  print(f"  [INVALID] {s.get('symbol', 'UNKNOWN')}: entry={s.get('entry_price')}, tp={s.get('tp_price')}, sl={s.get('sl_price')}")
+          
+          if invalid_count > 0:
+              print(f"Filtered out {invalid_count} invalid signals")
+          
+          # Now categorize valid signals
+          master_picks = [s for s in valid_signals if s['confidence'] >= 0.80]
+          fresh_picks = [s for s in valid_signals if 0.60 <= s['confidence'] < 0.80]
+          
+          print(f"Valid signals: {len(valid_signals)}")
           print(f"Master picks (>=80%): {len(master_picks)}")
           print(f"Fresh picks (60-79%): {len(fresh_picks)}")
           

@@ -43,6 +43,45 @@ class PicksRouter:
         self.available_channels = [k for k, v in self.webhooks.items() if v]
         logger.info(f"Available Discord channels: {self.available_channels}")
     
+    def _is_valid_signal(self, signal: Dict) -> bool:
+        """
+        Validate signal has all required fields with reasonable values.
+        
+        Returns:
+            True if signal is valid, False otherwise
+        """
+        # Check required fields exist
+        required = ['symbol', 'direction', 'confidence', 'entry_price']
+        for field in required:
+            if field not in signal or signal[field] is None:
+                return False
+        
+        # Check entry price is valid (not 0 or negative)
+        entry = signal.get('entry_price')
+        if not entry or entry <= 0:
+            logger.warning(f"Invalid entry price for {signal.get('symbol')}: {entry}")
+            return False
+        
+        # Check TP and SL if they exist (should be positive if present)
+        tp = signal.get('tp_price')
+        sl = signal.get('sl_price')
+        
+        if tp is not None and tp <= 0:
+            logger.warning(f"Invalid TP for {signal.get('symbol')}: {tp}")
+            return False
+        
+        if sl is not None and sl <= 0:
+            logger.warning(f"Invalid SL for {signal.get('symbol')}: {sl}")
+            return False
+        
+        # Check confidence is reasonable
+        confidence = signal.get('confidence', 0)
+        if not (0 <= confidence <= 1):
+            logger.warning(f"Invalid confidence for {signal.get('symbol')}: {confidence}")
+            return False
+        
+        return True
+    
     def route_signal(self, signal: Dict) -> str:
         """
         Determine which channel a signal should go to.
@@ -50,6 +89,10 @@ class PicksRouter:
         Returns:
             Channel name ('master_picks', 'freshpicks', or 'sandbox')
         """
+        # Validate signal first
+        if not self._is_valid_signal(signal):
+            return 'sandbox'
+        
         confidence = signal.get('confidence', 0)
         system = signal.get('system', 'unknown')
         
