@@ -27,14 +27,15 @@ ATR_PERIOD = 14
 # ── Risk parameters ──
 CAPITAL = 10_000
 RISK_PER_TRADE = 0.01        # 1% per trade
-MIN_CONFIDENCE = 0.55        # ensemble prob floor
+MIN_CONFIDENCE = 0.60        # ensemble prob floor (raised from 0.55 — 31% WR at 0.55 was worse than random)
 MIN_EDGE_MULT = 2.0          # prob must exceed 2× total cost
-MAX_CONCURRENT_PICKS = 10
-TOP_K = 5                    # top-gainer bucket size
-MIN_RR = 1.5                 # minimum risk:reward ratio (need 42.4% WR at 1.33, 40% at 1.5)
+MAX_CONCURRENT_PICKS = 5     # reduced from 10 — concentrate on highest-conviction picks
+TOP_K = 3                    # top-gainer bucket size (reduced from 5 — less dilution)
+MIN_RR = 2.0                 # minimum risk:reward ratio (raised from 1.5 — need better R:R to survive 31% WR)
 
 # ── Symbol blacklist (0% WR symbols removed from trading) ──
-SYMBOL_BLACKLIST = {"DOTUSDT", "XRPUSDT", "ETHUSDT"}
+# Based on forward performance audit 2026-03-02: INJ 0/2, XRP 0/2, BTC 0/2, FET 0/2, ETH 0/2
+SYMBOL_BLACKLIST = {"DOTUSDT", "XRPUSDT", "ETHUSDT", "INJUSDT", "FETUSDT", "BTCUSDT"}
 
 # ── Cost model (round-trip) ──
 ROUND_TRIP_FEE = 0.002       # 0.20% maker-only
