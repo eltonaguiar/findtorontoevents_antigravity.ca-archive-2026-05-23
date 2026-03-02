@@ -1,0 +1,41 @@
+name: Signal Recorder
+
+on:
+  schedule:
+    - cron: '3,18,33,48 * * * *'  # Every 15 min (offset to avoid collision)
+  workflow_dispatch:
+
+jobs:
+  record-signals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install requests tradingview-ta
+
+      - name: Record all system signals
+        run: python signal_recorder/system_scanner.py
+
+      - name: Fetch TradingView technicals
+        run: python signal_recorder/tv_technicals.py
+
+      - name: Track signal outcomes
+        run: python signal_recorder/outcome_tracker.py
+
+      - name: Run combo engine (nightly at 4:03 UTC or manual)
+        if: contains(github.event.schedule, '3 4') || github.event_name == 'workflow_dispatch'
+        run: python signal_recorder/combo_engine.py
+
+      - name: Commit data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add signal_recorder/data/ || true
+          git diff --staged --quiet || git commit -m "Signal recorder update $(date -u '+%Y-%m-%d %H:%M UTC')"
+          git pull --rebase origin main || true
+          git push || true

@@ -48,6 +48,31 @@ def validate_all() -> dict:
         sl = pred.get("stop_loss")
         direction = pred["direction"]
 
+        # ── Auto-fill missing entry price with current price on first validation ──
+        if not entry:
+            entry = current
+            conn.execute(
+                "UPDATE predictions SET entry_price = ? WHERE id = ? AND entry_price IS NULL",
+                (current, pred["id"])
+            )
+            conn.commit()
+            # Also auto-fill TP/SL if missing (default 5% TP, 3% SL)
+            if not tp:
+                if direction == "LONG":
+                    tp = round(current * 1.05, 8)
+                else:
+                    tp = round(current * 0.95, 8)
+                conn.execute("UPDATE predictions SET take_profit = ? WHERE id = ? AND take_profit IS NULL",
+                             (tp, pred["id"]))
+            if not sl:
+                if direction == "LONG":
+                    sl = round(current * 0.97, 8)
+                else:
+                    sl = round(current * 1.03, 8)
+                conn.execute("UPDATE predictions SET stop_loss = ? WHERE id = ? AND stop_loss IS NULL",
+                             (sl, pred["id"]))
+            conn.commit()
+
         # Time exit
         scraped = pred.get("scraped_at", "")
         if scraped:
