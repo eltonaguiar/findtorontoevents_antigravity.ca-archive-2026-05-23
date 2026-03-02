@@ -107,48 +107,65 @@ def fetch_closed_crypto_events() -> list[dict]:
 
 
 def is_crypto_event(event: dict) -> bool:
-    """Check if an event is crypto-related."""
+    """Check if an event is crypto-related using strict word boundary matching.
+
+    Prevents false positives like 'Paris mayoral election' matching 'sol',
+    or 'whether' matching 'eth'.
+    """
     title = event.get("title", "").lower()
     description = event.get("description", "").lower()
     full_text = f"{title} {description}"
-    
-    # Check tags
+
+    # Check tags first (most reliable signal)
     tags = [t.get("slug", "").lower() for t in event.get("tags", [])]
     if any(tag in tags for tag in CRYPTO_TAGS):
         return True
-    
-    # Check symbols
+
+    # Use word boundary regex for symbol matching to avoid false positives
+    # e.g. "eth" should NOT match "whether", "sol" should NOT match "solution"
     for sym in SYMBOLS_MAP.keys():
-        if sym.lower() in full_text:
+        pattern = r'\b' + re.escape(sym.lower()) + r'\b'
+        if re.search(pattern, full_text):
             return True
-    
-    # Check common crypto terms
-    crypto_terms = ["bitcoin", "ethereum", "btc", "eth", "crypto"]
-    if any(term in full_text for term in crypto_terms):
+
+    # Check unambiguous crypto terms (these are long enough to avoid false matches)
+    unambiguous_terms = ["bitcoin", "ethereum", "cryptocurrency", "blockchain",
+                         "binance", "coinbase", "defi", "altcoin"]
+    if any(term in full_text for term in unambiguous_terms):
         return True
-    
+
+    # Short terms like "btc", "eth", "crypto" need word boundary matching
+    short_terms = ["btc", "eth", "crypto"]
+    for term in short_terms:
+        if re.search(r'\b' + term + r'\b', full_text):
+            return True
+
     return False
 
 
 def extract_symbol_from_event(event: dict) -> str | None:
-    """Extract trading symbol from event title/description."""
+    """Extract trading symbol from event title/description using word boundaries.
+
+    Returns None if no crypto symbol can be confidently identified.
+    Prevents mapping political/news events to random crypto symbols.
+    """
     title = event.get("title", "").lower()
     description = event.get("description", "").lower()
     full_text = f"{title} {description}"
-    
-    # Check for specific symbols
+
+    # Check for specific symbols with word boundary matching
     for sym, pair in SYMBOLS_MAP.items():
-        if sym.lower() in full_text:
+        pattern = r'\b' + re.escape(sym.lower()) + r'\b'
+        if re.search(pattern, full_text):
             return pair
-    
-    # Default to BTC for Bitcoin mentions
-    if "bitcoin" in full_text or "btc" in full_text:
+
+    # Check unambiguous full names
+    if "bitcoin" in full_text:
         return "BTCUSDT"
-    
-    # Default to ETH for Ethereum mentions
-    if "ethereum" in full_text or "eth" in full_text:
+    if "ethereum" in full_text:
         return "ETHUSDT"
-    
+
+    # Do NOT default to any symbol — return None if we can't identify one
     return None
 
 

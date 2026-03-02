@@ -64,6 +64,7 @@ def _create_tables(conn: sqlite3.Connection) -> None:
         CREATE INDEX IF NOT EXISTS idx_pred_symbol ON predictions(symbol);
         CREATE INDEX IF NOT EXISTS idx_pred_status ON predictions(status);
         CREATE INDEX IF NOT EXISTS idx_pred_predictor ON predictions(predictor_id);
+        CREATE INDEX IF NOT EXISTS idx_pred_burst_dedup ON predictions(predictor_id, symbol, direction, scraped_at);
     """)
     # Add analyst tracking columns (safe to re-run — ALTER TABLE ignores if col exists)
     for col, typedef in [
@@ -88,6 +89,21 @@ def insert_prediction(conn: sqlite3.Connection, pred: dict) -> int:
         ).fetchone()
         if existing:
             return existing["id"]
+
+    # Burst deduplication: same predictor+symbol+direction within 5 minutes = 1 pick
+    # Prevents spam like 31 identical "LONG BNBUSDT" picks from the same user
+    existing_burst = conn.execute("""
+        SELECT id FROM predictions
+        WHERE predictor_id = ? AND symbol = ? AND direction = ?
+          AND scraped_at > datetime(?, '-5 minutes')
+        LIMIT 1
+    """, (
+        pred["predictor_id"], pred["symbol"], pred["direction"],
+        pred.get("scraped_at", datetime.now(timezone.utc).isoformat()),
+    )).fetchone()
+    if existing_burst:
+        return existing_burst["id"]
+
     cur = conn.execute("""
         INSERT INTO predictions
             (predictor_id, platform, symbol, direction, entry_price,
@@ -140,7 +156,7 @@ def get_active_predictions(conn: sqlite3.Connection) -> list[dict]:
 def get_leaderboard(conn: sqlite3.Connection, min_picks: int = 3) -> list[dict]:
     rows = conn.execute("""
         SELECT * FROM predictors WHERE total_predictions >= ?
-        ORDER BY win_rate DESC, total_predictions DESC
+        ORDER BY total_predictions DESC, win_rate DESC
     """, (min_picks,)).fetchall()
     return [dict(r) for r in rows]
 
@@ -213,11 +229,13 @@ def export_leaderboard_json(conn: sqlite3.Connection, path: Path) -> None:
         p for p in get_active_predictions(conn)
         if p.get("predictor_id") not in sample_predictors and not _is_sample_prediction(p)
     ]
+    # Count ALL predictions in DB (not just leaderboard sum) for accurate total
+    all_pred_count = conn.execute("SELECT COUNT(*) FROM predictions").fetchone()[0]
     data = {
         "updated_at": datetime.now(timezone.utc).isoformat(),
         "leaderboard": leaders,
         "active_predictions": active,  # No limit - show all
-        "total_predictions": sum(int(r.get("total_predictions") or 0) for r in leaders),
+        "total_predictions": all_pred_count,
         "total_predictors": len(leaders),
     }
     path.parent.mkdir(parents=True, exist_ok=True)

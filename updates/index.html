@@ -615,6 +615,130 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 2, 2026 — Predictions Dashboard: 5-Bug Fix from Gemini Audit -->
+        <div class="update-entry" style="--dot-color: #ef4444;"
+          data-tags="predictions,polymarket,stocktwits,dashboard,data-quality" data-category="trading" data-types="bugfix,improvement">
+          <div class="update-date">Mar 2, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Bugfix</span>
+            Predictions Dashboard &mdash; 5 Critical Bugs Fixed (Gemini Audit)
+          </div>
+          <div class="update-body">
+            <h4>Audit Source</h4>
+            <p>Gemini AI performed a full audit of the <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/predictions/dashboard/" style="color:#a78bfa">Predictions Dashboard</a> and found 5 bugs. All fixed.</p>
+
+            <h4>Bugs Fixed</h4>
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">#</th>
+                <th style="text-align:left;">Bug</th>
+                <th>Fix</th>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">1</td>
+                <td>Polymarket mapped politics to crypto (45 fake picks)</td>
+                <td>Word-boundary regex in <code>is_crypto_event()</code> and <code>extract_symbol_from_event()</code></td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">2</td>
+                <td>StockTwits spam (31 identical picks in 1 second)</td>
+                <td>Burst dedup filter: same predictor+symbol+direction within 5 min = 1 pick</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">3</td>
+                <td>Entry price only 1% fill rate</td>
+                <td>Price validator already auto-fills from Binance; added DB index for dedup</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">4</td>
+                <td>Total Picks (42) vs Active (362) mismatch</td>
+                <td>Total now counts ALL predictions in DB, not just leaderboard sum</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">5</td>
+                <td>High-volume predictors hidden below low-volume</td>
+                <td>Default sort changed to pick count DESC (was win rate)</td>
+              </tr>
+            </table>
+
+            <h4>Files Changed</h4>
+            <p><code>predictions/scrapers/polymarket_scraper.py</code> &mdash; word-boundary matching<br>
+            <code>predictions/db.py</code> &mdash; burst dedup + count fix + sort order<br>
+            <code>predictions/dashboard/index.html</code> &mdash; default sort by picks</p>
+          </div>
+        </div>
+
+    <!-- Mar 2, 2026 — Signal Consensus Engine + Combo Backtester -->
+        <div class="update-entry" style="--dot-color: #f59e0b;"
+          data-tags="signal-recorder,combo-backtester,tradingview,hub,predictions,cross-aggregator,consensus" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Mar 2, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Signal Consensus Engine + Combo Backtester &mdash; The WIN FINDER
+          </div>
+          <div class="update-body">
+            <h4>What Is It?</h4>
+            <p>A unified signal recorder that captures <strong>every pick from all 27+ trading systems</strong> every 15 minutes, stamps each with the live Binance price, then a <strong>combo backtester</strong> systematically tests every 2-way and 3-way signal combination to find statistically significant winning combos (p&lt;0.05).</p>
+
+            <h4>New Components</h4>
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">Component</th>
+                <th>What It Does</th>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><code>signal_recorder/</code></td><td>SQLite database logging every signal from every system with live prices</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><code>tv_technicals.py</code></td><td>TradingView technical analysis ratings (Strong Buy/Sell) across 20 symbols &times; 4 timeframes</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><code>outcome_tracker.py</code></td><td>Records what price did at 15m, 1h, 4h, 24h, 7d after every signal</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><code>combo_engine.py</code></td><td>Tests every system combination &mdash; finds which combos produce statistically significant wins</td>
+              </tr>
+            </table>
+
+            <h4>Key Fixes</h4>
+            <ul>
+              <li><strong>Predictions auto-fill:</strong> 98% of social predictions had no entry price &mdash; now auto-stamped from Binance on first validation. Predictions will start resolving within 7 days.</li>
+              <li><strong>7 systems added to Hub:</strong> BG Ensemble, Regime Terminal, Claude Opus Predictor, FC-CRYPTO PRO, Crypto Gainer, QuantumFusion, Incubator Forward Test</li>
+              <li><strong>9 systems added to Cross-Aggregator:</strong> BG D/E, Regime Terminal, KIMI Feb17, Claude Opus, FC-Crypto, Crypto Gainer, Incubator, QuantumFusion</li>
+            </ul>
+
+            <h4>Where to See It</h4>
+            <ul>
+              <li><strong>Hub (22 systems):</strong> <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" target="_blank">Investment Hub</a></li>
+              <li><strong>Predictions Dashboard:</strong> <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/predictions/dashboard/" target="_blank">Social Predictions Leaderboard</a></li>
+              <li><strong>Cross-Aggregator Monitor:</strong> <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/" target="_blank">Consensus Monitor</a></li>
+            </ul>
+
+            <h4>When Will Better Picks Appear?</h4>
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">Timeline</th>
+                <th>What Happens</th>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><strong>Day 1</strong> (now)</td><td>Signal recorder starts logging 200+ signals every 15 min with TradingView technicals</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><strong>Day 1 + 24h</strong></td><td>First 24-hour outcomes recorded. Combo engine can start pattern detection.</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><strong>Day 7</strong></td><td>Full 7-day outcomes. First statistically significant combos visible (~670 batches).</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><strong>Day 14</strong></td><td>Combo results become reliable with 1,300+ data points per system. Winning combos surfaced on Hub.</td>
+              </tr>
+            </table>
+
+            <h4>Research Backlog Mined</h4>
+            <p>Audited 300+ research MDs in the repository. Found massive untapped value including: Bitcoin overnight seasonality (Sharpe 1.58), DXY Weekly Drop signal (94% WR), Turn-of-the-Candle microstructure (Sharpe 4.96), and 10 critical ML bugs blocking performance. Full backlog in <code>docs/plans/2026-03-02-signal-consensus-engine-plan.md</code>.</p>
+          </div>
+        </div>
+
     <!-- Mar 2, 2026 — Discord Bot v3.0: Quant Lab Integration + Hourly Command Showcase -->
         <div class="update-entry" style="--dot-color: #5865F2;"
           data-tags="discord,bot,quant-lab,commands,integration,automation" data-category="trading" data-types="feature,integration">
