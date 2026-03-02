@@ -618,6 +618,42 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 2, 2026 — Pipeline Expansion: 7 Scrapers + Forward-Test Feedback Loop -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="scrapers,pipeline,ml,forward-test,permutations,polymarket,stocktwits,coincodex,4chan,youtube,coinmarketcap" data-category="trading" data-types="feature,infrastructure">
+          <div class="update-date">Mar 2, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Pipeline Expansion: 7 New Scrapers + Forward-Test Feedback Loop
+          </div>
+          <div class="update-body">
+            <h4>7 Idle Prediction Scrapers Activated</h4>
+            <p>The social prediction tracker workflow now runs <strong>13 scrapers</strong> (up from 6). Newly activated sources:</p>
+            <table style="width:100%;font-size:0.85rem;border-collapse:collapse;">
+              <tr style="border-bottom:1px solid #333;"><td style="padding:4px;"><code>Polymarket</code></td><td>Crypto prediction markets via Gamma API — consensus probabilities with resolution tracking</td></tr>
+              <tr style="border-bottom:1px solid #333;"><td style="padding:4px;"><code>StockTwits</code></td><td>Crypto sentiment &amp; trading calls from community (via cloudscraper)</td></tr>
+              <tr style="border-bottom:1px solid #333;"><td style="padding:4px;"><code>CoinCodex</code></td><td>Professional crypto price predictions &amp; ratings</td></tr>
+              <tr style="border-bottom:1px solid #333;"><td style="padding:4px;"><code>CoinMarketCap</code></td><td>Community prediction aggregation</td></tr>
+              <tr style="border-bottom:1px solid #333;"><td style="padding:4px;"><code>4chan /biz/</code></td><td>Anonymous crypto predictions (contrarian signal source)</td></tr>
+              <tr style="border-bottom:1px solid #333;"><td style="padding:4px;"><code>YouTube</code></td><td>Crypto analyst channel predictions</td></tr>
+              <tr><td style="padding:4px;"><code>Crypto Community</code></td><td>Forum prediction aggregation</td></tr>
+            </table>
+            <p style="margin-top:8px;">All feed into <code>predictions/data/active_predictions.json</code> → <code>signal_log.db</code> → permutation engine. The system already found <code>INV_social_predict|inverse</code> (contrarian play against crowd) as an active winning combo.</p>
+
+            <h4>Forward-Test Feedback Loop Wired</h4>
+            <p>The meta-strategy daily pipeline now includes:</p>
+            <ol style="margin:4px 0;padding-left:20px;font-size:0.85rem;">
+              <li><strong>Forward validation</strong> — <code>update_forward_matches.py</code> validates incubator strategies against real BTC prices</li>
+              <li><strong>Unified performance loader</strong> — ingests all 8 data sources (337 strategies) into genome DB</li>
+              <li><strong>Genome optimization</strong> — evolutionary algorithm uses freshly-loaded real performance data</li>
+              <li><strong>ML meta-learner</strong> — GBT classifier auto-trains when 10+ combo results with 3+ wins/losses accumulate</li>
+            </ol>
+
+            <h4>Bug Fix: Forward-Test Data Mismatch</h4>
+            <p>Fixed <code>unified_performance_loader.py</code> querying non-existent columns (<code>matched</code>/<code>outcome</code>) from <code>forward_test.db</code>. Now correctly reads <code>forward_win_rate</code>, <code>forward_sharpe</code>, <code>forward_trades_count</code> from the strategies table + individual trades from <code>forward_trades</code> table.</p>
+          </div>
+        </div>
+
     <!-- Mar 2, 2026 — Strategy DNA Genome Dashboard + Unified Catalog + Tooltip Upgrades -->
         <div class="update-entry" style="--dot-color: #a855f7;"
           data-tags="genome,dna,dashboard,unified-catalog,tooltips,navigation,alpha,baby-strategies,incubator,kimi" data-category="trading" data-types="feature,improvement">
