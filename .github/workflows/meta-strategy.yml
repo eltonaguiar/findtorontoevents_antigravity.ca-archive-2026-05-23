@@ -1,0 +1,103 @@
+name: Meta-Strategy Permutation Engine
+
+on:
+  schedule:
+    # Run signal validator every 15 min (offset from signal-recorder)
+    - cron: '8,23,38,53 * * * *'
+    # Run full permutation evaluation + ML training daily at 5 AM UTC
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Run mode'
+        required: true
+        default: 'validate'
+        type: choice
+        options:
+          - validate        # Check open signals + generate new ones
+          - full            # Full permutation evaluation + elimination + ML
+          - ml-train        # Train ML meta-learner only
+          - elimination     # Run elimination/resurrection cycle only
+
+jobs:
+  meta-strategy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install requests numpy pandas scikit-learn xgboost joblib
+
+      - name: Determine run mode
+        id: mode
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "mode=${{ github.event.inputs.mode }}" >> $GITHUB_OUTPUT
+          elif [ "$(date -u +%H)" = "05" ] && [ "$(date -u +%M)" -lt "10" ]; then
+            echo "mode=full" >> $GITHUB_OUTPUT
+          else
+            echo "mode=validate" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Run signal validator (always)
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          python -m meta_strategy.signal_validator
+
+      - name: Run full permutation evaluation
+        if: steps.mode.outputs.mode == 'full' || steps.mode.outputs.mode == 'ml-train'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          echo "Running full permutation evaluation..."
+          python -m meta_strategy.permutation_engine
+
+      - name: Train ML meta-learner
+        if: steps.mode.outputs.mode == 'full' || steps.mode.outputs.mode == 'ml-train'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          echo "Training ML meta-learner..."
+          python -m meta_strategy.ml_meta_learner
+
+      - name: Run elimination cycle
+        if: steps.mode.outputs.mode == 'full' || steps.mode.outputs.mode == 'elimination'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          python -c "
+          from meta_strategy.permutation_engine import run_elimination_cycle
+          stats = run_elimination_cycle()
+          print(f'Elimination cycle: {stats}')
+          "
+
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add meta_strategy/data/ || true
+          TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
+          MODE="${{ steps.mode.outputs.mode }}"
+          git diff --staged --quiet || \
+            git commit -m "Meta-strategy [$MODE]: ${TIMESTAMP}"
+          git pull --rebase origin main || true
+          git push || true

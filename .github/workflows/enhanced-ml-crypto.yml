@@ -111,6 +111,13 @@ jobs:
           echo "Running pipeline in mode: ${{ steps.mode.outputs.mode }}"
           python -m ml_crypto_predictor.enhanced_models.main ${{ steps.mode.outputs.mode }}
 
+      - name: Export picks for cross-aggregator
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          python ml_crypto_predictor/enhanced_models/export_picks.py
+
       - name: Copy results to dashboard data
         run: |
           mkdir -p updates/data
@@ -137,6 +144,7 @@ jobs:
                     ml_crypto_predictor/enhanced_models/ab_tests/ \
                     ml_crypto_predictor/enhanced_models/models/ \
                     ml_crypto_predictor/enhanced_models/data/ \
+                    ml_crypto_predictor/enhanced_models/live_picks/ \
                     crypto_gainer_ml/tracker/ \
                     updates/data/ || true
 
