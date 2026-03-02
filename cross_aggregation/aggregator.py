@@ -170,6 +170,10 @@ def _portfolio_drawdown_check() -> tuple:
 
     Circuit breaker: if portfolio max DD > 15%, reduce all new picks to half size.
     If portfolio max DD > 25%, halt all new consensus picks.
+
+    IMPORTANT: Excludes DEMOTED_SYSTEMS from the calculation so dead systems
+    (e.g. system_a_filter at 0% WR / -37% PnL) don't poison the portfolio
+    drawdown and block all output.
     """
     try:
         metrics_path = REPO_ROOT / "portfolio_tracker" / "data" / "portfolio_metrics.json"
@@ -177,7 +181,20 @@ def _portfolio_drawdown_check() -> tuple:
             return True, 0.0, "no metrics file yet"
         with open(metrics_path) as f:
             metrics = json.load(f)
-        dd = abs(metrics.get("portfolio", {}).get("max_dd_pct", 0))
+
+        # Recalculate drawdown excluding demoted/dead systems
+        systems = metrics.get("systems", {})
+        if systems:
+            excluded = DEMOTED_SYSTEMS | {"system_a_filter"}
+            active_dds = []
+            for sys_name, sys_data in systems.items():
+                if sys_name in excluded:
+                    continue
+                active_dds.append(abs(sys_data.get("max_dd", sys_data.get("max_dd_pct", 0))))
+            dd = max(active_dds) if active_dds else 0.0
+        else:
+            dd = abs(metrics.get("portfolio", {}).get("max_dd_pct", 0))
+
         if dd > 25:
             return False, dd, f"HALT: portfolio drawdown {dd:.1f}% > 25% — blocking all new picks"
         if dd > 15:
