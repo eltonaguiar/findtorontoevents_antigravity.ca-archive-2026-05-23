@@ -397,6 +397,72 @@ const SYSTEMS = [
     activePath: BASE+'breakout_arena/approach_c_spike_reverse/data/active_picks.json', closedPath: BASE+'breakout_arena/approach_c_spike_reverse/data/closed_picks.json',
     dashboard: PAGES+'arena/', extra: []
   },
+  {
+    id: 'ml_bg_ensemble', name: 'ML: Battleground Ensemble', badge: 'new', scanInterval: 30,
+    methodology: 'Meta-system aggregating Battleground A-E signals via majority vote + confidence weighting. Emits picks only when 2+ sub-systems agree on direction.',
+    activePath: BASE+'ml_battleground/ensemble_data/active_picks.json', closedPath: BASE+'ml_battleground/ensemble_data/closed_picks.json',
+    dashboard: PAGES+'battleground/',
+    extra: [{label:'Arena',url:PAGES+'battleground/'}]
+  },
+  {
+    id: 'predictions', name: 'Predictions Engine', badge: 'new', scanInterval: 60,
+    methodology: 'Multi-analyst prediction aggregator. Scrapes StockTwits, Twitter, known analysts. Sentiment scoring + track record weighting.',
+    activePath: BASE+'predictions/data/active_predictions.json', closedPath: null,
+    dashboard: PAGES+'predictions/dashboard/',
+    extra: [{label:'Leaderboard',url:PAGES+'predictions/dashboard/'}]
+  },
+  {
+    id: 'super_signal', name: 'Super Signal Engine', badge: 'new', scanInterval: 5,
+    methodology: 'Cross-pair + cross-system consensus detector. Fires when 60%+ of crypto pairs and 2+ systems agree on direction. Highest conviction signals.',
+    statusNote: {type:'info', text:'<b>NEW</b>: Detects market-wide directional consensus. When most pairs AND multiple systems agree, trade confidence is significantly higher. Tiers: SUPER (70%+ pair consensus + 3 systems) or STRONG (60%+ pairs + 2 systems).'},
+    activePath: BASE+'cross_aggregation/data/super_signals.json', closedPath: null,
+    dashboard: PAGES+'monitor/',
+    extra: [{label:'Monitor',url:PAGES+'monitor/'}]
+  },
+  {
+    id: 'ensemble', name: 'ML: BG Ensemble', badge: 'new', scanInterval: 30,
+    methodology: 'Consensus of Battleground Systems A+B+C. System B weighted 2x. Produces ensemble picks from multi-model agreement.',
+    activePath: BASE+'ml_battleground/ensemble_data/active_picks.json',
+    closedPath: BASE+'ml_battleground/ensemble_data/closed_picks.json',
+    dashboard: null, extra: []
+  },
+  {
+    id: 'regime_terminal', name: 'Regime Terminal', badge: 'new', scanInterval: 30,
+    methodology: 'HMM regime detection. Identifies bull/bear/sideways market states and generates directional confidence signals.',
+    activePath: BASE+'regime_terminal/data/active_signals.json', closedPath: null,
+    dashboard: PAGES+'regime_terminal/', extra: []
+  },
+  {
+    id: 'ml_crypto_pred', name: 'ML: Claude Opus Predictor', badge: 'new', scanInterval: 60,
+    methodology: 'Enhanced ML models with Claude Opus integration for crypto price prediction.',
+    activePath: BASE+'ml_crypto_predictor/enhanced_models/live_picks/active_picks.json',
+    closedPath: BASE+'ml_crypto_predictor/enhanced_models/live_picks/closed_picks.json',
+    dashboard: null, extra: []
+  },
+  {
+    id: 'fc_crypto_pro', name: 'FC-CRYPTO PRO', badge: 'new', scanInterval: 30,
+    methodology: 'Cross-aggregation derived crypto signals with momentum and trend filters.',
+    activePath: BASE+'data/fc_crypto_pro_picks.json', closedPath: null,
+    dashboard: null, extra: []
+  },
+  {
+    id: 'crypto_gainer', name: 'ML: Crypto Gainer', badge: 'new', scanInterval: 15,
+    methodology: 'ML-based crypto gainer prediction with live price tracking.',
+    activePath: BASE+'crypto_gainer_ml/tracker/live_picks.json', closedPath: null,
+    dashboard: null, extra: []
+  },
+  {
+    id: 'quantum_fusion', name: 'QuantumFusion', badge: 'new', scanInterval: 60,
+    methodology: 'Quantum-inspired signal fusion engine combining multiple factor models.',
+    activePath: BASE+'quantum_fusion_report.json', closedPath: null,
+    dashboard: null, extra: []
+  },
+  {
+    id: 'incubator_fwd', name: 'Incubator Forward Test', badge: 'new', scanInterval: 30,
+    methodology: 'Forward-testing promising baby strategies from the incubator pipeline.',
+    activePath: BASE+'incubator/backtest_results/forward_signals.json', closedPath: null,
+    dashboard: PAGES+'battleground/', extra: []
+  },
 ];
 
 function normSym(s){return(s||'').trim().toUpperCase().replace(/-/g,'').replace(/USD$/,'USDT')}
@@ -485,7 +551,7 @@ function toESTDateISO(raw) {
 function extractPicks(data){
   if(Array.isArray(data)) return data;
   if(data && typeof data==='object'){
-    for(const k of ['active_picks','activePicks','picks','signals'])
+    for(const k of ['active_picks','activePicks','picks','signals','super_signals','active_predictions'])
       if(Array.isArray(data[k])) return data[k];
   }
   return [];

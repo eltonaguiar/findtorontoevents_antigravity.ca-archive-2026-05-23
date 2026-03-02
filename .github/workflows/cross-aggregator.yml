@@ -33,6 +33,11 @@ jobs:
           echo "Running cross-system signal aggregator..."
           python cross_aggregation/aggregator.py
 
+      - name: Run Super Signal detector
+        run: |
+          echo "Running Super Signal cross-pair consensus detector..."
+          python -m cross_aggregation.super_signal || echo "Super Signal detection failed (non-fatal)"
+
       - name: Send Discord consensus alert
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
@@ -155,7 +160,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/aggregated_picks.json data/freshpicks_consensus_sent.json
+          git add data/aggregated_picks.json data/freshpicks_consensus_sent.json cross_aggregation/data/super_signals.json
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else

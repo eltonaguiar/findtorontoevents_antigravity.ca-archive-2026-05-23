@@ -50,9 +50,21 @@ SYSTEMS: Dict[str, str] = {
     "breakout_b":       "breakout_arena/approach_b_ml_breakout/data/active_picks.json",
     "breakout_c":       "breakout_arena/approach_c_spike_reverse/data/active_picks.json",
     "claws_of_doom":    "ml_battleground/system_f_clawsofdoom/data/active_picks.json",
+    "ml_bg_ensemble":   "ml_battleground/ensemble_data/active_picks.json",
+    "claude_gainer":    "claude_gainer_ml/tracker/claude_live_picks.json",
+    "predictions":      "predictions/data/active_predictions.json",
+    "ml_bg_d":          "ml_battleground/system_d_carry/data/active_picks.json",
+    "ml_bg_e":          "ml_battleground/system_e_momentum/data/active_picks.json",
+    "regime_terminal":  "regime_terminal/data/active_signals.json",
+    "kimi_feb17":       "KIMI_FEB172026/data/latest_signals.json",
+    "ml_crypto_pred":   "ml_crypto_predictor/enhanced_models/live_picks/active_picks.json",
+    "fc_crypto_pro":    "data/fc_crypto_pro_picks.json",
+    "crypto_gainer":    "crypto_gainer_ml/tracker/live_picks.json",
+    "incubator_fwd":    "incubator/backtest_results/forward_signals.json",
+    "quantum_fusion":   "quantum_fusion_report.json",
 }
 
-CONSENSUS_THRESHOLD: int = 3       # Minimum agreeing systems to emit a pick
+CONSENSUS_THRESHOLD: int = 2       # Minimum agreeing systems to emit a pick (was 3 — produced zero picks)
 CONFIDENCE_BOOST: float = 0.08     # Boost applied to consensus picks (capped at 0.99)
 OUTPUT_PATH = pathlib.Path("data/aggregated_picks.json")
 ROLLING_WR_SUSPEND: float = 0.45   # Suppress system when rolling WR < 45%
@@ -299,6 +311,7 @@ def aggregate() -> List[Dict]:
             "system_rolling_wrs": system_wrs,
             "agreement_count": long_cnt if chosen_dir == "LONG" else short_cnt,
             "total_systems": len(entries),
+            "consensus_tier": "STRONG" if (long_cnt if chosen_dir == "LONG" else short_cnt) >= 3 else "MODERATE",
             "generated_at": now_iso,
         }
         aggregated.append(unified)

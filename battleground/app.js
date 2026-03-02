@@ -132,17 +132,21 @@ const STATUS_OPTIONS = [
   { id: "backtest_error", label: "Error" },
   { id: "paper_trading", label: "Paper" },
   { id: "graduated", label: "Graduated/Live" },
+  { id: "awaiting_backtest", label: "Awaiting Backtest" },
+  { id: "bundle_candidate", label: "Bundle Candidate" },
 ];
 
 const STATUS_ORDER = {
   paper_trading: 0,
   backtest_passed: 1,
+  bundle_candidate: 1.5,
   validating: 2,
   insufficient_data: 3,
   failed: 4,
   backtest_error: 5,
   graduated: 6,
   live: 6,
+  awaiting_backtest: 7,
 };
 
 let DASHBOARD_DATA = null;
@@ -1945,10 +1949,43 @@ function renderUnregisteredStrategies() {
     groups[src].push(s);
   }
 
+  // Classify unregistered strategies with actionable flags
+  const awaitingBacktest = [];
+  const bundleCandidates = [];
+  const rest = [];
+
+  for (const s of unregistered) {
+    // Check if any tracked strategy with same name passed backtest with good metrics
+    const matchedTracked = BABY_STRATS.find(b => b.name === s.name);
+    if (matchedTracked && matchedTracked.status === 'backtest_passed' &&
+        (matchedTracked.win_rate || 0) > 50 && (matchedTracked.sharpe || 0) > 0.5) {
+      bundleCandidates.push(s);
+    } else {
+      awaitingBacktest.push(s);
+    }
+  }
+
   let html = `<div style="margin-bottom:12px;color:#f59e0b;font-size:.85rem">
     <strong>${unregistered.length}</strong> strategies exist in the codebase but are NOT tracked in the battleground.
-    These need to be registered via <code>register_bundle.py</code> and added to <code>forward_signal_scanner.py</code>.
   </div>`;
+
+  // Summary badges
+  html += `<div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+    <span style="background:#f59e0b22;color:#f59e0b;border:1px solid #f59e0b44;padding:4px 12px;border-radius:12px;font-size:.75rem;font-weight:600">
+      AWAITING BACKTEST: ${awaitingBacktest.length}
+    </span>
+    <span style="background:#8b5cf622;color:#8b5cf6;border:1px solid #8b5cf644;padding:4px 12px;border-radius:12px;font-size:.75rem;font-weight:600">
+      BUNDLE CANDIDATES: ${bundleCandidates.length}
+    </span>
+  </div>`;
+
+  // Group by source
+  const groups = {};
+  for (const s of unregistered) {
+    const src = s.source || "unknown";
+    if (!groups[src]) groups[src] = [];
+    groups[src].push(s);
+  }
 
   html += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px">';
 
@@ -1957,12 +1994,26 @@ function renderUnregisteredStrategies() {
       <div style="font-weight:600;color:#60a5fa;margin-bottom:8px">${source} <span style="color:#666">(${strats.length})</span></div>
       <div style="font-size:.75rem;color:#999;max-height:200px;overflow-y:auto">`;
     for (const s of strats.sort((a,b) => a.name.localeCompare(b.name))) {
-      html += `<div style="padding:2px 0;border-bottom:1px solid #222">${s.name}</div>`;
+      const isBundleCandidate = bundleCandidates.includes(s);
+      const flagColor = isBundleCandidate ? '#8b5cf6' : '#f59e0b';
+      const flagLabel = isBundleCandidate ? 'BUNDLE' : 'BACKTEST';
+      html += `<div style="padding:3px 0;border-bottom:1px solid #222;display:flex;justify-content:space-between;align-items:center">
+        <span>${s.name}</span>
+        <span style="font-size:.6rem;padding:1px 6px;border-radius:4px;background:${flagColor}22;color:${flagColor};border:1px solid ${flagColor}44;white-space:nowrap">${flagLabel}</span>
+      </div>`;
     }
     html += '</div></div>';
   }
 
   html += '</div>';
+
+  // Action guidance
+  html += `<div style="margin-top:12px;padding:10px 14px;background:#1a1a2e;border:1px solid #333;border-radius:8px;font-size:.75rem;color:#888">
+    <strong style="color:#fff">Next steps:</strong><br>
+    <span style="color:#f59e0b">AWAITING BACKTEST</span> — Run through <code>real_data_sweep_runner.py</code> to get performance data<br>
+    <span style="color:#8b5cf6">BUNDLE CANDIDATE</span> — Passed backtest gates, eligible for promotion into a production bundle via <code>register_bundle.py</code>
+  </div>`;
+
   container.innerHTML = html;
 }
 
