@@ -51,11 +51,16 @@ def _load_system_forward_stats() -> Dict[str, Dict]:
             total_loss_pnl = 0.0
             for c in closed:
                 status = str(c.get("status", "")).upper()
-                pnl = c.get("pnl_pct", c.get("realized_pnl_pct", 0))
-                if isinstance(pnl, (int, float)) and abs(pnl) < 1:
+                exit_reason = str(c.get("exit_reason", "")).lower()
+                pnl = c.get("pnl_pct", c.get("realized_pnl_pct", c.get("net_pnl_pct", 0)))
+                if isinstance(pnl, (int, float)) and abs(pnl) < 1 and abs(pnl) > 0:
                     pnl = pnl * 100  # normalize to percent
-                is_win = status in ("WON", "WIN", "CLOSED_TP") or (status not in ("LOST", "LOSS", "CLOSED_SL") and pnl > 0)
-                is_loss = status in ("LOST", "LOSS", "CLOSED_SL") or (not is_win and pnl <= 0)
+                is_win = (status in ("WON", "WIN", "CLOSED_TP")
+                          or exit_reason in ("take_profit", "tp_hit")
+                          or (status not in ("LOST", "LOSS", "CLOSED_SL") and exit_reason not in ("stop_loss", "sl_hit") and pnl > 0))
+                is_loss = (status in ("LOST", "LOSS", "CLOSED_SL")
+                           or exit_reason in ("stop_loss", "sl_hit")
+                           or (not is_win and pnl <= 0))
                 if is_win:
                     wins += 1
                     total_win_pnl += abs(pnl)

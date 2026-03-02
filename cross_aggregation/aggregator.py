@@ -83,7 +83,12 @@ ROLLING_WR_SUSPEND: float = 0.45   # Suppress system when rolling WR < 45%
 MAX_SIGNAL_AGE_MIN: int = 45       # Discard picks older than 45 minutes
 
 # Systems that are demoted (still run but excluded from consensus)
-DEMOTED_SYSTEMS = {"ml_bg_a", "ml_bg_b", "ml_bg_c"}  # System A (10% WR), B (~17%), C (empty)
+# Audit 2026-03-02: A (0/3=0% WR), B (0/13=0% WR), C (0/5=0% WR), D (dead), E (dead)
+# ml_ensemble: 0/8=0% WR. signal_engine: 0/2 stalled. regime_terminal: dead.
+DEMOTED_SYSTEMS = {
+    "ml_bg_a", "ml_bg_b", "ml_bg_c", "ml_bg_d", "ml_bg_e",
+    "ml_bg_ensemble", "signal_engine", "regime_terminal",
+}
 
 # ── Correlation / Concentration Gate (Sharpe upgrade Feb 26 2026) ──
 # Prevents correlated drawdowns by capping same-sector concurrent positions
@@ -127,6 +132,7 @@ def _compute_rolling_wr(sys_name: str, n: int = 20) -> Optional[float]:
         recent = closed[-n:]
         wins = sum(1 for c in recent
                    if c.get("status", "").upper() in ("WON", "WIN", "CLOSED_TP")
+                   or c.get("exit_reason", "").lower() in ("take_profit", "tp_hit")
                    or c.get("pnl_pct", c.get("net_pnl_pct", 0)) > 0)
         return wins / len(recent)
     except Exception:
