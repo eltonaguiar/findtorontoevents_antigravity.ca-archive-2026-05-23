@@ -1,0 +1,53 @@
+name: Deploy Vetted Master-Picks
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Run every 4 hours at minute 15
+    - cron: '15 */4 * * *'
+
+env:
+  PYTHONUNBUFFERED: 1
+
+jobs:
+  deploy-vetted-picks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # Need full history for tracker persistence
+          fetch-depth: 0
+      
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      - name: Install dependencies
+        run: |
+          pip install requests scrapling
+      
+      - name: Deploy Vetted Picks
+        env:
+          DISCORD_MASTER_PICKS: ${{ secrets.DISCORD_MASTER_PICKS }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          COINMARKETCAP_API_KEY: ${{ secrets.COINMARKETCAP_API_KEY }}
+        run: |
+          python signal_aggregator/deploy_vetted_picks.py
+      
+      - name: Commit tracker updates
+        run: |
+          git config --local user.email "picks@github.com"
+          git config --local user.name "Picks Bot"
+          git add signal_aggregator/data/master_picks_tracker.json || true
+          git add signal_aggregator/data/master_picks_history.json || true
+          git diff --cached --quiet || git commit -m "Update master-picks tracker [skip ci]"
+          git push || echo "No changes to commit"
+      
+      - name: Log completion
+        if: always()
+        run: |
+          echo "Vetted picks deployment completed at $(date -u +"%Y-%m-%d %H:%M UTC")"
