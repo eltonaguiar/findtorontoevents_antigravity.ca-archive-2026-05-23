@@ -415,13 +415,25 @@ def apply_actions(state: dict, actions: dict):
                 state.get("direction_restrictions", {}).pop(strategy, None)
 
     # Re-enable disabled strategies if they've been disabled > 7 days
-    # (give them another chance with fresh market conditions)
+    # BUT NEVER re-enable HARD_DISABLED (graveyard) strategies — they are permanently dead
     now = datetime.now(timezone.utc)
+    stab_path = Path(__file__).resolve().parent.parent / "stabilization" / "disabled_strategies.json"
+    graveyard_set = set()
+    if stab_path.exists():
+        try:
+            with open(stab_path) as _gf:
+                graveyard_set = set(json.load(_gf).get("graveyard", []))
+        except Exception:
+            pass
+    permanent_dead = HARD_DISABLED_STRATEGIES | graveyard_set
+
     for strategy in list(state["disabled_strategies"].keys()):
+        if strategy in permanent_dead:
+            continue  # Never resurrect graveyard strategies
         disabled_at = state["disabled_strategies"][strategy].get("disabled_at", "")
         try:
-            dt = datetime.fromisoformat(disabled_at.replace("Z", "+00:00"))
-            if (now - dt.replace(tzinfo=timezone.utc)).days > 7:
+            dt_val = datetime.fromisoformat(disabled_at.replace("Z", "+00:00"))
+            if (now - dt_val.replace(tzinfo=timezone.utc)).days > 7:
                 log_event(state, "RE-ENABLED", strategy, "7-day cooldown expired, giving another chance")
                 state["disabled_strategies"].pop(strategy)
         except (ValueError, AttributeError):
@@ -602,9 +614,10 @@ def get_boost_factors() -> dict[str, float]:
 
 CIRCUIT_BREAKERS = {
     "consecutive_losing_weeks": 3,       # 3 losing weeks in a row → pause all
-    "max_system_drawdown_pct": -25.0,    # System-wide DD > 25% → pause all
+    "max_system_drawdown_pct": -15.0,    # System-wide DD > 15% → pause all for 24h (was -25%)
     "min_system_win_rate": 0.40,         # Overall WR < 40% over last 50 trades → pause all
     "max_single_strategy_loss": -500,    # Any strategy loses > $500 → disable that strategy
+    "halt_duration_hours": 24,           # How long to pause after circuit breaker trips
 }
 
 

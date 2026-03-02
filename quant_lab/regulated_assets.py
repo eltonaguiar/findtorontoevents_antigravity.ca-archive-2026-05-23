@@ -245,14 +245,15 @@ def compute_manipulation_score(sym):
 # Compliance-Constrained Allocation
 # ─────────────────────────────────────────────────────────────────
 
-def constrained_allocation(budget, max_per_asset_pct=0.05):
+def constrained_allocation(budget, max_per_asset_pct=0.10):
     """Allocate capital across strategies with regulatory and concentration constraints.
 
     Rules:
-    1. Max 5% of total capital per single asset
-    2. Only approved/review_needed assets get allocation
-    3. Meme coins capped at 2% each
-    4. Allocation weighted by strategy edge (expectancy × Kelly)
+    1. Max 10% of total capital per single approved asset (was 5% — too restrictive)
+    2. Max 8% for review_needed assets
+    3. Meme coins capped at 3% each
+    4. Unknown assets capped at 2%
+    5. Allocation weighted by strategy edge (expectancy × Kelly)
     """
     kpis = compute_all_kpis(min_trades=3)
     if not kpis:
@@ -282,14 +283,16 @@ def constrained_allocation(budget, max_per_asset_pct=0.05):
         primary_sym = max(sym_counts, key=sym_counts.get) if sym_counts else "UNKNOWN"
         asset_info = REGULATED_ASSETS.get(primary_sym, {})
 
-        # Compliance cap
+        # Tiered compliance caps (widened to improve allocation coverage)
         reg_status = asset_info.get("regulated_status", "unknown")
-        if reg_status == "caution":
-            cap = 0.02  # meme coins capped at 2%
-        elif reg_status in ("approved", "review_needed"):
-            cap = max_per_asset_pct
+        if reg_status == "approved":
+            cap = max_per_asset_pct       # 10% for BTC, ETH
+        elif reg_status == "review_needed":
+            cap = 0.08                    # 8% for SOL, BNB, XRP, ADA, etc.
+        elif reg_status == "caution":
+            cap = 0.03                    # 3% for meme coins (was 2%)
         else:
-            cap = 0.01  # unknown assets capped at 1%
+            cap = 0.02                    # 2% for unknown assets (was 1%)
 
         raw_alloc = edge_weight * budget
         capped_alloc = min(raw_alloc, budget * cap)

@@ -615,6 +615,57 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 2, 2026 — Systems Optimization: Super Signal Engine + Hub + Risk Management -->
+        <div class="update-entry" style="--dot-color: #8b5cf6;"
+          data-tags="hub,super-signal,consensus,risk,diversification,battleground,alpha-engine" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Mar 2, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Systems Optimization &mdash; Super Signal Engine, Hub Expansion, Risk Management Overhaul
+          </div>
+          <div class="update-body">
+            <h4>What You'll See</h4>
+            <table>
+              <tr><th>Where</th><th>What Changed</th></tr>
+              <tr><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" style="color:#60a5fa">Hub Dashboard</a></td>
+                <td><strong>Super Signal banner</strong> — when 60%+ of crypto pairs and 2+ systems agree on direction, a purple banner appears with high-conviction signals. Also: <strong>Cross-System Agreement Matrix</strong> showing which systems agree on which symbols (green arrows = BUY, red arrows = SELL). <strong>3 new system cards</strong>: Battleground Ensemble, Predictions Engine, Super Signal Engine (18 total, was 15).</td></tr>
+              <tr><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" style="color:#60a5fa">Battleground Arena</a></td>
+                <td>Unregistered strategies now tagged as <span style="color:#f59e0b">AWAITING BACKTEST</span> or <span style="color:#8b5cf6">BUNDLE CANDIDATE</span> with actionable next steps.</td></tr>
+              <tr><td>Alpha Engine Picks</td>
+                <td><strong>Better quality picks</strong>: 35 losing strategies killed (was 27), direction-diversity gate limits same-direction overload, max open picks reduced 30&rarr;20 for higher conviction. Portfolio DD halt at 15%.</td></tr>
+              <tr><td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/" style="color:#60a5fa">Cross-Aggregator</a></td>
+                <td>Consensus threshold lowered 3&rarr;2 systems (was producing zero picks). Now includes Ensemble, Claude Gainer, and Predictions as source systems. Tiered consensus: STRONG (3+) vs MODERATE (2).</td></tr>
+            </table>
+
+            <h4>Super Signal Engine (NEW)</h4>
+            <p>Detects <strong>market-wide directional consensus</strong>. When 60%+ of tracked crypto pairs AND 2+ independent systems agree on a direction, the Super Signal fires. Two tiers:</p>
+            <ul>
+              <li><strong>SUPER</strong> = 70%+ pair consensus + 3 systems agree</li>
+              <li><strong>STRONG</strong> = 60%+ pairs + 2 systems agree</li>
+            </ul>
+            <p>Runs every 5 minutes via the cross-aggregator workflow. Feeds into the <em>win finder combinatory backtesting</em> system for validation.</p>
+
+            <h4>Risk Management Fixes</h4>
+            <ul>
+              <li><strong>35 strategies killed</strong> (synced 3 sources: graveyard JSON + auto_tuner + strategy_guard)</li>
+              <li><strong>7-day zombie bug fixed</strong> — graveyard strategies could previously auto-resurrect after 7 days. Now permanently dead.</li>
+              <li><strong>Portfolio DD halt at 15%</strong> — all new entries paused for 24h if system drawdown exceeds 15% (was 25%)</li>
+              <li><strong>Direction-diversity gate</strong> — max 6 concurrent same-direction crypto positions (prevents correlated blowup)</li>
+              <li><strong>Compliance allocation widened</strong> — tiered caps: 10% for BTC/ETH, 8% for SOL/BNB, 3% for meme coins (was 5%/5%/2%)</li>
+              <li><strong>19 keep strategies</strong> identified: Connors RSI-2, VWAP Mean Reversion, RSI MACD Confluence, Autocorrelation Exploiter, Hurst Regime Adaptive, and 14 more</li>
+            </ul>
+
+            <h4>IDE Agent Action Item</h4>
+            <p>The Super Signal Engine outputs <code>cross_aggregation/data/super_signals.json</code> every 5 min with high-conviction cross-pair consensus. Consider building a <strong>dedicated Super Signal system</strong> that:</p>
+            <ul>
+              <li>Takes Super Signal output as trigger</li>
+              <li>Uses the winning combination data from the win finder</li>
+              <li>Opens positions only when SUPER tier fires</li>
+              <li>Tracks its own P/L independently on the Hub</li>
+            </ul>
+          </div>
+        </div>
+
     <!-- Mar 2, 2026 — Predictions Dashboard: 5-Bug Fix from Gemini Audit -->
         <div class="update-entry" style="--dot-color: #ef4444;"
           data-tags="predictions,polymarket,stocktwits,dashboard,data-quality" data-category="trading" data-types="bugfix,improvement">

@@ -61,7 +61,7 @@ from config import (
     DATA_DIR, CATEGORY_RISK, TRAILING_STOP, TRAIL_ACTIVATE_PCT,
     MAX_OPEN_PICKS, MAX_PICKS_PER_STRATEGY, MAX_PICKS_PER_SYMBOL,
     MAX_RISK_PER_TRADE, MAX_ALLOCATION_PER_PICK, MAX_TOTAL_EXPOSURE,
-    MAX_CORRELATED_EXPOSURE, STARTING_CAPITAL,
+    MAX_CORRELATED_EXPOSURE, STARTING_CAPITAL, MAX_SAME_DIRECTION_CRYPTO,
     YF_PERIOD_DAILY, YF_INTERVAL_DAILY,
     FEAR_GREED_URL, COINGECKO_BASE,
 )
@@ -974,8 +974,19 @@ def open_new_picks(signals: list[dict], db: SQLiteStore) -> list[str]:
         if symbol_open >= MAX_PICKS_PER_SYMBOL:
             continue
 
-        # Check correlated exposure limit
+        # Direction-diversity gate: prevent too many same-direction crypto positions
         category = signal.get("category", "stock")
+        signal_type = signal.get("signal_type", "BUY")
+        if category == "crypto":
+            same_dir_crypto = sum(
+                1 for p in open_picks_all
+                if p.get("category", "stock") == "crypto"
+                and (p.get("signal_type") or "BUY").upper() == signal_type.upper()
+            )
+            if same_dir_crypto >= MAX_SAME_DIRECTION_CRYPTO:
+                continue
+
+        # Check correlated exposure limit
         cat_exposure = sector_exposure.get(category, 0)
         if cat_exposure >= STARTING_CAPITAL * MAX_CORRELATED_EXPOSURE:
             continue

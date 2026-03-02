@@ -28,11 +28,12 @@ STARTING_CAPITAL = 10_000.0
 MAX_RISK_PER_TRADE = 0.02        # Risk 2% of capital per trade ($200 on $10K)
 MAX_ALLOCATION_PER_PICK = 0.15   # Max 15% of capital in any single pick ($1,500)
 MAX_TOTAL_EXPOSURE = 0.80        # Max 80% of capital deployed at once
-MAX_CORRELATED_EXPOSURE = 0.30   # Max 30% in same asset class (e.g. all crypto)
+MAX_CORRELATED_EXPOSURE = 0.40   # Max 40% in same asset class (was 30% — too restrictive for crypto-heavy portfolio)
 
-MAX_OPEN_PICKS = 30
-MAX_PICKS_PER_STRATEGY = 4
-MAX_PICKS_PER_SYMBOL = 2  # Prevent correlated bet amplification (e.g. 7x BTC longs)
+MAX_OPEN_PICKS = 20              # Reduced from 30 — focus capital on higher-conviction picks
+MAX_PICKS_PER_STRATEGY = 3       # Reduced from 4 — prevent single-strategy domination
+MAX_PICKS_PER_SYMBOL = 2         # Prevent correlated bet amplification (e.g. 7x BTC longs)
+MAX_SAME_DIRECTION_CRYPTO = 6    # Max 6 concurrent crypto longs OR shorts (diversification gate)
 KELLY_CAP = 0.05  # Max 5% of capital per trade (Kelly capped)
 
 # ---------------------------------------------------------------------------

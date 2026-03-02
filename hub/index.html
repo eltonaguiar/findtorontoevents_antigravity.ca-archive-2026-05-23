@@ -268,6 +268,19 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
   <div class="fresh-grid" id="freshGrid"></div>
 </div>
 
+<!-- Super Signal banner — cross-pair/cross-system consensus detector -->
+<div id="superSignalBanner" style="background:#8b5cf611;border:1px solid #8b5cf633;border-radius:8px;padding:12px 16px;margin-bottom:16px;display:none">
+  <h2 style="font-size:1rem;color:#8b5cf6;margin-bottom:6px;display:flex;align-items:center;gap:8px">
+    <span style="font-size:1.2rem">&#9889;</span> Super Signal — Market Consensus
+    <span id="superSignalTier" style="font-size:.65rem;padding:2px 8px;border-radius:10px;font-weight:600"></span>
+  </h2>
+  <div style="font-size:.8rem;color:#bbb;margin-bottom:8px">
+    <span id="superSignalDirection" style="font-weight:700;font-size:.95rem"></span>
+    <span id="superSignalMeta" style="color:#888"></span>
+  </div>
+  <div id="superSignalGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px"></div>
+</div>
+
 <div class="section-title"><span class="dot" style="background:#22c55e"></span> Active Systems</div>
 <div class="systems-grid" id="systemsGrid">
   <div class="loading">Loading system data...</div>
@@ -275,6 +288,13 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 
 <div class="section-title"><span class="dot" style="background:#666"></span> Dormant / Paused Systems</div>
 <div class="systems-grid" id="dormantGrid"></div>
+
+<!-- Cross-System Agreement Matrix -->
+<div id="consensusMatrix" style="margin-top:20px;display:none">
+  <div class="section-title"><span class="dot" style="background:#8b5cf6"></span> Cross-System Agreement</div>
+  <div style="font-size:.7rem;color:#888;margin-bottom:8px">Which systems agree on which symbols right now. Green = BUY consensus, Red = SELL consensus.</div>
+  <div id="consensusGrid" style="overflow-x:auto;font-family:'SF Mono','Fira Code',monospace;font-size:11px"></div>
+</div>
 </div><!-- end systems-view -->
 
 <div class="calendar-view" id="calendarView">
@@ -1124,6 +1144,8 @@ function renderAll(){
 
   // Render fresh picks banner
   renderFreshBanner(rendered);
+  // Render cross-system agreement matrix
+  renderConsensusMatrix();
 }
 
 function updateCountdown(){
@@ -1162,6 +1184,153 @@ async function loadAll(){
 
   allResults = await Promise.all(promises);
   renderAll();
+
+  // Load Super Signal data
+  try {
+    const superData = await fetchJSON(BASE+'cross_aggregation/data/super_signals.json');
+    renderSuperSignal(superData);
+  } catch(e) { /* non-fatal */ }
+}
+
+function renderSuperSignal(data) {
+  const banner = document.getElementById('superSignalBanner');
+  if (!banner) return;
+  if (!data || !data.super_signals || data.super_signals.length === 0) {
+    // Still show market direction info if we have it
+    if (data && data.market_direction && data.market_direction !== 'NEUTRAL' && data.active_symbols >= 4) {
+      banner.style.display = 'block';
+      banner.style.background = data.market_direction === 'LONG' ? '#22c55e08' : '#ef444408';
+      banner.style.borderColor = data.market_direction === 'LONG' ? '#22c55e33' : '#ef444433';
+      const dirEl = document.getElementById('superSignalDirection');
+      const metaEl = document.getElementById('superSignalMeta');
+      const tierEl = document.getElementById('superSignalTier');
+      const gridEl = document.getElementById('superSignalGrid');
+      dirEl.textContent = 'Market leaning ' + data.market_direction;
+      dirEl.style.color = data.market_direction === 'LONG' ? '#22c55e' : '#ef4444';
+      metaEl.textContent = ` — ${(data.cross_pair_ratio*100).toFixed(0)}% of ${data.active_symbols} symbols agree (${data.systems_reporting} systems reporting)`;
+      tierEl.textContent = 'MONITOR';
+      tierEl.style.background = '#eab30822';
+      tierEl.style.color = '#eab308';
+      tierEl.style.border = '1px solid #eab30844';
+      gridEl.innerHTML = '';
+    } else {
+      banner.style.display = 'none';
+    }
+    return;
+  }
+
+  banner.style.display = 'block';
+  const hasSuper = data.super_signals.some(s => s.signal_tier === 'SUPER');
+  banner.style.background = hasSuper ? '#8b5cf611' : '#3b82f611';
+  banner.style.borderColor = hasSuper ? '#8b5cf633' : '#3b82f633';
+
+  const dirEl = document.getElementById('superSignalDirection');
+  const metaEl = document.getElementById('superSignalMeta');
+  const tierEl = document.getElementById('superSignalTier');
+  const gridEl = document.getElementById('superSignalGrid');
+
+  dirEl.textContent = data.market_direction;
+  dirEl.style.color = data.market_direction === 'LONG' ? '#22c55e' : '#ef4444';
+  metaEl.textContent = ` — ${(data.cross_pair_ratio*100).toFixed(0)}% pair consensus across ${data.active_symbols} symbols | ${data.systems_reporting} systems`;
+
+  const topTier = hasSuper ? 'SUPER' : 'STRONG';
+  tierEl.textContent = topTier;
+  tierEl.style.background = hasSuper ? '#8b5cf622' : '#3b82f622';
+  tierEl.style.color = hasSuper ? '#8b5cf6' : '#3b82f6';
+  tierEl.style.border = '1px solid ' + (hasSuper ? '#8b5cf644' : '#3b82f644');
+
+  let html = '';
+  for (const sig of data.super_signals.slice(0, 6)) {
+    const dirColor = sig.direction === 'LONG' ? '#22c55e' : '#ef4444';
+    const tierBg = sig.signal_tier === 'SUPER' ? '#8b5cf6' : '#3b82f6';
+    html += `<div style="background:#12121e;border:1px solid ${dirColor}33;border-radius:6px;padding:8px 12px;display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <span style="font-weight:700;font-size:.9rem;color:#fff">${sig.symbol}</span>
+        <span style="font-size:.6rem;padding:1px 6px;border-radius:4px;background:${dirColor}22;color:${dirColor};margin-left:6px">${sig.direction}</span>
+        <span style="font-size:.55rem;padding:1px 5px;border-radius:4px;background:${tierBg}22;color:${tierBg};margin-left:4px">${sig.signal_tier}</span>
+      </div>
+      <div style="text-align:right;font-size:.7rem;color:#888">
+        <div>${sig.agreement_count} systems agree</div>
+        <div style="color:#aaa;font-weight:600">${(sig.confidence*100).toFixed(0)}% conf</div>
+      </div>
+    </div>`;
+  }
+  gridEl.innerHTML = html;
+}
+
+function renderConsensusMatrix() {
+  const container = document.getElementById('consensusMatrix');
+  const grid = document.getElementById('consensusGrid');
+  if (!container || !grid || !allResults) return;
+
+  // Collect all active picks by system and symbol
+  const systemPicks = {};  // {systemName: {symbol: direction}}
+  const allSymbols = new Set();
+
+  for (const {sys, active} of allResults) {
+    if (!active) continue;
+    const picks = extractPicks(active);
+    if (!picks.length) continue;
+    const sysName = sys.name.replace('ML: ','').substring(0,12);
+    systemPicks[sysName] = {};
+    for (const p of picks) {
+      if (isClosed(p)) continue;
+      const sym = normSym(p.symbol || p.pair || p.name || '');
+      const dir = getDir(p);
+      if (sym && dir) {
+        systemPicks[sysName][sym] = dir;
+        allSymbols.add(sym);
+      }
+    }
+  }
+
+  const systems = Object.keys(systemPicks).filter(s => Object.keys(systemPicks[s]).length > 0);
+  const symbols = [...allSymbols].sort();
+
+  if (systems.length < 2 || symbols.length < 2) {
+    container.style.display = 'none';
+    return;
+  }
+  container.style.display = 'block';
+
+  // Build table
+  let html = '<table style="border-collapse:collapse;width:100%">';
+  html += '<tr><th style="padding:4px 8px;color:#888;text-align:left;font-size:10px;border-bottom:1px solid #1e1e3a">System</th>';
+  for (const sym of symbols) {
+    html += `<th style="padding:4px 6px;color:#888;text-align:center;font-size:9px;border-bottom:1px solid #1e1e3a;white-space:nowrap">${sym.replace('USDT','')}</th>`;
+  }
+  html += '</tr>';
+
+  for (const sys of systems) {
+    html += `<tr><td style="padding:3px 8px;color:#ccc;font-size:10px;border-bottom:1px solid #0e0e1a;white-space:nowrap">${sys}</td>`;
+    for (const sym of symbols) {
+      const dir = systemPicks[sys][sym];
+      let cell = '';
+      if (dir === 'LONG') cell = '<span style="color:#22c55e;font-weight:700">&#9650;</span>';
+      else if (dir === 'SHORT') cell = '<span style="color:#ef4444;font-weight:700">&#9660;</span>';
+      else cell = '<span style="color:#333">-</span>';
+      html += `<td style="padding:3px 6px;text-align:center;border-bottom:1px solid #0e0e1a">${cell}</td>`;
+    }
+    html += '</tr>';
+  }
+
+  // Summary row: agreement count
+  html += '<tr style="border-top:2px solid #1e1e3a"><td style="padding:4px 8px;color:#8b5cf6;font-weight:700;font-size:10px">AGREE</td>';
+  for (const sym of symbols) {
+    let longs = 0, shorts = 0;
+    for (const sys of systems) {
+      if (systemPicks[sys][sym] === 'LONG') longs++;
+      if (systemPicks[sys][sym] === 'SHORT') shorts++;
+    }
+    const total = longs + shorts;
+    const agree = Math.max(longs, shorts);
+    const color = agree >= 3 ? (longs > shorts ? '#22c55e' : '#ef4444') : agree >= 2 ? '#eab308' : '#666';
+    html += `<td style="padding:4px 6px;text-align:center;font-weight:700;color:${color};font-size:10px">${agree > 0 ? agree : '-'}</td>`;
+  }
+  html += '</tr>';
+
+  html += '</table>';
+  grid.innerHTML = html;
 }
 
 // Auto-refresh every 5 minutes
