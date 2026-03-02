@@ -1,0 +1,114 @@
+name: Buy Now Analysis & Tracking
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'  # Every 6 hours
+  workflow_dispatch:
+
+env:
+  PYTHONUNBUFFERED: 1
+
+jobs:
+  analyze-and-track:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      - name: Install dependencies
+        run: |
+          pip install requests pandas numpy
+      
+      - name: Run Buy Now Analysis
+        run: |
+          python signal_aggregator/buy_now_analysis.py > signal_aggregator/data/buy_now_report.txt
+          echo "Analysis complete"
+      
+      - name: Update tracking database
+        run: |
+          python << 'PYEOF'
+          import json
+          from datetime import datetime
+          from pathlib import Path
+          
+          # Load existing tracking data or create new
+          tracking_file = Path('signal_aggregator/data/pick_tracking.json')
+          if tracking_file.exists():
+              with open(tracking_file) as f:
+                  tracking = json.load(f)
+          else:
+              tracking = {'runs': [], 'system_stats': {}}
+          
+          # Add this run
+          run_data = {
+              'timestamp': datetime.utcnow().isoformat(),
+              'summary': 'See buy_now_report.txt for details'
+          }
+          tracking['runs'].append(run_data)
+          
+          # Keep only last 100 runs
+          tracking['runs'] = tracking['runs'][-100:]
+          
+          tracking_file.parent.mkdir(parents=True, exist_ok=True)
+          with open(tracking_file, 'w') as f:
+              json.dump(tracking, f, indent=2)
+          
+          print("Tracking updated")
+          PYEOF
+      
+      - name: Commit results
+        run: |
+          git config --local user.email "bot@findtorontoevents.ca"
+          git config --local user.name "Buy Now Bot"
+          git add signal_aggregator/data/buy_now_report.txt
+          git add signal_aggregator/data/pick_tracking.json
+          git diff --cached --quiet || git commit -m "Update buy-now analysis [skip ci]"
+          git push || echo "No changes"
+      
+      - name: Post summary to Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          python << 'PYEOF'
+          import os
+          import json
+          import requests
+          
+          webhook = os.getenv('DISCORD_WEBHOOK_URL')
+          if not webhook:
+              exit(0)
+          
+          # Read the report
+          try:
+              with open('signal_aggregator/data/buy_now_report.txt') as f:
+                  report = f.read()
+          except:
+              exit(0)
+          
+          # Extract key metrics (simple parsing)
+          summary = "Buy Now Analysis Complete"
+          
+          embed = {
+              "title": "📊 Buy Now Analysis",
+              "description": summary,
+              "color": 0x3498db,
+              "fields": [
+                  {"name": "Report", "value": "See full report in repository", "inline": False}
+              ],
+              "footer": {"text": f"Updated: {json.dumps(datetime.utcnow().isoformat())[:10]}"}
+          }
+          
+          try:
+              requests.post(webhook, json={"embeds": [embed]}, timeout=10)
+          except:
+              pass
+          PYEOF
