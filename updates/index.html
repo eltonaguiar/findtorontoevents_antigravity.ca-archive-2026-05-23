@@ -615,6 +615,270 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 2, 2026 — Mercury Quant Lab: Institutional Research Infrastructure -->
+        <div class="update-entry" style="--dot-color: #8b5cf6;"
+          data-tags="quant-lab,mercury,inception-labs,kpi-engine,monte-carlo,scoring,clustering,allocation,infrastructure,research" data-category="trading" data-types="feature,infrastructure,research">
+          <div class="update-date">Mar 2, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Mercury Quant Lab &mdash; Institutional Research Infrastructure Deployed
+          </div>
+          <div class="update-body">
+            <h4>What Is This?</h4>
+            <p>Adapted from the <b>Mercury / Inception Labs</b> institutional quant framework, the <code>quant_lab/</code> module delivers three production-ready engines that connect directly to our SQLite + JSON data infrastructure. <b>No pandas dependency</b> &mdash; all metrics computed in pure Python for maximum portability across CI runners and local environments.</p>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>Module 1: KPI Engine (<code>quant_lab/kpi_engine.py</code>)</h4>
+            <p>Reads from <code>alpha_engine/data/closed_picks.json</code> and computes 15+ institutional-grade metrics per strategy:</p>
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">Metric</th>
+                <th>Formula / Description</th>
+                <th>Purpose</th>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><code>expectancy_pct</code></td>
+                <td>W&times;AvgWin &minus; L&times;|AvgLoss|</td>
+                <td>Core edge signal</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><code>sharpe</code></td>
+                <td>mean(returns) / stdev(returns) &times; &radic;252</td>
+                <td>Risk-adjusted return</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><code>sortino</code></td>
+                <td>mean / downside_dev &times; &radic;252</td>
+                <td>Downside-only risk</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><code>kelly_fraction</code></td>
+                <td>W &minus; (1&minus;W)/R</td>
+                <td>Optimal bet sizing</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><code>profit_factor</code></td>
+                <td>&Sigma;wins / |&Sigma;losses|</td>
+                <td>Gross profit efficiency</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><code>max_drawdown</code></td>
+                <td>Peak-to-trough equity decline</td>
+                <td>Worst-case capital risk</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><code>tp_efficiency</code></td>
+                <td>Avg PnL / Avg MFE</td>
+                <td>Exit quality measure</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;"><code>payoff_ratio</code></td>
+                <td>|AvgWin| / |AvgLoss|</td>
+                <td>Win-size vs loss-size</td>
+              </tr>
+            </table>
+            <p style="margin-top:8px;"><b>Edge Verdict Classification:</b></p>
+            <ul style="font-size: 0.85em; margin: 4px 0 8px 16px;">
+              <li><span style="color: #22c55e;">EDGE</span> &mdash; Positive expectancy + positive Kelly + Sharpe &gt; 0</li>
+              <li><span style="color: #eab308;">MARGINAL</span> &mdash; Positive expectancy but weak confidence</li>
+              <li><span style="color: #f97316;">ASYMMETRIC</span> &mdash; Low WR (&lt;40%) but payoff ratio &gt; 3x</li>
+              <li><span style="color: #ef4444;">TRAP</span> &mdash; High WR (&gt;65%) but negative expectancy</li>
+              <li><span style="color: #6b7280;">DEAD / NO_EDGE</span> &mdash; Negative expectancy, negative Kelly</li>
+            </ul>
+            <p><b>CLI:</b> <code>py quant_lab/kpi_engine.py --strategy funding_rate_carry --min-trades 3 --format json --save</code></p>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>Module 2: What-If Simulator (<code>quant_lab/whatif_simulator.py</code>)</h4>
+            <p>Monte Carlo simulation engine with <b>5 budget tiers</b>, <b>6 strategy selection modes</b>, and <b>4 allocation rules</b>:</p>
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">Budget Tier</th>
+                <th>Capital</th>
+                <th>Best Use Case</th>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Low</td><td>$200</td><td>Paper-test validation</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Medium</td><td>$500</td><td>Single-strategy live test</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">High</td><td>$1,000</td><td>Multi-strategy portfolio</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Very High</td><td>$2,000</td><td>Full allocation engine</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">Extreme</td><td>$5,000</td><td>Institutional simulation</td>
+              </tr>
+            </table>
+            <p style="margin-top:8px;"><b>Strategy Selection Modes:</b> <code>all</code>, <code>top3</code>, <code>top7_edge</code>, <code>positive_kelly</code>, <code>long_only</code>, <code>asymmetric</code>, <code>single</code></p>
+            <p><b>Allocation Rules:</b> <code>equal</code> (1/N), <code>performance</code> (PnL-weighted), <code>kelly</code> (Kelly-fraction-weighted), <code>risk_parity</code> (inverse-volatility)</p>
+            <p><b>Simulation Output:</b> Win rate, avg/median return, Sharpe ratio, percentile bands (5th&ndash;95th), ruin probability, probability of beating GIC (5% annual)</p>
+            <p><b>CLI:</b> <code>py quant_lab/whatif_simulator.py --budget medium --source top3 --alloc kelly --compare-all</code></p>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>Module 3: Scoring &amp; Discovery Engine (<code>quant_lab/scoring_engine.py</code>)</h4>
+            <p>Composite scoring with tunable weights adapted from Mercury framework:</p>
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">Component</th>
+                <th>Weight</th>
+                <th>What It Measures</th>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Expectancy</td><td>35%</td><td>Core edge per trade</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Sharpe</td><td>20%</td><td>Risk-adjusted consistency</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Low Drawdown</td><td>15%</td><td>Capital preservation</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Kelly Fraction</td><td>10%</td><td>Bet-sizing confidence</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Profit Factor</td><td>10%</td><td>Gross profit efficiency</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Trade Count Bonus</td><td>5%</td><td>Statistical significance</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">TP Efficiency</td><td>5%</td><td>Exit quality</td>
+              </tr>
+            </table>
+            <p style="margin-top:8px;"><b>Discovery Features:</b></p>
+            <ul style="font-size: 0.85em; margin: 4px 0 8px 16px;">
+              <li><b>Hidden Gem Detection</b> &mdash; Low WR (&lt;50%) + high payoff ratio (&gt;2x) + positive expectancy = asymmetric alpha</li>
+              <li><b>Strategy Clustering</b> &mdash; Pure Python K-means on 5 behavioral dimensions (WR, payoff, Sharpe, DD, Kelly)</li>
+              <li><b>Tail Event Mining</b> &mdash; Finds strategies catching &gt;10% single-trade moves</li>
+              <li><b>Graveyard Forensics</b> &mdash; Analyzes dead strategies for resurrection candidates (MFE &gt; MAE = direction was right, exit was wrong)</li>
+            </ul>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>Turnaround Research Team Roadmap (Mercury Framework)</h4>
+            <p>The quant lab implements the first two phases of a 5-phase institutional research roadmap:</p>
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">Phase</th>
+                <th>Timeline</th>
+                <th>Status</th>
+                <th>Key Deliverables</th>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">1. Data Foundations</td>
+                <td>Weeks 1&ndash;4</td>
+                <td><span style="color: #22c55e;">DONE</span></td>
+                <td>KPI engine, unified data sources, baseline metrics</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">2. Signal &amp; Strategy Audit</td>
+                <td>Weeks 5&ndash;8</td>
+                <td><span style="color: #22c55e;">DONE</span></td>
+                <td>Edge-map, correlation clustering, regime sensitivity, scoring</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">3. Model Development</td>
+                <td>Weeks 9&ndash;14</td>
+                <td><span style="color: #eab308;">NEXT</span></td>
+                <td>ML feature engineering, exit optimization, portfolio allocation</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">4. Regulated-Asset Funnel</td>
+                <td>Weeks 15&ndash;18</td>
+                <td><span style="color: #6b7280;">PLANNED</span></td>
+                <td>Compliance screening, liquidity-adjusted allocation, hidden gems</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">5. Production &amp; Monitoring</td>
+                <td>Weeks 19&ndash;24</td>
+                <td><span style="color: #6b7280;">PLANNED</span></td>
+                <td>Discord bot, daily alerts, governance, audit trail</td>
+              </tr>
+            </table>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>Regulated-Asset Candidates (Institution-Grade)</h4>
+            <p>For shifting capital toward less manipulation-prone assets:</p>
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">Symbol</th>
+                <th>Type</th>
+                <th>Liquidity</th>
+                <th>Status</th>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">BTC</td><td>Large-cap crypto</td><td>&gt;$30B/day</td><td><span style="color: #22c55e;">Approved</span></td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">ETH</td><td>Large-cap crypto</td><td>&gt;$20B/day</td><td><span style="color: #22c55e;">Approved</span></td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">USDC</td><td>Regulated stablecoin</td><td>&gt;$5B/day</td><td><span style="color: #22c55e;">Approved</span></td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">BTC-FUT (CME)</td><td>Regulated derivative</td><td>Institutional</td><td><span style="color: #22c55e;">Approved</span></td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">ETH-FUT (CME)</td><td>Regulated derivative</td><td>Institutional</td><td><span style="color: #22c55e;">Approved</span></td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">SOL, BNB, MATIC</td><td>Mid-cap crypto</td><td>&gt;$1B/day</td><td><span style="color: #eab308;">Review needed</span></td>
+              </tr>
+            </table>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>Governance &amp; Risk Controls</h4>
+            <ul style="font-size: 0.85em; margin: 4px 0 8px 16px;">
+              <li><b>Model-risk policy:</b> Back-test-to-OOS ratio &ge; 1.5 and Monte Carlo ruin probability &le; 5% required</li>
+              <li><b>Max exposure cap:</b> 5% of total capital per asset</li>
+              <li><b>Edge erosion alerts:</b> Trigger when Sharpe drops below 0.8 or max-DD exceeds 25%</li>
+              <li><b>Transparency dashboard:</b> All KPI snapshots version-controlled for audit trail</li>
+              <li><b>Snapshot archiving:</b> <code>quant_lab/snapshots/kpi_snapshot_YYYYMMDD_HHMM.json</code></li>
+            </ul>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>How to Use</h4>
+            <pre style="background: #0d0d1a; padding: 12px; border-radius: 6px; font-size: 0.8em; overflow-x: auto;">
+# Full KPI report for all strategies
+py quant_lab/kpi_engine.py
+
+# Single strategy deep-dive
+py quant_lab/kpi_engine.py --strategy connors_rsi2 --format json
+
+# Monte Carlo what-if simulation
+py quant_lab/whatif_simulator.py --budget high --source top3 --alloc kelly
+
+# Compare all budget/allocation scenarios
+py quant_lab/whatif_simulator.py --compare-all
+
+# Hidden gem discovery
+py quant_lab/scoring_engine.py --hidden-gems
+
+# Strategy clustering (find regime specialists)
+py quant_lab/scoring_engine.py --clusters 4
+
+# Tail event mining
+py quant_lab/scoring_engine.py --tails
+
+# Graveyard forensics (resurrection candidates)
+py quant_lab/scoring_engine.py --graveyard
+
+# Full scoring report (everything)
+py quant_lab/scoring_engine.py</pre>
+
+            <p style="margin-top:12px; color: #8b5cf6;"><b>Next Steps:</b> Phase 3 &mdash; ML feature engineering for exit optimization, transformer-based price forecasting, and reinforcement learning policy for dynamic allocation. Regulated-asset compliance screening in Phase 4.</p>
+          </div>
+        </div>
+
     <!-- Mar 2, 2026 — Quant Research Lab: Full System Diagnostic & Capital Allocation Analysis -->
         <div class="update-entry" style="--dot-color: #ef4444;"
           data-tags="research,quant,diagnostics,edge,capital-allocation,kelly,monte-carlo,regime,bundles,strategies,hidden-gems" data-category="trading" data-types="analysis,research,critical">
