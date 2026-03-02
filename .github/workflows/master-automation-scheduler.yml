@@ -39,40 +39,110 @@ jobs:
       
       - name: Install dependencies
         run: |
-          pip install aiohttp numpy pandas schedule
+          pip install aiohttp numpy pandas schedule scikit-learn joblib
       
-      - name: Poll all systems
+      - name: Poll all systems with ML enhancement
         run: |
           cd signal_aggregator
-          python -c "
+          python << 'PYEOF'
           import asyncio
-          from aggregator import SignalAggregator
+          import sys
+          import json
+          sys.path.insert(0, '.')
           
           async def main():
-              async with SignalAggregator() as agg:
-                  consensus = await agg.aggregate_all_signals()
-                  agg.export_consensus('consensus_output.json')
-                  print(f'Aggregated {len(consensus)} consensus signals')
+              # Import ML-enhanced aggregator
+              try:
+                  from integrations import EnhancedSignalAggregator
+                  from ml_consensus import EnhancedConfidenceCalculator
+                  
+                  enhanced = EnhancedSignalAggregator()
+                  calc = EnhancedConfidenceCalculator()
+                  
+                  # Aggregate with ML
+                  consensus = await enhanced.aggregate_with_enhancements()
+                  
+                  # Apply ML confidence to each signal
+                  for symbol, signal in consensus.items():
+                      bayesian_conf = signal.get('confidence', 0.5)
+                      enhanced_result = calc.calculate_enhanced_confidence(
+                          signal, bayesian_conf
+                      )
+                      signal['confidence'] = enhanced_result['confidence']
+                      signal['ml_metadata'] = enhanced_result
+                  
+                  # Export
+                  enhanced.aggregator.export_consensus('consensus_output.json')
+                  print(f'Aggregated {len(consensus)} signals with ML enhancement')
+                  
+              except Exception as e:
+                  print(f"ML enhancement failed, falling back to basic: {e}")
+                  from aggregator import SignalAggregator
+                  
+                  async with SignalAggregator() as agg:
+                      consensus = await agg.aggregate_all_signals()
+                      agg.export_consensus('consensus_output.json')
+                      print(f'Aggregated {len(consensus)} signals (basic mode)')
           
           asyncio.run(main())
-          "
+          PYEOF
       
-      - name: Update genome rankings
+      - name: Apply signal quality filtering
         run: |
-          echo "Updating genome rankings..."
-          # Add ranking update logic here
+          python << 'PYEOF'
+          import sys
+          import json
+          sys.path.insert(0, '.')
+          
+          try:
+              from forward_testing.signal_quality_ml import SignalQualityFilter
+              
+              # Load consensus signals
+              with open('signal_aggregator/consensus_output.json') as f:
+                  signals = json.load(f)
+              
+              # Filter by quality
+              quality_filter = SignalQualityFilter()
+              accepted, rejected = quality_filter.predictor.filter_signals(signals)
+              
+              # Save filtered signals
+              with open('signal_aggregator/consensus_filtered.json', 'w') as f:
+                  json.dump(accepted, f, indent=2)
+              
+              print(f"Quality filter: {len(accepted)}/{len(signals)} signals accepted")
+              print(f"Rejected {len(rejected)} low-quality signals")
+              
+          except Exception as e:
+              print(f"Quality filtering skipped: {e}")
+          PYEOF
       
-      - name: Refresh dashboard
+      - name: Check ML model status
         run: |
-          echo "Refreshing dashboard data..."
-          # Add dashboard refresh logic here
+          python << 'PYEOF'
+          import os
+          import sys
+          sys.path.insert(0, '.')
+          
+          # Check if models need training
+          models_exist = (
+              os.path.exists('signal_aggregator/models/ml_consensus_latest.pkl') or
+              os.path.exists('forward_testing/models/tp_hit_model.pkl')
+          )
+          
+          if not models_exist:
+              print("⚠️ WARNING: ML models not trained yet")
+              print("Run 'ML Model Auto-Training' workflow to train models")
+          else:
+              print("✅ ML models available")
+          PYEOF
       
       - name: Commit updates
         run: |
           git config --local user.email "actions@github.com"
           git config --local user.name "GitHub Actions"
           git add signal_aggregator/consensus_output.json
-          git diff --quiet && git diff --staged --quiet || git commit -m "Hourly update: $(date)"
+          git add signal_aggregator/consensus_filtered.json 2>/dev/null || true
+          git diff --quiet && git diff --staged --quiet || git commit -m "Hourly update with ML enhancement: $(date +%H:%M)"
           git push || echo "No changes"
 
   # ========== EVERY 4 HOURS ==========
@@ -124,9 +194,85 @@ jobs:
       
       - name: Retrain ML models
         run: |
-          echo "Retraining ML models..."
-          # Check if enough new data
-          # Retrain models if conditions met
+          echo "Checking ML model retraining..."
+          python << 'PYEOF'
+          import sys
+          import os
+          import sqlite3
+          sys.path.insert(0, '.')
+          
+          # Check if we have enough data for training
+          if not os.path.exists('forward_tracking.db'):
+              print("No forward tracking database")
+              exit(0)
+          
+          conn = sqlite3.connect('forward_tracking.db')
+          cursor = conn.cursor()
+          
+          cursor.execute("""
+              SELECT COUNT(*) FROM signals 
+              WHERE status IN ('tp_hit', 'sl_hit', 'expired')
+          """)
+          total_resolved = cursor.fetchone()[0]
+          conn.close()
+          
+          print(f"Total resolved signals: {total_resolved}")
+          
+          if total_resolved < 50:
+              print(f"Insufficient data for training ({total_resolved}/50)")
+              exit(0)
+          
+          # Train consensus model
+          try:
+              from signal_aggregator.ml_consensus import MLConsensusEngine
+              engine = MLConsensusEngine()
+              if engine.train_model():
+                  print("✅ ML Consensus model trained")
+              else:
+                  print("⚠️ ML Consensus training failed or skipped")
+          except Exception as e:
+              print(f"Error training consensus: {e}")
+          
+          # Train quality model
+          try:
+              from forward_testing.signal_quality_ml import SignalQualityPredictor
+              predictor = SignalQualityPredictor()
+              if predictor.train_models():
+                  print("✅ Signal quality models trained")
+              else:
+                  print("⚠️ Quality model training failed or skipped")
+          except Exception as e:
+              print(f"Error training quality: {e}")
+          PYEOF
+      
+      - name: Generate ML performance metrics
+        run: |
+          python << 'PYEOF'
+          import os
+          import json
+          from datetime import datetime
+          
+          metrics = {
+              'generated_at': datetime.now().isoformat(),
+              'models': {}
+          }
+          
+          # Check consensus model
+          if os.path.exists('signal_aggregator/models/training_report.json'):
+              with open('signal_aggregator/models/training_report.json') as f:
+                  metrics['models']['consensus'] = json.load(f)
+          
+          # Check quality model
+          if os.path.exists('forward_testing/models/training_report.json'):
+              with open('forward_testing/models/training_report.json') as f:
+                  metrics['models']['quality'] = json.load(f)
+          
+          os.makedirs('reports/ml', exist_ok=True)
+          with open('reports/ml/metrics.json', 'w') as f:
+              json.dump(metrics, f, indent=2)
+          
+          print("ML metrics saved to reports/ml/metrics.json")
+          PYEOF
       
       - name: Evolve strategies
         run: |
