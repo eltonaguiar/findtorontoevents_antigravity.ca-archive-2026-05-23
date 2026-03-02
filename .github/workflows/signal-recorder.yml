@@ -31,11 +31,21 @@ jobs:
         if: contains(github.event.schedule, '3 4') || github.event_name == 'workflow_dispatch'
         run: python signal_recorder/combo_engine.py
 
+      - name: Export combos to Hub
+        if: contains(github.event.schedule, '3 4') || github.event_name == 'workflow_dispatch'
+        run: python signal_recorder/export_hub_combos.py
+
+      - name: Post combo findings to Discord
+        if: contains(github.event.schedule, '3 4') || github.event_name == 'workflow_dispatch'
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python -c "from cross_aggregation.discord_notify import send_combo_findings; send_combo_findings()"
+
       - name: Commit data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add signal_recorder/data/ || true
+          git add signal_recorder/data/ hub/data/ || true
           git diff --staged --quiet || git commit -m "Signal recorder update $(date -u '+%Y-%m-%d %H:%M UTC')"
           git pull --rebase origin main || true
           git push || true

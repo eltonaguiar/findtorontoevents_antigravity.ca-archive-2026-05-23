@@ -1423,5 +1423,79 @@ def main():
     )
 
 
+def send_combo_findings():
+    """Post winning signal combinations from the combo backtester to Discord."""
+    import sqlite3
+    combo_db = REPO_ROOT / "signal_recorder" / "data" / "signal_log.db"
+    if not combo_db.exists():
+        print("[Discord] No signal_log.db yet -- combo findings skipped")
+        return
+
+    try:
+        conn = sqlite3.connect(str(combo_db))
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute("""
+            SELECT combo_key, direction, total_trades, wins, win_rate,
+                   avg_pnl_pct, sharpe, p_value
+            FROM combo_results
+            WHERE p_value < 0.05 AND win_rate > 0.55 AND total_trades >= 5
+            ORDER BY p_value ASC LIMIT 10
+        """).fetchall()
+
+        # Also get signal recorder health stats
+        total_signals = conn.execute("SELECT COUNT(*) FROM signal_log").fetchone()[0]
+        total_outcomes = conn.execute("SELECT COUNT(*) FROM signal_outcomes").fetchone()[0]
+        unique_systems = conn.execute("SELECT COUNT(DISTINCT system_id) FROM signal_log").fetchone()[0]
+        conn.close()
+    except Exception as e:
+        print(f"[Discord] Combo DB error: {e}")
+        return
+
+    # Health embed
+    health_embed = {
+        "title": "Signal Recorder Health",
+        "color": COLOR_GREEN if total_signals > 0 else COLOR_YELLOW,
+        "fields": [
+            {"name": "Total Signals", "value": f"{total_signals:,}", "inline": True},
+            {"name": "Outcomes Tracked", "value": f"{total_outcomes:,}", "inline": True},
+            {"name": "Systems Active", "value": str(unique_systems), "inline": True},
+        ],
+        "footer": {"text": f"Updated {_est_timestamp()}"},
+        "timestamp": _est_iso(),
+    }
+
+    embeds = [health_embed]
+
+    if rows:
+        lines = []
+        for r in rows:
+            wr = r["win_rate"] * 100
+            emoji = "" if wr >= 65 else "" if wr >= 55 else ""
+            lines.append(
+                f"{emoji} **{r['combo_key']}** {r['direction']}: "
+                f"{wr:.0f}% WR ({r['wins']}/{r['total_trades']}), "
+                f"Sharpe={r['sharpe']:.1f}, p={r['p_value']:.3f}"
+            )
+        combo_embed = {
+            "title": "Winning Signal Combos (p<0.05)",
+            "description": "\n".join(lines),
+            "color": COLOR_PURPLE,
+            "footer": {"text": "Combo Backtester | findtorontoevents.ca"},
+            "timestamp": _est_iso(),
+        }
+        embeds.append(combo_embed)
+    else:
+        embeds.append({
+            "title": "Combo Backtester",
+            "description": "Accumulating data... First significant combos expected in ~7 days.",
+            "color": COLOR_YELLOW,
+            "timestamp": _est_iso(),
+        })
+
+    _post(embeds)
+    print(f"[Discord] Combo findings posted: {len(rows)} winners, {total_signals} total signals")
+
+
 if __name__ == "__main__":
     main()
+    send_combo_findings()
