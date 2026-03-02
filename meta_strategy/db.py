@@ -111,9 +111,44 @@ def _create_tables(conn: sqlite3.Connection) -> None:
         CREATE TABLE IF NOT EXISTS elimination_log (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             combo_id TEXT NOT NULL,
-            action TEXT NOT NULL,                       -- ELIMINATED, PROBATION, RESURRECTED, PROMOTED
+            action TEXT NOT NULL,                       -- ELIMINATED, PROBATION, RESURRECTED, PROMOTED, PHOENIX
             reason TEXT,
             metrics_at_action TEXT,                     -- JSON snapshot of metrics when action taken
+            failure_signature TEXT,                     -- JSON: classified failure type + conditions
+            timestamp TEXT NOT NULL,
+            FOREIGN KEY (combo_id) REFERENCES permutations(combo_id)
+        );
+
+        -- Walk-forward validation results
+        CREATE TABLE IF NOT EXISTS walkforward_results (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            combo_id TEXT NOT NULL,
+            fold_number INTEGER NOT NULL,
+            train_start TEXT NOT NULL,
+            train_end TEXT NOT NULL,
+            test_start TEXT NOT NULL,
+            test_end TEXT NOT NULL,
+            train_sharpe REAL DEFAULT 0.0,
+            test_sharpe REAL DEFAULT 0.0,
+            train_wr REAL DEFAULT 0.0,
+            test_wr REAL DEFAULT 0.0,
+            train_trades INTEGER DEFAULT 0,
+            test_trades INTEGER DEFAULT 0,
+            oos_degradation_pct REAL DEFAULT 0.0,       -- (train_sharpe - test_sharpe) / train_sharpe * 100
+            is_robust INTEGER DEFAULT 0,                 -- test_sharpe > 0 and degradation < 50%
+            timestamp TEXT NOT NULL,
+            FOREIGN KEY (combo_id) REFERENCES permutations(combo_id)
+        );
+
+        -- Adversarial compatibility matrix
+        CREATE TABLE IF NOT EXISTS adversarial_compat (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            combo_id TEXT NOT NULL,
+            system_a TEXT NOT NULL,
+            system_b TEXT NOT NULL,
+            correlation REAL DEFAULT 0.0,                -- return correlation
+            failure_overlap_pct REAL DEFAULT 0.0,        -- % of time both fail simultaneously
+            diversification_score REAL DEFAULT 0.0,      -- 1 - failure_overlap (higher = better)
             timestamp TEXT NOT NULL,
             FOREIGN KEY (combo_id) REFERENCES permutations(combo_id)
         );
@@ -128,6 +163,9 @@ def _create_tables(conn: sqlite3.Connection) -> None:
         CREATE INDEX IF NOT EXISTS idx_pres_winner ON permutation_results(is_winner);
         CREATE INDEX IF NOT EXISTS idx_live_combo ON live_performance(combo_id);
         CREATE INDEX IF NOT EXISTS idx_elog_combo ON elimination_log(combo_id);
+        CREATE INDEX IF NOT EXISTS idx_wf_combo ON walkforward_results(combo_id);
+        CREATE INDEX IF NOT EXISTS idx_wf_robust ON walkforward_results(is_robust);
+        CREATE INDEX IF NOT EXISTS idx_adv_combo ON adversarial_compat(combo_id);
     """)
     conn.commit()
 
@@ -243,6 +281,48 @@ def resurrect_combo(conn, combo_id: str, reason: str) -> None:
         INSERT INTO elimination_log (combo_id, action, reason, timestamp)
         VALUES (?, 'RESURRECTED', ?, ?)
     """, (combo_id, reason, now))
+    conn.commit()
+
+
+def save_walkforward_result(conn, combo_id: str, fold: int,
+                            train_start: str, train_end: str,
+                            test_start: str, test_end: str,
+                            train_metrics: dict, test_metrics: dict) -> None:
+    """Save a walk-forward validation fold result."""
+    now = datetime.now(timezone.utc).isoformat()
+    train_sharpe = train_metrics.get("sharpe", 0)
+    test_sharpe = test_metrics.get("sharpe", 0)
+    degradation = 0.0
+    if train_sharpe > 0:
+        degradation = (train_sharpe - test_sharpe) / train_sharpe * 100
+    is_robust = 1 if test_sharpe > 0 and degradation < 50 else 0
+
+    conn.execute("""
+        INSERT INTO walkforward_results
+            (combo_id, fold_number, train_start, train_end,
+             test_start, test_end, train_sharpe, test_sharpe,
+             train_wr, test_wr, train_trades, test_trades,
+             oos_degradation_pct, is_robust, timestamp)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (combo_id, fold, train_start, train_end, test_start, test_end,
+          train_sharpe, test_sharpe,
+          train_metrics.get("win_rate", 0), test_metrics.get("win_rate", 0),
+          train_metrics.get("total_trades", 0), test_metrics.get("total_trades", 0),
+          round(degradation, 2), is_robust, now))
+    conn.commit()
+
+
+def save_adversarial_compat(conn, combo_id: str, sys_a: str, sys_b: str,
+                            correlation: float, failure_overlap: float) -> None:
+    """Save adversarial compatibility between two systems in a combo."""
+    now = datetime.now(timezone.utc).isoformat()
+    conn.execute("""
+        INSERT OR REPLACE INTO adversarial_compat
+            (combo_id, system_a, system_b, correlation,
+             failure_overlap_pct, diversification_score, timestamp)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    """, (combo_id, sys_a, sys_b, round(correlation, 4),
+          round(failure_overlap, 4), round(1 - failure_overlap, 4), now))
     conn.commit()
 
 
