@@ -1,0 +1,99 @@
+name: Data Pipeline Reliability Test
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'  # Every 6 hours
+  workflow_dispatch:
+
+jobs:
+  test-data-sources:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+      
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+        
+    - name: Install dependencies
+      run: |
+        pip install pandas numpy requests yfinance ccxt
+        
+    - name: Test data fetcher
+      env:
+        ALPHA_VANTAGE_KEY: ${{ secrets.ALPHA_VANTAGE_KEY }}
+      run: |
+        python -c "
+        from data_fetcher_enhanced import EnhancedDataFetcher
+        import json
+        from datetime import datetime
+        
+        fetcher = EnhancedDataFetcher(
+            alpha_vantage_key='$ALPHA_VANTAGE_KEY',
+            max_retries=5,
+            base_delay=3.0
+        )
+        
+        results = {
+            'tested_at': datetime.now().isoformat(),
+            'sources': {}
+        }
+        
+        # Test crypto
+        for symbol in ['BTC/USDT', 'ETH/USDT']:
+            try:
+                df = fetcher.fetch_crypto(symbol)
+                results['sources'][symbol] = {
+                    'success': df is not None,
+                    'rows': len(df) if df is not None else 0,
+                    'latest': str(df.index[-1]) if df is not None else None
+                }
+            except Exception as e:
+                results['sources'][symbol] = {'success': False, 'error': str(e)}
+        
+        # Test forex
+        try:
+            df = fetcher.fetch_forex('EUR/USD')
+            results['sources']['EUR/USD'] = {
+                'success': df is not None,
+                'rows': len(df) if df is not None else 0,
+                'latest': str(df.index[-1]) if df is not None else None
+            }
+        except Exception as e:
+            results['sources']['EUR/USD'] = {'success': False, 'error': str(e)}
+        
+        # Save results
+        with open('data_source_health.json', 'w') as f:
+            json.dump(results, f, indent=2)
+        
+        # Print summary
+        print('=== DATA SOURCE HEALTH ===')
+        for symbol, result in results['sources'].items():
+            status = '✓' if result['success'] else '✗'
+            print(f\"{status} {symbol}: {result.get('rows', 0)} rows\")
+        print('===========================')
+        "
+        
+    - name: Commit health report
+      run: |
+        git config --local user.email "actions@github.com"
+        git config --local user.name "GitHub Actions"
+        git add data_source_health.json
+        git diff --quiet && git diff --staged --quiet || git commit -m "Update data source health report"
+        git push || echo "No changes to commit"
+        
+    - name: Alert on failures
+      if: failure()
+      uses: actions/github-script@v7
+      with:
+        script: |
+          github.rest.issues.create({
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            title: '🚨 Data Pipeline Failure Detected',
+            body: `Data pipeline test failed at ${new Date().toISOString()}. Check workflow logs.`,
+            labels: ['data-pipeline', 'alert']
+          })

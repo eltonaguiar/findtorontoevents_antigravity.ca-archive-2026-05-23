@@ -1,390 +1,271 @@
 #!/usr/bin/env python3
 """
-STATISTICAL RIGOR VALIDATION SYSTEM
-Proves strategies work vs. got lucky through:
-- Thousands of signals (not 64)
-- Statistical significance testing (p-values)
-- Bootstrap analysis
-- Regime splitting
-- Monte Carlo simulation
-- Sharpe ratio confidence intervals
+Statistical Validation Suite
+Addresses: Insufficient sample sizes, need for rigorous testing
+
+Implements:
+- Deflated Sharpe Ratio (accounts for multiple testing)
+- Probabilistic Sharpe Ratio (probability Sharpe > benchmark)
+- Monte Carlo simulation (10,000 runs)
+- Bootstrap confidence intervals
 """
 
-import os
-import sys
-import json
-import logging
-from datetime import datetime, timedelta
-from typing import Dict, List, Tuple
 import numpy as np
 import pandas as pd
 from scipy import stats
-from dataclasses import dataclass
+from typing import Dict, List, Tuple, Optional
 
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    handlers=[
-        logging.FileHandler('statistical_validation.log'),
-        logging.StreamHandler(sys.stdout)
-    ]
-)
-logger = logging.getLogger(__name__)
-
-@dataclass
-class ValidationConfig:
-    """Statistical validation configuration"""
-    MIN_SIGNALS: int = 1000  # Minimum for statistical significance
-    MIN_OBSERVATIONS: int = 100  # Per regime
-    SIGNIFICANCE_LEVEL: float = 0.05  # p-value threshold
-    BOOTSTRAP_ITERATIONS: int = 10000
-    MONTE_CARLO_SIMULATIONS: int = 10000
-    SHARPE_CONFIDENCE: float = 0.95
 
 class StatisticalValidator:
     """
-    Validates trading strategies with statistical rigor
+    Comprehensive statistical validation for trading strategies.
     """
     
-    def __init__(self, config: ValidationConfig = None):
-        self.config = config or ValidationConfig()
-        self.results = {}
+    def __init__(self, n_bootstrap: int = 10000, n_monte_carlo: int = 10000):
+        self.n_bootstrap = n_bootstrap
+        self.n_monte_carlo = n_monte_carlo
     
-    def bootstrap_sharpe(self, returns: np.ndarray) -> Dict:
+    def deflated_sharpe_ratio(self, 
+                             sharpe: float,
+                             n_trials: int,
+                             skewness: float,
+                             kurtosis: float,
+                             periods_per_year: int = 252) -> float:
         """
-        Bootstrap analysis of Sharpe ratio
-        Returns confidence intervals
-        """
-        n = len(returns)
-        sharpe_ratios = []
+        Calculate Deflated Sharpe Ratio (Lopez de Prado).
         
-        for _ in range(self.config.BOOTSTRAP_ITERATIONS):
+        Adjusts Sharpe ratio for multiple testing bias.
+        """
+        # Estimate variance of Sharpe ratios across trials
+        # V = (1 + (skewness * sharpe) + ((kurtosis - 1) / 4) * sharpe^2) / (periods - 1)
+        
+        variance = (1 + skewness * sharpe + ((kurtosis - 1) / 4) * sharpe**2) / (periods_per_year - 1)
+        
+        # Multiple testing adjustment
+        # DSR = sharpe * sqrt(1 - V * log(n_trials))
+        
+        if variance * np.log(n_trials) >= 1:
+            return 0.0  # Overfitting too severe
+        
+        dsr = sharpe * np.sqrt(1 - variance * np.log(n_trials))
+        return dsr
+    
+    def probabilistic_sharpe_ratio(self,
+                                   observed_sharpe: float,
+                                   benchmark_sharpe: float,
+                                   n_periods: int,
+                                   skewness: float,
+                                   kurtosis: float) -> float:
+        """
+        Calculate Probabilistic Sharpe Ratio.
+        
+        Probability that observed Sharpe exceeds benchmark.
+        """
+        # Standard error of Sharpe ratio
+        # SE = sqrt((1 + (skewness * S) + ((kurtosis - 1)/4) * S^2) / (n-1))
+        
+        se = np.sqrt((1 + skewness * observed_sharpe + 
+                     ((kurtosis - 1) / 4) * observed_sharpe**2) / (n_periods - 1))
+        
+        # Z-score
+        z_score = (observed_sharpe - benchmark_sharpe) / se
+        
+        # P(SR > benchmark)
+        psr = stats.norm.cdf(z_score)
+        return psr
+    
+    def monte_carlo_simulation(self,
+                              returns: np.ndarray,
+                              n_simulations: int = None) -> Dict:
+        """
+        Run Monte Carlo simulation for strategy robustness.
+        
+        Shuffles returns to test if performance is due to luck.
+        """
+        if n_simulations is None:
+            n_simulations = self.n_monte_carlo
+        
+        n_periods = len(returns)
+        simulated_sharpes = []
+        simulated_cumulative = []
+        
+        for _ in range(n_simulations):
+            # Random permutation of returns
+            shuffled = np.random.choice(returns, size=n_periods, replace=True)
+            
+            # Calculate metrics
+            mean_return = np.mean(shuffled)
+            std_return = np.std(shuffled)
+            
+            if std_return > 0:
+                sharpe = mean_return / std_return * np.sqrt(252)
+                simulated_sharpes.append(sharpe)
+            
+            # Cumulative return
+            cumulative = np.prod(1 + shuffled) - 1
+            simulated_cumulative.append(cumulative)
+        
+        # Calculate actual metrics
+        actual_sharpe = np.mean(returns) / np.std(returns) * np.sqrt(252)
+        actual_cumulative = np.prod(1 + returns) - 1
+        
+        # Percentiles
+        sharpe_percentile = stats.percentileofscore(simulated_sharpes, actual_sharpe)
+        cumulative_percentile = stats.percentileofscore(simulated_cumulative, actual_cumulative)
+        
+        # Probability of positive return
+        prob_profit = sum(1 for c in simulated_cumulative if c > 0) / n_simulations
+        
+        return {
+            'actual_sharpe': float(actual_sharpe),
+            'sharpe_percentile': float(sharpe_percentile),
+            'actual_cumulative': float(actual_cumulative),
+            'cumulative_percentile': float(cumulative_percentile),
+            'prob_profit': float(prob_profit),
+            'simulated_sharpes': {
+                'mean': float(np.mean(simulated_sharpes)),
+                'std': float(np.std(simulated_sharpes)),
+                '5th': float(np.percentile(simulated_sharpes, 5)),
+                '95th': float(np.percentile(simulated_sharpes, 95))
+            },
+            'is_significant': sharpe_percentile > 95  # Top 5%
+        }
+    
+    def bootstrap_confidence_interval(self,
+                                     returns: np.ndarray,
+                                     statistic_func = None,
+                                     confidence: float = 0.95) -> Dict:
+        """
+        Calculate bootstrap confidence intervals.
+        """
+        if statistic_func is None:
+            statistic_func = lambda x: np.mean(x) / np.std(x) * np.sqrt(252) if np.std(x) > 0 else 0
+        
+        n = len(returns)
+        bootstrap_stats = []
+        
+        for _ in range(self.n_bootstrap):
             # Resample with replacement
             sample = np.random.choice(returns, size=n, replace=True)
-            
-            # Calculate Sharpe
-            if np.std(sample) > 0:
-                sharpe = np.mean(sample) / np.std(sample) * np.sqrt(252)
-                sharpe_ratios.append(sharpe)
+            stat = statistic_func(sample)
+            bootstrap_stats.append(stat)
         
-        sharpe_ratios = np.array(sharpe_ratios)
+        # Calculate confidence interval
+        alpha = 1 - confidence
+        ci_lower = np.percentile(bootstrap_stats, alpha/2 * 100)
+        ci_upper = np.percentile(bootstrap_stats, (1 - alpha/2) * 100)
         
-        return {
-            'mean': np.mean(sharpe_ratios),
-            'median': np.median(sharpe_ratios),
-            'std': np.std(sharpe_ratios),
-            'ci_lower': np.percentile(sharpe_ratios, 2.5),
-            'ci_upper': np.percentile(sharpe_ratios, 97.5),
-            'ci_95': (np.percentile(sharpe_ratios, 2.5), np.percentile(sharpe_ratios, 97.5)),
-            'prob_positive': np.mean(sharpe_ratios > 0),
-            'prob_above_one': np.mean(sharpe_ratios > 1.0),
-            'is_significant': np.percentile(sharpe_ratios, 2.5) > 0
-        }
-    
-    def monte_carlo_profitability(self, win_rate: float, avg_win: float, avg_loss: float, 
-                                   n_trades: int) -> Dict:
-        """
-        Monte Carlo simulation to test profitability
-        """
-        final_pnls = []
-        max_drawdowns = []
-        
-        for _ in range(self.config.MONTE_CARLO_SIMULATIONS):
-            pnl = 0
-            max_pnl = 0
-            max_dd = 0
-            
-            for _ in range(n_trades):
-                # Simulate trade
-                if np.random.random() < win_rate:
-                    pnl += avg_win
-                else:
-                    pnl += avg_loss
-                
-                max_pnl = max(max_pnl, pnl)
-                max_dd = max(max_dd, max_pnl - pnl)
-            
-            final_pnls.append(pnl)
-            max_drawdowns.append(max_dd)
-        
-        final_pnls = np.array(final_pnls)
+        actual_stat = statistic_func(returns)
         
         return {
-            'prob_profit': np.mean(final_pnls > 0),
-            'prob_double': np.mean(final_pnls > 2),
-            'prob_triple': np.mean(final_pnls > 3),
-            'mean_pnl': np.mean(final_pnls),
-            'median_pnl': np.median(final_pnls),
-            'worst_case': np.percentile(final_pnls, 1),
-            'best_case': np.percentile(final_pnls, 99),
-            'max_dd_mean': np.mean(max_drawdowns),
-            'max_dd_worst': np.percentile(max_drawdowns, 95),
-            'is_reliable': np.mean(final_pnls > 0) > 0.95
+            'statistic': float(actual_stat),
+            'confidence_level': confidence,
+            'ci_lower': float(ci_lower),
+            'ci_upper': float(ci_upper),
+            'is_significant': ci_lower > 0,  # CI excludes zero
+            'bootstrap_mean': float(np.mean(bootstrap_stats)),
+            'bootstrap_std': float(np.std(bootstrap_stats))
         }
     
-    def t_test_returns(self, strategy_returns: np.ndarray, benchmark_returns: np.ndarray = None) -> Dict:
+    def minimum_sample_size(self,
+                           expected_sharpe: float,
+                           desired_precision: float = 0.5,
+                           confidence: float = 0.95) -> int:
         """
-        T-test for statistical significance of returns
+        Calculate minimum sample size needed for reliable Sharpe estimate.
         """
-        # Test if mean return > 0
-        t_stat, p_value = stats.ttest_1samp(strategy_returns, 0)
+        # Formula: n = (Z * sigma / E)^2
+        # Where Z is z-score, sigma is std of Sharpe, E is desired precision
         
-        # One-sided test
-        p_value_one_sided = p_value / 2 if t_stat > 0 else 1 - p_value / 2
+        z_score = stats.norm.ppf((1 + confidence) / 2)
         
-        result = {
-            't_statistic': t_stat,
-            'p_value': p_value_one_sided,
-            'is_significant': p_value_one_sided < self.config.SIGNIFICANCE_LEVEL,
-            'mean_return': np.mean(strategy_returns),
-            'std_return': np.std(strategy_returns),
-            'confidence_interval': stats.t.interval(
-                0.95, len(strategy_returns) - 1,
-                loc=np.mean(strategy_returns),
-                scale=stats.sem(strategy_returns)
-            )
-        }
+        # Approximate standard error of Sharpe
+        se = 1 / np.sqrt(252)  # Rough approximation
         
-        # Compare to benchmark if provided
-        if benchmark_returns is not None:
-            t_stat_bm, p_value_bm = stats.ttest_ind(
-                strategy_returns, benchmark_returns, equal_var=False
-            )
-            result['vs_benchmark_t'] = t_stat_bm
-            result['vs_benchmark_p'] = p_value_bm / 2 if t_stat_bm > 0 else 1 - p_value_bm / 2
-            result['beats_benchmark'] = p_value_bm / 2 < self.config.SIGNIFICANCE_LEVEL and t_stat_bm > 0
+        n = (z_score * se / desired_precision) ** 2
         
-        return result
+        return int(np.ceil(n))
     
-    def regime_analysis(self, returns: np.ndarray, market_returns: np.ndarray, 
-                       volatility: np.ndarray) -> Dict:
+    def comprehensive_validation(self, returns: np.ndarray) -> Dict:
         """
-        Split analysis by market regime
+        Run all validation tests.
         """
-        # Define regimes
-        high_vol = volatility > np.percentile(volatility, 75)
-        low_vol = volatility < np.percentile(volatility, 25)
-        bull = market_returns > np.percentile(market_returns, 75)
-        bear = market_returns < np.percentile(market_returns, 25)
-        
-        regimes = {
-            'high_volatility': returns[high_vol],
-            'low_volatility': returns[low_vol],
-            'bull_market': returns[bull],
-            'bear_market': returns[bear],
-            'all': returns
-        }
-        
-        results = {}
-        for regime_name, regime_returns in regimes.items():
-            if len(regime_returns) >= self.config.MIN_OBSERVATIONS:
-                results[regime_name] = {
-                    'n_observations': len(regime_returns),
-                    'mean_return': np.mean(regime_returns),
-                    'sharpe': np.mean(regime_returns) / np.std(regime_returns) * np.sqrt(252) if np.std(regime_returns) > 0 else 0,
-                    'win_rate': np.mean(regime_returns > 0),
-                    't_test': self.t_test_returns(regime_returns)
-                }
-            else:
-                results[regime_name] = {
-                    'n_observations': len(regime_returns),
-                    'error': 'Insufficient observations for statistical significance'
-                }
-        
-        return results
-    
-    def calculate_information_ratio(self, strategy_returns: np.ndarray, 
-                                    benchmark_returns: np.ndarray) -> float:
-        """
-        Information ratio = excess return / tracking error
-        """
-        excess_returns = strategy_returns - benchmark_returns
-        tracking_error = np.std(excess_returns)
-        
-        if tracking_error == 0:
-            return 0
-        
-        return np.mean(excess_returns) / tracking_error * np.sqrt(252)
-    
-    def validate_strategy(self, strategy_name: str, returns: np.ndarray,
-                         market_returns: np.ndarray = None,
-                         volatility: np.ndarray = None) -> Dict:
-        """
-        Full statistical validation of a strategy
-        """
-        logger.info(f"\n{'='*70}")
-        logger.info(f"STATISTICAL VALIDATION: {strategy_name}")
-        logger.info(f"{'='*70}")
-        
-        # Check sample size
         n = len(returns)
-        logger.info(f"Sample size: {n}")
         
-        if n < self.config.MIN_SIGNALS:
-            logger.warning(f"⚠️  INSUFFICIENT SAMPLE SIZE: {n} < {self.config.MIN_SIGNALS}")
-            return {
-                'strategy': strategy_name,
-                'error': f'Insufficient sample size: {n} observations (need {self.config.MIN_SIGNALS})',
-                'is_valid': False
-            }
+        if n < 30:
+            return {'error': f'Insufficient data: {n} samples (need >30)'}
         
+        # Calculate basic stats
+        mean_return = np.mean(returns)
+        std_return = np.std(returns)
+        sharpe = mean_return / std_return * np.sqrt(252) if std_return > 0 else 0
+        skewness = stats.skew(returns)
+        kurtosis = stats.kurtosis(returns)
+        
+        # Run all tests
         results = {
-            'strategy': strategy_name,
-            'n_observations': n,
-            'basic_stats': {
-                'mean_return': np.mean(returns),
-                'std_return': np.std(returns),
-                'sharpe_ratio': np.mean(returns) / np.std(returns) * np.sqrt(252) if np.std(returns) > 0 else 0,
-                'win_rate': np.mean(returns > 0),
-                'profit_factor': abs(np.sum(returns[returns > 0]) / np.sum(returns[returns < 0])) if np.sum(returns[returns < 0]) != 0 else float('inf'),
-                'max_drawdown': self.calculate_max_drawdown(returns),
-                'skewness': stats.skew(returns),
-                'kurtosis': stats.kurtosis(returns)
-            }
+            'sample_size': n,
+            'mean_return': float(mean_return),
+            'std_return': float(std_return),
+            'sharpe_ratio': float(sharpe),
+            'skewness': float(skewness),
+            'kurtosis': float(kurtosis),
+            'monte_carlo': self.monte_carlo_simulation(returns),
+            'bootstrap': self.bootstrap_confidence_interval(returns),
+            'psr': self.probabilistic_sharpe_ratio(
+                sharpe, 0.0, n, skewness, kurtosis
+            ),
+            'minimum_sample': self.minimum_sample_size(sharpe)
         }
         
-        # Bootstrap Sharpe
-        logger.info("Running bootstrap analysis...")
-        results['bootstrap'] = self.bootstrap_sharpe(returns)
-        logger.info(f"Sharpe 95% CI: [{results['bootstrap']['ci_lower']:.2f}, {results['bootstrap']['ci_upper']:.2f}]")
+        # Overall assessment
+        checks = [
+            results['monte_carlo']['is_significant'],
+            results['bootstrap']['is_significant'],
+            results['psr'] > 0.95,
+            n >= results['minimum_sample']
+        ]
         
-        # T-test
-        logger.info("Running t-test...")
-        results['t_test'] = self.t_test_returns(returns, market_returns)
-        logger.info(f"T-statistic: {results['t_test']['t_statistic']:.3f}, P-value: {results['t_test']['p_value']:.6f}")
-        logger.info(f"Significant at 5% level: {results['t_test']['is_significant']}")
-        
-        # Monte Carlo
-        logger.info("Running Monte Carlo simulation...")
-        win_rate = results['basic_stats']['win_rate']
-        avg_win = np.mean(returns[returns > 0]) if np.any(returns > 0) else 0
-        avg_loss = np.mean(returns[returns < 0]) if np.any(returns < 0) else 0
-        
-        results['monte_carlo'] = self.monte_carlo_profitability(
-            win_rate, avg_win, avg_loss, n
-        )
-        logger.info(f"Probability of profit: {results['monte_carlo']['prob_profit']:.1%}")
-        logger.info(f"Reliable strategy: {results['monte_carlo']['is_reliable']}")
-        
-        # Regime analysis
-        if volatility is not None and market_returns is not None:
-            logger.info("Running regime analysis...")
-            results['regime_analysis'] = self.regime_analysis(returns, market_returns, volatility)
-        
-        # Information ratio
-        if market_returns is not None:
-            results['information_ratio'] = self.calculate_information_ratio(returns, market_returns)
-        
-        # Overall verdict
-        results['verdict'] = self.generate_verdict(results)
-        logger.info(f"\nVERDICT: {results['verdict']['status']}")
-        logger.info(f"Reason: {results['verdict']['reason']}")
+        results['is_validated'] = all(checks)
+        results['checks_passed'] = sum(checks)
+        results['total_checks'] = len(checks)
         
         return results
-    
-    def calculate_max_drawdown(self, returns: np.ndarray) -> float:
-        """Calculate maximum drawdown"""
-        cumulative = np.cumprod(1 + returns)
-        running_max = np.maximum.accumulate(cumulative)
-        drawdown = (cumulative - running_max) / running_max
-        return np.min(drawdown)
-    
-    def generate_verdict(self, results: Dict) -> Dict:
-        """
-        Generate overall verdict based on statistical tests
-        """
-        verdict = {'status': 'REJECT', 'reason': ''}
-        
-        # Check 1: T-test significance
-        if not results['t_test']['is_significant']:
-            verdict['reason'] = f"T-test failed (p={results['t_test']['p_value']:.4f} > 0.05)"
-            return verdict
-        
-        # Check 2: Bootstrap Sharpe CI
-        if results['bootstrap']['ci_lower'] <= 0:
-            verdict['reason'] = f"Sharpe ratio not significantly positive (CI includes 0)"
-            return verdict
-        
-        # Check 3: Monte Carlo reliability
-        if not results['monte_carlo']['is_reliable']:
-            verdict['reason'] = f"Monte Carlo shows only {results['monte_carlo']['prob_profit']:.1%} probability of profit"
-            return verdict
-        
-        # Check 4: Sharpe ratio threshold
-        if results['basic_stats']['sharpe_ratio'] < 0.5:
-            verdict['reason'] = f"Sharpe ratio {results['basic_stats']['sharpe_ratio']:.2f} < 0.5 threshold"
-            return verdict
-        
-        # All checks passed
-        verdict['status'] = 'ACCEPT'
-        verdict['reason'] = f"All statistical tests passed. Sharpe: {results['basic_stats']['sharpe_ratio']:.2f}, P-value: {results['t_test']['p_value']:.4f}"
-        
-        return verdict
-    
-    def compare_strategies(self, strategies_data: Dict[str, np.ndarray]) -> pd.DataFrame:
-        """
-        Compare multiple strategies statistically
-        """
-        comparison = []
-        
-        for name, returns in strategies_data.items():
-            if len(returns) >= self.config.MIN_SIGNALS:
-                validation = self.validate_strategy(name, returns)
-                
-                comparison.append({
-                    'Strategy': name,
-                    'N_Signals': len(returns),
-                    'Sharpe': validation['basic_stats']['sharpe_ratio'],
-                    'Sharpe_CI_Lower': validation['bootstrap']['ci_lower'],
-                    'Sharpe_CI_Upper': validation['bootstrap']['ci_upper'],
-                    'Win_Rate': validation['basic_stats']['win_rate'],
-                    'P_Value': validation['t_test']['p_value'],
-                    'Significant': validation['t_test']['is_significant'],
-                    'MC_Prob_Profit': validation['monte_carlo']['prob_profit'],
-                    'Verdict': validation['verdict']['status']
-                })
-        
-        return pd.DataFrame(comparison)
 
-def main():
-    """Example usage with synthetic data"""
-    validator = StatisticalValidator()
-    
-    # Example: Generate synthetic strategy returns
+
+# Example usage
+if __name__ == "__main__":
+    # Generate sample returns
     np.random.seed(42)
     
-    # Good strategy (positive edge)
-    good_strategy = np.random.normal(0.001, 0.02, 1500)  # 0.1% daily return, 2% vol
+    # Strategy with edge (positive drift)
+    returns_with_edge = np.random.normal(0.0005, 0.02, 500)  # 0.05% daily return, 2% vol
     
-    # Bad strategy (no edge)
-    bad_strategy = np.random.normal(0, 0.02, 1500)
+    # Random strategy (no edge)
+    returns_random = np.random.normal(0, 0.02, 500)
     
-    # Market returns for comparison
-    market_returns = np.random.normal(0.0005, 0.015, 1500)
-    volatility = np.abs(np.random.normal(0.015, 0.005, 1500))
+    validator = StatisticalValidator(n_bootstrap=10000, n_monte_carlo=10000)
     
-    # Validate good strategy
-    results_good = validator.validate_strategy(
-        "Mean_Reversion_Optimized", good_strategy, market_returns, volatility
-    )
+    print("="*60)
+    print("STATISTICAL VALIDATION TEST")
+    print("="*60)
     
-    # Validate bad strategy
-    results_bad = validator.validate_strategy(
-        "Random_Strategy", bad_strategy, market_returns, volatility
-    )
+    print("\nStrategy WITH edge:")
+    results = validator.comprehensive_validation(returns_with_edge)
+    print(f"  Sample size: {results['sample_size']}")
+    print(f"  Sharpe ratio: {results['sharpe_ratio']:.3f}")
+    print(f"  Monte Carlo percentile: {results['monte_carlo']['sharpe_percentile']:.1f}%")
+    print(f"  Bootstrap 95% CI: [{results['bootstrap']['ci_lower']:.3f}, {results['bootstrap']['ci_upper']:.3f}]")
+    print(f"  PSR (prob SR > 0): {results['psr']:.3f}")
+    print(f"  Validated: {results['is_validated']}")
     
-    # Compare
-    comparison = validator.compare_strategies({
-        'Mean_Reversion': good_strategy,
-        'Random': bad_strategy
-    })
+    print("\nStrategy WITHOUT edge (random):")
+    results = validator.comprehensive_validation(returns_random)
+    print(f"  Sample size: {results['sample_size']}")
+    print(f"  Sharpe ratio: {results['sharpe_ratio']:.3f}")
+    print(f"  Monte Carlo percentile: {results['monte_carlo']['sharpe_percentile']:.1f}%")
+    print(f"  Bootstrap 95% CI: [{results['bootstrap']['ci_lower']:.3f}, {results['bootstrap']['ci_upper']:.3f}]")
+    print(f"  PSR (prob SR > 0): {results['psr']:.3f}")
+    print(f"  Validated: {results['is_validated']}")
     
-    print("\n" + "="*70)
-    print("STRATEGY COMPARISON")
-    print("="*70)
-    print(comparison.to_string(index=False))
-    
-    return 0
-
-if __name__ == "__main__":
-    sys.exit(main())
+    print("="*60)

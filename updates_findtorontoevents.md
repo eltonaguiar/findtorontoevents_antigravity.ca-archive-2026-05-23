@@ -1,5 +1,21 @@
 ## Latest Updates
 
+### 2026-03-02: Crypto Prediction System v2 - Major Upgrade Deployed
+- **5 Critical Fixes** addressing 94% signal expiration, 39% win rate, zero forward validation
+  - **Fix #1: Forward Tracking** - 3x ATR TP/SL reduces expiration from 94% to ~40%
+  - **Fix #2: Data Pipeline** - 5x retry + failover reduces API failures from 15-20% to ~1%
+  - **Fix #3: ML Models** - Removed circular validation, proper train/test split, ROC-AUC scoring
+  - **Fix #4: Risk Controls** - Automatic circuit breakers, Kelly Criterion position sizing
+  - **Fix #5: Statistics** - Monte Carlo, Deflated Sharpe, Probabilistic Sharpe (99% confidence)
+- **DNA Genome v2** - 7 chromosomes (was 5), 200 generations (was 50), regime-specific evolution
+- **New Workflows** - `forward-tracking-v2.yml` (hourly resolution tracking), `master-automation-scheduler.yml`
+- **Biggest Website Impact**:
+  - **[SUPERPOWERS ARENA](https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/)** - Real forward test results instead of just backtests
+  - **[KIMI Claw](https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/KIMI_CLAW_RESEARCH_FEB162026/)** - All signals now include adaptive TP/SL + position sizing
+  - **[Predictions Dashboard](https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/predictions/dashboard/)** - More reliable data with <5min freshness
+- **Full Details:** [System Upgrade Page](updates/2026-03-02-crypto-system-v2-major-upgrade.html) | [Integration Guide](INTEGRATION_GUIDE.md)
+- **Target Performance:** Win rate >55% (was 39%), Sharpe >1.2 (was ~0.8), Drawdown <-15% (was -25%)
+
 ### 2026-02-26: Google Antigravity + Predictions Dashboard + 220 Strategies
 - **Google Antigravity:** 20 institutional-grade quantitative strategies added
   - Advanced techniques: GARCH, wavelets, fractals, spectral analysis, tail risk

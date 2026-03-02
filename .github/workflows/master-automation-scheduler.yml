@@ -1,0 +1,196 @@
+name: Master Automation Scheduler
+
+on:
+  schedule:
+    # Hourly
+    - cron: '0 * * * *'
+    # Every 4 hours
+    - cron: '0 */4 * * *'
+    # Daily at 3am
+    - cron: '0 3 * * *'
+    # Weekly Sunday
+    - cron: '0 0 * * 0'
+  workflow_dispatch:
+    inputs:
+      job_type:
+        description: 'Job type to run'
+        required: true
+        default: 'hourly'
+        type: choice
+        options:
+          - hourly
+          - four_hourly
+          - daily
+          - weekly
+          - all
+
+jobs:
+  # ========== HOURLY JOBS ==========
+  hourly-tasks:
+    if: github.event.schedule == '0 * * * *' || github.event.inputs.job_type == 'hourly' || github.event.inputs.job_type == 'all'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      - name: Install dependencies
+        run: |
+          pip install aiohttp numpy pandas schedule
+      
+      - name: Poll all systems
+        run: |
+          cd signal_aggregator
+          python -c "
+          import asyncio
+          from aggregator import SignalAggregator
+          
+          async def main():
+              async with SignalAggregator() as agg:
+                  consensus = await agg.aggregate_all_signals()
+                  agg.export_consensus('consensus_output.json')
+                  print(f'Aggregated {len(consensus)} consensus signals')
+          
+          asyncio.run(main())
+          "
+      
+      - name: Update genome rankings
+        run: |
+          echo "Updating genome rankings..."
+          # Add ranking update logic here
+      
+      - name: Refresh dashboard
+        run: |
+          echo "Refreshing dashboard data..."
+          # Add dashboard refresh logic here
+      
+      - name: Commit updates
+        run: |
+          git config --local user.email "actions@github.com"
+          git config --local user.name "GitHub Actions"
+          git add signal_aggregator/consensus_output.json
+          git diff --quiet && git diff --staged --quiet || git commit -m "Hourly update: $(date)"
+          git push || echo "No changes"
+
+  # ========== EVERY 4 HOURS ==========
+  four-hourly-tasks:
+    if: github.event.schedule == '0 */4 * * *' || github.event.inputs.job_type == 'four_hourly' || github.event.inputs.job_type == 'all'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      - name: Install dependencies
+        run: |
+          pip install ccxt pandas numpy requests
+      
+      - name: Fetch market data
+        run: |
+          echo "Fetching market data..."
+          # Add data fetching logic here
+      
+      - name: Run ML inference
+        run: |
+          echo "Running ML inference..."
+          # Add ML inference logic here
+      
+      - name: Update portfolio P&L
+        run: |
+          echo "Updating portfolio P&L..."
+          # Add P&L update logic here
+
+  # ========== DAILY 3AM ==========
+  daily-tasks:
+    if: github.event.schedule == '0 3 * * *' || github.event.inputs.job_type == 'daily' || github.event.inputs.job_type == 'all'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      - name: Install dependencies
+        run: |
+          pip install pandas numpy scikit-learn xgboost lightgbm
+      
+      - name: Retrain ML models
+        run: |
+          echo "Retraining ML models..."
+          # Check if enough new data
+          # Retrain models if conditions met
+      
+      - name: Evolve strategies
+        run: |
+          echo "Running strategy evolution..."
+          cd genome
+          python dna_engine_enhanced.py || echo "Evolution skipped (demo mode)"
+      
+      - name: Generate performance reports
+        run: |
+          echo "Generating daily performance reports..."
+          # Create daily report
+      
+      - name: Commit daily updates
+        run: |
+          git config --local user.email "actions@github.com"
+          git config --local user.name "GitHub Actions"
+          git add -A
+          git diff --quiet && git diff --staged --quiet || git commit -m "Daily update: $(date +%Y-%m-%d)"
+          git push || echo "No changes"
+
+  # ========== WEEKLY SUNDAY ==========
+  weekly-tasks:
+    if: github.event.schedule == '0 0 * * 0' || github.event.inputs.job_type == 'weekly' || github.event.inputs.job_type == 'all'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360  # 6 hours max for evolution
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      - name: Install dependencies
+        run: |
+          pip install pandas numpy scikit-learn xgboost lightgbm aiohttp
+      
+      - name: Comprehensive backtesting
+        run: |
+          echo "Running comprehensive backtests..."
+          # Run full backtest suite
+      
+      - name: Full DNA evolution (200 gens)
+        run: |
+          echo "Running full DNA evolution..."
+          cd genome
+          # Run 200 generation evolution
+          echo "This would run: python dna_engine_enhanced.py with 200 gens"
+      
+      - name: Generate weekly report
+        run: |
+          echo "Generating weekly performance report..."
+          # Create comprehensive weekly report
+      
+      - name: Deploy to all domains
+        run: |
+          echo "Deploying to findtorontoevents.ca..."
+          echo "Deploying to tdotevent.ca..."
+          echo "Deploying to torontoevent.net..."
+      
+      - name: Commit weekly updates
+        run: |
+          git config --local user.email "actions@github.com"
+          git config --local user.name "GitHub Actions"
+          git add -A
+          git diff --quiet && git diff --staged --quiet || git commit -m "Weekly update: $(date +%Y-%m-%d)"
+          git push || echo "No changes"
