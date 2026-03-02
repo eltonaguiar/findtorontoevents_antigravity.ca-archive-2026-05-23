@@ -29,19 +29,18 @@ jobs:
       
       - name: Aggregate signals
         run: |
-          cd signal_aggregator
           python << 'PYEOF'
           import asyncio
           import sys
           import json
-          sys.path.insert(0, '.')
+          sys.path.insert(0, 'signal_aggregator')
           
-          from aggregator_fixed import FixedSignalAggregator
+          from signal_aggregator.aggregator_fixed import FixedSignalAggregator
           
           async def main():
               async with FixedSignalAggregator() as agg:
                   consensus = await agg.aggregate_all_signals()
-                  agg.export_consensus('data/consensus_output.json')
+                  agg.export_consensus('signal_aggregator/data/consensus_output.json')
                   print(f"Active systems: {agg.get_active_systems_count()}")
                   print(f"Consensus signals: {len(consensus)}")
           
