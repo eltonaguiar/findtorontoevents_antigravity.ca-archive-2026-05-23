@@ -102,29 +102,38 @@ class PicksRouter:
         direction = signal.get('direction', 'LONG')
         
         if PRICE_FETCHER_AVAILABLE:
-            # Different thresholds for LONG vs SHORT
-            # LONG: entry should be near or below current price (25% max deviation)
-            # SHORT: entry can be above current price (40% max deviation for surges)
-            if direction == 'LONG':
-                max_deviation = 25.0
-            else:  # SHORT
-                max_deviation = 40.0  # Higher threshold for short signals
+            current_price = get_current_price(symbol)
             
-            is_valid_price, current_price, deviation = validate_entry_price(
-                symbol, entry, max_deviation_pct=max_deviation
-            )
-            
-            # Additional check: For LONG, entry should not be ABOVE current price by much
-            if direction == 'LONG' and current_price and entry > current_price * 1.15:
-                logger.warning(
-                    f"LONG entry too high for {symbol}: "
-                    f"entry=${entry:.2f}, current=${current_price:.2f}"
-                )
-                return False
-            
-            if not is_valid_price and current_price:
-                # Price is wrong - signal is invalid
-                return False
+            if current_price and current_price > 0:
+                deviation_pct = abs(entry - current_price) / current_price * 100
+                
+                # For LONG signals: entry should be AT OR BELOW current price (or very close)
+                # Buying 21% above market is a guaranteed loss
+                if direction == 'LONG':
+                    if entry > current_price * 1.05:  # Entry > 5% above current = reject
+                        logger.warning(
+                            f"LONG entry TOO HIGH for {symbol}: "
+                            f"entry=${entry:.2f}, current=${current_price:.2f}, "
+                            f"entry is {deviation_pct:.1f}% ABOVE market!"
+                        )
+                        return False
+                    elif entry > current_price:
+                        logger.warning(
+                            f"LONG entry slightly above market for {symbol}: "
+                            f"entry=${entry:.2f}, current=${current_price:.2f}"
+                        )
+                        # Allow but warn (within 5%)
+                
+                # For SHORT signals: entry can be above current price (we're shorting high)
+                # But not more than 40% deviation
+                elif direction == 'SHORT':
+                    if deviation_pct > 40.0:
+                        logger.warning(
+                            f"SHORT entry too far from market for {symbol}: "
+                            f"entry=${entry:.2f}, current=${current_price:.2f}, "
+                            f"deviation={deviation_pct:.1f}%"
+                        )
+                        return False
         
         return True
     
