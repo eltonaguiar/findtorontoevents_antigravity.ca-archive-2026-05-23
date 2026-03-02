@@ -308,6 +308,12 @@ jobs:
           cp ml_battleground/system_b_regime/data/*.json _site/battleground/b/data/ 2>/dev/null || true
           cp ml_battleground/system_c_deeplearn/data/*.json _site/battleground/c/data/ 2>/dev/null || true
 
+          # Strategy DNA Genome dashboard
+          mkdir -p _site/genome/data _site/meta_strategy/data
+          cp genome/index.html _site/genome/index.html
+          cp meta_strategy/data/unified_strategy_catalog.json _site/genome/data/ 2>/dev/null || true
+          cp meta_strategy/data/unified_strategy_catalog.json _site/meta_strategy/data/ 2>/dev/null || true
+
           # Breakout Arena dashboards
           mkdir -p _site/arena/approach_a_sr_breakout/data _site/arena/approach_b_ml_breakout/data _site/arena/approach_c_spike_reverse/data
           cp breakout_arena/index.html _site/arena/index.html

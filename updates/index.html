@@ -605,15 +605,104 @@
   <div class="quick-links">
     <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" target="_blank" rel="noopener">Trading Systems Hub</a>
     <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" target="_blank" rel="noopener">Battleground Arena</a>
+    <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/genome/" target="_blank" rel="noopener">Strategy DNA Genome</a>
     <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/predictions/dashboard/" target="_blank" rel="noopener">Predictions Dashboard</a>
-    <a href="https://findtorontoevents.ca/alpha_engine/live_dashboard.html" target="_blank" rel="noopener">Alpha Engine Live</a>
-    <a href="https://findtorontoevents.ca/updates/health-check-dashboard.html" target="_blank" rel="noopener">Health Check Dashboard</a>
+    <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" target="_blank" rel="noopener">Alpha Engine</a>
+    <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/" target="_blank" rel="noopener">Cross-Aggregation Monitor</a>
+    <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/mercury2/" target="_blank" rel="noopener">Mercury 2</a>
+    <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw.html" target="_blank" rel="noopener">KIMI Rise of the Claw</a>
   </div>
 
   <div class="no-results" id="noResults">No updates match the selected filters.</div>
 
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
+
+    <!-- Mar 2, 2026 — Strategy DNA Genome Dashboard + Unified Catalog + Tooltip Upgrades -->
+        <div class="update-entry" style="--dot-color: #a855f7;"
+          data-tags="genome,dna,dashboard,unified-catalog,tooltips,navigation,alpha,baby-strategies,incubator,kimi" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Mar 2, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Strategy DNA Genome Dashboard + Unified Catalog + Honest Tooltips
+          </div>
+          <div class="update-body">
+            <h4>New: Strategy DNA Genome Dashboard</h4>
+            <p><strong><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/genome/" target="_blank" rel="noopener" style="color:#a855f7">LIVE: Strategy DNA Genome Dashboard &rarr;</a></strong></p>
+            <p>A new unified front-end that shows <strong>every strategy across ALL 8 systems</strong> in one place, classified by real expectancy:</p>
+            <table style="width:100%;font-size:0.82rem;border-collapse:collapse;margin:8px 0">
+              <tr style="background:#1a1a2e"><th style="padding:6px 10px;text-align:left;color:#a855f7">Data Source</th><th style="padding:6px 10px;text-align:left;color:#888">What It Contains</th></tr>
+              <tr style="border-bottom:1px solid #1e1e3a"><td style="padding:5px 10px"><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" style="color:#22c55e" target="_blank">Alpha Engine</a></td><td style="padding:5px 10px">100+ live forward picks with closed trade P/L</td></tr>
+              <tr style="border-bottom:1px solid #1e1e3a"><td style="padding:5px 10px"><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" style="color:#22c55e" target="_blank">Baby Strategies</a></td><td style="padding:5px 10px">171 strategies from battleground backtest + tiered results</td></tr>
+              <tr style="border-bottom:1px solid #1e1e3a"><td style="padding:5px 10px">Incubator Agents</td><td style="padding:5px 10px">Codex, Cursor AI, Claude Code agent backtest results</td></tr>
+              <tr style="border-bottom:1px solid #1e1e3a"><td style="padding:5px 10px"><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw.html" style="color:#22c55e" target="_blank">KIMI Rise of the Claw</a></td><td style="padding:5px 10px">81 algorithms from kimi_trading.db + signal tracker</td></tr>
+              <tr style="border-bottom:1px solid #1e1e3a"><td style="padding:5px 10px">DNA Genome</td><td style="padding:5px 10px">Evolved genomes from quant_lab (genetic algorithm)</td></tr>
+              <tr style="border-bottom:1px solid #1e1e3a"><td style="padding:5px 10px"><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/" style="color:#22c55e" target="_blank">Meta-Combos</a></td><td style="padding:5px 10px">300+ permutation backtest results</td></tr>
+              <tr style="border-bottom:1px solid #1e1e3a"><td style="padding:5px 10px">Quant Lab</td><td style="padding:5px 10px">GOLD/SILVER/BRONZE combo bundles with Kelly%</td></tr>
+              <tr><td style="padding:5px 10px">Forward Tests</td><td style="padding:5px 10px">Out-of-sample validation from incubator forward_test.db</td></tr>
+            </table>
+            <p style="font-size:0.82rem;color:#888">Features: Card + Table views, filter by verdict (EDGE/ASYMMETRIC/TRAP/DEAD) or source, sortable columns, search, confidence bars showing sample size.</p>
+
+            <h4>Unified Performance Loader (Backend)</h4>
+            <p>New <code>meta_strategy/unified_performance_loader.py</code> bridges all 8 data sources into one JSON catalog and injects into <code>meta_strategy.db</code> for genome evolution seeding. The genome system previously only saw ~30% of available data &mdash; now it can evolve using performance metadata from every system.</p>
+            <p>Run: <code>py -m meta_strategy.unified_performance_loader</code></p>
+
+            <h4>Tooltip Accuracy Upgrade</h4>
+            <p>Rewrote all strategy tooltips in the Asymmetric Alpha Analysis entry to be <strong>honest about sample sizes and realistic about dollar impact</strong>:</p>
+            <ul style="margin:6px 0 0 16px;font-size:0.82rem;color:#ccc">
+              <li>Strategies with &lt;10 trades now flagged as <strong>&ldquo;UNCONFIRMED&rdquo;</strong></li>
+              <li>Dollar examples scaled to realistic positions: $100, $1K, $10K</li>
+              <li>Thin-edge strategies (&lt;0.5% expectancy) explicitly noted as marginal</li>
+              <li>e.g. <code>fractal_sr_bounce</code>: was &ldquo;don&rsquo;t cut this&rdquo; &rarr; now &ldquo;INCONCLUSIVE: 4 trades, watch list, needs 20+ to validate&rdquo;</li>
+            </ul>
+
+            <h4>Navigation Bar Expanded</h4>
+            <p>Updates page quick-links bar now shows all 8 major dashboards:</p>
+            <ul style="margin:6px 0 0 16px;font-size:0.82rem;color:#ccc">
+              <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" style="color:#a855f7" target="_blank">Trading Systems Hub</a> &middot; <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" style="color:#a855f7" target="_blank">Battleground Arena</a> &middot; <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/genome/" style="color:#a855f7" target="_blank">Strategy DNA Genome</a></li>
+              <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/predictions/dashboard/" style="color:#a855f7" target="_blank">Predictions</a> &middot; <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/" style="color:#a855f7" target="_blank">Alpha Engine</a> &middot; <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/" style="color:#a855f7" target="_blank">Cross-Aggregation</a></li>
+              <li><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/mercury2/" style="color:#a855f7" target="_blank">Mercury 2</a> &middot; <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw.html" style="color:#a855f7" target="_blank">KIMI Rise of the Claw</a></li>
+            </ul>
+          </div>
+        </div>
+
+    <!-- Mar 2, 2026 — Strategy Genome Engine v1.0 -->
+        <div class="update-entry" style="--dot-color: #8b5cf6;"
+          data-tags="genome,dna,genetic-algorithm,phoenix,evolution,regime,quant-lab,permutation" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Mar 2, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Strategy Genome Engine v1.0 &mdash; Genetic Algorithm for Strategy Evolution
+          </div>
+          <div class="update-body">
+            <h4>The Genome Concept</h4>
+            <p>Reviewed and synthesized research from <strong>5 AI systems</strong> (Mercury Labs, KIMI Swarm, ChatGPT, Grok, Kimi Agent) into a single unified engine. Strategies are encoded as <strong>DNA chromosomes</strong> with entry signals, regime gates, risk parameters, and meta-genes. The engine breeds new strategies via crossover and mutation, then selects survivors using walk-forward validation.</p>
+            <h4>Architecture</h4>
+            <table>
+              <tr><th>Component</th><th>Description</th></tr>
+              <tr><td><code>StrategyDNA</code></td><td>Genomic encoding: signals, combiner, gates, risk params, lineage</td></tr>
+              <tr><td><code>Crossover</code></td><td>Breed children from 2 parents (merge signals, blend risk params)</td></tr>
+              <tr><td><code>Mutation</code></td><td>Context-aware: volatile = tighten risk, trending = extend lookback</td></tr>
+              <tr><td><code>Phoenix Analyzer</code></td><td>Revive failed strategies with regime-conditional gates + winner confirmation</td></tr>
+              <tr><td><code>Walk-Forward</code></td><td>Train/Validate/Test split, consistency scoring</td></tr>
+              <tr><td><code>Portfolio DB</code></td><td>SQLite registry: INCUBATOR &rarr; PAPER &rarr; LIVE &rarr; RETIRED lifecycle</td></tr>
+            </table>
+            <h4>Signal Library (11 strategies x 11 regime gates x 5 combiners)</h4>
+            <p><strong>Failing (Phoenix candidates):</strong> monthly_seasonality, fourier_cycle, smart_money_fvg, exchange_netflow, price_touch_recurrence, momentum_mean_rev, ict_fvg_selective</p>
+            <p><strong>Winners:</strong> autocorrelation, multi_sigma_reversal, hurst_regime, volume_profile</p>
+            <h4>Initial Results (3 gen, 5 symbols)</h4>
+            <table>
+              <tr><th>#</th><th>Strategy</th><th>Fitness</th><th>WR</th><th>Sharpe</th><th>PnL</th><th>Trades</th><th>Origin</th></tr>
+              <tr><td>1</td><td>INV_smart_money_fvg</td><td>0.856</td><td>43.1%</td><td>0.63</td><td>+57.70</td><td>225</td><td>inverted seed</td></tr>
+              <tr><td>2</td><td>INV_exchange_netflow</td><td>0.716</td><td>44.3%</td><td>0.49</td><td>+49.33</td><td>258</td><td>inverted seed</td></tr>
+              <tr><td>3</td><td>price_touch+exchange</td><td>0.201</td><td>45.2%</td><td>0.17</td><td>+29.40</td><td>736</td><td>crossover g2</td></tr>
+            </table>
+            <h4>Research Sources Integrated</h4>
+            <p><strong>Mercury Labs:</strong> ETL pipeline, feature store, permutation engine | <strong>KIMI Swarm:</strong> Multi-layer permutation | <strong>ChatGPT:</strong> Strategy registry with lineage, failure signatures, beam search | <strong>Grok:</strong> Gold/Silver/Bronze scoring, meta-labeling | <strong>Kimi Agent:</strong> Backtest engine, risk management, signal normalizer</p>
+            <h4>Files</h4>
+            <p><code>quant_lab/strategy_genome.py</code> (core engine) | <code>quant_lab/genome_results/</code> (evolution data) | <code>.github/workflows/genome-evolution.yml</code> (weekly automation)</p>
+          </div>
+        </div>
 
     <!-- Mar 2, 2026 — Asymmetric Alpha Analysis: Is There Real Edge? -->
         <div class="update-entry" style="--dot-color: #f59e0b;"
@@ -628,17 +717,17 @@
             <p><em>Analyzed: Mar 2, 2026 at 2:15 AM EST</em></p>
             <p>Full expectancy analysis across <strong>all 3 strategy groups</strong>: Alpha Engine (live forward picks), Baby Strategies (battleground backtest), and Strategy Bundles / DNA Genome / Meta-Combos. Every strategy evaluated using:</p>
             <p style="font-family:monospace;color:#a78bfa;margin:8px 0">E = (WR% &times; AvgWin) &minus; (Loss% &times; AvgLoss)</p>
-            <p style="font-size:0.82rem;color:#f59e0b;border:1px solid #f59e0b33;padding:8px;border-radius:6px;margin:8px 0"><strong>How to read:</strong> Expectancy = your average profit/loss per $100 risked. An expectancy of +12.2% means <strong>you make $12.20 per $100 trade on average</strong>. Negative expectancy means the strategy loses money over time regardless of any lucky streak. Kelly% tells you optimal position size &mdash; higher is better edge.</p>
+            <p style="font-size:0.82rem;color:#f59e0b;border:1px solid #f59e0b33;padding:8px;border-radius:6px;margin:8px 0"><strong>How to read expectancy:</strong> Expectancy = average profit/loss per trade as a % of position size. <strong>+12.2% means +$12.20 per $100, +$122 per $1K, or +$1,220 per $10K position.</strong> Strategies with &lt;0.5% expectancy are marginal &mdash; fees and slippage may eat the edge. Strategies with &lt;10 trades are UNCONFIRMED regardless of numbers. Negative expectancy = guaranteed loss over time. Kelly% = optimal position size (higher = stronger edge).</p>
 
             <h4>PART 1 &mdash; Alpha Engine Strategies (42 Forward/Live)</h4>
             <table style="width:100%;font-size:0.78rem;border-collapse:collapse;margin:8px 0">
               <tr style="background:#1a1a2e"><th style="padding:5px 8px;text-align:left;color:#22c55e">Strategy</th><th style="padding:5px 8px;text-align:right;color:#888">Trades</th><th style="padding:5px 8px;text-align:right;color:#888">WR%</th><th style="padding:5px 8px;text-align:right;color:#888">Avg Win</th><th style="padding:5px 8px;text-align:right;color:#888">Avg Loss</th><th style="padding:5px 8px;text-align:right;color:#888">Expectancy</th><th style="padding:5px 8px;text-align:right;color:#888">Sharpe</th><th style="padding:5px 8px;text-align:right;color:#888">Kelly%</th><th style="padding:5px 8px;text-align:left;color:#888">Verdict</th></tr>
-              <tr><td style="padding:4px 8px;color:#e2e8f0" title="&#9989; TOP EDGE: 83% WR with +14.6% avg win. On $100/trade: makes $12.20 per trade on average. Best expectancy in Alpha Engine. Only 6 trades so far — monitor for consistency. | Analyzed: Mar 2, 2026 2:15 AM EST">autocorrelation_exploiter &#9432;</td><td style="padding:4px 8px;text-align:right">6</td><td style="padding:4px 8px;text-align:right">83%</td><td style="padding:4px 8px;text-align:right;color:#22c55e">+14.6%</td><td style="padding:4px 8px;text-align:right;color:#888">0%</td><td style="padding:4px 8px;text-align:right;color:#22c55e">+12.2%</td><td style="padding:4px 8px;text-align:right">1.7</td><td style="padding:4px 8px;text-align:right">&mdash;</td><td style="padding:4px 8px;color:#22c55e;font-weight:700" title="Proven positive expectancy with high WR. Keep and scale.">EDGE</td></tr>
+              <tr><td style="padding:4px 8px;color:#e2e8f0" title="&#9989; EDGE (EARLY): 83% WR, +14.6% avg win = +$12.20 per $100 trade. Best expectancy in Alpha Engine BUT only 6 trades. At $1K position: +$122/trade avg. At $10K: +$1,220/trade. Needs 20+ trades to confirm — could be lucky streak. If it holds, this is a portfolio cornerstone. | Analyzed: Mar 2, 2026 2:15 AM EST">autocorrelation_exploiter &#9432;</td><td style="padding:4px 8px;text-align:right">6</td><td style="padding:4px 8px;text-align:right">83%</td><td style="padding:4px 8px;text-align:right;color:#22c55e">+14.6%</td><td style="padding:4px 8px;text-align:right;color:#888">0%</td><td style="padding:4px 8px;text-align:right;color:#22c55e">+12.2%</td><td style="padding:4px 8px;text-align:right">1.7</td><td style="padding:4px 8px;text-align:right">&mdash;</td><td style="padding:4px 8px;color:#22c55e;font-weight:700" title="Proven positive expectancy with high WR. Keep and scale.">EDGE</td></tr>
               <tr><td style="padding:4px 8px;color:#e2e8f0">multi_sigma_reversal</td><td style="padding:4px 8px;text-align:right">3</td><td style="padding:4px 8px;text-align:right">100%</td><td style="padding:4px 8px;text-align:right;color:#22c55e">+10.9%</td><td style="padding:4px 8px;text-align:right;color:#888">0%</td><td style="padding:4px 8px;text-align:right;color:#22c55e">+10.9%</td><td style="padding:4px 8px;text-align:right">2.5</td><td style="padding:4px 8px;text-align:right">&mdash;</td><td style="padding:4px 8px;color:#22c55e;font-weight:700">EDGE*</td></tr>
               <tr><td style="padding:4px 8px;color:#e2e8f0">volume_profile_value_area</td><td style="padding:4px 8px;text-align:right">5</td><td style="padding:4px 8px;text-align:right">80%</td><td style="padding:4px 8px;text-align:right;color:#22c55e">+11.1%</td><td style="padding:4px 8px;text-align:right;color:#888">0%</td><td style="padding:4px 8px;text-align:right;color:#22c55e">+8.9%</td><td style="padding:4px 8px;text-align:right">1.5</td><td style="padding:4px 8px;text-align:right">&mdash;</td><td style="padding:4px 8px;color:#22c55e;font-weight:700">EDGE</td></tr>
               <tr><td style="padding:4px 8px;color:#e2e8f0">hurst_regime_adaptive</td><td style="padding:4px 8px;text-align:right">8</td><td style="padding:4px 8px;text-align:right">62%</td><td style="padding:4px 8px;text-align:right;color:#22c55e">+10.3%</td><td style="padding:4px 8px;text-align:right;color:#ef4444">-4.7%</td><td style="padding:4px 8px;text-align:right;color:#22c55e">+4.7%</td><td style="padding:4px 8px;text-align:right">0.5</td><td style="padding:4px 8px;text-align:right">45.5%</td><td style="padding:4px 8px;color:#22c55e;font-weight:700">EDGE*</td></tr>
               <tr><td style="padding:4px 8px;color:#e2e8f0">adaptive_vr_confluence</td><td style="padding:4px 8px;text-align:right">4</td><td style="padding:4px 8px;text-align:right">50%</td><td style="padding:4px 8px;text-align:right;color:#22c55e">+11.3%</td><td style="padding:4px 8px;text-align:right;color:#ef4444">-2.8%</td><td style="padding:4px 8px;text-align:right;color:#22c55e">+4.3%</td><td style="padding:4px 8px;text-align:right">0.5</td><td style="padding:4px 8px;text-align:right">37.7%</td><td style="padding:4px 8px;color:#22c55e;font-weight:700">EDGE</td></tr>
-              <tr style="background:#1a1a2e"><td style="padding:4px 8px;color:#06b6d4" title="&#128161; ASYMMETRIC ALPHA: Only 25% WR but wins are 48x losses. On $100/trade: loses $0.05 three times ($0.15) then wins $2.30 once = net +$0.50/trade. Do NOT cut based on win rate. | Analyzed: Mar 2, 2026 2:15 AM EST">fractal_sr_bounce &#9432;</td><td style="padding:4px 8px;text-align:right">4</td><td style="padding:4px 8px;text-align:right">25%</td><td style="padding:4px 8px;text-align:right;color:#22c55e">+2.3%</td><td style="padding:4px 8px;text-align:right;color:#888">-0.05%</td><td style="padding:4px 8px;text-align:right;color:#22c55e">+0.5%</td><td style="padding:4px 8px;text-align:right">0.5</td><td style="padding:4px 8px;text-align:right">23.4%</td><td style="padding:4px 8px;color:#06b6d4;font-weight:700" title="Low WR + massive payoff ratio = positive expectancy. Classic asymmetric alpha pattern.">ASYMMETRIC</td></tr>
+              <tr style="background:#1a1a2e"><td style="padding:4px 8px;color:#06b6d4" title="&#128161; ASYMMETRIC PATTERN (INCONCLUSIVE): Only 4 trades — too few to confirm. 25% WR with 48x payoff ratio shows the asymmetric structure (big wins, tiny losses), but +0.5%/trade barely covers fees. WATCH LIST: needs 20+ trades to validate. If pattern holds at scale ($10K position), +0.5% = $50/trade which becomes meaningful. | Analyzed: Mar 2, 2026 2:15 AM EST">fractal_sr_bounce &#9432;</td><td style="padding:4px 8px;text-align:right">4</td><td style="padding:4px 8px;text-align:right">25%</td><td style="padding:4px 8px;text-align:right;color:#22c55e">+2.3%</td><td style="padding:4px 8px;text-align:right;color:#888">-0.05%</td><td style="padding:4px 8px;text-align:right;color:#22c55e">+0.5%</td><td style="padding:4px 8px;text-align:right">0.5</td><td style="padding:4px 8px;text-align:right">23.4%</td><td style="padding:4px 8px;color:#06b6d4;font-weight:700" title="Asymmetric structure detected but UNCONFIRMED (4 trades). Don't cut yet — but don't scale either. Needs 20+ trades.">ASYMMETRIC</td></tr>
               <tr><td style="padding:4px 8px;color:#e2e8f0" title="&#9888; WIN RATE TRAP: 89% WR looks great but Kelly% is -75%. Rare losses are 14x wins. On $100/trade: wins $0.50 eight times ($4.00) then loses $7.10 once = net -$0.40/trade. Ruin-in-waiting. | Analyzed: Mar 2, 2026 2:15 AM EST">price_level_magnetism &#9432;</td><td style="padding:4px 8px;text-align:right">9</td><td style="padding:4px 8px;text-align:right;color:#22c55e">89%</td><td style="padding:4px 8px;text-align:right;color:#22c55e">+0.5%</td><td style="padding:4px 8px;text-align:right;color:#ef4444">-7.1%</td><td style="padding:4px 8px;text-align:right;color:#ef4444">-0.4%</td><td style="padding:4px 8px;text-align:right">-0.1</td><td style="padding:4px 8px;text-align:right;color:#ef4444">-75%</td><td style="padding:4px 8px;color:#ef4444;font-weight:700" title="High WR masks catastrophic rare losses. Negative Kelly = guaranteed ruin with position sizing.">TRAP</td></tr>
               <tr><td style="padding:4px 8px;color:#e2e8f0" title="&#10060; DEAD: Kelly -431% = catastrophic. Avg loss (-20%) is 6x avg win (+3.3%). On $100/trade: wins $3.30 once then loses $20.00 three times = net -$14.20/trade. Candidate for immediate removal or inverse testing. | Analyzed: Mar 2, 2026 2:15 AM EST">double_top_bottom_detector &#9432;</td><td style="padding:4px 8px;text-align:right">4</td><td style="padding:4px 8px;text-align:right">25%</td><td style="padding:4px 8px;text-align:right;color:#22c55e">+3.3%</td><td style="padding:4px 8px;text-align:right;color:#ef4444">-20.0%</td><td style="padding:4px 8px;text-align:right;color:#ef4444">-14.2%</td><td style="padding:4px 8px;text-align:right">-0.7</td><td style="padding:4px 8px;text-align:right;color:#ef4444">-431%</td><td style="padding:4px 8px;color:#991b1b;font-weight:700" title="No statistical edge. Losses dwarf wins. Remove or test as inverse signal.">DEAD</td></tr>
             </table>

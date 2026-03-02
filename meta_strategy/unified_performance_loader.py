@@ -276,28 +276,83 @@ def load_kimi_performance() -> list[dict]:
     conn = _safe_db_connect(KIMI_DB)
     if conn:
         try:
-            # Try common table names for algorithm performance
-            for table in ["algorithm_performance", "algorithms", "signals"]:
+            # First try to get table names
+            tables = [r[0] for r in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
+
+            # Look for aggregated performance tables first
+            for table in ["algorithm_performance", "algorithms"]:
+                if table not in tables:
+                    continue
                 try:
-                    rows = conn.execute(f"SELECT * FROM {table} LIMIT 1").fetchone()
-                    if rows:
-                        all_rows = conn.execute(f"SELECT * FROM {table}").fetchall()
-                        for r in all_rows:
-                            rd = dict(r)
-                            strategies.append({
-                                "name": rd.get("algorithm", rd.get("name", rd.get("strategy", "kimi_unknown"))),
-                                "source": "kimi_rotc",
-                                "source_type": "live_scanner",
-                                "trades": rd.get("total_trades", rd.get("trades", 0)),
-                                "wins": rd.get("wins", 0),
-                                "losses": rd.get("losses", 0),
-                                "win_rate": rd.get("win_rate", 0),
-                                "sharpe": rd.get("sharpe", 0),
-                                "p_value": 1.0,
-                            })
-                        break
+                    all_rows = conn.execute(f"SELECT * FROM {table}").fetchall()
+                    for r in all_rows:
+                        rd = dict(r)
+                        strategies.append({
+                            "name": rd.get("algorithm", rd.get("name", rd.get("strategy", "kimi_unknown"))),
+                            "source": "kimi_rotc",
+                            "source_type": "live_scanner",
+                            "trades": rd.get("total_trades", rd.get("trades", 0)),
+                            "wins": rd.get("wins", 0),
+                            "losses": rd.get("losses", 0),
+                            "win_rate": rd.get("win_rate", 0),
+                            "sharpe": rd.get("sharpe", 0),
+                            "p_value": 1.0,
+                        })
+                    break
                 except Exception:
                     continue
+            else:
+                # No aggregated table — try to aggregate from signals table
+                for table in tables:
+                    if "signal" not in table.lower():
+                        continue
+                    # Get column names to find the strategy/algorithm column
+                    try:
+                        cols = [desc[1] for desc in conn.execute(f"PRAGMA table_info({table})").fetchall()]
+                        strat_col = None
+                        for candidate in ["algorithm", "strategy", "algo_name", "signal_type"]:
+                            if candidate in cols:
+                                strat_col = candidate
+                                break
+                        if not strat_col:
+                            continue
+
+                        pnl_col = "pnl_pct" if "pnl_pct" in cols else None
+                        outcome_col = "outcome" if "outcome" in cols else None
+
+                        if pnl_col:
+                            win_expr = f"SUM(CASE WHEN {pnl_col} > 0 THEN 1 ELSE 0 END)"
+                        elif outcome_col:
+                            win_expr = f"SUM(CASE WHEN {outcome_col}='WIN' OR {outcome_col}='TP_HIT' THEN 1 ELSE 0 END)"
+                        else:
+                            continue
+
+                        rows = conn.execute(f"""
+                            SELECT {strat_col} as strategy, COUNT(*) as trades, {win_expr} as wins
+                            FROM {table}
+                            WHERE {strat_col} IS NOT NULL
+                            GROUP BY {strat_col}
+                            HAVING trades >= 3
+                        """).fetchall()
+                        for r in rows:
+                            rd = dict(r)
+                            t = rd.get("trades", 0) or 0
+                            w = rd.get("wins", 0) or 0
+                            strategies.append({
+                                "name": rd.get("strategy", "kimi_algo"),
+                                "source": "kimi_rotc",
+                                "source_type": "live_aggregated",
+                                "trades": t,
+                                "wins": w,
+                                "losses": t - w,
+                                "win_rate": w / max(t, 1),
+                                "p_value": 1.0,
+                            })
+                        if strategies:
+                            break
+                    except Exception:
+                        continue
         finally:
             conn.close()
 
@@ -566,12 +621,18 @@ def build_unified_catalog() -> dict:
     all_strategies.extend(perms)
     print(f"  -> {len(perms)} strategies")
 
+    # Normalize win_rate to 0-1 range (some sources use 0-100)
+    for s in all_strategies:
+        wr = s.get("win_rate", 0) or 0
+        if wr > 1.0:
+            s["win_rate"] = wr / 100.0
+
     # Deduplicate by name+source (keep richest entry)
     seen = {}
     for s in all_strategies:
         key = f"{s['name']}|{s['source']}"
         existing = seen.get(key)
-        if existing is None or s.get("trades", 0) > existing.get("trades", 0):
+        if existing is None or (s.get("trades", 0) or 0) > (existing.get("trades", 0) or 0):
             seen[key] = s
 
     deduped = list(seen.values())
@@ -587,7 +648,7 @@ def build_unified_catalog() -> dict:
         by_source[src] = by_source.get(src, 0) + 1
 
     total_trades = sum(s.get("trades", 0) for s in deduped)
-    win_rates = [s.get("win_rate", 0) for s in deduped if s.get("trades", 0) > 0]
+    win_rates = [s.get("win_rate", 0) or 0 for s in deduped if s.get("trades", 0) and s.get("trades", 0) > 0]
 
     verdicts = {}
     for s in deduped:
@@ -619,10 +680,10 @@ def _classify_strategy(s: dict) -> str:
     if trades < 3:
         return "INSUFFICIENT"
 
-    wr = s.get("win_rate", 0)
-    sharpe = s.get("sharpe", 0)
-    avg_pnl = s.get("avg_pnl_pct", 0)
-    pf = s.get("profit_factor", 0)
+    wr = s.get("win_rate", 0) or 0
+    sharpe = s.get("sharpe", 0) or 0
+    avg_pnl = s.get("avg_pnl_pct", 0) or 0
+    pf = s.get("profit_factor", 0) or 0
 
     # Compute expectancy if we have enough data
     wins = s.get("wins", 0)
@@ -672,7 +733,8 @@ def inject_into_genome_db(catalog: dict, dry_run: bool = False) -> int:
             continue
 
         if dry_run:
-            print(f"  [DRY] Would inject: {combo_id} ({trades} trades, WR={s.get('win_rate', 0):.1%})")
+            wr_val = s.get('win_rate', 0) or 0
+            print(f"  [DRY] Would inject: {combo_id} ({trades} trades, WR={wr_val:.1%})")
             injected += 1
             continue
 
