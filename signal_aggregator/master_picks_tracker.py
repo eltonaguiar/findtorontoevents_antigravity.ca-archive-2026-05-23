@@ -3,6 +3,7 @@ Master-Picks Performance Tracker
 
 Tracks all signals sent to #master-picks Discord channel
 Monitors performance and calculates health-score
+Shows active picks with unrealized P/L and closed picks with realized P/L
 """
 
 import json
@@ -15,7 +16,116 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+# EST timezone handling
+try:
+    from zoneinfo import ZoneInfo
+    HAS_ZONEINFO = True
+except ImportError:
+    HAS_ZONEINFO = False
+    logger.warning("zoneinfo not available, using manual EST offset")
+
 DATA_DIR = Path("signal_aggregator/data")
+TRACKER_FILE = DATA_DIR / "master_picks_tracker.json"
+HISTORY_FILE = DATA_DIR / "master_picks_history.json"
+
+
+def to_est(timestamp_str: str) -> str:
+    """Convert ISO timestamp to EST/EDT formatted string"""
+    if not timestamp_str:
+        return "N/A"
+    
+    try:
+        # Parse the timestamp
+        ts = timestamp_str.replace('Z', '+00:00')
+        dt = datetime.fromisoformat(ts)
+        
+        # Ensure it's UTC aware
+        if dt.tzinfo is None:
+            import datetime as dt_module
+            dt = dt.replace(tzinfo=dt_module.timezone.utc)
+        
+        # Convert to EST/EDT (UTC-5 or UTC-4)
+        if HAS_ZONEINFO:
+            est_tz = ZoneInfo("America/New_York")
+            dt_est = dt.astimezone(est_tz)
+        else:
+            # Manual offset (EST = UTC-5 standard time)
+            # Note: This doesn't account for DST, but is close enough
+            dt_est = dt - timedelta(hours=5)
+        
+        return dt_est.strftime("%m/%d %H:%M EST")
+    except Exception as e:
+        logger.error(f"Error converting timestamp: {e}")
+        return timestamp_str[:16] if len(timestamp_str) > 16 else timestamp_str
+
+
+def get_current_price(symbol: str) -> Optional[float]:
+    """Get current market price for a symbol"""
+    # Try to get from crypto_data.db first
+    try:
+        import sqlite3
+        db_path = Path("crypto_data.db")
+        if db_path.exists():
+            conn = sqlite3.connect(str(db_path))
+            cursor = conn.cursor()
+            
+            # Try different table names
+            for table in ['crypto_prices', 'prices', 'market_data']:
+                try:
+                    cursor.execute(
+                        f"SELECT price FROM {table} WHERE symbol = ? ORDER BY timestamp DESC LIMIT 1",
+                        (symbol,)
+                    )
+                    result = cursor.fetchone()
+                    if result and result[0]:
+                        conn.close()
+                        return float(result[0])
+                except:
+                    continue
+            conn.close()
+    except Exception as e:
+        logger.debug(f"DB price lookup failed for {symbol}: {e}")
+    
+    # Try to get from consensus output
+    try:
+        consensus_file = DATA_DIR / "consensus_output.json"
+        if consensus_file.exists():
+            with open(consensus_file, 'r') as f:
+                data = json.load(f)
+                signals = data.get('signals', {})
+                if symbol in signals:
+                    sig_data = signals[symbol]
+                    # Look for current price in signals
+                    for sig in sig_data.get('signals', []):
+                        if 'current_price' in sig:
+                            return float(sig['current_price'])
+                        if 'entry_price' in sig:
+                            return float(sig['entry_price'])
+    except Exception as e:
+        logger.debug(f"Consensus price lookup failed for {symbol}: {e}")
+    
+    return None
+
+
+def calculate_unrealized_pnl(pick: Dict, current_price: float) -> float:
+    """Calculate unrealized P/L percentage"""
+    entry = pick.get('entry_price', 0)
+    if not entry or not current_price:
+        return 0.0
+    
+    direction = pick.get('direction', 'LONG')
+    if direction == 'LONG':
+        return ((current_price - entry) / entry) * 100
+    else:
+        return ((entry - current_price) / entry) * 100
+
+
+def format_pnl(pnl: float) -> str:
+    """Format P/L with sign and color indicator"""
+    if pnl is None:
+        return "N/A"
+    sign = "+" if pnl >= 0 else ""
+    return f"{sign}{pnl:.2f}%"
 TRACKER_FILE = DATA_DIR / "master_picks_tracker.json"
 HISTORY_FILE = DATA_DIR / "master_picks_history.json"
 
@@ -301,8 +411,75 @@ class MasterPicksTracker:
             }
         }
     
+    def get_active_picks_with_pnl(self) -> List[Dict]:
+        """Get active picks with current unrealized P/L"""
+        active = []
+        for pick in self.tracker_data["active_picks"]:
+            current_price = get_current_price(pick["symbol"])
+            unrealized_pnl = None
+            if current_price:
+                unrealized_pnl = calculate_unrealized_pnl(pick, current_price)
+            
+            active.append({
+                **pick,
+                "current_price": current_price,
+                "unrealized_pnl": unrealized_pnl,
+                "entry_time_est": to_est(pick["timestamp"])
+            })
+        
+        # Sort by unrealized P/L (best performers first)
+        active.sort(key=lambda x: x.get("unrealized_pnl") or -999, reverse=True)
+        return active
+    
+    def get_closed_picks_summary(self, days: int = 30) -> Dict:
+        """Get summary of closed picks performance"""
+        recent_closed = self.get_recent_history(days)
+        
+        if not recent_closed:
+            return {
+                "total_closed": 0,
+                "winners": 0,
+                "losers": 0,
+                "win_rate": 0,
+                "avg_realized_pnl": 0,
+                "total_realized_pnl": 0,
+                "profit_factor": 0,
+                "best_trade": None,
+                "worst_trade": None
+            }
+        
+        winners = [p for p in recent_closed if p.get("pnl_percent", 0) > 0]
+        losers = [p for p in recent_closed if p.get("pnl_percent", 0) <= 0]
+        
+        total_pnl = sum(p.get("pnl_percent", 0) for p in recent_closed)
+        gross_profit = sum(p.get("pnl_percent", 0) for p in winners)
+        gross_loss = abs(sum(p.get("pnl_percent", 0) for p in losers))
+        
+        best = max(recent_closed, key=lambda x: x.get("pnl_percent", -999)) if recent_closed else None
+        worst = min(recent_closed, key=lambda x: x.get("pnl_percent", 999)) if recent_closed else None
+        
+        return {
+            "total_closed": len(recent_closed),
+            "winners": len(winners),
+            "losers": len(losers),
+            "win_rate": round(len(winners) / len(recent_closed) * 100, 1),
+            "avg_realized_pnl": round(total_pnl / len(recent_closed), 2),
+            "total_realized_pnl": round(total_pnl, 2),
+            "profit_factor": round(gross_profit / gross_loss, 2) if gross_loss > 0 else float('inf'),
+            "gross_profit": round(gross_profit, 2),
+            "gross_loss": round(gross_loss, 2),
+            "best_trade": {
+                "symbol": best["symbol"],
+                "pnl": round(best.get("pnl_percent", 0), 2)
+            } if best else None,
+            "worst_trade": {
+                "symbol": worst["symbol"],
+                "pnl": round(worst.get("pnl_percent", 0), 2)
+            } if worst else None
+        }
+    
     def format_health_embed(self) -> Dict:
-        """Format health score as Discord embed"""
+        """Format health score as Discord embed with active picks"""
         health = self.calculate_health_score(days=7)
         
         # Color based on score
@@ -326,57 +503,164 @@ class MasterPicksTracker:
             "title": f"{emoji} Master-Picks Health Score",
             "description": f"**{progress_bar} {score}/100**\nGrade: **{health['grade']}**",
             "color": color,
+            "fields": [],
+            "footer": {
+                "text": f"Updated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')} | Use !closed command to see closed picks"
+            },
+            "timestamp": datetime.utcnow().isoformat()
+        }
+        
+        # Add Active Picks section first (most important)
+        active_picks = self.get_active_picks_with_pnl()
+        if active_picks:
+            active_lines = []
+            total_unrealized = 0
+            for pick in active_picks[:10]:  # Show top 10
+                symbol = pick["symbol"]
+                direction = pick["direction"]
+                entry = pick["entry_price"]
+                pnl = pick.get("unrealized_pnl")
+                entry_time = pick.get("entry_time_est", "N/A")
+                
+                if pnl is not None:
+                    pnl_str = format_pnl(pnl)
+                    total_unrealized += pnl
+                else:
+                    pnl_str = "N/A"
+                
+                active_lines.append(
+                    f"{symbol} {direction} | Entry: ${entry:,.2f} | P/L: {pnl_str} | {entry_time}"
+                )
+            
+            active_value = "```\n" + "\n".join(active_lines) + "\n```"
+            if len(active_picks) > 10:
+                active_value += f"\n*...and {len(active_picks) - 10} more*"
+            
+            total_str = format_pnl(total_unrealized)
+            embed["fields"].append({
+                "name": f"Active Picks ({len(active_picks)}) - Unrealized P/L: {total_str}",
+                "value": active_value,
+                "inline": False
+            })
+        else:
+            embed["fields"].append({
+                "name": "Active Picks",
+                "value": "No active master-picks at this time",
+                "inline": False
+            })
+        
+        # Add Closed Picks Rollup Summary
+        closed_summary = self.get_closed_picks_summary(days=7)
+        if closed_summary["total_closed"] > 0:
+            closed_value = (
+                f"```\n"
+                f"Closed Trades:   {closed_summary['total_closed']}\n"
+                f"Win Rate:        {closed_summary['win_rate']}% ({closed_summary['winners']}W/{closed_summary['losers']}L)\n"
+                f"Profit Factor:   {closed_summary['profit_factor']}\n"
+                f"Avg Realized:    {closed_summary['avg_realized_pnl']}%\n"
+                f"Total Realized:  {format_pnl(closed_summary['total_realized_pnl'])}\n"
+                f"```"
+            )
+            if closed_summary.get("best_trade"):
+                closed_value += (
+                    f"```diff\n"
+                    f"+ Best:  {closed_summary['best_trade']['symbol']} {format_pnl(closed_summary['best_trade']['pnl'])}\n"
+                    f"- Worst: {closed_summary['worst_trade']['symbol']} {format_pnl(closed_summary['worst_trade']['pnl'])}\n"
+                    f"```"
+                )
+            
+            embed["fields"].append({
+                "name": f"Closed Picks Summary (7d)",
+                "value": closed_value,
+                "inline": False
+            })
+        
+        # Add Component Scores (collapsed)
+        embed["fields"].append({
+            "name": "Component Scores",
+            "value": (
+                f"```\n"
+                f"Win Rate:     {health['components']['win_rate_score']:.0f}/100\n"
+                f"Profit Factor: {health['components']['profit_factor_score']:.0f}/100\n"
+                f"Consistency:  {health['components']['consistency_score']:.0f}/100\n"
+                f"Sample Size:  {health['components']['recency_score']:.0f}/100\n"
+                f"```"
+            ),
+            "inline": True
+        })
+        
+        return embed
+    
+    def format_closed_picks_embed(self, days: int = 30) -> Optional[Dict]:
+        """Format closed picks as Discord embed for command response"""
+        recent_closed = self.get_recent_history(days)
+        
+        if not recent_closed:
+            return {
+                "title": "Closed Master-Picks",
+                "description": "No closed picks found in the last 30 days",
+                "color": 0x95a5a6,
+                "timestamp": datetime.utcnow().isoformat()
+            }
+        
+        # Sort by exit time (most recent first)
+        recent_closed.sort(
+            key=lambda x: x.get("exit_time", x["timestamp"]), 
+            reverse=True
+        )
+        
+        # Build closed picks list
+        closed_lines = []
+        for pick in recent_closed[:20]:  # Show last 20
+            symbol = pick["symbol"]
+            direction = pick["direction"]
+            pnl = pick.get("pnl_percent", 0)
+            status = pick.get("status", "closed")
+            entry_time = to_est(pick["timestamp"])
+            exit_time = to_est(pick.get("exit_time")) if pick.get("exit_time") else "N/A"
+            
+            pnl_str = format_pnl(pnl)
+            status_indicator = "TP" if status == "hit_tp" else "SL" if status == "hit_sl" else status[:4]
+            
+            closed_lines.append(
+                f"{symbol} {direction} | {pnl_str} ({status_indicator}) | {entry_time} -> {exit_time}"
+            )
+        
+        # Get summary
+        summary = self.get_closed_picks_summary(days)
+        
+        total_pnl_str = format_pnl(summary['total_realized_pnl'])
+        
+        embed = {
+            "title": f"Closed Master-Picks (Last {days}d)",
+            "description": f"**Total Realized P/L: {total_pnl_str}** | Win Rate: {summary['win_rate']}%",
+            "color": 0x3498db if summary['total_realized_pnl'] >= 0 else 0xe74c3c,
             "fields": [
                 {
-                    "name": "Performance (7d)",
-                    "value": (
-                        f"```\n"
-                        f"Win Rate:      {health['win_rate']}%\n"
-                        f"Profit Factor: {health['profit_factor']}\n"
-                        f"Avg Trade:     {health['avg_trade']}%\n"
-                        f"Total Trades:  {health['total_trades']}\n"
-                        f"```"
-                    ),
+                    "name": f"Trade History ({summary['total_closed']} total)",
+                    "value": "```\n" + "\n".join(closed_lines) + "\n```",
                     "inline": False
                 },
                 {
-                    "name": "Component Scores",
+                    "name": "Statistics",
                     "value": (
                         f"```\n"
-                        f"Win Rate:     {health['components']['win_rate_score']:.0f}/100\n"
-                        f"Profit Factor: {health['components']['profit_factor_score']:.0f}/100\n"
-                        f"Consistency:  {health['components']['consistency_score']:.0f}/100\n"
-                        f"Sample Size:  {health['components']['recency_score']:.0f}/100\n"
-                        f"```"
-                    ),
-                    "inline": False
-                },
-                {
-                    "name": "P&L Breakdown",
-                    "value": (
-                        f"```diff\n"
-                        f"+ Gross Profit: {health['gross_profit']}%\n"
-                        f"- Gross Loss:   {health['gross_loss']}%\n"
-                        f"= Net P&L:      {health['gross_profit'] - health['gross_loss']:.2f}%\n"
+                        f"Win Rate:       {summary['win_rate']}%\n"
+                        f"Win/Loss:       {summary['winners']}/{summary['losers']}\n"
+                        f"Profit Factor:  {summary['profit_factor']}\n"
+                        f"Avg Trade:      {summary['avg_realized_pnl']}%\n"
+                        f"Gross Profit:   +{summary['gross_profit']}%\n"
+                        f"Gross Loss:     -{summary['gross_loss']}%\n"
                         f"```"
                     ),
                     "inline": False
                 }
             ],
             "footer": {
-                "text": f"Updated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')} | Next update in 1 hour"
+                "text": f"Showing last {min(20, len(recent_closed))} of {len(recent_closed)} closed picks"
             },
             "timestamp": datetime.utcnow().isoformat()
         }
-        
-        # Add active picks count
-        active_count = len(self.tracker_data["active_picks"])
-        if active_count > 0:
-            embed["fields"].append({
-                "name": "Active Picks",
-                "value": f"{active_count} signal(s) currently being tracked",
-                "inline": False
-            })
         
         return embed
 
