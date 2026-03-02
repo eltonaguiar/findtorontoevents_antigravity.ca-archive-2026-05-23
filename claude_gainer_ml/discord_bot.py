@@ -8,6 +8,7 @@ Commands:
   !status     — Show current picks summary + next scheduled run
   !update     — Trigger dashboard update via GitHub Actions dispatch
   !fc-pro     — Show FC-CRYPTO PRO top actionable picks (all pages, no truncation)
+  !superpicks — Alias for !fc-pro (unified top picks from ALL 16 systems)
   !fc-bundle  — Show top performing Bundle Babies with forward test data
   !fc-baby    — Show forward-testing baby strategies (usage: !fc-baby 2 for page 2, !fc-baby all)
   !fc-fresh   — Show active picks with live prices + Room to TP (usage: !fc-fresh 2, !fc-fresh all)
@@ -403,7 +404,7 @@ async def update_dashboard(ctx):
         await ctx.reply(f"❌ Error triggering workflow: {e}")
 
 
-@bot.command(name='fc-pro', aliases=['fcpro', 'pro'])
+@bot.command(name='fc-pro', aliases=['fcpro', 'pro', 'superpicks', 'super'])
 async def fc_pro(ctx):
     """Show FC-CRYPTO PRO top actionable picks from all trading systems."""
     FC_PRO_FILE = BASE_DIR.parent / "data" / "fc_crypto_pro_picks.json"
@@ -558,6 +559,42 @@ async def fc_pro(ctx):
     resolved = sum(1 for p in picks if p.get("conflict_warning"))
     resolved_str = f"\n\u2694\ufe0f {resolved} conflicts auto-resolved (higher WR system wins)" if resolved else ""
     await ctx.send(f"\U0001f4ca **Summary:** {len(picks)} quality picks ({longs} LONG, {shorts} SHORT) from {', '.join(qualified) or 'no qualified systems'}. Data from {gen_display}.{resolved_str}")
+
+    # ── Audit trail: show all systems and their status ──
+    audit = data.get("systems_audit", {})
+    if audit:
+        audit_lines = ["**📋 All Systems Scanned:**"]
+        for sys_id, info in audit.items():
+            tier = info.get("tier", "watch")
+            total = info.get("total", 0)
+            w = info.get("wins", 0)
+            l = info.get("losses", 0)
+            wr = info.get("wr", 0)
+            ml = info.get("ml", "?")
+            if tier == "retired":
+                icon = "⛔"
+            elif tier == "demoted":
+                icon = "⬇️"
+            elif info.get("qualified"):
+                icon = "✅"
+            elif total < 3:
+                icon = "🔄"
+            else:
+                icon = "❌"
+            name = info.get("name", sys_id)
+            if total > 0:
+                audit_lines.append(f"{icon} **{name}** {w}W/{l}L ({wr*100:.0f}%) — {ml}")
+            else:
+                audit_lines.append(f"{icon} **{name}** collecting — {ml}")
+        audit_lines.append("✅=qualified ❌=below WR 🔄=collecting ⬇️=demoted ⛔=retired")
+        audit_text = "\n".join(audit_lines)
+        audit_embed = discord.Embed(
+            title=f"🔍 System Audit — {len(audit)} Systems Tracked",
+            description=audit_text[:4090],
+            color=0x6366f1,
+        )
+        audit_embed.set_footer(text=f"New systems auto-qualify at WR>50% with 3+ trades | {gen_display}")
+        await ctx.send(embed=audit_embed)
 
 
 # ─── !fc-bundle command ───

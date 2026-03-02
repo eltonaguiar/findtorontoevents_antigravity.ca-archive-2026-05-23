@@ -51,53 +51,121 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 #   "demoted"= Never shown in Discord (still runs for ML training data)
 #   "retired"= Excluded entirely (dead systems)
 SYSTEMS: dict[str, dict] = {
+    # ── PRO TIER: Proven performers, always shown in Discord ──
     "mercury2": {
         "name": "Mercury 2",
         "active": "mercury2/data/active_picks.json",
         "closed": "mercury2/data/closed_picks.json",
-        "tier": "pro",  # 90.9% WR — best performer
-    },
-    "alpha_engine": {
-        "name": "Alpha Engine",
-        "active": "alpha_engine/data/active_picks.json",
-        "closed": "alpha_engine/data/closed_picks.json",
-        "tier": "watch",  # 34.8% WR but has 138 trades, improving
-    },
-    "kimi": {
-        "name": "KIMI Rise of the Claw",
-        "active": "KIMI_RISEOFTHECLAW/data/active_picks.json",
-        "closed": None,
-        "tier": "watch",  # Forward testing, insufficient data
-    },
-    "crypto_ml_edge": {
-        "name": "Crypto ML Edge",
-        "active": "crypto_ml_edge/data/active_picks.json",
-        "closed": None,
-        "tier": "watch",  # Conservative, Connors RSI-2 proven
+        "tier": "pro",  # 90.9% WR — best performer (XGBoost ensemble)
+        "ml": "3× XGBoost + LightGBM",
     },
     "claws_of_doom": {
         "name": "Claws of Doom (F)",
         "active": "ml_battleground/system_f_clawsofdoom/data/active_picks.json",
         "closed": "ml_battleground/system_f_clawsofdoom/data/closed_picks.json",
         "tier": "pro",  # 100% WR (small sample but promising)
+        "ml": "XGBoost signal filter",
     },
-    "claude_gainer": {
-        "name": "Claude Gainer ML",
-        "active": "claude_gainer_ml/tracker/claude_live_picks.json",
+    # ── WATCH TIER: Improving or new, shown when WR qualifies ──
+    "alpha_engine": {
+        "name": "Alpha Engine",
+        "active": "alpha_engine/data/active_picks.json",
+        "closed": "alpha_engine/data/closed_picks.json",
+        "tier": "watch",  # 34.8% WR but has 138 trades, improving
+        "ml": "LightGBM/RF meta-label",
+    },
+    "kimi": {
+        "name": "KIMI Rise of the Claw",
+        "active": "KIMI_RISEOFTHECLAW/data/active_picks.json",
         "closed": None,
-        "tier": "retired",  # 33% WR — superseded by Mercury 2
+        "tier": "watch",  # Forward testing, RF ranker in heuristic mode
+        "ml": "RF Signal Ranker (heuristic mode)",
     },
+    "crypto_ml_edge": {
+        "name": "Crypto ML Edge",
+        "active": "crypto_ml_edge/data/active_picks.json",
+        "closed": None,
+        "tier": "watch",  # 16 per-coin LightGBM models
+        "ml": "16× per-coin LightGBM + SHAP",
+    },
+    "ml_bg_c": {
+        "name": "Battleground C (Neural Net)",
+        "active": "ml_battleground/system_c_deeplearn/data/active_picks.json",
+        "closed": "ml_battleground/system_c_deeplearn/data/closed_picks.json",
+        "tier": "watch",  # GRU-Attention neural net, model trained
+        "ml": "GRU-Attention neural network",
+    },
+    "ml_bg_d": {
+        "name": "Battleground D (Carry)",
+        "active": "ml_battleground/system_d_carry/data/active_picks.json",
+        "closed": "ml_battleground/system_d_carry/data/closed_picks.json",
+        "tier": "watch",  # Funding rate carry strategy
+        "ml": "Funding rate carry",
+    },
+    "ml_bg_e": {
+        "name": "Battleground E (Momentum)",
+        "active": "ml_battleground/system_e_momentum/data/active_picks.json",
+        "closed": "ml_battleground/system_e_momentum/data/closed_picks.json",
+        "tier": "watch",  # Momentum strategy
+        "ml": "Cross-asset momentum",
+    },
+    "signal_engine": {
+        "name": "Signal Engine",
+        "active": "crypto_signal_engine/data/active_picks.json",
+        "closed": None,
+        "tier": "watch",  # Multi-strategy signal engine
+        "ml": "Multi-strategy statistical",
+    },
+    "breakout_a": {
+        "name": "Breakout A (S/R)",
+        "active": "breakout_arena/approach_a_sr_breakout/data/active_picks.json",
+        "closed": None,
+        "tier": "watch",  # Support/Resistance breakout
+        "ml": "S/R breakout detection",
+    },
+    "breakout_b": {
+        "name": "Breakout B (ML)",
+        "active": "breakout_arena/approach_b_ml_breakout/data/active_picks.json",
+        "closed": None,
+        "tier": "watch",  # ML-based breakout
+        "ml": "ML breakout classifier",
+    },
+    "breakout_c": {
+        "name": "Breakout C (Spike Reverse)",
+        "active": "breakout_arena/approach_c_spike_reverse/data/active_picks.json",
+        "closed": None,
+        "tier": "watch",  # Spike reversal
+        "ml": "Spike reversal detection",
+    },
+    "ml_crypto_predictor": {
+        "name": "ML Crypto Predictor",
+        "active": "ml_crypto_predictor/enhanced_models/live_picks/active_picks.json",
+        "closed": None,
+        "tier": "watch",  # Walk-forward ensemble (RF + GBT + XGBoost)
+        "ml": "RF + GBT + XGBoost ensemble",
+    },
+    # ── DEMOTED TIER: Still runs for ML training data, not shown in Discord ──
     "ml_bg_a": {
         "name": "Battleground A",
         "active": "ml_battleground/system_a_filter/data/active_picks.json",
         "closed": "ml_battleground/system_a_filter/data/closed_picks.json",
-        "tier": "demoted",  # 10% WR — still running for ML training data
+        "tier": "demoted",  # 10% WR — XGBoost filter underperforming
+        "ml": "XGBoost filter (dormant)",
     },
     "ml_bg_b": {
         "name": "Battleground B",
         "active": "ml_battleground/system_b_regime/data/active_picks.json",
         "closed": "ml_battleground/system_b_regime/data/closed_picks.json",
-        "tier": "demoted",  # ~17% WR — still running for ML training data
+        "tier": "demoted",  # ~17% WR — XGBoost regime classifier
+        "ml": "XGBoost regime (dormant)",
+    },
+    # ── RETIRED TIER: Excluded entirely ──
+    "claude_gainer": {
+        "name": "Claude Gainer ML",
+        "active": "claude_gainer_ml/tracker/claude_live_picks.json",
+        "closed": None,
+        "tier": "retired",  # 33% WR — superseded by Mercury 2
+        "ml": "RF + XGBoost (retired)",
     },
 }
 
@@ -796,6 +864,45 @@ def _build_discord_payloads(picks: list[dict], system_wrs: dict) -> list[dict]:
         "footer": {"text": f"FC-PRO v2.0 | Quality Gates + Conflict Resolution | {now}"},
     }]})
 
+    # ── Audit trail: show ALL systems and their status ──
+    audit_lines = ["**All Sources Scanned:**"]
+    for sys_id, sys_info in SYSTEMS.items():
+        tier = sys_info.get("tier", "watch")
+        wr_data = system_wrs.get(sys_id, {})
+        ml_tech = sys_info.get("ml", "?")
+        w = wr_data.get("wins", 0)
+        l = wr_data.get("losses", 0)
+        total = wr_data.get("total", 0)
+        wr = wr_data.get("wr", 0)
+        qual = wr_data.get("qualified", False)
+
+        if tier == "retired":
+            status = "⛔"
+        elif tier == "demoted":
+            status = "⬇️"
+        elif qual:
+            status = "✅"
+        elif total < MIN_CLOSED_TRADES:
+            status = "🔄"
+        else:
+            status = "❌"
+
+        name = sys_info["name"]
+        if total > 0:
+            audit_lines.append(f"{status} **{name}** {w}W/{l}L ({wr*100:.0f}%) — {ml_tech}")
+        else:
+            audit_lines.append(f"{status} **{name}** collecting data — {ml_tech}")
+
+    audit_lines.append(f"\n✅=qualified ❌=below WR 🔄=collecting ⬇️=demoted ⛔=retired")
+    audit_lines.append(f"*New systems auto-qualify at WR>{MIN_SYSTEM_WR*100:.0f}% with {MIN_CLOSED_TRADES}+ trades*")
+    audit_text = "\n".join(audit_lines)
+    payloads.append({"embeds": [{
+        "title": "🔍 FC-PRO System Audit Trail",
+        "description": audit_text[:4090],
+        "color": 0x6366f1,
+        "footer": {"text": f"{len(SYSTEMS)} systems tracked | {now}"},
+    }]})
+
     return payloads
 
 
@@ -955,6 +1062,20 @@ def main():
     out_path = REPO_ROOT / "data" / "fc_crypto_pro_picks.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as f:
+        # Build systems audit for JSON consumers (Discord bot, dashboards)
+        systems_audit = {}
+        for sys_id, sys_info in SYSTEMS.items():
+            wr_data = system_wrs.get(sys_id, {})
+            systems_audit[sys_id] = {
+                "name": sys_info["name"],
+                "tier": sys_info.get("tier", "watch"),
+                "ml": sys_info.get("ml", "?"),
+                "wins": wr_data.get("wins", 0),
+                "losses": wr_data.get("losses", 0),
+                "total": wr_data.get("total", 0),
+                "wr": round(wr_data.get("wr", 0), 4),
+                "qualified": wr_data.get("qualified", False),
+            }
         output = {
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "generated_at_est": _now_est(),
@@ -964,8 +1085,10 @@ def main():
                 "min_closed_trades": MIN_CLOSED_TRADES,
             },
             "system_wrs": {k: {**v, "wr": round(v["wr"], 4)} for k, v in system_wrs.items()},
+            "systems_audit": systems_audit,
             "picks": picks,
             "total_qualifying": len(picks),
+            "total_systems": len(SYSTEMS),
         }
         if regime_data:
             output["regime"] = regime_data
