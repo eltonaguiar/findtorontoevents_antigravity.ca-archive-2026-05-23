@@ -247,16 +247,24 @@ class PicksRouter:
         confidence = signal.get('confidence', 0)
         system = signal.get('system', 'unknown')
         
+        # Try to get substrategy info
+        substrategy = signal.get('substrategy') or signal.get('strategy')
+        if substrategy:
+            # Format: system/substrategy or just substrategy
+            system_display = f"{system}/{substrategy}"
+        else:
+            system_display = system
+        
         # Determine color based on direction and channel
         if channel == 'master_picks':
             color = 0x00ff00  # Green for master picks
-            title = f"🎯 MASTER PICK: {symbol} {direction}"
+            title = f"MASTER PICK: {symbol} {direction}"
         elif channel == 'freshpicks':
             color = 0x3498db  # Blue for fresh picks
-            title = f"📊 {symbol} {direction}"
+            title = f"{symbol} {direction}"
         else:
             color = 0x95a5a6  # Gray for sandbox
-            title = f"⚠️ {symbol} {direction} (Low Confidence)"
+            title = f"{symbol} {direction} (Low Confidence)"
         
         # Build fields
         fields = [
@@ -267,7 +275,7 @@ class PicksRouter:
             },
             {
                 'name': 'System',
-                'value': system,
+                'value': system_display,
                 'inline': True
             }
         ]

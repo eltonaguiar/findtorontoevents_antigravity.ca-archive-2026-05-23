@@ -61,6 +61,7 @@ class Signal:
             'sl_price': self.sl_price,
             'timeframe': self.timeframe,
             'strategy_dna': self.strategy_dna,
+            'substrategy': self.strategy_dna,  # Alias for easier access
             'quality_score': self.quality_score,
             'metadata': self.metadata
         }

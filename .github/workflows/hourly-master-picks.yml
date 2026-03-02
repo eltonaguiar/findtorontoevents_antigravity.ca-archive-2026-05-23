@@ -76,7 +76,8 @@ jobs:
                               'tp_price': sig.get('tp_price'),
                               'sl_price': sig.get('sl_price'),
                               'timeframe': sig.get('timeframe', '1h'),
-                              'quality_score': sig.get('quality_score', 0)
+                              'quality_score': sig.get('quality_score', 0),
+                              'substrategy': sig.get('substrategy') or sig.get('strategy_dna')
                           })
                   
                   signals.sort(key=lambda x: x['confidence'], reverse=True)
