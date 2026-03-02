@@ -260,9 +260,6 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 .super-card.super-tier{border-color:#8b5cf644;background:#8b5cf608}
 .super-card.strong-tier{border-color:#3b82f644;background:#3b82f608}
 </style>
-<!-- Proxy helper to bypass CORS for external API calls -->
-<script src="js/date_utils.js"></script>
-<script src="js/api_proxy.js"></script>
 </head>
 <body>
 
@@ -436,9 +433,9 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
         <th>Rank</th>
         <th>System</th>
         <th>Category</th>
-        <th>Win Rate (30d)</th>
-        <th>Sharpe (30d)</th>
-        <th>Picks (Active / Closed)</th>
+        <th>Win Rate</th>
+        <th>Sharpe</th>
+        <th>Active Picks</th>
         <th>Quality</th>
       </tr>
     </thead>
@@ -469,8 +466,7 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 
 <!-- Fresh picks banner — shows all actionable picks from all systems in one place -->
 <div class="fresh-banner" id="freshBanner">
-  <h2><span class="pulse" style="width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block"></span> Fresh Picks — Act Now <span id="freshPickCount" style="font-size:.7rem;color:#888;font-weight:400;margin-left:8px"></span></h2>
-  <div style="font-size:.7rem;color:#666;margin-bottom:6px">Only showing picks opened within the last 48 hours</div>
+  <h2><span class="pulse" style="width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block"></span> Fresh Picks — Act Now</h2>
   <div class="fresh-grid" id="freshGrid"></div>
 </div>
 
@@ -484,20 +480,12 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
     <span id="superSignalDirection" style="font-weight:700;font-size:.95rem"></span>
     <span id="superSignalMeta" style="color:#888"></span>
   </div>
-  <div id="superSignalTimestamp" style="font-size:.7rem;color:#666;margin-bottom:8px;display:none"></div>
   <div id="superSignalGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px"></div>
 </div>
 
 <!-- UNIFIED PICK FEED — All active picks from all systems, sorted by quality -->
 <div class="unified-feed" id="unifiedFeed">
   <h2>📡 Unified Pick Feed — All Systems</h2>
-  <div style="font-size:.65rem;color:#666;margin-bottom:8px;padding:0 8px;line-height:1.6">
-    <strong style="color:#888">Legend:</strong>
-    <span style="color:#999">E</span>=Entry Price &nbsp;
-    <span style="color:#999">TP</span>=Take Profit &nbsp;
-    <span style="color:#999">SL</span>=Stop Loss &nbsp;
-    <span style="color:#999">Quality</span>=Signal quality score (0-100, based on win rate + Sharpe + drawdown + consensus)
-  </div>
   <div id="unifiedPickList">
     <div style="color:#666;padding:20px;text-align:center">Loading unified pick feed...</div>
   </div>
@@ -532,7 +520,7 @@ const COD_BASE = 'https://raw.githubusercontent.com/eltonaguiar/CLAWSOFDOOM/main
 
 const SYSTEMS = [
   {
-    id: 'mercury2', name: 'ML: Mercury 2', badge: 'retrain', scanInterval: 15, category: 'ml_ensemble',
+    id: 'mercury2', name: 'ML: Mercury 2', badge: 'retrain', scanInterval: 15,
     methodology: 'Ensemble of 3 XGBoost models (conservative/aggressive/balanced) with F&G + ATR + funding rate guards. v1.3.0: MTF trend filter + tiered TP exits.',
     statusNote: {type:'warning', text:'<b>0/10 closed picks (0% WR)</b>. v1.0 was 77.8% WR → v1.1 dropped to 20% → v1.2 at 27% → v1.3 at 0%. Over-engineering killed it: each version added more guards that filtered out good signals. Ensemble confidence flat (0.52-0.61). <b>Needs model retrain or revert to v1.0 guard levels.</b>'},
     activePath: BASE+'mercury2/data/active_picks.json', closedPath: BASE+'mercury2/data/closed_picks.json',
@@ -540,14 +528,14 @@ const SYSTEMS = [
     extra: [{label:'Blueprint',url:'https://github.com/eltonaguiar/findtorontoevents_antigravity.ca/blob/main/docs/BLUEPRINT_ANALYSIS_v2.md'}]
   },
   {
-    id: 'claws_of_doom', name: 'ML: Claws of Doom (F)', badge: 'new', scanInterval: 15, category: 'ml_ensemble',
+    id: 'claws_of_doom', name: 'ML: Claws of Doom (F)', badge: 'new', scanInterval: 15,
     methodology: '6 strategies: Extreme Fear Contrarian, Crash Reversal, Momentum Breakout, RSI+SMA, EMA+RSI, Funding Carry.',
     activePath: COD_BASE+'active_picks.json', closedPath: COD_BASE+'closed_picks.json',
     dashboard: 'https://eltonaguiar.github.io/CLAWSOFDOOM/',
     extra: [{label:'Source Repo',url:'https://github.com/eltonaguiar/CLAWSOFDOOM'}]
   },
   {
-    id: 'alpha_engine', name: 'ML: Alpha Engine', badge: 'fix', scanInterval: 30, category: 'ml_ensemble',
+    id: 'alpha_engine', name: 'ML: Alpha Engine', badge: 'fix', scanInterval: 30,
     methodology: '100 strategies (75 crypto + 11 forex + 14 equity). Connors RSI-2, VIX Spike, MVRV, on-chain analytics. Direction-restricted + boosted proven strategies.',
     statusNote: {type:'info', text:'<b>MAJOR OVERHAUL (Feb 26)</b>: 141 closed picks, 34.8% WR, -$5,751. Sharpe: -3.85<br><br><b style="color:#22c55e">✓ TOP 5 (boosted 3-4x):</b> community_london_breakout (100% WR, Sharpe 114.86) · multi_sigma_reversal (100%, Sharpe 40.32, SELL-only) · spike_macd_divergence (100%, Sharpe 25.36) · autocorrelation_exploiter (83%, Sharpe 26.23, SELL-only) · hurst_regime_adaptive (83%, Sharpe high, BUY-only)<br><br><b style="color:#ef4444">✗ 11 STRATEGIES KILLED:</b> smart_money_fvg (0/8) · fourier_cycle_detector (0/6) · halloween_effect (0/5) · cross_sectional_momentum (0/3) · exchange_netflow_reversal (0/3) · momentum_mean_rev_blend (0/3) + 5 more<br><br><b style="color:#3b82f6">FIXES:</b> SL widened 1.5→2.25x ATR (79/89 losses were stop-hunted) · Direction restrictions (SELL-only/BUY-only per strategy) · 4x boost for winners · ML strategies get patience (12+ picks before eval)<br><br>30 open picks: 15 green / 15 red. <a href="'+PAGES+'alpha/" style="color:#60a5fa">→ Full dashboard</a>'},
     activePath: BASE+'alpha_engine/data/active_picks.json', closedPath: BASE+'alpha_engine/data/closed_picks.json',
@@ -555,28 +543,28 @@ const SYSTEMS = [
     extra: [{label:'Premium',url:PAGES+'alpha/premium.html'}]
   },
   {
-    id: 'kimi', name: 'KIMI Rise of the Claw', badge: 'solid', scanInterval: 15, category: 'ml_ensemble',
+    id: 'kimi', name: 'KIMI Rise of the Claw', badge: 'solid', scanInterval: 15,
     methodology: '81 algorithms across crypto, stocks, forex: pairs trading, CCI reversal, calendar effects, Betting Against Beta, momentum factors, carry trade. Elimination engine auto-removes underperformers.',
     activePath: BASE+'KIMI_RISEOFTHECLAW/data/active_picks.json', closedPath: null,
     dashboard: PAGES+'riseoftheclaw.html',
     extra: [{label:'Scanner Log',url:PAGES+'riseoftheclaw/scanner-log.html'}]
   },
   {
-    id: 'crypto_ml_edge', name: 'ML: Crypto ML Edge', badge: 'new', scanInterval: 60, category: 'ml_ensemble',
+    id: 'crypto_ml_edge', name: 'ML: Crypto ML Edge', badge: 'new', scanInterval: 60,
     methodology: 'LightGBM binary classifier. 10 models (5 pairs x 2 TF). DSR-gated validation. Isotonic calibration.',
     activePath: BASE+'crypto_ml_edge/data/active_picks.json', closedPath: null,
     dashboard: PAGES+'edge/',
     extra: []
   },
   {
-    id: 'claude_gainer', name: 'ML: Claude Gainer Tracker', badge: 'solid', scanInterval: 240, category: 'ml_ensemble',
+    id: 'claude_gainer', name: 'ML: Claude Gainer Tracker', badge: 'solid', scanInterval: 240,
     methodology: 'XGBoost + LightGBM + RF ensemble. Reverse-engineers daily top gainer patterns from 5yr data. TP1=+5%, TP2=+10%, SL=-5%.',
     activePath: BASE+'claude_gainer_ml/tracker/claude_live_picks.json', closedPath: null,
     dashboard: 'https://findtorontoevents.ca/updates/antigravity-ml-gainer.html',
     extra: [{label:'Winners',url:'https://findtorontoevents.ca/findcryptopairs/winners.html'}]
   },
   {
-    id: 'ml_bg_a', name: 'ML: Battleground A', badge: 'fail', scanInterval: 30, dormant: true, category: 'ml_ensemble',
+    id: 'ml_bg_a', name: 'ML: Battleground A', badge: 'fail', scanInterval: 30, dormant: true,
     methodology: 'EMA stack + Connors RSI-2 + Volume climax. Bootstrap confidence scoring.',
     statusNote: {type:'warning', text:'<b>PAUSED</b> — 0% WR across 15 closed trades. PANIC_SELL logic triggers exits too early in fear regimes. Short bias in extreme fear (F&G=11) causes repeated losses as market bounces. Needs fundamental redesign of exit logic before reactivation.'},
     activePath: BASE+'ml_battleground/system_a_filter/data/active_picks.json', closedPath: BASE+'ml_battleground/system_a_filter/data/closed_picks.json',
@@ -584,7 +572,7 @@ const SYSTEMS = [
     extra: [{label:'Arena',url:PAGES+'battleground/'}]
   },
   {
-    id: 'ml_bg_b', name: 'ML: Battleground B', badge: 'fix', scanInterval: 30, category: 'ml_ensemble',
+    id: 'ml_bg_b', name: 'ML: Battleground B', badge: 'fix', scanInterval: 30,
     methodology: 'Regime-aware adaptive. HMM regime detection + ATR stops. Sell-the-rally pattern.',
     statusNote: {type:'info', text:'<b>Extreme Fear Mode fix (Feb 26)</b>: Regime classifier was forcing trending_down at 90% confidence when F&G<15, blocking ALL BUYs. Now returns 55% confidence — below the 70% directional filter threshold — so BUYs can pass through to the health gate. F&G=11 currently. Zero picks so far — waiting for next scan cycle to verify fix.'},
     activePath: BASE+'ml_battleground/system_b_regime/data/active_picks.json', closedPath: BASE+'ml_battleground/system_b_regime/data/closed_picks.json',
@@ -592,7 +580,7 @@ const SYSTEMS = [
     extra: []
   },
   {
-    id: 'ml_bg_c', name: 'ML: Battleground C', badge: 'fail', scanInterval: 30, dormant: true, category: 'ml_ensemble',
+    id: 'ml_bg_c', name: 'ML: Battleground C', badge: 'fail', scanInterval: 30, dormant: true,
     methodology: 'GRU-Attention neural net. High ML confidence (0.84-0.93) but 0% forward WR. Overfitting confirmed.',
     statusNote: {type:'warning', text:'<b>PAUSED</b> — 0% WR. Highest ML confidence scores in fleet yet worst performance — classic overfitting. Model memorized training data patterns that don\'t generalize. Disabled from Discord notifications.'},
     activePath: BASE+'ml_battleground/system_c_deeplearn/data/active_picks.json', closedPath: BASE+'ml_battleground/system_c_deeplearn/data/closed_picks.json',
@@ -600,7 +588,7 @@ const SYSTEMS = [
     extra: []
   },
   {
-    id: 'ml_bg_d', name: 'ML: Battleground D (Carry)', badge: 'fix', scanInterval: 30, category: 'ml_ensemble',
+    id: 'ml_bg_d', name: 'ML: Battleground D (Carry)', badge: 'fix', scanInterval: 30,
     methodology: 'Funding rate carry trade. Short overleveraged longs when funding > 0.03%. Binance Futures API with 3-retry cache.',
     statusNote: {type:'info', text:'<b>Fixed (Feb 26)</b>: Funding rate API was returning NULL for all pairs (single attempt, 10s timeout). Now has 3 retries + 1h TTL cache + stale fallback. F&G=11 triggers contrarian BUY mode. Zero picks so far — monitoring.'},
     activePath: BASE+'ml_battleground/system_d_carry/data/active_picks.json', closedPath: BASE+'ml_battleground/system_d_carry/data/closed_picks.json',
@@ -608,7 +596,7 @@ const SYSTEMS = [
     extra: []
   },
   {
-    id: 'ml_bg_e', name: 'ML: Battleground E (Momentum)', badge: 'fix', scanInterval: 30, category: 'ml_ensemble',
+    id: 'ml_bg_e', name: 'ML: Battleground E (Momentum)', badge: 'fix', scanInterval: 30,
     methodology: 'Cross-sectional momentum ranking. Top/bottom 3 pairs by 7d return. F&G contrarian bias + PANIC mode fix.',
     statusNote: {type:'info', text:'<b>Fixed (Feb 26)</b>: Had contradictory logic — PANIC gate blocked BUYs but F&G contrarian said BUY in extreme fear. Resolved: BUYs now allowed in PANIC when F&G<15. 30d filter relaxed, RSI bands widened for bear market.'},
     activePath: BASE+'ml_battleground/system_e_momentum/data/active_picks.json', closedPath: BASE+'ml_battleground/system_e_momentum/data/closed_picks.json',
@@ -877,17 +865,11 @@ function getAlgoName(p){
 }
 
 function isWin(p){
-  // 1. Official status fields
-  const s = (p.status || '').toUpperCase();
-  if (s.includes('WIN') || s === 'CLOSED_TP' || p.exit_reason === 'TP_HIT') return true;
-  if (s.includes('LOSS') || s === 'CLOSED_SL' || p.exit_reason === 'SL_HIT') return false;
-
-  // 2. Fallback to any numeric P/L field (realized, unrealized, or generic)
-  const pnl = p.realized_pnl_pct ?? p.unrealized_pnl_pct ?? p.pnl_pct;
-  if (typeof pnl === 'number') return pnl > 0;
-
-  // 3. As a last resort, compute P/L from entry/exit prices
-  if (p.entry_price && p.exit_price) return (p.exit_price - p.entry_price) > 0;
+  const s=(p.status||'').toUpperCase();
+  if(s.includes('WIN')||s==='CLOSED_TP'||p.exit_reason==='TP_HIT') return true;
+  if(s.includes('LOSS')||s==='CLOSED_SL'||p.exit_reason==='SL_HIT') return false;
+  const pnl=p.realized_pnl_pct;
+  if(pnl!==undefined) return pnl>0;
   return null;
 }
 
@@ -911,7 +893,7 @@ const API_HEALTH_PROBES = [
   {id:'binance_futures', name:'Binance Futures', url:'https://fapi.binance.com/fapi/v1/fundingRate?symbol=BTCUSDT&limit=1', affects:['alpha_engine','mercury2','ml_bg_a','ml_bg_b']},
   {id:'fear_greed', name:'Fear & Greed Index', url:'https://api.alternative.me/fng/?limit=1', affects:['alpha_engine','kimi','mercury2','claws_of_doom']},
   {id:'bybit', name:'Bybit (Fallback)', url:'https://api.bybit.com/v5/market/tickers?category=spot&symbol=BTCUSDT', affects:['alpha_engine']},
-  {id:'coingecko', name:'CoinGecko', url:'https://api.coingecko.com/api/v3/ping', affects:['alpha_engine','kimi'], corsExpected:true},
+  {id:'coingecko', name:'CoinGecko', url:'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd', affects:['kimi','alpha_engine']},
   {id:'deribit', name:'Deribit Options', url:'https://www.deribit.com/api/v2/public/get_index_price?index_name=btc_usd', affects:['alpha_engine']},
   {id:'github_raw', name:'GitHub Raw (Data)', url:'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/mercury2/data/active_picks.json', affects:['all']},
 ];
@@ -1001,22 +983,10 @@ function renderCodeRedBanner(results) {
       return sys ? sys.name.replace('ML: ','') : id;
     }).join(', ');
     const statusLabel = {down:'DOWN',blocked:'GEO-BLOCKED',timeout:'TIMEOUT',error:'HTTP ERROR',rate_limited:'RATE LIMITED'}[r.status]||r.status.toUpperCase();
-    let fallbackNote = '';
-    if (r.id === 'coingecko') {
-      fallbackNote = '<div style="margin-top:4px;padding:4px 8px;background:#22c55e11;border:1px solid #22c55e33;border-radius:4px;color:#22c55e;font-size:.65rem">' +
-        '<strong>FALLBACKS ACTIVE:</strong> CryptoCompare trending · Binance 24h gainers · CoinCap market data · yfinance last resort' +
-        '</div>';
-    }
-    if (r.id === 'binance_spot') {
-      fallbackNote = '<div style="margin-top:4px;padding:4px 8px;background:#22c55e11;border:1px solid #22c55e33;border-radius:4px;color:#22c55e;font-size:.65rem">' +
-        '<strong>FALLBACKS ACTIVE:</strong> Bybit → OKX → KuCoin → Kraken → CoinCap → yfinance (7-exchange failover chain)' +
-        '</div>';
-    }
     return `<div class="cr-issue">
       <span class="cr-api"><span class="health-dot down"></span> ${r.name} — ${statusLabel}</span>
       <div class="cr-detail">${r.detail}</div>
       <div class="cr-impact">Affects: ${affectedNames}</div>
-      ${fallbackNote}
     </div>`;
   }).join('');
 }
@@ -1251,37 +1221,18 @@ function renderFreshBanner(rendered){
   const banner = document.getElementById('freshBanner');
   const grid = document.getElementById('freshGrid');
 
-  // Collect all active picks across all systems – drop stale ones (> 48 h)
+  // Collect all active picks across all systems
   let freshPicks = [];
-  let totalActive = 0;
-  let oldestStaleAge = 0;
   rendered.forEach(({sys, r}) => {
-    if (r.trueActive) {
+    if(r.trueActive){
       r.trueActive.forEach(p => {
-        totalActive++;
-        // Only include picks that have a valid entry timestamp
-        const entryDate = getEntryDate(p);
-        if (!window.isStalePick || !window.isStalePick(p)) {
-          if (entryDate) {
-            freshPicks.push({pick: p, sysName: sys.name, sysId: sys.id});
-          }
-        } else {
-          const age = window.pickAgeDays ? window.pickAgeDays(p) : null;
-          if (age !== null && age > oldestStaleAge) oldestStaleAge = age;
-        }
+        freshPicks.push({pick:p, sysName:sys.name, sysId:sys.id});
       });
     }
   });
 
   if(currentFilter === 'fresh' && freshPicks.length > 0){
     banner.style.display = 'block';
-    banner.style.background = '#22c55e11';
-    banner.style.borderColor = '#22c55e33';
-    const countEl = document.getElementById('freshPickCount');
-    if (countEl) {
-      const staleCount = totalActive - freshPicks.length;
-      countEl.textContent = freshPicks.length + ' actionable' + (staleCount > 0 ? ' (' + staleCount + ' stale hidden)' : '');
-    }
     let html = '';
     freshPicks.forEach(({pick:p, sysName}) => {
       const sym = normSym(p.symbol || p.pair || p.name || '?');
@@ -1343,18 +1294,6 @@ function renderFreshBanner(rendered){
       </div>`;
     });
     grid.innerHTML = html;
-  } else if (currentFilter === 'fresh') {
-    // Show stale-data warning when the filter is active but everything is old
-    banner.style.display = 'block';
-    banner.style.background = '#eab30811';
-    banner.style.borderColor = '#eab30833';
-    const staleCount = totalActive - freshPicks.length;
-    const ageText = oldestStaleAge > 0 ? ` (oldest is ${Math.round(oldestStaleAge)} days old)` : '';
-    grid.innerHTML = `<div style="color:#eab308;font-size:.85rem;padding:8px 0">
-      <span style="font-size:1.1rem">&#9888;</span>
-      <b>No fresh picks available</b> — ${staleCount > 0 ? staleCount + ' active pick' + (staleCount!==1?'s are':' is') + ' older than 48 h' + ageText : 'no active picks found'}.<br>
-      <span style="color:#888;font-size:.75rem">Picks older than 48 hours are hidden from this view because they may no longer be actionable. Check the "All" tab to see everything.</span>
-    </div>`;
   } else {
     banner.style.display = 'none';
   }
@@ -1486,25 +1425,6 @@ async function loadAll(){
 function renderSuperSignal(data) {
   const banner = document.getElementById('superSignalBanner');
   if (!banner) return;
-
-  // Show the top-level consensus timestamp (UTC from JSON → EST for display)
-  const tsEl = document.getElementById('superSignalTimestamp');
-  const rawTs = data && (data.generated_at || data.timestamp);
-  if (tsEl && rawTs) {
-    // The JSON timestamp is UTC — append 'Z' if missing to force UTC parse
-    const utcStr = rawTs.endsWith('Z') ? rawTs : rawTs + 'Z';
-    const d = new Date(utcStr);
-    if (!isNaN(d)) {
-      const estStr = d.toLocaleString('en-US', {
-        timeZone: 'America/New_York',
-        weekday: 'short', year: 'numeric', month: 'short', day: 'numeric',
-        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
-      });
-      tsEl.textContent = 'Last consensus scan: ' + estStr + ' EST';
-      tsEl.style.display = 'block';
-    }
-  }
-
   if (!data || !data.super_signals || data.super_signals.length === 0) {
     // Still show market direction info if we have it
     if (data && data.market_direction && data.market_direction !== 'NEUTRAL' && data.active_symbols >= 4) {
@@ -1550,19 +1470,14 @@ function renderSuperSignal(data) {
   tierEl.style.border = '1px solid ' + (hasSuper ? '#8b5cf644' : '#3b82f644');
 
   let html = '';
-  for (const sig of (data.super_signals || []).slice(0, 6)) {
+  for (const sig of data.super_signals.slice(0, 6)) {
     const dirColor = sig.direction === 'LONG' ? '#22c55e' : '#ef4444';
     const tierBg = sig.signal_tier === 'SUPER' ? '#8b5cf6' : '#3b82f6';
-    // Optional timestamp – many data sources include `timestamp` or `date`
-    const ts = sig.timestamp || sig.date || null;
-    const tsDisplay = ts ? `<div style="font-size:.55rem;color:#888;margin-top:2px;">${new Date(ts).toLocaleString('en-US',{timeZone:'America/New_York',hour12:true})} EST</div>` : '';
-
     html += `<div style="background:#12121e;border:1px solid ${dirColor}33;border-radius:6px;padding:8px 12px;display:flex;justify-content:space-between;align-items:center">
       <div>
         <span style="font-weight:700;font-size:.9rem;color:#fff">${sig.symbol}</span>
         <span style="font-size:.6rem;padding:1px 6px;border-radius:4px;background:${dirColor}22;color:${dirColor};margin-left:6px">${sig.direction}</span>
         <span style="font-size:.55rem;padding:1px 5px;border-radius:4px;background:${tierBg}22;color:${tierBg};margin-left:4px">${sig.signal_tier}</span>
-        ${tsDisplay}
       </div>
       <div style="text-align:right;font-size:.7rem;color:#888">
         <div>${sig.agreement_count} systems agree</div>
@@ -2465,39 +2380,25 @@ function renderLeaderboard() {
     return;
   }
   
-  // Filter: only show systems that have closed trades (real performance data)
-  const withTrades = leaderboard.filter(s => s.closedPicks > 0);
-  const noTrades = leaderboard.filter(s => s.closedPicks === 0);
-
   let html = '';
-  withTrades.slice(0, 15).forEach((sys, idx) => {
+  leaderboard.slice(0, 10).forEach((sys, idx) => {
     const rankClass = idx === 0 ? 'rank-1' : idx === 1 ? 'rank-2' : idx === 2 ? 'rank-3' : '';
     const wrColor = sys.winRate >= 0.55 ? '#22c55e' : sys.winRate < 0.45 ? '#ef4444' : '#888';
     const qualityColor = sys.qualityScore >= 70 ? '#22c55e' : sys.qualityScore >= 50 ? '#eab308' : '#ef4444';
-    const tradeCount = sys.closedPicks;
-    const sampleNote = tradeCount < 10 ? ` <span title="Low sample size — ${tradeCount} trades" style="color:#eab308;cursor:help">*</span>` : '';
-
+    
     html += `
       <tr>
         <td class="${rankClass}">${idx + 1}</td>
         <td><strong>${sys.systemName.replace('ML: ', '')}</strong></td>
         <td><span style="font-size:.7rem;color:#888">${sys.category.replace(/_/g, ' ')}</span></td>
-        <td style="color:${wrColor};font-weight:600">${(sys.winRate * 100).toFixed(0)}%${sampleNote} <span style="font-size:.6rem;color:#555">(${sys.wins}W/${sys.losses}L)</span></td>
+        <td style="color:${wrColor};font-weight:600">${(sys.winRate * 100).toFixed(0)}%</td>
         <td style="color:${sys.sharpe30 > 0 ? '#22c55e' : '#888'}">${sys.sharpe30.toFixed(2)}</td>
-        <td>${sys.activePicks} <span style="font-size:.6rem;color:#555">/ ${tradeCount} closed</span></td>
+        <td>${sys.activePicks}</td>
         <td><span style="background:${qualityColor}22;color:${qualityColor};padding:2px 8px;border-radius:8px;font-size:.7rem">${sys.qualityScore}</span></td>
       </tr>
     `;
   });
-
-  // Show systems with no trades in a collapsed section
-  if (noTrades.length > 0) {
-    html += `<tr><td colspan="7" style="padding:12px 8px;border-top:2px solid #1e1e3a">
-      <details style="cursor:pointer"><summary style="color:#666;font-size:.75rem">${noTrades.length} system${noTrades.length>1?'s':''} with no closed trades (30d) — no WR/Sharpe available</summary>
-      <div style="margin-top:6px;font-size:.7rem;color:#555">${noTrades.map(s => s.systemName.replace('ML: ','')).join(', ')}</div>
-      </details></td></tr>`;
-  }
-
+  
   tbody.innerHTML = html;
 }
 
@@ -2543,7 +2444,7 @@ function renderUnifiedPickFeed() {
         <span class="dir ${dirClass}">${pick.direction}</span>
         <span class="system">${pick.systemName.replace('ML: ', '').substring(0, 15)}</span>
         <span style="font-size:.7rem;color:#666">E:${pick.entryPrice} TP:${pick.targetPrice} SL:${pick.stopPrice}</span>
-        <span class="quality" title="Quality Score ${pick.quality}/100 — composite of win rate, Sharpe ratio, drawdown and consensus" style="background:${qualityColor}22;color:${qualityColor};cursor:help">Quality: ${pick.quality}/100</span>
+        <span class="quality" style="background:${qualityColor}22;color:${qualityColor}">Q:${pick.quality}</span>
         <span class="time">${timeAgo}</span>
       </div>
     `;
