@@ -249,42 +249,57 @@ jobs:
                   print(f"  No entries to sync for {dbname}")
                   continue
 
-              # Step 2: Apply to destination
-              apply_payload = json.dumps({
-                  'token': token,
-                  'db': dbname,
-                  'source_site': 'findtorontoevents.ca',
-                  'source_row_counts': source_row_counts,
-                  'entries': entries,
-                  'dry_run': dry,
-              }).encode('utf-8')
-
+              # Step 2: Apply to destination in chunks (GoDaddy has ~1MB POST limit)
+              CHUNK_SIZE = 25
               apply_url = f'{dest_base}/db_sync_apply.php'
               applied_ids = []
+              total_applied = 0
+              total_skipped = 0
+              total_conflicts = 0
+              total_errors = 0
 
-              for attempt in range(3):
-                  try:
-                      req = urllib.request.Request(apply_url, data=apply_payload, headers={
-                          'Content-Type': 'application/json',
-                          'User-Agent': 'GitHub-Actions-BiSync/1.0',
-                      })
-                      with urllib.request.urlopen(req, timeout=120) as resp:
-                          apply_data = json.loads(resp.read())
-                      stats = apply_data.get('stats', {})
-                      applied_ids = apply_data.get('applied_ids', [])
-                      print(f"  Applied: {stats.get('applied', 0)}, Skipped: {stats.get('skipped', 0)}, "
-                            f"Conflicts: {stats.get('conflicts', 0)}, Errors: {stats.get('errors', 0)}")
-                      if apply_data.get('safeguard_warnings'):
-                          for w in apply_data['safeguard_warnings']:
-                              print(f"  ⚠️ SAFEGUARD: {w}")
-                      if apply_data.get('conflict_details'):
-                          for c in apply_data['conflict_details']:
-                              print(f"  ⚡ CONFLICT: {c}")
-                      break
-                  except Exception as e:
-                      print(f"  Apply attempt {attempt+1} failed: {e}")
-                      if attempt < 2:
-                          time.sleep(10)
+              chunks = [entries[i:i+CHUNK_SIZE] for i in range(0, len(entries), CHUNK_SIZE)]
+              print(f"  Applying in {len(chunks)} chunk(s) of up to {CHUNK_SIZE} entries each...")
+
+              for ci, chunk in enumerate(chunks):
+                  apply_payload = json.dumps({
+                      'token': token,
+                      'db': dbname,
+                      'source_site': 'findtorontoevents.ca',
+                      'source_row_counts': source_row_counts,
+                      'entries': chunk,
+                      'dry_run': dry,
+                  }).encode('utf-8')
+
+                  for attempt in range(3):
+                      try:
+                          req = urllib.request.Request(apply_url, data=apply_payload, headers={
+                              'Content-Type': 'application/json',
+                              'User-Agent': 'GitHub-Actions-BiSync/1.0',
+                          })
+                          with urllib.request.urlopen(req, timeout=120) as resp:
+                              apply_data = json.loads(resp.read())
+                          stats = apply_data.get('stats', {})
+                          chunk_ids = apply_data.get('applied_ids', [])
+                          applied_ids.extend(chunk_ids)
+                          total_applied += stats.get('applied', 0)
+                          total_skipped += stats.get('skipped', 0)
+                          total_conflicts += stats.get('conflicts', 0)
+                          total_errors += stats.get('errors', 0)
+                          if apply_data.get('safeguard_warnings'):
+                              for w in apply_data['safeguard_warnings']:
+                                  print(f"  ⚠️ SAFEGUARD: {w}")
+                          if apply_data.get('conflict_details'):
+                              for c in apply_data['conflict_details']:
+                                  print(f"  ⚡ CONFLICT: {c}")
+                          break
+                      except Exception as e:
+                          print(f"  Chunk {ci+1}/{len(chunks)} attempt {attempt+1} failed: {e}")
+                          if attempt < 2:
+                              time.sleep(10)
+
+              print(f"  Applied: {total_applied}, Skipped: {total_skipped}, "
+                    f"Conflicts: {total_conflicts}, Errors: {total_errors}")
 
               # Step 3: Mark as synced on source
               if len(applied_ids) > 0 and not dry:
@@ -354,38 +369,57 @@ jobs:
                   print(f"  No entries to sync for {dbname}")
                   continue
 
-              apply_payload = json.dumps({
-                  'token': token,
-                  'db': dbname,
-                  'source_site': 'torontoevent.net',
-                  'source_row_counts': source_row_counts,
-                  'entries': entries,
-                  'dry_run': dry,
-              }).encode('utf-8')
-
+              # Step 2: Apply to destination in chunks (avoid POST size limits)
+              CHUNK_SIZE = 25
               apply_url = f'{dest_base}/db_sync_apply.php'
               applied_ids = []
+              total_applied = 0
+              total_skipped = 0
+              total_conflicts = 0
+              total_errors = 0
 
-              for attempt in range(3):
-                  try:
-                      req = urllib.request.Request(apply_url, data=apply_payload, headers={
-                          'Content-Type': 'application/json',
-                          'User-Agent': 'GitHub-Actions-BiSync/1.0',
-                      })
-                      with urllib.request.urlopen(req, timeout=120) as resp:
-                          apply_data = json.loads(resp.read())
-                      stats = apply_data.get('stats', {})
-                      applied_ids = apply_data.get('applied_ids', [])
-                      print(f"  Applied: {stats.get('applied', 0)}, Skipped: {stats.get('skipped', 0)}, "
-                            f"Conflicts: {stats.get('conflicts', 0)}, Errors: {stats.get('errors', 0)}")
-                      if apply_data.get('safeguard_warnings'):
-                          for w in apply_data['safeguard_warnings']:
-                              print(f"  ⚠️ SAFEGUARD: {w}")
-                      break
-                  except Exception as e:
-                      print(f"  Apply attempt {attempt+1} failed: {e}")
-                      if attempt < 2:
-                          time.sleep(10)
+              chunks = [entries[i:i+CHUNK_SIZE] for i in range(0, len(entries), CHUNK_SIZE)]
+              print(f"  Applying in {len(chunks)} chunk(s) of up to {CHUNK_SIZE} entries each...")
+
+              for ci, chunk in enumerate(chunks):
+                  apply_payload = json.dumps({
+                      'token': token,
+                      'db': dbname,
+                      'source_site': 'torontoevent.net',
+                      'source_row_counts': source_row_counts,
+                      'entries': chunk,
+                      'dry_run': dry,
+                  }).encode('utf-8')
+
+                  for attempt in range(3):
+                      try:
+                          req = urllib.request.Request(apply_url, data=apply_payload, headers={
+                              'Content-Type': 'application/json',
+                              'User-Agent': 'GitHub-Actions-BiSync/1.0',
+                          })
+                          with urllib.request.urlopen(req, timeout=120) as resp:
+                              apply_data = json.loads(resp.read())
+                          stats = apply_data.get('stats', {})
+                          chunk_ids = apply_data.get('applied_ids', [])
+                          applied_ids.extend(chunk_ids)
+                          total_applied += stats.get('applied', 0)
+                          total_skipped += stats.get('skipped', 0)
+                          total_conflicts += stats.get('conflicts', 0)
+                          total_errors += stats.get('errors', 0)
+                          if apply_data.get('safeguard_warnings'):
+                              for w in apply_data['safeguard_warnings']:
+                                  print(f"  ⚠️ SAFEGUARD: {w}")
+                          if apply_data.get('conflict_details'):
+                              for c in apply_data['conflict_details']:
+                                  print(f"  ⚡ CONFLICT: {c}")
+                          break
+                      except Exception as e:
+                          print(f"  Chunk {ci+1}/{len(chunks)} attempt {attempt+1} failed: {e}")
+                          if attempt < 2:
+                              time.sleep(10)
+
+              print(f"  Applied: {total_applied}, Skipped: {total_skipped}, "
+                    f"Conflicts: {total_conflicts}, Errors: {total_errors}")
 
               if len(applied_ids) > 0 and not dry:
                   mark_payload = json.dumps({
