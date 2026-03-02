@@ -547,6 +547,29 @@ def save_tracking_json(conn):
     with open(TRACKING_OUTPUT, "w", encoding="utf-8") as f:
         json.dump(output, f, indent=2, default=str)
 
+    # Also write closed_picks.json in flat format for FC-PRO aggregator
+    closed_picks = []
+    for s in all_signals:
+        if s["status"] in ("WIN", "LOSS"):
+            closed_picks.append({
+                "symbol": s.get("symbol", ""),
+                "direction": s.get("direction", "BUY"),
+                "entry_price": s.get("entry_price", 0),
+                "exit_price": s.get("exit_price", 0),
+                "take_profit": s.get("tp", 0),
+                "stop_loss": s.get("sl", 0),
+                "status": s["status"],
+                "realized_pnl_pct": s.get("pnl_pct", 0),
+                "exit_reason": s.get("exit_reason", ""),
+                "algorithm": s.get("algorithm", s.get("strategy", "unknown")),
+                "entry_time": s.get("entry_time", ""),
+                "exit_time": s.get("exit_time", ""),
+                "asset_class": s.get("asset_class", "crypto"),
+            })
+    closed_path = DATA_DIR / "closed_picks.json"
+    with open(closed_path, "w", encoding="utf-8") as f:
+        json.dump(closed_picks, f, indent=2, default=str)
+
     return output
 
 

@@ -62,6 +62,9 @@ jobs:
       - name: Regenerate baby dashboard
         run: python incubator/backtest_team/generate_baby_strats_dashboard.py
 
+      - name: Export qualifying baby picks for FC-PRO
+        run: python battleground/export_top_picks.py || echo "Baby picks export skipped (non-fatal)"
+
       - name: Build run summary metrics
         id: metrics
         run: |
@@ -102,6 +105,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add \
             battleground/data/baby_strats_dashboard.json \
+            battleground/data/active_picks.json \
+            battleground/data/closed_picks.json \
             incubator/config/baby_strats_dashboard.json \
             incubator/agents/**/*.py.meta.json \
             incubator/backtest_results/forward_matches_*.json || true

@@ -77,7 +77,7 @@ SYSTEMS: dict[str, dict] = {
     "kimi": {
         "name": "KIMI Rise of the Claw",
         "active": "KIMI_RISEOFTHECLAW/data/active_picks.json",
-        "closed": None,
+        "closed": "KIMI_RISEOFTHECLAW/data/closed_picks.json",
         "tier": "watch",  # Forward testing, RF ranker in heuristic mode
         "ml": "RF Signal Ranker (heuristic mode)",
     },

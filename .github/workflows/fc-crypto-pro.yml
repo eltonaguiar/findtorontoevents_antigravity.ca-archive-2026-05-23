@@ -25,6 +25,9 @@ jobs:
       - name: Install dependencies
         run: pip install requests
 
+      - name: Refresh baby strat picks for FC-PRO
+        run: python battleground/export_top_picks.py || echo "Baby picks export skipped (non-fatal)"
+
       - name: Run FC-CRYPTO PRO scanner
         env:
           DISCORD_WEBHOOK_PROPICKS: ${{ secrets.DISCORD_WEBHOOK_PROPICKS }}
