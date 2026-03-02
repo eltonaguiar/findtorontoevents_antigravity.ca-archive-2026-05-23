@@ -36,6 +36,9 @@ jobs:
           python -m playwright install-deps chromium
         continue-on-error: true
 
+      - name: Install crawl4ai browsers
+        run: python -m crawl4ai.install || true
+
       # OPTIONAL: RSS feeds for Twitter (get from rss.app)
       # Set these in GitHub Settings > Secrets and variables > Actions
       - name: Run Twitter scraper
@@ -125,7 +128,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add predictions/data/ || true
+          git add predictions/data/*.json predictions/data/*.csv 2>/dev/null || true
+          git reset predictions/data/*.db predictions/data/*.db-journal 2>/dev/null || true
           git diff --staged --quiet || git commit -m "Prediction tracker update $(date -u '+%Y-%m-%d %H:%M UTC')"
           git pull --rebase origin main || true
-          git push || true
+          for i in 1 2 3; do git push && break || sleep 5; done

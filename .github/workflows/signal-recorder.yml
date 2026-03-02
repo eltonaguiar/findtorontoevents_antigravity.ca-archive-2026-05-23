@@ -19,30 +19,30 @@ jobs:
         run: pip install requests tradingview-ta
 
       - name: Record all system signals
-        run: python signal_recorder/system_scanner.py
+        run: PYTHONPATH=. python signal_recorder/system_scanner.py
 
       - name: Fetch TradingView technicals
-        run: python signal_recorder/tv_technicals.py
+        run: PYTHONPATH=. python signal_recorder/tv_technicals.py
 
       - name: Track signal outcomes
-        run: python signal_recorder/outcome_tracker.py
+        run: PYTHONPATH=. python signal_recorder/outcome_tracker.py
 
       - name: Forward-test tracker (Keltner + RSI-2 recommendation)
-        run: python signal_recorder/forward_test_picks.py
+        run: PYTHONPATH=. python signal_recorder/forward_test_picks.py
 
       - name: Run combo engine (nightly at 4:03 UTC or manual)
         if: contains(github.event.schedule, '3 4') || github.event_name == 'workflow_dispatch'
-        run: python signal_recorder/combo_engine.py
+        run: PYTHONPATH=. python signal_recorder/combo_engine.py
 
       - name: Export combos to Hub
         if: contains(github.event.schedule, '3 4') || github.event_name == 'workflow_dispatch'
-        run: python signal_recorder/export_hub_combos.py
+        run: PYTHONPATH=. python signal_recorder/export_hub_combos.py
 
       - name: Post combo findings to Discord
         if: contains(github.event.schedule, '3 4') || github.event_name == 'workflow_dispatch'
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-        run: python -c "from cross_aggregation.discord_notify import send_combo_findings; send_combo_findings()"
+        run: PYTHONPATH=. python -c "from cross_aggregation.discord_notify import send_combo_findings; send_combo_findings()"
 
       - name: Commit data
         run: |
@@ -51,4 +51,4 @@ jobs:
           git add signal_recorder/data/ hub/data/ || true
           git diff --staged --quiet || git commit -m "Signal recorder update $(date -u '+%Y-%m-%d %H:%M UTC')"
           git pull --rebase origin main || true
-          git push || true
+          for i in 1 2 3; do git push && break || sleep 5; done
