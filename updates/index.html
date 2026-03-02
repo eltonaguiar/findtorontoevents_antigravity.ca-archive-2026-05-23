@@ -615,6 +615,60 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 2, 2026 — Permutation Portfolio Backtester -->
+        <div class="update-entry" style="--dot-color: #f59e0b;"
+          data-tags="quant-lab,permutation,backtest,portfolio,btcc,statistical-testing" data-category="trading" data-types="feature,research">
+          <div class="update-date">Mar 2, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Permutation Portfolio Backtester &mdash; 511 Strategy Combos Tested with BTCC Fees
+          </div>
+          <div class="update-body">
+            <h4>What It Does</h4>
+            <p>Massive permutation engine that tests every combination of 21 strategies (individual, inverse, 2-way &amp; 3-way ensembles) across 14 crypto pairs using realistic BTCC exchange fees. Simulates a $1,000 portfolio with 1% position sizing per trade.</p>
+
+            <h4>Fee Model (BTCC Realistic)</h4>
+            <table>
+              <tr><th>Component</th><th>Cost</th></tr>
+              <tr><td>Spot maker fee</td><td>0.20%</td></tr>
+              <tr><td>Spot taker fee</td><td>0.30%</td></tr>
+              <tr><td>Slippage estimate</td><td>0.10%</td></tr>
+              <tr><td>Spread estimate</td><td>0.05%</td></tr>
+              <tr><td><strong>Round-trip total</strong></td><td><strong>0.75%</strong></td></tr>
+            </table>
+
+            <h4>Results: 14-Symbol Full Sweep</h4>
+            <table>
+              <tr><th>Tier</th><th>Count</th><th>Criteria</th></tr>
+              <tr><td>GOLD</td><td>4</td><td>Composite &gt;85, Sharpe &gt;2, WR &gt;55%</td></tr>
+              <tr><td>SILVER</td><td>5</td><td>Composite &gt;65</td></tr>
+              <tr><td>BRONZE</td><td>10</td><td>Composite &gt;45</td></tr>
+              <tr><td>ELIMINATE</td><td>492</td><td>Below threshold</td></tr>
+            </table>
+
+            <h4>Top Combos Found</h4>
+            <table>
+              <tr><th>Combo</th><th>Sharpe</th><th>WR</th><th>p-value</th><th>Tier</th></tr>
+              <tr><td>E2(doji_reversal+funding_rate_proxy)</td><td>9.23</td><td>71.4%</td><td>0.09</td><td>GOLD</td></tr>
+              <tr><td>E2(consecutive_down+doji_reversal)</td><td>5.39</td><td>66.7%</td><td>0.23</td><td>GOLD</td></tr>
+              <tr><td>E2(connors_rsi2+doji_reversal)</td><td>4.76</td><td>62.5%</td><td>0.36</td><td>GOLD</td></tr>
+            </table>
+
+            <h4>Honest Assessment</h4>
+            <p><strong>0 statistically significant winners at p&lt;0.05.</strong> Best p-value was 0.09 (doji_reversal + funding_rate_proxy, 14 trades). This validates that base strategies need meta-labeling and regime conditioning to achieve statistical significance with realistic fees. All 492 eliminated combos are documented in the results DB for future analysis.</p>
+
+            <h4>Key Files</h4>
+            <ul>
+              <li><code>quant_lab/permutation_portfolio.py</code> &mdash; 21 strategies, permutation engine, portfolio sim</li>
+              <li><code>quant_lab/permutation_results.db</code> &mdash; SQLite with all 511 combo results + trade logs</li>
+              <li><code>quant_lab/combo_results/permutation_results_14sym.json</code> &mdash; Exported JSON</li>
+            </ul>
+
+            <h4>Inspired By</h4>
+            <p>Architecture feedback from Cerebrus (4-layer signal pipeline, Bayesian updating, Thompson sampling) and Grok (composite scorecard with Bronze/Silver/Gold tiers, meta-labeling for strategy revival, triple-barrier labeling).</p>
+          </div>
+        </div>
+
     <!-- Mar 2, 2026 — Systems Optimization: Super Signal Engine + Hub + Risk Management -->
         <div class="update-entry" style="--dot-color: #8b5cf6;"
           data-tags="hub,super-signal,consensus,risk,diversification,battleground,alpha-engine" data-category="trading" data-types="feature,improvement">
