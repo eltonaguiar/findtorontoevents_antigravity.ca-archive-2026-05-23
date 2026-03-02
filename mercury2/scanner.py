@@ -8,7 +8,7 @@ Loads pre-trained models, fetches latest candles, runs inference through
 the risk engine, outputs active_picks.json + top_gainers.json.
 """
 
-import logging, json, sys, time, numpy as np, pandas as pd
+import logging, json, sys, time, os, numpy as np, pandas as pd
 from datetime import datetime, timezone
 
 from .config import (
@@ -137,12 +137,23 @@ def run_scan():
     now = datetime.now(timezone.utc)
     log.info(f"=== Mercury 2 Scanner v{VERSION} — {now.isoformat()} ===")
 
-    # ── 0. Validation gate — skip NEW picks if model failed DSR/PSR ──
+    # ── 0. Validation gate — warn if model failed DSR/PSR ──
     val_status = _check_validation_gate()
     validation_passed = val_status["passed"]
+    
+    # Check for FORCE_MODE override (allow picks despite validation failure)
+    force_mode = os.getenv('MERCURY2_FORCE_MODE', 'false').lower() == 'true'
+    
     if not validation_passed:
-        log.warning(f"  VALIDATION GATE: {val_status['reason']}")
-        log.warning("  Scanner will resolve existing picks but will NOT open new positions.")
+        log.warning(f"  ⚠️  VALIDATION GATE FAILED: {val_status['reason']}")
+        log.warning(f"  ⚠️  DSR={val_status.get('dsr', 0):.3f}, PSR={val_status.get('psr', 0):.3f}, Sharpe={val_status.get('sharpe', 0):.2f}")
+        
+        if force_mode:
+            log.warning("  🚨 FORCE_MODE enabled — generating picks anyway with WARNING flag")
+            validation_passed = True  # Override but mark picks
+        else:
+            log.warning("  Scanner will resolve existing picks but will NOT open new positions.")
+            log.warning("  Set MERCURY2_FORCE_MODE=true to override (picks will be marked with validation_warning)")
 
     # ── 1. Load models ──
     models = load_ensemble()
@@ -252,6 +263,12 @@ def run_scan():
             trade["system"] = SYSTEM_NAME
             trade["version"] = VERSION
             trade["status"] = "ACTIVE"
+            # Add validation warning if in force mode
+            if os.getenv('MERCURY2_FORCE_MODE', 'false').lower() == 'true':
+                trade["validation_warning"] = True
+                trade["validation_reason"] = val_status.get('reason', 'DSR/PSR validation failed')
+                trade["dsr"] = val_status.get('dsr', 0)
+                trade["psr"] = val_status.get('psr', 0)
             new_picks.append(trade)
             log.info(
                 f"  NEW: {sym} {trade['direction']} | "

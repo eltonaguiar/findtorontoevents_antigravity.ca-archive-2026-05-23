@@ -4,6 +4,15 @@ on:
   schedule:
     - cron: "5,35 * * * *"    # Every 30 min at :05 and :35 (avoid git conflicts)
   workflow_dispatch:
+    inputs:
+      force_mode:
+        description: 'Force pick generation despite validation failure (adds warning flag)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
 
 concurrency:
   group: mercury2-scan
@@ -32,8 +41,12 @@ jobs:
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           DISCORD_WEBHOOK_FRESHPICKS: ${{ secrets.DISCORD_WEBHOOK_FRESHPICKS }}
+          MERCURY2_FORCE_MODE: ${{ github.event.inputs.force_mode || 'false' }}
         run: |
           echo "=== Mercury 2 Scanner ==="
+          if [ "$MERCURY2_FORCE_MODE" = "true" ]; then
+            echo "⚠️  FORCE MODE ENABLED — Picks will be generated with validation_warning flag"
+          fi
           python -m mercury2
 
       - name: Commit results
