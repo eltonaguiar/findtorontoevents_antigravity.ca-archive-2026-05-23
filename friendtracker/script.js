@@ -80,6 +80,79 @@ function getInitials(name) {
     return name.split(/\s+/).filter(Boolean).map(function (w) { return w[0].toUpperCase(); }).slice(0, 2).join('');
 }
 
+// ── Photo Upload ────────────────────────────────
+
+var pendingPhoto = null; // base64 string for current form
+
+function handlePhotoUpload(e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+        showToast('Please select an image file', 'error');
+        return;
+    }
+    // Max 5MB raw input
+    if (file.size > 5 * 1024 * 1024) {
+        showToast('Image too large (max 5MB)', 'error');
+        return;
+    }
+
+    var reader = new FileReader();
+    reader.onload = function (ev) {
+        compressImage(ev.target.result, 200, 0.7, function (compressed) {
+            pendingPhoto = compressed;
+            var img = document.getElementById('avatarPreviewImg');
+            img.src = compressed;
+            img.classList.remove('hidden');
+            document.getElementById('avatarPreviewInitials').classList.add('hidden');
+            document.getElementById('removePhotoBtn').classList.remove('hidden');
+        });
+    };
+    reader.readAsDataURL(file);
+}
+
+function compressImage(dataUrl, maxSize, quality, callback) {
+    var img = new Image();
+    img.onload = function () {
+        var canvas = document.createElement('canvas');
+        var w = img.width;
+        var h = img.height;
+
+        // Scale down to maxSize x maxSize box
+        if (w > maxSize || h > maxSize) {
+            if (w > h) {
+                h = Math.round(h * maxSize / w);
+                w = maxSize;
+            } else {
+                w = Math.round(w * maxSize / h);
+                h = maxSize;
+            }
+        }
+
+        canvas.width = w;
+        canvas.height = h;
+        var ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        callback(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.src = dataUrl;
+}
+
+function removePhoto() {
+    pendingPhoto = '';
+    document.getElementById('friendPhoto').value = '';
+    document.getElementById('avatarPreviewImg').classList.add('hidden');
+    document.getElementById('avatarPreviewImg').src = '';
+    document.getElementById('avatarPreviewInitials').classList.remove('hidden');
+    document.getElementById('removePhotoBtn').classList.add('hidden');
+}
+
+function updateAvatarPreview() {
+    var name = document.getElementById('friendName').value.trim();
+    var initialsEl = document.getElementById('avatarPreviewInitials');
+    initialsEl.textContent = name ? getInitials(name) : '?';
+}
+
 // ── API Service ────────────────────────────────
 
 var API_BASE = (location.hostname === 'localhost' || location.protocol === 'file:')
@@ -418,8 +491,15 @@ function openAddFriend() {
     document.getElementById('friendForm').reset();
     document.getElementById('friendId').value = '';
     selectedTags = [];
+    pendingPhoto = null;
     renderSelectedTags();
     document.getElementById('tagSuggestions').innerHTML = '';
+    // Reset avatar preview
+    document.getElementById('avatarPreviewImg').classList.add('hidden');
+    document.getElementById('avatarPreviewImg').src = '';
+    document.getElementById('avatarPreviewInitials').classList.remove('hidden');
+    document.getElementById('avatarPreviewInitials').textContent = '?';
+    document.getElementById('removePhotoBtn').classList.add('hidden');
     document.getElementById('friendModal').classList.remove('hidden');
 }
 
@@ -444,6 +524,21 @@ function openEditFriend(id) {
     document.getElementById('friendLinkedin').value = friend.linkedin || '';
     document.getElementById('friendOtherSocial').value = friend.otherSocial || '';
     document.getElementById('friendCadence').value = friend.cadenceDays || '';
+
+    // Load photo
+    pendingPhoto = friend.photo || null;
+    if (friend.photo) {
+        document.getElementById('avatarPreviewImg').src = friend.photo;
+        document.getElementById('avatarPreviewImg').classList.remove('hidden');
+        document.getElementById('avatarPreviewInitials').classList.add('hidden');
+        document.getElementById('removePhotoBtn').classList.remove('hidden');
+    } else {
+        document.getElementById('avatarPreviewImg').classList.add('hidden');
+        document.getElementById('avatarPreviewImg').src = '';
+        document.getElementById('avatarPreviewInitials').classList.remove('hidden');
+        document.getElementById('avatarPreviewInitials').textContent = getInitials(friend.name);
+        document.getElementById('removePhotoBtn').classList.add('hidden');
+    }
 
     selectedTags = (friend.tags || []).slice();
     renderSelectedTags();
@@ -477,9 +572,16 @@ function saveFriend(e) {
         otherSocial: document.getElementById('friendOtherSocial').value.trim(),
         tags: selectedTags.slice(),
         cadenceDays: document.getElementById('friendCadence').value ? parseInt(document.getElementById('friendCadence').value) : null,
+        photo: pendingPhoto !== null ? pendingPhoto : undefined,
         hangouts: [],
         createdAt: todayStr()
     };
+
+    // Preserve photo from existing friend if not changed
+    if (pendingPhoto === null && !isNew) {
+        var existing = friends.find(function (f) { return f.id === id; });
+        if (existing) data.photo = existing.photo || '';
+    }
 
     // Try API first
     apiFetch('ft_save_friend.php', {
@@ -721,7 +823,7 @@ function renderFriends() {
                 '<button class="card-action-btn danger" onclick="event.stopPropagation(); deleteFriend(\'' + f.id + '\')" title="Delete">🗑</button>' +
             '</div>' +
             '<div class="friend-card-top">' +
-                '<div class="' + avatarClass + '">' + esc(getInitials(f.name)) + '</div>' +
+                '<div class="' + avatarClass + '">' + (f.photo ? '<img src="' + f.photo + '" alt="' + esc(f.name) + '">' : esc(getInitials(f.name))) + '</div>' +
                 '<div class="friend-info">' +
                     '<div class="friend-name">' + esc(f.name) + bdayBadge + '</div>' +
                     (f.nickname ? '<div class="friend-nickname">"' + esc(f.nickname) + '"</div>' : '') +
@@ -752,6 +854,11 @@ function openDetailModal(id) {
     var cadence = getCadenceStatus(friend);
 
     var html = '';
+
+    // Photo header
+    if (friend.photo) {
+        html += '<div style="text-align:center;margin-bottom:16px;"><div class="friend-avatar" style="width:80px;height:80px;margin:0 auto;font-size:32px;"><img src="' + friend.photo + '" alt="' + esc(friend.name) + '"></div></div>';
+    }
 
     // Overview
     html += '<div class="detail-section"><div class="detail-section-title">Overview</div><div class="detail-grid">';

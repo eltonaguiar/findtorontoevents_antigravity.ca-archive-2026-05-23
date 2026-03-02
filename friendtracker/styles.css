@@ -714,6 +714,69 @@ body {
     font-weight: 800;
     color: white;
     flex-shrink: 0;
+    overflow: hidden;
+    position: relative;
+}
+
+.friend-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+}
+
+/* ── Avatar Upload ──────────────────────────── */
+.avatar-upload-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.avatar-preview {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    overflow: hidden;
+    position: relative;
+}
+
+.avatar-preview-initials {
+    font-size: 28px;
+    font-weight: 800;
+    color: white;
+}
+
+.avatar-preview-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    position: absolute;
+    inset: 0;
+}
+
+.avatar-upload-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.avatar-upload-btn {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.avatar-remove-btn {
+    font-size: 11px !important;
+    padding: 4px 10px !important;
+    color: #f87171 !important;
+    border-color: rgba(239, 68, 68, 0.3) !important;
 }
 
 .friend-avatar.overdue {

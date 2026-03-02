@@ -137,10 +137,25 @@
 
                 <div class="form-section">
                     <h3 class="form-section-title">Basic Info</h3>
+                    <div class="form-group">
+                        <div class="avatar-upload-row">
+                            <div class="avatar-preview" id="avatarPreview">
+                                <span class="avatar-preview-initials" id="avatarPreviewInitials">?</span>
+                                <img class="avatar-preview-img hidden" id="avatarPreviewImg" alt="">
+                            </div>
+                            <div class="avatar-upload-controls">
+                                <label class="btn-secondary btn-sm avatar-upload-btn">
+                                    📷 Upload Photo
+                                    <input type="file" id="friendPhoto" accept="image/*" onchange="handlePhotoUpload(event)" hidden>
+                                </label>
+                                <button type="button" class="btn-secondary btn-sm avatar-remove-btn hidden" id="removePhotoBtn" onclick="removePhoto()">✕ Remove</button>
+                            </div>
+                        </div>
+                    </div>
                     <div class="form-row">
                         <div class="form-group">
                             <label>Name *</label>
-                            <input type="text" id="friendName" required placeholder="Friend's name">
+                            <input type="text" id="friendName" required placeholder="Friend's name" oninput="updateAvatarPreview()">
                         </div>
                         <div class="form-group">
                             <label>Nickname</label>
