@@ -9,7 +9,7 @@ import requests
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from db import get_db, get_active_predictions, resolve_prediction, export_leaderboard_json
 
-MAX_HOLD_HOURS = 168  # 7 days
+MAX_HOLD_HOURS = 48  # 2 days — social media predictions are short-lived
 LEADERBOARD_JSON = Path(__file__).parent.parent / "data" / "leaderboard.json"
 ACTIVE_JSON = Path(__file__).parent.parent / "data" / "active_predictions.json"
 
@@ -136,17 +136,47 @@ def _update_predictor_stats(conn, predictor_id: str, won: bool, pnl: float) -> N
             win_rate = CAST(wins AS REAL) / CASE WHEN total_predictions > 0 THEN total_predictions ELSE 1 END
         WHERE predictor_id = ?
     """, (predictor_id,))
+    # Update PnL stats from all resolved predictions
+    conn.execute("""
+        UPDATE predictors SET
+            avg_pnl_pct = (
+                SELECT AVG(outcome_pnl_pct) FROM predictions
+                WHERE predictor_id = ? AND outcome_pnl_pct IS NOT NULL
+            ),
+            best_pick_pnl = (
+                SELECT MAX(outcome_pnl_pct) FROM predictions
+                WHERE predictor_id = ? AND outcome_pnl_pct IS NOT NULL
+            ),
+            worst_pick_pnl = (
+                SELECT MIN(outcome_pnl_pct) FROM predictions
+                WHERE predictor_id = ? AND outcome_pnl_pct IS NOT NULL
+            )
+        WHERE predictor_id = ?
+    """, (predictor_id, predictor_id, predictor_id, predictor_id))
+    # Compute Sharpe ratio from resolved PnL values
+    pnl_rows = conn.execute("""
+        SELECT outcome_pnl_pct FROM predictions
+        WHERE predictor_id = ? AND outcome_pnl_pct IS NOT NULL
+    """, (predictor_id,)).fetchall()
+    sharpe = 0.0
+    if len(pnl_rows) >= 3:
+        pnls = [r[0] for r in pnl_rows]
+        mean_pnl = sum(pnls) / len(pnls)
+        std_pnl = (sum((x - mean_pnl) ** 2 for x in pnls) / len(pnls)) ** 0.5
+        if std_pnl > 0:
+            sharpe = round(mean_pnl / std_pnl, 4)
+    conn.execute("UPDATE predictors SET sharpe = ? WHERE predictor_id = ?", (sharpe, predictor_id))
     # Update tier
     row = conn.execute("SELECT * FROM predictors WHERE predictor_id = ?", (predictor_id,)).fetchone()
     if row:
         t = row["total_predictions"]
         wr = row["win_rate"]
-        s = row["sharpe"]
+        s = sharpe
         tier = "UNRANKED"
         if t >= 5:
-            if wr >= 0.65 and t >= 20 and s > 1.5:
+            if wr >= 0.65 and t >= 50:
                 tier = "ELITE"
-            elif wr >= 0.55 and t >= 10 and s > 0.5:
+            elif wr >= 0.55 and t >= 25:
                 tier = "PROVEN"
             elif wr >= 0.45:
                 tier = "MIXED"

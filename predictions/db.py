@@ -108,8 +108,9 @@ def insert_prediction(conn: sqlite3.Connection, pred: dict) -> int:
         INSERT INTO predictions
             (predictor_id, platform, symbol, direction, entry_price,
              take_profit, stop_loss, sentiment_score, source_url,
-             source_text, scraped_at, status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE')
+             source_text, scraped_at, status, is_known_analyst,
+             analyst_category, event_id, resolution_date)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, ?)
     """, (
         pred["predictor_id"], pred["platform"], pred["symbol"],
         pred["direction"], pred.get("entry_price"),
@@ -117,6 +118,10 @@ def insert_prediction(conn: sqlite3.Connection, pred: dict) -> int:
         pred.get("sentiment_score"), pred.get("source_url"),
         pred.get("source_text"),
         pred.get("scraped_at", datetime.now(timezone.utc).isoformat()),
+        pred.get("is_known_analyst", 0),
+        pred.get("analyst_category"),
+        pred.get("event_id"),
+        pred.get("resolution_date"),
     ))
     conn.commit()
     _upsert_predictor(conn, pred)
@@ -195,6 +200,77 @@ def _is_sample_prediction(pred: dict) -> bool:
     return "/sample" in url or "status/sample" in url
 
 
+def backfill_predictors(conn: sqlite3.Connection) -> int:
+    """Sync predictors table from predictions table.
+
+    Many scrapers (StockTwits, Reddit, Polymarket, etc.) bypass insert_prediction()
+    and do raw INSERTs, so their predictor_id never gets an entry in the predictors
+    table. This backfill fixes that by upserting from the predictions table.
+    """
+    conn.execute("""
+        INSERT OR IGNORE INTO predictors (predictor_id, platform, display_name, first_seen, last_active, total_predictions)
+        SELECT predictor_id, platform, predictor_id, MIN(scraped_at), MAX(scraped_at), COUNT(*)
+        FROM predictions
+        GROUP BY predictor_id
+    """)
+    # Update counts and stats for ALL predictors from actual prediction data
+    conn.execute("""
+        UPDATE predictors SET
+            total_predictions = (
+                SELECT COUNT(*) FROM predictions p WHERE p.predictor_id = predictors.predictor_id
+            ),
+            wins = (
+                SELECT COUNT(*) FROM predictions p
+                WHERE p.predictor_id = predictors.predictor_id
+                  AND p.status IN ('TP_HIT', 'EXPIRED_WIN')
+            ),
+            losses = (
+                SELECT COUNT(*) FROM predictions p
+                WHERE p.predictor_id = predictors.predictor_id
+                  AND p.status IN ('SL_HIT', 'EXPIRED_LOSS')
+            ),
+            last_active = (
+                SELECT MAX(scraped_at) FROM predictions p WHERE p.predictor_id = predictors.predictor_id
+            ),
+            avg_pnl_pct = (
+                SELECT AVG(outcome_pnl_pct) FROM predictions p
+                WHERE p.predictor_id = predictors.predictor_id
+                  AND p.outcome_pnl_pct IS NOT NULL
+            ),
+            best_pick_pnl = (
+                SELECT MAX(outcome_pnl_pct) FROM predictions p
+                WHERE p.predictor_id = predictors.predictor_id
+                  AND p.outcome_pnl_pct IS NOT NULL
+            ),
+            worst_pick_pnl = (
+                SELECT MIN(outcome_pnl_pct) FROM predictions p
+                WHERE p.predictor_id = predictors.predictor_id
+                  AND p.outcome_pnl_pct IS NOT NULL
+            )
+    """)
+    # Recompute win_rate from actual wins/total
+    conn.execute("""
+        UPDATE predictors SET
+            win_rate = CASE WHEN total_predictions > 0
+                THEN CAST(wins AS REAL) / total_predictions
+                ELSE 0.0 END
+    """)
+    # Recompute tiers
+    conn.execute("""
+        UPDATE predictors SET tier = CASE
+            WHEN total_predictions < 5 THEN 'UNRANKED'
+            WHEN total_predictions >= 50 AND win_rate >= 0.65 THEN 'ELITE'
+            WHEN total_predictions >= 25 AND win_rate >= 0.55 THEN 'PROVEN'
+            WHEN total_predictions >= 5  AND win_rate >= 0.45 THEN 'MIXED'
+            WHEN total_predictions >= 5 THEN 'LOSING'
+            ELSE 'UNRANKED'
+        END
+    """)
+    conn.commit()
+    count = conn.execute("SELECT COUNT(*) FROM predictors").fetchone()[0]
+    return count
+
+
 def export_analyst_json(conn: sqlite3.Connection, leaderboard_path: Path, active_path: Path) -> None:
     """Export analyst-specific leaderboard and active calls JSON files."""
     sample_predictors = get_sample_predictor_ids(conn)
@@ -222,6 +298,8 @@ def export_analyst_json(conn: sqlite3.Connection, leaderboard_path: Path, active
 
 
 def export_leaderboard_json(conn: sqlite3.Connection, path: Path) -> None:
+    # Backfill predictors from scrapers that bypass insert_prediction()
+    backfill_predictors(conn)
     sample_predictors = get_sample_predictor_ids(conn)
     # Get all predictors with at least 1 pick (not just 3+)
     leaders = [r for r in get_leaderboard(conn, min_picks=1) if r.get("predictor_id") not in sample_predictors]

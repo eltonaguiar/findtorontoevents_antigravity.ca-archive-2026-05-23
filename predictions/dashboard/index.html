@@ -103,6 +103,25 @@ tr.clickable{cursor:pointer}
 .empty-state{text-align:center;padding:40px;color:#555;font-style:italic}
 .refresh-note{text-align:center;color:#444;font-size:0.75rem;margin-top:30px;padding-bottom:20px}
 
+/* Consensus signal */
+.consensus-section{margin:24px 0}
+.consensus-section h2{font-size:1.2rem;color:#c4b5fd;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.consensus-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.consensus-card{background:#12121e;border:1px solid #1a1a2e;border-radius:8px;padding:12px 14px;transition:border-color 0.2s}
+.consensus-card:hover{border-color:#333}
+.consensus-card .sym-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.consensus-card .sym-name{font-size:1rem;font-weight:700;color:#e0e0e0}
+.consensus-card .consensus-pct{font-size:1.1rem;font-weight:700}
+.consensus-card .consensus-pct.bullish{color:#22c55e}
+.consensus-card .consensus-pct.bearish{color:#ef4444}
+.consensus-card .consensus-pct.neutral{color:#eab308}
+.consensus-bar{height:8px;border-radius:4px;overflow:hidden;background:#1a1a2e;display:flex}
+.consensus-bar .long-fill{background:linear-gradient(90deg,#22c55e,#16a34a);height:100%;transition:width 0.4s}
+.consensus-bar .short-fill{background:linear-gradient(90deg,#dc2626,#ef4444);height:100%;transition:width 0.4s}
+.consensus-card .meta-row{display:flex;justify-content:space-between;margin-top:6px;font-size:0.75rem;color:#666}
+.consensus-card .source-chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.consensus-card .source-chip{font-size:0.65rem;padding:1px 6px;border-radius:3px;background:#1a1a2e;color:#888;border:1px solid #2a2a3e}
+
 /* Modal for predictor detail */
 .modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.8);display:none;justify-content:center;align-items:center;z-index:1000;padding:20px}
 .modal-overlay.active{display:flex}
@@ -154,6 +173,13 @@ tr.clickable{cursor:pointer}
     <div class="stat-card"><div class="val" id="s-active">--</div><div class="lbl">Active</div></div>
     <div class="stat-card"><div class="val" id="s-top-wr">--</div><div class="lbl">Top Win Rate</div></div>
     <div class="stat-card"><div class="val" id="s-updated">--</div><div class="lbl">Last Update</div></div>
+  </div>
+
+  <!-- Crowd Consensus Signal -->
+  <div class="consensus-section">
+    <h2>🎯 Crowd Consensus (Aggregated Signal per Coin)</h2>
+    <div class="consensus-grid" id="consensus-grid"></div>
+    <div class="empty-state" id="consensus-empty" style="display:none">No active predictions to aggregate.</div>
   </div>
 
   <!-- Source Filters -->
@@ -228,7 +254,7 @@ tr.clickable{cursor:pointer}
     <div class="empty-state" id="active-empty" style="display:none">No active predictions right now.</div>
   </div>
 
-  <div class="refresh-note">Auto-refreshes every 60s | Tier: QUALIFYING(5+), PROVEN(25+ & WR>55%), ELITE(50+ & WR>65%)</div>
+  <div class="refresh-note">Auto-refreshes every 60s | Predictions expire after 48h | Tier: QUALIFYING(5+), PROVEN(25+ & WR>55%), ELITE(50+ & WR>65%)</div>
 </div>
 
 <!-- Modal for predictor detail -->
@@ -595,6 +621,63 @@ function timeSince(iso) {
   } catch { return ''; }
 }
 
+function renderConsensus() {
+  const preds = (currentData && currentData.active_predictions) || [];
+  const grid = document.getElementById('consensus-grid');
+  const empty = document.getElementById('consensus-empty');
+
+  if (!preds.length) { grid.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+
+  // Aggregate per symbol
+  const symbolMap = {};
+  for (const p of preds) {
+    const sym = p.symbol || 'UNKNOWN';
+    if (!symbolMap[sym]) symbolMap[sym] = { long: 0, short: 0, sources: {}, predictors: new Set() };
+    if (p.direction === 'LONG') symbolMap[sym].long++;
+    else symbolMap[sym].short++;
+    const src = (p.platform || 'unknown').toLowerCase();
+    symbolMap[sym].sources[src] = (symbolMap[sym].sources[src] || 0) + 1;
+    if (p.predictor_id) symbolMap[sym].predictors.add(p.predictor_id);
+  }
+
+  // Sort by total predictions descending
+  const symbols = Object.entries(symbolMap)
+    .map(([sym, d]) => ({ sym, ...d, total: d.long + d.short }))
+    .sort((a, b) => b.total - a.total);
+
+  grid.innerHTML = symbols.map(s => {
+    const longPct = s.total > 0 ? Math.round(s.long / s.total * 100) : 50;
+    const shortPct = 100 - longPct;
+    const isBullish = longPct >= 60;
+    const isBearish = longPct <= 40;
+    const label = isBullish ? 'BULLISH' : (isBearish ? 'BEARISH' : 'SPLIT');
+    const labelCls = isBullish ? 'bullish' : (isBearish ? 'bearish' : 'neutral');
+    const displaySym = s.sym.replace('USDT', '');
+
+    const sourceChips = Object.entries(s.sources)
+      .sort((a, b) => b[1] - a[1])
+      .map(([src, cnt]) => `<span class="source-chip">${src} ${cnt}</span>`)
+      .join('');
+
+    return `<div class="consensus-card">
+      <div class="sym-row">
+        <span class="sym-name">${displaySym}</span>
+        <span class="consensus-pct ${labelCls}">${longPct}% ${label}</span>
+      </div>
+      <div class="consensus-bar">
+        <div class="long-fill" style="width:${longPct}%"></div>
+        <div class="short-fill" style="width:${shortPct}%"></div>
+      </div>
+      <div class="meta-row">
+        <span>🟢 ${s.long} Long &nbsp;|&nbsp; 🔴 ${s.short} Short</span>
+        <span>${s.predictors.size} predictors</span>
+      </div>
+      <div class="source-chips">${sourceChips}</div>
+    </div>`;
+  }).join('');
+}
+
 function updateStats() {
   const lb = (currentData && currentData.leaderboard) || [];
   const active = (currentData && currentData.active_predictions) || [];
@@ -686,6 +769,7 @@ async function fetchData() {
   currentData = sanitizeData(data);
   renderDataWarning();
   updateStats();
+  renderConsensus();
   renderLeaderboard();
   renderNewPredictors();
   renderActive();

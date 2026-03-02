@@ -15,7 +15,7 @@ try:
 except ImportError:
     HAS_CLOUDSCRAPER = False
 
-from db import get_db
+from db import get_db, insert_prediction
 
 # StockTwits API
 STOCKTWITS_API = "https://api.stocktwits.com/api/2"
@@ -63,6 +63,7 @@ SL_RE = re.compile(r'(?:sl|stop.?loss)\s*[:@=\s]+\$?([\d,]+\.?\d*)', re.I)
 # Sentiment keywords
 BULLISH_WORDS = ['long', 'buy', 'bullish', 'pump', 'moon', 'accumulate', 'hodl', 'hold']
 BEARISH_WORDS = ['short', 'sell', 'bearish', 'dump', 'crash', 'panic', 'exit']
+NEGATION_WORDS = ["don't", "dont", "not", "never", "stop", "avoid", "wouldn't", "shouldnt", "shouldn't", "cant", "can't"]
 
 
 def fetch_stocktwits_data(st_symbol: str) -> tuple[list[dict], str]:
@@ -107,15 +108,27 @@ def extract_sentiment(message: dict, symbol: str) -> dict | None:
     elif basic_sentiment == "Bearish":
         direction = "SHORT"
     
-    # Fallback to keyword analysis
+    # Fallback to keyword analysis with negation detection
     if not direction:
+        has_negation = any(neg in text_lower for neg in NEGATION_WORDS)
         has_bullish = any(word in text_lower for word in BULLISH_WORDS)
         has_bearish = any(word in text_lower for word in BEARISH_WORDS)
         
-        if has_bullish and not has_bearish:
-            direction = "LONG"
-        elif has_bearish and not has_bullish:
-            direction = "SHORT"
+        # If both bullish and bearish keywords found, skip (ambiguous)
+        if has_bullish and has_bearish:
+            return None
+        
+        if has_negation:
+            # Negation flips the signal: "don't buy" = bearish, "don't sell" = bullish
+            if has_bullish and not has_bearish:
+                direction = "SHORT"
+            elif has_bearish and not has_bullish:
+                direction = "LONG"
+        else:
+            if has_bullish and not has_bearish:
+                direction = "LONG"
+            elif has_bearish and not has_bullish:
+                direction = "SHORT"
     
     if not direction:
         return None
@@ -195,31 +208,11 @@ def scrape_stocktwits() -> int:
             try:
                 pred = extract_sentiment(msg, symbol)
                 if pred:
-                    # Check for duplicates
-                    existing = conn.execute(
-                        "SELECT id FROM predictions WHERE source_url = ?",
-                        (pred["source_url"],)
-                    ).fetchone()
-                    
-                    if not existing:
-                        conn.execute("""
-                            INSERT INTO predictions
-                            (predictor_id, platform, symbol, direction, entry_price, take_profit,
-                             stop_loss, sentiment_score, source_url, source_text, scraped_at,
-                             status, is_known_analyst, analyst_category)
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?)
-                        """, (
-                            pred["predictor_id"], pred["platform"], pred["symbol"],
-                            pred["direction"], pred["entry_price"], pred["take_profit"],
-                            pred["stop_loss"], pred["sentiment_score"], pred["source_url"],
-                            pred["source_text"], pred["scraped_at"],
-                            pred["is_known_analyst"], pred["analyst_category"]
-                        ))
-                        conn.commit()
+                    pid = insert_prediction(conn, pred)
+                    if pid:
                         total += 1
                         extracted += 1
                         print(f"    + {pred['symbol']} {pred['direction']} by {pred['display_name']}")
-                        
             except Exception as e:
                 print(f"    Error: {e}")
         
