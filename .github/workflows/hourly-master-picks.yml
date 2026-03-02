@@ -134,6 +134,16 @@ jobs:
                   sent_fresh += 1
           
           print(f"Sent {sent_master} to #master-picks, {sent_fresh} to #freshpicks")
+          
+          # Send health score update (once every 4 hours based on current hour)
+          from datetime import datetime
+          current_hour = datetime.utcnow().hour
+          if current_hour % 4 == 0 or sent_master > 0:
+              print("Sending master-picks health score...")
+              if router.send_master_picks_health_score():
+                  print("Health score sent successfully")
+              else:
+                  print("Failed to send health score (may be normal if no data yet)")
           PYEOF
       
       - name: Commit consensus data

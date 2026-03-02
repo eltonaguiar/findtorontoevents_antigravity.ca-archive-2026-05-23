@@ -18,6 +18,14 @@ import requests
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# Import master-picks tracker
+try:
+    from signal_aggregator.master_picks_tracker import get_tracker
+    TRACKER_AVAILABLE = True
+except ImportError:
+    TRACKER_AVAILABLE = False
+    logger.warning("Master-picks tracker not available")
+
 
 class PicksRouter:
     """
@@ -150,6 +158,17 @@ class PicksRouter:
             
             if response.status_code == 204:
                 logger.info(f"Signal sent to #{channel}: {signal.get('symbol')}")
+                
+                # Log to master-picks tracker if sent to master_picks
+                if channel == 'master_picks' and TRACKER_AVAILABLE:
+                    try:
+                        tracker = get_tracker()
+                        systems = signal.get('systems', [signal.get('system', 'unknown')])
+                        tracker.add_pick(signal, systems)
+                        logger.info(f"Logged master-pick to tracker: {signal.get('symbol')}")
+                    except Exception as e:
+                        logger.error(f"Failed to log master-pick: {e}")
+                
                 return True
             else:
                 logger.error(f"Failed to send to #{channel}: {response.status_code}")
@@ -358,6 +377,44 @@ class PicksRouter:
             return response.status_code == 204
         except Exception as e:
             logger.error(f"Failed to send health report: {e}")
+            return False
+    
+    def send_master_picks_health_score(self) -> bool:
+        """
+        Send master-picks health score to #master-picks channel.
+        Returns True if sent successfully.
+        """
+        if not TRACKER_AVAILABLE:
+            logger.warning("Master-picks tracker not available")
+            return False
+        
+        webhook_url = self.webhooks.get('master_picks')
+        if not webhook_url:
+            logger.warning("No webhook configured for master_picks channel")
+            return False
+        
+        try:
+            tracker = get_tracker()
+            embed = tracker.format_health_embed()
+            
+            payload = {'embeds': [embed]}
+            
+            response = requests.post(
+                webhook_url,
+                json=payload,
+                timeout=10,
+                headers={'Content-Type': 'application/json'}
+            )
+            
+            if response.status_code == 204:
+                logger.info("Master-picks health score sent successfully")
+                return True
+            else:
+                logger.error(f"Failed to send health score: {response.status_code}")
+                return False
+                
+        except Exception as e:
+            logger.error(f"Error sending master-picks health score: {e}")
             return False
 
 
