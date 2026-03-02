@@ -615,6 +615,67 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 2, 2026 — Combinatory Backtester: Regime-Gated Signal Discovery -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="quant-lab,combinatory,backtest,inverse,regime,ensemble,discovery" data-category="trading" data-types="feature,research">
+          <div class="update-date">Mar 2, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Breakthrough</span>
+            Combinatory Backtester &mdash; 24,975 Trades Across 98 Combos Reveal Hidden Gold
+          </div>
+          <div class="update-body">
+            <h4>What We Built</h4>
+            <p>A new <code>quant_lab/combinatory_backtester.py</code> that systematically tests every failing strategy in 3 modes (Original, Inverse, Ensemble) across 11 regime filters on 5 symbols (BTC, ETH, SOL, DOGE, XRP) using 1,904 hourly bars each. Total: <strong>24,975 simulated trades</strong> with full entry/exit timestamps (EST), TP/SL, and regime classification.</p>
+
+            <h4>The #1 Discovery: Regime Gating Turns Losers Into Winners</h4>
+            <p>Failing strategies aren't universally broken &mdash; they fail in the <strong>wrong market regime</strong>. When you gate them to their correct regime, some become profitable:</p>
+            <table>
+              <tr><th>Combo</th><th>Sharpe</th><th>WR%</th><th>PF</th><th>PnL</th><th>Trades</th></tr>
+              <tr style="background:rgba(34,197,94,0.15)"><td><strong>ENSEMBLE_WINNER_MR_CRISIS_ONLY</strong></td><td><strong>11.62</strong></td><td><strong>77%</strong></td><td>401</td><td>+69.55</td><td>29</td></tr>
+              <tr style="background:rgba(34,197,94,0.1)"><td>ORIGINAL(smart_money_fvg) + crisis_only</td><td>68.57</td><td>70%</td><td>500</td><td>+18.14</td><td>6</td></tr>
+              <tr style="background:rgba(34,197,94,0.08)"><td>INVERSE(smart_money_fvg) + weak_trend</td><td>3.37</td><td>50.5%</td><td>2.09</td><td>+31.13</td><td>35</td></tr>
+              <tr style="background:rgba(34,197,94,0.06)"><td>ORIGINAL(momentum_mean_rev) + low_vol_only</td><td>3.18</td><td>52.7%</td><td>1.68</td><td>+67.25</td><td>164</td></tr>
+              <tr><td>ORIGINAL(monthly_seasonality) + low_vol_only</td><td>2.58</td><td>44%</td><td>1.49</td><td>+52.53</td><td>164</td></tr>
+              <tr><td>ORIGINAL(smart_money_fvg) + high_vol_only</td><td>1.76</td><td>40%</td><td>1.40</td><td>+16.26</td><td>31</td></tr>
+              <tr><td>INVERSE(exchange_netflow) + strong_trend</td><td>1.21</td><td>46.8%</td><td>1.20</td><td>+37.83</td><td>173</td></tr>
+            </table>
+
+            <h4>Key Insights</h4>
+            <ul>
+              <li><strong>Winner strategies + regime gate = best combo.</strong> The <code>ENSEMBLE_WINNER_MR_CRISIS_ONLY</code> fires 4 winning strategies (autocorrelation, multi-sigma, hurst, volume-profile) ONLY during mean-reverting or crisis regimes. Result: 77% WR, Sharpe 11.62.</li>
+              <li><strong>Smart Money FVG isn't dead &mdash; it's a crisis indicator.</strong> 70% WR and Sharpe 68 in crisis-only mode (small sample: 6 trades). ICT concepts work when the market is panicking, not during normal conditions.</li>
+              <li><strong>Momentum/MR blend works in LOW VOLATILITY.</strong> The strategy that lost everywhere becomes a 52.7%WR, Sharpe 3.18 winner when restricted to calm markets.</li>
+              <li><strong>Blind inversion doesn't work.</strong> <code>ENSEMBLE_INV_LOSERS_3+</code> (3+ inverse losers agree) = -90 PnL, 38% WR. You can't just flip all losers. But <strong>regime-gated inversions DO work</strong> (e.g., inverse FVG in weak trends).</li>
+              <li><strong>The "loser disagree" theory needs more data.</strong> <code>ENSEMBLE_WINNER_LOSER_DISAGREE</code> didn't produce enough trades to be conclusive.</li>
+            </ul>
+
+            <h4>Architecture Roadmap (Incorporating ChatGPT + Grok Feedback)</h4>
+            <p>Both AI systems independently recommended the same core architecture. Here's the plan:</p>
+            <ol>
+              <li><strong>Canonical Signal Schema</strong> &mdash; Every system emits: <code>timestamp, symbol, signal_name, direction, confidence, horizon, metadata</code>. Strategies consume signals, not raw data.</li>
+              <li><strong>Strategy Registry with Lineage</strong> &mdash; Each combo gets a <code>strategy_id = hash(definition)</code>. Failed strategies spawn descendants (S0 + extra gate = S1). The registry tracks: FAILED &rarr; PASSED &rarr; PAPER &rarr; GRADUATED &rarr; RETIRED.</li>
+              <li><strong>Staged Search (Not Brute Force)</strong> &mdash; Stage A: univariate sanity per signal. Stage B: beam search / genetic algorithm for top combos. Stage C: walk-forward final exam for finalists only.</li>
+              <li><strong>Meta-Labeling</strong> &mdash; A meta-model (XGBoost) learns <em>when to trust</em> each base signal using regime features. This is how dead strategies get conditionally resurrected.</li>
+              <li><strong>Live Paper Portfolios</strong> &mdash; Every combo runs as a paper portfolio with real-time P&amp;L, tracked via GitHub Actions every 30 min.</li>
+            </ol>
+
+            <h4>Files Created</h4>
+            <ul>
+              <li><code>quant_lab/combinatory_backtester.py</code> &mdash; Full backtester with regime precomputation, 7 failing + 4 winning strategies, 11 filters, 6 ensemble modes</li>
+              <li><code>quant_lab/combo_results/combo_results_*.json</code> &mdash; 98 combo metrics across 5 symbols</li>
+              <li><code>quant_lab/combo_results/combo_trades_*.json</code> &mdash; 24,975 individual trades with EST timestamps, TP/SL, regime tags</li>
+            </ul>
+
+            <h4>Next Steps (IDE Agent Action Items)</h4>
+            <ol>
+              <li>Build a <strong>regime-gated scanner</strong> that only activates winner strategies in MR/CRISIS regimes (our #1 finding)</li>
+              <li>Implement <strong>meta-labeling</strong> with XGBoost on regime + signal features (Lopez de Prado method)</li>
+              <li>Create a <strong>signal store</strong> in Parquet format for all systems' historical outputs</li>
+              <li>Add <strong>Freqtrade or vectorbt</strong> for faster permutation testing at scale</li>
+            </ol>
+          </div>
+        </div>
+
     <!-- Mar 2, 2026 — Permutation Portfolio Backtester -->
         <div class="update-entry" style="--dot-color: #f59e0b;"
           data-tags="quant-lab,permutation,backtest,portfolio,btcc,statistical-testing" data-category="trading" data-types="feature,research">
