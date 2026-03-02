@@ -637,7 +637,7 @@
               <tr style="border-bottom: 1px solid #1a1a2e;">
                 <td style="padding:4px;">1</td>
                 <td>Polymarket mapped politics to crypto (45 fake picks)</td>
-                <td>Word-boundary regex in <code>is_crypto_event()</code> and <code>extract_symbol_from_event()</code></td>
+                <td>Word-boundary regex &mdash; &ldquo;eth&rdquo; no longer matches &ldquo;whether&rdquo;, &ldquo;sol&rdquo; no longer matches &ldquo;solution&rdquo;</td>
               </tr>
               <tr style="border-bottom: 1px solid #1a1a2e;">
                 <td style="padding:4px;">2</td>
@@ -647,7 +647,7 @@
               <tr style="border-bottom: 1px solid #1a1a2e;">
                 <td style="padding:4px;">3</td>
                 <td>Entry price only 1% fill rate</td>
-                <td>Price validator already auto-fills from Binance; added DB index for dedup</td>
+                <td>Price validator auto-fills entry/TP/SL from Binance; added DB index for dedup</td>
               </tr>
               <tr style="border-bottom: 1px solid #1a1a2e;">
                 <td style="padding:4px;">4</td>
@@ -661,61 +661,60 @@
               </tr>
             </table>
 
-            <h4>Pages Improved</h4>
+            <h4>Where Users See Improvements</h4>
             <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
               <tr style="border-bottom: 1px solid #2a2a3e;">
-                <th style="text-align:left; padding:4px;">Page</th>
-                <th style="text-align:left;">URL</th>
-                <th>What Changes</th>
+                <th style="text-align:left; padding:4px;">Where</th>
+                <th style="text-align:left;">Link</th>
+                <th>What&rsquo;s Better Now</th>
               </tr>
               <tr style="border-bottom: 1px solid #1a1a2e;">
-                <td style="padding:4px;"><strong>Predictions Dashboard</strong></td>
-                <td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/predictions/dashboard/" style="color:#a78bfa" target="_blank">GitHub Pages</a></td>
-                <td>Leaderboard now sorted by pick count; stats bar shows correct totals; no more fake Polymarket picks</td>
+                <td style="padding:4px;">&#x1f4ca; <strong>Predictions Dashboard</strong></td>
+                <td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/predictions/dashboard/" style="color:#a78bfa" target="_blank">Open Dashboard</a></td>
+                <td>Most active predictors now appear at the top. Stats bar shows accurate totals (was 42 vs 362). 45 fake Polymarket &ldquo;crypto&rdquo; picks removed (Paris elections, NATO events, etc). Win rates will start populating as the price validator resolves picks.</td>
               </tr>
               <tr style="border-bottom: 1px solid #1a1a2e;">
-                <td style="padding:4px;"><strong>Hub (System Card)</strong></td>
-                <td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" style="color:#a78bfa" target="_blank">GitHub Pages</a></td>
-                <td>Predictions system card data is cleaner &mdash; fewer phantom picks inflate counts</td>
+                <td style="padding:4px;">&#x1f3e0; <strong>Hub &mdash; Predictions Card</strong></td>
+                <td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" style="color:#a78bfa" target="_blank">Open Hub</a></td>
+                <td>The Predictions system card (reads <code>predictions/data/active_predictions.json</code>) now shows only genuine crypto predictions. Pick count is no longer inflated by political event spam or burst duplicates.</td>
               </tr>
               <tr style="border-bottom: 1px solid #1a1a2e;">
-                <td style="padding:4px;"><strong>Cross-Aggregator Monitor</strong></td>
-                <td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/" style="color:#a78bfa" target="_blank">GitHub Pages</a></td>
-                <td>Predictions system contributes cleaner signals to consensus (no politics-as-crypto noise)</td>
+                <td style="padding:4px;">&#x1f4ac; <strong>Discord &mdash; Consensus Alerts</strong></td>
+                <td>Auto-posted to Discord channel</td>
+                <td>The cross-aggregator reads <code>predictions</code> as one of its 24 source systems (line 55 of <code>aggregator.py</code>). Cleaner social signals = <strong>better consensus picks</strong>. Previously, 45 fake Polymarket-to-crypto entries could vote LONG/SHORT alongside real systems, corrupting consensus. Now only genuine crypto predictions contribute to <code>!consensus</code> Discord alerts and the aggregator&rsquo;s MODERATE/STRONG tier scoring.</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">&#x1f50d; <strong>Cross-Aggregator Monitor</strong></td>
+                <td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/" style="color:#a78bfa" target="_blank">Open Monitor</a></td>
+                <td>The &ldquo;predictions&rdquo; row in the system grid no longer shows phantom picks. When predictions align with other systems (KIMI, Alpha, Mercury2), the consensus is now trustworthy rather than noise-corrupted.</td>
               </tr>
             </table>
 
-            <h4>Backend Impact (not visible on pages)</h4>
+            <h4>&#x1f680; New System Opportunity: Social Consensus Engine</h4>
+            <p>With clean social prediction data, a <strong>brand-new system</strong> can now be built using these signals:</p>
             <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
               <tr style="border-bottom: 1px solid #2a2a3e;">
-                <th style="text-align:left; padding:4px;">System</th>
-                <th>File</th>
-                <th>Change</th>
+                <th style="text-align:left; padding:4px;">Component</th>
+                <th>What It Would Do</th>
               </tr>
               <tr style="border-bottom: 1px solid #1a1a2e;">
-                <td style="padding:4px;">Polymarket Scraper</td>
-                <td><code>predictions/scrapers/polymarket_scraper.py</code></td>
-                <td>Word-boundary regex &mdash; &ldquo;eth&rdquo; no longer matches &ldquo;whether&rdquo;, &ldquo;sol&rdquo; no longer matches &ldquo;solution&rdquo;</td>
+                <td style="padding:4px;"><strong>Social Sentiment Consensus</strong></td>
+                <td>When 70%+ of social predictors (StockTwits, TradingView, Reddit, Polymarket) agree on direction for the same symbol within 4 hours &rarr; emit a &ldquo;Social Consensus&rdquo; BUY/SELL signal. Weight by predictor tier (ELITE=3x, PROVEN=2x).</td>
               </tr>
               <tr style="border-bottom: 1px solid #1a1a2e;">
-                <td style="padding:4px;">Prediction DB</td>
-                <td><code>predictions/db.py</code></td>
-                <td>Burst dedup (5-min window), accurate total count, sort by picks, new index</td>
+                <td style="padding:4px;"><strong>Social + Quant Confluence</strong></td>
+                <td>Combine social consensus with the Signal Recorder&rsquo;s combo engine: &ldquo;When social consensus BUY <em>and</em> KIMI BUY <em>and</em> TradingView 4H Strong Buy, what happens?&rdquo; &mdash; this is the win finder&rsquo;s highest-value combo to test.</td>
               </tr>
               <tr style="border-bottom: 1px solid #1a1a2e;">
-                <td style="padding:4px;">Dashboard UI</td>
-                <td><code>predictions/dashboard/index.html</code></td>
-                <td>Default sort: <code>total_predictions DESC</code> (was <code>win_rate DESC</code>)</td>
-              </tr>
-              <tr style="border-bottom: 1px solid #1a1a2e;">
-                <td style="padding:4px;">Leaderboard JSON</td>
-                <td><code>predictions/data/leaderboard.json</code></td>
-                <td>Auto-regenerated every 15 min by <code>social-prediction-tracker.yml</code> workflow</td>
+                <td style="padding:4px;"><strong>Predictor Track Record</strong></td>
+                <td>Once the price validator accumulates 50+ resolved picks per predictor, we can identify which <em>specific social media accounts</em> are profitable and build a &ldquo;Top Influencer&rdquo; signal that only follows PROVEN/ELITE tier predictors.</td>
               </tr>
             </table>
+            <p style="color:#f59e0b; margin-top:8px;"><strong>IDE Agent Task:</strong> Build a new <code>social_consensus_engine/</code> system that reads <code>predictions/data/leaderboard.json</code>, computes per-symbol sentiment ratios, and outputs <code>social_consensus_engine/data/active_picks.json</code> for the cross-aggregator and Hub to consume. Register it in <code>aggregator.py</code> SYSTEMS and <code>hub/index.html</code> SYSTEMS array.</p>
 
-            <h4>Deployment Chain</h4>
-            <p>Scrapers run &rarr; <code>price_validator.py</code> auto-fills entry prices &rarr; <code>export_leaderboard_json()</code> writes <code>predictions/data/leaderboard.json</code> &rarr; <code>deploy-riseoftheclaw.yml</code> copies to GitHub Pages &rarr; dashboard reads JSON on load + every 60s</p>
+            <h4>Data Pipeline</h4>
+            <p><code>social-prediction-tracker.yml</code> (every 15 min) &rarr; scrapers run &rarr; <code>price_validator.py</code> auto-fills entry/TP/SL from Binance &rarr; <code>export_leaderboard_json()</code> writes <code>predictions/data/leaderboard.json</code> &rarr; <code>deploy-riseoftheclaw.yml</code> deploys to GitHub Pages &rarr; dashboard auto-refreshes every 60s</p>
+            <p>Cross-aggregator reads <code>predictions/data/active_predictions.json</code> every 5 min &rarr; contributes to consensus picks &rarr; Discord alerts posted automatically</p>
           </div>
         </div>
 
