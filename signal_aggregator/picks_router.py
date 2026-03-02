@@ -59,6 +59,39 @@ class PicksRouter:
         self.available_channels = [k for k, v in self.webhooks.items() if v]
         logger.info(f"Available Discord channels: {self.available_channels}")
     
+    def _is_crypto_symbol(self, symbol: str) -> bool:
+        """Check if symbol is a cryptocurrency (not stock/ETF)."""
+        if not symbol:
+            return False
+        
+        symbol_upper = symbol.upper()
+        
+        # Stock/ETF symbols to exclude
+        stock_symbols = {
+            'SPY', 'QQQ', 'IWM', 'VIX', 'GLD', 'SLV', 'TLT', 'HYG',
+            'AAPL', 'MSFT', 'AMZN', 'GOOGL', 'TSLA', 'META', 'NVDA',
+            'NFLX', 'AMD', 'INTC', 'BA', 'DIS', 'JPM', 'V', 'MA',
+            'PG', 'KO', 'PEP', 'WMT', 'TGT', 'COST', 'HD', 'LOW'
+        }
+        
+        # Check if it's a known stock
+        if symbol_upper in stock_symbols:
+            return False
+        
+        # Check for stock patterns (no USDT, USD, BTC, ETH, etc.)
+        crypto_suffixes = ('USDT', 'USD', 'BTC', 'ETH', 'BNB', 'BUSD')
+        if any(symbol_upper.endswith(s) for s in crypto_suffixes):
+            return True
+        
+        # Check for common crypto patterns
+        crypto_patterns = ('-USD', '-USDT', 'PERP', 'SWAP')
+        if any(p in symbol_upper for p in crypto_patterns):
+            return True
+        
+        # Default: if it doesn't look like a stock ticker (1-4 chars, no suffix)
+        # be conservative and reject
+        return False
+    
     def _is_valid_signal(self, signal: Dict) -> bool:
         """
         Validate signal has all required fields with reasonable values.
@@ -71,6 +104,12 @@ class PicksRouter:
         for field in required:
             if field not in signal or signal[field] is None:
                 return False
+        
+        # Filter out non-crypto symbols (stocks, ETFs)
+        symbol = signal.get('symbol', '')
+        if not self._is_crypto_symbol(symbol):
+            logger.debug(f"Skipping non-crypto symbol: {symbol}")
+            return False
         
         # Check entry price is valid (not 0 or negative)
         entry = signal.get('entry_price')
