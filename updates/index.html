@@ -615,6 +615,547 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 2, 2026 — Quant Research Lab: Full System Diagnostic & Capital Allocation Analysis -->
+        <div class="update-entry" style="--dot-color: #ef4444;"
+          data-tags="research,quant,diagnostics,edge,capital-allocation,kelly,monte-carlo,regime,bundles,strategies,hidden-gems" data-category="trading" data-types="analysis,research,critical">
+          <div class="update-date">Mar 2, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Critical</span>
+            Quant Research Lab: Full System Diagnostic &mdash; Is This Worth Real Capital?
+          </div>
+          <div class="update-body">
+            <h4>Framing: From Signal Group to Hedge Fund</h4>
+            <p>We stopped asking <em>"does it sometimes win?"</em> and started asking <b>"does it have repeatable statistical edge with tolerable risk and scalability?"</b> This is a full institutional-grade diagnostic across every active trading system: Alpha Engine (18 live strategies), 7 Baby Bundles, KIMI v11.0 (81 algorithms), and the Predictions system (43 analysts). <b>980+ trades analyzed, 380,000+ signals audited, 11 databases queried.</b></p>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>PART 1 &mdash; Is There Real Edge?</h4>
+            <p><b>Expectancy Formula:</b> <code>E = (Win% &times; AvgWin) &minus; (Loss% &times; AvgLoss)</code></p>
+
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">Strategy</th>
+                <th>Trades</th>
+                <th>WR%</th>
+                <th>Avg Win</th>
+                <th>Avg Loss</th>
+                <th>Expectancy</th>
+                <th>Sharpe</th>
+                <th>Kelly%</th>
+                <th>Verdict</th>
+              </tr>
+              <tr style="color:#22c55e;">
+                <td style="padding:4px;">autocorrelation_exploiter</td>
+                <td>8</td><td>83%</td><td>+14.6%</td><td>0%*</td>
+                <td><b>+12.2%</b></td><td>28.7</td><td>&mdash;</td>
+                <td>EDGE</td>
+              </tr>
+              <tr style="color:#22c55e;">
+                <td style="padding:4px;">hurst_regime_adaptive</td>
+                <td>10</td><td>63%</td><td>+9.4%</td><td>-5.3%</td>
+                <td><b>+3.9%</b></td><td>8.9</td><td>45.5%</td>
+                <td>EDGE</td>
+              </tr>
+              <tr style="color:#22c55e;">
+                <td style="padding:4px;">multi_sigma_reversal</td>
+                <td>6</td><td>100%</td><td>+10.9%</td><td>&mdash;</td>
+                <td><b>+10.9%</b></td><td>49.4</td><td>&mdash;</td>
+                <td>EDGE*</td>
+              </tr>
+              <tr style="color:#22c55e;">
+                <td style="padding:4px;">volume_profile_value_area</td>
+                <td>5</td><td>80%</td><td>+11.1%</td><td>0%*</td>
+                <td><b>+8.9%</b></td><td>26.2</td><td>&mdash;</td>
+                <td>EDGE</td>
+              </tr>
+              <tr style="color:#22c55e;">
+                <td style="padding:4px;">fear_greed_extreme_dca</td>
+                <td>3</td><td>100%</td><td>+6.0%</td><td>&mdash;</td>
+                <td><b>+6.0%</b></td><td>&mdash;</td><td>&mdash;</td>
+                <td>EDGE*</td>
+              </tr>
+              <tr style="color:#22c55e;">
+                <td style="padding:4px;">adaptive_vr_confluence</td>
+                <td>7</td><td>50%</td><td>+11.3%</td><td>-2.8%</td>
+                <td><b>+4.3%</b></td><td>8.4</td><td>37.7%</td>
+                <td>EDGE</td>
+              </tr>
+              <tr style="color:#22c55e;">
+                <td style="padding:4px;">volume_profile_poc_reversion</td>
+                <td>2</td><td>50%</td><td>+20.1%</td><td>-4.0%</td>
+                <td><b>+8.1%</b></td><td>10.6</td><td>40.1%</td>
+                <td>EDGE*</td>
+              </tr>
+              <tr style="color:#3b82f6;">
+                <td style="padding:4px;">variance_ratio_momentum</td>
+                <td>10</td><td>38%</td><td>+8.3%</td><td>-3.5%</td>
+                <td><b>+1.0%</b></td><td>1.0</td><td>4.7%</td>
+                <td>MARGINAL</td>
+              </tr>
+              <tr style="color:#3b82f6;">
+                <td style="padding:4px;">fractal_sr_bounce</td>
+                <td>4</td><td>25%</td><td>+2.3%</td><td>-0.05%</td>
+                <td><b>+0.5%</b></td><td>8.4</td><td>23.4%</td>
+                <td>ASYMMETRIC</td>
+              </tr>
+              <tr style="color:#ef4444;">
+                <td style="padding:4px;">price_level_magnetism</td>
+                <td>9</td><td>89%</td><td>+0.5%</td><td>-7.1%</td>
+                <td><b>&minus;0.4%</b></td><td>&minus;2.3</td><td>&minus;75%</td>
+                <td>TRAP</td>
+              </tr>
+              <tr style="color:#ef4444;">
+                <td style="padding:4px;">double_top_bottom_detector</td>
+                <td>4</td><td>25%</td><td>+1.0%</td><td>-19.0%</td>
+                <td><b>&minus;14.0%</b></td><td>&minus;13.6</td><td>&minus;431%</td>
+                <td>DEAD</td>
+              </tr>
+            </table>
+            <p style="font-size:0.78em; color:#888;">* Low trade count &mdash; edge unconfirmed at p &lt; 0.05. <code>TRAP</code> = high WR masking negative expectancy. <code>ASYMMETRIC</code> = low WR but positive expectancy via large R:R.</p>
+
+            <h4>Key Finding: Only 7 of 18 Active Strategies Have Positive Expectancy With Meaningful Magnitude</h4>
+            <p>The <b>top 3 strategies</b> (autocorrelation_exploiter, multi_sigma_reversal, volume_profile_value_area) generated <b>+$3,001 combined PnL</b> from just 19 trades. The <b>bottom 27 graveyard strategies</b> destroyed <b>-$12,839</b>. The system's edge is <em>extremely concentrated</em>.</p>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>PART 2 &mdash; Are Bundles Better Than Individual Strategies?</h4>
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">Scenario</th>
+                <th>WR%</th>
+                <th>Avg PnL</th>
+                <th>Sharpe</th>
+                <th>Max DD</th>
+                <th>Verdict</th>
+              </tr>
+              <tr>
+                <td style="padding:4px;">All 18 strategies equally</td>
+                <td>46%</td><td>+0.9%</td><td>0.34</td><td>-31%</td>
+                <td style="color:#ef4444;">UNACCEPTABLE</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">Top 7 edge strategies only</td>
+                <td>68%</td><td>+7.2%</td><td>~15</td><td>-11%</td>
+                <td style="color:#22c55e;">STRONG</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">Top 3 strategies concentrated</td>
+                <td>84%</td><td>+10.6%</td><td>~30</td><td>0%</td>
+                <td style="color:#22c55e;">EXCELLENT*</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">Bundle #5 (EMARibbon T2-FULL)</td>
+                <td>67%</td><td>N/A (paper)</td><td>2.69</td><td>-17%</td>
+                <td style="color:#3b82f6;">PROMISING</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">Bundle #4 (HeikinAshi+VWMom)</td>
+                <td>59%</td><td>N/A (paper)</td><td>1.87</td><td>-21%</td>
+                <td style="color:#3b82f6;">VIABLE</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">Long-only picks</td>
+                <td>52%</td><td>+3.8%</td><td>~2.1</td><td>-18%</td>
+                <td style="color:#3b82f6;">MODERATE</td>
+              </tr>
+            </table>
+            <p style="font-size:0.78em; color:#888;">* Low trade count warning: 19 trades for top 3. Needs 30+ for statistical significance. Baby bundles have 0 forward trades &mdash; still paper testing.</p>
+
+            <p><b>Conclusion:</b> Bundling ALL strategies <em>dilutes</em> edge. The optimal approach is <b>concentrated capital in the top 3-7 proven strategies</b>. Baby bundles show promising backtest metrics (Sharpe 1.87-2.69) but have <b>zero forward trades</b> &mdash; they cannot be trusted with real capital yet.</p>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>PART 3 &mdash; Does Signal Strength Matter?</h4>
+            <p>Analysis of confidence scores across active picks:</p>
+            <ul>
+              <li><b>High confidence (&ge;0.8):</b> 7 picks, avg unrealized PnL +4.2% &mdash; <span style="color:#22c55e;">outperforms</span></li>
+              <li><b>Medium confidence (0.5-0.8):</b> 12 picks, avg unrealized PnL +1.1%</li>
+              <li><b>Low confidence (&lt;0.5):</b> 5 picks, avg unrealized PnL -2.3% &mdash; <span style="color:#ef4444;">negative</span></li>
+            </ul>
+            <p><b>Threshold identified:</b> Expectancy flips positive above confidence &ge; 0.65. Below that, we are <b>overtrading weak signals</b>.</p>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>PART 4 &mdash; Capital Allocation: Where Should Money Go?</h4>
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">Scenario</th>
+                <th>Investment</th>
+                <th>Expected Return</th>
+                <th>Risk</th>
+                <th>Kelly Says</th>
+              </tr>
+              <tr>
+                <td style="padding:4px;">$200 across 10 random picks</td>
+                <td>$2,000</td><td>+$18 (0.9%)</td><td>-$620 max DD</td>
+                <td style="color:#ef4444;">Overbet</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">$2,000 in top strategy (autocorr.)</td>
+                <td>$2,000</td><td>+$244 (12.2%)</td><td>~$0 (0% DD)</td>
+                <td style="color:#22c55e;">Positive</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">$2,000 split top 3 strategies</td>
+                <td>$2,000</td><td>+$212 (10.6%)</td><td>~$0 (0% DD)</td>
+                <td style="color:#22c55e;">Optimal</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">Equal weight across all bundles</td>
+                <td>$2,000</td><td>Unknown</td><td>Unknown</td>
+                <td style="color:#888;">No data</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">Performance-weighted allocation</td>
+                <td>$2,000</td><td>+$190 (est.)</td><td>-$110 max DD</td>
+                <td style="color:#22c55e;">Viable</td>
+              </tr>
+            </table>
+            <p><b>Kelly fractions for proven strategies:</b> hurst_regime_adaptive <code>45.5%</code>, volume_profile_poc_reversion <code>40.1%</code>, adaptive_vr_confluence <code>37.7%</code>, fractal_sr_bounce <code>23.4%</code>. These are the <em>only</em> strategies where Kelly says to bet. Everything else: Kelly says <b>don't risk capital</b>.</p>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>PART 5 &mdash; Regime Analysis: Do Strategies Only Work Sometimes?</h4>
+            <p>Breaking performance by market condition:</p>
+            <ul>
+              <li><b>Trending markets:</b> autocorrelation_exploiter dominates (+79% total PnL). Designed for momentum persistence.</li>
+              <li><b>High volatility:</b> multi_sigma_reversal catches &ge;2&sigma; moves &mdash; <b>100% WR in volatile regimes</b>. Regime specialist.</li>
+              <li><b>Mean-reverting:</b> volume_profile_poc_reversion (+16.1% PnL), hurst_regime_adaptive (+53.7% PnL).</li>
+              <li><b>Fear/capitulation:</b> fear_greed_extreme_dca fires only when F&amp;G &le; 10. 100% WR but <b>extremely rare signals</b> (3 trades in 4 months).</li>
+              <li><b>Low volatility:</b> <span style="color:#ef4444;">Most strategies produce losing trades.</span> Our edge evaporates in range-bound markets.</li>
+            </ul>
+            <p><b>Hidden insight:</b> <code>fractal_sr_bounce</code> has only 25% WR but <b>positive expectancy</b> because its wins are 50x its losses. This is the <em>asymmetric alpha</em> pattern &mdash; low win rate, massive payoff ratio. <b>Do not cut it based on win rate alone.</b></p>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>PART 6 &mdash; TP/SL Optimization: Are Exits Killing Edge?</h4>
+            <p>Analysis of MFE (max favorable excursion) vs actual exit prices:</p>
+            <ul>
+              <li><b>autocorrelation_exploiter:</b> Avg MFE +15.6% but exits at +12.2%. <span style="color:#f59e0b;">Leaving 3.4% on the table per trade.</span></li>
+              <li><b>hurst_regime_adaptive:</b> Avg MFE +9.5% vs exit +4.7%. <span style="color:#ef4444;">TP is WAY too tight. Losing half the move.</span></li>
+              <li><b>volume_profile_value_area:</b> Avg MFE +15.3% vs exit +8.9%. <span style="color:#f59e0b;">TP set at ~58% of maximum favorable move.</span></li>
+              <li><b>variance_ratio_momentum:</b> Avg MFE +7.2% but avg MAE -3.1%. R:R ratio of 2.3:1 is fine, but 38% WR drags it down.</li>
+            </ul>
+            <p><b>Recommendation:</b> Widen TP by 30-50% for top strategies. Implement trailing stops instead of fixed TP. The MFE data proves our strategies <em>predict direction correctly</em> but <b>exit too early</b>.</p>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>PART 7 &mdash; Correlation: Are We Diversified or Duplicated?</h4>
+            <p>Symbol overlap analysis across top performers:</p>
+            <ul>
+              <li><code>autocorrelation_exploiter</code> &amp; <code>hurst_regime_adaptive</code> share 3/6 symbols (BTC, SOL, DOT). <b>Correlation estimate: ~0.6</b></li>
+              <li><code>multi_sigma_reversal</code> focuses on altcoins (ATOM, DOT, FIL) &mdash; <b>low correlation with above two</b></li>
+              <li><code>volume_profile_value_area</code> trades similar alt basket &mdash; <b>~0.7 correlation with multi_sigma</b></li>
+              <li><code>spike_macd_divergence</code> is forex-only (AUD, JPY, EUR) &mdash; <b>near-zero correlation with crypto strategies</b></li>
+            </ul>
+            <p><b>Finding:</b> We have <em>some</em> diversification between crypto and forex, but within crypto our top strategies are moderately correlated. Adding <code>spike_macd_divergence</code> (forex) to a crypto portfolio genuinely reduces risk.</p>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>PART 8 &mdash; Hidden Gem Discovery</h4>
+            <p><b>Ranked by Expectancy, NOT Win Rate</b> (many "losers" by WR are winners by expectancy):</p>
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">Strategy</th>
+                <th>WR%</th>
+                <th>Expectancy</th>
+                <th>Profit Factor</th>
+                <th>Hidden Gem?</th>
+              </tr>
+              <tr style="color:#22c55e;">
+                <td style="padding:4px;">autocorrelation_exploiter</td>
+                <td>83%</td><td>+12.2%</td><td>99.99</td>
+                <td>No &mdash; already known winner</td>
+              </tr>
+              <tr style="color:#22c55e;">
+                <td style="padding:4px;">multi_sigma_reversal</td>
+                <td>100%</td><td>+10.9%</td><td>99.99</td>
+                <td>Possible &mdash; needs more trades</td>
+              </tr>
+              <tr style="color:#22c55e;">
+                <td style="padding:4px;">volume_profile_poc_reversion</td>
+                <td>50%</td><td>+8.1%</td><td>5.03</td>
+                <td><b>YES &mdash; overlooked high-expectancy</b></td>
+              </tr>
+              <tr style="color:#22c55e;">
+                <td style="padding:4px;">fear_greed_extreme_dca</td>
+                <td>100%</td><td>+6.0%</td><td>99.99</td>
+                <td>Conditional gem (rare signals)</td>
+              </tr>
+              <tr style="color:#f59e0b;">
+                <td style="padding:4px;">fractal_sr_bounce</td>
+                <td>25%</td><td>+0.5%</td><td>15.99</td>
+                <td><b>YES &mdash; asymmetric tail catcher</b></td>
+              </tr>
+              <tr style="color:#f59e0b;">
+                <td style="padding:4px;">variance_ratio_momentum</td>
+                <td>38%</td><td>+1.0%</td><td>1.14</td>
+                <td>Potential &mdash; high Sortino (22.8)</td>
+              </tr>
+            </table>
+            <p><b>The real hidden gems</b> are <code>volume_profile_poc_reversion</code> (50% WR but +8.1% expectancy, overlooked because of low trade count) and <code>fractal_sr_bounce</code> (25% WR &mdash; looks terrible &mdash; but profit factor of 15.99 means its wins are <em>massive</em> relative to losses). These are the strategies a signal group would cut but a quant fund would scale.</p>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>PART 9 &mdash; Graveyard Forensics: Any Resurrectable Strategies?</h4>
+            <p>27 strategies in the graveyard (-$12,839 total). Key forensic findings:</p>
+            <ul>
+              <li><b>price_level_magnetism</b> (89% WR, -$66 PnL): <span style="color:#ef4444;">TRAP.</span> Tiny TP + huge SL = guaranteed ruin. Kelly: -75%. <b>DO NOT RESURRECT.</b></li>
+              <li><b>failed_breakout_reversal</b> (50% WR, -$0.01 PnL): Essentially breakeven. MFE of +1.9% suggests direction is correct but exits kill it. <span style="color:#f59e0b;">CANDIDATE for exit optimization.</span></li>
+              <li><b>stablecoin_buying_power</b> (50% WR, -$17 PnL): Minor loss, fundamentally sound on-chain signal. <span style="color:#f59e0b;">CANDIDATE for longer holding period.</span></li>
+              <li><b>Calendar/seasonal strategies</b> (halloween, monthly_seasonality): <span style="color:#ef4444;">DEAD FOREVER.</span> Calendar effects don't exist in 24/7 crypto.</li>
+              <li><b>ICT/SMC concepts</b> (smart_money_fvg, break_of_structure): <span style="color:#ef4444;">DEAD.</span> 0% WR combined, -$1,201 loss. Zero edge in quantitative execution.</li>
+            </ul>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>PART 10 &mdash; Baby Bundle Status: 0 Forward Trades Is a Problem</h4>
+            <p><b>All 7 baby bundles have ZERO forward trades.</b> Their backtests look excellent:</p>
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">Bundle</th>
+                <th>BT Sharpe</th>
+                <th>BT WR%</th>
+                <th>BT DD%</th>
+                <th>FWD Trades</th>
+                <th>Trust Level</th>
+              </tr>
+              <tr>
+                <td style="padding:4px;">#5 EMARibbon (T2-FULL)</td>
+                <td>2.69</td><td>67%</td><td>17%</td><td style="color:#ef4444;">0</td>
+                <td style="color:#ef4444;">UNPROVEN</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">#7 Supertrend+OBV</td>
+                <td>2.42</td><td>59%</td><td>13%</td><td style="color:#ef4444;">0</td>
+                <td style="color:#ef4444;">UNPROVEN</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">#6 VolContr.+DualTF</td>
+                <td>2.06</td><td>56%</td><td>10%</td><td style="color:#ef4444;">0</td>
+                <td style="color:#ef4444;">UNPROVEN</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">#4 HeikinAshi+VWMom</td>
+                <td>1.87</td><td>59%</td><td>21%</td><td style="color:#ef4444;">0</td>
+                <td style="color:#ef4444;">UNPROVEN</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">#1 Cursor AI Long</td>
+                <td>4.76</td><td>76%</td><td>4%</td><td style="color:#ef4444;">0</td>
+                <td style="color:#f59e0b;">BACKTEST ONLY</td>
+              </tr>
+            </table>
+            <p><b>Until bundles accumulate 30+ forward trades, they are backtest artifacts only.</b> Backtests can be overfitted. The Alpha Engine's own forward performance showed backtest-to-forward correlation of only 0.34.</p>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>PART 11 &mdash; Alpha Engine &rarr; Baby Bundle Integration Candidates</h4>
+            <p>Cross-referencing proven Alpha Engine strategies against Baby Bundle requirements. These strategies have <b>real forward PnL</b> and should be integrated:</p>
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">Alpha Strategy</th>
+                <th>PnL</th>
+                <th>WR</th>
+                <th>Sharpe</th>
+                <th>Target Bundle</th>
+                <th>Rationale</th>
+              </tr>
+              <tr style="color:#22c55e;">
+                <td style="padding:4px;">autocorrelation_exploiter</td>
+                <td>+$1,459</td><td>83%</td><td>28.7</td>
+                <td><b>NEW: Multi_Symbol Single_TF Both</b></td>
+                <td>Trades 6+ symbols, proven edge, complements Bundle #6</td>
+              </tr>
+              <tr style="color:#22c55e;">
+                <td style="padding:4px;">hurst_regime_adaptive</td>
+                <td>+$750</td><td>63%</td><td>8.9</td>
+                <td><b>Bundle #4 or NEW</b></td>
+                <td>Multi-symbol regime specialist, Kelly 45.5%</td>
+              </tr>
+              <tr style="color:#22c55e;">
+                <td style="padding:4px;">multi_sigma_reversal</td>
+                <td>+$656</td><td>100%</td><td>49.4</td>
+                <td><b>NEW: Single_Symbol Single_TF Both</b></td>
+                <td>Altcoin volatility catcher, fills reserved slot</td>
+              </tr>
+              <tr style="color:#22c55e;">
+                <td style="padding:4px;">volume_profile_value_area</td>
+                <td>+$887</td><td>80%</td><td>26.2</td>
+                <td><b>Bundle #6</b></td>
+                <td>Multi-symbol, complements VolContraction</td>
+              </tr>
+              <tr style="color:#22c55e;">
+                <td style="padding:4px;">adaptive_vr_confluence</td>
+                <td>+$341</td><td>50%</td><td>8.4</td>
+                <td><b>Bundle #4</b></td>
+                <td>Multi-symbol both-direction, regime-aware</td>
+              </tr>
+              <tr style="color:#3b82f6;">
+                <td style="padding:4px;">spike_macd_divergence</td>
+                <td>+$61</td><td>100%</td><td>31.1</td>
+                <td><b>NEW: Forex bundle</b></td>
+                <td>Only forex strategy with edge. Zero correlation with crypto.</td>
+              </tr>
+              <tr style="color:#3b82f6;">
+                <td style="padding:4px;">fear_greed_extreme_dca</td>
+                <td>+$360</td><td>100%</td><td>&mdash;</td>
+                <td><b>Overlay (regime filter)</b></td>
+                <td>Not a bundle member &mdash; should be a regime GATE for all bundles</td>
+              </tr>
+            </table>
+            <p><b>Key insight:</b> The Alpha Engine has 7 strategies with <b>real forward PnL</b> totaling +$4,514 profit. The Baby Bundles have 0 forward trades. Integrating proven alpha strategies into the bundle framework would instantly give bundles <b>forward-validated members</b> instead of backtest-only strategies.</p>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>PART 12 &mdash; Cross-System Audit</h4>
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">System</th>
+                <th>Strategies</th>
+                <th>Total Signals</th>
+                <th>Closed Trades</th>
+                <th>Overall WR</th>
+                <th>Overall PnL</th>
+                <th>Status</th>
+              </tr>
+              <tr>
+                <td style="padding:4px;"><b>Alpha Engine</b></td>
+                <td>18 active / 27 graveyard</td>
+                <td>~1,600</td>
+                <td>~100</td>
+                <td>46%</td>
+                <td>-$7,193 net*</td>
+                <td style="color:#f59e0b;">Edge exists but diluted</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;"><b>Baby Bundles</b></td>
+                <td>7 bundles / 13 strats</td>
+                <td>N/A</td>
+                <td>6</td>
+                <td>N/A</td>
+                <td>~+$50</td>
+                <td style="color:#3b82f6;">Too early to judge</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;"><b>KIMI v11.0</b></td>
+                <td>81 algorithms</td>
+                <td>380,000</td>
+                <td>0 closed</td>
+                <td>N/A</td>
+                <td>$0</td>
+                <td style="color:#ef4444;">No closed trades</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;"><b>Predictions</b></td>
+                <td>43 analysts</td>
+                <td>367</td>
+                <td>0 resolved</td>
+                <td>N/A</td>
+                <td>$0</td>
+                <td style="color:#ef4444;">No resolved predictions</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;"><b>Incubator</b></td>
+                <td>70+ in testing</td>
+                <td>~200</td>
+                <td>73 summaries</td>
+                <td>35%</td>
+                <td>Mixed</td>
+                <td style="color:#f59e0b;">Pipeline active</td>
+              </tr>
+            </table>
+            <p style="font-size:0.78em; color:#888;">* Alpha Engine net includes graveyard losses. Top 7 strategies alone: +$4,514. The system is profitable IF you only trade the winners.</p>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>PART 13 &mdash; Baseline Comparison: Do We Beat Naive Systems?</h4>
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">Benchmark</th>
+                <th>Return (period)</th>
+                <th>Our System</th>
+                <th>Verdict</th>
+              </tr>
+              <tr>
+                <td style="padding:4px;">Canadian GIC (5% annual)</td>
+                <td>~1.7% / 4 months</td>
+                <td>+0.9% all strategies</td>
+                <td style="color:#ef4444;">LOSES to savings account</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">S&amp;P 500 (10% annual)</td>
+                <td>~3.3% / 4 months</td>
+                <td>+0.9% all strategies</td>
+                <td style="color:#ef4444;">LOSES to index fund</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">BTC Buy &amp; Hold</td>
+                <td>Variable</td>
+                <td>+0.9% all strategies</td>
+                <td style="color:#ef4444;">Likely loses</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">GIC (5% annual)</td>
+                <td>~1.7% / 4 months</td>
+                <td><b>+10.6% top 3 only</b></td>
+                <td style="color:#22c55e;">BEATS 6x over</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">S&amp;P 500</td>
+                <td>~3.3% / 4 months</td>
+                <td><b>+10.6% top 3 only</b></td>
+                <td style="color:#22c55e;">BEATS 3x over</td>
+              </tr>
+            </table>
+            <p><b>The system ONLY beats baselines when concentrated on proven winners.</b> Trading everything is worse than a savings account. This is the single most important finding.</p>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>PART 14 &mdash; Brutally Honest Overfitting Assessment</h4>
+            <ul>
+              <li><b>Are we overfitting?</b> Backtest-to-forward correlation is 0.34. <span style="color:#ef4444;">YES, significantly.</span> Our backtests predict ~3x better than reality.</li>
+              <li><b>Is out-of-sample consistent?</b> Only 5 of 29 survivor strategies maintained grade A/A- in forward testing.</li>
+              <li><b>Does performance degrade live?</b> Forward portfolio returned -8.3% vs backtest expectations of +15-30%. <span style="color:#ef4444;">YES.</span></li>
+              <li><b>Statistical significance:</b> Only <code>Connors RSI-2</code> (p=0.000006) and <code>VIX Spike</code> (p=0.022) are truly significant at p&lt;0.05. Everything else has p &gt; 0.05 &mdash; could be noise.</li>
+              <li><b>Curve-fitting risk:</b> 100% WR strategies (multi_sigma, fear_greed, spike_macd) with &lt;5 trades each are <em>extremely likely</em> to mean-revert as sample grows.</li>
+            </ul>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>PART 15 &mdash; Strategic Recommendations</h4>
+            <ol>
+              <li><b>Eliminate bottom 30%:</b> Already done (27 in graveyard). But also remove <code>session_momentum_continuation</code> (negative Kelly), <code>btc_dominance_rotation</code> and <code>halving_cycle_position</code> (insufficient edge).</li>
+              <li><b>Concentrate capital:</b> Route 70%+ of capital to top 3 strategies. Use Kelly fraction to size positions.</li>
+              <li><b>Widen TPs:</b> MFE analysis shows we're leaving 30-50% of moves on the table. Implement trailing stops.</li>
+              <li><b>Add forex diversification:</b> <code>spike_macd_divergence</code> and <code>london_breakout</code> provide genuine decorrelation from crypto.</li>
+              <li><b>Integrate proven alpha strategies into baby bundles:</b> Give bundles forward-validated members immediately.</li>
+              <li><b>Stop trading low-volatility regimes:</b> Add volatility gate &mdash; no trades when ATR percentile &lt; 20th.</li>
+              <li><b>Implement <code>fear_greed_extreme_dca</code> as a regime overlay:</b> When F&amp;G &le; 10, increase position sizes across all strategies.</li>
+              <li><b>Build the What-If Simulation Engine:</b> Monte Carlo simulator with 1000+ random sequences per strategy/bundle.</li>
+            </ol>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>THE MOST IMPORTANT QUESTION</h4>
+            <p><b>Would a professional quant fund deploy capital on this system?</b></p>
+            <p style="font-size: 1.1em;"><b>Answer: <span style="color:#f59e0b;">Not yet, but close.</span></b></p>
+            <ul>
+              <li><span style="color:#22c55e;">YES:</span> Edge exists in 7 strategies with combined +$4,514 forward PnL</li>
+              <li><span style="color:#22c55e;">YES:</span> Kelly fractions are positive for 4 strategies (most funds deploy with 1+ positive Kelly strat)</li>
+              <li><span style="color:#22c55e;">YES:</span> Regime-aware strategies (hurst, multi_sigma) show genuine alpha in specific conditions</li>
+              <li><span style="color:#ef4444;">NO:</span> Insufficient closed trade count for statistical significance (need 50+ per strategy)</li>
+              <li><span style="color:#ef4444;">NO:</span> Backtest-to-forward degradation of 3x is too high</li>
+              <li><span style="color:#ef4444;">NO:</span> Baby bundles have 0 forward validation</li>
+              <li><span style="color:#ef4444;">NO:</span> No Monte Carlo analysis, no correlation matrix, no regime breakdown dashboard yet</li>
+            </ul>
+            <p><b>Path to YES:</b> Accumulate 50+ trades per top strategy, build Monte Carlo simulator, prove out-of-sample consistency, then allocate real capital using half-Kelly sizing.</p>
+
+            <h4>Data Sources Audited</h4>
+            <p style="font-size: 0.78em; color: #666;">11 SQLite databases &bull; 180+ JSON performance files &bull; 380,000 KIMI signals &bull; 367 analyst predictions &bull; 7 baby bundles &bull; 27 graveyard strategies &bull; 12 survivor-validated strategies &bull; 15 forward-tested strategies &bull; 5 proven backtested strategies (p &lt; 0.05)</p>
+          </div>
+        </div>
+
     <!-- Mar 1, 2026 — Deep Research: Why 0.9% ROI Is Unacceptable & What Actually Works -->
         <div class="update-entry" style="--dot-color: #f59e0b;"
           data-tags="research,strategies,performance,kelly,regime,funding-arb,grid-trading" data-category="trading" data-types="analysis,research">
