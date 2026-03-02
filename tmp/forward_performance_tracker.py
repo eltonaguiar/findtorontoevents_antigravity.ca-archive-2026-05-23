@@ -75,6 +75,10 @@ def main():
         'Survivor Validated': ['crypto_keltner_compression_expansion_v1', 'crypto_vwap_deviation_reversion_volfilter_v1'],
         'Volatility Breakout': ['crypto_keltner_compression_expansion_v1', 'crypto_soc_mtf_orb_pivots_a06_v1'],
         'New Research (Mar 2026)': ['overnight_seasonality_btc', 'adx_range_mean_reversion', 'weekend_momentum', 'nr7_volatility_breakout', 'sma50_regime_filter', 'levine_adaptive_lookback_momentum', 'carter_squeeze_breakout'],
+        'Mutual Fund Beaters': ['fomc_drift_calendar', 'contrarian_fg_tiered', 'dual_momentum_crypto', 'hurst_regime_filter', 'pairs_spread_btceth', 'dca_rsi_adaptive'],
+        'Regime Adaptive': ['hurst_regime_filter', 'adx_range_mean_reversion', 'sma50_regime_filter'],
+        'Calendar & Seasonal': ['fomc_drift_calendar', 'overnight_seasonality_btc', 'weekend_momentum'],
+        'Contrarian Accumulators': ['contrarian_fg_tiered', 'dca_rsi_adaptive', 'drawdown_recovery_rsi'],
     }
 
     bundle_stats = []

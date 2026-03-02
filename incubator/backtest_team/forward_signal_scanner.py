@@ -766,6 +766,80 @@ TIER1_STRATEGIES = {
             "academic_basis": "Grayscale Research 2024: Sharpe ~1.9, beats B&H on returns AND vol",
         },
     },
+    # ─── MUTUAL FUND BEATING STRATEGIES (Mar 2, 2026) ───
+    # Targeting 15-25% annual return, Sharpe 0.8-1.5
+    "FOMCDriftCalendarStrategy": {
+        "file": "baby_strategies/fomc_drift_calendar.py",
+        "agent": "claude_code_deep_research_r11",
+        "best_pair": "BTCUSDT",
+        "best_params": {"entry_hours_before": 48, "tp_pct": 2.5, "sl_pct": 1.5},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "academic_basis": "Lucca & Moench 2015 (J. Finance): 7.7% annual alpha, 8 trades/yr",
+        },
+    },
+    "ContrarianFGTieredStrategy": {
+        "file": "baby_strategies/contrarian_fg_tiered.py",
+        "agent": "claude_code_deep_research_r11",
+        "best_pair": "BTCUSDT",
+        "best_params": {"tier1_fg": 10, "tier2_fg": 20, "tier3_fg": 30},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "academic_basis": "F&G ≤10: 100% hit rate for positive 30-day returns (historical)",
+        },
+    },
+    "DualMomentumCryptoStrategy": {
+        "file": "baby_strategies/dual_momentum_crypto.py",
+        "agent": "claude_code_deep_research_r11",
+        "best_pair": "BTCUSDT",
+        "best_params": {"lookback": 2160, "tp_pct": 5.0, "sl_pct": 4.0},
+        "tier1_sharpe": 1.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "academic_basis": "Antonacci 2014: ~15% CAGR, Sharpe ~1.0, dual momentum filter",
+        },
+    },
+    "HurstRegimeFilterStrategy": {
+        "file": "baby_strategies/hurst_regime_filter.py",
+        "agent": "claude_code_deep_research_r14",
+        "best_pair": "BTCUSDT",
+        "best_params": {"hurst_window": 200, "trend_threshold": 0.55, "mr_threshold": 0.45},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "academic_basis": "Hurst 1951, Mandelbrot 1968: H>0.5=trend, H<0.5=MR, adaptive regime",
+        },
+    },
+    "PairsSpreadBTCETHStrategy": {
+        "file": "baby_strategies/pairs_spread_btceth.py",
+        "agent": "claude_code_deep_research_r11",
+        "best_pair": "BTCUSDT",
+        "best_params": {"lookback": 480, "z_entry": 2.0, "tp_pct": 3.0, "sl_pct": 2.5},
+        "tier1_sharpe": 3.77,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "academic_basis": "Tadi 2025 (Financial Innovation): Sharpe 3.77, 75.2% annual",
+        },
+    },
+    "DCARSIAdaptiveStrategy": {
+        "file": "baby_strategies/dca_rsi_adaptive.py",
+        "agent": "claude_code_deep_research_r11",
+        "best_pair": "BTCUSDT",
+        "best_params": {"rsi_period": 14, "tp_pct": 4.0, "sl_pct": 3.0},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "academic_basis": "Edleson 1988 Value Averaging + RSI-timed DCA: +2-5% vs standard DCA",
+        },
+    },
 }
 
 # Binance symbols to scan
