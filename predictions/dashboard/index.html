@@ -653,11 +653,14 @@ function renderConsensus() {
     const isBearish = longPct <= 40;
     const label = isBullish ? 'BULLISH' : (isBearish ? 'BEARISH' : 'SPLIT');
     const labelCls = isBullish ? 'bullish' : (isBearish ? 'bearish' : 'neutral');
-    const displaySym = s.sym.replace('USDT', '');
+    const displaySym = s.sym.replace('USDT', '').replace(/[<>&"']/g, '');
 
     const sourceChips = Object.entries(s.sources)
       .sort((a, b) => b[1] - a[1])
-      .map(([src, cnt]) => `<span class="source-chip">${src} ${cnt}</span>`)
+      .map(([src, cnt]) => {
+        const safeSrc = String(src).replace(/[<>&"']/g, '');
+        return `<span class="source-chip">${safeSrc} ${parseInt(cnt) || 0}</span>`;
+      })
       .join('');
 
     return `<div class="consensus-card">

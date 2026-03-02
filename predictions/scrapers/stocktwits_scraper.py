@@ -63,7 +63,8 @@ SL_RE = re.compile(r'(?:sl|stop.?loss)\s*[:@=\s]+\$?([\d,]+\.?\d*)', re.I)
 # Sentiment keywords
 BULLISH_WORDS = ['long', 'buy', 'bullish', 'pump', 'moon', 'accumulate', 'hodl', 'hold']
 BEARISH_WORDS = ['short', 'sell', 'bearish', 'dump', 'crash', 'panic', 'exit']
-NEGATION_WORDS = ["don't", "dont", "not", "never", "stop", "avoid", "wouldn't", "shouldnt", "shouldn't", "cant", "can't"]
+NEGATION_WORDS = ["don't", "dont", "not", "never", "avoid", "wouldn't", "shouldnt", "shouldn't", "cant", "can't"]
+# Note: "stop" removed — conflicts with "stop loss", "stop order", etc.
 
 
 def fetch_stocktwits_data(st_symbol: str) -> tuple[list[dict], str]:

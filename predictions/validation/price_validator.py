@@ -130,12 +130,18 @@ def _calc_pnl(direction: str, entry: float, exit_price: float) -> float:
 
 
 def _update_predictor_stats(conn, predictor_id: str, won: bool, pnl: float) -> None:
-    col = "wins" if won else "losses"
-    conn.execute(f"""
-        UPDATE predictors SET {col} = {col} + 1,
-            win_rate = CAST(wins AS REAL) / CASE WHEN total_predictions > 0 THEN total_predictions ELSE 1 END
-        WHERE predictor_id = ?
-    """, (predictor_id,))
+    if won:
+        conn.execute("""
+            UPDATE predictors SET wins = wins + 1,
+                win_rate = CAST(wins AS REAL) / CASE WHEN total_predictions > 0 THEN total_predictions ELSE 1 END
+            WHERE predictor_id = ?
+        """, (predictor_id,))
+    else:
+        conn.execute("""
+            UPDATE predictors SET losses = losses + 1,
+                win_rate = CAST(wins AS REAL) / CASE WHEN total_predictions > 0 THEN total_predictions ELSE 1 END
+            WHERE predictor_id = ?
+        """, (predictor_id,))
     # Update PnL stats from all resolved predictions
     conn.execute("""
         UPDATE predictors SET
@@ -162,7 +168,7 @@ def _update_predictor_stats(conn, predictor_id: str, won: bool, pnl: float) -> N
     if len(pnl_rows) >= 3:
         pnls = [r[0] for r in pnl_rows]
         mean_pnl = sum(pnls) / len(pnls)
-        std_pnl = (sum((x - mean_pnl) ** 2 for x in pnls) / len(pnls)) ** 0.5
+        std_pnl = (sum((x - mean_pnl) ** 2 for x in pnls) / (len(pnls) - 1)) ** 0.5
         if std_pnl > 0:
             sharpe = round(mean_pnl / std_pnl, 4)
     conn.execute("UPDATE predictors SET sharpe = ? WHERE predictor_id = ?", (sharpe, predictor_id))
