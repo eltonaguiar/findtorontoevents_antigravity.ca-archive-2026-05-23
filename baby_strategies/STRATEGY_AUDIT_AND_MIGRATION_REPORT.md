@@ -1,5 +1,9 @@
 # Baby Strategies Audit & Migration Report
-## March 1, 2026
+## March 1, 2026 (Updated Mar 2 — DNA Integration)
+
+---
+
+> **DNA System Note (Mar 2 2026):** All surviving strategies from this audit now feed into the **Strategy DNA Evolutionary Engine** (`meta_strategy/strategy_genome.py`). Strategies are encoded as genomes with 5 chromosome groups, bred through 50 generations of evolution with PSO swarm optimization, stress-tested against 5 nightmare market scenarios, and filtered by a Meta-Label ML classifier before execution. Failed/eliminated strategies from this audit are used as negative fitness examples during evolution. See `BABY_STRATEGY_GEN_PROMPT.md` for full DNA pipeline documentation.
 
 ---
 

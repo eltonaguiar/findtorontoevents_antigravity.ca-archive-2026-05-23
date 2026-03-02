@@ -1,7 +1,19 @@
 # Strategy Graveyard
 
-**Last Updated:** 2026-03-01
-**Method:** Kelly Criterion Audit + Forward Performance Analysis
+**Last Updated:** 2026-03-02
+**Method:** Kelly Criterion Audit + Forward Performance Analysis + DNA Fitness Elimination
+
+---
+
+## Integration with Strategy DNA System
+
+The graveyard now feeds directly into the **Strategy DNA Engine**:
+- Graveyard strategies have their genomes marked as **non-viable** — they will never be selected as parents during evolution
+- Their DNA patterns are used as **negative examples** to penalize similar gene combinations during mutation
+- The **Autopoietic Monitor** can automatically graveyard strategies that trigger a drawdown spiral (5 consecutive failures → ELIMINATED)
+- Graveyarded strategy signals are **excluded from the Meta-Label Filter** training data to avoid poisoning the ML classifier
+
+**DNA Elimination Path:** Active → Probation (3 failures) → Eliminated (5 failures) → Graveyard (negative Kelly)
 
 ---
 

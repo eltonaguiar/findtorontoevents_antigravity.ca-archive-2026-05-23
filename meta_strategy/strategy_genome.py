@@ -45,13 +45,27 @@ from meta_strategy.db import get_db, register_permutation, get_winners
 # ── Constants ─────────────────────────────────────────────────────
 
 KNOWN_SYSTEMS = [
+    # Core signal engines
     "alpha_engine", "claws_of_doom", "crypto_ml_edge", "mercury2",
     "regime_terminal", "social_predict", "goldmine", "stocks_comp",
-    "ml_bg_a", "ml_bg_b", "ml_bg_c", "ml_bg_d", "ml_bg_e",
-    "kimi_rotc", "signal_engine", "breakout_a", "breakout_b",
-    "breakout_c", "ensemble", "ml_crypto_pred", "incubator_fwd",
-    "quantum_fusion", "crypto_gainer",
+    # ML Battleground systems
+    "ml_bg_a", "ml_bg_b", "ml_bg_c", "ml_bg_d", "ml_bg_e", "ml_bg_ensemble",
+    # KIMI systems (both current and legacy)
+    "kimi_rotc", "kimi", "kimi_feb17",
+    # Signal/breakout engines
+    "signal_engine", "breakout_a", "breakout_b", "breakout_c",
+    # ML/prediction systems
+    "ensemble", "ml_crypto_pred", "claude_gainer", "crypto_gainer",
+    # Cross-system and meta
+    "incubator_fwd", "quantum_fusion", "fc_crypto_pro",
+    "cross_agg", "predictions", "baby_bundle_top",
 ]
+
+# Normalize system name aliases (different IDs that refer to same system)
+SYSTEM_ALIASES = {
+    "kimi": "kimi_rotc",
+    "ml_bg_ensemble": "ensemble",
+}
 
 LOGIC_TYPES = [
     "majority", "unanimous", "weighted", "cascade",
@@ -59,16 +73,26 @@ LOGIC_TYPES = [
     "bayesian", "dempster_shafer", "regime_aware",
 ]
 
-REGIME_GATES = ["bull", "bear", "sideways", "all"]
+REGIME_GATES = [
+    "bull", "bear", "sideways", "all",
+    "extreme_fear", "fear", "greed", "extreme_greed",
+    "high_vol", "low_vol",
+]
 
 CONFLUENCE_WINDOWS = [15, 30, 60, 120, 240, 480, 1440]  # minutes
 
 DATA_DIR = Path(__file__).parent / "data"
 EVOLVED_PATH = DATA_DIR / "evolved_genomes.json"
 
+
+def normalize_system_name(name: str) -> str:
+    """Resolve system name aliases to canonical form."""
+    return SYSTEM_ALIASES.get(name, name)
+
 # ── Indicator Gene Library (entry/exit logic building blocks) ────
 
 ENTRY_INDICATOR_GENES = [
+    # Original entry genes
     {"type": "consensus", "threshold": 0.6, "desc": "N systems agree above threshold"},
     {"type": "weighted_vote", "threshold": 0.5, "desc": "Confidence-weighted majority"},
     {"type": "cascade", "timeout_bars": 4, "desc": "Primary confirms, then secondary within timeout"},
@@ -77,6 +101,52 @@ ENTRY_INDICATOR_GENES = [
     {"type": "volume_confirm", "mult": 1.5, "desc": "Require above-average volume"},
     {"type": "divergence_check", "period": 14, "desc": "RSI/price divergence confirmation"},
     {"type": "regime_filter", "allowed": ["bull", "sideways"], "desc": "Only trade in specified regimes"},
+    # ML Confidence gates — lets evolution discover ML-mode signals outperform heuristic
+    {"type": "ml_confidence_gate", "min_ml_score": 0.65, "require_ml_mode": True,
+     "desc": "Only fire when ML system confidence exceeds threshold"},
+    {"type": "ml_ensemble_gate", "min_models_agree": 2, "min_avg_score": 0.6,
+     "desc": "Require multiple ML models to agree above threshold"},
+    # On-chain data gates — exchange flow, MVRV, NVT
+    {"type": "onchain_netflow_gate", "max_netflow_btc": 0, "desc": "Only long when exchange netflow negative (accumulation)"},
+    {"type": "onchain_mvrv_gate", "max_mvrv_z": 3.0, "min_mvrv_z": -0.5,
+     "desc": "Block longs when MVRV overvalued, block shorts when undervalued"},
+    {"type": "onchain_composite_gate", "min_score": 0.6,
+     "desc": "Require on-chain composite score (MVRV+Vol+F&G+Whale) above threshold"},
+    # Funding rate gates — perp market structure signals
+    {"type": "funding_rate_gate", "max_funding_pct": 0.01, "min_funding_pct": -0.01,
+     "desc": "Gate based on current funding rate — block overleveraged direction"},
+    {"type": "funding_divergence_gate", "lookback_hours": 48,
+     "desc": "Detect funding rate divergence from price trend"},
+    # Fear & Greed gates
+    {"type": "fear_greed_gate", "min_fg": 0, "max_fg": 100,
+     "desc": "Only trade within specified Fear & Greed range"},
+    {"type": "extreme_sentiment_gate", "extreme_fear_max": 15, "extreme_greed_min": 85,
+     "desc": "Contrarian gate — only fires at sentiment extremes"},
+    # Cross-asset gates
+    {"type": "btc_dominance_gate", "min_dom": 40.0, "max_dom": 65.0,
+     "desc": "Gate altcoin trades based on BTC dominance range"},
+    {"type": "cross_asset_correlation_gate", "asset": "SPX", "max_corr": 0.8,
+     "desc": "Only trade when BTC-SPX correlation is below threshold"},
+    {"type": "vix_gate", "max_vix": 30.0,
+     "desc": "Block new longs above VIX threshold — panic mode"},
+    # Session/time-of-day gates
+    {"type": "session_gate", "sessions": ["london", "newyork"],
+     "desc": "Only trade during specified market sessions"},
+    {"type": "hour_range_gate", "start_hour_utc": 8, "end_hour_utc": 20,
+     "desc": "Only trade within specified UTC hour range"},
+    # Social/sentiment gates
+    {"type": "social_sentiment_gate", "min_score": 0.6,
+     "desc": "Require social sentiment score above threshold"},
+    {"type": "whale_activity_gate", "min_whale_score": 0.5,
+     "desc": "Only trade when whale accumulation signal is active"},
+    # Volatility regime gates
+    {"type": "atr_percentile_gate", "min_pct": 30, "max_pct": 85,
+     "desc": "Trade only in moderate volatility range (ATR percentile)"},
+    {"type": "dvol_gate", "max_dvol": 80.0,
+     "desc": "Block trades when crypto implied vol (DVOL) is extreme"},
+    # Liquidation data gates
+    {"type": "liquidation_cascade_gate", "min_liq_usd": 50_000_000,
+     "desc": "Contrarian long after large liquidation cascade"},
 ]
 
 EXIT_INDICATOR_GENES = [
@@ -85,6 +155,12 @@ EXIT_INDICATOR_GENES = [
     {"type": "time_exit", "max_bars": 48, "desc": "Exit after N bars regardless"},
     {"type": "signal_exit", "desc": "Exit when opposing signal fires"},
     {"type": "volatility_exit", "atr_mult": 2.0, "desc": "Exit at N*ATR from entry"},
+    # New exit genes
+    {"type": "partial_tp", "tp1_pct": 0.03, "tp1_close_pct": 0.5, "tp2_pct": 0.06,
+     "desc": "Partial take-profit: close 50% at TP1, rest at TP2"},
+    {"type": "regime_change_exit", "desc": "Exit when detected market regime changes"},
+    {"type": "ml_confidence_exit", "min_hold_confidence": 0.4,
+     "desc": "Exit when ML hold confidence drops below threshold"},
 ]
 
 # ── Genome dataclass ──────────────────────────────────────────────
@@ -123,9 +199,12 @@ class Genome:
     # ── Risk genes ──
     risk_genes: dict = field(default_factory=lambda: {
         "position_size_pct": 0.02,      # 2% per trade
+        "sizing_mode": "fixed",          # fixed | kelly | half_kelly | volatility_scaled
         "max_drawdown_kill": 0.20,       # kill at 20% DD
         "max_correlated_positions": 3,   # max positions with >0.7 correlation
         "volatility_lookback": 20,       # bars for vol calculation
+        "max_portfolio_heat": 0.10,      # max total portfolio risk (sum of open position risks)
+        "drawdown_throttle": True,       # reduce sizing during drawdowns
     })
 
     # ── Meta genes ──
@@ -134,6 +213,10 @@ class Genome:
         "correlation_tolerance": 0.7,    # max allowed inter-system correlation
         "adaptation_rate": 0.01,         # learning rate for online updates
         "decay_factor": 0.95,            # weight decay for older signals
+        "ml_system_priority": 1.0,       # weight multiplier for ML-backed systems (0.5-2.0)
+        "onchain_weight": 0.5,           # how much on-chain signals influence entry (0.0-1.0)
+        "sentiment_weight": 0.3,         # how much F&G/social sentiment influences entry (0.0-1.0)
+        "cross_asset_awareness": True,   # whether to consider BTC dom, DXY, VIX
     })
 
     # ── Tracking ──

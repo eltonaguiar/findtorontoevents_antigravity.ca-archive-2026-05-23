@@ -296,13 +296,30 @@ Sandbox → Validation → Paper Trading → Graduation → Production
 
 ---
 
+## Strategy DNA Integration (Added Mar 2 2026)
+
+This bundle is now part of the **Strategy DNA Evolutionary Engine**. Each strategy in the bundle is encoded as a genome and participates in the automated optimization pipeline:
+
+1. **Genome Encoding** — Bundle strategies are encoded with entry/exit/risk/meta genes and a unique DNA hash
+2. **Evolutionary Breeding** — The DNA engine breeds these strategies with other survivors across 50 generations
+3. **PSO Weight Optimization** — A 10-dimensional particle swarm optimizes the allocation weights between bundle components (replacing the static allocation matrix above)
+4. **Nightmare Stress Testing** — The bundle must survive 4/5 synthetic market nightmares (Flash Crash, Infinite Pump, Correlation One, Liquidity Void, Regime Flipper)
+5. **Meta-Label Veto** — A Lopez de Prado ML classifier reviews each trade signal before execution, vetoing low-probability entries
+
+**Key files:** `meta_strategy/strategy_genome.py`, `meta_strategy/swarm_consensus.py`, `meta_strategy/stress_test.py`
+
+**Dashboard:** The Battleground SUPERPOWERS Arena displays DNA-optimized combos with genome hashes and stress test results.
+
+---
+
 ## Next Steps
 
 1. ✅ Create optimized bundle (DONE)
-2. ⏳ Run backtest validation
-3. ⏳ 30-day paper trading period
-4. ⏳ Graduate to production (System F+)
-5. ⏳ Monitor live performance
+2. ✅ Strategy DNA integration (DONE — Mar 2 2026)
+3. ⏳ Run backtest validation
+4. ⏳ 30-day paper trading period
+5. ⏳ Graduate to production (System F+)
+6. ⏳ Monitor live performance
 
 ---
 

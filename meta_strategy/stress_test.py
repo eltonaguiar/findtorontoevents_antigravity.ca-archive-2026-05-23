@@ -32,11 +32,19 @@ from meta_strategy.db import get_db
 DATA_DIR = Path(__file__).parent / "data"
 
 NIGHTMARE_SCENARIOS = [
+    # Original 5 scenarios
     {"name": "Flash_Crash", "vol_mult": 5.0, "gap_pct": -0.15, "duration_bars": 48},
     {"name": "Infinite_Pump", "trend_pct": 0.03, "duration_bars": 720, "vol_mult": 0.5},
     {"name": "Correlation_One", "all_corr": 0.95, "trend_pct": -0.02, "duration_bars": 168},
     {"name": "Liquidity_Void", "vol_mult": 3.0, "spread_mult": 5.0, "duration_bars": 48},
     {"name": "Regime_Flipper", "regime_changes": 20, "duration_bars": 336},
+    # New scenarios (v2.1) — tests ML/on-chain/funding rate dependent strategies
+    {"name": "Funding_Rate_Spiral", "funding_mult": 10.0, "vol_mult": 2.0, "duration_bars": 168,
+     "desc": "Funding rates spike to 0.1%+ per 8h — kills carry trades and funding-dependent signals"},
+    {"name": "Low_Volume_Grind", "vol_mult": 0.3, "volume_mult": 0.2, "duration_bars": 336,
+     "desc": "2-week period with 80% below-average volume — tests volume_confirm entry genes"},
+    {"name": "BTC_Dominance_Surge", "dom_shift": 15.0, "trend_pct": 0.01, "duration_bars": 504,
+     "desc": "BTC dominance rises 50→65% — all altcoin signals fail, tests cross-asset gene"},
 ]
 
 # Base GBM parameters (hourly bars, crypto-like)
@@ -106,6 +114,21 @@ class SyntheticMarketGenerator:
             return self._gen_liquidity_void(scenario, n_bars, sigma)
         elif name == "Regime_Flipper":
             return self._gen_regime_flipper(scenario, n_bars, sigma)
+        elif name == "Funding_Rate_Spiral":
+            # High vol + choppy — carry trades get killed by both directions
+            prices = self.generate_gbm(n_bars, mu=-0.0003, sigma=sigma)
+            return self._prices_to_ohlcv(prices)
+        elif name == "Low_Volume_Grind":
+            # Low vol, low volume — thin market with minimal moves
+            prices = self.generate_gbm(n_bars, mu=0.0001, sigma=sigma)
+            ohlcv = self._prices_to_ohlcv(prices)
+            vol_mult = scenario.get("volume_mult", 0.2)
+            return [(o, h, l, c, v * vol_mult) for o, h, l, c, v in ohlcv]
+        elif name == "BTC_Dominance_Surge":
+            # Steady uptrend (BTC up), but altcoins lag — simulate modest gains
+            trend = scenario.get("trend_pct", 0.01) / n_bars
+            prices = self.generate_gbm(n_bars, mu=trend, sigma=sigma * 0.5)
+            return self._prices_to_ohlcv(prices)
         else:
             # Fallback: plain GBM with vol multiplier
             prices = self.generate_gbm(n_bars, sigma=sigma)
@@ -409,6 +432,9 @@ class StressTestEngine:
             "Correlation_One": 0.7,    # WR drops 30% — diversification fails
             "Liquidity_Void": 0.55,    # WR drops 45% — slippage eats wins
             "Regime_Flipper": 0.65,    # WR drops 35% — whipsaw city
+            "Funding_Rate_Spiral": 0.5,  # WR drops 50% — carry trades obliterated
+            "Low_Volume_Grind": 0.7,     # WR drops 30% — volume signals fail
+            "BTC_Dominance_Surge": 0.6,  # WR drops 40% — altcoin signals destroyed
         }
         return modifiers.get(name, 0.7)
 

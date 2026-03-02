@@ -238,6 +238,83 @@ OUTPUT FORMAT:
 6. Forward test for 100+ paper trades before considering for live signals
 7. Strategy must maintain > 50% WR and positive PnL through forward testing to stay active
 
+---
+
+## Strategy DNA System (Added Mar 2 2026)
+
+Beyond manual strategy creation, our system now includes an **automated Strategy DNA Engine** that evolves, optimizes, and stress-tests strategy combinations. New strategies created via this prompt feed into the DNA pipeline automatically.
+
+### How the DNA System Works
+
+Every strategy combination is encoded as a **biological genome** with 5 chromosome groups:
+
+| Chromosome Group | Genes | Purpose |
+|---|---|---|
+| `entry_genes` | 8 indicator types (consensus, weighted_vote, cascade, reversal_confirm, momentum_filter, volume_confirm, divergence_check, regime_filter) | When to enter a trade |
+| `exit_genes` | 5 types (fixed_tp_sl, trailing_stop, time_exit, signal_exit, volatility_exit) | When to exit a trade |
+| `risk_genes` | Position sizing, max drawdown tolerance, correlation limits | Risk management |
+| `meta_genes` | Regime sensitivity, decay factor, confidence threshold | Adaptive behavior |
+| `dna_hash` | MD5 fingerprint | Unique genome identifier |
+
+### DNA Pipeline (Automated)
+
+```
+Baby Strategy Created (this prompt)
+    ↓
+Backtest Validation (8 anti-overfit checks)
+    ↓
+Signal Recorder (signal_log.db — tracks all picks + outcomes)
+    ↓
+Permutation Engine (generates 2-4 way strategy combos)
+    ↓
+Strategy DNA Evolution (50 generations × 100 population)
+    ↓  - Tournament selection (best of N random)
+    ↓  - Uniform crossover (gene-level blending of parents)
+    ↓  - Regime-aware mutation (volatile→tighten risk, trending→extend lookbacks)
+    ↓
+PSO Swarm Optimization (10-dimension particle swarm)
+    ↓  - Market-adaptive inertia (0.4 low vol → 0.9 high vol)
+    ↓  - Softmax-normalized combo weights
+    ↓
+Nightmare Stress Tests (must survive 4/5 scenarios)
+    ↓  - Flash Crash, Infinite Pump, Correlation One
+    ↓  - Liquidity Void, Regime Flipper
+    ↓
+Meta-Label Filter (Lopez de Prado ML veto)
+    ↓  - GBM classifier vetoes low-probability trades
+    ↓  - 16 features, deploys if accuracy > 52%
+    ↓
+Autopoietic Self-Repair Monitor
+    ↓  - Detects: Sharpe collapse, herding, freeze-up, chattering, drawdown spiral
+    ↓  - Auto-repairs: probation, resurrection, threshold adjustment
+    ↓
+EXECUTE (only signals surviving all gates)
+```
+
+### Key DNA Files
+
+| File | Purpose |
+|---|---|
+| `meta_strategy/strategy_genome.py` | DNA variation generator — encodes, crossovers, mutates, evolves genomes |
+| `meta_strategy/swarm_consensus.py` | PSO swarm optimizer — 10-dim particle swarm for combo weights |
+| `meta_strategy/stress_test.py` | Nightmare stress tester — 5 GBM synthetic market scenarios |
+| `meta_strategy/meta_label_filter.py` | Meta-label ML filter — Lopez de Prado trade veto system |
+| `meta_strategy/autopoietic_monitor.py` | Self-repair monitor — detects and fixes 5 anomaly types |
+| `meta_strategy/permutation_engine.py` | Combo generator — all 2-4 way strategy permutations |
+| `meta_strategy/data/evolved_genomes.json` | Output — top 50 evolved genomes |
+| `meta_strategy/data/swarm_weights.json` | Output — optimized combo weights |
+| `meta_strategy/data/stress_test_results.json` | Output — nightmare survival results |
+
+### How New Strategies Enter the DNA System
+
+1. You create a baby strategy using this prompt
+2. It passes the 8-check backtest validation
+3. It starts generating signals → recorded to `signal_log.db`
+4. The permutation engine automatically includes it in combo generation
+5. The DNA evolution engine breeds it with other strategies
+6. Winning combinations survive stress tests and meta-label filtering
+7. The best combos are displayed on the Battleground dashboard with their DNA hash
+
 ## Current Survivors (Feb 28 2026)
 
 | Strategy | Trades | WR | Sharpe | PF | p-value | Status |

@@ -172,7 +172,15 @@ class MetaLabelFilter:
     # ------------------------------------------------------------------
 
     def extract_features(self, signal: dict) -> dict:
-        """Extract 15+ features from a signal and its context.
+        """Extract 24 features from a signal and its context.
+
+        Feature groups:
+          1-6:   System confidence, RSI, time cyclical (hour/dow)
+          7-9:   System historical/recent WR, streak
+          10-13: Combo agreement, symbol volatility, regime score, chattering
+          14-16: Avg PnL, combo size, Fear & Greed bucket
+          17-20: Funding rate, BTC dominance, ADX, ML mode active
+          21-24: Portfolio drawdown, system age, day-of-month, combo rolling WR
 
         Returns a flat dict of numeric features suitable for sklearn.
         """
@@ -236,7 +244,43 @@ class MetaLabelFilter:
         fg = signal.get("fear_greed", signal.get("fear_greed_index", 50))
         features["fear_greed_bucket"] = self._fg_bucket(fg)
 
+        # 17. Funding rate at signal time (perp market structure)
+        features["funding_rate"] = float(signal.get("funding_rate",
+                                                     signal.get("funding_z", 0.0)))
+
+        # 18. BTC dominance (altcoin rotation signal)
+        features["btc_dominance"] = float(signal.get("btc_dominance", 55.0))
+
+        # 19. ADX at signal time (trend strength)
+        features["adx_at_signal"] = float(signal.get("adx", signal.get("adx_14", 25.0)))
+
+        # 20. ML mode active (1=ML model, 0=heuristic fallback)
+        features["ml_mode_active"] = float(signal.get("ml_mode", signal.get("mode", "heuristic")) != "heuristic")
+
+        # 21. Portfolio current drawdown (risk awareness)
+        features["portfolio_drawdown"] = float(signal.get("portfolio_drawdown", 0.0))
+
+        # 22. System age in days (older systems more reliable)
+        features["system_age_days"] = float(hist.get("age_days", 30))
+
+        # 23. Day of month (calendar effects — FOMC, expiry)
+        dom = self._parse_dom(ts)
+        features["day_of_month_sin"] = math.sin(2 * math.pi * dom / 31)
+
+        # 24. Rolling combo win rate
+        features["combo_rolling_wr"] = float(signal.get("combo_rolling_wr",
+                                                          signal.get("rolling_wr", 0.5)))
+
         return features
+
+    @staticmethod
+    def _parse_dom(ts: str) -> float:
+        """Extract day of month from ISO timestamp, default 15."""
+        try:
+            dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+            return float(dt.day)
+        except Exception:
+            return 15.0
 
     @staticmethod
     def _parse_hour(ts: str) -> float:

@@ -129,14 +129,29 @@ Sandbox → Validation → Paper Trading → Graduation → Production
 
 ---
 
+## Strategy DNA Integration (Mar 2 2026)
+
+This bundle now feeds into the **Strategy DNA Evolutionary Engine**:
+- Genome encoding with 5 chromosome groups (entry/exit/risk/meta/hash)
+- Evolutionary optimization (50 gen × 100 pop, tournament selection, regime-aware mutation)
+- PSO swarm consensus for dynamic weight allocation
+- Nightmare stress tests (must survive 4/5 GBM scenarios)
+- Meta-Label ML filter (Lopez de Prado trade veto, 16 features)
+- Autopoietic self-repair (detects Sharpe collapse, herding, freeze-up)
+
+**Key files:** `meta_strategy/strategy_genome.py`, `meta_strategy/swarm_consensus.py`, `meta_strategy/stress_test.py`, `meta_strategy/meta_label_filter.py`, `meta_strategy/autopoietic_monitor.py`
+
+---
+
 ## Next Steps
 
 1. ✅ Create optimized bundle (DONE)
 2. ✅ Implement regime detection (DONE)
 3. ✅ Add Half-Kelly sizing (DONE)
-4. ⏳ Run backtest validation (PENDING)
-5. ⏳ 30-day paper trading period (PENDING)
-6. ⏳ Graduate to production (PENDING)
+4. ✅ Strategy DNA integration (DONE)
+5. ⏳ Run backtest validation (PENDING)
+6. ⏳ 30-day paper trading period (PENDING)
+7. ⏳ Graduate to production (PENDING)
 
 ---
 

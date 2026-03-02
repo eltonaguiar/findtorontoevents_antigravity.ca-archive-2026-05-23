@@ -25,6 +25,10 @@ ANOMALY_HERDING = "HERDING_BEHAVIOR"
 ANOMALY_FREEZE = "FREEZE_UP"
 ANOMALY_CHATTERING = "CHATTERING"
 ANOMALY_DRAWDOWN_SPIRAL = "DRAWDOWN_SPIRAL"
+ANOMALY_REGIME_LOCK = "REGIME_LOCK"
+ANOMALY_ML_DEGRADATION = "ML_DEGRADATION"
+ANOMALY_CORRELATION_SPIKE = "CORRELATION_SPIKE"
+ANOMALY_STALE_DATA = "STALE_DATA"
 
 SHARPE_HIGH = 1.0
 SHARPE_LOW = 0.3
@@ -33,6 +37,9 @@ FREEZE_PERIODS = 10
 CHATTERING_LIMIT = 100
 DRAWDOWN_LIMIT = 40.0
 LOOKBACK_SIGNALS = 100
+REGIME_DIVERSITY_MIN = 3       # need at least 3 distinct regime_gate values
+SYSTEM_OVERLAP_MAX = 0.70      # max Jaccard overlap between combo system masks
+STALE_CUTOFF_MINUTES = 90      # system producing 0 signals for this long = stale
 
 
 def _get_conn() -> sqlite3.Connection:
@@ -142,6 +149,10 @@ class AutopoieticMonitor:
         self._detect_freeze()
         self._detect_chattering()
         self._detect_drawdown_spiral()
+        self._detect_regime_lock()
+        self._detect_ml_degradation()
+        self._detect_correlation_spike()
+        self._detect_stale_data()
         return self.anomalies
 
     def _detect_sharpe_collapse(self) -> None:
@@ -232,6 +243,117 @@ class AutopoieticMonitor:
                 "type": ANOMALY_DRAWDOWN_SPIRAL,
                 "max_drawdown_pct": round(max_dd, 2),
                 "worst_combo": worst_combo,
+            })
+
+    def _detect_regime_lock(self) -> None:
+        """All combos converged on same regime_gate — evolution lost diversity."""
+        active = self._load_active_combos()
+        if len(active) < 3:
+            return
+        try:
+            conn = _get_conn()
+            regime_gates = set()
+            for c in active:
+                row = conn.execute(
+                    "SELECT parameters FROM permutations WHERE combo_id = ?",
+                    (c["combo_id"],)
+                ).fetchone()
+                if row and row[0]:
+                    params = json.loads(row[0]) if isinstance(row[0], str) else row[0]
+                    regime_gates.add(params.get("regime_gate", "all"))
+                else:
+                    regime_gates.add("all")
+            conn.close()
+        except Exception:
+            return
+        if len(regime_gates) < REGIME_DIVERSITY_MIN:
+            self.anomalies.append({
+                "type": ANOMALY_REGIME_LOCK,
+                "distinct_regimes": len(regime_gates),
+                "regimes": list(regime_gates),
+                "combo_count": len(active),
+            })
+
+    def _detect_ml_degradation(self) -> None:
+        """ML-backed systems running in heuristic fallback mode."""
+        ml_systems = {"crypto_ml_edge", "claws_of_doom", "ml_crypto_pred",
+                      "ml_bg_a", "ml_bg_b", "ml_bg_c", "ml_bg_d", "ml_bg_e",
+                      "claude_gainer", "mercury2"}
+        signals = self._load_recent_signals(50)
+        ml_signals = [s for s in signals if s.get("system_id") in ml_systems]
+        if not ml_signals:
+            return
+        heuristic_count = sum(1 for s in ml_signals
+                              if s.get("mode", "heuristic") == "heuristic"
+                              or s.get("ml_mode") == "heuristic")
+        ratio = heuristic_count / len(ml_signals) if ml_signals else 0
+        if ratio > 0.7:
+            self.anomalies.append({
+                "type": ANOMALY_ML_DEGRADATION,
+                "heuristic_ratio": round(ratio, 3),
+                "heuristic_count": heuristic_count,
+                "total_ml_signals": len(ml_signals),
+            })
+
+    def _detect_correlation_spike(self) -> None:
+        """Active combos share too many of the same systems — system-level herding."""
+        active = self._load_active_combos()
+        if len(active) < 3:
+            return
+        system_sets = []
+        for c in active:
+            systems = set(c["combo_id"].split("|")[0].split("+")) if "|" in c["combo_id"] else set()
+            if systems:
+                system_sets.append(systems)
+        if len(system_sets) < 3:
+            return
+        overlap_scores = []
+        for i in range(len(system_sets)):
+            for j in range(i + 1, len(system_sets)):
+                intersection = len(system_sets[i] & system_sets[j])
+                union = len(system_sets[i] | system_sets[j])
+                if union > 0:
+                    overlap_scores.append(intersection / union)
+        avg_overlap = statistics.mean(overlap_scores) if overlap_scores else 0
+        if avg_overlap > SYSTEM_OVERLAP_MAX:
+            self.anomalies.append({
+                "type": ANOMALY_CORRELATION_SPIKE,
+                "avg_jaccard_overlap": round(avg_overlap, 3),
+                "combo_count": len(system_sets),
+            })
+
+    def _detect_stale_data(self) -> None:
+        """Systems producing zero signals for too long — stale data risk."""
+        try:
+            conn = _get_conn()
+            signal_db = Path(__file__).parent.parent / "signal_recorder" / "data" / "signal_log.db"
+            if not signal_db.exists():
+                return
+            sconn = sqlite3.connect(str(signal_db))
+            sconn.row_factory = sqlite3.Row
+            cutoff = datetime.now(timezone.utc).isoformat()
+            rows = sconn.execute(
+                "SELECT system_id, MAX(timestamp) as last_ts FROM signal_log GROUP BY system_id"
+            ).fetchall()
+            sconn.close()
+            conn.close()
+        except Exception:
+            return
+        stale_systems = []
+        now = datetime.now(timezone.utc)
+        for r in rows:
+            try:
+                last = datetime.fromisoformat(r["last_ts"].replace("Z", "+00:00"))
+                age_min = (now - last).total_seconds() / 60
+                if age_min > STALE_CUTOFF_MINUTES:
+                    stale_systems.append({"system": r["system_id"], "minutes_stale": round(age_min)})
+            except Exception:
+                continue
+        if len(stale_systems) >= 3:
+            self.anomalies.append({
+                "type": ANOMALY_STALE_DATA,
+                "stale_systems": stale_systems[:10],
+                "stale_count": len(stale_systems),
             })
 
     # ------------------------------------------------------------------
