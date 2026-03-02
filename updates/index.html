@@ -661,10 +661,61 @@
               </tr>
             </table>
 
-            <h4>Files Changed</h4>
-            <p><code>predictions/scrapers/polymarket_scraper.py</code> &mdash; word-boundary matching<br>
-            <code>predictions/db.py</code> &mdash; burst dedup + count fix + sort order<br>
-            <code>predictions/dashboard/index.html</code> &mdash; default sort by picks</p>
+            <h4>Pages Improved</h4>
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">Page</th>
+                <th style="text-align:left;">URL</th>
+                <th>What Changes</th>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><strong>Predictions Dashboard</strong></td>
+                <td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/predictions/dashboard/" style="color:#a78bfa" target="_blank">GitHub Pages</a></td>
+                <td>Leaderboard now sorted by pick count; stats bar shows correct totals; no more fake Polymarket picks</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><strong>Hub (System Card)</strong></td>
+                <td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/hub/" style="color:#a78bfa" target="_blank">GitHub Pages</a></td>
+                <td>Predictions system card data is cleaner &mdash; fewer phantom picks inflate counts</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><strong>Cross-Aggregator Monitor</strong></td>
+                <td><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/" style="color:#a78bfa" target="_blank">GitHub Pages</a></td>
+                <td>Predictions system contributes cleaner signals to consensus (no politics-as-crypto noise)</td>
+              </tr>
+            </table>
+
+            <h4>Backend Impact (not visible on pages)</h4>
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">System</th>
+                <th>File</th>
+                <th>Change</th>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Polymarket Scraper</td>
+                <td><code>predictions/scrapers/polymarket_scraper.py</code></td>
+                <td>Word-boundary regex &mdash; &ldquo;eth&rdquo; no longer matches &ldquo;whether&rdquo;, &ldquo;sol&rdquo; no longer matches &ldquo;solution&rdquo;</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Prediction DB</td>
+                <td><code>predictions/db.py</code></td>
+                <td>Burst dedup (5-min window), accurate total count, sort by picks, new index</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Dashboard UI</td>
+                <td><code>predictions/dashboard/index.html</code></td>
+                <td>Default sort: <code>total_predictions DESC</code> (was <code>win_rate DESC</code>)</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Leaderboard JSON</td>
+                <td><code>predictions/data/leaderboard.json</code></td>
+                <td>Auto-regenerated every 15 min by <code>social-prediction-tracker.yml</code> workflow</td>
+              </tr>
+            </table>
+
+            <h4>Deployment Chain</h4>
+            <p>Scrapers run &rarr; <code>price_validator.py</code> auto-fills entry prices &rarr; <code>export_leaderboard_json()</code> writes <code>predictions/data/leaderboard.json</code> &rarr; <code>deploy-riseoftheclaw.yml</code> copies to GitHub Pages &rarr; dashboard reads JSON on load + every 60s</p>
           </div>
         </div>
 
