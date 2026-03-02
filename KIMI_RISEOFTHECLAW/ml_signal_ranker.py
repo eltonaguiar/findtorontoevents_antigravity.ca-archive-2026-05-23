@@ -112,17 +112,35 @@ class MLSignalRanker:
             category = algo.get("category", "stock")
             tier = algo.get("tier", "SCOUT")
             for pick in algo.get("closedPicks", []):
-                status = pick.get("status", "OPEN")
+                # Derive status from exitReason/pnl if no explicit status field
+                status = pick.get("status", "")
+                if not status or status == "OPEN":
+                    exit_reason = (pick.get("exitReason") or "").upper()
+                    pnl = pick.get("pnl", pick.get("pnl_pct", 0)) or 0
+                    if "TAKE_PROFIT" in exit_reason:
+                        status = "WON"
+                    elif "STOP_LOSS" in exit_reason:
+                        status = "LOST"
+                    elif "EXPIRED" in exit_reason or "MAX_HOLD" in exit_reason:
+                        status = "WON" if pnl > 0 else "LOST"
+                    elif pick.get("exitDate"):
+                        # Has an exit date = closed trade, derive from PnL
+                        status = "WON" if pnl > 0 else "LOST"
+                    else:
+                        continue  # Truly unclosed, skip
                 if status not in ("WON", "LOST", "EXPIRED"):
                     continue
+                # Use returnPct (percentage) if available, fall back to pnl_pct
+                pnl_pct = pick.get("returnPct", pick.get("grossReturnPct",
+                          pick.get("pnl_pct", 0))) or 0
                 records.append({
                     "algo_id": algo_id,
                     "symbol": pick.get("symbol", ""),
                     "category": category,
                     "tier": tier,
                     "entry_price": pick.get("entryPrice", 0),
-                    "exit_price": pick.get("exitPrice", 0),
-                    "pnl_pct": pick.get("pnl_pct", 0) or 0,
+                    "exit_price": pick.get("currentPrice", pick.get("exitPrice", 0)),
+                    "pnl_pct": pnl_pct,
                     "status": status,
                     "won": 1 if status == "WON" else 0,
                     "reason": pick.get("reason", ""),

@@ -16,8 +16,11 @@ ACTIVE_JSON = Path(__file__).parent.parent / "data" / "active_predictions.json"
 
 def fetch_binance_prices(symbols: list[str]) -> dict[str, float]:
     try:
+        # Binance API requires compact JSON (no spaces) for the symbols parameter
         resp = requests.get("https://api.binance.com/api/v3/ticker/price",
-                           params={"symbols": json.dumps(symbols)}, timeout=10)
+                           params={"symbols": json.dumps(symbols, separators=(',', ':'))},
+                           timeout=10)
+        resp.raise_for_status()
         return {t["symbol"]: float(t["price"]) for t in resp.json()}
     except Exception:
         return {}
