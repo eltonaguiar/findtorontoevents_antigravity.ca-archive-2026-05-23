@@ -229,11 +229,15 @@ def _is_win(p: dict) -> bool | None:
 # ── Strategy Kill-List (Cerebrus + Audit) ─────────────────────
 # Strategies with documented negative edge — suppress from Discord picks
 STRATEGY_KILL_LIST = {
-    "price_touch_recurrence",    # 6-loss streak, -$874
-    "double_top_bottom_detector", # 5-loss streak, -$1134, WR 30%
-    "fourier_cycle_detector",     # High-frequency noise, -$935
-    "smart_money_fvg",            # All losses in F&G < 15, -$744
-    "m2_liquidity_lag",           # Heavy correlation with Mercury 2, -$879
+    "price_touch_recurrence",        # 0W/5L, -$874
+    "double_top_bottom_detector",    # 1W/3L, -$1134, WR 25%
+    "fourier_cycle_detector",        # 0W/6L, high-frequency noise
+    "smart_money_fvg",               # 0W/9L, all losses in F&G < 15
+    "m2_liquidity_lag",              # 2W/7L (22% WR), correlated with Mercury 2
+    "exchange_netflow_reversal",     # 0W/6L, on-chain signal has no edge
+    "halloween_effect",              # 0W/5L, seasonal factor unreliable in crypto
+    "community_ict_fvg_selective",   # 1W/7L (12.5% WR), ICT variant underperforming
+    "monthly_seasonality",           # 1W/7L (12.5% WR), calendar effects don't hold
 }
 
 # ── ICT/SMC Strategies (disable in extreme fear) ──────────────

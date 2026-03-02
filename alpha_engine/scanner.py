@@ -88,8 +88,10 @@ STRATEGY_COUNT = len(CRYPTO_STRATEGIES) + len(FOREX_STRATEGIES) + len(EQUITY_STR
 # Strategies can become "validated" sooner, accelerating the feedback loop.
 # ML training threshold remains at 50 (needs more data for reliable model).
 # ---------------------------------------------------------------------------
-FORWARD_GATE_MIN_TRADES = 15
+FORWARD_GATE_MIN_TRADES = 10    # Lowered from 15 — faster feedback loop
 FORWARD_GATE_MIN_WR = 0.50
+EARLY_SUPPRESS_TRADES = 4       # If 0% WR after 4 trades, suppress early
+EARLY_SUPPRESS_MAX_WR = 0.10    # Below 10% WR with 4+ trades = suppress
 
 
 def passes_forward_gate(strategy_name: str, strategy_stats: dict,
@@ -101,12 +103,19 @@ def passes_forward_gate(strategy_name: str, strategy_stats: dict,
     as a validated signal. New strategies are NOT blocked -- they
     accumulate data in 'unvalidated' mode.
 
+    Early suppression: strategies with 0-10% WR after 4+ trades are
+    immediately suppressed (don't wait for 10 trades to confirm they're bad).
+
     Returns: (passes, reason, trade_count, win_rate)
     """
     wins = int(strategy_stats.get("wins", strategy_stats.get("won", 0)))
     losses = int(strategy_stats.get("losses", strategy_stats.get("lost", 0)))
     total = int(strategy_stats.get("closed_picks", wins + losses))
     wr = strategy_stats.get("win_rate", (wins / total if total > 0 else 0.0))
+
+    # Early suppression: 0-10% WR with 4+ trades = proven loser, don't wait
+    if total >= EARLY_SUPPRESS_TRADES and wr <= EARLY_SUPPRESS_MAX_WR:
+        return (False, f"early_suppress ({wr:.0%} WR on {total} trades)", total, float(wr))
 
     if total < min_trades:
         return (False, f"insufficient_data ({total}/{min_trades} trades)", total, float(wr))
