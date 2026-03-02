@@ -1,0 +1,361 @@
+"""
+Picks Router - Route signals to appropriate Discord channels
+
+Routes:
+- #freshpicks: Regular picks (confidence 0.6-0.79)
+- #master-picks: High-confidence buy-now picks (confidence >= 0.8)
+- #crypto-automation: System alerts and health
+- #sandbox: Decommissioned/bad systems
+"""
+
+import os
+import json
+import logging
+from typing import Dict, List, Optional
+from datetime import datetime
+import requests
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+
+class PicksRouter:
+    """
+    Routes trading signals to appropriate Discord channels based on confidence.
+    """
+    
+    # Confidence thresholds
+    MASTER_PICKS_THRESHOLD = 0.80  # Buy-now level
+    FRESHPICKS_THRESHOLD = 0.60    # Regular picks
+    
+    def __init__(self):
+        """Initialize router with webhook URLs from environment."""
+        self.webhooks = {
+            'freshpicks': os.getenv('DISCORD_FRESHPICKS'),
+            'master_picks': os.getenv('DISCORD_MASTER_PICKS'),
+            'general': os.getenv('DISCORD_GENERAL'),
+            'notifications': os.getenv('DISCORD_NOTIFICATIONS'),
+            'sandbox': os.getenv('DISCORD_SANDBOX'),
+            'automation': os.getenv('DISCORD_WEBHOOK_URL')  # crypto-automation
+        }
+        
+        # Validate webhooks
+        self.available_channels = [k for k, v in self.webhooks.items() if v]
+        logger.info(f"Available Discord channels: {self.available_channels}")
+    
+    def route_signal(self, signal: Dict) -> str:
+        """
+        Determine which channel a signal should go to.
+        
+        Returns:
+            Channel name ('master_picks', 'freshpicks', or 'sandbox')
+        """
+        confidence = signal.get('confidence', 0)
+        system = signal.get('system', 'unknown')
+        
+        # Check if system is decommissioned/bad
+        bad_systems = self._get_bad_systems()
+        if system in bad_systems:
+            return 'sandbox'
+        
+        # Route based on confidence
+        if confidence >= self.MASTER_PICKS_THRESHOLD:
+            return 'master_picks'
+        elif confidence >= self.FRESHPICKS_THRESHOLD:
+            return 'freshpicks'
+        else:
+            return 'sandbox'  # Low confidence goes to sandbox
+    
+    def _get_bad_systems(self) -> List[str]:
+        """Get list of decommissioned or bad systems."""
+        # This could be loaded from a config file
+        return os.getenv('BAD_SYSTEMS', '').split(',') if os.getenv('BAD_SYSTEMS') else []
+    
+    def send_signal(self, signal: Dict, channel: Optional[str] = None) -> bool:
+        """
+        Send a signal to appropriate Discord channel.
+        
+        Args:
+            signal: Signal dictionary with symbol, direction, confidence, etc.
+            channel: Optional override channel
+            
+        Returns:
+            True if sent successfully
+        """
+        if channel is None:
+            channel = self.route_signal(signal)
+        
+        webhook_url = self.webhooks.get(channel)
+        if not webhook_url:
+            logger.warning(f"No webhook configured for channel: {channel}")
+            return False
+        
+        # Build Discord embed
+        embed = self._build_signal_embed(signal, channel)
+        
+        payload = {
+            'embeds': [embed]
+        }
+        
+        try:
+            response = requests.post(
+                webhook_url,
+                json=payload,
+                timeout=10,
+                headers={'Content-Type': 'application/json'}
+            )
+            
+            if response.status_code == 204:
+                logger.info(f"Signal sent to #{channel}: {signal.get('symbol')}")
+                return True
+            else:
+                logger.error(f"Failed to send to #{channel}: {response.status_code}")
+                return False
+                
+        except Exception as e:
+            logger.error(f"Error sending to #{channel}: {e}")
+            return False
+    
+    def _build_signal_embed(self, signal: Dict, channel: str) -> Dict:
+        """Build Discord embed for a signal."""
+        symbol = signal.get('symbol', 'UNKNOWN')
+        direction = signal.get('direction', 'NEUTRAL')
+        confidence = signal.get('confidence', 0)
+        system = signal.get('system', 'unknown')
+        
+        # Determine color based on direction and channel
+        if channel == 'master_picks':
+            color = 0x00ff00  # Green for master picks
+            title = f"🎯 MASTER PICK: {symbol} {direction}"
+        elif channel == 'freshpicks':
+            color = 0x3498db  # Blue for fresh picks
+            title = f"📊 {symbol} {direction}"
+        else:
+            color = 0x95a5a6  # Gray for sandbox
+            title = f"⚠️ {symbol} {direction} (Low Confidence)"
+        
+        # Build fields
+        fields = [
+            {
+                'name': 'Confidence',
+                'value': f"{confidence:.1%}",
+                'inline': True
+            },
+            {
+                'name': 'System',
+                'value': system,
+                'inline': True
+            }
+        ]
+        
+        # Add price info if available
+        entry = signal.get('entry_price')
+        tp = signal.get('tp_price')
+        sl = signal.get('sl_price')
+        
+        if entry:
+            fields.append({
+                'name': 'Entry',
+                'value': f"${entry:,.2f}",
+                'inline': True
+            })
+        
+        if tp:
+            fields.append({
+                'name': 'Target',
+                'value': f"${tp:,.2f}",
+                'inline': True
+            })
+        
+        if sl:
+            fields.append({
+                'name': 'Stop Loss',
+                'value': f"${sl:,.2f}",
+                'inline': True
+            })
+        
+        # Calculate R:R if both TP and SL available
+        if tp and sl and entry:
+            risk = abs(entry - sl)
+            reward = abs(tp - entry)
+            if risk > 0:
+                rr = reward / risk
+                fields.append({
+                    'name': 'Risk:Reward',
+                    'value': f"1:{rr:.2f}",
+                    'inline': True
+                })
+        
+        # Add ML quality score if available
+        quality = signal.get('ml_quality', {})
+        if quality and isinstance(quality, dict):
+            quality_score = quality.get('quality_score')
+            if quality_score:
+                fields.append({
+                    'name': 'ML Quality',
+                    'value': f"{quality_score:.1%}",
+                    'inline': True
+                })
+        
+        embed = {
+            'title': title,
+            'color': color,
+            'fields': fields,
+            'timestamp': datetime.now().isoformat(),
+            'footer': {
+                'text': f'{system} | KIMI Research'
+            }
+        }
+        
+        # Add description for master picks
+        if channel == 'master_picks':
+            embed['description'] = (
+                f"**High-confidence {direction} signal**\n"
+                f"This signal meets our strict master pick criteria "
+                f"({confidence:.1%} confidence). Consider position sizing appropriately."
+            )
+        
+        return embed
+    
+    def send_batch(self, signals: List[Dict]) -> Dict[str, int]:
+        """
+        Send multiple signals, routing each appropriately.
+        
+        Returns:
+            Dict with count per channel
+        """
+        counts = {
+            'master_picks': 0,
+            'freshpicks': 0,
+            'sandbox': 0,
+            'failed': 0
+        }
+        
+        for signal in signals:
+            channel = self.route_signal(signal)
+            if self.send_signal(signal, channel):
+                counts[channel] += 1
+            else:
+                counts['failed'] += 1
+        
+        logger.info(f"Batch send complete: {counts}")
+        return counts
+    
+    def send_system_alert(self, message: str, level: str = 'info') -> bool:
+        """
+        Send system alert to automation channel.
+        
+        Args:
+            message: Alert message
+            level: 'info', 'warning', 'critical'
+        """
+        webhook_url = self.webhooks.get('automation') or self.webhooks.get('notifications')
+        if not webhook_url:
+            return False
+        
+        colors = {
+            'info': 0x3498db,
+            'warning': 0xf39c12,
+            'critical': 0xe74c3c
+        }
+        
+        payload = {
+            'embeds': [{
+                'title': f'System {level.upper()}',
+                'description': message,
+                'color': colors.get(level, 0x3498db),
+                'timestamp': datetime.now().isoformat()
+            }]
+        }
+        
+        try:
+            response = requests.post(webhook_url, json=payload, timeout=10)
+            return response.status_code == 204
+        except Exception as e:
+            logger.error(f"Failed to send alert: {e}")
+            return False
+    
+    def send_health_report(self, report: Dict) -> bool:
+        """Send health report to automation channel."""
+        webhook_url = self.webhooks.get('automation')
+        if not webhook_url:
+            return False
+        
+        status = report.get('overall_status', 'UNKNOWN')
+        colors = {
+            'HEALTHY': 0x2ecc71,
+            'WARNING': 0xf39c12,
+            'ERROR': 0xe74c3c,
+            'CRITICAL': 0x992d22
+        }
+        
+        fields = []
+        for check_name, check_data in report.get('checks', {}).items():
+            status_emoji = '✅' if check_data.get('status') == 'OK' else '⚠️'
+            fields.append({
+                'name': f"{status_emoji} {check_name}",
+                'value': check_data.get('status', 'Unknown'),
+                'inline': True
+            })
+        
+        payload = {
+            'embeds': [{
+                'title': f'🏥 Health Check: {status}',
+                'color': colors.get(status, 0x95a5a6),
+                'fields': fields,
+                'timestamp': datetime.now().isoformat(),
+                'footer': {
+                    'text': 'Auto-generated health report'
+                }
+            }]
+        }
+        
+        try:
+            response = requests.post(webhook_url, json=payload, timeout=10)
+            return response.status_code == 204
+        except Exception as e:
+            logger.error(f"Failed to send health report: {e}")
+            return False
+
+
+# Convenience function for quick routing
+def route_and_send(signal: Dict) -> bool:
+    """Quick function to route and send a single signal."""
+    router = PicksRouter()
+    return router.send_signal(signal)
+
+
+if __name__ == '__main__':
+    # Test routing
+    router = PicksRouter()
+    
+    test_signals = [
+        {
+            'symbol': 'BTCUSDT',
+            'direction': 'LONG',
+            'confidence': 0.85,
+            'system': 'alpha_engine',
+            'entry_price': 85000,
+            'tp_price': 90000,
+            'sl_price': 82000
+        },
+        {
+            'symbol': 'ETHUSDT',
+            'direction': 'SHORT',
+            'confidence': 0.65,
+            'system': 'mercury2',
+            'entry_price': 2500,
+            'tp_price': 2300,
+            'sl_price': 2600
+        },
+        {
+            'symbol': 'SOLUSDT',
+            'direction': 'LONG',
+            'confidence': 0.45,  # Low confidence
+            'system': 'test_system'
+        }
+    ]
+    
+    for signal in test_signals:
+        channel = router.route_signal(signal)
+        print(f"{signal['symbol']} -> #{channel}")
