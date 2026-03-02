@@ -217,6 +217,39 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
   <div class="cr-issues" id="codeRedIssues"></div>
 </div>
 
+<!-- SYSTEM STATUS & QUALITY SUMMARY -->
+<div id="hub-status-bar" style="background:linear-gradient(135deg,#0d1117,#161b22);border:1px solid #30363d;border-radius:8px;padding:12px 16px;margin-bottom:16px;font-size:0.75rem">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+    <div style="display:flex;align-items:center;gap:6px">
+      <span style="color:#3b82f6;font-weight:700;font-size:0.8rem">Hub Status & Quality</span>
+      <span id="hub-health-badge" style="padding:2px 8px;border-radius:8px;font-size:0.65rem;font-weight:600"></span>
+    </div>
+    <span id="hub-status-ts" style="color:#6b7280;font-size:0.7rem"></span>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px">
+    <div style="background:#1e293b;border-radius:6px;padding:6px 10px;text-align:center">
+      <div style="color:#888;font-size:0.6rem;text-transform:uppercase">Active Systems</div>
+      <div id="hub-sq-systems" style="color:#3b82f6;font-weight:700;font-size:1rem">--</div>
+    </div>
+    <div style="background:#1e293b;border-radius:6px;padding:6px 10px;text-align:center">
+      <div style="color:#888;font-size:0.6rem;text-transform:uppercase">Total Active Picks</div>
+      <div id="hub-sq-picks" style="color:#22c55e;font-weight:700;font-size:1rem">--</div>
+    </div>
+    <div style="background:#1e293b;border-radius:6px;padding:6px 10px;text-align:center">
+      <div style="color:#888;font-size:0.6rem;text-transform:uppercase">Best System WR</div>
+      <div id="hub-sq-bestwr" style="color:#22c55e;font-weight:700;font-size:1rem">--</div>
+    </div>
+    <div style="background:#1e293b;border-radius:6px;padding:6px 10px;text-align:center">
+      <div style="color:#888;font-size:0.6rem;text-transform:uppercase">Portfolio P/L</div>
+      <div id="hub-sq-pnl" style="font-weight:700;font-size:1rem">--</div>
+    </div>
+    <div style="background:#1e293b;border-radius:6px;padding:6px 10px;text-align:center">
+      <div style="color:#888;font-size:0.6rem;text-transform:uppercase">Quality Score</div>
+      <div id="hub-sq-quality" style="font-weight:700;font-size:1rem">--</div>
+    </div>
+  </div>
+</div>
+
 <div class="refresh-bar">
   <span class="ts" id="lastUpdate">Loading...</span>
   <span class="auto-refresh-badge"><span class="pulse"></span> Auto-refreshes every 5 min</span>
@@ -1146,6 +1179,20 @@ function renderAll(){
   renderFreshBanner(rendered);
   // Render cross-system agreement matrix
   renderConsensusMatrix();
+
+  // Populate hub status & quality bar
+  const hubTs = document.getElementById('hub-status-ts');
+  if(hubTs) hubTs.textContent = 'As of '+new Date().toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true})+' EST';
+  const hel = (id) => document.getElementById(id);
+  if(hel('hub-sq-systems')) hel('hub-sq-systems').textContent = activeSysCount;
+  if(hel('hub-sq-picks')) hel('hub-sq-picks').textContent = totalActive;
+  if(hel('hub-sq-bestwr')) hel('hub-sq-bestwr').textContent = bestWR>0 ? bestWR.toFixed(0)+'%' : '--';
+  const hubPnl = hel('hub-sq-pnl');
+  if(hubPnl){ hubPnl.textContent = (portfolioRealizedPnl>0?'+':'')+portfolioRealizedPnl.toFixed(1)+'%'; hubPnl.style.color = portfolioRealizedPnl>0?'#22c55e':portfolioRealizedPnl<0?'#ef4444':'#888'; }
+  const hubQ = hel('hub-sq-quality');
+  if(hubQ){ const q=Math.min(100,Math.round(bestWR*0.6+(activeSysCount>3?20:activeSysCount*5)+(totalActive>5?20:totalActive*3))); hubQ.textContent=q+'/100'; hubQ.style.color=q>=70?'#22c55e':q>=50?'#eab308':'#ef4444'; }
+  const hubBadge = hel('hub-health-badge');
+  if(hubBadge){ if(activeSysCount>=3&&bestWR>=55){ hubBadge.textContent='HEALTHY'; hubBadge.style.background='#22c55e22'; hubBadge.style.color='#22c55e'; } else if(activeSysCount>=1){ hubBadge.textContent='MODERATE'; hubBadge.style.background='#eab30822'; hubBadge.style.color='#eab308'; } else { hubBadge.textContent='NEEDS ATTENTION'; hubBadge.style.background='#ef444422'; hubBadge.style.color='#ef4444'; } }
 }
 
 function updateCountdown(){

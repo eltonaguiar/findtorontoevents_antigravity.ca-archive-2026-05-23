@@ -2284,14 +2284,51 @@ function renderComboMetrics(data) {
   }
 }
 
+function updateStatusBar() {
+  const ts = document.getElementById("status-timestamp");
+  if (ts) {
+    const now = new Date();
+    ts.textContent = "As of " + now.toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true }) + " EST";
+  }
+  const proven = SYSTEMS_AE.filter(s => s.status === "PROVEN");
+  const el = (id) => document.getElementById(id);
+  if (el("sq-active-strats")) el("sq-active-strats").textContent = proven.length;
+  const wrs = proven.map(s => parseFloat(s.winRate));
+  const avgWR = wrs.length ? (wrs.reduce((a,b)=>a+b,0)/wrs.length).toFixed(1)+"%" : "--";
+  const wrEl = el("sq-avg-wr");
+  if (wrEl) { wrEl.textContent = avgWR; wrEl.style.color = parseFloat(avgWR)>=55 ? "#22c55e" : parseFloat(avgWR)>=50 ? "#eab308" : "#ef4444"; }
+  const sharpes = proven.map(s => s.sharpe).filter(s => s > 0);
+  if (el("sq-best-sharpe")) el("sq-best-sharpe").textContent = sharpes.length ? Math.max(...sharpes).toFixed(2) : "--";
+  const comboActive = el("combo-active");
+  if (el("sq-dna-combos") && comboActive) el("sq-dna-combos").textContent = comboActive.textContent || "--";
+  const qualityEl = el("sq-quality");
+  if (qualityEl) {
+    const avgSharpe = sharpes.length ? sharpes.reduce((a,b)=>a+b,0)/sharpes.length : 0;
+    const avgWRn = wrs.length ? wrs.reduce((a,b)=>a+b,0)/wrs.length : 0;
+    const score = Math.min(100, Math.round(avgSharpe*20 + (avgWRn-50)*2));
+    qualityEl.textContent = score + "/100";
+    qualityEl.style.color = score >= 70 ? "#22c55e" : score >= 50 ? "#eab308" : "#ef4444";
+  }
+  const badge = el("status-health-badge");
+  if (badge) {
+    const avgWRn = wrs.length ? wrs.reduce((a,b)=>a+b,0)/wrs.length : 0;
+    if (avgWRn >= 60) { badge.textContent = "HEALTHY"; badge.style.background = "#22c55e22"; badge.style.color = "#22c55e"; }
+    else if (avgWRn >= 50) { badge.textContent = "MODERATE"; badge.style.background = "#eab30822"; badge.style.color = "#eab308"; }
+    else { badge.textContent = "NEEDS ATTENTION"; badge.style.background = "#ef444422"; badge.style.color = "#ef4444"; }
+  }
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
   renderSystemsAE();
   bindEvents();
   updateTimestamps();
+  updateStatusBar();
   await Promise.all([loadBabyStrats(), loadStrategyManifest(), loadComboMetrics()]);
   renderUnregisteredStrategies();
+  updateStatusBar();
   setInterval(async () => {
     updateTimestamps();
+    updateStatusBar();
     await loadBabyStrats();
   }, 90000);
 });
