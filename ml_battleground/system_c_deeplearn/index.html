@@ -147,6 +147,19 @@ canvas{width:100%!important;height:250px!important;display:block}
 
   <div id="errorBanner" class="error-banner"></div>
 
+  <!-- ML EXPLAINER -->
+  <div style="background:linear-gradient(135deg,#0d1117,#161b22);border:1px solid #a855f733;border-radius:10px;padding:16px 20px;margin:16px 0;line-height:1.7">
+    <div style="font-size:14px;font-weight:700;color:#a855f7;margin-bottom:8px">How System C (The Neural Net) Works &mdash; Plain English</div>
+    <div style="font-size:12px;color:#e2e8f0">
+      <p style="margin-bottom:8px"><strong style="color:#a855f7">What it does:</strong> System C is the most advanced ML system. It uses a <strong>GRU neural network with attention</strong> &mdash; a type of artificial brain that reads price history like a sentence, learning which past moments matter most for predicting the future. Unlike XGBoost (which looks at a snapshot), the neural net understands sequences and patterns over time.</p>
+      <p style="margin-bottom:8px"><strong style="color:#a855f7">What is GRU?</strong> GRU (Gated Recurrent Unit) is like a short-term memory system. Imagine reading a book one word at a time &mdash; a GRU remembers the important plot points and forgets irrelevant details. For trading, it reads 100+ candles in sequence and learns temporal patterns like "after 3 red candles with increasing volume, price usually bounces."</p>
+      <p style="margin-bottom:8px"><strong style="color:#a855f7">What is Attention?</strong> Attention lets the model "highlight" the most relevant candles. If a whale moved 5 hours ago and that's more important than what happened 1 hour ago, the attention layer will focus on that. It's the same technology that powers ChatGPT and modern AI.</p>
+      <p style="margin-bottom:8px"><strong style="color:#a855f7">What does the heatmap show?</strong> The confidence heatmap shows how confident the neural net is about each symbol at each timeframe. Brighter green = higher confidence in the prediction (BUY or SELL). Red = model is uncertain or predicts a move against the signal.</p>
+      <p style="margin-bottom:8px"><strong style="color:#a855f7">25 input features:</strong> The model ingests: normalized OHLCV, RSI, MACD, Bollinger %B, volume z-score, hour of day (sine/cosine), BTC return, Fear &amp; Greed index, funding rate, Fibonacci position, and lagged returns. It predicts 3 things simultaneously: entry signal, take profit level, and stop loss level.</p>
+      <p><strong style="color:#eab308">Current status:</strong> <span style="color:#22c55e">TRAINED</span> &mdash; Model file (gru_attention.pt) exists. System C has a trained neural net and may be generating predictions, but Discord notifications are disabled pending performance review.</p>
+    </div>
+  </div>
+
   <!-- Model Status -->
   <div class="model-section">
     <div class="model-status-badge" id="modelBadge">Loading...</div>

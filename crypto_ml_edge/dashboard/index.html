@@ -211,6 +211,19 @@
 </div>
 
 <div class="container">
+
+  <!-- ML EXPLAINER -->
+  <div style="background:linear-gradient(135deg,#0d1117,#161b22);border:1px solid #22c55e33;border-radius:10px;padding:16px 20px;margin-bottom:16px;line-height:1.7">
+    <div style="font-size:14px;font-weight:700;color:#22c55e;margin-bottom:8px">How Crypto ML Edge Works &mdash; Plain English</div>
+    <div style="font-size:12px;color:#e2e8f0">
+      <p style="margin-bottom:8px"><strong style="color:#22c55e">What are the "16 trained models"?</strong> &mdash; Crypto ML Edge trains a separate LightGBM model for each coin (BTC, ETH, SOL, etc.) at each timeframe (1h, 4h). That means: 8 coins &times; 2 timeframes = 16 models. Each model is a specialist &mdash; the BTC-1h model only knows Bitcoin hourly patterns, while the SOL-4h model only knows Solana 4-hour patterns. Specialists beat generalists.</p>
+      <p style="margin-bottom:8px"><strong style="color:#22c55e">What is LightGBM?</strong> &mdash; LightGBM (Light Gradient Boosting Machine) is similar to XGBoost but faster. It builds decision trees one leaf at a time instead of one level at a time, making it better at finding complex patterns with less computing power. Think of it as a faster, more efficient version of XGBoost.</p>
+      <p style="margin-bottom:8px"><strong style="color:#22c55e">How does it pick features?</strong> &mdash; The system uses <strong>SHAP</strong> (SHapley Additive exPlanations) to automatically figure out which indicators actually matter for each coin. For BTC, maybe RSI and volume ratio are most important. For DOGE, maybe social sentiment matters more. SHAP removes useless features so the model doesn't get confused by noise.</p>
+      <p style="margin-bottom:8px"><strong style="color:#22c55e">How do picks appear here?</strong> &mdash; Every 30 min: fetch latest data &rarr; run all 16 models &rarr; each model outputs a confidence score (0-100%) &rarr; apply DSR validation gate &rarr; picks above threshold become active with TP/SL levels. The "Edge" tab shows model-driven picks. The "Quick" tab shows simpler rule-based signals that don't use ML.</p>
+      <p><strong style="color:#22c55e">Walk-forward validation:</strong> &mdash; Models are trained using a technique where they're always tested on data they've <em>never seen</em>. Imagine teaching someone with chapters 1-8 of a textbook, then testing them on chapter 9. This prevents "overfitting" (memorizing history instead of learning real patterns).</p>
+    </div>
+  </div>
+
   <div id="errorContainer"></div>
   <div id="loadingState" class="loading">
     <div class="spinner"></div>

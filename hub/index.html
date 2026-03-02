@@ -250,6 +250,25 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
   </div>
 </div>
 
+<!-- ML EXPLAINER — How the Hub's ML Systems Work -->
+<div style="background:linear-gradient(135deg,#0d1117,#161b22);border:1px solid #8b5cf633;border-radius:10px;padding:16px 20px;margin-bottom:16px;line-height:1.7">
+  <div style="font-size:14px;font-weight:700;color:#8b5cf6;margin-bottom:8px">Machine Learning Systems &mdash; Plain English Guide</div>
+  <div style="font-size:12px;color:#e2e8f0">
+    <p style="margin-bottom:8px">This hub aggregates <strong>12+ trading systems</strong>. Here's what the ML terms mean:</p>
+    <table style="width:100%;font-size:11px;border-collapse:collapse;margin:8px 0">
+      <tr style="background:#1a1a2e"><th style="padding:6px 10px;text-align:left;color:#8b5cf6">Term</th><th style="padding:6px 10px;text-align:left;color:#888">What It Means (Simple)</th></tr>
+      <tr style="border-bottom:1px solid #1e1e3a"><td style="padding:5px 10px;color:#22c55e;font-weight:600">XGBoost</td><td style="padding:5px 10px">Hundreds of tiny decision-makers vote together. Like asking 200 people and going with majority. Used by Mercury 2 (3 models) and ML Battleground.</td></tr>
+      <tr style="border-bottom:1px solid #1e1e3a"><td style="padding:5px 10px;color:#3b82f6;font-weight:600">LightGBM</td><td style="padding:5px 10px">Similar to XGBoost but faster. Builds decision trees one leaf at a time. Used by Crypto ML Edge (16 per-coin models) and Mercury 2 (gainer predictor).</td></tr>
+      <tr style="border-bottom:1px solid #1e1e3a"><td style="padding:5px 10px;color:#a855f7;font-weight:600">Random Forest</td><td style="padding:5px 10px">100 separate decision trees, each trained on random slices of data, then vote. Like a jury with 100 members. Used by KIMI, Claude Gainer, Alpha Engine.</td></tr>
+      <tr style="border-bottom:1px solid #1e1e3a"><td style="padding:5px 10px;color:#f59e0b;font-weight:600">GRU Neural Net</td><td style="padding:5px 10px">Artificial brain that reads price history in sequence (like reading a story). Remembers important moments, forgets noise. Used by ML Battleground System C.</td></tr>
+      <tr style="border-bottom:1px solid #1e1e3a"><td style="padding:5px 10px;color:#ef4444;font-weight:600">DSR Gate</td><td style="padding:5px 10px">Deflated Sharpe Ratio &mdash; a statistical test asking "is this model's performance real or just luck?" Models must pass to generate picks.</td></tr>
+      <tr style="border-bottom:1px solid #1e1e3a"><td style="padding:5px 10px;color:#22c55e;font-weight:600">Heuristic mode</td><td style="padding:5px 10px">Rule-based fallback when ML hasn't trained yet. Uses simple formulas (win rate, Sharpe) instead of a trained model. Upgrades to ML automatically.</td></tr>
+      <tr><td style="padding:5px 10px;color:#3b82f6;font-weight:600">Walk-forward</td><td style="padding:5px 10px">Training on past data, testing on future data the model never saw. Prevents "memorizing" history. Like studying chapters 1-8 then taking a test on chapter 9.</td></tr>
+    </table>
+    <p style="font-size:11px;color:#94a3b8;margin-top:4px">Each system card below shows its ML methodology and validation status. Green badges = model passed validation. Red = needs retraining.</p>
+  </div>
+</div>
+
 <div class="refresh-bar">
   <span class="ts" id="lastUpdate">Loading...</span>
   <span class="auto-refresh-badge"><span class="pulse"></span> Auto-refreshes every 5 min</span>

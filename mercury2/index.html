@@ -89,6 +89,23 @@
 </div>
 <script>document.getElementById('m2-status-ts').textContent='As of '+new Date().toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true})+' EST';</script>
 
+<!-- ML EXPLAINER — How Mercury 2's Brain Works -->
+<div style="background:linear-gradient(135deg,#12121f,#1a1a2e);border:1px solid var(--border);border-radius:10px;padding:16px 20px;margin-bottom:16px;line-height:1.7">
+  <div style="font-size:15px;font-weight:700;color:var(--purple);margin-bottom:10px">How Mercury 2's Machine Learning Works (Plain English)</div>
+  <div style="font-size:12px;color:var(--text)">
+    <p style="margin-bottom:10px"><strong style="color:var(--accent)">What is XGBoost?</strong> &mdash; XGBoost is like a team of hundreds of tiny decision-makers. Each one looks at market data (price momentum, RSI, volume, etc.) and asks simple yes/no questions like <em>"Is RSI below 30?"</em> or <em>"Is volume higher than average?"</em>. Individually, each decision-maker is weak &mdash; but combined, they vote together to make surprisingly accurate predictions. Think of it like asking 200 amateur analysts and going with the majority vote.</p>
+    <p style="margin-bottom:10px"><strong style="color:var(--accent)">Why 3 models?</strong> &mdash; Mercury 2 runs <strong>3 separate XGBoost models</strong> with different "personalities":
+      <span style="color:#00cc66">Conservative</span> (careful, fewer false alarms),
+      <span style="color:#ff4444">Aggressive</span> (more trades, higher risk),
+      <span style="color:#4488ff">Balanced</span> (middle ground).
+      Their predictions are averaged &mdash; a coin only becomes a pick when all three agree it's likely to go up.</p>
+    <p style="margin-bottom:10px"><strong style="color:var(--accent)">What is LightGBM?</strong> &mdash; Similar concept to XGBoost, but optimized for speed. Mercury 2 uses a LightGBM <em>regressor</em> (not classifier) to predict <strong>how much</strong> each coin will gain in the next 24 hours. This powers the "Top 5 Predicted Gainers" section &mdash; it's a watchlist, not a trading signal.</p>
+    <p style="margin-bottom:10px"><strong style="color:var(--accent)">What do "16 models trained" mean?</strong> &mdash; Each of the 3 XGBoost models is trained on 2 years of 1-hour candles across 20 crypto pairs. The models learn patterns like <em>"when RSI drops below 25 and volume spikes 3x, price usually rebounds within 4 hours"</em>. Plus the LightGBM gainer model = 4 total model files. Each model was trained on ~350,000 data rows.</p>
+    <p style="margin-bottom:10px"><strong style="color:var(--accent)">How do models become picks?</strong> &mdash; Every 30 minutes, Mercury 2 feeds the latest price data through all 3 XGBoost models. If the average confidence (probability) is above 55%, and the <strong>risk engine</strong> approves (checks RSI, funding rate, trend, volatility), a pick is generated with specific TP (take profit) and SL (stop loss) targets.</p>
+    <p style="margin-bottom:8px"><strong style="color:var(--orange)">What is DSR/PSR validation?</strong> &mdash; Before trusting a model, we run a statistical test called the <strong>Deflated Sharpe Ratio</strong>. It asks: <em>"Could this model's performance just be luck from testing so many combinations?"</em> If the answer is "probably yes" (DSR &lt; 0.6), the model <strong style="color:var(--red)">fails validation</strong> and Mercury 2 stops opening new trades until the next weekly retrain produces a better model. Current status: <span id="ml-val-status" style="font-weight:700">checking...</span></p>
+  </div>
+</div>
+
 <div class="legend">
   <strong>Abbreviation Legend:</strong>
   <strong>conf</strong> = ensemble confidence (avg probability from 3 XGBoost classifiers) |
@@ -299,6 +316,19 @@ async function load() {
 
   _active = active || [];
   _closed = closed || [];
+
+  // Validation status
+  const valEl = document.getElementById("ml-val-status");
+  const badgeEl = document.getElementById("m2-health-badge");
+  if (summary && summary.validation_passed !== undefined) {
+    if (summary.validation_passed) {
+      valEl.innerHTML = '<span style="color:var(--green)">PASSED — model is generating picks</span>';
+      badgeEl.textContent = "VALIDATED"; badgeEl.style.background = "#22c55e22"; badgeEl.style.color = "#22c55e";
+    } else {
+      valEl.innerHTML = '<span style="color:var(--red)">FAILED — new picks paused until next retrain (Sundays 2 AM UTC)</span>';
+      badgeEl.textContent = "VALIDATION FAILED"; badgeEl.style.background = "#ff444422"; badgeEl.style.color = "#ff4444";
+    }
+  }
 
   // Stats
   if (summary) {

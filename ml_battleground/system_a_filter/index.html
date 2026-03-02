@@ -130,6 +130,17 @@ canvas{width:100%!important;height:250px!important;display:block}
 
   <div id="errorBanner" class="error-banner"></div>
 
+  <!-- ML EXPLAINER -->
+  <div style="background:linear-gradient(135deg,#0d1117,#161b22);border:1px solid #22c55e33;border-radius:10px;padding:16px 20px;margin:16px 0;line-height:1.7">
+    <div style="font-size:14px;font-weight:700;color:#22c55e;margin-bottom:8px">How System A (The Filter) Works &mdash; Plain English</div>
+    <div style="font-size:12px;color:#e2e8f0">
+      <p style="margin-bottom:8px"><strong style="color:#22c55e">What it does:</strong> System A is a gatekeeper. When other strategies generate a "BUY" or "SELL" signal, System A's XGBoost model decides whether to <em>let it through</em> or <em>block it</em>. Think of it like a spam filter for trading signals &mdash; only high-quality signals get approved.</p>
+      <p style="margin-bottom:8px"><strong style="color:#22c55e">What is XGBoost?</strong> XGBoost (Extreme Gradient Boosting) is like building a team of 150 simple decision-makers, one at a time. Each new decision-maker focuses on fixing the mistakes of the ones before it. After 150 rounds, the team is very accurate. It's one of the most popular ML algorithms in finance because it handles messy, real-world data well.</p>
+      <p style="margin-bottom:8px"><strong style="color:#22c55e">How picks appear here:</strong> Every 15 minutes, strategy signals come in &rarr; System A's XGBoost scores each one (0-100% confidence) &rarr; signals above the confidence threshold become picks &rarr; TP/SL levels are set based on ATR (volatility).</p>
+      <p><strong style="color:#eab308">Current status:</strong> <span style="color:#ef4444">DORMANT</span> &mdash; System A was disabled because it was underperforming (filtering too aggressively, blocking good signals). It needs retraining with better features.</p>
+    </div>
+  </div>
+
   <!-- Stats Bar -->
   <div class="stats-bar">
     <div class="stat-card"><div class="stat-label">Win Rate</div><div class="stat-value" id="statWR">--</div><div class="stat-sub" id="statWRsub"></div></div>

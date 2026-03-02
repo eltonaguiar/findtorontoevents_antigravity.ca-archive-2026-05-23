@@ -149,6 +149,17 @@ canvas{width:100%!important;height:250px!important;display:block}
 
   <div id="errorBanner" class="error-banner"></div>
 
+  <!-- ML EXPLAINER -->
+  <div style="background:linear-gradient(135deg,#0d1117,#161b22);border:1px solid #3b82f633;border-radius:10px;padding:16px 20px;margin:16px 0;line-height:1.7">
+    <div style="font-size:14px;font-weight:700;color:#3b82f6;margin-bottom:8px">How System B (The Regime) Works &mdash; Plain English</div>
+    <div style="font-size:12px;color:#e2e8f0">
+      <p style="margin-bottom:8px"><strong style="color:#3b82f6">What it does:</strong> System B reads the "weather" of the market. It classifies the current market into one of 4 states: <span style="color:#22c55e">BULL</span> (prices trending up), <span style="color:#ef4444">BEAR</span> (trending down), <span style="color:#3b82f6">SIDEWAYS</span> (flat/ranging), or <span style="color:#eab308">HIGH VOLATILITY</span> (wild swings). Other systems use this to adjust their strategy.</p>
+      <p style="margin-bottom:8px"><strong style="color:#3b82f6">Why does regime matter?</strong> A momentum strategy that works great in a bull market will get destroyed in a sideways market. System B tells other systems which "season" we're in, so they can pick the right strategy. For example: in BULL mode, trend-following gets more weight. In SIDEWAYS mode, mean-reversion strategies get priority.</p>
+      <p style="margin-bottom:8px"><strong style="color:#3b82f6">The ML model:</strong> An XGBoost classifier trained on technical indicators (RSI, MACD, ATR, volume, moving averages) plus on-chain data (funding rates, BTC dominance). It assigns a confidence percentage to each regime &mdash; the timeline bar above shows how the regime has changed over time.</p>
+      <p><strong style="color:#eab308">Current status:</strong> <span style="color:#ef4444">DORMANT</span> &mdash; System B was disabled because its regime predictions were not significantly better than simple moving average crossovers. Needs more on-chain features to improve accuracy.</p>
+    </div>
+  </div>
+
   <!-- Regime Indicator -->
   <div class="regime-section">
     <div style="font-size:12px;text-transform:uppercase;letter-spacing:2px;color:#64748b;margin-bottom:8px">Current Market Regime</div>

@@ -108,10 +108,41 @@ def resolve_picks(active: list[dict], latest_prices: dict[str, float],
     return still_active, newly_closed, messages
 
 
+def _check_validation_gate() -> dict:
+    """Check if the trained model passed DSR/PSR validation.
+
+    Returns dict with 'passed' bool and diagnostics.
+    """
+    path = DATA_DIR / "validation_report.json"
+    if not path.exists():
+        return {"passed": False, "reason": "No validation report found (model never validated)"}
+    try:
+        with open(path) as f:
+            report = json.load(f)
+        if report.get("passed") or report.get("valid"):
+            return {"passed": True, "reason": "DSR/PSR gates passed"}
+        return {
+            "passed": False,
+            "reason": report.get("reason", "DSR/PSR validation failed"),
+            "dsr": report.get("dsr_pvalue", 0),
+            "psr": report.get("psr_pvalue", 0),
+            "sharpe": report.get("sharpe", 0),
+        }
+    except Exception as e:
+        return {"passed": False, "reason": f"Error reading validation report: {e}"}
+
+
 def run_scan():
     """Main scan loop."""
     now = datetime.now(timezone.utc)
     log.info(f"=== Mercury 2 Scanner v{VERSION} — {now.isoformat()} ===")
+
+    # ── 0. Validation gate — skip NEW picks if model failed DSR/PSR ──
+    val_status = _check_validation_gate()
+    validation_passed = val_status["passed"]
+    if not validation_passed:
+        log.warning(f"  VALIDATION GATE: {val_status['reason']}")
+        log.warning("  Scanner will resolve existing picks but will NOT open new positions.")
 
     # ── 1. Load models ──
     models = load_ensemble()
@@ -169,9 +200,14 @@ def run_scan():
         log.info(msg)
     closed.extend(newly_closed)
 
-    # ── 6. Generate new signals ──
+    # ── 6. Generate new signals (gated by validation) ──
     new_picks = []
+    if not validation_passed:
+        log.info("  Skipping new signal generation — model failed validation. Existing picks still tracked.")
+
     for sym, df in symbol_data.items():
+        if not validation_passed:
+            break  # Don't open new positions with an invalid model
         if sym in active_symbols:
             continue  # Already have an active pick
         if len(still_active) + len(new_picks) >= MAX_CONCURRENT_PICKS:
@@ -292,6 +328,8 @@ def run_scan():
         "win_rate": round(wr, 1),
         "total_pnl_pct": round(total_pnl, 2),
         "symbols_scanned": len(symbol_data),
+        "validation_passed": validation_passed,
+        "validation_reason": val_status.get("reason", ""),
     }
     save_json(summary, "scan_summary.json")
 

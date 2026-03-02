@@ -71,6 +71,19 @@
             </div>
         </div>
 
+        <!-- ML EXPLAINER — How KIMI's Brain Works -->
+        <div style="background:linear-gradient(135deg,#0d1117,#161b22);border:1px solid #30363d;border-radius:10px;padding:16px 20px;margin:0 20px 16px;line-height:1.7;font-family:'SF Mono','Fira Code',monospace">
+          <div style="font-size:15px;font-weight:700;color:#a855f7;margin-bottom:10px">How KIMI's Machine Learning Works (Plain English)</div>
+          <div style="font-size:12px;color:#e0e0e8">
+            <p style="margin-bottom:10px"><strong style="color:#22c55e">What are the 81 algorithms?</strong> &mdash; KIMI runs 81 different trading strategies simultaneously &mdash; like 81 expert traders each with their own style. Some watch for whale wallet movements, others track funding rates, some follow momentum, others look for oversold bounces. Each algorithm scans the market independently every 15 minutes.</p>
+            <p style="margin-bottom:10px"><strong style="color:#22c55e">What is the ML Signal Ranker?</strong> &mdash; Not all 81 algorithms are equally good. The ML Signal Ranker uses a <strong>Random Forest</strong> model to learn which algorithms are actually winning trades in the current market. Think of it like a sports coach who tracks which players score the most goals, then gives them more playing time.</p>
+            <p style="margin-bottom:10px"><strong style="color:#22c55e">What is Random Forest?</strong> &mdash; Imagine you ask 100 different decision trees (like flowcharts) to vote on whether an algorithm's signal will win. Each tree was trained on slightly different data, so they each have a unique perspective. The majority vote becomes the prediction. It's called a "forest" because it's many trees working together.</p>
+            <p style="margin-bottom:10px"><strong style="color:#22c55e">Heuristic vs ML mode:</strong> &mdash; KIMI starts in <strong style="color:#f59e0b">heuristic mode</strong> (rule-based scoring using win rate + Sharpe ratio). Once 50+ trades are closed, it automatically trains the Random Forest model and switches to <strong style="color:#3b82f6">ML mode</strong> &mdash; learning from real results instead of just rules. Current status: <strong style="color:#f59e0b">Heuristic</strong> (accumulating trade data).</p>
+            <p style="margin-bottom:10px"><strong style="color:#22c55e">How does ranking affect picks?</strong> &mdash; Each algorithm gets a weight from 0.1 (weak) to 0.75 (strong). Higher-weighted algorithms get larger position sizes. Algorithms that keep losing get their weight reduced, and eventually get eliminated from the competition entirely.</p>
+            <p><strong style="color:#22c55e">The Elimination Engine:</strong> &mdash; Algorithms that perform badly go through: <span style="color:#f59e0b">Active</span> &rarr; <span style="color:#ff8844">Danger Zone</span> (3 failures) &rarr; <span style="color:#ff4444">Probation</span> (5 failures) &rarr; <span style="color:#888">Eliminated</span>. New challenger algorithms can replace eliminated ones. It's survival of the fittest.</p>
+          </div>
+        </div>
+
         <!-- Category Filter -->
         <nav class="category-nav">
             <button class="cat-btn active" data-category="all" onclick="filterCategory('all')">
