@@ -973,7 +973,7 @@ def main():
     if args.synthetic:
         data = generate_synthetic_data(num_coins=args.coins, num_days=args.days)
     else:
-        data = collect_real_data(num_coins=args.coins, ohlc_days=args.days)
+        data = collect_real_data(num_coins=args.coins, kline_hours=args.days * 24)
         if data is None:
             print("\n  [FALLBACK] API failed — switching to synthetic data")
             data = generate_synthetic_data(num_coins=args.coins, num_days=args.days)

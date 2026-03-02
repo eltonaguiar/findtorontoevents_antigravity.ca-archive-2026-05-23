@@ -31,6 +31,7 @@ CLOSED_OUT = REPO_ROOT / "battleground" / "data" / "closed_picks.json"
 
 # ── Quality gates ────────────────────────────────────────────────────
 MIN_WIN_RATE = 55.0      # percent (dashboard stores 55.17, not 0.5517)
+MAX_WIN_RATE = 95.0      # percent — 100% WR on 16 trades is overfitting, not skill
 MIN_TRADES = 10
 
 
@@ -55,7 +56,7 @@ def passes_gates(strat: dict) -> bool:
     # win_rate is stored as percentage (e.g. 55.17)
     # Handle both percentage (>1) and decimal (<1) formats defensively
     wr_pct = wr if wr > 1 else wr * 100
-    return wr_pct >= MIN_WIN_RATE and trades >= MIN_TRADES
+    return MIN_WIN_RATE <= wr_pct <= MAX_WIN_RATE and trades >= MIN_TRADES
 
 
 def direction_from_side(side: str) -> str:
