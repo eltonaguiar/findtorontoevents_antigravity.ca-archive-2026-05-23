@@ -706,11 +706,12 @@ async def quant_edge(ctx):
     total_pnl = sum(r["total_pnl_dollar"] for r in ranked)
 
     embed = discord.Embed(
-        title="📊 Strategy Edge Report — Quant Lab KPI Engine",
+        title="📊 Strategy Edge Report",
         description=(
-            f"**{len(positive)} strategies with positive edge** | "
-            f"{len(negative)} negative | Total PnL: **${total_pnl:+,.2f}**\n\n"
-            f"Formula: `E = (Win% × AvgWin) − (Loss% × |AvgLoss|)`"
+            f"**{len(positive)} strategies making money** | "
+            f"{len(negative)} losing money | Total PnL: **${total_pnl:+,.2f}**\n\n"
+            "📖 **What is Edge?** A strategy has \"edge\" if it makes money over many trades — "
+            "not just from luck, but from a repeatable pattern."
         ),
         color=0x22c55e if len(positive) > len(negative) else 0xef4444,
     )
@@ -722,12 +723,26 @@ async def quant_edge(ctx):
         emoji = "🟢" if verdict == "EDGE" else "🟡" if verdict in ("MARGINAL", "EDGE_UNCONFIRMED") else "🔴"
         top_text += (
             f"{emoji} **{i}. {r['entity_id'][:25]}** — "
-            f"E={r['expectancy_pct']:+.4f} | S={r['sharpe']:.1f} | "
-            f"K={r['kelly_fraction']:+.2f} | WR={r['win_rate']*100:.0f}% | "
-            f"PF={r['profit_factor']:.1f} | [{verdict}]\n"
+            f"Avg profit/trade: {r['expectancy_pct']:+.4f}% | "
+            f"Risk-adj: {r['sharpe']:.1f} | "
+            f"Bet size: {r['kelly_fraction']:+.0%} | WR: {r['win_rate']*100:.0f}% | "
+            f"[{verdict}]\n"
         )
 
-    embed.add_field(name="🏆 Top Strategies by Expectancy", value=top_text[:1024] or "None", inline=False)
+    embed.add_field(name="🏆 Best Strategies (by avg profit per trade)", value=top_text[:1024] or "None", inline=False)
+
+    # Jargon guide
+    embed.add_field(
+        name="📖 What do these numbers mean?",
+        value=(
+            "**Avg profit/trade** = Average % you make (or lose) per trade\n"
+            "**Risk-adj** (Sharpe) = Return vs risk — above 1.0 is good, above 2.0 is great\n"
+            "**Bet size** (Kelly) = How much of your money to risk — negative means don't trade it\n"
+            "**WR** = Win Rate — how often the strategy wins\n"
+            "**Verdict**: EDGE=proven winner, MARGINAL=borderline, TRAP=looks good but isn't, DEAD=stop using"
+        ),
+        inline=False,
+    )
 
     # Bottom 3
     if negative:
@@ -736,11 +751,11 @@ async def quant_edge(ctx):
             verdict = kpi_mod.compute_edge_verdict(r)
             bottom_text += (
                 f"🔴 **{r['entity_id'][:25]}** — "
-                f"E={r['expectancy_pct']:+.4f} | K={r['kelly_fraction']:+.2f} | [{verdict}]\n"
+                f"Avg: {r['expectancy_pct']:+.4f}% | Bet size: {r['kelly_fraction']:+.0%} | [{verdict}]\n"
             )
-        embed.add_field(name="⚠️ Worst Performers", value=bottom_text[:1024], inline=False)
+        embed.add_field(name="⚠️ Worst Performers (consider stopping these)", value=bottom_text[:1024], inline=False)
 
-    embed.set_footer(text="Quant Lab v3.0 | Use !gems for hidden gems, !regime for correlation | Not financial advice")
+    embed.set_footer(text="Use !gems for hidden gems, !regime for diversification check | Not financial advice")
     await ctx.send(embed=embed)
 
 
@@ -761,8 +776,12 @@ async def quant_regime(ctx):
     await loading.delete()
 
     embed = discord.Embed(
-        title="🔬 Regime & Correlation Analysis",
-        description=f"Analyzing {len(regimes)} strategies across volatility regimes",
+        title="🔬 Market Conditions & Strategy Overlap",
+        description=(
+            f"Analyzing {len(regimes)} strategies across different market conditions.\n\n"
+            "📖 **Why this matters:** Some strategies only work in calm markets, others in wild markets. "
+            "If all your strategies do the same thing, one bad day could hurt everything at once."
+        ),
         color=0x8b5cf6,
     )
 
@@ -771,13 +790,14 @@ async def quant_regime(ctx):
         regime_text = ""
         for r in sorted(regimes, key=lambda x: x["high_vol_expectancy"], reverse=True)[:6]:
             pref_emoji = "⚡" if r["regime_preference"] == "high_vol" else "🌊" if r["regime_preference"] == "low_vol" else "⚖️"
+            pref_label = "wild markets" if r["regime_preference"] == "high_vol" else "calm markets" if r["regime_preference"] == "low_vol" else "all markets"
             regime_text += (
                 f"{pref_emoji} **{r['strategy'][:22]}** — "
-                f"LowVol: {r['low_vol_expectancy']:+.4f} | "
-                f"HiVol: {r['high_vol_expectancy']:+.4f} | "
-                f"Pref: {r['regime_preference']}\n"
+                f"Calm: {r['low_vol_expectancy']:+.4f}% | "
+                f"Wild: {r['high_vol_expectancy']:+.4f}% | "
+                f"Best in: {pref_label}\n"
             )
-        embed.add_field(name="📈 Regime Sensitivity (Top 6)", value=regime_text[:1024] or "Insufficient data", inline=False)
+        embed.add_field(name="📈 Which market suits each strategy? (Top 6)", value=regime_text[:1024] or "Insufficient data", inline=False)
 
     # Diversification score
     if strategies and len(strategies) >= 2:
@@ -786,39 +806,40 @@ async def quant_regime(ctx):
         hedges = regime_mod.find_hedge_pairs(matrix, strategies, threshold=-0.3)
 
         div_emoji = "🟢" if div_score > 0.8 else "🟡" if div_score > 0.5 else "🔴"
-        div_label = "Well diversified" if div_score > 0.8 else "Moderate" if div_score > 0.5 else "Poor — high correlation risk"
+        div_label = "Well spread out — different strategies doing different things" if div_score > 0.8 else "Somewhat spread out — some overlap" if div_score > 0.5 else "Too similar — strategies are copying each other"
 
         embed.add_field(
-            name="🎯 Portfolio Diversification",
-            value=f"{div_emoji} Score: **{div_score:.4f}** — {div_label}\n"
+            name="🎯 Are your strategies spread out? (Diversification Score)",
+            value=f"{div_emoji} Score: **{div_score:.0%}** — {div_label}\n"
                   f"Strategies analyzed: {len(strategies)} | "
-                  f"Redundant pairs: {len(corr_pairs)} | "
-                  f"Natural hedges: {len(hedges)}",
+                  f"Doing the same thing: {len(corr_pairs)} pairs | "
+                  f"Protecting each other: {len(hedges)} pairs",
             inline=False,
         )
 
         if corr_pairs:
-            pairs_text = ""
+            pairs_text = "These strategy pairs move together — you might only need one:\n"
             for p in corr_pairs[:3]:
-                pairs_text += f"⚠️ {p['strategy_1'][:18]} × {p['strategy_2'][:18]} r={p['correlation']:+.2f}\n"
-            embed.add_field(name="🔗 Highly Correlated (Redundant)", value=pairs_text, inline=True)
+                similarity = abs(p['correlation']) * 100
+                pairs_text += f"⚠️ {p['strategy_1'][:18]} & {p['strategy_2'][:18]} — {similarity:.0f}% similar\n"
+            embed.add_field(name="🔗 Overlapping Strategies (pick one)", value=pairs_text, inline=True)
 
         if hedges:
-            hedge_text = ""
+            hedge_text = "These pairs balance each other — when one loses, the other tends to win:\n"
             for h in hedges[:3]:
-                hedge_text += f"🛡️ {h['strategy_1'][:18]} × {h['strategy_2'][:18]} r={h['correlation']:+.2f}\n"
-            embed.add_field(name="🛡️ Natural Hedges", value=hedge_text, inline=True)
+                hedge_text += f"🛡️ {h['strategy_1'][:18]} & {h['strategy_2'][:18]}\n"
+            embed.add_field(name="🛡️ Natural Safety Nets", value=hedge_text, inline=True)
 
     # Concentration risk
     if conc:
         high_conc = [(s, d) for s, d in conc.items() if d["concentration_risk"] == "HIGH"]
         if high_conc:
-            conc_text = ""
+            conc_text = "Too many strategies betting on the same coin — risky if it drops:\n"
             for sym, data in high_conc[:5]:
-                conc_text += f"🔴 **{sym}** — {data['strategies_using']} strategies, {data['total_trades']} trades\n"
-            embed.add_field(name="⚠️ Symbol Concentration Risk", value=conc_text[:1024], inline=False)
+                conc_text += f"🔴 **{sym}** — {data['strategies_using']} strategies all trading this\n"
+            embed.add_field(name="⚠️ Too Many Eggs in One Basket", value=conc_text[:1024], inline=False)
 
-    embed.set_footer(text="Quant Lab v3.0 | Mercury/Inception Labs Framework")
+    embed.set_footer(text="Higher diversification = safer portfolio | Not financial advice")
     await ctx.send(embed=embed)
 
 
@@ -843,8 +864,11 @@ async def quant_stress(ctx, budget: str = "1000"):
     await loading.delete()
 
     embed = discord.Embed(
-        title=f"🔥 Stress Test — ${budget_val:,.0f} Portfolio",
-        description="Scenario-based impact analysis + Monte Carlo ruin probability",
+        title=f"🔥 What If Things Go Wrong? — ${budget_val:,.0f} Portfolio",
+        description=(
+            "We test your portfolio against real-world disaster scenarios to see how much you could lose.\n"
+            "📖 Think of it like a fire drill for your money."
+        ),
         color=0xef4444,
     )
 
@@ -854,26 +878,27 @@ async def quant_stress(ctx, budget: str = "1000"):
             emoji = "🔴" if s["total_portfolio_impact_pct"] < -30 else "🟡" if s["total_portfolio_impact_pct"] < -10 else "🟢"
             scenario_text += (
                 f"{emoji} **{s['scenario']}** — "
-                f"{s['total_portfolio_impact_pct']:+.1f}% "
-                f"(${s['total_portfolio_impact_usd']:+,.0f}) | "
-                f"Prob: {s['probability']:.0%}\n"
+                f"You'd lose **{abs(s['total_portfolio_impact_pct']):.1f}%** "
+                f"(${abs(s['total_portfolio_impact_usd']):,.0f}) | "
+                f"Chance of happening: {s['probability']:.0%}\n"
             )
-        embed.add_field(name="📉 Scenario Impacts", value=scenario_text[:1024], inline=False)
+        embed.add_field(name="📉 Disaster Scenarios — How bad could it get?", value=scenario_text[:1024], inline=False)
 
     if isinstance(ruin, dict) and "error" not in ruin:
         ruin_emoji = "🟢" if ruin["verdict"] == "SAFE" else "🟡" if ruin["verdict"] == "CAUTION" else "🔴"
+        verdict_plain = "You're safe" if ruin["verdict"] == "SAFE" else "Be careful" if ruin["verdict"] == "CAUTION" else "High risk of losing big"
         embed.add_field(
-            name="🎰 Monte Carlo Ruin Probability",
+            name="🎰 Could you go broke? (Simulated 3,000 possible futures)",
             value=(
-                f"{ruin_emoji} Ruin prob: **{ruin['ruin_probability_pct']:.1f}%** [{ruin['verdict']}]\n"
-                f"Median equity after 100 trades: **${ruin['median_final_equity']:,.2f}**\n"
-                f"5th percentile: ${ruin['p5_equity']:,.2f} | 95th: ${ruin['p95_equity']:,.2f}\n"
-                f"Avg max drawdown: {ruin['avg_max_drawdown']:.1%}"
+                f"{ruin_emoji} Chance of losing half your money: **{ruin['ruin_probability_pct']:.1f}%** — {verdict_plain}\n"
+                f"After 100 trades, you'd most likely have: **${ruin['median_final_equity']:,.2f}**\n"
+                f"Worst case (bottom 5%): ${ruin['p5_equity']:,.2f} | Best case (top 5%): ${ruin['p95_equity']:,.2f}\n"
+                f"Biggest dip along the way: {ruin['avg_max_drawdown']:.1%}"
             ),
             inline=False,
         )
 
-    embed.set_footer(text="Quant Lab v3.0 | 3000 Monte Carlo simulations | Not financial advice")
+    embed.set_footer(text="Based on 3,000 simulated futures using your real trade history | Not financial advice")
     await ctx.send(embed=embed)
 
 
@@ -889,8 +914,13 @@ async def quant_ruin(ctx):
         return
 
     embed = discord.Embed(
-        title="🎰 Monte Carlo Ruin Probability — All Budget Tiers",
-        description="5000 simulations × 100 trades per tier. Ruin = losing 50%+ of capital.",
+        title="🎰 Could You Go Broke? — All Budget Sizes",
+        description=(
+            "We simulated **3,000 possible futures** for each budget size, "
+            "each running 100 trades based on your real strategy performance.\n\n"
+            "📖 **How to read this:** If you started with $1,000, what would you most likely end up with? "
+            "And what's the chance you'd lose half or more?"
+        ),
         color=0x6366f1,
     )
 
@@ -900,17 +930,18 @@ async def quant_ruin(ctx):
         if "error" in ruin:
             continue
         emoji = "🟢" if ruin["verdict"] == "SAFE" else "🟡" if ruin["verdict"] == "CAUTION" else "🔴"
+        verdict_plain = "Safe" if ruin["verdict"] == "SAFE" else "Careful" if ruin["verdict"] == "CAUTION" else "Risky"
         ruin_text += (
-            f"{emoji} **${budget:,}** — Ruin: {ruin['ruin_probability_pct']:.1f}% | "
-            f"Median: ${ruin['median_final_equity']:,.0f} | "
-            f"P5: ${ruin['p5_equity']:,.0f} | P95: ${ruin['p95_equity']:,.0f} | "
-            f"[{ruin['verdict']}]\n"
+            f"{emoji} **${budget:,}** → You'd most likely have **${ruin['median_final_equity']:,.0f}** | "
+            f"Lose-half chance: {ruin['ruin_probability_pct']:.1f}% | "
+            f"Worst case: ${ruin['p5_equity']:,.0f} | Best: ${ruin['p95_equity']:,.0f} | "
+            f"{verdict_plain}\n"
         )
 
-    embed.add_field(name="Budget Tier Analysis", value=ruin_text[:1024] or "No data", inline=False)
+    embed.add_field(name="💰 What happens to your money after 100 trades?", value=ruin_text[:1024] or "No data", inline=False)
 
     await loading.delete()
-    embed.set_footer(text="Quant Lab v3.0 | Use !stress 500 for scenario detail")
+    embed.set_footer(text="Use !stress 500 for detailed disaster scenarios | Not financial advice")
     await ctx.send(embed=embed)
 
 
@@ -932,10 +963,12 @@ async def quant_gems(ctx):
     await loading.delete()
 
     embed = discord.Embed(
-        title="💎 Hidden Gem & Tail Catcher Discovery",
+        title="💎 Hidden Gems — Ugly Ducklings That Actually Make Money",
         description=(
-            "Strategies that look bad by win rate but are actually profitable.\n"
-            "**Criteria:** Low WR (<50%) + positive expectancy + payoff ratio >2x"
+            "Some strategies lose more often than they win, but when they DO win, they win **big**. "
+            "These \"ugly ducklings\" can be more profitable than strategies with high win rates!\n\n"
+            "📖 **Example:** A strategy that wins only 30% of the time but makes 5x when it wins "
+            "is better than one that wins 60% but only makes 0.5x."
         ),
         color=0xeab308,
     )
@@ -944,26 +977,26 @@ async def quant_gems(ctx):
         gem_text = ""
         for g in gems[:6]:
             gem_text += (
-                f"💎 **{g['strategy'][:25]}** (Score: {g['score']:.4f})\n"
-                f"   WR: {g['win_rate']:.0%} | E: {g['expectancy']:+.4f} | "
-                f"Payoff: {g['payoff_ratio']:.1f}x | Kelly: {g['kelly']:+.3f}\n"
+                f"💎 **{g['strategy'][:25]}**\n"
+                f"   Wins {g['win_rate']:.0%} of the time | Avg profit/trade: {g['expectancy']:+.4f}% | "
+                f"When it wins, it wins **{g['payoff_ratio']:.1f}x** bigger than when it loses\n"
             )
             for reason in g["reasons"][:2]:
                 gem_text += f"   → {reason}\n"
         embed.add_field(name=f"💎 Hidden Gems ({len(gems)} found)", value=gem_text[:1024], inline=False)
     else:
-        embed.add_field(name="💎 Hidden Gems", value="No hidden gems found at current thresholds.", inline=False)
+        embed.add_field(name="💎 Hidden Gems", value="No hidden gems found right now.", inline=False)
 
     if tails:
-        tail_text = ""
+        tail_text = "These strategies catch rare but massive price moves (10%+ in one trade):\n"
         for t in tails[:5]:
             tail_text += (
-                f"🎯 **{t['strategy'][:25]}** — {t['big_wins']} big wins / {t['total_trades']} trades | "
-                f"Best: {t['biggest_win_pct']:+.1%} | {', '.join(t['symbols_caught'][:3])}\n"
+                f"🎯 **{t['strategy'][:25]}** — caught {t['big_wins']} huge moves out of {t['total_trades']} trades | "
+                f"Biggest win: {t['biggest_win_pct']:+.1%} | Coins: {', '.join(t['symbols_caught'][:3])}\n"
             )
-        embed.add_field(name="🎯 Tail Event Catchers (>10% moves)", value=tail_text[:1024], inline=False)
+        embed.add_field(name="🎯 Big Move Catchers (10%+ winners)", value=tail_text[:1024], inline=False)
 
-    embed.set_footer(text="Quant Lab v3.0 | Asymmetric alpha detection | Not financial advice")
+    embed.set_footer(text="Low win rate ≠ bad strategy. Look at the payoff! | Not financial advice")
     await ctx.send(embed=embed)
 
 
@@ -988,8 +1021,12 @@ async def quant_compliance(ctx, budget: str = "1000"):
     await loading.delete()
 
     embed = discord.Embed(
-        title=f"🛡️ Regulated Asset Screening — ${budget_val:,.0f}",
-        description="Compliance taxonomy + manipulation risk + constrained allocation",
+        title=f"🛡️ Which Coins Are Safe to Trade? — ${budget_val:,.0f}",
+        description=(
+            "Not all crypto is created equal. Some coins are safe and liquid (easy to buy/sell), "
+            "while others can be manipulated by big players.\n\n"
+            "📖 **Manipulation risk** = Can whales or insiders move the price against you?"
+        ),
         color=0x3b82f6,
     )
 
@@ -998,28 +1035,32 @@ async def quant_compliance(ctx, budget: str = "1000"):
         for a in screened[:8]:
             status_emoji = "✅" if a["regulated_status"] == "approved" else "⚠️" if a["regulated_status"] == "review_needed" else "🚫"
             risk_emoji = "🟢" if a["manipulation_risk"] == "low" else "🟡" if a["manipulation_risk"] == "medium" else "🔴"
+            risk_label = "Safe" if a["manipulation_risk"] == "low" else "Some risk" if a["manipulation_risk"] == "medium" else "Risky"
             screen_text += (
-                f"{status_emoji} **{a['symbol']}** [{a['category'][:15]}] — "
-                f"Risk: {risk_emoji}{a['manipulation_risk']} | "
-                f"{a['trades']} trades | PnL: {a['total_pnl']:+.4f}\n"
+                f"{status_emoji} **{a['symbol']}** — "
+                f"{risk_emoji} {risk_label} | "
+                f"{a['trades']} trades | PnL: {a['total_pnl']:+.4f}%\n"
             )
-        embed.add_field(name="📋 Asset Screening", value=screen_text[:1024], inline=False)
+        embed.add_field(name="📋 Coin Safety Check", value=screen_text[:1024], inline=False)
 
     if isinstance(alloc, dict) and "error" not in alloc:
         alloc_text = (
-            f"Budget: ${alloc['budget']:,.0f} | "
-            f"Allocated: ${alloc['total_allocated_usd']:,.2f} | "
-            f"Cash reserve: ${alloc['unallocated_usd']:,.2f}\n\n"
+            f"Of your ${alloc['budget']:,.0f}, we'd put **${alloc['total_allocated_usd']:,.2f}** to work "
+            f"and keep **${alloc['unallocated_usd']:,.2f}** as a safety cushion.\n\n"
         )
         for a in alloc.get("allocations", [])[:6]:
-            cap_note = f" ⚠️{a['cap_reason']}" if a["cap_reason"] != "none" else ""
+            cap_note = ""
+            if a["cap_reason"] == "meme_cap":
+                cap_note = " (meme coin — capped at 2%)"
+            elif a["cap_reason"] == "max_asset_cap":
+                cap_note = " (capped at 5% max)"
             alloc_text += (
                 f"  **{a['strategy'][:22]}** ({a['primary_symbol']}) — "
                 f"${a['capped_allocation_usd']:,.2f} ({a['allocation_pct']:.1f}%){cap_note}\n"
             )
-        embed.add_field(name="💰 Constrained Allocation", value=alloc_text[:1024], inline=False)
+        embed.add_field(name="💰 How to Split Your Money (Safe Limits)", value=alloc_text[:1024], inline=False)
 
-    embed.set_footer(text="Quant Lab v3.0 | Max 5% per asset, meme coins capped 2%")
+    embed.set_footer(text="Rule: Never put more than 5% in one coin. Meme coins max 2%. | Not financial advice")
     await ctx.send(embed=embed)
 
 
@@ -1041,33 +1082,39 @@ async def quant_alerts(ctx):
     warnings = [a for a in alerts if a not in critical]
 
     embed = discord.Embed(
-        title="🚨 Risk Alert Dashboard",
-        description=f"**{len(critical)} critical** | {len(warnings)} warnings | "
-                    f"Thresholds: Sharpe < 0.8, DD > 25%, Kelly ≤ 0",
+        title="🚨 Strategy Health Check",
+        description=(
+            f"**{len(critical)} need immediate attention** | {len(warnings)} worth watching\n\n"
+            "📖 **What triggers an alert?**\n"
+            "• Return-to-risk ratio too low (not worth the risk)\n"
+            "• Lost more than 25% from peak (big drawdown)\n"
+            "• Math says don't bet on it (negative Kelly = stop trading this)"
+        ),
         color=0xef4444 if critical else 0xf59e0b if warnings else 0x22c55e,
     )
 
     if critical:
         crit_text = ""
         for a in critical[:5]:
-            crit_text += f"🚨 **{a['strategy'][:25]}** [{a['verdict']}]\n"
+            verdict_plain = {"DEAD": "Dead — stop using", "TRAP": "Trap — looks good but isn't", "NO_EDGE": "No real edge"}.get(a["verdict"], a["verdict"])
+            crit_text += f"🚨 **{a['strategy'][:25]}** — {verdict_plain}\n"
             for al in a["alerts"]:
                 if al["level"] == "CRITICAL":
                     crit_text += f"   → {al['message'][:80]}\n"
-        embed.add_field(name="🚨 CRITICAL Alerts", value=crit_text[:1024], inline=False)
+        embed.add_field(name="🚨 Stop or Review These Now", value=crit_text[:1024], inline=False)
 
     if warnings:
         warn_text = ""
         for a in warnings[:5]:
-            warn_text += f"⚠️ **{a['strategy'][:25]}** [{a['verdict']}]\n"
+            warn_text += f"⚠️ **{a['strategy'][:25]}**\n"
             for al in a["alerts"][:1]:
                 warn_text += f"   → {al['message'][:80]}\n"
-        embed.add_field(name="⚠️ Warnings", value=warn_text[:1024], inline=False)
+        embed.add_field(name="⚠️ Keep an Eye On These", value=warn_text[:1024], inline=False)
 
     if not alerts:
-        embed.add_field(name="✅ All Clear", value="No risk alerts triggered. All strategies within thresholds.", inline=False)
+        embed.add_field(name="✅ All Clear!", value="Every strategy is within healthy limits. Nothing to worry about right now.", inline=False)
 
-    embed.set_footer(text="Quant Lab v3.0 | Automated risk monitoring")
+    embed.set_footer(text="Checks run automatically. Use !edge for full strategy details | Not financial advice")
     await ctx.send(embed=embed)
 
 
@@ -1086,8 +1133,13 @@ async def quant_walkforward(ctx):
     await loading.delete()
 
     embed = discord.Embed(
-        title="🔄 Walk-Forward Validation (3-Fold)",
-        description="Splits trades chronologically to verify edge persistence over time",
+        title="🔄 Is the Edge Real or Just Luck?",
+        description=(
+            "We split your trade history into 3 time periods and check if each strategy "
+            "made money in **all** of them — not just one lucky streak.\n\n"
+            "📖 **Why?** A strategy that only worked last month might be lucky. "
+            "One that worked across ALL periods has a real, repeatable edge."
+        ),
         color=0x6366f1,
     )
 
@@ -1099,122 +1151,122 @@ async def quant_walkforward(ctx):
             cp_text = ""
             for s in cp[:8]:
                 c = wf["consistency"].get(s, {})
-                cp_text += f"✅ **{s[:25]}** — avg E={c.get('avg_expectancy', 0):+.4f} ({c.get('folds_positive', 0)}/{c.get('folds_present', 0)} folds)\n"
-            embed.add_field(name=f"✅ Consistently Profitable ({len(cp)})", value=cp_text[:1024], inline=False)
+                cp_text += (
+                    f"✅ **{s[:25]}** — Avg profit/trade: {c.get('avg_expectancy', 0):+.4f}% "
+                    f"(profitable in {c.get('folds_positive', 0)}/{c.get('folds_present', 0)} time periods)\n"
+                )
+            embed.add_field(name=f"✅ Real Edge — Made money in every period ({len(cp)})", value=cp_text[:1024], inline=False)
 
         if ic:
-            ic_text = ""
+            ic_text = "These only worked some of the time — could be lucky:\n"
             for s in ic[:5]:
                 c = wf["consistency"].get(s, {})
-                ic_text += f"🟡 **{s[:25]}** — {c.get('folds_positive', 0)}/{c.get('folds_present', 0)} folds positive\n"
-            embed.add_field(name=f"🟡 Inconsistent ({len(ic)})", value=ic_text[:1024], inline=False)
+                ic_text += f"🟡 **{s[:25]}** — Only worked in {c.get('folds_positive', 0)} out of {c.get('folds_present', 0)} periods\n"
+            embed.add_field(name=f"🟡 Might Be Luck ({len(ic)})", value=ic_text[:1024], inline=False)
 
         # Fold details
         for fold in wf.get("folds", []):
             fold_strats = fold.get("strategies", {})
             positive = sum(1 for s in fold_strats.values() if s.get("expectancy", 0) > 0)
             embed.add_field(
-                name=f"Fold {fold['fold']}: {fold['period']}",
-                value=f"{fold['n_trades']} trades | {positive}/{len(fold_strats)} strategies positive",
+                name=f"Period {fold['fold']}: {fold['period']}",
+                value=f"{fold['n_trades']} trades | {positive}/{len(fold_strats)} strategies profitable",
                 inline=True,
             )
     else:
-        embed.add_field(name="Result", value="Insufficient data for walk-forward analysis", inline=False)
+        embed.add_field(name="Result", value="Not enough trade history yet to run this test.", inline=False)
 
-    embed.set_footer(text="Quant Lab v3.0 | Consistently profitable = edge across all time folds")
+    embed.set_footer(text="Profitable in all periods = real edge. Only some = might be luck. | Not financial advice")
     await ctx.send(embed=embed)
 
 
 @bot.command(name='quant-help', aliases=['quanthelp', 'qh', 'quant'])
 async def quant_help(ctx):
-    """Complete guide to all Quant Lab commands."""
+    """Complete guide to all Quant Lab commands — beginner friendly."""
     embed = discord.Embed(
-        title="📚 Quant Lab v3.0 — Command Reference",
+        title="📚 Quant Lab — Your Trading Strategy Checkup Tool",
         description=(
-            "**Mercury / Inception Labs institutional research framework**\n"
-            "6 AI-persona modules adapted for our trading infrastructure.\n"
-            "All commands read live data from closed_picks.json + strategy_performance.json."
+            "Think of this as a **doctor's checkup for your trading strategies**. "
+            "Each command answers a plain question about your portfolio's health.\n\n"
+            "All results are based on real trade data — no guessing."
         ),
         color=0x8b5cf6,
     )
 
     embed.add_field(
-        name="📊 `!edge` (aliases: `!kpi`, `!expectancy`)",
+        name="📊 `!edge` — \"Which strategies are actually making money?\"",
         value=(
-            "**Strategy edge report** — Shows expectancy, Sharpe, Sortino, Kelly, "
-            "profit factor, and verdict (EDGE/MARGINAL/TRAP/DEAD) per strategy.\n"
-            "*Answers: \"Is there real edge?\"*"
+            "Shows each strategy's average profit per trade, risk-adjusted score, "
+            "and a simple verdict: EDGE (keep it), MARGINAL (watch it), TRAP (looks good but isn't), DEAD (stop).\n"
+            "Also: `!kpi`, `!expectancy`"
         ),
         inline=False,
     )
     embed.add_field(
-        name="🔬 `!regime` (aliases: `!correlation`, `!corr`)",
+        name="🔬 `!regime` — \"Are my strategies too similar?\"",
         value=(
-            "**Regime & correlation analysis** — Regime sensitivity (high-vol vs low-vol), "
-            "Pearson correlation matrix, diversification score, natural hedge detection, "
-            "symbol concentration risk.\n"
-            "*Answers: \"Are strategies diversified or redundant?\"*"
+            "Checks if your strategies are doing the same thing (risky) or different things (safer). "
+            "Also shows which strategies work best in calm vs wild markets.\n"
+            "Also: `!correlation`, `!corr`"
         ),
         inline=False,
     )
     embed.add_field(
-        name="🔥 `!stress [budget]` (aliases: `!scenarios`, `!stresstest`)",
+        name="🔥 `!stress 1000` — \"What if the market crashes?\"",
         value=(
-            "**Stress test** — 6 scenarios (crypto crash, regulatory ban, liquidity freeze, "
-            "flash crash, bull run, stablecoin de-peg) + Monte Carlo ruin probability.\n"
-            "Usage: `!stress 500` or `!stress 5000`\n"
-            "*Answers: \"What happens in a crash?\"*"
+            "Tests your portfolio against 6 disaster scenarios (70% crash, regulatory ban, etc.) "
+            "and simulates 3,000 possible futures to estimate your chance of a big loss.\n"
+            "Replace 1000 with your budget. Also: `!scenarios`, `!stresstest`"
         ),
         inline=False,
     )
     embed.add_field(
-        name="🎰 `!ruin` (aliases: `!montecarlo`, `!mc`)",
+        name="🎰 `!ruin` — \"Could I go broke?\"",
         value=(
-            "**Monte Carlo ruin probability** across all budget tiers ($200-$5000).\n"
-            "3000 simulations × 100 trades. Shows median equity, percentile bands.\n"
-            "*Answers: \"What's the chance of blowing up?\"*"
+            "Simulates 3,000 possible futures for budgets from $200 to $5,000. "
+            "Shows what you'd most likely end up with, and the chance of losing half your money.\n"
+            "Also: `!montecarlo`, `!mc`"
         ),
         inline=False,
     )
     embed.add_field(
-        name="💎 `!gems` (aliases: `!hidden`, `!hiddengems`, `!asymmetric`)",
+        name="💎 `!gems` — \"Are there strategies that look bad but are secretly good?\"",
         value=(
-            "**Hidden gem discovery** — Finds strategies with low WR (<50%) but high payoff "
-            "ratio (>2x) and positive expectancy. Also finds tail event catchers (>10% moves).\n"
-            "*Answers: \"Are there asymmetric alpha opportunities?\"*"
+            "Finds strategies with low win rates that still make money because their wins are much "
+            "bigger than their losses. Also finds strategies that catch rare 10%+ moves.\n"
+            "Also: `!hidden`, `!hiddengems`"
         ),
         inline=False,
     )
     embed.add_field(
-        name="🛡️ `!compliance [budget]` (aliases: `!regulated`, `!assets`, `!screen`)",
+        name="🛡️ `!compliance 1000` — \"Which coins are safe to trade?\"",
         value=(
-            "**Regulated asset screening** — Compliance taxonomy, manipulation risk scoring, "
-            "constrained allocation (max 5% per asset, meme coins capped 2%).\n"
-            "Usage: `!compliance 2000`\n"
-            "*Answers: \"Which assets are safe for real capital?\"*"
+            "Screens coins for manipulation risk and suggests how to split your budget safely. "
+            "No more than 5% in one coin, meme coins limited to 2%.\n"
+            "Replace 1000 with your budget. Also: `!regulated`, `!screen`"
         ),
         inline=False,
     )
     embed.add_field(
-        name="🚨 `!alerts` (aliases: `!riskalerts`, `!risk`)",
+        name="🚨 `!alerts` — \"Should I stop trading anything?\"",
         value=(
-            "**Risk alerts** — Strategies breaching thresholds: Sharpe < 0.8, "
-            "max DD > 25%, Kelly ≤ 0, negative expectancy.\n"
-            "*Answers: \"Should I stop trading anything?\"*"
+            "Instant health check — flags strategies that are losing too much, "
+            "too risky, or where the math says you shouldn't be trading them.\n"
+            "Also: `!riskalerts`, `!risk`"
         ),
         inline=False,
     )
     embed.add_field(
-        name="🔄 `!walkforward` (aliases: `!wf`, `!persistence`)",
+        name="🔄 `!walkforward` — \"Is my strategy's edge real or just luck?\"",
         value=(
-            "**Walk-forward validation** — 3-fold chronological split. Shows which strategies "
-            "are profitable in ALL time folds (real edge) vs only some (possible overfitting).\n"
-            "*Answers: \"Is the edge real or just lucky timing?\"*"
+            "Splits your trade history into 3 time periods. If a strategy made money in ALL "
+            "periods, it's real. If only some, it might just be lucky timing.\n"
+            "Also: `!wf`, `!persistence`"
         ),
         inline=False,
     )
 
-    embed.set_footer(text="Quant Lab v3.0 | Also: !fc-pro !fc-bundle !fc-baby !fc-fresh !refresh !status !dashboard")
+    embed.set_footer(text="Also available: !fc-pro !fc-bundle !fc-baby !fc-fresh !refresh !status !dashboard")
     await ctx.send(embed=embed)
 
 
@@ -1224,81 +1276,92 @@ async def quant_help(ctx):
 
 QUANT_ANNOUNCEMENTS = [
     {
-        "title": "📊 NEW: `!edge` — Strategy Edge Report",
+        "title": "📊 Try `!edge` — Which strategies are making money?",
         "desc": (
-            "See which strategies have **real statistical edge** vs which are traps.\n\n"
-            "Shows expectancy, Sharpe, Kelly fraction, and verdict (EDGE/MARGINAL/TRAP/DEAD) for every strategy.\n\n"
+            "Get a simple report card for every strategy.\n\n"
+            "See the **average profit per trade**, how risky it is, and a clear verdict: "
+            "EDGE (keep it), MARGINAL (watch it), TRAP (looks good but isn't), or DEAD (stop using it).\n\n"
             "**Try it now:** `!edge`\n"
-            "**Full guide:** `!quant-help`"
+            "**New here?** Type `!quant-help` for a full guide"
         ),
         "color": 0x22c55e,
     },
     {
-        "title": "🔬 NEW: `!regime` — Regime & Correlation Analysis",
+        "title": "🔬 Try `!regime` — Are your strategies too similar?",
         "desc": (
-            "Are your strategies **diversified** or are they all doing the same thing?\n\n"
-            "Computes Pearson correlation matrix, diversification score, and finds natural hedges.\n\n"
+            "If all your strategies do the same thing, **one bad day could hurt everything**.\n\n"
+            "This checks if your strategies are diversified (doing different things) "
+            "or overlapping (all copying each other). Also shows which work in calm vs wild markets.\n\n"
             "**Try it now:** `!regime`\n"
-            "**Full guide:** `!quant-help`"
+            "**New here?** Type `!quant-help` for a full guide"
         ),
         "color": 0x8b5cf6,
     },
     {
-        "title": "🔥 NEW: `!stress` — Stress Test Your Portfolio",
+        "title": "🔥 Try `!stress 1000` — What if the market crashes?",
         "desc": (
-            "What happens to your portfolio in a **70% crypto crash** or **liquidity freeze**?\n\n"
-            "6 real-world scenarios + Monte Carlo ruin probability estimation.\n\n"
+            "We test your portfolio against **real disaster scenarios**: a 70% crypto crash, "
+            "regulatory bans, liquidity freezes, and more.\n\n"
+            "See exactly how much you'd lose in each scenario. "
+            "Replace 1000 with your own budget.\n\n"
             "**Try it now:** `!stress 1000`\n"
-            "**Full guide:** `!quant-help`"
+            "**New here?** Type `!quant-help` for a full guide"
         ),
         "color": 0xef4444,
     },
     {
-        "title": "💎 NEW: `!gems` — Hidden Gem Discovery",
+        "title": "💎 Try `!gems` — Find secretly profitable strategies",
         "desc": (
-            "Some strategies **look bad** (low win rate) but are actually **secretly profitable** thanks to massive payoff ratios.\n\n"
-            "Finds asymmetric alpha + tail event catchers (strategies that catch 10%+ moves).\n\n"
+            "Some strategies win less than half the time but are **still profitable** "
+            "because their wins are way bigger than their losses.\n\n"
+            "Think of it like fishing — you don't catch one every time, "
+            "but when you do, it's a big one!\n\n"
             "**Try it now:** `!gems`\n"
-            "**Full guide:** `!quant-help`"
+            "**New here?** Type `!quant-help` for a full guide"
         ),
         "color": 0xeab308,
     },
     {
-        "title": "🛡️ NEW: `!compliance` — Regulated Asset Screening",
+        "title": "🛡️ Try `!compliance 1000` — Which coins are safe?",
         "desc": (
-            "Which assets are **safe for real capital**? Screens for manipulation risk, regulatory status, and liquidity.\n\n"
-            "Compliance-constrained allocation caps meme coins at 2% and unknown assets at 1%.\n\n"
+            "Not all coins are equal. Some can be **manipulated by big players** (whales).\n\n"
+            "This screens every coin for safety and tells you how to split your budget — "
+            "never more than 5% in one coin, and meme coins capped at 2%.\n\n"
             "**Try it now:** `!compliance 1000`\n"
-            "**Full guide:** `!quant-help`"
+            "**New here?** Type `!quant-help` for a full guide"
         ),
         "color": 0x3b82f6,
     },
     {
-        "title": "🚨 NEW: `!alerts` — Automated Risk Alerts",
+        "title": "🚨 Try `!alerts` — Should you stop trading something?",
         "desc": (
-            "Instantly see which strategies are **breaching risk thresholds**.\n\n"
-            "Checks: Sharpe < 0.8, max drawdown > 25%, Kelly ≤ 0, negative expectancy.\n\n"
+            "Instant health check for all your strategies.\n\n"
+            "Flags anything that's **losing too much**, too risky, or where the numbers say "
+            "you should stop. Think of it like a check-engine light for your portfolio.\n\n"
             "**Try it now:** `!alerts`\n"
-            "**Full guide:** `!quant-help`"
+            "**New here?** Type `!quant-help` for a full guide"
         ),
         "color": 0xf59e0b,
     },
     {
-        "title": "🎰 NEW: `!ruin` — Monte Carlo Ruin Probability",
+        "title": "🎰 Try `!ruin` — Could you go broke?",
         "desc": (
-            "What's the **chance of blowing up** at each budget level?\n\n"
-            "3000 Monte Carlo simulations across $200-$5000 tiers. Shows median equity, 5th/95th percentile bands.\n\n"
+            "We simulate **3,000 possible futures** to answer: if you keep trading, "
+            "what are the chances you'd lose half your money?\n\n"
+            "Tests budgets from $200 to $5,000 and shows your most likely outcome.\n\n"
             "**Try it now:** `!ruin`\n"
-            "**Full guide:** `!quant-help`"
+            "**New here?** Type `!quant-help` for a full guide"
         ),
         "color": 0x6366f1,
     },
     {
-        "title": "🔄 NEW: `!walkforward` — Is The Edge Real?",
+        "title": "🔄 Try `!walkforward` — Is it skill or luck?",
         "desc": (
-            "Splits your trades **chronologically** into 3 folds. If a strategy is profitable in ALL folds → real edge. Only some → possible overfitting.\n\n"
+            "A strategy that only worked last month might just be **lucky**.\n\n"
+            "We split your trade history into 3 time periods. If a strategy made money "
+            "in ALL of them, it's real skill. If only some — it might be luck.\n\n"
             "**Try it now:** `!walkforward`\n"
-            "**Full guide:** `!quant-help`"
+            "**New here?** Type `!quant-help` for a full guide"
         ),
         "color": 0x06b6d4,
     },
