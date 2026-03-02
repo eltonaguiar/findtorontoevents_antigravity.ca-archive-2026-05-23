@@ -53,10 +53,121 @@ $sql_user_saved_events = "CREATE TABLE IF NOT EXISTS `user_saved_events` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci";
 $conn->query($sql_user_saved_events);
 
+// FriendTracker tables
+$sql_friendt_friends = "CREATE TABLE IF NOT EXISTS `friendt_friends` (
+  `id` varchar(32) NOT NULL,
+  `user_id` int NOT NULL,
+  `name` varchar(255) NOT NULL,
+  `nickname` varchar(255) DEFAULT NULL,
+  `birthday` date DEFAULT NULL,
+  `how_met` varchar(255) DEFAULT NULL,
+  `notes` text,
+  `phone` varchar(50) DEFAULT NULL,
+  `email` varchar(255) DEFAULT NULL,
+  `instagram` varchar(100) DEFAULT NULL,
+  `tiktok` varchar(100) DEFAULT NULL,
+  `twitter` varchar(100) DEFAULT NULL,
+  `snapchat` varchar(100) DEFAULT NULL,
+  `linkedin` varchar(255) DEFAULT NULL,
+  `other_social` varchar(255) DEFAULT NULL,
+  `tags` text,
+  `cadence_days` int DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci";
+$conn->query($sql_friendt_friends);
+
+$sql_friendt_hangouts = "CREATE TABLE IF NOT EXISTS `friendt_hangouts` (
+  `id` varchar(32) NOT NULL,
+  `friend_id` varchar(32) NOT NULL,
+  `user_id` int NOT NULL,
+  `date` date NOT NULL,
+  `activity` varchar(255) DEFAULT NULL,
+  `notes` text,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `friend_id` (`friend_id`),
+  KEY `user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci";
+$conn->query($sql_friendt_hangouts);
+
+$sql_friendt_events = "CREATE TABLE IF NOT EXISTS `friendt_events` (
+  `id` varchar(32) NOT NULL,
+  `user_id` int NOT NULL,
+  `name` varchar(255) NOT NULL,
+  `type` varchar(50) DEFAULT 'hangout',
+  `date` date NOT NULL,
+  `time` time DEFAULT NULL,
+  `location` varchar(255) DEFAULT NULL,
+  `description` text,
+  `invite_by_tags` text,
+  `invited_friends` text,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci";
+$conn->query($sql_friendt_events);
+
 // Test user for Playwright: username bob, password bob
 $bob_check = $conn->query("SELECT id FROM users WHERE email = 'bob'");
 if (!$bob_check || $bob_check->num_rows === 0) {
     $conn->query("INSERT INTO users (email, password, role, display_name) VALUES ('bob', 'bob', 'user', 'Bob')");
+}
+
+// Test user for FriendTracker: John Doe, password password123
+$john_check = $conn->query("SELECT id FROM users WHERE email = 'johndoe'");
+if (!$john_check || $john_check->num_rows === 0) {
+    $conn->query("INSERT INTO users (email, password, role, display_name) VALUES ('johndoe', 'password123', 'user', 'John Doe')");
+    $john_id = $conn->insert_id;
+} else {
+    $john_row = $john_check->fetch_assoc();
+    $john_id = $john_row['id'];
+}
+
+// If John Doe user exists, create test friend Jane Doe
+if (isset($john_id) && $john_id) {
+    // Check if Jane Doe friend already exists
+    $jane_check = $conn->query("SELECT id FROM friendt_friends WHERE id = 'jd_20260302' AND user_id = $john_id");
+    if (!$jane_check || $jane_check->num_rows === 0) {
+        $tags_json = $conn->real_escape_string(json_encode(["best friend", "college", "coffee buddy"]));
+        $sql_jane = "INSERT INTO friendt_friends (
+            id, user_id, name, nickname, birthday, how_met, notes,
+            phone, email, instagram, tags, cadence_days
+        ) VALUES (
+            'jd_20260302',
+            $john_id,
+            'Jane Doe',
+            'Jane',
+            '1990-05-15',
+            'College friends',
+            'Best friend from college. Loves coffee and hiking.',
+            '+1 (555) 123-4567',
+            'jane.doe@example.com',
+            '@janedoe',
+            '$tags_json',
+            7
+        )";
+        $conn->query($sql_jane);
+        
+        // Add hangout from yesterday (coffee)
+        $hangout_check = $conn->query("SELECT id FROM friendt_hangouts WHERE id = 'hangout_20260301' AND friend_id = 'jd_20260302'");
+        if (!$hangout_check || $hangout_check->num_rows === 0) {
+            $sql_hangout = "INSERT INTO friendt_hangouts (
+                id, friend_id, user_id, date, activity, notes
+            ) VALUES (
+                'hangout_20260301',
+                'jd_20260302',
+                $john_id,
+                '2026-03-01',
+                'Coffee catch-up',
+                'Met at local café. Discussed work and weekend plans.'
+            )";
+            $conn->query($sql_hangout);
+        }
+    }
 }
 
 $need_seed = false;
