@@ -90,11 +90,28 @@ jobs:
           print(f'Elimination cycle: {stats}')
           "
 
+      - name: Run evolutionary genome optimization
+        if: steps.mode.outputs.mode == 'full'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          echo "Running evolutionary genome optimization..."
+          python -m meta_strategy.strategy_genome || true
+
+      - name: Generate combo dashboard data
+        if: steps.mode.outputs.mode == 'full' || steps.mode.outputs.mode == 'validate'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          python -m meta_strategy.generate_combo_dashboard || true
+
       - name: Commit results
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add meta_strategy/data/ || true
+          git add meta_strategy/data/ battleground/data/combo_metrics.json || true
           TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
           MODE="${{ steps.mode.outputs.mode }}"
           git diff --staged --quiet || \
