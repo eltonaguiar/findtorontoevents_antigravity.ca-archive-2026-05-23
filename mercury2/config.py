@@ -31,6 +31,10 @@ MIN_CONFIDENCE = 0.55        # ensemble prob floor
 MIN_EDGE_MULT = 2.0          # prob must exceed 2× total cost
 MAX_CONCURRENT_PICKS = 10
 TOP_K = 5                    # top-gainer bucket size
+MIN_RR = 1.5                 # minimum risk:reward ratio (need 42.4% WR at 1.33, 40% at 1.5)
+
+# ── Symbol blacklist (0% WR symbols removed from trading) ──
+SYMBOL_BLACKLIST = {"DOTUSDT", "XRPUSDT", "ETHUSDT"}
 
 # ── Cost model (round-trip) ──
 ROUND_TRIP_FEE = 0.002       # 0.20% maker-only

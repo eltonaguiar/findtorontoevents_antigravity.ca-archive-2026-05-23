@@ -4,7 +4,7 @@
 import logging
 from .config import (
     CAPITAL, RISK_PER_TRADE, MIN_CONFIDENCE, MIN_EDGE_MULT,
-    round_trip_cost,
+    MIN_RR, SYMBOL_BLACKLIST, round_trip_cost,
 )
 
 log = logging.getLogger("mercury2.risk")
@@ -13,31 +13,39 @@ log = logging.getLogger("mercury2.risk")
 def evaluate_signal(symbol: str, price: float, atr_val: float,
                     prob: float, rsi: float, sma_200: float,
                     above_200: int, fng: int, funding_z: float,
-                    strategy: str = "ensemble") -> dict | None:
-    """Apply all 5 risk guards and return a trade dict or None.
+                    strategy: str = "ensemble",
+                    atr_avg_30: float = 0.0) -> dict | None:
+    """Apply all risk guards and return a trade dict or None.
 
     Guards:
-        1. Confidence ≥ MIN_CONFIDENCE (0.55)
+        0. Symbol blacklist (0% WR symbols excluded)
+        1. Confidence ≥ MIN_CONFIDENCE (0.55, no fear discount)
         2. Probability ≥ 2× total cost
         3. Trend: price > 200 SMA OR F&G < 20
         4. Funding z-score within ±2
         5. ATR-edge > 2× cost
+        6. Minimum R:R ≥ 1.5
+        7. High-ATR guard: reduce size 50% when ATR > 1.5× avg
 
     Returns:
         Trade dict with symbol, direction, entry, tp, sl, size, confidence,
         pick_reason (fully documented), or None if filtered.
     """
+    # ── Guard 0: Symbol blacklist ──
+    if symbol in SYMBOL_BLACKLIST:
+        log.info("BLOCKED %s — in SYMBOL_BLACKLIST (0%% WR)", symbol)
+        return None
+
     total_cost = round_trip_cost(symbol)
     reasons_passed = []
     reasons_failed = []
 
     # ── Guard 1: Confidence ──
-    # In extreme fear (F&G < 20), lower threshold: model hasn't seen enough
-    # bear market data, so we rely more on the short overlay + ATR edge
-    effective_min_conf = 0.52 if fng < 20 else MIN_CONFIDENCE
-    if prob < effective_min_conf:
+    # FIX: removed fear-based discount to 0.52 — was letting bad trades through
+    # in extreme fear. Keep MIN_CONFIDENCE=0.55 unconditionally.
+    if prob < MIN_CONFIDENCE:
         return None
-    reasons_passed.append(f"conf={prob:.3f}≥{effective_min_conf}(F&G={fng})")
+    reasons_passed.append(f"conf={prob:.3f}≥{MIN_CONFIDENCE}(F&G={fng})")
 
     # ── Guard 2: Cost-adjusted edge ──
     cost_threshold = total_cost * MIN_EDGE_MULT
@@ -67,11 +75,12 @@ def evaluate_signal(symbol: str, price: float, atr_val: float,
     reasons_passed.append(f"ATR_edge={3*atr_pct:.4f}≥{total_cost*2:.4f}")
 
     # ── Direction: Short overlay ──
-    if rsi > 70 and price < sma_200:
+    # FIX: lowered RSI threshold from 70→65 so shorts can actually fire
+    if rsi > 65 and price < sma_200:
         direction = "SHORT"
         tp = round(price - 3 * atr_val, 8)
         sl = round(price + 2 * atr_val, 8)
-        dir_reason = "RSI>70+price<200SMA→SHORT"
+        dir_reason = "RSI>65+price<200SMA→SHORT"
     else:
         direction = "LONG"
         tp = round(price + 3 * atr_val, 8)
@@ -86,6 +95,21 @@ def evaluate_signal(symbol: str, price: float, atr_val: float,
     # ── R:R ratio ──
     tp_dist = abs(tp - price)
     rr = round(tp_dist / sl_dist, 2) if sl_dist > 0 else 0
+
+    # ── Guard 6: Minimum R:R gate ──
+    if rr < MIN_RR:
+        log.info("BLOCKED %s — R:R=%.2f < MIN_RR=%.1f", symbol, rr, MIN_RR)
+        return None
+    reasons_passed.append(f"R:R={rr}≥{MIN_RR}")
+
+    # ── Guard 7: High-ATR volatility guard ──
+    # If current ATR > 1.5× the 30-bar average ATR, cut position size by 50%
+    # to avoid getting stopped out by volatile wicks
+    high_atr_flag = False
+    if atr_avg_30 > 0 and atr_val > 1.5 * atr_avg_30:
+        size = size * 0.5
+        high_atr_flag = True
+        reasons_passed.append(f"high_ATR_guard(ATR={atr_val:.6f}>{1.5*atr_avg_30:.6f})→size_halved")
 
     # ── Build fully documented pick reason ──
     # Abbreviation legend:

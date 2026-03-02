@@ -144,6 +144,13 @@ SYSTEMS: dict[str, dict] = {
         "tier": "watch",  # Walk-forward ensemble (RF + GBT + XGBoost)
         "ml": "RF + GBT + XGBoost ensemble",
     },
+    "baby_battleground": {
+        "name": "Baby Battleground (Top Grads)",
+        "active": "battleground/data/active_picks.json",
+        "closed": "battleground/data/closed_picks.json",
+        "tier": "watch",  # Multi-strategy forward-tested graduates
+        "ml": "Multi-strategy forward-tested graduates",
+    },
     # ── DEMOTED TIER: Still runs for ML training data, not shown in Discord ──
     "ml_bg_a": {
         "name": "Battleground A",

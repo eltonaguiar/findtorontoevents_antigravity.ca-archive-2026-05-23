@@ -44,7 +44,7 @@ SYSTEM_NAME = "system_d_carry"
 SYSTEM_LABEL = "The Carry Trade"
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 MIN_RR = 1.5
-MIN_CONFIDENCE = 0.60
+MIN_CONFIDENCE = 0.52  # lowered from 0.60 — cold-start fix: allow trades through to accumulate data
 EST = timezone(timedelta(hours=-5))
 SCAN_FREQUENCY = "Every 30 minutes"
 
@@ -301,15 +301,42 @@ def scan():
     # Fetch 4h OHLCV for all pairs (primary timeframe for carry trade)
     data_4h = fetch_ohlcv(PAIRS, "4h", 500)
 
+    # If shared fetcher returned nothing, log it (common in GitHub Actions)
+    if not funding_rates:
+        print(f"  [WARN] Shared fetch_funding_rates returned empty — will use per-pair history fallback")
+
     for pair in PAIRS:
         # --- Fetch funding rate history (graceful skip on failure) ---
         current_rate = funding_rates.get(pair, None)
         historical_rates = fetch_funding_history(pair, limit=90)
 
+        # Fallback chain: shared API -> historical API -> skip
         if current_rate is None and historical_rates:
             current_rate = historical_rates[-1]
+            print(f"  [fallback] {pair}: using last historical rate {current_rate:.6f}")
         elif current_rate is None:
-            print(f"  [skip] {pair}: no funding rate data")
+            # Last resort: try fetching current rate directly from premiumIndex
+            try:
+                resp = requests.get(
+                    "https://fapi.binance.com/fapi/v1/premiumIndex",
+                    params={"symbol": pair},
+                    timeout=10,
+                )
+                resp.raise_for_status()
+                data = resp.json()
+                if isinstance(data, list) and data:
+                    current_rate = float(data[0].get("lastFundingRate", 0))
+                elif isinstance(data, dict):
+                    current_rate = float(data.get("lastFundingRate", 0))
+                if current_rate is not None:
+                    print(f"  [direct-fetch] {pair}: got rate {current_rate:.6f}")
+            except Exception as e:
+                print(f"  [skip] {pair}: no funding rate data (shared={funding_rates.get(pair)}, history={len(historical_rates)}, err={e})")
+                funding_heatmap[pair] = {"rate": None, "percentile": None, "signal": None}
+                continue
+
+        if current_rate is None:
+            print(f"  [skip] {pair}: no funding rate data after all fallbacks")
             funding_heatmap[pair] = {"rate": None, "percentile": None, "signal": None}
             continue
 

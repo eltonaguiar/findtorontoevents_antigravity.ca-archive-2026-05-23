@@ -228,6 +228,9 @@ def run_scan():
             f"above_200={row.get('above_200', 0)} funding_z={row.get('funding_z', 0):.2f}"
         )
 
+        # Compute 30-bar average ATR for high-volatility guard
+        atr_avg_30 = float(df["atr"].tail(30).mean()) if "atr" in df.columns and len(df) >= 30 else 0.0
+
         # Run through risk engine
         trade = evaluate_signal(
             symbol=sym,
@@ -240,6 +243,7 @@ def run_scan():
             fng=fng,
             funding_z=float(row.get("funding_z", 0)),
             strategy="ensemble",
+            atr_avg_30=atr_avg_30,
         )
 
         if trade:

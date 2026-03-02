@@ -155,10 +155,13 @@ def _heuristic_filter(signal: dict, closed_picks: list) -> Tuple[bool, float, st
     Simple rule-based filtering when insufficient data for ML.
 
     Rules:
-    1. Confidence must be >= 0.60
+    1. Confidence must be >= threshold (0.52 cold-start, 0.60 normal)
     2. R:R must be >= 1.3
     3. If market_health is panic, only SELL signals pass
     4. If strategy has >5 closed trades and WR < 30%, block it
+
+    Cold-start mode (< 10 closed picks): relax confidence to 0.52 so systems
+    can accumulate enough data for the heuristic/ML to become meaningful.
     """
     confidence = float(signal.get("confidence", signal.get("ml_score", 0.5)))
     rr = float(signal.get("risk_reward", 1.5))
@@ -166,9 +169,13 @@ def _heuristic_filter(signal: dict, closed_picks: list) -> Tuple[bool, float, st
     sig_type = signal.get("signal_type", "BUY")
     strategy = signal.get("strategy", "unknown")
 
-    # Rule 1: Minimum confidence
-    if confidence < 0.60:
-        return False, confidence, f"heuristic: confidence {confidence:.2f} < 0.60"
+    # Cold-start mode: relax confidence threshold when system has few/no closed picks
+    n_closed = len(closed_picks) if closed_picks else 0
+    min_confidence = 0.52 if n_closed < 10 else 0.60
+
+    # Rule 1: Minimum confidence (adaptive for cold start)
+    if confidence < min_confidence:
+        return False, confidence, f"heuristic: confidence {confidence:.2f} < {min_confidence:.2f} (n_closed={n_closed})"
 
     # Rule 2: Minimum R:R
     if rr < 1.3:
