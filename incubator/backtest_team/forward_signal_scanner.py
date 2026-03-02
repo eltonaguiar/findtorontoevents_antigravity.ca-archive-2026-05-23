@@ -704,6 +704,68 @@ TIER1_STRATEGIES = {
             "academic_basis": "Carter TTM Squeeze + vol clustering research",
         },
     },
+    # ─── DEEP RESEARCH ROUND (Mar 1, 2026) ───
+    # Academically-backed strategies targeting mutual fund-beating returns
+    "OvernightSeasonalityBTCStrategy": {
+        "file": "baby_strategies/overnight_seasonality_btc.py",
+        "agent": "claude_code_deep_research",
+        "best_pair": "BTCUSDT",
+        "best_params": {"tp_pct": 1.5, "sl_pct": 1.0},
+        "tier1_sharpe": 1.58,
+        "passed_pairs": ["BTCUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "academic_basis": "QuantPedia: Sharpe 1.58, 33% annualized, 22:00-00:00 UTC anomaly",
+        },
+    },
+    "ADXRangeMeanReversionStrategy": {
+        "file": "baby_strategies/adx_range_mean_reversion.py",
+        "agent": "claude_code_deep_research",
+        "best_pair": "BTCUSDT",
+        "best_params": {"adx_threshold": 20, "rsi_oversold": 30, "rsi_overbought": 70},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "academic_basis": "ADX regime gating — crypto 60-70% range-bound, MR only in flat markets",
+        },
+    },
+    "WeekendMomentumStrategy": {
+        "file": "baby_strategies/weekend_momentum.py",
+        "agent": "claude_code_deep_research",
+        "best_pair": "BTCUSDT",
+        "best_params": {"tp_pct": 3.0, "sl_pct": 2.0},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "academic_basis": "ACR Journal 2025: Weekend Effect — 2x weekday returns, lower DD",
+        },
+    },
+    "NR7VolatilityBreakoutStrategy": {
+        "file": "baby_strategies/nr7_volatility_breakout.py",
+        "agent": "claude_code_deep_research",
+        "best_pair": "BTCUSDT",
+        "best_params": {"nr_period": 7, "rr_ratio": 2.0},
+        "tier1_sharpe": 0.0,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "academic_basis": "Toby Crabel 'Day Trading': NR7 57% WR, 7600 winning trades",
+        },
+    },
+    "SMA50RegimeFilterStrategy": {
+        "file": "baby_strategies/sma50_regime_filter.py",
+        "agent": "claude_code_deep_research",
+        "best_pair": "BTCUSDT",
+        "best_params": {"sma_bars": 1200, "tp_pct": 3.0, "sl_pct": 2.0},
+        "tier1_sharpe": 1.9,
+        "passed_pairs": ["BTCUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "academic_basis": "Grayscale Research 2024: Sharpe ~1.9, beats B&H on returns AND vol",
+        },
+    },
 }
 
 # Binance symbols to scan
