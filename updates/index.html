@@ -615,6 +615,112 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 2, 2026 — Strategy DNA v2.0 Generative Synthesizer -->
+        <div class="update-entry" style="--dot-color: #f59e0b;"
+          data-tags="meta-strategy,dna,genome,swarm,pso,stress-test,evolutionary,synthetic" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Mar 2, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Strategy DNA v2.0 &mdash; Generative Genome Synthesizer, PSO Swarm Optimizer, Nightmare Stress Tester
+          </div>
+          <div class="update-body">
+            <h4>Generative Strategy Synthesizer (strategy_genome.py v2.0)</h4>
+            <p>Full chromosome encoding inspired by biological DNA &mdash; strategies are now represented as complete genomes with 5 chromosome groups:</p>
+            <table>
+              <tr><th>Chromosome</th><th>Genes</th><th>Purpose</th></tr>
+              <tr><td><code>entry_genes</code></td><td>8 indicator types (consensus, weighted_vote, cascade, reversal_confirm, momentum_filter, volume_confirm, divergence_check, regime_filter)</td><td>Signal generation rules</td></tr>
+              <tr><td><code>exit_genes</code></td><td>5 exit types (fixed TP/SL, trailing stop, time exit, signal exit, volatility exit)</td><td>Position management</td></tr>
+              <tr><td><code>risk_genes</code></td><td>position_size, max_drawdown_kill, max_correlated_positions, volatility_lookback</td><td>Risk control</td></tr>
+              <tr><td><code>meta_genes</code></td><td>regime_preference, correlation_tolerance, adaptation_rate, decay_factor</td><td>Self-tuning parameters</td></tr>
+              <tr><td><code>dna_hash</code></td><td>MD5 fingerprint of entire genome</td><td>Unique identity</td></tr>
+            </table>
+            <p><strong>Regime-aware mutation:</strong> Volatile markets &rarr; tighten risk controls; Trending &rarr; extend lookbacks; Sideways &rarr; tighter TP/SL. Evolution adapts to market conditions.</p>
+
+            <h4>Particle Swarm Optimization (swarm_consensus.py)</h4>
+            <p>PSO optimizer for dynamic combo weight allocation. 10-dimensional parameter space with market-adaptive inertia (0.4 in calm, 0.9 in volatile). Multi-objective fitness: <code>sharpe &times; 0.4 + consistency &times; 0.3 + (1-DD) &times; 0.2 + log(trades) &times; 0.1</code>. Outputs <code>swarm_weights.json</code> for combo ranking.</p>
+
+            <h4>Nightmare Stress Tester (stress_test.py)</h4>
+            <p>GBM-based synthetic market generator with 5 nightmare scenarios:</p>
+            <table>
+              <tr><th>Scenario</th><th>Description</th><th>Pass Criteria</th></tr>
+              <tr><td>Flash Crash</td><td>Gap down + high-vol recovery</td><td>DD &lt; 50%</td></tr>
+              <tr><td>Infinite Pump</td><td>Relentless uptrend, low vol</td><td>DD &lt; 50%</td></tr>
+              <tr><td>Correlation One</td><td>Everything drops together</td><td>DD &lt; 50%</td></tr>
+              <tr><td>Liquidity Void</td><td>Wide spreads, amplified slippage</td><td>DD &lt; 50%</td></tr>
+              <tr><td>Regime Flipper</td><td>Rapid bull/bear/chop alternation</td><td>DD &lt; 50%</td></tr>
+            </table>
+            <p>Combos must survive &ge;4/5 nightmares with positive Sharpe in all surviving scenarios to pass.</p>
+          </div>
+        </div>
+
+    <!-- Mar 2, 2026 — Meta-Strategy Permutation Engine v2.0 -->
+        <div class="update-entry" style="--dot-color: #a855f7;"
+          data-tags="meta-strategy,permutation,bayesian,dempster-shafer,phoenix,walk-forward,genome,evolution,adversarial" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Mar 2, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Meta-Strategy Permutation Engine v2.0 &mdash; Bayesian Fusion, Phoenix Resurrection, Walk-Forward CV, Evolutionary Genome
+          </div>
+          <div class="update-body">
+            <h4>5 Research-Backed Upgrades to the Combinatory System</h4>
+            <p>Following analysis of feedback from 5 AI research systems (Mercury Labs, ChatGPT, Grok, KIMI Chat, KIMI Agent Swarm), we upgraded the existing <code>meta_strategy/</code> permutation engine with advanced signal combination, failure intelligence, and evolutionary optimization.</p>
+
+            <h4>Upgrade 1: Advanced Signal Combination (3 new logic types)</h4>
+            <table>
+              <tr><th>Logic Type</th><th>Method</th><th>When Best</th></tr>
+              <tr><td><strong>Bayesian Fusion</strong></td><td>Iterative Bayes' rule: P(correct|S1,...,Sn)</td><td>Systems with calibrated confidence scores</td></tr>
+              <tr><td><strong>Dempster-Shafer</strong></td><td>Evidence combination with conflict normalization</td><td>Systems with high uncertainty / partial info</td></tr>
+              <tr><td><strong>Regime-Aware</strong></td><td>Majority in bull, unanimous in bear, weighted in sideways</td><td>Volatile markets with regime shifts</td></tr>
+            </table>
+
+            <h4>Upgrade 2: Strategy DNA / Evolutionary Optimization</h4>
+            <p>New module <code>meta_strategy/strategy_genome.py</code> encodes strategy combinations as chromosomes and uses genetic algorithms to discover optimal permutations beyond brute-force enumeration:</p>
+            <ul>
+              <li><strong>Genome encoding:</strong> systems mask, logic type, weights, regime gate, confluence window</li>
+              <li><strong>Genetic operations:</strong> uniform crossover, per-gene mutation, tournament selection</li>
+              <li><strong>Fitness function:</strong> <code>sharpe*20 + PF*15 + (30-maxDD)*1.5 + WR*50 + trades/20 + calmar*10</code></li>
+              <li><strong>Evolution:</strong> 50 generations, 100 population, 10% elitism, top winners seeded from DB</li>
+            </ul>
+
+            <h4>Upgrade 3: Phoenix Resurrection with Failure Signatures</h4>
+            <p>Before eliminating a combo, we now classify <strong>WHY</strong> it failed (6 failure types) and set regime-gated auto-revival conditions:</p>
+            <table>
+              <tr><th>Signature</th><th>Revival Condition</th></tr>
+              <tr><td><code>REGIME_MISMATCH</code></td><td>Auto-revive when detected regime changes</td></tr>
+              <tr><td><code>FEE_DRAG</code></td><td>Revive if fee model changes or maker-only venue</td></tr>
+              <tr><td><code>NOISE_EDGE</code></td><td>Revive when trade count doubles (more data)</td></tr>
+              <tr><td><code>VOLATILITY_CRUSH</code></td><td>Revive when ATR expands &gt;2x</td></tr>
+              <tr><td><code>INSUFFICIENT_EDGE</code></td><td>Never revive &mdash; no statistical edge</td></tr>
+              <tr><td><code>GENERAL_FAILURE</code></td><td>Periodic retest after 30 days</td></tr>
+            </table>
+
+            <h4>Upgrade 4: Walk-Forward Validation with Purged CV</h4>
+            <p>5-fold chronological split with 24-hour purge gap between train/test to prevent look-ahead bias. Combos must pass &ge;60% of folds as &ldquo;robust&rdquo; (OOS Sharpe &gt; 0, degradation &lt; 50%) before promotion.</p>
+
+            <h4>Upgrade 5: Battleground Dashboard &mdash; Combos Panel</h4>
+            <p>New <strong>Meta-Strategy Combos</strong> panel in the Battleground dashboard showing:</p>
+            <ul>
+              <li>Top winning permutation combos with Sharpe/WR/PF/DD/p-value</li>
+              <li>Walk-forward validation verdict (ROBUST vs OVERFIT)</li>
+              <li>Adversarial compatibility scores (systems that fail at different times = good diversification)</li>
+              <li>Phoenix resurrection / elimination event log with failure signatures</li>
+            </ul>
+
+            <h4>Architecture</h4>
+            <pre style="background:#1e1e3a;padding:12px;border-radius:8px;font-size:0.75rem;overflow-x:auto">Baby Strategies (70) + Incubator (596) + Systems A-E (10)
+        ↓ signals
+  meta_strategy/permutation_engine.py  ← v2.0: Bayesian, DS, Regime, Phoenix, WF
+        ↓ combos
+  meta_strategy/strategy_genome.py     ← NEW: evolutionary optimization
+        ↓ evolved combos
+  meta_strategy/ml_meta_learner.py     ← GBM + SHAP
+        ↓ ranked picks
+  Battleground Dashboard (combos panel) ← NEW
+        ↓ consensus
+  cross_aggregation/aggregator.py</pre>
+          </div>
+        </div>
+
     <!-- Mar 2, 2026 — Combinatory Backtester: Regime-Gated Signal Discovery -->
         <div class="update-entry" style="--dot-color: #22c55e;"
           data-tags="quant-lab,combinatory,backtest,inverse,regime,ensemble,discovery" data-category="trading" data-types="feature,research">

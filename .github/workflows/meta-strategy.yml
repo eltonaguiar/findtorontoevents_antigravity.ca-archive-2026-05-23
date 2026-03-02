@@ -99,6 +99,24 @@ jobs:
           echo "Running evolutionary genome optimization..."
           python -m meta_strategy.strategy_genome || true
 
+      - name: Run swarm consensus optimization
+        if: steps.mode.outputs.mode == 'full'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          echo "Running PSO swarm optimization..."
+          python -m meta_strategy.swarm_consensus || true
+
+      - name: Run nightmare stress tests
+        if: steps.mode.outputs.mode == 'full'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          echo "Running nightmare stress tests..."
+          python -m meta_strategy.stress_test --top 20 || true
+
       - name: Generate combo dashboard data
         if: steps.mode.outputs.mode == 'full' || steps.mode.outputs.mode == 'validate'
         env:
