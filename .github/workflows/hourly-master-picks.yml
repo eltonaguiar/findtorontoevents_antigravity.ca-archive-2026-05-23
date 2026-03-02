@@ -25,7 +25,7 @@ jobs:
       
       - name: Install dependencies
         run: |
-          pip install aiohttp aiofiles requests numpy
+          pip install aiohttp aiofiles requests numpy scrapling
       
       - name: Aggregate signals
         run: |
@@ -147,10 +147,12 @@ jobs:
                   print("Failed to send health score (may be normal if no data yet)")
           PYEOF
       
-      - name: Commit consensus data
+      - name: Commit tracker and consensus data
         run: |
           git config --local user.email "picks@github.com"
           git config --local user.name "Picks Bot"
           git add signal_aggregator/data/consensus_output.json
-          git diff --cached --quiet || git commit -m "Update consensus picks [skip ci]"
+          git add signal_aggregator/data/master_picks_tracker.json
+          git add signal_aggregator/data/master_picks_history.json
+          git diff --cached --quiet || git commit -m "Update master-picks tracker [skip ci]"
           git push || echo "No changes"

@@ -26,6 +26,14 @@ except ImportError:
     TRACKER_AVAILABLE = False
     logger.warning("Master-picks tracker not available")
 
+# Import price fetcher for validation
+try:
+    from signal_aggregator.price_fetcher import validate_entry_price, get_current_price
+    PRICE_FETCHER_AVAILABLE = True
+except ImportError:
+    PRICE_FETCHER_AVAILABLE = False
+    logger.warning("Price fetcher not available")
+
 
 class PicksRouter:
     """
@@ -91,66 +99,16 @@ class PicksRouter:
         # Price sanity check: entry price should be within 30% of current market price
         # This catches stale/incorrect data like SOL at $142 when it's actually $88
         symbol = signal.get('symbol', '')
-        current_price = self._get_current_price(symbol)
-        if current_price and current_price > 0:
-            price_diff_pct = abs(entry - current_price) / current_price * 100
-            if price_diff_pct > 30:
-                logger.warning(
-                    f"Price sanity check FAILED for {symbol}: "
-                    f"entry=${entry:.2f}, current=${current_price:.2f}, "
-                    f"diff={price_diff_pct:.1f}%"
-                )
+        
+        if PRICE_FETCHER_AVAILABLE:
+            is_valid_price, current_price, deviation = validate_entry_price(
+                symbol, entry, max_deviation_pct=30.0
+            )
+            if not is_valid_price and current_price:
+                # Price is wrong - signal is invalid
                 return False
         
         return True
-    
-    def _get_current_price(self, symbol: str) -> Optional[float]:
-        """Get current market price for a symbol from available data sources."""
-        # Try to get from consensus output first
-        try:
-            import json
-            from pathlib import Path
-            
-            consensus_file = Path("signal_aggregator/data/consensus_output.json")
-            if consensus_file.exists():
-                with open(consensus_file, 'r') as f:
-                    data = json.load(f)
-                    signals = data.get('signals', {})
-                    if symbol in signals:
-                        sig_data = signals[symbol]
-                        for sig in sig_data.get('signals', []):
-                            if 'current_price' in sig:
-                                return float(sig['current_price'])
-        except Exception as e:
-            logger.debug(f"Could not get price for {symbol} from consensus: {e}")
-        
-        # Try crypto_data.db
-        try:
-            import sqlite3
-            from pathlib import Path
-            
-            db_path = Path("crypto_data.db")
-            if db_path.exists():
-                conn = sqlite3.connect(str(db_path))
-                cursor = conn.cursor()
-                
-                for table in ['crypto_prices', 'prices', 'market_data']:
-                    try:
-                        cursor.execute(
-                            f"SELECT price FROM {table} WHERE symbol = ? ORDER BY timestamp DESC LIMIT 1",
-                            (symbol,)
-                        )
-                        result = cursor.fetchone()
-                        if result and result[0]:
-                            conn.close()
-                            return float(result[0])
-                    except:
-                        continue
-                conn.close()
-        except Exception as e:
-            logger.debug(f"Could not get price for {symbol} from DB: {e}")
-        
-        return None
     
     def route_signal(self, signal: Dict) -> str:
         """
