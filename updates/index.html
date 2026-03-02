@@ -615,6 +615,33 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 2, 2026 — DNA v2.1 Deep Completeness Upgrade -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="dna,genome,ml,on-chain,meta-label,autopoietic,stress-test" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Mar 2, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Strategy DNA v2.1 &mdash; Deep Completeness Upgrade (30 Systems, 28 Gene Types, 24 ML Features, 8 Nightmares)
+          </div>
+          <div class="update-body">
+            <h4>DNA Audit &amp; Gap Fix</h4>
+            <p>Full audit of the DNA pipeline uncovered critical gaps. Every component was expanded to integrate ALL system signals including ML, on-chain, funding, and cross-asset data.</p>
+            <table style="width:100%;font-size:0.82rem;border-collapse:collapse;margin:8px 0">
+              <tr style="background:#1a1a2e"><th style="padding:6px 10px;text-align:left;color:#22c55e">Component</th><th style="padding:6px 10px;text-align:left;color:#888">Before</th><th style="padding:6px 10px;text-align:left;color:#888">After</th></tr>
+              <tr style="border-bottom:1px solid #1e1e3a"><td style="padding:5px 10px"><code>strategy_genome.py</code> KNOWN_SYSTEMS</td><td style="padding:5px 10px">23 systems</td><td style="padding:5px 10px;color:#22c55e">30 systems + alias normalization</td></tr>
+              <tr style="border-bottom:1px solid #1e1e3a"><td style="padding:5px 10px"><code>strategy_genome.py</code> Entry Genes</td><td style="padding:5px 10px">8 types</td><td style="padding:5px 10px;color:#22c55e">28+ types (ML, on-chain, funding, F&amp;G, cross-asset, session, social, volatility, liquidation)</td></tr>
+              <tr style="border-bottom:1px solid #1e1e3a"><td style="padding:5px 10px"><code>strategy_genome.py</code> Regime Gates</td><td style="padding:5px 10px">4 regimes</td><td style="padding:5px 10px;color:#22c55e">10 regimes (added extreme_fear/greed, high/low vol)</td></tr>
+              <tr style="border-bottom:1px solid #1e1e3a"><td style="padding:5px 10px"><code>meta_label_filter.py</code> Features</td><td style="padding:5px 10px">16 features</td><td style="padding:5px 10px;color:#22c55e">24 features (funding_rate, btc_dominance, adx, ml_mode, drawdown, system_age, combo_wr)</td></tr>
+              <tr style="border-bottom:1px solid #1e1e3a"><td style="padding:5px 10px"><code>autopoietic_monitor.py</code> Anomalies</td><td style="padding:5px 10px">5 types</td><td style="padding:5px 10px;color:#22c55e">9 types (regime_lock, ml_degradation, correlation_spike, stale_data)</td></tr>
+              <tr><td style="padding:5px 10px"><code>stress_test.py</code> Nightmares</td><td style="padding:5px 10px">5 scenarios</td><td style="padding:5px 10px;color:#22c55e">8 scenarios (Funding_Rate_Spiral, Low_Volume_Grind, BTC_Dominance_Surge)</td></tr>
+            </table>
+            <h4>New Gene Types Added</h4>
+            <p>ML confidence gates, exchange netflow gates, MVRV z-score gates, funding rate divergence, Fear &amp; Greed regime, BTC dominance gates, BTC-SPX correlation, VIX gates, London/Asia session gates, social sentiment gates, partial TP exits, regime change exits, Kelly/half-Kelly/volatility-scaled sizing.</p>
+            <h4>Documentation Updated</h4>
+            <p>All baby strategy MDs now document the DNA pipeline: <code>BABY_STRATEGY_GEN_PROMPT.md</code>, <code>STRATEGY_GRAVEYARD.md</code>, <code>STRATEGY_AUDIT_AND_MIGRATION_REPORT.md</code>, <code>BUNDLE_OPTIMIZED_README.md</code>, <code>SUMMARY.md</code>.</p>
+          </div>
+        </div>
+
     <!-- Mar 2, 2026 — Dashboard DNA Branding + Status/Quality Bars -->
         <div class="update-entry" style="--dot-color: #f59e0b;"
           data-tags="dna,dashboard,status,quality,battleground,hub,mercury2,cross-aggregation" data-category="trading" data-types="feature,improvement">
