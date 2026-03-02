@@ -1496,6 +1496,75 @@ def send_combo_findings():
     print(f"[Discord] Combo findings posted: {len(rows)} winners, {total_signals} total signals")
 
 
+def send_forward_test_update():
+    """Post forward-test tracker results to Discord."""
+    fwd_path = REPO_ROOT / "signal_recorder" / "data" / "forward_test_results.json"
+    if not fwd_path.exists():
+        print("[Discord] No forward_test_results.json yet")
+        return
+
+    try:
+        data = json.loads(fwd_path.read_text())
+    except Exception as e:
+        print(f"[Discord] Forward test read error: {e}")
+        return
+
+    portfolio = data.get("portfolio", {})
+    total_trades = portfolio.get("total_trades", 0)
+    total_pnl = portfolio.get("total_pnl", 0)
+    open_count = portfolio.get("open_trades", 0)
+
+    # System-level stats
+    fields = []
+    for sys_key in ("keltner_mean_rev", "connors_rsi2"):
+        sys = data.get(sys_key, {})
+        if not sys:
+            continue
+        label = sys.get("label", sys_key)
+        fwd_trades = sys.get("forward_trades", 0)
+        fwd_wr = sys.get("forward_wr", 0)
+        fwd_pnl = sys.get("forward_total_pnl", 0)
+        hist_wr = sys.get("historical_wr", 0)
+        budget = sys.get("budget", 0)
+        fwd_sharpe = sys.get("forward_sharpe", 0)
+        hist_sharpe = sys.get("historical_sharpe", 0)
+
+        wr_delta = (fwd_wr - hist_wr) * 100 if fwd_trades > 0 else 0
+        wr_arrow = "\u2191" if wr_delta >= 0 else "\u2193"
+
+        value = (
+            f"Budget: **${budget}** | Trades: **{fwd_trades}**\n"
+            f"WR: **{fwd_wr:.0%}** (hist: {hist_wr:.0%}) {wr_arrow}\n"
+            f"PnL: **{fwd_pnl:+.2f}%** | Sharpe: {fwd_sharpe:.2f} (hist: {hist_sharpe:.2f})"
+        )
+        emoji = "\U0001f7e2" if fwd_pnl >= 0 else "\U0001f534"
+        fields.append({
+            "name": f"{emoji} {label}",
+            "value": value,
+            "inline": True,
+        })
+
+    pnl_color = COLOR_GREEN if total_pnl >= 0 else COLOR_RED
+
+    embed = {
+        "title": "\U0001f4b0 FORWARD TEST: $1,000 Allocation Tracker",
+        "description": (
+            f"**Keltner Mean Rev ($600) + Connors RSI-2 ($400)**\n"
+            f"Tracking since Mar 2, 2026\n\n"
+            f"Total Trades: **{total_trades}** | Open: **{open_count}** | "
+            f"Portfolio PnL: **{total_pnl:+.2f}%**"
+        ),
+        "color": pnl_color,
+        "fields": fields,
+        "footer": {"text": f"Updated {_est_timestamp()} | {FOOTER_DISCLAIMER}"},
+        "timestamp": _est_iso(),
+    }
+
+    _post([embed])
+    print(f"[Discord] Forward test update: {total_trades} trades, {total_pnl:+.2f}% PnL")
+
+
 if __name__ == "__main__":
     main()
     send_combo_findings()
+    send_forward_test_update()
