@@ -294,4 +294,89 @@ If these are met, we can reasonably claim that our **strategy bundles** are comp
 
 ---
 
-*Report compiled 2026-03-01. Part 8 added after extensive second-round research. Performance targets are forward-looking and not guaranteed. Past performance (mutual fund or crypto) does not guarantee future results.*
+## Part 10: Deep Research (Round 3) — Academic and Empirical Evidence
+
+### 10.1 Crypto Systematic Strategies: Documented Sharpe and Drawdown
+
+- **AdaptiveTrend (2022–2024):** Trend-following with adaptive portfolio construction on 150+ crypto pairs achieved **Sharpe 2.41**, **max DD -12.7%**, **Calmar 3.18**—outperforming TSMOM and buy-and-hold. Uses 6h intervals, dynamic trailing stops, volatility scaling, rolling Sharpe-based asset selection, and 70/30 long-short asymmetry.  
+- **Volatility-scaled portfolios:** Adaptive risk allocation in crypto improves risk-adjusted returns; strategies remain effective under transaction costs and leverage constraints.  
+- **2025 systematic review:** Persistent inefficiencies in cross-exchange arb, factor investing (size, momentum, liquidity), and on-chain signals; ML (N-BEATS, CNN-LSTM) outperforms traditional stats.
+
+**Implication:** Our target Sharpe > 1.0 for Conservative and > 1.2 for Moderate is **conservative** vs. documented adaptive crypto strategies (2.41). Our max DD targets (12–25%) are in line with academic evidence (-12.7% for a strong strategy).
+
+**Sources:** arXiv 2602.11708 “Systematic Trend-Following with Adaptive Portfolio Construction”; SSRN “Quantitative Alpha in Crypto Markets”; SSRN “Adaptive Risk Allocation in Crypto Markets”; MDPI “Timing Usage of Technical Analysis in Cryptocurrency Market.”
+
+### 10.2 Kelly Criterion: Why Half-Kelly Wins in Practice
+
+- **Textbook vs reality:** Full Kelly systematically **overstates** position size; historical data reduces optimal leverage by **22–36%** vs theory when accounting for fat tails and discrete rebalancing.  
+- **Half-Kelly:** Delivers ~**75%** of optimal growth while cutting variance by ~**50%**; more resilient to estimation error and psychological stress.  
+- **Quote:** “In theory, Kelly bets most when your edge is highest. In practice, Kelly bets most when your mistakes are biggest.”  
+- **Risk-constrained Kelly:** Adding explicit drawdown-probability constraints via convex optimization can outperform fractional Kelly for equivalent drawdown risk.
+
+**Implication:** Our use of **Half-Kelly** on directional sleeves is empirically justified; it trades some growth for stability and robustness to parameter error. Consider **risk-constrained Kelly** (drawdown cap) for future refinement.
+
+**Sources:** ResearchGate “Long-term capital growth: Kelly and fractional Kelly”; Frontiers “Practical Implementation of the Kelly Criterion”; arXiv 1603.06183 (risk-constrained Kelly); Academic Signal “Kelly in the Real World”; McGinnis/Harry Crane on fractional Kelly.
+
+### 10.3 Regime-Switching Allocation: Asset-Specific Signals
+
+- **2024 factor allocation:** Integrating **asset-specific or factor-specific regime forecasts** (sparse jump model) into Black-Litterman improved **information ratio from 0.05 to ~0.4** vs market and **0.4–0.5** vs equally weighted; **reduced max drawdown**.  
+- **Multi-asset (1991–2023):** Hybrid unsupervised regime ID + supervised gradient-boosted trees across equities, bonds, real estate, commodities **consistently outperformed** min-variance, mean-variance, and naive diversified portfolios.  
+- **Insight:** Single broad economic regimes underperform; **asset-specific regime forecasts** enable tailored allocation and capture factor cyclicality.
+
+**Implication:** Our **SMA(50)/ADX regime filter** is a simplified version of this; moving toward **asset-specific** (e.g. BTC regime vs ETH vs per-strategy) could further improve allocation. The documented IR improvement (0.05 → 0.4) supports regime-aware design.
+
+**Sources:** arXiv 2410.14841 “Dynamic Factor Allocation Leveraging Regime-Switching Signals”; SSRN 4960484; MDPI “Regime-Switching Asset Allocation”; SSRN 4864358 “Dynamic Asset Allocation with Asset-Specific Regime Forecasts.”
+
+### 10.4 Institutional Funding Carry and Portfolio Allocation
+
+- **Delta-neutral funding carry:** In **neutral funding** environments, delta-neutral strategies achieved **16% annualized** with **6.1 Sharpe**; when funding is strongly positive, capture carry with reduced liquidation risk vs leveraged directional bets.  
+- **Core-satellite allocation:** Institutions use 60–80% BTC (core), 15–25% ETH, 5–10% alts; conservative 80/15/5, moderate 70/20/10, aggressive 60/25/15.  
+- **Basis trading structures:** (1) Spot–futures cash-and-carry, (2) spot–perpetual funding capture, (3) perp–perp cross-exchange basis. All delta-neutral, repeatable, direction-independent.
+
+**Implication:** Our **50% funding arb** in Conservative and **25–35%** in Moderate/Aggressive aligns with institutional use of funding carry as a **core income sleeve**. The 16% ann. / 6.1 Sharpe in neutral funding supports our 19.26% target (which includes positive-funding regimes).
+
+**Sources:** CryptoProfitCalc “Most Effective Funding Rate Strategy 2026”; XBTO “Crypto Portfolio Allocation 2026 Institutional Guide”; Decentralised.news “Crypto Basis Trading 2026”; Sandmark “Bitcoin Carry Curve”; AInvest “Bitcoin Futures Funding Rates.”
+
+### 10.5 Backtest to Live: Realistic Performance Expectations
+
+- **Typical decay:** Live underperforms backtest due to overfitting, execution friction (slippage, partial fills, latency), regime change, and data issues. One documented case: **25.65% backtest → 24.23% live** (~1.4% decay); Sharpe 2.31 → 2.09.  
+- **Rule of thumb:** A **45% backtest return** might deliver **~25% live** after friction—still profitable alpha. Reduce trade frequency **30–50%** to focus on highest-conviction signals.  
+- **Mitigation:** Walk-forward testing, adaptive limit orders, position sizing ≤ 5% of average daily volume, kill switches on slippage, continuous monitoring of live vs backtest gap.
+
+**Implication:** Our target returns (12–26%) should be treated as **forward/live targets**, not backtest. Building in **30–50% decay buffer** from theoretical backtest would mean we need backtest-level 20–40% to achieve 12–26% live—consistent with our sleeve return assumptions if we avoid overfitting and control friction.
+
+**Sources:** Backtestra “Why Most Trading Strategies Fail After Backtesting”; Medium/Kryptera “Strategy Fails in Walk-Forward Stress Tests”; AutoTradeLab “How to Salvage Strategies That Backtest Perfectly”; AlgoStrategyAnalyzer “Validate Trading Strategy 2026”; Quantified Strategies “Backtest vs Live Trading”; TuringTrader; Kryll.io.
+
+### 10.6 Crypto–Equity Correlation and Diversification
+
+- **2024:** Crypto–S&P 500 correlation hit **~0.67** (40-day, 100 largest assets)—second-highest ever after 0.72 in Q2 2022; driven by Fed policy and macro.  
+- **Longer-term (2021–2024):** BTC and ETH showed **2–28%** correlation with major asset classes; BlackRock calls Bitcoin a “unique diversifier” with cyclical correlation (high in stress, decoupling in bull runs).  
+- **Market-neutral sleeves:** Funding arb and grid have **low correlation to directional crypto** and **near-zero to equities**; they can improve portfolio Sharpe even when crypto-equity correlation is elevated.
+
+**Implication:** Our bundles are **crypto multi-strategy**, not pure long crypto. The **market-neutral sleeves** (funding, grid) provide diversification *within* crypto and relative to directional beta. If crypto–equity correlation stays high, our **low-equity-beta** design (market-neutral heavy) remains a differentiator vs long-only mutual funds.
+
+**Sources:** Fortune “BlackRock Bitcoin Unique Diversifier”; Crypto-Economy “Crypto S&P 500 Correlation Record High”; AICoin; BNN Bloomberg “Crypto Correlation With US Stocks”; 21Shares “Cryptoassets in Diversified Portfolio Q4 2024.”
+
+### 10.7 Summary: Round 3 Takeaways
+
+1. **Academic crypto strategies** achieve Sharpe 2.4+ and max DD -12.7%; our targets are conservative.  
+2. **Half-Kelly** is empirically superior to full Kelly; risk-constrained Kelly is a future upgrade.  
+3. **Asset-specific regime forecasts** improve IR from 0.05 to 0.4; our SMA/ADX filter is a start.  
+4. **Institutional funding carry** delivers 16% / 6.1 Sharpe in neutral funding; our allocation is aligned.  
+5. **Backtest→live decay** of 30–50% is common; target returns as live, not backtest.  
+6. **Crypto–equity correlation** is cyclical; market-neutral sleeves retain diversification value.
+
+---
+
+## Part 11: Sources (Round 3)
+
+- **Crypto systematic:** arXiv 2602.11708; SSRN 5225612, 5090097; MDPI 15/23/12802.  
+- **Kelly:** ResearchGate 227623956; Frontiers 577050; arXiv 1603.06183; Academic Signal; McGinnis; Harry Crane.  
+- **Regime switching:** arXiv 2410.14841; SSRN 4960484, 4864358; MDPI 13/17/2837.  
+- **Funding / institutional:** CryptoProfitCalc; XBTO; Decentralised.news; Sandmark; AInvest.  
+- **Backtest vs live:** Backtestra; Medium/Kryptera; AutoTradeLab; AlgoStrategyAnalyzer; Quantified Strategies; TuringTrader; Kryll.  
+- **Crypto correlation:** Fortune; Crypto-Economy; AICoin; BNN Bloomberg; 21Shares.
+
+---
+
+*Report compiled 2026-03-01. Parts 8–10 added after extensive second- and third-round research. Performance targets are forward-looking and not guaranteed. Past performance (mutual fund or crypto) does not guarantee future results.*
