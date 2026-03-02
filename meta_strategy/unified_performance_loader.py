@@ -448,34 +448,74 @@ def load_forward_tests() -> list[dict]:
         return strategies
 
     try:
-        tables = [r[0] for r in conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
-        for table in tables:
-            try:
-                rows = conn.execute(f"""
-                    SELECT strategy_name, COUNT(*) as trades,
-                           SUM(CASE WHEN matched=1 OR outcome='correct' THEN 1 ELSE 0 END) as wins
-                    FROM {table}
-                    WHERE strategy_name IS NOT NULL
-                    GROUP BY strategy_name
-                    HAVING trades >= 1
-                """).fetchall()
-                for r in rows:
-                    rd = dict(r)
-                    t = rd.get("trades", 0)
-                    w = rd.get("wins", 0)
-                    strategies.append({
-                        "name": rd.get("strategy_name", "fwd_unknown"),
-                        "source": "forward_test",
-                        "source_type": "forward_validated",
-                        "trades": t,
-                        "wins": w,
-                        "losses": t - w,
-                        "win_rate": w / max(t, 1),
-                        "p_value": 1.0,
-                    })
-            except Exception:
-                continue
+        # Method 1: Read aggregated metrics from `strategies` table (correct schema)
+        try:
+            rows = conn.execute("""
+                SELECT strategy_name, forward_win_rate, forward_sharpe,
+                       forward_max_dd, forward_pnl_pct, forward_trades_count,
+                       forward_days, status, graduation_score
+                FROM strategies
+                WHERE forward_trades_count > 0
+            """).fetchall()
+            for r in rows:
+                rd = dict(r)
+                trades = rd.get("forward_trades_count", 0) or 0
+                wr = rd.get("forward_win_rate", 0) or 0
+                if wr > 1.0:
+                    wr = wr / 100.0
+                wins = int(trades * wr)
+                strategies.append({
+                    "name": rd.get("strategy_name", "fwd_unknown"),
+                    "source": "forward_test",
+                    "source_type": "forward_validated",
+                    "trades": trades,
+                    "wins": wins,
+                    "losses": trades - wins,
+                    "win_rate": wr,
+                    "sharpe": rd.get("forward_sharpe"),
+                    "max_dd": rd.get("forward_max_dd"),
+                    "pnl": rd.get("forward_pnl_pct"),
+                    "p_value": 1.0,
+                    "status": rd.get("status", "unknown"),
+                    "graduation_score": rd.get("graduation_score"),
+                    "forward_days": rd.get("forward_days", 0),
+                })
+        except Exception:
+            pass
+
+        # Method 2: Also count actual trades from `forward_trades` table
+        try:
+            rows = conn.execute("""
+                SELECT strategy_name, COUNT(*) as trades,
+                       SUM(CASE WHEN pnl_pct > 0 THEN 1 ELSE 0 END) as wins,
+                       AVG(pnl_pct) as avg_pnl
+                FROM forward_trades
+                WHERE strategy_name IS NOT NULL
+                GROUP BY strategy_name
+                HAVING trades >= 1
+            """).fetchall()
+            existing = {s["name"] for s in strategies}
+            for r in rows:
+                rd = dict(r)
+                name = rd.get("strategy_name", "fwd_unknown")
+                if name in existing:
+                    continue  # already have aggregated data
+                t = rd.get("trades", 0)
+                w = rd.get("wins", 0)
+                strategies.append({
+                    "name": name,
+                    "source": "forward_test",
+                    "source_type": "forward_validated",
+                    "trades": t,
+                    "wins": w,
+                    "losses": t - w,
+                    "win_rate": w / max(t, 1),
+                    "pnl": rd.get("avg_pnl"),
+                    "p_value": 1.0,
+                })
+        except Exception:
+            pass
+
     finally:
         conn.close()
 

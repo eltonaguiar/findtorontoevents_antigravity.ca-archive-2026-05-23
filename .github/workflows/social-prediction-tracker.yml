@@ -16,7 +16,7 @@ permissions:
 jobs:
   track-predictions:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -70,6 +70,41 @@ jobs:
       # Limitless - Base chain prediction market
       - name: Run Limitless scraper
         run: cd predictions && python scrapers/limitless_scraper.py
+        continue-on-error: true
+
+      # Polymarket - crypto prediction markets via Gamma API
+      - name: Run Polymarket scraper
+        run: cd predictions && python scrapers/polymarket_scraper.py
+        continue-on-error: true
+
+      # StockTwits - crypto sentiment and predictions
+      - name: Run StockTwits scraper
+        run: cd predictions && python scrapers/stocktwits_scraper.py
+        continue-on-error: true
+
+      # CoinCodex - crypto price predictions and ratings
+      - name: Run CoinCodex scraper
+        run: cd predictions && python scrapers/coincodex_scraper.py
+        continue-on-error: true
+
+      # CoinMarketCap - community predictions
+      - name: Run CoinMarketCap scraper
+        run: cd predictions && python scrapers/coinmarketcap_scraper.py
+        continue-on-error: true
+
+      # 4chan /biz/ - anonymous crypto predictions
+      - name: Run 4chan scraper
+        run: cd predictions && python scrapers/fourchan_scraper.py
+        continue-on-error: true
+
+      # YouTube - crypto analyst channel predictions
+      - name: Run YouTube scraper
+        run: cd predictions && python scrapers/youtube_scraper.py
+        continue-on-error: true
+
+      # Crypto community forums - various prediction sources
+      - name: Run Crypto Community scraper
+        run: cd predictions && python scrapers/crypto_community_scraper.py
         continue-on-error: true
 
       - name: Run price validator

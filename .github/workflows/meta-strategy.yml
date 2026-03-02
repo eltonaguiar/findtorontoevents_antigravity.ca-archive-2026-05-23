@@ -106,6 +106,24 @@ jobs:
           print(f'Elimination cycle: {stats}')
           "
 
+      - name: Update forward test matches (real price validation)
+        if: steps.mode.outputs.mode == 'full'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          echo "Validating incubator strategies against real price data..."
+          python -m incubator.validation.update_forward_matches || true
+
+      - name: Run unified performance loader (feed all sources to genome)
+        if: steps.mode.outputs.mode == 'full'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          echo "Loading performance data from all 8 subsystems..."
+          python -m meta_strategy.unified_performance_loader
+
       - name: Run evolutionary genome optimization
         if: steps.mode.outputs.mode == 'full'
         env:
