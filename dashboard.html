@@ -30,8 +30,20 @@
 
     <script>
         fetch('crypto_predictions.json')
-            .then(response => response.json())
+            .then(r => r.json())
             .then(data => {
+                // Time filter: only show if data is <48h old
+                const now = Date.now();
+                const maxAgeMs = 48 * 60 * 60 * 1000; // 48h
+                const dataTime = new Date(data.timestamp).getTime();
+                if (now - dataTime > maxAgeMs) {
+                    console.warn('Stale data – not displaying picks.');
+                    document.getElementById('predictions-table').style.display = 'none';
+                    const msg = document.createElement('p');
+                    msg.textContent = 'No fresh picks available – data is older than 48 h.';
+                    document.body.appendChild(msg);
+                    return;
+                }
                 document.getElementById('timestamp').textContent = new Date(data.timestamp).toLocaleString();
                 const tbody = document.querySelector('#predictions-table tbody');
                 for (const [pair, pred] of Object.entries(data.predictions)) {
@@ -44,7 +56,8 @@
                     changeCell.className = pred.change_percent > 0 ? 'positive' : 'negative';
                 }
             })
-            .catch(error => console.error('Error loading predictions:', error));
+            .catch(err => console.error('Error loading predictions:', err));
+
     </script>
 </body>
 </html>
