@@ -1,76 +1,76 @@
 {
   "pilot": "cross_asset_momentum",
-  "timestamp": "2026-03-02T17:34:18.027760+00:00",
-  "regime": "MIXED",
-  "regime_description": "No clear cross-asset signal",
+  "timestamp": "2026-03-02T18:28:43.712236+00:00",
+  "regime": "RISK_OFF",
+  "regime_description": "Gold up, risk assets down - flight to safety",
   "assets_loaded": 8,
   "model_type": "heuristic",
   "ml_result": null,
   "reference": "CME Group: cross-asset momentum Sharpe 0.78, ML-enhanced to 1.0+",
   "asset_features": {
     "GLD": {
-      "mom_5d": 0.029435,
-      "mom_10d": 0.090094,
-      "mom_20d": 0.143867,
-      "mom_60d": 0.262872,
-      "vol_20d": 0.409531,
-      "price": 488.579987
+      "mom_5d": 0.026299,
+      "mom_10d": 0.086773,
+      "mom_20d": 0.140383,
+      "mom_60d": 0.259026,
+      "vol_20d": 0.40918,
+      "price": 487.091797
     },
     "TLT": {
-      "mom_5d": -0.005729,
-      "mom_10d": -0.005397,
-      "mom_20d": 0.032756,
-      "mom_60d": 0.003649,
-      "vol_20d": 0.106342,
-      "price": 89.385002
+      "mom_5d": -0.004449,
+      "mom_10d": -0.004117,
+      "mom_20d": 0.034084,
+      "mom_60d": 0.004941,
+      "vol_20d": 0.103703,
+      "price": 89.5
     },
     "SPY": {
-      "mom_5d": -0.001513,
-      "mom_10d": 0.005067,
-      "mom_20d": -0.013086,
-      "mom_60d": 0.003539,
-      "vol_20d": 0.130292,
-      "price": 686.309998
+      "mom_5d": -0.000815,
+      "mom_10d": 0.00577,
+      "mom_20d": -0.012396,
+      "mom_60d": 0.00424,
+      "vol_20d": 0.130376,
+      "price": 686.789978
     },
     "QQQ": {
-      "mom_5d": 0.001003,
-      "mom_10d": 0.011941,
-      "mom_20d": -0.028205,
-      "mom_60d": -0.024121,
-      "vol_20d": 0.182442,
-      "price": 608.47998
+      "mom_5d": 0.001135,
+      "mom_10d": 0.012074,
+      "mom_20d": -0.028077,
+      "mom_60d": -0.023993,
+      "vol_20d": 0.182472,
+      "price": 608.559998
     },
     "IWM": {
-      "mom_5d": -0.002354,
-      "mom_10d": -0.001255,
-      "mom_20d": 0.002022,
-      "mom_60d": 0.052397,
-      "vol_20d": 0.205998,
-      "price": 262.709991
+      "mom_5d": -0.000152,
+      "mom_10d": 0.00095,
+      "mom_20d": 0.004234,
+      "mom_60d": 0.054721,
+      "vol_20d": 0.206762,
+      "price": 263.290009
     },
     "DX-Y.NYB": {
-      "mom_5d": 0.00611,
-      "mom_10d": 0.013565,
-      "mom_20d": 0.008892,
-      "mom_60d": -0.003763,
-      "vol_20d": 0.057752,
-      "price": 98.477997
+      "mom_5d": 0.006631,
+      "mom_10d": 0.01409,
+      "mom_20d": 0.009415,
+      "mom_60d": -0.003247,
+      "vol_20d": 0.058749,
+      "price": 98.528999
     },
     "BTC-USD": {
-      "mom_5d": 0.029324,
-      "mom_10d": 0.021,
-      "mom_20d": 0.03642,
-      "mom_60d": -0.228061,
-      "vol_20d": 0.429114,
-      "price": 69431.820312
+      "mom_5d": 0.023954,
+      "mom_10d": 0.015672,
+      "mom_20d": 0.031012,
+      "mom_60d": -0.232089,
+      "vol_20d": 0.42003,
+      "price": 69069.546875
     },
     "ETH-USD": {
-      "mom_5d": 0.013995,
-      "mom_10d": 0.041252,
-      "mom_20d": 0.05902,
-      "mom_60d": -0.342228,
-      "vol_20d": 0.628278,
-      "price": 2055.157227
+      "mom_5d": 0.003252,
+      "mom_10d": 0.03022,
+      "mom_20d": 0.0478,
+      "mom_60d": -0.349197,
+      "vol_20d": 0.615602,
+      "price": 2033.382935
     }
   },
   "correlations": {
@@ -78,15 +78,21 @@
     "corr_spy_btc_20d": 0.0,
     "corr_tlt_btc_20d": 0.0,
     "corr_usd_btc_20d": 0.0,
-    "corr_gold_bond_20d": -0.1918,
+    "corr_gold_bond_20d": 0.0677,
     "corr_spy_bond_20d": -0.5342
   },
   "picks": [
     {
-      "asset": "NONE",
-      "direction": "WAIT",
-      "reason": "No clear cross-asset signal",
-      "confidence": 0.5
+      "asset": "GLD",
+      "direction": "BUY",
+      "reason": "Flight to gold",
+      "confidence": 0.65
+    },
+    {
+      "asset": "TLT",
+      "direction": "BUY",
+      "reason": "Safe haven bonds",
+      "confidence": 0.6
     }
   ]
 }
