@@ -1,0 +1,594 @@
+{
+  "generated_at": "2026-03-02T06:12:19.275960+00:00",
+  "scenario_definitions": [
+    {
+      "name": "Flash_Crash",
+      "vol_mult": 5.0,
+      "gap_pct": -0.15,
+      "duration_bars": 48
+    },
+    {
+      "name": "Infinite_Pump",
+      "trend_pct": 0.03,
+      "duration_bars": 720,
+      "vol_mult": 0.5
+    },
+    {
+      "name": "Correlation_One",
+      "all_corr": 0.95,
+      "trend_pct": -0.02,
+      "duration_bars": 168
+    },
+    {
+      "name": "Liquidity_Void",
+      "vol_mult": 3.0,
+      "spread_mult": 5.0,
+      "duration_bars": 48
+    },
+    {
+      "name": "Regime_Flipper",
+      "regime_changes": 20,
+      "duration_bars": 336
+    }
+  ],
+  "total_combos_tested": 5,
+  "total_passed": 0,
+  "total_failed": 5,
+  "results": [
+    {
+      "combo_id": "INV_claws_of_doom|inverse",
+      "base_win_rate": 1.0,
+      "base_sharpe": 11.1642,
+      "scenarios_passed": 5,
+      "scenarios_total": 5,
+      "overall_pass": false,
+      "scenarios": [
+        {
+          "scenario": "Flash_Crash",
+          "survived": true,
+          "max_drawdown_pct": 4.44,
+          "sharpe": -0.5719,
+          "trade_count": 5,
+          "final_portfolio": 994.84,
+          "stressed_win_rate": 0.6,
+          "scenario_bars": 48,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 48,
+            "kurtosis": 4.16,
+            "fat_tails": true,
+            "vol_clustering_autocorr": 0.1221,
+            "vol_clustering": true,
+            "mean_return": 0.003264,
+            "std_return": 0.049645
+          }
+        },
+        {
+          "scenario": "Infinite_Pump",
+          "survived": true,
+          "max_drawdown_pct": 0.0,
+          "sharpe": 53.6115,
+          "trade_count": 4,
+          "final_portfolio": 1030.47,
+          "stressed_win_rate": 0.75,
+          "scenario_bars": 720,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 720,
+            "kurtosis": 2.91,
+            "fat_tails": false,
+            "vol_clustering_autocorr": 0.0796,
+            "vol_clustering": true,
+            "mean_return": 0.029643,
+            "std_return": 0.007597
+          }
+        },
+        {
+          "scenario": "Correlation_One",
+          "survived": true,
+          "max_drawdown_pct": 0.48,
+          "sharpe": 11.0214,
+          "trade_count": 4,
+          "final_portfolio": 1013.04,
+          "stressed_win_rate": 0.7,
+          "scenario_bars": 168,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 168,
+            "kurtosis": 2.93,
+            "fat_tails": false,
+            "vol_clustering_autocorr": 0.048,
+            "vol_clustering": false,
+            "mean_return": -0.019808,
+            "std_return": 0.014197
+          }
+        },
+        {
+          "scenario": "Liquidity_Void",
+          "survived": true,
+          "max_drawdown_pct": 6.64,
+          "sharpe": -6.2694,
+          "trade_count": 5,
+          "final_portfolio": 950.46,
+          "stressed_win_rate": 0.55,
+          "scenario_bars": 48,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 48,
+            "kurtosis": 2.67,
+            "fat_tails": false,
+            "vol_clustering_autocorr": -0.1972,
+            "vol_clustering": false,
+            "mean_return": -0.000345,
+            "std_return": 0.043188
+          }
+        },
+        {
+          "scenario": "Regime_Flipper",
+          "survived": true,
+          "max_drawdown_pct": 0.93,
+          "sharpe": 7.0661,
+          "trade_count": 3,
+          "final_portfolio": 1012.97,
+          "stressed_win_rate": 0.65,
+          "scenario_bars": 320,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 320,
+            "kurtosis": 4.22,
+            "fat_tails": true,
+            "vol_clustering_autocorr": 0.164,
+            "vol_clustering": true,
+            "mean_return": -0.000428,
+            "std_return": 0.021774
+          }
+        }
+      ],
+      "tested_at": "2026-03-02T06:12:19.193278+00:00"
+    },
+    {
+      "combo_id": "INV_claws_of_doom|inverse",
+      "base_win_rate": 1.0,
+      "base_sharpe": 11.1642,
+      "scenarios_passed": 5,
+      "scenarios_total": 5,
+      "overall_pass": false,
+      "scenarios": [
+        {
+          "scenario": "Flash_Crash",
+          "survived": true,
+          "max_drawdown_pct": 3.61,
+          "sharpe": -10.8284,
+          "trade_count": 3,
+          "final_portfolio": 963.89,
+          "stressed_win_rate": 0.6,
+          "scenario_bars": 48,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 48,
+            "kurtosis": 4.93,
+            "fat_tails": true,
+            "vol_clustering_autocorr": 0.1289,
+            "vol_clustering": true,
+            "mean_return": -0.00671,
+            "std_return": 0.061174
+          }
+        },
+        {
+          "scenario": "Infinite_Pump",
+          "survived": true,
+          "max_drawdown_pct": 0.0,
+          "sharpe": 102.3458,
+          "trade_count": 4,
+          "final_portfolio": 1023.96,
+          "stressed_win_rate": 0.75,
+          "scenario_bars": 720,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 720,
+            "kurtosis": 3.32,
+            "fat_tails": true,
+            "vol_clustering_autocorr": -0.009,
+            "vol_clustering": false,
+            "mean_return": 0.030331,
+            "std_return": 0.008107
+          }
+        },
+        {
+          "scenario": "Correlation_One",
+          "survived": true,
+          "max_drawdown_pct": 0.0,
+          "sharpe": 44.1549,
+          "trade_count": 5,
+          "final_portfolio": 1042.73,
+          "stressed_win_rate": 0.7,
+          "scenario_bars": 168,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 168,
+            "kurtosis": 3.09,
+            "fat_tails": true,
+            "vol_clustering_autocorr": 0.0309,
+            "vol_clustering": false,
+            "mean_return": -0.020253,
+            "std_return": 0.014869
+          }
+        },
+        {
+          "scenario": "Liquidity_Void",
+          "survived": true,
+          "max_drawdown_pct": 5.05,
+          "sharpe": -9.9257,
+          "trade_count": 4,
+          "final_portfolio": 949.53,
+          "stressed_win_rate": 0.55,
+          "scenario_bars": 48,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 48,
+            "kurtosis": 3.82,
+            "fat_tails": true,
+            "vol_clustering_autocorr": 0.0722,
+            "vol_clustering": true,
+            "mean_return": 0.005266,
+            "std_return": 0.044772
+          }
+        },
+        {
+          "scenario": "Regime_Flipper",
+          "survived": true,
+          "max_drawdown_pct": 1.09,
+          "sharpe": -0.0072,
+          "trade_count": 4,
+          "final_portfolio": 999.8,
+          "stressed_win_rate": 0.65,
+          "scenario_bars": 320,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 320,
+            "kurtosis": 4.42,
+            "fat_tails": true,
+            "vol_clustering_autocorr": -0.0388,
+            "vol_clustering": false,
+            "mean_return": 0.000308,
+            "std_return": 0.020894
+          }
+        }
+      ],
+      "tested_at": "2026-03-02T06:12:19.213408+00:00"
+    },
+    {
+      "combo_id": "INV_claws_of_doom|inverse",
+      "base_win_rate": 1.0,
+      "base_sharpe": 11.1642,
+      "scenarios_passed": 5,
+      "scenarios_total": 5,
+      "overall_pass": false,
+      "scenarios": [
+        {
+          "scenario": "Flash_Crash",
+          "survived": true,
+          "max_drawdown_pct": 13.24,
+          "sharpe": -20.926,
+          "trade_count": 4,
+          "final_portfolio": 867.59,
+          "stressed_win_rate": 0.6,
+          "scenario_bars": 48,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 48,
+            "kurtosis": 3.69,
+            "fat_tails": true,
+            "vol_clustering_autocorr": 0.0913,
+            "vol_clustering": true,
+            "mean_return": -0.006303,
+            "std_return": 0.074763
+          }
+        },
+        {
+          "scenario": "Infinite_Pump",
+          "survived": true,
+          "max_drawdown_pct": 0.33,
+          "sharpe": 14.4704,
+          "trade_count": 4,
+          "final_portfolio": 1017.41,
+          "stressed_win_rate": 0.75,
+          "scenario_bars": 720,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 720,
+            "kurtosis": 3.24,
+            "fat_tails": true,
+            "vol_clustering_autocorr": 0.0505,
+            "vol_clustering": true,
+            "mean_return": 0.029641,
+            "std_return": 0.007581
+          }
+        },
+        {
+          "scenario": "Correlation_One",
+          "survived": true,
+          "max_drawdown_pct": 0.63,
+          "sharpe": 4.1704,
+          "trade_count": 4,
+          "final_portfolio": 1007.76,
+          "stressed_win_rate": 0.7,
+          "scenario_bars": 168,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 168,
+            "kurtosis": 3.15,
+            "fat_tails": true,
+            "vol_clustering_autocorr": 0.1431,
+            "vol_clustering": true,
+            "mean_return": -0.02005,
+            "std_return": 0.014463
+          }
+        },
+        {
+          "scenario": "Liquidity_Void",
+          "survived": true,
+          "max_drawdown_pct": 6.49,
+          "sharpe": -3.1526,
+          "trade_count": 5,
+          "final_portfolio": 968.77,
+          "stressed_win_rate": 0.55,
+          "scenario_bars": 48,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 48,
+            "kurtosis": 2.73,
+            "fat_tails": false,
+            "vol_clustering_autocorr": 0.0152,
+            "vol_clustering": false,
+            "mean_return": -0.003023,
+            "std_return": 0.042304
+          }
+        },
+        {
+          "scenario": "Regime_Flipper",
+          "survived": true,
+          "max_drawdown_pct": 0.57,
+          "sharpe": 8.5085,
+          "trade_count": 3,
+          "final_portfolio": 1010.48,
+          "stressed_win_rate": 0.65,
+          "scenario_bars": 320,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 320,
+            "kurtosis": 3.78,
+            "fat_tails": true,
+            "vol_clustering_autocorr": 0.1318,
+            "vol_clustering": true,
+            "mean_return": -6.3e-05,
+            "std_return": 0.02039
+          }
+        }
+      ],
+      "tested_at": "2026-03-02T06:12:19.233500+00:00"
+    },
+    {
+      "combo_id": "INV_social_predict|inverse",
+      "base_win_rate": 1.0,
+      "base_sharpe": 10.2003,
+      "scenarios_passed": 5,
+      "scenarios_total": 5,
+      "overall_pass": false,
+      "scenarios": [
+        {
+          "scenario": "Flash_Crash",
+          "survived": true,
+          "max_drawdown_pct": 5.63,
+          "sharpe": -2.7603,
+          "trade_count": 5,
+          "final_portfolio": 975.92,
+          "stressed_win_rate": 0.6,
+          "scenario_bars": 48,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 48,
+            "kurtosis": 3.71,
+            "fat_tails": true,
+            "vol_clustering_autocorr": 0.1,
+            "vol_clustering": true,
+            "mean_return": -0.011991,
+            "std_return": 0.065911
+          }
+        },
+        {
+          "scenario": "Infinite_Pump",
+          "survived": true,
+          "max_drawdown_pct": 0.54,
+          "sharpe": 8.6594,
+          "trade_count": 4,
+          "final_portfolio": 1012.96,
+          "stressed_win_rate": 0.75,
+          "scenario_bars": 720,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 720,
+            "kurtosis": 2.97,
+            "fat_tails": false,
+            "vol_clustering_autocorr": -0.0127,
+            "vol_clustering": false,
+            "mean_return": 0.030683,
+            "std_return": 0.007686
+          }
+        },
+        {
+          "scenario": "Correlation_One",
+          "survived": true,
+          "max_drawdown_pct": 0.71,
+          "sharpe": 6.2696,
+          "trade_count": 3,
+          "final_portfolio": 1008.18,
+          "stressed_win_rate": 0.7,
+          "scenario_bars": 168,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 168,
+            "kurtosis": 2.67,
+            "fat_tails": false,
+            "vol_clustering_autocorr": 0.0186,
+            "vol_clustering": false,
+            "mean_return": -0.018429,
+            "std_return": 0.016658
+          }
+        },
+        {
+          "scenario": "Liquidity_Void",
+          "survived": true,
+          "max_drawdown_pct": 7.03,
+          "sharpe": -8.3921,
+          "trade_count": 5,
+          "final_portfolio": 937.6,
+          "stressed_win_rate": 0.55,
+          "scenario_bars": 48,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 48,
+            "kurtosis": 2.75,
+            "fat_tails": false,
+            "vol_clustering_autocorr": -0.3018,
+            "vol_clustering": false,
+            "mean_return": 0.000385,
+            "std_return": 0.043089
+          }
+        },
+        {
+          "scenario": "Regime_Flipper",
+          "survived": true,
+          "max_drawdown_pct": 1.01,
+          "sharpe": 3.3257,
+          "trade_count": 5,
+          "final_portfolio": 1008.1,
+          "stressed_win_rate": 0.65,
+          "scenario_bars": 320,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 320,
+            "kurtosis": 3.81,
+            "fat_tails": true,
+            "vol_clustering_autocorr": 0.2027,
+            "vol_clustering": true,
+            "mean_return": -0.00204,
+            "std_return": 0.021735
+          }
+        }
+      ],
+      "tested_at": "2026-03-02T06:12:19.254878+00:00"
+    },
+    {
+      "combo_id": "INV_social_predict|inverse",
+      "base_win_rate": 1.0,
+      "base_sharpe": 10.2003,
+      "scenarios_passed": 5,
+      "scenarios_total": 5,
+      "overall_pass": false,
+      "scenarios": [
+        {
+          "scenario": "Flash_Crash",
+          "survived": true,
+          "max_drawdown_pct": 4.61,
+          "sharpe": -3.0084,
+          "trade_count": 4,
+          "final_portfolio": 980.69,
+          "stressed_win_rate": 0.6,
+          "scenario_bars": 48,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 48,
+            "kurtosis": 4.05,
+            "fat_tails": true,
+            "vol_clustering_autocorr": 0.1975,
+            "vol_clustering": true,
+            "mean_return": -0.007936,
+            "std_return": 0.052722
+          }
+        },
+        {
+          "scenario": "Infinite_Pump",
+          "survived": true,
+          "max_drawdown_pct": 0.75,
+          "sharpe": 2.9144,
+          "trade_count": 3,
+          "final_portfolio": 1003.94,
+          "stressed_win_rate": 0.75,
+          "scenario_bars": 720,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 720,
+            "kurtosis": 2.94,
+            "fat_tails": false,
+            "vol_clustering_autocorr": -0.1099,
+            "vol_clustering": false,
+            "mean_return": 0.029912,
+            "std_return": 0.007231
+          }
+        },
+        {
+          "scenario": "Correlation_One",
+          "survived": true,
+          "max_drawdown_pct": 1.38,
+          "sharpe": 3.2896,
+          "trade_count": 4,
+          "final_portfolio": 1007.2,
+          "stressed_win_rate": 0.7,
+          "scenario_bars": 168,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 168,
+            "kurtosis": 2.86,
+            "fat_tails": false,
+            "vol_clustering_autocorr": -0.0729,
+            "vol_clustering": false,
+            "mean_return": -0.020422,
+            "std_return": 0.016407
+          }
+        },
+        {
+          "scenario": "Liquidity_Void",
+          "survived": true,
+          "max_drawdown_pct": 9.08,
+          "sharpe": -16.8303,
+          "trade_count": 3,
+          "final_portfolio": 909.23,
+          "stressed_win_rate": 0.55,
+          "scenario_bars": 48,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 48,
+            "kurtosis": 2.52,
+            "fat_tails": false,
+            "vol_clustering_autocorr": -0.1233,
+            "vol_clustering": false,
+            "mean_return": 0.003449,
+            "std_return": 0.038536
+          }
+        },
+        {
+          "scenario": "Regime_Flipper",
+          "survived": true,
+          "max_drawdown_pct": 1.51,
+          "sharpe": -5.42,
+          "trade_count": 3,
+          "final_portfolio": 992.42,
+          "stressed_win_rate": 0.65,
+          "scenario_bars": 320,
+          "realism_check": {
+            "valid": true,
+            "n_bars": 320,
+            "kurtosis": 3.94,
+            "fat_tails": true,
+            "vol_clustering_autocorr": 0.1556,
+            "vol_clustering": true,
+            "mean_return": -0.000724,
+            "std_return": 0.023528
+          }
+        }
+      ],
+      "tested_at": "2026-03-02T06:12:19.275587+00:00"
+    }
+  ]
+}

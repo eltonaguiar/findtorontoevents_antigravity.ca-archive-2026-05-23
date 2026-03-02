@@ -1299,7 +1299,7 @@ function renderFreshBanner(rendered){
   }
 }
 
-function renderAll(){
+function renderAll(aggregatorData){
   let activeGrid='', dormantGrid='';
   let totalActive=0, totalClosed=0, bestWR=0, bestWRName='', activeSysCount=0, portfolioRealizedPnl=0;
   let portfolioBreakdown = [];
@@ -1385,9 +1385,10 @@ function updateCountdown(){
 async function loadAll(){
   // Run health probes in parallel with data fetches
   const healthPromise = runHealthProbes();
-  const [fngData, btcData] = await Promise.all([
+  const [fngData, btcData, aggregatorData] = await Promise.all([
     fetchJSON('https://api.alternative.me/fng/?limit=1'),
     fetchJSON('https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT'),
+    fetchJSON('../signal_aggregator/data/dashboard_data.json').catch(() => null)
   ]);
   await healthPromise; // Ensure health results are ready before rendering cards
   if(fngData){
@@ -1407,13 +1408,18 @@ async function loadAll(){
   });
 
   allResults = await Promise.all(promises);
-  renderAll();
+  renderAll(aggregatorData);
 
   // Load Super Signal data
   try {
     const superData = await fetchJSON(BASE+'cross_aggregation/data/super_signals.json');
     renderSuperSignal(superData);
   } catch(e) { /* non-fatal */ }
+
+  // Update aggregator-enhanced panels if data available
+  if (aggregatorData) {
+    updateAggregatorPanels(aggregatorData);
+  }
 }
 
 function renderSuperSignal(data) {

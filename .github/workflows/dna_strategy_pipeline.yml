@@ -1,0 +1,232 @@
+name: DNA Strategy Pipeline
+
+on:
+  schedule:
+    # Run every 4 hours
+    - cron: '0 */4 * * *'
+  
+  # Allow manual trigger
+  workflow_dispatch:
+    inputs:
+      symbols:
+        description: 'Symbols to analyze (comma-separated)'
+        required: false
+        default: 'BTC,ETH,SOL'
+      regime:
+        description: 'Force market regime'
+        required: false
+        default: ''
+      max_picks:
+        description: 'Maximum picks to generate'
+        required: false
+        default: '5'
+
+env:
+  PYTHON_VERSION: '3.10'
+  GENOME_DB_PATH: 'genome/strategy_registry.db'
+
+jobs:
+  evolve-strategies:
+    name: Evolve Strategy Population
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+      
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      
+      - name: Cache pip packages
+        uses: actions/cache@v3
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+      
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy pandas
+      
+      - name: Run Strategy Evolution
+        run: |
+          python genome/evolve_strategies.py \
+            --generations 15 \
+            --population 50 \
+            --mutation-rate 0.15 \
+            --output-dir genome/results
+      
+      - name: Upload evolution results
+        uses: actions/upload-artifact@v3
+        with:
+          name: evolution-results
+          path: |
+            genome/results/evolved_population_*.json
+            genome/results/evolution_history_*.json
+          retention-days: 30
+
+  generate-picks:
+    name: Generate Active Picks
+    needs: evolve-strategies
+    runs-on: ubuntu-latest
+    
+    outputs:
+      picks_generated: ${{ steps.gen.outputs.picks_count }}
+      regime_detected: ${{ steps.gen.outputs.regime }}
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+      
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      
+      - name: Cache pip packages
+        uses: actions/cache@v3
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+      
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy pandas
+      
+      - name: Download evolution results
+        uses: actions/download-artifact@v3
+        with:
+          name: evolution-results
+          path: genome/results
+      
+      - name: Generate Picks
+        id: gen
+        run: |
+          SYMBOLS="${{ github.event.inputs.symbols || 'BTC,ETH,SOL' }}"
+          REGIME="${{ github.event.inputs.regime || '' }}"
+          MAX_PICKS="${{ github.event.inputs.max_picks || '5' }}"
+          
+          # Convert comma-separated to space-separated
+          SYMBOLS_LIST=$(echo $SYMBOLS | tr ',' ' ')
+          
+          if [ -n "$REGIME" ]; then
+            python genome/generate_picks.py \
+              --symbols $SYMBOLS_LIST \
+              --regime $REGIME \
+              --max-picks $MAX_PICKS \
+              --output genome/active_picks.json
+          else
+            python genome/generate_picks.py \
+              --symbols $SYMBOLS_LIST \
+              --max-picks $MAX_PICKS \
+              --output genome/active_picks.json
+          fi
+          
+          # Extract metadata for outputs
+          PICKS_COUNT=$(python -c "import json; d=json.load(open('genome/active_picks.json')); print(d['metadata']['total_picks'])")
+          REGIME=$(python -c "import json; d=json.load(open('genome/active_picks.json')); print(d['metadata']['market_regime'])")
+          
+          echo "picks_count=$PICKS_COUNT" >> $GITHUB_OUTPUT
+          echo "regime=$REGIME" >> $GITHUB_OUTPUT
+      
+      - name: Validate picks format
+        run: |
+          python -c "
+          import json
+          with open('genome/active_picks.json') as f:
+              data = json.load(f)
+              assert 'metadata' in data, 'Missing metadata'
+              assert 'picks' in data, 'Missing picks'
+              assert 'portfolio_summary' in data, 'Missing portfolio_summary'
+              for pick in data['picks']:
+                  assert 'symbol' in pick, 'Pick missing symbol'
+                  assert 'direction' in pick, 'Pick missing direction'
+                  assert 'entry_price' in pick, 'Pick missing entry_price'
+                  assert 'strategy_dna' in pick, 'Pick missing strategy_dna'
+          print('Validation passed!')
+          "
+      
+      - name: Commit and push picks
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          
+          git add genome/active_picks.json
+          git add genome/strategy_registry.db
+          git add genome/phoenix_registry.db
+          git add genome/results/
+          
+          if git diff --staged --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Update active picks - $(date -u +%Y-%m-%d_%H:%M:%S UTC) [${{ steps.gen.outputs.regime }}]"
+            git push
+          fi
+
+  phoenix-revival:
+    name: Check Phoenix Revival Candidates
+    needs: generate-picks
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+      
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy pandas
+      
+      - name: Check Phoenix Candidates
+        run: |
+          python -c "
+          import sys
+          sys.path.insert(0, '.')
+          from genome import StrategyRegistry, MarketRegime
+          from genome.dna_backtester import PhoenixRevivalTracker
+          
+          registry = StrategyRegistry()
+          phoenix = PhoenixRevivalTracker()
+          
+          # Check for revival candidates
+          regime = MarketRegime('${{ needs.generate-picks.outputs.regime_detected }}')
+          candidates = phoenix.get_revival_candidates(
+              current_regime=regime,
+              min_score=0.6
+          )
+          
+          print(f'Phoenix Revival Check - Regime: {regime.value}')
+          print(f'Candidates found: {len(candidates)}')
+          
+          for c in candidates[:5]:
+              print(f\"  - {c['strategy_id']}: score={c['revival_score']:.2f}\")
+          "
+
+  notify:
+    name: Send Notifications
+    needs: [generate-picks, phoenix-revival]
+    runs-on: ubuntu-latest
+    if: always()
+    
+    steps:
+      - name: Summary
+        run: |
+          echo "## DNA Strategy Pipeline Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Picks Generated**: ${{ needs.generate-picks.outputs.picks_generated }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Market Regime**: ${{ needs.generate-picks.outputs.regime_detected }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Timestamp**: $(date -u +%Y-%m-%d_%H:%M:%S UTC)" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "View active picks in \`genome/active_picks.json\`" >> $GITHUB_STEP_SUMMARY
