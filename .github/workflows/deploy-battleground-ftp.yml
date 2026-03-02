@@ -158,3 +158,9 @@ jobs:
           echo "findtorontoevents.ca/battleground/:  $s1"
           echo "torontoevent.net/battleground/:      $s2"
           echo "GitHub Pages:                        $s3"
+
+      - name: Notify sandbox on failure
+        if: failure()
+        env:
+          DISCORD_WEBHOOK_SANDBOX: ${{ secrets.DISCORD_WEBHOOK_SANDBOX }}
+        run: bash .github/notify-failure.sh "Deploy Battleground to FTP" "$DISCORD_WEBHOOK_SANDBOX" "${{ github.repository }}" "${{ github.run_id }}"

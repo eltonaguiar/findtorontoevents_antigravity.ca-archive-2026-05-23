@@ -64,3 +64,9 @@ jobs:
           git diff --staged --quiet || git commit -m "Claude Gainer ML scan $(date -u '+%Y-%m-%d %H:%M UTC')"
           git pull --rebase origin main || true
           git push || true
+
+      - name: Notify sandbox on failure
+        if: failure()
+        env:
+          DISCORD_WEBHOOK_SANDBOX: ${{ secrets.DISCORD_WEBHOOK_SANDBOX }}
+        run: bash .github/notify-failure.sh "Claude Gainer ML — Live Scanner" "$DISCORD_WEBHOOK_SANDBOX" "${{ github.repository }}" "${{ github.run_id }}"

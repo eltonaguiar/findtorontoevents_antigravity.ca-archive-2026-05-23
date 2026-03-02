@@ -46,3 +46,9 @@ jobs:
             git rebase --abort 2>/dev/null || true
             git pull --rebase origin main || true
           done
+
+      - name: Notify sandbox on failure
+        if: failure()
+        env:
+          DISCORD_WEBHOOK_SANDBOX: ${{ secrets.DISCORD_WEBHOOK_SANDBOX }}
+        run: bash .github/notify-failure.sh "Superpowers - System B (The Regime)" "$DISCORD_WEBHOOK_SANDBOX" "${{ github.repository }}" "${{ github.run_id }}"

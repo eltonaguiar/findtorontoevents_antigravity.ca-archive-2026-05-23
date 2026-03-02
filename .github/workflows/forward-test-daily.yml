@@ -105,3 +105,9 @@ jobs:
           bye
           FTPEOF
           echo "Live: https://findtorontoevents.ca/STOCKS/competition/"
+
+      - name: Notify sandbox on failure
+        if: failure()
+        env:
+          DISCORD_WEBHOOK_SANDBOX: ${{ secrets.DISCORD_WEBHOOK_SANDBOX }}
+        run: bash .github/notify-failure.sh "Forward Test Daily" "$DISCORD_WEBHOOK_SANDBOX" "${{ github.repository }}" "${{ github.run_id }}"

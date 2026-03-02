@@ -41,9 +41,11 @@ jobs:
       - name: Send Discord consensus alert
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_WEBHOOK_SANDBOX: ${{ secrets.DISCORD_WEBHOOK_SANDBOX }}
+          DISCORD_WEBHOOK_DNA_MASTER: ${{ secrets.DISCORD_WEBHOOK_DNA_MASTER }}
         run: |
           if [ -n "$DISCORD_WEBHOOK_URL" ]; then
-            echo "Sending Discord consensus alert..."
+            echo "Sending Discord consensus alert (with classification routing)..."
             python -m cross_aggregation.discord_notify || echo "Discord notification failed (non-fatal)"
           else
             echo "No DISCORD_WEBHOOK_URL set, skipping Discord notification"
@@ -52,6 +54,7 @@ jobs:
       - name: Send FreshPicks for consensus picks
         env:
           DISCORD_WEBHOOK_FRESHPICKS: ${{ secrets.DISCORD_WEBHOOK_FRESHPICKS }}
+          DISCORD_WEBHOOK_SANDBOX: ${{ secrets.DISCORD_WEBHOOK_SANDBOX }}
         run: |
           if [ -n "$DISCORD_WEBHOOK_FRESHPICKS" ]; then
             echo "Sending consensus picks to #fresh-picks..."
@@ -154,13 +157,24 @@ jobs:
             echo "No DISCORD_WEBHOOK_FRESHPICKS set, skipping"
           fi
 
+      - name: DNA Master Picks — check exits
+        env:
+          DISCORD_WEBHOOK_DNA_MASTER: ${{ secrets.DISCORD_WEBHOOK_DNA_MASTER }}
+          DISCORD_WEBHOOK_SANDBOX: ${{ secrets.DISCORD_WEBHOOK_SANDBOX }}
+        run: |
+          echo "Checking DNA Master Picks TP/SL exits..."
+          python -m cross_aggregation.dna_master_tracker || echo "DNA Master tracker failed (non-fatal)"
+
       - name: Commit and push if changed
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/aggregated_picks.json data/freshpicks_consensus_sent.json cross_aggregation/data/super_signals.json
+          git add data/aggregated_picks.json data/freshpicks_consensus_sent.json
+          git add data/elite_picks.json data/experimental_picks.json 2>/dev/null || true
+          git add data/dna_master_picks.db 2>/dev/null || true
+          git add cross_aggregation/data/super_signals.json 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else
@@ -171,4 +185,19 @@ jobs:
               echo "Push attempt $i failed, retrying..."
               sleep 3
             done
+          fi
+
+      - name: Notify sandbox on failure
+        if: failure()
+        env:
+          DISCORD_WEBHOOK_SANDBOX: ${{ secrets.DISCORD_WEBHOOK_SANDBOX }}
+        run: |
+          if [ -n "$DISCORD_WEBHOOK_SANDBOX" ]; then
+            curl -s -H "Content-Type: application/json" -d "{
+              \"embeds\": [{
+                \"title\": \"\\u274c Cross-Aggregator FAILED\",
+                \"description\": \"Workflow failed at $(date -u +'%Y-%m-%d %H:%M UTC')\\n[View Run](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})\",
+                \"color\": 15548997
+              }]
+            }" "$DISCORD_WEBHOOK_SANDBOX" || true
           fi

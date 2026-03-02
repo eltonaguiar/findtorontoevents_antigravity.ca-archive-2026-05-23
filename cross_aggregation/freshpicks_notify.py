@@ -30,6 +30,14 @@ from datetime import datetime, timezone, timedelta
 from typing import Dict, List, Optional
 
 WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_FRESHPICKS", "")
+WEBHOOK_SANDBOX = os.environ.get("DISCORD_WEBHOOK_SANDBOX", "")
+
+# Pick classification for routing
+try:
+    from cross_aggregation.pick_classifier import classify_system, get_system_trust_badge, get_system_stats_line
+    _HAS_CLASSIFIER = True
+except ImportError:
+    _HAS_CLASSIFIER = False
 
 # EST timezone (UTC-5)
 EST = timezone(timedelta(hours=-5))
@@ -211,13 +219,22 @@ def send_fresh_pick(
     color = COLORS.get(direction, 0x888888)
     dir_emoji = "\U0001f7e2" if direction in ("LONG", "BUY") else "\U0001f534" if direction in ("SHORT", "SELL") else "\U0001f7e1"
 
+    # System trust badge (WINNER/LOSER/UNDETERMINED)
+    sys_key = system.lower().replace(" ", "_").replace("-", "_")
+    trust_line = ""
+    sys_classification = "PROVEN"
+    if _HAS_CLASSIFIER:
+        badge_emoji, badge_text = get_system_trust_badge(sys_key)
+        trust_line = f" {badge_emoji} {badge_text}"
+        sys_classification = classify_system(sys_key)
+
     fields = [
         {"name": "Entry", "value": _fmt_price(entry), "inline": True},
         {"name": f"Target (+{tp_pct:.1f}%)", "value": _fmt_price(tp), "inline": True},
         {"name": f"Stop (-{sl_pct:.1f}%)", "value": _fmt_price(sl), "inline": True},
         {"name": "Confidence", "value": conf_display, "inline": True},
         {"name": "Strategy", "value": strategy, "inline": True},
-        {"name": "System", "value": system, "inline": True},
+        {"name": "System", "value": f"{system}{trust_line}", "inline": True},
     ]
 
     # Add forward performance stats (NEVER backtested)
@@ -247,6 +264,17 @@ def send_fresh_pick(
         "footer": {"text": f"{system} | {_now_est()}"},
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
+
+    # Route experimental/unproven system picks to sandbox
+    if sys_classification == "EXPERIMENTAL" and WEBHOOK_SANDBOX:
+        embed["footer"]["text"] = f"EXPERIMENTAL | {system} | {_now_est()}"
+        try:
+            r = requests.post(WEBHOOK_SANDBOX, json={"embeds": [embed]}, timeout=10)
+            print(f"  [FreshPicks→Sandbox] Sent ({r.status_code}): {system} → {symbol}")
+            return r.status_code in (200, 204)
+        except Exception as e:
+            print(f"  [FreshPicks→Sandbox] Failed: {e}")
+            return False
 
     return _post({"embeds": [embed]})
 

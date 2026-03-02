@@ -69,4 +69,10 @@ jobs:
             done
           fi
 
+      - name: Notify sandbox on failure
+        if: failure()
+        env:
+          DISCORD_WEBHOOK_SANDBOX: ${{ secrets.DISCORD_WEBHOOK_SANDBOX }}
+        run: bash .github/notify-failure.sh "Crypto Signal Engine" "$DISCORD_WEBHOOK_SANDBOX" "${{ github.repository }}" "${{ github.run_id }}"
+
       # Dashboard deployed via deploy-riseoftheclaw.yml (unified GitHub Pages)

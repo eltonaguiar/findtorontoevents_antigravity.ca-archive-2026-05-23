@@ -2341,44 +2341,54 @@ py quant_lab/stress_tester.py --walkforward         # Walk-forward validation</p
 
             <hr style="border-color: #1e1e2e; margin: 16px 0;">
 
-            <h4>PART 10 &mdash; Baby Bundle Status: 0 Forward Trades Is a Problem</h4>
-            <p><b>All 7 baby bundles have ZERO forward trades.</b> Their backtests look excellent:</p>
+            <h4>PART 10 &mdash; Baby Bundle Status: Forward Testing Active</h4>
+            <p><b>UPDATE (Mar 2):</b> 5 of 7 baby bundles now have forward trades &mdash; <b>41 total</b>. Two standout performers:</p>
             <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
               <tr style="border-bottom: 1px solid #2a2a3e;">
                 <th style="text-align:left; padding:4px;">Bundle</th>
-                <th>BT Sharpe</th>
-                <th>BT WR%</th>
-                <th>BT DD%</th>
                 <th>FWD Trades</th>
+                <th>FWD WR%</th>
+                <th>FWD Sharpe</th>
+                <th>FWD PnL%</th>
                 <th>Trust Level</th>
               </tr>
-              <tr>
-                <td style="padding:4px;">#5 EMARibbon (T2-FULL)</td>
-                <td>2.69</td><td>67%</td><td>17%</td><td style="color:#ef4444;">0</td>
-                <td style="color:#ef4444;">UNPROVEN</td>
+              <tr style="color:#22c55e;">
+                <td style="padding:4px;">Keltner Compression Expansion</td>
+                <td>12</td><td>75%</td><td>11.31</td><td>+7.77%</td>
+                <td style="color:#22c55e;"><b>PROMISING</b></td>
+              </tr>
+              <tr style="color:#22c55e;">
+                <td style="padding:4px;">Kalman Trend Residual Reversion</td>
+                <td>22</td><td>59%</td><td>3.38</td><td>+6.17%</td>
+                <td style="color:#22c55e;"><b>VALIDATING</b></td>
+              </tr>
+              <tr style="color:#22c55e;">
+                <td style="padding:4px;">VWAP VolProfile Reversion</td>
+                <td>3</td><td>100%</td><td>2050</td><td>+3.94%</td>
+                <td style="color:#f59e0b;">EARLY (3 trades)</td>
+              </tr>
+              <tr style="color:#22c55e;">
+                <td style="padding:4px;">Drawdown Convexity Recovery</td>
+                <td>2</td><td>100%</td><td>30.24</td><td>+2.17%</td>
+                <td style="color:#f59e0b;">EARLY (2 trades)</td>
               </tr>
               <tr>
-                <td style="padding:4px;">#7 Supertrend+OBV</td>
-                <td>2.42</td><td>59%</td><td>13%</td><td style="color:#ef4444;">0</td>
-                <td style="color:#ef4444;">UNPROVEN</td>
+                <td style="padding:4px;">Donchian ATR Breakout Retest</td>
+                <td>2</td><td>0%</td><td>-16.12</td><td style="color:#ef4444;">-1.37%</td>
+                <td style="color:#ef4444;">STRUGGLING</td>
               </tr>
               <tr>
-                <td style="padding:4px;">#6 VolContr.+DualTF</td>
-                <td>2.06</td><td>56%</td><td>10%</td><td style="color:#ef4444;">0</td>
-                <td style="color:#ef4444;">UNPROVEN</td>
+                <td style="padding:4px;">BTC-SPX Correlation Breakdown</td>
+                <td style="color:#ef4444;">0</td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td>
+                <td style="color:#ef4444;">NO SIGNALS</td>
               </tr>
               <tr>
-                <td style="padding:4px;">#4 HeikinAshi+VWMom</td>
-                <td>1.87</td><td>59%</td><td>21%</td><td style="color:#ef4444;">0</td>
-                <td style="color:#ef4444;">UNPROVEN</td>
-              </tr>
-              <tr>
-                <td style="padding:4px;">#1 Cursor AI Long</td>
-                <td>4.76</td><td>76%</td><td>4%</td><td style="color:#ef4444;">0</td>
-                <td style="color:#f59e0b;">BACKTEST ONLY</td>
+                <td style="padding:4px;">Hurst VolExpansion Breakout</td>
+                <td style="color:#ef4444;">0</td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td>
+                <td style="color:#ef4444;">NO SIGNALS</td>
               </tr>
             </table>
-            <p><b>Until bundles accumulate 30+ forward trades, they are backtest artifacts only.</b> Backtests can be overfitted. The Alpha Engine's own forward performance showed backtest-to-forward correlation of only 0.34.</p>
+            <p><b>Keltner Compression (75% WR, Sharpe 11.31) and Kalman Trend (22 trades, 59% WR)</b> are the closest to promotion. 30+ forward trades needed for full validation. Data source: <code>battleground/data/baby_strats_dashboard.json</code></p>
 
             <hr style="border-color: #1e1e2e; margin: 16px 0;">
 
@@ -2436,7 +2446,7 @@ py quant_lab/stress_tester.py --walkforward         # Walk-forward validation</p
                 <td>Not a bundle member &mdash; should be a regime GATE for all bundles</td>
               </tr>
             </table>
-            <p><b>Key insight:</b> The Alpha Engine has 7 strategies with <b>real forward PnL</b> totaling +$4,514 profit. The Baby Bundles have 0 forward trades. Integrating proven alpha strategies into the bundle framework would instantly give bundles <b>forward-validated members</b> instead of backtest-only strategies.</p>
+            <p><b>Key insight:</b> The Alpha Engine has 7 strategies with <b>real forward PnL</b> totaling +$4,514 profit. Baby Bundles now have 41 forward trades (updated Mar 2). Integrating proven alpha strategies into the Genome DNA system would create <b>hybrid combinations</b> with both forward-validated signals and evolutionary optimization.</p>
 
             <hr style="border-color: #1e1e2e; margin: 16px 0;">
 

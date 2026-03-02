@@ -37,6 +37,8 @@ from typing import Optional
 
 WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "")
 WEBHOOK_PORTFOLIO = os.environ.get("DISCORD_WEBHOOK_PORTFOLIO", "")
+WEBHOOK_SANDBOX = os.environ.get("DISCORD_WEBHOOK_SANDBOX", "")
+WEBHOOK_DNA_MASTER = os.environ.get("DISCORD_WEBHOOK_DNA_MASTER", "")
 USERNAME = "Cross-System Consensus"
 
 MONITOR_URL = "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/"
@@ -64,6 +66,20 @@ MAX_EMBEDS_PER_MESSAGE = 10
 EST = timezone(timedelta(hours=-5))
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+# Pick classification for routing
+try:
+    from cross_aggregation.pick_classifier import classify_pick, get_system_trust_badge, get_system_stats_line, get_all_system_stats
+    _HAS_CLASSIFIER = True
+except ImportError:
+    _HAS_CLASSIFIER = False
+
+# DNA Master Picks tracker
+try:
+    from cross_aggregation.dna_master_tracker import register_elite_pick, send_master_pick_alert, check_exits, send_exit_alert
+    _HAS_DNA_TRACKER = True
+except ImportError:
+    _HAS_DNA_TRACKER = False
 
 # Footer appended to every embed
 FOOTER_DISCLAIMER = "Not financial advice | Paper trade only"
@@ -378,6 +394,11 @@ def _post(embeds: list, webhook_url: str = ""):
                 print(f"[Discord] Failed: {resp.status_code} {resp.text[:200]}")
         except Exception as e:
             print(f"[Discord] Error: {e}")
+
+
+def _post_to_webhook(webhook_url: str, embeds: list):
+    """Post embeds to a specific webhook URL."""
+    _post(embeds, webhook_url=webhook_url)
 
 
 # ---------------------------------------------------------------------------
@@ -714,6 +735,38 @@ def send_consensus_alert(
                 "value": ", ".join(f"`{s}`" for s in unique_sources),
                 "inline": False,
             },
+        ]
+
+        # Add system trust badges (shows if each source is a WINNER/LOSER/UNDETERMINED)
+        if _HAS_CLASSIFIER:
+            badge_lines = []
+            for src in unique_sources[:5]:
+                badge_emoji, badge_text = get_system_trust_badge(src)
+                stats_line = get_system_stats_line(src)
+                badge_lines.append(f"{badge_emoji} `{src}`: {stats_line.split('|', 1)[-1].strip() if '|' in stats_line else badge_text}")
+            if badge_lines:
+                fields.append({
+                    "name": "\U0001f3c5 System Trust",
+                    "value": "\n".join(badge_lines),
+                    "inline": False,
+                })
+
+            # Classify pick and add tier label
+            pick_class = classify_pick(pick)
+            class_emoji = {
+                "ELITE": "\U0001f9ec\U0001f451",  # DNA + crown
+                "PROVEN": "\u2705",
+                "EXPERIMENTAL": "\u26a0\ufe0f",
+            }.get(pick_class, "\u2754")
+            fields.append({
+                "name": "\U0001f4cb Classification",
+                "value": f"{class_emoji} **{pick_class}**",
+                "inline": True,
+            })
+        else:
+            pick_class = "PROVEN"  # default if classifier not available
+
+        fields.extend([
             {
                 "name": "\U0001f4b5 Position Sizing",
                 "value": pos_suggestion,
@@ -741,23 +794,49 @@ def send_consensus_alert(
 
         dir_arrow = "\u2197\ufe0f" if direction == "LONG" else "\u2198\ufe0f"
 
-        embeds.append(
-            {
-                "title": (
-                    f"{tier_info['emoji']} {symbol} \u2014 "
-                    f"{direction} {dir_arrow}"
+        embed_obj = {
+            "title": (
+                f"{tier_info['emoji']} {symbol} \u2014 "
+                f"{direction} {dir_arrow}"
+            ),
+            "color": tier_info["color"],
+            "fields": fields,
+            "footer": {
+                "text": (
+                    f"{timestamp_est} | {FOOTER_DISCLAIMER}"
                 ),
-                "color": tier_info["color"],
-                "fields": fields,
-                "footer": {
-                    "text": (
-                        f"{timestamp_est} | {FOOTER_DISCLAIMER}"
-                    ),
-                },
-            }
-        )
+            },
+        }
 
+        # Route ELITE picks to DNA Master Picks channel (in addition to main)
+        if _HAS_CLASSIFIER and _HAS_DNA_TRACKER and pick_class == "ELITE":
+            try:
+                pick_id = register_elite_pick(pick)
+                if pick_id:
+                    send_master_pick_alert(pick)
+                    print(f"  [DNA Master] Registered ELITE pick: {symbol} {direction} (ID: {pick_id})")
+            except Exception as e:
+                print(f"  [DNA Master] Error: {e}")
+
+        # Route EXPERIMENTAL picks to sandbox, skip main channel
+        if pick_class == "EXPERIMENTAL" and WEBHOOK_SANDBOX:
+            embed_obj["footer"]["text"] = f"EXPERIMENTAL | {timestamp_est} | {FOOTER_DISCLAIMER}"
+            _post_to_webhook(WEBHOOK_SANDBOX, [embed_obj])
+        else:
+            embeds.append(embed_obj)
+
+    # Send main embeds to #notifications channel
     _post(embeds)
+
+    # Check DNA master pick exits
+    if _HAS_DNA_TRACKER:
+        try:
+            exits = check_exits()
+            for ex in exits:
+                send_exit_alert(ex)
+                print(f"  [DNA Master] Exit: {ex['symbol']} → {ex['status']} ({ex['pnl_pct']:+.2f}%)")
+        except Exception as e:
+            print(f"  [DNA Master] Exit check error: {e}")
 
 
 def send_tp_hit_alert(pick: dict, live_price: float, fng: int = 50):

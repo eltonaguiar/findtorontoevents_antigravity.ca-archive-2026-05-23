@@ -126,3 +126,9 @@ jobs:
           echo "- Graduated/live: **${GRADUATED_COUNT}**" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "Dashboard: https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/" >> $GITHUB_STEP_SUMMARY
+
+      - name: Notify sandbox on failure
+        if: failure()
+        env:
+          DISCORD_WEBHOOK_SANDBOX: ${{ secrets.DISCORD_WEBHOOK_SANDBOX }}
+        run: bash .github/notify-failure.sh "Baby Strat Real Forward Monitor" "$DISCORD_WEBHOOK_SANDBOX" "${{ github.repository }}" "${{ github.run_id }}"

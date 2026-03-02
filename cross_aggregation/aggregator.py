@@ -33,6 +33,13 @@ try:
 except ImportError:
     _HAS_SHARPE_WEIGHTS = False
 
+# Pick classifier for tiered routing
+try:
+    from cross_aggregation.pick_classifier import classify_pick, get_all_system_stats
+    _HAS_CLASSIFIER = True
+except ImportError:
+    _HAS_CLASSIFIER = False
+
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
@@ -438,6 +445,36 @@ def aggregate() -> List[Dict]:
         }
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(output_obj, f, indent=2, sort_keys=False)
+
+    # Classify picks into tiers (ELITE / PROVEN / EXPERIMENTAL)
+    if _HAS_CLASSIFIER and aggregated:
+        try:
+            system_stats_data = get_all_system_stats()
+            elite_picks = []
+            proven_picks = []
+            experimental_picks = []
+            for pick in aggregated:
+                tier = classify_pick(pick, system_stats_data)
+                pick["classification"] = tier
+                if tier == "ELITE":
+                    elite_picks.append(pick)
+                elif tier == "PROVEN":
+                    proven_picks.append(pick)
+                else:
+                    experimental_picks.append(pick)
+
+            # Write classified picks
+            data_dir = REPO_ROOT / "data"
+            if elite_picks:
+                with open(data_dir / "elite_picks.json", "w") as f:
+                    json.dump(elite_picks, f, indent=2)
+            if experimental_picks:
+                with open(data_dir / "experimental_picks.json", "w") as f:
+                    json.dump(experimental_picks, f, indent=2)
+
+            print(f"\n  [CLASSIFIER] ELITE: {len(elite_picks)} | PROVEN: {len(proven_picks)} | EXPERIMENTAL: {len(experimental_picks)}")
+        except Exception as e:
+            print(f"  [CLASSIFIER] Error: {e}", file=sys.stderr)
 
     # Summary
     print(f"\n{'='*60}")
