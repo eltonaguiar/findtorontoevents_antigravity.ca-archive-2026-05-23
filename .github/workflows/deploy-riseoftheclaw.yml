@@ -350,8 +350,18 @@ jobs:
           cp cross_aggregation/index.html _site/monitor/index.html
 
           # Trading Systems Hub (master dashboard)
-          mkdir -p _site/hub
+          mkdir -p _site/hub/js _site/hub/data
           cp hub/index.html _site/hub/index.html
+          cp hub/js/*.js _site/hub/js/ 2>/dev/null || true
+          cp hub/data/*.json _site/hub/data/ 2>/dev/null || true
+
+          # Cross-aggregation data (super signals, etc.)
+          mkdir -p _site/cross_aggregation/data
+          cp cross_aggregation/data/*.json _site/cross_aggregation/data/ 2>/dev/null || true
+
+          # Signal aggregator data
+          mkdir -p _site/signal_aggregator/data
+          cp signal_aggregator/data/*.json _site/signal_aggregator/data/ 2>/dev/null || true
 
           # Investment Tools page (with Multi-Asset ML section)
           mkdir -p _site/investments

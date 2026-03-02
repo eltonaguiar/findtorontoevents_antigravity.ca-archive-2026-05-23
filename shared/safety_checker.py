@@ -362,8 +362,8 @@ class SafetyChecker:
             s = s.split(":", 1)[1]
 
         # Remove common suffixes
-        for suffix in ("USDT", "USDC", "BUSD", "USD", "BTC", "ETH", "-USD", "-USDT",
-                        "=X", "/USD", "/USDT"):
+        for suffix in ("USDT", "USDC", "BUSD", "-USD", "-USDT",
+                        "/USD", "/USDT", "USD", "BTC", "ETH", "=X"):
             if s.endswith(suffix) and len(s) > len(suffix):
                 s = s[:-len(suffix)]
                 break

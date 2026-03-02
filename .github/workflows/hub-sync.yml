@@ -10,19 +10,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      
-      - name: Aggregate System Data
+
+      - name: Collect system data for hub
         run: |
-          python hub/aggregator.py --collect-all
-      
-      - name: Update Consensus Matrix
-        run: |
-          python hub/consensus_calculator.py
-      
+          echo "Hub uses client-side JS (hub/js/consensus_engine.js, hub/js/quality_scorer.js)"
+          echo "Ensuring hub data directory has latest winning combos..."
+
+          # Export winning combos if signal_recorder exists
+          if [ -f signal_recorder/export_hub_combos.py ]; then
+            pip install pandas 2>/dev/null || true
+            python signal_recorder/export_hub_combos.py || echo "Combo export skipped"
+          fi
+
       - name: Commit Updates
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add hub/data/
           git commit -m "Sync hub data $(date +%H:%M)" || echo "No changes"
-          git push
+          git push || echo "Push skipped"

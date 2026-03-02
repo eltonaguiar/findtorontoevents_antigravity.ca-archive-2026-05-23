@@ -30,7 +30,7 @@ MAX_ALLOCATION_PER_PICK = 0.15   # Max 15% of capital in any single pick ($1,500
 MAX_TOTAL_EXPOSURE = 0.80        # Max 80% of capital deployed at once
 MAX_CORRELATED_EXPOSURE = 0.40   # Max 40% in same asset class (was 30% — too restrictive for crypto-heavy portfolio)
 
-MAX_OPEN_PICKS = 20              # Reduced from 30 — focus capital on higher-conviction picks
+MAX_OPEN_PICKS = 30              # Restored from 20 — was blocking new pick generation with 29 active
 MAX_PICKS_PER_STRATEGY = 3       # Reduced from 4 — prevent single-strategy domination
 MAX_PICKS_PER_SYMBOL = 2         # Prevent correlated bet amplification (e.g. 7x BTC longs)
 MAX_SAME_DIRECTION_CRYPTO = 6    # Max 6 concurrent crypto longs OR shorts (diversification gate)
