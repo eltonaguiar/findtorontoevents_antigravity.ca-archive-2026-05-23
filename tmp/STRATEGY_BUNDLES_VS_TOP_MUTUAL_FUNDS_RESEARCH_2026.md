@@ -379,4 +379,161 @@ If these are met, we can reasonably claim that our **strategy bundles** are comp
 
 ---
 
-*Report compiled 2026-03-01. Parts 8–10 added after extensive second- and third-round research. Performance targets are forward-looking and not guaranteed. Past performance (mutual fund or crypto) does not guarantee future results.*
+## Part 12: Deep Research Rounds 4–13 — Strategy Areas We May Have Missed
+
+*Engineered topics based on strategy areas under-researched in prior rounds.*
+
+### Round 4: Options / Volatility Selling (Strangles)
+
+- **Short strangle:** Sell OTM call + put; profit when price stays between strikes; unlimited loss if large move.  
+- **Long strangle:** Buy OTM call + put; defined risk, unlimited upside; best before catalysts (Fed, elections).  
+- **IV focus:** Strangles thrive in high IV; crypto IV often 20–40% above realized.  
+- **2024:** Long strangle gained attention around U.S. election, Fed decisions; benefits from either rally or pullback.
+
+**Implication:** Vol risk premium (P3 in our roadmap) has structural edge; requires Deribit/options access. Consider as **future sleeve** when infrastructure exists.
+
+**Sources:** CoinUnited; ASX; CME Group; OKX strangle guide.
+
+### Round 5: Cross-Exchange Arbitrage
+
+- **Triangular arb:** 4,879 opportunities on Binance (BTC/LTC/USD) in one study—but **transaction costs, slippage, liquidity eliminate profitability**; markets are efficient.  
+- **Cross-exchange spreads:** BTC arbitrage spreads **8.67–15.69%** across 80 exchanges (2019–2023); higher on non-trustworthy/DEX.  
+- **Strategies:** Spot-spot (pre-positioned inventory), spot-perpetual (funding), transfer arb.  
+- **Execution:** Rapid response, liquid pairs, fee/slippage/transfer cost management critical.
+
+**Implication:** Triangular arb is **not** a standalone edge for retail; cross-exchange funding (we have) and spot-perp basis are more viable. Focus on funding, not triangular.
+
+**Sources:** ScienceDirect “Exploitability of Triangular Arbitrage”; Cointelegraph; Sharpe AI; SSRN 4816710 “Pricing and Arbitrage Across 80 Exchanges”; CryptoProfitCalc.
+
+### Round 6: BTC Dominance / Altcoin Season Rotation
+
+- **Altcoin Season Index:** 75%+ of top 100 alts outperform BTC over 90d = altseason; &lt;25% = BTC season.  
+- **Rotation sequence:** BTC leadership (60%+ dominance) → ETH transition → broad altseason (dominance &lt;60%) → speculative euphoria (&lt;50%).  
+- **ETH/BTC ratio:** Most reliable altseason predictor; break above 0.032 with volume → broader alt outperformance.  
+- **Duration:** 4–12 weeks for rotations; 6–18 months for full cycles.
+
+**Implication:** Our graveyard has `altcoin_season_rotation` and `btc_dominance_reversal` disabled. Rotation is **tactical**, not systematic; 7-signal checklist and ETH/BTC could inform **regime overlay** (when to favor alts vs BTC) rather than standalone strategy.
+
+**Sources:** Token Metrics; Mudrex; QuantStrategy; Fat Pig Signals; Millionero.
+
+### Round 7: Token Unlock Events
+
+- **16,000+ unlocks analyzed:** **90%** result in negative price pressure; 90% drop 6–22% before, 70% drop 4–24% after.  
+- **Team unlocks:** Most severe (-25% avg); investor unlocks more controlled.  
+- **Ecosystem unlocks:** +1.18% avg return (exception).  
+- **Timing:** Impact begins ~30d before; high negative Twitter sentiment (4.5%+) before unlock → 2–14% rebound post-unlock (buy opportunity).
+
+**Implication:** **Token unlock short** is a documented edge (we have in alpha_engine); team unlocks are highest conviction. Add **sentiment filter** (Twitter) for post-unlock mean reversion; consider as **event-driven sleeve** in Aggressive bundle.
+
+**Sources:** Medium (Andreas Stegusks); OKX; NextAlpha; Gate.io “16,000+ Token Unlocks”; The Block Beats.
+
+### Round 8: DeFi Staking / Restaking Yield
+
+- **Base ETH staking:** 3–4%; **restaking (EigenLayer):** 4.8–6%; aggressive multi-AVS ~7–10%+.  
+- **EigenLayer:** $15B+ TVL, 93.9% share (Feb 2026).  
+- **Risks:** Slashing, smart contract, LRT de-pegging, coordination risk.  
+- **Asset-agnostic:** Symbiotic, Karak support ERC-20, stablecoins, wBTC.
+
+**Implication:** **Passive yield** (3–10%) beats our current 0.9%; low correlation to trading. Consider as **capital allocation** for idle cash (not trading capital) or as **Conservative bundle** satellite when on-chain infra is ready.
+
+**Sources:** Exmon; Coira; Token Tool Hub; Coin Bureau; PistachioFi.
+
+### Round 9: BTC-DXY Correlation (Cross-Asset Macro)
+
+- **Inverse correlation:** DXY up → BTC down; dollar strength reduces liquidity and risk appetite.  
+- **June 2025:** DXY 105.80 → BTC below $63K; Nov 2025 DXY &gt;100 → headwind for crypto.  
+- **Caveat:** Correlation is **dynamic**; stress periods tighten it; avoid fixed correlation alone.
+
+**Implication:** DXY can **gate** directional entries (e.g. no long when DXY breaking out). We have `crypto_dxy_funding_squeeze_v1` in cursor_ai; DXY as **regime filter** (not signal) is supported.
+
+**Sources:** Blockchain.News; BeInCrypto; TradingView; CoinDesk.
+
+### Round 10: Fee Optimization (Maker/Taker, Rebates)
+
+- **Maker vs taker:** Maker (limit) often lower or rebate; taker (market) higher. Binance Futures: 0.02% taker, 0.01% maker rebate at top tier.  
+- **Impact:** 20% gain minus 2% fees = 18% net; every basis point compounds.  
+- **Tactics:** Limit orders for maker; tier optimization; multi-venue routing; TCA (queue position, rebate timing).  
+- **Fee cap:** 0.5% of position; consolidate trades.
+
+**Implication:** **Critical for live**; our backtest-to-live decay is partly fee/slippage. Use limit orders, track tier, model 0.15–0.5% round-trip in backtests.
+
+**Sources:** Axon; AlphaExCapital; Binance Blog; TradingBrowser.
+
+### Round 11: Slippage & Market Impact Modelling
+
+- **Dynamic slippage:** Vol (higher vol → more slippage), order size vs liquidity, bid-ask spread, time of day.  
+- **Rule of thumb:** 0.05–0.1% top-10 coins; 0.5–2% outside top-100; 5–10% microcaps.  
+- **Round-trip:** Optimistic 0.15%, moderate 0.3%, conservative 0.5%.  
+- **Stress test:** 2× historical spread, 100–200ms latency, full taker fees.
+
+**Implication:** Our **30–50% backtest→live decay** assumption should include: 0.3% round-trip, 0.1% slippage for majors, 2× spread in stress. Talos-style impact models for large orders.
+
+**Sources:** Hyper Quant; Medium (ts_sphere); Talos; Stephen Diehl; Paybis.
+
+### Round 12: Machine Learning (N-BEATS vs LSTM)
+
+- **N-BEATS** outperforms LSTM and Linear Regression for BTC price prediction (2025 study); better at capturing temporal dependencies.  
+- **Systematic review:** ML (N-BEATS, CNN-LSTM) outperforms traditional stats for crypto; useful for “decisions and risk management.”  
+- **Caveat:** Point forecasts are noisy; ML may overfit; regime-dependent.
+
+**Implication:** **ML as signal enhancer** (not replacement) for our 28d/5d momentum or regime filter is a future upgrade. N-BEATS for spread forecasting in pairs trading (Frontiers 2026) is promising.
+
+**Sources:** EAI N-BEATS Bitcoin; Springer “Copula-based cointegrated”; Frontiers “Deep learning pairs trading.”
+
+### Round 13: On-Chain (MVRV), OI Divergence, Pairs (Copula)
+
+**MVRV:**  
+- **&lt;1.0:** Undervalued, accumulation; **3.5+:** Overheated, top.  
+- **365d MA:** Cross above = bullish; cross below = bearish.  
+- **Cycles:** Peak MVRV declined (6.0 in 2013 → 3.7 in 2021); maturing market.
+
+**OI Divergence:**  
+- **OI↑Price↓:** Bearish divergence, liquidation cascade risk (most actionable).  
+- **OI↓Price↑:** Organic rally (healthier).  
+- **Thresholds:** 7d OI ±15% + opposite price ≥5%; 30d OI ≥25% + opposite price ≥10%.  
+- **Caveat:** Use USD-denominated OI; avoid coin-margined inflation.
+
+**Pairs (Copula):**  
+- **Copula-based** cointegrated pairs trading **outperforms** standard cointegration (Springer 2024).  
+- **Deep learning + LSTM** improves spread forecasting.
+
+**Implication:**  
+- **MVRV** as regime/overlay (not entry): &lt;1 = favor accumulation; 3.5+ = reduce risk.  
+- **OI divergence** is in our alpha_engine (`oi_price_divergence`); OI↑Price↓ = bearish signal.  
+- **Copula pairs** are a future upgrade path for our cointegration sleeve.
+
+**Sources:** Glassnode; CryptoQuant; TradingView MVRV; Axel Adler OI; Gate.io derivatives; Decentralised.news; Springer “Copula-based cointegrated”; Frontiers pairs trading.
+
+### Summary: Rounds 4–13 — Strategy Gaps and Priorities
+
+| Area | Priority | Action |
+|------|----------|--------|
+| Vol selling (strangles) | P3 | Add when Deribit/options infra |
+| Triangular arb | Low | Skip; costs eliminate edge |
+| Altcoin rotation | Low | Use as regime overlay, not standalone |
+| Token unlocks | P2 | Add event-driven sleeve; team unlocks highest conviction |
+| DeFi restaking | Passive | Idle capital allocation; 3–10% |
+| BTC-DXY | Low | Regime filter for directional entries |
+| Fee optimization | P0 | Limit orders, tier tracking, 0.3% round-trip in backtest |
+| Slippage modelling | P0 | 0.1% majors, 2× spread stress; Talos-style for large |
+| ML (N-BEATS) | P3 | Signal enhancer for momentum/pairs |
+| MVRV / OI / Copula | P2 | MVRV overlay; OI divergence (have); Copula pairs upgrade |
+
+---
+
+## Part 13: Sources (Rounds 4–13)
+
+- **Options:** CoinUnited; ASX; CME; OKX.  
+- **Cross-exchange:** ScienceDirect; Cointelegraph; Sharpe AI; SSRN 4816710; CryptoProfitCalc.  
+- **Rotation:** Token Metrics; Mudrex; QuantStrategy; Fat Pig Signals; Millionero.  
+- **Token unlocks:** Medium; OKX; NextAlpha; Gate.io; The Block Beats.  
+- **DeFi:** Exmon; Coira; Token Tool Hub; Coin Bureau; PistachioFi.  
+- **DXY:** Blockchain.News; BeInCrypto; TradingView; CoinDesk.  
+- **Fees:** Axon; AlphaExCapital; Binance; TradingBrowser.  
+- **Slippage:** Hyper Quant; Medium; Talos; Stephen Diehl; Paybis.  
+- **ML:** EAI N-BEATS; Springer Copula; Frontiers pairs.  
+- **On-chain / OI / Pairs:** Glassnode; CryptoQuant; TradingView; Axel Adler; Gate.io; Decentralised.news; Springer; Frontiers.
+
+---
+
+*Report compiled 2026-03-01. Parts 8–13 added after extensive second-, third-, and fourth-round research (10 rounds on missed strategy areas). Performance targets are forward-looking and not guaranteed. Past performance (mutual fund or crypto) does not guarantee future results.*
