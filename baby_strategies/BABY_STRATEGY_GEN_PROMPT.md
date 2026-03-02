@@ -84,14 +84,19 @@ KEY LESSONS FROM 32 FAILED STRATEGIES:
 5. ICT/Smart Money concepts are untestable and produce 0% WR in systematic form.
 6. Any strategy with < 30 trades in 5 years is statistically meaningless.
 
-CURRENT SYSTEM STATUS (Feb 28 2026):
-- 32 strategies DISABLED after rigorous audit (see ELIMINATED section below)
-- 6 strategies SURVIVED validation (5 TIER_1, 1 TIER_3)
-- 5 strategies in TIER_2 from forward testing (small sample, profitable in live)
-- ALL survivors are mean-reversion — we need diversification but NOT at the cost of quality
-- Mercury 2 system: -30.49% realized, Sharpe -4.48, FAILED validation
-- Crypto ML Edge: 0% WR, -6.03% — honest about being bad
+CURRENT SYSTEM STATUS (Mar 1 2026):
+- 124 strategies DISABLED (52 Phase 1 cull + 72 Phase 2 GRAVEYARD)
+- 13 strategies SURVIVED Kelly Criterion audit with positive EV (see STRATEGY_GRAVEYARD.md)
+- ALL top survivors are mean-reversion — we need diversification but NOT at the cost of quality
 - The bar is HIGH. Only statistically proven strategies survive here.
+
+GRAVEYARD SYSTEM (NEW — Mar 1 2026):
+- Strategies with negative Kelly Criterion (negative expected value) are flagged as "graveyard"
+- They remain in the codebase for reference but NEVER generate live picks
+- Before creating any new strategy, CHECK `baby_strategies/STRATEGY_GRAVEYARD.md` for failed patterns
+- See `stabilization/disabled_strategies.json` → `graveyard` array for the full list
+- Key failed patterns to AVOID: order flow from OHLCV, delta divergence, complex regime detection (HMM/GARCH), vol expansion index, proxy decoupling, dynamic risk heat
+- ANY new strategy must pass Kelly Criterion test after 10+ forward trades or it gets graveyarded
 
 TASK:
 1. Research and propose ONE new strategy with:
