@@ -51,41 +51,59 @@ jobs:
           sys.path.insert(0, '.')
           
           async def main():
-              # Import ML-enhanced aggregator
+              # Use fixed aggregator that properly activates systems
               try:
-                  from integrations import EnhancedSignalAggregator
+                  from aggregator_fixed import FixedSignalAggregator
                   from ml_consensus import EnhancedConfidenceCalculator
+                  from picks_router import PicksRouter
                   
-                  enhanced = EnhancedSignalAggregator()
-                  calc = EnhancedConfidenceCalculator()
-                  
-                  # Aggregate with ML
-                  consensus = await enhanced.aggregate_with_enhancements()
-                  
-                  # Apply ML confidence to each signal
-                  for symbol, signal in consensus.items():
-                      bayesian_conf = signal.get('confidence', 0.5)
-                      enhanced_result = calc.calculate_enhanced_confidence(
-                          signal, bayesian_conf
-                      )
-                      signal['confidence'] = enhanced_result['confidence']
-                      signal['ml_metadata'] = enhanced_result
-                  
-                  # Export
-                  enhanced.aggregator.export_consensus('consensus_output.json')
-                  print(f'Aggregated {len(consensus)} signals with ML enhancement')
+                  # Aggregate signals
+                  async with FixedSignalAggregator() as agg:
+                      consensus = await agg.aggregate_all_signals()
+                      
+                      print(f'Active systems: {agg.get_active_systems_count()}')
+                      print(f'Consensus signals: {len(consensus)}')
+                      
+                      # Apply ML confidence enhancement
+                      calc = EnhancedConfidenceCalculator()
+                      signals_list = []
+                      
+                      for symbol, cons_signal in consensus.items():
+                          for signal in cons_signal.signals:
+                              bayesian_conf = signal.confidence
+                              enhanced = calc.calculate_enhanced_confidence(
+                                  signal.to_dict(), bayesian_conf
+                              )
+                              signal.confidence = enhanced['confidence']
+                              signal.metadata['ml'] = enhanced
+                              signals_list.append(signal.to_dict())
+                      
+                      # Export consensus
+                      agg.export_consensus('consensus_output.json')
+                      
+                      # Route signals to Discord channels
+                      router = PicksRouter()
+                      counts = router.send_batch(signals_list)
+                      print(f'Signals routed: {counts}')
                   
               except Exception as e:
-                  print(f"ML enhancement failed, falling back to basic: {e}")
-                  from aggregator import SignalAggregator
-                  
-                  async with SignalAggregator() as agg:
-                      consensus = await agg.aggregate_all_signals()
-                      agg.export_consensus('consensus_output.json')
-                      print(f'Aggregated {len(consensus)} signals (basic mode)')
+                  import traceback
+                  print(f"Error in aggregation: {e}")
+                  traceback.print_exc()
+                  # Send alert
+                  try:
+                      from picks_router import PicksRouter
+                      router = PicksRouter()
+                      router.send_system_alert(f"Aggregation error: {e}", level="critical")
+                  except:
+                      pass
           
           asyncio.run(main())
           PYEOF
+        env:
+          DISCORD_FRESHPICKS: ${{ secrets.DISCORD_FRESHPICKS }}
+          DISCORD_MASTER_PICKS: ${{ secrets.DISCORD_MASTER_PICKS }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
       
       - name: Apply signal quality filtering
         run: |
