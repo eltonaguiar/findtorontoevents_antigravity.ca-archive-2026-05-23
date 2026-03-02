@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Claude Gainer Discord Bot — Enhanced v2.0
-==========================================
+Claude Gainer Discord Bot — Enhanced v3.0 (Quant Lab Integration)
+==================================================================
 Commands:
   !refresh    — Request an on-demand scan (lock-safe, shows ETA)
   !dashboard  — Link to the live web dashboard
@@ -11,6 +11,16 @@ Commands:
   !fc-bundle  — Show top performing Bundle Babies with forward test data
   !fc-baby    — Show forward-testing baby strategies (usage: !fc-baby 2 for page 2, !fc-baby all)
   !fc-fresh   — Show active picks with live prices + Room to TP (usage: !fc-fresh 2, !fc-fresh all)
+
+  Quant Lab Commands (NEW in v3.0):
+  !edge       — Strategy edge report (expectancy, Sharpe, Kelly, verdict per strategy)
+  !regime     — Market regime analysis (vol buckets, correlation, diversification score)
+  !stress     — Stress test scenarios (crash/ban/freeze impact + ruin probability)
+  !gems       — Hidden gem discovery (low WR + high payoff = asymmetric alpha)
+  !compliance — Regulated asset screening + compliance-constrained allocation
+  !alerts     — Risk alerts (Sharpe < 0.8, DD > 25%, negative Kelly)
+  !walkforward — Walk-forward validation (edge persistence across time periods)
+  !quant-help — Full guide to all Quant Lab commands with examples
 
 Run with: python discord_bot.py
 Requires: DISCORD_BOT_TOKEN, DISCORD_ML_CHANNEL_ID env vars
@@ -156,12 +166,6 @@ def update_status(status, message="", eta_seconds=0):
             json.dump(data, f, indent=2)
     except Exception as e:
         print(f"[BOT] Status update error: {e}")
-
-
-@bot.event
-async def on_ready():
-    print(f'{bot.user} logged in | ML Channel: {ML_CHANNEL_ID}')
-    print(f'Commands: !refresh, !dashboard, !status, !update, !fc-pro, !fc-bundle, !fc-baby, !fc-fresh')
 
 
 @bot.command(name='refresh')
@@ -661,6 +665,683 @@ async def fc_fresh(ctx, page: str = "1"):
         await ctx.send(all_msgs[pg - 1])
         if total_pages > 1:
             await ctx.send(f"*Page {pg}/{total_pages} — use `!fc-fresh {pg+1 if pg < total_pages else 'all'}` for more*")
+
+
+# ─────────────────────────────────────────────────────────────────
+# Quant Lab Commands (v3.0)
+# ─────────────────────────────────────────────────────────────────
+
+QUANT_LAB_DIR = BASE_DIR.parent / "quant_lab"
+
+
+def _load_quant_module(module_name):
+    """Safely import a quant_lab module."""
+    sys.path.insert(0, str(BASE_DIR.parent))
+    sys.path.insert(0, str(QUANT_LAB_DIR))
+    import importlib
+    return importlib.import_module(f"quant_lab.{module_name}")
+
+
+@bot.command(name='edge', aliases=['kpi', 'expectancy'])
+async def quant_edge(ctx):
+    """Strategy edge report — expectancy, Sharpe, Kelly, verdict per strategy."""
+    loading = await ctx.send("📊 Computing KPIs across all strategies...")
+
+    try:
+        kpi_mod = _load_quant_module("kpi_engine")
+        results = kpi_mod.compute_all_kpis(min_trades=2)
+    except Exception as e:
+        await loading.edit(content=f"❌ Error loading KPI engine: {e}")
+        return
+
+    await loading.delete()
+
+    if not results:
+        await ctx.send("❌ No closed picks found for analysis.")
+        return
+
+    ranked = sorted(results, key=lambda x: x["expectancy_pct"], reverse=True)
+    positive = [r for r in ranked if r["expectancy_pct"] > 0]
+    negative = [r for r in ranked if r["expectancy_pct"] <= 0]
+    total_pnl = sum(r["total_pnl_dollar"] for r in ranked)
+
+    embed = discord.Embed(
+        title="📊 Strategy Edge Report — Quant Lab KPI Engine",
+        description=(
+            f"**{len(positive)} strategies with positive edge** | "
+            f"{len(negative)} negative | Total PnL: **${total_pnl:+,.2f}**\n\n"
+            f"Formula: `E = (Win% × AvgWin) − (Loss% × |AvgLoss|)`"
+        ),
+        color=0x22c55e if len(positive) > len(negative) else 0xef4444,
+    )
+
+    # Top 8 strategies
+    top_text = ""
+    for i, r in enumerate(ranked[:8], 1):
+        verdict = kpi_mod.compute_edge_verdict(r)
+        emoji = "🟢" if verdict == "EDGE" else "🟡" if verdict in ("MARGINAL", "EDGE_UNCONFIRMED") else "🔴"
+        top_text += (
+            f"{emoji} **{i}. {r['entity_id'][:25]}** — "
+            f"E={r['expectancy_pct']:+.4f} | S={r['sharpe']:.1f} | "
+            f"K={r['kelly_fraction']:+.2f} | WR={r['win_rate']*100:.0f}% | "
+            f"PF={r['profit_factor']:.1f} | [{verdict}]\n"
+        )
+
+    embed.add_field(name="🏆 Top Strategies by Expectancy", value=top_text[:1024] or "None", inline=False)
+
+    # Bottom 3
+    if negative:
+        bottom_text = ""
+        for r in ranked[-3:]:
+            verdict = kpi_mod.compute_edge_verdict(r)
+            bottom_text += (
+                f"🔴 **{r['entity_id'][:25]}** — "
+                f"E={r['expectancy_pct']:+.4f} | K={r['kelly_fraction']:+.2f} | [{verdict}]\n"
+            )
+        embed.add_field(name="⚠️ Worst Performers", value=bottom_text[:1024], inline=False)
+
+    embed.set_footer(text="Quant Lab v3.0 | Use !gems for hidden gems, !regime for correlation | Not financial advice")
+    await ctx.send(embed=embed)
+
+
+@bot.command(name='regime', aliases=['correlation', 'corr'])
+async def quant_regime(ctx):
+    """Market regime analysis — regime sensitivity, correlation, diversification."""
+    loading = await ctx.send("🔬 Analyzing regimes and correlations...")
+
+    try:
+        regime_mod = _load_quant_module("regime_analyzer")
+        regimes = regime_mod.analyze_regime_sensitivity(min_trades=3)
+        matrix, strategies = regime_mod.compute_correlation_matrix(min_trades=5)
+        conc = regime_mod.compute_concentration_risk()
+    except Exception as e:
+        await loading.edit(content=f"❌ Error: {e}")
+        return
+
+    await loading.delete()
+
+    embed = discord.Embed(
+        title="🔬 Regime & Correlation Analysis",
+        description=f"Analyzing {len(regimes)} strategies across volatility regimes",
+        color=0x8b5cf6,
+    )
+
+    # Regime sensitivity
+    if regimes:
+        regime_text = ""
+        for r in sorted(regimes, key=lambda x: x["high_vol_expectancy"], reverse=True)[:6]:
+            pref_emoji = "⚡" if r["regime_preference"] == "high_vol" else "🌊" if r["regime_preference"] == "low_vol" else "⚖️"
+            regime_text += (
+                f"{pref_emoji} **{r['strategy'][:22]}** — "
+                f"LowVol: {r['low_vol_expectancy']:+.4f} | "
+                f"HiVol: {r['high_vol_expectancy']:+.4f} | "
+                f"Pref: {r['regime_preference']}\n"
+            )
+        embed.add_field(name="📈 Regime Sensitivity (Top 6)", value=regime_text[:1024] or "Insufficient data", inline=False)
+
+    # Diversification score
+    if strategies and len(strategies) >= 2:
+        div_score = regime_mod.compute_diversification_score(matrix, strategies)
+        corr_pairs = regime_mod.find_correlated_pairs(matrix, strategies, threshold=0.5)
+        hedges = regime_mod.find_hedge_pairs(matrix, strategies, threshold=-0.3)
+
+        div_emoji = "🟢" if div_score > 0.8 else "🟡" if div_score > 0.5 else "🔴"
+        div_label = "Well diversified" if div_score > 0.8 else "Moderate" if div_score > 0.5 else "Poor — high correlation risk"
+
+        embed.add_field(
+            name="🎯 Portfolio Diversification",
+            value=f"{div_emoji} Score: **{div_score:.4f}** — {div_label}\n"
+                  f"Strategies analyzed: {len(strategies)} | "
+                  f"Redundant pairs: {len(corr_pairs)} | "
+                  f"Natural hedges: {len(hedges)}",
+            inline=False,
+        )
+
+        if corr_pairs:
+            pairs_text = ""
+            for p in corr_pairs[:3]:
+                pairs_text += f"⚠️ {p['strategy_1'][:18]} × {p['strategy_2'][:18]} r={p['correlation']:+.2f}\n"
+            embed.add_field(name="🔗 Highly Correlated (Redundant)", value=pairs_text, inline=True)
+
+        if hedges:
+            hedge_text = ""
+            for h in hedges[:3]:
+                hedge_text += f"🛡️ {h['strategy_1'][:18]} × {h['strategy_2'][:18]} r={h['correlation']:+.2f}\n"
+            embed.add_field(name="🛡️ Natural Hedges", value=hedge_text, inline=True)
+
+    # Concentration risk
+    if conc:
+        high_conc = [(s, d) for s, d in conc.items() if d["concentration_risk"] == "HIGH"]
+        if high_conc:
+            conc_text = ""
+            for sym, data in high_conc[:5]:
+                conc_text += f"🔴 **{sym}** — {data['strategies_using']} strategies, {data['total_trades']} trades\n"
+            embed.add_field(name="⚠️ Symbol Concentration Risk", value=conc_text[:1024], inline=False)
+
+    embed.set_footer(text="Quant Lab v3.0 | Mercury/Inception Labs Framework")
+    await ctx.send(embed=embed)
+
+
+@bot.command(name='stress', aliases=['scenarios', 'stresstest'])
+async def quant_stress(ctx, budget: str = "1000"):
+    """Stress test — scenario analysis + ruin probability. Usage: !stress 500"""
+    try:
+        budget_val = float(budget)
+    except ValueError:
+        budget_val = 1000
+
+    loading = await ctx.send(f"🔥 Running stress tests on ${budget_val:,.0f} portfolio...")
+
+    try:
+        stress_mod = _load_quant_module("stress_tester")
+        scenarios = stress_mod.run_scenario_analysis(budget_val)
+        ruin = stress_mod.monte_carlo_ruin_probability(budget_val, n_simulations=3000)
+    except Exception as e:
+        await loading.edit(content=f"❌ Error: {e}")
+        return
+
+    await loading.delete()
+
+    embed = discord.Embed(
+        title=f"🔥 Stress Test — ${budget_val:,.0f} Portfolio",
+        description="Scenario-based impact analysis + Monte Carlo ruin probability",
+        color=0xef4444,
+    )
+
+    if isinstance(scenarios, dict) and "error" not in scenarios:
+        scenario_text = ""
+        for sid, s in scenarios.items():
+            emoji = "🔴" if s["total_portfolio_impact_pct"] < -30 else "🟡" if s["total_portfolio_impact_pct"] < -10 else "🟢"
+            scenario_text += (
+                f"{emoji} **{s['scenario']}** — "
+                f"{s['total_portfolio_impact_pct']:+.1f}% "
+                f"(${s['total_portfolio_impact_usd']:+,.0f}) | "
+                f"Prob: {s['probability']:.0%}\n"
+            )
+        embed.add_field(name="📉 Scenario Impacts", value=scenario_text[:1024], inline=False)
+
+    if isinstance(ruin, dict) and "error" not in ruin:
+        ruin_emoji = "🟢" if ruin["verdict"] == "SAFE" else "🟡" if ruin["verdict"] == "CAUTION" else "🔴"
+        embed.add_field(
+            name="🎰 Monte Carlo Ruin Probability",
+            value=(
+                f"{ruin_emoji} Ruin prob: **{ruin['ruin_probability_pct']:.1f}%** [{ruin['verdict']}]\n"
+                f"Median equity after 100 trades: **${ruin['median_final_equity']:,.2f}**\n"
+                f"5th percentile: ${ruin['p5_equity']:,.2f} | 95th: ${ruin['p95_equity']:,.2f}\n"
+                f"Avg max drawdown: {ruin['avg_max_drawdown']:.1%}"
+            ),
+            inline=False,
+        )
+
+    embed.set_footer(text="Quant Lab v3.0 | 3000 Monte Carlo simulations | Not financial advice")
+    await ctx.send(embed=embed)
+
+
+@bot.command(name='ruin', aliases=['montecarlo', 'mc'])
+async def quant_ruin(ctx):
+    """Monte Carlo ruin probability across all budget tiers."""
+    loading = await ctx.send("🎰 Running Monte Carlo across all budget tiers...")
+
+    try:
+        stress_mod = _load_quant_module("stress_tester")
+    except Exception as e:
+        await loading.edit(content=f"❌ Error: {e}")
+        return
+
+    embed = discord.Embed(
+        title="🎰 Monte Carlo Ruin Probability — All Budget Tiers",
+        description="5000 simulations × 100 trades per tier. Ruin = losing 50%+ of capital.",
+        color=0x6366f1,
+    )
+
+    ruin_text = ""
+    for budget in [200, 500, 1000, 2000, 5000]:
+        ruin = stress_mod.monte_carlo_ruin_probability(budget, n_simulations=3000)
+        if "error" in ruin:
+            continue
+        emoji = "🟢" if ruin["verdict"] == "SAFE" else "🟡" if ruin["verdict"] == "CAUTION" else "🔴"
+        ruin_text += (
+            f"{emoji} **${budget:,}** — Ruin: {ruin['ruin_probability_pct']:.1f}% | "
+            f"Median: ${ruin['median_final_equity']:,.0f} | "
+            f"P5: ${ruin['p5_equity']:,.0f} | P95: ${ruin['p95_equity']:,.0f} | "
+            f"[{ruin['verdict']}]\n"
+        )
+
+    embed.add_field(name="Budget Tier Analysis", value=ruin_text[:1024] or "No data", inline=False)
+
+    await loading.delete()
+    embed.set_footer(text="Quant Lab v3.0 | Use !stress 500 for scenario detail")
+    await ctx.send(embed=embed)
+
+
+@bot.command(name='gems', aliases=['hidden', 'hiddengems', 'asymmetric'])
+async def quant_gems(ctx):
+    """Hidden gem discovery — low WR + high payoff = asymmetric alpha."""
+    loading = await ctx.send("💎 Scanning for hidden gems...")
+
+    try:
+        scoring_mod = _load_quant_module("scoring_engine")
+        kpi_mod = _load_quant_module("kpi_engine")
+        kpis = kpi_mod.compute_all_kpis(min_trades=2)
+        gems = scoring_mod.detect_hidden_gems(kpis)
+        tails = scoring_mod.find_tail_catchers(kpis)
+    except Exception as e:
+        await loading.edit(content=f"❌ Error: {e}")
+        return
+
+    await loading.delete()
+
+    embed = discord.Embed(
+        title="💎 Hidden Gem & Tail Catcher Discovery",
+        description=(
+            "Strategies that look bad by win rate but are actually profitable.\n"
+            "**Criteria:** Low WR (<50%) + positive expectancy + payoff ratio >2x"
+        ),
+        color=0xeab308,
+    )
+
+    if gems:
+        gem_text = ""
+        for g in gems[:6]:
+            gem_text += (
+                f"💎 **{g['strategy'][:25]}** (Score: {g['score']:.4f})\n"
+                f"   WR: {g['win_rate']:.0%} | E: {g['expectancy']:+.4f} | "
+                f"Payoff: {g['payoff_ratio']:.1f}x | Kelly: {g['kelly']:+.3f}\n"
+            )
+            for reason in g["reasons"][:2]:
+                gem_text += f"   → {reason}\n"
+        embed.add_field(name=f"💎 Hidden Gems ({len(gems)} found)", value=gem_text[:1024], inline=False)
+    else:
+        embed.add_field(name="💎 Hidden Gems", value="No hidden gems found at current thresholds.", inline=False)
+
+    if tails:
+        tail_text = ""
+        for t in tails[:5]:
+            tail_text += (
+                f"🎯 **{t['strategy'][:25]}** — {t['big_wins']} big wins / {t['total_trades']} trades | "
+                f"Best: {t['biggest_win_pct']:+.1%} | {', '.join(t['symbols_caught'][:3])}\n"
+            )
+        embed.add_field(name="🎯 Tail Event Catchers (>10% moves)", value=tail_text[:1024], inline=False)
+
+    embed.set_footer(text="Quant Lab v3.0 | Asymmetric alpha detection | Not financial advice")
+    await ctx.send(embed=embed)
+
+
+@bot.command(name='compliance', aliases=['regulated', 'assets', 'screen'])
+async def quant_compliance(ctx, budget: str = "1000"):
+    """Regulated asset screening + compliance-constrained allocation."""
+    try:
+        budget_val = float(budget)
+    except ValueError:
+        budget_val = 1000
+
+    loading = await ctx.send(f"🛡️ Screening assets for ${budget_val:,.0f} compliance allocation...")
+
+    try:
+        reg_mod = _load_quant_module("regulated_assets")
+        screened = reg_mod.screen_traded_assets()
+        alloc = reg_mod.constrained_allocation(budget_val)
+    except Exception as e:
+        await loading.edit(content=f"❌ Error: {e}")
+        return
+
+    await loading.delete()
+
+    embed = discord.Embed(
+        title=f"🛡️ Regulated Asset Screening — ${budget_val:,.0f}",
+        description="Compliance taxonomy + manipulation risk + constrained allocation",
+        color=0x3b82f6,
+    )
+
+    if screened:
+        screen_text = ""
+        for a in screened[:8]:
+            status_emoji = "✅" if a["regulated_status"] == "approved" else "⚠️" if a["regulated_status"] == "review_needed" else "🚫"
+            risk_emoji = "🟢" if a["manipulation_risk"] == "low" else "🟡" if a["manipulation_risk"] == "medium" else "🔴"
+            screen_text += (
+                f"{status_emoji} **{a['symbol']}** [{a['category'][:15]}] — "
+                f"Risk: {risk_emoji}{a['manipulation_risk']} | "
+                f"{a['trades']} trades | PnL: {a['total_pnl']:+.4f}\n"
+            )
+        embed.add_field(name="📋 Asset Screening", value=screen_text[:1024], inline=False)
+
+    if isinstance(alloc, dict) and "error" not in alloc:
+        alloc_text = (
+            f"Budget: ${alloc['budget']:,.0f} | "
+            f"Allocated: ${alloc['total_allocated_usd']:,.2f} | "
+            f"Cash reserve: ${alloc['unallocated_usd']:,.2f}\n\n"
+        )
+        for a in alloc.get("allocations", [])[:6]:
+            cap_note = f" ⚠️{a['cap_reason']}" if a["cap_reason"] != "none" else ""
+            alloc_text += (
+                f"  **{a['strategy'][:22]}** ({a['primary_symbol']}) — "
+                f"${a['capped_allocation_usd']:,.2f} ({a['allocation_pct']:.1f}%){cap_note}\n"
+            )
+        embed.add_field(name="💰 Constrained Allocation", value=alloc_text[:1024], inline=False)
+
+    embed.set_footer(text="Quant Lab v3.0 | Max 5% per asset, meme coins capped 2%")
+    await ctx.send(embed=embed)
+
+
+@bot.command(name='alerts', aliases=['riskalerts', 'risk'])
+async def quant_alerts(ctx):
+    """Risk alerts — strategies breaching Sharpe, DD, Kelly thresholds."""
+    loading = await ctx.send("🚨 Checking risk alerts...")
+
+    try:
+        stress_mod = _load_quant_module("stress_tester")
+        alerts = stress_mod.check_risk_alerts()
+    except Exception as e:
+        await loading.edit(content=f"❌ Error: {e}")
+        return
+
+    await loading.delete()
+
+    critical = [a for a in alerts if any(al["level"] == "CRITICAL" for al in a["alerts"])]
+    warnings = [a for a in alerts if a not in critical]
+
+    embed = discord.Embed(
+        title="🚨 Risk Alert Dashboard",
+        description=f"**{len(critical)} critical** | {len(warnings)} warnings | "
+                    f"Thresholds: Sharpe < 0.8, DD > 25%, Kelly ≤ 0",
+        color=0xef4444 if critical else 0xf59e0b if warnings else 0x22c55e,
+    )
+
+    if critical:
+        crit_text = ""
+        for a in critical[:5]:
+            crit_text += f"🚨 **{a['strategy'][:25]}** [{a['verdict']}]\n"
+            for al in a["alerts"]:
+                if al["level"] == "CRITICAL":
+                    crit_text += f"   → {al['message'][:80]}\n"
+        embed.add_field(name="🚨 CRITICAL Alerts", value=crit_text[:1024], inline=False)
+
+    if warnings:
+        warn_text = ""
+        for a in warnings[:5]:
+            warn_text += f"⚠️ **{a['strategy'][:25]}** [{a['verdict']}]\n"
+            for al in a["alerts"][:1]:
+                warn_text += f"   → {al['message'][:80]}\n"
+        embed.add_field(name="⚠️ Warnings", value=warn_text[:1024], inline=False)
+
+    if not alerts:
+        embed.add_field(name="✅ All Clear", value="No risk alerts triggered. All strategies within thresholds.", inline=False)
+
+    embed.set_footer(text="Quant Lab v3.0 | Automated risk monitoring")
+    await ctx.send(embed=embed)
+
+
+@bot.command(name='walkforward', aliases=['wf', 'persistence'])
+async def quant_walkforward(ctx):
+    """Walk-forward validation — does the edge persist across time periods?"""
+    loading = await ctx.send("🔄 Running walk-forward validation (3-fold)...")
+
+    try:
+        stress_mod = _load_quant_module("stress_tester")
+        wf = stress_mod.walk_forward_analysis(n_folds=3)
+    except Exception as e:
+        await loading.edit(content=f"❌ Error: {e}")
+        return
+
+    await loading.delete()
+
+    embed = discord.Embed(
+        title="🔄 Walk-Forward Validation (3-Fold)",
+        description="Splits trades chronologically to verify edge persistence over time",
+        color=0x6366f1,
+    )
+
+    if isinstance(wf, dict):
+        cp = wf.get("consistently_profitable", [])
+        ic = wf.get("inconsistent", [])
+
+        if cp:
+            cp_text = ""
+            for s in cp[:8]:
+                c = wf["consistency"].get(s, {})
+                cp_text += f"✅ **{s[:25]}** — avg E={c.get('avg_expectancy', 0):+.4f} ({c.get('folds_positive', 0)}/{c.get('folds_present', 0)} folds)\n"
+            embed.add_field(name=f"✅ Consistently Profitable ({len(cp)})", value=cp_text[:1024], inline=False)
+
+        if ic:
+            ic_text = ""
+            for s in ic[:5]:
+                c = wf["consistency"].get(s, {})
+                ic_text += f"🟡 **{s[:25]}** — {c.get('folds_positive', 0)}/{c.get('folds_present', 0)} folds positive\n"
+            embed.add_field(name=f"🟡 Inconsistent ({len(ic)})", value=ic_text[:1024], inline=False)
+
+        # Fold details
+        for fold in wf.get("folds", []):
+            fold_strats = fold.get("strategies", {})
+            positive = sum(1 for s in fold_strats.values() if s.get("expectancy", 0) > 0)
+            embed.add_field(
+                name=f"Fold {fold['fold']}: {fold['period']}",
+                value=f"{fold['n_trades']} trades | {positive}/{len(fold_strats)} strategies positive",
+                inline=True,
+            )
+    else:
+        embed.add_field(name="Result", value="Insufficient data for walk-forward analysis", inline=False)
+
+    embed.set_footer(text="Quant Lab v3.0 | Consistently profitable = edge across all time folds")
+    await ctx.send(embed=embed)
+
+
+@bot.command(name='quant-help', aliases=['quanthelp', 'qh', 'quant'])
+async def quant_help(ctx):
+    """Complete guide to all Quant Lab commands."""
+    embed = discord.Embed(
+        title="📚 Quant Lab v3.0 — Command Reference",
+        description=(
+            "**Mercury / Inception Labs institutional research framework**\n"
+            "6 AI-persona modules adapted for our trading infrastructure.\n"
+            "All commands read live data from closed_picks.json + strategy_performance.json."
+        ),
+        color=0x8b5cf6,
+    )
+
+    embed.add_field(
+        name="📊 `!edge` (aliases: `!kpi`, `!expectancy`)",
+        value=(
+            "**Strategy edge report** — Shows expectancy, Sharpe, Sortino, Kelly, "
+            "profit factor, and verdict (EDGE/MARGINAL/TRAP/DEAD) per strategy.\n"
+            "*Answers: \"Is there real edge?\"*"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="🔬 `!regime` (aliases: `!correlation`, `!corr`)",
+        value=(
+            "**Regime & correlation analysis** — Regime sensitivity (high-vol vs low-vol), "
+            "Pearson correlation matrix, diversification score, natural hedge detection, "
+            "symbol concentration risk.\n"
+            "*Answers: \"Are strategies diversified or redundant?\"*"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="🔥 `!stress [budget]` (aliases: `!scenarios`, `!stresstest`)",
+        value=(
+            "**Stress test** — 6 scenarios (crypto crash, regulatory ban, liquidity freeze, "
+            "flash crash, bull run, stablecoin de-peg) + Monte Carlo ruin probability.\n"
+            "Usage: `!stress 500` or `!stress 5000`\n"
+            "*Answers: \"What happens in a crash?\"*"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="🎰 `!ruin` (aliases: `!montecarlo`, `!mc`)",
+        value=(
+            "**Monte Carlo ruin probability** across all budget tiers ($200-$5000).\n"
+            "3000 simulations × 100 trades. Shows median equity, percentile bands.\n"
+            "*Answers: \"What's the chance of blowing up?\"*"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="💎 `!gems` (aliases: `!hidden`, `!hiddengems`, `!asymmetric`)",
+        value=(
+            "**Hidden gem discovery** — Finds strategies with low WR (<50%) but high payoff "
+            "ratio (>2x) and positive expectancy. Also finds tail event catchers (>10% moves).\n"
+            "*Answers: \"Are there asymmetric alpha opportunities?\"*"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="🛡️ `!compliance [budget]` (aliases: `!regulated`, `!assets`, `!screen`)",
+        value=(
+            "**Regulated asset screening** — Compliance taxonomy, manipulation risk scoring, "
+            "constrained allocation (max 5% per asset, meme coins capped 2%).\n"
+            "Usage: `!compliance 2000`\n"
+            "*Answers: \"Which assets are safe for real capital?\"*"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="🚨 `!alerts` (aliases: `!riskalerts`, `!risk`)",
+        value=(
+            "**Risk alerts** — Strategies breaching thresholds: Sharpe < 0.8, "
+            "max DD > 25%, Kelly ≤ 0, negative expectancy.\n"
+            "*Answers: \"Should I stop trading anything?\"*"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="🔄 `!walkforward` (aliases: `!wf`, `!persistence`)",
+        value=(
+            "**Walk-forward validation** — 3-fold chronological split. Shows which strategies "
+            "are profitable in ALL time folds (real edge) vs only some (possible overfitting).\n"
+            "*Answers: \"Is the edge real or just lucky timing?\"*"
+        ),
+        inline=False,
+    )
+
+    embed.set_footer(text="Quant Lab v3.0 | Also: !fc-pro !fc-bundle !fc-baby !fc-fresh !refresh !status !dashboard")
+    await ctx.send(embed=embed)
+
+
+# ─────────────────────────────────────────────────────────────────
+# Hourly Auto-Announce — New Quant Lab Commands
+# ─────────────────────────────────────────────────────────────────
+
+QUANT_ANNOUNCEMENTS = [
+    {
+        "title": "📊 NEW: `!edge` — Strategy Edge Report",
+        "desc": (
+            "See which strategies have **real statistical edge** vs which are traps.\n\n"
+            "Shows expectancy, Sharpe, Kelly fraction, and verdict (EDGE/MARGINAL/TRAP/DEAD) for every strategy.\n\n"
+            "**Try it now:** `!edge`\n"
+            "**Full guide:** `!quant-help`"
+        ),
+        "color": 0x22c55e,
+    },
+    {
+        "title": "🔬 NEW: `!regime` — Regime & Correlation Analysis",
+        "desc": (
+            "Are your strategies **diversified** or are they all doing the same thing?\n\n"
+            "Computes Pearson correlation matrix, diversification score, and finds natural hedges.\n\n"
+            "**Try it now:** `!regime`\n"
+            "**Full guide:** `!quant-help`"
+        ),
+        "color": 0x8b5cf6,
+    },
+    {
+        "title": "🔥 NEW: `!stress` — Stress Test Your Portfolio",
+        "desc": (
+            "What happens to your portfolio in a **70% crypto crash** or **liquidity freeze**?\n\n"
+            "6 real-world scenarios + Monte Carlo ruin probability estimation.\n\n"
+            "**Try it now:** `!stress 1000`\n"
+            "**Full guide:** `!quant-help`"
+        ),
+        "color": 0xef4444,
+    },
+    {
+        "title": "💎 NEW: `!gems` — Hidden Gem Discovery",
+        "desc": (
+            "Some strategies **look bad** (low win rate) but are actually **secretly profitable** thanks to massive payoff ratios.\n\n"
+            "Finds asymmetric alpha + tail event catchers (strategies that catch 10%+ moves).\n\n"
+            "**Try it now:** `!gems`\n"
+            "**Full guide:** `!quant-help`"
+        ),
+        "color": 0xeab308,
+    },
+    {
+        "title": "🛡️ NEW: `!compliance` — Regulated Asset Screening",
+        "desc": (
+            "Which assets are **safe for real capital**? Screens for manipulation risk, regulatory status, and liquidity.\n\n"
+            "Compliance-constrained allocation caps meme coins at 2% and unknown assets at 1%.\n\n"
+            "**Try it now:** `!compliance 1000`\n"
+            "**Full guide:** `!quant-help`"
+        ),
+        "color": 0x3b82f6,
+    },
+    {
+        "title": "🚨 NEW: `!alerts` — Automated Risk Alerts",
+        "desc": (
+            "Instantly see which strategies are **breaching risk thresholds**.\n\n"
+            "Checks: Sharpe < 0.8, max drawdown > 25%, Kelly ≤ 0, negative expectancy.\n\n"
+            "**Try it now:** `!alerts`\n"
+            "**Full guide:** `!quant-help`"
+        ),
+        "color": 0xf59e0b,
+    },
+    {
+        "title": "🎰 NEW: `!ruin` — Monte Carlo Ruin Probability",
+        "desc": (
+            "What's the **chance of blowing up** at each budget level?\n\n"
+            "3000 Monte Carlo simulations across $200-$5000 tiers. Shows median equity, 5th/95th percentile bands.\n\n"
+            "**Try it now:** `!ruin`\n"
+            "**Full guide:** `!quant-help`"
+        ),
+        "color": 0x6366f1,
+    },
+    {
+        "title": "🔄 NEW: `!walkforward` — Is The Edge Real?",
+        "desc": (
+            "Splits your trades **chronologically** into 3 folds. If a strategy is profitable in ALL folds → real edge. Only some → possible overfitting.\n\n"
+            "**Try it now:** `!walkforward`\n"
+            "**Full guide:** `!quant-help`"
+        ),
+        "color": 0x06b6d4,
+    },
+]
+
+_announce_index = 0
+
+
+async def hourly_quant_announce():
+    """Send one quant lab command announcement per hour, rotating through all 8."""
+    global _announce_index
+    await bot.wait_until_ready()
+
+    # Wait 5 minutes after startup before first announcement
+    await asyncio.sleep(300)
+
+    while not bot.is_closed():
+        if ML_CHANNEL_ID:
+            channel = bot.get_channel(ML_CHANNEL_ID)
+            if channel:
+                ann = QUANT_ANNOUNCEMENTS[_announce_index % len(QUANT_ANNOUNCEMENTS)]
+                embed = discord.Embed(
+                    title=ann["title"],
+                    description=ann["desc"],
+                    color=ann["color"],
+                )
+                embed.set_footer(text="🆕 Quant Lab v3.0 — Mercury/Inception Labs Framework | Rotates hourly")
+                try:
+                    await channel.send(embed=embed)
+                except Exception as e:
+                    print(f"[BOT] Announce error: {e}")
+
+                _announce_index += 1
+
+        await asyncio.sleep(3600)  # Wait 1 hour
+
+
+@bot.event
+async def on_ready():
+    print(f'{bot.user} logged in | ML Channel: {ML_CHANNEL_ID}')
+    print(f'Commands: !refresh, !dashboard, !status, !update, !fc-pro, !fc-bundle, !fc-baby, !fc-fresh')
+    print(f'Quant Lab: !edge, !regime, !stress, !ruin, !gems, !compliance, !alerts, !walkforward, !quant-help')
+    bot.loop.create_task(hourly_quant_announce())
 
 
 if __name__ == "__main__":

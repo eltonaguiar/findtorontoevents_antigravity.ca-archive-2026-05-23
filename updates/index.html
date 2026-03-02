@@ -615,6 +615,88 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 2, 2026 — Discord Bot v3.0: Quant Lab Integration + Hourly Command Showcase -->
+        <div class="update-entry" style="--dot-color: #5865F2;"
+          data-tags="discord,bot,quant-lab,commands,integration,automation" data-category="trading" data-types="feature,integration">
+          <div class="update-date">Mar 2, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Discord Bot v3.0 &mdash; Full Quant Lab Integration + Hourly Command Showcase
+          </div>
+          <div class="update-body">
+            <h4>8 New Quant Lab Commands in Discord</h4>
+            <p>All 6 Mercury Quant Lab modules now accessible directly from Discord. The bot auto-reads <code>closed_picks.json</code> and <code>strategy_performance.json</code> in real-time.</p>
+
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">Command</th>
+                <th>Aliases</th>
+                <th>What It Does</th>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><code>!edge</code></td><td><code>!kpi</code> <code>!expectancy</code></td><td>Strategy edge report: expectancy, Sharpe, Kelly, verdict</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><code>!regime</code></td><td><code>!correlation</code> <code>!corr</code></td><td>Regime sensitivity, correlation matrix, diversification score</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><code>!stress [budget]</code></td><td><code>!scenarios</code></td><td>6 stress scenarios + Monte Carlo ruin probability</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><code>!ruin</code></td><td><code>!montecarlo</code> <code>!mc</code></td><td>Ruin probability across all budget tiers ($200&ndash;$5000)</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><code>!gems</code></td><td><code>!hidden</code> <code>!asymmetric</code></td><td>Hidden gem + tail event catcher discovery</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><code>!compliance [budget]</code></td><td><code>!regulated</code> <code>!screen</code></td><td>Regulated asset screening + constrained allocation</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><code>!alerts</code></td><td><code>!riskalerts</code> <code>!risk</code></td><td>Risk alerts: Sharpe &lt; 0.8, DD &gt; 25%, Kelly &le; 0</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;"><code>!walkforward</code></td><td><code>!wf</code> <code>!persistence</code></td><td>Walk-forward validation (3-fold edge persistence)</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;"><code>!quant-help</code></td><td><code>!qh</code> <code>!quant</code></td><td>Full guide to all Quant Lab commands</td>
+              </tr>
+            </table>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>Hourly Auto-Announce System</h4>
+            <p>The bot now <b>automatically showcases one new command per hour</b> in the ML channel, rotating through all 8 quant commands. Each announcement includes:</p>
+            <ul style="font-size: 0.85em; margin: 4px 0 8px 16px;">
+              <li>What the command does and why it matters</li>
+              <li>A ready-to-use example (<code>!stress 1000</code>, <code>!gems</code>, etc.)</li>
+              <li>Link to <code>!quant-help</code> for the full reference</li>
+            </ul>
+            <p>Starts 5 minutes after bot startup, then fires every 60 minutes. Cycles through all 8 commands before repeating.</p>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>Total Bot Command Count: 17</h4>
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">Category</th>
+                <th>Commands</th>
+                <th>Count</th>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">ML Scanner</td><td><code>!refresh</code> <code>!dashboard</code> <code>!status</code> <code>!update</code></td><td>4</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Trading Picks</td><td><code>!fc-pro</code> <code>!fc-bundle</code> <code>!fc-baby</code> <code>!fc-fresh</code></td><td>4</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">Quant Lab (NEW)</td><td><code>!edge</code> <code>!regime</code> <code>!stress</code> <code>!ruin</code> <code>!gems</code> <code>!compliance</code> <code>!alerts</code> <code>!walkforward</code> <code>!quant-help</code></td><td>9</td>
+              </tr>
+            </table>
+
+            <p style="margin-top:12px; color: #5865F2;"><b>Architecture:</b> Bot runs persistently on GitHub Actions (self-restarting every 6h). Quant commands dynamically import from <code>quant_lab/</code> modules &mdash; no restart needed when data updates.</p>
+          </div>
+        </div>
+
     <!-- Mar 2, 2026 — CODEX CHATGPT: Baby Bundle What-If Engine + Latest Picks Assessment -->
         <div class="update-entry" style="--dot-color: #22c55e;"
           data-tags="codex-chatgpt,what-if,health-check,baby-bundles,capital-allocation,optimization" data-category="trading" data-types="feature,analysis">
