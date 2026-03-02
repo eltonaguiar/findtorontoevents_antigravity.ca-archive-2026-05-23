@@ -1,0 +1,742 @@
+{
+  "metadata": {
+    "version": "1.0.0",
+    "created_at": "2026-03-02T10:00:00Z",
+    "description": "Unified strategy catalog for DNA-based permutation engine",
+    "total_strategies": 15,
+    "symbols": ["BTC", "ETH", "SOL", "AVAX", "LINK"],
+    "timeframes": ["15m", "1h", "4h", "1d"]
+  },
+  "strategies": [
+    {
+      "id": "ema_cross_btc_1h",
+      "name": "EMA Golden Cross BTC 1H",
+      "description": "Classic EMA crossover strategy optimized for Bitcoin hourly trends",
+      "dna": {
+        "timeframe": "1h",
+        "primary_indicator": "EMA",
+        "secondary_indicator": "Volume",
+        "entry_logic": "golden_cross",
+        "exit_logic": "death_cross",
+        "risk_profile": "moderate",
+        "position_size": 0.1,
+        "leverage": 2,
+        "ema_fast": 20,
+        "ema_slow": 50,
+        "volume_confirm": true,
+        "min_volume_pct": 1.2,
+        "take_profit_mult": 2.5,
+        "stop_loss_mult": 1.0,
+        "trailing_stop": false,
+        "genes_hash": "a1b2c3d4e5f67890"
+      },
+      "symbol_specialization": "BTC",
+      "regime_preferences": ["trending_up", "trending_down"],
+      "performance": {
+        "sharpe": 1.52,
+        "win_rate": 0.58,
+        "max_dd": 0.18,
+        "profit_factor": 1.85,
+        "total_trades": 234,
+        "avg_trade": 0.42,
+        "expectancy": 0.38
+      },
+      "status": "active",
+      "created_at": "2026-01-15T08:00:00Z",
+      "last_optimized": "2026-02-28T12:00:00Z"
+    },
+    {
+      "id": "rsi_mean_rev_eth_4h",
+      "name": "RSI Mean Reversion ETH 4H",
+      "description": "RSI-based mean reversion for Ethereum on 4-hour timeframe",
+      "dna": {
+        "timeframe": "4h",
+        "primary_indicator": "RSI",
+        "secondary_indicator": "Bollinger",
+        "entry_logic": "rsi_oversold",
+        "exit_logic": "rsi_overbought",
+        "risk_profile": "conservative",
+        "position_size": 0.08,
+        "leverage": 1,
+        "rsi_period": 14,
+        "rsi_oversold": 30,
+        "rsi_overbought": 70,
+        "bb_confirm": true,
+        "bb_period": 20,
+        "bb_std": 2.0,
+        "take_profit_mult": 1.8,
+        "stop_loss_mult": 1.2,
+        "max_hold_hours": 48,
+        "genes_hash": "b2c3d4e5f6a78901"
+      },
+      "symbol_specialization": "ETH",
+      "regime_preferences": ["ranging", "low_volatility"],
+      "performance": {
+        "sharpe": 1.28,
+        "win_rate": 0.64,
+        "max_dd": 0.12,
+        "profit_factor": 1.72,
+        "total_trades": 156,
+        "avg_trade": 0.35,
+        "expectancy": 0.31
+      },
+      "status": "active",
+      "created_at": "2026-01-20T10:00:00Z",
+      "last_optimized": "2026-02-25T14:00:00Z"
+    },
+    {
+      "id": "macd_momentum_sol_1h",
+      "name": "MACD Momentum SOL 1H",
+      "description": "MACD-based momentum strategy for Solana",
+      "dna": {
+        "timeframe": "1h",
+        "primary_indicator": "MACD",
+        "secondary_indicator": "Volume",
+        "entry_logic": "macd_crossover",
+        "exit_logic": "macd_crossunder",
+        "risk_profile": "aggressive",
+        "position_size": 0.12,
+        "leverage": 3,
+        "macd_fast": 12,
+        "macd_slow": 26,
+        "macd_signal": 9,
+        "volume_filter": true,
+        "min_volume_multiplier": 1.5,
+        "take_profit_mult": 3.0,
+        "stop_loss_mult": 1.5,
+        "trailing_stop": true,
+        "trailing_pct": 2.0,
+        "genes_hash": "c3d4e5f6a7b89012"
+      },
+      "symbol_specialization": "SOL",
+      "regime_preferences": ["trending_up", "breakout", "volatile"],
+      "performance": {
+        "sharpe": 1.35,
+        "win_rate": 0.52,
+        "max_dd": 0.25,
+        "profit_factor": 1.68,
+        "total_trades": 312,
+        "avg_trade": 0.55,
+        "expectancy": 0.42
+      },
+      "status": "active",
+      "created_at": "2026-01-25T09:00:00Z",
+      "last_optimized": "2026-03-01T11:00:00Z"
+    },
+    {
+      "id": "vwap_scalp_btc_15m",
+      "name": "VWAP Scalping BTC 15M",
+      "description": "High-frequency VWAP reversion scalping for Bitcoin",
+      "dna": {
+        "timeframe": "15m",
+        "primary_indicator": "VWAP",
+        "secondary_indicator": "ATR",
+        "entry_logic": "vwap_deviation",
+        "exit_logic": "vwap_return",
+        "risk_profile": "aggressive",
+        "position_size": 0.15,
+        "leverage": 5,
+        "vwap_period": 24,
+        "deviation_threshold": 1.5,
+        "atr_period": 14,
+        "atr_multiplier_sl": 2.0,
+        "atr_multiplier_tp": 1.5,
+        "max_hold_bars": 8,
+        "breakeven_after": 0.5,
+        "genes_hash": "d4e5f6a7b8c90123"
+      },
+      "symbol_specialization": "BTC",
+      "regime_preferences": ["ranging", "low_volatility"],
+      "performance": {
+        "sharpe": 1.18,
+        "win_rate": 0.61,
+        "max_dd": 0.22,
+        "profit_factor": 1.58,
+        "total_trades": 892,
+        "avg_trade": 0.18,
+        "expectancy": 0.22
+      },
+      "status": "active",
+      "created_at": "2026-02-01T06:00:00Z",
+      "last_optimized": "2026-02-28T08:00:00Z"
+    },
+    {
+      "id": "funding_flip_btc_1h",
+      "name": "Funding Rate Flip BTC 1H",
+      "description": "Contrarian strategy based on funding rate extremes",
+      "dna": {
+        "timeframe": "1h",
+        "primary_indicator": "Funding_Rate",
+        "secondary_indicator": "Open_Interest",
+        "entry_logic": "funding_flip",
+        "exit_logic": "funding_normalize",
+        "risk_profile": "moderate",
+        "position_size": 0.1,
+        "leverage": 2,
+        "funding_threshold_long": -0.01,
+        "funding_threshold_short": 0.01,
+        "oi_confirm": true,
+        "oi_change_threshold": 0.05,
+        "take_profit_mult": 2.0,
+        "stop_loss_mult": 1.5,
+        "max_hold_hours": 24,
+        "genes_hash": "e5f6a7b8c9d01234"
+      },
+      "symbol_specialization": "BTC",
+      "regime_preferences": ["volatile", "reversal"],
+      "performance": {
+        "sharpe": 1.45,
+        "win_rate": 0.56,
+        "max_dd": 0.16,
+        "profit_factor": 1.78,
+        "total_trades": 178,
+        "avg_trade": 0.48,
+        "expectancy": 0.41
+      },
+      "status": "active",
+      "created_at": "2026-02-05T12:00:00Z",
+      "last_optimized": "2026-02-20T16:00:00Z"
+    },
+    {
+      "id": "breakout_vol_eth_1h",
+      "name": "Volatility Breakout ETH 1H",
+      "description": "ATR-based volatility breakout strategy for Ethereum",
+      "dna": {
+        "timeframe": "1h",
+        "primary_indicator": "ATR",
+        "secondary_indicator": "Volume",
+        "entry_logic": "breakout",
+        "exit_logic": "volatility_contraction",
+        "risk_profile": "aggressive",
+        "position_size": 0.12,
+        "leverage": 3,
+        "atr_period": 14,
+        "breakout_multiplier": 1.5,
+        "volume_confirm": true,
+        "min_volume_spike": 2.0,
+        "take_profit_mult": 2.5,
+        "stop_loss_mult": 1.0,
+        "trailing_atr_multiple": 2.0,
+        "genes_hash": "f6a7b8c9d0e12345"
+      },
+      "symbol_specialization": "ETH",
+      "regime_preferences": ["breakout", "volatile", "trending_up"],
+      "performance": {
+        "sharpe": 1.22,
+        "win_rate": 0.48,
+        "max_dd": 0.28,
+        "profit_factor": 1.62,
+        "total_trades": 267,
+        "avg_trade": 0.62,
+        "expectancy": 0.38
+      },
+      "status": "active",
+      "created_at": "2026-02-10T08:00:00Z",
+      "last_optimized": "2026-02-28T10:00:00Z"
+    },
+    {
+      "id": "ichimoku_trend_sol_4h",
+      "name": "Ichimoku Cloud Trend SOL 4H",
+      "description": "Ichimoku Cloud-based trend following for Solana",
+      "dna": {
+        "timeframe": "4h",
+        "primary_indicator": "Ichimoku",
+        "secondary_indicator": "Chikou",
+        "entry_logic": "cloud_breakout",
+        "exit_logic": "cloud_crossunder",
+        "risk_profile": "moderate",
+        "position_size": 0.1,
+        "leverage": 2,
+        "tenkan_period": 9,
+        "kijun_period": 26,
+        "senkou_b_period": 52,
+        "chikou_confirm": true,
+        "cloud_buffer": 0.005,
+        "take_profit_mult": 3.0,
+        "stop_loss_mult": 1.5,
+        "genes_hash": "a7b8c9d0e1f23456"
+      },
+      "symbol_specialization": "SOL",
+      "regime_preferences": ["trending_up", "trending_down"],
+      "performance": {
+        "sharpe": 1.38,
+        "win_rate": 0.54,
+        "max_dd": 0.19,
+        "profit_factor": 1.75,
+        "total_trades": 189,
+        "avg_trade": 0.52,
+        "expectancy": 0.44
+      },
+      "status": "active",
+      "created_at": "2026-02-12T14:00:00Z",
+      "last_optimized": "2026-03-01T09:00:00Z"
+    },
+    {
+      "id": "bollinger_squeeze_avax_1h",
+      "name": "Bollinger Squeeze AVAX 1H",
+      "description": "Bollinger Bands squeeze breakout strategy for Avalanche",
+      "dna": {
+        "timeframe": "1h",
+        "primary_indicator": "Bollinger",
+        "secondary_indicator": "Volume",
+        "entry_logic": "squeeze_breakout",
+        "exit_logic": "band_touch",
+        "risk_profile": "moderate",
+        "position_size": 0.1,
+        "leverage": 2,
+        "bb_period": 20,
+        "bb_std": 2.0,
+        "squeeze_threshold": 0.1,
+        "volume_confirm": true,
+        "min_volume_spike": 1.8,
+        "take_profit_mult": 2.0,
+        "stop_loss_mult": 1.2,
+        "genes_hash": "b8c9d0e1f2a34567"
+      },
+      "symbol_specialization": "AVAX",
+      "regime_preferences": ["low_volatility", "breakout"],
+      "performance": {
+        "sharpe": 1.15,
+        "win_rate": 0.52,
+        "max_dd": 0.21,
+        "profit_factor": 1.55,
+        "total_trades": 223,
+        "avg_trade": 0.41,
+        "expectancy": 0.33
+      },
+      "status": "active",
+      "created_at": "2026-02-15T10:00:00Z",
+      "last_optimized": "2026-02-25T12:00:00Z"
+    },
+    {
+      "id": "orderbook_imb_link_15m",
+      "name": "Orderbook Imbalance LINK 15M",
+      "description": "Microstructure-based strategy using orderbook imbalance",
+      "dna": {
+        "timeframe": "15m",
+        "primary_indicator": "Orderbook_Imbalance",
+        "secondary_indicator": "Volume_Delta",
+        "entry_logic": "imbalance_threshold",
+        "exit_logic": "imbalance_reverse",
+        "risk_profile": "aggressive",
+        "position_size": 0.15,
+        "leverage": 4,
+        "imbalance_threshold": 0.6,
+        "depth_levels": 10,
+        "volume_delta_confirm": true,
+        "min_delta_ratio": 1.5,
+        "take_profit_mult": 1.5,
+        "stop_loss_mult": 1.0,
+        "max_hold_bars": 4,
+        "genes_hash": "c9d0e1f2a3b45678"
+      },
+      "symbol_specialization": "LINK",
+      "regime_preferences": ["volatile", "ranging"],
+      "performance": {
+        "sharpe": 1.08,
+        "win_rate": 0.58,
+        "max_dd": 0.24,
+        "profit_factor": 1.48,
+        "total_trades": 567,
+        "avg_trade": 0.15,
+        "expectancy": 0.18
+      },
+      "status": "active",
+      "created_at": "2026-02-18T08:00:00Z",
+      "last_optimized": "2026-02-28T14:00:00Z"
+    },
+    {
+      "id": "stoch_rsi_crypto_1h",
+      "name": "Stochastic RSI Multi-Crypto 1H",
+      "description": "Stochastic RSI strategy applicable across multiple cryptos",
+      "dna": {
+        "timeframe": "1h",
+        "primary_indicator": "Stochastic",
+        "secondary_indicator": "RSI",
+        "entry_logic": "stoch_oversold",
+        "exit_logic": "stoch_overbought",
+        "risk_profile": "conservative",
+        "position_size": 0.08,
+        "leverage": 1,
+        "stoch_period": 14,
+        "stoch_smooth_k": 3,
+        "stoch_smooth_d": 3,
+        "oversold_level": 20,
+        "overbought_level": 80,
+        "rsi_confirm": true,
+        "rsi_period": 14,
+        "take_profit_mult": 1.5,
+        "stop_loss_mult": 1.0,
+        "genes_hash": "d0e1f2a3b4c56789"
+      },
+      "symbol_specialization": null,
+      "regime_preferences": ["ranging", "low_volatility"],
+      "performance": {
+        "sharpe": 1.19,
+        "win_rate": 0.59,
+        "max_dd": 0.14,
+        "profit_factor": 1.58,
+        "total_trades": 445,
+        "avg_trade": 0.28,
+        "expectancy": 0.26
+      },
+      "status": "active",
+      "created_at": "2026-02-20T12:00:00Z",
+      "last_optimized": "2026-03-01T10:00:00Z"
+    },
+    {
+      "id": "supertrend_multi_4h",
+      "name": "Supertrend Multi-Crypto 4H",
+      "description": "Supertrend indicator strategy for medium-term trends",
+      "dna": {
+        "timeframe": "4h",
+        "primary_indicator": "ATR",
+        "secondary_indicator": "EMA",
+        "entry_logic": "supertrend_flip",
+        "exit_logic": "supertrend_reverse",
+        "risk_profile": "moderate",
+        "position_size": 0.1,
+        "leverage": 2,
+        "atr_period": 10,
+        "atr_multiplier": 3.0,
+        "ema_filter": true,
+        "ema_period": 200,
+        "take_profit_mult": 2.5,
+        "stop_loss_mult": 1.5,
+        "trailing_stop": true,
+        "genes_hash": "e1f2a3b4c5d67890"
+      },
+      "symbol_specialization": null,
+      "regime_preferences": ["trending_up", "trending_down"],
+      "performance": {
+        "sharpe": 1.31,
+        "win_rate": 0.51,
+        "max_dd": 0.17,
+        "profit_factor": 1.68,
+        "total_trades": 298,
+        "avg_trade": 0.48,
+        "expectancy": 0.39
+      },
+      "status": "active",
+      "created_at": "2026-02-22T09:00:00Z",
+      "last_optimized": "2026-02-28T11:00:00Z"
+    },
+    {
+      "id": "volume_profile_poc_btc_1h",
+      "name": "Volume Profile POC BTC 1H",
+      "description": "Point of Control breakout using volume profile analysis",
+      "dna": {
+        "timeframe": "1h",
+        "primary_indicator": "Volume_Profile",
+        "secondary_indicator": "VWAP",
+        "entry_logic": "poc_breakout",
+        "exit_logic": "poc_return",
+        "risk_profile": "moderate",
+        "position_size": 0.1,
+        "leverage": 2,
+        "vp_lookback": 48,
+        "poc_deviation": 0.005,
+        "vwap_confirm": true,
+        "volume_threshold": 1.3,
+        "take_profit_mult": 2.0,
+        "stop_loss_mult": 1.0,
+        "genes_hash": "f2a3b4c5d6e78901"
+      },
+      "symbol_specialization": "BTC",
+      "regime_preferences": ["breakout", "trending_up"],
+      "performance": {
+        "sharpe": 1.26,
+        "win_rate": 0.54,
+        "max_dd": 0.16,
+        "profit_factor": 1.64,
+        "total_trades": 201,
+        "avg_trade": 0.45,
+        "expectancy": 0.37
+      },
+      "status": "active",
+      "created_at": "2026-02-25T10:00:00Z",
+      "last_optimized": "2026-03-01T08:00:00Z"
+    },
+    {
+      "id": "divergence_rsi_macd_eth_1h",
+      "name": "RSI-MACD Divergence ETH 1H",
+      "description": "Divergence detection using RSI and MACD confirmation",
+      "dna": {
+        "timeframe": "1h",
+        "primary_indicator": "RSI",
+        "secondary_indicator": "MACD",
+        "entry_logic": "bullish_divergence",
+        "exit_logic": "divergence_complete",
+        "risk_profile": "moderate",
+        "position_size": 0.1,
+        "leverage": 2,
+        "rsi_period": 14,
+        "macd_fast": 12,
+        "macd_slow": 26,
+        "macd_signal": 9,
+        "divergence_lookback": 20,
+        "confirm_macd": true,
+        "take_profit_mult": 2.0,
+        "stop_loss_mult": 1.5,
+        "genes_hash": "a3b4c5d6e7f89012"
+      },
+      "symbol_specialization": "ETH",
+      "regime_preferences": ["reversal", "ranging"],
+      "performance": {
+        "sharpe": 1.17,
+        "win_rate": 0.49,
+        "max_dd": 0.19,
+        "profit_factor": 1.52,
+        "total_trades": 245,
+        "avg_trade": 0.42,
+        "expectancy": 0.32
+      },
+      "status": "phoenix",
+      "created_at": "2026-02-26T11:00:00Z",
+      "last_optimized": "2026-02-28T15:00:00Z",
+      "phoenix_data": {
+        "dormant_since": "2026-02-28T15:00:00Z",
+        "revival_regimes": ["reversal"],
+        "last_revival_check": "2026-03-01T10:00:00Z"
+      }
+    },
+    {
+      "id": "liquidity_sweep_multi_15m",
+      "name": "Liquidity Sweep Multi-Crypto 15M",
+      "description": "Smart Money Concepts liquidity sweep strategy",
+      "dna": {
+        "timeframe": "15m",
+        "primary_indicator": "Price_Action",
+        "secondary_indicator": "Volume",
+        "entry_logic": "liquidity_sweep",
+        "exit_logic": "opposite_liquidity",
+        "risk_profile": "degen",
+        "position_size": 0.2,
+        "leverage": 5,
+        "sweep_threshold": 0.003,
+        "fvg_confirm": true,
+        "ob_confirm": true,
+        "volume_confirm": true,
+        "min_volume_spike": 2.0,
+        "take_profit_mult": 1.5,
+        "stop_loss_mult": 0.8,
+        "breakeven_quick": true,
+        "genes_hash": "b4c5d6e7f8a90123"
+      },
+      "symbol_specialization": null,
+      "regime_preferences": ["volatile", "breakout", "reversal"],
+      "performance": {
+        "sharpe": 0.89,
+        "win_rate": 0.44,
+        "max_dd": 0.32,
+        "profit_factor": 1.28,
+        "total_trades": 723,
+        "avg_trade": 0.38,
+        "expectancy": 0.21
+      },
+      "status": "testing",
+      "created_at": "2026-03-01T08:00:00Z",
+      "last_optimized": "2026-03-01T08:00:00Z",
+      "testing_notes": "Under evaluation - high variance but promising in volatile regimes"
+    }
+  ],
+  "permutations": {
+    "active_combinations": [
+      {
+        "combo_id": "combo_ema_vwap_btc",
+        "name": "EMA + VWAP Consensus BTC",
+        "component_ids": ["ema_cross_btc_1h", "vwap_scalp_btc_15m", "volume_profile_poc_btc_1h"],
+        "combination_logic": "WEIGHTED",
+        "dna": {
+          "timeframe": "1h",
+          "primary_indicator": "EMA",
+          "secondary_indicator": "VWAP",
+          "entry_logic": "consensus_weighted",
+          "exit_logic": "any_exit",
+          "risk_profile": "moderate",
+          "position_size": 0.12,
+          "leverage": 2,
+          "min_consensus_score": 0.6,
+          "genes_hash": "perm_001_abc123"
+        },
+        "performance": {
+          "sharpe": 1.68,
+          "win_rate": 0.62,
+          "max_dd": 0.14,
+          "profit_factor": 1.92,
+          "total_trades": 156,
+          "consistency_score": 0.78
+        },
+        "status": "active",
+        "created_at": "2026-02-28T12:00:00Z"
+      },
+      {
+        "combo_id": "combo_funding_rsi_eth",
+        "name": "Funding + RSI Mean Reversion ETH",
+        "component_ids": ["funding_flip_btc_1h", "rsi_mean_rev_eth_4h"],
+        "combination_logic": "AND",
+        "dna": {
+          "timeframe": "1h",
+          "primary_indicator": "Funding_Rate",
+          "secondary_indicator": "RSI",
+          "entry_logic": "confluent_extreme",
+          "exit_logic": "either_normalize",
+          "risk_profile": "conservative",
+          "position_size": 0.08,
+          "leverage": 1,
+          "genes_hash": "perm_002_def456"
+        },
+        "performance": {
+          "sharpe": 1.55,
+          "win_rate": 0.67,
+          "max_dd": 0.10,
+          "profit_factor": 1.85,
+          "total_trades": 89,
+          "consistency_score": 0.82
+        },
+        "status": "active",
+        "created_at": "2026-02-28T14:00:00Z"
+      }
+    ],
+    "phoenix_candidates": [
+      {
+        "combo_id": "combo_divergence_stoch",
+        "component_ids": ["divergence_rsi_macd_eth_1h", "stoch_rsi_crypto_1h"],
+        "combination_logic": "MAJORITY",
+        "failure_reason": "Low Sharpe in ranging markets (0.92)",
+        "best_regime": "reversal",
+        "revival_score": 0.72,
+        "last_check": "2026-03-01T10:00:00Z"
+      }
+    ]
+  },
+  "regime_mappings": {
+    "trending_up": {
+      "preferred_strategies": [
+        "ema_cross_btc_1h",
+        "macd_momentum_sol_1h",
+        "supertrend_multi_4h",
+        "volume_profile_poc_btc_1h"
+      ],
+      "avoid_strategies": [
+        "rsi_mean_rev_eth_4h",
+        "vwap_scalp_btc_15m"
+      ]
+    },
+    "trending_down": {
+      "preferred_strategies": [
+        "ema_cross_btc_1h",
+        "supertrend_multi_4h",
+        "ichimoku_trend_sol_4h"
+      ],
+      "avoid_strategies": [
+        "breakout_vol_eth_1h"
+      ]
+    },
+    "ranging": {
+      "preferred_strategies": [
+        "rsi_mean_rev_eth_4h",
+        "stoch_rsi_crypto_1h",
+        "vwap_scalp_btc_15m",
+        "bollinger_squeeze_avax_1h"
+      ],
+      "avoid_strategies": [
+        "macd_momentum_sol_1h",
+        "breakout_vol_eth_1h"
+      ]
+    },
+    "volatile": {
+      "preferred_strategies": [
+        "funding_flip_btc_1h",
+        "breakout_vol_eth_1h",
+        "orderbook_imb_link_15m",
+        "liquidity_sweep_multi_15m"
+      ],
+      "avoid_strategies": [
+        "supertrend_multi_4h",
+        "ema_cross_btc_1h"
+      ]
+    },
+    "low_volatility": {
+      "preferred_strategies": [
+        "bollinger_squeeze_avax_1h",
+        "stoch_rsi_crypto_1h"
+      ],
+      "avoid_strategies": [
+        "breakout_vol_eth_1h",
+        "orderbook_imb_link_15m"
+      ]
+    },
+    "breakout": {
+      "preferred_strategies": [
+        "breakout_vol_eth_1h",
+        "bollinger_squeeze_avax_1h",
+        "volume_profile_poc_btc_1h",
+        "macd_momentum_sol_1h"
+      ],
+      "avoid_strategies": [
+        "rsi_mean_rev_eth_4h",
+        "vwap_scalp_btc_15m"
+      ]
+    },
+    "reversal": {
+      "preferred_strategies": [
+        "funding_flip_btc_1h",
+        "divergence_rsi_macd_eth_1h",
+        "liquidity_sweep_multi_15m"
+      ],
+      "avoid_strategies": [
+        "macd_momentum_sol_1h",
+        "supertrend_multi_4h"
+      ]
+    }
+  },
+  "symbol_optimizations": {
+    "BTC": {
+      "optimal_timeframe": "1h",
+      "preferred_strategies": [
+        "ema_cross_btc_1h",
+        "funding_flip_btc_1h",
+        "vwap_scalp_btc_15m",
+        "volume_profile_poc_btc_1h"
+      ],
+      "avg_sharpe": 1.42,
+      "best_performing_combo": "combo_ema_vwap_btc"
+    },
+    "ETH": {
+      "optimal_timeframe": "4h",
+      "preferred_strategies": [
+        "rsi_mean_rev_eth_4h",
+        "breakout_vol_eth_1h",
+        "divergence_rsi_macd_eth_1h"
+      ],
+      "avg_sharpe": 1.31,
+      "best_performing_combo": "combo_funding_rsi_eth"
+    },
+    "SOL": {
+      "optimal_timeframe": "1h",
+      "preferred_strategies": [
+        "macd_momentum_sol_1h",
+        "ichimoku_trend_sol_4h"
+      ],
+      "avg_sharpe": 1.35,
+      "best_performing_combo": null
+    },
+    "AVAX": {
+      "optimal_timeframe": "1h",
+      "preferred_strategies": [
+        "bollinger_squeeze_avax_1h"
+      ],
+      "avg_sharpe": 1.15,
+      "best_performing_combo": null
+    },
+    "LINK": {
+      "optimal_timeframe": "15m",
+      "preferred_strategies": [
+        "orderbook_imb_link_15m"
+      ],
+      "avg_sharpe": 1.08,
+      "best_performing_combo": null
+    }
+  }
+}

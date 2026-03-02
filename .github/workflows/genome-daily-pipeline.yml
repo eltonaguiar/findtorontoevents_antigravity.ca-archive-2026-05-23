@@ -1,0 +1,121 @@
+name: DNA Genome Daily Pipeline
+
+on:
+  schedule:
+    - cron: '0 */4 * * *'  # Every 4 hours
+  workflow_dispatch:
+
+jobs:
+  data-collection:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      - name: Install dependencies
+        run: |
+          pip install pandas numpy ccxt ta sqlite3
+      
+      - name: Fetch Market Data
+        env:
+          BINANCE_API_KEY: ${{ secrets.BINANCE_API_KEY }}
+        run: |
+          python genome/data_fetcher.py --symbols BTC,ETH,SOL --timeframes 1h,4h,1d
+      
+      - name: Upload data artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: market-data
+          path: genome/data/market/
+
+  strategy-permutation:
+    needs: data-collection
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Download market data
+        uses: actions/download-artifact@v4
+        with:
+          name: market-data
+          path: genome/data/market/
+      
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      - name: Install dependencies
+        run: pip install -r genome/requirements.txt
+      
+      - name: Run DNA Permutations
+        run: |
+          python genome/dna_engine.py --mode permute --max-combo-size 4
+      
+      - name: Backtest New Combinations
+        run: |
+          python genome/dna_backtester.py --lookback 90d --symbols BTC,ETH,SOL
+      
+      - name: Update Strategy Registry
+        run: |
+          python genome/strategy_registry.py --update-performance
+
+  quality-scoring:
+    needs: strategy-permutation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      - name: Install dependencies
+        run: pip install -r genome/requirements.txt
+      
+      - name: Calculate Quality Scores
+        run: |
+          python genome/quality_engine.py --score-all
+      
+      - name: Generate Daily Picks
+        run: |
+          python genome/picks_generator.py --min-quality 70 --output genome/active_picks.json
+      
+      - name: Commit picks
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add genome/active_picks.json genome/data/
+          git commit -m "Update DNA picks $(date +%Y-%m-%d-%H:%M)" || echo "No changes"
+          git push
+
+  deploy-to-ftp:
+    needs: quality-scoring
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Deploy to findtorontoevents.ca
+        uses: SamKirkland/FTP-Deploy-Action@4.3.0
+        with:
+          server: ${{ secrets.FTP_SERVER_50WEBS }}
+          username: ${{ secrets.FTP_USERNAME_50WEBS }}
+          password: ${{ secrets.FTP_PASSWORD_50WEBS }}
+          local-dir: ./genome/
+          server-dir: /public_html/genome/
+          protocol: ftps
+      
+      - name: Deploy to tdotevent.ca
+        uses: SamKirkland/FTP-Deploy-Action@4.3.0
+        with:
+          server: ${{ secrets.FTP_SERVER_TDOTEVENT }}
+          username: ${{ secrets.FTP_USERNAME_TDOTEVENT }}
+          password: ${{ secrets.FTP_PASSWORD_TDOTEVENT }}
+          local-dir: ./genome/
+          server-dir: /public_html/genome/
+          protocol: ftps

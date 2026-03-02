@@ -1,0 +1,28 @@
+name: Hub Data Sync
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'  # Every 15 minutes
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Aggregate System Data
+        run: |
+          python hub/aggregator.py --collect-all
+      
+      - name: Update Consensus Matrix
+        run: |
+          python hub/consensus_calculator.py
+      
+      - name: Commit Updates
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add hub/data/
+          git commit -m "Sync hub data $(date +%H:%M)" || echo "No changes"
+          git push

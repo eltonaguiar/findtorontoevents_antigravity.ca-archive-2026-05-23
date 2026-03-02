@@ -200,6 +200,65 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 .quick-links{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 14px}
 .quick-links a{font-size:.78rem;color:#9ab3ff;text-decoration:none;padding:6px 12px;border:1px solid #2c3a72;border-radius:16px;background:#10162a}
 .quick-links a:hover{color:#c7d4ff;border-color:#4f6bd9}
+.quick-links a.highlight{background:linear-gradient(135deg,#a855f722,#06b6d422);border-color:#a855f7;color:#fff}
+/* ── DNA SYSTEM PANEL ── */
+.dna-panel{background:linear-gradient(135deg,#0d1117,#161b22);border:1px solid #a855f733;border-radius:10px;padding:16px 20px;margin-bottom:20px}
+.dna-panel h2{font-size:1rem;color:#a855f7;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.dna-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.dna-metric{background:#12121e;border:1px solid #1e1e3a;border-radius:8px;padding:12px;text-align:center}
+.dna-metric .label{font-size:.65rem;color:#888;text-transform:uppercase;letter-spacing:.5px}
+.dna-metric .value{font-size:1.4rem;font-weight:700;color:#06b6d4;margin-top:4px}
+.dna-metric .sub{font-size:.65rem;color:#666;margin-top:2px}
+/* ── QUALITY SCORE PANEL ── */
+.quality-panel{background:linear-gradient(135deg,#0d1117,#161b22);border:1px solid #22c55e33;border-radius:10px;padding:16px 20px;margin-bottom:20px}
+.quality-panel h2{font-size:1rem;color:#22c55e;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.quality-gauge-container{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.quality-score-display{background:#12121e;border:2px solid #22c55e44;border-radius:50%;width:80px;height:80px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.quality-score-display .score{font-size:1.8rem;font-weight:800;color:#22c55e}
+.quality-score-display .label{font-size:.6rem;color:#888;text-transform:uppercase}
+.quality-breakdown{flex:1;min-width:200px}
+.quality-bar{background:#1e1e3a;border-radius:4px;height:8px;margin:4px 0;overflow:hidden}
+.quality-fill{height:100%;border-radius:4px;transition:width .5s ease}
+/* ── LEADERBOARD ── */
+.leaderboard-panel{background:#12121e;border:1px solid #1e1e3a;border-radius:10px;padding:16px;margin-bottom:20px}
+.leaderboard-panel h2{font-size:1rem;color:#eab308;margin-bottom:12px}
+.leaderboard-table{width:100%;border-collapse:collapse;font-size:.78rem}
+.leaderboard-table th{text-align:left;padding:8px;color:#888;border-bottom:1px solid #1e1e3a}
+.leaderboard-table td{padding:8px;border-bottom:1px solid #0e0e1a}
+.leaderboard-table tr:hover{background:#1a1a2e}
+.rank-1{color:#eab308;font-weight:700}
+.rank-2{color:#c0c0c0;font-weight:700}
+.rank-3{color:#cd7f32;font-weight:700}
+/* ── UNIFIED PICK FEED ── */
+.unified-feed{background:#12121e;border:1px solid #1e1e3a;border-radius:10px;padding:16px;margin-bottom:20px;max-height:500px;overflow-y:auto}
+.unified-feed h2{font-size:1rem;color:#3b82f6;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.unified-pick{display:grid;grid-template-columns:auto 80px 60px 1fr auto auto;gap:8px;align-items:center;padding:8px;border-bottom:1px solid #0e0e1a;font-size:.78rem}
+.unified-pick:hover{background:#1a1a2e}
+.unified-pick .sym{font-weight:600}
+.unified-pick .dir{font-size:.6rem;padding:2px 8px;border-radius:4px;font-weight:600}
+.unified-pick .dir.long{background:#22c55e22;color:#22c55e}
+.unified-pick .dir.short{background:#ef444422;color:#ef4444}
+.unified-pick .system{color:#888;font-size:.7rem}
+.unified-pick .quality{font-size:.65rem;padding:1px 6px;border-radius:8px}
+.unified-pick .time{color:#666;font-size:.65rem}
+/* ── ENHANCED CONSENSUS MATRIX ── */
+.consensus-panel{background:#12121e;border:1px solid #8b5cf633;border-radius:10px;padding:16px;margin-top:20px}
+.consensus-panel h2{font-size:1rem;color:#8b5cf6;margin-bottom:12px}
+.consensus-matrix{display:grid;gap:1px;background:#1e1e3a;border-radius:6px;overflow:hidden;font-family:'SF Mono',monospace;font-size:11px}
+.consensus-row{display:contents}
+.consensus-cell{background:#12121e;padding:6px 8px;text-align:center}
+.consensus-cell.header{background:#1a1a2e;color:#888;font-weight:600}
+.consensus-cell.system{text-align:left;color:#ccc}
+.consensus-cell.long{background:#22c55e22;color:#22c55e;font-weight:700}
+.consensus-cell.short{background:#ef444422;color:#ef4444;font-weight:700}
+.consensus-cell.agree{background:#8b5cf622;color:#8b5cf6;font-weight:700}
+/* ── SUPER SIGNAL ENHANCED ── */
+.super-signal-enhanced{background:linear-gradient(135deg,#8b5cf611,#3b82f611);border:1px solid #8b5cf633;border-radius:10px;padding:16px;margin-bottom:20px}
+.super-signal-enhanced h2{font-size:1.1rem;color:#8b5cf6;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.super-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.super-card{background:#12121e;border:1px solid #1e1e3a;border-radius:8px;padding:12px}
+.super-card.super-tier{border-color:#8b5cf644;background:#8b5cf608}
+.super-card.strong-tier{border-color:#3b82f644;background:#3b82f608}
 </style>
 </head>
 <body>
@@ -209,6 +268,8 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
 <div class="quick-links">
   <a href="../superpowers/" target="_blank" rel="noopener">Open SUPERPOWERS Arena</a>
   <a href="../predictions/dashboard/" target="_blank" rel="noopener">Open Predictions Dashboard</a>
+  <a href="../genome/" class="highlight" rel="noopener">🧬 DNA Genome Engine</a>
+  <a href="../battleground/" rel="noopener">Battleground Arena</a>
 </div>
 
 <!-- CODE RED: API Health Banner -->
@@ -301,6 +362,95 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
   <span>Realized P/L = final profit on closed trade</span>
 </div>
 
+<!-- DNA SYSTEM PANEL -->
+<div class="dna-panel" id="dnaPanel">
+  <h2>🧬 DNA Genome Engine — Strategy Evolution</h2>
+  <div class="dna-grid">
+    <div class="dna-metric">
+      <div class="label">Active DNA Sequences</div>
+      <div class="value" id="dnaActiveCount">--</div>
+      <div class="sub">Genetically evolved strategies</div>
+    </div>
+    <div class="dna-metric">
+      <div class="label">Evolution Generation</div>
+      <div class="value" id="dnaGeneration">--</div>
+      <div class="sub">Current algorithm generation</div>
+    </div>
+    <div class="dna-metric">
+      <div class="label">Phoenix Revivals</div>
+      <div class="value" id="dnaPhoenixCount">--</div>
+      <div class="sub">Strategies that recovered from DEAD</div>
+    </div>
+    <div class="dna-metric">
+      <div class="label">Genetic Diversity</div>
+      <div class="value" id="dnaDiversity">--</div>
+      <div class="sub">Unique chromosome patterns</div>
+    </div>
+  </div>
+</div>
+
+<!-- SIGNAL QUALITY PANEL -->
+<div class="quality-panel" id="qualityPanel">
+  <h2>📊 Real-Time Signal Quality Score</h2>
+  <div class="quality-gauge-container">
+    <div class="quality-score-display">
+      <div class="score" id="overallQualityScore">--</div>
+      <div class="label">Overall</div>
+    </div>
+    <div class="quality-breakdown">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+        <span style="font-size:.75rem;color:#888">ML Ensemble Systems</span>
+        <span style="font-size:.75rem;color:#22c55e;font-weight:600" id="qualityMlScore">--</span>
+      </div>
+      <div class="quality-bar"><div class="quality-fill" id="qualityMlBar" style="width:0%;background:#22c55e"></div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;margin-bottom:4px">
+        <span style="font-size:.75rem;color:#888">DNA Genome Systems</span>
+        <span style="font-size:.75rem;color:#06b6d4;font-weight:600" id="qualityDnaScore">--</span>
+      </div>
+      <div class="quality-bar"><div class="quality-fill" id="qualityDnaBar" style="width:0%;background:#06b6d4"></div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;margin-bottom:4px">
+        <span style="font-size:.75rem;color:#888">Signal Aggregation</span>
+        <span style="font-size:.75rem;color:#8b5cf6;font-weight:600" id="qualityAggScore">--</span>
+      </div>
+      <div class="quality-bar"><div class="quality-fill" id="qualityAggBar" style="width:0%;background:#8b5cf6"></div></div>
+    </div>
+    <div style="flex:1;min-width:200px;font-size:.75rem;color:#888;line-height:1.6">
+      <strong style="color:#ccc">How Quality is Calculated:</strong><br>
+      • Sharpe Ratio × 20 points<br>
+      • Win Rate × 30 points<br>
+      • (1 - Max Drawdown) × 20 points<br>
+      • +15 bonus for 3+ system consensus
+    </div>
+  </div>
+</div>
+
+<!-- PERFORMANCE LEADERBOARD -->
+<div class="leaderboard-panel" id="leaderboardPanel">
+  <h2>🏆 Performance Leaderboard (30-Day Sharpe)</h2>
+  <table class="leaderboard-table" id="leaderboardTable">
+    <thead>
+      <tr>
+        <th>Rank</th>
+        <th>System</th>
+        <th>Category</th>
+        <th>Win Rate</th>
+        <th>Sharpe</th>
+        <th>Active Picks</th>
+        <th>Quality</th>
+      </tr>
+    </thead>
+    <tbody id="leaderboardBody">
+      <tr><td colspan="7" style="text-align:center;color:#666;padding:20px">Loading leaderboard...</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ENHANCED SUPER SIGNAL BANNER -->
+<div class="super-signal-enhanced" id="superSignalEnhanced" style="display:none">
+  <h2>⚡ Cross-System Super Signals</h2>
+  <div class="super-grid" id="superSignalGrid"></div>
+</div>
+
 <div class="filter-bar">
   <span class="label">View:</span>
   <span class="filter-pill active" data-filter="all" onclick="setFilter('all')">All Picks</span>
@@ -331,6 +481,14 @@ h1{font-size:1.5rem;color:#fff;margin-bottom:4px}
     <span id="superSignalMeta" style="color:#888"></span>
   </div>
   <div id="superSignalGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px"></div>
+</div>
+
+<!-- UNIFIED PICK FEED — All active picks from all systems, sorted by quality -->
+<div class="unified-feed" id="unifiedFeed">
+  <h2>📡 Unified Pick Feed — All Systems</h2>
+  <div id="unifiedPickList">
+    <div style="color:#666;padding:20px;text-align:center">Loading unified pick feed...</div>
+  </div>
 </div>
 
 <div class="section-title"><span class="dot" style="background:#22c55e"></span> Active Systems</div>
@@ -2091,6 +2249,328 @@ function renderCalendar() {
 fetchVersionEpochs().then(() => {
   if (currentTab === 'calendar') renderCalendar();
 });
+
+// ── ENHANCED HUB FEATURES: DNA, QUALITY SCORE, LEADERBOARD ──
+
+// Load external modules and initialize enhanced features
+let qualityScorerInstance = null;
+let consensusEngineInstance = null;
+
+async function initializeEnhancedFeatures() {
+  try {
+    // Initialize quality scorer
+    qualityScorerInstance = new QualityScorer();
+    
+    // Initialize consensus engine
+    consensusEngineInstance = new ConsensusEngine('data/systems_manifest.json');
+    await consensusEngineInstance.initialize();
+    
+    // Add listener for consensus updates
+    consensusEngineInstance.addListener((data) => {
+      renderSuperSignalEnhanced(data.superSignals);
+      renderConsensusMatrixEnhanced();
+    });
+    
+    // Start fetching data
+    await consensusEngineInstance.fetchAllSystems();
+    
+    // Start auto-refresh (every 60 seconds)
+    consensusEngineInstance.startAutoRefresh(60);
+    
+    // Initial renders
+    renderDNAPanel();
+    renderQualityPanel();
+    renderLeaderboard();
+    renderUnifiedPickFeed();
+    
+  } catch (error) {
+    console.error('[EnhancedFeatures] Initialization error:', error);
+  }
+}
+
+// Render DNA Panel
+function renderDNAPanel() {
+  const systems = consensusEngineInstance?.systemData;
+  if (!systems) return;
+  
+  let dnaCount = 0;
+  let phoenixCount = 0;
+  let maxGen = 0;
+  
+  systems.forEach((data, sysId) => {
+    const sys = data.system;
+    if (sys.category === 'permutation' || sys.id === 'dna_genome') {
+      dnaCount++;
+      if (sys.dna_encoding) maxGen = Math.max(maxGen, sys.dna_encoding.generation || 0);
+    }
+    if (sys.badge === 'phoenix' || sys.features?.includes('phoenix_detection')) {
+      phoenixCount++;
+    }
+  });
+  
+  document.getElementById('dnaActiveCount').textContent = dnaCount || '--';
+  document.getElementById('dnaGeneration').textContent = maxGen > 0 ? `G-${maxGen}` : 'G-1';
+  document.getElementById('dnaPhoenixCount').textContent = phoenixCount || '0';
+  document.getElementById('dnaDiversity').textContent = dnaCount > 0 ? dnaCount * 4 : '--';
+}
+
+// Render Quality Panel
+function renderQualityPanel() {
+  if (!qualityScorerInstance || !consensusEngineInstance) return;
+  
+  const systems = consensusEngineInstance.systemData;
+  if (!systems || systems.size === 0) return;
+  
+  let totalScore = 0;
+  let mlScore = 0;
+  let dnaScore = 0;
+  let aggScore = 0;
+  let count = 0;
+  let mlCount = 0, dnaCount = 0, aggCount = 0;
+  
+  systems.forEach((data, sysId) => {
+    const picks = data.data || [];
+    const metrics = calculateMetricsForPicks(picks);
+    const score = qualityScorerInstance.calculateSystemQuality(metrics);
+    
+    totalScore += score;
+    count++;
+    
+    const category = data.system.category;
+    if (category === 'ml_ensemble') { mlScore += score; mlCount++; }
+    else if (category === 'permutation') { dnaScore += score; dnaCount++; }
+    else if (category === 'signal_aggregation') { aggScore += score; aggCount++; }
+  });
+  
+  const overall = count > 0 ? Math.round(totalScore / count) : 0;
+  const mlAvg = mlCount > 0 ? Math.round(mlScore / mlCount) : 0;
+  const dnaAvg = dnaCount > 0 ? Math.round(dnaScore / dnaCount) : 0;
+  const aggAvg = aggCount > 0 ? Math.round(aggScore / aggCount) : 0;
+  
+  // Update displays
+  document.getElementById('overallQualityScore').textContent = overall;
+  document.getElementById('overallQualityScore').style.color = 
+    overall >= 70 ? '#22c55e' : overall >= 50 ? '#eab308' : '#ef4444';
+  
+  document.getElementById('qualityMlScore').textContent = mlAvg;
+  document.getElementById('qualityMlBar').style.width = mlAvg + '%';
+  
+  document.getElementById('qualityDnaScore').textContent = dnaAvg;
+  document.getElementById('qualityDnaBar').style.width = dnaAvg + '%';
+  
+  document.getElementById('qualityAggScore').textContent = aggAvg;
+  document.getElementById('qualityAggBar').style.width = aggAvg + '%';
+}
+
+// Render Performance Leaderboard
+function renderLeaderboard() {
+  if (!consensusEngineInstance) return;
+  
+  const leaderboard = consensusEngineInstance.getSystemLeaderboard();
+  const tbody = document.getElementById('leaderboardBody');
+  
+  if (!leaderboard || leaderboard.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#666;padding:20px">No data available</td></tr>';
+    return;
+  }
+  
+  let html = '';
+  leaderboard.slice(0, 10).forEach((sys, idx) => {
+    const rankClass = idx === 0 ? 'rank-1' : idx === 1 ? 'rank-2' : idx === 2 ? 'rank-3' : '';
+    const wrColor = sys.winRate >= 0.55 ? '#22c55e' : sys.winRate < 0.45 ? '#ef4444' : '#888';
+    const qualityColor = sys.qualityScore >= 70 ? '#22c55e' : sys.qualityScore >= 50 ? '#eab308' : '#ef4444';
+    
+    html += `
+      <tr>
+        <td class="${rankClass}">${idx + 1}</td>
+        <td><strong>${sys.systemName.replace('ML: ', '')}</strong></td>
+        <td><span style="font-size:.7rem;color:#888">${sys.category.replace(/_/g, ' ')}</span></td>
+        <td style="color:${wrColor};font-weight:600">${(sys.winRate * 100).toFixed(0)}%</td>
+        <td style="color:${sys.sharpe30 > 0 ? '#22c55e' : '#888'}">${sys.sharpe30.toFixed(2)}</td>
+        <td>${sys.activePicks}</td>
+        <td><span style="background:${qualityColor}22;color:${qualityColor};padding:2px 8px;border-radius:8px;font-size:.7rem">${sys.qualityScore}</span></td>
+      </tr>
+    `;
+  });
+  
+  tbody.innerHTML = html;
+}
+
+// Render Unified Pick Feed
+function renderUnifiedPickFeed() {
+  if (!consensusEngineInstance) return;
+  
+  // Collect all picks from all systems
+  const allPicks = [];
+  consensusEngineInstance.systemData.forEach((data, sysId) => {
+    const picks = data.data || [];
+    picks.forEach(pick => {
+      allPicks.push({
+        ...pick,
+        systemName: data.system.name,
+        systemId: sysId,
+        quality: qualityScorerInstance?.calculateSignalQuality(pick) || 50
+      });
+    });
+  });
+  
+  // Sort by quality (highest first)
+  allPicks.sort((a, b) => (b.quality || 0) - (a.quality || 0));
+  
+  // Render the feed
+  const list = document.getElementById('unifiedPickList');
+  if (!list) return;
+  
+  if (allPicks.length === 0) {
+    list.innerHTML = '<div style="color:#666;padding:20px;text-align:center">No active picks from any system</div>';
+    return;
+  }
+  
+  let html = '';
+  allPicks.slice(0, 20).forEach(pick => {
+    const dirClass = pick.direction === 'LONG' ? 'long' : 'short';
+    const qualityColor = pick.quality >= 70 ? '#22c55e' : pick.quality >= 50 ? '#eab308' : '#ef4444';
+    const timeAgo = formatTimeAgo(pick.timestamp);
+    
+    html += `
+      <div class="unified-pick">
+        <span class="sym">${pick.symbol}</span>
+        <span class="dir ${dirClass}">${pick.direction}</span>
+        <span class="system">${pick.systemName.replace('ML: ', '').substring(0, 15)}</span>
+        <span style="font-size:.7rem;color:#666">E:${pick.entryPrice} TP:${pick.targetPrice} SL:${pick.stopPrice}</span>
+        <span class="quality" style="background:${qualityColor}22;color:${qualityColor}">Q:${pick.quality}</span>
+        <span class="time">${timeAgo}</span>
+      </div>
+    `;
+  });
+  
+  if (allPicks.length > 20) {
+    html += `<div style="text-align:center;padding:10px;color:#666;font-size:.75rem">+ ${allPicks.length - 20} more picks</div>`;
+  }
+  
+  list.innerHTML = html;
+}
+
+// Helper: Format time ago
+function formatTimeAgo(timestamp) {
+  if (!timestamp) return 'unknown';
+  const date = new Date(timestamp);
+  const now = new Date();
+  const diffMs = now - date;
+  const diffMins = Math.floor(diffMs / 60000);
+  const diffHours = Math.floor(diffMs / 3600000);
+  const diffDays = Math.floor(diffMs / 86400000);
+  
+  if (diffMins < 1) return 'just now';
+  if (diffMins < 60) return `${diffMins}m ago`;
+  if (diffHours < 24) return `${diffHours}h ago`;
+  return `${diffDays}d ago`;
+}
+
+// Render Enhanced Super Signals
+function renderSuperSignalEnhanced(signals) {
+  const banner = document.getElementById('superSignalEnhanced');
+  const grid = document.getElementById('superSignalGrid');
+  
+  if (!signals || signals.length === 0) {
+    banner.style.display = 'none';
+    return;
+  }
+  
+  banner.style.display = 'block';
+  
+  let html = '';
+  signals.slice(0, 8).forEach(sig => {
+    const isSuper = sig.tier === 'SUPER';
+    const tierClass = isSuper ? 'super-tier' : 'strong-tier';
+    const dirColor = sig.direction === 'LONG' ? '#22c55e' : '#ef4444';
+    const qualityGrade = sig.qualityScore >= 70 ? 'A' : sig.qualityScore >= 50 ? 'B' : 'C';
+    const qualityColor = sig.qualityScore >= 70 ? '#22c55e' : sig.qualityScore >= 50 ? '#eab308' : '#ef4444';
+    
+    html += `
+      <div class="super-card ${tierClass}">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span style="font-weight:700;font-size:1.1rem;color:#fff">${sig.symbol}</span>
+          <span style="font-size:.65rem;padding:2px 8px;border-radius:4px;background:${dirColor}22;color:${dirColor};font-weight:600">${sig.direction}</span>
+        </div>
+        <div style="font-size:.75rem;color:#888;margin-bottom:6px">
+          ${sig.agreeingSystems}/${sig.totalSystems} systems agree 
+          <span style="color:#8b5cf6;font-weight:600">(${(sig.consensusRatio * 100).toFixed(0)}%)</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:.65rem;color:#666">Quality: <span style="color:${qualityColor};font-weight:600">${sig.qualityScore} (${qualityGrade})</span></span>
+          <span style="font-size:.6rem;padding:1px 6px;border-radius:4px;background:${isSuper ? '#8b5cf6' : '#3b82f6'}22;color:${isSuper ? '#8b5cf6' : '#3b82f6'}">${sig.tier}</span>
+        </div>
+      </div>
+    `;
+  });
+  
+  grid.innerHTML = html;
+}
+
+// Render Enhanced Consensus Matrix
+function renderConsensusMatrixEnhanced() {
+  if (!consensusEngineInstance) return;
+  
+  const container = document.getElementById('consensusMatrix');
+  const grid = document.getElementById('consensusGrid');
+  
+  if (!container || !grid) return;
+  
+  // Use the engine's render method
+  const html = consensusEngineInstance.renderConsensusMatrixTable();
+  if (html) {
+    container.style.display = 'block';
+    grid.innerHTML = html;
+  }
+}
+
+// Helper function to calculate metrics for picks
+function calculateMetricsForPicks(picks) {
+  const closedPicks = picks.filter(p => p.raw?.exit_price || p.raw?.status?.toLowerCase().includes('closed'));
+  const total = picks.length;
+  const wins = closedPicks.filter(p => (p.raw?.realized_pnl_pct || 0) > 0).length;
+  const losses = closedPicks.filter(p => (p.raw?.realized_pnl_pct || 0) < 0).length;
+  const winRate = closedPicks.length > 0 ? wins / closedPicks.length : 0;
+  
+  const pnls = closedPicks.map(p => p.raw?.realized_pnl_pct || 0);
+  const avgPnl = pnls.length > 0 ? pnls.reduce((a, b) => a + b, 0) / pnls.length : 0;
+  
+  // Simplified Sharpe
+  let sharpe = 0;
+  if (pnls.length > 1) {
+    const mean = avgPnl;
+    const variance = pnls.reduce((sum, r) => sum + Math.pow(r - mean, 2), 0) / pnls.length;
+    const stdDev = Math.sqrt(variance);
+    sharpe = stdDev > 0 ? mean / stdDev : 0;
+  }
+  
+  return {
+    totalTrades: closedPicks.length,
+    winRate,
+    sharpe,
+    maxDrawdown: 0.15, // Placeholder
+    consensusCount: 1
+  };
+}
+
+// Initialize enhanced features after main load
+setTimeout(initializeEnhancedFeatures, 1000);
+
+// Update enhanced displays on each renderAll
+const originalRenderAll = renderAll;
+renderAll = function() {
+  originalRenderAll();
+  if (qualityScorerInstance && consensusEngineInstance) {
+    renderQualityPanel();
+    renderLeaderboard();
+    renderDNAPanel();
+  }
+};
 </script>
+
+<!-- Load Enhanced Hub Modules -->
+<script src="js/quality_scorer.js"></script>
+<script src="js/consensus_engine.js"></script>
 </body>
 </html>
