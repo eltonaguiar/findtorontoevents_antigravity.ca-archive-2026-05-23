@@ -2136,11 +2136,159 @@ function bindEvents() {
   if (bundleFW) bundleFW.addEventListener("click", () => { BUNDLE_MODE = "forward"; renderBundles(); });
 }
 
+// ── Meta-Strategy Combos Panel ──────────────────────────────────
+async function loadComboMetrics() {
+  const urls = [
+    "./data/combo_metrics.json?t=" + Date.now(),
+    "https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/battleground/data/combo_metrics.json",
+  ];
+  let data = null;
+  for (const url of urls) {
+    try {
+      const r = await fetch(url, { cache: "no-store" });
+      if (r.ok) { data = await r.json(); break; }
+    } catch (_) {}
+  }
+  if (!data) {
+    document.getElementById("combo-tbody").innerHTML =
+      '<tr><td colspan="11" style="text-align:center;color:#666;padding:20px">No combo data yet. Run: python -m meta_strategy.permutation_engine</td></tr>';
+    return;
+  }
+  renderComboMetrics(data);
+}
+
+function renderComboMetrics(data) {
+  // Stats
+  const el = (id) => document.getElementById(id);
+  el("combo-total").textContent = data.total_permutations || 0;
+  el("combo-active").textContent = data.active_combos || 0;
+  el("combo-eliminated").textContent = data.eliminated_combos || 0;
+  const resurrected = (data.elimination_log || []).filter(e => e.action === "RESURRECTED").length;
+  el("combo-resurrected").textContent = resurrected;
+
+  // Winners table
+  const tbody = el("combo-tbody");
+  const winners = (data.winners || []).slice(0, 20);
+  if (!winners.length) {
+    tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:#666;padding:20px">No winning combos yet</td></tr>';
+  } else {
+    tbody.innerHTML = winners.map(w => {
+      const wr = w.win_rate != null ? (w.win_rate * 100).toFixed(1) + "%" : "--";
+      const wrClass = w.win_rate > 0.55 ? "positive" : w.win_rate < 0.48 ? "negative" : "";
+      const sharpeClass = w.sharpe > 1.0 ? "positive" : w.sharpe < 0.3 ? "negative" : "";
+      const logicBadge = {
+        "majority": "badge-passed", "unanimous": "badge-graduated",
+        "weighted": "badge-new", "bayesian": "badge-redesigned",
+        "dempster_shafer": "badge-redesigned", "regime_aware": "badge-paper",
+        "inverse": "badge-failed", "consensus_plus_inverse": "badge-validating",
+        "evolved": "badge-new",
+      }[w.logic_type] || "badge-insufficient";
+      const statusBadge = {
+        "ACTIVE": "badge-passed", "RESURRECTED": "badge-redesigned",
+        "ELIMINATED": "badge-failed", "PROBATION": "badge-paper",
+      }[w.status] || "badge-insufficient";
+      const systems = Array.isArray(w.systems) ? w.systems : [];
+      const sysDisplay = systems.length > 3
+        ? systems.slice(0, 3).join(", ") + ` +${systems.length - 3}`
+        : systems.join(", ");
+      return `<tr>
+        <td style="font-weight:600;color:#fff;font-size:0.78rem;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${w.combo_id}">${w.combo_id.split("|")[0]}</td>
+        <td><span class="badge ${logicBadge}">${w.logic_type}</span></td>
+        <td style="font-size:0.72rem;color:#888" title="${systems.join(', ')}">${sysDisplay}</td>
+        <td>${w.total_trades}</td>
+        <td class="metric-value ${wrClass}">${wr}</td>
+        <td class="metric-value ${sharpeClass}">${(w.sharpe || 0).toFixed(2)}</td>
+        <td class="metric-value">${(w.profit_factor || 0).toFixed(2)}</td>
+        <td class="metric-value ${w.max_drawdown_pct > 20 ? 'negative' : ''}">${(w.max_drawdown_pct || 0).toFixed(1)}%</td>
+        <td style="font-size:0.75rem;color:${w.p_value < 0.05 ? '#22c55e' : w.p_value < 0.10 ? '#eab308' : '#ef4444'}">${(w.p_value || 1).toFixed(4)}</td>
+        <td class="metric-value ${w.portfolio_return_pct > 0 ? 'positive' : 'negative'}">$${(w.portfolio_final || 1000).toFixed(0)}</td>
+        <td><span class="badge ${statusBadge}">${w.status || 'ACTIVE'}</span></td>
+      </tr>`;
+    }).join("");
+  }
+
+  // Walk-forward
+  const wfDiv = el("combo-walkforward");
+  const wf = data.walkforward || [];
+  if (!wf.length) {
+    wfDiv.innerHTML = '<span style="color:#666">No walk-forward results yet</span>';
+  } else {
+    // Group by combo_id, show aggregate
+    const byCombo = {};
+    wf.forEach(f => {
+      if (!byCombo[f.combo_id]) byCombo[f.combo_id] = [];
+      byCombo[f.combo_id].push(f);
+    });
+    let html = '<table class="systems-table" style="font-size:0.78rem"><thead><tr><th>Combo</th><th>Folds</th><th>Robust</th><th>Avg OOS Sharpe</th><th>Avg Degradation</th><th>Verdict</th></tr></thead><tbody>';
+    for (const [id, folds] of Object.entries(byCombo)) {
+      const robust = folds.filter(f => f.is_robust).length;
+      const avgSharpe = folds.reduce((s, f) => s + (f.test_sharpe || 0), 0) / folds.length;
+      const avgDeg = folds.reduce((s, f) => s + (f.oos_degradation_pct || 0), 0) / folds.length;
+      const isRobust = robust >= folds.length * 0.6;
+      html += `<tr>
+        <td style="font-weight:600;color:#fff;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${id.split("|")[0]}</td>
+        <td>${folds.length}</td>
+        <td>${robust}/${folds.length}</td>
+        <td class="metric-value ${avgSharpe > 0 ? 'positive' : 'negative'}">${avgSharpe.toFixed(2)}</td>
+        <td style="color:${avgDeg < 30 ? '#22c55e' : avgDeg < 50 ? '#eab308' : '#ef4444'}">${avgDeg.toFixed(0)}%</td>
+        <td><span class="badge ${isRobust ? 'badge-passed' : 'badge-failed'}">${isRobust ? 'ROBUST' : 'OVERFIT'}</span></td>
+      </tr>`;
+    }
+    html += '</tbody></table>';
+    wfDiv.innerHTML = html;
+  }
+
+  // Adversarial compatibility
+  const advDiv = el("combo-adversarial");
+  const adv = data.adversarial || [];
+  if (!adv.length) {
+    advDiv.innerHTML = '<span style="color:#666">No adversarial compatibility data yet</span>';
+  } else {
+    let html = '<table class="systems-table" style="font-size:0.78rem"><thead><tr><th>Combo</th><th>System A</th><th>System B</th><th>Failure Overlap</th><th>Diversification</th><th>Rating</th></tr></thead><tbody>';
+    adv.slice(0, 15).forEach(a => {
+      const rating = a.diversification_score > 0.7 ? "EXCELLENT" : a.diversification_score > 0.5 ? "GOOD" : "POOR";
+      const ratingBadge = a.diversification_score > 0.7 ? "badge-passed" : a.diversification_score > 0.5 ? "badge-paper" : "badge-failed";
+      html += `<tr>
+        <td style="font-size:0.72rem;color:#888">${a.combo_id.split("|")[0]}</td>
+        <td style="color:#fff">${a.system_a}</td>
+        <td style="color:#fff">${a.system_b}</td>
+        <td class="metric-value ${a.failure_overlap_pct > 0.5 ? 'negative' : ''}">${(a.failure_overlap_pct * 100).toFixed(0)}%</td>
+        <td class="metric-value ${a.diversification_score > 0.5 ? 'positive' : 'negative'}">${a.diversification_score.toFixed(2)}</td>
+        <td><span class="badge ${ratingBadge}">${rating}</span></td>
+      </tr>`;
+    });
+    html += '</tbody></table>';
+    advDiv.innerHTML = html;
+  }
+
+  // Elimination log
+  const elimDiv = el("combo-elim-log");
+  const elims = data.elimination_log || [];
+  if (!elims.length) {
+    elimDiv.innerHTML = '<span style="color:#666">No elimination events yet</span>';
+  } else {
+    let html = '<div style="display:flex;flex-direction:column;gap:6px">';
+    elims.slice(0, 10).forEach(e => {
+      const icon = e.action === "ELIMINATED" ? "💀" : e.action === "RESURRECTED" ? "🔥" : e.action === "PROBATION" ? "⚠️" : "📋";
+      const color = e.action === "ELIMINATED" ? "#ef4444" : e.action === "RESURRECTED" ? "#f59e0b" : "#888";
+      const ts = e.timestamp ? new Date(e.timestamp).toLocaleString() : "--";
+      html += `<div style="padding:8px;background:#1e1e3a22;border-radius:6px;border-left:3px solid ${color}">
+        <span>${icon}</span>
+        <span style="color:#fff;font-weight:600">${e.action}</span>
+        <span style="color:#888;margin-left:8px">${e.combo_id}</span>
+        <div style="font-size:0.72rem;color:#666;margin-top:4px">${e.reason || ''} · ${ts}</div>
+      </div>`;
+    });
+    html += '</div>';
+    elimDiv.innerHTML = html;
+  }
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
   renderSystemsAE();
   bindEvents();
   updateTimestamps();
-  await Promise.all([loadBabyStrats(), loadStrategyManifest()]);
+  await Promise.all([loadBabyStrats(), loadStrategyManifest(), loadComboMetrics()]);
   renderUnregisteredStrategies();
   setInterval(async () => {
     updateTimestamps();

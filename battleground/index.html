@@ -1135,6 +1135,7 @@
         <div class="quick-links">
             <a class="quick-link" href="#panel-systems">Survivor Strategies</a>
             <a class="quick-link" href="#panel-bundles">Baby Bundles</a>
+            <a class="quick-link" href="#panel-combos">Meta-Strategy Combos</a>
             <a class="quick-link" href="#panel-baby">Baby Strat Indicators</a>
             <a class="quick-link" href="#panel-graduated"
                 >Graduated Baby Strats</a
@@ -1348,6 +1349,53 @@
                 <div id="bundles-grid" class="baby-strat-grid">
                     <!-- Populated by JS -->
                 </div>
+            </div>
+        </div>
+
+        <!-- PANEL: Meta-Strategy Combos -->
+        <div class="panel" id="panel-combos">
+            <div class="panel-header">
+                <div class="panel-title">
+                    <span class="icon">🧬</span> Meta-Strategy Combos
+                    <span style="font-size:0.75rem;color:#888;font-weight:400">(Permutation Engine v2.0 — Bayesian · Dempster-Shafer · Regime-Aware · Phoenix)</span>
+                </div>
+            </div>
+            <div class="panel-content">
+                <div class="verification-summary">
+                    <div class="verification-grid" id="combo-stats-grid">
+                        <div class="verification-pill"><span class="k">Total Permutations</span><span class="v" id="combo-total">--</span></div>
+                        <div class="verification-pill"><span class="k">Active Combos</span><span class="v" id="combo-active" style="color:#22c55e">--</span></div>
+                        <div class="verification-pill"><span class="k">Eliminated</span><span class="v" id="combo-eliminated" style="color:#ef4444">--</span></div>
+                        <div class="verification-pill"><span class="k">Phoenix Resurrected</span><span class="v" id="combo-resurrected" style="color:#f59e0b">--</span></div>
+                    </div>
+                </div>
+                <h4 style="color:#bfc8ff;font-size:0.85rem;margin:16px 0 8px;border-bottom:1px solid #1e1e3a;padding-bottom:6px">Top Winning Combos</h4>
+                <div style="overflow-x:auto">
+                    <table class="systems-table" id="combo-table">
+                        <thead>
+                            <tr>
+                                <th>Combo</th>
+                                <th>Logic</th>
+                                <th>Systems</th>
+                                <th>Trades</th>
+                                <th>WR</th>
+                                <th>Sharpe</th>
+                                <th>PF</th>
+                                <th>Max DD</th>
+                                <th>p-value</th>
+                                <th>Portfolio</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="combo-tbody"></tbody>
+                    </table>
+                </div>
+                <h4 style="color:#bfc8ff;font-size:0.85rem;margin:16px 0 8px;border-bottom:1px solid #1e1e3a;padding-bottom:6px">Walk-Forward Validation</h4>
+                <div id="combo-walkforward" style="font-size:0.8rem;color:#888">Loading...</div>
+                <h4 style="color:#bfc8ff;font-size:0.85rem;margin:16px 0 8px;border-bottom:1px solid #1e1e3a;padding-bottom:6px">Adversarial Compatibility</h4>
+                <div id="combo-adversarial" style="font-size:0.8rem;color:#888">Loading...</div>
+                <h4 style="color:#bfc8ff;font-size:0.85rem;margin:16px 0 8px;border-bottom:1px solid #1e1e3a;padding-bottom:6px">Elimination / Phoenix Log</h4>
+                <div id="combo-elim-log" style="font-size:0.8rem;color:#888">Loading...</div>
             </div>
         </div>
 
