@@ -1,0 +1,128 @@
+name: Hourly Master Picks to Discord
+
+on:
+  schedule:
+    # Every hour at minute 5
+    - cron: '5 * * * *'
+  workflow_dispatch:
+
+env:
+  PYTHONUNBUFFERED: 1
+
+jobs:
+  send-master-picks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      - name: Install dependencies
+        run: |
+          pip install aiohttp aiofiles requests
+      
+      - name: Aggregate signals
+        run: |
+          cd signal_aggregator
+          python << 'PYEOF'
+          import asyncio
+          import sys
+          import json
+          sys.path.insert(0, '.')
+          
+          from aggregator_fixed import FixedSignalAggregator
+          
+          async def main():
+              async with FixedSignalAggregator() as agg:
+                  consensus = await agg.aggregate_all_signals()
+                  agg.export_consensus('data/consensus_output.json')
+                  print(f"Active systems: {agg.get_active_systems_count()}")
+                  print(f"Consensus signals: {len(consensus)}")
+          
+          asyncio.run(main())
+          PYEOF
+      
+      - name: Send top picks to Discord
+        env:
+          DISCORD_MASTER_PICKS: ${{ secrets.DISCORD_MASTER_PICKS }}
+          DISCORD_FRESHPICKS: ${{ secrets.DISCORD_FRESHPICKS }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          python << 'PYEOF'
+          import os
+          import sys
+          import json
+          sys.path.insert(0, '.')
+          
+          from signal_aggregator.picks_router import PicksRouter
+          
+          def load_consensus_signals():
+              try:
+                  with open('signal_aggregator/data/consensus_output.json') as f:
+                      data = json.load(f)
+                  
+                  signals = []
+                  for symbol, consensus in data.get('signals', {}).items():
+                      for sig in consensus.get('signals', []):
+                          signals.append({
+                              'symbol': sig.get('symbol', symbol),
+                              'direction': sig.get('direction'),
+                              'confidence': sig.get('confidence', 0.5),
+                              'system': sig.get('system', 'unknown'),
+                              'entry_price': sig.get('entry_price'),
+                              'tp_price': sig.get('tp_price'),
+                              'sl_price': sig.get('sl_price'),
+                              'timeframe': sig.get('timeframe', '1h'),
+                              'quality_score': sig.get('quality_score', 0)
+                          })
+                  
+                  signals.sort(key=lambda x: x['confidence'], reverse=True)
+                  return signals
+              except Exception as e:
+                  print(f"Error: {e}")
+                  return []
+          
+          router = PicksRouter()
+          signals = load_consensus_signals()
+          
+          if not signals:
+              print("No signals found")
+              sys.exit(0)
+          
+          print(f"Total signals: {len(signals)}")
+          
+          # Filter for master picks (>=80% confidence)
+          master_picks = [s for s in signals if s['confidence'] >= 0.80]
+          fresh_picks = [s for s in signals if 0.60 <= s['confidence'] < 0.80]
+          
+          print(f"Master picks (>=80%): {len(master_picks)}")
+          print(f"Fresh picks (60-79%): {len(fresh_picks)}")
+          
+          # Send top 5 master picks
+          sent_master = 0
+          for sig in master_picks[:5]:
+              if router.send_signal(sig, 'master_picks'):
+                  sent_master += 1
+          
+          # Send top 10 fresh picks
+          sent_fresh = 0
+          for sig in fresh_picks[:10]:
+              if router.send_signal(sig, 'freshpicks'):
+                  sent_fresh += 1
+          
+          print(f"Sent {sent_master} to #master-picks, {sent_fresh} to #freshpicks")
+          PYEOF
+      
+      - name: Commit consensus data
+        run: |
+          git config --local user.email "picks@github.com"
+          git config --local user.name "Picks Bot"
+          git add signal_aggregator/data/consensus_output.json
+          git diff --cached --quiet || git commit -m "Update consensus picks [skip ci]"
+          git push || echo "No changes"
