@@ -840,6 +840,31 @@ TIER1_STRATEGIES = {
             "academic_basis": "Edleson 1988 Value Averaging + RSI-timed DCA: +2-5% vs standard DCA",
         },
     },
+    # ─── HIGH-SHARPE STRATEGIES (Mar 2, 2026 — Rounds 17-19) ───
+    "DXYWeeklyDropStrategy": {
+        "file": "baby_strategies/dxy_weekly_drop.py",
+        "agent": "claude_code_deep_research_r17",
+        "best_pair": "BTCUSDT",
+        "best_params": {"strong_week_threshold": 0.05, "tp_pct": 8.0, "sl_pct": 5.0},
+        "tier1_sharpe": 2.5,
+        "passed_pairs": ["BTCUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "academic_basis": "Jamie Coutts/Real Vision: 94% WR, +31.6% avg 90-day return on DXY drops",
+        },
+    },
+    "RedCandleMeanReversionStrategy": {
+        "file": "baby_strategies/red_candle_mean_reversion.py",
+        "agent": "claude_code_deep_research_r19",
+        "best_pair": "BTCUSDT",
+        "best_params": {"min_red_candles": 3, "rsi_period": 2, "rsi_threshold": 10},
+        "tier1_sharpe": 1.8,
+        "passed_pairs": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+        "survivor_validated": False,
+        "validation_stats": {
+            "academic_basis": "Connors & Alvarez: 65-72% WR, Sharpe 1.8-2.4, behavioral MR",
+        },
+    },
 }
 
 # Binance symbols to scan

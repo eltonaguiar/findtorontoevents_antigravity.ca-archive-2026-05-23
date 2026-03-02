@@ -79,6 +79,7 @@ def main():
         'Regime Adaptive': ['hurst_regime_filter', 'adx_range_mean_reversion', 'sma50_regime_filter'],
         'Calendar & Seasonal': ['fomc_drift_calendar', 'overnight_seasonality_btc', 'weekend_momentum'],
         'Contrarian Accumulators': ['contrarian_fg_tiered', 'dca_rsi_adaptive', 'drawdown_recovery_rsi'],
+        'High Sharpe (Research)': ['dxy_weekly_drop', 'red_candle_mean_reversion', 'pairs_spread_btceth', 'hurst_regime_filter'],
     }
 
     bundle_stats = []
