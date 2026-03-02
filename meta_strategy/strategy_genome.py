@@ -1,18 +1,30 @@
 """Strategy DNA / Evolutionary Optimization for the Meta-Strategy Permutation Engine.
 
-Encodes trading strategy combinations as "chromosomes" and uses evolutionary
-algorithms (tournament selection, uniform crossover, mutation) to discover
-optimal permutations that brute-force search would miss.
+v2.0 — Generative Strategy Synthesizer with full genomic encoding.
 
-Each genome encodes:
+Inspired by the "Strategy DNA" research concept: each trading strategy
+combination is encoded as a full genome with 4 chromosome groups:
+
+  1. ENTRY LOGIC GENES — indicator type, threshold, confirmation rules
+  2. EXIT LOGIC GENES — take-profit/stop-loss modes, trailing rules
+  3. RISK GENES — position sizing, max drawdown kill, volatility lookback
+  4. META GENES — regime preference, correlation tolerance, adaptation rate
+
+Plus structural genes:
   - systems: binary mask of which signal sources are active
-  - logic_type: combination logic (majority, unanimous, weighted, etc.)
+  - logic_type: combination logic (majority, unanimous, weighted, bayesian, etc.)
   - weights: per-system confidence weights [0.0, 1.0]
   - regime_gate: which market regime activates this combo
   - min_agreement: minimum systems that must agree
   - confluence_window: time window in minutes for signal matching
 
-Fitness function uses the same composite score as the permutation engine:
+Key features:
+  - Regime-aware mutation: tighter risk in volatile, longer lookbacks in trending
+  - Indicator gene library: consensus, weighted_vote, cascade, reversal_confirm
+  - Crossover with gene-level blending for risk parameters
+  - Multi-objective fitness with calmar ratio and statistical significance
+
+Fitness function:
   sharpe*20 + PF*15 + (30-maxDD)*1.5 + WR*50 + trades/20 + calmar*10
 
 Usage:
@@ -44,6 +56,7 @@ KNOWN_SYSTEMS = [
 LOGIC_TYPES = [
     "majority", "unanimous", "weighted", "cascade",
     "inverse", "consensus_plus_inverse", "evolved",
+    "bayesian", "dempster_shafer", "regime_aware",
 ]
 
 REGIME_GATES = ["bull", "bear", "sideways", "all"]
@@ -53,23 +66,82 @@ CONFLUENCE_WINDOWS = [15, 30, 60, 120, 240, 480, 1440]  # minutes
 DATA_DIR = Path(__file__).parent / "data"
 EVOLVED_PATH = DATA_DIR / "evolved_genomes.json"
 
+# ── Indicator Gene Library (entry/exit logic building blocks) ────
+
+ENTRY_INDICATOR_GENES = [
+    {"type": "consensus", "threshold": 0.6, "desc": "N systems agree above threshold"},
+    {"type": "weighted_vote", "threshold": 0.5, "desc": "Confidence-weighted majority"},
+    {"type": "cascade", "timeout_bars": 4, "desc": "Primary confirms, then secondary within timeout"},
+    {"type": "reversal_confirm", "lookback": 3, "desc": "Signal + price reversal pattern"},
+    {"type": "momentum_filter", "period": 14, "threshold": 0.0, "desc": "Only trade with momentum"},
+    {"type": "volume_confirm", "mult": 1.5, "desc": "Require above-average volume"},
+    {"type": "divergence_check", "period": 14, "desc": "RSI/price divergence confirmation"},
+    {"type": "regime_filter", "allowed": ["bull", "sideways"], "desc": "Only trade in specified regimes"},
+]
+
+EXIT_INDICATOR_GENES = [
+    {"type": "fixed_tp_sl", "tp_pct": 0.05, "sl_pct": 0.03},
+    {"type": "trailing_stop", "trail_pct": 0.02, "activation_pct": 0.03},
+    {"type": "time_exit", "max_bars": 48, "desc": "Exit after N bars regardless"},
+    {"type": "signal_exit", "desc": "Exit when opposing signal fires"},
+    {"type": "volatility_exit", "atr_mult": 2.0, "desc": "Exit at N*ATR from entry"},
+]
+
 # ── Genome dataclass ──────────────────────────────────────────────
 
 
 @dataclass
 class Genome:
-    """A single strategy chromosome."""
+    """A single strategy chromosome — full genomic encoding.
 
+    Chromosome groups:
+      1. Structural genes: systems, logic_type, weights, regime_gate, etc.
+      2. Entry logic genes: indicator rules for signal generation
+      3. Exit logic genes: how to close positions
+      4. Risk genes: position sizing and drawdown controls
+      5. Meta genes: adaptation parameters and correlation tolerance
+    """
+
+    # ── Structural genes ──
     systems: list[int]             # binary mask, len == len(KNOWN_SYSTEMS)
     logic_type: str                # one of LOGIC_TYPES
     weights: list[float]           # per-system weight [0.0, 1.0], same length as KNOWN_SYSTEMS
     regime_gate: str               # one of REGIME_GATES
     min_agreement: int             # 1..len(active systems)
     confluence_window: int         # minutes
+
+    # ── Entry logic genes ──
+    entry_genes: list = field(default_factory=lambda: [
+        {"type": "consensus", "threshold": 0.6}
+    ])
+
+    # ── Exit logic genes ──
+    exit_genes: list = field(default_factory=lambda: [
+        {"type": "fixed_tp_sl", "tp_pct": 0.05, "sl_pct": 0.03}
+    ])
+
+    # ── Risk genes ──
+    risk_genes: dict = field(default_factory=lambda: {
+        "position_size_pct": 0.02,      # 2% per trade
+        "max_drawdown_kill": 0.20,       # kill at 20% DD
+        "max_correlated_positions": 3,   # max positions with >0.7 correlation
+        "volatility_lookback": 20,       # bars for vol calculation
+    })
+
+    # ── Meta genes ──
+    meta_genes: dict = field(default_factory=lambda: {
+        "regime_preference": "any",      # any, trending, mean_reverting, volatile
+        "correlation_tolerance": 0.7,    # max allowed inter-system correlation
+        "adaptation_rate": 0.01,         # learning rate for online updates
+        "decay_factor": 0.95,            # weight decay for older signals
+    })
+
+    # ── Tracking ──
     fitness: float = 0.0
     combo_id: str = ""
     generation: int = 0
     metrics: dict = field(default_factory=dict)
+    dna_hash: str = ""                   # unique identifier for this exact genome
 
     @property
     def active_systems(self) -> list[str]:
@@ -86,9 +158,26 @@ class Genome:
         self.combo_id = "+".join(names) + f"|{self.logic_type}"
         return self.combo_id
 
+    def compute_dna_hash(self) -> str:
+        """Generate unique hash for this genome's complete configuration."""
+        import hashlib
+        dna_string = json.dumps({
+            "systems": self.systems,
+            "logic_type": self.logic_type,
+            "weights": [round(w, 2) for w in self.weights],
+            "regime_gate": self.regime_gate,
+            "entry_genes": self.entry_genes,
+            "exit_genes": self.exit_genes,
+            "risk_genes": self.risk_genes,
+            "meta_genes": self.meta_genes,
+        }, sort_keys=True)
+        self.dna_hash = hashlib.md5(dna_string.encode()).hexdigest()[:12]
+        return self.dna_hash
+
     def to_dict(self) -> dict:
         d = asdict(self)
         d["active_systems"] = self.active_systems
+        d["dna_hash"] = self.compute_dna_hash()
         return d
 
 
@@ -96,7 +185,7 @@ class Genome:
 
 
 def random_genome(rng: np.random.Generator, generation: int = 0) -> Genome:
-    """Create a random genome with 2-6 active systems."""
+    """Create a random genome with 2-6 active systems and full chromosome set."""
     n = len(KNOWN_SYSTEMS)
     n_active = rng.integers(2, min(7, n + 1))
     mask = [0] * n
@@ -106,13 +195,47 @@ def random_genome(rng: np.random.Generator, generation: int = 0) -> Genome:
     weights = [round(float(rng.uniform(0.3, 1.0)), 2) if mask[i] else 0.0
                for i in range(n)]
 
+    # Random entry logic genes (1-3 indicator genes)
+    n_entry = int(rng.integers(1, 4))
+    entry_genes = [
+        copy.deepcopy(ENTRY_INDICATOR_GENES[int(rng.integers(0, len(ENTRY_INDICATOR_GENES)))])
+        for _ in range(n_entry)
+    ]
+
+    # Random exit logic genes (1-2)
+    n_exit = int(rng.integers(1, 3))
+    exit_genes = [
+        copy.deepcopy(EXIT_INDICATOR_GENES[int(rng.integers(0, len(EXIT_INDICATOR_GENES)))])
+        for _ in range(n_exit)
+    ]
+
+    # Random risk genes
+    risk_genes = {
+        "position_size_pct": round(float(rng.uniform(0.01, 0.05)), 3),
+        "max_drawdown_kill": round(float(rng.uniform(0.10, 0.30)), 2),
+        "max_correlated_positions": int(rng.integers(1, 6)),
+        "volatility_lookback": int(rng.choice([10, 14, 20, 30, 50])),
+    }
+
+    # Random meta genes
+    meta_genes = {
+        "regime_preference": str(rng.choice(["any", "trending", "mean_reverting", "volatile"])),
+        "correlation_tolerance": round(float(rng.uniform(0.4, 0.9)), 2),
+        "adaptation_rate": round(float(rng.uniform(0.005, 0.05)), 3),
+        "decay_factor": round(float(rng.uniform(0.85, 0.99)), 2),
+    }
+
     g = Genome(
         systems=mask,
-        logic_type=rng.choice(LOGIC_TYPES),
+        logic_type=str(rng.choice(LOGIC_TYPES)),
         weights=weights,
-        regime_gate=rng.choice(REGIME_GATES),
+        regime_gate=str(rng.choice(REGIME_GATES)),
         min_agreement=int(rng.integers(1, n_active + 1)),
         confluence_window=int(rng.choice(CONFLUENCE_WINDOWS)),
+        entry_genes=entry_genes,
+        exit_genes=exit_genes,
+        risk_genes=risk_genes,
+        meta_genes=meta_genes,
         generation=generation,
     )
     g.build_combo_id()
@@ -210,16 +333,22 @@ def compute_fitness(metrics: dict) -> float:
 
 def crossover(parent_a: Genome, parent_b: Genome, rng: np.random.Generator,
               generation: int) -> Genome:
-    """Uniform crossover: each gene independently chosen from either parent."""
+    """Full genomic crossover: each chromosome group crossed independently.
+
+    Structural genes: uniform per-position crossover
+    Entry/exit genes: random selection from each parent's gene pool
+    Risk genes: arithmetic blend with ±10% noise
+    Meta genes: weighted average (better parent gets more weight)
+    """
     n = len(KNOWN_SYSTEMS)
+
+    # ── Structural genes ──
 
     # Systems mask: per-position coin flip
     child_mask = [
         parent_a.systems[i] if rng.random() < 0.5 else parent_b.systems[i]
         for i in range(n)
     ]
-
-    # Ensure at least 2 active systems
     if sum(child_mask) < 2:
         indices = list(range(n))
         rng.shuffle(indices)
@@ -236,18 +365,46 @@ def crossover(parent_a: Genome, parent_b: Genome, rng: np.random.Generator,
         for i in range(n)
     ]
 
-    # Logic type: pick from one parent
     logic = parent_a.logic_type if rng.random() < 0.5 else parent_b.logic_type
-
-    # Regime gate: pick from one parent
     regime = parent_a.regime_gate if rng.random() < 0.5 else parent_b.regime_gate
-
-    # Min agreement: average
-    min_ag = max(1, (parent_a.min_agreement + parent_b.min_agreement) // 2)
-    min_ag = min(min_ag, sum(child_mask))
-
-    # Confluence window: pick from one parent
+    min_ag = max(1, min((parent_a.min_agreement + parent_b.min_agreement) // 2,
+                         sum(child_mask)))
     cw = parent_a.confluence_window if rng.random() < 0.5 else parent_b.confluence_window
+
+    # ── Entry logic genes: pick from each parent's gene pool ──
+    all_entry = parent_a.entry_genes + parent_b.entry_genes
+    n_entry = max(1, min(len(all_entry), int(rng.integers(1, 4))))
+    child_entry = [copy.deepcopy(all_entry[int(rng.integers(0, len(all_entry)))])
+                   for _ in range(n_entry)]
+
+    # ── Exit logic genes ──
+    all_exit = parent_a.exit_genes + parent_b.exit_genes
+    n_exit = max(1, min(len(all_exit), int(rng.integers(1, 3))))
+    child_exit = [copy.deepcopy(all_exit[int(rng.integers(0, len(all_exit)))])
+                  for _ in range(n_exit)]
+
+    # ── Risk genes: arithmetic blend with noise ──
+    child_risk = {}
+    for key in parent_a.risk_genes:
+        val_a = parent_a.risk_genes[key]
+        val_b = parent_b.risk_genes[key]
+        if isinstance(val_a, (int, float)):
+            blended = (val_a + val_b) / 2 * float(rng.uniform(0.9, 1.1))
+            child_risk[key] = type(val_a)(round(blended, 3) if isinstance(val_a, float) else int(blended))
+        else:
+            child_risk[key] = val_a if rng.random() < 0.5 else val_b
+
+    # ── Meta genes: weighted average (fitter parent gets 60% weight) ──
+    child_meta = {}
+    better_parent = parent_a if parent_a.fitness >= parent_b.fitness else parent_b
+    worse_parent = parent_b if parent_a.fitness >= parent_b.fitness else parent_a
+    for key in parent_a.meta_genes:
+        val_a = better_parent.meta_genes.get(key)
+        val_b = worse_parent.meta_genes.get(key)
+        if isinstance(val_a, (int, float)) and isinstance(val_b, (int, float)):
+            child_meta[key] = round(val_a * 0.6 + val_b * 0.4, 3)
+        else:
+            child_meta[key] = val_a if rng.random() < 0.6 else val_b
 
     child = Genome(
         systems=child_mask,
@@ -256,14 +413,22 @@ def crossover(parent_a: Genome, parent_b: Genome, rng: np.random.Generator,
         regime_gate=regime,
         min_agreement=min_ag,
         confluence_window=cw,
+        entry_genes=child_entry,
+        exit_genes=child_exit,
+        risk_genes=child_risk,
+        meta_genes=child_meta,
         generation=generation,
     )
     child.build_combo_id()
     return child
 
 
-def mutate(genome: Genome, rng: np.random.Generator, mutation_rate: float = 0.15) -> Genome:
-    """Apply random mutations to a genome.
+def mutate(genome: Genome, rng: np.random.Generator, mutation_rate: float = 0.15,
+           market_regime: str = "unknown") -> Genome:
+    """Apply regime-aware mutations to a genome.
+
+    The research insight: mutation strategy should adapt to market conditions.
+    In volatile markets, tighten risk genes. In trending markets, extend lookbacks.
 
     Possible mutations (each applied independently with mutation_rate probability):
       - Flip a random system on/off
@@ -272,37 +437,40 @@ def mutate(genome: Genome, rng: np.random.Generator, mutation_rate: float = 0.15
       - Change regime gate
       - Change min_agreement by +/-1
       - Change confluence window
+      - Mutate entry/exit indicator genes
+      - Regime-aware risk gene mutations
+      - Meta gene adaptation
     """
     g = copy.deepcopy(genome)
     n = len(KNOWN_SYSTEMS)
 
+    # ── Structural gene mutations ──
+
     # Flip a system
     if rng.random() < mutation_rate:
-        idx = rng.integers(0, n)
+        idx = int(rng.integers(0, n))
         g.systems[idx] = 1 - g.systems[idx]
-        # Ensure at least 2 active
         if sum(g.systems) < 2:
             g.systems[idx] = 1
-            # Activate one more random system
             off_indices = [i for i in range(n) if g.systems[i] == 0]
             if off_indices:
-                g.systems[rng.choice(off_indices)] = 1
+                g.systems[int(rng.choice(off_indices))] = 1
 
     # Change logic type
     if rng.random() < mutation_rate:
-        g.logic_type = rng.choice(LOGIC_TYPES)
+        g.logic_type = str(rng.choice(LOGIC_TYPES))
 
     # Perturb a weight
     if rng.random() < mutation_rate:
         active_indices = [i for i in range(n) if g.systems[i] == 1]
         if active_indices:
-            idx = rng.choice(active_indices)
+            idx = int(rng.choice(active_indices))
             delta = float(rng.uniform(-0.1, 0.1))
             g.weights[idx] = round(max(0.05, min(1.0, g.weights[idx] + delta)), 2)
 
     # Change regime gate
     if rng.random() < mutation_rate:
-        g.regime_gate = rng.choice(REGIME_GATES)
+        g.regime_gate = str(rng.choice(REGIME_GATES))
 
     # Change min_agreement
     if rng.random() < mutation_rate:
@@ -313,12 +481,101 @@ def mutate(genome: Genome, rng: np.random.Generator, mutation_rate: float = 0.15
     if rng.random() < mutation_rate:
         g.confluence_window = int(rng.choice(CONFLUENCE_WINDOWS))
 
+    # ── Entry logic gene mutations ──
+
+    if rng.random() < mutation_rate * 0.5:
+        # Add a new indicator gene (5% chance)
+        if len(g.entry_genes) < 4:
+            new_gene = copy.deepcopy(
+                ENTRY_INDICATOR_GENES[int(rng.integers(0, len(ENTRY_INDICATOR_GENES)))]
+            )
+            g.entry_genes.append(new_gene)
+        # Or modify threshold on existing gene
+        elif g.entry_genes:
+            gene = g.entry_genes[int(rng.integers(0, len(g.entry_genes)))]
+            if "threshold" in gene:
+                gene["threshold"] = round(
+                    max(0.1, min(0.9, gene["threshold"] + float(rng.uniform(-0.1, 0.1)))),
+                    2,
+                )
+
+    # Remove a redundant entry gene (3% chance, keep at least 1)
+    if rng.random() < 0.03 and len(g.entry_genes) > 1:
+        g.entry_genes.pop(int(rng.integers(0, len(g.entry_genes))))
+
+    # ── Exit logic gene mutations ──
+
+    if rng.random() < mutation_rate * 0.5:
+        if g.exit_genes:
+            gene = g.exit_genes[int(rng.integers(0, len(g.exit_genes)))]
+            if "tp_pct" in gene:
+                gene["tp_pct"] = round(
+                    max(0.01, min(0.15, gene["tp_pct"] + float(rng.uniform(-0.01, 0.01)))),
+                    3,
+                )
+            if "sl_pct" in gene:
+                gene["sl_pct"] = round(
+                    max(0.005, min(0.08, gene["sl_pct"] + float(rng.uniform(-0.005, 0.005)))),
+                    3,
+                )
+
+    # ── Regime-aware risk gene mutations (KEY DNA CONCEPT) ──
+
+    if rng.random() < mutation_rate:
+        if market_regime == "volatile":
+            # Tighten risk controls in volatile markets
+            g.risk_genes["position_size_pct"] = round(
+                g.risk_genes["position_size_pct"] * float(rng.uniform(0.6, 0.9)), 3
+            )
+            g.risk_genes["max_drawdown_kill"] = round(
+                g.risk_genes["max_drawdown_kill"] * float(rng.uniform(0.7, 0.9)), 2
+            )
+        elif market_regime == "trending":
+            # Extend lookbacks in trending markets
+            g.risk_genes["volatility_lookback"] = int(
+                g.risk_genes["volatility_lookback"] * float(rng.uniform(1.1, 1.4))
+            )
+        elif market_regime == "sideways":
+            # Tighter TP/SL for mean reversion
+            for gene in g.exit_genes:
+                if "tp_pct" in gene:
+                    gene["tp_pct"] = round(gene["tp_pct"] * float(rng.uniform(0.7, 0.95)), 3)
+        else:
+            # Default: small random perturbation
+            g.risk_genes["position_size_pct"] = round(
+                max(0.005, min(0.10, g.risk_genes["position_size_pct"]
+                    + float(rng.uniform(-0.005, 0.005)))),
+                3,
+            )
+
+    # ── Meta gene mutations ──
+
+    if rng.random() < mutation_rate * 0.3:
+        g.meta_genes["correlation_tolerance"] = round(
+            max(0.3, min(0.95, g.meta_genes["correlation_tolerance"]
+                + float(rng.uniform(-0.05, 0.05)))),
+            2,
+        )
+        g.meta_genes["decay_factor"] = round(
+            max(0.80, min(0.99, g.meta_genes["decay_factor"]
+                + float(rng.uniform(-0.02, 0.02)))),
+            2,
+        )
+
+    # ── Cleanup ──
+
     # Sync weights for newly inactive systems
     for i in range(n):
         if g.systems[i] == 0:
             g.weights[i] = 0.0
         elif g.weights[i] == 0.0:
             g.weights[i] = round(float(rng.uniform(0.3, 1.0)), 2)
+
+    # Clamp risk genes
+    g.risk_genes["position_size_pct"] = max(0.005, min(0.10, g.risk_genes["position_size_pct"]))
+    g.risk_genes["max_drawdown_kill"] = max(0.05, min(0.50, g.risk_genes["max_drawdown_kill"]))
+    g.risk_genes["volatility_lookback"] = max(5, min(100, g.risk_genes["volatility_lookback"]))
+    g.risk_genes["max_correlated_positions"] = max(1, min(10, g.risk_genes["max_correlated_positions"]))
 
     g.build_combo_id()
     return g
