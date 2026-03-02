@@ -78,6 +78,22 @@ jobs:
           echo "Training ML meta-learner..."
           python -m meta_strategy.ml_meta_learner
 
+      - name: Train meta-label filter (Lopez de Prado)
+        if: steps.mode.outputs.mode == 'full' || steps.mode.outputs.mode == 'ml-train'
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          echo "Training meta-label filter..."
+          python -m meta_strategy.meta_label_filter || true
+
+      - name: Run autopoietic health check
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          python -m meta_strategy.autopoietic_monitor || true
+
       - name: Run elimination cycle
         if: steps.mode.outputs.mode == 'full' || steps.mode.outputs.mode == 'elimination'
         env:
