@@ -96,14 +96,32 @@ class PicksRouter:
             logger.warning(f"Invalid confidence for {signal.get('symbol')}: {confidence}")
             return False
         
-        # Price sanity check: entry price should be within 30% of current market price
-        # This catches stale/incorrect data like SOL at $142 when it's actually $88
+        # Price sanity check: entry price should be within acceptable range of current market price
+        # Uses different thresholds for LONG vs SHORT to handle surge scenarios
         symbol = signal.get('symbol', '')
+        direction = signal.get('direction', 'LONG')
         
         if PRICE_FETCHER_AVAILABLE:
+            # Different thresholds for LONG vs SHORT
+            # LONG: entry should be near or below current price (25% max deviation)
+            # SHORT: entry can be above current price (40% max deviation for surges)
+            if direction == 'LONG':
+                max_deviation = 25.0
+            else:  # SHORT
+                max_deviation = 40.0  # Higher threshold for short signals
+            
             is_valid_price, current_price, deviation = validate_entry_price(
-                symbol, entry, max_deviation_pct=30.0
+                symbol, entry, max_deviation_pct=max_deviation
             )
+            
+            # Additional check: For LONG, entry should not be ABOVE current price by much
+            if direction == 'LONG' and current_price and entry > current_price * 1.15:
+                logger.warning(
+                    f"LONG entry too high for {symbol}: "
+                    f"entry=${entry:.2f}, current=${current_price:.2f}"
+                )
+                return False
+            
             if not is_valid_price and current_price:
                 # Price is wrong - signal is invalid
                 return False
