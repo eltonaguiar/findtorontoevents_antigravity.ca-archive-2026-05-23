@@ -195,6 +195,11 @@ function handleLogin(e) {
     })
     .then(function (data) {
         if (data.error) {
+            // If it's a server/DB error, fall back to localStorage
+            if (data.error.toLowerCase().indexOf('database') >= 0 ||
+                data.error.toLowerCase().indexOf('connection') >= 0) {
+                throw new Error(data.error);
+            }
             showAuthError(data.error);
             return;
         }
@@ -202,13 +207,13 @@ function handleLogin(e) {
         var users = getUsers();
         users[email] = { password: password, created: todayStr() };
         saveUsers(users);
-        
+
         currentUser = email;
         localStorage.setItem('ft_currentUser', email);
         enterApp();
     })
     .catch(function (err) {
-        console.warn('API login failed, falling back to localStorage');
+        console.warn('API login failed, falling back to localStorage:', err.message);
         // Fallback to localStorage authentication
         var users = getUsers();
         if (!users[email]) {
