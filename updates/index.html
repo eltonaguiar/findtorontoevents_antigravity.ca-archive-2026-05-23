@@ -976,7 +976,182 @@ py quant_lab/scoring_engine.py --graveyard
 # Full scoring report (everything)
 py quant_lab/scoring_engine.py</pre>
 
-            <p style="margin-top:12px; color: #8b5cf6;"><b>Next Steps:</b> Phase 3 &mdash; ML feature engineering for exit optimization, transformer-based price forecasting, and reinforcement learning policy for dynamic allocation. Regulated-asset compliance screening in Phase 4.</p>
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>Module 4: Regime Analyzer (<code>quant_lab/regime_analyzer.py</code>)</h4>
+            <p>Implements the <b>Regime-Detection AI</b> persona from the research lab blueprint:</p>
+            <ul style="font-size: 0.85em; margin: 4px 0 8px 16px;">
+              <li><b>Regime Classification</b> &mdash; Classifies each strategy as trending/ranging and high-vol/low-vol using signal-to-noise ratio</li>
+              <li><b>Pearson Correlation Matrix</b> &mdash; Date-aligned PnL correlation across all strategies to detect redundancy</li>
+              <li><b>Diversification Score</b> &mdash; 1 &minus; avg(|pairwise correlation|); 1.0 = perfectly diversified</li>
+              <li><b>Natural Hedge Detection</b> &mdash; Anti-correlated pairs (r &lt; -0.3) that reduce portfolio volatility</li>
+              <li><b>Symbol Concentration Risk</b> &mdash; Flags when too many strategies trade the same symbol</li>
+            </ul>
+            <p><b>CLI:</b> <code>py quant_lab/regime_analyzer.py --correlation</code> or <code>--regimes</code> or <code>--concentration</code></p>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>Module 5: Regulated Asset Screener (<code>quant_lab/regulated_assets.py</code>)</h4>
+            <p>Implements the <b>Compliance-Check AI</b> persona &mdash; screens all traded assets against a regulatory taxonomy:</p>
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">Category</th>
+                <th>Examples</th>
+                <th>Status</th>
+                <th>Max Alloc</th>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Large-cap crypto</td><td>BTC, ETH</td><td><span style="color: #22c55e;">Approved</span></td><td>5% per asset</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Regulated stablecoins</td><td>USDC</td><td><span style="color: #22c55e;">Approved</span></td><td>5% per asset</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Mid-cap crypto</td><td>SOL, ADA, DOT, LINK</td><td><span style="color: #eab308;">Review needed</span></td><td>5% per asset</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">Meme coins</td><td>DOGE, SHIB</td><td><span style="color: #ef4444;">Caution</span></td><td>2% per asset</td>
+              </tr>
+            </table>
+            <p style="margin-top:8px;">Includes <b>manipulation risk scoring</b> (market cap tier + exchange count + category) and <b>compliance-constrained allocation</b> that caps meme coins at 2% and unknown assets at 1%.</p>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>Module 6: Stress Tester (<code>quant_lab/stress_tester.py</code>)</h4>
+            <p>Implements the <b>Portfolio-Allocator AI</b> and <b>Risk Management</b> personas:</p>
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">Scenario</th>
+                <th>Impact</th>
+                <th>Probability</th>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">70% Crypto Crash (2022-style)</td><td style="color: #ef4444;">-70% longs</td><td>5%/year</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">30% Regulatory Ban</td><td style="color: #ef4444;">-30% longs</td><td>10%/year</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Liquidity Freeze (FTX-style)</td><td style="color: #ef4444;">-50% all</td><td>3%/year</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">20% Flash Crash</td><td style="color: #f97316;">-20% longs</td><td>15%/year</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">100% Bull Run (halving)</td><td style="color: #22c55e;">+100% longs</td><td>8%/year</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">Stablecoin De-peg (UST-style)</td><td style="color: #ef4444;">-40% all</td><td>2%/year</td>
+              </tr>
+            </table>
+            <p style="margin-top:8px;"><b>Additional features:</b></p>
+            <ul style="font-size: 0.85em; margin: 4px 0 8px 16px;">
+              <li><b>Extended Ratios</b> &mdash; Calmar, Omega, Ulcer Index, Information Ratio (mutual-fund grade)</li>
+              <li><b>Monte Carlo Ruin Probability</b> &mdash; 5000 simulations per budget tier, 50% capital loss threshold</li>
+              <li><b>Walk-Forward Validation</b> &mdash; 3-fold chronological split to verify edge persistence over time</li>
+              <li><b>Automated Risk Alerts</b> &mdash; Triggers on Sharpe &lt; 0.8, DD &gt; 25%, Kelly &le; 0, negative expectancy</li>
+            </ul>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>AI-Persona Stack (Research Lab Blueprint)</h4>
+            <p>The 6 modules map to the institutional AI-persona workflow:</p>
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">AI Persona</th>
+                <th>Module</th>
+                <th>Output</th>
+                <th>Status</th>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Quant-Metrics AI</td><td>kpi_engine.py</td><td>metrics-dashboard.json</td><td><span style="color: #22c55e;">LIVE</span></td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Regime-Detection AI</td><td>regime_analyzer.py</td><td>regime-matrix.json</td><td><span style="color: #22c55e;">LIVE</span></td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Portfolio-Allocator AI</td><td>whatif_simulator.py</td><td>allocation-blueprint.json</td><td><span style="color: #22c55e;">LIVE</span></td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Compliance-Check AI</td><td>regulated_assets.py</td><td>compliance-matrix.json</td><td><span style="color: #22c55e;">LIVE</span></td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Bundle Scoring AI</td><td>scoring_engine.py</td><td>scoring-report.json</td><td><span style="color: #22c55e;">LIVE</span></td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Risk-Management AI</td><td>stress_tester.py</td><td>stress-test.json</td><td><span style="color: #22c55e;">LIVE</span></td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">ML-Model AI</td><td><em>planned</em></td><td>model-performance.json</td><td><span style="color: #eab308;">NEXT</span></td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">Report-Synthesiser AI</td><td><em>planned</em></td><td>Discord embed / dashboard</td><td><span style="color: #6b7280;">PLANNED</span></td>
+              </tr>
+            </table>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>Winning vs Losing System Diagnostic</h4>
+            <table style="width:100%; font-size: 0.82em; border-collapse: collapse;">
+              <tr style="border-bottom: 1px solid #2a2a3e;">
+                <th style="text-align:left; padding:4px;">Winning System</th>
+                <th style="text-align:left;">Losing System</th>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Positive expectancy after slippage</td><td>Negative expectancy once costs added</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Sharpe &ge; 1.0, Sortino &ge; 1.5, Kelly &gt; 0</td><td>Sharpe &lt; 0.8, Kelly &le; 0</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">High-liquidity assets (MCap &gt; $5B)</td><td>Ultra-low-cap with thin order books</td>
+              </tr>
+              <tr style="border-bottom: 1px solid #1a1a2e;">
+                <td style="padding:4px;">Regime-agnostic or regime-adjusted</td><td>Single-regime dependency</td>
+              </tr>
+              <tr>
+                <td style="padding:4px;">Max DD &le; 20%, transparent methodology</td><td>Unbounded DD &gt; 30%, opaque methods</td>
+              </tr>
+            </table>
+
+            <hr style="border-color: #1e1e2e; margin: 16px 0;">
+
+            <h4>Complete CLI Reference</h4>
+            <pre style="background: #0d0d1a; padding: 12px; border-radius: 6px; font-size: 0.8em; overflow-x: auto;">
+# ── KPI Engine ──
+py quant_lab/kpi_engine.py                          # Full KPI report
+py quant_lab/kpi_engine.py --strategy X --format json --save
+
+# ── What-If Simulator ──
+py quant_lab/whatif_simulator.py --budget high --source top3 --alloc kelly
+py quant_lab/whatif_simulator.py --compare-all
+
+# ── Scoring Engine ──
+py quant_lab/scoring_engine.py                      # Full scoring report
+py quant_lab/scoring_engine.py --hidden-gems        # Hidden gem discovery
+py quant_lab/scoring_engine.py --clusters 4         # Strategy clustering
+py quant_lab/scoring_engine.py --tails              # Tail event miners
+py quant_lab/scoring_engine.py --graveyard          # Resurrection candidates
+
+# ── Regime Analyzer ──
+py quant_lab/regime_analyzer.py                     # Full regime report
+py quant_lab/regime_analyzer.py --correlation       # Correlation matrix
+py quant_lab/regime_analyzer.py --regimes           # Regime sensitivity
+py quant_lab/regime_analyzer.py --concentration     # Symbol concentration
+
+# ── Regulated Assets ──
+py quant_lab/regulated_assets.py                    # Full compliance report
+py quant_lab/regulated_assets.py --screen           # Asset screening
+py quant_lab/regulated_assets.py --allocate --budget 1000
+
+# ── Stress Tester ──
+py quant_lab/stress_tester.py                       # Full stress test
+py quant_lab/stress_tester.py --scenarios           # Scenario analysis
+py quant_lab/stress_tester.py --ruin --budget 500   # Ruin probability
+py quant_lab/stress_tester.py --alerts              # Risk alerts
+py quant_lab/stress_tester.py --walkforward         # Walk-forward validation</pre>
+
+            <p style="margin-top:12px; color: #8b5cf6;"><b>Next Steps:</b> ML-Model AI (XGBoost/TFT walk-forward), Report-Synthesiser AI (Discord health-check bot with paginated embeds), automated nightly risk alerts, and governance audit trail to <code>quant_lab/audit/</code>.</p>
           </div>
         </div>
 
