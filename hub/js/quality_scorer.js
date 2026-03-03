@@ -272,6 +272,8 @@ class QualityScorer {
 
 // Create global instance for use in other scripts
 if (typeof window !== 'undefined') {
+  // Expose the class globally for external scripts that instantiate it directly
+  window.QualityScorer = QualityScorer;
   window.qualityScorer = new QualityScorer();
 }
 

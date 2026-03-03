@@ -88,9 +88,11 @@ class ConsensusEngine {
     results.forEach((result, index) => {
       const sys = systems[index];
       if (result.status === 'fulfilled' && result.value) {
+        const { activePicks, closedPicks } = result.value;
         this.systemData.set(sys.id, {
           system: sys,
-          data: result.value,
+          data: activePicks,
+          closedData: closedPicks || [],
           timestamp: new Date()
         });
       } else {
@@ -106,17 +108,34 @@ class ConsensusEngine {
   }
 
   /**
-   * Fetch data for a single system
+   * Fetch data for a single system (active + closed picks)
    */
   async fetchSystemData(system) {
-    const url = system.data_endpoints?.active;
-    if (!url) return null;
-    
+    const activeUrl = system.data_endpoints?.active;
+    if (!activeUrl) return null;
+
     try {
-      const response = await fetch(url, { cache: 'no-store' });
-      if (!response.ok) return null;
-      const data = await response.json();
-      return this.normalizePicks(data, system);
+      const activeResp = await fetch(activeUrl, { cache: 'no-store' });
+      if (!activeResp.ok) return null;
+      const activeData = await activeResp.json();
+      const activePicks = this.normalizePicks(activeData, system);
+
+      // Also fetch closed picks for performance metrics
+      let closedPicks = [];
+      const closedUrl = system.data_endpoints?.closed;
+      if (closedUrl) {
+        try {
+          const closedResp = await fetch(closedUrl, { cache: 'no-store' });
+          if (closedResp.ok) {
+            const closedData = await closedResp.json();
+            closedPicks = this.normalizePicks(closedData, system);
+          }
+        } catch (e) {
+          console.debug(`[ConsensusEngine] No closed picks for ${system.id}`);
+        }
+      }
+
+      return { activePicks, closedPicks };
     } catch (error) {
       throw error;
     }
@@ -329,7 +348,8 @@ class ConsensusEngine {
     
     this.systemData.forEach((data, systemId) => {
       const picks = data.data || [];
-      const metrics = this.calculateSystemMetrics(picks);
+      const closedPicks = data.closedData || [];
+      const metrics = this.calculateSystemMetrics(picks, closedPicks);
       
       leaderboard.push({
         systemId,
@@ -346,27 +366,78 @@ class ConsensusEngine {
   }
 
   /**
-   * Calculate metrics for a system's picks
+   * Extract PnL from a pick (handles different field names across systems)
+   * Mercury2: realized_pnl_pct | Alpha Engine: pnl_pct | Others: realized_pnl, pnl
    */
-  calculateSystemMetrics(picks) {
-    const activePicks = picks.filter(p => !p.raw?.exit_price);
-    const closedPicks = picks.filter(p => p.raw?.exit_price || p.raw?.status?.toLowerCase().includes('closed'));
-    
-    const total = picks.length;
-    const wins = closedPicks.filter(p => (p.raw?.realized_pnl_pct || 0) > 0).length;
-    const losses = closedPicks.filter(p => (p.raw?.realized_pnl_pct || 0) < 0).length;
-    const winRate = closedPicks.length > 0 ? wins / closedPicks.length : 0;
-    
-    const pnls = closedPicks.map(p => p.raw?.realized_pnl_pct || 0);
+  extractPnl(pick) {
+    const r = pick.raw || pick;
+    return r.realized_pnl_pct ?? r.pnl_pct ?? r.realized_pnl ?? r.pnl ?? 0;
+  }
+
+  /**
+   * Check if a pick is a win based on status or PnL
+   */
+  isWin(pick) {
+    const r = pick.raw || pick;
+    const status = (r.status || '').toUpperCase();
+    if (status === 'WIN' || status === 'WON' || status === 'TP_HIT') return true;
+    if (status === 'LOSS' || status === 'LOST' || status === 'SL_HIT') return false;
+    return this.extractPnl(pick) > 0;
+  }
+
+  /**
+   * Calculate metrics for a system's picks using closed picks from separate file
+   */
+  calculateSystemMetrics(activePicks, closedPicksFromFile = []) {
+    // Use the dedicated closed picks file (the real source of truth)
+    // Fall back to checking active picks for any that have exit_price (inline closed)
+    const inlineClosed = activePicks.filter(p => {
+      const r = p.raw || {};
+      const status = (r.status || '').toUpperCase();
+      return r.exit_price || status === 'WIN' || status === 'WON' ||
+             status === 'LOSS' || status === 'LOST' || status === 'TP_HIT' ||
+             status === 'SL_HIT' || status.includes('CLOSED');
+    });
+
+    // Merge: closed file picks + any inline closed (deduplicated by symbol+timestamp)
+    const closedMap = new Map();
+    for (const p of closedPicksFromFile) {
+      const key = `${p.symbol}_${p.raw?.timestamp || p.raw?.created_at || p.raw?.entry_date || ''}`;
+      closedMap.set(key, p);
+    }
+    for (const p of inlineClosed) {
+      const key = `${p.symbol}_${p.raw?.timestamp || p.raw?.created_at || p.raw?.entry_date || ''}`;
+      if (!closedMap.has(key)) closedMap.set(key, p);
+    }
+    const allClosed = [...closedMap.values()];
+
+    // Filter to last 30 days for 30-day Sharpe
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000);
+    const recentClosed = allClosed.filter(p => {
+      const ts = p.raw?.exit_time || p.raw?.exit_date || p.raw?.last_checked || p.timestamp;
+      return ts ? new Date(ts) >= thirtyDaysAgo : true;
+    });
+
+    const wins = recentClosed.filter(p => this.isWin(p)).length;
+    const losses = recentClosed.length - wins;
+    const winRate = recentClosed.length > 0 ? wins / recentClosed.length : 0;
+
+    const pnls = recentClosed.map(p => this.extractPnl(p));
     const avgPnl = pnls.length > 0 ? pnls.reduce((a, b) => a + b, 0) / pnls.length : 0;
-    
-    // Calculate Sharpe (simplified)
     const sharpe = this.calculateSharpe(pnls);
-    
+
+    const activeOnly = activePicks.filter(p => {
+      const r = p.raw || {};
+      const status = (r.status || '').toUpperCase();
+      return !r.exit_price && status !== 'WIN' && status !== 'WON' &&
+             status !== 'LOSS' && status !== 'LOST';
+    });
+
     return {
-      totalPicks: total,
-      activePicks: activePicks.length,
-      closedPicks: closedPicks.length,
+      totalPicks: activePicks.length + allClosed.length,
+      activePicks: activeOnly.length,
+      closedPicks: recentClosed.length,
+      allTimeClosed: allClosed.length,
       wins,
       losses,
       winRate,
@@ -376,7 +447,7 @@ class ConsensusEngine {
         sharpe_ratio: sharpe,
         win_rate: winRate,
         max_drawdown: 0.15,
-        total_trades: closedPicks.length
+        total_trades: recentClosed.length
       })
     };
   }

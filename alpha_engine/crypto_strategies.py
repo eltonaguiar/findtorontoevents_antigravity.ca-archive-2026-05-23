@@ -85,7 +85,7 @@ from config import (
     CRYPTO_SYMBOLS, CATEGORY_RISK, ICHIMOKU_PARAMS,
     WYCKOFF_PARAMS, SMC_PARAMS,
     BINANCE_FUTURES_BASE, BINANCE_BASE,
-    FEAR_GREED_URL, COINGECKO_BASE,
+    FEAR_GREED_URL, COINGECKO_BASE, CRYPTOCOMPARE_BASE,
 )
 from community_strategies import COMMUNITY_CRYPTO_STRATEGIES
 from indicators import (
@@ -916,14 +916,41 @@ def coingecko_trending_volume(data: dict[str, pd.DataFrame],
     if trending_data is None:
         trending_data = _fetch_json(f"{COINGECKO_BASE}/search/trending")
 
-    if not trending_data or "coins" not in trending_data:
-        return signals
-
     trending_ids = set()
-    for coin in trending_data.get("coins", []):
-        item = coin.get("item", {})
-        sym = item.get("symbol", "").upper()
-        trending_ids.add(sym)
+    if trending_data and "coins" in trending_data:
+        for coin in trending_data.get("coins", []):
+            item = coin.get("item", {})
+            sym = item.get("symbol", "").upper()
+            trending_ids.add(sym)
+
+    # Fallback: CryptoCompare top volume coins if CoinGecko failed
+    if not trending_ids:
+        cc_data = _fetch_json(f"{CRYPTOCOMPARE_BASE}/top/totalvolfull?limit=10&tsym=USD")
+        if cc_data and "Data" in cc_data:
+            for coin in cc_data["Data"]:
+                sym = coin.get("CoinInfo", {}).get("Name", "").upper()
+                if sym:
+                    trending_ids.add(sym)
+
+    # Fallback 2: Binance 24h top gainers
+    if not trending_ids:
+        try:
+            req = urllib.request.Request(
+                f"{BINANCE_BASE}/api/v3/ticker/24hr",
+                headers={"User-Agent": "AlphaEngine/1.0"}
+            )
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                tickers = json.loads(resp.read())
+            usdt = [t for t in tickers if t["symbol"].endswith("USDT")
+                    and float(t.get("quoteVolume", 0)) > 1_000_000]
+            usdt.sort(key=lambda t: float(t.get("priceChangePercent", 0)), reverse=True)
+            for t in usdt[:10]:
+                trending_ids.add(t["symbol"].replace("USDT", ""))
+        except Exception:
+            pass
+
+    if not trending_ids:
+        return signals
 
     # Map CoinGecko symbols to our yfinance tickers
     for symbol, info in CRYPTO_SYMBOLS.items():
@@ -987,7 +1014,8 @@ def coingecko_trending_volume(data: dict[str, pd.DataFrame],
 # =========================================================================
 
 def _fetch_btc_dominance() -> float:
-    """Fetch BTC market dominance from CoinGecko free API. Returns 0.0 on failure."""
+    """Fetch BTC market dominance with multi-source fallback. Returns 0.0 on failure."""
+    # Source 1: CoinGecko
     try:
         url = f"{COINGECKO_BASE}/global"
         req = urllib.request.Request(url, headers={"User-Agent": "AlphaEngine/1.0"})
@@ -995,7 +1023,19 @@ def _fetch_btc_dominance() -> float:
             d = json.loads(resp.read())
             return d["data"]["market_cap_percentage"].get("btc", 0.0)
     except Exception:
-        return 0.0
+        pass
+    # Source 2: CoinCap
+    try:
+        btc_r = _fetch_json("https://api.coincap.io/v2/assets/bitcoin", timeout=8)
+        global_r = _fetch_json("https://api.coincap.io/v2/assets?limit=50", timeout=8)
+        if btc_r and global_r:
+            btc_mcap = float(btc_r["data"]["marketCapUsd"])
+            total_mcap = sum(float(a["marketCapUsd"]) for a in global_r["data"])
+            if total_mcap > 0:
+                return (btc_mcap / total_mcap) * 100
+    except Exception:
+        pass
+    return 0.0
 
 
 def _btc_dominance_7d_ago() -> float:

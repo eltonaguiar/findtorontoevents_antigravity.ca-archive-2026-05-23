@@ -255,14 +255,8 @@ def fetch_whale_trades(yf_symbol: str, min_usd: float = 100_000) -> dict:
         return {}
 
 
-def fetch_coingecko_trending() -> list:
-    """
-    Fetch CoinGecko trending coins list (top 7 trending last 24h).
-    Free API, no key required. Returns list of coin symbols.
-    """
-    cached = _cache_get("cg_trending")
-    if cached:
-        return cached
+def _fetch_coingecko_trending_direct() -> list:
+    """Try CoinGecko trending API directly."""
     try:
         resp = requests.get(f"{_COINGECKO_BASE}/search/trending", timeout=8)
         if resp.status_code != 200:
@@ -274,11 +268,109 @@ def fetch_coingecko_trending() -> list:
             sym = c.get("item", {}).get("symbol", "").upper()
             if sym:
                 symbols.append(sym + "-USD")
-        _cache_set("cg_trending", symbols)
         return symbols
     except Exception as e:
         logger.debug(f"CoinGecko trending failed: {e}")
         return []
+
+
+def _fetch_cryptocompare_trending() -> list:
+    """Fallback 1: CryptoCompare top coins by 24h volume change."""
+    try:
+        url = "https://min-api.cryptocompare.com/data/top/totalvolfull?limit=10&tsym=USD"
+        resp = requests.get(url, timeout=8, headers={"User-Agent": "KIMI/11.0"})
+        if resp.status_code != 200:
+            return []
+        data = resp.json().get("Data", [])
+        symbols = []
+        for coin in data:
+            info = coin.get("CoinInfo", {})
+            sym = info.get("Name", "").upper()
+            if sym:
+                symbols.append(sym + "-USD")
+        logger.info(f"CryptoCompare trending fallback: {len(symbols)} coins")
+        return symbols
+    except Exception as e:
+        logger.debug(f"CryptoCompare trending failed: {e}")
+        return []
+
+
+def _fetch_binance_top_gainers() -> list:
+    """Fallback 2: Binance 24h top gainers by price change percent."""
+    try:
+        resp = requests.get(
+            f"{_BINANCE_BASE}/api/v3/ticker/24hr", timeout=10
+        )
+        if resp.status_code != 200:
+            return []
+        tickers = resp.json()
+        # Filter USDT pairs, sort by 24h price change
+        usdt_pairs = [
+            t for t in tickers
+            if t["symbol"].endswith("USDT")
+            and float(t.get("quoteVolume", 0)) > 1_000_000  # min $1M volume
+        ]
+        usdt_pairs.sort(key=lambda t: float(t.get("priceChangePercent", 0)), reverse=True)
+        symbols = []
+        for t in usdt_pairs[:10]:
+            base = t["symbol"].replace("USDT", "")
+            symbols.append(base + "-USD")
+        logger.info(f"Binance top gainers fallback: {len(symbols)} coins")
+        return symbols
+    except Exception as e:
+        logger.debug(f"Binance top gainers failed: {e}")
+        return []
+
+
+def _fetch_coincap_trending() -> list:
+    """Fallback 3: CoinCap top assets by 24h change."""
+    try:
+        resp = requests.get(
+            "https://api.coincap.io/v2/assets?limit=15",
+            timeout=8, headers={"User-Agent": "KIMI/11.0"}
+        )
+        if resp.status_code != 200:
+            return []
+        assets = resp.json().get("data", [])
+        # Sort by absolute 24h change (most volatile = most trending)
+        assets.sort(key=lambda a: abs(float(a.get("changePercent24Hr", 0))), reverse=True)
+        symbols = []
+        for a in assets[:10]:
+            sym = a.get("symbol", "").upper()
+            if sym:
+                symbols.append(sym + "-USD")
+        logger.info(f"CoinCap trending fallback: {len(symbols)} coins")
+        return symbols
+    except Exception as e:
+        logger.debug(f"CoinCap trending failed: {e}")
+        return []
+
+
+def fetch_coingecko_trending() -> list:
+    """
+    Fetch trending coins with multi-source fallback chain.
+    Priority: CoinGecko → CryptoCompare → Binance 24h gainers → CoinCap.
+    Returns list of coin symbols (e.g. ['BTC-USD', 'ETH-USD']).
+    """
+    cached = _cache_get("cg_trending")
+    if cached:
+        return cached
+
+    # Try each source in order
+    for source_name, fetcher in [
+        ("CoinGecko", _fetch_coingecko_trending_direct),
+        ("CryptoCompare", _fetch_cryptocompare_trending),
+        ("Binance 24h Gainers", _fetch_binance_top_gainers),
+        ("CoinCap", _fetch_coincap_trending),
+    ]:
+        symbols = fetcher()
+        if symbols:
+            logger.info(f"Trending source: {source_name} ({len(symbols)} coins)")
+            _cache_set("cg_trending", symbols)
+            return symbols
+
+    logger.warning("All trending data sources failed")
+    return []
 
 
 def fetch_funding_rate_history(yf_symbol: str, limit: int = 8) -> list:
