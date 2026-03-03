@@ -23,6 +23,10 @@ from pathlib import Path
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# Maximum age (in seconds) for a signal to be considered fresh.
+# Signals older than this are dropped before aggregation.
+SIGNAL_FRESHNESS_MAX_SECONDS = 900  # 15 minutes
+
 
 class SignalDirection(Enum):
     LONG = "LONG"
@@ -180,19 +184,54 @@ class FixedSignalAggregator:
         self._update_system_status(system_name, 'inactive', 0)
         return []
     
+    def _is_signal_fresh(self, pick: dict, system_name: str) -> bool:
+        """
+        Check if a raw pick dict has a timestamp within SIGNAL_FRESHNESS_MAX_SECONDS.
+
+        Returns True when no parseable timestamp is present (backwards-compatible).
+        """
+        ts_raw = pick.get("timestamp") or pick.get("generated_at")
+        if ts_raw is None:
+            return True
+
+        try:
+            from datetime import timezone
+            if isinstance(ts_raw, (int, float)):
+                sig_time = datetime.fromtimestamp(ts_raw, tz=timezone.utc)
+            else:
+                ts_str = str(ts_raw)
+                if ts_str.endswith("Z"):
+                    ts_str = ts_str[:-1] + "+00:00"
+                sig_time = datetime.fromisoformat(ts_str)
+                if sig_time.tzinfo is None:
+                    sig_time = sig_time.replace(tzinfo=timezone.utc)
+            age = (datetime.now(tz=timezone.utc) - sig_time).total_seconds()
+            if age > SIGNAL_FRESHNESS_MAX_SECONDS:
+                logger.warning(
+                    "%s: Dropping stale signal %s (age=%.0fs, max=%ds)",
+                    system_name,
+                    pick.get("symbol", "UNKNOWN"),
+                    age,
+                    SIGNAL_FRESHNESS_MAX_SECONDS,
+                )
+                return False
+        except Exception:
+            pass  # unparseable -> treat as fresh
+        return True
+
     def _parse_signals(self, data, system_name: str) -> List[Signal]:
         """Parse signals from various formats."""
         signals = []
-        
+
         # Handle different response formats
         picks = data
         if isinstance(data, dict):
             picks = data.get('picks', data.get('signals', data.get('active_picks', [])))
-        
+
         if not isinstance(picks, list):
             logger.warning(f"{system_name}: Unexpected data format")
             return []
-        
+
         for pick in picks:
             try:
                 # Handle direction
@@ -206,13 +245,17 @@ class FixedSignalAggregator:
                 else:
                     continue
                 
+                # Freshness SLA: drop stale signals before aggregation
+                if not self._is_signal_fresh(pick, system_name):
+                    continue
+
                 # Get confidence
                 confidence = pick.get('confidence', pick.get('quality_score', 50))
                 if isinstance(confidence, (int, float)):
                     confidence = confidence / 100.0 if confidence > 1 else confidence
                 else:
                     confidence = 0.5
-                
+
                 signal = Signal(
                     symbol=pick.get('symbol', pick.get('pair', 'UNKNOWN')),
                     direction=direction,

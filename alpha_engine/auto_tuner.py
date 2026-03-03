@@ -106,6 +106,8 @@ HARD_DISABLED_STRATEGIES = {
 
 # Strategies restricted to specific directions (great one way, terrible the other)
 # Based on closed-pick long/short analysis (Feb 26 2026)
+# Updated Mar 3 2026: Alpha LONG 25.95% WR / -1.01% expectancy vs SHORT 64.71% WR / +2.12%
+# Added more SELL-only restrictions for strategies with negative long-side expectancy
 DIRECTION_RESTRICTED_STRATEGIES = {
     # SELL-only: amazing SHORT record, mediocre/bad LONG
     "autocorrelation_exploiter": "SELL",   # SELL 4/4=100% +16.7% vs BUY 1/2=50%
@@ -113,10 +115,17 @@ DIRECTION_RESTRICTED_STRATEGIES = {
     "multi_sigma_reversal": "SELL",        # SELL 3/3=100% +10.9% (no BUY data)
     "volume_profile_value_area": "SELL",   # SELL 3/3=100% +12.8% vs BUY 1/2=50%
     "community_london_breakout_v2_forex": "SELL",  # Early data favored short side
+    "hurst_regime_adaptive": "SELL",       # Recent direction split favors SELL deployment
+    # --- Added Mar 3 2026: negative long-side expectancy in forward data ---
+    "connors_rsi2_crypto": "SELL",         # Mean-reversion: LONG buys dips that keep dipping; SHORT catches overextensions
+    "vwap_sd_mean_reversion": "SELL",      # VWAP reversion shorts outperform longs in current regime
+    "community_rsi_extreme_reversal_crypto": "SELL",  # RSI extreme: short overbought works, long oversold fails
+    "rsi_macd_confluence": "SELL",         # MACD divergence shorts validated, longs drag overall WR down
+    "funding_rate_carry": "SELL",          # Carry trade is inherently short overleveraged longs
+    "oi_funding_squeeze": "SELL",          # OI squeeze: short side captures liquidation cascades
     # BUY-only: strong LONG record
     "fear_greed_extreme_dca": "BUY",       # BUY 3/3=100% +6.0% (contrarian by nature)
     # spike_macd_divergence: moved to HARD_DISABLED (insufficient edge, +$61 on 3 trades)
-    "hurst_regime_adaptive": "SELL",       # Recent direction split favors SELL deployment
 }
 
 # ---------------------------------------------------------------------------

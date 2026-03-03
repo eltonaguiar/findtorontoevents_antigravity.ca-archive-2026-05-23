@@ -39,11 +39,31 @@ MIN_SYSTEM_WR = 0.50        # Only systems with >50% forward WR
 MAX_ENTRY_ROOM_USED = 0.60  # Skip picks where price already >60% to TP
 MIN_CLOSED_TRADES = 3       # Need at least 3 closed trades to trust WR
 MIN_SCORE_THRESHOLD = 0.20  # Cost-aware: picks below this score are noise
+MIN_RISK_REWARD = 1.5       # RR gate: only picks with R:R >= 1.5 qualify
 MAX_CRYPTO_SAME_DIR = 2     # Correlation cap: max N crypto picks in same direction (tightened from 3)
 ROLLING_WR_SUSPEND = 0.45   # Suppress system picks when rolling WR < 45%
 ROLLING_WR_WINDOW = 20      # Rolling WR computed over last N closed picks
+MIN_CONSENSUS_SYSTEMS = 2   # Consensus: top picks require >= 2 agreeing systems
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+# ── Core Whitelist (loaded at startup) ────────────────────────
+_CORE_WHITELIST: dict | None = None
+
+def _load_core_whitelist() -> dict:
+    """Load core_whitelist.json. Returns dict with core_strategies, kill_list, etc."""
+    global _CORE_WHITELIST
+    if _CORE_WHITELIST is not None:
+        return _CORE_WHITELIST
+    wl_path = REPO_ROOT / "trading" / "data" / "core_whitelist.json"
+    try:
+        with open(wl_path, "r", encoding="utf-8") as f:
+            _CORE_WHITELIST = json.load(f)
+        print(f"  [WHITELIST] Loaded core_whitelist.json: {len(_CORE_WHITELIST.get('core_strategies', []))} core, "
+              f"{len(_CORE_WHITELIST.get('kill_list', []))} killed")
+    except Exception:
+        _CORE_WHITELIST = {}
+    return _CORE_WHITELIST
 
 # System tiers control Discord visibility:
 #   "pro"    = Always shown in FC-PRO picks (proven performers)
@@ -284,6 +304,92 @@ def _compute_strategy_stats() -> dict[str, dict]:
         s["wr"] = s["wins"] / s["total"] if s["total"] > 0 else 0.0
 
     return stats
+
+
+STALE_THRESHOLD_DAYS = 7  # Strategies with no signal in 7+ days are flagged stale
+
+
+def check_signal_staleness() -> dict[str, dict]:
+    """Check each strategy's most recent signal timestamp across all systems.
+
+    Returns dict of stale strategies:
+        {"strategy_name": {"last_trigger": "2026-02-20T...", "days_ago": 12, "system": "..."}}
+
+    A strategy is "stale" if its most recent signal (from active or closed picks)
+    is older than STALE_THRESHOLD_DAYS.
+    """
+    strategy_last_seen: dict[str, dict] = {}
+
+    for sys_id, sys_info in SYSTEMS.items():
+        if sys_info.get("tier") in ("retired",):
+            continue
+
+        # Check active picks
+        active_data = _load_json(REPO_ROOT / sys_info["active"])
+        if active_data:
+            for p in _extract_picks(active_data):
+                _update_last_seen(strategy_last_seen, p, sys_id, sys_info["name"])
+
+        # Check closed picks
+        closed_path = sys_info.get("closed")
+        if closed_path:
+            closed_data = _load_json(REPO_ROOT / closed_path)
+            if closed_data:
+                for p in (_extract_picks(closed_data) if isinstance(closed_data, dict) else closed_data):
+                    _update_last_seen(strategy_last_seen, p, sys_id, sys_info["name"])
+
+    # Identify stale strategies
+    now = datetime.now(timezone.utc)
+    stale: dict[str, dict] = {}
+    for strat, info in strategy_last_seen.items():
+        if info.get("last_trigger_dt"):
+            days_ago = (now - info["last_trigger_dt"]).days
+            if days_ago >= STALE_THRESHOLD_DAYS:
+                stale[strat] = {
+                    "last_trigger": info["last_trigger"],
+                    "days_ago": days_ago,
+                    "system": info["system"],
+                }
+
+    if stale:
+        print(f"\n  ⏳ STALE STRATEGIES ({len(stale)} with no signal in {STALE_THRESHOLD_DAYS}+ days):")
+        for s, info in sorted(stale.items(), key=lambda x: x[1]["days_ago"], reverse=True):
+            print(f"     {s}: {info['days_ago']}d ago (last from {info['system']})")
+
+    return stale
+
+
+def _update_last_seen(registry: dict, pick: dict, sys_id: str, sys_name: str):
+    """Update the last-seen timestamp for a strategy from a pick."""
+    strat = (pick.get("strategy") or pick.get("algorithm")
+             or pick.get("strategy_name") or "unknown").lower()
+
+    ts_raw = (pick.get("generated_at") or pick.get("timestamp")
+              or pick.get("created_at") or pick.get("last_trigger_ts")
+              or pick.get("time") or pick.get("entry_date") or "")
+
+    if not ts_raw:
+        return
+
+    try:
+        ts_str = str(ts_raw).replace("Z", "+00:00")
+        # Handle date-only strings (e.g. "2026-02-20")
+        if len(ts_str) == 10:
+            ts_str += "T00:00:00+00:00"
+        dt = datetime.fromisoformat(ts_str)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+    except (ValueError, TypeError):
+        return
+
+    existing = registry.get(strat)
+    if not existing or dt > existing.get("last_trigger_dt", datetime.min.replace(tzinfo=timezone.utc)):
+        registry[strat] = {
+            "last_trigger": str(ts_raw),
+            "last_trigger_dt": dt,
+            "system": sys_name,
+            "system_id": sys_id,
+        }
 
 
 def _compute_rolling_wr(sys_id: str, n: int = ROLLING_WR_WINDOW) -> float | None:
@@ -638,6 +744,21 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict,
             if score < MIN_SCORE_THRESHOLD:
                 continue
 
+            # ── RR gate: require minimum risk/reward ratio ──
+            if rr < MIN_RISK_REWARD:
+                continue
+
+            # ── Core whitelist check: suppress killed strategies, penalize non-core ──
+            whitelist = _load_core_whitelist()
+            wl_kill = {s.lower() for s in whitelist.get("kill_list", [])}
+            wl_core = {s.lower() for s in whitelist.get("core_strategies", [])}
+            strat_lower = strategy.lower()
+            if strat_lower in wl_kill:
+                continue  # Strategy on kill list — skip entirely
+            if wl_core and strat_lower not in wl_core:
+                # Non-core strategy: reduce score by 20% (lower priority)
+                score *= 0.80
+
             # Strategy-level W/L from closed picks
             strat_key = strategy.lower()
             strat_s = (strategy_stats or {}).get(strat_key, {})
@@ -746,6 +867,23 @@ def collect_actionable_picks(system_wrs: dict, current_prices: dict,
         for c in conflict_log:
             print(f"     {c['symbol']}: ✅ {c['winner']} beats ❌ {c['loser']}")
 
+    # ── Consensus tagging: count unique agreeing systems per symbol+direction ──
+    consensus_map: dict[str, set[str]] = {}
+    for p in resolved_picks:
+        key = f"{p['symbol']}_{p['direction']}"
+        consensus_map.setdefault(key, set()).add(p["system_id"])
+
+    for p in resolved_picks:
+        key = f"{p['symbol']}_{p['direction']}"
+        agreeing = consensus_map.get(key, set())
+        p["agreeing_systems"] = len(agreeing)
+        p["agreeing_system_names"] = sorted(agreeing)
+        p["is_top_pick"] = len(agreeing) >= MIN_CONSENSUS_SYSTEMS
+
+    top_count = sum(1 for p in resolved_picks if p["is_top_pick"])
+    if top_count:
+        print(f"\n  ★ {top_count} TOP PICKS with consensus from >= {MIN_CONSENSUS_SYSTEMS} systems")
+
     return resolved_picks
 
 
@@ -807,6 +945,7 @@ def _format_pick_line(p: dict) -> str:
         f"  Entry: {_fmt_price(p['entry_price'])} \u2192 TP: {_fmt_price(p['tp_price'])} (+{p['tp_pct']}%)\n"
         f"  Current: {_fmt_price(p['current_price'])} | Room to TP: {room_bar} {p['entry_room_pct']}%\n"
         f"  SL: {_fmt_price(p['sl_price'])} (-{p['sl_pct']}%) | R:R {p['risk_reward']} | {strat_str}"
+        f"{' | ★ TOP PICK (' + str(p.get('agreeing_systems', 0)) + ' systems agree)' if p.get('is_top_pick') else ''}"
         f"{conflict_line}"
     )
 
@@ -1047,6 +1186,7 @@ def main():
     print("\n[4/4] Scoring and filtering picks...")
     print(f"  Guards active: tier gating | strategy kill-list ({len(STRATEGY_KILL_LIST)} blocked)")
     print(f"  Guards active: DSR gate (PSR p<0.05) | rolling WR > {ROLLING_WR_SUSPEND*100:.0f}% | score > {MIN_SCORE_THRESHOLD}")
+    print(f"  Guards active: RR >= {MIN_RISK_REWARD} | consensus >= {MIN_CONSENSUS_SYSTEMS} systems for TOP")
     print(f"  Guards active: crypto cap {MAX_CRYPTO_SAME_DIR} per direction | ICT/SMC off when F&G<20")
     if _HAS_REGIME_ROUTER and regime_data:
         print(f"  Guards active: REGIME ROUTER (EMA-based: {regime_data.get('regime')}, F&G {fng or '?'})")
@@ -1068,6 +1208,9 @@ def main():
         for i, p in enumerate(picks[:10]):
             flag = " ⚠️" if p.get("conflict_warning") else ""
             print(f"  #{i+1} {p['symbol']:12s} {p['direction']:5s} | {p['system']:20s} | WR:{p['system_wr']:5.1f}% | Room to TP:{p['entry_room_pct']:5.1f}% | Score:{p['score']:.3f}{flag}")
+
+    # 4b. Signal decay monitoring
+    stale_strategies = check_signal_staleness()
 
     # 5. Save results
     out_path = REPO_ROOT / "data" / "fc_crypto_pro_picks.json"
@@ -1100,6 +1243,7 @@ def main():
             "picks": picks,
             "total_qualifying": len(picks),
             "total_systems": len(SYSTEMS),
+            "stale_strategies": stale_strategies,
         }
         if regime_data:
             output["regime"] = regime_data

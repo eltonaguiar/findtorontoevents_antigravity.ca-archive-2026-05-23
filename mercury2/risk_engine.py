@@ -55,6 +55,9 @@ def evaluate_signal(symbol: str, price: float, atr_val: float,
 
     # ── Guard 3: Trend / Fear-Greed ──
     trend_ok = above_200 == 1
+    # Enforce SMA < 200 filter: reject signals where price is above 200‑day SMA (i.e., above_200 == 1)
+    if above_200 == 1:
+        return None
     fear_ok = fng < 20
     if not (trend_ok or fear_ok):
         return None

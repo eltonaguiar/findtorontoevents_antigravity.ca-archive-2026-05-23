@@ -12,7 +12,8 @@ import os
 import json
 import logging
 from typing import Dict, List, Optional
-from datetime import datetime
+from datetime import datetime, timezone
+from pathlib import Path
 import requests
 
 logging.basicConfig(level=logging.INFO)
@@ -35,11 +36,16 @@ except ImportError:
     logger.warning("Price fetcher not available")
 
 
+# Maximum age (in seconds) for a signal to be considered fresh.
+# Signals older than this are skipped to prevent acting on stale data.
+SIGNAL_FRESHNESS_MAX_SECONDS = 900  # 15 minutes
+
+
 class PicksRouter:
     """
     Routes trading signals to appropriate Discord channels based on confidence.
     """
-    
+
     # Confidence thresholds
     MASTER_PICKS_THRESHOLD = 0.80  # Buy-now level
     FRESHPICKS_THRESHOLD = 0.60    # Regular picks
@@ -52,7 +58,8 @@ class PicksRouter:
             'general': os.getenv('DISCORD_GENERAL'),
             'notifications': os.getenv('DISCORD_NOTIFICATIONS'),
             'sandbox': os.getenv('DISCORD_SANDBOX'),
-            'automation': os.getenv('DISCORD_WEBHOOK_URL')  # crypto-automation
+            'automation': os.getenv('DISCORD_WEBHOOK_URL'),  # crypto-automation
+            'incubator': os.getenv('DISCORD_INCUBATOR') or os.getenv('DISCORD_FRESHPICKS'),  # fallback to freshpicks
         }
         self.min_master_unique_systems = max(
             1, int(os.getenv("MASTER_MIN_UNIQUE_SYSTEMS", "2"))
@@ -64,6 +71,106 @@ class PicksRouter:
         # Validate webhooks
         self.available_channels = [k for k, v in self.webhooks.items() if v]
         logger.info(f"Available Discord channels: {self.available_channels}")
+
+        # Load core whitelist for strategy routing (backwards-compatible)
+        self._core_whitelist = self._load_core_whitelist()
+
+    # ------------------------------------------------------------------
+    # Freshness SLA
+    # ------------------------------------------------------------------
+
+    def _is_signal_fresh(self, signal: Dict) -> bool:
+        """
+        Return True if the signal's timestamp is within SIGNAL_FRESHNESS_MAX_SECONDS.
+
+        Accepts ISO-8601 strings or epoch floats in the 'timestamp' field.
+        If no parseable timestamp is present the signal is treated as fresh
+        (backwards-compatible).
+        """
+        ts_raw = signal.get("timestamp")
+        if ts_raw is None:
+            return True  # no timestamp -> assume fresh (legacy data)
+
+        try:
+            if isinstance(ts_raw, (int, float)):
+                sig_time = datetime.fromtimestamp(ts_raw, tz=timezone.utc)
+            else:
+                ts_str = str(ts_raw)
+                # Handle both aware and naive ISO strings
+                if ts_str.endswith("Z"):
+                    ts_str = ts_str[:-1] + "+00:00"
+                sig_time = datetime.fromisoformat(ts_str)
+                if sig_time.tzinfo is None:
+                    sig_time = sig_time.replace(tzinfo=timezone.utc)
+        except Exception:
+            return True  # unparseable -> treat as fresh
+
+        age_seconds = (datetime.now(tz=timezone.utc) - sig_time).total_seconds()
+        if age_seconds > SIGNAL_FRESHNESS_MAX_SECONDS:
+            logger.warning(
+                "Stale signal for %s: age=%.0fs (max=%ds)",
+                signal.get("symbol", "UNKNOWN"),
+                age_seconds,
+                SIGNAL_FRESHNESS_MAX_SECONDS,
+            )
+            return False
+        return True
+
+    # ------------------------------------------------------------------
+    # Core / Incubator strategy routing
+    # ------------------------------------------------------------------
+
+    def _load_core_whitelist(self) -> Optional[Dict]:
+        """
+        Load trading/data/core_whitelist.json if it exists.
+        Returns None when the file is missing (backwards-compatible fallthrough).
+        """
+        whitelist_path = Path(__file__).resolve().parent.parent / "trading" / "data" / "core_whitelist.json"
+        if not whitelist_path.exists():
+            logger.info("core_whitelist.json not found - using default routing")
+            return None
+        try:
+            with open(whitelist_path, "r") as f:
+                data = json.load(f)
+            logger.info(
+                "Loaded core whitelist: %d core, %d incubator, %d kill-list",
+                len(data.get("core_strategies", [])),
+                len(data.get("incubator_strategies", [])),
+                len(data.get("kill_list", [])),
+            )
+            return data
+        except Exception as e:
+            logger.error("Failed to load core_whitelist.json: %s", e)
+            return None
+
+    def _get_strategy_tier(self, signal: Dict) -> str:
+        """
+        Classify a signal's strategy into 'core', 'incubator', 'kill', or 'unknown'.
+
+        Checks the signal's 'strategy', 'substrategy', and 'strategy_dna' fields
+        against the core whitelist.
+        """
+        if self._core_whitelist is None:
+            return "unknown"
+
+        # Collect all candidate strategy names from the signal
+        candidates = set()
+        for key in ("strategy", "substrategy", "strategy_dna"):
+            val = signal.get(key)
+            if val:
+                candidates.add(str(val).strip().lower())
+
+        core = {s.lower() for s in self._core_whitelist.get("core_strategies", [])}
+        incubator = {s.lower() for s in self._core_whitelist.get("incubator_strategies", [])}
+        kill = {s.lower() for s in self._core_whitelist.get("kill_list", [])}
+
+        if candidates & kill:
+            return "kill"
+        if candidates & core:
+            return "core"
+        if candidates & incubator:
+            return "incubator"
+        return "unknown"
 
     def _extract_unique_systems(self, signal: Dict) -> List[str]:
         """Extract unique system names from signal metadata."""
@@ -90,8 +197,12 @@ class PicksRouter:
         Master picks must have multi-system agreement.
 
         Gate rules:
-        - at least `min_master_unique_systems` unique systems
-        - consensus_score must meet threshold when provided
+        - at least `min_master_unique_systems` unique systems  (default 2)
+        - consensus_score must meet threshold when provided    (default 0.55)
+
+        Reviewed 2026-03-03: Verified defaults (2 systems, 0.55 score) are
+        correctly enforced.  The forced-send guard in send_signal() also
+        calls this gate so manual channel overrides cannot bypass it.
         """
         unique_systems = self._extract_unique_systems(signal)
         declared_count = signal.get("consensus_count")
@@ -241,23 +352,47 @@ class PicksRouter:
     def route_signal(self, signal: Dict) -> str:
         """
         Determine which channel a signal should go to.
-        
+
         Returns:
-            Channel name ('master_picks', 'freshpicks', or 'sandbox')
+            Channel name ('master_picks', 'freshpicks', 'sandbox', or 'incubator')
         """
         # Validate signal first
         if not self._is_valid_signal(signal):
             return 'sandbox'
-        
+
+        # Freshness SLA: skip stale signals
+        if not self._is_signal_fresh(signal):
+            return 'sandbox'
+
         confidence = signal.get('confidence', 0)
         system = signal.get('system', 'unknown')
-        
+
         # Check if system is decommissioned/bad
         bad_systems = self._get_bad_systems()
         if system in bad_systems:
             return 'sandbox'
-        
-        # Route based on confidence
+
+        # Core / Incubator / Kill-list routing (Task 4)
+        strategy_tier = self._get_strategy_tier(signal)
+        if strategy_tier == "kill":
+            logger.warning(
+                "Dropping kill-listed strategy for %s (strategy=%s)",
+                signal.get("symbol", "UNKNOWN"),
+                signal.get("strategy") or signal.get("substrategy") or signal.get("strategy_dna"),
+            )
+            return 'sandbox'
+        if strategy_tier == "incubator" or (strategy_tier == "unknown" and self._core_whitelist is not None):
+            # Incubator and unknown strategies never reach master-picks.
+            # They go to the incubator channel (falls back to freshpicks webhook).
+            logger.info(
+                "Routing %s to incubator (tier=%s, strategy=%s)",
+                signal.get("symbol", "UNKNOWN"),
+                strategy_tier,
+                signal.get("strategy") or signal.get("substrategy") or signal.get("strategy_dna"),
+            )
+            return 'incubator'
+
+        # Route based on confidence (core strategies only reach here)
         if confidence >= self.MASTER_PICKS_THRESHOLD:
             passes, reason = self._passes_master_consensus_gate(signal)
             if passes:
@@ -465,6 +600,7 @@ class PicksRouter:
         counts = {
             'master_picks': 0,
             'freshpicks': 0,
+            'incubator': 0,
             'sandbox': 0,
             'failed': 0
         }

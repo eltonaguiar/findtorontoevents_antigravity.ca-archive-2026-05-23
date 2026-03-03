@@ -11,6 +11,7 @@ Hardened behavior:
 
 import sys
 import json
+from datetime import datetime, timezone
 sys.path.insert(0, '.')
 
 from signal_aggregator.picks_router import PicksRouter
@@ -83,16 +84,98 @@ def load_consensus_signals():
         return []
 
 
+# Maximum signal age in seconds (must match picks_router.SIGNAL_FRESHNESS_MAX_SECONDS)
+SIGNAL_FRESHNESS_MAX_SECONDS = 900  # 15 minutes
+
+
+def _compute_rr(signal: dict) -> float | None:
+    """Return risk:reward ratio or None if not computable."""
+    entry = signal.get('entry_price')
+    tp = signal.get('tp_price')
+    sl = signal.get('sl_price')
+    if not all([entry, tp, sl]):
+        return None
+    risk = abs(entry - sl)
+    reward = abs(tp - entry)
+    if risk <= 0:
+        return None
+    return reward / risk
+
+
+def _is_fresh(signal: dict) -> bool:
+    """Return True if signal timestamp is within freshness window."""
+    ts_raw = signal.get('timestamp')
+    if ts_raw is None:
+        return True  # no timestamp -> assume fresh
+    try:
+        if isinstance(ts_raw, (int, float)):
+            sig_time = datetime.fromtimestamp(ts_raw, tz=timezone.utc)
+        else:
+            ts_str = str(ts_raw)
+            if ts_str.endswith('Z'):
+                ts_str = ts_str[:-1] + '+00:00'
+            sig_time = datetime.fromisoformat(ts_str)
+            if sig_time.tzinfo is None:
+                sig_time = sig_time.replace(tzinfo=timezone.utc)
+        age = (datetime.now(tz=timezone.utc) - sig_time).total_seconds()
+        return age <= SIGNAL_FRESHNESS_MAX_SECONDS
+    except Exception:
+        return True  # unparseable -> assume fresh
+
+
+def _apply_safety_filters(signals: list[dict]) -> list[dict]:
+    """
+    Apply safety filters before sending signals to Discord.
+
+    Filters:
+    - RR sanity: skip signals with risk_reward < 1.0
+    - Freshness: skip signals older than 15 minutes
+    """
+    filtered = []
+    skipped_rr = 0
+    skipped_stale = 0
+
+    for sig in signals:
+        # Freshness check
+        if not _is_fresh(sig):
+            skipped_stale += 1
+            continue
+
+        # RR sanity check (only when TP/SL are available)
+        rr = _compute_rr(sig)
+        if rr is not None and rr < 1.0:
+            skipped_rr += 1
+            continue
+
+        filtered.append(sig)
+
+    total_skipped = skipped_rr + skipped_stale
+    if total_skipped > 0:
+        print(
+            f"Safety filters: {total_skipped} signals removed "
+            f"(stale={skipped_stale}, bad_rr={skipped_rr}), "
+            f"{len(filtered)} remaining"
+        )
+
+    return filtered
+
+
 def send_top_picks():
     """Send top picks to Discord."""
     router = PicksRouter()
-    
+
     signals = load_consensus_signals()
     if not signals:
         print("No signals found!")
         return
-    
-    print(f"Loaded {len(signals)} signals")
+
+    # Apply safety filters before sending
+    signals = _apply_safety_filters(signals)
+    if not signals:
+        print("All signals filtered out by safety checks!")
+        return
+
+    print(f"Loaded {len(signals)} signals (post-filter)")
 
     # Show top 10
     print("\n=== TOP 10 SIGNALS ===")

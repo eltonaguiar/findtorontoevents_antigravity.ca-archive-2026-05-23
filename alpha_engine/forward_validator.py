@@ -84,6 +84,29 @@ CLOSED_PICKS_PATH = DATA_DIR / "closed_picks.json"
 STRATEGY_PERFORMANCE_PATH = DATA_DIR / "strategy_performance.json"
 VALIDATION_LOG_PATH = DATA_DIR / "validation_log.json"
 TWEAKS_PATH = DATA_DIR / "strategy_tweaks.json"
+CORE_WHITELIST_PATH = DATA_DIR / "core_whitelist.json"
+
+# Fallback whitelist path (trading/data/ is the canonical source)
+_CORE_WHITELIST_FALLBACK = Path(__file__).resolve().parent.parent / "trading" / "data" / "core_whitelist.json"
+
+
+def _load_core_whitelist_kill_list() -> set[str]:
+    """Load kill_list from core_whitelist.json. Returns set of strategy names to suppress.
+
+    Tries alpha_engine/data/core_whitelist.json first, falls back to trading/data/.
+    If neither exists, returns empty set (graceful fallback).
+    """
+    for wl_path in (CORE_WHITELIST_PATH, _CORE_WHITELIST_FALLBACK):
+        try:
+            with open(wl_path, "r", encoding="utf-8") as f:
+                wl = json.load(f)
+            kill = {s.lower() for s in wl.get("kill_list", [])}
+            if kill:
+                print(f"  [WHITELIST] Loaded {len(kill)} killed strategies from {wl_path.name}")
+            return kill
+        except Exception:
+            continue
+    return set()
 
 
 def _now_iso() -> str:
@@ -185,6 +208,20 @@ def load_active_picks() -> list[dict]:
 
 def save_active_picks(picks: list[dict]):
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+    # ── Core whitelist kill-list filter ──
+    # Suppress signals from strategies on the kill list before writing.
+    kill_list = _load_core_whitelist_kill_list()
+    if kill_list:
+        before_count = len(picks)
+        picks = [
+            p for p in picks
+            if (p.get("strategy") or p.get("strategy_name") or "").lower() not in kill_list
+        ]
+        killed = before_count - len(picks)
+        if killed:
+            print(f"  [WHITELIST] Filtered {killed} picks from killed strategies before save")
+
     with open(ACTIVE_PICKS_PATH, "w") as f:
         json.dump(_sanitize_for_json(picks), f, indent=2)
 

@@ -1,0 +1,59 @@
+{
+  "core_strategies": [
+    "funding_carry",
+    "autocorrelation_exploiter",
+    "hurst_regime_adaptive",
+    "volume_profile_value_area",
+    "adaptive_vr_confluence",
+    "multi_sigma_reversal",
+    "fear_greed_extreme_dca",
+    "spike_macd_divergence"
+  ],
+  "incubator_strategies": [
+    "ema_crossover",
+    "bollinger_squeeze",
+    "atr_regime_rsi",
+    "connors_rsi2",
+    "contrarian_predictions"
+  ],
+  "kill_list": [
+    "smart_money_fvg",
+    "m2_liquidity_lag",
+    "monthly_seasonality",
+    "community_ict_fvg_selective",
+    "fourier_cycle_detector",
+    "exchange_netflow_reversal",
+    "price_touch_recurrence",
+    "halloween_effect",
+    "altcoin_season_rotation",
+    "momentum_mean_rev_blend",
+    "cross_sectional_momentum"
+  ],
+  "metadata": {
+    "created_at": "2026-03-03",
+    "rationale": "Based on forward-test performance across Alpha Engine (165 trades), ATM Challenge (852 trades), Mercury2 (46 trades), Baby Battleground (117 trades). Core = positive expectancy + statistical significance. Kill = 0-25% WR with negative PnL.",
+    "review_frequency": "weekly",
+    "promotion_criteria": {
+      "min_trades": 30,
+      "min_win_rate": 0.50,
+      "min_expectancy_pct": 0.5,
+      "min_sharpe": 1.0
+    },
+    "demotion_criteria": {
+      "max_drawdown_pct": 5.0,
+      "min_win_rate": 0.30,
+      "max_consecutive_losses": 5
+    },
+    "data_quality_audit": {
+      "audited_at": "2026-03-03",
+      "dataset": "alpha_engine/data/closed_picks.json (165 picks)",
+      "pnl_format": "All pnl_pct values are decimals (e.g., 0.05 = 5%). Consistent format.",
+      "status_values": ["WON", "LOST", "CLOSED"],
+      "conflicts_found": 4,
+      "normalization_rules": {
+        "status_canonical": "WON if pnl_pct > 0, LOST if pnl_pct < 0, CLOSED if pnl_pct == 0",
+        "note": "Use pnl_pct sign as ground truth, not status or exit_reason fields."
+      }
+    }
+  }
+}

@@ -880,6 +880,44 @@ def rank_and_filter_signals(signals: list[dict], ranker: MLSignalRanker,
     if pre_knife > len(signals):
         print(f"  Falling knife filter removed {pre_knife - len(signals)} signal(s)")
 
+    # ── Risk:Reward gate ─────────────────────────────────────────────────
+    # Reject signals with RR < 1.0 (risk exceeds reward — negative expectancy).
+    # Boost confidence +10% for signals with RR >= 2.0 (strong reward profile).
+    MIN_RR_GATE = 1.0
+    HIGH_RR_BOOST_THRESHOLD = 2.0
+    HIGH_RR_BOOST_PCT = 0.10  # 10% confidence boost
+    pre_rr = len(signals)
+    rr_kept = []
+    for s in signals:
+        rr = s.get("risk_reward", 0)
+        # Compute RR if not already set
+        if rr == 0 and s.get("entry_price") and s.get("take_profit") and s.get("stop_loss"):
+            ep = s["entry_price"]
+            tp = s["take_profit"]
+            sl = s["stop_loss"]
+            tp_dist = abs(tp - ep)
+            sl_dist = abs(sl - ep)
+            if sl_dist > 0:
+                rr = round(tp_dist / sl_dist, 2)
+                s["risk_reward"] = rr
+        if rr < MIN_RR_GATE:
+            print(f"  [RR GATE] REJECTED {s.get('symbol', '?')} {s.get('strategy', '?')}: "
+                  f"R:R={rr:.2f} < {MIN_RR_GATE} (risk exceeds reward)")
+            continue
+        if rr >= HIGH_RR_BOOST_THRESHOLD:
+            old_conf = s.get("confidence", 0.5)
+            new_conf = round(min(0.95, old_conf * (1 + HIGH_RR_BOOST_PCT)), 3)
+            s["confidence"] = new_conf
+            s["rr_boosted"] = True
+        rr_kept.append(s)
+    signals = rr_kept
+    rr_removed = pre_rr - len(signals)
+    if rr_removed > 0:
+        print(f"  RR gate removed {rr_removed} signal(s) with R:R < {MIN_RR_GATE}")
+    rr_boosted_count = sum(1 for s in signals if s.get("rr_boosted"))
+    if rr_boosted_count > 0:
+        print(f"  RR gate boosted {rr_boosted_count} signal(s) with R:R >= {HIGH_RR_BOOST_THRESHOLD} (+{HIGH_RR_BOOST_PCT*100:.0f}% confidence)")
+
     # Count convergence: how many strategies fired on the same symbol
     symbol_counts: dict[str, int] = {}
     for s in signals:
