@@ -5,6 +5,12 @@ Strategy Runner — Connects proven strategies to AsterDEX execution.
 Runs on a loop (or single-shot), evaluates market conditions,
 generates signals from the best strategies, and routes to executor.
 
+Strategies:
+  - whale_confirmed_rsi      (70.6% WR, Sharpe 5.73)
+  - atr_regime_rsi            (56.2% WR, Sharpe 3.45)
+  - multi_period_rsi_confluence (72.7% WR, Sharpe 10.86)
+  - contrarian_predictions    (84.4% inv WR, paper only)
+
 Usage:
     # Paper trading (default)
     python -m trading.strategy_runner --mode paper --balance 1000
@@ -24,19 +30,14 @@ import time
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List
 
 from trading.position_manager import PositionManager
 from trading.asterdex_executor import AsterDEXExecutor
+from trading.proven_strategies import scan_all_strategies
 
 
-# ── Strategy Configuration ──
-# Only strategies that passed the real audit (>55% WR, >30 trades, positive Sharpe)
-ENABLED_STRATEGIES = [
-    "rsi_oversold_bounce",
-    "rsi_overbought_short",
-    "connors_rsi2",
-]
+# ── Configuration ──
 
 # Symbols to scan (from playbook research — high activity + good liquidity)
 SCAN_SYMBOLS = [
@@ -46,12 +47,6 @@ SCAN_SYMBOLS = [
 
 # Scan interval
 SCAN_INTERVAL_SEC = 300  # 5 minutes
-
-# TP/SL from playbook research
-DEFAULT_TP_PCT = 2.0   # 2% take profit
-DEFAULT_SL_PCT = 1.0   # 1% stop loss
-MIN_RSI_FOR_LONG = 30  # RSI below this = oversold bounce
-MAX_RSI_FOR_SHORT = 70  # RSI above this = overbought short
 
 
 def _fetch_klines(symbol: str, interval: str = "15m", limit: int = 100) -> List:
@@ -69,43 +64,16 @@ def _fetch_klines(symbol: str, interval: str = "15m", limit: int = 100) -> List:
         return []
 
 
-def _compute_rsi(closes: List[float], period: int = 14) -> Optional[float]:
-    """Compute RSI from close prices."""
-    if len(closes) < period + 1:
-        return None
-
-    deltas = [closes[i] - closes[i - 1] for i in range(1, len(closes))]
-    gains = [d if d > 0 else 0 for d in deltas[-period:]]
-    losses = [-d if d < 0 else 0 for d in deltas[-period:]]
-
-    avg_gain = sum(gains) / period
-    avg_loss = sum(losses) / period
-
-    if avg_loss == 0:
-        return 100.0
-
-    rs = avg_gain / avg_loss
-    return round(100 - (100 / (1 + rs)), 2)
-
-
-def _compute_connors_rsi(closes: List[float]) -> Optional[float]:
-    """Compute Connors RSI-2 (short-term mean reversion)."""
-    rsi2 = _compute_rsi(closes, period=2)
-    rsi14 = _compute_rsi(closes, period=14)
-    if rsi2 is None or rsi14 is None:
-        return None
-
-    # Simplified Connors: weighted blend of RSI-2 and RSI-14
-    # True Connors uses streak RSI + percent rank, but RSI-2 is the main driver
-    return round(rsi2 * 0.7 + rsi14 * 0.3, 2)
-
-
-def _compute_volume_ratio(volumes: List[float], lookback: int = 20) -> float:
-    """Current volume vs average."""
-    if len(volumes) < lookback + 1:
-        return 1.0
-    avg = sum(volumes[-lookback - 1:-1]) / lookback
-    return round(volumes[-1] / avg, 2) if avg > 0 else 1.0
+def _load_contrarian_signals() -> List[Dict]:
+    """Load contrarian prediction signals if the DB exists."""
+    try:
+        from trading.contrarian_predictions import ContrarianPredictions
+        cp = ContrarianPredictions()
+        if cp.db_path.exists():
+            return cp.scan()
+    except Exception as e:
+        print(f"  [WARN] Contrarian predictions unavailable: {e}")
+    return []
 
 
 class StrategyRunner:
@@ -116,106 +84,21 @@ class StrategyRunner:
         self.signals_log: List[Dict] = []
 
     def scan_all(self) -> List[Dict]:
-        """Scan all symbols and return actionable signals."""
+        """Scan all symbols with proven strategies + contrarian predictions."""
         signals = []
 
+        # ── Proven strategies (from Battleground) ──
         for symbol in SCAN_SYMBOLS:
             klines = _fetch_klines(symbol, "15m", 100)
             if not klines:
                 continue
 
-            closes = [float(k[4]) for k in klines]
-            volumes = [float(k[5]) for k in klines]
-            highs = [float(k[2]) for k in klines]
-            lows = [float(k[3]) for k in klines]
-            current_price = closes[-1]
+            sym_signals = scan_all_strategies(symbol, klines)
+            signals.extend(sym_signals)
 
-            rsi14 = _compute_rsi(closes, 14)
-            rsi2 = _compute_rsi(closes, 2)
-            connors = _compute_connors_rsi(closes)
-            vol_ratio = _compute_volume_ratio(volumes)
-
-            if rsi14 is None:
-                continue
-
-            # ── Strategy 1: RSI Oversold Bounce (LONG) ──
-            if "rsi_oversold_bounce" in ENABLED_STRATEGIES:
-                if rsi14 < MIN_RSI_FOR_LONG and vol_ratio > 1.2:
-                    tp = round(current_price * (1 + DEFAULT_TP_PCT / 100), 8)
-                    sl = round(current_price * (1 - DEFAULT_SL_PCT / 100), 8)
-                    signals.append({
-                        "symbol": symbol,
-                        "direction": "LONG",
-                        "strategy": "rsi_oversold_bounce",
-                        "entry_price": current_price,
-                        "take_profit": tp,
-                        "stop_loss": sl,
-                        "confidence": round(min(0.5 + (30 - rsi14) / 100, 0.85), 3),
-                        "indicators": {
-                            "rsi14": rsi14,
-                            "rsi2": rsi2,
-                            "vol_ratio": vol_ratio,
-                        },
-                    })
-
-            # ── Strategy 2: RSI Overbought Short ──
-            if "rsi_overbought_short" in ENABLED_STRATEGIES:
-                if rsi14 > MAX_RSI_FOR_SHORT and vol_ratio > 1.2:
-                    tp = round(current_price * (1 - DEFAULT_TP_PCT / 100), 8)
-                    sl = round(current_price * (1 + DEFAULT_SL_PCT / 100), 8)
-                    signals.append({
-                        "symbol": symbol,
-                        "direction": "SHORT",
-                        "strategy": "rsi_overbought_short",
-                        "entry_price": current_price,
-                        "take_profit": tp,
-                        "stop_loss": sl,
-                        "confidence": round(min(0.5 + (rsi14 - 70) / 100, 0.85), 3),
-                        "indicators": {
-                            "rsi14": rsi14,
-                            "rsi2": rsi2,
-                            "vol_ratio": vol_ratio,
-                        },
-                    })
-
-            # ── Strategy 3: Connors RSI-2 Mean Reversion ──
-            if "connors_rsi2" in ENABLED_STRATEGIES and connors is not None:
-                if connors < 10:  # Extreme oversold on RSI-2
-                    tp = round(current_price * (1 + DEFAULT_TP_PCT / 100), 8)
-                    sl = round(current_price * (1 - DEFAULT_SL_PCT / 100), 8)
-                    signals.append({
-                        "symbol": symbol,
-                        "direction": "LONG",
-                        "strategy": "connors_rsi2",
-                        "entry_price": current_price,
-                        "take_profit": tp,
-                        "stop_loss": sl,
-                        "confidence": round(min(0.6 + (10 - connors) / 50, 0.90), 3),
-                        "indicators": {
-                            "connors_rsi": connors,
-                            "rsi2": rsi2,
-                            "rsi14": rsi14,
-                            "vol_ratio": vol_ratio,
-                        },
-                    })
-                elif connors > 90:  # Extreme overbought on RSI-2
-                    tp = round(current_price * (1 - DEFAULT_TP_PCT / 100), 8)
-                    sl = round(current_price * (1 + DEFAULT_SL_PCT / 100), 8)
-                    signals.append({
-                        "symbol": symbol,
-                        "direction": "SHORT",
-                        "strategy": "connors_rsi2",
-                        "entry_price": current_price,
-                        "take_profit": tp,
-                        "stop_loss": sl,
-                        "confidence": round(min(0.6 + (connors - 90) / 50, 0.90), 3),
-                        "indicators": {
-                            "connors_rsi": connors,
-                            "rsi2": rsi2,
-                            "rsi14": rsi14,
-                            "vol_ratio": vol_ratio,
-                        },
-                    })
+        # ── Contrarian predictions ──
+        contrarian = _load_contrarian_signals()
+        signals.extend(contrarian)
 
         # Sort by confidence descending
         signals.sort(key=lambda s: s["confidence"], reverse=True)
@@ -262,10 +145,14 @@ class StrategyRunner:
 
     def run_loop(self, interval: int = SCAN_INTERVAL_SEC):
         """Main trading loop."""
+        strategy_names = [
+            "whale_confirmed_rsi", "atr_regime_rsi",
+            "multi_period_rsi_confluence", "contrarian_predictions",
+        ]
         print(f"\n{'='*60}")
         print(f"  STRATEGY RUNNER — {'PAPER' if self.executor.paper_mode else 'LIVE'} MODE")
         print(f"  Scanning {len(SCAN_SYMBOLS)} symbols every {interval}s")
-        print(f"  Strategies: {', '.join(ENABLED_STRATEGIES)}")
+        print(f"  Strategies: {', '.join(strategy_names)}")
         print(f"{'='*60}\n")
 
         while True:
