@@ -618,6 +618,69 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 3, 2026 — System Audit: ML Health, DNA Evolution Fixes, 140 New Permutations -->
+        <div class="update-entry" style="--dot-color: #ef4444;"
+          data-tags="audit,ml,dna,evolution,bugfix,strategies,hub,staleness" data-category="trading" data-types="bugfix,improvement">
+          <div class="update-date">Mar 3, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-bugfix">Audit</span>
+            Full System Audit — ML Health, DNA Bug Fixes, 140 New Permutations
+          </div>
+          <div class="update-body">
+            <p>Deep audit of all ML/prediction systems, DNA engine bug fixes, and generation of new strategy combinations.</p>
+
+            <h4>ML System Health Report</h4>
+            <table>
+              <tr><th>System</th><th>Status</th><th>Key Finding</th></tr>
+              <tr><td>Claude Gainer ML</td><td style="color:#22c55e">EXCEPTIONAL</td><td>50% WR, +74% PnL, Sharpe 4.99 — best performer</td></tr>
+              <tr><td>KIMI ML Ranker</td><td style="color:#eab308">HEURISTIC</td><td>37 closed picks &lt; 50 threshold, RF not yet trained</td></tr>
+              <tr><td>Battleground A-E</td><td style="color:#ef4444">DEAD (4/6)</td><td>0% WR across Systems A-E, only System F alive</td></tr>
+              <tr><td>Mercury2 v1.3</td><td style="color:#ef4444">REGRESSED</td><td>v1.0: 77.8% WR → v1.3: 0% — over-engineering killed it</td></tr>
+              <tr><td>Ensemble Aggregator</td><td style="color:#ef4444">BROKEN</td><td>Averaging dead systems drags down live ones</td></tr>
+            </table>
+
+            <h4>Staleness Detection</h4>
+            <table>
+              <tr><th>System</th><th>Last Pick</th><th>Status</th></tr>
+              <tr><td>Signal Engine</td><td>4 days stale</td><td style="color:#ef4444">No new signals since Feb 27</td></tr>
+              <tr><td>KIMI Scanner</td><td>1.5 days stale</td><td style="color:#eab308">Missed 6+ scan cycles</td></tr>
+              <tr><td>Battleground</td><td>—</td><td style="color:#ef4444">0 consensus picks produced</td></tr>
+              <tr><td>8 systems</td><td>—</td><td style="color:#ef4444">Demoted for inactivity</td></tr>
+            </table>
+
+            <h4>Hub Hidden Failures</h4>
+            <ul>
+              <li><code>.catch(() =&gt; null)</code> in hub JS silently swallows all fetch errors — dashboard looks fine while data feeds are dead</li>
+              <li><code>../signal_aggregator/</code> relative path breaks in deployed context (wrong directory)</li>
+              <li>Over-strict guards in Mercury2 v1.3 reject all valid signals (confidence &gt; 80% threshold unreachable)</li>
+            </ul>
+
+            <h4>DNA Engine Bug Fixes</h4>
+            <ul>
+              <li><strong>Bug 1 (Fixed):</strong> <code>evolve_population()</code> crashed with <code>AttributeError: NoneType has no attribute overall_fitness</code> — offspring created with None fitness. Now defaults to <code>FitnessScore()</code></li>
+              <li><strong>Bug 2 (Fixed):</strong> <code>_merge_genes()</code> crashed with <code>TypeError: unhashable type: list</code> — gene values containing lists (e.g. confirmation_logic) broke <code>set()</code> and dict keys. Added hashable conversion layer</li>
+            </ul>
+
+            <h4>DNA Evolution Results</h4>
+            <p>After fixing both bugs, successfully ran:</p>
+            <ul>
+              <li><strong>15-generation evolution</strong> from 8 proven parent strategies (RSI-2, Keltner, Carter, Levine, Bollinger, FearGreed, VIX, FundingRate) → 40 evolved offspring</li>
+              <li><strong>140 new permutations</strong> from 5-strategy base using all 7 combination logics (AND, OR, MAJORITY, WEIGHTED, SEQUENTIAL, UNANIMOUS, CONSENSUS_75)</li>
+              <li>Top evolved mutations: Stochastic+RSI-overbought exit, BollingerBands+funding-flip entry, FundingRate+funding-flip (gen 3), Sentiment+confirmation (gen 1)</li>
+              <li>All registered in forward-testing pipeline via DNA Strategy Factory (176 base + 140 new permutations)</li>
+            </ul>
+
+            <h4>Recommendations</h4>
+            <ul>
+              <li>Kill Battleground Systems A-E (0% WR) — stop wasting compute</li>
+              <li>Revert Mercury2 to v1.0 (77.8% WR) or lower confidence threshold</li>
+              <li>Add fetch error surfacing to hub dashboard (replace silent catch with error indicators)</li>
+              <li>Fast-track KIMI ML to 50 closed picks for Random Forest auto-training</li>
+              <li>Investigate signal_engine 4-day gap — workflow may have failed silently</li>
+            </ul>
+          </div>
+        </div>
+
     <!-- Mar 3, 2026 — DNA Strategy Factory: 176 Strategies + Progressive Promotion -->
         <div class="update-entry" style="--dot-color: #8b5cf6;"
           data-tags="dna-factory,genome,strategies,backtesting,discord,promotion,trading,automation" data-category="trading" data-types="feature,improvement">

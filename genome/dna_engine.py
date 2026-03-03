@@ -357,39 +357,61 @@ class DNAPermutationEngine:
         for dna in dna_list:
             all_genes.update(dna.genes.keys())
         
+        def _hashable(v):
+            """Convert unhashable types (list, dict) to hashable for counting."""
+            if isinstance(v, list):
+                return tuple(v)
+            if isinstance(v, dict):
+                return tuple(sorted(v.items()))
+            return v
+
+        def _count_values(values):
+            """Count occurrences of values, handling unhashable types."""
+            counts = {}
+            for v in values:
+                key = _hashable(v)
+                counts[key] = counts.get(key, 0) + 1
+            return counts
+
         for gene_key in all_genes:
             values = [d.genes.get(gene_key) for d in dna_list if gene_key in d.genes]
-            
+
             if not values:
                 continue
-            
+
             if logic == CombinationLogic.WEIGHTED:
                 # Use most common value, weighted by parent fitness
-                value_counts = {}
+                counts = _count_values(values)
+                best_key = max(counts.items(), key=lambda x: x[1])[0]
+                # Return original (unhashable) value, not the hashable key
                 for v in values:
-                    value_counts[v] = value_counts.get(v, 0) + 1
-                merged[gene_key] = max(value_counts.items(), key=lambda x: x[1])[0]
-                
+                    if _hashable(v) == best_key:
+                        merged[gene_key] = v
+                        break
+
             elif logic == CombinationLogic.AND:
                 # All must agree, otherwise use most restrictive
-                if len(set(values)) == 1:
+                hashable_vals = [_hashable(v) for v in values]
+                if len(set(hashable_vals)) == 1:
                     merged[gene_key] = values[0]
                 else:
                     merged[gene_key] = self._select_most_conservative(gene_key, values)
-                    
+
             elif logic == CombinationLogic.OR:
                 # Use most aggressive/lenient setting
                 merged[gene_key] = self._select_most_aggressive(gene_key, values)
-                
+
             elif logic == CombinationLogic.MAJORITY:
                 # Use value that appears most frequently
-                value_counts = {}
-                for v in values:
-                    value_counts[v] = value_counts.get(v, 0) + 1
+                counts = _count_values(values)
                 majority_threshold = len(values) / 2
-                max_count = max(value_counts.values())
+                max_count = max(counts.values())
                 if max_count > majority_threshold:
-                    merged[gene_key] = max(value_counts.items(), key=lambda x: x[1])[0]
+                    best_key = max(counts.items(), key=lambda x: x[1])[0]
+                    for v in values:
+                        if _hashable(v) == best_key:
+                            merged[gene_key] = v
+                            break
                 else:
                     merged[gene_key] = values[0]  # Default to first
                     
@@ -658,7 +680,11 @@ class DNAPermutationEngine:
         logger.info(f"Starting evolution: {len(current_pop)} individuals, {generations} generations")
         
         for gen in range(generations):
-            # Sort by fitness
+            # Sort by fitness — filter out None fitness (new offspring not yet evaluated)
+            current_pop = [
+                (dna, fit if fit is not None else FitnessScore())
+                for dna, fit in current_pop
+            ]
             current_pop.sort(key=lambda x: x[1].overall_fitness, reverse=True)
             
             best_fitness = current_pop[0][1].overall_fitness
