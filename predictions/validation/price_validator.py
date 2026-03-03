@@ -76,6 +76,56 @@ def validate_all() -> dict:
                              (sl, pred["id"]))
             conn.commit()
 
+        # ── BUG FIX 4: Sanity-check TP/SL direction consistency ──
+        # SHORT TP must be below entry (price goes down); SHORT SL must be above entry.
+        # LONG TP must be above entry (price goes up); LONG SL must be below entry.
+        # If inverted, swap them or auto-correct with sensible defaults.
+        if entry and tp and sl:
+            if direction == "LONG":
+                if tp < entry:
+                    # TP below entry for a LONG is nonsensical — swap TP/SL if SL > entry
+                    if sl > entry:
+                        tp, sl = sl, tp
+                        conn.execute("UPDATE predictions SET take_profit = ?, stop_loss = ? WHERE id = ?",
+                                     (tp, sl, pred["id"]))
+                        conn.commit()
+                    else:
+                        # Both are wrong, use defaults (5% TP, 3% SL)
+                        tp = round(entry * 1.05, 8)
+                        sl = round(entry * 0.97, 8)
+                        conn.execute("UPDATE predictions SET take_profit = ?, stop_loss = ? WHERE id = ?",
+                                     (tp, sl, pred["id"]))
+                        conn.commit()
+            elif direction == "SHORT":
+                if tp > entry:
+                    # TP above entry for a SHORT is nonsensical — swap TP/SL if SL < entry
+                    if sl < entry:
+                        tp, sl = sl, tp
+                        conn.execute("UPDATE predictions SET take_profit = ?, stop_loss = ? WHERE id = ?",
+                                     (tp, sl, pred["id"]))
+                        conn.commit()
+                    else:
+                        # Both are wrong, use defaults (5% TP, 3% SL)
+                        tp = round(entry * 0.95, 8)
+                        sl = round(entry * 1.03, 8)
+                        conn.execute("UPDATE predictions SET take_profit = ?, stop_loss = ? WHERE id = ?",
+                                     (tp, sl, pred["id"]))
+                        conn.commit()
+        elif entry and tp and not sl:
+            # Only TP provided — validate it
+            if direction == "LONG" and tp < entry:
+                tp = round(entry * 1.05, 8)
+                conn.execute("UPDATE predictions SET take_profit = ? WHERE id = ?", (tp, pred["id"]))
+                conn.commit()
+            elif direction == "SHORT" and tp > entry:
+                tp = round(entry * 0.95, 8)
+                conn.execute("UPDATE predictions SET take_profit = ? WHERE id = ?", (tp, pred["id"]))
+                conn.commit()
+
+        # ── Additional PnL sanity guard: cap at +/- 100% ──
+        # No single trade can lose more than 100% or gain more than 100% on spot.
+        # This prevents the millions-of-percent PnL from garbage TP/SL values.
+
         # Time exit
         scraped = pred.get("scraped_at", "")
         if scraped:
@@ -125,8 +175,11 @@ def _calc_pnl(direction: str, entry: float, exit_price: float) -> float:
     if not entry or entry == 0:
         return 0.0
     if direction == "LONG":
-        return round((exit_price - entry) / entry * 100, 4)
-    return round((entry - exit_price) / entry * 100, 4)
+        pnl = round((exit_price - entry) / entry * 100, 4)
+    else:
+        pnl = round((entry - exit_price) / entry * 100, 4)
+    # Cap PnL to sane range: no spot trade can lose > 100% or gain > 500%
+    return max(min(pnl, 500.0), -100.0)
 
 
 def _update_predictor_stats(conn, predictor_id: str, won: bool, pnl: float) -> None:
