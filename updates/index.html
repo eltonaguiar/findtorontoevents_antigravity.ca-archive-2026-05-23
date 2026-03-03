@@ -618,6 +618,46 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 3, 2026 — Hedge Fund Grade Upgrade: Bayesian Optimizer, Evidence Strategies, Critical Pipeline Fixes -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="bayesian,ml,dna,strategies,data-feeds,aggregator,bugfix,research" data-category="trading" data-types="feature,bugfix,improvement">
+          <div class="update-date">Mar 3, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Hedge Fund Grade Upgrade — Bayesian Optimizer, 10 Evidence-Based Strategies, Critical Pipeline Fixes
+          </div>
+          <div class="update-body">
+            <h4>New Modules</h4>
+            <table>
+              <tr><td><code>genome/bayesian_optimizer.py</code></td><td>TPE-inspired Bayesian optimizer for strategy hyperparameter tuning — RSI, trend following, funding rate, volatility parameter spaces. Demo run: 28 trials, converged on RSI period=2, risk 0.013-0.016 as optimal.</td></tr>
+              <tr><td><code>genome/evidence_based_strategies.py</code></td><td>10 evidence-based DNA strategies from academic research with documented Sharpe ratios and win rates.</td></tr>
+              <tr><td><code>cross_aggregation/enhanced_data_feeds.py</code></td><td>Professional market intelligence: Glassnode, Google Trends, Etherscan, BTC mining stats, holder analytics, funding rates, OI, L/S ratios, Fear &amp; Greed.</td></tr>
+            </table>
+
+            <h4>Evidence-Based Strategies (Tier 1: Sharpe >= 1.5)</h4>
+            <table>
+              <tr><th>Strategy</th><th>Source</th><th>Sharpe</th></tr>
+              <tr><td>Vol-Scaled Trend Following</td><td>Man Group AHL</td><td>1.62</td></tr>
+              <tr><td>Donchian Channel Ensemble</td><td>Zarattini et al.</td><td>1.50</td></tr>
+              <tr><td>Funding Rate Carry</td><td>ScienceDirect 2025</td><td>2.30</td></tr>
+              <tr><td>Cointegrated Pairs BTC/ETH</td><td>Tadi 2023</td><td>3.97</td></tr>
+              <tr><td>Hash Ribbon Miner Capitulation</td><td>Edwards 2019</td><td>78% WR</td></tr>
+            </table>
+
+            <h4>Critical Aggregator Bug Fixes</h4>
+            <table>
+              <tr><td>Consensus Inflation</td><td>Predictions system counted 47x per pick — now deduplicated to 1 vote per system</td></tr>
+              <tr><td>Banned Strategies</td><td>8 strategies with 0% WR permanently filtered (smart_money_fvg, fourier_cycle_detector, etc.)</td></tr>
+              <tr><td>BTC 200d SMA Regime Filter</td><td>LONGs require higher confidence in bearish regime — corrects 40% LONG / 65% SHORT asymmetry</td></tr>
+              <tr><td>Max Daily Picks</td><td>Capped at 10 (prevents 88-pick days)</td></tr>
+              <tr><td>Predictions PnL</td><td>Fixed inverted SHORT PnL calc + capped to [-100%, +500%] (was showing -43M%)</td></tr>
+            </table>
+
+            <h4>Enhanced Data Feeds (Professional Grade)</h4>
+            <p>New alternative data sources: BTC hashrate/difficulty/miner revenue, Etherscan gas/supply, CoinGecko token holders, Binance Futures funding/OI/L-S ratios, Google Trends crypto sentiment, Glassnode free tier on-chain metrics. Auto-derives signals: FEAR_EXTREME_BUY, FUNDING_OVERLEVERAGED, CROWD_OVERLEVERAGED, RETAIL_FOMO.</p>
+          </div>
+        </div>
+
     <!-- Mar 3, 2026 — System Audit: ML Health, DNA Evolution Fixes, 140 New Permutations -->
         <div class="update-entry" style="--dot-color: #ef4444;"
           data-tags="audit,ml,dna,evolution,bugfix,strategies,hub,staleness" data-category="trading" data-types="bugfix,improvement">
