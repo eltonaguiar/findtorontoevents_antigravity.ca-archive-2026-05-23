@@ -125,11 +125,13 @@ jobs:
         run: |
           git config --local user.email "bot@findtorontoevents.ca"
           git config --local user.name "AsterDEX Paper Trader"
-          git add trading/data/positions.db trading/data/dashboard_data.json trading/data/signals_log.json trading/data/last_run.txt 2>/dev/null || true
+          git add -f trading/data/positions.db 2>/dev/null || true
+          git add trading/data/dashboard_data.json trading/data/signals_log.json trading/data/last_run.txt 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else
             git commit -m "AsterDEX paper trade: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            git stash push --include-untracked -m "ci-autostash" >/dev/null 2>&1 || true
             git pull --rebase origin main
             git push
           fi
