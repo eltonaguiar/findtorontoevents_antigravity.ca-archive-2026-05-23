@@ -39,32 +39,49 @@ jobs:
           out_dir = Path("genome/data/market")
           out_dir.mkdir(parents=True, exist_ok=True)
 
-          exchange = ccxt.binance({
-              "enableRateLimit": True,
-              "options": {"defaultType": "spot"},
-          })
-          api_key = os.getenv("BINANCE_API_KEY")
-          if api_key:
-              exchange.apiKey = api_key
+          # Try multiple exchanges — Binance blocks US-based GitHub runners (HTTP 451)
+          exchanges = []
+          try:
+              exchanges.append(("bybit", ccxt.bybit({"enableRateLimit": True})))
+          except Exception:
+              pass
+          try:
+              exchanges.append(("binanceus", ccxt.binanceus({"enableRateLimit": True})))
+          except Exception:
+              pass
+          try:
+              exchanges.append(("binance", ccxt.binance({"enableRateLimit": True, "options": {"defaultType": "spot"}})))
+          except Exception:
+              pass
+
+          if not exchanges:
+              raise SystemExit("No exchanges available")
 
           success = 0
           for sym in symbols:
               for tf in timeframes:
-                  try:
-                      candles = exchange.fetch_ohlcv(sym, timeframe=tf, limit=300)
-                      payload = {
-                          "symbol": sym,
-                          "timeframe": tf,
-                          "fetched_at": datetime.now(timezone.utc).isoformat(),
-                          "count": len(candles),
-                          "candles": candles,
-                      }
-                      fname = f"{sym.replace('/','_')}_{tf}.json"
-                      (out_dir / fname).write_text(json.dumps(payload))
-                      success += 1
-                      print(f"[OK] {sym} {tf}: {len(candles)} candles")
-                  except Exception as exc:
-                      print(f"[WARN] {sym} {tf} fetch failed: {exc}")
+                  fetched = False
+                  for ex_name, exchange in exchanges:
+                      try:
+                          candles = exchange.fetch_ohlcv(sym, timeframe=tf, limit=300)
+                          payload = {
+                              "symbol": sym,
+                              "timeframe": tf,
+                              "exchange": ex_name,
+                              "fetched_at": datetime.now(timezone.utc).isoformat(),
+                              "count": len(candles),
+                              "candles": candles,
+                          }
+                          fname = f"{sym.replace('/','_')}_{tf}.json"
+                          (out_dir / fname).write_text(json.dumps(payload))
+                          success += 1
+                          print(f"[OK] {sym} {tf} via {ex_name}: {len(candles)} candles")
+                          fetched = True
+                          break
+                      except Exception as exc:
+                          print(f"[WARN] {sym} {tf} via {ex_name} failed: {exc}")
+                  if not fetched:
+                      print(f"[FAIL] {sym} {tf}: all exchanges failed")
 
           if success == 0:
               raise SystemExit("No market data downloaded")
