@@ -297,6 +297,10 @@ jobs:
           [ -f asterdex_paper/data/dashboard.json ] && cp asterdex_paper/data/dashboard.json _site/asterdex/data/dashboard.json
           cp trading/dashboard.html _site/trading/index.html 2>/dev/null || true
           [ -f trading/data/dashboard_data.json ] && cp trading/data/dashboard_data.json _site/trading/data/dashboard_data.json
+          # ATM Challenge dashboard
+          mkdir -p _site/trading/atm/data
+          cp trading/atm_dashboard.html _site/trading/atm/index.html 2>/dev/null || true
+          [ -f trading/data/atm_leaderboard.json ] && cp trading/data/atm_leaderboard.json _site/trading/atm/data/atm_leaderboard.json
 
           # ML Battleground SUPERPOWERS dashboards
           mkdir -p _site/battleground/a/data _site/battleground/b/data _site/battleground/c/data _site/superpowers _site/battleground/data
