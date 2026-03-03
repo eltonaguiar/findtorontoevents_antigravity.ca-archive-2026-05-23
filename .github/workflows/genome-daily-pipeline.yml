@@ -5,6 +5,9 @@ on:
     - cron: '0 */4 * * *'  # Every 4 hours
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   data-collection:
     runs-on: ubuntu-latest
@@ -133,14 +136,16 @@ jobs:
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
-          git add genome/active_picks.json genome/data/
+          git add genome/active_picks.json genome/data/ 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "No changes"
             exit 0
           fi
           git commit -m "Update DNA picks $(date +%Y-%m-%d-%H:%M)"
           for i in 1 2 3; do
-            git pull --rebase origin main && git push && exit 0
+            git stash --include-untracked 2>/dev/null || true
+            git pull --rebase origin main && git stash pop 2>/dev/null; git push && exit 0
+            git stash pop 2>/dev/null || true
             echo "Push retry $i failed"
             sleep $((i * 4))
           done

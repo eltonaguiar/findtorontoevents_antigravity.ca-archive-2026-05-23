@@ -76,6 +76,18 @@ def _extract_direction(pick: dict) -> Optional[str]:
     return None
 
 
+def _pick_confidence_static(pick: dict) -> float:
+    """Extract confidence from a pick dict, handling None values."""
+    for key in ("confidence", "ml_score", "sentiment_score"):
+        val = pick.get(key)
+        if val is not None:
+            try:
+                return float(val)
+            except (ValueError, TypeError):
+                continue
+    return 0.5
+
+
 def _extract_symbol(pick: dict) -> Optional[str]:
     """Extract normalized symbol from a pick."""
     s = pick.get("symbol") or pick.get("pair") or pick.get("name") or ""
@@ -114,19 +126,48 @@ def detect_super_signals(root: pathlib.Path) -> dict:
             f"(need {MIN_SYMBOLS_FOR_SIGNAL})"
         )
 
-    # Count dominant direction per symbol
+    # Count dominant direction per symbol — DEDUPLICATED by system
+    # Each system gets exactly ONE vote per symbol (highest confidence wins)
     symbol_directions = {}
     for sym, entries in symbol_map.items():
-        dir_counter = Counter(e[1] for e in entries)
+        # Deduplicate: keep best entry per (system, direction) pair
+        best_per_system: Dict[str, Tuple[str, str, dict]] = {}
+        for e in entries:
+            sys_id = e[0]
+            if sys_id not in best_per_system:
+                best_per_system[sys_id] = e
+            else:
+                # Keep the one with higher confidence
+                old_conf = _pick_confidence_static(best_per_system[sys_id][2])
+                new_conf = _pick_confidence_static(e[2])
+                if new_conf > old_conf:
+                    best_per_system[sys_id] = e
+
+        unique_entries = list(best_per_system.values())
+        dir_counter = Counter(e[1] for e in unique_entries)
         dominant_dir = dir_counter.most_common(1)[0]
         symbol_directions[sym] = {
             "dominant": dominant_dir[0],
             "count": dominant_dir[1],
-            "total_systems": len(set(e[0] for e in entries)),
+            "total_systems": len(unique_entries),
             "long_count": dir_counter.get("LONG", 0),
             "short_count": dir_counter.get("SHORT", 0),
-            "systems": list(set(e[0] for e in entries)),
+            "systems": list(best_per_system.keys()),
         }
+
+    # Replace symbol_map entries with deduplicated versions for downstream use
+    for sym, entries in symbol_map.items():
+        best_per_system = {}
+        for e in entries:
+            sys_id = e[0]
+            if sys_id not in best_per_system:
+                best_per_system[sys_id] = e
+            else:
+                old_conf = _pick_confidence_static(best_per_system[sys_id][2])
+                new_conf = _pick_confidence_static(e[2])
+                if new_conf > old_conf:
+                    best_per_system[sys_id] = e
+        symbol_map[sym] = list(best_per_system.values())
 
     # Cross-pair consensus: what % of symbols lean in the same direction?
     overall_dir_counter = Counter(
@@ -143,26 +184,17 @@ def detect_super_signals(root: pathlib.Path) -> dict:
         agree_count = info["long_count"] if info["dominant"] == "LONG" else info["short_count"]
         if agree_count >= MIN_SYSTEM_AGREEMENT and info["dominant"] == market_direction:
             # Get the best pick (highest confidence) from agreeing systems
+            # symbol_map is already deduplicated — one entry per system
             agreeing_entries = [
                 e for e in symbol_map[sym] if e[1] == market_direction
             ]
-            def _pick_confidence(pick: dict) -> float:
-                """Extract confidence, handling None values."""
-                for key in ("confidence", "ml_score", "sentiment_score"):
-                    val = pick.get(key)
-                    if val is not None:
-                        try:
-                            return float(val)
-                        except (ValueError, TypeError):
-                            continue
-                return 0.5
 
             best_pick = max(
                 agreeing_entries,
-                key=lambda e: _pick_confidence(e[2]),
+                key=lambda e: _pick_confidence_static(e[2]),
             )
 
-            confidence = _pick_confidence(best_pick[2])
+            confidence = _pick_confidence_static(best_pick[2])
 
             # Boost confidence based on agreement breadth
             boost = 0.05 * (agree_count - 1) + 0.10 * (cross_pair_ratio - 0.5)
@@ -195,7 +227,7 @@ def detect_super_signals(root: pathlib.Path) -> dict:
                 "entry_price": entry_price,
                 "take_profit": tp,
                 "stop_loss": sl,
-                "agreeing_systems": [e[0] for e in agreeing_entries],
+                "agreeing_systems": sorted(set(e[0] for e in agreeing_entries)),
                 "agreement_count": agree_count,
                 "cross_pair_ratio": round(cross_pair_ratio, 3),
                 "signal_tier": "SUPER" if cross_pair_ratio >= 0.70 and agree_count >= 3 else "STRONG",

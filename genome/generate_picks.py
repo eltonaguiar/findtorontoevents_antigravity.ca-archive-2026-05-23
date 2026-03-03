@@ -16,6 +16,7 @@ import argparse
 import json
 import logging
 import sys
+import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import List, Dict, Optional
@@ -184,6 +185,45 @@ def score_strategies(
     return scored
 
 
+# Price cache to avoid repeated API calls within a single run
+_price_cache: Dict[str, float] = {}
+
+def _fetch_live_price(symbol: str) -> float:
+    """Fetch live price from Binance API with fallbacks."""
+    if symbol in _price_cache:
+        return _price_cache[symbol]
+
+    binance_sym = f"{symbol}USDT"
+    urls = [
+        f"https://api.binance.com/api/v3/ticker/price?symbol={binance_sym}",
+        f"https://api.bybit.com/v5/market/tickers?category=spot&symbol={binance_sym}",
+    ]
+
+    for url in urls:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "GenomePicks/1.0"})
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                data = json.loads(resp.read().decode())
+                if "price" in data:
+                    price = float(data["price"])
+                elif "result" in data and "list" in data["result"]:
+                    price = float(data["result"]["list"][0]["lastPrice"])
+                else:
+                    continue
+                _price_cache[symbol] = price
+                return price
+        except Exception:
+            continue
+
+    # Last resort fallback — these should rarely be hit
+    fallback = {"BTC": 67500, "ETH": 1970, "SOL": 85, "AVAX": 20, "LINK": 14,
+                "ADA": 0.65, "DOT": 5.5, "DOGE": 0.09, "XRP": 2.3, "BNB": 600}
+    price = fallback.get(symbol, 100)
+    logging.warning(f"Using fallback price for {symbol}: ${price}")
+    _price_cache[symbol] = price
+    return price
+
+
 def generate_pick(
     strategy: StrategyDNA,
     symbol: str,
@@ -316,9 +356,8 @@ def generate_picks(
         if scored:
             top_strategy, top_score = scored[0]
             
-            # Mock current price - in production, fetch from exchange
-            mock_prices = {"BTC": 85000, "ETH": 3200, "SOL": 145, "AVAX": 35, "LINK": 18}
-            current_price = mock_prices.get(symbol, 100)
+            # Fetch live price from Binance API
+            current_price = _fetch_live_price(symbol)
             
             # Determine direction based on strategy DNA
             entry_logic = top_strategy.genes.get('entry_logic', '')

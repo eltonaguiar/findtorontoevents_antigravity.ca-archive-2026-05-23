@@ -163,13 +163,14 @@ jobs:
           
           git add genome/active_picks.json
           git add -f genome/strategy_registry.db
-          git add -f genome/phoenix_registry.db
+          git add -f genome/phoenix_registry.db 2>/dev/null || true
           git add genome/results/
           
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else
             git commit -m "Update active picks - $(date -u +%Y-%m-%d_%H:%M:%S UTC) [${{ steps.gen.outputs.regime }}]"
+            git stash push --include-untracked -m "ci-autostash" >/dev/null 2>&1 || true
             for i in 1 2 3; do
               git pull --rebase origin main && git push && exit 0
               echo "Push retry $i failed"
@@ -267,11 +268,12 @@ jobs:
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
-          git add battleground/data/dna_factory.db battleground/data/dna_factory_registry.json
+          git add -f battleground/data/dna_factory.db battleground/data/dna_factory_registry.json 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "No factory changes"
           else
             git commit -m "DNA Factory registry update $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            git stash push --include-untracked -m "ci-autostash" >/dev/null 2>&1 || true
             for i in 1 2 3; do
               git pull --rebase origin main && git push && exit 0
               echo "Push retry $i failed"
@@ -312,11 +314,12 @@ jobs:
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
-          git add battleground/data/dna_factory.db
+          git add -f battleground/data/dna_factory.db 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "No metric changes"
           else
             git commit -m "DNA Factory promotion eval $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            git stash push --include-untracked -m "ci-autostash" >/dev/null 2>&1 || true
             for i in 1 2 3; do
               git pull --rebase origin main && git push && exit 0
               echo "Push retry $i failed"

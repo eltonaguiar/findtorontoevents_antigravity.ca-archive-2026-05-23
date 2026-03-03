@@ -99,6 +99,9 @@ HARD_DISABLED_STRATEGIES = {
     "multi_touch_level_strength",        # 0/1=0% WR, -$118
     "support_resistance_bounce",         # 0/1=0% WR, -$48
     "spike_macd_divergence",             # 100% WR on 3 trades but only +$61 — insufficient edge
+    # --- Added Mar 3 2026: confirmed net-negative in forward testing ---
+    "variance_ratio_momentum",           # 3/9=33% WR across BTC/ETH/SOL — below elimination threshold
+    "put_call_ratio_contrarian",         # Generates picks with null TP/SL — unusable for any system
 }
 
 # Strategies restricted to specific directions (great one way, terrible the other)
