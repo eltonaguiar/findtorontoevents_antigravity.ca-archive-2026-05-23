@@ -115,6 +115,24 @@ MAX_CRYPTO_SHORTS: int = 2         # Max concurrent crypto SHORT consensus picks
 MAX_FOREX_PICKS: int = 3           # Max concurrent forex picks
 MAX_PER_SYMBOL: int = 1            # Max 1 consensus pick per symbol (dedup)
 
+# ---------------------------------------------------------------------------
+# Playbook Boost (from genome/results/trading_playbook.json)
+# ---------------------------------------------------------------------------
+# NOTE: The playbook metrics (Sharpe 60, 100% consistency) are DIRECTIONAL ONLY.
+# They were derived from a winners-only dataset (survivorship bias).
+# The REAL win rate from closed_picks battleground is 66.7%.
+# However, the qualitative findings (which symbols, which patterns) are still
+# useful as soft confidence adjustments.
+# ---------------------------------------------------------------------------
+PLAYBOOK_PREFERRED_SYMBOLS = {
+    "TIAUSDT", "GRTUSDT", "XLMUSDT", "ADAUSDT", "ALGOUSDT",
+    "APTUSDT", "DOTUSDT", "BTCUSDT", "ETHUSDT", "SOLUSDT", "AVAXUSDT",
+}
+PLAYBOOK_SYMBOL_BOOST: float = 0.03   # Small confidence bump for preferred symbols
+PLAYBOOK_RSI_PATTERNS = {"rsi", "connors", "mean_reversion"}
+PLAYBOOK_RSI_BOOST: float = 0.02      # RSI/mean-reversion patterns had highest Sharpe even with bias
+PLAYBOOK_MAX_POSITIONS: int = 5        # Playbook says max 5 concurrent positions
+
 # Crypto symbols that are highly BTC-correlated (move together in crashes)
 HIGH_BETA_CRYPTO = {
     "ETHUSDT", "SOLUSDT", "AVAXUSDT", "LINKUSDT", "ADAUSDT",
@@ -405,8 +423,17 @@ def aggregate() -> List[Dict]:
             else:
                 sharpe_wt = 0.15  # fixed neutral fallback (no portfolio data yet)
 
+            # ── Playbook boost: preferred symbols & RSI patterns ──
+            playbook_adj = 0.0
+            if symbol in PLAYBOOK_PREFERRED_SYMBOLS:
+                playbook_adj += PLAYBOOK_SYMBOL_BOOST
+            strategy_name = str(pick.get("strategy", pick.get("strategy_name", ""))).lower()
+            if any(pat in strategy_name for pat in PLAYBOOK_RSI_PATTERNS):
+                playbook_adj += PLAYBOOK_RSI_BOOST
+            adj_conf = min(raw_conf + playbook_adj, 0.99)
+
             # Blend: confidence × (WR component) × (Sharpe component)
-            score = raw_conf * (0.5 + 0.5 * wr_weight) * (0.5 + 2.0 * sharpe_wt)
+            score = adj_conf * (0.5 + 0.5 * wr_weight) * (0.5 + 2.0 * sharpe_wt)
             scored.append((score, sys_name, pick))
 
         scored.sort(key=lambda x: x[0], reverse=True)
