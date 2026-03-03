@@ -54,10 +54,72 @@ class PicksRouter:
             'sandbox': os.getenv('DISCORD_SANDBOX'),
             'automation': os.getenv('DISCORD_WEBHOOK_URL')  # crypto-automation
         }
+        self.min_master_unique_systems = max(
+            1, int(os.getenv("MASTER_MIN_UNIQUE_SYSTEMS", "2"))
+        )
+        self.min_master_consensus_score = float(
+            os.getenv("MASTER_MIN_CONSENSUS_SCORE", "0.55")
+        )
         
         # Validate webhooks
         self.available_channels = [k for k, v in self.webhooks.items() if v]
         logger.info(f"Available Discord channels: {self.available_channels}")
+
+    def _extract_unique_systems(self, signal: Dict) -> List[str]:
+        """Extract unique system names from signal metadata."""
+        raw_systems = []
+        for key in ("agreeing_systems", "systems"):
+            value = signal.get(key)
+            if isinstance(value, list):
+                raw_systems.extend([str(s).strip() for s in value if s])
+
+        base_system = signal.get("system")
+        if base_system:
+            raw_systems.append(str(base_system).strip())
+
+        unique = []
+        seen = set()
+        for system in raw_systems:
+            if system and system not in seen:
+                seen.add(system)
+                unique.append(system)
+        return unique
+
+    def _passes_master_consensus_gate(self, signal: Dict) -> tuple[bool, str]:
+        """
+        Master picks must have multi-system agreement.
+
+        Gate rules:
+        - at least `min_master_unique_systems` unique systems
+        - consensus_score must meet threshold when provided
+        """
+        unique_systems = self._extract_unique_systems(signal)
+        declared_count = signal.get("consensus_count")
+        try:
+            declared_count = int(declared_count) if declared_count is not None else None
+        except Exception:
+            declared_count = None
+        consensus_count = declared_count if declared_count is not None else len(unique_systems)
+
+        if consensus_count < self.min_master_unique_systems:
+            return (
+                False,
+                f"consensus_count={consensus_count} < required={self.min_master_unique_systems}",
+            )
+
+        consensus_score = signal.get("consensus_score")
+        if consensus_score is not None:
+            try:
+                c_score = float(consensus_score)
+                if c_score < self.min_master_consensus_score:
+                    return (
+                        False,
+                        f"consensus_score={c_score:.2f} < required={self.min_master_consensus_score:.2f}",
+                    )
+            except Exception:
+                pass
+
+        return True, "passed"
     
     def _is_crypto_symbol(self, symbol: str) -> bool:
         """Check if symbol is a cryptocurrency (not stock/ETF)."""
@@ -197,7 +259,15 @@ class PicksRouter:
         
         # Route based on confidence
         if confidence >= self.MASTER_PICKS_THRESHOLD:
-            return 'master_picks'
+            passes, reason = self._passes_master_consensus_gate(signal)
+            if passes:
+                return 'master_picks'
+            logger.info(
+                "Downgrading %s from master-picks to freshpicks (%s)",
+                signal.get("symbol", "UNKNOWN"),
+                reason,
+            )
+            return 'freshpicks'
         elif confidence >= self.FRESHPICKS_THRESHOLD:
             return 'freshpicks'
         else:
@@ -221,6 +291,18 @@ class PicksRouter:
         """
         if channel is None:
             channel = self.route_signal(signal)
+        elif channel == 'master_picks':
+            # Prevent manual overrides from bypassing master consensus safety.
+            passes, reason = self._passes_master_consensus_gate(signal)
+            if not passes:
+                rerouted = self.route_signal(signal)
+                logger.warning(
+                    "Blocked forced master-picks send for %s (%s). Rerouting to %s",
+                    signal.get("symbol", "UNKNOWN"),
+                    reason,
+                    rerouted,
+                )
+                channel = rerouted
         
         webhook_url = self.webhooks.get(channel)
         if not webhook_url:

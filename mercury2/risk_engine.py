@@ -24,7 +24,7 @@ def evaluate_signal(symbol: str, price: float, atr_val: float,
         3. Trend: price > 200 SMA OR F&G < 20
         4. Funding z-score within ±2
         5. ATR-edge > 2× cost
-        6. Minimum R:R ≥ 1.5
+        6. Minimum R:R ≥ MIN_RR (from config)
         7. High-ATR guard: reduce size 50% when ATR > 1.5× avg
 
     Returns:
@@ -74,17 +74,23 @@ def evaluate_signal(symbol: str, price: float, atr_val: float,
         return None
     reasons_passed.append(f"ATR_edge={3*atr_pct:.4f}≥{total_cost*2:.4f}")
 
+    # ── Direction + TP/SL construction ──
+    # Align TP/SL with MIN_RR so the gate is meaningful and not
+    # accidentally impossible when config is tightened.
+    sl_atr_mult = 2.0
+    tp_atr_mult = max(3.0, sl_atr_mult * float(MIN_RR))
+
     # ── Direction: Short overlay ──
     # FIX: lowered RSI threshold from 70→65 so shorts can actually fire
     if rsi > 65 and price < sma_200:
         direction = "SHORT"
-        tp = round(price - 3 * atr_val, 8)
-        sl = round(price + 2 * atr_val, 8)
+        tp = round(price - tp_atr_mult * atr_val, 8)
+        sl = round(price + sl_atr_mult * atr_val, 8)
         dir_reason = "RSI>65+price<200SMA→SHORT"
     else:
         direction = "LONG"
-        tp = round(price + 3 * atr_val, 8)
-        sl = round(price - 2 * atr_val, 8)
+        tp = round(price + tp_atr_mult * atr_val, 8)
+        sl = round(price - sl_atr_mult * atr_val, 8)
         dir_reason = "default_LONG"
 
     # ── Position sizing ──
@@ -100,6 +106,7 @@ def evaluate_signal(symbol: str, price: float, atr_val: float,
     if rr < MIN_RR:
         log.info("BLOCKED %s — R:R=%.2f < MIN_RR=%.1f", symbol, rr, MIN_RR)
         return None
+    reasons_passed.append(f"TP/SL_atr={tp_atr_mult:.2f}/{sl_atr_mult:.2f}")
     reasons_passed.append(f"R:R={rr}≥{MIN_RR}")
 
     # ── Guard 7: High-ATR volatility guard ──

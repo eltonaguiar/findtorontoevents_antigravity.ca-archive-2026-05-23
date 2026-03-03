@@ -306,19 +306,30 @@ class FixedSignalAggregator:
         if not direction_counts:
             return None
         
-        dominant_direction = max(direction_counts.keys(), 
+        dominant_direction = max(direction_counts.keys(),
                                 key=lambda d: len(direction_counts[d]))
         dominant_signals = direction_counts[dominant_direction]
-        
+
+        # Keep only the strongest signal per system so one noisy system
+        # cannot look like multi-system consensus.
+        best_by_system: Dict[str, Signal] = {}
+        for sig in dominant_signals:
+            current = best_by_system.get(sig.system)
+            if current is None or sig.confidence > current.confidence:
+                best_by_system[sig.system] = sig
+        dominant_unique = list(best_by_system.values())
+
         # Calculate consensus metrics
-        total_systems = len(signals)
-        agreeing_systems = [s.system for s in dominant_signals]
-        avg_confidence = np.mean([s.confidence for s in dominant_signals])
-        
+        total_systems = len({s.system for s in signals})
+        if total_systems == 0:
+            return None
+        agreeing_systems = sorted(best_by_system.keys())
+        avg_confidence = np.mean([s.confidence for s in dominant_unique]) if dominant_unique else 0.0
+
         # Consensus score: % of systems agreeing * avg confidence
-        agreement_ratio = len(dominant_signals) / total_systems
+        agreement_ratio = len(agreeing_systems) / total_systems
         consensus_score = agreement_ratio * avg_confidence
-        
+
         return ConsensusSignal(
             symbol=symbol,
             direction=dominant_direction,
@@ -327,7 +338,7 @@ class FixedSignalAggregator:
             total_systems=total_systems,
             average_confidence=avg_confidence,
             timestamp=datetime.now(),
-            signals=dominant_signals
+            signals=dominant_unique
         )
     
     def export_consensus(self, output_path: str = "signal_aggregator/data/consensus_output.json"):

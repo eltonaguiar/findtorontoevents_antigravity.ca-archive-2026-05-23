@@ -368,10 +368,10 @@ class SignalAggregator:
             confidence_tier = SignalConfidence.LOW
         
         # Get agreeing systems
-        agreeing_systems = [
-            s.system for s in signals 
+        agreeing_systems = sorted({
+            s.system for s in signals
             if s.direction == consensus_direction[0]
-        ]
+        })
         
         # Calculate average confidence
         avg_confidence = np.mean(direction_confidence[consensus_direction[0]])

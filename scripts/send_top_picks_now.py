@@ -2,12 +2,15 @@
 """
 Send top picks to Discord channels immediately.
 Run this to manually trigger picks sending.
+
+Hardened behavior:
+- Uses symbol-level consensus (one pick per symbol)
+- Preserves consensus metadata (agreeing systems, consensus score)
+- Never force-sends to #master-picks; routing gates decide
 """
 
-import os
 import sys
 import json
-import asyncio
 sys.path.insert(0, '.')
 
 from signal_aggregator.picks_router import PicksRouter
@@ -18,25 +21,62 @@ def load_consensus_signals():
     try:
         with open('signal_aggregator/data/consensus_output.json') as f:
             data = json.load(f)
-        
+
         signals = []
         for symbol, consensus in data.get('signals', {}).items():
-            # Get the best individual signal for this symbol
-            for sig in consensus.get('signals', []):
-                signals.append({
-                    'symbol': sig.get('symbol', symbol),
-                    'direction': sig.get('direction'),
-                    'confidence': sig.get('confidence', 0.5),
-                    'system': sig.get('system', 'unknown'),
-                    'entry_price': sig.get('entry_price'),
-                    'tp_price': sig.get('tp_price'),
-                    'sl_price': sig.get('sl_price'),
-                    'timeframe': sig.get('timeframe', '1h'),
-                    'quality_score': sig.get('quality_score', 0)
-                })
-        
-        # Sort by confidence
-        signals.sort(key=lambda x: x['confidence'], reverse=True)
+            raw_signals = consensus.get('signals', [])
+            if not raw_signals:
+                continue
+
+            direction = str(consensus.get('direction', 'NEUTRAL')).upper()
+            directional = [
+                s for s in raw_signals
+                if str(s.get('direction', '')).upper() == direction
+            ]
+            pool = directional or raw_signals
+            best = max(pool, key=lambda x: x.get('confidence', 0))
+
+            agreeing_systems = consensus.get('agreeing_systems', [])
+            if not isinstance(agreeing_systems, list):
+                agreeing_systems = []
+            unique_systems = sorted(
+                {str(s).strip() for s in agreeing_systems if s}
+                or {str(s.get('system', 'unknown')).strip() for s in pool}
+            )
+
+            total_systems = consensus.get('total_systems', len(unique_systems))
+            try:
+                total_systems = max(1, int(total_systems))
+            except Exception:
+                total_systems = max(1, len(unique_systems))
+
+            consensus_score = consensus.get('consensus_score')
+            if consensus_score is None:
+                conf = float(best.get('confidence', 0))
+                consensus_score = (len(unique_systems) / total_systems) * conf
+
+            signals.append({
+                'symbol': best.get('symbol', symbol),
+                'direction': direction,
+                'confidence': best.get('confidence', 0.5),
+                'system': best.get('system', 'consensus'),
+                'entry_price': best.get('entry_price'),
+                'tp_price': best.get('tp_price'),
+                'sl_price': best.get('sl_price'),
+                'timeframe': best.get('timeframe', '1h'),
+                'quality_score': best.get('quality_score', 0),
+                'consensus_score': consensus_score,
+                'consensus_count': len(unique_systems),
+                'total_systems': total_systems,
+                'agreeing_systems': unique_systems,
+                'systems': unique_systems,
+            })
+
+        # Sort by joint confidence (consensus quality first, then confidence)
+        signals.sort(
+            key=lambda x: (x.get('consensus_score', 0), x.get('confidence', 0)),
+            reverse=True,
+        )
         return signals
     except Exception as e:
         print(f"Error loading consensus: {e}")
@@ -53,34 +93,47 @@ def send_top_picks():
         return
     
     print(f"Loaded {len(signals)} signals")
-    
+
     # Show top 10
     print("\n=== TOP 10 SIGNALS ===")
     for i, sig in enumerate(signals[:10], 1):
         channel = router.route_signal(sig)
-        print(f"{i}. {sig['symbol']} {sig['direction']} "
-              f"(conf: {sig['confidence']:.1%}) -> #{channel}")
-    
-    # Send top 3 to master-picks (force override if needed)
-    master_picks = [s for s in signals if s['confidence'] >= 0.80]
-    fresh_picks = [s for s in signals if 0.60 <= s['confidence'] < 0.80]
-    
+        print(
+            f"{i}. {sig['symbol']} {sig['direction']} "
+            f"(conf: {sig['confidence']:.1%}, "
+            f"consensus: {sig.get('consensus_count', 1)}/{sig.get('total_systems', 1)})"
+            f" -> #{channel}"
+        )
+
     print(f"\n=== SENDING TO DISCORD ===")
-    print(f"Master picks (>=80%): {len(master_picks)}")
-    print(f"Fresh picks (60-79%): {len(fresh_picks)}")
-    
-    # Send master picks
-    for sig in master_picks[:5]:  # Top 5
-        success = router.send_signal(sig, 'master_picks')
-        status = "OK" if success else "FAIL"
-        print(f"  [{status}] {sig['symbol']} to #master-picks")
-    
-    # Send fresh picks
-    for sig in fresh_picks[:10]:  # Top 10
-        success = router.send_signal(sig, 'freshpicks')
-        status = "OK" if success else "FAIL"
-        print(f"  [{status}] {sig['symbol']} to #freshpicks")
-    
+    max_master = 5
+    max_fresh = 10
+    sent = {"master_picks": 0, "freshpicks": 0, "sandbox": 0, "failed": 0}
+
+    for sig in signals:
+        channel = router.route_signal(sig)
+        if channel == "sandbox":
+            sent["sandbox"] += 1
+            continue
+        if channel == "master_picks" and sent["master_picks"] >= max_master:
+            continue
+        if channel == "freshpicks" and sent["freshpicks"] >= max_fresh:
+            continue
+
+        success = router.send_signal(sig, channel)
+        if success:
+            sent[channel] += 1
+            print(f"  [OK] {sig['symbol']} to #{channel}")
+        else:
+            sent["failed"] += 1
+            print(f"  [FAIL] {sig['symbol']} to #{channel}")
+
+    print("\nSummary:")
+    print(f"  master_picks sent: {sent['master_picks']}")
+    print(f"  freshpicks sent:   {sent['freshpicks']}")
+    print(f"  sandbox skipped:   {sent['sandbox']}")
+    print(f"  failed sends:      {sent['failed']}")
+
     print("\nDone!")
 
 

@@ -106,12 +106,14 @@ HARD_DISABLED_STRATEGIES = {
 DIRECTION_RESTRICTED_STRATEGIES = {
     # SELL-only: amazing SHORT record, mediocre/bad LONG
     "autocorrelation_exploiter": "SELL",   # SELL 4/4=100% +16.7% vs BUY 1/2=50%
+    "adaptive_vr_confluence": "SELL",      # SELL edge > BUY in forward logs
     "multi_sigma_reversal": "SELL",        # SELL 3/3=100% +10.9% (no BUY data)
     "volume_profile_value_area": "SELL",   # SELL 3/3=100% +12.8% vs BUY 1/2=50%
+    "community_london_breakout_v2_forex": "SELL",  # Early data favored short side
     # BUY-only: strong LONG record
     "fear_greed_extreme_dca": "BUY",       # BUY 3/3=100% +6.0% (contrarian by nature)
     # spike_macd_divergence: moved to HARD_DISABLED (insufficient edge, +$61 on 3 trades)
-    "hurst_regime_adaptive": "BUY",        # BUY 3/4=75% +3.7% (also good SHORT but keep focus)
+    "hurst_regime_adaptive": "SELL",       # Recent direction split favors SELL deployment
 }
 
 # ---------------------------------------------------------------------------

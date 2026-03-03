@@ -734,6 +734,14 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
     all_signals = []
     strategies = {}
 
+    def _normalize_signal_type(signal: dict) -> str:
+        raw = str(signal.get("signal_type", signal.get("direction", ""))).upper()
+        if raw in ("BUY", "LONG"):
+            return "BUY"
+        if raw in ("SELL", "SHORT"):
+            return "SELL"
+        return ""
+
     if strategy_filter in ("all", "crypto"):
         strategies.update(CRYPTO_STRATEGIES)
     if strategy_filter in ("all", "forex"):
@@ -787,7 +795,13 @@ def run_strategies(data: dict[str, pd.DataFrame], context: dict,
                 allowed_dir = direction_restrictions.get(name)
                 if allowed_dir:
                     before = len(signals)
-                    signals = [s for s in signals if s.get("signal_type") == allowed_dir]
+                    normalized = []
+                    for s in signals:
+                        s_type = _normalize_signal_type(s)
+                        if s_type:
+                            s["signal_type"] = s_type
+                            normalized.append(s)
+                    signals = [s for s in normalized if s.get("signal_type") == allowed_dir]
                     if before != len(signals):
                         print(f"  [{name}] direction filter: {before} -> {len(signals)} ({allowed_dir} only)")
 
