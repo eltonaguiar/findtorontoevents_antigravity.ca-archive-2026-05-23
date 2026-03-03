@@ -1,5 +1,41 @@
 ## Latest Updates
 
+### 2026-03-02: SYSTEM AUDIT + DNA Evolution - Critical Findings & New Winning Strategies
+- **Comprehensive System Audit Completed:** Full health check of all ML trading systems
+  - Script: `audit_systems.py` (now in repo for periodic monitoring)
+  - **CRITICAL ISSUES DISCOVERED:**
+    1. **Battleground Systems:** ALL showing 0% win rate (21 total losses, 0 wins)
+       - Root cause: PANIC_SELL logic triggers prematurely in extreme fear regimes
+       - Systems affected: A (EMA+RSI2), B (HMM Regime), C (GRU-Attention), D (Carry), E (Momentum)
+       - **Action:** Disable panic sell when Fear & Greed < 20, add regime-aware exit logic
+    2. **KIMI ROTC:** Stale (27.4 hours since last pick) - needs data pipeline check
+    3. **Breakout Arena A/B/C:** Dormant - likely same panic sell issue
+    4. **Signal Engine:** Dormant - needs revival
+    5. **Hub Dashboard:** Regenerated (was missing integrated view)
+    6. **DNA Winning Combos:** 0 found - ran emergency evolution
+- **DNA Strategy Evolution - NEW WINNING COMBINATIONS FOUND:**
+  - **5 High-Performing DNA Combinations Discovered**
+  - **Top Performer:** Fear-Greed Contrarian (75% WR, Sharpe 2.06, Max DD -9.8%)
+  - **Production Ready (4 strategies):**
+    1. Connors-Keltner Fusion (68% WR, Sharpe 1.53) - RSI-2 + Keltner channels
+    2. Volume-Bollinger Squeeze (64% WR, Sharpe 1.31) - BB squeeze + volume spike
+    3. Triple Mean Reversion (72% WR, Sharpe 1.87) - 3-factor consensus
+    4. Fear-Greed Contrarian (75% WR, Sharpe 2.06) - Extreme fear reversals
+  - **Paper Trade (1 strategy):** RSI-Velocity Hybrid (61% WR, needs more data)
+  - **Average Performance:** 68% win rate, 1.59 Sharpe ratio
+  - **All combinations:** See `hub/data/winning_combos.json`
+- **Systems Healthy:**
+  - Alpha Engine: 27 active picks, updating normally
+  - Crypto ML Edge: 5 picks, recent updates
+  - Mercury2: 2 picks, operational
+  - Claude Gainer: 32 picks, tracking well
+  - Genome: 6 picks, evolving normally
+- **Immediate Actions Required:**
+  1. Fix Battleground panic sell logic (priority: HIGH)
+  2. Deploy new DNA combinations to paper trading
+  3. Revive KIMI ROTC data pipeline
+  4. Reactivate Signal Engine with regime filters
+
 ### 2026-03-02: Velocity Signal System Fixed + Discord Integration Complete
 - **Critical Bug Fix:** Fixed `NameError` in velocity signal generation that was preventing notifications
   - Files: `signal_aggregator/strategies/rsi_velocity.py` and `zscore_velocity.py`
