@@ -1,278 +1,198 @@
 {
-  "generated_at": "2026-03-02T10:34:52.060460Z",
-  "quality_threshold": 70.0,
-  "total_candidates": 25,
-  "selected_picks": 6,
+  "metadata": {
+    "generated_at": "2026-03-03T16:48:41.204784",
+    "generator_version": "1.0.0",
+    "engine": "DNA_Permutation_Engine",
+    "market_regime": "trending_up",
+    "total_picks": 3,
+    "risk_profile": "moderate"
+  },
   "picks": [
     {
-      "id": "pick_eth_20260302_001",
-      "symbol": "ETHUSDT",
-      "direction": "SHORT",
-      "entry_price": 3253.04,
-      "take_profit": 2399.12,
-      "stop_loss": 3480.75,
-      "risk_reward": 3.75,
-      "strategy_dna": "combo_ema_cross_ethusdt",
-      "quality_score": 82.5,
-      "grade": "B+",
-      "verdict": "SELL",
-      "confidence": 1.0,
-      "position_size_pct": 5.0,
-      "expected_return_pct": 26.25,
-      "max_risk_pct": 7.0,
-      "backtest_metrics": {
-        "sharpe_ratio": 1.85,
-        "sortino_ratio": 2.03,
-        "calmar_ratio": 2.4,
-        "max_drawdown": 0.097,
-        "total_trades": 107,
-        "win_rate": 0.66,
-        "profit_factor": 1.76
-      },
-      "regime": "trending_bear",
-      "consensus_count": 2,
-      "agreeing_systems": [
-        "ensemble_v2",
-        "alpha_engine"
-      ],
-      "validation_checks": {
-        "sufficient_backtest_data": true,
-        "no_recent_similar_signal": true,
-        "market_hours_ok": true,
-        "liquidity_sufficient": true,
-        "correlation_within_limits": true,
-        "daily_loss_limit_ok": true,
-        "spread_acceptable": true,
-        "volatility_normal": true,
-        "not_blacklisted": true
-      },
-      "timestamp": "2026-03-02T10:34:52.060388Z"
-    },
-    {
-      "id": "pick_eth_20260302_002",
-      "symbol": "ETHUSDT",
-      "direction": "LONG",
-      "entry_price": 3175.53,
-      "take_profit": 3741.35,
-      "stop_loss": 2953.24,
-      "risk_reward": 2.55,
-      "strategy_dna": "combo_funding_arbitrage_ethusdt",
-      "quality_score": 81.5,
-      "grade": "B+",
-      "verdict": "BUY",
-      "confidence": 0.94,
-      "position_size_pct": 5.0,
-      "expected_return_pct": 17.82,
-      "max_risk_pct": 7.0,
-      "backtest_metrics": {
-        "sharpe_ratio": 1.59,
-        "sortino_ratio": 1.75,
-        "calmar_ratio": 2.07,
-        "max_drawdown": 0.177,
-        "total_trades": 108,
-        "win_rate": 0.56,
-        "profit_factor": 1.69
-      },
-      "regime": "ranging",
-      "consensus_count": 4,
-      "agreeing_systems": [
-        "dna_genome",
-        "mercury2",
-        "alpha_engine",
-        "kimi"
-      ],
-      "validation_checks": {
-        "sufficient_backtest_data": true,
-        "no_recent_similar_signal": true,
-        "market_hours_ok": true,
-        "liquidity_sufficient": true,
-        "correlation_within_limits": true,
-        "daily_loss_limit_ok": true,
-        "spread_acceptable": true,
-        "volatility_normal": true,
-        "not_blacklisted": true
-      },
-      "timestamp": "2026-03-02T10:34:52.060410Z"
-    },
-    {
-      "id": "pick_btc_20260302_003",
+      "id": "pick_20260303164839_BTC_L",
       "symbol": "BTCUSDT",
       "direction": "LONG",
-      "entry_price": 83646.08,
-      "take_profit": 95197.21,
-      "stop_loss": 79463.78,
-      "risk_reward": 2.76,
-      "strategy_dna": "combo_ema_cross_btcusdt",
-      "quality_score": 80.5,
-      "grade": "B+",
-      "verdict": "BUY",
-      "confidence": 0.94,
-      "position_size_pct": 5.0,
-      "expected_return_pct": 13.81,
-      "max_risk_pct": 5.0,
-      "backtest_metrics": {
-        "sharpe_ratio": 1.64,
-        "sortino_ratio": 1.81,
-        "calmar_ratio": 2.14,
-        "max_drawdown": 0.095,
-        "total_trades": 65,
-        "win_rate": 0.58,
-        "profit_factor": 1.61
+      "entry_price": 67500,
+      "take_profit": 74250.0,
+      "stop_loss": 64125.0,
+      "strategy_dna": {
+        "strategy_id": "ema_cross_btc_1h",
+        "name": "EMA Golden Cross BTC 1H",
+        "dna_hash": "2ee922057a3897b5",
+        "component_strategies": [],
+        "combination_logic": "SINGLE",
+        "genes": {
+          "timeframe": "1h",
+          "primary_indicator": "EMA",
+          "secondary_indicator": "Volume",
+          "entry_logic": "golden_cross",
+          "exit_logic": "death_cross",
+          "risk_profile": "moderate",
+          "position_size": 0.1,
+          "leverage": 2,
+          "ema_fast": 20,
+          "ema_slow": 50,
+          "volume_confirm": true,
+          "min_volume_pct": 1.2,
+          "take_profit_mult": 2.5,
+          "stop_loss_mult": 1.0,
+          "trailing_stop": false,
+          "genes_hash": "a1b2c3d4e5f67890"
+        }
       },
-      "regime": "trending_bull",
-      "consensus_count": 3,
-      "agreeing_systems": [
-        "alpha_engine",
-        "dna_genome",
-        "ensemble_v2"
-      ],
-      "validation_checks": {
-        "sufficient_backtest_data": true,
-        "no_recent_similar_signal": true,
-        "market_hours_ok": true,
-        "liquidity_sufficient": true,
-        "correlation_within_limits": true,
-        "daily_loss_limit_ok": true,
-        "spread_acceptable": true,
-        "volatility_normal": true,
-        "not_blacklisted": true
+      "confidence": 0.65,
+      "risk_reward": 2.0,
+      "position_size": {
+        "percent_of_account": 0.1,
+        "leverage": 2
       },
-      "timestamp": "2026-03-02T10:34:52.060425Z"
+      "timeframe": "1h",
+      "expected_hold_hours": 24,
+      "market_regime": "trending_up",
+      "signal_metadata": {
+        "generated_at": "2026-03-03T16:48:39.062082",
+        "signal_strength": 6.5
+      },
+      "execution_plan": {
+        "entry_type": "market",
+        "take_profit_type": "limit",
+        "stop_loss_type": "stop_market",
+        "trailing_stop": false
+      },
+      "status": "pending",
+      "expires_at": "2026-03-04T16:48:39.062090"
     },
     {
-      "id": "pick_btc_20260302_004",
-      "symbol": "BTCUSDT",
+      "id": "pick_20260303164839_ETH_L",
+      "symbol": "ETHUSDT",
       "direction": "LONG",
-      "entry_price": 83526.56,
-      "take_profit": 97154.58,
-      "stop_loss": 79350.23,
-      "risk_reward": 3.26,
-      "strategy_dna": "combo_breakout_momentum_btcusdt",
-      "quality_score": 78.5,
-      "grade": "B",
-      "verdict": "MODERATE_BUY",
-      "confidence": 0.94,
-      "position_size_pct": 5.0,
-      "expected_return_pct": 16.32,
-      "max_risk_pct": 5.0,
-      "backtest_metrics": {
-        "sharpe_ratio": 1.67,
-        "sortino_ratio": 1.83,
-        "calmar_ratio": 2.17,
-        "max_drawdown": 0.091,
-        "total_trades": 66,
-        "win_rate": 0.62,
-        "profit_factor": 2.16
+      "entry_price": 1970,
+      "take_profit": 2167.0,
+      "stop_loss": 1871.5,
+      "strategy_dna": {
+        "strategy_id": "supertrend_multi_4h",
+        "name": "Supertrend Multi-Crypto 4H",
+        "dna_hash": "324c599269a964f2",
+        "component_strategies": [],
+        "combination_logic": "SINGLE",
+        "genes": {
+          "timeframe": "4h",
+          "primary_indicator": "ATR",
+          "secondary_indicator": "EMA",
+          "entry_logic": "supertrend_flip",
+          "exit_logic": "supertrend_reverse",
+          "risk_profile": "moderate",
+          "position_size": 0.1,
+          "leverage": 2,
+          "atr_period": 10,
+          "atr_multiplier": 3.0,
+          "ema_filter": true,
+          "ema_period": 200,
+          "take_profit_mult": 2.5,
+          "stop_loss_mult": 1.5,
+          "trailing_stop": true,
+          "genes_hash": "e1f2a3b4c5d67890"
+        }
       },
-      "regime": "trending_bull",
-      "consensus_count": 4,
-      "agreeing_systems": [
-        "mercury2",
-        "alpha_engine",
-        "kimi",
-        "dna_genome"
-      ],
-      "validation_checks": {
-        "sufficient_backtest_data": true,
-        "no_recent_similar_signal": true,
-        "market_hours_ok": true,
-        "liquidity_sufficient": true,
-        "correlation_within_limits": true,
-        "daily_loss_limit_ok": true,
-        "spread_acceptable": true,
-        "volatility_normal": true,
-        "not_blacklisted": true
+      "confidence": 0.5,
+      "risk_reward": 2.0,
+      "position_size": {
+        "percent_of_account": 0.1,
+        "leverage": 2
       },
-      "timestamp": "2026-03-02T10:34:52.060435Z"
+      "timeframe": "4h",
+      "expected_hold_hours": 24,
+      "market_regime": "trending_up",
+      "signal_metadata": {
+        "generated_at": "2026-03-03T16:48:39.784896",
+        "signal_strength": 5.0
+      },
+      "execution_plan": {
+        "entry_type": "market",
+        "take_profit_type": "limit",
+        "stop_loss_type": "stop_market",
+        "trailing_stop": true
+      },
+      "status": "pending",
+      "expires_at": "2026-03-04T16:48:39.784902"
     },
     {
-      "id": "pick_sol_20260302_005",
+      "id": "pick_20260303164840_SOL_L",
       "symbol": "SOLUSDT",
-      "direction": "SHORT",
-      "entry_price": 142.25,
-      "take_profit": 104.001,
-      "stop_loss": 157.898,
-      "risk_reward": 2.44,
-      "strategy_dna": "combo_funding_arbitrage_solusdt",
-      "quality_score": 73.5,
-      "grade": "B-",
-      "verdict": "MODERATE_SELL",
-      "confidence": 0.88,
-      "position_size_pct": 5.0,
-      "expected_return_pct": 26.89,
-      "max_risk_pct": 11.0,
-      "backtest_metrics": {
-        "sharpe_ratio": 1.46,
-        "sortino_ratio": 1.61,
-        "calmar_ratio": 1.9,
-        "max_drawdown": 0.155,
-        "total_trades": 185,
-        "win_rate": 0.55,
-        "profit_factor": 2.42
+      "direction": "LONG",
+      "entry_price": 85,
+      "take_profit": 95.62,
+      "stop_loss": 80.75,
+      "strategy_dna": {
+        "strategy_id": "macd_momentum_sol_1h",
+        "name": "MACD Momentum SOL 1H",
+        "dna_hash": "8de3ddded8c79704",
+        "component_strategies": [],
+        "combination_logic": "SINGLE",
+        "genes": {
+          "timeframe": "1h",
+          "primary_indicator": "MACD",
+          "secondary_indicator": "Volume",
+          "entry_logic": "macd_crossover",
+          "exit_logic": "macd_crossunder",
+          "risk_profile": "aggressive",
+          "position_size": 0.12,
+          "leverage": 3,
+          "macd_fast": 12,
+          "macd_slow": 26,
+          "macd_signal": 9,
+          "volume_filter": true,
+          "min_volume_multiplier": 1.5,
+          "take_profit_mult": 3.0,
+          "stop_loss_mult": 1.5,
+          "trailing_stop": true,
+          "trailing_pct": 2.0,
+          "genes_hash": "c3d4e5f6a7b89012"
+        }
       },
-      "regime": "ranging",
-      "consensus_count": 3,
-      "agreeing_systems": [
-        "alpha_engine",
-        "mercury2",
-        "ensemble_v2"
-      ],
-      "validation_checks": {
-        "sufficient_backtest_data": true,
-        "no_recent_similar_signal": true,
-        "market_hours_ok": true,
-        "liquidity_sufficient": true,
-        "correlation_within_limits": true,
-        "daily_loss_limit_ok": true,
-        "spread_acceptable": true,
-        "volatility_normal": true,
-        "not_blacklisted": true
+      "confidence": 0.65,
+      "risk_reward": 2.5,
+      "position_size": {
+        "percent_of_account": 0.15,
+        "leverage": 3
       },
-      "timestamp": "2026-03-02T10:34:52.060447Z"
-    },
-    {
-      "id": "pick_sol_20260302_006",
-      "symbol": "SOLUSDT",
-      "direction": "SHORT",
-      "entry_price": 143.46,
-      "take_profit": 99.875,
-      "stop_loss": 159.241,
-      "risk_reward": 2.76,
-      "strategy_dna": "combo_ema_cross_solusdt",
-      "quality_score": 71.0,
-      "grade": "B-",
-      "verdict": "MODERATE_SELL",
-      "confidence": 0.94,
-      "position_size_pct": 5.0,
-      "expected_return_pct": 30.38,
-      "max_risk_pct": 11.0,
-      "backtest_metrics": {
-        "sharpe_ratio": 1.21,
-        "sortino_ratio": 1.33,
-        "calmar_ratio": 1.57,
-        "max_drawdown": 0.126,
-        "total_trades": 198,
-        "win_rate": 0.58,
-        "profit_factor": 2.0
+      "timeframe": "1h",
+      "expected_hold_hours": 24,
+      "market_regime": "trending_up",
+      "signal_metadata": {
+        "generated_at": "2026-03-03T16:48:40.781568",
+        "signal_strength": 6.5
       },
-      "regime": "trending_bear",
-      "consensus_count": 2,
-      "agreeing_systems": [
-        "ensemble_v2",
-        "kimi"
-      ],
-      "validation_checks": {
-        "sufficient_backtest_data": true,
-        "no_recent_similar_signal": true,
-        "market_hours_ok": true,
-        "liquidity_sufficient": true,
-        "correlation_within_limits": true,
-        "daily_loss_limit_ok": true,
-        "spread_acceptable": true,
-        "volatility_normal": true,
-        "not_blacklisted": true
+      "execution_plan": {
+        "entry_type": "market",
+        "take_profit_type": "limit",
+        "stop_loss_type": "stop_market",
+        "trailing_stop": true
       },
-      "timestamp": "2026-03-02T10:34:52.060457Z"
+      "status": "pending",
+      "expires_at": "2026-03-04T16:48:40.781577"
     }
-  ]
+  ],
+  "portfolio_summary": {
+    "total_exposure_percent": 35.0,
+    "weighted_avg_confidence": 0.6,
+    "max_concurrent_positions": 5
+  },
+  "audit_trail": [
+    {
+      "timestamp": "2026-03-03T16:48:41.204815",
+      "action": "picks_generated",
+      "details": {
+        "symbols": [
+          "BTC",
+          "ETH",
+          "SOL"
+        ],
+        "regime": "trending_up",
+        "strategies_evaluated": 14,
+        "picks_generated": 3
+      }
+    }
+  ],
+  "next_update": "2026-03-03T20:48:41.204821"
 }
