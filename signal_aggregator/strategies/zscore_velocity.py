@@ -70,23 +70,15 @@ def generate_signal(symbol: str = "ETHUSDT", price_data: dict = None) -> dict:
     Returns signal dict or None if no signal.
     """
     import pandas as pd
-    import numpy as np
     
     if price_data is None or len(price_data.get('close', [])) < 20:
         return None
     
     df = pd.DataFrame(price_data)
     
-    # Detect strategy class from content
-    if 'RSIVelocityCrossStrategy' in content:
-        strategy = RSIVelocityCrossStrategy()
-        signals = strategy.generate_signals(df, symbol)
-    elif 'ZScoreVelocity' in content:
-        from strategies.zscore_velocity import ZScoreVelocityStrategy
-        strategy = ZScoreVelocityStrategy()
-        signals = strategy.generate_signals(df, symbol)
-    else:
-        return None
+    # Use Z-Score Velocity strategy
+    strategy = ZscoreVelocityStrategy()
+    signals = strategy.generate_signals(df, symbol)
     
     if not signals:
         return None
