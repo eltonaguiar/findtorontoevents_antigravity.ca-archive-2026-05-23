@@ -88,19 +88,24 @@
   <div class="updated" id="updatedAt">Loading...</div>
 
   <script>
-    const DATA_URL = 'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/trading/data/dashboard_data.json';
+    const DATA_URLS = [
+      'data/dashboard_data.json',
+      'https://raw.githubusercontent.com/eltonaguiar/findtorontoevents_antigravity.ca/main/trading/data/dashboard_data.json',
+    ];
     let equityChart = null;
 
     async function loadData() {
-      try {
-        const resp = await fetch(DATA_URL + '?t=' + Date.now());
-        if (!resp.ok) throw new Error('Fetch failed');
-        const d = await resp.json();
-        if (d.error) { document.getElementById('updatedAt').textContent = d.error; return; }
-        render(d);
-      } catch (e) {
-        document.getElementById('updatedAt').textContent = 'Failed to load data: ' + e.message;
+      for (const url of DATA_URLS) {
+        try {
+          const resp = await fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now());
+          if (!resp.ok) continue;
+          const d = await resp.json();
+          if (d.error) { document.getElementById('updatedAt').textContent = d.error; return; }
+          render(d);
+          return;
+        } catch (e) { continue; }
       }
+      document.getElementById('updatedAt').textContent = 'Failed to load data from all sources';
     }
 
     function render(d) {

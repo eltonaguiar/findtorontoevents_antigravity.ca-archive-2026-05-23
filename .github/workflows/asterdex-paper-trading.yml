@@ -134,6 +134,41 @@ jobs:
             git push
           fi
 
+      - name: Deploy dashboard to FTP
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+        run: |
+          if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USER" ]; then
+            echo "::warning::FTP credentials not configured. Skipping deploy."
+            exit 0
+          fi
+
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp > /dev/null 2>&1
+
+          REMOTE_DIR="/findtorontoevents.ca/findstocks/trading"
+
+          lftp -u "$FTP_USER,$FTP_PASS" "$FTP_SERVER" << FTPEOF
+          set ssl:verify-certificate no
+          set net:timeout 30
+          set net:max-retries 3
+          mkdir -p $REMOTE_DIR
+          cd $REMOTE_DIR
+          put trading/dashboard.html -o index.html
+          mkdir -p data
+          cd data
+          put trading/data/dashboard_data.json
+          echo "Upload complete"
+          bye
+          FTPEOF
+
+          if [ $? -eq 0 ]; then
+            echo "Deployed to: https://findtorontoevents.ca/findstocks/trading/"
+          else
+            echo "::warning::FTP upload failed"
+          fi
+
   daily-summary:
     runs-on: ubuntu-latest
     if: github.event.schedule == '0 0 * * *' || github.event_name == 'workflow_dispatch'
