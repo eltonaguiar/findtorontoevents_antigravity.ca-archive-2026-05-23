@@ -24,13 +24,56 @@ jobs:
         env:
           BINANCE_API_KEY: ${{ secrets.BINANCE_API_KEY }}
         run: |
-          python genome/data_fetcher.py --symbols BTC,ETH,SOL --timeframes 1h,4h,1d
+          python << 'PYEOF'
+          import ccxt
+          import json
+          import os
+          from pathlib import Path
+          from datetime import datetime, timezone
+
+          symbols = ["BTC/USDT", "ETH/USDT", "SOL/USDT"]
+          timeframes = ["1h", "4h", "1d"]
+          out_dir = Path("genome/data/market")
+          out_dir.mkdir(parents=True, exist_ok=True)
+
+          exchange = ccxt.binance({
+              "enableRateLimit": True,
+              "options": {"defaultType": "spot"},
+          })
+          api_key = os.getenv("BINANCE_API_KEY")
+          if api_key:
+              exchange.apiKey = api_key
+
+          success = 0
+          for sym in symbols:
+              for tf in timeframes:
+                  try:
+                      candles = exchange.fetch_ohlcv(sym, timeframe=tf, limit=300)
+                      payload = {
+                          "symbol": sym,
+                          "timeframe": tf,
+                          "fetched_at": datetime.now(timezone.utc).isoformat(),
+                          "count": len(candles),
+                          "candles": candles,
+                      }
+                      fname = f"{sym.replace('/','_')}_{tf}.json"
+                      (out_dir / fname).write_text(json.dumps(payload))
+                      success += 1
+                      print(f"[OK] {sym} {tf}: {len(candles)} candles")
+                  except Exception as exc:
+                      print(f"[WARN] {sym} {tf} fetch failed: {exc}")
+
+          if success == 0:
+              raise SystemExit("No market data downloaded")
+          print(f"Downloaded datasets: {success}")
+          PYEOF
       
       - name: Upload data artifact
         uses: actions/upload-artifact@v4
         with:
           name: market-data
           path: genome/data/market/
+          if-no-files-found: warn
 
   strategy-permutation:
     needs: data-collection
@@ -91,8 +134,18 @@ jobs:
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add genome/active_picks.json genome/data/
-          git commit -m "Update DNA picks $(date +%Y-%m-%d-%H:%M)" || echo "No changes"
-          git push
+          if git diff --staged --quiet; then
+            echo "No changes"
+            exit 0
+          fi
+          git commit -m "Update DNA picks $(date +%Y-%m-%d-%H:%M)"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push && exit 0
+            echo "Push retry $i failed"
+            sleep $((i * 4))
+          done
+          echo "::error::Failed to push DNA picks after retries"
+          exit 1
 
   deploy-to-ftp:
     needs: quality-scoring

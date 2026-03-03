@@ -67,6 +67,8 @@ jobs:
           # Default: don't train
           needs_training = False
           reasons = []
+          total_resolved = 0
+          new_signals = 0
           
           # Check forward tracking database
           if os.path.exists('forward_tracking.db'):
@@ -128,7 +130,7 @@ jobs:
           with open(os.environ.get('GITHUB_OUTPUT'), 'a') as f:
               f.write(f"needs_training={str(needs_training).lower()}\n")
               f.write(f"total_resolved={total_resolved}\n")
-              f.write(f"new_signals={new_signals if 'new_signals' in locals() else 0}\n")
+              f.write(f"new_signals={new_signals}\n")
               f.write(f"reasons={json.dumps(reasons)}\n")
           
           print(f"\nNeeds training: {needs_training}")

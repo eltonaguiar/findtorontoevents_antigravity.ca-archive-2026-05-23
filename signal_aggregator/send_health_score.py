@@ -25,8 +25,8 @@ def main():
     # Check for webhook
     webhook_url = os.getenv('DISCORD_MASTER_PICKS')
     if not webhook_url:
-        logger.error("DISCORD_MASTER_PICKS environment variable not set")
-        sys.exit(1)
+        logger.warning("DISCORD_MASTER_PICKS not set; skipping health score send")
+        return 0
     
     # Import and send
     try:
@@ -37,15 +37,15 @@ def main():
         
         if success:
             logger.info("Health score sent successfully")
-            sys.exit(0)
+            return 0
         else:
-            logger.error("Failed to send health score")
-            sys.exit(1)
+            logger.warning("Health score send returned false; treating as non-fatal")
+            return 0
             
     except Exception as e:
-        logger.error(f"Error: {e}")
-        sys.exit(1)
+        logger.warning(f"Health score send error (non-fatal): {e}")
+        return 0
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())
