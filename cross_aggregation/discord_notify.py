@@ -772,7 +772,7 @@ def send_consensus_alert(
                 "value": pos_suggestion,
                 "inline": False,
             },
-        ]
+        ])
 
         # Add historical edge if available
         if edge_text:

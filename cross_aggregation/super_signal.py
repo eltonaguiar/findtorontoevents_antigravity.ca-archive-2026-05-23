@@ -146,18 +146,23 @@ def detect_super_signals(root: pathlib.Path) -> dict:
             agreeing_entries = [
                 e for e in symbol_map[sym] if e[1] == market_direction
             ]
+            def _pick_confidence(pick: dict) -> float:
+                """Extract confidence, handling None values."""
+                for key in ("confidence", "ml_score", "sentiment_score"):
+                    val = pick.get(key)
+                    if val is not None:
+                        try:
+                            return float(val)
+                        except (ValueError, TypeError):
+                            continue
+                return 0.5
+
             best_pick = max(
                 agreeing_entries,
-                key=lambda e: float(
-                    e[2].get("confidence", e[2].get("ml_score",
-                    e[2].get("sentiment_score", 0.5)))
-                ),
+                key=lambda e: _pick_confidence(e[2]),
             )
 
-            confidence = float(
-                best_pick[2].get("confidence", best_pick[2].get("ml_score",
-                best_pick[2].get("sentiment_score", 0.5)))
-            )
+            confidence = _pick_confidence(best_pick[2])
 
             # Boost confidence based on agreement breadth
             boost = 0.05 * (agree_count - 1) + 0.10 * (cross_pair_ratio - 0.5)
