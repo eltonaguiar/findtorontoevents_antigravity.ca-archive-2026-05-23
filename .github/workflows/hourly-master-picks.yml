@@ -52,107 +52,27 @@ jobs:
           DISCORD_MASTER_PICKS: ${{ secrets.DISCORD_MASTER_PICKS }}
           DISCORD_FRESHPICKS: ${{ secrets.DISCORD_FRESHPICKS }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          MASTER_MIN_UNIQUE_SYSTEMS: "2"
+          MASTER_MIN_CONSENSUS_SCORE: "0.55"
         run: |
-          python << 'PYEOF'
-          import os
-          import sys
-          import json
-          sys.path.insert(0, '.')
-          
-          def load_consensus_signals():
-              try:
-                  with open('signal_aggregator/data/consensus_output.json') as f:
-                      data = json.load(f)
-                  
-                  signals = []
-                  for symbol, consensus in data.get('signals', {}).items():
-                      for sig in consensus.get('signals', []):
-                          signals.append({
-                              'symbol': sig.get('symbol', symbol),
-                              'direction': sig.get('direction'),
-                              'confidence': sig.get('confidence', 0.5),
-                              'system': sig.get('system', 'unknown'),
-                              'entry_price': sig.get('entry_price'),
-                              'tp_price': sig.get('tp_price'),
-                              'sl_price': sig.get('sl_price'),
-                              'timeframe': sig.get('timeframe', '1h'),
-                              'quality_score': sig.get('quality_score', 0),
-                              'substrategy': sig.get('substrategy') or sig.get('strategy_dna')
-                          })
-                  
-                  signals.sort(key=lambda x: x['confidence'], reverse=True)
-                  return signals
-              except Exception as e:
-                  print(f"Error: {e}")
-                  return []
-          
-          signals = load_consensus_signals()
-          
-          if not signals:
-              print("No signals found")
-              sys.exit(0)
-          
-          # Initialize router for validation and sending
-          from signal_aggregator.picks_router import PicksRouter
-          router = PicksRouter()
-          
-          print(f"Total signals: {len(signals)}")
-          
-          # Filter for master picks (>=80% confidence) - validation happens in router
-          from signal_aggregator.picks_router import PicksRouter
-          router = PicksRouter()
-          
-          valid_signals = []
-          invalid_count = 0
-          for s in signals:
-              if router._is_valid_signal(s):
-                  valid_signals.append(s)
-              else:
-                  invalid_count += 1
-                  print(f"  [INVALID] {s.get('symbol', 'UNKNOWN')}: entry={s.get('entry_price')}, tp={s.get('tp_price')}, sl={s.get('sl_price')}")
-          
-          if invalid_count > 0:
-              print(f"Filtered out {invalid_count} invalid signals")
-          
-          # Now categorize valid signals
-          master_picks = [s for s in valid_signals if s['confidence'] >= 0.80]
-          fresh_picks = [s for s in valid_signals if 0.60 <= s['confidence'] < 0.80]
-          
-          print(f"Valid signals: {len(valid_signals)}")
-          print(f"Master picks (>=80%): {len(master_picks)}")
-          print(f"Fresh picks (60-79%): {len(fresh_picks)}")
-          
-          # Send top 5 master picks
-          sent_master = 0
-          for sig in master_picks[:5]:
-              if router.send_signal(sig, 'master_picks'):
-                  sent_master += 1
-          
-          # Send top 10 fresh picks
-          sent_fresh = 0
-          for sig in fresh_picks[:10]:
-              if router.send_signal(sig, 'freshpicks'):
-                  sent_fresh += 1
-          
-          print(f"Sent {sent_master} to #master-picks, {sent_fresh} to #freshpicks")
-          
-          # Send health score update (once every 4 hours based on current hour)
-          from datetime import datetime
-          current_hour = datetime.utcnow().hour
-          if current_hour % 4 == 0 or sent_master > 0:
-              print("Sending master-picks health score...")
-              if router.send_master_picks_health_score():
-                  print("Health score sent successfully")
-              else:
-                  print("Failed to send health score (may be normal if no data yet)")
-          PYEOF
+          python scripts/send_top_picks_now.py
       
       - name: Commit tracker and consensus data
         run: |
           git config --local user.email "picks@github.com"
           git config --local user.name "Picks Bot"
-          git add signal_aggregator/data/consensus_output.json
-          git add signal_aggregator/data/master_picks_tracker.json
-          git add signal_aggregator/data/master_picks_history.json
-          git diff --cached --quiet || git commit -m "Update master-picks tracker [skip ci]"
-          git push || echo "No changes"
+          git add signal_aggregator/data/consensus_output.json 2>/dev/null || true
+          git add signal_aggregator/data/master_picks_tracker.json 2>/dev/null || true
+          git add signal_aggregator/data/master_picks_history.json 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "No changes"
+            exit 0
+          fi
+          git commit -m "Update master-picks tracker [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push && exit 0
+            echo "Push retry $i failed"
+            sleep $((i * 4))
+          done
+          echo "::error::Failed to push tracker updates after retries"
+          exit 1

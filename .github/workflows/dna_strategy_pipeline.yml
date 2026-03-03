@@ -21,6 +21,9 @@ on:
         required: false
         default: '5'
 
+permissions:
+  contents: write
+
 env:
   PYTHON_VERSION: '3.10'
   GENOME_DB_PATH: 'genome/strategy_registry.db'
@@ -159,15 +162,21 @@ jobs:
           git config --local user.name "GitHub Action"
           
           git add genome/active_picks.json
-          git add genome/strategy_registry.db
-          git add genome/phoenix_registry.db
+          git add -f genome/strategy_registry.db
+          git add -f genome/phoenix_registry.db
           git add genome/results/
           
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else
             git commit -m "Update active picks - $(date -u +%Y-%m-%d_%H:%M:%S UTC) [${{ steps.gen.outputs.regime }}]"
-            git push
+            for i in 1 2 3; do
+              git pull --rebase origin main && git push && exit 0
+              echo "Push retry $i failed"
+              sleep $((i * 4))
+            done
+            echo "::error::Failed to push active picks after retries"
+            exit 1
           fi
 
   phoenix-revival:
@@ -263,7 +272,13 @@ jobs:
             echo "No factory changes"
           else
             git commit -m "DNA Factory registry update $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            git push
+            for i in 1 2 3; do
+              git pull --rebase origin main && git push && exit 0
+              echo "Push retry $i failed"
+              sleep $((i * 4))
+            done
+            echo "::error::Failed to push factory registry after retries"
+            exit 1
           fi
 
   evaluate-promotions:
@@ -302,5 +317,11 @@ jobs:
             echo "No metric changes"
           else
             git commit -m "DNA Factory promotion eval $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            git push
+            for i in 1 2 3; do
+              git pull --rebase origin main && git push && exit 0
+              echo "Push retry $i failed"
+              sleep $((i * 4))
+            done
+            echo "::error::Failed to push promotion metrics after retries"
+            exit 1
           fi

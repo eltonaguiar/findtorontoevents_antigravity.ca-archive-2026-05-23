@@ -24,6 +24,9 @@ on:
           - weekly
           - all
 
+permissions:
+  contents: write
+
 jobs:
   # ========== HOURLY JOBS ==========
   hourly-tasks:
@@ -158,10 +161,20 @@ jobs:
         run: |
           git config --local user.email "actions@github.com"
           git config --local user.name "GitHub Actions"
-          git add signal_aggregator/consensus_output.json
+          git add signal_aggregator/consensus_output.json 2>/dev/null || true
           git add signal_aggregator/consensus_filtered.json 2>/dev/null || true
-          git diff --quiet && git diff --staged --quiet || git commit -m "Hourly update with ML enhancement: $(date +%H:%M)"
-          git push || echo "No changes"
+          if git diff --cached --quiet; then
+            echo "No changes"
+            exit 0
+          fi
+          git commit -m "Hourly update with ML enhancement: $(date +%H:%M)"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push && exit 0
+            echo "Push retry $i failed"
+            sleep $((i * 4))
+          done
+          echo "::error::Failed to push hourly updates after retries"
+          exit 1
 
   # ========== EVERY 4 HOURS ==========
   four-hourly-tasks:
