@@ -81,6 +81,18 @@ def init_db():
     conn.close()
 
 
+def migrate_add_tier():
+    """Add tier column if it doesn't exist (backward-compatible migration)."""
+    init_db()
+    conn = sqlite3.connect(str(DB_PATH))
+    try:
+        conn.execute("ALTER TABLE master_picks ADD COLUMN tier TEXT DEFAULT 'ELITE'")
+        conn.commit()
+    except sqlite3.OperationalError:
+        pass  # Column already exists
+    conn.close()
+
+
 def register_elite_pick(pick: Dict) -> Optional[int]:
     """
     Register an ELITE pick for forward tracking.
@@ -113,6 +125,45 @@ def register_elite_pick(pick: Dict) -> Optional[int]:
          float(pick.get("tp", 0)), float(pick.get("sl", 0)),
          now_est, float(pick.get("confidence", 0)),
          int(pick.get("agreement_count", 0)), sources, "ELITE")
+    )
+    pick_id = cur.lastrowid
+    conn.commit()
+    conn.close()
+    return pick_id
+
+
+def register_factory_pick(pick: Dict, tier: str = "ELITE") -> Optional[int]:
+    """
+    Register a pick from the DNA Factory with tier classification.
+    Routes to appropriate Discord channel based on tier.
+    """
+    migrate_add_tier()
+    conn = sqlite3.connect(str(DB_PATH))
+
+    symbol = pick.get("symbol", "")
+    direction = pick.get("direction", "")
+    entry = float(pick.get("entry", 0))
+
+    # Dedup: skip if same symbol+direction+similar entry already active
+    existing = conn.execute(
+        "SELECT id FROM master_picks WHERE symbol=? AND direction=? AND status='ACTIVE' AND ABS(entry_price - ?) / NULLIF(entry_price, 0) < 0.005",
+        (symbol, direction, entry)
+    ).fetchone()
+    if existing:
+        conn.close()
+        return None
+
+    now_est = datetime.now(EST).strftime("%Y-%m-%d %I:%M %p EST")
+    sources = json.dumps(pick.get("source_systems", []))
+
+    cur = conn.execute(
+        """INSERT INTO master_picks (symbol, direction, entry_price, tp_price, sl_price,
+           entry_time, confidence, agreement_count, source_systems, classification, tier)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (symbol, direction, entry,
+         float(pick.get("tp", 0)), float(pick.get("sl", 0)),
+         now_est, float(pick.get("confidence", 0)),
+         int(pick.get("agreement_count", 0)), sources, tier, tier)
     )
     pick_id = cur.lastrowid
     conn.commit()
