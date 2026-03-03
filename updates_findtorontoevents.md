@@ -1,5 +1,21 @@
 ## Latest Updates
 
+### 2026-03-02: Velocity Signal System Fixed + Discord Integration Complete
+- **Critical Bug Fix:** Fixed `NameError` in velocity signal generation that was preventing notifications
+  - Files: `signal_aggregator/strategies/rsi_velocity.py` and `zscore_velocity.py`
+  - Issue: `generate_signal()` referenced undefined `content` variable
+  - Fix: Now correctly instantiates strategy classes directly
+- **Discord Freshpicks Webhook:** Configured and tested successfully
+  - Velocity signals now route to #freshpicks (0.6-0.79 confidence) or #master-picks (≥0.8)
+  - Webhook validated and ready for live notifications
+- **Price Fetcher Status:** 4-level failover system operational
+  - Chain: CoinGecko → CoinMarketCap → Binance → Scrapling
+  - Also available: KIMI_RISEOFTHECLAW 7-exchange multi-source fetcher
+- **Active Velocity Strategies:**
+  - RSI Velocity Cross (15m timeframe) - detects RSI momentum flips below 40
+  - Z-Score Velocity (5m timeframe) - statistical momentum detection
+- **CLAUDE CODE ML v2.0:** Predictions tracking normally - 10 active picks being monitored
+
 ### 2026-03-02: Crypto Prediction System v2 - Major Upgrade Deployed
 - **5 Critical Fixes** addressing 94% signal expiration, 39% win rate, zero forward validation
   - **Fix #1: Forward Tracking** - 3x ATR TP/SL reduces expiration from 94% to ~40%
