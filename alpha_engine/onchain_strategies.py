@@ -48,7 +48,7 @@ import numpy as np
 import pandas as pd
 
 from config import (
-    CRYPTO_SYMBOLS, FEAR_GREED_URL, COINGECKO_BASE, BINANCE_BASE,
+    CRYPTO_SYMBOLS, FEAR_GREED_URL, COINGECKO_BASE,
 )
 from indicators import rsi, atr, sma, ema, volume_ratio
 
@@ -313,36 +313,26 @@ def stablecoin_buying_power(data: dict[str, pd.DataFrame]) -> list[dict]:
         return signals
 
     try:
-        btc_mcap = 0
-        total_stable_mcap = 0
-
-        # Source 1: CoinGecko
+        # Get BTC market cap from CoinGecko
         btc_url = f"{COINGECKO_BASE}/simple/price?ids=bitcoin&vs_currencies=usd&include_market_cap=true"
         btc_data = _fetch_json(btc_url, timeout=10)
-        if btc_data and "bitcoin" in btc_data:
-            btc_mcap = btc_data["bitcoin"].get("usd_market_cap", 0)
-            stable_url = f"{COINGECKO_BASE}/simple/price?ids=tether,usd-coin,dai,first-digital-usd&vs_currencies=usd&include_market_cap=true"
-            stable_data = _fetch_json(stable_url, timeout=10)
-            if stable_data:
-                total_stable_mcap = sum(
-                    v.get("usd_market_cap", 0) for v in stable_data.values()
-                )
+        if not btc_data or "bitcoin" not in btc_data:
+            return signals
 
-        # Source 2: CoinCap fallback
-        if btc_mcap <= 0 or total_stable_mcap <= 0:
-            cap_btc = _fetch_json("https://api.coincap.io/v2/assets/bitcoin", timeout=8)
-            if cap_btc and "data" in cap_btc:
-                btc_mcap = float(cap_btc["data"].get("marketCapUsd", 0))
-            # Approximate stablecoin mcap from known Binance USDT volume
-            cap_usdt = _fetch_json("https://api.coincap.io/v2/assets/tether", timeout=8)
-            cap_usdc = _fetch_json("https://api.coincap.io/v2/assets/usd-coin", timeout=8)
-            if cap_usdt and cap_usdc:
-                total_stable_mcap = (
-                    float(cap_usdt.get("data", {}).get("marketCapUsd", 0)) +
-                    float(cap_usdc.get("data", {}).get("marketCapUsd", 0))
-                )
+        btc_mcap = btc_data["bitcoin"].get("usd_market_cap", 0)
+        if btc_mcap <= 0:
+            return signals
 
-        if btc_mcap <= 0 or total_stable_mcap <= 0:
+        # Get top stablecoin market caps
+        stable_url = f"{COINGECKO_BASE}/simple/price?ids=tether,usd-coin,dai,first-digital-usd&vs_currencies=usd&include_market_cap=true"
+        stable_data = _fetch_json(stable_url, timeout=10)
+        if not stable_data:
+            return signals
+
+        total_stable_mcap = sum(
+            v.get("usd_market_cap", 0) for v in stable_data.values()
+        )
+        if total_stable_mcap <= 0:
             return signals
 
         # Calculate SSR
