@@ -15,6 +15,7 @@ Run: python cross_aggregation/aggregator.py
 import json
 import pathlib
 import sys
+import time
 import datetime as dt
 from collections import defaultdict, Counter
 from typing import List, Dict, Tuple, Optional
@@ -91,6 +92,22 @@ DEMOTED_SYSTEMS = {
     "ml_bg_ensemble", "signal_engine", "regime_terminal",
 }
 
+# ── Banned strategies (0% win rate from closed_picks.json audit 2026-03-02) ──
+# Picks originating from these strategy names are filtered BEFORE consensus.
+BANNED_STRATEGIES = {
+    "smart_money_fvg",
+    "fourier_cycle_detector",
+    "exchange_netflow_reversal",
+    "price_touch_recurrence",
+    "halloween_effect",
+    "altcoin_season_rotation",
+    "momentum_mean_rev_blend",
+    "cross_sectional_momentum",
+}
+
+# ── Max daily picks guard (prevents 88-pick days) ──
+MAX_DAILY_PICKS: int = 10
+
 # ── Correlation / Concentration Gate (Sharpe upgrade Feb 26 2026) ──
 # Prevents correlated drawdowns by capping same-sector concurrent positions
 MAX_CRYPTO_LONGS: int = 4          # Max concurrent crypto LONG consensus picks
@@ -137,6 +154,52 @@ def _compute_rolling_wr(sys_name: str, n: int = 20) -> Optional[float]:
                    or c.get("pnl_pct", c.get("net_pnl_pct", 0)) > 0)
         return wins / len(recent)
     except Exception:
+        return None
+
+
+# ── BTC 200d SMA regime cache ──
+_btc_regime_cache: Dict = {}  # {"below_200d_sma": bool, "fetched_at": float}
+_BTC_REGIME_CACHE_SEC: int = 3600  # 1 hour cache
+
+
+def _get_btc_regime() -> Optional[bool]:
+    """Check if BTC is below its 200-day SMA. Returns True if bearish (below), False if bullish, None on error.
+
+    Uses Binance klines API to compute 200d SMA. Cached for 1 hour.
+    """
+    global _btc_regime_cache
+    now = time.time()
+    if _btc_regime_cache and (now - _btc_regime_cache.get("fetched_at", 0)) < _BTC_REGIME_CACHE_SEC:
+        return _btc_regime_cache.get("below_200d_sma")
+
+    try:
+        import urllib.request
+        # Fetch 200 daily candles from Binance (no API key needed)
+        url = "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=200"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            data = json.loads(resp.read().decode())
+
+        if len(data) < 200:
+            return None
+
+        # Close prices are index 4 in Binance klines
+        closes = [float(candle[4]) for candle in data]
+        sma_200 = sum(closes) / len(closes)
+        current_price = closes[-1]
+        below = current_price < sma_200
+
+        _btc_regime_cache = {
+            "below_200d_sma": below,
+            "sma_200": round(sma_200, 2),
+            "btc_price": round(current_price, 2),
+            "fetched_at": now,
+        }
+        regime_str = "BEARISH (below 200d SMA)" if below else "BULLISH (above 200d SMA)"
+        print(f"  [BTC REGIME] BTC ${current_price:,.0f} vs 200d SMA ${sma_200:,.0f} -> {regime_str}")
+        return below
+    except Exception as e:
+        print(f"  [BTC REGIME] Failed to fetch BTC 200d SMA: {e}")
         return None
 
 
@@ -250,6 +313,7 @@ def aggregate() -> List[Dict]:
             system_stats[sys_name] = 0
             continue
 
+        banned_count = 0
         for pick in picks:
             direction = _normalize_direction(
                 pick.get("direction", pick.get("signal_type", pick.get("signal", "")))
@@ -258,6 +322,12 @@ def aggregate() -> List[Dict]:
                 continue
             raw_symbol = str(pick.get("symbol", pick.get("pair", ""))).strip().upper()
             if not raw_symbol:
+                continue
+
+            # ── BUG FIX 2: Filter banned 0% WR strategies ──
+            strategy = pick.get("strategy", pick.get("strategy_name", ""))
+            if strategy and strategy in BANNED_STRATEGIES:
+                banned_count += 1
                 continue
 
             # ── Signal staleness guard ──
@@ -276,15 +346,22 @@ def aggregate() -> List[Dict]:
             symbol = _normalize_symbol(raw_symbol)
             picks_by_symbol[symbol].append((sys_name, {**pick, "direction": direction}))
 
+        if banned_count:
+            print(f"  [BANNED] {sys_name}: filtered {banned_count} picks from 0% WR strategies")
+
     # Apply consensus rule
     aggregated: List[Dict] = []
     conflicts: List[Dict] = []
     now_iso = dt.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
 
     for symbol, entries in picks_by_symbol.items():
-        dir_counter = Counter(e[1]["direction"] for e in entries)
-        long_cnt = dir_counter.get("LONG", 0)
-        short_cnt = dir_counter.get("SHORT", 0)
+        # ── BUG FIX 1: Deduplicate by system_id ──
+        # Count UNIQUE systems per direction, not raw pick count.
+        # e.g. "predictions" system with 45 SOLUSDT picks = 1 vote, not 45.
+        long_systems = set(e[0] for e in entries if e[1]["direction"] == "LONG")
+        short_systems = set(e[0] for e in entries if e[1]["direction"] == "SHORT")
+        long_cnt = len(long_systems)
+        short_cnt = len(short_systems)
 
         if long_cnt >= CONSENSUS_THRESHOLD:
             chosen_dir = "LONG"
@@ -295,13 +372,21 @@ def aggregate() -> List[Dict]:
             if long_cnt > 0 and short_cnt > 0:
                 conflicts.append({
                     "symbol": symbol,
-                    "long_systems": [e[0] for e in entries if e[1]["direction"] == "LONG"],
-                    "short_systems": [e[0] for e in entries if e[1]["direction"] == "SHORT"],
+                    "long_systems": list(long_systems),
+                    "short_systems": list(short_systems),
                 })
             continue
 
-        # Pick the best entry, weighted by system rolling WR (last 20 picks)
-        agreeing = [(e[0], e[1]) for e in entries if e[1]["direction"] == chosen_dir]
+        # Pick the best entry per unique system (deduplicate within system)
+        # For each system, keep only the highest-confidence pick
+        best_per_system: Dict[str, Tuple[float, Dict]] = {}
+        for sys_name_e, pick_e in entries:
+            if pick_e["direction"] != chosen_dir:
+                continue
+            conf = float(pick_e.get("confidence", pick_e.get("ml_score", 0.50)))
+            if sys_name_e not in best_per_system or conf > best_per_system[sys_name_e][0]:
+                best_per_system[sys_name_e] = (conf, pick_e)
+        agreeing = [(sn, bp[1]) for sn, bp in best_per_system.items()]
 
         # Score each agreeing system: confidence × WR × Sharpe weight
         scored = []
@@ -338,7 +423,7 @@ def aggregate() -> List[Dict]:
             "entry": best.get("entry", best.get("entry_price", best.get("entryPrice", best.get("price", 0)))),
             "tp": best.get("tp", best.get("take_profit", best.get("tp_price", best.get("targetPrice", best.get("target_price", 0))))),
             "sl": best.get("sl", best.get("stop_loss", best.get("sl_price", best.get("stopPrice", best.get("stop_price", 0))))),
-            "source_systems": [e[0] for e in entries if e[1]["direction"] == chosen_dir],
+            "source_systems": list(long_systems if chosen_dir == "LONG" else short_systems),
             "system_rolling_wrs": system_wrs,
             "agreement_count": long_cnt if chosen_dir == "LONG" else short_cnt,
             "total_systems": len(entries),
@@ -406,6 +491,67 @@ def aggregate() -> List[Dict]:
               f"(crypto: {crypto_longs}L/{crypto_shorts}S, forex: {forex_count})")
 
     aggregated = surviving_corr
+
+    # ── BUG FIX 3: BTC 200d SMA regime bias adjustment ──
+    # If BTC is below 200d SMA (bearish), require higher confidence for LONGs
+    # and lower confidence for SHORTs. This corrects for the 40% LONG / 65% SHORT asymmetry.
+    btc_bearish = _get_btc_regime()
+    if btc_bearish is not None:
+        regime_adj_filtered = []
+        regime_adj_surviving = []
+        LONG_BOOST = 0.1   # Raise LONG confidence threshold by 10% in bear regime
+        SHORT_DISCOUNT = 0.1  # Lower SHORT threshold in bear regime
+
+        for pick in aggregated:
+            sym = pick.get("symbol", "")
+            direction = pick.get("direction", "")
+            conf = pick.get("confidence", 0.5)
+            is_crypto = sym.endswith("USDT") or sym.endswith("BTC") or sym.endswith("ETH")
+
+            if is_crypto and btc_bearish and direction == "LONG":
+                # In bearish regime, require higher confidence for LONGs
+                adjusted_threshold = 0.5 + LONG_BOOST  # 0.6 minimum
+                if conf < adjusted_threshold:
+                    regime_adj_filtered.append({
+                        "symbol": sym, "direction": direction,
+                        "reason": f"LONG conf {conf:.2f} < bearish threshold {adjusted_threshold:.2f}"
+                    })
+                    continue
+                pick["regime_note"] = f"LONG in bear market (conf {conf:.2f} >= {adjusted_threshold:.2f})"
+
+            if is_crypto and btc_bearish and direction == "SHORT":
+                # Boost SHORT confidence in bearish regime
+                pick["confidence"] = min(conf + SHORT_DISCOUNT, 0.99)
+                pick["regime_note"] = f"SHORT boosted in bear market (+{SHORT_DISCOUNT:.0%})"
+
+            if is_crypto and not btc_bearish and direction == "SHORT":
+                # In bullish regime, require higher confidence for SHORTs
+                adjusted_threshold = 0.5 + LONG_BOOST  # 0.6 minimum
+                if conf < adjusted_threshold:
+                    regime_adj_filtered.append({
+                        "symbol": sym, "direction": direction,
+                        "reason": f"SHORT conf {conf:.2f} < bullish threshold {adjusted_threshold:.2f}"
+                    })
+                    continue
+
+            regime_adj_surviving.append(pick)
+
+        if regime_adj_filtered:
+            regime_label = "BEARISH" if btc_bearish else "BULLISH"
+            print(f"\n  [BTC REGIME FILTER] {regime_label} — filtered {len(regime_adj_filtered)} low-conf counter-trend picks:")
+            for rf in regime_adj_filtered:
+                print(f"    - {rf['symbol']} {rf['direction']}: {rf['reason']}")
+
+        aggregated = regime_adj_surviving
+
+    # ── BUG FIX 5: Max daily picks guard ──
+    if len(aggregated) > MAX_DAILY_PICKS:
+        # Keep the top N by agreement_count then confidence (already sorted)
+        dropped = aggregated[MAX_DAILY_PICKS:]
+        aggregated = aggregated[:MAX_DAILY_PICKS]
+        print(f"\n  [MAX PICKS] Capped at {MAX_DAILY_PICKS} daily picks (dropped {len(dropped)}):")
+        for d in dropped:
+            print(f"    - {d['symbol']} {d['direction']} (agreement={d.get('agreement_count', '?')}, conf={d.get('confidence', '?')})")
 
     # ── Regime-strategy filter: suppress consensus picks that conflict with regime ──
     regime_data = None
