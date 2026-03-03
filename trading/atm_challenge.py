@@ -47,6 +47,16 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+# Institutional overlay (7-layer safety stack)
+try:
+    from trading.institutional_overlay import (
+        InstitutionalOverlay, BayesianEdgeScorer, RegimeRouter,
+        ConstrainedKellySizer, FeatureDriftMonitor,
+    )
+    HAS_INSTITUTIONAL = True
+except ImportError:
+    HAS_INSTITUTIONAL = False
+
 # ── Constants ────────────────────────────────────────────────────────
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -62,11 +72,17 @@ WARMUP_BARS = 60
 
 # ATM scoring
 MIN_TRADES_FOR_RANKING = 5
-ELIMINATION_WR = 0.35       # Below 35% WR = eliminated
-PROMOTION_WR = 0.55         # Above 55% WR = promoted to live candidates
+ELIMINATION_WR = 0.35       # Below 35% WR = eliminated (fallback)
+PROMOTION_WR = 0.55         # Above 55% WR = promoted (fallback)
 PROMOTION_SHARPE = 1.0      # Sharpe >= 1.0 for live candidates
-ELITE_WR = 0.60             # Above 60% = elite tier
+ELITE_WR = 0.60             # Above 60% = elite tier (fallback)
 ELITE_SHARPE = 1.5
+
+# Institutional overlay — Bayesian thresholds replace raw WR rules
+BAYESIAN_PROMOTE_MIN_TRADES = 30   # Need statistical significance
+BAYESIAN_PROMOTE_PROB = 0.90       # P(true WR > 50%) must exceed 90%
+BAYESIAN_KILL_PROB = 0.40          # Kill if P(true WR > 50%) < 40%
+BAYESIAN_KILL_MIN_TRADES = 10
 
 # Symbols — high velocity crypto
 HIGH_VELOCITY_SYMBOLS = [
@@ -1076,12 +1092,26 @@ class ATMChallenge:
         return results
 
     def eliminate_and_promote(self, results: List[Tuple[StrategyVariant, Dict]]):
-        """Phase 3: Eliminate losers, promote winners."""
+        """Phase 3: Eliminate losers, promote winners.
+
+        Uses Bayesian edge scoring (institutional overlay) when available:
+            - Promote only if P(true WR > 50%) > 90% AND trades >= 30
+            - Kill if P(true WR > 50%) < 40%
+        Falls back to raw WR thresholds when overlay is unavailable.
+        """
         eliminated = 0
         promoted = 0
         demoted = 0
 
-        print(f"\n[ELIMINATE] Evaluating {len(results)} variants...")
+        bayesian = None
+        if HAS_INSTITUTIONAL:
+            try:
+                bayesian = BayesianEdgeScorer()
+                print(f"\n[ELIMINATE] Institutional overlay ACTIVE (Bayesian scoring)")
+            except Exception:
+                pass
+
+        print(f"[ELIMINATE] Evaluating {len(results)} variants...")
 
         for v, bt in results:
             trades = bt["trades"]
@@ -1102,21 +1132,72 @@ class ATMChallenge:
             dd = v.peak_pnl - v.total_pnl if v.peak_pnl > 0 else 0
             v.max_drawdown = max(v.max_drawdown, dd)
 
-            # Elimination: persistent losers
-            if v.total_trades >= MIN_TRADES_FOR_RANKING:
-                total_wr = v.win_rate()
+            if v.total_trades < MIN_TRADES_FOR_RANKING:
+                self.db.save_variant(v)
+                continue
 
+            total_wr = v.win_rate()
+
+            # ── Institutional Bayesian path ──────────────────────
+            if bayesian is not None:
+                b_score = bayesian.score(v.wins, v.losses)
+                prob50 = b_score.prob_above_50
+
+                # KILL: P(true WR > 50%) < 40% with enough trades
+                if prob50 < BAYESIAN_KILL_PROB and v.total_trades >= BAYESIAN_KILL_MIN_TRADES:
+                    v.status = "eliminated"
+                    eliminated += 1
+                    print(f"  KILLED [Bayesian]: {v.name} "
+                          f"(P(WR>50%)={prob50:.1%}, WR={total_wr:.1%}, "
+                          f"grade={b_score.confidence_grade})")
+
+                # ELITE: P(WR>50%) >= 95%, trades >= 50, Sharpe >= 2.0
+                elif (prob50 >= 0.95 and v.total_trades >= 50
+                      and v.sharpe >= ELITE_SHARPE):
+                    if v.tier != "ELITE":
+                        v.tier = "ELITE"
+                        promoted += 1
+                        print(f"  ELITE [Bayesian]: {v.name} "
+                              f"(P(WR>50%)={prob50:.1%}, Sharpe={v.sharpe}, "
+                              f"grade={b_score.confidence_grade})")
+
+                # CHAMPION: P(WR>50%) >= 90%, trades >= 30, Sharpe >= 1.0, Expectancy > 0
+                elif (prob50 >= BAYESIAN_PROMOTE_PROB
+                      and v.total_trades >= BAYESIAN_PROMOTE_MIN_TRADES
+                      and v.sharpe >= PROMOTION_SHARPE
+                      and v.total_pnl > 0):
+                    if v.tier in ("INCUBATOR", "CONTENDER"):
+                        v.tier = "CHAMPION"
+                        promoted += 1
+                        print(f"  CHAMPION [Bayesian]: {v.name} "
+                              f"(P(WR>50%)={prob50:.1%}, Sharpe={v.sharpe})")
+
+                # CONTENDER: P(WR>50%) >= 75%, trades >= 15, Expectancy > 0
+                elif prob50 >= 0.75 and v.total_trades >= 15 and v.total_pnl > 0:
+                    if v.tier == "INCUBATOR":
+                        v.tier = "CONTENDER"
+                        promoted += 1
+
+                # DEMOTE: P(WR>50%) drops below 50% with significant data
+                elif (v.tier in ("CHAMPION", "ELITE")
+                      and prob50 < 0.50 and v.total_trades >= 20):
+                    v.tier = "CONTENDER"
+                    demoted += 1
+                    print(f"  DEMOTED [Bayesian]: {v.name} "
+                          f"(P(WR>50%)={prob50:.1%})")
+
+            # ── Fallback: raw WR thresholds ─────────────────────
+            else:
                 if total_wr < ELIMINATION_WR and v.total_trades >= 10:
                     v.status = "eliminated"
                     eliminated += 1
                     print(f"  ELIMINATED: {v.name} (WR={total_wr:.1%}, PnL=${v.total_pnl:.2f})")
 
-                # Promotion logic
                 elif total_wr >= ELITE_WR and v.sharpe >= ELITE_SHARPE and v.total_trades >= 20:
                     if v.tier != "ELITE":
                         v.tier = "ELITE"
                         promoted += 1
-                        print(f"  ELITE: {v.name} (WR={total_wr:.1%}, Sharpe={v.sharpe}, PnL=${v.total_pnl:.2f})")
+                        print(f"  ELITE: {v.name} (WR={total_wr:.1%}, Sharpe={v.sharpe})")
 
                 elif total_wr >= PROMOTION_WR and v.sharpe >= PROMOTION_SHARPE and v.total_trades >= 15:
                     if v.tier in ("INCUBATOR", "CONTENDER"):
@@ -1129,7 +1210,6 @@ class ATMChallenge:
                         v.tier = "CONTENDER"
                         promoted += 1
 
-                # Demotion: champions that start losing
                 elif v.tier in ("CHAMPION", "ELITE") and total_wr < 0.45:
                     v.tier = "CONTENDER"
                     demoted += 1
@@ -1137,9 +1217,10 @@ class ATMChallenge:
 
             self.db.save_variant(v)
 
+        method = "Bayesian" if bayesian else "raw WR"
         self.db.log_cycle("ELIMINATE",
-                          f"Eliminated {eliminated}, promoted {promoted}, demoted {demoted}")
-        print(f"[ELIMINATE] Eliminated={eliminated}, Promoted={promoted}, Demoted={demoted}")
+                          f"[{method}] Eliminated {eliminated}, promoted {promoted}, demoted {demoted}")
+        print(f"[ELIMINATE] [{method}] Eliminated={eliminated}, Promoted={promoted}, Demoted={demoted}")
 
     def mutate_winners(self, results: List[Tuple[StrategyVariant, Dict]],
                        max_children: int = 10):
