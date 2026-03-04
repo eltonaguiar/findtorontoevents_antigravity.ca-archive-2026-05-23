@@ -122,6 +122,28 @@ BANNED_STRATEGIES = {
     "cross_sectional_momentum",
 }
 
+# ── Data-driven bans from Strategy Health Monitor ──
+_HEALTH_BANNED_PATH = REPO_ROOT / "strategy_health" / "data" / "banned_strategies.json"
+
+def _load_health_bans() -> set:
+    """Load banned strategies from strategy_health monitor (merges with hardcoded)."""
+    try:
+        data = json.loads(_HEALTH_BANNED_PATH.read_text())
+        extra = set(data.get("banned_strategies", []))
+        if extra:
+            print(f"  [HEALTH] Loaded {len(extra)} data-driven bans from banned_strategies.json")
+        return extra
+    except (FileNotFoundError, json.JSONDecodeError, KeyError):
+        return set()
+
+def _load_health_incubator() -> set:
+    """Load incubator strategies (tracked but excluded from consensus)."""
+    try:
+        data = json.loads(_HEALTH_BANNED_PATH.read_text())
+        return set(data.get("incubator_strategies", []))
+    except (FileNotFoundError, json.JSONDecodeError, KeyError):
+        return set()
+
 # ── Quality Gate Integration (Bundle-Baby forward-test validation) ──
 # Strategies must have at least TESTING status (4+ checks) to participate in consensus.
 # This prevents untested or poor-performing strategies from polluting Discord picks.
@@ -444,6 +466,10 @@ def aggregate() -> List[Dict]:
     picks_by_symbol: defaultdict[str, List[Tuple[str, Dict]]] = defaultdict(list)
     system_stats = {}
 
+    # Merge data-driven bans with hardcoded bans
+    active_bans = BANNED_STRATEGIES | _load_health_bans()
+    incubator_strats = _load_health_incubator()
+
     for sys_name, rel_path in SYSTEMS.items():
         full_path = REPO_ROOT / rel_path
         picks = _load_json(full_path)
@@ -488,12 +514,23 @@ def aggregate() -> List[Dict]:
 
             # ── BUG FIX 2: Filter banned 0% WR strategies ──
             strategy = pick.get("strategy", pick.get("strategy_name", ""))
-            if strategy and strategy in BANNED_STRATEGIES:
+            if strategy and strategy in active_bans:
                 banned_count += 1
                 if _HAS_AUDIT and _audit_run_id:
                     try:
                         record_filter(raw_symbol, direction, sys_name,
                                       "banned_strategy", f"strategy '{strategy}' is banned",
+                                      _audit_run_id)
+                    except Exception:
+                        pass
+                continue
+
+            if strategy and strategy in incubator_strats:
+                if _HAS_AUDIT and _audit_run_id:
+                    try:
+                        record_filter(raw_symbol, direction, sys_name,
+                                      "incubator_strategy",
+                                      f"strategy '{strategy}' is in INCUBATOR (excluded from consensus)",
                                       _audit_run_id)
                     except Exception:
                         pass
