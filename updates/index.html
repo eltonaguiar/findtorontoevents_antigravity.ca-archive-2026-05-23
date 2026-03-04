@@ -618,6 +618,54 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 4, 2026 — Coinglass DNA Bundle -->
+        <div class="update-entry" style="--dot-color: #8b5cf6;"
+          data-tags="coinglass,long-short-ratio,binance,futures,derivatives,paper-trading,discord,sentiment,crypto" data-category="trading" data-types="feature,major">
+          <div class="update-date">Mar 4, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Coinglass DNA Bundle — 8-Strategy Long/Short Ratio Trading System
+          </div>
+          <div class="update-body">
+            <h4>Overview</h4>
+            <p>A new trading system that turns <strong>Coinglass/Binance long-short ratio data</strong> into 8 distinct trading strategies. Fetches all 4 ratio types (Global, Top-Trader Account, Top-Trader Position, Taker Buy/Sell) from Binance Futures API with Coinglass and OKX failover. Tracks a <strong>$10K paper portfolio</strong> with Discord alerts to <code>#paper-trade</code>.</p>
+
+            <h4>8 Strategies</h4>
+            <table>
+              <tr><th>#</th><th>Strategy</th><th>Type</th><th>Edge</th></tr>
+              <tr><td>S1</td><td>Extreme Ratio Reversion</td><td>Contrarian</td><td>Z-score &gt;2 on taker ratio → mean reversion</td></tr>
+              <tr><td>S2</td><td>Whale Divergence</td><td>Follow Whales</td><td>Top-trader vs global ratio divergence</td></tr>
+              <tr><td>S3</td><td>Ratio Momentum</td><td>Trend</td><td>SMA-3 consecutive delta → flow momentum</td></tr>
+              <tr><td>S4</td><td>Cross-Exchange Spread</td><td>Arbitrage</td><td>Binance vs OKX ratio divergence &gt;0.20</td></tr>
+              <tr><td>S5</td><td>Leverage Squeeze</td><td>Contrarian</td><td>Ratio × funding rate → squeeze risk</td></tr>
+              <tr><td>S6</td><td>Funding Confluence</td><td>Confirmation</td><td>Ratio + funding rate aligned → conviction</td></tr>
+              <tr><td>S7</td><td>Sentiment Composite</td><td>Index</td><td>Weighted 4-ratio index (40%/30%/20%/10%)</td></tr>
+              <tr><td>S8</td><td>Spike Detector</td><td>Event-Driven</td><td>Any ratio changes &gt;30% in 15 min</td></tr>
+            </table>
+
+            <h4>Data Pipeline</h4>
+            <p><strong>3-source failover:</strong> Binance Futures API (free, all 4 ratios) → Coinglass public API → OKX Rubik API. Rate-limited at 1s per source. Per-source backoff on failure.</p>
+            <p><strong>Symbols:</strong> BTCUSDT, ETHUSDT, SOLUSDT, BNBUSDT, DOGEUSDT</p>
+
+            <h4>Paper Portfolio</h4>
+            <p>$10K virtual equity · 2% risk per trade · ATR-based TP/SL (1.5x/1.0x) · Max 5 concurrent positions · 48h hold limit · SQLite tracking with equity curve snapshots.</p>
+
+            <h4>Where to See Picks</h4>
+            <ul>
+              <li><strong>Discord <code>#paper-trade</code>:</strong> Immediate signal alerts + portfolio summary every 2 hours</li>
+              <li><strong>Cross-Aggregation Monitor:</strong> Coinglass picks feed into the consensus system alongside 23+ other systems</li>
+              <li><strong>Raw JSON:</strong> <code>coinglass_strategies/data/active_picks.json</code> on GitHub</li>
+            </ul>
+
+            <h4>First Scan Results</h4>
+            <p>8 picks generated across 5 symbols. Strategies firing: <code>coinglass_leverage_squeeze</code> (BTC, ETH, BNB, DOGE LONG), <code>coinglass_funding_confluence</code> (SOL LONG), <code>coinglass_spike_detector</code> (BTC SHORT — 45% taker ratio change detected).</p>
+
+            <h4>Files</h4>
+            <p><code>coinglass_strategies/</code> — 19 files including 8 strategy modules, signal engine with deduplication, paper portfolio manager, Discord notifier, and CLI scanner (<code>py -m coinglass_strategies --scan --portfolio</code>).</p>
+            <p><strong>GitHub Actions:</strong> <code>coinglass-scanner.yml</code> runs every 15 min. Portfolio summary posts to Discord every 2 hours.</p>
+          </div>
+        </div>
+
     <!-- Mar 4, 2026 — Paper Trading Portfolio System -->
         <div class="update-entry" style="--dot-color: #22c55e;"
           data-tags="paper-trading,portfolio,strategies,discord,free-api,crypto,defi,sentiment,derivatives,on-chain" data-category="trading" data-types="feature,major">
