@@ -74,17 +74,23 @@ jobs:
         git config --global user.name 'GitHub Action'
         git config --global user.email 'action@github.com'
         mkdir -p backtest_results ml_crypto_predictor/production_models
+        # Stage all ML outputs
         git add ml_crypto_predictor/models/ ml_crypto_predictor/production_models/ \
                 ml_crypto_predictor/optim/ backtest_results/ \
                 updates/data/ || true
+        # Also add any new untracked model files
+        git add -A ml_crypto_predictor/ backtest_results/ updates/data/ || true
         git diff --cached --quiet && echo "No changes" && exit 0
         git commit -m "ML Engine v3.1: Daily training + XGB ensemble + calibration"
         for i in 1 2 3 4 5; do
+          # Stash any remaining unstaged changes before pull
+          git stash --include-untracked 2>/dev/null || true
           git pull --rebase origin main || {
-            echo "Rebase conflict on attempt $i, resolving with ours..."
+            echo "Rebase conflict on attempt $i, aborting rebase and merging..."
             git rebase --abort 2>/dev/null || true
-            git pull -X ours origin main || true
+            git pull --no-rebase -X ours origin main || true
           }
+          git stash pop 2>/dev/null || true
           git push && echo "Push succeeded on attempt $i" && exit 0
           echo "Push attempt $i failed, retrying in 10s..."
           sleep 10
