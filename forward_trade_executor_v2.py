@@ -538,34 +538,127 @@ class ForwardTradeExecutor:
             logger.info(f"Sleeping for {self.check_interval} minutes...")
             time.sleep(self.check_interval * 60)
     
+    @staticmethod
+    def _normalize_symbol(symbol: str) -> str:
+        """Normalize symbol to BTCUSDT format for internal tracking."""
+        s = symbol.upper().replace('/', '')
+        if s.endswith('-USD'):
+            return s.replace('-USD', '') + 'USDT'
+        if not s.endswith('USDT') and not s.endswith('USD'):
+            return s + 'USDT'
+        return s
+
+    @staticmethod
+    def _normalize_pick(pick: dict, system: str) -> Optional[dict]:
+        """Normalize a pick from any system format to a common structure.
+
+        Supports:
+          - Genome: {symbol, direction, entry_price, take_profit, stop_loss}
+          - Alpha Engine: {symbol, direction, entry_price, take_profit, stop_loss}
+          - KIMI: {symbol, signal, entryPrice, targetPrice, stopPrice}
+        """
+        try:
+            # Determine direction
+            direction = (
+                pick.get('direction')
+                or ('LONG' if pick.get('signal', '').upper() in ('BUY', 'LONG') else
+                    'SHORT' if pick.get('signal', '').upper() in ('SELL', 'SHORT') else None)
+            )
+            if not direction:
+                return None
+
+            # Entry price
+            entry = float(
+                pick.get('entry_price')
+                or pick.get('entryPrice')
+                or 0
+            )
+            if entry <= 0:
+                return None
+
+            # TP / SL
+            tp = float(
+                pick.get('take_profit')
+                or pick.get('targetPrice')
+                or pick.get('grossTargetPrice')
+                or 0
+            )
+            sl = float(
+                pick.get('stop_loss')
+                or pick.get('stopPrice')
+                or 0
+            )
+
+            return {
+                'id': pick.get('id', f"{system}_{datetime.now().timestamp()}"),
+                'symbol': pick.get('symbol', ''),
+                'direction': direction.upper(),
+                'entry_price': entry,
+                'take_profit': tp,
+                'stop_loss': sl,
+                'risk_reward': float(pick.get('risk_reward') or pick.get('riskReward') or 2.0),
+                'quality_score': float(
+                    pick.get('quality_score')
+                    or pick.get('confidence', 0.7) * 100
+                ),
+            }
+        except (ValueError, TypeError, KeyError):
+            return None
+
     def import_from_json(self, json_path: str, system: str = "unknown"):
-        """Import signals from JSON file (e.g., genome/active_picks.json)."""
+        """Import signals from JSON file.
+
+        Handles multiple formats:
+          - Genome:       {"picks": [...]}
+          - Alpha Engine: [...] (bare list)
+          - KIMI:         {"activePicks": [...]}
+        """
         try:
             with open(json_path, 'r') as f:
                 data = json.load(f)
-            
-            picks = data.get('picks', [])
+
+            # Extract picks list from any format
+            if isinstance(data, list):
+                picks = data
+            elif isinstance(data, dict):
+                picks = (
+                    data.get('picks')
+                    or data.get('activePicks')
+                    or data.get('signals')
+                    or []
+                )
+            else:
+                picks = []
+
+            if not picks:
+                logger.warning(f"No picks found in {json_path}")
+                return
+
             imported = 0
-            
             for pick in picks:
+                norm = self._normalize_pick(pick, system)
+                if norm is None:
+                    continue
+
+                symbol = self._normalize_symbol(norm['symbol'])
                 signal = ActiveSignal(
-                    id=pick.get('id', f"import_{datetime.now().timestamp()}"),
-                    symbol=pick['symbol'],
-                    direction=pick['direction'],
-                    entry_price=pick['entry_price'],
-                    tp_price=pick['take_profit'],
-                    sl_price=pick['stop_loss'],
-                    risk_reward=pick.get('risk_reward', 2.0),
+                    id=norm['id'],
+                    symbol=symbol,
+                    direction=norm['direction'],
+                    entry_price=norm['entry_price'],
+                    tp_price=norm['take_profit'],
+                    sl_price=norm['stop_loss'],
+                    risk_reward=norm['risk_reward'],
                     created_at=datetime.now(),
                     system=system,
-                    quality_score=pick.get('quality_score', 70.0)
+                    quality_score=norm['quality_score'],
                 )
-                
+
                 if self.add_signal(signal):
                     imported += 1
-            
+
             logger.info(f"Imported {imported} signals from {json_path}")
-            
+
         except Exception as e:
             logger.error(f"Failed to import from {json_path}: {e}")
 
