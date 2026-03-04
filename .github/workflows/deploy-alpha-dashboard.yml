@@ -23,13 +23,15 @@ jobs:
 
       - name: Verify required FTP secrets are present
         id: secret_check
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
         run: |
           missing=""
-          for var in FTP_HOST FTP_USER FTP_PASS; do
-            if [ -z "${{ secrets.$var }}" ]; then
-              missing+${var} "
-            fi
-          done
+          [ -z "$FTP_HOST" ] && missing+="FTP_HOST "
+          [ -z "$FTP_USER" ] && missing+="FTP_USER "
+          [ -z "$FTP_PASS" ] && missing+="FTP_PASS "
           if [ -n "$missing" ]; then
             echo "⚠️ Missing required FTP secrets: $missing"
             exit 1

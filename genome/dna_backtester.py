@@ -869,7 +869,7 @@ if __name__ == "__main__":
     import pandas as pd
     
     # Create sample data
-    dates = pd.date_range(start='2024-01-01', periods=1000, freq='1H')
+    dates = pd.date_range(start='2024-01-01', periods=1000, freq='1h')
     np.random.seed(42)
     
     # Generate synthetic price data

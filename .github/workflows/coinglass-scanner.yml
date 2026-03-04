@@ -54,8 +54,8 @@ jobs:
         env:
           DISCORD_WEBHOOK_PAPERTRADE: ${{ secrets.DISCORD_WEBHOOK_PAPERTRADE }}
         run: |
-          HOUR=$(date -u +%H)
-          MINUTE=$(date -u +%M)
+          HOUR=$(date -u +%-H)
+          MINUTE=$(date -u +%-M)
           if [ "$MINUTE" -lt "15" ] && [ $((HOUR % 2)) -eq 0 ]; then
             echo "Sending 2-hour portfolio summary"
             python -m coinglass_strategies --summary
