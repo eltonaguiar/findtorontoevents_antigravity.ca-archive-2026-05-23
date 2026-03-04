@@ -1378,11 +1378,10 @@ def run_full_pipeline():
     print("PHASE 4: SAVING RESULTS")
     print("=" * 70)
 
-    # Save live picks
-    if picks:
-        with open(UPDATES_DATA / 'antigravity_ml_live_picks.json', 'w') as f:
-            json.dump(picks, f, indent=2, default=str)
-        print(f"  ✅ Saved {len(picks)} picks to antigravity_ml_live_picks.json")
+    # Save live picks (always write, even if empty, to avoid stale data)
+    with open(UPDATES_DATA / 'antigravity_ml_live_picks.json', 'w') as f:
+        json.dump(picks, f, indent=2, default=str)
+    print(f"  ✅ Saved {len(picks)} picks to antigravity_ml_live_picks.json")
 
     # Save comprehensive performance
     health = compute_model_health()
