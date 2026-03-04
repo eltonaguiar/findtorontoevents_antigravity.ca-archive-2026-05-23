@@ -13,6 +13,7 @@ Run: python cross_aggregation/aggregator.py
 """
 
 import json
+import os
 import pathlib
 import sys
 import time
@@ -146,6 +147,15 @@ MAX_HIGH_BETA_LONGS: int = 3
 # Root of the repository (for resolving relative paths)
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
+# ---------------------------------------------------------------------------
+# ML Systems identification (for ML Discord channel forwarding)
+# ---------------------------------------------------------------------------
+ML_SYSTEMS = {
+    "crypto_ml_edge", "ml_bg_a", "ml_bg_b", "ml_bg_c",
+    "ml_bg_d", "ml_bg_e", "ml_bg_ensemble", "claude_gainer",
+    "ml_crypto_pred", "predictions", "claws_of_doom",
+}
+
 # System closed_picks paths for rolling WR computation
 SYSTEM_CLOSED_PATHS: Dict[str, str] = {
     "mercury2":       "mercury2/data/closed_picks.json",
@@ -154,6 +164,50 @@ SYSTEM_CLOSED_PATHS: Dict[str, str] = {
     "ml_bg_a":        "ml_battleground/system_a_filter/data/closed_picks.json",
     "ml_bg_b":        "ml_battleground/system_b_regime/data/closed_picks.json",
 }
+
+
+def _send_ml_picks_summary(picks: List[Dict]):
+    """Send ML-originated consensus picks to the dedicated ML Discord channel."""
+    webhook = os.environ.get("DISCORD_ML_CHANNEL", "")
+    if not webhook:
+        return
+
+    ml_picks = []
+    for p in picks:
+        sources = set(p.get("source_systems", []))
+        ml_sources = sources & ML_SYSTEMS
+        if ml_sources:
+            ml_picks.append((p, ml_sources))
+
+    if not ml_picks:
+        return
+
+    fields = []
+    for p, ml_src in ml_picks[:10]:
+        strategy = p.get("strategy", "")
+        strat_str = f" | Strat: `{strategy}`" if strategy else ""
+        fields.append({
+            "name": f"{p.get('symbol', '?')} {p.get('direction', '?')}",
+            "value": f"Conf: {p.get('confidence', 0):.0%} | ML: {', '.join(sorted(ml_src))}{strat_str}",
+            "inline": False,
+        })
+
+    payload = {
+        "username": "ML Pick Monitor",
+        "embeds": [{
+            "title": f"ML Systems Consensus: {len(ml_picks)} pick(s)",
+            "color": 0x8B5CF6,
+            "fields": fields[:25],
+            "footer": {"text": "Cross-System Aggregator - ML picks"},
+        }]
+    }
+
+    try:
+        import requests as req
+        req.post(webhook, json=payload, timeout=10)
+        print(f"  [ML CHANNEL] Sent {len(ml_picks)} ML-originated picks")
+    except Exception as e:
+        print(f"  [ML CHANNEL] Failed to send: {e}")
 
 
 def _compute_rolling_wr(sys_name: str, n: int = 20) -> Optional[float]:
@@ -654,6 +708,12 @@ def aggregate() -> List[Dict]:
         }
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(output_obj, f, indent=2, sort_keys=False)
+
+    # Forward ML-originated consensus picks to ML Discord channel
+    try:
+        _send_ml_picks_summary(aggregated)
+    except Exception:
+        pass  # Non-blocking — never fail the aggregator for Discord
 
     # Classify picks into tiers (ELITE / PROVEN / EXPERIMENTAL)
     if _HAS_CLASSIFIER and aggregated:
