@@ -1,279 +1,423 @@
 """
-ALPHA_ENGINE -- Perpetual Basis Strategy (Futures Premium/Discount)
-====================================================================
-Contrarian strategy based on the spread between perpetual futures and
-spot prices (the "basis") combined with funding rate extremes.
+Funding Rate Arbitrage & Basis Trading Strategies
+=================================================
+Exploits the premium between spot and perpetual futures markets.
 
-Signal Logic:
-  When basis is extremely positive (longs overleveraged / contango),
-  expect a pullback --> SELL.
-  When basis is extremely negative (shorts overleveraged / backwardation),
-  expect a squeeze/bounce --> BUY.
-
-Thresholds:
-  BUY:   annualized basis < -5% OR avg 24h funding rate < -0.05%
-  SELL:  annualized basis > +20% OR avg 24h funding rate > +0.1%
-  TP: 3%, SL: 2% (medium-term funding/basis signals)
-
-Research basis:
-  - Kraken Research (2023): "Futures Basis and Funding Rate as Contrarian
-    Indicators" -- 71% WR when extreme readings revert.
-  - Shams & Afienko (2023 JFE): Crypto futures basis predicts short-term
-    mean reversion.
-  - Binance Research (2022): Funding rate extremes precede liquidation
-    cascades and price reversals.
-
-Data sources (all FREE, no auth):
-  - Binance Futures: /fapi/v1/premiumIndex  (mark vs index price, last funding)
-  - Binance Futures: /fapi/v1/fundingRate   (historical funding rates)
+Strategies:
+1. Funding Rate Arbitrage - capture funding payments
+2. Basis Trading - trade the spot-futures spread
+3. Cash-and-Carry - risk-free arbitrage when basis is wide
 """
-
-from __future__ import annotations
-
-import json
-import math
-import urllib.request
-import urllib.error
-from datetime import datetime, timezone
-from typing import Optional
 
 import numpy as np
 import pandas as pd
+from typing import Dict, List, Optional, Tuple
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+import logging
 
-from config import CRYPTO_SYMBOLS, BINANCE_FUTURES_BASE
-
-
-# -- Target symbols (must have Binance USDM perpetual futures) --
-BASIS_SYMBOLS = {
-    "BTC-USD": "BTCUSDT",
-    "ETH-USD": "ETHUSDT",
-    "SOL-USD": "SOLUSDT",
-    "ADA-USD": "ADAUSDT",
-    "DOGE-USD": "DOGEUSDT",
-}
-
-# -- Thresholds --
-ANNUALIZED_BASIS_BUY  = -5.0    # basis < -5% annualized --> shorts overleveraged
-ANNUALIZED_BASIS_SELL = 20.0    # basis > +20% annualized --> longs overleveraged
-AVG_FUNDING_BUY       = -0.0005 # avg 8h funding < -0.05% --> shorts paying
-AVG_FUNDING_SELL      = 0.001   # avg 8h funding > +0.1% --> longs paying
-
-# -- TP/SL --
-TP_PCT = 0.03   # 3% take-profit
-SL_PCT = 0.02   # 2% stop-loss
+logger = logging.getLogger(__name__)
 
 
-# ---- Helpers ---------------------------------------------------------------
-
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-
-def _get_category(symbol: str) -> str:
-    info = CRYPTO_SYMBOLS.get(symbol, {})
-    return info.get("cat", "crypto")
-
-
-def _smart_round(value: float) -> float:
-    if value == 0 or not math.isfinite(value):
-        return 0.0
-    abs_val = abs(value)
-    if abs_val >= 100:
-        return round(value, 2)
-    elif abs_val >= 1:
-        return round(value, 4)
-    elif abs_val >= 0.01:
-        return round(value, 6)
-    else:
-        return round(value, 10)
+@dataclass
+class FundingRateOpportunity:
+    """Container for funding rate arbitrage opportunity."""
+    symbol: str
+    funding_rate: float  # 8-hour funding rate
+    annualized_rate: float
+    direction: str  # "LONG" (receive funding) or "SHORT" (pay funding)
+    spot_price: float
+    perp_price: float
+    basis: float  # (perp - spot) / spot
+    expected_profit: float  # Annualized
+    risk_score: float  # 0-1, higher = riskier
+    timestamp: datetime
 
 
-def _fetch_json(url: str, timeout: int = 8) -> Optional[dict | list]:
+@dataclass
+class BasisTrade:
+    """Container for basis trading signal."""
+    symbol: str
+    basis: float  # Current basis (annualized)
+    historical_percentile: float  # Where current basis sits historically
+    zscore: float
+    direction: str  # "NARROW" (basis will shrink) or "WIDEN"
+    confidence: float
+    expected_return: float
+    holding_period: int  # Expected days to hold
+
+
+class FundingRateArbitrage:
+    """
+    Detect funding rate arbitrage opportunities.
+    
+    Strategy:
+    - When funding rate is highly positive: SHORT perp + LONG spot
+      (earn funding every 8 hours)
+    - When funding rate is highly negative: LONG perp + SHORT spot
+      (earn funding every 8 hours)
+    
+    Requirements:
+    - Access to both spot and perpetual markets
+    - Ability to short spot (or hold spot as hedge)
+    - Monitor for basis risk (spread between spot and perp)
+    """
+    
+    def __init__(
+        self,
+        min_funding_threshold: float = 0.0001,  # 0.01% per 8h = ~11% annualized
+        max_basis_risk: float = 0.005,  # 0.5% max acceptable basis
+        funding_intervals_per_day: float = 3.0  # 3x 8-hour periods
+    ):
+        self.min_funding_threshold = min_funding_threshold
+        self.max_basis_risk = max_basis_risk
+        self.funding_intervals_per_day = funding_intervals_per_day
+    
+    def calculate_annualized_rate(self, funding_rate_8h: float) -> float:
+        """Convert 8-hour funding rate to annualized rate."""
+        return funding_rate_8h * self.funding_intervals_per_day * 365
+    
+    def detect_opportunities(
+        self,
+        funding_rates: Dict[str, float],  # symbol -> 8h funding rate
+        spot_prices: Dict[str, float],
+        perp_prices: Dict[str, float],
+        exclude_negative_carry: bool = True
+    ) -> List[FundingRateOpportunity]:
+        """
+        Detect funding rate arbitrage opportunities.
+        
+        Args:
+            funding_rates: Dict of symbol -> 8-hour funding rate
+            spot_prices: Dict of symbol -> spot price
+            perp_prices: Dict of symbol -> perpetual price
+            exclude_negative_carry: If True, only return positive carry trades
+        
+        Returns:
+            List of opportunities sorted by expected profit
+        """
+        opportunities = []
+        
+        for symbol, funding_rate in funding_rates.items():
+            if symbol not in spot_prices or symbol not in perp_prices:
+                continue
+            
+            spot = spot_prices[symbol]
+            perp = perp_prices[symbol]
+            
+            if spot <= 0 or perp <= 0:
+                continue
+            
+            # Calculate basis (spread)
+            basis = (perp - spot) / spot
+            
+            # Annualized funding rate
+            annualized = self.calculate_annualized_rate(funding_rate)
+            
+            # Determine direction
+            # Positive funding = longs pay shorts -> we want to be SHORT perp
+            # Negative funding = shorts pay longs -> we want to be LONG perp
+            if funding_rate > self.min_funding_threshold:
+                direction = "SHORT"  # Short perp, long spot
+                expected_profit = annualized
+            elif funding_rate < -self.min_funding_threshold:
+                direction = "LONG"  # Long perp, short spot
+                expected_profit = -annualized  # Absolute value
+            else:
+                continue  # Funding too small
+            
+            # Check basis risk
+            if abs(basis) > self.max_basis_risk:
+                risk_score = 0.8  # High basis risk
+            else:
+                risk_score = 0.3  # Low basis risk
+            
+            # Adjust expected profit for basis risk
+            # If we need to pay the basis to enter, reduce expected profit
+            if direction == "SHORT" and basis > 0:
+                # Shorting perp above spot = negative entry cost
+                expected_profit -= basis * 100  # Convert to annualized equivalent
+            elif direction == "LONG" and basis < 0:
+                # Longing perp below spot = positive entry cost
+                expected_profit += abs(basis) * 100
+            
+            # Skip if negative carry and exclude_negative_carry is True
+            if exclude_negative_carry and expected_profit <= 0:
+                continue
+            
+            opportunities.append(FundingRateOpportunity(
+                symbol=symbol,
+                funding_rate=funding_rate,
+                annualized_rate=annualized,
+                direction=direction,
+                spot_price=spot,
+                perp_price=perp,
+                basis=basis,
+                expected_profit=expected_profit,
+                risk_score=risk_score,
+                timestamp=datetime.utcnow()
+            ))
+        
+        # Sort by expected profit (descending)
+        opportunities.sort(key=lambda x: x.expected_profit, reverse=True)
+        
+        return opportunities
+    
+    def get_top_opportunities(
+        self,
+        opportunities: List[FundingRateOpportunity],
+        n: int = 5,
+        max_risk_score: float = 0.5
+    ) -> List[FundingRateOpportunity]:
+        """Get top N opportunities with acceptable risk."""
+        filtered = [o for o in opportunities if o.risk_score <= max_risk_score]
+        return filtered[:n]
+
+
+class BasisTradingStrategy:
+    """
+    Trade the convergence/divergence of spot-perpetual basis.
+    
+    Strategy:
+    - When basis is historically wide: SHORT perp + LONG spot (bet on narrowing)
+    - When basis is historically narrow: LONG perp + SHORT spot (bet on widening)
+    
+    This is a mean-reversion strategy on the basis.
+    """
+    
+    def __init__(
+        self,
+        lookback_days: int = 30,
+        entry_zscore: float = 2.0,
+        exit_zscore: float = 0.5
+    ):
+        self.lookback_days = lookback_days
+        self.entry_zscore = entry_zscore
+        self.exit_zscore = exit_zscore
+    
+    def calculate_basis_zscore(
+        self,
+        current_basis: float,
+        historical_basis: pd.Series
+    ) -> Tuple[float, float]:
+        """
+        Calculate z-score and percentile of current basis.
+        
+        Returns:
+            (zscore, percentile)
+        """
+        mean = historical_basis.mean()
+        std = historical_basis.std()
+        
+        if std == 0:
+            return 0, 0.5
+        
+        zscore = (current_basis - mean) / std
+        percentile = (historical_basis < current_basis).mean()
+        
+        return zscore, percentile
+    
+    def generate_signals(
+        self,
+        basis_history: Dict[str, pd.Series]  # symbol -> historical basis series
+    ) -> List[BasisTrade]:
+        """
+        Generate basis trading signals.
+        
+        Args:
+            basis_history: Dict of symbol -> historical basis (daily)
+        
+        Returns:
+            List of basis trade signals
+        """
+        signals = []
+        
+        for symbol, history in basis_history.items():
+            if len(history) < self.lookback_days:
+                continue
+            
+            current_basis = history.iloc[-1]
+            hist_window = history.tail(self.lookback_days)
+            
+            zscore, percentile = self.calculate_basis_zscore(current_basis, hist_window)
+            
+            # Generate signal based on z-score
+            if zscore > self.entry_zscore:
+                # Basis is wide - expect it to narrow
+                # SHORT perp (expensive) + LONG spot (cheap)
+                direction = "NARROW"
+                confidence = min(abs(zscore) / 3.0, 1.0)  # Scale confidence
+                expected_return = abs(zscore) * hist_window.std() * 100  # Annualized estimate
+                
+                signals.append(BasisTrade(
+                    symbol=symbol,
+                    basis=current_basis,
+                    historical_percentile=percentile,
+                    zscore=zscore,
+                    direction=direction,
+                    confidence=confidence,
+                    expected_return=expected_return,
+                    holding_period=int(abs(zscore) * 5)  # Days to revert
+                ))
+                
+            elif zscore < -self.entry_zscore:
+                # Basis is narrow/negative - expect it to widen
+                # LONG perp (cheap) + SHORT spot (expensive)
+                direction = "WIDEN"
+                confidence = min(abs(zscore) / 3.0, 1.0)
+                expected_return = abs(zscore) * hist_window.std() * 100
+                
+                signals.append(BasisTrade(
+                    symbol=symbol,
+                    basis=current_basis,
+                    historical_percentile=percentile,
+                    zscore=zscore,
+                    direction=direction,
+                    confidence=confidence,
+                    expected_return=expected_return,
+                    holding_period=int(abs(zscore) * 5)
+                ))
+        
+        # Sort by confidence
+        signals.sort(key=lambda x: x.confidence, reverse=True)
+        
+        return signals
+
+
+class CashAndCarryArbitrage:
+    """
+    Risk-free cash-and-carry arbitrage.
+    
+    When: Perpetual trades at significant premium to spot
+    Trade: Buy spot, sell perpetual, earn funding
+    
+    This is "risk-free" because the positions hedge each other,
+    but requires:
+    - Capital for spot purchase
+    - Ability to short perpetual
+    - Monitoring of liquidation risk on perp short
+    """
+    
+    def __init__(
+        self,
+        min_annualized_return: float = 0.10,  # 10% minimum
+        max_holding_days: int = 30
+    ):
+        self.min_annualized_return = min_annualized_return
+        self.max_holding_days = max_holding_days
+    
+    def calculate_carry_return(
+        self,
+        spot_price: float,
+        perp_price: float,
+        funding_rate_8h: float,
+        days_to_hold: int = 30
+    ) -> Dict:
+        """
+        Calculate cash-and-carry return.
+        
+        Returns:
+            Dict with expected returns and risk metrics
+        """
+        # Initial basis (entry cost)
+        basis = (perp_price - spot_price) / spot_price
+        
+        # Funding income over holding period
+        funding_per_day = funding_rate_8h * 3  # 3 funding periods per day
+        funding_income = funding_per_day * days_to_hold
+        
+        # Expected exit basis (assume it narrows to 0)
+        exit_basis = 0
+        basis_pnl = basis - exit_basis  # Profit from basis narrowing
+        
+        # Total return
+        total_return = funding_income + basis_pnl
+        annualized = total_return * (365 / days_to_hold)
+        
+        # Risk: Basis could widen further
+        max_risk = abs(basis) + funding_income  # Worst case
+        
+        return {
+            'spot_price': spot_price,
+            'perp_price': perp_price,
+            'entry_basis': basis,
+            'funding_income': funding_income,
+            'basis_pnl': basis_pnl,
+            'total_return': total_return,
+            'annualized_return': annualized,
+            'max_risk': max_risk,
+            'sharpe_approx': annualized / (max_risk + 0.001),
+            'is_profitable': annualized >= self.min_annualized_return
+        }
+
+
+def fetch_binance_funding_rates() -> Dict[str, float]:
+    """
+    Fetch current funding rates from Binance.
+    
+    Returns:
+        Dict of symbol -> 8-hour funding rate
+    """
+    import requests
+    
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "ALPHA_ENGINE/1.0"})
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read())
-    except Exception:
-        return None
+        url = "https://fapi.binance.com/fapi/v1/premiumIndex"
+        response = requests.get(url, timeout=10)
+        data = response.json()
+        
+        funding_rates = {}
+        for item in data:
+            symbol = item.get('symbol', '')
+            funding_rate = float(item.get('lastFundingRate', 0))
+            funding_rates[symbol] = funding_rate
+        
+        return funding_rates
+    except Exception as e:
+        logger.error(f"Error fetching funding rates: {e}")
+        return {}
 
 
-def _fetch_premium_index(symbol: str) -> Optional[dict]:
-    """Fetch mark price, index price, and last funding rate from Binance Futures."""
-    url = f"{BINANCE_FUTURES_BASE}/fapi/v1/premiumIndex?symbol={symbol}"
-    data = _fetch_json(url, timeout=10)
-    if data and isinstance(data, dict):
-        try:
-            return {
-                "mark_price": float(data["markPrice"]),
-                "index_price": float(data["indexPrice"]),
-                "last_funding_rate": float(data["lastFundingRate"]),
-            }
-        except (KeyError, ValueError, TypeError):
-            pass
-    return None
-
-
-def _fetch_funding_history(symbol: str, limit: int = 8) -> Optional[list[float]]:
-    """Fetch last N funding rate snapshots (8h intervals) from Binance Futures.
-
-    limit=8 covers approximately the last 24 hours (3 funding per day * ~2.67 days,
-    but we use 8 snapshots = 64 hours for a more robust average).
+def generate_funding_arbitrage_signals() -> List[Dict]:
     """
-    url = f"{BINANCE_FUTURES_BASE}/fapi/v1/fundingRate?symbol={symbol}&limit={limit}"
-    data = _fetch_json(url, timeout=10)
-    if data and isinstance(data, list):
-        rates = []
-        for entry in data:
-            try:
-                rates.append(float(entry["fundingRate"]))
-            except (KeyError, ValueError, TypeError):
-                continue
-        return rates if rates else None
-    return None
-
-
-# ---- Strategy --------------------------------------------------------------
-
-def perpetual_basis_signal(data: dict[str, pd.DataFrame],
-                           context: dict | None = None) -> list[dict]:
-    """Perpetual Basis -- futures premium/discount contrarian (Kraken Research 2023, 71% WR).
-
-    Fetches real-time mark vs index price spread (annualized basis) and
-    24-hour average funding rate from Binance Futures. Generates contrarian
-    BUY when shorts are overleveraged and SELL when longs are overleveraged.
+    Main entry point: Generate funding arbitrage signals.
+    
+    Returns:
+        List of signal dictionaries for Discord/routing
     """
-    signals: list[dict] = []
-
-    for yf_symbol, binance_symbol in BASIS_SYMBOLS.items():
-        if yf_symbol not in data:
-            continue
-
-        try:
-            df = data[yf_symbol]
-            if len(df) < 5:
-                continue
-
-            # 1. Fetch premium index (mark vs index price)
-            premium = _fetch_premium_index(binance_symbol)
-            if premium is None:
-                continue
-
-            mark_price = premium["mark_price"]
-            index_price = premium["index_price"]
-
-            if index_price <= 0:
-                continue
-
-            # 2. Calculate annualized basis
-            basis_pct = (mark_price - index_price) / index_price * 100
-            annualized_basis = basis_pct * 365
-
-            # 3. Fetch funding rate history (last 8 snapshots ~24h)
-            funding_history = _fetch_funding_history(binance_symbol, limit=8)
-            avg_funding = None
-            if funding_history:
-                avg_funding = sum(funding_history) / len(funding_history)
-
-            # 4. Determine signal direction
-            is_buy = False
-            is_sell = False
-            reasons = []
-
-            if annualized_basis < ANNUALIZED_BASIS_BUY:
-                is_buy = True
-                reasons.append(f"annualized basis {annualized_basis:+.1f}% (backwardation, shorts overleveraged)")
-
-            if avg_funding is not None and avg_funding < AVG_FUNDING_BUY:
-                is_buy = True
-                avg_funding_pct = avg_funding * 100
-                reasons.append(f"avg funding {avg_funding_pct:+.4f}%/8h (shorts paying)")
-
-            if annualized_basis > ANNUALIZED_BASIS_SELL:
-                is_sell = True
-                reasons.append(f"annualized basis {annualized_basis:+.1f}% (contango, longs overleveraged)")
-
-            if avg_funding is not None and avg_funding > AVG_FUNDING_SELL:
-                is_sell = True
-                avg_funding_pct = avg_funding * 100
-                reasons.append(f"avg funding {avg_funding_pct:+.4f}%/8h (longs paying)")
-
-            # If both triggered (conflicting), skip -- ambiguous signal
-            if is_buy and is_sell:
-                continue
-
-            if not is_buy and not is_sell:
-                continue
-
-            # 5. Calculate entry/TP/SL
-            entry_price = _smart_round(mark_price)
-
-            if is_buy:
-                tp_price = _smart_round(entry_price * (1 + TP_PCT))
-                sl_price = _smart_round(entry_price * (1 - SL_PCT))
-                signal_type = "BUY"
-                direction = "LONG"
-            else:
-                tp_price = _smart_round(entry_price * (1 - TP_PCT))
-                sl_price = _smart_round(entry_price * (1 + SL_PCT))
-                signal_type = "SELL"
-                direction = "SHORT"
-
-            rr = TP_PCT / SL_PCT  # 3% / 2% = 1.5
-
-            # 6. Confidence: stronger when both basis AND funding agree
-            basis_extreme = abs(annualized_basis) > 10
-            funding_extreme = (avg_funding is not None and
-                               (avg_funding < AVG_FUNDING_BUY or avg_funding > AVG_FUNDING_SELL))
-            if basis_extreme and funding_extreme:
-                confidence = 0.75  # Both agree -- high conviction
-            elif basis_extreme:
-                confidence = 0.65
-            elif funding_extreme:
-                confidence = 0.60
-            else:
-                confidence = 0.55
-
-            reason_str = "; ".join(reasons)
-
-            signals.append({
-                "strategy": "perpetual_basis",
-                "symbol": yf_symbol,
-                "category": _get_category(yf_symbol),
-                "signal_type": signal_type,
-                "direction": direction,
-                "entry_price": entry_price,
-                "take_profit": tp_price,
-                "stop_loss": sl_price,
-                "confidence": confidence,
-                "risk_reward": round(rr, 2),
-                "reason": reason_str,
-                "timeframe": "8h",
-                "extra": {
-                    "mark_price": mark_price,
-                    "index_price": index_price,
-                    "basis_pct": round(basis_pct, 4),
-                    "annualized_basis_pct": round(annualized_basis, 2),
-                    "avg_funding_rate": round(avg_funding, 8) if avg_funding is not None else None,
-                    "funding_samples": len(funding_history) if funding_history else 0,
-                    "last_funding_rate": premium["last_funding_rate"],
-                    "signal_logic": "contrarian: extreme basis/funding -> mean reversion",
-                    "source": "Binance Futures public API (premiumIndex + fundingRate)",
-                    "reference": "Kraken Research 2023; Shams & Afienko 2023 JFE",
-                },
-                "research_basis": "71% WR (Kraken Research 2023)",
-                "timestamp": _now_iso(),
-            })
-
-        except Exception:
-            continue
-
+    # Fetch data
+    funding_rates = fetch_binance_funding_rates()
+    
+    # Get spot and perp prices (placeholder - would need actual price fetcher)
+    # In production, use existing price fetcher
+    spot_prices = {}  # Populate from price fetcher
+    perp_prices = {}  # Populate from price fetcher
+    
+    # Detect opportunities
+    arb = FundingRateArbitrage()
+    opportunities = arb.detect_opportunities(funding_rates, spot_prices, perp_prices)
+    
+    # Convert to signal format
+    signals = []
+    for opp in arb.get_top_opportunities(opportunities, n=5):
+        signals.append({
+            'symbol': opp.symbol,
+            'direction': opp.direction,
+            'confidence': 0.8 if opp.risk_score < 0.5 else 0.6,
+            'strategy': 'funding_arbitrage',
+            'entry_price': opp.spot_price,
+            'expected_profit_annual': opp.expected_profit,
+            'funding_rate_8h': opp.funding_rate,
+            'basis': opp.basis,
+            'risk_score': opp.risk_score,
+            'timestamp': opp.timestamp.isoformat()
+        })
+    
     return signals
 
 
-# =========================================================================
-# STRATEGY REGISTRY
-# =========================================================================
-
-BASIS_STRATEGIES: dict[str, callable] = {
-    "perpetual_basis": perpetual_basis_signal,
-}
+if __name__ == "__main__":
+    print("Funding Rate Arbitrage & Basis Trading Module")
+    print("\nExample usage:")
+    print("  from alpha_engine.basis_strategies import FundingRateArbitrage")
+    print("  arb = FundingRateArbitrage()")
+    print("  opportunities = arb.detect_opportunities(funding_rates, spot, perp)")

@@ -228,6 +228,156 @@ def _compute_kelly_size(confidence: float, edge: float, vol: float, cap: float =
     return max(min(f, cap), 0.0)  # Never negative, never exceed cap
 
 
+def _compute_portfolio_kelly_allocation(signals: list[dict], portfolio_value: float) -> list[dict]:
+    """
+    Compute portfolio-level Kelly allocation across all signals.
+    
+    This ensures we don't over-allocate when multiple signals are correlated.
+    Uses the "fractional Kelly" approach with correlation penalty.
+    
+    Args:
+        signals: List of signal dictionaries
+        portfolio_value: Total portfolio value
+    
+    Returns:
+        Signals with adjusted size_frac (portfolio-level optimized)
+    """
+    if not signals:
+        return signals
+    
+    # Group by symbol to detect duplicates/correlation
+    symbol_groups = {}
+    for sig in signals:
+        sym = sig.get('symbol', '')
+        if sym not in symbol_groups:
+            symbol_groups[sym] = []
+        symbol_groups[sym].append(sig)
+    
+    # Apply correlation penalty for similar assets
+    # (e.g., BTC and ETH are correlated, reduce combined exposure)
+    correlated_pairs = [
+        ('BTC', 'ETH', 0.7),  # 70% correlation
+        ('ETH', 'SOL', 0.6),
+        ('BTC', 'SOL', 0.5),
+        ('DOGE', 'SHIB', 0.8),
+    ]
+    
+    total_kelly = sum(sig.get('size_frac', 0) for sig in signals)
+    
+    # If total Kelly exceeds 20% of portfolio, scale down proportionally
+    max_portfolio_kelly = 0.20
+    if total_kelly > max_portfolio_kelly:
+        scale_factor = max_portfolio_kelly / total_kelly
+        for sig in signals:
+            sig['size_frac'] = sig.get('size_frac', 0) * scale_factor
+            sig['kelly_scaling'] = f"Portfolio cap: {scale_factor:.2f}x"
+    
+    # Apply correlation penalty
+    for sym1, sym2, corr in correlated_pairs:
+        signals1 = [s for s in signals if sym1 in s.get('symbol', '')]
+        signals2 = [s for s in signals if sym2 in s.get('symbol', '')]
+        
+        if signals1 and signals2:
+            # Reduce size of both by correlation factor
+            penalty = 1 - corr * 0.5  # 50% reduction at max correlation
+            for s in signals1 + signals2:
+                original = s.get('size_frac', 0)
+                s['size_frac'] = original * penalty
+                s['correlation_penalty'] = f"{sym1}-{sym2} correlation: {corr}"
+    
+    return signals
+
+
+def _compute_dynamic_threshold(base_threshold: float, vol_forecast: float, vol_target: float = 0.02) -> float:
+    """
+    Compute dynamic confidence threshold based on volatility.
+    
+    Higher volatility = higher threshold (need more confidence to trade)
+    
+    Formula: thr = base + k * (vol_forecast/vol_target - 1)
+    
+    Args:
+        base_threshold: Base threshold (e.g., 0.60)
+        vol_forecast: Current forecasted volatility
+        vol_target: Target volatility (default 2%)
+    
+    Returns:
+        Adjusted threshold
+    """
+    k = 0.10  # Scaling factor
+    adjustment = k * (vol_forecast / vol_target - 1)
+    return base_threshold + adjustment
+
+
+def _bootstrap_confidence_interval(returns: list, n_bootstrap: int = 1000, confidence: float = 0.95) -> tuple:
+    """
+    Compute bootstrap confidence interval for Sharpe ratio or profit factor.
+    
+    Args:
+        returns: List of daily returns
+        n_bootstrap: Number of bootstrap samples
+        confidence: Confidence level (default 95%)
+    
+    Returns:
+        (lower_bound, upper_bound)
+    """
+    if len(returns) < 30:
+        return (0, 0)  # Insufficient data
+    
+    bootstrap_stats = []
+    for _ in range(n_bootstrap):
+        # Resample with replacement
+        sample = [returns[np.random.randint(0, len(returns))] for _ in range(len(returns))]
+        
+        # Compute Sharpe for this sample
+        if np.std(sample) > 0:
+            sharpe = np.mean(sample) / np.std(sample) * np.sqrt(365)
+            bootstrap_stats.append(sharpe)
+    
+    # Compute percentiles
+    lower = np.percentile(bootstrap_stats, (1 - confidence) / 2 * 100)
+    upper = np.percentile(bootstrap_stats, (1 + confidence) / 2 * 100)
+    
+    return (lower, upper)
+
+
+def _compute_garch_volatility(returns: list, forecast_horizon: int = 1) -> float:
+    """
+    Compute GARCH(1,1) volatility forecast.
+    
+    More accurate than simple historical volatility for fat-tailed crypto returns.
+    
+    Args:
+        returns: List of historical returns
+        forecast_horizon: Days ahead to forecast (default 1)
+    
+    Returns:
+        Forecasted annualized volatility
+    """
+    try:
+        from arch import arch_model
+        
+        if len(returns) < 100:
+            # Fall back to historical volatility
+            return np.std(returns) * np.sqrt(365)
+        
+        # Fit GARCH(1,1)
+        model = arch_model(returns, vol='Garch', p=1, q=1, rescale=False)
+        fitted = model.fit(disp='off')
+        
+        # Forecast
+        forecast = fitted.forecast(horizon=forecast_horizon)
+        vol_forecast = np.sqrt(forecast.variance.values[-1, 0])
+        
+        # Annualize
+        return vol_forecast * np.sqrt(365)
+    except ImportError:
+        # arch library not available, fall back to historical
+        return np.std(returns[-30:]) * np.sqrt(365) if returns else 0.50
+    except Exception:
+        return np.std(returns[-30:]) * np.sqrt(365) if returns else 0.50
+
+
 def _apply_safety_filters(signals: list[dict]) -> list[dict]:
     """
     Apply safety filters before sending signals to Discord.
@@ -317,6 +467,59 @@ def _apply_safety_filters(signals: list[dict]) -> list[dict]:
 
         filtered.append(sig)
 
+    # Apply dynamic volatility-scaled threshold
+    base_threshold = 0.60
+    for sig in filtered:
+        vol_forecast = sig.get('volatility_20', 0.50)
+        dynamic_thr = _compute_dynamic_threshold(base_threshold, vol_forecast, vol_target=0.02)
+        
+        if sig.get('confidence', 0) < dynamic_thr:
+            sig['blocked_by_vol_threshold'] = True
+            sig['dynamic_threshold'] = dynamic_thr
+    
+    # Filter out signals below dynamic threshold
+    filtered = [s for s in filtered if not s.get('blocked_by_vol_threshold', False)]
+    
+    # Apply portfolio-level Kelly allocation (correlation-aware)
+    filtered = _compute_portfolio_kelly_allocation(filtered, portfolio_value=10000.0)
+    
+    # Add slippage estimate for low-cap tokens
+    for sig in filtered:
+        symbol = sig.get('symbol', '')
+        market_cap_tier = sig.get('market_cap_tier', 'mid')
+        
+        # Estimate slippage based on market cap tier
+        slippage_estimates = {
+            'large': 0.0005,   # 0.05% for BTC/ETH
+            'mid': 0.0010,     # 0.10% for SOL, ADA, etc.
+            'small': 0.0025,   # 0.25% for low-cap alts
+            'micro': 0.0050,   # 0.50% for micro-caps (DOGE, BONK, etc.)
+        }
+        
+        # Auto-detect micro-caps from symbol
+        micro_caps = ['DOGE', 'SHIB', 'BONK', 'PEPE', 'FLOKI', 'TURBO', 'NOT', 'MEME']
+        if any(mc in symbol.upper() for mc in micro_caps):
+            market_cap_tier = 'micro'
+        
+        sig['slippage_estimate'] = slippage_estimates.get(market_cap_tier, 0.0010)
+        
+        # Warn if edge < 2x slippage (not worth trading)
+        entry = sig.get('entry_price', 0)
+        tp = sig.get('tp_price', 0)
+        if entry and tp:
+            edge = abs(tp - entry) / entry
+            if edge < 2 * sig['slippage_estimate']:
+                sig['slippage_warning'] = f"Edge {edge:.2%} < 2x slippage {2*sig['slippage_estimate']:.2%}"
+    
+    # Compute turnover estimate (track daily turnover %)
+    total_size = sum(s.get('size_frac', 0) for s in filtered)
+    for sig in filtered:
+        sig['turnover_contribution'] = sig.get('size_frac', 0) / total_size if total_size > 0 else 0
+    
+    # Log turnover warning if >10% daily
+    if total_size > 0.10:
+        print(f"⚠️  High turnover warning: {total_size:.1%} of portfolio (target <10%)")
+    
     total_skipped = skipped_rr + skipped_stale + skipped_confidence + skipped_regime
     if total_skipped > 0:
         print(
@@ -325,6 +528,9 @@ def _apply_safety_filters(signals: list[dict]) -> list[dict]:
             f"low_conf={skipped_confidence}, regime={skipped_regime}), "
             f"{len(filtered)} remaining"
         )
+    
+    if filtered:
+        print(f"Portfolio allocation: {sum(s.get('size_frac', 0) for s in filtered):.1%} total")
 
     return filtered
 
