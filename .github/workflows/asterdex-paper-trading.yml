@@ -125,6 +125,8 @@ jobs:
           PYEOF
 
       - name: Commit results
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config --local user.email "bot@findtorontoevents.ca"
           git config --local user.name "AsterDEX Paper Trader"
@@ -135,7 +137,8 @@ jobs:
           else
             git commit -m "AsterDEX paper trade: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             for i in 1 2 3; do
-              git pull --rebase origin main && git push && break
+              git pull --rebase "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" main 2>/dev/null || true
+              git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:main && break
               echo "Push attempt $i failed, retrying in 5s..."
               sleep 5
             done

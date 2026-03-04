@@ -117,15 +117,15 @@ jobs:
       
       - name: Run DNA Permutations
         run: |
-          python genome/dna_engine.py --mode permute --max-combo-size 4
+          python -m genome.dna_engine --mode permute --max-combo-size 4
       
       - name: Backtest New Combinations
         run: |
-          python genome/dna_backtester.py --lookback 90d --symbols BTC,ETH,SOL
+          python -m genome.dna_backtester --lookback 90d --symbols BTC,ETH,SOL
       
       - name: Update Strategy Registry
         run: |
-          python genome/strategy_registry.py --update-performance
+          python -m genome.strategy_registry --update-performance
 
   quality-scoring:
     needs: strategy-permutation
