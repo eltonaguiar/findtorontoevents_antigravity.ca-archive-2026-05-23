@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
-Backfill 4 missing sources into at_local_picks:
+Backfill 5 missing sources into at_local_picks:
   1. Claude Gainer ML (claude_live_picks.json) — 32 picks
   2. Super Signals (cross_aggregation/data/super_signals.json) — 31 signals
   3. Regime Terminal (regime_terminal/data/active_signals.json) — 6 signals
   4. Genome DNA (genome/active_picks.json) — 3 picks
+  5. Predictions Engine (predictions/data/active_predictions.json) — 300+ predictions
 
 Run:  py -m audit_trail.backfill_missing_sources
 """
@@ -241,6 +242,53 @@ def backfill_genome(cur):
     return count
 
 
+def backfill_predictions(cur):
+    """Predictions Engine — predictions/data/active_predictions.json"""
+    fpath = REPO / "predictions" / "data" / "active_predictions.json"
+    if not fpath.exists():
+        print(f"  SKIP: {fpath} not found")
+        return 0
+
+    data = json.loads(fpath.read_text(encoding="utf-8"))
+    if not isinstance(data, list):
+        data = data.get("predictions", [])
+    count = 0
+
+    for p in data:
+        symbol = p.get("symbol", "")
+        if not symbol:
+            continue
+
+        conf = safe_float(p.get("sentiment_score"))
+        strategy = f"predictions_{p.get('analyst_category', 'community')}"
+        ts = p.get("scraped_at")
+        status = p.get("status", "ACTIVE").upper()
+
+        params = (
+            symbol, p.get("direction", "LONG"),
+            safe_float(p.get("entry_price")),
+            safe_float(p.get("take_profit")),
+            safe_float(p.get("stop_loss")),
+            conf,
+            strategy,
+            "predictions_engine",
+            "predictions/data/active_predictions.json",
+            derive_asset_class(symbol),
+            status,
+            safe_float(p.get("resolution_price")),
+            p.get("resolved_at"),
+            safe_float(p.get("outcome_pnl_pct")),
+            ts, ts,
+        )
+        try:
+            cur.execute(INSERT_SQL, params)
+            if cur.rowcount == 1:
+                count += 1
+        except Exception as e:
+            print(f"    ERR {symbol}: {e}")
+    return count
+
+
 def main():
     conn = pymysql.connect(
         host="mysql.50webs.com", user="ejaguiar1_stocks",
@@ -256,6 +304,7 @@ def main():
         ("Super Signals", backfill_super_signals),
         ("Regime Terminal", backfill_regime_terminal),
         ("Genome DNA", backfill_genome),
+        ("Predictions Engine", backfill_predictions),
     ]
 
     for name, fn in sources:

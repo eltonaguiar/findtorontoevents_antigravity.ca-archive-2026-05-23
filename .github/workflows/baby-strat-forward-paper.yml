@@ -62,6 +62,9 @@ jobs:
       - name: Regenerate baby dashboard
         run: python incubator/backtest_team/generate_baby_strats_dashboard.py
 
+      - name: Rebuild baby bundles with current strategy names
+        run: python battleground/rebuild_bundles.py
+
       - name: Export qualifying baby picks for FC-PRO
         run: python battleground/export_top_picks.py || echo "Baby picks export skipped (non-fatal)"
 
