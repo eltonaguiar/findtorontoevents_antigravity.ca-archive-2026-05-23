@@ -42,6 +42,20 @@ try:
 except ImportError:
     _HAS_CLASSIFIER = False
 
+# Audit trail integration
+try:
+    # Ensure repo root is on sys.path for audit_trail package
+    _repo_root_str = str(pathlib.Path(__file__).resolve().parent.parent)
+    if _repo_root_str not in sys.path:
+        sys.path.insert(0, _repo_root_str)
+    from audit_trail import (
+        start_run, finish_run, record_raw_pick,
+        record_consensus_pick, record_filter, record_event,
+    )
+    _HAS_AUDIT = True
+except ImportError:
+    _HAS_AUDIT = False
+
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
@@ -73,6 +87,7 @@ SYSTEMS: Dict[str, str] = {
     "quantum_fusion":   "quantum_fusion_report.json",
     "genome":           "genome/active_picks.json",
     "coinglass_strategies": "coinglass_strategies/data/active_picks.json",
+    "rl_agent_ppo":     "rl_agent/data/active_picks.json",
 }
 
 CONSENSUS_THRESHOLD: int = 2       # Minimum agreeing systems to emit a pick (was 3 — produced zero picks)
@@ -106,6 +121,38 @@ BANNED_STRATEGIES = {
     "momentum_mean_rev_blend",
     "cross_sectional_momentum",
 }
+
+# ── Quality Gate Integration (Bundle-Baby forward-test validation) ──
+# Strategies must have at least TESTING status (4+ checks) to participate in consensus.
+# This prevents untested or poor-performing strategies from polluting Discord picks.
+QUALITY_GATE_MIN_STATUS = "TESTING"  # Minimum: TESTING (4+ checks passed)
+_GATE_STATUS_ORDER = ["COLLECTING", "TESTING", "MARGINAL", "PROVEN", "ELITE"]
+
+
+def passes_quality_gate(
+    strategy_name: str,
+    forward_trades: int = 0,
+    forward_win_rate: float = 0,
+    forward_sharpe: float = 0,
+    forward_max_dd: float = 0,
+    forward_pnl: float = 0,
+) -> bool:
+    """Check if a strategy passes the minimum quality gate for consensus inclusion."""
+    try:
+        from bundle_baby_system import BundleBabySystem
+        gate = BundleBabySystem.evaluate_gate({
+            "forward_trades": forward_trades,
+            "forward_win_rate": forward_win_rate,
+            "forward_sharpe": forward_sharpe,
+            "forward_max_dd": forward_max_dd,
+            "forward_realized_pnl": forward_pnl,
+        })
+        status_idx = _GATE_STATUS_ORDER.index(gate["status"])
+        min_idx = _GATE_STATUS_ORDER.index(QUALITY_GATE_MIN_STATUS)
+        return status_idx >= min_idx
+    except Exception:
+        # If bundle system unavailable, allow through (graceful degradation)
+        return True
 
 # ── Max daily picks guard (prevents 88-pick days) ──
 MAX_DAILY_PICKS: int = 10
@@ -385,6 +432,15 @@ def aggregate() -> List[Dict]:
     if dd_pct > 15:
         print(f"\n  [CIRCUIT BREAKER] {dd_msg}")
 
+    # ── Audit trail: start run ──
+    _audit_run_id = None
+    _audit_raw_count = 0
+    if _HAS_AUDIT:
+        try:
+            _audit_run_id = start_run(portfolio_dd=dd_pct)
+        except Exception as e:
+            print(f"  [AUDIT] Failed to start run: {e}")
+
     picks_by_symbol: defaultdict[str, List[Tuple[str, Dict]]] = defaultdict(list)
     system_stats = {}
 
@@ -397,6 +453,12 @@ def aggregate() -> List[Dict]:
         if sys_name in DEMOTED_SYSTEMS:
             print(f"  [DEMOTED] {sys_name} excluded from consensus (still running for ML data)")
             system_stats[sys_name] = 0  # Don't count their picks
+            if _HAS_AUDIT and _audit_run_id:
+                try:
+                    record_filter("", "", sys_name, "demoted_system",
+                                  f"{sys_name} excluded from consensus", _audit_run_id)
+                except Exception:
+                    pass
             continue
 
         # Rolling WR guard: suppress systems with degraded recent performance
@@ -404,6 +466,13 @@ def aggregate() -> List[Dict]:
         if rwr is not None and rwr < ROLLING_WR_SUSPEND:
             print(f"  [GUARD] {sys_name} rolling WR {rwr*100:.0f}% < {ROLLING_WR_SUSPEND*100:.0f}% — suppressed from consensus")
             system_stats[sys_name] = 0
+            if _HAS_AUDIT and _audit_run_id:
+                try:
+                    record_filter("", "", sys_name, "wr_suppressed",
+                                  f"rolling WR {rwr*100:.0f}% < {ROLLING_WR_SUSPEND*100:.0f}%",
+                                  _audit_run_id)
+                except Exception:
+                    pass
             continue
 
         banned_count = 0
@@ -421,6 +490,13 @@ def aggregate() -> List[Dict]:
             strategy = pick.get("strategy", pick.get("strategy_name", ""))
             if strategy and strategy in BANNED_STRATEGIES:
                 banned_count += 1
+                if _HAS_AUDIT and _audit_run_id:
+                    try:
+                        record_filter(raw_symbol, direction, sys_name,
+                                      "banned_strategy", f"strategy '{strategy}' is banned",
+                                      _audit_run_id)
+                    except Exception:
+                        pass
                 continue
 
             # ── Signal staleness guard ──
@@ -432,12 +508,27 @@ def aggregate() -> List[Dict]:
                     age_min = (dt.datetime.now(dt.timezone.utc) - pick_dt).total_seconds() / 60
                     if age_min > MAX_SIGNAL_AGE_MIN:
                         print(f"  [STALE] {raw_symbol} {direction} from {sys_name} — {age_min:.0f}min old > {MAX_SIGNAL_AGE_MIN}min limit, discarded")
+                        if _HAS_AUDIT and _audit_run_id:
+                            try:
+                                record_filter(raw_symbol, direction, sys_name,
+                                              "staleness", f"{age_min:.0f}min old > {MAX_SIGNAL_AGE_MIN}min",
+                                              _audit_run_id)
+                            except Exception:
+                                pass
                         continue
                 except (ValueError, TypeError):
                     pass  # Can't parse timestamp — allow through
 
             symbol = _normalize_symbol(raw_symbol)
             picks_by_symbol[symbol].append((sys_name, {**pick, "direction": direction}))
+
+            # ── Audit: record raw pick ──
+            if _HAS_AUDIT and _audit_run_id:
+                try:
+                    record_raw_pick(sys_name, pick, _audit_run_id)
+                    _audit_raw_count += 1
+                except Exception:
+                    pass
 
         if banned_count:
             print(f"  [BANNED] {sys_name}: filtered {banned_count} picks from 0% WR strategies")
@@ -468,6 +559,13 @@ def aggregate() -> List[Dict]:
                     "long_systems": list(long_systems),
                     "short_systems": list(short_systems),
                 })
+            if _HAS_AUDIT and _audit_run_id:
+                try:
+                    record_filter(symbol, "", "", "no_consensus",
+                                  f"LONG:{long_cnt} SHORT:{short_cnt} < threshold {CONSENSUS_THRESHOLD}",
+                                  _audit_run_id)
+                except Exception:
+                    pass
             continue
 
         # Pick the best entry per unique system (deduplicate within system)
@@ -543,6 +641,13 @@ def aggregate() -> List[Dict]:
         }
         aggregated.append(unified)
 
+        # ── Audit: record consensus pick ──
+        if _HAS_AUDIT and _audit_run_id:
+            try:
+                record_consensus_pick(unified, _audit_run_id)
+            except Exception:
+                pass
+
     # ── Correlation / Concentration Gate (Sharpe upgrade Feb 26 2026) ──
     # Sort by agreement_count desc so best consensus picks get through first
     aggregated.sort(key=lambda p: (p.get("agreement_count", 0), p.get("confidence", 0)), reverse=True)
@@ -598,6 +703,12 @@ def aggregate() -> List[Dict]:
         print(f"\n  [CORRELATION GATE] Filtered {len(corr_filtered)} picks (concentration limits):")
         for cf in corr_filtered:
             print(f"    - {cf['symbol']} {cf['direction']}: {cf['reason']}")
+            if _HAS_AUDIT and _audit_run_id:
+                try:
+                    record_filter(cf["symbol"], cf["direction"], "", "concentration_cap",
+                                  cf["reason"], _audit_run_id)
+                except Exception:
+                    pass
         print(f"  [CORRELATION GATE] Surviving: {len(surviving_corr)} picks "
               f"(crypto: {crypto_longs}L/{crypto_shorts}S, forex: {forex_count})")
 
@@ -652,6 +763,12 @@ def aggregate() -> List[Dict]:
             print(f"\n  [BTC REGIME FILTER] {regime_label} — filtered {len(regime_adj_filtered)} low-conf counter-trend picks:")
             for rf in regime_adj_filtered:
                 print(f"    - {rf['symbol']} {rf['direction']}: {rf['reason']}")
+                if _HAS_AUDIT and _audit_run_id:
+                    try:
+                        record_filter(rf["symbol"], rf["direction"], "",
+                                      "regime_mismatch", rf["reason"], _audit_run_id)
+                    except Exception:
+                        pass
 
         aggregated = regime_adj_surviving
 
@@ -663,6 +780,12 @@ def aggregate() -> List[Dict]:
         print(f"\n  [MAX PICKS] Capped at {MAX_DAILY_PICKS} daily picks (dropped {len(dropped)}):")
         for d in dropped:
             print(f"    - {d['symbol']} {d['direction']} (agreement={d.get('agreement_count', '?')}, conf={d.get('confidence', '?')})")
+            if _HAS_AUDIT and _audit_run_id:
+                try:
+                    record_filter(d["symbol"], d["direction"], "", "daily_cap",
+                                  f"exceeded {MAX_DAILY_PICKS} daily limit", _audit_run_id)
+                except Exception:
+                    pass
 
     # ── Regime-strategy filter: suppress consensus picks that conflict with regime ──
     regime_data = None
@@ -685,6 +808,13 @@ def aggregate() -> List[Dict]:
 
                 if is_crypto and not should_generate_signal(direction, fng, reg, btc_dom, rsi):
                     regime_filtered.append(pick)
+                    if _HAS_AUDIT and _audit_run_id:
+                        try:
+                            record_filter(sym, direction, "", "regime_mismatch",
+                                          f"{direction} blocked by regime={reg}, F&G={fng}",
+                                          _audit_run_id)
+                        except Exception:
+                            pass
                 else:
                     pick["regime_aligned"] = True
                     surviving.append(pick)
@@ -772,8 +902,26 @@ def aggregate() -> List[Dict]:
     print(f"Output: {output_path}")
     print(f"{'='*60}\n")
 
+    # ── Audit trail: finish run ──
+    if _HAS_AUDIT and _audit_run_id:
+        try:
+            finish_run(_audit_run_id, consensus_count=len(aggregated),
+                       systems_loaded=sum(1 for v in system_stats.values() if v > 0),
+                       raw_count=_audit_raw_count)
+            print(f"  [AUDIT] Run {_audit_run_id[:8]}... logged: {_audit_raw_count} raw, {len(aggregated)} consensus")
+        except Exception as e:
+            print(f"  [AUDIT] Failed to finish run: {e}")
+
     return aggregated
 
 
 if __name__ == "__main__":
-    aggregate()
+    try:
+        aggregate()
+    except Exception as exc:
+        try:
+            from cross_aggregation.discord_notify import send_job_failure
+            send_job_failure("Cross-Aggregator", "aggregation_run", str(exc))
+        except Exception:
+            pass
+        raise

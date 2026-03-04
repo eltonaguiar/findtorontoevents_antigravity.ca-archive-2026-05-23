@@ -64,10 +64,10 @@ ML_SYSTEMS = {
         "schedule": "Hourly",
     },
     "RL Agent (PPO)": {
-        "model_dirs": ["rl_agent"],
-        "picks_paths": [],
-        "model_exts": [".pt", ".pkl"],
-        "schedule": "Not scheduled",
+        "model_dirs": ["rl_agent/models"],
+        "picks_paths": ["rl_agent/data/active_picks.json"],
+        "model_exts": [".npz"],
+        "schedule": "Every 6h (train daily 3AM, predict 6h)",
     },
 }
 
