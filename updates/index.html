@@ -670,6 +670,49 @@
               <li><strong>Decommission</strong> only after 30+ days observation AND management sign-off</li>
             </ul>
 
+            <h4>Sentinel Scope: Which Systems Are Affected</h4>
+            <p>The Sentinel Fund is the <strong>central risk-management layer</strong> sitting above all individual trading systems. Every signal from every system passes through it before execution.</p>
+            <table>
+              <tr><th>System</th><th>How Sentinel Affects It</th></tr>
+              <tr><td><strong>Alpha Engine</strong> (100 strategies)</td><td>All signals gated through <code>SignalGate</code> + <code>RiskBudgetAllocator</code>. Kelly sizing, adaptive RR, consensus, whale risk, stress test.</td></tr>
+              <tr><td><strong>Baby Strategies / Baby Bundle</strong> (65+ strategies)</td><td>Bundled signals validated through same pipeline. <code>baby_battleground</code> is core-whitelisted. New DCA+override and macro filters added here.</td></tr>
+              <tr><td><strong>KIMI Rise of the Claw</strong> (81 algorithms)</td><td><code>claws_of_doom</code> is core-whitelisted. KIMI signals feed into <code>process_signal()</code> for approval/sizing.</td></tr>
+              <tr><td><strong>Coinglass DNA</strong></td><td>Coinglass signals processed through consensus + regime checks before reaching Discord.</td></tr>
+              <tr><td><strong>Cross-System Aggregator</strong></td><td>Consensus picks from all systems pass through Sentinel for final approval with explainability audit trail.</td></tr>
+              <tr><td><strong>Forward Performance Report</strong></td><td>Drives <code>StrategyPreserver</code> decisions: paper-trade vs inverse vs variant routing.</td></tr>
+            </table>
+
+            <h4>What Each Enhancement Affects</h4>
+            <table>
+              <tr><th>Enhancement</th><th>Systems Benefiting</th></tr>
+              <tr><td>Monte-Carlo Stress Test</td><td>ALL &mdash; any strategy with 5+ trades gets crash-tested before core approval</td></tr>
+              <tr><td>Adaptive RR Target</td><td>ALL &mdash; replaces static 1.5 RR gate for every signal across every system</td></tr>
+              <tr><td>Explainability Layer</td><td>ALL &mdash; every approved/rejected signal gets a compliance-ready audit trail</td></tr>
+              <tr><td>Risk-Parity Allocator</td><td>Portfolio-wide &mdash; equalises risk contribution across core/incubator/macro buckets</td></tr>
+              <tr><td>Whale Risk Scorer</td><td>Alpha Engine, KIMI, Coinglass &mdash; gates crypto signals when whale activity is extreme</td></tr>
+              <tr><td>Strategy Preserver</td><td>ALL &mdash; replaces <code>kill_list.json</code> with paper-trade monitoring per management policy</td></tr>
+              <tr><td>Inverse Generator</td><td>ALL failing strategies &mdash; auto-creates flipped variants from any system</td></tr>
+              <tr><td>Variant Combiner</td><td>ALL low-edge strategies &mdash; creates consensus/blend/regime-switch hybrids</td></tr>
+              <tr><td>19 New Strategies</td><td>7 &rarr; Alpha Engine, 2 &rarr; Baby Bundle, 10 &rarr; Paper Trade Discord</td></tr>
+            </table>
+
+            <h4>Dashboards &amp; Pages Affected</h4>
+            <table>
+              <tr><th>Page</th><th>What Changes</th></tr>
+              <tr><td><strong>Cross-Aggregator Monitor</strong></td><td>Consensus picks enriched with explainability, stress-test pass/fail, whale risk level</td></tr>
+              <tr><td><strong>Alpha Engine Dashboard</strong></td><td>Alpha signals gated through adaptive RR + whale risk + confidence scaling</td></tr>
+              <tr><td><strong>KIMI Dashboard</strong></td><td>Core-whitelisted KIMI signals now stress-tested and risk-parity weighted</td></tr>
+            </table>
+
+            <h4>Discord Channels Affected</h4>
+            <table>
+              <tr><th>Channel</th><th>What It Gets</th></tr>
+              <tr><td><strong>Consensus Picks</strong></td><td>Every pick now includes: reasoning string, RR breakdown, stress-test pass/fail, whale risk level</td></tr>
+              <tr><td><strong>Paper-Trading</strong> (new)</td><td>10 new paper-trade strategies (orderflow, DeFi arb, options/vol) + all preserved strategies from the preserver</td></tr>
+              <tr><td><strong>Reversal Warnings</strong></td><td>Whale risk scorer triggers HALT warnings when extreme activity detected</td></tr>
+              <tr><td><strong>Weekly PM Report</strong></td><td>Promotion/demotion recommendations + inverse/variant suggestions for management review</td></tr>
+            </table>
+
             <h4>Files</h4>
             <table>
               <tr><td><code>sentinel_enhancements.py</code></td><td>v1 enhancements (Monte-Carlo, adaptive RR, explainability, arb gate, confidence scaler)</td></tr>
