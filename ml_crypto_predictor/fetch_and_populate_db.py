@@ -34,8 +34,8 @@ for pair in pairs:
         # Just fetch new bars since last timestamp
         since = kraken.parse8601(last_ts) + 3600000
     else:
-        # Need to backfill — start from far enough back
-        since = kraken.parse8601('2024-09-01T00:00:00Z')
+        # Need to backfill — start from far enough back (3000+ hourly bars needed)
+        since = kraken.parse8601('2024-06-01T00:00:00Z')
 
     kraken_symbol = pair.replace('/USDT', '/USD')
     total_fetched = 0

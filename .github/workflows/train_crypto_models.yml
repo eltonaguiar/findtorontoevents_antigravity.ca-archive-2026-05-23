@@ -26,7 +26,9 @@ jobs:
         pip install pandas numpy scikit-learn ccxt joblib requests xgboost shap
 
     - name: Fetch and populate DB
-      run: python ml_crypto_predictor/fetch_and_populate_db.py
+      run: |
+        rm -f crypto_data.db
+        python ml_crypto_predictor/fetch_and_populate_db.py
 
     - name: Run Production ML Engine v3.1
       env:
@@ -74,11 +76,15 @@ jobs:
         mkdir -p backtest_results ml_crypto_predictor/production_models
         git add ml_crypto_predictor/models/ ml_crypto_predictor/production_models/ \
                 ml_crypto_predictor/optim/ backtest_results/ \
-                updates/data/ crypto_data.db || true
+                updates/data/ || true
         git diff --cached --quiet && echo "No changes" && exit 0
         git commit -m "ML Engine v3.1: Daily training + XGB ensemble + calibration"
         for i in 1 2 3 4 5; do
-          git pull --rebase origin main || true
+          git pull --rebase origin main || {
+            echo "Rebase conflict on attempt $i, resolving with ours..."
+            git rebase --abort 2>/dev/null || true
+            git pull -X ours origin main || true
+          }
           git push && echo "Push succeeded on attempt $i" && exit 0
           echo "Push attempt $i failed, retrying in 10s..."
           sleep 10
