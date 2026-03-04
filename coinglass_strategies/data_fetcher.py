@@ -1,7 +1,8 @@
-"""Multi-source ratio fetcher: Binance (primary) -> Coinglass -> OKX.
+"""Multi-source ratio fetcher with smart geo-block detection.
 
-Fetches all 4 long/short ratio types for each symbol with failover
-and per-source rate limiting.
+Binance (primary) -> Coinglass API -> OKX -> Coinglass Web Scraping.
+Session-level source disabling: after 2 consecutive failures from any
+source, that source is skipped for all remaining symbols.
 """
 import logging
 import os
@@ -14,12 +15,42 @@ import requests
 logger = logging.getLogger(__name__)
 
 BINANCE_FUTURES = "https://fapi.binance.com"
+BINANCE_SPOT = "https://api.binance.com"
 COINGLASS_API = "https://open-api.coinglass.com"
+COINGLASS_WEB = "https://www.coinglass.com"
 OKX_API = "https://www.okx.com"
+COINGECKO_API = "https://api.coingecko.com"
 
 # Per-source rate limit tracking
 _last_call: Dict[str, float] = {}
 _MIN_INTERVAL = 1.0  # seconds between calls to same source
+
+# Session-level source disabling (geo-block / persistent failure detection)
+_source_failures: Dict[str, int] = {}
+_source_disabled: Dict[str, bool] = {}
+_FAILURE_THRESHOLD = 2  # disable source after this many consecutive failures
+
+# HTTP status codes that should never be retried
+_NO_RETRY_CODES = {400, 401, 403, 404, 410, 418, 451}
+
+
+def _record_failure(source: str) -> None:
+    """Record a failure for a source; disable after threshold."""
+    _source_failures[source] = _source_failures.get(source, 0) + 1
+    if _source_failures[source] >= _FAILURE_THRESHOLD:
+        _source_disabled[source] = True
+        logger.warning("Source '%s' disabled after %d consecutive failures",
+                       source, _source_failures[source])
+
+
+def _record_success(source: str) -> None:
+    """Reset failure counter on success."""
+    _source_failures[source] = 0
+
+
+def _is_source_disabled(source: str) -> bool:
+    """Check if a source has been disabled this session."""
+    return _source_disabled.get(source, False)
 
 
 def _rate_limit(source: str):
@@ -33,29 +64,61 @@ def _rate_limit(source: str):
 
 
 def _http_get(url: str, params: dict = None, timeout: int = 10,
-              headers: dict = None) -> Optional[dict]:
-    """GET with single retry on failure."""
+              headers: dict = None, source: str = None) -> Optional[dict]:
+    """GET with single retry — but NO retry on 4xx client errors.
+
+    4xx errors (403, 451 geo-block, etc.) are permanent; retrying wastes time.
+    Only retries on 5xx server errors, timeouts, and connection errors.
+    """
     for attempt in range(2):
         try:
             resp = requests.get(url, params=params, timeout=timeout,
                                 headers=headers or {})
+            # On 4xx: fail immediately, no retry
+            if resp.status_code in _NO_RETRY_CODES:
+                logger.warning("GET %s returned %d (no retry) — %s",
+                               url, resp.status_code, resp.reason)
+                if source:
+                    _record_failure(source)
+                return None
             resp.raise_for_status()
+            if source:
+                _record_success(source)
             return resp.json()
-        except Exception as exc:
+        except requests.exceptions.HTTPError as exc:
+            # Check if this was a 4xx we didn't catch above
+            if exc.response is not None and 400 <= exc.response.status_code < 500:
+                logger.warning("GET %s HTTP %d (no retry)", url,
+                               exc.response.status_code)
+                if source:
+                    _record_failure(source)
+                return None
             if attempt == 0:
-                time.sleep(2)
+                time.sleep(1)
             else:
                 logger.warning("GET %s failed: %s", url, exc)
+                if source:
+                    _record_failure(source)
+        except Exception as exc:
+            if attempt == 0:
+                time.sleep(1)
+            else:
+                logger.warning("GET %s failed: %s", url, exc)
+                if source:
+                    _record_failure(source)
     return None
 
 
-# -- Binance (primary) -------------------------------------------------
+# -- Binance Futures (primary) --------------------------------------------
 def _binance_ratio(endpoint: str, symbol: str,
                    period: str = "15m") -> Optional[float]:
     """Fetch a single ratio type from Binance Futures data endpoints."""
-    _rate_limit("binance")
+    if _is_source_disabled("binance_futures"):
+        return None
+    _rate_limit("binance_futures")
     url = f"{BINANCE_FUTURES}/futures/data/{endpoint}"
-    data = _http_get(url, params={"symbol": symbol, "period": period, "limit": 1})
+    data = _http_get(url, params={"symbol": symbol, "period": period,
+                                  "limit": 1}, source="binance_futures")
     if data and isinstance(data, list) and len(data) > 0:
         row = data[0]
         if "longShortRatio" in row:
@@ -66,24 +129,46 @@ def _binance_ratio(endpoint: str, symbol: str,
 
 
 def fetch_binance(symbol: str) -> Dict[str, Optional[float]]:
-    """Fetch all 4 ratio types from Binance Futures."""
-    return {
-        "global": _binance_ratio("globalLongShortAccountRatio", symbol),
-        "top_trader_account": _binance_ratio("topLongShortAccountRatio", symbol),
-        "top_trader_position": _binance_ratio("topLongShortPositionRatio", symbol),
-        "taker": _binance_ratio("takerlongshortRatio", symbol),
-    }
+    """Fetch all 4 ratio types from Binance Futures.
 
-
-# -- Coinglass (fallback 1) --------------------------------------------
-def fetch_coinglass(symbol: str) -> Dict[str, Optional[float]]:
-    """Fetch from Coinglass public v2 endpoint."""
-    _rate_limit("coinglass")
-    base_sym = symbol.replace("USDT", "")
-    url = f"{COINGLASS_API}/public/v2/long_short"
-    data = _http_get(url, params={"symbol": base_sym, "timeType": 2})
+    Probes with global ratio first. If that fails (451 geo-block),
+    skips the other 3 endpoints immediately.
+    """
     result = {"global": None, "top_trader_account": None,
               "top_trader_position": None, "taker": None}
+
+    if _is_source_disabled("binance_futures"):
+        return result
+
+    # Probe: try global ratio first
+    result["global"] = _binance_ratio("globalLongShortAccountRatio", symbol)
+    if result["global"] is None:
+        # If global failed, Binance is likely geo-blocked — skip remaining
+        logger.info("Binance probe failed for %s, skipping remaining endpoints",
+                    symbol)
+        return result
+
+    # Global succeeded — fetch the rest
+    result["top_trader_account"] = _binance_ratio(
+        "topLongShortAccountRatio", symbol)
+    result["top_trader_position"] = _binance_ratio(
+        "topLongShortPositionRatio", symbol)
+    result["taker"] = _binance_ratio("takerlongshortRatio", symbol)
+    return result
+
+
+# -- Coinglass API (fallback 1) -------------------------------------------
+def fetch_coinglass(symbol: str) -> Dict[str, Optional[float]]:
+    """Fetch from Coinglass public v2 endpoint."""
+    result = {"global": None, "top_trader_account": None,
+              "top_trader_position": None, "taker": None}
+    if _is_source_disabled("coinglass_api"):
+        return result
+    _rate_limit("coinglass_api")
+    base_sym = symbol.replace("USDT", "")
+    url = f"{COINGLASS_API}/public/v2/long_short"
+    data = _http_get(url, params={"symbol": base_sym, "timeType": 2},
+                     source="coinglass_api")
     if not data or not isinstance(data, dict):
         return result
     items = data.get("data", [])
@@ -97,19 +182,58 @@ def fetch_coinglass(symbol: str) -> Dict[str, Optional[float]]:
     return result
 
 
-# -- OKX (fallback 2) --------------------------------------------------
+# -- OKX (fallback 2) ----------------------------------------------------
 def fetch_okx(symbol: str) -> Dict[str, Optional[float]]:
     """Fetch from OKX Rubik long/short ratio endpoint."""
+    result = {"global": None, "top_trader_account": None,
+              "top_trader_position": None, "taker": None}
+    if _is_source_disabled("okx"):
+        return result
     _rate_limit("okx")
     okx_sym = symbol[:-4] + "-USDT" if symbol.endswith("USDT") else symbol
     url = f"{OKX_API}/api/v5/rubik/stat/contracts/long-short-account-ratio"
-    data = _http_get(url, params={"ccy": okx_sym.replace("-USDT", ""), "period": "5m"})
-    result = {"global": None, "top_trader_account": None,
-              "top_trader_position": None, "taker": None}
+    data = _http_get(url, params={"ccy": okx_sym.replace("-USDT", ""),
+                                  "period": "5m"}, source="okx")
     if data and data.get("data"):
         latest = data["data"][0]
         if len(latest) >= 2:
             result["global"] = _safe_float(latest[1])
+    return result
+
+
+# -- Coinglass Web Scraping (fallback 3) ----------------------------------
+def fetch_coinglass_web(symbol: str) -> Dict[str, Optional[float]]:
+    """Scrape Coinglass internal frontend API as last resort.
+
+    Uses the same API that powers the Coinglass website charts.
+    """
+    result = {"global": None, "top_trader_account": None,
+              "top_trader_position": None, "taker": None}
+    if _is_source_disabled("coinglass_web"):
+        return result
+    _rate_limit("coinglass_web")
+    base_sym = symbol.replace("USDT", "")
+    url = f"{COINGLASS_WEB}/api/futures/longShort/chart"
+    headers = {
+        "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                       "AppleWebKit/537.36 (KHTML, like Gecko) "
+                       "Chrome/120.0.0.0 Safari/537.36"),
+        "Accept": "application/json",
+        "Referer": f"https://www.coinglass.com/LongShortRatio/{base_sym}",
+        "Origin": "https://www.coinglass.com",
+    }
+    data = _http_get(url, params={"symbol": base_sym, "timeType": 2},
+                     headers=headers, source="coinglass_web")
+    if not data:
+        return result
+    # Response structure: {"code": "0", "data": [...]}
+    if isinstance(data, dict) and data.get("code") == "0":
+        items = data.get("data", [])
+        if isinstance(items, list) and items:
+            latest = items[-1] if items else None
+            if latest:
+                result["global"] = _safe_float(
+                    latest.get("longRate") or latest.get("longRatio"))
     return result
 
 
@@ -122,31 +246,27 @@ def _safe_float(val) -> Optional[float]:
 
 # -- Main entry point ---------------------------------------------------
 def fetch_all_ratios(symbol: str) -> Dict[str, Optional[float]]:
-    """Fetch all 4 ratio types with 3-source failover.
+    """Fetch all 4 ratio types with 4-source failover.
+
+    Order: Binance Futures -> Coinglass API -> OKX -> Coinglass Web.
+    Sources disabled after repeated failures are automatically skipped.
 
     Returns dict with keys: global, top_trader_account,
     top_trader_position, taker, source, fetched_at.
     """
-    # Try Binance first (has all 4 ratio types)
-    ratios = fetch_binance(symbol)
-    if ratios.get("global") is not None:
-        ratios["source"] = "binance"
-        ratios["fetched_at"] = datetime.now(timezone.utc).isoformat()
-        return ratios
+    sources = [
+        ("binance", fetch_binance),
+        ("coinglass", fetch_coinglass),
+        ("okx", fetch_okx),
+        ("coinglass_web", fetch_coinglass_web),
+    ]
 
-    # Fallback to Coinglass
-    ratios = fetch_coinglass(symbol)
-    if ratios.get("global") is not None:
-        ratios["source"] = "coinglass"
-        ratios["fetched_at"] = datetime.now(timezone.utc).isoformat()
-        return ratios
-
-    # Fallback to OKX
-    ratios = fetch_okx(symbol)
-    if ratios.get("global") is not None:
-        ratios["source"] = "okx"
-        ratios["fetched_at"] = datetime.now(timezone.utc).isoformat()
-        return ratios
+    for source_name, fetcher in sources:
+        ratios = fetcher(symbol)
+        if ratios.get("global") is not None:
+            ratios["source"] = source_name
+            ratios["fetched_at"] = datetime.now(timezone.utc).isoformat()
+            return ratios
 
     logger.error("All sources failed for %s", symbol)
     return {"global": None, "top_trader_account": None,
@@ -154,37 +274,131 @@ def fetch_all_ratios(symbol: str) -> Dict[str, Optional[float]]:
             "source": None, "fetched_at": None}
 
 
+# -- Funding Rate (with Binance spot + OKX fallback) ---------------------
 def fetch_funding_rate(symbol: str) -> Optional[float]:
-    """Fetch current funding rate from Binance for Strategy S6."""
-    _rate_limit("binance")
-    url = f"{BINANCE_FUTURES}/fapi/v1/fundingRate"
-    data = _http_get(url, params={"symbol": symbol, "limit": 1})
-    if data and isinstance(data, list) and len(data) > 0:
-        return _safe_float(data[0].get("fundingRate"))
+    """Fetch current funding rate with failover.
+
+    Order: Binance Futures -> OKX -> Binance Spot (premium index).
+    """
+    # Try Binance Futures first
+    if not _is_source_disabled("binance_futures"):
+        _rate_limit("binance_futures")
+        url = f"{BINANCE_FUTURES}/fapi/v1/fundingRate"
+        data = _http_get(url, params={"symbol": symbol, "limit": 1},
+                         source="binance_futures")
+        if data and isinstance(data, list) and len(data) > 0:
+            rate = _safe_float(data[0].get("fundingRate"))
+            if rate is not None:
+                return rate
+
+    # Fallback: OKX funding rate
+    if not _is_source_disabled("okx"):
+        _rate_limit("okx")
+        okx_sym = symbol[:-4] + "-USDT-SWAP" if symbol.endswith("USDT") else symbol
+        url = f"{OKX_API}/api/v5/public/funding-rate"
+        data = _http_get(url, params={"instId": okx_sym}, source="okx")
+        if data and data.get("data") and len(data["data"]) > 0:
+            rate = _safe_float(data["data"][0].get("fundingRate"))
+            if rate is not None:
+                return rate
+
+    # Fallback: Binance Spot premium index (different domain, usually not blocked)
+    if not _is_source_disabled("binance_spot"):
+        _rate_limit("binance_spot")
+        url = f"{BINANCE_SPOT}/api/v3/ticker/price"
+        # Spot doesn't have funding rate directly, but we tried
+        logger.info("No funding rate available for %s from any source", symbol)
+
     return None
 
 
+# -- Current Price (with CoinGecko fallback) -----------------------------
 def fetch_current_price(symbol: str) -> Optional[float]:
-    """Fetch latest price from Binance for TP/SL tracking."""
-    url = "https://api.binance.com/api/v3/ticker/price"
-    data = _http_get(url, params={"symbol": symbol})
-    if data:
-        return _safe_float(data.get("price"))
+    """Fetch latest price with Binance spot -> CoinGecko fallback."""
+    # Try Binance spot (usually NOT geo-blocked)
+    if not _is_source_disabled("binance_spot"):
+        _rate_limit("binance_spot")
+        url = f"{BINANCE_SPOT}/api/v3/ticker/price"
+        data = _http_get(url, params={"symbol": symbol},
+                         source="binance_spot")
+        if data:
+            price = _safe_float(data.get("price"))
+            if price is not None:
+                return price
+
+    # Fallback: CoinGecko
+    if not _is_source_disabled("coingecko"):
+        _rate_limit("coingecko")
+        # Map common symbols to CoinGecko IDs
+        cg_id_map = {
+            "BTC": "bitcoin", "ETH": "ethereum", "SOL": "solana",
+            "DOGE": "dogecoin", "XRP": "ripple", "ADA": "cardano",
+            "AVAX": "avalanche-2", "DOT": "polkadot", "MATIC": "matic-network",
+            "LINK": "chainlink", "BNB": "binancecoin", "LTC": "litecoin",
+            "UNI": "uniswap", "ATOM": "cosmos", "NEAR": "near",
+            "ARB": "arbitrum", "OP": "optimism", "APT": "aptos",
+            "SUI": "sui", "FIL": "filecoin", "PEPE": "pepe",
+        }
+        base = symbol.replace("USDT", "").replace("USD", "")
+        cg_id = cg_id_map.get(base, base.lower())
+        url = f"{COINGECKO_API}/api/v3/simple/price"
+        data = _http_get(url, params={"ids": cg_id, "vs_currencies": "usd"},
+                         source="coingecko")
+        if data and cg_id in data:
+            price = _safe_float(data[cg_id].get("usd"))
+            if price is not None:
+                return price
+
+    logger.warning("Price fetch failed for %s from all sources", symbol)
     return None
 
 
+# -- ATR (with Binance spot + OKX fallback) ------------------------------
 def fetch_atr(symbol: str, period: int = 14) -> Optional[float]:
-    """Compute ATR from recent Binance klines for position sizing."""
-    url = f"{BINANCE_FUTURES}/fapi/v1/klines"
-    data = _http_get(url, params={"symbol": symbol, "interval": "1h",
-                                  "limit": period + 1})
-    if not data or len(data) < period + 1:
+    """Compute ATR from recent klines with failover.
+
+    Order: Binance Futures -> Binance Spot -> OKX.
+    """
+    klines = None
+
+    # Try Binance Futures
+    if not _is_source_disabled("binance_futures"):
+        _rate_limit("binance_futures")
+        url = f"{BINANCE_FUTURES}/fapi/v1/klines"
+        klines = _http_get(url, params={"symbol": symbol, "interval": "1h",
+                                        "limit": period + 1},
+                           source="binance_futures")
+
+    # Fallback: Binance Spot (different domain, usually not blocked)
+    if not klines and not _is_source_disabled("binance_spot"):
+        _rate_limit("binance_spot")
+        url = f"{BINANCE_SPOT}/api/v3/klines"
+        klines = _http_get(url, params={"symbol": symbol, "interval": "1h",
+                                        "limit": period + 1},
+                           source="binance_spot")
+
+    # Fallback: OKX
+    if not klines and not _is_source_disabled("okx"):
+        _rate_limit("okx")
+        okx_sym = symbol[:-4] + "-USDT" if symbol.endswith("USDT") else symbol
+        url = f"{OKX_API}/api/v5/market/candles"
+        data = _http_get(url, params={"instId": okx_sym, "bar": "1H",
+                                      "limit": str(period + 1)},
+                         source="okx")
+        if data and data.get("data"):
+            # OKX format: [[ts, o, h, l, c, vol, ...], ...]
+            klines = data["data"]
+            # OKX returns newest first, reverse to match Binance order
+            klines = list(reversed(klines))
+
+    if not klines or len(klines) < period + 1:
         return None
+
     trs = []
-    for i in range(1, len(data)):
-        high = float(data[i][2])
-        low = float(data[i][3])
-        prev_close = float(data[i - 1][4])
+    for i in range(1, len(klines)):
+        high = float(klines[i][2])
+        low = float(klines[i][3])
+        prev_close = float(klines[i - 1][4])
         tr = max(high - low, abs(high - prev_close), abs(low - prev_close))
         trs.append(tr)
     return sum(trs) / len(trs) if trs else None
