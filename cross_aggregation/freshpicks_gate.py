@@ -23,6 +23,13 @@ import urllib.request
 from datetime import datetime, timezone, timedelta
 from typing import Dict, Optional
 
+# MySQL gate logging (fire-and-forget)
+try:
+    from audit_trail.mysql_client import log_gate_decision as _mysql_log_gate
+    _HAS_MYSQL_GATE = True
+except ImportError:
+    _HAS_MYSQL_GATE = False
+
 # Repo root (works both locally and in GitHub Actions)
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -201,6 +208,15 @@ class FreshPicksGate:
     def __init__(self):
         self._state = _load_state()
 
+    def _log_gate(self, symbol, direction, system, strategy, gate, result, reason, confidence=None, entry=None):
+        """Fire-and-forget MySQL gate logging."""
+        if _HAS_MYSQL_GATE:
+            try:
+                _mysql_log_gate(symbol, direction, system, strategy, gate, result, reason,
+                                confidence=confidence, entry_price=entry)
+            except Exception:
+                pass
+
     def check(self, system: str, pick: Dict) -> GateResult:
         """Run all 7 gates. Returns GateResult with allowed/reason/enriched pick."""
         symbol = pick.get("symbol", "???")
@@ -221,14 +237,20 @@ class FreshPicksGate:
 
         # --- G2: Confidence floor ---
         if confidence < CONFIDENCE_FLOOR:
-            return GateResult(False, f"G2: confidence {confidence:.2f} < {CONFIDENCE_FLOOR}")
+            reason = f"G2: confidence {confidence:.2f} < {CONFIDENCE_FLOOR}"
+            self._log_gate(norm_sym, direction, system, strategy, "G2_CONFIDENCE", "REJECT", reason, confidence, entry)
+            return GateResult(False, reason)
 
         # --- G3: Losing strategy filter ---
         if strategy and str(strategy).lower() in BANNED_STRATEGIES:
-            return GateResult(False, f"G3: banned strategy '{strategy}'")
+            reason = f"G3: banned strategy '{strategy}'"
+            self._log_gate(norm_sym, direction, system, strategy, "G3_STRATEGY", "REJECT", reason, confidence, entry)
+            return GateResult(False, reason)
         wr = _compute_rolling_wr(sys_key)
         if wr is not None and wr < STRATEGY_WR_FLOOR:
-            return GateResult(False, f"G3: system '{sys_key}' rolling WR {wr:.0%} < {STRATEGY_WR_FLOOR:.0%}")
+            reason = f"G3: system '{sys_key}' rolling WR {wr:.0%} < {STRATEGY_WR_FLOOR:.0%}"
+            self._log_gate(norm_sym, direction, system, strategy, "G3_STRATEGY", "REJECT", reason, confidence, entry)
+            return GateResult(False, reason)
 
         # --- G8: Regime-aware confidence adjustment ---
         fng = _fetch_fear_greed()
@@ -240,7 +262,9 @@ class FreshPicksGate:
                 confidence = confidence - REGIME_LONG_PENALTY
                 regime_warning = f"F&G={fng} (Extreme Fear) — LONG confidence penalized {old_conf:.2f}→{confidence:.2f}"
                 if confidence < CONFIDENCE_FLOOR:
-                    return GateResult(False, f"G8: {regime_warning} — below floor {CONFIDENCE_FLOOR}")
+                    reason = f"G8: {regime_warning} — below floor {CONFIDENCE_FLOOR}"
+                    self._log_gate(norm_sym, direction, system, strategy, "G8_REGIME", "REJECT", reason, confidence, entry)
+                    return GateResult(False, reason)
 
         # --- G5: Dynamic TP/SL (before G1 so fingerprint uses new levels) ---
         if entry > 0:
@@ -268,7 +292,9 @@ class FreshPicksGate:
             reward = abs(tp - entry)
             rr = reward / risk if risk > 0 else 0
             if rr < RR_FLOOR:
-                return GateResult(False, f"G4: R:R {rr:.2f} < {RR_FLOOR}")
+                reason = f"G4: R:R {rr:.2f} < {RR_FLOOR}"
+                self._log_gate(norm_sym, direction, system, strategy, "G4_RR", "REJECT", reason, confidence, entry)
+                return GateResult(False, reason)
 
         # --- G1: Dedup / throttle ---
         now = datetime.now(tz=timezone.utc)
@@ -284,10 +310,9 @@ class FreshPicksGate:
                         or prev.get("sl") != round(sl, 4)
                     )
                     if not price_changed:
-                        return GateResult(
-                            False,
-                            f"G1: dedup — {dedup_key} sent {age_min:.0f}min ago (cooldown={DEDUP_COOLDOWN_MIN}min)"
-                        )
+                        reason = f"G1: dedup — {dedup_key} sent {age_min:.0f}min ago (cooldown={DEDUP_COOLDOWN_MIN}min)"
+                        self._log_gate(norm_sym, direction, system, strategy, "G1_DEDUP", "REJECT", reason, confidence, entry)
+                        return GateResult(False, reason)
             except Exception:
                 pass
 
@@ -296,7 +321,9 @@ class FreshPicksGate:
         cutoff = (now - timedelta(minutes=RATE_WINDOW_MIN)).isoformat()
         rate_window = [ts for ts in rate_window if ts > cutoff]
         if len(rate_window) >= RATE_CAP:
-            return GateResult(False, f"G7: rate cap — {len(rate_window)} picks in last {RATE_WINDOW_MIN}min (max={RATE_CAP})")
+            reason = f"G7: rate cap — {len(rate_window)} picks in last {RATE_WINDOW_MIN}min (max={RATE_CAP})"
+            self._log_gate(norm_sym, direction, system, strategy, "G7_RATE_CAP", "REJECT", reason, confidence, entry)
+            return GateResult(False, reason)
 
         # --- G6: Enrich — Kelly sizing + expiry ---
         size_frac = 0.0
@@ -341,6 +368,7 @@ class FreshPicksGate:
             enriched["agreement_count"] = agreement
             enriched["total_systems"] = total_sys
 
+        self._log_gate(norm_sym, direction, system, strategy, "ALL_GATES", "PASS", "all gates passed", confidence, entry)
         return GateResult(True, "all gates passed", enriched)
 
     def mark_sent(self, pick: Dict):

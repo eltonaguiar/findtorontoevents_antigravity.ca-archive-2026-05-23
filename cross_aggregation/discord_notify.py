@@ -48,6 +48,14 @@ try:
 except ImportError:
     _HAS_AUDIT = False
 
+# MySQL audit trail (fire-and-forget, never blocks Discord sends)
+try:
+    from audit_trail.mysql_client import log_discord_send as _mysql_log_send
+    from audit_trail.mysql_client import mark_consensus_discord_sent as _mysql_mark_sent
+    _HAS_MYSQL_AUDIT = True
+except ImportError:
+    _HAS_MYSQL_AUDIT = False
+
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
@@ -993,17 +1001,26 @@ def send_consensus_alert(
     # Send main embeds to #notifications channel
     _post(embeds)
 
-    # ── Audit: log Discord posts ──
-    if _HAS_AUDIT:
-        for p in picks:
-            try:
+    # ── Audit: log Discord posts (SQLite + MySQL) ──
+    for p in picks:
+        try:
+            if _HAS_AUDIT:
                 _audit_event("DISCORD_POSTED", symbol=p.get("symbol"),
                              payload={"direction": p.get("direction"),
                                       "confidence": p.get("confidence"),
                                       "agreement": p.get("agreement_count")},
                              origin="discord_notify")
-            except Exception:
-                pass
+        except Exception:
+            pass
+        try:
+            if _HAS_MYSQL_AUDIT:
+                _channel = "sandbox" if p.get("classification") == "EXPERIMENTAL" else "consensus"
+                _mysql_log_send(p, channel=_channel, event_type="PICK_POSTED",
+                                webhook_name="DISCORD_WEBHOOK_URL")
+                _mysql_mark_sent(p.get("symbol", ""), p.get("direction", "LONG"),
+                                 channel=_channel)
+        except Exception:
+            pass
 
     # Check DNA master pick exits
     if _HAS_DNA_TRACKER:
@@ -1089,7 +1106,7 @@ def send_tp_hit_alert(pick: dict, live_price: float, fng: int = 50):
 
     _post(embeds)
 
-    # ── Audit: log TP hit ──
+    # ── Audit: log TP hit (SQLite + MySQL) ──
     if _HAS_AUDIT:
         try:
             _audit_event("TP_HIT", symbol=symbol,
@@ -1097,6 +1114,12 @@ def send_tp_hit_alert(pick: dict, live_price: float, fng: int = 50):
                                   "tp": tp, "exit_price": live_price,
                                   "pnl_pct": pnl, "agreement": agreement},
                          origin="discord_notify")
+        except Exception:
+            pass
+    if _HAS_MYSQL_AUDIT:
+        try:
+            _mysql_log_send(pick, channel="consensus", event_type="TP_HIT",
+                            webhook_name="DISCORD_WEBHOOK_URL", pnl_pct=pnl)
         except Exception:
             pass
 
@@ -1182,7 +1205,7 @@ def send_sl_hit_alert(pick: dict, live_price: float, fng: int = 50):
 
     _post(embeds)
 
-    # ── Audit: log SL hit ──
+    # ── Audit: log SL hit (SQLite + MySQL) ──
     if _HAS_AUDIT:
         try:
             _audit_event("SL_HIT", symbol=symbol,
@@ -1191,6 +1214,12 @@ def send_sl_hit_alert(pick: dict, live_price: float, fng: int = 50):
                                   "pnl_pct": pnl, "agreement": agreement,
                                   "lesson": lesson},
                          origin="discord_notify")
+        except Exception:
+            pass
+    if _HAS_MYSQL_AUDIT:
+        try:
+            _mysql_log_send(pick, channel="consensus", event_type="SL_HIT",
+                            webhook_name="DISCORD_WEBHOOK_URL", pnl_pct=pnl)
         except Exception:
             pass
 
