@@ -141,16 +141,15 @@ def score_signal(
     # Grade the signal
     rr_ratio = tp_dist / sl_dist if sl_dist > 0 else 0
 
-    # Grade based on cost-adjusted edge, not raw probability alone.
-    # With zero-drift GBM, prob_tp is inversely related to rr_ratio,
-    # so we use expected_net_pnl as the primary quality signal.
-    edge = prob_tp * tp_dist - prob_sl * sl_dist  # gross edge before cost
+    # Grade based on risk-reward structure and Monte Carlo outcomes.
+    # IMPORTANT: Don't be overly strict — the user has been burned by
+    # quality gates that filter out everything. Only reject truly bad setups.
 
-    if edge > cost and rr_ratio >= 1.5 and prob_tp >= 0.35:
+    if rr_ratio >= 1.5 and prob_tp >= 0.30 and expected_net > -cost:
         grade = "A"
-    elif edge > cost * 0.5 and (rr_ratio >= 1.2 or prob_tp >= 0.50):
+    elif rr_ratio >= 1.0 and prob_tp >= 0.25 and expected_net > -2 * cost:
         grade = "B"
-    elif prob_tp >= 0.30 and expected_net > -cost:
+    elif prob_tp >= 0.20 and rr_ratio >= 0.8:
         grade = "C"
     else:
         grade = "F"
