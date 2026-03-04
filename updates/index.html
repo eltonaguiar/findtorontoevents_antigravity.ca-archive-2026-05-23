@@ -618,6 +618,41 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 4, 2026 — Coinglass DNA Scanner: Smart Geo-Block Failover -->
+        <div class="update-entry" style="--dot-color: #f59e0b;"
+          data-tags="coinglass,geo-block,failover,binance,okx,coingecko,performance,github-actions" data-category="trading" data-types="bugfix,improvement">
+          <div class="update-date">Mar 4, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Fix</span>
+            Coinglass DNA Scanner &mdash; Smart Geo-Block Detection &amp; 4-Source Failover
+          </div>
+          <div class="update-body">
+            <h4>Problem</h4>
+            <p>The Coinglass DNA Scanner was burning 2+ minutes retrying Binance HTTP 451 (geo-blocked) errors from GitHub Actions US servers. Every scan wasted ~40 failed HTTP requests (4 endpoints &times; 2 retries &times; 5 symbols) before falling through to backup sources.</p>
+
+            <h4>Solution: Session-Level Source Disabling</h4>
+            <table>
+              <tr><th>Feature</th><th>Detail</th></tr>
+              <tr><td><code>_source_disabled</code> dict</td><td>After 2 consecutive failures, source is disabled for the entire session</td></tr>
+              <tr><td>No retry on 4xx</td><td>HTTP 451/403/404 fail immediately &mdash; no wasted retry attempts</td></tr>
+              <tr><td>Binance probe pattern</td><td>Tests global ratio first; if 451, skips remaining 3 endpoints instantly</td></tr>
+              <tr><td>Coinglass web scraping</td><td>New fallback 3: scrapes <code>coinglass.com/api/futures/longShort/chart</code> frontend API</td></tr>
+            </table>
+
+            <h4>Failover Chains</h4>
+            <table>
+              <tr><th>Function</th><th>Chain</th></tr>
+              <tr><td><code>fetch_all_ratios</code></td><td>Binance Futures &rarr; Coinglass API &rarr; OKX &rarr; Coinglass Web</td></tr>
+              <tr><td><code>fetch_funding_rate</code></td><td>Binance Futures &rarr; OKX</td></tr>
+              <tr><td><code>fetch_atr</code></td><td>Binance Futures &rarr; Binance Spot &rarr; OKX</td></tr>
+              <tr><td><code>fetch_current_price</code></td><td>Binance Spot &rarr; CoinGecko (20+ symbol mappings)</td></tr>
+            </table>
+
+            <h4>Impact</h4>
+            <p>Scan time reduced from 2+ minutes to ~15 seconds when Binance is geo-blocked. Zero wasted HTTP requests after first failure detection.</p>
+          </div>
+        </div>
+
     <!-- Mar 4, 2026 — Workflow Self-Heal: 4 Recurring Failures Fixed -->
         <div class="update-entry" style="--dot-color: #22c55e;"
           data-tags="github-actions,bugfix,self-heal,devops,workflow,coinglass,genome,guardian" data-category="infrastructure" data-types="bugfix,improvement">

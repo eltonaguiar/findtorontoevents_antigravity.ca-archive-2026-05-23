@@ -26,10 +26,21 @@ import json
 import math
 import os
 import pathlib
+import sys
 import requests
 import time as _time
 from datetime import datetime, timezone, timedelta
 from typing import Optional
+
+# Audit trail integration
+try:
+    _repo_root_str = str(pathlib.Path(__file__).resolve().parent.parent)
+    if _repo_root_str not in sys.path:
+        sys.path.insert(0, _repo_root_str)
+    from audit_trail import record_event as _audit_event
+    _HAS_AUDIT = True
+except ImportError:
+    _HAS_AUDIT = False
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -53,6 +64,24 @@ COLOR_BLUE = 0x3B82F6
 COLOR_ORANGE = 0xF97316
 COLOR_GRAY = 0x6B7280
 COLOR_GOLD = 0xFFD700
+
+# ── Quality Gate Badges ──
+_GATE_EMOJI = {
+    "ELITE": "\U0001f451",       # crown
+    "PROVEN": "\u2705",          # check mark
+    "MARGINAL": "\U0001f7e1",    # yellow circle
+    "TESTING": "\U0001f9ea",     # test tube
+    "COLLECTING": "\u23f3",      # hourglass
+}
+
+
+def _quality_badge(status, checks_passed: int) -> str:
+    """Return a compact badge string for Discord embed fields."""
+    if status is None:
+        return "\u2753 UNRATED (0/8)"
+    emoji = _GATE_EMOJI.get(status, "\u2753")
+    return f"{emoji} {status} ({checks_passed}/8)"
+
 
 # Rate limiting: seconds between alerts for the same symbol
 RATE_LIMIT_SECONDS = 30 * 60  # 30 minutes
@@ -873,6 +902,16 @@ def send_consensus_alert(
             },
         ])
 
+        # Add quality gate badge if present
+        gate_status = pick.get("gate_status")
+        gate_checks = pick.get("gate_checks", 0)
+        if gate_status:
+            fields.append({
+                "name": "Quality Gate",
+                "value": _quality_badge(gate_status, gate_checks),
+                "inline": True,
+            })
+
         # Add historical edge if available
         if edge_text:
             fields.append(
@@ -926,6 +965,18 @@ def send_consensus_alert(
 
     # Send main embeds to #notifications channel
     _post(embeds)
+
+    # ── Audit: log Discord posts ──
+    if _HAS_AUDIT:
+        for p in picks:
+            try:
+                _audit_event("DISCORD_POSTED", symbol=p.get("symbol"),
+                             payload={"direction": p.get("direction"),
+                                      "confidence": p.get("confidence"),
+                                      "agreement": p.get("agreement_count")},
+                             origin="discord_notify")
+            except Exception:
+                pass
 
     # Check DNA master pick exits
     if _HAS_DNA_TRACKER:
@@ -1011,6 +1062,17 @@ def send_tp_hit_alert(pick: dict, live_price: float, fng: int = 50):
 
     _post(embeds)
 
+    # ── Audit: log TP hit ──
+    if _HAS_AUDIT:
+        try:
+            _audit_event("TP_HIT", symbol=symbol,
+                         payload={"direction": direction, "entry": entry,
+                                  "tp": tp, "exit_price": live_price,
+                                  "pnl_pct": pnl, "agreement": agreement},
+                         origin="discord_notify")
+        except Exception:
+            pass
+
 
 def send_sl_hit_alert(pick: dict, live_price: float, fng: int = 50):
     """
@@ -1092,6 +1154,18 @@ def send_sl_hit_alert(pick: dict, live_price: float, fng: int = 50):
     ]
 
     _post(embeds)
+
+    # ── Audit: log SL hit ──
+    if _HAS_AUDIT:
+        try:
+            _audit_event("SL_HIT", symbol=symbol,
+                         payload={"direction": direction, "entry": entry,
+                                  "sl": sl, "exit_price": live_price,
+                                  "pnl_pct": pnl, "agreement": agreement,
+                                  "lesson": lesson},
+                         origin="discord_notify")
+        except Exception:
+            pass
 
 
 def _generate_sl_lesson(pick: dict, fng: int, pnl: float) -> str:
@@ -1740,6 +1814,26 @@ def send_forward_test_update():
 
     _post([embed])
     print(f"[Discord] Forward test update: {total_trades} trades, {total_pnl:+.2f}% PnL")
+
+
+def send_job_failure(system_label: str, job_name: str, error_msg: str):
+    """Notify Discord when a trading job (scan, backtest, forward-test) fails."""
+    if not WEBHOOK_URL:
+        return
+
+    now = datetime.now(timezone.utc)
+    error_msg = error_msg[:500] + ("..." if len(error_msg) > 500 else "")
+
+    embeds = [
+        {
+            "title": f"\U0001f6a8 {system_label} \u2014 {job_name.upper()} FAILURE",
+            "description": f"An error occurred while running **{job_name}**.\n\n`{error_msg}`",
+            "color": COLOR_RED,
+            "timestamp": now.isoformat(),
+            "footer": {"text": "Automated failure alert | Cross-System Consensus"},
+        }
+    ]
+    _post(embeds)
 
 
 if __name__ == "__main__":

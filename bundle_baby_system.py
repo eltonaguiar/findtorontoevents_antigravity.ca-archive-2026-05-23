@@ -520,9 +520,57 @@ class BundleBabySystem:
             data['direction_bias'] = DirectionBias(data['direction_bias'])
             data['rank'] = i + 1
             bundles.append(BundleBaby(**data))
-        
+
         return bundles
-    
+
+    @staticmethod
+    def evaluate_gate(stats: dict) -> dict:
+        """
+        Evaluate an 8-check validation gate for a bundle's forward-test stats.
+        Returns: {"status": str, "checks_passed": int, "check_details": dict}
+
+        Statuses: COLLECTING (<10 trades) -> TESTING (1-4 checks) -> MARGINAL (5-6) -> PROVEN (7) -> ELITE (8)
+        """
+        checks = {}
+
+        trades = stats.get("forward_trades", 0)
+        wr = stats.get("forward_win_rate", 0)
+        sharpe = stats.get("forward_sharpe", 0)
+        max_dd = stats.get("forward_max_dd", 0)
+        pnl = stats.get("forward_realized_pnl", 0)
+
+        # Gate 1: Minimum trades (statistical significance)
+        checks["min_trades"] = {"passed": trades >= 10, "value": trades, "threshold": 10}
+        # Gate 2: Win rate > 50%
+        checks["win_rate"] = {"passed": wr > 50, "value": wr, "threshold": 50}
+        # Gate 3: Sharpe > 0.5
+        checks["sharpe"] = {"passed": sharpe > 0.5, "value": sharpe, "threshold": 0.5}
+        # Gate 4: Max drawdown > -20% (not too deep)
+        checks["max_drawdown"] = {"passed": max_dd > -20, "value": max_dd, "threshold": -20}
+        # Gate 5: Positive realized PnL
+        checks["positive_pnl"] = {"passed": pnl > 0, "value": pnl, "threshold": 0}
+        # Gate 6: Win rate > 55% (higher bar)
+        checks["strong_wr"] = {"passed": wr > 55, "value": wr, "threshold": 55}
+        # Gate 7: Sharpe > 1.0 (strong risk-adjusted)
+        checks["strong_sharpe"] = {"passed": sharpe > 1.0, "value": sharpe, "threshold": 1.0}
+        # Gate 8: Max DD > -10% (tight risk)
+        checks["tight_drawdown"] = {"passed": max_dd > -10, "value": max_dd, "threshold": -10}
+
+        passed = sum(1 for c in checks.values() if c["passed"])
+
+        if trades < 10:
+            status = "COLLECTING"
+        elif passed <= 4:
+            status = "TESTING"
+        elif passed <= 6:
+            status = "MARGINAL"
+        elif passed == 7:
+            status = "PROVEN"
+        else:
+            status = "ELITE"
+
+        return {"status": status, "checks_passed": passed, "check_details": checks}
+
     def update_battleground(self):
         """Update battleground dashboard with bundles at TOP"""
         bundles = self.rank_bundles()

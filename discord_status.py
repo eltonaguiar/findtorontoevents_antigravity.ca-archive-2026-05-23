@@ -3,6 +3,15 @@ import os
 from datetime import datetime, timezone
 import requests
 from pathlib import Path
+# Load Opposite Day stats (if available)
+SANDBOX_STATS_PATH = Path("sandbox/opposite_day_stats.json")
+if SANDBOX_STATS_PATH.is_file():
+    try:
+        sandbox_stats = json.loads(SANDBOX_STATS_PATH.read_text())
+    except Exception:
+        sandbox_stats = {}
+else:
+    sandbox_stats = {}
 
 TRACKER_DIR = Path("crypto_gainer_ml/tracker")
 
@@ -86,6 +95,16 @@ def send_discord_status(webhook_url=None):
     status = get_ml_status()
     scorecard = load_json(TRACKER_DIR / "scorecard.json")
     color = 0x00ff00 if scorecard.get('win_rate', 0) > 50 else 0xffa500 if scorecard.get('win_rate', 0) > 30 else 0xff0000
+# Load Opposite Day stats (if present) for inclusion in the embed
+SANDBOX_STATS_PATH = Path("sandbox/opposite_day_stats.json")
+if SANDBOX_STATS_PATH.is_file():
+    try:
+        sandbox_stats = json.loads(SANDBOX_STATS_PATH.read_text())
+    except Exception as e:
+        sandbox_stats = {}
+else:
+    sandbox_stats = {}
+
 
     launch_status = "2026-02-22; needs 1-3 months training"
 
@@ -120,6 +139,21 @@ def send_discord_status(webhook_url=None):
                 "name": "🎯 Top Live Signal Example",
                 "value": status['example_signal'],
                 "inline": False
+            },
+            {
+                "name": "🧪 Opposite Day Win‑Rate",
+                "value": f"{sandbox_stats.get('win_rate_pct', 0)}%",
+                "inline": True
+            },
+            {
+                "name": "🧪 Opposite Day Profit Factor",
+                "value": str(sandbox_stats.get('profit_factor', 'N/A')),
+                "inline": True
+            },
+            {
+                "name": "🧪 Opposite Day Closed Picks",
+                "value": str(sandbox_stats.get('closed_opposite_picks', 0)),
+                "inline": True
             },
             {
                 "name": "🚀 Launch Status",

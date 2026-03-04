@@ -28,6 +28,10 @@ jobs:
       - name: Install dependencies
         run: pip install requests
 
+      - name: Process strategy inbox
+        run: |
+          python -m strategy_registry || echo "Registry: no envelopes to process"
+
       - name: Run cross-system aggregator
         run: |
           echo "Running cross-system signal aggregator..."
@@ -179,6 +183,7 @@ jobs:
           git add data/freshpicks_gate_state.json 2>/dev/null || true
           git add data/elite_picks.json data/experimental_picks.json 2>/dev/null || true
           git add data/dna_master_picks.db 2>/dev/null || true
+          git add data/audit_trail.db 2>/dev/null || true
           git add cross_aggregation/data/super_signals.json 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "No changes to commit"
