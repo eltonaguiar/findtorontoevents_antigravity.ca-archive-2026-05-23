@@ -384,12 +384,209 @@ ORDER BY avg_pnl DESC;
 
 ---
 
+## ejaguiar1_stocks Database Guide
+
+### Overview
+
+`ejaguiar1_stocks` is the production MySQL database (MariaDB 8.4.7) with **280+ tables** covering stocks, crypto, forex, penny stocks, memecoins, and sports betting. Despite the name, it tracks ALL asset classes.
+
+> **Full query library:** `audit_trail/queries.sql` — 7 sections, copy-paste ready.
+
+### Forward-Test vs Backtest Data
+
+> **CRITICAL:** Forward-test = real production picks from live algorithms. Backtest = historical simulation. Always know which you're querying.
+
+#### Forward-Test Tables (REAL picks)
+
+| Table | Asset Class | Description | ~Rows |
+|-------|------------|-------------|-------|
+| `at_raw_picks` | ALL | Audit trail — every pick from every system | 3,793+ |
+| `at_consensus_picks` | ALL | Multi-system consensus picks | growing |
+| `consensus_tracked` | EQUITY | Stock consensus with live price tracking | 138 |
+| `tracked_portfolio_picks` | EQUITY | Portfolio picks with live prices | varies |
+| `stock_picks` | EQUITY | Live stock algorithm picks | 3,988 |
+| `alpha_picks` | EQUITY | Alpha factor model picks | 1,708 |
+| `crypto_signals` | CRYPTO | Live crypto signals | growing |
+| `fx_signals` | FOREX | Live forex signals | growing |
+| `penny_picks` | PENNY_STOCK | Live penny stock picks | varies |
+| `KIMI_GOLDMINE_PICKS` | ALL | KIMI goldmine picks | varies |
+| `gm_unified_picks` | ALL | Unified goldmine picks | varies |
+| `lm_signals` | ALL | Live market signals | varies |
+| `meme_signals` | MEMECOIN | Live meme coin signals | varies |
+
+#### Backtest Tables (SIMULATION — use for research only)
+
+| Table | Asset Class | Description |
+|-------|------------|-------------|
+| `cr_backtest_results` / `cr_backtest_trades` | CRYPTO | Crypto backtests |
+| `fx_backtest_results` / `fx_backtest_trades` | FOREX | Forex backtests |
+| `fxp_backtest_results` / `fxp_backtest_trades` | FOREX | Forex Pro backtests |
+| `mf_backtest_results` / `mf_backtest_trades` | EQUITY | Mutual fund backtests |
+| `mf2_backtest_results` / `mf2_backtest_trades` | EQUITY | Mutual fund v2 backtests |
+| `bt_backtest_trades` / `bt_backtest_runs` | ALL | Imported SQLite backtests (new) |
+| `backtest_trades` | EQUITY | General stock backtests |
+| `walk_forward_results` / `walk_forward_summary` | ALL | Walk-forward validation |
+
+#### Performance & Analytics Tables
+
+| Table | Purpose | ~Rows |
+|-------|---------|-------|
+| `algorithm_performance` | Algorithm win rates and returns | 23 algos |
+| `algorithm_rolling_perf` | Rolling 7d/30d/90d performance snapshots | 1,348 |
+| `consensus_performance_daily` | Daily consensus portfolio P&L | 19 days |
+| `consensus_lessons` | Lessons learned from closed positions | varies |
+| `at_strategy_stats` | Audit trail strategy-level stats (new) | computed |
+| `at_discord_sent` | Discord notification history (new) | 40+ |
+
+### Dashboard → Table Mapping
+
+| Dashboard URL | Primary Tables | Asset Classes |
+|---------------|---------------|---------------|
+| `/alpha/` | `at_raw_picks` (source=alpha_engine), `alpha_picks` | CRYPTO, FOREX, EQUITY |
+| `/investments/` | `stock_picks`, `algorithm_performance`, `consensus_tracked` | EQUITY |
+| `/investments/penny-stocks.html` | `penny_picks`, `penny_picks_daily` | PENNY_STOCK |
+| `riseoftheclaw.html` (KIMI) | `KIMI_GOLDMINE_PICKS`, `KIMI_GOLDMINE_PERFORMANCE` | CRYPTO |
+| `/monitor/` (cross-aggregator) | `at_consensus_picks`, `at_discord_sent` | ALL |
+| Mercury2 | `at_raw_picks` (source=mercury2) | CRYPTO |
+| Battleground | `at_raw_picks` (source=battleground) | CRYPTO |
+
+### Realized vs Unrealized P/L
+
+**Closed picks (realized):** `pnl_pct` in `at_raw_picks` or `final_return_pct` in `consensus_tracked`.
+
+**Open picks (unrealized):** Two approaches:
+
+1. **Tables with live price tracking** — `consensus_tracked.current_price` and `tracked_portfolio_picks.current_price` are updated by periodic scripts. Use `current_return_pct` directly.
+
+2. **Tables without live prices** — `at_raw_picks` stores `entry_price` but not current price. To get unrealized P/L, pull the live market price from an API and compute:
+   - LONG: `(current_price - entry_price) / entry_price * 100`
+   - SHORT: `(entry_price - current_price) / entry_price * 100`
+
+> **Note:** There is a lag between database writes. Realized P/L is most accurate. Unrealized P/L from `current_price` fields may be minutes to hours old.
+
+### Key Queries (Quick Reference)
+
+#### All latest picks with P/L status
+
+```sql
+-- Closed picks (realized P/L)
+SELECT symbol, direction, entry_price, exit_price, pnl_pct,
+       status, strategy, source_system, signal_timestamp
+FROM at_raw_picks
+WHERE status IN ('WON','LOST')
+ORDER BY signal_timestamp DESC LIMIT 50;
+
+-- Open picks (needs live price for unrealized P/L)
+SELECT symbol, direction, entry_price, take_profit, stop_loss,
+       confidence, strategy, source_system, signal_timestamp
+FROM at_raw_picks
+WHERE status = 'OPEN'
+ORDER BY signal_timestamp DESC;
+```
+
+#### Strategy performance for a specific dashboard
+
+```sql
+-- Example: Alpha Engine dashboard — autocorrelation_exploiter (10 forward picks)
+SELECT strategy,
+    COUNT(*) AS picks,
+    SUM(CASE WHEN status='WON' THEN 1 ELSE 0 END) AS wins,
+    SUM(CASE WHEN status='LOST' THEN 1 ELSE 0 END) AS losses,
+    ROUND(SUM(CASE WHEN status='WON' THEN 1 ELSE 0 END)*100.0/
+          NULLIF(SUM(CASE WHEN status IN ('WON','LOST') THEN 1 ELSE 0 END),0),1) AS win_rate,
+    ROUND(AVG(pnl_pct),2) AS avg_pnl,
+    ROUND(SUM(CASE WHEN status='WON' THEN ABS(pnl_pct) ELSE 0 END)/
+          NULLIF(SUM(CASE WHEN status='LOST' THEN ABS(pnl_pct) ELSE 0 END),0),2) AS profit_factor
+FROM at_raw_picks
+WHERE source_system = 'alpha_engine' AND strategy = 'autocorrelation_exploiter'
+GROUP BY strategy;
+```
+
+#### Systems with 50+ forward tests — full scorecard
+
+```sql
+SELECT
+    source_system,
+    strategy,
+    COUNT(*) AS picks,
+    SUM(CASE WHEN status IN ('WON','LOST') THEN 1 ELSE 0 END) AS resolved,
+    -- Win Rate
+    ROUND(SUM(CASE WHEN status='WON' THEN 1 ELSE 0 END)*100.0/
+          NULLIF(SUM(CASE WHEN status IN ('WON','LOST') THEN 1 ELSE 0 END),0),1) AS win_rate_pct,
+    -- Total P/L
+    ROUND(SUM(COALESCE(pnl_pct,0)),2) AS total_pnl_pct,
+    -- Profit Factor
+    ROUND(SUM(CASE WHEN status='WON' THEN ABS(pnl_pct) ELSE 0 END)/
+          NULLIF(SUM(CASE WHEN status='LOST' THEN ABS(pnl_pct) ELSE 0 END),0),2) AS profit_factor,
+    -- Max single-trade loss (drawdown proxy)
+    ROUND(MIN(pnl_pct),2) AS worst_trade_pct,
+    -- Avg Win / Avg Loss
+    ROUND(AVG(CASE WHEN status='WON' THEN pnl_pct END),2) AS avg_win,
+    ROUND(AVG(CASE WHEN status='LOST' THEN pnl_pct END),2) AS avg_loss,
+    -- Expectancy = (WR * AvgWin) - ((1-WR) * |AvgLoss|)
+    ROUND(
+        (SUM(CASE WHEN status='WON' THEN 1 ELSE 0 END)*1.0/
+         NULLIF(SUM(CASE WHEN status IN ('WON','LOST') THEN 1 ELSE 0 END),0))
+        * AVG(CASE WHEN status='WON' THEN pnl_pct END)
+        - (1 - SUM(CASE WHEN status='WON' THEN 1 ELSE 0 END)*1.0/
+         NULLIF(SUM(CASE WHEN status IN ('WON','LOST') THEN 1 ELSE 0 END),0))
+        * ABS(AVG(CASE WHEN status='LOST' THEN pnl_pct END))
+    ,2) AS expectancy_pct
+FROM at_raw_picks
+WHERE status IN ('WON','LOST','OPEN') AND entry_price > 0
+GROUP BY source_system, strategy
+HAVING picks >= 50
+ORDER BY total_pnl_pct DESC;
+```
+
+#### Forward-test vs backtest comparison (do backtests hold up?)
+
+```sql
+SELECT fw.strategy, fw.forward_picks, fw.forward_wr, fw.forward_pf,
+       bt.backtest_trades, bt.backtest_avg_pnl,
+       ROUND(fw.forward_wr - COALESCE(bt.backtest_wr, fw.forward_wr), 1) AS wr_decay
+FROM (
+    SELECT strategy, COUNT(*) AS forward_picks,
+        ROUND(SUM(CASE WHEN status='WON' THEN 1 ELSE 0 END)*100.0/
+              NULLIF(SUM(CASE WHEN status IN ('WON','LOST') THEN 1 ELSE 0 END),0),1) AS forward_wr,
+        ROUND(SUM(CASE WHEN status='WON' THEN ABS(pnl_pct) ELSE 0 END)/
+              NULLIF(SUM(CASE WHEN status='LOST' THEN ABS(pnl_pct) ELSE 0 END),0),2) AS forward_pf
+    FROM at_raw_picks WHERE status IN ('WON','LOST')
+    GROUP BY strategy
+) fw
+LEFT JOIN (
+    SELECT strategy, COUNT(*) AS backtest_trades,
+           ROUND(AVG(pnl_pct),2) AS backtest_avg_pnl,
+           ROUND(SUM(CASE WHEN status='WON' THEN 1 ELSE 0 END)*100.0/
+                 NULLIF(COUNT(*),0),1) AS backtest_wr
+    FROM bt_backtest_trades WHERE pnl_pct IS NOT NULL
+    GROUP BY strategy
+) bt ON fw.strategy = bt.strategy
+WHERE fw.forward_picks >= 5
+ORDER BY fw.forward_picks DESC;
+```
+
+### Forward-Test Data Summary (2026-03-04)
+
+| Source System | Forward Picks | Status | Top Strategies |
+|---------------|---------------|--------|----------------|
+| alpha_engine | 188 closed + 29 open | LIVE | variance_ratio_momentum (11), hurst_regime_adaptive (11), autocorrelation_exploiter (10) |
+| battleground | 180 closed | LIVE | Various ensemble strategies |
+| mercury2 | 46 closed + 2 open | LIVE | Mercury2 ensemble signals |
+| ml_clawsofdoom | 31 closed | LIVE | Claws of Doom system |
+| ml_predictor | 34 closed | LIVE | ML crypto predictor |
+| stock_picks (MySQL) | 3,988 | LIVE | Technical Momentum, Blue Chip Growth, Cursor Genius |
+| consensus_tracked | 138 | LIVE | Multi-algo consensus |
+
+---
+
 ## Future Phases
 
 | Phase | Feature | Status |
 |-------|---------|--------|
 | 1 | Core audit DB + instrumentation | ✅ Complete |
 | 1.5 | MySQL migration + backfill | ✅ Complete |
+| 1.5 | DB guide + performance queries | ✅ Complete |
 | 2 | Dashboard UI | Planned |
 | 2 | Automated alerts (WR < 45%, Kelly < 5%) | Planned |
 | 3 | ML feature store integration | Planned |
