@@ -20,54 +20,64 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() not in ("utf-8", "utf8"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
+GITHUB_PAGES_BASE = "https://eltonaguiar.github.io/findtorontoevents_antigravity.ca"
+
 ML_SYSTEMS = {
     "ML Crypto Predictor": {
         "model_dirs": ["ml_crypto_predictor/models", "ml_crypto_predictor/enhanced_models/models"],
         "picks_paths": ["ml_crypto_predictor/enhanced_models/live_picks/active_picks.json"],
         "model_exts": [".pkl", ".joblib"],
         "schedule": "Daily 00:00 UTC",
+        "dashboard": f"{GITHUB_PAGES_BASE}/monitor/",
     },
     "Battleground A (XGBoost Filter)": {
         "model_dirs": ["ml_battleground/system_a_filter/models"],
         "picks_paths": ["ml_battleground/system_a_filter/data/active_picks.json"],
         "model_exts": [".joblib"],
         "schedule": "On-demand",
+        "dashboard": f"{GITHUB_PAGES_BASE}/monitor/",
     },
     "Battleground B (Regime)": {
         "model_dirs": ["ml_battleground/system_b_regime/models"],
         "picks_paths": ["ml_battleground/system_b_regime/data/active_picks.json"],
         "model_exts": [".joblib"],
         "schedule": "On-demand",
+        "dashboard": f"{GITHUB_PAGES_BASE}/monitor/",
     },
     "Battleground C (GRU-Attention)": {
         "model_dirs": ["ml_battleground/system_c_deeplearn/models"],
         "picks_paths": ["ml_battleground/system_c_deeplearn/data/active_picks.json"],
         "model_exts": [".pt", ".joblib"],
         "schedule": "On-demand",
+        "dashboard": f"{GITHUB_PAGES_BASE}/monitor/",
     },
     "Crypto ML Edge": {
         "model_dirs": ["crypto_ml_edge/models"],
         "picks_paths": ["crypto_ml_edge/data/active_picks.json"],
         "model_exts": [".joblib"],
         "schedule": "Every 30 min",
+        "dashboard": f"{GITHUB_PAGES_BASE}/monitor/",
     },
     "Mercury 2": {
         "model_dirs": ["mercury2/models"],
         "picks_paths": ["mercury2/data/active_picks.json"],
         "model_exts": [".joblib"],
         "schedule": "Every 30 min",
+        "dashboard": f"{GITHUB_PAGES_BASE}/monitor/",
     },
     "Claude Gainer ML": {
         "model_dirs": ["claude_gainer_ml/models"],
         "picks_paths": ["claude_gainer_ml/tracker/claude_live_picks.json"],
         "model_exts": [".joblib"],
         "schedule": "Hourly",
+        "dashboard": f"{GITHUB_PAGES_BASE}/monitor/",
     },
     "RL Agent (PPO)": {
         "model_dirs": ["rl_agent/models"],
         "picks_paths": ["rl_agent/data/active_picks.json"],
         "model_exts": [".npz"],
         "schedule": "Every 6h (train daily 3AM, predict 6h)",
+        "dashboard": f"{GITHUB_PAGES_BASE}/alpha/",
     },
 }
 
@@ -217,6 +227,7 @@ def check_all_systems():
             "model_str": model_str,
             "picks_str": picks_str,
             "schedule": cfg["schedule"],
+            "dashboard": cfg.get("dashboard"),
         })
 
     return results, now
@@ -239,6 +250,8 @@ def build_embed(results, now):
         if r["picks_str"] != "N/A":
             value_parts.append(f"Picks: {r['picks_str']}")
         value_parts.append(f"Schedule: {r['schedule']}")
+        if r.get("dashboard"):
+            value_parts.append(f"[Dashboard]({r['dashboard']})")
 
         fields.append({
             "name": f"{emoji} {r['name']}",
@@ -277,6 +290,8 @@ def print_report(results, now):
         if r["picks_str"] != "N/A":
             print(f"   Picks:   {r['picks_str']}")
         print(f"   Schedule: {r['schedule']}")
+        if r.get("dashboard"):
+            print(f"   Dashboard: {r['dashboard']}")
         print()
 
     statuses = [r["status"] for r in results]
