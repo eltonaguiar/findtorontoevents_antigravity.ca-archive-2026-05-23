@@ -618,6 +618,43 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 3, 2026 — Conviction Picks: Ultra-Selective Discord Alert -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="conviction,discord,picks,quality,consensus,risk-reward,bayesian" data-category="trading" data-types="feature">
+          <div class="update-date">Mar 3, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">New</span>
+            Conviction Picks — Ultra-Selective Discord Alert for High-Quality Trades
+          </div>
+          <div class="update-body">
+            <p>New <code>#conviction-picks</code> Discord channel that only fires when ALL quality gates pass simultaneously. Philosophy: better to miss 10 good trades than take 1 bad one.</p>
+
+            <h4>Requirements for a Conviction Pick (ALL must pass)</h4>
+            <table>
+              <tr><th>Gate</th><th>Threshold</th><th>Purpose</th></tr>
+              <tr><td>System WR</td><td>&ge; 55% with &ge; 15 trades</td><td>Only proven systems</td></tr>
+              <tr><td>Strategy WR</td><td>&ge; 50% with &ge; 10 trades</td><td>Strategy-level edge proof</td></tr>
+              <tr><td>Risk:Reward</td><td>&ge; 2.0</td><td>Asymmetric payoff only</td></tr>
+              <tr><td>Consensus</td><td>&ge; 2 independent systems</td><td>Multi-system agreement</td></tr>
+              <tr><td>Entry Room</td><td>&ge; 50% remaining</td><td>Not too late to enter</td></tr>
+              <tr><td>Regime</td><td>F&amp;G + BTC momentum aligned</td><td>Don't fight the market</td></tr>
+              <tr><td>Freshness</td><td>&le; 30 minutes</td><td>No stale signals</td></tr>
+              <tr><td>DSR Gate</td><td>p &lt; 0.05 (Bailey &amp; Lopez de Prado)</td><td>Statistical significance</td></tr>
+              <tr><td>Bayesian Edge</td><td>P(true WR &gt; 50%) scored</td><td>Posterior probability boost</td></tr>
+            </table>
+
+            <h4>Output Controls</h4>
+            <ul>
+              <li>Max 3 picks per scan (concentration = conviction)</li>
+              <li>Max 2 same-direction crypto picks (correlation cap)</li>
+              <li>4-hour dedup cooldown per symbol+direction</li>
+              <li>Transparent "no picks" summary when nothing qualifies</li>
+            </ul>
+
+            <p>Runs every 30 min via GitHub Actions. Requires <code>DISCORD_WEBHOOK_CONVICTION</code> secret. Falls back to <code>#pro-picks</code> if not set.</p>
+          </div>
+        </div>
+
     <!-- Mar 3, 2026 — Institutional Hardening: 7-Layer Safety Stack, Audit Trail, Strategy Registry, Signal Explainer -->
         <div class="update-entry" style="--dot-color: #f59e0b;"
           data-tags="institutional,hedge-fund,audit-trail,registry,explainability,circuit-breaker,safety,mercury-ai" data-category="trading" data-types="feature,improvement">

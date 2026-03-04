@@ -1,0 +1,40 @@
+name: Conviction Picks — Ultra-Selective Discord Alert
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '10,40 * * * *'  # Every 30 min, offset from FC-PRO
+
+permissions:
+  contents: write
+
+jobs:
+  conviction-picks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Run Conviction Picks scanner
+        env:
+          DISCORD_WEBHOOK_CONVICTION: ${{ secrets.DISCORD_WEBHOOK_CONVICTION }}
+          DISCORD_WEBHOOK_PROPICKS: ${{ secrets.DISCORD_WEBHOOK_PROPICKS }}
+        run: python -m cross_aggregation.conviction_picks
+
+      - name: Commit results
+        run: |
+          git config user.name "Conviction Picks Bot"
+          git config user.email "bot@findtorontoevents.ca"
+          git add cross_aggregation/data/conviction_picks.json cross_aggregation/data/conviction_sent.json || true
+          git diff --cached --quiet || git commit -m "Conviction scan $(date -u +%Y-%m-%d\ %H:%M) UTC"
+          git pull --rebase origin main || true
+          for i in 1 2 3; do git push && break || sleep 5; done
