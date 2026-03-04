@@ -159,6 +159,17 @@ class StrategyDNA:
         return True
 
 
+def adaptive_mutation_rate(generation: int, stagnation_count: int, base_rate: float = 0.02) -> float:
+    """Adaptive mutation rate that ramps on stagnation and decays on progress.
+
+    Ramps from base_rate up to 0.25 when stagnation_count > 5.
+    Decays with 0.95^generation when not stagnating, floored at 0.005.
+    """
+    if stagnation_count > 5:
+        return min(base_rate * (1 + 0.3 * stagnation_count), 0.25)
+    return max(base_rate * 0.95 ** generation, 0.005)
+
+
 @dataclass
 class FitnessScore:
     """Comprehensive fitness metrics for strategy evaluation."""
@@ -175,7 +186,20 @@ class FitnessScore:
     # Composite scores
     overall_fitness: float = 0.0
     risk_adjusted_fitness: float = 0.0
-    
+    trade_count: int = 0
+
+    def to_objectives(self):
+        """Return 3-objective tuple for NSGA-II: (sharpe, abs_dd, wr_weighted).
+
+        Used by pymoo NSGA-II for multi-objective optimization.
+        """
+        import math
+        return (
+            self.sharpe_ratio,
+            abs(self.max_drawdown),
+            self.win_rate * math.sqrt(max(self.trade_count, 1)),
+        )
+
     def to_dict(self) -> Dict:
         return asdict(self)
     
@@ -450,11 +474,16 @@ class DNAPermutationEngine:
         else:
             return values[0]
     
+    # Entry direction pools for biased mutation
+    LONG_ENTRIES = {"golden_cross", "breakout", "momentum", "support_bounce", "rsi_oversold", "macd_crossover"}
+    SHORT_ENTRIES = {"death_cross", "resistance_break", "rsi_overbought", "volume_spike"}
+
     def mutate_dna(
         self,
         dna: StrategyDNA,
         mutation_rate: float = 0.1,
-        mutation_strength: float = 0.3
+        mutation_strength: float = 0.3,
+        bias: dict = None
     ) -> StrategyDNA:
         """
         Create a mutated copy of a strategy's DNA.
@@ -482,7 +511,16 @@ class DNAPermutationEngine:
             
             # Apply appropriate mutation based on gene type
             if gene_key in self.GENE_MUTATION_POOLS:
-                new_value = random.choice(self.GENE_MUTATION_POOLS[gene_key])
+                pool = list(self.GENE_MUTATION_POOLS[gene_key])
+                if gene_key == "entry_logic" and bias:
+                    direction = bias.get("entry_direction")
+                    if direction == "long":
+                        filtered = [e for e in pool if e in self.LONG_ENTRIES]
+                        pool = filtered if filtered else pool
+                    elif direction == "short":
+                        filtered = [e for e in pool if e in self.SHORT_ENTRIES]
+                        pool = filtered if filtered else pool
+                new_value = random.choice(pool)
                 mutated.genes[gene_key] = new_value
                 
             elif gene_key in self.NUMERIC_GENE_RANGES:
@@ -874,6 +912,49 @@ class DNAPermutationEngine:
         permutations = [StrategyDNA.from_dict(p) for p in data['permutations']]
         logger.info(f"Imported {len(permutations)} permutations from {filepath}")
         return permutations
+
+
+class IslandModel:
+    """4-island model with ring-topology migration.
+
+    Islands: bear (defensive), bull (momentum), range (mean-reversion), recent (ensemble/hybrid).
+    Migration: ring topology bear->bull->range->recent->bear every N generations.
+    """
+
+    def __init__(self, seeds: dict, island_size: int = 15, engine: DNAPermutationEngine = None):
+        self.engine = engine or DNAPermutationEngine()
+        self.island_size = island_size
+        self.islands = {}
+        island_order = ["bear", "bull", "range", "recent"]
+        for name in island_order:
+            seed_pop = seeds.get(name, [])
+            # Fill to target size by mutating seeds
+            population = list(seed_pop)
+            while len(population) < island_size:
+                parent = random.choice(seed_pop) if seed_pop else population[0]
+                mutant = self.engine.mutate_dna(parent, mutation_rate=0.3, mutation_strength=0.5)
+                population.append(mutant)
+            self.islands[name] = {
+                "population": population[:island_size],
+                "fitness_history": [],
+                "stagnation_count": 0,
+            }
+
+    def migrate(self, n_migrants: int = 2):
+        """Ring topology: bear->bull->range->recent->bear."""
+        order = ["bear", "bull", "range", "recent"]
+        emigrants = {}
+        for name in order:
+            pop = self.islands[name]["population"]
+            # Top N strategies emigrate (assumes sorted by fitness)
+            emigrants[name] = pop[:n_migrants]
+        for i, name in enumerate(order):
+            target = order[(i + 1) % len(order)]
+            target_pop = self.islands[target]["population"]
+            # Replace worst N with immigrants
+            self.islands[target]["population"] = (
+                emigrants[name] + target_pop[:-n_migrants]
+            )
 
 
 # Convenience functions for quick usage
