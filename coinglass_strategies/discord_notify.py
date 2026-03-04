@@ -123,7 +123,7 @@ def send_close_alert(position: Dict, exit_reason: str, exit_price: float):
     is_win = exit_reason == "TP_HIT"
     color = COLOR_GOLD if is_win else COLOR_PURPLE
     embed = {
-        "title": f"{'\u2705' if is_win else '\u274c'} CLOSED {symbol} {direction}",
+        "title": f"{'✅' if is_win else '❌'} CLOSED {symbol} {direction}",
         "color": color,
         "fields": [
             {"name": "Entry", "value": f"${entry:,.2f}", "inline": True},
