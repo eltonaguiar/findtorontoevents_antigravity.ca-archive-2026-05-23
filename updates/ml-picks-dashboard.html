@@ -1514,6 +1514,17 @@
                     hour: 'numeric', minute: '2-digit', hour12: true
                 }) + ' EST';
                 document.getElementById('nextUpdateEST').textContent = nextEstStr;
+
+                // Show staleness warning if picks data is >24h old
+                var ageHours = (now - lastDate) / 3600000;
+                if (ageHours > 24) {
+                    var days = Math.floor(ageHours / 24);
+                    var warn = document.createElement('div');
+                    warn.style.cssText = 'background:#f59e0b22;border:1px solid #f59e0b44;color:#f59e0b;padding:10px 16px;border-radius:8px;margin:12px 0;font-size:0.85rem;text-align:center';
+                    warn.innerHTML = '⚠️ <strong>Data may be stale</strong> — last ML training push was ' + days + ' day' + (days > 1 ? 's' : '') + ' ago. The training pipeline runs daily but results may be delayed.';
+                    var header = document.querySelector('.dashboard-header') || document.body.firstChild;
+                    header.parentNode.insertBefore(warn, header.nextSibling);
+                }
             }
         });
     </script>

@@ -75,9 +75,16 @@ jobs:
         git add ml_crypto_predictor/models/ ml_crypto_predictor/production_models/ \
                 ml_crypto_predictor/optim/ backtest_results/ \
                 updates/data/ crypto_data.db || true
-        git commit -m "ML Engine v3.1: Daily training + XGB ensemble + calibration" || echo "No changes"
-        git pull --rebase origin main || true
-        git push || echo "Push failed"
+        git diff --cached --quiet && echo "No changes" && exit 0
+        git commit -m "ML Engine v3.1: Daily training + XGB ensemble + calibration"
+        for i in 1 2 3 4 5; do
+          git pull --rebase origin main || true
+          git push && echo "Push succeeded on attempt $i" && exit 0
+          echo "Push attempt $i failed, retrying in 10s..."
+          sleep 10
+        done
+        echo "Push failed after 5 attempts"
+        exit 1
 
     - name: Upload results
       uses: actions/upload-artifact@v4
