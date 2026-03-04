@@ -67,7 +67,7 @@ def generate():
     try:
         total_perms = conn.execute("SELECT COUNT(*) FROM permutations").fetchone()[0]
         active_count = conn.execute(
-            "SELECT COUNT(*) FROM permutations WHERE status IN ('ACTIVE','RESURRECTED')"
+            "SELECT COUNT(*) FROM permutations WHERE status IN ('ACTIVE','RESURRECTED','PROBATION')"
         ).fetchone()[0]
         eliminated_count = conn.execute(
             "SELECT COUNT(*) FROM permutations WHERE status = 'ELIMINATED'"

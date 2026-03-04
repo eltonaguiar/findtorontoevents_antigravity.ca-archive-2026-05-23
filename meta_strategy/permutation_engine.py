@@ -1038,7 +1038,7 @@ def export_active_picks(conn=None) -> list:
         FROM permutation_results pr
         JOIN permutations p ON p.combo_id = pr.combo_id
         WHERE pr.is_winner = 1
-          AND p.status IN ('ACTIVE', 'RESURRECTED')
+          AND p.status IN ('ACTIVE', 'RESURRECTED', 'PROBATION')
           AND pr.total_trades >= ?
         ORDER BY pr.sharpe DESC
         LIMIT 10

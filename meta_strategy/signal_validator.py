@@ -120,7 +120,7 @@ def generate_combo_signals() -> dict:
                pr.win_rate, pr.sharpe
         FROM permutations p
         JOIN permutation_results pr ON pr.combo_id = p.combo_id
-        WHERE p.status IN ('ACTIVE', 'RESURRECTED')
+        WHERE p.status IN ('ACTIVE', 'RESURRECTED', 'PROBATION')
           AND pr.is_winner = 1
         ORDER BY pr.sharpe DESC
     """).fetchall()
