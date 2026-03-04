@@ -619,6 +619,49 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 4, 2026 — MySQL Discord Audit Trail -->
+        <div class="update-entry" style="--dot-color: #8b5cf6;"
+          data-tags="audit-trail,mysql,discord,gate-logging,backfill" data-category="trading" data-types="feature,infrastructure">
+          <div class="update-date">Mar 4, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            MySQL Discord Audit Trail — Full Tracking + Gate Analytics
+          </div>
+          <div class="update-body">
+            <p>Every Discord pick send, TP/SL hit, and quality gate decision is now <strong>permanently logged to MySQL</strong> (<code>ejaguiar1_stocks</code>). No more relying on JSON files that get overwritten.</p>
+
+            <h4>New MySQL Tables</h4>
+            <table>
+              <tr><th>Table</th><th>Purpose</th><th>Rows</th></tr>
+              <tr><td><code>at_discord_notifications</code></td><td>Immutable log of every Discord send (picks, TP/SL hits, position updates, reversals) with JSON payload, source_systems, confidence, agreement</td><td>65 (backfilled)</td></tr>
+              <tr><td><code>at_discord_gate_log</code></td><td>Every quality gate decision — G1 dedup, G2 confidence, G3 strategy WR, G4 R:R, G7 rate cap, G8 regime — with PASS/REJECT result and reason</td><td>Live (new)</td></tr>
+            </table>
+
+            <h4>Schema Enhancements</h4>
+            <table>
+              <tr><th>Change</th><th>Details</th></tr>
+              <tr><td><code>consensus_tracked</code> columns</td><td>Added <code>discord_sent</code>, <code>discord_channel</code>, <code>discord_message_id</code>, <code>discord_sent_at</code> with composite index for fast "unsent picks" queries</td></tr>
+              <tr><td>JSON columns</td><td><code>source_systems</code> and <code>payload</code> use native MySQL JSON type for <code>JSON_EXTRACT()</code> querying</td></tr>
+              <tr><td>Dedup index</td><td>UNIQUE on <code>(symbol, direction, event_type, created_at)</code> — idempotent inserts via <code>INSERT IGNORE</code></td></tr>
+            </table>
+
+            <h4>Code Integration</h4>
+            <ul>
+              <li><code>audit_trail/mysql_client.py</code> — Connection-pooled, retry-enabled (exponential backoff), fire-and-forget MySQL writer. <strong>Never blocks Discord sends</strong></li>
+              <li><code>discord_notify.py</code> — PICK_POSTED, TP_HIT, SL_HIT events logged to both SQLite and MySQL</li>
+              <li><code>freshpicks_gate.py</code> — All 7 gates (G1-G8) + PASS logged to <code>at_discord_gate_log</code> for analytics ("which gate rejects the most?")</li>
+              <li>Backfill script imported 65 historical sends from 5 sources (gate state, consensus sent, alpha freshpicks, KIMI, SQLite consensus)</li>
+            </ul>
+
+            <h4>Key Queries Now Possible</h4>
+            <ul>
+              <li>"How many picks did we send to Discord today?" — <code>SELECT COUNT(*) FROM at_discord_notifications WHERE DATE(created_at) = CURDATE()</code></li>
+              <li>"Which gate rejects the most?" — <code>SELECT gate_name, COUNT(*) FROM at_discord_gate_log WHERE gate_result='REJECT' GROUP BY gate_name ORDER BY 2 DESC</code></li>
+              <li>"What is our Discord pick win rate?" — join <code>at_discord_notifications</code> with <code>consensus_tracked</code> on symbol+direction</li>
+            </ul>
+          </div>
+        </div>
+
     <!-- Mar 4, 2026 — Strategy Audit Full Roadmap: 13 New Modules -->
         <div class="update-entry" style="--dot-color: #f59e0b;"
           data-tags="strategy-audit,feature-store,cost-model,risk-parity,regime-detection,transformer,gnn,arb,options,market-maker,portfolio-risk,mean-reversion,orderbook" data-category="trading" data-types="feature,major">
