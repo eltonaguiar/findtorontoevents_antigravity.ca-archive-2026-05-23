@@ -363,7 +363,8 @@ jobs:
 
           # Stage all data files including audit trails and freshpicks tracking
           git add KIMI_FEB172026/data/ || true
-          
+          git add data/freshpicks_gate_state.json 2>/dev/null || true
+
           # Also stage any audit trail exports
           git add -f KIMI_FEB172026/data/audit_trail_*.json 2>/dev/null || true
           git add -f KIMI_FEB172026/data/forward_test_*.json 2>/dev/null || true

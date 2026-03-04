@@ -39,6 +39,15 @@ try:
 except ImportError:
     _HAS_CLASSIFIER = False
 
+# Centralized quality gate (G1-G7)
+try:
+    from cross_aggregation.freshpicks_gate import FreshPicksGate
+    _gate = FreshPicksGate()
+    _HAS_GATE = True
+except ImportError:
+    _gate = None
+    _HAS_GATE = False
+
 # EST timezone (UTC-5)
 EST = timezone(timedelta(hours=-5))
 
@@ -198,6 +207,14 @@ def send_fresh_pick(
             rolling_wr_20: win rate over last 20 closed picks (0-100)
             recent_closed: list of last 5 closed picks [{symbol, pnl_pct, status, strategy}]
     """
+    # --- Centralized quality gate (all 7 gates) ---
+    if _HAS_GATE and _gate is not None:
+        gate_result = _gate.check(system, pick)
+        if not gate_result.allowed:
+            print(f"  [FreshPicks GATE] Blocked {pick.get('symbol', '?')} from {system}: {gate_result.reason}")
+            return False
+        pick = gate_result.pick  # use enriched pick (dynamic TP/SL, sizing, expiry)
+
     symbol = pick.get("symbol", "???")
     direction = pick.get("direction", pick.get("signal", "LONG")).upper()
     strategy = pick.get("strategy_name", pick.get("strategy", pick.get("algorithm", "unknown")))
@@ -237,6 +254,19 @@ def send_fresh_pick(
         {"name": "System", "value": f"{system}{trust_line}", "inline": True},
     ]
 
+    # Gate-enriched fields: sizing, R:R, expiry
+    if pick.get("size_frac"):
+        fields.append({"name": "Size", "value": f"{pick['size_frac'] * 100:.1f}% of portfolio", "inline": True})
+    if pick.get("rr"):
+        fields.append({"name": "R:R", "value": f"1:{pick['rr']:.2f}", "inline": True})
+    if pick.get("expires_at"):
+        try:
+            exp_dt = datetime.fromisoformat(pick["expires_at"])
+            exp_ts = int(exp_dt.timestamp())
+            fields.append({"name": "Expires", "value": f"<t:{exp_ts}:R>", "inline": True})
+        except Exception:
+            pass
+
     # Add forward performance stats (NEVER backtested)
     if stats:
         stats_block = _format_stats_block(stats)
@@ -271,12 +301,18 @@ def send_fresh_pick(
         try:
             r = requests.post(WEBHOOK_SANDBOX, json={"embeds": [embed]}, timeout=10)
             print(f"  [FreshPicks→Sandbox] Sent ({r.status_code}): {system} → {symbol}")
-            return r.status_code in (200, 204)
+            success = r.status_code in (200, 204)
+            if success and _HAS_GATE and _gate is not None:
+                _gate.mark_sent(pick)
+            return success
         except Exception as e:
             print(f"  [FreshPicks→Sandbox] Failed: {e}")
             return False
 
-    return _post({"embeds": [embed]})
+    success = _post({"embeds": [embed]})
+    if success and _HAS_GATE and _gate is not None:
+        _gate.mark_sent(pick)
+    return success
 
 
 def send_fresh_picks_batch(

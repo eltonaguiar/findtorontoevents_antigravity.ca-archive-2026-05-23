@@ -126,6 +126,7 @@ jobs:
           git config user.name "Claude Code Bot"
           git config user.email "claude-code@findtorontoevents.ca"
           git add claude_gainer_ml/tracker/ updates/data/ || true
+          git add data/freshpicks_gate_state.json 2>/dev/null || true
 
           TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M UTC')
           PICKS=$(python3 -c "import json; d=json.load(open('claude_gainer_ml/tracker/claude_live_picks.json')); print(len(d.get('picks',d) if isinstance(d,dict) else d))" 2>/dev/null || echo "0")

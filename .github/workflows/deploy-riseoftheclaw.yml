@@ -222,6 +222,7 @@ jobs:
 
           # Stage both source and deployed-dashboard data in one shot
           git add KIMI_RISEOFTHECLAW/data/ riseoftheclaw/data/ 2>/dev/null || true
+          git add data/freshpicks_gate_state.json 2>/dev/null || true
 
           if git diff --cached --quiet; then
             echo "No scanner data changes to commit"
