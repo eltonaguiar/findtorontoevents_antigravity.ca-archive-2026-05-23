@@ -16,6 +16,50 @@ sys.path.insert(0, '.')
 
 from signal_aggregator.picks_router import PicksRouter
 
+# Import portfolio circuit breaker for pre-send gate
+try:
+    from risk_management.portfolio_circuit_breaker import PortfolioCircuitBreaker
+    _CB_AVAILABLE = True
+except ImportError:
+    _CB_AVAILABLE = False
+
+
+def _check_circuit_breaker_pre_send():
+    """
+    Check circuit breaker before sending any picks.
+
+    Returns (level, reasons) where level is one of GREEN/YELLOW/RED/HALT.
+    Falls back to ("GREEN", []) when the breaker is unavailable so sending
+    proceeds normally.
+    """
+    if not _CB_AVAILABLE:
+        return "GREEN", []
+    try:
+        from pathlib import Path
+        tracker_path = Path("signal_aggregator/data/master_picks_tracker.json")
+        equity_curve = []
+        if tracker_path.exists():
+            with open(tracker_path) as f:
+                data = json.load(f)
+            closed = [
+                p for p in data.get("active_picks", []) + data.get("closed_picks", [])
+                if p.get("status") == "closed" and p.get("pnl_percent") is not None
+            ]
+            closed.sort(key=lambda p: p.get("exit_time") or "")
+            equity = 100.0
+            equity_curve = [equity]
+            for pick in closed:
+                pnl_pct = float(pick["pnl_percent"]) / 100.0
+                equity = equity * (1.0 + pnl_pct)
+                equity_curve.append(round(equity, 4))
+
+        breaker = PortfolioCircuitBreaker(portfolio_value=100.0)
+        status = breaker.check(equity_curve)
+        return status.level, status.reasons
+    except Exception as e:
+        print(f"[circuit-breaker] Check failed ({e}), proceeding with GREEN default")
+        return "GREEN", []
+
 
 def load_consensus_signals():
     """Load signals from consensus output."""
@@ -162,6 +206,19 @@ def _apply_safety_filters(signals: list[dict]) -> list[dict]:
 
 def send_top_picks():
     """Send top picks to Discord."""
+    # --- Circuit breaker pre-send gate ---
+    cb_level, cb_reasons = _check_circuit_breaker_pre_send()
+    if cb_level in ("RED", "HALT"):
+        reason_str = ", ".join(cb_reasons) if cb_reasons else "drawdown/volatility threshold exceeded"
+        print(
+            f"\n[CIRCUIT BREAKER {cb_level}] Sending BLOCKED. Reasons: {reason_str}\n"
+            f"No picks will be sent to Discord until the portfolio recovers."
+        )
+        return
+    if cb_level == "YELLOW":
+        reason_str = ", ".join(cb_reasons) if cb_reasons else "elevated drawdown/volatility"
+        print(f"[CIRCUIT BREAKER YELLOW] Caution: {reason_str}. Max picks reduced by 50%.")
+
     router = PicksRouter()
 
     signals = load_consensus_signals()
@@ -189,8 +246,13 @@ def send_top_picks():
         )
 
     print(f"\n=== SENDING TO DISCORD ===")
-    max_master = 5
-    max_fresh = 10
+    # YELLOW circuit breaker: cut max picks per channel by 50%
+    if cb_level == "YELLOW":
+        max_master = 2
+        max_fresh = 5
+    else:
+        max_master = 5
+        max_fresh = 10
     sent = {"master_picks": 0, "freshpicks": 0, "sandbox": 0, "failed": 0}
 
     for sig in signals:

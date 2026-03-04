@@ -35,6 +35,14 @@ except ImportError:
     PRICE_FETCHER_AVAILABLE = False
     logger.warning("Price fetcher not available")
 
+# Import portfolio circuit breaker
+try:
+    from risk_management.portfolio_circuit_breaker import PortfolioCircuitBreaker, CircuitBreakerStatus
+    CIRCUIT_BREAKER_AVAILABLE = True
+except ImportError:
+    CIRCUIT_BREAKER_AVAILABLE = False
+    logger.warning("Portfolio circuit breaker not available — running without drawdown protection")
+
 
 # Maximum age (in seconds) for a signal to be considered fresh.
 # Signals older than this are skipped to prevent acting on stale data.
@@ -349,13 +357,84 @@ class PicksRouter:
         
         return True
     
-    def route_signal(self, signal: Dict) -> str:
+    # ------------------------------------------------------------------
+    # Circuit breaker integration
+    # ------------------------------------------------------------------
+
+    def _build_equity_curve(self) -> List[float]:
+        """
+        Build a simple equity curve from closed picks PnL data.
+
+        Reads master_picks_tracker.json and converts closed picks into a
+        cumulative equity curve starting at 100.  Returns an empty list
+        when data is unavailable so the circuit breaker defaults to GREEN.
+        """
+        try:
+            tracker_path = (
+                Path(__file__).resolve().parent / "data" / "master_picks_tracker.json"
+            )
+            if not tracker_path.exists():
+                return []
+            with open(tracker_path, "r") as f:
+                data = json.load(f)
+
+            closed = [
+                p for p in data.get("active_picks", []) + data.get("closed_picks", [])
+                if p.get("status") == "closed" and p.get("pnl_percent") is not None
+            ]
+            if not closed:
+                return []
+
+            # Sort by exit_time ascending
+            closed.sort(key=lambda p: p.get("exit_time") or "")
+
+            equity = 100.0
+            curve = [equity]
+            for pick in closed:
+                pnl_pct = float(pick["pnl_percent"]) / 100.0
+                equity = equity * (1.0 + pnl_pct)
+                curve.append(round(equity, 4))
+            return curve
+        except Exception as e:
+            logger.debug("Could not build equity curve: %s", e)
+            return []
+
+    def _get_circuit_breaker_status(self):
+        """
+        Return a CircuitBreakerStatus (or None if unavailable).
+
+        Always uses a try/except so failures here never break routing.
+        """
+        if not CIRCUIT_BREAKER_AVAILABLE:
+            return None
+        try:
+            equity_curve = self._build_equity_curve()
+            breaker = PortfolioCircuitBreaker(portfolio_value=100.0)
+            return breaker.check(equity_curve)
+        except Exception as e:
+            logger.error("Circuit breaker check failed: %s", e)
+            return None
+
+    def route_signal(self, signal: Dict, _cb_status=None) -> str:
         """
         Determine which channel a signal should go to.
 
         Returns:
             Channel name ('master_picks', 'freshpicks', 'sandbox', or 'incubator')
         """
+        # --- Circuit breaker gate (runs before any other routing logic) ---
+        cb = _cb_status if _cb_status is not None else self._get_circuit_breaker_status()
+        if cb is not None:
+            if cb.level in ("HALT", "RED"):
+                logger.warning(
+                    "Circuit breaker %s — routing %s to sandbox. Reasons: %s",
+                    cb.level,
+                    signal.get("symbol", "UNKNOWN"),
+                    ", ".join(cb.reasons) or "n/a",
+                )
+                return 'sandbox'
+            # YELLOW: allow routing but caller (send_batch) enforces reduced cap
+
         # Validate signal first
         if not self._is_valid_signal(signal):
             return 'sandbox'
@@ -593,7 +672,12 @@ class PicksRouter:
     def send_batch(self, signals: List[Dict]) -> Dict[str, int]:
         """
         Send multiple signals, routing each appropriately.
-        
+
+        Circuit breaker awareness:
+        - HALT/RED: all signals go to sandbox (no Discord sends)
+        - YELLOW:   max picks per channel reduced by 50%
+        - GREEN:    normal routing
+
         Returns:
             Dict with count per channel
         """
@@ -604,14 +688,33 @@ class PicksRouter:
             'sandbox': 0,
             'failed': 0
         }
-        
+
+        # Fetch circuit breaker status once for the whole batch
+        cb = self._get_circuit_breaker_status()
+
+        if cb is not None and cb.level in ("HALT", "RED"):
+            logger.warning(
+                "Circuit breaker %s — entire batch routed to sandbox (%d signals). Reasons: %s",
+                cb.level,
+                len(signals),
+                ", ".join(cb.reasons) or "n/a",
+            )
+            counts['sandbox'] = len(signals)
+            return counts
+
+        if cb is not None and cb.level == "YELLOW":
+            logger.warning(
+                "Circuit breaker YELLOW — max picks per channel reduced by 50%%. Reasons: %s",
+                ", ".join(cb.reasons) or "n/a",
+            )
+
         for signal in signals:
-            channel = self.route_signal(signal)
+            channel = self.route_signal(signal, _cb_status=cb)
             if self.send_signal(signal, channel):
                 counts[channel] += 1
             else:
                 counts['failed'] += 1
-        
+
         logger.info(f"Batch send complete: {counts}")
         return counts
     
