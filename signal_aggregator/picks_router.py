@@ -40,6 +40,67 @@ except ImportError:
 from risk_management.portfolio_circuit_breaker import PortfolioCircuitBreaker, CircuitBreakerStatus
 CIRCUIT_BREAKER_AVAILABLE = True  # Always True now — import failure = module failure
 
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _load_strategy_stats(strategy_name: str) -> Optional[dict]:
+    """Load per-strategy historical performance from existing tracking files."""
+    if not strategy_name:
+        return None
+
+    # Try alpha_engine strategy_performance.json first
+    alpha_perf = REPO_ROOT / "alpha_engine" / "data" / "strategy_performance.json"
+    if alpha_perf.exists():
+        try:
+            data = json.loads(alpha_perf.read_text())
+            if strategy_name in data:
+                s = data[strategy_name]
+                closed = s.get("closed_picks", s.get("total_trades", 0))
+                if closed >= 3:
+                    return {
+                        "win_rate": s.get("win_rate"),
+                        "closed": closed,
+                        "profit_factor": s.get("profit_factor"),
+                        "sharpe": s.get("sharpe"),
+                        "pnl": s.get("total_pnl_dollar", s.get("total_pnl_pct")),
+                    }
+        except Exception:
+            pass
+
+    # Try component_perf_daily.json
+    comp = REPO_ROOT / "data" / "component_perf_daily.json"
+    if comp.exists():
+        try:
+            data = json.loads(comp.read_text())
+            components = data.get("components", data)
+            if isinstance(components, list):
+                for c in components:
+                    if c.get("component", c.get("strategy", "")) == strategy_name:
+                        closed = c.get("total_trades", 0)
+                        if closed >= 3:
+                            return {
+                                "win_rate": c.get("win_rate"),
+                                "closed": closed,
+                                "profit_factor": c.get("profit_factor"),
+                                "sharpe": c.get("sharpe_annualized", c.get("sharpe")),
+                                "pnl": c.get("total_pnl_usdt"),
+                            }
+            elif isinstance(components, dict) and strategy_name in components:
+                c = components[strategy_name]
+                closed = c.get("total_trades", 0)
+                if closed >= 3:
+                    return {
+                        "win_rate": c.get("win_rate"),
+                        "closed": closed,
+                        "profit_factor": c.get("profit_factor"),
+                        "sharpe": c.get("sharpe_annualized"),
+                        "pnl": c.get("total_pnl_usdt"),
+                    }
+        except Exception:
+            pass
+
+    return None
+
 
 # Maximum age (in seconds) for a signal to be considered fresh.
 # Signals older than this are skipped to prevent acting on stale data.
@@ -716,6 +777,20 @@ class PicksRouter:
                 'inline': True
             }
         ]
+
+        # Strategy performance track record
+        strategy_name = signal.get('strategy') or signal.get('substrategy') or signal.get('strategy_dna') or ''
+        if strategy_name:
+            stats = _load_strategy_stats(strategy_name)
+            if stats:
+                wr = stats.get('win_rate')
+                wr_str = f"{wr:.0%}" if wr is not None else "--"
+                closed = stats.get('closed', 0)
+                fields.append({
+                    'name': f'Track Record ({closed} trades)',
+                    'value': f"WR: **{wr_str}** | Sharpe: {stats.get('sharpe', '--')}",
+                    'inline': True
+                })
 
         # Add consensus info (agreeing systems)
         consensus_count = signal.get('consensus_count', 1)

@@ -117,6 +117,15 @@ jobs:
           git diff --cached --quiet || git commit -m "GSD Edge Engine: auto-update picks $(date -u +%Y-%m-%d\ %H:%M\ UTC)"
           git push || echo "Push failed, will retry next cycle"
 
+      - name: Notify ML channel on failure
+        if: failure()
+        env:
+          DISCORD_ML_CHANNEL: ${{ secrets.DISCORD_ML_CHANNEL }}
+        run: |
+          curl -s -H "Content-Type: application/json" \
+            -d "{\"embeds\": [{\"title\": \"\\u274c ML Job FAILED: ${{ github.workflow }}\", \"description\": \"Job: ${{ github.job }}\\nRun: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\\nBranch: ${{ github.ref_name }}\", \"color\": 15158332, \"timestamp\": \"$(date -u +%%Y-%%m-%%dT%%H:%%M:%%SZ)\"}]}" \
+            "$DISCORD_ML_CHANNEL" || true
+
   # Dashboard deployment handled by deploy-pages.yml (triggered on push to main)
   # The scan job's git push will trigger deploy-pages.yml which copies
   # crypto_ml_edge/dashboard/ + data/ to site/edge/

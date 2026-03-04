@@ -67,6 +67,70 @@ EST = timezone(timedelta(hours=-5))
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
+
+# ---------------------------------------------------------------------------
+# Strategy performance loader
+# ---------------------------------------------------------------------------
+
+def _load_strategy_stats(strategy_name: str) -> Optional[dict]:
+    """Load per-strategy historical performance from existing tracking files."""
+    if not strategy_name:
+        return None
+
+    # Try alpha_engine strategy_performance.json first
+    alpha_perf = REPO_ROOT / "alpha_engine" / "data" / "strategy_performance.json"
+    if alpha_perf.exists():
+        try:
+            data = json.loads(alpha_perf.read_text())
+            if strategy_name in data:
+                s = data[strategy_name]
+                closed = s.get("closed_picks", s.get("total_trades", 0))
+                if closed >= 3:
+                    return {
+                        "win_rate": s.get("win_rate"),
+                        "closed": closed,
+                        "profit_factor": s.get("profit_factor"),
+                        "sharpe": s.get("sharpe"),
+                        "pnl": s.get("total_pnl_dollar", s.get("total_pnl_pct")),
+                    }
+        except Exception:
+            pass
+
+    # Try component_perf_daily.json
+    comp = REPO_ROOT / "data" / "component_perf_daily.json"
+    if comp.exists():
+        try:
+            data = json.loads(comp.read_text())
+            components = data.get("components", data)
+            if isinstance(components, list):
+                for c in components:
+                    if c.get("component", c.get("strategy", "")) == strategy_name:
+                        closed = c.get("total_trades", 0)
+                        if closed >= 3:
+                            return {
+                                "win_rate": c.get("win_rate"),
+                                "closed": closed,
+                                "profit_factor": c.get("profit_factor"),
+                                "sharpe": c.get("sharpe_annualized", c.get("sharpe")),
+                                "pnl": c.get("total_pnl_usdt"),
+                            }
+            elif isinstance(components, dict) and strategy_name in components:
+                c = components[strategy_name]
+                closed = c.get("total_trades", 0)
+                if closed >= 3:
+                    return {
+                        "win_rate": c.get("win_rate"),
+                        "closed": closed,
+                        "profit_factor": c.get("profit_factor"),
+                        "sharpe": c.get("sharpe_annualized"),
+                        "pnl": c.get("total_pnl_usdt"),
+                    }
+        except Exception:
+            pass
+
+    return None
+
+
 # Pick classification for routing
 try:
     from cross_aggregation.pick_classifier import classify_pick, get_system_trust_badge, get_system_stats_line, get_all_system_stats
@@ -736,6 +800,41 @@ def send_consensus_alert(
                 "inline": False,
             },
         ]
+
+        # Strategy attribution (from source_strategies dict)
+        source_strats = pick.get("source_strategies", {})
+        if source_strats:
+            strat_lines = []
+            for src in unique_sources[:5]:
+                strat_name = source_strats.get(src, "")
+                if strat_name:
+                    strat_lines.append(f"`{src}` \u2192 {strat_name}")
+                else:
+                    strat_lines.append(f"`{src}`")
+            fields.append({
+                "name": "\U0001f9ec Strategy",
+                "value": "\n".join(strat_lines),
+                "inline": False,
+            })
+
+        # Lead strategy track record
+        lead_strategy = pick.get("strategy", "")
+        if lead_strategy:
+            stats = _load_strategy_stats(lead_strategy)
+            if stats:
+                wr = stats.get("win_rate")
+                wr_str = f"{wr:.0%}" if wr is not None else "--"
+                pf = stats.get("profit_factor")
+                pf_str = f"{pf:.2f}" if pf else "--"
+                sh = stats.get("sharpe")
+                sh_str = f"{sh:.1f}" if sh else "--"
+                pnl = stats.get("pnl")
+                pnl_str = f"${pnl:,.0f}" if pnl is not None else "--"
+                fields.append({
+                    "name": f"\U0001f4ca {lead_strategy} ({stats['closed']} trades)",
+                    "value": f"WR: **{wr_str}** | PF: {pf_str} | Sharpe: {sh_str} | PnL: {pnl_str}",
+                    "inline": False,
+                })
 
         # Add system trust badges (shows if each source is a WINNER/LOSER/UNDETERMINED)
         if _HAS_CLASSIFIER:
