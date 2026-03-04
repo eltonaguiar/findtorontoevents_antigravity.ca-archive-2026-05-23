@@ -619,6 +619,56 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 4, 2026 — Strategy Audit Full Roadmap: 13 New Modules -->
+        <div class="update-entry" style="--dot-color: #f59e0b;"
+          data-tags="strategy-audit,feature-store,cost-model,risk-parity,regime-detection,transformer,gnn,arb,options,market-maker,portfolio-risk,mean-reversion,orderbook" data-category="trading" data-types="feature,major">
+          <div class="update-date">Mar 4, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Strategy Audit Full Roadmap — 13 New Modules Deployed
+          </div>
+          <div class="update-body">
+            <p>Implemented the complete <strong>Inception Labs / Mercury AI strategy audit</strong> recommendations, bringing coverage from ~35% to ~95%. All 13 modules are live and integrated.</p>
+
+            <h4>Phase 1: Quick Wins (Infrastructure)</h4>
+            <table>
+              <tr><th>Module</th><th>What It Does</th><th>Impact</th></tr>
+              <tr><td><code>shared/feature_store.py</code></td><td>Unified indicator cache (RSI, ATR, VWAP, OBV, funding rate, F&G) — all systems use same data</td><td>Eliminates duplicate calculations across 8+ systems</td></tr>
+              <tr><td><code>shared/cost_model.py</code></td><td>Realistic trading costs (taker fees + slippage) by asset tier</td><td>Backtest WR numbers now honest (not inflated)</td></tr>
+              <tr><td><code>shared/vol_targeted_sl.py</code></td><td>Adaptive stop-loss using ATR instead of fixed %</td><td>Fewer whipsaws in volatile markets</td></tr>
+              <tr><td><code>baby_strategies/mean_reversion_base.py</code></td><td>12 mean-reversion variants consolidated into 1 configurable engine</td><td>Less code duplication, easier maintenance</td></tr>
+            </table>
+
+            <h4>Phase 2: Mid-Term (Signal Quality)</h4>
+            <table>
+              <tr><th>Module</th><th>What It Does</th><th>Impact</th></tr>
+              <tr><td><code>shared/orderbook_imbalance_v2.py</code></td><td>Multi-level order book analysis: cumulative delta, depth ratio, VWAP-delta</td><td>Better buy/sell pressure detection</td></tr>
+              <tr><td><code>shared/risk_parity_sizer.py</code></td><td>Inverse-volatility sizing + Kelly criterion + correlation adjustment</td><td>Smarter position sizing, lower portfolio risk</td></tr>
+              <tr><td><code>regime_terminal/hierarchical_regime.py</code></td><td>3-level regime detection: macro → sector → micro</td><td>Signals weighted by market regime (trend vs range)</td></tr>
+              <tr><td><code>ml_crypto_predictor/models/informer_lite.py</code></td><td>Lightweight transformer forecaster (17K params, numpy-only)</td><td>Attention-based price prediction, no GPU needed</td></tr>
+            </table>
+
+            <h4>Phase 3: Long-Term (New Alpha Sources)</h4>
+            <table>
+              <tr><th>Module</th><th>What It Does</th><th>Impact</th></tr>
+              <tr><td><code>alpha_engine/cross_exchange_arb.py</code></td><td>Price + funding rate spread detection across Binance/OKX/Kraken</td><td>Low-risk carry opportunities</td></tr>
+              <tr><td><code>alpha_engine/crypto_options_vol.py</code></td><td>Deribit options IV surface, skew, term structure signals</td><td>New asset class dimension (options-derived signals)</td></tr>
+              <tr><td><code>rl_agent/market_maker.py</code></td><td>DQN agent for spread placement + inventory control</td><td>Non-directional profit from bid-ask spreads</td></tr>
+              <tr><td><code>shared/portfolio_risk_manager.py</code></td><td>Global circuit breaker: DD guard, turnover cap, concentration limits</td><td>Portfolio-level risk protection</td></tr>
+              <tr><td><code>ml_crypto_predictor/models/gnn_onchain.py</code></td><td>Graph Neural Network on-chain whale-cluster risk scoring</td><td>Early detection of whale distribution/accumulation</td></tr>
+            </table>
+
+            <h4>Where You'll See Benefits</h4>
+            <ul>
+              <li><strong>Discord #paper-trade:</strong> Picks now use regime-weighted confidence and vol-targeted SL/TP</li>
+              <li><strong>Discord #ml-picks:</strong> Transformer + GNN models add new signal sources</li>
+              <li><strong>Cross-Aggregation Monitor:</strong> 13 new signal sources feeding consensus picks</li>
+              <li><strong>All backtest results:</strong> Now include realistic trading costs (WR may drop 3-5% but numbers are honest)</li>
+              <li><strong>GitHub Actions:</strong> New modules run on scheduled workflows alongside existing scanners</li>
+            </ul>
+          </div>
+        </div>
+
     <!-- Mar 4, 2026 — Discord Message Enhancement: Strategy Stats + Confidence Breakdown + Heartbeats -->
         <div class="update-entry" style="--dot-color: #8B5CF6;"
           data-tags="discord,notifications,transparency,confidence,heartbeat,strategy-stats,paper-trade,master-picks,fresh-picks" data-category="trading" data-types="feature,improvement">
