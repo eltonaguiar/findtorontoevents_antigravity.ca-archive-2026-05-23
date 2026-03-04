@@ -120,9 +120,23 @@ def build_ml_status() -> dict:
         sym = top.get("symbol", "?")
         prob = top.get("pump_probability", 0)
         conf = top.get("confidence", "?")
+        # Derive direction from TP vs entry price, or signals list
+        tp = top.get("tp_price", 0)
+        entry = top.get("entry_price", 0)
+        signals = top.get("signals", [])
+        if any("BEARISH" in s for s in signals):
+            direction = "BEARISH \U0001f534"
+        elif any("BULLISH" in s for s in signals):
+            direction = "BULLISH \U0001f7e2"
+        elif tp and entry and tp > entry:
+            direction = "BULLISH \U0001f7e2"
+        elif tp and entry and tp < entry:
+            direction = "BEARISH \U0001f534"
+        else:
+            direction = "NEUTRAL \U0001f7e1"
         fields.append({
             "name": "\U0001f3af Top Signal",
-            "value": f"**{sym}** — {conf} ({prob:.1%} probability)",
+            "value": f"**{sym}** — {direction} {conf} ({prob:.1%} probability)",
             "inline": False,
         })
     else:
