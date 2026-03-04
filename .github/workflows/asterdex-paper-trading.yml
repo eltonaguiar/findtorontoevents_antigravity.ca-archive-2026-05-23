@@ -14,6 +14,9 @@ on:
         required: false
         default: '1000'
 
+permissions:
+  contents: write
+
 env:
   PYTHON_VERSION: '3.11'
 
@@ -131,9 +134,11 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "AsterDEX paper trade: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            git stash push --include-untracked -m "ci-autostash" >/dev/null 2>&1 || true
-            git pull --rebase origin main
-            git push
+            for i in 1 2 3; do
+              git pull --rebase origin main && git push && break
+              echo "Push attempt $i failed, retrying in 5s..."
+              sleep 5
+            done
           fi
 
       - name: Deploy dashboard to FTP
