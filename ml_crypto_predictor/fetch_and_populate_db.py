@@ -11,9 +11,25 @@ pairs = [
 ]
 
 MIN_BARS = 3000  # Engine needs 2500+, fetch extra for safety
+BATCH_SIZE = 1000
 db_path = 'crypto_data.db'
-kraken = ccxt.kraken()
 timeframe = '1h'
+
+# Use Bybit for historical data (Kraken ignores `since` for old dates, Binance is geo-blocked)
+# Fallback chain: Bybit -> KuCoin -> Kraken
+def get_exchange():
+    for name in ['bybit', 'kucoin', 'kraken']:
+        try:
+            ex = getattr(ccxt, name)()
+            test = ex.fetch_ohlcv('BTC/USDT', '1h', limit=5)
+            if test and len(test) > 0:
+                print(f'Using exchange: {name}')
+                return ex, name
+        except Exception as e:
+            print(f'  {name} failed: {e}')
+    raise RuntimeError('No working exchange found')
+
+exchange, exchange_name = get_exchange()
 
 conn = sqlite3.connect(db_path)
 cursor = conn.cursor()
@@ -30,22 +46,23 @@ for pair in pairs:
     row = cursor.fetchone()
     last_ts, bar_count = row[0], row[1]
 
-    if bar_count >= MIN_BARS:
+    if bar_count >= MIN_BARS and last_ts:
         # Just fetch new bars since last timestamp
-        since = kraken.parse8601(last_ts) + 3600000
+        since = exchange.parse8601(last_ts.replace(' ', 'T') + '+00:00') + 3600000
     else:
-        # Need to backfill — start from far enough back (3000+ hourly bars needed)
-        since = kraken.parse8601('2024-06-01T00:00:00Z')
+        # Need to backfill — 3000 hourly bars ~ 125 days
+        since = exchange.parse8601('2024-06-01T00:00:00Z')
 
-    kraken_symbol = pair.replace('/USDT', '/USD')
+    # Kraken uses /USD not /USDT
+    symbol = pair.replace('/USDT', '/USD') if exchange_name == 'kraken' else pair
     total_fetched = 0
 
-    # Paginate to get enough bars (Kraken returns max 720 per call)
-    for _ in range(10):  # max 10 pages = ~7200 bars
+    # Paginate to get enough bars
+    for page in range(20):  # max 20 pages × 1000 = 20000 bars
         try:
-            klines = kraken.fetch_ohlcv(kraken_symbol, timeframe, since, limit=720)
+            klines = exchange.fetch_ohlcv(symbol, timeframe, since, limit=BATCH_SIZE)
         except Exception as e:
-            print(f'  Error fetching {pair}: {e}')
+            print(f'  Error fetching {pair} (page {page}): {e}')
             break
 
         if not klines:
@@ -65,10 +82,10 @@ for pair in pairs:
         total_fetched += len(klines)
         since = klines[-1][0] + 3600000  # next page starts after last bar
 
-        if len(klines) < 720:
+        if len(klines) < BATCH_SIZE:
             break  # no more data available
 
-        time.sleep(1)  # rate limit courtesy
+        time.sleep(0.5)  # rate limit courtesy
 
     cursor.execute("SELECT COUNT(*) FROM klines WHERE pair = ?", (pair,))
     final_count = cursor.fetchone()[0]
