@@ -406,7 +406,24 @@ def run_feedback_loop(history: List[Dict], config: Dict) -> Dict:
     avg_pnl = sum(p.get("pnl_pct", 0) for p in recent) / len(recent)
     
     adjustments = []
-    
+
+    # Anti-deadlock: if threshold is elevated and no new picks for 48h+, decay it
+    last_adj = config.get("last_adjustment")
+    if last_adj and config["min_pick_score"] > 50:
+        try:
+            last_adj_dt = datetime.fromisoformat(last_adj)
+            hours_since = (datetime.now(timezone.utc) - last_adj_dt).total_seconds() / 3600
+            if hours_since > 48:
+                old_thresh = config["min_pick_score"]
+                config["min_pick_score"] = max(50, old_thresh - 5)
+                if config["min_pick_score"] != old_thresh:
+                    adjustments.append(
+                        f"Staleness decay {old_thresh}→{config['min_pick_score']} "
+                        f"(no adjustment in {hours_since:.0f}h, resetting toward baseline)"
+                    )
+        except (ValueError, TypeError):
+            pass
+
     # Auto-adjust pick threshold based on win rate
     if win_rate < config["win_rate_threshold_for_decrease"]:
         # Losing too much — raise threshold (be more selective)
