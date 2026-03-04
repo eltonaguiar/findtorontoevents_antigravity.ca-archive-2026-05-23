@@ -618,6 +618,25 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 4, 2026 — Discord Heartbeat for Quiet Channels -->
+        <div class="update-entry" style="--dot-color: #3b82f6;"
+          data-tags="discord,heartbeat,ml-picks,conviction-picks,monitoring,status" data-category="trading" data-types="improvement">
+          <div class="update-date">Mar 4, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-improvement">Improvement</span>
+            Discord Channel Heartbeat — #ml-picks &amp; #conviction-picks
+          </div>
+          <div class="update-body">
+            <p>Added a 4-hourly heartbeat to two quiet Discord channels so they always show signs of life:</p>
+            <ul>
+              <li><strong>#ml-picks:</strong> Shows ML system health (healthy/stale/offline), active prediction count, trained model count, battleground consensus signals, and top signal if available</li>
+              <li><strong>#conviction-picks:</strong> Shows scanner status, pipeline stats (cross-system signals → conviction qualified → total sent), active picks, and the 9 quality gates that must all pass</li>
+            </ul>
+            <p>When no picks are active, the embeds explain <em>why</em> — strict filters prevent low-quality signals, which is by design.</p>
+            <p><strong>Schedule:</strong> Every 4 hours via GitHub Actions + manual trigger</p>
+          </div>
+        </div>
+
     <!-- Mar 4, 2026 — Bundle-Baby Quality Gate + Strategy Registry -->
         <div class="update-entry" style="--dot-color: #8b5cf6;"
           data-tags="quality-gate,strategy-registry,discord,bundle-baby,validation,cross-aggregation,testing" data-category="trading" data-types="feature,improvement">
