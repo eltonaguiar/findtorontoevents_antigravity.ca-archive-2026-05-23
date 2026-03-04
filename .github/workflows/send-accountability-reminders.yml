@@ -23,15 +23,16 @@ jobs:
       EVENT_NOTIFY_API_KEY: ${{ secrets.EVENT_NOTIFY_API_KEY }}
 
     steps:
-    - name: Deploy .env with API key to server
+    - name: Merge API keys into existing .env on server
       env:
         FTP_HOST: ${{ secrets.FTP_HOST }}
         FTP_USER: ${{ secrets.FTP_USER }}
         FTP_PASS: ${{ secrets.FTP_PASS }}
         DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
       run: |
-        # The PHP reads EVENT_NOTIFY_API_KEY from .env via _discord_read_env()
-        # 50webs doesn't support server env vars, so we deploy a .env file
+        # IMPORTANT: Read existing .env first, then merge our keys in.
+        # Previous bug: this step OVERWROTE the entire .env, wiping DB credentials
+        # and causing "Access denied (using password: NO)" on findtorontoevents.ca.
         python3 - <<'PYEOF'
         import ftplib, os, io
 
@@ -45,25 +46,60 @@ jobs:
             print("Missing credentials, skipping .env deploy")
             exit(0)
 
-        env_content = f"EVENT_NOTIFY_API_KEY={api_key}\n"
-        env_content += f"ACCOUNTABILITY_REMINDER_KEY={api_key}\n"
+        # Keys this workflow needs to set
+        new_keys = {
+            "EVENT_NOTIFY_API_KEY": api_key,
+            "ACCOUNTABILITY_REMINDER_KEY": api_key,
+        }
         if bot_token:
-            env_content += f"DISCORD_BOT_TOKEN={bot_token}\n"
+            new_keys["DISCORD_BOT_TOKEN"] = bot_token
 
         ftp = ftplib.FTP(host)
         ftp.login(user, pw)
 
-        # Deploy to /findtorontoevents.ca/fc/api/.env
         for path in ["findtorontoevents.ca/fc/api", "findtorontoevents.ca/favcreators/api"]:
             ftp.cwd("/")
             for part in path.split("/"):
                 try: ftp.cwd(part)
                 except: ftp.mkd(part); ftp.cwd(part)
-            ftp.storbinary("STOR .env", io.BytesIO(env_content.encode()))
-            print(f"Deployed .env to /{path}/")
+
+            # Read existing .env content
+            existing_lines = []
+            try:
+                buf = io.BytesIO()
+                ftp.retrbinary("RETR .env", buf.write)
+                existing_lines = buf.getvalue().decode("utf-8", errors="replace").splitlines()
+                print(f"  Read existing .env from /{path}/ ({len(existing_lines)} lines)")
+            except Exception as e:
+                print(f"  No existing .env in /{path}/ ({e}), creating new")
+
+            # Parse existing keys (preserve order, update/add ours)
+            existing_keys = {}
+            ordered_lines = []
+            for line in existing_lines:
+                stripped = line.strip()
+                if stripped == "" or stripped.startswith("#"):
+                    ordered_lines.append(line)
+                    continue
+                if "=" in stripped:
+                    k = stripped.split("=", 1)[0].strip()
+                    existing_keys[k] = len(ordered_lines)
+                ordered_lines.append(line)
+
+            # Update existing keys or append new ones
+            for k, v in new_keys.items():
+                new_line = f"{k}={v}"
+                if k in existing_keys:
+                    ordered_lines[existing_keys[k]] = new_line
+                else:
+                    ordered_lines.append(new_line)
+
+            merged = "\n".join(ordered_lines) + "\n"
+            ftp.storbinary("STOR .env", io.BytesIO(merged.encode()))
+            print(f"  Merged .env to /{path}/ ({len(ordered_lines)} lines)")
 
         ftp.quit()
-        print("Done")
+        print("Done — existing DB credentials preserved")
         PYEOF
 
     - name: Send Accountability Coach Reminders
