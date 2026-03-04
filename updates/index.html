@@ -618,6 +618,92 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 3, 2026 — Institutional Hardening: 7-Layer Safety Stack, Audit Trail, Strategy Registry, Signal Explainer -->
+        <div class="update-entry" style="--dot-color: #f59e0b;"
+          data-tags="institutional,hedge-fund,audit-trail,registry,explainability,circuit-breaker,safety,mercury-ai" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Mar 3, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Institutional Hardening — 7-Layer Safety Stack, Audit Trail, Strategy Registry, Signal Explainer
+          </div>
+          <div class="update-body">
+            <p>Comprehensive hedge-fund-grade hardening based on Mercury AI / Inception Labs audit. Restored 7-layer institutional overlay, added append-only audit trail, formal strategy registry, and SHAP-style signal explainability.</p>
+
+            <h4>7-Layer Institutional Overlay (<code>trading/institutional_overlay.py</code> — 990 lines)</h4>
+            <table>
+              <tr><th>Layer</th><th>Component</th><th>What It Does</th></tr>
+              <tr><td>1</td><td>Bayesian Edge Scoring</td><td>Beta-Binomial posterior replaces raw WR; P(true WR &gt; 50%) must exceed 90% for promotion</td></tr>
+              <tr><td>2</td><td>Regime-Weighted Routing</td><td>Probabilistic affinity maps per strategy&times;regime, smooth position scaling (never binary)</td></tr>
+              <tr><td>3</td><td>Meta-Model Consensus</td><td>9-feature weighted scoring (placeholder for XGBoost); requires meta_score &gt; 0.65 AND RR &ge; 1.5</td></tr>
+              <tr><td>4</td><td>Fractional Kelly Sizing</td><td>Edge/variance Kelly at 50% fraction, auto-shrink at 5% DD, full pause at 8% DD</td></tr>
+              <tr><td>5</td><td>Correlation-Aware Allocation</td><td>Risk-parity across 4 sleeves (carry, momentum, mean-reversion, regime-adaptive) with correlation penalty</td></tr>
+              <tr><td>6</td><td>Walk-Forward Validation</td><td>Sharpe &gt; 1.0 in &ge;70% of folds, max DD &lt; 6%, stability &ge; 0.60</td></tr>
+              <tr><td>7</td><td>Feature Drift (PSI)</td><td>Population Stability Index monitors distribution shifts; auto-reduces exposure 30% on drift</td></tr>
+            </table>
+
+            <h4>New Modules</h4>
+            <table>
+              <tr><td><code>trading/audit_trail.py</code> (556 lines)</td><td>Append-only JSON-lines trade decision logger with SHA256 data hashes — tamper-evident, provable decision records for every trade</td></tr>
+              <tr><td><code>trading/strategy_registry.py</code> (741 lines)</td><td>Formal model registry with versioned strategy records, backtest snapshots, promotion/demotion tracking, and sign-off workflow</td></tr>
+              <tr><td><code>trading/signal_explainer.py</code> (773 lines)</td><td>SHAP-style per-trade factor attribution — answers "why did the system take this trade?" with feature decomposition</td></tr>
+              <tr><td><code>risk_management/portfolio_circuit_breaker.py</code> (258 lines)</td><td>GREEN/YELLOW/RED/HALT circuit breaker system with per-sleeve risk monitoring</td></tr>
+            </table>
+
+            <h4>Safety Gates Hardened</h4>
+            <table>
+              <tr><td>RR Gate</td><td>Rejects signals with risk/reward &lt; 1.0; boosts confidence +10% for RR &ge; 2.0</td></tr>
+              <tr><td>Freshness SLA</td><td>15-minute max signal age enforced across picks_router, aggregator, and send_top_picks</td></tr>
+              <tr><td>Core/Incubator Routing</td><td>Core strategies &rarr; master picks, Incubator &rarr; incubator channel, Kill-list &rarr; sandbox</td></tr>
+              <tr><td>Direction Restrictions</td><td>6 Alpha strategies restricted to SELL-only due to negative LONG expectancy</td></tr>
+              <tr><td>Kill-List Filter</td><td>11 toxic strategies blocked in forward_validator before reaching active_picks.json</td></tr>
+            </table>
+
+            <h4>Operational Tools</h4>
+            <table>
+              <tr><td><code>scripts/post_trade_attribution.py</code></td><td>Daily WR/expectancy/Sharpe computation per component &rarr; <code>component_perf_daily.json</code></td></tr>
+              <tr><td><code>scripts/weekly_pm_report.py</code></td><td>Investor-grade weekly PM report with alerts, family breakdown, top performers</td></tr>
+              <tr><td><code>scripts/normalize_closed_picks.py</code></td><td>Standardizes PnL units, exit reasons, and status fields across all systems</td></tr>
+            </table>
+
+            <h4>Mercury AI Feedback Response</h4>
+            <p>Full response plan documented in <code>ANTIGRAVITY_PLAN_MERCURYFEEDBACK.MD</code> (343 lines). Key verified corrections to Mercury AI analysis: Baby Battleground has 117 trades (not 128), 65.8% WR (not 64.8%); "manual sender bypasses consensus" claim is FALSE; Alpha LONG expectancy is -1.01% (not -3.95%).</p>
+          </div>
+        </div>
+
+    <!-- Mar 3, 2026 — Planned: RL Position Sizing, XGBoost Meta-Model Training, Cointegration -->
+        <div class="update-entry" style="--dot-color: #8b5cf6;"
+          data-tags="planned,roadmap,rl,xgboost,meta-model,cointegration,deep-learning" data-category="trading" data-types="improvement">
+          <div class="update-date">Mar 3, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-improvement">Planned</span>
+            Roadmap — RL Sizing, XGBoost Meta-Model, Cointegration, Deep Learning
+          </div>
+          <div class="update-body">
+            <p>Items identified from Mercury AI / Inception Labs audit and ChatGPT/Grok cross-analysis as future phases. Infrastructure exists but not yet wired into production.</p>
+
+            <h4>High Priority (Next Sprint)</h4>
+            <table>
+              <tr><th>Item</th><th>Status</th><th>Notes</th></tr>
+              <tr><td>Train XGBoost meta-model</td><td>Ready when data accumulates</td><td>Layer 3 has weighted scoring placeholder; replace with learned classifier at &ge;200 closed ATM trades</td></tr>
+              <tr><td>Wire circuit breaker to live router</td><td>Code exists, needs integration</td><td>portfolio_circuit_breaker.py needs to feed into picks_router DD checks</td></tr>
+              <tr><td>Consolidate walk-forward validators</td><td>2 implementations exist</td><td>Root-level + alpha_engine/validation/ — pick one canonical version</td></tr>
+            </table>
+
+            <h4>Medium Priority (Future Phases)</h4>
+            <table>
+              <tr><th>Item</th><th>Complexity</th><th>Notes</th></tr>
+              <tr><td>RL Position Sizing</td><td>High</td><td>State &rarr; position size / execution style given risk budget. Kelly + circuit breaker covers 80% of value</td></tr>
+              <tr><td>Johansen Cointegration + Kalman Filter</td><td>Medium</td><td>Pairs trading infrastructure for BTC/ETH and cross-asset</td></tr>
+              <tr><td>LSTM/Transformer Deep Nets</td><td>High</td><td>Incubator strategies exist but not in production pipeline</td></tr>
+              <tr><td>Monte Carlo Stress Testing</td><td>Medium</td><td>Block bootstrap + synthetic shocks on core book for tail risk estimation</td></tr>
+              <tr><td>SHAP Integration with XGBoost</td><td>Medium</td><td>signal_explainer.py ready; needs trained XGBoost model to provide TreeExplainer</td></tr>
+            </table>
+
+            <h4>Coverage Assessment</h4>
+            <p>After this sprint: ~90% of ChatGPT hedge-fund blueprint covered, ~95% of Grok's suggestions implemented (all were redundant with existing work). Remaining 10% is RL, deep learning, and formal independent audit — appropriate for later phases.</p>
+          </div>
+        </div>
+
     <!-- Mar 3, 2026 — Hedge Fund Grade Upgrade: Bayesian Optimizer, Evidence Strategies, Critical Pipeline Fixes -->
         <div class="update-entry" style="--dot-color: #22c55e;"
           data-tags="bayesian,ml,dna,strategies,data-feeds,aggregator,bugfix,research" data-category="trading" data-types="feature,bugfix,improvement">
