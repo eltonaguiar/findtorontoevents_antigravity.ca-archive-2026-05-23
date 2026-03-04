@@ -623,6 +623,40 @@ def _update_dedup_cache(sent_signals: list[dict]):
     _save_dedup_cache(cache)
 
 
+def _send_no_picks_status(router, sent):
+    """Send a status message to #master-picks when no picks qualify."""
+    import os
+    import requests as _req
+    webhook = os.getenv("DISCORD_MASTER_PICKS", "")
+    if not webhook:
+        return
+    now_str = datetime.now(tz=timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    fresh_count = sent.get("freshpicks", 0)
+    sandbox_count = sent.get("sandbox", 0)
+    routed_note = ""
+    if fresh_count > 0:
+        routed_note = f"\n{fresh_count} signal(s) were routed to #fresh-picks instead (single-system or lower confidence)."
+    if sandbox_count > 0:
+        routed_note += f"\n{sandbox_count} signal(s) sent to sandbox (experimental)."
+    embed = {
+        "title": "Signal Scan Complete — No Master Picks This Hour",
+        "description": (
+            "Master-picks requires **>= 2 independent systems agreeing** on the same symbol + direction, "
+            "**AND** high enough confidence (>= 80%). This is the quality bar working correctly — "
+            "it's better to send nothing than to send low-conviction trades."
+            f"{routed_note}"
+        ),
+        "color": 0x6B7280,  # gray
+        "footer": {"text": f"Signal Engine | {now_str}"},
+        "timestamp": datetime.now(tz=timezone.utc).isoformat(),
+    }
+    try:
+        r = _req.post(webhook, json={"embeds": [embed]}, timeout=10)
+        print(f"  [master-picks] Sent 'no picks' status ({r.status_code})")
+    except Exception as e:
+        print(f"  [master-picks] Failed to send status: {e}")
+
+
 def send_top_picks():
     """Send top picks to Discord."""
     # --- Circuit breaker pre-send gate ---
@@ -709,6 +743,10 @@ def send_top_picks():
     print(f"  freshpicks sent:   {sent['freshpicks']}")
     print(f"  sandbox skipped:   {sent['sandbox']}")
     print(f"  failed sends:      {sent['failed']}")
+
+    # Send "no picks" status to #master-picks so users know the system is alive
+    if sent["master_picks"] == 0:
+        _send_no_picks_status(router, sent)
 
     print("\nDone!")
 

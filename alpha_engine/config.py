@@ -97,7 +97,9 @@ CRYPTO_SYMBOLS: dict[str, dict] = {
                  "binance": "RENDERUSDT"},
     "ETC-USD":  {"name": "Ethereum Classic", "tier": "major", "cat": "crypto",
                  "binance": "ETCUSDT"},
-    
+    "LTC-USD":  {"name": "Litecoin",  "tier": "major", "cat": "crypto",
+                 "binance": "LTCUSDT"},
+
     # Alts / L1
     "SUI-USD":      {"name": "Sui",      "tier": "alt", "cat": "crypto",
                      "binance": "SUIUSDT"},

@@ -127,6 +127,7 @@ MAX_PER_SYMBOL: int = 1            # Max 1 consensus pick per symbol (dedup)
 PLAYBOOK_PREFERRED_SYMBOLS = {
     "TIAUSDT", "GRTUSDT", "XLMUSDT", "ADAUSDT", "ALGOUSDT",
     "APTUSDT", "DOTUSDT", "BTCUSDT", "ETHUSDT", "SOLUSDT", "AVAXUSDT",
+    "LTCUSDT",
 }
 PLAYBOOK_SYMBOL_BOOST: float = 0.03   # Small confidence bump for preferred symbols
 PLAYBOOK_RSI_PATTERNS = {"rsi", "connors", "mean_reversion"}
