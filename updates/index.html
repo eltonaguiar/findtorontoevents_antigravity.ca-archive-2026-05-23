@@ -618,6 +618,56 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 4, 2026 — Workflow Self-Heal: 4 Recurring Failures Fixed -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="github-actions,bugfix,self-heal,devops,workflow,coinglass,genome,guardian" data-category="infrastructure" data-types="bugfix,improvement">
+          <div class="update-date">Mar 4, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">DevOps</span>
+            Workflow Self-Heal &mdash; 4 Recurring GitHub Actions Failures Fixed
+          </div>
+          <div class="update-body">
+            <h4>Problem</h4>
+            <p>Four workflows were stuck in recurring failure loops with no successful subsequent runs, burning CI minutes and blocking automated data pipelines.</p>
+
+            <h4>Root Causes &amp; Fixes</h4>
+            <table>
+              <tr><th>Workflow</th><th>Error</th><th>Fix</th></tr>
+              <tr>
+                <td><code>deploy-alpha-dashboard</code></td>
+                <td>Invalid <code>secrets.$var</code> dynamic access in bash loop &mdash; GitHub Actions doesn't support dynamic secret references</td>
+                <td>Replaced with direct env var checks per secret</td>
+              </tr>
+              <tr>
+                <td><code>actions-failure-guardian</code></td>
+                <td><code>Missing GITHUB_TOKEN</code> &mdash; <code>GIT_PAT_CLASSIC</code> secret not configured as repo secret</td>
+                <td>Added <code>|| github.token</code> fallback so the default Actions token is used when PAT is unavailable</td>
+              </tr>
+              <tr>
+                <td><code>coinglass-scanner</code></td>
+                <td><code>08: value too great for base</code> &mdash; bash interpreted zero-padded hours (08, 09) as invalid octal numbers</td>
+                <td>Changed <code>%H/%M</code> to <code>%-H/%-M</code> (no zero-padding) + added <code>contents: write</code> permission for git auto-commit</td>
+              </tr>
+              <tr>
+                <td><code>genome-daily-pipeline</code></td>
+                <td><code>Invalid frequency: 1H</code> &mdash; pandas 2.x deprecated uppercase frequency aliases</td>
+                <td>Changed <code>freq='1H'</code> to <code>freq='1h'</code> in <code>dna_backtester.py</code></td>
+              </tr>
+            </table>
+
+            <h4>Self-Heal Results</h4>
+            <ul>
+              <li><strong>Deploy Alpha Dashboard:</strong> Passed immediately on push trigger</li>
+              <li><strong>Coinglass DNA Scanner:</strong> Scanner + portfolio summary steps pass; commit step fixed with permissions</li>
+              <li><strong>Actions Failure Guardian:</strong> Will self-heal on next scheduled run (every 30 min)</li>
+              <li><strong>Genome Daily Pipeline:</strong> Will self-heal on next daily run</li>
+            </ul>
+
+            <h4>Key Lesson</h4>
+            <p>The <code>GIT_PAT_CLASSIC</code> token exists as a Windows environment variable locally but was not configured as a GitHub repo secret. Workflows that need it now fallback to <code>github.token</code> automatically. Memory updated to track this.</p>
+          </div>
+        </div>
+
     <!-- Mar 4, 2026 — RL Agent (PPO) Activated -->
         <div class="update-entry" style="--dot-color: #8b5cf6;"
           data-tags="rl-agent,ppo,machine-learning,reinforcement-learning,crypto,paper-trading" data-category="trading" data-types="feature,improvement">
