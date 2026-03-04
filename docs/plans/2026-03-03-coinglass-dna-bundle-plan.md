@@ -1,5 +1,7 @@
 # Coinglass DNA Bundle — Implementation Plan
 
+> **Strategy Registry:** See [ALL_STRATEGIES.md](../ALL_STRATEGIES.md) for the full crypto strategy inventory across all systems.
+
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
 **Goal:** Build an 8-strategy trading system using Coinglass/Binance long-short ratio data with paper portfolio, Discord alerts to #paper-trade, and cross-aggregation integration.

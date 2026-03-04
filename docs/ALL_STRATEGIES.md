@@ -1,0 +1,891 @@
+# ALL STRATEGIES — Central Repository
+
+> **Last updated:** 2026-03-04
+> **Total:** 500+ individual strategies + thousands of meta-permutations across 15+ systems
+> **Repo:** 5,758 Python files, 29 Pine scripts
+
+This document is the **single source of truth** for every trading strategy in the ecosystem, organized by asset class.
+
+---
+
+## Table of Contents
+
+- **Part I — CRYPTO STRATEGIES**
+  1. [Baby Strategies (68)](#1-baby-strategies--68)
+  2. [Alpha Engine — Core Crypto (33)](#2-alpha-engine--core-crypto-33)
+  3. [Alpha Engine — On-Chain (10)](#3-alpha-engine--on-chain-10)
+  4. [Alpha Engine — Quant (4)](#4-alpha-engine--quant-4)
+  5. [Alpha Engine — Advanced (7)](#5-alpha-engine--advanced-7)
+  6. [Alpha Engine — Event-Driven (8)](#6-alpha-engine--event-driven-8)
+  7. [KIMI Rise of the Claw — Crypto Acceleration (10)](#7-kimi-rise-of-the-claw--crypto-acceleration-10)
+  8. [KIMI Rise of the Claw — Proven Crypto/Forex (14)](#8-kimi-rise-of-the-claw--proven-cryptoforex-14)
+  9. [Coinglass DNA Bundle (8)](#9-coinglass-dna-bundle-8)
+  10. [ML Battleground — 5 Systems](#10-ml-battleground--5-trading-systems)
+  11. [Crypto ML Edge](#11-crypto-ml-edge)
+  12. [Mercury2 Ensemble](#12-mercury2-ensemble)
+  13. [Crypto Signal Engine](#13-crypto-signal-engine)
+  14. [ML Crypto Predictor](#14-ml-crypto-predictor)
+  15. [Claude Gainer ML](#15-claude-gainer-ml)
+  16. [Root-Level Crypto Strategies](#16-root-level-crypto-strategies)
+  17. [AI-Generated Incubator Strategies (320+)](#17-ai-generated-incubator-strategies-320)
+- **Part II — FOREX STRATEGIES**
+  18. [Alpha Engine — Forex (11)](#18-alpha-engine--forex-11)
+- **Part III — EQUITY & OPTIONS STRATEGIES**
+  19. [Alpha Engine — Equity (14)](#19-alpha-engine--equity-14)
+  20. [Options Strategies](#20-options-strategies)
+  21. [Root-Level Equity Strategies](#21-root-level-equity-strategies)
+- **Part IV — MULTI-ASSET / ASSET-AGNOSTIC**
+  22. [Bundle-Optimized Portfolios (4)](#22-bundle-optimized-portfolios-4)
+  23. [Sentinel Fund Strategy](#23-sentinel-fund-strategy)
+  24. [Quantum Fusion System](#24-quantum-fusion-system)
+- **Part V — META-STRATEGY & EVOLUTION ENGINES**
+  25. [DNA / Genome Engine](#25-dna--genome-engine)
+  26. [Meta-Strategy Permutation Engine](#26-meta-strategy-permutation-engine)
+  27. [Quant Lab](#27-quant-lab)
+  28. [FreshPicks DNA Strategy](#28-freshpicks-dna-strategy)
+- **Part VI — MACHINE LEARNING TECHNIQUES**
+  29. [ML Techniques & Infrastructure](#29-ml-techniques--infrastructure)
+- **Part VII — PINE SCRIPTS (TradingView)**
+  30. [Pine Scripts (29)](#30-pine-scripts-29)
+- **Part VIII — INFRASTRUCTURE & REGISTRIES**
+  31. [Cross-System Notes](#31-cross-system-notes)
+
+---
+
+# PART I — CRYPTO STRATEGIES
+
+---
+
+## 1. Baby Strategies — 68
+
+**Location:** `baby_strategies/*.py`
+**Pipeline:** Forward-tested via Bundle-Baby system → `battleground/data/bundle_babies.db`
+
+| # | File | Type |
+|---|------|------|
+| 1 | `adaptive_momentum.py` | Trend / Adaptive |
+| 2 | `adx_range_mean_reversion.py` | Mean Reversion |
+| 3 | `adx_trend_rsi.py` | Trend + RSI |
+| 4 | `autocorr_reversion.py` | Mean Reversion / Stat |
+| 5 | `bb_squeeze_breakout.py` | Breakout / Squeeze |
+| 6 | `bollinger_mean_reversion.py` | Mean Reversion |
+| 7 | `carter_squeeze_breakout.py` | Breakout / Squeeze |
+| 8 | `cci_divergence.py` | Divergence |
+| 9 | `chaikin_money_flow_trend.py` | Flow / Trend |
+| 10 | `connors_r3_mean_reversion.py` | Mean Reversion |
+| 11 | `connors_rsi2.py` | Mean Reversion |
+| 12 | `connors_rsi2_mean_reversion.py` | Mean Reversion |
+| 13 | `consecutive_down_rsi.py` | Mean Reversion |
+| 14 | `contrarian_fg_tiered.py` | Sentiment / Contrarian |
+| 15 | `dca_rsi_adaptive.py` | DCA / Adaptive |
+| 16 | `dema_crossover_momentum.py` | Trend / Crossover |
+| 17 | `donchian_trend_filter.py` | Trend / Breakout |
+| 18 | `dual_momentum_crypto.py` | Momentum / Rotation |
+| 19 | `dxy_weekly_drop.py` | Macro / Cross-asset |
+| 20 | `ehlers_fisher_transform.py` | Cycle / Oscillator |
+| 21 | `elder_ray_power.py` | Trend / Power |
+| 22 | `fomc_drift_calendar.py` | Event / Calendar |
+| 23 | `heikin_ashi_trend_rider.py` | Trend / Price Action |
+| 24 | `hurst_regime_filter.py` | Regime / Fractal |
+| 25 | `ichimoku_cloud_breakout.py` | Trend / Pattern |
+| 26 | `kalman_mean_reversion.py` | Mean Reversion / Quant |
+| 27 | `kama_mean_reversion.py` | Mean Reversion / Adaptive |
+| 28 | `keltner_mean_reversion.py` | Mean Reversion |
+| 29 | `keltner_momentum_squeeze.py` | Breakout / Squeeze |
+| 30 | `levine_adaptive_lookback_momentum.py` | Momentum / Adaptive |
+| 31 | `liquidity_sweep_reversal.py` | Smart Money / Reversal |
+| 32 | `macd_trend_momentum.py` | Trend / Momentum |
+| 33 | `market_structure_volume.py` | Structure / Volume |
+| 34 | `mean_reversion_zscore.py` | Mean Reversion / Stat |
+| 35 | `ml_ensemble_strategy.py` | Machine Learning |
+| 36 | `multi_timeframe_confluence.py` | Multi-TF / Confluence |
+| 37 | `nr7_volatility_breakout.py` | Breakout / Volatility |
+| 38 | `order_block_retest.py` | Smart Money / Retest |
+| 39 | `overnight_seasonality_btc.py` | Seasonality |
+| 40 | `pairs_spread_btceth.py` | Pairs / Stat Arb |
+| 41 | `percentile_rank_mr.py` | Mean Reversion / Rank |
+| 42 | `pivot_point_bounce.py` | Support/Resistance |
+| 43 | `price_action_engulfing.py` | Price Action / Pattern |
+| 44 | `range_expansion_breakout.py` | Breakout |
+| 45 | `red_candle_mean_reversion.py` | Mean Reversion |
+| 46 | `relative_strength_rotation.py` | Rotation / RS |
+| 47 | `rsi_volume_mean_reversion.py` | Mean Reversion |
+| 48 | `rsi2_bb_squeeze.py` | Mean Reversion / Squeeze |
+| 49 | `sma50_regime_filter.py` | Regime / Trend |
+| 50 | `smart_execution_strategy.py` | Execution / Meta |
+| 51 | `stochastic_mean_reversion.py` | Mean Reversion |
+| 52 | `strategy_999_worldclass_ensemble.py` | Ensemble / Meta |
+| 53 | `strategy_ultimate_omniscient_v1.py` | Ensemble / Meta |
+| 54 | `supertrend_atr.py` | Trend / ATR |
+| 55 | `volatility_regime_switch.py` | Regime / Volatility |
+| 56 | `volatility_scaled_momentum.py` | Momentum / Vol-adj |
+| 57 | `volume_imbalance_reversal.py` | Volume / Reversal |
+| 58 | `volume_price_confirmation_reversal.py` | Volume / Confirmation |
+| 59 | `volume_profile_deviation.py` | Volume / Profile |
+| 60 | `volume_weighted_median_zscore.py` | Volume / Stat |
+| 61 | `vwap_deviation_rsi.py` | VWAP / Mean Reversion |
+| 62 | `vwap_reclaim_volume_surge.py` | VWAP / Breakout |
+| 63 | `weekend_momentum.py` | Seasonality |
+| 64 | `williams_pr_trend_mr.py` | Mean Reversion |
+| 65 | `williams_r_mean_reversion.py` | Mean Reversion |
+| 66 | `williams_r_volume.py` | Mean Reversion / Volume |
+| 67 | `backtest_vpcr.py` | *(Backtest utility)* |
+| 68 | `real_data_backtest.py` | *(Backtest utility)* |
+
+---
+
+## 2. Alpha Engine — Core Crypto (33)
+
+**Location:** `alpha_engine/crypto_strategies.py`
+**Pipeline:** Every 30 min → `alpha_engine/data/active_picks.json`
+
+| # | Strategy ID | WR | Source |
+|---|-------------|-----|--------|
+| 1 | `btc_ichimoku_cloud` | — | Ichimoku (1968) |
+| 2 | `btc_200d_sma_bounce` | — | — |
+| 3 | `crypto_fear_greed_contrarian` | 60%+ | Nasdaq Research |
+| 4 | `funding_rate_extreme` | 71% | Kraken Research |
+| 5 | `wyckoff_accumulation` | 60-70% | Wyckoff (1931) |
+| 6 | `smart_money_fvg` | 55-65% | ICT SMC |
+| 7 | `rsi_hidden_divergence` | — | — |
+| 8 | `crypto_breakout_volume` | 60-65% | Elder (1993) |
+| 9 | `stochrsi_oversold_bounce` | — | — |
+| 10 | `hurst_mean_reversion` | — | Peters (1991) |
+| 11 | `entropy_adaptive_rsi` | — | Shannon (1948) |
+| 12 | `coingecko_trending_volume` | — | — |
+| 13 | `altcoin_season_rotation` | 55-65% | Liu & Tsyvinski (2021) |
+| 14 | `ape_wisdom_social_momentum` | — | — |
+| 15 | `btc_dominance_reversal` | — | — |
+| 16 | `crypto_weekend_drift` | — | — |
+| 17 | `connors_rsi2_crypto` | **62.5%** | **p=0.009, Sharpe 2.35** |
+| 18 | `obv_divergence_breakout` | 62-68% | Granville (1963) |
+| 19 | `liquidity_sweep_reversal` | 60-72% | — |
+| 20 | `volume_climax_reversal` | 60-70% | Elder (1993) |
+| 21 | `vwap_sd_mean_reversion` | 70-75% | Berkowitz (1988) |
+| 22 | `cmf_zero_line_cross` | 55-65% | Chaikin (1980s) |
+| 23 | `mfi_smart_money_detection` | 55-68% | Quong & Soudack (1989) |
+| 24 | `swing_failure_pattern` | 58-65% | Hsaka |
+| 25 | `break_of_structure` | 55-65% | ICT SMC |
+| 26 | `funding_rate_carry` | 60% | Kraken Research |
+| 27 | `liquidation_cascade_bottom` | 60-65% | — |
+| 28 | `oi_funding_squeeze` | 55-62% | Coinalyze |
+| 29 | `cross_sectional_momentum` | Sharpe ~2.1 | Liu et al. (2022 JFE) |
+| 30 | `atr_volatility_breakout` | 55-62% | Connors & Raschke |
+| 31 | `whale_accumulation_detector` | 58-65% | Chainalysis |
+| 32 | `multi_timeframe_ema_stack` | 65-72% | Pentoshi/DonAlt |
+| 33 | `rsi_macd_confluence` | **65%** | Elder (1986) |
+
+---
+
+## 3. Alpha Engine — On-Chain (10)
+
+**Location:** `alpha_engine/onchain_strategies.py`
+
+| # | Strategy ID | WR | Source |
+|---|-------------|-----|--------|
+| 1 | `mvrv_sma_proxy` | — | Mahmudov & Puell (2018) |
+| 2 | `hash_ribbon_buy` | **78%** | Charles Edwards (2019) |
+| 3 | `stablecoin_buying_power` | — | CryptoQuant (2020) |
+| 4 | `nvt_overvaluation` | — | Willy Woo (2017) |
+| 5 | `fear_greed_extreme_dca` | 14.6% ann. | Nasdaq Research |
+| 6 | `sopr_dip_buy_proxy` | — | Shirakashi (2019) |
+| 7 | `onchain_composite_score` | — | Multi-source |
+| 8 | `hayes_liquidity_index` | — | Arthur Hayes (2024) |
+| 9 | `pentoshi_htf_structure` | — | Pentoshi |
+| 10 | `funding_rate_arbitrage` | 19-115% ann. | Amberdata |
+
+---
+
+## 4. Alpha Engine — Quant (4)
+
+**Location:** `alpha_engine/quant_strategies.py`
+
+| # | Strategy ID | Source |
+|---|-------------|--------|
+| 1 | `tsmom_28d` | Moskowitz et al. (2012) |
+| 2 | `cointegrated_pairs` | Engle-Granger |
+| 3 | `momentum_mean_rev_blend` | — |
+| 4 | `oi_price_divergence` | Coinalyze |
+
+---
+
+## 5. Alpha Engine — Advanced (7)
+
+**Location:** `alpha_engine/advanced_strategies.py`
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `vol_risk_premium` | Volatility risk premium harvesting |
+| 2 | `dynamic_momentum_scaling` | Regime-adaptive momentum sizing |
+| 3 | `goplus_filtered_sniper` | GoPlus smart contract risk filter |
+| 4 | `altcoin_dip_amplifier` | Altcoin dip buying with leverage |
+| 5 | `unlock_scoring_enhanced` | Token unlock event scoring |
+| 6 | `cascade_volume_detector` | Volume cascade / whale activity |
+| 7 | `sector_momentum_7d` | Crypto sector (L1, DeFi, meme) rotation |
+
+---
+
+## 6. Alpha Engine — Event-Driven (8)
+
+**Location:** `alpha_engine/event_strategies.py`
+
+| # | Strategy ID | Description |
+|---|-------------|-------------|
+| 1 | `halving_cycle_detection` | BTC halving cycle phase |
+| 2 | `fed_decision_pre_move` | FOMC pre-positioning |
+| 3 | `unemployment_data_fade` | NFP data fade |
+| 4 | `vix_spot_futures_basis` | VIX term structure MR |
+| 5 | `earnings_season_volatility` | Earnings vol expansion |
+| 6 | `macro_calendar_extremes` | CPI/PPI extremes |
+| 7 | `etf_flow_rotation` | Spot BTC ETF flows |
+| 8 | `options_expiry_gamma` | Options gamma unwind |
+
+---
+
+## 7. KIMI Rise of the Claw — Crypto Acceleration (10)
+
+**Location:** `KIMI_RISEOFTHECLAW/crypto_acceleration_engine.py` | v11.0 (81 algos)
+
+| # | Signal ID | Data Source |
+|---|-----------|-------------|
+| 1 | `signal_pump_detector` | Binance |
+| 2 | `signal_telegram_call_follower` | `__telegram_calls__` |
+| 3 | `signal_twitter_alpha_calls` | `__twitter_calls__` |
+| 4 | `signal_order_book_imbalance` | `__order_book__` |
+| 5 | `signal_liquidation_cascade` | `__liquidations__` |
+| 6 | `signal_acceleration_burst` | Binance |
+| 7 | `signal_coingecko_trending_spike` | `__cg_trending__` |
+| 8 | `signal_whale_size_trade` | Binance |
+| 9 | `signal_funding_rate_reversal` | Binance Futures |
+| 10 | `signal_multi_exchange_divergence` | Multi-exchange |
+
+---
+
+## 8. KIMI Rise of the Claw — Proven Crypto/Forex (14)
+
+**Location:** `KIMI_RISEOFTHECLAW/proven_crypto_forex_strategies.py`
+
+| # | Signal ID | WR |
+|---|-----------|-----|
+| 1 | `signal_btc_4h_rsi_macd_confluence` | ~65% |
+| 2 | `signal_btc_weekly_structure` | — |
+| 3 | `signal_altseason_rotation` | — |
+| 4 | `signal_crypto_fear_extreme_reversal` | — |
+| 5 | `signal_crypto_bb_squeeze_breakout` | — |
+| 6 | `signal_crypto_rsi_divergence` | — |
+| 7 | `signal_crypto_weekend_drift` | — |
+| 8 | `signal_exchange_outflow_proxy` | — |
+| 9 | `signal_btc_dominance_reversal` | — |
+| 10 | `signal_london_session_breakout` | **62%** |
+| 11 | `signal_dxy_reversal` | — |
+| 12 | `signal_carry_trade_signal` | — |
+| 13 | `signal_session_volatility_expansion` | — |
+| 14 | `signal_forex_rsi_ema_confluence` | — |
+
+---
+
+## 9. Coinglass DNA Bundle (8)
+
+**Location:** `coinglass_strategies/` | Every 15 min | Symbols: BTC, ETH, SOL, BNB, DOGE
+
+| # | Strategy ID | Module |
+|---|-------------|--------|
+| 1 | S1-ExtremeReversion | `strategies/extreme_reversion.py` |
+| 2 | S2-WhaleDivergence | `strategies/top_trader_divergence.py` |
+| 3 | S3-RatioMomentum | `strategies/ratio_momentum.py` |
+| 4 | S4-ExchangeSpread | `strategies/cross_exchange_spread.py` |
+| 5 | S5-LeverageSqueeze | `strategies/leverage_adjusted.py` |
+| 6 | S6-FundingConfluence | `strategies/funding_confirmation.py` |
+| 7 | S7-SentimentComposite | `strategies/sentiment_index.py` |
+| 8 | S8-SpikeDetector | `strategies/spike_detection.py` |
+
+**Data failover:** Binance Futures → Coinglass public → OKX public
+
+---
+
+## 10. ML Battleground — 5 Trading Systems
+
+**Location:** `ml_battleground/` | Discord-enabled scanners
+
+| System | Module | ML Technique | Description |
+|--------|--------|-------------|-------------|
+| **System A — Filter** | `system_a_filter/` | ML feature filter | Filters signals with trained ML classifier |
+| **System B — Regime** | `system_b_regime/` | Regime classifier | Routes strategies by detected market regime |
+| **System C — DeepLearn** | `system_c_deeplearn/` | Deep learning | Neural-net price prediction |
+| **System D — Carry** | `system_d_carry/` | Carry trade scanner | Funding rate carry with ML ranking |
+| **System E — Momentum** | `system_e_momentum/` | Momentum scoring | ML-enhanced momentum detection |
+| **System F — ClawsOfDoom** | `system_f_clawsofdoom/` | Ensemble | KIMI Claws of Doom integration |
+
+**Shared infrastructure:** `shared/` — discord_notify, data_fetcher, indicators, risk_manager, meta_labeler, sr_engine, calibration, cost_model, validator, trade_filters
+
+**Orchestrator:** `ensemble_coordinator.py` — consolidates all 5 systems into unified picks
+
+---
+
+## 11. Crypto ML Edge
+
+**Location:** `crypto_ml_edge/`
+
+| Module | Purpose |
+|--------|---------|
+| `scanner.py` / `quick_scanner.py` | Live signal scanning |
+| `trainer.py` | Model training pipeline |
+| `gainer_detector.py` | Crypto gainer detection |
+| `labeler.py` | Training data labeling |
+| `stationarity.py` | Time-series stationarity checks |
+| `validation.py` | Model validation |
+| `risk.py` | Risk management |
+| `data_quality.py` | Data quality checks |
+
+---
+
+## 12. Mercury2 Ensemble
+
+**Location:** `mercury2/`
+
+| Module | Purpose |
+|--------|---------|
+| `scanner.py` | Live market scanning |
+| `ensemble.py` | Multi-model ensemble |
+| `trainer.py` | Model training |
+| `features.py` | Feature engineering |
+| `risk_engine.py` | Risk management |
+| `top_gainer.py` | Top gainer detection |
+
+---
+
+## 13. Crypto Signal Engine
+
+**Location:** `crypto_signal_engine/`
+
+| Module | Purpose |
+|--------|---------|
+| `engine.py` | Core signal generation |
+| `trainer.py` | Model training |
+| `features.py` | Feature engineering |
+| `risk_engine.py` | Risk management |
+
+---
+
+## 14. ML Crypto Predictor
+
+**Location:** `ml_crypto_predictor/`
+
+| Module | Purpose |
+|--------|---------|
+| `production_engine.py` | Production inference |
+| `train_base_models.py` | Base model training |
+| `train_ensemble.py` | Ensemble model training |
+| `train_scalping_models.py` | Scalping model training |
+| `train_swing_models.py` | Swing model training |
+| `feature_selection.py` | Feature importance |
+| `self_improvement.py` | Auto-retraining |
+| `optimize_tp_sl.py` | TP/SL optimization |
+| `backtest_ml.py` | ML backtesting |
+
+---
+
+## 15. Claude Gainer ML
+
+**Location:** `claude_gainer_ml/`
+
+| Module | Purpose |
+|--------|---------|
+| `live_scanner.py` | Live scanning |
+| `train_model.py` | Model training |
+| `token_sniffer.py` | Token analysis |
+| `self_improver.py` | Self-improvement loop |
+| `tp_sl_tracker.py` | TP/SL validation |
+
+---
+
+## 16. Root-Level Crypto Strategies
+
+**Location:** Repository root
+
+| File | Description |
+|------|-------------|
+| `momentum_scalping.py` | High-frequency momentum scalping (31 KB) |
+| `opposite_day_strategy.py` | Contrarian reversal strategy |
+| `live_spike_trader.py` | Real-time spike detection |
+| `spike_predictor.py` | Spike prediction model |
+| `multi_symbol_crypto_beater.py` | Multi-asset crypto bot |
+| `market_beating_bot.py` | Market-beating algorithms |
+| `l2_orderbook_agent.py` | Level-2 microstructure agent |
+| `self_optimizing_bot.py` | Autonomous parameter tuning (41 KB) |
+| `live_trading_bot.py` | General-purpose live bot |
+| `asian_range_scalper.py` | Asian session scalping (33 KB) |
+| `2hour_challenge.py` / `_live.py` / `real_*.py` | 2-hour challenge strategies |
+| `quantum_fusion_crypto_engine.py` | Crypto-specific quantum fusion |
+| `strategy_1_breakout.py` | Classic breakout strategy |
+| `strategy_3_mean_reversion.py` | Mean reversion framework |
+| `breakout_strategy.py` | Breakout pattern detection |
+| `mean_reversion_strategy.py` | Mean reversion core |
+| `tier1_strategies.py` | Tier-1 proven collection (73 KB) |
+| `funding_arb_analysis.py` / `_backtest.py` / `_extended.py` | Funding rate arb suite |
+
+---
+
+## 17. AI-Generated Incubator Strategies (320+)
+
+### Web AI — 175 strategies
+**Location:** `incubator/agents/web_ai/strategy_011_*.py` through `strategy_220_*.py`
+
+Categories by number range:
+- **011-015:** Multi-timeframe (triple TF, HTF filter, fractal confluence, cross-TF divergence)
+- **036-040:** Volatility (ATR regime, Bollinger squeeze, GARCH, vol cycle)
+- **041-045:** ML (Random Forest, feature importance, anomaly detection, clustering, PCA)
+- **046-050:** Stat Arb (pairs, cointegration, Z-score MR, Kalman, triangular arb)
+- **071-100:** Indicators (RSI divergence, MACD, Stochastic, Williams, CCI, ADX, Ichimoku, SAR, Keltner, Donchian, OBV, MFI, TSI, UO, ROC, Aroon, Schaff, KST, Elder Ray, Force Index)
+- **101-125:** Chart patterns (Heikin Ashi, Renko, Point&Figure, pivots, Gann, Fibonacci)
+- **126-135:** Advanced MAs (Hull, ALMA, ZLEMA, VIDYA, Kaufman, Fractal Dimension)
+- **136-144:** Vol measures (Parkinson, Garman-Klass, Rogers-Satchell, Yang-Zhang, VRP)
+- **145-170:** Risk metrics (Sharpe, Sortino, Calmar, Omega, Kelly, Risk Parity, Ulcer)
+- **171-200:** Statistical (SQN, MAE/MFE, Monte Carlo, Bootstrap, Walk-Forward, HMM, CUSUM, Wavelet)
+- **201-220:** Quant (Garman-Klass breakout, liquidation cascade, VPIN toxicity, spectral cycle, entropy momentum, cointegration spread)
+
+### Codex GPT-5 — 44 strategies
+**Location:** `incubator/agents/codex_gpt5/`
+Focus: Crypto bundle MTF, range expansion, donchian variants, EMA pullback, liquidation reversal, volatility compression, order flow proxy
+
+### Cursor AI — 35 strategies
+**Location:** `incubator/agents/cursor_ai/`
+Focus: Liquidation cascades, miner supply shock, entropy trend filter, funding rate curvature, basis reversion, order book imbalance, session momentum
+
+### Team Alpha — 8 strategies
+**Location:** `incubator/agents/team_alpha/`
+Focus: Liquidity sweep absorption, microstructure imbalance, FVG reclaim, correlation breakdown, Kelly sizing, vol contraction
+
+### Claude Code — 5 strategies
+**Location:** `incubator/agents/claude_code_01/`
+Focus: BTC-SPX correlation breakdown, trend factor, echo forecast, MACD forecast, VPIN momentum gate
+
+### Mercury AI — 4 strategies
+**Location:** `incubator/agents/mercury_ai/`
+Focus: Multi-TF trend/vol confluence, volume breakout, session momentum, volume divergence reversal
+
+### Other agents — 2 strategies
+- `antigravity_01/` — VWAP vol profile reversion
+- `github_copilot/` — Volume spike momentum
+
+---
+
+# PART II — FOREX STRATEGIES
+
+---
+
+## 18. Alpha Engine — Forex (11)
+
+**Location:** `alpha_engine/forex_strategies.py`
+
+| # | Strategy ID | Description | Pairs |
+|---|-------------|-------------|-------|
+| 1 | `carry_trade_momentum` | Carry trade + momentum | Major pairs |
+| 2 | `forex_mean_reversion_200d` | 200-day mean reversion | EURUSD, GBPUSD, etc. |
+| 3 | `jpy_risk_off` | JPY correlation risk-off | USDJPY, EURJPY |
+| 4 | `dxy_correlation_regime` | DXY regime pair selection | DXY-correlated |
+| 5 | `forex_bollinger_squeeze` | BB breakout + squeeze | Major pairs |
+| 6 | `session_momentum_continuation` | London/NY session momentum | Major pairs |
+| 7 | `dxy_rsi_mean_reversion` | DXY RSI mean reversion | Dollar pairs |
+| 8-11 | *(crypto-applicable signals also in KIMI proven section)* | | |
+
+---
+
+# PART III — EQUITY & OPTIONS STRATEGIES
+
+---
+
+## 19. Alpha Engine — Equity (14)
+
+**Location:** `alpha_engine/equity_strategies.py`
+
+| # | Strategy ID | Asset | WR |
+|---|-------------|-------|----|
+| 1 | `momentum_factor_12m` | Stocks | — |
+| 2 | `penny_volume_breakout` | Micro-caps | — |
+| 3 | `meme_social_velocity` | Meme stocks | — |
+| 4 | `quality_value_composite` | Large-caps | — |
+| 5 | `intermarket_risk_on` | SPY/QQQ | — |
+| 6 | `support_resistance_bounce` | Stocks | — |
+| 7 | `connors_rsi2_scanner` | SPY/QQQ | **75.7%** |
+| 8 | `triple_rsi_scanner` | Stocks | — |
+| 9 | `vix_spike_reversal_scanner` | SPX | **72%** |
+| 10 | `turn_of_month_scanner` | SPY/QQQ | — |
+| 11 | `earnings_gap_reversal_scanner` | Stocks | — |
+| 12 | `gap_reversal_tech_stocks` | Tech | — |
+
+---
+
+## 20. Options Strategies
+
+**Location:** `strategy_variations.json`, `strategy_2_theta_options.py`, `theta_strategy.py` / `_v2.py`
+
+| Strategy | Description |
+|----------|-------------|
+| 0DTE Options Scalping (1m Ultra) | 1m VWAP + vol>150% + RSI(7), 15% TP / -10% SL, max 3 min |
+| 0DTE Options Scalping (5m Standard) | 5m VWAP + vol>130% + RSI(14), 10% TP / -7% SL, max 10 min |
+| 0DTE Options Scalping (15m Swing) | 15m VWAP + vol>120% + MACD, 20% TP / -10% SL, max 30 min |
+| 0DTE Options Scalping (1h Position) | 1h VWAP + vol>110% + EMA(20), 30% TP / -15% SL, trailing |
+| 0DTE Options Scalping (4h Macro) | 4h macro swing setup |
+| Theta Decay Strategy v1/v2 | Options theta-decay selling framework |
+
+---
+
+## 21. Root-Level Equity Strategies
+
+| File | Description |
+|------|-------------|
+| `larry_williams_strategy.py` | Larry Williams volatility breakout |
+| `mark_minervini_strategy.py` | Minervini trend template |
+| `marty_schwartz_strategy.py` | Day trading patterns |
+| `live_trading_bot_canada.py` | Canada-focused equity bot (46 KB) |
+| `strategies/high_sharpe_strategy.py` | High Sharpe portfolio construction |
+
+---
+
+# PART IV — MULTI-ASSET / ASSET-AGNOSTIC
+
+---
+
+## 22. Bundle-Optimized Portfolios (4)
+
+**Location:** `baby_strategies/bundle_optimized/`
+
+| Bundle | Target CAGR | Max DD | Risk |
+|--------|------------|--------|------|
+| **Alpha Hunter** | 20-30% | — | Aggressive |
+| **Balanced Growth** | 12-18% | <20% | Moderate |
+| **Wealth Preservation** | 8-12% | <15% | Conservative |
+| **Funding Grid Momentum** | 19-21% APY | — | Mixed |
+
+Supporting: `regime_position_sizing.py` (Half-Kelly + regime multipliers)
+
+---
+
+## 23. Sentinel Fund Strategy
+
+**Location:** Root — `sentinel_fund_strategy.py` (23 KB), `sentinel_integrator.py`, `sentinel_hardened_integrator.py`, `sentinel_config.py`
+
+Fund-grade multi-asset allocation strategy with hardened production deployment.
+
+---
+
+## 24. Quantum Fusion System
+
+**Location:** Root — `quantum_fusion_strategy.py` (24 KB), `quantum_fusion_crypto_engine.py`, `quantum_fusion_backtester.py`, `quantum_fusion_multi_period_backtest.py`
+
+Multi-regime fusion system combining multiple signal sources across asset classes.
+
+---
+
+# PART V — META-STRATEGY & EVOLUTION ENGINES
+
+---
+
+## 25. DNA / Genome Engine
+
+**Location:** `genome/`
+
+Not a fixed strategy list — a **combinatorial engine** that evolves strategy permutations from Baby Strategies.
+
+| Module | Purpose |
+|--------|---------|
+| `dna_engine.py` / `_enhanced.py` / `_v2.py` | Core DNA with genetic combination & mutation |
+| `dna_strategy_factory.py` | Factory for creating combos |
+| `dna_backtester.py` | Backtest evolved combos |
+| `evolve_strategies.py` | Evolutionary optimization loop |
+| `bayesian_optimizer.py` | Bayesian parameter optimization |
+| `quality_engine.py` | Quality scoring |
+| `progressive_promotion.py` | Paper → live promotion pipeline |
+| `strategy_registry.py` | DNA strategy registry (SQLite) |
+
+**Combination types:** AND, OR, MAJORITY, WEIGHTED, SEQUENTIAL, UNANIMOUS, CONSENSUS_75
+
+---
+
+## 26. Meta-Strategy Permutation Engine
+
+**Location:** `meta_strategy/` (12 modules)
+
+Generates **thousands of strategy permutations** and ranks via ML + PSO + evolution.
+
+| Module | Purpose |
+|--------|---------|
+| `permutation_engine.py` | 2-4 way combos + inverse combos + paper portfolio sim (46 KB) |
+| `strategy_genome.py` | 4-chromosome DNA: entry, exit, risk, meta genes (41 KB) |
+| `ml_meta_learner.py` | XGBoost/LightGBM predicts winning permutations |
+| `swarm_consensus.py` | PSO across 10 parameter dimensions |
+| `signal_validator.py` | Validates TP/SL against Binance live prices |
+| `autopoietic_monitor.py` | Self-repairing anomaly detection (8 types) |
+| `meta_label_filter.py` | Lopez de Prado trade veto (16 features) |
+| `stress_test.py` | GBM nightmare scenario testing |
+| `unified_performance_loader.py` | Multi-source performance aggregation |
+
+**Monitored systems (11):** mercury2, alpha_engine, kimi_rotc, crypto_ml_edge, signal_engine, regime_terminal, ml_crypto_pred, claws_of_doom, ensemble, social_predict, cross_agg
+
+**Combo types v2.0:** BAYESIAN, DEMPSTER_SHAFER, REGIME_AWARE, ADVERSARIAL
+
+---
+
+## 27. Quant Lab
+
+**Location:** `quant_lab/`
+
+| Module | Purpose |
+|--------|---------|
+| `combinatory_backtester.py` | Combinatorial backtesting |
+| `permutation_portfolio.py` | Portfolio permutation testing |
+| `strategy_genome.py` | Strategy genome definitions |
+| `regime_analyzer.py` | Regime detection |
+| `scoring_engine.py` | Strategy scoring |
+| `kpi_engine.py` | KPI computation |
+| `stress_tester.py` | Stress testing |
+| `whatif_simulator.py` | What-if scenario simulation |
+
+---
+
+## 28. FreshPicks DNA Strategy
+
+**Location:** `freshpicks_dna_strategy.py` + `run_dna_live.py`
+
+| Attribute | Value |
+|-----------|-------|
+| Primary algorithm | Funding Rate Carry |
+| Win Rate | **95%** |
+| Expectancy | +1.61% |
+| Risk-Reward | Min 1.5, target 2.0+ |
+
+---
+
+# PART VI — MACHINE LEARNING TECHNIQUES
+
+---
+
+## 29. ML Techniques & Infrastructure
+
+Every ML-related module in the ecosystem, organized by technique.
+
+### Supervised Learning
+
+| Technique | File(s) | Purpose |
+|-----------|---------|---------|
+| **XGBoost / LightGBM** | `meta_strategy/ml_meta_learner.py`, `scripts/xgboost_stacker.py` | Meta-strategy winner prediction, signal stacking |
+| **Random Forest** | `KIMI_RISEOFTHECLAW/ml_signal_ranker.py`, `incubator/agents/web_ai/strategy_041_*.py` | Signal ranking (auto-trains at ≥50 closed picks) |
+| **Gradient Boosted Trees** | `crypto_ml_edge/trainer.py`, `mercury2/trainer.py` | Crypto gainer/scanner model training |
+| **Deep Learning (LSTM/GRU)** | `ml_battleground/system_c_deeplearn/model_arch.py`, `ml_crypto_predictor/train_base_models.py` | Price prediction, time-series forecasting |
+| **FinBERT Sentiment** | `scripts/finbert_sentiment.py` | NLP sentiment scoring on financial text |
+| **CatBoost** | `ml_crypto_predictor/train_ensemble.py` | Ensemble-level gradient boosting |
+
+### Unsupervised / Statistical Learning
+
+| Technique | File(s) | Purpose |
+|-----------|---------|---------|
+| **Hidden Markov Models (HMM)** | `regime_terminal/hmm_engine.py`, `scripts/hmm_regime.py` | Market regime detection |
+| **Graph Neural Networks (GNN)** | `scripts/gnn_regime.py` | Graph-based regime detection |
+| **GARCH Volatility** | `scripts/garch_vol.py` | Volatility forecasting |
+| **K-Means / DBSCAN Clustering** | `incubator/agents/web_ai/strategy_044_*.py` | Regime clustering |
+| **PCA** | `incubator/agents/web_ai/strategy_045_*.py` | Dimensionality reduction |
+| **Anomaly Detection** | `incubator/agents/web_ai/strategy_043_*.py`, `meta_strategy/autopoietic_monitor.py` | Outlier/anomaly signal detection |
+
+### Reinforcement Learning
+
+| Technique | File(s) | Purpose |
+|-----------|---------|---------|
+| **PPO Agent** | `rl_agent/ppo_agent.py`, `rl_agent/trading_env.py`, `rl_agent/train.py` | RL-based trading agent |
+| **Quantum RL System** | `ultimate_quantum_rl_trading_system.py` (36 KB) | Advanced RL trading |
+
+### Evolutionary / Optimization
+
+| Technique | File(s) | Purpose |
+|-----------|---------|---------|
+| **Particle Swarm Optimization** | `meta_strategy/swarm_consensus.py` | 10-dim parameter optimization |
+| **Genetic Algorithms** | `genome/evolve_strategies.py`, `meta_strategy/strategy_genome.py` | Strategy DNA evolution |
+| **Bayesian Optimization** | `genome/bayesian_optimizer.py` | Hyperparameter tuning |
+| **Hyperparameter Optimization** | `scripts/hyperparam_optimizer.py` | Grid/random/Bayesian search |
+
+### Feature Engineering & Selection
+
+| Module | Purpose |
+|--------|---------|
+| `scripts/feature_selector.py` | Feature importance & selection masks |
+| `ml_crypto_predictor/feature_selection.py` | Crypto-specific feature engineering |
+| `crypto_ml_edge/stationarity.py` | Time-series stationarity testing |
+| `crypto_signal_engine/features.py` | Signal feature extraction |
+| `mercury2/features.py` | Multi-source feature engineering |
+| `microstructure_features_integration.py` | Market microstructure features |
+
+### Validation & Testing
+
+| Module | Purpose |
+|--------|---------|
+| `scripts/walk_forward_validator.py` | Walk-forward validation |
+| `scripts/monte_carlo_paths.py` | Monte Carlo simulation |
+| `scripts/cusum_detector.py` | Change-point detection |
+| `scripts/transfer_entropy_analyzer.py` | Transfer entropy analysis |
+| `meta_strategy/stress_test.py` | GBM nightmare stress tests |
+| `meta_strategy/meta_label_filter.py` | Lopez de Prado trade veto |
+| `statistical_validator.py` | Statistical significance testing |
+
+### ML Monitoring & Self-Improvement
+
+| Module | Purpose |
+|--------|---------|
+| `model_health_agent.py` (53 KB) | ML model health monitoring |
+| `ml_crypto_predictor/self_improvement.py` | Auto-retraining pipeline |
+| `claude_gainer_ml/self_improver.py` | Autonomous model improvement |
+| `meta_strategy/autopoietic_monitor.py` | Self-repairing anomaly detection |
+| `scripts/ml_system_health.py` | ML system health dashboard |
+
+### Sentiment & NLP
+
+| Module | Purpose |
+|--------|---------|
+| `scripts/finbert_sentiment.py` | FinBERT financial sentiment |
+| `scripts/meme_sentiment_scraper.py` / `_v2.py` | Meme/social sentiment extraction |
+| `scripts/wsb_sentiment.py` | WallStreetBets sentiment |
+| `scripts/congress_tracker.py` | Congressional trading signals |
+| `scripts/insider_tracker.py` | SEC insider trading signals |
+
+---
+
+# PART VII — PINE SCRIPTS (TradingView)
+
+---
+
+## 30. Pine Scripts (29)
+
+### Root Level (10)
+| Script | Type |
+|--------|------|
+| `Superior_Crypto_Strategy.pine` | Strategy |
+| `SignalEngine_ANTIGRAVITY.pine` | Strategy |
+| `SimpletonSignals_KIMI.pine` | Indicator/Strategy |
+| `SimpletonSignals_KIMI_Claude.pine` | Indicator |
+| `Simpletonv0.01_CURSOR.pine` | Strategy |
+| `Simpletonv0.01_KIMI.pine` | Strategy |
+| `Simpletonv0.04_Kimi_Cursor.pine` | Strategy |
+| `Simpletonv001_ANTIGRAVITY.pine` | Strategy |
+| `kimi_claw_indicator.pine` | Indicator |
+| `kimi_claw_pro.pine` | Indicator |
+
+### Generated (`pine_generator/output/`) — 5
+| Script | Type |
+|--------|------|
+| `antigravity_elite_indicator.pine` | Indicator |
+| `antigravity_elite_strategy.pine` | Strategy |
+| `eltons_screener.pine` | Screener |
+| `eltons_predictions.pine` | Strategy (165 KB) |
+| `simpleton_v001_claude.pine` | Strategy |
+
+### STEPFUN Collection (`pine_scripts/`) — 14
+| Script | Type |
+|--------|------|
+| `Bollinger_Squeeze_STEPFUN.pine` | Strategy |
+| `Crypto_Pair_Selector_STEPFUN.pine` / `_v2` | Screener |
+| `Ensemble_Validator_STEPFUN.pine` | Indicator |
+| `Ichimoku_Cloud_STEPFUN.pine` | Strategy |
+| `MACD_Crossover_STEPFUN.pine` | Strategy |
+| `RSI2_Optimized_STEPFUN.pine` | Strategy |
+| `Simpletonv0.01_GROK.pine` | Strategy |
+| `Simpletonv0.01_STEPFUN.pine` / `_Strategy` | Strategy |
+| `Triple_EMA_STEPFUN.pine` | Strategy |
+| `Volume_Spike_STEPFUN.pine` | Strategy |
+
+### Template
+| `pine_generator/templates/base.pine` | Master template (168 KB) |
+
+---
+
+# PART VIII — INFRASTRUCTURE & REGISTRIES
+
+---
+
+## 31. Cross-System Notes
+
+### System Architecture
+
+```
+                    ┌─ Baby Strategies (68) ─────────┐
+                    ├─ Alpha Engine (62 crypto) ──────┤
+                    ├─ KIMI RoTC (24) ────────────────┤
+                    ├─ Coinglass DNA (8) ─────────────┤
+                    ├─ ML Battleground (5 systems) ───┤
+Signal Sources ──→  ├─ Crypto ML Edge ────────────────┼──→ Cross Aggregation
+                    ├─ Mercury2 ──────────────────────┤    (aggregator.py)
+                    ├─ Crypto Signal Engine ───────────┤         │
+                    ├─ ML Crypto Predictor ────────────┤         ▼
+                    ├─ Claude Gainer ML ──────────────┤    Quality Gate
+                    └─ FreshPicks DNA ────────────────┘    (bundle_baby)
+                                                              │
+                    DNA/Genome Engine                          ▼
+                    (evolves Baby combos)               Discord Picks
+                             │                         (#paper-trade)
+                    Meta-Strategy Engine
+                    (permutes all systems)
+```
+
+### Bundle-Baby Quality Gate Flow
+1. Strategy Registry ingests picks from all systems → JSON envelope
+2. Bundle-Baby classifies by symbol scope / timeframe / direction
+3. Forward-test tracking in `bundle_babies.db`
+4. Only bundles passing validation (min Sharpe, min trades, min WR) → Discord
+5. Discord alerts include quality-score badge
+
+### Key Databases
+
+| Database | Location | Purpose |
+|----------|----------|---------|
+| `bundle_babies.db` | `battleground/data/` | Bundle forward-test tracking |
+| `forward_test.db` | `incubator/` | Individual strategy forward tests |
+| `coinglass.db` | `coinglass_strategies/data/` | Ratio history + paper portfolio |
+| `kimi_trading.db` | `KIMI_RISEOFTHECLAW/data/` | KIMI signal persistence |
+| `signal_tracker.db` | `KIMI_RISEOFTHECLAW/data/` | KIMI TP/SL validation |
+| `meta_strategy.db` | `meta_strategy/` | Meta-strategy permutation results |
+| `strategy_registry.db` | `genome/` | DNA strategy registry |
+| `strategy_registry.json` | `stabilization/` | Master registry (209 KB) |
+
+### Existing Documentation
+
+| File | Purpose |
+|------|---------|
+| `strategy_catalog.md` | Master strategy index |
+| `STRATEGY_INVENTORY_COMPLETE.md` | Full inventory |
+| `STRATEGY_COMPARISON_MATRIX.md` | Side-by-side comparison |
+| `STRATEGY_GRAVEYARD.md` | Deprecated strategies |
+| `STRATEGY_SELECTION_COMMITTEE_REPORT.md` | Committee recommendations |
+| `incubator/BABY_STRATEGY_INVENTORY.md` | Baby strategy inventory (442) |
+| `strategy_variations.json` | Parameter variations catalog |
+
+### Statistically Proven Winners
+
+| Strategy | System | Asset | WR | p-value | Sharpe |
+|----------|--------|-------|----|---------|--------|
+| Connors RSI-2 | Alpha | SPY | 75.7% | 6×10⁻⁶ | 4.84 |
+| Connors RSI-2 | Alpha | QQQ | 75.3% | 8×10⁻⁶ | 6.55 |
+| VIX Spike Reversal | Alpha | SPX | 72% | 0.022 | 6.20 |
+| Forex USD Momentum | Alpha | Multi | 70% | 0.021 | ~1.8 |
+| Connors RSI-2 | Alpha | BTC | 62.5% | 0.009 | 2.35 |
+| Funding Rate Carry | Alpha | DOGE | 71% | ~0.042 | 8.19 |
+| Hash Ribbon Buy | Alpha | BTC | 78% | — | — |
+| FreshPicks DNA | FreshPicks | Multi | 95% | — | — |
+
+### Signal Aggregation & Discord
+
+| Module | Channel | Purpose |
+|--------|---------|---------|
+| `cross_aggregation/discord_notify.py` | Consensus picks | Quality-gated alerts |
+| `coinglass_strategies/discord_notify.py` | #paper-trade | Coinglass signals |
+| `ml_battleground/shared/discord_notify.py` | ML picks | System status, pick alerts |
+| `crypto_ml_edge/discord_notify.py` | ML edge | Scan results |
+| `mercury2/discord_notify.py` | Mercury | Ensemble alerts |
+| `sandbox/discord_notify.py` | Sandbox | Demo alerts |
+| `signal_aggregator/` | Multi-channel | Master picks routing |
+
+---
+
+> **Maintenance:** When adding new strategies to any system, update this file.
+>
+> **Related plans:**
+> - [Bundle-Baby Quality Gate](plans/2026-03-04-bundle-baby-quality-gate-discord.md)
+> - [Coinglass DNA Bundle Design](plans/2026-03-03-coinglass-dna-bundle-design.md)
+> - [Baby Strat #2: BTC-SPX Correlation](plans/2026-02-26-baby-strat-2-btcspx-correlation-design.md)

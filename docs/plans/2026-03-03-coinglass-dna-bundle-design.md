@@ -1,5 +1,7 @@
 # Coinglass DNA Bundle — Design Document
 
+> **Strategy Registry:** See [ALL_STRATEGIES.md](../ALL_STRATEGIES.md) for the full crypto strategy inventory across all systems.
+
 **Date:** 2026-03-03
 **Status:** Approved
 

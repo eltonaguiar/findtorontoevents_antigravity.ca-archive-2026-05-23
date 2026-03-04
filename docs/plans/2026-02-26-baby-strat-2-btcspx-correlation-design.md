@@ -1,5 +1,7 @@
 # Baby Strat #2: BTC-SPX Correlation Breakdown Detector
 
+> **Strategy Registry:** See [ALL_STRATEGIES.md](../ALL_STRATEGIES.md) for the full crypto strategy inventory across all systems.
+
 **Date:** 2026-02-26
 **Agent:** claude_code_01
 **File:** `incubator/agents/claude_code_01/crossasset_btcspx_corrbreakdown_v1.py`

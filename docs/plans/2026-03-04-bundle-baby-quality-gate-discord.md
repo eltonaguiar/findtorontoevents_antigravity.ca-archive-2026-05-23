@@ -1,5 +1,7 @@
 # Bundle-Baby Quality Gate for Discord Picks — Implementation Plan
 
+> **Strategy Registry:** See [ALL_STRATEGIES.md](../ALL_STRATEGIES.md) for the full crypto strategy inventory across all systems.
+
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
 **Goal:** Route all trading strategies through the Bundle-Baby pipeline so only forward-tested, quality-ranked strategies produce Discord picks — replacing the current "any 2 systems agree" consensus with a quality-gated flow.
