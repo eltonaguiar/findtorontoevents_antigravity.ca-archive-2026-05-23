@@ -618,6 +618,45 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 4, 2026 — Strategy Attribution + ML Health Monitor -->
+        <div class="update-entry" style="--dot-color: #8b5cf6;"
+          data-tags="discord,strategy,attribution,ml,health,monitor,performance,tracking,pipeline" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Mar 4, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Per-Strategy Attribution + ML Health Monitor
+          </div>
+          <div class="update-body">
+            <h4>Strategy Attribution in Discord Picks</h4>
+            <p>Discord pick notifications now show the <strong>specific strategy</strong> that generated each pick, not just the system name. For example, instead of just "alpha_engine", you'll see <code>alpha_engine → connors_rsi2</code> or <code>kimi → Funding Rate Arbitrage</code>.</p>
+            <table>
+              <tr><th>System</th><th>Before</th><th>After</th></tr>
+              <tr><td>Alpha Engine</td><td>"alpha_engine"</td><td><code>alpha_engine → connors_rsi2</code></td></tr>
+              <tr><td>KIMI</td><td>"kimi"</td><td><code>kimi → Funding Rate Arbitrage</code></td></tr>
+              <tr><td>DNA Genome</td><td>"genome"</td><td><code>genome → ema_cross_btc_1h</code></td></tr>
+            </table>
+
+            <h4>Per-Strategy Performance Track Record</h4>
+            <p>Each Discord pick now shows the <strong>historical track record</strong> of the specific strategy — win rate, profit factor, Sharpe ratio, and closed trade count. Data sourced from <code>strategy_performance.json</code> and <code>component_perf_daily.json</code>. Only displayed when 3+ closed trades exist.</p>
+
+            <h4>ML System Health Monitor</h4>
+            <p>New dedicated ML Discord channel receives:</p>
+            <ul>
+              <li><strong>Health reports every 6 hours</strong> — model freshness, last pick time (EST), active pick count, system status (HEALTHY/WARNING/CRITICAL/OFFLINE)</li>
+              <li><strong>Job failure alerts</strong> — when any ML training or scanning workflow fails, an immediate red alert with the run link is sent</li>
+              <li><strong>ML-originated consensus picks</strong> — when the cross-system aggregator produces picks involving ML systems, a summary is forwarded to the ML channel</li>
+            </ul>
+            <p>Covers 8 ML systems: ML Crypto Predictor, Battleground A/B/C, Crypto ML Edge, Mercury 2, Claude Gainer ML, RL Agent.</p>
+
+            <h4>Pipeline Changes</h4>
+            <ul>
+              <li>Cross-system aggregator now carries <code>strategy</code> and <code>source_strategies</code> fields through the consensus pipeline</li>
+              <li>11 ML workflows updated with failure notification steps</li>
+              <li>New <code>DISCORD_ML_CHANNEL</code> GitHub secret configured</li>
+            </ul>
+          </div>
+        </div>
+
     <!-- Mar 3, 2026 — Sandbox Fund-Grade Enhancement: Regime Gate + Context Fields -->
         <div class="update-entry" style="--dot-color: #f59e0b;"
           data-tags="sandbox,freshpicks,regime,fear-greed,quality-gate,discord,agreement,forward-tracking" data-category="trading" data-types="feature,improvement">
