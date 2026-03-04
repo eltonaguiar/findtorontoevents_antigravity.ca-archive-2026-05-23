@@ -618,6 +618,72 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 3, 2026 — Mercury AI Feedback: Production Safety + Signal Quality -->
+        <div class="update-entry" style="--dot-color: #ef4444;"
+          data-tags="mercury,circuit-breaker,garch,monte-carlo,volatility,risk,security,testing,picks-router" data-category="trading" data-types="feature,improvement,fix">
+          <div class="update-date">Mar 3, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Mercury AI Feedback: Production Safety + Signal Quality Upgrade
+          </div>
+          <div class="update-body">
+            <p>Comprehensive system hardening based on Mercury AI's code review. Six critical improvements to make our Discord picks worthy of real money.</p>
+
+            <h4>Security Fix</h4>
+            <ul>
+              <li>Removed plaintext FTP credentials from git tracking</li>
+              <li>Fixed garbled <code>.gitignore</code> entries</li>
+            </ul>
+
+            <h4>Circuit Breaker Hardened</h4>
+            <ul>
+              <li>Circuit breaker is now <strong>mandatory</strong> — if the safety module fails to load, the entire picks router refuses to start</li>
+              <li>YELLOW-level pick caps (50% reduction) centralized in <code>PicksRouter.get_max_picks()</code> — all callers get consistent behavior</li>
+              <li>Previously: import failure silently proceeded without drawdown protection</li>
+            </ul>
+
+            <h4>GARCH Volatility Forecaster</h4>
+            <ul>
+              <li>New <code>crypto_vol_forecaster</code> module — GARCH(1,1) per-symbol volatility forecasts using live Binance data</li>
+              <li>EWMA fallback when GARCH fitting fails or <code>arch</code> library unavailable</li>
+              <li>15-minute cache to avoid redundant API calls during scan cycles</li>
+              <li>Feeds into Monte Carlo pre-trade scoring and future dynamic TP/SL</li>
+            </ul>
+
+            <h4>Monte Carlo Pre-Trade Scorer</h4>
+            <ul>
+              <li>Every signal now scored via 300 simulated price paths (geometric Brownian motion) before reaching Discord</li>
+              <li>Computes probability of hitting TP vs SL, expected net P&L after transaction costs</li>
+              <li>Grades signals A/B/C/F — only F-grade signals get downgraded from <code>#master-picks</code> to <code>#freshpicks</code></li>
+              <li>Integrates existing <code>cost_model.py</code> (tier1: 0.35%, tier2: 0.50%, tier3: 0.80% round-trip)</li>
+              <li>Conservative thresholds — we don't want to over-filter</li>
+            </ul>
+
+            <h4>Quick-Win Signal Filters</h4>
+            <ul>
+              <li>Confidence threshold raised from 0.60 to <strong>0.62</strong> — cuts lowest-edge trades</li>
+              <li>Max open positions capped at <strong>15</strong> concurrent picks</li>
+            </ul>
+
+            <h4>Test Suite (30 tests)</h4>
+            <ul>
+              <li>22 integration tests covering full routing pipeline: circuit breaker, validation, freshness, scoring, routing</li>
+              <li>5 pre-trade scorer tests (good RR, bad RR, invalid TP/SL, costs, shorts)</li>
+              <li>3 volatility forecaster tests (EWMA fallback, caching, API failure)</li>
+            </ul>
+
+            <h4>Where You'll See the Benefits</h4>
+            <table>
+              <tr><td><strong>Discord #master-picks</strong></td><td>Higher quality — F-grade signals no longer reach this channel</td></tr>
+              <tr><td><strong>Discord #freshpicks</strong></td><td>Slightly more selective (0.62 threshold), but F-grade master downgrades land here</td></tr>
+              <tr><td><strong>All channels</strong></td><td>Circuit breaker now GUARANTEED active — RED/HALT blocks all sends</td></tr>
+              <tr><td><strong>Signal metadata</strong></td><td>Each pick now carries <code>mc_grade</code>, <code>mc_prob_tp</code>, <code>mc_rr_ratio</code>, <code>mc_vol</code></td></tr>
+            </table>
+
+            <p><strong>Mercury AI assessment:</strong> System maturity upgraded from ~30% to ~50% of hedge-fund-grade. Core predictive pipeline (feature engineering, model training, walk-forward CV) was already built but Mercury missed it — the real gap was wiring it all together.</p>
+          </div>
+        </div>
+
     <!-- Mar 3, 2026 — Anti-Spam Dedup + Improved Discord Embeds -->
         <div class="update-entry" style="--dot-color: #f59e0b;"
           data-tags="discord,picks,dedup,spam,embed,expiry,consensus,ci,github-actions" data-category="trading" data-types="improvement,fix">
