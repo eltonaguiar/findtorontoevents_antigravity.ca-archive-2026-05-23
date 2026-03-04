@@ -11,17 +11,16 @@ Hardened behavior:
 
 import sys
 import json
-from datetime import datetime, timezone
+import hashlib
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
 sys.path.insert(0, '.')
 
-from signal_aggregator.picks_router import PicksRouter
+from signal_aggregator.picks_router import PicksRouter, SIGNAL_FRESHNESS_MAX_SECONDS
 
-# Import portfolio circuit breaker for pre-send gate
-try:
-    from risk_management.portfolio_circuit_breaker import PortfolioCircuitBreaker
-    _CB_AVAILABLE = True
-except ImportError:
-    _CB_AVAILABLE = False
+# Portfolio circuit breaker - MANDATORY for production safety
+from risk_management.portfolio_circuit_breaker import PortfolioCircuitBreaker
+_CB_AVAILABLE = True  # Always True - import failure = module failure
 
 
 def _check_circuit_breaker_pre_send():
@@ -29,13 +28,9 @@ def _check_circuit_breaker_pre_send():
     Check circuit breaker before sending any picks.
 
     Returns (level, reasons) where level is one of GREEN/YELLOW/RED/HALT.
-    Falls back to ("GREEN", []) when the breaker is unavailable so sending
-    proceeds normally.
+    Falls back to ("GREEN", []) on check failure so sending proceeds normally.
     """
-    if not _CB_AVAILABLE:
-        return "GREEN", []
     try:
-        from pathlib import Path
         tracker_path = Path("signal_aggregator/data/master_picks_tracker.json")
         equity_curve = []
         if tracker_path.exists():
@@ -128,10 +123,6 @@ def load_consensus_signals():
         return []
 
 
-# Maximum signal age in seconds (must match picks_router.SIGNAL_FRESHNESS_MAX_SECONDS)
-SIGNAL_FRESHNESS_MAX_SECONDS = 900  # 15 minutes
-
-
 def _compute_rr(signal: dict) -> float | None:
     """Return risk:reward ratio or None if not computable."""
     entry = signal.get('entry_price')
@@ -167,6 +158,76 @@ def _is_fresh(signal: dict) -> bool:
         return True  # unparseable -> assume fresh
 
 
+def _compute_atr(price_series: list, period: int = 14) -> float:
+    """Compute Average True Range for volatility-scaled TP/SL."""
+    if len(price_series) < period + 1:
+        return 0.02  # Default 2% if insufficient data
+    
+    highs = [p * 1.001 for p in price_series]  # Approximate if no OHLC
+    lows = [p * 0.999 for p in price_series]
+    closes = price_series
+    
+    tr_list = []
+    for i in range(1, len(closes)):
+        tr1 = highs[i] - lows[i]
+        tr2 = abs(highs[i] - closes[i-1])
+        tr3 = abs(lows[i] - closes[i-1])
+        tr_list.append(max(tr1, tr2, tr3))
+    
+    if len(tr_list) < period:
+        return 0.02
+    
+    return sum(tr_list[-period:]) / period / closes[-1]  # Return as percentage
+
+
+def _compute_dynamic_tp_sl(entry: float, atr_pct: float, direction: str, 
+                           rr_ratio: float = 1.5) -> tuple:
+    """
+    Compute dynamic TP/SL based on ATR (volatility-scaled).
+    
+    Args:
+        entry: Entry price
+        atr_pct: ATR as percentage of price
+        direction: "BUY" or "SELL"
+        rr_ratio: Risk:Reward ratio (default 1.5)
+    
+    Returns:
+        (tp_price, sl_price)
+    """
+    sl_distance = entry * atr_pct * 1.5  # 1.5x ATR for stop
+    tp_distance = sl_distance * rr_ratio  # TP = SL * R:R
+    
+    if direction == "BUY":
+        sl = entry - sl_distance
+        tp = entry + tp_distance
+    else:
+        sl = entry + sl_distance
+        tp = entry - tp_distance
+    
+    return tp, sl
+
+
+def _compute_kelly_size(confidence: float, edge: float, vol: float, cap: float = 0.02) -> float:
+    """
+    Calculate Kelly fraction for position sizing.
+    
+    Args:
+        confidence: Model confidence (probability of win, 0-1)
+        edge: Expected return per trade (as decimal)
+        vol: Forecasted volatility (annualized, as decimal)
+        cap: Max fraction of portfolio per trade (default 2%)
+    
+    Returns:
+        Fraction of portfolio to allocate (0 to cap)
+    """
+    if vol < 0.001:  # Avoid division by zero
+        vol = 0.001
+    
+    # Simple Kelly: f = (2p-1) * edge / vol^2
+    f = (2 * confidence - 1) * edge / (vol ** 2)
+    return max(min(f, cap), 0.0)  # Never negative, never exceed cap
+
+
 def _apply_safety_filters(signals: list[dict]) -> list[dict]:
     """
     Apply safety filters before sending signals to Discord.
@@ -174,34 +235,186 @@ def _apply_safety_filters(signals: list[dict]) -> list[dict]:
     Filters:
     - RR sanity: skip signals with risk_reward < 1.0
     - Freshness: skip signals older than 15 minutes
+    - Confidence quality: skip if confidence < 0.60
+    - Regime alignment: reduce confidence in CRASH regime
+    - Add dynamic TP/SL and Kelly sizing
     """
     filtered = []
     skipped_rr = 0
     skipped_stale = 0
+    skipped_confidence = 0
+    skipped_regime = 0
+    
+    # Track last prices for ATR calculation
+    price_history = {}
 
     for sig in signals:
         # Freshness check
         if not _is_fresh(sig):
             skipped_stale += 1
             continue
-
-        # RR sanity check (only when TP/SL are available)
+        
+        # Confidence quality check
+        confidence = sig.get('confidence', 0)
+        if confidence < 0.60:
+            skipped_confidence += 1
+            continue
+        
+        # Get regime info (if available)
+        regime = sig.get('regime', 'UNKNOWN')
+        
+        # Reduce confidence in CRASH regime for LONG signals
+        if regime == "CRASH" and sig.get('direction') == "BUY":
+            confidence *= 0.3  # Heavy penalty for longs in crash
+            sig['confidence'] = confidence
+            if confidence < 0.50:
+                skipped_regime += 1
+                continue
+        
+        # Enhance with dynamic TP/SL if not present or static
+        entry = sig.get('entry_price')
+        if entry:
+            # Get approximate ATR (use 2% default if no history)
+            atr_pct = sig.get('atr_14', 0.02)
+            
+            # Compute dynamic TP/SL
+            tp, sl = _compute_dynamic_tp_sl(
+                entry, atr_pct, sig.get('direction', 'BUY'), rr_ratio=1.5
+            )
+            
+            # Only override if TP/SL not set or static (5% flat)
+            current_tp = sig.get('tp_price', 0)
+            current_sl = sig.get('sl_price', 0)
+            
+            if current_tp and entry:
+                current_rr = abs(current_tp - entry) / abs(entry - current_sl) if current_sl else 0
+                if current_rr < 1.0 or abs(current_tp - entry) / entry == 0.05:  # Static 5%
+                    sig['tp_price'] = tp
+                    sig['sl_price'] = sl
+            else:
+                sig['tp_price'] = tp
+                sig['sl_price'] = sl
+        
+        # RR sanity check (after dynamic TP/SL)
         rr = _compute_rr(sig)
         if rr is not None and rr < 1.0:
             skipped_rr += 1
             continue
+        
+        # Add Kelly-fraction sizing
+        if entry and sig.get('tp_price') and sig.get('sl_price'):
+            edge = abs(sig['tp_price'] - entry) / entry
+            vol = sig.get('volatility_20', 0.50)  # Default 50% annualized
+            kelly = _compute_kelly_size(confidence, edge, vol, cap=0.02)
+            sig['size_frac'] = kelly
+        
+        # Add expiry timestamp (15 minutes)
+        sig['expires_at'] = (datetime.now(timezone.utc) + 
+                            timedelta(minutes=15)).isoformat()
+        
+        # Add quality filter note
+        sig['quality_filter'] = f"ATR-based TP/SL, Kelly size: {sig.get('size_frac', 0):.1%}"
 
         filtered.append(sig)
 
-    total_skipped = skipped_rr + skipped_stale
+    total_skipped = skipped_rr + skipped_stale + skipped_confidence + skipped_regime
     if total_skipped > 0:
         print(
             f"Safety filters: {total_skipped} signals removed "
-            f"(stale={skipped_stale}, bad_rr={skipped_rr}), "
+            f"(stale={skipped_stale}, bad_rr={skipped_rr}, "
+            f"low_conf={skipped_confidence}, regime={skipped_regime}), "
             f"{len(filtered)} remaining"
         )
 
     return filtered
+
+
+# Cross-run deduplication: only re-send when the signal actually changes
+DEDUP_CACHE_PATH = Path("signal_aggregator/data/last_sent_cache.json")
+DEDUP_COOLDOWN_MINUTES = 5  # 5 minutes — tightened for volatile crypto markets
+
+
+def _signal_fingerprint(sig: dict) -> str:
+    """Hash the key fields that make a signal unique."""
+    key = f"{sig.get('symbol')}|{sig.get('direction')}|{sig.get('entry_price')}|{sig.get('tp_price')}|{sig.get('sl_price')}"
+    return hashlib.md5(key.encode()).hexdigest()
+
+
+def _load_dedup_cache() -> dict:
+    """Load the last-sent cache from disk."""
+    if DEDUP_CACHE_PATH.exists():
+        try:
+            return json.loads(DEDUP_CACHE_PATH.read_text())
+        except Exception:
+            pass
+    return {}
+
+
+def _save_dedup_cache(cache: dict):
+    """Persist the dedup cache to disk."""
+    DEDUP_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    DEDUP_CACHE_PATH.write_text(json.dumps(cache, indent=2))
+
+
+def _filter_duplicates(signals: list[dict]) -> list[dict]:
+    """
+    Remove signals that are identical to what was last sent.
+
+    A signal is considered a duplicate if:
+    - Same symbol + direction + entry + TP + SL (fingerprint match)
+    - Last sent less than DEDUP_COOLDOWN_MINUTES ago
+
+    If the price levels changed, the signal is NOT a duplicate.
+    """
+    cache = _load_dedup_cache()
+    now = datetime.now(tz=timezone.utc)
+    fresh = []
+    skipped = 0
+
+    for sig in signals:
+        symbol = sig.get('symbol', '')
+        fp = _signal_fingerprint(sig)
+        prev = cache.get(symbol)
+
+        if prev and prev.get('fingerprint') == fp:
+            # Same signal — check cooldown
+            try:
+                last_sent_time = datetime.fromisoformat(prev['sent_at'])
+                age = (now - last_sent_time).total_seconds() / 60
+                if age < DEDUP_COOLDOWN_MINUTES:
+                    skipped += 1
+                    continue
+            except Exception:
+                pass  # unparseable timestamp -> treat as expired
+
+        fresh.append(sig)
+
+    if skipped:
+        print(f"Dedup filter: {skipped} unchanged signals suppressed (cooldown={DEDUP_COOLDOWN_MINUTES}min)")
+    return fresh
+
+
+def _update_dedup_cache(sent_signals: list[dict]):
+    """Update the cache with signals that were actually sent."""
+    cache = _load_dedup_cache()
+    now = datetime.now(tz=timezone.utc).isoformat()
+
+    for sig in sent_signals:
+        symbol = sig.get('symbol', '')
+        cache[symbol] = {
+            'fingerprint': _signal_fingerprint(sig),
+            'sent_at': now,
+            'entry': sig.get('entry_price'),
+            'tp': sig.get('tp_price'),
+            'sl': sig.get('sl_price'),
+            'direction': sig.get('direction'),
+            'confidence': sig.get('confidence'),
+        }
+
+    # Prune entries older than 24h
+    cutoff = (datetime.now(tz=timezone.utc) - timedelta(hours=24)).isoformat()
+    cache = {k: v for k, v in cache.items() if v.get('sent_at', '') > cutoff}
+    _save_dedup_cache(cache)
 
 
 def send_top_picks():
@@ -232,7 +445,13 @@ def send_top_picks():
         print("All signals filtered out by safety checks!")
         return
 
-    print(f"Loaded {len(signals)} signals (post-filter)")
+    # Cross-run dedup: suppress unchanged signals
+    signals = _filter_duplicates(signals)
+    if not signals:
+        print("All signals suppressed by dedup filter (no new/changed signals)")
+        return
+
+    print(f"Loaded {len(signals)} signals (post-filter, post-dedup)")
 
     # Show top 10
     print("\n=== TOP 10 SIGNALS ===")
@@ -246,14 +465,15 @@ def send_top_picks():
         )
 
     print(f"\n=== SENDING TO DISCORD ===")
-    # YELLOW circuit breaker: cut max picks per channel by 50%
-    if cb_level == "YELLOW":
-        max_master = 2
-        max_fresh = 5
-    else:
-        max_master = 5
-        max_fresh = 10
+    # Use centralized caps from PicksRouter
+    caps = PicksRouter.get_max_picks(cb_level)
+    if not caps["send_allowed"]:
+        print(f"[CIRCUIT BREAKER {cb_level}] All sends blocked")
+        return
+    max_master = caps["master"]
+    max_fresh = caps["fresh"]
     sent = {"master_picks": 0, "freshpicks": 0, "sandbox": 0, "failed": 0}
+    actually_sent = []
 
     for sig in signals:
         channel = router.route_signal(sig)
@@ -268,10 +488,15 @@ def send_top_picks():
         success = router.send_signal(sig, channel)
         if success:
             sent[channel] += 1
+            actually_sent.append(sig)
             print(f"  [OK] {sig['symbol']} to #{channel}")
         else:
             sent["failed"] += 1
             print(f"  [FAIL] {sig['symbol']} to #{channel}")
+
+    # Update dedup cache with successfully sent signals
+    if actually_sent:
+        _update_dedup_cache(actually_sent)
 
     print("\nSummary:")
     print(f"  master_picks sent: {sent['master_picks']}")

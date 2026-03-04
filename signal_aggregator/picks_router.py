@@ -35,13 +35,9 @@ except ImportError:
     PRICE_FETCHER_AVAILABLE = False
     logger.warning("Price fetcher not available")
 
-# Import portfolio circuit breaker
-try:
-    from risk_management.portfolio_circuit_breaker import PortfolioCircuitBreaker, CircuitBreakerStatus
-    CIRCUIT_BREAKER_AVAILABLE = True
-except ImportError:
-    CIRCUIT_BREAKER_AVAILABLE = False
-    logger.warning("Portfolio circuit breaker not available — running without drawdown protection")
+# Portfolio circuit breaker — MANDATORY for production safety
+from risk_management.portfolio_circuit_breaker import PortfolioCircuitBreaker, CircuitBreakerStatus
+CIRCUIT_BREAKER_AVAILABLE = True  # Always True now — import failure = module failure
 
 
 # Maximum age (in seconds) for a signal to be considered fresh.
@@ -82,6 +78,19 @@ class PicksRouter:
 
         # Load core whitelist for strategy routing (backwards-compatible)
         self._core_whitelist = self._load_core_whitelist()
+
+    @staticmethod
+    def get_max_picks(cb_level: str) -> dict:
+        """Centralized pick caps based on circuit breaker level.
+
+        Single source of truth for how many picks each channel can send
+        at each circuit breaker level.
+        """
+        if cb_level in ("RED", "HALT"):
+            return {"master": 0, "fresh": 0, "send_allowed": False}
+        if cb_level == "YELLOW":
+            return {"master": 2, "fresh": 5, "send_allowed": True}
+        return {"master": 5, "fresh": 10, "send_allowed": True}
 
     # ------------------------------------------------------------------
     # Freshness SLA
@@ -566,26 +575,25 @@ class PicksRouter:
         direction = signal.get('direction', 'NEUTRAL')
         confidence = signal.get('confidence', 0)
         system = signal.get('system', 'unknown')
-        
+
         # Try to get substrategy info
         substrategy = signal.get('substrategy') or signal.get('strategy')
         if substrategy:
-            # Format: system/substrategy or just substrategy
             system_display = f"{system}/{substrategy}"
         else:
             system_display = system
-        
+
         # Determine color based on direction and channel
         if channel == 'master_picks':
             color = 0x00ff00  # Green for master picks
-            title = f"MASTER PICK: {symbol} {direction}"
+            title = f"MASTER PICK — {symbol} — {direction}"
         elif channel == 'freshpicks':
             color = 0x3498db  # Blue for fresh picks
             title = f"{symbol} {direction}"
         else:
             color = 0x95a5a6  # Gray for sandbox
             title = f"{symbol} {direction} (Low Confidence)"
-        
+
         # Build fields
         fields = [
             {
@@ -599,33 +607,45 @@ class PicksRouter:
                 'inline': True
             }
         ]
-        
+
+        # Add consensus info (agreeing systems)
+        consensus_count = signal.get('consensus_count', 1)
+        total_systems = signal.get('total_systems', 1)
+        agreeing = signal.get('agreeing_systems') or signal.get('systems') or []
+        if consensus_count > 1 or agreeing:
+            systems_str = ", ".join(agreeing[:5]) if agreeing else f"{consensus_count} systems"
+            fields.append({
+                'name': f'Consensus ({consensus_count}/{total_systems})',
+                'value': systems_str,
+                'inline': False
+            })
+
         # Add price info if available
         entry = signal.get('entry_price')
         tp = signal.get('tp_price')
         sl = signal.get('sl_price')
-        
+
         if entry:
             fields.append({
                 'name': 'Entry',
                 'value': f"${entry:,.2f}",
                 'inline': True
             })
-        
+
         if tp:
             fields.append({
                 'name': 'Target',
                 'value': f"${tp:,.2f}",
                 'inline': True
             })
-        
+
         if sl:
             fields.append({
                 'name': 'Stop Loss',
                 'value': f"${sl:,.2f}",
                 'inline': True
             })
-        
+
         # Calculate R:R if both TP and SL available
         if tp and sl and entry:
             risk = abs(entry - sl)
@@ -637,7 +657,16 @@ class PicksRouter:
                     'value': f"1:{rr:.2f}",
                     'inline': True
                 })
-        
+
+        # Add signal expiry (15 min from now — Discord relative timestamp)
+        from datetime import timedelta
+        expires_at = datetime.now(tz=timezone.utc) + timedelta(minutes=15)
+        fields.append({
+            'name': 'Expires',
+            'value': f"<t:{int(expires_at.timestamp())}:R>",
+            'inline': True
+        })
+
         # Add ML quality score if available
         quality = signal.get('ml_quality', {})
         if quality and isinstance(quality, dict):
@@ -648,23 +677,23 @@ class PicksRouter:
                     'value': f"{quality_score:.1%}",
                     'inline': True
                 })
-        
+
         embed = {
             'title': title,
             'color': color,
             'fields': fields,
-            'timestamp': datetime.now().isoformat(),
+            'timestamp': datetime.now(tz=timezone.utc).isoformat(),
             'footer': {
                 'text': f'{system} | KIMI Research'
             }
         }
-        
+
         # Add description for master picks
         if channel == 'master_picks':
             embed['description'] = (
                 f"**High-confidence {direction} signal**\n"
-                f"This signal meets our strict master pick criteria "
-                f"({confidence:.1%} confidence). Consider position sizing appropriately."
+                f"Consensus: {consensus_count}/{total_systems} systems agree "
+                f"({confidence:.1%} confidence)"
             )
         
         return embed
