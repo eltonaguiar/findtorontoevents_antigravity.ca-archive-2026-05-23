@@ -592,7 +592,10 @@ def main():
     
     if args.import_json:
         executor.import_from_json(args.import_json, args.system)
-    
+        # If only importing, exit (don't fall into continuous loop)
+        if not args.run_once:
+            return
+
     if args.run_once:
         executor.scan_all_signals()
     else:
