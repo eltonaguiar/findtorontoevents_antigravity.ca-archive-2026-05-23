@@ -1,0 +1,33 @@
+name: Parquet Data Ingestion
+
+on:
+  schedule:
+    - cron: '0 */4 * * *'  # Every 4 hours
+  workflow_dispatch:
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          pip install pandas numpy requests pyarrow
+
+      - name: Run ingestion
+        run: |
+          python -m data_pipeline.live_ingest --intervals 1h 4h --limit 500
+
+      - name: Commit new data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/parquet/ || true
+          git diff --cached --quiet || git commit -m "data: Parquet ingest $(date -u +%Y-%m-%dT%H:%M)"
+          git push || true
