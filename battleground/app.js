@@ -1941,14 +1941,6 @@ function renderUnregisteredStrategies() {
     return;
   }
 
-  // Group by source
-  const groups = {};
-  for (const s of unregistered) {
-    const src = s.source || "unknown";
-    if (!groups[src]) groups[src] = [];
-    groups[src].push(s);
-  }
-
   // Classify unregistered strategies with actionable flags
   const awaitingBacktest = [];
   const bundleCandidates = [];
