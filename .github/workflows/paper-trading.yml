@@ -1,0 +1,70 @@
+name: Paper Trading Portfolio
+
+on:
+  schedule:
+    - cron: '0 */4 * * *'     # Every 4 hours
+  workflow_dispatch:            # Manual trigger
+
+permissions:
+  contents: write
+
+jobs:
+  run-scanner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT }}
+
+      - name: Fix submodule entry
+        run: |
+          git rm --cached tmp/fte_clone 2>/dev/null || true
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Run paper trading scanner
+        env:
+          DISCORD_WEBHOOK_PAPER_TRADE: ${{ secrets.DISCORD_WEBHOOK_PAPER_TRADE }}
+          CRYPTOQUANT_API_KEY: ${{ secrets.CRYPTOQUANT_API_KEY }}
+          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+        run: |
+          echo "=== Paper Trading Scanner v1.0 ==="
+          echo "Time: $(date -u)"
+          python -m paper_trading
+
+      - name: Count active positions
+        id: count
+        run: |
+          if [ -f paper_trading/data/active_picks.json ]; then
+            COUNT=$(python3 -c "import json; print(len(json.load(open('paper_trading/data/active_picks.json'))))")
+          else
+            COUNT=0
+          fi
+          echo "count=$COUNT" >> $GITHUB_OUTPUT
+          echo "Active positions: $COUNT"
+
+      - name: Commit data snapshots
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add paper_trading/data/*.json paper_trading/data/*.db 2>/dev/null || true
+          TIMESTAMP=$(date -u +"%Y-%m-%d %H:%M UTC")
+          git commit -m "Paper trading scan [$TIMESTAMP] -- ${{ steps.count.outputs.count }} active positions" || echo "No changes to commit"
+
+      - name: Push with retry
+        run: |
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push && break
+            echo "Push attempt $i failed, retrying..."
+            sleep 5
+          done

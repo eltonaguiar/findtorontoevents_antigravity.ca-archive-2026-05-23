@@ -618,6 +618,49 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 4, 2026 — Paper Trading Portfolio System -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="paper-trading,portfolio,strategies,discord,free-api,crypto,defi,sentiment,derivatives,on-chain" data-category="trading" data-types="feature,major">
+          <div class="update-date">Mar 4, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Paper Trading Portfolio System — 10 Strategies, 9 Portfolios
+          </div>
+          <div class="update-body">
+            <h4>Overview</h4>
+            <p>A complete paper trading system built on <strong>10 new strategies</strong> using free crypto data APIs, tracked across <strong>9 independent portfolios</strong> ($10K each, $90K total paper capital). Results auto-posted to Discord <code>#paper-trade</code> every 4 hours.</p>
+
+            <h4>10 Strategies (Free Data Sources)</h4>
+            <table>
+              <tr><th>Strategy</th><th>Source</th><th>Type</th><th>Edge</th></tr>
+              <tr><td>DeFi TVL Momentum</td><td>DeFiLlama</td><td>On-Chain</td><td>Buy tokens with TVL growing &gt;10%/week</td></tr>
+              <tr><td>Fear &amp; Greed Contrarian</td><td>Alternative.me</td><td>Sentiment</td><td>Buy extreme fear, sell extreme greed</td></tr>
+              <tr><td>Funding Rate Carry</td><td>Binance Futures</td><td>Derivatives</td><td>Short overheated perps, long underfunded</td></tr>
+              <tr><td>Volume Breakout</td><td>Binance</td><td>Technical</td><td>3x volume + above 20d SMA</td></tr>
+              <tr><td>Stablecoin Supply Ratio</td><td>CoinGecko</td><td>On-Chain</td><td>SSR declining = buying power</td></tr>
+              <tr><td>Exchange Netflow</td><td>CryptoQuant</td><td>On-Chain</td><td>Large outflows = accumulation</td></tr>
+              <tr><td>RSI-2 Mean Reversion</td><td>Binance</td><td>Technical</td><td>Connors RSI-2 on crypto</td></tr>
+              <tr><td>Whale Accumulation</td><td>Binance</td><td>Hybrid</td><td>5x volume + price dip</td></tr>
+              <tr><td>Cross-Exchange Spread</td><td>Binance + Kraken</td><td>Arbitrage</td><td>Price divergence convergence</td></tr>
+              <tr><td>BTC Dominance Rotation</td><td>CoinGecko</td><td>Macro</td><td>Alt rotation when BTC.D falls</td></tr>
+            </table>
+
+            <h4>9 Portfolios</h4>
+            <p><strong>By Strategy Type (6):</strong> Technical, Sentiment, On-Chain, Derivatives, Smart Money, Macro</p>
+            <p><strong>By Conviction Tier (3):</strong> High Conviction (3+ strategies agree), Medium (2 agree), Speculative (single strategy)</p>
+
+            <h4>Where to See Picks</h4>
+            <p><strong>Discord:</strong> <code>#paper-trade</code> channel — real-time entry/exit alerts + 4-hourly portfolio summaries with P&amp;L tables</p>
+            <p><strong>GitHub:</strong> <code>paper_trading/data/portfolios.json</code> and <code>active_picks.json</code> committed every 4 hours</p>
+
+            <h4>Risk Management</h4>
+            <p>2% equity risk per trade, ATR-based position sizing, 10% max per-symbol exposure, 0.7% transaction cost model, 7-day max hold, SQLite persistence with JSON snapshots.</p>
+
+            <h4>Automation</h4>
+            <p>GitHub Actions every 4 hours: scans all 10 strategies, allocates picks, checks TP/SL, updates portfolio, posts to Discord, commits data snapshots.</p>
+          </div>
+        </div>
+
     <!-- Mar 4, 2026 — Opposite Day Paper-Trade Experiment -->
         <div class="update-entry" style="--dot-color: #f59e0b;"
           data-tags="opposite-day,paper-trade,contrarian,sandbox,discord,predictions,experiment,timeline" data-category="trading" data-types="feature,experiment">
