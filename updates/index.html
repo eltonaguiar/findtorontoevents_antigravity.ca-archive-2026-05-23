@@ -619,6 +619,104 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 4, 2026 — Discord Message Enhancement: Strategy Stats + Confidence Breakdown + Heartbeats -->
+        <div class="update-entry" style="--dot-color: #8B5CF6;"
+          data-tags="discord,notifications,transparency,confidence,heartbeat,strategy-stats,paper-trade,master-picks,fresh-picks" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Mar 4, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Discord Message Enhancement &mdash; Strategy Stats, Confidence Breakdown &amp; Heartbeats
+          </div>
+          <div class="update-body">
+            <h4>Problem</h4>
+            <p>Discord pick messages showed a confidence percentage with no explanation of what it meant. Strategy-specific win/loss stats were missing from most channels. When scans found no qualifying picks, channels went silent &mdash; users couldn&rsquo;t tell if the system was down or just waiting.</p>
+
+            <h4>Enhancement 1: Strategy-Specific Stats on Every Pick</h4>
+            <p>Every pick now shows the track record of its specific strategy, even if it&rsquo;s brand new (&ldquo;0 trades &mdash; tracking started&rdquo;). Added per-symbol history (e.g., &ldquo;SOLUSDT LONGs: 3W/1L (75%)&rdquo;) and per-system strategy attribution with rolling win rates.</p>
+            <table>
+              <tr><th>Channel</th><th>Before</th><th>After</th></tr>
+              <tr><td>#paper-trade</td><td>Confidence bar only</td><td>Strategy WR/PF + symbol history</td></tr>
+              <tr><td>#notifications</td><td>Lead strategy only</td><td>Per-system stats with WR inline</td></tr>
+              <tr><td>#dna-master-picks</td><td>Aggregate master stats</td><td>+ Contributing strategies + individual WR</td></tr>
+            </table>
+
+            <h4>Enhancement 2: Confidence Breakdown</h4>
+            <p>Confidence scores now include an inline explanation showing exactly what contributed:</p>
+            <p><code>Base: 72% &rarr; +8% consensus (4 agree) &rarr; +5% WR &rarr; +2% Sharpe &rarr; +3% playbook = 90%</code></p>
+            <p>The breakdown is computed in the aggregator and passed through to all notification modules. Only non-zero components are shown.</p>
+
+            <h4>Enhancement 3: &ldquo;No Picks&rdquo; Heartbeat</h4>
+            <p>All pick channels now receive a heartbeat when scans complete but find no qualifying signals. Includes: scan timestamp, symbols scanned, reason no picks qualified, and active positions count. Per-channel throttling (30 min) prevents spam.</p>
+
+            <h4>Architecture</h4>
+            <p>Created shared <code>utils/</code> package with <code>discord_format.py</code> (strategy stats + confidence formatting) and <code>discord_heartbeat.py</code> (no-picks notifications with throttling). All notification modules use these shared helpers to eliminate formatting duplication.</p>
+
+            <h4>Files Changed</h4>
+            <ul>
+              <li><strong>New:</strong> <code>utils/discord_format.py</code>, <code>utils/discord_heartbeat.py</code></li>
+              <li><strong>Modified:</strong> <code>cross_aggregation/aggregator.py</code> (confidence breakdown), <code>cross_aggregation/discord_notify.py</code>, <code>cross_aggregation/dna_master_tracker.py</code>, <code>coinglass_strategies/discord_notify.py</code>, <code>coinglass_strategies/scanner.py</code>, <code>coinglass_strategies/ratio_store.py</code></li>
+            </ul>
+          </div>
+        </div>
+
+    <!-- Mar 4, 2026 — Forward Tracking & Coinglass: Geo-Block Fix + Universal Import -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="forward-tracking,coinglass,geo-block,failover,ccxt,multi-source,kucoin,kraken,okx,coincap,github-actions,universal-import" data-category="trading" data-types="bugfix,feature,improvement">
+          <div class="update-date">Mar 4, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major Fix</span>
+            Forward Tracking &amp; Coinglass &mdash; Geo-Block Failover + Universal Signal Import
+          </div>
+          <div class="update-body">
+            <h4>Problem</h4>
+            <p>Forward Trade Tracking v2 was completely broken &mdash; all 3 exchanges via <code>ccxt</code> were geo-blocked from GitHub Actions runners (Binance 451, Bybit CloudFront 403, OKX wrong symbol format). Jobs ran for 38 min&ndash;2+ hours before timing out. Meanwhile, Coinglass DNA Scanner had <strong>zero successful runs ever</strong> due to git push race conditions with concurrent workflows.</p>
+
+            <h4>7-Exchange Failover (replaces ccxt)</h4>
+            <p>Replaced the <code>ccxt</code> library with KIMI&rsquo;s battle-tested <code>multi_source_fetcher.py</code> using raw HTTP &mdash; with non-geo-blocked exchanges prioritized first:</p>
+            <table>
+              <tr><th>#</th><th>Exchange</th><th>Geo-Blocked?</th><th>Status</th></tr>
+              <tr><td>1</td><td>KuCoin</td><td>No</td><td>Primary &mdash; confirmed working</td></tr>
+              <tr><td>2</td><td>Kraken</td><td>No</td><td>Backup</td></tr>
+              <tr><td>3</td><td>OKX</td><td>No</td><td>Backup</td></tr>
+              <tr><td>4</td><td>CoinCap</td><td>No</td><td>Backup</td></tr>
+              <tr><td>5</td><td>Binance</td><td>Yes (451)</td><td>Fallback</td></tr>
+              <tr><td>6</td><td>Bybit</td><td>Yes (403)</td><td>Fallback</td></tr>
+              <tr><td>7</td><td>yfinance</td><td>No</td><td>Last resort</td></tr>
+            </table>
+
+            <h4>Universal JSON Import (38 signals across 3 systems)</h4>
+            <p>Built a universal importer that handles all 3 system JSON formats automatically:</p>
+            <table>
+              <tr><th>System</th><th>Format</th><th>Signals</th></tr>
+              <tr><td>DNA Genome</td><td><code>{"picks": [...]}</code></td><td>3</td></tr>
+              <tr><td>Alpha Engine</td><td><code>[...]</code> (bare list)</td><td>30</td></tr>
+              <tr><td>KIMI</td><td><code>{"activePicks": [...]}</code></td><td>5</td></tr>
+            </table>
+            <p>Symbol normalization maps all variants (<code>BTC-USD</code>, <code>BTC/USDT</code>, <code>BTCUSD</code>) to a canonical <code>BTCUSDT</code> format.</p>
+
+            <h4>Fixes Applied</h4>
+            <ul>
+              <li><strong>Forward Tracking infinite loop:</strong> <code>--import-json</code> without <code>--run-once</code> entered <code>run_continuous()</code> &mdash; jobs stuck for hours. Now exits after import.</li>
+              <li><strong>Coinglass git push race:</strong> Replaced <code>git-auto-commit-action@v5</code> with manual <code>git pull --rebase + push</code> with 3 retries. <strong>First successful run ever achieved.</strong></li>
+              <li><strong>Forward Tracking push race:</strong> Same retry-with-rebase pattern applied.</li>
+              <li><strong>Alpha Engine import crash:</strong> <code>'list' object has no attribute 'get'</code> &mdash; fixed bare-list detection.</li>
+              <li><strong>KIMI field mapping:</strong> <code>entryPrice</code>/<code>targetPrice</code>/<code>stopPrice</code> mapped to internal fields.</li>
+            </ul>
+
+            <h4>Results</h4>
+            <table>
+              <tr><th>Metric</th><th>Before</th><th>After</th></tr>
+              <tr><td>Forward Tracking runtime</td><td>38 min&ndash;2+ hours (timeout)</td><td>1 min 47 sec</td></tr>
+              <tr><td>Coinglass successful runs</td><td>0 (never)</td><td>Every run</td></tr>
+              <tr><td>Signals imported</td><td>0 (all crashed)</td><td>38 across 3 systems</td></tr>
+              <tr><td>Exchange sources</td><td>3 (all blocked)</td><td>7 (4 non-blocked first)</td></tr>
+            </table>
+
+            <h4>Files Changed</h4>
+            <p><code>forward_trade_executor_v2.py</code> &middot; <code>KIMI_RISEOFTHECLAW/multi_source_fetcher.py</code> &middot; <code>.github/workflows/forward-tracking-v2.yml</code> &middot; <code>.github/workflows/coinglass-scanner.yml</code></p>
+          </div>
+        </div>
+
     <!-- Mar 4, 2026 — ML Health Monitor: Dashboard Links in Discord -->
         <div class="update-entry" style="--dot-color: #7c3aed;"
           data-tags="ml,discord,health-monitor,dashboard,rl-agent,ppo" data-category="trading" data-types="feature,improvement">
