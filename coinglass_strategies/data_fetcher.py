@@ -102,8 +102,8 @@ def fetch_okx(symbol: str) -> Dict[str, Optional[float]]:
     """Fetch from OKX Rubik long/short ratio endpoint."""
     _rate_limit("okx")
     okx_sym = symbol[:-4] + "-USDT" if symbol.endswith("USDT") else symbol
-    url = f"{OKX_API}/api/v5/rubik/stat/contracts-long-short-account-ratio"
-    data = _http_get(url, params={"instId": okx_sym, "period": "5m"})
+    url = f"{OKX_API}/api/v5/rubik/stat/contracts/long-short-account-ratio"
+    data = _http_get(url, params={"ccy": okx_sym.replace("-USDT", ""), "period": "5m"})
     result = {"global": None, "top_trader_account": None,
               "top_trader_position": None, "taker": None}
     if data and data.get("data"):

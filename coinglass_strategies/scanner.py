@@ -67,16 +67,19 @@ def main():
         return
 
     picks = None
-    if args.scan:
-        picks = cmd_scan()
-    if args.portfolio:
-        cmd_portfolio(picks)
-    if args.summary:
-        cmd_summary()
+    try:
+        if args.scan:
+            picks = cmd_scan()
+        if args.portfolio:
+            cmd_portfolio(picks)
+        if args.summary:
+            cmd_summary()
 
-    if not any([args.scan, args.portfolio, args.summary, args.init_db]):
-        picks = cmd_scan()
-        cmd_portfolio(picks)
+        if not any([args.scan, args.portfolio, args.summary, args.init_db]):
+            picks = cmd_scan()
+            cmd_portfolio(picks)
+    except Exception as exc:
+        logger.error("Scanner error (non-fatal): %s", exc)
 
     ratio_store.prune_old(days=60)
     logger.info("Done.")

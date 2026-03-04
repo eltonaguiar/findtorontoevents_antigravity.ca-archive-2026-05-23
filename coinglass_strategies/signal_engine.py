@@ -39,7 +39,9 @@ ACTIVE_PICKS_PATH = config.DATA_DIR / "active_picks.json"
 def fetch_and_store(symbol: str) -> Dict:
     ratios = fetch_all_ratios(symbol)
     funding = fetch_funding_rate(symbol)
-    ratio_store.store_ratios(symbol, ratios, funding_rate=funding)
+    # Only store if we got data from at least one source
+    if ratios.get("source") is not None:
+        ratio_store.store_ratios(symbol, ratios, funding_rate=funding)
     return ratios
 
 
