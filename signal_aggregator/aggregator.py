@@ -48,6 +48,7 @@ class Signal:
     sl_price: Optional[float] = None
     timeframe: str = "1h"
     strategy_dna: Optional[str] = None
+    strategy: str = ""
     quality_score: float = 0.0
     metadata: Dict = None
     
@@ -67,6 +68,7 @@ class Signal:
             'sl_price': self.sl_price,
             'timeframe': self.timeframe,
             'strategy_dna': self.strategy_dna,
+            'strategy': self.strategy,
             'quality_score': self.quality_score,
             'metadata': self.metadata
         }
@@ -275,6 +277,7 @@ class SignalAggregator:
                     sl_price=pick.get('stop_loss', pick.get('sl_price')),
                     timeframe=pick.get('timeframe', '1h'),
                     strategy_dna=pick.get('strategy_dna'),
+                    strategy=pick.get('strategy', pick.get('algorithmName', pick.get('algorithm', ''))),
                     quality_score=pick.get('quality_score', 0.0),
                     metadata={
                         'system_type': config['type'],

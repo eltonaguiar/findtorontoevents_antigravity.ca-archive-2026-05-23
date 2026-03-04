@@ -300,6 +300,25 @@ def _portfolio_drawdown_check() -> tuple:
         return True, 0.0, "metrics unavailable"
 
 
+def _extract_strategy(pick: dict) -> str:
+    """Extract strategy name from a pick, handling different source formats."""
+    # Alpha Engine / general: "strategy" field
+    strat = pick.get("strategy", pick.get("strategy_name", ""))
+    if strat:
+        return str(strat)
+    # KIMI: "algorithm" or "algorithmName"
+    algo = pick.get("algorithmName", pick.get("algorithm", ""))
+    if algo:
+        return str(algo)
+    # DNA Genome: "strategy_dna" can be dict or string
+    dna = pick.get("strategy_dna")
+    if isinstance(dna, dict):
+        return dna.get("strategy_id", dna.get("name", ""))
+    if isinstance(dna, str) and dna:
+        return dna
+    return ""
+
+
 def aggregate() -> List[Dict]:
     """Run the aggregation pipeline and return consensus picks."""
     # ── Portfolio drawdown circuit breaker ──
@@ -407,6 +426,13 @@ def aggregate() -> List[Dict]:
                 best_per_system[sys_name_e] = (conf, pick_e)
         agreeing = [(sn, bp[1]) for sn, bp in best_per_system.items()]
 
+        # Build per-system strategy mapping
+        source_strategies = {}
+        for sn, bp in best_per_system.items():
+            strat = _extract_strategy(bp[1])
+            if strat:
+                source_strategies[sn] = strat
+
         # Score each agreeing system: confidence × WR × Sharpe weight
         scored = []
         system_wrs = {}
@@ -457,6 +483,8 @@ def aggregate() -> List[Dict]:
             "total_systems": len(entries),
             "consensus_tier": "STRONG" if (long_cnt if chosen_dir == "LONG" else short_cnt) >= 3 else "MODERATE",
             "generated_at": now_iso,
+            "strategy": _extract_strategy(best),
+            "source_strategies": source_strategies,
         }
         aggregated.append(unified)
 
