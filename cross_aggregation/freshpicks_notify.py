@@ -315,6 +315,55 @@ def send_fresh_pick(
     return success
 
 
+def send_no_picks_status(reason: str = "quality_gate", total_scanned: int = 0, blocked_count: int = 0) -> bool:
+    """
+    Send a status message to #fresh-picks when no picks pass quality gates.
+    Includes a 60-min cooldown to avoid spamming.
+    """
+    import pathlib
+    cooldown_path = pathlib.Path(__file__).resolve().parent.parent / "data" / "freshpicks_nopicks_last.txt"
+    now = datetime.now(timezone.utc)
+
+    # Cooldown: max once per 60 min
+    if cooldown_path.exists():
+        try:
+            last_sent = datetime.fromisoformat(cooldown_path.read_text().strip())
+            if (now - last_sent).total_seconds() < 3600:
+                return False
+        except Exception:
+            pass
+
+    reasons_map = {
+        "quality_gate": "All signals were filtered by the 7-gate quality system (confidence, R:R, dedup, rate cap, etc.).",
+        "no_consensus": "No consensus picks found — fewer than 2 systems agree on any symbol + direction.",
+        "all_sent": "All qualifying picks were already sent recently (dedup cooldown active).",
+        "no_signals": "No active signals from any system this scan cycle.",
+    }
+    reason_text = reasons_map.get(reason, reason)
+
+    detail = ""
+    if total_scanned > 0:
+        detail = f"\n{total_scanned} signal(s) scanned, {blocked_count} blocked by quality gates."
+
+    embed = {
+        "title": "FreshPicks Scan — No New Picks",
+        "description": (
+            f"{reason_text}{detail}\n\n"
+            "This is normal — the quality gate ensures only high-conviction, "
+            "non-duplicate signals reach this channel."
+        ),
+        "color": 0x6B7280,
+        "footer": {"text": f"FreshPicks Gate | {_now_est()}"},
+        "timestamp": now.isoformat(),
+    }
+
+    success = _post({"embeds": [embed]})
+    if success:
+        cooldown_path.parent.mkdir(parents=True, exist_ok=True)
+        cooldown_path.write_text(now.isoformat())
+    return success
+
+
 def send_fresh_picks_batch(
     system: str,
     picks: List[Dict],

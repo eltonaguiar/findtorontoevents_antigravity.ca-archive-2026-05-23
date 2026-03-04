@@ -61,7 +61,7 @@ jobs:
             python3 -c "
           import json, os, sys
           sys.path.insert(0, '.')
-          from cross_aggregation.freshpicks_notify import send_fresh_pick
+          from cross_aggregation.freshpicks_notify import send_fresh_pick, send_no_picks_status
 
           agg_path = 'data/aggregated_picks.json'
           prev_path = 'data/freshpicks_consensus_sent.json'
@@ -90,6 +90,7 @@ jobs:
           new_picks = [p for p in picks if pick_key(p) not in sent_keys]
           if not new_picks:
               print(f'All {len(picks)} consensus picks already sent, skipping')
+              send_no_picks_status('all_sent', total_scanned=len(picks))
               exit(0)
 
           # Build FORWARD-ONLY aggregate stats from all system data files
@@ -151,6 +152,8 @@ jobs:
           all_sent = list(sent_keys | {pick_key(p) for p in new_picks})
           if len(all_sent) > 500: all_sent = all_sent[-500:]
           json.dump(all_sent, open(prev_path, 'w'))
+          if sent == 0:
+              send_no_picks_status('quality_gate', total_scanned=len(new_picks), blocked_count=len(new_picks))
           print(f'Sent {sent}/{len(new_picks)} new consensus picks to #fresh-picks')
           " || echo "FreshPicks notification failed (non-fatal)"
           else

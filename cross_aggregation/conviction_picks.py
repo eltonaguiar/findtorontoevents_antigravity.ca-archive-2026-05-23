@@ -538,13 +538,21 @@ def _send_no_picks_summary(system_wrs: dict, strategy_stats: dict):
         key=lambda x: x[1]["wr"], reverse=True
     )[:5]
 
-    desc = f"**{len(qualified)} systems** meet min WR ({MIN_SYSTEM_WR*100:.0f}%) with {MIN_SYSTEM_TRADES}+ trades.\n"
+    desc = (
+        "All 9 conviction gates must pass simultaneously for a pick to fire. "
+        "Common reasons no picks qualify:\n"
+        f"• **System WR gate:** Need ≥{MIN_SYSTEM_WR*100:.0f}% WR with {MIN_SYSTEM_TRADES}+ trades\n"
+        f"• **Consensus gate:** Need ≥{MIN_CONSENSUS_SYSTEMS} independent systems agreeing\n"
+        f"• **R:R gate:** Need ≥{MIN_RISK_REWARD}x risk:reward\n"
+        "• **Regime/freshness/entry room gates**\n\n"
+    )
+    desc += f"**{len(qualified)} systems** currently meet min WR threshold:\n"
     if qualified:
         for sys_id in qualified:
             d = system_wrs[sys_id]
             desc += f"  • {d['name']}: {d['wr']*100:.1f}% WR ({d['total']} trades)\n"
     else:
-        desc += "No system currently meets conviction thresholds.\n"
+        desc += "  None — no system currently meets conviction thresholds.\n"
 
     if top_strategies:
         desc += f"\n**Top strategies** (≥{MIN_STRATEGY_TRADES} trades, ≥{MIN_STRATEGY_WR*100:.0f}% WR):\n"
