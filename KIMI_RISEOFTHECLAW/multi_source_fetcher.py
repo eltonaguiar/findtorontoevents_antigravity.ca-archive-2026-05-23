@@ -543,8 +543,9 @@ def _is_forex(symbol: str) -> bool:
 def fetch_symbol_data_multi(symbol: str, period: str = "1y") -> Optional[pd.DataFrame]:
     """
     7-exchange failover data fetcher.
+    Non-geo-blocked sources prioritized for GitHub Actions.
 
-    Crypto:  Binance → Bybit → OKX → KuCoin → Kraken → CoinCap → yfinance
+    Crypto:  KuCoin → Kraken → OKX → CoinCap → Binance → Bybit → yfinance
     Forex:   Frankfurter → yfinance
     Stocks:  yfinance
 
@@ -555,36 +556,10 @@ def fetch_symbol_data_multi(symbol: str, period: str = "1y") -> Optional[pd.Data
     days = {"1y": 365, "6mo": 180, "3mo": 90, "1mo": 30}.get(period, 365)
 
     # --- CRYPTO: 7-exchange failover chain ---
+    # Non-geo-blocked sources first for GitHub Actions compatibility
     if _is_crypto(symbol):
 
-        # 1. Binance (best data, no auth, 6000 weight/min)
-        binance_sym = _yf_to_binance(symbol)
-        if binance_sym:
-            df = fetch_binance_klines(binance_sym, interval="1d", limit=min(days, 1000))
-            if df is not None and len(df) >= 20:
-                _fetch_stats["binance_ok"] += 1
-                return df
-            _fetch_stats["binance_fail"] += 1
-
-        # 2. Bybit (fast, 600 req/5s)
-        bybit_sym = _yf_to_bybit(symbol)
-        if bybit_sym:
-            df = fetch_bybit_klines(bybit_sym, interval="D", limit=min(days, 1000))
-            if df is not None and len(df) >= 20:
-                _fetch_stats["bybit_ok"] += 1
-                return df
-            _fetch_stats["bybit_fail"] += 1
-
-        # 3. OKX (20 req/2s, recent + history merge)
-        okx_sym = _yf_to_okx(symbol)
-        if okx_sym:
-            df = _fetch_okx_full(okx_sym, days=days)
-            if df is not None and len(df) >= 20:
-                _fetch_stats["okx_ok"] += 1
-                return df
-            _fetch_stats["okx_fail"] += 1
-
-        # 4. KuCoin (weight-based limits)
+        # 1. KuCoin (no geo-block, weight-based limits)
         kucoin_sym = _yf_to_kucoin(symbol)
         if kucoin_sym:
             df = fetch_kucoin_klines(kucoin_sym, ktype="1day", days=days)
@@ -593,7 +568,7 @@ def fetch_symbol_data_multi(symbol: str, period: str = "1y") -> Optional[pd.Data
                 return df
             _fetch_stats["kucoin_fail"] += 1
 
-        # 5. Kraken (~1 req/s, max 720 candles)
+        # 2. Kraken (no geo-block, ~1 req/s, max 720 candles)
         kraken_pair = _YF_TO_KRAKEN.get(symbol)
         if kraken_pair:
             df = fetch_kraken_ohlc(kraken_pair, interval=1440)
@@ -602,12 +577,41 @@ def fetch_symbol_data_multi(symbol: str, period: str = "1y") -> Optional[pd.Data
                 return df
             _fetch_stats["kraken_fail"] += 1
 
-        # 6. CoinCap (close-only, approximate OHLV)
+        # 3. OKX (no geo-block for market data, 20 req/2s)
+        okx_sym = _yf_to_okx(symbol)
+        if okx_sym:
+            df = _fetch_okx_full(okx_sym, days=days)
+            if df is not None and len(df) >= 20:
+                _fetch_stats["okx_ok"] += 1
+                return df
+            _fetch_stats["okx_fail"] += 1
+
+        # 4. CoinCap (no geo-block, close-only, approximate OHLV)
         df = fetch_coincap_history(symbol, interval="d1", days=days)
         if df is not None and len(df) >= 20:
             _fetch_stats["coincap_ok"] += 1
             return df
         _fetch_stats["coincap_fail"] += 1
+
+        # --- Geo-blocked sources (work locally, fail on GitHub Actions) ---
+
+        # 5. Binance (geo-blocked from US/GitHub Actions)
+        binance_sym = _yf_to_binance(symbol)
+        if binance_sym:
+            df = fetch_binance_klines(binance_sym, interval="1d", limit=min(days, 1000))
+            if df is not None and len(df) >= 20:
+                _fetch_stats["binance_ok"] += 1
+                return df
+            _fetch_stats["binance_fail"] += 1
+
+        # 6. Bybit (geo-blocked via CloudFront)
+        bybit_sym = _yf_to_bybit(symbol)
+        if bybit_sym:
+            df = fetch_bybit_klines(bybit_sym, interval="D", limit=min(days, 1000))
+            if df is not None and len(df) >= 20:
+                _fetch_stats["bybit_ok"] += 1
+                return df
+            _fetch_stats["bybit_fail"] += 1
 
     # --- FOREX: Frankfurter → yfinance ---
     if _is_forex(symbol):
@@ -636,29 +640,116 @@ def fetch_symbol_data_multi(symbol: str, period: str = "1y") -> Optional[pd.Data
     return None
 
 
+def _fetch_okx_price(inst_id: str) -> Optional[float]:
+    """OKX spot ticker price. No auth."""
+    url = f"{OKX}/api/v5/market/ticker?instId={inst_id}"
+    data = _http_json(url, timeout=10)
+    if data and data.get("code") == "0" and data.get("data"):
+        try:
+            return float(data["data"][0]["last"])
+        except (KeyError, ValueError, TypeError, IndexError):
+            pass
+    return None
+
+
+def _fetch_kucoin_price(symbol: str) -> Optional[float]:
+    """KuCoin spot ticker price. No auth."""
+    url = f"{KUCOIN}/api/v1/market/orderbook/level1?symbol={symbol}"
+    data = _http_json(url, timeout=10)
+    if data and data.get("code") == "200000" and data.get("data"):
+        try:
+            return float(data["data"]["price"])
+        except (KeyError, ValueError, TypeError):
+            pass
+    return None
+
+
+def _fetch_kraken_price(pair: str) -> Optional[float]:
+    """Kraken spot ticker price. No auth."""
+    url = f"{KRAKEN}/0/public/Ticker?pair={pair}"
+    data = _http_json(url, timeout=10)
+    if not data or data.get("error"):
+        return None
+    result = data.get("result", {})
+    for key, val in result.items():
+        if key != "last" and isinstance(val, dict):
+            try:
+                return float(val["c"][0])  # c = last trade closed [price, lot-volume]
+            except (KeyError, ValueError, TypeError, IndexError):
+                pass
+    return None
+
+
+def _fetch_coincap_price(yf_sym: str) -> Optional[float]:
+    """CoinCap current price. No auth."""
+    asset_id = _YF_TO_COINCAP.get(yf_sym)
+    if not asset_id:
+        return None
+    url = f"{COINCAP}/assets/{asset_id}"
+    data = _http_json(url, timeout=10)
+    if data and "data" in data:
+        try:
+            return float(data["data"]["priceUsd"])
+        except (KeyError, ValueError, TypeError):
+            pass
+    return None
+
+
 def fetch_latest_price_multi(symbol: str) -> Optional[float]:
     """
     Get latest price from best available source.
-    Crypto: Binance → Bybit → yfinance
+    Non-geo-blocked sources prioritized for GitHub Actions.
+    Crypto: KuCoin → Kraken → OKX → CoinCap → Binance → Bybit → yfinance
     Others: yfinance
     """
     import yfinance as yf
 
     if _is_crypto(symbol):
-        # Try Binance
+        # --- Non-geo-blocked sources first (work from GitHub Actions) ---
+
+        # 1. KuCoin (no geo-block, weight-based limits)
+        kucoin_sym = _yf_to_kucoin(symbol)
+        if kucoin_sym:
+            price = _fetch_kucoin_price(kucoin_sym)
+            if price and price > 0:
+                return price
+
+        # 2. Kraken (no geo-block, ~1 req/s)
+        kraken_pair = _YF_TO_KRAKEN.get(symbol)
+        if kraken_pair:
+            price = _fetch_kraken_price(kraken_pair)
+            if price and price > 0:
+                return price
+
+        # 3. OKX (no geo-block for market data)
+        okx_sym = _yf_to_okx(symbol)
+        if okx_sym:
+            price = _fetch_okx_price(okx_sym)
+            if price and price > 0:
+                return price
+
+        # 4. CoinCap (no geo-block, 200 req/min)
+        price = _fetch_coincap_price(symbol)
+        if price and price > 0:
+            return price
+
+        # --- Geo-blocked sources (work locally, fail on GitHub Actions) ---
+
+        # 5. Binance (geo-blocked from US/GitHub Actions)
         binance_sym = _yf_to_binance(symbol)
         if binance_sym:
             price = fetch_binance_price(binance_sym)
             if price and price > 0:
                 return price
-        # Try Bybit
+
+        # 6. Bybit (geo-blocked via CloudFront)
         bybit_sym = _yf_to_bybit(symbol)
         if bybit_sym:
             price = fetch_bybit_price(bybit_sym)
             if price and price > 0:
                 return price
 
-    # Fallback: yfinance
+    # 7. Fallback: yfinance
     try:
         ticker = yf.Ticker(symbol)
         df = ticker.history(period="2d", interval="5m", auto_adjust=True)

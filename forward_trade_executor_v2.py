@@ -11,7 +11,6 @@ Key Fixes:
 """
 
 import json
-import ccxt
 import pandas as pd
 import numpy as np
 from datetime import datetime, timedelta
@@ -22,6 +21,27 @@ from dataclasses import dataclass, asdict
 from enum import Enum
 import logging
 import time
+import sys
+import os
+
+# Add project root to path for multi_source_fetcher import
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'KIMI_RISEOFTHECLAW'))
+from multi_source_fetcher import (
+    fetch_latest_price_multi,
+    fetch_symbol_data_multi,
+    fetch_binance_price,
+    fetch_bybit_price,
+    fetch_kucoin_klines,
+    fetch_kraken_ohlc,
+    fetch_coincap_history,
+    _yf_to_binance,
+    _yf_to_bybit,
+    _yf_to_kucoin,
+    _yf_to_okx,
+    _YF_TO_KRAKEN,
+    _http_json,
+    print_fetch_summary,
+)
 
 # Setup logging
 logging.basicConfig(
@@ -84,13 +104,6 @@ class ForwardTradeExecutor:
         self.db_path = db_path
         self.check_interval = check_interval_minutes
         
-        # Initialize exchanges with failover
-        self.exchanges = [
-            ccxt.binance({'enableRateLimit': True}),
-            ccxt.okx({'enableRateLimit': True}),
-            ccxt.bybit({'enableRateLimit': True}),
-        ]
-        
         self._init_database()
         
     def _init_database(self):
@@ -132,52 +145,50 @@ class ForwardTradeExecutor:
         conn.close()
         logger.info("Database initialized")
         
+    @staticmethod
+    def _symbol_to_yf(symbol: str) -> str:
+        """Convert BTCUSDT/BTC/USDT format to yfinance BTC-USD format."""
+        s = symbol.replace('/', '').replace('-', '').upper()
+        # Strip trailing USDT/USD
+        for suffix in ('USDT', 'USD'):
+            if s.endswith(suffix):
+                base = s[:-len(suffix)]
+                return f"{base}-USD"
+        return f"{s}-USD"
+
     def fetch_current_price(self, symbol: str) -> Optional[float]:
-        """Fetch current price with failover across exchanges."""
-        for exchange in self.exchanges:
-            try:
-                ticker = exchange.fetch_ticker(symbol.replace('/', ''))
-                return ticker['last']
-            except Exception as e:
-                logger.warning(f"Exchange {exchange.id} failed for {symbol}: {e}")
-                continue
-        
-        logger.error(f"All exchanges failed for {symbol}")
+        """Fetch current price using 7-exchange failover (no ccxt, no geo-block)."""
+        yf_sym = self._symbol_to_yf(symbol)
+        price = fetch_latest_price_multi(yf_sym)
+        if price and price > 0:
+            logger.info(f"Price for {symbol}: {price:.2f}")
+            return price
+        logger.error(f"All sources failed for {symbol} (yf: {yf_sym})")
         return None
-    
+
     def calculate_atr(self, symbol: str, timeframe: str = '1h', periods: int = 14) -> Optional[float]:
-        """Calculate Average True Range for TP/SL sizing."""
-        for exchange in self.exchanges:
-            try:
-                ohlcv = exchange.fetch_ohlcv(
-                    symbol.replace('/', ''), 
-                    timeframe, 
-                    limit=periods + 10
-                )
-                
-                if not ohlcv or len(ohlcv) < periods:
-                    continue
-                    
-                df = pd.DataFrame(
-                    ohlcv, 
-                    columns=['timestamp', 'open', 'high', 'low', 'close', 'volume']
-                )
-                
-                # Calculate True Range
-                df['tr1'] = df['high'] - df['low']
-                df['tr2'] = abs(df['high'] - df['close'].shift())
-                df['tr3'] = abs(df['low'] - df['close'].shift())
-                df['tr'] = df[['tr1', 'tr2', 'tr3']].max(axis=1)
-                
-                # Calculate ATR
-                atr = df['tr'].rolling(window=periods).mean().iloc[-1]
-                return atr
-                
-            except Exception as e:
-                logger.warning(f"ATR calculation failed on {exchange.id}: {e}")
-                continue
-        
-        return None
+        """Calculate ATR using 7-exchange failover OHLCV data."""
+        yf_sym = self._symbol_to_yf(symbol)
+        try:
+            df = fetch_symbol_data_multi(yf_sym, period="1mo")
+            if df is None or len(df) < periods:
+                logger.warning(f"Insufficient OHLCV data for {symbol} ATR")
+                return None
+
+            # Calculate True Range
+            df['tr1'] = df['High'] - df['Low']
+            df['tr2'] = abs(df['High'] - df['Close'].shift())
+            df['tr3'] = abs(df['Low'] - df['Close'].shift())
+            df['tr'] = df[['tr1', 'tr2', 'tr3']].max(axis=1)
+
+            atr = df['tr'].rolling(window=periods).mean().iloc[-1]
+            if pd.isna(atr):
+                return None
+            logger.info(f"ATR for {symbol}: {atr:.4f}")
+            return float(atr)
+        except Exception as e:
+            logger.warning(f"ATR calculation failed for {symbol}: {e}")
+            return None
     
     def recalculate_tp_sl(self, 
                          entry_price: float, 
@@ -441,7 +452,8 @@ class ForwardTradeExecutor:
                 self.update_signal(signal)
         
         logger.info(f"Scan complete: {resolved_count} resolved, {expired_count} expired")
-        
+        print_fetch_summary()
+
         # Generate summary stats
         self._generate_stats()
     
