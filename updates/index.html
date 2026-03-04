@@ -619,6 +619,56 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 4, 2026 — Strategy Registry + Full Local Source Backfill -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="strategy-registry,backfill,mysql,audit-trail" data-category="trading" data-types="feature,data">
+          <div class="update-date">Mar 4, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Strategy Registry + Complete Local Source Backfill
+          </div>
+          <div class="update-body">
+            <p>Two major additions to the MySQL audit infrastructure: a <strong>strategy registry</strong> mapping all 339 strategies to their systems, and a <strong>full backfill</strong> of 2,111 picks from 21 local data sources.</p>
+
+            <h4>Strategy Registry (339 strategies)</h4>
+            <table>
+              <tr><th>System</th><th>Strategies</th></tr>
+              <tr><td>Alpha Engine</td><td>81 (crypto, forex, equity, quant, event, advanced, on-chain)</td></tr>
+              <tr><td>Baby Strategies</td><td>67 (mean reversion, trend, breakout, momentum)</td></tr>
+              <tr><td>Pine Scripts (TradingView)</td><td>47</td></tr>
+              <tr><td>ML Infrastructure</td><td>40</td></tr>
+              <tr><td>KIMI Rise of the Claw</td><td>24 (acceleration + proven crypto/forex)</td></tr>
+              <tr><td>Other systems</td><td>80 (genome, meta-strategy, ML battleground, mercury2, etc.)</td></tr>
+            </table>
+            <p>Each strategy has: <code>strategy_id</code>, <code>system_name</code>, <code>asset_class</code>, <code>strategy_type</code>, documented <code>win_rate</code>, <code>source_ref</code>, and <code>is_banned</code> flag. Parsed from <code>docs/ALL_STRATEGIES.md</code>.</p>
+
+            <h4>Local Source Backfill (2,111 picks + 277 outcomes)</h4>
+            <table>
+              <tr><th>New MySQL Table</th><th>Rows</th><th>Purpose</th></tr>
+              <tr><td><code>at_local_picks</code></td><td>2,111</td><td>Unified picks from all local SQLite DBs + JSON files</td></tr>
+              <tr><td><code>at_signal_outcomes</code></td><td>277</td><td>Validated TP/SL outcomes (from KIMI signal_tracker, opposite_day, etc.)</td></tr>
+              <tr><td><code>strategy_registry</code></td><td>339</td><td>Strategy definitions + metadata from ALL_STRATEGIES.md</td></tr>
+            </table>
+
+            <h4>Sources Imported</h4>
+            <ul>
+              <li><strong>KIMI signal tracker:</strong> 1,038 picks (largest source — validated TP/SL outcomes)</li>
+              <li><strong>Battleground:</strong> 180 closed picks</li>
+              <li><strong>Alpha Engine:</strong> 125 (active + closed)</li>
+              <li><strong>Opposite Day:</strong> 126 picks + 91 outcomes</li>
+              <li><strong>Signal Recorder:</strong> 103 signal logs</li>
+              <li><strong>Mercury2, ML Battleground, Coinglass, Breakout Arena, RL Agent, etc.</strong></li>
+            </ul>
+
+            <h4>Key Queries Now Possible</h4>
+            <ul>
+              <li>"What strategies have the best win rate?" — <code>SELECT strategy_id, win_rate FROM strategy_registry WHERE win_rate IS NOT NULL ORDER BY win_rate DESC</code></li>
+              <li>"Join picks to strategy definitions" — <code>SELECT p.*, r.win_rate, r.source_ref FROM at_local_picks p JOIN strategy_registry r ON p.strategy = r.strategy_id</code></li>
+              <li>"Systems with most validated outcomes" — <code>SELECT source_system, COUNT(*) FROM at_signal_outcomes GROUP BY source_system ORDER BY 2 DESC</code></li>
+            </ul>
+          </div>
+        </div>
+
     <!-- Mar 4, 2026 — MySQL Discord Audit Trail -->
         <div class="update-entry" style="--dot-color: #8b5cf6;"
           data-tags="audit-trail,mysql,discord,gate-logging,backfill" data-category="trading" data-types="feature,infrastructure">
