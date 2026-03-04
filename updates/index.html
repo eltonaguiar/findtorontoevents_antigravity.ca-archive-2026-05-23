@@ -618,6 +618,68 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 4, 2026 — Sentinel Fund Enhancements + Missing Strategy Families -->
+        <div class="update-entry" style="--dot-color: #8b5cf6;"
+          data-tags="sentinel-fund,risk-management,strategies,crypto,orderflow,defi,options,macro,execution,paper-trading,inverse-strategies,risk-parity,whale-risk,monte-carlo" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Mar 4, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Sentinel Fund v2 &mdash; 10 Enhancement Modules + 19 New Strategies Across 6 Families
+          </div>
+          <div class="update-body">
+            <h4>Overview</h4>
+            <p>Massive expansion of the Sentinel Fund meta-engine. Three new modules deliver <strong>10 enhancement layers</strong> and <strong>19 new strategies</strong> covering every gap identified in the strategy audit. Management policy shift: <em>no strategies are killed</em> &mdash; underperformers are preserved, inverted, or combined into variants.</p>
+
+            <h4>Sentinel Enhancements v1 (5 modules)</h4>
+            <table>
+              <tr><th>Module</th><th>Purpose</th></tr>
+              <tr><td><code>MonteCarloStressTester</code></td><td>500-simulation crash test with ruin probability scoring</td></tr>
+              <tr><td><code>AdaptiveRRTarget</code></td><td>Dynamic RR gate based on volatility, expectancy, and regime</td></tr>
+              <tr><td><code>ExplainabilityLayer</code></td><td>Human-readable audit trail for every signal decision</td></tr>
+              <tr><td><code>CrossExchangeArbGate</code></td><td>Multi-exchange spread validation with per-exchange fees</td></tr>
+              <tr><td><code>DynamicConfidenceScaler</code></td><td>Non-linear confidence-to-position-size mapping (0.25x&ndash;1.5x)</td></tr>
+            </table>
+
+            <h4>Sentinel Enhancements v2 (5 modules)</h4>
+            <table>
+              <tr><th>Module</th><th>Purpose</th></tr>
+              <tr><td><code>HierarchicalRiskParity</code></td><td>Inverse-vol risk-parity across core/incubator/macro buckets (pure stdlib)</td></tr>
+              <tr><td><code>WhaleClusterRiskScorer</code></td><td>6-feature heuristic whale-risk scoring (no GNN needed)</td></tr>
+              <tr><td><code>StrategyPreserver</code></td><td>Paper-trade monitor replacing kill-list (management no-kill policy)</td></tr>
+              <tr><td><code>InverseStrategyGenerator</code></td><td>Auto-flip failing strategies (e.g. WR 28% &rarr; inverse WR 72%)</td></tr>
+              <tr><td><code>StrategyVariantCombiner</code></td><td>Consensus, blend, regime-switch, and confidence-stack hybrids</td></tr>
+            </table>
+
+            <h4>19 New Strategies Across 6 Missing Families</h4>
+            <table>
+              <tr><th>Family</th><th>Count</th><th>Destination</th><th>Key Strategies</th></tr>
+              <tr><td>Orderflow / Microstructure</td><td>3</td><td>Paper Trade</td><td>Footprint delta reversal, absorption detection, iceberg/spoof detector</td></tr>
+              <tr><td>DeFi/CeFi Arbitrage</td><td>3</td><td>Paper Trade</td><td>Triangular arb, yield protocol arb, funding-basis spread</td></tr>
+              <tr><td>On-Chain Yield &amp; Basis</td><td>3</td><td>Alpha Engine</td><td>Funding term-structure, stablecoin yield rebalance, stETH depeg premium</td></tr>
+              <tr><td>Options / Volatility</td><td>4</td><td>Paper Trade</td><td>RV/IV arb, funding+IV cross, vol term-structure, gamma proxy</td></tr>
+              <tr><td>Macro / Regime Filters</td><td>3</td><td>Alpha Engine + Baby Bundle</td><td>Liquidity allocation (Hayes model), no-trade chop filter, DCA+override</td></tr>
+              <tr><td>Execution Edge</td><td>3</td><td>Alpha Engine</td><td>TWAP/VWAP smart execution, trade-path attribution analytics</td></tr>
+            </table>
+
+            <h4>Management Policy: No-Kill Preservation</h4>
+            <p>Underperforming strategies are no longer killed outright. Instead:</p>
+            <ul>
+              <li><strong>Paper-trade monitoring</strong> &mdash; zero real capital, tracked in Discord paper-trading channel</li>
+              <li><strong>Inverse candidates</strong> &mdash; consistently losing strategies get auto-flipped (direction + TP/SL swap)</li>
+              <li><strong>Variant candidates</strong> &mdash; low-edge strategies combined into consensus/blend/regime-switch hybrids</li>
+              <li><strong>Decommission</strong> only after 30+ days observation AND management sign-off</li>
+            </ul>
+
+            <h4>Files</h4>
+            <table>
+              <tr><td><code>sentinel_enhancements.py</code></td><td>v1 enhancements (Monte-Carlo, adaptive RR, explainability, arb gate, confidence scaler)</td></tr>
+              <tr><td><code>sentinel_enhancements_v2.py</code></td><td>v2 enhancements (risk-parity, whale risk, preserver, inverse gen, variant combiner)</td></tr>
+              <tr><td><code>sentinel_missing_strategies.py</code></td><td>19 strategies across 6 families with routing registry</td></tr>
+              <tr><td><code>sentinel_preservation_ledger.json</code></td><td>Persistent ledger tracking preserved (not killed) strategies</td></tr>
+            </table>
+          </div>
+        </div>
+
     <!-- Mar 4, 2026 — FavCreators Database Connection Fix -->
         <div class="update-entry" style="--dot-color: #ef4444;"
           data-tags="favcreators,database,bugfix,infrastructure,ci-cd" data-category="favcreators" data-types="fix">
