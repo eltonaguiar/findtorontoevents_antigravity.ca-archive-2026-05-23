@@ -53,7 +53,8 @@ class PicksRouter:
 
     # Confidence thresholds
     MASTER_PICKS_THRESHOLD = 0.80  # Buy-now level
-    FRESHPICKS_THRESHOLD = 0.60    # Regular picks
+    FRESHPICKS_THRESHOLD = 0.62    # Regular picks (raised per Mercury AI review)
+    MAX_OPEN_POSITIONS = 15  # Mercury AI: cap concurrent exposure
     
     def __init__(self):
         """Initialize router with webhook URLs from environment."""
@@ -466,6 +467,49 @@ class PicksRouter:
             logger.error("Circuit breaker check failed: %s", e)
             return None
 
+    def _score_signal(self, signal: Dict) -> Dict:
+        """
+        Run pre-trade Monte Carlo scorer on a signal.
+
+        Enriches the signal dict with scoring metadata.
+        Returns the signal dict (mutated in-place for efficiency).
+        Gracefully degrades if scorer is unavailable.
+        """
+        try:
+            from risk_management.pretrade_scorer import score_signal as mc_score
+
+            entry = signal.get("entry_price")
+            tp = signal.get("tp_price")
+            sl = signal.get("sl_price")
+            direction = str(signal.get("direction", "BUY")).upper()
+            symbol = signal.get("symbol", "UNKNOWN")
+
+            if not all([entry, tp, sl]):
+                signal["mc_grade"] = None  # can't score without TP/SL
+                return signal
+
+            result = mc_score(
+                symbol=symbol,
+                entry_price=float(entry),
+                target_price=float(tp),
+                stop_price=float(sl),
+                direction=direction,
+                n_sims=300,  # fast enough for live routing
+                horizon_bars=24,
+            )
+
+            signal["mc_grade"] = result["grade"]
+            signal["mc_prob_tp"] = result["prob_tp"]
+            signal["mc_rr_ratio"] = result["rr_ratio"]
+            signal["mc_expected_net"] = result["expected_net_pnl"]
+            signal["mc_vol"] = result["vol_forecast"]
+
+        except Exception as e:
+            logger.debug("Pre-trade scorer unavailable: %s", e)
+            signal["mc_grade"] = None
+
+        return signal
+
     def route_signal(self, signal: Dict, _cb_status=None) -> str:
         """
         Determine which channel a signal should go to.
@@ -533,10 +577,22 @@ class PicksRouter:
             )
             return 'incubator'
 
+        # Pre-trade Monte Carlo scoring (enriches signal, used for downgrade decisions)
+        self._score_signal(signal)
+
         # Route based on confidence (core strategies only reach here)
         if confidence >= self.MASTER_PICKS_THRESHOLD:
             passes, reason = self._passes_master_consensus_gate(signal)
             if passes:
+                # Downgrade F-grade signals from master to freshpicks
+                if signal.get("mc_grade") == "F":
+                    logger.info(
+                        "Downgrading %s from master-picks (MC grade F, prob_tp=%.2f, rr=%.1f)",
+                        signal.get("symbol", "UNKNOWN"),
+                        signal.get("mc_prob_tp", 0),
+                        signal.get("mc_rr_ratio", 0),
+                    )
+                    return 'freshpicks'
                 return 'master_picks'
             logger.info(
                 "Downgrading %s from master-picks to freshpicks (%s)",
