@@ -484,6 +484,18 @@ def scan():
         pick["current_price"] = entry
         pick["unrealized_pnl_pct"] = 0.0
 
+        # Calibrate confidence using historical trade outcomes
+        try:
+            from shared.calibration import load_calibration_map, calibrate_confidence
+            cal_map = load_calibration_map()
+            if cal_map and cal_map.get("method") != "insufficient_data":
+                raw_conf = pick["confidence"]
+                pick["raw_confidence"] = raw_conf
+                pick["confidence"] = calibrate_confidence(raw_conf, cal_map)
+                pick["calibration_applied"] = True
+        except Exception:
+            pass  # graceful degradation
+
         new_picks.append(pick)
         active_symbols.add(symbol)
 
@@ -578,6 +590,18 @@ def scan():
         pick["current_price"] = entry
         pick["unrealized_pnl_pct"] = 0.0
 
+        # Calibrate confidence using historical trade outcomes
+        try:
+            from shared.calibration import load_calibration_map, calibrate_confidence
+            cal_map = load_calibration_map()
+            if cal_map and cal_map.get("method") != "insufficient_data":
+                raw_conf = pick["confidence"]
+                pick["raw_confidence"] = raw_conf
+                pick["confidence"] = calibrate_confidence(raw_conf, cal_map)
+                pick["calibration_applied"] = True
+        except Exception:
+            pass  # graceful degradation
+
         new_picks.append(pick)
         active_symbols.add(symbol)
         b_standalone_count += 1
@@ -670,6 +694,18 @@ def scan():
             pick["current_price"] = entry
             pick["unrealized_pnl_pct"] = 0.0
 
+            # Calibrate confidence using historical trade outcomes
+            try:
+                from shared.calibration import load_calibration_map, calibrate_confidence
+                cal_map = load_calibration_map()
+                if cal_map and cal_map.get("method") != "insufficient_data":
+                    raw_conf = pick["confidence"]
+                    pick["raw_confidence"] = raw_conf
+                    pick["confidence"] = calibrate_confidence(raw_conf, cal_map)
+                    pick["calibration_applied"] = True
+            except Exception:
+                pass  # graceful degradation
+
             new_picks.append(pick)
             active_symbols.add(symbol)
             de_standalone_count += 1
@@ -721,6 +757,16 @@ def scan():
     # -------------------------------------------------------------------------
     save_picks(active, newly_closed, DATA_DIR)
     _write_dashboard_data(active, all_closed, stats, regime, regime_confidence, agreements)
+
+    # Rebuild calibration map from closed trades
+    try:
+        from shared.calibration import build_calibration_map, save_calibration_map
+        if len(all_closed) >= 30:
+            cal_map = build_calibration_map(all_closed)
+            save_calibration_map(cal_map)
+            print(f"  [calibration] Rebuilt map from {len(all_closed)} closed trades, method={cal_map.get('method')}")
+    except Exception as e:
+        print(f"  [calibration] Rebuild skipped: {e}")
 
     # Check DSR validation status across sub-systems
     _dsr_validated_any = False
