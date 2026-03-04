@@ -11,10 +11,11 @@ Routes:
 import os
 import json
 import logging
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 from datetime import datetime, timezone
 from pathlib import Path
 import requests
+import numpy as np
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -249,6 +250,47 @@ class PicksRouter:
 
         return True, "passed"
     
+    def _should_allow_short(self, signal: Dict) -> Tuple[bool, str]:
+        """
+        Determine if a SHORT signal should be allowed.
+        
+        Rules:
+        1. Only allow shorts in TRENDING_DOWN or CRASH regime
+        2. Require low confidence (< 0.30) - model predicts down move
+        3. Avoid extreme fear (F&G < 10) - potential short squeeze
+        4. Require adequate volatility (> 1% daily)
+        
+        Returns:
+            (allowed: bool, reason: str)
+        """
+        direction = signal.get('direction', 'LONG')
+        if direction != 'SELL':
+            return True, "Not a short signal"
+        
+        regime = signal.get('regime', 'UNKNOWN')
+        confidence = signal.get('confidence', 0.5)
+        fg_index = signal.get('fear_greed_index', 50)
+        volatility = signal.get('volatility_20', 0)
+        
+        # Rule 1: Regime check
+        if regime not in ["TRENDING_DOWN", "CRASH", "bear", "bear_high_vol"]:
+            return False, f"Short not allowed in {regime} regime"
+        
+        # Rule 2: Confidence check (model should predict down move)
+        if confidence > 0.35:  # Too high confidence = model thinks it goes up
+            return False, f"Confidence {confidence:.2f} too high for short"
+        
+        # Rule 3: Extreme fear check (avoid short squeeze)
+        if fg_index < 10:
+            return False, f"F&G {fg_index} - extreme fear, avoid short squeeze"
+        
+        # Rule 4: Volatility check (need enough movement)
+        daily_vol = volatility / np.sqrt(365) if volatility else 0
+        if daily_vol < 0.01:  # Less than 1% daily vol
+            return False, f"Volatility too low: {daily_vol:.2%}"
+        
+        return True, "Short signal validated"
+    
     def _is_crypto_symbol(self, symbol: str) -> bool:
         """Check if symbol is a cryptocurrency (not stock/ETF)."""
         if not symbol:
@@ -469,6 +511,17 @@ class PicksRouter:
                 signal.get("strategy") or signal.get("substrategy") or signal.get("strategy_dna"),
             )
             return 'sandbox'
+        # Short-side filter: only allow shorts in appropriate regimes
+        if signal.get('direction') == 'SELL':
+            allowed, reason = self._should_allow_short(signal)
+            if not allowed:
+                logger.info(
+                    "Blocking short for %s: %s",
+                    signal.get("symbol", "UNKNOWN"),
+                    reason
+                )
+                return 'sandbox'
+        
         if strategy_tier == "incubator" or (strategy_tier == "unknown" and self._core_whitelist is not None):
             # Incubator and unknown strategies never reach master-picks.
             # They go to the incubator channel (falls back to freshpicks webhook).
