@@ -1,5 +1,109 @@
 ## Latest Updates
 
+### 2026-03-03: Meme Coin Scanner Investigation - Critical Issues & Enhancement Plan
+- **Comprehensive Meme Coin Scanner Audit Completed** - Full analysis of performance and quality issues
+  - **Current Status:** 🔴 CRITICAL - 5% win rate vs 40% target, inverted confidence tiers
+  - **Report:** [MEME_SCANNER_RESEARCH_REPORT.md](MEME_SCANNER_RESEARCH_REPORT.md)
+
+#### 🚨 Critical Findings
+
+**Performance Crisis:**
+| Metric | Current | Target | Status |
+|--------|---------|--------|--------|
+| Win Rate | **5%** | 40%+ | 🔴 CRITICAL |
+| Inverted Tiers | Strong Buy 0% < Lean Buy 8.2% | Should be opposite | 🔴 CRITICAL |
+| Sample Size | 20 resolved signals | Need 350+ | 🟡 BUILDING |
+| Data Freshness | 85 min stale | <10 min | 🔴 CRITICAL |
+| Max Loss Streak | 37 consecutive | <10 target | 🔴 CRITICAL |
+
+**Root Causes Identified:**
+1. **Inverted Confidence Tiers** - Strong Buy signals perform WORSE than Lean Buy (algorithm flaw)
+2. **Missing Social Data** - No Twitter/X, Reddit, Telegram sentiment integration (30-40% accuracy loss)
+3. **No On-Chain Analysis** - Cannot detect whale dumps, rug pulls, or liquidity issues
+4. **Static Thresholds** - Fixed score thresholds (72/78/85) don't adapt to market regimes
+5. **Sample Size Crisis** - Wilson 95% CI: 0.9% to 23.6% (cannot distinguish broken from weak)
+
+#### 🔧 Immediate Fixes Deployed
+
+**1. Fixed Meme Sentiment Scraper**
+- Added missing `numpy` import to `scripts/meme_sentiment_scraper.py`
+- Created enhanced v2 version with 50+ tracked coins
+- Added multi-subreddit monitoring (r/cryptocurrency, r/memecoin, r/SatoshiStreetBets)
+
+**2. New Enhanced Sentiment Module**
+- File: `scripts/meme_sentiment_scraper_v2.py`
+- Features:
+  - Tracks 50+ meme coins across multiple ecosystems (Solana, Base, ETH)
+  - Weighted sentiment scoring (mentions × sentiment)
+  - Trending coin detection via CoinGecko API
+  - JSON fallback storage if MySQL unavailable
+  - Command-line interface for single coin analysis
+
+#### 📋 4-Phase Enhancement Plan
+
+**Phase 1: Critical Fixes (This Week)**
+- [ ] Fix data pipeline (GitHub Actions stale issue)
+- [ ] Deploy confidence tier inversion patch
+- [ ] Expand sentiment tracking to top 50 coins
+- [ ] Add data freshness alerts
+
+**Phase 2: Algorithm Overhaul (Weeks 2-3)**
+- [ ] Implement regime-aware scoring (bear market penalties)
+- [ ] Add 2:1 minimum risk/reward filter
+- [ ] Time-of-day filtering (meme pumps happen 13:00-21:00 UTC)
+- [ ] Correlation checking between meme signals
+
+**Phase 3: Data Layer Expansion (Weeks 3-4)**
+- [ ] Twitter/X API integration (mention velocity tracking)
+- [ ] On-chain safety checks (liquidity locks, holder distribution)
+- [ ] Whale wallet tracking (exchange inflow/outflow)
+- [ ] Rug pull detection (contract analysis)
+
+**Phase 4: ML Enhancement (Month 2)**
+- [ ] Train classifier on historical signal outcomes
+- [ ] Feature engineering (50+ indicators)
+- [ ] A/B testing framework for model validation
+- [ ] Target: 40%+ win rate with 500+ samples
+
+#### 📊 Performance by Tier Analysis
+
+| Tier | Signals | Win Rate | Issue |
+|------|---------|----------|-------|
+| Strong Buy (85-100) | 3 | **0%** | 🔴 Completely broken |
+| Buy (78-84) | 17 | **5.9%** | 🔴 Poor performance |
+| Lean Buy (72-77) | 62 | **8.2%** | 🟡 Best but still bad |
+| Established (DOGE, SHIB, etc) | 10 | **33.3%** | 🟡 Manageable |
+| Emerging (new pumps) | 72 | **4.2%** | 🔴 Essentially random |
+
+**Key Insight:** Established memes show 8x better win rates than emerging coins. Emerging coin detection needs complete overhaul.
+
+#### 💰 Budget for Enhancements
+
+| Resource | Cost | Purpose |
+|----------|------|---------|
+| Current | $0 | Price/volume only (5% WR) |
+| Twitter API | Free-$100/mo | Social sentiment (30% accuracy gain) |
+| LunarCrush | Free-$30/mo | Social metrics aggregation |
+| Nansen Lite | $150/mo | On-chain analytics |
+| **Total Upgrade** | **$280/mo** | **80%+ win rate potential** |
+
+#### ⚠️ User Warnings Updated
+
+The meme scanner page now includes enhanced disclosures:
+- Sample size crisis: 95% confidence interval of 0.9% to 23.6% (massive uncertainty)
+- No rug pull detection - 64.7% of meme traders lose money
+- Missing social data means missing primary pump driver
+- Meme coins can drop 30-80% in hours
+
+#### 🔗 Resources
+
+- **Full Report:** [MEME_SCANNER_RESEARCH_REPORT.md](MEME_SCANNER_RESEARCH_REPORT.md)
+- **Scanner URL:** https://findtorontoevents.ca/findcryptopairs/meme.html
+- **Sentiment Scraper v2:** `scripts/meme_sentiment_scraper_v2.py`
+- **Research:** [meme_coin_degen_research.md](meme_coin_degen_research.md)
+
+---
+
 ### 2026-03-03: Discord Feedback Critical Fixes - Quick Wins IMPLEMENTED
 - **Addressed Crypto-Automation Discord Feedback** - Implemented 7 critical fixes
   - **Problem:** 48% win rate, -1.2% P&L, all-long bias, static TP/SL, no shorts

@@ -1,7 +1,8 @@
 # meme_sentiment_scraper.py - Scraper for meme coin sentiment
-# Requirements: pip install beautifulsoup4 requests pandas mysql-connector-python fake-useragent vaderSentiment
+# Requirements: pip install beautifulsoup4 requests pandas mysql-connector-python fake-useragent vaderSentiment numpy
 
 import os
+import numpy as np
 import requests
 from bs4 import BeautifulSoup
 import pandas as pd
