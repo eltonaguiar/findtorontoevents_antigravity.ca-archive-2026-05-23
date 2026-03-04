@@ -146,7 +146,7 @@ def post_discord_summary(webhook: str, report: Dict[str, Any]) -> None:
 
 
 def main() -> int:
-    token = os.getenv("GITHUB_TOKEN") or os.getenv("GH_TOKEN")
+    token = os.getenv("GIT_PAT_CLASSIC") or os.getenv("GITHUB_TOKEN") or os.getenv("GH_TOKEN")
     repo = os.getenv("GITHUB_REPOSITORY", "eltonaguiar/findtorontoevents_antigravity.ca")
     branch = os.getenv("FAILURE_GUARD_BRANCH", "main")
     pages = int(os.getenv("FAILURE_GUARD_PAGES", "6"))

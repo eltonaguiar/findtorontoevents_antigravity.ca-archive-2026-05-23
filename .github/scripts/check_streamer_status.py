@@ -271,12 +271,13 @@ def main():
         }
     }
     
-    # Check each streamer
+    # Check each streamer (collect results for batch DB update)
+    batch_updates = []
     for i, streamer in enumerate(streamers):
         log_message(f"\n[{i+1}/{len(streamers)}] Checking {streamer['creator_name']} ({streamer['platform']})", log_file)
-        
+
         status = check_live_status(streamer["platform"], streamer["username"])
-        
+
         result = {
             "creator_id": streamer["creator_id"],
             "creator_name": streamer["creator_name"],
@@ -286,10 +287,10 @@ def main():
             "method": status["method"],
             "success": status["success"]
         }
-        
+
         if status["success"]:
             log_message(f"  Status: {'LIVE' if status['is_live'] else 'offline'} (method: {status['method']})", log_file)
-            
+
             if status["is_live"]:
                 results["summary"]["live"] += 1
                 if status.get("stream_title"):
@@ -298,25 +299,67 @@ def main():
                     log_message(f"  Viewers: {status['viewer_count']}", log_file)
             else:
                 results["summary"]["offline"] += 1
-            
-            # Update the tracking database
-            updated = update_last_seen(streamer, status)
-            if updated:
-                results["summary"]["updated"] += 1
-                result["updated"] = True
-                log_message(f"  Database updated successfully", log_file)
-            else:
-                result["updated"] = False
-                log_message(f"  Failed to update database", log_file)
+
+            # Queue for batch update instead of individual DB call
+            batch_updates.append({
+                "creator_id": streamer["creator_id"],
+                "creator_name": streamer["creator_name"],
+                "platform": streamer["platform"],
+                "username": streamer["username"],
+                "account_url": streamer["url"],
+                "is_live": status["is_live"],
+                "stream_title": status.get("stream_title", ""),
+                "viewer_count": status.get("viewer_count", 0)
+            })
+            result["queued_for_batch"] = True
         else:
             results["summary"]["errors"] += 1
             result["error"] = True
             log_message(f"  Error checking status", log_file)
-        
+
         results["streamers"].append(result)
-        
+
         # Small delay to be nice to the APIs
         time.sleep(1)
+
+    # Batch update all streamer statuses in ONE DB call (was 50 individual calls)
+    if batch_updates:
+        log_message(f"\nSending batch update for {len(batch_updates)} streamers (single DB connection)...", log_file)
+        batch_url = f"{API_BASE}/api/batch_update_streamer_last_seen.php"
+        batch_payload = {
+            "updates": batch_updates,
+            "checked_by": CHECKER_EMAIL
+        }
+        batch_ok = False
+        for attempt in range(MAX_RETRIES):
+            try:
+                batch_result = _http_post_json(batch_url, batch_payload, timeout=60)
+                if batch_result["status"] == 200 and batch_result["data"].get("ok"):
+                    processed = batch_result["data"].get("processed", 0)
+                    results["summary"]["updated"] = processed
+                    log_message(f"  Batch update successful: {processed} streamers updated in one call", log_file)
+                    batch_ok = True
+                    break
+                else:
+                    log_message(f"  Batch update error: {batch_result['data'].get('error', 'unknown')}", log_file)
+            except Exception as e:
+                log_message(f"  Batch update attempt {attempt + 1} failed: {e}", log_file)
+                if attempt < MAX_RETRIES - 1:
+                    time.sleep(RETRY_DELAY)
+
+        if not batch_ok:
+            log_message("  Batch update failed after all retries, falling back to individual updates", log_file)
+            for update in batch_updates:
+                try:
+                    updated = update_last_seen(
+                        {"creator_id": update["creator_id"], "creator_name": update["creator_name"],
+                         "platform": update["platform"], "username": update["username"], "url": update["account_url"]},
+                        {"is_live": update["is_live"], "stream_title": update["stream_title"], "viewer_count": update["viewer_count"]}
+                    )
+                    if updated:
+                        results["summary"]["updated"] += 1
+                except Exception:
+                    pass
     
     # Save results
     with open("streamer_check_results.json", "w") as f:

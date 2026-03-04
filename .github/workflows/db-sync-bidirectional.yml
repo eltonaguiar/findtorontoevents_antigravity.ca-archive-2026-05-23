@@ -13,7 +13,7 @@ name: "DB Sync: Bi-directional User Data"
 
 on:
   schedule:
-    - cron: '30 9 * * *'   # Daily at 9:30 AM UTC (after the content sync at 9:00)
+    - cron: '0 8 * * *'   # Daily at 8:00 AM UTC (2 hours after mirror sync at 6 AM)
   workflow_dispatch:
     inputs:
       dry_run:

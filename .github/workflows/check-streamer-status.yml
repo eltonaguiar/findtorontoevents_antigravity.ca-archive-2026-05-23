@@ -2,8 +2,8 @@ name: Check Streamer Live Status
 
 on:
   schedule:
-    # Run every 5 minutes for faster live status updates
-    - cron: '*/5 * * * *'
+    # Run every 30 minutes (was */5 — caused DB connection exhaustion on shared hosting)
+    - cron: '*/30 * * * *'
   workflow_dispatch:  # Allow manual trigger
 
 jobs:
@@ -24,7 +24,7 @@ jobs:
         FC_API_BASE: 'https://findtorontoevents.ca/fc'
         FC_CHECKER_EMAIL: 'github-actions@findtorontoevents.ca'
         FC_MAX_STREAMERS: '50'  # Check up to 50 streamers per run
-        FC_MIN_AGE_MINUTES: '60'  # Prioritize those not checked in 60 minutes
+        FC_MIN_AGE_MINUTES: '30'  # Prioritize those not checked in 30 minutes (matches cron interval)
       run: |
         python .github/scripts/check_streamer_status.py
     

@@ -143,8 +143,12 @@ try {
     $insert_stmt->close();
     $log_stmt->close();
     
+    // Prune old log entries (keep last 7 days only) — prevents unbounded growth
+    $conn->query("DELETE FROM streamer_check_log WHERE checked_at < DATE_SUB(NOW(), INTERVAL 7 DAY)");
+    $pruned = $conn->affected_rows;
+
     $conn->commit();
-    
+
     $response_time = intval((microtime(true) - $start_time) * 1000);
     
     echo json_encode([
@@ -153,7 +157,8 @@ try {
         'total_received' => count($updates),
         'response_time_ms' => $response_time,
         'checked_by' => $checked_by,
-        'results' => $results
+        'results' => $results,
+        'log_pruned' => $pruned
     ]);
     
 } catch (Exception $e) {

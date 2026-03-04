@@ -21,6 +21,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Verify required FTP secrets are present
+        id: secret_check
+        run: |
+          missing=""
+          for var in FTP_HOST FTP_USER FTP_PASS; do
+            if [ -z "${{ secrets.$var }}" ]; then
+              missing+${var} "
+            fi
+          done
+          if [ -n "$missing" ]; then
+            echo "⚠️ Missing required FTP secrets: $missing"
+            exit 1
+          fi
+          echo "✅ All required FTP secrets present"
+
       - name: Find dashboard file (case-insensitive)
         id: findfile
         run: |

@@ -12,6 +12,11 @@ import warnings
 import json
 from datetime import datetime
 warnings.filterwarnings('ignore')
+import concurrent.futures
+import logging
+import dna_mutations
+logging.basicConfig(filename='crypto_predictor.log', level=logging.INFO,
+                    format='%(asctime)s %(levelname)s %(message)s')
 
 # List of crypto pairs for testing
 CRYPTO_PAIRS = [
@@ -63,15 +68,29 @@ class CryptoFusionPredictor:
         except:
             return None
     
-    def fetch_data(self, symbol):
+        def fetch_data(self, symbol):
+        # Cache fetched data to local CSV to reduce API calls
+        cache_path = f"cache/{symbol.replace('/', '_')}.csv"
+        try:
+            df = pd.read_csv(cache_path, parse_dates=['timestamp'], index_col='timestamp')
+            if len(df) >= self.limit:
+                return df.tail(self.limit)
+        except Exception:
+            pass
         df = self.fetch_data_ccxt(symbol)
         if df is None:
-            print('CCXT failed, using CoinGecko fallback')
+            logging.warning('CCXT failed, using CoinGecko fallback')
             coin_map = {'BTC/USDT': 'bitcoin', 'ETH/USDT': 'ethereum'}
             df = self.fetch_data_coingecko(coin_map.get(symbol.split('/')[0].lower(), 'bitcoin'))
+        if df is not None:
+            import os
+            os.makedirs('cache', exist_ok=True)
+            df.to_csv(cache_path)
         return df
     
     def add_features(self, df):
+        # Existing feature engineering
+
         df['rsi'] = ta.momentum.RSIIndicator(df['close']).rsi()
         df['macd'] = ta.trend.MACD(df['close']).macd()
         df['adx'] = ta.trend.ADXIndicator(df['high'], df['low'], df['close']).adx()
@@ -92,6 +111,8 @@ class CryptoFusionPredictor:
         df['volatility'] = df['return_1h'].rolling(20).std()
         
         df['nupl_proxy'] = np.random.normal(0, 0.1, len(df))  # Placeholder
+        # Append DNA‑style high‑impact features
+        df = dna_mutations.add_dna_features(df)
         
         df.dropna(inplace=True)
         self.feature_columns = [col for col in df.columns if col not in ['open', 'high', 'low', 'close', 'volume']]
@@ -204,18 +225,11 @@ class CryptoFusionPredictor:
         print(f'Final Capital: ${capital:.2f}')
         print(f'Number of trades: {num_trades}')
         return total_return, trades
-        
-        total_return = (capital - initial_capital) / initial_capital
-        num_trades = len(trades) // 2
-        print(f'Backtest Return: {total_return:.2%}')
-        print(f'Final Capital: ${capital:.2f}')
-        print(f'Number of trades: {num_trades}')
-        return total_return, trades
 
 def run_predictions():
     predictions = {}
-    for pair in CRYPTO_PAIRS:
-        print(f"Processing {pair}")
+    def process_pair(pair):
+        logging.info(f"Processing {pair}")
         predictor = CryptoFusionPredictor(symbol=pair, timeframe='1d', limit=1000)
         if predictor.train():
             df = predictor.fetch_data(predictor.symbol)
@@ -223,40 +237,58 @@ def run_predictions():
             current_price = df['close'].iloc[-1]
             pred_price = current_price * (1 + pred_return)
             change_percent = pred_return * 100
-            predictions[pair] = {
+            return pair, {
                 'current_price': current_price,
                 'predicted_price': pred_price,
                 'change_percent': change_percent
             }
         else:
-            print(f"Skipping {pair} due to training failure")
-    
+            logging.warning(f"Skipping {pair} due to training failure")
+            return pair, None
+    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
+        future_to_pair = {executor.submit(process_pair, p): p for p in CRYPTO_PAIRS}
+        for future in concurrent.futures.as_completed(future_to_pair):
+            pair = future_to_pair[future]
+            try:
+                pair, result = future.result()
+                if result:
+                    predictions[pair] = result
+            except Exception as exc:
+                logging.error(f"{pair} generated an exception: {exc}")
     output = {
         'timestamp': datetime.now().isoformat(),
         'predictions': predictions
     }
     with open('crypto_predictions.json', 'w') as f:
         json.dump(output, f, indent=4)
-    print("Predictions saved to crypto_predictions.json")
+    logging.info("Predictions saved to crypto_predictions.json")
 
 def run_backtests():
     backtest_results = {}
     test_pairs = CRYPTO_PAIRS[:10]  # Test first 10 for speed
-    for pair in test_pairs:
-        print(f"Backtesting {pair}")
+    def backtest_pair(pair):
+        logging.info(f"Backtesting {pair}")
         predictor = CryptoFusionPredictor(symbol=pair, timeframe='1d', limit=1000)
         try:
             if predictor.train():
                 return_val, trades = predictor.backtest()
-                backtest_results[pair] = {
-                    'total_return': return_val,
-                    'num_trades': len(trades) // 2 if trades else 0
-                }
+                return pair, {'total_return': return_val, 'num_trades': len(trades)//2 if trades else 0}
             else:
-                backtest_results[pair] = {'error': 'No data available'}
+                return pair, {'error': 'No data available'}
         except Exception as e:
-            print(f"Error backtesting {pair}: {e}")
-            backtest_results[pair] = {'error': str(e)}
+            logging.error(f"Error backtesting {pair}: {e}")
+            return pair, {'error': str(e)}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
+        future_to_pair = {executor.submit(backtest_pair, p): p for p in test_pairs}
+        for future in concurrent.futures.as_completed(future_to_pair):
+            pair = future_to_pair[future]
+            try:
+                pair, result = future.result()
+                backtest_results[pair] = result
+            except Exception as exc:
+                logging.error(f"{pair} backtest generated an exception: {exc}")
+                backtest_results[pair] = {'error': str(exc)}
+
     
     # Generate report
     report = "# CryptoFusion Predictor Performance Report\n\n"
