@@ -261,6 +261,22 @@ def get_strategy_stats(strategy: str = None) -> Dict[str, Dict]:
         return result
 
 
+def get_symbol_direction_stats(symbol: str, direction: str) -> Dict:
+    """Return win/loss stats for a specific symbol+direction combo."""
+    with _connect() as conn:
+        row = conn.execute("""
+            SELECT COUNT(*) as total,
+                   SUM(CASE WHEN p.pnl_pct > 0 THEN 1 ELSE 0 END) as wins,
+                   SUM(CASE WHEN p.pnl_pct <= 0 THEN 1 ELSE 0 END) as losses
+            FROM positions p
+            JOIN signals s ON p.signal_id = s.signal_id
+            WHERE p.status = 'CLOSED' AND s.symbol = ? AND s.direction = ?
+        """, (symbol, direction)).fetchone()
+        if not row or row["total"] == 0:
+            return {"total": 0, "wins": 0, "losses": 0}
+        return {"total": row["total"], "wins": row["wins"], "losses": row["losses"]}
+
+
 def prune_old(days: int = 60):
     """Delete ratio rows older than N days."""
     cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()

@@ -24,8 +24,13 @@ from datetime import datetime, timezone, timedelta
 from typing import Dict, List, Optional
 
 import requests
+import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+_repo_root_str = str(REPO_ROOT)
+if _repo_root_str not in sys.path:
+    sys.path.insert(0, _repo_root_str)
+from utils.discord_format import format_confidence_breakdown
 DB_PATH = REPO_ROOT / "data" / "dna_master_picks.db"
 EST = timezone(timedelta(hours=-5))
 
@@ -324,11 +329,37 @@ def format_discord_embed(pick: Dict, stats: Dict) -> Dict:
     if recent_lines:
         fields.append({"name": "Recent Master Picks", "value": "\n".join(recent_lines), "inline": False})
 
+    # Contributing strategies (per-system breakdown)
+    source_strats = pick.get("source_strategies", {})
+    if source_strats:
+        strat_lines = [f"`{s}` \u2192 {st}" for s, st in list(source_strats.items())[:5]]
+        fields.append({
+            "name": "\U0001f9ec Contributing Strategies",
+            "value": "\n".join(strat_lines),
+            "inline": False,
+        })
+
+    # Confidence breakdown (explains what the % means)
+    cb = pick.get("confidence_breakdown")
+    if cb:
+        breakdown_text = format_confidence_breakdown(cb)
+        if breakdown_text:
+            fields.append({
+                "name": "\U0001f50d Confidence Breakdown",
+                "value": breakdown_text,
+                "inline": False,
+            })
+
+    lead_strat = pick.get("strategy", "multi-system consensus")
     embed = {
         "title": f"\U0001f9ec DNA MASTER PICK: {dir_emoji} {direction} {symbol}",
         "color": COLOR_GOLD,
         "fields": fields,
-        "description": f"**Elite consensus** — {agreement} systems agree with {conf_display} confidence.\nForward-tracked with live TP/SL validation.",
+        "description": (
+            f"**Elite consensus** \u2014 {agreement} systems agree with {conf_display} confidence.\n"
+            f"Lead strategy: `{lead_strat}`\n"
+            f"Forward-tracked with live TP/SL validation."
+        ),
         "footer": {"text": f"DNA Master Picks | {now_est} | Not financial advice"},
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }

@@ -1,11 +1,20 @@
 """Discord notifier for #paper-trade channel."""
 import logging
 import os
+import pathlib
+import sys
 import time
 from datetime import datetime, timezone
 from typing import Dict, List
 
 import requests
+
+# Add repo root to path for shared utils
+_repo_root = str(pathlib.Path(__file__).resolve().parent.parent)
+if _repo_root not in sys.path:
+    sys.path.insert(0, _repo_root)
+from utils.discord_format import format_strategy_stats, format_symbol_history
+from utils.discord_heartbeat import send_no_picks_heartbeat
 
 logger = logging.getLogger(__name__)
 
@@ -47,15 +56,10 @@ def _get_strategy_track_record(strategy: str) -> str:
         from . import ratio_store
         stats = ratio_store.get_strategy_stats(strategy)
         if strategy not in stats or stats[strategy]["total"] == 0:
-            return ""
-        s = stats[strategy]
-        pf_str = str(s["profit_factor"])
-        return (f"**Track Record:** {s['total']} trades | "
-                f"{s['wins']}W/{s['losses']}L | "
-                f"WR: {s['win_rate']}% | PF: {pf_str} | "
-                f"Avg: {s['avg_pnl']:+.2f}%")
+            return f"`{strategy}`: 0 trades \u2014 tracking started"
+        return format_strategy_stats(strategy, stats[strategy])
     except Exception:
-        return ""
+        return f"`{strategy}`: 0 trades \u2014 tracking started"
 
 
 def send_signal_alerts(picks: List[Dict]):
@@ -84,9 +88,21 @@ def send_signal_alerts(picks: List[Dict]):
             {"name": "R:R", "value": rr, "inline": True},
             {"name": "Rationale", "value": reason[:200], "inline": False},
         ]
+        # Always show strategy performance (even if 0 trades)
         track_record = _get_strategy_track_record(strategy)
-        if track_record:
-            fields.append({"name": "\U0001f4c8 Strategy Performance", "value": track_record, "inline": False})
+        fields.append({"name": "\U0001f4c8 Strategy Performance", "value": track_record, "inline": False})
+
+        # Add symbol-specific history (e.g., "SOLUSDT LONGs: 3W/1L (75%)")
+        try:
+            from . import ratio_store
+            sym_stats = ratio_store.get_symbol_direction_stats(symbol, direction)
+            if sym_stats and sym_stats.get("total", 0) > 0:
+                sym_line = format_symbol_history(symbol, direction, sym_stats["wins"], sym_stats["losses"])
+                if sym_line:
+                    fields.append({"name": "\U0001f4ca Symbol History", "value": sym_line, "inline": True})
+        except Exception:
+            pass
+
         embed = {
             "title": f"{'🟢' if direction == 'LONG' else '🔴'} {direction} {symbol}",
             "color": color,
@@ -155,3 +171,16 @@ def send_close_alert(position: Dict, exit_reason: str, exit_price: float):
         "footer": {"text": f"Coinglass DNA Bundle \u2022 {datetime.now(timezone.utc).strftime('%H:%M UTC')}"},
     }
     _post([embed])
+
+
+def send_no_picks_alert(symbols_scanned: int, active_positions: int = 0):
+    """Send heartbeat when scan completes with no qualifying picks."""
+    send_no_picks_heartbeat(
+        webhook_url=WEBHOOK_URL,
+        channel_name="Coinglass DNA Bundle",
+        scan_info={
+            "symbols_scanned": symbols_scanned,
+            "filter_reason": "No signals met confidence/ratio thresholds this cycle",
+            "active_positions": active_positions,
+        },
+    )

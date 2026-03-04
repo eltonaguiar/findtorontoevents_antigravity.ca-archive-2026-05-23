@@ -7,7 +7,7 @@ from . import config
 from . import ratio_store
 from .signal_engine import scan_all
 from .paper_portfolio import open_positions_from_picks, monitor_positions, get_portfolio_summary
-from .discord_notify import send_signal_alerts, send_portfolio_summary
+from .discord_notify import send_signal_alerts, send_portfolio_summary, send_no_picks_alert
 from .data_fetcher import fetch_all_ratios
 
 logger = logging.getLogger(__name__)
@@ -19,6 +19,17 @@ def cmd_scan():
     logger.info("Generated %d picks", len(picks))
     if picks:
         send_signal_alerts(picks)
+    else:
+        # Send heartbeat so users know the system is alive
+        try:
+            summary = get_portfolio_summary()
+            active = summary.get("open_positions", 0)
+        except Exception:
+            active = 0
+        send_no_picks_alert(
+            symbols_scanned=len(config.SYMBOLS),
+            active_positions=active,
+        )
     return picks
 
 

@@ -78,6 +78,7 @@ jobs:
           picks = json.load(open(agg_path))
           if not picks:
               print('No consensus picks to send')
+              send_no_picks_status('no_signals', total_scanned=0)
               exit(0)
 
           # Load previously sent picks to avoid exact duplicates

@@ -614,14 +614,29 @@ def aggregate() -> List[Dict]:
 
             # Blend: confidence × (WR component) × (Sharpe component)
             score = adj_conf * (0.5 + 0.5 * wr_weight) * (0.5 + 2.0 * sharpe_wt)
-            scored.append((score, sys_name, pick))
+            # Build per-system confidence breakdown for transparency
+            _breakdown = {
+                "base": round(raw_conf * 100, 1),
+                "wr_boost": round(max(0, (0.5 * wr_weight - 0.25)) * 100, 1),
+                "sharpe_boost": round(max(0, (2.0 * sharpe_wt - 0.3)) * 100, 1),
+                "playbook": round(playbook_adj * 100, 1),
+                "consensus": 0,  # filled after scoring
+                "final": 0,      # filled after scoring
+            }
+            scored.append((score, sys_name, pick, _breakdown))
 
         scored.sort(key=lambda x: x[0], reverse=True)
         best = scored[0][2]
+        best_breakdown = scored[0][3] if len(scored[0]) > 3 else {}
 
         # Boost confidence (capped at 0.99)
         raw_conf = float(best.get("confidence", best.get("ml_score", 0.50)))
         boosted_conf = min(raw_conf + CONFIDENCE_BOOST, 0.99)
+
+        # Finalize confidence breakdown for the winning system
+        if best_breakdown:
+            best_breakdown["consensus"] = round(CONFIDENCE_BOOST * 100, 1)
+            best_breakdown["final"] = round(boosted_conf * 100, 1)
 
         unified = {
             "symbol": symbol,
@@ -638,6 +653,7 @@ def aggregate() -> List[Dict]:
             "generated_at": now_iso,
             "strategy": _extract_strategy(best),
             "source_strategies": source_strategies,
+            "confidence_breakdown": best_breakdown,
         }
         aggregated.append(unified)
 

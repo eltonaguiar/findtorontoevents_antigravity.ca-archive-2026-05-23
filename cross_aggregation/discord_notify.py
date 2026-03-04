@@ -32,11 +32,17 @@ import time as _time
 from datetime import datetime, timezone, timedelta
 from typing import Optional
 
+# Repo root for imports
+_repo_root_str = str(pathlib.Path(__file__).resolve().parent.parent)
+if _repo_root_str not in sys.path:
+    sys.path.insert(0, _repo_root_str)
+
+# Shared formatting utils
+from utils.discord_format import format_confidence_breakdown, format_per_system_stats
+from utils.discord_heartbeat import send_no_picks_heartbeat
+
 # Audit trail integration
 try:
-    _repo_root_str = str(pathlib.Path(__file__).resolve().parent.parent)
-    if _repo_root_str not in sys.path:
-        sys.path.insert(0, _repo_root_str)
     from audit_trail import record_event as _audit_event
     _HAS_AUDIT = True
 except ImportError:
@@ -699,6 +705,19 @@ def send_consensus_alert(
             }
         ]
         _post(embeds)
+
+        # Also send heartbeat to DNA master picks channel
+        if WEBHOOK_DNA_MASTER:
+            send_no_picks_heartbeat(
+                WEBHOOK_DNA_MASTER,
+                "DNA Master Picks",
+                {
+                    "symbols_scanned": 0,
+                    "systems_checked": 0,
+                    "filter_reason": "No symbol has >=3 systems agreeing on direction",
+                    "active_positions": 0,
+                },
+            )
         return
 
     embeds = []
@@ -830,21 +849,29 @@ def send_consensus_alert(
             },
         ]
 
-        # Strategy attribution (from source_strategies dict)
+        # Per-system strategy stats (replaces basic strategy attribution)
         source_strats = pick.get("source_strategies", {})
-        if source_strats:
-            strat_lines = []
-            for src in unique_sources[:5]:
-                strat_name = source_strats.get(src, "")
-                if strat_name:
-                    strat_lines.append(f"`{src}` \u2192 {strat_name}")
-                else:
-                    strat_lines.append(f"`{src}`")
+        system_wrs = pick.get("system_rolling_wrs", {})
+        if source_strats or unique_sources:
+            stats_text = format_per_system_stats(
+                unique_sources, source_strats, system_wrs, max_display=5
+            )
             fields.append({
-                "name": "\U0001f9ec Strategy",
-                "value": "\n".join(strat_lines),
+                "name": "\U0001f9ec Strategy \u00d7 System",
+                "value": stats_text,
                 "inline": False,
             })
+
+        # Confidence breakdown (inline explanation)
+        cb = pick.get("confidence_breakdown")
+        if cb:
+            breakdown_text = format_confidence_breakdown(cb)
+            if breakdown_text:
+                fields.append({
+                    "name": "\U0001f50d Confidence Breakdown",
+                    "value": breakdown_text,
+                    "inline": False,
+                })
 
         # Lead strategy track record
         lead_strategy = pick.get("strategy", "")
