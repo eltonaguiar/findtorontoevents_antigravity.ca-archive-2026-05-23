@@ -618,6 +618,39 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 4, 2026 — Coinglass DNA Bundle Hotfix: Geo-Block Resilience -->
+        <div class="update-entry" style="--dot-color: #ef4444;"
+          data-tags="coinglass,bugfix,github-actions,binance,okx,failover,resilience" data-category="trading" data-types="bugfix,improvement">
+          <div class="update-date">Mar 4, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-bugfix">Fix</span>
+            Coinglass DNA Bundle &mdash; Geo-Block Resilience &amp; OKX Endpoint Fix
+          </div>
+          <div class="update-body">
+            <h4>Issue</h4>
+            <p>GitHub Actions runs on US-based servers. Binance returns <strong>HTTP 451</strong> (geo-blocked) from US IPs, causing the Coinglass DNA scanner workflow to crash with <code>sqlite3.IntegrityError: NOT NULL constraint failed: ratios.source</code>.</p>
+
+            <h4>Fixes Applied</h4>
+            <table>
+              <tr><th>File</th><th>Fix</th></tr>
+              <tr><td><code>signal_engine.py</code></td><td>Skip DB storage when all data sources fail (source=None guard)</td></tr>
+              <tr><td><code>scanner.py</code></td><td>Wrap scan/portfolio in try/except for graceful degradation (exit 0)</td></tr>
+              <tr><td><code>ratio_store.py</code></td><td>Defensive fallback: <code>source or "unknown"</code> prevents NULL constraint</td></tr>
+              <tr><td><code>data_fetcher.py</code></td><td>Fixed OKX endpoint: <code>contracts/long-short-account-ratio</code> (was 404)</td></tr>
+            </table>
+
+            <h4>Impact</h4>
+            <p>Scanner now handles all-sources-down gracefully: logs warnings, writes empty picks, and proceeds to portfolio monitoring. No crash, exit code 0. OKX fallback should now work as a secondary source when Binance is geo-blocked.</p>
+
+            <h4>Where Users See This</h4>
+            <ul>
+              <li><strong>Discord <code>#paper-trade</code>:</strong> Workflow no longer fails silently &mdash; 0-pick runs produce no alerts (expected behavior when data unavailable)</li>
+              <li><strong>GitHub Actions:</strong> <code>coinglass-scanner.yml</code> passes even when all APIs are geo-blocked</li>
+              <li><strong>Cross-Aggregation:</strong> Empty <code>active_picks.json</code> written instead of stale/missing file</li>
+            </ul>
+          </div>
+        </div>
+
     <!-- Mar 4, 2026 — Sentinel Fund Enhancements + Missing Strategy Families -->
         <div class="update-entry" style="--dot-color: #8b5cf6;"
           data-tags="sentinel-fund,risk-management,strategies,crypto,orderflow,defi,options,macro,execution,paper-trading,inverse-strategies,risk-parity,whale-risk,monte-carlo" data-category="trading" data-types="feature,improvement">
