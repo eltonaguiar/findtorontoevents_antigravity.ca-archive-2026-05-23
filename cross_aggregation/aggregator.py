@@ -72,6 +72,7 @@ SYSTEMS: Dict[str, str] = {
     "incubator_fwd":    "incubator/backtest_results/forward_signals.json",
     "quantum_fusion":   "quantum_fusion_report.json",
     "genome":           "genome/active_picks.json",
+    "coinglass_strategies": "coinglass_strategies/data/active_picks.json",
 }
 
 CONSENSUS_THRESHOLD: int = 2       # Minimum agreeing systems to emit a pick (was 3 — produced zero picks)

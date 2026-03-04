@@ -1,0 +1,68 @@
+name: Coinglass DNA Scanner
+
+on:
+  schedule:
+    - cron: '3,18,33,48 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Run mode'
+        required: false
+        default: 'full'
+        type: choice
+        options:
+          - full
+          - scan-only
+          - portfolio-only
+          - summary-only
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Run Coinglass DNA Scanner
+        env:
+          DISCORD_WEBHOOK_PAPERTRADE: ${{ secrets.DISCORD_WEBHOOK_PAPERTRADE }}
+        run: |
+          MODE="${{ github.event.inputs.mode || 'full' }}"
+          echo "Mode: $MODE"
+
+          if [ "$MODE" = "scan-only" ]; then
+            python -m coinglass_strategies --scan
+          elif [ "$MODE" = "portfolio-only" ]; then
+            python -m coinglass_strategies --portfolio
+          elif [ "$MODE" = "summary-only" ]; then
+            python -m coinglass_strategies --summary
+          else
+            python -m coinglass_strategies --scan --portfolio
+          fi
+
+      - name: Portfolio summary (every 2h)
+        env:
+          DISCORD_WEBHOOK_PAPERTRADE: ${{ secrets.DISCORD_WEBHOOK_PAPERTRADE }}
+        run: |
+          HOUR=$(date -u +%H)
+          MINUTE=$(date -u +%M)
+          if [ "$MINUTE" -lt "15" ] && [ $((HOUR % 2)) -eq 0 ]; then
+            echo "Sending 2-hour portfolio summary"
+            python -m coinglass_strategies --summary
+          fi
+
+      - name: Commit data changes
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "Coinglass scan [$(date -u +'%Y-%m-%d %H:%M UTC')]"
+          file_pattern: "coinglass_strategies/data/*"
