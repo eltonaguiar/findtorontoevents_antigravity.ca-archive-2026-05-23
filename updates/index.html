@@ -618,6 +618,41 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 4, 2026 — RL Agent (PPO) Activated -->
+        <div class="update-entry" style="--dot-color: #8b5cf6;"
+          data-tags="rl-agent,ppo,machine-learning,reinforcement-learning,crypto,paper-trading" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Mar 4, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Feature</span>
+            RL Agent (PPO) &mdash; Activated with Training Pipeline &amp; Scheduled Predictions
+          </div>
+          <div class="update-body">
+            <h4>What Changed</h4>
+            <p>The PPO (Proximal Policy Optimization) Reinforcement Learning agent was a dormant prototype with no trained models and no schedule. Now fully activated with real data training and automated predictions.</p>
+
+            <h4>How It Works</h4>
+            <p>The RL agent is a <strong>numpy-only PPO implementation</strong> (no PyTorch dependency) that learns to trade by maximizing a Sharpe-penalized reward function. It observes 6 features per bar: 5-bar return, 20-bar return, volatility, RSI-14, current position, and PnL. It chooses between HOLD, BUY, and SELL actions.</p>
+
+            <h4>Training Pipeline</h4>
+            <ul>
+              <li><strong>Data:</strong> Real Binance 1h kline prices (500 bars per symbol)</li>
+              <li><strong>Pairs:</strong> BTCUSDT, ETHUSDT, SOLUSDT, BNBUSDT, DOGEUSDT</li>
+              <li><strong>Training:</strong> 50 episodes per pair, models saved as <code>.npz</code> files</li>
+              <li><strong>Schedule:</strong> Full retrain daily at 3:00 AM UTC, predictions every 6 hours</li>
+            </ul>
+
+            <h4>Where to See Picks</h4>
+            <ul>
+              <li><strong>Discord <code>#ml-picks</code>:</strong> ML health monitor now shows trained status with schedule</li>
+              <li><strong>Cross-Aggregation:</strong> RL agent picks feed into consensus system as a signal source</li>
+              <li><strong>Raw JSON:</strong> <code>rl_agent/data/active_picks.json</code> on GitHub</li>
+            </ul>
+
+            <h4>Initial Results</h4>
+            <p>First training run: 3 active picks generated (BTC LONG, ETH LONG, BNB LONG) with ATR-based TP/SL levels.</p>
+          </div>
+        </div>
+
     <!-- Mar 4, 2026 — Coinglass DNA Bundle Hotfix: Geo-Block Resilience -->
         <div class="update-entry" style="--dot-color: #ef4444;"
           data-tags="coinglass,bugfix,github-actions,binance,okx,failover,resilience" data-category="trading" data-types="bugfix,improvement">
