@@ -618,6 +618,47 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 3, 2026 — FreshPicks Fund-Grade Quality Gate -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="freshpicks,discord,quality-gate,dedup,kelly-sizing,atr,confidence,rate-limit" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Mar 3, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            FreshPicks Fund-Grade Quality Gate
+          </div>
+          <div class="update-body">
+            <p>Centralized 7-gate quality filter now protects the <strong>#fresh-picks</strong> Discord channel from noise. All 5 workflow senders (Alpha Engine, KIMI, KIMI-Feb17, Claude Gainer ML, Cross-Aggregator) now pass through a single enforcement point before any pick reaches Discord.</p>
+
+            <h4>7 Gates</h4>
+            <table>
+              <tr><td><code>G1</code></td><td><strong>Dedup/Throttle</strong> &mdash; 30-min cooldown per symbol+direction. Bypassed only if price levels actually changed.</td></tr>
+              <tr><td><code>G2</code></td><td><strong>Confidence Floor</strong> &mdash; Rejects picks below 65% confidence. Eliminates low-quality "scout" picks.</td></tr>
+              <tr><td><code>G3</code></td><td><strong>Losing Strategy Filter</strong> &mdash; Blocks 8 banned strategies (0% WR) + any system with rolling WR below 48%.</td></tr>
+              <tr><td><code>G4</code></td><td><strong>R:R Sanity</strong> &mdash; Requires risk:reward &ge; 1.0 (checked after dynamic TP/SL).</td></tr>
+              <tr><td><code>G5</code></td><td><strong>Dynamic TP/SL</strong> &mdash; Replaces static price ladders (5%/10%/15%) with ATR-based levels from Binance klines.</td></tr>
+              <tr><td><code>G6</code></td><td><strong>Kelly Sizing + Expiry</strong> &mdash; Every pick shows portfolio allocation % and a 15-minute countdown timer.</td></tr>
+              <tr><td><code>G7</code></td><td><strong>Rate Cap</strong> &mdash; Max 8 picks per 60-minute window across all systems.</td></tr>
+            </table>
+
+            <h4>Where You'll See It</h4>
+            <p><strong>Discord #fresh-picks channel:</strong> Dramatically fewer, higher-quality picks with new embed fields (Size %, R:R ratio, expiry countdown). Expected reduction from 6-12 duplicate picks/hour to 1-2 unique picks/hour.</p>
+
+            <h4>New Embed Fields</h4>
+            <ul>
+              <li><strong>Size:</strong> Kelly-optimal portfolio allocation (capped at 2%)</li>
+              <li><strong>R:R:</strong> Risk-to-reward ratio (e.g., 1:2.50)</li>
+              <li><strong>Expires:</strong> Discord relative timestamp countdown (&lt;t:...:R&gt;)</li>
+            </ul>
+
+            <h4>Files</h4>
+            <ul>
+              <li><code>cross_aggregation/freshpicks_gate.py</code> &mdash; New centralized gate module</li>
+              <li><code>cross_aggregation/freshpicks_notify.py</code> &mdash; Gate integration + enriched embeds</li>
+              <li>5 workflow YAMLs updated to persist gate state</li>
+            </ul>
+          </div>
+        </div>
+
     <!-- Mar 3, 2026 — Mercury AI Feedback: Production Safety + Signal Quality -->
         <div class="update-entry" style="--dot-color: #ef4444;"
           data-tags="mercury,circuit-breaker,garch,monte-carlo,volatility,risk,security,testing,picks-router" data-category="trading" data-types="feature,improvement,fix">
