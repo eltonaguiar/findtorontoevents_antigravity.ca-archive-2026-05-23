@@ -50,15 +50,18 @@ for pair in pairs:
         # Just fetch new bars since last timestamp
         since = exchange.parse8601(last_ts.replace(' ', 'T') + '+00:00') + 3600000
     else:
-        # Need to backfill — 3000 hourly bars ~ 125 days
-        since = exchange.parse8601('2024-06-01T00:00:00Z')
+        # Need to backfill — ~4000 hourly bars (167 days back from now)
+        # More than 2500+ needed but capped to avoid multi-hour backtesting
+        from datetime import timedelta
+        backfill_start = datetime.utcnow() - timedelta(days=170)
+        since = exchange.parse8601(backfill_start.strftime('%Y-%m-%dT00:00:00Z'))
 
     # Kraken uses /USD not /USDT
     symbol = pair.replace('/USDT', '/USD') if exchange_name == 'kraken' else pair
     total_fetched = 0
 
-    # Paginate to get enough bars
-    for page in range(20):  # max 20 pages × 1000 = 20000 bars
+    # Paginate to get enough bars (cap at 5 pages = ~5000 bars to keep backtest fast)
+    for page in range(5):
         try:
             klines = exchange.fetch_ohlcv(symbol, timeframe, since, limit=BATCH_SIZE)
         except Exception as e:
