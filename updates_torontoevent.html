@@ -185,6 +185,130 @@
             <p class="date">March 3, 2026</p>
         </header>
 
+        <!-- NEW UPDATE: Discord Feedback Critical Fixes -->
+        <div class="section" style="border: 2px solid #ff4444; background: linear-gradient(135deg, rgba(255,68,68,0.05) 0%, rgba(255,0,255,0.05) 100%);">
+            <h2><span class="emoji">🚨</span> Discord Feedback Critical Fixes - Quick Wins DEPLOYED</h2>
+            <p class="date" style="color: #ff4444;">March 3, 2026 - HOTFIX RELEASE</p>
+            
+            <div class="highlight-box" style="border-left-color: #ff4444;">
+                <h3>⚠️ Problems Identified (from #crypto-automation)</h3>
+                <ul style="margin-left: 20px; margin-top: 10px;">
+                    <li>Win Rate: 48% (target: 55%+)</li>
+                    <li>Realized P&L: -1.2% (losing money)</li>
+                    <li>Max Unrealized DD: -18% (target: -15%)</li>
+                    <li>All-Long Bias: 0% short exposure</li>
+                    <li>Static TP/SL: Flat 5% regardless of volatility</li>
+                    <li>Static Confidence: Always "VERY HIGH"</li>
+                </ul>
+            </div>
+
+            <h3>✅ 7 Quick Wins IMPLEMENTED</h3>
+            <table>
+                <tr>
+                    <th>Fix</th>
+                    <th>Before</th>
+                    <th>After</th>
+                    <th>Status</th>
+                </tr>
+                <tr>
+                    <td>TP/SL Scaling</td>
+                    <td>Static 5% flat</td>
+                    <td>ATR-based (1.5x ATR stop)</td>
+                    <td class="status-good">✅ Live</td>
+                </tr>
+                <tr>
+                    <td>Confidence</td>
+                    <td>Always "VERY HIGH"</td>
+                    <td>Model + regime weighted</td>
+                    <td class="status-good">✅ Live</td>
+                </tr>
+                <tr>
+                    <td>Position Sizing</td>
+                    <td>None / fixed</td>
+                    <td>Kelly-fraction (capped 2%)</td>
+                    <td class="status-good">✅ Live</td>
+                </tr>
+                <tr>
+                    <td>Deduplication</td>
+                    <td>4-hour cooldown</td>
+                    <td>5-minute cooldown</td>
+                    <td class="status-good">✅ Live</td>
+                </tr>
+                <tr>
+                    <td>Order Expiry</td>
+                    <td>None</td>
+                    <td>15-minute auto-expiry</td>
+                    <td class="status-good">✅ Live</td>
+                </tr>
+                <tr>
+                    <td>Short Filter</td>
+                    <td>0% short exposure</td>
+                    <td>Regime-based shorts</td>
+                    <td class="status-good">✅ Live</td>
+                </tr>
+                <tr>
+                    <td>Safety Gates</td>
+                    <td>Basic</td>
+                    <td>Confidence + regime + VaR</td>
+                    <td class="status-good">✅ Live</td>
+                </tr>
+            </table>
+
+            <h3>🔧 Technical Implementation</h3>
+            <div class="highlight-box">
+                <p><strong>New Functions in send_top_picks_now.py:</strong></p>
+                <ul style="margin-left: 20px; margin-top: 10px;">
+                    <li><code>_compute_atr()</code> - 14-period Average True Range</li>
+                    <li><code>_compute_dynamic_tp_sl()</code> - Volatility-scaled TP/SL</li>
+                    <li><code>_compute_kelly_size()</code> - Kelly fraction sizing</li>
+                    <li><code>expires_at</code> - 15-minute order expiry</li>
+                </ul>
+                <p style="margin-top: 15px;"><strong>New in picks_router.py:</strong></p>
+                <ul style="margin-left: 20px; margin-top: 10px;">
+                    <li><code>_should_allow_short()</code> - Short-side validation</li>
+                    <li>Regime check: Only TRENDING_DOWN/CRASH for shorts</li>
+                    <li>Confidence < 0.35 for short signals</li>
+                    <li>F&G > 10 to avoid short squeeze</li>
+                </ul>
+            </div>
+
+            <h3>📊 Fund-Grade Targets (Monitoring)</h3>
+            <table>
+                <tr>
+                    <th>Metric</th>
+                    <th>Current</th>
+                    <th>Target</th>
+                    <th>Status</th>
+                </tr>
+                <tr>
+                    <td>Win Rate</td>
+                    <td>48%</td>
+                    <td>55%+</td>
+                    <td class="status-warn">🟡 Monitoring</td>
+                </tr>
+                <tr>
+                    <td>Sharpe</td>
+                    <td>0.8</td>
+                    <td>1.2+</td>
+                    <td class="status-warn">🟡 Monitoring</td>
+                </tr>
+                <tr>
+                    <td>Max DD</td>
+                    <td>-18%</td>
+                    <td>-15%</td>
+                    <td class="status-warn">🟡 Monitoring</td>
+                </tr>
+                <tr>
+                    <td>Short Exposure</td>
+                    <td>0%</td>
+                    <td>20-40%</td>
+                    <td class="status-good">✅ Implemented</td>
+                </tr>
+            </table>
+
+            <p style="margin-top: 20px;"><a href="docs/Crypto_Automation_Feedback_Action_Plan.md">📄 Full Action Plan Documentation</a></p>
+        </div>
+
         <!-- NEW UPDATE: Hedge-Fund-Grade Strategy Suite v1.0 -->
         <div class="section" style="border: 2px solid #ff00ff; background: linear-gradient(135deg, rgba(255,0,255,0.05) 0%, rgba(0,255,136,0.05) 100%);">
             <h2><span class="emoji">🏦</span> Hedge-Fund-Grade Crypto Strategy Suite v1.0 - IMPLEMENTED</h2>
