@@ -618,6 +618,45 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 3, 2026 — Anti-Spam Dedup + Improved Discord Embeds -->
+        <div class="update-entry" style="--dot-color: #f59e0b;"
+          data-tags="discord,picks,dedup,spam,embed,expiry,consensus,ci,github-actions" data-category="trading" data-types="improvement,fix">
+          <div class="update-date">Mar 3, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-improvement">Improvement</span>
+            Anti-Spam Dedup Filter + Improved Discord Pick Embeds
+          </div>
+          <div class="update-body">
+            <p>Addressed critical feedback that master-picks Discord feed was sending <strong>identical signals every hour</strong> with static price levels and drifting confidence. Now signals are only broadcast when they actually change.</p>
+
+            <h4>Cross-Run Deduplication</h4>
+            <table>
+              <tr><th>Feature</th><th>Details</th></tr>
+              <tr><td>Fingerprint hashing</td><td>MD5 of symbol + direction + entry + TP + SL</td></tr>
+              <tr><td>Cooldown</td><td>4-hour suppression for identical signals</td></tr>
+              <tr><td>Persistence</td><td><code>last_sent_cache.json</code> committed between runs</td></tr>
+              <tr><td>Auto-prune</td><td>Cache entries older than 24h automatically removed</td></tr>
+            </table>
+
+            <h4>Improved Discord Embed Format</h4>
+            <ul>
+              <li><strong>Consensus systems listed</strong> — see which systems agree (e.g., "alpha_engine, mercury2, kimi")</li>
+              <li><strong>Signal expiry</strong> — Discord relative timestamp showing when the signal expires (15 min)</li>
+              <li><strong>Cleaner title</strong> — "MASTER PICK — BTC-USD — LONG" format</li>
+              <li><strong>Short signal filter</strong> — regime, confidence, volatility gates prevent bad shorts</li>
+            </ul>
+
+            <h4>CI/CD Fixes</h4>
+            <ul>
+              <li><strong>AsterDEX Paper Trading</strong> — added <code>permissions: contents: write</code> (was getting 403 denied)</li>
+              <li><strong>ML Battleground System E</strong> — added retry loop for push race conditions</li>
+              <li>Both workflows now retry up to 3 times with 5s backoff on push failures</li>
+            </ul>
+
+            <p><strong>Files:</strong> <code>scripts/send_top_picks_now.py</code>, <code>signal_aggregator/picks_router.py</code>, <code>.github/workflows/</code></p>
+          </div>
+        </div>
+
     <!-- Mar 3, 2026 — Conviction Picks: Ultra-Selective Discord Alert -->
         <div class="update-entry" style="--dot-color: #22c55e;"
           data-tags="conviction,discord,picks,quality,consensus,risk-reward,bayesian" data-category="trading" data-types="feature">
