@@ -50,6 +50,32 @@ def _progress_bar(value: float, total: float, length: int = 10) -> str:
     return "\u2588" * filled + "\u2591" * (length - filled)
 
 
+def _get_strategy_track_record(strategy_name: str) -> str:
+    """Query closed positions for this strategy and return a track-record string."""
+    try:
+        from paper_trading.db import get_conn
+        conn = get_conn()
+        rows = conn.execute(
+            "SELECT pnl_pct FROM positions WHERE strategy_name=? AND status!='ACTIVE'",
+            (strategy_name,)
+        ).fetchall()
+        conn.close()
+        if not rows:
+            return ""
+        total = len(rows)
+        wins = sum(1 for r in rows if (r["pnl_pct"] or 0) > 0)
+        losses = total - wins
+        wr = round(wins / total * 100, 1) if total else 0
+        avg_pnl = round(sum(r["pnl_pct"] or 0 for r in rows) / total, 2) if total else 0
+        win_pnl = sum(r["pnl_pct"] for r in rows if (r["pnl_pct"] or 0) > 0)
+        loss_pnl = sum(abs(r["pnl_pct"]) for r in rows if (r["pnl_pct"] or 0) < 0)
+        pf = round(win_pnl / loss_pnl, 2) if loss_pnl > 0 else "\u221e"
+        return (f"**Track Record:** {total} trades | "
+                f"{wins}W/{losses}L | WR: {wr}% | PF: {pf} | Avg: {avg_pnl:+.2f}%")
+    except Exception:
+        return ""
+
+
 def send_entry_alert(event: dict):
     """Send a new entry notification."""
     symbol = event["symbol"]
@@ -59,20 +85,25 @@ def send_entry_alert(event: dict):
     conf_bar = _progress_bar(event.get("confidence", 0.5), 1.0, 10)
     rr = event.get("risk_reward", 0)
 
+    fields = [
+        {"name": "Portfolio", "value": f"`{event['portfolio']}` | `{event['tier']}`", "inline": True},
+        {"name": "Strategy", "value": event.get("strategy", ""), "inline": True},
+        {"name": "Position Size", "value": f"${event.get('position_usd', 0):,.2f}", "inline": True},
+        {"name": "Entry", "value": f"${event['entry_price']:,.4f}", "inline": True},
+        {"name": "TP", "value": f"${event['tp']:,.4f}", "inline": True},
+        {"name": "SL", "value": f"${event['sl']:,.4f}", "inline": True},
+        {"name": "Confidence", "value": f"{conf_bar} {event.get('confidence', 0.5)*100:.0f}%", "inline": True},
+        {"name": "Risk:Reward", "value": f"{rr:.1f}:1", "inline": True},
+        {"name": "Reason", "value": event.get("reason", "")[:200], "inline": False},
+    ]
+    track_record = _get_strategy_track_record(event.get("strategy", ""))
+    if track_record:
+        fields.append({"name": "\U0001f4c8 Strategy Performance", "value": track_record, "inline": False})
+
     embed = {
         "title": f"NEW ENTRY | {symbol} {direction}",
         "color": color,
-        "fields": [
-            {"name": "Portfolio", "value": f"`{event['portfolio']}` | `{event['tier']}`", "inline": True},
-            {"name": "Strategy", "value": event.get("strategy", ""), "inline": True},
-            {"name": "Position Size", "value": f"${event.get('position_usd', 0):,.2f}", "inline": True},
-            {"name": "Entry", "value": f"${event['entry_price']:,.4f}", "inline": True},
-            {"name": "TP", "value": f"${event['tp']:,.4f}", "inline": True},
-            {"name": "SL", "value": f"${event['sl']:,.4f}", "inline": True},
-            {"name": "Confidence", "value": f"{conf_bar} {event.get('confidence', 0.5)*100:.0f}%", "inline": True},
-            {"name": "Risk:Reward", "value": f"{rr:.1f}:1", "inline": True},
-            {"name": "Reason", "value": event.get("reason", "")[:200], "inline": False},
-        ],
+        "fields": fields,
         "footer": {"text": f"Paper Trade Only | Not Financial Advice | {datetime.now(EST).strftime('%b %d %Y %I:%M %p EST')}"},
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }

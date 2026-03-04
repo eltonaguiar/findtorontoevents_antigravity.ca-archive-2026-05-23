@@ -41,6 +41,23 @@ def _post(embeds: list):
             logger.error("Discord error: %s", exc)
 
 
+def _get_strategy_track_record(strategy: str) -> str:
+    """Build a short track record string for a strategy from closed positions."""
+    try:
+        from . import ratio_store
+        stats = ratio_store.get_strategy_stats(strategy)
+        if strategy not in stats or stats[strategy]["total"] == 0:
+            return ""
+        s = stats[strategy]
+        pf_str = str(s["profit_factor"])
+        return (f"**Track Record:** {s['total']} trades | "
+                f"{s['wins']}W/{s['losses']}L | "
+                f"WR: {s['win_rate']}% | PF: {pf_str} | "
+                f"Avg: {s['avg_pnl']:+.2f}%")
+    except Exception:
+        return ""
+
+
 def send_signal_alerts(picks: List[Dict]):
     if not picks:
         return
@@ -58,18 +75,22 @@ def send_signal_alerts(picks: List[Dict]):
         filled = int(conf * 10)
         bar = "\u2588" * filled + "\u2591" * (10 - filled)
         rr = f"{abs(tp - entry) / abs(entry - sl):.1f}x" if abs(entry - sl) > 0 else "\u2014"
+        fields = [
+            {"name": "Strategy", "value": f"`{strategy}`", "inline": True},
+            {"name": "Confidence", "value": f"{bar} {conf:.0%}", "inline": True},
+            {"name": "Entry", "value": f"${entry:,.2f}", "inline": True},
+            {"name": "Take Profit", "value": f"${tp:,.2f}", "inline": True},
+            {"name": "Stop Loss", "value": f"${sl:,.2f}", "inline": True},
+            {"name": "R:R", "value": rr, "inline": True},
+            {"name": "Rationale", "value": reason[:200], "inline": False},
+        ]
+        track_record = _get_strategy_track_record(strategy)
+        if track_record:
+            fields.append({"name": "\U0001f4c8 Strategy Performance", "value": track_record, "inline": False})
         embed = {
             "title": f"{'🟢' if direction == 'LONG' else '🔴'} {direction} {symbol}",
             "color": color,
-            "fields": [
-                {"name": "Strategy", "value": f"`{strategy}`", "inline": True},
-                {"name": "Confidence", "value": f"{bar} {conf:.0%}", "inline": True},
-                {"name": "Entry", "value": f"${entry:,.2f}", "inline": True},
-                {"name": "Take Profit", "value": f"${tp:,.2f}", "inline": True},
-                {"name": "Stop Loss", "value": f"${sl:,.2f}", "inline": True},
-                {"name": "R:R", "value": rr, "inline": True},
-                {"name": "Rationale", "value": reason[:200], "inline": False},
-            ],
+            "fields": fields,
             "footer": {"text": f"Coinglass DNA Bundle \u2022 {datetime.now(timezone.utc).strftime('%H:%M UTC')}"},
         }
         embeds.append(embed)

@@ -149,12 +149,15 @@ def build_engine_embed(
 def build_summary_embed(all_stats: Dict[str, dict], all_timelines: Dict[str, dict]) -> dict:
     """Build the all-portfolios summary embed."""
     lines = ["```"]
-    lines.append(f"{'Engine':<17} | {'WR':>5} | {'PF':>5} | Best Window")
-    lines.append("-" * 50)
+    lines.append(f"{'Engine':<15} | {'Trades':>6} | {'W/L':>7} | {'WR':>5} | {'PF':>5} | Best")
+    lines.append("-" * 62)
     total_w, total_l = 0, 0
     for eng in ["predictions", "kimi", "alpha", "signal_engine", "cross_aggregator"]:
         s = all_stats.get(eng, {})
         name = ENGINE_NAMES.get(eng, eng)[:15]
+        wins = s.get("wins", 0)
+        losses = s.get("losses", 0)
+        trades = wins + losses
         wr = s.get("win_rate", 0)
         pf = s.get("profit_factor", "\u221e")
         best = "N/A"
@@ -162,13 +165,20 @@ def build_summary_embed(all_stats: Dict[str, dict], all_timelines: Dict[str, dic
             tl = all_timelines[eng]
             best_cp = max(tl.items(), key=lambda x: x[1].get("avg_opposite_pnl", -999))
             best = best_cp[0]
-        lines.append(f"{name:<17} | {wr:>4.1f}% | {str(pf):>5} | {best}")
-        total_w += s.get("wins", 0)
-        total_l += s.get("losses", 0)
+        wl = f"{wins}W/{losses}L"
+        lines.append(f"{name:<15} | {trades:>6} | {wl:>7} | {wr:>4.1f}% | {str(pf):>5} | {best}")
+        total_w += wins
+        total_l += losses
     lines.append("```")
 
     total = total_w + total_l
     overall_wr = (total_w / total * 100) if total else 0
+    total_pf_desc = ""
+    # Compute overall profit factor from per-engine data
+    all_win_pnl = sum(s.get("win_pnl", 0) for s in all_stats.values())
+    all_loss_pnl = sum(s.get("loss_pnl", 0) for s in all_stats.values())
+    if all_loss_pnl > 0:
+        total_pf_desc = f" | PF: {all_win_pnl / all_loss_pnl:.2f}"
 
     return {
         "title": "\U0001f3c6 Opposite Day \u2014 All Portfolios Summary",
@@ -176,7 +186,7 @@ def build_summary_embed(all_stats: Dict[str, dict], all_timelines: Dict[str, dic
         "color": 0xF1C40F,
         "fields": [{
             "name": "\U0001f4ca Totals",
-            "value": f"**{total} picks** | {total_w}W / {total_l}L | Overall WR: {overall_wr:.1f}%",
+            "value": f"**{total} trades** | {total_w}W / {total_l}L | Overall WR: {overall_wr:.1f}%{total_pf_desc}",
             "inline": False,
         }],
         "footer": {"text": "Paper Trading | Not financial advice \u2014 DYOR!"},

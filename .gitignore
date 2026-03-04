@@ -12,8 +12,10 @@ __pycache__/
 *.db-wal
 *.db-shm
 *.db.bak
-# Exception: Opposite Day tracker DB (committed by GH Actions)
+# Exception: DBs committed by GH Actions for state persistence
 !sandbox/data/opposite_day.db
+!paper_trading/data/paper.db
+!coinglass_strategies/data/coinglass.db
 
 # Environment files
 .env
@@ -22,3 +24,7 @@ nul
 ftp_script.txt
 KIMI_RISEOFTHECLAW/data/kimi_trading.db
 KIMI_FEB172026/data/kimi_trading.db
+
+# Strategy Registry inbox (envelopes are transient)
+incoming_strategies/*.json
+failed_strategies/*.json

@@ -102,7 +102,7 @@ def store_ratios(symbol: str, data: Dict, funding_rate: float = None):
             (ts, symbol, source, global_ratio, top_trader_account_ratio,
              top_trader_position_ratio, taker_ratio, funding_rate)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        """, (ts, symbol, data.get("source", "unknown"),
+        """, (ts, symbol, data.get("source") or "unknown",
               data.get("global"), data.get("top_trader_account"),
               data.get("top_trader_position"), data.get("taker"),
               funding_rate))
@@ -192,7 +192,12 @@ def get_closed_positions(limit: int = 100) -> List[Dict]:
 
 
 def get_portfolio_equity() -> float:
-    """Compute current equity = starting capital + sum of closed P&L."""
+    """Compute current equity = starting capital + closed P&L.
+
+    Note: unrealized P&L from open positions is not included here because
+    we'd need real-time prices. The portfolio summary function in
+    paper_portfolio.py handles that separately when prices are available.
+    """
     with _connect() as conn:
         row = conn.execute(
             "SELECT COALESCE(SUM(pnl_dollar), 0) as total FROM positions WHERE status='CLOSED'"
@@ -219,6 +224,41 @@ def save_snapshot():
               total, wins, losses,
               round(wins / total * 100, 2) if total else 0,
               round(total_pnl, 2), 0))
+
+
+def get_strategy_stats(strategy: str = None) -> Dict[str, Dict]:
+    """Return win/loss/WR/PF stats per strategy (or one strategy if given)."""
+    with _connect() as conn:
+        query = """
+            SELECT s.strategy,
+                   COUNT(*) as total,
+                   SUM(CASE WHEN p.pnl_pct > 0 THEN 1 ELSE 0 END) as wins,
+                   SUM(CASE WHEN p.pnl_pct <= 0 THEN 1 ELSE 0 END) as losses,
+                   ROUND(AVG(p.pnl_pct), 2) as avg_pnl,
+                   ROUND(SUM(CASE WHEN p.pnl_pct > 0 THEN p.pnl_pct ELSE 0 END), 2) as win_pnl,
+                   ROUND(SUM(CASE WHEN p.pnl_pct < 0 THEN ABS(p.pnl_pct) ELSE 0 END), 2) as loss_pnl
+            FROM positions p
+            JOIN signals s ON p.signal_id = s.signal_id
+            WHERE p.status = 'CLOSED'
+        """
+        params = ()
+        if strategy:
+            query += " AND s.strategy = ?"
+            params = (strategy,)
+        query += " GROUP BY s.strategy"
+        rows = conn.execute(query, params).fetchall()
+        result = {}
+        for r in rows:
+            total = r["total"]
+            wins = r["wins"]
+            wr = round(wins / total * 100, 1) if total else 0
+            pf = round(r["win_pnl"] / r["loss_pnl"], 2) if r["loss_pnl"] > 0 else float("inf")
+            result[r["strategy"]] = {
+                "total": total, "wins": wins, "losses": r["losses"],
+                "win_rate": wr, "avg_pnl": r["avg_pnl"],
+                "profit_factor": pf if pf != float("inf") else "∞",
+            }
+        return result
 
 
 def prune_old(days: int = 60):

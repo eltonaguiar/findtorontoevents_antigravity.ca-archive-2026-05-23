@@ -3712,3 +3712,11 @@ def dxy_divergence_alpha(data: dict[str, pd.DataFrame],
 
 # Add to CRYPTO_STRATEGIES
 CRYPTO_STRATEGIES["dxy_divergence_alpha"] = dxy_divergence_alpha
+
+# Merge Opposite Day strategies — Wave 19 (derived from Opposite Day paper-trade experiment).
+# Contrarian/reversal strategies based on empirical observation of flipped crowd consensus.
+try:
+    from opposite_day_strategies import OPPOSITE_DAY_STRATEGIES
+    CRYPTO_STRATEGIES.update(OPPOSITE_DAY_STRATEGIES)
+except ImportError:
+    pass

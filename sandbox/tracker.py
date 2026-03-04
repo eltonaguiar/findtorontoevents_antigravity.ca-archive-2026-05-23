@@ -186,6 +186,8 @@ class Tracker:
             "wins": total_w, "losses": total_l, "total": total,
             "win_rate": round(wr, 1),
             "profit_factor": round(pf, 2) if pf != float("inf") else "∞",
+            "win_pnl": round(win_pnl, 2),
+            "loss_pnl": round(loss_pnl, 2),
         }
 
     def get_timeline_avg(self, engine: str = None) -> Dict[str, Dict[str, float]]:

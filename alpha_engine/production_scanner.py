@@ -576,6 +576,27 @@ def _fmt_price(val) -> str:
         return f"${val:.10f}"
 
 
+def _get_alpha_strategy_record(strategy_name: str) -> str:
+    """Build track record string from strategy_performance.json."""
+    try:
+        perf = load_strategy_performance()
+        stats = perf.get(strategy_name, {})
+        closed = stats.get("closed_picks", 0)
+        if closed == 0:
+            return ""
+        wr = stats.get("win_rate", 0)
+        wins = stats.get("wins", 0)
+        losses = closed - wins
+        avg = stats.get("avg_pnl_pct", 0)
+        pf = stats.get("profit_factor", 0)
+        pf_str = f"{pf:.2f}" if isinstance(pf, (int, float)) and pf != float("inf") else "\u221e"
+        return (f"**Track Record:** {closed} trades | "
+                f"{wins}W/{losses}L | WR: {wr:.0%} | PF: {pf_str} | "
+                f"Avg: {avg:+.2f}%")
+    except Exception:
+        return ""
+
+
 def send_discord_alerts(signals: list[dict]):
     """Send up to 5 new Tier-1 signals to Discord via webhook."""
     webhook_url = os.environ.get("DISCORD_WEBHOOK_URL")
@@ -596,18 +617,23 @@ def send_discord_alerts(signals: list[dict]):
     for sig in new_signals[:5]:
         direction = sig.get("signal_type", "BUY")
         color = 0x22c55e if direction == "BUY" else 0xef4444
+        strategy = sig.get('strategy', '')
+        fields = [
+            {"name": "Entry", "value": _fmt_price(sig.get('entry_price', 0)), "inline": True},
+            {"name": "TP", "value": _fmt_price(sig.get('take_profit', 0)), "inline": True},
+            {"name": "SL", "value": _fmt_price(sig.get('stop_loss', 0)), "inline": True},
+            {"name": "Confidence", "value": f"{(sig.get('confidence') or 0)*100:.0f}%", "inline": True},
+            {"name": "R:R", "value": f"{sig.get('risk_reward', '?'):.1f}", "inline": True},
+            {"name": "Reason", "value": str(sig.get("reason", ""))[:200], "inline": False},
+        ]
+        track_record = _get_alpha_strategy_record(strategy)
+        if track_record:
+            fields.append({"name": "\U0001f4c8 Strategy Performance", "value": track_record, "inline": False})
         embeds.append({
             "title": f"{direction} {sig.get('symbol', '?')}",
             "color": color,
-            "fields": [
-                {"name": "Entry", "value": _fmt_price(sig.get('entry_price', 0)), "inline": True},
-                {"name": "TP", "value": _fmt_price(sig.get('take_profit', 0)), "inline": True},
-                {"name": "SL", "value": _fmt_price(sig.get('stop_loss', 0)), "inline": True},
-                {"name": "Confidence", "value": f"{(sig.get('confidence') or 0)*100:.0f}%", "inline": True},
-                {"name": "R:R", "value": f"{sig.get('risk_reward', '?'):.1f}", "inline": True},
-                {"name": "Reason", "value": str(sig.get("reason", ""))[:200], "inline": False},
-            ],
-            "footer": {"text": f"Alpha Engine v2.0 | {sig.get('strategy', '')}"},
+            "fields": fields,
+            "footer": {"text": f"Alpha Engine v2.0 | {strategy}"},
         })
 
     try:
