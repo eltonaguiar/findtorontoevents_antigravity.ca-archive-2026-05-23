@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-03-04T14:04:03Z",
+  "generated_at": "2026-03-04T14:53:08Z",
   "market_direction": "LONG",
   "cross_pair_ratio": 0.935,
   "active_symbols": 31,
-  "systems_reporting": 7,
+  "systems_reporting": 8,
   "super_signals": [
     {
       "symbol": "BTCUSDT",
@@ -17,9 +17,10 @@
         "alpha_engine",
         "breakout_b",
         "coinglass_strategies",
-        "predictions"
+        "predictions",
+        "rl_agent_ppo"
       ],
-      "agreement_count": 4,
+      "agreement_count": 5,
       "cross_pair_ratio": 0.935,
       "signal_tier": "SUPER",
       "source_system": "alpha_engine"
@@ -27,7 +28,7 @@
     {
       "symbol": "ETHUSDT",
       "direction": "LONG",
-      "confidence": 0.944,
+      "confidence": 0.99,
       "raw_confidence": 0.8,
       "entry_price": 1969.43,
       "take_profit": 2067.9015,
@@ -35,9 +36,29 @@
       "agreeing_systems": [
         "breakout_b",
         "coinglass_strategies",
-        "predictions"
+        "predictions",
+        "rl_agent_ppo"
       ],
-      "agreement_count": 3,
+      "agreement_count": 4,
+      "cross_pair_ratio": 0.935,
+      "signal_tier": "SUPER",
+      "source_system": "predictions"
+    },
+    {
+      "symbol": "BNBUSDT",
+      "direction": "LONG",
+      "confidence": 0.99,
+      "raw_confidence": 0.8,
+      "entry_price": 622.92,
+      "take_profit": 654.066,
+      "stop_loss": 604.2324,
+      "agreeing_systems": [
+        "breakout_b",
+        "coinglass_strategies",
+        "predictions",
+        "rl_agent_ppo"
+      ],
+      "agreement_count": 4,
       "cross_pair_ratio": 0.935,
       "signal_tier": "SUPER",
       "source_system": "predictions"
@@ -53,24 +74,6 @@
       "agreeing_systems": [
         "alpha_engine",
         "breakout_b",
-        "predictions"
-      ],
-      "agreement_count": 3,
-      "cross_pair_ratio": 0.935,
-      "signal_tier": "SUPER",
-      "source_system": "predictions"
-    },
-    {
-      "symbol": "BNBUSDT",
-      "direction": "LONG",
-      "confidence": 0.944,
-      "raw_confidence": 0.8,
-      "entry_price": 622.92,
-      "take_profit": 654.066,
-      "stop_loss": 604.2324,
-      "agreeing_systems": [
-        "breakout_b",
-        "coinglass_strategies",
         "predictions"
       ],
       "agreement_count": 3,
@@ -184,26 +187,40 @@
   "symbol_breakdown": {
     "BTCUSDT": {
       "dominant_direction": "LONG",
-      "system_agreement": 4,
-      "long": 4,
+      "system_agreement": 5,
+      "long": 5,
       "short": 0,
       "systems": [
         "alpha_engine",
         "breakout_b",
         "predictions",
-        "coinglass_strategies"
+        "coinglass_strategies",
+        "rl_agent_ppo"
       ]
     },
     "ETHUSDT": {
       "dominant_direction": "LONG",
-      "system_agreement": 4,
-      "long": 3,
+      "system_agreement": 5,
+      "long": 4,
       "short": 1,
       "systems": [
         "alpha_engine",
         "breakout_b",
         "predictions",
-        "coinglass_strategies"
+        "coinglass_strategies",
+        "rl_agent_ppo"
+      ]
+    },
+    "BNBUSDT": {
+      "dominant_direction": "LONG",
+      "system_agreement": 4,
+      "long": 4,
+      "short": 0,
+      "systems": [
+        "breakout_b",
+        "predictions",
+        "coinglass_strategies",
+        "rl_agent_ppo"
       ]
     },
     "ADAUSDT": {
@@ -222,17 +239,6 @@
       "system_agreement": 3,
       "long": 2,
       "short": 1,
-      "systems": [
-        "breakout_b",
-        "predictions",
-        "coinglass_strategies"
-      ]
-    },
-    "BNBUSDT": {
-      "dominant_direction": "LONG",
-      "system_agreement": 3,
-      "long": 3,
-      "short": 0,
       "systems": [
         "breakout_b",
         "predictions",
