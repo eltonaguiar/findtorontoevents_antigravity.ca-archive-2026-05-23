@@ -619,6 +619,58 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 4, 2026 — Audit Trail Gap Fix + Meta-Strategy Revival + Battleground Bundles -->
+        <div class="update-entry" style="--dot-color: #f59e0b;"
+          data-tags="audit-trail,meta-strategy,battleground,bundles,backfill" data-category="trading" data-types="fix,improvement">
+          <div class="update-date">Mar 4, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Fix</span>
+            Audit Trail Gap Fix + Meta-Strategy Revival + Battleground Bundles
+          </div>
+          <div class="update-body">
+            <h4>Audit Trail — 5 Missing Sources Backfilled</h4>
+            <p>Identified and fixed 5 hub systems that had data but were missing from MySQL audit trail. Created <code>backfill.yml</code> workflow (runs every 2h) to keep them synced.</p>
+            <table>
+              <tr><th>System</th><th>Records</th><th>Status</th></tr>
+              <tr><td>Claude Gainer ML</td><td>32 picks (3 active)</td><td>+78.4% cumulative, 51.7% WR</td></tr>
+              <tr><td>Super Signal Engine</td><td>31 consensus signals</td><td>Cross-system agreement (4-8 systems)</td></tr>
+              <tr><td>Predictions Engine</td><td>91 new picks ingested</td><td>300+ social analyst predictions</td></tr>
+              <tr><td>Regime Terminal</td><td>6 HMM regime signals</td><td>Multi-asset (stocks, crypto, forex)</td></tr>
+              <tr><td>Genome DNA</td><td>3 DNA-based picks</td><td>Genetic algorithm strategy combos</td></tr>
+            </table>
+            <p><strong>Total audit trail: 2,262 records across 26 source systems.</strong></p>
+
+            <h4>Meta-Strategy — PROBATION Bug Fixed</h4>
+            <p>Root cause: All 623 permutations were in PROBATION status, but signal validator / export / dashboard only queried <code>ACTIVE</code> or <code>RESURRECTED</code> — silencing the entire system for 2+ days.</p>
+            <ul>
+              <li>Resolved 20 stuck-open signals (3 TP hits, 13 SL hits)</li>
+              <li>Generated 14 new signals from 27 winning combos</li>
+              <li>Exported 50 combos to combo_metrics.json (was empty)</li>
+            </ul>
+
+            <h4>Battleground Baby Bundles — Rebuilt from Scratch</h4>
+            <p>All 10 baby bundles were showing "Strategies not yet enrolled" because 17/18 bundle strategy references didn't match any actual strategy name (old names from Feb 27 were deleted/renamed). Rebuilt with real forward-tested strategies:</p>
+            <table>
+              <tr><th>Bundle</th><th>Strategies</th><th>Trades</th><th>WR%</th><th>PnL</th></tr>
+              <tr><td><strong>Proven Winners (Long Only)</strong></td><td>4</td><td>108</td><td>71.3%</td><td>+90.93%</td></tr>
+              <tr><td><strong>ORB Pivot Traders</strong></td><td>4</td><td>37</td><td>59.5%</td><td>+22.06%</td></tr>
+              <tr><td><strong>Hybrid Quant Mean Reversion</strong></td><td>4</td><td>65</td><td>55.4%</td><td>+17.23%</td></tr>
+              <tr><td>Volatility Expansion Index</td><td>3</td><td>14</td><td>57.1%</td><td>-1.47%</td></tr>
+              <tr><td>+ 6 more bundles</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+            </table>
+            <p>Added <code>rebuild_bundles.py</code> to the baby-strat workflow so bundles auto-refresh with current strategy names.</p>
+
+            <h4>Stale Systems Analysis (4 flagged)</h4>
+            <table>
+              <tr><th>System</th><th>Days Stale</th><th>Root Cause</th></tr>
+              <tr><td>mercury2</td><td>2</td><td>Working — picks unchanged so no git commits</td></tr>
+              <tr><td>signal_recorder</td><td>2</td><td>Combo backtester finding 0 winning combos (p&ge;0.05)</td></tr>
+              <tr><td>meta_strategy</td><td>2</td><td><strong>Fixed</strong> — PROBATION status excluded from queries</td></tr>
+              <tr><td>predictions_engine</td><td>4</td><td>Scrapers run but no new predictions pass validation</td></tr>
+            </table>
+          </div>
+        </div>
+
     <!-- Mar 4, 2026 — Strategy Registry + Full Local Source Backfill -->
         <div class="update-entry" style="--dot-color: #22c55e;"
           data-tags="strategy-registry,backfill,mysql,audit-trail" data-category="trading" data-types="feature,data">
