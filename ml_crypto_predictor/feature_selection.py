@@ -92,7 +92,7 @@ def audit_feature_importance_l1(
     }
 
 
-def select_top_features_by Mutual_info(
+def select_top_features_by_mutual_info(
     X: pd.DataFrame,
     y: pd.Series,
     n_features: int = 50
