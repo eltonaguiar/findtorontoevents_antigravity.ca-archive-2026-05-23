@@ -618,6 +618,49 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 4, 2026 — Opposite Day Derived Strategies + Discord Enhancements -->
+        <div class="update-entry" style="--dot-color: #22c55e;"
+          data-tags="opposite-day,strategies,alpha-engine,discord,track-record,paper-trading,contrarian" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Mar 4, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            5 Opposite Day Strategies + Discord Track Records
+          </div>
+          <div class="update-body">
+            <h4>5 New Alpha Engine Strategies (Wave 19)</h4>
+            <p>Derived from the Opposite Day paper-trade experiment that showed 8/8 short positions profitable. Analysis of <em>why</em> it worked led to 5 codified strategies:</p>
+            <table>
+              <tr><th>Strategy</th><th>Edge</th><th>Entry Logic</th></tr>
+              <tr><td><code>overbought_reversal_short</code></td><td>Fade overbought</td><td>RSI &gt; 70 + bearish candle + Close &gt; SMA(20)</td></tr>
+              <tr><td><code>macro_regime_short_filter</code></td><td>Bearish macro gate</td><td>BTC &lt; SMA(30) + target RSI &gt; 60 + MACD bearish cross</td></tr>
+              <tr><td><code>crowd_contrarian_timer</code></td><td>Fade crowd consensus</td><td>5+ predictors agree LONG &rarr; go SHORT (4h auto-expire)</td></tr>
+              <tr><td><code>cluster_short_momentum</code></td><td>Cluster overbought</td><td>6+/10 top cryptos RSI &gt; 65 &rarr; short all overbought</td></tr>
+              <tr><td><code>news_sentiment_contrarian</code></td><td>Fear &amp; Greed extremes</td><td>F&amp;G &gt; 75 + RSI &gt; 60 &rarr; SHORT; F&amp;G &lt; 25 + RSI &lt; 40 &rarr; LONG</td></tr>
+            </table>
+
+            <h4>Discord Track Records on Every Pick</h4>
+            <p>All Discord pick notifications now include historical strategy performance when available:</p>
+            <ul>
+              <li><strong>Coinglass DNA Bundle</strong> (#paper-trade): Each signal now shows <code>Track Record: X trades | WW/LL | WR: X% | PF: X | Avg: +X%</code></li>
+              <li><strong>Paper Trading Bot</strong> (#paper-trade): Entry alerts include strategy-level track record from paper portfolio</li>
+              <li><strong>Alpha Engine</strong> (Discord alerts): Tier-1 signals include strategy WR and PF from forward validation data</li>
+            </ul>
+
+            <h4>Opposite Day Summary Embed Enhanced</h4>
+            <p>The all-portfolios summary now shows: total trades, W/L breakdown, win rate, profit factor, and best time window per engine (was previously just WR and PF).</p>
+
+            <h4>Paper Portfolio DB Persistence Fix</h4>
+            <p>Fixed a bug where <code>paper.db</code> and <code>coinglass.db</code> were blocked by <code>.gitignore</code>, causing portfolios to reset to $0 on every GitHub Actions run. Portfolios now persist state correctly across runs.</p>
+
+            <h4>Where You'll See It</h4>
+            <ul>
+              <li><strong>Discord #paper-trade:</strong> Strategy track records on all pick notifications</li>
+              <li><strong>Alpha Engine Dashboard:</strong> 5 new strategies generating picks in next scan cycle — <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/">view dashboard</a></li>
+              <li><strong>Discord #paper-trade summary:</strong> Enhanced table with trade counts and W/L</li>
+            </ul>
+          </div>
+        </div>
+
     <!-- Mar 4, 2026 — Coinglass DNA Bundle -->
         <div class="update-entry" style="--dot-color: #8b5cf6;"
           data-tags="coinglass,long-short-ratio,binance,futures,derivatives,paper-trading,discord,sentiment,crypto" data-category="trading" data-types="feature,major">
