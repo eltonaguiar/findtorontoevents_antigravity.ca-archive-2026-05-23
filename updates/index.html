@@ -618,6 +618,62 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 4, 2026 — Bundle-Baby Quality Gate + Strategy Registry -->
+        <div class="update-entry" style="--dot-color: #8b5cf6;"
+          data-tags="quality-gate,strategy-registry,discord,bundle-baby,validation,cross-aggregation,testing" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Mar 4, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Bundle-Baby Quality Gate &mdash; Higher-Quality Discord Picks
+          </div>
+          <div class="update-body">
+            <h4>The Problem</h4>
+            <p>Discord picks were generated whenever 2+ systems agreed on direction &mdash; but untested or poor-performing strategies were polluting the signal. Mercury feedback identified the need for a quality filter before picks reach Discord.</p>
+
+            <h4>Strategy Registry &mdash; Single Entry Point</h4>
+            <p>All 20+ trading systems now funnel through a unified <strong>Strategy Registry</strong> with a standardized JSON envelope format:</p>
+            <ul>
+              <li><code>incoming_strategies/</code> inbox &mdash; drop a JSON envelope, registry validates &amp; ingests</li>
+              <li>Schema validation: <code>strategy_id</code>, <code>type</code> (dna/consensus/ml/web/rule), <code>source_system</code>, <code>backtest_results</code>, <code>tags</code></li>
+              <li>Adapters auto-convert consensus picks and DNA/genome picks into envelopes</li>
+              <li>CLI runner: <code>python -m strategy_registry</code></li>
+            </ul>
+
+            <h4>8-Check Validation Gate</h4>
+            <p>Every bundle is evaluated against an 8-check quality gate before it can influence Discord picks:</p>
+            <table>
+              <tr><th>Status</th><th>Checks</th><th>Meaning</th></tr>
+              <tr><td>&#9203; COLLECTING</td><td>&lt;10 trades</td><td>Not enough data yet</td></tr>
+              <tr><td>&#129514; TESTING</td><td>1&ndash;4/8</td><td>Early results, some checks passing</td></tr>
+              <tr><td>&#128993; MARGINAL</td><td>5&ndash;6/8</td><td>Decent but not fully proven</td></tr>
+              <tr><td>&#9989; PROVEN</td><td>7/8</td><td>Strong forward-test performance</td></tr>
+              <tr><td>&#128081; ELITE</td><td>8/8</td><td>All gates passed &mdash; top tier</td></tr>
+            </table>
+            <p>Gates check: min trades (10), win rate (&gt;50%, &gt;55%), Sharpe (&gt;0.5, &gt;1.0), max drawdown (&gt;-20%, &gt;-10%), positive PnL.</p>
+
+            <h4>Discord Enhancements</h4>
+            <ul>
+              <li><strong>Quality badges</strong> on every consensus pick embed &mdash; shows gate status with emoji + score (e.g., &#128081; ELITE 8/8)</li>
+              <li><strong>Job failure alerts</strong> &mdash; <code>send_job_failure()</code> posts red embeds when any pipeline job crashes</li>
+              <li>Aggregator entry point wrapped with try/except &rarr; Discord failure notification</li>
+            </ul>
+
+            <h4>CI Pipeline Integration</h4>
+            <p>The cross-aggregator GitHub Actions workflow now runs the Strategy Registry <em>before</em> every aggregation cycle (every 5 min). Envelopes are processed, bundles ranked, and only quality-gated picks reach Discord.</p>
+
+            <h4>Where You&rsquo;ll See the Benefits</h4>
+            <ul>
+              <li><strong>Discord #consensus channel</strong> &mdash; picks now show quality gate badges (&#128081;/&#9989;/&#128993;/&#129514;/&#9203;)</li>
+              <li><strong>Discord #sandbox channel</strong> &mdash; failure alerts when any pipeline job crashes</li>
+              <li><strong><a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/" target="_blank">Cross-System Monitor</a></strong> &mdash; aggregated picks are higher quality</li>
+              <li><strong>Battleground Dashboard</strong> &mdash; bundles ranked by forward-test performance with gate status</li>
+            </ul>
+
+            <h4>Test Coverage</h4>
+            <p>27 new tests covering schema validation, registry processing, validation gate, Discord badge rendering, job failure alerts, adapters, and full E2E pipeline.</p>
+          </div>
+        </div>
+
     <!-- Mar 4, 2026 — Opposite Day Derived Strategies + Discord Enhancements -->
         <div class="update-entry" style="--dot-color: #22c55e;"
           data-tags="opposite-day,strategies,alpha-engine,discord,track-record,paper-trading,contrarian" data-category="trading" data-types="feature,improvement">
