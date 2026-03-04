@@ -618,6 +618,63 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 4, 2026 — Opposite Day Paper-Trade Experiment -->
+        <div class="update-entry" style="--dot-color: #f59e0b;"
+          data-tags="opposite-day,paper-trade,contrarian,sandbox,discord,predictions,experiment,timeline" data-category="trading" data-types="feature,experiment">
+          <div class="update-date">Mar 4, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Experiment</span>
+            Opposite Day Paper-Trade System
+          </div>
+          <div class="update-body">
+            <h4>The Hypothesis</h4>
+            <p>What if the crowd is wrong? We observed that flipping the direction of picks from the <a href="https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/predictions/dashboard/">Predictions Dashboard</a> produced positions that started red but turned green roughly 1 hour later. This "Opposite Day" experiment systematically tests whether <strong>contrarian trades have a time-decay edge</strong>.</p>
+
+            <h4>How It Works</h4>
+            <p>Every 30 minutes, the system reads active picks from <strong>5 signal engines</strong>, flips each direction (LONG &rarr; SHORT, SHORT &rarr; LONG), and tracks the "opposite" position's performance over time:</p>
+            <table>
+              <tr><th>Engine</th><th>Source</th></tr>
+              <tr><td>Predictions Dashboard</td><td>Community &amp; analyst calls (StockTwits, Reddit, Twitter, etc.)</td></tr>
+              <tr><td>KIMI Rise of the Claw</td><td>81-algorithm scanner (v11.0)</td></tr>
+              <tr><td>Alpha Engine</td><td>100+ proven strategies (Connors RSI-2, VIX Spike, etc.)</td></tr>
+              <tr><td>Signal Engine</td><td>XGBoost ensemble with risk gates</td></tr>
+              <tr><td>Cross-Aggregator</td><td>Multi-system consensus (3+ engines agree)</td></tr>
+            </table>
+
+            <h4>Timeline Performance Tracking</h4>
+            <p>The key innovation: each opposite pick is snapshot at <strong>1h, 4h, 12h, and 24h</strong> after creation. This tells us <em>when</em> the contrarian edge peaks — does flipping the crowd work best at 1 hour? 4 hours? The data will answer.</p>
+            <p>Both the opposite pick's PnL <em>and</em> the original pick's PnL are recorded at each checkpoint, enabling direct side-by-side comparison.</p>
+
+            <h4>Where to See Picks</h4>
+            <ul>
+              <li><strong>Discord <code>#paper-trade</code> channel</strong> — live embeds every 30 min with per-engine scorecards, new picks, closed picks, and timeline heatmaps</li>
+              <li><strong>TradingView paper account</strong> — manual mirror of Opposite Day picks (account: <code>ITSOPPOSITEDAY</code>)</li>
+            </ul>
+
+            <h4>Initial Results (Day 1)</h4>
+            <p>First scan loaded <strong>60 opposite picks</strong> across 4 active engines. The TradingView paper account (<code>ITSOPPOSITEDAY</code>) showed all 9 positions in profit within 1 hour of entry — all SHORT positions on DOT, BNB, DOGE, ADA, LINK, AVAX, XRP, BTC, and ETH. Unrealized P&amp;L: <strong>+$1,499</strong> on a $100K account.</p>
+
+            <h4>Technical Details</h4>
+            <ul>
+              <li>SQLite-backed tracker with indexed tables for picks and timeline snapshots</li>
+              <li>Distance-based TP/SL inversion (mirrors distance from entry, not just swapping values)</li>
+              <li>Binance price feed (primary) with CoinGecko fallback</li>
+              <li>GitHub Actions: <code>.github/workflows/opposite-day.yml</code> (every 30 min)</li>
+              <li>SUI excluded from predictions (insufficient sample size)</li>
+            </ul>
+
+            <h4>Design Review Feedback Incorporated</h4>
+            <ul>
+              <li>Split PnL utilities into dedicated module to keep core focused on flip operations</li>
+              <li>Added <code>config.py</code> for all tunable parameters (no magic numbers)</li>
+              <li>Distance-based TP/SL inversion instead of naive value swapping</li>
+              <li>Discord rate-limit retry with exponential backoff</li>
+              <li>Expiration timestamp pre-computed at pick creation for efficient queries</li>
+              <li>Indexes on <code>(status, picked_at)</code> and <code>(pick_id, checkpoint)</code> for query performance</li>
+            </ul>
+          </div>
+        </div>
+
     <!-- Mar 4, 2026 — Strategy Attribution + ML Health Monitor -->
         <div class="update-entry" style="--dot-color: #8b5cf6;"
           data-tags="discord,strategy,attribution,ml,health,monitor,performance,tracking,pipeline" data-category="trading" data-types="feature,improvement">
