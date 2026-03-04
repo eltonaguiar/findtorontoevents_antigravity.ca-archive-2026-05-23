@@ -42,6 +42,9 @@ KELLY_CAP = 0.02               # G6: max Kelly fraction (2% of portfolio)
 EXPIRY_MINUTES = 15            # G6: signal expiry
 RATE_CAP = 8                   # G7: max picks per rolling window
 RATE_WINDOW_MIN = 60           # G7: rolling window in minutes
+REGIME_FNG_EXTREME_FEAR = 20   # G8: F&G threshold for extreme fear
+REGIME_LONG_PENALTY = 0.15     # G8: confidence penalty for LONG in extreme fear
+MIN_AGREEMENT_SANDBOX = 1      # G8: warn (not block) if agreement < 2
 
 # Strategies with 0% win rate (from cross_aggregation/aggregator.py audit 2026-03-02)
 BANNED_STRATEGIES = {
@@ -136,6 +139,18 @@ def _compute_kelly(confidence: float, edge: float, vol: float) -> float:
     return max(min(f, KELLY_CAP), 0.0)
 
 
+def _fetch_fear_greed() -> Optional[int]:
+    """Fetch current Fear & Greed index (0-100). Returns None on failure."""
+    try:
+        url = "https://api.alternative.me/fng/?limit=1"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode())
+        return int(data["data"][0]["value"])
+    except Exception:
+        return None
+
+
 def _compute_rolling_wr(system_key: str, n: int = 20) -> Optional[float]:
     """Compute rolling win rate over last N closed picks. Returns 0-1 or None."""
     rel_path = SYSTEM_CLOSED_PATHS.get(system_key)
@@ -215,6 +230,18 @@ class FreshPicksGate:
         if wr is not None and wr < STRATEGY_WR_FLOOR:
             return GateResult(False, f"G3: system '{sys_key}' rolling WR {wr:.0%} < {STRATEGY_WR_FLOOR:.0%}")
 
+        # --- G8: Regime-aware confidence adjustment ---
+        fng = _fetch_fear_greed()
+        regime_warning = None
+        if fng is not None:
+            if fng <= REGIME_FNG_EXTREME_FEAR and direction in ("LONG", "BUY"):
+                # Penalize LONG in extreme fear — contrarian must have very high confidence
+                old_conf = confidence
+                confidence = confidence - REGIME_LONG_PENALTY
+                regime_warning = f"F&G={fng} (Extreme Fear) — LONG confidence penalized {old_conf:.2f}→{confidence:.2f}"
+                if confidence < CONFIDENCE_FLOOR:
+                    return GateResult(False, f"G8: {regime_warning} — below floor {CONFIDENCE_FLOOR}")
+
         # --- G5: Dynamic TP/SL (before G1 so fingerprint uses new levels) ---
         if entry > 0:
             needs_dynamic = (tp <= 0 or sl <= 0 or _is_static_ladder(entry, tp, sl))
@@ -290,6 +317,29 @@ class FreshPicksGate:
         enriched["size_frac"] = round(size_frac, 4)
         enriched["expires_at"] = expires_at.isoformat()
         enriched["rr"] = round(rr, 2)
+
+        # Regime context for embed display
+        if fng is not None:
+            enriched["fear_greed"] = fng
+            if fng <= 20:
+                enriched["regime_label"] = "Extreme Fear"
+            elif fng <= 40:
+                enriched["regime_label"] = "Fear"
+            elif fng <= 60:
+                enriched["regime_label"] = "Neutral"
+            elif fng <= 80:
+                enriched["regime_label"] = "Greed"
+            else:
+                enriched["regime_label"] = "Extreme Greed"
+        if regime_warning:
+            enriched["regime_warning"] = regime_warning
+
+        # Agreement context (pass-through from pick)
+        agreement = pick.get("agreement_count", pick.get("consensus_count", 0))
+        total_sys = pick.get("total_systems", 0)
+        if agreement:
+            enriched["agreement_count"] = agreement
+            enriched["total_systems"] = total_sys
 
         return GateResult(True, "all gates passed", enriched)
 

@@ -267,17 +267,38 @@ def send_fresh_pick(
         except Exception:
             pass
 
+    # Gate-enriched fields: regime context + agreement
+    if pick.get("fear_greed") is not None:
+        fng = pick["fear_greed"]
+        regime = pick.get("regime_label", "")
+        regime_emoji = {
+            "Extreme Fear": "\U0001f630", "Fear": "\U0001f628",
+            "Neutral": "\U0001f610", "Greed": "\U0001f911",
+            "Extreme Greed": "\U0001f525",
+        }.get(regime, "\U0001f4ca")
+        fields.append({"name": "Market Regime", "value": f"{regime_emoji} {regime} (F&G: {fng})", "inline": True})
+    if pick.get("regime_warning"):
+        fields.append({"name": "\u26a0\ufe0f Regime Warning", "value": pick["regime_warning"], "inline": False})
+    agreement = pick.get("agreement_count", 0)
+    total_sys = pick.get("total_systems", 0)
+    if agreement:
+        agree_emoji = "\u2705" if agreement >= 2 else "\u26a0\ufe0f"
+        fields.append({"name": "System Agreement", "value": f"{agree_emoji} {agreement}/{total_sys} systems", "inline": True})
+
     # Add forward performance stats (NEVER backtested)
     if stats:
+        total_trades = stats.get("wins", 0) + stats.get("losses", 0)
         stats_block = _format_stats_block(stats)
         if stats_block:
-            fields.append({"name": "\U0001f4ca Forward Performance (Live Tracked)", "value": stats_block, "inline": False})
+            fields.append({"name": f"\U0001f4ca Forward Performance ({total_trades} trades)", "value": stats_block, "inline": False})
 
         recent = stats.get("recent_closed", [])
         if recent:
             recent_block = _format_recent_closed(recent)
             if recent_block:
                 fields.append({"name": "\U0001f4cb Last 5 Closed (Forward)", "value": recent_block, "inline": False})
+    else:
+        fields.append({"name": "\u26a0\ufe0f Forward Trades", "value": "No forward-tracked trades yet — treat with caution", "inline": False})
 
     if extra_fields:
         fields.extend(extra_fields)
