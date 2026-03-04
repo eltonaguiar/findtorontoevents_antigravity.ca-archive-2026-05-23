@@ -618,6 +618,38 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 4, 2026 — FavCreators Database Connection Fix -->
+        <div class="update-entry" style="--dot-color: #ef4444;"
+          data-tags="favcreators,database,bugfix,infrastructure,ci-cd" data-category="favcreators" data-types="fix">
+          <div class="update-date">Mar 4, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-fix">Critical Fix</span>
+            FavCreators Database Connection &mdash; Recurring Outage Resolved
+          </div>
+          <div class="update-body">
+            <h4>Issue</h4>
+            <p>The FavCreators app on <code>findtorontoevents.ca/fc/</code> was intermittently losing its database connection, showing <em>"Database: Not connected"</em> errors. Mirror sites (tdotevent.ca, torontoevent.net) were unaffected.</p>
+
+            <h4>Root Cause</h4>
+            <p>Two automated CI/CD workflows (running hourly and daily) were <strong>overwriting</strong> the application's environment configuration file with a stripped-down version that only contained API keys for their specific features. This wiped out the database connection credentials, causing the app to attempt authentication with no password.</p>
+
+            <p>The issue was intermittent because manual hotfix deploys would restore the credentials, but the next scheduled workflow run would overwrite them again within the hour.</p>
+
+            <h4>Why Mirrors Were Unaffected</h4>
+            <p>The offending workflows only targeted the primary domain's configuration paths. Mirror sites maintained their own independent credential files that were never touched by these workflows.</p>
+
+            <h4>Fix Applied</h4>
+            <p>Both workflows were updated to use a <strong>read-merge-write</strong> pattern: they now read the existing configuration from the server first, merge in only the keys they need, and write back the complete file &mdash; preserving all existing credentials. A full credential redeploy was triggered immediately to restore service.</p>
+
+            <table>
+              <tr><td><strong>Affected</strong></td><td>findtorontoevents.ca/fc/ (primary domain only)</td></tr>
+              <tr><td><strong>Duration</strong></td><td>Recurring since workflows were added; auto-healed by hotfix deploys</td></tr>
+              <tr><td><strong>Resolution</strong></td><td>Permanent &mdash; workflows now preserve existing credentials</td></tr>
+              <tr><td><strong>Workflows Fixed</strong></td><td>2 automated pipelines (hourly + daily schedules)</td></tr>
+            </table>
+          </div>
+        </div>
+
     <!-- Mar 4, 2026 — ALL_STRATEGIES.md Central Strategy Registry -->
         <div class="update-entry" style="--dot-color: #f59e0b;"
           data-tags="strategy-registry,documentation,crypto,forex,equity,options,ml,baby-strategies,alpha-engine,kimi,coinglass,dna,meta-strategy,pine-scripts" data-category="trading" data-types="feature">
