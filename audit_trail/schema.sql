@@ -1,0 +1,141 @@
+-- Central Audit Trail Schema
+-- version: 1.0
+-- Engine: SQLite (designed for MySQL migration)
+-- Date: 2026-03-04
+
+PRAGMA journal_mode=WAL;
+PRAGMA foreign_keys=ON;
+
+CREATE TABLE IF NOT EXISTS meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', '1.0');
+
+CREATE TABLE IF NOT EXISTS aggregation_runs (
+    run_id              TEXT PRIMARY KEY,
+    started_at          TEXT NOT NULL,
+    finished_at         TEXT,
+    status              TEXT NOT NULL DEFAULT 'RUNNING',
+    systems_loaded      INTEGER DEFAULT 0,
+    raw_picks_count     INTEGER DEFAULT 0,
+    consensus_count     INTEGER DEFAULT 0,
+    regime_data         TEXT,
+    portfolio_drawdown  REAL DEFAULT 0.0
+);
+
+CREATE TABLE IF NOT EXISTS raw_picks (
+    id                  TEXT PRIMARY KEY,
+    aggregation_run_id  TEXT NOT NULL REFERENCES aggregation_runs(run_id),
+    source_system       TEXT NOT NULL,
+    symbol              TEXT NOT NULL,
+    asset_class         TEXT NOT NULL,
+    direction           TEXT NOT NULL,
+    entry_price         REAL,
+    take_profit         REAL,
+    stop_loss           REAL,
+    risk_reward         REAL,
+    confidence          REAL,
+    strategy            TEXT,
+    raw_payload         TEXT,
+    signal_timestamp    TEXT,
+    recorded_at         TEXT NOT NULL,
+    dedup_hash          TEXT UNIQUE,
+    was_stale           INTEGER DEFAULT 0,
+    was_banned          INTEGER DEFAULT 0,
+    was_demoted         INTEGER DEFAULT 0,
+    was_wr_suppressed   INTEGER DEFAULT 0,
+    created_by          TEXT DEFAULT 'aggregator'
+);
+
+CREATE INDEX IF NOT EXISTS idx_raw_run    ON raw_picks(aggregation_run_id);
+CREATE INDEX IF NOT EXISTS idx_raw_sys    ON raw_picks(source_system);
+CREATE INDEX IF NOT EXISTS idx_raw_sym    ON raw_picks(symbol);
+CREATE INDEX IF NOT EXISTS idx_raw_ts     ON raw_picks(signal_timestamp);
+
+CREATE TABLE IF NOT EXISTS consensus_picks (
+    id                  TEXT PRIMARY KEY,
+    aggregation_run_id  TEXT NOT NULL REFERENCES aggregation_runs(run_id),
+    symbol              TEXT NOT NULL,
+    asset_class         TEXT NOT NULL,
+    direction           TEXT NOT NULL,
+    entry_price         REAL,
+    take_profit         REAL,
+    stop_loss           REAL,
+    risk_reward         REAL,
+    confidence          REAL,
+    agreement_count     INTEGER,
+    source_systems      TEXT,
+    source_strategies   TEXT,
+    system_confidences  TEXT,
+    consensus_tier      TEXT,
+    classification      TEXT,
+    regime_data         TEXT,
+    discord_channel     TEXT,
+    discord_message_id  TEXT,
+    status              TEXT DEFAULT 'OPEN',
+    exit_price          REAL,
+    exit_reason         TEXT,
+    pnl_pct             REAL,
+    slippage_estimate   REAL,
+    generated_at        TEXT NOT NULL,
+    closed_at           TEXT,
+    UNIQUE(symbol, direction, entry_price, generated_at)
+);
+
+CREATE INDEX IF NOT EXISTS idx_cons_run    ON consensus_picks(aggregation_run_id);
+CREATE INDEX IF NOT EXISTS idx_cons_sym    ON consensus_picks(symbol);
+CREATE INDEX IF NOT EXISTS idx_cons_status ON consensus_picks(status);
+
+CREATE TABLE IF NOT EXISTS audit_events (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_type          TEXT NOT NULL,
+    pick_id             TEXT,
+    aggregation_run_id  TEXT,
+    symbol              TEXT,
+    payload             TEXT,
+    origin              TEXT DEFAULT 'aggregator',
+    timestamp           TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_evt_run   ON audit_events(aggregation_run_id);
+CREATE INDEX IF NOT EXISTS idx_evt_pick  ON audit_events(pick_id);
+CREATE INDEX IF NOT EXISTS idx_evt_type  ON audit_events(event_type);
+CREATE INDEX IF NOT EXISTS idx_evt_sym   ON audit_events(symbol);
+
+CREATE TABLE IF NOT EXISTS filter_log (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    aggregation_run_id  TEXT,
+    raw_pick_id         TEXT,
+    symbol              TEXT,
+    direction           TEXT,
+    source_system       TEXT,
+    filter_reason       TEXT NOT NULL,
+    details             TEXT,
+    timestamp           TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_filt_run    ON filter_log(aggregation_run_id);
+CREATE INDEX IF NOT EXISTS idx_filt_reason ON filter_log(filter_reason);
+CREATE INDEX IF NOT EXISTS idx_filt_sym    ON filter_log(symbol);
+
+CREATE TABLE IF NOT EXISTS strategy_stats (
+    strategy        TEXT NOT NULL,
+    source_system   TEXT NOT NULL,
+    asset_class     TEXT,
+    total_picks     INTEGER DEFAULT 0,
+    consensus_picks INTEGER DEFAULT 0,
+    wins            INTEGER DEFAULT 0,
+    losses          INTEGER DEFAULT 0,
+    win_rate        REAL DEFAULT 0.0,
+    avg_pnl_pct     REAL DEFAULT 0.0,
+    best_pnl        REAL DEFAULT 0.0,
+    worst_pnl       REAL DEFAULT 0.0,
+    avg_risk_reward REAL DEFAULT 0.0,
+    last_updated    TEXT,
+    PRIMARY KEY (strategy, source_system)
+);
+
+CREATE INDEX IF NOT EXISTS idx_stats_sys ON strategy_stats(source_system);
+CREATE INDEX IF NOT EXISTS idx_stats_ac  ON strategy_stats(asset_class);
