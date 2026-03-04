@@ -31,7 +31,7 @@ PARQUET_DIR = Path(__file__).resolve().parent.parent / "data" / "parquet"
 
 # Default pairs and intervals
 DEFAULT_PAIRS = [
-    "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT",
+    "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "LTCUSDT",
     "ADAUSDT", "AVAXUSDT", "LINKUSDT", "NEARUSDT", "SUIUSDT",
     "DOGEUSDT", "ARBUSDT", "INJUSDT", "FETUSDT",
 ]

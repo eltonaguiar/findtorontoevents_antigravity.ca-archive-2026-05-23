@@ -14,7 +14,7 @@ COST_BY_TIER = {
 
 PAIR_TIER = {
     "BTCUSDT": "tier1", "ETHUSDT": "tier1", "BNBUSDT": "tier1",
-    "SOLUSDT": "tier1", "XRPUSDT": "tier1",
+    "SOLUSDT": "tier1", "XRPUSDT": "tier1", "LTCUSDT": "tier1",
     "ADAUSDT": "tier2", "TAOUSDT": "tier2", "AVAXUSDT": "tier2",
     "LINKUSDT": "tier2", "NEARUSDT": "tier2", "SUIUSDT": "tier2",
     "APTUSDT": "tier2",
