@@ -123,7 +123,8 @@ BANNED_STRATEGIES = {
 }
 
 # ── Data-driven bans from Strategy Health Monitor ──
-_HEALTH_BANNED_PATH = REPO_ROOT / "strategy_health" / "data" / "banned_strategies.json"
+# NOTE: _HEALTH_BANNED_PATH is set after REPO_ROOT is defined (below)
+_HEALTH_BANNED_PATH = None
 
 def _load_health_bans() -> set:
     """Load banned strategies from strategy_health monitor (merges with hardcoded)."""
@@ -216,6 +217,7 @@ MAX_HIGH_BETA_LONGS: int = 3
 
 # Root of the repository (for resolving relative paths)
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+_HEALTH_BANNED_PATH = REPO_ROOT / "strategy_health" / "data" / "banned_strategies.json"
 
 # ---------------------------------------------------------------------------
 # ML Systems identification (for ML Discord channel forwarding)
