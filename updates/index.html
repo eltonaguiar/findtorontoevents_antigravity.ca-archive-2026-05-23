@@ -618,6 +618,56 @@
   <div class="container" id="updatesContainer">
         <div class="section-year">March 2026</div>
 
+    <!-- Mar 3, 2026 — Mercury Feedback Phase 2: Advanced ML & Infrastructure -->
+        <div class="update-entry" style="--dot-color: #8b5cf6;"
+          data-tags="ensemble,calibration,isotonic,ml,battleground,parquet,ingestion,binance,streamlit,dashboard,backtest,rl,ppo,reinforcement-learning" data-category="trading" data-types="feature,improvement">
+          <div class="update-date">Mar 3, 2026</div>
+          <div class="update-title">
+            <span class="badge badge-feature">Major</span>
+            Mercury Feedback Phase 2: Advanced ML Infrastructure
+          </div>
+          <div class="update-body">
+            <h4>Ensemble Calibration (All 5 Battleground Systems)</h4>
+            <p>Wired <strong>isotonic calibration</strong> into <code>ensemble_coordinator.py</code> across all 3 pick-generation paths (Agreement Alpha, System B standalone, System D+E standalone). Raw ML confidence scores are now mapped to actual win rates using historical closed-trade data. The calibration map auto-rebuilds after each scan cycle.</p>
+            <table>
+              <tr><th>Path</th><th>What Changed</th></tr>
+              <tr><td>Agreement Alpha</td><td>Calibrated confidence before routing</td></tr>
+              <tr><td>System B Standalone</td><td>Calibrated before threshold check</td></tr>
+              <tr><td>System D+E Standalone</td><td>Calibrated before threshold check</td></tr>
+            </table>
+
+            <h4>Walk-Forward Backtest Dashboard (Streamlit)</h4>
+            <p>New <code>dashboard/backtest_dashboard.py</code> — a Streamlit app for visualizing system performance with:</p>
+            <ul>
+              <li><strong>Equity curves</strong> for all 9 systems (5 ML + DNA + FreshPicks + Alpha + KIMI)</li>
+              <li><strong>System comparison table</strong> with Sharpe, max drawdown, win rate, profit factor</li>
+              <li><strong>Rolling 30-day Sharpe</strong> time series</li>
+              <li><strong>Per-strategy breakdown</strong> within each system</li>
+            </ul>
+            <p>Run locally: <code>streamlit run dashboard/backtest_dashboard.py</code></p>
+
+            <h4>Live Parquet Ingestion Pipeline</h4>
+            <p>New <code>data_pipeline/live_ingest.py</code> fetches OHLCV data from Binance for 14 pairs (1h + 4h intervals), deduplicates on timestamp, and stores as Snappy-compressed Parquet files at <code>data/parquet/{PAIR}/{interval}.parquet</code>.</p>
+            <ul>
+              <li>GitHub Actions workflow runs <strong>every 4 hours</strong></li>
+              <li>14 pairs: BTC, ETH, BNB, SOL, XRP, ADA, AVAX, LINK, NEAR, SUI, APT, DOGE, ARB, OP</li>
+              <li>Auto-commits new data to repo</li>
+            </ul>
+
+            <h4>RL PPO Trading Agent (Prototype)</h4>
+            <p>New <code>rl_agent/</code> module — a numpy-only Proximal Policy Optimization agent for crypto trading:</p>
+            <ul>
+              <li><strong>Gym-compatible environment</strong> with 6-dim observation (returns, vol, RSI, position, PnL, drawdown)</li>
+              <li><strong>Sharpe-penalized reward</strong>: <code>pnl - lambda * drawdown</code></li>
+              <li><strong>2-layer MLP</strong> policy with GAE returns and clipped surrogate objective</li>
+              <li>Trains on synthetic GBM data: <code>python -m rl_agent.train</code></li>
+            </ul>
+
+            <h4>Test Coverage</h4>
+            <p>Added 11 new tests across 4 test files: ensemble calibration (3), live ingest (3), RL agent (5). All 41+ tests passing.</p>
+          </div>
+        </div>
+
     <!-- Mar 3, 2026 — FreshPicks Fund-Grade Quality Gate -->
         <div class="update-entry" style="--dot-color: #22c55e;"
           data-tags="freshpicks,discord,quality-gate,dedup,kelly-sizing,atr,confidence,rate-limit" data-category="trading" data-types="feature,improvement">
