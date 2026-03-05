@@ -23,6 +23,11 @@ Commands:
   !walkforward — Walk-forward validation (edge persistence across time periods)
   !quant-help — Full guide to all Quant Lab commands with examples
 
+  Spam Picks (Live Stream):
+  !spam-picks  — Start 5-min pick stream (16 Correlation + 6 Leap strategies, 2hr default)
+  !spam-end    — Stop the pick stream (!spam-stop, !spam-picks-end also work)
+  !spam-extend — Extend by 2hr (max 8hr total)
+
 Run with: python discord_bot.py
 Requires: DISCORD_BOT_TOKEN, DISCORD_ML_CHANNEL_ID env vars
 Optional: GITHUB_TOKEN (for !update dispatch)
@@ -1303,7 +1308,389 @@ async def quant_help(ctx):
         inline=False,
     )
 
+    embed.add_field(
+        name="🔥 `!spam-picks` — \"Send me picks every 5 minutes!\"",
+        value=(
+            "Starts a live pick stream — scans all 16 Correlation + 6 Leap strategies every 5 min "
+            "and posts BUY/SELL signals with entry/TP/SL and strategy performance stats.\n"
+            "Auto-stops after 2 hours. Use `!spam-extend` to add 2 more hours (max 8hr).\n"
+            "Also: `!spam`, `!spampicks`"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="🛑 `!spam-end` — \"Stop the pick stream\"",
+        value=(
+            "Immediately stops the spam-picks loop in this channel.\n"
+            "Also: `!spam-stop`, `!spamend`, `!spam-picks-end`"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="⏳ `!spam-extend` — \"Keep it going longer\"",
+        value=(
+            "Extends the current spam session by 2 hours (max 8hr total).\n"
+            "Also: `!spamextend`"
+        ),
+        inline=False,
+    )
+
     embed.set_footer(text="Also available: !fc-pro !fc-bundle !fc-baby !fc-fresh !refresh !status !dashboard")
+    await ctx.send(embed=embed)
+
+
+# ─────────────────────────────────────────────────────────────────
+# Spam Picks — Live 5-Minute Pick Stream
+# ─────────────────────────────────────────────────────────────────
+
+# In-memory state: channel_id -> {"task": asyncio.Task, "remaining": int, "started": datetime, "max_cycles": int}
+_spam_sessions = {}
+
+SPAM_INTERVAL = 300       # 5 minutes
+DEFAULT_CYCLES = 24       # 2 hours (24 * 5min)
+EXTEND_CYCLES = 24        # +2 hours per extend
+MAX_TOTAL_CYCLES = 96     # 8 hours max
+
+
+async def _run_spam_scan(channel):
+    """Run all correlation + leap strategies and return picks."""
+    import importlib
+    picks = []
+
+    # Lazy import to avoid circular deps at bot startup
+    try:
+        from paper_trading.strategies.corr_trend_strategies import CorrHMATrend, CorrKAMAAdaptive, CorrTripleCrown
+        from paper_trading.strategies.corr_reversion_strategies import (
+            CorrVWAPReversion, CorrZScoreExtreme, CorrEltonNetConsensus,
+            CorrRSIMomentum, CorrHMAEltonConfluence, CorrVWAPZScore, CorrKAMARSI,
+        )
+        from paper_trading.strategies.leap_strategies import (
+            LeapSwingTrailPT, LeapHTFMomentumPT, LeapConcentratedRR_PT,
+            LeapHarmonicPT, LeapElliottPT, LeapFeeAwarePT,
+        )
+
+        strategies = [
+            CorrHMATrend(), CorrKAMAAdaptive(), CorrTripleCrown(),
+            CorrVWAPReversion(), CorrZScoreExtreme(), CorrEltonNetConsensus(),
+            CorrRSIMomentum(), CorrHMAEltonConfluence(), CorrVWAPZScore(), CorrKAMARSI(),
+            LeapSwingTrailPT(), LeapHTFMomentumPT(), LeapConcentratedRR_PT(),
+            LeapHarmonicPT(), LeapElliottPT(), LeapFeeAwarePT(),
+        ]
+
+        for strat in strategies:
+            try:
+                strat_picks = strat.run()
+                picks.extend(strat_picks)
+            except Exception as e:
+                print(f"[SPAM] Strategy {strat.name} error: {e}")
+    except ImportError as e:
+        print(f"[SPAM] Import error: {e}")
+
+    return picks
+
+
+def _load_portfolio_stats():
+    """Load paper trading performance stats."""
+    stats = {}
+    perf_file = Path(__file__).parent.parent / "paper_trading" / "data" / "portfolios.json"
+    if perf_file.exists():
+        try:
+            data = json.loads(perf_file.read_text())
+            for p in data:
+                stats[p.get("name", "")] = p
+        except Exception:
+            pass
+
+    # Also try to load per-strategy stats from closed picks
+    closed_file = Path(__file__).parent.parent / "paper_trading" / "data" / "closed_picks.json"
+    strat_stats = {}
+    if closed_file.exists():
+        try:
+            closed = json.loads(closed_file.read_text())
+            for pick in closed:
+                sname = pick.get("strategy", "")
+                if sname not in strat_stats:
+                    strat_stats[sname] = {"wins": 0, "losses": 0, "total_pnl": 0.0}
+                if pick.get("pnl_pct", 0) > 0:
+                    strat_stats[sname]["wins"] += 1
+                else:
+                    strat_stats[sname]["losses"] += 1
+                strat_stats[sname]["total_pnl"] += pick.get("pnl_pct", 0)
+        except Exception:
+            pass
+
+    return stats, strat_stats
+
+
+async def _spam_loop(channel_id):
+    """Background loop: scan every 5 min and post picks."""
+    await bot.wait_until_ready()
+    channel = bot.get_channel(channel_id)
+    if not channel:
+        return
+
+    session = _spam_sessions.get(channel_id)
+    if not session:
+        return
+
+    cycle = 0
+    portfolio_stats, strat_stats = _load_portfolio_stats()
+
+    while channel_id in _spam_sessions:
+        session = _spam_sessions[channel_id]
+        remaining = session["remaining"]
+
+        if remaining <= 0:
+            # Session expired
+            embed = discord.Embed(
+                title="Spam Picks Session Ended",
+                description=(
+                    f"Ran for {cycle} cycles ({cycle * 5} minutes).\n"
+                    "Use `!spam-picks` to start a new session."
+                ),
+                color=0x6b7280,
+            )
+            try:
+                await channel.send(embed=embed)
+            except Exception:
+                pass
+            _spam_sessions.pop(channel_id, None)
+            return
+
+        cycle += 1
+        time_left_min = remaining * 5
+        hours_left = time_left_min // 60
+        mins_left = time_left_min % 60
+        time_str = f"{hours_left}h {mins_left}m" if hours_left > 0 else f"{mins_left}m"
+
+        # Run strategies
+        try:
+            picks = await asyncio.get_event_loop().run_in_executor(None, lambda: asyncio.run(_run_spam_scan_sync()))
+        except Exception:
+            # Fallback: run directly
+            try:
+                picks = []
+                from paper_trading.strategies.corr_trend_strategies import CorrHMATrend, CorrKAMAAdaptive, CorrTripleCrown
+                from paper_trading.strategies.corr_reversion_strategies import (
+                    CorrVWAPReversion, CorrZScoreExtreme, CorrEltonNetConsensus,
+                    CorrRSIMomentum, CorrHMAEltonConfluence, CorrVWAPZScore, CorrKAMARSI,
+                )
+                from paper_trading.strategies.leap_strategies import (
+                    LeapSwingTrailPT, LeapHTFMomentumPT, LeapConcentratedRR_PT,
+                    LeapHarmonicPT, LeapElliottPT, LeapFeeAwarePT,
+                )
+                for StratCls in [CorrHMATrend, CorrKAMAAdaptive, CorrTripleCrown,
+                                  CorrVWAPReversion, CorrZScoreExtreme, CorrEltonNetConsensus,
+                                  CorrRSIMomentum, CorrHMAEltonConfluence, CorrVWAPZScore, CorrKAMARSI,
+                                  LeapSwingTrailPT, LeapHTFMomentumPT, LeapConcentratedRR_PT,
+                                  LeapHarmonicPT, LeapElliottPT, LeapFeeAwarePT]:
+                    try:
+                        s = StratCls()
+                        picks.extend(s.run())
+                    except Exception:
+                        pass
+            except Exception as e:
+                picks = []
+                print(f"[SPAM] Scan error: {e}")
+
+        if picks:
+            # Sort by confidence desc, take top 10
+            picks.sort(key=lambda p: p.confidence, reverse=True)
+            top_picks = picks[:10]
+
+            embed = discord.Embed(
+                title=f"SPAM PICKS \u2014 Cycle {cycle}/{session.get('max_cycles', DEFAULT_CYCLES)} ({time_str} remaining)",
+                description=f"{len(picks)} signals found, showing top {len(top_picks)}",
+                color=0xf59e0b,
+            )
+
+            for p in top_picks:
+                direction_emoji = "\U0001f4c8" if p.direction == "LONG" else "\U0001f4c9"
+                rr = f"{p.risk_reward:.1f}:1" if p.risk_reward else "N/A"
+
+                # Strategy stats
+                ss = strat_stats.get(p.strategy, {})
+                wins = ss.get("wins", 0)
+                losses = ss.get("losses", 0)
+                total = wins + losses
+                wr = f"{wins/total*100:.0f}%" if total > 0 else "NEW"
+                pnl = f"{ss.get('total_pnl', 0):+.1f}%" if total > 0 else "N/A"
+
+                embed.add_field(
+                    name=f"{direction_emoji} {p.symbol} {p.direction} | {p.strategy_name}",
+                    value=(
+                        f"Entry: `${p.entry_price:,.4f}` | TP: `${p.tp:,.4f}` | SL: `${p.sl:,.4f}`\n"
+                        f"Confidence: `{p.confidence:.0%}` | R:R: `{rr}` | Stats: `WR {wr} | P&L {pnl} | {total} trades`"
+                    ),
+                    inline=False,
+                )
+
+            embed.set_footer(text="!spam-end to stop | !spam-extend +2hr | Not financial advice")
+            try:
+                await channel.send(embed=embed)
+            except Exception as e:
+                print(f"[SPAM] Send error: {e}")
+        else:
+            embed = discord.Embed(
+                title=f"SPAM PICKS \u2014 Cycle {cycle}/{session.get('max_cycles', DEFAULT_CYCLES)} ({time_str} remaining)",
+                description="No signals this cycle. Market quiet or data unavailable.",
+                color=0x6b7280,
+            )
+            embed.set_footer(text="!spam-end to stop | !spam-extend +2hr")
+            try:
+                await channel.send(embed=embed)
+            except Exception as e:
+                print(f"[SPAM] Send error: {e}")
+
+        # Decrement remaining cycles
+        session["remaining"] -= 1
+        _spam_sessions[channel_id] = session
+
+        # Wait 5 minutes
+        await asyncio.sleep(SPAM_INTERVAL)
+
+    # Cleaned up externally
+    print(f"[SPAM] Session ended for channel {channel_id}")
+
+
+def _run_spam_scan_sync():
+    """Synchronous wrapper for strategy scanning."""
+    picks = []
+    try:
+        from paper_trading.strategies.corr_trend_strategies import CorrHMATrend, CorrKAMAAdaptive, CorrTripleCrown
+        from paper_trading.strategies.corr_reversion_strategies import (
+            CorrVWAPReversion, CorrZScoreExtreme, CorrEltonNetConsensus,
+            CorrRSIMomentum, CorrHMAEltonConfluence, CorrVWAPZScore, CorrKAMARSI,
+        )
+        from paper_trading.strategies.leap_strategies import (
+            LeapSwingTrailPT, LeapHTFMomentumPT, LeapConcentratedRR_PT,
+            LeapHarmonicPT, LeapElliottPT, LeapFeeAwarePT,
+        )
+        for StratCls in [CorrHMATrend, CorrKAMAAdaptive, CorrTripleCrown,
+                          CorrVWAPReversion, CorrZScoreExtreme, CorrEltonNetConsensus,
+                          CorrRSIMomentum, CorrHMAEltonConfluence, CorrVWAPZScore, CorrKAMARSI,
+                          LeapSwingTrailPT, LeapHTFMomentumPT, LeapConcentratedRR_PT,
+                          LeapHarmonicPT, LeapElliottPT, LeapFeeAwarePT]:
+            try:
+                s = StratCls()
+                s_picks = s.run()
+                picks.extend(s_picks)
+            except Exception as e:
+                print(f"[SPAM] Strategy error: {e}")
+    except ImportError as e:
+        print(f"[SPAM] Import error: {e}")
+    return picks
+
+
+@bot.command(name='spam-picks', aliases=['spam', 'spampicks'])
+async def spam_picks(ctx):
+    """Start a 5-minute pick stream. Runs all Correlation + Leap strategies. Auto-stops after 2 hours."""
+    cid = ctx.channel.id
+
+    if cid in _spam_sessions:
+        session = _spam_sessions[cid]
+        remaining_min = session["remaining"] * 5
+        await ctx.send(
+            f"A spam session is already running in this channel ({remaining_min} min remaining).\n"
+            f"Use `!spam-end` to stop it first, or `!spam-extend` to add more time."
+        )
+        return
+
+    session = {
+        "remaining": DEFAULT_CYCLES,
+        "max_cycles": DEFAULT_CYCLES,
+        "started": datetime.now(timezone.utc),
+        "started_by": str(ctx.author),
+    }
+    _spam_sessions[cid] = session
+
+    embed = discord.Embed(
+        title="SPAM PICKS ACTIVATED",
+        description=(
+            f"Scanning **16 Correlation + 6 Leap strategies** every 5 minutes.\n\n"
+            f"**Duration:** 2 hours (24 cycles)\n"
+            f"**Strategies:** HMA Trend, KAMA Adaptive, VWAP Reversion, Elton Net, "
+            f"Z-Score, RSI Momentum, HMA x Elton, VWAP x Z-Score, KAMA x RSI, Triple Crown, "
+            f"Swing Trail, HTF Momentum, Concentrated R:R, Harmonic, Elliott, Fee Sniper\n\n"
+            f"First scan starting now..."
+        ),
+        color=0x22c55e,
+    )
+    embed.add_field(name="Stop", value="`!spam-end`", inline=True)
+    embed.add_field(name="Extend", value="`!spam-extend` (+2hr, max 8hr)", inline=True)
+    embed.set_footer(text=f"Started by {ctx.author} | Not financial advice")
+    await ctx.send(embed=embed)
+
+    # Start background loop
+    task = bot.loop.create_task(_spam_loop(cid))
+    session["task"] = task
+    _spam_sessions[cid] = session
+
+
+@bot.command(name='spam-end', aliases=['spam-stop', 'spamend', 'spam-picks-end', 'spamstop'])
+async def spam_end(ctx):
+    """Stop the spam-picks stream in this channel."""
+    cid = ctx.channel.id
+
+    if cid not in _spam_sessions:
+        await ctx.send("No spam session running in this channel. Use `!spam-picks` to start one.")
+        return
+
+    session = _spam_sessions.pop(cid, {})
+    task = session.get("task")
+    if task and not task.done():
+        task.cancel()
+
+    started = session.get("started", datetime.now(timezone.utc))
+    duration = datetime.now(timezone.utc) - started
+    dur_min = int(duration.total_seconds() // 60)
+
+    embed = discord.Embed(
+        title="SPAM PICKS STOPPED",
+        description=f"Session ended after {dur_min} minutes.\nUse `!spam-picks` to start a new one.",
+        color=0xef4444,
+    )
+    embed.set_footer(text=f"Stopped by {ctx.author}")
+    await ctx.send(embed=embed)
+
+
+@bot.command(name='spam-extend', aliases=['spamextend'])
+async def spam_extend(ctx):
+    """Extend the current spam session by 2 hours (max 8hr total)."""
+    cid = ctx.channel.id
+
+    if cid not in _spam_sessions:
+        await ctx.send("No spam session running. Use `!spam-picks` to start one first.")
+        return
+
+    session = _spam_sessions[cid]
+    current_max = session.get("max_cycles", DEFAULT_CYCLES)
+
+    if current_max >= MAX_TOTAL_CYCLES:
+        await ctx.send(f"Already at maximum duration (8 hours / {MAX_TOTAL_CYCLES} cycles). Cannot extend further.")
+        return
+
+    new_max = min(current_max + EXTEND_CYCLES, MAX_TOTAL_CYCLES)
+    added = new_max - current_max
+    session["remaining"] += added
+    session["max_cycles"] = new_max
+    _spam_sessions[cid] = session
+
+    total_hours = new_max * 5 / 60
+    remaining_min = session["remaining"] * 5
+
+    embed = discord.Embed(
+        title="SPAM PICKS EXTENDED",
+        description=(
+            f"Added {added * 5} minutes ({added} cycles).\n"
+            f"**Total allowed:** {total_hours:.0f} hours | **Remaining:** {remaining_min} min\n"
+        ),
+        color=0x3b82f6,
+    )
+    if new_max >= MAX_TOTAL_CYCLES:
+        embed.set_footer(text="Maximum duration reached (8hr). No more extensions possible.")
+    else:
+        embed.set_footer(text=f"Use !spam-extend again to add more (max {MAX_TOTAL_CYCLES * 5 // 60}hr total)")
     await ctx.send(embed=embed)
 
 
