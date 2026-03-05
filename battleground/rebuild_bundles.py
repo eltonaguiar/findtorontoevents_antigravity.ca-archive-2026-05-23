@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Rebuild baby bundles with actual forward-tested strategy names."""
+import glob
 import json
 from datetime import datetime, timezone
 from pathlib import Path
 
 DASHBOARD = Path(__file__).parent / "data" / "baby_strats_dashboard.json"
+ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     data = json.loads(DASHBOARD.read_text(encoding="utf-8"))
@@ -31,6 +33,25 @@ def main():
             "wr": wr, "pnl": pnl, "directions": dirs,
             "category": s.get("category", ""),
         }
+
+    # Also load backtest sweep results for strategies without forward trades
+    bt_map = {}
+    sweep_files = sorted(glob.glob(str(ROOT / "incubator" / "backtest_results" / "real_data_sweep_*.json")))
+    if sweep_files:
+        sweep = json.loads(Path(sweep_files[-1]).read_text(encoding="utf-8"))
+        for r in sweep.get("results", []):
+            if r.get("status") == "passed":
+                wr = (r.get("win_rate") or 0) * 100
+                bt_map[r["strategy_name"]] = {
+                    "closed": r.get("total_trades", 0),
+                    "wins": int(r.get("total_trades", 0) * (r.get("win_rate") or 0)),
+                    "losses": r.get("total_trades", 0) - int(r.get("total_trades", 0) * (r.get("win_rate") or 0)),
+                    "wr": wr,
+                    "pnl": (r.get("total_return") or 0) * 100,
+                    "directions": set(),
+                    "category": "",
+                    "source": "backtest",
+                }
 
     # Define new bundles based on actual forward-tested strategies
     bundles = [
@@ -94,6 +115,39 @@ def main():
             "classification": {"symbol_scope": "multi_symbol", "timeframe_scope": "single_timeframe", "direction_bias": "both_directions"},
             "strategies": ["funding_momentum"],
         },
+        {
+            "bundle_id": "bundle_volume_breakout_20260305",
+            "name": "Volume-Confirmed Breakout",
+            "classification": {"symbol_scope": "multi_symbol", "timeframe_scope": "multi_timeframe", "direction_bias": "long_only"},
+            "strategies": [
+                "vwap_reclaim_volume_surge",
+                "relative_volume_breakout",
+                "engulfing_pattern_filter",
+                "crypto_keltner_compression_expansion_v1",
+            ],
+        },
+        {
+            "bundle_id": "bundle_crossasset_divergence_20260305",
+            "name": "Cross-Asset Divergence Quant",
+            "classification": {"symbol_scope": "multi_symbol", "timeframe_scope": "multi_timeframe", "direction_bias": "both_directions"},
+            "strategies": [
+                "crossasset_spxbtc_zscore_divergence_v1",
+                "crypto_drawdown_convexity_recovery_v1",
+                "dxy_weekly_drop",
+                "crypto_entropy_hurst_dual_engine_v1",
+            ],
+        },
+        {
+            "bundle_id": "bundle_shortterm_ignition_20260305",
+            "name": "Short-Term Ignition Pack",
+            "classification": {"symbol_scope": "single_symbol", "timeframe_scope": "single_timeframe", "direction_bias": "both_directions"},
+            "strategies": [
+                "crypto_shortterm_nr_er_vwma_ignition_v1",
+                "crypto_shortterm_nr_er_keltner_ignition_v1",
+                "crypto_shortterm_nr_er_cci_ignition_v1",
+                "crypto_shortterm_nr_er_obv_ignition_v1",
+            ],
+        },
     ]
 
     now = datetime.now(timezone.utc).isoformat()
@@ -102,7 +156,7 @@ def main():
         total_wins = 0
         total_pnl = 0.0
         for sn in b["strategies"]:
-            sm = strat_map.get(sn, {})
+            sm = strat_map.get(sn) or bt_map.get(sn, {})
             total_closed += sm.get("closed", 0)
             total_wins += sm.get("wins", 0)
             total_pnl += sm.get("pnl", 0)
