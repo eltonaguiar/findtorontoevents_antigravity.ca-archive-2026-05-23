@@ -5,7 +5,7 @@ Hoffman IRB Strategy Tracker
 Dedicated Discord tracker for the Inventory Retracement Bar (IRB) strategy
 and its adaptive wrapper variant.
 
-Posts to DISCORD_WEBHOOK_HOFFMAN (or falls back to DISCORD_HEALTH_WEBHOOK).
+Posts to DISCORD_WEBHOOK_PAPER_TRADE (or falls back to DISCORD_HEALTH_WEBHOOK).
 Tracks: irb_hoffman, adaptive_irb_hoffman, fib_rsi_divergence, protective_momentum
 
 Run:  python -m strategy_health.hoffman_tracker
@@ -25,7 +25,8 @@ from strategy_health.config import (
 )
 
 DISCORD_WEBHOOK_HOFFMAN = os.environ.get(
-    "DISCORD_WEBHOOK_HOFFMAN", DISCORD_HEALTH_WEBHOOK
+    "DISCORD_WEBHOOK_PAPER_TRADE",
+    os.environ.get("DISCORD_WEBHOOK_PAPERTRADE", DISCORD_HEALTH_WEBHOOK),
 )
 
 # Strategies from the Gemini Deep Research Championship report
