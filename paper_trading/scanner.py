@@ -225,6 +225,20 @@ def main():
         except Exception as e:
             logger.warning(f"MySQL sync failed (non-fatal): {e}")
 
+        # 6b. Check incubator promotions
+        try:
+            from paper_trading.incubator_promotion import check_promotions
+            promo = check_promotions()
+            if promo.get("promoted"):
+                names = [s["strategy"] for s in promo["promoted"]]
+                logger.info(f"INCUBATOR PROMOTIONS: {names} qualified for verified!")
+            needs = len(promo.get("needs_data", []))
+            under = len(promo.get("underperforming", []))
+            logger.info(f"Incubator status: {len(promo.get('promoted', []))} promoted, "
+                        f"{needs} need data, {under} underperforming")
+        except Exception as e:
+            logger.debug(f"Incubator check skipped: {e}")
+
         # 7. Finish audit trail run & refresh stats
         if run_id:
             try:

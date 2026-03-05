@@ -76,6 +76,15 @@ from paper_trading.strategies.alpha_arena_strategies import (
 from paper_trading.strategies.williams_r_reversion import WilliamsRReversion
 from paper_trading.strategies.triple_rsi_confluence import TripleRSIConfluence
 
+# Generic Volatility Breakout — works on any TF/symbol (BB squeeze + volume + SMA-200)
+from paper_trading.strategies.generic_volatility_breakout import GenericVolatilityBreakout
+
+# Incubator Strategies (5) — crypto-only, need to prove themselves
+from paper_trading.strategies.incubator_strategies import (
+    KeltnerSqueezeBreakout, FundingRateContrarian, StochasticMomentumIndex,
+    ADXBreakoutMomentum, MACDHistogramDivergence,
+)
+
 # Hoffman IRB + EMA Angle Strategies (3 hold-time variants) — Coinbase perps
 from paper_trading.strategies.hoffman_irb_strategies import (
     HoffmanIRB_1H_PT, HoffmanIRB_2H_PT, HoffmanIRB_4H_PT,
@@ -177,6 +186,8 @@ ALL_STRATEGIES = [
     # Proven Outperformers — beat Hoffman IRB on documented metrics
     WilliamsRReversion(),     # 81% WR, Sharpe 2.9, PF 3.2
     TripleRSIConfluence(),    # 91% WR, PF 5.0 (fires rarely, almost always wins)
+    # Generic Volatility Breakout — BB squeeze + volume + SMA-200
+    GenericVolatilityBreakout(),   # ~72-78% WR, Sharpe 1.8-2.2
     # Hoffman IRB + EMA Angle (3 hold-time variants) — Coinbase perps
     HoffmanIRB_1H_PT(),
     HoffmanIRB_2H_PT(),
@@ -191,7 +202,14 @@ ALL_STRATEGIES = [
     HoffmanHTFConfluence_PT(),
     Hoffman45Degree_PT(),
     HoffmanScalper_PT(),
-] if _HOFFMAN_VARIATIONS_AVAILABLE else [])
+] if _HOFFMAN_VARIATIONS_AVAILABLE else []) + [
+    # Incubator Strategies (5) — crypto-only, must prove 55%+ WR to graduate
+    KeltnerSqueezeBreakout(),
+    FundingRateContrarian(),
+    StochasticMomentumIndex(),
+    ADXBreakoutMomentum(),
+    MACDHistogramDivergence(),
+]
 
 # Map strategy name -> portfolio type
 STRATEGY_PORTFOLIO_MAP = {s.name: s.portfolio_type for s in ALL_STRATEGIES}
@@ -212,12 +230,14 @@ def _get_system_name(strategy) -> str:
         return "Kimi Claw + Academic"
     if name.startswith("mercury_") or name.startswith("simpleton"):
         return "Mercury Framework"
-    if name.startswith("triple_"):
+    if name == "triple_confirmation":
         return "Triple Confirmation"
     if name.startswith("alpha_"):
         return "Alpha Arena (Qwen3+DeepSeek)"
-    if name in ("williams_r_reversion", "triple_rsi_confluence"):
+    if name in ("williams_r_reversion", "triple_rsi_confluence", "generic_volatility_breakout"):
         return "Proven Outperformers (Research-Backed)"
+    if name.startswith("incub_"):
+        return "Incubator (Proving Ground)"
     if "hoffman" in name or "irb" in name:
         return "Hoffman IRB System"
     # Original 10 core strategies
