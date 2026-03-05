@@ -1490,12 +1490,20 @@ async def _spam_loop(channel_id):
         time_str = f"{hours_left}h {mins_left}m" if hours_left > 0 else f"{mins_left}m"
 
         # Run strategies in thread pool (they are synchronous/blocking)
-        diag = {}
+        diag = {"total": 0, "ran": 0, "with_picks": 0, "errors": [], "by_strategy": {}}
         try:
             loop = asyncio.get_event_loop()
-            picks, diag = await loop.run_in_executor(None, _run_spam_scan_sync)
+            picks, diag = await asyncio.wait_for(
+                loop.run_in_executor(None, _run_spam_scan_sync),
+                timeout=240  # 4-minute timeout to stay within 5-min interval
+            )
+        except asyncio.TimeoutError:
+            picks = []
+            diag["errors"].append("Scan timed out after 4 minutes")
+            print(f"[SPAM] Scan timed out after 4 minutes")
         except Exception as e:
             picks = []
+            diag["errors"].append(f"Scan crash: {type(e).__name__}: {e}")
             print(f"[SPAM] Scan error: {e}")
 
         # Record picks to audit trail

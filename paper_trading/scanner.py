@@ -205,7 +205,15 @@ def main():
 
         print(f"\nScanner complete at {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
 
-        # 6. Finish audit trail run & refresh stats
+        # 6. Sync positions to MySQL (for Hoffman tracker + analytics)
+        try:
+            from paper_trading.mysql_sync import sync_to_mysql
+            synced = sync_to_mysql()
+            logger.info(f"MySQL sync: {synced} positions synced to at_signal_outcomes")
+        except Exception as e:
+            logger.warning(f"MySQL sync failed (non-fatal): {e}")
+
+        # 7. Finish audit trail run & refresh stats
         if run_id:
             try:
                 finish_run(run_id, consensus_count=len(entries),

@@ -35,6 +35,9 @@ GEMINI_STRATEGIES = [
     "adaptive_irb_hoffman",
     "fib_rsi_divergence",
     "protective_momentum",
+    "hoffman_irb_1h",
+    "hoffman_irb_2h",
+    "hoffman_irb_4h",
 ]
 
 
