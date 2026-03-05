@@ -247,6 +247,7 @@ a:hover { text-decoration: underline; }
   <button class="tab-btn" data-tab="active">Active Picks</button>
   <button class="tab-btn" data-tab="closed">Closed Picks</button>
   <button class="tab-btn" data-tab="portfolios">Portfolios</button>
+  <button class="tab-btn" data-tab="dashboards">Dashboards</button>
   <button class="tab-btn" data-tab="systems">Systems</button>
   <button class="tab-btn" data-tab="btvsfwd">BT vs Forward</button>
   <button class="tab-btn" data-tab="bundles">Bundles</button>
@@ -257,6 +258,7 @@ a:hover { text-decoration: underline; }
 <div id="tab-active" class="tab-content"></div>
 <div id="tab-closed" class="tab-content"></div>
 <div id="tab-portfolios" class="tab-content"></div>
+<div id="tab-dashboards" class="tab-content"></div>
 <div id="tab-systems" class="tab-content"></div>
 <div id="tab-btvsfwd" class="tab-content"></div>
 <div id="tab-bundles" class="tab-content"></div>
@@ -544,6 +546,100 @@ function renderAuditLog() {
   el('tab-audit').innerHTML = html;
 }
 
+// ── Dashboards tab ──
+function renderDashboards() {
+  const dashboards = [
+    { name: 'Unified Audit Dashboard', url: '', desc: 'This page — birds-eye view of all systems', status: 'active' },
+    { name: 'Baby Bundles Battleground', url: 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/battleground/', desc: 'Strategy bundles with forward/backtest performance', status: 'active' },
+    { name: 'Alpha Engine (GitHub Pages)', url: 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/alpha/', desc: '100 strategies — crypto, forex, equity', status: 'active' },
+    { name: 'Alpha Engine (FTP)', url: 'https://findtorontoevents.ca/alpha/', desc: 'Alpha Engine mirror on findtorontoevents.ca', status: 'active' },
+    { name: 'KIMI Rise of the Claw', url: 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/riseoftheclaw.html', desc: '81 algorithms — crypto/forex/stocks scanner', status: 'active' },
+    { name: 'Cross-System Monitor', url: 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/monitor/', desc: 'Consensus picks across all systems', status: 'active' },
+    { name: 'Updates Page', url: 'https://findtorontoevents.ca/updates/', desc: 'Project changelog and feature announcements', status: 'active' },
+    { name: 'Paper Trading Dashboard', url: 'https://eltonaguiar.github.io/findtorontoevents_antigravity.ca/paper_trading/', desc: '12 conviction-tier portfolios', status: 'active' },
+  ];
+
+  const discordChannels = [
+    { name: '#consensus-picks', webhook: 'DISCORD_WEBHOOK_URL', desc: 'Main consensus picks — DIAMOND/PLATINUM/GOLD tier alerts' },
+    { name: '#sandbox', webhook: 'DISCORD_WEBHOOK_SANDBOX', desc: 'Experimental/low-confidence picks for testing' },
+    { name: '#dna-master-picks', webhook: 'DISCORD_WEBHOOK_DNA_MASTER', desc: 'Elite DNA-evolved strategy picks' },
+    { name: '#portfolio-updates', webhook: 'DISCORD_WEBHOOK_PORTFOLIO', desc: 'Portfolio snapshots, TP/SL hit notifications' },
+    { name: '#freshpicks', webhook: 'DISCORD_WEBHOOK_URL', desc: 'New picks as they arrive (rate-limited)' },
+  ];
+
+  el('tab-dashboards').innerHTML = `
+    <h2 style="margin-bottom:12px">Live Dashboards</h2>
+    <div class="card-grid">
+      ${dashboards.map(d => `
+        <div class="info-card">
+          <h3>${d.url ? `<a href="${d.url}" target="_blank">${d.name}</a>` : d.name} ${statusBadge(d.status)}</h3>
+          <div style="color:var(--text-dim);font-size:13px">${d.desc}</div>
+          ${d.url ? `<div style="margin-top:8px"><a href="${d.url}" target="_blank" style="font-size:12px">${d.url}</a></div>` : ''}
+        </div>
+      `).join('')}
+    </div>
+
+    <h2 style="margin:24px 0 12px">Discord Alert Channels</h2>
+    <div class="card-grid">
+      ${discordChannels.map(c => `
+        <div class="info-card">
+          <h3 style="color:var(--purple)">${c.name}</h3>
+          <div style="color:var(--text-dim);font-size:13px">${c.desc}</div>
+          <div style="margin-top:6px;font-size:11px;color:var(--text-dim)">Webhook: <code style="color:var(--blue)">${c.webhook}</code></div>
+        </div>
+      `).join('')}
+    </div>
+
+    <h2 style="margin:24px 0 12px">Discord Alerts by Channel</h2>
+    <div id="discord-channel-filter" style="margin-bottom:12px">
+      <label style="font-size:12px;color:var(--text-dim)">Filter channel:</label>
+      <select id="f-discord-channel" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:5px 8px;font-size:13px">
+        <option value="">All Channels</option>
+        <option value="consensus">consensus</option>
+        <option value="sandbox">sandbox</option>
+        <option value="dna_master">dna_master</option>
+        <option value="portfolio">portfolio</option>
+        <option value="freshpicks">freshpicks</option>
+      </select>
+    </div>
+    <div id="discord-alerts-list"></div>
+  `;
+
+  // Render discord alerts from audit events that are pick-related
+  const events = (D.audit_events || []).filter(e =>
+    e.event_type && (e.event_type.includes('POSTED') || e.event_type.includes('TP_HIT') || e.event_type.includes('SL_HIT') || e.event_type.includes('REVERSAL'))
+  );
+  const filterEvents = (D.filter_events || []);
+
+  function renderDiscordAlerts() {
+    const ch = document.getElementById('f-discord-channel')?.value || '';
+    let filtered = events;
+    if (ch) {
+      filtered = events.filter(e => {
+        const payload = typeof e.payload === 'string' ? e.payload : JSON.stringify(e.payload || '');
+        return payload.includes(ch) || (e.origin || '').includes(ch);
+      });
+    }
+    const list = document.getElementById('discord-alerts-list');
+    if (!list) return;
+    if (!filtered.length) {
+      list.innerHTML = '<div class="empty-state">No Discord alerts match this filter. Alerts are logged when the cross-aggregator runs.</div>';
+      return;
+    }
+    list.innerHTML = filtered.map(e => `
+      <div class="audit-entry" style="border-left-color:var(--purple)">
+        <span class="type">${e.event_type}</span>
+        ${e.symbol ? ` <span class="badge badge-crypto">${e.symbol}</span>` : ''}
+        ${e.origin ? ` <span style="color:var(--text-dim);font-size:11px">[${e.origin}]</span>` : ''}
+        <div class="ts">${e.timestamp}</div>
+      </div>
+    `).join('');
+  }
+
+  renderDiscordAlerts();
+  document.getElementById('f-discord-channel')?.addEventListener('change', renderDiscordAlerts);
+}
+
 // ── Tab switching ──
 document.querySelectorAll('.tab-btn').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -571,6 +667,7 @@ function init() {
   renderOverview();
   renderPicks();
   renderPortfolios();
+  renderDashboards();
   renderSystems();
   renderBtVsFwd();
   renderBundles();

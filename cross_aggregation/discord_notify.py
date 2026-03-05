@@ -1464,6 +1464,17 @@ def send_position_update(pick: dict, live_price: float, fng: int = 50):
 
     _post(embeds)
 
+    # Audit trail logging
+    if _HAS_MYSQL_AUDIT:
+        try:
+            _mysql_log_send(
+                pick, channel="consensus", event_type="POSITION_UPDATE",
+                pnl_pct=pnl,
+                extra_payload={"live_price": live_price, "hold_time": hold_time_str},
+            )
+        except Exception:
+            pass
+
 
 def send_portfolio_summary(metrics: dict):
     """
@@ -1605,6 +1616,18 @@ def send_portfolio_summary(metrics: dict):
 
     _post(embeds, webhook_url=url)
 
+    # Audit trail logging
+    if _HAS_MYSQL_AUDIT:
+        try:
+            _mysql_log_send(
+                {"symbol": "PORTFOLIO", "direction": "", "entry_price": 0},
+                channel="portfolio", event_type="PORTFOLIO_SUMMARY",
+                webhook_name="DISCORD_WEBHOOK_PORTFOLIO",
+                extra_payload=metrics,
+            )
+        except Exception:
+            pass
+
 
 def send_reversal_alert(
     symbol: str,
@@ -1646,6 +1669,17 @@ def send_reversal_alert(
     ]
 
     _post(embeds)
+
+    # Audit trail logging
+    if _HAS_MYSQL_AUDIT:
+        try:
+            _mysql_log_send(
+                {"symbol": symbol, "direction": new_direction, "entry_price": 0},
+                channel="consensus", event_type="REVERSAL",
+                extra_payload={"old_direction": old_direction, "reason": reason, "fng": fng},
+            )
+        except Exception:
+            pass
 
 
 # ---------------------------------------------------------------------------
@@ -1861,6 +1895,17 @@ def send_combo_findings():
     _post(embeds)
     print(f"[Discord] Combo findings posted: {len(rows)} winners, {total_signals} total signals")
 
+    # Audit trail logging
+    if _HAS_MYSQL_AUDIT:
+        try:
+            _mysql_log_send(
+                {"symbol": "COMBO", "direction": "", "entry_price": 0},
+                channel="consensus", event_type="COMBO_FINDINGS",
+                extra_payload={"winners": len(rows), "total_signals": total_signals},
+            )
+        except Exception:
+            pass
+
 
 def send_forward_test_update():
     """Post forward-test tracker results to Discord."""
@@ -1929,6 +1974,17 @@ def send_forward_test_update():
     _post([embed])
     print(f"[Discord] Forward test update: {total_trades} trades, {total_pnl:+.2f}% PnL")
 
+    # Audit trail logging
+    if _HAS_MYSQL_AUDIT:
+        try:
+            _mysql_log_send(
+                {"symbol": "FORWARD_TEST", "direction": "", "entry_price": 0},
+                channel="consensus", event_type="FORWARD_TEST_UPDATE",
+                extra_payload={"total_trades": total_trades, "total_pnl": total_pnl, "open_count": open_count},
+            )
+        except Exception:
+            pass
+
 
 def send_job_failure(system_label: str, job_name: str, error_msg: str):
     """Notify Discord when a trading job (scan, backtest, forward-test) fails."""
@@ -1948,6 +2004,17 @@ def send_job_failure(system_label: str, job_name: str, error_msg: str):
         }
     ]
     _post(embeds)
+
+    # Audit trail logging
+    if _HAS_MYSQL_AUDIT:
+        try:
+            _mysql_log_send(
+                {"symbol": system_label, "direction": "", "entry_price": 0},
+                channel="consensus", event_type="JOB_FAILURE",
+                extra_payload={"job_name": job_name, "error_msg": error_msg},
+            )
+        except Exception:
+            pass
 
 
 if __name__ == "__main__":

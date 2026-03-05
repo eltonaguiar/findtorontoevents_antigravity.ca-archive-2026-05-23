@@ -9,6 +9,7 @@ on:
       - 'audit_trail/dashboard_generator.py'
       - 'audit_dashboard/template.html'
       - '.github/workflows/audit-dashboard.yml'
+      - 'investments/all-dashboards.html'
   workflow_dispatch:
 
 permissions:
@@ -77,6 +78,20 @@ jobs:
               with open(src, "rb") as f:
                   ftp.storbinary("STOR index.html", f)
               print(f"Uploaded {src.stat().st_size} bytes to findtorontoevents.ca/audit/")
+
+              # Also deploy all-dashboards.html to investments/
+              dash = Path("investments/all-dashboards.html")
+              if dash.exists():
+                  ftp.cwd(f"/{SITE_ROOT}")
+                  try:
+                      ftp.mkd("investments")
+                  except Exception:
+                      pass
+                  ftp.cwd("investments")
+                  with open(dash, "rb") as f:
+                      ftp.storbinary("STOR all-dashboards.html", f)
+                  print(f"Uploaded {dash.stat().st_size} bytes to findtorontoevents.ca/investments/")
+
               ftp.quit()
           except Exception as e:
               print(f"FTP failed: {e}")
@@ -117,6 +132,20 @@ jobs:
               with open(src, "rb") as f:
                   ftp.storbinary("STOR index.html", f)
               print(f"Uploaded {src.stat().st_size} bytes to torontoevent.net/audit/")
+
+              # Also deploy all-dashboards.html to investments/
+              dash = Path("investments/all-dashboards.html")
+              if dash.exists():
+                  ftp.cwd("/")
+                  try:
+                      ftp.mkd("investments")
+                  except Exception:
+                      pass
+                  ftp.cwd("investments")
+                  with open(dash, "rb") as f:
+                      ftp.storbinary("STOR all-dashboards.html", f)
+                  print(f"Uploaded {dash.stat().st_size} bytes to torontoevent.net/investments/")
+
               ftp.quit()
           except Exception as e:
               print(f"FTP failed: {e}")
@@ -134,3 +163,5 @@ jobs:
           echo "GitHub Pages:             $s1"
           echo "findtorontoevents.ca/audit: $s2"
           echo "torontoevent.net/audit:     $s3"
+          s4=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 "https://findtorontoevents.ca/investments/all-dashboards.html" 2>/dev/null || echo "000")
+          echo "findtorontoevents.ca/investments: $s4"

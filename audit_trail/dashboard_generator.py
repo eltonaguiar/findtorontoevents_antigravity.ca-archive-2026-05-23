@@ -142,6 +142,9 @@ JSON_PICK_SOURCES = [
     ("crypto_ml_edge",       "crypto_ml_edge/data/active_picks.json",                        None),
     ("rl_agent",             "rl_agent/data/active_picks.json",                              None),
     ("genome",               "genome/active_picks.json",                                      None),
+    ("predictions",          "predictions/data/active_predictions.json",                      None),
+    ("super_signals",        "cross_aggregation/data/super_signals.json",                     None),
+    ("regime_terminal",      "regime_terminal/data/active_signals.json",                      None),
 ]
 
 PORTFOLIO_SOURCES = [
@@ -265,6 +268,40 @@ def collect_all_picks():
             status = "CLOSED" if str(p.get("status", "")).upper() == "CLOSED" else "OPEN"
             bucket = closed if status == "CLOSED" else active
             bucket.append(_normalize_pick(p, "ml_crypto_predictor", status))
+        sources_loaded += 1
+
+    # Baby Strats Dashboard — forward trades embedded in each strategy
+    bsd = _safe_json(ROOT / "battleground/data/baby_strats_dashboard.json")
+    if bsd:
+        bsd_count = 0
+        for strat in bsd.get("strategies", []):
+            ft = strat.get("forward_trades", [])
+            for t in ft:
+                pick = {
+                    "symbol": t.get("symbol", strat.get("symbol", "BTCUSDT")),
+                    "direction": t.get("direction", ""),
+                    "entry_price": t.get("entry_price", 0),
+                    "take_profit": t.get("tp", 0),
+                    "stop_loss": t.get("sl", 0),
+                    "pnl_pct": t.get("pnl_pct", 0),
+                    "strategy": strat.get("name", ""),
+                    "timestamp": t.get("exit_time", t.get("entry_time", "")),
+                    "exit_reason": t.get("exit_reason", ""),
+                    "confidence": t.get("confidence", 0),
+                }
+                status = "CLOSED" if t.get("pnl_pct") is not None else "OPEN"
+                bucket = closed if status == "CLOSED" else active
+                bucket.append(_normalize_pick(pick, "baby_strats_forward", status))
+                bsd_count += 1
+        if bsd_count:
+            sources_loaded += 1
+            log.info("  Baby strats forward trades: %d", bsd_count)
+
+    # Incubator forward signals
+    inc = _safe_json(ROOT / "incubator/backtest_results/forward_signals.json")
+    if inc:
+        for t in inc.get("open_trades", []):
+            active.append(_normalize_pick(t, "incubator_forward", "OPEN"))
         sources_loaded += 1
 
     log.info("Loaded picks from %d sources: %d active, %d closed", sources_loaded, len(active), len(closed))
