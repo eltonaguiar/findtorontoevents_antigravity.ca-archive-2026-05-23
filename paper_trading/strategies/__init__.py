@@ -10,7 +10,23 @@ from paper_trading.strategies.whale_accumulation import WhaleAccumulation
 from paper_trading.strategies.cross_exchange_spread import CrossExchangeSpread
 from paper_trading.strategies.btc_dominance_rotation import BtcDominanceRotation
 
+# Correlation Strategies (10)
+from paper_trading.strategies.corr_trend_strategies import (
+    CorrHMATrend, CorrKAMAAdaptive, CorrTripleCrown,
+)
+from paper_trading.strategies.corr_reversion_strategies import (
+    CorrVWAPReversion, CorrZScoreExtreme, CorrEltonNetConsensus,
+    CorrRSIMomentum, CorrHMAEltonConfluence, CorrVWAPZScore, CorrKAMARSI,
+)
+
+# Leap Contest Strategies (6)
+from paper_trading.strategies.leap_strategies import (
+    LeapSwingTrailPT, LeapHTFMomentumPT, LeapConcentratedRR_PT,
+    LeapHarmonicPT, LeapElliottPT, LeapFeeAwarePT,
+)
+
 ALL_STRATEGIES = [
+    # Original 10
     DefiTvlMomentum(),
     FearGreedContrarian(),
     FundingRateCarry(),
@@ -21,6 +37,24 @@ ALL_STRATEGIES = [
     WhaleAccumulation(),
     CrossExchangeSpread(),
     BtcDominanceRotation(),
+    # Correlation Strategies (10) — $1,000 each
+    CorrHMATrend(),
+    CorrKAMAAdaptive(),
+    CorrVWAPReversion(),
+    CorrEltonNetConsensus(),
+    CorrZScoreExtreme(),
+    CorrRSIMomentum(),
+    CorrHMAEltonConfluence(),
+    CorrVWAPZScore(),
+    CorrKAMARSI(),
+    CorrTripleCrown(),
+    # Leap Contest Strategies (6) — $1,000 each
+    LeapSwingTrailPT(),
+    LeapHTFMomentumPT(),
+    LeapConcentratedRR_PT(),
+    LeapHarmonicPT(),
+    LeapElliottPT(),
+    LeapFeeAwarePT(),
 ]
 
 # Map strategy name -> portfolio type
