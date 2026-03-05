@@ -183,12 +183,18 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "Update active picks - $(date -u +%Y-%m-%d_%H:%M:%S UTC) [${{ steps.gen.outputs.regime }}]"
-            git stash push --include-untracked -m "ci-autostash" >/dev/null 2>&1 || true
             for i in 1 2 3; do
-              git pull --rebase origin main && git push && exit 0
-              echo "Push retry $i failed"
+              git stash push --include-untracked -m "ci-autostash" >/dev/null 2>&1 || true
+              git pull --rebase origin main && { git stash pop 2>/dev/null || true; } && git push && exit 0
+              # If rebase failed due to conflict, abort and retry with merge
+              git rebase --abort 2>/dev/null || true
+              git stash pop 2>/dev/null || true
+              echo "Push retry $i failed, retrying..."
               sleep $((i * 4))
             done
+            # Final attempt: force re-add our files and merge
+            git add genome/active_picks.json genome/results/ 2>/dev/null || true
+            git rebase --continue 2>/dev/null || git pull origin main --no-rebase && git push && exit 0
             echo "::error::Failed to push active picks after retries"
             exit 1
           fi

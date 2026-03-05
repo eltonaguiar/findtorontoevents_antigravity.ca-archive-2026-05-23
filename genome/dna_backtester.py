@@ -12,7 +12,10 @@ import json
 import logging
 import sqlite3
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Any
+
+_GENOME_DIR = Path(__file__).resolve().parent
 from dataclasses import dataclass, asdict
 from enum import Enum
 import numpy as np
@@ -182,8 +185,8 @@ class PhoenixRevivalTracker:
     for conditional reactivation.
     """
     
-    def __init__(self, db_path: str = "genome/phoenix_registry.db"):
-        self.db_path = db_path
+    def __init__(self, db_path: str = ""):
+        self.db_path = db_path or str(_GENOME_DIR / "phoenix_registry.db")
         self.failed_strategies: Dict[str, Dict] = {}
         self.revival_candidates: List[Dict] = []
         self._init_db()
@@ -451,10 +454,10 @@ class DNABacktester:
     
     def __init__(
         self,
-        db_path: str = "genome/dna_backtests.db",
-        phoenix_db_path: str = "genome/phoenix_registry.db"
+        db_path: str = "",
+        phoenix_db_path: str = ""
     ):
-        self.db_path = db_path
+        self.db_path = db_path or str(_GENOME_DIR / "dna_backtests.db")
         self.engine = DNAPermutationEngine()
         self.phoenix = PhoenixRevivalTracker(phoenix_db_path)
         self.walk_forward = WalkForwardTester()
