@@ -53,14 +53,16 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install numpy pandas
-      
+          pip install numpy pandas pymoo requests
+
       - name: Run Strategy Evolution
         run: |
           python genome/evolve_strategies.py \
-            --generations 15 \
-            --population 50 \
+            --generations 20 \
+            --population 60 \
             --mutation-rate 0.15 \
+            --islands 4 \
+            --onchain \
             --output-dir genome/results
       
       - name: Upload evolution results
@@ -101,8 +103,8 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install numpy pandas
-      
+          pip install numpy pandas requests
+
       - name: Download evolution results
         uses: actions/download-artifact@v4
         with:
@@ -124,12 +126,14 @@ jobs:
               --symbols $SYMBOLS_LIST \
               --regime $REGIME \
               --max-picks $MAX_PICKS \
-              --output genome/active_picks.json
+              --output genome/active_picks.json \
+              --tier-filter
           else
             python genome/generate_picks.py \
               --symbols $SYMBOLS_LIST \
               --max-picks $MAX_PICKS \
-              --output genome/active_picks.json
+              --output genome/active_picks.json \
+              --tier-filter
           fi
           
           # Extract metadata for outputs
@@ -282,6 +286,35 @@ jobs:
             echo "::error::Failed to push factory registry after retries"
             exit 1
           fi
+
+  check-promotions:
+    name: Quick Promotion Check
+    needs: [generate-picks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install pymysql requests
+
+      - name: Check promotions and notify Discord
+        env:
+          MYSQL_HOST: mysql.50webs.com
+          MYSQL_USER: ejaguiar1_stocks
+          MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          MYSQL_DB: ejaguiar1_stocks
+          DISCORD_WEBHOOK_DNA_MASTER: ${{ secrets.DISCORD_WEBHOOK_DNA_MASTER }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_WEBHOOK_SANDBOX: ${{ secrets.DISCORD_WEBHOOK_SANDBOX }}
+        run: python genome/progressive_promotion.py --check --notify --summary
 
   evaluate-promotions:
     name: Evaluate Tier Promotions
