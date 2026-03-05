@@ -623,7 +623,7 @@ def _update_dedup_cache(sent_signals: list[dict]):
     _save_dedup_cache(cache)
 
 
-def _send_no_picks_status(router, sent):
+def _send_no_picks_status(router, sent, *, reason=""):
     """Send a status message to #master-picks when no picks qualify."""
     import os
     import requests as _req
@@ -638,14 +638,17 @@ def _send_no_picks_status(router, sent):
         routed_note = f"\n{fresh_count} signal(s) were routed to #fresh-picks instead (single-system or lower confidence)."
     if sandbox_count > 0:
         routed_note += f"\n{sandbox_count} signal(s) sent to sandbox (experimental)."
+    description = (
+        "Master-picks requires **>= 2 independent systems agreeing** on the same symbol + direction, "
+        "**AND** high enough confidence (>= 80%). This is the quality bar working correctly — "
+        "it's better to send nothing than to send low-conviction trades."
+        f"{routed_note}"
+    )
+    if reason:
+        description = f"**Reason:** {reason}\n\n{description}"
     embed = {
         "title": "Signal Scan Complete — No Master Picks This Hour",
-        "description": (
-            "Master-picks requires **>= 2 independent systems agreeing** on the same symbol + direction, "
-            "**AND** high enough confidence (>= 80%). This is the quality bar working correctly — "
-            "it's better to send nothing than to send low-conviction trades."
-            f"{routed_note}"
-        ),
+        "description": description,
         "color": 0x6B7280,  # gray
         "footer": {"text": f"Signal Engine | {now_str}"},
         "timestamp": datetime.now(tz=timezone.utc).isoformat(),
@@ -667,6 +670,8 @@ def send_top_picks():
             f"\n[CIRCUIT BREAKER {cb_level}] Sending BLOCKED. Reasons: {reason_str}\n"
             f"No picks will be sent to Discord until the portfolio recovers."
         )
+        _send_no_picks_status(None, {"freshpicks": 0, "sandbox": 0},
+                              reason=f"Circuit breaker {cb_level}: {reason_str}")
         return
     if cb_level == "YELLOW":
         reason_str = ", ".join(cb_reasons) if cb_reasons else "elevated drawdown/volatility"
@@ -677,18 +682,26 @@ def send_top_picks():
     signals = load_consensus_signals()
     if not signals:
         print("No signals found!")
+        _send_no_picks_status(router, {"freshpicks": 0, "sandbox": 0},
+                              reason="No consensus signals from any system this hour.")
         return
+
+    pre_filter_count = len(signals)
 
     # Apply safety filters before sending
     signals = _apply_safety_filters(signals)
     if not signals:
         print("All signals filtered out by safety checks!")
+        _send_no_picks_status(router, {"freshpicks": 0, "sandbox": 0},
+                              reason=f"{pre_filter_count} signal(s) found but all removed by safety filters (stale, low confidence, bad R:R, or regime mismatch).")
         return
 
     # Cross-run dedup: suppress unchanged signals
     signals = _filter_duplicates(signals)
     if not signals:
         print("All signals suppressed by dedup filter (no new/changed signals)")
+        _send_no_picks_status(router, {"freshpicks": 0, "sandbox": 0},
+                              reason=f"{pre_filter_count} signal(s) found but all duplicates of previously sent picks (no price level changes).")
         return
 
     print(f"Loaded {len(signals)} signals (post-filter, post-dedup)")
