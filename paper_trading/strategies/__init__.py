@@ -77,6 +77,13 @@ from paper_trading.strategies.hoffman_irb_strategies import (
     HoffmanIRB_1H_PT, HoffmanIRB_2H_PT, HoffmanIRB_4H_PT,
 )
 
+# Hoffman IRB Variations (8) — incubator portfolio
+from paper_trading.strategies.hoffman_variation_strategies import (
+    HoffmanAdaptiveATR_PT, HoffmanKalmanTrend_PT, HoffmanTrailingATR_PT,
+    HoffmanMomentumTP_PT, HoffmanKellySized_PT, HoffmanHTFConfluence_PT,
+    Hoffman45Degree_PT, HoffmanScalper_PT,
+)
+
 ALL_STRATEGIES = [
     # Original 10
     DefiTvlMomentum(),
@@ -161,6 +168,15 @@ ALL_STRATEGIES = [
     HoffmanIRB_1H_PT(),
     HoffmanIRB_2H_PT(),
     HoffmanIRB_4H_PT(),
+    # Hoffman IRB Variations (8) — incubator portfolio
+    HoffmanAdaptiveATR_PT(),
+    HoffmanKalmanTrend_PT(),
+    HoffmanTrailingATR_PT(),
+    HoffmanMomentumTP_PT(),
+    HoffmanKellySized_PT(),
+    HoffmanHTFConfluence_PT(),
+    Hoffman45Degree_PT(),
+    HoffmanScalper_PT(),
 ]
 
 # Map strategy name -> portfolio type

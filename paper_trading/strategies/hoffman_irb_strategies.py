@@ -144,11 +144,11 @@ class _HoffmanIRBBase(BaseStrategy):
             symbol=symbol, direction=direction, confidence=confidence,
             entry_price=price, tp=tp_price, sl=sl_price,
             strategy=self.name, strategy_name=self.display_name,
-            reason=reason, portfolio_type=self.portfolio_type,
+            category=self.category, reason=reason,
         )
 
-    def generate_picks(self) -> List[NormalizedPick]:
-        all_data = self.fetch_data()
+    def generate_picks(self, data=None) -> List[NormalizedPick]:
+        all_data = data if data else self.fetch_data()
         picks = []
 
         for symbol, data in all_data.items():
