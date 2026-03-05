@@ -1881,16 +1881,25 @@ function renderBundles() {
         <div class="metric"><label>Trades</label><value>${backtest.trades || forward.trades || 0}</value></div>`;
       }
 
+      // Confidence badge from rebuild_bundles.py
+      const conf = b.confidence || (totalClosed > 0 ? "forward-confirmed" : "backtest-projected");
+      const confColors = {"forward-confirmed": "#22c55e", "mixed": "#f59e0b", "backtest-projected": "#60a5fa"};
+      const confLabels = {"forward-confirmed": "Forward Confirmed", "mixed": "Mixed (Fwd+BT)", "backtest-projected": "Backtest Projected"};
+      const confBadge = `<span style="font-size:.55rem;padding:1px 6px;border-radius:3px;background:${confColors[conf]}22;color:${confColors[conf]};border:1px solid ${confColors[conf]}44;margin-left:6px">${confLabels[conf]}</span>`;
+      const tbk = b.trade_breakdown || {};
+      const breakdownTip = tbk.forward_trades != null ? `Forward: ${tbk.forward_trades} trades${tbk.forward_wr ? ` (${tbk.forward_wr}% WR)` : ""} | Backtest: ${tbk.backtest_trades || 0} trades${tbk.backtest_wr ? ` (${tbk.backtest_wr}% WR)` : ""}` : "";
+
       return `
     <div class="baby-strat-card status-${fwStatus}" style="cursor:pointer" onclick="toggleBundleExpand('${b.bundle_id}')">
       <div class="strat-header">
-        <div class="strat-name">${b.name || "Unnamed Bundle"}</div>
+        <div class="strat-name">${b.name || "Unnamed Bundle"}${confBadge}</div>
         <span class="badge badge-${hasLiveData ? "paper" : fwStatus === "graduated" ? "graduated" : "paper"}">${fwLabel}</span>
       </div>
       <div class="strat-meta">
         <span>${classification.symbol_scope || "N/A"} | ${classification.timeframe_scope || "N/A"} | ${classification.direction_bias || "N/A"}</span>
         <span>${strategies.length} strategies</span>
       </div>
+      ${breakdownTip ? `<div style="font-size:.58rem;color:#888;padding:2px 8px;margin-top:-4px" title="${breakdownTip}">${breakdownTip}</div>` : ""}
       <div class="backtest-preview">${metricsHtml}</div>
       <div class="audit-bar">
         <span class="realized-label">${isLive ? "Mode: LIVE" : "Mode: Backtest"}</span>

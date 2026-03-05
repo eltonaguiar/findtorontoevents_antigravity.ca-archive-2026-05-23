@@ -152,16 +152,38 @@ def main():
 
     now = datetime.now(timezone.utc).isoformat()
     for b in bundles:
-        total_closed = 0
-        total_wins = 0
-        total_pnl = 0.0
+        fwd_closed = 0
+        fwd_wins = 0
+        fwd_pnl = 0.0
+        bt_closed = 0
+        bt_wins = 0
+        bt_pnl = 0.0
         for sn in b["strategies"]:
-            sm = strat_map.get(sn) or bt_map.get(sn, {})
-            total_closed += sm.get("closed", 0)
-            total_wins += sm.get("wins", 0)
-            total_pnl += sm.get("pnl", 0)
+            fwd = strat_map.get(sn)
+            if fwd:
+                fwd_closed += fwd.get("closed", 0)
+                fwd_wins += fwd.get("wins", 0)
+                fwd_pnl += fwd.get("pnl", 0)
+            else:
+                bt = bt_map.get(sn, {})
+                bt_closed += bt.get("closed", 0)
+                bt_wins += bt.get("wins", 0)
+                bt_pnl += bt.get("pnl", 0)
 
+        total_closed = fwd_closed + bt_closed
+        total_wins = fwd_wins + bt_wins
+        total_pnl = fwd_pnl + bt_pnl
         wr = total_wins / total_closed * 100 if total_closed > 0 else 0
+        fwd_wr = fwd_wins / fwd_closed * 100 if fwd_closed > 0 else 0
+
+        # Confidence: forward-confirmed (>50% trades from forward),
+        # mixed (some forward), or backtest-projected (no forward)
+        if fwd_closed > 0 and fwd_closed >= total_closed * 0.5:
+            confidence = "forward-confirmed"
+        elif fwd_closed > 0:
+            confidence = "mixed"
+        else:
+            confidence = "backtest-projected"
 
         b["backtest"] = {
             "sharpe": 0, "win_rate": round(wr, 1), "max_dd": 0,
@@ -169,9 +191,17 @@ def main():
         }
         b["forward"] = {
             "status": "paper", "start_date": "2026-02-27",
-            "sharpe": 0, "win_rate": round(wr, 1), "max_dd": 0,
-            "trades": total_closed,
-            "realized_pnl": round(total_pnl, 2), "unrealized_pnl": 0,
+            "sharpe": 0, "win_rate": round(fwd_wr, 1) if fwd_closed else round(wr, 1), "max_dd": 0,
+            "trades": fwd_closed,
+            "realized_pnl": round(fwd_pnl, 2), "unrealized_pnl": 0,
+        }
+        b["confidence"] = confidence
+        b["trade_breakdown"] = {
+            "forward_trades": fwd_closed,
+            "backtest_trades": bt_closed,
+            "forward_wr": round(fwd_wr, 1) if fwd_closed else None,
+            "backtest_wr": round(bt_wins / bt_closed * 100, 1) if bt_closed else None,
+            "blended_wr": round(wr, 1),
         }
         b["quality_score"] = round(wr * min(total_closed / 50, 1), 1)
         b["rank"] = 0
@@ -201,11 +231,14 @@ def main():
 
     print("=== BUNDLES REGENERATED ===")
     for b in bundles:
-        matched = sum(1 for sn in b["strategies"] if sn in strat_map)
-        t = b["forward"]["trades"]
-        wr = b["forward"]["win_rate"]
-        pnl = b["forward"]["realized_pnl"]
-        print(f"  #{b['rank']} {b['name']:<45} strats={len(b['strategies'])} matched={matched} trades={t:>4} WR={wr:>5.1f}% PnL={pnl:>+8.2f}%")
+        tb = b["trade_breakdown"]
+        conf = b["confidence"]
+        conf_tag = {"forward-confirmed": "FWD", "mixed": "MIX", "backtest-projected": "BT"}[conf]
+        wr = tb["blended_wr"]
+        pnl = b["backtest"]["total_return"]
+        fwd_t = tb["forward_trades"]
+        bt_t = tb["backtest_trades"]
+        print(f"  #{b['rank']} [{conf_tag:>3}] {b['name']:<40} fwd={fwd_t:>3} bt={bt_t:>3} WR={wr:>5.1f}% PnL={pnl:>+8.2f}%")
 
     print(f"\nTotal bundles: {len(bundles)}")
     print("Dashboard JSON updated.")
