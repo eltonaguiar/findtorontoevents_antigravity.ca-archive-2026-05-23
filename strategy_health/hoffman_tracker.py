@@ -29,12 +29,25 @@ DISCORD_WEBHOOK_HOFFMAN = os.environ.get(
     os.environ.get("DISCORD_WEBHOOK_PAPERTRADE", DISCORD_HEALTH_WEBHOOK),
 )
 
-# Strategies from the Gemini Deep Research Championship report
+# Strategies from the Gemini Deep Research Championship report + variations
 GEMINI_STRATEGIES = [
     "irb_hoffman",
     "adaptive_irb_hoffman",
     "fib_rsi_divergence",
     "protective_momentum",
+    # Hold-time variants
+    "hoffman_irb_1h",
+    "hoffman_irb_2h",
+    "hoffman_irb_4h",
+    # IRB Variations (8) — incubator portfolio
+    "hoffman_adaptive_atr",
+    "hoffman_kalman_trend",
+    "hoffman_trailing_atr",
+    "hoffman_momentum_tp",
+    "hoffman_kelly_sized",
+    "hoffman_htf_confluence",
+    "hoffman_45_degree",
+    "hoffman_scalper_20m",
 ]
 
 
