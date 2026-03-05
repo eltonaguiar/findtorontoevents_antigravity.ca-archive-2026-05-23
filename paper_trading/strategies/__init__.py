@@ -72,6 +72,11 @@ from paper_trading.strategies.alpha_arena_strategies import (
     AlphaRegimeSwitcher_PT, AlphaDrawdownResponsive_PT, AlphaPartialScaleOut_PT,
 )
 
+# Hoffman IRB + EMA Angle Strategies (3 hold-time variants) — Coinbase perps
+from paper_trading.strategies.hoffman_irb_strategies import (
+    HoffmanIRB_1H_PT, HoffmanIRB_2H_PT, HoffmanIRB_4H_PT,
+)
+
 ALL_STRATEGIES = [
     # Original 10
     DefiTvlMomentum(),
@@ -152,6 +157,10 @@ ALL_STRATEGIES = [
     AlphaRegimeSwitcher_PT(),
     AlphaDrawdownResponsive_PT(),
     AlphaPartialScaleOut_PT(),
+    # Hoffman IRB + EMA Angle (3 hold-time variants) — Coinbase perps
+    HoffmanIRB_1H_PT(),
+    HoffmanIRB_2H_PT(),
+    HoffmanIRB_4H_PT(),
 ]
 
 # Map strategy name -> portfolio type
