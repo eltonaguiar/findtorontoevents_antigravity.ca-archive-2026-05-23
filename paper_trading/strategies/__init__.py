@@ -57,6 +57,7 @@ from paper_trading.strategies.verified_strategies import (
 from paper_trading.strategies.kimi_strategies import (
     KimiVPINReversionPT, KimiEMA600MomentumPT, KimiLGBMFeatureProxyPT,
     KimiVolMomentumBlendPT, AcademicTSMOMPT, RiskManagedMomentumPT,
+    KimiVPINLGBMEnsemblePT,
 )
 
 ALL_STRATEGIES = [
@@ -125,6 +126,8 @@ ALL_STRATEGIES = [
     KimiVolMomentumBlendPT(),
     AcademicTSMOMPT(),
     RiskManagedMomentumPT(),
+    # VPIN + LightGBM Ensemble (per-symbol configs from Kimi Claw workspace)
+    KimiVPINLGBMEnsemblePT(),
 ]
 
 # Map strategy name -> portfolio type

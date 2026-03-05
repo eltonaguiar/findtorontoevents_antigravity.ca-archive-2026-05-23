@@ -24,6 +24,16 @@ def _source_system_for_strategy(strategy_name: str) -> str:
         return "paper_correlation"
     if name.startswith("leap_") or name.startswith("leap"):
         return "paper_leap"
+    if name.startswith("fr_") or name.startswith("funded"):
+        return "paper_funded_relay"
+    if name.startswith("verified_"):
+        return "paper_verified"
+    if name.startswith("kimi_") or name.startswith("academic_") or name.startswith("risk_managed"):
+        return "paper_kimi_academic"
+    if name.startswith("mercury_") or name.startswith("simpleton"):
+        return "paper_mercury"
+    if name.startswith("triple_"):
+        return "paper_triple_confirm"
     return "paper_trading"
 
 
@@ -135,7 +145,7 @@ def _audit_exits(exits, run_id):
 
 def main():
     logger.info("=" * 60)
-    logger.info("Paper Trading Scanner v2.0 -- 26 strategies, 11 portfolios, audit trail")
+    logger.info(f"Paper Trading Scanner v2.1 -- {len(ALL_STRATEGIES)} strategies, audit trail")
     logger.info("=" * 60)
 
     # 0. Start audit trail run

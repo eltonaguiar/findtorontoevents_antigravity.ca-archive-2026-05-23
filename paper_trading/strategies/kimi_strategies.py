@@ -404,3 +404,172 @@ class RiskManagedMomentumPT(_KimiBase):
                 picks.append(self._pick(symbol, "SHORT", conf, price,
                     reason=f"Risk-Mgd Mom: ret14d={ret_14d:+.2%}, vol_scalar={vol_scalar:.2f}, signal={signal_strength:.3f}"))
         return sorted(picks, key=lambda p: p.confidence, reverse=True)[:3]
+
+
+# ── VPIN + LightGBM Ensemble (per-symbol configs) ──────────────────
+
+class KimiVPINLGBMEnsemblePT(_KimiBase):
+    """Full VPIN + LightGBM ensemble with per-symbol Z-score/ATR configs."""
+
+    name = "kimi_vpin_lgbm_ensemble"
+    display_name = "Kimi VPIN+LGBM Ensemble"
+    source = "Kimi Claw workspace — Easley/O'Hara 2012 + G-Research winners"
+    category = "stat_arb"
+
+    # Per-symbol: (z_threshold, atr_sl_mult, atr_tp_mult, size_scalar)
+    _SYM_CFG = {
+        "BTCUSDT": (2.0, 2.0, 3.0, 1.0),
+        "ETHUSDT": (1.8, 2.0, 3.0, 1.2),
+        "SOLUSDT": (2.2, 2.5, 4.0, 0.8),
+        "LTCUSDT": (2.0, 2.0, 3.0, 1.0),
+        "DOGEUSDT": (2.5, 3.0, 5.0, 0.5),
+        "XRPUSDT": (2.0, 2.0, 3.0, 1.0),
+    }
+
+    @staticmethod
+    def _vpin(closes, volumes, window=50):
+        """VPIN via tick-rule classification."""
+        n = len(closes)
+        if n < window + 1:
+            return None
+        buy = []
+        sell = []
+        for i in range(1, n):
+            diff = closes[i] - closes[i - 1]
+            if diff > 0:
+                buy.append(volumes[i])
+                sell.append(0)
+            elif diff < 0:
+                buy.append(0)
+                sell.append(volumes[i])
+            else:
+                buy.append(volumes[i] * 0.5)
+                sell.append(volumes[i] * 0.5)
+        b_sum = sum(buy[-window:])
+        s_sum = sum(sell[-window:])
+        total = b_sum + s_sum
+        if total == 0:
+            return 0.5
+        return abs(b_sum - s_sum) / total
+
+    @staticmethod
+    def _z_score(closes, ema_period=20, lookback=50):
+        e = _ema(closes, ema_period)
+        if e[-1] is None or len(closes) < lookback:
+            return None
+        devs = []
+        for i in range(max(0, len(closes) - lookback), len(closes)):
+            if e[i] is not None:
+                devs.append(closes[i] - e[i])
+        if len(devs) < 10:
+            return None
+        dev_now = closes[-1] - e[-1]
+        std = (sum(d ** 2 for d in devs) / len(devs)) ** 0.5
+        if std == 0:
+            return 0
+        return dev_now / std
+
+    @staticmethod
+    def _rsi_val(closes, period=14):
+        if len(closes) < period + 1:
+            return 50
+        gains, losses = 0, 0
+        for i in range(len(closes) - period, len(closes)):
+            d = closes[i] - closes[i - 1]
+            if d > 0:
+                gains += d
+            else:
+                losses -= d
+        gains /= period
+        losses /= period
+        if losses == 0:
+            return 100
+        rs = gains / losses
+        return 100 - 100 / (1 + rs)
+
+    @staticmethod
+    def _composite(closes, volumes):
+        """5-feature composite (LightGBM proxy)."""
+        n = len(closes)
+        if n < 50:
+            return 0
+
+        rsi = KimiVPINLGBMEnsemblePT._rsi_val(closes)
+        rsi_sig = abs(50 - rsi) / 50.0
+
+        ema12 = _ema(closes, 12)
+        ema26 = _ema(closes, 26)
+        if ema12[-1] is not None and ema26[-1] is not None:
+            macd = ema12[-1] - ema26[-1]
+            macd_sig = min(abs(macd) / (closes[-1] * 0.02 + 1e-10), 1.0)
+        else:
+            macd_sig = 0
+
+        sma20 = _sma(closes, 20)
+        if sma20[-1] is not None:
+            std20 = (sum((closes[i] - sma20[i]) ** 2
+                         for i in range(max(0, n - 20), n) if sma20[i] is not None) / 20) ** 0.5
+            if std20 > 0:
+                bb_pos = (closes[-1] - (sma20[-1] - 2 * std20)) / (4 * std20 + 1e-10)
+                bb_sig = abs(bb_pos - 0.5) * 2
+            else:
+                bb_sig = 0
+        else:
+            bb_sig = 0
+
+        avg_vol = sum(volumes[-24:]) / min(24, len(volumes))
+        vol_sig = min(max(volumes[-1] / (avg_vol + 1e-10) - 1, 0) / 3, 1.0)
+
+        if n > 24 and closes[-25] > 0:
+            mom = abs(closes[-1] / closes[-25] - 1)
+            mom_sig = min(mom / 0.10, 1.0)
+        else:
+            mom_sig = 0
+
+        return 0.25 * rsi_sig + 0.20 * macd_sig + 0.20 * bb_sig + 0.20 * vol_sig + 0.15 * mom_sig
+
+    def generate_picks(self) -> List[NormalizedPick]:
+        picks = []
+        for symbol in self._SYM_CFG:
+            data = self.fetch_data(symbol)
+            if not data or len(data) < 100:
+                continue
+            closes = [float(k[4]) for k in data]
+            highs = [float(k[2]) for k in data]
+            lows = [float(k[3]) for k in data]
+            volumes = [float(k[5]) for k in data]
+            price = closes[-1]
+
+            cfg = self._SYM_CFG[symbol]
+            z_thresh, atr_sl_m, atr_tp_m, size_scalar = cfg
+
+            v = self._vpin(closes, volumes, 50)
+            zs = self._z_score(closes, 20, 50)
+            atr_vals = _atr(highs, lows, closes, 14)
+            atr_now = atr_vals[-1] if atr_vals[-1] is not None else 0
+            comp = self._composite(closes, volumes)
+
+            if v is None or zs is None or atr_now == 0:
+                continue
+            if v > 0.6:
+                continue
+            if comp < 0.35:
+                continue
+
+            if zs < -z_thresh and v < 0.5:
+                conf = min(abs(zs) / 4.0, 1.0) * (0.6 - v) / 0.6 * min(comp * 1.5, 1.0)
+                conf = max(0.50, min(conf, 0.90))
+                tp_pct = (atr_now * atr_tp_m / price) * 100
+                sl_pct = (atr_now * atr_sl_m / price) * 100
+                picks.append(self._pick(symbol, "LONG", round(conf, 2), price,
+                    tp_pct=round(tp_pct, 1), sl_pct=round(sl_pct, 1),
+                    reason=f"VPIN={v:.2f} Z={zs:.2f}<-{z_thresh} comp={comp:.2f} sz={size_scalar}x"))
+            elif zs > z_thresh and v < 0.5:
+                conf = min(zs / 4.0, 1.0) * (0.6 - v) / 0.6 * min(comp * 1.5, 1.0)
+                conf = max(0.50, min(conf, 0.90))
+                tp_pct = (atr_now * atr_tp_m / price) * 100
+                sl_pct = (atr_now * atr_sl_m / price) * 100
+                picks.append(self._pick(symbol, "SHORT", round(conf, 2), price,
+                    tp_pct=round(tp_pct, 1), sl_pct=round(sl_pct, 1),
+                    reason=f"VPIN={v:.2f} Z={zs:.2f}>+{z_thresh} comp={comp:.2f} sz={size_scalar}x"))
+        return sorted(picks, key=lambda p: p.confidence, reverse=True)[:3]

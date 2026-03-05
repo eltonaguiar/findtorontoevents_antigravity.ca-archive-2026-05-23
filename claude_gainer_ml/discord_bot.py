@@ -1352,32 +1352,15 @@ EXTEND_CYCLES = 24        # +2 hours per extend
 MAX_TOTAL_CYCLES = 96     # 8 hours max
 
 
-async def _run_spam_scan(channel):
-    """Run all correlation + leap strategies and return picks."""
-    import importlib
+def _run_spam_scan_sync():
+    """Run all paper trading strategies synchronously and return picks."""
     picks = []
 
     # Lazy import to avoid circular deps at bot startup
     try:
-        from paper_trading.strategies.corr_trend_strategies import CorrHMATrend, CorrKAMAAdaptive, CorrTripleCrown
-        from paper_trading.strategies.corr_reversion_strategies import (
-            CorrVWAPReversion, CorrZScoreExtreme, CorrEltonNetConsensus,
-            CorrRSIMomentum, CorrHMAEltonConfluence, CorrVWAPZScore, CorrKAMARSI,
-        )
-        from paper_trading.strategies.leap_strategies import (
-            LeapSwingTrailPT, LeapHTFMomentumPT, LeapConcentratedRR_PT,
-            LeapHarmonicPT, LeapElliottPT, LeapFeeAwarePT,
-        )
+        from paper_trading.strategies import ALL_STRATEGIES
 
-        strategies = [
-            CorrHMATrend(), CorrKAMAAdaptive(), CorrTripleCrown(),
-            CorrVWAPReversion(), CorrZScoreExtreme(), CorrEltonNetConsensus(),
-            CorrRSIMomentum(), CorrHMAEltonConfluence(), CorrVWAPZScore(), CorrKAMARSI(),
-            LeapSwingTrailPT(), LeapHTFMomentumPT(), LeapConcentratedRR_PT(),
-            LeapHarmonicPT(), LeapElliottPT(), LeapFeeAwarePT(),
-        ]
-
-        for strat in strategies:
+        for strat in ALL_STRATEGIES:
             try:
                 strat_picks = strat.run()
                 picks.extend(strat_picks)
@@ -1463,35 +1446,30 @@ async def _spam_loop(channel_id):
         mins_left = time_left_min % 60
         time_str = f"{hours_left}h {mins_left}m" if hours_left > 0 else f"{mins_left}m"
 
-        # Run strategies
+        # Run strategies in thread pool (they are synchronous/blocking)
         try:
-            picks = await asyncio.get_event_loop().run_in_executor(None, lambda: asyncio.run(_run_spam_scan_sync()))
-        except Exception:
-            # Fallback: run directly
+            loop = asyncio.get_event_loop()
+            picks = await loop.run_in_executor(None, _run_spam_scan_sync)
+        except Exception as e:
+            picks = []
+            print(f"[SPAM] Scan error: {e}")
+
+        # Record picks to audit trail
+        if picks:
             try:
-                picks = []
-                from paper_trading.strategies.corr_trend_strategies import CorrHMATrend, CorrKAMAAdaptive, CorrTripleCrown
-                from paper_trading.strategies.corr_reversion_strategies import (
-                    CorrVWAPReversion, CorrZScoreExtreme, CorrEltonNetConsensus,
-                    CorrRSIMomentum, CorrHMAEltonConfluence, CorrVWAPZScore, CorrKAMARSI,
-                )
-                from paper_trading.strategies.leap_strategies import (
-                    LeapSwingTrailPT, LeapHTFMomentumPT, LeapConcentratedRR_PT,
-                    LeapHarmonicPT, LeapElliottPT, LeapFeeAwarePT,
-                )
-                for StratCls in [CorrHMATrend, CorrKAMAAdaptive, CorrTripleCrown,
-                                  CorrVWAPReversion, CorrZScoreExtreme, CorrEltonNetConsensus,
-                                  CorrRSIMomentum, CorrHMAEltonConfluence, CorrVWAPZScore, CorrKAMARSI,
-                                  LeapSwingTrailPT, LeapHTFMomentumPT, LeapConcentratedRR_PT,
-                                  LeapHarmonicPT, LeapElliottPT, LeapFeeAwarePT]:
-                    try:
-                        s = StratCls()
-                        picks.extend(s.run())
-                    except Exception:
-                        pass
+                from audit_trail import start_run, finish_run, record_raw_pick
+                run_id = start_run(regime_data={"scanner": "spam_picks", "cycle": cycle})
+                for p in picks:
+                    record_raw_pick("spam_picks", {
+                        "symbol": p.symbol, "direction": p.direction,
+                        "entry_price": p.entry_price, "take_profit": p.tp,
+                        "stop_loss": p.sl, "confidence": p.confidence,
+                        "strategy": p.strategy, "timestamp": str(p.picked_at),
+                        "reason": p.reason,
+                    }, run_id)
+                finish_run(run_id, consensus_count=0, systems_loaded=1, raw_count=len(picks))
             except Exception as e:
-                picks = []
-                print(f"[SPAM] Scan error: {e}")
+                print(f"[SPAM] Audit trail error: {e}")
 
         if picks:
             # Sort by confidence desc, take top 10
@@ -1553,35 +1531,6 @@ async def _spam_loop(channel_id):
     print(f"[SPAM] Session ended for channel {channel_id}")
 
 
-def _run_spam_scan_sync():
-    """Synchronous wrapper for strategy scanning."""
-    picks = []
-    try:
-        from paper_trading.strategies.corr_trend_strategies import CorrHMATrend, CorrKAMAAdaptive, CorrTripleCrown
-        from paper_trading.strategies.corr_reversion_strategies import (
-            CorrVWAPReversion, CorrZScoreExtreme, CorrEltonNetConsensus,
-            CorrRSIMomentum, CorrHMAEltonConfluence, CorrVWAPZScore, CorrKAMARSI,
-        )
-        from paper_trading.strategies.leap_strategies import (
-            LeapSwingTrailPT, LeapHTFMomentumPT, LeapConcentratedRR_PT,
-            LeapHarmonicPT, LeapElliottPT, LeapFeeAwarePT,
-        )
-        for StratCls in [CorrHMATrend, CorrKAMAAdaptive, CorrTripleCrown,
-                          CorrVWAPReversion, CorrZScoreExtreme, CorrEltonNetConsensus,
-                          CorrRSIMomentum, CorrHMAEltonConfluence, CorrVWAPZScore, CorrKAMARSI,
-                          LeapSwingTrailPT, LeapHTFMomentumPT, LeapConcentratedRR_PT,
-                          LeapHarmonicPT, LeapElliottPT, LeapFeeAwarePT]:
-            try:
-                s = StratCls()
-                s_picks = s.run()
-                picks.extend(s_picks)
-            except Exception as e:
-                print(f"[SPAM] Strategy error: {e}")
-    except ImportError as e:
-        print(f"[SPAM] Import error: {e}")
-    return picks
-
-
 @bot.command(name='spam-picks', aliases=['spam', 'spampicks'])
 async def spam_picks(ctx):
     """Start a 5-minute pick stream. Runs all Correlation + Leap strategies. Auto-stops after 2 hours."""
@@ -1604,14 +1553,20 @@ async def spam_picks(ctx):
     }
     _spam_sessions[cid] = session
 
+    # Count available strategies
+    try:
+        from paper_trading.strategies import ALL_STRATEGIES as _all_strats
+        strat_count = len(_all_strats)
+    except ImportError:
+        strat_count = 50
+
     embed = discord.Embed(
         title="SPAM PICKS ACTIVATED",
         description=(
-            f"Scanning **16 Correlation + 6 Leap strategies** every 5 minutes.\n\n"
+            f"Scanning **{strat_count} strategies** every 5 minutes.\n\n"
             f"**Duration:** 2 hours (24 cycles)\n"
-            f"**Strategies:** HMA Trend, KAMA Adaptive, VWAP Reversion, Elton Net, "
-            f"Z-Score, RSI Momentum, HMA x Elton, VWAP x Z-Score, KAMA x RSI, Triple Crown, "
-            f"Swing Trail, HTF Momentum, Concentrated R:R, Harmonic, Elliott, Fee Sniper\n\n"
+            f"**Portfolios:** Correlation, Leap, FundedRelay, Verified Research, "
+            f"Kimi/Academic, Mercury, Triple Confirmation + Original 10\n\n"
             f"First scan starting now..."
         ),
         color=0x22c55e,

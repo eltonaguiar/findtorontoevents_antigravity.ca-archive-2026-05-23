@@ -586,6 +586,17 @@ ISLAND_CONFIGS: Dict[str, dict] = {
                           "position_size": 8, "leverage": 1,
                           "expected_wr": 0.58, "source": "kimi_claw"},
             },
+            {
+                "name": "kimi_vpin_lgbm_ensemble",
+                "timeframe": "4h",
+                "primary_indicator": "VPIN",
+                "entry_logic": "mean_reversion",
+                "exit_logic": "atr_based",
+                "risk_profile": "moderate",
+                "genes": {"take_profit_mult": 3.0, "stop_loss_mult": 2.0,
+                          "position_size": 6, "leverage": 1,
+                          "expected_wr": 0.57, "source": "kimi_claw_ensemble"},
+            },
         ],
     },
 }
