@@ -36,6 +36,9 @@ from paper_trading.strategies.simpleton_mercury_hybrid import SimpletonMercuryHy
 from paper_trading.strategies.mercury_funding_enhanced import MercuryFundingEnhanced
 from paper_trading.strategies.mercury_hma_filtered import MercuryHMAFiltered
 
+# Triple Confirmation (Golden Cross + BB + Z-Score) — Kimi Agent Challenge Winners
+from paper_trading.strategies.triple_confirmation import TripleConfirmation
+
 # FundedRelay Strategies (8) — Verified from The Leap Feb 2026 (+77.7%)
 from paper_trading.strategies.fr_strategies import (
     FRBaseReversalPT, FRMtfAlignedPT, FRLiquidityFilteredPT,
@@ -95,6 +98,8 @@ ALL_STRATEGIES = [
     SimpletonMercuryHybrid(),
     MercuryFundingEnhanced(),
     MercuryHMAFiltered(),
+    # Triple Confirmation (Golden Cross + BB + Z-Score) — Kimi Agent Challenge Winners
+    TripleConfirmation(),
     # FundedRelay Strategies (8) — Verified from The Leap (+77.7%)
     FRBaseReversalPT(),
     FRMtfAlignedPT(),

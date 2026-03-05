@@ -403,6 +403,18 @@ ISLAND_CONFIGS: Dict[str, dict] = {
                           "position_size": 5, "leverage": 1,
                           "expected_wr": 0.58, "source": "fundedrelay_leap"},
             },
+            {
+                "name": "triple_confirmation",
+                "timeframe": "1d",
+                "primary_indicator": "Bollinger",
+                "entry_logic": "mean_reversion",
+                "exit_logic": "take_profit",
+                "risk_profile": "conservative",
+                "genes": {"rsi_period": 14, "atr_period": 14,
+                          "take_profit_mult": 2.0, "stop_loss_mult": 1.5,
+                          "position_size": 5, "leverage": 1,
+                          "expected_wr": 0.60, "source": "kimi_agent_challenge"},
+            },
         ],
     },
     "recent": {
