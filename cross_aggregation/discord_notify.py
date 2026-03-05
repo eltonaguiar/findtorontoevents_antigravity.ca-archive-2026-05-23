@@ -967,10 +967,23 @@ def send_consensus_alert(
 
         dir_arrow = "\u2197\ufe0f" if direction == "LONG" else "\u2198\ufe0f"
 
+        # Asset class label
+        asset_class = pick.get("asset_class", "")
+        if not asset_class:
+            sym_upper = symbol.upper().replace("-", "").replace("/", "")
+            if any(sym_upper.endswith(sfx) for sfx in ("USDT", "BTC", "ETH", "BUSD", "USDC")):
+                asset_class = "CRYPTO"
+            elif any(sym_upper.startswith(p) for p in ("EUR", "GBP", "USD", "JPY", "AUD", "CAD", "CHF", "NZD")) and len(sym_upper) == 6:
+                asset_class = "FOREX"
+            else:
+                asset_class = "EQUITY"
+        ac_emoji = {"CRYPTO": "\U0001fa99", "FOREX": "\U0001f4b1", "EQUITY": "\U0001f4c8", "MEMECOIN": "\U0001f436", "PENNY_STOCK": "\U0001f4b5", "COMMODITY": "\U0001f48e"}.get(asset_class.upper(), "\U0001f4ca")
+        ac_label = asset_class.upper()
+
         embed_obj = {
             "title": (
                 f"{tier_info['emoji']} {symbol} \u2014 "
-                f"{direction} {dir_arrow}"
+                f"{direction} {dir_arrow} [{ac_emoji} {ac_label}]"
             ),
             "color": tier_info["color"],
             "fields": fields,

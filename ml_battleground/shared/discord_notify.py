@@ -327,9 +327,21 @@ def send_pick_alert(
 
     color = COLOR_GREEN if sig == "BUY" else COLOR_RED
 
+    # Asset class detection
+    ac = pick.get("asset_class", "")
+    if not ac:
+        su = sym.upper().replace("-", "").replace("/", "")
+        if any(su.endswith(sfx) for sfx in ("USDT", "BTC", "ETH", "BUSD", "USDC")):
+            ac = "CRYPTO"
+        elif len(su) == 6 and su[:3] in ("EUR", "GBP", "USD", "JPY", "AUD", "CAD", "CHF", "NZD"):
+            ac = "FOREX"
+        else:
+            ac = "EQUITY"
+    ac_tag = {"CRYPTO": "\U0001fa99 CRYPTO", "FOREX": "\U0001f4b1 FOREX", "EQUITY": "\U0001f4c8 EQUITY", "MEMECOIN": "\U0001f436 MEMECOIN"}.get(ac.upper(), ac.upper())
+
     embeds = [
         {
-            "title": f"\u26a1 SUPERPOWERS: {system_label} \u2014 {'BUY' if sig == 'BUY' else 'SELL'} {sym}",
+            "title": f"\u26a1 SUPERPOWERS: {system_label} \u2014 {'BUY' if sig == 'BUY' else 'SELL'} {sym} [{ac_tag}]",
             "description": f"\U0001f4c5 **Issued:** {issued_est}\n\U0001f517 [Open {system_label} Dashboard]({_dashboard_url_for_label(system_label)}) | [\U0001f3c6 Arena]({DASHBOARD_URLS['arena']})",
             "color": color,
             "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -373,9 +385,21 @@ def send_pick_exit(
     color = COLOR_GREEN if net_pnl > 0 else COLOR_RED
     result_emoji = "\U0001f7e2" if net_pnl > 0 else "\U0001f534"
 
+    # Asset class detection
+    ac = pick.get("asset_class", "")
+    if not ac:
+        su = sym.upper().replace("-", "").replace("/", "")
+        if any(su.endswith(sfx) for sfx in ("USDT", "BTC", "ETH", "BUSD", "USDC")):
+            ac = "CRYPTO"
+        elif len(su) == 6 and su[:3] in ("EUR", "GBP", "USD", "JPY", "AUD", "CAD", "CHF", "NZD"):
+            ac = "FOREX"
+        else:
+            ac = "EQUITY"
+    ac_tag = {"CRYPTO": "\U0001fa99 CRYPTO", "FOREX": "\U0001f4b1 FOREX", "EQUITY": "\U0001f4c8 EQUITY", "MEMECOIN": "\U0001f436 MEMECOIN"}.get(ac.upper(), ac.upper())
+
     embeds = [
         {
-            "title": f"{result_emoji} SUPERPOWERS: {system_label} \u2014 {sym} CLOSED ({reason})",
+            "title": f"{result_emoji} SUPERPOWERS: {system_label} \u2014 {sym} CLOSED ({reason}) [{ac_tag}]",
             "description": f"\U0001f4c5 **Opened:** {opened_est} | **Closed:** {closed_est}\n\U0001f517 [Open {system_label} Dashboard]({_dashboard_url_for_label(system_label)}) | [\U0001f3c6 Arena]({DASHBOARD_URLS['arena']})",
             "color": color,
             "timestamp": datetime.now(timezone.utc).isoformat(),

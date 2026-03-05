@@ -341,8 +341,19 @@ def send_exit_alerts(resolved_picks):
     for pick in resolved_picks[:10]:
         pnl = pick.get("pnl_pct", 0)
         emoji = "profit" if pnl > 0 else "loss"
+        # Asset class detection
+        sym = pick.get("symbol", "").upper().replace("-", "").replace("/", "")
+        ac = pick.get("asset_class", "")
+        if not ac:
+            if any(sym.endswith(sfx) for sfx in ("USDT", "BTC", "ETH", "BUSD", "USDC")):
+                ac = "CRYPTO"
+            elif len(sym) == 6 and sym[:3] in ("EUR", "GBP", "USD", "JPY", "AUD", "CAD", "CHF", "NZD"):
+                ac = "FOREX"
+            else:
+                ac = "EQUITY"
+        ac_tag = {"CRYPTO": "\U0001fa99", "FOREX": "\U0001f4b1", "EQUITY": "\U0001f4c8", "MEMECOIN": "\U0001f436"}.get(ac.upper(), "\U0001f4ca")
         fields.append({
-            "name": f"{pick['symbol']} — {pick['exit_reason']}",
+            "name": f"{ac_tag} {pick['symbol']} — {pick['exit_reason']} [{ac}]",
             "value": (
                 f"Entry: {_fmt_price(pick.get('entry_price', 0))}\n"
                 f"Exit: {_fmt_price(pick.get('exit_price', 0))}\n"
